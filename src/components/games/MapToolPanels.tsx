@@ -3,15 +3,15 @@
 import { useState, type ReactNode } from "react";
 import { Scan } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import type { FogChange, SceneFog } from "@/rules/game-fog";
 import { findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapHistory } from "./map-history";
-import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { TokenNameModePicker } from "./TokenName";
 import { TokenScaleSlider } from "./TokenScaleSlider";
 import { SceneVolumeSlider } from "./MapSounds";
+import { PORTRAIT_SCALE_RANGE, useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import type { FogBrush, FogBrushSize, FogShape, useFogTool, useGridTool } from "./use-map-tools";
 
 const NEW_GRID: SceneGrid = { columns: 20, offsetX: 0, offsetY: 0, isVisible: true, opacity: GRID_OPACITY_RANGE.initial };
@@ -19,15 +19,6 @@ const FIT_CELLS_RANGE = { min: 1, max: 10 } as const;
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-sm leading-snug text-slate-400">{children}</p>;
-}
-
-export function SwitchRow({ label, isChecked, onChange }: { label: string; isChecked: boolean; onChange: (isChecked: boolean) => void }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
-      {label}
-      <Switch checked={isChecked} onCheckedChange={onChange} />
-    </label>
-  );
 }
 
 type GridTool = ReturnType<typeof useGridTool>;
@@ -230,9 +221,26 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
       {creatureNames ? <TokenNameModePicker label="Імена істот" mode={creatureNames.mode} onChange={creatureNames.onChange} /> : null}
       <SwitchRow label="Портрети героїв поза боєм" isChecked={partyPortraits.isOn} onChange={partyPortraits.onChange} />
       <SwitchRow label="Кольорова обвідка прозорих токенів" isChecked={cutoutOutline.isOn} onChange={cutoutOutline.onChange} />
+      <DevicePreferenceRows />
       <SceneVolumeSlider />
       {weather ? <SwitchRow label="Показувати погоду в мене" isChecked={weather.isOn} onChange={weather.onChange} /> : null}
       <Hint>Щоб показати всім точку на мапі, утримуйте на ній палець або кнопку миші.</Hint>
     </ToolPanel>
+  );
+}
+
+function DevicePreferenceRows() {
+  const areDiceAnimated = useGameSessionStore((state) => state.areDiceAnimated);
+  const portraitScale = useGameSessionStore((state) => state.portraitScale);
+  const { setViewPreferences } = useGameSessionStore.getState();
+  return (
+    <>
+      <SwitchRow label="Анімація кубиків" isChecked={areDiceAnimated} onChange={(isOn) => setViewPreferences({ areDiceAnimated: isOn })} />
+      <label className="flex w-full min-w-0 items-center gap-3 text-sm text-slate-400">
+        <span className="shrink-0">Розмір портретів</span>
+        <input type="range" min={PORTRAIT_SCALE_RANGE.min} max={PORTRAIT_SCALE_RANGE.max} step={PORTRAIT_SCALE_RANGE.step} value={portraitScale} onChange={(event) => setViewPreferences({ portraitScale: Number(event.target.value) })} className="h-11 w-full accent-arcane-300" />
+        <span className="w-10 shrink-0 text-right tabular-nums">{portraitScale}%</span>
+      </label>
+    </>
   );
 }

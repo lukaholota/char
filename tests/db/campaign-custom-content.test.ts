@@ -8,8 +8,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: <T>(fn: 
 
 import { auth } from "@/lib/auth";
 import { saveCampaignFeatureAction, saveCampaignSkillAction } from "@/lib/actions/campaign-custom-content-actions";
-import { deleteCampaignSkill, saveCampaignFeature, saveCampaignSkill } from "@/server/db/campaign-custom-content";
-import { deleteCustomFeature, saveCustomFeature, saveCustomSkill } from "@/server/db/pers-custom-content";
+import { deleteCampaignFeature, deleteCampaignSkill, saveCampaignFeature, saveCampaignSkill } from "@/server/db/campaign-custom-content";
+import { deleteCustomFeature, deleteCustomSkill, saveCustomFeature, saveCustomSkill } from "@/server/db/pers-custom-content";
 import { createGameSession, findGameSessionView, joinGameSessionByToken, leaveGameSession, setGameSessionArchived, toggleRoomHero } from "@/server/db/game-sessions";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -69,17 +69,51 @@ describe("навички й здібності кампанії", () => {
     expect(editedFeature).toMatchObject({ id: featureCopy.id, usesMax: 5, usesRemaining: 3 });
   });
 
-  it("гравець не змінює й не видаляє копію кампанії, але власна навичка з тією ж назвою лишається його", async () => {
+  it("гравець править копію кампанії для свого героя, а правка майстра змінює лише поля, яких він не чіпав", async () => {
     const { sessionId, persId } = await createCampaign();
     await saveCustomSkill(persId, null, skill);
     await saveCampaignSkill(sessionId, null, skill);
+    await saveCampaignSkill(sessionId, null, { ...skill, name: "Чуття" });
     await saveCampaignFeature(sessionId, null, resource);
-    const [skillCopies, [featureCopy]] = await listCopies(persId);
-    expect(skillCopies).toHaveLength(0);
+    const [[skillCopy], [featureCopy]] = await listCopies(persId);
+    expect(skillCopy).toMatchObject({ name: "Чуття" });
 
-    expect(await saveCustomFeature(persId, featureCopy.id, { ...resource, name: "Мій порох" })).toEqual({ success: false, error: "Здібність не знайдено." });
+    expect(await saveCustomSkill(persId, skillCopy.id, { ...skill, name: "Чуття", proficiencyType: "EXPERTISE" })).toBeNull();
+    expect(await saveCustomFeature(persId, featureCopy.id, { ...resource, usesMax: 6 })).toBeNull();
+    await saveCampaignSkill(sessionId, skillCopy.campaignSkillId, { ...skill, name: "Шосте чуття", bonus: 2 });
+    await saveCampaignFeature(sessionId, featureCopy.campaignFeatureId, { ...resource, name: "Порох і кулі", usesMax: 4 });
+
+    const [[editedSkill], [editedFeature]] = await listCopies(persId);
+    expect(editedSkill).toMatchObject({ id: skillCopy.id, name: "Шосте чуття", proficiencyType: "EXPERTISE", bonus: 2 });
+    expect(editedFeature).toMatchObject({ id: featureCopy.id, name: "Порох і кулі", usesMax: 6, usesRemaining: 6 });
+    expect(await prisma.persCustomSkill.findFirst({ where: { persId, campaignSkillId: null } })).toMatchObject({ name: "Екстрасенсорика", proficiencyType: "PROFICIENT" });
+  });
+
+  it("видалена в героя копія не повертається після правок майстра й нових героїв, а вихід із кампанії забуває видалення", async () => {
+    const { gm, player, sessionId, persId } = await createCampaign();
+    await saveCampaignSkill(sessionId, null, skill);
+    await saveCampaignFeature(sessionId, null, resource);
+    const [[skillCopy], [featureCopy]] = await listCopies(persId);
+
+    await deleteCustomSkill(persId, skillCopy.id);
     await deleteCustomFeature(persId, featureCopy.id);
-    expect(await prisma.persCustomFeature.findUnique({ where: { id: featureCopy.id } })).toMatchObject({ name: "Порох" });
+    await saveCampaignSkill(sessionId, skillCopy.campaignSkillId, { ...skill, bonus: 3 });
+    await saveCampaignFeature(sessionId, featureCopy.campaignFeatureId, { ...resource, usesMax: 4 });
+    const secondPersId = await createPers(player.id, "Лис");
+    await toggleRoomHero(sessionId, player.id, secondPersId);
+    await setGameSessionArchived(sessionId, gm.id, true);
+    await setGameSessionArchived(sessionId, gm.id, false);
+    await saveCampaignSkill(sessionId, null, { ...skill, name: "Чуття" });
+
+    const [skillCopies, featureCopies] = await listCopies(persId);
+    expect(skillCopies.map((copy) => copy.name)).toEqual(["Чуття"]);
+    expect(featureCopies).toHaveLength(0);
+    expect((await listCopies(secondPersId)).flat()).toHaveLength(3);
+
+    await deleteCampaignFeature(sessionId, featureCopy.campaignFeatureId!);
+    expect(await prisma.persFeatureDescription.count({ where: { persId } })).toBe(1);
+    await leaveGameSession(sessionId, player.id);
+    expect(await prisma.persFeatureDescription.count({ where: { persId } })).toBe(0);
   });
 
   it("вихід героя, архів і видалення шаблону прибирають копії; новий герой отримує наявні", async () => {

@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { filterFeaturesByQuery } from "@/lib/utils/features";
 import { MagicItemInfoModal } from "@/lib/components/levelUp/MagicItemInfoModal";
 import { FeatureDetailsDialog } from "@/lib/components/characterSheet/FeatureDetailsDialog";
+import { RemovedFeaturesList } from "@/lib/components/characterSheet/RemovedFeatures";
 import { collectFeatureSpells } from "@/lib/logic/free-feat-spell-casts";
 import { findSheetFeatExistingState } from "@/lib/components/characterSheet/feats/sheet-feat-existing-state";
 import { FeaturesHeaderCards } from "@/lib/components/characterSheet/slides/FeaturesHeaderCards";
@@ -198,6 +199,7 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
       ...(groupedFeatures.passive ?? []),
     ];
   }, [groupedFeatures]);
+  const shownFeature = selected && (allItems.find((item) => item.key === selected.key) ?? selected);
 
   /// Діалог опису лишається відкритим після збереження, тож перечитані фічі мусять
   /// підмінити вибрану — інакше він показував би текст до правки.
@@ -799,11 +801,13 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
         </div>
       )}
 
+      {!isReadOnly && groupedFeatures?.removed ? <RemovedFeaturesList persId={pers.persId} features={groupedFeatures.removed} onReturned={() => onFeaturesChanged?.()} /> : null}
+
       <FeatureDetailsDialog
         persId={pers.persId}
-        feature={selected}
+        feature={shownFeature}
         spells={selectedFeatureSpells}
-        title={selected?.source === "FEAT" ? translateFeatName(selected.name) : selected?.name ?? ""}
+        title={shownFeature?.source === "FEAT" ? translateFeatName(shownFeature.name) : shownFeature?.name ?? ""}
         isReadOnly={isReadOnly}
         onClose={() => setSelected(null)}
         onDescriptionSaved={() => onFeaturesChanged?.()}

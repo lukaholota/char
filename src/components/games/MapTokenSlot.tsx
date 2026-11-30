@@ -21,6 +21,7 @@ export type TokenLayout = {
   scale: number;
   zoom: number;
   frame: MapFrame | null;
+  isSnappedToGrid: boolean;
   isHidden: (position: TokenPosition, cells: number) => boolean;
   revealClassName?: string;
   isHighlighted: (position: TokenPosition, cells: number) => boolean;
@@ -63,7 +64,7 @@ export function hasTokenNames(layout: TokenLayout, cells = 1): boolean {
 
 /// Велика істота стає кутами на перетини ліній, середня — у центр клітинки.
 export function snapTokenPosition(position: TokenPosition, layout: TokenLayout, cells: number): TokenPosition {
-  return layout.frame ? snapToGrid(position, layout.frame, Math.max(1, Math.round(cells))) : position;
+  return layout.frame && layout.isSnappedToGrid ? snapToGrid(position, layout.frame, Math.max(1, Math.round(cells))) : position;
 }
 
 /// Поки інструмент мапи забирає дотики собі, токени для них прозорі, тож вибраний дотиком токен шукаємо за рамкою кнопки.

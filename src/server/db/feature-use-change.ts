@@ -9,7 +9,7 @@ export type FeatureUseResult =
   | { success: true; usesRemaining: number | null; changed?: boolean }
   | { success: false; error: string };
 
-async function withSerializableRetry<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, attempt = 0): Promise<T> {
+export async function withSerializableRetry<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, attempt = 0): Promise<T> {
   try {
     return await prisma.$transaction((tx) => work(tx), {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,

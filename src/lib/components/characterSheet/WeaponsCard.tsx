@@ -31,6 +31,9 @@ import { listWeaponExtraBonusParts, listWeaponExtraDice, listWeaponMagicItems } 
 import type { AbilityKey } from "@/rules/types";
 import { describeHitDamage } from "@/lib/logic/magic-item-effect-text";
 import { parseExtraDamage } from "@/rules/weapon-profile";
+import { findWeaponAmmoKind } from "@/rules/ammunition";
+import { usePersAmmo } from "./usePersAmmo";
+import { AmmoAutoSpendToggle, WeaponAmmoCounter } from "./WeaponAmmoCounter";
 
 type Props = {
   pers: PersWithRelations;
@@ -60,15 +63,19 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
 
   const findWeaponName = (pw: PersWeaponWithWeapon) => findPersWeaponName(pers, pw);
 
+  const ammo = usePersAmmo(pers);
+  const hasAmmoWeapons = pers.weapons.some((pw) => findWeaponAmmoKind(pw.weapon) !== null);
+
   const triggerWeaponRollMode = (pw: PersWeaponWithWeapon) => {
     const weaponName = findWeaponName(pw);
     const rite = findWeaponCrimsonRite(pers, pw);
     const riteDie = rite ? [{ sides: Number(rite.dice.split("d")[1]), sign: 1 as const, label: rite.rite.name, damageType: rite.damageType }] : [];
     const findModifier = (ability: AbilityKey) => calculateFinalModifier(pers, ability);
     const damageBonusParts = listWeaponExtraBonusParts(pers, pw, findModifier);
+    const ammoKind = findWeaponAmmoKind(pw.weapon);
 
-    openRoomRoll(
-      buildWeaponRollContext({
+    openRoomRoll({
+      ...buildWeaponRollContext({
         weaponName,
         attackBonus: getAttackBonus(pw),
         damageBonus: getDamageBonus(pw) + damageBonusParts.reduce((total, part) => total + part.value, 0),
@@ -78,7 +85,8 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
         attackState,
         damageExtraDice: [...describeRollState(pers, { kind: "attack" }, "WEAPON_DAMAGE").extraDice, ...riteDie, ...listWeaponExtraDice(pers, pw)],
       }),
-    );
+      ...(ammoKind ? { onAttackRolled: () => ammo.spendOnAttack(ammoKind) } : {}),
+    });
   };
 
   const masteryByWeaponId = useMemo(
@@ -178,22 +186,19 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
                     />
                   )}
                 </div>
-                <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                <div className="text-xs text-slate-400 flex flex-wrap items-center gap-x-2 mt-0.5">
                   <span className="text-amber-400 font-bold text-sm">
                     {formatDiceUkr(calculateWeaponDamageDice(pers, pw))}{formatModifier(getDamageBonus(pw))}
                   </span>
-                  <span className="text-slate-600">•</span>
-                  <span className="truncate">{formatWeaponDamageType(pers, pw)}</span>
+                  <span className="whitespace-nowrap"><span className="mr-2 text-slate-600">•</span>{formatWeaponDamageType(pers, pw)}</span>
                   {findWeaponRange(pers, pw) && (
-                    <>
-                      <span className="text-slate-600">•</span>
-                      <span className="whitespace-nowrap">{formatWeaponRange(pers, pw)}</span>
-                    </>
+                    <span className="whitespace-nowrap"><span className="mr-2 text-slate-600">•</span>{formatWeaponRange(pers, pw)}</span>
                   )}
                 </div>
                 <WeaponExtraDamageLine pw={pw} />
                 <WeaponRiteLine pers={pers} pw={pw} />
                 <WeaponItemLines pers={pers} pw={pw} />
+                <WeaponAmmoCounter kind={findWeaponAmmoKind(pw.weapon)} ammo={ammo} isReadOnly={isReadOnly} />
               </div>
 
               <div className="flex items-center gap-3 sm:gap-4 ml-2">
@@ -236,6 +241,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
         ) : (
           <div className="text-center py-6 text-slate-500 text-sm">Зброя не додана</div>
         )}
+        {hasAmmoWeapons && !isReadOnly && <AmmoAutoSpendToggle ammo={ammo} />}
       </CardContent>
     </Card>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition, type ButtonHTMLAttributes, type ChangeEvent } from "react";
-import { ImagePlus, Trash2, Upload } from "lucide-react";
+import { Clapperboard, ImagePlus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
@@ -10,8 +10,8 @@ import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { deleteTokenImageAction, setMapCreatureImageAction, uploadTokenImageAction } from "@/lib/actions/game-token-images";
 import { createImageFolderAction, moveLibraryImageAction } from "@/lib/actions/game-image-library";
 import { ImageCropDialog } from "@/lib/components/portrait/ImageCropDialog";
-import { buildMediaImageUrl } from "@/lib/media-url";
-import { ACCEPTED_IMAGE_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media-upload-limits";
+import { buildMediaImageUrl, isVideoMediaKey } from "@/lib/media-url";
+import { ACCEPTED_LIBRARY_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import { cn } from "@/lib/utils";
 import { MAP_CREATURE_LIMITS, buildCreatureInitials, type MapCreatureView } from "@/rules/game-map-creatures";
 import { useCutoutImage } from "./token-cutout";
@@ -19,7 +19,7 @@ import { useFileDrop } from "./use-file-drop";
 import { LIST_TOUCH_HOLD_MS, useTokenDrag } from "./use-token-drag";
 import { useImageLibrary } from "./use-image-library";
 import { ObjectLibraryFolders } from "./ObjectLibraryFolders";
-import { isLibraryImage, uploadLibraryImage, uploadLibraryImages } from "./upload-library-images";
+import { isLibraryMedia, isLibraryVideo, uploadLibraryImage, uploadLibraryImages } from "./upload-library-images";
 
 export type CutoutControl = { value: boolean; onChange: (isCutout: boolean) => void };
 type Props = { sessionId: number; creature: MapCreatureView; cutout: CutoutControl };
@@ -119,7 +119,7 @@ export function TokenImageLibrary({ chosenKey, cropTitle, onPick, mapDrop }: Lib
     setLibrary((current) => ({ folders: current?.folders ?? [], images: [...added.toReversed().map((imageKey) => ({ imageKey, folderId: destination })), ...(current?.images ?? [])] }));
   };
   const importFiles = (files: File[], directory?: string) => startBusy(async () => {
-    if (!files.some(isLibraryImage)) return void toast.error("У виборі немає зображень JPEG, PNG або WebP");
+    if (!files.some(isLibraryMedia)) return void toast.error("У виборі немає зображень JPEG, PNG, WebP чи відео WebM, MP4");
     const destination = directory ? await createFolder(directory) : folderId;
     if (destination === undefined) return;
     setImportResult(null);
@@ -138,15 +138,16 @@ export function TokenImageLibrary({ chosenKey, cropTitle, onPick, mapDrop }: Lib
   });
   const isMoving = moveTo !== undefined;
   const cannotUpload = isBusy || isFull || isDeleting || isMoving || library === null;
-  const drop = useFileDrop(mapDrop ? (file) => importFiles([file]) : setCroppingFile, cannotUpload, mapDrop ? importFiles : undefined);
+  const uploadOrCrop = (file: File) => mapDrop || isLibraryVideo(file) ? importFiles([file]) : setCroppingFile(file);
+  const drop = useFileDrop(uploadOrCrop, cannotUpload, mapDrop ? importFiles : undefined);
   const canDropAt = (point: Point) => mapDrop?.canDropAt(point) ?? false;
   const drag = useTokenDrag<string>((key, point) => mapDrop && canDropAt(point) && startBusy(() => mapDrop.onDrop(key, point)), canDropAt, (key) => startBusy(() => onPick(key)), LIST_TOUCH_HOLD_MS);
 
-  /// Обʼєкт лишає свої пропорції й прозорість, тож квадратна обрізка — лише для токенів істот.
+  /// Обʼєкт і відео лишають свої пропорції й прозорість, тож квадратна обрізка — лише для картинок токенів істот.
   const pickFile = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!mapDrop) setCroppingFile(files[0] ?? null);
+    if (!mapDrop && files[0]) uploadOrCrop(files[0]);
     else if (files.length > 0) importFiles(files);
   };
 
@@ -204,7 +205,7 @@ export function TokenImageLibrary({ chosenKey, cropTitle, onPick, mapDrop }: Lib
         // eslint-disable-next-line @next/next/no-img-element -- та сама мініатюра, що й у бібліотеці
         <img src={buildMediaImageUrl(drag.ghost.id, "thumbnail")} alt="" aria-hidden width={64} height={64} className={cn("pointer-events-none fixed z-[10000] h-16 w-16 -translate-x-1/2 -translate-y-1/2 object-contain", !drag.ghost.isOverTarget && "opacity-60")} style={{ left: drag.ghost.clientX, top: drag.ghost.clientY }} />
       ) : null}
-      <input ref={inputRef} type="file" accept={ACCEPTED_IMAGE_MIME_TYPES} multiple={Boolean(mapDrop)} aria-label="Завантажити нове зображення" className="sr-only" tabIndex={-1} onChange={pickFile} />
+      <input ref={inputRef} type="file" accept={ACCEPTED_LIBRARY_MIME_TYPES} multiple={Boolean(mapDrop)} aria-label="Завантажити нове зображення" className="sr-only" tabIndex={-1} onChange={pickFile} />
       <ImageCropDialog file={croppingFile} title={cropTitle} onCancel={() => setCroppingFile(null)} onCropped={uploadCropped} onUnreadable={() => { setCroppingFile(null); toast.error("Не вдалося відкрити картинку. Спробуйте JPEG, PNG або WebP."); }} />
     </div>
   );
@@ -215,9 +216,11 @@ const TILE_CLASS = "relative aspect-square min-h-11 overflow-hidden rounded-xl b
 type TileProps = { imageKey: string; index: number; isChosen: boolean; isDeleting: boolean; isMoving: boolean; disabled: boolean; onPick: () => void; dragBinding?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onPointerDown"> };
 
 function LibraryTile({ imageKey, index, isChosen, isDeleting, isMoving, disabled, onPick, dragBinding }: TileProps) {
+  const isVideo = isVideoMediaKey(imageKey);
   return (
-    <button type="button" disabled={disabled} aria-pressed={isDeleting || isMoving ? undefined : isChosen} aria-label={`${isDeleting ? "Видалити" : isMoving ? "Перемістити" : "Поставити"} зображення ${index}`} onClick={(event) => (!dragBinding || event.detail === 0) && onPick()} {...dragBinding} className={cn(TILE_CLASS, "bg-slate-900 select-none [-webkit-touch-callout:none] disabled:opacity-50", isChosen ? "border-amber-300 ring-1 ring-amber-300" : "border-white/10 hover:border-white/30")}>
+    <button type="button" disabled={disabled} aria-pressed={isDeleting || isMoving ? undefined : isChosen} aria-label={`${isDeleting ? "Видалити" : isMoving ? "Перемістити" : "Поставити"} ${isVideo ? "відео" : "зображення"} ${index}`} onClick={(event) => (!dragBinding || event.detail === 0) && onPick()} {...dragBinding} className={cn(TILE_CLASS, "bg-slate-900 select-none [-webkit-touch-callout:none] disabled:opacity-50", isChosen ? "border-amber-300 ring-1 ring-amber-300" : "border-white/10 hover:border-white/30")}>
       <ContentImage src={buildMediaImageUrl(imageKey, "thumbnail")} alt="" provenance="manual" fill sizes="96px" className="object-contain" />
+      {isVideo ? <Clapperboard aria-hidden className="absolute bottom-1 right-1 h-4 w-4 rounded bg-slate-950/70 p-0.5 text-slate-100" /> : null}
       {isDeleting ? <span className="absolute inset-0 grid place-items-center bg-slate-950/60 text-rose-200"><Trash2 className="h-5 w-5" aria-hidden /></span> : null}
     </button>
   );

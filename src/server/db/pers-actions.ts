@@ -1,6 +1,7 @@
 'use server';
 
 import { findCustomDescription, type FeatureDescriptionTarget } from "@/lib/logic/feature-descriptions";
+import { collectRemovedFeatures, findCustomName, isRemovedFromSheet, type RemovedSheetFeature } from "@/rules/sheet-feature-overrides";
 import { buildFeatFeatureDescription } from "@/lib/logic/feat-feature-description";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -707,13 +708,15 @@ export interface CharacterFeatureItem {
     magicItem?: Partial<MagicItem> | null;
     descriptionTarget?: FeatureDescriptionTarget;
     hasCustomDescription?: boolean;
+    /** Назва з правил, коли гравець перейменував здібність на своєму листі. */
+    originalName?: string;
     /** Група опції підкласу, яку книга дозволяє перевибрати після довгого відпочинку (KR37.4). */
     rechoosableGroupName?: string;
     /** Лють чи Велика форма зараз увімкнена (O38). */
     isActive?: boolean;
 }
 
-export type CharacterFeaturesGroupedResult = Record<CharacterFeatureGroupKey, CharacterFeatureItem[]>;
+export type CharacterFeaturesGroupedResult = Record<CharacterFeatureGroupKey, CharacterFeatureItem[]> & { removed?: RemovedSheetFeature[] };
 
 function normalizeDisplayTypes(input: unknown): FeatureDisplayType[] {
     if (Array.isArray(input)) {
@@ -886,6 +889,7 @@ function buildCharacterFeaturesGrouped(pers: any): CharacterFeaturesGroupedResul
         actions: [],
         bonusActions: [],
         reactions: [],
+        removed: collectRemovedFeatures(pers.featureDescriptions),
     };
 
     const proficiencyBonus = (level: number) => {
@@ -982,13 +986,17 @@ function buildCharacterFeaturesGrouped(pers: any): CharacterFeaturesGroupedResul
 
         if (item.featureId) seenFeatureIds.add(item.featureId);
         seenNames.add(normalizedName);
+        if (item.descriptionTarget && isRemovedFromSheet(pers.featureDescriptions, item.descriptionTarget)) return;
 
         const displayTypes = normalizeDisplayTypes(item.displayTypes);
         const primaryType = getPrimaryDisplayType(displayTypes);
         const key = toPrimaryGroupKey(primaryType);
         const customDescription = item.descriptionTarget ? findCustomDescription(pers.featureDescriptions, item.descriptionTarget) : null;
+        const customName = item.descriptionTarget ? findCustomName(pers.featureDescriptions, item.descriptionTarget) : null;
         buckets[key].push({
             ...item,
+            name: customName ?? item.name,
+            ...(customName === null ? {} : { originalName: item.name }),
             description: customDescription ?? item.description,
             shortDescription: customDescription === null ? item.shortDescription : null,
             hasCustomDescription: customDescription !== null,

@@ -10,6 +10,7 @@ import {
   type CustomFeatureRest,
   type CustomSkillInput,
 } from "@/rules/pers-custom-content";
+import { REMOVED_CAMPAIGN_FEATURE_KIND, REMOVED_CAMPAIGN_SKILL_KIND } from "@/rules/sheet-feature-overrides";
 
 export type CustomSaveFailure = { success: false; error: string };
 
@@ -26,7 +27,7 @@ export function listCustomFeatures(persId: number) {
 export async function saveCustomSkill(persId: number, skillId: number | null, input: CustomSkillInput): Promise<CustomSaveFailure | null> {
   const data = { name: input.name, ability: input.ability as Ability, proficiencyType: input.proficiencyType as SkillProficiencyType, bonus: input.bonus };
   try {
-    if (skillId !== null) return (await prisma.persCustomSkill.updateMany({ where: { id: skillId, persId, campaignSkillId: null }, data })).count ? null : { success: false, error: "Навичку не знайдено." };
+    if (skillId !== null) return (await prisma.persCustomSkill.updateMany({ where: { id: skillId, persId }, data })).count ? null : { success: false, error: "Навичку не знайдено." };
     if ((await prisma.persCustomSkill.count({ where: { persId, campaignSkillId: null } })) >= MAX_CUSTOM_SKILLS) return { success: false, error: `Можна додати до ${MAX_CUSTOM_SKILLS} навичок.` };
     await prisma.persCustomSkill.create({ data: { ...data, persId } });
     return null;
@@ -37,7 +38,9 @@ export async function saveCustomSkill(persId: number, skillId: number | null, in
 }
 
 export async function deleteCustomSkill(persId: number, skillId: number): Promise<void> {
-  await prisma.persCustomSkill.deleteMany({ where: { id: skillId, persId, campaignSkillId: null } });
+  const skill = await prisma.persCustomSkill.findFirst({ where: { id: skillId, persId }, select: { campaignSkillId: true } });
+  if (!skill) return;
+  await prisma.$transaction([prisma.persCustomSkill.delete({ where: { id: skillId } }), ...rememberRemovedCampaignCopy(persId, REMOVED_CAMPAIGN_SKILL_KIND, skill.campaignSkillId)]);
 }
 
 export async function saveCustomFeature(persId: number, featureId: number | null, input: CustomFeatureInput): Promise<CustomSaveFailure | null> {
@@ -47,14 +50,22 @@ export async function saveCustomFeature(persId: number, featureId: number | null
     await prisma.persCustomFeature.create({ data: { ...data, persId, usesRemaining: input.usesMax } });
     return null;
   }
-  const previous = await prisma.persCustomFeature.findFirst({ where: { id: featureId, persId, campaignFeatureId: null }, select: { usesMax: true, usesRemaining: true } });
+  const previous = await prisma.persCustomFeature.findFirst({ where: { id: featureId, persId }, select: { usesMax: true, usesRemaining: true } });
   if (!previous) return { success: false, error: "Здібність не знайдено." };
   await prisma.persCustomFeature.update({ where: { id: featureId }, data: { ...data, usesRemaining: findUsesRemainingAfterEdit(previous, input.usesMax) } });
   return null;
 }
 
 export async function deleteCustomFeature(persId: number, featureId: number): Promise<void> {
-  await prisma.persCustomFeature.deleteMany({ where: { id: featureId, persId, campaignFeatureId: null } });
+  const feature = await prisma.persCustomFeature.findFirst({ where: { id: featureId, persId }, select: { campaignFeatureId: true } });
+  if (!feature) return;
+  await prisma.$transaction([prisma.persCustomFeature.delete({ where: { id: featureId } }), ...rememberRemovedCampaignCopy(persId, REMOVED_CAMPAIGN_FEATURE_KIND, feature.campaignFeatureId)]);
+}
+
+/// Без цієї позначки наступна синхронізація кампанії повернула б герою видалену копію.
+function rememberRemovedCampaignCopy(persId: number, kind: string, templateId: number | null) {
+  if (templateId === null) return [];
+  return [prisma.persFeatureDescription.upsert({ where: { persId_kind_refId: { persId, kind, refId: templateId } }, create: { persId, kind, refId: templateId, description: "" }, update: {} })];
 }
 
 /// Умова на рядку, а не читання перед записом: два швидкі натискання не виходять за межі.

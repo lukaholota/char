@@ -6,8 +6,11 @@ import type { CampaignHouseRules } from "@/rules/house-rules";
 export const GAME_SESSION_STORE_KEY = "holota-active-game-session";
 
 type ActiveGameSession = { id: number; name: string };
-export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled">;
+export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled" | "isMoveGridOutsideCombat">;
+export type ObjectScatter = { isOn: boolean; sizeSpread: number };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
+
+type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "objectScatter">;
 
 type GameSessionState = {
   active: ActiveGameSession | null;
@@ -27,6 +30,12 @@ type GameSessionState = {
   isJournalDocked: boolean;
   sidePanelWidth: number;
   dockedJournalHeight: number;
+  /// Відсотки від звичайного розміру портретів над мапою.
+  portraitScale: number;
+  /// Слабкий компʼютер: кидки без 3D, одразу числом.
+  areDiceAnimated: boolean;
+  /// Звичайна вставка обʼєктів теж іде з розкидом; sizeSpread — на скільки розмір може відхилитися в обидва боки, частка.
+  objectScatter: ObjectScatter;
   activate: (session: ActiveGameSession) => void;
   rename: (sessionId: number, name: string) => void;
   deactivate: (sessionId: number) => void;
@@ -39,11 +48,14 @@ type GameSessionState = {
   dockJournal: (isDocked: boolean) => void;
   resizeSidePanel: (width: number) => void;
   resizeDockedJournal: (height: number) => void;
+  setViewPreferences: (preferences: Partial<ViewPreferences>) => void;
   markHydrated: () => void;
 };
 
 export const DEFAULT_SIDE_PANEL_WIDTH = 416;
 export const DEFAULT_DOCKED_JOURNAL_HEIGHT = 256;
+export const PORTRAIT_SCALE_RANGE = { min: 70, max: 160, step: 10 } as const;
+export const SCATTER_SPREAD_RANGE = { min: 0.05, max: 0.5, step: 0.05, initial: 0.3 } as const;
 
 export const useGameSessionStore = create<GameSessionState>()(
   persist(
@@ -60,6 +72,9 @@ export const useGameSessionStore = create<GameSessionState>()(
       isJournalDocked: false,
       sidePanelWidth: DEFAULT_SIDE_PANEL_WIDTH,
       dockedJournalHeight: DEFAULT_DOCKED_JOURNAL_HEIGHT,
+      portraitScale: 100,
+      areDiceAnimated: true,
+      objectScatter: { isOn: false, sizeSpread: SCATTER_SPREAD_RANGE.initial },
       activate: (session) => set({ active: session }),
       rename: (sessionId, name) => set((state) => (state.active?.id === sessionId && state.active.name !== name ? { active: { id: sessionId, name } } : state)),
       deactivate: (sessionId) => set((state) => (state.active?.id === sessionId ? { active: null } : state)),
@@ -82,12 +97,13 @@ export const useGameSessionStore = create<GameSessionState>()(
       dockJournal: (isJournalDocked) => set({ isJournalDocked }),
       resizeSidePanel: (sidePanelWidth) => set({ sidePanelWidth }),
       resizeDockedJournal: (dockedJournalHeight) => set({ dockedJournalHeight }),
+      setViewPreferences: (preferences) => set(preferences),
       markHydrated: () => set({ isHydrated: true }),
     }),
     {
       name: GAME_SESSION_STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight }),
+      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, objectScatter }),
       onRehydrateStorage: (initial) => () => initial.markHydrated(),
     },
   ),

@@ -41,6 +41,18 @@ describe("game roll outbox", () => {
     expect(handlers.onDropped).toHaveBeenCalledWith(expect.objectContaining({ draft: expect.objectContaining({ idempotencyKey: "refused" }) }), "rejected");
   });
 
+  it("sends a roll queued while the previous one was being sent in the same pass, without retrying a stuck one", async () => {
+    const storage = createMemoryStorage();
+    for (const key of ["attack", "stuck"]) enqueueGameRoll(storage, buildQueued(key));
+    const send = vi.fn(async (item: QueuedGameRoll): Promise<SendOutcome> => (item.draft.idempotencyKey === "stuck" ? { kind: "retry" } : { kind: "sent", event: sentEvent }));
+    const onSent = vi.fn((item: QueuedGameRoll) => {
+      if (item.draft.idempotencyKey === "attack") enqueueGameRoll(storage, buildQueued("damage"));
+    });
+
+    expect(await flushOutbox(storage, { send, onSent, onDropped: vi.fn(), now: () => 2_000 })).toBe(1);
+    expect(send.mock.calls.map(([item]) => item.draft.idempotencyKey)).toEqual(["attack", "stuck", "damage"]);
+  });
+
   it("drops a roll older than ten minutes without sending it", async () => {
     const storage = createMemoryStorage();
     enqueueGameRoll(storage, buildQueued("stale", 0));

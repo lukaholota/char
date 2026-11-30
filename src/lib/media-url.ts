@@ -23,3 +23,15 @@ export function readMediaBaseUrl(): string {
 export function buildMediaObjectKey(key: string, size: MediaImageSize): string {
   return size === "thumbnail" ? `${key}${THUMBNAIL_SUFFIX}.webp` : `${key}.webp`;
 }
+
+const VIDEO_KEY = /\.(?:webm|mp4)$/;
+const VIDEO_STILL_SUFFIX = new RegExp(`(\\.(?:webm|mp4))(?:${THUMBNAIL_SUFFIX})?\\.webp$`);
+
+/// Відео бібліотеки лежить під самим ключем (`…/uuid.webm`), а кадр і мініатюра — під звичними `<ключ>.webp` і `<ключ>-96.webp`.
+export function isVideoMediaKey(key: string): boolean {
+  return VIDEO_KEY.test(key);
+}
+
+export function findMediaVideoUrl(stillUrl: string | null): string | null {
+  return isMediaImageUrl(stillUrl) && VIDEO_STILL_SUFFIX.test(stillUrl) ? stillUrl.replace(VIDEO_STILL_SUFFIX, "$1") : null;
+}

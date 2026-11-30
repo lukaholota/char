@@ -13,6 +13,10 @@ type Point = { clientX: number; clientY: number };
 export type MapTool = "ruler" | "area" | "draw" | "objects" | "walls" | "light" | "fog" | "floors" | "atmosphere" | "sounds" | "grid" | "view" | "summon";
 type ToShare = (point: Point) => TokenPosition | null;
 
+const SETTINGS_ONLY_TOOLS: readonly MapTool[] = ["view", "sounds", "atmosphere"];
+/// Панель налаштувань нічого не малює на мапі, тож портрети поверх мапи лишаються — у «Вигляді» видно, як міняється їхній розмір.
+export const isToolWorkingOnMap = (tool: MapTool | null) => tool !== null && !SETTINGS_ONLY_TOOLS.includes(tool);
+
 const TAP_SLOP_SHARE = 0.004;
 export const clampShare = (point: TokenPosition) => ({ x: Math.min(1, Math.max(0, point.x)), y: Math.min(1, Math.max(0, point.y)) });
 /// Мазок пензля видно під пальцем ще до відповіді сервера, разом з усім туманом.

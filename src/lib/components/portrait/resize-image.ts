@@ -82,6 +82,49 @@ export async function shrinkObjectImageForUpload(file: File): Promise<Blob> {
   }
 }
 
+const VIDEO_STILL_AT_SECONDS = 0.1;
+const VIDEO_STILL_TIMEOUT_MS = 15_000;
+
+/// Кадр відео лишає прозорість — з нього сервер робить мініатюру, а мапа показує його, де відео не грає.
+export async function captureVideoStillForUpload(file: Blob): Promise<Blob> {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  const url = URL.createObjectURL(file);
+  try {
+    await seekVideoForStill(video, url);
+    const bitmap = await createImageBitmap(video);
+    try {
+      return await encodeCanvas(drawFitted(bitmap, CLIENT_PORTRAIT_EDGE), 0.85);
+    } finally {
+      bitmap.close();
+    }
+  } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function seekVideoForStill(video: HTMLVideoElement, url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Браузер не відкрив відео")), VIDEO_STILL_TIMEOUT_MS);
+    video.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("Браузер не відкрив відео"));
+    };
+    video.onloadeddata = () => {
+      video.currentTime = Math.min(VIDEO_STILL_AT_SECONDS, video.duration / 2 || 0);
+    };
+    video.onseeked = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    video.preload = "auto";
+    video.src = url;
+  });
+}
+
 function encodeCanvas(canvas: HTMLCanvasElement, quality: number, type = OUTPUT_TYPE): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Браузер не зміг стиснути картинку"))), type, quality);

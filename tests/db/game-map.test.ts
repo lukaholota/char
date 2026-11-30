@@ -232,6 +232,9 @@ describe("мапа кімнати", () => {
     const copy = await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: copied.value.id } });
     expect(copy).toMatchObject({ customName: "Варта", borderColor: "green", number: 2, tokenRotation: 90, tokenScalePercent: 150, isNameHidden: true, conditions: [], tokenX: 0.56, tokenY: 0.26 });
     expect(copy.hpCurrent).toBe(copy.hpMax);
+    const pasted = await duplicateMapCreature(sessionId, gm.id, original.id, 3, sceneId!, { x: 0.1, y: 0.8 });
+    if (!pasted.ok) throw new Error(pasted.error);
+    expect(await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: pasted.value.id } })).toMatchObject({ tokenX: 0.1, tokenY: 0.8 });
     expect(await duplicateMapCreature(sessionId, gm.id, 999_999, 1, sceneId!)).toEqual({ ok: false, error: "creature_gone" });
   });
 

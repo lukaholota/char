@@ -2395,6 +2395,7 @@ ALTER TABLE ONLY public.game_map_creature ALTER COLUMN floor SET (pg_attver=9356
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN is_name_hidden SET (pg_attver=9544376384);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN border_color SET (pg_attver=9578206816);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN controller_member_id SET (pg_attver=9661039392);
+ALTER TABLE ONLY public.game_map_creature ALTER COLUMN hp_temp SET (pg_attver=9708901480);
 
 
 --
@@ -3691,7 +3692,7 @@ CREATE TABLE public.pers_feature_description (
     ref_id integer NOT NULL,
     description text NOT NULL,
     updated_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pers_feature_description_kind_check CHECK (((kind)::text = ANY ((ARRAY['FEATURE'::character varying, 'FEAT'::character varying, 'INFUSION'::character varying])::text[])))
+    CONSTRAINT pers_feature_description_kind_check CHECK (((kind)::text = ANY ((ARRAY['FEATURE'::character varying, 'FEAT'::character varying, 'INFUSION'::character varying, 'NAME:FEATURE'::character varying, 'NAME:FEAT'::character varying, 'NAME:INFUSION'::character varying, 'HIDE:FEATURE'::character varying, 'HIDE:CAMP_SKILL'::character varying, 'HIDE:CAMP_FEAT'::character varying])::text[])))
 );
 
 

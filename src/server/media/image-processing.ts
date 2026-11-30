@@ -14,6 +14,9 @@ const PRINT_JPEG_QUALITY = 88;
 
 export type ProcessedImage = { full: Uint8Array; thumbnail: Uint8Array };
 export type AcceptedImageType = "jpeg" | "png" | "webp";
+export type AcceptedVideoType = "webm" | "mp4";
+/// HEIF і AVIF теж починаються з `ftyp`, але це картинки, а не відео.
+const STILL_IMAGE_BRANDS = new Set(["mif1", "msf1", "heic", "heix", "hevc", "hevx", "avif", "avis"]);
 
 sharp.concurrency(1);
 
@@ -24,6 +27,13 @@ export function detectImageType(bytes: Uint8Array): AcceptedImageType | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
   if (readAscii(bytes, 0, 4) === "RIFF" && readAscii(bytes, 8, 12) === "WEBP") return "webp";
+  return null;
+}
+
+export function detectVideoType(bytes: Uint8Array): AcceptedVideoType | null {
+  if (bytes.length < 12) return null;
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "webm";
+  if (readAscii(bytes, 4, 8) === "ftyp" && !STILL_IMAGE_BRANDS.has(readAscii(bytes, 8, 12))) return "mp4";
   return null;
 }
 

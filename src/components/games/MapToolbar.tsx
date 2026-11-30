@@ -3,6 +3,7 @@
 import { BrickWall, ChevronDown, CloudFog, CloudSnow, Flame, Grid3x3, Layers, Lightbulb, Maximize2, Minus, Package, PawPrint, PencilLine, Plus, Redo2, Ruler, RotateCw, Scan, SlidersHorizontal, Undo2, Volume2, X, type LucideIcon } from "lucide-react";
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { MapHistory } from "./map-history";
 import { ESCAPE_KEYS, useMapKey } from "./use-map-key";
@@ -162,5 +163,14 @@ export function HistoryButtons({ history }: { history: MapHistory }) {
       <Button type="button" variant="outline" onClick={history.undo ?? undefined} disabled={!history.undo} aria-label="Скасувати" title="Скасувати" className="h-11 w-11 shrink-0 p-0"><Undo2 className="h-4 w-4" aria-hidden /></Button>
       <Button type="button" variant="outline" onClick={history.redo ?? undefined} disabled={!history.redo} aria-label="Повторити" title="Повторити" className="h-11 w-11 shrink-0 p-0"><Redo2 className="h-4 w-4" aria-hidden /></Button>
     </>
+  );
+}
+
+export function SwitchRow({ label, isChecked, onChange }: { label: string; isChecked: boolean; onChange: (isChecked: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
+      {label}
+      <Switch checked={isChecked} onCheckedChange={onChange} />
+    </label>
   );
 }

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { addSceneObjectAction, changeSceneObjectAction, moveSceneObjectsAction, removeSceneObjectsAction } from "@/lib/actions/game-scene-tools";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { applyObjectTransform, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, toObjectPlacement, type ObjectAppearance, type ObjectPlacement, type SceneObjectView } from "@/rules/game-objects";
+import { applyObjectTransform, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, placeObjectCopy, toObjectPlacement, type ObjectAppearance, type ObjectPlacement, type SceneObjectView } from "@/rules/game-objects";
 import { findPastePosition, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
 import type { FloorId } from "@/rules/game-floors";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { holdValueBefore, pushUndoStep, rememberUndo } from "./map-history";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { dropOptimistic, readOptimistic, sendOptimistic, showOptimistic, useOptimisticReader } from "./optimistic-values";
 import { createIdChain } from "./id-chain";
 import { findTappedObjectId } from "./MapTokenSlot";
@@ -217,7 +218,7 @@ export function useMapObjects({ view, shownFloor, editing, gridColumns, findDrop
     },
     preview,
     previewAppearance,
-    copy: actOnChosen((object) => pasteCopy(object.imageKey, { ...toObjectPlacement(object), at: findPastePosition(object.at, 1) })),
+    copy: actOnChosen((object) => pasteCopy(object.imageKey, placeObjectCopy(toObjectPlacement(object), findPastePosition(object.at, 1), useGameSessionStore.getState().objectScatter))),
     pasteCopy,
     pasteMany,
     toggleHidden: actOnChosen((object) => {

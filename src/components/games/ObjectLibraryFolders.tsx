@@ -4,7 +4,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { FolderPlus, FolderUp, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ACCEPTED_IMAGE_MIME_TYPES } from "@/lib/media-upload-limits";
+import { ACCEPTED_LIBRARY_MIME_TYPES } from "@/lib/media-upload-limits";
 
 type Folder = { id: number; name: string };
 type Props = {
@@ -50,7 +50,7 @@ export function ObjectLibraryFolders({ folders, folderId, isBusy, canUpload, mov
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={!canUpload} className="min-h-10 gap-2" onClick={() => filesRef.current?.click()}><Images className="h-4 w-4" aria-hidden />Кілька файлів</Button>
         <Button type="button" variant="outline" disabled={!canUpload} className="min-h-10 gap-2" onClick={() => folderRef.current?.click()}><FolderUp className="h-4 w-4" aria-hidden />Папка з диска</Button>
-        <input ref={filesRef} type="file" multiple accept={ACCEPTED_IMAGE_MIME_TYPES} aria-label="Завантажити кілька файлів" className="sr-only" tabIndex={-1} onChange={(event) => pick(event, false)} />
+        <input ref={filesRef} type="file" multiple accept={ACCEPTED_LIBRARY_MIME_TYPES} aria-label="Завантажити кілька файлів" className="sr-only" tabIndex={-1} onChange={(event) => pick(event, false)} />
         <input ref={folderRef} type="file" multiple {...{ webkitdirectory: "" }} aria-label="Завантажити папку з диска" className="sr-only" tabIndex={-1} onChange={(event) => pick(event, true)} />
       </div>
       {folders.length ? (

@@ -318,6 +318,10 @@ describe("Офлайн-аудит 2026-09-18 — ресурси рис, заря
     expect(isOfflineOperation(operation({ kind: "item-state", magicItemId: 7, isActive: true }))).toBe(true);
     expect(isOfflineOperation(operation({ kind: "item-state", magicItemId: "7" as never, isActive: true }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "magic-item-charges", persMagicItemId: 1, step: 1.5 }))).toBe(false);
+    expect(isOfflineOperation(operation({ kind: "ammo", ammoKind: "ARROW", mode: "step", amount: -1 }))).toBe(true);
+    expect(isOfflineOperation(operation({ kind: "ammo", ammoKind: "ROCK" as never, mode: "step", amount: -1 }))).toBe(false);
+    expect(isOfflineOperation(operation({ kind: "ammo", ammoKind: "BOLT", mode: "add" as never, amount: 1 }))).toBe(false);
+    expect(isOfflineOperation(operation({ kind: "ammo", ammoKind: "BOLT", mode: "set", amount: 1e6 }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "spell-prepared", spellId: 1, isPrepared: "так" as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "hit-dice", remainingByClass: null as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "restore-pact-slot" }))).toBe(true);

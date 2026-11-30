@@ -19,7 +19,8 @@ import {
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { findCombatNewcomers, moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { CARD_WIDTH, CombatantItem, CombatantPortrait, SpotlightPortraitButton } from "./CombatantItem";
+import { PortraitScaleHandle } from "./PortraitScaleHandle";
+import { CARD_WIDTH, CombatantItem, CombatantPortrait, SpotlightPortraitButton, usePortraitScaleStyle } from "./CombatantItem";
 import { usePortraitSpotlight, type PortraitSpotlightInput } from "./use-token-conditions";
 import { sendOptimistic, useOptimistic } from "./optimistic-values";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
@@ -148,11 +149,12 @@ export const CompactCombatContext = createContext(false);
 /// Поза боєм стоять лише герої, без ініціативи. Відкрита панель чи інструмент забирає їх із мапи, а з ряду над нею — лише на вузькому екрані.
 export function PartyPortraits({ view, placement }: { view: GameSessionView; placement?: PortraitPlacement }) {
   const isCompact = useContext(CompactCombatContext);
+  const portraitScaleStyle = usePortraitScaleStyle();
   const heroes = view.members.filter((member) => member.persId !== null);
   if (heroes.length === 0) return null;
   return (
-    <div className={cn("min-w-0 [container-type:inline-size]", isCompact && (placement?.isOverMap ? "hidden" : "hidden [@container(min-width:40rem)]:block"))}>
-      <div className="pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-1">
+    <div style={portraitScaleStyle} className={cn("min-w-0 [container-type:inline-size]", isCompact && (placement?.isOverMap ? "hidden" : "hidden [@container(min-width:40rem)]:block"))}>
+      <div className="group/portraits pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-1">
         <ul aria-label="Герої" className="flex min-w-0 gap-3 overflow-x-auto px-2.5 pb-2.5 pt-4">
           {heroes.map((hero) => (
             <li key={hero.heroId} className={cn("shrink-0", CARD_WIDTH)}>
@@ -160,6 +162,7 @@ export function PartyPortraits({ view, placement }: { view: GameSessionView; pla
             </li>
           ))}
         </ul>
+        <PortraitScaleHandle className={placement?.isOverMap ? OVER_MAP : undefined} />
         {placement ? <span className={cn("shrink-0 rounded-md", placement.isOverMap && OVER_MAP)}><PlacementButton placement={placement} /></span> : null}
       </div>
     </div>
@@ -200,13 +203,14 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, newcomers, plac
   const isOpen = look === "open";
   const current = combat.combatants.find((combatant) => combatant.id === combat.currentId);
   useCenterCurrentCombatant(listRef, combat.currentId);
+  const portraitScaleStyle = usePortraitScaleStyle();
   const controls = canControl ? { sessionId, combat, rounds: combat.round, isPending, run } : null;
   const isMyTurn = !canControl && myUserId !== null && current?.hero?.userId === myUserId;
   const editInitiative = (combatantId: number, initiative: number) =>
     run(() => setCombatantInitiativeAction(sessionId, combatantId, initiative), () => captureGameEvent("game_combat_initiative_edited", {}));
   return (
-    <div className="shrink-0 [container-type:inline-size]">
-      <section aria-label="Бій" className={cn("pointer-events-auto rounded-2xl border border-arcane-400/30 p-2", placement?.isOverMap ? cn("mx-auto w-fit max-w-full", OVER_MAP) : "bg-arcane-500/5")}>
+    <div style={portraitScaleStyle} className="shrink-0 [container-type:inline-size]">
+      <section aria-label="Бій" className={cn("group/portraits pointer-events-auto rounded-2xl border border-arcane-400/30 p-2", placement?.isOverMap ? cn("mx-auto w-fit max-w-full", OVER_MAP) : "bg-arcane-500/5")}>
         <div className={LOOK_LAYOUT[look]}>
           <div className={cn("flex min-w-0 items-center gap-x-2 pl-1", isOpen ? "[@container(min-width:48rem)]:max-w-[14rem] [@container(min-width:48rem)]:flex-wrap" : "flex-1")}>
             <h2 className="shrink-0 font-rpg-display text-lg text-slate-50">{isCompact ? `Раунд ${combat.round}` : `Бій · раунд ${combat.round}`}</h2>
@@ -216,6 +220,7 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, newcomers, plac
               </Button>
             )}
             {placement ? <PlacementButton placement={placement} /> : null}
+            {isOpen ? <PortraitScaleHandle /> : null}
             <p aria-live="polite" className={cn("min-w-0 flex-1 text-sm leading-tight text-slate-300", isOpen ? "line-clamp-2 [@container(min-width:48rem)]:line-clamp-none [@container(min-width:48rem)]:basis-full" : "truncate")}>{describeCurrentTurn(combat, canControl ? null : myUserId)}</p>
           </div>
           {isOpen ? (

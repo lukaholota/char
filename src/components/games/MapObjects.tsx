@@ -3,16 +3,17 @@
 import { ArrowDownToLine, ArrowUpToLine, Copy, Trash2 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { OBJECT_LIMITS, OBJECT_SCALE_RANGE, toObjectPlacement, toObjectTransform, type SceneObjectView } from "@/rules/game-objects";
 import { TokenImageLibrary } from "./CreatureImageSection";
 import type { MapHistory } from "./map-history";
-import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import { ObjectLibraryPicker } from "./ObjectLibraryPicker";
 import { MapObjectAppearance } from "./MapObjectAppearance";
+import { ObjectScatterControls } from "./ObjectScatter";
 import { GroupedTokenFrame, TokenTransformHandles } from "./TokenTransformControls";
+import { LoopingMediaVideo } from "./LoopingMediaVideo";
 import type { MapObjects } from "./use-map-objects";
 
 const SIZE_STEP = 0.25;
@@ -32,9 +33,13 @@ export function MapObjectsLayer({ objects, isGrouped }: { objects: MapObjects; i
         const isEditing = objects.isEditable(object);
         const box = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, width: `${objects.findWidthShare(object) * 100}%` };
         const appearance = object.appearance;
+        const look = { transform: object.rotation ? `rotate(${object.rotation}deg)` : undefined, filter: appearance ? `brightness(${appearance.brightness}%) contrast(${appearance.contrast}%) hue-rotate(${appearance.hue}deg)` : undefined, opacity: appearance ? appearance.opacity / 100 : undefined };
+        const label = isEditing ? "" : (object.name ?? "");
         const image = (
-          // eslint-disable-next-line @next/next/no-img-element -- зображення з бібліотеки вже стиснуте до webp, а розмір залежить від зуму мапи
-          <img src={object.imageUrl} alt={isEditing ? "" : (object.name ?? "")} width={512} height={Math.round(512 / object.aspect)} draggable={false} className="block h-auto w-full select-none" style={{ transform: object.rotation ? `rotate(${object.rotation}deg)` : undefined, filter: appearance ? `brightness(${appearance.brightness}%) contrast(${appearance.contrast}%) hue-rotate(${appearance.hue}deg)` : undefined, opacity: appearance ? appearance.opacity / 100 : undefined }} />
+          <LoopingMediaVideo stillUrl={object.imageUrl} label={label} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" style={look}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- зображення з бібліотеки вже стиснуте до webp, а розмір залежить від зуму мапи */}
+            <img src={object.imageUrl} alt={label} width={512} height={Math.round(512 / object.aspect)} draggable={false} className="block h-auto w-full select-none" style={look} />
+          </LoopingMediaVideo>
         );
         return (
           <div key={object.id} data-object-tap={object.id} className={cn("absolute -translate-x-1/2 -translate-y-1/2", !isEditing && "pointer-events-none", object.isHidden && "opacity-50", objects.ghostId === object.id && "opacity-80")} style={box}>
@@ -71,6 +76,7 @@ export function ObjectsPanel({ objects, history, onClose }: { objects: MapObject
           )}
         </>
       )}
+      <ObjectScatterControls />
     </ToolPanel>
   );
 }
@@ -83,13 +89,11 @@ function ChosenObjectPanel({ object, objects, history, onClose }: { object: Scen
   return (
     <ToolPanel title={describeObject(object)} onClose={onClose} aside={<HistoryButtons history={history} />}>
       <ObjectNameField name={object.name} onSave={(name) => objects.change(object.id, { ...placement, name })} />
-      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
-        Сховати від гравців
-        <Switch checked={object.isHidden} onCheckedChange={objects.toggleHidden} />
-      </label>
+      <SwitchRow label="Сховати від гравців" isChecked={object.isHidden} onChange={objects.toggleHidden} />
       <Stepper label="Розмір" value={describeCells(object.widthCells)} onStep={changeSize} canDecrease={object.widthCells > OBJECT_LIMITS.widthCells.min} canIncrease={object.widthCells < OBJECT_LIMITS.widthCells.max} />
       <Stepper label="Поворот" value={`${object.rotation}°`} onStep={turn} />
       <MapObjectAppearance value={object.appearance} onPreview={(appearance) => objects.previewAppearance(object.id, appearance)} onCommit={(appearance) => objects.change(object.id, { ...placement, appearance })} />
+      <ObjectScatterControls />
       <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
         <Button type="button" variant="outline" onClick={objects.raise} className="h-11 gap-2"><ArrowUpToLine className="h-4 w-4" aria-hidden />Наперед</Button>
         <Button type="button" variant="outline" onClick={objects.lower} className="h-11 gap-2"><ArrowDownToLine className="h-4 w-4" aria-hidden />Назад</Button>

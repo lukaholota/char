@@ -2,10 +2,10 @@ import { isRecord } from "./abilities";
 
 export type MagicSystem = "SLOTS" | "POINTS";
 export type SharedHouseRules = { attunementLimit: number | null; magicSystem: MagicSystem | null };
-export type PersHouseRules = SharedHouseRules & { darkvisionRange: number | null };
+export type PersHouseRules = SharedHouseRules & { darkvisionRange: number | null; isAmmoAutoSpent: boolean };
 /// isDamageConfirmedByGm — шкода гравців чекає майстра, лише якщо він сам це ввімкнув.
-/// isAttackTrayShown, isDamageAutoRolled — типові кидки атаки в кімнаті; гравець може змінити їх для себе.
-export type CampaignHouseRules = SharedHouseRules & { damageTypes: string[]; isDamageConfirmedByGm: boolean; isAttackTrayShown: boolean; isDamageAutoRolled: boolean };
+/// isAttackTrayShown, isDamageAutoRolled, isMoveGridOutsideCombat — типові налаштування кімнати; гравець може змінити їх для себе.
+export type CampaignHouseRules = SharedHouseRules & { damageTypes: string[]; isDamageConfirmedByGm: boolean; isAttackTrayShown: boolean; isDamageAutoRolled: boolean; isMoveGridOutsideCombat: boolean };
 export type HouseRules = { attunementLimit: number | null; magicSystem: MagicSystem; damageTypes: string[] };
 
 export const ATTUNEMENT_LIMIT_MAX = 20;
@@ -15,7 +15,7 @@ export const DARKVISION_OVERRIDE_MAX = 300;
 
 export function parsePersHouseRules(value: unknown): PersHouseRules {
   const raw = isRecord(value) ? value : {};
-  return { ...parseSharedHouseRules(raw), darkvisionRange: readWholeInRange(raw.darkvisionRange, 0, DARKVISION_OVERRIDE_MAX) };
+  return { ...parseSharedHouseRules(raw), darkvisionRange: readWholeInRange(raw.darkvisionRange, 0, DARKVISION_OVERRIDE_MAX), isAmmoAutoSpent: raw.isAmmoAutoSpent !== false };
 }
 
 function parseSharedHouseRules(raw: Record<string, unknown>): SharedHouseRules {
@@ -31,7 +31,7 @@ function readWholeInRange(value: unknown, min: number, max: number): number | nu
 
 export function parseCampaignHouseRules(value: unknown): CampaignHouseRules {
   const raw = isRecord(value) ? value : {};
-  return { ...parseSharedHouseRules(raw), damageTypes: parseCustomDamageTypes(raw.damageTypes), isDamageConfirmedByGm: raw.isDamageConfirmedByGm === true, isAttackTrayShown: raw.isAttackTrayShown !== false, isDamageAutoRolled: raw.isDamageAutoRolled !== false };
+  return { ...parseSharedHouseRules(raw), damageTypes: parseCustomDamageTypes(raw.damageTypes), isDamageConfirmedByGm: raw.isDamageConfirmedByGm === true, isAttackTrayShown: raw.isAttackTrayShown !== false, isDamageAutoRolled: raw.isDamageAutoRolled !== false, isMoveGridOutsideCombat: raw.isMoveGridOutsideCombat === true };
 }
 
 export function parseCustomDamageTypes(value: unknown): string[] {

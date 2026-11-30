@@ -74,6 +74,7 @@ import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { buildAbilityRollContext, buildInitiativeRollContext } from "@/lib/components/dice/roll-contexts";
 import { AbilityScoreCard } from "@/lib/components/characterSheet/AbilityScoreCard";
 import { SensesAndResistancesCard } from "./SensesAndResistancesCard";
+import { InventoryFields } from "../InventoryCard";
 import { PersHouseRulesDialog } from "../PersHouseRulesDialog";
 import { useLongPress } from "@/hooks/useLongPress";
 import { PASSIVE_SKILLS } from "@/lib/components/characterSheet/passive-skills";
@@ -155,7 +156,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
 
   const [draftProficiencies, setDraftProficiencies] = useState<string>(() => readProficiencyText(pers).proficiencies);
   const [draftLanguages, setDraftLanguages] = useState<string>(() => readProficiencyText(pers).languages);
-  const [draftEquipment, setDraftEquipment] = useState<string>(() => String((pers as any).customEquipment ?? ""));
   const [draftTraits, setDraftTraits] = useState<string>(() => String(pers.personalityTraits ?? ""));
   const [draftIdeals, setDraftIdeals] = useState<string>(() => String(pers.ideals ?? ""));
   const [draftBonds, setDraftBonds] = useState<string>(() => String(pers.bonds ?? ""));
@@ -164,11 +164,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
   const [draftNotes, setDraftNotes] = useState<string>(() => String(pers.notes ?? ""));
   const [draftAlignment, setDraftAlignment] = useState<string>(() => String((pers as any).alignment ?? ""));
   const [draftXp, setDraftXp] = useState<string>(() => String((pers as any).xp ?? 0));
-  const [draftCp, setDraftCp] = useState<string>(() => String((pers as any).cp ?? "0"));
-  const [draftEp, setDraftEp] = useState<string>(() => String((pers as any).ep ?? "0"));
-  const [draftSp, setDraftSp] = useState<string>(() => String((pers as any).sp ?? "0"));
-  const [draftGp, setDraftGp] = useState<string>(() => String((pers as any).gp ?? "0"));
-  const [draftPp, setDraftPp] = useState<string>(() => String((pers as any).pp ?? "0"));
 
   // Track the version of data currently in drafts to avoid "blinking" during sync
   const lastSavedDataRef = useRef<any>(null);
@@ -192,7 +187,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       const serverProficiencyText = readProficiencyText(pers);
       const serverProf = serverProficiencyText.proficiencies;
       const serverLang = serverProficiencyText.languages;
-      const serverEquip = String((pers as any).customEquipment ?? "");
       const serverTraits = String(pers.personalityTraits ?? "");
       const serverIdeals = String(pers.ideals ?? "");
       const serverBonds = String(pers.bonds ?? "");
@@ -201,16 +195,10 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       const serverNotes = String(pers.notes ?? "");
       const serverAlign = String((pers as any).alignment ?? "");
       const serverXp = String((pers as any).xp ?? 0);
-      const serverCp = String((pers as any).cp ?? "0");
-      const serverEp = String((pers as any).ep ?? "0");
-      const serverSp = String((pers as any).sp ?? "0");
-      const serverGp = String((pers as any).gp ?? "0");
-      const serverPp = String((pers as any).pp ?? "0");
 
       const isSameAsLastSaved = lastSavedDataRef.current &&
         lastSavedDataRef.current.customProficiencies === serverProf &&
         lastSavedDataRef.current.customLanguagesKnown === serverLang &&
-        lastSavedDataRef.current.customEquipment === serverEquip &&
         lastSavedDataRef.current.personalityTraits === serverTraits &&
         lastSavedDataRef.current.ideals === serverIdeals &&
         lastSavedDataRef.current.bonds === serverBonds &&
@@ -218,18 +206,12 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         lastSavedDataRef.current.backstory === serverBackstory &&
         lastSavedDataRef.current.notes === serverNotes &&
         lastSavedDataRef.current.alignment === serverAlign &&
-        String(lastSavedDataRef.current.xp) === serverXp &&
-        String(lastSavedDataRef.current.cp) === serverCp &&
-        String(lastSavedDataRef.current.ep) === serverEp &&
-        String(lastSavedDataRef.current.sp) === serverSp &&
-        String(lastSavedDataRef.current.gp) === serverGp &&
-        String(lastSavedDataRef.current.pp) === serverPp;
+        String(lastSavedDataRef.current.xp) === serverXp;
 
       // Check if local drafts have changed since we last started a save
       const isLocalDirtySinceSave = lastSavedDataRef.current && (
         draftProficiencies !== lastSavedDataRef.current.customProficiencies ||
         draftLanguages !== lastSavedDataRef.current.customLanguagesKnown ||
-        draftEquipment !== lastSavedDataRef.current.customEquipment ||
         draftTraits !== lastSavedDataRef.current.personalityTraits ||
         draftIdeals !== lastSavedDataRef.current.ideals ||
         draftBonds !== lastSavedDataRef.current.bonds ||
@@ -237,12 +219,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         draftBackstory !== lastSavedDataRef.current.backstory ||
         draftNotes !== lastSavedDataRef.current.notes ||
         draftAlignment !== lastSavedDataRef.current.alignment ||
-        draftXp !== String(lastSavedDataRef.current.xp) ||
-        draftCp !== lastSavedDataRef.current.cp ||
-        draftEp !== lastSavedDataRef.current.ep ||
-        draftSp !== lastSavedDataRef.current.sp ||
-        draftGp !== lastSavedDataRef.current.gp ||
-        draftPp !== lastSavedDataRef.current.pp
+        draftXp !== String(lastSavedDataRef.current.xp)
       );
 
       // If we just saved something, and the server still has the OLD data, don't sync yet.
@@ -251,7 +228,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       if (!isLocalDirtySinceSave && (!lastSavedDataRef.current || isSameAsLastSaved)) {
         setDraftProficiencies(serverProf);
         setDraftLanguages(serverLang);
-        setDraftEquipment(serverEquip);
         setDraftTraits(serverTraits);
         setDraftIdeals(serverIdeals);
         setDraftBonds(serverBonds);
@@ -260,11 +236,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         setDraftNotes(serverNotes);
         setDraftAlignment(serverAlign);
         setDraftXp(serverXp);
-        setDraftCp(serverCp);
-        setDraftEp(serverEp);
-        setDraftSp(serverSp);
-        setDraftGp(serverGp);
-        setDraftPp(serverPp);
         
         // Clear the ref once we've successfully synced with the new data
         if (isSameAsLastSaved) {
@@ -281,7 +252,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
     const isDirty =
       draftProficiencies !== String((pers as any).customProficiencies ?? "") ||
       draftLanguages !== String((pers as any).customLanguagesKnown ?? "") ||
-      draftEquipment !== String((pers as any).customEquipment ?? "") ||
       draftTraits !== String(pers.personalityTraits ?? "") ||
       draftIdeals !== String(pers.ideals ?? "") ||
       draftBonds !== String(pers.bonds ?? "") ||
@@ -289,12 +259,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       draftBackstory !== String(pers.backstory ?? "") ||
       draftNotes !== String(pers.notes ?? "") ||
       draftAlignment !== String((pers as any).alignment ?? "") ||
-      draftXp !== String((pers as any).xp ?? 0) ||
-      draftCp !== String((pers as any).cp ?? "0") ||
-      draftEp !== String((pers as any).ep ?? "0") ||
-      draftSp !== String((pers as any).sp ?? "0") ||
-      draftGp !== String((pers as any).gp ?? "0") ||
-      draftPp !== String((pers as any).pp ?? "0");
+      draftXp !== String((pers as any).xp ?? 0);
 
     if (!isDirty) return;
 
@@ -302,7 +267,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       const dataToSave = {
         customProficiencies: draftProficiencies,
         customLanguagesKnown: draftLanguages,
-        customEquipment: draftEquipment,
         personalityTraits: draftTraits,
         ideals: draftIdeals,
         bonds: draftBonds,
@@ -311,11 +275,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         notes: draftNotes,
         alignment: draftAlignment,
         xp: parseInt(draftXp) || 0,
-        cp: draftCp,
-        ep: draftEp,
-        sp: draftSp,
-        gp: draftGp,
-        pp: draftPp,
       };
 
       // Save in background; don't block HP modal UX.
@@ -342,7 +301,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
     didInitDetails,
     draftProficiencies,
     draftLanguages,
-    draftEquipment,
     draftTraits,
     draftIdeals,
     draftBonds,
@@ -351,11 +309,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
     draftNotes,
     draftAlignment,
     draftXp,
-    draftCp,
-    draftEp,
-    draftSp,
-    draftGp,
-    draftPp,
     pers,
     persId,
     isReadOnly,
@@ -901,71 +854,9 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
               </div>
             </div>
 
-            {/* Coins */}
             <div className="space-y-1">
-              <div className="text-xs font-semibold text-slate-200">Монети</div>
-              <div className="grid grid-cols-5 gap-2">
-                <div className="space-y-0.5">
-                  <div className="text-[10px] text-center text-amber-600 font-bold">CP</div>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    value={draftCp}
-                    onChange={(e) => setDraftCp(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-slate-950/40 border-white/10 text-slate-100 text-center text-sm px-1"
-                    min={0}
-                  />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-[10px] text-center text-slate-400 font-bold">EP</div>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    value={draftEp}
-                    onChange={(e) => setDraftEp(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-slate-950/40 border-white/10 text-slate-100 text-center text-sm px-1"
-                    min={0}
-                  />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-[10px] text-center text-slate-300 font-bold">SP</div>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    value={draftSp}
-                    onChange={(e) => setDraftSp(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-slate-950/40 border-white/10 text-slate-100 text-center text-sm px-1"
-                    min={0}
-                  />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-[10px] text-center text-yellow-400 font-bold">GP</div>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    value={draftGp}
-                    onChange={(e) => setDraftGp(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-slate-950/40 border-white/10 text-slate-100 text-center text-sm px-1"
-                    min={0}
-                  />
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-[10px] text-center text-cyan-300 font-bold">PP</div>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    value={draftPp}
-                    onChange={(e) => setDraftPp(e.target.value)}
-                    disabled={isReadOnly}
-                    className="bg-slate-950/40 border-white/10 text-slate-100 text-center text-sm px-1"
-                    min={0}
-                  />
-                </div>
-              </div>
+              <div className="text-xs font-semibold text-slate-200">Інвентар</div>
+              <InventoryFields pers={pers} isReadOnly={isReadOnly} />
             </div>
 
             <div className="space-y-1">
@@ -984,18 +875,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
                 style={{ fieldSizing: "content" }}
                 className="w-full min-h-32 rounded-md border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-slate-100 outline-none focus:ring-1 focus:ring-white/20"
                 placeholder={isReadOnly ? "" : "Напр.: Легка/середня броня, прості мечі, інструменти злодія"}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="text-xs font-semibold text-slate-200">Спорядження</div>
-              <textarea
-                value={draftEquipment}
-                onChange={(e) => setDraftEquipment(e.target.value)}
-                disabled={isReadOnly}
-                style={{ fieldSizing: "content" }}
-                className="w-full min-h-96 rounded-md border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-slate-100 outline-none focus:ring-1 focus:ring-white/20"
-                placeholder={isReadOnly ? "" : "Тут автоматично зібране стартове спорядження; можна доповнювати вручну"}
               />
             </div>
 

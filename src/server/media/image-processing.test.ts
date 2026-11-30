@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { buildDetailedMapWebp, buildScreenshotWebp, buildSquareWebpImages, detectImageType } from "./image-processing";
+import { buildDetailedMapWebp, buildScreenshotWebp, buildSquareWebpImages, detectImageType, detectVideoType } from "./image-processing";
 
 async function makePng(width: number, height: number) {
   return new Uint8Array(await sharp({ create: { width, height, channels: 3, background: "#884422" } }).png().toBuffer());
@@ -11,6 +11,17 @@ describe("картинки користувачів", () => {
     expect(detectImageType(await makePng(4, 4))).toBe("png");
     expect(detectImageType(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'))).toBeNull();
     expect(detectImageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe("jpeg");
+  });
+
+  it("відео впізнається за EBML-заголовком WebM чи ftyp MP4, а HEIF/AVIF і картинки — ні", async () => {
+    const withHeader = (head: number[], ascii = "") => new Uint8Array([...head, ...new TextEncoder().encode(ascii), 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(detectVideoType(withHeader([0x1a, 0x45, 0xdf, 0xa3]))).toBe("webm");
+    expect(detectVideoType(withHeader([0, 0, 0, 0x20], "ftypisom"))).toBe("mp4");
+    expect(detectVideoType(withHeader([0, 0, 0, 0x18], "ftypmp42"))).toBe("mp4");
+    expect(detectVideoType(withHeader([0, 0, 0, 0x18], "ftypheic"))).toBeNull();
+    expect(detectVideoType(withHeader([0, 0, 0, 0x1c], "ftypavif"))).toBeNull();
+    expect(detectVideoType(await makePng(4, 4))).toBeNull();
+    expect(detectVideoType(new Uint8Array([0x1a, 0x45, 0xdf]))).toBeNull();
   });
 
   it("будь-яке фото стає квадратним WebP 512 і мініатюрою 96", async () => {

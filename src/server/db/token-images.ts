@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { MAP_CREATURE_LIMITS, type MapCreatureRuleset } from "@/rules/game-map-creatures";
 import { findActiveGmSession, signalGameSession, type GameSessionResult } from "@/server/db/game-sessions";
-import { deleteStoredImage, storeObjectImage, storeSquareImage, type StoredImageResult } from "@/server/media/image-upload";
+import { deleteStoredImage, storeObjectImage, storeObjectVideo, storeSquareImage, type StoredImageResult } from "@/server/media/image-upload";
 
 export async function findTokenImageKeys(userId: number): Promise<string[]> {
   const images = await prisma.userTokenImage.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, select: { imageKey: true } });
@@ -12,9 +12,10 @@ export async function addTokenImage(userId: number, file: unknown): Promise<Stor
   return addImage(userId, file, null, storeSquareImage);
 }
 
-export async function addImageToLibrary(userId: number, file: unknown, folderId: number | null, isCropped: boolean): Promise<StoredImageResult> {
+export async function addImageToLibrary(userId: number, file: unknown, folderId: number | null, isCropped: boolean, videoStill: unknown = null): Promise<StoredImageResult> {
   if (folderId !== null && !(await prisma.userImageFolder.findFirst({ where: { id: folderId, userId }, select: { id: true } }))) return { error: "Папку не знайдено" };
-  return addImage(userId, file, folderId, isCropped ? storeSquareImage : storeObjectImage);
+  const storeVideo = (video: unknown, keyPrefix: string) => storeObjectVideo(video, videoStill, keyPrefix);
+  return addImage(userId, file, folderId, videoStill !== null ? storeVideo : isCropped ? storeSquareImage : storeObjectImage);
 }
 
 async function addImage(userId: number, file: unknown, folderId: number | null, store: typeof storeSquareImage): Promise<StoredImageResult> {

@@ -15,7 +15,7 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { CampaignHouseRulesEditor, CampaignHouseRulesSummary } from "./CampaignHouseRules";
 import { CampaignCustomContent } from "./CampaignCustomContent";
-import { SwitchRow } from "./MapToolPanels";
+import { SwitchRow } from "./MapToolbar";
 import { chooseRollPreference, useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 
 const MANAGEMENT_BUTTON = "h-12 w-full justify-start gap-3 px-4 text-base";
@@ -36,9 +36,10 @@ function MyRollSettings({ view }: { view: GameSessionView }) {
   const hasOwnChoice = useGameSessionStore((state) => Object.keys(state.rollChoices).length > 0);
   return (
     <div className="border-t border-white/10 pt-2">
-      <p className="text-sm font-semibold text-slate-200">Мої кидки</p>
+      <p className="text-sm font-semibold text-slate-200">Для мене</p>
       <SwitchRow label="Показувати вікно кидка атаки" isChecked={preferences.isAttackTrayShown} onChange={(isShown) => chooseRollPreference("isAttackTrayShown", isShown, campaign)} />
       <SwitchRow label="Шкода сама після влучання" isChecked={preferences.isDamageAutoRolled} onChange={(isAuto) => chooseRollPreference("isDamageAutoRolled", isAuto, campaign)} />
+      <SwitchRow label="Клітинки й шлях у футах поза боєм" isChecked={preferences.isMoveGridOutsideCombat} onChange={(isOn) => chooseRollPreference("isMoveGridOutsideCombat", isOn, campaign)} />
       {hasOwnChoice ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-slate-400">Ви змінили це для себе на цьому пристрої.</p>

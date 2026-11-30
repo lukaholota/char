@@ -12,6 +12,7 @@ import { Ability, SkillProficiencyType } from "@/lib/prisma-enums";
 import { bonusTranslations } from "@/lib/refs/translation";
 import type { CustomContentErrors, CustomSkillDraft } from "@/rules/pers-custom-content";
 import { CustomContentForm, useCustomContentSave } from "./custom-content-form";
+import { CAMPAIGN_COPY_DESCRIPTION, CAMPAIGN_COPY_DELETE_WARNING } from "./CustomFeatureDialog";
 
 export type CustomSkillTarget = PersCustomSkill | "new" | null;
 type SkillFields = Pick<PersCustomSkill, "id" | "name" | "ability" | "proficiencyType" | "bonus">;
@@ -41,12 +42,14 @@ export function CustomSkillDialog({ pers, target, onClose, onSaved }: {
     save: (skillId, draft) => saveCustomSkillAction(pers.persId, skillId, draft),
     remove: (skillId) => deleteCustomSkillAction(pers.persId, skillId),
   };
+  const isCampaignCopy = target !== null && target !== "new" && target.campaignSkillId !== null;
   return (
     <CustomSkillEditor
       pers={pers}
       target={target}
-      title={target === "new" ? "Нова навичка" : "Власна навичка"}
-      description={SKILL_DESCRIPTION}
+      title={target === "new" ? "Нова навичка" : isCampaignCopy ? "Навичка кампанії" : "Власна навичка"}
+      description={isCampaignCopy ? CAMPAIGN_COPY_DESCRIPTION : SKILL_DESCRIPTION}
+      deleteWarning={isCampaignCopy ? CAMPAIGN_COPY_DELETE_WARNING : undefined}
       store={store}
       onClose={onClose}
       onSaved={(result) => result.success && onSaved(result.skills)}
@@ -54,11 +57,12 @@ export function CustomSkillDialog({ pers, target, onClose, onSaved }: {
   );
 }
 
-export function CustomSkillEditor<Skill extends SkillFields, Result extends SkillSaveResult>({ pers, target, title, description, store, onClose, onSaved }: {
+export function CustomSkillEditor<Skill extends SkillFields, Result extends SkillSaveResult>({ pers, target, title, description, deleteWarning, store, onClose, onSaved }: {
   pers: PersWithRelations | null;
   target: Skill | "new" | null;
   title: string;
   description: string;
+  deleteWarning?: string;
   store: CustomSkillStore<Result>;
   onClose: () => void;
   onSaved: (result: Result) => void;
@@ -68,13 +72,13 @@ export function CustomSkillEditor<Skill extends SkillFields, Result extends Skil
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
-        {target !== null ? <CustomSkillForm key={target === "new" ? "new" : target.id} pers={pers} skill={target === "new" ? null : target} store={store} onSaved={onSaved} /> : null}
+        {target !== null ? <CustomSkillForm key={target === "new" ? "new" : target.id} pers={pers} skill={target === "new" ? null : target} deleteWarning={deleteWarning ?? "Її не вийде повернути."} store={store} onSaved={onSaved} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CustomSkillForm<Result extends SkillSaveResult>({ pers, skill, store, onSaved }: { pers: PersWithRelations | null; skill: SkillFields | null; store: CustomSkillStore<Result>; onSaved: (result: Result) => void }) {
+function CustomSkillForm<Result extends SkillSaveResult>({ pers, skill, deleteWarning, store, onSaved }: { pers: PersWithRelations | null; skill: SkillFields | null; deleteWarning: string; store: CustomSkillStore<Result>; onSaved: (result: Result) => void }) {
   const [draft, setDraft] = useState<CustomSkillDraft>({
     name: skill?.name ?? "",
     ability: skill?.ability ?? "WIS",
@@ -99,7 +103,7 @@ function CustomSkillForm<Result extends SkillSaveResult>({ pers, skill, store, o
     <CustomContentForm
       formError={formError}
       isSaving={isSaving}
-      deleteRequest={skill ? { title: `Видалити навичку «${skill.name}»?`, description: "Її не вийде повернути." } : null}
+      deleteRequest={skill ? { title: `Видалити навичку «${skill.name}»?`, description: deleteWarning } : null}
       onSubmit={async () => finishSave(await runSave(() => store.save(skill?.id ?? null, draft)))}
       onDelete={async () => finishSave(skill && (await runSave(() => store.remove(skill.id))))}
     >

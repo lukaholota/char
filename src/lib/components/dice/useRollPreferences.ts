@@ -4,7 +4,7 @@ import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { useGameSessionStore, type RollPreferences } from "@/lib/stores/gameSessionStore";
 
-const BOOK_ROLL_PREFERENCES: RollPreferences = { isAttackTrayShown: true, isDamageAutoRolled: true };
+const BOOK_ROLL_PREFERENCES: RollPreferences = { isAttackTrayShown: true, isDamageAutoRolled: true, isMoveGridOutsideCombat: false };
 
 export function useCampaignRollPreferences(): RollPreferences {
   const activeId = useGameSessionStore((state) => state.active?.id ?? null);
@@ -32,5 +32,5 @@ function findCampaignRollPreferences(view: GameSessionView | null, activeId: num
 }
 
 function mergeRollPreferences(choices: Partial<RollPreferences>, campaign: RollPreferences): RollPreferences {
-  return { isAttackTrayShown: choices.isAttackTrayShown ?? campaign.isAttackTrayShown, isDamageAutoRolled: choices.isDamageAutoRolled ?? campaign.isDamageAutoRolled };
+  return { isAttackTrayShown: choices.isAttackTrayShown ?? campaign.isAttackTrayShown, isDamageAutoRolled: choices.isDamageAutoRolled ?? campaign.isDamageAutoRolled, isMoveGridOutsideCombat: choices.isMoveGridOutsideCombat ?? campaign.isMoveGridOutsideCombat };
 }

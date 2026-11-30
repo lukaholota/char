@@ -6,9 +6,8 @@ import { buildStrokePath } from "@/rules/map-strokes";
 import { DOOR_LOCKS } from "@/rules/game-walls";
 import type { MapHistory } from "./map-history";
 import { MapHandle, MapSvg } from "./MapOverlay";
-import { HistoryButtons, Segmented, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, Segmented, SwitchRow, ToolPanel } from "./MapToolbar";
 import { DOOR_LOCK_LABELS, findOpeningLook } from "./MapOpenings";
-import { SwitchRow } from "./MapToolPanels";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
 import type { MapWalls, WallMode } from "./use-map-walls";
 

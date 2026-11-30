@@ -28,6 +28,8 @@ const REST_OPTIONS = [
   { value: "", label: "Лише вручну" },
 ] as const;
 const FEATURE_DESCRIPTION = "Обовʼязкова лише назва. Формула додасть на картку кнопку кидка, кількість — лічильник використань.";
+export const CAMPAIGN_COPY_DESCRIPTION = "Зміни стосуються лише цього персонажа. Нові правки майстра дійдуть тільки до полів, яких ви не міняли.";
+export const CAMPAIGN_COPY_DELETE_WARNING = "Зникне лише з цього персонажа й сама не повернеться. Іншим героям кампанії вона лишиться.";
 
 export function CustomFeatureDialog({ pers, target, onClose, onSaved }: {
   pers: PersWithRelations;
@@ -39,12 +41,14 @@ export function CustomFeatureDialog({ pers, target, onClose, onSaved }: {
     save: (featureId, draft) => saveCustomFeatureAction(pers.persId, featureId, draft),
     remove: (featureId) => deleteCustomFeatureAction(pers.persId, featureId),
   };
+  const isCampaignCopy = target !== null && target !== "new" && target.campaignFeatureId !== null;
   return (
     <CustomFeatureEditor
       pers={pers}
       target={target}
-      title={target === "new" ? "Нова здібність або ресурс" : "Власна здібність"}
-      description={FEATURE_DESCRIPTION}
+      title={target === "new" ? "Нова здібність або ресурс" : isCampaignCopy ? "Здібність кампанії" : "Власна здібність"}
+      description={isCampaignCopy ? CAMPAIGN_COPY_DESCRIPTION : FEATURE_DESCRIPTION}
+      deleteWarning={isCampaignCopy ? CAMPAIGN_COPY_DELETE_WARNING : undefined}
       store={store}
       onClose={onClose}
       onSaved={(result) => result.success && onSaved(result.features)}
@@ -52,11 +56,12 @@ export function CustomFeatureDialog({ pers, target, onClose, onSaved }: {
   );
 }
 
-export function CustomFeatureEditor<Feature extends FeatureFields, Result extends FeatureSaveResult>({ pers, target, title, description, store, onClose, onSaved }: {
+export function CustomFeatureEditor<Feature extends FeatureFields, Result extends FeatureSaveResult>({ pers, target, title, description, deleteWarning, store, onClose, onSaved }: {
   pers: PersWithRelations | null;
   target: Feature | "new" | null;
   title: string;
   description: string;
+  deleteWarning?: string;
   store: CustomFeatureStore<Result>;
   onClose: () => void;
   onSaved: (result: Result) => void;
@@ -66,13 +71,13 @@ export function CustomFeatureEditor<Feature extends FeatureFields, Result extend
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
-        {target !== null ? <CustomFeatureForm key={target === "new" ? "new" : target.id} pers={pers} feature={target === "new" ? null : target} store={store} onSaved={onSaved} /> : null}
+        {target !== null ? <CustomFeatureForm key={target === "new" ? "new" : target.id} pers={pers} feature={target === "new" ? null : target} deleteWarning={deleteWarning ?? "Її не вийде повернути."} store={store} onSaved={onSaved} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CustomFeatureForm<Result extends FeatureSaveResult>({ pers, feature, store, onSaved }: { pers: PersWithRelations | null; feature: FeatureFields | null; store: CustomFeatureStore<Result>; onSaved: (result: Result) => void }) {
+function CustomFeatureForm<Result extends FeatureSaveResult>({ pers, feature, deleteWarning, store, onSaved }: { pers: PersWithRelations | null; feature: FeatureFields | null; deleteWarning: string; store: CustomFeatureStore<Result>; onSaved: (result: Result) => void }) {
   const [draft, setDraft] = useState<CustomFeatureDraft>({
     name: feature?.name ?? "",
     description: feature?.description ?? "",
@@ -100,7 +105,7 @@ function CustomFeatureForm<Result extends FeatureSaveResult>({ pers, feature, st
     <CustomContentForm
       formError={formError}
       isSaving={isSaving}
-      deleteRequest={feature ? { title: `Видалити «${feature.name}»?`, description: "Її не вийде повернути." } : null}
+      deleteRequest={feature ? { title: `Видалити «${feature.name}»?`, description: deleteWarning } : null}
       onSubmit={async () => finishSave(await runSave(() => store.save(feature?.id ?? null, draft)))}
       onDelete={async () => finishSave(feature && (await runSave(() => store.remove(feature.id))))}
     >

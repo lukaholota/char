@@ -1,6 +1,7 @@
 import { limitHeroicInspirationCount } from "@/rules/heroic-inspiration";
 import { MAX_FEATURE_USES as MAX_CUSTOM_FEATURE_USES } from "@/rules/pers-custom-content";
 import { applyChargesStep, type MagicItemCharges } from "@/rules/magic-item-charges";
+import { AMMO_COUNT_MAX, isAmmoKind, type AmmoChangeMode, type AmmoKind } from "@/rules/ammunition";
 import { fillDefaultCharges, findItemChargeRules } from "@/rules/magic-item-charge-text";
 import { findMaxSpellPoints } from "@/rules/spell-points";
 
@@ -88,6 +89,7 @@ export type OfflineOperation =
   | (OfflineOperationBase & { kind: "exhaustion"; level: number })
   | (OfflineOperationBase & { kind: "item-state"; magicItemId: number; isActive: boolean })
   | (OfflineOperationBase & { kind: "magic-item-charges"; persMagicItemId: number; step: number })
+  | (OfflineOperationBase & { kind: "ammo"; ammoKind: AmmoKind; mode: AmmoChangeMode; amount: number })
   | (OfflineOperationBase & { kind: "spell-prepared"; spellId: number; isPrepared: boolean })
   | (OfflineOperationBase & { kind: "short-rest"; hitDiceSpent: OfflineHitDiceSpend[]; restoredHitPoints: number })
   | (OfflineOperationBase & { kind: "long-rest" });
@@ -170,6 +172,7 @@ export function applyOfflineOperation<T extends OfflinePersState>(pers: T, opera
     case "exhaustion":
     case "item-state":
     case "magic-item-charges":
+    case "ammo":
     case "spell-prepared":
     case "short-rest":
     case "long-rest":
@@ -389,6 +392,8 @@ export function isOfflineOperation(value: unknown): value is OfflineOperation {
       return Number.isInteger(operation.magicItemId) && typeof operation.isActive === "boolean";
     case "magic-item-charges":
       return Number.isInteger(operation.persMagicItemId) && Number.isInteger(operation.step);
+    case "ammo":
+      return isAmmoKind(operation.ammoKind) && ["step", "set"].includes(String(operation.mode)) && Number.isInteger(operation.amount) && Math.abs(Number(operation.amount)) <= AMMO_COUNT_MAX;
     case "spell-prepared":
       return Number.isInteger(operation.spellId) && typeof operation.isPrepared === "boolean";
     case "short-rest":

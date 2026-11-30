@@ -179,11 +179,12 @@ export async function summonMapCreatureAction(sessionId: number, rawSummon: unkn
   });
 }
 
-export async function duplicateMapCreatureAction(sessionId: number, creatureId: number, step: number, sceneId: number) {
+export async function duplicateMapCreatureAction(sessionId: number, creatureId: number, step: number, sceneId: number, rawAt: unknown = null) {
+  const at = rawAt === null ? null : parseTokenPosition(rawAt);
   return runAsUser(async (userId) => {
-    if (!isId(sessionId) || !isId(creatureId) || !isId(sceneId) || !Number.isInteger(step) || step < 1 || step > 100) return rejectBadInput;
+    if (!isId(sessionId) || !isId(creatureId) || !isId(sceneId) || !Number.isInteger(step) || step < 1 || step > 100 || (rawAt !== null && !at)) return rejectBadInput;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
-    return duplicateMapCreature(sessionId, userId, creatureId, step, sceneId);
+    return duplicateMapCreature(sessionId, userId, creatureId, step, sceneId, at);
   });
 }
 

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   confirm: vi.fn(),
   toastError: vi.fn(),
+  uploadToLibrary: vi.fn(),
 }));
 
 vi.mock("@/lib/actions/game-token-images", () => ({
@@ -19,7 +20,8 @@ vi.mock("@/lib/actions/game-token-images", () => ({
   setMapCreatureImageAction: mocks.setImage,
   deleteTokenImageAction: mocks.deleteImage,
 }));
-vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: vi.fn(), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: vi.fn() }));
+vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: vi.fn(), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: mocks.uploadToLibrary }));
+vi.mock("@/lib/components/portrait/resize-image", () => ({ captureVideoStillForUpload: async () => new Blob(["кадр"], { type: "image/webp" }), shrinkObjectImageForUpload: async (file: Blob) => file }));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: mocks.refresh }), useNoAiMode: () => ({ enabled: false }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ askToConfirm: mocks.confirm }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
@@ -82,6 +84,22 @@ describe("заміна зображення істоти", () => {
     await waitFor(() => expect(mocks.setImage).toHaveBeenCalledWith(3, 7, "token-images/1/new"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Замінити зображення" })).toBeTruthy());
     expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it("відео не обрізається квадратом, а йде в бібліотеку разом із кадром і ставиться істоті", async () => {
+    mocks.uploadToLibrary.mockResolvedValue({ ok: true, value: "token-images/1/fire.webm" });
+    const { container } = renderSection();
+    openPicker();
+    await screen.findByText(/Завантажте зображення один раз/);
+
+    fireEvent.change(container.querySelector("input[type=file]") as HTMLInputElement, { target: { files: [new File(["x"], "fire.webm", { type: "video/webm" })] } });
+
+    await waitFor(() => expect(mocks.setImage).toHaveBeenCalledWith(3, 7, "token-images/1/fire.webm"));
+    const sent = mocks.uploadToLibrary.mock.calls[0][0] as FormData;
+    expect((sent.get("file") as File).name).toBe("fire.webm");
+    expect(sent.get("still")).toBeInstanceOf(Blob);
+    expect(screen.queryByRole("button", { name: "Обрізати" })).toBeNull();
+    expect(mocks.uploadImage).not.toHaveBeenCalled();
   });
 
   it("зображення з бібліотеки ставиться без нового завантаження", async () => {

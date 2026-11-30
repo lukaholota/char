@@ -92,6 +92,7 @@ export function useDiceRolls(isOpen: boolean, rollContext: DiceRollContext | nul
       }
       const meta = buildPendingRollMeta(action, d20Mode);
       const context = rollContextRef.current;
+      if (action.key === "attack") context?.onAttackRolled?.();
       holdPublication(pendingPublicationRef, context ? { kind: "action", target: captureGameRollTarget(context.isCreatureRoll ? "free" : "sheet", context.rollTarget, context.fromCreatureId), context, action, d20Mode } : null);
       setActiveActionKey(action.key);
       if (isFlatAction(action)) {

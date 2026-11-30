@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMapShareInRect, findPastePosition, findTokenPositionInRect, parseTokenPosition, shiftTokenPosition } from "@/rules/game-map";
+import { findMapShareInRect, findPastePosition, findShiftToPoint, findTokenPositionInRect, parseTokenPosition, shiftTokenPosition } from "@/rules/game-map";
 
 describe("позиція токена на мапі кімнати", () => {
   it("приймає лише скінченні числа й тримає токен у межах мапи", () => {
@@ -39,6 +39,18 @@ describe("позиція токена на мапі кімнати", () => {
     expect(findMapShareInRect({ clientX: 600, clientY: 0 }, rect)).toEqual({ x: 1.25, y: -0.25 });
     expect(findMapShareInRect({ clientX: 300, clientY: 450 }, { left: 200, top: 50, width: 200, height: 400 }, true)).toEqual({ x: 1, y: 0.5 });
     expect(findMapShareInRect({ clientX: 0, clientY: 0 }, { ...rect, height: 0 })).toBeNull();
+  });
+});
+
+describe("findShiftToPoint", () => {
+  it("ставить середину групи під курсор, а один предмет — рівно під нього", () => {
+    const shifted = findShiftToPoint([{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.6 }], { x: 0.5, y: 0.5 });
+    expect(shifted.x).toBeCloseTo(0.2);
+    expect(shifted.y).toBeCloseTo(0.1);
+    const [only] = [{ x: 0.1, y: 0.9 }];
+    const shift = findShiftToPoint([only], { x: 0.7, y: 0.3 });
+    expect(shiftTokenPosition(only, shift)).toEqual({ x: 0.7, y: 0.3 });
+    expect(findShiftToPoint([], { x: 0.7, y: 0.3 })).toEqual({ x: 0, y: 0 });
   });
 });
 

@@ -24,6 +24,7 @@ import { findTappedTokenKey, type TokenLayout } from "./MapTokenSlot";
 import { MapToolRow, MapZoomControls } from "./MapToolbar";
 import { FogPanel, GridPanel, RulerPanel, ViewPanel } from "./MapToolPanels";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
+import { useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { CompactCombatContext } from "./CombatTracker";
 import { DrawPanel, MapDrawingsLayer } from "./MapDrawings";
 import { LightPanel, MapLightMarkers, MapSeenImage, MapSight, TokenLightRows } from "./MapLighting";
@@ -50,7 +51,7 @@ import { buildGroupShiftStyle, useBoardGroup } from "./use-map-group";
 import { useMapObjects } from "./use-map-objects";
 import { findHiddenPreviewHeroes, useCharacterView, usePartySight, useWallSight } from "./use-map-sight";
 import { useMapWalls } from "./use-map-walls";
-import { clampShare, findShownFog, useAreaTool, useFogTool, useGridTool, useRulerTool, type MapTool } from "./use-map-tools";
+import { clampShare, findShownFog, isToolWorkingOnMap, useAreaTool, useFogTool, useGridTool, useRulerTool, type MapTool } from "./use-map-tools";
 import { useMapViewport } from "./use-map-viewport";
 import { useGridDraft, useSceneTools } from "./use-scene-tools";
 import { useTokenSelection } from "./TokenTransformControls";
@@ -160,10 +161,13 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const characterView = useCharacterView({ view, scope: boardRef, findSelected: () => heroes.selected, findPosition: moves.findPosition, onStart: () => selection.select(null) });
   const seesAsPlayer = view.myRole !== "GM" || (isFogPreview && tool === "fog") || characterView.hero !== null;
   const hidesForMe = fog !== null && seesAsPlayer;
+  const isGridChosenOutsideCombat = useRollPreferences(view.houseRules).isMoveGridOutsideCombat;
+  const isOnGrid = view.combat !== null || isGridChosenOutsideCombat;
   const activeArea = tool === "area" ? (area.draft?.placement ?? null) : null;
   const layout: TokenLayout = {
     cellPx: grid && boardWidth ? boardWidth / grid.columns : null,
     scale: tokenScale, zoom: viewport.zoom, frame, floors,
+    isSnappedToGrid: isOnGrid,
     isHidden: (position) => hidesForMe && isPointHidden(position, fog, aspect ?? 1),
     isHighlighted: (position, cells) => Boolean(frame && activeArea && isTokenInArea(position, cells, activeArea, frame)),
     isCutoutOutlined: cutoutOutline.isOn,
@@ -182,7 +186,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const visibleHeroes = hiddenHeroKeys.size ? heroes.placed.filter((hero) => !hiddenHeroKeys.has(hero.key)) : heroes.placed;
   const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition, findViewCentre: () => findViewCentre(), group });
   const selectedToken = heroes.selected ?? creatures.selected;
-  const clipboard = useMapClipboard({ view, canEdit: canEditScene, scope: boardRef, objects, lights, token: selectedToken, group });
+  const clipboard = useMapClipboard({ view, canEdit: canEditScene, scope: boardRef, toShare, objects, lights, token: selectedToken, group });
   const changeTool = (next: MapTool | null) => {
     if (next !== "area") area.close();
     if (cast) dropAreaCast();
@@ -305,7 +309,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   /// Без картинки мапи портретам нема на чому лежати; увімкнений інструмент стискає їх, щоб не закривали місце, де малюють.
   const isPortraitRowOverMap = isCombatOverMap && !isBroken;
   const portraitRow = (
-    <CompactCombatContext.Provider value={isFocused || (isPortraitRowOverMap && (tool !== null || isTaskShown))}>
+    <CompactCombatContext.Provider value={isFocused || (isPortraitRowOverMap && (isToolWorkingOnMap(tool) || isTaskShown))}>
       <OpenCreatureCardContext.Provider value={creatures.openStatblock}>{combat}</OpenCreatureCardContext.Provider>
     </CompactCombatContext.Provider>
   );
@@ -366,9 +370,9 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                 <div onPointerDownCapture={leaveGridOnToken} style={buildGroupShiftStyle(group, drag)} className={cn("pointer-events-none absolute inset-0", areTokensBlocked && "[&>*]:!pointer-events-none")}>{heroes.renderMapTokens((member) => hiddenHeroKeys.has(`hero-${member.heroId}`))}</div>
                 {targeting ? <MapTargetPicks tokens={[...visibleHeroes, ...creatures.placed]} layout={layout} targeting={targeting} /> : null}
                 {aspect && isEditingLights ? <MapLightMarkers lights={lights} frame={frame} aspect={aspect} /> : null}
-                {aspect ? <MapMeasureLayer frame={frame} aspect={aspect} ruler={tool === "ruler" ? ruler.ruler : null} move={move} rect={tool === "walls" ? walls.rect : tool === "fog" ? fogTool.rect : tool === "grid" ? gridTool.rect : group.rect} /> : null}
+                {aspect ? <MapMeasureLayer frame={frame} aspect={aspect} ruler={tool === "ruler" ? ruler.ruler : null} move={isOnGrid ? move : null} rect={tool === "walls" ? walls.rect : tool === "fog" ? fogTool.rect : tool === "grid" ? gridTool.rect : group.rect} /> : null}
                 {frame && tool === "ruler" && ruler.ruler ? <MapLabel at={ruler.ruler.to} className="font-rpg-display text-amber-100">{measureGridFeet(ruler.ruler.from, ruler.ruler.to, frame)} фт</MapLabel> : null}
-                {move && frame ? <MapLabel at={move.to} liftPx={(drag?.ghostPx ?? 0) / 2}>{drag?.isBlocked ? "Стіна" : `${measureGridFeet(move.from, move.to, frame)} фт`}</MapLabel> : null}
+                {move && frame && (isOnGrid || drag?.isBlocked) ? <MapLabel at={move.to} liftPx={(drag?.ghostPx ?? 0) / 2}>{drag?.isBlocked ? "Стіна" : `${measureGridFeet(move.from, move.to, frame)} фт`}</MapLabel> : null}
                 {frame && tool === "area" && area.draft ? <AreaControls draft={area.draft} frame={frame} area={area} /> : null}
                 <MapPings view={view} />
               </div>
@@ -382,7 +386,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-wrap items-start gap-2 p-2 pr-16 [&>*]:pointer-events-auto [@container(min-width:40rem)]:pr-[5.5rem]">
               <CharacterViewChip characterView={characterView} />{isTaskShown || tool ? null : <>{stageTop}<MapFloorSwitch floors={floors} canEdit={canEditScene} />{view.ambience.length ? <SoundUnlockButton /> : null}</>}
               <MapTaskHint view={view} className="max-w-full bg-slate-950/90 shadow-xl shadow-black/50 [@container(min-width:40rem)]:hidden" />
-              {combat && isPortraitRowOverMap ? <div className="!pointer-events-none min-w-0 basis-full">{portraitRow}</div> : null}
+              {combat && isPortraitRowOverMap ? <div className="!pointer-events-none min-w-0 grow basis-[22rem]">{portraitRow}</div> : null}
             </div>
             {tool === "walls" || tool === "draw" ? null : <MapTokenTray view={view} canEdit={canEditScene} trayRef={trayRef} heroes={{ waiting: heroes.waiting, trayTokens: heroes.trayTokens, placedCount: heroes.placed.length }} creatures={creatures} />}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CreaturePortrait } from "@/components/bestiary/CreaturePortrait";
 import { isDescriptionRepeatingLore } from "@/lib/logic/lore-duplication";
 import type { CreatureData } from "@/lib/bestiaryData";
@@ -23,12 +24,15 @@ export function CreatureStatblockCard({
   is2024 = false,
   loreGroupDescription = null,
   rollName = creature.name,
+  startsAtActions = false,
 }: {
   creature: CreatureData;
   is2024?: boolean;
   loreGroupDescription?: string | null;
   /// «Гоблін 3» на мапі: журнал має показати, котрий із однакових ворогів кидав.
   rollName?: string;
+  /// В бою майстер відкриває істоту, щоб атакувати: картка одразу гортається до «Дій».
+  startsAtActions?: boolean;
 }) {
   const sourceLabel = findSourceLabel(creature.source);
   const actionTone = findAccentVariant(is2024, { prism: "text-prism-400", arcane: "text-arcane-400" });
@@ -247,7 +251,7 @@ export function CreatureStatblockCard({
       </div>
 
       <ProseSection title="Особливості" content={creature.specialAbilities} rollsForCreature={rollName} />
-      <ProseSection rollsForCreature={rollName} title="Дії" content={creature.actions} titleClassName={actionTone} />
+      <ProseSection rollsForCreature={rollName} title="Дії" content={creature.actions} titleClassName={actionTone} isScrolledTo={startsAtActions} />
       <ProseSection rollsForCreature={rollName} title="Бонусні дії" content={creature.bonusActions} titleClassName={actionTone} />
       <ProseSection rollsForCreature={rollName} title="Реакції" content={creature.reactions} />
       <ProseSection
@@ -300,16 +304,22 @@ function ProseSection({
   content,
   titleClassName = "text-slate-400",
   rollsForCreature,
+  isScrolledTo = false,
 }: {
   title: string;
   content?: string | null;
   titleClassName?: string;
   rollsForCreature?: string;
+  isScrolledTo?: boolean;
 }) {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isScrolledTo) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [isScrolledTo, content]);
   if (!content) return null;
 
   return (
-    <div className="mt-4 space-y-1.5">
+    <div ref={sectionRef} className="mt-4 scroll-mt-2 space-y-1.5">
       <div className={cn("text-xs font-semibold uppercase tracking-wider", titleClassName)}>{title}</div>
       <div className="glass-panel rounded-xl border border-white/5 bg-white/[0.02] p-3 text-xs sm:text-sm text-slate-300 leading-relaxed space-y-2 break-words">
         <FormattedDescription content={content} rollsForCreature={rollsForCreature} />

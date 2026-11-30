@@ -16,7 +16,10 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 export type GameRollTarget = { sessionId: number; visibility: GameRollVisibility; persId: number | null; creatureId: number | null; heroPersId?: number | null; fromCreatureId?: number };
 
 const RETRY_MS = 15_000;
+const QUICK_RETRY_MS = [1_000, 2_000, 4_000, 8_000];
 let runningFlush: Promise<void> | null = null;
+let quickRetryCount = 0;
+let quickRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
 /// Ціль фіксується в момент натискання: поки кубики котяться, кімнату можуть змінити в іншій вкладці.
 /// picked — ціль, обрана на мапі для цього кидка, — важить більше за закріплену; null — свідомо без цілі.
@@ -144,11 +147,21 @@ export function flushGameRollOutbox(): Promise<void> {
   const storage = findStorage();
   if (!storage) return Promise.resolve();
   runningFlush ??= flushOutbox(storage, { send: sendQueuedGameRoll, onSent: showSentRoll, onDropped: reportDroppedRoll, now: Date.now })
-    .then(() => undefined)
+    .then(scheduleQuickRetry)
     .finally(() => {
       runningFlush = null;
     });
   return runningFlush;
+}
+
+/// Кидок, що не дійшов через збій мережі чи сервера, пробує ще за 1–8 с, а не чекає 15-секундного повтору.
+function scheduleQuickRetry(queuedCount: number) {
+  if (!queuedCount) quickRetryCount = 0;
+  if (!queuedCount || quickRetryTimer || quickRetryCount >= QUICK_RETRY_MS.length) return;
+  quickRetryTimer = setTimeout(() => {
+    quickRetryTimer = null;
+    void flushGameRollOutbox();
+  }, QUICK_RETRY_MS[quickRetryCount++]);
 }
 
 export function retryGameRollOutbox(): () => void {

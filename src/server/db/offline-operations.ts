@@ -22,6 +22,7 @@ import { changeFeatureState } from "@/server/db/feature-state-change";
 import { changeConcentration, changeExhaustion, changeItemState, changeSpellBuff, type PersEffectResult } from "@/server/db/pers-effect-change";
 import { findMagicItemPersId, findPersMagicItemCharges, savePersMagicItemCharges } from "@/server/db/magic-items";
 import { updateSheetSpellRow } from "@/server/db/sheet-spell-rows";
+import { changePersAmmo } from "@/server/db/pers-ammo";
 import { findRestPers, takeLongRest, takeShortRest } from "@/server/db/rest";
 import { findSpellcastingSlotState } from "@/server/db/spell-slots";
 import { signalPersRooms } from "@/server/db/game-sessions";
@@ -76,6 +77,7 @@ function isPersFieldOperation(operation: OfflineOperation): boolean {
     case "exhaustion":
     case "item-state":
     case "magic-item-charges":
+    case "ammo":
     case "spell-prepared":
     case "hit-dice":
     case "short-rest":
@@ -194,6 +196,8 @@ async function applyRelationChange(operation: OfflineOperation): Promise<string 
       await savePersMagicItemCharges(operation.persMagicItemId, applyChargesStep(charges, Math.trunc(operation.step)));
       return null;
     }
+    case "ammo":
+      return (await changePersAmmo(operation)) === null ? "Персонажа не знайдено" : null;
     case "spell-prepared":
       await updateSheetSpellRow(operation.persId, operation.spellId, { isPrepared: operation.isPrepared });
       return null;

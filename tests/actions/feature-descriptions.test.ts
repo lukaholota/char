@@ -11,8 +11,10 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: <T>(fn: T) => fn }));
 
 import { auth } from "@/lib/auth";
-import { saveFeatureDescription } from "@/lib/actions/feature-descriptions";
+import { removeFeatureFromSheet, returnFeatureToSheet, saveFeatureDescription, saveFeatureName } from "@/lib/actions/feature-descriptions";
+import { levelUpCharacter } from "@/lib/actions/levelup";
 import { getCharacterFeaturesGrouped, type CharacterFeatureItem } from "@/lib/actions/pers";
+import { minimalLevelUpForm } from "../helpers/levelup-form";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -55,6 +57,47 @@ describe("KR31.13 — власний опис фічі", () => {
   });
 });
 
+describe("назва й прибрання фічі з листа", () => {
+  it("власна назва замінює оригінал, а порожня повертає його", async () => {
+    const { persId, featureId } = await createFighterWithSecondWind();
+    const target = { kind: "FEATURE" as const, refId: featureId };
+    const original = (await findFeature(persId, featureId))!.name;
+
+    expect(await saveFeatureName({ persId, target, name: "  Ковток   сили " })).toEqual({ success: true, name: "Ковток сили" });
+    expect(await findFeature(persId, featureId)).toMatchObject({ name: "Ковток сили", originalName: original });
+
+    expect(await saveFeatureName({ persId, target, name: "" })).toEqual({ success: true, name: null });
+    expect(await findFeature(persId, featureId)).toMatchObject({ name: original });
+    expect(await findFeature(persId, featureId)).not.toHaveProperty("originalName");
+  });
+
+  it("прибрана фіча зникає з листа й після підвищення рівня, лишаючись у списку для повернення", async () => {
+    const { persId, featureId, classId } = await createFighterWithSecondWind();
+    const target = { kind: "FEATURE" as const, refId: featureId };
+    await saveFeatureName({ persId, target, name: "Ковток сили" });
+
+    expect(await removeFeatureFromSheet({ persId, target, name: "Ковток сили" })).toEqual({ success: true });
+    expect(await levelUpCharacter(persId, minimalLevelUpForm({ classId }))).not.toHaveProperty("error");
+    const grouped = await getCharacterFeaturesGrouped(persId);
+    expect(listFeatures(grouped).some((item) => item.featureId === featureId)).toBe(false);
+    expect(listFeatures(grouped).some((item) => item.name === "Сплеск дій")).toBe(true);
+    expect(grouped?.removed).toEqual([{ target, name: "Ковток сили" }]);
+
+    expect(await returnFeatureToSheet({ persId, target })).toEqual({ success: true });
+    expect(await findFeature(persId, featureId)).toMatchObject({ name: "Ковток сили" });
+    expect((await getCharacterFeaturesGrouped(persId))?.removed).toEqual([]);
+  });
+
+  it("рису й чужого персонажа прибрати не можна", async () => {
+    const { persId, featureId } = await createFighterWithSecondWind();
+    expect(await removeFeatureFromSheet({ persId, target: { kind: "FEAT", refId: featureId }, name: "Міцний" })).toMatchObject({ success: false });
+    await signIn("stranger");
+    expect(await removeFeatureFromSheet({ persId, target: { kind: "FEATURE", refId: featureId }, name: "Злам" })).toMatchObject({ success: false });
+    expect(await saveFeatureName({ persId, target: { kind: "FEATURE", refId: featureId }, name: "Злам" })).toMatchObject({ success: false });
+    expect(await prisma.persFeatureDescription.count({ where: { persId } })).toBe(0);
+  });
+});
+
 async function signIn(label: string) {
   const user = await prisma.user.create({ data: { email: `feature-description-${label}-${Math.random()}@holota.family`, name: label } });
   vi.mocked(auth).mockResolvedValue({ user: { email: user.email } } as never);
@@ -76,10 +119,14 @@ async function createFighterWithSecondWind() {
       features: { create: { featureId: feature.featureId } },
     },
   });
-  return { persId: pers.persId, featureId: feature.featureId, originalDescription: feature.description };
+  return { persId: pers.persId, featureId: feature.featureId, classId: cls.classId, originalDescription: feature.description };
 }
 
 async function findFeature(persId: number, featureId: number): Promise<CharacterFeatureItem | undefined> {
   const grouped = await getCharacterFeaturesGrouped(persId);
-  return Object.values(grouped ?? {}).flat().find((item) => item.featureId === featureId);
+  return listFeatures(grouped).find((item) => item.featureId === featureId);
+}
+
+function listFeatures(grouped: Awaited<ReturnType<typeof getCharacterFeaturesGrouped>>): CharacterFeatureItem[] {
+  return grouped ? [...grouped.passive, ...grouped.actions, ...grouped.bonusActions, ...grouped.reactions] : [];
 }

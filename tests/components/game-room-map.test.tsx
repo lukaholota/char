@@ -154,7 +154,7 @@ function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
     drawings: [],
     objects: [],
     walls: [],
-    lighting: "off", darkvisionLook: "grey", houseRules: { attunementLimit: null, magicSystem: null, damageTypes: [], isDamageConfirmedByGm: true, isAttackTrayShown: true, isDamageAutoRolled: true }, lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
+    lighting: "off", darkvisionLook: "grey", houseRules: { attunementLimit: null, magicSystem: null, damageTypes: [], isDamageConfirmedByGm: true, isAttackTrayShown: true, isDamageAutoRolled: true, isMoveGridOutsideCombat: false }, lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
     viewedSceneId: 1,
     activeSceneId: null,
     scenes: [],
@@ -319,6 +319,36 @@ describe("мапа кімнати", () => {
     act(() => showRoomTab("hero"));
     expect(slot.childElementCount).toBe(0);
     expect(screen.getByRole("button", { name: "Вигляд", pressed: false })).toBeTruthy();
+    slot.remove();
+  });
+
+  it("на компʼютері «Вигляд» у бічній колонці не ховає портрети з мапи, а куток біля них тягне їхній розмір", () => {
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    window.matchMedia = ((query: string) => ({ matches: query === "(orientation: landscape)" })) as unknown as typeof window.matchMedia;
+    useGameSessionStore.setState({ portraitScale: 100 });
+    render(
+      <ToolPanelSlotContext.Provider value={slot}>
+        <GameRoomMap view={gmView({ id: 12 })} />
+      </ToolPanelSlotContext.Provider>,
+    );
+    openViewTool();
+    const party = screen.getByRole("list", { name: "Герої" });
+    expect(party.closest(".hidden")).toBeNull();
+
+    const handle = screen.getByRole("slider", { name: "Розмір портретів" });
+    fireEvent.pointerDown(handle, { clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: -24, clientY: -24, pointerId: 1 });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(useGameSessionStore.getState().portraitScale).toBe(80);
+    expect(within(slot).getByText("80%")).toBeTruthy();
+    fireEvent.pointerMove(handle, { clientX: 400, clientY: 400, pointerId: 1 });
+    expect(useGameSessionStore.getState().portraitScale).toBe(80);
+
+    fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("70");
+    useGameSessionStore.setState({ portraitScale: 100 });
     slot.remove();
   });
 
@@ -746,7 +776,7 @@ describe("обʼєкти на мапі", () => {
 
     tap(within(map).getByRole("button", { name: "Скриня" }));
     const panel = screen.getByRole("region", { name: "Скриня" });
-    fireEvent.click(within(panel).getByRole("switch"));
+    fireEvent.click(within(panel).getByRole("switch", { name: "Сховати від гравців" }));
     expect(mocks.changeSceneObjectAction).toHaveBeenLastCalledWith(7, 1, 31, expect.objectContaining({ isHidden: true }));
     expect(within(map).getByRole("button", { name: "Скриня, схований" })).toBeTruthy();
 
@@ -1655,6 +1685,35 @@ describe("інструменти мапи на весь екран", () => {
     expect(walk(buildView({ grid, members, lighting: "bright" }), throughWall)).toEqual({ x: 0.775, y: 0.55 });
     expect(walk(buildView({ grid, members, lighting: "off", walls: [asWall(wall)] }), throughWall)).toEqual({ x: 0.775, y: 0.55 });
     expect(walk(gmView({ grid, members, lighting: "bright", walls: [{ id: 3, kind: "wall", isOpen: false, lock: "none", isCurtained: false, points: wall }] }), throughWall)).toEqual({ x: 0.775, y: 0.55 });
+  });
+
+  it("поза боєм герой та істота стають туди, куди їх відпустили, а в бою чи за правилом кампанії — у центр клітинки; гравець може це змінити для себе", () => {
+    const members = [member(1, "GM", null), member(2, "PLAYER", "Арвен", { x: 0.275, y: 0.55 })];
+    const creatures = [goblin(5, 1, { x: 0.275, y: 0.55 })];
+    const drop = (view: GameSessionView, name: RegExp, action: typeof mocks.moveGameTokenAction, argIndex: number) => {
+      action.mockClear();
+      const { dialog } = openFullscreen(view);
+      const token = within(dialog).getByRole("button", { name });
+      fireEvent.pointerDown(token, { button: 0, clientX: 110, clientY: 110, pointerId: 1 });
+      fireEvent.pointerMove(token, { clientX: 203, clientY: 117, pointerId: 1 });
+      fireEvent.pointerUp(token, { clientX: 203, clientY: 117, pointerId: 1 });
+      cleanup();
+      return action.mock.calls.at(-1)?.[argIndex];
+    };
+    const dropHero = (view: GameSessionView) => drop(view, /Токен «Арвен»/, mocks.moveGameTokenAction, 3);
+    const dropGoblin = (view: GameSessionView) => drop(view, /Гоблін 1/, mocks.moveMapCreatureAction, 2);
+    const combat = { round: 1, currentId: 1, combatants: [] };
+
+    expect(dropHero(buildView({ grid, members }))).toEqual({ x: 0.5075, y: 0.585 });
+    expect(dropHero(buildView({ grid, members, combat }))).toEqual({ x: 0.525, y: 0.55 });
+    expect(dropGoblin(gmView({ grid, members, creatures }))).toEqual({ x: 0.5075, y: 0.585 });
+    expect(dropGoblin(gmView({ grid, members, creatures, combat }))).toEqual({ x: 0.525, y: 0.55 });
+
+    const gridRules = { ...buildView().houseRules, isMoveGridOutsideCombat: true };
+    expect(dropHero(buildView({ grid, members, houseRules: gridRules }))).toEqual({ x: 0.525, y: 0.55 });
+    useGameSessionStore.setState({ rollChoices: { isMoveGridOutsideCombat: false } });
+    expect(dropHero(buildView({ grid, members, houseRules: gridRules }))).toEqual({ x: 0.5075, y: 0.585 });
+    useGameSessionStore.setState({ rollChoices: {} });
   });
 
   it("гравець не розвідує, тягаючи героя: зір міняється лише після ходу", () => {

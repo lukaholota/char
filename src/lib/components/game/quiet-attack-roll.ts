@@ -37,6 +37,7 @@ function captureRollTarget(context: DiceRollContext): GameRollTarget | null {
 
 async function rollAttackQuietly(context: DiceRollContext, attack: DiceRollAction, target: GameRollTarget) {
   const toastId = `quiet-roll-${++quietRollCount}`;
+  context.onAttackRolled?.();
   const { outcome, verdictKey } = rollQuietly(context, attack, target);
   if (target.visibility === "SECRET") return rollSecretAttackQuietly(context, outcome, verdictKey, toastId);
   const attackLine = describeAttack(outcome);

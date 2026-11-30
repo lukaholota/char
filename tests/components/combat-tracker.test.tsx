@@ -211,9 +211,9 @@ describe("трекер бою", () => {
   it("стрічка портретів: той, хто ходить, — більший і в кільці; істота без зображення показує ініціали, герой — першу літеру", () => {
     render(<CombatTracker view={buildView({ combat })} />);
     const items = listItems();
-    expect(items[1].className).toContain("w-[4.25rem]");
+    expect(items[1].className).toContain("w-[calc(4.25rem*var(--portrait-scale,1))]");
     expect(items[1].querySelector(".ring-arcane-300")).not.toBeNull();
-    expect(items[0].className).toContain("w-14");
+    expect(items[0].className).toContain("w-[calc(3.5rem*var(--portrait-scale,1))]");
     expect(items[0].querySelector(".ring-arcane-300")).toBeNull();
     expect(items[1].textContent).toContain("ТІ");
     expect(items[0].textContent).toContain("А");

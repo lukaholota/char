@@ -61,6 +61,13 @@ afterEach(() => {
 });
 
 describe("атака без вікна кидка", () => {
+  it("тихий кидок атаки теж знімає боєприпас", () => {
+    joinCampaign({ isAttackTrayShown: false });
+    const onAttackRolled = vi.fn();
+    openRollOrRollQuietly({ ...crossbow, onAttackRolled });
+    expect(onAttackRolled).toHaveBeenCalledTimes(1);
+  });
+
   it("за правилами книги атака відкриває лоток і нічого не кидає сама", () => {
     joinCampaign({});
     openRollOrRollQuietly(crossbow);

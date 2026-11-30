@@ -32,6 +32,14 @@ export function shiftTokenPosition(from: TokenPosition, step: TokenPosition): To
 
 const PASTE_SHIFT = 0.03;
 
+/// Копії лягають так, щоб середина скопійованого опинилась під курсором; група тримає свій вигляд.
+export function findShiftToPoint(points: TokenPosition[], target: TokenPosition): TokenPosition {
+  if (!points.length) return { x: 0, y: 0 };
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return { x: target.x - (Math.min(...xs) + Math.max(...xs)) / 2, y: target.y - (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
 /// Кожна наступна вставка лягає далі за попередню, а біля краю мапи — у протилежний бік.
 export function findPastePosition(from: TokenPosition, step: number): TokenPosition {
   const offset = PASTE_SHIFT * step;

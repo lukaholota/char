@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
 import { CREATURE_BORDER_CLASSES, findCutoutOutlineClass, useCutoutImage } from "./token-cutout";
+import { LoopingMediaVideo } from "./LoopingMediaVideo";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { duplicateMapCreatureAction, moveMapCreatureAction, removeMapCreaturesAction, renameMapCreatureAction, setMapCreatureControllerAction, setMapCreatureNameHiddenAction } from "@/lib/actions/game-sessions";
 import { useAreaCastStore } from "@/lib/components/game/area-cast";
@@ -39,7 +40,7 @@ import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scale
 
 type Point = { clientX: number; clientY: number };
 
-const NO_CREATURE_CONTROLS: CreatureControls = { onRemove: null, copyToScene: null, controller: null, size: null, cutout: null, hitPoints: null, conditions: null, target: null, naming: null, borderColor: null };
+const NO_CREATURE_CONTROLS: CreatureControls = { onRemove: null, copyToScene: null, controller: null, size: null, cutout: null, hitPoints: null, conditions: null, target: null, naming: null, borderColor: null, startsAtActions: false };
 
 type CreatureTokensInput = { view: GameSessionView; layout: TokenLayout; selection: TokenSelection; group: TokenGroupBinding; findDropPosition: (point: Point) => TokenPosition | null; isTurned: () => boolean; hasSidePanel: boolean };
 
@@ -132,6 +133,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       target: myHeroName && moves.findPosition(creature) ? buildCreatureTargetControl(view.id, creature.id, targetId, myHeroName) : null,
       naming: editable({ value: creature.customName, isHidden: creature.isNameHidden, onSave: (name: string) => renameCreature(creature.id, name), onHiddenChange: (isHidden: boolean) => refreshAfter(setMapCreatureNameHiddenAction(view.id, creature.id, isHidden)) }),
       borderColor: editable({ value: creature.borderColor, onChange: (color: CreatureBorderColor) => void looks.sendBorderColor(creature, color) }),
+      startsAtActions: view.combat !== null,
     };
   };
 
@@ -281,7 +283,9 @@ export function CreatureTokenFace({ creature, size = TOKEN_SIZE_PX, nameMode, is
         <SpotlightAura style={spotlight} />
         <div className={cn("relative h-full w-full rounded-full", isCutout ? findCutoutOutlineClass(creature.borderColor ?? "other", Boolean(onBoard?.isOutlined)) : cn("overflow-hidden border-2 bg-slate-900 shadow-lg shadow-black/50 ring-2 ring-slate-950/80", border.border), creature.isDown && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
           {src ? (
-            <ContentImage src={src} alt="" provenance="manual" fill sizes={`${Math.max(128, Math.round(onBoard?.screenPx ?? 0))}px`} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top"} />
+            <LoopingMediaVideo stillUrl={src} className={cn("absolute inset-0 h-full w-full", creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top")}>
+              <ContentImage src={src} alt="" provenance="manual" fill sizes={`${Math.max(128, Math.round(onBoard?.screenPx ?? 0))}px`} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top"} />
+            </LoopingMediaVideo>
           ) : (
             <span aria-hidden className="grid h-full w-full place-items-center font-rpg-display text-slate-100" style={{ fontSize: typeof size === "number" ? Math.max(12, Math.round(size * 0.34)) : `calc(${size} * 0.34)` }}>
               {buildCreatureInitials(creature.label)}

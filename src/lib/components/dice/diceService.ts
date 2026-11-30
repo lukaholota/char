@@ -13,7 +13,8 @@ type RollResult = {
 
 type RollCallback = (result: RollResult) => void;
 
-export type DiceStatus = "loading" | "ready" | "fallback";
+/// plain — гравець сам вимкнув анімацію; fallback — 3D не піднялось на пристрої.
+export type DiceStatus = "loading" | "ready" | "fallback" | "plain";
 
 // На частині телефонів (Sentry -8/-A, D-005) фізичний воркер dice-box так і не піднімає Ammo:
 // `init()` не завершується ніколи, а кнопки кубиків лишаються мертвими. Після цього часу
@@ -30,6 +31,7 @@ class DiceService {
   private statusListeners = new Set<() => void>();
   private fallbackTable: FallbackDie[] = [];
   private fallbackNextRollId = 1;
+  private isAnimationOff = false;
 
   async init(containerSelector: string, prepareBox: () => void = () => {}): Promise<void> {
     if (this.initPromise) {
@@ -149,7 +151,7 @@ class DiceService {
   async roll(count: number, sides: number, options?: { append?: boolean }): Promise<void> {
     const notation = `${count}d${sides}`;
 
-    if (this.status === "fallback") {
+    if (this.isRolledPlain()) {
       this.rollFallback([notation], Boolean(options?.append));
       return;
     }
@@ -178,7 +180,7 @@ class DiceService {
 
     if (!clean.length) return;
 
-    if (this.status === "fallback") {
+    if (this.isRolledPlain()) {
       this.rollFallback(clean, false);
       return;
     }
@@ -209,7 +211,7 @@ class DiceService {
   }
 
   async removeByRollId(rollId: number | string): Promise<void> {
-    if (this.status === "fallback") {
+    if (this.isRolledPlain()) {
       this.fallbackTable = this.fallbackTable.filter((die) => die.rollId !== rollId);
       return;
     }
@@ -234,8 +236,19 @@ class DiceService {
     }
   }
 
+  setAnimated(isAnimated: boolean): void {
+    if (this.isAnimationOff === !isAnimated) return;
+    this.clear();
+    this.isAnimationOff = !isAnimated;
+    for (const listener of this.statusListeners) listener();
+  }
+
   isInitialized(): boolean {
-    return this.status !== "loading";
+    return this.isAnimationOff || this.status !== "loading";
+  }
+
+  private isRolledPlain(): boolean {
+    return this.isAnimationOff || this.status === "fallback";
   }
 
   isFallback(): boolean {
@@ -243,7 +256,7 @@ class DiceService {
   }
 
   getStatus(): DiceStatus {
-    return this.status;
+    return this.isAnimationOff ? "plain" : this.status;
   }
 
   subscribeStatus(listener: () => void): () => void {

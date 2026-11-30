@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findUsesRemainingAfterEdit, readCustomFeatureDraft, readCustomSkillDraft, restoreCustomFeatures } from "@/rules/pers-custom-content";
+import { findCampaignCopyChanges, findUsesRemainingAfterEdit, readCustomFeatureDraft, readCustomSkillDraft, restoreCustomFeatures } from "@/rules/pers-custom-content";
 
 const skill = { name: "  Флірт ", ability: "CHA", proficiencyType: "PROFICIENT", bonus: "" };
 const feature = { name: "Подих", description: "", rollFormula: "", usesMax: "", restoredOn: "" };
@@ -98,5 +98,21 @@ describe("відпочинок", () => {
 
   it("довгий відновлює короткі й довгі, а ручні не чіпає", () => {
     expect(restoreCustomFeatures(features, "LONG_REST").map((feature) => feature.usesRemaining)).toEqual([3, 3, 0, null]);
+  });
+});
+
+describe("копія кампанії після правки майстра", () => {
+  const previous = { name: "Удача", usesMax: 3, restoredOn: "LONG_REST" };
+
+  it("оновлює поля, які герой не міняв, і лишає його власні", () => {
+    expect(findCampaignCopyChanges(previous, { name: "Фортуна", usesMax: 4, restoredOn: "SHORT_REST" }, { ...previous, usesMax: 5 })).toEqual({ name: "Фортуна", restoredOn: "SHORT_REST" });
+  });
+
+  it("без змін у майстра нічого не пише", () => {
+    expect(findCampaignCopyChanges(previous, previous, previous)).toEqual({});
+  });
+
+  it("порожнє значення майстра теж доходить до копії", () => {
+    expect(findCampaignCopyChanges(previous, { ...previous, usesMax: null }, previous)).toEqual({ usesMax: null });
   });
 });

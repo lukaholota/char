@@ -27,6 +27,6 @@ export async function uploadImageToLibraryAction(formData: FormData): Promise<Ac
   const rawFolderId = formData.get("folderId");
   const folderId = rawFolderId === null ? null : Number(rawFolderId);
   if (folderId !== null && !isId(folderId)) return { ok: false, error: "Папку не знайдено" };
-  const stored = await addImageToLibrary(userId, formData.get("file"), folderId, formData.get("cropped") === "1");
+  const stored = await addImageToLibrary(userId, formData.get("file"), folderId, formData.get("cropped") === "1", formData.get("still"));
   return "error" in stored ? { ok: false, error: stored.error } : { ok: true, value: stored.key };
 }

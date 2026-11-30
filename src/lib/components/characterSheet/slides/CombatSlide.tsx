@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo, memo } from "react";
 import { PersWithRelations, PersWeaponWithWeapon, PersArmorWithArmor } from "@/lib/actions/pers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatModifier } from "@/lib/logic/utils";
-// bonus-calculator imports removed if only used for removed stats
 import { armorTypeTranslations, armorTranslations } from "@/lib/refs/translation";
 import { Shield, Settings2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useTransition } from "react";
@@ -25,6 +24,7 @@ import { Ability, AbilityBonusType } from "@/lib/prisma-enums";
 import { calculateFinalModifier } from "@/lib/logic/bonus-calculator";
 import WeaponMasteryCard from "../WeaponMasteryCard";
 import WeaponsCard from "../WeaponsCard";
+import { InventoryCard } from "../InventoryCard";
 
 
 type CombatSlideProps = {
@@ -37,7 +37,6 @@ type CombatSlideProps = {
 };
 
 const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdate, isReadOnly, wildshape }: CombatSlideProps) {
-// Redundant stats removed
 
   const [selectedWeapon, setSelectedWeapon] = useState<PersWeaponWithWeapon | null>(null);
   const [selectedArmor, setSelectedArmor] = useState<PersArmorWithArmor | null>(null);
@@ -198,8 +197,6 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
 
   return (
     <div className="space-y-4">
-      {/* Redundant stats grid removed - they are already visible in global stats and header */}
-
       {/* Дика форма — сама себе ховає, якщо персонаж її не має */}
       <WildshapeCard
         persId={pers.persId}
@@ -376,6 +373,8 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
       </Card>
 
       <MagicItemsCard pers={pers} isReadOnly={isReadOnly} />
+
+      <InventoryCard pers={pers} isReadOnly={isReadOnly} />
 
       {selectedWeapon && (
         <WeaponCustomizeModal 

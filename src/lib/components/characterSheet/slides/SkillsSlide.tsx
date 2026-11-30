@@ -63,7 +63,7 @@ const SkillsSlide = memo(function SkillsSlide({ pers, onPersUpdate, isReadOnly, 
         </div>
         {skills.map((skill) => renderSkillRow(ability, skill))}
         {groupCustomSkills.map((skill) => (
-          <CustomSkillRow key={`custom-${skill.id}`} pers={pers} skill={skill} beastForm={beastForm} onEdit={isReadOnly || skill.campaignSkillId !== null ? undefined : () => setCustomSkillTarget(skill)} />
+          <CustomSkillRow key={`custom-${skill.id}`} pers={pers} skill={skill} beastForm={beastForm} onEdit={isReadOnly ? undefined : () => setCustomSkillTarget(skill)} />
         ))}
       </div>
     );

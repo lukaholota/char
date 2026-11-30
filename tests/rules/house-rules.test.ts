@@ -4,9 +4,11 @@ import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
 
 describe("house rules", () => {
   it("drops broken values and trims custom damage types", () => {
-    expect(parsePersHouseRules({ attunementLimit: 21, magicSystem: "MANA", darkvisionRange: 301 })).toEqual({ attunementLimit: null, magicSystem: null, darkvisionRange: null });
-    expect(parsePersHouseRules(null)).toEqual({ attunementLimit: null, magicSystem: null, darkvisionRange: null });
-    expect(parsePersHouseRules({ attunementLimit: 0, magicSystem: "POINTS", darkvisionRange: 0 })).toEqual({ attunementLimit: null, magicSystem: "POINTS", darkvisionRange: 0 });
+    expect(parsePersHouseRules({ attunementLimit: 21, magicSystem: "MANA", darkvisionRange: 301 })).toEqual({ attunementLimit: null, magicSystem: null, darkvisionRange: null, isAmmoAutoSpent: true });
+    expect(parsePersHouseRules(null)).toEqual({ attunementLimit: null, magicSystem: null, darkvisionRange: null, isAmmoAutoSpent: true });
+    expect(parsePersHouseRules({ attunementLimit: 0, magicSystem: "POINTS", darkvisionRange: 0 })).toEqual({ attunementLimit: null, magicSystem: "POINTS", darkvisionRange: 0, isAmmoAutoSpent: true });
+    expect(parsePersHouseRules({ isAmmoAutoSpent: false }).isAmmoAutoSpent).toBe(false);
+    expect(parsePersHouseRules({ isAmmoAutoSpent: "no" }).isAmmoAutoSpent).toBe(true);
     expect(parseCampaignHouseRules({ darkvisionRange: 60 })).not.toHaveProperty("darkvisionRange");
     const names = parseCampaignHouseRules({ damageTypes: [" Світло ", "Світло", "", 5, ...Array.from({ length: 10 }, (_, i) => `Тип ${i}`), "x".repeat(40)] }).damageTypes;
     expect(names[0]).toBe("Світло");
@@ -22,6 +24,12 @@ describe("house rules", () => {
   it("shows the attack tray and rolls damage by itself unless the campaign turned them off", () => {
     expect(parseCampaignHouseRules(null)).toMatchObject({ isAttackTrayShown: true, isDamageAutoRolled: true });
     expect(parseCampaignHouseRules({ isAttackTrayShown: false, isDamageAutoRolled: false })).toMatchObject({ isAttackTrayShown: false, isDamageAutoRolled: false });
+  });
+
+  it("moves tokens off the grid outside combat unless the campaign turned the grid on", () => {
+    expect(parseCampaignHouseRules(null).isMoveGridOutsideCombat).toBe(false);
+    expect(parseCampaignHouseRules({ isMoveGridOutsideCombat: "yes" }).isMoveGridOutsideCombat).toBe(false);
+    expect(parseCampaignHouseRules({ isMoveGridOutsideCombat: true }).isMoveGridOutsideCombat).toBe(true);
   });
 
   it("lets the hero override the campaign and merges several campaigns", () => {

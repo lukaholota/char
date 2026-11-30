@@ -71,6 +71,20 @@ describe("Офлайн-аудит 2026-09-18 — черга складаєтьс
     expect(pers.currentHitDice).toEqual({ 12: 2 });
   });
 
+  it("боєприпаси стартують зі спорядження, а встановлене число переважає наступні кроки", () => {
+    const archer = { ...wizard, customEquipment: "Стріли x20", resourcePools: [] } as unknown as PersWithRelations;
+    const { pers } = applyQueuedOperationsToSheet(archer, grouped, [
+      operation({ kind: "ammo", ammoKind: "ARROW", mode: "step", amount: -1 }, 1),
+      operation({ kind: "ammo", ammoKind: "ARROW", mode: "step", amount: -1 }, 2),
+      operation({ kind: "ammo", ammoKind: "BOLT", mode: "set", amount: 5 }, 3),
+    ]);
+
+    expect(pers.resourcePools).toEqual([
+      { persResourcePoolId: 0, persId: 42, poolKey: "AMMO_ARROW", usesRemaining: 18 },
+      { persResourcePoolId: 0, persId: 42, poolKey: "AMMO_BOLT", usesRemaining: 5 },
+    ]);
+  });
+
   it("пул ресурсу рухається через межі груп рис", () => {
     const { groupedFeatures } = applyQueuedOperationsToSheet(wizard, grouped, [
       operation({ kind: "feature-use", featureId: 1, direction: "spend" }, 1),

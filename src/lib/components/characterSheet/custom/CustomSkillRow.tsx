@@ -22,7 +22,7 @@ export function CustomSkillRow({ pers, skill, beastForm, onEdit }: { pers: PersW
   const rollContext = buildSkillRollContext(skill.name, abilityName, total, onEdit, rollState);
   return (
     <div className={`flex min-w-0 items-center gap-1 rounded border-l-2 border-arcane-400/70 py-1 pl-2 pr-1 ${isProficient ? "bg-arcane-500/15" : "bg-arcane-500/5"} ${fromBeast ? BEAST_VALUE_RING : ""}`}>
-      <button type="button" onClick={onEdit ?? (() => openRoll(rollContext))} aria-label={onEdit ? `Редагувати власну навичку: ${skill.name}` : `Перевірка: ${skill.name}`} className="flex min-h-7 min-w-0 flex-1 items-center rounded text-left hover:bg-white/5">
+      <button type="button" onClick={onEdit ?? (() => openRoll(rollContext))} aria-label={onEdit ? `Редагувати навичку: ${skill.name}` : `Перевірка: ${skill.name}`} className="flex min-h-7 min-w-0 flex-1 items-center rounded text-left hover:bg-white/5">
         <span className={`min-w-0 hyphens-auto break-words text-sm ${isProficient ? "font-medium text-slate-50" : "text-arcane-100/80"}`}>{skill.name}</span>
       </button>
       {fromBeast && beastForm ? <OwnValue value={formatModifier(calculateCustomSkillTotal(beastForm.ownPers, skill))} /> : null}

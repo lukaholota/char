@@ -11,8 +11,7 @@ import { ColorSpectrumPicker, tileLook } from "./ColorSpectrumPicker";
 import { DrawingTextShape, DrawTextOptions, TextEffectFilters, type TextFilterIds } from "./MapDrawingText";
 import { MapSvg } from "./MapOverlay";
 import type { MapHistory } from "./map-history";
-import { HistoryButtons, Segmented, ToolPanel } from "./MapToolbar";
-import { SwitchRow } from "./MapToolPanels";
+import { HistoryButtons, Segmented, SwitchRow, ToolPanel } from "./MapToolbar";
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import type { DrawingFill, DrawMode, MapDrawings } from "./use-map-drawings";
 

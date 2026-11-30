@@ -56,6 +56,19 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("кидки панелі", () => {
+  it("кожен кидок атаки зброєю — а не шкоди — повідомляє лист, щоб зняти боєприпас", async () => {
+    const onAttackRolled = vi.fn();
+    const context = { ...buildWeaponRollContext({ weaponName: "Довгий лук", attackBonus: 5, damageBonus: 3, damageDice: "1к8" }), onAttackRolled };
+    const { result } = renderHook(() => useDiceRolls(true, context, true));
+    expect(onAttackRolled).toHaveBeenCalledTimes(1);
+    await settle([12]);
+    act(() => result.current.rollAction(context.actions.find((action) => action.key !== "attack")!));
+    await settle([5], 8);
+    expect(onAttackRolled).toHaveBeenCalledTimes(1);
+    act(() => result.current.rollAction(context.actions.find((action) => action.key === "attack")!));
+    expect(onAttackRolled).toHaveBeenCalledTimes(2);
+  });
+
   it("тап по числу кидає одразу: контекст з autoRollKey летить без другого тапу і лише раз", async () => {
     const context = buildAbilityRollContext("Сила", 3, 5, "save");
     const { result, rerender } = renderHook(({ ctx }) => useDiceRolls(true, ctx, true), { initialProps: { ctx: context } });

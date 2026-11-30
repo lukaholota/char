@@ -26,7 +26,7 @@ export function CampaignCustomContent({ view }: { view: GameSessionView }) {
   const [featureTarget, setFeatureTarget] = useState<CampaignFeatureView | "new" | null>(null);
   const finish = (close: () => void) => () => {
     close();
-    toast.success("Збережено для всіх героїв кампанії");
+    toast.success("Збережено для героїв кампанії", { description: "Що гравець змінив у своєму листі, лишається його" });
     router.refresh();
   };
   return (

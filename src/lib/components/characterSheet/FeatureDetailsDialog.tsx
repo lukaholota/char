@@ -8,8 +8,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { FormattedDescription } from "@/components/ui/FormattedDescription";
 import { LazyRichTextEditor } from "@/components/ui/rich-text/LazyRichTextEditor";
 import type { CharacterFeatureItem } from "@/lib/actions/pers";
-import { saveFeatureDescription } from "@/lib/actions/feature-descriptions";
+import { saveFeatureDescription, saveFeatureName } from "@/lib/actions/feature-descriptions";
 import { buildEditableDescription } from "@/lib/logic/feature-descriptions";
+import { Input } from "@/components/ui/input";
+import { MAX_CUSTOM_FEATURE_NAME, canRemoveFromSheet } from "@/rules/sheet-feature-overrides";
+import { RemoveFromSheetButton } from "@/lib/components/characterSheet/RemovedFeatures";
 import { SubclassOptionRechoiceDialog } from "@/lib/components/characterSheet/SubclassOptionRechoiceDialog";
 import { buildSpellLinkForSpell, openSpellLink } from "@/lib/spell-link";
 import type { FeatureSpellRow } from "@/lib/logic/free-feat-spell-casts";
@@ -29,14 +32,18 @@ type Props = {
 export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnly, onClose, onDescriptionSaved }: Props) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [isRechoiceOpen, setIsRechoiceOpen] = useState(false);
   const canEdit = !isReadOnly && Boolean(feature?.descriptionTarget);
   const rechoosableGroupName = !isReadOnly ? feature?.rechoosableGroupName ?? null : null;
 
+  const savedDraft = feature ? buildEditableDescription(feature.description, Boolean(feature.hasCustomDescription)) : "";
+
   useEffect(() => {
     setIsEditing(false);
     setDraft(feature ? buildEditableDescription(feature.description, Boolean(feature.hasCustomDescription)) : "");
+    setNameDraft(feature?.name ?? "");
   }, [feature]);
 
   const submit = (description: string) => {
@@ -55,16 +62,44 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
     });
   };
 
+  const submitEdits = () => {
+    if (!feature?.descriptionTarget) return;
+    const target = feature.descriptionTarget;
+    const name = findNameToSave(feature, nameDraft);
+    const isDescriptionChanged = draft !== savedDraft;
+    startSaving(async () => {
+      if (name !== null) {
+        const result = await saveFeatureName({ persId, target, name });
+        if (!result.success) return void toast.error(result.error);
+        capturePostHogEvent("feature_name_saved", { kind: target.kind, action: result.name === null ? "reset" : "save" });
+      }
+      if (isDescriptionChanged) {
+        const result = await saveFeatureDescription({ persId, target, description: draft });
+        if (!result.success) return void toast.error(result.error);
+        capturePostHogEvent("feature_description_saved", { kind: target.kind, action: result.description === null ? "reset" : "save" });
+      }
+      if (name !== null || isDescriptionChanged) {
+        toast.success("Збережено");
+        onDescriptionSaved();
+      }
+      setIsEditing(false);
+    });
+  };
+
   return (
     <Dialog open={Boolean(feature)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="pr-6 text-lg font-bold sm:text-xl">{title}</DialogTitle>
+          {feature?.originalName && !isEditing ? <p className="text-xs text-slate-400">Оригінальна назва: {feature.originalName}</p> : null}
           {feature?.hasCustomDescription ? <CustomDescriptionBadge /> : null}
         </DialogHeader>
 
-        {isEditing ? (
-          <DescriptionEditor draft={draft} onDraftChange={setDraft} />
+        {isEditing && feature ? (
+          <>
+            <NameEditor value={nameDraft} originalName={feature.originalName ?? feature.name} onChange={setNameDraft} />
+            <DescriptionEditor draft={draft} onDraftChange={setDraft} />
+          </>
         ) : feature?.description ? (
           <div className="glass-panel rounded-xl border border-slate-800/70 p-3 sm:p-4">
             <FormattedDescription content={feature.description} className="text-slate-200/90" />
@@ -84,10 +119,13 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             {isEditing ? (
               <>
+                {feature?.descriptionTarget && canRemoveFromSheet(feature.descriptionTarget) ? (
+                  <RemoveFromSheetButton persId={persId} target={feature.descriptionTarget} name={feature.name} isDisabled={isSaving} onRemoved={() => { onClose(); onDescriptionSaved(); }} onReturned={onDescriptionSaved} />
+                ) : null}
                 <Button type="button" variant="secondary" className="h-11 sm:h-9" onClick={() => setIsEditing(false)} disabled={isSaving}>
                   Скасувати
                 </Button>
-                <Button type="button" className="h-11 sm:h-9" onClick={() => submit(draft)} disabled={isSaving}>
+                <Button type="button" className="h-11 sm:h-9" onClick={submitEdits} disabled={isSaving}>
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Зберегти"}
                 </Button>
               </>
@@ -101,7 +139,7 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
                 ) : null}
                 <Button type="button" className="h-11 gap-2 sm:h-9" onClick={() => { capturePostHogEvent("feature_description_edit_started", { kind: feature?.descriptionTarget?.kind }); setIsEditing(true); }}>
                   <Pencil className="h-4 w-4" />
-                  Редагувати опис
+                  Редагувати
                 </Button>
               </>
             )}
@@ -129,6 +167,23 @@ function CustomDescriptionBadge() {
     <span className="w-fit rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
       Ваш опис
     </span>
+  );
+}
+
+function findNameToSave(feature: CharacterFeatureItem, draft: string): string | null {
+  const name = draft.replace(/\s+/g, " ").trim();
+  const originalName = feature.originalName ?? feature.name;
+  if (!name || name === originalName) return feature.originalName ? "" : null;
+  return name === feature.name ? null : name;
+}
+
+function NameEditor({ value, originalName, onChange }: { value: string; originalName: string; onChange: (value: string) => void }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor="feature-custom-name" className="text-sm text-slate-300">Назва</label>
+      <Input id="feature-custom-name" aria-describedby="feature-custom-name-hint" value={value} maxLength={MAX_CUSTOM_FEATURE_NAME} placeholder={originalName} onChange={(event) => onChange(event.target.value)} />
+      <p id="feature-custom-name-hint" className="text-xs text-slate-400">Зміниться лише на цьому листі. Порожня назва поверне «{originalName}».</p>
+    </div>
   );
 }
 

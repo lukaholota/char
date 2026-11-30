@@ -69,6 +69,12 @@ export function findUsesRemainingAfterEdit(previous: Pick<CustomFeatureUses, "us
   return Math.min(usesMax, previous.usesRemaining + Math.max(0, usesMax - previous.usesMax));
 }
 
+/// Копія кампанії приймає правку майстра лише в полях, які гравець не змінював.
+export function findCampaignCopyChanges<Fields extends Record<string, unknown>>(previous: Fields, next: Fields, copy: Fields): Partial<Fields> {
+  const keys = Object.keys(next) as (keyof Fields)[];
+  return Object.fromEntries(keys.filter((key) => copy[key] === previous[key] && next[key] !== previous[key]).map((key) => [key, next[key]])) as Partial<Fields>;
+}
+
 export function findCustomRestTypes(rest: CustomFeatureRest): CustomFeatureRest[] {
   return rest === "LONG_REST" ? ["SHORT_REST", "LONG_REST"] : ["SHORT_REST"];
 }

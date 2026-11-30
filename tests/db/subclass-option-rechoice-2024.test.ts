@@ -103,9 +103,10 @@ describe("KR37.4 — перевибір землі з листа", () => {
     expect(offer.offer.options.map((option) => option.optionName).sort()).toEqual(["Полярна земля", "Помірна земля", "Посушлива земля", "Тропічна земля"].sort());
 
     const grouped = await getCharacterFeaturesGrouped(persId);
-    const land = Object.values(grouped ?? {}).flat().find((item) => item.name === "Полярна земля");
+    const items = grouped ? [...grouped.passive, ...grouped.actions, ...grouped.bonusActions, ...grouped.reactions] : [];
+    const land = items.find((item) => item.name === "Полярна земля");
     expect(land?.rechoosableGroupName).toBe(GROUP);
-    expect(Object.values(grouped ?? {}).flat().filter((item) => item.rechoosableGroupName)).toHaveLength(1);
+    expect(items.filter((item) => item.rechoosableGroupName)).toHaveLength(1);
   });
 
   it("Полярна → Помірна на 5-му: Полярні рядки зникають, Помірна дає 3-й і 5-й рядки, риса й опція міняються", async () => {

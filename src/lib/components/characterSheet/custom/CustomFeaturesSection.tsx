@@ -57,7 +57,8 @@ function CustomFeatureCard({ pers, feature, isReadOnly, onPersUpdate, onEdit }: 
     <li className="rounded-lg border border-white/10 bg-slate-900/40 p-2">
       <div className="flex items-start gap-1">
         <h4 className="min-w-0 flex-1 break-words py-2 pl-1 text-sm font-semibold text-slate-100">{feature.name}</h4>
-        {feature.campaignFeatureId !== null ? <CampaignMark /> : isReadOnly ? null : (
+        {feature.campaignFeatureId !== null ? <CampaignMark /> : null}
+        {isReadOnly ? null : (
           <button type="button" aria-label={`Редагувати: ${feature.name}`} onClick={onEdit} className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-white/5 hover:text-slate-100">
             <Pencil className="h-4 w-4" aria-hidden />
           </button>

@@ -96,7 +96,7 @@ async function placeSceneCreatures(sessionId: number, sceneId: number | null, in
 }
 
 /// Копія на тій самій карті — нова істота: свій номер і хіти, без станів. На іншій карті це той самий НІП, що перейшов: хіти, стани й номер, якщо він вільний, лишаються.
-export async function duplicateMapCreature(sessionId: number, userId: number, creatureId: number, step: number, sceneId: number): Promise<GameSessionResult<{ id: number }>> {
+export async function duplicateMapCreature(sessionId: number, userId: number, creatureId: number, step: number, sceneId: number, pastedAt: TokenPosition | null = null): Promise<GameSessionResult<{ id: number }>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
   const duplicated = await prisma.$transaction(async (tx) => {
@@ -112,7 +112,7 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     const taken = siblings.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
     const isWalking = original.gameSceneId !== sceneId;
     const [number] = isWalking && !taken.includes(original.number) ? [original.number] : findFreeCreatureNumbers(taken, 1);
-    const at = original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step);
+    const at = pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step));
     const hpMax = rollCreatureMaxHitPoints(entry.hp);
     const { id: _id, createdAt: _createdAt, conditions, exhaustionLevel, ...look } = original;
     const state = isWalking ? { conditions, exhaustionLevel, floor: null } : { hpMax, hpCurrent: hpMax, hpTemp: 0 };

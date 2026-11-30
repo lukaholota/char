@@ -25,10 +25,16 @@ export const OBJECT_LIMITS = { perScene: 100, nameLength: 40, widthCells: { min:
 export const CELLS_ACROSS_MAP_WITHOUT_GRID = 20;
 
 /// Вставлена копія каменя чи дерева трохи інша за розміром і поворотом, тож купа однакових предметів не виглядає штампом.
-export function scatterObjectPlacement(placement: ObjectPlacement, random: () => number = Math.random): ObjectPlacement {
-  const width = Math.round(placement.widthCells * (0.8 + random() * 0.45) * 100) / 100;
+/// sizeSpread 0.3 — ширина від 70 % до 130 % оригіналу.
+export function scatterObjectPlacement(placement: ObjectPlacement, sizeSpread = 0.3, random: () => number = Math.random): ObjectPlacement {
+  const width = Math.round(placement.widthCells * (1 + (random() * 2 - 1) * sizeSpread) * 100) / 100;
   return { ...placement, widthCells: Math.min(OBJECT_LIMITS.widthCells.max, Math.max(OBJECT_LIMITS.widthCells.min, width)), rotation: Math.floor(random() * 360) };
 }
+
+export function placeObjectCopy(placement: ObjectPlacement, at: TokenPosition, scatter: { isOn: boolean; sizeSpread: number }, isScatterForced = false): ObjectPlacement {
+  return { ...(scatter.isOn || isScatterForced ? scatterObjectPlacement(placement, scatter.sizeSpread) : placement), at };
+}
+
 const SORT_ORDER_LIMIT = 1_000_000;
 
 /// Пропорції картинки, що не читаються чи виходять за межі, не мають ламати постановку обʼєкта.

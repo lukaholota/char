@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectPlacement, scatterObjectPlacement, toObjectPlacement, toObjectTransform } from "@/rules/game-objects";
+import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, toObjectPlacement, toObjectTransform, type ObjectPlacement } from "@/rules/game-objects";
 
 const placement = { at: { x: 0.5, y: 0.25 }, widthCells: 2, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0 };
 const row = (id: number, overrides: Partial<{ isHidden: boolean; sortOrder: number }> = {}) => ({ id, imageKey: `token-images/1/${id}`, name: null, x: 0.1, y: 0.2, widthCells: 1, rotation: 0, isHidden: false, sortOrder: 0, ...overrides });
@@ -75,15 +75,32 @@ describe("object size and layers", () => {
   });
 });
 
+describe("placeObjectCopy", () => {
+  const placement: ObjectPlacement = { at: { x: 0.2, y: 0.2 }, widthCells: 2, rotation: 15, name: null, isHidden: false, sortOrder: 0, floor: null, aspect: 1 };
+  it("без розкиду лишає розмір і поворот, міняє лише місце", () => {
+    expect(placeObjectCopy(placement, { x: 0.6, y: 0.4 }, { isOn: false, sizeSpread: 0.3 })).toEqual({ ...placement, at: { x: 0.6, y: 0.4 } });
+  });
+  it("режим розкиду або Shift міняють розмір у межах", () => {
+    for (const [scatter, isForced] of [[{ isOn: true, sizeSpread: 0.1 }, false], [{ isOn: false, sizeSpread: 0.1 }, true]] as const) {
+      const copy = placeObjectCopy(placement, { x: 0.6, y: 0.4 }, scatter, isForced);
+      expect(copy.at).toEqual({ x: 0.6, y: 0.4 });
+      expect(copy.widthCells).toBeGreaterThanOrEqual(1.8);
+      expect(copy.widthCells).toBeLessThanOrEqual(2.2);
+    }
+  });
+});
+
 describe("scatterObjectPlacement", () => {
   const full = { ...placement, floor: null, aspect: 1 };
-  it("міняє розмір у межах 0.8–1.25 і повертає випадково, решту лишає", () => {
-    expect(scatterObjectPlacement(full, () => 0)).toEqual({ ...full, widthCells: 1.6, rotation: 0 });
-    expect(scatterObjectPlacement(full, () => 0.999)).toEqual({ ...full, widthCells: 2.5, rotation: 359 });
+  it("міняє розмір у межах заданого розкиду в обидва боки й повертає випадково, решту лишає", () => {
+    expect(scatterObjectPlacement(full, 0.3, () => 0)).toEqual({ ...full, widthCells: 1.4, rotation: 0 });
+    expect(scatterObjectPlacement(full, 0.3, () => 0.999)).toEqual({ ...full, widthCells: 2.6, rotation: 359 });
+    expect(scatterObjectPlacement(full, 0.1, () => 0).widthCells).toBe(1.8);
+    expect(scatterObjectPlacement(full, 0.1, () => 0.5).widthCells).toBe(2);
   });
   it("не виходить за межі ширини", () => {
-    expect(scatterObjectPlacement({ ...full, widthCells: OBJECT_LIMITS.widthCells.max }, () => 0.999).widthCells).toBe(OBJECT_LIMITS.widthCells.max);
-    expect(scatterObjectPlacement({ ...full, widthCells: OBJECT_LIMITS.widthCells.min }, () => 0).widthCells).toBe(OBJECT_LIMITS.widthCells.min);
+    expect(scatterObjectPlacement({ ...full, widthCells: OBJECT_LIMITS.widthCells.max }, 0.3, () => 0.999).widthCells).toBe(OBJECT_LIMITS.widthCells.max);
+    expect(scatterObjectPlacement({ ...full, widthCells: OBJECT_LIMITS.widthCells.min }, 0.3, () => 0).widthCells).toBe(OBJECT_LIMITS.widthCells.min);
   });
 });
 

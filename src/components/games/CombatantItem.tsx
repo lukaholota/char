@@ -1,6 +1,7 @@
 "use client";
 
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
 import { buildFullSizeMediaUrl, isMediaImageUrl } from "@/lib/media-url";
 import { PRIVATE_ELEMENT_CLASS } from "@/lib/monitoring/session-replay";
@@ -18,8 +19,13 @@ import { usePortraitSpotlight, type PortraitSpotlightInput, type SpotlightContro
 /// Тонша за кільце токена: ряд портретів прокручується й обрізав би ширше сяйво.
 const SPOTLIGHT_PORTRAIT_CLASS = "ring-2 ring-arcane-300 shadow-[0_0_0.6rem_0.1rem] shadow-arcane-300/80";
 
-export const CARD_WIDTH = "w-14 [@container(min-width:48rem)]:w-[4.5rem]";
-const CURRENT_CARD_WIDTH = "w-[4.25rem] [@container(min-width:48rem)]:w-[5.5rem]";
+export const CARD_WIDTH = "w-[calc(3.5rem*var(--portrait-scale,1))] [@container(min-width:48rem)]:w-[calc(4.5rem*var(--portrait-scale,1))]";
+const CURRENT_CARD_WIDTH = "w-[calc(4.25rem*var(--portrait-scale,1))] [@container(min-width:48rem)]:w-[calc(5.5rem*var(--portrait-scale,1))]";
+
+export function usePortraitScaleStyle(): CSSProperties {
+  const scale = useGameSessionStore((state) => state.portraitScale);
+  return { "--portrait-scale": scale / 100 } as CSSProperties;
+}
 
 type CombatantItemProps = { combatant: CombatantView; isCurrent: boolean; canEdit: boolean; spotlight: PortraitSpotlightInput | null; onEditInitiative: (combatantId: number, initiative: number) => void };
 

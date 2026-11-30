@@ -43,7 +43,10 @@ export function enqueueGameRoll(storage: Storage, item: QueuedGameRoll) {
 
 /// Черга спільна для вкладок, тож дві вкладки можуть надіслати той самий кидок — сервер повертає вже записаний за ключем ідемпотентності.
 export async function flushOutbox(storage: Storage, handlers: FlushHandlers): Promise<number> {
-  for (const item of readOutbox(storage)) {
+  const attempted = new Set<string>();
+  const findUnattempted = () => readOutbox(storage).find((queued) => !attempted.has(queued.draft.idempotencyKey));
+  for (let item = findUnattempted(); item; item = findUnattempted()) {
+    attempted.add(item.draft.idempotencyKey);
     const outcome = handlers.now() - item.queuedAt > MAX_QUEUED_AGE_MS ? ({ kind: "expired" } as const) : await handlers.send(item);
     if (outcome.kind === "retry") continue;
     removeQueued(storage, item.draft.idempotencyKey);
