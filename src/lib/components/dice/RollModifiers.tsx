@@ -67,7 +67,7 @@ export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelP
   return (
     <div role="group" aria-label="Модифікатори кидка" className="space-y-2 rounded-xl border border-white/10 bg-slate-900/40 p-2">
       <div className="px-1 text-xs text-slate-300">Укриття, Благословення, рішення майстра — додаються до наступного кидка. Перевагу обирайте кнопкою кидка</div>
-      <div className="grid grid-cols-6 gap-1.5">
+      <div className="grid grid-cols-7 gap-1.5">
         <button type="button" onClick={() => onSign(sign > 0 ? -1 : 1)} aria-label={sign > 0 ? "Кубики додаються. Перемкнути на віднімання" : "Кубики віднімаються. Перемкнути на додавання"} className={cn(BUTTON, sign > 0 ? IDLE : "border-rose-400/50 bg-rose-500/20 text-rose-50")}>
           {sign > 0 ? "+" : "−"}
         </button>
@@ -117,7 +117,7 @@ function RollMoodPicker() {
   return (
     <div role="group" aria-label="Настрій кидка — бачать усі в кімнаті" className="space-y-1">
       <div className="px-1 text-xs text-slate-300">Настрій кидка — бачать усі в журналі</div>
-      <div className="grid grid-cols-6 gap-1.5">
+      <div className="grid grid-cols-7 gap-1.5">
         {(Object.keys(ROLL_MOODS) as RollMood[]).map((key) => (
           <button key={key} type="button" aria-pressed={key === mood} aria-label={ROLL_MOODS[key].label} title={ROLL_MOODS[key].label} onClick={() => pick(key)} className={cn(BUTTON, "text-lg", key === mood ? ACTIVE : IDLE)}>
             {ROLL_MOODS[key].emoji}
