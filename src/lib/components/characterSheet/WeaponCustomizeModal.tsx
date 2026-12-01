@@ -15,6 +15,8 @@ import { Trash2 } from "lucide-react";
 import { attributesUkrFull, damageTypeTranslations } from "@/lib/refs/translation";
 import { ExtraDamageFields } from "./ExtraDamageFields";
 import { buildExtraDamage, toExtraDamageDrafts, type ExtraDamageDraft } from "@/rules/weapon-profile";
+import { AMMO_LABELS, findWeaponAmmoKind, isAmmoKind, NO_AMMO, type AmmoKind } from "@/rules/ammunition";
+import { TWO_HANDED_DAMAGE_MAX } from "@/rules/weapon-grip";
 
 interface WeaponCustomizeModalProps {
   persWeapon: PersWeaponWithWeapon;
@@ -46,6 +48,8 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
         overrideDamageType: formData.overrideDamageType === BOOK_DAMAGE_TYPE ? null : formData.overrideDamageType,
         overrideNormalRange: parseRangeInput(formData.overrideNormalRange),
         overrideLongRange: parseRangeInput(formData.overrideLongRange),
+        twoHandedDamage: formData.twoHandedDamage.trim() || null,
+        ammoKind: formData.ammoKind === BOOK_AMMO ? null : formData.ammoKind,
       });
 
       if (res.success) {
@@ -157,6 +161,23 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
             </p>
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="weapon-two-handed-damage">Шкода двома руками</Label>
+            <Input
+              id="weapon-two-handed-damage"
+              autoFocus={false}
+              maxLength={TWO_HANDED_DAMAGE_MAX}
+              value={formData.twoHandedDamage}
+              onChange={(e) => setFormData({ ...formData, twoHandedDamage: e.target.value })}
+              className="bg-white/5 border-white/10"
+              placeholder={persWeapon.weapon?.properties?.includes("VERSATILE") && persWeapon.weapon.versatileDamage ? `Як у зброї (${persWeapon.weapon.versatileDamage})` : "Немає"}
+              aria-describedby="weapon-two-handed-damage-hint"
+            />
+            <p id="weapon-two-handed-damage-hint" className="text-xs text-slate-400">
+              Формула з’явиться разом з перемикачем «1 рука / 2 руки» на рядку зброї.
+            </p>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <AbilityField
               label="Атака від"
@@ -223,6 +244,8 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
             </div>
           </div>
 
+          <AmmoField weapon={persWeapon.weapon} value={formData.ammoKind} onChange={(ammoKind) => setFormData({ ...formData, ammoKind })} />
+
           <div className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10">
             <div className="space-y-0.5">
               <Label>Магічна зброя</Label>
@@ -270,6 +293,31 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
 }
 
 const BOOK_DAMAGE_TYPE = "BOOK" as const;
+const BOOK_AMMO = "BOOK" as const;
+type AmmoChoice = AmmoKind | typeof NO_AMMO | typeof BOOK_AMMO;
+
+function AmmoField({ weapon, value, onChange }: { weapon: PersWeaponWithWeapon["weapon"]; value: AmmoChoice; onChange: (value: AmmoChoice) => void }) {
+  const bookAmmo = findWeaponAmmoKind(weapon);
+  return (
+    <div className="space-y-2">
+      <Label>Боєприпаси</Label>
+      <Select value={value} onValueChange={(next) => onChange(next as AmmoChoice)}>
+        <SelectTrigger className="bg-white/5 border-white/10" aria-label="Боєприпаси">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={BOOK_AMMO}>{bookAmmo ? `Як у зброї (${AMMO_LABELS[bookAmmo]})` : "Як у зброї (без боєприпасів)"}</SelectItem>
+          <SelectItem value={NO_AMMO}>Без боєприпасів</SelectItem>
+          {(Object.keys(AMMO_LABELS) as AmmoKind[]).map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              {AMMO_LABELS[kind]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
 const AUTO_ABILITY = "AUTO" as const;
 type AbilityChoice = Ability | typeof AUTO_ABILITY;
 
@@ -307,6 +355,8 @@ type WeaponFormState = {
   overrideLongRange: string;
   isMagical: boolean;
   isProficient: boolean;
+  twoHandedDamage: string;
+  ammoKind: AmmoChoice;
 };
 
 function buildWeaponFormState(persWeapon: PersWeaponWithWeapon): WeaponFormState {
@@ -323,7 +373,13 @@ function buildWeaponFormState(persWeapon: PersWeaponWithWeapon): WeaponFormState
     overrideLongRange: persWeapon.overrideLongRange?.toString() ?? "",
     isMagical: persWeapon.isMagical,
     isProficient: persWeapon.isProficient,
+    twoHandedDamage: persWeapon.twoHandedDamage ?? "",
+    ammoKind: isAmmoChoice(persWeapon.ammoKind) ? persWeapon.ammoKind : BOOK_AMMO,
   };
+}
+
+function isAmmoChoice(value: string | null): value is AmmoKind | typeof NO_AMMO {
+  return value === NO_AMMO || isAmmoKind(value);
 }
 
 function parseRangeInput(input: string): number | null {

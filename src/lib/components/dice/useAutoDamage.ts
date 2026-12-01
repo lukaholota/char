@@ -10,6 +10,7 @@ import type { DiceRollOutcome } from "./roll-contexts";
 
 const SHOW_ATTACK_MS = 900;
 const CLOSE_TRAY_MS = 2500;
+const QUICK_CLOSE_TRAY_MS = 1000;
 const CRITICAL_KEY_SUFFIX = "-critical";
 
 export function findDamageAction(context: DiceRollContext): DiceRollAction | null {
@@ -85,23 +86,39 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/// Лоток зникає після шкоди в кімнаті — результат уже в журналі; дотик до лотка лишає його відкритим.
-export function useCloseTrayAfterDamage({ context, activeAction, outcome, isRolling }: PanelRoll) {
+/// Лоток зникає після шкоди в кімнаті — результат уже в журналі. Гравець може попросити закривати його за секунду
+/// після кожного кидка; атака, за якою сама полетить шкода, чекає шкоди. Дотик до лотка лишає його відкритим.
+export function useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }: PanelRoll, isQuick: boolean, isDamageAuto: boolean) {
   useEffect(() => {
-    if (isRolling || !outcome || context.next || !useGameSessionStore.getState().active) return;
-    if (findActionRollKind(context, activeAction) !== "damage") return;
-    return closeTrayUnlessTouched();
-  }, [context, activeAction, outcome, isRolling]);
+    if (isRolling || !outcome || context.next) return;
+    const isInRoom = useGameSessionStore.getState().active !== null;
+    const kind = findActionRollKind(context, activeAction);
+    if (!isQuick) return isInRoom && kind === "damage" ? closeTrayUnlessTouched(CLOSE_TRAY_MS) : undefined;
+    if (isInRoom && isDamageAuto && kind === "attack" && pickDamageAfterAttack(context, outcome)) return closeTrayAfterMiss();
+    return closeTrayUnlessTouched(QUICK_CLOSE_TRAY_MS);
+  }, [context, activeAction, outcome, isRolling, isQuick, isDamageAuto]);
 }
 
-function closeTrayUnlessTouched(): () => void {
+function closeTrayAfterMiss(): () => void {
+  let isCancelled = false;
+  let stop = () => {};
+  void waitForAttackHit(useRollVerdictStore.getState().key).then((isHit) => {
+    if (!isHit && !isCancelled) stop = closeTrayUnlessTouched(QUICK_CLOSE_TRAY_MS);
+  });
+  return () => {
+    isCancelled = true;
+    stop();
+  };
+}
+
+function closeTrayUnlessTouched(delayMs: number): () => void {
   const keepOpen = (event: PointerEvent) => {
     if (event.target instanceof Element && event.target.closest("[data-dice-tray]")) stop();
   };
   const timer = setTimeout(() => {
     stop();
     useDiceUIStore.getState().close();
-  }, CLOSE_TRAY_MS);
+  }, delayMs);
   const stop = () => {
     clearTimeout(timer);
     document.removeEventListener("pointerdown", keepOpen, true);

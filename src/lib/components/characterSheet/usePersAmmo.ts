@@ -8,7 +8,7 @@ import { savePersHouseRulesAction } from "@/lib/actions/pers-house-rules-actions
 import type { PersWithRelations } from "@/lib/actions/pers";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { createOperationId } from "@/lib/offline/queue";
-import { AMMO_LABELS, applyAmmoChange, findAmmoCount, findWeaponAmmoKind, type AmmoChangeMode, type AmmoKind } from "@/rules/ammunition";
+import { AMMO_LABELS, applyAmmoChange, findAmmoCount, findPersWeaponAmmoKind, type AmmoChangeMode, type AmmoKind } from "@/rules/ammunition";
 import { parsePersHouseRules } from "@/rules/house-rules";
 
 type AmmoCounts = Partial<Record<AmmoKind, number | null>>;
@@ -37,7 +37,7 @@ export function usePersAmmo(pers: PersWithRelations) {
 }
 
 function listPersAmmoKinds(pers: PersWithRelations): AmmoKind[] {
-  return [...new Set(pers.weapons.flatMap((pw) => findWeaponAmmoKind(pw.weapon) ?? []))];
+  return [...new Set(pers.weapons.flatMap((pw) => findPersWeaponAmmoKind(pw) ?? []))];
 }
 
 function readServerCounts(pers: PersWithRelations): AmmoCounts {

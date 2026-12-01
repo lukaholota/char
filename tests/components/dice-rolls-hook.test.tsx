@@ -39,6 +39,7 @@ vi.mock("@/lib/components/dice/diceService", () => ({
 
 import { buildAbilityRollContext, buildSpellRollContext, buildWeaponRollContext } from "@/lib/components/dice/roll-contexts";
 import { useDiceRolls } from "@/lib/components/dice/useDiceRolls";
+import { addSituationalDie, applyRollModifiers, changeSituationalBonus, NO_ROLL_MODIFIERS } from "@/lib/components/dice/RollModifiers";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -80,6 +81,24 @@ describe("кидки панелі", () => {
 
     rerender({ ctx: context });
     expect(service.roll).toHaveBeenCalledTimes(1);
+  });
+
+  it("коли «кидати одразу» вимкнено, тап по числу лише відкриває лоток, а кидок іде з доданими модифікаторами", async () => {
+    useGameSessionStore.setState({ isRollInstant: false });
+    try {
+      const context = buildAbilityRollContext("Сила", 3, 5, "save");
+      const { result } = renderHook(() => useDiceRolls(true, context, true));
+      expect(service.roll).not.toHaveBeenCalled();
+      expect(service.rollMany).not.toHaveBeenCalled();
+
+      const modifiers = changeSituationalBonus(addSituationalDie(NO_ROLL_MODIFIERS, 4, 1), 2);
+      act(() => result.current.rollAction(applyRollModifiers(context.actions[0], modifiers), "ADVANTAGE"));
+      expect(service.rollMany).toHaveBeenLastCalledWith(["2d20", "1d4"]);
+      await act(() => service.onComplete?.({ notation: "", total: 0, rolls: [{ sides: 20, value: 6 }, { sides: 20, value: 14 }, { sides: 4, value: 3 }] }));
+      expect(result.current.outcome).toMatchObject({ baseValue: 14, total: 22 });
+    } finally {
+      useGameSessionStore.setState({ isRollInstant: true });
+    }
   });
 
   it("«Зцілення» без кубиків: результат одразу, кубики не летять і старі зі столу зникають", () => {

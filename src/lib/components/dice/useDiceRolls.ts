@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useDiceUIStore, type DiceRollAction, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import type { D20Mode } from "@/rules/dice-roll";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { diceService } from "./diceService";
 import { rollAfterHeldTrayResize } from "./dice-tray-layout";
 import { buildPendingRollMeta, buildRollOutcome, isFlatAction, listRollNotations, type DiceRollOutcome, type PendingRollMeta } from "./roll-contexts";
@@ -201,7 +202,7 @@ function useAutoRoll(
       seenContextRef.current = rollContext;
       reset();
     }
-    if (!rollContext?.autoRollKey || !isReady || autoRolledContextRef.current === rollContext) return;
+    if (!rollContext?.autoRollKey || !isReady || autoRolledContextRef.current === rollContext || !useGameSessionStore.getState().isRollInstant) return;
     const action = rollContext.actions.find((candidate) => candidate.key === rollContext.autoRollKey);
     if (!action) return;
     autoRolledContextRef.current = rollContext;

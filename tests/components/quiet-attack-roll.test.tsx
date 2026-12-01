@@ -75,6 +75,15 @@ describe("атака без вікна кидка", () => {
     expect(publications).toHaveLength(0);
   });
 
+  it("гравець, що вимкнув «кидати одразу», бачить лоток навіть у кампанії без вікна атаки", () => {
+    joinCampaign({ isAttackTrayShown: false });
+    useGameSessionStore.setState({ isRollInstant: false });
+    openRollOrRollQuietly(crossbow);
+    useGameSessionStore.setState({ isRollInstant: true });
+    expect(useDiceUIStore.getState().isOpen).toBe(true);
+    expect(publications).toHaveLength(0);
+  });
+
   it("без вікна атака йде в кімнату без лотка, а після влучання шкода кидається сама", async () => {
     joinCampaign({ isAttackTrayShown: false });
     openRollOrRollQuietly(crossbow);

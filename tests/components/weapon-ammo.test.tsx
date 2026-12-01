@@ -5,7 +5,8 @@ import type { PersWithRelations } from "@/lib/actions/pers";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import WeaponsCard from "@/lib/components/characterSheet/WeaponsCard";
 
-const { openedRolls, changeAmmoCount, savePersHouseRulesAction, toast } = vi.hoisted(() => ({
+const { openedRolls, changeAmmoCount, savePersHouseRulesAction, toast, updateWeapon } = vi.hoisted(() => ({
+  updateWeapon: vi.fn(async () => ({ success: true })),
   openedRolls: [] as DiceRollContext[],
   changeAmmoCount: vi.fn(async () => ({ success: true })),
   savePersHouseRulesAction: vi.fn(async () => ({ success: true })),
@@ -16,6 +17,7 @@ vi.mock("@/lib/components/characterSheet/AddWeaponDialog", () => ({ default: () 
 vi.mock("@/lib/components/characterSheet/CrimsonRiteDialog", () => ({ CrimsonRiteDialog: () => null }));
 vi.mock("@/lib/components/game/open-room-roll", () => ({ openRoomRoll: (context: DiceRollContext) => openedRolls.push(context) }));
 vi.mock("@/lib/actions/ammo-actions", () => ({ changeAmmoCount }));
+vi.mock("@/lib/actions/equipment-actions", () => ({ updateWeapon }));
 vi.mock("@/lib/actions/pers-house-rules-actions", () => ({ savePersHouseRulesAction }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
@@ -98,5 +100,37 @@ describe("боєприпаси біля зброї", () => {
     render(<WeaponsCard pers={buildArcher("Стріли x20")} onCustomize={vi.fn()} />);
     await act(async () => fireEvent.click(screen.getByRole("switch")));
     expect(savePersHouseRulesAction).toHaveBeenCalledWith(5, expect.objectContaining({ isAmmoAutoSpent: false }));
+  });
+});
+
+describe("своя зброя й хват двома руками", () => {
+  const withWeapon = (weapon: object) => ({ ...buildArcher("Болти x12"), weapons: [{ persWeaponId: 1, weaponId: 3, isProficient: true, isTwoHanded: false, twoHandedDamage: null, ammoKind: null, ...weapon }] }) as unknown as PersWithRelations;
+  const club = { weaponId: 3, name: "CLUB", damage: "1d4", damageType: "BLUDGEONING", properties: [], weaponType: "SIMPLE_WEAPON", isRanged: false };
+
+  it("своя зброя з болтами показує їхній лічильник; «без боєприпасів» прибирає лічильник лука", () => {
+    render(<WeaponsCard pers={withWeapon({ weapon: club, ammoKind: "BOLT" })} onCustomize={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Болти: 12, змінити кількість" })).toBeTruthy();
+    cleanup();
+    render(<WeaponsCard pers={buildArcher("Стріли x20")} onCustomize={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Стріли: 20/ })).toBeTruthy();
+    cleanup();
+    const bow = buildArcher("Стріли x20");
+    render(<WeaponsCard pers={{ ...bow, weapons: [{ ...bow.weapons[0], ammoKind: "NONE" }] } as PersWithRelations} onCustomize={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Стріли/ })).toBeNull();
+  });
+
+  it("перемикач хвату одразу міняє кубик шкоди й зберігає вибір", async () => {
+    const longsword = { ...club, name: "LONGSWORD", damage: "1d8", versatileDamage: "1d10", properties: ["VERSATILE"], weaponType: "MARTIAL_WEAPON" };
+    render(<WeaponsCard pers={withWeapon({ weapon: longsword })} onCustomize={vi.fn()} />);
+    expect(screen.getByText(/1к8/)).toBeTruthy();
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /Бити двома руками/ })));
+
+    expect(updateWeapon).toHaveBeenCalledWith(1, { isTwoHanded: true });
+  });
+
+  it("зброя без другого хвату перемикача не має", () => {
+    render(<WeaponsCard pers={withWeapon({ weapon: club })} onCustomize={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Бити двома руками/ })).toBeNull();
   });
 });

@@ -160,8 +160,9 @@ export async function removeMapCreatures(sessionId: number, userId: number, crea
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
   const sceneId = findGmSceneId(gm.value);
-  if (creatureId === null && sceneId === null) return { ok: true, value: null };
-  const removed = await prisma.gameMapCreature.deleteMany({ where: { gameSessionId: sessionId, ...(creatureId === null ? { gameSceneId: sceneId } : { id: creatureId }) } });
+  const target = creatureId !== null ? { id: creatureId } : sceneId !== null ? { gameSceneId: sceneId } : null;
+  if (!target) return { ok: true, value: null };
+  const removed = await prisma.gameMapCreature.deleteMany({ where: { gameSessionId: sessionId, ...target } });
   if (creatureId !== null && !removed.count) return fail("creature_gone");
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };

@@ -259,6 +259,9 @@ async function copyWeapons(tx: TransactionClient, pers: PersCloneSource, persId:
         customDamageCount: w.customDamageCount,
         customDamageDice: w.customDamageDice,
         isMagical: w.isMagical,
+        isTwoHanded: w.isTwoHanded,
+        twoHandedDamage: w.twoHandedDamage,
+        ammoKind: w.ammoKind,
       },
     });
     copiedIds.set(w.persWeaponId, created.persWeaponId);

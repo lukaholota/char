@@ -595,6 +595,26 @@ describe("O45 — Дуель не додається до удару без зб
   });
 });
 
+describe("хват двома руками", () => {
+  const dueling = { featureId: 50, engName: "Fighting Style: Dueling", bonusToMeleeOneHandedWeaponDamage: 2 };
+  const fighter = buildPers({ level: 5, str: 16, ruleset: "RULES_2014", armors: [], wearsShield: false, features: [{ feature: dueling }] } as never);
+  const longsword = { isProficient: true, isTwoHanded: false, twoHandedDamage: null, weapon: { name: "LONGSWORD", weaponType: "MARTIAL_WEAPON", properties: ["VERSATILE"], isRanged: false, damage: "1d8", versatileDamage: "1d10" } };
+
+  it("універсальна зброя двома руками кидає кубик з книги й втрачає Дуель", () => {
+    expect(calculateWeaponDamageDice(fighter, longsword as never)).toBe("1d8");
+    expect(calculateWeaponDamageBonus(fighter, longsword as never)).toBe(3 + 2);
+    const twoHanded = { ...longsword, isTwoHanded: true };
+    expect(calculateWeaponDamageDice(fighter, twoHanded as never)).toBe("1d10");
+    expect(calculateWeaponDamageBonus(fighter, twoHanded as never)).toBe(3);
+  });
+
+  it("своя зброя двома руками бере свою формулу разом з характеристиками", () => {
+    const custom = { ...longsword, customDamageDice: "1d6+СИЛ", twoHandedDamage: "2d6+СИЛ*2", isTwoHanded: true, weapon: { ...longsword.weapon, properties: [], versatileDamage: null } };
+    expect(calculateWeaponDamageDice(fighter, custom as never)).toBe("2d6");
+    expect(calculateWeaponDamageBonus(fighter, custom as never)).toBe(6);
+  });
+});
+
 describe("власні навички", () => {
   const skill = { ability: "WIS", bonus: 0 } as const;
   const wise = (draft: Record<string, unknown> = {}) => buildPers({ level: 5, wis: 16, ...draft });

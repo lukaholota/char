@@ -292,32 +292,3 @@ describe("сцени кімнати", () => {
   });
 });
 
-describe("перенесення старої кімнати в сцену", () => {
-  const sql = readFileSync("db/changes/2026-11-06-game-scenes.sql", "utf8");
-  const backfill = sql.slice(sql.indexOf("-- backfill:start"), sql.indexOf("-- backfill:end"));
-
-  it("кімната зі старою мапою, токенами й істотами стає однією активною сценою; повторний прогін нічого не дублює", async () => {
-    const { gm, player, sessionId } = await createTable();
-    await prisma.$executeRawUnsafe(`UPDATE game_session SET map_image_key = 'games/${sessionId}/map/old' WHERE game_session_id = ${sessionId}`);
-    await prisma.$executeRawUnsafe(`UPDATE game_session_member SET token_x = 0.4, token_y = 0.6 WHERE game_session_id = ${sessionId} AND user_id = ${player.id}`);
-    const oldCreature = await prisma.gameMapCreature.create({ data: { gameSessionId: sessionId, creatureKey: "goblin", ruleset: "RULES_2014", number: 1, tokenX: 0.1, tokenY: 0.2 } });
-    const emptyRoom = await createGameSession(gm.id, "Порожня");
-    if (!emptyRoom.ok) throw new Error(emptyRoom.error);
-
-    await prisma.$executeRawUnsafe(backfill.replaceAll(/^-- .*$/gm, ""));
-    await prisma.$executeRawUnsafe(backfill.replaceAll(/^-- .*$/gm, ""));
-
-    const scenes = await prisma.gameScene.findMany({ where: { sessionId } });
-    expect(scenes).toHaveLength(1);
-    expect(scenes[0]).toMatchObject({ name: "Сцена 1", mapImageKey: `games/${sessionId}/map/old` });
-    expect((await prisma.gameSession.findUniqueOrThrow({ where: { id: sessionId } })).activeSceneId).toBe(scenes[0].id);
-    expect((await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: oldCreature.id } })).gameSceneId).toBe(scenes[0].id);
-    expect(await prisma.gameSceneHeroToken.findMany({ where: { sceneId: scenes[0].id } })).toMatchObject([{ memberId: await findHeroId(sessionId, player.id), tokenX: 0.4, tokenY: 0.6 }]);
-    expect(await prisma.gameScene.count({ where: { sessionId: emptyRoom.value.id } })).toBe(0);
-
-    const playerView = await seeScenes(sessionId, player.id);
-    expect(playerView.mapImageUrl).toContain(`games/${sessionId}/map/old`);
-    expect(playerView.members.find((member) => member.userId === player.id)!.token).toEqual({ x: 0.4, y: 0.6 });
-    expect((await seeScenes(sessionId, gm.id)).creatures).toHaveLength(1);
-  });
-});

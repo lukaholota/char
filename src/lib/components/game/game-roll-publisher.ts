@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { readHeroTargetPersId, readRollTargetCreatureId, readRollVisibility, useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
 import type { DiceRollContext, TargetSaveRequest } from "@/lib/stores/diceUIStore";
-import { buildSecretRollLabel, canSeeGameRollValues, type GameRollVisibility } from "@/rules/game-roll";
+import { buildSecretRollLabel, canSeeGameRollValues, type GameRoll, type GameRollVisibility } from "@/rules/game-roll";
 import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
 import { buildTargetSaveGameRoll, type GameRollPublication } from "./build-game-roll";
 import { addGameEvents, addPendingRoll, dropPendingRoll, markMeRolling, stopMeRolling, useGameSessionLiveStore } from "./game-session-live-store";
@@ -95,7 +95,7 @@ export function publishGameRoll(target: GameRollTarget, publication: GameRollPub
       source: publication.isFromSheet ? "CHARACTER" : "FREE",
       persId: publication.isFromSheet ? target.persId : null,
       label: publication.label,
-      roll: publication.roll,
+      roll: addRollMood(publication.roll),
       rolledAt: new Date().toISOString(),
       ...(publication.isInitiative ? { isInitiative: true } : {}),
       ...(!publication.isFromSheet && target.fromCreatureId ? { fromCreatureId: target.fromCreatureId } : {}),
@@ -107,6 +107,11 @@ export function publishGameRoll(target: GameRollTarget, publication: GameRollPub
   if (item.draft.target || item.draft.heroTarget || item.draft.saves) watchRollVerdict(item.draft.idempotencyKey);
   else clearRollVerdict();
   void flushGameRollOutbox();
+}
+
+function addRollMood(roll: GameRoll): GameRoll {
+  const mood = useGameSessionStore.getState().rollMood;
+  return mood ? { ...roll, mood } : roll;
 }
 
 /// Лікування йде лише героєві: закріплена ціль-ворог його не отримує.

@@ -512,8 +512,8 @@ model Armor {
   abilityBonusType             AbilityBonusType               @default(FULL) @map("ability_bonus_type")
   ruleset                      Ruleset                        @default(RULES_2014)
   classStartingEquipmentOption ClassStartingEquipmentOption[]
-  persArmor                    PersArmor[]
   homebrewItems                MagicItem[]
+  persArmor                    PersArmor[]
 
   @@unique([name, ruleset])
   @@map("armor")
@@ -583,10 +583,10 @@ model MagicItem {
   baseWeaponId               Int?            @map("base_weapon_id")
   baseArmorId                Int?            @map("base_armor_id")
   armorBaseAC                Int?            @map("armor_base_ac") @db.SmallInt
-  baseWeapon                 Weapon?         @relation(fields: [baseWeaponId], references: [weaponId], onDelete: SetNull, onUpdate: NoAction)
-  baseArmor                  Armor?          @relation(fields: [baseArmorId], references: [armorId], onDelete: SetNull, onUpdate: NoAction)
   homebrewEntry              HomebrewEntry?
   replicatedByInfusions      Infusion[]
+  baseArmor                  Armor?          @relation(fields: [baseArmorId], references: [armorId], onDelete: SetNull, onUpdate: NoAction)
+  baseWeapon                 Weapon?         @relation(fields: [baseWeaponId], references: [weaponId], onDelete: SetNull, onUpdate: NoAction)
   persEffects                PersEffect[]
   persMagicItems             PersMagicItem[]
   givesSpells                Spell[]         @relation("MagicItemToSpell")
@@ -611,8 +611,8 @@ model Weapon {
   ruleset                      Ruleset                        @default(RULES_2014)
   mastery                      WeaponMastery?
   classStartingEquipmentOption ClassStartingEquipmentOption[]
-  persWeapons                  PersWeapon[]
   homebrewItems                MagicItem[]
+  persWeapons                  PersWeapon[]
   pers_weapon_mastery          pers_weapon_mastery[]
 
   @@unique([name, ruleset])
@@ -994,6 +994,9 @@ model PersWeapon {
   isMagical             Boolean         @default(false) @map("ismagical")
   crimsonRiteFeatureId  Int?            @map("crimson_rite_feature_id")
   extraDamage           Json?           @map("extra_damage")
+  isTwoHanded           Boolean         @default(false) @map("is_two_handed")
+  twoHandedDamage       String?         @map("two_handed_damage") @db.VarChar(60)
+  ammoKind              String?         @map("ammo_kind") @db.VarChar(16)
   infusions             PersInfusion[]
   magicItems            PersMagicItem[]
   crimsonRiteFeature    Feature?        @relation(fields: [crimsonRiteFeatureId], references: [featureId])
@@ -1596,8 +1599,6 @@ model GameSession {
   activeSceneId            Int?                       @map("active_scene_id")
   darkvisionLook           String                     @default("grey") @map("darkvision_look") @db.VarChar(5)
   houseRules               Json                       @default("{}") @map("house_rules")
-  customSkills             GameSessionCustomSkill[]
-  customFeatures           GameSessionCustomFeature[]
   combatants               GameCombatant[]            @relation("GameSessionCombatants")
   mapCreatures             GameMapCreature[]
   rollEvents               GameRollEvent[]
@@ -1605,6 +1606,8 @@ model GameSession {
   activeScene              GameScene?                 @relation("GameSessionActiveScene", fields: [activeSceneId], references: [id], onUpdate: NoAction)
   combatCurrentCombatant   GameCombatant?             @relation("GameSessionCurrentCombatant", fields: [combatCurrentCombatantId], references: [id], onUpdate: NoAction)
   owner                    User                       @relation(fields: [ownerUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  customFeatures           GameSessionCustomFeature[]
+  customSkills             GameSessionCustomSkill[]
   members                  GameSessionMember[]
 
   @@index([ownerUserId], map: "game_session_owner_idx")
@@ -1655,7 +1658,7 @@ model GameMapCreature {
   hpCurrent          Int?               @map("hp_current") @db.SmallInt
   conditions         String[]           @default([])
   exhaustionLevel    Int                @default(0) @map("exhaustion_level") @db.SmallInt
-  gameSceneId        Int?               @map("game_scene_id")
+  gameSceneId        Int                @map("game_scene_id")
   isCutout           Boolean            @default(false) @map("is_cutout")
   customImageKey     String?            @map("custom_image_key") @db.VarChar(200)
   tokenRotation      Int                @default(0) @map("token_rotation") @db.SmallInt
@@ -1664,13 +1667,13 @@ model GameMapCreature {
   lightDimFeet       Int                @default(0) @map("light_dim_feet") @db.SmallInt
   floor              Int?               @db.SmallInt
   isNameHidden       Boolean            @default(false) @map("is_name_hidden")
-  combatant          GameCombatant?
-  customImage        UserTokenImage?    @relation(fields: [customImageKey], references: [imageKey], onUpdate: NoAction)
   borderColor        String?            @map("border_color") @db.VarChar(5)
   controllerMemberId Int?               @map("controller_member_id")
   hpTemp             Int                @default(0) @map("hp_temp") @db.SmallInt
+  combatant          GameCombatant?
   controller         GameSessionMember? @relation(fields: [controllerMemberId], references: [id], onUpdate: NoAction)
-  scene              GameScene?         @relation(fields: [gameSceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  customImage        UserTokenImage?    @relation(fields: [customImageKey], references: [imageKey], onUpdate: NoAction)
+  scene              GameScene          @relation(fields: [gameSceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   gameSession        GameSession        @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   rollEvents         GameRollEvent[]
 
@@ -1922,6 +1925,41 @@ model UserSound {
 
   @@index([userId])
   @@map("user_sound")
+}
+
+/// Навичка кампанії: кожен герой кампанії отримує копію в pers_custom_skill.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameSessionCustomSkill {
+  id              Int                  @id @default(autoincrement()) @map("game_session_custom_skill_id")
+  gameSessionId   Int                  @map("game_session_id")
+  name            String               @db.VarChar(60)
+  ability         Ability
+  proficiencyType SkillProficiencyType @default(NONE) @map("proficiency_type")
+  bonus           Int                  @default(0) @db.SmallInt
+  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  gameSession     GameSession          @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  persCopies      PersCustomSkill[]
+
+  @@unique([gameSessionId, name])
+  @@map("game_session_custom_skill")
+}
+
+/// Здібність або ресурс кампанії: кожен герой кампанії отримує копію зі своїм лічильником.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameSessionCustomFeature {
+  id            Int                 @id @default(autoincrement()) @map("game_session_custom_feature_id")
+  gameSessionId Int                 @map("game_session_id")
+  name          String              @db.VarChar(100)
+  description   String              @default("")
+  rollFormula   String?             @map("roll_formula") @db.VarChar(200)
+  usesMax       Int?                @map("uses_max") @db.SmallInt
+  restoredOn    RestType?           @map("restored_on")
+  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  gameSession   GameSession         @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  persCopies    PersCustomFeature[]
+
+  @@index([gameSessionId], map: "game_session_custom_feature_session_idx")
+  @@map("game_session_custom_feature")
 }
 
 enum AOEShapes {
@@ -2972,39 +3010,4 @@ enum BastionSpace {
   CRAMPED
   ROOMY
   VAST
-}
-
-/// Навичка кампанії: кожен герой кампанії отримує копію в pers_custom_skill.
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model GameSessionCustomSkill {
-  id              Int                  @id @default(autoincrement()) @map("game_session_custom_skill_id")
-  gameSessionId   Int                  @map("game_session_id")
-  name            String               @db.VarChar(60)
-  ability         Ability
-  proficiencyType SkillProficiencyType @default(NONE) @map("proficiency_type")
-  bonus           Int                  @default(0) @db.SmallInt
-  createdAt       DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  gameSession     GameSession          @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  persCopies      PersCustomSkill[]
-
-  @@unique([gameSessionId, name])
-  @@map("game_session_custom_skill")
-}
-
-/// Здібність або ресурс кампанії: кожен герой кампанії отримує копію зі своїм лічильником.
-/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
-model GameSessionCustomFeature {
-  id            Int                 @id @default(autoincrement()) @map("game_session_custom_feature_id")
-  gameSessionId Int                 @map("game_session_id")
-  name          String              @db.VarChar(100)
-  description   String              @default("")
-  rollFormula   String?             @map("roll_formula") @db.VarChar(200)
-  usesMax       Int?                @map("uses_max") @db.SmallInt
-  restoredOn    RestType?           @map("restored_on")
-  createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
-  gameSession   GameSession         @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  persCopies    PersCustomFeature[]
-
-  @@index([gameSessionId], map: "game_session_custom_feature_session_idx")
-  @@map("game_session_custom_feature")
 }

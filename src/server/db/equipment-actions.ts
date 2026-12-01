@@ -6,6 +6,8 @@ import { canEditPers } from "@/lib/actions/pers";
 import { revalidatePath } from "next/cache";
 import { isCrimsonRiteFeature } from "@/rules/crimson-rite";
 import { parseExtraDamage, type ExtraDamage } from "@/rules/weapon-profile";
+import { isAmmoKind, NO_AMMO } from "@/rules/ammunition";
+import { TWO_HANDED_DAMAGE_MAX } from "@/rules/weapon-grip";
 import { Ability, AbilityBonusType, ArmorCategory, DamageType, Prisma, Ruleset } from "@prisma/client";
 
 /**
@@ -122,8 +124,14 @@ export async function updateWeapon(
     overrideLongRange?: number | null;
     isMagical?: boolean;
     isProficient?: boolean;
+    isTwoHanded?: boolean;
+    twoHandedDamage?: string | null;
+    ammoKind?: string | null;
   }
 ) {
+  const gripProblem = findWeaponGripProblem(updates);
+  if (gripProblem) return { success: false, error: gripProblem };
+
   const weapon = await prisma.persWeapon.findUnique({
     where: { persWeaponId },
     select: { persId: true },
@@ -151,6 +159,9 @@ export async function updateWeapon(
       overrideLongRange: updates.overrideLongRange,
       isMagical: updates.isMagical,
       isProficient: updates.isProficient,
+      isTwoHanded: updates.isTwoHanded,
+      twoHandedDamage: updates.twoHandedDamage === undefined ? undefined : updates.twoHandedDamage?.trim() || null,
+      ammoKind: updates.ammoKind,
     };
 
     const updated = await prisma.persWeapon.update({
@@ -165,6 +176,15 @@ export async function updateWeapon(
     console.error("Error updating weapon:", error);
     return { success: false, error: "Помилка при оновленні зброї" };
   }
+}
+
+function findWeaponGripProblem(updates: { isTwoHanded?: unknown; twoHandedDamage?: unknown; ammoKind?: unknown }): string | null {
+  if (updates.isTwoHanded !== undefined && typeof updates.isTwoHanded !== "boolean") return "Невідомий хват зброї";
+  const damage = updates.twoHandedDamage;
+  if (damage != null && (typeof damage !== "string" || damage.trim().length > TWO_HANDED_DAMAGE_MAX)) return "Задовга формула шкоди двома руками";
+  const ammo = updates.ammoKind;
+  if (ammo != null && ammo !== NO_AMMO && !isAmmoKind(ammo)) return "Невідомі боєприпаси";
+  return null;
 }
 
 /**

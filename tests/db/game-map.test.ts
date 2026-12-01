@@ -380,7 +380,8 @@ describe("мапа кімнати", () => {
     await changeMapCreatureHitPoints(sessionId, gm.id, legacy.id, { kind: "damage", amount: 3 });
     expect((await findGameSessionView(sessionId, gm.id))!.creatures[0].hitPoints).toEqual({ current: 4, max: 7 });
 
-    const unknown = await prisma.gameMapCreature.create({ data: { gameSessionId: sessionId, creatureKey: "no-such-beast", ruleset: "RULES_2014", number: 1 } });
+    const { gameSceneId } = await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: legacy.id }, select: { gameSceneId: true } });
+    const unknown = await prisma.gameMapCreature.create({ data: { gameSessionId: sessionId, gameSceneId, creatureKey: "no-such-beast", ruleset: "RULES_2014", number: 1 } });
     expect(await changeMapCreatureHitPoints(sessionId, gm.id, unknown.id, { kind: "damage", amount: 1 })).toEqual({ ok: false, error: "no_hit_points" });
     expect(await changeMapCreatureHitPoints(sessionId, gm.id, unknown.id, { kind: "set_max", amount: 9 })).toEqual({ ok: true, value: null });
   });

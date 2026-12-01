@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { GameRollVisibility } from "@/rules/game-roll";
+import type { GameRollVisibility, RollMood } from "@/rules/game-roll";
 import type { CampaignHouseRules } from "@/rules/house-rules";
 
 export const GAME_SESSION_STORE_KEY = "holota-active-game-session";
@@ -10,7 +10,7 @@ export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "is
 export type ObjectScatter = { isOn: boolean; sizeSpread: number };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
 
-type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "objectScatter">;
+type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "isRollInstant" | "isTrayClosedAfterRoll" | "rollMood" | "objectScatter">;
 
 type GameSessionState = {
   active: ActiveGameSession | null;
@@ -34,6 +34,10 @@ type GameSessionState = {
   portraitScale: number;
   /// Слабкий компʼютер: кидки без 3D, одразу числом.
   areDiceAnimated: boolean;
+  /// Вимкнене — тап по числу на листі відкриває лоток без кидка, щоб спершу додати перевагу, кубики чи бонус.
+  isRollInstant: boolean;
+  isTrayClosedAfterRoll: boolean;
+  rollMood: RollMood | null;
   /// Звичайна вставка обʼєктів теж іде з розкидом; sizeSpread — на скільки розмір може відхилитися в обидва боки, частка.
   objectScatter: ObjectScatter;
   activate: (session: ActiveGameSession) => void;
@@ -74,6 +78,9 @@ export const useGameSessionStore = create<GameSessionState>()(
       dockedJournalHeight: DEFAULT_DOCKED_JOURNAL_HEIGHT,
       portraitScale: 100,
       areDiceAnimated: true,
+      isRollInstant: true,
+      isTrayClosedAfterRoll: false,
+      rollMood: null,
       objectScatter: { isOn: false, sizeSpread: SCATTER_SPREAD_RANGE.initial },
       activate: (session) => set({ active: session }),
       rename: (sessionId, name) => set((state) => (state.active?.id === sessionId && state.active.name !== name ? { active: { id: sessionId, name } } : state)),
@@ -103,7 +110,7 @@ export const useGameSessionStore = create<GameSessionState>()(
     {
       name: GAME_SESSION_STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, objectScatter }),
+      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, isRollInstant, isTrayClosedAfterRoll, rollMood, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, isRollInstant, isTrayClosedAfterRoll, rollMood, objectScatter }),
       onRehydrateStorage: (initial) => () => initial.markHydrated(),
     },
   ),

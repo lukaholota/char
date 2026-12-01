@@ -75,5 +75,6 @@ function pickRollFields(roll: GameRoll): GameRoll {
     check: roll.check ? { dc: roll.check.dc, isSuccess: roll.check.isSuccess } : null,
     ...(roll.damageType ? { damageType: roll.damageType } : {}),
     ...(roll.bonusParts?.length ? { bonusParts: roll.bonusParts.map(({ label, value, damageType }) => ({ label, value, ...(damageType ? { damageType } : {}) })) } : {}),
+    ...(roll.mood ? { mood: roll.mood } : {}),
   };
 }

@@ -5,7 +5,7 @@ import { Dices, EyeOff, Lock } from "lucide-react";
 import { formatModifier } from "@/lib/logic/utils";
 import { cn } from "@/lib/utils";
 import { pickD20Value } from "@/rules/dice-roll";
-import { findNaturalD20, hasRollResult, type GameRoll } from "@/rules/game-roll";
+import { findNaturalD20, hasRollResult, ROLL_MOODS, type GameRoll, type RollMood } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionMemberView } from "@/server/db/game-sessions";
 import { describeDamageByType } from "@/lib/components/dice/roll-contexts";
@@ -28,7 +28,10 @@ export function GameRollEntry({ event, isMine, isNew, canCancel = false }: { eve
         <GameAvatar src={event.avatarUrl} name={event.persName ?? event.authorName} className="mt-0.5 h-9 w-9 text-base" />
         <div className={cn("min-w-0 flex-1", event.isCancelled && "opacity-60")}>
           <EntryAuthor event={event} isMine={isMine} />
-          <div className={cn("break-words text-sm text-slate-100", event.source === "MESSAGE" ? "whitespace-pre-line" : "font-semibold", event.isCancelled && "line-through")}>{event.label}</div>
+          <div className={cn("break-words text-sm text-slate-100", event.source === "MESSAGE" ? "whitespace-pre-line" : "font-semibold", event.isCancelled && "line-through")}>
+            {event.roll?.mood ? <RollMoodMark mood={event.roll.mood} /> : null}
+            {event.label}
+          </div>
           {event.restoredHeroes?.length ? <p className="mt-0.5 text-xs text-slate-300 tabular-nums">Хіти повернуто: {event.restoredHeroes.map((hero) => `${hero.name} ${hero.kind === "heal" ? "+" : "−"}${hero.amount}`).join(" · ")}</p> : null}
           {event.roll?.groups.length ? <RollDetails roll={event.roll} /> : null}
           {event.damageReview ? <GameRollDamageReviewLine event={event} /> : null}
@@ -87,6 +90,15 @@ function VisibilityMark({ visibility }: { visibility: GameRollEventView["visibil
     <span className="inline-flex items-center gap-1 rounded-md border border-white/10 px-1.5 text-slate-300">
       <Icon className="h-3 w-3" aria-hidden />
       {text}
+    </span>
+  );
+}
+
+function RollMoodMark({ mood }: { mood: RollMood }) {
+  const { emoji, label } = ROLL_MOODS[mood];
+  return (
+    <span role="img" aria-label={`Кидає: ${label.toLowerCase()}`} title={label} className="mr-1.5 text-lg leading-none">
+      {emoji}
     </span>
   );
 }

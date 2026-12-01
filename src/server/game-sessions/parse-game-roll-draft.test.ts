@@ -107,3 +107,14 @@ describe("кидок ініціативи", () => {
     expect(initiativeOf({ source: "CHARACTER", persId: 7 })).toBe(false);
   });
 });
+
+describe("настрій кидка", () => {
+  const withMood = (mood: unknown) => parseGameRollDraft({ ...draftBody({ rolledAt: new Date(NOW).toISOString() }), roll: { ...draftBody({ rolledAt: "" }).roll, mood } }, NOW);
+
+  it("зберігає емодзі, яке бачать усі, і відмовляє чужому значенню", () => {
+    expect(withMood("PRAYING")).toMatchObject({ draft: { roll: { mood: "PRAYING" } } });
+    const plain = withMood(undefined);
+    expect("draft" in plain && "mood" in plain.draft.roll).toBe(false);
+    expect(withMood("<script>")).toEqual({ problem: "bad mood" });
+  });
+});

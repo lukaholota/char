@@ -46,6 +46,14 @@ export function findWeaponAmmoKind(weapon: AmmoWeapon | null | undefined): AmmoK
   return AMMO_KIND_BY_WEAPON[weapon.name] ?? "AMMUNITION";
 }
 
+export const NO_AMMO = "NONE";
+
+/// Рядок листа може сам назвати боєприпаси (своя зброя) або відмовитися від них.
+export function findPersWeaponAmmoKind(pw: { ammoKind?: string | null; weapon?: AmmoWeapon | null }): AmmoKind | null {
+  if (pw.ammoKind === NO_AMMO) return null;
+  return isAmmoKind(pw.ammoKind) ? pw.ammoKind : findWeaponAmmoKind(pw.weapon);
+}
+
 export function buildAmmoPoolKey(kind: AmmoKind): string {
   return `${AMMO_POOL_PREFIX}${kind}`;
 }

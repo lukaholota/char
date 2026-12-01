@@ -7,6 +7,7 @@ import WeaponsCard from "@/lib/components/characterSheet/WeaponsCard";
 vi.mock("@/lib/components/characterSheet/AddWeaponDialog", () => ({ default: () => null }));
 vi.mock("@/lib/components/characterSheet/CrimsonRiteDialog", () => ({ CrimsonRiteDialog: () => null }));
 vi.mock("@/lib/actions/ammo-actions", () => ({ changeAmmoCount: vi.fn() }));
+vi.mock("@/lib/actions/equipment-actions", () => ({ updateWeapon: vi.fn() }));
 vi.mock("@/lib/actions/pers-house-rules-actions", () => ({ savePersHouseRulesAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 

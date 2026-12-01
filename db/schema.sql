@@ -2366,7 +2366,7 @@ CREATE TABLE public.game_map_creature (
     hp_current smallint,
     conditions text[] DEFAULT '{}'::text[] NOT NULL,
     exhaustion_level smallint DEFAULT 0 NOT NULL,
-    game_scene_id integer,
+    game_scene_id integer NOT NULL,
     is_cutout boolean DEFAULT false NOT NULL,
     custom_image_key character varying(200),
     token_rotation smallint DEFAULT 0 NOT NULL,
@@ -2854,7 +2854,6 @@ CREATE TABLE public.game_session (
     archived_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    map_image_key character varying(200),
     creature_name_mode character varying(8) DEFAULT 'short'::character varying NOT NULL,
     combat_round smallint,
     combat_turn smallint,
@@ -2993,8 +2992,6 @@ CREATE TABLE public.game_session_member (
     pers_id integer,
     joined_at timestamp with time zone DEFAULT now() NOT NULL,
     last_seen_at timestamp with time zone,
-    token_x real,
-    token_y real,
     conditions text[] DEFAULT '{}'::text[] NOT NULL,
     exhaustion_level smallint DEFAULT 0 NOT NULL,
     open_scene_id integer,
@@ -3002,8 +2999,7 @@ CREATE TABLE public.game_session_member (
     is_cutout boolean DEFAULT false NOT NULL,
     CONSTRAINT game_session_member_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
     CONSTRAINT game_session_member_hero_slot_check CHECK (((hero_slot >= 0) AND (hero_slot <= 5))),
-    CONSTRAINT game_session_member_role_check CHECK (((role)::text = ANY ((ARRAY['GM'::character varying, 'PLAYER'::character varying])::text[]))),
-    CONSTRAINT game_session_member_token_check CHECK ((((token_x IS NULL) = (token_y IS NULL)) AND ((token_x IS NULL) OR (((token_x >= (0)::double precision) AND (token_x <= (1)::double precision)) AND ((token_y >= (0)::double precision) AND (token_y <= (1)::double precision))))))
+    CONSTRAINT game_session_member_role_check CHECK (((role)::text = ANY ((ARRAY['GM'::character varying, 'PLAYER'::character varying])::text[])))
 );
 
 
@@ -4181,9 +4177,16 @@ CREATE TABLE public.pers_weapon (
     customdamagedice text,
     ismagical boolean DEFAULT false NOT NULL,
     crimson_rite_feature_id integer,
-    extra_damage jsonb
+    extra_damage jsonb,
+    is_two_handed boolean DEFAULT false NOT NULL,
+    two_handed_damage character varying(60),
+    ammo_kind character varying(16),
+    CONSTRAINT pers_weapon_ammo_kind_check CHECK (((ammo_kind)::text = ANY ((ARRAY['ARROW'::character varying, 'BOLT'::character varying, 'SLING_BULLET'::character varying, 'NEEDLE'::character varying, 'FIREARM_BULLET'::character varying, 'ENERGY_CELL'::character varying, 'AMMUNITION'::character varying, 'NONE'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.pers_weapon ALTER COLUMN extra_damage SET (pg_attver=9544436832);
+ALTER TABLE ONLY public.pers_weapon ALTER COLUMN is_two_handed SET (pg_attver=9883498240);
+ALTER TABLE ONLY public.pers_weapon ALTER COLUMN two_handed_damage SET (pg_attver=9883506688);
+ALTER TABLE ONLY public.pers_weapon ALTER COLUMN ammo_kind SET (pg_attver=9883507536);
 
 
 --

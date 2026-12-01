@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AMMO_COUNT_MAX, applyAmmoChange, buildAmmoPoolKey, findAmmoCount, findInventoryAmmoCount, findWeaponAmmoKind, isAmmoKind } from "@/rules/ammunition";
+import { AMMO_COUNT_MAX, applyAmmoChange, buildAmmoPoolKey, findAmmoCount, findInventoryAmmoCount, findPersWeaponAmmoKind, findWeaponAmmoKind, isAmmoKind } from "@/rules/ammunition";
 
 describe("ammunition", () => {
   it("finds the ammo a weapon shoots only when it has the Ammunition property", () => {
@@ -43,5 +43,17 @@ describe("ammunition", () => {
     expect(isAmmoKind("BOLT")).toBe(true);
     expect(isAmmoKind("toString")).toBe(false);
     expect(isAmmoKind(3)).toBe(false);
+  });
+});
+
+describe("боєприпаси рядка зброї", () => {
+  const longbow = { name: "LONGBOW", properties: ["AMMUNITION"] };
+  const custom = { name: "CLUB", properties: [] };
+
+  it("своя зброя називає боєприпаси сама, «без боєприпасів» вимикає лічильник, інакше — як у книзі", () => {
+    expect(findPersWeaponAmmoKind({ ammoKind: "BOLT", weapon: custom })).toBe("BOLT");
+    expect(findPersWeaponAmmoKind({ ammoKind: "NONE", weapon: longbow })).toBeNull();
+    expect(findPersWeaponAmmoKind({ ammoKind: null, weapon: longbow })).toBe("ARROW");
+    expect(findPersWeaponAmmoKind({ ammoKind: "JUNK", weapon: custom })).toBeNull();
   });
 });

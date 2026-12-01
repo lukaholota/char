@@ -21,7 +21,23 @@ export type GameRoll = {
   check: { dc: number; isSuccess: boolean } | null;
   damageType?: DamageTypeKey;
   bonusParts?: DamageBonusPart[];
+  mood?: RollMood;
 };
+
+/// Настрій, з яким гравець кидає: емодзі бачать усі в журналі кімнати.
+export const ROLL_MOODS = {
+  ANGRY: { emoji: "😤", label: "Зі злістю" },
+  SCARED: { emoji: "😨", label: "Зі страхом" },
+  PRAYING: { emoji: "🙏", label: "З молитвою" },
+  LUCKY: { emoji: "🍀", label: "На удачу" },
+  CONFIDENT: { emoji: "😎", label: "Впевнено" },
+  DESPERATE: { emoji: "😭", label: "У відчаї" },
+} as const;
+export type RollMood = keyof typeof ROLL_MOODS;
+
+export function isRollMood(value: unknown): value is RollMood {
+  return typeof value === "string" && Object.hasOwn(ROLL_MOODS, value);
+}
 
 export const GAME_ROLL_LIMITS = { dice: 50, extraDice: 6, label: 120, textItem: 60, modeSources: 6, sides: [2, 3, 4, 6, 8, 10, 12, 20, 100], bonus: 1000 } as const;
 
@@ -98,6 +114,7 @@ function findShapeProblem(roll: Record<string, unknown>, isDiceless: boolean): s
   if (roll.check !== null && !isCheck(roll.check)) return "bad check";
   if (roll.damageType !== undefined && !isDamageTypeKey(roll.damageType)) return "bad damage type";
   if (roll.bonusParts !== undefined && !isBonusPartList(roll.bonusParts)) return "bad bonus parts";
+  if (roll.mood !== undefined && !isRollMood(roll.mood)) return "bad mood";
   return null;
 }
 

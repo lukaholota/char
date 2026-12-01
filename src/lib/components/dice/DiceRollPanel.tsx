@@ -14,8 +14,9 @@ import { AddedDamageDice } from "./AddedDamageDice";
 import { Switch } from "@/components/ui/switch";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { isAttackWithDamage, useAutoDamageAfterAttack, useCloseTrayAfterDamage } from "./useAutoDamage";
+import { isAttackWithDamage, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "./useAutoDamage";
 import { chooseRollPreference, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
+import { applyRollModifiers, describeRollModifiers, NO_ROLL_MODIFIERS, RollModifiersPanel, RollModifiersToggle, type RollModifiers } from "./RollModifiers";
 
 type Props = {
   context: DiceRollContext;
@@ -39,6 +40,7 @@ const ACTION_ACTIVE = "border-amber-400/50 bg-amber-500/20 text-amber-50";
 
 export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, outcome, isSecret, onRoll }: Props) {
   const [addedAction, setAddedAction] = useState<DiceRollAction | null>(null);
+  const modifiers = useRollModifiers(context);
   const activeAction = addedAction && addedAction.key === activeActionKey ? addedAction : findActiveAction(context, activeActionKey);
   const canRoll = isReady && !isRolling;
   const targetSave = activeAction.targetSave ?? context.targetSave;
@@ -52,7 +54,7 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
   };
   const isDamageAutoRolled = useRollPreferences(useCampaignRollPreferences()).isDamageAutoRolled;
   useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollDamage, isDamageAutoRolled);
-  useCloseTrayAfterDamage({ context, activeAction, outcome, isRolling });
+  useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, useGameSessionStore((state) => state.isTrayClosedAfterRoll), isDamageAutoRolled);
   return (
     <div className="space-y-3 px-4">
       {context.actions.length > 1 ? (
@@ -63,7 +65,7 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
               type="button"
               disabled={!canRoll}
               aria-pressed={action.key === activeAction.key}
-              onClick={() => onRoll(action, action.mode ?? "NORMAL")}
+              onClick={() => onRoll(modifiers.apply(action), action.mode ?? "NORMAL")}
               className={cn(ACTION_BUTTON, "px-2", action.key === activeAction.key ? ACTION_ACTIVE : ACTION_IDLE)}
             >
               {action.label} <span className="font-bold text-amber-200">{describeActionBonus(action)}</span>
@@ -82,7 +84,8 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
           {outcome && !isRolling && !isSecret ? <RollVerdictLine /> : null}
           {context.next && outcome && !isRolling ? <NextTargetButton next={context.next} /> : null}
 
-          <div className={cn("grid gap-2", activeAction.isD20 ? "grid-cols-3" : "grid-cols-1")}>
+          {modifiers.summary && !modifiers.isOpen ? <div className="text-center text-xs font-semibold text-amber-200">Ситуативно: {modifiers.summary}</div> : null}
+          <div className={cn("grid gap-2", activeAction.isD20 ? "grid-cols-[1fr_1fr_1fr_auto]" : "grid-cols-[1fr_auto]")}>
             {(activeAction.isD20 ? REROLL_MODES : REROLL_MODES.slice(0, 1)).map(({ mode, label }) => {
               const isDefault = mode === (activeAction.isD20 ? activeAction.mode ?? "NORMAL" : "NORMAL");
               return (
@@ -90,21 +93,36 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
                   key={mode}
                   type="button"
                   disabled={!canRoll}
-                  onClick={() => onRoll(activeAction, mode)}
+                  onClick={() => onRoll(modifiers.apply(activeAction), mode)}
                   className={cn(ACTION_BUTTON, "flex items-center justify-center gap-1.5 px-1", isDefault ? ACTION_ACTIVE : ACTION_IDLE)}
                 >
                   {isDefault ? <D20Icon className="h-4 w-4" /> : null}
-                  {label}
+                  {mode === "NORMAL" && !outcome && !isRolling ? "Кинути" : label}
                 </button>
               );
             })}
+            {isFlatAction(activeAction) ? null : <RollModifiersToggle isOpen={modifiers.isOpen} modifiers={modifiers.value} onToggle={modifiers.toggle} />}
           </div>
+          {modifiers.isOpen && !isFlatAction(activeAction) ? <RollModifiersPanel modifiers={modifiers.value} sign={modifiers.sign} onSign={modifiers.setSign} onChange={modifiers.change} /> : null}
           {!context.targetSave && findActionRollKind(context, activeAction) === "damage" ? <AddedDamageDice disabled={!canRoll} onRoll={rollDamage} /> : null}
           {isAttackWithDamage(context) ? <AutoDamageSwitch /> : null}
         </>
       )}
     </div>
   );
+}
+
+/// Модифікатори живуть, поки відкритий цей кидок: новий тап на листі починає з чистого.
+function useRollModifiers(context: DiceRollContext) {
+  const isInstant = useGameSessionStore((state) => state.isRollInstant);
+  const [value, change] = useState<RollModifiers>(NO_ROLL_MODIFIERS);
+  const [sign, setSign] = useState<1 | -1>(1);
+  const [isOpen, setIsOpen] = useState(!isInstant);
+  useEffect(() => {
+    change(NO_ROLL_MODIFIERS);
+    setSign(1);
+  }, [context]);
+  return { value, change, sign, setSign, isOpen, toggle: () => setIsOpen((wasOpen) => !wasOpen), summary: describeRollModifiers(value), apply: (action: DiceRollAction) => applyRollModifiers(action, value) };
 }
 
 function AutoDamageSwitch() {

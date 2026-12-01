@@ -10,7 +10,7 @@ vi.hoisted(() => {
 });
 
 import { buildWeaponRollContext, type DiceRollOutcome } from "@/lib/components/dice/roll-contexts";
-import { buildCriticalDamageAction, pickDamageAfterAttack, useAutoDamageAfterAttack, useCloseTrayAfterDamage } from "@/lib/components/dice/useAutoDamage";
+import { buildCriticalDamageAction, pickDamageAfterAttack, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "@/lib/components/dice/useAutoDamage";
 import { clearRollVerdict, settleRollVerdict, watchRollVerdict } from "@/lib/components/game/roll-verdict";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -92,7 +92,7 @@ describe("лоток у кімнаті", () => {
     const tray = document.createElement("section");
     tray.setAttribute("data-dice-tray", "");
     document.body.append(tray);
-    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterDamage({ context: sword, activeAction: damageAction, outcome, isRolling: false }), { initialProps: { outcome: damageOutcome } });
+    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterRoll({ context: sword, activeAction: damageAction, outcome, isRolling: false }, false, true), { initialProps: { outcome: damageOutcome } });
     await act(() => vi.advanceTimersByTimeAsync(2600));
     expect(close).toHaveBeenCalledTimes(1);
     rerender({ outcome: { ...damageOutcome, total: 10 } });
@@ -100,5 +100,50 @@ describe("лоток у кімнаті", () => {
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(close).toHaveBeenCalledTimes(1);
     tray.remove();
+  });
+
+  const renderQuickClose = (outcome: DiceRollOutcome, isQuick = true) => {
+    const close = vi.fn();
+    useDiceUIStore.setState({ close });
+    renderHook(() => useCloseTrayAfterRoll({ context: sword, activeAction: outcome.actionKey === "attack" ? attackAction : damageAction, outcome, isRolling: false }, isQuick, true));
+    return close;
+  };
+
+  it("без швидкого закриття атака лишає лоток відкритим", async () => {
+    const close = renderQuickClose(attackOutcome(1), false);
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("швидке закриття: шкода зникає за секунду, а не за дві з половиною", async () => {
+    const close = renderQuickClose(damageOutcome);
+    await act(() => vi.advanceTimersByTimeAsync(900));
+    expect(close).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("швидке закриття: атака, за якою полетить шкода, чекає шкоди, а промах закривається за секунду після вердикту", async () => {
+    watchRollVerdict("hit");
+    const hitClose = renderQuickClose(attackOutcome(14));
+    settleRollVerdict("hit", verdict(true));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(hitClose).not.toHaveBeenCalled();
+    cleanup();
+
+    watchRollVerdict("miss");
+    const missClose = renderQuickClose(attackOutcome(14));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(missClose).not.toHaveBeenCalled();
+    settleRollVerdict("miss", verdict(false));
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(missClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("швидке закриття поза кімнатою закриває й атаку", async () => {
+    useGameSessionStore.setState({ active: null });
+    const close = renderQuickClose(attackOutcome(14));
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

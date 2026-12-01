@@ -3,6 +3,7 @@
  * All functions handle null/undefined JSON fields gracefully
  */
 
+import { applyTwoHandedGrip, isHeldTwoHanded } from "@/rules/weapon-grip";
 import {
   Ability,
   DamageType,
@@ -780,7 +781,7 @@ function getFeatureWeaponDamageBonus(pers: PersWithRelations, pw: PersWeaponWith
 
   const props = weapon.properties ?? [];
   const isThrownWeapon = props.includes(WeaponProperty.THROWN);
-  const isTwoHanded = props.includes(WeaponProperty.TWO_HANDED);
+  const isTwoHanded = props.includes(WeaponProperty.TWO_HANDED) || isHeldTwoHanded(pw);
   // Дуель — «melee weapon in one hand»; удар без зброї зброєю не є, хоч і лежить рядком у зброї.
   const isHeldWeapon = weapon.name !== "UNARMED_STRIKE";
 
@@ -797,8 +798,7 @@ function getFeatureWeaponDamageBonus(pers: PersWithRelations, pw: PersWeaponWith
         bonus += feature.bonusToMeleeDamage;
       }
 
-      // Dueling-style style bonus. We can reliably exclude explicitly two-handed weapons.
-      // (We can't perfectly detect "empty offhand" or versatile 2H usage from current model.)
+      // Dueling: "empty offhand" is not tracked; two-handed grip comes from the weapon or the sheet toggle.
       if (!isTwoHanded && isHeldWeapon && typeof feature.bonusToMeleeOneHandedWeaponDamage === "number" && Number.isFinite(feature.bonusToMeleeOneHandedWeaponDamage)) {
         bonus += feature.bonusToMeleeOneHandedWeaponDamage;
       }
@@ -835,7 +835,12 @@ export function findWeaponRange(pers: PersWithRelations, ownPw: PersWeaponWithWe
 }
 
 /// Привʼязана хомбрю-зброя задає формулу, характеристику, тип і дальність; ручні налаштування рядка важать більше.
+/// Хват двома руками замінює формулу шкоди останнім.
 function applyItemWeaponProfile(pers: PersWithRelations, pw: PersWeaponWithWeapon): PersWeaponWithWeapon {
+  return applyTwoHandedGrip(applyItemProfile(pers, pw));
+}
+
+function applyItemProfile(pers: PersWithRelations, pw: PersWeaponWithWeapon): PersWeaponWithWeapon {
   const profile = listWeaponMagicItems(pers, pw).find((item) => item.isActive && item.profile)?.profile;
   if (!profile) return pw;
   return {
