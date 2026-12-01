@@ -15,7 +15,7 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { CampaignHouseRulesEditor, CampaignHouseRulesSummary } from "./CampaignHouseRules";
 import { CampaignCustomContent } from "./CampaignCustomContent";
-import { SwitchRow } from "./MapToolbar";
+import { RollSwitchRows, SwitchRow } from "./MapToolbar";
 import { chooseRollPreference, useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 
 const MANAGEMENT_BUTTON = "h-12 w-full justify-start gap-3 px-4 text-base";
@@ -40,6 +40,7 @@ function MyRollSettings({ view }: { view: GameSessionView }) {
       <SwitchRow label="Показувати вікно кидка атаки" isChecked={preferences.isAttackTrayShown} onChange={(isShown) => chooseRollPreference("isAttackTrayShown", isShown, campaign)} />
       <SwitchRow label="Шкода сама після влучання" isChecked={preferences.isDamageAutoRolled} onChange={(isAuto) => chooseRollPreference("isDamageAutoRolled", isAuto, campaign)} />
       <SwitchRow label="Клітинки й шлях у футах поза боєм" isChecked={preferences.isMoveGridOutsideCombat} onChange={(isOn) => chooseRollPreference("isMoveGridOutsideCombat", isOn, campaign)} />
+      <RollSwitchRows campaign={campaign} />
       {hasOwnChoice ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-slate-400">Ви змінили це для себе на цьому пристрої.</p>

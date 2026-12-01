@@ -4,6 +4,7 @@
 import * as Sentry from "@sentry/nextjs";
 import type DiceBox from "@3d-dice/dice-box";
 import { rollFallbackDice, type FallbackDie } from "./dice-fallback";
+import { findDiceScale } from "./dice-tray-layout";
 
 type RollResult = {
   notation: string;
@@ -21,7 +22,6 @@ export type DiceStatus = "loading" | "ready" | "fallback" | "plain";
 // кидки йдуть числовим фолбеком — без анімації, але з результатом.
 const INIT_TIMEOUT_MS = 12_000;
 const FALLBACK_SETTLE_MS = 350;
-const NARROW_SCREEN_PX = 640;
 
 class DiceService {
   private box: DiceBox | null = null;
@@ -200,8 +200,8 @@ class DiceService {
   setVisualPreset(preset: "free" | "roll"): void {
     if (!this.box) return;
 
-    const isNarrowScreen = window.innerWidth < NARROW_SCREEN_PX;
-    const scale = preset === "roll" ? (isNarrowScreen ? 6 : 8) : isNarrowScreen ? 5 : 6;
+    const field = document.getElementById("dice-box")?.getBoundingClientRect() ?? null;
+    const scale = findDiceScale(preset, { width: window.innerWidth, height: window.innerHeight }, field);
 
     try {
       (this.box as any).updateConfig?.({ scale });

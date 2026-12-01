@@ -11,7 +11,7 @@ import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { useDiceRolls } from "./useDiceRolls";
 import { GameRollTargetBar } from "@/components/games/GameRollTargetBar";
 import { canRollTakeTarget, isAimedAtHeroes } from "@/lib/components/game/build-game-roll";
-import { DICE_TRAY_HEIGHT_VAR, DICE_TRAY_Z_INDEX, holdTrayResize, requestTrayResize, waitForAnimationFrames } from "./dice-tray-layout";
+import { DICE_TRAY_HEIGHT_VAR, DICE_TRAY_WIDTH_VAR, DICE_TRAY_Z_INDEX, findDiceFieldInsets, holdTrayResize, requestTrayResize, waitForAnimationFrames } from "./dice-tray-layout";
 
 const DISMISS_DRAG_PX = 80;
 const DISMISS_VELOCITY = 600;
@@ -173,7 +173,7 @@ function useTrayLayout(
 ) {
   const ref = useRef<HTMLElement>(null);
   const isRollingRef = useRef(isRolling);
-  const publishedHeightRef = useRef<number | null>(null);
+  const publishedInsetsRef = useRef<string | null>(null);
   const hasPendingPublishRef = useRef(false);
   const hasEnteredRef = useRef(false);
   const isUnmountedRef = useRef(false);
@@ -190,10 +190,12 @@ function useTrayLayout(
       return false;
     }
     hasPendingPublishRef.current = false;
-    const coveredHeight = Math.round(Math.max(0, window.innerHeight - node.getBoundingClientRect().top));
-    if (coveredHeight === publishedHeightRef.current) return false;
-    publishedHeightRef.current = coveredHeight;
-    document.documentElement.style.setProperty(DICE_TRAY_HEIGHT_VAR, `${coveredHeight}px`);
+    const insets = findDiceFieldInsets(node.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight });
+    const key = `${insets.bottom}|${insets.right}`;
+    if (key === publishedInsetsRef.current) return false;
+    publishedInsetsRef.current = key;
+    document.documentElement.style.setProperty(DICE_TRAY_HEIGHT_VAR, `${insets.bottom}px`);
+    document.documentElement.style.setProperty(DICE_TRAY_WIDTH_VAR, `${insets.right}px`);
     return requestTrayResize() === "dispatched";
   }, []);
 
@@ -240,6 +242,7 @@ function useTrayLayout(
   useEffect(
     () => () => {
       document.documentElement.style.removeProperty(DICE_TRAY_HEIGHT_VAR);
+      document.documentElement.style.removeProperty(DICE_TRAY_WIDTH_VAR);
       window.dispatchEvent(new Event("resize"));
       onLayoutSettled(null);
     },

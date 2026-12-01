@@ -84,7 +84,7 @@ describe("кидки панелі", () => {
   });
 
   it("коли «кидати одразу» вимкнено, тап по числу лише відкриває лоток, а кидок іде з доданими модифікаторами", async () => {
-    useGameSessionStore.setState({ isRollInstant: false });
+    useGameSessionStore.setState({ rollChoices: { isRollInstant: false } });
     try {
       const context = buildAbilityRollContext("Сила", 3, 5, "save");
       const { result } = renderHook(() => useDiceRolls(true, context, true));
@@ -97,7 +97,7 @@ describe("кидки панелі", () => {
       await act(() => service.onComplete?.({ notation: "", total: 0, rolls: [{ sides: 20, value: 6 }, { sides: 20, value: 14 }, { sides: 4, value: 3 }] }));
       expect(result.current.outcome).toMatchObject({ baseValue: 14, total: 22 });
     } finally {
-      useGameSessionStore.setState({ isRollInstant: true });
+      useGameSessionStore.setState({ rollChoices: {} });
     }
   });
 

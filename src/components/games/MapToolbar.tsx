@@ -10,6 +10,8 @@ import { ESCAPE_KEYS, useMapKey } from "./use-map-key";
 import type { MapTool } from "./use-map-tools";
 import type { CharacterView } from "./use-map-sight";
 import { CharacterViewRailButton } from "./CharacterViewRailButton";
+import { chooseRollPreference, ROLL_SWITCH_LABELS, useRollPreferences } from "@/lib/components/dice/useRollPreferences";
+import type { RollPreferences } from "@/lib/stores/gameSessionStore";
 
 const TOOLS: Array<{ tool: MapTool; label: string; icon: LucideIcon; isGmOnly?: boolean; isPlayerOnly?: boolean; startsGroup?: boolean }> = [
   { tool: "ruler", label: "Лінійка", icon: Ruler },
@@ -172,5 +174,15 @@ export function SwitchRow({ label, isChecked, onChange }: { label: string; isChe
       {label}
       <Switch checked={isChecked} onCheckedChange={onChange} />
     </label>
+  );
+}
+
+export function RollSwitchRows({ campaign }: { campaign: RollPreferences }) {
+  const preferences = useRollPreferences(campaign);
+  return (
+    <>
+      <SwitchRow label={ROLL_SWITCH_LABELS.isRollInstant} isChecked={preferences.isRollInstant} onChange={(isOn) => chooseRollPreference("isRollInstant", isOn, campaign)} />
+      <SwitchRow label={ROLL_SWITCH_LABELS.isTrayClosedAfterRoll} isChecked={preferences.isTrayClosedAfterRoll} onChange={(isOn) => chooseRollPreference("isTrayClosedAfterRoll", isOn, campaign)} />
+    </>
   );
 }

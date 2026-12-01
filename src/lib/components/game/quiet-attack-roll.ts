@@ -27,8 +27,9 @@ export function openRollOrRollQuietly(context: DiceRollContext) {
 }
 
 function findQuietAttack(context: DiceRollContext): DiceRollAction | null {
-  const { active, isRollInstant } = useGameSessionStore.getState();
-  if (!active || !isRollInstant || readRollPreferences().isAttackTrayShown || !isAutoRolledAttack(context)) return null;
+  const { active } = useGameSessionStore.getState();
+  const preferences = readRollPreferences();
+  if (!active || !preferences.isRollInstant || preferences.isAttackTrayShown || !isAutoRolledAttack(context)) return null;
   return context.actions.find((action) => action.key === context.autoRollKey) ?? null;
 }
 

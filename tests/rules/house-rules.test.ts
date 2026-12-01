@@ -32,6 +32,12 @@ describe("house rules", () => {
     expect(parseCampaignHouseRules({ isMoveGridOutsideCombat: true }).isMoveGridOutsideCombat).toBe(true);
   });
 
+  it("rolls right after the tap and keeps the tray open unless the campaign changed that", () => {
+    expect(parseCampaignHouseRules(null)).toMatchObject({ isRollInstant: true, isTrayClosedAfterRoll: false });
+    expect(parseCampaignHouseRules({ isRollInstant: "no", isTrayClosedAfterRoll: "yes" })).toMatchObject({ isRollInstant: true, isTrayClosedAfterRoll: false });
+    expect(parseCampaignHouseRules({ isRollInstant: false, isTrayClosedAfterRoll: true })).toMatchObject({ isRollInstant: false, isTrayClosedAfterRoll: true });
+  });
+
   it("lets the hero override the campaign and merges several campaigns", () => {
     const strict = { attunementLimit: 4, magicSystem: null, damageTypes: ["Світло"], isDamageConfirmedByGm: true };
     const generous = { attunementLimit: 6, magicSystem: "POINTS" as const, damageTypes: ["Хаос", "Світло"], isDamageConfirmedByGm: false };

@@ -8,6 +8,7 @@ import { formatModifier } from "@/lib/logic/utils";
 import { ROLL_MOODS, type RollMood } from "@/rules/game-roll";
 import { cn } from "@/lib/utils";
 import { formatExtraDice } from "./roll-contexts";
+import { chooseRollPreference, ROLL_SWITCH_LABELS, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
 
 export type RollModifiers = { dice: ExtraDie[]; bonus: number };
 
@@ -102,8 +103,8 @@ export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelP
         </button>
       </div>
       <RollMoodPicker />
-      <PreferenceSwitch preference="isRollInstant" label="Кидати одразу після натискання на листі" />
-      <PreferenceSwitch preference="isTrayClosedAfterRoll" label="Закривати лоток за секунду після результату" />
+      <PreferenceSwitch preference="isRollInstant" />
+      <PreferenceSwitch preference="isTrayClosedAfterRoll" />
     </div>
   );
 }
@@ -127,12 +128,13 @@ function RollMoodPicker() {
   );
 }
 
-function PreferenceSwitch({ preference, label }: { preference: "isRollInstant" | "isTrayClosedAfterRoll"; label: string }) {
-  const isOn = useGameSessionStore((state) => state[preference]);
+function PreferenceSwitch({ preference }: { preference: keyof typeof ROLL_SWITCH_LABELS }) {
+  const campaign = useCampaignRollPreferences();
+  const isOn = useRollPreferences(campaign)[preference];
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-1 text-sm text-slate-300">
-      {label}
-      <Switch checked={isOn} onCheckedChange={(isChecked) => useGameSessionStore.getState().setViewPreferences({ [preference]: isChecked })} />
+      {ROLL_SWITCH_LABELS[preference]}
+      <Switch checked={isOn} onCheckedChange={(isChecked) => chooseRollPreference(preference, isChecked, campaign)} />
     </label>
   );
 }

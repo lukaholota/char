@@ -77,11 +77,21 @@ describe("атака без вікна кидка", () => {
 
   it("гравець, що вимкнув «кидати одразу», бачить лоток навіть у кампанії без вікна атаки", () => {
     joinCampaign({ isAttackTrayShown: false });
-    useGameSessionStore.setState({ isRollInstant: false });
+    useGameSessionStore.setState({ rollChoices: { isRollInstant: false } });
     openRollOrRollQuietly(crossbow);
-    useGameSessionStore.setState({ isRollInstant: true });
+    useGameSessionStore.setState({ rollChoices: {} });
     expect(useDiceUIStore.getState().isOpen).toBe(true);
     expect(publications).toHaveLength(0);
+  });
+
+  it("майстер вимкнув «кидати одразу» для кампанії — гравець без свого вибору бачить лоток, а свій вибір переважає", () => {
+    joinCampaign({ isAttackTrayShown: false, isRollInstant: false });
+    openRollOrRollQuietly(crossbow);
+    expect(useDiceUIStore.getState().isOpen).toBe(true);
+    useDiceUIStore.getState().close();
+    useGameSessionStore.setState({ rollChoices: { isRollInstant: true } });
+    openRollOrRollQuietly(crossbow);
+    expect(useDiceUIStore.getState().isOpen).toBe(false);
   });
 
   it("без вікна атака йде в кімнату без лотка, а після влучання шкода кидається сама", async () => {

@@ -40,7 +40,8 @@ const ACTION_ACTIVE = "border-amber-400/50 bg-amber-500/20 text-amber-50";
 
 export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, outcome, isSecret, onRoll }: Props) {
   const [addedAction, setAddedAction] = useState<DiceRollAction | null>(null);
-  const modifiers = useRollModifiers(context);
+  const preferences = useRollPreferences(useCampaignRollPreferences());
+  const modifiers = useRollModifiers(context, preferences.isRollInstant);
   const activeAction = addedAction && addedAction.key === activeActionKey ? addedAction : findActiveAction(context, activeActionKey);
   const canRoll = isReady && !isRolling;
   const targetSave = activeAction.targetSave ?? context.targetSave;
@@ -52,9 +53,8 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
     setAddedAction(action);
     onRoll(action, "NORMAL");
   };
-  const isDamageAutoRolled = useRollPreferences(useCampaignRollPreferences()).isDamageAutoRolled;
-  useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollDamage, isDamageAutoRolled);
-  useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, useGameSessionStore((state) => state.isTrayClosedAfterRoll), isDamageAutoRolled);
+  useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollDamage, preferences.isDamageAutoRolled);
+  useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, preferences.isTrayClosedAfterRoll, preferences.isDamageAutoRolled);
   return (
     <div className="space-y-3 px-4">
       {context.actions.length > 1 ? (
@@ -113,8 +113,7 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
 }
 
 /// Модифікатори живуть, поки відкритий цей кидок: новий тап на листі починає з чистого.
-function useRollModifiers(context: DiceRollContext) {
-  const isInstant = useGameSessionStore((state) => state.isRollInstant);
+function useRollModifiers(context: DiceRollContext, isInstant: boolean) {
   const [value, change] = useState<RollModifiers>(NO_ROLL_MODIFIERS);
   const [sign, setSign] = useState<1 | -1>(1);
   const [isOpen, setIsOpen] = useState(!isInstant);

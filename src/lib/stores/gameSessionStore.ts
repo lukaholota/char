@@ -6,11 +6,11 @@ import type { CampaignHouseRules } from "@/rules/house-rules";
 export const GAME_SESSION_STORE_KEY = "holota-active-game-session";
 
 type ActiveGameSession = { id: number; name: string };
-export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled" | "isMoveGridOutsideCombat">;
+export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled" | "isMoveGridOutsideCombat" | "isRollInstant" | "isTrayClosedAfterRoll">;
 export type ObjectScatter = { isOn: boolean; sizeSpread: number };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
 
-type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "isRollInstant" | "isTrayClosedAfterRoll" | "rollMood" | "objectScatter">;
+type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter">;
 
 type GameSessionState = {
   active: ActiveGameSession | null;
@@ -34,9 +34,6 @@ type GameSessionState = {
   portraitScale: number;
   /// Слабкий компʼютер: кидки без 3D, одразу числом.
   areDiceAnimated: boolean;
-  /// Вимкнене — тап по числу на листі відкриває лоток без кидка, щоб спершу додати перевагу, кубики чи бонус.
-  isRollInstant: boolean;
-  isTrayClosedAfterRoll: boolean;
   rollMood: RollMood | null;
   /// Звичайна вставка обʼєктів теж іде з розкидом; sizeSpread — на скільки розмір може відхилитися в обидва боки, частка.
   objectScatter: ObjectScatter;
@@ -78,8 +75,6 @@ export const useGameSessionStore = create<GameSessionState>()(
       dockedJournalHeight: DEFAULT_DOCKED_JOURNAL_HEIGHT,
       portraitScale: 100,
       areDiceAnimated: true,
-      isRollInstant: true,
-      isTrayClosedAfterRoll: false,
       rollMood: null,
       objectScatter: { isOn: false, sizeSpread: SCATTER_SPREAD_RANGE.initial },
       activate: (session) => set({ active: session }),
@@ -110,11 +105,20 @@ export const useGameSessionStore = create<GameSessionState>()(
     {
       name: GAME_SESSION_STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, isRollInstant, isTrayClosedAfterRoll, rollMood, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, isRollInstant, isTrayClosedAfterRoll, rollMood, objectScatter }),
+      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter }),
+      version: 1,
+      migrate: moveRollSwitchesIntoChoices,
       onRehydrateStorage: (initial) => () => initial.markHydrated(),
     },
   ),
 );
+
+/// До версії 1 «Кидати одразу» й «Закривати лоток» були окремими полями пристрою, без типового значення кампанії.
+export function moveRollSwitchesIntoChoices(persisted: unknown): GameSessionState {
+  const { isRollInstant, isTrayClosedAfterRoll, ...state } = (persisted ?? {}) as Partial<GameSessionState> & { isRollInstant?: unknown; isTrayClosedAfterRoll?: unknown };
+  const rollChoices = { ...state.rollChoices, ...(isRollInstant === false ? { isRollInstant } : {}), ...(isTrayClosedAfterRoll === true ? { isTrayClosedAfterRoll } : {}) };
+  return { ...state, rollChoices } as GameSessionState;
+}
 
 /// Збережене «Лише мені» більше не обирається; зберігаємо найближче безпечне — «Майстру».
 export function selectRollVisibility(state: Pick<GameSessionState, "visibilityBySession">, sessionId: number | undefined): PickableRollVisibility {

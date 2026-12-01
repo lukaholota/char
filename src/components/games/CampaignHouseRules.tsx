@@ -10,6 +10,7 @@ import { HouseRulesFields, MAGIC_SYSTEM_LABELS } from "@/components/house-rules/
 import { saveGameSessionHouseRulesAction } from "@/lib/actions/game-sessions";
 import { CUSTOM_DAMAGE_TYPES_LIMIT, parseCustomDamageTypes, type CampaignHouseRules } from "@/rules/house-rules";
 import type { GameSessionView } from "@/server/db/game-sessions";
+import { ROLL_SWITCH_LABELS } from "@/lib/components/dice/useRollPreferences";
 import { SwitchRow } from "./MapToolbar";
 
 export function describeCampaignHouseRules(rules: CampaignHouseRules): string[] {
@@ -21,6 +22,8 @@ export function describeCampaignHouseRules(rules: CampaignHouseRules): string[] 
     rules.isAttackTrayShown ? null : "Кидок атаки — без вікна, лише результат",
     rules.isDamageAutoRolled ? null : "Шкоду після влучання гравець кидає сам",
     rules.isMoveGridOutsideCombat ? "Поза боєм токени теж ходять по клітинках" : null,
+    rules.isRollInstant ? null : "Тап на листі спершу відкриває лоток, кидок — кнопкою",
+    rules.isTrayClosedAfterRoll ? "Лоток закривається за секунду після результату" : null,
   ].filter((line): line is string => line !== null);
 }
 
@@ -84,7 +87,9 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
       <SwitchRow label="Показувати вікно кидка атаки" isChecked={rules.isAttackTrayShown} onChange={(isAttackTrayShown) => setRules({ ...rules, isAttackTrayShown })} />
       <SwitchRow label="Шкода сама після влучання" isChecked={rules.isDamageAutoRolled} onChange={(isDamageAutoRolled) => setRules({ ...rules, isDamageAutoRolled })} />
       <SwitchRow label="Клітинки й шлях у футах поза боєм" isChecked={rules.isMoveGridOutsideCombat} onChange={(isMoveGridOutsideCombat) => setRules({ ...rules, isMoveGridOutsideCombat })} />
-      <p className="text-xs text-slate-500">Гравець може змінити ліміт і магію для свого героя на листі персонажа, а вікно атаки, шкоду й клітинки поза боєм — для себе в цій кампанії. У бою токени завжди ходять по клітинках.</p>
+      <SwitchRow label={ROLL_SWITCH_LABELS.isRollInstant} isChecked={rules.isRollInstant} onChange={(isRollInstant) => setRules({ ...rules, isRollInstant })} />
+      <SwitchRow label={ROLL_SWITCH_LABELS.isTrayClosedAfterRoll} isChecked={rules.isTrayClosedAfterRoll} onChange={(isTrayClosedAfterRoll) => setRules({ ...rules, isTrayClosedAfterRoll })} />
+      <p className="text-xs text-slate-500">Гравець може змінити ліміт і магію для свого героя на листі персонажа, а вікно атаки, шкоду, клітинки поза боєм і поведінку лотка — для себе в цій кампанії. У бою токени завжди ходять по клітинках.</p>
       <div className="grid grid-cols-2 gap-2">
         <Button type="submit" disabled={isPending} className="h-12 text-base">Зберегти</Button>
         <Button type="button" variant="ghost" onClick={onDone} className="h-12 text-base">Скасувати</Button>

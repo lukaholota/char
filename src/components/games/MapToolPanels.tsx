@@ -7,7 +7,8 @@ import type { FogChange, SceneFog } from "@/rules/game-fog";
 import { findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapHistory } from "./map-history";
-import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, RollSwitchRows, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
+import { useCampaignRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { TokenNameModePicker } from "./TokenName";
 import { TokenScaleSlider } from "./TokenScaleSlider";
 import { SceneVolumeSlider } from "./MapSounds";
@@ -232,10 +233,12 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
 function DevicePreferenceRows() {
   const areDiceAnimated = useGameSessionStore((state) => state.areDiceAnimated);
   const portraitScale = useGameSessionStore((state) => state.portraitScale);
+  const campaign = useCampaignRollPreferences();
   const { setViewPreferences } = useGameSessionStore.getState();
   return (
     <>
       <SwitchRow label="Анімація кубиків" isChecked={areDiceAnimated} onChange={(isOn) => setViewPreferences({ areDiceAnimated: isOn })} />
+      <RollSwitchRows campaign={campaign} />
       <label className="flex w-full min-w-0 items-center gap-3 text-sm text-slate-400">
         <span className="shrink-0">Розмір портретів</span>
         <input type="range" min={PORTRAIT_SCALE_RANGE.min} max={PORTRAIT_SCALE_RANGE.max} step={PORTRAIT_SCALE_RANGE.step} value={portraitScale} onChange={(event) => setViewPreferences({ portraitScale: Number(event.target.value) })} className="h-11 w-full accent-arcane-300" />

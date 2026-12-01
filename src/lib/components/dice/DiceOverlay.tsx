@@ -5,7 +5,7 @@ import { diceService } from "./diceService";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { cn } from "@/lib/utils";
-import { DICE_OVERLAY_Z_INDEX, DICE_TRAY_HEIGHT_VAR } from "./dice-tray-layout";
+import { DICE_OVERLAY_Z_INDEX, DICE_TRAY_HEIGHT_VAR, DICE_TRAY_WIDTH_VAR } from "./dice-tray-layout";
 
 export function DiceOverlay() {
   const initRef = useRef(false);
@@ -31,13 +31,21 @@ export function DiceOverlay() {
     window.dispatchEvent(new Event("resize"));
   }, [isOpen, mode, areDiceAnimated]);
 
+  useEffect(() => {
+    const fitScaleToField = () => {
+      if (diceService.getStatus() === "ready") diceService.setVisualPreset(useDiceUIStore.getState().mode);
+    };
+    window.addEventListener("resize", fitScaleToField);
+    return () => window.removeEventListener("resize", fitScaleToField);
+  }, []);
+
   const status = useSyncExternalStore(diceService.subscribeStatus.bind(diceService), () => diceService.getStatus(), () => "loading" as const);
 
   return (
     <div
       id="dice-overlay-root"
       className="pointer-events-none fixed inset-x-0 top-safe px-safe"
-      style={{ zIndex: DICE_OVERLAY_Z_INDEX, bottom: isOpen ? `var(${DICE_TRAY_HEIGHT_VAR}, 0px)` : 0 }}
+      style={{ zIndex: DICE_OVERLAY_Z_INDEX, bottom: isOpen ? `var(${DICE_TRAY_HEIGHT_VAR}, 0px)` : 0, right: isOpen ? `var(${DICE_TRAY_WIDTH_VAR}, 0px)` : 0 }}
     >
       <div id="dice-box" className={cn("pointer-events-none h-full w-full", isSecretRoll && "invisible")} />
       {isOpen && status === "fallback" && (
