@@ -33,6 +33,7 @@ export const ROLL_MOODS = {
   CONFIDENT: { emoji: "😎", label: "Впевнено" },
   DESPERATE: { emoji: "😭", label: "У відчаї" },
   CLOWNING: { emoji: "🤡", label: "По-клоунськи" },
+  SWEARING: { emoji: "🤬", label: "З матюками" },
 } as const;
 export type RollMood = keyof typeof ROLL_MOODS;
 
