@@ -91,17 +91,20 @@ export function useMapWalls({ view, toShare, frame, aspect, isEditing }: Options
     setRect(null);
     setChosenId(null);
   };
-  const snap = (at: TokenPosition) => (aspect ? snapWallPoint(clampShare(at), [...readShown(), buildWall(draftRef.current)], snapFrame, aspect) : clampShare(at));
+  /// Своя стіна чіпляє лише першим кутом — щоб замкнути кімнату; інакше дотик біля останнього кута прилипав до нього.
+  const snap = (at: TokenPosition) => (aspect ? snapWallPoint(clampShare(at), [...readSnapWalls(), ...findDraftStart()], snapFrame, aspect) : clampShare(at));
+  const readSnapWalls = () => (isSnapOff ? [] : readShown());
+  const findDraftStart = () => (draftRef.current.length >= 2 ? [buildWall(draftRef.current.slice(0, 1))] : []);
 
   const finishWall = (points = draftRef.current) => {
     showDraft([]);
     if (points.length >= 2) change([], [buildWall(points)], "wall");
   };
-  /// Дотик у першу вершину замикає кімнату, повторний дотик в останню завершує стіну.
+  /// Дотик у першу вершину замикає кімнату; дотик в останню нічого не робить — завершують кнопкою чи Enter.
   const addVertex = (at: TokenPosition) => {
     const points = draftRef.current;
     const last = points.at(-1);
-    if (last && isSamePoint(last, at)) return finishWall();
+    if (last && isSamePoint(last, at)) return;
     if (points.length >= 2 && isSamePoint(points[0], at)) return finishWall([...points, at]);
     const next = [...points, at];
     if (next.length >= WALL_LIMITS.pointsPerWall) finishWall(next);
@@ -173,7 +176,7 @@ export function useMapWalls({ view, toShare, frame, aspect, isEditing }: Options
     const at = toShare(point);
     if (!wall || !at || !aspect) return;
     const others = readShown().filter((each) => each.id !== wall.id);
-    const points = (moved?.id === wall.id ? moved.points : wall.points).with(index, snapWallPoint(clampShare(at), others, snapFrame, aspect));
+    const points = (moved?.id === wall.id ? moved.points : wall.points).with(index, snapWallPoint(clampShare(at), isSnapOff ? [] : others, snapFrame, aspect));
     setMoved({ id: wall.id, points });
   };
   const endVertexMove = () => {

@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { DETAILED_MAP_PIXELS, findFittedSize } from "@/lib/media-upload-limits";
 
 export const MAX_INPUT_PIXELS = 40_000_000;
 const FULL_SIZE = 512;
@@ -7,8 +8,7 @@ const WEBP_QUALITY = 80;
 const SCREENSHOT_EDGE = 1600;
 const SCREENSHOT_WEBP_QUALITY = 72;
 const MAP_THUMBNAIL_EDGE = 320;
-/// Детальна мапа — на прохання майстра: дрібні написи й сітка лишаються чіткими, файл важчий.
-const DETAILED_MAP_EDGE = 4096;
+/// Детальна мапа: дрібні написи й сітка лишаються чіткими, файл важчий.
 const DETAILED_MAP_WEBP_QUALITY = 82;
 const PRINT_JPEG_QUALITY = 88;
 
@@ -44,21 +44,25 @@ export function buildSquareWebpImages(bytes: Uint8Array): Promise<ProcessedImage
 
 export function buildObjectWebpImages(bytes: Uint8Array): Promise<ProcessedImage> {
   return runQueued(async () => {
-    const [full, thumbnail] = await Promise.all([encodeFittedWebp(bytes, FULL_SIZE, WEBP_QUALITY), encodeFittedWebp(bytes, THUMBNAIL_SIZE, WEBP_QUALITY)]);
+    const [full, thumbnail] = await Promise.all([encodeFittedWebp(bytes, WEBP_QUALITY, FULL_SIZE), encodeFittedWebp(bytes, WEBP_QUALITY, THUMBNAIL_SIZE)]);
     return { full, thumbnail };
   });
 }
 
 export function buildScreenshotWebp(bytes: Uint8Array): Promise<Uint8Array> {
-  return runQueued(() => encodeFittedWebp(bytes, SCREENSHOT_EDGE, SCREENSHOT_WEBP_QUALITY));
+  return runQueued(() => encodeFittedWebp(bytes, SCREENSHOT_WEBP_QUALITY, SCREENSHOT_EDGE));
 }
 
 export function buildDetailedMapWebp(bytes: Uint8Array): Promise<Uint8Array> {
-  return runQueued(() => encodeFittedWebp(bytes, DETAILED_MAP_EDGE, DETAILED_MAP_WEBP_QUALITY));
+  return runQueued(async () => {
+    const { autoOrient } = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" }).metadata();
+    const size = findFittedSize(autoOrient.width, autoOrient.height, { maxPixels: DETAILED_MAP_PIXELS });
+    return encodeFittedWebp(bytes, DETAILED_MAP_WEBP_QUALITY, size.width, size.height);
+  });
 }
 
 export function buildMapThumbnailWebp(bytes: Uint8Array): Promise<Uint8Array> {
-  return runQueued(() => encodeFittedWebp(bytes, MAP_THUMBNAIL_EDGE, SCREENSHOT_WEBP_QUALITY));
+  return runQueued(() => encodeFittedWebp(bytes, SCREENSHOT_WEBP_QUALITY, MAP_THUMBNAIL_EDGE));
 }
 
 export function buildPrintJpeg(bytes: Uint8Array): Promise<Uint8Array> {
@@ -79,10 +83,10 @@ async function encodePrintJpeg(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(encoded);
 }
 
-async function encodeFittedWebp(bytes: Uint8Array, edge: number, quality: number): Promise<Uint8Array> {
+async function encodeFittedWebp(bytes: Uint8Array, quality: number, width: number, height = width): Promise<Uint8Array> {
   const encoded = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" })
     .rotate()
-    .resize(edge, edge, { fit: "inside", withoutEnlargement: true })
+    .resize(width, height, { fit: "inside", withoutEnlargement: true })
     .webp({ quality })
     .toBuffer();
   return new Uint8Array(encoded);

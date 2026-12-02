@@ -1,4 +1,4 @@
-import { CLIENT_DETAILED_MAP_EDGE, CLIENT_PORTRAIT_EDGE, CLIENT_SCREENSHOT_EDGE, MAX_IMAGE_UPLOAD_BYTES, MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
+import { CLIENT_PORTRAIT_EDGE, CLIENT_SCREENSHOT_EDGE, DETAILED_MAP_PIXELS, findFittedSize, MAX_IMAGE_UPLOAD_BYTES, MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import type { SourceSquare } from "./crop-geometry";
 
 const OUTPUT_TYPE = "image/webp";
@@ -28,21 +28,24 @@ function drawSquareCrop(bitmap: ImageBitmap, square: SourceSquare, maxEdge: numb
 }
 
 /// Скріншот стискається двома заходами: спершу м\u02bcяко, а якщо не влізає в ліміт дії — сильніше.
-const SCREENSHOT_PASSES = [
+type ShrinkPass = { quality: number; edge?: number; pixels?: number };
+
+const SCREENSHOT_PASSES: ShrinkPass[] = [
   { edge: CLIENT_SCREENSHOT_EDGE, quality: 0.8 },
   { edge: 1200, quality: 0.6 },
 ];
 
-const DETAILED_MAP_PASSES = [
-  { edge: CLIENT_DETAILED_MAP_EDGE, quality: 0.9 },
-  { edge: CLIENT_DETAILED_MAP_EDGE, quality: 0.8 },
-  { edge: 2048, quality: 0.8 },
+const DETAILED_MAP_PASSES: ShrinkPass[] = [
+  { pixels: DETAILED_MAP_PIXELS, quality: 0.9 },
+  { pixels: DETAILED_MAP_PIXELS, quality: 0.8 },
+  { pixels: DETAILED_MAP_PIXELS / 4, quality: 0.8 },
 ];
 
 /// Мапа, що вже не більша за потрібну, їде як є: сервер усе одно перекодує її один раз.
 export async function shrinkDetailedMapForUpload(file: Blob): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
-  const fitsAsIs = Math.max(bitmap.width, bitmap.height) <= CLIENT_DETAILED_MAP_EDGE && file.size <= MAX_MAP_UPLOAD_BYTES;
+  const fitted = findFittedSize(bitmap.width, bitmap.height, { maxPixels: DETAILED_MAP_PIXELS });
+  const fitsAsIs = fitted.width === bitmap.width && fitted.height === bitmap.height && file.size <= MAX_MAP_UPLOAD_BYTES;
   bitmap.close();
   return fitsAsIs ? file : shrinkScreenshotForUpload(file, DETAILED_MAP_PASSES, MAX_MAP_UPLOAD_BYTES);
 }
@@ -52,7 +55,7 @@ export async function shrinkScreenshotForUpload(file: Blob, passes = SCREENSHOT_
   try {
     let smallest: Blob | null = null;
     for (const pass of passes) {
-      const encoded = await encodeOpaqueCanvas(drawFitted(bitmap, pass.edge), pass.quality);
+      const encoded = await encodeOpaqueCanvas(drawFitted(bitmap, pass.edge, pass.pixels), pass.quality);
       if (encoded.size <= maxBytes) return encoded;
       smallest = encoded;
     }
@@ -62,11 +65,11 @@ export async function shrinkScreenshotForUpload(file: Blob, passes = SCREENSHOT_
   }
 }
 
-function drawFitted(bitmap: ImageBitmap, maxEdge: number): HTMLCanvasElement {
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+function drawFitted(bitmap: ImageBitmap, maxEdge?: number, maxPixels?: number): HTMLCanvasElement {
+  const size = findFittedSize(bitmap.width, bitmap.height, { maxEdge, maxPixels });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = size.width;
+  canvas.height = size.height;
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return canvas;
 }

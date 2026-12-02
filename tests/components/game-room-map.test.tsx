@@ -618,7 +618,10 @@ describe("мапа кімнати", () => {
     openViewTool();
     fireEvent.click(within(screen.getByRole("group", { name: "Імена істот" })).getByRole("button", { name: "2 рядки" }));
     expect(mocks.setCreatureNameModeAction).toHaveBeenCalledWith(9, "wrap");
+    expect(within(map).queryByText("Дракон")).toBeNull();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Підписи істот на мапі" })).getByRole("radio", { name: "Усі" }));
     expect(within(map).getByText("Дракон").className).toContain("line-clamp-2");
+    useGameSessionStore.setState({ creatureLabels: "named" });
   });
 
   it("гравець бачить картку істоти без статблоку, а майстер — справжній статблок і що бачать гравці", () => {
@@ -1431,7 +1434,7 @@ describe("інструменти мапи на весь екран", () => {
     expect(mocks.editSceneWallsAction).toHaveBeenLastCalledWith(7, 1, { removedIds: [701], added: [] });
   });
 
-  it("стіна зберігається без «Готово»: при зміні інструмента, режиму й повторному дотику в останній кут", async () => {
+  it("стіна зберігається без «Готово»: при зміні інструмента, режиму й Enter; повторний дотик в останній кут її не завершує", async () => {
     const { dialog, viewport } = openFullscreen(gmView({ grid }));
     const openWalls = () => fireEvent.click(within(dialog).getByRole("button", { name: "Стіни" }));
     const corner = { x: 0.1, y: 0.2 };
@@ -1452,8 +1455,24 @@ describe("інструменти мапи на весь екран", () => {
     swipe(viewport, [[40, 40]]);
     swipe(viewport, [[120, 120]]);
     swipe(viewport, [[120, 120]]);
+    expect(mocks.editSceneWallsAction).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(window, { key: "Enter" });
     expect(mocks.editSceneWallsAction).toHaveBeenLastCalledWith(7, 1, wallTo({ x: 0.3, y: 0.6 }));
     expect(mocks.editSceneWallsAction).toHaveBeenCalledTimes(3);
+    await act(async () => {});
+  });
+
+  it("Delete прибирає вибрану в «Правці» стіну", async () => {
+    const wall = { id: 5, kind: "wall" as const, isOpen: false, lock: "none" as const, isCurtained: false, points: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.2 }] };
+    const { dialog, viewport } = openFullscreen(gmView({ grid, walls: [wall] }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Стіни" }));
+    fireEvent.click(within(within(dialog).getByRole("region", { name: "Стіни" })).getByRole("radio", { name: "Правка" }));
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(mocks.editSceneWallsAction).not.toHaveBeenCalled();
+    swipe(viewport, [[120, 40]]);
+    mocks.editSceneWallsAction.mockResolvedValueOnce({ ok: true, value: { ids: [] } });
+    fireEvent.keyDown(window, { key: "Delete" });
+    expect(mocks.editSceneWallsAction).toHaveBeenLastCalledWith(7, 1, { removedIds: [5], added: [] });
     await act(async () => {});
   });
 

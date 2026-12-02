@@ -110,9 +110,10 @@ export function collectSightSegments(lines: TokenPosition[][], aspect: number): 
 }
 
 /// Спершу до кінця наявної стіни — так кімнати замикаються без щілин; далі до пів клітинки, без сітки — як є.
+/// На дрібній сітці кінець чіпляє не далі за пів клітинки, щоб печеру можна було малювати дрібними кроками.
 export function snapWallPoint(point: TokenPosition, walls: WallLine[], frame: MapFrame | null, aspect: number): TokenPosition {
   const at = toViewPoint(point, aspect);
-  const reach = WALL_LIMITS.reach * MAP_VIEW_WIDTH;
+  const reach = Math.min(WALL_LIMITS.reach, frame ? 0.5 / frame.grid.columns : Infinity) * MAP_VIEW_WIDTH;
   const nearest = walls
     .flatMap((wall) => wall.points)
     .map((end) => ({ end, distance: Math.hypot(toViewPoint(end, aspect).x - at.x, toViewPoint(end, aspect).y - at.y) }))

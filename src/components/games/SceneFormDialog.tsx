@@ -59,7 +59,7 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
   useRevokedPreview(choice);
   const [isPickingFromLibrary, setIsPickingFromLibrary] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
-  const [isDetailed, setIsDetailed] = useState(false);
+  const [isDetailed, setIsDetailed] = useState(true);
   const [isShrinking, setIsShrinking] = useState(false);
 
   const shrinkMap = async (source: Blob, detailed: boolean) => {
@@ -212,7 +212,7 @@ function DetailToggle({ isOn, disabled, onChange }: { isOn: boolean; disabled: b
       <Checkbox id="scene-map-detailed" checked={isOn} disabled={disabled} onCheckedChange={(value) => onChange(value === true)} className="mt-0.5 h-5 w-5" aria-describedby="scene-map-detailed-hint" />
       <label htmlFor="scene-map-detailed" className="grid gap-0.5 text-sm text-slate-200">
         {disabled ? "Стискаю…" : "Менше стискати"}
-        <span id="scene-map-detailed-hint" className="text-slate-400">До 4096 px — чіткі клітинки навіть на великих мапах. Файл важчий, тож гравцям вантажиться довше.</span>
+        <span id="scene-map-detailed-hint" className="text-slate-400">Чіткі клітинки навіть на мапах понад 100 клітинок. Файл важчий, тож гравцям вантажиться довше.</span>
       </label>
     </div>
   );

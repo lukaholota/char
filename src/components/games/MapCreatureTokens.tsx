@@ -18,7 +18,7 @@ import type { HitPointChange } from "@/rules/creature-hit-points";
 import type { FloorId } from "@/rules/game-floors";
 import { shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { findTokenArrowStep } from "@/rules/game-grid";
-import { CREATURE_SIZE_CELLS, CREATURE_TOKEN_SIZE_SCALES, buildCreatureInitials, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
+import { CREATURE_SIZE_CELLS, CREATURE_TOKEN_SIZE_SCALES, buildCreatureInitials, isCreatureLabelShown, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { CreatureTray } from "./CreatureTray";
 import { SpotlightAura, findSpotlightRingClass, useIsCreatureTurn } from "./combat-turn";
@@ -35,6 +35,7 @@ import { useCreatureLooks } from "./use-creature-looks";
 import { useTokenDrag, type TokenGhost } from "./use-token-drag";
 import { TokenName } from "./TokenName";
 import { TOKEN_SIZE_PX } from "./use-token-scale";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findBoardTokenSize, findGhostTokenSize, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
 import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scaleGhostSize, scaleTokenSize, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
 
@@ -56,6 +57,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
   const canCommand = (creature: MapCreatureView) => canEdit || (!view.isArchived && creature.controllerHeroId !== null);
   const moves = useCreatureMoves(view);
   const looks = useCreatureLooks(view);
+  const creatureLabels = useGameSessionStore((state) => state.creatureLabels);
   const changeConditions = useTokenConditionChanges(view.id, view.viewedSceneId);
   const targetId = useRollTargetCreatureId(view.id);
   const myHeroName = view.members.find((member) => member.userId === view.myUserId && member.persId !== null)?.persName ?? null;
@@ -249,7 +251,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
         <MapTokenSlot key={creature.id} position={position} size={size} isGroupFollower={isGrouped && ghost?.id !== creature.id} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
-          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) ? looks.nameMode : null, { screenPx: scaleGhostSize(findGhostTokenSize(layout, findCells(creature), sizeScale), transform), labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
+          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx: scaleGhostSize(findGhostTokenSize(layout, findCells(creature), sizeScale), transform), labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
     }),

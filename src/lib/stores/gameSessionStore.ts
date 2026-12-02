@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type { CreatureLabelChoice } from "@/rules/game-map-creatures";
 import type { GameRollVisibility, RollMood } from "@/rules/game-roll";
 import type { CampaignHouseRules } from "@/rules/house-rules";
 
@@ -10,7 +11,7 @@ export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "is
 export type ObjectScatter = { isOn: boolean; sizeSpread: number };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
 
-type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter">;
+type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter" | "creatureLabels">;
 
 type GameSessionState = {
   active: ActiveGameSession | null;
@@ -35,6 +36,7 @@ type GameSessionState = {
   /// Слабкий компʼютер: кидки без 3D, одразу числом.
   areDiceAnimated: boolean;
   rollMood: RollMood | null;
+  creatureLabels: CreatureLabelChoice;
   /// Звичайна вставка обʼєктів теж іде з розкидом; sizeSpread — на скільки розмір може відхилитися в обидва боки, частка.
   objectScatter: ObjectScatter;
   activate: (session: ActiveGameSession) => void;
@@ -76,6 +78,7 @@ export const useGameSessionStore = create<GameSessionState>()(
       portraitScale: 100,
       areDiceAnimated: true,
       rollMood: null,
+      creatureLabels: "named",
       objectScatter: { isOn: false, sizeSpread: SCATTER_SPREAD_RANGE.initial },
       activate: (session) => set({ active: session }),
       rename: (sessionId, name) => set((state) => (state.active?.id === sessionId && state.active.name !== name ? { active: { id: sessionId, name } } : state)),
@@ -105,7 +108,7 @@ export const useGameSessionStore = create<GameSessionState>()(
     {
       name: GAME_SESSION_STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter }),
+      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels }),
       version: 1,
       migrate: moveRollSwitchesIntoChoices,
       onRehydrateStorage: (initial) => () => initial.markHydrated(),

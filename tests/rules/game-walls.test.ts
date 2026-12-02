@@ -150,6 +150,13 @@ describe("snapWallPoint", () => {
     expect(snapWallPoint(at(0.32, 0.47), [], frame, 1)).toEqual(at(0.3, 0.45));
     expect(snapWallPoint(at(0.32, 0.47), [], null, 1)).toEqual(at(0.32, 0.47));
   });
+
+  it("on a fine grid reaches a wall end only within half a cell", () => {
+    const fineFrame: MapFrame = { ...frame, grid: { ...frame.grid, columns: 115 } };
+    const ends = [wall(1, [0.5, 0.5], [0.9, 0.5])];
+    expect(snapWallPoint(at(0.51, 0.5), ends, fineFrame, 1)).not.toEqual(at(0.5, 0.5));
+    expect(snapWallPoint(at(0.502, 0.5), ends, fineFrame, 1)).toEqual(at(0.5, 0.5));
+  });
 });
 
 describe("findWallIdsNearPoint", () => {

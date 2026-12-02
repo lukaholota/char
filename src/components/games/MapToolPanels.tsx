@@ -5,7 +5,7 @@ import { Scan } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FogChange, SceneFog } from "@/rules/game-fog";
 import { findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
-import type { TokenNameMode } from "@/rules/game-map-creatures";
+import type { CreatureLabelChoice, TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, RollSwitchRows, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { useCampaignRollPreferences } from "@/lib/components/dice/useRollPreferences";
@@ -219,6 +219,7 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
     <ToolPanel title="Вигляд" onClose={onClose}>
       {hasGrid ? <Hint>Токени займають клітинки сітки й ростуть разом із мапою.</Hint> : <TokenScaleSlider scale={tokenScale} onChange={onTokenScaleChange} />}
       <TokenNameModePicker label="Імена героїв" mode={heroNames.mode} onChange={heroNames.onChange} />
+      <CreatureLabelsPicker />
       {creatureNames ? <TokenNameModePicker label="Імена істот" mode={creatureNames.mode} onChange={creatureNames.onChange} /> : null}
       <SwitchRow label="Портрети героїв поза боєм" isChecked={partyPortraits.isOn} onChange={partyPortraits.onChange} />
       <SwitchRow label="Кольорова обвідка прозорих токенів" isChecked={cutoutOutline.isOn} onChange={cutoutOutline.onChange} />
@@ -227,6 +228,22 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
       {weather ? <SwitchRow label="Показувати погоду в мене" isChecked={weather.isOn} onChange={weather.onChange} /> : null}
       <Hint>Щоб показати всім точку на мапі, утримуйте на ній палець або кнопку миші.</Hint>
     </ToolPanel>
+  );
+}
+
+const CREATURE_LABEL_OPTIONS: Array<{ value: CreatureLabelChoice; label: string }> = [
+  { value: "all", label: "Усі" },
+  { value: "named", label: "Лише НІПи" },
+  { value: "none", label: "Жодних" },
+];
+
+function CreatureLabelsPicker() {
+  const creatureLabels = useGameSessionStore((state) => state.creatureLabels);
+  return (
+    <div className="grid gap-1 text-sm text-slate-400">
+      <span>Підписи істот на мапі</span>
+      <Segmented label="Підписи істот на мапі" value={creatureLabels} options={CREATURE_LABEL_OPTIONS} onChange={(value) => useGameSessionStore.getState().setViewPreferences({ creatureLabels: value })} />
+    </div>
   );
 }
 

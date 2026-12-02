@@ -4,6 +4,7 @@ import {
   buildMapCreatureViews,
   findFreeCreatureNumbers,
   findStatblockTokenSize,
+  isCreatureLabelShown,
   parseCreatureTokenSize,
   parseNewMapCreatures,
   parseTokenNameMode,
@@ -66,6 +67,15 @@ describe("істоти на мапі кімнати", () => {
     expect(playerHidden).toMatchObject({ label: "Невідома істота 1", playerLabel: "Невідома істота 1", isNameHidden: false, customName: null });
     expect(gmShown).toMatchObject({ label: "Корчмар 2", playerLabel: "Корчмар 2", isNameHidden: false });
     expect(playerShown.label).toBe("Корчмар 2");
+  });
+
+  it("НІП — істота з власним іменем; гравцям приховане імʼя НІПом не рахується, і підписи показуються за вибором", () => {
+    const rows = [row({ id: 1, customName: "Корчмар", isNameHidden: true, tokenX: 0.5, tokenY: 0.5 }), row({ id: 2, number: 2, tokenX: 0.4, tokenY: 0.4 })];
+    const [gmNpc, gmBeast] = buildMapCreatureViews(rows, findEntry, true);
+    const [playerNpc, playerBeast] = buildMapCreatureViews(rows, findEntry, false);
+    expect([gmNpc.isNamed, gmBeast.isNamed, playerNpc.isNamed, playerBeast.isNamed]).toEqual([true, false, false, false]);
+    expect([isCreatureLabelShown(gmNpc, "named"), isCreatureLabelShown(gmBeast, "named")]).toEqual([true, false]);
+    expect([isCreatureLabelShown(gmBeast, "all"), isCreatureLabelShown(gmNpc, "none")]).toEqual([true, false]);
   });
 
   it("невидиму істоту бачить лише майстер", () => {

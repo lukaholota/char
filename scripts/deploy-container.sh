@@ -89,7 +89,10 @@ start_container() {
   chmod 777 "$IMAGE_CACHE_DIR"
   # --shm-size=1g: Chromium рендерить PDF у /dev/shm, а в Docker це 64 MB за замовчуванням.
   # PORT усередині контейнера лишається 3000 — назовні відрізняється лише публікація.
+  # journald, а не json-file: логи json-file зникають разом із контейнером на кожному деплої,
+  # а журнал хоста переживає обидва слоти — `journalctl -t char`.
   docker run -d --name "$name" --restart unless-stopped \
+    --log-driver journald --log-opt tag=char \
     --env-file "$ENV_FILE" --shm-size=1g \
     -v "$IMAGE_CACHE_DIR:/app/.next/cache/images" \
     -p "127.0.0.1:$port:3000" "$image" >/dev/null

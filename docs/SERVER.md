@@ -105,6 +105,10 @@ ghcr.io/lukaholota/char:<sha коміта>   образ, зібраний у Git
 Запускається `node server.js` (не bun), `--restart unless-stopped`, `--shm-size=1g`. Останнє не
 косметика: Chromium рендерить PDF у `/dev/shm`, а в Docker це 64 MB за замовчуванням.
 
+Логи контейнера йдуть у journald хоста (`--log-driver journald --log-opt tag=char`, з 2026-12-02) і
+переживають деплой: `journalctl -t char --since "2 days ago"` під luka (група `adm`, без sudo).
+`docker logs char-<порт>` теж працює, але бачить лише живий контейнер.
+
 ### Змінні оточення
 
 `/home/luka/char.env`, читається як `--env-file`. **Значення без лапок** — на відміну від

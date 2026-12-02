@@ -13,6 +13,10 @@ export type MapCreatureRuleset = (typeof MAP_CREATURE_RULESETS)[number];
 export const TOKEN_NAME_MODES = ["short", "wrap", "full"] as const;
 export type TokenNameMode = (typeof TOKEN_NAME_MODES)[number];
 
+/// Чиї підписи видно на мапі: named — лише істоти з власним іменем (НІПи), решту впізнають за картинкою й номером.
+export const CREATURE_LABEL_CHOICES = ["all", "named", "none"] as const;
+export type CreatureLabelChoice = (typeof CREATURE_LABEL_CHOICES)[number];
+
 export const CREATURE_TOKEN_SIZES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
 export type CreatureTokenSize = (typeof CREATURE_TOKEN_SIZES)[number];
 
@@ -68,6 +72,7 @@ export type MapCreatureView = {
   label: string;
   playerLabel: string;
   isNameHidden: boolean;
+  isNamed: boolean;
   statblockName: string | null;
   customName: string | null;
   badge: number | null;
@@ -169,6 +174,7 @@ export function buildMapCreatureViews(
         label: isGm ? numbered(name) : playerLabel,
         playerLabel,
         isNameHidden: isGm && isNameHidden,
+        isNamed: row.customName !== null && (isGm || !isNameHidden),
         statblockName: isGm && row.customName ? statblockName : null,
         customName: isGm ? row.customName : null,
         badge: hasCopies ? row.number : null,
@@ -188,6 +194,10 @@ export function buildMapCreatureViews(
         controllerHeroId: canSeeStatblock ? row.controllerMemberId ?? null : null,
       };
     });
+}
+
+export function isCreatureLabelShown(creature: Pick<MapCreatureView, "isNamed">, choice: CreatureLabelChoice): boolean {
+  return choice === "all" || (choice === "named" && creature.isNamed);
 }
 
 export function buildCreatureInitials(label: string): string {

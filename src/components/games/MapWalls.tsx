@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import { Button } from "@/components/ui/button";
 import { buildStrokePath } from "@/rules/map-strokes";
 import { DOOR_LOCKS } from "@/rules/game-walls";
@@ -19,13 +20,15 @@ const MODES: Array<{ value: WallMode; label: string }> = [
   { value: "edit", label: "Правка" },
 ];
 const HINTS: Record<WallMode, string> = {
-  wall: "Протягніть — і стіна готова. Або ставте кути по черзі; перший кут замикає кімнату, «Завершити стіну» — лишає її відкритою.",
+  wall: "Протягніть — і стіна готова. Або ставте кути по черзі; перший кут замикає кімнату, Enter чи «Завершити стіну» — лишає її відкритою.",
   room: "Протягніть рамку — це чотири стіни кімнати.",
   door: "Протягніть від одного кінця дверей до іншого або торкніться обох кінців. На стіні двері вріжуться між її частинами.",
   window: "Як двері: протягніть по стіні чи торкніться обох кінців. Крізь вікно видно, але не пройти; штора закриває огляд.",
-  edit: "Торкніться стіни, дверей чи вікна, щоб вибрати; тягніть кути, щоб посунути.",
+  edit: "Торкніться стіни, дверей чи вікна, щоб вибрати; тягніть кути, щоб посунути. Delete прибирає вибране.",
 };
 const LOCK_OPTIONS = DOOR_LOCKS.map((value) => ({ value, label: DOOR_LOCK_LABELS[value] }));
+const NO_KEYS: string[] = [];
+const ENTER_KEYS = ["Enter"];
 const LOCK_HINTS = { none: null, locked: "Гравці не відчинять, доки ви не зробите двері звичайними.", secret: "Гравці бачать тут стіну, доки ви не зробите двері звичайними." } as const;
 
 export function MapWallsLayer({ walls, aspect }: { walls: MapWalls; aspect: number }) {
@@ -60,9 +63,12 @@ export function MapWallsLayer({ walls, aspect }: { walls: MapWalls; aspect: numb
 
 export function WallsPanel({ walls, history, onClose }: { walls: MapWalls; history: MapHistory; onClose: () => void }) {
   const chosen = walls.chosen;
+  const isDrafting = walls.mode === "wall" && walls.draft.length > 0;
+  useMapKey(chosen ? DELETE_KEYS : NO_KEYS, walls.removeChosen);
+  useMapKey(isDrafting ? ENTER_KEYS : NO_KEYS, walls.finishWall);
   return (
     <ToolPanel title="Стіни" onClose={onClose} aside={<HistoryButtons history={history} />}>
-      {walls.mode === "wall" && walls.draft.length ? (
+      {isDrafting ? (
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" onClick={walls.finishWall} disabled={walls.draft.length < 2} className="h-11">Завершити стіну</Button>
           <Button type="button" variant="outline" onClick={walls.dropDraft} className="h-11">Скасувати</Button>
@@ -78,7 +84,7 @@ export function WallsPanel({ walls, history, onClose }: { walls: MapWalls; histo
           {LOCK_HINTS[walls.doorLock] ? <p className="text-sm leading-snug text-slate-400">{LOCK_HINTS[walls.doorLock]}</p> : null}
         </>
       ) : null}
-      {walls.hasGrid && (walls.mode === "wall" || walls.mode === "room" || walls.mode === "edit") ? <SwitchRow label="Без привʼязки до сітки" isChecked={walls.isSnapOff} onChange={walls.setIsSnapOff} /> : null}
+      {walls.mode === "wall" || walls.mode === "room" || walls.mode === "edit" ? <SwitchRow label={walls.hasGrid ? "Без привʼязки до сітки й стін" : "Без привʼязки до стін"} isChecked={walls.isSnapOff} onChange={walls.setIsSnapOff} /> : null}
       {walls.mode === "edit" ? (
         <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
           {chosen?.kind === "door" ? <div className="col-span-2"><Segmented label="Які двері" value={chosen.lock} options={LOCK_OPTIONS} onChange={(lock) => walls.changeOpening(chosen, { lock })} /></div> : null}
