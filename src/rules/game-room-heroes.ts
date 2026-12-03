@@ -16,3 +16,20 @@ export function findShownHeroPersId(requestedPersId: string | null, sheetPersIds
   const persId = Number(requestedPersId);
   return sheetPersIds.includes(persId) ? persId : (sheetPersIds[0] ?? null);
 }
+
+/// Герой без партії грає в усіх.
+export function isInActiveParty(partyId: number | null, activePartyId: number | null): boolean {
+  return partyId === null || partyId === activePartyId;
+}
+
+type PartyMember = { userId: number; role: string; heroSlot: number; partyId: number | null; persId: number | null; pers: unknown };
+
+/// Нульовий слот — це ще й сама людина: майстер, глядач і той, чий інший герой зараз грає, лишаються на екрані без прихованого героя.
+export function selectPartyMembers<Member extends PartyMember>(members: readonly Member[], activePartyId: number | null, viewerUserId: number): Member[] {
+  const isPlaying = (member: Member) => isInActiveParty(member.partyId, activePartyId);
+  const shownUserIds = new Set(members.flatMap((member) => (isPlaying(member) || member.role === "GM" || member.userId === viewerUserId ? [member.userId] : [])));
+  return members.flatMap((member) => {
+    if (isPlaying(member)) return [member];
+    return member.heroSlot === 0 && shownUserIds.has(member.userId) ? [{ ...member, persId: null, pers: null }] : [];
+  });
+}

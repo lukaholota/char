@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Library, Trash2, X } from "lucide-react";
+import { Copy, ImagePlus, Library, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { createGameSceneAction, deleteGameSceneAction, renameGameSceneAction, replaceGameSceneMapAction } from "@/lib/actions/game-sessions";
+import { copySceneToCampaignAction, createGameSceneAction, deleteGameSceneAction, renameGameSceneAction, replaceGameSceneMapAction } from "@/lib/actions/game-sessions";
 import { shrinkDetailedMapForUpload, shrinkScreenshotForUpload } from "@/lib/components/portrait/resize-image";
 import { ACCEPTED_IMAGE_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES, MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import { buildMediaImageUrl } from "@/lib/media-url";
@@ -18,6 +18,7 @@ import { LIGHT_LIMITS } from "@/rules/game-lighting";
 import { GAME_SCENE_LIMITS, findAutoSceneName, type GameSceneListItem } from "@/rules/game-scenes";
 import { countWallSegments, WALL_LIMITS } from "@/rules/game-walls";
 import { parseUvttScene, UVTT_FILE_EXTENSIONS, UVTT_FILE_PATTERN, type SceneLayout, type UvttFailure } from "@/rules/uvtt-import";
+import { CampaignScenePicker } from "./CampaignScenePicker";
 import { MapLibraryPicker, MapQuickPicks, useMapLibrary, type LibraryState } from "./MapLibraryPicker";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,7 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
   const [choice, setChoice] = useState<MapChoice | null>(null);
   useRevokedPreview(choice);
   const [isPickingFromLibrary, setIsPickingFromLibrary] = useState(false);
+  const [isPickingFromCampaign, setIsPickingFromCampaign] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isDetailed, setIsDetailed] = useState(true);
   const [isShrinking, setIsShrinking] = useState(false);
@@ -141,9 +143,19 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
     });
   };
 
+  const copyFromCampaign = (sourceSceneId: number) =>
+    run(async () => {
+      const result = await copySceneToCampaignAction(sessionId, sourceSceneId);
+      if (result.ok) captureGameEvent("game_scene_created", { source: "campaign" });
+      return result;
+    });
+
   const chosenSlug = choice?.kind === "library" ? choice.map.slug : null;
   if (isPickingFromLibrary) {
     return <MapLibraryPicker library={library} chosenSlug={chosenSlug} onBack={() => setIsPickingFromLibrary(false)} onPick={pickLibraryMap} />;
+  }
+  if (isPickingFromCampaign) {
+    return <CampaignScenePicker sessionId={sessionId} isBusy={isBusy} onBack={() => setIsPickingFromCampaign(false)} onPick={(sceneId) => void copyFromCampaign(sceneId)} />;
   }
   return (
     <form onSubmit={(event) => { event.preventDefault(); save(); }} className="space-y-4">
@@ -163,6 +175,12 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
             <Library className="h-4 w-4" aria-hidden />
             Усі мапи
           </Button>
+          {scene ? null : (
+            <Button type="button" variant="outline" onClick={() => setIsPickingFromCampaign(true)} className="col-span-2 h-12 gap-2 text-base">
+              <Copy className="h-4 w-4" aria-hidden />
+              Сцена з іншої кампанії
+            </Button>
+          )}
         </div>
         <input ref={fileInputRef} type="file" accept={scene ? ACCEPTED_IMAGE_MIME_TYPES : `${ACCEPTED_IMAGE_MIME_TYPES},${UVTT_FILE_EXTENSIONS}`} className="hidden" aria-label="Картинка мапи" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseFile(file); }} />
         {choice ? (

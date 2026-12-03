@@ -18,6 +18,7 @@ import { buildSceneLightViews, parseDarkvisionLook, parseSceneLighting, type Dar
 import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
 import { findItemDarkvisionRange, findMagicItemEffects } from "@/rules/magic-item-effects";
 import { isMagicItemActive } from "@/lib/logic/magic-item-activation";
+import { isInActiveParty, selectPartyMembers } from "@/rules/game-room-heroes";
 import { buildSceneListItems, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { LiveTokenDrag } from "@/rules/live-token-drag";
@@ -29,13 +30,13 @@ import { loadRoomCreatures, type RoomCreatureLookup } from "@/server/db/room-cre
 import { CAMPAIGN_FEATURE_SELECT, CAMPAIGN_SKILL_SELECT, syncCampaignCopies, type CampaignFeatureView, type CampaignSkillView } from "@/server/db/campaign-custom-content";
 export type { CampaignFeatureView, CampaignSkillView };
 
-export const GAME_SESSION_LIMITS = { members: 12, heroesPerMember: 6, activeOwnedSessions: 30, name: 80 } as const;
+export const GAME_SESSION_LIMITS = { members: 12, heroesPerMember: 6, activeOwnedSessions: 30, name: 80, parties: 6 } as const;
 const ONLINE_WINDOW_MS = 60_000;
 export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: true, shape: true, isFilled: true, fillOpacity: true, points: true, text: true, font: true, textEffect: true } as const;
 export const GAME_SESSION_SIGNAL_CHANNEL = "game_session";
 
 export type GameSessionRole = "GM" | "PLAYER";
-export type GameSessionFailure = "not_found" | "forbidden" | "archived" | "full" | "too_many" | "bad_name" | "bad_pers" | "bad_image" | "no_map" | "bad_creature" | "creature_limit" | "creature_gone" | "no_hit_points" | "combat_active" | "no_combat" | "no_combatants" | "combatant_gone" | "turn_moved" | "bad_scene" | "bad_scene_name" | "scene_limit" | "scene_in_combat" | "scene_active" | "scene_changed" | "bad_target" | "already_undone" | "already_cancelled" | "already_confirmed" | "bad_damage" | "bad_grid" | "bad_fog" | "fog_limit" | "bad_area" | "area_limit" | "area_gone" | "bad_drawing" | "drawing_limit" | "drawing_gone" | "token_image_gone" | "hero_limit" | "bad_object" | "object_limit" | "object_gone" | "bad_wall" | "wall_limit" | "wall_gone" | "door_locked" | "bad_light" | "light_limit" | "light_gone" | "bad_atmosphere" | "bad_ambience" | "bad_floor" | "floor_limit" | "sound_gone";
+export type GameSessionFailure = "not_found" | "forbidden" | "archived" | "full" | "too_many" | "bad_name" | "bad_pers" | "bad_image" | "copy_failed" | "bad_party" | "party_limit" | "no_map" | "bad_creature" | "creature_limit" | "creature_gone" | "no_hit_points" | "combat_active" | "no_combat" | "no_combatants" | "combatant_gone" | "turn_moved" | "bad_scene" | "bad_scene_name" | "scene_limit" | "scene_in_combat" | "scene_active" | "scene_changed" | "bad_target" | "already_undone" | "already_cancelled" | "already_confirmed" | "bad_damage" | "bad_grid" | "bad_fog" | "fog_limit" | "bad_area" | "area_limit" | "area_gone" | "bad_drawing" | "drawing_limit" | "drawing_gone" | "token_image_gone" | "hero_limit" | "bad_object" | "object_limit" | "object_gone" | "bad_wall" | "wall_limit" | "wall_gone" | "door_locked" | "bad_light" | "light_limit" | "light_gone" | "bad_atmosphere" | "bad_ambience" | "bad_floor" | "floor_limit" | "sound_gone";
 export type GameSessionResult<T> = { ok: true; value: T } | { ok: false; error: GameSessionFailure };
 
 export type GameSessionMemberView = {
@@ -59,6 +60,9 @@ export type GameSessionMemberView = {
   beastForm: { name: string; imageUrl: string | null } | null;
 };
 
+export type GamePartyView = { id: number; name: string; isActive: boolean };
+export type PartyHeroView = { heroId: number; name: string; playerName: string; partyId: number | null };
+
 export type GameSessionView = {
   id: number;
   name: string;
@@ -72,7 +76,11 @@ export type GameSessionView = {
   viewedSceneId: number | null;
   activeSceneId: number | null;
   scenes: GameSceneListItem[];
+  /// Лише ті, хто грає в активній партії.
   members: GameSessionMemberView[];
+  /// Партії й розподіл героїв між ними бачить лише майстер.
+  parties: GamePartyView[];
+  partyHeroes: PartyHeroView[];
   creatures: MapCreatureView[];
   creatureNameMode: TokenNameMode;
   darkvisionLook: DarkvisionLook;
@@ -101,6 +109,9 @@ export type GameSessionListItem = { id: number; name: string; isArchived: boolea
 
 export type GameSessionSignal = "roll" | "members" | "session";
 
+/// Рядки учасників, які грають зараз: без партії або в активній.
+export const IN_ACTIVE_PARTY = { OR: [{ partyId: null }, { party: { activeIn: { some: {} } } }] } satisfies Prisma.GameSessionMemberWhereInput;
+
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 const succeed = <T,>(value: T) => ({ ok: true as const, value });
 
@@ -116,7 +127,7 @@ function generateInviteToken(): string {
   return randomBytes(24).toString("base64url");
 }
 
-function normalizeSessionName(name: unknown): string | null {
+export function normalizeSessionName(name: unknown): string | null {
   if (typeof name !== "string") return null;
   const trimmed = name.replace(/\s+/g, " ").trim();
   return trimmed && trimmed.length <= GAME_SESSION_LIMITS.name ? trimmed : null;
@@ -189,7 +200,8 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
   const [session, heroTokens, sceneTools] = await Promise.all([findSessionWithMembers(sessionId, viewerUserId), findSceneHeroTokens(sessionId, viewerUserId), findVisibleSceneTools(sessionId, viewerUserId)]);
   const me = session?.members.find((member) => member.userId === viewerUserId && member.heroSlot === 0);
   if (!session || !me) return null;
-  const myPersIds = session.members.flatMap((member) => (member.userId === viewerUserId && member.persId !== null ? [member.persId] : []));
+  const members = selectPartyMembers(session.members, session.activePartyId, viewerUserId);
+  const myPersIds = members.flatMap((member) => (member.userId === viewerUserId && member.persId !== null ? [member.persId] : []));
   const myHeroIds = session.members.flatMap((member) => (member.userId === viewerUserId ? [member.id] : []));
   const beastForms = session.members.flatMap((member) => member.pers?.wildshapes ?? []);
   const findCreature = await loadRoomCreatures([...session.mapCreatures, ...beastForms]);
@@ -217,7 +229,9 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     viewedSceneId,
     activeSceneId: isGm ? session.activeSceneId : null,
     scenes: isGm ? buildSceneListItems(session.scenes, session.activeSceneId) : [],
-    members: session.members.map((member) => ({
+    parties: isGm ? session.parties.map((party) => ({ ...party, isActive: party.id === session.activePartyId })) : [],
+    partyHeroes: isGm && session.parties.length > 0 ? buildPartyHeroes(session.members) : [],
+    members: members.map((member) => ({
       heroId: member.id,
       heroSlot: member.heroSlot,
       userId: member.userId,
@@ -245,7 +259,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     combat: buildCombatView({
       state: { round: session.combatRound, turn: session.combatTurn, currentCombatantId: session.combatCurrentCombatantId },
       rows: session.combatants,
-      heroesByPersId: buildCombatHeroes(session.members),
+      heroesByPersId: buildCombatHeroes(members),
       creatures: combatCreatures,
     }),
     grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity }) : null,
@@ -263,7 +277,19 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
   };
 }
 
-function buildCombatHeroes(members: NonNullable<Awaited<ReturnType<typeof findSessionWithMembers>>>["members"]): Map<number, CombatHeroView> {
+type SessionMembers = NonNullable<Awaited<ReturnType<typeof findSessionWithMembers>>>["members"];
+
+/// Гравець без жодного героя теж у списку: його місце в партії майстер призначає наперед.
+function buildPartyHeroes(members: SessionMembers): PartyHeroView[] {
+  const usersWithHeroes = new Set(members.flatMap((member) => (member.persId === null ? [] : [member.userId])));
+  return members.flatMap((member) => {
+    if (member.persId === null && (member.role === "GM" || usersWithHeroes.has(member.userId))) return [];
+    const playerName = buildMemberName(member.user);
+    return [{ heroId: member.id, name: member.pers?.name ?? playerName, playerName, partyId: member.partyId }];
+  });
+}
+
+function buildCombatHeroes(members: SessionMembers): Map<number, CombatHeroView> {
   const heroes = new Map<number, CombatHeroView>();
   for (const member of members) {
     if (member.persId === null) continue;
@@ -287,6 +313,8 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       archivedAt: true,
       inviteToken: true,
       activeSceneId: true,
+      activePartyId: true,
+      parties: { orderBy: { id: "asc" }, select: { id: true, name: true } },
       creatureNameMode: true,
       darkvisionLook: true,
       houseRules: true,
@@ -306,6 +334,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
           userId: true,
           role: true,
           persId: true,
+          partyId: true,
           lastSeenAt: true,
           openSceneId: true,
           conditions: true,
@@ -465,7 +494,7 @@ export async function findInvite(token: string, viewerUserId: number | null) {
   if (!isPlausibleToken(token)) return null;
   const session = await prisma.gameSession.findUnique({
     where: { inviteToken: token },
-    select: { id: true, name: true, archivedAt: true, _count: { select: { members: { where: { heroSlot: 0 } } } } },
+    select: { id: true, name: true, archivedAt: true, _count: { select: { members: { where: { heroSlot: 0, ...IN_ACTIVE_PARTY } } } } },
   });
   if (!session) return null;
   const isMember = viewerUserId !== null && (await findMembership(session.id, viewerUserId)) !== null;
@@ -479,16 +508,16 @@ function isPlausibleToken(token: string): boolean {
 export async function joinGameSessionByToken(token: string, userId: number): Promise<GameSessionResult<{ sessionId: number }>> {
   if (!isPlausibleToken(token)) return fail("not_found");
   const joined = await prisma.$transaction(async (tx) => {
-    const [session] = await tx.$queryRaw<{ game_session_id: number; archived_at: Date | null }[]>`
-      SELECT game_session_id, archived_at FROM game_session WHERE invite_token = ${token} FOR UPDATE`;
+    const [session] = await tx.$queryRaw<{ game_session_id: number; archived_at: Date | null; active_party_id: number | null }[]>`
+      SELECT game_session_id, archived_at, active_party_id FROM game_session WHERE invite_token = ${token} FOR UPDATE`;
     if (!session) return fail("not_found");
     const sessionId = session.game_session_id;
     const existing = await tx.gameSessionMember.findUnique({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, select: { id: true } });
     if (existing) return succeed({ sessionId, isNew: false });
     if (session.archived_at) return fail("archived");
-    const memberCount = await tx.gameSessionMember.count({ where: { gameSessionId: sessionId, heroSlot: 0 } });
+    const memberCount = await tx.gameSessionMember.count({ where: { gameSessionId: sessionId, heroSlot: 0, ...IN_ACTIVE_PARTY } });
     if (memberCount >= GAME_SESSION_LIMITS.members) return fail("full");
-    await tx.gameSessionMember.create({ data: { gameSessionId: sessionId, userId, role: "PLAYER" } });
+    await tx.gameSessionMember.create({ data: { gameSessionId: sessionId, userId, role: "PLAYER", partyId: session.active_party_id } });
     return succeed({ sessionId, isNew: true });
   });
   if (!joined.ok) return joined;
@@ -519,10 +548,14 @@ export async function bindMemberPers(sessionId: number, userId: number, persId: 
   const membership = await findMembership(sessionId, userId);
   if (!membership) return fail("not_found");
   if (persId !== null && !(await isBindablePers(persId, userId))) return fail("bad_pers");
-  await prisma.$transaction([
-    ...(persId === null ? [prisma.gameSessionMember.deleteMany({ where: { gameSessionId: sessionId, userId, heroSlot: { gt: 0 } } })] : []),
-    prisma.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { persId } }),
-  ]);
+  if (persId === null) {
+    await prisma.$transaction([
+      prisma.gameSessionMember.deleteMany({ where: { gameSessionId: sessionId, userId, heroSlot: { gt: 0 }, ...IN_ACTIVE_PARTY } }),
+      prisma.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, userId, heroSlot: 0, ...IN_ACTIVE_PARTY }, data: { persId } }),
+    ]);
+  } else {
+    await prisma.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { persId } });
+  }
   await announceHeroesChanged(sessionId);
   return succeed(null);
 }
@@ -532,24 +565,30 @@ async function announceHeroesChanged(sessionId: number) {
   await signalGameSession(sessionId, "members");
 }
 
-type HeroRow = { id: number; userId: number; heroSlot: number; persId: number | null };
+type HeroRow = { id: number; userId: number; heroSlot: number; persId: number | null; partyId: number | null };
 
-/// Обраний герой знімається, новий займає вільний слот; той самий лист двічі в одній кімнаті бути не може.
+/// Герой іншої партії, обраний зараз, гратиме в усіх: у своїй він лишається. Обраний герой знімається, новий займає вільний слот; той самий лист двічі в одній кімнаті бути не може.
 export async function toggleRoomHero(sessionId: number, userId: number, persId: number): Promise<GameSessionResult<null>> {
   const [membership, isBindable] = await Promise.all([findMembership(sessionId, userId), isBindablePers(persId, userId)]);
   if (!membership) return fail("not_found");
   if (membership.gameSession.archivedAt) return fail("archived");
   const toggled = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
-    const rows = await tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, OR: [{ userId }, { persId }] }, select: { id: true, userId: true, heroSlot: true, persId: true } });
+    const [session] = await tx.$queryRaw<{ active_party_id: number | null }[]>`SELECT active_party_id FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
+    const activePartyId = session?.active_party_id ?? null;
+    const rows = await tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, OR: [{ userId }, { persId }] }, select: { id: true, userId: true, heroSlot: true, persId: true, partyId: true } });
     const mine = rows.filter((row) => row.userId === userId);
     const chosen = mine.find((row) => row.persId === persId);
-    if (chosen) return removeRoomHero(tx, chosen);
+    if (chosen) return isInActiveParty(chosen.partyId, activePartyId) ? removeRoomHero(tx, chosen) : shareHeroWithAllParties(tx, chosen);
     if (!isBindable || rows.some((row) => row.persId === persId)) return fail("bad_pers");
-    return addRoomHero(tx, mine, persId, membership.role);
+    return addRoomHero(tx, mine, { persId, role: membership.role, partyId: activePartyId });
   });
   if (toggled.ok) await announceHeroesChanged(sessionId);
   return toggled;
+}
+
+async function shareHeroWithAllParties(tx: Prisma.TransactionClient, hero: HeroRow) {
+  await tx.gameSessionMember.update({ where: { id: hero.id }, data: { partyId: null } });
+  return succeed(null);
 }
 
 async function removeRoomHero(tx: Prisma.TransactionClient, hero: HeroRow) {
@@ -562,17 +601,17 @@ async function removeRoomHero(tx: Prisma.TransactionClient, hero: HeroRow) {
   return succeed(null);
 }
 
-async function addRoomHero(tx: Prisma.TransactionClient, mine: HeroRow[], persId: number, role: string) {
+async function addRoomHero(tx: Prisma.TransactionClient, mine: HeroRow[], hero: { persId: number; role: string; partyId: number | null }) {
   const firstRow = mine.find((row) => row.heroSlot === 0 && row.persId === null);
   if (firstRow) {
-    await tx.gameSessionMember.update({ where: { id: firstRow.id }, data: { persId } });
+    await tx.gameSessionMember.update({ where: { id: firstRow.id }, data: { persId: hero.persId, partyId: hero.partyId } });
     return succeed(null);
   }
   const usedSlots = new Set(mine.map((row) => row.heroSlot));
   const heroSlot = Array.from({ length: GAME_SESSION_LIMITS.heroesPerMember }, (_, slot) => slot).find((slot) => !usedSlots.has(slot));
   if (heroSlot === undefined) return fail("hero_limit");
   const owner = await tx.gameSessionMember.findFirstOrThrow({ where: { id: mine[0].id }, select: { gameSessionId: true, userId: true, joinedAt: true } });
-  await tx.gameSessionMember.create({ data: { ...owner, role, persId, heroSlot, lastSeenAt: new Date() } });
+  await tx.gameSessionMember.create({ data: { ...owner, ...hero, heroSlot, lastSeenAt: new Date() } });
   return succeed(null);
 }
 

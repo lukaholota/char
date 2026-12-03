@@ -1,0 +1,157 @@
+import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { disconnectDatabase, resetUserData } from "../user-data";
+
+const stored = vi.hoisted(() => new Map<string, Uint8Array>());
+
+vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: <T>(fn: T) => fn }));
+vi.mock("@/server/media/media-store", () => ({
+  isMediaStoreConfigured: () => true,
+  putMediaObject: async (key: string, bytes: Uint8Array) => void stored.set(key, bytes),
+  deleteMediaObject: async (key: string) => void stored.delete(key),
+  copyMediaObject: async (fromKey: string, toKey: string) => {
+    const bytes = stored.get(fromKey);
+    if (!bytes) throw new Error(`немає ${fromKey}`);
+    stored.set(toKey, bytes);
+  },
+}));
+
+import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
+import { addMapCreatures } from "@/server/db/game-map-creatures";
+import { createGameScene, deleteGameScene } from "@/server/db/game-scenes";
+import { createGameSession, joinGameSessionByToken } from "@/server/db/game-sessions";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+beforeEach(async () => {
+  stored.clear();
+  await resetUserData();
+});
+afterAll(disconnectDatabase);
+
+async function createUser(label: string) {
+  return prisma.user.create({ data: { email: `${label}-${randomUUID()}@copy.test`, name: `${label} Тестовий` } });
+}
+
+async function createCampaign(gmId: number, name: string) {
+  const created = await createGameSession(gmId, name);
+  if (!created.ok) throw new Error(created.error);
+  return created.value.id;
+}
+
+/// Сцена, на якій є по одному рядку кожного виду вмісту.
+async function createFullScene(sessionId: number, gmId: number) {
+  const bytes = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#335522" } }).png().toBuffer();
+  const created = await createGameScene(sessionId, gmId, "Склеп", { kind: "upload", file: new Blob([new Uint8Array(bytes)], { type: "image/png" }) });
+  if (!created.ok) throw new Error(created.error);
+  const sceneId = created.value.id;
+  await prisma.gameScene.update({ where: { id: sceneId }, data: { lighting: "dark", gridColumns: 14, weather: "rain" } });
+  await prisma.gameSceneArea.create({ data: { sceneId, userId: gmId, shape: "circle", sizeFeet: 20, originX: 0.5, originY: 0.5 } });
+  await prisma.gameSceneDrawing.create({ data: { sceneId, userId: gmId, color: "red", width: "medium", points: [[0, 0], [1, 1]] } });
+  await prisma.gameSceneLight.create({ data: { sceneId, x: 0.2, y: 0.3, brightFeet: 20, dimFeet: 40 } });
+  await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2 } });
+  await prisma.gameSceneWall.create({ data: { sceneId, kind: "wall", points: [[0, 0], [1, 0]] } });
+  expect(await addMapCreatures(sessionId, gmId, { creatureKey: "goblin", ruleset: "RULES_2014", count: 1, customName: "Крук" })).toMatchObject({ ok: true });
+  return sceneId;
+}
+
+async function createFullCampaign() {
+  const gm = await createUser("gm");
+  const player = await createUser("player");
+  const sessionId = await createCampaign(gm.id, "Печера");
+  const { inviteToken } = await prisma.gameSession.findUniqueOrThrow({ where: { id: sessionId }, select: { inviteToken: true } });
+  await joinGameSessionByToken(inviteToken, player.id);
+  const sceneId = await createFullScene(sessionId, gm.id);
+  return { gm, player, sessionId, sceneId };
+}
+
+const OWN_FIELDS = new Set(["id", "createdAt", "sceneId", "sessionId", "gameSceneId", "gameSessionId", "mapImageKey"]);
+const dropOwnFields = (row: object) => Object.fromEntries(Object.entries(row).filter(([field]) => !OWN_FIELDS.has(field)));
+
+async function readSceneContent(sceneId: number) {
+  const { areas, drawings, lights, objects, walls, mapCreatures, ...scene } = await prisma.gameScene.findUniqueOrThrow({
+    where: { id: sceneId },
+    include: { areas: true, drawings: true, lights: true, objects: true, walls: true, mapCreatures: true },
+  });
+  const content = { areas, drawings, lights, objects, walls, mapCreatures };
+  return { scene: dropOwnFields(scene), ...Object.fromEntries(Object.entries(content).map(([kind, rows]) => [kind, rows.map(dropOwnFields)])) };
+}
+
+describe("копіювання кампанії", () => {
+  it("переносить сцени з усім вмістом, правила й показану сцену, але не гравців", async () => {
+    const { gm, sessionId, sceneId } = await createFullCampaign();
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { darkvisionLook: "heat" } });
+    await prisma.gameSessionCustomSkill.create({ data: { gameSessionId: sessionId, name: "Мореплавство", ability: "WIS" } });
+    const copied = await copyGameSession(sessionId, gm.id);
+    if (!copied.ok) throw new Error(copied.error);
+    expect(copied.value.name).toBe("Печера (копія)");
+
+    const copy = await prisma.gameSession.findUniqueOrThrow({ where: { id: copied.value.id }, include: { scenes: true, members: true, customSkills: true } });
+    expect(copy).toMatchObject({ darkvisionLook: "heat", activeSceneId: copy.scenes[0].id, customSkills: [{ name: "Мореплавство", ability: "WIS" }] });
+    expect(copy.members.map((member) => member.userId)).toEqual([gm.id]);
+    const original = await readSceneContent(sceneId);
+    expect(Object.values(original).every((rows) => !Array.isArray(rows) || rows.length === 1)).toBe(true);
+    expect(await readSceneContent(copy.scenes[0].id)).toEqual(original);
+  });
+
+  it("мапа копії має власний файл і переживає видалення оригіналу", async () => {
+    const { gm, sessionId, sceneId } = await createFullCampaign();
+    const copied = await copyGameSession(sessionId, gm.id);
+    if (!copied.ok) throw new Error(copied.error);
+    const isCopyStored = () => [...stored.keys()].some((key) => key.startsWith(`games/${copied.value.id}/map/`));
+    expect(isCopyStored()).toBe(true);
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: null } });
+    expect(await deleteGameScene(sessionId, gm.id, sceneId)).toMatchObject({ ok: true });
+    expect([...stored.keys()].some((key) => key.startsWith(`games/${sessionId}/map/`))).toBe(false);
+    expect(isCopyStored()).toBe(true);
+  });
+
+  it("без файлу мапи не лишає напівпорожньої кампанії", async () => {
+    const { gm, sessionId } = await createFullCampaign();
+    stored.clear();
+    expect(await copyGameSession(sessionId, gm.id)).toEqual({ ok: false, error: "copy_failed" });
+    expect(await prisma.gameSession.count({ where: { ownerUserId: gm.id } })).toBe(1);
+  });
+});
+
+describe("сцена з іншої кампанії", () => {
+  it("копіюється з усім вмістом у поточну", async () => {
+    const { gm, sessionId, sceneId } = await createFullCampaign();
+    const targetId = await createCampaign(gm.id, "Нова");
+    expect(await listScenesOfOtherCampaigns(targetId, gm.id)).toEqual({ ok: true, value: [{ id: sessionId, name: "Печера", scenes: [{ id: sceneId, name: "Склеп" }] }] });
+    const copied = await copySceneToCampaign(targetId, gm.id, sceneId);
+    if (!copied.ok) throw new Error(copied.error);
+    expect(await readSceneContent(copied.value.id)).toEqual(await readSceneContent(sceneId));
+  });
+
+  it("гравець не копіює кампанію майстра й не бере з неї сцен", async () => {
+    const { player, sessionId, sceneId } = await createFullCampaign();
+    const ownId = await createCampaign(player.id, "Моя");
+    expect(await copyGameSession(sessionId, player.id)).toEqual({ ok: false, error: "not_found" });
+    expect(await listScenesOfOtherCampaigns(ownId, player.id)).toEqual({ ok: true, value: [] });
+    expect(await copySceneToCampaign(ownId, player.id, sceneId)).toEqual({ ok: false, error: "bad_scene" });
+  });
+});
+
+/// Новий стовпець чи таблиця кампанії впаде тут: додайте їх у game-campaign-copy.ts або сюди, якщо копії вони не потрібні.
+describe("копія нічого не забуває", () => {
+  const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_custom_feature", "game_session_custom_skill"];
+  const PLAYERS_AND_PLAY_TABLES = ["game_combatant", "game_party", "game_roll_event", "game_scene_hero_token", "game_scene_token", "game_session", "game_session_member"];
+  const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name"];
+  const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];
+
+  it("усі таблиці кампанії й сцени враховано", async () => {
+    const tables = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT DISTINCT table_name::text FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('game_session_id', 'game_scene_id')`;
+    expect(tables.map((table) => table.table_name).sort()).toEqual([...COPIED_TABLES, ...PLAYERS_AND_PLAY_TABLES].sort());
+  });
+
+  it("усі налаштування кампанії враховано", async () => {
+    const columns = await prisma.$queryRaw<{ column_name: string }[]>`
+      SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'game_session'`;
+    expect(columns.map((column) => column.column_name).sort()).toEqual([...COPIED_SETTINGS, ...OWN_SETTINGS].sort());
+  });
+});

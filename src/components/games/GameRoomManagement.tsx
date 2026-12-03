@@ -15,6 +15,7 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { CampaignHouseRulesEditor, CampaignHouseRulesSummary } from "./CampaignHouseRules";
 import { CampaignCustomContent } from "./CampaignCustomContent";
+import { CampaignParties } from "./CampaignParties";
 import { RollSwitchRows, SwitchRow } from "./MapToolbar";
 import { chooseRollPreference, useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 
@@ -57,12 +58,13 @@ function GmManagement({ view }: { view: GameSessionView }) {
   const [isRenaming, setIsRenaming] = useState(false);
   return (
     <div className="space-y-2">
+      {view.isArchived ? null : <CampaignParties view={view} />}
       {view.isArchived ? null : isRenaming ? (
         <RenameForm view={view} onDone={() => setIsRenaming(false)} />
       ) : (
         <Button type="button" variant="outline" onClick={() => setIsRenaming(true)} className={MANAGEMENT_BUTTON}>
           <Pencil className="h-4 w-4" aria-hidden />
-          Перейменувати
+          Перейменувати кампанію
         </Button>
       )}
       {view.isArchived ? null : <CampaignHouseRulesEditor view={view} />}

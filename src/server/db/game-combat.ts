@@ -15,7 +15,7 @@ import {
   type CombatPresence,
   type CombatState,
 } from "@/rules/game-combat";
-import { findActiveGmSession, findMembership, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
+import { findActiveGmSession, findMembership, IN_ACTIVE_PARTY, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import type { PersWithRelations } from "@/server/db/pers-actions";
 import { PERS_SHEET_INCLUDE } from "@/server/db/pers-sheet-include";
 
@@ -148,7 +148,7 @@ function findPlacedActiveSceneCreatures(sessionId: number): Prisma.GameMapCreatu
 async function readCombatOrder(tx: Transaction, sessionId: number): Promise<CombatantRow[]> {
   const [rows, members, creatures] = await Promise.all([
     tx.gameCombatant.findMany({ where: { gameSessionId: sessionId } }),
-    tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null } }, select: { persId: true } }),
+    tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { persId: true } }),
     tx.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true } }),
   ]);
   const presence: CombatPresence = {
@@ -173,7 +173,7 @@ function collectKnownPresence(known: { persId: number | null; gameMapCreatureId:
 
 async function rollNewCombatants(sessionId: number, known: CombatPresence, pick: CombatPick): Promise<NewCombatant[]> {
   const [members, creatures] = await Promise.all([
-    prisma.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null } }, select: { persId: true } }),
+    prisma.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { persId: true } }),
     prisma.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true, creatureKey: true, ruleset: true } }),
   ]);
   const newPersIds = members.flatMap((member) => (member.persId === null || known.persIds.has(member.persId) || !isPickedForCombat(pick, "persIds", member.persId) ? [] : [member.persId]));

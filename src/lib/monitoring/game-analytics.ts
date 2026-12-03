@@ -20,7 +20,7 @@ type GameEventProperties = {
   game_session_left: Record<string, never>;
   game_member_removed: Record<string, never>;
   game_map_changed: { has_map: boolean };
-  game_scene_created: { source: "upload" | "library" | "none" };
+  game_scene_created: { source: "upload" | "library" | "campaign" | "none" };
   game_uvtt_imported: { walls: number; doors: number; lights: number };
   game_scene_shown: Record<string, never>;
   game_scene_deleted: Record<string, never>;

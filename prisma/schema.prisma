@@ -585,8 +585,8 @@ model MagicItem {
   armorBaseAC                Int?            @map("armor_base_ac") @db.SmallInt
   homebrewEntry              HomebrewEntry?
   replicatedByInfusions      Infusion[]
-  baseArmor                  Armor?          @relation(fields: [baseArmorId], references: [armorId], onDelete: SetNull, onUpdate: NoAction)
-  baseWeapon                 Weapon?         @relation(fields: [baseWeaponId], references: [weaponId], onDelete: SetNull, onUpdate: NoAction)
+  baseArmor                  Armor?          @relation(fields: [baseArmorId], references: [armorId], onUpdate: NoAction)
+  baseWeapon                 Weapon?         @relation(fields: [baseWeaponId], references: [weaponId], onUpdate: NoAction)
   persEffects                PersEffect[]
   persMagicItems             PersMagicItem[]
   givesSpells                Spell[]         @relation("MagicItemToSpell")
@@ -1599,10 +1599,13 @@ model GameSession {
   activeSceneId            Int?                       @map("active_scene_id")
   darkvisionLook           String                     @default("grey") @map("darkvision_look") @db.VarChar(5)
   houseRules               Json                       @default("{}") @map("house_rules")
+  activePartyId            Int?                       @map("active_party_id")
   combatants               GameCombatant[]            @relation("GameSessionCombatants")
   mapCreatures             GameMapCreature[]
+  parties                  GameParty[]                @relation("GamePartySession")
   rollEvents               GameRollEvent[]
   scenes                   GameScene[]                @relation("GameSceneSession")
+  activeParty              GameParty?                 @relation("GameSessionActiveParty", fields: [activePartyId], references: [id], onUpdate: NoAction)
   activeScene              GameScene?                 @relation("GameSessionActiveScene", fields: [activeSceneId], references: [id], onUpdate: NoAction)
   combatCurrentCombatant   GameCombatant?             @relation("GameSessionCurrentCombatant", fields: [combatCurrentCombatantId], references: [id], onUpdate: NoAction)
   owner                    User                       @relation(fields: [ownerUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -1628,8 +1631,10 @@ model GameSessionMember {
   openSceneId         Int?                 @map("open_scene_id")
   heroSlot            Int                  @default(0) @map("hero_slot") @db.SmallInt
   isCutout            Boolean              @default(false) @map("is_cutout")
+  partyId             Int?                 @map("game_party_id")
   controlledCreatures GameMapCreature[]
   sceneTokens         GameSceneHeroToken[]
+  party               GameParty?           @relation(fields: [partyId], references: [id], onUpdate: NoAction)
   gameSession         GameSession          @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   openScene           GameScene?           @relation("GameSceneOpenedBy", fields: [openSceneId], references: [id], onUpdate: NoAction)
   pers                Pers?                @relation(fields: [persId], references: [persId], onUpdate: NoAction)
@@ -1960,6 +1965,19 @@ model GameSessionCustomFeature {
 
   @@index([gameSessionId], map: "game_session_custom_feature_session_idx")
   @@map("game_session_custom_feature")
+}
+
+model GameParty {
+  id        Int                 @id @default(autoincrement()) @map("game_party_id")
+  sessionId Int                 @map("game_session_id")
+  name      String              @db.VarChar(80)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  session   GameSession         @relation("GamePartySession", fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  activeIn  GameSession[]       @relation("GameSessionActiveParty")
+  members   GameSessionMember[]
+
+  @@index([sessionId], map: "game_party_session_idx")
+  @@map("game_party")
 }
 
 enum AOEShapes {

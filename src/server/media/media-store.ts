@@ -21,6 +21,12 @@ export async function putMediaObject(key: string, body: Uint8Array, contentType:
   if (!response.ok) throw new Error(`R2 PUT ${key}: ${response.status}`);
 }
 
+export async function copyMediaObject(fromKey: string, toKey: string): Promise<void> {
+  const response = await sendMediaRequest(toKey, { method: "PUT", headers: { "x-amz-copy-source": `/${readMediaStoreConfig()?.bucket}/${fromKey}` } });
+  // Загублений файл не має зупиняти копію: сцена лишиться без картинки, як і в оригіналі.
+  if (!response.ok && response.status !== 404) throw new Error(`R2 COPY ${fromKey}: ${response.status}`);
+}
+
 export async function hasMediaObject(key: string): Promise<boolean> {
   const response = await sendMediaRequest(key, { method: "HEAD" });
   if (response.status === 404) return false;

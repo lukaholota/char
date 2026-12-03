@@ -22,6 +22,8 @@ import { cancelGameRoll, confirmRollDamage, insertJournalMessage, undoRollDamage
 import { parseJournalMessage } from "@/rules/game-roll";
 import { tryTakeRollSlot, tryTakeTokenMoveSlot } from "@/server/game-sessions/game-session-limits";
 import { MAX_SAVE_TARGETS } from "@/rules/game-roll-saves";
+import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
+import { activateGameParty, assignHeroToParty, createGameParty, deleteGameParty, renameGameParty } from "@/server/db/game-parties";
 import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
 import { addMapCreatures, changeMapCreatureHitPoints, duplicateMapCreature, moveMapCreature, removeMapCreatures, renameMapCreature, setCreatureNameMode, setMapCreatureController, setMapCreatureCutout, setMapCreatureNameHidden, setMapCreatureSize, summonMapCreature, transformMapCreature } from "@/server/db/game-map-creatures";
 import {
@@ -87,12 +89,44 @@ export async function setRoomHeroCutoutAction(sessionId: number, heroId: number,
   return runAsUser(async (userId) => (isId(sessionId) && isId(heroId) && typeof isCutout === "boolean" ? setRoomHeroCutout(sessionId, userId, heroId, isCutout) : rejectBadInput));
 }
 
+export async function createGamePartyAction(sessionId: number, name: string) {
+  return runAsUser(async (userId) => (isId(sessionId) ? createGameParty(sessionId, userId, name) : rejectBadInput));
+}
+
+export async function renameGamePartyAction(sessionId: number, partyId: number, name: string) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(partyId) ? renameGameParty(sessionId, userId, partyId, name) : rejectBadInput));
+}
+
+export async function activateGamePartyAction(sessionId: number, partyId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(partyId) ? activateGameParty(sessionId, userId, partyId) : rejectBadInput));
+}
+
+export async function deleteGamePartyAction(sessionId: number, partyId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(partyId) ? deleteGameParty(sessionId, userId, partyId) : rejectBadInput));
+}
+
+export async function assignHeroToPartyAction(sessionId: number, heroId: number, partyId: number | null) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(heroId) && (partyId === null || isId(partyId)) ? assignHeroToParty(sessionId, userId, heroId, partyId) : rejectBadInput));
+}
+
 export async function createGameSceneAction(sessionId: number, name: string, formData: FormData) {
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !(formData instanceof FormData)) return rejectBadInput;
     const layout = readSceneLayoutField(formData.get("layout"));
     return layout.ok ? createGameScene(sessionId, userId, name, parseSceneMapSource(formData), layout.value) : rejectBadInput;
   });
+}
+
+export async function copyGameSessionAction(sessionId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) ? copyGameSession(sessionId, userId) : rejectBadInput));
+}
+
+export async function listScenesOfOtherCampaignsAction(sessionId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) ? listScenesOfOtherCampaigns(sessionId, userId) : rejectBadInput));
+}
+
+export async function copySceneToCampaignAction(sessionId: number, sourceSceneId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(sourceSceneId) ? copySceneToCampaign(sessionId, userId, sourceSceneId) : rejectBadInput));
 }
 
 export async function renameGameSceneAction(sessionId: number, sceneId: number, name: string) {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { putMediaObject } from "./media-store";
+import { copyMediaObject, putMediaObject } from "./media-store";
 
 let sentRequest: Request | undefined;
 
@@ -27,5 +27,13 @@ describe("R2 media store", () => {
     await putMediaObject("portraits/1/image.webp", body, "image/webp");
 
     expect(sentRequest?.headers.get("content-length")).toBe(String(body.byteLength));
+  });
+
+  it("загублений файл не зупиняє копіювання, а збій сховища зупиняє", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await expect(copyMediaObject("games/1/map/a.webp", "games/2/map/b.webp")).resolves.toBeUndefined();
+
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(copyMediaObject("games/1/map/a.webp", "games/2/map/b.webp")).rejects.toThrow("403");
   });
 });

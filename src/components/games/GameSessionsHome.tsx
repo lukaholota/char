@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronRight, Crown, Loader2, Plus, Users } from "lucide-react";
+import { ChevronRight, Copy, Crown, Loader2, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { ModeLink as Link } from "@/components/no-ai/ModeLink";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
+import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createGameSessionAction } from "@/lib/actions/game-sessions";
+import { copyGameSessionAction, createGameSessionAction } from "@/lib/actions/game-sessions";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { countWithWordUk } from "@/lib/ukrainian-plural";
 import { cn } from "@/lib/utils";
@@ -130,11 +131,11 @@ function GameSessionList({ sessions }: { sessions: GameSessionListItem[] }) {
       {sessions.map((session) => {
         const isActive = session.id === activeId;
         return (
-          <li key={session.id}>
+          <li key={session.id} className="flex items-stretch gap-2">
             <Link
               href={gamesHref(`/games/${session.id}`)}
               className={cn(
-                "group flex min-h-20 items-center gap-4 rounded-2xl border px-4 py-3 transition-colors sm:px-5",
+                "group flex min-h-20 min-w-0 flex-1 items-center gap-4 rounded-2xl border px-4 py-3 transition-colors sm:px-5",
                 isActive ? "border-arcane-400/40 bg-arcane-500/10 hover:bg-arcane-500/15" : "border-white/10 bg-slate-900/60 hover:border-white/20 hover:bg-slate-900",
               )}
             >
@@ -144,10 +145,32 @@ function GameSessionList({ sessions }: { sessions: GameSessionListItem[] }) {
               </div>
               <ChevronRight className="h-5 w-5 shrink-0 text-slate-500 group-hover:text-slate-300" aria-hidden />
             </Link>
+            {session.myRole === "GM" ? <CopyCampaignButton session={session} /> : null}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function CopyCampaignButton({ session }: { session: GameSessionListItem }) {
+  const router = useModeRouter();
+  const [isPending, startTransition] = useTransition();
+  const copy = async () => {
+    const isConfirmed = await askToConfirm({ title: `Скопіювати «${session.name}»?`, description: "Нова кампанія отримає всі сцени, істот і правила. Гравці, їхні персонажі та журнал лишаться в цій.", confirmLabel: "Скопіювати" });
+    if (!isConfirmed) return;
+    startTransition(async () => {
+      const result = await copyGameSessionAction(session.id);
+      if (!result.ok) return void toast.error(result.error);
+      toast.success(`Створено «${result.value.name}»`);
+      router.refresh();
+    });
+  };
+  const Icon = isPending ? Loader2 : Copy;
+  return (
+    <Button type="button" variant="outline" onClick={copy} disabled={isPending} aria-label={`Скопіювати кампанію «${session.name}»`} title="Скопіювати кампанію" className="h-auto w-12 shrink-0 rounded-2xl p-0 text-slate-300">
+      <Icon className={cn("h-5 w-5", isPending && "animate-spin motion-reduce:animate-none")} aria-hidden />
+    </Button>
   );
 }
 
