@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 
 vi.hoisted(() => {
   const items = new Map<string, string>();
@@ -9,7 +9,12 @@ vi.hoisted(() => {
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
 });
 
-import { buildWeaponRollContext, type DiceRollOutcome } from "@/lib/components/dice/roll-contexts";
+import { buildPendingRollMeta, buildRollOutcome, buildWeaponRollContext, type DiceRollOutcome } from "@/lib/components/dice/roll-contexts";
+import { DiceRollPanel } from "@/lib/components/dice/DiceRollPanel";
+import { addSituationalDie, applyRollModifiers, NO_ROLL_MODIFIERS } from "@/lib/components/dice/RollModifiers";
+import { buildActionGameRoll } from "@/lib/components/game/build-game-roll";
+import { findGameRollProblem } from "@/rules/game-roll";
+import type { DiceRollAction } from "@/lib/stores/diceUIStore";
 import { buildCriticalDamageAction, pickDamageAfterAttack, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "@/lib/components/dice/useAutoDamage";
 import { clearRollVerdict, settleRollVerdict, watchRollVerdict } from "@/lib/components/game/roll-verdict";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
@@ -35,7 +40,38 @@ describe("шкода після атаки", () => {
     expect(pickDamageAfterAttack(sword, attackOutcome(12))).toBe(damageAction);
     expect(pickDamageAfterAttack(sword, attackOutcome(20))?.count).toBe(2);
   });
+
+  it("кампанія з подвоєнням суми лишає кубики, а сума кидка й сервера — удвічі", () => {
+    const critical = buildCriticalDamageAction(damageAction, "TOTAL");
+    expect(critical).toMatchObject({ count: 1, critical: "TOTAL", extraDice: damageAction.extraDice });
+    const published = rollPublished(critical, [5, 4, 2]);
+    expect(published.total).toBe((5 + 4 - 2 + 3) * 2);
+    expect(findGameRollProblem(published)).toBeNull();
+    expect(findGameRollProblem({ ...published, total: 10 })).toBe("total does not match dice");
+  });
+
+  it("крит із дванадцятьма ситуативними кубиками сервер приймає", () => {
+    let modifiers = NO_ROLL_MODIFIERS;
+    for (let i = 0; i < 12; i++) modifiers = addSituationalDie(modifiers, 6, 1);
+    const critical = buildCriticalDamageAction(applyRollModifiers(damageAction, modifiers));
+    const published = rollPublished(critical, Array.from({ length: 40 }, () => 3));
+    expect(published).toMatchObject({ critical: "DICE" });
+    expect(published.extra).toHaveLength(27);
+    expect(findGameRollProblem(published)).toBeNull();
+  });
+
+  it("тап «Шкода» після натуральної 20 кидає критичну шкоду", () => {
+    const onRoll = vi.fn();
+    render(<DiceRollPanel context={sword} activeActionKey={attackAction.key} isReady isRolling={false} outcome={attackOutcome(20)} isSecret={false} onRoll={onRoll} />);
+    fireEvent.click(screen.getByRole("button", { name: /Шкода.*критична/ }));
+    expect(onRoll).toHaveBeenCalledWith(expect.objectContaining({ count: 2, critical: "DICE" }), "NORMAL");
+  });
 });
+
+function rollPublished(action: DiceRollAction, values: number[]) {
+  const outcome = buildRollOutcome(buildPendingRollMeta(action, "NORMAL"), values);
+  return buildActionGameRoll({ context: sword, action, d20Mode: "NORMAL" }, outcome).roll;
+}
 
 describe("лоток у кімнаті", () => {
   beforeEach(() => {
@@ -86,14 +122,14 @@ describe("лоток у кімнаті", () => {
     expect(rollDamage).toHaveBeenCalledTimes(1);
   });
 
-  it("закриває лоток після шкоди, але не тоді, коли гравець торкнувся лотка", async () => {
+  it("швидке закриття не чіпає лоток, якого гравець торкнувся", async () => {
     const close = vi.fn();
     useDiceUIStore.setState({ close });
     const tray = document.createElement("section");
     tray.setAttribute("data-dice-tray", "");
     document.body.append(tray);
-    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterRoll({ context: sword, activeAction: damageAction, outcome, isRolling: false }, false, true), { initialProps: { outcome: damageOutcome } });
-    await act(() => vi.advanceTimersByTimeAsync(2600));
+    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterRoll({ context: sword, activeAction: damageAction, outcome, isRolling: false }, true, true), { initialProps: { outcome: damageOutcome } });
+    await act(() => vi.advanceTimersByTimeAsync(1100));
     expect(close).toHaveBeenCalledTimes(1);
     rerender({ outcome: { ...damageOutcome, total: 10 } });
     tray.dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -109,13 +145,15 @@ describe("лоток у кімнаті", () => {
     return close;
   };
 
-  it("без швидкого закриття атака лишає лоток відкритим", async () => {
-    const close = renderQuickClose(attackOutcome(1), false);
+  it("вимкнене закриття лишає лоток відкритим і після атаки, і після шкоди", async () => {
+    const afterAttack = renderQuickClose(attackOutcome(1), false);
+    const afterDamage = renderQuickClose(damageOutcome, false);
     await act(() => vi.advanceTimersByTimeAsync(5000));
-    expect(close).not.toHaveBeenCalled();
+    expect(afterAttack).not.toHaveBeenCalled();
+    expect(afterDamage).not.toHaveBeenCalled();
   });
 
-  it("швидке закриття: шкода зникає за секунду, а не за дві з половиною", async () => {
+  it("швидке закриття: шкода зникає за секунду", async () => {
     const close = renderQuickClose(damageOutcome);
     await act(() => vi.advanceTimersByTimeAsync(900));
     expect(close).not.toHaveBeenCalled();

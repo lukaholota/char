@@ -3,6 +3,7 @@
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { useGameSessionStore, type RollPreferences } from "@/lib/stores/gameSessionStore";
+import type { CriticalDamage } from "@/rules/game-roll";
 
 export const ROLL_SWITCH_LABELS = {
   isRollInstant: "Кидати одразу після натискання на листі",
@@ -24,6 +25,11 @@ export function useRollPreferences(campaign: RollPreferences): RollPreferences {
 export function readRollPreferences(): RollPreferences {
   const { active, rollChoices } = useGameSessionStore.getState();
   return mergeRollPreferences(rollChoices, findCampaignRollPreferences(useGameSessionLiveStore.getState().view, active?.id ?? null));
+}
+
+export function readCriticalDamage(): CriticalDamage {
+  const view = useGameSessionLiveStore.getState().view;
+  return view && view.id === useGameSessionStore.getState().active?.id && view.houseRules.isCriticalTotalDoubled ? "TOTAL" : "DICE";
 }
 
 /// Вибір, що збігається з кампанією, не зберігається — тоді гравець іде за майстром і далі.

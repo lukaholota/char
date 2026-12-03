@@ -20,4 +20,10 @@ describe("parseSignal", () => {
     expect(parseSignal(JSON.stringify({ s: 7, k: "ping", u: 3, x: 0.25, y: 0.5 }))).toBeNull();
     expect(parseSignal(JSON.stringify({ s: 7, k: "ping", u: 3, c: 12, x: "0.25", y: 0.5 }))).toBeNull();
   });
+
+  it("читає живе перетягування з автором і сценою; кривий кадр відкидає", () => {
+    expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, c: 12, t: [{ key: "creature-5", x: 0.2, y: 0.3 }] }))).toEqual({ sessionId: 7, wake: { draggerUserId: 3, sceneId: 12, drags: [{ key: "creature-5", x: 0.2, y: 0.3 }] } });
+    expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, t: [{ key: "creature-5", x: 0.2, y: 0.3 }] }))).toBeNull();
+    expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, c: 12, t: [{ key: "wall-5", x: 0.2, y: 0.3 }] }))).toBeNull();
+  });
 });

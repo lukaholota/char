@@ -22,7 +22,21 @@ export type GameRoll = {
   damageType?: DamageTypeKey;
   bonusParts?: DamageBonusPart[];
   mood?: RollMood;
+  critical?: CriticalDamage;
 };
+
+/// Критичне влучання за правилами кампанії: подвоєні кубики (за книгою) або подвоєна сума шкоди.
+export type CriticalDamage = "DICE" | "TOTAL";
+
+export const CRITICAL_DAMAGE_LABELS: Record<CriticalDamage, string> = { DICE: "Критичне влучання: кубики ×2", TOTAL: "Критичне влучання: шкода ×2" };
+
+function isCriticalDamage(value: unknown): value is CriticalDamage {
+  return value === "DICE" || value === "TOTAL";
+}
+
+function applyCriticalTotal(total: number, critical: CriticalDamage | undefined): number {
+  return critical === "TOTAL" ? total * 2 : total;
+}
 
 /// Настрій, з яким гравець кидає: емодзі бачать усі в журналі кімнати.
 export const ROLL_MOODS = {
@@ -41,7 +55,7 @@ export function isRollMood(value: unknown): value is RollMood {
   return typeof value === "string" && Object.hasOwn(ROLL_MOODS, value);
 }
 
-export const GAME_ROLL_LIMITS = { dice: 50, extraDice: 6, label: 120, textItem: 60, modeSources: 6, sides: [2, 3, 4, 6, 8, 10, 12, 20, 100], bonus: 1000 } as const;
+export const GAME_ROLL_LIMITS = { dice: 50, extraDice: 32, label: 120, textItem: 60, modeSources: 6, sides: [2, 3, 4, 6, 8, 10, 12, 20, 100], bonus: 1000 } as const;
 
 export const JOURNAL_MESSAGE_LENGTH = 300;
 export const EMPTY_GAME_ROLL: GameRoll = { d20Mode: null, modeSources: [], groups: [], extra: [], bonus: 0, total: 0, check: null };
@@ -52,11 +66,13 @@ export function parseJournalMessage(raw: unknown): string | null {
   return text.length > 0 && text.length <= JOURNAL_MESSAGE_LENGTH ? text : null;
 }
 
-export function computeGameRollTotal(roll: Pick<GameRoll, "d20Mode" | "groups" | "extra" | "bonus">): number {
+type RolledDice = Pick<GameRoll, "d20Mode" | "bonus" | "critical"> & { groups: readonly { values: readonly number[] }[]; extra: readonly { sign: 1 | -1; value: number }[] };
+
+export function computeGameRollTotal(roll: RolledDice): number {
   const mainValues = roll.groups.flatMap((group) => group.values);
   const base = roll.d20Mode ? pickD20Value(mainValues, roll.d20Mode) : mainValues.reduce((sum, value) => sum + value, 0);
   const extraTotal = roll.extra.reduce((sum, die) => sum + die.sign * die.value, 0);
-  return limitRollTotal(base + extraTotal + roll.bonus, roll.d20Mode !== null, extraTotal);
+  return applyCriticalTotal(limitRollTotal(base + extraTotal + roll.bonus, roll.d20Mode !== null, extraTotal), roll.critical);
 }
 
 export function findNaturalD20(roll: Pick<GameRoll, "d20Mode" | "groups">): "NAT_20" | "NAT_1" | null {
@@ -117,6 +133,7 @@ function findShapeProblem(roll: Record<string, unknown>, isDiceless: boolean): s
   if (roll.damageType !== undefined && !isDamageTypeKey(roll.damageType)) return "bad damage type";
   if (roll.bonusParts !== undefined && !isBonusPartList(roll.bonusParts)) return "bad bonus parts";
   if (roll.mood !== undefined && !isRollMood(roll.mood)) return "bad mood";
+  if (roll.critical !== undefined && (roll.d20Mode !== null || !isCriticalDamage(roll.critical))) return "bad critical";
   return null;
 }
 

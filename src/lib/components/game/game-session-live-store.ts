@@ -5,6 +5,7 @@ import { collectAppliedHeroDamage, requestHeroDamage } from "@/lib/components/ga
 import type { TokenPosition } from "@/rules/game-map";
 import { EMPTY_GAME_ROLL } from "@/rules/game-roll";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
+import type { CampaignHouseRules } from "@/rules/house-rules";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
 export type GameConnectionStatus = "idle" | "connecting" | "live" | "reconnecting" | "paused" | "offline" | "signed_out" | "lost";
@@ -115,6 +116,12 @@ export function setSessionView(view: GameSessionView) {
   if (useGameSessionLiveStore.getState().sessionId !== view.id) return;
   useGameSessionLiveStore.setState({ view });
   dropFinishedRollTarget(view);
+}
+
+/// Живий стан переважає оновлену сторінку, тож без цього майстер до наступної події потоку грав би за старими правилами.
+export function showSavedHouseRules(sessionId: number, houseRules: CampaignHouseRules) {
+  const { view } = useGameSessionLiveStore.getState();
+  if (view?.id === sessionId) useGameSessionLiveStore.setState({ view: { ...view, houseRules } });
 }
 
 /// Повалений ворог лишався б ціллю наступних кидків, і гравець бив би вже мертвого.

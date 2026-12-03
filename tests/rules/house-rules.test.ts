@@ -36,6 +36,9 @@ describe("house rules", () => {
     expect(parseCampaignHouseRules(null)).toMatchObject({ isRollInstant: true, isTrayClosedAfterRoll: false });
     expect(parseCampaignHouseRules({ isRollInstant: "no", isTrayClosedAfterRoll: "yes" })).toMatchObject({ isRollInstant: true, isTrayClosedAfterRoll: false });
     expect(parseCampaignHouseRules({ isRollInstant: false, isTrayClosedAfterRoll: true })).toMatchObject({ isRollInstant: false, isTrayClosedAfterRoll: true });
+    expect(parseCampaignHouseRules(null).isCriticalTotalDoubled).toBe(false);
+    expect(parseCampaignHouseRules({ isCriticalTotalDoubled: "yes" }).isCriticalTotalDoubled).toBe(false);
+    expect(parseCampaignHouseRules({ isCriticalTotalDoubled: true }).isCriticalTotalDoubled).toBe(true);
   });
 
   it("lets the hero override the campaign and merges several campaigns", () => {

@@ -22,6 +22,7 @@ import {
   findGameSessionView,
   joinGameSessionByToken,
   setGameSessionArchived,
+  signalTokenDrag,
 } from "@/server/db/game-sessions";
 import { createGameScene, moveGameToken, moveMapTokens, transformHeroToken } from "@/server/db/game-scenes";
 import { setActiveSceneMap } from "./game-scene-setup";
@@ -191,6 +192,36 @@ describe("мапа кімнати", () => {
     expect((await findGameSessionView(sessionId, player.id))!.creatures).toMatchObject([{ id: goblin.id, tokenTransform: { rotation: 45, scale: 50 } }]);
     await removeMapCreatures(sessionId, gm.id, goblin.id);
     expect(await transformMapCreature(sessionId, gm.id, goblin.id, turned)).toEqual({ ok: false, error: "creature_gone" });
+  });
+
+  it("живе перетягування бачать лише ті, кому видно токен: невидима істота до гравця не доходить", async () => {
+    const { gm, player, sessionId } = await createTableWithHeroes();
+    await setActiveSceneMap(sessionId, gm.id, await createMapImage());
+    await addMapCreatures(sessionId, gm.id, { creatureKey: "goblin", ruleset: "RULES_2014", count: 2, customName: null });
+    const [seen, hidden] = (await findGameSessionView(sessionId, gm.id))!.creatures;
+    await moveMapCreature(sessionId, gm.id, seen.id, { x: 0.2, y: 0.2 });
+    await moveMapCreature(sessionId, gm.id, hidden.id, { x: 0.4, y: 0.4 });
+    await prisma.gameMapCreature.update({ where: { id: hidden.id }, data: { conditions: ["invisible"] } });
+    const sceneId = (await findViewedScene(sessionId, gm.id))!;
+    const abort = new AbortController();
+    const reader = openGameSessionStream({ sessionId, userId: player.id, afterSeq: null, abortSignal: abort.signal }).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    const readUntil = async (needle: string) => {
+      while (!text.includes(needle)) text += decoder.decode((await reader.read()).value, { stream: true });
+    };
+    await readUntil("event: ready");
+
+    await signalTokenDrag(sessionId, gm.id, sceneId, [{ key: `creature-${hidden.id}`, x: 0.5, y: 0.5 }]);
+    await signalTokenDrag(sessionId, gm.id, sceneId, [{ key: `creature-${hidden.id}`, x: 0.6, y: 0.6 }, { key: `creature-${seen.id}`, x: 0.25, y: 0.3 }]);
+    await readUntil("event: drag");
+    await readUntil("\n\n");
+    expect(text.slice(text.indexOf("event: drag"))).toContain(`data: [{"key":"creature-${seen.id}","x":0.25,"y":0.3}]`);
+    expect(text).not.toContain(`creature-${hidden.id}`);
+
+    await moveMapCreature(sessionId, gm.id, seen.id, { x: 0.25, y: 0.3 });
+    await readUntil('"token":{"x":0.25,"y":0.3}');
+    abort.abort();
   });
 
   it("істот кличе лише майстер на мапу; номери беруть найменші вільні, а гравці бачать лише поставлених", async () => {

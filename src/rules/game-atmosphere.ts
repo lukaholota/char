@@ -1,4 +1,5 @@
 import { parseHexColor } from "./map-colors";
+import { isShortTrack, parseTrackState, playTrack, settleTracks, type TrackState } from "./scene-tracks";
 
 export const SCENE_WEATHERS = ["none", "rain", "storm", "snow", "blizzard", "fog"] as const;
 export const SCENE_TINTS = ["none", "sunset", "night", "ethereal", "feywild", "shadowfell", "infernal", "custom"] as const;
@@ -14,7 +15,7 @@ export type AmbientSoundKey = (typeof AMBIENT_SOUNDS)[number];
 export type SceneAtmosphere = { weather: SceneWeather; weatherSpeed: number; weatherColor: string | null; tint: SceneTint; tintColor: string | null; tintStrength: number };
 /// Свій звук майстра: uuid файлу в R2, тож гравцям не треба питати бібліотеку майстра, щоб його зіграти.
 export type OwnSoundKey = `own:${string}`;
-export type AmbienceLayer = { key: AmbientSoundKey | OwnSoundKey; volume: number };
+export type AmbienceLayer = { key: AmbientSoundKey | OwnSoundKey; volume: number; track?: TrackState };
 
 export const ATMOSPHERE_LIMITS = {
   weatherSpeed: { min: 25, max: 300, step: 25 },
@@ -23,7 +24,7 @@ export const ATMOSPHERE_LIMITS = {
 export const DEFAULT_ATMOSPHERE: SceneAtmosphere = { weather: "none", weatherSpeed: 100, weatherColor: null, tint: "none", tintColor: null, tintStrength: 100 };
 
 export const AMBIENCE_LIMITS = {
-  layers: 6,
+  layers: 12,
   volume: { min: 5, max: 100 },
 } as const;
 export const OWN_SOUND_LIMITS = { perUser: 20, bytes: 5 * 1024 * 1024, nameLength: 40 } as const;
@@ -83,15 +84,33 @@ export function parseAmbience(raw: unknown): AmbienceLayer[] | null {
 
 function parseAmbienceLayer(raw: unknown): AmbienceLayer | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { key, volume } = raw as Record<string, unknown>;
+  const { key, volume, track } = raw as Record<string, unknown>;
   if (!(isAmbientSoundKey(key) || isOwnSoundKey(key)) || typeof volume !== "number" || !Number.isFinite(volume)) return null;
-  return {
-    key,
-    volume: Math.round(Math.min(AMBIENCE_LIMITS.volume.max, Math.max(AMBIENCE_LIMITS.volume.min, volume))),
-  };
+  const layer = { key, volume: Math.round(Math.min(AMBIENCE_LIMITS.volume.max, Math.max(AMBIENCE_LIMITS.volume.min, volume))) };
+  if (!isOwnSoundKey(key)) return layer;
+  const state = parseTrackState(track);
+  return state ? { ...layer, track: state } : null;
 }
 
-export function toggleAmbienceLayer(layers: AmbienceLayer[], key: AmbienceLayer["key"]): AmbienceLayer[] {
+export function toggleAmbienceLayer(layers: AmbienceLayer[], key: AmbientSoundKey): AmbienceLayer[] {
   if (layers.some((layer) => layer.key === key)) return layers.filter((layer) => layer.key !== key);
-  return layers.length >= AMBIENCE_LIMITS.layers ? layers : [...layers, { key, volume: DEFAULT_LAYER_VOLUME }];
+  return layers.length < AMBIENCE_LIMITS.layers ? [...layers, { key, volume: DEFAULT_LAYER_VOLUME }] : layers;
+}
+
+/// Плейлист перед зміною фіксуємо, щоб він не відкотився назад.
+export const removeTrack = (layers: AmbienceLayer[], key: OwnSoundKey, now: number) => settleTracks(layers, now).filter((layer) => layer.key !== key);
+
+/// Короткий звук грає один раз, довгий — по колу; далі майстер міняє це на картці треку.
+export function startTrack(layers: AmbienceLayer[], key: OwnSoundKey, duration: number | null, now: number): AmbienceLayer[] {
+  if (layers.some((layer) => layer.key === key)) return playTrack(layers, key, now);
+  const kept = dropFinishedShortTracks(settleTracks(layers, now));
+  if (kept.length >= AMBIENCE_LIMITS.layers) return layers;
+  const isShort = isShortTrack(duration);
+  return [...kept, { key, volume: isShort ? AMBIENCE_LIMITS.volume.max : DEFAULT_LAYER_VOLUME, track: { onEnd: isShort ? "stop" : "loop", startedAt: now, pausedAt: null, duration } }];
+}
+
+/// Інакше кожен зіграний ефект лишав би на сцені картку; плейлист із «Далі» не чіпаємо.
+function dropFinishedShortTracks(settled: AmbienceLayer[]): AmbienceLayer[] {
+  if (settled.some(({ track }) => track?.onEnd === "next")) return settled;
+  return settled.filter(({ track }) => !track || track.onEnd !== "stop" || !isShortTrack(track.duration) || track.startedAt !== null || track.pausedAt !== null);
 }

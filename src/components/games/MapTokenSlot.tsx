@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { useLiveTokenDrags } from "@/lib/components/game/live-token-drags";
 import { THUMBNAIL_PX } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import { snapToGrid, type MapFrame } from "@/rules/game-grid";
@@ -8,6 +9,7 @@ import type { TokenPosition } from "@/rules/game-map";
 import type { TokenConditions } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { TokenRef } from "./use-token-conditions";
+import type { GroupItem } from "./use-map-group";
 import type { MapFloors } from "./use-map-floors";
 import { SMALLEST_SCALE_WITH_NAMES, TOKEN_SIZE_PX } from "./use-token-scale";
 
@@ -33,8 +35,8 @@ export type TokenLayout = {
 export const OFF_FLOOR_CLASS = "opacity-40";
 
 export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted: boolean; isOutlined: boolean; rotation: number };
-export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
-export type TokenGroupBinding = { isGrouped: (key: string) => boolean; moveWith: (key: string, to: TokenPosition) => boolean };
+export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; at: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
+export type TokenGroupBinding = { isGrouped: (key: string) => boolean; moveWith: (key: string, to: TokenPosition) => boolean; findMembers: () => GroupItem[] };
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
 export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; creatureId?: number; persId?: number };
 
@@ -87,19 +89,29 @@ export function findTappedObjectId(board: HTMLElement | null, point: ScreenPoint
 /// size — розмір на екрані: слот знімає масштаб мапи навколо центру обличчя, тож рамки, бейджі й підписи не роздуваються.
 /// Центр обличчя стоїть точно в позиції; імʼя і стани висять нижче й не зсувають його.
 /// Учасник групи, поки тягнуть іншого, зсувається на крок із --group-dx/--group-dy, які ставить контейнер токенів.
-export function MapTokenSlot({ position, size, isGroupFollower = false, className, children }: { position: TokenPosition; size: string; isGroupFollower?: boolean; className?: string; children: ReactNode }) {
+/// motion — чужий хід доїжджає, а не стрибає: живі кадри лінійно й трохи довше за проміжок між ними, тож зливаються в один рух; свій хід миттєвий.
+/// Живу позицію читає сам слот, тож кадр чужого перетягування перемальовує один токен, а не мапу з оглядом героїв.
+type SlotMotion = { liveKey: string; isMovedLocally: boolean };
+
+export function MapTokenSlot({ position: landed, size, isGroupFollower = false, motion, className, children }: { position: TokenPosition; size: string; isGroupFollower?: boolean; motion?: SlotMotion; className?: string; children: ReactNode }) {
+  const live = useLiveTokenDrags((drags) => (motion && !motion.isMovedLocally ? drags[motion.liveKey] : undefined));
+  const position = live ?? landed;
+  const isGliding = Boolean(motion) && !motion?.isMovedLocally && !isGroupFollower;
   const style: CSSProperties = {
     left: isGroupFollower ? `clamp(0%, calc((${position.x} + var(--group-dx, 0)) * 100%), 100%)` : `${position.x * 100}%`,
     top: isGroupFollower ? `clamp(0%, calc((${position.y} + var(--group-dy, 0)) * 100%), 100%)` : `${position.y * 100}%`,
     transform: `translate(-50%, calc(${size} / -2)) ${COUNTER_ZOOM}`,
     transformOrigin: `50% calc(${size} / 2)`,
+    ...(isGliding ? { transitionProperty: "left, top", transitionDuration: `${live ? LIVE_GLIDE_MS : MOVE_GLIDE_MS}ms`, transitionTimingFunction: live ? "linear" : "ease-out" } : {}),
   };
   return (
-    <div className={cn("pointer-events-auto absolute", className)} style={style}>
+    <div className={cn("pointer-events-auto absolute", isGliding && "motion-reduce:!transition-none", className)} style={style}>
       {children}
     </div>
   );
 }
 
+const LIVE_GLIDE_MS = 120;
+const MOVE_GLIDE_MS = 400;
 
 export const HIGHLIGHT_RING_CLASS = "outline outline-2 outline-offset-2 outline-amber-300";

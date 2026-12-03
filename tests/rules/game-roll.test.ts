@@ -39,6 +39,14 @@ describe("computeGameRollTotal", () => {
 });
 
 describe("findGameRollProblem", () => {
+  it("крит буває лише в шкоди: «сума ×2» перевіряється подвоєною сумою, чужі значення відкидаються", () => {
+    const damage: GameRoll = { d20Mode: null, modeSources: [], groups: [{ sides: 8, values: [6] }], extra: [], bonus: 3, total: 18, check: null, critical: "TOTAL" };
+    expect(findGameRollProblem(damage)).toBeNull();
+    expect(findGameRollProblem({ ...damage, total: 9 })).toBe("total does not match dice");
+    expect(findGameRollProblem({ ...damage, critical: "TRIPLE" })).toBe("bad critical");
+    expect(findGameRollProblem({ ...attack, critical: "DICE" })).toBe("bad critical");
+  });
+
   it("кидок без кубиків приймається лише як ряткидок цілі без шкоди, і тоді кубиків у ньому бути не може", () => {
     const diceless: GameRoll = { d20Mode: null, modeSources: [], groups: [], extra: [], bonus: 0, total: 0, check: null };
     expect(findGameRollProblem(diceless, { isDiceless: true })).toBeNull();

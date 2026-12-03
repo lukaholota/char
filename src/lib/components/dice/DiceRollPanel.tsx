@@ -5,6 +5,7 @@ import { formatModifier } from "@/lib/logic/utils";
 import { buildRollVerdict, clearRollVerdict, useRollVerdictStore } from "@/lib/components/game/roll-verdict";
 import { useDiceUIStore, type DiceRollAction, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import type { D20Mode } from "@/rules/dice-roll";
+import { CRITICAL_DAMAGE_LABELS } from "@/rules/game-roll";
 import { cn } from "@/lib/utils";
 import { describeActionDice, describeDamageByType, describeDamageType, formatExtraDice, isFlatAction, type DiceRollOutcome } from "./roll-contexts";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
@@ -14,8 +15,8 @@ import { AddedDamageDice } from "./AddedDamageDice";
 import { Switch } from "@/components/ui/switch";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { isAttackWithDamage, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "./useAutoDamage";
-import { chooseRollPreference, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
+import { buildCriticalDamageAction, findDamageAction, isAttackWithDamage, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "./useAutoDamage";
+import { chooseRollPreference, readCriticalDamage, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
 import { applyRollModifiers, describeRollModifiers, NO_ROLL_MODIFIERS, RollModifiersPanel, RollModifiersToggle, type RollModifiers } from "./RollModifiers";
 
 type Props = {
@@ -53,6 +54,11 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
     setAddedAction(action);
     onRoll(action, "NORMAL");
   };
+  const criticalDamage = !isRolling && outcome?.d20Mode && outcome.baseValue === 20 && findActionRollKind(context, activeAction) === "attack" ? findDamageAction(context) : null;
+  const rollAction = (action: DiceRollAction) => {
+    if (action === criticalDamage) return rollDamage(buildCriticalDamageAction(modifiers.apply(action), readCriticalDamage()));
+    onRoll(modifiers.apply(action), action.mode ?? "NORMAL");
+  };
   useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollDamage, preferences.isDamageAutoRolled);
   useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, preferences.isTrayClosedAfterRoll, preferences.isDamageAutoRolled);
   return (
@@ -65,10 +71,11 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
               type="button"
               disabled={!canRoll}
               aria-pressed={action.key === activeAction.key}
-              onClick={() => onRoll(modifiers.apply(action), action.mode ?? "NORMAL")}
-              className={cn(ACTION_BUTTON, "px-2", action.key === activeAction.key ? ACTION_ACTIVE : ACTION_IDLE)}
+              onClick={() => rollAction(action)}
+              className={cn(ACTION_BUTTON, "px-2", action.key === activeAction.key ? ACTION_ACTIVE : action === criticalDamage ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-50" : ACTION_IDLE)}
             >
               {action.label} <span className="font-bold text-amber-200">{describeActionBonus(action)}</span>
+              {action === criticalDamage ? <span className="block text-xs text-emerald-200">критична</span> : null}
             </button>
           ))}
         </div>
@@ -174,6 +181,7 @@ function OutcomeCard({ action, outcome, isRolling, isSecret }: { action: DiceRol
         {action.extraDice?.length ? ` ${formatExtraDice(action.extraDice)}` : null}
       </div>
       <StateLine action={action} />
+      {action.critical ? <div className="mt-0.5 text-xs font-semibold text-emerald-300">{CRITICAL_DAMAGE_LABELS[action.critical]}</div> : null}
       <div
         className={cn(
           "mt-1 text-5xl font-black leading-none tabular-nums",
@@ -253,7 +261,8 @@ export function describeOutcome(outcome: DiceRollOutcome): string {
   const bonus = `${extras}${outcome.bonus ? ` ${outcome.bonus > 0 ? "+" : "−"} ${Math.abs(outcome.bonus)}` : ""}`;
   const typed = outcome.d20Mode === null ? describeDamageByType({ ...outcome, groups: [{ values: outcome.dieValues }], extra: outcome.extraValues }) : null;
   if (typed) return typed;
-  if (outcome.d20Mode === null) return outcome.dieValues.length ? `${outcome.dieValues.join(" + ")}${bonus}` : "Без кубиків";
+  if (outcome.d20Mode === null && !outcome.dieValues.length) return "Без кубиків";
+  if (outcome.d20Mode === null) return outcome.critical === "TOTAL" ? `(${outcome.dieValues.join(" + ")}${bonus}) × 2` : `${outcome.dieValues.join(" + ")}${bonus}`;
   const natural = outcome.baseValue === 20 ? " · натуральна 20!" : outcome.baseValue === 1 ? " · натуральна 1" : "";
   if (outcome.d20Mode === "NORMAL") return `${outcome.baseValue}${bonus}${natural}`;
   const modeLabel = outcome.d20Mode === "ADVANTAGE" ? "перевага" : "перешкода";

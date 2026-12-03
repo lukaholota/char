@@ -1,20 +1,23 @@
 "use client";
 
+import { useEffect } from "react";
 import { Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { setSceneAmbienceAction } from "@/lib/actions/game-scene-atmosphere";
 import { findAudioContext } from "@/lib/components/game/play-roll-chime";
-import { playSoundEffect } from "@/lib/components/game/scene-sounds";
+import { measureTrackDuration, playSoundEffect } from "@/lib/components/game/scene-sounds";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { cn } from "@/lib/utils";
-import { AMBIENCE_LIMITS, AMBIENT_SOUNDS, isOwnSoundKey, SOUND_EFFECTS, toggleAmbienceLayer, type AmbienceLayer, type AmbientSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
+import { AMBIENCE_LIMITS, AMBIENT_SOUNDS, isOwnSoundKey, SOUND_EFFECTS, startTrack, toggleAmbienceLayer, type AmbienceLayer, type AmbientSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
+import { stopTrack } from "@/rules/scene-tracks";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { Segmented, ToolPanel } from "./MapToolbar";
+import { ToolPanel } from "./MapToolbar";
 import { Hint } from "./MapToolPanels";
 import { CHIP, CHIP_OFF, CHIP_ON, findOwnSoundName, OwnSoundsSection, useOwnSounds } from "./OwnSounds";
-import { sendOptimistic } from "./optimistic-values";
-import { findAmbienceKey, useAmbienceLayers, useIsAudioLocked } from "./use-scene-ambience";
+import { CommitRange, SceneTracks } from "./SceneTracks";
+import { readOptimistic, sendOptimistic } from "./optimistic-values";
+import { dropVolumePreviews, findAmbienceKey, previewLayerVolume, useAmbienceLayers, useIsAudioLocked, useTrackClock } from "./use-scene-ambience";
 
 const EFFECT_NAMES: Record<SoundEffectKey, string> = {
   explosion: "Вибух",
@@ -31,22 +34,15 @@ const AMBIENT_NAMES: Record<AmbientSoundKey, string> = {
   sea: "Море",
   battle: "Битва",
 };
-const LAYER_LEVELS = [
-  { value: "25", label: "Тихо" },
-  { value: "60", label: "Середньо" },
-  { value: "100", label: "Гучно" },
-] as const;
-type LayerLevel = (typeof LAYER_LEVELS)[number]["value"];
-const findLayerLevel = (volume: number): LayerLevel => (volume < 45 ? "25" : volume < 80 ? "60" : "100");
 
 /// Ефект майстер чує одразу, решта — щойно сигнал дійде; втрачений сигнал нічого не ламає, тож без повторів.
-function playForRoom(view: GameSessionView, key: SoundEffectKey | OwnSoundKey, name: string) {
+function playForRoom(view: GameSessionView, key: SoundEffectKey, name: string) {
   playSoundEffect(key, useGameSessionStore.getState().sceneVolume / 100);
   toast(`${name} — для всіх на сцені`, {
     id: "scene-sound",
     duration: 1500,
   });
-  captureGameEvent("game_sound_played", { key: isOwnSoundKey(key) ? "own" : key });
+  captureGameEvent("game_sound_played", { key });
   void fetch(`/api/game-sessions/${view.id}/sound`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -55,7 +51,6 @@ function playForRoom(view: GameSessionView, key: SoundEffectKey | OwnSoundKey, n
   })
     .then((response) => {
       if (response.status === 429) toast.error("Забагато звуків поспіль — зачекайте кілька секунд");
-      if (response.status === 404) toast.error("Цього звуку вже немає в бібліотеці");
     })
     .catch(() => undefined);
 }
@@ -71,7 +66,15 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
       if (result.ok) captureGameEvent("game_ambience_changed", { layer_count: next.length });
     });
   };
+  const playback = useTrackClock(layers).tracks;
+  const toggleOwnSound = async (key: OwnSoundKey) => {
+    if (playback.get(key)?.isPlaying) return changeLayers(stopTrack(layers, key, Date.now()));
+    const duration = await measureTrackDuration(key);
+    captureGameEvent("game_sound_played", { key: "own" });
+    changeLayers(startTrack(readOptimistic(findAmbienceKey(view.viewedSceneId), view.ambience), key, duration, Date.now()));
+  };
   const isFull = layers.length >= AMBIENCE_LIMITS.layers;
+  useEffect(() => dropVolumePreviews, []);
   return (
     <ToolPanel title="Звуки" onClose={onClose}>
       <SoundUnlockButton />
@@ -104,22 +107,25 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
             );
           })}
         </div>
-        {layers.map((layer) => (
+        {layers.filter((layer) => !layer.track).map((layer) => (
           <div key={layer.key} className="flex items-center gap-2">
             <span className="w-20 shrink-0 truncate text-sm text-slate-400">{findLayerName(layer.key)}</span>
-            <div className="min-w-0 flex-1">
-              <Segmented<LayerLevel>
-                label={`Гучність: ${findLayerName(layer.key)}`}
-                value={findLayerLevel(layer.volume)}
-                options={[...LAYER_LEVELS]}
-                onChange={(level) => changeLayers(layers.map((other) => (other.key === layer.key ? { ...other, volume: Number(level) } : other)))}
-              />
-            </div>
+            <CommitRange
+              label={`Гучність для всіх: ${findLayerName(layer.key)}`}
+              valueText={`${layer.volume}%`}
+              min={AMBIENCE_LIMITS.volume.min}
+              max={AMBIENCE_LIMITS.volume.max}
+              value={layer.volume}
+              onDraft={(volume) => previewLayerVolume(layer.key, volume)}
+              onCommit={(volume) => changeLayers(layers.map((other) => (other.key === layer.key ? { ...other, volume } : other)))}
+              className="min-w-0 flex-1"
+            />
           </div>
         ))}
-        {isFull ? <Hint>Одночасно грає до {AMBIENCE_LIMITS.layers} фонів — вимкніть один, щоб додати інший.</Hint> : null}
+        <SceneTracks layers={layers} findName={(key) => findOwnSoundName(library.sounds, key)} onChange={changeLayers} />
+        {isFull ? <Hint>На сцені вже {AMBIENCE_LIMITS.layers} фонів і треків — приберіть один, щоб додати інший.</Hint> : null}
       </section>
-      <OwnSoundsSection library={library} layers={layers} isAmbienceFull={isFull} onPlay={(sound) => playForRoom(view, sound.key, sound.name)} onToggleLayer={(key) => changeLayers(toggleAmbienceLayer(layers, key))} />
+      <OwnSoundsSection library={library} playback={playback} isAmbienceFull={isFull} onToggle={(key) => void toggleOwnSound(key)} />
       <SceneVolumeSlider />
     </ToolPanel>
   );

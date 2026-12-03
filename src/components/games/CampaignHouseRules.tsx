@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/homebrew/HomebrewFormFields";
 import { HouseRulesFields, MAGIC_SYSTEM_LABELS } from "@/components/house-rules/HouseRulesFields";
 import { saveGameSessionHouseRulesAction } from "@/lib/actions/game-sessions";
+import { showSavedHouseRules } from "@/lib/components/game/game-session-live-store";
 import { CUSTOM_DAMAGE_TYPES_LIMIT, parseCustomDamageTypes, type CampaignHouseRules } from "@/rules/house-rules";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ROLL_SWITCH_LABELS } from "@/lib/components/dice/useRollPreferences";
@@ -19,6 +20,7 @@ export function describeCampaignHouseRules(rules: CampaignHouseRules): string[] 
     rules.magicSystem === "POINTS" ? `Магія: ${MAGIC_SYSTEM_LABELS.POINTS}` : null,
     rules.damageTypes.length ? `Свої типи шкоди: ${rules.damageTypes.join(", ")}` : null,
     rules.isDamageConfirmedByGm ? "Майстер перевіряє шкоду гравців" : null,
+    rules.isCriticalTotalDoubled ? "Критичне влучання подвоює суму шкоди" : null,
     rules.isAttackTrayShown ? null : "Кидок атаки — без вікна, лише результат",
     rules.isDamageAutoRolled ? null : "Шкоду після влучання гравець кидає сам",
     rules.isMoveGridOutsideCombat ? "Поза боєм токени теж ходять по клітинках" : null,
@@ -61,10 +63,11 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
   const [isPending, startTransition] = useTransition();
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const damageTypes = parseCustomDamageTypes(damageTypesText.split(","));
+    const saved = { ...rules, damageTypes: parseCustomDamageTypes(damageTypesText.split(",")) };
     startTransition(async () => {
-      const result = await saveGameSessionHouseRulesAction(view.id, { ...rules, damageTypes });
+      const result = await saveGameSessionHouseRulesAction(view.id, saved);
       if (!result.ok) return void toast.error(result.error);
+      showSavedHouseRules(view.id, saved);
       toast.success("Правила кампанії збережено");
       onDone();
       router.refresh();
@@ -84,6 +87,7 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
         hint={`Через кому, до ${CUSTOM_DAMAGE_TYPES_LIMIT}. Гравці зможуть обрати їх для додаткової шкоди зброї.`}
       />
       <SwitchRow label="Майстер перевіряє шкоду гравців перед тим, як зняти хіти" isChecked={rules.isDamageConfirmedByGm} onChange={(isDamageConfirmedByGm) => setRules({ ...rules, isDamageConfirmedByGm })} />
+      <SwitchRow label="Критичне влучання подвоює суму шкоди, а не кубики" isChecked={rules.isCriticalTotalDoubled} onChange={(isCriticalTotalDoubled) => setRules({ ...rules, isCriticalTotalDoubled })} />
       <SwitchRow label="Показувати вікно кидка атаки" isChecked={rules.isAttackTrayShown} onChange={(isAttackTrayShown) => setRules({ ...rules, isAttackTrayShown })} />
       <SwitchRow label="Шкода сама після влучання" isChecked={rules.isDamageAutoRolled} onChange={(isDamageAutoRolled) => setRules({ ...rules, isDamageAutoRolled })} />
       <SwitchRow label="Клітинки й шлях у футах поза боєм" isChecked={rules.isMoveGridOutsideCombat} onChange={(isMoveGridOutsideCombat) => setRules({ ...rules, isMoveGridOutsideCombat })} />

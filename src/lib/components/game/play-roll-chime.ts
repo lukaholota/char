@@ -3,7 +3,7 @@ const CHIME_GAP_MS = 400;
 let context: AudioContext | null = null;
 let lastPlayedAt = 0;
 
-const UNLOCK_EVENTS = ["pointerup", "touchend", "keydown"] as const;
+export const UNLOCK_EVENTS = ["pointerup", "touchend", "keydown"] as const;
 
 /// Браузер вмикає звук лише в жесті, а дотик пальцем стає жестом на відпусканні, не на pointerdown.
 export function unlockRollChimeOnFirstTap(): () => void {

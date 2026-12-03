@@ -1,6 +1,7 @@
 import { findGameSessionView, touchMemberPresence, signalGameSession, type GameSessionView } from "@/server/db/game-sessions";
 import { listEventsAfter, listEventsBefore, type GameRollViewer } from "@/server/db/game-roll-events";
 import { canSeeGameRoll } from "@/rules/game-roll";
+import { listTokenPositions } from "@/rules/live-token-drag";
 import { subscribeToGameSession, type GameSessionWake } from "@/server/db/game-session-signals";
 
 const FIRST_PAGE_SIZE = 50;
@@ -25,7 +26,7 @@ export function openGameSessionStream(input: StreamInput): ReadableStream<Uint8A
 
 function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, controller: ReadableStreamDefaultController<Uint8Array>): () => void {
   const encoder = new TextEncoder();
-  const state = { cursor: afterSeq ?? 0, viewer: { userId, isGm: false } as GameRollViewer, viewedSceneId: null as number | null, sessionJson: "", isClosed: false };
+  const state = { cursor: afterSeq ?? 0, viewer: { userId, isGm: false } as GameRollViewer, viewedSceneId: null as number | null, visibleTokenKeys: new Set<string>(), sessionJson: "", isClosed: false };
   let queue = Promise.resolve();
   const pending = new Set<"rolls" | "session" | "presence">();
 
@@ -51,6 +52,7 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
     const json = JSON.stringify(view);
     if (json !== state.sessionJson) {
       state.sessionJson = json;
+      state.visibleTokenKeys = new Set(listTokenPositions(view).keys());
       sendEvent("session", view satisfies GameSessionView);
     }
     return true;
@@ -102,6 +104,11 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
   const onSignal = (signal: GameSessionWake) => {
     if (typeof signal === "object" && "soundUserId" in signal) {
       if (signal.sceneId === state.viewedSceneId && signal.soundUserId !== userId) sendEvent("sound", { key: signal.key });
+      return;
+    }
+    if (typeof signal === "object" && "draggerUserId" in signal) {
+      const drags = signal.sceneId === state.viewedSceneId && signal.draggerUserId !== userId ? signal.drags.filter((drag) => state.visibleTokenKeys.has(drag.key)) : [];
+      if (drags.length) sendEvent("drag", drags);
       return;
     }
     if (typeof signal === "object" && "pingerUserId" in signal) {

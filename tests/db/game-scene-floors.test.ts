@@ -139,8 +139,9 @@ describe("свої звуки майстра", () => {
     const own = await uploadSound(gm.id, "tavern.m4a");
     const stranger = await uploadSound(player.id, "laugh.wav");
     expect(await setSceneAmbience(sessionId, gm.id, sceneId, [{ key: stranger.key, volume: 60 }])).toEqual({ ok: false, error: "sound_gone" });
-    expect(await setSceneAmbience(sessionId, gm.id, sceneId, [{ key: "rain", volume: 25 }, { key: own.key, volume: 60 }])).toEqual({ ok: true, value: null });
-    expect((await findGameSessionView(sessionId, player.id))!.ambience).toEqual([{ key: "rain", volume: 25 }, { key: own.key, volume: 60 }]);
+    const track = { onEnd: "next", startedAt: 1_000, pausedAt: null, duration: 42.5 } as const;
+    expect(await setSceneAmbience(sessionId, gm.id, sceneId, [{ key: "rain", volume: 25 }, { key: own.key, volume: 60, track }])).toEqual({ ok: true, value: null });
+    expect((await findGameSessionView(sessionId, player.id))!.ambience).toEqual([{ key: "rain", volume: 25 }, { key: own.key, volume: 60, track }]);
 
     await deleteOwnSound(player.id, own.key);
     expect(await isOwnSound(gm.id, own.key)).toBe(true);

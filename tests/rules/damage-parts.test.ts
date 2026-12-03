@@ -11,6 +11,12 @@ describe("шкода за типами", () => {
     ]);
   });
 
+  it("крит із подвоєнням суми подвоює кожну частину, тож опір рахується від подвоєної шкоди", () => {
+    const parts = splitDamageByType({ ...longsword, critical: "TOTAL" });
+    expect(parts.map(sumDamagePart)).toEqual([18, 14]);
+    expect(applyDamageDefenses(32, parts, (type) => (type === "BLUDGEONING" ? "resistant" : null)).damage).toBe(25);
+  });
+
   it("кубик без типу на типовій зброї б'є її типом", () => {
     expect(splitDamageByType({ damageType: "PIERCING", groups: [{ values: [5] }], extra: [{ sign: -1, label: "Зменшення", value: 2 }], bonus: 3 })).toEqual([{ damageType: "PIERCING", label: "", values: [5, -2], bonus: 3 }]);
   });

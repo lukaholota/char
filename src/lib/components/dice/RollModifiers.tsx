@@ -15,8 +15,8 @@ export type RollModifiers = { dice: ExtraDie[]; bonus: number };
 export const NO_ROLL_MODIFIERS: RollModifiers = { dice: [], bonus: 0 };
 
 const SIDES = [4, 6, 8, 10, 12] as const;
-const MAX_DICE = 4;
-const MAX_BONUS = 20;
+const MAX_DICE = 12;
+const MAX_BONUS = 99;
 const LABEL = "Ситуативно";
 const BUTTON = "min-h-11 rounded-xl border text-sm font-semibold transition active:scale-95 disabled:opacity-50";
 const IDLE = "border-white/10 bg-slate-900/60 text-slate-200 hover:bg-slate-800";
@@ -41,7 +41,11 @@ export function addSituationalDie(modifiers: RollModifiers, sides: number, sign:
 }
 
 export function changeSituationalBonus(modifiers: RollModifiers, step: number): RollModifiers {
-  return { ...modifiers, bonus: Math.max(-MAX_BONUS, Math.min(MAX_BONUS, modifiers.bonus + step)) };
+  return setSituationalBonus(modifiers, modifiers.bonus + step);
+}
+
+export function setSituationalBonus(modifiers: RollModifiers, bonus: number): RollModifiers {
+  return { ...modifiers, bonus: Number.isFinite(bonus) ? Math.max(-MAX_BONUS, Math.min(MAX_BONUS, Math.trunc(bonus))) : 0 };
 }
 
 export function RollModifiersToggle({ isOpen, modifiers, onToggle }: { isOpen: boolean; modifiers: RollModifiers; onToggle: () => void }) {
@@ -94,7 +98,17 @@ export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelP
         <button type="button" onClick={() => onChange(changeSituationalBonus(modifiers, -1))} aria-label="Зменшити бонус" className={cn(BUTTON, IDLE, "flex w-11 items-center justify-center")}>
           <Minus className="h-4 w-4" aria-hidden />
         </button>
-        <output aria-label="Бонус" className="w-12 text-center text-base font-bold tabular-nums text-amber-100">{formatModifier(modifiers.bonus)}</output>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={-MAX_BONUS}
+          max={MAX_BONUS}
+          aria-label="Бонус"
+          value={modifiers.bonus || ""}
+          placeholder="+0"
+          onChange={(event) => onChange(setSituationalBonus(modifiers, Number(event.target.value)))}
+          className="h-11 w-14 rounded-xl border border-white/10 bg-slate-950/60 text-center text-base font-bold tabular-nums text-amber-100 placeholder:text-amber-100/60"
+        />
         <button type="button" onClick={() => onChange(changeSituationalBonus(modifiers, 1))} aria-label="Збільшити бонус" className={cn(BUTTON, IDLE, "flex w-11 items-center justify-center")}>
           <Plus className="h-4 w-4" aria-hidden />
         </button>

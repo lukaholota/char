@@ -1,5 +1,5 @@
 import type { DiceRollAction, DiceRollContext, TargetSaveRequest } from "@/lib/stores/diceUIStore";
-import { GAME_ROLL_LIMITS, type GameRoll } from "@/rules/game-roll";
+import { computeGameRollTotal, GAME_ROLL_LIMITS, type GameRoll } from "@/rules/game-roll";
 import { findGameRollKind, type GameRollKind } from "@/rules/game-roll-target";
 import { findCreatureRollKind, isHealingAction, type HeroRollKind } from "@/rules/game-roll-hero-target";
 import { findSpellSaveDamage, type SaveEffect } from "@/rules/creature-save";
@@ -16,17 +16,18 @@ type ActionRequest = { context: DiceRollContext; action: DiceRollAction; d20Mode
 
 export function buildActionGameRoll({ context, action, d20Mode }: ActionRequest, outcome: DiceRollOutcome): GameRollPublication {
   const isD20 = outcome.d20Mode !== null;
-  const roll: GameRoll = {
+  const dice = {
     d20Mode: outcome.d20Mode,
     modeSources: isD20 && d20Mode !== "NORMAL" && d20Mode === action.mode ? clipList(action.modeSources ?? []) : [],
     groups: buildDiceGroups(action, outcome.dieValues),
     extra: outcome.extraValues.slice(0, GAME_ROLL_LIMITS.extraDice).map((die) => ({ sides: die.sides, sign: die.sign, label: clip(die.label, GAME_ROLL_LIMITS.textItem), value: die.value, ...(die.damageType ? { damageType: die.damageType } : {}) })),
     bonus: outcome.bonus,
-    total: outcome.total,
-    check: isD20 && context.check ? { dc: context.check.dc, isSuccess: outcome.total >= context.check.dc } : null,
     ...(!isD20 && outcome.damageType ? { damageType: outcome.damageType } : {}),
+    ...(!isD20 && outcome.critical ? { critical: outcome.critical } : {}),
     ...(!isD20 && outcome.bonusParts?.length ? { bonusParts: outcome.bonusParts.slice(0, GAME_ROLL_LIMITS.extraDice).map((part) => ({ ...part, label: clip(part.label, GAME_ROLL_LIMITS.textItem) })) } : {}),
   };
+  const total = computeGameRollTotal(dice);
+  const roll: GameRoll = { ...dice, total, check: isD20 && context.check ? { dc: context.check.dc, isSuccess: total >= context.check.dc } : null };
   const saveText = isD20 || !context.targetSave ? null : describeTargetSave(context.targetSave);
   const labelParts = context.isCreatureRoll ? [context.title, context.subtitle, action.label, saveText] : [context.title, action.label, saveText];
   const kind = findActionRollKind(context, action);

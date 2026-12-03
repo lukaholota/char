@@ -1,13 +1,15 @@
 import { Client } from "pg";
 import { parseTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { isSceneSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
+import { parseLiveTokenDrags, type LiveTokenDrag } from "@/rules/live-token-drag";
 import { isGameRollVisibility, type GameRollVisibility } from "@/rules/game-roll";
 import { GAME_SESSION_SIGNAL_CHANNEL, type GameSessionSignal } from "@/server/db/game-sessions";
 
 export type GameRollStart = { rollerUserId: number; visibility: GameRollVisibility };
 export type GameMapPing = { pingerUserId: number; sceneId: number; at: TokenPosition };
 export type GameSceneSound = { soundUserId: number; sceneId: number; key: SoundEffectKey | OwnSoundKey };
-export type GameSessionWake = GameSessionSignal | "resync" | GameRollStart | GameMapPing | GameSceneSound;
+export type GameTokenDrag = { draggerUserId: number; sceneId: number; drags: LiveTokenDrag[] };
+export type GameSessionWake = GameSessionSignal | "resync" | GameRollStart | GameMapPing | GameSceneSound | GameTokenDrag;
 type ParsedSignal = { sessionId: number; wake: Exclude<GameSessionWake, "resync"> };
 type Listener = (wake: GameSessionWake) => void;
 
@@ -86,12 +88,16 @@ function wakeEverySession(wake: GameSessionWake) {
 
 export function parseSignal(payload: string | undefined): ParsedSignal | null {
   try {
-    const parsed = JSON.parse(payload ?? "") as { s?: unknown; k?: unknown; u?: unknown; v?: unknown; c?: unknown; x?: unknown; y?: unknown; n?: unknown };
+    const parsed = JSON.parse(payload ?? "") as { s?: unknown; k?: unknown; u?: unknown; v?: unknown; c?: unknown; x?: unknown; y?: unknown; n?: unknown; t?: unknown };
     if (typeof parsed.s !== "number") return null;
     if (parsed.k === "rolling") return typeof parsed.u === "number" && isGameRollVisibility(parsed.v) ? { sessionId: parsed.s, wake: { rollerUserId: parsed.u, visibility: parsed.v } } : null;
     if (parsed.k === "ping") {
       const at = parseTokenPosition(parsed);
       return typeof parsed.u === "number" && typeof parsed.c === "number" && at ? { sessionId: parsed.s, wake: { pingerUserId: parsed.u, sceneId: parsed.c, at } } : null;
+    }
+    if (parsed.k === "drag") {
+      const drags = parseLiveTokenDrags(parsed.t);
+      return typeof parsed.u === "number" && typeof parsed.c === "number" && drags ? { sessionId: parsed.s, wake: { draggerUserId: parsed.u, sceneId: parsed.c, drags } } : null;
     }
     if (parsed.k === "sound") return typeof parsed.u === "number" && typeof parsed.c === "number" && isSceneSoundKey(parsed.n) ? { sessionId: parsed.s, wake: { soundUserId: parsed.u, sceneId: parsed.c, key: parsed.n } } : null;
     if (!["roll", "members", "session"].includes(parsed.k as string)) return null;

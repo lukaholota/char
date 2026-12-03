@@ -1,22 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
-import { Play, Trash2, Upload } from "lucide-react";
+import { Play, Square, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { deleteOwnSoundAction, listOwnSoundsAction, uploadOwnSoundAction } from "@/lib/actions/game-user-sounds";
 import { cn } from "@/lib/utils";
-import { OWN_SOUND_LIMITS, type AmbienceLayer, type OwnSoundKey } from "@/rules/game-atmosphere";
+import { OWN_SOUND_LIMITS, type OwnSoundKey } from "@/rules/game-atmosphere";
+import type { TrackPlayback } from "@/rules/scene-tracks";
 import type { OwnSound } from "@/server/db/user-sounds";
 import { Hint } from "./MapToolPanels";
+import { prepareOwnSound } from "./prepare-own-sound";
 
 export const CHIP = "flex h-11 min-w-0 items-center justify-center rounded-xl border px-2 text-sm";
 export const CHIP_OFF = "border-white/10 text-slate-300 hover:bg-white/10 hover:text-slate-100";
 export const CHIP_ON = "border-arcane-300/50 bg-arcane-300/15 text-slate-100";
 
 const CONNECTION_ERROR = "Не вдалося звʼязатися із сервером — спробуйте ще раз";
-const MAX_MEGABYTES = OWN_SOUND_LIMITS.bytes / 1024 / 1024;
 const ICON_BUTTON = cn(CHIP, CHIP_OFF, "w-11 shrink-0 px-0 disabled:opacity-40");
 
 export type OwnSoundLibrary = ReturnType<typeof useOwnSounds>;
@@ -40,26 +41,28 @@ export const findOwnSoundName = (sounds: OwnSound[] | null, key: OwnSoundKey) =>
 
 type Props = {
   library: OwnSoundLibrary;
-  layers: AmbienceLayer[];
+  playback: ReadonlyMap<string, TrackPlayback>;
   isAmbienceFull: boolean;
-  onPlay: (sound: OwnSound) => void;
-  onToggleLayer: (key: OwnSoundKey) => void;
+  onToggle: (key: OwnSoundKey) => void;
 };
 
-export function OwnSoundsSection({ library, layers, isAmbienceFull, onPlay, onToggleLayer }: Props) {
+export function OwnSoundsSection({ library, playback, isAmbienceFull, onToggle }: Props) {
   const { sounds, hasFailed, load, setSounds } = library;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isBusy, startBusy] = useTransition();
+  const [compressedPercent, setCompressedPercent] = useState<number | null>(null);
   const isFull = (sounds?.length ?? 0) >= OWN_SOUND_LIMITS.perUser;
 
   const uploadFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (file.size > OWN_SOUND_LIMITS.bytes) return void toast.error(`Файл завеликий — до ${MAX_MEGABYTES} МБ`);
     startBusy(async () => {
+      const sound = await prepareOwnSound(file, setCompressedPercent);
+      setCompressedPercent(null);
+      if (!sound) return;
       const formData = new FormData();
-      formData.set("file", file);
+      formData.set("file", sound);
       const uploaded = await uploadOwnSoundAction(formData).catch(() => null);
       if (!uploaded?.ok) return void toast.error(uploaded?.error ?? CONNECTION_ERROR);
       setSounds((current) => [uploaded.value, ...(current ?? [])]);
@@ -67,7 +70,7 @@ export function OwnSoundsSection({ library, layers, isAmbienceFull, onPlay, onTo
   };
 
   const deleteSound = async (sound: OwnSound) => {
-    const isConfirmed = await askToConfirm({ title: `Видалити «${sound.name}»?`, description: "Звук зникне з бібліотеки й перестане грати фоном у ваших сценах.", confirmLabel: "Видалити", isDestructive: true });
+    const isConfirmed = await askToConfirm({ title: `Видалити «${sound.name}»?`, description: "Звук зникне з бібліотеки й перестане грати у ваших сценах.", confirmLabel: "Видалити", isDestructive: true });
     if (!isConfirmed) return;
     startBusy(async () => {
       const result = await deleteOwnSoundAction(sound.key).catch(() => null);
@@ -82,7 +85,7 @@ export function OwnSoundsSection({ library, layers, isAmbienceFull, onPlay, onTo
         <p className="text-sm text-slate-300">Мої звуки</p>
         <Button type="button" variant="outline" disabled={isBusy || isFull || hasFailed} onClick={() => inputRef.current?.click()} className="h-11 shrink-0 gap-2">
           <Upload className="h-4 w-4" aria-hidden />
-          {isBusy ? "Зачекайте" : "Додати"}
+          {compressedPercent !== null ? `Стискаємо ${compressedPercent}%` : isBusy ? "Зачекайте" : "Додати"}
         </Button>
         <input ref={inputRef} type="file" accept=".mp3,.m4a,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav" className="hidden" onChange={uploadFile} />
       </div>
@@ -94,15 +97,12 @@ export function OwnSoundsSection({ library, layers, isAmbienceFull, onPlay, onTo
       ) : null}
       {sounds === null && !hasFailed ? <div className="h-11 rounded-xl border border-white/10 bg-white/5" aria-hidden /> : null}
       {sounds?.map((sound) => {
-        const isOn = layers.some((layer) => layer.key === sound.key);
+        const isPlaying = playback.get(sound.key)?.isPlaying ?? false;
         return (
           <div key={sound.key} className="flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-sm text-slate-200" title={sound.name}>{sound.name}</span>
-            <button type="button" aria-label={`${sound.name} — один раз для всіх`} onClick={() => onPlay(sound)} className={ICON_BUTTON}>
-              <Play className="h-4 w-4" aria-hidden />
-            </button>
-            <button type="button" aria-pressed={isOn} disabled={!isOn && isAmbienceFull} onClick={() => onToggleLayer(sound.key)} className={cn(CHIP, isOn ? CHIP_ON : CHIP_OFF, "shrink-0 px-3 disabled:opacity-40")}>
-              Фоном
+            <button type="button" aria-label={`${isPlaying ? "Зупинити" : "Грати"} для всіх: ${sound.name}`} disabled={isAmbienceFull && !playback.has(sound.key)} onClick={() => onToggle(sound.key)} className={cn(ICON_BUTTON, isPlaying && CHIP_ON)}>
+              {isPlaying ? <Square className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
             </button>
             <button type="button" aria-label={`Видалити «${sound.name}»`} disabled={isBusy} onClick={() => void deleteSound(sound)} className={ICON_BUTTON}>
               <Trash2 className="h-4 w-4" aria-hidden />
@@ -110,7 +110,7 @@ export function OwnSoundsSection({ library, layers, isAmbienceFull, onPlay, onTo
           </div>
         );
       })}
-      {sounds?.length === 0 ? <Hint>Завантажте MP3, M4A або WAV до {MAX_MEGABYTES} МБ — і грайте всім на сцені один раз чи фоном.</Hint> : null}
+      {sounds?.length === 0 ? <Hint>Завантажте MP3, M4A або WAV — і грайте всім на сцені.</Hint> : null}
       {isFull ? <Hint>У бібліотеці вже {OWN_SOUND_LIMITS.perUser} звуків — видаліть непотрібний, щоб додати новий.</Hint> : null}
     </section>
   );

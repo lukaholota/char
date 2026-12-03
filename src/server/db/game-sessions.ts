@@ -20,6 +20,7 @@ import { findItemDarkvisionRange, findMagicItemEffects } from "@/rules/magic-ite
 import { isMagicItemActive } from "@/lib/logic/magic-item-activation";
 import { buildSceneListItems, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
+import type { LiveTokenDrag } from "@/rules/live-token-drag";
 import { isTokenHiddenFromViewer, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { findHeroLifeState, type HeroLifeState } from "@/rules/hero-life-state";
 import { canEditPers } from "@/server/db/pers-actions";
@@ -129,6 +130,10 @@ export async function signalGameRollStart(sessionId: number, userId: number, vis
 /// Пінг на мапі теж живе лише в NOTIFY: потік показує його тим, хто дивиться ту саму сцену.
 export async function signalMapPing(sessionId: number, userId: number, sceneId: number, at: TokenPosition): Promise<void> {
   await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "ping", u: userId, c: sceneId, x: at.x, y: at.y })})`;
+}
+
+export async function signalTokenDrag(sessionId: number, userId: number, sceneId: number, drags: LiveTokenDrag[]): Promise<void> {
+  await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "drag", u: userId, c: sceneId, t: drags })})`;
 }
 
 export async function signalSceneSound(sessionId: number, userId: number, sceneId: number, key: SoundEffectKey | OwnSoundKey): Promise<void> {

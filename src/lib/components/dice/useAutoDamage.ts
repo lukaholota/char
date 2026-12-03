@@ -6,10 +6,11 @@ import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { findActionRollKind } from "@/lib/components/game/build-game-roll";
 import { useRollVerdictStore, waitForRollVerdict } from "@/lib/components/game/roll-verdict";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
+import type { CriticalDamage } from "@/rules/game-roll";
 import type { DiceRollOutcome } from "./roll-contexts";
+import { readCriticalDamage } from "./useRollPreferences";
 
 const SHOW_ATTACK_MS = 900;
-const CLOSE_TRAY_MS = 2500;
 const QUICK_CLOSE_TRAY_MS = 1000;
 const CRITICAL_KEY_SUFFIX = "-critical";
 
@@ -27,12 +28,15 @@ export function isAutoRolledAttack(context: DiceRollContext): boolean {
   return !context.next && action !== undefined && findActionRollKind(context, action) === "attack";
 }
 
-/// Критичне влучання подвоює кожен кубик шкоди, а не пласкі бонуси.
-export function buildCriticalDamageAction(action: DiceRollAction): DiceRollAction {
+/// За книгою критичне влучання подвоює кожен кубик шкоди, а не пласкі бонуси; кампанія може подвоювати всю суму.
+export function buildCriticalDamageAction(action: DiceRollAction, critical: CriticalDamage = "DICE"): DiceRollAction {
+  const key = `${action.key}${CRITICAL_KEY_SUFFIX}`;
+  if (critical === "TOTAL") return { ...action, key, critical };
   const extraDice = action.extraDice ?? [];
   return {
     ...action,
-    key: `${action.key}${CRITICAL_KEY_SUFFIX}`,
+    key,
+    critical,
     count: action.count * 2,
     ...(action.secondDice ? { secondDice: { ...action.secondDice, count: action.secondDice.count * 2 } } : {}),
     extraDice: [...extraDice, ...extraDice.filter((die) => die.sign > 0)],
@@ -43,7 +47,7 @@ export function buildCriticalDamageAction(action: DiceRollAction): DiceRollActio
 export function pickDamageAfterAttack(context: DiceRollContext, attack: DiceRollOutcome): DiceRollAction | null {
   const damage = findDamageAction(context);
   if (!damage || !attack.d20Mode || attack.baseValue === 1) return null;
-  return attack.baseValue === 20 ? buildCriticalDamageAction(damage) : damage;
+  return attack.baseValue === 20 ? buildCriticalDamageAction(damage, readCriticalDamage()) : damage;
 }
 
 export function isMissVerdict(event: Pick<GameRollEventView, "target" | "heroTarget">): boolean {
@@ -86,16 +90,14 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/// Лоток зникає після шкоди в кімнаті — результат уже в журналі. Гравець може попросити закривати його за секунду
-/// після кожного кидка; атака, за якою сама полетить шкода, чекає шкоди. Дотик до лотка лишає його відкритим.
+/// Лоток закривається сам лише на прохання гравця — за секунду після кидка; атака, за якою сама полетить шкода,
+/// чекає шкоди. Дотик до лотка лишає його відкритим.
 export function useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }: PanelRoll, isQuick: boolean, isDamageAuto: boolean) {
   useEffect(() => {
-    if (isRolling || !outcome || context.next) return;
+    if (!isQuick || isRolling || !outcome || context.next) return;
     const isInRoom = useGameSessionStore.getState().active !== null;
-    const kind = findActionRollKind(context, activeAction);
-    if (!isQuick) return isInRoom && kind === "damage" ? closeTrayUnlessTouched(CLOSE_TRAY_MS) : undefined;
-    if (isInRoom && isDamageAuto && kind === "attack" && pickDamageAfterAttack(context, outcome)) return closeTrayAfterMiss();
-    return closeTrayUnlessTouched(QUICK_CLOSE_TRAY_MS);
+    if (isInRoom && isDamageAuto && findActionRollKind(context, activeAction) === "attack" && pickDamageAfterAttack(context, outcome)) return closeTrayAfterMiss();
+    return closeTrayUnlessTouched();
   }, [context, activeAction, outcome, isRolling, isQuick, isDamageAuto]);
 }
 
@@ -103,7 +105,7 @@ function closeTrayAfterMiss(): () => void {
   let isCancelled = false;
   let stop = () => {};
   void waitForAttackHit(useRollVerdictStore.getState().key).then((isHit) => {
-    if (!isHit && !isCancelled) stop = closeTrayUnlessTouched(QUICK_CLOSE_TRAY_MS);
+    if (!isHit && !isCancelled) stop = closeTrayUnlessTouched();
   });
   return () => {
     isCancelled = true;
@@ -111,14 +113,14 @@ function closeTrayAfterMiss(): () => void {
   };
 }
 
-function closeTrayUnlessTouched(delayMs: number): () => void {
+function closeTrayUnlessTouched(): () => void {
   const keepOpen = (event: PointerEvent) => {
     if (event.target instanceof Element && event.target.closest("[data-dice-tray]")) stop();
   };
   const timer = setTimeout(() => {
     stop();
     useDiceUIStore.getState().close();
-  }, delayMs);
+  }, QUICK_CLOSE_TRAY_MS);
   const stop = () => {
     clearTimeout(timer);
     document.removeEventListener("pointerdown", keepOpen, true);

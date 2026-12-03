@@ -37,6 +37,7 @@ import { TokenName } from "./TokenName";
 import { TOKEN_SIZE_PX } from "./use-token-scale";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findBoardTokenSize, findGhostTokenSize, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { useShareTokenDrag } from "./use-share-token-drag";
 import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scaleGhostSize, scaleTokenSize, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
 
 type Point = { clientX: number; clientY: number };
@@ -178,8 +179,9 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
     : null;
   const placed: PlacedToken[] = shown.filter(isShownOnMap).map((creature) => ({ key: `creature-${creature.id}`, creatureId: creature.id, name: creature.label, position: moves.findPosition(creature)!, cells: findCells(creature) }));
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
-  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.id), from: draggedFrom, to: findSnappedDrop(dragged, ghost), cells: findCells(dragged), ghostPx: scaleGhostSize(findGhostTokenSize(layout, findCells(dragged), CREATURE_TOKEN_SIZE_SCALES[looks.findSize(dragged)]), looks.findTransform(dragged)) } : null;
+  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.id), from: draggedFrom, to: findSnappedDrop(dragged, ghost), at: findDropPosition(ghost), cells: findCells(dragged), ghostPx: scaleGhostSize(findGhostTokenSize(layout, findCells(dragged), CREATURE_TOKEN_SIZE_SCALES[looks.findSize(dragged)]), looks.findTransform(dragged)) } : null;
 
+  useShareTokenDrag(view.id, drag, group);
   const renderToken = (creature: MapCreatureView, size: string | number, shownName: TokenNameMode | null, onBoard: TokenOnBoard | null, handles: ReactNode = null) => {
     const position = moves.findPosition(creature);
     const onKeyDown = (event: KeyboardEvent) => {
@@ -250,7 +252,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       const isGrouped = group.isGrouped(findKey(creature.id));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={creature.id} position={position} size={size} isGroupFollower={isGrouped && ghost?.id !== creature.id} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
+        <MapTokenSlot key={creature.id} position={position} size={size} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
           {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx: scaleGhostSize(findGhostTokenSize(layout, findCells(creature), sizeScale), transform), labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
@@ -335,6 +337,7 @@ export const findCreaturePositionKey = (id: number) => `creature-position:${id}`
 function useCreatureMoves(view: GameSessionView) {
   const read = useOptimisticReader();
   const findPosition = (creature: MapCreatureView) => read(findCreaturePositionKey(creature.id), creature.token);
+  const isMovedLocally = (creature: MapCreatureView) => read.has(findCreaturePositionKey(creature.id));
   const findFloor = (creature: MapCreatureView): FloorId => read(`creature-floor:${creature.id}`, creature.floor);
   const isRemoved = (creature: MapCreatureView) => read(`creature-removed:${creature.id}`, false);
   const findPositionById = (id: number) => readOptimistic(findCreaturePositionKey(id), view.creatures.find((creature) => creature.id === id)?.token ?? null);
@@ -353,7 +356,7 @@ function useCreatureMoves(view: GameSessionView) {
     if (result.ok) captureGameEvent("game_creature_moved", { is_on_map: position !== null });
   };
 
-  return { findPosition, findFloor, isRemoved, show, send };
+  return { findPosition, isMovedLocally, findFloor, isRemoved, show, send };
 }
 
 /// Розмір, хіти і показ імен майстер бачить одразу; правдою їх робить наступний стан кімнати з сервера.

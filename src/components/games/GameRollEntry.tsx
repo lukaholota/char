@@ -5,7 +5,7 @@ import { Dices, EyeOff, Lock } from "lucide-react";
 import { formatModifier } from "@/lib/logic/utils";
 import { cn } from "@/lib/utils";
 import { pickD20Value } from "@/rules/dice-roll";
-import { findNaturalD20, hasRollResult, ROLL_MOODS, type GameRoll, type RollMood } from "@/rules/game-roll";
+import { CRITICAL_DAMAGE_LABELS, findNaturalD20, hasRollResult, ROLL_MOODS, type GameRoll, type RollMood } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionMemberView } from "@/server/db/game-sessions";
 import { describeDamageByType } from "@/lib/components/dice/roll-contexts";
@@ -125,6 +125,7 @@ function RollDetails({ roll }: { roll: GameRoll }) {
         </span>
       ))}
       {roll.bonus ? <span>{formatModifier(roll.bonus)}</span> : null}
+      {roll.critical ? <span className="font-semibold text-emerald-300">{CRITICAL_DAMAGE_LABELS[roll.critical]}</span> : null}
       {typed ? <span className="basis-full text-slate-200">Шкода: {typed}</span> : null}
     </div>
   );

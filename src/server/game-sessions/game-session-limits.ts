@@ -6,6 +6,8 @@ const rollTimesByUser = new Map<number, number[]>();
 const rollStartTimesByUser = new Map<number, number[]>();
 const tokenMoveTimesByUser = new Map<number, number[]>();
 const mapPingTimesByUser = new Map<number, number[]>();
+const tokenDragTimesByUser = new Map<number, number[]>();
+const TOKEN_DRAGS_PER_WINDOW = 160;
 const sceneSoundTimesByUser = new Map<number, number[]>();
 const openStreamsByUser = new Map<number, number>();
 
@@ -26,13 +28,17 @@ export function tryTakeMapPingSlot(userId: number, now = Date.now()): boolean {
   return tryTakeSlot(mapPingTimesByUser, userId, now);
 }
 
+export function tryTakeTokenDragSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(tokenDragTimesByUser, userId, now, TOKEN_DRAGS_PER_WINDOW);
+}
+
 export function tryTakeSceneSoundSlot(userId: number, now = Date.now()): boolean {
   return tryTakeSlot(sceneSoundTimesByUser, userId, now);
 }
 
-function tryTakeSlot(timesByUser: Map<number, number[]>, userId: number, now: number): boolean {
+function tryTakeSlot(timesByUser: Map<number, number[]>, userId: number, now: number, limit = ROLLS_PER_WINDOW): boolean {
   const recent = (timesByUser.get(userId) ?? []).filter((time) => now - time < ROLL_WINDOW_MS);
-  if (recent.length >= ROLLS_PER_WINDOW) {
+  if (recent.length >= limit) {
     timesByUser.set(userId, recent);
     return false;
   }

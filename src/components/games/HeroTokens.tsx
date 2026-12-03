@@ -18,6 +18,7 @@ import { HeroConditionToggles, HeroConditionsDialog, HeroTokenLook } from "./Her
 import { useRoomHeroSheetOpener } from "./use-room-hero-sheet";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
 import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, isAboveThumbnail, findBoardTokenSize, findGhostTokenSize, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { useShareTokenDrag } from "./use-share-token-drag";
 import { SpotlightAura, findSpotlightRingClass, useIsHeroTurn } from "./combat-turn";
 import { TokenConditionMarks } from "./TokenConditionMarks";
 import { useIsTokenInvisible, useSpotlightStyle, useSpotlightControl } from "./use-token-conditions";
@@ -155,8 +156,11 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
     return position ? [{ key: `hero-${member.heroId}`, name: member.persName ?? member.name, position, cells: HERO_CELLS, ...(member.persId !== null ? { persId: member.persId } : {}) }] : [];
   });
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
-  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.heroId), from: draggedFrom, to: walk?.ghost === ghost ? walk.at : findSnappedDrop(ghost), cells: HERO_CELLS, ghostPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transforms.find(dragged)), isBlocked: walk?.ghost === ghost && walk.isBlocked } : null;
+  const walking = ghost && walk?.ghost === ghost ? walk : null;
+  const isBlocked = Boolean(walking?.isBlocked);
+  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.heroId), from: draggedFrom, to: walking ? walking.at : findSnappedDrop(ghost), at: isBlocked ? null : findDropPosition(ghost), cells: HERO_CELLS, ghostPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transforms.find(dragged)), isBlocked } : null;
   const size = findBoardTokenSize(layout, HERO_CELLS, 1);
+  useShareTokenDrag(view.id, drag, group);
 
   return {
     ghost,
@@ -180,7 +184,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
       const isGrouped = group.isGrouped(findKey(member.heroId));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={member.heroId} position={position} size={shownSize} isGroupFollower={isGrouped && ghost?.id !== member.heroId} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
+        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={shownSize} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
           {renderToken(member, shownSize, { screenPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transform), labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
@@ -289,6 +293,7 @@ export function useTokenMoves(view: GameSessionView) {
   const read = useOptimisticReader();
   const findKey = (member: GameSessionMemberView) => findHeroPositionKey(view.viewedSceneId, member.heroId);
   const findPosition = (member: GameSessionMemberView) => read(findKey(member), member.token);
+  const isMovedLocally = (member: GameSessionMemberView) => read.has(findKey(member));
   const findFloorKey = (member: GameSessionMemberView) => `hero-floor:${view.viewedSceneId}:${member.heroId}`;
   const findFloor = (member: GameSessionMemberView): FloorId => read(findFloorKey(member), member.floor);
   const showPosition = (member: GameSessionMemberView, position: TokenPosition | null) => {
@@ -306,7 +311,7 @@ export function useTokenMoves(view: GameSessionView) {
     if (result.ok) captureGameEvent("game_token_moved", { is_own: member.userId === view.myUserId, is_on_map: position !== null });
   };
 
-  return { findPosition, findFloor, showPosition, sendPosition };
+  return { findPosition, isMovedLocally, findFloor, showPosition, sendPosition };
 }
 
 /// Поворот і розмір героя належать сцені: на іншій сцені той самий герой стоїть як звичайно.

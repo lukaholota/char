@@ -24,7 +24,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), moveSceneDrawingAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn() }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), moveSceneDrawingAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
 vi.mock("@/lib/actions/game-token-images", () => ({ listTokenImagesAction: async () => ({ ok: true, value: ["token-images/1/chest"] }) }));
 vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: async () => ({ ok: true, value: { folders: [], images: [{ imageKey: "token-images/1/chest", folderId: null }] } }), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: vi.fn() }));
 vi.mock("@/lib/actions/game-creature-border-color", () => ({ setMapCreatureBorderColorAction: vi.fn(async () => ({ ok: true, value: null })) }));
@@ -49,6 +49,7 @@ vi.mock("@/lib/actions/game-sessions", () => ({
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useNoAiHref: () => (href: string) => href, useModeRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }), useNoAiMode: () => ({ enabled: false }) }));
 vi.mock("@/hooks/useCreatureStatblock", () => ({ useCreatureStatblock: () => ({ creature: null, loreGroup: null }) }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
+vi.mock("@/lib/components/game/scene-sounds", async (importOriginal) => ({ ...(await importOriginal<object>()), measureTrackDuration: mocks.measureTrackDuration }));
 vi.mock("@/lib/actions/game-scene-tools", () => ({
   changeSceneFogAction: mocks.changeSceneFogAction,
   changeSceneGridAction: mocks.changeSceneGridAction,
@@ -154,7 +155,7 @@ function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
     drawings: [],
     objects: [],
     walls: [],
-    lighting: "off", darkvisionLook: "grey", houseRules: { attunementLimit: null, magicSystem: null, damageTypes: [], isDamageConfirmedByGm: true, isAttackTrayShown: true, isDamageAutoRolled: true, isMoveGridOutsideCombat: false, isRollInstant: true, isTrayClosedAfterRoll: false }, lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
+    lighting: "off", darkvisionLook: "grey", houseRules: { attunementLimit: null, magicSystem: null, damageTypes: [], isDamageConfirmedByGm: true, isAttackTrayShown: true, isDamageAutoRolled: true, isMoveGridOutsideCombat: false, isRollInstant: true, isTrayClosedAfterRoll: false, isCriticalTotalDoubled: false }, lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
     viewedSceneId: 1,
     activeSceneId: null,
     scenes: [],
@@ -828,16 +829,61 @@ describe("обʼєкти на мапі", () => {
     expect(screen.queryByRole("button", { name: "Обʼєкти" })).toBeNull();
   });
 
-  it("майстер вмикає свій звук фоном, і гучність підписана його назвою", async () => {
+  it("майстер ставить свій трек на сцену й керує ним: пауза, режим кінця, гучність", async () => {
     mocks.setSceneAmbienceAction.mockResolvedValue({ ok: true, value: null });
+    const key = "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab";
     render(<GameRoomMap view={gmView()} />);
     fireEvent.click(screen.getByRole("button", { name: "Звуки" }));
     const own = await screen.findByRole("region", { name: "Мої звуки" });
     expect(await within(own).findByText("Сміх корчмаря")).toBeTruthy();
-    await act(async () => fireEvent.click(within(own).getByRole("button", { name: "Фоном" })));
-    expect(mocks.setSceneAmbienceAction).toHaveBeenCalledWith(7, 1, [{ key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab", volume: 60 }]);
-    expect(within(own).getByRole("button", { name: "Фоном" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("radiogroup", { name: "Гучність: Сміх корчмаря" })).toBeTruthy();
+    await act(async () => fireEvent.click(within(own).getByRole("button", { name: "Грати для всіх: Сміх корчмаря" })));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [{ key, volume: 60, track: { onEnd: "loop", startedAt: expect.any(Number), pausedAt: null, duration: 42 } }]);
+    expect(within(own).getByRole("button", { name: "Зупинити для всіх: Сміх корчмаря" })).toBeTruthy();
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Пауза: Сміх корчмаря" })));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [{ key, volume: 60, track: expect.objectContaining({ onEnd: "loop", startedAt: null, pausedAt: expect.any(Number) }) }]);
+    expect(screen.getByRole("button", { name: "Грати: Сміх корчмаря" })).toBeTruthy();
+
+    const endMode = screen.getByRole("button", { name: /^Після кінця: Повтор/ });
+    await waitFor(() => expect((endMode as HTMLButtonElement).disabled).toBe(false));
+    await act(async () => fireEvent.click(endMode));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [expect.objectContaining({ track: expect.objectContaining({ onEnd: "next", duration: 42 }) })]);
+
+    const volume = screen.getByRole("slider", { name: "Гучність для всіх: Сміх корчмаря" });
+    fireEvent.change(volume, { target: { value: "30" } });
+    expect(mocks.setSceneAmbienceAction).toHaveBeenCalledTimes(3);
+    await act(async () => fireEvent.pointerUp(volume));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [expect.objectContaining({ volume: 30 })]);
+  });
+
+  it("короткий свій звук грає один раз, а та сама кнопка його зупиняє", async () => {
+    mocks.setSceneAmbienceAction.mockResolvedValue({ ok: true, value: null });
+    mocks.measureTrackDuration.mockResolvedValueOnce(12);
+    render(<GameRoomMap view={gmView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Звуки" }));
+    const play = await screen.findByRole("button", { name: "Грати для всіх: Сміх корчмаря" });
+    await act(async () => fireEvent.click(play));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [expect.objectContaining({ track: expect.objectContaining({ onEnd: "stop", startedAt: expect.any(Number) }) })]);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Зупинити для всіх: Сміх корчмаря" })));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [expect.objectContaining({ track: expect.objectContaining({ startedAt: null, pausedAt: null }) })]);
+    expect(screen.getByRole("button", { name: /^Після кінця: Один раз/ })).toBeTruthy();
+  });
+
+  it("майстер ставить фон сцени й міняє гучність для всіх повзунком, що шле зміну лише після відпускання", async () => {
+    mocks.setSceneAmbienceAction.mockResolvedValue({ ok: true, value: null });
+    render(<GameRoomMap view={gmView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Звуки" }));
+    const ambience = screen.getByRole("region", { name: "Фон сцени" });
+    await act(async () => fireEvent.click(within(ambience).getByRole("button", { name: "Печера" })));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [{ key: "cave", volume: 60 }]);
+
+    const volume = within(ambience).getByRole("slider", { name: "Гучність для всіх: Печера" });
+    fireEvent.change(volume, { target: { value: "85" } });
+    fireEvent.change(volume, { target: { value: "35" } });
+    expect(mocks.setSceneAmbienceAction).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.pointerUp(volume));
+    expect(mocks.setSceneAmbienceAction).toHaveBeenCalledTimes(2);
+    expect(mocks.setSceneAmbienceAction).toHaveBeenLastCalledWith(7, 1, [{ key: "cave", volume: 35 }]);
   });
 
   it("з набору обʼєкт стає з шириною з каталогу", async () => {

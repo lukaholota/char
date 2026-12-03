@@ -50,7 +50,8 @@ export function useOptimistic<T>(key: string, server: T): T {
 /// Для списків токенів: одна підписка на всі ключі.
 export function useOptimisticReader() {
   const overrides = useOverrides();
-  return <T>(key: string, server: T): T => (overrides[key] ? (overrides[key].value as T) : server);
+  const read = <T>(key: string, server: T): T => (overrides[key] ? (overrides[key].value as T) : server);
+  return Object.assign(read, { has: (key: string) => key in overrides });
 }
 
 /// Показати без запиту — наприклад, токен під стрілками, поки клавішу не відпустили.
