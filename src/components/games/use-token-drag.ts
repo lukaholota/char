@@ -21,7 +21,7 @@ export function useTokenDrag<Id = number>(onDrop: (id: Id, point: Point) => void
   const stopDrag = useRef<() => void>(() => undefined);
   useEffect(() => () => stopDrag.current(), []);
 
-  const startDrag = (id: Id, start: PointerEvent<HTMLElement>) => {
+  const startDrag = (id: Id, start: PointerEvent<Element>) => {
     stopDrag.current();
     let isDragging = false;
     const isHeld = touchHoldMs !== undefined && start.pointerType === "touch";
@@ -67,7 +67,7 @@ export function useTokenDrag<Id = number>(onDrop: (id: Id, point: Point) => void
   };
 
   const bindToken = (id: Id) => ({
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+    onPointerDown: (event: PointerEvent<Element>) => {
       if (event.button !== 0) return;
       if (event.pointerType === "mouse") event.preventDefault();
       event.currentTarget.setPointerCapture?.(event.pointerId);

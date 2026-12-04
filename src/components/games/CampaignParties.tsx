@@ -102,28 +102,35 @@ function PartyForm({ view, party, onDone }: { view: GameSessionView; party: Game
   );
 }
 
+type NamedHero = PartyHeroView & { name: string };
+
 function PartyHeroes({ view }: { view: GameSessionView }) {
+  const heroes = view.partyHeroes.filter((hero): hero is NamedHero => hero.name !== null);
+  const heroless = view.partyHeroes.filter((hero) => hero.name === null);
   return (
     <details className="group rounded border border-white/10">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm text-slate-200 [&::-webkit-details-marker]:hidden">
-        Хто в якій партії · {view.partyHeroes.length}
+        Хто в якій партії · {heroes.length}
         <ChevronRight className="h-4 w-4 text-slate-400 group-open:rotate-90" aria-hidden />
       </summary>
-      <ul className="space-y-2 px-3 pb-3">
-        {view.partyHeroes.map((hero) => <PartyHeroRow key={hero.heroId} view={view} hero={hero} />)}
-      </ul>
+      <div className="space-y-2 px-3 pb-3">
+        <ul className="space-y-2">
+          {heroes.map((hero) => <PartyHeroRow key={hero.heroId} view={view} hero={hero} />)}
+        </ul>
+        {heroless.length ? <p className="text-xs text-slate-400">Ще без персонажа: {heroless.map((hero) => hero.playerName).join(", ")}</p> : null}
+      </div>
     </details>
   );
 }
 
-function PartyHeroRow({ view, hero }: { view: GameSessionView; hero: PartyHeroView }) {
+function PartyHeroRow({ view, hero }: { view: GameSessionView; hero: NamedHero }) {
   const { run, isPending } = usePartyAction();
   const assign = (value: string) => run(() => assignHeroToPartyAction(view.id, hero.heroId, value === ALL_PARTIES ? null : Number(value)));
   return (
     <li className="flex items-center gap-3">
       <span className="min-w-0 flex-1 text-sm">
         <span className="block truncate text-slate-100">{hero.name}</span>
-        {hero.playerName === hero.name ? null : <span className="block truncate text-xs text-slate-400">{hero.playerName}</span>}
+        <span className="block truncate text-xs text-slate-400">{hero.playerName}</span>
       </span>
       <Select value={hero.partyId === null ? ALL_PARTIES : String(hero.partyId)} onValueChange={assign} disabled={isPending}>
         <SelectTrigger aria-label={`Партія: ${hero.name}`} className="h-11 w-40 shrink-0">

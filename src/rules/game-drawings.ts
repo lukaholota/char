@@ -1,5 +1,6 @@
 import { MAP_VIEW_WIDTH, toViewPoint } from "./game-grid";
 import type { TokenPosition } from "./game-map";
+import { isRotation, isSortOrder } from "./game-objects";
 import { parseHexColor } from "./map-colors";
 import { buildRectOutline, fromStoredPoints, isPointNearStroke, isSamePoint, parseStrokePoints, roundShare, toStoredPoints } from "./map-strokes";
 import { isPointInPolygon } from "./map-visibility";
@@ -24,18 +25,18 @@ export const DRAWING_FONTS = ["plain", "antique", "hand", "ornate"] as const;
 export type DrawingFont = (typeof DRAWING_FONTS)[number];
 export const TEXT_EFFECTS = ["none", "outline", "shadow", "glow"] as const;
 export type TextEffect = (typeof TEXT_EFFECTS)[number];
-/// Висота рядка — частка ширини мапи.
-export const DRAWING_TEXT_SIZES = { small: 0.025, medium: 0.04, large: 0.07 } as const;
-export type DrawingTextSize = keyof typeof DRAWING_TEXT_SIZES;
+/// Розмір — тисячні частки ширини мапи: у тексту це висота рядка, у решти — більша сторона рамки.
+export const DRAWING_TEXT_SIZE = { min: 10, max: 200, step: 5, initial: 40 } as const;
+export const DRAWING_SIZE_RANGE = { min: 5, max: 1000 } as const;
 export type DrawingLabel = { text: string; font: DrawingFont; effect: TextEffect };
-export type DrawingStroke = { shape: DrawingShape; isFilled: boolean; fillOpacity: number; color: string; width: DrawingWidth; points: TokenPosition[]; label: DrawingLabel | null };
+export type DrawingStroke = { shape: DrawingShape; isFilled: boolean; fillOpacity: number; color: string; width: DrawingWidth; points: TokenPosition[]; label: DrawingLabel | null; rotation: number; sortOrder: number };
 export type SceneDrawingView = DrawingStroke & { id: number; userId: number };
+export type DrawingEdit = { id: number; stroke: DrawingStroke };
 
 /// perSave дорівнює perScene: скасоване «Стерти все» повертає всі лінії одним запитом.
 export const DRAWING_LIMITS = { perScene: 300, perSave: 300, eraserReach: 0.015, polygonPoints: 40, textLength: 200, textLines: 6 } as const;
 export const SOLID_FILL = 1;
 export const SEE_THROUGH_FILL = 0.4;
-const MIN_RESIZE_SCALE = 0.05;
 const TEXT_CHAR_WIDTH = 0.6;
 const TEXT_LINE_HEIGHT = 1.2;
 
@@ -64,13 +65,13 @@ function parseDrawingLabel(raw: unknown): DrawingLabel | null {
 
 export function parseDrawingStroke(raw: unknown): DrawingStroke | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { shape = "line", isFilled = false, fillOpacity = SOLID_FILL, color, width, points, label = null } = raw as Record<string, unknown>;
+  const { shape = "line", isFilled = false, fillOpacity = SOLID_FILL, color, width, points, label = null, rotation = 0, sortOrder = 0 } = raw as Record<string, unknown>;
   const [parsedColor, parsedOpacity, parsedLabel] = [parseDrawingColor(color), parseFillOpacity(fillOpacity), parseDrawingLabel(label)];
   if (!isOneOf(DRAWING_SHAPES, shape) || typeof isFilled !== "boolean" || !parsedColor || parsedOpacity === null || !isDrawingWidth(width)) return null;
-  if ((shape === "text") !== (parsedLabel !== null)) return null;
+  if ((shape === "text") !== (parsedLabel !== null) || !isRotation(rotation) || !isSortOrder(sortOrder)) return null;
   const parsed = parseStrokePoints(points);
   if (!parsed || !hasShapePoints(shape, parsed)) return null;
-  return { shape, isFilled: shape !== "line" && shape !== "text" && isFilled, fillOpacity: parsedOpacity, color: parsedColor, width, points: parsed, label: parsedLabel };
+  return { shape, isFilled: shape !== "line" && shape !== "text" && isFilled, fillOpacity: parsedOpacity, color: parsedColor, width, points: parsed, label: parsedLabel, rotation, sortOrder };
 }
 
 export function parseDrawingStrokes(raw: unknown): DrawingStroke[] | null {
@@ -79,11 +80,19 @@ export function parseDrawingStrokes(raw: unknown): DrawingStroke[] | null {
   return parsed.every((stroke) => stroke !== null) ? (parsed as DrawingStroke[]) : null;
 }
 
-type DrawingRow = { id: number; userId: number; shape: string; isFilled: boolean; fillOpacity: number; color: string; width: string; points: unknown; text: string | null; font: string | null; textEffect: string | null };
+export function parseDrawingEdits(raw: unknown): DrawingEdit[] | null {
+  if (!Array.isArray(raw)) return null;
+  const strokes = parseDrawingStrokes(raw.map((edit) => edit?.stroke));
+  const ids = raw.map((edit) => edit?.id);
+  if (!strokes || !ids.every((id) => Number.isInteger(id) && id > 0) || new Set(ids).size !== ids.length) return null;
+  return strokes.map((stroke, index) => ({ id: ids[index], stroke }));
+}
+
+type DrawingRow = { id: number; userId: number; shape: string; isFilled: boolean; fillOpacity: number; color: string; width: string; points: unknown; text: string | null; font: string | null; textEffect: string | null; rotation: number; sortOrder: number };
 
 export function buildDrawingView(row: DrawingRow): SceneDrawingView[] {
   const label = row.text === null ? null : { text: row.text, font: row.font, effect: row.textEffect };
-  const stroke = parseDrawingStroke({ shape: row.shape, isFilled: row.isFilled, fillOpacity: row.fillOpacity, color: row.color, width: row.width, points: fromStoredPoints(row.points), label });
+  const stroke = parseDrawingStroke({ shape: row.shape, isFilled: row.isFilled, fillOpacity: row.fillOpacity, color: row.color, width: row.width, points: fromStoredPoints(row.points), label, rotation: row.rotation, sortOrder: row.sortOrder });
   return stroke ? [{ ...stroke, id: row.id, userId: row.userId }] : [];
 }
 
@@ -107,8 +116,8 @@ function buildTextOutline(points: TokenPosition[], text: string, aspect: number)
   return buildRectOutline(points[0], toSharePoint(far, aspect));
 }
 
-export function buildTextPoints(at: TokenPosition, size: DrawingTextSize, aspect: number): TokenPosition[] {
-  const height = DRAWING_TEXT_SIZES[size] * aspect;
+export function buildTextPoints(at: TokenPosition, size: number, aspect: number): TokenPosition[] {
+  const height = (size / 1000) * aspect;
   const top = Math.max(0, Math.min(at.y, 1 - height));
   return [{ x: roundShare(at.x), y: roundShare(top) }, { x: roundShare(at.x), y: roundShare(top + height) }];
 }
@@ -128,17 +137,23 @@ export function findShapeOutline({ shape, points, label }: Pick<DrawingStroke, "
   });
 }
 
-function isPointOnDrawing(point: TokenPosition, drawing: DrawingStroke, aspect: number): boolean {
+/// Точка, куди потрапив би дотик, якби фігуру не повертали.
+function turnBack(point: TokenPosition, drawing: DrawingStroke, aspect: number): TokenPosition {
+  if (!drawing.rotation) return point;
+  const [view, centre] = [toViewPoint(point, aspect), toViewPoint(findDrawingCentre(drawing, aspect), aspect)];
+  const angle = (-drawing.rotation * Math.PI) / 180;
+  const [dx, dy] = [view.x - centre.x, view.y - centre.y];
+  return toSharePoint({ x: centre.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: centre.y + dx * Math.sin(angle) + dy * Math.cos(angle) }, aspect);
+}
+
+function isPointOnDrawing(touched: TokenPosition, drawing: DrawingStroke, aspect: number): boolean {
+  const point = turnBack(touched, drawing, aspect);
   const outline = findShapeOutline(drawing, aspect);
   if (isPointNearStroke(point, outline, DRAWING_WIDTHS[drawing.width] / 2 + DRAWING_LIMITS.eraserReach, aspect)) return true;
   return (drawing.isFilled || drawing.shape === "text") && isPointInPolygon(toViewPoint(point, aspect), outline.map((each) => toViewPoint(each, aspect)));
 }
 
-export function findErasableDrawingIds(point: TokenPosition, drawings: SceneDrawingView[], aspect: number, userId: number, isGm: boolean): number[] {
-  return drawings.filter((drawing) => canEditDrawing(drawing, userId, isGm) && isPointOnDrawing(point, drawing, aspect)).map((drawing) => drawing.id);
-}
-
-/// Верхня — намальована останньою.
+/// Список уже впорядкований за шарами: верхня — остання.
 export function findEditableDrawingAt(point: TokenPosition, drawings: SceneDrawingView[], aspect: number, userId: number, isGm: boolean): SceneDrawingView | null {
   return drawings.findLast((drawing) => canEditDrawing(drawing, userId, isGm) && isPointOnDrawing(point, drawing, aspect)) ?? null;
 }
@@ -157,17 +172,29 @@ export function moveDrawingPoints(points: TokenPosition[], from: TokenPosition, 
   return points.map((point) => ({ x: roundShare(point.x + dx), y: roundShare(point.y + dy) }));
 }
 
-/// Пропорційно від протилежного кута; null — фігура вийшла б за мапу чи стала б крихітною.
-export function resizeDrawingPoints(points: TokenPosition[], anchor: TokenPosition, handle: TokenPosition, at: TokenPosition, aspect: number): TokenPosition[] | null {
-  const [origin, reach, target] = [anchor, handle, at].map((point) => toViewPoint(point, aspect));
-  const [rx, ry] = [reach.x - origin.x, reach.y - origin.y];
-  const lengthSquared = rx * rx + ry * ry;
-  if (lengthSquared === 0) return null;
-  const scale = ((target.x - origin.x) * rx + (target.y - origin.y) * ry) / lengthSquared;
-  if (scale < MIN_RESIZE_SCALE) return null;
-  const scaled = points.map((point) => {
+export function findDrawingCentre(drawing: DrawingStroke, aspect: number): TokenPosition {
+  const { from, to } = findDrawingBounds(drawing, aspect);
+  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+}
+
+export function findDrawingSize(drawing: DrawingStroke, aspect: number): number {
+  if (drawing.shape === "text") return Math.round(findTextFontSize(drawing.points, aspect) * 10);
+  const bounds = findDrawingBounds(drawing, aspect);
+  const [from, to] = [toViewPoint(bounds.from, aspect), toViewPoint(bounds.to, aspect)];
+  return Math.round(Math.max(to.x - from.x, to.y - from.y) * 10);
+}
+
+/// Росте від середини; null — крапка або фігура, більша за мапу.
+export function resizeDrawing<T extends DrawingStroke>(drawing: T, size: number, aspect: number): T | null {
+  const current = findDrawingSize(drawing, aspect);
+  if (!current) return null;
+  const centre = toViewPoint(findDrawingCentre(drawing, aspect), aspect);
+  const scaled = drawing.points.map((point) => {
     const view = toViewPoint(point, aspect);
-    return toSharePoint({ x: origin.x + (view.x - origin.x) * scale, y: origin.y + (view.y - origin.y) * scale }, aspect);
+    return toSharePoint({ x: centre.x + ((view.x - centre.x) * size) / current, y: centre.y + ((view.y - centre.y) * size) / current }, aspect);
   });
-  return scaled.every((point) => point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1) ? scaled.map((point) => ({ x: roundShare(point.x), y: roundShare(point.y) })) : null;
+  const isTooBig = (values: number[]) => Math.max(...values) - Math.min(...values) > 1;
+  if (isTooBig(scaled.map((point) => point.x)) || isTooBig(scaled.map((point) => point.y))) return null;
+  const noShift = { x: 0, y: 0 };
+  return { ...drawing, points: moveDrawingPoints(scaled, noShift, noShift) };
 }

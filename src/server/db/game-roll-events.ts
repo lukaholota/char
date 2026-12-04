@@ -15,6 +15,7 @@ import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
 import { findCreatureCommand } from "@/server/db/game-map-creatures";
 import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, revertRollDamage, revertSaveDamage } from "@/server/db/game-roll-target";
 import { buildAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, type GameSessionResult } from "@/server/db/game-sessions";
+import { refreshRolledCreatures } from "@/server/db/linked-creatures";
 
 export type GameRollEventView = {
   seq: number;
@@ -151,7 +152,10 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
   if (!author.ok) return author;
   const authorViewer = { userId: authorUserId, isGm: author.value.isGm };
   if (!author.value.isGm && isGmOnlyRoll(draft) && !(await isOwnCreatureRoll(sessionId, authorUserId, draft))) return { ok: false, error: "forbidden" };
-  const heroes = await findRoomHeroes(sessionId, [...(draft.saves?.persIds ?? []), ...(draft.heroTarget ? [draft.heroTarget.persId] : [])]);
+  const [heroes] = await Promise.all([
+    findRoomHeroes(sessionId, [...(draft.saves?.persIds ?? []), ...(draft.heroTarget ? [draft.heroTarget.persId] : [])]),
+    refreshRolledCreatures(sessionId, [...(draft.saves?.creatureIds ?? []), ...(draft.target ? [draft.target.creatureId] : [])]),
+  ]);
   return prisma.$transaction(async (tx) => {
     const [session] = await tx.$queryRaw<{ last_event_seq: bigint; archived_at: Date | null; house_rules: unknown }[]>`
       SELECT last_event_seq, archived_at, house_rules FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;

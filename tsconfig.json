@@ -50,7 +50,9 @@
     ".next-claude-bestiary/types/**/*.ts",
     ".next-claude-bestiary/dev/types/**/*.ts",
     ".next-ammo-probe/types/**/*.ts",
-    ".next-ammo-probe/dev/types/**/*.ts"
+    ".next-ammo-probe/dev/types/**/*.ts",
+    ".next-browser-check/types/**/*.ts",
+    ".next-browser-check/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

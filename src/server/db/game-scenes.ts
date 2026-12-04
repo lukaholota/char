@@ -8,7 +8,7 @@ import type { MapTokenMoves } from "@/rules/map-group";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { SceneLayout } from "@/rules/uvtt-import";
 import { toWallColumns } from "@/server/db/game-scene-walls";
-import { GAME_SCENE_LIMITS, findLibraryMap, findViewedSceneId, isRoomUploadedMapKey, parseSceneName, type SceneMapSource } from "@/rules/game-scenes";
+import { GAME_SCENE_LIMITS, findLibraryMap, findViewedSceneId, isRoomUploadedMapKey, parseSceneFolder, parseSceneName, type SceneMapSource } from "@/rules/game-scenes";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import { buildDetailedMapWebp } from "@/server/media/image-processing";
@@ -20,7 +20,7 @@ const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 const succeed = <T,>(value: T) => ({ ok: true as const, value });
 
 /// layout — стіни, двері, світло й сітка з файлу Universal VTT; без картинки їх нема до чого прикласти.
-export async function createGameScene(sessionId: number, userId: number, rawName: unknown, source: SceneMapSource, layout: SceneLayout | null = null): Promise<GameSessionResult<{ id: number }>> {
+export async function createGameScene(sessionId: number, userId: number, rawName: unknown, source: SceneMapSource, layout: SceneLayout | null = null, rawFolder: unknown = ""): Promise<GameSessionResult<{ id: number }>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
   const name = parseSceneName(rawName);
@@ -33,7 +33,7 @@ export async function createGameScene(sessionId: number, userId: number, rawName
     const sceneCount = await tx.gameScene.count({ where: { sessionId } });
     if (sceneCount >= GAME_SCENE_LIMITS.perRoom) return fail("scene_limit");
     const mapData = buildSceneMapData({ ...resolvedMap.value, grid: layout?.grid ?? resolvedMap.value.grid });
-    const scene = await tx.gameScene.create({ data: { sessionId, name, ...mapData, lighting: layout?.lighting }, select: { id: true } });
+    const scene = await tx.gameScene.create({ data: { sessionId, name, folder: parseSceneFolder(rawFolder), ...mapData, lighting: layout?.lighting }, select: { id: true } });
     if (layout) await createSceneLayout(tx, scene.id, layout);
     await tx.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { openSceneId: scene.id } });
     if (sceneCount === 0) await tx.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: scene.id } });
@@ -44,12 +44,12 @@ export async function createGameScene(sessionId: number, userId: number, rawName
   return created;
 }
 
-export async function renameGameScene(sessionId: number, userId: number, sceneId: number, rawName: unknown): Promise<GameSessionResult<null>> {
+export async function renameGameScene(sessionId: number, userId: number, sceneId: number, rawName: unknown, rawFolder: unknown): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
   const name = parseSceneName(rawName);
   if (!name) return fail("bad_scene_name");
-  const renamed = await prisma.gameScene.updateMany({ where: { id: sceneId, sessionId }, data: { name } });
+  const renamed = await prisma.gameScene.updateMany({ where: { id: sceneId, sessionId }, data: { name, folder: parseSceneFolder(rawFolder) } });
   if (!renamed.count) return fail("bad_scene");
   await signalGameSession(sessionId, "session");
   return succeed(null);
@@ -239,6 +239,8 @@ function buildSceneMapData(map: ResolvedSceneMap) {
     gridOffsetY: map.grid?.offsetY ?? 0,
     isGridVisible: map.grid?.isVisible ?? true,
     gridOpacity: map.grid?.opacity ?? GRID_OPACITY_RANGE.initial,
+    cellDistance: map.grid?.scale?.distance ?? null,
+    distanceUnit: map.grid?.scale?.unit ?? null,
     fog: Prisma.DbNull,
   };
 }

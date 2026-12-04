@@ -42,7 +42,7 @@ import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scale
 
 type Point = { clientX: number; clientY: number };
 
-const NO_CREATURE_CONTROLS: CreatureControls = { onRemove: null, copyToScene: null, controller: null, size: null, cutout: null, hitPoints: null, conditions: null, target: null, naming: null, borderColor: null, startsAtActions: false };
+const NO_CREATURE_CONTROLS: CreatureControls = { onRemove: null, copyToScene: null, controller: null, size: null, cutout: null, hitPoints: null, conditions: null, target: null, naming: null, borderColor: null, startsAtActions: false, editSessionId: null };
 
 type CreatureTokensInput = { view: GameSessionView; layout: TokenLayout; selection: TokenSelection; group: TokenGroupBinding; findDropPosition: (point: Point) => TokenPosition | null; isTurned: () => boolean; hasSidePanel: boolean };
 
@@ -126,6 +126,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
     const editable = <Control,>(control: Control) => (canEdit ? control : null);
     const commandable = <Control,>(control: Control) => (canCommand(creature) ? control : null);
     return {
+      editSessionId: editable(view.id),
       onRemove: editable(() => removeFromStatblock(creature.id)),
       copyToScene: canEdit && otherScenes.length ? { scenes: otherScenes, onCopy: (sceneId: number) => void copyToScene(creature, sceneId) } : null,
       controller: editable({ value: creature.controllerHeroId, heroes, onChange: (heroId: number | null) => void refreshAfter(setMapCreatureControllerAction(view.id, creature.id, heroId)) }),

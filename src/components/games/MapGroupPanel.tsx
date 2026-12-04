@@ -13,16 +13,17 @@ import type { GroupShift, MapGroup } from "./use-map-group";
 import type { GroupTokenLook } from "./MapTokenSlot";
 import { ROTATION_STEP, SpotlightPicker, TokenLookSteps, describeRotation, describeScale } from "./TokenTransformControls";
 import { joinUndoSteps } from "./map-history";
+import { isDrawingKey, type DrawingEditing } from "./use-drawing-editing";
 import type { MapObjects } from "./use-map-objects";
 import { useGroupSpotlight } from "./use-token-conditions";
 import { PickedCombatButton } from "./CombatTracker";
 import { hasCopyableMembers } from "./map-clipboard";
 
 
-type MapGroupActionsProps = { view: GameSessionView; group: MapGroup; objects: MapObjects | null; findLook: (key: string) => GroupTokenLook | null; moveTokenGroup: (shifts: GroupShift[]) => void; removeCreature: (id: number) => void; onCopy: () => void };
+type MapGroupActionsProps = { view: GameSessionView; group: MapGroup; objects: MapObjects | null; drawings: DrawingEditing; findLook: (key: string) => GroupTokenLook | null; moveTokenGroup: (shifts: GroupShift[]) => void; removeCreature: (id: number) => void; onCopy: () => void };
 
 /// shortcut: істоти групи прибираються кожна своїм запитом; для сотень істот за раз — пакетна дія на сервері.
-export function MapGroupActions({ view, group, objects, findLook, moveTokenGroup, removeCreature, onCopy }: MapGroupActionsProps) {
+export function MapGroupActions({ view, group, objects, drawings, findLook, moveTokenGroup, removeCreature, onCopy }: MapGroupActionsProps) {
   const members = group.findMembers();
   const removeTokens = async () => {
     const creatureIds = members.filter((item) => item.key.startsWith("creature-")).map((item) => findIdInGroupKey(item.key));
@@ -32,7 +33,12 @@ export function MapGroupActions({ view, group, objects, findLook, moveTokenGroup
     group.clear();
   };
   const removeObjects = (shown: MapObjects) => {
-    shown.eraseMany(members.map((item) => findIdInGroupKey(item.key)));
+    const findIds = (isWanted: (key: string) => boolean) => members.flatMap(({ key }) => (isWanted(key) ? [findIdInGroupKey(key)] : []));
+    const [drawingIds, objectIds] = [findIds(isDrawingKey), findIds((key) => !isDrawingKey(key))];
+    joinUndoSteps(view.viewedSceneId, () => {
+      if (objectIds.length) shown.eraseMany(objectIds);
+      if (drawingIds.length) drawings.eraseMany(drawingIds);
+    });
     group.clear();
   };
   const looks = objects ? [] : members.flatMap((item) => findLook(item.key) ?? []);

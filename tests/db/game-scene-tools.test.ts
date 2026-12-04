@@ -22,7 +22,7 @@ vi.mock("@/lib/refs/map-library-catalog", () => ({
 }));
 
 import { activateGameScene, createGameScene, openGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
-import { changeSceneFog, changeSceneGrid, moveSceneDrawing, removeSceneAreas, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
+import { changeSceneFog, changeSceneDrawings, changeSceneGrid, removeSceneAreas, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
 import { createGameSession, findGameSessionView, joinGameSessionByToken, setGameSessionArchived } from "@/server/db/game-sessions";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -83,6 +83,17 @@ describe("сітка сцени", () => {
     const cleared = await prisma.gameScene.findUniqueOrThrow({ where: { id: sceneId }, select: { gridColumns: true, gridOffsetX: true, gridOffsetY: true, isGridVisible: true } });
     expect(cleared).toEqual({ gridColumns: null, gridOffsetX: 0, gridOffsetY: 0, isGridVisible: true });
     expect((await seeRoom(sessionId, player.id)).grid).toBeNull();
+  });
+
+  it("масштаб клітинки зберігається зі сценою; без нього клітинка лишається звичайною", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const sceneId = await createScene(sessionId, gm.id);
+    const scale = { distance: 3.5, unit: "km" as const };
+    expect(await changeSceneGrid(sessionId, gm.id, sceneId, { ...grid, scale })).toEqual({ ok: true, value: null });
+    await activateGameScene(sessionId, gm.id, sceneId);
+    expect((await findGameSessionView(sessionId, player.id))!.grid).toEqual({ ...grid, scale });
+    await changeSceneGrid(sessionId, gm.id, sceneId, grid);
+    expect((await findGameSessionView(sessionId, player.id))!.grid).toEqual(grid);
   });
 
   it("чужа сцена, архівна кімната й нестача прав дають помилку", async () => {
@@ -304,7 +315,7 @@ describe("нова мапа скидає геометрію", () => {
 });
 
 describe("малюнки на мапі", () => {
-  const line: DrawingStroke = { shape: "line", isFilled: false, fillOpacity: 1, color: "sky", width: "thin", points: [{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }], label: null };
+  const line: DrawingStroke = { shape: "line", isFilled: false, fillOpacity: 1, color: "sky", width: "thin", points: [{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }], label: null, rotation: 0, sortOrder: 0 };
   const readOwners = async (sessionId: number, userId: number) => (await seeRoom(sessionId, userId)).drawings.map((drawing) => drawing.userId);
 
   it("гравець і майстер малюють, лінії видно всім разом з автором і точками", async () => {
@@ -338,23 +349,23 @@ describe("малюнки на мапі", () => {
     expect((await seeRoom(sessionId, gm.id)).drawings.map(({ id: _id, userId: _userId, ...stroke }) => stroke)).toEqual([solid, sign]);
   });
 
-  it("гравець рухає лише свій малюнок, а майстер — будь-який; стертий і поза мапою не рухаються", async () => {
+  it("гравець змінює лише свій малюнок, а майстер — будь-який; стертого вже не змінити", async () => {
     const { gm, player, other, sessionId } = await createTable();
     const sceneId = await createScene(sessionId, gm.id);
     const mine = await saveSceneDrawings(sessionId, player.id, sceneId, [line]);
     const theirs = await saveSceneDrawings(sessionId, other.id, sceneId, [line]);
     if (!mine.ok || !theirs.ok) throw new Error("not saved");
     const [mineId, theirsId] = [mine.value.ids[0], theirs.value.ids[0]];
-    const moved = [{ x: 0.5, y: 0.5 }, { x: 0.7, y: 0.7 }];
+    const turned: DrawingStroke = { ...line, points: [{ x: 0.5, y: 0.5 }, { x: 0.7, y: 0.7 }], color: "#a1b2c3", rotation: 45, sortOrder: 3 };
 
-    expect(await moveSceneDrawing(sessionId, player.id, sceneId, mineId, moved)).toEqual({ ok: true, value: null });
-    expect(await moveSceneDrawing(sessionId, player.id, sceneId, theirsId, moved)).toEqual({ ok: false, error: "forbidden" });
-    expect(await moveSceneDrawing(sessionId, gm.id, sceneId, theirsId, moved)).toEqual({ ok: true, value: null });
-    expect((await seeRoom(sessionId, gm.id)).drawings.map((drawing) => drawing.points)).toEqual([moved, moved]);
+    expect(await changeSceneDrawings(sessionId, player.id, sceneId, [{ id: mineId, stroke: turned }])).toEqual({ ok: true, value: null });
+    expect(await changeSceneDrawings(sessionId, player.id, sceneId, [{ id: theirsId, stroke: turned }])).toEqual({ ok: false, error: "forbidden" });
+    expect(await changeSceneDrawings(sessionId, gm.id, sceneId, [{ id: theirsId, stroke: turned }])).toEqual({ ok: true, value: null });
+    expect((await seeRoom(sessionId, gm.id)).drawings.map(({ id: _id, userId: _userId, ...stroke }) => stroke)).toEqual([turned, turned]);
 
-    expect(await moveSceneDrawing(sessionId, gm.id, sceneId, mineId, [])).toEqual({ ok: false, error: "bad_drawing" });
+    expect(await changeSceneDrawings(sessionId, player.id, sceneId, [{ id: mineId, stroke: line }, { id: theirsId, stroke: line }])).toEqual({ ok: false, error: "forbidden" });
     await removeSceneDrawings(sessionId, gm.id, sceneId, [mineId]);
-    expect(await moveSceneDrawing(sessionId, gm.id, sceneId, mineId, moved)).toEqual({ ok: false, error: "drawing_gone" });
+    expect(await changeSceneDrawings(sessionId, gm.id, sceneId, [{ id: mineId, stroke: turned }])).toEqual({ ok: false, error: "drawing_gone" });
   });
 
   it("гравець стирає лише свої лінії, навіть передавши чужі id; майстер стирає все", async () => {

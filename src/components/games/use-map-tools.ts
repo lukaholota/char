@@ -6,7 +6,7 @@ import { applyFogChange, parseFogArea, type FogChange, type FogStroke, type Scen
 import { buildGridFromCells, snapToGrid, snapToHalfCell, type MapFrame, type SceneGrid } from "@/rules/game-grid";
 import type { TokenPosition } from "@/rules/game-map";
 import { appendStrokePoint } from "@/rules/map-strokes";
-import type { MapRect, MapSegment } from "./MapOverlay";
+import type { MapRect } from "./MapOverlay";
 import type { MapGesture } from "./use-map-viewport";
 
 type Point = { clientX: number; clientY: number };
@@ -27,7 +27,7 @@ export function findShownFog(fog: SceneFog | null, stroke: FogStroke | null) {
 
 export const toRect = (from: TokenPosition, to: TokenPosition): MapRect => ({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) });
 
-/// Перетягування пальцем від точки до точки в частках мапи; спільна основа лінійки, рамок і зсуву.
+/// Перетягування пальцем від точки до точки в частках мапи; спільна основа рамок і зсуву.
 export function buildDragGesture(toShare: ToShare, handlers: { start: (at: TokenPosition) => void; move: (from: TokenPosition, at: TokenPosition) => void; end: (from: TokenPosition, at: TokenPosition) => void; cancel: () => void }): MapGesture {
   let from: TokenPosition | null = null;
   return {
@@ -49,20 +49,6 @@ export function buildDragGesture(toShare: ToShare, handlers: { start: (at: Token
       handlers.cancel();
     },
   };
-}
-
-export function useRulerTool(toShare: ToShare, frame: MapFrame | null) {
-  const [ruler, setRuler] = useState<MapSegment | null>(null);
-  const snap = (at: TokenPosition) => (frame ? snapToGrid(clampShare(at), frame) : clampShare(at));
-  const gesture = frame
-    ? buildDragGesture(toShare, {
-        start: (at) => setRuler({ from: snap(at), to: snap(at) }),
-        move: (from, at) => setRuler({ from: snap(from), to: snap(at) }),
-        end: (from, at) => setRuler({ from: snap(from), to: snap(at) }),
-        cancel: () => setRuler(null),
-      })
-    : null;
-  return { ruler, gesture, clear: () => setRuler(null) };
 }
 
 export type FogBrush = "reveal" | "hide";
@@ -151,7 +137,7 @@ export function useGridTool(toShare: ToShare, aspect: number | null, grid: Scene
       setRect(null);
       const fitted = aspect ? buildGridFromCells(toRect(clampShare(from), clampShare(at)), cellsAcross, aspect) : null;
       if (!fitted) return;
-      changeGrid({ ...fitted, isVisible: false });
+      changeGrid({ ...fitted, isVisible: false, scale: grid?.scale });
       setModeState("shift");
       setIsFitted(true);
     },

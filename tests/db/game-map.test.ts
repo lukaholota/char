@@ -22,6 +22,7 @@ import {
   findGameSessionView,
   joinGameSessionByToken,
   setGameSessionArchived,
+  signalMapRuler,
   signalTokenDrag,
 } from "@/server/db/game-sessions";
 import { createGameScene, moveGameToken, moveMapTokens, transformHeroToken } from "@/server/db/game-scenes";
@@ -221,6 +222,30 @@ describe("мапа кімнати", () => {
 
     await moveMapCreature(sessionId, gm.id, seen.id, { x: 0.25, y: 0.3 });
     await readUntil('"token":{"x":0.25,"y":0.3}');
+    abort.abort();
+  });
+
+  it("лінійку бачать інші на тій самій сцені; власник своєї не отримує, а порожня прибирає її", async () => {
+    const { gm, player, sessionId } = await createTableWithHeroes();
+    await setActiveSceneMap(sessionId, gm.id, await createMapImage());
+    const sceneId = (await findViewedScene(sessionId, gm.id))!;
+    const abort = new AbortController();
+    const reader = openGameSessionStream({ sessionId, userId: player.id, afterSeq: null, abortSignal: abort.signal }).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    const readUntil = async (needle: string) => {
+      while (!text.includes(needle)) text += decoder.decode((await reader.read()).value, { stream: true });
+    };
+    await readUntil("event: ready");
+    const ruler = { points: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.5 }], isSnapped: false };
+
+    await signalMapRuler(sessionId, player.id, sceneId, ruler);
+    await signalMapRuler(sessionId, gm.id, sceneId + 1, ruler);
+    await signalMapRuler(sessionId, gm.id, sceneId, ruler);
+    await signalMapRuler(sessionId, gm.id, sceneId, null);
+    await readUntil('"ruler":null');
+    const sent = text.split("\n").filter((line) => line.includes('"ruler"')).map((line) => JSON.parse(line.slice("data: ".length)));
+    expect(sent).toEqual([{ userId: gm.id, ruler }, { userId: gm.id, ruler: null }]);
     abort.abort();
   });
 

@@ -2,13 +2,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { AreaPlacement } from "@/rules/game-areas";
 import { AREA_LIMITS } from "@/rules/game-areas";
-import { buildDrawingView, canEditDrawing, DRAWING_LIMITS, toDrawingColumns, type DrawingStroke } from "@/rules/game-drawings";
+import { canEditDrawing, DRAWING_LIMITS, toDrawingColumns, type DrawingEdit, type DrawingStroke } from "@/rules/game-drawings";
 import { applyFogChange, parseSceneFog, serializeSceneFog, type FogChange } from "@/rules/game-fog";
 import { GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
-import { toStoredPoints } from "@/rules/map-strokes";
-import type { TokenPosition } from "@/rules/game-map";
 import { findViewedSceneId } from "@/rules/game-scenes";
-import { DRAWING_ROW_SELECT, findActiveGmSession, findMembership, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
+import { findActiveGmSession, findMembership, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 const succeed = <T,>(value: T) => ({ ok: true as const, value });
@@ -18,7 +16,7 @@ export async function changeSceneGrid(sessionId: number, userId: number, sceneId
   if (!gm.ok) return gm;
   const changed = await prisma.gameScene.updateMany({
     where: { id: sceneId, sessionId },
-    data: { gridColumns: grid?.columns ?? null, gridOffsetX: grid?.offsetX ?? 0, gridOffsetY: grid?.offsetY ?? 0, isGridVisible: grid?.isVisible ?? true, gridOpacity: grid?.opacity ?? GRID_OPACITY_RANGE.initial },
+    data: { gridColumns: grid?.columns ?? null, gridOffsetX: grid?.offsetX ?? 0, gridOffsetY: grid?.offsetY ?? 0, isGridVisible: grid?.isVisible ?? true, gridOpacity: grid?.opacity ?? GRID_OPACITY_RANGE.initial, cellDistance: grid?.scale?.distance ?? null, distanceUnit: grid?.scale?.unit ?? null },
   });
   if (!changed.count) return fail("bad_scene");
   await signalGameSession(sessionId, "session");
@@ -110,17 +108,20 @@ export async function removeSceneDrawings(sessionId: number, userId: number, sce
 }
 
 /// Рухати й міняти розмір можна те, що можна стерти. Нові точки перевіряються разом з рештою фігури.
-export async function moveSceneDrawing(sessionId: number, userId: number, sceneId: number, drawingId: number, points: TokenPosition[]): Promise<GameSessionResult<null>> {
+/// Міняти можна те, що можна стерти. Група йде одним запитом.
+export async function changeSceneDrawings(sessionId: number, userId: number, sceneId: number, edits: DrawingEdit[]): Promise<GameSessionResult<null>> {
   const editor = await findSceneEditor(sessionId, userId, sceneId);
   if (!editor.ok) return editor;
-  const row = await prisma.gameSceneDrawing.findFirst({ where: { id: drawingId, sceneId, scene: { sessionId } }, select: DRAWING_ROW_SELECT });
-  if (!row) return fail("drawing_gone");
-  if (!canEditDrawing(row, userId, editor.value.isGm)) return fail("forbidden");
-  const [moved] = buildDrawingView({ ...row, points: toStoredPoints(points) });
-  if (!moved) return fail("bad_drawing");
-  await prisma.gameSceneDrawing.update({ where: { id: drawingId }, data: { points: toStoredPoints(moved.points) }, select: { id: true } });
-  await signalGameSession(sessionId, "session");
-  return succeed(null);
+  const changed = await prisma.$transaction(async (tx): Promise<GameSessionResult<null>> => {
+    if (!(await lockScene(tx, sessionId, sceneId))) return fail("bad_scene");
+    const rows = await tx.gameSceneDrawing.findMany({ where: { sceneId, id: { in: edits.map((edit) => edit.id) } }, select: { userId: true } });
+    if (rows.length < edits.length) return fail("drawing_gone");
+    if (!rows.every((row) => canEditDrawing(row, userId, editor.value.isGm))) return fail("forbidden");
+    for (const { id, stroke } of edits) await tx.gameSceneDrawing.update({ where: { id }, data: toDrawingColumns(stroke), select: { id: true } });
+    return succeed(null);
+  });
+  if (changed.ok) await signalGameSession(sessionId, "session");
+  return changed;
 }
 
 export async function findSceneEditor(sessionId: number, userId: number, sceneId: number): Promise<GameSessionResult<{ isGm: boolean }>> {

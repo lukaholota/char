@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 
 vi.mock("@/lib/actions/game-sessions", () => ({ moveMapTokensAction: vi.fn() }));
+vi.mock("@/lib/actions/game-scene-tools", () => ({}));
 vi.mock("@/components/games/HeroTokens", () => ({ findHeroPositionKey: vi.fn() }));
 vi.mock("@/components/games/MapCreatureTokens", () => ({ findCreaturePositionKey: vi.fn() }));
 

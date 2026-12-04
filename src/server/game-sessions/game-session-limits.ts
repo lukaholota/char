@@ -7,7 +7,8 @@ const rollStartTimesByUser = new Map<number, number[]>();
 const tokenMoveTimesByUser = new Map<number, number[]>();
 const mapPingTimesByUser = new Map<number, number[]>();
 const tokenDragTimesByUser = new Map<number, number[]>();
-const TOKEN_DRAGS_PER_WINDOW = 160;
+const mapRulerTimesByUser = new Map<number, number[]>();
+const LIVE_FRAMES_PER_WINDOW = 160;
 const sceneSoundTimesByUser = new Map<number, number[]>();
 const openStreamsByUser = new Map<number, number>();
 
@@ -29,7 +30,11 @@ export function tryTakeMapPingSlot(userId: number, now = Date.now()): boolean {
 }
 
 export function tryTakeTokenDragSlot(userId: number, now = Date.now()): boolean {
-  return tryTakeSlot(tokenDragTimesByUser, userId, now, TOKEN_DRAGS_PER_WINDOW);
+  return tryTakeSlot(tokenDragTimesByUser, userId, now, LIVE_FRAMES_PER_WINDOW);
+}
+
+export function tryTakeMapRulerSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(mapRulerTimesByUser, userId, now, LIVE_FRAMES_PER_WINDOW);
 }
 
 export function tryTakeSceneSoundSlot(userId: number, now = Date.now()): boolean {

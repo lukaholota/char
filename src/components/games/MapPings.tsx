@@ -24,13 +24,13 @@ export function MapPings({ view }: { view: GameSessionView }) {
         <span className="absolute inset-3 rounded-full border-2 border-slate-950 bg-amber-200" />
       </span>
       <MapLabel at={ping.at} className="text-amber-100">
-        {findPingerName(view, ping.userId)}
+        {findMapAuthorName(view, ping.userId)}
       </MapLabel>
     </Fragment>
   ));
 }
 
-function findPingerName(view: GameSessionView, userId: number): string {
+export function findMapAuthorName(view: GameSessionView, userId: number): string {
   const members = view.members.filter((member) => member.userId === userId);
   if (members.some((member) => member.role === "GM")) return "Майстер";
   return members[0]?.persName ?? members[0]?.name ?? "Учасник";

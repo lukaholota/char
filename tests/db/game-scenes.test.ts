@@ -26,6 +26,7 @@ import { startCombat } from "@/server/db/game-combat";
 import { addMapCreatures, moveMapCreature } from "@/server/db/game-map-creatures";
 import { activateGameScene, createGameScene, deleteGameScene, moveGameToken, openGameScene, renameGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
+import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
 import { parseUvttScene } from "@/rules/uvtt-import";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -133,7 +134,7 @@ describe("сцени кімнати", () => {
     const { imageBase64: _image, ...layout } = parsed.value;
     expect(await createGameScene(sessionId, gm.id, "Ліс", { kind: "library", slug: "forest" }, layout)).toEqual({ ok: false, error: "bad_image" });
     expect(await createGameScene(sessionId, player.id, "Склеп", await createMapImage(), layout)).toEqual({ ok: false, error: "forbidden" });
-    for (let index = 0; index < 20; index++) await createScene(sessionId, gm.id, `Сцена ${index}`);
+    await prisma.gameScene.createMany({ data: Array.from({ length: GAME_SCENE_LIMITS.perRoom }, (_, index) => ({ sessionId, name: `Сцена ${index}` })) });
     expect(await createGameScene(sessionId, gm.id, "Зайва", await createMapImage(), layout)).toEqual({ ok: false, error: "scene_limit" });
     expect(await prisma.gameSceneWall.count()).toBe(0);
     expect(await prisma.gameSceneLight.count()).toBe(0);
@@ -147,8 +148,8 @@ describe("сцени кімнати", () => {
 
     const gmView = await seeScenes(sessionId, gm.id);
     expect(gmView.scenes).toEqual([
-      { id: first, name: "Ліс", hasMap: true, isActive: true },
-      { id: second, name: "Підземелля", hasMap: true, isActive: false },
+      { id: first, name: "Ліс", folder: "", hasMap: true, isActive: true },
+      { id: second, name: "Підземелля", folder: "", hasMap: true, isActive: false },
     ]);
     expect([gmView.activeSceneId, gmView.viewedSceneId]).toEqual([first, second]);
     expect(gmView.creatures).toHaveLength(1);
@@ -171,10 +172,13 @@ describe("сцени кімнати", () => {
     expect(await openGameScene(sessionId, player.id, second)).toEqual({ ok: false, error: "forbidden" });
     expect(await activateGameScene(sessionId, player.id, second)).toEqual({ ok: false, error: "forbidden" });
     expect(await deleteGameScene(sessionId, player.id, second)).toEqual({ ok: false, error: "forbidden" });
-    expect(await renameGameScene(sessionId, player.id, second, "Хак")).toEqual({ ok: false, error: "forbidden" });
+    expect(await renameGameScene(sessionId, player.id, second, "Хак", "")).toEqual({ ok: false, error: "forbidden" });
     expect(await openGameScene(sessionId, gm.id, foreignScene)).toEqual({ ok: false, error: "bad_scene" });
     expect(await activateGameScene(sessionId, gm.id, foreignScene)).toEqual({ ok: false, error: "bad_scene" });
     expect(await deleteGameScene(sessionId, gm.id, foreignScene)).toEqual({ ok: false, error: "bad_scene" });
+
+    expect(await renameGameScene(sessionId, gm.id, second, "Склеп", " Старе  місто ")).toEqual({ ok: true, value: null });
+    expect((await seeScenes(sessionId, gm.id)).scenes[1]).toMatchObject({ name: "Склеп", folder: "Старе місто" });
 
     await openGameScene(sessionId, gm.id, first);
     expect((await seeScenes(sessionId, gm.id)).viewedSceneId).toBe(first);
@@ -200,7 +204,7 @@ describe("сцени кімнати", () => {
     expect((await seeScenes(sessionId, player.id)).members.find((member) => member.userId === player.id)!.token).toEqual({ x: 0.2, y: 0.2 });
   });
 
-  it("сцену, яку бачать гравці, не видалити — ні останню, ні просто активну; а в кімнаті не більше 20 сцен", async () => {
+  it("сцену, яку бачать гравці, не видалити — ні останню, ні просто активну; а сцен у кімнаті — до ліміту", async () => {
     const { gm, player, sessionId } = await createTable();
     const first = await createScene(sessionId, gm.id, "Ліс");
     expect(await deleteGameScene(sessionId, gm.id, first)).toEqual({ ok: false, error: "scene_active" });
@@ -213,7 +217,7 @@ describe("сцени кімнати", () => {
     expect(await prisma.gameMapCreature.count({ where: { gameSceneId: second } })).toBe(1);
     expect(stored.size).toBe(1);
 
-    for (let index = 0; index < 19; index++) await createScene(sessionId, gm.id, `Сцена ${index}`);
+    await prisma.gameScene.createMany({ data: Array.from({ length: GAME_SCENE_LIMITS.perRoom - 1 }, (_, index) => ({ sessionId, name: `Сцена ${index}` })) });
     expect(await createGameScene(sessionId, gm.id, "Зайва", await createMapImage())).toEqual({ ok: false, error: "scene_limit" });
     expect(await createGameScene(sessionId, gm.id, "   ", { kind: "none" })).toEqual({ ok: false, error: "bad_scene_name" });
   });

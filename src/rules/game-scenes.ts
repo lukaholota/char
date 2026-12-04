@@ -1,8 +1,8 @@
 import { MAP_LIBRARY_KEY_PREFIX, type LibraryMap } from "@/lib/refs/map-library";
 
-export const GAME_SCENE_LIMITS = { perRoom: 20, name: 60 } as const;
+export const GAME_SCENE_LIMITS = { perRoom: 100, name: 60 } as const;
 
-export type GameSceneListItem = { id: number; name: string; hasMap: boolean; isActive: boolean };
+export type GameSceneListItem = { id: number; name: string; folder: string; hasMap: boolean; isActive: boolean };
 
 export function parseSceneName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -10,13 +10,30 @@ export function parseSceneName(raw: unknown): string | null {
   return name && name.length <= GAME_SCENE_LIMITS.name ? name : null;
 }
 
+export function parseSceneFolder(raw: unknown): string {
+  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, GAME_SCENE_LIMITS.name) : "";
+}
+
+export type SceneFolder = { name: string; scenes: GameSceneListItem[] };
+
+/// Сцени без папки — перші; назва папки теж підходить для пошуку, тоді видно всі її сцени.
+export function groupScenesByFolder(scenes: readonly GameSceneListItem[], query = ""): SceneFolder[] {
+  const needle = query.trim().toLowerCase();
+  const found = scenes.filter((scene) => `${scene.name}\n${scene.folder}`.toLowerCase().includes(needle));
+  return listSceneFolders(found).map((name) => ({ name, scenes: found.filter((scene) => scene.folder === name) }));
+}
+
+export function listSceneFolders(scenes: readonly GameSceneListItem[]): string[] {
+  return [...new Set(scenes.map((scene) => scene.folder))].sort((one, other) => one.localeCompare(other, "uk"));
+}
+
 /// Гравець бачить лише активну сцену; майстер — ту, яку відкрив, а без відкритої — активну.
 export function findViewedSceneId(viewer: { isGm: boolean; activeSceneId: number | null; openSceneId: number | null }): number | null {
   return viewer.isGm ? (viewer.openSceneId ?? viewer.activeSceneId) : viewer.activeSceneId;
 }
 
-export function buildSceneListItems(scenes: readonly { id: number; name: string; mapImageKey: string | null }[], activeSceneId: number | null): GameSceneListItem[] {
-  return scenes.map((scene) => ({ id: scene.id, name: scene.name, hasMap: scene.mapImageKey !== null, isActive: scene.id === activeSceneId }));
+export function buildSceneListItems(scenes: readonly { id: number; name: string; folder: string; mapImageKey: string | null }[], activeSceneId: number | null): GameSceneListItem[] {
+  return scenes.map((scene) => ({ id: scene.id, name: scene.name, folder: scene.folder, hasMap: scene.mapImageKey !== null, isActive: scene.id === activeSceneId }));
 }
 
 export function findLibraryMap(slug: unknown, catalog: readonly LibraryMap[]): LibraryMap | null {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { UserRound } from "lucide-react";
+import { useFileDrop } from "@/components/games/use-file-drop";
 import { FramedIllustration } from "@/components/ui/FramedIllustration";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { PRIVATE_ELEMENT_CLASS } from "@/lib/monitoring/session-replay";
@@ -18,11 +19,16 @@ type Props = {
 
 export function SheetPortraitButton({ persId, name, portraitKey, canEdit, onPortraitChange }: Props) {
   const [open, setOpen] = useState(false);
+  const [dropped, setDropped] = useState<{ file: File | null; count: number }>({ file: null, count: 0 });
+  const { isOver, bindDrop } = useFileDrop((file) => {
+    setDropped(({ count }) => ({ file, count: count + 1 }));
+    setOpen(true);
+  }, !canEdit);
   if (!canEdit && !portraitKey) return null;
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={cn("aspect-square w-16 shrink-0 transition hover:brightness-110 md:w-20", PRIVATE_ELEMENT_CLASS)} aria-label={canEdit ? "Портрет персонажа: змінити" : "Портрет персонажа"}>
+      <button type="button" {...bindDrop} onClick={() => setOpen(true)} className={cn("aspect-square w-16 shrink-0 transition hover:brightness-110 md:w-20", isOver && "ring-2 ring-arcane-400", PRIVATE_ELEMENT_CLASS)} aria-label={canEdit ? "Портрет персонажа: змінити" : "Портрет персонажа"}>
         <FramedIllustration
           src={portraitKey ? buildMediaImageUrl(portraitKey, "full") : null}
           alt={`Портрет: ${name}`}
@@ -34,6 +40,8 @@ export function SheetPortraitButton({ persId, name, portraitKey, canEdit, onPort
         />
       </button>
       <PortraitDialog
+        key={dropped.count}
+        droppedFile={dropped.file}
         persId={persId}
         name={name}
         portraitKey={portraitKey}

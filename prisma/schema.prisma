@@ -1709,6 +1709,9 @@ model GameScene {
   weatherColor       String?              @map("weather_color") @db.VarChar(7)
   tintColor          String?              @map("tint_color") @db.VarChar(7)
   tintStrength       Int                  @default(100) @map("tint_strength") @db.SmallInt
+  folder             String               @default("") @db.VarChar(60)
+  cellDistance       Float?               @map("cell_distance") @db.Real
+  distanceUnit       String?              @map("distance_unit") @db.VarChar(12)
   mapCreatures       GameMapCreature[]
   session            GameSession          @relation("GameSceneSession", fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   areas              GameSceneArea[]
@@ -1757,6 +1760,8 @@ model GameSceneDrawing {
   text        String?   @db.VarChar(200)
   font        String?   @db.VarChar(8)
   textEffect  String?   @map("text_effect") @db.VarChar(7)
+  rotation    Int       @default(0) @db.SmallInt
+  sortOrder   Int       @default(0) @map("sort_order")
   scene       GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1978,6 +1983,14 @@ model GameParty {
 
   @@index([sessionId], map: "game_party_session_idx")
   @@map("game_party")
+}
+
+model GameCreatureStatblock {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @map("game_creature_statblock_id") @db.Uuid
+  statBlock Json     @map("stat_block")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("game_creature_statblock")
 }
 
 enum AOEShapes {

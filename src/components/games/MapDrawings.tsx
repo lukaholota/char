@@ -1,10 +1,10 @@
 "use client";
 
-import { memo, useId } from "react";
+import { memo, useId, useRef } from "react";
 import { Circle, Pentagon, PencilLine, Square, Type, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DRAWING_SHAPES, DRAWING_WIDTHS, findDrawingBounds, findDrawingHex, findShapeOutline, type DrawingShape, type DrawingWidth, type SceneDrawingView } from "@/rules/game-drawings";
+import { DRAWING_SHAPES, DRAWING_TEXT_SIZE, DRAWING_WIDTHS, findDrawingCentre, findDrawingHex, findShapeOutline, type DrawingShape, type DrawingStroke, type DrawingWidth, type SceneDrawingView } from "@/rules/game-drawings";
 import { MAP_VIEW_WIDTH, toViewPoint } from "@/rules/game-grid";
 import { buildStrokePath } from "@/rules/map-strokes";
 import { ColorSpectrumPicker, tileLook } from "./ColorSpectrumPicker";
@@ -12,8 +12,7 @@ import { DrawingTextShape, DrawTextOptions, TextEffectFilters, type TextFilterId
 import { MapSvg } from "./MapOverlay";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, Segmented, SwitchRow, ToolPanel } from "./MapToolbar";
-import { DELETE_KEYS, useMapKey } from "./use-map-key";
-import type { DrawingFill, DrawMode, MapDrawings } from "./use-map-drawings";
+import type { DrawingFill, DrawingLook, MapDrawings } from "./use-map-drawings";
 
 const SHAPE_LOOKS: Record<DrawingShape, { label: string; icon: LucideIcon; hint: string }> = {
   line: { label: "Лінія", icon: PencilLine, hint: "Ведіть пальцем по мапі — лінію побачать усі в кампанії." },
@@ -22,7 +21,6 @@ const SHAPE_LOOKS: Record<DrawingShape, { label: string; icon: LucideIcon; hint:
   polygon: { label: "Багатокутник", icon: Pentagon, hint: "Ставте вершини по черзі. Перша вершина або «Готово» замикає фігуру." },
   text: { label: "Текст", icon: Type, hint: "Напишіть текст і торкніться мапи, де він має стояти." },
 };
-const MODE_OPTIONS: Array<{ value: DrawMode; label: string }> = [{ value: "pen", label: "Малювати" }, { value: "move", label: "Рухати" }, { value: "eraser", label: "Гумка" }];
 const FILL_OPTIONS: Array<{ value: DrawingFill; label: string }> = [{ value: "outline", label: "Контур" }, { value: "solid", label: "Заливка" }, { value: "see-through", label: "Напівпрозора" }];
 
 const WIDTH_LOOKS: Record<DrawingWidth, { label: string; dot: string }> = {
@@ -34,9 +32,8 @@ const WIDTH_LOOKS: Record<DrawingWidth, { label: string; dot: string }> = {
 };
 
 const DRAWING_WIDTH_NAMES = Object.keys(WIDTH_LOOKS) as DrawingWidth[];
-const HANDLE_RADIUS = 1.2;
 
-export function MapDrawingsLayer({ drawings, selected, aspect }: { drawings: SceneDrawingView[]; selected: SceneDrawingView | null; aspect: number }) {
+export function MapDrawingsLayer({ drawings, aspect }: { drawings: SceneDrawingView[]; aspect: number }) {
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const filterIds = { shadow: `${baseId}-shadow`, glow: `${baseId}-glow` };
   return (
@@ -45,54 +42,89 @@ export function MapDrawingsLayer({ drawings, selected, aspect }: { drawings: Sce
       {drawings.map((drawing) => (
         <DrawingShapeView key={drawing.id} drawing={drawing} aspect={aspect} filterIds={filterIds} />
       ))}
-      {selected ? <SelectionFrame drawing={selected} aspect={aspect} /> : null}
     </MapSvg>
   );
 }
 
+export function findDrawingTurn(drawing: DrawingStroke, aspect: number): string | undefined {
+  if (!drawing.rotation) return undefined;
+  const centre = toViewPoint(findDrawingCentre(drawing, aspect), aspect);
+  return `rotate(${drawing.rotation} ${centre.x} ${centre.y})`;
+}
+
 /// Під час малювання перемальовується лише живий штрих, а не всі збережені.
 const DrawingShapeView = memo(function DrawingShapeView({ drawing, aspect, filterIds }: { drawing: SceneDrawingView; aspect: number; filterIds: TextFilterIds }) {
-  if (drawing.shape === "text") return <DrawingTextShape drawing={drawing} aspect={aspect} filterIds={filterIds} />;
   const hex = findDrawingHex(drawing.color);
   return (
-    <path
-      d={buildStrokePath(findShapeOutline(drawing, aspect), aspect)}
-      stroke={hex}
-      fill={drawing.isFilled ? hex : "none"}
-      fillOpacity={drawing.isFilled ? drawing.fillOpacity : undefined}
-      strokeWidth={DRAWING_WIDTHS[drawing.width] * MAP_VIEW_WIDTH}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
+    <g transform={findDrawingTurn(drawing, aspect)}>
+      {drawing.shape === "text" ? <DrawingTextShape drawing={drawing} aspect={aspect} filterIds={filterIds} /> : (
+        <path
+          d={buildStrokePath(findShapeOutline(drawing, aspect), aspect)}
+          stroke={hex}
+          fill={drawing.isFilled ? hex : "none"}
+          fillOpacity={drawing.isFilled ? drawing.fillOpacity : undefined}
+          strokeWidth={DRAWING_WIDTHS[drawing.width] * MAP_VIEW_WIDTH}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </g>
   );
 });
 
-function SelectionFrame({ drawing, aspect }: { drawing: SceneDrawingView; aspect: number }) {
-  const bounds = findDrawingBounds(drawing, aspect);
-  const [from, to] = [toViewPoint(bounds.from, aspect), toViewPoint(bounds.to, aspect)];
+const isFigure = (shape: DrawingShape) => shape !== "line" && shape !== "text";
+
+export function DrawingLookOptions({ shape, look, onChange }: { shape: DrawingShape; look: DrawingLook; onChange: (next: Partial<DrawingLook>) => void }) {
   return (
-    <g className="stroke-arcane-200">
-      <rect x={from.x} y={from.y} width={to.x - from.x} height={to.y - from.y} fill="none" strokeDasharray="6 4" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-      <circle cx={to.x} cy={to.y} r={HANDLE_RADIUS} strokeWidth={2} vectorEffect="non-scaling-stroke" className="fill-slate-950" />
-    </g>
+    <>
+      {isFigure(shape) ? <Segmented<DrawingFill> label="Як малювати фігуру" value={look.fill} onChange={(fill) => onChange({ fill })} options={FILL_OPTIONS} /> : null}
+      <ColorSpectrumPicker label={shape === "text" ? "Колір тексту" : "Колір"} value={look.color} onChange={(color) => onChange({ color })} />
+      {shape === "text" ? null : (
+        <div role="radiogroup" aria-label={isFigure(shape) ? "Товщина контуру" : "Товщина лінії"} className="grid grid-cols-5 gap-1">
+          {DRAWING_WIDTH_NAMES.map((width) => (
+            <button key={width} type="button" role="radio" aria-checked={look.width === width} aria-label={WIDTH_LOOKS[width].label} title={WIDTH_LOOKS[width].label} onClick={() => onChange({ width })} className={tileLook(look.width === width)}>
+              <span className={cn("rounded-full", WIDTH_LOOKS[width].dot)} style={{ backgroundColor: look.color }} />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-function DeleteSelectedKey({ onDelete }: { onDelete: () => void }) {
-  useMapKey(DELETE_KEYS, onDelete);
-  return null;
-}
+type SizeSliderProps = { size: number; min: number; max: number; step?: number; onPreview: (size: number) => void; onCommit?: (size: number) => void };
 
-function findPanelHint(drawings: MapDrawings, isGm: boolean) {
-  if (drawings.mode === "pen") return SHAPE_LOOKS[drawings.shape].hint;
-  if (drawings.mode === "move") return isGm ? "Торкніться малюнка й тягніть. Кружечок у куті рамки змінює розмір." : "Торкніться свого малюнка й тягніть. Кружечок у куті рамки змінює розмір. Чужі рухає майстер.";
-  return isGm ? "Проведіть по лінії чи фігурі, щоб її стерти." : "Проведіть по своїй лінії чи фігурі, щоб її стерти. Чужі стирає майстер.";
+export function DrawingSizeSlider({ size, min, max, step = 1, onPreview, onCommit }: SizeSliderProps) {
+  const pending = useRef<number | null>(null);
+  const commit = () => {
+    if (pending.current !== null) onCommit?.(pending.current);
+    pending.current = null;
+  };
+  return (
+    <label className="flex items-center gap-3 text-sm text-slate-300">
+      <span className="shrink-0">Розмір</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={size}
+        onChange={(event) => {
+          pending.current = Number(event.target.value);
+          onPreview(pending.current);
+        }}
+        onPointerUp={commit}
+        onPointerCancel={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        className="h-11 min-w-0 flex-1 accent-arcane-300"
+      />
+      <output aria-hidden className="min-w-10 text-right text-base tabular-nums text-slate-100">{size}</output>
+    </label>
+  );
 }
 
 export function DrawPanel({ drawings, isGm, history, onClose }: { drawings: MapDrawings; isGm: boolean; history: MapHistory; onClose: () => void }) {
-  const isPen = drawings.mode === "pen";
-  const isText = drawings.shape === "text";
-  const isFigure = drawings.shape !== "line" && !isText;
   return (
     <ToolPanel title="Малювання" onClose={onClose}>
       {drawings.cornerCount ? (
@@ -101,41 +133,25 @@ export function DrawPanel({ drawings, isGm, history, onClose }: { drawings: MapD
           <Button type="button" variant="outline" onClick={drawings.dropPolygon} className="h-11">Скасувати</Button>
         </div>
       ) : null}
-      <Segmented<DrawMode> label="Що робить" value={drawings.mode} onChange={drawings.setMode} options={MODE_OPTIONS} />
-      {isPen ? (
+      <div role="radiogroup" aria-label="Фігура" className="grid grid-cols-5 gap-1">
+        {DRAWING_SHAPES.map((shape) => {
+          const { label, icon: Icon } = SHAPE_LOOKS[shape];
+          return (
+            <button key={shape} type="button" role="radio" aria-checked={drawings.shape === shape} aria-label={label} title={label} onClick={() => drawings.setShape(shape)} className={tileLook(drawings.shape === shape)}>
+              <Icon className="h-5 w-5 text-slate-200" aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+      {drawings.shape === "text" ? (
         <>
-          <div role="radiogroup" aria-label="Фігура" className="grid grid-cols-5 gap-1">
-            {DRAWING_SHAPES.map((shape) => {
-              const { label, icon: Icon } = SHAPE_LOOKS[shape];
-              return (
-                <button key={shape} type="button" role="radio" aria-checked={drawings.shape === shape} aria-label={label} title={label} onClick={() => drawings.setShape(shape)} className={tileLook(drawings.shape === shape)}>
-                  <Icon className="h-5 w-5 text-slate-200" aria-hidden />
-                </button>
-              );
-            })}
-          </div>
-          {isText ? <DrawTextOptions drawings={drawings} /> : null}
-          {isFigure ? <Segmented<DrawingFill> label="Як малювати фігуру" value={drawings.fill} onChange={drawings.setFill} options={FILL_OPTIONS} /> : null}
-          <ColorSpectrumPicker label={isText ? "Колір тексту" : "Колір"} value={drawings.color} onChange={drawings.setColor} />
-          {isText ? null : (
-            <div role="radiogroup" aria-label={isFigure ? "Товщина контуру" : "Товщина лінії"} className="grid grid-cols-5 gap-1">
-              {DRAWING_WIDTH_NAMES.map((width) => (
-                <button key={width} type="button" role="radio" aria-checked={drawings.width === width} aria-label={WIDTH_LOOKS[width].label} title={WIDTH_LOOKS[width].label} onClick={() => drawings.setWidth(width)} className={tileLook(drawings.width === width)}>
-                  <span className={cn("rounded-full", WIDTH_LOOKS[width].dot)} style={{ backgroundColor: drawings.color }} />
-                </button>
-              ))}
-            </div>
-          )}
-          {isFigure && drawings.hasGrid ? <SwitchRow label="Без привʼязки до сітки" isChecked={drawings.isSnapOff} onChange={drawings.setIsSnapOff} /> : null}
+          <DrawTextOptions label={drawings.label} onChange={drawings.changeLabel} />
+          <DrawingSizeSlider size={drawings.textSize} min={DRAWING_TEXT_SIZE.min} max={DRAWING_TEXT_SIZE.max} step={DRAWING_TEXT_SIZE.step} onPreview={drawings.setTextSize} />
         </>
       ) : null}
-      {drawings.selected ? (
-        <>
-          <DeleteSelectedKey onDelete={drawings.eraseSelected} />
-          <Button type="button" variant="outline" onClick={drawings.eraseSelected} className="h-11">Стерти виділене</Button>
-        </>
-      ) : null}
-      <p className="text-sm leading-snug text-slate-400">{findPanelHint(drawings, isGm)}</p>
+      <DrawingLookOptions shape={drawings.shape} look={drawings.look} onChange={drawings.changeLook} />
+      {isFigure(drawings.shape) && drawings.hasGrid ? <SwitchRow label="Без привʼязки до сітки" isChecked={drawings.isSnapOff} onChange={drawings.setIsSnapOff} /> : null}
+      <p className="text-sm leading-snug text-slate-400">{`${SHAPE_LOOKS[drawings.shape].hint} Щоб змінити чи видалити намальоване, закрийте малювання й торкніться ${isGm ? "його" : "свого малюнка"}.`}</p>
       <div className="grid grid-cols-3 gap-2">
         <HistoryButtons history={history} />
         <Button type="button" variant="ghost" onClick={drawings.eraseAll} disabled={!drawings.hasErasable} className="h-11 px-2 text-slate-400">{isGm ? "Стерти все" : "Стерти мої"}</Button>

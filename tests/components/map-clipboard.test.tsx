@@ -29,9 +29,10 @@ function renderClipboard(chosen: { object?: typeof object; creatureId?: number; 
   const objects = { chosen: chosen.object ?? null, shown: chosen.shown ?? [], pasteCopy: vi.fn(), pasteMany: vi.fn() };
   const group = { findMembers: () => (chosen.groupKeys ?? []).map((key) => ({ key, position: { x: 0.2, y: 0.6 } })) };
   const lights = { chosen: null, place: vi.fn() };
+  const drawings = { chosen: null, shown: [], paste: vi.fn() };
   const token = chosen.creatureId ? { lightTarget: { kind: "creature", creature: { id: chosen.creatureId } } } : null;
   const toShare = ({ clientX, clientY }: { clientX: number; clientY: number }) => ({ x: clientX / 1000, y: clientY / 1000 });
-  const options = { view: chosen.view ?? view, canEdit, scope: { current: board }, toShare, objects, lights, token, group } as unknown as Parameters<typeof useMapClipboard>[0];
+  const options = { view: chosen.view ?? view, canEdit, scope: { current: board }, toShare, objects, lights, drawings, token, group } as unknown as Parameters<typeof useMapClipboard>[0];
   const { result, rerender } = renderHook(() => useMapClipboard(options));
   const openScene = (next: typeof view) => {
     options.view = next as unknown as typeof options.view;

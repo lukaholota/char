@@ -125,6 +125,17 @@ describe("партії кампанії", () => {
     expect(await listHeroNames(sessionId, gm.id)).toEqual(["Арвен"]);
   });
 
+  it("партії ділять персонажів: гравець без героя не має імені в списку, а з двома героями стоїть двічі", async () => {
+    const { gm, sessionId, arwen, second } = await createTwoParties();
+    await toggleRoomHero(sessionId, arwen.id, await createPers(arwen.id, "Еовін"));
+    const guest = await createUser("guest");
+    await joinGameSessionByToken((await findGameSessionView(sessionId, gm.id))!.inviteToken!, guest.id);
+    const heroes = (await findGameSessionView(sessionId, gm.id))!.partyHeroes;
+    expect(heroes.filter((hero) => hero.name !== null).map((hero) => hero.name)).toEqual(expect.arrayContaining(["Арвен", "Боромир", "Еовін"]));
+    expect(heroes.filter((hero) => hero.name === null)).toHaveLength(1);
+    expect(heroes.find((hero) => hero.name === "Еовін")?.partyId).toBe(second.id);
+  });
+
   it("видалення партії нікого не губить, а без партій видно всіх", async () => {
     const { gm, sessionId, first, second } = await createTwoParties();
     await deleteGameParty(sessionId, gm.id, second.id);

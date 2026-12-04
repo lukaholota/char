@@ -1,20 +1,19 @@
 "use server";
 
 import { parseAreaPlacement } from "@/rules/game-areas";
-import { DRAWING_LIMITS, parseDrawingStrokes } from "@/rules/game-drawings";
+import { DRAWING_LIMITS, parseDrawingEdits, parseDrawingStrokes } from "@/rules/game-drawings";
 import { parseFogChange } from "@/rules/game-fog";
 import { parseSceneGrid } from "@/rules/game-grid";
 import { LIGHT_LIMITS, parseDarkvisionLook, parseLightSource, parseSceneLighting, parseTokenLight } from "@/rules/game-lighting";
 import { OBJECT_LIMITS, parseObjectPlacement } from "@/rules/game-objects";
 import { parseOpeningChange, parseWallEdit } from "@/rules/game-walls";
-import { parseStrokePoints } from "@/rules/map-strokes";
 import { parsePositionMoves } from "@/rules/map-group";
 import { addSceneObject, changeSceneObject, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
 import { removeSceneLights, saveSceneLight, setDarkvisionLook, setSceneLighting } from "@/server/db/game-scene-lighting";
 import { changeSceneOpening, editSceneWalls } from "@/server/db/game-scene-walls";
 import { setMapCreatureLight } from "@/server/db/game-map-creatures";
 import { setHeroDarkvision, setHeroTokenLight } from "@/server/db/game-scenes";
-import { changeSceneFog, changeSceneGrid, removeSceneAreas, moveSceneDrawing, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
+import { changeSceneDrawings, changeSceneFog, changeSceneGrid, removeSceneAreas, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
 import { isId, rejectBadInput, runAsUser, tooFast } from "@/server/game-sessions/game-action";
 import { tryTakeTokenMoveSlot } from "@/server/game-sessions/game-session-limits";
 
@@ -82,13 +81,13 @@ export async function removeSceneDrawingsAction(sessionId: number, sceneId: numb
   });
 }
 
-export async function moveSceneDrawingAction(sessionId: number, sceneId: number, drawingId: number, rawPoints: unknown) {
-  const points = parseStrokePoints(rawPoints);
+export async function changeSceneDrawingsAction(sessionId: number, sceneId: number, rawEdits: unknown) {
+  const edits = parseDrawingEdits(rawEdits);
   return runAsUser(async (userId) => {
-    if (!isId(sessionId) || !isId(sceneId) || !isId(drawingId)) return rejectBadInput;
-    if (!points) return rejectBadDrawing;
+    if (!isId(sessionId) || !isId(sceneId)) return rejectBadInput;
+    if (!edits) return rejectBadDrawing;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
-    return moveSceneDrawing(sessionId, userId, sceneId, drawingId, points);
+    return changeSceneDrawings(sessionId, userId, sceneId, edits);
   });
 }
 

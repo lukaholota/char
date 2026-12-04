@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { duplicateMapCreatureAction, moveMapTokensAction, removeMapCreaturesAction } from "@/lib/actions/game-sessions";
 import { findPastePosition, findShiftToPoint, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
+import { moveDrawingPoints, type DrawingStroke } from "@/rules/game-drawings";
 import { placeObjectCopy, toObjectPlacement, type ObjectPlacement } from "@/rules/game-objects";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -13,12 +14,14 @@ import { findIdInGroupKey, type GroupMove } from "@/rules/map-group";
 import type { GroupItem, MapGroup } from "./use-map-group";
 import type { SelectedToken } from "./TokenTransformControls";
 import { toDraft, type LightDraft, type MapLights } from "./use-map-lights";
+import { isDrawingKey, type DrawingEditing } from "./use-drawing-editing";
+import { toStroke } from "./use-drawing-store";
 import type { MapObjects } from "./use-map-objects";
 
-export type MapClipboardItem = { kind: "object"; imageKey: string; placement: ObjectPlacement } | { kind: "light"; light: LightDraft } | { kind: "creature"; creatureId: number; at: TokenPosition | null } | { kind: "hero"; heroId: number; at: TokenPosition; sceneId: number };
+export type MapClipboardItem = { kind: "object"; imageKey: string; placement: ObjectPlacement } | { kind: "light"; light: LightDraft } | { kind: "creature"; creatureId: number; at: TokenPosition | null } | { kind: "hero"; heroId: number; at: TokenPosition; sceneId: number } | { kind: "drawing"; stroke: DrawingStroke; at: TokenPosition };
 type KeyPress = { code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean };
 type Point = { clientX: number; clientY: number };
-type Options = { view: GameSessionView; canEdit: boolean; scope: RefObject<Element | null>; toShare: (point: Point) => TokenPosition | null; objects: MapObjects; lights: MapLights; token: SelectedToken | null; group: MapGroup };
+type Options = { view: GameSessionView; canEdit: boolean; scope: RefObject<Element | null>; toShare: (point: Point) => TokenPosition | null; objects: MapObjects; lights: MapLights; drawings: DrawingEditing; token: SelectedToken | null; group: MapGroup };
 
 /// Буфер живе поза Reactом: скопійоване на одній сцені вставляється на іншій.
 let copied: MapClipboardItem[] = [];
@@ -50,8 +53,8 @@ export function useMapClipboard(options: Options) {
     const findCursorShare = () => (cursor.current ? latest.current.toShare(cursor.current) : null);
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const action = findClipboardAction(event);
-      const { canEdit, scope } = latest.current;
-      if (!action || !canEdit || event.defaultPrevented || !scope.current || scope.current.closest('[aria-hidden="true"]')) return;
+      const { view, scope } = latest.current;
+      if (!action || view.isArchived || event.defaultPrevented || !scope.current || scope.current.closest('[aria-hidden="true"]')) return;
       if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
       if (action === "copy" ? !copyChosen(latest.current) : !pasteCopied(latest.current, () => router.refresh(), { isScattered: action === "paste-scattered", cursor: findCursorShare() })) return;
       event.preventDefault();
@@ -63,9 +66,9 @@ export function useMapClipboard(options: Options) {
   return { duplicateChosen: () => copyChosen(latest.current) && pasteCopied(latest.current, () => router.refresh()) };
 }
 
-function buildPastePlacer(cursor: TokenPosition | null, step: number): (at: TokenPosition) => TokenPosition {
+function buildPastePlacer(items: MapClipboardItem[], cursor: TokenPosition | null, step: number): (at: TokenPosition) => TokenPosition {
   if (!cursor) return (at) => findPastePosition(at, step);
-  const points = copied.flatMap((item) => (item.kind === "object" ? [item.placement.at] : item.kind === "light" ? [item.light.at] : item.at ? [item.at] : []));
+  const points = items.flatMap((item) => (item.kind === "object" ? [item.placement.at] : item.kind === "light" ? [item.light.at] : item.at ? [item.at] : []));
   const shift = findShiftToPoint(points, cursor);
   return (at) => shiftTokenPosition(at, shift);
 }
@@ -74,48 +77,58 @@ function buildPastePlacer(cursor: TokenPosition | null, step: number): (at: Toke
 /// Героя не копіюють, а лише переносять на іншу сцену, тож група з самих героїв кнопкою не копіюється.
 export const hasCopyableMembers = (group: MapGroup) => group.findMembers().some((member) => !member.key.startsWith("hero-"));
 
-function copyChosen({ view, objects, lights, token, group }: Options): boolean {
+/// Гравець копіює й вставляє лише намальоване: решту сцени розставляє майстер.
+const keepAllowed = (items: MapClipboardItem[], canEdit: boolean) => (canEdit ? items : items.filter((item) => item.kind === "drawing"));
+
+function copyChosen({ view, canEdit, objects, lights, drawings, token, group }: Options): boolean {
   if (window.getSelection()?.isCollapsed === false) return false;
   const members = group.findMembers();
-  const single = members.length > 1 ? null : findChosenItem(objects, lights, token);
-  const items = single ? [single] : members.flatMap((member) => findGroupItem(objects, member, view.viewedSceneId) ?? []);
+  const single = members.length > 1 ? null : findChosenItem(objects, lights, drawings, token);
+  const items = keepAllowed(single ? [single] : members.flatMap((member) => findGroupItem(objects, drawings, member, view.viewedSceneId) ?? []), canEdit);
   if (!items.length) return false;
   copied = items;
   pasteCount = 0;
   return true;
 }
 
-function findChosenItem(objects: MapObjects, lights: MapLights, token: SelectedToken | null): MapClipboardItem | null {
+function findChosenItem(objects: MapObjects, lights: MapLights, drawings: DrawingEditing, token: SelectedToken | null): MapClipboardItem | null {
   if (objects.chosen) return { kind: "object", imageKey: objects.chosen.imageKey, placement: toObjectPlacement(objects.chosen) };
+  if (drawings.chosen) return { kind: "drawing", stroke: toStroke(drawings.chosen), at: drawings.findCentre(drawings.chosen) };
   if (lights.chosen) return { kind: "light", light: toDraft(lights.chosen) };
   if (token?.lightTarget.kind === "creature") return { kind: "creature", creatureId: token.lightTarget.creature.id, at: token.lightTarget.creature.token };
   return null;
 }
 
-function findGroupItem(objects: MapObjects, { key, position }: GroupItem, sceneId: number | null): MapClipboardItem | null {
+function findGroupItem(objects: MapObjects, drawings: DrawingEditing, { key, position }: GroupItem, sceneId: number | null): MapClipboardItem | null {
   const id = findIdInGroupKey(key);
   if (key.startsWith("creature-")) return { kind: "creature", creatureId: id, at: position };
   if (key.startsWith("hero-")) return sceneId === null ? null : { kind: "hero", heroId: id, at: position, sceneId };
+  if (isDrawingKey(key)) {
+    const drawing = drawings.shown.find((shown) => shown.id === id);
+    return drawing ? { kind: "drawing", stroke: toStroke(drawing), at: position } : null;
+  }
   const object = key.startsWith("object-") ? objects.shown.find((shown) => shown.id === id) : undefined;
   return object ? { kind: "object", imageKey: object.imageKey, placement: toObjectPlacement(object) } : null;
 }
 
 /// Під курсором мишки копія лягає серединою під нього, група — цілою; без курсора (кнопка, дотик) — зсувом вниз-праворуч.
-function pasteCopied({ view, objects, lights }: Options, refresh: () => void, { isScattered = false, cursor = null }: { isScattered?: boolean; cursor?: TokenPosition | null } = {}): boolean {
-  if (!copied.length) return false;
+function pasteCopied({ view, canEdit, objects, lights, drawings }: Options, refresh: () => void, { isScattered = false, cursor = null }: { isScattered?: boolean; cursor?: TokenPosition | null } = {}): boolean {
+  const items = keepAllowed(copied, canEdit);
+  if (!items.length) return false;
   pasteCount += 1;
   const step = pasteCount;
-  const place = buildPastePlacer(cursor, step);
-  const copiedObjects = copied.flatMap((item) => (item.kind === "object" ? [item] : []));
-  const creatures = copied.flatMap((item) => (item.kind === "creature" ? [{ id: item.creatureId, at: cursor ? (item.at ? place(item.at) : cursor) : null }] : []));
-  const [only] = copied;
+  const place = buildPastePlacer(items, cursor, step);
+  const copiedObjects = items.flatMap((item) => (item.kind === "object" ? [item] : []));
+  const creatures = items.flatMap((item) => (item.kind === "creature" ? [{ id: item.creatureId, at: cursor ? (item.at ? place(item.at) : cursor) : null }] : []));
+  const [only] = items;
   const { objectScatter } = useGameSessionStore.getState();
   const placeCopy = (placement: ObjectPlacement) => placeObjectCopy(placement, place(placement.at), objectScatter, isScattered);
-  if (copied.length === 1 && only.kind === "object") objects.pasteCopy(only.imageKey, placeCopy(only.placement));
+  if (items.length === 1 && only.kind === "object") objects.pasteCopy(only.imageKey, placeCopy(only.placement));
   else if (copiedObjects.length) void objects.pasteMany(copiedObjects.map((item) => ({ imageKey: item.imageKey, placement: placeCopy(item.placement) })));
-  if (copied.length === 1 && only.kind === "light") void lights.place({ ...only.light, at: place(only.light.at) });
+  if (items.length === 1 && only.kind === "light") void lights.place({ ...only.light, at: place(only.light.at) });
+  drawings.paste(items.flatMap((item) => (item.kind === "drawing" ? [{ ...item.stroke, points: moveDrawingPoints(item.stroke.points, item.at, place(item.at)) }] : [])));
   if (creatures.length) void pasteCreatures(view, creatures, step, refresh);
-  const heroes = copied.flatMap((item) => (item.kind === "hero" && item.sceneId !== view.viewedSceneId ? [{ id: item.heroId, at: place(item.at) }] : []));
+  const heroes = items.flatMap((item) => (item.kind === "hero" && item.sceneId !== view.viewedSceneId ? [{ id: item.heroId, at: place(item.at) }] : []));
   if (heroes.length) void moveHeroesHere(view, heroes, refresh);
   return true;
 }

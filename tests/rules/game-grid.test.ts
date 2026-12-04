@@ -10,7 +10,7 @@ import {
   findRowsPerColumn,
   findTokenArrowStep,
   findViewUnitsPerFoot,
-  measureGridFeet,
+  measureGridCells,
   moveByFeet,
   parseSceneGrid,
   snapToGrid,
@@ -58,14 +58,14 @@ describe("grid geometry", () => {
   });
 
   it("counts every cell, diagonals included, as 5 ft", () => {
-    expect(measureGridFeet(centreOf(2, 2), centreOf(5, 2), frame)).toBe(15);
-    expect(measureGridFeet(centreOf(2, 2), centreOf(5, 5), frame)).toBe(15);
-    expect(measureGridFeet(centreOf(2, 2), centreOf(4, 5), frame)).toBe(15);
-    expect(measureGridFeet(centreOf(2, 2), centreOf(2, 2), frame)).toBe(0);
+    expect(measureGridCells(centreOf(2, 2), centreOf(5, 2), frame)).toBe(3);
+    expect(measureGridCells(centreOf(2, 2), centreOf(5, 5), frame)).toBe(3);
+    expect(measureGridCells(centreOf(2, 2), centreOf(4, 5), frame)).toBe(3);
+    expect(measureGridCells(centreOf(2, 2), centreOf(2, 2), frame)).toBe(0);
   });
 
   it("measures between cells, not between exact points inside them", () => {
-    expect(measureGridFeet({ x: 0.251, y: 0.05 }, { x: 0.299, y: 0.05 }, frame)).toBe(0);
+    expect(measureGridCells({ x: 0.251, y: 0.05 }, { x: 0.299, y: 0.05 }, frame)).toBe(0);
   });
 
   it("moves a point by feet and back", () => {
@@ -101,11 +101,11 @@ describe("grid geometry", () => {
 
 describe("findGridSize", () => {
   it("рахує рядки з пропорцій мапи й переводить клітинки у фути", () => {
-    expect(findGridSize({ aspect: 0.75, grid: { columns: 21, offsetX: 0, offsetY: 0, isVisible: true, opacity: 0.35 } })).toEqual({ columns: 21, rows: 28, widthFeet: 105, heightFeet: 140 });
+    expect(findGridSize({ aspect: 0.75, grid: { columns: 21, offsetX: 0, offsetY: 0, isVisible: true, opacity: 0.35 } })).toEqual({ columns: 21, rows: 28, distance: "105 × 140 фт" });
   });
 
   it("округлює дробову сітку з обведених клітинок до цілих", () => {
-    expect(findGridSize({ aspect: 1.5, grid: { columns: 19.6, offsetX: 0.3, offsetY: 0, isVisible: false, opacity: 0.35 } })).toEqual({ columns: 20, rows: 13, widthFeet: 100, heightFeet: 65 });
+    expect(findGridSize({ aspect: 1.5, grid: { columns: 19.6, offsetX: 0.3, offsetY: 0, isVisible: false, opacity: 0.35 } })).toEqual({ columns: 20, rows: 13, distance: "100 × 65 фт" });
   });
 });
 
@@ -200,7 +200,7 @@ describe("keyboard placement", () => {
     expect(findFreeCellNear(centre, [], frame)).toEqual(centre);
     const second = findFreeCellNear(centre, [centre], frame);
     expect(findCell(second, frame)).not.toEqual(findCell(centre, frame));
-    expect(measureGridFeet(second, centre, frame)).toBe(5);
+    expect(measureGridCells(second, centre, frame)).toBe(1);
     const third = findFreeCellNear(centre, [centre, second], frame);
     expect(new Set([centre, second, third].map((point) => JSON.stringify(findCell(point, frame)))).size).toBe(3);
   });

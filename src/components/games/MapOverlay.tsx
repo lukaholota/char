@@ -11,7 +11,7 @@ import { COUNTER_ZOOM } from "./MapTokenSlot";
 
 type Point = { clientX: number; clientY: number };
 export type MapRect = { x: number; y: number; width: number; height: number };
-export type MapSegment = { from: TokenPosition; to: TokenPosition };
+type MapSegment = { from: TokenPosition; to: TokenPosition };
 export type AreaLook = "saved" | "selected" | "draft";
 
 export function MapSvg({ aspect, className, children }: { aspect: number; className?: string; children: ReactNode }) {
@@ -95,11 +95,11 @@ export function MapAreasLayer({ frame, areas }: { frame: MapFrame; areas: Array<
   );
 }
 
-type MeasureLayerProps = { frame: MapFrame | null; aspect: number; ruler: MapSegment | null; move: (MapSegment & { sizeCells: number }) | null; rect: MapRect | null };
+type MeasureLayerProps = { frame: MapFrame | null; aspect: number; move: (MapSegment & { sizeCells: number }) | null; rect: MapRect | null };
 
-/// Лінійка, шлях токена під час перетягування і рамка туману чи підгонки сітки — над усім іншим.
-export function MapMeasureLayer({ frame, aspect, ruler, move, rect }: MeasureLayerProps) {
-  if (!ruler && !move && !rect) return null;
+/// Шлях токена під час перетягування і рамка туману чи підгонки сітки — над усім іншим.
+export function MapMeasureLayer({ frame, aspect, move, rect }: MeasureLayerProps) {
+  if (!move && !rect) return null;
   const toView = (point: TokenPosition) => toViewPoint(point, aspect);
   const cell = frame ? MAP_VIEW_WIDTH / frame.grid.columns : 0;
   return (
@@ -118,12 +118,6 @@ export function MapMeasureLayer({ frame, aspect, ruler, move, rect }: MeasureLay
               className="fill-arcane-300/20 stroke-arcane-200"
             />
           ) : null}
-        </>
-      ) : null}
-      {ruler ? (
-        <>
-          <line x1={toView(ruler.from).x} y1={toView(ruler.from).y} x2={toView(ruler.to).x} y2={toView(ruler.to).y} vectorEffect="non-scaling-stroke" strokeWidth={4} strokeLinecap="round" className="stroke-slate-950/60" />
-          <line x1={toView(ruler.from).x} y1={toView(ruler.from).y} x2={toView(ruler.to).x} y2={toView(ruler.to).y} vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinecap="round" className="stroke-amber-200" />
         </>
       ) : null}
       {rect ? <FogRectShape area={rect} aspect={aspect} className="fill-white/10 stroke-white [stroke-dasharray:6_4] [stroke-width:2px] [vector-effect:non-scaling-stroke]" /> : null}

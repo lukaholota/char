@@ -24,7 +24,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), moveSceneDrawingAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), changeSceneDrawingsAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
 vi.mock("@/lib/actions/game-token-images", () => ({ listTokenImagesAction: async () => ({ ok: true, value: ["token-images/1/chest"] }) }));
 vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: async () => ({ ok: true, value: { folders: [], images: [{ imageKey: "token-images/1/chest", folderId: null }] } }), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: vi.fn() }));
 vi.mock("@/lib/actions/game-creature-border-color", () => ({ setMapCreatureBorderColorAction: vi.fn(async () => ({ ok: true, value: null })) }));
@@ -57,7 +57,7 @@ vi.mock("@/lib/actions/game-scene-tools", () => ({
   removeSceneAreasAction: mocks.removeSceneAreasAction,
   saveSceneDrawingsAction: mocks.saveSceneDrawingsAction,
   removeSceneDrawingsAction: mocks.removeSceneDrawingsAction,
-  moveSceneDrawingAction: mocks.moveSceneDrawingAction,
+  changeSceneDrawingsAction: mocks.changeSceneDrawingsAction,
   addSceneObjectAction: mocks.addSceneObjectAction,
   changeSceneObjectAction: mocks.changeSceneObjectAction,
   removeSceneObjectsAction: mocks.removeSceneObjectsAction,
@@ -101,6 +101,7 @@ class WideCartImage {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useGameSessionStore.setState({ ruler: { isSnapped: false, isShared: false, isKept: true } });
   vi.stubGlobal("Image", WideCartImage);
   mocks.moveGameTokenAction.mockResolvedValue({ ok: true, value: null });
   mocks.moveMapCreatureAction.mockResolvedValue({ ok: true, value: null });
@@ -119,7 +120,7 @@ beforeEach(() => {
   mocks.removeSceneAreasAction.mockResolvedValue({ ok: true, value: null });
   mocks.saveSceneDrawingsAction.mockResolvedValue({ ok: true, value: { ids: [501] } });
   mocks.removeSceneDrawingsAction.mockResolvedValue({ ok: true, value: null });
-  mocks.moveSceneDrawingAction.mockResolvedValue({ ok: true, value: null });
+  mocks.changeSceneDrawingsAction.mockResolvedValue({ ok: true, value: null });
   mocks.addSceneObjectAction.mockResolvedValue({ ok: true, value: { id: 301 } });
   mocks.changeSceneObjectAction.mockResolvedValue({ ok: true, value: null });
   mocks.removeSceneObjectsAction.mockResolvedValue({ ok: true, value: null });
@@ -1055,7 +1056,7 @@ describe("інструменти мапи на весь екран", () => {
     return { dialog, viewport: board.parentElement!, board };
   }
 
-  it("гравець міряє відстань лінійкою по клітинках, а туман і сітка йому недоступні", () => {
+  it("гравець міряє відстань лінійкою по прямій або клітинками, а туман і сітка йому недоступні", () => {
     const { dialog, viewport } = openFullscreen(buildView({ grid }));
     const tools = within(dialog).getByRole("toolbar", { name: "Інструменти мапи" });
     expect(within(tools).queryByRole("button", { name: "Туман" })).toBeNull();
@@ -1065,7 +1066,51 @@ describe("інструменти мапи на весь екран", () => {
     fireEvent.pointerDown(viewport, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(viewport, { clientX: 70, clientY: 50, pointerId: 1 });
     fireEvent.pointerUp(viewport, { clientX: 70, clientY: 50, pointerId: 1 });
-    expect(within(within(dialog).getByRole("region", { name: "Лінійка" })).getByText("15 фт")).toBeTruthy();
+    const panel = within(within(dialog).getByRole("region", { name: "Лінійка" }));
+    expect(panel.getByText("18 фт")).toBeTruthy();
+
+    fireEvent.click(panel.getByRole("switch", { name: "Привʼязувати до центру клітинки" }));
+    fireEvent.pointerDown(viewport, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(viewport, { clientX: 70, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(viewport, { clientX: 70, clientY: 50, pointerId: 1 });
+    expect(panel.getByText("15 фт")).toBeTruthy();
+  });
+
+  it("права кнопка при натиснутій лівій ставить поворот лінійки, дотик до вільного місця її прибирає", () => {
+    const { dialog, viewport, board } = openFullscreen(buildView({ grid: { ...grid, scale: { distance: 3.5, unit: "km" } } }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Лінійка" }));
+    fireEvent.pointerDown(viewport, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(viewport, { clientX: 50, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(viewport, { button: 2, buttons: 3, clientX: 50, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(viewport, { button: -1, buttons: 1, clientX: 50, clientY: 70, pointerId: 1 });
+    fireEvent.pointerUp(viewport, { clientX: 50, clientY: 70, pointerId: 1 });
+    expect(within(board).getByText("7 км")).toBeTruthy();
+    expect(within(board).getByText("17,5 км")).toBeTruthy();
+
+    fireEvent.pointerDown(viewport, { button: 0, clientX: 200, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(viewport, { clientX: 200, clientY: 100, pointerId: 1 });
+    expect(within(board).queryByText("17,5 км")).toBeNull();
+  });
+
+  it("лінійку бачать інші, лише коли автор це ввімкнув, а вимкнена зникає і в них", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const { dialog, viewport } = openFullscreen(buildView({ grid }));
+      const sent = () => fetchMock.mock.calls.filter(([url]) => url === "/api/game-sessions/7/ruler").map(([, init]) => JSON.parse(init.body));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Лінійка" }));
+      fireEvent.pointerDown(viewport, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+      fireEvent.pointerMove(viewport, { clientX: 200, clientY: 100, pointerId: 1 });
+      fireEvent.pointerUp(viewport, { clientX: 200, clientY: 100, pointerId: 1 });
+      expect(sent()).toEqual([]);
+
+      fireEvent.click(within(dialog).getByRole("switch", { name: "Показувати всім на сцені" }));
+      expect(sent()).toEqual([{ points: [{ x: 0.25, y: 0.5 }, { x: 0.5, y: 0.5 }], isSnapped: false }]);
+      fireEvent.click(within(dialog).getByRole("switch", { name: "Показувати всім на сцені" }));
+      await waitFor(() => expect(sent().at(-1)).toBeNull());
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("права кнопка миші тягне наближену мапу, а лінійка лишається ввімкненою й нічого не міряє", () => {
@@ -1126,7 +1171,7 @@ describe("інструменти мапи на весь екран", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Сітка" }));
     expect(gridLines()).toBe(1);
     expect(within(dialog).getByText("20 × 10")).toBeTruthy();
-    expect(within(dialog).getByText("100 × 50")).toBeTruthy();
+    expect(within(dialog).getByText("100 × 50 фт")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Закрити інструмент" }));
     expect(gridLines()).toBe(0);
   });
@@ -1329,19 +1374,46 @@ describe("інструменти мапи на весь екран", () => {
     await act(async () => {});
   });
 
-  it("гравець пересуває свою лінію в режимі «Рухати» і стирає виділену", async () => {
-    const drawings = [{ id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }];
+  it("гравець торкається своєї лінії, змінює її в панелі й видаляє клавішею; чужа не вибирається", async () => {
+    const drawings = [
+      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
+      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
+    ];
     const { dialog, viewport } = openFullscreen(buildView({ grid, drawings }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Рухати" }));
-    swipe(viewport, [[200, 100], [200, 120], [200, 140]]);
+    swipe(viewport, [[200, 40]]);
+    expect(within(dialog).queryByRole("region", { name: "Лінія" })).toBeNull();
+    swipe(viewport, [[200, 100]]);
+    const panel = within(within(dialog).getByRole("region", { name: "Лінія" }));
+    fireEvent.click(panel.getByRole("button", { name: "Поворот: більше" }));
+    expect(mocks.changeSceneDrawingsAction).toHaveBeenCalledWith(7, 1, [{ id: 9, stroke: expect.objectContaining({ rotation: 15, points: drawings[0].points }) }]);
     await act(async () => {});
-
-    const [, , id, points] = mocks.moveSceneDrawingAction.mock.lastCall!;
-    expect(id).toBe(9);
-    expect(points[0].y).toBeGreaterThan(0.5);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Стерти виділене" }));
+    fireEvent.keyDown(window, { key: "Delete" });
     expect(mocks.removeSceneDrawingsAction).toHaveBeenCalledWith(7, 1, [9]);
+    await act(async () => {});
+  });
+
+  it("майстер торкається тексту й змінює його слова, розмір і шар", async () => {
+    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
+    const { dialog, viewport } = openFullscreen(gmView({ grid, drawings: [sign] }));
+    swipe(viewport, [[180, 110]]);
+    const panel = within(within(dialog).getByRole("region", { name: "Текст" }));
+    const words = panel.getByRole("textbox", { name: "Текст для мапи" });
+    fireEvent.change(words, { target: { value: "Стара брама" } });
+    expect(mocks.changeSceneDrawingsAction).not.toHaveBeenCalled();
+    fireEvent.blur(words);
+    expect(mocks.changeSceneDrawingsAction).toHaveBeenLastCalledWith(7, 1, [{ id: 9, stroke: expect.objectContaining({ label: { ...sign.label, text: "Стара брама" } }) }]);
+    await act(async () => {});
+    const size = panel.getByRole("slider", { name: /Розмір/ });
+    fireEvent.change(size, { target: { value: "50" } });
+    fireEvent.pointerUp(size);
+    const [[resized]] = mocks.changeSceneDrawingsAction.mock.lastCall!.slice(2);
+    expect(resized.stroke.points[1].y - resized.stroke.points[0].y).toBeCloseTo(0.1, 2);
+    await act(async () => {});
+    fireEvent.click(panel.getByRole("button", { name: "Наперед" }));
+    await act(async () => {});
+    fireEvent.click(panel.getByRole("button", { name: "Копія" }));
+    expect(mocks.saveSceneDrawingsAction).toHaveBeenCalledWith(7, 1, [expect.objectContaining({ label: { ...sign.label, text: "Стара брама" } })]);
+    await act(async () => {});
   });
 
   it("повторена лінія зберігається наново, і наступне скасування прибирає вже її", async () => {
@@ -1365,7 +1437,8 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("повтор стирання знову прибирає повернуті лінії", async () => {
-    const drawings = [{ id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }];
+    const drawings = [{ id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }];
+    mocks.saveSceneDrawingsAction.mockResolvedValueOnce({ ok: true, value: { ids: [601] } });
     const { dialog } = openFullscreen(buildView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Стерти мої" }));
@@ -1374,19 +1447,18 @@ describe("інструменти мапи на весь екран", () => {
     await act(async () => {});
     fireEvent.click(panel.getByRole("button", { name: "Повторити" }));
     await act(async () => {});
-    expect(mocks.removeSceneDrawingsAction).toHaveBeenLastCalledWith(7, 1, [501]);
+    expect(mocks.removeSceneDrawingsAction).toHaveBeenLastCalledWith(7, 1, [601]);
   });
 
-  it("гумка гравця стирає лише його лінії, а майстер стирає все; в архіві олівця немає", () => {
+  it("гравець стирає лише свої лінії, а майстер — усі; в архіві олівця немає", () => {
     const drawings = [
-      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
-      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
+      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
+      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
     ];
-    const { dialog, viewport } = openFullscreen(buildView({ grid, drawings }));
+    const { dialog } = openFullscreen(buildView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Гумка" }));
-    swipe(viewport, [[200, 40], [200, 100]]);
-    expect(mocks.removeSceneDrawingsAction).toHaveBeenCalledWith(7, 1, [9]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Стерти мої" }));
+    expect(mocks.removeSceneDrawingsAction).toHaveBeenCalledWith(7, 1, "all");
     expect((within(dialog).getByRole("button", { name: "Стерти мої" }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
 
@@ -1401,7 +1473,7 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("скасоване «Стерти все» повертає 120 ліній запитами по 50", async () => {
-    const drawings = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }));
+    const drawings = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }));
     const { dialog } = openFullscreen(gmView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Стерти все" }));

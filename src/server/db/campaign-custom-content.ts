@@ -19,7 +19,7 @@ export async function saveCampaignSkill(sessionId: number, skillId: number | nul
       const previous = await prisma.gameSessionCustomSkill.findFirst({ where: { id: skillId, gameSessionId: sessionId }, select: SKILL_COPY_FIELDS });
       if (!previous) return { success: false, error: "Навичку не знайдено." };
       await prisma.gameSessionCustomSkill.update({ where: { id: skillId }, data });
-      await copySkillEditToHeroes(skillId, previous, data);
+      await copySkillEditToHeroes(sessionId, skillId, previous, data);
     }
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { success: false, error: "Навичка з такою назвою вже є." };
@@ -38,18 +38,23 @@ export async function saveCampaignFeature(sessionId: number, featureId: number |
     const previous = await prisma.gameSessionCustomFeature.findFirst({ where: { id: featureId, gameSessionId: sessionId }, select: FEATURE_COPY_FIELDS });
     if (!previous) return { success: false, error: "Здібність не знайдено." };
     await prisma.gameSessionCustomFeature.update({ where: { id: featureId }, data });
-    await copyFeatureEditToHeroes(featureId, previous, data);
+    await copyFeatureEditToHeroes(sessionId, featureId, previous, data);
   }
   await syncCampaignCopies(sessionId);
   return null;
 }
 
+const isInCampaign = (sessionId: number) => ({ gameSessionMembers: { some: { gameSessionId: sessionId } } }) satisfies Prisma.PersWhereInput;
+
+/// Герой, що вже пішов, лишає навичку собі як власну.
 export async function deleteCampaignSkill(sessionId: number, skillId: number): Promise<void> {
+  await prisma.persCustomSkill.updateMany({ where: { campaignSkill: { id: skillId, gameSessionId: sessionId }, NOT: { pers: isInCampaign(sessionId) } }, data: { campaignSkillId: null } });
   if (!(await prisma.gameSessionCustomSkill.deleteMany({ where: { id: skillId, gameSessionId: sessionId } })).count) return;
   await prisma.persFeatureDescription.deleteMany({ where: { kind: REMOVED_CAMPAIGN_SKILL_KIND, refId: skillId } });
 }
 
 export async function deleteCampaignFeature(sessionId: number, featureId: number): Promise<void> {
+  await prisma.persCustomFeature.updateMany({ where: { campaignFeature: { id: featureId, gameSessionId: sessionId }, NOT: { pers: isInCampaign(sessionId) } }, data: { campaignFeatureId: null } });
   if (!(await prisma.gameSessionCustomFeature.deleteMany({ where: { id: featureId, gameSessionId: sessionId } })).count) return;
   await prisma.persFeatureDescription.deleteMany({ where: { kind: REMOVED_CAMPAIGN_FEATURE_KIND, refId: featureId } });
 }
@@ -60,8 +65,8 @@ type SkillCopyFields = Prisma.PersCustomSkillGetPayload<{ select: typeof SKILL_C
 type FeatureCopyFields = Prisma.PersCustomFeatureGetPayload<{ select: typeof FEATURE_COPY_FIELDS }>;
 
 /// Власна навичка героя з тією ж назвою лишається, копія кампанії тоді не перейменовується.
-async function copySkillEditToHeroes(skillId: number, previous: SkillCopyFields, next: SkillCopyFields) {
-  const copies = await prisma.persCustomSkill.findMany({ where: { campaignSkillId: skillId }, select: { id: true, persId: true, ...SKILL_COPY_FIELDS } });
+async function copySkillEditToHeroes(sessionId: number, skillId: number, previous: SkillCopyFields, next: SkillCopyFields) {
+  const copies = await prisma.persCustomSkill.findMany({ where: { campaignSkillId: skillId, pers: isInCampaign(sessionId) }, select: { id: true, persId: true, ...SKILL_COPY_FIELDS } });
   for (const copy of copies) {
     const changes = findCampaignCopyChanges(previous, next, copy);
     if (changes.name !== undefined && (await prisma.persCustomSkill.count({ where: { persId: copy.persId, name: changes.name, id: { not: copy.id } } }))) delete changes.name;
@@ -69,8 +74,8 @@ async function copySkillEditToHeroes(skillId: number, previous: SkillCopyFields,
   }
 }
 
-async function copyFeatureEditToHeroes(featureId: number, previous: FeatureCopyFields, next: FeatureCopyFields) {
-  const copies = await prisma.persCustomFeature.findMany({ where: { campaignFeatureId: featureId }, select: { id: true, usesRemaining: true, ...FEATURE_COPY_FIELDS } });
+async function copyFeatureEditToHeroes(sessionId: number, featureId: number, previous: FeatureCopyFields, next: FeatureCopyFields) {
+  const copies = await prisma.persCustomFeature.findMany({ where: { campaignFeatureId: featureId, pers: isInCampaign(sessionId) }, select: { id: true, usesRemaining: true, ...FEATURE_COPY_FIELDS } });
   for (const copy of copies) {
     const changes = findCampaignCopyChanges(previous, next, copy);
     if (!Object.keys(changes).length) continue;
@@ -79,22 +84,9 @@ async function copyFeatureEditToHeroes(featureId: number, previous: FeatureCopyF
   }
 }
 
-/// Герої активної кампанії мають копії всіх її навичок і здібностей, крім тих, що гравець видалив; герой, що пішов, або архів — без них.
+/// Герої активної кампанії мають копії всіх її навичок і здібностей, крім тих, що гравець видалив. Вихід з кампанії лист не чіпає.
 export async function syncCampaignCopies(sessionId: number): Promise<void> {
   await prisma.$transaction([
-    prisma.$executeRaw`
-      DELETE FROM public.pers_feature_description r
-      WHERE ((r.kind = ${REMOVED_CAMPAIGN_SKILL_KIND} AND r.ref_id IN (SELECT game_session_custom_skill_id FROM public.game_session_custom_skill WHERE game_session_id = ${sessionId}))
-          OR (r.kind = ${REMOVED_CAMPAIGN_FEATURE_KIND} AND r.ref_id IN (SELECT game_session_custom_feature_id FROM public.game_session_custom_feature WHERE game_session_id = ${sessionId})))
-        AND r.pers_id NOT IN (SELECT pers_id FROM public.game_session_member WHERE game_session_id = ${sessionId} AND pers_id IS NOT NULL)`,
-    prisma.$executeRaw`
-      DELETE FROM public.pers_custom_skill copy USING public.game_session_custom_skill t
-      WHERE copy.campaign_skill_id = t.game_session_custom_skill_id AND t.game_session_id = ${sessionId}
-        AND copy.pers_id NOT IN (SELECT pers_id FROM public.game_session_member m JOIN public.game_session s USING (game_session_id) WHERE m.game_session_id = ${sessionId} AND m.pers_id IS NOT NULL AND s.archived_at IS NULL)`,
-    prisma.$executeRaw`
-      DELETE FROM public.pers_custom_feature copy USING public.game_session_custom_feature t
-      WHERE copy.campaign_feature_id = t.game_session_custom_feature_id AND t.game_session_id = ${sessionId}
-        AND copy.pers_id NOT IN (SELECT pers_id FROM public.game_session_member m JOIN public.game_session s USING (game_session_id) WHERE m.game_session_id = ${sessionId} AND m.pers_id IS NOT NULL AND s.archived_at IS NULL)`,
     prisma.$executeRaw`
       INSERT INTO public.pers_custom_skill (pers_id, name, ability, proficiency_type, bonus, campaign_skill_id)
       SELECT m.pers_id, t.name, t.ability, t.proficiency_type, t.bonus, t.game_session_custom_skill_id
@@ -112,6 +104,10 @@ export async function syncCampaignCopies(sessionId: number): Promise<void> {
       JOIN public.game_session_member m ON m.game_session_id = t.game_session_id AND m.pers_id IS NOT NULL
       WHERE t.game_session_id = ${sessionId}
         AND NOT EXISTS (SELECT 1 FROM public.pers_feature_description r WHERE r.pers_id = m.pers_id AND r.kind = ${REMOVED_CAMPAIGN_FEATURE_KIND} AND r.ref_id = t.game_session_custom_feature_id)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.pers_custom_feature own
+          WHERE own.pers_id = m.pers_id AND own.name = t.name
+            AND (own.campaign_feature_id IS NULL OR own.campaign_feature_id NOT IN (SELECT game_session_custom_feature_id FROM public.game_session_custom_feature WHERE game_session_id = ${sessionId})))
       ON CONFLICT DO NOTHING`,
   ]);
 }

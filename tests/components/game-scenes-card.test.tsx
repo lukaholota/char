@@ -7,10 +7,8 @@ import type { LibraryMap } from "@/lib/refs/map-library";
 const mocks = vi.hoisted(() => ({
   activateGameSceneAction: vi.fn(),
   openGameSceneAction: vi.fn(),
-  createGameSceneAction: vi.fn(),
-  renameGameSceneAction: vi.fn(),
-  replaceGameSceneMapAction: vi.fn(),
   deleteGameSceneAction: vi.fn(),
+  saveRequest: vi.fn(),
   listMapLibraryAction: vi.fn(),
   refresh: vi.fn(),
   toastError: vi.fn(),
@@ -18,9 +16,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/actions/game-sessions", () => ({
   activateGameSceneAction: mocks.activateGameSceneAction,
   openGameSceneAction: mocks.openGameSceneAction,
-  createGameSceneAction: mocks.createGameSceneAction,
-  renameGameSceneAction: mocks.renameGameSceneAction,
-  replaceGameSceneMapAction: mocks.replaceGameSceneMapAction,
   deleteGameSceneAction: mocks.deleteGameSceneAction,
   listMapLibraryAction: mocks.listMapLibraryAction,
 }));
@@ -37,10 +32,15 @@ const castle: LibraryMap = { slug: "castle", name: "Замок", originalName: "
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const action of [mocks.activateGameSceneAction, mocks.openGameSceneAction, mocks.createGameSceneAction, mocks.deleteGameSceneAction]) action.mockResolvedValue({ ok: true, value: null });
+  for (const action of [mocks.activateGameSceneAction, mocks.openGameSceneAction, mocks.deleteGameSceneAction]) action.mockResolvedValue({ ok: true, value: null });
   mocks.listMapLibraryAction.mockResolvedValue({ ok: true, value: [forest, castle] });
+  mocks.saveRequest.mockResolvedValue(Response.json({ ok: true, value: null }));
+  vi.stubGlobal("fetch", mocks.saveRequest);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
   return {
@@ -48,14 +48,50 @@ function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
     members: [], creatures: [], creatureNameMode: "short", combat: null, grid: null, fog: null, areas: [], drawings: [], objects: [], walls: [], lighting: "off", lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
     viewedSceneId: 1, activeSceneId: 1,
     scenes: [
-      { id: 1, name: "Лісова дорога", hasMap: true, isActive: true },
-      { id: 2, name: "Підземелля", hasMap: false, isActive: false },
+      { id: 1, name: "Лісова дорога", folder: "", hasMap: true, isActive: true },
+      { id: 2, name: "Підземелля", folder: "", hasMap: false, isActive: false },
     ],
     ...overrides,
   };
 }
 
+function readSavedScene() {
+  const [url, { body }] = mocks.saveRequest.mock.calls[0] as [string, { body: FormData }];
+  return { url, sceneId: body.get("sceneId"), name: body.get("name"), folder: body.get("folder"), library: body.get("library") };
+}
+
 describe("сцени кімнати", () => {
+  it("обірване збереження повертає кнопку й показує помилку, а повтор зберігає", async () => {
+    mocks.saveRequest.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(<GameScenesCard view={buildView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Налаштування сцени «Підземелля»" }));
+    fireEvent.change(screen.getByLabelText("Папка"), { target: { value: "Гори" } });
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    fireEvent.click(await screen.findByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(readSavedScene()).toMatchObject({ sceneId: "2", name: "Підземелля", folder: "Гори", library: null });
+  });
+
+  it("дія, яку сервер не впізнав, не лишає сцену заблокованою", async () => {
+    mocks.activateGameSceneAction.mockRejectedValueOnce(new Error("Failed to find Server Action"));
+    render(<GameScenesCard view={buildView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Показати гравцям" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled());
+    expect((screen.getByRole("button", { name: "Показати гравцям" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("сцени лежать у папках, а пошук зʼявляється, коли їх багато", () => {
+    const scenes = ["Таверна", "Ринок", "Порт", "Замок", "Храм", "Печера"].map((name, index) => ({ id: index + 1, name, folder: index < 5 ? "Місто" : "", hasMap: true, isActive: index === 0 }));
+    render(<GameScenesCard view={buildView({ scenes })} />);
+    expect(screen.getByText("Місто · 5")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Пошук сцени"), { target: { value: "порт" } });
+    expect(screen.getByText("Місто · 1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Печера/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Пошук сцени"), { target: { value: "дракон" } });
+    expect(screen.getByRole("status").textContent).toContain("Такої сцени немає");
+  });
+
   it("майстер бачить список: активну сцену позначено, відкрита має aria-current", () => {
     render(<GameScenesCard view={buildView()} />);
     expect(screen.getByText("Гравці бачать", { exact: false })).toBeTruthy();
@@ -94,9 +130,8 @@ describe("сцени кімнати", () => {
 
     expect((screen.getByLabelText("Назва сцени") as HTMLInputElement).value).toBe("Таверна");
     fireEvent.click(screen.getByRole("button", { name: "Створити" }));
-    await waitFor(() => expect(mocks.createGameSceneAction).toHaveBeenCalled());
-    const [sessionId, name, formData] = mocks.createGameSceneAction.mock.calls[0] as [number, string, FormData];
-    expect([sessionId, name, formData.get("library")]).toEqual([7, "Таверна", "castle"]);
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(readSavedScene()).toEqual({ url: "/api/game-sessions/7/scenes", sceneId: null, name: "Таверна", folder: "", library: "castle" });
   });
 
   it("швидкий вибір мапи підставляє її назву, поки майстер не ввів свою, і показує обрану мапу", async () => {
@@ -120,9 +155,8 @@ describe("сцени кімнати", () => {
     expect(screen.queryByText("Базова мапа")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Замок" }));
     fireEvent.click(screen.getByRole("button", { name: "Створити" }));
-    await waitFor(() => expect(mocks.createGameSceneAction).toHaveBeenCalled());
-    const [, name, formData] = mocks.createGameSceneAction.mock.calls[0] as [number, string, FormData];
-    expect([name, formData.get("library")]).toEqual(["Таверна", "castle"]);
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(readSavedScene()).toMatchObject({ name: "Таверна", library: "castle" });
   });
 
   it("порожня бібліотека підказує завантажити свою мапу", async () => {

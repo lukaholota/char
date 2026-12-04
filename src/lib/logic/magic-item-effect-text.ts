@@ -71,7 +71,7 @@ export function hasCountedEffects(effects: readonly MagicItemEffect[]): boolean 
   return effects.some(isCountedBySheet);
 }
 
-const HIT_DAMAGE_WORDS: Record<DamageTypeKey, string> = {
+export const HIT_DAMAGE_WORDS: Record<DamageTypeKey, string> = {
   ACID: "шкоди кислотою",
   BLUDGEONING: "дроблячої шкоди",
   LIGHTNING: "шкоди блискавкою",

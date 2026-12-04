@@ -21,6 +21,7 @@ import { isMagicItemActive } from "@/lib/logic/magic-item-activation";
 import { isInActiveParty, selectPartyMembers } from "@/rules/game-room-heroes";
 import { buildSceneListItems, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
+import type { MapRuler } from "@/rules/map-ruler";
 import type { LiveTokenDrag } from "@/rules/live-token-drag";
 import { isTokenHiddenFromViewer, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { findHeroLifeState, type HeroLifeState } from "@/rules/hero-life-state";
@@ -32,7 +33,7 @@ export type { CampaignFeatureView, CampaignSkillView };
 
 export const GAME_SESSION_LIMITS = { members: 12, heroesPerMember: 6, activeOwnedSessions: 30, name: 80, parties: 6 } as const;
 const ONLINE_WINDOW_MS = 60_000;
-export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: true, shape: true, isFilled: true, fillOpacity: true, points: true, text: true, font: true, textEffect: true } as const;
+export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: true, shape: true, isFilled: true, fillOpacity: true, points: true, text: true, font: true, textEffect: true, rotation: true, sortOrder: true } as const;
 export const GAME_SESSION_SIGNAL_CHANNEL = "game_session";
 
 export type GameSessionRole = "GM" | "PLAYER";
@@ -61,7 +62,7 @@ export type GameSessionMemberView = {
 };
 
 export type GamePartyView = { id: number; name: string; isActive: boolean };
-export type PartyHeroView = { heroId: number; name: string; playerName: string; partyId: number | null };
+export type PartyHeroView = { heroId: number; name: string | null; playerName: string; partyId: number | null };
 
 export type GameSessionView = {
   id: number;
@@ -145,6 +146,10 @@ export async function signalMapPing(sessionId: number, userId: number, sceneId: 
 
 export async function signalTokenDrag(sessionId: number, userId: number, sceneId: number, drags: LiveTokenDrag[]): Promise<void> {
   await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "drag", u: userId, c: sceneId, t: drags })})`;
+}
+
+export async function signalMapRuler(sessionId: number, userId: number, sceneId: number, ruler: MapRuler | null): Promise<void> {
+  await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "ruler", u: userId, c: sceneId, r: ruler })})`;
 }
 
 export async function signalSceneSound(sessionId: number, userId: number, sceneId: number, key: SoundEffectKey | OwnSoundKey): Promise<void> {
@@ -262,7 +267,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
       heroesByPersId: buildCombatHeroes(members),
       creatures: combatCreatures,
     }),
-    grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity }) : null,
+    grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity, scale: { distance: viewedTools.cellDistance, unit: viewedTools.distanceUnit } }) : null,
     fog: viewedTools ? parseSceneFog(viewedTools.fog) : null,
     areas: viewedTools ? viewedTools.areas.flatMap(buildAreaView) : [],
     drawings: viewedTools ? viewedTools.drawings.flatMap(buildDrawingView) : [],
@@ -279,13 +284,13 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
 
 type SessionMembers = NonNullable<Awaited<ReturnType<typeof findSessionWithMembers>>>["members"];
 
-/// Гравець без жодного героя теж у списку: його місце в партії майстер призначає наперед.
+/// Партії ділять персонажів; гравець без жодного героя йде з `name: null`, щоб майстер бачив, хто ще не обрав.
 function buildPartyHeroes(members: SessionMembers): PartyHeroView[] {
   const usersWithHeroes = new Set(members.flatMap((member) => (member.persId === null ? [] : [member.userId])));
   return members.flatMap((member) => {
     if (member.persId === null && (member.role === "GM" || usersWithHeroes.has(member.userId))) return [];
     const playerName = buildMemberName(member.user);
-    return [{ heroId: member.id, name: member.pers?.name ?? playerName, playerName, partyId: member.partyId }];
+    return [{ heroId: member.id, name: member.pers?.name ?? null, playerName, partyId: member.partyId }];
   });
 }
 
@@ -323,7 +328,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       combatRound: true,
       combatTurn: true,
       combatCurrentCombatantId: true,
-      scenes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true, mapImageKey: true } },
+      scenes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true, folder: true, mapImageKey: true } },
       combatants: { select: { id: true, persId: true, gameMapCreatureId: true, initiative: true, initiativeBonus: true, sortTiebreak: true } },
       members: {
         orderBy: [{ joinedAt: "asc" }, { userId: "asc" }, { heroSlot: "asc" }],
@@ -371,9 +376,11 @@ function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
       gridOffsetY: true,
       isGridVisible: true,
       gridOpacity: true,
+      cellDistance: true,
+      distanceUnit: true,
       fog: true,
       areas: { orderBy: { id: "asc" }, select: { id: true, userId: true, shape: true, sizeFeet: true, originX: true, originY: true, angle: true, label: true } },
-      drawings: { orderBy: { id: "asc" }, select: DRAWING_ROW_SELECT },
+      drawings: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: DRAWING_ROW_SELECT },
       objects: { select: { id: true, imageKey: true, name: true, x: true, y: true, widthCells: true, rotation: true, isHidden: true, sortOrder: true, floor: true, aspect: true, appearance: true } },
       walls: { orderBy: { id: "asc" }, select: { id: true, kind: true, isOpen: true, doorLock: true, isCurtained: true, points: true } },
       lighting: true,

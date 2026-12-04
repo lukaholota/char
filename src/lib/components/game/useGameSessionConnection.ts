@@ -13,7 +13,9 @@ import { playRollChime, unlockRollChimeOnFirstTap } from "./play-roll-chime";
 import { playSoundEffect } from "./scene-sounds";
 import { isSceneSoundKey } from "@/rules/game-atmosphere";
 import { parseLiveTokenDrags } from "@/rules/live-token-drag";
+import { parseMapRuler } from "@/rules/map-ruler";
 import { showLiveTokenDrags } from "./live-token-drags";
+import { showLiveRuler } from "./live-rulers";
 
 const SILENCE_LIMIT_MS = 45_000;
 const HIDDEN_GRACE_MS = 30_000;
@@ -85,6 +87,9 @@ function startConnection(sessionId: number) {
     } else if (message.event === "drag") {
       const drags = parseLiveTokenDrags(data);
       if (drags) showLiveTokenDrags(sessionId, drags);
+    } else if (message.event === "ruler") {
+      const { userId, ruler } = data as { userId: number; ruler: unknown };
+      showLiveRuler(sessionId, userId, parseMapRuler(ruler));
     } else if (message.event === "ping") {
       showMapPing(sessionId, data as MapPing);
     } else if (message.event === "session") {

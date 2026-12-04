@@ -9,9 +9,11 @@ export const GAME_SESSION_STORE_KEY = "holota-active-game-session";
 type ActiveGameSession = { id: number; name: string };
 export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled" | "isMoveGridOutsideCombat" | "isRollInstant" | "isTrayClosedAfterRoll">;
 export type ObjectScatter = { isOn: boolean; sizeSpread: number };
+/// isKept — лінійка лишається на мапі, доки не натиснути на вільне місце; isShared — її бачать усі на сцені.
+export type RulerPreferences = { isSnapped: boolean; isShared: boolean; isKept: boolean };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
 
-type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter" | "creatureLabels">;
+type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter" | "creatureLabels" | "ruler">;
 
 type GameSessionState = {
   active: ActiveGameSession | null;
@@ -39,6 +41,7 @@ type GameSessionState = {
   creatureLabels: CreatureLabelChoice;
   /// Звичайна вставка обʼєктів теж іде з розкидом; sizeSpread — на скільки розмір може відхилитися в обидва боки, частка.
   objectScatter: ObjectScatter;
+  ruler: RulerPreferences;
   activate: (session: ActiveGameSession) => void;
   rename: (sessionId: number, name: string) => void;
   deactivate: (sessionId: number) => void;
@@ -80,6 +83,7 @@ export const useGameSessionStore = create<GameSessionState>()(
       rollMood: null,
       creatureLabels: "named",
       objectScatter: { isOn: false, sizeSpread: SCATTER_SPREAD_RANGE.initial },
+      ruler: { isSnapped: false, isShared: false, isKept: true },
       activate: (session) => set({ active: session }),
       rename: (sessionId, name) => set((state) => (state.active?.id === sessionId && state.active.name !== name ? { active: { id: sessionId, name } } : state)),
       deactivate: (sessionId) => set((state) => (state.active?.id === sessionId ? { active: null } : state)),
@@ -108,7 +112,7 @@ export const useGameSessionStore = create<GameSessionState>()(
     {
       name: GAME_SESSION_STORE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels }),
+      partialize: ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels, ruler }) => ({ active, visibilityBySession, targetCreatureBySession, targetHeroBySession, isSoundOn, rollChoices, sceneVolume, isJournalDocked, sidePanelWidth, dockedJournalHeight, portraitScale, areDiceAnimated, rollMood, objectScatter, creatureLabels, ruler }),
       version: 1,
       migrate: moveRollSwitchesIntoChoices,
       onRehydrateStorage: (initial) => () => initial.markHydrated(),

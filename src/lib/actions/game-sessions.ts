@@ -9,13 +9,11 @@ import { parseHitPointChange } from "@/rules/creature-hit-points";
 import { parseCombatPick, parseInitiative, parseTurnStep } from "@/rules/game-combat";
 import { MAP_LIBRARY } from "@/lib/refs/map-library-catalog";
 import { OBJECT_LIBRARY } from "@/lib/refs/object-library-catalog";
-import { parseSceneMapSource } from "@/rules/game-scenes";
-import { readSceneLayoutField } from "@/rules/uvtt-import";
 import { parseCreatureTokenSize, parseCustomName, parseNewMapCreatures, parseTokenNameMode } from "@/rules/game-map-creatures";
 import { parseTokenConditionChange } from "@/rules/token-conditions";
 import { parseSummonRequest } from "@/rules/summon-spells";
 import { isId, rejectBadInput, runAsUser, tooFast } from "@/server/game-sessions/game-action";
-import { activateGameScene, createGameScene, deleteGameScene, moveGameToken, moveMapTokens, openGameScene, renameGameScene, replaceGameSceneMap, transformHeroToken } from "@/server/db/game-scenes";
+import { activateGameScene, deleteGameScene, moveGameToken, moveMapTokens, openGameScene, transformHeroToken } from "@/server/db/game-scenes";
 import { changeCreatureConditions, changeHeroConditions, clearBlessedMarks, markBlessedTargets } from "@/server/db/game-conditions";
 import { parseRollTargets } from "@/rules/map-target-picks";
 import { cancelGameRoll, confirmRollDamage, insertJournalMessage, undoRollDamage } from "@/server/db/game-roll-events";
@@ -25,6 +23,8 @@ import { MAX_SAVE_TARGETS } from "@/rules/game-roll-saves";
 import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
 import { activateGameParty, assignHeroToParty, createGameParty, deleteGameParty, renameGameParty } from "@/server/db/game-parties";
 import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
+import { parseCreatureEdit } from "@/lib/logic/creature-edit";
+import { editCreatureStatblock } from "@/server/db/creature-edit";
 import { addMapCreatures, changeMapCreatureHitPoints, duplicateMapCreature, moveMapCreature, removeMapCreatures, renameMapCreature, setCreatureNameMode, setMapCreatureController, setMapCreatureCutout, setMapCreatureNameHidden, setMapCreatureSize, summonMapCreature, transformMapCreature } from "@/server/db/game-map-creatures";
 import {
   bindMemberPers,
@@ -32,6 +32,7 @@ import {
   createGameSession,
   joinGameSessionByToken,
   leaveGameSession,
+  listBindablePers,
   removeGameSessionMember,
   renameGameSession,
   saveGameSessionHouseRules,
@@ -109,14 +110,6 @@ export async function assignHeroToPartyAction(sessionId: number, heroId: number,
   return runAsUser(async (userId) => (isId(sessionId) && isId(heroId) && (partyId === null || isId(partyId)) ? assignHeroToParty(sessionId, userId, heroId, partyId) : rejectBadInput));
 }
 
-export async function createGameSceneAction(sessionId: number, name: string, formData: FormData) {
-  return runAsUser(async (userId) => {
-    if (!isId(sessionId) || !(formData instanceof FormData)) return rejectBadInput;
-    const layout = readSceneLayoutField(formData.get("layout"));
-    return layout.ok ? createGameScene(sessionId, userId, name, parseSceneMapSource(formData), layout.value) : rejectBadInput;
-  });
-}
-
 export async function copyGameSessionAction(sessionId: number) {
   return runAsUser(async (userId) => (isId(sessionId) ? copyGameSession(sessionId, userId) : rejectBadInput));
 }
@@ -127,16 +120,6 @@ export async function listScenesOfOtherCampaignsAction(sessionId: number) {
 
 export async function copySceneToCampaignAction(sessionId: number, sourceSceneId: number) {
   return runAsUser(async (userId) => (isId(sessionId) && isId(sourceSceneId) ? copySceneToCampaign(sessionId, userId, sourceSceneId) : rejectBadInput));
-}
-
-export async function renameGameSceneAction(sessionId: number, sceneId: number, name: string) {
-  return runAsUser(async (userId) => (isId(sessionId) && isId(sceneId) ? renameGameScene(sessionId, userId, sceneId, name) : rejectBadInput));
-}
-
-export async function replaceGameSceneMapAction(sessionId: number, sceneId: number, formData: FormData) {
-  return runAsUser(async (userId) =>
-    isId(sessionId) && isId(sceneId) && formData instanceof FormData ? replaceGameSceneMap(sessionId, userId, sceneId, parseSceneMapSource(formData)) : rejectBadInput,
-  );
 }
 
 export async function listMapLibraryAction() {
@@ -201,6 +184,20 @@ export async function addMapCreaturesAction(sessionId: number, rawInput: unknown
     if (!isId(sessionId) || !input) return rejectBadInput;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
     return addMapCreatures(sessionId, userId, input);
+  });
+}
+
+/// Персонажі, з яких майстер може зробити НІПа: власні й ті, до яких йому дали доступ.
+export async function listOwnPersAction() {
+  return runAsUser(async (userId) => ({ ok: true as const, value: await listBindablePers(userId) }));
+}
+
+export async function editCreatureStatblockAction(sessionId: number, creatureId: number, rawEdit: unknown) {
+  const edit = parseCreatureEdit(rawEdit);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(creatureId) || !edit) return rejectBadInput;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return editCreatureStatblock(sessionId, userId, creatureId, edit);
   });
 }
 

@@ -2347,6 +2347,20 @@ ALTER SEQUENCE public.game_combatant_game_combatant_id_seq OWNED BY public.game_
 
 
 --
+-- Name: game_creature_statblock; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_creature_statblock (
+    game_creature_statblock_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    stat_block jsonb NOT NULL,
+    created_at timestamp(6) with time zone DEFAULT now() NOT NULL
+);
+ALTER TABLE ONLY public.game_creature_statblock ALTER COLUMN game_creature_statblock_id SET (pg_attver=10009540128);
+ALTER TABLE ONLY public.game_creature_statblock ALTER COLUMN stat_block SET (pg_attver=10009540128);
+ALTER TABLE ONLY public.game_creature_statblock ALTER COLUMN created_at SET (pg_attver=10009540128);
+
+
+--
 -- Name: game_map_creature; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2541,6 +2555,9 @@ CREATE TABLE public.game_scene (
     weather_color character varying(7),
     tint_color character varying(7),
     tint_strength smallint DEFAULT 100 NOT NULL,
+    folder character varying(60) DEFAULT ''::character varying NOT NULL,
+    cell_distance real,
+    distance_unit character varying(12),
     CONSTRAINT game_scene_grid_columns_check CHECK (((grid_columns >= (2)::double precision) AND (grid_columns <= (300)::double precision))),
     CONSTRAINT game_scene_grid_offset_x_check CHECK (((grid_offset_x >= (0)::double precision) AND (grid_offset_x < (1)::double precision))),
     CONSTRAINT game_scene_grid_offset_y_check CHECK (((grid_offset_y >= (0)::double precision) AND (grid_offset_y < (1)::double precision))),
@@ -2561,6 +2578,9 @@ ALTER TABLE ONLY public.game_scene ALTER COLUMN weather_speed SET (pg_attver=954
 ALTER TABLE ONLY public.game_scene ALTER COLUMN weather_color SET (pg_attver=9544409200);
 ALTER TABLE ONLY public.game_scene ALTER COLUMN tint_color SET (pg_attver=9544409648);
 ALTER TABLE ONLY public.game_scene ALTER COLUMN tint_strength SET (pg_attver=9544410176);
+ALTER TABLE ONLY public.game_scene ALTER COLUMN folder SET (pg_attver=10009525944);
+ALTER TABLE ONLY public.game_scene ALTER COLUMN cell_distance SET (pg_attver=10009534720);
+ALTER TABLE ONLY public.game_scene ALTER COLUMN distance_unit SET (pg_attver=10009535168);
 
 
 --
@@ -2624,6 +2644,8 @@ CREATE TABLE public.game_scene_drawing (
     text character varying(200),
     font character varying(8),
     text_effect character varying(7),
+    rotation smallint DEFAULT 0 NOT NULL,
+    sort_order integer DEFAULT 0 NOT NULL,
     CONSTRAINT game_scene_drawing_color_check CHECK ((((color)::text = ANY (ARRAY['red'::text, 'orange'::text, 'amber'::text, 'emerald'::text, 'teal'::text, 'sky'::text, 'blue'::text, 'violet'::text, 'pink'::text, 'stone'::text, 'white'::text, 'black'::text])) OR ((color)::text ~ '^#[0-9a-f]{6}$'::text))),
     CONSTRAINT game_scene_drawing_fill_opacity_check CHECK (((fill_opacity >= (0.1)::double precision) AND (fill_opacity <= (1)::double precision))),
     CONSTRAINT game_scene_drawing_font_check CHECK (((font IS NULL) OR ((font)::text = ANY (ARRAY['plain'::text, 'antique'::text, 'hand'::text, 'ornate'::text])))),
@@ -2639,6 +2661,8 @@ ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN fill_opacity SET (pg_att
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN text SET (pg_attver=9544395352);
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN font SET (pg_attver=9544395792);
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN text_effect SET (pg_attver=9544396232);
+ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN rotation SET (pg_attver=10009535728);
+ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN sort_order SET (pg_attver=10009537136);
 
 
 --
@@ -6092,6 +6116,14 @@ ALTER TABLE ONLY public.game_combatant
 
 ALTER TABLE ONLY public.game_combatant
     ADD CONSTRAINT game_combatant_session_pers_key UNIQUE (game_session_id, pers_id);
+
+
+--
+-- Name: game_creature_statblock game_creature_statblock_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_creature_statblock
+    ADD CONSTRAINT game_creature_statblock_pkey PRIMARY KEY (game_creature_statblock_id);
 
 
 --

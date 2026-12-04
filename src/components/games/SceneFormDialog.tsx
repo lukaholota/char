@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { copySceneToCampaignAction, createGameSceneAction, deleteGameSceneAction, renameGameSceneAction, replaceGameSceneMapAction } from "@/lib/actions/game-sessions";
+import { copySceneToCampaignAction, deleteGameSceneAction } from "@/lib/actions/game-sessions";
 import { shrinkDetailedMapForUpload, shrinkScreenshotForUpload } from "@/lib/components/portrait/resize-image";
 import { ACCEPTED_IMAGE_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES, MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import { buildMediaImageUrl } from "@/lib/media-url";
@@ -22,6 +22,8 @@ import { CampaignScenePicker } from "./CampaignScenePicker";
 import { MapLibraryPicker, MapQuickPicks, useMapLibrary, type LibraryState } from "./MapLibraryPicker";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
+import { saveScene } from "./save-scene";
+import { useBusyAction } from "./use-busy-action";
 import { useFileDrop } from "./use-file-drop";
 
 type UploadChoice = { kind: "upload"; source: Blob; file: Blob; isDetailed: boolean; label: string; previewUrl: string; layout: SceneLayout | null };
@@ -35,32 +37,36 @@ const UVTT_ERRORS: Record<UvttFailure | "edit_scene", string> = {
   edit_scene: "Мапу зі стінами відкрийте як нову сцену",
 };
 
-type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; open: boolean; onOpenChange: (open: boolean) => void };
+type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; open: boolean; onOpenChange: (open: boolean) => void };
 
-export function SceneFormDialog({ sessionId, scene, open, onOpenChange }: SceneFormDialogProps) {
+export function SceneFormDialog({ sessionId, scene, folders, open, onOpenChange }: SceneFormDialogProps) {
   const library = useMapLibrary(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
         <DialogTitle className="pr-10 normal-case leading-10 tracking-normal">{scene ? "Сцена" : "Нова сцена"}</DialogTitle>
-        {open ? <SceneForm sessionId={sessionId} scene={scene} library={library} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} library={library} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; library: LibraryState; onDone: () => void };
+type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; library: LibraryState; onDone: () => void };
 
-function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
+function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProps) {
   const router = useModeRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(scene?.name ?? "");
+  const [folder, setFolder] = useState(scene?.folder ?? "");
   const [autoName, setAutoName] = useState<string | null>(null);
   const [choice, setChoice] = useState<MapChoice | null>(null);
   useRevokedPreview(choice);
   const [isPickingFromLibrary, setIsPickingFromLibrary] = useState(false);
   const [isPickingFromCampaign, setIsPickingFromCampaign] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
+  const { isBusy, run } = useBusyAction(() => {
+    router.refresh();
+    onDone();
+  });
   const [isDetailed, setIsDetailed] = useState(true);
   const [isShrinking, setIsShrinking] = useState(false);
 
@@ -104,32 +110,15 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
     setAutoName(suggested);
   };
 
-  const run = async (work: () => Promise<{ ok: boolean; error?: string }>) => {
-    setIsBusy(true);
-    const result = await work();
-    setIsBusy(false);
-    if (!result.ok) return void toast.error(result.error);
-    router.refresh();
-    onDone();
-  };
-
   const save = async () => {
     if (scene?.hasMap && choice && !(await askToConfirm({ title: "Замінити мапу?", description: "Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.", confirmLabel: "Замінити" }))) return;
     void run(async () => {
-      if (!scene) {
-        const result = await createGameSceneAction(sessionId, name, buildMapForm(choice));
-        if (result.ok) captureGameEvent("game_scene_created", { source: choice?.kind ?? "none" });
-        if (result.ok && choice?.kind === "upload" && choice.layout) captureGameEvent("game_uvtt_imported", countLayout(choice.layout));
-        return result;
-      }
-      if (name.trim() !== scene.name) {
-        const renamed = await renameGameSceneAction(sessionId, scene.id, name);
-        if (!renamed.ok) return renamed;
-      }
-      if (!choice) return { ok: true };
-      const replaced = await replaceGameSceneMapAction(sessionId, scene.id, buildMapForm(choice));
-      if (replaced.ok) captureGameEvent("game_map_changed", { has_map: true });
-      return replaced;
+      const result = await saveScene(sessionId, buildSceneForm({ scene, name, folder, choice }));
+      if (!result.ok) return result;
+      if (!scene) captureGameEvent("game_scene_created", { source: choice?.kind ?? "none" });
+      if (!scene && choice?.kind === "upload" && choice.layout) captureGameEvent("game_uvtt_imported", countLayout(choice.layout));
+      if (scene && choice) captureGameEvent("game_map_changed", { has_map: true });
+      return result;
     });
   };
 
@@ -162,6 +151,11 @@ function SceneForm({ sessionId, scene, library, onDone }: SceneFormProps) {
       <div className="space-y-2">
         <label htmlFor="game-scene-name" className="text-sm font-semibold text-slate-200">Назва сцени</label>
         <Input id="game-scene-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={GAME_SCENE_LIMITS.name} placeholder="Наприклад, Лісова дорога" className="h-12 text-base" />
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="game-scene-folder" className="text-sm font-semibold text-slate-200">Папка</label>
+        <Input id="game-scene-folder" list="game-scene-folders" value={folder} onChange={(event) => setFolder(event.target.value)} maxLength={GAME_SCENE_LIMITS.name} placeholder="Без папки" className="h-12 text-base" />
+        <datalist id="game-scene-folders">{folders.map((name) => <option key={name} value={name} />)}</datalist>
       </div>
       <div className="space-y-2">
         <p className="text-sm font-semibold text-slate-200">{scene ? "Нова мапа" : "Мапа"}</p>
@@ -241,8 +235,11 @@ function useRevokedPreview(choice: MapChoice | null) {
   useEffect(() => (previewUrl ? () => URL.revokeObjectURL(previewUrl) : undefined), [previewUrl]);
 }
 
-function buildMapForm(choice: MapChoice | null): FormData {
+function buildSceneForm({ scene, name, folder, choice }: { scene: GameSceneListItem | null; name: string; folder: string; choice: MapChoice | null }): FormData {
   const formData = new FormData();
+  if (scene) formData.append("sceneId", String(scene.id));
+  formData.append("name", name);
+  formData.append("folder", folder);
   if (choice?.kind === "library") formData.append("library", choice.map.slug);
   if (choice?.kind === "upload") formData.append("file", choice.file, "map.webp");
   if (choice?.kind === "upload" && choice.isDetailed) formData.append("detailed", "1");

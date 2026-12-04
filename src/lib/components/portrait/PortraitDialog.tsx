@@ -3,11 +3,13 @@
 import { useRef, useState, useTransition } from "react";
 import { ImagePlus, Loader2, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { useFileDrop } from "@/components/games/use-file-drop";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { removePersPortrait, uploadPersPortrait } from "@/lib/actions/pers-portraits";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { ACCEPTED_IMAGE_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media-upload-limits";
+import { cn } from "@/lib/utils";
 import { ImageCropDialog } from "./ImageCropDialog";
 
 type Props = {
@@ -16,15 +18,16 @@ type Props = {
   portraitKey: string | null;
   canEdit: boolean;
   open: boolean;
+  droppedFile?: File | null;
   onOpenChange: (open: boolean) => void;
   onPortraitChange: (portraitKey: string | null) => void;
 };
 
-export function PortraitDialog({ persId, name, portraitKey, canEdit, open, onOpenChange, onPortraitChange }: Props) {
+export function PortraitDialog({ persId, name, portraitKey, canEdit, open, droppedFile = null, onOpenChange, onPortraitChange }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
-
-  const [croppingFile, setCroppingFile] = useState<File | null>(null);
+  const [croppingFile, setCroppingFile] = useState<File | null>(droppedFile);
+  const { isOver, bindDrop } = useFileDrop(setCroppingFile, !canEdit || isPending);
 
   const upload = (blob: Blob) => {
     setCroppingFile(null);
@@ -50,13 +53,13 @@ export function PortraitDialog({ persId, name, portraitKey, canEdit, open, onOpe
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto p-4 sm:p-6">
+      <DialogContent {...bindDrop} className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="pr-6 text-lg">{name}</DialogTitle>
-          <DialogDescription>{canEdit ? "Виберіть фото — квадрат обріжете тут, розмір зменшимо автоматично." : "Портрет персонажа"}</DialogDescription>
+          <DialogDescription>{canEdit ? "Виберіть фото або перетягніть його сюди з папки — квадрат обріжете тут, розмір зменшимо автоматично." : "Портрет персонажа"}</DialogDescription>
         </DialogHeader>
 
-        <div className="mx-auto aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-800/60">
+        <div className={cn("mx-auto aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-amber-400/30 bg-slate-800/60", isOver && "ring-2 ring-arcane-400")}>
           {portraitKey ? (
             // eslint-disable-next-line @next/next/no-img-element -- WebP уже стиснутий у R2, оптимізатор Next лише повторив би роботу
             <img src={buildMediaImageUrl(portraitKey, "full")} alt={`Портрет: ${name}`} width={512} height={512} className="h-full w-full object-cover" />

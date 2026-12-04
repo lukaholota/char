@@ -1,12 +1,11 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { DRAWING_FONTS, DRAWING_LIMITS, findDrawingHex, findTextFontSize, type DrawingFont, type DrawingTextSize, type SceneDrawingView, type TextEffect } from "@/rules/game-drawings";
+import { DRAWING_FONTS, DRAWING_LIMITS, findDrawingHex, findTextFontSize, type DrawingFont, type DrawingLabel, type SceneDrawingView, type TextEffect } from "@/rules/game-drawings";
 import { toViewPoint } from "@/rules/game-grid";
 import { isLightColor } from "@/rules/map-colors";
 import { tileLook } from "./ColorSpectrumPicker";
 import { Segmented } from "./MapToolbar";
-import type { MapDrawings } from "./use-map-drawings";
 
 const FONT_LOOKS: Record<DrawingFont, { label: string; family: string }> = {
   plain: { label: "Звичайний", family: "var(--font-inter), system-ui, sans-serif" },
@@ -15,7 +14,6 @@ const FONT_LOOKS: Record<DrawingFont, { label: string; family: string }> = {
   ornate: { label: "Вʼязь", family: "var(--font-map-ornate), var(--font-rpg-display), serif" },
 };
 const EFFECT_OPTIONS: Array<{ value: TextEffect; label: string }> = [{ value: "none", label: "Без" }, { value: "outline", label: "Контур" }, { value: "shadow", label: "Тінь" }, { value: "glow", label: "Сяйво" }];
-const SIZE_OPTIONS: Array<{ value: DrawingTextSize; label: string }> = [{ value: "small", label: "Малий" }, { value: "medium", label: "Середній" }, { value: "large", label: "Великий" }];
 const FIRST_BASELINE = 0.9;
 const LINE_HEIGHT = 1.2;
 
@@ -56,12 +54,15 @@ export function DrawingTextShape({ drawing, aspect, filterIds }: { drawing: Scen
   );
 }
 
-export function DrawTextOptions({ drawings }: { drawings: MapDrawings }) {
+type TextOptionsProps = { label: DrawingLabel; onChange: (next: Partial<DrawingLabel>) => void; onTextDone?: () => void };
+
+export function DrawTextOptions({ label, onChange, onTextDone }: TextOptionsProps) {
   return (
     <>
       <textarea
-        value={drawings.text}
-        onChange={(event) => drawings.setText(event.target.value)}
+        value={label.text}
+        onChange={(event) => onChange({ text: event.target.value })}
+        onBlur={onTextDone}
         rows={2}
         maxLength={DRAWING_LIMITS.textLength}
         placeholder="Текст для мапи"
@@ -70,13 +71,12 @@ export function DrawTextOptions({ drawings }: { drawings: MapDrawings }) {
       />
       <div role="radiogroup" aria-label="Шрифт" className="grid grid-cols-2 gap-1">
         {DRAWING_FONTS.map((font) => (
-          <button key={font} type="button" role="radio" aria-checked={drawings.font === font} onClick={() => drawings.setFont(font)} className={cn(tileLook(drawings.font === font), "px-2 text-lg text-slate-100")} style={{ fontFamily: FONT_LOOKS[font].family }}>
+          <button key={font} type="button" role="radio" aria-checked={label.font === font} onClick={() => onChange({ font })} className={cn(tileLook(label.font === font), "px-2 text-lg text-slate-100")} style={{ fontFamily: FONT_LOOKS[font].family }}>
             {FONT_LOOKS[font].label}
           </button>
         ))}
       </div>
-      <Segmented label="Ефект тексту" value={drawings.effect} onChange={drawings.setEffect} options={EFFECT_OPTIONS} />
-      <Segmented label="Розмір тексту" value={drawings.textSize} onChange={drawings.setTextSize} options={SIZE_OPTIONS} />
+      <Segmented label="Ефект тексту" value={label.effect} onChange={(effect) => onChange({ effect })} options={EFFECT_OPTIONS} />
     </>
   );
 }

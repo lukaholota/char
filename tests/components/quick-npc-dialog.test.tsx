@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   addCreatures: vi.fn(),
   listImages: vi.fn(),
+  listOwnPers: vi.fn(),
   refresh: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
   capture: vi.fn(),
 }));
 
-vi.mock("@/lib/actions/game-sessions", () => ({ addMapCreaturesAction: mocks.addCreatures }));
+vi.mock("@/lib/actions/game-sessions", () => ({ addMapCreaturesAction: mocks.addCreatures, listOwnPersAction: mocks.listOwnPers }));
 vi.mock("@/lib/actions/game-token-images", () => ({ listTokenImagesAction: mocks.listImages, uploadTokenImageAction: vi.fn(), setMapCreatureImageAction: vi.fn(), deleteTokenImageAction: vi.fn() }));
 vi.mock("@/lib/actions/game-image-library", () => ({}));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: mocks.refresh }), useNoAiMode: () => ({ enabled: false }) }));
@@ -26,6 +27,7 @@ const postMessageFrom = (origin: string, data: unknown) => act(() => void window
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listOwnPers.mockResolvedValue({ ok: true, value: [] });
   mocks.listImages.mockResolvedValue({ ok: true, value: ["token-images/1/face"] });
 });
 afterEach(cleanup);

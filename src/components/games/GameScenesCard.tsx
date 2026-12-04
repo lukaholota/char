@@ -1,17 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Layers, Pencil, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronDown, Folder, Layers, Pencil, Plus } from "lucide-react";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { activateGameSceneAction, openGameSceneAction } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { cn } from "@/lib/utils";
-import { GAME_SCENE_LIMITS, type GameSceneListItem } from "@/rules/game-scenes";
+import { GAME_SCENE_LIMITS, groupScenesByFolder, listSceneFolders, type GameSceneListItem } from "@/rules/game-scenes";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { SceneFormDialog } from "./SceneFormDialog";
+import { useBusyAction } from "./use-busy-action";
+
+const SCENES_WITHOUT_SEARCH = 5;
 
 type FormTarget = { scene: GameSceneListItem | null } | null;
 
@@ -41,7 +44,7 @@ export function GameScenesCard({ view, onSceneOpened }: { view: GameSessionView;
   const isFull = view.scenes.length >= GAME_SCENE_LIMITS.perRoom;
   return (
     <section aria-labelledby="game-room-scenes" className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pr-7">
         <h2 id="game-room-scenes" className="flex-1 font-rpg-display text-lg text-slate-100">Сцени · {view.scenes.length}</h2>
         {view.scenes.length > 0 ? (
           <Button type="button" variant="outline" onClick={() => setFormTarget({ scene: null })} disabled={isFull} className="h-11 gap-1.5 px-3">
@@ -51,14 +54,43 @@ export function GameScenesCard({ view, onSceneOpened }: { view: GameSessionView;
         ) : null}
       </div>
       {view.scenes.length === 0 ? <EmptyScenes onAdd={() => setFormTarget({ scene: null })} /> : (
-        <ul className="space-y-2">
-          {view.scenes.map((scene) => (
-            <SceneRow key={scene.id} sessionId={view.id} scene={scene} isOpen={scene.id === view.viewedSceneId} onEdit={() => setFormTarget({ scene })} onOpened={onSceneOpened} />
-          ))}
-        </ul>
+        <SceneFolders view={view} onEdit={(scene) => setFormTarget({ scene })} onOpened={onSceneOpened} />
       )}
-      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} />
+      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} folders={listSceneFolders(view.scenes).filter(Boolean)} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} />
     </section>
+  );
+}
+
+function SceneFolders({ view, onEdit, onOpened }: { view: GameSessionView; onEdit: (scene: GameSceneListItem) => void; onOpened?: () => void }) {
+  const [query, setQuery] = useState("");
+  const isSearching = query.trim() !== "";
+  const folders = groupScenesByFolder(view.scenes, query);
+  const listScenes = (scenes: GameSceneListItem[]) => (
+    <ul className="space-y-2">
+      {scenes.map((scene) => (
+        <SceneRow key={scene.id} sessionId={view.id} scene={scene} isOpen={scene.id === view.viewedSceneId} onEdit={() => onEdit(scene)} onOpened={onOpened} />
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      {view.scenes.length > SCENES_WITHOUT_SEARCH ? (
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Пошук сцени" placeholder="Назва сцени або папки" className="h-11 text-base" />
+      ) : null}
+      {folders.length === 0 ? <p role="status" className="text-sm text-slate-300">Такої сцени немає.</p> : null}
+      {folders.map(({ name, scenes }) =>
+        name ? (
+          <details key={`${name}-${isSearching}`} open={isSearching || scenes.some((scene) => scene.id === view.viewedSceneId)} className="group rounded-xl border border-white/10">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold text-slate-200 [&::-webkit-details-marker]:hidden">
+              <Folder className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{name} · {scenes.length}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 group-open:rotate-180" aria-hidden />
+            </summary>
+            <div className="px-2 pb-2">{listScenes(scenes)}</div>
+          </details>
+        ) : <div key="no-folder">{listScenes(scenes)}</div>,
+      )}
+    </>
   );
 }
 
@@ -76,15 +108,12 @@ function EmptyScenes({ onAdd }: { onAdd: () => void }) {
 
 function SceneRow({ sessionId, scene, isOpen, onEdit, onOpened }: { sessionId: number; scene: GameSceneListItem; isOpen: boolean; onEdit: () => void; onOpened?: () => void }) {
   const router = useModeRouter();
-  const [isBusy, setIsBusy] = useState(false);
-  const run = async (work: () => Promise<{ ok: boolean; error?: string }>, onDone?: () => void) => {
-    setIsBusy(true);
-    const result = await work();
-    setIsBusy(false);
-    if (!result.ok) return void toast.error(result.error);
-    onDone?.();
-    router.refresh();
-  };
+  const { isBusy, run } = useBusyAction(() => router.refresh());
+  const open = () =>
+    run(() => openGameSceneAction(sessionId, scene.id), () => {
+      onOpened?.();
+      router.refresh();
+    });
   const show = () =>
     run(async () => {
       const result = await activateGameSceneAction(sessionId, scene.id);
@@ -95,7 +124,7 @@ function SceneRow({ sessionId, scene, isOpen, onEdit, onOpened }: { sessionId: n
     <li className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border p-1", scene.isActive ? "border-arcane-400/50 bg-arcane-500/10" : "border-white/10")}>
       <button
         type="button"
-        onClick={() => run(() => openGameSceneAction(sessionId, scene.id), onOpened)}
+        onClick={open}
         disabled={isBusy || isOpen}
         aria-current={isOpen ? "true" : undefined}
         className={cn("min-h-11 min-w-0 flex-1 basis-32 rounded-lg px-3 py-1 text-left", isOpen ? "bg-white/10" : "hover:bg-white/5")}

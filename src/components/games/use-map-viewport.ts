@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 
-type Point = { clientX: number; clientY: number };
+export type MapPoint = { clientX: number; clientY: number; isTouch?: boolean };
+type Point = MapPoint;
 type Vector = { x: number; y: number };
 
-export type MapGesture = { start: (point: Point) => void; move: (point: Point) => void; end: (point: Point) => void; cancel: () => void };
+export type MapGesture = { start: (point: Point) => void; move: (point: Point) => void; end: (point: Point) => void; cancel: () => void; addNode?: (point: Point) => void };
 
 type ViewportOptions = {
   boardRef: RefObject<HTMLDivElement | null>;
@@ -47,6 +48,7 @@ function isFittedView({ zoom, x, y }: { zoom: number; x: number; y: number }): b
 /// Один палець на порожньому місці — панорама або активний інструмент, два — масштаб і зсув разом.
 /// Права або середня кнопка миші завжди тягне мапу: інструмент лишається ввімкненим.
 /// Нерухоме утримання на порожньому місці без інструмента — не дотик і не панорама: ним показують точку.
+/// Права кнопка, натиснута під час штриха лівою, — поворот лінійки (addNode), а не панорама.
 /// Ліва кнопка миші, потягнута з порожнього місця, малює рамку виділення (boxGesture), а не тягне мапу.
 /// Дотик без руху під час інструмента спершу пропонується onToolTap (вибрати токен); якщо його взято, штрих інструмента скасовується.
 export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGesture, onTap, onToolTap, onHold }: ViewportOptions) {
@@ -187,7 +189,7 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
       const isPanButton = event.button === 1 || event.button === 2;
       if (!isPanButton && (event.button !== 0 || isOnControl(event))) return;
       event.currentTarget.setPointerCapture?.(event.pointerId);
-      const point = { clientX: event.clientX, clientY: event.clientY };
+      const point = { clientX: event.clientX, clientY: event.clientY, isTouch: event.pointerType === "touch" };
       pointers.current.set(event.pointerId, point);
       if (pointers.current.size === 2) {
         if (mode.current === "tool") toolGesture.current?.cancel();
@@ -207,10 +209,11 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
     },
     onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
       if (!pointers.current.has(event.pointerId)) return;
-      const point = { clientX: event.clientX, clientY: event.clientY };
+      const point = { clientX: event.clientX, clientY: event.clientY, isTouch: event.pointerType === "touch" };
       pointers.current.set(event.pointerId, point);
       if (mode.current === "pinch") return movePinch();
       if (mode.current === "tool") {
+        if (event.button === 2 && event.buttons & 2) return toolGesture.current?.addNode?.(point);
         if (Math.hypot(point.clientX - tapStart.current.clientX, point.clientY - tapStart.current.clientY) >= TAP_SLOP_PX) isToolMoved.current = true;
         return toolGesture.current?.move(point);
       }

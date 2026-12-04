@@ -46,6 +46,8 @@ export function clampObjectAspect(width: number, height: number): number {
 
 const isShare = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 const isInRange = (value: unknown, min: number, max: number): value is number => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+export const isRotation = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, 0, 359);
+export const isSortOrder = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, -SORT_ORDER_LIMIT, SORT_ORDER_LIMIT);
 
 export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -53,8 +55,7 @@ export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   const point = typeof at === "object" && at !== null ? (at as Record<string, unknown>) : {};
   if (!isShare(point.x) || !isShare(point.y)) return null;
   if (!isInRange(widthCells, OBJECT_LIMITS.widthCells.min, OBJECT_LIMITS.widthCells.max)) return null;
-  if (!Number.isInteger(rotation) || !isInRange(rotation, 0, 359)) return null;
-  if (!Number.isInteger(sortOrder) || !isInRange(sortOrder, -SORT_ORDER_LIMIT, SORT_ORDER_LIMIT)) return null;
+  if (!isRotation(rotation) || !isSortOrder(sortOrder)) return null;
   if (typeof isHidden !== "boolean") return null;
   const parsedName = parseObjectName(name);
   const parsedFloor = parseFloorId(floor);

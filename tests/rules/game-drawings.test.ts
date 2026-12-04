@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildDrawingView, buildTextPoints, canEditDrawing, DRAWING_LIMITS, findDrawingBounds, findDrawingHex, findDrawingPointGap, findEditableDrawingAt, findErasableDrawingIds, findShapeOutline, findTextFontSize, moveDrawingPoints, parseDrawingStroke, parseDrawingStrokes, resizeDrawingPoints, toDrawingColumns, type SceneDrawingView } from "@/rules/game-drawings";
+import { buildDrawingView, buildTextPoints, canEditDrawing, DRAWING_LIMITS, findDrawingBounds, findDrawingHex, findDrawingPointGap, findEditableDrawingAt, findShapeOutline, findTextFontSize, findDrawingSize, moveDrawingPoints, parseDrawingEdits, parseDrawingStroke, parseDrawingStrokes, resizeDrawing, toDrawingColumns, type SceneDrawingView } from "@/rules/game-drawings";
 
 const line = { color: "red", width: "thin", points: [{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.1 }] };
 
 describe("parseDrawingStroke", () => {
   it("keeps a valid line with rounded points", () => {
-    expect(parseDrawingStroke({ ...line, points: [{ x: 0.123456, y: 0.2 }] })).toEqual({ shape: "line", isFilled: false, fillOpacity: 1, color: "red", width: "thin", points: [{ x: 0.1235, y: 0.2 }], label: null });
+    expect(parseDrawingStroke({ ...line, points: [{ x: 0.123456, y: 0.2 }] })).toEqual({ shape: "line", isFilled: false, fillOpacity: 1, color: "red", width: "thin", points: [{ x: 0.1235, y: 0.2 }], label: null, rotation: 0, sortOrder: 0 });
   });
 
   it("keeps a filled shape and never fills a line", () => {
@@ -81,10 +81,10 @@ describe("parseDrawingStrokes", () => {
 });
 
 describe("buildDrawingView", () => {
-  const noText = { text: null, font: null, textEffect: null };
+  const noText = { text: null, font: null, textEffect: null, rotation: 90, sortOrder: -2 };
   it("reads stored point pairs", () => {
     expect(buildDrawingView({ ...noText, id: 4, userId: 9, shape: "circle", isFilled: true, fillOpacity: 0.35, color: "sky", width: "bold", points: [[0.2, 0.3], [0.4, 0.5]] })).toEqual([
-      { id: 4, userId: 9, shape: "circle", isFilled: true, fillOpacity: 0.35, color: "sky", width: "bold", points: [{ x: 0.2, y: 0.3 }, { x: 0.4, y: 0.5 }], label: null },
+      { id: 4, userId: 9, shape: "circle", isFilled: true, fillOpacity: 0.35, color: "sky", width: "bold", points: [{ x: 0.2, y: 0.3 }, { x: 0.4, y: 0.5 }], label: null, rotation: 90, sortOrder: -2 },
     ]);
   });
 
@@ -103,30 +103,23 @@ describe("buildDrawingView", () => {
   });
 });
 
-describe("erasing", () => {
-  const drawings: SceneDrawingView[] = [
-    { id: 1, userId: 7, shape: "line", isFilled: false, fillOpacity: 1, color: "red", width: "thin", points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], label: null },
-    { id: 2, userId: 8, shape: "line", isFilled: false, fillOpacity: 1, color: "sky", width: "bold", points: [{ x: 0.1, y: 0.52 }, { x: 0.9, y: 0.52 }], label: null },
-    { id: 3, userId: 7, shape: "line", isFilled: false, fillOpacity: 1, color: "amber", width: "thin", points: [{ x: 0.1, y: 0.9 }], label: null },
-  ];
+describe("parseDrawingEdits", () => {
+  const stroke = parseDrawingStroke(line)!;
 
-  it("lets a player erase only their own lines and the GM any line", () => {
-    expect(canEditDrawing(drawings[1], 7, false)).toBe(false);
-    expect(canEditDrawing(drawings[1], 7, true)).toBe(true);
-    expect(canEditDrawing(drawings[0], 7, false)).toBe(true);
+  it("keeps edits with their ids", () => {
+    expect(parseDrawingEdits([{ id: 4, stroke }, { id: 5, stroke: { ...stroke, rotation: 45 } }])).toEqual([{ id: 4, stroke }, { id: 5, stroke: { ...stroke, rotation: 45 } }]);
   });
 
-  it("finds the erasable lines under the finger", () => {
-    expect(findErasableDrawingIds({ x: 0.5, y: 0.51 }, drawings, 1, 7, false)).toEqual([1]);
-    expect(findErasableDrawingIds({ x: 0.5, y: 0.51 }, drawings, 1, 7, true)).toEqual([1, 2]);
-    expect(findErasableDrawingIds({ x: 0.5, y: 0.7 }, drawings, 1, 7, true)).toEqual([]);
-  });
-
-  it("erases a filled shape by a tap inside and an outline only by its edge", () => {
-    const square = { id: 5, userId: 7, shape: "rect" as const, fillOpacity: 1, color: "red", width: "thin" as const, label: null, points: [{ x: 0.2, y: 0.2 }, { x: 0.6, y: 0.6 }] };
-    expect(findErasableDrawingIds({ x: 0.4, y: 0.4 }, [{ ...square, isFilled: true }], 1, 7, false)).toEqual([5]);
-    expect(findErasableDrawingIds({ x: 0.4, y: 0.4 }, [{ ...square, isFilled: false }], 1, 7, false)).toEqual([]);
-    expect(findErasableDrawingIds({ x: 0.6, y: 0.4 }, [{ ...square, isFilled: false }], 1, 7, false)).toEqual([5]);
+  it.each([
+    ["not a list", { id: 4, stroke }],
+    ["an empty list", []],
+    ["an empty entry", [null]],
+    ["a missing id", [{ stroke }]],
+    ["the same drawing twice", [{ id: 4, stroke }, { id: 4, stroke }]],
+    ["a full turn", [{ id: 4, stroke: { ...stroke, rotation: 360 } }]],
+    ["a broken layer", [{ id: 4, stroke: { ...stroke, sortOrder: 0.5 } }]],
+  ])("rejects %s", (_name, raw) => {
+    expect(parseDrawingEdits(raw)).toBeNull();
   });
 });
 
@@ -155,8 +148,8 @@ describe("findDrawingPointGap", () => {
 });
 
 describe("moving and resizing", () => {
-  const square: SceneDrawingView = { id: 1, userId: 7, shape: "rect", isFilled: true, fillOpacity: 1, color: "#ef4444", width: "thin", points: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.4 }], label: null };
-  const sign: SceneDrawingView = { ...square, id: 2, shape: "text", isFilled: false, points: buildTextPoints({ x: 0.5, y: 0.5 }, "medium", 1), label: { text: "Тут\nдракон", font: "plain", effect: "outline" } };
+  const square: SceneDrawingView = { id: 1, userId: 7, shape: "rect", isFilled: true, fillOpacity: 1, color: "#ef4444", width: "thin", points: [{ x: 0.2, y: 0.2 }, { x: 0.4, y: 0.4 }], label: null, rotation: 0, sortOrder: 0 };
+  const sign: SceneDrawingView = { ...square, id: 2, shape: "text", isFilled: false, points: buildTextPoints({ x: 0.5, y: 0.5 }, 40, 1), label: { text: "Тут\nдракон", font: "plain", effect: "outline" } };
 
   it("picks the top drawing the user may change", () => {
     const other = { ...square, id: 3, userId: 8 };
@@ -179,15 +172,28 @@ describe("moving and resizing", () => {
     expect(moveDrawingPoints(square.points, { x: 0.3, y: 0.3 }, { x: 1.5, y: -1 })).toEqual([{ x: 0.8, y: 0 }, { x: 1, y: 0.2 }]);
   });
 
-  it("scales a shape from the far corner and refuses a tiny or off-map one", () => {
-    const { from, to } = findDrawingBounds(square, 1);
-    expect(resizeDrawingPoints(square.points, from, to, { x: 0.6, y: 0.6 }, 1)).toEqual([{ x: 0.2, y: 0.2 }, { x: 0.6, y: 0.6 }]);
-    expect(resizeDrawingPoints(square.points, from, to, { x: 0.2, y: 0.2 }, 1)).toBeNull();
-    expect(resizeDrawingPoints(square.points, from, to, { x: 1.4, y: 1.4 }, 1)).toBeNull();
-    expect(resizeDrawingPoints(square.points, from, from, { x: 0.6, y: 0.6 }, 1)).toBeNull();
+  it("picks an outline only by its edge and a turned shape where it is seen", () => {
+    const outline = { ...square, isFilled: false };
+    expect(findEditableDrawingAt({ x: 0.3, y: 0.3 }, [outline], 1, 7, false)).toBeNull();
+    expect(findEditableDrawingAt({ x: 0.4, y: 0.3 }, [outline], 1, 7, false)?.id).toBe(1);
+    const plank = { ...square, points: [{ x: 0.2, y: 0.5 }, { x: 0.8, y: 0.54 }] };
+    expect(findEditableDrawingAt({ x: 0.5, y: 0.75 }, [plank], 1, 7, false)).toBeNull();
+    expect(findEditableDrawingAt({ x: 0.5, y: 0.75 }, [{ ...plank, rotation: 90 }], 1, 7, false)?.id).toBe(1);
+  });
+
+  it("lets a player change only their own drawings and the GM any", () => {
+    expect([canEditDrawing(square, 7, false), canEditDrawing(square, 8, false), canEditDrawing(square, 8, true)]).toEqual([true, false, true]);
+  });
+
+  it("scales a shape and text around the middle and refuses a dot or one bigger than the map", () => {
+    expect(findDrawingSize(square, 1)).toBe(200);
+    expect(resizeDrawing(square, 400, 1)?.points).toEqual([{ x: 0.1, y: 0.1 }, { x: 0.5, y: 0.5 }]);
+    expect(findDrawingSize(resizeDrawing(sign, 70, 1)!, 1)).toBe(70);
+    expect(resizeDrawing(square, 1001, 1)).toBeNull();
+    expect(resizeDrawing({ ...square, shape: "line", points: [{ x: 0.2, y: 0.2 }] }, 100, 1)).toBeNull();
   });
 
   it("places text inside the map near the bottom edge", () => {
-    expect(buildTextPoints({ x: 0.3, y: 0.99 }, "large", 1)).toEqual([{ x: 0.3, y: 0.93 }, { x: 0.3, y: 1 }]);
+    expect(buildTextPoints({ x: 0.3, y: 0.99 }, 70, 1)).toEqual([{ x: 0.3, y: 0.93 }, { x: 0.3, y: 1 }]);
   });
 });

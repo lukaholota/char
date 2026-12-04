@@ -89,7 +89,7 @@ describe("навички й здібності кампанії", () => {
     expect(await prisma.persCustomSkill.findFirst({ where: { persId, campaignSkillId: null } })).toMatchObject({ name: "Екстрасенсорика", proficiencyType: "PROFICIENT" });
   });
 
-  it("видалена в героя копія не повертається після правок майстра й нових героїв, а вихід із кампанії забуває видалення", async () => {
+  it("видалена в героя копія не повертається після правок майстра, нових героїв і повернення в кампанію", async () => {
     const { gm, player, sessionId, persId } = await createCampaign();
     await saveCampaignSkill(sessionId, null, skill);
     await saveCampaignFeature(sessionId, null, resource);
@@ -112,30 +112,55 @@ describe("навички й здібності кампанії", () => {
 
     await deleteCampaignFeature(sessionId, featureCopy.campaignFeatureId!);
     expect(await prisma.persFeatureDescription.count({ where: { persId } })).toBe(1);
-    await leaveGameSession(sessionId, player.id);
-    expect(await prisma.persFeatureDescription.count({ where: { persId } })).toBe(0);
+    await toggleRoomHero(sessionId, player.id, persId);
+    await toggleRoomHero(sessionId, player.id, persId);
+    expect((await listCopies(persId))[0].map((copy) => copy.name)).toEqual(["Чуття"]);
   });
 
-  it("вихід героя, архів і видалення шаблону прибирають копії; новий герой отримує наявні", async () => {
+  it("вихід героя й архів лишають навички та ресурси в листі разом з витраченим, повернення їх не подвоює", async () => {
     const { gm, player, sessionId, persId } = await createCampaign();
     await saveCampaignSkill(sessionId, null, skill);
-    const templateId = (await prisma.gameSessionCustomSkill.findFirstOrThrow({ where: { gameSessionId: sessionId } })).id;
+    await saveCampaignFeature(sessionId, null, resource);
+    const [[skillCopy], [featureCopy]] = await listCopies(persId);
+    await prisma.persCustomFeature.update({ where: { id: featureCopy.id }, data: { usesRemaining: 1 } });
+    const expectKept = async () => {
+      const [skills, features] = await Promise.all([prisma.persCustomSkill.findMany({ where: { persId } }), prisma.persCustomFeature.findMany({ where: { persId } })]);
+      expect(skills.map((kept) => kept.id)).toEqual([skillCopy.id]);
+      expect(features).toMatchObject([{ id: featureCopy.id, usesRemaining: 1 }]);
+    };
 
+    await toggleRoomHero(sessionId, player.id, persId);
+    await expectKept();
+    await toggleRoomHero(sessionId, player.id, persId);
+    await expectKept();
     await setGameSessionArchived(sessionId, gm.id, true);
-    expect((await listCopies(persId))[0]).toHaveLength(0);
+    await expectKept();
     await setGameSessionArchived(sessionId, gm.id, false);
-    expect((await listCopies(persId))[0]).toHaveLength(1);
+    await leaveGameSession(sessionId, player.id);
+    await expectKept();
+  });
 
+  it("після виходу майстер уже не править і не видаляє навичок героя, а друга кампанія з тим самим ресурсом його не подвоює", async () => {
+    const { gm, player, sessionId, persId } = await createCampaign();
+    await saveCampaignSkill(sessionId, null, skill);
+    await saveCampaignFeature(sessionId, null, resource);
+    const [[skillCopy], [featureCopy]] = await listCopies(persId);
     const secondPersId = await createPers(player.id, "Лис");
     await toggleRoomHero(sessionId, player.id, secondPersId);
-    expect((await listCopies(secondPersId))[0]).toHaveLength(1);
+    await toggleRoomHero(sessionId, player.id, persId);
 
-    await deleteCampaignSkill(sessionId, templateId);
-    expect((await listCopies(secondPersId))[0]).toHaveLength(0);
-    await saveCampaignSkill(sessionId, null, skill);
-    await leaveGameSession(sessionId, player.id);
-    expect((await listCopies(persId))[0]).toHaveLength(0);
-    expect((await listCopies(secondPersId))[0]).toHaveLength(0);
+    await saveCampaignSkill(sessionId, skillCopy.campaignSkillId, { ...skill, bonus: 4 });
+    await deleteCampaignSkill(sessionId, skillCopy.campaignSkillId!);
+    await deleteCampaignFeature(sessionId, featureCopy.campaignFeatureId!);
+    expect((await listCopies(secondPersId)).flat()).toHaveLength(0);
+    expect(await prisma.persCustomSkill.findMany({ where: { persId } })).toMatchObject([{ id: skillCopy.id, bonus: 1, campaignSkillId: null }]);
+
+    const second = await createGameSession(gm.id, "Пустка 2");
+    if (!second.ok) throw new Error(second.error);
+    await saveCampaignFeature(second.value.id, null, resource);
+    await joinGameSessionByToken((await findGameSessionView(second.value.id, gm.id))!.inviteToken!, player.id);
+    await toggleRoomHero(second.value.id, player.id, persId);
+    expect(await prisma.persCustomFeature.count({ where: { persId } })).toBe(1);
   });
 
   it("лише майстер змінює навички кампанії; помилки полів повертаються до форми", async () => {

@@ -9,6 +9,7 @@ import { useCreatureStatblock } from "@/hooks/useCreatureStatblock";
 import { cn } from "@/lib/utils";
 import { CREATURE_TOKEN_SIZES, CREATURE_TOKEN_SIZE_LABELS, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView } from "@/rules/game-map-creatures";
 import { CreatureImageSection, type CutoutControl } from "./CreatureImageSection";
+import { CreatureStatblockEditButton } from "./CreatureStatblockEditButton";
 import { DownBadge, MapCreatureHitPoints, type HitPointsControl } from "./MapCreatureHitPoints";
 import { CreaturePlayerNameEditor, type NameControl } from "./CreaturePlayerNameEditor";
 import { RollTargetButton, type TargetControl } from "./RollTargetControls";
@@ -19,7 +20,7 @@ type SizeControl = { value: CreatureTokenSize; onChange: (size: CreatureTokenSiz
 type BorderColorControl = { value: CreatureBorderColor; onChange: (color: CreatureBorderColor) => void };
 type CopyToSceneControl = { scenes: Array<{ id: number; name: string }>; onCopy: (sceneId: number) => void };
 type ControllerControl = { value: number | null; heroes: Array<{ id: number; name: string }>; onChange: (heroId: number | null) => void };
-export type CreatureControls = { onRemove: (() => void) | null; copyToScene: CopyToSceneControl | null; controller: ControllerControl | null; size: SizeControl | null; cutout: CutoutControl | null; hitPoints: HitPointsControl | null; conditions: ConditionsControl | null; target: TargetControl | null; naming: NameControl | null; borderColor: BorderColorControl | null; startsAtActions: boolean };
+export type CreatureControls = { onRemove: (() => void) | null; copyToScene: CopyToSceneControl | null; controller: ControllerControl | null; size: SizeControl | null; cutout: CutoutControl | null; hitPoints: HitPointsControl | null; conditions: ConditionsControl | null; target: TargetControl | null; naming: NameControl | null; borderColor: BorderColorControl | null; startsAtActions: boolean; editSessionId: number | null };
 type Props = { creature: MapCreatureView | null; onClose: () => void; sessionId: number; controls: CreatureControls };
 const BORDER_COLORS = [{ value: "default", label: "Звичайна" }, { value: "green", label: "Зелена" }, { value: "red", label: "Червона" }] as const;
 
@@ -54,7 +55,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
         </div>
         {isPlayerView ? null : (
           <div className={cn(isSplit && cn(SPLIT_COLUMN, "lg:col-start-1 lg:row-start-2"))}>
-            <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} />
+            <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
           </div>
         )}
         {target && !isSplit ? (
@@ -76,7 +77,7 @@ export function CreatureSheet({ creature, controls }: { creature: MapCreatureVie
       {controls.target ? <RollTargetButton control={controls.target} /> : null}
       {controls.hitPoints ? <MapCreatureHitPoints control={controls.hitPoints} /> : null}
       {controls.controller ? <ControllerPicker control={controls.controller} /> : null}
-      <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} />
+      <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
       {controls.conditions ? <TokenConditionToggles control={controls.conditions} /> : null}
     </>
   );
@@ -146,9 +147,14 @@ const SPLIT_COLUMN = "lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-
 
 type Statblock = ReturnType<typeof useCreatureStatblock>["creature"];
 
-function StatblockBody({ creature, statblock, loreDescription, startsAtActions }: { creature: MapCreatureView | null; statblock: Statblock; loreDescription: string | null; startsAtActions: boolean }) {
+function StatblockBody({ creature, statblock, loreDescription, startsAtActions, editSessionId }: { creature: MapCreatureView | null; statblock: Statblock; loreDescription: string | null; startsAtActions: boolean; editSessionId: number | null }) {
   if (!statblock || !creature) return <p className="py-10 text-center text-sm text-slate-400">Завантаження статблоку…</p>;
-  return <CreatureStatblockCard creature={statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} />;
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      {editSessionId === null ? null : <CreatureStatblockEditButton sessionId={editSessionId} creature={creature} statblock={statblock} />}
+      <CreatureStatblockCard creature={statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} />
+    </div>
+  );
 }
 
 function CreaturePortrait({ creature }: { creature: MapCreatureView }) {

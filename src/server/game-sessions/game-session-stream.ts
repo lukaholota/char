@@ -111,6 +111,10 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
       if (drags.length) sendEvent("drag", drags);
       return;
     }
+    if (typeof signal === "object" && "rulerUserId" in signal) {
+      if (signal.sceneId === state.viewedSceneId && signal.rulerUserId !== userId) sendEvent("ruler", { userId: signal.rulerUserId, ruler: signal.ruler });
+      return;
+    }
     if (typeof signal === "object" && "pingerUserId" in signal) {
       if (signal.sceneId === state.viewedSceneId) sendEvent("ping", { userId: signal.pingerUserId, at: signal.at });
       return;

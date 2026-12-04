@@ -77,6 +77,8 @@ export type CreatureData = {
   mythicInfo?: string;
   mythicActions?: string;
   spellcasting?: CreatureSpellcasting;
+  /// НІП кімнати, зібраний із листа персонажа.
+  persId?: number;
 } & CreatureSpeeds;
 
 // 2014 creatures

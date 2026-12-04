@@ -2,9 +2,11 @@
 
 import { useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
+import { useFileDrop } from "@/components/games/use-file-drop";
 import { Button } from "@/components/ui/button";
 import { ACCEPTED_IMAGE_MIME_TYPES, MAX_IMAGE_UPLOAD_BYTES } from "@/lib/media-upload-limits";
 import { ImageCropDialog } from "@/lib/components/portrait/ImageCropDialog";
+import { cn } from "@/lib/utils";
 
 export type HomebrewImage = { blob: Blob | null; previewUrl: string | null; isRemoved: boolean };
 
@@ -23,6 +25,7 @@ export function HomebrewImageField({ image, onChange, alt, cropTitle }: Props) {
   const [croppingFile, setCroppingFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { isOver, bindDrop } = useFileDrop(setCroppingFile);
 
   const acceptCroppedImage = (blob: Blob) => {
     setCroppingFile(null);
@@ -37,7 +40,7 @@ export function HomebrewImageField({ image, onChange, alt, cropTitle }: Props) {
   };
 
   return (
-    <section className="space-y-2">
+    <section {...bindDrop} className={cn("space-y-2", isOver && "rounded-xl ring-2 ring-arcane-400")}>
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Картинка</span>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {image.previewUrl ? (

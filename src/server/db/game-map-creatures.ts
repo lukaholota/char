@@ -16,6 +16,7 @@ import { findViewedSceneId } from "@/rules/game-scenes";
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
 import type { TokenTransform } from "@/rules/token-transform";
 import { findRoomCreature } from "@/server/db/room-creatures";
+import { linkPersCreature } from "@/server/db/linked-creatures";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { buildCreatureLookFilter, isOwnTokenImage } from "@/server/db/token-images";
 
@@ -49,7 +50,9 @@ export async function addMapCreatures(sessionId: number, userId: number, input: 
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
   if (input.imageKey && !(await isOwnTokenImage(userId, input.imageKey))) return fail("token_image_gone");
-  return placeSceneCreatures(sessionId, findGmSceneId(gm.value), input, {});
+  const linked = await linkPersCreature(userId, input);
+  if (!linked) return fail("bad_pers");
+  return placeSceneCreatures(sessionId, findGmSceneId(gm.value), linked, {});
 }
 
 /// Гравець кличе істоту заклинанням на сцену, яку бачить: вона стає там, куди він дивиться, і керує нею його герой.

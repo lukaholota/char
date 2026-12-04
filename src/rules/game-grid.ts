@@ -7,7 +7,12 @@ export const GRID_OPACITY_RANGE = { min: 0.1, max: 1, step: 0.05, initial: 0.35 
 export const MAP_VIEW_WIDTH = 100;
 
 /// Сітка — накладна координатна система: скільки клітинок завширшки мапа й зсув першої лінії в частках клітинки.
-export type SceneGrid = { columns: number; offsetX: number; offsetY: number; isVisible: boolean; opacity: number };
+/// Без scale клітинка — звичні 5 футів; інший масштаб діє лише на вимірювання, заклинання й далі рахують клітинками.
+export type SceneGrid = { columns: number; offsetX: number; offsetY: number; isVisible: boolean; opacity: number; scale?: GridScale };
+export const DISTANCE_UNITS = { ft: "фт", m: "м", km: "км", mi: "миль" } as const;
+export type DistanceUnit = keyof typeof DISTANCE_UNITS;
+export type GridScale = { distance: number; unit: DistanceUnit };
+const MAX_CELL_DISTANCE = 10_000;
 /// aspect — ширина мапи, поділена на висоту; позиції на мапі — частки ширини й висоти.
 export type MapFrame = { aspect: number; grid: SceneGrid };
 export type GridCell = { column: number; row: number };
@@ -16,10 +21,28 @@ const wrapOffset = (value: number) => ((value % 1) + 1) % 1;
 
 export function parseSceneGrid(raw: unknown): SceneGrid | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { columns, offsetX = 0, offsetY = 0, isVisible = true, opacity = GRID_OPACITY_RANGE.initial } = raw as Record<string, unknown>;
+  const { columns, offsetX = 0, offsetY = 0, isVisible = true, opacity = GRID_OPACITY_RANGE.initial, scale: rawScale } = raw as Record<string, unknown>;
   if (typeof columns !== "number" || !Number.isFinite(columns) || columns < GRID_COLUMN_RANGE.min || columns > GRID_COLUMN_RANGE.max) return null;
   if (typeof offsetX !== "number" || typeof offsetY !== "number" || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) return null;
-  return { columns: Math.round(columns * 100) / 100, offsetX: Math.round(wrapOffset(offsetX) * 1000) / 1000, offsetY: Math.round(wrapOffset(offsetY) * 1000) / 1000, isVisible: isVisible !== false, opacity: clampGridOpacity(opacity) };
+  const scale = parseGridScale(rawScale);
+  return { columns: Math.round(columns * 100) / 100, offsetX: Math.round(wrapOffset(offsetX) * 1000) / 1000, offsetY: Math.round(wrapOffset(offsetY) * 1000) / 1000, isVisible: isVisible !== false, opacity: clampGridOpacity(opacity), ...(scale ? { scale } : {}) };
+}
+
+export function parseGridScale(raw: unknown): GridScale | null {
+  const { distance, unit } = (raw ?? {}) as Record<string, unknown>;
+  if (typeof distance !== "number" || typeof unit !== "string" || !Object.hasOwn(DISTANCE_UNITS, unit)) return null;
+  const rounded = Math.round(distance * 100) / 100;
+  if (!(rounded > 0) || rounded > MAX_CELL_DISTANCE || (rounded === FEET_PER_CELL && unit === "ft")) return null;
+  return { distance: rounded, unit: unit as DistanceUnit };
+}
+
+export const findGridScale = (grid: SceneGrid): GridScale => grid.scale ?? { distance: FEET_PER_CELL, unit: "ft" };
+
+const formatNumber = (value: number) => value.toLocaleString("uk-UA", { maximumFractionDigits: 1 });
+
+export function formatGridDistance(cells: number, grid: SceneGrid): string {
+  const { distance, unit } = findGridScale(grid);
+  return `${formatNumber(cells * distance)} ${DISTANCE_UNITS[unit]}`;
 }
 
 function clampGridOpacity(raw: unknown): number {
@@ -31,11 +54,11 @@ export function findRowsPerColumn(frame: MapFrame): number {
   return frame.grid.columns / frame.aspect;
 }
 
-/// Скільки цілих клітинок видно на мапі й скільки це футів: так майстер звіряє сітку з намальованою.
-export function findGridSize(frame: MapFrame): { columns: number; rows: number; widthFeet: number; heightFeet: number } {
+/// Скільки цілих клітинок видно на мапі й яка це відстань: так майстер звіряє сітку з намальованою.
+export function findGridSize(frame: MapFrame): { columns: number; rows: number; distance: string } {
   const columns = Math.round(frame.grid.columns);
   const rows = Math.round(findRowsPerColumn(frame));
-  return { columns, rows, widthFeet: columns * FEET_PER_CELL, heightFeet: rows * FEET_PER_CELL };
+  return { columns, rows, distance: `${formatNumber(columns * findGridScale(frame.grid).distance)} × ${formatGridDistance(rows, frame.grid)}` };
 }
 
 export function findCell(point: TokenPosition, frame: MapFrame): GridCell {
@@ -92,11 +115,11 @@ export function snapToGrid(point: TokenPosition, frame: MapFrame, sizeCells = 1)
   return { x: snapAxis(point.x, frame.grid.columns, frame.grid.offsetX), y: snapAxis(point.y, findRowsPerColumn(frame), frame.grid.offsetY) };
 }
 
-/// Правило сітки обох редакцій: кожна клітинка, і по діагоналі теж, — 5 футів.
-export function measureGridFeet(from: TokenPosition, to: TokenPosition, frame: MapFrame): number {
+/// Правило сітки обох редакцій: крок по діагоналі — теж одна клітинка.
+export function measureGridCells(from: TokenPosition, to: TokenPosition, frame: MapFrame): number {
   const a = findCell(from, frame);
   const b = findCell(to, frame);
-  return Math.max(Math.abs(a.column - b.column), Math.abs(a.row - b.row)) * FEET_PER_CELL;
+  return Math.max(Math.abs(a.column - b.column), Math.abs(a.row - b.row));
 }
 
 /// Вектор у футах; вісь y дивиться вниз, як на екрані.

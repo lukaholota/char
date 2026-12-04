@@ -9,11 +9,13 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { addMapCreaturesAction } from "@/lib/actions/game-sessions";
+import { addMapCreaturesAction, listOwnPersAction } from "@/lib/actions/game-sessions";
+import { translateValue } from "@/lib/components/characterCreator/infoUtils";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { DEFAULT_NPC_STATBLOCK } from "@/lib/refs/npc-statblocks";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { MAP_CREATURE_LIMITS, buildCreatureInitials } from "@/rules/game-map-creatures";
+import type { BindablePers } from "@/server/db/game-sessions";
 import { BESTIARY_DIALOG_CLASS, BestiaryFrame, buildBestiaryPickerUrl, type BestiaryEdition } from "./AddMapCreaturesDialog";
 import { TokenImageLibrary } from "./CreatureImageSection";
 
@@ -71,7 +73,7 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
         )}
         {isOpen ? (
           <div hidden={isPicking}>
-            <NpcForm sessionId={sessionId} statblock={statblock} onPickStatblock={() => setPickerEdition(statblock.ruleset === "RULES_2024" ? "2024" : "2014")} onAdded={() => openChange(false)} />
+            <NpcForm sessionId={sessionId} statblock={statblock} onStatblockChange={setStatblock} onPickStatblock={() => setPickerEdition(statblock.ruleset === "RULES_2024" ? "2024" : "2014")} onAdded={() => openChange(false)} />
           </div>
         ) : null}
       </DialogContent>
@@ -79,9 +81,9 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
   );
 }
 
-type FormProps = { sessionId: number; statblock: PickedStatblock; onPickStatblock: () => void; onAdded: () => void };
+type FormProps = { sessionId: number; statblock: PickedStatblock; onStatblockChange: (statblock: PickedStatblock) => void; onPickStatblock: () => void; onAdded: () => void };
 
-function NpcForm({ sessionId, statblock, onPickStatblock, onAdded }: FormProps) {
+function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onAdded }: FormProps) {
   const router = useModeRouter();
   const [name, setName] = useState("");
   const [imageKey, setImageKey] = useState<string | null>(null);
@@ -122,6 +124,7 @@ function NpcForm({ sessionId, statblock, onPickStatblock, onAdded }: FormProps) 
           {statblock.ruleset === "RULES_2024" ? <span className="text-xs text-slate-500">2024</span> : null}
           <span className="text-sm text-slate-400">Змінити</span>
         </button>
+        <OwnPersSelect statblock={statblock} onChange={onStatblockChange} />
       </div>
       <div className="grid gap-2">
         <div className="flex flex-wrap gap-2">
@@ -139,6 +142,27 @@ function NpcForm({ sessionId, statblock, onPickStatblock, onAdded }: FormProps) 
     </form>
   );
 }
+
+/// Важливий НІП на основі листа: його речі й рівні одразу видно у статблоці.
+function OwnPersSelect({ statblock, onChange }: { statblock: PickedStatblock; onChange: (statblock: PickedStatblock) => void }) {
+  const [options, setOptions] = useState<BindablePers[]>([]);
+  useEffect(() => {
+    void listOwnPersAction().then((result) => result.ok && setOptions(result.value), () => undefined);
+  }, []);
+  if (!options.length) return null;
+  const choose = (key: string) => {
+    const pers = options.find((option) => buildPersKey(option) === key);
+    onChange(pers ? { key, name: pers.name, ruleset: pers.ruleset, imageUrl: pers.portraitKey ? buildMediaImageUrl(pers.portraitKey, "thumbnail") : null } : DEFAULT_STATBLOCK);
+  };
+  return (
+    <select aria-label="Статблок із мого персонажа" value={statblock.key.startsWith("pers-") ? statblock.key : ""} onChange={(event) => choose(event.target.value)} className="h-11 rounded-lg border border-white/15 bg-slate-950 px-3 text-base text-slate-100">
+      <option value="">Або з мого персонажа…</option>
+      {options.map((pers) => <option key={pers.persId} value={buildPersKey(pers)}>{`${pers.name} · ${translateValue(pers.class.name)} ${pers.level}`}</option>)}
+    </select>
+  );
+}
+
+const buildPersKey = (pers: BindablePers) => `pers-${pers.persId}`;
 
 function NpcPreview({ label, imageSrc }: { label: string; imageSrc: string | null }) {
   return (

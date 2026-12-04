@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Scan } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FogChange, SceneFog } from "@/rules/game-fog";
-import { findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
+import { DISTANCE_UNITS, findGridScale, findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, parseGridScale, type DistanceUnit, type SceneGrid } from "@/rules/game-grid";
 import type { CreatureLabelChoice, TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, RollSwitchRows, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
@@ -74,7 +74,7 @@ function FitButton({ onFit }: { onFit: () => void }) {
 function NewGridChoice({ onAdd, onFit }: { onAdd: () => void; onFit: () => void }) {
   return (
     <>
-      <Hint>Одна клітинка — 5 футів. Із сіткою працюють лінійка, області заклинань і токени стають на клітинки.</Hint>
+      <Hint>Одна клітинка — 5 футів, масштаб можна змінити. Із сіткою працюють лінійка, області заклинань і токени стають на клітинки.</Hint>
       <FitButton onFit={onFit} />
       <Hint>Якщо на мапі вже є клітинки: обведете кілька — сітка ляже точно на них.</Hint>
       <Button type="button" variant="outline" onClick={onAdd} className="h-11 w-full">Мапа без клітинок — додати сітку</Button>
@@ -123,6 +123,7 @@ function ManualGrid({ grid, aspect, onChange, tool }: { grid: SceneGrid; aspect:
         >
           <ColumnsInput columns={grid.columns} onChange={(columns) => onChange({ ...grid, columns })} />
         </Stepper>
+        <GridScaleRow grid={grid} onChange={onChange} />
         {aspect ? <GridSize grid={grid} aspect={aspect} /> : null}
         <Hint>Тягніть мапу — лінії зсуваються слідом. Двома пальцями мапа рухається й масштабується.</Hint>
       </div>
@@ -130,11 +131,33 @@ function ManualGrid({ grid, aspect, onChange, tool }: { grid: SceneGrid; aspect:
   );
 }
 
+const DISTANCE_UNIT_OPTIONS = Object.entries(DISTANCE_UNITS).map(([value, label]) => ({ value: value as DistanceUnit, label }));
+
+/// Заклинання й далі рахують клітинку за 5 футів: інший масштаб потрібен мапам міст і регіонів, де міряють дорогу.
+function GridScaleRow({ grid, onChange }: { grid: SceneGrid; onChange: (grid: SceneGrid) => void }) {
+  const scale = findGridScale(grid);
+  const [text, setText] = useState<string | null>(null);
+  const changeDistance = (value: string) => {
+    setText(value);
+    const distance = Number(value.replace(",", "."));
+    if (distance > 0) onChange({ ...grid, scale: parseGridScale({ ...scale, distance }) ?? undefined });
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-300">
+        <span className="flex-1">Одна клітинка</span>
+        <input inputMode="decimal" value={text ?? String(scale.distance).replace(".", ",")} onChange={(event) => changeDistance(event.target.value)} onBlur={() => setText(null)} className="h-11 w-16 shrink-0 rounded-xl border border-white/10 bg-slate-950/60 text-center text-base tabular-nums text-slate-100" />
+      </label>
+      <Segmented<DistanceUnit> label="Одиниці відстані" value={scale.unit} options={DISTANCE_UNIT_OPTIONS} onChange={(unit) => onChange({ ...grid, scale: parseGridScale({ ...scale, unit }) ?? undefined })} />
+    </div>
+  );
+}
+
 function GridSize({ grid, aspect }: { grid: SceneGrid; aspect: number }) {
   const size = findGridSize({ aspect, grid });
   return (
     <p aria-live="polite" className="rounded-xl bg-white/5 px-3 py-2 text-sm text-slate-200">
-      Мапа — <span className="tabular-nums">{size.columns} × {size.rows}</span> клітинок, це <span className="tabular-nums">{size.widthFeet} × {size.heightFeet}</span> футів
+      Мапа — <span className="tabular-nums">{size.columns} × {size.rows}</span> клітинок, це <span className="tabular-nums">{size.distance}</span>
     </p>
   );
 }
@@ -182,21 +205,6 @@ export function FogPanel({ fog, tool, onChange, history, isPreview, onPreviewCha
         <HistoryButtons history={history} />
       </div>
       {fog ? <SwitchRow label="Очима гравців" isChecked={isPreview} onChange={onPreviewChange} /> : null}
-    </ToolPanel>
-  );
-}
-
-export function RulerPanel({ hasGrid, distanceFeet, isGm, onClose }: { hasGrid: boolean; distanceFeet: number | null; isGm: boolean; onClose: () => void }) {
-  const aside = distanceFeet !== null ? <output aria-live="polite" className="font-rpg-display text-lg tabular-nums text-amber-100">{distanceFeet} фт</output> : null;
-  return (
-    <ToolPanel title="Лінійка" onClose={onClose} aside={aside}>
-      <Hint>
-        {hasGrid
-          ? "Ведіть пальцем від точки до точки. Діагональ рахується як 5 футів за клітинку."
-          : isGm
-            ? "Щоб міряти відстань, задайте сітку: інструмент «Сітка»."
-            : "Майстер ще не задав масштаб мапи — міряти поки нічим."}
-      </Hint>
     </ToolPanel>
   );
 }

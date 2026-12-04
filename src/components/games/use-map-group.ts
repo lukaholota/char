@@ -9,8 +9,9 @@ import { findHeroPositionKey } from "./HeroTokens";
 import { findCreaturePositionKey } from "./MapCreatureTokens";
 import type { TokenDrag } from "./MapTokenSlot";
 import type { TokenSelection } from "./TokenTransformControls";
-import { pushUndoStep } from "./map-history";
+import { joinUndoSteps, pushUndoStep } from "./map-history";
 import { sendOptimisticMany } from "./optimistic-values";
+import { findDrawingKey, isDrawingKey, type DrawingEditing } from "./use-drawing-editing";
 import type { MapObjects } from "./use-map-objects";
 import { buildDragGesture, toRect } from "./use-map-tools";
 
@@ -87,19 +88,37 @@ type BoardGroupOptions = {
   selection: TokenSelection;
   isEditingObjects: boolean;
   findObjects: () => MapObjects;
+  findDrawings: () => DrawingEditing;
   findTokens: () => GroupItem[];
 };
 
-/// З інструментом «Предмети» рамка збирає предмети, без інструмента — токени героїв та істот.
-export function useBoardGroup({ view, toShare, selection, isEditingObjects, findObjects, findTokens }: BoardGroupOptions) {
+/// З інструментом «Предмети» рамка збирає предмети й намальоване, без інструмента — токени героїв та істот.
+export function useBoardGroup({ view, toShare, selection, isEditingObjects, findObjects, findDrawings, findTokens }: BoardGroupOptions) {
   const moveTokenGroup = useTokenGroupMoves(view);
-  const collectItems = (): GroupItem[] => (isEditingObjects ? findObjects().shown.filter((object) => object.id > 0).map((object) => ({ key: `object-${object.id}`, position: object.at })) : findTokens());
-  const onMove = (shifts: GroupShift[]) => (isEditingObjects ? findObjects().moveMany(shifts.flatMap((shift) => (shift.to ? [{ id: findIdInGroupKey(shift.key), from: shift.from, at: shift.to }] : []))) : moveTokenGroup(shifts));
-  const onPickOne = (key: string | null) => (isEditingObjects ? findObjects().choose(key ? findIdInGroupKey(key) : null) : selection.select(key));
+  const collectItems = (): GroupItem[] =>
+    isEditingObjects ? [...findObjects().shown.filter((object) => object.id > 0).map((object) => ({ key: `object-${object.id}`, position: object.at })), ...findDrawings().groupItems] : findTokens();
+  const moveObjectsAndDrawings = (shifts: GroupShift[]) => {
+    const toMoves = (isWanted: (key: string) => boolean) => shifts.flatMap(({ key, from, to }) => (to && isWanted(key) ? [{ id: findIdInGroupKey(key), from, at: to }] : []));
+    const [drawings, objects] = [toMoves(isDrawingKey), toMoves((key) => !isDrawingKey(key))];
+    joinUndoSteps(view.viewedSceneId, () => {
+      if (objects.length) findObjects().moveMany(objects);
+      if (drawings.length) findDrawings().moveMany(drawings);
+    });
+  };
+  const onMove = (shifts: GroupShift[]) => (isEditingObjects ? moveObjectsAndDrawings(shifts) : moveTokenGroup(shifts));
+  const onPickOne = (key: string | null) => {
+    if (!isEditingObjects) return selection.select(key);
+    const id = key ? findIdInGroupKey(key) : null;
+    const isDrawing = key !== null && isDrawingKey(key);
+    findObjects().choose(isDrawing ? null : id);
+    findDrawings().choose(isDrawing ? id : null);
+  };
   const findPickedKey = () => {
     if (!isEditingObjects) return selection.key;
     const chosen = findObjects().chosen;
-    return chosen ? `object-${chosen.id}` : null;
+    if (chosen) return `object-${chosen.id}`;
+    const drawing = findDrawings().chosen;
+    return drawing ? findDrawingKey(drawing.id) : null;
   };
   const group = useMapGroup({ toShare, collectItems, findPickedKey, onPickOne, onMove });
   const canGroup = view.myRole === "GM" && !view.isArchived && !isEditingObjects;
