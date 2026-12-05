@@ -29,7 +29,7 @@ import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { CompactCombatContext } from "./CombatTracker";
 import { ChosenDrawingPanel, MapDrawingEditingLayer } from "./MapDrawingEditing";
-import { DrawPanel, MapDrawingsLayer } from "./MapDrawings";
+import { DrawPanel, MapDrawingsLayer, TextPanel } from "./MapDrawings";
 import { LightPanel, MapLightMarkers, MapSeenImage, MapSight, TokenLightRows } from "./MapLighting";
 import { CharacterViewChip } from "./MapDarkvision";
 import { MapGroupActions } from "./MapGroupPanel";
@@ -109,10 +109,10 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const history = useMapHistory(view.viewedSceneId);
   const gridTool = useGridTool(toShare, aspect, grid, gridDraft.changeGrid);
   const area = useAreaTool(areaStore, toShare, frame, scene.saveArea);
-  const drawings = useMapDrawings(view, toShare, aspect, frame);
+  const drawings = useMapDrawings(view, toShare, aspect, frame, () => drawingEditing.dropChoice());
   const [isEditingWalls, isEditingObjects] = [tool === "walls" && canEditScene, tool === "objects" && canEditScene];
   const walls = useMapWalls({ view, toShare, frame, aspect, isEditing: isEditingWalls });
-  const gesture = tool === "walls" ? walls.gesture : tool === "ruler" ? rulerGesture : tool === "draw" ? drawings.gesture : tool === "fog" ? fogTool.gesture : tool === "grid" ? gridTool.gesture : tool === "area" ? area.gesture : null;
+  const gesture = tool === "walls" ? walls.gesture : tool === "ruler" ? rulerGesture : tool === "draw" ? drawings.gesture : tool === "text" ? drawings.textGesture : tool === "fog" ? fogTool.gesture : tool === "grid" ? gridTool.gesture : tool === "area" ? area.gesture : null;
 
   const panelSlot = useToolPanelSlot(isFullscreen, () => changeTool(null));
   const selection = useTokenSelection(!targeting && tool !== "area", tool === null ? null : () => changeTool(null), panelSlot !== null);
@@ -181,7 +181,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const visibleHeroes = hiddenHeroKeys.size ? heroes.placed.filter((hero) => !hiddenHeroKeys.has(hero.key)) : heroes.placed;
   const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition, findViewCentre: () => findViewCentre(), group });
   const selectedToken = heroes.selected ?? creatures.selected;
-  const drawingEditing = useDrawingEditing({ view, store: drawings.store, aspect, toShare, isEditingAll: isEditingObjects, isActive: isEditingObjects ? !objects.chosen : tool === null && !selectedToken, group, onChoose: () => objects.choose(null) });
+  const drawingEditing = useDrawingEditing({ view, store: drawings.store, aspect, toShare, isEditingAll: isEditingObjects, isEditingText: tool === "text", isActive: isEditingObjects ? !objects.chosen : (tool === null || tool === "text") && !selectedToken, group, onChoose: () => objects.choose(null) });
   const clipboard = useMapClipboard({ view, canEdit: canEditScene, scope: boardRef, toShare, objects, lights, drawings: drawingEditing, token: selectedToken, group });
   const changeTool = (next: MapTool | null) => {
     if (next !== "area") area.close();
@@ -288,6 +288,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     : isEditingLights ? <LightPanel view={view} lights={lights} hasGrid={frame !== null} characterView={characterView} history={history} onClose={() => changeTool(null)} />
     : isEditingObjects ? (groupPanel ?? drawingPanel ?? <ObjectsPanel objects={objects} history={history} onClose={() => changeTool(null)} />)
     : tool === "draw" ? <DrawPanel drawings={drawings} isGm={view.myRole === "GM"} history={history} onClose={() => changeTool(null)} />
+    : tool === "text" ? (drawingPanel ?? <TextPanel drawings={drawings} isGm={view.myRole === "GM"} history={history} onClose={() => changeTool(null)} />)
     : tool === "fog" ? <FogPanel fog={scene.fog} tool={fogTool} history={history} onChange={(change) => void scene.changeFog(change)} isPreview={isFogPreview} onPreviewChange={setIsFogPreview} onClose={() => changeTool(null)} />
     : tool === "floors" && canEditScene ? <FloorsPanel floors={floors} objects={objects} history={history} onClose={() => changeTool(null)} />
     : tool === "atmosphere" && canEditScene ? <AtmospherePanel view={view} onClose={() => changeTool(null)} />

@@ -49,9 +49,11 @@ type Props = {
   toggleDuration: (duration: string) => void;
   toggleSource: (src: string) => void;
   toggleHomebrew: () => void;
+  toggleHomebrewSource: (name: string) => void;
   toggleConc: () => void;
   toggleRitual: () => void;
   clearFilters: () => void;
+  recommendationToggle?: ReactNode;
   ratingFilter?: {
     facets: { value: string; label: string }[];
     selected: Set<string>;
@@ -92,9 +94,11 @@ export function SpellsFilterDialog({
   toggleDuration,
   toggleSource,
   toggleHomebrew,
+  toggleHomebrewSource,
   toggleConc,
   toggleRitual,
   clearFilters,
+  recommendationToggle,
   ratingFilter,
 }: Props) {
   const [classFilter, setClassFilter] = useState("");
@@ -140,6 +144,8 @@ export function SpellsFilterDialog({
           </div>
 
           <div className="mt-4 space-y-4">
+            {recommendationToggle}
+
             <Section title="Рівні">
               {availableLevels.map((lvl) =>
                 chip(String(lvl), lvl === 0 ? "0 (Замовляння)" : lvl, selectedLevels.has(String(lvl)), () =>
@@ -247,6 +253,7 @@ export function SpellsFilterDialog({
                 selection={sourceSelection}
                 onToggleSource={toggleSource}
                 onToggleHomebrew={toggleHomebrew}
+                onToggleHomebrewSource={toggleHomebrewSource}
               />
             </div>
 

@@ -83,16 +83,16 @@ export async function loadHomebrewEditValues(entryId: number): Promise<HomebrewE
 
   if (entry.spell) {
     const { homebrewEntryId, ...spell } = entry.spell;
-    return { kind: "SPELL", entryId: homebrewEntryId, values: { ...spell, engName: spell.engName ?? "", level: String(spell.level), name: entry.name, ruleset: toHomebrewEdition(entry.ruleset) } };
+    return { kind: "SPELL", entryId: homebrewEntryId, values: { ...spell, engName: spell.engName ?? "", level: String(spell.level), name: entry.name, sourceName: entry.sourceName ?? "", ruleset: toHomebrewEdition(entry.ruleset) } };
   }
-  if (entry.magicItem) return { kind: "ITEM", entryId, values: readItemFormInput(entry.magicItem, entry.ruleset), imageUrl: buildImageUrl(entry.magicItem.imageKey) };
+  if (entry.magicItem) return { kind: "ITEM", entryId, values: { ...readItemFormInput(entry.magicItem, entry.ruleset), sourceName: entry.sourceName ?? "" }, imageUrl: buildImageUrl(entry.magicItem.imageKey) };
   if (!entry.creature) return null;
   const statBlock = readStatBlock(entry.creature.statBlock);
   const imageKey = readImageKey(entry.creature.statBlock);
   return {
     kind: "CREATURE",
     entryId,
-    values: { ...readCreatureInputFromStatBlock(statBlock), name: entry.name, ruleset: toHomebrewEdition(entry.ruleset) },
+    values: { ...readCreatureInputFromStatBlock(statBlock), name: entry.name, sourceName: entry.sourceName ?? "", ruleset: toHomebrewEdition(entry.ruleset) },
     imageUrl: buildImageUrl(imageKey),
   };
 }
@@ -103,8 +103,9 @@ export async function saveHomebrewSpell(input: { entryId?: number; values: unkno
   const parsed = parseHomebrewSpellInput(input.values);
   if ("errors" in parsed) return { success: false, fieldErrors: parsed.errors };
 
-  const { ruleset: edition, name, classes, ...spell } = parsed.data;
+  const { ruleset: edition, name, classes, sourceName, ...spell } = parsed.data;
   const ruleset = toStoredRuleset(edition);
+  const entry = { name, ruleset, sourceName: sourceName || null };
   const spellData = { ...spell, engName: spell.engName || null, classes: classes as Classes[] };
 
   if (input.entryId) {
@@ -112,7 +113,7 @@ export async function saveHomebrewSpell(input: { entryId?: number; values: unkno
     if (editError) return { success: false, error: editError };
     await prisma.homebrewEntry.update({
       where: { homebrewEntryId: input.entryId },
-      data: { name, ruleset, updatedAt: new Date(), spell: { update: spellData } },
+      data: { ...entry, updatedAt: new Date(), spell: { update: spellData } },
     });
     return { success: true, entryId: input.entryId };
   }
@@ -120,7 +121,7 @@ export async function saveHomebrewSpell(input: { entryId?: number; values: unkno
   const limitError = await findEntryLimitError(viewer.userId);
   if (limitError) return { success: false, error: limitError };
   const created = await prisma.homebrewEntry.create({
-    data: { kind: "SPELL", name, ruleset, authorUserId: viewer.userId, spell: { create: spellData } },
+    data: { ...entry, kind: "SPELL", authorUserId: viewer.userId, spell: { create: spellData } },
     select: { homebrewEntryId: true },
   });
   return { success: true, entryId: created.homebrewEntryId };
@@ -144,15 +145,16 @@ export async function saveHomebrewCreature(formData: FormData): Promise<SaveResu
   if ("error" in image) return { success: false, error: image.error };
 
   const statBlock = { ...buildCreatureStatBlock(parsed.data, catalogSpells), imageKey: image.key } as Prisma.InputJsonObject;
+  const entry = { name: parsed.data.name, ruleset: toStoredRuleset(parsed.data.ruleset), sourceName: parsed.data.sourceName || null };
   const creatureData = { engName: parsed.data.engName || null, size: parsed.data.size, type: parsed.data.type, challenge: parsed.data.challenge, statBlock };
   const saved = entryId
     ? await prisma.homebrewEntry.update({
         where: { homebrewEntryId: entryId },
-        data: { name: parsed.data.name, ruleset: toStoredRuleset(parsed.data.ruleset), updatedAt: new Date(), creature: { update: creatureData } },
+        data: { ...entry, updatedAt: new Date(), creature: { update: creatureData } },
         select: { homebrewEntryId: true },
       })
     : await prisma.homebrewEntry.create({
-        data: { kind: "CREATURE", name: parsed.data.name, ruleset: toStoredRuleset(parsed.data.ruleset), authorUserId: viewer.userId, creature: { create: creatureData } },
+        data: { ...entry, kind: "CREATURE", authorUserId: viewer.userId, creature: { create: creatureData } },
         select: { homebrewEntryId: true },
       });
 
@@ -176,7 +178,7 @@ export async function saveHomebrewItem(formData: FormData): Promise<SaveResult> 
 
   const { bonusToSavingThrows, weaponProfile, ...columns } = buildHomebrewItemColumns(parsed.data);
   const item = { ...columns, bonusToSavingThrows: bonusToSavingThrows ?? Prisma.DbNull, weaponProfile: weaponProfile ?? Prisma.DbNull, imageKey: image.key };
-  const entry = { name: parsed.data.name, ruleset: toStoredRuleset(parsed.data.ruleset) };
+  const entry = { name: parsed.data.name, ruleset: toStoredRuleset(parsed.data.ruleset), sourceName: parsed.data.sourceName || null };
   const authorUserId = viewer.userId;
   const savedEntryId = entryId
     ? (await prisma.homebrewEntry.update({ where: { homebrewEntryId: entryId }, data: { ...entry, updatedAt: new Date(), magicItem: { update: item } }, select: { homebrewEntryId: true } })).homebrewEntryId
@@ -240,6 +242,7 @@ function toCatalogEntry(entry: LoadedEntry, viewedRuleset: HomebrewRuleset, acti
     entryId: entry.homebrewEntryId,
     edition: toHomebrewEdition(entry.ruleset),
     name: entry.name,
+    sourceName: entry.sourceName,
     authorName: buildPublicAuthorName(entry.author),
     score: entry.score,
     ...activity,

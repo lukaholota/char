@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import { cn } from "@/lib/utils";
 import { DRAWING_FONTS, DRAWING_LIMITS, findDrawingHex, findTextFontSize, type DrawingFont, type DrawingLabel, type SceneDrawingView, type TextEffect } from "@/rules/game-drawings";
 import { toViewPoint } from "@/rules/game-grid";
@@ -54,12 +55,13 @@ export function DrawingTextShape({ drawing, aspect, filterIds }: { drawing: Scen
   );
 }
 
-type TextOptionsProps = { label: DrawingLabel; onChange: (next: Partial<DrawingLabel>) => void; onTextDone?: () => void };
+type TextOptionsProps = { label: DrawingLabel; onChange: (next: Partial<DrawingLabel>) => void; onTextDone?: () => void; fieldRef?: Ref<HTMLTextAreaElement> };
 
-export function DrawTextOptions({ label, onChange, onTextDone }: TextOptionsProps) {
+export function DrawTextOptions({ label, onChange, onTextDone, fieldRef }: TextOptionsProps) {
   return (
     <>
       <textarea
+        ref={fieldRef}
         value={label.text}
         onChange={(event) => onChange({ text: event.target.value })}
         onBlur={onTextDone}

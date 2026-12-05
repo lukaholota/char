@@ -30,6 +30,7 @@ const MAX_CREATURE_SPELLS = 80;
 
 const requiredText = (max: number) => z.string().trim().min(1, "Заповніть поле").max(max, `До ${max} символів`);
 const optionalText = (max: number) => z.string().trim().max(max, `До ${max} символів`).default("");
+const sourceName = optionalText(120).refine((text) => !text.includes(","), "Без коми: назва стає фільтром каталогу");
 const optionalWholeNumber = z.string().trim().regex(/^[+-]?\d{0,2}$/u, "Ціле число").default("");
 const abilityScore = z.coerce.number("Ціле число").int("Ціле число");
 const optionalCatalogId = z.string().trim().regex(/^\d{0,9}$/u, "Оберіть зі списку").default("");
@@ -41,6 +42,7 @@ export const homebrewSpellSchema = z.object({
   ruleset: z.enum(HOMEBREW_EDITIONS, "Оберіть редакцію"),
   name: requiredText(120),
   engName: optionalText(120),
+  sourceName: sourceName,
   level: z.coerce.number().int().min(0, "Від 0").max(9, "До 9"),
   school: z.enum(SPELL_SCHOOLS, "Оберіть школу"),
   castingTime: requiredText(80),
@@ -57,6 +59,7 @@ export const homebrewCreatureSchema = z.object({
   ruleset: z.enum(HOMEBREW_EDITIONS, "Оберіть редакцію"),
   name: requiredText(120),
   engName: optionalText(120),
+  sourceName: sourceName,
   size: z.enum(CREATURE_SIZES, "Оберіть розмір"),
   type: requiredText(128),
   alignment: optionalText(64),
@@ -93,6 +96,7 @@ export const homebrewCreatureSchema = z.object({
 export const homebrewItemSchema = z.object({
   ruleset: z.enum(HOMEBREW_EDITIONS, "Оберіть редакцію"),
   name: requiredText(100),
+  sourceName: sourceName,
   itemType: z.enum(Object.values(MagicItemType), "Оберіть тип"),
   rarity: z.enum(Object.values(ItemRarity), "Оберіть рідкісність"),
   requiresAttunement: z.boolean(),

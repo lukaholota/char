@@ -38,6 +38,19 @@ export function TextField(props: FieldShell & { value: string; onChange: (value:
   );
 }
 
+export function SourceNameField(props: { value: string; onChange: (value: string) => void; sourceNames: readonly string[]; error?: string; className?: string }) {
+  return (
+    <>
+      <TextField name="sourceName" label="Джерело" value={props.value} onChange={props.onChange} maxLength={120} list="homebrew-source-names" placeholder="Підземелля Драккенхейму" error={props.error} hint="Кампанія чи книга, необовʼязково. За нею фільтрують каталог" className={props.className} />
+      <datalist id="homebrew-source-names">
+        {props.sourceNames.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+    </>
+  );
+}
+
 export function RichTextField(props: FieldShell & { value: string; onChange: (value: string) => void; isTall?: boolean; placeholder?: string; snippets?: ReadonlyArray<{ label: string; markdown: string }> }) {
   return (
     <FormField {...props}>

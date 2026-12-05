@@ -3110,9 +3110,11 @@ CREATE TABLE public.homebrew_entry (
     updated_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(3) without time zone,
     magic_item_id integer,
+    source_name character varying(120),
     CONSTRAINT homebrew_entry_kind_check CHECK (((kind)::text = ANY ((ARRAY['SPELL'::character varying, 'CREATURE'::character varying, 'ITEM'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.homebrew_entry ALTER COLUMN magic_item_id SET (pg_attver=9349695880);
+ALTER TABLE ONLY public.homebrew_entry ALTER COLUMN source_name SET (pg_attver=10098534280);
 
 
 --

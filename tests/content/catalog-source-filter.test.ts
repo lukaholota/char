@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   clearSourceParams,
   collectCatalogSources,
+  collectHomebrewSourceNames,
   countSourceFilters,
   matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
+  toggleHomebrewSourceParam,
   toggleSourceParam,
 } from "@/lib/catalog-source-filter";
 import { findSourceLabel } from "@/lib/refs/source-label";
@@ -54,6 +56,36 @@ describe("matchesSourceSelection", () => {
     expect(matchesSourceSelection("MM", onlyMm)).toBe(true);
     expect(matchesSourceSelection("PHB", onlyMm)).toBe(false);
     expect(matchesSourceSelection("HOMEBREW", onlyMm)).toBe(false);
+  });
+});
+
+describe("джерела хоумбрю", () => {
+  it("збирає назви, які вказали автори, без порожніх і повторів", () => {
+    expect(collectHomebrewSourceNames(["Драккенхейм", null, " ", "Аваернус", "Драккенхейм"])).toEqual(["Аваернус", "Драккенхейм"]);
+  });
+
+  it("вибране джерело лишає лише хоумбрю з нього, навіть поруч із вибраною книжкою", () => {
+    const selection = { sources: new Set(["MM"]), homebrew: true, homebrewSources: new Set(["Драккенхейм"]) };
+    expect(matchesSourceSelection("HOMEBREW", selection, "Драккенхейм")).toBe(true);
+    expect(matchesSourceSelection("HOMEBREW", selection, "Аваернус")).toBe(false);
+    expect(matchesSourceSelection("HOMEBREW", selection, null)).toBe(false);
+    expect(matchesSourceSelection("MM", selection)).toBe(true);
+  });
+
+  it("без вимкненого хоумбрю джерело нічого не відкриває", () => {
+    const selection = { sources: new Set<string>(), homebrew: false, homebrewSources: new Set(["Драккенхейм"]) };
+    expect(matchesSourceSelection("HOMEBREW", selection, "Драккенхейм")).toBe(false);
+  });
+
+  it("hbsrc читається, рахується, перемикається й зникає разом із hb", () => {
+    const params = new URLSearchParams("hb=1");
+    toggleHomebrewSourceParam(params, "Драккенхейм");
+    const selection = parseSourceSelection(params);
+    expect(Array.from(selection.homebrewSources ?? [])).toEqual(["Драккенхейм"]);
+    expect(countSourceFilters(selection)).toBe(2);
+
+    toggleHomebrewParam(params);
+    expect(params.toString()).toBe("");
   });
 });
 

@@ -14,20 +14,23 @@ type Point = { clientX: number; clientY: number };
 type ToShare = (point: Point) => TokenPosition | null;
 export type DrawingFill = "outline" | "solid" | "see-through";
 export type DrawingLook = { fill: DrawingFill; color: string; width: DrawingWidth };
+export type DrawnShape = Exclude<DrawingShape, "text">;
 
 const clampShare = (at: TokenPosition) => ({ x: Math.min(1, Math.max(0, at.x)), y: Math.min(1, Math.max(0, at.y)) });
 export const buildFillFields = (fill: DrawingFill) => ({ isFilled: fill !== "outline", fillOpacity: fill === "see-through" ? SEE_THROUGH_FILL : SOLID_FILL });
 export const findFill = ({ isFilled, fillOpacity }: DrawingStroke): DrawingFill => (!isFilled ? "outline" : fillOpacity < SOLID_FILL ? "see-through" : "solid");
 
-export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: number | null, frame: MapFrame | null) {
+export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: number | null, frame: MapFrame | null, dropsChosenText: () => boolean) {
   const store = useDrawingStore(view);
   const sceneId = view.viewedSceneId;
   const isGm = view.myRole === "GM";
   const [look, setLook] = useState<DrawingLook>({ fill: "outline", color: "#ef4444", width: "thin" });
-  const [shape, setShapeState] = useState<DrawingShape>("line");
+  const [shape, setShapeState] = useState<DrawnShape>("line");
   const [label, setLabel] = useState<DrawingLabel>({ text: "", font: "plain", effect: "outline" });
   const [textSize, setTextSize] = useState<number>(DRAWING_TEXT_SIZE.initial);
   const [isSnapOff, setIsSnapOff] = useState(false);
+  const [textSpot, setTextSpot] = useState<TokenPosition | null>(null);
+  const textFieldRef = useRef<HTMLTextAreaElement>(null);
   const [corners, setCorners] = useState<TokenPosition[]>([]);
   const cornersRef = useRef<TokenPosition[]>([]);
   const [line, setLine] = useState<DrawingStroke | null>(null);
@@ -35,7 +38,7 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
 
   /// Нове лягає поверх намальованого раніше, навіть якщо щось підняли кнопкою «Наперед».
   const draw = (stroke: DrawingStroke) => store.draw([{ ...stroke, sortOrder: Math.max(0, ...store.saved.map((drawing) => drawing.sortOrder)) }]);
-  const buildStroke = (points: TokenPosition[], strokeShape = shape): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(look.fill), color: look.color, width: look.width, points, label: null, rotation: 0, sortOrder: 0 });
+  const buildStroke = (points: TokenPosition[], strokeShape: DrawingShape = shape): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(look.fill), color: look.color, width: look.width, points, label: null, rotation: 0, sortOrder: 0 });
   const snap = (at: TokenPosition) => (frame && !isSnapOff ? snapToHalfCell(clampShare(at), frame) : clampShare(at));
   const isNear = (at: TokenPosition, point: TokenPosition | undefined) => Boolean(point && aspect && isPointNearStroke(at, [point], DRAWING_LIMITS.eraserReach, aspect));
   const drawIfValid = (stroke: DrawingStroke) => {
@@ -91,28 +94,37 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     cancel: () => showLine(null),
   });
   const polygonGesture = buildDragGesture(toShare, { start: () => {}, move: () => {}, end: (_from, at) => addCorner(snap(at)), cancel: () => {} });
-  /// Текст пишуть у панелі, а дотик ставить його на мапу.
-  const placeText = (at: TokenPosition) => {
-    if (!aspect || !label.text.trim()) return;
-    const stroke = parseDrawingStroke({ ...buildStroke(buildTextPoints(clampShare(at), textSize, aspect), "text"), label });
-    if (!stroke) return;
+  const buildText = (at: TokenPosition, text: string) => (aspect ? parseDrawingStroke({ ...buildStroke(buildTextPoints(at, textSize, aspect), "text"), label: { ...label, text } }) : null);
+  const placeText = (at: TokenPosition | null) => {
+    const stroke = at && label.text.trim() ? buildText(at, label.text) : null;
+    if (!stroke) return false;
     draw(stroke);
     setLabel({ ...label, text: "" });
+    setTextSpot(null);
+    return true;
   };
-  const textGesture = buildDragGesture(toShare, { start: () => {}, move: () => {}, end: (_from, at) => placeText(at), cancel: () => {} });
+  /// Дотик ставить уже написаний текст; без тексту — запамʼятовує місце й відкриває клавіатуру, а наступний дотик ставить написане там.
+  const tapText = (at: TokenPosition) => {
+    if (dropsChosenText() || placeText(textSpot ?? clampShare(at))) return;
+    setTextSpot(clampShare(at));
+    textFieldRef.current?.focus();
+  };
+  const textGesture = buildDragGesture(toShare, { start: () => {}, move: () => {}, end: (_from, at) => tapText(at), cancel: () => {} });
   const reset = () => {
     finishPolygon();
     showLine(null);
+    placeText(textSpot);
+    setTextSpot(null);
   };
 
-  const preview = line ?? (corners.length ? buildStroke(corners, "line") : null);
-  const drawGesture = shape === "line" ? penGesture : shape === "polygon" ? polygonGesture : shape === "text" ? textGesture : shapeGesture;
+  const preview = line ?? (corners.length ? buildStroke(corners, "line") : textSpot && buildText(textSpot, label.text.trim() || "Текст"));
+  const drawGesture = shape === "line" ? penGesture : shape === "polygon" ? polygonGesture : shapeGesture;
   const canDraw = sceneId !== null && aspect !== null && !view.isArchived;
   return {
     store,
     preview: preview && { ...preview, id: 0, userId: view.myUserId },
     shape,
-    setShape: (next: DrawingShape) => {
+    setShape: (next: DrawnShape) => {
       reset();
       setShapeState(next);
     },
@@ -132,6 +144,10 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     hasErasable: store.saved.some((drawing) => canEditDrawing(drawing, view.myUserId, isGm)),
     eraseAll: () => store.erase("all"),
     gesture: canDraw ? drawGesture : null,
+    textGesture: canDraw ? textGesture : null,
+    textFieldRef,
+    hasTextSpot: textSpot !== null,
+    placeTextAtSpot: () => placeText(textSpot),
   };
 }
 

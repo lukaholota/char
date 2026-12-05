@@ -8,12 +8,13 @@ import { HomebrewAddToPersButton } from "./HomebrewAddToPersButton";
 import { HomebrewEntryActions } from "./HomebrewEntryActions";
 import { HomebrewItemAddButton } from "./HomebrewItemAddButton";
 
-type EntryRef = Pick<HomebrewCatalogEntry, "entryId" | "kind" | "edition" | "authorName" | "canEdit">;
+type EntryRef = Pick<HomebrewCatalogEntry, "entryId" | "kind" | "edition" | "authorName" | "canEdit"> & { sourceName?: string | null };
 
 export function HomebrewByline({ entry }: { entry: EntryRef }) {
   return (
     <p className="text-sm text-slate-400">
-      Хоумбрю {describeEdition(entry.edition)} від <span className="font-semibold text-slate-200">{entry.authorName}</span>. Не офіційний
+      Хоумбрю {describeEdition(entry.edition)} від <span className="font-semibold text-slate-200">{entry.authorName}</span>
+      {entry.sourceName ? <> з «{entry.sourceName}»</> : null}. Не офіційний
       вміст — перш ніж брати за стіл, узгодьте з майстром.
     </p>
   );

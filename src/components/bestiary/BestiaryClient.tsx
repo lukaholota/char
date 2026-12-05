@@ -27,6 +27,7 @@ import {
   countSourceFilters,
   parseSourceSelection,
   toggleHomebrewParam,
+  toggleHomebrewSourceParam,
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
@@ -102,7 +103,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
     parseSelection
   );
 
-  const { index, communityCount, findCommunityEntry } = useIndexWithCommunityHomebrew(catalogIndex, ruleset, selection.source.homebrew, homebrewOnly?.sort ?? null);
+  const { index, communityCount, findCommunityEntry, homebrewSourceByCreatureId, homebrewSources } = useIndexWithCommunityHomebrew(catalogIndex, ruleset, selection.source.homebrew, homebrewOnly?.sort ?? null);
   const deepMatchKeys = useDeepSearchMatches(selection.q, ruleset);
   const wildshape = useWildshapePicking(ruleset);
   const ratings = useWildshapeRatings(ruleset, wildshape);
@@ -110,9 +111,9 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
   const filtered = useMemo(
     () =>
       index.filter(
-        (entry) => matchesCreatureSelection(entry, homebrewOnly ? includeHomebrewSource(selection) : selection, deepMatchKeys) && wildshape.matches(entry)
+        (entry) => matchesCreatureSelection(entry, homebrewOnly ? includeHomebrewSource(selection) : selection, deepMatchKeys, homebrewSourceByCreatureId.get(entry.creatureId)) && wildshape.matches(entry)
       ),
-    [index, selection, deepMatchKeys, wildshape, homebrewOnly]
+    [index, selection, deepMatchKeys, wildshape, homebrewOnly, homebrewSourceByCreatureId]
   );
 
   const shuffleSeed = useShuffleSeed();
@@ -204,7 +205,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
   const availableTypes = useMemo(() => collectCreatureTypes(index), [index]);
   const availableSizes = useMemo(() => collectCreatureSizes(index), [index]);
   const availableCRs = useMemo(() => collectCreatureCRs(index), [index]);
-  const availableSources = useMemo(() => ({ ...collectCatalogSources(index), hasHomebrew: !homebrewOnly }), [index, homebrewOnly]);
+  const availableSources = useMemo(() => ({ ...collectCatalogSources(index), hasHomebrew: !homebrewOnly, homebrewSources }), [index, homebrewOnly, homebrewSources]);
 
   const printCreatures = () => {
     if (printKeys.length === 0) return;
@@ -432,6 +433,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
           sourceSelection={selection.source}
           toggleSource={(source) => setParams((next) => toggleSourceParam(next, source))}
           toggleHomebrew={() => setParams((next) => toggleHomebrewParam(next))}
+          toggleHomebrewSource={(name) => setParams((next) => toggleHomebrewSourceParam(next, name))}
           selectedMoves={selection.moves}
           toggleMove={(move) => toggleParamValue("move", move)}
           clearFilters={clearFilters}

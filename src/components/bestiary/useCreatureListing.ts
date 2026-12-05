@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { buildCreatureIndexEntry, type CreatureIndexEntry } from "@/lib/bestiary-index";
 import { useCatalogHomebrew } from "@/hooks/useCommunityHomebrew";
 import { toHomebrewCatalogId, type HomebrewCatalogEntry, type HomebrewCreatureEntry } from "@/lib/logic/homebrew-view";
+import { collectHomebrewSourceNames } from "@/lib/catalog-source-filter";
 import { buildHomebrewEntryKey, type HomebrewSort } from "@/lib/logic/homebrew-catalog";
 import { Ruleset } from "@/lib/prisma-enums";
 import { fetchCreatureKeysMatchingText } from "@/lib/catalog-reads";
@@ -60,7 +61,9 @@ export function useIndexWithCommunityHomebrew(catalogIndex: CreatureIndexEntry[]
     (creature: CreatureIndexEntry | null) => communityHomebrew.find((entry): entry is HomebrewCreatureEntry => entry.kind === "CREATURE" && toHomebrewCatalogId(entry.entryId) === creature?.creatureId) ?? null,
     [communityHomebrew],
   );
-  return { index, communityCount: communityHomebrew.length, findCommunityEntry };
+  const homebrewSourceByCreatureId = useMemo(() => new Map(communityHomebrew.map((entry) => [toHomebrewCatalogId(entry.entryId), entry.sourceName])), [communityHomebrew]);
+  const homebrewSources = useMemo(() => collectHomebrewSourceNames(communityHomebrew.map((entry) => entry.sourceName)), [communityHomebrew]);
+  return { index, communityCount: communityHomebrew.length, findCommunityEntry, homebrewSourceByCreatureId, homebrewSources };
 }
 
 export function isCommunityCreature(creature: CreatureIndexEntry): boolean {

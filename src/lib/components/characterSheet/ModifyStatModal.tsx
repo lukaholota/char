@@ -449,60 +449,6 @@ export default function ModifyStatModal({
     }
   };
 
-  // Number input with +/- buttons
-  const NumberInput = ({
-    value,
-    onChange,
-    label,
-    preview,
-  }: {
-    value: number;
-    onChange: (v: number) => void;
-    label: string;
-    preview?: { base: number; final: number };
-  }) => (
-    <div className="space-y-2">
-      <div className="text-sm font-medium text-slate-200">{label}</div>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          className="h-9 w-9"
-          onClick={() => onChange(value - 1)}
-          disabled={isSubmitting}
-        >
-          <Minus className="w-4 h-4" />
-        </Button>
-        <Input
-          autoFocus={false}
-          type="number"
-          value={value}
-          onChange={(e) => onChange(parseInt(e.target.value) || 0)}
-          className="w-20 text-center h-9"
-          disabled={isSubmitting}
-        />
-        <Button
-          type="button"
-          size="icon"
-          variant="secondary"
-          className="h-9 w-9"
-          onClick={() => onChange(value + 1)}
-          disabled={isSubmitting}
-        >
-          <Plus className="w-4 h-4" />
-        </Button>
-      </div>
-      {preview && (
-        <div className="text-xs text-slate-400 flex gap-2">
-          <span>{bonusTranslations.baseValue}: <span className="text-slate-300">{preview.base}</span></span>
-          <span>→</span>
-          <span>{bonusTranslations.finalValue}: <span className="text-emerald-400 font-medium">{preview.final}</span></span>
-        </div>
-      )}
-    </div>
-  );
-
   if (!config) return null;
 
   const breakdowns = findBreakdowns(config.type === "passive" ? shownPers : pers, config);
@@ -512,6 +458,11 @@ export default function ModifyStatModal({
       <DialogContent 
         className="max-w-sm"
         onOpenAutoFocus={(e) => e.preventDefault()}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+          event.preventDefault();
+          void handleSave();
+        }}
       >
         <DialogHeader>
           <DialogTitle className="pr-8">{title}</DialogTitle>
@@ -540,6 +491,7 @@ export default function ModifyStatModal({
                   <TabsContent value="BONUS" className="pt-3">
                     <div className="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30">
                       <NumberInput
+                        isDisabled={isSubmitting}
                         value={localStatBonus}
                         onChange={setLocalStatBonus}
                         label={bonusTranslations.statBonus}
@@ -571,6 +523,7 @@ export default function ModifyStatModal({
               {/* Modifier Bonus */}
               <div className="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30">
                 <NumberInput
+                  isDisabled={isSubmitting}
                   value={localModifierBonus}
                   onChange={setLocalModifierBonus}
                   label={bonusTranslations.modifierBonus}
@@ -581,6 +534,7 @@ export default function ModifyStatModal({
               {/* Save Bonus & Proficiency */}
               <div className="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30 space-y-4">
                 <NumberInput
+                  isDisabled={isSubmitting}
                   value={localSaveBonus}
                   onChange={setLocalSaveBonus}
                   label={bonusTranslations.saveBonus}
@@ -625,6 +579,7 @@ export default function ModifyStatModal({
               </div>
 
               <NumberInput
+                isDisabled={isSubmitting}
                 value={localSkillBonus}
                 onChange={setLocalSkillBonus}
                 label={bonusTranslations.skillBonus}
@@ -635,6 +590,7 @@ export default function ModifyStatModal({
 
           {config.type === "passive" && previewValues?.simple && (
             <NumberInput
+              isDisabled={isSubmitting}
               value={localSimpleBonus}
               onChange={setLocalSimpleBonus}
               label={findPassiveSkillLabel(config.skill)}
@@ -675,6 +631,7 @@ export default function ModifyStatModal({
                     <TabsContent value="BONUS" className="pt-3">
                       <div className="bg-slate-800/20 p-3 rounded-lg border border-slate-700/30">
                         <NumberInput
+                          isDisabled={isSubmitting}
                           value={localSimpleBonus}
                           onChange={setLocalSimpleBonus}
                           label={bonusTranslations.fieldNames[config.field as keyof typeof bonusTranslations.fieldNames]}
@@ -704,6 +661,7 @@ export default function ModifyStatModal({
               </div>
             ) : (
               <NumberInput
+                isDisabled={isSubmitting}
                 value={localSimpleBonus}
                 onChange={setLocalSimpleBonus}
                 label={bonusTranslations.fieldNames[config.field as keyof typeof bonusTranslations.fieldNames]}
@@ -743,4 +701,64 @@ function findBreakdowns(pers: PersWithRelations, config: ModifyConfig): { title:
   if (config.field === "speed") return [{ title: "Швидкість зараз", parts: explainFinalSpeed(pers) }];
   if (config.field === "initiative") return [{ title: "Ініціатива зараз", parts: explainFinalInitiative(pers) }];
   return [];
+}
+
+function NumberInput({
+  value,
+  onChange,
+  label,
+  preview,
+  isDisabled,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  label: string;
+  preview?: { base: number; final: number };
+  isDisabled: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="text-sm font-medium text-slate-200">{label}</div>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          className="h-9 w-9"
+          aria-label={`Зменшити: ${label}`}
+          onClick={() => onChange(value - 1)}
+          disabled={isDisabled}
+        >
+          <Minus className="w-4 h-4" />
+        </Button>
+        <Input
+          autoFocus={false}
+          type="number"
+          value={value}
+          onChange={(e) => onChange(parseInt(e.target.value) || 0)}
+          aria-label={label}
+          className="w-20 text-center h-9"
+          disabled={isDisabled}
+        />
+        <Button
+          type="button"
+          size="icon"
+          variant="secondary"
+          className="h-9 w-9"
+          aria-label={`Збільшити: ${label}`}
+          onClick={() => onChange(value + 1)}
+          disabled={isDisabled}
+        >
+          <Plus className="w-4 h-4" />
+        </Button>
+      </div>
+      {preview && (
+        <div className="text-xs text-slate-400 flex gap-2">
+          <span>{bonusTranslations.baseValue}: <span className="text-slate-300">{preview.base}</span></span>
+          <span>→</span>
+          <span>{bonusTranslations.finalValue}: <span className="text-emerald-400 font-medium">{preview.final}</span></span>
+        </div>
+      )}
+    </div>
+  );
 }

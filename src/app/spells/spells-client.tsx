@@ -25,6 +25,8 @@ import {
   matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
+  toggleHomebrewSourceParam,
+  collectHomebrewSourceNames,
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
@@ -263,16 +265,22 @@ export function SpellsClient({
     return { kind: "CATALOG", ruleset, spellKey: link.spellKey, link };
   };
 
-  const handleAddSpell = async (spell: SpellListItem) => {
+  const toggleSpellForPers = async (spell: SpellListItem) => {
     if (!embedParams.persId) return;
+    const isAdding = !addedSpellIds.has(spell.spellId);
     setIsAddingSpell(true);
     try {
-      const res = await setSpellbookPresence(buildRowTarget(spell), embedParams.persId, true);
+      const res = await setSpellbookPresence(buildRowTarget(spell), embedParams.persId, isAdding);
       if (res.success) {
-        setAddedSpellIds((prev) => new Set(prev).add(spell.spellId));
-        if (ratings.canOffer) captureRpgbotEvent("rpgbot_catalog_spell_added", { rating_score: findBestSpellRating(findRatingMatches(spell))?.score, recommendations_on: ratings.canRate });
+        setAddedSpellIds((prev) => {
+          const next = new Set(prev);
+          if (isAdding) next.add(spell.spellId);
+          else next.delete(spell.spellId);
+          return next;
+        });
+        if (isAdding && ratings.canOffer) captureRpgbotEvent("rpgbot_catalog_spell_added", { rating_score: findBestSpellRating(findRatingMatches(spell))?.score, recommendations_on: ratings.canRate });
         window.parent.postMessage(
-          { type: "SPELL_TOGGLED", persId: embedParams.persId, spellId: res.spellId, spellLevel: spell.level, added: true },
+          { type: "SPELL_TOGGLED", persId: embedParams.persId, spellId: res.spellId, spellLevel: spell.level, added: isAdding },
           "*"
         );
       }
@@ -296,6 +304,7 @@ export function SpellsClient({
     () => [...catalogSpells, ...communityHomebrew.flatMap((entry) => (entry.kind === "SPELL" ? [entry.spell as SpellListItem] : []))],
     [catalogSpells, communityHomebrew],
   );
+  const homebrewSourceBySpellId = useMemo(() => new Map(communityHomebrew.map((entry) => [-entry.entryId, entry.sourceName])), [communityHomebrew]);
 
   const filtered = useMemo(() => {
     const q = selection.q.trim().toLowerCase();
@@ -337,7 +346,7 @@ export function SpellsClient({
         return false;
       }
 
-      if (!matchesSourceSelection(spell.source, homebrewOnly ? includeHomebrewSource(selection).source : selection.source)) {
+      if (!matchesSourceSelection(spell.source, homebrewOnly ? includeHomebrewSource(selection).source : selection.source, homebrewSourceBySpellId.get(spell.spellId))) {
         return false;
       }
 
@@ -374,7 +383,7 @@ export function SpellsClient({
 
       return true;
     });
-  }, [spells, selection, embedParams, homebrewOnly, areRatingsReady, findRatingMatches, ratingSelection]);
+  }, [spells, selection, embedParams, homebrewOnly, areRatingsReady, findRatingMatches, ratingSelection, homebrewSourceBySpellId]);
 
   const selectedSpell = useMemo(() => {
     if (selection.spell) {
@@ -425,9 +434,9 @@ export function SpellsClient({
       subclassesByClass,
       schools: Array.from(schools).sort((a, b) => a.localeCompare(b, "uk")),
       times: Array.from(times).sort((a, b) => a.localeCompare(b, "uk")),
-      sources: { ...collectCatalogSources(spells), hasHomebrew: !homebrewOnly },
+      sources: { ...collectCatalogSources(spells), hasHomebrew: !homebrewOnly, homebrewSources: collectHomebrewSourceNames(communityHomebrew.map((entry) => entry.sourceName)) },
     };
-  }, [spells, homebrewOnly]);
+  }, [spells, homebrewOnly, communityHomebrew]);
 
   const clearFilters = () => {
     setParams((next) => {
@@ -497,25 +506,7 @@ export function SpellsClient({
       topBanner={
         homebrewOnly ? homebrewOnly.header : !isEmbedMode && selection.source.homebrew ? (
           <HomebrewCatalogBanner kind="SPELL" edition={is2024 ? "2024" : "2014"} count={communityHomebrew.length} />
-        ) : isEmbedMode && (
-          <div className="mb-4 space-y-2">
-            <div className="flex items-center gap-2 rounded-xl border border-arcane-500/30 bg-arcane-500/10 p-2.5 text-sm text-arcane-200 backdrop-blur-xl">
-              <UserPlus className="h-4 w-4" />
-              <span>
-                Додавання заклинань для <strong>{embedParams.persName || `персонажа #${embedParams.persId}`}</strong>
-              </span>
-            </div>
-            {ratings.canOffer && (
-              <RpgbotRecommendationToggle
-                isOn={isRpgbotOn}
-                onChange={(enabled) => {
-                  setRpgbotOn(enabled);
-                  captureRpgbotEvent("rpgbot_spell_chip_toggled", { enabled });
-                }}
-              />
-            )}
-          </div>
-        )
+        ) : null
       }
       searchQuery={qInput}
       onSearchChange={setQInput}
@@ -683,13 +674,14 @@ export function SpellsClient({
                   {isEmbedMode && embedParams.persId && (
                     <button
                       type="button"
-                      onClick={() => handleAddSpell(spell)}
+                      onClick={() => toggleSpellForPers(spell)}
                       disabled={isAddingSpell}
                       className={cn(
                         "inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:text-arcane-300 hover:bg-white/5 md:h-9 md:w-9",
                         isAddingSpell && "opacity-50"
                       )}
-                      aria-label="Додати до персонажа"
+                      aria-label={addedSpellIds.has(spell.spellId) ? `Прибрати з персонажа: ${spell.name}` : `Додати персонажу: ${spell.name}`}
+                      aria-pressed={addedSpellIds.has(spell.spellId)}
                     >
                       {addedSpellIds.has(spell.spellId) ? <Check className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
                     </button>
@@ -764,9 +756,21 @@ export function SpellsClient({
           toggleDuration={(duration) => toggleSetValue("dur", duration)}
           toggleSource={(src) => setParams((next) => toggleSourceParam(next, src))}
           toggleHomebrew={() => setParams((next) => toggleHomebrewParam(next))}
+          toggleHomebrewSource={(name) => setParams((next) => toggleHomebrewSourceParam(next, name))}
           toggleConc={() => setParams((next) => setBoolParam(next, "conc", selection.conc === true ? null : true))}
           toggleRitual={() => setParams((next) => setBoolParam(next, "rit", selection.ritual === true ? null : true))}
           clearFilters={clearFilters}
+          recommendationToggle={
+            ratings.canOffer ? (
+              <RpgbotRecommendationToggle
+                isOn={isRpgbotOn}
+                onChange={(enabled) => {
+                  setRpgbotOn(enabled);
+                  captureRpgbotEvent("rpgbot_spell_chip_toggled", { enabled });
+                }}
+              />
+            ) : undefined
+          }
           ratingFilter={
             ratings.canRate
               ? { facets: listRatingFilterFacets(), selected: selection.ratings, toggle: (score) => toggleSetValue(RATING_FILTER_PARAM, score) }

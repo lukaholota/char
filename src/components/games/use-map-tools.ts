@@ -10,7 +10,7 @@ import type { MapRect } from "./MapOverlay";
 import type { MapGesture } from "./use-map-viewport";
 
 type Point = { clientX: number; clientY: number };
-export type MapTool = "ruler" | "area" | "draw" | "objects" | "walls" | "light" | "fog" | "floors" | "atmosphere" | "sounds" | "grid" | "view" | "summon";
+export type MapTool = "ruler" | "area" | "draw" | "text" | "objects" | "walls" | "light" | "fog" | "floors" | "atmosphere" | "sounds" | "grid" | "view" | "summon";
 type ToShare = (point: Point) => TokenPosition | null;
 
 const SETTINGS_ONLY_TOOLS: readonly MapTool[] = ["view", "sounds", "atmosphere"];

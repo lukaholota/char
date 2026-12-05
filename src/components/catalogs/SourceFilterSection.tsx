@@ -12,36 +12,47 @@ export function SourceFilterSection({
   selection,
   onToggleSource,
   onToggleHomebrew,
+  onToggleHomebrewSource,
 }: {
   is2024?: boolean;
   available: CatalogSources;
   selection: SourceSelection;
   onToggleSource: (source: string) => void;
   onToggleHomebrew: () => void;
+  onToggleHomebrewSource?: (name: string) => void;
 }) {
   if (!hasCatalogSources(available)) return null;
 
   return (
-    <FilterGroup title="Джерело">
-      {available.official.map((source) => (
-        <FilterChip
-          key={source}
-          is2024={is2024}
-          selected={selection.sources.has(source)}
-          onClick={() => onToggleSource(source)}
-          label={findSourceLabel(source)}
-          title={source}
-        />
-      ))}
-      {available.hasHomebrew ? (
-        <FilterChip
-          is2024={is2024}
-          selected={selection.homebrew}
-          onClick={onToggleHomebrew}
-          label="Показувати хоумбрю"
-          title="Хоумбрю приховано, поки цей перемикач вимкнений"
-        />
+    <>
+      <FilterGroup title="Джерело">
+        {available.official.map((source) => (
+          <FilterChip
+            key={source}
+            is2024={is2024}
+            selected={selection.sources.has(source)}
+            onClick={() => onToggleSource(source)}
+            label={findSourceLabel(source)}
+            title={source}
+          />
+        ))}
+        {available.hasHomebrew ? (
+          <FilterChip
+            is2024={is2024}
+            selected={selection.homebrew}
+            onClick={onToggleHomebrew}
+            label="Показувати хоумбрю"
+            title="Хоумбрю приховано, поки цей перемикач вимкнений"
+          />
+        ) : null}
+      </FilterGroup>
+      {onToggleHomebrewSource && available.homebrewSources?.length ? (
+        <FilterGroup title="Хоумбрю з джерела">
+          {available.homebrewSources.map((name) => (
+            <FilterChip key={name} is2024={is2024} selected={selection.homebrewSources?.has(name) ?? false} onClick={() => onToggleHomebrewSource(name)} label={name} />
+          ))}
+        </FilterGroup>
       ) : null}
-    </FilterGroup>
+    </>
   );
 }

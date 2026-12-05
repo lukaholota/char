@@ -6,13 +6,13 @@ import type { HomebrewCreatureFormValues } from "@/lib/logic/homebrew-form-value
 import type { CreatureSpellChoice } from "@/rules/creature-spellcasting";
 import { CreatureSpellcastingFields } from "./CreatureSpellcastingFields";
 import { CreatureStatblockFields } from "./CreatureStatblockFields";
-import { RULESET_OPTIONS, SelectField, SubmitBar, TextField } from "./HomebrewFormFields";
+import { RULESET_OPTIONS, SelectField, SourceNameField, SubmitBar, TextField } from "./HomebrewFormFields";
 import { useHomebrewSubmit } from "./useHomebrewSubmit";
 import { appendHomebrewImage, buildInitialHomebrewImage, HomebrewImageField, type HomebrewImage } from "./HomebrewImageField";
 
-type Props = { entryId?: number; initialValues: HomebrewCreatureFormValues; initialImageUrl: string | null };
+type Props = { entryId?: number; initialValues: HomebrewCreatureFormValues; initialImageUrl: string | null; sourceNames: readonly string[] };
 
-export function HomebrewCreatureForm({ entryId, initialValues, initialImageUrl }: Props) {
+export function HomebrewCreatureForm({ entryId, initialValues, initialImageUrl, sourceNames }: Props) {
   const [values, setValues] = useState(initialValues);
   const [image, setImage] = useState(() => buildInitialHomebrewImage(initialImageUrl));
   const { errors, isSaving, submit, markEdited } = useHomebrewSubmit({ kind: "CREATURE", ruleset: values.ruleset, entryId });
@@ -51,6 +51,7 @@ export function HomebrewCreatureForm({ entryId, initialValues, initialImageUrl }
       <CreatureStatblockFields values={values} errors={errors} set={set}>
         <TextField name="engName" label="Назва англійською" value={values.engName} onChange={set("engName")} maxLength={120} hint="Необовʼязково" />
         <SelectField name="ruleset" label="Редакція" value={values.ruleset} onChange={set("ruleset")} options={RULESET_OPTIONS} />
+        <SourceNameField value={values.sourceName} onChange={set("sourceName")} sourceNames={sourceNames} error={errors.sourceName} />
       </CreatureStatblockFields>
 
       <CreatureSpellcastingFields values={values} errors={errors} onTextChange={set} onSpellsChange={setSpells} />

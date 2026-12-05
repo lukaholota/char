@@ -10,6 +10,7 @@ export type HomebrewEntrySummary = {
   kind: HomebrewKind;
   edition: HomebrewEdition;
   name: string;
+  sourceName: string | null;
   authorName: string;
   score: number;
   myVote: VoteValue;

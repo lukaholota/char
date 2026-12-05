@@ -1362,8 +1362,7 @@ describe("інструменти мапи на весь екран", () => {
 
   it("текст пишуть у панелі й ставлять дотиком на мапу", async () => {
     const { dialog, viewport, board } = openFullscreen(buildView({ grid }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Текст" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Текст" }));
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Текст для мапи" }), { target: { value: "Тут дракон" } });
     fireEvent.click(within(dialog).getByRole("radio", { name: "Вʼязь" }));
     swipe(viewport, [[100, 50]]);
@@ -1372,6 +1371,44 @@ describe("інструменти мапи на весь екран", () => {
     expect(board.querySelector("text")?.textContent).toBe("Тут дракон");
     expect((within(dialog).getByRole("textbox", { name: "Текст для мапи" }) as HTMLTextAreaElement).value).toBe("");
     await act(async () => {});
+  });
+
+  it("дотик без тексту запамʼятовує місце, а наступний ставить написане туди", async () => {
+    const { dialog, viewport, board } = openFullscreen(buildView({ grid }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Текст" }));
+    const words = within(dialog).getByRole("textbox", { name: "Текст для мапи" });
+    swipe(viewport, [[100, 50]]);
+    expect(mocks.saveSceneDrawingsAction).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(words);
+    fireEvent.change(words, { target: { value: "Брама" } });
+    expect(board.querySelector("text")?.textContent).toBe("Брама");
+
+    swipe(viewport, [[300, 150]]);
+    const [[placed]] = mocks.saveSceneDrawingsAction.mock.lastCall!.slice(2);
+    expect(placed).toMatchObject({ shape: "text", label: { text: "Брама" } });
+    expect(placed.points[0]).toEqual({ x: 0.25, y: 0.25 });
+    expect((words as HTMLTextAreaElement).value).toBe("");
+    await act(async () => {});
+  });
+
+  it("в інструменті «Текст» свій напис тягнуть і відкривають дотиком, а дотик повз нього знімає вибір", async () => {
+    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
+    const { dialog, viewport, board } = openFullscreen(buildView({ grid, drawings: [sign] }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Текст" }));
+    const text = within(board).getByRole("button", { name: "Текст «Брама»" });
+    fireEvent.pointerDown(text, { button: 0, clientX: 180, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 220, clientY: 120, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientX: 220, clientY: 120, pointerId: 1 });
+    const [[moved]] = mocks.changeSceneDrawingsAction.mock.lastCall!.slice(2);
+    expect(moved.id).toBe(9);
+    expect(moved.stroke.points[0].x).toBeCloseTo(0.5, 5);
+    expect(moved.stroke.points[0].y).toBeCloseTo(0.5, 5);
+    expect(within(dialog).getByRole("button", { name: "Поворот: більше" })).toBeTruthy();
+    await act(async () => {});
+
+    swipe(viewport, [[40, 180]]);
+    expect(mocks.saveSceneDrawingsAction).not.toHaveBeenCalled();
+    expect(within(dialog).queryByRole("button", { name: "Поворот: більше" })).toBeNull();
   });
 
   it("гравець торкається своєї лінії, змінює її в панелі й видаляє клавішею; чужа не вибирається", async () => {

@@ -228,6 +228,13 @@ describe("головна сторінка листа у звіриній фор�
 });
 
 describe("діалог хітів листа", () => {
+  it("відкриття не ставить курсор у поле, щоб на телефоні не вискакувала клавіатура", () => {
+    render(<MainStatsSlide pers={buildDruid()} />);
+    fireEvent.click(screen.getByText("Здоровʼя").closest("button")!);
+    screen.getByRole("dialog");
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
+  });
+
   it("поточні й тимчасові задаються числом, шкода йде поверх них — і все одним Enter", async () => {
     render(<MainStatsSlide pers={buildDruid()} />);
     fireEvent.click(screen.getByText("Здоровʼя").closest("button")!);
@@ -285,6 +292,7 @@ describe("падіння форми на екрані", () => {
 
     const view = buildView(buildDruid());
     render(<BeastHitPointsDialog view={view} open onOpenChange={vi.fn()} />);
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
 
     fireEvent.change(screen.getByPlaceholderText("Скільки"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: /Шкода/ }));

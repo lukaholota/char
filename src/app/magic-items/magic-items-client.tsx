@@ -33,6 +33,7 @@ import {
   matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
+  toggleHomebrewSourceParam,
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
@@ -171,7 +172,7 @@ export function MagicItemsClient({
     initialSearchParams
   );
 
-  const { allItems, communityCount, findHomebrewEntry } = useMagicItemsWithHomebrew(catalogItems, is2024 ? "RULES_2024" : "RULES_2014", selection.source.homebrew, homebrewOnly?.sort ?? null);
+  const { allItems, communityCount, findHomebrewEntry, homebrewSourceByItemId, homebrewSources } = useMagicItemsWithHomebrew(catalogItems, is2024 ? "RULES_2024" : "RULES_2014", selection.source.homebrew, homebrewOnly?.sort ?? null);
   const items: MagicItemListItem[] = allItems;
   const sourceSelection = useMemo(() => (homebrewOnly ? includeHomebrewSource(selection).source : selection.source), [homebrewOnly, selection]);
 
@@ -200,13 +201,13 @@ export function MagicItemsClient({
         if (!hasAll) return false;
       }
 
-      if (!matchesSourceSelection(item.source, sourceSelection)) {
+      if (!matchesSourceSelection(item.source, sourceSelection, homebrewSourceByItemId.get(item.magicItemId))) {
         return false;
       }
 
       return true;
     });
-  }, [items, selection, sourceSelection]);
+  }, [items, selection, sourceSelection, homebrewSourceByItemId]);
 
   const selectedItem = useMemo(() => {
     if (selection.item) {
@@ -258,9 +259,9 @@ export function MagicItemsClient({
       }),
       types: Array.from(types).sort((a, b) => typeLabel(a).localeCompare(typeLabel(b), "uk")),
       traits: collectMagicItemTraits(items),
-      sources: { ...collectCatalogSources(items), hasHomebrew: !homebrewOnly },
+      sources: { ...collectCatalogSources(items), hasHomebrew: !homebrewOnly, homebrewSources },
     };
-  }, [items, homebrewOnly]);
+  }, [items, homebrewOnly, homebrewSources]);
 
   const clearFilters = () => {
     setParams((next) => {
@@ -593,6 +594,7 @@ export function MagicItemsClient({
           toggleTrait={(trait) => toggleSetValue("trait", trait)}
           toggleSource={(src) => setParams((next) => toggleSourceParam(next, src))}
           toggleHomebrew={() => setParams((next) => toggleHomebrewParam(next))}
+          toggleHomebrewSource={(name) => setParams((next) => toggleHomebrewSourceParam(next, name))}
           setAttunement={(v) => setParams((next) => setBoolParam(next, "attn", v))}
           clearFilters={clearFilters}
         />

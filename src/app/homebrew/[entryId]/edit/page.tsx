@@ -8,6 +8,7 @@ import { readCreatureFormValues, readItemFormValues, readSpellFormValues } from 
 import { loadHomebrewEditValues } from "@/lib/actions/homebrew-actions";
 import { parseHomebrewEntryId } from "@/lib/logic/homebrew-catalog";
 import { listHomebrewItemBases } from "@/server/db/homebrew-item-bases";
+import { listHomebrewSourceNames } from "@/server/db/homebrew-source-names";
 
 export const metadata: Metadata = { title: "Редагування хоумбрю — ДнД українською", robots: { index: false } };
 
@@ -16,17 +17,17 @@ export default async function EditHomebrewPage({ params }: { params: Promise<{ e
   if (!entryId) notFound();
   const basesPromise = listHomebrewItemBases();
   basesPromise.catch(() => undefined);
-  const edit = await loadHomebrewEditValues(entryId);
+  const [edit, sourceNames] = await Promise.all([loadHomebrewEditValues(entryId), listHomebrewSourceNames()]);
   if (!edit) notFound();
 
   return (
     <HomebrewPageShell title={`Редагування: ${String(edit.values.name)}`} backHref={`/homebrew/${edit.entryId}`} backLabel="Назад">
       {edit.kind === "SPELL" ? (
-        <HomebrewSpellForm entryId={edit.entryId} initialValues={readSpellFormValues(edit.values)} />
+        <HomebrewSpellForm entryId={edit.entryId} initialValues={readSpellFormValues(edit.values)} sourceNames={sourceNames} />
       ) : edit.kind === "ITEM" ? (
-        <HomebrewItemForm entryId={edit.entryId} initialValues={readItemFormValues(edit.values)} initialImageUrl={edit.imageUrl} bases={await basesPromise} />
+        <HomebrewItemForm entryId={edit.entryId} initialValues={readItemFormValues(edit.values)} initialImageUrl={edit.imageUrl} bases={await basesPromise} sourceNames={sourceNames} />
       ) : (
-        <HomebrewCreatureForm entryId={edit.entryId} initialValues={readCreatureFormValues(edit.values)} initialImageUrl={edit.imageUrl} />
+        <HomebrewCreatureForm entryId={edit.entryId} initialValues={readCreatureFormValues(edit.values)} initialImageUrl={edit.imageUrl} sourceNames={sourceNames} />
       )}
     </HomebrewPageShell>
   );

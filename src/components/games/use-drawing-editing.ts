@@ -17,6 +17,7 @@ type Options = {
   toShare: (point: { clientX: number; clientY: number }) => TokenPosition | null;
   isActive: boolean;
   isEditingAll: boolean;
+  isEditingText: boolean;
   group: MapGroup;
   onChoose: () => void;
 };
@@ -25,8 +26,8 @@ const DRAWING_KEY = "drawing-";
 export const findDrawingKey = (id: number) => `${DRAWING_KEY}${id}`;
 export const isDrawingKey = (key: string) => key.startsWith(DRAWING_KEY);
 
-/// Намальоване й текст вибирають, тягнуть, повертають і складають шарами, як обʼєкти. Гравцю доступне лише своє й без інструмента.
-export function useDrawingEditing({ view, store, aspect, toShare, isActive, isEditingAll, group, onChoose }: Options) {
+/// Намальоване й текст вибирають, тягнуть, повертають і складають шарами, як обʼєкти. Гравцю доступне лише своє — без інструмента або текст в інструменті «Текст».
+export function useDrawingEditing({ view, store, aspect, toShare, isActive, isEditingAll, isEditingText, group, onChoose }: Options) {
   const [chosenId, setChosenId] = useState<number | null>(null);
   if (chosenId !== null && !isActive) setChosenId(null);
   const dragStart = useRef<TokenPosition | null>(null);
@@ -100,9 +101,14 @@ export function useDrawingEditing({ view, store, aspect, toShare, isActive, isEd
 
   return {
     shown: ghost ? store.saved.map(showDragged) : store.saved,
-    interactive: isEditingAll ? editable.map(showDragged) : chosen ? [showDragged(chosen)] : [],
+    interactive: isEditingAll ? editable.map(showDragged) : isEditingText ? editable.filter((drawing) => drawing.label).map(showDragged) : chosen ? [showDragged(chosen)] : [],
     chosen: chosen && showDragged(chosen),
     choose,
+    dropChoice: () => {
+      if (!chosen) return false;
+      choose(null);
+      return true;
+    },
     chooseAt,
     bindDrawing,
     transform: chosen && { scale: findDrawingSize(chosen, aspect ?? 1), rotation: chosen.rotation },

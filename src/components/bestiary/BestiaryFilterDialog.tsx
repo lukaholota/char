@@ -29,6 +29,7 @@ type Props = {
   sourceSelection: SourceSelection;
   toggleSource: (source: string) => void;
   toggleHomebrew: () => void;
+  toggleHomebrewSource: (name: string) => void;
   selectedMoves: Set<string>;
   toggleMove: (move: CreatureMove) => void;
   clearFilters: () => void;
@@ -54,6 +55,7 @@ export function BestiaryFilterDialog({
   sourceSelection,
   toggleSource,
   toggleHomebrew,
+  toggleHomebrewSource,
   selectedMoves,
   toggleMove,
   clearFilters,
@@ -173,6 +175,7 @@ export function BestiaryFilterDialog({
             selection={sourceSelection}
             onToggleSource={toggleSource}
             onToggleHomebrew={toggleHomebrew}
+            onToggleHomebrewSource={toggleHomebrewSource}
           />
         </div>
 

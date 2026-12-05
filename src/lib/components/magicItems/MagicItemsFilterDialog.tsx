@@ -35,6 +35,7 @@ type Props = {
   toggleTrait: (trait: MagicItemTrait) => void;
   toggleSource: (source: string) => void;
   toggleHomebrew: () => void;
+  toggleHomebrewSource: (name: string) => void;
   setAttunement: (value: boolean | null) => void;
   clearFilters: () => void;
 };
@@ -57,6 +58,7 @@ export function MagicItemsFilterDialog({
   toggleTrait,
   toggleSource,
   toggleHomebrew,
+  toggleHomebrewSource,
   setAttunement,
   clearFilters,
 }: Props) {
@@ -187,6 +189,7 @@ export function MagicItemsFilterDialog({
                   selection={sourceSelection}
                   onToggleSource={toggleSource}
                   onToggleHomebrew={toggleHomebrew}
+                  onToggleHomebrewSource={toggleHomebrewSource}
                 />
               </div>
             )}

@@ -731,7 +731,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
       />
 
       <Dialog open={hpOpen} onOpenChange={setHpOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="text-lg">Хіт Поїнти</DialogTitle>
           </DialogHeader>

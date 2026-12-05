@@ -1,10 +1,10 @@
 "use client";
 
 import { memo, useId, useRef } from "react";
-import { Circle, Pentagon, PencilLine, Square, Type, type LucideIcon } from "lucide-react";
+import { Circle, Pentagon, PencilLine, Square, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DRAWING_SHAPES, DRAWING_TEXT_SIZE, DRAWING_WIDTHS, findDrawingCentre, findDrawingHex, findShapeOutline, type DrawingShape, type DrawingStroke, type DrawingWidth, type SceneDrawingView } from "@/rules/game-drawings";
+import { DRAWING_TEXT_SIZE, DRAWING_WIDTHS, findDrawingCentre, findDrawingHex, findShapeOutline, type DrawingShape, type DrawingStroke, type DrawingWidth, type SceneDrawingView } from "@/rules/game-drawings";
 import { MAP_VIEW_WIDTH, toViewPoint } from "@/rules/game-grid";
 import { buildStrokePath } from "@/rules/map-strokes";
 import { ColorSpectrumPicker, tileLook } from "./ColorSpectrumPicker";
@@ -12,15 +12,15 @@ import { DrawingTextShape, DrawTextOptions, TextEffectFilters, type TextFilterId
 import { MapSvg } from "./MapOverlay";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, Segmented, SwitchRow, ToolPanel } from "./MapToolbar";
-import type { DrawingFill, DrawingLook, MapDrawings } from "./use-map-drawings";
+import type { DrawingFill, DrawingLook, DrawnShape, MapDrawings } from "./use-map-drawings";
 
-const SHAPE_LOOKS: Record<DrawingShape, { label: string; icon: LucideIcon; hint: string }> = {
+const SHAPE_LOOKS: Record<DrawnShape, { label: string; icon: LucideIcon; hint: string }> = {
   line: { label: "Лінія", icon: PencilLine, hint: "Ведіть пальцем по мапі — лінію побачать усі в кампанії." },
   rect: { label: "Прямокутник", icon: Square, hint: "Протягніть від одного кута до протилежного." },
   circle: { label: "Коло", icon: Circle, hint: "Протягніть від центру до краю кола." },
   polygon: { label: "Багатокутник", icon: Pentagon, hint: "Ставте вершини по черзі. Перша вершина або «Готово» замикає фігуру." },
-  text: { label: "Текст", icon: Type, hint: "Напишіть текст і торкніться мапи, де він має стояти." },
 };
+const DRAWN_SHAPES = Object.keys(SHAPE_LOOKS) as DrawnShape[];
 const FILL_OPTIONS: Array<{ value: DrawingFill; label: string }> = [{ value: "outline", label: "Контур" }, { value: "solid", label: "Заливка" }, { value: "see-through", label: "Напівпрозора" }];
 
 const WIDTH_LOOKS: Record<DrawingWidth, { label: string; dot: string }> = {
@@ -133,8 +133,8 @@ export function DrawPanel({ drawings, isGm, history, onClose }: { drawings: MapD
           <Button type="button" variant="outline" onClick={drawings.dropPolygon} className="h-11">Скасувати</Button>
         </div>
       ) : null}
-      <div role="radiogroup" aria-label="Фігура" className="grid grid-cols-5 gap-1">
-        {DRAWING_SHAPES.map((shape) => {
+      <div role="radiogroup" aria-label="Фігура" className="grid grid-cols-4 gap-1">
+        {DRAWN_SHAPES.map((shape) => {
           const { label, icon: Icon } = SHAPE_LOOKS[shape];
           return (
             <button key={shape} type="button" role="radio" aria-checked={drawings.shape === shape} aria-label={label} title={label} onClick={() => drawings.setShape(shape)} className={tileLook(drawings.shape === shape)}>
@@ -143,12 +143,6 @@ export function DrawPanel({ drawings, isGm, history, onClose }: { drawings: MapD
           );
         })}
       </div>
-      {drawings.shape === "text" ? (
-        <>
-          <DrawTextOptions label={drawings.label} onChange={drawings.changeLabel} />
-          <DrawingSizeSlider size={drawings.textSize} min={DRAWING_TEXT_SIZE.min} max={DRAWING_TEXT_SIZE.max} step={DRAWING_TEXT_SIZE.step} onPreview={drawings.setTextSize} />
-        </>
-      ) : null}
       <DrawingLookOptions shape={drawings.shape} look={drawings.look} onChange={drawings.changeLook} />
       {isFigure(drawings.shape) && drawings.hasGrid ? <SwitchRow label="Без привʼязки до сітки" isChecked={drawings.isSnapOff} onChange={drawings.setIsSnapOff} /> : null}
       <p className="text-sm leading-snug text-slate-400">{`${SHAPE_LOOKS[drawings.shape].hint} Щоб змінити чи видалити намальоване, закрийте малювання й торкніться ${isGm ? "його" : "свого малюнка"}.`}</p>
@@ -156,6 +150,19 @@ export function DrawPanel({ drawings, isGm, history, onClose }: { drawings: MapD
         <HistoryButtons history={history} />
         <Button type="button" variant="ghost" onClick={drawings.eraseAll} disabled={!drawings.hasErasable} className="h-11 px-2 text-slate-400">{isGm ? "Стерти все" : "Стерти мої"}</Button>
       </div>
+    </ToolPanel>
+  );
+}
+
+export function TextPanel({ drawings, isGm, history, onClose }: { drawings: MapDrawings; isGm: boolean; history: MapHistory; onClose: () => void }) {
+  const canPlace = drawings.hasTextSpot && drawings.label.text.trim() !== "";
+  return (
+    <ToolPanel title="Текст" onClose={onClose} aside={<HistoryButtons history={history} />}>
+      <DrawTextOptions label={drawings.label} onChange={drawings.changeLabel} fieldRef={drawings.textFieldRef} />
+      {canPlace ? <Button type="button" onClick={drawings.placeTextAtSpot} className="h-11 w-full">Поставити</Button> : null}
+      <DrawingSizeSlider size={drawings.textSize} min={DRAWING_TEXT_SIZE.min} max={DRAWING_TEXT_SIZE.max} step={DRAWING_TEXT_SIZE.step} onPreview={drawings.setTextSize} />
+      <DrawingLookOptions shape="text" look={drawings.look} onChange={drawings.changeLook} />
+      <p className="text-sm leading-snug text-slate-400">{`Торкніться мапи, де має стояти текст, і пишіть. ${isGm ? "Будь-який" : "Свій"} текст на мапі тягніть пальцем, а дотиком відкривайте, щоб змінити чи видалити.`}</p>
     </ToolPanel>
   );
 }

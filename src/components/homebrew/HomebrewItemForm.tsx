@@ -5,7 +5,7 @@ import { saveHomebrewItem } from "@/lib/actions/homebrew-actions";
 import type { HomebrewEdition } from "@/lib/logic/homebrew-input";
 import type { HomebrewItemFormValues } from "@/lib/logic/homebrew-form-values";
 import { itemRarityTranslations, magicItemTypeTranslations } from "@/lib/refs/translation";
-import { RichTextField, RULESET_OPTIONS, SelectField, SubmitBar, TextField, ToggleChip } from "./HomebrewFormFields";
+import { RichTextField, RULESET_OPTIONS, SelectField, SourceNameField, SubmitBar, TextField, ToggleChip } from "./HomebrewFormFields";
 import { useHomebrewSubmit } from "./useHomebrewSubmit";
 import { CreatureActionsCheck, ITEM_ACTION_TEMPLATES } from "./CreatureActionsCheck";
 import { HomebrewArmorFields, HomebrewWeaponFields } from "./HomebrewGearFields";
@@ -15,9 +15,9 @@ import { appendHomebrewImage, buildInitialHomebrewImage, HomebrewImageField, typ
 const TYPE_OPTIONS = Object.entries(magicItemTypeTranslations).map(([value, label]) => ({ value, label }));
 const RARITY_OPTIONS = Object.entries(itemRarityTranslations).map(([value, label]) => ({ value, label }));
 
-type Props = { entryId?: number; initialValues: HomebrewItemFormValues; initialImageUrl: string | null; bases: HomebrewItemBases };
+type Props = { entryId?: number; initialValues: HomebrewItemFormValues; initialImageUrl: string | null; bases: HomebrewItemBases; sourceNames: readonly string[] };
 
-export function HomebrewItemForm({ entryId, initialValues, initialImageUrl, bases }: Props) {
+export function HomebrewItemForm({ entryId, initialValues, initialImageUrl, bases, sourceNames }: Props) {
   const [values, setValues] = useState(initialValues);
   const [image, setImage] = useState(() => buildInitialHomebrewImage(initialImageUrl));
   const { errors, isSaving, submit, markEdited } = useHomebrewSubmit({ kind: "ITEM", ruleset: values.ruleset, entryId });
@@ -50,6 +50,7 @@ export function HomebrewItemForm({ entryId, initialValues, initialImageUrl, base
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField name="name" label="Назва" value={values.name} onChange={set("name")} maxLength={100} error={errors.name} className="sm:col-span-2" />
+        <SourceNameField value={values.sourceName} onChange={set("sourceName")} sourceNames={sourceNames} error={errors.sourceName} className="sm:col-span-2" />
         <SelectField name="ruleset" label="Редакція" value={values.ruleset} onChange={(value) => set("ruleset")(value as HomebrewEdition)} options={RULESET_OPTIONS} />
         <SelectField name="itemType" label="Тип" value={values.itemType} onChange={(value) => set("itemType")(value as HomebrewItemFormValues["itemType"])} options={TYPE_OPTIONS} error={errors.itemType} />
         {values.isMundane ? null : <SelectField name="rarity" label="Рідкісність" value={values.rarity} onChange={(value) => set("rarity")(value as HomebrewItemFormValues["rarity"])} options={RARITY_OPTIONS} error={errors.rarity} />}

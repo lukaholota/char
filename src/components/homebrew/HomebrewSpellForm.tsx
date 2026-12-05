@@ -4,13 +4,13 @@ import { useState } from "react";
 import { saveHomebrewSpell } from "@/lib/actions/homebrew-actions";
 import { SPELL_SCHOOLS, listEditionClasses, type HomebrewEdition } from "@/lib/logic/homebrew-input";
 import type { HomebrewSpellFormValues } from "@/lib/logic/homebrew-form-values";
-import { RichTextField, RULESET_OPTIONS, SelectField, SubmitBar, TextField, ToggleChip } from "./HomebrewFormFields";
+import { RichTextField, RULESET_OPTIONS, SelectField, SourceNameField, SubmitBar, TextField, ToggleChip } from "./HomebrewFormFields";
 import { useHomebrewSubmit } from "./useHomebrewSubmit";
 
 const LEVEL_OPTIONS = Array.from({ length: 10 }, (_, level) => ({ value: String(level), label: level === 0 ? "Замовляння" : `${level} рівень` }));
 const SCHOOL_OPTIONS = SPELL_SCHOOLS.map((school) => ({ value: school, label: school }));
 
-export function HomebrewSpellForm({ entryId, initialValues }: { entryId?: number; initialValues: HomebrewSpellFormValues }) {
+export function HomebrewSpellForm({ entryId, initialValues, sourceNames }: { entryId?: number; initialValues: HomebrewSpellFormValues; sourceNames: readonly string[] }) {
   const [values, setValues] = useState(initialValues);
   const { errors, isSaving, submit, markEdited } = useHomebrewSubmit({ kind: "SPELL", ruleset: values.ruleset, entryId });
   const set = <K extends keyof HomebrewSpellFormValues>(key: K) => (value: HomebrewSpellFormValues[K]) => {
@@ -31,6 +31,7 @@ export function HomebrewSpellForm({ entryId, initialValues }: { entryId?: number
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField name="name" label="Назва" value={values.name} onChange={set("name")} maxLength={120} error={errors.name} />
         <TextField name="engName" label="Назва англійською" value={values.engName} onChange={set("engName")} maxLength={120} error={errors.engName} hint="Необовʼязково" />
+        <SourceNameField value={values.sourceName} onChange={set("sourceName")} sourceNames={sourceNames} error={errors.sourceName} className="sm:col-span-2" />
         <SelectField name="ruleset" label="Редакція" value={values.ruleset} onChange={(value) => setValues((current) => ({ ...current, ruleset: value as HomebrewEdition, classes: [] }))} options={RULESET_OPTIONS} />
         <SelectField name="level" label="Рівень" value={values.level} onChange={set("level")} options={LEVEL_OPTIONS} error={errors.level} />
         <SelectField name="school" label="Школа" value={values.school} onChange={(value) => set("school")(value as HomebrewSpellFormValues["school"])} options={SCHOOL_OPTIONS} error={errors.school} />

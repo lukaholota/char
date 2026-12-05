@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCreatureStatBlock, parseHomebrewCreatureInput, parseHomebrewSpellInput, readCreatureInputFromStatBlock } from "./homebrew-input";
+import { buildCreatureStatBlock, parseHomebrewCreatureInput, parseHomebrewItemInput, parseHomebrewSpellInput, readCreatureInputFromStatBlock } from "./homebrew-input";
 
 const spell = {
   ruleset: "RULES_2014",
@@ -35,6 +35,16 @@ const creature = {
 describe("введення хоумбрю", () => {
   it("заклинання: рівень із рядка, класи лише своєї редакції", () => {
     expect(parseHomebrewSpellInput(spell)).toMatchObject({ data: { level: 2, classes: ["WIZARD_2014"] } });
+  });
+
+  it("джерело — необовʼязкова назва кампанії чи книги для всіх видів", () => {
+    const item = { ruleset: "ANY", name: "Камінь", itemType: "WONDROUS_ITEM", rarity: "RARE", requiresAttunement: false, description: "Світиться." };
+    expect(parseHomebrewSpellInput({ ...spell, sourceName: "  Підземелля Драккенхейму " })).toMatchObject({ data: { sourceName: "Підземелля Драккенхейму" } });
+    expect(parseHomebrewCreatureInput({ ...creature, sourceName: "Драккенхейм" })).toMatchObject({ data: { sourceName: "Драккенхейм" } });
+    expect(parseHomebrewItemInput({ ...item, sourceName: "Драккенхейм" })).toMatchObject({ data: { sourceName: "Драккенхейм" } });
+    expect(parseHomebrewSpellInput(spell)).toMatchObject({ data: { sourceName: "" } });
+    expect(parseHomebrewSpellInput({ ...spell, sourceName: "я".repeat(121) })).toEqual({ errors: { sourceName: "До 120 символів" } });
+    expect(parseHomebrewSpellInput({ ...spell, sourceName: "Том 1, глава 2" })).toMatchObject({ errors: { sourceName: expect.stringContaining("коми") } });
   });
 
   it("порожні обовʼязкові поля й чужа школа повертають помилки по полях українською", () => {

@@ -132,7 +132,8 @@ function findNameMatchTier(entry: CreatureIndexEntry, needle: string): number {
 export function matchesCreatureSelection(
   entry: CreatureIndexEntry,
   selection: CreatureSelection,
-  deepMatchKeys: ReadonlySet<string> | null
+  deepMatchKeys: ReadonlySet<string> | null,
+  homebrewSource?: string | null
 ): boolean {
   const q = selection.q.trim().toLowerCase();
   if (q && !buildIndexedSearchText(entry).includes(q) && !deepMatchKeys?.has(entry.key)) return false;
@@ -142,7 +143,7 @@ export function matchesCreatureSelection(
   }
   if (selection.sizes.size > 0 && (!entry.size || !selection.sizes.has(entry.size))) return false;
   if (selection.crs.size > 0 && (!entry.challenge || !selection.crs.has(entry.challenge))) return false;
-  if (!matchesSourceSelection(entry.source, selection.source)) return false;
+  if (!matchesSourceSelection(entry.source, selection.source, homebrewSource)) return false;
   if (selection.moves.size > 0 && !Array.from(selection.moves).some((move) => hasCreatureMove(entry, move))) {
     return false;
   }

@@ -98,7 +98,7 @@ export function BeastHitPointsDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : closeAll())}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" onOpenAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <PawPrint className="h-5 w-5 text-amber-300" />
@@ -137,7 +137,6 @@ export function BeastHitPointsDialog({
                 onChange={(event) => setAmount(event.target.value.replace(/\D/g, ""))}
                 placeholder="Скільки"
                 className="h-9 w-24"
-                autoFocus
               />
               <Button size="sm" variant="destructive" disabled={isPending || !amount} onClick={applyDamage}>
                 <Sword className="mr-2 h-4 w-4" />

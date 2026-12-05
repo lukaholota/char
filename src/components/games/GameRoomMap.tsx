@@ -56,14 +56,14 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
             stageTop={
               <div className={cn("contents lg:hidden", OVER_MAP)}>
                 <SceneSwitch view={view} />
-                {startCombat ? <span className="ml-auto">{startCombat}</span> : null}
+                {startCombat}
               </div>
             }
           />
           <Dialog open={isFullscreen} onOpenChange={changeFullscreen}>
             <DialogContent data-safe-dialog={undefined} aria-describedby={undefined} closeLabel="Згорнути мапу" className={cn(FULLSCREEN_MAP, isTurned && TURNED_MAP)}>
               <DialogTitle className="sr-only">{view.name}</DialogTitle>
-              {isFullscreen ? <MapBoard {...shared} isFullscreen stageTop={startCombat ? <span className={cn("ml-auto mr-12", OVER_MAP)}>{startCombat}</span> : null} turn={{ isTurned, toggle: () => setIsTurned(!isTurned) }} /> : null}
+              {isFullscreen ? <MapBoard {...shared} isFullscreen stageTop={startCombat ? <span className={OVER_MAP}>{startCombat}</span> : null} turn={{ isTurned, toggle: () => setIsTurned(!isTurned) }} /> : null}
             </DialogContent>
           </Dialog>
         </SharedBoardProvider>
@@ -71,7 +71,7 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
         <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
           <div className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden lg:hidden">
             <SceneSwitch view={view} />
-            {startCombat ? <span className="ml-auto">{startCombat}</span> : null}
+            {startCombat}
           </div>
           {combat}
           <EmptyMap view={view} canEditMap={canEditMap} />

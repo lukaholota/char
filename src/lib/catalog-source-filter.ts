@@ -10,11 +10,13 @@ const HOMEBREW_SOURCE = "HOMEBREW";
 export type SourceSelection = {
   sources: Set<string>;
   homebrew: boolean;
+  homebrewSources?: Set<string>;
 };
 
 export type CatalogSources = {
   official: string[];
   hasHomebrew: boolean;
+  homebrewSources?: string[];
 };
 
 function isHomebrewSource(source: string | null | undefined): boolean {
@@ -41,15 +43,25 @@ export function collectCatalogSources(items: readonly { source?: string | null }
 }
 
 export function hasCatalogSources(sources: CatalogSources): boolean {
-  return sources.official.length > 0 || sources.hasHomebrew;
+  return sources.official.length > 0 || sources.hasHomebrew || Boolean(sources.homebrewSources?.length);
 }
 
+export function collectHomebrewSourceNames(names: readonly (string | null | undefined)[]): string[] {
+  const unique = new Set(names.map((name) => (name ?? "").trim()).filter(Boolean));
+  return Array.from(unique).sort((a, b) => a.localeCompare(b, "uk"));
+}
+
+/// Вибрана кампанія хоумбрю показує свої записи незалежно від вибраних книжок.
 export function matchesSourceSelection(
   source: string | null | undefined,
-  selection: SourceSelection
+  selection: SourceSelection,
+  homebrewSource?: string | null
 ): boolean {
   const value = (source ?? "").trim();
-  if (isHomebrewSource(value) && !selection.homebrew) return false;
+  if (isHomebrewSource(value)) {
+    if (!selection.homebrew) return false;
+    if (selection.homebrewSources?.size) return selection.homebrewSources.has((homebrewSource ?? "").trim());
+  }
   if (selection.sources.size > 0 && !selection.sources.has(value)) return false;
   return true;
 }
@@ -58,6 +70,7 @@ export function parseSourceSelection(params: URLSearchParams): SourceSelection {
   return {
     sources: getParamSet(params, "src"),
     homebrew: params.get("hb") === "1",
+    homebrewSources: getParamSet(params, "hbsrc"),
   };
 }
 
@@ -69,8 +82,16 @@ export function toggleSourceParam(params: URLSearchParams, source: string): void
 }
 
 export function toggleHomebrewParam(params: URLSearchParams): void {
-  if (params.get("hb") === "1") params.delete("hb");
-  else params.set("hb", "1");
+  if (params.get("hb") !== "1") return void params.set("hb", "1");
+  params.delete("hb");
+  params.delete("hbsrc");
+}
+
+export function toggleHomebrewSourceParam(params: URLSearchParams, name: string): void {
+  const set = getParamSet(params, "hbsrc");
+  if (set.has(name)) set.delete(name);
+  else set.add(name);
+  setParamSet(params, "hbsrc", set);
 }
 
 export function enableHomebrewParam(params: URLSearchParams): void {
@@ -80,8 +101,9 @@ export function enableHomebrewParam(params: URLSearchParams): void {
 export function clearSourceParams(params: URLSearchParams): void {
   params.delete("src");
   params.delete("hb");
+  params.delete("hbsrc");
 }
 
 export function countSourceFilters(selection: SourceSelection): number {
-  return selection.sources.size + (selection.homebrew ? 1 : 0);
+  return selection.sources.size + (selection.homebrew ? 1 : 0) + (selection.homebrewSources?.size ?? 0);
 }

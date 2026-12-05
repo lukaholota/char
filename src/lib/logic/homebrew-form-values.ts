@@ -6,7 +6,7 @@ export type HomebrewSpellFormValues = Omit<HomebrewSpellInput, "level"> & { leve
 export type HomebrewCreatureFormValues = Omit<HomebrewCreatureInput, (typeof ABILITY_FIELDS)[number] | "spells"> & Record<(typeof ABILITY_FIELDS)[number], string> & { spells: CreatureSpellChoice[] };
 
 export function buildEmptySpellValues(ruleset: HomebrewEdition): HomebrewSpellFormValues {
-  return { ruleset, name: "", engName: "", level: "1", school: SPELL_SCHOOLS[0], castingTime: "1 дія", range: "", components: "", duration: "", isRitual: false, isConcentration: false, classes: [], description: "" };
+  return { ruleset, name: "", engName: "", sourceName: "", level: "1", school: SPELL_SCHOOLS[0], castingTime: "1 дія", range: "", components: "", duration: "", isRitual: false, isConcentration: false, classes: [], description: "" };
 }
 
 export function readSpellFormValues(raw: Record<string, unknown>): HomebrewSpellFormValues {
@@ -23,7 +23,7 @@ export function readSpellFormValues(raw: Record<string, unknown>): HomebrewSpell
 
 export function buildEmptyCreatureValues(ruleset: HomebrewEdition): HomebrewCreatureFormValues {
   return {
-    ruleset, name: "", engName: "", size: "Середній", type: "", alignment: "", ac: "", hp: "", speed: "30 фт.",
+    ruleset, name: "", engName: "", sourceName: "", size: "Середній", type: "", alignment: "", ac: "", hp: "", speed: "30 фт.",
     strength: "10", dexterity: "10", constitution: "10", intelligence: "10", wisdom: "10", charisma: "10",
     savingThrows: "", skills: "", damageVulnerability: "", damageResistance: "", damageImmunity: "", conditionImmunity: "",
     senses: "", languages: "", challenge: "1", specialAbilities: "", actions: "", bonusActions: "", reactions: "", legendaryActions: "", description: "",
@@ -41,7 +41,7 @@ export type HomebrewItemFormValues = HomebrewItemInput;
 
 export function buildEmptyItemValues(ruleset: HomebrewEdition): HomebrewItemFormValues {
   return {
-    ruleset, name: "", itemType: "WONDROUS_ITEM", rarity: "UNCOMMON", requiresAttunement: false, description: "", acBonus: "", saveBonus: "", weaponBonus: "",
+    ruleset, name: "", sourceName: "", itemType: "WONDROUS_ITEM", rarity: "UNCOMMON", requiresAttunement: false, description: "", acBonus: "", saveBonus: "", weaponBonus: "",
     isMundane: false, baseWeaponId: "", baseArmorId: "", armorBaseAC: "", attackAbility: "", damageFormula: "", damageType: "", extraDamage: [], normalRange: "", longRange: "",
   };
 }
