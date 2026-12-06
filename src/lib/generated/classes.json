@@ -394,7 +394,7 @@
         ]
       },
       {
-        "subclassId": 1941,
+        "subclassId": 1899,
         "key": "PATH_OF_THE_OLD_GODS",
         "name": "Шлях Старих богів",
         "engName": "Path of the Old Gods",
@@ -523,7 +523,7 @@
         ]
       },
       {
-        "subclassId": 1940,
+        "subclassId": 1898,
         "key": "PATH_OF_THE_HAZE_RAGER",
         "name": "Шлях шаленця Імли",
         "engName": "Path of the Haze Rager",
@@ -936,7 +936,7 @@
         ]
       },
       {
-        "subclassId": 1933,
+        "subclassId": 1891,
         "key": "COLLEGE_OF_DOOMSAYERS",
         "name": "Колегія провісників загибелі",
         "engName": "College of Doomsayers",
@@ -1874,7 +1874,7 @@
         ]
       },
       {
-        "subclassId": 1942,
+        "subclassId": 1900,
         "key": "SHADOW_DOMAIN",
         "name": "Домен тіні",
         "engName": "Shadow Domain",
@@ -2228,7 +2228,7 @@
         ]
       },
       {
-        "subclassId": 1932,
+        "subclassId": 1890,
         "key": "CIRCLE_OF_CONTAMINATION",
         "name": "Коло скверни",
         "engName": "Circle of Contamination",
@@ -2542,7 +2542,7 @@
         ]
       },
       {
-        "subclassId": 1934,
+        "subclassId": 1892,
         "key": "COMMANDER",
         "name": "Командир",
         "engName": "Commander",
@@ -3295,7 +3295,7 @@
         ]
       },
       {
-        "subclassId": 1946,
+        "subclassId": 1904,
         "key": "WAY_OF_THE_SERPENT",
         "name": "Шлях змія",
         "engName": "Way of the Serpent",
@@ -3418,7 +3418,7 @@
         ]
       },
       {
-        "subclassId": 1945,
+        "subclassId": 1903,
         "key": "WAY_OF_THE_ARCANE_HAND",
         "name": "Шлях містичної руки",
         "engName": "Way of the Arcane Hand",
@@ -4028,7 +4028,7 @@
         ]
       },
       {
-        "subclassId": 1939,
+        "subclassId": 1897,
         "key": "OATH_OF_HEXES",
         "name": "Клятва проклонів",
         "engName": "Oath of Hexes",
@@ -4615,7 +4615,7 @@
         ]
       },
       {
-        "subclassId": 1944,
+        "subclassId": 1902,
         "key": "URBAN_RANGER",
         "name": "Міський слідопит",
         "engName": "Urban Ranger",
@@ -4925,7 +4925,7 @@
         ]
       },
       {
-        "subclassId": 1943,
+        "subclassId": 1901,
         "key": "SMUGGLER",
         "name": "Контрабандист",
         "engName": "Smuggler",
@@ -5441,7 +5441,7 @@
         ]
       },
       {
-        "subclassId": 1936,
+        "subclassId": 1894,
         "key": "DELERIUM_SOUL",
         "name": "Делеріумна душа",
         "engName": "Delerium Soul",
@@ -6013,7 +6013,7 @@
         ]
       },
       {
-        "subclassId": 1935,
+        "subclassId": 1893,
         "key": "COSMIC_PATRON",
         "name": "Космос",
         "engName": "Cosmic Patron",
@@ -6201,7 +6201,7 @@
         ]
       },
       {
-        "subclassId": 1937,
+        "subclassId": 1895,
         "key": "FLESH_PATRON",
         "name": "Плоть",
         "engName": "Flesh Patron",
@@ -6441,7 +6441,7 @@
         ]
       },
       {
-        "subclassId": 1938,
+        "subclassId": 1896,
         "key": "MALFEASANT",
         "name": "Порушник",
         "engName": "Malfeasant",
@@ -8596,7 +8596,7 @@
         ]
       },
       {
-        "subclassId": 1975,
+        "subclassId": 1906,
         "key": "PATH_OF_THE_OLD_GODS",
         "name": "Шлях Старих богів",
         "engName": "Path of the Old Gods",
@@ -8684,7 +8684,7 @@
         ]
       },
       {
-        "subclassId": 1974,
+        "subclassId": 1905,
         "key": "PATH_OF_THE_HAZE_RAGER",
         "name": "Шлях шаленця Імли",
         "engName": "Path of the Haze Rager",
@@ -9131,7 +9131,7 @@
         ]
       },
       {
-        "subclassId": 1976,
+        "subclassId": 1907,
         "key": "COLLEGE_OF_DOOMSAYERS",
         "name": "Колегія провісників загибелі",
         "engName": "College of Doomsayers",
@@ -10019,7 +10019,7 @@
         ]
       },
       {
-        "subclassId": 1977,
+        "subclassId": 1908,
         "key": "SHADOW_DOMAIN",
         "name": "Домен тіні",
         "engName": "Shadow Domain",
@@ -10436,7 +10436,7 @@
         ]
       },
       {
-        "subclassId": 1978,
+        "subclassId": 1909,
         "key": "CIRCLE_OF_CONTAMINATION",
         "name": "Коло скверни",
         "engName": "Circle of Contamination",
@@ -10810,7 +10810,7 @@
         ]
       },
       {
-        "subclassId": 1979,
+        "subclassId": 1910,
         "key": "COMMANDER",
         "name": "Командир",
         "engName": "Commander",
@@ -11720,7 +11720,7 @@
         ]
       },
       {
-        "subclassId": 1981,
+        "subclassId": 1912,
         "key": "WAY_OF_THE_SERPENT",
         "name": "Шлях змія",
         "engName": "Way of the Serpent",
@@ -11796,7 +11796,7 @@
         ]
       },
       {
-        "subclassId": 1980,
+        "subclassId": 1911,
         "key": "WAY_OF_THE_ARCANE_HAND",
         "name": "Шлях містичної руки",
         "engName": "Way of the Arcane Hand",
@@ -12382,7 +12382,7 @@
         ]
       },
       {
-        "subclassId": 1982,
+        "subclassId": 1913,
         "key": "OATH_OF_HEXES",
         "name": "Клятва проклонів",
         "engName": "Oath of Hexes",
@@ -13016,7 +13016,7 @@
         ]
       },
       {
-        "subclassId": 1983,
+        "subclassId": 1914,
         "key": "URBAN_RANGER",
         "name": "Міський слідопит",
         "engName": "Urban Ranger",
@@ -13442,7 +13442,7 @@
         ]
       },
       {
-        "subclassId": 1984,
+        "subclassId": 1915,
         "key": "SMUGGLER",
         "name": "Контрабандист",
         "engName": "Smuggler",
@@ -14022,7 +14022,7 @@
         ]
       },
       {
-        "subclassId": 1985,
+        "subclassId": 1916,
         "key": "DELERIUM_SOUL",
         "name": "Делеріумна душа",
         "engName": "Delerium Soul",
@@ -14599,7 +14599,7 @@
         ]
       },
       {
-        "subclassId": 1986,
+        "subclassId": 1917,
         "key": "COSMIC_PATRON",
         "name": "Космос",
         "engName": "Cosmic Patron",
@@ -14910,7 +14910,7 @@
         ]
       },
       {
-        "subclassId": 1987,
+        "subclassId": 1918,
         "key": "FLESH_PATRON",
         "name": "Плоть",
         "engName": "Flesh Patron",
@@ -15356,7 +15356,7 @@
         ]
       },
       {
-        "subclassId": 1988,
+        "subclassId": 1919,
         "key": "MALFEASANT",
         "name": "Порушник",
         "engName": "Malfeasant",

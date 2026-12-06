@@ -659,8 +659,8 @@ export const Source = {
   AitFR_AVT: "AitFR_AVT",
   FRAiF: "FRAiF",
   RHW: "RHW",
-  SCGTD: "SCGTD",
   DODK: "DODK",
+  SCGTD: "SCGTD",
 } as const;
 export type Source = (typeof Source)[keyof typeof Source];
 

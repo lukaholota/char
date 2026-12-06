@@ -3941,7 +3941,7 @@
       "name": "Зіпсоване зцілення [Corrupted Cure]"
     },
     {
-      "spell_id": 6325,
+      "spell_id": 6001,
       "eng_name": "Delerium Orb",
       "name": "Делеріумна куля [Delerium Orb]"
     },
@@ -3986,7 +3986,7 @@
       "name": "Очний некроз [Ocular Necrosis]"
     },
     {
-      "spell_id": 6332,
+      "spell_id": 6008,
       "eng_name": "Warp Bolt",
       "name": "Викривлювальна стріла [Warp Bolt]"
     },
@@ -4026,7 +4026,7 @@
       "name": "Смердючий клинок [Fetid Blade]"
     },
     {
-      "spell_id": 6329,
+      "spell_id": 6005,
       "eng_name": "Ride the Rifts",
       "name": "Мандрівка розломами [Ride the Rifts]"
     },
@@ -4071,12 +4071,12 @@
       "name": "Згубні спори [Corrupting Spores]"
     },
     {
-      "spell_id": 6324,
+      "spell_id": 6000,
       "eng_name": "Delerium Blast",
       "name": "Делеріумний вибух [Delerium Blast]"
     },
     {
-      "spell_id": 6326,
+      "spell_id": 6002,
       "eng_name": "Forced Evolution",
       "name": "Примусова еволюція [Forced Evolution]"
     },
@@ -4106,7 +4106,7 @@
       "name": "Купоросний іхор [Vitriol Ichor]"
     },
     {
-      "spell_id": 6322,
+      "spell_id": 5998,
       "eng_name": "Conjure the Deep Haze",
       "name": "Заклик Густої імли [Conjure the Deep Haze]"
     },
@@ -4146,12 +4146,12 @@
       "name": "Отруйні випари [Mephitic Vapors]"
     },
     {
-      "spell_id": 6328,
+      "spell_id": 6004,
       "eng_name": "Ray of Contamination",
       "name": "Промінь скверни [Ray of Contamination]"
     },
     {
-      "spell_id": 6331,
+      "spell_id": 6007,
       "eng_name": "Siphon Contamination",
       "name": "Викачування скверни [Siphon Contamination]"
     },
@@ -4181,7 +4181,7 @@
       "name": "Тяжкі рани [Grievous Wounds]"
     },
     {
-      "spell_id": 6327,
+      "spell_id": 6003,
       "eng_name": "Octarine Spray",
       "name": "Октариновий струмінь [Octarine Spray]"
     },
@@ -4206,7 +4206,7 @@
       "name": "Подих пасльону [Breath of Nightshade]"
     },
     {
-      "spell_id": 6323,
+      "spell_id": 5999,
       "eng_name": "Contaminated Power",
       "name": "Заражена сила [Contaminated Power]"
     },
@@ -4221,7 +4221,7 @@
       "name": "Делеріумний метеоритний рій [Delerium Meteor Swarm]"
     },
     {
-      "spell_id": 6330,
+      "spell_id": 6006,
       "eng_name": "Sacrament of the Falling Fire",
       "name": "Таїнство Падучого вогню [Sacrament of the Falling Fire]"
     },

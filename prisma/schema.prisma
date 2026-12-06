@@ -2629,8 +2629,8 @@ enum Source {
   AitFR_AVT          @map("AitFR-AVT")
   FRAiF
   RHW
-  SCGTD
   DODK
+  SCGTD
 }
 
 enum SpellOrigin {
