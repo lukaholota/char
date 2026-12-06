@@ -60,9 +60,25 @@ const MAGICAL_DISCOVERIES: SubclassFeatureSpellChoice = {
   }),
 };
 
+const CHEMICAL_COMPOUND: SubclassFeatureSpellChoice = {
+  subclassName: "APOTHECARY_CHEMIST",
+  classLevel: 1,
+  sourceName: "Chemist: Chemical Compound (2024)",
+  label: "Хімічна сполука",
+  buildRule: () => ({ picks: [{ count: 1, spellLevel: 0, schools: ["EVOCATION"], spellList: classTranslations.WIZARD_2024 }] }),
+};
+
+const SPIRITUAL_STUDY: SubclassFeatureSpellChoice = {
+  subclassName: "APOTHECARY_EXORCIST",
+  classLevel: 1,
+  sourceName: "Exorcist: Spiritual Study (2024)",
+  label: "Духовні студії",
+  buildRule: () => ({ picks: [{ count: 1, spellLevel: 0, schools: null, spellList: classTranslations.CLERIC_2024 }] }),
+};
+
 const CLASS_OPTION_SPELL_CHOICES = [PACT_OF_THE_TOME];
 
-const SUBCLASS_FEATURE_SPELL_CHOICES = [MAGICAL_DISCOVERIES];
+const SUBCLASS_FEATURE_SPELL_CHOICES = [MAGICAL_DISCOVERIES, CHEMICAL_COMPOUND, SPIRITUAL_STUDY];
 
 export function findClassOptionSpellChoice(chosenOptionNamesEng: readonly string[]): ClassOptionSpellChoice | null {
   return CLASS_OPTION_SPELL_CHOICES.find((choice) => chosenOptionNamesEng.includes(choice.sourceName)) ?? null;

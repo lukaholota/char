@@ -3909,6 +3909,331 @@
       "spell_id": 2761,
       "eng_name": "Encode Thoughts",
       "name": "Кодування думок [Encode Thoughts]"
+    },
+    {
+      "spell_id": 5890,
+      "eng_name": "Acid Burn",
+      "name": "Кислотний опік [Acid Burn]"
+    },
+    {
+      "spell_id": 5893,
+      "eng_name": "Bacterial Barrage",
+      "name": "Бактеріальний шквал [Bacterial Barrage]"
+    },
+    {
+      "spell_id": 5925,
+      "eng_name": "Poison Needle",
+      "name": "Отруйна голка [Poison Needle]"
+    },
+    {
+      "spell_id": 5892,
+      "eng_name": "Acrid Orb",
+      "name": "Їдка куля [Acrid Orb]"
+    },
+    {
+      "spell_id": 5899,
+      "eng_name": "Comet Shards",
+      "name": "Уламки комети [Comet Shards]"
+    },
+    {
+      "spell_id": 5905,
+      "eng_name": "Corrupted Cure",
+      "name": "Зіпсоване зцілення [Corrupted Cure]"
+    },
+    {
+      "spell_id": 6325,
+      "eng_name": "Delerium Orb",
+      "name": "Делеріумна куля [Delerium Orb]"
+    },
+    {
+      "spell_id": 5931,
+      "eng_name": "Stream of Consumption",
+      "name": "Потік пожирання [Stream of Consumption]"
+    },
+    {
+      "spell_id": 5936,
+      "eng_name": "Toxic Shield",
+      "name": "Токсичний щит [Toxic Shield]"
+    },
+    {
+      "spell_id": 5908,
+      "eng_name": "Envenom",
+      "name": "Отруєння [Envenom]"
+    },
+    {
+      "spell_id": 5913,
+      "eng_name": "Infect",
+      "name": "Інфікування [Infect]"
+    },
+    {
+      "spell_id": 5898,
+      "eng_name": "Caustic Grip",
+      "name": "Їдка хватка [Caustic Grip]"
+    },
+    {
+      "spell_id": 5902,
+      "eng_name": "Controlled Mutation",
+      "name": "Керована мутація [Controlled Mutation]"
+    },
+    {
+      "spell_id": 5910,
+      "eng_name": "Grasping Ghost",
+      "name": "Хапкий привид [Grasping Ghost]"
+    },
+    {
+      "spell_id": 5921,
+      "eng_name": "Ocular Necrosis",
+      "name": "Очний некроз [Ocular Necrosis]"
+    },
+    {
+      "spell_id": 6332,
+      "eng_name": "Warp Bolt",
+      "name": "Викривлювальна стріла [Warp Bolt]"
+    },
+    {
+      "spell_id": 5895,
+      "eng_name": "Biohazard",
+      "name": "Біозагроза [Biohazard]"
+    },
+    {
+      "spell_id": 5914,
+      "eng_name": "Invigorate",
+      "name": "Наснага [Invigorate]"
+    },
+    {
+      "spell_id": 5939,
+      "eng_name": "Vanish to the Space Between Worlds",
+      "name": "Зникнення у простір між світами [Vanish to the Space Between Worlds]"
+    },
+    {
+      "spell_id": 5927,
+      "eng_name": "Purge Contamination",
+      "name": "Очищення від скверни [Purge Contamination]"
+    },
+    {
+      "spell_id": 5943,
+      "eng_name": "Weave the Elder Sign",
+      "name": "Плетіння Старшого знака [Weave the Elder Sign]"
+    },
+    {
+      "spell_id": 5904,
+      "eng_name": "Corrosive Blast",
+      "name": "Розʼїдальний вибух [Corrosive Blast]"
+    },
+    {
+      "spell_id": 5909,
+      "eng_name": "Fetid Blade",
+      "name": "Смердючий клинок [Fetid Blade]"
+    },
+    {
+      "spell_id": 6329,
+      "eng_name": "Ride the Rifts",
+      "name": "Мандрівка розломами [Ride the Rifts]"
+    },
+    {
+      "spell_id": 5937,
+      "eng_name": "Tranquilizing Toxin",
+      "name": "Заспокійлива отрута [Tranquilizing Toxin]"
+    },
+    {
+      "spell_id": 5940,
+      "eng_name": "Venomous Aura",
+      "name": "Отруйна аура [Venomous Aura]"
+    },
+    {
+      "spell_id": 5923,
+      "eng_name": "Pestilence",
+      "name": "Мор [Pestilence]"
+    },
+    {
+      "spell_id": 5933,
+      "eng_name": "Summon the Thing with the Writhing Tail",
+      "name": "Виклик Істоти зі звивистим хвостом [Summon the Thing with the Writhing Tail]"
+    },
+    {
+      "spell_id": 5932,
+      "eng_name": "Summon Delerium Elemental",
+      "name": "Виклик делеріумного елементаля [Summon Delerium Elemental]"
+    },
+    {
+      "spell_id": 5896,
+      "eng_name": "Blood Worm",
+      "name": "Кровʼяний черв [Blood Worm]"
+    },
+    {
+      "spell_id": 5903,
+      "eng_name": "Corpse Explosion",
+      "name": "Вибух трупа [Corpse Explosion]"
+    },
+    {
+      "spell_id": 5906,
+      "eng_name": "Corrupting Spores",
+      "name": "Згубні спори [Corrupting Spores]"
+    },
+    {
+      "spell_id": 6324,
+      "eng_name": "Delerium Blast",
+      "name": "Делеріумний вибух [Delerium Blast]"
+    },
+    {
+      "spell_id": 6326,
+      "eng_name": "Forced Evolution",
+      "name": "Примусова еволюція [Forced Evolution]"
+    },
+    {
+      "spell_id": 5912,
+      "eng_name": "Horrific Transformation",
+      "name": "Жахливе перетворення [Horrific Transformation]"
+    },
+    {
+      "spell_id": 5915,
+      "eng_name": "Last Rites",
+      "name": "Останнє причастя [Last Rites]"
+    },
+    {
+      "spell_id": 5926,
+      "eng_name": "Poison Wave",
+      "name": "Отруйна хвиля [Poison Wave]"
+    },
+    {
+      "spell_id": 5929,
+      "eng_name": "Siphon Time",
+      "name": "Викачування часу [Siphon Time]"
+    },
+    {
+      "spell_id": 5942,
+      "eng_name": "Vitriol Ichor",
+      "name": "Купоросний іхор [Vitriol Ichor]"
+    },
+    {
+      "spell_id": 6322,
+      "eng_name": "Conjure the Deep Haze",
+      "name": "Заклик Густої імли [Conjure the Deep Haze]"
+    },
+    {
+      "spell_id": 5891,
+      "eng_name": "Acid Rain",
+      "name": "Кислотний дощ [Acid Rain]"
+    },
+    {
+      "spell_id": 5900,
+      "eng_name": "Contaminated Hands",
+      "name": "Руки скверни [Contaminated Hands]"
+    },
+    {
+      "spell_id": 5918,
+      "eng_name": "Nerve Gas",
+      "name": "Нервовий газ [Nerve Gas]"
+    },
+    {
+      "spell_id": 5919,
+      "eng_name": "Neutralizing Field",
+      "name": "Нейтралізувальне поле [Neutralizing Field]"
+    },
+    {
+      "spell_id": 5928,
+      "eng_name": "Septic Shock",
+      "name": "Септичний шок [Septic Shock]"
+    },
+    {
+      "spell_id": 5935,
+      "eng_name": "Toxic Barrage",
+      "name": "Токсичний шквал [Toxic Barrage]"
+    },
+    {
+      "spell_id": 5916,
+      "eng_name": "Mephitic Vapors",
+      "name": "Отруйні випари [Mephitic Vapors]"
+    },
+    {
+      "spell_id": 6328,
+      "eng_name": "Ray of Contamination",
+      "name": "Промінь скверни [Ray of Contamination]"
+    },
+    {
+      "spell_id": 6331,
+      "eng_name": "Siphon Contamination",
+      "name": "Викачування скверни [Siphon Contamination]"
+    },
+    {
+      "spell_id": 5930,
+      "eng_name": "Storm of Contamination",
+      "name": "Буря скверни [Storm of Contamination]"
+    },
+    {
+      "spell_id": 5941,
+      "eng_name": "Vile Necrosis",
+      "name": "Мерзенний некроз [Vile Necrosis]"
+    },
+    {
+      "spell_id": 5901,
+      "eng_name": "Contamination Immunity",
+      "name": "Імунітет до скверни [Contamination Immunity]"
+    },
+    {
+      "spell_id": 5938,
+      "eng_name": "Unbind Gravity",
+      "name": "Звільнення від тяжіння [Unbind Gravity]"
+    },
+    {
+      "spell_id": 5911,
+      "eng_name": "Grievous Wounds",
+      "name": "Тяжкі рани [Grievous Wounds]"
+    },
+    {
+      "spell_id": 6327,
+      "eng_name": "Octarine Spray",
+      "name": "Октариновий струмінь [Octarine Spray]"
+    },
+    {
+      "spell_id": 5920,
+      "eng_name": "Octarine Sword",
+      "name": "Октариновий меч [Octarine Sword]"
+    },
+    {
+      "spell_id": 5917,
+      "eng_name": "Miasma",
+      "name": "Міазми [Miasma]"
+    },
+    {
+      "spell_id": 5894,
+      "eng_name": "Banish to the Space Between Worlds",
+      "name": "Вигнання у простір між світами [Banish to the Space Between Worlds]"
+    },
+    {
+      "spell_id": 5897,
+      "eng_name": "Breath of Nightshade",
+      "name": "Подих пасльону [Breath of Nightshade]"
+    },
+    {
+      "spell_id": 6323,
+      "eng_name": "Contaminated Power",
+      "name": "Заражена сила [Contaminated Power]"
+    },
+    {
+      "spell_id": 5924,
+      "eng_name": "Plague Wind",
+      "name": "Чумний вітер [Plague Wind]"
+    },
+    {
+      "spell_id": 5907,
+      "eng_name": "Delerium Meteor Swarm",
+      "name": "Делеріумний метеоритний рій [Delerium Meteor Swarm]"
+    },
+    {
+      "spell_id": 6330,
+      "eng_name": "Sacrament of the Falling Fire",
+      "name": "Таїнство Падучого вогню [Sacrament of the Falling Fire]"
+    },
+    {
+      "spell_id": 5934,
+      "eng_name": "Touch of Death",
+      "name": "Дотик смерті [Touch of Death]"
+    },
+    {
+      "spell_id": 5922,
+      "eng_name": "Pandemic",
+      "name": "Пандемія [Pandemic]"
     }
   ],
   "CONTENT_TRANSLATIONS": {
@@ -4005,6 +4330,11 @@
       "INHERITOR": "Спадкоємець",
       "INVESTIGATOR": "Слідчий",
       "INVESTIGATOR_VRGTR": "Детектив",
+      "CONTINENTAL_NOBILITY": "Континентальний аристократ",
+      "DEVOTED_MISSIONARY": "Відданий місіонер",
+      "MAGEBORN": "Природжений маг",
+      "SURVIVOR": "Уцілілий",
+      "TREASURE_SEEKER": "Шукач скарбів",
       "KNIGHT_OF_THE_ORDER": "Лицар ордену",
       "MERCENARY_VETERAN": "Ветеран-найманець",
       "URBAN_BOUNTY_HUNTER": "Міський мисливець за головами",
@@ -4160,7 +4490,9 @@
       "WARLOCK_2024": "Чорнокнижник",
       "WIZARD_2024": "Чарівник",
       "BLOOD_HUNTER_2014": "Кривавий мисливець",
-      "BLOOD_HUNTER_2024": "Кривавий мисливець"
+      "BLOOD_HUNTER_2024": "Кривавий мисливець",
+      "APOTHECARY_2014": "Аптекар",
+      "APOTHECARY_2024": "Аптекар"
     },
     "damageTypeTranslations": {
       "ACID": "Кислотна",
@@ -4598,6 +4930,8 @@
       "EFA": "Еберрон: Горнило Винахідника",
       "RHW": "Равенлофт: Жахіття Всередині",
       "BLOOD_HUNTER": "Кривавий мисливець (Метт Мерсер, 2020)",
+      "SCGTD": "Посібник Себастьяна Кроу з Драккенгайму",
+      "DODK": "Підземелля Драккенгайму",
       "HOMEBREW": "Хоумбрю"
     },
     "spellcastingTypeTranslations": {
@@ -4768,6 +5102,27 @@
       "ORDER_OF_THE_LYCAN": "Орден лікантропів",
       "ORDER_OF_THE_MUTANT": "Орден мутантів",
       "ORDER_OF_THE_PROFANE_SOUL": "Орден нечестивої душі",
+      "APOTHECARY_ALIENIST": "Алієніст",
+      "APOTHECARY_CHEMIST": "Хімік",
+      "APOTHECARY_EXORCIST": "Екзорцист",
+      "APOTHECARY_MUTAGENIST": "Мутагеніст",
+      "APOTHECARY_PATHOGENIST": "Патогеніст",
+      "APOTHECARY_REANIMATOR": "Реаніматор",
+      "CIRCLE_OF_CONTAMINATION": "Коло скверни",
+      "COLLEGE_OF_DOOMSAYERS": "Колегія провісників загибелі",
+      "COMMANDER": "Командир",
+      "COSMIC_PATRON": "Космос",
+      "DELERIUM_SOUL": "Делеріумна душа",
+      "FLESH_PATRON": "Плоть",
+      "MALFEASANT": "Порушник",
+      "OATH_OF_HEXES": "Клятва проклонів",
+      "PATH_OF_THE_HAZE_RAGER": "Шлях шаленця Імли",
+      "PATH_OF_THE_OLD_GODS": "Шлях Старих богів",
+      "SHADOW_DOMAIN": "Домен тіні",
+      "SMUGGLER": "Контрабандист",
+      "URBAN_RANGER": "Міський слідопит",
+      "WAY_OF_THE_ARCANE_HAND": "Шлях містичної руки",
+      "WAY_OF_THE_SERPENT": "Шлях змія",
       "SCHOOL_OF_TRANSMUTATION": "Школа перетворення",
       "SCHOOL_OF_WAR_MAGIC": "Школа бойової магії",
       "PATH_OF_THE_BERSERKER_2024": "Шлях берсерка",

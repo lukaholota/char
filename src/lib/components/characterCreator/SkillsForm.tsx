@@ -18,6 +18,7 @@ import { useNextStepHint } from "@/lib/components/wizard/next-step-hint";
 import { findSkillsStepHint, type SkillPickGroup } from "./skills-step-hint";
 import { expandSkillOptions, findSkillChoiceCount, isSkill, normalizeSkillProficiencies } from "./skill-proficiency-sources";
 import { settleSkillPicks } from "./settle-skill-picks";
+import { listFixedSkillProficiencies } from "@/rules/proficiency";
 import { buildSubclassPickGroup, findSubclassSkillGroup, findSubclassSkillPicks, settleSubclassPicks } from "./subclass-skill-picks";
 
 interface Props {
@@ -70,10 +71,7 @@ export const SkillsForm = ({
   const fixedSkillsFromRaceAndBackground = useMemo(() => {
     const skills = new Set<Skill>();
     
-    // Background fixed skills
-    if (Array.isArray(background.skillProficiencies)) {
-      background.skillProficiencies.forEach(s => skills.add(s));
-    }
+    listFixedSkillProficiencies(background.skillProficiencies, SkillsEnum).forEach(s => skills.add(s));
     
     // Race fixed skills
     if (Array.isArray(race.skillProficiencies)) {
@@ -101,10 +99,7 @@ export const SkillsForm = ({
     } else {
       // In basic mode, combine fixed race/background skills + class choices
       
-      // Add fixed background skills
-      if (Array.isArray(background.skillProficiencies)) {
-        background.skillProficiencies.forEach(s => allSkills.add(s));
-      }
+      listFixedSkillProficiencies(background.skillProficiencies, SkillsEnum).forEach(s => allSkills.add(s));
       
       // Add fixed race skills
       if (Array.isArray(race.skillProficiencies)) {

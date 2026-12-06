@@ -1,0 +1,23 @@
+# Партія 2 з 2 — зображення 21–21 із 21
+
+Згенеруй ці зображення по черзі, по одному на повідомлення, у порядку списку.
+Кожне — окреме зображення на весь кадр, не колаж і не сітка, без жодного тексту на ньому.
+Перед кожним напиши одним рядком «номер/усього імʼя-файлу» з заголовка блока — коментарі не потрібні.
+Якщо зображення заблоковано фільтром, один раз повтори блок із спокійнішою сценою (без шкоди чи загрози людям), а якщо знову — напиши SKIPPED і йди далі.
+Кожен промпт самодостатній: нічого не переноси з попереднього.
+
+========================================================================
+## 21 / 21. wizard-malfeasant.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Extreme macro close-up on a candlelit desk, 100mm, shallow depth of field, the crystal in crisp focus. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A heavy grimoire bound in cracked black leather has been forced open, its iron chains broken and hanging off the desk, its blank pages glowing from within. Above it a gloved hand holds a shard of purple crystal in brass tongs over a small crucible, where the crystal melts into a coil of violet smoke that curls up like a living thing. A cracked amethyst medallion lies discarded beside a guttering candle, and dark shelves of jars fade into the background.
+
+Colour: forbidden violet smoke with cold candle gold, over a darker, mostly neutral environment.

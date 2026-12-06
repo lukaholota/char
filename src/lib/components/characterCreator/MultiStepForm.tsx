@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import SignInDialog from "@/lib/components/auth/SignInDialog";
 import NameForm from "@/lib/components/characterCreator/NameForm";
 import ClassChoiceOptionsForm from "@/lib/components/characterCreator/ClassChoiceOptionsForm";
+import { listSubclassGrantedTools } from "@/rules/subclass-granted-tools";
 import FeatChoiceOptionsForm from "@/lib/components/characterCreator/FeatChoiceOptionsForm";
 import CreationSpellsForm from "@/lib/components/characterCreator/CreationSpellsForm";
 import CreationFeatSpellsForm, { type CreationSpellFeat } from "@/lib/components/characterCreator/CreationFeatSpellsForm";
@@ -484,6 +485,11 @@ export const MultiStepForm = (
     return Array.from(expertises);
   }, [cls, subclass, formData.classChoiceSelections, formData.subclassChoiceSelections]);
 
+  const subclassGrantedTools = useMemo(
+    () => listSubclassGrantedTools(subclass, formData.subclassChoiceSelections, 1),
+    [subclass, formData.subclassChoiceSelections]
+  );
+
   const hasSubclasses = useMemo(() => {
     if (!cls) return false;
     const strategy = getRulesStrategy((cls.ruleset as "RULES_2014" | "RULES_2024") ?? currentRuleset);
@@ -869,6 +875,7 @@ export const MultiStepForm = (
           <ClassChoiceOptionsForm
             selectedClass={cls}
             groupPickCounts={cls && findCreationGroupPickCounts(cls.name, (cls.classChoiceOptions || []).map((opt) => opt.choiceOption.groupName))}
+            ownedTools={subclassGrantedTools}
             formId={activeFormId}
             onNextDisabledChange={handleNextDisabledChange}
           />
@@ -897,6 +904,7 @@ export const MultiStepForm = (
           <BackgroundsForm
             backgrounds={backgrounds} feats={feats}
             formId={activeFormId}
+            className={cls?.name}
             onNextDisabledChange={handleNextDisabledChange}
           />
         );

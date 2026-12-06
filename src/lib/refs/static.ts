@@ -96,6 +96,30 @@ export const SPELL_SLOT_PROGRESSION = {
         18: { slots: 4, level: 5 },
         19: { slots: 4, level: 5 },
         20: { slots: 4, level: 5 }
+    },
+
+    // Аптекар (SCGtD): слоти одного рівня, як у пакту, але до 6 штук
+    APOTHECARY_PACT: {
+        1: { slots: 1, level: 1 },
+        2: { slots: 2, level: 1 },
+        3: { slots: 2, level: 2 },
+        4: { slots: 2, level: 2 },
+        5: { slots: 3, level: 3 },
+        6: { slots: 3, level: 3 },
+        7: { slots: 3, level: 4 },
+        8: { slots: 3, level: 4 },
+        9: { slots: 4, level: 5 },
+        10: { slots: 4, level: 5 },
+        11: { slots: 4, level: 5 },
+        12: { slots: 4, level: 5 },
+        13: { slots: 5, level: 5 },
+        14: { slots: 5, level: 5 },
+        15: { slots: 5, level: 5 },
+        16: { slots: 5, level: 5 },
+        17: { slots: 6, level: 5 },
+        18: { slots: 6, level: 5 },
+        19: { slots: 6, level: 5 },
+        20: { slots: 6, level: 5 }
     }
 }
 

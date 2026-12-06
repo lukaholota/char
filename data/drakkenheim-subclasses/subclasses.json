@@ -1,0 +1,1804 @@
+{
+  "source": "SCGtD (Sebastian Crowe's Guide to Drakkenheim), 5etools homebrew JSON; DoDk spells from Dungeons of Drakkenheim. Built by o56 build_carrier.py",
+  "subclasses": [
+    {
+      "enum": "CIRCLE_OF_CONTAMINATION",
+      "className": "DRUID_2014",
+      "engName": "Circle of Contamination",
+      "shortName5etools": "Contamination",
+      "subclassLevel": 2,
+      "descriptionEng": "As druids are often in tune with nature and the natural order, most see delerium as a scourge upon the world. However, a rare few see the truth: the eldritch stones are an essential part of the natural order, one which works at a cosmic scale. Druids of the Circle of Contamination use the blighted rocks and contaminating Haze as a conduit for supernatural evolution. They have embraced the chaotic power of Delerium as an extension of the inherent chaos in the natural order, spreading the Haze while wielding it as a powerful ally to fuel their spells.\n\nAt 2nd level, you learn the *chill touch* and *poison needle* cantrips. These don't count against the number of druid cantrips you know.\n\nAt 3rd, 5th, 7th, and 9th level you gain access to the spells listed for that level in the Circle of Contamination Spells table. Once you gain access to one of these spells, you always have it prepared, and it doesn't count against the number of spells you can prepare each day. If you gain access to a spell that doesn't appear on the druid spell list, the spell is nonetheless a druid spell for you.",
+      "grantedSpells": [
+        {
+          "classLevel": 2,
+          "spellEng": "Chill Touch",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 2,
+          "spellEng": "Poison Needle",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Biohazard",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Controlled Mutation",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Purge Contamination",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Venomous Aura",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Horrific Transformation",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Poison Wave",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Acid Rain",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Toxic Barrage",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 10,
+          "spellEng": "Summon Delerium Elemental",
+          "mechanic": "prepared"
+        }
+      ],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "circle-spells",
+          "level": 2,
+          "engName": "Circle Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "At 2nd level, you learn the *chill touch* and *poison needle* cantrips. These don't count against the number of druid cantrips you know.\n\nAt 3rd, 5th, 7th, and 9th level you gain access to the spells listed for that level in the Circle of Contamination Spells table. Once you gain access to one of these spells, you always have it prepared, and it doesn't count against the number of spells you can prepare each day. If you gain access to a spell that doesn't appear on the druid spell list, the spell is nonetheless a druid spell for you.\n\n**Circle of Contamination Spells**\n\n| Druid Level | Spells |\n|---|---|\n| 3rd | *biohazard*, *controlled mutation* |\n| 5th | *purge contamination*, *venomous aura* |\n| 7th | *horrific transformation*, *poison wave* |\n| 9th | *acid rain*, *toxic barrage* |"
+        },
+        {
+          "key": "blighted-magic",
+          "level": 2,
+          "engName": "Blighted Magic",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your magic becomes a twisted mockery of druidic principles, and you can twist your spells to suit your needs. Your spells which conjure creatures or natural flora and fauna now appear like sickly, fleshy tentacles, and animals you summon are cancerous and mutated. In addition, when you cast a spell, you can choose one of the following blighted magic options:\n\n- **Twin Spell.** If the spell you cast targets only one creature and doesn't have a range of self, you can expend a use of your Wild Shape feature to target a second creature in range with the same spell. To be eligible, a spell must be incapable of targeting more than one creature at the spell's current level.\n- **Quicken Spell.** When you cast a spell that has a casting time of 1 action, you can expend a use of your Wild Shape feature to cast the spell as a bonus action.\n- **Corrupt Spell.** When you roll damage for a spell, you can expend a use of your Wild Shape feature to change the damage type of all damage caused by the spell to necrotic. In addition, you can reroll a number of the damage dice up to your Wisdom modifier (minimum one). You must use the new rolls.\n- **Purify Spell.** When you cast a contaminated spell (found in Chapter 4), you can expend a use of your Wild Shape feature to cast the spell without gaining a Contamination Level."
+        },
+        {
+          "key": "cycle-of-contamination",
+          "level": 6,
+          "engName": "Cycle of Contamination",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "Though your magic is infused with contaminated power, you have also learned ways to effectively expel these energies. You can cast the *purge contamination* spell as an action without expending a spell slot. You don't need to provide the material components when you cast the spell in this way, and the target does not gain any exhaustion levels from this casting of the spell. When you cast *purge contamination* in this way, you can't do so again until you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCount": 1
+        },
+        {
+          "key": "despoiler",
+          "level": 6,
+          "engName": "Despoiler",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain resistance to poison and necrotic damage.",
+          "damageResistances": [
+            "POISON",
+            "NECROTIC"
+          ]
+        },
+        {
+          "key": "defile-elements",
+          "level": 10,
+          "engName": "Defile Elements",
+          "displayType": [
+            "ACTION",
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You learn the *summon delerium elemental* spell, and always have this spell prepared (it doesn't count against the number of druid spells you can prepare). You can cast it once without a spell slot, material component, or gaining a contamination level, and you regain the ability to do so when you finish a long rest. When you cast the spell, you can modify it so that it doesn't require concentration. When you do, the spell's duration for that casting changes to 1 minute.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCount": 1
+        },
+        {
+          "key": "draw-corruption",
+          "level": 10,
+          "engName": "Draw Corruption",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "You gain the ability to draw contamination into yourself to empower your magic. Once per turn as a bonus action, you can gain one Contamination Level. If you do, you regain one use of your Wild Shape feature."
+        },
+        {
+          "key": "haze-aura",
+          "level": 14,
+          "engName": "Haze Aura",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You have become such a locus for contamination that you project the Haze around your body. The aura persists so long as you are not incapacitated. Creatures of your choice which start their turn within 10 feet of you must make a Constitution saving throw against your spell save DC. Those who fail the save take 3d6 necrotic damage. A creature who fails this saving throw by 5 or more gains one Contamination Level.\n\nA creature which makes a successful saving throw against your Haze Aura is immune to its effects for 24 hours."
+        }
+      ]
+    },
+    {
+      "enum": "COLLEGE_OF_DOOMSAYERS",
+      "className": "BARD_2014",
+      "engName": "College of Doomsayers",
+      "shortName5etools": "Doomsayers",
+      "subclassLevel": 3,
+      "descriptionEng": "Bards of this college revel in the fear and despair of others. They have foreseen the end of times, and use their gifts of prophecy to instill terror in those who hear their words. These bards command an audience like any other, but their craft is that of a mad prophet, and their poems and songs echo dissonant rattlings of hopelessness and suffering. Those who hear the mad ramblings are stricken with fear, lose their wills, and fall into madness.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "dreadful-words",
+          "level": 3,
+          "engName": "Dreadful Words",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "As a bonus action, you can expend one use of your Bardic Inspiration and choose one creature you can see within 60 feet of you. The target takes psychic damage equal to the roll of your Bardic inspiration die and must make a Wisdom saving throw against your spell save DC. On a failed saving throw, the target becomes frightened of you until the start of your next turn."
+        },
+        {
+          "key": "the-end-is-nigh",
+          "level": 3,
+          "engName": "The End is Nigh",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your words strike fear into the hearts of those who bear witness to your doomsaying. Whenever you make a Charisma (Intimidation) check, you may treat any roll of 9 or lower as if you had rolled a 10."
+        },
+        {
+          "key": "prophetic-foresight",
+          "level": 6,
+          "engName": "Prophetic Foresight",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You can behold glimpses of the most disastrous outcome for every possible action. When a creature you can see within 60 feet of you makes an attack roll, ability check, or saving throw, you use your reaction and attempt to make these visions come true. The triggering creature must make a Charisma saving throw against your spell save DC. On a failed saving throw, the triggering attack roll misses or the triggering ability check or saving throw fails. On a successful saving throw, the creature makes the attack roll, ability check, or saving throw normally, and you do not expend your use of this ability. You can use this feature a number of times equal to half your proficiency bonus (rounded down). You regain expended uses when you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": [
+            {
+              "lvl": 1,
+              "uses": 1
+            },
+            {
+              "lvl": 9,
+              "uses": 2
+            },
+            {
+              "lvl": 17,
+              "uses": 3
+            }
+          ]
+        },
+        {
+          "key": "true-believer",
+          "level": 6,
+          "engName": "True Believer",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Convinced of your impending doom, you no longer fear death. You are immune to being frightened, and gain advantage on saving throws against being charmed."
+        },
+        {
+          "key": "for-whom-the-bell-tolls",
+          "level": 14,
+          "engName": "For Whom the Bell Tolls",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you roll initiative, you may choose a target within 60 feet of you that you can see. You foretell that creature's immediate demise. During the first round of combat, any attacks against that creature have advantage."
+        },
+        {
+          "key": "impending-doom",
+          "level": 14,
+          "engName": "Impending Doom",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "A creature frightened of you has disadvantage on all saving throws it makes while it can see you."
+        }
+      ]
+    },
+    {
+      "enum": "COMMANDER",
+      "className": "FIGHTER_2014",
+      "engName": "Commander",
+      "shortName5etools": "Commander",
+      "subclassLevel": 3,
+      "descriptionEng": "Between the nations of Westemär, Elyria, and Caspia there have been countless wars fought. Many great knights, valiant soldiers, and powerful combatants have tested their mettle against man and monster alike. Amongst the brave there are always those who are born to lead, and the Commander is just that. They stand at the front of battle, uniting their allies and leading the charge against their enemies.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "battle-commands",
+          "level": 3,
+          "engName": "Battle Commands",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "You can issue a battle command as a bonus action to an ally within 120 feet of you who can hear you. Choose one of the following commands:\n\n- **Fight On!** The target regains a number of hit points equal to 1d10 + your fighter level. The creature can't regain hit points from this command again until it finishes a short or long rest.\n- **For Glory!** The target can use their reaction to make a melee or ranged weapon attack.\n- **Move It!** The target can use their reaction to move up to their speed without provoking opportunity attacks.\n- **Never Falter!** The target recovers from one charmed or frightened condition. Once a creature benefits from this command, it can't do so again until it finishes a short or long rest."
+        },
+        {
+          "key": "groomed-for-leadership",
+          "level": 3,
+          "engName": "Groomed for Leadership",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain proficiency in the History and Persuasion skills if you don't already have it. Your proficiency bonus is doubled for any ability check you make that uses either of those proficiencies.",
+          "skillProficiencies": [
+            "HISTORY",
+            "PERSUASION"
+          ],
+          "skillExpertises": [
+            "HISTORY",
+            "PERSUASION"
+          ]
+        },
+        {
+          "key": "fearless-commander",
+          "level": 7,
+          "engName": "Fearless Commander",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain proficiency in Wisdom saving throws, and you have advantage on saving throws against effects which charm or frighten you.",
+          "savingThrows": [
+            "WIS"
+          ]
+        },
+        {
+          "key": "coordinated-command",
+          "level": 10,
+          "engName": "Coordinated Command",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you issue a battle command on your turn, you can target two allies instead of one. You can give both the same command or a different command to each ally. Both targets must be within 120 feet of you."
+        },
+        {
+          "key": "adaptive-strategy",
+          "level": 15,
+          "engName": "Adaptive Strategy",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you issue a battle command, the targets gain advantage on their next attack roll or saving throw they make before the end of your next turn."
+        },
+        {
+          "key": "call-to-action",
+          "level": 18,
+          "engName": "Call to Action",
+          "displayType": [
+            "ACTION"
+          ],
+          "descriptionEng": "At 18th level, when you use your Action Surge ability, instead of taking an additional action yourself, one ally you can see can immediately take an additional turn immediately after you finish your turn."
+        }
+      ]
+    },
+    {
+      "enum": "COSMIC_PATRON",
+      "className": "WARLOCK_2014",
+      "engName": "Cosmic Patron",
+      "shortName5etools": "Cosmic",
+      "subclassLevel": 1,
+      "descriptionEng": "Some warlocks gain their eldritch power from the very cosmos, answering to entities of space, the constellations, planets, and moons. A warlock swearing fealty to a Cosmic patron typically believes they speak to gods, or god-like beings, but these entities are shrouded in mystery, their appearance incomprehensible and horrible, and their divine power is bestowed into the warlock from the stars and galaxies beyond.",
+      "grantedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Eldritch Blast",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Guidance",
+          "mechanic": "known"
+        }
+      ],
+      "expandedSpells": [
+        {
+          "spellLevel": 1,
+          "spellEng": "Magic Missile"
+        },
+        {
+          "spellLevel": 1,
+          "spellEng": "Faerie Fire"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Moonbeam"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Scorching Ray"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Blink"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Spirit Guardians"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Fire Shield"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Wall of Fire"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Flame Strike"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Greater Restoration"
+        }
+      ],
+      "features": [
+        {
+          "key": "cosmic-attributes",
+          "level": 1,
+          "engName": "Cosmic Attributes",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You take on an otherworldly cosmic appearance or essence. Choose one or more of the attributes listed below, decide your own, or roll randomly to determine how the cosmic powers bestowed into you take form.\n\n| 1d6 |  |\n|---|---|\n| 1 | Your eyes become pools of inky black with small galaxies floating within them. To look into them is as if floating through the cosmos lost in the void of space. |\n| 2 | Your touch becomes cold as ice and your skin becomes pale. Some might think you undead or sickly. You appear as if you had died in the cold of space. |\n| 3 | Your voice has a slight echoing nature to it. As if there is more than one entity speaking through you. Your own voice is most prominent but when listening carefully one can make out a chorus of celestial voices speaking through you. |\n| 4 | You give off a faint smell of ozone — acrid and sulfuric, as if lightning had just struck nearby. It seems unnatural and otherworldly. |\n| 5 | You develop a third eye in the middle of your forehead that is unblinking, and seems to pierce into people's minds as it stares upon them. |\n| 6 | Your veins glow with a soft radiant light, giving you the appearance of a walking constellation of stars and cosmic energy. |"
+        },
+        {
+          "key": "cosmic-guidance",
+          "level": 1,
+          "engName": "Cosmic Guidance",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can speak, read, and write Celestial and Deep Speech. In addition, you learn the *guidance* cantrip. It doesn't count against the number of warlock cantrips you know. Additionally, you may cast the spell *augury* once without expending a spell slot. You can't do so again until you finish a long rest.",
+          "givesLanguages": [
+            "CELESTIAL",
+            "DEEP_SPEECH"
+          ],
+          "featureSpellsEng": [
+            "Augury"
+          ]
+        },
+        {
+          "key": "expanded-spell-list",
+          "level": 1,
+          "engName": "Expanded Spell List",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "The Cosmos lets you choose from an expanded list of spells when you learn a warlock spell. The following spells are added to the warlock spell list for you.\n\n**Expanded Spell List**\n\n| Spell Level | Spell |\n|---|---|\n| 1st | *magic missile*, *faerie fire* |\n| 2nd | *moonbeam*, *scorching ray* |\n| 3rd | *blink*, *spirit guardian* |\n| 4th | *fire shield*, *wall of fire* |\n| 5th | *flame strike*, *greater restoration* |"
+        },
+        {
+          "key": "shooting-stars",
+          "level": 1,
+          "engName": "Shooting Stars",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Beginning at first level, you learn the *eldritch blast* cantrip if you don't know it already. It doesn't count against the number of warlock cantrips you know. When you cast *eldritch blast*, you can have it deal radiant damage instead of force damage."
+        },
+        {
+          "key": "orbit",
+          "level": 6,
+          "engName": "Orbit",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "Once per turn when you miss a creature with *eldritch blast*, the beam returns to you as an orbiting comet around your head. While you have an orbiting comet, you can absorb its energy to do the following:\n\n- **Cosmic Power.** Once on your turn when you cast *eldritch blast*, you can consume one orbiting comet to fire an additional beam.\n- **Interception.** You can use your reaction to intercept a melee or ranged attack, gaining resistance to the damage from that attack.\n- **Lightspeed.** As a bonus action, you can consume a comet to teleport 30 feet to an unoccupied space you can see.\n\nYou can have a maximum number of orbiting comets equal to your proficiency bonus. As long as you have comets, you glow with bright light out to 20 feet, and dim light for an additional 10 feet. The comets last until you finish a short or long rest, or until you dismiss them (no action required)."
+        },
+        {
+          "key": "meteoric-impact",
+          "level": 10,
+          "engName": "Meteoric Impact",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Once per turn when you hit a creature with *eldritch blast*, you can cause the beam to explode. Each creature within 10 feet of the target must succeed on a Dexterity saving throw or take 3d6 fire damage.\n\nThe damage increases to 4d6 damage at 14th level, and to 5d6 damage at 17th level."
+        },
+        {
+          "key": "supernova",
+          "level": 14,
+          "engName": "Supernova",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Charged by the energy of the stars, you gain additional benefits from the otherworldly entities lurking in the deep void of space.\n\n- When you cast *eldritch blast*, you can fire one additional beam.\n- Whenever you score a critical hit with *eldritch blast*, you can use your Meteoric Impact feature an additional time that turn."
+        }
+      ]
+    },
+    {
+      "enum": "DELERIUM_SOUL",
+      "className": "SORCERER_2014",
+      "engName": "Delerium Soul",
+      "shortName5etools": "Delerium",
+      "subclassLevel": 1,
+      "descriptionEng": "Delerium is naturally drawn to magic and can twist and augment its presence in unnatural and unpredictable ways. Some who ventured into the ruins of Drakkenheim are twisted by the eldritch powers and emerge infused with contaminated energies. They become a living vessel for the Arcane Anomalies and twisting realities found within the ruins.",
+      "grantedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Comet Shards",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Feather Fall",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Controlled Mutation",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Grasping Ghost",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Vanish to the Space Between Worlds",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Weave the Elder Sign",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Siphon Time",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Summon Delerium Elemental",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Contaminated Hands",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Wall of Force",
+          "mechanic": "known"
+        }
+      ],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "delerium-spells",
+          "level": 1,
+          "engName": "Delerium Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Imbued with the eldritch power of delerium, your magic is fundamentally contaminated. You learn additional spells when you reach certain levels in this class, as shown on the Delerium Spells table. Each of these spells counts as a sorcerer spell for you, but it doesn't count against the number of sorcerer spells you know.\n\nWhenever you gain a sorcerer level, you can replace one spell you gained from this feature with another spell of the same level. The new spell must be a contaminated spell.\n\n**Delerium Soul Spells**\n\n| Sorcerer Level | Spells |\n|---|---|\n| 1st | *comet shards*, *feather fall* |\n| 3rd | *controlled mutation*, *grasping ghost* |\n| 5th | *vanish to the space between worlds*, *weave the elder sign* |\n| 7th | *siphon time*, *summon delerium elemental* |\n| 9th | *contaminated hands*, *wall of force* |"
+        },
+        {
+          "key": "mutant-manifestation",
+          "level": 1,
+          "engName": "Mutant Manifestation",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you finish a long rest, you can choose to roll twice on the Mutations table (see page 231), and must select one of the results. You gain that mutation, which remains until you finish a long rest, even if you don't currently have any contamination levels."
+        },
+        {
+          "key": "contaminated-sorcery",
+          "level": 6,
+          "engName": "Contaminated Sorcery",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a contaminated spell, you can cast it by expending a spell slot as normal or by spending a number of sorcery points equal to the spell's level. If you cast the spell using sorcery points, you don't gain a Contamination Level by casting the spell, and if the spell requires delerium as a material component, it is not consumed by the spell. In addition, casting a contaminated spell in this manner immediately causes an Arcane Anomaly (see page 233)."
+        },
+        {
+          "key": "incomprehensible-arcana",
+          "level": 14,
+          "engName": "Incomprehensible Arcana",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can tap into contaminated energy to cast a spell you do not know. You can cast any spell from any class spell list. The spell must be of a level for which you have spell slots, and you must expend a spell slot as normal. Casting the spell uses the spell's normal casting time, and if the spell has material components, you must provide those components as normal. As part of casting the spell, but before the spell takes effect, you gain a number of Contamination Levels equal to half the spell's level, rounded down (minimum of one). You can't prevent or reduce these Contamination Levels by any means, but you can remove them as normal."
+        },
+        {
+          "key": "chaos-theory",
+          "level": 18,
+          "engName": "Chaos Theory",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "Once per turn when you make an attack roll, ability check, or saving throw, you can choose to trigger an Arcane Anomaly (see page 233). If you do, you make that roll with advantage. You can use this feature a number of times equal to your Charisma modifier (minimum once). You regain all expended uses when you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "STAT_BASED",
+            "stat": "CHA",
+            "operation": "ADD",
+            "base": 0,
+            "minimum": 1
+          }
+        }
+      ]
+    },
+    {
+      "enum": "FLESH_PATRON",
+      "className": "WARLOCK_2014",
+      "engName": "Flesh Patron",
+      "shortName5etools": "Flesh",
+      "subclassLevel": 1,
+      "descriptionEng": "A Warlock of the Flesh has made a pact with an entity so alien and unknown that its mere existence is enough to cause madness in most people. These warlocks have allowed an alien entity to inhabit their bodies, answering to some ancient and eldritch thing from beyond comprehension. This entity creates a symbiotic relationship with the host, granting them powers while reshaping and twisting their form.",
+      "grantedSpells": [],
+      "expandedSpells": [
+        {
+          "spellLevel": 1,
+          "spellEng": "Jump"
+        },
+        {
+          "spellLevel": 1,
+          "spellEng": "Shield"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Enhance Ability"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Enlarge/Reduce"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Haste"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Slow"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Evard's Black Tentacles"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Polymorph"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Greater Restoration"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Reincarnate"
+        }
+      ],
+      "features": [
+        {
+          "key": "expanded-spell-list",
+          "level": 1,
+          "engName": "Expanded Spell List",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "The Flesh lets you choose from an expanded list of spells when you learn a warlock spell. The following spells are added to the warlock spell list for you.\n\n**Expanded Spell List**\n\n| Spell Level | Spell |\n|---|---|\n| 1st | *jump*, *shield* |\n| 2nd | *enhance ability*, *enlarge/reduce* |\n| 3rd | *haste*, *slow* |\n| 4th | *black tentacles*, *polymorph* |\n| 5th | *greater restoration*, *reincarnate* |"
+        },
+        {
+          "key": "reshape-flesh",
+          "level": 1,
+          "engName": "Reshape Flesh",
+          "displayType": [
+            "ACTION"
+          ],
+          "descriptionEng": "As an action, you can take on a reshaped form, which lasts until you become incapacitated, use an action to change back, or use this feature again. When you do, choose from one of the reshaped forms below:\n\n- **Inverse Kneecaps.** Your legs become more powerful, and your knees now bend the opposite direction. While in this form, you increase your walking speed by 10 feet, and you can double your long and high jump distance.\n- **Aquatic Attributes.** You grow gills and your skin becomes slimy, the flesh between your fingers and toes becomes webbed. While in this form, you can breathe underwater, and gain a swimming speed equal to your walking speed.\n- **Natural Weapons.** You grow claws, fangs, spines, horns, or a different natural weapon of your choice. Your unarmed strikes deal 1d6 bludgeoning, piercing, or slashing damage, as appropriate to the natural weapon you chose, and you are proficient with your unarmed strikes. You can use your Charisma modifier for attack and damage rolls. The damage of your unarmed strikes increases as you gain levels in this class: 2d6 damage beginning at 10th level, and 3d6 damage at 14th level."
+        },
+        {
+          "key": "unarmored-defense",
+          "level": 1,
+          "engName": "Unarmored Defense",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "While you are wearing no armor and not wielding a shield, your AC equals 10 + your Dexterity modifier + your Constitution modifier."
+        },
+        {
+          "key": "body-modification",
+          "level": 6,
+          "engName": "Body Modification",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you choose your reshaped form, you can choose any two options available to you.\n\nYou gain the following additional options when you take on a reshaped form:\n\n- **Gelatin Bones.** Your skin looks loose and saggy as you struggle to maintain your structure. You can now fit into spaces as small as one inch in diameter and gain advantage on Stealth checks.\n- **Change Appearance.** You transform your appearance. You decide what you look like, including your height, weight, facial features, sound of your voice, hair length, coloration, and distinguishing characteristics, if any. You can make yourself appear as a member of another race, though none of your statistics change. You can't appear as a creature of a different size than you, and your basic shape stays the same. For example, if you're bipedal, you can't use this spell to become quadrupedal.\n- **Combat Instincts.** You can attack twice, instead of once, when you take the Attack action on your turn. In addition, your natural weapons and unarmed strikes are considered magical for the purposes of overcoming resistance to bludgeoning, piercing, and slashing damage.\n- **Spider Claws.** Your hands and feet grow strange mucus-slicked insectoid features that allow you to climb surfaces. You gain a climb speed equal to your walk speed and can stick to ceilings as well without needing to make an ability check."
+        },
+        {
+          "key": "physiological-mastery",
+          "level": 10,
+          "engName": "Physiological Mastery",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain the following additional options when you take on a reshaped form:\n\n- **Aerial Adaptation.** Feathered or batlike wings rip out of your back, you gain a flying speed equal to your walking speed.\n- **Toxic Fumes.** A cloud of noxious gas seeps from your pores, you appear sickly, and green slime oozes from your pores. You have disadvantage on Charisma checks while in this form, but any creature that starts its turn within 10 feet of you takes 2d6 poison damage and has disadvantage on attack rolls against you.\n- **Hardened Skin.** You gain resistance to bludgeoning, piercing, and slashing damage from non-magical weapons."
+        },
+        {
+          "key": "unfathomable-horror",
+          "level": 14,
+          "engName": "Unfathomable Horror",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can choose any three available options when you transform using your Reshape Flesh feature. Additionally, you are immune to any spell or effect that would alter your form against your will."
+        }
+      ]
+    },
+    {
+      "enum": "MALFEASANT",
+      "className": "WIZARD_2014",
+      "engName": "Malfeasant",
+      "shortName5etools": "Malfeasant",
+      "subclassLevel": 2,
+      "descriptionEng": "The path of the Malfeasant wizard unlocks eldritch abilities lesser spellcasters consider to be unnatural. Malfeasant wizards flout the restrictions of the Amethyst Academy which bar such forbidden magic. As a result, most hide from the Academy and the Silver Order, having been expelled from the school for their pursuit of such dark and dangerous magic.",
+      "grantedSpells": [],
+      "expandedSpells": [
+        {
+          "spellLevel": 1,
+          "spellEng": "Comet Shards"
+        },
+        {
+          "spellLevel": 1,
+          "spellEng": "Corrupted Cure"
+        },
+        {
+          "spellLevel": 1,
+          "spellEng": "Delerium Orb"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Controlled Mutation"
+        },
+        {
+          "spellLevel": 2,
+          "spellEng": "Warp Bolt"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Ride the Rifts"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Vanish to the Space Between Worlds"
+        },
+        {
+          "spellLevel": 3,
+          "spellEng": "Weave the Elder Sign"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Delerium Blast"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Horrific Transformation"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Siphon Time"
+        },
+        {
+          "spellLevel": 4,
+          "spellEng": "Summon Delerium Elemental"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Conjure the Deep Haze"
+        },
+        {
+          "spellLevel": 5,
+          "spellEng": "Contaminated Hands"
+        },
+        {
+          "spellLevel": 7,
+          "spellEng": "Octarine Spray"
+        },
+        {
+          "spellLevel": 7,
+          "spellEng": "Octarine Sword"
+        },
+        {
+          "spellLevel": 8,
+          "spellEng": "Banish to the Space Between Worlds"
+        },
+        {
+          "spellLevel": 8,
+          "spellEng": "Contaminated Power"
+        },
+        {
+          "spellLevel": 9,
+          "spellEng": "Delerium Meteor Swarm"
+        }
+      ],
+      "features": [
+        {
+          "key": "anomalous-materials",
+          "level": 2,
+          "engName": "Anomalous Materials",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You've learned how to cast Contaminated Spells while shielding yourself from their harmful energies. You don't gain a Contamination Level when you cast a Contaminated Spell. Any delerium required as material components for the spell isn't consumed when you cast the spell in this way, but you must still provide those components. You can use this feature a number of times equal to your proficiency bonus, and you regain all expended uses of it when you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "PROFICIENCY_BONUS",
+            "operation": "ADD",
+            "base": 0
+          }
+        },
+        {
+          "key": "forbidden-study",
+          "level": 2,
+          "engName": "Forbidden Study",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever you gain a wizard level, you can add one Contaminated Spell to your spellbook. This is in addition to the two wizard spells you normally learn. You don't need to research or discover the spell beforehand, instead developing the spell as a result of your own research."
+        },
+        {
+          "key": "horrific-potential",
+          "level": 2,
+          "engName": "Horrific Potential",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "If you undergo a Monstrous Transformation, the form chosen by the Game Master must have a Challenge Rating equal to at least half your level (rounded down), but can't have a Challenge Rating greater than your level."
+        },
+        {
+          "key": "expel-contaminants",
+          "level": 6,
+          "engName": "Expel Contaminants",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You've discovered an arcane method to safely discharge eldritch pollutants from your own body. Whenever you finish a long rest, you can reduce your Contamination Level by an amount equal to half your proficiency bonus (rounded down)."
+        },
+        {
+          "key": "increased-threshold",
+          "level": 6,
+          "engName": "Increased Threshold",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your dedicated long-term exposure to eldritch contamination has inured your body to its effects, and you can withstand a greater accumulation of contamination.\n\nYou gain proficiency in Constitution saving throws and resistance to necrotic damage.\n\nWhen determining which Symptoms apply to you as a result of gaining Eldritch Contamination, you are treated as having a number of Contamination Levels equal to half your current Contamination Level instead, rounded down. For example, if you gained 5 Contamination Levels, you would only suffer the Symptoms of Contamination Level 2. Thus, you would need to gain 12 Contamination Levels to undergo a Monstrous Transformation, instead of 6.\n\nIn the same manner, when checking to see if you develop a mutation when you gain a new Contamination Level, you are treated as having a number of Contamination Levels equal to half your current Contamination Level instead, rounded down. For example, if you gained 4 Contamination Levels, you would only develop a new mutation if the result of the 1d6 roll is 2 or lower.\n\nNote that if you have six or more contamination levels, being subject to the *purge contamination* spell will cause you to gain six (or more) levels of exhaustion, and you'll die as a result.",
+          "savingThrows": [
+            "CON"
+          ],
+          "damageResistances": [
+            "NECROTIC"
+          ]
+        },
+        {
+          "key": "contaminated-casting",
+          "level": 10,
+          "engName": "Contaminated Casting",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can gain Contamination Levels to empower your spells. Whenever you cast a spell which has increased effects from being cast using a higher-level spell slot, you can increase the spell's level without expending a higher-level spell slot. For each level you increase the spell's level in this way, you gain 1 Contamination Level. For example, if you wanted to cast the 3rd-level spell fireball as if it was a 5th-level spell, you could expend a 3rd-level spell slot and gain 2 Contamination Levels instead. You can't use this feature on a Contaminated Spell, nor to increase a spell's level higher than your highest level spell slot."
+        },
+        {
+          "key": "stabilizing-focus",
+          "level": 10,
+          "engName": "Stabilizing Focus",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "While you are concentrating on a spell, you ignore the Symptoms of any Contamination Levels you have gained, except for a Monstrous Transformation."
+        },
+        {
+          "key": "apotheosis-in-flesh",
+          "level": 14,
+          "engName": "Apotheosis in Flesh",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "If you undergo a Monstrous Transformation, you maintain control over your new form for 1 minute. Unless you die, you revert back to your original form after 24 hours. When you assume your original form, you gain the benefits of a long rest and all Contamination Levels are removed from you. The Game Master determines what memories you retain from your transformation, if any. Regardless, the harrowing experience will haunt you in your nightmares forever, and you gain one form of Drakkenheim Madness."
+        }
+      ]
+    },
+    {
+      "enum": "OATH_OF_HEXES",
+      "className": "PALADIN_2014",
+      "engName": "Oath of Hexes",
+      "shortName5etools": "Hexes",
+      "subclassLevel": 3,
+      "descriptionEng": "Those who swear an oath of hexes are sworn to witch covens, fey creatures, and occult deities of magic, fate, and death. In exchange, this sacred oath empowers paladins with fickle magic to curse those who would try to tempt fate or escape the ire of the Old Gods.\n\n**Tenets of Hexes**\n\n**Serve the Occult.** Deities with power over the future have infused you with occult magic. Through your oath, you are made a mortal vessel for their inscrutable will.\n\n**Keeper of Secrets.** This world harbors dark secrets which are best kept long forgotten. You stand as the protectors of those secrets, preventing them from falling into the hands of weak-willed mortals who would misuse them to evil ends.\n\n**Arbiter of Fate.** The strands of fate were woven long ago, and it is folly to fight them. Misfortune befalls all.\n\n**Show No Mercy.** Though some think your strange powers are dark or corrupted, you vanquish evil with the very curses and magics that they would use against you. Show no mercy to those who resist their fate.",
+      "grantedSpells": [
+        {
+          "classLevel": 3,
+          "spellEng": "Eldritch Blast",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Hellish Rebuke",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Tasha's Hideous Laughter",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Invisibility",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Suggestion",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Bestow Curse",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Fear",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 13,
+          "spellEng": "Dimension Door",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 13,
+          "spellEng": "Polymorph",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 17,
+          "spellEng": "Dominate Person",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 17,
+          "spellEng": "Mislead",
+          "mechanic": "prepared"
+        }
+      ],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "channel-divinity",
+          "level": 3,
+          "engName": "Channel Divinity",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "You gain the following Channel Divinity options:\n\n- **Curse of Hexes** As an action, you curse one creature you can see within 30 feet of you. When you curse a target, choose an ability score. The chosen creature has disadvantage on attack rolls, saving throws, and ability checks using that ability score for one minute or until it drops to 0 hit points or falls unconscious. At the end of each of the cursed creature's turns, it can make a Charisma saving throw against your spell save DC. On a successful save, the curse ends.\n- **Curse of Torment** As a bonus action, you curse one creature you can see within 30 feet of you. Searing pain wracks the target for one minute. While suffering this pain, it takes necrotic damage equal to your paladin level at the start of each of its turns. Each time it takes this damage, it can make a Wisdom saving throw against your spell save DC. On a successful save, the pain ends."
+        },
+        {
+          "key": "oath-spells",
+          "level": 3,
+          "engName": "Oath Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain oath spells at the paladin levels listed in the Oath of Hexes Spells table. See the Sacred Oath class feature for how oath spells work.\n\n**Oath of Hexes Spells**\n\n| Paladin Level | Spells |\n|---|---|\n| 3rd | *hellish rebuke*, *hideous laughter*, *eldritch blast* |\n| 5th | *invisibility*, *suggestion* |\n| 9th | *bestow curse*, *fear* |\n| 13th | *dimension door*, *polymorph* |\n| 17th | *dominate person*, *mislead* |"
+        },
+        {
+          "key": "bewitching-aura",
+          "level": 7,
+          "engName": "Bewitching Aura",
+          "displayType": [
+            "REACTION"
+          ],
+          "descriptionEng": "You emit an eldritch aura out to a range of 10 feet. When an enemy hits you or a creature within 10 feet of you with an attack, you can use your reaction to force that enemy to make a Charisma saving throw against your spell save DC. On a failed save, you can magically redirect the attack to another creature of your choice within 10 feet of you and within range of the attack. The new target is hit by the attack and suffers all damage and effects.\n\nAt 18th level, the range of this aura increases to 30 feet."
+        },
+        {
+          "key": "reversal-of-fortune",
+          "level": 15,
+          "engName": "Reversal of Fortune",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever a creature scores a critical hit against you, the next time you hit that creature with an attack, that attack automatically becomes a critical hit."
+        },
+        {
+          "key": "death-hex",
+          "level": 20,
+          "engName": "Death Hex",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "A creature afflicted by your Curse of Hexes or Curse of Torment becomes vulnerable to all damage."
+        }
+      ]
+    },
+    {
+      "enum": "PATH_OF_THE_HAZE_RAGER",
+      "className": "BARBARIAN_2014",
+      "engName": "Path of the Haze Rager",
+      "shortName5etools": "Haze Rager",
+      "subclassLevel": 3,
+      "descriptionEng": "The first warriors who ventured into Drakkenheim were doomed. Few returned from these early expeditions, and those few who survived were forever changed by the experience. A rare few wrestle the madness of the Haze through a supernatural rage which allows them to channel the eldritch energies of delerium. These Haze Ragers thrive on the contaminated power of delerium, transforming madness and fear into a weapon. Their practice has given them unnatural tolerance for contamination, and some have told legends of these barbarians surviving even the most horrific mutations.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "contaminated-fury",
+          "level": 3,
+          "engName": "Contaminated Fury",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Starting when you choose this path at 3rd level, you can channel contaminated fury into your weapon strikes. Once per turn while you are raging, you can deal an extra 1d8 necrotic damage to a target you hit with one of your weapon attacks unarmed strikes. This extra damage increases at 2d8 when you reach 10th level, and to 3d8 when you reach 14th level.\n\nIn addition, you can draw contamination into yourself to empower your melee weapon attacks further. When you hit a creature with a melee weapon attack, you can choose to give yourself one or more levels of contamination to deal necrotic damage to the target, in addition to the weapon's damage. The extra damage is 2d8 for each level of contamination you choose to gain."
+        },
+        {
+          "key": "inured-to-corruption",
+          "level": 3,
+          "engName": "Inured to Corruption",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "If a spell, such as *purge contamination*, has the sole effect of removing Contamination Levels from you, the caster doesn't need material components to cast the spell on you. In addition, if the spell would normally cause you to gain exhaustion, you don't gain exhaustion from the spell."
+        },
+        {
+          "key": "already-a-monster",
+          "level": 6,
+          "engName": "Already a Monster",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "While you are raging, you ignore the Symptoms of any Contamination Levels you have gained, except for a Monstrous Transformation.\n\nWhenever you would suffer a Mutation from contamination, you can roll twice and choose which Mutation you gain."
+        },
+        {
+          "key": "octarine-blood",
+          "level": 6,
+          "engName": "Octarine Blood",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain resistance to necrotic, poison, psychic, and radiant damage, and your hit point maximum can't be reduced.",
+          "damageResistances": [
+            "NECROTIC",
+            "POISON",
+            "PSYCHIC",
+            "RADIANT"
+          ]
+        },
+        {
+          "key": "consume-corruption",
+          "level": 10,
+          "engName": "Consume Corruption",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You gain the ability to cast the *purge contamination* spell. You can do so a number of times per day equal to your proficiency bonus. You do not need material components when casting the spell in this way. You can't use this ability on yourself.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "PROFICIENCY_BONUS",
+            "operation": "ADD",
+            "base": 0
+          },
+          "featureSpellsEng": [
+            "Purge Contamination"
+          ]
+        },
+        {
+          "key": "voices-in-your-head",
+          "level": 10,
+          "engName": "Voices In Your Head",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Once per day you can cast the *contact other plane* spell. If you fail the Intelligence saving throw, you can choose to gain one Contamination Level instead of being driven mad.",
+          "featureSpellsEng": [
+            "Contact Other Plane"
+          ]
+        },
+        {
+          "key": "breath-of-the-haze",
+          "level": 14,
+          "engName": "Breath of the Haze",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you enter your rage, you surround the area around yourself with a manifestation of the Haze filled with maddening whispers. Mists swirl about you in a 15-foot-radius sphere centered on you, which moves with you. The area within the mists is lightly obscured. Creatures who begin their turn in the mists must make an Intelligence saving throw. The save DC equals 8 + your proficiency bonus + your Constitution modifier. A creature who fails this saving throw takes 3d8 psychic damage and has its speed halved. Additionally, they cannot take reactions until the start of their next turn. When you manifest the mists, you can designate any number of creatures you can see to be unaffected."
+        },
+        {
+          "key": "one-with-the-mists",
+          "level": 14,
+          "engName": "One with the Mists",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You can cast *gaseous form* on yourself. You can do so a number of times equal to your proficiency bonus. You regain all expended uses of this feature when you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "PROFICIENCY_BONUS",
+            "operation": "ADD",
+            "base": 0
+          },
+          "featureSpellsEng": [
+            "Gaseous Form"
+          ]
+        }
+      ]
+    },
+    {
+      "enum": "PATH_OF_THE_OLD_GODS",
+      "className": "BARBARIAN_2014",
+      "engName": "Path of the Old Gods",
+      "shortName5etools": "Old Gods",
+      "subclassLevel": 3,
+      "descriptionEng": "These barbarians consider themselves natural weapons, born of the gods to stand against the enemies of their chosen deity. The Old Gods represent raw power, the untamed wild, and traditional worship. A barbarian who follows the Old Gods is often close to nature, and sees glorious battle as the arena of their gods, and their purpose is to destroy the enemies of their chosen god.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "brute-strength",
+          "level": 3,
+          "engName": "Brute Strength",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You are relentless in battle, filled with a bloodlust and rage of the Old Gods. You are proficient with improvised weapons. Your unarmed strike and attacks with any melee weapons or improvised weapons that aren't light deal damage equal to 1d12 plus your Strength modifier. While you are raging, you gain the following benefits:\n\n- All melee weapons you wield that aren't light gain the heavy and thrown properties, including improvised weapons. A weapon which doesn't specify a thrown range gains a range of 30/60 while you are wielding it.\n- Once on your turn when you hit a creature within 5 feet of you with a melee weapon attack, you can try to grapple or shove that creature as part of the same attack.\n- If your size is Small, you don't have disadvantage on attack rolls when wielding a heavy weapon.",
+          "skillProficiencies": [
+            "INTIMIDATION"
+          ],
+          "skillExpertises": [
+            "INTIMIDATION"
+          ]
+        },
+        {
+          "key": "imbued-by-the-gods",
+          "level": 3,
+          "engName": "Imbued by the Gods",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your natural strength is amplified, and the gods you worship bestow upon you inhuman capabilities:\n\n- You gain proficiency in Intimidation if you don't already have it, and add twice your proficiency bonus to Intimidation checks.\n- You count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift. Your long jump and high jump are doubled."
+        },
+        {
+          "key": "adaptable-combatant",
+          "level": 6,
+          "engName": "Adaptable Combatant",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain a climb speed equal to your walking speed. Additionally, your ability to grab enemies and turn anything into a weapon grows stronger. You gain the following benefits:\n\n- You can try to grapple or shove a creature up to two size categories larger than you.\n- Your speed is no longer halved when you try to move a creature you're grappling.\n- Your unarmed strikes and attacks with improvised weapons count as magical for the purposes of overcoming resistance to bludgeoning, piercing, and slashing damage.\n- You can treat a creature you are grappling as an improvised weapon. When you hit another target using a grappled creature as an improvised weapon, the grappled creature takes damage equal to your Strength modifier plus your proficiency bonus. When you use a creature as an improvised weapon, thrown attacks made with it have a range of 10/20 feet."
+        },
+        {
+          "key": "sturdy-build",
+          "level": 6,
+          "engName": "Sturdy Build",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever you enter your rage or willingly end your rage on your turn, you can expend Hit Dice and regain hit points as if you had finished a short rest."
+        },
+        {
+          "key": "brutal-kills",
+          "level": 10,
+          "engName": "Brutal Kills",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "While you are raging, if you reduce a creature to 0 hit points, you can choose to kill them brutally, tearing off limbs, and savaging your enemy. The violent display terrifies those around you.\n\nAny enemies that can see you must make a successful Wisdom saving throw or become frightened of you for the next minute. The save DC is 8 + your proficiency bonus + your strength modifier\n\nOnce you use this feature, you must finish a short or long rest you can do so again.",
+          "limitedUsesPer": "SHORT_REST",
+          "usesCount": 1
+        },
+        {
+          "key": "gift-of-the-old-gods",
+          "level": 14,
+          "engName": "Gift of the Old Gods",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "The Old Gods have chosen you as their divine weapon, a tool to be used against evil. You gain the following benefits:\n\n- When you are raging, you can attack three times whenever you take the Attack action on your turn.\n- You can grapple or shove any creature, regardless of size.\n- You can add your Strength score to the range of all thrown weapons.\n- When you shove a creature, you can push it 10 feet."
+        }
+      ]
+    },
+    {
+      "enum": "SHADOW_DOMAIN",
+      "className": "CLERIC_2014",
+      "engName": "Shadow Domain",
+      "shortName5etools": "Shadow",
+      "subclassLevel": 1,
+      "descriptionEng": "Clerics of the Sacred Flame know that life is at all times a balance between the light and the dark. Most clerics uphold the flame, whose divine purpose is to hold back the darkness, and offer guidance to those who pass on. Clerics of the Shadow Domain are in tune with the dark side of the divine. They stand to balance all things, practicing the powers of shadow against their enemies. They know that not all deserve the light, and so sending foul horrors to the shadows is their form of righteous justice.",
+      "grantedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Chill Touch",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Minor Illusion",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "False Life",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Sleep",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Darkness",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Pass without Trace",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Hypnotic Pattern",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Nondetection",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Evard's Black Tentacles",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Greater Invisibility",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Cone of Cold",
+          "mechanic": "prepared"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Dream",
+          "mechanic": "prepared"
+        }
+      ],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "bonus-cantrips",
+          "level": 1,
+          "engName": "Bonus Cantrips",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You learn the *chill touch* and *minor illusion* cantrips. These cantrips count as cleric spells for you, and don't count against the number of cleric cantrips you know."
+        },
+        {
+          "key": "domain-spells",
+          "level": 1,
+          "engName": "Domain Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Clerics of the Sacred Flame know that life is at all times a balance between the light and the dark. Most clerics uphold the flame, whose divine purpose is to hold back the darkness, and offer guidance to those who pass on. Clerics of the Shadow Domain are in tune with the dark side of the divine. They stand to balance all things, practicing the powers of shadow against their enemies. They know that not all deserve the light, and so sending foul horrors to the shadows is their form of righteous justice.\n\nYou gain domain spells at the cleric levels listed in the Shadow Domain Spells table. See the Divine Domain class feature for how domain spells work.\n\n**Shadow Domain Spells**\n\n| Cleric Level | Spells |\n|---|---|\n| 1st | *false life*, *sleep* |\n| 3rd | *darkness*, *pass without trace* |\n| 5th | *hypnotic pattern*, *nondetection* |\n| 7th | *black tentacles*, *greater invisibility* |\n| 9th | *cone of cold*, *dream* |"
+        },
+        {
+          "key": "shadow-sight",
+          "level": 1,
+          "engName": "Shadow Sight",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can see normally in darkness, both magical and nonmagical, out to a distance of 300 feet."
+        },
+        {
+          "key": "channel-divinity-cloak-of-the-night",
+          "level": 2,
+          "engName": "Channel Divinity: Cloak of the Night",
+          "displayType": [
+            "ACTION"
+          ],
+          "descriptionEng": "You can use your Channel Divinity to invoke protective shadows.\n\nAs an action, you draw upon a curtain of magical shadow which lasts for 1 minute. When you do, choose one creature you can see within 60 feet of you to be enveloped by the cloak of the night (which can be yourself). While the cloak lasts, that creature has resistance to all damage while it is in dim light or darkness.\n\nIn addition, when you draw the cloak of night, all nonmagical light sources within 60 feet of you become extinguished. Magical light sources are dispelled if they were created by a spell with a level equal to or lower than your proficiency bonus."
+        },
+        {
+          "key": "shifting-shadows",
+          "level": 6,
+          "engName": "Shifting Shadows",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "You can twist shadow around other creatures to pull them through space.\n\nAs an action, you can target one creature you can see within 60 feet of you that is in dim light or darkness. You teleport that creature up to 60 feet to an unoccupied space of your choice you can see that is also in dim light or darkness. The chosen space must be on a surface or in a liquid that can support the target without the target having to squeeze. An unwilling creature that succeeds on a Wisdom saving throw against your spell save DC is unaffected.\n\nYou can use this feature a number of times equal to your proficiency bonus, and you regain all expended uses of it when you finish a long rest.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "PROFICIENCY_BONUS",
+            "operation": "ADD",
+            "base": 0
+          }
+        },
+        {
+          "key": "potent-spellcasting",
+          "level": 8,
+          "engName": "Potent Spellcasting",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can add your Wisdom modifier to the damage you deal with any cleric cantrip."
+        },
+        {
+          "key": "reborn-in-darkness",
+          "level": 17,
+          "engName": "Reborn in Darkness",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You regain 10 hit points at the start of each of your turns while you are in darkness. If you take radiant damage, this regeneration doesn't function until the start of your next turn. You only die if you do not regenerate on your turn. Additionally, you do not age while you are in darkness."
+        }
+      ]
+    },
+    {
+      "enum": "SMUGGLER",
+      "className": "ROGUE_2014",
+      "engName": "Smuggler",
+      "shortName5etools": "Smuggler",
+      "subclassLevel": 3,
+      "descriptionEng": "Whenever someone has something of value, usually illegal, that they need delivered discreetly, they call a smuggler. These rogues are experts at concealing, stealing, and blending in unnoticed to the common folk. They are also uniquely skilled at turning opportunities around when things are not going their way, and using whatever means necessary to achieve their goals. These slippery rogues are crafty and cunning and should not be underestimated.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "blend-into-the-crowd",
+          "level": 3,
+          "engName": "Blend Into the Crowd",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can attempt to hide even when you are obscured only by two or more creatures that aren't hostile to you. Those creatures must be within 5 feet of each other and at least your size or larger."
+        },
+        {
+          "key": "pack-rat",
+          "level": 3,
+          "engName": "Pack Rat",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "descriptionEng": "Provided you have your hands free, you can retrieve and stow handheld items or weapons on your person as part of the action you use them (including the Attack action).\n\nYou have accumulated a collection of miscellaneous gear, which you conceal on your person for emergencies. This gear is kept in a bag, jacket, or backpack that you carry with you. You can retrieve any nonmagical, inanimate item detailed in the Adventuring Gear section of the Core Rules with a value of 25 gp or less and weighing less than 10 pounds. You may use this feature to retrieve a number of items equal to your proficiency bonus, and you regain all expended uses of it when you finish a long rest.\n\nThough otherwise functional, objects retrieved using this feature are visibly worthless junk.",
+          "limitedUsesPer": "LONG_REST",
+          "usesCountSpecial": {
+            "type": "FORMULA",
+            "group": "PROFICIENCY_BONUS",
+            "operation": "ADD",
+            "base": 0
+          }
+        },
+        {
+          "key": "tricks-of-the-trade",
+          "level": 3,
+          "engName": "Tricks of the Trade",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain proficiency with the disguise kit, land vehicles, and water vehicles.\n\nWhenever you make an ability check related to smuggling or concealing objects you add double your proficiency bonus to the check.\n\nIf you are driving a wagon, boat, or other vehicle with which you are proficient, you know tricks and modifications that you can make to build simple smuggler compartments in almost any vehicle. After one hour of work, you can conceal up to one-quarter of the maximum carrying capacity of the vehicle at the Game Master's discretion. It takes one hour of work to modify a Large or smaller vehicle, eight hours to modify a huge vehicle, and two days to modify a Gargantuan or larger vehicle.",
+          "toolProficiencies": [
+            "DISGUISE_KIT",
+            "VEHICLES_LAND",
+            "VEHICLES_WATER"
+          ]
+        },
+        {
+          "key": "slip-past",
+          "level": 9,
+          "engName": "Slip Past",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can move through another creature's space, including hostile creatures, without penalty when you take the Dash or Disengage action on your turn.\n\nWhen you do so, you gain advantage on attack rolls against any creature whose space you moved through this turn."
+        },
+        {
+          "key": "never-tell-me-the-odds",
+          "level": 13,
+          "engName": "Never Tell Me the Odds",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Sometimes when the odds seem against you is the exact right moment to pull a fast one on your foes, using the chaos to get in a vital strike.\n\nYou can still apply your Sneak Attack even when you have disadvantage on the attack roll, so long as you meet the other conditions for making a Sneak Attack."
+        },
+        {
+          "key": "smuggled-spells",
+          "level": 17,
+          "engName": "Smuggled Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Beginning at 17th level, you can store spells cast by other creatures in your bag. Your bag can store up to 6 levels worth of spells at a time.\n\nAny creature can cast a spell of 1st through 5th level into your bag by touching the bag as the spell is cast. The spell has no effect, other than to be stored in your bag. If your bag can't hold the spell, the spell is expended without effect. The level of the slot used to cast the spell determines how much space it uses.\n\nAlternatively, you can place a spell scroll in the bag. The spell is cast and stored in your bag and the spell scroll is destroyed. You can cast any spell stored in your bag. The spell uses the slot level, spell save DC, spell attack bonus, and spellcasting ability of the original caster, but is otherwise treated as if you cast the spell. The spell cast from the bag is no longer stored in it, freeing up space."
+        }
+      ]
+    },
+    {
+      "enum": "URBAN_RANGER",
+      "className": "RANGER_2014",
+      "engName": "Urban Ranger",
+      "shortName5etools": "Urban",
+      "subclassLevel": 3,
+      "descriptionEng": "Urban rangers are less accustomed to nature and the wilds, but to the rooftops and guerilla tactics of city warfare. Training for maneuverability and stealth amongst ruined buildings, and twisting streets, these rangers are at home amongst the ruins and rubble. They are agile runners, skilled snipers, and always able to know where the best vantage points against their enemies are.",
+      "grantedSpells": [
+        {
+          "classLevel": 3,
+          "spellEng": "Feather Fall",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Invisibility",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Haste",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 13,
+          "spellEng": "Dimension Door",
+          "mechanic": "known"
+        },
+        {
+          "classLevel": 17,
+          "spellEng": "Animate Objects",
+          "mechanic": "known"
+        }
+      ],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "gutter-runner",
+          "level": 3,
+          "engName": "Gutter Runner",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain a climb speed equal to your walking speed, and proficiency in the Athletics and Acrobatics skills if you don't already have it. Your proficiency bonus is doubled for any ability check you make that uses either of those proficiencies.\n\nIn addition, when you take the Dash action on your turn, you can move through other creature's spaces without penalty (but not stop there). When you do, your movement doesn't provoke opportunity attacks.",
+          "skillProficiencies": [
+            "ATHLETICS",
+            "ACROBATICS"
+          ],
+          "skillExpertises": [
+            "ATHLETICS",
+            "ACROBATICS"
+          ]
+        },
+        {
+          "key": "urban-ranger-magic",
+          "level": 3,
+          "engName": "Urban Ranger Magic",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You learn an additional spell when you reach certain levels in this class, as shown in the Urban Ranger Spells table. The spell counts as a ranger spell for you, but it doesn't count against the number of ranger spells you know.\n\n**Urban Ranger Spells**\n\n| Ranger Level | Spells |\n|---|---|\n| 3rd | *feather fall* |\n| 5th | *invisibility* |\n| 9th | *haste* |\n| 13th | *dimension door* |\n| 17th | *animate objects* |"
+        },
+        {
+          "key": "vantage-point",
+          "level": 3,
+          "engName": "Vantage Point",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you make a ranged weapon attack against a creature, you gain advantage on the attack roll if there are no other creatures within 5 feet of that target, or if you are 20 feet or more above the target and that creature doesn't have cover."
+        },
+        {
+          "key": "rooftop-mobility",
+          "level": 7,
+          "engName": "Rooftop Mobility",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "Your movement speed increases by 10 feet, and you can take the Dash action as a bonus action on your turn. In addition, you have mastered the means to propel yourself forwards and upwards when you move and climb. When you take the Dash action on your turn, your jumping distance increases to match your movement speed."
+        },
+        {
+          "key": "perfect-position",
+          "level": 11,
+          "engName": "Perfect Position",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you attack a creature with the benefits of your Vantage Point feature, you deal an additional 2d6 damage to the target, and score a critical hit on a d20 roll of 19-20."
+        },
+        {
+          "key": "sitting-duck",
+          "level": 15,
+          "engName": "Sitting Duck",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Once on your turn, when you hit a creature that did not move on its last turn with a ranged weapon attack, that attack automatically becomes a critical hit."
+        }
+      ]
+    },
+    {
+      "enum": "WAY_OF_THE_ARCANE_HAND",
+      "className": "MONK_2014",
+      "engName": "Way of the Arcane Hand",
+      "shortName5etools": "Arcane Hand",
+      "subclassLevel": 3,
+      "descriptionEng": "Monks who practice the Way of the Arcane Hand have trained their bodies and souls to be attuned to the weave of arcane magic. They can harness those cosmic energies and use them to fuel their martial practices. Monks of this tradition, although not mageborn, have gained control over the rawest and most natural forms of power.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "eldritch-flurry",
+          "level": 3,
+          "engName": "Eldritch Flurry",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "Whenever you take the Attack action on your turn, you can cast one of your cantrips in place of one of those attacks.\n\nWhen you use your Flurry of Blows, you can cast a spell with a casting time of 1 action as a bonus action instead of making unarmed strikes. Finally, when you use your action to cast a spell, you may treat this as taking an attack with a monk weapon for the purposes of your other monk features."
+        },
+        {
+          "key": "erudite-education",
+          "level": 3,
+          "engName": "Erudite Education",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain proficiency in the Arcana skill. Whenever you make an Intelligence ability check, you gain a bonus to the check equal to your Wisdom modifier (minimum of +1)",
+          "skillProficiencies": [
+            "ARCANA"
+          ]
+        },
+        {
+          "key": "spellcasting",
+          "level": 3,
+          "engName": "Spellcasting",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you reach 3rd level, you gain the ability to cast spells. See Spell Rules for the general rules of spellcasting and the Spells Listing for the wizard spell list.\n\n***Arcane Focus.*** You can use a monk weapon as an arcane focus for your spellcasting.\n\n***Cantrips.*** You learn two cantrips of your choice from the wizard spell list. You learn an additional wizard cantrip of your choice at 10th level.\n\n**Spell Slots**\n\nThe Way of the Arcane Hand Spellcasting table shows how many spell slots you have to cast your wizard spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.\n\nFor example, if you know the 1st-level spell *thunderwave* and have a 1st-level and a 2nd-level spell slot available, you can cast *thunderwave* using either slot.\n\n**Spell Known of 1st-Level and Higher**\n\nYou know three 1st-level wizard spells of your choice.\n\nThe Spells Known column of the Way of the Arcane Hand Spellcasting table shows when you learn more wizard spells of 1st level or higher of a level for which you have spell slots. For instance, when you reach 7th level in this class, you can learn one new spell of 1st or 2nd level.\n\nWhenever you gain a level in this class, you can replace one of the wizard spells you know with another spell of your choice from the wizard spell list. The new spell must be of a level for which you have spell slots.\n\n***Spellcasting Ability.*** Wisdom is your spellcasting ability for your wizard spells, since you learn your spells through contemplation and meditation. You use your Wisdom whenever a spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a wizard spell you cast and when making an attack roll with one.",
+          "grantsSpellSlots": true
+        },
+        {
+          "key": "arcane-empowerment",
+          "level": 6,
+          "engName": "Arcane Empowerment",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "While you are concentrating on a spell, you add twice the spell's level to the damage rolls of your unarmed strikes and attacks made with monk weapons."
+        },
+        {
+          "key": "focus-power",
+          "level": 11,
+          "engName": "Focus Power",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a spell, you can expend ki points to increase the level of the spell as if you'd cast the spell using a higher-level spell slot. You must use a spell slot as normal to cast the spell, then expend 1 ki point for each level you increase the spell in this way. You can increase the spell's level higher than your highest-level spell slot to a maximum level equal to your proficiency bonus.\n\nFor example, if you're an 11th-level Way of the Arcane Hand monk, when you cast the spell *scorching ray* using a 2nd-level spell slot, you could expend 2 ki points to cast the spell as 4th-level spell."
+        },
+        {
+          "key": "spell-resistance",
+          "level": 11,
+          "engName": "Spell Resistance",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You have advantage on saving throws against spells and magical effects. Furthermore, you have resistance to damage from spells and magical effects."
+        },
+        {
+          "key": "meditative-casting",
+          "level": 17,
+          "engName": "Meditative Casting",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Starting at 17th level, when you cast a spell with a casting time of 1 action that requires your concentration, you can expend ki points equal to the spell's level to modify the spell so that it does not require your concentration. Instead, the spell lasts up to 1 minute, or its maximum duration, whichever is shorter."
+        }
+      ]
+    },
+    {
+      "enum": "WAY_OF_THE_SERPENT",
+      "className": "MONK_2014",
+      "engName": "Way of the Serpent",
+      "shortName5etools": "Serpent",
+      "subclassLevel": 3,
+      "descriptionEng": "Master of the spear, this nimble warrior uses polearms not only as a weapon, but as an extension of themselves, using their weapon to amplify mobility, maneuverability, and combat. Like a snake in the grass, the Way of the Serpent hones one's ability to predict oncoming attacks, deflect from a distance, and strike with deadly precision.",
+      "grantedSpells": [],
+      "expandedSpells": [],
+      "features": [
+        {
+          "key": "serpent-spring",
+          "level": 3,
+          "engName": "Serpent Spring",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can use polearm weapons to vault into the air. While you are wielding a weapon with the Reach property, your jump distance is doubled.\n\nWhile wielding a weapon with the Reach property, when you expend a ki point to use your Step of the Wind feature, your jump distance is instead tripled for the turn, and you gain advantage on your next melee weapon attack you make this turn."
+        },
+        {
+          "key": "serpent-style",
+          "level": 3,
+          "engName": "Serpent Style",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain proficiency with the glaive, halberd, pike, trident, and similar spears and polearms. These weapons count as monk weapons for you, even if they have the heavy or two-handed properties. Furthermore, your grace and mastery of these weapons does not limit your ability to make unarmed strikes while wielding a two-handed weapon.\n\nWhile wielding a quarterstaff, spear, or trident in two hands, that weapon gains the Reach property.",
+          "weaponProficienciesSpecific": [
+            "GLAIVE",
+            "HALBERD",
+            "PIKE",
+            "TRIDENT"
+          ]
+        },
+        {
+          "key": "serpent-strikes",
+          "level": 6,
+          "engName": "Serpent Strikes",
+          "displayType": [
+            "REACTION"
+          ],
+          "descriptionEng": "You learn the following techniques to augment your attacks:\n\n- **Cobra Strike** When a creature you can see moves into your reach, you can use your reaction to make one attack against that creature.\n- **Python Strike** When you hit a creature with an opportunity attack, you can also use your Stunning Strike on that attack without expending a ki point.\n- **Viper Strike** Once on your turn when you hit a creature with a melee weapon attack, you can expend 1 or more ki points, up to a number equal to your proficiency bonus. The attack deals 1d6 poison damage, plus 1d6 additional poison damage per ki point spent, and the target is poisoned until the end of your next turn."
+        },
+        {
+          "key": "serpent-stances",
+          "level": 11,
+          "engName": "Serpent Stances",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "At the start of your turn, you can adopt a serpent stance (no action required). When you do, choose one of the following serpent stances, which last until you are incapacitated or use this feature again.\n\n- **Anaconda Stance.** While using this stance, increase the reach of your melee weapon attacks and unarmed strikes by 10 feet.\n- **Black Mamba Stance.** While using this stance, once per turn when you miss with a weapon attack, you may make an additional melee attack as part of the same action.\n- **Couatl Stance.** While using this stance, you gain a flying speed equal to your walking speed.\n- **Marilith Stance.** While using this stance, you can take one reaction on every turn in combat, instead of once each round."
+        },
+        {
+          "key": "supreme-serpent",
+          "level": 17,
+          "engName": "Supreme Serpent",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you adopt a Serpent Stance, you can instead adopt two serpent stances at the same time, gaining the benefits of both effects."
+        }
+      ]
+    }
+  ],
+  "spells": [
+    {
+      "engName": "Conjure the Deep Haze",
+      "page": 226,
+      "level": 5,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Concentration, up to 10 minutes",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "DRUID",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination.\n\nYou create a 20-foot-radius sphere of the Deep Haze on a point you choose within range. The fog spreads around corners. It lasts for the duration or until strong wind disperses the fog, ending the spell. Its area is heavily obscured.\n\nWhen a creature enters the spell's area for the first time on a turn or starts its turn there, that creature must succeed on a Constitution saving throw. On a failed saving throw, it suffers (8d6) necrotic damage and gains one level of contamination. On a successful save, the creature takes half as much damage and does not gain any contamination levels. Creatures are affected even if they hold their breath or don't need to breathe."
+    },
+    {
+      "engName": "Contaminated Power",
+      "page": 226,
+      "level": 8,
+      "school": "Transmutation",
+      "castingTime": "1 bonus action",
+      "range": "Self",
+      "components": "V, S, M (a delerium shard worth 500 gp, which the spell consumes)",
+      "duration": "1 minute",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. You draw unrestrained arcane magic from the delerium shard you hold in your hand. Until the spell ends, you gain the following benefits:\n\n- When you cast a spell that deals acid, fire, cold, lightning, or poison damage, you can change the damage type to force, necrotic, psychic, or radiant damage.\n- Once per turn when you deal damage with a spell, you can deal an extra 1d12 necrotic damage for each contamination level you have gained to one target of that spell.\n- When you cast a spell that forces a creature to make a saving throw to resist its effects, you can choose to gain one level of contamination. If you do, one target of the spell has disadvantage on its first saving throw made against that spell.\n\nThis spell can't be dispelled by *dispel magic*."
+    },
+    {
+      "engName": "Delerium Blast",
+      "page": 227,
+      "level": 4,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "150 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "BARD",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination.\n\nYou ignite arcane energies stored inside a delerium fragment held in your hand, and hurl it towards a space you can see within range. It explodes in a 20-foot-radius sphere of erratic psychic energy that overwhelms the minds and senses of those within. Each creature in the sphere must succeed on an Intelligence saving throw. On a failed save, a creature takes (10d6) psychic damage and becomes incapacitated until the end of their next turn. On a successful save, a target takes half as much damage and suffers none of the spell's other effects.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 5th level or higher, the damage increases by 2d6 for each slot level above 4th."
+    },
+    {
+      "engName": "Delerium Orb",
+      "page": 227,
+      "level": 1,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. You draw chaotic magical power from the delerium fragment held in your hand, and blast a creature you can see within range with paradoxical power. Choose one ability score, then choose cold, fire, lightning, necrotic, psychic, or radiant damage. The target must succeed on a saving throw using the chosen ability score; it takes 6d6 damage of the chosen type on a failed saving throw, or half as much on a successful one.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 2d6 for each slot level above 1st."
+    },
+    {
+      "engName": "Forced Evolution",
+      "page": 227,
+      "level": 4,
+      "school": "Transmutation",
+      "castingTime": "8 hours",
+      "range": "Touch",
+      "components": "V, S, M (An alchemical cocktail made from rare components and delerium dust worth 250 gold, which the target consumes as part of the spell)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "By means of this spell, you transform a mutation gained from contamination. One of the target's existing mutations is removed and is replaced by a different one. This mutation may be chosen by the Game Master or determined randomly (see Appendix C of Dungeons of Drakkenheim)."
+    },
+    {
+      "engName": "Octarine Spray",
+      "page": 228,
+      "level": 7,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "Self (60-foot cone)",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "BARD",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. Octarine rays of light flash from your hand. Each ray is a different colour and has a different power and purpose, see the table below. Each creature in a 60-foot cone must succeed on a Constitution saving throw. For each target, roll a d8 to determine which colour ray affects it.\n\n| d8 | Octarine Spray Effect |\n|---|---|\n| 1 | The target takes 20d6 psychic damage on a failed save, or half as much damage on a success. |\n| 2 | The target takes 20d6 necrotic damage on a failed save, or half as much damage on a success. |\n| 3 | The target takes 20d6 force damage on a failed save, or half as much damage on a success. |\n| 4 | The target takes 20d6 radiant damage on a failed save, or half as much damage on a success. |\n| 5 | The target takes 20d6 thunder damage on a failed save, or half as much damage on a success. |\n| 6 | At the start of each of its turns, the affected target uses all its movement to move directly towards the closest creature it can see. Then, the affected target uses its action to make a melee attack against a randomly determined creature within its reach. If there is no creature within its reach, the affected target does nothing this turn. At the end of each of its turns, the affected target can make a Wisdom saving throw. If it succeeds, this effect ends for that target. |\n| 7 | At the start of each of its turns, the affected target gains one level of contamination. At the end of each of its turns, an affected target can make a Constitution saving throw. If it succeeds, this effect ends for that target, but any contamination levels gained remain. |\n| 8 | **Special.** The target is struck by an additional ray. Roll again twice. There's no limit to how many additional rays can strike a single creature in this manner. |"
+    },
+    {
+      "engName": "Ray of Contamination",
+      "page": 229,
+      "level": 6,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "DRUID",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. An octarine ray springs from your pointing finger to a creature that you can see within range. The target must succeed on a Constitution saving throw. On a failed save, a creature takes 16d6 necrotic damage and gains 1d4 levels of contamination. On a successful save, a target takes half as much damage and does not gain any contamination levels.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 7th level or higher, you can target one additional creature for each slot level above 6th. The creatures must be within 30 feet of each other when you target them."
+    },
+    {
+      "engName": "Ride the Rifts",
+      "page": 228,
+      "level": 3,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "Self (60-foot line)",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "BARD",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. A stroke of eldritch lightning forming a line 60 feet long and 5 feet wide blasts out from you in a direction you choose. Each creature in the line must succeed on a Dexterity saving throw. A creature takes 10d6 lightning damage on a failed save, or half as much damage on a successful one. You then teleport to an unoccupied space you can see within the line's area.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 4th level or higher, the damage increases by 2d6 for each slot level above 3rd."
+    },
+    {
+      "engName": "Sacrament of the Falling Fire",
+      "page": 229,
+      "level": 9,
+      "school": "Abjuration",
+      "castingTime": "1 hour",
+      "range": "30 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp for each participating creature, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "BARD",
+        "CLERIC",
+        "DRUID",
+        "WARLOCK"
+      ],
+      "descriptionEng": "This spell may only be cast in an area covered by the Deep Haze.\n\nYou perform a holy ceremony involving up to 12 faithful and willing humanoid creatures that ends when each participating creature drives a delerium shard into their chest. Those creatures become sanctified (see the Followers of the Falling Fire dossier in chapter 3 of Dungeons of Drakkenheim).\n\nWhen you finish casting this spell, a hostile shadow appears and attacks each participant, as a manifestation of that character's inner darkness. The GM may determine that a character who carries great anger, fear, or hate in their heart causes a wraith to manifest instead."
+    },
+    {
+      "engName": "Siphon Contamination",
+      "page": 229,
+      "level": 6,
+      "school": "Transmutation",
+      "castingTime": "1 hour",
+      "range": "Touch",
+      "components": "V, S, M (500 gp worth of specially-prepared alchemical fluids and a delerium geode worth 5,000 gp, all of which are consumed by the spell)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "This demanding spell transfers contamination from one creature to another. When you cast this spell, you must first touch either a willing humanoid creature with one or more levels of contamination, or a former humanoid creature whose current form is the result of a monstrous transformation. You then touch a different willing humanoid creature.\n\nIf both creatures touched were willing humanoid creatures, you remove all contamination levels and mutations from the first creature, then the second creature you touch gains a number of contamination levels equal to the number of levels removed from the first creature.\n\nIf the first creature you touch is a former humanoid who suffered a monstrous contamination, and the second creature is a willing humanoid creature with a character level or challenge rating equal to or higher than the challenge rating of the transformed creature, you restore the fully contaminated creature to its original form, then the humanoid creature immediately undergoes a monstrous transformation as if it had gained six contamination levels.\n\nThe second creature touched cannot prevent or negate these contamination levels or an ensuing transformation in any way, or else the spell fails with no effect."
+    },
+    {
+      "engName": "Warp Bolt",
+      "page": 229,
+      "level": 2,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "When you cast this spell, you gain one level of contamination. An arcing bolt of octarine lightning strikes a creature within range. If the target has one or more contamination levels, it is hit automatically. Otherwise, make a ranged spell attack against that creature. On a hit, the target takes 6d6 necrotic damage and gains one level of contamination.\n\nYou can create a new bolt of lightning as your action on any turn until the spell ends.\n\n***At Higher Levels.*** When you cast this spell using a spell slot of 3rd level or higher, you can target 1 additional creature for each spell level above 2nd."
+    }
+  ]
+}

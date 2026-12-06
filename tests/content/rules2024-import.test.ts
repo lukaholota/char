@@ -294,8 +294,11 @@ describe("KR6.2 Phase 3 — full PHB 2024 spell corpus", () => {
 
   const spells = readJson("spells.json") as SpellRecord[];
 
-  it("has exactly the 391 PHB-2024-tagged spell pages accounted for (378 name-matched to 2014 + 13 new/renamed)", () => {
-    expect(spells.length).toBe(391);
+  it("has the 391 PHB-2024 spell pages (378 name-matched to 2014 + 13 new/renamed) plus 54 SCGtD and 11 DoDk spells", () => {
+    expect(spells.filter((s) => s.source === "PHB_2024")).toHaveLength(391);
+    expect(spells.filter((s) => s.source === "SCGTD")).toHaveLength(54);
+    expect(spells.filter((s) => s.source === "DODK")).toHaveLength(11);
+    expect(spells).toHaveLength(456);
   });
 
   it("every spell is marked fully translated with a non-empty name and description", () => {
@@ -320,7 +323,7 @@ describe("KR6.2 Phase 3 — full PHB 2024 spell corpus", () => {
     }
     expect(byKind.new).toBe(10);
     expect(byKind.renamed).toBe(3);
-    expect(byKind.unchanged).toBe(378);
+    expect(byKind.unchanged).toBe(378 + 54 + 11);
   });
 
   it("every renamed spell traces to its 2014 predecessor by old2014EngName", () => {

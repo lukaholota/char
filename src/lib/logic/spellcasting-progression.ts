@@ -102,6 +102,7 @@ const CLERIC_CANTRIPS = SPELL_KNOWLEDGE_2014.CLERIC_2014.cantrips;
 const DRUID_CANTRIPS = SPELL_KNOWLEDGE_2014.DRUID_2014.cantrips;
 const WIZARD_CANTRIPS = SPELL_KNOWLEDGE_2014.WIZARD_2014.cantrips;
 const ARTIFICER_CANTRIPS = SPELL_KNOWLEDGE_2014.ARTIFICER_2014.cantrips;
+const APOTHECARY_CANTRIPS = SPELL_KNOWLEDGE_2014.APOTHECARY_2014.cantrips;
 
 export function formatSpellCountValue(
 	v: SpellCountValue,
@@ -238,6 +239,21 @@ export function getSpellcastingCountsLines(pers: PersWithRelations): Spellcastin
 				name: classTranslations.DRUID_2014,
 				level,
 				cantrips: tableAtLevel(DRUID_CANTRIPS, level),
+				spellsLabel: "Заклинань (знає всі — можна підготувати)",
+				spells: { kind: "formula", formula: `Рівень + модифікатор`, value: prepared },
+			});
+			continue;
+		}
+
+		if (cls === Classes.APOTHECARY_2014) {
+			const ability = (entry.classCastingStat ?? Ability.INT) as Ability;
+			const mod = calculateFinalModifier(pers, ability);
+			const prepared = preparedCount({ level, abilityMod: mod, minPrepared: 1 });
+			lines.push({
+				key: `class:${cls}:${level}`,
+				name: classTranslations.APOTHECARY_2014,
+				level,
+				cantrips: tableAtLevel(APOTHECARY_CANTRIPS, level),
 				spellsLabel: "Заклинань (знає всі — можна підготувати)",
 				spells: { kind: "formula", formula: `Рівень + модифікатор`, value: prepared },
 			});

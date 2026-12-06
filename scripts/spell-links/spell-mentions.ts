@@ -46,6 +46,11 @@ export const SOURCE_FILES: ReadonlyArray<Carrier> = [
   { path: "data/2014/spells.json", edition: "RULES_2014", format: "json" },
   { path: "data/blood-hunter/uk-2014.json", edition: "RULES_2014", format: "json" },
   { path: "data/blood-hunter/uk-2024.json", edition: "RULES_2024", format: "json" },
+  { path: "data/apothecary/uk-2014.json", edition: "RULES_2014", format: "json" },
+  { path: "data/apothecary/uk-2024.json", edition: "RULES_2024", format: "json" },
+  { path: "data/apothecary/creatures-uk-2014.json", edition: "RULES_2014", format: "json", proseKeys: STATBLOCK_PROSE_KEYS },
+  { path: "data/apothecary/creatures-uk-2024.json", edition: "RULES_2024", format: "json", proseKeys: STATBLOCK_PROSE_KEYS },
+  { path: "data/drakkenheim-subclasses/uk-2014.json", edition: "RULES_2014", format: "json" },
 ];
 
 /// Поверхні — генеровані каталоги, які бачить читач. Їх не правлять; вимірювач лише доводить,

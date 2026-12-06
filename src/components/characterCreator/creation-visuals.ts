@@ -1,5 +1,6 @@
 import { ComponentType } from "react";
 import {
+  FlaskConical,
   Flame,
   Skull,
   Shield,
@@ -227,6 +228,16 @@ export function getClassVisual(className: string | null | undefined): CreationVi
       imageSrc,
     };
   }
+  if (isApothecaryKey(key)) {
+    return {
+      icon: FlaskConical,
+      bgGradient: "from-emerald-950/90 via-stone-950/60 to-slate-950",
+      glowColor: "rgba(16, 185, 129, 0.2)",
+      badgeClass: "border-emerald-800/60 bg-emerald-950/50 text-emerald-300",
+      accentBorder: "group-hover:border-emerald-600/60",
+      imageSrc,
+    };
+  }
   if (key.includes("BARBARIAN") || key.includes("ВАРВАР")) {
     return {
       icon: Flame,
@@ -380,6 +391,10 @@ export function getBackgroundCreationVisual(backgroundName: string | null | unde
   };
 }
 
+function isApothecaryKey(key: string): boolean {
+  return key.includes("APOTHECARY") || key.includes("АПТЕКАР");
+}
+
 function isBloodHunterKey(key: string): boolean {
   return key.includes("BLOOD_HUNTER") || key.includes("BLOOD HUNTER") || key.includes("КРИВАВИЙ МИСЛИВЕЦЬ");
 }
@@ -413,6 +428,7 @@ export function getClassHitDie(className: string | null | undefined): string {
 export function getClassPrimaryStats(className: string | null | undefined): string {
   const key = String(className ?? "").toUpperCase();
   if (isBloodHunterKey(key)) return "СПР / СИЛ • ІНТ";
+  if (isApothecaryKey(key)) return "ІНТ • СТА";
   if (key.includes("BARBARIAN") || key.includes("ВАРВАР")) return "СИЛ • СТА";
   if (key.includes("BARD") || key.includes("БАРД")) return "ХАР • СПР";
   if (key.includes("CLERIC") || key.includes("ЖРЕЦЬ")) return "МУД • СТА";

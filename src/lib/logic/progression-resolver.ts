@@ -22,6 +22,7 @@ const CLASS_NAMES_UK: Record<string, string> = {
   WIZARD: 'Чарівник',
   ARTIFICER: 'Винахідник',
   BLOOD_HUNTER: 'Кривавий мисливець',
+  APOTHECARY: 'Аптекар',
 };
 
 const CLASS_HIT_DICE: Record<string, number> = {
@@ -39,6 +40,7 @@ const CLASS_HIT_DICE: Record<string, number> = {
   WIZARD: 6,
   ARTIFICER: 8,
   BLOOD_HUNTER: 10,
+  APOTHECARY: 8,
 };
 
 export class ProgressionResolver {

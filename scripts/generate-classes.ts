@@ -85,6 +85,7 @@ const SUBCLASS_ENG: Record<string, string> = subclassTranslationsEng;
 export function findSubclassSource(classKey: string, subclassKey: string, ruleset: Ruleset): string | null {
   if (ruleset !== "RULES_2024") return null;
   if (classKey === "BLOOD_HUNTER_2024") return "BLOOD_HUNTER";
+  if (classKey === "APOTHECARY_2024") return "SCGTD";
   const legacy = findLegacySubclass2024(classKey, subclassKey);
   if (legacy) return legacy.source;
   const subclass = subclasses2024.find(entry =>

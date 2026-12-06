@@ -2952,5 +2952,221 @@
     ],
     "specialAbilityName": "Переконання",
     "ruleset": "RULES_2014"
+  },
+  {
+    "backgroundId": 4548,
+    "key": "CONTINENTAL_NOBILITY",
+    "name": "Континентальний аристократ",
+    "engName": "Continental Nobility",
+    "source": "DODK",
+    "description": "Під час короткого відпочинку ви можете виголосити надихаючу промову перед кількома союзниками — їх стільки, скільки ваш Бонус Майстерності. Один раз протягом наступних 8 годин кожен із цих союзників може кинути к4 й додати результат до одного кидка атаки, перевірки характеристики чи рятівного кидка.\n\n**Вимога:** персонаж не може бути чародієм, чорнокнижником чи чарівником.",
+    "skillProficiencies": [],
+    "skillChoiceCount": 2,
+    "skillChoiceOptions": [
+      "PERSUASION",
+      "ATHLETICS",
+      "HISTORY",
+      "INTIMIDATION"
+    ],
+    "toolProficiencies": [],
+    "languagesToChooseCount": 2,
+    "items": [
+      {
+        "name": "Перстень-печатка або брошка з родовим гербом",
+        "quantity": 1
+      },
+      {
+        "name": "Плащ кольорів вашого дому",
+        "quantity": 1
+      },
+      {
+        "name": "Гарний одяг",
+        "quantity": 1
+      },
+      {
+        "name": "зм",
+        "quantity": 25
+      }
+    ],
+    "specialAbilityName": "Шляхетна впевненість",
+    "ruleset": "RULES_2014"
+  },
+  {
+    "backgroundId": 4549,
+    "key": "DEVOTED_MISSIONARY",
+    "name": "Відданий місіонер",
+    "engName": "Devoted Missionary",
+    "source": "DODK",
+    "description": "Кількість разів на день, що дорівнює вашому Бонусу Майстерності, ви можете попросити Майстра назвати СК будь-якої вашої перевірки характеристики ще до кидка. Після цього ви вирішуєте, чи кидати кубик.",
+    "skillProficiencies": [],
+    "skillChoiceCount": 2,
+    "skillChoiceOptions": [
+      "HISTORY",
+      "RELIGION",
+      "ARCANA",
+      "NATURE"
+    ],
+    "toolProficiencies": [],
+    "languagesToChooseCount": 2,
+    "items": [
+      {
+        "name": "Бліда мантія",
+        "quantity": 1
+      },
+      {
+        "name": "Скалка делеріуму в склі",
+        "quantity": 1
+      },
+      {
+        "name": "Ціпок",
+        "quantity": 1
+      },
+      {
+        "name": "Амулет із символом обраного бога",
+        "quantity": 1
+      },
+      {
+        "name": "Невелика книжка релігійних текстів",
+        "quantity": 1
+      }
+    ],
+    "specialAbilityName": "Ведений вірою",
+    "ruleset": "RULES_2014"
+  },
+  {
+    "backgroundId": 4550,
+    "key": "MAGEBORN",
+    "name": "Природжений маг",
+    "engName": "Mageborn",
+    "source": "DODK",
+    "description": "Раз на день, після завершення довгого відпочинку, ви можете витратити годину, щоб створити сувій заклинання. Для цього потрібні лише папір і чорнило. Рівень заклинання — не вищий за половину вашого Бонусу Майстерності (з округленням униз). Це має бути заклинання, яке ви знаєте або підготували. Через 24 години сувій розсипається на порох.\n\n**Вимога:** лише бард, чародій, чорнокнижник чи чарівник.\n\n**Інструменти й мова:** ви володієте одним із двох наборів на вибір — каліграфа чи алхіміка — і знаєте драконячу або ельфійську мову.",
+    "skillProficiencies": [],
+    "skillChoiceCount": 2,
+    "skillChoiceOptions": [
+      "ARCANA",
+      "DECEPTION",
+      "INVESTIGATION",
+      "PERCEPTION"
+    ],
+    "toolProficiencies": [
+      "CALLIGRAPHERS_SUPPLIES",
+      "ALCHEMISTS_SUPPLIES"
+    ],
+    "languagesToChooseCount": 1,
+    "items": [
+      {
+        "name": "Вузлувата деревʼяна паличка",
+        "quantity": 1
+      },
+      {
+        "name": "Довгий плащ-пильовик",
+        "quantity": 1
+      },
+      {
+        "name": "Сумка для матеріальних компонентів і зілль",
+        "quantity": 1
+      },
+      {
+        "name": "Амулет або інша важлива для вас дрібничка",
+        "quantity": 1
+      }
+    ],
+    "specialAbilityName": "Книжковий хробак",
+    "ruleset": "RULES_2014"
+  },
+  {
+    "backgroundId": 4551,
+    "key": "SURVIVOR",
+    "name": "Уцілілий",
+    "engName": "Survivor",
+    "source": "DODK",
+    "description": "Ви вмієте очищати їжу й припаси, знайдені в руїнах. Під час короткого відпочинку ви готуєте страву для кількох істот — їх стільки, скільки ваш Бонус Майстерності. Ті, хто її зʼїсть, відновлюють хіти в кількості, що дорівнює вашому рівню. Після цього вони не можуть знову відновити хіти від вашої страви, доки не завершать довгий відпочинок.\n\n**Інструменти:** окрім кухарського начиння, ви володієте ще одним набором ремісничих інструментів на вибір.",
+    "skillProficiencies": [],
+    "skillChoiceCount": 2,
+    "skillChoiceOptions": [
+      "PERCEPTION",
+      "SURVIVAL",
+      "STEALTH",
+      "ATHLETICS"
+    ],
+    "toolProficiencies": [
+      "COOKS_UTENSILS",
+      "ARTISAN_TOOLS"
+    ],
+    "languagesToChooseCount": 0,
+    "items": [
+      {
+        "name": "Кухарське начиння",
+        "quantity": 1
+      },
+      {
+        "name": "Набір скелелаза",
+        "quantity": 1
+      },
+      {
+        "name": "Лопата",
+        "quantity": 1
+      },
+      {
+        "name": "Товсті рукавиці",
+        "quantity": 1
+      },
+      {
+        "name": "Плащ із каптуром",
+        "quantity": 1
+      }
+    ],
+    "specialAbilityName": "Їжа з того, що є",
+    "ruleset": "RULES_2014"
+  },
+  {
+    "backgroundId": 4552,
+    "key": "TREASURE_SEEKER",
+    "name": "Шукач скарбів",
+    "engName": "Treasure Seeker",
+    "source": "DODK",
+    "description": "Ваш Бонус Майстерності подвоюється для будь-якої перевірки характеристики, коли ви обшукуєте руїни Драккенгайму{{Drakkenheim}}.",
+    "skillProficiencies": [
+      "INVESTIGATION"
+    ],
+    "skillChoiceCount": 1,
+    "skillChoiceOptions": [
+      "STEALTH",
+      "INSIGHT",
+      "PERCEPTION"
+    ],
+    "toolProficiencies": [
+      "THIEVES_TOOLS",
+      "CARTOGRAPHERS_TOOLS"
+    ],
+    "languagesToChooseCount": 0,
+    "items": [
+      {
+        "name": "Інструменти злодія",
+        "quantity": 1
+      },
+      {
+        "name": "Темний одяг із каптуром і маскою для обличчя",
+        "quantity": 1
+      },
+      {
+        "name": "Перстень-печатка вигаданого лорда",
+        "quantity": 1
+      },
+      {
+        "name": "Фальшиві документи",
+        "quantity": 1
+      },
+      {
+        "name": "Набір шахрайських кісток",
+        "quantity": 1
+      },
+      {
+        "name": "Колода карт",
+        "quantity": 1
+      }
+    ],
+    "specialAbilityName": "Увага до деталей",
+    "ruleset": "RULES_2014"
   }
 ]

@@ -55,6 +55,13 @@ export const SPELL_PREPARATION_2024: Readonly<Record<string, SpellPreparationTab
     prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25],
     maxSpellLevel: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 9, 9],
   },
+  // O54, адаптація 2024: «рівень + Інт» 2014-го стає колонкою повного заклинача 2024 (як у клірика);
+  // стеля — стовпець «рівень слотів» Аптекаря, заклинання 6–9 рівнів дає лише Велика формула.
+  APOTHECARY_2024: {
+    cantrips: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    prepared: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+    maxSpellLevel: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+  },
 };
 
 export const THIRD_CASTER_PREPARATION_2024: SpellPreparationTable = {
@@ -76,6 +83,7 @@ const SUBCLASS_PREPARATION_TABLES: Readonly<Record<string, SpellPreparationTable
   ELDRITCH_KNIGHT: THIRD_CASTER_PREPARATION_2024,
   ARCANE_TRICKSTER: THIRD_CASTER_PREPARATION_2024,
   ORDER_OF_THE_PROFANE_SOUL: PROFANE_SOUL_PREPARATION_2024,
+  WAY_OF_THE_ARCANE_HAND: THIRD_CASTER_PREPARATION_2024,
 };
 
 export type SpellCounts = { cantrips: number; prepared: number; maxSpellLevel: number };
@@ -108,6 +116,7 @@ const SPELL_LIST_CLASS_BY_THIRD_CASTER: Readonly<Record<string, string>> = {
   ELDRITCH_KNIGHT: "WIZARD_2024",
   ARCANE_TRICKSTER: "WIZARD_2024",
   ORDER_OF_THE_PROFANE_SOUL: "WARLOCK_2024",
+  WAY_OF_THE_ARCANE_HAND: "WIZARD_2024",
 };
 
 export function findPreparableSpellLevelBySpellList(

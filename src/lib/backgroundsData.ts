@@ -42,6 +42,7 @@ export type BackgroundData = {
   description: string;
   skills: BackgroundSkill[];
   skillChoiceCount: number;
+  skillChoiceOptions: BackgroundSkill[];
   tools: string[];
   languagesToChooseCount: number;
   equipmentItems: BackgroundEquipmentItem[];
@@ -62,6 +63,7 @@ type Raw2014Background = {
   description: string;
   skillProficiencies: string[];
   skillChoiceCount: number;
+  skillChoiceOptions?: string[];
   toolProficiencies: string[];
   languagesToChooseCount: number;
   items: BackgroundEquipmentItem[];
@@ -101,6 +103,7 @@ const backgrounds2014: BackgroundData[] = (backgrounds2014Json as Raw2014Backgro
   description: b.description || "",
   skills: (b.skillProficiencies ?? []).map((skill) => ({ enum: skill, nameUa: findSkillLabel(skill) })),
   skillChoiceCount: b.skillChoiceCount ?? 0,
+  skillChoiceOptions: (b.skillChoiceOptions ?? []).map((skill) => ({ enum: skill, nameUa: findSkillLabel(skill) })),
   tools: (b.toolProficiencies ?? []).map(findToolLabel),
   languagesToChooseCount: b.languagesToChooseCount ?? 0,
   equipmentItems: b.items ?? [],
@@ -145,6 +148,7 @@ const backgrounds2024: BackgroundData[] = (backgrounds2024Json as Raw2024Backgro
       nameUa: skill.nameUa || findSkillLabel(skill.enum),
     })),
     skillChoiceCount: 0,
+    skillChoiceOptions: [],
     tools: toolLabel ? [toolLabel] : [],
     languagesToChooseCount: 0,
     equipmentItems: b.equipmentPackage ?? [],

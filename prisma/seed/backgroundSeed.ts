@@ -1394,6 +1394,96 @@ export const seedBackground = async (prisma: PrismaClient) => {
             }
         },
         {
+            name: BackgroundCategory.CONTINENTAL_NOBILITY,
+            source: Source.DODK,
+            skillProficiencies: {
+                choices: [Skills.PERSUASION, Skills.ATHLETICS, Skills.HISTORY, Skills.INTIMIDATION],
+                choiceCount: 2
+            },
+            toolProficiencies: [],
+            languagesToChooseCount: 2,
+            items: [
+                { name: 'Перстень-печатка або брошка з родовим гербом', quantity: 1 },
+                { name: 'Плащ кольорів вашого дому', quantity: 1 },
+                { name: 'Гарний одяг', quantity: 1 },
+                { name: 'зм', quantity: 25 }],
+            specialAbilityName: 'Шляхетна впевненість',
+            description: 'Під час короткого відпочинку ви можете виголосити надихаючу промову перед кількома союзниками — їх стільки, скільки ваш Бонус Майстерності. Один раз протягом наступних 8 годин кожен із цих союзників може кинути к4 й додати результат до одного кидка атаки, перевірки характеристики чи рятівного кидка.\n\n**Вимога:** персонаж не може бути чародієм, чорнокнижником чи чарівником.'
+        },
+        {
+            name: BackgroundCategory.DEVOTED_MISSIONARY,
+            source: Source.DODK,
+            skillProficiencies: {
+                choices: [Skills.HISTORY, Skills.RELIGION, Skills.ARCANA, Skills.NATURE],
+                choiceCount: 2
+            },
+            toolProficiencies: [],
+            languagesToChooseCount: 2,
+            items: [
+                { name: 'Бліда мантія', quantity: 1 },
+                { name: 'Скалка делеріуму в склі', quantity: 1 },
+                { name: 'Ціпок', quantity: 1 },
+                { name: 'Амулет із символом обраного бога', quantity: 1 },
+                { name: 'Невелика книжка релігійних текстів', quantity: 1 }],
+            specialAbilityName: 'Ведений вірою',
+            description: 'Кількість разів на день, що дорівнює вашому Бонусу Майстерності, ви можете попросити Майстра назвати СК будь-якої вашої перевірки характеристики ще до кидка. Після цього ви вирішуєте, чи кидати кубик.'
+        },
+        {
+            name: BackgroundCategory.MAGEBORN,
+            source: Source.DODK,
+            skillProficiencies: {
+                choices: [Skills.ARCANA, Skills.DECEPTION, Skills.INVESTIGATION, Skills.PERCEPTION],
+                choiceCount: 2
+            },
+            toolProficiencies: [ToolCategory.CALLIGRAPHERS_SUPPLIES, ToolCategory.ALCHEMISTS_SUPPLIES],
+            languagesToChooseCount: 1,
+            items: [
+                { name: 'Вузлувата деревʼяна паличка', quantity: 1 },
+                { name: 'Довгий плащ-пильовик', quantity: 1 },
+                { name: 'Сумка для матеріальних компонентів і зілль', quantity: 1 },
+                { name: 'Амулет або інша важлива для вас дрібничка', quantity: 1 }],
+            specialAbilityName: 'Книжковий хробак',
+            description: 'Раз на день, після завершення довгого відпочинку, ви можете витратити годину, щоб створити сувій заклинання. Для цього потрібні лише папір і чорнило. Рівень заклинання — не вищий за половину вашого Бонусу Майстерності (з округленням униз). Це має бути заклинання, яке ви знаєте або підготували. Через 24 години сувій розсипається на порох.\n\n**Вимога:** лише бард, чародій, чорнокнижник чи чарівник.\n\n**Інструменти й мова:** ви володієте одним із двох наборів на вибір — каліграфа чи алхіміка — і знаєте драконячу або ельфійську мову.'
+        },
+        {
+            name: BackgroundCategory.SURVIVOR,
+            source: Source.DODK,
+            skillProficiencies: {
+                choices: [Skills.PERCEPTION, Skills.SURVIVAL, Skills.STEALTH, Skills.ATHLETICS],
+                choiceCount: 2
+            },
+            toolProficiencies: [ToolCategory.COOKS_UTENSILS, ToolCategory.ARTISAN_TOOLS],
+            languagesToChooseCount: 0,
+            items: [
+                { name: 'Кухарське начиння', quantity: 1 },
+                { name: 'Набір скелелаза', quantity: 1 },
+                { name: 'Лопата', quantity: 1 },
+                { name: 'Товсті рукавиці', quantity: 1 },
+                { name: 'Плащ із каптуром', quantity: 1 }],
+            specialAbilityName: 'Їжа з того, що є',
+            description: 'Ви вмієте очищати їжу й припаси, знайдені в руїнах. Під час короткого відпочинку ви готуєте страву для кількох істот — їх стільки, скільки ваш Бонус Майстерності. Ті, хто її зʼїсть, відновлюють хіти в кількості, що дорівнює вашому рівню. Після цього вони не можуть знову відновити хіти від вашої страви, доки не завершать довгий відпочинок.\n\n**Інструменти:** окрім кухарського начиння, ви володієте ще одним набором ремісничих інструментів на вибір.'
+        },
+        {
+            name: BackgroundCategory.TREASURE_SEEKER,
+            source: Source.DODK,
+            skillProficiencies: {
+                fixed: [Skills.INVESTIGATION],
+                choices: [Skills.STEALTH, Skills.INSIGHT, Skills.PERCEPTION],
+                choiceCount: 1
+            },
+            toolProficiencies: [ToolCategory.THIEVES_TOOLS, ToolCategory.CARTOGRAPHERS_TOOLS],
+            languagesToChooseCount: 0,
+            items: [
+                { name: 'Інструменти злодія', quantity: 1 },
+                { name: 'Темний одяг із каптуром і маскою для обличчя', quantity: 1 },
+                { name: 'Перстень-печатка вигаданого лорда', quantity: 1 },
+                { name: 'Фальшиві документи', quantity: 1 },
+                { name: 'Набір шахрайських кісток', quantity: 1 },
+                { name: 'Колода карт', quantity: 1 }],
+            specialAbilityName: 'Увага до деталей',
+            description: 'Ваш Бонус Майстерності подвоюється для будь-якої перевірки характеристики, коли ви обшукуєте руїни Драккенгайму{{Drakkenheim}}.'
+        },
+        {
             name: BackgroundCategory.CUSTOM,
             skillProficiencies: {
                 choiceCount: 2,

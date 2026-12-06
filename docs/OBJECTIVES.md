@@ -59,3 +59,6 @@
 | O51 | [Ігрові кімнати: спільний журнал кидків партії](o51-game-sessions/README.md) |
 | O52 | [Жива мапа: стіни, світло, зір і обʼєкти](o52-dynamic-map/README.md) |
 | O53 | [Магічні предмети діють на листі](o53-magic-item-effects/README.md) |
+| O54 | [Аптекар (Apothecary, SCGtD) в обох редакціях](o54-apothecary/README.md) |
+| O55 | [Передісторії Драккенгайму (Dungeons of Drakkenheim)](o55-drakkenheim-backgrounds/README.md) |
+| O56 | [Підкласи Драккенгайму для звичайних класів](o56-drakkenheim-subclasses/README.md) |

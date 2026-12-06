@@ -231,6 +231,16 @@ describe("Доповнення власника 2026-08-22 — Б9, Б10, шко
     const results = searchOmniIndex("батл мастер", "RULES_2014");
     expect(results.some((item) => item.title === "Майстер бойових мистецтв")).toBe(true);
   });
+
+  it.each(["Драккенгайм", "Драккенхейм", "Дракенгайм", "Дракенхейм"])("O54: «%s» знаходить Аптекаря 2014; у 2024 його ще немає (власник, 2026-12-06)", (query) => {
+    const findClassTitles = (ruleset: "RULES_2014" | "RULES_2024") =>
+      searchOmniIndex(query, ruleset)
+        .filter((item) => item.category === "classes")
+        .map((item) => item.title);
+
+    expect(findClassTitles("RULES_2014")).toContain("Аптекар");
+    expect(findClassTitles("RULES_2024")).not.toContain("Аптекар");
+  });
 });
 
 describe("KR23.8 / Р34 — стара форма назви плану веде на канонічну статтю", () => {

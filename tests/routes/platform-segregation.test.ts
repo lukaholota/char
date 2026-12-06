@@ -120,7 +120,7 @@ describe("KR7.2 / KR7.3 — Platform & Routing Segregation Architecture", () => 
       const spells2024 = getAllSpells("RULES_2024");
 
       expect(spells2014.length).toBeGreaterThan(0);
-      expect(spells2024.length).toBe(391);
+      expect(spells2024.length).toBe(456);
       expect(spells2014.every((s) => s.ruleset === "RULES_2014")).toBe(true);
       expect(spells2024.every((s) => s.ruleset === "RULES_2024")).toBe(true);
     });

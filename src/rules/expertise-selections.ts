@@ -3,6 +3,7 @@ export type ExpertiseGrant = {
   count?: number;
   options?: readonly string[];
   getProficiencyAsWell?: boolean;
+  fixed?: boolean;
 };
 
 export type ExpertiseSelectionInput = {
@@ -24,6 +25,7 @@ export function readExpertiseGrant(value: unknown): ExpertiseGrant | null {
     count: Number.isInteger(count) && count > 0 ? count : undefined,
     options,
     getProficiencyAsWell: record.getProficiencyAsWell === true,
+    fixed: record.fixed === true,
   };
   return grant.count || grant.chooseFromCurrentProficiencies || grant.options?.length ? grant : null;
 }
@@ -67,6 +69,7 @@ function canAssignEverySelection(
 
 export function findExpertiseSelectionProblem(input: ExpertiseSelectionInput): string | null {
   const grants = input.grants
+    .filter((grant) => !isFixedExpertiseGrant(grant))
     .map((grant) => ({
       remaining: grantCount(grant),
       eligible: eligibleSkills(grant, new Set(input.proficientSkills)),
@@ -85,8 +88,16 @@ export function findExpertiseSelectionProblem(input: ExpertiseSelectionInput): s
   return null;
 }
 
+export function isFixedExpertiseGrant(grant: ExpertiseGrant): boolean {
+  return grant.fixed === true && !!grant.options?.length;
+}
+
+export function listFixedExpertiseSkills(grants: readonly ExpertiseGrant[]): string[] {
+  return grants.filter(isFixedExpertiseGrant).flatMap((grant) => grant.options ?? []);
+}
+
 export function countExpertiseSelections(grants: readonly ExpertiseGrant[]): number {
-  return grants.reduce((total, grant) => total + grantCount(grant), 0);
+  return grants.filter((grant) => !isFixedExpertiseGrant(grant)).reduce((total, grant) => total + grantCount(grant), 0);
 }
 
 export type SubclassExpertiseOption = { groupName: string; effectKind: string | null };

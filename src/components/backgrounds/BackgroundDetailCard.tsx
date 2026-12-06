@@ -101,7 +101,10 @@ function OriginFeatBlock({ background, is2024 }: { background: BackgroundData; i
 function findSkillsLabel(background: BackgroundData): string | null {
   const fixed = background.skills.map((s) => s.nameUa);
   if (background.skillChoiceCount > 0) {
-    const choice = `будь-які ${background.skillChoiceCount} на вибір`;
+    const options = background.skillChoiceOptions.map((s) => s.nameUa);
+    const choice = options.length > 0
+      ? `${background.skillChoiceCount} на вибір: ${options.join(", ")}`
+      : `будь-які ${background.skillChoiceCount} на вибір`;
     return fixed.length > 0 ? `${fixed.join(", ")}, ${choice}` : choice;
   }
   return fixed.length > 0 ? fixed.join(", ") : null;

@@ -13,6 +13,11 @@ describe("KR27.7 — найвищий рівень підготовки за к�
     });
   });
 
+  it("Чернець 7 (Шлях містичної руки, SCGtD): третинний заклинач чарівника — 2 замовляння, 5 підготовлених, до 2-го рівня", () => {
+    expect(findSpellCounts2024("MONK_2024", 7, "WAY_OF_THE_ARCANE_HAND")).toEqual({ cantrips: 2, prepared: 5, maxSpellLevel: 2 });
+    expect(findMaxPreparableSpellLevelByClass({ MONK_2024: 7 }, { MONK_2024: "WAY_OF_THE_ARCANE_HAND" })).toEqual({ MONK_2024: 2 });
+  });
+
   it("клас без чаклунства не потрапляє в результат: Воїн 6 / Пройдисвіт 4 без підкласів-заклиначів (№14)", () => {
     expect(findMaxPreparableSpellLevelByClass({ FIGHTER_2024: 6, ROGUE_2024: 4 }, { FIGHTER_2024: "CHAMPION", ROGUE_2024: "THIEF" })).toEqual({});
   });

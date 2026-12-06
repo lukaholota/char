@@ -22,6 +22,7 @@ const LIST_PREPARED_CASTERS_2014: Readonly<Record<string, ListPreparedCaster>> =
   CLERIC_2014: { ability: "WIS", levelDivisor: 1 },
   DRUID_2014: { ability: "WIS", levelDivisor: 1 },
   ARTIFICER_2014: { ability: "INT", levelDivisor: 2 },
+  APOTHECARY_2014: { ability: "INT", levelDivisor: 1 },
 };
 
 export function isListPreparedCaster2014(className: string): boolean {

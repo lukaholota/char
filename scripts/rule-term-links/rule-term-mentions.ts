@@ -55,6 +55,10 @@ export const RULE_TERM_CARRIERS: ReadonlyArray<RuleTermCarrier> = [
   { path: "prisma/seed/raceChoiceOptionSeed.ts", edition: "RULES_2014", format: "ts" },
   { path: "data/blood-hunter/uk-2014.json", edition: "RULES_2014", format: "json" },
   { path: "data/blood-hunter/uk-2024.json", edition: "RULES_2024", format: "json" },
+  { path: "data/apothecary/uk-2014.json", edition: "RULES_2014", format: "json" },
+  { path: "data/apothecary/uk-2024.json", edition: "RULES_2024", format: "json" },
+  { path: "data/apothecary/creatures-uk-2014.json", edition: "RULES_2014", format: "json", kind: "statblock" },
+  { path: "data/apothecary/creatures-uk-2024.json", edition: "RULES_2024", format: "json", kind: "statblock" },
   ...listBastionCarriers(),
   ...listStatblockCarriers(),
 ];

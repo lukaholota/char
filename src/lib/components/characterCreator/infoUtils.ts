@@ -40,7 +40,7 @@ import {
   WeaponProficiencies,
   WeaponProficienciesSpecial,
 } from "@/lib/types/model-types";
-import { describeSkillChoice, formatAnySkillsLabel, normalizeSkillProficiencies } from "@/rules/proficiency";
+import { describeSkillChoice, formatAnySkillsLabel, listFixedSkillProficiencies, normalizeSkillProficiencies } from "@/rules/proficiency";
 import { findSubclassName } from "@/lib/refs/subclass-name";
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
@@ -115,8 +115,9 @@ export const formatSkillProficiencies = (skills?: SkillProficiencies | null) => 
 
   const choice = describeSkillChoice(normalized, ALL_SKILLS);
   if (choice.type === "fixed") return formatList(choice.skills);
-  if (choice.type === "any") return formatAnySkillsLabel(choice.choiceCount);
-  return `Обери ${choice.choiceCount}: ${formatList(choice.options)}`;
+  const fixed = listFixedSkillProficiencies(skills, ALL_SKILLS);
+  const choiceLabel = choice.type === "any" ? formatAnySkillsLabel(choice.choiceCount) : `Обери ${choice.choiceCount}: ${formatList(choice.options)}`;
+  return fixed.length ? `${formatList(fixed)} • ${choiceLabel}` : choiceLabel;
 };
 
 export const formatToolProficiencies = (tools?: string[] | null, chooseCount?: number | null) => {

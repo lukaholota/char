@@ -150,4 +150,29 @@ export const subclassParentClass: Record<string, string> = {
   [subclassTranslations.ORDER_OF_THE_LYCAN]: classTranslations.BLOOD_HUNTER_2014,
   [subclassTranslations.ORDER_OF_THE_MUTANT]: classTranslations.BLOOD_HUNTER_2014,
   [subclassTranslations.ORDER_OF_THE_PROFANE_SOUL]: classTranslations.BLOOD_HUNTER_2014,
+
+  // Apothecary
+  [subclassTranslations.APOTHECARY_ALIENIST]: classTranslations.APOTHECARY_2014,
+  [subclassTranslations.APOTHECARY_CHEMIST]: classTranslations.APOTHECARY_2014,
+  [subclassTranslations.APOTHECARY_EXORCIST]: classTranslations.APOTHECARY_2014,
+  [subclassTranslations.APOTHECARY_MUTAGENIST]: classTranslations.APOTHECARY_2014,
+  [subclassTranslations.APOTHECARY_PATHOGENIST]: classTranslations.APOTHECARY_2014,
+  [subclassTranslations.APOTHECARY_REANIMATOR]: classTranslations.APOTHECARY_2014,
+
+  // Drakkenheim
+  [subclassTranslations.CIRCLE_OF_CONTAMINATION]: classTranslations.DRUID_2014,
+  [subclassTranslations.COLLEGE_OF_DOOMSAYERS]: classTranslations.BARD_2014,
+  [subclassTranslations.COMMANDER]: classTranslations.FIGHTER_2014,
+  [subclassTranslations.COSMIC_PATRON]: classTranslations.WARLOCK_2014,
+  [subclassTranslations.DELERIUM_SOUL]: classTranslations.SORCERER_2014,
+  [subclassTranslations.FLESH_PATRON]: classTranslations.WARLOCK_2014,
+  [subclassTranslations.MALFEASANT]: classTranslations.WIZARD_2014,
+  [subclassTranslations.OATH_OF_HEXES]: classTranslations.PALADIN_2014,
+  [subclassTranslations.PATH_OF_THE_HAZE_RAGER]: classTranslations.BARBARIAN_2014,
+  [subclassTranslations.PATH_OF_THE_OLD_GODS]: classTranslations.BARBARIAN_2014,
+  [subclassTranslations.SHADOW_DOMAIN]: classTranslations.CLERIC_2014,
+  [subclassTranslations.SMUGGLER]: classTranslations.ROGUE_2014,
+  [subclassTranslations.URBAN_RANGER]: classTranslations.RANGER_2014,
+  [subclassTranslations.WAY_OF_THE_ARCANE_HAND]: classTranslations.MONK_2014,
+  [subclassTranslations.WAY_OF_THE_SERPENT]: classTranslations.MONK_2014,
 };

@@ -3,6 +3,7 @@ import { join } from "path";
 import { allMonsters2014 } from "./data/monsters-2014-data";
 import { buildImportedCreatures2014 } from "./aidedd/import-creatures-2014";
 import { buildImportedCreaturesFrom5etools } from "./5etools/creature-batches";
+import { buildCarrierCreatures } from "./5etools/carrier-creatures";
 import { stampCreatureImages } from "./aidedd/creature-images";
 import { failOnShrunkCatalog } from "./lib/fail-on-shrunk-catalog";
 import { stampCreatureSpeeds } from "./lib/stamp-creature-speeds";
@@ -18,7 +19,7 @@ const MINIMUM_EXPECTED_CREATURES_2014 = 962;
 /// Два джерела імпорту, не одне: aidedd закрив те, що публікує, а 5etools — те, чого він не
 /// публікує (KR16.3). Порядок має значення лише для успадкованих записів, які будь-який з
 /// імпортів заміщає за тим самим `creatureId`.
-const imported = [...buildImportedCreatures2014(), ...buildImportedCreaturesFrom5etools("RULES_2014")];
+const imported = [...buildImportedCreatures2014(), ...buildImportedCreaturesFrom5etools("RULES_2014"), ...buildCarrierCreatures("RULES_2014")];
 const importedIds = new Set(imported.map((creature) => creature.creatureId));
 
 /// A legacy entry whose id appears in `imported` is one KR12.3 has reconciled against aidedd — the

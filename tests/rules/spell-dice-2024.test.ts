@@ -52,10 +52,11 @@ const WITHOUT_ROLLS = [
   "Blade Ward", "Guidance", "Resistance", "Shillelagh", "Bane", "Bless", "Alter Self", "Enlarge/Reduce",
   "Ray of Enfeeblement", "Web", "Blink", "Meld Into Stone",
   "Confusion", "Animate Objects", "Reincarnate", "Control Weather", "Wish",
+  "Controlled Mutation", "Contaminated Power",
 ];
 
 /// Вищий слот додає цілі, а не кубики.
-const UPCAST_WITHOUT_DICE = ["Cordon of Arrows", "Chain Lightning", "Grasping Vine"];
+const UPCAST_WITHOUT_DICE = ["Cordon of Arrows", "Chain Lightning", "Grasping Vine", "Envenom", "Grasping Ghost", "Last Rites", "Ray of Contamination", "Warp Bolt"];
 
 describe("таблиця кубиків 2024 збігається з описами заклинань", () => {
   it("кожне заклинання таблиці є в каталозі 2024, а його кубики, ряткидок, атака й модифікатор — в описі", () => {

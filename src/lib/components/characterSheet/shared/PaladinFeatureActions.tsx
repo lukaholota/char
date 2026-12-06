@@ -11,9 +11,9 @@ import { changeSpellPoints, spendPactSlot, spendSpellSlot } from "@/lib/actions/
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { createOperationId } from "@/lib/offline/queue";
 import type { OfflineOperation } from "@/lib/offline/operations";
-import { calculateCasterLevel } from "@/lib/logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
-import { getPactMagicSlots, getStandardSpellSlots } from "@/rules/spellcasting";
+import { getStandardSpellSlots } from "@/rules/spellcasting";
 import { buildCastingOptionKey, listCastingSlotOptions, type CastingSlotOption } from "@/rules/spell-casting-slots";
 import { countDivineSmiteDice, findLayOnHandsDefault } from "@/rules/paladin-actions";
 import { findCastingSpellPoints } from "@/rules/spell-points";
@@ -183,7 +183,7 @@ function ActionFooter({ children }: { children: ReactNode }) {
 
 function listSmiteSlotOptions(pers: PersWithRelations): SlotOption[] {
   const caster = calculateCasterLevel(pers);
-  const pact = getPactMagicSlots(caster.pactLevel, SPELL_SLOT_PROGRESSION.PACT);
+  const pact = findPactSlots(pers);
   const maxSpellSlots = getStandardSpellSlots(caster.casterLevel, SPELL_SLOT_PROGRESSION.FULL);
   return listCastingSlotOptions({
     spellLevel: 1,

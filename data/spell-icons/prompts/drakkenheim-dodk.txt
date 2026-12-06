@@ -1,0 +1,311 @@
+# Промпти іконок заклинань DoDk (O56) — 11 штук
+
+Формат і порядок роботи — як у INSTRUCTION.md: блок іде в генерацію дослівно, під зображенням — лише імʼя файлу.
+
+========================================================================
+## 1 / 11. Conjure the Deep Haze → conjure-the-deep-haze.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: rose pink only — the whole glyph is that one hue.
+
+SUBJECT: a dense round cloud with curling wisps at its edges
+
+Square 1:1 image.
+
+========================================================================
+## 2 / 11. Contaminated Power → contaminated-power.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: an open hand holding a jagged crystal shard that radiates short rays
+
+Square 1:1 image.
+
+========================================================================
+## 3 / 11. Delerium Blast → delerium-blast.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a jagged crystal shard bursting apart inside a ring of sparks
+
+Square 1:1 image.
+
+========================================================================
+## 4 / 11. Delerium Orb → delerium-orb.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a faceted crystal orb flying with a short trail
+
+Square 1:1 image.
+
+========================================================================
+## 5 / 11. Forced Evolution → forced-evolution.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a twisted strand that splits into two different branching shapes
+
+Square 1:1 image.
+
+========================================================================
+## 6 / 11. Octarine Spray → octarine-spray.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a cone of separate rays fanning out from an open palm
+
+Square 1:1 image.
+
+========================================================================
+## 7 / 11. Ray of Contamination → ray-of-contamination.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a single straight ray shooting from a pointing finger
+
+Square 1:1 image.
+
+========================================================================
+## 8 / 11. Ride the Rifts → ride-the-rifts.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale cyan only — the whole glyph is that one hue.
+
+SUBJECT: a lightning bolt ending in a small swirling portal
+
+Square 1:1 image.
+
+========================================================================
+## 9 / 11. Sacrament of the Falling Fire → sacrament-of-the-falling-fire.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: amber only — the whole glyph is that one hue.
+
+SUBJECT: a falling comet above a small kneeling figure
+
+Square 1:1 image.
+
+========================================================================
+## 10 / 11. Siphon Contamination → siphon-contamination.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: two open hands with a curved arrow flowing from one to the other
+
+Square 1:1 image.
+
+========================================================================
+## 11 / 11. Warp Bolt → warp-bolt.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a forked arcing bolt with a crystal spark at its tip
+
+Square 1:1 image.

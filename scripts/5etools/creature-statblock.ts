@@ -88,6 +88,7 @@ const SOURCE_KEYS: Record<string, string> = {
   XPHB: "PHB_2024",
   FRAiF: "FRAiF",
   RHW: "RHW",
+  SCGtD: "SCGTD",
 };
 
 export function findSourceKeyByBookCode(code: string): string {

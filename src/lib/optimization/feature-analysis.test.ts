@@ -4,6 +4,8 @@ import { bindingSchema, entitySchema } from "./schema";
 import { findBoundFeatureContent } from "./feature-analysis";
 import { readSliceArticle, readSliceBindings, readSlicePreview, readSubclassRating, collectSliceCatalog } from "./slice-reader";
 import { validateCorpus } from "./validation";
+import { APOTHECARY_SUBCLASS_NAMES } from "../../../prisma/seed/apothecary";
+import { readDrakkenheimSource } from "../../../prisma/seed/drakkenheimSubclasses";
 import { collectFeatureBindingCandidates } from "../../../scripts/rpgbot/generate-feature-bindings";
 import { collectAll2014Bindings, collectDedicatedFeatureBindingCandidates } from "../../../scripts/rpgbot/generate-feature-bindings";
 
@@ -92,7 +94,9 @@ it("validates all 2014 comparison candidates against their own articles and cata
 
 it("rates every 2014 subclass that RPGbot covers", async () => {
   const bindings = await readSliceBindings();
-  const subclasses = collectSliceCatalog("RULES_2014").filter((entity) => entity.kind === "subclass");
+  // RPGbot не має гайдів до Драккенгайму (SCGtD): ні Аптекаря, ні підкласів O56.
+  const uncovered = new Set<string>([...APOTHECARY_SUBCLASS_NAMES, ...readDrakkenheimSource().subclasses.map((subclass) => subclass.enum)]);
+  const subclasses = collectSliceCatalog("RULES_2014").filter((entity) => entity.kind === "subclass" && !uncovered.has(entity.entityKey));
   const unrated: string[] = [];
   for (const subclass of subclasses) if (!(await readSubclassRating(subclass, bindings))?.score) unrated.push(subclass.entityKey);
   expect(unrated).toEqual([]);

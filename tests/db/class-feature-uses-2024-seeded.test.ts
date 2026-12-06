@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
 import { buildFeatureEngNames } from "../../prisma/seed/classSeed2024";
 import { CLASSES_JSON } from "../../scripts/2024/parse-class-feature-uses";
-import { BLOOD_HUNTER_CLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_CLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 type FeatureEng = {
   level: number;
@@ -93,7 +93,7 @@ describe("лічильники класових фіч 2024 у базі", () => 
       where: {
         ruleset: "RULES_2024",
         // Кривавий мисливець — власний носій O45, його звіряє blood-hunter-carrier.
-        classFeatures: { some: { class: { name: { notIn: [...BLOOD_HUNTER_CLASS_NAMES] } } } },
+        classFeatures: { some: { class: { name: { notIn: [...CARRIER_CLASS_NAMES] } } } },
         OR: [{ usesCount: { not: null } }, { limitedUsesPer: { not: null } }, { usesPoolKey: { not: null } }],
       },
       select: { engName: true },

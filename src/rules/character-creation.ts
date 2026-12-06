@@ -9,7 +9,7 @@ import {
 } from "./abilities";
 import { findEffectiveRacialASI, listRacialChoiceGroups } from "./racial-ability-choices";
 import { calculateInitialHitPoints } from "./health";
-import { calculateCasterLevel } from "./spellcasting";
+import { calculateCasterLevel, findPactProgression } from "./spellcasting";
 import type { AbilityKey, AbilityScores, BackgroundASIChoice, SpellcastingKind } from "./types";
 import { getRulesStrategy } from "./strategies";
 import type { RulesetId } from "./strategies/types";
@@ -124,12 +124,10 @@ export function getInitialSpellSlots(input: {
   pactProgression: Record<number, { slots: number; level: number }>;
 }): { currentSpellSlots: number[]; currentPactSlots: number } {
   // Паладин і слідопит 2024 мають слоти вже на 1-му рівні: половина вгору дає рівень заклинача 1.
-  const caster = calculateCasterLevel(
-    { level: 1, characterClass: { name: input.className, spellcastingType: input.spellcastingType } },
-    input.ruleset ?? "RULES_2014",
-  );
+  const character = { level: 1, characterClass: { name: input.className, spellcastingType: input.spellcastingType } };
+  const caster = calculateCasterLevel(character, input.ruleset ?? "RULES_2014");
   const standard = input.standardProgression[caster.casterLevel] ?? [];
-  const pact = input.pactProgression[caster.pactLevel];
+  const pact = findPactProgression(character, input.pactProgression)[caster.pactLevel];
 
   return {
     currentSpellSlots: Array.from({ length: 9 }, (_, index) => toSlotCount(standard[index])),

@@ -42,6 +42,7 @@ const AREA_OVERRIDES: Record<string, SpellArea | null> = {
   "Earthquake": { shape: "circle", sizeFeet: 100 },
   "Warding Wind": { shape: "circle", sizeFeet: 10 },
   "Calm Emotions": { shape: "circle", sizeFeet: 20 },
+  "Mephitic Vapors": { shape: "circle", sizeFeet: 20 },
 };
 
 function findFirstAreaPhrase(text: string): AreaPhrase | null {

@@ -4,6 +4,7 @@ import { GeneratedCreature } from "./generate-creatures";
 import { createCreature } from "./data/creature-builder";
 import { buildImportedCreatures2024 } from "./aidedd/import-creatures-2024";
 import { buildImportedCreaturesFrom5etools } from "./5etools/creature-batches";
+import { buildCarrierCreatures } from "./5etools/carrier-creatures";
 import { stampCreatureImages } from "./aidedd/creature-images";
 import { failOnShrunkCatalog } from "./lib/fail-on-shrunk-catalog";
 import { stampCreatureSpeeds } from "./lib/stamp-creature-speeds";
@@ -264,7 +265,7 @@ const handWrittenCreatures2024: GeneratedCreature[] = [
 /// Два джерела імпорту, як і в каталозі 2014: aidedd закрив те, що публікує, а 5etools — те,
 /// чого він не публікує (KR16.3). До партії 2024 тут стояв лише aidedd, тож переклади партій
 /// нікуди не доїжджали б.
-const imported = [...buildImportedCreatures2024(), ...buildImportedCreaturesFrom5etools("RULES_2024")];
+const imported = [...buildImportedCreatures2024(), ...buildImportedCreaturesFrom5etools("RULES_2024"), ...buildCarrierCreatures("RULES_2024")];
 const importedIds = new Set(imported.map((creature) => creature.creatureId));
 
 /// Успадкований запис, чий id є серед імпортованих, заміщується імпортованим — те саме

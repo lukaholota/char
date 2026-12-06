@@ -66,6 +66,7 @@ export type SkillProficienciesArray = Skills[];
 export type SkillProficienciesChoice = {
   options: Skill[]; // або Skills[], якщо хочеш напряму з Prisma
   choices?: Skill[]; // Alias for options found in some seeds
+  fixed?: Skill[];
   choiceCount: number;
   chooseAny?: boolean;
 };

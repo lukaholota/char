@@ -86,8 +86,8 @@ describe("KR25.2 — ключ заклинання 2024 не залежить в
     const spells2014 = getAllSpells("RULES_2014");
     const spells2024 = getAllSpells("RULES_2024");
 
-    expect(spells2014).toHaveLength(525);
-    expect(spells2024).toHaveLength(391);
+    expect(spells2014).toHaveLength(590);
+    expect(spells2024).toHaveLength(456);
 
     for (const list of [spells2014, spells2024]) {
       expect(findDuplicates(list.map((spell) => spell.engName))).toEqual([]);
@@ -188,7 +188,7 @@ describe("KR25.2 — канонічна адреса, статичні стор�
   });
 
   it("generateStaticParams обох редакцій віддає слаги, а не номери", async () => {
-    for (const [buildParams, count] of [[buildStaticParams2024, 391], [buildStaticParams2014, 525]] as const) {
+    for (const [buildParams, count] of [[buildStaticParams2024, 456], [buildStaticParams2014, 590]] as const) {
       const keys = (await buildParams()).map((entry) => entry.spellId);
       expect(keys).toHaveLength(count);
       expect(keys.filter((key) => /^\d+$/.test(key))).toEqual([]);

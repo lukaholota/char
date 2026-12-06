@@ -1,0 +1,327 @@
+# Партія 1 з 2 — зображення 1–20 із 21
+
+Згенеруй ці зображення по черзі, по одному на повідомлення, у порядку списку.
+Кожне — окреме зображення на весь кадр, не колаж і не сітка, без жодного тексту на ньому.
+Перед кожним напиши одним рядком «номер/усього імʼя-файлу» з заголовка блока — коментарі не потрібні.
+Якщо зображення заблоковано фільтром, один раз повтори блок із спокійнішою сценою (без шкоди чи загрози людям), а якщо знову — напиши SKIPPED і йди далі.
+Кожен промпт самодостатній: нічого не переноси з попереднього.
+
+========================================================================
+## 1 / 21. apothecary-alienist.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Wide symmetrical shot from the back row of a steep, empty wooden lecture theatre, 28mm, looking down at the lit floor below. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: In the centre of an old anatomy theatre stands a single brass-and-glass bell jar on a pedestal. Inside it floats a softly glowing, brain-shaped nebula of violet light, slowly unfolding like coral, and thin threads of thought-light spill up out of the jar into the dark air, where they hang as drifting rings, spirals and loose eye-like shapes made of light. Slate boards around the theatre are covered only in chalk spirals, concentric circles and arrows, never writing. A lone empty chair sits beside the pedestal, a doctor's leather bag open on it with a brass stethoscope and corked vials, and a few loose sheets drift in the air.
+
+Colour: pale ghost-violet thought-light with cold teal chalk dust, over a darker, mostly neutral environment.
+
+========================================================================
+## 2 / 21. apothecary-chemist.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Low ground-level wide shot down a narrow ruined alley, 18mm, frozen at a very high shutter speed. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A small round glass grenade has just burst in mid-air above the cobbles of a narrow, rain-slick alley between leaning half-timbered houses: a blossoming ball of fire whose core burns white-orange and whose edges curl into strange chemical flames of cobalt blue and copper green. Shards of glass glitter outward in a perfect ring, a cork spins away trailing smoke, and drops of rain flash into steam where they meet the flame. At the very edge of the frame a gloved hand in a leather bracer has just let go, a bandolier of stoppered flasks visible at the wrist.
+
+Colour: incandescent white-orange with cobalt-blue chemical flame edges, over a darker, mostly neutral environment.
+
+========================================================================
+## 3 / 21. apothecary-exorcist.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Centred symmetrical shot straight down the nave of a ruined chapel at eye level, 35mm, the figure seen from behind and cropped at the waist in the foreground. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: On the cracked floor of a roofless chapel, a ring of poured salt and dozens of short candles surrounds a writhing, shapeless shadow-spirit with no face, which is tearing apart into black smoke and ash as pale light pours into it. In the foreground a figure seen from behind holds up a silver holy symbol on a chain, the light streaming from it; in the other hand an open prayer book with blank pages flutters in a sudden wind, and a censer swings on its chain trailing white smoke. Broken pews, fallen stained-glass shards without images, and rain falling through the open roof.
+
+Colour: warm candle gold and pale silver light against deep blue-black, over a darker, mostly neutral environment.
+
+========================================================================
+## 4 / 21. apothecary-mutagenist.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Extreme low worm's-eye angle from the water surface of a flooded cistern, 16mm, the figure towering from behind and slightly to one side. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: Knee-deep in black water in a vaulted underground cistern, a hulking figure seen from behind is mid-transformation: one shoulder and arm have swollen into ridged, oversized muscle, veins glowing molten amber beneath the skin, the shirt split along the back, and steam rising off the body into the cold air. An empty brass-and-glass syringe of glowing serum drops from the other hand, caught a hand's width above the water. Ripples spread out in rings, glowing amber reflections dance on the dripping brick arches, and a single shaft of grey daylight falls through a broken grate above.
+
+Colour: molten amber-gold serum glow against cold wet slate grey, over a darker, mostly neutral environment.
+
+========================================================================
+## 5 / 21. apothecary-pathogenist.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Extreme macro close-up at table height, 100mm macro lens, razor-thin depth of field, the nearest dish in crisp focus. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: On the folding table of a canvas field laboratory, a row of glass petri dishes and stoppered culture flasks hold bioluminescent spores that have grown into tiny glowing fungal forests and coral-like colonies. From the nearest dish a slow plume of glowing spores lifts into the air like drifting embers. Beside them lie a plague doctor's beaked leather mask, a brass microscope, tweezers and a pair of gloves. Behind, blurred through the open tent flap, a foggy quarantined street with doors marked by plain painted crosses and distant lanterns.
+
+Colour: bioluminescent cyan spores with rust-red and dull brass, over a darker, mostly neutral environment.
+
+========================================================================
+## 6 / 21. apothecary-reanimator.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. High three-quarter angle from above the foot of a stone slab, 35mm, a storm-lit cellar receding behind. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: In a vaulted stone cellar during a thunderstorm, a huge patchwork hound stitched together from mismatched pieces lies on an operating slab, copper wires and glass coils fastened along its flank. A crackling arc of electricity leaps from a tall brass coil into its chest; one forepaw twitches and one eye is just opening with a faint glow. Jars of fluid, hanging chains, a rack of surgical tools and a hand-cranked generator crowd the shadows, and rain streams down a high barred window lit white by lightning.
+
+Colour: electric white-blue arcs with warm copper and deep shadow, over a darker, mostly neutral environment.
+
+========================================================================
+## 7 / 21. barbarian-old-gods.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Very wide establishing shot from behind, 24mm, the figure small in the lower third, the sky taking up most of the frame. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: On a misty highland hill crowned by a ring of ancient moss-covered standing stones, a barbarian seen from behind kneels with one hand on a huge stone maul planted head-down in the turf. Above the stones looms an enormous, faint silhouette of an antlered giant made of mist and moonlight, its head bowed towards the kneeling warrior, its outline dissolving into drifting cloud. Ravens circle the stones, offerings of bone and feathers hang from cords on the nearest stone, and a cold wind flattens the heather.
+
+Colour: moss green and cold moonlight silver with a faint ember glow on the maul, over a darker, mostly neutral environment.
+
+========================================================================
+## 8 / 21. barbarian-haze-rager.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Tight medium shot from directly behind, over the shoulders, 24mm, inside thick drifting fog. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A barbarian seen from behind bursts through a wall of glowing magenta haze in the ruined streets of a fallen city. Small jagged shards of purple crystal have grown out of the shoulders and along the spine, veins glow with the same shifting light, and a heavy greataxe drags behind, striking sparks from the cobbles. In the haze ahead, warped figures made only of fog loom and dissolve like half-heard whispers, and broken houses lean inward on both sides.
+
+Colour: shifting magenta-violet haze with hot orange sparks, over a darker, mostly neutral environment.
+
+========================================================================
+## 9 / 21. bard-doomsayers.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Low angle from the square up at a ruined bell tower, 50mm, the bell in the upper third. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A great cracked bronze bell swings in the open belfry of a half-ruined bell tower at dusk. Visible rings of sound ripple outward from it through a sky filled with ravens and falling ash, and a dark eclipse hangs low behind the tower. On the parapet beside the bell a hooded figure seen from behind stands with arms raised wide, tattered robes streaming. Below, the empty square is scattered with guttering lanterns and torn banners without emblems.
+
+Colour: tarnished bronze and ash grey under a blood-orange eclipse sky, over a darker, mostly neutral environment.
+
+========================================================================
+## 10 / 21. cleric-shadow.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Centred interior shot at eye level, 35mm, the figure seen from behind in the middle ground. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: Inside a temple of the sacred flame at night, a great stone brazier burns with a pure white-gold fire. But the shadows it throws are alive: long tendrils of velvet darkness peel off the pillars and floor and coil gently around a cloaked priest seen from behind, half of whose cloak is dissolving into the same darkness, faint stars glinting inside it. The priest holds one hand out towards the shadows and one towards the flame, standing exactly on the line between light and dark.
+
+Colour: white-gold flame against velvet black with a deep violet sheen, over a darker, mostly neutral environment.
+
+========================================================================
+## 11 / 21. druid-contamination.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Ground-level wide-angle shot with the lens almost touching the soil, 14mm, the tree towering behind. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: At the rim of a smoking meteor crater, a gnarled old oak is overgrown with glowing purple crystals that burst through its bark; its leaves are turning into thin crystalline shards that chime in the wind. Strange luminous flowers, pale fungi and twisting roots bloom out of the poisoned soil around it. In the foreground a wooden staff wrapped in crystal-veined vines stands planted in the earth, and a thin violet haze rolls across the ground.
+
+Colour: delerium violet with pale bone white and sickly moss green, over a darker, mostly neutral environment.
+
+========================================================================
+## 12 / 21. fighter-commander.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. High vantage shot from behind and above the figure, 35mm, looking over the shoulder down onto a battlefield. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A commander in dented plate armour and a torn cloak, seen from behind, stands on top of a rubble barricade with a longsword raised and pointing forward. Beside them a plain war banner without any emblem snaps in the wind. Below, a disciplined line of soldiers with tall shields advances in tight formation through a smoking, broken city gate, spear points catching the light, signal fires burning on the walls on both sides.
+
+Colour: steel blue and crimson banner with low dawn gold, over a darker, mostly neutral environment.
+
+========================================================================
+## 13 / 21. monk-serpent.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Strongly canted (dutch-angle) mid-height frame, 24mm, frozen at a high shutter speed. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: In a rain-soaked ruined courtyard around a dry stone fountain, a long spear is caught mid-spin; its motion-blurred arc of light coils into the shape of a giant striking serpent made of rain and light, the spearhead lunging forward at its head. The monk wielding it is only a dark silhouette from behind, cropped at the waist, bare feet sliding through a puddle that splashes up in frozen droplets. Broken columns and hanging ivy surround the courtyard.
+
+Colour: jade green light on wet slate and rain, over a darker, mostly neutral environment.
+
+========================================================================
+## 14 / 21. monk-arcane-hand.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Extreme close-up at shoulder height, 85mm, very shallow depth of field, the palm in crisp focus. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A cloth-wrapped forearm and open palm, cropped at the elbow, stop a crackling bolt of arcane energy dead in the air a hand's width from the skin; the bolt splinters into sparks against the palm. Flowing ribbons of blue arcane weave, made of plain lines and circles with no symbols, wind around the forearm like silk. Behind, blurred, a vast academy library with tall shelves, floating books and drifting motes of light.
+
+Colour: arcane sapphire blue with silver sparks, over a darker, mostly neutral environment.
+
+========================================================================
+## 15 / 21. paladin-hexes.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Low centred angle, 24mm, the figure kneeling in the foreground seen from behind, the clearing rising behind. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: In a moonlit forest clearing ringed by twisted hawthorn trees, a paladin seen from behind kneels before a witch's altar of antlers, bones and candles, a blackened greatsword planted point-down before them. Above the altar loom three tall, thin, faceless spectral women draped in veils, together holding a spindle from which a single glowing thread runs down and winds around the sword's crossguard. Pale moths swirl in the candlelight and mist creeps between the trees.
+
+Colour: bruised plum and candle amber with moon silver, over a darker, mostly neutral environment.
+
+========================================================================
+## 16 / 21. ranger-urban.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Over-the-shoulder telephoto shot, 135mm, from behind a crouching figure on a rooftop, compressing the long street below. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A hooded ranger crouches on the broken head of a gargoyle high on a ruined rooftop at dusk, longbow half-drawn, looking down a long street of collapsed half-timbered houses towards a distant crater glowing on the horizon. A grappling rope runs from the ranger's belt to a chimney, loose roof tiles slide away, and crows lift off the ridge. Smoke rises from a few distant fires in the dead city.
+
+Colour: dusky teal sky with ember orange fires, over a darker, mostly neutral environment.
+
+========================================================================
+## 17 / 21. rogue-smuggler.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Low angle at water level inside a canal tunnel, 28mm, the boat coming towards the camera. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A narrow flat-bottomed boat slips silently through a dark canal tunnel beneath a ruined city, a hooded lantern on the bow throwing a small pool of warm light. Under a pulled-back tarp, a false-bottomed chest lies open, revealing shards of glowing purple crystal packed in straw. A gloved hand holds the tarp; the rest of the smuggler is only shadow. Rats watch from a ledge, water drips from the brick vault, and far ahead the torches of a guard post glint on the water.
+
+Colour: guttering lantern amber with glowing contraband violet, over a darker, mostly neutral environment.
+
+========================================================================
+## 18 / 21. sorcerer-delerium-soul.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Symmetrical centred medium-wide shot from behind at plaza level, 28mm. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: A figure seen from behind floats a little above a shattered city plaza while reality around them breaks into hovering fragments: chunks of cobblestone, a bent lamppost, a broken cart wheel and countless raindrops hang frozen in the air, some falling upward. Glowing purple crystal veins run along the figure's bare arms, and in front of them the air itself is cracked like a mirror, through which a different, upside-down sky is visible.
+
+Colour: prismatic violet light with mirror silver, over a darker, mostly neutral environment.
+
+========================================================================
+## 19 / 21. warlock-cosmic.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Very wide upward-tilted shot, 16mm, the figure tiny at the bottom of the frame and the night sky filling the rest. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: On the roof of a ruined observatory beside a broken brass telescope, a lone figure seen from behind raises one hand to the sky. A meteor shower streaks down, and the stars overhead have drawn themselves into a vast, incomprehensible shape: a nebula with many glowing eyes and branching limbs of starlight, the planets lined up in a straight row beneath it. A small orb of starlight orbits the figure's raised hand.
+
+Colour: deep cosmic indigo with nebula magenta and starlight white, over a darker, mostly neutral environment.
+
+========================================================================
+## 20 / 21. warlock-flesh.png
+========================================================================
+
+Unreal Engine 5 cinematic game key art, real-time ray-traced render, Lumen global illumination, Nanite-level geometry detail, glossy physically based materials, crisp specular highlights on wet stone, steel and cloth, volumetric fog and god rays, rich saturated colour grading in the style of a AAA game cinematic trailer, 8k, sharp focus, cinematic depth of field matched to the shot. Not a painting, not an illustration, no brush strokes, no sketch or hatching texture, no monochrome.
+
+Composition: ONE single image, cinematic 16:9 landscape, 1672x941, filling the whole frame. Never a collage, grid, gallery, contact sheet, storyboard, diptych, triptych or multi-panel layout; no border, frame, margins or panels. Tight medium close-up from behind and above one shoulder, 50mm, shallow depth of field. The bottom third stays quiet and dark — floor, ground fog or deep shadow — because a dark gradient and a heading are laid over it. Nothing important touches the outer 6% of any edge. Absolutely no text of any kind: no letters, numerals, runes that read as writing, captions, titles, labels, signatures, logos or watermarks.
+
+Any person is anonymous: seen from behind, in silhouette, cropped, masked, or reduced to hands and limbs — no clearly visible face and no recognisable species or race, so the picture fits any character of this subclass.
+
+Keep the scene calm and clean: no person is shown being harmed or threatened, and any conflict is shown only through impacts on objects, shields, stone, energy and light.
+
+Subject: The bare shoulder and back of a cloaked figure, cropped, seen from behind: the skin ripples as glossy dark living tissue with tiny glowing nodes grows out from the shoulder blade and spreads over the arm into a smooth protective carapace plate, calm rather than painful. The cloak hangs loose at the waist. Behind, blurred, the walls of a cavern are lined with softly pulsing organic growth and dripping strands.
+
+Colour: deep crimson-rose living tissue with cold bioluminescent blue nodes, over a darker, mostly neutral environment.

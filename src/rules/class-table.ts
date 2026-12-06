@@ -51,6 +51,7 @@ const CANTRIPS_BY_CLASS: Record<string, number[]> = {
   SORCERER_2014: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
   WARLOCK_2014: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
   ARTIFICER_2014: [2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4],
+  APOTHECARY_2014: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
 };
 
 const BLOOD_HUNTER_COLUMNS: CustomColumn[] = [
@@ -58,9 +59,15 @@ const BLOOD_HUNTER_COLUMNS: CustomColumn[] = [
   { key: "blood_curses_known", label: "Відомі криваві прокляття", values: { 1: 1, 6: 2, 10: 3, 14: 4, 18: 5 }, mode: "STEP" },
 ];
 
+const APOTHECARY_COLUMNS: CustomColumn[] = [
+  { key: "esoteric_theories_known", label: "Езотеричні теорії", values: { 2: 2, 4: 3, 6: 4, 8: 5, 10: 6, 12: 7, 14: 8, 16: 9, 18: 10, 20: 11 }, mode: "STEP" },
+];
+
 const CUSTOM_COLUMNS: Partial<Record<string, CustomColumn[]>> = {
   BLOOD_HUNTER_2014: BLOOD_HUNTER_COLUMNS,
   BLOOD_HUNTER_2024: BLOOD_HUNTER_COLUMNS,
+  APOTHECARY_2014: APOTHECARY_COLUMNS,
+  APOTHECARY_2024: APOTHECARY_COLUMNS,
   BARBARIAN_2014: [{ key: "rage_damage", label: "Шкода люті", values: { 1: "+2", 9: "+3", 16: "+4" }, mode: "STEP" }],
   BARD_2014: [
     { key: "bardic_inspiration_die", label: "Кістка натхнення", values: { 1: "к6", 5: "к8", 10: "к10", 15: "к12" }, mode: "STEP" },

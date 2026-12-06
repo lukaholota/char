@@ -2,14 +2,14 @@ import type { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRela
 import { collectPersHitDicePools } from "@/lib/logic/pers-hit-dice";
 import { endAllFeatureStates } from "@/lib/logic/feature-state-rows";
 import { endEffectsAfterRest } from "@/lib/logic/pers-effect-rows";
-import { calculateCasterLevel } from "@/lib/logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import { normalizeSlots, type OfflineHitDiceSpend } from "@/lib/offline/operations";
 import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
 import { findHeroicInspirationCountAfterLongRest } from "@/rules/heroic-inspiration";
 import { findPoolsAfterLongRest, findPoolsAfterSpending, serializeHitDicePools } from "@/rules/hit-dice";
 import { restoreCustomFeatures } from "@/rules/pers-custom-content";
 import { findRegainedUsesAfterShortRest } from "@/rules/resource-pools";
-import { getPactMagicSlots, getStandardSpellSlots } from "@/rules/spellcasting";
+import { getStandardSpellSlots } from "@/rules/spellcasting";
 
 export type OfflineSheet = {
   pers: PersWithRelations;
@@ -24,7 +24,7 @@ export function findSlotMaxima(pers: PersWithRelations): { maxSpellSlots: number
   const caster = calculateCasterLevel(pers);
   return {
     maxSpellSlots: getStandardSpellSlots(caster.casterLevel, SPELL_SLOT_PROGRESSION.FULL),
-    maxPactSlots: getPactMagicSlots(caster.pactLevel, SPELL_SLOT_PROGRESSION.PACT)?.slots ?? 0,
+    maxPactSlots: findPactSlots(pers)?.slots ?? 0,
   };
 }
 

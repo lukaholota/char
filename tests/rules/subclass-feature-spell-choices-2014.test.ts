@@ -19,6 +19,8 @@ describe("O48 — риси підкласів 2014, що дають обрати
       ["COLLEGE_OF_LORE", 6, "Додаткові магічні таємниці"],
       ["DIVINE_SOUL", 1, "Божественна магія"],
       ["ARCANE_ARCHER", 3, "Знання містичного лучника"],
+      ["APOTHECARY_CHEMIST", 1, "Хімічна сполука"],
+      ["APOTHECARY_EXORCIST", 1, "Духовні студії"],
     ];
     for (const [subclassName, classLevel, label] of expected) {
       expect(find2014(subclassName, classLevel)?.label).toBe(label);
@@ -83,5 +85,25 @@ describe("O48 — риси підкласів 2014, що дають обрати
   it("бейдж рядка знає джерела 2014 за ключем", () => {
     expect(findClassOptionSpellLabel("Nature Domain: Acolyte of Nature (2014)")).toBe("Послідовник природи");
     expect(findClassOptionSpellLabel("Arcane Archer: Arcane Archer Lore (2014)")).toBe("Знання містичного лучника");
+  });
+
+  it("O54 — Аптекар обох редакцій: хімік бере замовляння втілення чарівника, екзорцист — замовляння клірика", () => {
+    const candidates = [
+      spell(1, 0, "EVOCATION", ["Чарівник"]),
+      spell(2, 0, "CONJURATION", ["Чарівник"]),
+      spell(3, 0, "EVOCATION", ["Клірик"]),
+      spell(4, 1, "EVOCATION", ["Чарівник", "Клірик"]),
+    ];
+    for (const ruleset of ["RULES_2014", "RULES_2024"] as const) {
+      const chemist = findSubclassFeatureSpellChoice({ ruleset, subclassName: "APOTHECARY_CHEMIST", classLevel: 1 })!;
+      const exorcist = findSubclassFeatureSpellChoice({ ruleset, subclassName: "APOTHECARY_EXORCIST", classLevel: 1 })!;
+
+      expect(findFeatSpellSelectionProblem(chemist.rule, [1], candidates, chemist.label)).toBeNull();
+      for (const wrong of [2, 3, 4]) expect(findFeatSpellSelectionProblem(chemist.rule, [wrong], candidates, chemist.label)).not.toBeNull();
+      expect(findFeatSpellSelectionProblem(exorcist.rule, [3], candidates, exorcist.label)).toBeNull();
+      for (const wrong of [1, 4]) expect(findFeatSpellSelectionProblem(exorcist.rule, [wrong], candidates, exorcist.label)).not.toBeNull();
+      expect(findClassOptionSpellLabel(chemist.sourceName)).toBe("Хімічна сполука");
+      expect(findSubclassFeatureSpellChoice({ ruleset, subclassName: "APOTHECARY_CHEMIST", classLevel: 2 })).toBeNull();
+    }
   });
 });

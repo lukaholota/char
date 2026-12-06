@@ -36,7 +36,7 @@ import { isBlessSpell } from "@/lib/components/game/room-blessing";
 import { preloadSpellCardsWhenIdle } from "@/lib/spell-cards";
 import { buildHomebrewSheetSpellRows, isHomebrewCatalogId } from "@/lib/logic/homebrew-view";
 import ModifyStatModal, { ModifyConfig } from "../ModifyStatModal";
-import { calculateCasterLevel } from "@/lib/logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import AddSpellDialog from "../AddSpellDialog";
 import { getSpellcastingCountsLines } from "@/lib/logic/spellcasting-progression";
 import SpellcastingCountsBlock from "@/lib/components/characterSheet/shared/SpellcastingCountsBlock";
@@ -329,14 +329,13 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
   }, [caster.casterLevel]);
 
   const pactInfo = useMemo(() => {
-    const pactLevel = Math.max(0, Math.min(20, Math.trunc(caster.pactLevel || 0)));
-    const pact = (SPELL_SLOT_PROGRESSION as any).PACT?.[pactLevel] as { slots: number; level: number } | undefined;
-    if (!pact || pactLevel <= 0) return null;
+    const pact = findPactSlots(localPers);
+    if (!pact) return null;
     return {
       max: Math.max(0, Math.trunc(pact.slots)),
       slotLevel: Math.max(1, Math.min(9, Math.trunc(pact.level))),
     };
-  }, [caster.pactLevel]);
+  }, [localPers]);
   const spellPoints = useSpellPoints(localPers, maxSlots);
 
   const spellsByLevel = useMemo(() => {

@@ -30,6 +30,12 @@ const MECHANICAL_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "Talisman of Ultimate Evil": ["Talisman of Pure Good / Talisman of Ultimate Evil"],
 };
 
+const MECHANICAL_ALIAS_NAMES: ReadonlySet<string> = new Set(Object.values(MECHANICAL_ALIASES).flat());
+
+export function isMechanicalAliasName(engName: string): boolean {
+  return MECHANICAL_ALIAS_NAMES.has(engName);
+}
+
 export function collectMechanicalReferenceAliases(targets: readonly HydrationTarget[]): HydrationTarget[] {
   return targets.filter((target) => target.engName !== "Lucky" || target.kind === "feat")
     .flatMap((target) => (MECHANICAL_ALIASES[target.engName] ?? [])

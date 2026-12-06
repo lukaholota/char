@@ -3,7 +3,7 @@
 import { auth } from "@/lib/auth";
 import { canEditPers } from "@/lib/actions/pers";
 import { revalidatePath } from "next/cache";
-import { calculateCasterLevel } from "../logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "../logic/spell-logic";
 import { SPELL_SLOT_PROGRESSION } from "../refs/static";
 import {
   findSpellcastingSlotState,
@@ -181,10 +181,7 @@ export async function restorePactSlot(
 
   if (!persWithClass) return { success: false, error: "Персонажа не знайдено" };
 
-  const caster = calculateCasterLevel(persWithClass);
-  const pactLevel = Math.max(0, Math.min(20, Math.trunc(caster.pactLevel || 0)));
-  const pactRow = (SPELL_SLOT_PROGRESSION as any).PACT?.[pactLevel] as { slots: number; level: number } | undefined;
-  const max = pactRow ? pactRow.slots : 0;
+  const max = findPactSlots(persWithClass)?.slots ?? 0;
 
   const cur = Number.isFinite(persWithClass.currentPactSlots)
     ? Math.max(0, Math.trunc(persWithClass.currentPactSlots))

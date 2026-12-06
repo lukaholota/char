@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { restoreMagicItemChargesAtDawn, type RegainedItemCharges } from "@/server/db/magic-items";
 import { getAbilityMod } from "@/lib/logic/utils";
 import {
-  calculateCasterLevel,
+  findPactSlots,
   toRulesSpellcastingCharacter,
   type SpellcastingPersLike,
 } from "@/lib/logic/spell-logic";
@@ -33,7 +33,6 @@ import { findPoolProviderForPers } from "@/server/db/resource-pool-provider";
 import { endFeatureStates } from "@/server/db/feature-state-change";
 import { endPersEffectsAfterRest } from "@/server/db/pers-effect-change";
 
-const pactSpellSlotProgression = (SPELL_SLOT_PROGRESSION as { PACT?: Record<number, { slots: number; level: number }> }).PACT;
 
 export async function findRestPers(persId: number) {
   return prisma.pers.findUnique({
@@ -425,8 +424,7 @@ async function findMaxPactSlots(persId: number): Promise<number> {
 }
 
 function findMaxPactSlotsFor(persForSlots: Awaited<ReturnType<typeof findSpellcastingPers>>): number {
-  const caster = persForSlots ? calculateCasterLevel(persForSlots as SpellcastingPersLike) : { pactLevel: 0, casterLevel: 0 };
-  const pactRow = pactSpellSlotProgression?.[caster.pactLevel];
+  const pactRow = persForSlots ? findPactSlots(persForSlots as SpellcastingPersLike) : null;
   return pactRow?.slots ? Math.max(0, Math.trunc(pactRow.slots)) : 0;
 }
 

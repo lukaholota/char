@@ -65,6 +65,18 @@
   ],
   "aliases": [
     {
+      "canonical": "Аптекар",
+      "entityType": "class",
+      "slug": "apothecary",
+      "edition": "both",
+      "variants": [
+        "драккенгайм",
+        "драккенхейм",
+        "дракенгайм",
+        "дракенхейм"
+      ]
+    },
+    {
       "canonical": "Варвар",
       "entityType": "class",
       "slug": "barbarian",

@@ -1,0 +1,3368 @@
+{
+  "source": {
+    "key": "SCGTD",
+    "titleEng": "Sebastian Crowe's Guide to Drakkenheim",
+    "publisher": "Ghostfire Gaming",
+    "urls": [
+      "https://5e.tools/classes.html#apothecary_guidedrakkenheim"
+    ]
+  },
+  "class": {
+    "enumByRuleset": {
+      "RULES_2014": "APOTHECARY_2014",
+      "RULES_2024": "APOTHECARY_2024"
+    },
+    "engName": "Apothecary",
+    "hitDie": 8,
+    "primaryCastingStat": "INT",
+    "spellcastingType": "PACT",
+    "subclassLevel": 1,
+    "sortOrder": 15,
+    "savingThrows": [
+      "INT",
+      "WIS"
+    ],
+    "armorProficiencies": [
+      "LIGHT",
+      "MEDIUM"
+    ],
+    "weaponProficiencies": [
+      "SIMPLE_WEAPON"
+    ],
+    "weaponProficienciesSpecific": [
+      "SHORTSWORD",
+      "HAND_CROSSBOW"
+    ],
+    "toolProficiencies": [],
+    "toolChoice": {
+      "anyCount": 1,
+      "oneOf": [
+        "POISONERS_KIT",
+        "HERBALISM_KIT",
+        "ALCHEMISTS_SUPPLIES"
+      ]
+    },
+    "skillProficiencies": {
+      "options": [
+        "ARCANA",
+        "HISTORY",
+        "INVESTIGATION",
+        "MEDICINE",
+        "NATURE",
+        "RELIGION"
+      ],
+      "choiceCount": 2
+    },
+    "multiclassReqs": {
+      "score": 13,
+      "required": [
+        "INT"
+      ]
+    },
+    "multiclassProficiencies": {
+      "armor": [
+        "LIGHT"
+      ],
+      "toolCount": 1,
+      "skillCount": 1
+    },
+    "preparedSpells": "level + INT modifier (minimum 1), changed on a long rest",
+    "byRuleset": {
+      "RULES_2014": {
+        "abilityScoreUpLevels": [
+          4,
+          8,
+          12,
+          16,
+          19
+        ]
+      },
+      "RULES_2024": {
+        "abilityScoreUpLevels": [
+          4,
+          8,
+          12,
+          16
+        ],
+        "epicBoonLevel": 19
+      }
+    },
+    "descriptionEng": "**Apothecary.** A bespectacled man stands at an operating table, studying the dissected monstrosity resting upon the slab. The crackle of electric conductors harmonize with his arcane mumblings as he takes up his scalpels and saws. As he finishes the final stitch, the creature's hand twitches and jolts to life once more.\n\nCloaked in an acid-stained heavy coat, a tall half-elf brews tinctures and tonics. Her face is concealed behind thick black goggles and a heavy breathing mask as she performs an unusual combination of herbalism, alchemy, medicine, and magic. Her mixtures bubble and boil as she muses whether the cure will be worse than the disease.\n\nA lithe tiefling soothes a suffering patient as they draw a sample of contaminated blood. Lifting the vial to examine the liquid within, they pull upon eldritch energy to distill the sample into a pure contagion. Scribbling their findings down in a withered notebook, they add the vial to their collection of pathogens and scourges to use against their foes.\n\n**Medical Experts.** An apothecary is a practiced medical expert and arcane magic user. They wield their knowledge to both heal and harm, augmenting their conventional skills with alchemy and occult magic. Some apothecaries might first attempt treatment with traditional means like medicinal herbs and surgical techniques. When these mundane methods are not enough, they use arcane magic and eldritch forces to restore their patients. An apothecary's unique skills prove useful whether their patients suffer from natural or supernatural ailments, but apothecaries possess knowledge of the body which can be used for more than just healing. Their arcane methods can strengthen, transform, or protect their allies, and some apothecaries know deadly techniques which can harm and kill their enemies. An apothecary understands how the difference between a poison and a cure lies often only in the dose.\n\nTheir careful study of life and death gives an apothecary the tools to both help allies survive horrible ailments, injuries, and pluck them from the clutches of death, or use their enemies as test subjects for their dangerous compounds, terrible diseases and poisonous magic.\n\n**Knowledge Seekers.** Most apothecaries set out with the goal of furthering their studies and expanding their magical horizons, uncovering new ways to wield magic for dangerous or life-saving effects, and learning forbidden knowledge kept from the rest of the world. They believe that knowledge is power, and see themselves as seekers of knowledge. Some kinder apothecaries see their duty as protectors of the innocent, dedicating their lives to helping sick and injured people. Others see every opportunity to exploit the weak and push their search for true power forward. Many fall somewhere in between, riding the lines of mad scientist and renowned doctor.\n\n**Occult Practitioners.** Apothecaries seek out occult lore and use it to study and practice scientific theories. Many of their magical incantations, whether it be for the purposes of saving lives, or ending them, are deemed experimental. Many apothecaries keep a notebook close at hand and write down esoteric theories based on their findings and field work.\n\nApothecaries are gaining renown within some remote communities on the continent as doctors and healers to whom one can turn to instead of religious figures. However, they are more often viewed as dangerous scientists and mysterious witches who use magic to create toxins and poisons that could eradicate entire armies.\n\n**Creating an Apothecary.** When you set out to create an apothecary, the most important question is to decide your path of study. What is it that drives you to seek knowledge? Are you working in the service of good? Is your life dedicated to helping those in need? By studying poisons, diseases, occult lore, and forbidden knowledge, do you hope to help the sick and wounded? Perhaps you aim to save someone you care about, or protect your kingdom or homeland from the evils of this world. Or maybe your studies are more dangerous in nature. Do you set out on adventure to test your dangerous chemical formulae? Do you see each monster or enemy as a test subject for your concoctions and spells?\n\nAll apothecaries share a search for knowledge, and dabble in forbidden lore and occult practices. Although many in their practice are happy to sell their services or potions in cities or to well-paying nobles and kings, some are called to adventure, setting out on the endless hunt for knowledge. Others work as investigators and researchers. Many apothecaries see adventure as a means to perform direct field research, perfect their skills, and test the true potential of their theories.\n\n**Quick Build.** You can make an apothecary quickly by following these suggestions.\n\n- First, Intelligence should be your highest ability score, followed by Constitution.\n- Second, choose your character ancestry and background.\n- Third, choose the *poison needle* and *spare the dying* cantrips, along with the 1st-level spells *envenom* and *healing word*.\n\n**Apothecaries in Drakkenheim.** Apothecaries can be found throughout the continent in many forms. The term is broadly used to describe many magic-adjacent professions found on the continent and the vast array of possible fields of study is ever expanding.\n\nThe Amethyst Academy has departments of apothecaries managing their labs and research centers. Within their many schools and strongholds, they teach advanced sciences and using magic to better understand the body and mind, and the various modern medical practices that can be combined with magic to save lives—or end them.\n\nNot all apothecaries are mageborn. The broad term has been used to describe several practices that combine herbal ingredients, chemicals, and poisons with biological study to induce outcomes similar to the effects of evocation or necromantic magic. Pathogenists working in distant labs perform studies to create new powerful strains of disease and poison. Chemists find ways to surpass the potency of mageborn spellcasting with the right dose of chemicals for their explosive and destructive results. Other\n\nMutagenists working with the mutating effects of delerium seek to control and isolate the elements of mutation and apply them in a more controlled manner. There are even reports of apothecaries who are studying techniques to unlock the potential of the mind.\n\nThese Alienists have caused a stir amongst nobles, mages, and clergy for their ability to tap into mental capabilities that mirror magic, without requiring a mageborn's lineage.\n\nSecretive reanimators pursue grisly studies into the realms of death and undeath, mimicking necromantic magic using little more than new science and invention. There are apothecaries working under the Sacred Flame as exorcists, channeling their occult knowledge and research into helping rid holy sites of undead, dispatch unwanted spirits, and remove terrible curses.\n\nApothecaries are found on every continent; whether mageborn or not, many are skilled academics who have a keen mind for pushing the boundaries of science. These researchers have found themselves on the path of the apothecary, lending their aid to cities and towns throughout the continent, and occasionally bringing unique chemical warfare to the battlefield of great wars.",
+    "adaptationNoteEng2024": "The apothecary has no official 2024 revision. This version keeps the book text and puts it on the 2024 class chassis: a feat instead of Ability Score Improvement at 4th, 8th, 12th and 16th level and an Epic Boon at 19th level. The apothecary is a spellcaster, so it gets no Weapon Mastery."
+  },
+  "startingEquipment": {
+    "sourceEng": "(a) a light crossbow and 20 bolts, (b) a shortsword or (c) any simple weapon; (a) a component pouch or (b) an arcane focus; (a) a scholar's pack or (b) a dungeoneer's pack; hide armor, any simple weapon, and two daggers; a healer's kit. Alternatively, 4d4 × 10 gp.",
+    "adaptationEng2024": "Choose A or B: (A) Hide Armor, 2 Daggers, Shortsword, Light Crossbow, 20 Bolts, Crossbow Bolt Case, Component Pouch, Healer's Kit, Scholar's Pack, and 4 GP; or (B) 125 GP",
+    "firstSeedIndexByRuleset": {
+      "RULES_2014": 54001,
+      "RULES_2024": 55001
+    },
+    "RULES_2014": [
+      {
+        "group": 1,
+        "option": "a",
+        "weapon": "LIGHT_CROSSBOW",
+        "description": "Легкий арбалет (1к8)"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "Болти",
+        "quantity": 20,
+        "description": "20 болтів для арбалета"
+      },
+      {
+        "group": 1,
+        "option": "b",
+        "weapon": "SHORTSWORD",
+        "description": "Короткий меч (1к6)"
+      },
+      {
+        "group": 1,
+        "option": "c",
+        "anyWeaponType": "SIMPLE_WEAPON",
+        "weaponCount": 1,
+        "description": "Будь-яка проста зброя на вибір"
+      },
+      {
+        "group": 2,
+        "option": "a",
+        "pack": "COMPONENT_POUCH",
+        "description": "Мішечок компонентів"
+      },
+      {
+        "group": 2,
+        "option": "b",
+        "item": "Містичне фокусування",
+        "description": "Містичне фокусування на вибір"
+      },
+      {
+        "group": 3,
+        "option": "a",
+        "pack": "SCHOLARS_PACK",
+        "description": "Набір ученого"
+      },
+      {
+        "group": 3,
+        "option": "b",
+        "pack": "DUNGEONEERS_PACK",
+        "description": "Набір дослідника підземель"
+      },
+      {
+        "group": 4,
+        "option": "a",
+        "armor": "HIDE",
+        "description": "Шкуряний обладунок (12 + СПР [макс 2] КБ)"
+      },
+      {
+        "group": 4,
+        "option": "a",
+        "anyWeaponType": "SIMPLE_WEAPON",
+        "weaponCount": 1,
+        "description": "Будь-яка проста зброя на вибір"
+      },
+      {
+        "group": 4,
+        "option": "a",
+        "weapon": "DAGGER",
+        "quantity": 2,
+        "description": "Два кинджали (1к4)"
+      },
+      {
+        "group": 4,
+        "option": "a",
+        "item": "Набір цілителя",
+        "description": "Набір цілителя"
+      }
+    ],
+    "RULES_2024": [
+      {
+        "group": 1,
+        "option": "a",
+        "armor": "HIDE"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "weapon": "DAGGER",
+        "quantity": 2
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "weapon": "SHORTSWORD"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "weapon": "LIGHT_CROSSBOW"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "Болти",
+        "quantity": 20
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "Футляр для арбалетних болтів"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "Мішечок компонентів"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "Набір цілителя"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "pack": "SCHOLARS_PACK"
+      },
+      {
+        "group": 1,
+        "option": "a",
+        "item": "зм",
+        "quantity": 4
+      },
+      {
+        "group": 1,
+        "option": "b",
+        "item": "зм",
+        "quantity": 125
+      }
+    ]
+  },
+  "choiceReplacements": [
+    {
+      "key": "replace-esoteric-theory",
+      "groupKey": "esoteric-theories",
+      "levels": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "seedIndex": 540001
+    },
+    {
+      "key": "replace-mutant-strain",
+      "groupKey": "mutant-strains",
+      "subclass": "APOTHECARY_PATHOGENIST",
+      "levels": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "seedIndex": 540002
+    }
+  ],
+  "classTable": {
+    "cantripsKnown": [
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "spellSlots": [
+      1,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6
+    ],
+    "slotLevel": [
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "theoriesKnown": [
+      0,
+      2,
+      2,
+      3,
+      3,
+      4,
+      4,
+      5,
+      5,
+      6,
+      6,
+      7,
+      7,
+      8,
+      8,
+      9,
+      9,
+      10,
+      10,
+      11
+    ]
+  },
+  "features": [
+    {
+      "key": "apothecary-magic",
+      "level": 1,
+      "engName": "Apothecary Magic",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "Your arcane research has given you facility with spells. Refer to the Core Rules for the general rules of spellcasting and the Spells Listing in this book for the apothecary spell list.\n\n**Formula Book.** You have a book or collection of notes that you study to prepare your apothecary spells, develop your esoteric theories, and record your occult practices. You may use your formula book as an arcane focus for your apothecary spells. You may describe this book any way you like. Some examples of your book's appearance include:\n\n- A large leatherbound tome with yellowing pages bound shut with an iron lock\n- A scattered assortment of scribbled notes loosely held together by rope\n- A pristine journal with perfect edges and beautiful penmanship\n- A leather briefcase with two small golden locks\n- A medical bag with surgical symbols on the sides\n- A beat-up satchel slung over one shoulder with vials and bottles poking out of every pocket\n\nIf the book is destroyed or lost, you can recreate it using inks and paper during a long rest.\n\n**Cantrips.** You know three cantrips of your choice from the apothecary spell list. You learn additional apothecary cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Apothecary table.\n\n**Elementary Reformulation.** Whenever you finish a long rest and consult your formula book, you can replace one apothecary cantrip you know with another cantrip from the apothecary spell list.\n\n**Preparing and Casting Spells.** The Apothecary table shows how many spell slots you have to cast your apothecary spells of 1st through 5th level. The table also shows what the level of those slots is; all of your spell slots are the same level. To cast one of your apothecary spells of 1st level or higher, you must expend a spell slot. You regain all expended spell slots when you finish a short or long rest.\n\nYou prepare the list of apothecary spells that are available for you to cast, choosing from the apothecary spell list. When you do so, choose a number of apothecary spells equal to your Intelligence modifier + your apothecary level (minimum of one spell). A spell you prepare must be of a level no higher than what's shown in the Apothecary table's Slot Level column for your level.\n\nFor example, if you are a 5th-level apothecary, you have three 3rd-level spell slots. With an Intelligence of 16, your list of prepared spells can include eight spells of 1st, 2nd, or 3rd level, in any combination. To cast the 1st-level spell cure wounds, you must spend one of those slots, and you cast it as a 3rd-level spell. Casting a spell doesn't remove it from your list of prepared spells.\n\nYou can change your list of prepared spells when you finish a long rest. Preparing a new list of apothecary spells requires at least 1 minute per spell level for each spell on your list.\n\n**Spellcasting Ability.** Intelligence is your spellcasting ability for your apothecary spells, since you learn your spells through dedicated study and occult knowledge. You use your Intelligence whenever a spell refers to your spellcasting ability. In addition, you use your Intelligence modifier when setting the saving throw DC for an apothecary spell you cast and when making an attack roll with one.\n\n**Spell save DC** = 8 + your proficiency bonus + your Int modifier\n\n**Spell attack modifier** = your proficiency bonus + your Int modifier\n\n**Ritual Casting.** You can cast an apothecary spell as a ritual if that spell has the ritual tag and you have the spell prepared.\n\n**Spellcasting Focus.** You can use an arcane focus as a spellcasting focus for your apothecary spells.",
+      "grantsSpellSlots": true
+    },
+    {
+      "key": "occult-practice",
+      "level": 1,
+      "engName": "Occult Practice",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 1st level, you take up one of the Occult Practices, a chosen discipline which defines your ongoing research of the body and spirit: the Alienist, the Chemist, the Exorcist, the Mutagenist, the Pathogenist, or the Reanimator.\n\nYour choice grants you additional proficiencies and an expanded spell list at 1st level, and additional class features at 3rd, 6th, 10th, 14th, and 18th level."
+    },
+    {
+      "key": "esoteric-theories",
+      "level": 2,
+      "engName": "Esoteric Theories",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "You have discovered esoteric theories, scraps of forbidden lore that you can use to augment your magical abilities.\n\nAt 2nd level, you gain two esoteric theories of your choice. Your theory options are detailed at the end of the class description. When you gain certain apothecary levels, you gain additional theories of your choice, as shown in the Theories Known column of the Apothecary table. Additionally, when you gain a level in this class, you can choose one of the theories you know and replace it with another theory that you could learn at that level."
+    },
+    {
+      "key": "ability-score-improvement",
+      "level": 4,
+      "engName": "Ability Score Improvement",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "sharedFeature": {
+        "RULES_2014": "Ability Score Improvement"
+      },
+      "descriptionEngByRuleset": {
+        "RULES_2024": "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify. You gain this feature again at Apothecary levels 8, 12, and 16."
+      }
+    },
+    {
+      "key": "greater-formula-6th",
+      "level": 11,
+      "engName": "Greater Formula (6th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "You have discovered esoteric theories, scraps of forbidden lore that you can use to augment your magical abilities.\n\nAt 11th level, you discover a magical secret called a Greater Formula. Choose one 6th-level spell from the apothecary spell list as this formula.\n\nYou can cast your Greater Formula once without expending a spell slot. You must finish a long rest before you can do so again.\n\n**Master Reformulation.** Whenever you finish a long rest and consult your formula book, you can replace one spell you gained from this feature with another spell of the same level from the Apothecary spell list.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "greater-formula-7th",
+      "level": 13,
+      "engName": "Greater Formula (7th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 13th level, you discover a magical secret called a Greater Formula. Choose one 7th-level spell from the apothecary spell list as this formula.\n\nYou can cast this Greater Formula once without expending a spell slot. You must finish a long rest before you can do so again.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "greater-formula-8th",
+      "level": 15,
+      "engName": "Greater Formula (8th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 15th level, you discover a magical secret called a Greater Formula. Choose one 8th-level spell from the apothecary spell list as this formula.\n\nYou can cast this Greater Formula once without expending a spell slot. You must finish a long rest before you can do so again.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "greater-formula-9th",
+      "level": 17,
+      "engName": "Greater Formula (9th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 17th level, you discover a magical secret called a Greater Formula. Choose one 9th-level spell from the apothecary spell list as this formula.\n\nYou can cast this Greater Formula once without expending a spell slot. You must finish a long rest before you can do so again.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "additional-greater-formula-6th",
+      "level": 19,
+      "engName": "Additional Greater Formula (6th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 19th level, you discover a magical secret called a Greater Formula. Choose one additional 6th-level spell from the apothecary spell list as this formula.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "epic-boon",
+      "level": 19,
+      "rulesets": [
+        "RULES_2024"
+      ],
+      "engName": "Epic Boon",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "You gain an Epic Boon feat or another feat of your choice for which you qualify. Boon of Spell Recall is recommended."
+    },
+    {
+      "key": "additional-greater-formula-7th",
+      "level": 20,
+      "engName": "Additional Greater Formula (7th)",
+      "displayType": [
+        "PASSIVE"
+      ],
+      "descriptionEng": "At 20th level, you discover a magical secret called a Greater Formula. Choose one additional 7th-level spell from the apothecary spell list as this formula.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    },
+    {
+      "key": "miraculous-recovery",
+      "level": 20,
+      "engName": "Miraculous Recovery",
+      "displayType": [
+        "ACTION"
+      ],
+      "descriptionEng": "At 20th level, you can spend 5 minutes channeling power into a number of creatures (which can include yourself) equal to your Intelligence modifier to facilitate an abnormally fast recovery. You must tend to the creatures during this period, using a healer's kit with at least one use remaining. The targets regain hit points, spell slots, hit dice, and other abilities as if they completed a long rest. A creature can only benefit from one Miraculous Recovery in a 24-hour period. Once you use this feature, you can't do so again until you finish a long rest.",
+      "limitedUsesPer": "LONG_REST",
+      "usesCount": 1
+    }
+  ],
+  "choiceGroups": [
+    {
+      "key": "esoteric-theories",
+      "featureKey": "esoteric-theories",
+      "groupNameEng": "Esoteric Theory",
+      "picksAtLevel": {
+        "2": 2,
+        "4": 1,
+        "6": 1,
+        "8": 1,
+        "10": 1,
+        "12": 1,
+        "14": 1,
+        "16": 1,
+        "18": 1,
+        "20": 1
+      },
+      "options": [
+        {
+          "key": "acquired-tolerance",
+          "engName": "Acquired Tolerance",
+          "damageResistances": [
+            "POISON"
+          ],
+          "descriptionEng": "You have advantage on saving throws against poison, and you gain resistance to poison damage. In addition, you automatically succeed on saving throws against your own apothecary spells, and never take damage from your own apothecary spells."
+        },
+        {
+          "key": "adrenaline-surge",
+          "engName": "Adrenaline Surge",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "A creature at 0 hit points who regains hit points from a spell you cast using an apothecary spell slot gains resistance to all damage and has advantage on saving throws until the end of its next turn. It gains advantage on the first attack roll it makes on its next turn."
+        },
+        {
+          "key": "anatomical-precision",
+          "engName": "Anatomical Precision",
+          "descriptionEng": "When you make a weapon attack, you can use your Intelligence modifier, instead of Strength or Dexterity, for the attack and damage rolls."
+        },
+        {
+          "key": "anesthesiology",
+          "engName": "Anesthesiology",
+          "prerequisites": {
+            "level": 14
+          },
+          "spellsEng": [
+            "Hold Person"
+          ],
+          "limitedUsesPer": "LONG_REST",
+          "descriptionEng": "You can cast *hold person* without expending a spell slot or requiring material components. You must finish a long rest before you can use this theory on the same creature again."
+        },
+        {
+          "key": "bedside-manner",
+          "engName": "Bedside Manner",
+          "skillProficiencies": [
+            "INSIGHT",
+            "PERSUASION"
+          ],
+          "skillExpertises": [
+            "INSIGHT",
+            "PERSUASION"
+          ],
+          "descriptionEng": "You gain proficiency in the Insight and Persuasion skills. Your proficiency bonus is doubled for any ability check you make that uses either of these skills."
+        },
+        {
+          "key": "caustic-formulae",
+          "engName": "Caustic Formulae",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "Once per turn when you deal damage to a creature or object with an apothecary spell, you can expend an apothecary spell slot to deal 2d4 extra acid damage to that target, plus another 2d4 per level of the spell slot."
+        },
+        {
+          "key": "clinical-conditioning",
+          "engName": "Clinical Conditioning",
+          "prerequisites": {
+            "level": 6
+          },
+          "savingThrows": [
+            "CON"
+          ],
+          "descriptionEng": "You gain proficiency in Constitution saving throws."
+        },
+        {
+          "key": "combat-medic",
+          "engName": "Combat Medic",
+          "weaponProficiencies": [
+            "MARTIAL_WEAPON"
+          ],
+          "armorProficiencies": [
+            "SHIELD"
+          ],
+          "descriptionEng": "You gain proficiency with martial weapons and shields."
+        },
+        {
+          "key": "corrosive-compound",
+          "engName": "Corrosive Compound",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "When you deal poison damage with your apothecary spells, you can choose to deal half the spell's damage as poison damage and half the spell's damage as acid damage instead."
+        },
+        {
+          "key": "cosmetic-surgery",
+          "engName": "Cosmetic Surgery",
+          "descriptionEng": "You can spend 8 hours performing an occult surgical procedure upon a willing creature, permanently transforming its appearance. You decide what the creature looks like, including facial features, the sound of its voice, hair length, coloration, and distinguishing characteristics, but none of its game statistics change. You can't alter the size of a creature, and its basic shape stays the same. The resulting transformation is non-magical, however, a *greater restoration* spell or similar magic cast upon the creature can restore it to its original appearance."
+        },
+        {
+          "key": "critical-condition",
+          "engName": "Critical Condition",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "When a creature rolls a natural 1 on a saving throw made against one of your apothecary spells that deals damage, roll all of the spell's damage dice twice and add them together. Then add any relevant modifiers as normal to determine the damage that creature takes from the spell."
+        },
+        {
+          "key": "diagnosis",
+          "engName": "Diagnosis",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "You can take the Help action as a bonus action on your turn."
+        },
+        {
+          "key": "doctors-note",
+          "engName": "Doctor's Note",
+          "prerequisites": {
+            "level": 6
+          },
+          "spellsEng": [
+            "Sending"
+          ],
+          "descriptionEng": "You can cast the *sending* spell at-will. You must finish a long rest before you can use this theory to contact the same creature again."
+        },
+        {
+          "key": "double-dose",
+          "engName": "Double Dose",
+          "prerequisites": {
+            "level": 10
+          },
+          "descriptionEng": "When you cast an apothecary spell using an apothecary spell slot that targets a single creature and restores hit points to that creature, you can target an additional creature within range."
+        },
+        {
+          "key": "extracurricular-research",
+          "engName": "Extracurricular Research",
+          "descriptionEng": "You learn two additional cantrips of your choice from any class's spell list. These cantrips become apothecary cantrips for you."
+        },
+        {
+          "key": "inoculation",
+          "engName": "Inoculation",
+          "damageResistances": [
+            "NECROTIC"
+          ],
+          "descriptionEng": "You have resistance to necrotic damage, and your hit point maximum can't be reduced. In addition, you are immune to diseases."
+        },
+        {
+          "key": "interdisciplinary-practice",
+          "engName": "Interdisciplinary Practice",
+          "prerequisites": {
+            "level": 14
+          },
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "When you use your action to cast a spell, you can make one weapon attack as a bonus action."
+        },
+        {
+          "key": "laboratory-assistant",
+          "engName": "Laboratory Assistant",
+          "spellsEng": [
+            "Find Familiar"
+          ],
+          "descriptionEng": "You learn the spell *find familiar*, and always have this spell prepared. It doesn't count against the number of apothecary spells you can prepare."
+        },
+        {
+          "key": "liability-insurance",
+          "engName": "Liability Insurance",
+          "prerequisites": {
+            "level": 14
+          },
+          "spellsEng": [
+            "Contingency"
+          ],
+          "limitedUsesPer": "LONG_REST",
+          "usesCount": 1,
+          "descriptionEng": "You can cast *contingency* once on yourself without material components. You can't do so again until you finish a long rest."
+        },
+        {
+          "key": "medical-expertise",
+          "engName": "Medical Expertise",
+          "skillProficiencies": [
+            "MEDICINE",
+            "NATURE"
+          ],
+          "skillExpertises": [
+            "MEDICINE",
+            "NATURE"
+          ],
+          "descriptionEng": "You gain proficiency in the Medicine and Nature skills. Your proficiency bonus is doubled for any ability check you make that uses either of these skills."
+        },
+        {
+          "key": "medical-lexicon",
+          "engName": "Medical Lexicon",
+          "spellsEng": [
+            "Detect Poison and Disease"
+          ],
+          "languagesToChooseCount": 6,
+          "descriptionEng": "You learn six languages of your choice. You can cast *detect poison and disease* at will."
+        },
+        {
+          "key": "nerve-agent",
+          "engName": "Nerve Agent",
+          "prerequisites": {
+            "level": 14
+          },
+          "descriptionEng": "When you deal poison damage with your apothecary spells, you can choose to deal psychic damage instead."
+        },
+        {
+          "key": "noxious-blood",
+          "engName": "Noxious Blood",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "When a creature hits you with a melee attack while within 5 feet of you, it takes poison damage equal to 1d6 + your Constitution modifier."
+        },
+        {
+          "key": "pharmacology",
+          "engName": "Pharmacology",
+          "descriptionEng": "When you cast a spell using an apothecary spell slot or your Greater Formula feature which restores hit points to a creature, the creature regains additional hit points equal to your Intelligence modifier."
+        },
+        {
+          "key": "physiological-analysis",
+          "engName": "Physiological Analysis",
+          "descriptionEng": "If you spend at least 1 minute observing or interacting with another creature outside combat, you can learn certain information about its physiology. The Game Master reveals to you two of the following characteristics of your choice:\n\n- Any one ability score\n- Armor Class\n- Current hit points\n- Resistances (if any)\n- Immunities (if any)\n- Vulnerabilities (if any)\n\nAlternatively, you can spend 1 minute observing a corpse. After 1 minute, you determine the cause of death."
+        },
+        {
+          "key": "practical-resuscitation",
+          "engName": "Practical Resuscitation",
+          "prerequisites": {
+            "level": 10
+          },
+          "descriptionEng": "When you cast a spell that has the sole effect of restoring a creature to life (but not undeath), such as *raise dead*, you don't need material components to cast the spell if the creature has died within the past hour."
+        },
+        {
+          "key": "putrefaction",
+          "engName": "Putrefaction",
+          "descriptionEng": "Your apothecary spells and abilities ignore undead creatures' resistance or immunity to poison damage and immunity to the poisoned condition."
+        },
+        {
+          "key": "rapid-response",
+          "engName": "Rapid Response",
+          "descriptionEng": "When you cast an apothecary spell that restores hit points to a creature, before or after casting the spell, you can move your speed without provoking opportunity attacks."
+        },
+        {
+          "key": "routine-procedure",
+          "engName": "Routine Procedure",
+          "prerequisites": {
+            "level": 10
+          },
+          "spellsEng": [
+            "Lesser Restoration"
+          ],
+          "descriptionEng": "You can cast *lesser restoration* at-will without expending a spell slot."
+        },
+        {
+          "key": "stolen-secrets",
+          "engName": "Stolen Secrets",
+          "prerequisites": {
+            "level": 10
+          },
+          "descriptionEng": "You learn one spell from any class's spell list. It must be of a level for which you have apothecary spell slots or lower. The spell is treated as an apothecary spell for you, and doesn't count against the number of apothecary spells you know."
+        },
+        {
+          "key": "subject-preparation",
+          "engName": "Subject Preparation",
+          "prerequisites": {
+            "level": 10
+          },
+          "descriptionEng": "When you hit a creature with a melee weapon attack, that creature has disadvantage on the next saving throw it makes against an apothecary spell you cast before the end of your next turn."
+        },
+        {
+          "key": "surgeons-instinct",
+          "engName": "Surgeon's Instinct",
+          "descriptionEng": "You have blindsight out to a range of 10 feet."
+        },
+        {
+          "key": "surgical-strikes",
+          "engName": "Surgical Strikes",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "You can attack twice, instead of once, when you take the Attack action on your turn."
+        },
+        {
+          "key": "toxicology",
+          "engName": "Toxicology",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "You add your Intelligence modifier to the damage rolls of spells that deal poison damage."
+        },
+        {
+          "key": "triage",
+          "engName": "Triage",
+          "spellsEng": [
+            "Spare the Dying"
+          ],
+          "descriptionEng": "You learn the *spare the dying* cantrip if you don't know it already. When you cast this cantrip, it has a range of 60 feet."
+        },
+        {
+          "key": "unfailing-focus",
+          "engName": "Unfailing Focus",
+          "prerequisites": {
+            "level": 6
+          },
+          "limitedUsesPer": "SHORT_REST",
+          "usesCount": 1,
+          "descriptionEng": "When you fail a Constitution saving throw to maintain concentration on an apothecary spell, you can choose to succeed instead. Once you use this feature, you can't do so again until you finish a short or long rest."
+        },
+        {
+          "key": "venomous-instruments",
+          "engName": "Venomous Instruments",
+          "prerequisites": {
+            "level": 10
+          },
+          "descriptionEng": "When you hit a creature with a weapon attack, the creature takes extra poison damage equal to your Intelligence modifier."
+        },
+        {
+          "key": "virulence",
+          "engName": "Virulence",
+          "descriptionEng": "When you roll a 1 on a damage die for an apothecary spell that deals poison damage, you can reroll the die. You must use the new result, even if the new roll is a 1."
+        },
+        {
+          "key": "vital-signs",
+          "engName": "Vital Signs",
+          "displayType": [
+            "REACTION"
+          ],
+          "descriptionEng": "When a creature you can see within 30 feet of you fails a saving throw or death saving throw, you can use your reaction to add your Intelligence modifier to the creature's roll, potentially turning a failure into a success. You must finish a short rest before you can use this theory on the same creature again."
+        },
+        {
+          "key": "vivisection",
+          "engName": "Vivisection",
+          "prerequisites": {
+            "level": 6
+          },
+          "descriptionEng": "Your weapon attacks score a critical hit on a 19 or 20."
+        }
+      ]
+    }
+  ],
+  "subclasses": [
+    {
+      "enum": "APOTHECARY_ALIENIST",
+      "engName": "Alienist",
+      "descriptionEng": "An Alienist seeks to master the mysteries of the mind. Having devoted years to studying the inner workings of the brain, and unlocking its latent potential, an Alienist is able to read and manipulate the thoughts of others, and bend reality itself. They tap into unfathomable realities and shift the world to their will using the psychic energies they call upon from eldritch lore and arcane knowledge.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Charm Person"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Tasha's Hideous Laughter"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Detect Thoughts"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Suggestion"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Hypnotic Pattern"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Major Image"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Arcane Eye"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Dimension Door"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Animate Objects"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Modify Memory"
+        }
+      ],
+      "features": [
+        {
+          "key": "advanced-psychology",
+          "level": 1,
+          "engName": "Advanced Psychology",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "skillProficiencies": [
+            "ARCANA"
+          ],
+          "cantripsEng": [
+            "Eldritch Blast"
+          ],
+          "descriptionEng": "You learn the *eldritch blast* cantrip. You gain proficiency in the Arcana skill. If you already have this proficiency, you gain proficiency with another skill of your choice."
+        },
+        {
+          "key": "alienist-spells",
+          "level": 1,
+          "engName": "Alienist Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Alienist Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Alienist Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *charm person*, *tasha's hideous laughter* |\n| 3rd | *detect thoughts*, *suggestion* |\n| 5th | *hypnotic pattern*, *major image* |\n| 7th | *arcane eye*, *dimension door* |\n| 9th | *animate objects*, *modify memory* |"
+        },
+        {
+          "key": "mental-influence",
+          "level": 3,
+          "engName": "Mental Influence",
+          "displayType": [
+            "CLASS_RESOURCE"
+          ],
+          "limitedUsesPer": "SHORT_REST",
+          "usesCountSpecial": [
+            {
+              "lvl": 3,
+              "uses": 4
+            },
+            {
+              "lvl": 6,
+              "uses": 6
+            },
+            {
+              "lvl": 10,
+              "uses": 8
+            },
+            {
+              "lvl": 14,
+              "uses": 10
+            }
+          ],
+          "usesPoolKey": "PSYCHIC_POINTS",
+          "descriptionEng": "You have studied hard to unlock the deepest recesses of your psyche, unleashing untapped psychic potential within yourself. This energy is represented by a pool of Psychic Points. You have four Psychic Points. You gain two more at 6th level, another two at 10th, and two more again at 14th level, which you can expend to use the various psionic powers you have detailed below. If you have expended all your Psychic Points, you cannot use these powers. You regain all your expended Psychic Points when you finish a short or long rest.\n\n- ***Cerebral Breakthrough.*** When you cast an apothecary spell that deals damage, you can expend a Psychic Point to re-roll any number of the dice. You must use the new rolls.\n- ***Mind Over Matter.*** Whenever you take damage, you can use your reaction and expend a Psychic Point, reducing the damage taken by an amount equal to your apothecary level.\n- ***Mind Whisperer.*** When you cast an apothecary spell which does not deal damage, you may spend a psychic point to cast it without any somatic or verbal components."
+        },
+        {
+          "key": "metaphysical-tether",
+          "level": 3,
+          "engName": "Metaphysical Tether",
+          "displayType": [
+            "ACTION"
+          ],
+          "descriptionEng": "As an action, you can touch a willing creature to create a psychic link with it which lasts a number of hours equal to your Apothecary level or until you end the link (no action required). The maximum number of links you can have at any time is equal to your proficiency bonus. All the creatures tethered in this way can communicate telepathically with one another as long as they are within 100 feet of each other."
+        },
+        {
+          "key": "force-manipulation",
+          "level": 6,
+          "engName": "Force Manipulation",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "usesPoolKey": "PSYCHIC_POINTS",
+          "descriptionEng": "Your mental prowess allows you to control the very fabric of your own reality around you, allowing you to defy gravity and push yourself through the air using only your mind. As a bonus action, you can expend a Psychic Point to give yourself a flying speed equal to your walking speed for 1 minute, during which you can hover."
+        },
+        {
+          "key": "mental-magic",
+          "level": 10,
+          "engName": "Mental Magic",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You gain new ways to use your latent psychic powers to manipulate the essence of your spells and spellcasting. You gain three new ways to use your Psychic Points:\n\n- ***Prescribed Effects.*** Once per turn when a target you can see within 30 feet of you succeeds on an Intelligence, Wisdom, or Charisma saving throw against a spell you cast, you can expend a Psychic Point to fill its mind with scrambled psionic energy, forcing it to reroll the d20 and use the lower roll for its saving throw, possibly turning a success into a failure.\n- ***Mentally Prepared.*** Once per turn, when a target you can see within 30 feet of you, including yourself, fails an Intelligence, Wisdom, or Charisma saving throw, you can use a Psychic Point and add your Intelligence modifier to the creature's saving throw, potentially turning the failure into a success.\n- ***Fight or Flight Response.*** As a bonus action, you can expend a Psychic Point and teleport up to 30 feet to an unoccupied space you can see. You immediately gain temporary hit points equal to twice your intelligence modifier."
+        },
+        {
+          "key": "self-diagnosis",
+          "level": 14,
+          "engName": "Self-Diagnosis",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "If you have no Psychic Points remaining, you can use a bonus action and expend a spell slot to regain 1d4 Psychic Points.\n\nYou also gain two additional psychic features:\n\n- **Careful Examination.** Whenever you cast a spell that restores hit points to a creature, you may expend a Psychic Point. If you do, all creatures targeted by the spell regain an additional amount of hit points equal to twice your Intelligence modifier.\n- **Enhanced Cerebellum.** When you cast any spell of 1st level or higher from your Alienist Spells feature, you can cast it by expending a spell slot as normal or by spending a number of Psychic Points equal to the spell's level."
+        },
+        {
+          "key": "impenetrable-mind",
+          "level": 18,
+          "engName": "Impenetrable Mind",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You are resistant to psychic damage and immune to being charmed or frightened. Magic cannot put you to sleep and you have advantage on saving throws against spells that attempt to read your thoughts or control your mind or actions, such as *dominate person*. Additionally, when you use the Self-Diagnosis feature to regain Psychic Points using a spell slot, you now regain Psychic Points equal to the spell's level."
+        }
+      ]
+    },
+    {
+      "enum": "APOTHECARY_CHEMIST",
+      "engName": "Chemist",
+      "descriptionEng": "A Chemist is a studied scientist whose advanced research in to chemical compounds has granted them the ability to terrorize their enemies with alchemical explosions, devastating gasses, and other horrific concoctions. Chemists love testing their new compounds in the field, and are always keen to advance their study and research further, finding new combinations to combust their foes with.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Burning Hands"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Grease"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Melf's Acid Arrow"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Flaming Sphere"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Fireball"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Stinking Cloud"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Ice Storm"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Wall of Fire"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Cloudkill"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Cone of Cold"
+        }
+      ],
+      "features": [
+        {
+          "key": "chemical-compound",
+          "level": 1,
+          "engName": "Chemical Compound",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "toolProficiencies": [
+            "ALCHEMISTS_SUPPLIES"
+          ],
+          "cantripsEng": [
+            "Fire Bolt"
+          ],
+          "descriptionEng": "You gain proficiency in alchemist's supplies if you do not already have it. You also learn the *fire bolt* cantrip and one additional evocation cantrip of your choice from the wizard spell list. These cantrips count as apothecary cantrips for you, but do not count against your cantrips known."
+        },
+        {
+          "key": "chemist-spells",
+          "level": 1,
+          "engName": "Chemist Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Chemist Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Chemist Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *burning hands*, *grease* |\n| 3rd | *melf's acid arrow*, *flaming sphere* |\n| 5th | *fireball*, *stinking cloud* |\n| 7th | *ice storm*, *wall of fire* |\n| 9th | *cloudkill*, *cone of cold* |"
+        },
+        {
+          "key": "precise-application",
+          "level": 3,
+          "engName": "Precise Application",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a spell that deals acid, cold, fire, lightning, or poison damage to other creatures that you can see, you can choose a number of them equal to your Intelligence modifier. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save."
+        },
+        {
+          "key": "chain-reaction",
+          "level": 6,
+          "engName": "Chain Reaction",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast an apothecary cantrip that normally targets only one creature and deals acid, cold, fire, lightning, or poison damage, the spell can instead target two creatures that are within the spell's range."
+        },
+        {
+          "key": "chemical-conditioning",
+          "level": 6,
+          "engName": "Chemical Conditioning",
+          "displayType": [
+            "ACTION"
+          ],
+          "descriptionEng": "As an action, you give one creature you touch (including possibly yourself) resistance to acid, cold, fire, lightning, or poison damage for 1 hour. This benefit ends immediately if you use this feature again."
+        },
+        {
+          "key": "bottled-spells",
+          "level": 10,
+          "engName": "Bottled Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "limitedUsesPer": "SHORT_REST",
+          "usesCount": 1,
+          "descriptionEng": "You can store a spell from your Chemist Spells feature as a liquid in a small vial or bottle you touch when you cast the spell. The spell has no effect other than to be stored in the bottle. The spell remains stored inside until a creature opens the bottle. Once you use this feature, any unused bottled spell you previously created becomes inert, and you can't bottle another spell until you finish a short rest. Any creature holding the bottle may spend an action to open it and cast the spell inside. The spell uses your spell attack bonus and save DC, but the spell treats the creature who released it as the caster in all other respects."
+        },
+        {
+          "key": "elemental-adjustment",
+          "level": 14,
+          "engName": "Elemental Adjustment",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a spell using an apothecary spell slot which deals a type of damage from the following list, you can change that damage type to one of the other listed types: acid, cold, fire, lightning, or poison."
+        },
+        {
+          "key": "chemical-cataclysm",
+          "level": 18,
+          "engName": "Chemical Cataclysm",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a spell that deals acid, cold, fire, lighting, or poison damage using an apothecary spell slot, it is treated as if it was cast using a 7th-level spell slot."
+        }
+      ],
+      "choiceGroups": [
+        {
+          "key": "chemist-evocation-cantrip",
+          "featureKey": "chemical-compound",
+          "groupNameEng": "Chemical Compound Cantrip",
+          "picksAtLevel": {
+            "1": 1
+          },
+          "spellChoice": {
+            "level": 0,
+            "classList": "WIZARD",
+            "school": "EVOCATION"
+          }
+        }
+      ]
+    },
+    {
+      "enum": "APOTHECARY_EXORCIST",
+      "engName": "Exorcist",
+      "descriptionEng": "An Exorcist comes prepared to deal with evil entities, sinister spirits, and fearsome fiends. Equipped with their holy symbol, a book of prayers, and a bag of ritualistic baubles, they stand ready to face the most unnatural and otherworldly entities of the realms. An Exorcist is accustomed to facing down insurmountable threats, with a holy symbol in hand they fear nothing, and stand as a shield between the realms of men, and those of monsters.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Bless"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Protection from Evil and Good"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Spiritual Weapon"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Zone of Truth"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Counterspell"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Spirit Guardians"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Banishment"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Last Rites"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Dispel Evil and Good"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Flame Strike"
+        }
+      ],
+      "features": [
+        {
+          "key": "exorcist-spells",
+          "level": 1,
+          "engName": "Exorcist Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Exorcist Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Exorcist Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *bless*, *protection from evil and good* |\n| 3rd | *spiritual weapon*, *zone of truth* |\n| 5th | *counterspell*, *spirit guardians* |\n| 7th | *banishment*, *last rites* |\n| 9th | *dispel evil and good*, *flame strike* |"
+        },
+        {
+          "key": "spiritual-study",
+          "level": 1,
+          "engName": "Spiritual Study",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "armorProficiencies": [
+            "HEAVY"
+          ],
+          "skillProficiencies": [
+            "RELIGION"
+          ],
+          "descriptionEng": "You gain proficiency in heavy armor and the Religion skill. If you already have this proficiency, you gain proficiency with another skill of your choice. You can use a holy symbol as an arcane focus for your apothecary spells and you gain a cantrip of your choice from the cleric spell list. This cantrip counts as an apothecary cantrip for you."
+        },
+        {
+          "key": "exorcism",
+          "level": 3,
+          "engName": "Exorcism",
+          "displayType": [
+            "ACTION"
+          ],
+          "limitedUsesPer": "SHORT_REST",
+          "usesCountSpecial": [
+            {
+              "lvl": 3,
+              "uses": 1
+            },
+            {
+              "lvl": 9,
+              "uses": 2
+            },
+            {
+              "lvl": 17,
+              "uses": 3
+            }
+          ],
+          "descriptionEng": "At 3rd level you gain the ability to imbue divine energy through your holy symbol to expel evil entities in the area, or purge their harmful effects from your allies.\n\nWhen you use this feature, you choose which effect to create. You can use this feature a number of times equal to half your proficiency bonus rounded down, you regain all expended uses on a short or long rest.\n\nIf an Exorcism effect requires a saving throw, the DC equals your Apothecary spell save DC.\n\nStarting at 5th level, when an undead or fiend fails its saving throw against your Expel Evil feature,  that creature suffers 4d8 radiant damage.\n\n**Expel Evil.** As an action, you present your holy symbol and speak a prayer censuring creatures that mean you harm. Each undead, celestial, fey, or fiend that can see or hear you within 30 feet of you must make a Wisdom saving throw. If the creature fails its saving throw, it is turned for 1 minute or until it takes any damage.\n\nA turned creature must spend its turns trying to move as far away from you as it can, and it can't willingly move to a space within 30 feet of you. It also can't take reactions. For its action, it can use only the Dash action or try to escape from an effect that prevents it from moving. If there's nowhere to move, the creature can use the Dodge action.\n\n**Purge Corruption.** You touch a creature or item and can end either one condition afflicting it. The condition can be blinded, charmed, deafened, frightened, paralyzed, or poisoned.\n\nAdditionally, if a creature is possessed or mind controlled by a spirit or foreign entity, you can use this feature to remove any traits or other features related to the possession. If possessed, the creature possessing it is shunted out of its host to an unoccupied space within 5 feet and takes psychic damage equal to 2d8 + your apothecary level."
+        },
+        {
+          "key": "sacred-vessel",
+          "level": 6,
+          "engName": "Sacred Vessel",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You are immune to the frightened condition, and cannot be possessed or cursed. You also have advantage on saving throws against being charmed."
+        },
+        {
+          "key": "negation",
+          "level": 10,
+          "engName": "Negation",
+          "displayType": [
+            "REACTION"
+          ],
+          "descriptionEng": "As a reaction when a hostile creature you can see targets an ally with an attack, spell, or other effect, you can expend an Apothecary spell slot to force it to make a Charisma saving throw against your spell save DC. On a failure, the action they were attempting fails and resources used are wasted."
+        },
+        {
+          "key": "empowered-healing",
+          "level": 14,
+          "engName": "Empowered Healing",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever you cast a spell that heals a creature, that spell deals maximum healing and the creature immediately gains temporary hit points equal to your apothecary level."
+        },
+        {
+          "key": "devout-witness",
+          "level": 18,
+          "engName": "Devout Witness",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "As a Devout Witness, you speak on behalf of your gods and can feel their powers surging through you. Commanding spirits and vanquishing evil is second nature to you. You have added benefits that bolster your abilities.\n\n- Creatures who fail their saving throws against your Exorcism: Expel Evil feature take an additional 4d8 radiant damage.\n- Creatures who are aided by your Exorcism: Purge Corruption feature gain 4d8 temporary hit points."
+        }
+      ],
+      "choiceGroups": [
+        {
+          "key": "exorcist-cleric-cantrip",
+          "featureKey": "spiritual-study",
+          "groupNameEng": "Spiritual Study Cantrip",
+          "picksAtLevel": {
+            "1": 1
+          },
+          "spellChoice": {
+            "level": 0,
+            "classList": "CLERIC"
+          }
+        }
+      ]
+    },
+    {
+      "enum": "APOTHECARY_MUTAGENIST",
+      "engName": "Mutagenist",
+      "descriptionEng": "Mutagenists have researched a serum that they inject to transform into a monstrous form. They use themselves as the conduit for this power and hurl themselves towards their enemies as a hulking abomination. They spend their lives researching and discovering new ways to improve and modify the serum in hopes of becoming the perfect form.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Jump"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Toxic Shield"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Alter Self"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Enhance Ability"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Haste"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Water Breathing"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Polymorph"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Stoneskin"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Reincarnate"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Septic Shock"
+        }
+      ],
+      "features": [
+        {
+          "key": "mutagenist-spells",
+          "level": 1,
+          "engName": "Mutagenist Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Mutagenist Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Mutagenist Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *jump*, *toxic shield* |\n| 3rd | *alter self*, *enhance ability* |\n| 5th | *haste*, *water breathing* |\n| 7th | *polymorph*, *stoneskin* |\n| 9th | *reincarnate*, *septic shock* |"
+        },
+        {
+          "key": "natural-philosophy",
+          "level": 1,
+          "engName": "Natural Philosophy",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "toolProficiencies": [
+            "ALCHEMISTS_SUPPLIES"
+          ],
+          "skillProficiencies": [
+            "NATURE"
+          ],
+          "languagesToChooseCount": 2,
+          "descriptionEng": "You gain proficiency with alchemist's supplies and either the herbalism kit or poisoner's kit. You also gain proficiency in two additional languages and the Nature skill. If you already have this proficiency, you gain proficiency with another skill of your choice."
+        },
+        {
+          "key": "transmogrifying-elixir",
+          "level": 3,
+          "engName": "Transmogrifying Elixir",
+          "displayType": [
+            "BONUSACTION"
+          ],
+          "descriptionEng": "As a bonus action, you may expend a spell slot to undergo a grotesque transformation. The transformation ends after one minute, or if you are reduced to 0 hit points or incapacitated. When you undergo this transformation you maintain your personality, alignment, and game statistics. However, several changes occur:\n\n- Your Strength and Intelligence ability scores are swapped.\n- Your size becomes Large, your jump distance is doubled, and you count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift.\n- Each of your hands transform into a big meaty fist, which you can use to make melee weapon attacks. It counts as a simple weapon for you. Your big meaty fists deal 1d10 + your Strength modifier + your Apothecary level bludgeoning damage on a hit.\n- You cannot cast or concentrate on spells.\n- You have darkvision out to a range of 120 feet.\n- You gain temporary hit points equal to five times your Apothecary level.\n\nYou also amplify your abilities based on the potency of your concoction. This is related to the spell slot you used to undergo the transformation:\n\n- Your speed increases by 5 feet per level of spell slot used.\n- Your AC is 13 + the level of spell slot used.\n- At the start of each of your turns and as long as you have at least 1 hit point remaining, you regain a number of hit points equal to the level of the spell slot used."
+        },
+        {
+          "key": "extra-attack",
+          "level": 6,
+          "engName": "Extra Attack",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Beginning at 6th level, you attack twice, instead of once, whenever you take the Attack action on your turn."
+        },
+        {
+          "key": "potent-biology",
+          "level": 6,
+          "engName": "Potent Biology",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you are in your transmogrified form, you have more powerful attacks capable of bypassing your enemy's greatest defenses. Your big meaty fist attacks count as magical for overcoming resistance and immunity to non-magical attacks and damage.\n\nWhen you hit with an attack using your big meaty fists, you can expend a spell slot to empower the force of your blow with breaking unnatural energy. When you expend a spell slot in this way you deal an additional 1d8 force damage per level of spell slot used."
+        },
+        {
+          "key": "adaptive-genetics",
+          "level": 10,
+          "engName": "Adaptive Genetics",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You are able to use your changed biology to protect yourself from the clutches of death. When you are reduced to 0 hit points in either your natural, or transmogrified state, your other self is ready to take over.\n\n- When in your natural form and reduced to 0 hit points you can immediately transform using your Transmogrifying Elixir feature expending a spell slot as normal. You regain a number of hit points equal to your Apothecary level when you do (in addition to gaining temporary hit points from your transformation).\n- When you are reduced to 0 hit points in your transmogrified form, you revert to your natural form with 1 hit point remaining. If you do, you can't assume your transmogrified form again until you finish a short or long rest."
+        },
+        {
+          "key": "unnatural-evolution",
+          "level": 14,
+          "engName": "Unnatural Evolution",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can use your Greater Formulas feature to transmogrify as if you had used a spell slot of that level. When you transform in this way you gain one of the additional genome mutations listed below.\n\n- ***Draconic Genome.*** You grow fleshy wings from your back and your skin takes on a scaly appearance. You gain a flying speed equal to your walking speed and as an action can spew bile in a 30-foot cone. All creatures in the area must succeed on a Constitution saving throw against your spell save DC or take 8d6 acid damage, or half as much on a successful save. Once you use this feature, you can not do so again until you finish a short or long rest.\n- ***Giant Genome.*** You become a hulking mass of flesh and muscle, turning yourself into a living siege weapon. Your size becomes Huge and all damage dealt to objects and structures is now doubled. As an action, you can expend a spell slot on your turn to slam your fists into the ground, sending shockwaves and rubble crashing around you. All creatures in a 30-foot radius centered on you must succeed on a Dexterity saving throw against your spell save DC or they take 8d6 bludgeoning damage and are knocked prone. If they succeed on the saving throw, they take half damage and are not knocked prone.\n- ***Cerebellum Genome.*** You maintain a fraction of your mind as you transform, allowing remnants of your studies to linger in your monstrous brain. You now have the ability to maintain concentration on spells while in your transmogrified form. While transmogrified, your concentration can't be broken as a result of taking damage."
+        },
+        {
+          "key": "the-new-flesh",
+          "level": 18,
+          "engName": "The New Flesh",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You have perfected your Transmogrifying Elixir, breaking the confines of evolution and pushing your form to what you deem the apex of evolution. You gain the following benefits while transmogrified:\n\n- As long as you have one or more hit points remaining, you can use a bonus action and expend a spell slot to regain hit points equal to ten times the level of the spell slot used.\n- If you fail a saving throw, as a reaction you can expend a spell slot to succeed instead.\n- Your Strength score becomes equal to your Intelligence score when transmogrified. Additionally, you can cast spells while in your transmogrified form."
+        }
+      ],
+      "choiceGroups": [
+        {
+          "key": "natural-philosophy-kit",
+          "featureKey": "natural-philosophy",
+          "groupNameEng": "Natural Philosophy Kit",
+          "picksAtLevel": {
+            "1": 1
+          },
+          "options": [
+            {
+              "key": "herbalism-kit",
+              "engName": "Herbalism Kit",
+              "toolProficiencies": [
+                "HERBALISM_KIT"
+              ],
+              "descriptionEng": "You gain proficiency with the herbalism kit."
+            },
+            {
+              "key": "poisoners-kit",
+              "engName": "Poisoner's Kit",
+              "toolProficiencies": [
+                "POISONERS_KIT"
+              ],
+              "descriptionEng": "You gain proficiency with the poisoner's kit."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "enum": "APOTHECARY_PATHOGENIST",
+      "engName": "Pathogenist",
+      "descriptionEng": "The study of diseases opens doorways to many dangerous scientific discoveries. As experts in both ridding the body of sickness and the mutations of infectious disease, Pathogenists bring their study to the battlefield by using monsters and enemies as test subjects for their infections. Long years spent carefully monitoring the causes and effects of such plagues allows them to be experts at disease mutation, allowing their sickness to spread in a terrifying manner and riddle their foes with debilitating symptoms, crippling their bodies and rattling their minds.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "Infect"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Inflict Wounds"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Blindness/Deafness"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Biohazard"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Pestilence"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Venomous Aura"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Blight"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Blood Worm"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Contagion"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Insect Plague"
+        }
+      ],
+      "features": [
+        {
+          "key": "pathogenist-spells",
+          "level": 1,
+          "engName": "Pathogenist Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Pathogenist Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Pathogenist Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *infect*, *inflict wounds* |\n| 3rd | *blindness/deafness*, *biohazard* |\n| 5th | *pestilence*, *venomous aura* |\n| 7th | *blight*, *blood worm* |\n| 9th | *contagion*, *insect plague* |"
+        },
+        {
+          "key": "plague-proficiency",
+          "level": 1,
+          "engName": "Plague Proficiency",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "toolProficiencies": [
+            "HERBALISM_KIT"
+          ],
+          "cantripsEng": [
+            "Chill Touch"
+          ],
+          "descriptionEng": "You learn the *chill touch* cantrip. You gain proficiency with the herbalism kit. If you already have this proficiency, you gain proficiency with one other type of artisan's tools of your choice."
+        },
+        {
+          "key": "mutant-strain",
+          "level": 3,
+          "engName": "Mutant Strain",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "You can evolve your diseases to cause new symptoms. You learn two mutant strains of your choice, and each time you gain a level in this class, you can replace one mutant strain you know with a different one from this feature. When you reach certain levels in this class, you learn additional mutant strains, as shown in the Mutant Strains Known table.\n\n**Mutant Strains Known**\n\n| Apothecary Level | Number of Strains |\n|---|---|\n| 3rd | 2 |\n| 9th | 3 |\n| 15th | 4 |\n\nWhenever you cast a spell which inflicts diseases (such as *infect* or *contagion*) you can apply an additional effect from your mutant strain to one of the targets of the spell, which lasts for the duration of that spell.\n\nThe following mutant strains are available to you when you learn a mutant strain. If a strain has a level requirement, you must be at least that level in this class to learn the strain.\n\n- **Dizziness.** The target can't take reactions.\n- **Fatigue.** Each time the target fails a saving throw against your disease, its speed is reduced to five feet until the start of its next turn.\n- **Coughing Fits.** At the start of each of the target's turns, it must make a Constitution saving throw against your spell save DC. On a failed save, it is unable to speak until the start of its next turn.\n- **Shivers.** The target shakes uncontrollably. At the start of each of the target's turns, it drops whatever it is holding in its hands.\n- **Weakness (9th level).** The target deals half damage with melee weapon attacks.\n- **Dry Eyes (9th level).** Each time the target fails a saving throw against your disease, it becomes blinded until the start of its next turn.\n- **Intense Fever (9th level).** The target can't regain hit points.\n- **Lesions (9th level).** The target loses any damage resistances.\n- **Nausea (15th level).** Each time a target fails a saving throw against your disease, it becomes incapacitated until the start of its next turn.\n- **Dystrophy (15th level).** The target becomes vulnerable to bludgeoning, piercing, and slashing damage."
+        },
+        {
+          "key": "pernicious-pathogens",
+          "level": 3,
+          "engName": "Pernicious Pathogens",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever a creature casts a spell or uses a trait or feature that would cure or remove one of your diseases (such as casting *lesser restoration* to remove your *infect* spell), the creature must first make an ability check using its spellcasting ability (or its Charisma modifier, if the spell or special ability does not specify a spellcasting ability score). The DC equals your spell save DC.\n\nOn a failed check, the creature's spell, trait, or feature fails and has no effect. Any material components used are expended, and any spell slot expended is wasted."
+        },
+        {
+          "key": "breakthrough-infection",
+          "level": 6,
+          "engName": "Breakthrough Infection",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you cast a spell using an apothecary spell slot or your Greater Formula feature that causes disease, that spell ignores any creature's immunity to disease. Such creatures instead make any saving throws against your diseases with advantage."
+        },
+        {
+          "key": "outbreak",
+          "level": 6,
+          "engName": "Outbreak",
+          "displayType": [
+            "REACTION"
+          ],
+          "descriptionEng": "When a creature infected by one of your diseases dies, you can use your reaction to spread the disease to a different creature you can see within 30 feet of that creature."
+        },
+        {
+          "key": "insidious-incubation",
+          "level": 10,
+          "engName": "Insidious Incubation",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "limitedUsesPer": "SHORT_REST",
+          "usesCount": 1,
+          "descriptionEng": "When you start casting *infect*, you can modify it so that it doesn't require concentration. If you do so, the spell's duration becomes 1 minute for that casting. You must finish a short or long rest before using this feature again."
+        },
+        {
+          "key": "immunocompromised",
+          "level": 14,
+          "engName": "Immunocompromised",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "A creature infected with one of your diseases (such as *infect* or *contagion*) has disadvantage on saving throws against your apothecary spells."
+        },
+        {
+          "key": "rapid-evolution",
+          "level": 18,
+          "engName": "Rapid Evolution",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Whenever you cast a spell which inflicts diseases, you can apply two additional effects from your mutant strain to one of the targets of the spell, instead of one."
+        }
+      ],
+      "choiceGroups": [
+        {
+          "key": "mutant-strains",
+          "featureKey": "mutant-strain",
+          "groupNameEng": "Mutant Strain",
+          "picksAtLevel": {
+            "3": 2,
+            "9": 1,
+            "15": 1
+          },
+          "options": [
+            {
+              "key": "dizziness",
+              "engName": "Dizziness",
+              "descriptionEng": "The target can't take reactions."
+            },
+            {
+              "key": "fatigue",
+              "engName": "Fatigue",
+              "descriptionEng": "Each time the target fails a saving throw against your disease, its speed is reduced to five feet until the start of its next turn."
+            },
+            {
+              "key": "coughing-fits",
+              "engName": "Coughing Fits",
+              "descriptionEng": "At the start of each of the target's turns, it must make a Constitution saving throw against your spell save DC. On a failed save, it is unable to speak until the start of its next turn."
+            },
+            {
+              "key": "shivers",
+              "engName": "Shivers",
+              "descriptionEng": "The target shakes uncontrollably. At the start of each of the target's turns, it drops whatever it is holding in its hands."
+            },
+            {
+              "key": "weakness",
+              "engName": "Weakness",
+              "prerequisites": {
+                "level": 9
+              },
+              "descriptionEng": "The target deals half damage with melee weapon attacks."
+            },
+            {
+              "key": "dry-eyes",
+              "engName": "Dry Eyes",
+              "prerequisites": {
+                "level": 9
+              },
+              "descriptionEng": "Each time the target fails a saving throw against your disease, it becomes blinded until the start of its next turn."
+            },
+            {
+              "key": "intense-fever",
+              "engName": "Intense Fever",
+              "prerequisites": {
+                "level": 9
+              },
+              "descriptionEng": "The target can't regain hit points."
+            },
+            {
+              "key": "lesions",
+              "engName": "Lesions",
+              "prerequisites": {
+                "level": 9
+              },
+              "descriptionEng": "The target loses any damage resistances."
+            },
+            {
+              "key": "nausea",
+              "engName": "Nausea",
+              "prerequisites": {
+                "level": 15
+              },
+              "descriptionEng": "Each time a target fails a saving throw against your disease, it becomes incapacitated until the start of its next turn."
+            },
+            {
+              "key": "dystrophy",
+              "engName": "Dystrophy",
+              "prerequisites": {
+                "level": 15
+              },
+              "descriptionEng": "The target becomes vulnerable to bludgeoning, piercing, and slashing damage."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "enum": "APOTHECARY_REANIMATOR",
+      "engName": "Reanimator",
+      "descriptionEng": "A Reanimator is the master of life and death. Years spent perfecting their formula to bring the recently dead back, or to construct new life out of discarded flesh and patchwork anatomy, have left most Reanimators in a state constantly riding the lines between genius and madness. A Reanimator's skills at clutching life from the jaws of death make them exquisitely suited for dealing with death, and undeath. Their mad genius is presented with the construction of a creature made from the scrap body parts left behind by their enemies which storms forward into battle on their command.",
+      "preparedSpells": [
+        {
+          "classLevel": 1,
+          "spellEng": "False Life"
+        },
+        {
+          "classLevel": 1,
+          "spellEng": "Inflict Wounds"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Gentle Repose"
+        },
+        {
+          "classLevel": 3,
+          "spellEng": "Invigorate"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Lightning Bolt"
+        },
+        {
+          "classLevel": 5,
+          "spellEng": "Revivify"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Death Ward"
+        },
+        {
+          "classLevel": 7,
+          "spellEng": "Corpse Explosion"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Raise Dead"
+        },
+        {
+          "classLevel": 9,
+          "spellEng": "Nerve Gas"
+        }
+      ],
+      "features": [
+        {
+          "key": "reanimator-spells",
+          "level": 1,
+          "engName": "Reanimator Spells",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "alwaysPreparedSpells": true,
+          "descriptionEng": "You always have certain spells prepared after you reach particular levels in this class, as shown in the Reanimator Spells table. These spells count as apothecary spells for you, but they don't count against the number of apothecary spells you prepare.\n\n**Reanimator Spells**\n\n| Apothecary Level | Spell |\n|---|---|\n| 1st | *false life*, *inflict wounds* |\n| 3rd | *gentle repose*, *invigorate* |\n| 5th | *lightning bolt*, *revivify* |\n| 7th | *death ward*, *corpse explosion* |\n| 9th | *raise dead*, *nerve gas* |"
+        },
+        {
+          "key": "spark-of-life",
+          "level": 1,
+          "engName": "Spark of Life",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "cantripsEng": [
+            "Shocking Grasp",
+            "Spare the Dying"
+          ],
+          "descriptionEng": "You learn the *shocking grasp* and *spare the dying* cantrips. These count as apothecary spells for you, and don't count against the number of apothecary cantrips you know."
+        },
+        {
+          "key": "corpsewrought-creature",
+          "level": 3,
+          "engName": "Corpsewrought Creature",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "creatureEng": "Corpsewrought Creature",
+          "descriptionEng": "You have constructed a companion from scavenged body parts and brought it to life with your occult magic: a corpsewrought creature. The creature is friendly to you and your companions, and it obeys your commands. See its game statistics in the accompanying Corpsewrought Creature stat block, which uses your proficiency bonus (PB) in several places. You can determine the cosmetic characteristics of the creature; your choice has no effect on its game statistics.\n\nIn combat, the creature shares your initiative count, but it takes its turn immediately after yours. It can move and use its reaction on its own, but the only action it takes on its turn is the Dodge action, unless you take a bonus action on your turn to command it to take another action. That action can be one in its stat block or some other action. If you are incapacitated, the creature can take any action of its choice, not just Dodge.\n\nIf your corpsewrought creature has died within the last hour, you can use your healer's kit as an action to revive it, provided you are within 5 feet of it and you expend an apothecary spell slot. The corpsewrought companion returns to life after 1 minute with all its hit points restored.\n\nAt the end of a long rest, you can create a new corpsewrought creature if you have your healer's kit with you and access to suitable \"materials.\" If you already have a corpsewrought creature from this feature, the first one immediately perishes. The creature also perishes if you die."
+        },
+        {
+          "key": "bodyguard",
+          "level": 6,
+          "engName": "Bodyguard",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "spellsEng": [
+            "Animate Dead"
+          ],
+          "limitedUsesPer": "LONG_REST",
+          "usesCount": 1,
+          "descriptionEng": "When a creature within 5 feet of your corpsewrought creature makes an attack against you, it can use its reaction to make a melee weapon attack against the attacking creature. In addition, your corpsewrought creature's slam attack counts as magical for the purposes of overcoming resistance and immunity to nonmagical attacks and damage.\n\nIn addition, you can cast *animate dead* once using an Apothecary spell slot. Once you do, you can't cast the spell again until you finish a long rest."
+        },
+        {
+          "key": "reanimated-head",
+          "level": 6,
+          "engName": "Reanimated Head",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "skillProficiencies": [
+            "ARCANA",
+            "INVESTIGATION"
+          ],
+          "spellsEng": [
+            "Speak with Dead"
+          ],
+          "limitedUsesPer": "SHORT_REST",
+          "usesCount": 1,
+          "descriptionEng": "You have reanimated the head of a dead humanoid creature which now serves you in your studies. You may use the head as a spellcasting focus. The head speaks common and one other language of your choice.\n\nWhenever you make an Intelligence ability check that lets you add your proficiency bonus, you can treat a d20 roll of 9 or lower as a 10. Additionally, you gain proficiency in the Arcana and Investigation skills.\n\nYou can use the head to cast *speak with dead* without expending a spell slot. Once you use this feature you can't do so again until you finish a short or long rest."
+        },
+        {
+          "key": "behold-my-creation",
+          "level": 10,
+          "engName": "Behold, My Creation",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your corpsewrought creature's size increases to Large, and its speed increases to 40 feet.\n\nWhen your corpsewrought creature hits a creature with a melee attack, it can immediately make a grapple attempt against the target. The DC to escape this grapple is equal to 8 + the corpsewrought creature's strength modifier (+4)  + your PB."
+        },
+        {
+          "key": "berserk-fury",
+          "level": 14,
+          "engName": "Berserk Fury",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "When you command your corpsewrought creature to take the Attack action, the creature can make two attacks."
+        },
+        {
+          "key": "i-cant-stop-the-monster-i-created",
+          "level": 18,
+          "engName": "I Can't Stop The Monster I Created",
+          "displayType": [
+            "PASSIVE"
+          ],
+          "descriptionEng": "Your corpsewrought creature increases in size to Huge, gains a reach of 10 feet, and its speed increases to 50 feet. Its slam attack deals an additional 1d8 bludgeoning damage.\n\nAdditionally, the weight your corpsewrought creature can push or lift is doubled."
+        }
+      ]
+    }
+  ],
+  "spells": [
+    {
+      "engName": "Acid Burn",
+      "page": 186,
+      "level": 0,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "Self (15-foot cone)",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY"
+      ],
+      "descriptionEng": "You magically produce a spray of acidic formula in a 15-foot cone in front of you. All creatures in the cone must succeed on a Dexterity saving throw or take 1d6 acid damage.\n\nThis spell's damage increases by 1d6 when you reach 5th level (2d6), 11th level (3d6), and 17th level (4d6)."
+    },
+    {
+      "engName": "Acid Rain",
+      "page": 191,
+      "level": 5,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "150 feet",
+      "components": "V, S, M (a pinch of sulfur and ground coal)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "WIZARD"
+      ],
+      "descriptionEng": "Until the spell ends, acid rain falls in a 40-foot-tall cylinder with a 40-foot radius centered on a point you choose within range. The area is lightly obscured, and exposed flames in the area are doused.\n\nChemical pools accumulate on the ground in the area, making it difficult terrain. When a creature enters the spell's area for the first time on a turn or starts its turn there, it takes 3d6 acid damage and must make a Dexterity saving throw. On a failed save, it falls prone in the pools, taking an additional 3d6 acid damage.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 6th level or higher, the acid damage increases by 1d6 for each slot level above 5th."
+    },
+    {
+      "engName": "Acrid Orb",
+      "page": 187,
+      "level": 1,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a vial of stomach acid and a pinch of sulfate)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "RANGER",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You create an orb of acid gel and fling it at one creature within range. Make a ranged spell attack against the target. On a hit, the target takes 2d6 acid damage. Whether the attack hits or misses, the orb explodes. The target and each creature within 5 feet of it must succeed on a Dexterity saving throw or take 2d6 acid damage.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 2nd level or higher, the exploding acid damage increases by 1d6 for each slot level above 1st."
+    },
+    {
+      "engName": "Bacterial Barrage",
+      "page": 186,
+      "level": 0,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You attack a creature in range with a quick spreading infection that takes advantage of existing conditions. Make a ranged spell attack against a target, on a hit the infection does 1d8 necrotic damage to the target. If the target is suffering from the poisoned condition or a disease, it instead takes 1d12 necrotic damage.\n\nThe spell's damage increases by one die when you reach 5th level (2d8 or 2d12), 11th level (3d8 or 3d12), and 17th level (4d8 or 4d12)."
+    },
+    {
+      "engName": "Banish to the Space Between Worlds",
+      "page": 198,
+      "level": 8,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a delerium fragment worth 100gp, which the spell consumes)",
+      "duration": "Concentration, up to 10 minutes",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou banish a creature that you can see within range into the Space Between Worlds. Upon this roiling plane of chaotic potential, the target wanders incomprehensible vistas searching for a way back via strange and absurd exits. The target remains there for the duration or until it escapes.\n\nThe target can use its action to attempt to escape. When it does so, it makes an Intelligence check against your spell save DC. If it succeeds, it escapes, and the spell ends. On a failed check, the target takes 4d6 psychic damage.\n\nWhen the spell ends, the target reappears in the space it left or, if that space is occupied, in the nearest unoccupied space.\n\nTime passes differently for the target within the Space Between Worlds, and it perceives its time spent there as having lasted hundreds or perhaps thousands of years, even if it was only gone for rounds or minutes in the mortal world.\n\nA creature which dies in the Space Between Worlds does not return."
+    },
+    {
+      "engName": "Biohazard",
+      "page": 187,
+      "level": 2,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a withered root and a drop of vinegar)",
+      "duration": "1 minute",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "RANGER",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You coat a 15-foot-wide cube with toxic sludge for the spell's duration. The area is difficult terrain and filled with dangerous fumes. A creature that enters the area or starts its turn there must make a Constitution saving throw. On a failed saving throw, the creature takes 1d8 poison damage and is poisoned until the start of its next turn. Creatures are affected even if they hold their breath or don't need to breathe.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 3rd level or higher, the damage increases by 1d8 for each slot level above 2nd"
+    },
+    {
+      "engName": "Blood Worm",
+      "page": 189,
+      "level": 4,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S, M (a jar full of leeches)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "BARD",
+        "DRUID",
+        "WARLOCK"
+      ],
+      "descriptionEng": "You infect a creature you can see within range with a magical disease in the form of a malignant parasite. Once per turn when a creature hits the infected target with a weapon attack, that attack deals an additional 4d6 necrotic damage, and the attacker regains hit points equal to the necrotic damage dealt. Each time the infected target takes this necrotic damage, it makes a Constitution saving throw against the spell. If the saving throw succeeds, the spell ends.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, the necrotic damage increases by 1d6 for each slot level above 4th."
+    },
+    {
+      "engName": "Breath of Nightshade",
+      "page": 193,
+      "level": 8,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "Self (60-foot cone)",
+      "components": "V, S, M (A pair of deadly nightshade flowers)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "BARD",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You exhale a 60-foot-cone of lethal poison. Each creature in the area when you cast the spell must make a Constitution saving throw. On a failed save, the creature becomes poisoned for 1 hour. While poisoned by this spell, the creature is paralyzed.\n\nThe spell ends for an affected creature if it takes any damage."
+    },
+    {
+      "engName": "Caustic Grip",
+      "page": 188,
+      "level": 2,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "Self",
+      "components": "S",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "For the spell's duration, your hand secretes sticky burning acid which you can use to hold a creature in a painful clutch. When you cast this spell, and as an action on your turn until the spell ends, you can make a melee spell attack against one creature within 5 feet of you. On a hit, you deal 4d4 acid damage to the target, and the creature is restrained in your acidic grip until the end of your next turn. You can attack the same target round after round, or choose a new one at any time. If you switch targets, the prior target is no longer affected by the spell.\n\nA creature restrained by your grip can use its action to make a Strength check against your spell save DC. If it succeeds, it is no longer restrained. Each time a creature ends its turn restrained by this spell, it takes an additional 4d4 acid damage.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 3rd level or higher, the damage increases by 2d4 for each slot level above 2nd."
+    },
+    {
+      "engName": "Comet Shards",
+      "page": 194,
+      "level": 1,
+      "school": "Enchantment",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a delerium chip worth 10 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou shatter the delerium fragment in your hand into three glowing comet-like motes of magical force which you hurl at your foes. Each comet hits a creature of your choice that you can see within range. A comet deals 2d4 + your spellcasting ability modifier force damage to its target and pushes it 10 feet away from you. The comets all strike simultaneously, and you can direct them to hit one creature or several.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 2nd level or higher, the spell creates one more comet for each slot level above 1st."
+    },
+    {
+      "engName": "Contaminated Hands",
+      "page": 197,
+      "level": 5,
+      "school": "Enchantment",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a delerium fragment worth 100gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou create two Large hands of shimmering, octarine force in an unoccupied space that you can see within range. The hands last for the spell's duration. Both hands move at your command, mimicking the movements of your own hands.\n\nEach hand is an object that has AC 20 and hit points equal to your hit point maximum. If one or both of the hands drop to 0 hit points, the spell ends. Each hand has a Strength of 26 (+8) and a Dexterity of 10 (+0) and occupies its space.\n\nWhen you cast the spell, and as an action on your subsequent turns, you can move the hands up to 60 feet and then cause one of the following effects with each. Both hands can perform the same action, or different ones. The two hands must move to remain within 30 feet of each other.\n\n- **Arcane Slam.** The hand strikes one creature or object within 5 feet of it. Make a melee spell attack for the hand using your game statistics. On a hit, the target takes 4d12 necrotic damage. If you direct both hands to attack the same target, they gain advantage on the attack roll.\n- **Forceful Throw.** The hand attempts to push a creature within 5 feet of it in a direction you choose. Make a check with the hand's Strength contested by the Strength (Athletics) check of the target. If the target is Medium or smaller, you have advantage on the check. If you succeed, the hand pushes the target up to 5 feet plus a number of feet equal to five times your spellcasting ability modifier. The hand moves with the target to remain within 5 feet of it. If both hands are used against the same target, you can throw them ten times your spellcasting ability modifier, and gain advantage on the check against a Large or smaller target.\n- **Eldritch Grip.** The hand attempts to grapple a Huge or smaller creature within 5 feet of it. You use the hand's Strength score to resolve the grapple. If the target is Medium or smaller, you have advantage on the check. If both the hands are used against the same target, they can grapple a creature regardless of its size, and you have advantage on the grapple check against a Large or smaller target.\n- **Contaminated Crush.** You can have a hand crush a target it is grappling. When you do so, the target takes bludgeoning damage equal to 2d12 + your spellcasting ability modifier. In addition, the target must make a Constitution saving throw or gain 1 Contamination Level. If both the hands are grappling the same target, you can have them rip the grappled target limb from limb. They deal an extra 4d12 necrotic damage.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 6th level or higher, the damage from the arcane slam and contaminated crush options increases by 2d12 and the damage from the eldritch grip increases by 2d6 for each slot level above 5th."
+    },
+    {
+      "engName": "Contamination Immunity",
+      "page": 192,
+      "level": 7,
+      "school": "Abjuration",
+      "castingTime": "1 minute",
+      "range": "Touch",
+      "components": "V, S, M (an eldritch lily mixed into 250 gp worth of purified fluids per target, which the spell consumes)",
+      "duration": "24 hours",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "Until the spell ends, one willing creature you touch is immune to necrotic damage and cannot gain Contamination Levels.\n\nThe affected creature may rest normally within the Haze.\n\nThis spell ends immediately if the creature casts a contaminated spell.\n\n**Researching the Spell:.** A character who can cast 7th level spells, knows the *neutralizing field* spell, and who has visited the Delerium Heart can research contamination immunity."
+    },
+    {
+      "engName": "Controlled Mutation",
+      "page": 194,
+      "level": 2,
+      "school": "Transmutation",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S, M (a delerium chip worth 100gp)",
+      "duration": "Concentration, up to 1 hour",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou weave contaminated energy to temporarily imbue a creature within range with a beneficial mutation. Choose one of the following effects; the target gains that effect until the spell ends.\n\n- **Dizziness.** The target can't take reactions.\n- **Strength.** The target has advantage on Strength attack rolls, ability checks, and saving throws. The target can choose to gain a Contamination Level. If it does, its melee weapon attacks deal an additional 2d6 necrotic damage for the spell's duration.\n- **Constitution.** The target has advantage on Constitution checks and saving throws. The target can choose to gain a Contamination Level. If it does, it gains resistance to bludgeoning, piercing, and slashing damage for the spell's duration.\n- **Dexterity.** The target has advantage on Dexterity attack rolls, ability checks, and saving throws. The target can choose to gain a Contamination Level. If it does, its attacks with ranged and finesse weapons score a critical hit on an 18–20 for the spell's duration.\n- **Intelligence.** The target has advantage on Intelligence ability checks and saving throws, as well as spell attack rolls. The target can also choose to gain a Contamination Level. If it does, for the duration of this spell, while the target is concentrating on a spell it has cast, it's concentration can't be broken as a result of taking damage.\n- **Wisdom.** The target has advantage on Wisdom ability checks and saving throws, as well as spell attack rolls. The target can also choose to gain a Contamination Level. If it does, for the duration of this spell, it gains blindsight to a range of 60 feet and can't be surprised while it is conscious.\n- **Charisma.** The target has advantage on Charisma ability checks and saving throws, as well as spell attack rolls. In addition, the target can choose to gain a Contamination Level. If it does, for the duration of this spell, when the target makes a Charisma (Persuasion) or Charisma (Deception) check, it can treat a d20 roll of 9 or lower as a 10.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 3rd level or higher, you can choose one additional effect for every two slot levels above 2nd."
+    },
+    {
+      "engName": "Corpse Explosion",
+      "page": 189,
+      "level": 4,
+      "school": "Necromancy",
+      "castingTime": "1 reaction, which you take when a creature you can see dies within 120 feet of you",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You cause the triggering creature's body to explode in a violent shower of gore and infected flesh. Creatures within 10 feet of a point centered on the triggering creature's body take 4d8 necrotic damage and 4d8 acid damage, or half as much damage on a successful Dexterity saving throw.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 5th level or higher, the damage increases by 1d8 acid damage for each slot level above 4th."
+    },
+    {
+      "engName": "Corrosive Blast",
+      "page": 188,
+      "level": 3,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "Self (30-foot cone)",
+      "components": "V, S, M (a vial of acid)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "A spew of acrid chemicals erupts from your hands. Each creature in a 30-foot cone must make a Dexterity saving throw. A creature takes 10d4 acid damage on a failed save, or half as much damage on a successful one.\n\nThe acid destroys any objects made of organic materials in the spell's area. A creature killed by this spell has its flesh entirely dissolved, leaving behind only a corroded skeleton.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 4th level or higher, the acid damage increases by 2d4 for each slot level above 3rd."
+    },
+    {
+      "engName": "Corrupted Cure",
+      "page": 194,
+      "level": 1,
+      "school": "Enchantment",
+      "castingTime": "1 bonus action",
+      "range": "90 feet",
+      "components": "V, M (a delerium chip worth 10 gp)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nA creature of your choice that you can see within range regains hit points equal to 4d6 + your spellcasting ability modifier. This spell has no effect on undead or constructs.\n\nWhen you cast this spell, the target can choose to gain a Contamination Level as well. If it does, it instead regains hit points equal to 8d6 + your spellcasting ability modifier.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 2nd level or higher, the healing increases by 2d6 for each slot level above 1st, or 4d6 if the target chooses to gain a Contamination Level."
+    },
+    {
+      "engName": "Corrupting Spores",
+      "page": 190,
+      "level": 4,
+      "school": "Necromancy",
+      "castingTime": "1 bonus action",
+      "range": "120 feet",
+      "components": "V, S, M (a dried mushroom)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "RANGER"
+      ],
+      "descriptionEng": "A small patch of three poison mushrooms magically sprout in a 5-foot square that you can see within range. The mushrooms emit toxic spores, and any creature that starts its turn within 10 feet of the mushroom patch must make a Constitution saving throw. On a failed save, the creature takes 1d8 poison damage for each mushroom in the patch and is poisoned until the start of its next turn.\n\nUntil the spell ends, you can use a bonus action on your turn to cause an additional mushroom to sprout within the patch.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, one additional mushroom sprouts with the initial patch for each slot level above 4th."
+    },
+    {
+      "engName": "Delerium Meteor Swarm",
+      "page": 198,
+      "level": 9,
+      "school": "Enchantment",
+      "castingTime": "1 action",
+      "range": "1 mile",
+      "components": "V, S, M (an igneous rock and a delerium fragment worth 100gp, which the spell consumes)",
+      "duration": "1 minute",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou call down eldritch falling stars that crash into the earth at four points you can see within range. Each creature within a 40-foot-radius sphere centered on each point you choose must make a Dexterity saving throw. The sphere spreads around corners. A creature takes 10d6 radiant damage, 10d6 necrotic damage, 10d6 thunder damage, 10d6 psychic damage, and 10d6 force damage on a failed saving throw, or half as much damage on a successful one. A creature in the area of more than one burst is affected only once.\n\nThe falling stars leave lasting contamination in the areas they affect, which lasts for one hour. A creature that starts its turn within the affected area must make a Constitution saving throw. On a failed saving throw, the creature takes 5d6 necrotic damage and gains 1 Contamination Level. It takes half as much damage and does not gain any Contamination Levels on a successful save. A creature reduced to 0 hit points by this damage immediately undergoes a Monstrous Transformation as if they had gained 6 Contamination Levels.\n\nThe spell damages structures and objects in the area that aren't being worn or carried."
+    },
+    {
+      "engName": "Envenom",
+      "page": 187,
+      "level": 1,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a vial of basic poison)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "Choose a creature you can see within range to inflict with a magical poison. The target takes 2d4 poison damage and must make a Constitution saving throw. On a failed saving throw, it becomes poisoned for the spell's duration.\n\nWhile poisoned in this way, the target must make a Constitution saving throw at the end of each of its turns. It takes 2d4 poison damage on a failed saving throw. On a success, the spell ends on that target.\n\nA *lesser restoration* spell cast on the target ends this spell early.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 2nd level or higher, you can target one additional creature for each slot level above 1st"
+    },
+    {
+      "engName": "Fetid Blade",
+      "page": 188,
+      "level": 3,
+      "school": "Evocation",
+      "castingTime": "1 bonus action",
+      "range": "Touch",
+      "components": "V, S, M (a drop of acid and a pinch of iron dust)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "RANGER",
+        "WARLOCK"
+      ],
+      "descriptionEng": "You coat a weapon you touch in an acidic substance. Until the spell ends, weapon attacks made with it deal an extra 2d4 acid damage on a hit. If the weapon isn't already a magic weapon, it becomes one for the duration.\n\nIn addition, a creature hit with a melee attack using the weapon must make a Constitution saving throw. On a failed save, it becomes poisoned until the end of the attacker's next turn.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 4th level or higher, the acid damage increases by 1d4 for each slot level above 3rd."
+    },
+    {
+      "engName": "Grasping Ghost",
+      "page": 188,
+      "level": 2,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "S, M (a finger bone and a scrap of fabric)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "BARD",
+        "CLERIC",
+        "WARLOCK"
+      ],
+      "descriptionEng": "A flock of floating spectral hands appear and grasp a target you can see within range. The target must succeed on a Strength saving throw. A target takes 3d8 necrotic damage on a failed save, or half as much damage on a successful one.\n\nIn addition, on a failed saving throw the ghostly hands grapple the target until the end of your next turn, and immediately move the target up to 30 feet in a direction of your choice (but not upward). On its turn, the creature can use an action to attempt to escape the grapple by making a Strength or Dexterity check (its choice) against your spell save DC. If it succeeds, the grapple ends.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 3rd level or higher, the grasping ghost can target one additional creature within range for each spell level above 2nd."
+    },
+    {
+      "engName": "Grievous Wounds",
+      "page": 193,
+      "level": 7,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a needle and several stitches)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "CLERIC",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "Choose a creature you can see within range. You momentarily strip the target's physiology of all resilience, enough that a mere scratch can become a terrible injury. Until the end of your next turn, the target loses any damage resistances or immunities, becomes vulnerable to all damage, and makes all its saving throws with disadvantage."
+    },
+    {
+      "engName": "Horrific Transformation",
+      "page": 195,
+      "level": 4,
+      "school": "Transmutation",
+      "castingTime": "1 action",
+      "range": "Touch",
+      "components": "V, S, M (see description)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nThis spell transforms a willing creature that you touch into a horrific monstrosity. The spell has no effect on a shapechanger or a creature with 0 hit points. The transformation lasts for the duration, or until the target drops to 0 hit points or dies.\n\nThe new form can be an aberration with a Challenge Rating of 4 or lower.\n\nThe target's game statistics, including mental ability scores, are replaced by the statistics of the chosen aberration. It retains its alignment and personality.\n\nThe target assumes the hit points of its new form. When it reverts to its normal form, the creature returns to the number of hit points it had before it transformed. If it reverts as a result of dropping to 0 hit points, any excess damage carries over to its normal form. As long as the excess damage doesn't reduce the creature's normal form to 0 hit points, it isn't knocked unconscious.\n\nThe creature is limited in the actions it can perform by the nature of its new form, and it can't speak, cast spells, or take any other action that requires hands or speech.\n\nThe target's gear melds into the new form. The creature can't activate, use, wield, or otherwise benefit from any of its equipment.\n\nIn addition to a delerium fragment worth 100gp, you must provide either the heart or brain (or equivalent organ in the case of aberrations with a truly alien physiology) taken from a creature of the same type: the organ must either be recently harvested or magically preserved via gentle repose or similar magic. As part of casting the spell, you drive the delerium fragment into the organ, and both are consumed by the spell. The Game Master determines if an aberration's physiology makes its organs suitable for use with this spell."
+    },
+    {
+      "engName": "Infect",
+      "page": 187,
+      "level": 1,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (a petri dish)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You inflict a creature you can see within range with a magical disease. At the start of each of the target's turns, it must make a Constitution saving throw. The creature takes 1d12 necrotic damage on a failed saving throw, or half as much on a successful one. If a target succeeds on three of these saves, the spell ends.\n\nA *lesser restoration* spell cast on the target ends this spell early.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d12 for every two slot levels above 1st."
+    },
+    {
+      "engName": "Invigorate",
+      "page": 188,
+      "level": 2,
+      "school": "Abjuration",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "S, M (a syringe and a blood sample)",
+      "duration": "1 hour",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "CLERIC",
+        "DRUID",
+        "PALADIN",
+        "WIZARD"
+      ],
+      "descriptionEng": "Choose up to three creatures within range. Each target gains 10 temporary hit points.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 2nd level or higher, the temporary hit points increase by 5 for each slot level above 2nd."
+    },
+    {
+      "engName": "Last Rites",
+      "page": 190,
+      "level": 4,
+      "school": "Abjuration",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a small piece of brass, a rose petal, and a drop of holy water)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "CLERIC",
+        "PALADIN"
+      ],
+      "descriptionEng": "You target a creature you can see within range with a beam of holy light that shines down upon them. The target must make a Wisdom saving throw. The target takes 8d8 radiant damage on a failed save, or half as much damage on a successful one. This spell has no effect on celestials or constructs.\n\nIf you target an undead or fiend, it makes the saving throw with disadvantage, and the spell deals maximum damage to it.\n\nIf an undead or fiend is reduced to 0 hit points by this spell, it dies and its body is reduced to ash.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, you may target an additional creature within 30 feet of each other for each spell level above 5th."
+    },
+    {
+      "engName": "Mephitic Vapors",
+      "page": 192,
+      "level": 6,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a vial of chlorine)",
+      "duration": "Concentration, up to 10 minutes",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WARLOCK"
+      ],
+      "descriptionEng": "You douse a 20-foot radius area centered on a point you can see within range with acrid slime, which remains for the spell's duration. The area becomes difficult terrain, and any creature wholly within the area is blinded and can't take reactions.\n\nA creature who starts its turn in the area must succeed on a Constitution saving throw or take 2d8 poison damage and 2d8 acid damage and gain one level of exhaustion.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 7th level or higher, the damage increases by 1d8 poison damage and 1d8 acid damage for each slot level above 6th."
+    },
+    {
+      "engName": "Miasma",
+      "page": 193,
+      "level": 7,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a freshly harvested corpse lily)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You create a wall of sickly, yellowish green, toxic fumes on a solid surface within range. You can make the wall up to 60 feet long, 20 feet high, and 1 foot thick, or a ringed wall up to 20 feet in diameter, 20 feet high, and 1 foot thick. The wall is opaque and lasts for the duration.\n\nWhen the wall appears, each creature within its area must make a Dexterity saving throw. On a failed save, a creature takes 10d4 acid damage, or half as much damage on a successful save.\n\nOne side of the wall, selected by you when you cast this spell, emits toxic fumes. It deals 8d8 poison damage to each creature that ends its turn within 30 feet of that side or inside the wall. A creature takes the same damage when it enters the wall for the first time on a turn. The other side of the wall deals no damage.\n\nA creature who takes poison damage from the wall must make a Constitution saving throw or become poisoned for the duration of the spell\n\n**At Higher Levels.** When you cast this spell using a spell slot of 8th level or higher, the damage increases by 2d8 for each slot level above 7th."
+    },
+    {
+      "engName": "Nerve Gas",
+      "page": 191,
+      "level": 5,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (samples of phosphate and chlorine mixed with a drop of pure alcohol)",
+      "duration": "Concentration, up to 10 minutes",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You create a 10-foot-radius sphere of toxic fog centered on a point you choose within range. The fog spreads around corners.\n\nIt lasts for the duration or until strong wind disperses the fog, ending the spell. The fog's area is heavily obscured.\n\nWhen a creature enters the spell's area for the first time on a turn or starts its turn there, that creature must make an Intelligence saving throw. On a failed saving throw, the creature takes 3d6 psychic damage and becomes stunned until the start of its next turn. On a successful saving throw, the creature takes half as much damage and is not stunned. Creatures are affected even if they hold their breath or don't need to breathe.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 6th level or higher, the damage increases by 1d6 psychic damage for each slot level above 5th."
+    },
+    {
+      "engName": "Neutralizing Field",
+      "page": 192,
+      "level": 5,
+      "school": "Abjuration",
+      "castingTime": "1 action",
+      "range": "Self (10-foot sphere)",
+      "components": "V, S, M (A delerium crystal or holy relic worth 1,000 gp)",
+      "duration": "Concentration, up to 1 hour",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "You negate contaminated magical energies in a 10-foot radius sphere. Until the spell ends, the sphere moves with you, centred on you. Creatures in the sphere (including you) can't gain contamination levels and have immunity to necrotic damage. Contaminated spells can't be cast by creatures in the area.\n\n**Researching the Spell:.** A character who can cast 5th level spells, knows the *purge contamination* spell, and has created at least 1 dose of aqua expurgo may research neutralizing field."
+    },
+    {
+      "engName": "Octarine Sword",
+      "page": 197,
+      "level": 7,
+      "school": "Enchantment",
+      "castingTime": "1 bonus action",
+      "range": "60 feet",
+      "components": "V, S, M (a delerium fragment worth 100gp, and a dagger)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou create a sword-shaped plane of contaminated energy that hovers within range. It lasts for the duration or until you cast this spell again.\n\nWhen the sword appears, you make a melee spell attack against a target of your choice within 5 feet of the sword. On a hit, the target takes 4d10 force damage, and the target must make a Constitution saving throw. On a failed save, the target takes an additional 4d6 necrotic damage and gains 1 Contamination Level.\n\nUntil the spell ends, you can use a bonus action on each of your turns to move the sword up to 30 feet to a spot you can see and repeat this attack against the same target or a different one.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 8th level or higher, the force damage increases by 1d10 and the necrotic damage increases by 1d6 for each slot level above 7th."
+    },
+    {
+      "engName": "Ocular Necrosis",
+      "page": 188,
+      "level": 2,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "Make a ranged spell attack against a creature you can see in range. If you hit, you wrack the creature with a deadly toxin that causes their eyes to bleed. The creature takes 2d6 necrotic damage and is blinded until the end of your next turn.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 3rd level or higher, the necrotic damage increases by 1d6 for each slot above 2nd."
+    },
+    {
+      "engName": "Pandemic",
+      "page": 193,
+      "level": 9,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S, M (the fetid corpse of a plague rat)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "WIZARD"
+      ],
+      "descriptionEng": "You infect one creature you can see within range with a deadly and highly infectious disease which lasts until it is cured by greater restoration, heal or wish. Other spells and magical effects which remove diseases fail to cure the infection caused by this spell.\n\nWhile infected, a creature must make a Constitution saving throw at the start of each of its turns. On a failed saving throw, it takes 10d8 necrotic damage and becomes incapacitated until the start of its next turn. On a successful save, it takes half as much damage and is not incapacitated. An infected creature must make the saving throw at the start of each of its turns until it dies or is cured.\n\nA creature who starts its turn within 10 feet of a creature infected by this spell must make a Constitution saving throw.\n\nOn a failed saving throw, that creature contracts the infection.\n\nWhen you cast the spell, you can choose yourself and up to eight other creatures to be unaffected by the infection caused by this casting of the spell."
+    },
+    {
+      "engName": "Pestilence",
+      "page": 189,
+      "level": 3,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "90 feet",
+      "components": "V, S, M (a withered flower)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You infect up to three creatures you can see within range with a magical disease. At the start of each of the target's turns, it must make a Constitution saving throw. On a failed saving throw, the creature takes 3d6 necrotic damage and gains 1 level of exhaustion. If a target succeeds on three of these saves, the spell ends for that creature.\n\nA *lesser restoration* spell cast on a target ends this spell early for that creature."
+    },
+    {
+      "engName": "Plague Wind",
+      "page": 193,
+      "level": 8,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "Self (120-foot cone)",
+      "components": "V, S, M (mucus from a ghoul)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You summon a roiling wind of flesh devouring disease and excruciating blood boiling fumes that sweeps over the area emanating from you in a 120-foot cone. Creatures in the area must make a Constitution saving throw. On a failed saving throw a creature takes 5d8 poison damage and 5d8 necrotic damage or half as much damage on a success. After taking this damage, any affected creature with 25 hit points or fewer remaining immediately dies and is reduced to a weathered skeleton as their flesh and soft tissue blows off like ash"
+    },
+    {
+      "engName": "Poison Needle",
+      "page": 186,
+      "level": 0,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You launch a conjured dart coated with lethal poison at a creature you can see within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 poison damage.\n\nIf the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.\n\nThis spell's damage increases by 1d10 when you reach 5th level (2d10), 11th level (3d10), and 17th level (4d10)."
+    },
+    {
+      "engName": "Poison Wave",
+      "page": 190,
+      "level": 4,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "Self (30-foot sphere)",
+      "components": "V, S, M (a withered root and a drop of vinegar)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "A wave of poisonous fumes emanates from you. Creatures within 30 feet of you must make a Constitution saving throw.\n\nOn a failed save, each creature takes 4d12 poison damage and is poisoned until the end of your next turn. On a successful saving throw, a creature takes half as much damage and does not become poisoned.\n\n**At Higher Levels.** If you cast this spell using a spell slot of 5th level or higher, the damage increases by 1d12 for each slot level above 4th."
+    },
+    {
+      "engName": "Purge Contamination",
+      "page": 189,
+      "level": 3,
+      "school": "Abjuration",
+      "castingTime": "1 hour",
+      "range": "Touch",
+      "components": "V, S, M (100 gp of alchemical fluids or holy water, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "BARD",
+        "CLERIC",
+        "DRUID",
+        "PALADIN",
+        "RANGER",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You apply alchemical fluids or holy water to a contaminated humanoid creature while reciting an exacting magical chant which expels eldritch contaminants from its body. When you finish casting the spell, all contamination levels and mutations are removed from the creature. It then gains 1 level of exhaustion for each contamination level removed with this spell."
+    },
+    {
+      "engName": "Septic Shock",
+      "page": 192,
+      "level": 5,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "150 feet",
+      "components": "V, S, M (a piece of a rotten liver)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "Choose a creature you can see within range that doesn't have all its hit points. You infect the target's wounds with putrefying bacteria. The target must make a Constitution saving throw.\n\nIf it has less than half its maximum hit points remaining, it makes the saving throw with disadvantage. On a failed save, the target takes 10d8 necrotic damage and gains 1 level of exhaustion. On a successful save, it takes half as much damage and does not gain any exhaustion levels."
+    },
+    {
+      "engName": "Siphon Time",
+      "page": 196,
+      "level": 4,
+      "school": "Transmutation",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a broken clock, and a delerium fragment worth 100gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou seize upon the flow of time around up to three creatures of your choice within range, drawing seconds from them to use them yourself. Each target must succeed on a Wisdom saving throw or be affected by this spell for the duration.\n\nAn affected target can't take reactions. On its turn, it must choose to either move, take an action, or a bonus action: a target can do only one of the three.\n\nA creature affected by this spell can spend its action to try to pull back the threads of time. If it does, it can make another Wisdom saving throw. On a successful save, the effect ends for it.\n\nWhile at least one other creature is affected by this spell, you gain an additional action on each of your turns. That action can be used only to take the Attack (one weapon attack only), Cast a Spell, Dash, Disengage, Hide, or Use an Object action. If you use this action to cast a spell, that spell must be a cantrip with a casting time of one action."
+    },
+    {
+      "engName": "Storm of Contamination",
+      "page": 197,
+      "level": 6,
+      "school": "Enchantment",
+      "castingTime": "1 action",
+      "range": "150 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou create an arcing bolt of eldritch lightning that strikes a target of your choice that you can see within range. Multiple bolts then leap from that target to up to five other targets, each of which must be within 30 feet of the first target. A target can be a creature or an object and can be targeted by only one of the bolts.\n\nA target must make a Dexterity saving throw. The target takes 10d12 lightning damage on a failed save, or half as much damage on a successful one. In addition, a target which fails the saving throw gains 1 Contamination Level."
+    },
+    {
+      "engName": "Stream of Consumption",
+      "page": 187,
+      "level": 1,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "CLERIC",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "For the spell's duration, your tongue becomes an elongated tether of necrotic green energy you can use to drink the vitality of other creatures. One creature of your choice within 60 feet of you that you can see must make a Constitution saving throw. On a failed save, the target gains 1 level of exhaustion, and you regain hit points equal to 1d4 + your spellcasting ability modifier.\n\nOn each of your turns until the spell ends, you can use your action to target the same creature or a different one, but can't target a creature again if it has succeeded on a saving throw against this casting of stream of consumption"
+    },
+    {
+      "engName": "Summon Delerium Elemental",
+      "page": 196,
+      "level": 4,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "90 feet",
+      "components": "V, S, M (a delerium fragment worth 100 gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 hour",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou call forth a contaminated elemental to do your bidding. Choose air, earth, fire, or water. Eldritch energy conjures a contaminated elemental of the chosen type, which appears in an unoccupied space within range: either an animated sludge (water), entropic flame (fire), living haze (air), or walking geode (earth). Each uses the summoned delerium elemental stat block below, but gains different traits based on the chosen element used to conjure the elemental. The elemental disappears when it drops to 0 hit points or when the spell ends.\n\nThe elemental is friendly to you and your companions for the duration of the spell. In combat, the creature shares your initiative count, but it takes its turn immediately after yours. It obeys any verbal command you give it (no action required by you). If you don't give any commands, it attacks the closest hostile creature it can see, moving towards it by the most direct route.\n\nThe elemental doesn't disappear if you lose concentration on this spell. Instead, you lose control of the elemental, it becomes hostile toward you and your companions, and it attacks you. An uncontrolled elemental can't be dismissed by you, and it remains until it is destroyed.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, use the higher level wherever the spell's level appears in the stat block."
+    },
+    {
+      "engName": "Summon the Thing with the Writhing Tail",
+      "page": 190,
+      "level": 4,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "90 feet",
+      "components": "V, S, M (a tuft of cat hair and a dead rat)",
+      "duration": "Concentration, up to 1 hour",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "DRUID",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You call forth The Thing with the Writhing Tail. It manifests in an unoccupied space that you can see within range. This corporeal form uses the stat block below. The creature disappears when it drops to 0 hit points or when the spell ends.\n\nThe creature is an ally to you and your companions. In combat, the creature shares your initiative count, but it takes its turn immediately after yours. It obeys your verbal commands (no action required by you). If you don't issue any, it takes the Dodge action and uses its move to avoid danger.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, use the higher level wherever the spell's level appears in the stat block."
+    },
+    {
+      "engName": "Touch of Death",
+      "page": 193,
+      "level": 9,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "Touch",
+      "components": "V, S, M (the finger of a hag)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "CLERIC",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "Make a melee spell attack against a target within 5 feet of you.\n\nOn a hit, the target takes 200 poison damage. This damage ignores any resistance or immunity the creature has to poison damage, and can't be reduced or prevented in any way.\n\nThe potent poison lingers in the targets body and pulls it towards death. A target reduced to zero hit points by this poison damage automatically fails death saving throws until it finishes a long rest. A heal or greater restoration spell cast on the target also ends this effect."
+    },
+    {
+      "engName": "Toxic Barrage",
+      "page": 192,
+      "level": 5,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (Four death cap mushrooms)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "RANGER",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "You create four rays of pure poison and hurl them at targets within range. You can hurl them at one target or several.\n\nMake a ranged spell attack for each ray. On a hit, the target takes 3d6 poison damage. If a target is hit by one or more of these rays, it must make a Constitution saving throw. On a failed save, the target is poisoned for 1 minute. While poisoned in this way, the target can repeat the saving throw at the end of each of its turns. On a success, it is no longer poisoned.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 6th level or higher, you create one additional ray for each slot level above 5th"
+    },
+    {
+      "engName": "Toxic Shield",
+      "page": 187,
+      "level": 1,
+      "school": "Conjuration",
+      "castingTime": "1 action",
+      "range": "Self",
+      "components": "S, M (a drop of dwarven blood)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "BARD",
+        "PALADIN",
+        "WARLOCK"
+      ],
+      "descriptionEng": "You gain resistance to poison damage and advantage on saves against being poisoned for the duration. In addition, whenever a creature within 5 feet of you hits you with a melee attack, the shield sprays them with poison, dealing 1d8 poison damage to the attacker.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 2nd level or higher, the poison damage increases by 1d8 for every 2 slot levels above 1st."
+    },
+    {
+      "engName": "Tranquilizing Toxin",
+      "page": 189,
+      "level": 3,
+      "school": "Evocation",
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "WIZARD"
+      ],
+      "descriptionEng": "One target you choose within range must make a Constitution saving throw or take 8d6 poison damage and become poisoned until the end of your next turn. While poisoned in this way, the target is also stunned. On a successful saving throw, the target takes half damage and is not poisoned.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 4th level or higher, the poison damage increases by 1d6 for each slot level above 3rd."
+    },
+    {
+      "engName": "Unbind Gravity",
+      "page": 198,
+      "level": 7,
+      "school": "Transmutation",
+      "castingTime": "1 action",
+      "range": "100 feet",
+      "components": "V, S, M (a delerium fragment worth 100gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nThis spell allows you to control gravity in a 100-foot-cube centered on a point within range. When you cast this spell and at the start of each of your turns for the spell's duration, you decide which direction gravity pulls within the area. All creatures and objects that aren't somehow anchored to the ground in the area fall in the direction you choose until they reach the edge of the area. A creature can make a Dexterity saving throw to grab onto a fixed object it can reach, thus avoiding the fall.\n\nIf some solid object (such as a ceiling) is encountered in this fall, falling objects and creatures strike it just as they would during a normal downward fall. If an object or creature reaches the edge of the area without striking anything, it remains there, oscillating slightly, for the duration.\n\nAlternatively, you can decide to prevent gravity from acting within the area. When you do, creatures within the area levitate in midair, and must move by pushing or pulling against a fixed object or surface within reach (such as a wall or a ceiling), which allows them to move as if they were climbing. Unattended objects float around randomly.\n\nAt the end of the duration, affected objects and creatures fall back down."
+    },
+    {
+      "engName": "Vanish to the Space Between Worlds",
+      "page": 195,
+      "level": 3,
+      "school": "Abjuration",
+      "castingTime": "1 reaction, which you take when you take damage",
+      "range": "Self",
+      "components": "S, M (a delerium chip worth 10 gp)",
+      "duration": "1 round",
+      "ritual": false,
+      "concentration": false,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nWhen you cast this spell, you vanish from your current plane of existence and appear in the Space Between Worlds (avoiding the triggering damage). At the start of your next turn, you return to an unoccupied space of your choice within 30 feet of the space you vanished from. If no unoccupied space is available within that range, you appear in the nearest unoccupied space (chosen at random if more than one space is equally near).\n\nWhile within the Space Between Worlds, you can see and hear the plane you originated from, which is cast as a roiling blur, and you can't see anything there more than 60 feet away. You can only affect and be affected by other creatures in the Space Between Worlds. Creatures that aren't there can't perceive you or interact with you, unless they have the ability to do so."
+    },
+    {
+      "engName": "Venomous Aura",
+      "page": 189,
+      "level": 3,
+      "school": "Transmutation",
+      "castingTime": "1 bonus action",
+      "range": "Self (10-foot radius)",
+      "components": "V, S, M (scales or fangs of a venomous snake)",
+      "duration": "1 minute",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "DRUID"
+      ],
+      "descriptionEng": "You emit a baleful aura which disorients creatures who approach you. Any creatures that start their turn within 10 feet of you are poisoned until the start of their next turn."
+    },
+    {
+      "engName": "Vile Necrosis",
+      "page": 192,
+      "level": 6,
+      "school": "Necromancy",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S, M (a vial of coagulated blood)",
+      "duration": "Instantaneous",
+      "ritual": false,
+      "concentration": false,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WARLOCK",
+        "WIZARD"
+      ],
+      "descriptionEng": "You point your finger towards a creature within range, projecting a pale green beam of debilitating energy at them.\n\nMake a ranged spell attack against the target. On a hit, the target takes 12d6 necrotic damage, and it becomes weakened.\n\nWhile weakened by this spell, a target deals half damage with weapon attacks and spells.\n\nA weakened target can make a Constitution saving throw at the end of each of its turns. On a successful save, the weakness ends."
+    },
+    {
+      "engName": "Vitriol Ichor",
+      "page": 191,
+      "level": 4,
+      "school": "Transmutation",
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S, M (a vial of nitric acid and a flask of water)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [
+        "APOTHECARY",
+        "SORCERER",
+        "WIZARD"
+      ],
+      "descriptionEng": "Choose a creature within range that has natural armor or is wearing armor. You magically cause the creature's natural or manufactured armor to become corroded and brittle for the spell's duration. While its armor is corroded, the creature's AC becomes 10 + the creature's Dexterity modifier.\n\n**At Higher Levels.** When you cast this spell using a spell slot of 5th level or higher, you may target one additional creature for each slot level above 4th."
+    },
+    {
+      "engName": "Weave the Elder Sign",
+      "page": 195,
+      "level": 3,
+      "school": "Illusion",
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "S, M (a delerium chip worth 10gp, which the spell consumes)",
+      "duration": "Concentration, up to 1 minute",
+      "ritual": false,
+      "concentration": true,
+      "classes": [],
+      "descriptionEng": "*When you cast this spell, you gain 1 Contamination Level.*\n\nYou weave an impossible sign from an inscrutable reality in the air inside a 30-foot cube within range. It appears for only a moment before vanishing. Each creature in the area who sees the sign must make an Intelligence saving throw. On a failed saving throw, the creature becomes blinded and stunned for the spell's duration. On a successful saving throw, a creature is blinded until the end of your next turn.\n\nThe spell ends for a stunned creature if it takes any damage, or if someone else uses an action to shake the creature out of its stupor. When the spell ends for a stunned creature, it takes 3d6 psychic damage."
+    }
+  ],
+  "creatures": [
+    {
+      "engName": "Corpsewrought Creature",
+      "statblock5etools": {
+        "name": "Corpsewrought Creature",
+        "summonedByClass": "Apothecary|GuideDrakkenheim",
+        "size": [
+          "M"
+        ],
+        "type": "construct",
+        "ac": [
+          {
+            "special": "14 + PB"
+          }
+        ],
+        "hp": {
+          "special": "5 + five times your apothecary level (the creature has a number of hit dice [d12s] equal to your apothecary level)"
+        },
+        "speed": {
+          "walk": 30
+        },
+        "str": 18,
+        "dex": 10,
+        "con": 16,
+        "int": 8,
+        "wis": 12,
+        "cha": 8,
+        "save": {
+          "con": "+3 plus PB",
+          "wis": "+1 plus PB"
+        },
+        "skill": {
+          "athletics": "+4 plus PB"
+        },
+        "senses": [
+          "darkvision 60 ft"
+        ],
+        "passive": 11,
+        "immune": [
+          "poison",
+          "lightning"
+        ],
+        "conditionImmune": [
+          "poisoned"
+        ],
+        "languages": [
+          "understands the languages of its creator but can't speak"
+        ],
+        "pbNote": "equals your proficiency bonus",
+        "trait": [
+          {
+            "name": "Lightning Absorption",
+            "entries": [
+              "Whenever the corpsewrought creature is subjected to lightning damage, it takes no damage and regains a number of hit points equal to the lightning damage dealt."
+            ]
+          }
+        ],
+        "action": [
+          {
+            "name": "Slam",
+            "entries": [
+              "{@atk mw} {@hit 4 plus PB} to hit, reach 5 ft., one target. {@h}{@damage 1d8 + 4} bludgeoning damage."
+            ]
+          }
+        ],
+        "tokenHref": {
+          "type": "external",
+          "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Corpsewrought Creature.webp"
+        },
+        "tokenCustom": true,
+        "traitTags": [
+          "Damage Absorption"
+        ],
+        "senseTags": [
+          "D"
+        ],
+        "languageTags": [
+          "CS"
+        ],
+        "damageTags": [
+          "B"
+        ],
+        "miscTags": [
+          "MW"
+        ]
+      }
+    },
+    {
+      "engName": "Delerium Elemental",
+      "statblock5etools": {
+        "name": "Delerium Elemental",
+        "summonedBySpell": "Summon Delerium Elemental|GuideDrakkenheim",
+        "summonedBySpellLevel": 4,
+        "size": [
+          "L"
+        ],
+        "type": "elemental",
+        "alignment": [
+          "U"
+        ],
+        "ac": [
+          {
+            "special": "12 + the spell's level"
+          }
+        ],
+        "hp": {
+          "special": "60 + 10 for each spell level above 5th"
+        },
+        "speed": {
+          "walk": 40,
+          "burrow": {
+            "number": 40,
+            "condition": "(walking geode only)"
+          },
+          "fly": {
+            "number": 60,
+            "condition": "(living haze only)"
+          },
+          "swim": {
+            "number": 40,
+            "condition": "(animated sludge only)"
+          }
+        },
+        "str": 19,
+        "dex": 14,
+        "con": 18,
+        "int": 5,
+        "wis": 11,
+        "cha": 7,
+        "senses": [
+          "darkvision 60 ft."
+        ],
+        "passive": 12,
+        "resist": [
+          "necrotic",
+          "poison"
+        ],
+        "conditionImmune": [
+          "contamination|GuideDrakkenheim",
+          "exhaustion",
+          "paralyzed",
+          "poisoned",
+          "petrified",
+          "unconscious"
+        ],
+        "languages": [
+          "understands the languages you speak"
+        ],
+        "pbNote": "Equals your proficiency bonus",
+        "trait": [
+          {
+            "name": "Amorphous Form (Animated Sludge, Entropic Flame, and Living Haze)",
+            "entries": [
+              "The delerium elemental can move through a space as narrow as 1 inch wide without squeezing."
+            ]
+          },
+          {
+            "name": "Deep Haze (Living Haze Only)",
+            "entries": [
+              "The delerium elemental can enter a hostile creature's space and stop there. A creature who enters or starts its turn in the same space as the delerium elemental must make a Constitution saving throw. It takes {@damage 2d6} necrotic damage on a failed saving throw."
+            ]
+          }
+        ],
+        "action": [
+          {
+            "name": "Multiattack",
+            "entries": [
+              "The delerium elemental makes a number of slam or hurl flame attacks equal to half this spell's level (rounded down)."
+            ]
+          },
+          {
+            "name": "Slam",
+            "entries": [
+              "{@atk mw} {@hitYourSpellAttack} to hit, reach 5 ft., one target. {@h}{@damage 1d10 + 4 + summonSpellLevel} bludgeoning damage."
+            ]
+          },
+          {
+            "name": "Hurl Flame (Entropic Flame Only)",
+            "entries": [
+              "{@atk rw} {@hitYourSpellAttack} to hit, range 120 ft., one target. {@h}{@damage 1d10 + 2 + summonSpellLevel} fire damage. Before or after making this attack, the delerium elemental can teleport up to 10 feet to an unoccupied space it can see."
+            ]
+          },
+          {
+            "name": "Grasping Tide (Animated Sludge Only)",
+            "entries": [
+              "{@atk mw} {@hitYourSpellAttack} to hit, reach 5 ft., one creature. {@h}{@damage 2d8 + 4 + summonSpellLevel} bludgeoning damage, and the target is grappled (escape DC 16)."
+            ]
+          },
+          {
+            "name": "Shard Slam (Walking Geode Only)",
+            "entries": [
+              "A creature hit by the delerium elemental's melee attacks must make a Strength saving throw. On a failed saving throw, it is pushed 10 feet away from the delerium elemental."
+            ]
+          }
+        ],
+        "tokenHref": {
+          "type": "external",
+          "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Animated Delerium Sludge.webp"
+        },
+        "altArt": [
+          {
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Entropic Flame.webp"
+            },
+            "name": "Entropic Flame",
+            "source": "GuideDrakkenheim"
+          },
+          {
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Living Deep Haze.webp"
+            },
+            "name": "Living Haze",
+            "source": "GuideDrakkenheim"
+          },
+          {
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Walking Delerium Geode.webp"
+            },
+            "name": "Walking Geode",
+            "source": "GuideDrakkenheim"
+          }
+        ],
+        "senseTags": [
+          "SD"
+        ],
+        "actionTags": [
+          "Multiattack"
+        ],
+        "damageTags": [
+          "B",
+          "F",
+          "N"
+        ],
+        "miscTags": [
+          "MW",
+          "RW"
+        ],
+        "_versions": [
+          {
+            "name": "Delerium Elemental (Animated Sludge)",
+            "source": "GuideDrakkenheim",
+            "_mod": {
+              "*": {
+                "mode": "replaceTxt",
+                "replace": "the delerium elemental",
+                "with": "Animated Sludge",
+                "flags": "i"
+              },
+              "trait": [
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Amorphous Form (Animated Sludge, Entropic Flame, and Living Haze)",
+                    "with": "Amorphous Form"
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Deep Haze (Living Haze Only)",
+                  "force": true
+                }
+              ],
+              "action": [
+                {
+                  "mode": "replaceArr",
+                  "replace": "Multiattack",
+                  "items": {
+                    "name": "Multiattack",
+                    "entries": [
+                      "Animated Sludge makes a number of slam attacks equal to half this spell's level (rounded down)."
+                    ]
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Hurl Flame (Entropic Flame Only)",
+                  "force": true
+                },
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Grasping Tide (Animated Sludge Only)",
+                    "with": "Grasping Tide"
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Shard Slam (Walking Geode Only)",
+                  "force": true
+                }
+              ]
+            },
+            "speed": {
+              "walk": 40,
+              "swim": 40
+            },
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Animated Delerium Sludge.webp"
+            }
+          },
+          {
+            "name": "Delerium Elemental (Entropic Flame)",
+            "source": "GuideDrakkenheim",
+            "_mod": {
+              "*": {
+                "mode": "replaceTxt",
+                "replace": "the delerium elemental",
+                "with": "Entropic Flame",
+                "flags": "i"
+              },
+              "trait": [
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Amorphous Form (Animated Sludge, Entropic Flame, and Living Haze)",
+                    "with": "Amorphous Form"
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Deep Haze (Living Haze Only)",
+                  "force": true
+                }
+              ],
+              "action": [
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Hurl Flame (Entropic Flame Only)",
+                    "with": "Hurl Flame"
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Grasping Tide (Animated Sludge Only)",
+                  "force": true
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Shard Slam (Walking Geode Only)",
+                  "force": true
+                }
+              ]
+            },
+            "speed": {
+              "walk": 40
+            },
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Entropic Flame.webp"
+            }
+          },
+          {
+            "name": "Delerium Elemental (Living Haze)",
+            "source": "GuideDrakkenheim",
+            "_mod": {
+              "*": {
+                "mode": "replaceTxt",
+                "replace": "the delerium elemental",
+                "with": "Living Haze",
+                "flags": "i"
+              },
+              "trait": [
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Amorphous Form (Animated Sludge, Entropic Flame, and Living Haze)",
+                    "with": "Amorphous Form"
+                  }
+                },
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Deep Haze (Living Haze Only)",
+                    "with": "Deep Haze"
+                  }
+                }
+              ],
+              "action": [
+                {
+                  "mode": "replaceArr",
+                  "replace": "Multiattack",
+                  "items": {
+                    "name": "Multiattack",
+                    "entries": [
+                      "Living Haze makes a number of slam attacks equal to half this spell's level (rounded down)."
+                    ]
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Hurl Flame (Entropic Flame Only)",
+                  "force": true
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Grasping Tide (Animated Sludge Only)",
+                  "force": true
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Shard Slam (Walking Geode Only)",
+                  "force": true
+                }
+              ]
+            },
+            "speed": {
+              "walk": 40,
+              "fly": 60
+            },
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Living Deep Haze.webp"
+            }
+          },
+          {
+            "name": "Delerium Elemental (Walking Geode)",
+            "source": "GuideDrakkenheim",
+            "_mod": {
+              "*": {
+                "mode": "replaceTxt",
+                "replace": "the delerium elemental",
+                "with": "Walking Geode",
+                "flags": "i"
+              },
+              "trait": [
+                {
+                  "mode": "removeArr",
+                  "names": "Amorphous Form (Animated Sludge, Entropic Flame, and Living Haze)",
+                  "force": true
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Deep Haze (Living Haze Only)",
+                  "force": true
+                }
+              ],
+              "action": [
+                {
+                  "mode": "replaceArr",
+                  "replace": "Multiattack",
+                  "items": {
+                    "name": "Multiattack",
+                    "entries": [
+                      "Walking Geode makes a number of slam attacks equal to half this spell's level (rounded down)."
+                    ]
+                  }
+                },
+                {
+                  "mode": "renameArr",
+                  "renames": {
+                    "rename": "Shard Slam (Walking Geode Only)",
+                    "with": "Shard Slam"
+                  }
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Hurl Flame (Entropic Flame Only)",
+                  "force": true
+                },
+                {
+                  "mode": "removeArr",
+                  "names": "Grasping Tide (Animated Sludge Only)",
+                  "force": true
+                }
+              ]
+            },
+            "speed": {
+              "walk": 40,
+              "burrow": 40
+            },
+            "tokenHref": {
+              "type": "external",
+              "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/Walking Delerium Geode.webp"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "engName": "The Thing with the Writhing Tail",
+      "statblock5etools": {
+        "name": "The Thing with the Writhing Tail",
+        "isNamedCreature": true,
+        "reprintedAs": [
+          {
+            "edition": "one",
+            "uid": "Thing with the Writhing Tail|MonstersOfDrakkenheim"
+          }
+        ],
+        "summonedBySpell": "Summon the Thing with the Writhing Tail|GuideDrakkenheim",
+        "summonedBySpellLevel": 4,
+        "size": [
+          "M"
+        ],
+        "type": "aberration",
+        "alignment": [
+          "U"
+        ],
+        "ac": [
+          {
+            "special": "12 + the spell's level"
+          }
+        ],
+        "hp": {
+          "special": "50 + 10 for each spell level above 4th"
+        },
+        "speed": {
+          "walk": 40,
+          "climb": 30
+        },
+        "str": 13,
+        "dex": 19,
+        "con": 12,
+        "int": 19,
+        "wis": 15,
+        "cha": 19,
+        "senses": [
+          "darkvision 120 ft."
+        ],
+        "passive": 12,
+        "immune": [
+          "psychic"
+        ],
+        "conditionImmune": [
+          "charmed",
+          "frightened"
+        ],
+        "languages": [
+          "Deep Speech",
+          "telepathy 120 ft."
+        ],
+        "pbNote": "Equals your proficiency bonus",
+        "trait": [
+          {
+            "name": "Ethereal Sight",
+            "entries": [
+              "The thing sees {@condition invisible} creatures and can see into the Ethereal Plane."
+            ]
+          }
+        ],
+        "action": [
+          {
+            "name": "Multiattack",
+            "entries": [
+              "The thing makes a number of claw attacks equal to half this spell's level (rounded down)."
+            ]
+          },
+          {
+            "name": "Claw",
+            "entries": [
+              "{@atk mw} {@hitYourSpellAttack} to hit, reach 5 ft., one target. {@h}{@dice 1d6 + summonSpellLevel + 4} slashing damage plus {@damage 2d6} cold damage."
+            ]
+          },
+          {
+            "name": "Eldritch Hiss",
+            "entries": [
+              "The thing whispers a terrible truth to one creature it can see within 5 feet. The target must make a Wisdom saving throw. On a failed save, it takes {@damage 4d6} psychic damage and must immediately use its reaction, if available, to move as far as its speed allows away from the thing. The creature doesn't move into obviously dangerous ground, such as a fire or a pit."
+            ]
+          },
+          {
+            "name": "Thought Tendril",
+            "entries": [
+              "The thing psychically lashes out at one creature it can see within 5 feet. The target must make an Intelligence saving throw. On a failed save, the target takes {@damage 4d6} psychic damage, and it can't take a reaction until the end of its next turn. Additionally, on its next turn, it must choose whether it gets a move, an action, or a bonus action; it gets only one of the three."
+            ]
+          }
+        ],
+        "tokenHref": {
+          "type": "external",
+          "url": "https://raw.githubusercontent.com/TheGiddyLimit/homebrew-img/refs/heads/main/img/GuideDrakkenheim/Tokens/The Thing with the Writhing Tail.webp"
+        },
+        "senseTags": [
+          "SD"
+        ],
+        "actionTags": [
+          "Multiattack"
+        ],
+        "languageTags": [
+          "DS",
+          "TP"
+        ],
+        "damageTags": [
+          "C",
+          "S",
+          "Y"
+        ],
+        "miscTags": [
+          "MW"
+        ],
+        "hasFluff": true,
+        "hasFluffImages": true
+      }
+    }
+  ]
+}

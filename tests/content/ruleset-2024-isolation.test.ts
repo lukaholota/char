@@ -14,7 +14,7 @@ import { LEGACY_SUBCLASSES_2024 } from "@/rules/legacy-subclasses-2024";
 import normalizedSubclasses from "../../data/2024/normalized/subclasses.json";
 import { disconnectDatabase } from "../user-data";
 import { findCharacterCreatorOptions } from "@/lib/content/creator-content";
-import { BLOOD_HUNTER_CLASS_NAMES, BLOOD_HUNTER_SUBCLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_CLASS_NAMES, CARRIER_SUBCLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: <T>(fn: T) => fn }));
@@ -43,11 +43,11 @@ describe("KR6.3 Step 3 — 2024 Content Isolation", () => {
     const [races2024, classes2024, feats2024, weapons2024, spells2024, subclasses2024] =
       await Promise.all([
         prisma.race.count({ where: { ruleset: "RULES_2024" } }),
-        prisma.class.count({ where: { ruleset: "RULES_2024", name: { notIn: [...BLOOD_HUNTER_CLASS_NAMES] } } }),
+        prisma.class.count({ where: { ruleset: "RULES_2024", name: { notIn: [...CARRIER_CLASS_NAMES] } } }),
         prisma.feat.count({ where: { ruleset: "RULES_2024" } }),
         prisma.weapon.count({ where: { ruleset: "RULES_2024" } }),
-        prisma.spell.count({ where: { ruleset: "RULES_2024" } }),
-        prisma.subclass.count({ where: { ruleset: "RULES_2024", name: { notIn: [...BLOOD_HUNTER_SUBCLASS_NAMES] } } }),
+        prisma.spell.count({ where: { ruleset: "RULES_2024", source: { notIn: ["SCGTD", "DODK"] } } }),
+        prisma.subclass.count({ where: { ruleset: "RULES_2024", name: { notIn: [...CARRIER_SUBCLASS_NAMES] } } }),
       ]);
 
     // 2024 counts must match seeded numbers; Кривавого мисливця (носій O45) звіряє blood-hunter-carrier.
@@ -58,6 +58,7 @@ describe("KR6.3 Step 3 — 2024 Content Isolation", () => {
     expect(feats2024).toBe(74);
     // KR31.6: 38 книжкових одиниць зброї + рядок правила UNARMED_STRIKE (seedUnarmedStrike2024).
     expect(weapons2024).toBe(39);
+    // 54 заклинання SCGtD (O54) і 11 DoDk (O56) звіряють їхні носії.
     expect(spells2024).toBe(391);
     // O43: легасі-підкласи — теж рядки RULES_2024, але їх немає в subclasses.json.
     expect(subclasses2024).toBe(normalizedSubclasses.length + LEGACY_SUBCLASSES_2024.length);

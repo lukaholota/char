@@ -136,6 +136,15 @@ const BLOOD_HUNTER_MULTICLASS: MulticlassProficiencyPackage = {
   tools: ["ALCHEMISTS_SUPPLIES"],
 };
 
+/// Аптекар (O54): «As a multiclass character» зі SCGtD — легкий обладунок, один інструмент і одна
+/// навичка зі списку класу.
+const APOTHECARY_MULTICLASS: MulticlassProficiencyPackage = {
+  ...EMPTY_PACKAGE,
+  armor: ["LIGHT"],
+  toolChoiceCount: 1,
+  skillChoiceCount: 1,
+};
+
 /// Ключі двох таблиць не перетинаються — редакція вшита в назву класу (`FIGHTER_2014`,
 /// `FIGHTER_2024`), тож окремого аргументу редакції тут не треба.
 const MULTICLASS_PROFICIENCIES: Record<string, MulticlassProficiencyPackage> = {
@@ -143,6 +152,8 @@ const MULTICLASS_PROFICIENCIES: Record<string, MulticlassProficiencyPackage> = {
   ...MULTICLASS_PROFICIENCIES_2024,
   BLOOD_HUNTER_2014: BLOOD_HUNTER_MULTICLASS,
   BLOOD_HUNTER_2024: BLOOD_HUNTER_MULTICLASS,
+  APOTHECARY_2014: APOTHECARY_MULTICLASS,
+  APOTHECARY_2024: APOTHECARY_MULTICLASS,
 };
 
 /**

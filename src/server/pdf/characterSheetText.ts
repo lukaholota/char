@@ -8,7 +8,7 @@ import {
 } from "@/lib/logic/bonus-calculator";
 import { formatModifier } from "@/lib/logic/utils";
 import { appendMissingProficiencies, calculatePersProficiencies } from "@/lib/logic/pers-proficiencies";
-import { calculateCasterLevel } from "@/lib/logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import {
   armorTranslations,
   backgroundTranslations,
@@ -426,7 +426,7 @@ export function getSpellSlots(pers: CharacterPdfData["pers"], level: number): { 
   const standardSlotsArray = (SPELL_SLOT_PROGRESSION as any).FULL?.[caster.casterLevel] as number[] | undefined;
   const standard = standardSlotsArray ? (standardSlotsArray[level - 1] ?? 0) : 0;
 
-  const pactRow = (SPELL_SLOT_PROGRESSION as any).PACT?.[caster.pactLevel] as { slots: number; level: number } | undefined;
+  const pactRow = findPactSlots(pers);
   const pact = (pactRow && pactRow.level === level) ? pactRow.slots : 0;
 
   return { standard, pact };

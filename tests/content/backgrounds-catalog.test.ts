@@ -17,8 +17,8 @@ import { backgroundTranslations } from "@/lib/refs/translation";
 
 describe("KR13.3 — Backgrounds catalog", () => {
   describe("Completeness of both sets", () => {
-    it("returns 75 backgrounds for RULES_2014 and 16 for RULES_2024", () => {
-      expect(getAllBackgrounds("RULES_2014").length).toBe(75);
+    it("returns 80 backgrounds for RULES_2014 and 16 for RULES_2024", () => {
+      expect(getAllBackgrounds("RULES_2014").length).toBe(80);
       expect(getAllBackgrounds("RULES_2024").length).toBe(16);
     });
 
@@ -153,7 +153,7 @@ describe("KR13.3 — Backgrounds catalog", () => {
   describe("Routing, search and sitemap", () => {
     it("prerenders both a slug and an id route for every background", async () => {
       const params2014 = await generateBackgrounds2014Params();
-      expect(params2014.length).toBe(75 * 2);
+      expect(params2014.length).toBe(80 * 2);
       expect(params2014).toContainEqual({ backgroundId: "acolyte" });
 
       const params2024 = await generateBackgrounds2024Params();
@@ -168,7 +168,7 @@ describe("KR13.3 — Backgrounds catalog", () => {
       // +1 у кожній редакції — синтетичний запис категорії «Походження» (KR13.4, доповнення
       // власника 2026-08-22): аліаси «бекграунд»/«передісторія»/«історія» ведуть на сам каталог,
       // а не на конкретне походження, тож індексу потрібен один додатковий запис на редакцію.
-      expect(index2014.length).toBe(75 + 1);
+      expect(index2014.length).toBe(80 + 1);
       expect(index2024.length).toBe(16 + 1);
       expect(index2014.every((i) => i.categoryLabel === "Походження")).toBe(true);
       expect(index2014.find((i) => i.subtitle === "Sage")?.href).toBe("/backgrounds/sage");

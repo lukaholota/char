@@ -1,5 +1,5 @@
 import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
-import { getMaximumStandardSpellSlots } from "@/rules/spellcasting";
+import { getMaximumStandardSpellSlots, isApothecaryClassName } from "@/rules/spellcasting";
 import type { Ruleset, SpellcastingKind } from "@/rules/types";
 
 export type ClassTableClass = {
@@ -18,7 +18,7 @@ export function findClassTableSpellSlots(cls: ClassTableClass, level: number): n
   if (cls.spellcastingType === "FULL") return normalizeSlots(SPELL_SLOT_PROGRESSION.FULL[level as keyof typeof SPELL_SLOT_PROGRESSION.FULL]);
   if (cls.spellcastingType === "HALF") return findHalfCasterSlots(cls, level);
   if (cls.spellcastingType === "THIRD") return normalizeSlots(SPELL_SLOT_PROGRESSION.THIRD[level as keyof typeof SPELL_SLOT_PROGRESSION.THIRD]);
-  if (cls.spellcastingType === "PACT") return findPactSlots(level);
+  if (cls.spellcastingType === "PACT") return findPactSlots(cls.name, level);
   return null;
 }
 
@@ -37,8 +37,9 @@ function findSpecialProgressionSlots(progression: unknown, level: number): numbe
   return normalizeSlots(byLevel[String(level)]);
 }
 
-function findPactSlots(level: number): number[] | null {
-  const pact: { slots: number; level: number } | undefined = SPELL_SLOT_PROGRESSION.PACT[level as keyof typeof SPELL_SLOT_PROGRESSION.PACT];
+function findPactSlots(className: string, level: number): number[] | null {
+  const progression = isApothecaryClassName(className) ? SPELL_SLOT_PROGRESSION.APOTHECARY_PACT : SPELL_SLOT_PROGRESSION.PACT;
+  const pact: { slots: number; level: number } | undefined = progression[level as keyof typeof progression];
   if (!pact) return null;
   const pactSlots = Number(pact.slots);
   const slotLevel = Number(pact.level);

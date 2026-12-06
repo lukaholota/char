@@ -47,7 +47,7 @@ function readSourceDir(): string {
 
 function readPlanEntries(): PlanEntry[] {
   return readdirSync(PLAN_DIR)
-    .filter((name) => name.endsWith(".json") && name !== "queue.json")
+    .filter((name) => name.endsWith(".json") && name !== "queue.json" && name !== "preset-portrait-brief.json")
     .flatMap((name) => (JSON.parse(readFileSync(join(PLAN_DIR, name), "utf8")) as { entries: PlanEntry[] }).entries);
 }
 

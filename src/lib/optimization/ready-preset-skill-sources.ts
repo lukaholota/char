@@ -1,7 +1,7 @@
 import type { CreatorContent } from "@/server/db/creator-content-query";
 import type { PersFormData } from "@/lib/zod/schemas/persCreateSchema";
 import { SkillsEnum, type Skill } from "@/lib/types/enums";
-import { normalizeSkillProficiencies } from "@/rules/proficiency";
+import { listFixedSkillProficiencies, normalizeSkillProficiencies } from "@/rules/proficiency";
 import { CUSTOMIZED_SKILL_COUNT } from "@/rules/background-customization";
 import { collectSubclassSkillChoice } from "@/rules/subclass-skill-choices";
 
@@ -32,7 +32,6 @@ export function buildSkillSources({ characterClass, race, variant, subrace, back
   const classSkills = normalizeSkillProficiencies(characterClass.skillProficiencies, SkillsEnum);
   if (classSkills?.type !== "choice") throw new Error(`Missing preset class skills: ${characterClass.name}`);
   const raceSources = [race.skillProficiencies, subrace?.skillProficiencies, ...raceChoices.map((option) => option.skillProficiencies)].map((source) => normalizeSkillProficiencies(source, SkillsEnum));
-  const backgroundSkills = normalizeSkillProficiencies(background.skillProficiencies, SkillsEnum);
   const isBackgroundCustomized = !!draft.backgroundCustomization;
   const fixedRace = [...new Set(raceSources.flatMap((source) => source?.type === "fixed" ? source.skills : []))];
   const areRaceSkillsFree = draft.skillsSchema?.isTasha === true;
@@ -41,7 +40,7 @@ export function buildSkillSources({ characterClass, race, variant, subrace, back
     classCount: classSkills.choiceCount, classOptions: classSkills.options,
     raceCount: raceSources.reduce((count, source) => count + (source?.type === "choice" ? source.choiceCount : 0), 0) + (variant?.name === "HUMAN_VARIANT" ? 1 : 0) + (areRaceSkillsFree ? fixedRace.length : 0),
     raceOptions: [...SkillsEnum], fixedRace: areRaceSkillsFree ? [] : fixedRace,
-    fixedBackground: backgroundSkills?.type === "fixed" && !isBackgroundCustomized ? backgroundSkills.skills : [],
+    fixedBackground: isBackgroundCustomized ? [] : listFixedSkillProficiencies(background.skillProficiencies, SkillsEnum),
     fixedSubclass: [...new Set([...listFixedSubclassFeatureSkills(subclass), ...listChosenSubclassOptionSkills(subclass, draft)])],
     customBackgroundSkillCount: isBackgroundCustomized ? CUSTOMIZED_SKILL_COUNT : 0,
     subclassCount: subclassChoice.count, subclassOptions: subclassChoice.options as Skill[],

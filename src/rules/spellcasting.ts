@@ -1,14 +1,14 @@
+import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
 import type { Ruleset, SpellcastingCharacter, SpellcastingClassLevel, SpellcastingKind } from "./types";
+
+export type PactProgression = Record<number, { slots: number; level: number }>;
 
 export type CasterLevel = { casterLevel: number; pactLevel: number };
 
 // Редакція — явний аргумент: половинні заклиначі округлюються по-різному у 2014 і 2024, і рушій
 // не має вгадувати редакцію з рядка бази.
 export function calculateCasterLevel(character: SpellcastingCharacter, ruleset: Ruleset): CasterLevel {
-  const multiclasses = character.multiclasses ?? [];
-  const mainLevel = clamp(toInteger(character.level, 1) - multiclasses.reduce((sum, multiclass) => sum + toInteger(multiclass.classLevel, 0), 0), 1, 20);
-  const classLevels = [{ classLevel: mainLevel, characterClass: character.characterClass, subclass: character.subclass }, ...multiclasses];
-
+  const classLevels = listClassLevels(character);
   const hasPactClass = classLevels.some((classLevel) => classLevel.characterClass?.spellcastingType === "PACT");
   const usesOwnClassTable = countSlotSpellcastingClasses(classLevels) === 1;
   return classLevels.reduce(
@@ -17,8 +17,27 @@ export function calculateCasterLevel(character: SpellcastingCharacter, ruleset: 
   );
 }
 
+function listClassLevels(character: SpellcastingCharacter): SpellcastingClassLevel[] {
+  const multiclasses = character.multiclasses ?? [];
+  const mainLevel = clamp(toInteger(character.level, 1) - multiclasses.reduce((sum, multiclass) => sum + toInteger(multiclass.classLevel, 0), 0), 1, 20);
+  return [{ classLevel: mainLevel, characterClass: character.characterClass, subclass: character.subclass }, ...multiclasses];
+}
+
 export function getStandardSpellSlots(casterLevel: number, progression: Record<number, readonly number[]>): number[] {
   return [...(progression[clamp(casterLevel, 0, 20)] ?? [])];
+}
+
+// Книга не каже, як Аптекар складає слоти з чорнокнижником; спільний пул тоді йде за таблицею пакту.
+export function findPactProgression(character: SpellcastingCharacter, warlockProgression: PactProgression): PactProgression {
+  const pactClassNames = listClassLevels(character)
+    .filter((classLevel) => classLevel.characterClass?.spellcastingType === "PACT")
+    .map((classLevel) => String(classLevel.characterClass?.name ?? ""));
+  const isApothecaryOnly = pactClassNames.length > 0 && pactClassNames.every(isApothecaryClassName);
+  return isApothecaryOnly ? SPELL_SLOT_PROGRESSION.APOTHECARY_PACT : warlockProgression;
+}
+
+export function isApothecaryClassName(className: string | null | undefined): boolean {
+  return Boolean(className?.startsWith("APOTHECARY"));
 }
 
 export function getPactMagicSlots(pactLevel: number, progression: Record<number, { slots: number; level: number }>): { slots: number; level: number } | null {
@@ -45,7 +64,7 @@ export function getMaximumPactSpellSlots(
   ruleset: Ruleset,
 ): number {
   const { pactLevel } = calculateCasterLevel(character, ruleset);
-  return Math.max(0, Math.trunc(getPactMagicSlots(pactLevel, progression)?.slots ?? 0));
+  return Math.max(0, Math.trunc(getPactMagicSlots(pactLevel, findPactProgression(character, progression))?.slots ?? 0));
 }
 
 export function applySpellSlotMaximumDelta(

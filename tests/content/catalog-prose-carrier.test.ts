@@ -17,7 +17,7 @@ function isNullOrText(description: unknown): boolean {
 
 describe("KR33.3 — носій прози в каталогах", () => {
   it("кожен клас несе description: null або непорожній текст", () => {
-    expect(classesJson).toHaveLength(28);
+    expect(classesJson).toHaveLength(29); // Аптекар лише 2014 до Eldritch Experiments (O54)
     expect(findBadDescriptions(classesJson as Described[])).toEqual([]);
   });
 

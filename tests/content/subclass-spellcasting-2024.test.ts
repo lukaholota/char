@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LEGACY_SUBCLASSES_2024 } from "@/rules/legacy-subclasses-2024";
+import { CARRIER_CLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 type SubclassJson2024 = { className: string; engName: string; spellcastingType?: string; primaryCastingStat?: string };
 type GeneratedSubclass = { name: string; spellcastingType: string | null; primaryCastingStat: string | null; legacySource?: string | null };
@@ -45,7 +46,7 @@ describe("KR27.6 — чаклування підкласів 2024", () => {
   });
 
   it("згенерований каталог левелапу дорівнює джерелу для кожного підкласу subclasses.json", () => {
-    const generated = generatedClasses.filter((cls) => !cls.name.startsWith("BLOOD_HUNTER")).flatMap((cls) =>
+    const generated = generatedClasses.filter((cls) => !(CARRIER_CLASS_NAMES as readonly string[]).includes(cls.name)).flatMap((cls) =>
       cls.subclasses.filter((subclass) => !subclass.legacySource).map((subclass) => [subclass.name, subclass.spellcastingType, subclass.primaryCastingStat]),
     );
     const expected = sourceSubclasses.map((subclass) => [toSubclassEnumName(subclass.engName), subclass.spellcastingType ?? "NONE", subclass.primaryCastingStat ?? null]);
@@ -54,14 +55,18 @@ describe("KR27.6 — чаклування підкласів 2024", () => {
     expect(generated.sort()).toEqual(expected.sort());
   });
 
-  it("легасі-підкласи O43 у каталозі — рівно реєстр, і чаклування дає клас", () => {
+  it("легасі-підкласи O43 у каталозі — рівно реєстр; чаклування дає клас, крім третинного Шляху містичної руки", () => {
     const legacy = generatedClasses.flatMap((cls) =>
       cls.subclasses.filter((subclass) => subclass.legacySource).map((subclass) => ({ key: `${cls.name}|${subclass.name}|${subclass.legacySource}`, ...subclass })),
     );
     const registryKeys = LEGACY_SUBCLASSES_2024.map((entry) => `${entry.class2024}|${entry.subclass}|${entry.source}`);
 
     expect(legacy.map((subclass) => subclass.key).sort()).toEqual(registryKeys.sort());
-    expect(legacy.filter((subclass) => subclass.spellcastingType !== "NONE" || subclass.primaryCastingStat !== null).map((subclass) => subclass.key)).toEqual([]);
+    expect(
+      legacy
+        .filter((subclass) => subclass.spellcastingType !== "NONE" || subclass.primaryCastingStat !== null)
+        .map((subclass) => [subclass.key, subclass.spellcastingType, subclass.primaryCastingStat]),
+    ).toEqual([["MONK_2024|WAY_OF_THE_ARCANE_HAND|SCGTD", "THIRD", "WIS"]]);
   });
 });
 

@@ -54,12 +54,12 @@ describe("O43 — легасі-підкласи 2024 у базі", () => {
   });
   afterAll(disconnectDatabase);
 
-  it("кожен підклас реєстру — рядок RULES_2024 під своїм класом 2024 без власного чаклування", () => {
+  it("кожен підклас реєстру — рядок RULES_2024 під своїм класом 2024; власне чаклування лише в Шляху містичної руки", () => {
     expect([...legacy.values()].map((row) => `${row.class.name}|${row.name}`).sort()).toEqual(
       LEGACY_SUBCLASSES_2024.map((entry) => `${entry.class2024}|${entry.subclass}`).sort(),
     );
     for (const row of legacy.values()) {
-      expect(row).toMatchObject({ ruleset: "RULES_2024", spellcastingType: "NONE" });
+      expect(row).toMatchObject({ ruleset: "RULES_2024", spellcastingType: row.name === "WAY_OF_THE_ARCANE_HAND" ? "THIRD" : "NONE" });
     }
   });
 

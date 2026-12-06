@@ -109,6 +109,7 @@ const CLASS_IMAGE_MAP: Record<string, string> = {
   ARTIFICER: "/images/classes/artificer.webp",
   BARBARIAN: "/images/classes/barbarian.webp",
   BLOOD_HUNTER: "/images/classes/blood_hunter.webp",
+  APOTHECARY: "/images/classes/apothecary.webp",
   BARD: "/images/classes/bard.webp",
   CLERIC: "/images/classes/cleric.webp",
   DRUID: "/images/classes/druid.webp",
@@ -183,6 +184,13 @@ const BACKGROUND_IMAGE_MAP: Record<string, string> = {
   SHIPWRIGHT: "/images/backgrounds/shipwright.webp",
   SMUGGLER: "/images/backgrounds/smuggler.webp",
   MARINE: "/images/backgrounds/marine.webp",
+
+  // Підземелля Драккенгайму
+  CONTINENTAL_NOBILITY: "/images/backgrounds/continental_nobility.webp",
+  DEVOTED_MISSIONARY: "/images/backgrounds/devoted_missionary.webp",
+  MAGEBORN: "/images/backgrounds/mageborn.webp",
+  SURVIVOR: "/images/backgrounds/survivor.webp",
+  TREASURE_SEEKER: "/images/backgrounds/treasure_seeker.webp",
 
   // Путівник по Равніці
   AZORIUS_FUNCTIONARY: "/images/backgrounds/azorius_functionary.webp",
@@ -403,6 +411,7 @@ export function getClassImagePath(className: string | null | undefined): string 
   }
 
   if (norm.includes("BLOOD_HUNTER") || norm.includes("КРИВАВИЙ МИСЛИВЕЦЬ")) return CLASS_IMAGE_MAP.BLOOD_HUNTER;
+  if (norm.includes("APOTHECARY") || norm.includes("АПТЕКАР")) return CLASS_IMAGE_MAP.APOTHECARY;
   if (norm.includes("ARTIFICER") || norm.includes("ВИНАХІДНИК")) return CLASS_IMAGE_MAP.ARTIFICER;
   if (norm.includes("BARBARIAN") || norm.includes("ВАРВАР")) return CLASS_IMAGE_MAP.BARBARIAN;
   if (norm.includes("BARD") || norm.includes("БАРД")) return CLASS_IMAGE_MAP.BARD;

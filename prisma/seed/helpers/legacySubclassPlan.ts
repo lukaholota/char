@@ -1,4 +1,4 @@
-import type { ArmorType, Language, Prisma, Subclasses, ToolCategory } from "@prisma/client";
+import type { Ability, ArmorType, Language, Prisma, Subclasses, ToolCategory } from "@prisma/client";
 import { shiftLegacyLevel, shiftLegacyLevels } from "../../../src/rules/legacy-subclasses-2024";
 
 export type LegacyFeatureLink = { featureId: number; engName: string; levelGranted: number; grantsSpellSlots: boolean };
@@ -17,6 +17,7 @@ export type LegacySubclassColumns = {
 
 export type LegacySubclassSource = LegacySubclassColumns & {
   subclass: Subclasses;
+  thirdCasterStat?: Ability | null;
   features: LegacyFeatureLink[];
   choiceOptions: LegacyChoiceOptionLink[];
   spells: LegacySpellLink[];
@@ -25,9 +26,9 @@ export type LegacySubclassSource = LegacySubclassColumns & {
 export type LegacySubclassRow = LegacySubclassColumns & {
   name: Subclasses;
   ruleset: "RULES_2024";
-  spellcastingType: "NONE";
-  grantsSpells: false;
-  primaryCastingStat: null;
+  spellcastingType: "NONE" | "THIRD";
+  grantsSpells: boolean;
+  primaryCastingStat: Ability | null;
 };
 
 export type LegacySubclassLinks = {
@@ -102,9 +103,10 @@ function buildLegacyRow(source: LegacySubclassSource): LegacySubclassRow {
   return {
     name: source.subclass,
     ruleset: "RULES_2024",
-    spellcastingType: "NONE",
-    grantsSpells: false,
-    primaryCastingStat: null,
+    // Класи-заклиначі 2024 дають чаклування самі; підклас лишає його собі, лише коли клас не чаклує (третинний).
+    spellcastingType: source.thirdCasterStat ? "THIRD" : "NONE",
+    grantsSpells: Boolean(source.thirdCasterStat),
+    primaryCastingStat: source.thirdCasterStat ?? null,
     description: source.description,
     languages: source.languages,
     languagesToChooseCount: source.languagesToChooseCount,

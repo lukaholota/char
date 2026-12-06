@@ -38,6 +38,7 @@ export type GeneratedBackground = {
   description: string;
   skillProficiencies: string[];
   skillChoiceCount: number;
+  skillChoiceOptions: string[];
   toolProficiencies: string[];
   languagesToChooseCount: number;
   items: GeneratedBackgroundItem[];
@@ -57,18 +58,18 @@ type BackgroundRow = {
   items: unknown;
 };
 
-// The column holds either a plain skill list or a `{ choices, choiceCount }` pick — «Власна» is the only row of the second kind.
-function readSkillProficiencies(raw: unknown): { fixed: string[]; choiceCount: number } {
+// The column holds either a plain skill list or a `{ fixed?, choices, choiceCount }` pick — «Власна» (ANY) and «Шукач скарбів» (Розслідування + одна з трьох).
+function readSkillProficiencies(raw: unknown): { fixed: string[]; choiceOptions: string[]; choiceCount: number } {
   if (Array.isArray(raw)) {
-    return { fixed: raw.map(String), choiceCount: 0 };
+    return { fixed: raw.map(String), choiceOptions: [], choiceCount: 0 };
   }
   if (raw && typeof raw === 'object') {
-    const choice = raw as { choices?: unknown; choiceCount?: unknown };
-    const choices = Array.isArray(choice.choices) ? choice.choices.map(String) : [];
-    const fixed = choices.filter((skill) => skill !== 'ANY');
-    return { fixed, choiceCount: Number(choice.choiceCount) || 0 };
+    const choice = raw as { fixed?: unknown; choices?: unknown; choiceCount?: unknown };
+    const fixed = Array.isArray(choice.fixed) ? choice.fixed.map(String) : [];
+    const choiceOptions = Array.isArray(choice.choices) ? choice.choices.map(String).filter((skill) => skill !== 'ANY') : [];
+    return { fixed, choiceOptions, choiceCount: Number(choice.choiceCount) || 0 };
   }
-  return { fixed: [], choiceCount: 0 };
+  return { fixed: [], choiceOptions: [], choiceCount: 0 };
 }
 
 function readItems(raw: unknown): GeneratedBackgroundItem[] {
@@ -91,6 +92,7 @@ function buildBackground(row: BackgroundRow): GeneratedBackground {
     description: row.description ?? '',
     skillProficiencies: skills.fixed,
     skillChoiceCount: skills.choiceCount,
+    skillChoiceOptions: skills.choiceOptions,
     toolProficiencies: row.toolProficiencies.map(String),
     languagesToChooseCount: row.languagesToChooseCount,
     items: readItems(row.items),

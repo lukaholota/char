@@ -58,9 +58,11 @@ type RawSubclass = Omit<SubclassData, "slug" | "imageSrc">;
 type RawClass = Omit<ClassData, "slug" | "imageSrc" | "subclasses" | "source"> & { subclasses: RawSubclass[] };
 
 /// Таблиця `class` не має стовпця з джерелом: усі класи — з Книги Гравця своєї редакції, крім
-/// Винахідника (Казан Таші 2014; Горнило Винахідника 2024) і Кривавого мисливця (Метт Мерсер, 2020).
+/// Винахідника (Казан Таші 2014; Горнило Винахідника 2024), Кривавого мисливця (Метт Мерсер, 2020)
+/// і Аптекаря (Посібник Себастьяна Кроу з Драккенгайму).
 function findClassSource(key: string, ruleset: Ruleset): string {
   if (key.startsWith("BLOOD_HUNTER")) return "BLOOD_HUNTER";
+  if (key.startsWith("APOTHECARY")) return "SCGTD";
   const isArtificer = key.startsWith("ARTIFICER");
   if (ruleset === "RULES_2024") return isArtificer ? "EFA" : "PHB_2024";
   return isArtificer ? "TCOE" : "PHB";

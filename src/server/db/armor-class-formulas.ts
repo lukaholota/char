@@ -22,15 +22,11 @@ export async function grantAlternativeArmorClassFormulas(
   persId: number,
   ruleset: Ruleset,
 ): Promise<void> {
-  // 2014 видає ті самі рядки за назвою початкового класу під час створення персонажа —
-  // другий видавач дав би дублікат формули.
-  if (ruleset !== "RULES_2024") return;
-
   const formulas = findAlternativeArmorClassFormulas(await readGrantedFeatureNames(client, persId));
   if (formulas.length === 0) return;
 
   const owned = await client.persArmor.findMany({ where: { persId }, select: { armorId: true, equipped: true } });
-  const missing = await findFormulaRowsNotOwned(client, formulas, new Set(owned.map((row) => row.armorId)));
+  const missing = await findFormulaRowsNotOwned(client, ruleset, formulas, new Set(owned.map((row) => row.armorId)));
   if (missing.length === 0) return;
 
   const alreadyWearsOne = owned.some((row) => row.equipped);
@@ -49,11 +45,12 @@ export async function grantAlternativeArmorClassFormulas(
 
 async function findFormulaRowsNotOwned(
   client: DatabaseClient,
+  ruleset: Ruleset,
   formulas: readonly AlternativeArmorClassFormula[],
   ownedArmorIds: ReadonlySet<number>,
 ) {
   const catalog = await client.armor.findMany({
-    where: { ruleset: "RULES_2024", name: { in: formulas.map((formula) => ArmorCategory[formula]) } },
+    where: { ruleset, name: { in: formulas.map((formula) => ArmorCategory[formula]) } },
     select: { armorId: true, abilityBonuses: true, abilityBonusType: true },
   });
 

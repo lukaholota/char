@@ -65,7 +65,7 @@ const AREA_HINT = /конус|лінія|лінію|лінії|\d+-футов\p{
 
 const REVIEWED_WITHOUT_AREA = new Set([
   "Animate Objects", "Antipathy/Sympathy", "Bones of the Earth", "Booming Blade", "Branding Smite", "Conjure Elemental", "Continual Flame",
-  "Control Flames", "Control Water", "Control Weather", "Creation", "Crown of Stars", "Dancing Lights", "Disintegrate", "Draconic Transformation",
+  "Control Flames", "Control Water", "Control Weather", "Controlled Mutation", "Creation", "Crown of Stars", "Dancing Lights", "Disintegrate", "Draconic Transformation",
   "Druidcraft", "Elementalism", "Fabricate", "Find Traps", "Fire Shield", "Fire Storm", "Flame Blade", "Flaming Sphere", "Fount of Moonlight",
   "Green-Flame Blade", "Guardian of Nature", "Hallucinatory Terrain", "Heroes' Feast", "Holy Weapon", "Illusory Dragon", "Immolation",
   "Investiture of Stone", "Light", "Major Image", "Message", "Minor Illusion", "Mold Earth", "Mordenkainen's Private Sanctum", "Phantasmal Force",

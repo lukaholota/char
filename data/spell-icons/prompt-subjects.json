@@ -7,6 +7,18 @@
     "hue": "pale cyan",
     "subject": "a cupped hand catching a falling spark"
   },
+  "Acid Burn": {
+    "hue": "sickly green",
+    "subject": "a fan-shaped spray of droplets bursting from a small nozzle"
+  },
+  "Acid Rain": {
+    "hue": "sickly green",
+    "subject": "a low cloud dripping slanted drops that smoke where they land"
+  },
+  "Acrid Orb": {
+    "hue": "sickly green",
+    "subject": "a gel ball in flight with a short dripping trail"
+  },
   "Aganazzar's Scorcher": {
     "hue": "orange",
     "subject": "a straight line of flame rushing forward"
@@ -83,6 +95,14 @@
     "hue": "pale violet",
     "subject": "a tree with one open eye on its trunk"
   },
+  "Bacterial Barrage": {
+    "hue": "teal",
+    "subject": "a cluster of rod-shaped microbes shooting forward like darts"
+  },
+  "Banish to the Space Between Worlds": {
+    "hue": "pale violet",
+    "subject": "a figure falling into a jagged rip in the air"
+  },
   "Beast Bond": {
     "hue": "teal",
     "subject": "a human hand and an animal paw touching"
@@ -99,9 +119,17 @@
     "hue": "pale violet",
     "subject": "a large open human hand, palm forward, fingers spread, the wrist ending in a short spiral"
   },
+  "Biohazard": {
+    "hue": "sickly green",
+    "subject": "a square puddle of sludge with fumes rising from it"
+  },
   "Blade of Disaster": {
     "hue": "pale violet",
     "subject": "a jagged sword blade cracked down its middle"
+  },
+  "Blood Worm": {
+    "hue": "rose pink",
+    "subject": "a coiled segmented worm inside a single drop of blood"
   },
   "Bones of the Earth": {
     "hue": "pale violet",
@@ -110,6 +138,10 @@
   "Borrowed Knowledge": {
     "hue": "teal",
     "subject": "an open book with a single spark above the page"
+  },
+  "Breath of Nightshade": {
+    "hue": "sickly green",
+    "subject": "a nightshade flower blown apart by a gust of breath"
   },
   "Catapult": {
     "hue": "pale violet",
@@ -122,6 +154,10 @@
   "Cause Fear": {
     "hue": "sickly green",
     "subject": "a skull with a wide-open screaming mouth"
+  },
+  "Caustic Grip": {
+    "hue": "sickly green",
+    "subject": "a clenched fist dripping thick acid between the fingers"
   },
   "Ceremony": {
     "hue": "pale cyan",
@@ -147,6 +183,10 @@
     "hue": "sickly green",
     "subject": "a sealed vat with a curled figure inside"
   },
+  "Comet Shards": {
+    "hue": "pale violet",
+    "subject": "three small comets with long tails flying side by side"
+  },
   "Commune": {
     "hue": "teal",
     "subject": "two hands pressed together beneath a single star"
@@ -171,9 +211,25 @@
     "hue": "amber",
     "subject": "a fan of arrows falling point-down"
   },
+  "Conjure the Deep Haze": {
+    "hue": "rose pink",
+    "subject": "a dense round cloud with curling wisps at its edges"
+  },
   "Contact Other Plane": {
     "hue": "teal",
     "subject": "a hand reaching through a torn opening"
+  },
+  "Contaminated Hands": {
+    "hue": "pale violet",
+    "subject": "two huge open hands made of cracked crystal"
+  },
+  "Contaminated Power": {
+    "hue": "pale violet",
+    "subject": "an open hand holding a jagged crystal shard that radiates short rays"
+  },
+  "Contamination Immunity": {
+    "hue": "pale blue-white",
+    "subject": "a heart shape sealed inside a closed ring"
   },
   "Contingency": {
     "hue": "warm gold",
@@ -199,9 +255,29 @@
     "hue": "pale cyan",
     "subject": "a hand held above three curling wind lines"
   },
+  "Controlled Mutation": {
+    "hue": "pale violet",
+    "subject": "an arm sprouting a second smaller claw from the wrist"
+  },
   "Cordon of Arrows": {
     "hue": "pale violet",
     "subject": "four arrows standing upright in a row, points up"
+  },
+  "Corpse Explosion": {
+    "hue": "teal",
+    "subject": "a ribcage bursting outward into scattered fragments"
+  },
+  "Corrosive Blast": {
+    "hue": "sickly green",
+    "subject": "two palms pushing out a wide wave of bubbling liquid"
+  },
+  "Corrupted Cure": {
+    "hue": "pale violet",
+    "subject": "a cracked healing cross leaking purple vapour"
+  },
+  "Corrupting Spores": {
+    "hue": "sickly green",
+    "subject": "three small mushrooms puffing clouds of spores"
   },
   "Create Bonfire": {
     "hue": "orange",
@@ -242,6 +318,18 @@
   "Delayed Blast Fireball": {
     "hue": "orange",
     "subject": "a burning sphere with a lit fuse"
+  },
+  "Delerium Blast": {
+    "hue": "pale violet",
+    "subject": "a jagged crystal shard bursting apart inside a ring of sparks"
+  },
+  "Delerium Meteor Swarm": {
+    "hue": "pale violet",
+    "subject": "four jagged crystal stars plunging down at an angle"
+  },
+  "Delerium Orb": {
+    "hue": "pale violet",
+    "subject": "a faceted crystal orb flying with a short trail"
   },
   "Demiplane": {
     "hue": "amber",
@@ -343,6 +431,10 @@
     "hue": "sickly green",
     "subject": "a tendril of shadow drawn out of a slumped figure"
   },
+  "Envenom": {
+    "hue": "sickly green",
+    "subject": "a fang with a single drop of venom at its tip"
+  },
   "Erupting Earth": {
     "hue": "pale violet",
     "subject": "three stone shards bursting upward from the ground"
@@ -366,6 +458,10 @@
   "Feeblemind": {
     "hue": "rose pink",
     "subject": "a head in profile with the mind area left empty and cracked"
+  },
+  "Fetid Blade": {
+    "hue": "sickly green",
+    "subject": "a dagger blade with green liquid running down it"
   },
   "Find Greater Steed": {
     "hue": "amber",
@@ -410,6 +506,10 @@
   "Forcecage": {
     "hue": "warm gold",
     "subject": "a plain cube of bars"
+  },
+  "Forced Evolution": {
+    "hue": "teal",
+    "subject": "a twisted strand that splits into two different branching shapes"
   },
   "Foresight": {
     "hue": "teal",
@@ -471,6 +571,10 @@
     "hue": "pale violet",
     "subject": "a tongue shaped like a curling ribbon"
   },
+  "Grasping Ghost": {
+    "hue": "pale blue-white",
+    "subject": "several thin ghostly hands reaching up from below"
+  },
   "Gravity Fissure": {
     "hue": "warm gold",
     "subject": "a straight line pulling four arrows inward toward it"
@@ -482,6 +586,10 @@
   "Green-Flame Blade": {
     "hue": "sickly green",
     "subject": "a sword blade wrapped in a tongue of flame"
+  },
+  "Grievous Wounds": {
+    "hue": "rose pink",
+    "subject": "a tiny scratch splitting open into a deep gash"
   },
   "Guardian of Nature": {
     "hue": "pale violet",
@@ -515,6 +623,10 @@
     "hue": "warm gold",
     "subject": "a sword raised point-up with a radiant burst behind it"
   },
+  "Horrific Transformation": {
+    "hue": "pale violet",
+    "subject": "a human silhouette whose back erupts into tentacles"
+  },
   "Illusory Dragon": {
     "hue": "pale blue-white",
     "subject": "a dragon head drawn with a broken dashed outline"
@@ -542,6 +654,10 @@
   "Incite Greed": {
     "hue": "rose pink",
     "subject": "an open hand reaching for a heap of coins"
+  },
+  "Infect": {
+    "hue": "teal",
+    "subject": "a single spiked virus sphere"
   },
   "Infernal Calling": {
     "hue": "amber",
@@ -571,6 +687,10 @@
     "hue": "pale cyan",
     "subject": "a standing figure with wind lines curling around both arms"
   },
+  "Invigorate": {
+    "hue": "warm gold",
+    "subject": "three small upward chevrons above a raised fist"
+  },
   "Invulnerability": {
     "hue": "pale cyan",
     "subject": "a shield with a thick unbroken border"
@@ -590,6 +710,10 @@
   "Kinetic Jaunt": {
     "hue": "pale violet",
     "subject": "a dancing figure with a curved motion line"
+  },
+  "Last Rites": {
+    "hue": "warm gold",
+    "subject": "a narrow beam of light falling onto a closed coffin"
   },
   "Legend Lore": {
     "hue": "teal",
@@ -683,6 +807,10 @@
     "hue": "pale blue-white",
     "subject": "a head in profile enclosed in a cage of bars"
   },
+  "Mephitic Vapors": {
+    "hue": "sickly green",
+    "subject": "a round pool of slime with curling vapour lines"
+  },
   "Message": {
     "hue": "pale violet",
     "subject": "a mouth with a thin thread leading to an ear"
@@ -690,6 +818,10 @@
   "Meteor Swarm": {
     "hue": "orange",
     "subject": "four burning spheres falling in a diagonal line"
+  },
+  "Miasma": {
+    "hue": "sickly green",
+    "subject": "a tall curtain of drifting toxic fog"
   },
   "Mighty Fortress": {
     "hue": "amber",
@@ -755,6 +887,14 @@
     "hue": "sickly green",
     "subject": "a wave of shadow breaking over a slumped figure"
   },
+  "Nerve Gas": {
+    "hue": "teal",
+    "subject": "a branching nerve wrapped in a ball of fog"
+  },
+  "Neutralizing Field": {
+    "hue": "pale cyan",
+    "subject": "a dome with a crossed-out crystal shard inside"
+  },
   "Nondetection": {
     "hue": "pale cyan",
     "subject": "an eye crossed out by a single stroke"
@@ -763,17 +903,49 @@
     "hue": "pale blue-white",
     "subject": "a figure wearing a second faint outline like a shell"
   },
+  "Octarine Spray": {
+    "hue": "pale violet",
+    "subject": "a cone of separate rays fanning out from an open palm"
+  },
+  "Octarine Sword": {
+    "hue": "pale violet",
+    "subject": "a floating flat sword made of faceted crystal"
+  },
+  "Ocular Necrosis": {
+    "hue": "teal",
+    "subject": "an eye shedding dark tears"
+  },
+  "Pandemic": {
+    "hue": "teal",
+    "subject": "a chain of linked figures each marked with a spot"
+  },
   "Passwall": {
     "hue": "pale violet",
     "subject": "a plain wall with an arched opening cut through it"
+  },
+  "Pestilence": {
+    "hue": "teal",
+    "subject": "a fly with a skull pattern on its back"
   },
   "Phantom Steed": {
     "hue": "pale blue-white",
     "subject": "a horse drawn with a broken dashed outline"
   },
+  "Plague Wind": {
+    "hue": "teal",
+    "subject": "a swirling gust carrying tiny skulls"
+  },
   "Plane Shift": {
     "hue": "amber",
     "subject": "a two-pronged fork with a doorway behind it"
+  },
+  "Poison Needle": {
+    "hue": "sickly green",
+    "subject": "a thin dart with a drop hanging from its point"
+  },
+  "Poison Wave": {
+    "hue": "sickly green",
+    "subject": "a ring of fumes rolling outward from a centre point"
   },
   "Power Word Fortify": {
     "hue": "rose pink",
@@ -827,6 +999,10 @@
     "hue": "warm gold",
     "subject": "three expanding rings from a single point"
   },
+  "Purge Contamination": {
+    "hue": "pale cyan",
+    "subject": "a flask pouring water onto a cracked crystal shard"
+  },
   "Purify Food and Drink": {
     "hue": "pale violet",
     "subject": "a bowl with a rising sparkle above it"
@@ -851,6 +1027,10 @@
     "hue": "warm gold",
     "subject": "a black sphere drawing three lines into itself"
   },
+  "Ray of Contamination": {
+    "hue": "sickly green",
+    "subject": "a single straight ray shooting from a pointing finger"
+  },
   "Reality Break": {
     "hue": "amber",
     "subject": "a jagged crack running through a plain square"
@@ -871,6 +1051,10 @@
     "hue": "pale violet",
     "subject": "two figures tumbling upward off a ground line"
   },
+  "Ride the Rifts": {
+    "hue": "pale cyan",
+    "subject": "a lightning bolt ending in a small swirling portal"
+  },
   "Rime's Binding Ice": {
     "hue": "pale cyan",
     "subject": "a cone of jagged ice spreading forward"
@@ -878,6 +1062,10 @@
   "Rope Trick": {
     "hue": "pale violet",
     "subject": "a rope standing upright with its top end vanishing"
+  },
+  "Sacrament of the Falling Fire": {
+    "hue": "amber",
+    "subject": "a falling comet above a small kneeling figure"
   },
   "Sapping Sting": {
     "hue": "sickly green",
@@ -894,6 +1082,10 @@
   "Sending": {
     "hue": "warm gold",
     "subject": "an envelope with a small spark trailing behind it"
+  },
+  "Septic Shock": {
+    "hue": "teal",
+    "subject": "an open wound with bubbles rising from it"
   },
   "Sequester": {
     "hue": "pale violet",
@@ -930,6 +1122,14 @@
   "Simulacrum": {
     "hue": "pale blue-white",
     "subject": "a figure of snow standing beside a footprint"
+  },
+  "Siphon Contamination": {
+    "hue": "teal",
+    "subject": "two open hands with a curved arrow flowing from one to the other"
+  },
+  "Siphon Time": {
+    "hue": "amber",
+    "subject": "an hourglass whose sand is pulled sideways into a hand"
   },
   "Skill Empowerment": {
     "hue": "pale violet",
@@ -995,9 +1195,17 @@
     "hue": "warm gold",
     "subject": "a sphere with lightning forking inside it"
   },
+  "Storm of Contamination": {
+    "hue": "pale violet",
+    "subject": "a forked lightning bolt jumping between three points"
+  },
   "Storm of Vengeance": {
     "hue": "amber",
     "subject": "a heavy cloud with a single forked bolt beneath it"
+  },
+  "Stream of Consumption": {
+    "hue": "teal",
+    "subject": "a long tongue stretching out like a rope"
   },
   "Suggestion": {
     "hue": "rose pink",
@@ -1018,6 +1226,10 @@
   "Summon Construct": {
     "hue": "amber",
     "subject": "a blocky humanoid figure with a gear at its chest"
+  },
+  "Summon Delerium Elemental": {
+    "hue": "pale violet",
+    "subject": "a hulking figure built from jagged crystal shards"
   },
   "Summon Draconic Spirit": {
     "hue": "amber",
@@ -1054,6 +1266,10 @@
   "Summon Undead": {
     "hue": "sickly green",
     "subject": "a skeletal figure in a tattered cloak"
+  },
+  "Summon the Thing with the Writhing Tail": {
+    "hue": "pale violet",
+    "subject": "a long whip-like tail coiling out of a dark opening"
   },
   "Sunburst": {
     "hue": "warm gold",
@@ -1151,6 +1367,22 @@
     "hue": "teal",
     "subject": "a tongue with three different small runes above it"
   },
+  "Touch of Death": {
+    "hue": "teal",
+    "subject": "a single fingertip touching a skull"
+  },
+  "Toxic Barrage": {
+    "hue": "sickly green",
+    "subject": "four parallel rays shooting from one point"
+  },
+  "Toxic Shield": {
+    "hue": "sickly green",
+    "subject": "a shield with dripping spikes along its rim"
+  },
+  "Tranquilizing Toxin": {
+    "hue": "sickly green",
+    "subject": "a syringe beside a drooping closed eyelid"
+  },
   "Transmute Rock": {
     "hue": "pale violet",
     "subject": "a stone block half turned into a puddle"
@@ -1175,9 +1407,29 @@
     "hue": "amber",
     "subject": "a towering wall of water curling at the top"
   },
+  "Unbind Gravity": {
+    "hue": "pale violet",
+    "subject": "three rocks floating upward off the ground"
+  },
   "Unseen Servant": {
     "hue": "amber",
     "subject": "a floating tray held by nothing"
+  },
+  "Vanish to the Space Between Worlds": {
+    "hue": "pale violet",
+    "subject": "a fading footprint beside a small rift"
+  },
+  "Venomous Aura": {
+    "hue": "sickly green",
+    "subject": "a figure outline surrounded by a dotted poisonous halo"
+  },
+  "Vile Necrosis": {
+    "hue": "teal",
+    "subject": "a pointing finger firing a thin beam"
+  },
+  "Vitriol Ichor": {
+    "hue": "sickly green",
+    "subject": "a breastplate with holes eaten through it"
   },
   "Vitriolic Sphere": {
     "hue": "sickly green",
@@ -1207,6 +1459,10 @@
     "hue": "pale cyan",
     "subject": "a figure with a ring of wind lines around it"
   },
+  "Warp Bolt": {
+    "hue": "pale violet",
+    "subject": "a forked arcing bolt with a crystal spark at its tip"
+  },
   "Warp Sense": {
     "hue": "teal",
     "subject": "an eye with a rippling distortion across it"
@@ -1222,6 +1478,10 @@
   "Watery Sphere": {
     "hue": "amber",
     "subject": "a sphere of water with a figure inside it"
+  },
+  "Weave the Elder Sign": {
+    "hue": "pale violet",
+    "subject": "a branching star-shaped sigil with an eye at its centre"
   },
   "Weird": {
     "hue": "pale blue-white",

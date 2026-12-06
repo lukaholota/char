@@ -59,7 +59,22 @@
     { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "SCHOOL_OF_NECROMANCY", "source": "PHB", "shortName5etools": "Necromancy" },
     { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "ORDER_OF_SCRIBES", "source": "TCOE", "shortName5etools": "Scribes" },
     { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "SCHOOL_OF_TRANSMUTATION", "source": "PHB", "shortName5etools": "Transmutation" },
-    { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "SCHOOL_OF_WAR_MAGIC", "source": "XGTE", "shortName5etools": "War" }
+    { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "SCHOOL_OF_WAR_MAGIC", "source": "XGTE", "shortName5etools": "War" },
+    { "class2014": "BARBARIAN_2014", "class2024": "BARBARIAN_2024", "subclass": "PATH_OF_THE_HAZE_RAGER", "source": "SCGTD", "shortName5etools": "Haze Rager" },
+    { "class2014": "BARBARIAN_2014", "class2024": "BARBARIAN_2024", "subclass": "PATH_OF_THE_OLD_GODS", "source": "SCGTD", "shortName5etools": "Old Gods" },
+    { "class2014": "BARD_2014", "class2024": "BARD_2024", "subclass": "COLLEGE_OF_DOOMSAYERS", "source": "SCGTD", "shortName5etools": "Doomsayers" },
+    { "class2014": "CLERIC_2014", "class2024": "CLERIC_2024", "subclass": "SHADOW_DOMAIN", "source": "SCGTD", "shortName5etools": "Shadow", "featuresRemovedIn2024": ["Potent Spellcasting (Shadow Domain)"] },
+    { "class2014": "DRUID_2014", "class2024": "DRUID_2024", "subclass": "CIRCLE_OF_CONTAMINATION", "source": "SCGTD", "shortName5etools": "Contamination" },
+    { "class2014": "FIGHTER_2014", "class2024": "FIGHTER_2024", "subclass": "COMMANDER", "source": "SCGTD", "shortName5etools": "Commander" },
+    { "class2014": "MONK_2014", "class2024": "MONK_2024", "subclass": "WAY_OF_THE_ARCANE_HAND", "source": "SCGTD", "shortName5etools": "Arcane Hand" },
+    { "class2014": "MONK_2014", "class2024": "MONK_2024", "subclass": "WAY_OF_THE_SERPENT", "source": "SCGTD", "shortName5etools": "Serpent" },
+    { "class2014": "PALADIN_2014", "class2024": "PALADIN_2024", "subclass": "OATH_OF_HEXES", "source": "SCGTD", "shortName5etools": "Hexes" },
+    { "class2014": "RANGER_2014", "class2024": "RANGER_2024", "subclass": "URBAN_RANGER", "source": "SCGTD", "shortName5etools": "Urban" },
+    { "class2014": "ROGUE_2014", "class2024": "ROGUE_2024", "subclass": "SMUGGLER", "source": "SCGTD", "shortName5etools": "Smuggler" },
+    { "class2014": "SORCERER_2014", "class2024": "SORCERER_2024", "subclass": "DELERIUM_SOUL", "source": "SCGTD", "shortName5etools": "Delerium" },
+    { "class2014": "WARLOCK_2014", "class2024": "WARLOCK_2024", "subclass": "COSMIC_PATRON", "source": "SCGTD", "shortName5etools": "Cosmic", "expandedSpellsFeature2014": "Expanded Spell List (Cosmic Patron)" },
+    { "class2014": "WARLOCK_2014", "class2024": "WARLOCK_2024", "subclass": "FLESH_PATRON", "source": "SCGTD", "shortName5etools": "Flesh", "expandedSpellsFeature2014": "Expanded Spell List (Flesh Patron)" },
+    { "class2014": "WIZARD_2014", "class2024": "WIZARD_2024", "subclass": "MALFEASANT", "source": "SCGTD", "shortName5etools": "Malfeasant" }
   ],
   "spellRenames2014To2024": { "Branding Smite": "Shining Smite" }
 }

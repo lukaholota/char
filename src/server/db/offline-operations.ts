@@ -2,7 +2,7 @@ import { canEditPers } from "@/lib/actions/pers";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { calculateCasterLevel } from "@/lib/logic/spell-logic";
+import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import {
   applyOfflineOperation,
   normalizeHitDice,
@@ -16,7 +16,7 @@ import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
 import { buildHitDicePools, findMainClassLevel, findPoolsAfterSetting, serializeHitDicePools, type StoredHitDice } from "@/rules/hit-dice";
 import { applyChargesStep } from "@/rules/magic-item-charges";
 import { stepCustomFeatureUses } from "@/server/db/pers-custom-content";
-import { getPactMagicSlots, getStandardSpellSlots } from "@/rules/spellcasting";
+import { getStandardSpellSlots } from "@/rules/spellcasting";
 import { changeFeatureUses } from "@/server/db/feature-use-change";
 import { changeFeatureState } from "@/server/db/feature-state-change";
 import { changeConcentration, changeExhaustion, changeItemState, changeSpellBuff, type PersEffectResult } from "@/server/db/pers-effect-change";
@@ -280,7 +280,7 @@ async function findSpellSlotMaxima(persId: number): Promise<Pick<OfflinePersStat
   const caster = calculateCasterLevel(state);
   return {
     maxSpellSlots: getStandardSpellSlots(caster.casterLevel, SPELL_SLOT_PROGRESSION.FULL),
-    maxPactSlots: getPactMagicSlots(caster.pactLevel, SPELL_SLOT_PROGRESSION.PACT)?.slots ?? 0,
+    maxPactSlots: findPactSlots(state)?.slots ?? 0,
   };
 }
 

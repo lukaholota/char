@@ -164,13 +164,14 @@ const LINK_SELECT = {
 async function loadLegacySource(prisma: Client, entry: LegacySubclass2024): Promise<LegacySubclassSource> {
   const rows = await prisma.subclass.findMany({
     where: { name: toSubclassesValue(entry.subclass), ruleset: "RULES_2014", class: { name: toClassesValue(entry.class2014) } },
-    select: { name: true, ...LEGACY_COLUMNS, ...LINK_SELECT },
+    select: { name: true, spellcastingType: true, primaryCastingStat: true, ...LEGACY_COLUMNS, ...LINK_SELECT },
   });
   if (rows.length !== 1) throw new Error(`${entry.class2014}/${entry.subclass}: у базі ${rows.length} рядків підкласу 2014, очікувався один`);
 
   const [row] = rows;
   return {
     subclass: row.name,
+    thirdCasterStat: row.spellcastingType === "THIRD" ? row.primaryCastingStat : null,
     ...pickLegacyColumns(row),
     features: row.features.map(toFeatureLink),
     choiceOptions: row.subclassChoiceOptions,

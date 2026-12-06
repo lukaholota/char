@@ -46,7 +46,7 @@ import { findFeatSpellChoiceProblem2014 } from "@/server/db/feat-spell-choices-2
 import { buildFeatPersSpellRows } from "@/server/db/feat-spell-grants";
 import type { ChosenRaceChoiceOption, FeatureWithSpells, GrantedSpell } from "@/rules/spell-sources";
 import { sumFeatureHitPointsPerLevel } from "@/rules/hit-points";
-import { findSkillsGrantedByChosenOption } from "@/rules/proficiency";
+import { findSkillsGrantedByChosenOption, listFixedSkillProficiencies } from "@/rules/proficiency";
 import type { CreationFeatAbilityInput } from "@/rules/character-creation";
 import type { AbilityKey, BackgroundASIChoice } from "@/rules/types";
 import type { RulesetId } from "@/rules/strategies/types";
@@ -58,7 +58,7 @@ import { grantStartingUnarmedStrike } from "@/server/db/unarmed-strike";
 import { findUserByEmail } from "@/server/db/users";
 import { parseEnumArray, parseJsonRecord, parseOptionalNumber, parseStringArray, parseWeaponProficiencies, parseWeaponProficienciesSpecial } from "@/server/db/json";
 import { findCreationChoicePoolProblem } from "@/rules/creation-choice-pools";
-import { findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions, readExpertiseGrant } from "@/rules/expertise-selections";
+import { findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions, listFixedExpertiseSkills, readExpertiseGrant } from "@/rules/expertise-selections";
 import { captureServerPostHogEvent } from "@/lib/monitoring/posthog-server";
 import { buildCreationAnalyticsProperties } from "@/lib/monitoring/funnel-analytics-model";
 import { findInitialPreparedSelectionProblem, isListPreparedCaster2014 } from "@/rules/initial-prepared-spells-2014";
@@ -841,8 +841,8 @@ function prepareCharacterWrite(
   // From Background (Fixed)
   if (validData.backgroundCustomization) {
     validData.backgroundCustomization.skills.forEach((skill) => allSkills.add(skill));
-  } else if (!isOriginSkillsChosenFreely && background.skillProficiencies && Array.isArray(background.skillProficiencies)) {
-    (background.skillProficiencies as string[]).forEach((s) => allSkills.add(s));
+  } else if (!isOriginSkillsChosenFreely) {
+    listFixedSkillProficiencies(background.skillProficiencies, Object.values(Skills)).forEach((s) => allSkills.add(s));
   }
 
   // From Feat (if selected) - now processed AFTER base skills
@@ -1115,11 +1115,13 @@ function prepareCharacterWrite(
   }
 
   const subclassOptionsAtFirstLevel = (subclass?.subclassChoiceOptions ?? []).map((entry) => entry.choiceOption);
+  const expertiseGrants = features
+    .filter((feature) => !isExpertiseChosenThroughSubclassOptions(feature, subclassOptionsAtFirstLevel))
+    .map((feature) => readExpertiseGrant(feature.skillExpertises))
+    .filter((grant) => grant !== null);
+  listFixedExpertiseSkills(expertiseGrants).forEach((skill) => expertiseFromClassSubclassChoices.add(skill));
   const expertiseProblem = findExpertiseSelectionProblem({
-    grants: features
-      .filter((feature) => !isExpertiseChosenThroughSubclassOptions(feature, subclassOptionsAtFirstLevel))
-      .map((feature) => readExpertiseGrant(feature.skillExpertises))
-      .filter((grant) => grant !== null),
+    grants: expertiseGrants,
     selected: selectedExpertisesForProficiencyCheck,
     proficientSkills: Array.from(allSkills),
     existingExpertises: [

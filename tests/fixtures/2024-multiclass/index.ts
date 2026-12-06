@@ -55,6 +55,9 @@ export type Multiclass2024Fixture = {
     species: string;
     /** Клас, з яким персонаж створюється. Порядок узяття класів — окремий стан (М6). */
     startingClass: string;
+    /** Підклас 1-го рівня (Аптекар обирає практику одразу). */
+    startingSubclass?: string;
+    startingSubclassChoices?: NamedPick[];
     background: string;
     baseAbilityScores: Record<AbilityCode, number>;
     backgroundAsi: BackgroundAsiPick;

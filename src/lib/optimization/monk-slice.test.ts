@@ -8,6 +8,7 @@ import { readSliceArticle, readSliceBindings, readSliceEntityKeys, readSlicePrev
 import { validateCorpus } from "./validation";
 import { generateIndices } from "./indices";
 import { loadCorpus } from "../../../scripts/rpgbot/load-corpus";
+import { readDrakkenheimSource } from "../../../prisma/seed/drakkenheimSubclasses";
 import type { OptimizationRuleset } from "./types";
 
 const rulesets: OptimizationRuleset[] = ["RULES_2014", "RULES_2024"];
@@ -24,7 +25,8 @@ describe.skipIf(!existsSync("data/rpgbot/builds/build-monk-shadow-2014.json"))("
   it.each(rulesets)("maps every Monk subclass by edition, parent and key: %s", async (ruleset) => {
     const cls = getAllClasses(ruleset).find((entry) => entry.key === (ruleset === "RULES_2024" ? "MONK_2024" : "MONK_2014"))!;
     const bindings = (await readSliceBindings()).filter((entry) => entry.entity.ruleset === ruleset && entry.entity.parentKey === cls.key);
-    expect(bindings.map((binding) => binding.entity.entityKey).sort()).toEqual(cls.subclasses.map((sub) => sub.key).sort());
+    const withoutRpgbotGuide = new Set(readDrakkenheimSource().subclasses.map((subclass) => subclass.enum));
+    expect(bindings.map((binding) => binding.entity.entityKey).sort()).toEqual(cls.subclasses.map((sub) => sub.key).filter((key) => !withoutRpgbotGuide.has(key)).sort());
     const keys = new Set((await readSliceEntityKeys()).map(entityIdentity));
     for (const binding of bindings) {
       expect(keys.has(entityIdentity(binding.entity))).toBe(true);

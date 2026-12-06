@@ -309,7 +309,8 @@ const SURFACE_FLOORS: Record<string, Floor> = {
   "src/lib/generated/rules-2014.json": { mentions: 71, linked: 56 },
   "src/lib/generated/rules-beyond-srd.json": { mentions: 88, linked: 85 },
   "src/lib/generated/traps-hazards.json": { mentions: 17, linked: 17 },
-  "src/lib/generated/creatures.json": { mentions: 2402, linked: 2221 },
+  // O54: +2 звʼязані згадки істот SCGtD і +1 хибна — дія «Кислотний дощ{{Acid Rain}}» Scion of Stronmaus тепер тезка заклинання SCGtD.
+  "src/lib/generated/creatures.json": { mentions: 2405, linked: 2223 },
   "src/lib/generated/creatures2024.json": { mentions: 891, linked: 792 },
 };
 

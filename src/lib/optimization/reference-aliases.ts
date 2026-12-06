@@ -3,7 +3,7 @@ import { findPlainEnglishName } from "@/lib/catalogs/reading-target";
 import { normalizeContentName, type HydrationTarget } from "./content-hydration";
 import type { AnalysisArticle, ContentReference, TranslationRevision } from "./types";
 import { collectBlockText } from "./block-text";
-import { collectMechanicalReferenceAliases } from "./mechanical-reference-aliases";
+import { collectMechanicalReferenceAliases, isMechanicalAliasName } from "./mechanical-reference-aliases";
 import { collectRareReferenceAliases } from "./rare-reference-aliases";
 
 const COMPONENT_PARENTS: Readonly<Record<string, readonly string[]>> = {
@@ -163,7 +163,8 @@ function collectSubclassAliases(reference: ContentReference, className: string |
   const shortName = reference.engName.replace(/^(?:Path of the |Path of |College of |Circle of the |Circle of |Way of the |Way of |Oath of the |Oath of |School of |The )/, "")
     .replace(/ (?:Conclave|Domain)$/, "");
   const names: string[] = [];
-  if (shortName !== reference.engName) names.push(shortName);
+  // RPGbot's «Arcane Hand» is Bigby's Hand, not Drakkenheim's Way of the Arcane Hand.
+  if (shortName !== reference.engName && !isMechanicalAliasName(shortName)) names.push(shortName);
   if (reference.engName === "School of Bladesinging") names.push("Bladesinger");
   if (reference.engName === "Hexblade") names.push("Hexblade Warlock");
   if (className) names.push(`${shortName} ${className}`, `${reference.engName} ${className}`);

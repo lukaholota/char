@@ -20,6 +20,8 @@ export const CHOICE_GROUPS = {
   CRIMSON_RITES: "Багряні обряди",
   MUTAGENS: "Мутагени",
   PROFANE_SOUL_PATRON: "Потойбічний покровитель",
+  ESOTERIC_THEORIES: "Езотеричні теорії",
+  MUTANT_STRAINS: "Мутантні штами",
 } as const;
 
 export type ChoicePoolScope = "class" | "subclass";
@@ -91,6 +93,10 @@ export const CHOICE_POOL_RULES: ChoicePoolRule[] = [
       [className, CHOICE_GROUPS.CRIMSON_RITES, { 2: 1, 7: 1, 14: 1 }],
       [className, CHOICE_GROUPS.FIGHTING_STYLE, { 2: 1 }],
     ]),
+    // O54: числа — з data/apothecary/apothecary.json, звіряє tests/content/apothecary-carrier.test.ts.
+    ...["APOTHECARY_2014", "APOTHECARY_2024"].map((className) => [
+      className, CHOICE_GROUPS.ESOTERIC_THEORIES, { 2: 2, 4: 1, 6: 1, 8: 1, 10: 1, 12: 1, 14: 1, 16: 1, 18: 1, 20: 1 },
+    ]),
   ].map(([className, groupName, picks]) => ({
     scope: "class" as const,
     className: className as string,
@@ -159,6 +165,7 @@ export const CHOICE_POOL_RULES: ChoicePoolRule[] = [
     ["DRACONIC_SORCERY", CHOICE_GROUPS.ELEMENTAL_AFFINITY, { 6: 1 }],
     ["ORDER_OF_THE_MUTANT", CHOICE_GROUPS.MUTAGENS, { 3: 4, 7: 1, 11: 1, 15: 1, 18: 1 }],
     ["ORDER_OF_THE_PROFANE_SOUL", CHOICE_GROUPS.PROFANE_SOUL_PATRON, { 3: 1 }],
+    ["APOTHECARY_PATHOGENIST", CHOICE_GROUPS.MUTANT_STRAINS, { 3: 2, 9: 1, 15: 1 }],
   ].map(([subclassName, groupName, picks]) => ({
     scope: "subclass" as const,
     subclassName: subclassName as string,

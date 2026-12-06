@@ -47,11 +47,11 @@ function countRatifiedSpellNames(): number {
 
 describe("KR7.3 / KR8.3 — 2024 Catalogs Content & Visuals", () => {
   describe("Spells 2024 catalog data", () => {
-    it("returns 391 spells for RULES_2024 and one per ratified name for RULES_2014", () => {
+    it("returns 456 spells for RULES_2024 (391 PHB + 54 SCGtD + 11 DoDk) and one per ratified name for RULES_2014", () => {
       const spells2024 = getAllSpells("RULES_2024");
       const spells2014 = getAllSpells("RULES_2014");
 
-      expect(spells2024.length).toBe(391);
+      expect(spells2024.length).toBe(456);
       expect(spells2014.length).toBe(countRatifiedSpellNames());
     });
 
@@ -62,8 +62,8 @@ describe("KR7.3 / KR8.3 — 2024 Catalogs Content & Visuals", () => {
         expect(spell.name).toBeTruthy();
         expect(spell.engName).toBeTruthy();
         expect(spell.ruleset).toBe("RULES_2024");
-        expect(spell.source).toBe("PHB_2024");
-        expect(spell.spellClasses.length).toBeGreaterThan(0);
+        expect(["PHB_2024", "SCGTD", "DODK"]).toContain(spell.source);
+        if (spell.source === "PHB_2024") expect(spell.spellClasses.length).toBeGreaterThan(0);
       }
     });
 

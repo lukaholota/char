@@ -6,7 +6,7 @@ import {
 } from "@/lib/refs/translation";
 import {useStepForm} from "@/hooks/useStepForm";
 import {backgroundSchema} from "@/lib/zod/schemas/persCreateSchema";
-import { useEffect, useMemo, useCallback } from "react";
+import { useEffect, useMemo, useCallback, useState } from "react";
 import { usePersFormStore } from "@/lib/stores/persFormStore";
 import { Input } from "@/components/ui/input";
 import { Search, X } from "lucide-react";
@@ -19,6 +19,8 @@ import { CreationCard } from "@/components/characterCreator/CreationCard";
 import { formatSkillProficiencies } from "@/lib/components/characterCreator/infoUtils";
 import { getBackgroundCreationVisual } from "@/components/characterCreator/creation-visuals";
 import { useNextStepHint } from "@/lib/components/wizard/next-step-hint";
+import { PrerequisiteConfirmationDialog } from "@/lib/components/ui/PrerequisiteConfirmationDialog";
+import { findBackgroundClassLock, type BackgroundClassLock } from "@/rules/background-class-prerequisite";
 
 const normalizeText = (value?: string) =>
   (value || "")
@@ -33,6 +35,7 @@ interface Props {
   backgrounds: BackgroundI[]
   feats: FeatPrisma[]
   formId: string
+  className?: string | null
   onNextDisabledChange?: (disabled: boolean) => void
 }
 
@@ -42,7 +45,7 @@ const PHB_BACKGROUNDS = new Set([
 ]);
 
 export const BackgroundsForm = (
-  {backgrounds, feats, formId, onNextDisabledChange}: Props
+  {backgrounds, feats, formId, className, onNextDisabledChange}: Props
 ) => {
   const { updateFormData, nextStep } = usePersFormStore();
   
@@ -54,6 +57,7 @@ export const BackgroundsForm = (
     nextStep();
   });
 
+  const [lockedBackgroundPending, setLockedBackgroundPending] = useState<{ background: BackgroundI; lock: BackgroundClassLock } | null>(null);
   const chosenBackgroundId = form.watch('backgroundId') || 0
   const backgroundSearch = form.watch('backgroundSearch') || ''
   const normalizedBackgroundSearch = useMemo(() => normalizeText(backgroundSearch), [backgroundSearch])
@@ -99,6 +103,7 @@ export const BackgroundsForm = (
 
   const renderBackgroundCard = (b: BackgroundI) => {
     const originFeat = findOriginFeat(feats, b.originFeatId);
+    const lock = findBackgroundClassLock(b.name, className);
 
     return (
       <CreationCard
@@ -111,9 +116,14 @@ export const BackgroundsForm = (
         visual={getBackgroundCreationVisual(b.name)}
         isSelected={b.backgroundId === chosenBackgroundId}
         is2024={b.ruleset === "RULES_2024"}
+        lockNote={lock?.note}
         infoModal={<BackgroundInfoModal background={b} originFeat={describeOriginFeat(originFeat)} />}
         onClick={(e) => {
           if ((e.target as HTMLElement | null)?.closest?.('[data-stop-card-click]')) return;
+          if (lock && b.backgroundId !== chosenBackgroundId) {
+            setLockedBackgroundPending({ background: b, lock });
+            return;
+          }
           form.setValue('backgroundId', b.backgroundId);
         }}
       />
@@ -188,6 +198,19 @@ export const BackgroundsForm = (
           </details>
         )}
       </div>
+
+      <PrerequisiteConfirmationDialog
+        open={lockedBackgroundPending !== null}
+        onOpenChange={(open) => {
+          if (!open) setLockedBackgroundPending(null);
+        }}
+        title="Ця передісторія не для вашого класу"
+        description="Книга обмежує цю передісторію певними класами. Якщо майстер дозволяє — можна обрати її попри це."
+        reason={lockedBackgroundPending?.lock.reason}
+        onConfirm={() => {
+          if (lockedBackgroundPending) form.setValue('backgroundId', lockedBackgroundPending.background.backgroundId);
+        }}
+      />
 
       <input
         type="hidden"

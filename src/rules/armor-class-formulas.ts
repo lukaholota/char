@@ -22,17 +22,21 @@ export type AlternativeArmorClassFormula =
 //
 // Драконяча живучість 2014 не входить сюди навмисно: там формула «13 + СПР», і її вже несе
 // `NATURAL_ARMOR_13_DEX`. У 2024 книга змінила її на «10 + СПР + ХАР», тобто це інший рядок.
-const FORMULA_BY_FEATURE_2024: Readonly<Record<string, AlternativeArmorClassFormula>> = {
+//
+// Покровитель Плоть (SCGtD, O56) дає чорнокнижникові формулу варвара «10 + СПР + ТІЛ» рисою підкласу,
+// тож і в 2014 вона приходить за назвою риси, а не класу.
+const FORMULA_BY_FEATURE: Readonly<Record<string, AlternativeArmorClassFormula>> = {
   "Monk: Unarmored Defense (2024)": "UNARMORED_DEFENSE_MONK",
   "Barbarian: Unarmored Defense (2024)": "UNARMORED_DEFENSE_BARBARIAN",
   "Draconic Sorcery: Draconic Resilience (2024)": "DRACONIC_RESILIENCE",
+  "Unarmored Defense (Flesh Patron)": "UNARMORED_DEFENSE_BARBARIAN",
 };
 
 export function findAlternativeArmorClassFormulas(
   grantedFeatureNames: readonly string[],
 ): AlternativeArmorClassFormula[] {
   const granted = new Set(grantedFeatureNames);
-  return Object.entries(FORMULA_BY_FEATURE_2024)
+  return Object.entries(FORMULA_BY_FEATURE)
     .filter(([engName]) => granted.has(engName))
     .map(([, formula]) => formula);
 }

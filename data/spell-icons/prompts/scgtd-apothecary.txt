@@ -1,0 +1,1515 @@
+# Промпти іконок заклинань SCGtD (O54) — 54 штук
+
+Формат і порядок роботи — як у INSTRUCTION.md: блок іде в генерацію дослівно, під зображенням — лише імʼя файлу.
+
+========================================================================
+## 1 / 54. Acid Burn → acid-burn.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a fan-shaped spray of droplets bursting from a small nozzle
+
+Square 1:1 image.
+
+========================================================================
+## 2 / 54. Acid Rain → acid-rain.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a low cloud dripping slanted drops that smoke where they land
+
+Square 1:1 image.
+
+========================================================================
+## 3 / 54. Acrid Orb → acrid-orb.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a gel ball in flight with a short dripping trail
+
+Square 1:1 image.
+
+========================================================================
+## 4 / 54. Bacterial Barrage → bacterial-barrage.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a cluster of rod-shaped microbes shooting forward like darts
+
+Square 1:1 image.
+
+========================================================================
+## 5 / 54. Banish to the Space Between Worlds → banish-to-the-space-between-worlds.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a figure falling into a jagged rip in the air
+
+Square 1:1 image.
+
+========================================================================
+## 6 / 54. Biohazard → biohazard.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a square puddle of sludge with fumes rising from it
+
+Square 1:1 image.
+
+========================================================================
+## 7 / 54. Blood Worm → blood-worm.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: rose pink only — the whole glyph is that one hue.
+
+SUBJECT: a coiled segmented worm inside a single drop of blood
+
+Square 1:1 image.
+
+========================================================================
+## 8 / 54. Breath of Nightshade → breath-of-nightshade.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a nightshade flower blown apart by a gust of breath
+
+Square 1:1 image.
+
+========================================================================
+## 9 / 54. Caustic Grip → caustic-grip.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a clenched fist dripping thick acid between the fingers
+
+Square 1:1 image.
+
+========================================================================
+## 10 / 54. Comet Shards → comet-shards.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: three small comets with long tails flying side by side
+
+Square 1:1 image.
+
+========================================================================
+## 11 / 54. Contaminated Hands → contaminated-hands.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: two huge open hands made of cracked crystal
+
+Square 1:1 image.
+
+========================================================================
+## 12 / 54. Contamination Immunity → contamination-immunity.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale blue-white only — the whole glyph is that one hue.
+
+SUBJECT: a heart shape sealed inside a closed ring
+
+Square 1:1 image.
+
+========================================================================
+## 13 / 54. Controlled Mutation → controlled-mutation.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: an arm sprouting a second smaller claw from the wrist
+
+Square 1:1 image.
+
+========================================================================
+## 14 / 54. Corpse Explosion → corpse-explosion.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a ribcage bursting outward into scattered fragments
+
+Square 1:1 image.
+
+========================================================================
+## 15 / 54. Corrosive Blast → corrosive-blast.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: two palms pushing out a wide wave of bubbling liquid
+
+Square 1:1 image.
+
+========================================================================
+## 16 / 54. Corrupted Cure → corrupted-cure.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a cracked healing cross leaking purple vapour
+
+Square 1:1 image.
+
+========================================================================
+## 17 / 54. Corrupting Spores → corrupting-spores.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: three small mushrooms puffing clouds of spores
+
+Square 1:1 image.
+
+========================================================================
+## 18 / 54. Delerium Meteor Swarm → delerium-meteor-swarm.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: four jagged crystal stars plunging down at an angle
+
+Square 1:1 image.
+
+========================================================================
+## 19 / 54. Envenom → envenom.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a fang with a single drop of venom at its tip
+
+Square 1:1 image.
+
+========================================================================
+## 20 / 54. Fetid Blade → fetid-blade.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a dagger blade with green liquid running down it
+
+Square 1:1 image.
+
+========================================================================
+## 21 / 54. Grasping Ghost → grasping-ghost.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale blue-white only — the whole glyph is that one hue.
+
+SUBJECT: several thin ghostly hands reaching up from below
+
+Square 1:1 image.
+
+========================================================================
+## 22 / 54. Grievous Wounds → grievous-wounds.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: rose pink only — the whole glyph is that one hue.
+
+SUBJECT: a tiny scratch splitting open into a deep gash
+
+Square 1:1 image.
+
+========================================================================
+## 23 / 54. Horrific Transformation → horrific-transformation.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a human silhouette whose back erupts into tentacles
+
+Square 1:1 image.
+
+========================================================================
+## 24 / 54. Infect → infect.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a single spiked virus sphere
+
+Square 1:1 image.
+
+========================================================================
+## 25 / 54. Invigorate → invigorate.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: warm gold only — the whole glyph is that one hue.
+
+SUBJECT: three small upward chevrons above a raised fist
+
+Square 1:1 image.
+
+========================================================================
+## 26 / 54. Last Rites → last-rites.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: warm gold only — the whole glyph is that one hue.
+
+SUBJECT: a narrow beam of light falling onto a closed coffin
+
+Square 1:1 image.
+
+========================================================================
+## 27 / 54. Mephitic Vapors → mephitic-vapors.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a round pool of slime with curling vapour lines
+
+Square 1:1 image.
+
+========================================================================
+## 28 / 54. Miasma → miasma.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a tall curtain of drifting toxic fog
+
+Square 1:1 image.
+
+========================================================================
+## 29 / 54. Nerve Gas → nerve-gas.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a branching nerve wrapped in a ball of fog
+
+Square 1:1 image.
+
+========================================================================
+## 30 / 54. Neutralizing Field → neutralizing-field.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale cyan only — the whole glyph is that one hue.
+
+SUBJECT: a dome with a crossed-out crystal shard inside
+
+Square 1:1 image.
+
+========================================================================
+## 31 / 54. Octarine Sword → octarine-sword.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a floating flat sword made of faceted crystal
+
+Square 1:1 image.
+
+========================================================================
+## 32 / 54. Ocular Necrosis → ocular-necrosis.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: an eye shedding dark tears
+
+Square 1:1 image.
+
+========================================================================
+## 33 / 54. Pandemic → pandemic.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a chain of linked figures each marked with a spot
+
+Square 1:1 image.
+
+========================================================================
+## 34 / 54. Pestilence → pestilence.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a fly with a skull pattern on its back
+
+Square 1:1 image.
+
+========================================================================
+## 35 / 54. Plague Wind → plague-wind.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a swirling gust carrying tiny skulls
+
+Square 1:1 image.
+
+========================================================================
+## 36 / 54. Poison Needle → poison-needle.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a thin dart with a drop hanging from its point
+
+Square 1:1 image.
+
+========================================================================
+## 37 / 54. Poison Wave → poison-wave.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a ring of fumes rolling outward from a centre point
+
+Square 1:1 image.
+
+========================================================================
+## 38 / 54. Purge Contamination → purge-contamination.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale cyan only — the whole glyph is that one hue.
+
+SUBJECT: a flask pouring water onto a cracked crystal shard
+
+Square 1:1 image.
+
+========================================================================
+## 39 / 54. Septic Shock → septic-shock.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: an open wound with bubbles rising from it
+
+Square 1:1 image.
+
+========================================================================
+## 40 / 54. Siphon Time → siphon-time.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: amber only — the whole glyph is that one hue.
+
+SUBJECT: an hourglass whose sand is pulled sideways into a hand
+
+Square 1:1 image.
+
+========================================================================
+## 41 / 54. Storm of Contamination → storm-of-contamination.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a forked lightning bolt jumping between three points
+
+Square 1:1 image.
+
+========================================================================
+## 42 / 54. Stream of Consumption → stream-of-consumption.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a long tongue stretching out like a rope
+
+Square 1:1 image.
+
+========================================================================
+## 43 / 54. Summon Delerium Elemental → summon-delerium-elemental.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a hulking figure built from jagged crystal shards
+
+Square 1:1 image.
+
+========================================================================
+## 44 / 54. Summon the Thing with the Writhing Tail → summon-the-thing-with-the-writhing-tail.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a long whip-like tail coiling out of a dark opening
+
+Square 1:1 image.
+
+========================================================================
+## 45 / 54. Touch of Death → touch-of-death.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a single fingertip touching a skull
+
+Square 1:1 image.
+
+========================================================================
+## 46 / 54. Toxic Barrage → toxic-barrage.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: four parallel rays shooting from one point
+
+Square 1:1 image.
+
+========================================================================
+## 47 / 54. Toxic Shield → toxic-shield.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a shield with dripping spikes along its rim
+
+Square 1:1 image.
+
+========================================================================
+## 48 / 54. Tranquilizing Toxin → tranquilizing-toxin.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a syringe beside a drooping closed eyelid
+
+Square 1:1 image.
+
+========================================================================
+## 49 / 54. Unbind Gravity → unbind-gravity.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: three rocks floating upward off the ground
+
+Square 1:1 image.
+
+========================================================================
+## 50 / 54. Vanish to the Space Between Worlds → vanish-to-the-space-between-worlds.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a fading footprint beside a small rift
+
+Square 1:1 image.
+
+========================================================================
+## 51 / 54. Venomous Aura → venomous-aura.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a figure outline surrounded by a dotted poisonous halo
+
+Square 1:1 image.
+
+========================================================================
+## 52 / 54. Vile Necrosis → vile-necrosis.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: teal only — the whole glyph is that one hue.
+
+SUBJECT: a pointing finger firing a thin beam
+
+Square 1:1 image.
+
+========================================================================
+## 53 / 54. Vitriol Ichor → vitriol-ichor.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: sickly green only — the whole glyph is that one hue.
+
+SUBJECT: a breastplate with holes eaten through it
+
+Square 1:1 image.
+
+========================================================================
+## 54 / 54. Weave the Elder Sign → weave-the-elder-sign.png
+========================================================================
+
+A single flat glyph for a fantasy spell icon, drawn on a PLAIN BLACK BACKGROUND.
+
+STYLE: hand-painted 2D line art, flat and frontal. One continuous line drawing, uniform stroke
+width, rounded stroke ends. Drawn freehand — the lines are slightly uneven and imperfect, never
+ruler-straight and never geometrically exact. The line glows: a near-white core along the middle
+of the stroke, the chosen hue along its outer edge, and a soft coloured bloom spreading outward
+about two stroke-widths into the black. No fill inside shapes, no gradients across the subject,
+no perspective, no depth, no texture, no stone, no tile, no frame, no scenery, no character art,
+not a photograph, not a 3D render.
+
+BACKGROUND: pure black, completely empty. Nothing but the glyph and its glow.
+
+STROKE: THICK — about one sixteenth of the image width. It must survive being reduced to 64x64
+pixels: few bold shapes, no fine detail, no thin parallel lines spaced closer than the stroke
+width, no lettering, no numerals, no signature, no watermark.
+
+COMPOSITION: at most two elements, centred, together occupying about 80% of the square.
+
+COLOUR: pale violet only — the whole glyph is that one hue.
+
+SUBJECT: a branching star-shaped sigil with an eye at its centre
+
+Square 1:1 image.

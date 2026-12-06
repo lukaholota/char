@@ -5,6 +5,11 @@
 import { PrismaClient, Source } from "@prisma/client";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { classTranslations } from "../../src/lib/refs/translation";
+
+const BOOK_SOURCES: Partial<Record<string, Source>> = { SCGTD: Source.SCGTD, DODK: Source.DODK };
+/// Рядки з назвою підкласу (розширені списки) належать сідам підкласів, тож тут їх не чіпаємо.
+const BASE_CLASS_NAMES_UK = [...new Set(Object.values(classTranslations))];
 
 type SpellJson2024 = {
   engName: string;
@@ -53,7 +58,7 @@ export const seedSpells2024 = async (prisma: PrismaClient) => {
           hasConcentration: sp.hasConcentration,
           description: sp.description,
           ruleset: "RULES_2024" as const,
-          source: Source.PHB_2024,
+          source: BOOK_SOURCES[sp.source] ?? Source.PHB_2024,
         };
 
         try {
@@ -70,7 +75,7 @@ export const seedSpells2024 = async (prisma: PrismaClient) => {
 
           if (sp.classes && sp.classes.length > 0) {
             await (prisma.spellClasses as any).deleteMany({
-              where: { spellId: savedSpell.spellId },
+              where: { spellId: savedSpell.spellId, className: { in: BASE_CLASS_NAMES_UK } },
             });
 
             await (prisma.spellClasses as any).createMany({

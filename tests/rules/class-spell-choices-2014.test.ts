@@ -91,6 +91,15 @@ describe("заклинання на підвищенні рівня 2014 — п�
       catchUp: { cantrips: 2, prepared: 6, spellbook: 0 },
     });
   });
+
+  it("Шлях містичної руки (SCGtD) — третинний заклинач чарівника: на 3-му рівні ченця два замовляння й три заклинання 1-го рівня", () => {
+    expect(allowanceAt("MONK_2014", 3, NONE, "WAY_OF_THE_ARCANE_HAND")).toEqual({
+      quota: { cantrips: 2, prepared: 3, spellbook: 0, maxSpellLevel: 1 },
+      catchUp: NONE,
+    });
+    expect(findSpellLists2014({ className: "MONK_2014", subclassName: "WAY_OF_THE_ARCANE_HAND" })).toEqual({ base: "Чарівник", expanded: null });
+    expect(allowanceAt("MONK_2014", 3, NONE, "WAY_OF_SHADOW")).toBeNull();
+  });
 });
 
 describe("заклинання в конструкторі 2014 — уся таблиця 1-го рівня обовʼязкова", () => {
@@ -126,6 +135,14 @@ describe("списки 2014 — клас, чарівник для третинн
     expect(findSpellLists2014({ className: "WIZARD_2014", subclassName: "SCHOOL_OF_GRAVITURGY" })).toEqual({ base: "Чарівник", expanded: "Школа гравітургії" });
     expect(findSpellLists2014({ className: "WIZARD_2014", subclassName: "SCHOOL_OF_EVOCATION" })).toEqual({ base: "Чарівник", expanded: null });
     expect(describeSpellListNote2014(chronurgist, findSpellLists2014(chronurgist))).toBe("зі свого списку й заклинань дунамантії («Школа хронургії»)");
+  });
+
+  it("Порушник (SCGtD) додає до списку чарівника свої заражені заклинання", () => {
+    const malfeasant = { className: "WIZARD_2014", subclassName: "MALFEASANT" };
+    const lists = findSpellLists2014(malfeasant);
+
+    expect(lists).toEqual({ base: "Чарівник", expanded: "Порушник" });
+    expect(describeSpellListNote2014(malfeasant, lists)).toBe("зі свого списку й заражених заклинань (Порушник)");
   });
 
   it("Божественна душа бере замовляння й заклинання ще й зі списку клірика; інші походження й чародій 2024 — лише свій", () => {

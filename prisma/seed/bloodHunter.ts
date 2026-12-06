@@ -151,7 +151,7 @@ export type ChoiceGroupRow = { groupName: string; levelsGranted: number[]; optio
 export type SubclassRow = {
   name: string;
   description: string;
-  spellcastingType: "NONE" | "PACT";
+  spellcastingType: "NONE" | "PACT" | "FULL" | "HALF" | "THIRD";
   primaryCastingStat: string | null;
   grantsSpells: boolean;
   features: FeatureRow[];
@@ -366,7 +366,7 @@ function buildSubclassRow(subclass: SourceSubclass, uk: BloodHunterTranslation["
   };
 }
 
-type Client = PrismaClient | Prisma.TransactionClient;
+export type Client = PrismaClient | Prisma.TransactionClient;
 
 export type BloodHunterSeedReport = { ruleset: BloodHunterRuleset; created: string[]; updated: string[] };
 
@@ -418,7 +418,7 @@ async function writePlan(tx: Client, plan: BloodHunterPlan): Promise<BloodHunter
   return report;
 }
 
-async function upsertStartingEquipment(tx: Client, classId: number, row: StartingEquipmentRow & { seedIndex: number }, ruleset: BloodHunterRuleset) {
+export async function upsertStartingEquipment(tx: Client, classId: number, row: StartingEquipmentRow & { seedIndex: number }, ruleset: BloodHunterRuleset) {
   const byName = { ruleset } as const;
   const [weapon, armor, pack] = await Promise.all([
     row.weapon ? tx.weapon.findUnique({ where: { name_ruleset: { name: row.weapon as never, ...byName } }, select: { weaponId: true } }) : null,
@@ -447,7 +447,7 @@ async function upsertStartingEquipment(tx: Client, classId: number, row: Startin
   await tx.classStartingEquipmentOption.upsert({ where: { seedIndex: row.seedIndex }, update: data, create: { ...data, seedIndex: row.seedIndex } });
 }
 
-async function upsertChoiceReplacement(tx: Client, classId: number, replacement: ChoiceReplacementRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport) {
+export async function upsertChoiceReplacement(tx: Client, classId: number, replacement: ChoiceReplacementRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport) {
   const existing = await tx.classOptionalFeature.findUnique({ where: { seedIndex: replacement.seedIndex }, select: { optionalFeatureId: true } });
   const options = await tx.choiceOption.findMany({
     where: { optionNameEng: { in: replacement.appearsOnlyIfOptionNamesEng } },
@@ -469,7 +469,7 @@ async function upsertChoiceReplacement(tx: Client, classId: number, replacement:
   (existing ? report.updated : report.created).push(`заміна ${replacement.title}`);
 }
 
-async function upsertClass(tx: Client, plan: BloodHunterPlan, report: BloodHunterSeedReport): Promise<number> {
+export async function upsertClass(tx: Client, plan: Pick<BloodHunterPlan, "classRow" | "ruleset">, report: BloodHunterSeedReport): Promise<number> {
   const where = { name_ruleset: { name: plan.classRow.name as never, ruleset: plan.ruleset } };
   const existing = await tx.class.findUnique({ where, select: { classId: true } });
   const data = plan.classRow as unknown as Prisma.ClassUncheckedCreateInput;
@@ -478,7 +478,7 @@ async function upsertClass(tx: Client, plan: BloodHunterPlan, report: BloodHunte
   return row.classId;
 }
 
-async function upsertFeature(tx: Client, feature: FeatureRow, report: BloodHunterSeedReport): Promise<number> {
+export async function upsertFeature(tx: Client, feature: FeatureRow, report: BloodHunterSeedReport): Promise<number> {
   const existing = await tx.feature.findUnique({ where: { engName: feature.engName }, select: { featureId: true } });
   const data = {
     ...feature.data,
@@ -489,7 +489,7 @@ async function upsertFeature(tx: Client, feature: FeatureRow, report: BloodHunte
   return row.featureId;
 }
 
-async function linkClassFeatures(tx: Client, classId: number, plan: BloodHunterPlan, report: BloodHunterSeedReport) {
+export async function linkClassFeatures(tx: Client, classId: number, plan: Pick<BloodHunterPlan, "features" | "ruleset">, report: BloodHunterSeedReport) {
   for (const feature of plan.features) {
     const featureId = await upsertFeature(tx, feature, report);
     const link = { levelGranted: feature.level, displayOrder: feature.displayOrder, grantsSpellSlots: feature.grantsSpellSlots, ruleset: plan.ruleset };
@@ -501,7 +501,7 @@ async function linkClassFeatures(tx: Client, classId: number, plan: BloodHunterP
   }
 }
 
-async function linkSharedFeatures(tx: Client, classId: number, plan: BloodHunterPlan) {
+export async function linkSharedFeatures(tx: Client, classId: number, plan: Pick<BloodHunterPlan, "sharedFeatureLinks" | "ruleset">) {
   for (const shared of plan.sharedFeatureLinks) {
     const feature = await tx.feature.findUnique({ where: { engName: shared.engName }, select: { featureId: true } });
     if (!feature) throw new Error(`Спільної риси «${shared.engName}» немає в базі`);
@@ -516,7 +516,7 @@ async function linkSharedFeatures(tx: Client, classId: number, plan: BloodHunter
 
 type ChoiceOwner = { classId: number } | { subclassId: number };
 
-async function linkChoiceGroup(tx: Client, owner: ChoiceOwner, group: ChoiceGroupRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport) {
+export async function linkChoiceGroup(tx: Client, owner: ChoiceOwner, group: ChoiceGroupRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport) {
   for (const option of group.options) {
     const featureId = await upsertFeature(tx, option.feature, report);
     const data = {
@@ -538,7 +538,7 @@ async function linkChoiceGroup(tx: Client, owner: ChoiceOwner, group: ChoiceGrou
 }
 
 /// Покровитель Ордену нечестивої душі дає Явлену й Незапечатану таємницю — рівень кожної рахує правило ордену.
-async function linkFeatureSpells(tx: Client, featureId: number, spellsEng: string[], ruleset: BloodHunterRuleset) {
+export async function linkFeatureSpells(tx: Client, featureId: number, spellsEng: string[], ruleset: BloodHunterRuleset) {
   const spells = await tx.spell.findMany({
     where: { ruleset, OR: spellsEng.map((engName) => ({ engName: { equals: engName, mode: "insensitive" as const } })) },
     select: { spellId: true, engName: true },
@@ -583,7 +583,7 @@ async function linkFightingStyles(tx: Client, classId: number, plan: BloodHunter
   for (const option of options) await linkOptionToOwner(tx, { classId }, option.choiceOptionId, [2], plan.ruleset);
 }
 
-async function writeSubclass(tx: Client, classId: number, subclass: SubclassRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport) {
+export async function writeSubclass(tx: Client, classId: number, subclass: SubclassRow, ruleset: BloodHunterRuleset, report: BloodHunterSeedReport): Promise<number> {
   const where = { classId_name: { classId, name: subclass.name as never } };
   const existing = await tx.subclass.findUnique({ where, select: { subclassId: true } });
   const data = {
@@ -611,4 +611,5 @@ async function writeSubclass(tx: Client, classId: number, subclass: SubclassRow,
   }
 
   for (const group of subclass.choiceGroups) await linkChoiceGroup(tx, { subclassId: row.subclassId }, group, ruleset, report);
+  return row.subclassId;
 }

@@ -12,6 +12,8 @@
  * or a cantrip … don't count against the number of bard spells you know». Divine Magic: спорідненість
  * дає одне з пʼяти заклинань — опції спорідненості в базі немає, тож гравець обирає саме заклинання.
  * Arcane Archer Lore: «either the prestidigitation or the druidcraft cantrip».
+ * Chemical Compound (Аптекар-хімік, SCGtD): «one additional evocation cantrip of your choice from the
+ * wizard spell list». Spiritual Study (Аптекар-екзорцист): «a cantrip of your choice from the cleric spell list».
  */
 
 import { classTranslations } from "@/lib/refs/translation";
@@ -100,6 +102,20 @@ const SUBCLASS_FEATURE_SPELL_CHOICES_2014: readonly SubclassFeatureSpellChoice20
     sourceName: "Arcane Archer: Arcane Archer Lore (2014)",
     label: "Знання містичного лучника",
     picks: [{ count: 1, spellLevel: 0, schools: null, spellList: [ARCANE_ARCHER_LORE_LIST.name], extraList: ARCANE_ARCHER_LORE_LIST }],
+  },
+  {
+    subclassName: "APOTHECARY_CHEMIST",
+    classLevel: 1,
+    sourceName: "Chemist: Chemical Compound (2014)",
+    label: "Хімічна сполука",
+    picks: [{ count: 1, spellLevel: 0, schools: ["EVOCATION"], spellList: classTranslations.WIZARD_2014 }],
+  },
+  {
+    subclassName: "APOTHECARY_EXORCIST",
+    classLevel: 1,
+    sourceName: "Exorcist: Spiritual Study (2014)",
+    label: "Духовні студії",
+    picks: [{ count: 1, spellLevel: 0, schools: null, spellList: classTranslations.CLERIC_2014 }],
   },
 ];
 

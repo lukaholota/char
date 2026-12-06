@@ -42,7 +42,8 @@
       ],
       "camera": "Medium close-up at table height, 50mm, a lantern-lit night scene, the interior of a quiet infirmary tent softly blurred behind.",
       "subject": "A masked healer seen from the side and slightly behind, face hidden by a plain featureless white ceramic half-mask, bending over a low table. Both hands are cupped around a small clay bowl of steaming herbal remedy; a soft healing glow rises from it in drifting motes of light that gather around the fingers. On the table beside the bowl: a lantern, bundles of dried herbs, small stoppered vials, rolled clean bandages and a mortar with a pestle. Behind, rows of empty cots with folded blankets in a calm, softly lit infirmary. A calm, peaceful scene.",
-      "accent": "warm healing green with a soft lantern gold"
+      "accent": "warm healing green with a soft lantern gold",
+      "done": true
     },
     {
       "file": "monk-long-death",
@@ -113,6 +114,24 @@
       "subject": "A fist wrapped in linen hand wraps that glow with abstract geometric patterns — no legible writing — punches through a pane of floating arcane light shaped like a spell circle, which shatters into hexagonal shards. Behind it the open palm of the other hand holds a small hovering orb. Only the hands and forearms are visible, cropped at the elbows. The background is a dim training hall full of slowly floating books, out of focus.",
       "accent": "arcane magenta-violet",
       "done": true
+    },
+    {
+      "file": "monk-serpent",
+      "subclassKeys": [
+        "WAY_OF_THE_SERPENT"
+      ],
+      "camera": "Strongly canted (dutch-angle) mid-height frame, 24mm, frozen at a high shutter speed.",
+      "subject": "In a rain-soaked ruined courtyard around a dry stone fountain, a long spear is caught mid-spin; its motion-blurred arc of light coils into the shape of a giant striking serpent made of rain and light, the spearhead lunging forward at its head. The monk wielding it is only a dark silhouette from behind, cropped at the waist, bare feet sliding through a puddle that splashes up in frozen droplets. Broken columns and hanging ivy surround the courtyard.",
+      "accent": "jade green light on wet slate and rain"
+    },
+    {
+      "file": "monk-arcane-hand",
+      "subclassKeys": [
+        "WAY_OF_THE_ARCANE_HAND"
+      ],
+      "camera": "Extreme close-up at shoulder height, 85mm, very shallow depth of field, the palm in crisp focus.",
+      "subject": "A cloth-wrapped forearm and open palm, cropped at the elbow, stop a crackling bolt of arcane energy dead in the air a hand's width from the skin; the bolt splinters into sparks against the palm. Flowing ribbons of blue arcane weave, made of plain lines and circles with no symbols, wind around the forearm like silk. Behind, blurred, a vast academy library with tall shelves, floating books and drifting motes of light.",
+      "accent": "arcane sapphire blue with silver sparks"
     }
   ]
 }

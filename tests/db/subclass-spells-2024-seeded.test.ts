@@ -18,6 +18,7 @@ import { disconnectDatabase } from "../user-data";
 import { SUBCLASSES_JSON } from "../../scripts/2024/parse-subclass-feature-uses";
 import { toSubclassEnum } from "../../prisma/seed/subclassSeed2024";
 import { isLegacySubclass2024 } from "@/rules/legacy-subclasses-2024";
+import { CARRIER_SUBCLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 /// Назва звіряється в нижньому регістрі: у базі стоїть «Protection From Energy», у книзі —
 /// «Protection from Energy», і це розходження друкарні каталогу, а не цього переліку.
@@ -40,7 +41,7 @@ function listExpectedRows(): string[] {
 
 async function listSeededRows(): Promise<string[]> {
   const rows = await prisma.subclassSpell.findMany({
-    where: { ruleset: "RULES_2024" },
+    where: { ruleset: "RULES_2024", subclass: { name: { notIn: [...CARRIER_SUBCLASS_NAMES] } } },
     select: { classLevel: true, spell: { select: { engName: true } }, subclass: { select: { name: true, class: { select: { name: true } } } } },
   });
 

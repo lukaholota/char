@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import spells from "@/lib/generated/spells.json";
+import spells from "../../data/2014/spells.json";
 import { findCantripTier, findSpellDice, listSpellDice, planSpellRolls, type SpellDice } from "@/rules/spell-dice";
 
-const spells2014 = (spells as Array<{ engName: string; level: number; description: string; ruleset?: string }>).filter((spell) => (spell.ruleset ?? "RULES_2014") === "RULES_2014");
+const spells2014 = spells as Array<{ engName: string; level: number; description: string }>;
 
 function plan(engName: string, slotLevel: number, characterLevel = 5, spellcastingModifier = 3) {
   const spell = spells2014.find((candidate) => candidate.engName === engName)!;
@@ -81,10 +81,11 @@ const SAVE_STEMS = { STR: "Сил", DEX: "Спритн", CON: "Статур", IN
 const WITHOUT_ROLLS = [
   "Bless", "Gift of Alacrity", "Enlarge/Reduce", "Alter Self", "Enhance Ability", "Kinetic Jaunt", "Web", "Meld Into Stone",
   "Summon Greater Demon", "Animate Objects", "Infernal Calling", "Control Weather", "Wish",
+  "Controlled Mutation", "Contaminated Power",
 ];
 
 /// Вищий слот додає цілі, а не кубики.
-const UPCAST_WITHOUT_DICE = ["Cordon of Arrows", "Tasha's Mind Whip", "Elemental Bane", "Bones of the Earth", "Chain Lightning", "Crown of Stars"];
+const UPCAST_WITHOUT_DICE = ["Cordon of Arrows", "Tasha's Mind Whip", "Elemental Bane", "Bones of the Earth", "Chain Lightning", "Crown of Stars", "Envenom", "Grasping Ghost", "Last Rites", "Ray of Contamination", "Warp Bolt"];
 
 describe("таблиця кубиків збігається з описами заклинань", () => {
   it("кожне заклинання таблиці є в каталозі 2014, а його кубики, ряткидок і атака — в описі", () => {

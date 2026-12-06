@@ -148,6 +148,7 @@ async function buildCreationForm(fixture: Multiclass2024BuildInput): Promise<Per
   ]);
   const originFeat = await findFeat2024(input.originFeat);
   const speciesFeat = await findSpeciesFeat2024(input.speciesChoices);
+  const startingSubclass = input.startingSubclass ? await findSubclass2024(startingClass.classId, input.startingSubclass) : null;
 
   const form = minimalForm({
     name: fixture.title,
@@ -161,6 +162,9 @@ async function buildCreationForm(fixture: Multiclass2024BuildInput): Promise<Per
     backgroundFeatChoiceSelections: await buildFeatChoiceSelections(originFeat.featId, input.originFeatChoices),
     speciesFeatChoiceSelections: speciesFeat ? await buildFeatChoiceSelections(speciesFeat.featId, input.speciesFeatChoices) : {},
     classChoiceSelections: await buildClassChoiceSelections(startingClass.classId, 1, input.classChoices),
+    ...(startingSubclass
+      ? { subclassId: startingSubclass.subclassId, subclassChoiceSelections: await buildSubclassChoiceSelections(startingSubclass.subclassId, 1, input.startingSubclassChoices) }
+      : {}),
     raceChoiceSelections: await buildRaceChoiceSelections(race.raceId, input.speciesChoices),
     backgroundAsiChoice: input.backgroundAsi as PersFormData["backgroundAsiChoice"],
     languagesSchema: { languages: [...ORIGIN_LANGUAGE_PICKS] },

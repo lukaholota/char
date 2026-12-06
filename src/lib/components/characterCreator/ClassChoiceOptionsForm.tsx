@@ -11,6 +11,7 @@ import { ChoiceOptionFeaturesDialog, type ChoiceOptionInfo } from "@/lib/compone
 import { ClassChoiceOptionGroups } from "@/lib/components/characterCreator/ClassChoiceOptionGroups";
 import { RpgbotRecommendationToggle } from "@/components/spells/RpgbotRecommendationToggle";
 import { useChoiceOptionRatings } from "@/hooks/useChoiceOptionRatings";
+import { isToolChoiceAlreadyOwned } from "@/rules/subclass-granted-tools";
 
 interface Props {
   selectedClass?: ClassI | null;
@@ -21,6 +22,7 @@ interface Props {
   groupPickCounts?: Record<string, number>;
   initialPact?: string;
   initialLevel?: number;
+  ownedTools?: readonly string[];
 }
 
 import { PrerequisiteConfirmationDialog } from "@/lib/components/ui/PrerequisiteConfirmationDialog";
@@ -33,7 +35,9 @@ const RATING_TOGGLE_DESCRIPTION = "Оцінка варіантів за клас
 const displayName = (cls?: ClassI | null) =>
   cls ? classTranslations[cls.name] || classTranslationsEng[cls.name] || cls.name : "Клас";
 
-const ClassChoiceOptionsForm = ({ selectedClass, availableOptions, formId, onNextDisabledChange, pickCount = 1, groupPickCounts, initialPact, initialLevel }: Props) => {
+const NO_OWNED_TOOLS: readonly string[] = [];
+
+const ClassChoiceOptionsForm = ({ selectedClass, availableOptions, formId, onNextDisabledChange, pickCount = 1, groupPickCounts, initialPact, initialLevel, ownedTools = NO_OWNED_TOOLS }: Props) => {
   const { updateFormData, nextStep, formData } = usePersFormStore();
 
   const [info, setInfo] = useState<ChoiceOptionInfo | null>(null);
@@ -51,10 +55,23 @@ const ClassChoiceOptionsForm = ({ selectedClass, availableOptions, formId, onNex
   const selections = useMemo(() => watchedSelections || {}, [watchedSelections]);
   const prevDisabledRef = useRef<boolean | undefined>(undefined);
 
-  const optionsToUse = useMemo(() => {
-      if (availableOptions) return availableOptions;
-      return (selectedClass?.classChoiceOptions || []).filter((opt) => (opt.levelsGranted || []).includes(1));
-  }, [selectedClass, availableOptions]);
+  const levelOptions = useMemo(
+    () => availableOptions ?? (selectedClass?.classChoiceOptions || []).filter((opt) => (opt.levelsGranted || []).includes(1)),
+    [selectedClass, availableOptions]
+  );
+  const optionsToUse = useMemo(
+    () => levelOptions.filter((opt) => !isToolChoiceAlreadyOwned(opt.choiceOption, ownedTools)),
+    [levelOptions, ownedTools]
+  );
+
+  useEffect(() => {
+    const ownedIds = new Set(levelOptions.filter((opt) => isToolChoiceAlreadyOwned(opt.choiceOption, ownedTools)).map((opt) => opt.choiceOptionId));
+    const staleGroups = Object.keys(selections).filter((groupName) => [selections[groupName]].flat().some((id) => ownedIds.has(id as number)));
+    if (staleGroups.length === 0) return;
+    const next = { ...selections };
+    staleGroups.forEach((groupName) => delete next[groupName]);
+    form.setValue("classChoiceSelections", next, { shouldDirty: true });
+  }, [levelOptions, ownedTools, selections, form]);
 
   const groupedOptions = useMemo(() => {
     const groups: Record<string, typeof optionsToUse> = {};

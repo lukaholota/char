@@ -9,7 +9,7 @@ const findRace = (name: string) => content.races.find((entry) => entry.name === 
 describe("ready preset identity choices", () => {
   it("recognizes the classes that choose their subclass at level one", () => {
     const first = content.classes.filter((entry) => hasFirstLevelSubclass(entry)).map((entry) => entry.name).sort();
-    expect(first).toEqual(["CLERIC_2014", "SORCERER_2014", "WARLOCK_2014"]);
+    expect(first).toEqual(["APOTHECARY_2014", "CLERIC_2014", "SORCERER_2014", "WARLOCK_2014"]);
   });
   it("lists only options granted at level one, so later invocations, pacts and styles never block a preset", () => {
     expect(listFirstLevelClassOptions(findClass("WARLOCK_2014"))).toEqual([]);

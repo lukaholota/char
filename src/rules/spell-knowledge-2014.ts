@@ -61,6 +61,12 @@ export const SPELL_KNOWLEDGE_2014: Readonly<Record<string, SpellKnowledgeTable20
     known: null,
     maxSpellLevel: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5],
   },
+  // O54, SCGtD: Аптекар готує зі списку (рівень + Інт); стеля — стовпець «рівень слотів», як у чорнокнижника.
+  APOTHECARY_2014: {
+    cantrips: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    known: null,
+    maxSpellLevel: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+  },
 };
 
 export const THIRD_CASTER_KNOWLEDGE_2014: SpellKnowledgeTable2014 = {
@@ -83,6 +89,7 @@ const SUBCLASS_CASTERS_2014: Readonly<Record<string, SubclassCaster2014>> = {
   ELDRITCH_KNIGHT: { className: "FIGHTER_2014", table: THIRD_CASTER_KNOWLEDGE_2014, spellListClass: "WIZARD_2014" },
   ARCANE_TRICKSTER: { className: "ROGUE_2014", table: THIRD_CASTER_KNOWLEDGE_2014, spellListClass: "WIZARD_2014" },
   ORDER_OF_THE_PROFANE_SOUL: { className: "BLOOD_HUNTER_2014", table: PROFANE_SOUL_KNOWLEDGE, spellListClass: "WARLOCK_2014" },
+  WAY_OF_THE_ARCANE_HAND: { className: "MONK_2014", table: THIRD_CASTER_KNOWLEDGE_2014, spellListClass: "WIZARD_2014" },
 };
 
 export type SpellKnowledge2014 = { cantrips: number; known: number | null; maxSpellLevel: number };

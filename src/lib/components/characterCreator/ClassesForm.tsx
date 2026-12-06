@@ -1,6 +1,7 @@
 "use client";
 
 import { classTranslations, classTranslationsEng } from "@/lib/refs/translation";
+import { findClassSupplement } from "@/lib/refs/class-supplements";
 import { useStepForm } from "@/hooks/useStepForm";
 import { classSchema } from "@/lib/zod/schemas/persCreateSchema";
 import { ClassI } from "@/lib/types/model-types";
@@ -115,6 +116,7 @@ export const ClassesForm = (
             testId={`class-${c.name}`}
             title={classTranslations[c.name] ?? c.name}
             englishTitle={classTranslationsEng[c.name]}
+            supplementName={findClassSupplement(c.name)}
             visual={getClassVisual(c.name)}
             isSelected={c.classId === chosenClassId}
             is2024={c.ruleset === "RULES_2024"}

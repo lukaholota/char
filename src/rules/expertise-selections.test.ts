@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countExpertiseSelections, findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions } from "./expertise-selections";
+import { countExpertiseSelections, findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions, listFixedExpertiseSkills } from "./expertise-selections";
 
 describe("expertise selections", () => {
   const bardGrant = { chooseFromCurrentProficiencies: true, count: 2 };
@@ -49,6 +49,16 @@ describe("expertise selections", () => {
 
   it("uses one as the default count for a selectable grant", () => {
     expect(countExpertiseSelections([{ chooseFromCurrentProficiencies: true }, { options: ["ARCANA"] }])).toBe(2);
+  });
+
+  it("a fixed grant is given outright, not chosen (Bedside Manner)", () => {
+    const bedsideManner = { count: 2, options: ["INSIGHT", "PERSUASION"], fixed: true };
+    const scholar = { count: 1, options: ["ARCANA", "HISTORY"] };
+
+    expect(listFixedExpertiseSkills([bedsideManner, scholar, bardGrant, { count: 2, options: ["ARCANA", "HISTORY"] }])).toEqual(["INSIGHT", "PERSUASION"]);
+    expect(countExpertiseSelections([bedsideManner, scholar])).toBe(1);
+    expect(findExpertiseSelectionProblem({ grants: [bedsideManner], selected: [], proficientSkills: [] })).toBeNull();
+    expect(findExpertiseSelectionProblem({ grants: [bedsideManner, scholar], selected: ["ARCANA"], proficientSkills: ["ARCANA"] })).toBeNull();
   });
 
   it("Blessings of Knowledge is chosen through subclass options when the subclass offers them at level 1", () => {

@@ -1,12 +1,12 @@
-import patronSpellLists from "../../../data/2014/warlock-expanded-spell-lists.json";
 import dictionary from "../../../src/lib/refs/dictionary.json";
 import { subclassTranslations, subclassTranslationsEng } from "../../../src/lib/refs/translation";
 import { buildSpellSlug } from "../../../src/lib/spell-link";
+import { findExpandedSpellList2014, type ExpandedSpell2014 } from "../../../src/rules/legacy-patron-spells-2024";
 import { findSpellEngName2024, type LegacySubclass2024 } from "../../../src/rules/legacy-subclasses-2024";
 
 export type LegacyExpandedSpellsFeature = { engName: string; name: string; shortDescription: string; description: string };
 
-type PatronSpell = { engName: string; level: number; genieKind: string | null };
+type PatronSpell = ExpandedSpell2014;
 
 const CLOSING_LINE = "Ці заклинання додаються для вас до списку заклинань чорнокнижника.";
 const GENIE_KIND_ORDER = ["Dao", "Djinni", "Efreeti", "Marid"] as const;
@@ -56,10 +56,10 @@ function formatSpellLink(spell: PatronSpell, spellNames2024: ReadonlyMap<string,
   return `<a href="/2024/spells/${buildSpellSlug(engName)}">${name}</a>`;
 }
 
-function readPatronSpells(subclass: string): PatronSpell[] {
-  const list = patronSpellLists.lists.find((entry) => entry.subclass === subclass);
-  if (!list) throw new Error(`${subclass}: немає розширеного списку в data/2014/warlock-expanded-spell-lists.json`);
-  return list.spells;
+function readPatronSpells(subclass: string): readonly PatronSpell[] {
+  const spells = findExpandedSpellList2014(subclass);
+  if (!spells) throw new Error(`${subclass}: немає розширеного списку підкласу 2014`);
+  return spells;
 }
 
 function findTranslation(table: Readonly<Record<string, string>>, key: string): string {

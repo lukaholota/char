@@ -6,6 +6,7 @@ import { readCatalogProse2014 } from "../../prisma/seed/catalogProse2014";
 import { readSubclassSeedInputs } from "../../prisma/seed/subclassSeed";
 import { LEGACY_SUBCLASSES_2024 } from "@/rules/legacy-subclasses-2024";
 import { countProseWords, findProseProblems } from "./catalog-prose-checks";
+import { CARRIER_CLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 /// Мірка власника — ≈ 145 слів (2026-09-09). Межі ловлять і «стиснуто до двох речень», і
 /// «переклали главу PHB», яка в джерелі має медіану 1 287 слів.
@@ -32,9 +33,9 @@ const MIN_SUBCLASS_WORDS = 20;
 const MAX_SUBCLASS_WORDS = 60;
 /// Храповик партій KR33.7 за класом: варвар — 9, бард — 8, клірик — 14, друїд — 7, воїн — 10, монах — 10, паладин — 9, слідопит — 8, пройдисвіт — 9, чародій — 8, чаклун — 9, чарівник — 13, винахідник — 4.
 const EXPECTED_SUBCLASSES_RECONCILED = 118;
-// +4 ордени Кривавого мисливця (O45) у кожній редакції; їхній опис несе data/blood-hunter.
-const SUBCLASSES_2014 = 122;
-const SUBCLASSES_2024 = 80;
+// +4 ордени Кривавого мисливця (O45) і +6 практик Аптекаря (O54) у кожній редакції, +15 підкласів Драккенгайму (O56) у 2014; їхній опис несуть власні носії.
+const SUBCLASSES_2014 = 143;
+const SUBCLASSES_2024 = 80; // без 6 підкласів Аптекаря 2024 — він чекає Eldritch Experiments (O54)
 
 const classes = readCatalogProse2014("classes");
 const races = readCatalogProse2014("races");
@@ -50,9 +51,9 @@ function findWordCountOutliers(entries: { key: string; description: string }[], 
     .filter(({ words }) => words < min || words > max);
 }
 
-/// Опис Кривавого мисливця (O45) несе власний носій data/blood-hunter — його звіряє blood-hunter-carrier.test.ts.
-function isBloodHunterKey(key: string): boolean {
-  return key.startsWith("BLOOD_HUNTER");
+/// Опис класів із власних носіїв (O45, O54) звіряють їхні *-carrier.test.ts.
+function isCarrierClassKey(key: string): boolean {
+  return (CARRIER_CLASS_NAMES as readonly string[]).includes(key);
 }
 
 function findDuplicateKeys(entries: { key: string }[]): string[] {
@@ -62,7 +63,7 @@ function findDuplicateKeys(entries: { key: string }[]): string[] {
 describe("KR33.6 — проза каталогу 2014", () => {
   it("покриває кожен клас 2014 каталогу рівно одним записом", () => {
     const catalogKeys = classesCatalog
-      .filter((entry) => entry.ruleset === "RULES_2014" && !isBloodHunterKey(entry.key))
+      .filter((entry) => entry.ruleset === "RULES_2014" && !isCarrierClassKey(entry.key))
       .map((entry) => entry.key)
       .sort();
 

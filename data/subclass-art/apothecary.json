@@ -1,0 +1,59 @@
+{
+  "className": "Apothecary",
+  "entries": [
+    {
+      "file": "apothecary-alienist",
+      "subclassKeys": [
+        "APOTHECARY_ALIENIST"
+      ],
+      "camera": "Wide symmetrical shot from the back row of a steep, empty wooden lecture theatre, 28mm, looking down at the lit floor below.",
+      "subject": "In the centre of an old anatomy theatre stands a single brass-and-glass bell jar on a pedestal. Inside it floats a softly glowing, brain-shaped nebula of violet light, slowly unfolding like coral, and thin threads of thought-light spill up out of the jar into the dark air, where they hang as drifting rings, spirals and loose eye-like shapes made of light. Slate boards around the theatre are covered only in chalk spirals, concentric circles and arrows, never writing. A lone empty chair sits beside the pedestal, a doctor's leather bag open on it with a brass stethoscope and corked vials, and a few loose sheets drift in the air.",
+      "accent": "pale ghost-violet thought-light with cold teal chalk dust"
+    },
+    {
+      "file": "apothecary-chemist",
+      "subclassKeys": [
+        "APOTHECARY_CHEMIST"
+      ],
+      "camera": "Low ground-level wide shot down a narrow ruined alley, 18mm, frozen at a very high shutter speed.",
+      "subject": "A small round glass grenade has just burst in mid-air above the cobbles of a narrow, rain-slick alley between leaning half-timbered houses: a blossoming ball of fire whose core burns white-orange and whose edges curl into strange chemical flames of cobalt blue and copper green. Shards of glass glitter outward in a perfect ring, a cork spins away trailing smoke, and drops of rain flash into steam where they meet the flame. At the very edge of the frame a gloved hand in a leather bracer has just let go, a bandolier of stoppered flasks visible at the wrist.",
+      "accent": "incandescent white-orange with cobalt-blue chemical flame edges"
+    },
+    {
+      "file": "apothecary-exorcist",
+      "subclassKeys": [
+        "APOTHECARY_EXORCIST"
+      ],
+      "camera": "Centred symmetrical shot straight down the nave of a ruined chapel at eye level, 35mm, the figure seen from behind and cropped at the waist in the foreground.",
+      "subject": "On the cracked floor of a roofless chapel, a ring of poured salt and dozens of short candles surrounds a writhing, shapeless shadow-spirit with no face, which is tearing apart into black smoke and ash as pale light pours into it. In the foreground a figure seen from behind holds up a silver holy symbol on a chain, the light streaming from it; in the other hand an open prayer book with blank pages flutters in a sudden wind, and a censer swings on its chain trailing white smoke. Broken pews, fallen stained-glass shards without images, and rain falling through the open roof.",
+      "accent": "warm candle gold and pale silver light against deep blue-black"
+    },
+    {
+      "file": "apothecary-mutagenist",
+      "subclassKeys": [
+        "APOTHECARY_MUTAGENIST"
+      ],
+      "camera": "Extreme low worm's-eye angle from the water surface of a flooded cistern, 16mm, the figure towering from behind and slightly to one side.",
+      "subject": "Knee-deep in black water in a vaulted underground cistern, a hulking figure seen from behind is mid-transformation: one shoulder and arm have swollen into ridged, oversized muscle, veins glowing molten amber beneath the skin, the shirt split along the back, and steam rising off the body into the cold air. An empty brass-and-glass syringe of glowing serum drops from the other hand, caught a hand's width above the water. Ripples spread out in rings, glowing amber reflections dance on the dripping brick arches, and a single shaft of grey daylight falls through a broken grate above.",
+      "accent": "molten amber-gold serum glow against cold wet slate grey"
+    },
+    {
+      "file": "apothecary-pathogenist",
+      "subclassKeys": [
+        "APOTHECARY_PATHOGENIST"
+      ],
+      "camera": "Extreme macro close-up at table height, 100mm macro lens, razor-thin depth of field, the nearest dish in crisp focus.",
+      "subject": "On the folding table of a canvas field laboratory, a row of glass petri dishes and stoppered culture flasks hold bioluminescent spores that have grown into tiny glowing fungal forests and coral-like colonies. From the nearest dish a slow plume of glowing spores lifts into the air like drifting embers. Beside them lie a plague doctor's beaked leather mask, a brass microscope, tweezers and a pair of gloves. Behind, blurred through the open tent flap, a foggy quarantined street with doors marked by plain painted crosses and distant lanterns.",
+      "accent": "bioluminescent cyan spores with rust-red and dull brass"
+    },
+    {
+      "file": "apothecary-reanimator",
+      "subclassKeys": [
+        "APOTHECARY_REANIMATOR"
+      ],
+      "camera": "High three-quarter angle from above the foot of a stone slab, 35mm, a storm-lit cellar receding behind.",
+      "subject": "In a vaulted stone cellar during a thunderstorm, a huge patchwork hound stitched together from mismatched pieces lies on an operating slab, copper wires and glass coils fastened along its flank. A crackling arc of electricity leaps from a tall brass coil into its chest; one forepaw twitches and one eye is just opening with a faint glow. Jars of fluid, hanging chains, a rack of surgical tools and a hand-cranked generator crowd the shadows, and rain streams down a high barred window lit white by lightning.",
+      "accent": "electric white-blue arcs with warm copper and deep shadow"
+    }
+  ]
+}

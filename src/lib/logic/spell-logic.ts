@@ -1,5 +1,6 @@
 import { Classes, Ruleset, SpellcastingType } from "@/lib/prisma-enums";
-import { calculateCasterLevel as calculateRulesCasterLevel } from "@/rules/spellcasting";
+import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
+import { calculateCasterLevel as calculateRulesCasterLevel, findPactProgression, getPactMagicSlots } from "@/rules/spellcasting";
 import type { SpellcastingCharacter } from "@/rules/types";
 
 export type SpellcastingClassLevel = {
@@ -32,6 +33,12 @@ export type CasterLevelResult = {
 
 export function calculateCasterLevel(pers: SpellcastingPersLike): CasterLevelResult {
   return calculateRulesCasterLevel(toRulesSpellcastingCharacter(pers), pers.ruleset);
+}
+
+export function findPactSlots(pers: SpellcastingPersLike): { slots: number; level: number } | null {
+  const { pactLevel } = calculateCasterLevel(pers);
+  if (pactLevel <= 0) return null;
+  return getPactMagicSlots(pactLevel, findPactProgression(toRulesSpellcastingCharacter(pers), SPELL_SLOT_PROGRESSION.PACT));
 }
 
 export function toRulesSpellcastingCharacter(pers: SpellcastingPersLike): SpellcastingCharacter {

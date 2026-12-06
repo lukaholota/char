@@ -224,5 +224,21 @@ export const classAbilityScores: Record<Classes, Array<{ability: Ability, value:
     { ability: Ability.INT, value: 14 },
     { ability: Ability.WIS, value: 12 },
     { ability: Ability.CHA, value: 8 }
+  ],
+  [Classes.APOTHECARY_2014]: [
+    { ability: Ability.STR, value: 8 },
+    { ability: Ability.DEX, value: 13 },
+    { ability: Ability.CON, value: 14 },
+    { ability: Ability.INT, value: 15 },
+    { ability: Ability.WIS, value: 12 },
+    { ability: Ability.CHA, value: 10 }
+  ],
+  [Classes.APOTHECARY_2024]: [
+    { ability: Ability.STR, value: 8 },
+    { ability: Ability.DEX, value: 13 },
+    { ability: Ability.CON, value: 14 },
+    { ability: Ability.INT, value: 15 },
+    { ability: Ability.WIS, value: 12 },
+    { ability: Ability.CHA, value: 10 }
   ]
 };

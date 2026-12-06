@@ -4,6 +4,12 @@ export type NormalizedSkillProficiency<Skill extends string> =
   | { type: "fixed"; skills: Skill[] }
   | { type: "choice"; choiceCount: number; options: Skill[] };
 
+/// Готовий список — увесь фіксований; вибір може нести ще й `fixed` («Розслідування й одна з трьох», Шукач скарбів).
+export function listFixedSkillProficiencies<Skill extends string>(value: unknown, allSkills: readonly Skill[]): Skill[] {
+  const fixed = Array.isArray(value) ? value : (value as { fixed?: unknown } | null | undefined)?.fixed;
+  return Array.isArray(fixed) ? fixed.filter((skill): skill is Skill => allSkills.includes(skill as Skill)) : [];
+}
+
 export const JACK_OF_ALL_TRADES_FEATURE_ENG_NAMES = ["Jack of All Trades", "Bard: Jack of all Trades (2024)"] as const;
 
 export function hasJackOfAllTradesFeature(featureEngNames: readonly string[]): boolean {

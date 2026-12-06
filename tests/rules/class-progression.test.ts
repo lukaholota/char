@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { Classes } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
-import { BLOOD_HUNTER_SUBCLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_SUBCLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 const SUBCLASS_LEVELS = [
   // PHB 2014, с. 48, 52, 56, 64, 70, 76, 82, 88, 94, 100, 106, 112.
@@ -69,16 +69,17 @@ describe("KR27.3 — рівні ASI 13 класів 2024 у базі", () => {
 });
 
 describe("KR27.6 — третинні підкласи 2024 у базі", () => {
-  it("лише Лицар-Чаклун і Таємний Пройдисвіт 2024 мають чаклування підкласу — THIRD з INT", async () => {
+  it("лише Лицар-Чаклун і Таємний Пройдисвіт 2024 мають чаклування підкласу з INT, легасі Шлях містичної руки — з WIS", async () => {
     const casters = await prisma.subclass.findMany({
-      // Орден нечестивої душі Кривавого мисливця (носій O45) — PACT; його звіряє profane-soul-pact.
-      where: { ruleset: "RULES_2024", name: { notIn: [...BLOOD_HUNTER_SUBCLASS_NAMES] }, spellcastingType: { not: "NONE" } },
+      // Підкласи власних носіїв (O45 нечестива душа, O54 Аптекар 2014) — PACT; їх звіряють їхні тести.
+      where: { ruleset: "RULES_2024", name: { notIn: [...CARRIER_SUBCLASS_NAMES] }, spellcastingType: { not: "NONE" } },
       select: { name: true, spellcastingType: true, primaryCastingStat: true },
     });
     // `orderBy: { name }` сортує за порядком енама, не за абеткою.
     expect(casters.sort((left, right) => left.name.localeCompare(right.name))).toEqual([
       { name: "ARCANE_TRICKSTER", spellcastingType: "THIRD", primaryCastingStat: "INT" },
       { name: "ELDRITCH_KNIGHT", spellcastingType: "THIRD", primaryCastingStat: "INT" },
+      { name: "WAY_OF_THE_ARCANE_HAND", spellcastingType: "THIRD", primaryCastingStat: "WIS" },
     ]);
   });
 });

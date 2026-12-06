@@ -29,6 +29,9 @@ const FIVE_ETOOLS_SOURCE: Readonly<Record<string, string>> = {
   DRAGONLANCE: "DSotDQ",
 };
 
+// Сторонні книги (Драккенгайм) у дзеркалі 5etools не перевидаються й XPHB-копій не мають.
+const MIRRORED_LEGACY_SUBCLASSES = LEGACY_SUBCLASSES_2024.filter((entry) => FIVE_ETOOLS_SOURCE[entry.source]);
+
 function readClassFile(entry: LegacySubclass2024) {
   const classSlug = entry.class2014.replace(/_2014$/, "").toLowerCase();
   return readCachedValue(`class/class-${classSlug}.json`) as { subclass: FiveEtoolsSubclass[]; subclassFeature: FiveEtoolsSubclassFeature[] };
@@ -68,17 +71,17 @@ function findShiftedOriginalLevels(entry: LegacySubclass2024): string[] {
 
 describe("O43 — реєстр легасі-підкласів 2024 проти дзеркала 5etools", () => {
   it("жоден підклас реєстру не перевиданий у 2024 — за записом 5etools із тієї ж книги", () => {
-    const reprinted = LEGACY_SUBCLASSES_2024.filter((entry) => findOriginalRecord(entry).reprintedAs).map((entry) => entry.subclass);
+    const reprinted = MIRRORED_LEGACY_SUBCLASSES.filter((entry) => findOriginalRecord(entry).reprintedAs).map((entry) => entry.subclass);
 
     expect(reprinted).toEqual([]);
   });
 
   it("кожен підклас реєстру має XPHB-копію в 5etools — тобто сідає на клас 2024", () => {
-    expect(LEGACY_SUBCLASSES_2024.filter((entry) => !findXphbCopy(entry)).map((entry) => entry.subclass)).toEqual([]);
+    expect(MIRRORED_LEGACY_SUBCLASSES.filter((entry) => !findXphbCopy(entry)).map((entry) => entry.subclass)).toEqual([]);
   });
 
   it("зсув рівнів дає рівно перелік рис XPHB-копії; розходяться лише риси, які реєстр прибирає", () => {
-    const mismatches = LEGACY_SUBCLASSES_2024.flatMap((entry) => {
+    const mismatches = MIRRORED_LEGACY_SUBCLASSES.flatMap((entry) => {
       const copy = findXphbCopy(entry);
       if (!copy?.subclassFeatures) return [];
       const expected = new Set(readFeatureLevels(copy.subclassFeatures));
@@ -95,7 +98,7 @@ describe("O43 — реєстр легасі-підкласів 2024 проти �
       "TEMPEST_DOMAIN: Divine Strike@8, Blessed Strikes@8",
       "TWILIGHT_DOMAIN: Divine Strike@8, Blessed Strikes@8",
     ]);
-    expect(LEGACY_SUBCLASSES_2024.filter((entry) => entry.featuresRemovedIn2024).map((entry) => entry.subclass)).toEqual([
+    expect(MIRRORED_LEGACY_SUBCLASSES.filter((entry) => entry.featuresRemovedIn2024).map((entry) => entry.subclass)).toEqual([
       "DEATH_DOMAIN",
       "FORGE_DOMAIN",
       "NATURE_DOMAIN",

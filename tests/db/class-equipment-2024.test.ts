@@ -12,13 +12,13 @@ import { Ruleset } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
 import { parseClassEquipment2024 } from "../../scripts/parse-2024-class-equipment";
-import { BLOOD_HUNTER_CLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_CLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 /// 113 → 112 у релізі 2026-10-12: зайвий кинджал Чарівника (seed index 85) прибрано з сіду й бази.
 const ROWS_2014 = 112;
 
 /// Кривавий мисливець — власний носій O45, його звіряє blood-hunter-carrier.
-const WITHOUT_BLOOD_HUNTER = { class: { name: { notIn: [...BLOOD_HUNTER_CLASS_NAMES] } } };
+const WITHOUT_CARRIER_CLASSES = { class: { name: { notIn: [...CARRIER_CLASS_NAMES] } } };
 
 type SeededRow = {
   option: string;
@@ -35,7 +35,7 @@ let rows2024: SeededRow[] = [];
 
 beforeAll(async () => {
   rows2024 = await prisma.classStartingEquipmentOption.findMany({
-    where: { ruleset: "RULES_2024", ...WITHOUT_BLOOD_HUNTER },
+    where: { ruleset: "RULES_2024", ...WITHOUT_CARRIER_CLASSES },
     select: {
       option: true, quantity: true, item: true, ruleset: true,
       class: { select: { name: true } },
@@ -146,6 +146,6 @@ describe("класове спорядження 2024 в базі", () => {
   });
 
   it(`${ROWS_2014} рядків 2014 не зрушили`, async () => {
-    expect(await prisma.classStartingEquipmentOption.count({ where: { ruleset: "RULES_2014", ...WITHOUT_BLOOD_HUNTER } })).toBe(ROWS_2014);
+    expect(await prisma.classStartingEquipmentOption.count({ where: { ruleset: "RULES_2014", ...WITHOUT_CARRIER_CLASSES } })).toBe(ROWS_2014);
   });
 });

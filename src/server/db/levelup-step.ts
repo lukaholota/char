@@ -77,7 +77,7 @@ import { findCatchUpSpellProblem, saveCatchUpSpells, type CatchUpSpellSelections
 import { findCustomAsiPackageProblem } from "@/rules/abilities";
 import { isProficientSkillRow, listProficientSkills } from "@/rules/skill-proficiency";
 import { grantSkillProficiencies } from "@/server/db/pers-skill-grants";
-import { findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions, readExpertiseGrant } from "@/rules/expertise-selections";
+import { findExpertiseSelectionProblem, isExpertiseChosenThroughSubclassOptions, listFixedExpertiseSkills, readExpertiseGrant } from "@/rules/expertise-selections";
 
 const ALL_SKILLS = Object.values(Skills) as Skills[];
 
@@ -987,11 +987,13 @@ export async function executeLevelUpStep(executor: LevelUpExecutor, persId: numb
     }
 
     const subclassOptionsAtLevel = allowedSubclassOptionsAtLevel.map((option) => option.choiceOption);
+    const expertiseGrants = featureEffects
+      .filter((feature) => !isExpertiseChosenThroughSubclassOptions(feature, subclassOptionsAtLevel))
+      .map((feature) => readExpertiseGrant(feature.skillExpertises))
+      .filter((grant) => grant !== null);
+    listFixedExpertiseSkills(expertiseGrants).forEach((skill) => skillsToExpertise.add(skill as Skills));
     const expertiseProblem = findExpertiseSelectionProblem({
-      grants: featureEffects
-        .filter((feature) => !isExpertiseChosenThroughSubclassOptions(feature, subclassOptionsAtLevel))
-        .map((feature) => readExpertiseGrant(feature.skillExpertises))
-        .filter((grant) => grant !== null),
+      grants: expertiseGrants,
       selected: expertiseSelections,
       proficientSkills: [...listProficientSkills(pers.skills), ...skillsToAdd],
       existingExpertises: [

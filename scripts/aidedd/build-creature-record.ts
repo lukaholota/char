@@ -459,6 +459,7 @@ const CANONICAL_SOURCE_KEYS: ReadonlySet<string> = new Set([
   "DMG_2024",
   "FRAiF",
   "RHW",
+  "SCGTD",
 ]);
 
 export function findSourceKey2014(source: string): string {

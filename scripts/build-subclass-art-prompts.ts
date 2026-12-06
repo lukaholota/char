@@ -250,9 +250,14 @@ function loadValidPlans(planNames: string[]): ArtPlan[] {
   return plans;
 }
 
-function buildSubclassArtPrompts(planName: string): void {
+function choosePlanNames(planName: string, listedPlans: string[]): string[] {
+  if (listedPlans.length > 0) return listedPlans;
+  return planName === QUEUE_PLAN ? readQueueOrder() : [planName];
+}
+
+function buildSubclassArtPrompts(planName: string, listedPlans: string[]): void {
   const isQueue = planName === QUEUE_PLAN;
-  const plans = loadValidPlans(isQueue ? readQueueOrder() : [planName]);
+  const plans = loadValidPlans(choosePlanNames(planName, listedPlans));
   const items = plans.flatMap(toQueueItems);
   const duplicates = findDuplicateFiles(items);
   if (duplicates.length > 0) {
@@ -265,10 +270,11 @@ function buildSubclassArtPrompts(planName: string): void {
     return;
   }
 
-  const title = isQueue ? "уся черга (портрети й підкласи)" : plans[0].title;
+  const title = isQueue ? "уся черга (портрети й підкласи)" : listedPlans.length > 0 ? planName : plans[0].title;
   const outDir = join(DATA_DIR, "prompts", planName);
-  writePromptFiles(outDir, planName, title, items);
+  writePromptFiles(outDir, [planName, ...listedPlans].join(" "), title, items);
   console.log(`${title}: ${items.length} зображень, ${splitIntoBatches(items).length} партій у ${outDir}/`);
 }
 
-buildSubclassArtPrompts(process.argv[2] ?? "monk");
+const [planArg, ...listedPlanArgs] = process.argv.slice(2);
+buildSubclassArtPrompts(planArg ?? "monk", listedPlanArgs);

@@ -2,7 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import type { Subclasses } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CatalogProseKind, readCatalogProse2014 } from "../../prisma/seed/catalogProse2014";
-import { BLOOD_HUNTER_CLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_CLASS_NAMES } from "../../prisma/seed/carrier-classes";
 import { disconnectDatabase } from "../user-data";
 
 afterAll(disconnectDatabase);
@@ -12,7 +12,7 @@ const byName = (left: { name: string }, right: { name: string }) => left.name.lo
 /// Кривавий мисливець — власний носій O45, його звіряє blood-hunter-carrier.
 async function findDescribedRows(kind: Exclude<CatalogProseKind, "subclasses">) {
   const query = { where: { ruleset: "RULES_2014" as const, description: { not: null } }, select: { name: true, description: true } };
-  if (kind === "classes") return prisma.class.findMany({ ...query, where: { ...query.where, name: { notIn: [...BLOOD_HUNTER_CLASS_NAMES] } } });
+  if (kind === "classes") return prisma.class.findMany({ ...query, where: { ...query.where, name: { notIn: [...CARRIER_CLASS_NAMES] } } });
   if (kind === "races") return prisma.race.findMany(query);
   if (kind === "subraces") return prisma.subrace.findMany(query);
   return prisma.raceVariant.findMany(query);

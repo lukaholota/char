@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
 import { LEGACY_SUBCLASSES_2024 } from "@/rules/legacy-subclasses-2024";
 import normalizedSubclasses from "../../data/2024/normalized/subclasses.json";
-import { BLOOD_HUNTER_SUBCLASS_NAMES } from "../../prisma/seed/bloodHunter";
+import { CARRIER_SUBCLASS_NAMES } from "../../prisma/seed/carrier-classes";
 
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 
@@ -45,7 +45,7 @@ describe("підкласові фічі 2024 у базі", () => {
   it("кожен підклас має хоча б одну фічу з непорожнім українським описом", async () => {
     const subclasses = await prisma.subclass.findMany({
       // Кривавий мисливець — власний носій O45, його звіряє blood-hunter-carrier.
-      where: { ruleset: "RULES_2024", name: { notIn: [...BLOOD_HUNTER_SUBCLASS_NAMES] } },
+      where: { ruleset: "RULES_2024", name: { notIn: [...CARRIER_SUBCLASS_NAMES] } },
       select: {
         name: true,
         features: { select: { levelGranted: true, feature: { select: { name: true, description: true } } } },
@@ -67,7 +67,7 @@ describe("підкласові фічі 2024 у базі", () => {
 
   it("рівень отримання фічі береться з даних, а не з дефолту", async () => {
     const levels = await prisma.subclassFeature.findMany({
-      where: { ruleset: "RULES_2024" },
+      where: { ruleset: "RULES_2024", subclass: { name: { notIn: [...CARRIER_SUBCLASS_NAMES] } } },
       select: { levelGranted: true },
       distinct: ["levelGranted"],
     });

@@ -293,9 +293,75 @@ const SAME_IN_2024 = [
   "Incendiary Cloud", "Sunburst", "Tsunami", "Mass Heal", "Meteor Swarm", "Time Stop",
 ];
 
+/// O54/O56: заклинання SCGtD і DoDk мають один текст в обох редакціях.
+const SPELL_DICE_SCGTD: Readonly<Record<string, SpellDice>> = {
+  "Acid Burn": { save: "DEX", rolls: [cantrip(1, 6)] },
+  "Bacterial Barrage": { attack: true, rolls: [cantrip(1, 8), { label: "Отруєній чи хворій", count: 1, sides: 12 }] },
+  "Poison Needle": { attack: true, rolls: [cantrip(1, 10)] },
+
+  "Acrid Orb": { attack: true, save: "DEX", rolls: [damage(2, 6, 0), { label: "Вибух", count: 2, sides: 6, perSlot: 1 }] },
+  "Comet Shards": { pieces: { label: "Комет", count: 3, perSlot: 1 }, rolls: [{ label: "Шкода", count: 2, sides: 4, addsModifier: true }] },
+  "Corrupted Cure": { rolls: [{ ...healing(4, 6), perSlot: 2 }] },
+  "Envenom": { save: "CON", rolls: [damage(2, 4, 0), { label: "Провал ряткидка", count: 2, sides: 4 }] },
+  "Infect": { save: "CON", rollsLater: true, rolls: [{ ...damage(1, 12), slotsPerStep: 2 }] },
+  "Stream of Consumption": { save: "CON", rolls: [{ label: "Лікування", count: 1, sides: 4, addsModifier: true }] },
+  "Toxic Shield": { rollsLater: true, rolls: [{ ...damage(1, 8), slotsPerStep: 2 }] },
+
+  "Biohazard": { save: "CON", rollsLater: true, rolls: [damage(1, 8)] },
+  "Caustic Grip": { attack: true, rolls: [damage(4, 4, 2)] },
+  "Grasping Ghost": { save: "STR", rolls: [damage(3, 8, 0)] },
+  "Ocular Necrosis": { attack: true, rolls: [damage(2, 6)] },
+
+  "Corrosive Blast": { save: "DEX", rolls: [damage(10, 4, 2)] },
+  "Fetid Blade": { rollsLater: true, rolls: [damage(2, 4)] },
+  "Pestilence": { save: "CON", rollsLater: true, rolls: [damage(3, 6, 0)] },
+  "Tranquilizing Toxin": { save: "CON", rolls: [damage(8, 6)] },
+  "Weave the Elder Sign": { save: "INT", rollsLater: true, rolls: [damage(3, 6, 0)] },
+
+  "Blood Worm": { rollsLater: true, rolls: [damage(4, 6)] },
+  "Corpse Explosion": { save: "DEX", rolls: [{ ...damage(4, 8), second: { count: 4, sides: 8 } }] },
+  "Corrupting Spores": { save: "CON", rollsLater: true, rolls: [{ label: "Шкода", count: 1, sides: 8, countFromSlot: { 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8 } }] },
+  "Last Rites": { save: "WIS", rolls: [damage(8, 8, 0)] },
+  "Poison Wave": { save: "CON", rolls: [damage(4, 12)] },
+
+  "Acid Rain": { save: "DEX", rollsLater: true, rolls: [damage(3, 6), { label: "Падіння", count: 3, sides: 6 }] },
+  "Contaminated Hands": { attack: true, rolls: [damage(4, 12, 2)] },
+  "Nerve Gas": { save: "INT", rollsLater: true, rolls: [damage(3, 6)] },
+  "Septic Shock": { save: "CON", rolls: [damage(10, 8, 0)] },
+  "Toxic Barrage": { attack: true, pieces: { label: "Променів", count: 4, perSlot: 1 }, rolls: [damage(3, 6, 0)] },
+
+  "Mephitic Vapors": { save: "CON", rollsLater: true, rolls: [{ ...damage(2, 8), second: { count: 2, sides: 8, perSlot: 1 } }] },
+  "Storm of Contamination": { save: "DEX", rolls: [damage(10, 12, 0)] },
+  "Vile Necrosis": { attack: true, rolls: [damage(12, 6, 0)] },
+
+  "Miasma": { save: "DEX", rolls: [damage(10, 4, 0), { label: "Кінець ходу поруч", count: 8, sides: 8, perSlot: 2 }] },
+  "Octarine Sword": { attack: true, save: "CON", rolls: [damage(4, 10), { label: "Провал ряткидка", count: 4, sides: 6, perSlot: 1 }] },
+
+  "Banish to the Space Between Worlds": { rollsLater: true, rolls: [damage(4, 6, 0)] },
+  "Plague Wind": { save: "CON", rolls: [{ ...damage(5, 8, 0), second: { count: 5, sides: 8 } }] },
+
+  "Delerium Meteor Swarm": {
+    save: "DEX",
+    rolls: [
+      { label: "Променева", count: 10, sides: 6 }, { label: "Некротична", count: 10, sides: 6 }, { label: "Громова", count: 10, sides: 6 },
+      { label: "Психічна", count: 10, sides: 6 }, { label: "Силова", count: 10, sides: 6 }, { label: "Скверна", count: 5, sides: 6 },
+    ],
+  },
+  "Pandemic": { save: "CON", rollsLater: true, rolls: [damage(10, 8, 0)] },
+
+  "Delerium Orb": { rolls: [damage(6, 6, 2)] },
+  "Warp Bolt": { attack: true, rolls: [damage(6, 6, 0)] },
+  "Ride the Rifts": { save: "DEX", rolls: [damage(10, 6, 2)] },
+  "Delerium Blast": { save: "INT", rolls: [damage(10, 6, 2)] },
+  "Conjure the Deep Haze": { save: "CON", rollsLater: true, rolls: [damage(8, 6, 0)] },
+  "Ray of Contamination": { save: "CON", rolls: [damage(16, 6, 0)] },
+  "Octarine Spray": { save: "CON", rollsLater: true, rolls: [{ label: "Колір", count: 1, sides: 8 }, { label: "Шкода променя", count: 20, sides: 6 }] },
+};
+
 /// У 2024 кари накладаються вже після влучання, тож шкода кидається одразу.
 const SPELL_DICE_2024: Readonly<Record<string, SpellDice>> = {
   ...Object.fromEntries(SAME_IN_2024.map((engName) => [engName, SPELL_DICE_2014[engName]])),
+  ...SPELL_DICE_SCGTD,
   "Chill Touch": { attack: true, rolls: [cantrip(1, 10)] },
   "Poison Spray": { attack: true, rolls: [cantrip(1, 12)] },
   "Sorcerous Burst": { attack: true, rolls: [cantrip(1, 8)] },
@@ -370,12 +436,12 @@ const SPELL_DICE_2024: Readonly<Record<string, SpellDice>> = {
 };
 
 export function listSpellDice(ruleset: "RULES_2014" | "RULES_2024"): ReadonlyArray<[string, SpellDice]> {
-  return Object.entries(ruleset === "RULES_2024" ? SPELL_DICE_2024 : SPELL_DICE_2014);
+  return Object.entries(ruleset === "RULES_2024" ? SPELL_DICE_2024 : { ...SPELL_DICE_2014, ...SPELL_DICE_SCGTD });
 }
 
 export function findSpellDice(spell: { engName?: string | null; level: number; ruleset?: string | null }): SpellDice | null {
   if (spell.level > MAX_SPELL_LEVEL || !spell.engName) return null;
-  return (spell.ruleset === "RULES_2024" ? SPELL_DICE_2024 : SPELL_DICE_2014)[spell.engName] ?? null;
+  return (spell.ruleset === "RULES_2024" ? SPELL_DICE_2024 : SPELL_DICE_2014)[spell.engName] ?? SPELL_DICE_SCGTD[spell.engName] ?? null;
 }
 
 export function planSpellRolls(dice: SpellDice, input: SpellRollInput): SpellRollPlan {

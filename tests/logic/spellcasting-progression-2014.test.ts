@@ -25,6 +25,12 @@ describe("лічильники листа 2014 беруть числа з таб
     if (table.known) expect(lines.map((line) => line.spells.value)).toEqual([...table.known]);
   });
 
+  it("Аптекар готує рівень + модифікатор Інтелекту (SCGtD)", () => {
+    const line = getSpellcastingCountsLines(buildPers("APOTHECARY_2014", 5))[0];
+
+    expect(line).toMatchObject({ name: "Аптекар", cantrips: 4, spells: { kind: "formula", value: 8 } });
+  });
+
   it("Лицар-Чаклун — третинна таблиця", () => {
     const lines = LEVELS.filter((level) => level >= 3).map((level) => getSpellcastingCountsLines(buildPers("FIGHTER_2014", level, "ELDRITCH_KNIGHT"))[0]);
 

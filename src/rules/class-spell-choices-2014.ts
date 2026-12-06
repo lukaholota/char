@@ -17,7 +17,9 @@
  * чорнокнижника додає до списку класу свій розширений перелік («added to the warlock spell list for you»).
  * Школа хронургії й Школа гравітургії (EGW) так само додають чарівникові свої заклинання дунамантії, яких у
  * загальному списку чарівника немає. Божественна душа (XGtE, Divine Magic) бере замовляння й заклинання
- * чародія також зі списку клірика, і вони стають заклинаннями чародія.
+ * чародія також зі списку клірика, і вони стають заклинаннями чародія. Порушник (SCGtD) додає до книги чарівника
+ * заражені заклинання свого переліку; третє заклинання за рівень лишається текстом риси.
+ * Шлях містичної руки (SCGtD) — третинний заклинач зі списку чарівника без обмеження шкіл.
  */
 
 import { classTranslations, spellSchoolTranslations, subclassTranslations } from "@/lib/refs/translation";
@@ -52,6 +54,9 @@ const PATRON_CLASS = "WARLOCK_2014";
 
 const DUNAMANCY_CLASS = "WIZARD_2014";
 const DUNAMANCY_SCHOOLS = new Set(["SCHOOL_OF_CHRONURGY", "SCHOOL_OF_GRAVITURGY"]);
+
+const MALFEASANT_CLASS = "WIZARD_2014";
+const MALFEASANT = "MALFEASANT";
 
 const DIVINE_SOUL_CLASS = "SORCERER_2014";
 const DIVINE_SOUL = "DIVINE_SOUL";
@@ -107,7 +112,12 @@ function findExpandedSpellList2014(caster: SpellCaster2014): string | null {
   if (caster.className === PATRON_CLASS || (caster.className === DUNAMANCY_CLASS && DUNAMANCY_SCHOOLS.has(caster.subclassName))) {
     return translateSubclass(caster.subclassName);
   }
+  if (isMalfeasant2014(caster)) return translateSubclass(MALFEASANT);
   return null;
+}
+
+function isMalfeasant2014(caster: SpellCaster2014): boolean {
+  return caster.className === MALFEASANT_CLASS && caster.subclassName === MALFEASANT;
 }
 
 function isDivineSoul2014(caster: SpellCaster2014): boolean {
@@ -123,6 +133,7 @@ export function describeSpellListNote2014(caster: SpellCaster2014, lists: SpellL
   if (subclassList) return `зі списку ${SPELL_LIST_OWNER_GENITIVE[subclassList] ?? translateClass(subclassList)} (${translateSubclass(caster.subclassName ?? "")})`;
   if (lists.expanded && caster.className === PATRON_CLASS) return describePatronSpellListNote(lists.expanded);
   if (lists.expanded && isDivineSoul2014(caster)) return `зі свого списку й списку ${SPELL_LIST_OWNER_GENITIVE[DIVINE_SOUL_LIST_CLASS]} (${translateSubclass(DIVINE_SOUL)})`;
+  if (lists.expanded && isMalfeasant2014(caster)) return `зі свого списку й заражених заклинань (${lists.expanded})`;
   if (lists.expanded) return `зі свого списку й заклинань дунамантії («${lists.expanded}»)`;
   return "зі свого списку";
 }

@@ -2,7 +2,7 @@
 
 import React, { ReactNode } from "react";
 import clsx from "clsx";
-import { Lock } from "lucide-react";
+import { BookMarked, Lock } from "lucide-react";
 import { FramedIllustration } from "@/components/ui/FramedIllustration";
 import { PlainTitleCard } from "@/components/no-ai/PlainTitleCard";
 import { useIsArtHidden } from "@/components/no-ai/ContentImage";
@@ -13,6 +13,7 @@ export interface CreationCardProps {
   testId?: string;
   title: string;
   englishTitle?: string;
+  supplementName?: string | null;
   note?: string | null;
   secondaryNote?: string | null;
   visual: CreationVisual;
@@ -30,6 +31,7 @@ export const CreationCard: React.FC<CreationCardProps> = ({
   testId,
   title,
   englishTitle,
+  supplementName,
   note,
   secondaryNote,
   visual,
@@ -67,7 +69,7 @@ export const CreationCard: React.FC<CreationCardProps> = ({
           hoverTitleClassName={accent.hoverTitleClassName}
           highlightColor={isSelected ? accent.ringColor : null}
           glowColor={isSelected ? accent.glowColor : null}
-          meta={buildPlainCardMeta(lockNote, note, secondaryNote, metaClassName)}
+          meta={buildPlainCardMeta({ lockNote, supplementName, note, secondaryNote, metaClassName })}
         />
         {infoModal}
       </div>
@@ -124,11 +126,16 @@ export const CreationCard: React.FC<CreationCardProps> = ({
           >
             {title}
           </div>
-          {(englishTitle || note) && (
-            <div className="mt-0.5 line-clamp-2 font-mono text-[11px] leading-snug tracking-wide text-slate-300/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
-              {englishTitle}
-              {englishTitle && note ? <span className="text-slate-400"> · </span> : null}
-              {note ? <span className="text-slate-300/80">{note}</span> : null}
+          {(englishTitle || note || supplementName) && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              {(englishTitle || note) && (
+                <div className="line-clamp-2 font-mono text-[11px] leading-snug tracking-wide text-slate-300/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                  {englishTitle}
+                  {englishTitle && note ? <span className="text-slate-400"> · </span> : null}
+                  {note ? <span className="text-slate-300/80">{note}</span> : null}
+                </div>
+              )}
+              {supplementName ? <SupplementChip name={supplementName} iconClassName={metaClassName} /> : null}
             </div>
           )}
           {secondaryNote && (
@@ -142,11 +149,20 @@ export const CreationCard: React.FC<CreationCardProps> = ({
   );
 };
 
-function buildPlainCardMeta(lockNote: string | null | undefined, note: string | null | undefined, secondaryNote: string | null | undefined, metaClassName: string) {
-  if (!lockNote && !note && !secondaryNote) return null;
+type PlainCardMetaInput = {
+  lockNote?: string | null;
+  supplementName?: string | null;
+  note?: string | null;
+  secondaryNote?: string | null;
+  metaClassName: string;
+};
+
+function buildPlainCardMeta({ lockNote, supplementName, note, secondaryNote, metaClassName }: PlainCardMetaInput) {
+  if (!lockNote && !supplementName && !note && !secondaryNote) return null;
   return (
     <>
       {lockNote ? <LockChip note={lockNote} /> : null}
+      {supplementName ? <SupplementChip name={supplementName} iconClassName={metaClassName} /> : null}
       {note ? <span>{note}</span> : null}
       {secondaryNote ? <span className={metaClassName}>{secondaryNote}</span> : null}
     </>
@@ -163,6 +179,20 @@ function LockChip({ note, className }: { note: string; className?: string }) {
     >
       <Lock className="h-3.5 w-3.5 shrink-0" />
       {note}
+    </span>
+  );
+}
+
+function SupplementChip({ name, iconClassName, className }: { name: string; iconClassName: string; className?: string }) {
+  return (
+    <span
+      className={clsx(
+        "inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-black/55 px-2 py-0.5 text-xs text-slate-200 backdrop-blur-sm",
+        className
+      )}
+    >
+      <BookMarked aria-hidden className={clsx("h-3.5 w-3.5 shrink-0", iconClassName)} />
+      Доповнення · {name}
     </span>
   );
 }

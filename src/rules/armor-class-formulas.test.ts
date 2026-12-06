@@ -24,4 +24,8 @@ describe("findAlternativeArmorClassFormulas", () => {
   it("Захист без обладунків 2014 сюди не потрапляє — його рядок видає створення персонажа", () => {
     expect(findAlternativeArmorClassFormulas(["Unarmored Defense", "Barbarian Extra Attack"])).toEqual([]);
   });
+
+  it("покровитель Плоть 2014 дає формулу варвара рисою підкласу", () => {
+    expect(findAlternativeArmorClassFormulas(["Unarmored Defense (Flesh Patron)"])).toEqual(["UNARMORED_DEFENSE_BARBARIAN"]);
+  });
 });
