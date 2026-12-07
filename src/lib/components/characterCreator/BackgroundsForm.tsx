@@ -2,19 +2,22 @@
 
 // import type {Background} from "@prisma/client"
 import {
-  backgroundTranslations, backgroundTranslationsEng, featTranslations,
+  backgroundTranslations, backgroundTranslationsEng, featTranslations, skillTranslations, abilityTranslations,
 } from "@/lib/refs/translation";
 import {useStepForm} from "@/hooks/useStepForm";
 import {backgroundSchema} from "@/lib/zod/schemas/persCreateSchema";
 import { useEffect, useMemo, useCallback, useState } from "react";
 import { usePersFormStore } from "@/lib/stores/persFormStore";
 import { Input } from "@/components/ui/input";
-import { Search, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { BackgroundInfoModal, type OriginFeat } from "@/lib/components/characterCreator/modals/BackgroundInfoModal";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackgroundI, FeatPrisma } from "@/lib/types/model-types";
 import { Source } from "@/lib/prisma-enums";
+import { BackgroundsFilterDialog } from "@/components/backgrounds/BackgroundsFilterDialog";
+import { findSourceLabel } from "@/lib/refs/source-label";
+import { collectCatalogSources, countSourceFilters, matchesSourceSelection, parseSourceSelection, toggleHomebrewParam, toggleSourceParam } from "@/lib/catalog-source-filter";
+import { getParamSet, setParamSet } from "@/lib/catalog-url-helpers";
 import { CreationCard } from "@/components/characterCreator/CreationCard";
 import { formatSkillProficiencies } from "@/lib/components/characterCreator/infoUtils";
 import { getBackgroundCreationVisual } from "@/components/characterCreator/creation-visuals";
@@ -39,10 +42,10 @@ interface Props {
   onNextDisabledChange?: (disabled: boolean) => void
 }
 
-const PHB_BACKGROUNDS = new Set([
-  "ACOLYTE","CHARLATAN","CRIMINAL","ENTERTAINER","FOLK_HERO","GUILD_ARTISAN","GUILD_MERCHANT",
-  "HERMIT","NOBLE","OUTLANDER","SAGE","SAILOR","SOLDIER","URCHIN", "PIRATE", "SPY", "KNIGHT", "GLADIATOR", 
-]);
+function listSkills(background: BackgroundI): string[] {
+  const skills = background.skillProficiencies;
+  return Array.isArray(skills) ? skills : skills?.chooseAny ? Object.keys(skillTranslations) : [...(skills?.fixed ?? []), ...(skills?.options ?? skills?.choices ?? [])];
+}
 
 export const BackgroundsForm = (
   {backgrounds, feats, formId, className, onNextDisabledChange}: Props
@@ -80,26 +83,40 @@ export const BackgroundsForm = (
 
   const getLabel = useCallback((name: string) => backgroundTranslations[name] || backgroundTranslationsEng[name] || name, []);
 
-  const is2024 = useMemo(() => backgrounds.some((b) => b.ruleset === "RULES_2024" || b.source === Source.PHB_2024), [backgrounds]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState(() => new URLSearchParams());
+  const sourceSelection = parseSourceSelection(filters);
+  const selectedSkills = getParamSet(filters, "skill");
+  const selectedAbilities = getParamSet(filters, "abl");
+  const filterCount = countSourceFilters(sourceSelection) + selectedSkills.size + selectedAbilities.size;
+  const availableSources = useMemo(() => collectCatalogSources(backgrounds), [backgrounds]);
+  const availableSkills = useMemo(() => [...new Set(backgrounds.flatMap(listSkills))]
+    .sort((a, b) => (skillTranslations[a] ?? a).localeCompare(skillTranslations[b] ?? b, "uk")), [backgrounds]);
+  const availableAbilities = useMemo(() => {
+    const abilities = new Set<string>(backgrounds.flatMap((b) => b.abilityOptions ?? []));
+    return Object.keys(abilityTranslations).filter((ability) => abilities.has(ability));
+  }, [backgrounds]);
+  const changeFilters = (change: (next: URLSearchParams) => void) => setFilters((current) => {
+    const next = new URLSearchParams(current);
+    change(next);
+    return next;
+  });
+  const toggleIn = (key: string, value: string) => changeFilters((next) => {
+    const values = getParamSet(next, key);
+    if (values.has(value)) values.delete(value);
+    else values.add(value);
+    setParamSet(next, key, values);
+  });
 
-  const primaryBackgrounds = useMemo(
-    () => backgrounds
-      .filter(b => is2024 ? true : PHB_BACKGROUNDS.has(b.name))
-      .filter(b => matchesSearch(b))
-      .sort((a, b) => getLabel(a.name).localeCompare(getLabel(b.name), 'uk')),
-    [backgrounds, is2024, matchesSearch, getLabel]
-  );
-  const otherBackgrounds = useMemo(
-    () => is2024 ? [] : backgrounds
-      .filter(b => b.source !== Source.PHB_2024)
-      .filter(b => !PHB_BACKGROUNDS.has(b.name))
-      .filter(b => matchesSearch(b))
-      .sort((a, b) => getLabel(a.name).localeCompare(getLabel(b.name), 'uk')),
-    [backgrounds, is2024, matchesSearch, getLabel]
-  );
-
-  const hasNoResults = !primaryBackgrounds.length && !otherBackgrounds.length;
-  const forceOpenOther = Boolean(normalizedBackgroundSearch);
+  const is2024 = backgrounds.some((b) => b.ruleset === "RULES_2024");
+  const primarySource = is2024 ? Source.PHB_2024 : Source.PHB;
+  const shown = backgrounds.filter((b) => matchesSearch(b)
+    && matchesSourceSelection(b.source, sourceSelection)
+    && (!selectedSkills.size || listSkills(b).some((skill) => selectedSkills.has(skill)))
+    && (!selectedAbilities.size || b.abilityOptions?.some((ability) => selectedAbilities.has(ability))))
+    .sort((a, b) => getLabel(a.name).localeCompare(getLabel(b.name), "uk"));
+  const primaryBackgrounds = shown.filter((b) => b.source === primarySource);
+  const otherBackgrounds = shown.filter((b) => b.source !== primarySource);
 
   const renderBackgroundCard = (b: BackgroundI) => {
     const originFeat = findOriginFeat(feats, b.originFeatId);
@@ -111,6 +128,7 @@ export const BackgroundsForm = (
         testId={`background-${b.name}`}
         title={getLabel(b.name)}
         englishTitle={backgroundTranslationsEng[b.name]}
+        supplementName={b.source ? findSourceLabel(b.source) : null}
         note={describeBackgroundSkills(b)}
         secondaryNote={describeBackgroundFeature(b, originFeat)}
         visual={getBackgroundCreationVisual(b.name)}
@@ -136,9 +154,6 @@ export const BackgroundsForm = (
         <h2 className="font-rpg-display text-3xl font-semibold uppercase tracking-widest text-slate-200 sm:text-4xl">
           Оберіть передісторію
         </h2>
-        <p className="text-sm text-slate-400">
-          {is2024 ? "Варіанти походження з Книги Гравця (2024)." : "Спершу показані варіанти з Книги Гравця (2014), решта в акордеоні нижче."}
-        </p>
       </div>
 
       <div className="glass-panel border-gradient-rpg rounded-xl p-3 sm:p-4">
@@ -167,26 +182,27 @@ export const BackgroundsForm = (
               </Button>
             )}
           </div>
+          <Button type="button" variant="outline" onClick={() => setFiltersOpen(true)} className="min-h-11 shrink-0 gap-2">
+            <SlidersHorizontal aria-hidden className="size-4" />
+            Фільтри{filterCount ? ` · ${filterCount}` : ""}
+          </Button>
         </div>
       </div>
 
-      {hasNoResults && (
+      {!shown.length && (
         <p className="text-center text-sm text-slate-400">Нічого не знайдено.</p>
       )}
 
       <div className="space-y-4">
-        <div>
-          <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-sm font-semibold text-white">{is2024 ? "Книга Гравця (2024)" : "Книга Гравця (2014)"}</p>
-            <Badge variant="outline" className="border-white/15 bg-white/5 text-slate-200">Джерело</Badge>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
-            {primaryBackgrounds.map(renderBackgroundCard)}
-          </div>
-        </div>
+        {primaryBackgrounds.length > 0 ? (
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-white">{findSourceLabel(primarySource)}</h3>
+            <div className="grid gap-4 sm:grid-cols-2">{primaryBackgrounds.map(renderBackgroundCard)}</div>
+          </section>
+        ) : null}
 
         {otherBackgrounds.length > 0 && (
-          <details className="glass-panel border-gradient-rpg rounded-xl" open={forceOpenOther || undefined}>
+          <details className="glass-panel border-gradient-rpg rounded-xl" open={Boolean(normalizedBackgroundSearch || filterCount || !primaryBackgrounds.length) || undefined}>
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-white hover:bg-white/5 [&::-webkit-details-marker]:hidden">
               Інші джерела
             </summary>
@@ -199,6 +215,14 @@ export const BackgroundsForm = (
         )}
       </div>
 
+      {filtersOpen ? (
+        <BackgroundsFilterDialog open={filtersOpen} onOpenChange={setFiltersOpen} is2024={is2024}
+          availableSkills={availableSkills} selectedSkills={selectedSkills} toggleSkill={(skill) => toggleIn("skill", skill)}
+          availableAbilities={availableAbilities} selectedAbilities={selectedAbilities} toggleAbility={(ability) => toggleIn("abl", ability)}
+          availableSources={availableSources} sourceSelection={sourceSelection} toggleSource={(source) => changeFilters((next) => toggleSourceParam(next, source))}
+          toggleHomebrew={() => changeFilters(toggleHomebrewParam)} clearFilters={() => setFilters(new URLSearchParams())}
+        />
+      ) : null}
       <PrerequisiteConfirmationDialog
         open={lockedBackgroundPending !== null}
         onOpenChange={(open) => {

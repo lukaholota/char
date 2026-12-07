@@ -135,7 +135,7 @@ export const CreationCard: React.FC<CreationCardProps> = ({
                   {note ? <span className="text-slate-300/80">{note}</span> : null}
                 </div>
               )}
-              {supplementName ? <SupplementChip name={supplementName} iconClassName={metaClassName} /> : null}
+              {supplementName ? <SourceChip name={supplementName} iconClassName={metaClassName} /> : null}
             </div>
           )}
           {secondaryNote && (
@@ -162,7 +162,7 @@ function buildPlainCardMeta({ lockNote, supplementName, note, secondaryNote, met
   return (
     <>
       {lockNote ? <LockChip note={lockNote} /> : null}
-      {supplementName ? <SupplementChip name={supplementName} iconClassName={metaClassName} /> : null}
+      {supplementName ? <SourceChip name={supplementName} iconClassName={metaClassName} /> : null}
       {note ? <span>{note}</span> : null}
       {secondaryNote ? <span className={metaClassName}>{secondaryNote}</span> : null}
     </>
@@ -183,7 +183,7 @@ function LockChip({ note, className }: { note: string; className?: string }) {
   );
 }
 
-function SupplementChip({ name, iconClassName, className }: { name: string; iconClassName: string; className?: string }) {
+function SourceChip({ name, iconClassName, className }: { name: string; iconClassName: string; className?: string }) {
   return (
     <span
       className={clsx(
@@ -192,7 +192,7 @@ function SupplementChip({ name, iconClassName, className }: { name: string; icon
       )}
     >
       <BookMarked aria-hidden className={clsx("h-3.5 w-3.5 shrink-0", iconClassName)} />
-      Доповнення · {name}
+      {name}
     </span>
   );
 }

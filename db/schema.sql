@@ -2422,6 +2422,7 @@ CREATE TABLE public.game_map_creature (
     border_color character varying(5),
     controller_member_id integer,
     hp_temp smallint DEFAULT 0 NOT NULL,
+    resources jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT game_map_creature_border_color_check CHECK (((border_color)::text = ANY ((ARRAY['green'::character varying, 'red'::character varying])::text[]))),
     CONSTRAINT game_map_creature_custom_name_check CHECK (((custom_name IS NULL) OR ((length(btrim((custom_name)::text)) >= 1) AND (length(btrim((custom_name)::text)) <= 40)))),
     CONSTRAINT game_map_creature_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
@@ -2440,6 +2441,7 @@ ALTER TABLE ONLY public.game_map_creature ALTER COLUMN is_name_hidden SET (pg_at
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN border_color SET (pg_attver=9578206816);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN controller_member_id SET (pg_attver=9661039392);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN hp_temp SET (pg_attver=9708901480);
+ALTER TABLE ONLY public.game_map_creature ALTER COLUMN resources SET (pg_attver=10223624856);
 
 
 --

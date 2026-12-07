@@ -1,18 +1,27 @@
 "use client";
 
-import { useId, type PointerEvent, type ReactNode } from "react";
+import { memo, useId, type PointerEvent, type ReactNode } from "react";
+import { OBSIDIAN } from "@/styles/palette";
 import { cn } from "@/lib/utils";
 import { buildAreaPath, type AreaPlacement } from "@/rules/game-areas";
 import { isFogStroke, type FogStroke, type SceneFog } from "@/rules/game-fog";
 import { buildStrokePath } from "@/rules/map-strokes";
 import { MAP_VIEW_WIDTH, buildGridLinesPath, toViewPoint, type MapFrame } from "@/rules/game-grid";
 import type { TokenPosition } from "@/rules/game-map";
+import { MapRaster } from "./MapRaster";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
 
 type Point = { clientX: number; clientY: number };
 export type MapRect = { x: number; y: number; width: number; height: number };
 type MapSegment = { from: TokenPosition; to: TokenPosition };
 export type AreaLook = "saved" | "selected" | "draft";
+
+export const MAP_VIEWPORT_PAINT_STYLE = {
+  left: "var(--map-paint-left, 0%)",
+  top: "var(--map-paint-top, 0%)",
+  width: "var(--map-paint-width, 100%)",
+  height: "var(--map-paint-height, 100%)",
+};
 
 export function MapSvg({ aspect, className, children }: { aspect: number; className?: string; children: ReactNode }) {
   return (
@@ -36,17 +45,17 @@ const FOG_EDGE = 0.7;
 
 /// Майстер бачить мапу крізь напівпрозорий туман з чіткими краями для правок; гравці — суцільну темряву, що мʼяко
 /// розходиться назовні: край розширено перед розмиттям, тож усередині туману нічого не просвічує.
-export function MapFogLayer({ fog, aspect, isVeil, className }: { fog: SceneFog; aspect: number; isVeil: boolean; className?: string }) {
+export const MapFogLayer = memo(function MapFogLayer({ fog, aspect, isVeil, className }: { fog: SceneFog; aspect: number; isVeil: boolean; className?: string }) {
   const maskId = useId();
   return (
-    <MapSvg aspect={aspect} className={className}>
+    <MapRaster aspect={aspect} className={className}>
       <defs>
         <FogMask id={maskId} fog={fog} aspect={aspect} isVeil={isVeil} />
       </defs>
-      <rect width={MAP_VIEW_WIDTH} height={MAP_VIEW_WIDTH / aspect} mask={`url(#${CSS.escape(maskId)})`} className={isVeil ? "fill-slate-950/55" : "fill-slate-900"} />
-    </MapSvg>
+      <rect width={MAP_VIEW_WIDTH} height={MAP_VIEW_WIDTH / aspect} mask={`url(#${CSS.escape(maskId)})`} fill={isVeil ? OBSIDIAN[950] : OBSIDIAN[900]} fillOpacity={isVeil ? 0.55 : 1} />
+    </MapRaster>
   );
-}
+});
 
 /// Біле — туман, чорне — відкрите.
 export function FogMask({ id, fog, aspect, isVeil }: { id: string; fog: SceneFog; aspect: number; isVeil: boolean }) {

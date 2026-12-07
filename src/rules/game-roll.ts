@@ -23,10 +23,16 @@ export type GameRoll = {
   bonusParts?: DamageBonusPart[];
   mood?: RollMood;
   critical?: CriticalDamage;
+  damageMultiplier?: DamageMultiplier;
 };
 
 /// Критичне влучання за правилами кампанії: подвоєні кубики (за книгою) або подвоєна сума шкоди.
 export type CriticalDamage = "DICE" | "TOTAL";
+export type DamageMultiplier = 0.5 | 2;
+
+export function scaleDamage(total: number, multiplier: DamageMultiplier | undefined): number {
+  return multiplier === undefined ? total : Math.floor(total * multiplier);
+}
 
 export const CRITICAL_DAMAGE_LABELS: Record<CriticalDamage, string> = { DICE: "Критичне влучання: кубики ×2", TOTAL: "Критичне влучання: шкода ×2" };
 
@@ -66,13 +72,13 @@ export function parseJournalMessage(raw: unknown): string | null {
   return text.length > 0 && text.length <= JOURNAL_MESSAGE_LENGTH ? text : null;
 }
 
-type RolledDice = Pick<GameRoll, "d20Mode" | "bonus" | "critical"> & { groups: readonly { values: readonly number[] }[]; extra: readonly { sign: 1 | -1; value: number }[] };
+type RolledDice = Pick<GameRoll, "d20Mode" | "bonus" | "critical" | "damageMultiplier"> & { groups: readonly { values: readonly number[] }[]; extra: readonly { sign: 1 | -1; value: number }[] };
 
 export function computeGameRollTotal(roll: RolledDice): number {
   const mainValues = roll.groups.flatMap((group) => group.values);
   const base = roll.d20Mode ? pickD20Value(mainValues, roll.d20Mode) : mainValues.reduce((sum, value) => sum + value, 0);
   const extraTotal = roll.extra.reduce((sum, die) => sum + die.sign * die.value, 0);
-  return applyCriticalTotal(limitRollTotal(base + extraTotal + roll.bonus, roll.d20Mode !== null, extraTotal), roll.critical);
+  return scaleDamage(applyCriticalTotal(limitRollTotal(base + extraTotal + roll.bonus, roll.d20Mode !== null, extraTotal), roll.critical), roll.damageMultiplier);
 }
 
 export function findNaturalD20(roll: Pick<GameRoll, "d20Mode" | "groups">): "NAT_20" | "NAT_1" | null {
@@ -133,6 +139,7 @@ function findShapeProblem(roll: Record<string, unknown>, isDiceless: boolean): s
   if (roll.damageType !== undefined && !isDamageTypeKey(roll.damageType)) return "bad damage type";
   if (roll.bonusParts !== undefined && !isBonusPartList(roll.bonusParts)) return "bad bonus parts";
   if (roll.mood !== undefined && !isRollMood(roll.mood)) return "bad mood";
+  if (roll.damageMultiplier !== undefined && (isDiceless || roll.d20Mode !== null || (roll.damageMultiplier !== 0.5 && roll.damageMultiplier !== 2))) return "bad damage multiplier";
   if (roll.critical !== undefined && (roll.d20Mode !== null || !isCriticalDamage(roll.critical))) return "bad critical";
   return null;
 }

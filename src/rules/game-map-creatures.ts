@@ -1,3 +1,4 @@
+import { readCreatureResources, type CreatureResource } from "./game-creature-resources";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { findCreatureHitPoints, isCreatureDown, type CreatureHitPoints } from "@/rules/creature-hit-points";
 import type { TokenLight } from "@/rules/game-lighting";
@@ -50,6 +51,7 @@ export type MapCreatureRow = {
   hpMax: number | null;
   hpCurrent: number | null;
   hpTemp?: number;
+  resources?: unknown;
   conditions: string[];
   exhaustionLevel: number;
   lightBrightFeet: number;
@@ -86,6 +88,7 @@ export type MapCreatureView = {
   tokenTransform: TokenTransform;
   hitPoints: CreatureHitPoints | null;
   isDown: boolean;
+  resources?: CreatureResource[];
   conditions: TokenConditions;
   light: TokenLight;
   floor: number | null;
@@ -188,6 +191,7 @@ export function buildMapCreatureViews(
         tokenTransform: readTokenTransform(row),
         hitPoints: canSeeStatblock ? hitPoints : null,
         isDown: isCreatureDown(hitPoints),
+        ...(canSeeStatblock && row.resources ? { resources: readCreatureResources(row.resources) } : {}),
         conditions: normalizeTokenConditions(row),
         light: { brightFeet: row.lightBrightFeet, dimFeet: row.lightDimFeet },
         floor: row.floor ?? null,

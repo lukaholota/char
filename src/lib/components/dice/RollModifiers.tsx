@@ -5,12 +5,12 @@ import type { DiceRollAction, ExtraDie } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { Switch } from "@/components/ui/switch";
 import { formatModifier } from "@/lib/logic/utils";
-import { ROLL_MOODS, type RollMood } from "@/rules/game-roll";
+import { ROLL_MOODS, type DamageMultiplier, type RollMood } from "@/rules/game-roll";
 import { cn } from "@/lib/utils";
 import { formatExtraDice } from "./roll-contexts";
 import { chooseRollPreference, ROLL_SWITCH_LABELS, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
 
-export type RollModifiers = { dice: ExtraDie[]; bonus: number };
+export type RollModifiers = { dice: ExtraDie[]; bonus: number; damageMultiplier?: DamageMultiplier };
 
 export const NO_ROLL_MODIFIERS: RollModifiers = { dice: [], bonus: 0 };
 
@@ -23,16 +23,16 @@ const IDLE = "border-white/10 bg-slate-900/60 text-slate-200 hover:bg-slate-800"
 const ACTIVE = "border-amber-400/50 bg-amber-500/20 text-amber-50";
 
 export function hasRollModifiers(modifiers: RollModifiers): boolean {
-  return modifiers.dice.length > 0 || modifiers.bonus !== 0;
+  return modifiers.dice.length > 0 || modifiers.bonus !== 0 || modifiers.damageMultiplier !== undefined;
 }
 
 export function applyRollModifiers(action: DiceRollAction, modifiers: RollModifiers): DiceRollAction {
   if (!hasRollModifiers(modifiers)) return action;
-  return { ...action, bonus: action.bonus + modifiers.bonus, extraDice: [...(action.extraDice ?? []), ...modifiers.dice] };
+  return { ...action, bonus: action.bonus + modifiers.bonus, extraDice: [...(action.extraDice ?? []), ...modifiers.dice], ...(!action.isD20 && modifiers.damageMultiplier ? { damageMultiplier: modifiers.damageMultiplier } : {}) };
 }
 
 export function describeRollModifiers(modifiers: RollModifiers): string {
-  return [formatExtraDice(modifiers.dice), modifiers.bonus ? formatModifier(modifiers.bonus) : ""].filter(Boolean).join(" ");
+  return [formatExtraDice(modifiers.dice), modifiers.bonus ? formatModifier(modifiers.bonus) : "", modifiers.damageMultiplier === 2 ? "×2" : modifiers.damageMultiplier === 0.5 ? "÷2" : ""].filter(Boolean).join(" ");
 }
 
 export function addSituationalDie(modifiers: RollModifiers, sides: number, sign: 1 | -1): RollModifiers {
@@ -64,9 +64,9 @@ export function RollModifiersToggle({ isOpen, modifiers, onToggle }: { isOpen: b
   );
 }
 
-type PanelProps = { modifiers: RollModifiers; sign: 1 | -1; onSign: (sign: 1 | -1) => void; onChange: (modifiers: RollModifiers) => void };
+type PanelProps = { isDamage: boolean; modifiers: RollModifiers; sign: 1 | -1; onSign: (sign: 1 | -1) => void; onChange: (modifiers: RollModifiers) => void };
 
-export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelProps) {
+export function RollModifiersPanel({ isDamage, modifiers, sign, onSign, onChange }: PanelProps) {
   const isFull = modifiers.dice.length >= MAX_DICE;
   return (
     <div role="group" aria-label="Модифікатори кидка" className="space-y-2 rounded-xl border border-white/10 bg-slate-900/40 p-2">
@@ -116,6 +116,15 @@ export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelP
           Скинути
         </button>
       </div>
+      {isDamage ? (
+        <div className="flex items-center gap-1.5" role="group" aria-label="Множник шкоди">
+          <span className="flex-1 px-1 text-sm text-slate-300">Шкода</span>
+          {([2, 0.5] as const).map((factor) => {
+            const selected = modifiers.damageMultiplier === factor;
+            return <button key={factor} type="button" aria-pressed={selected} onClick={() => onChange({ ...modifiers, damageMultiplier: selected ? undefined : factor })} className={cn(BUTTON, "min-w-11 px-2", selected ? ACTIVE : IDLE)}>{factor === 2 ? "×2" : "÷2"}</button>;
+          })}
+        </div>
+      ) : null}
       <RollMoodPicker />
       <PreferenceSwitch preference="isRollInstant" />
       <PreferenceSwitch preference="isTrayClosedAfterRoll" />

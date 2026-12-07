@@ -4,6 +4,7 @@ import { BackgroundCategory, Classes, Races } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createCharacter } from "@/lib/actions/character";
 import { applyHpChange, setDeathSaves } from "@/lib/actions/combat-actions";
+import { bindMemberPers, createGameSession, saveGameSessionHouseRules } from "@/server/db/game-sessions";
 import type { HpMode } from "@/lib/offline/operations";
 import { minimalForm } from "../helpers/build-form";
 import { backgroundByName, classByName, raceByName } from "../helpers/seed-lookup";
@@ -131,4 +132,23 @@ describe.each([
 
     expect(await prisma.pers.findUniqueOrThrow({ where: { persId }, select: COMBAT_STATE })).toMatchObject(HEALTHY);
   });
+});
+
+it("поріг кампанії допускає від’ємні ХП й замінює ряткидки від смерті", async () => {
+  const email = "combat-negative-hp@golden.test";
+  const persId = await createFighter(email);
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+  const room = await createGameSession(user.id, "Глобальна кампанія");
+  if (!room.ok) throw new Error(room.error);
+  await bindMemberPers(room.value.id, user.id, persId);
+  await saveGameSessionHouseRules(room.value.id, user.id, { deathHpThreshold: -30 });
+  await prisma.pers.update({ where: { persId }, data: { ...HEALTHY, currentHp: 5, tempHp: 2 } });
+
+  await expect(applyHpChange({ persId, mode: "damage", amount: 10, operationId: randomUUID() }))
+    .resolves.toMatchObject({ success: true, currentHp: -3, isDead: false, tempHp: 0 });
+  await expect(setDeathSaves({ persId, successes: 3, failures: 0 })).resolves.toMatchObject({ success: false });
+  await expect(applyHpChange({ persId, mode: "damage", amount: 40 }))
+    .resolves.toMatchObject({ success: true, currentHp: -30, isDead: true, deathSaveSuccesses: 0, deathSaveFailures: 0 });
+  await expect(applyHpChange({ persId, mode: "set-current", amount: 1 }))
+    .resolves.toMatchObject({ success: true, currentHp: 1, isDead: false });
 });

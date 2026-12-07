@@ -3,7 +3,7 @@ import type { DamageTypeKey } from "@/rules/types";
 import { create } from "zustand";
 
 import type { D20Mode } from "@/rules/dice-roll";
-import type { CriticalDamage } from "@/rules/game-roll";
+import type { CriticalDamage, DamageMultiplier } from "@/rules/game-roll";
 import type { SaveEffect } from "@/rules/creature-save";
 import type { AreaShape } from "@/rules/game-areas";
 import type { SaveSpellRef } from "@/rules/game-roll-saves";
@@ -38,6 +38,7 @@ export interface DiceRollAction {
   bonusParts?: DamageBonusPart[];
   targetSave?: TargetSaveRequest;
   critical?: CriticalDamage;
+  damageMultiplier?: DamageMultiplier;
 }
 
 export interface DiceRollContext {

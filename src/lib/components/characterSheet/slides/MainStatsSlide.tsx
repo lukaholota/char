@@ -22,6 +22,8 @@ import { HeroicInspirationRow } from "@/lib/components/characterSheet/HeroicInsp
 import { SheetNotesField } from "@/lib/components/characterSheet/SheetNotesField";
 import { grantsHeroicInspirationOnLongRest, limitHeroicInspirationCount } from "@/rules/heroic-inspiration";
 import { applyOfflineOperation, type HpMode, type OfflineOperation, type OfflinePersState } from "@/lib/offline/operations";
+import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { findDeathHpThreshold } from "@/rules/house-rules";
 import { HitPointsEditor, type HitPointsEdit } from "@/components/ui/HitPointsEditor";
 import { updateMaxHp } from "@/lib/actions/bonus-actions";
 import { commitOptimisticSave } from "@/lib/components/characterSheet/commit-optimistic-save";
@@ -86,9 +88,11 @@ interface MainStatsSlideProps {
   isReadOnly?: boolean;
   /// Другий шар: `pers` уже підмінений, а звідси беруться позначки й власні числа поруч.
   beastForm?: BeastFormView;
+  pinnedResources?: React.ReactNode;
+  isInRoom?: boolean;
 }
 
-const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isReadOnly, beastForm }: MainStatsSlideProps) {
+const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isReadOnly, beastForm, pinnedResources, isInRoom }: MainStatsSlideProps) {
   /// Правки завжди пишуться у власний лист, а не в синтетичний: інакше «зберегти» записало б
   /// персонажу характеристики ведмедя.
   const editablePers = beastForm?.ownPers ?? pers;
@@ -353,17 +357,21 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
     cha: Ability.CHA,
   };
 
+  const campaignId = useGameSessionLiveStore((state) => isInRoom && state.view?.members.some((member) => member.persId === persId) ? state.view.id : undefined);
+  const roomDeathHpThreshold = useGameSessionLiveStore((state) => campaignId !== undefined && state.view?.id === campaignId ? state.view.houseRules.deathHpThreshold ?? null : undefined);
+  const deathHpThreshold = roomDeathHpThreshold === undefined ? findDeathHpThreshold(pers.gameSessionMembers) : roomDeathHpThreshold;
   const hpTitle = useMemo(() => {
     if (isDead) return "Персонаж мертвий";
-    if (localCurrentHp <= 0) return "0 HP — кидки смерті";
+    if (localCurrentHp <= 0) return deathHpThreshold === null ? "0 HP: ряткидки від смерті" : "Персонаж без тями";
     return "Здоровʼя";
-  }, [isDead, localCurrentHp]);
+  }, [deathHpThreshold, isDead, localCurrentHp]);
 
   const readCombatState = (): OfflinePersState => ({
     persId,
     currentHp: localCurrentHp,
     maxHp: Math.max(1, Math.trunc(Number(localMaxHp) || 1)),
     tempHp: localTempHp,
+    deathHpThreshold,
     deathSaveSuccesses: deathSuccesses,
     deathSaveFailures: deathFailures,
     isDead,
@@ -419,8 +427,8 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
     return next;
   };
 
-  const changeHp = (mode: HpMode, amount: number, operation = buildOperation({ kind: "hp", mode, amount }), from = readCombatState()) => {
-    const next = commitCombatOperation(operation, (operationId) => applyHpChange({ persId, mode, amount, operationId }), "Не вдалося оновити HP", from);
+  const changeHp = (mode: HpMode, amount: number, operation = buildOperation({ kind: "hp", mode, amount, campaignId }), from = readCombatState()) => {
+    const next = commitCombatOperation(operation, (operationId) => applyHpChange({ persId, mode, amount, operationId, campaignId }), "Не вдалося оновити HP", from);
     if (mode === "damage") sheetStates?.promptConcentrationCheck(amount);
     return next;
   };
@@ -448,7 +456,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
   /// Хіти вже змінила кімната: той самий ідентифікатор сервер визнає повтором і просто віддає свіжий стан листа.
   const syncRoomHitPoints = (mode: "damage" | "heal", amount: number, operationId: string, isOthersHero?: boolean) => {
     startHpTransition(async () => {
-      const res = await applyHpChange({ persId, mode, amount, operationId });
+      const res = await applyHpChange({ persId, mode, amount, operationId, campaignId });
       if (res.success) writeCombatState({ ...readCombatState(), ...res });
     });
     if (mode === "damage" && !isOthersHero) sheetStates?.promptConcentrationCheck(amount);
@@ -461,7 +469,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
   const setSaves = (nextSuccess: number, nextFail: number) => {
     const successes = Math.max(0, Math.min(3, Math.trunc(nextSuccess)));
     const failures = Math.max(0, Math.min(3, Math.trunc(nextFail)));
-    commitCombatOperation(buildOperation({ kind: "death-saves", successes, failures }), () => setDeathSaves({ persId, successes, failures }), "Не вдалося оновити кидки смерті");
+    commitCombatOperation(buildOperation({ kind: "death-saves", successes, failures, campaignId }), () => setDeathSaves({ persId, successes, failures, campaignId }), "Не вдалося оновити кидки смерті");
   };
 
   const changeHeroicInspirationCount = (next: number) => {
@@ -645,6 +653,8 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         </button>
       </div>
 
+      {pinnedResources}
+
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
         {attributes.map((attr) => {
           const ability = abilityByKey[attr.key];
@@ -737,9 +747,9 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
           </DialogHeader>
 
           <div className="space-y-3">
-            <HitPointsEditor current={localCurrentHp} max={localMaxHp} temp={localTempHp} disabled={isHpPending || Boolean(isReadOnly)} onApply={applyHpEdit} />
+            <HitPointsEditor allowNegative={deathHpThreshold !== null} current={localCurrentHp} max={localMaxHp} temp={localTempHp} disabled={isHpPending || Boolean(isReadOnly)} onApply={applyHpEdit} />
 
-            {localCurrentHp <= 0 ? (
+            {localCurrentHp <= 0 && deathHpThreshold === null ? (
               <div className="rounded-lg border border-white/10 bg-slate-900/40 p-3 space-y-3">
                 <div className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Кидки смерті</div>
                 <div className="grid grid-cols-2 gap-3">

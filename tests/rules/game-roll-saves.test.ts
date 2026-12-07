@@ -119,3 +119,10 @@ describe("шкода двох типів", () => {
     expect(single.rows[0].defenses).toEqual([]);
   });
 });
+
+it("масштабує другу частину шкоди і зберігає округлений підсумок", () => {
+  const effect = { ability: "DEX", damageType: "bludgeoning", secondDamageType: "cold", isHalfOnSave: true } as const;
+  const groups = [{ sides: 8, values: [7] }, { sides: 6, values: [5] }];
+  expect(splitSaveDamage({ groups, total: 6, damageMultiplier: 0.5 }, effect)).toEqual({ rolledDamage: 4, secondRolledDamage: 2 });
+  expect(splitSaveDamage({ groups, total: 24, damageMultiplier: 2 }, effect)).toEqual({ rolledDamage: 14, secondRolledDamage: 10 });
+});

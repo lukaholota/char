@@ -1,3 +1,4 @@
+import { parseCampaignHouseRules } from "@/rules/house-rules";
 import type { Prisma } from "@prisma/client";
 import { loadRoomCreatures } from "@/server/db/room-creatures";
 import { calculateFinalInitiative } from "@/lib/logic/bonus-calculator";
@@ -109,6 +110,49 @@ export async function setCombatantInitiative(sessionId: number, userId: number, 
   return edited;
 }
 
+export async function removeCombatant(sessionId: number, userId: number, combatantId: number): Promise<GameSessionResult<null>> {
+  const gm = await findActiveGmSession(sessionId, userId);
+  if (!gm.ok) return gm;
+  const removed = await prisma.$transaction(async (tx) => {
+    const state = await lockCombatState(tx, sessionId);
+    if (state.round === null) return fail("no_combat");
+    if (!await removeQueuedCombatants(tx, sessionId, { ...state, round: state.round }, [combatantId])) return fail("combatant_gone");
+    return succeed(null);
+  });
+  if (removed.ok) await signalGameSession(sessionId, "session");
+  return removed;
+}
+
+export async function removeDefeatedCombatants(tx: Transaction, sessionId: number) {
+  const session = await tx.gameSession.findUnique({ where: { id: sessionId }, select: { combatRound: true, houseRules: true } });
+  if (session?.combatRound == null || !parseCampaignHouseRules(session.houseRules).isDefeatedAutoRemoved) return;
+  const state = await lockCombatState(tx, sessionId);
+  if (state.round === null) return;
+  const defeated = await tx.gameCombatant.findMany({
+    where: { gameSessionId: sessionId, gameMapCreature: { hpCurrent: 0, isAlly: false, controllerMemberId: null } },
+    select: { id: true },
+  });
+  if (defeated.length) await removeQueuedCombatants(tx, sessionId, { ...state, round: state.round }, defeated.map((row) => row.id));
+}
+
+async function removeQueuedCombatants(tx: Transaction, sessionId: number, state: CombatState & { round: number }, ids: number[]) {
+  const order = await readCombatOrder(tx, sessionId);
+  const deleted = await tx.gameCombatant.deleteMany({ where: { id: { in: ids }, gameSessionId: sessionId } });
+  if (!deleted.count) return false;
+  const removed = new Set(ids);
+  const index = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
+  const remaining = order.filter((row) => !removed.has(row.id));
+  const nearest = order.slice(index).find((row) => !removed.has(row.id));
+  const next = nearest ?? remaining[0];
+  const wraps = !nearest && next !== undefined;
+  await tx.gameSession.update({ where: { id: sessionId }, data: {
+    combatRound: state.round + Number(wraps),
+    combatTurn: next ? remaining.findIndex((row) => row.id === next.id) : 0,
+    combatCurrentCombatantId: next?.id ?? null,
+  } });
+  return true;
+}
+
 export async function addMissingCombatants(sessionId: number, userId: number, pick: CombatPick = null): Promise<GameSessionResult<{ addedCount: number }>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
@@ -172,12 +216,15 @@ function collectKnownPresence(known: { persId: number | null; gameMapCreatureId:
 }
 
 async function rollNewCombatants(sessionId: number, known: CombatPresence, pick: CombatPick): Promise<NewCombatant[]> {
-  const [members, creatures] = await Promise.all([
+  const [members, creatures, session] = await Promise.all([
     prisma.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { persId: true } }),
-    prisma.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true, creatureKey: true, ruleset: true } }),
+    prisma.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true, creatureKey: true, ruleset: true, isAlly: true, controllerMemberId: true, hpCurrent: true } }),
+    prisma.gameSession.findUnique({ where: { id: sessionId }, select: { houseRules: true } }),
   ]);
   const newPersIds = members.flatMap((member) => (member.persId === null || known.persIds.has(member.persId) || !isPickedForCombat(pick, "persIds", member.persId) ? [] : [member.persId]));
-  const pickedCreatures = creatures.filter((creature) => !known.creatureIds.has(creature.id) && isPickedForCombat(pick, "creatureIds", creature.id));
+  const removeDefeated = parseCampaignHouseRules(session?.houseRules).isDefeatedAutoRemoved;
+  const eligibleCreatures = removeDefeated ? creatures.filter((row) => row.isAlly || row.controllerMemberId !== null || row.hpCurrent !== 0) : creatures;
+  const pickedCreatures = eligibleCreatures.filter((creature) => !known.creatureIds.has(creature.id) && isPickedForCombat(pick, "creatureIds", creature.id));
   const [heroes, findCreature] = await Promise.all([listHeroesAwaitingRoll(newPersIds), loadRoomCreatures(pickedCreatures)]);
   const monsters = pickedCreatures
     .map((creature) => {

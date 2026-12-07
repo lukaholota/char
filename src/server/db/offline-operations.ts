@@ -1,3 +1,4 @@
+import { findCampaignDeathHpThreshold } from "./combat-state";
 import { canEditPers } from "@/lib/actions/pers";
 import { Prisma } from "@prisma/client";
 
@@ -115,13 +116,15 @@ export async function applyPersFieldOperation(userId: number, operation: Offline
 }
 
 /// Те саме всередині чужої транзакції: удар у кімнаті знімає хіти героя разом із записом кидка.
-export async function applyPersFieldOperationIn(tx: Prisma.TransactionClient, userId: number, operation: OfflineOperation): Promise<ApplyOfflineOperationResult> {
+export async function applyPersFieldOperationIn(tx: Prisma.TransactionClient, userId: number, operation: OfflineOperation, campaignId?: number): Promise<ApplyOfflineOperationResult> {
   const pers = await tx.pers.findUniqueOrThrow({ where: { persId: operation.persId }, select: OFFLINE_PERS_SELECT });
   const claimed = await claimOperation(tx, userId, operation);
   if (!claimed) return { ok: true, duplicate: true };
 
   const maxima = needsSlotMaxima(operation) ? await findSpellSlotMaxima(operation.persId) : NO_SLOT_MAXIMA;
-  const next = applyOfflineOperation({ ...pers, ...maxima }, operation);
+  const deathHpThreshold = operation.kind === "hp" || operation.kind === "death-saves" ? await findCampaignDeathHpThreshold(operation.persId, tx, campaignId ?? operation.campaignId) : null;
+  if (operation.kind === "death-saves" && deathHpThreshold !== null) return { ok: true, duplicate: false };
+  const next = applyOfflineOperation({ ...pers, ...maxima, deathHpThreshold }, operation);
   await tx.pers.update({ where: { persId: operation.persId }, data: buildPersUpdate(operation, next) });
 
   return { ok: true, duplicate: false };

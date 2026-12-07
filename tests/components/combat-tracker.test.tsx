@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   endOwnCombatTurnAction: vi.fn(),
   setCombatantInitiativeAction: vi.fn(),
   addCombatantsAction: vi.fn(),
+  removeCombatantAction: vi.fn(),
   refresh: vi.fn(),
   toastError: vi.fn(),
   captureGameEvent: vi.fn(),
@@ -27,15 +28,21 @@ vi.mock("@/lib/actions/game-sessions", () => ({
   endOwnCombatTurnAction: mocks.endOwnCombatTurnAction,
   setCombatantInitiativeAction: mocks.setCombatantInitiativeAction,
   addCombatantsAction: mocks.addCombatantsAction,
+  removeCombatantAction: mocks.removeCombatantAction,
 }));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: mocks.refresh }), useNoAiMode: () => ({ enabled: false }) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError, info: vi.fn() } }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: mocks.captureGameEvent }));
 
-import { CombatTracker, CompactCombatContext, PickedCombatButton } from "@/components/games/CombatTracker";
+import { CombatTracker, CompactCombatContext, useShareMapPick } from "@/components/games/CombatTracker";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { resetOptimisticValues } from "@/components/games/optimistic-values";
 import { DEFAULT_ATMOSPHERE } from "@/rules/game-atmosphere";
+
+function MapPick({ pick }: { pick: { persIds: number[]; creatureIds: number[] } }) {
+  useShareMapPick(pick);
+  return null;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -46,6 +53,7 @@ beforeEach(() => {
   mocks.startCombatAction.mockResolvedValue({ ok: true, value: { combatantCount: 3 } });
   mocks.activateGameSceneAction.mockResolvedValue({ ok: true, value: null });
   mocks.endCombatAction.mockResolvedValue({ ok: true, value: { rounds: 2 } });
+  mocks.removeCombatantAction.mockResolvedValue({ ok: true, value: null });
   mocks.addCombatantsAction.mockResolvedValue({ ok: true, value: { addedCount: 1 } });
 });
 afterEach(cleanup);
@@ -81,7 +89,7 @@ describe("трекер бою", () => {
 
   it("токени, виділені рамкою, головна кнопка бере в бій лише їх; без виділення — знову всіх", async () => {
     const pick = { persIds: [20], creatureIds: [5] };
-    const { rerender } = render(<><CombatTracker view={gmView()} /><PickedCombatButton view={gmView()} pick={pick} /></>);
+    const { rerender } = render(<><CombatTracker view={gmView()} /><MapPick pick={pick} /></>);
     fireEvent.click(screen.getAllByRole("button", { name: "Почати бій з вибраними: 2" })[0]);
     await waitFor(() => expect(mocks.startCombatAction).toHaveBeenCalledWith(7, pick));
     rerender(<CombatTracker view={gmView()} />);
@@ -161,13 +169,13 @@ describe("трекер бою", () => {
 
   it("майстер переходить уперед і назад, додає нових і завершує бій лише після підтвердження", async () => {
     const borin = { heroId: 4, heroSlot: 0, isCutout: false, userId: 4, name: "Оля", role: "PLAYER" as const, persId: 40, persName: "Борін", avatarUrl: null, isOnline: true, token: null, tokenTransform: { rotation: 0, scale: 100 }, conditions: { conditions: [], exhaustionLevel: 0 }, lifeState: { kind: "up" as const } };
-    render(<><CombatTracker view={gmView({ combat, members: [borin] })} /><ConfirmDialogHost /></>);
+    render(<><CombatTracker view={gmView({ combat, members: [borin] })} /><MapPick pick={{ persIds: [20, 40], creatureIds: [5] }} /><ConfirmDialogHost /></>);
     fireEvent.click(screen.getByRole("button", { name: /Наступний хід/ }));
     await waitFor(() => expect(mocks.advanceCombatTurnAction).toHaveBeenCalledWith(7, 1));
     fireEvent.click(screen.getByRole("button", { name: /Назад/ }));
     await waitFor(() => expect(mocks.advanceCombatTurnAction).toHaveBeenCalledWith(7, -1));
-    fireEvent.click(screen.getByRole("button", { name: "Додати в бій: Борін" }));
-    await waitFor(() => expect(mocks.addCombatantsAction).toHaveBeenCalledWith(7));
+    fireEvent.click(screen.getByRole("button", { name: "Додати в бій" }));
+    await waitFor(() => expect(mocks.addCombatantsAction).toHaveBeenCalledWith(7, { persIds: [40], creatureIds: [] }));
 
     fireEvent.click(screen.getByRole("button", { name: "Завершити бій" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Завершити бій?" })).getByRole("button", { name: "Скасувати" }));
@@ -179,12 +187,17 @@ describe("трекер бою", () => {
     expect(mocks.captureGameEvent).toHaveBeenCalledWith("game_combat_ended", { rounds: 2 });
   });
 
-  it("коли додавати нікого, кнопки додавання немає; коли майстер дивиться іншу сцену — загальна кнопка", () => {
-    render(<CombatTracker view={gmView({ combat })} />);
+  it("додавання потребує виділення, а істоти з іншої сцени не додаються", () => {
+    const { rerender } = render(<CombatTracker view={gmView({ combat })} />);
     expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
-    cleanup();
-    render(<CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 1 })} />);
-    expect(screen.getByRole("button", { name: "Додати в бій нових з мапи" })).toBeTruthy();
+    rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 1 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
+    expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
+  });
+
+  it("майстер може прибрати одного учасника з черги", async () => {
+    render(<CombatTracker view={gmView({ combat })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати з бою: Тінь" }));
+    await waitFor(() => expect(mocks.removeCombatantAction).toHaveBeenCalledWith(7, 12));
   });
 
   it("майстер правит ініціативу: Enter зберігає, Escape скасовує, те саме число нічого не шле, помилка показується", async () => {

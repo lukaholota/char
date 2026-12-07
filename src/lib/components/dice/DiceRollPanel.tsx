@@ -110,7 +110,7 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
             })}
             {isFlatAction(activeAction) ? null : <RollModifiersToggle isOpen={modifiers.isOpen} modifiers={modifiers.value} onToggle={modifiers.toggle} />}
           </div>
-          {modifiers.isOpen && !isFlatAction(activeAction) ? <RollModifiersPanel modifiers={modifiers.value} sign={modifiers.sign} onSign={modifiers.setSign} onChange={modifiers.change} /> : null}
+          {modifiers.isOpen && !isFlatAction(activeAction) ? <RollModifiersPanel isDamage={findActionRollKind(context, activeAction) === "damage"} modifiers={modifiers.value} sign={modifiers.sign} onSign={modifiers.setSign} onChange={modifiers.change} /> : null}
           {!context.targetSave && findActionRollKind(context, activeAction) === "damage" ? <AddedDamageDice disabled={!canRoll} onRoll={rollDamage} /> : null}
           {isAttackWithDamage(context) ? <AutoDamageSwitch /> : null}
         </>
@@ -179,6 +179,7 @@ function OutcomeCard({ action, outcome, isRolling, isSecret }: { action: DiceRol
       <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-200/80">
         {action.label}{action.damageType ? ` (${describeDamageType(action.damageType)})` : null} · {isFlatAction(action) ? action.bonus : describeActionDice(action)}{!isFlatAction(action) && (action.isD20 || action.bonus) ? ` ${formatModifier(action.bonus)}` : null}
         {action.extraDice?.length ? ` ${formatExtraDice(action.extraDice)}` : null}
+        {shown?.damageMultiplier === 2 ? " · ×2" : shown?.damageMultiplier === 0.5 ? " · ÷2" : null}
       </div>
       <StateLine action={action} />
       {action.critical ? <div className="mt-0.5 text-xs font-semibold text-emerald-300">{CRITICAL_DAMAGE_LABELS[action.critical]}</div> : null}

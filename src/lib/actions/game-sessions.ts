@@ -5,6 +5,8 @@ import { parseTokenPosition } from "@/rules/game-map";
 import { parseFloorId } from "@/rules/game-floors";
 import { parseMapTokenMoves } from "@/rules/map-group";
 import { parseTokenTransform } from "@/rules/token-transform";
+import { parseCreatureResourceChange } from "@/rules/game-creature-resources";
+import { saveCreatureResourceChange } from "@/server/db/game-creature-resources";
 import { parseHitPointChange } from "@/rules/creature-hit-points";
 import { parseCombatPick, parseInitiative, parseTurnStep } from "@/rules/game-combat";
 import { MAP_LIBRARY } from "@/lib/refs/map-library-catalog";
@@ -22,7 +24,7 @@ import { tryTakeRollSlot, tryTakeTokenMoveSlot } from "@/server/game-sessions/ga
 import { MAX_SAVE_TARGETS } from "@/rules/game-roll-saves";
 import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
 import { activateGameParty, assignHeroToParty, createGameParty, deleteGameParty, renameGameParty } from "@/server/db/game-parties";
-import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
+import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, removeCombatant, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
 import { parseCreatureEdit } from "@/lib/logic/creature-edit";
 import { editCreatureStatblock } from "@/server/db/creature-edit";
 import { addMapCreatures, changeMapCreatureHitPoints, duplicateMapCreature, moveMapCreature, removeMapCreatures, renameMapCreature, setCreatureNameMode, setMapCreatureController, setMapCreatureCutout, setMapCreatureNameHidden, setMapCreatureSize, summonMapCreature, transformMapCreature } from "@/server/db/game-map-creatures";
@@ -319,6 +321,10 @@ export async function endOwnCombatTurnAction(sessionId: number, combatantId: num
   return runAsUser(async (userId) => (isId(sessionId) && isId(combatantId) ? endOwnCombatTurn(sessionId, userId, combatantId) : rejectBadInput));
 }
 
+export async function removeCombatantAction(sessionId: number, combatantId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(combatantId) ? removeCombatant(sessionId, userId, combatantId) : rejectBadInput));
+}
+
 export async function setCombatantInitiativeAction(sessionId: number, combatantId: number, rawInitiative: unknown) {
   const initiative = parseInitiative(rawInitiative);
   return runAsUser(async (userId) => (isId(sessionId) && isId(combatantId) && initiative !== null ? setCombatantInitiative(sessionId, userId, combatantId, initiative) : rejectBadInput));
@@ -327,6 +333,11 @@ export async function setCombatantInitiativeAction(sessionId: number, combatantI
 export async function addCombatantsAction(sessionId: number, rawPick?: unknown) {
   const pick = parseCombatPick(rawPick);
   return runAsUser(async (userId) => (isId(sessionId) && pick !== undefined ? addMissingCombatants(sessionId, userId, pick) : rejectBadInput));
+}
+
+export async function changeCreatureResourceAction(sessionId: number, creatureId: number, raw: unknown) {
+  const change = parseCreatureResourceChange(raw);
+  return runAsUser(async (userId) => isId(sessionId) && isId(creatureId) && change ? saveCreatureResourceChange(sessionId, userId, creatureId, change) : rejectBadInput);
 }
 
 export async function changeMapCreatureConditionsAction(sessionId: number, creatureId: number, rawChange: unknown) {

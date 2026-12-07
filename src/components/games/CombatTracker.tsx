@@ -1,5 +1,6 @@
 "use client";
 
+import { findIdInGroupKey } from "@/rules/map-group";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronLeft, ChevronRight, Swords, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   addCombatantsAction,
+  removeCombatantAction,
   advanceCombatTurnAction,
   endCombatAction,
   endOwnCombatTurnAction,
@@ -17,7 +19,7 @@ import {
   activateGameSceneAction,
 } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { findCombatNewcomers, moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
+import { moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { PortraitScaleHandle } from "./PortraitScaleHandle";
 import { CARD_WIDTH, CombatantItem, CombatantPortrait, SpotlightPortraitButton, usePortraitScaleStyle } from "./CombatantItem";
@@ -54,7 +56,7 @@ function PlacementButton({ placement }: { placement: PortraitPlacement }) {
 export function CombatTracker({ view, placement }: { view: GameSessionView; placement?: PortraitPlacement }) {
   const canControl = view.myRole === "GM" && !view.isArchived;
   const combat = useShownCombat(view);
-  if (combat) return <ActiveCombat sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} newcomers={canControl ? findViewNewcomers(view, combat) : null} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
+  if (combat) return <ActiveCombat sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === view.activeSceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
   return canControl ? <StartCombatButton view={view} /> : null;
 }
 
@@ -70,11 +72,6 @@ function findCombatantSpotlight(view: GameSessionView, combatant: CombatantView)
   if (combatant.creature) return { sessionId: view.id, sceneId: view.viewedSceneId, token: { kind: "creature", id: combatant.creature.id }, conditions: combatant.creature.conditions, canToggle: false };
   const hero = view.members.find((member) => member.persId !== null && member.persId === combatant.hero?.persId);
   return hero ? findHeroSpotlight(view, hero) : null;
-}
-
-function findViewNewcomers(view: GameSessionView, combat: CombatView) {
-  const heroes = view.members.flatMap((member) => (member.persId === null ? [] : [{ persId: member.persId, name: member.persName ?? member.name }]));
-  return findCombatNewcomers(combat, { heroes, creatures: view.viewedSceneId === view.activeSceneId ? view.creatures : null });
 }
 
 function useCombatCommand() {
@@ -93,7 +90,7 @@ function useCombatCommand() {
 /// Рамка вибору живе в мапі, а «Почати бій» — поза нею: вибрані токени ділимо тут, щоб бій почався лише з ними.
 const useMapPickStore = create<{ pick: CombatPick }>(() => ({ pick: null }));
 
-function useShareMapPick(pick: NonNullable<CombatPick>) {
+export function useShareMapPick(pick: NonNullable<CombatPick>) {
   const key = `${pick.persIds.join(",")}|${pick.creatureIds.join(",")}`;
   useEffect(() => {
     useMapPickStore.setState({ pick: pick.persIds.length + pick.creatureIds.length ? pick : null });
@@ -123,25 +120,13 @@ function StartCombatButton({ view }: { view: GameSessionView }) {
   );
 }
 
-/// Виділені на мапі токени: до бою — починають його самі, під час бою — приєднуються.
-export function PickedCombatButton({ view, pick }: { view: GameSessionView; pick: NonNullable<CombatPick> }) {
-  const { isPending, run } = useCombatCommand();
-  useShareMapPick(pick);
-  const count = pick.persIds.length + pick.creatureIds.length;
-  if (count === 0) return null;
-  const join = () =>
-    view.combat
-      ? run(() => addCombatantsAction(view.id, pick), ({ addedCount }) => (addedCount ? captureGameEvent("game_combatants_added", { added_count: addedCount }) : toast.info("Вибрані вже в бою")))
-      : run(() => startCombatAction(view.id, pick), ({ combatantCount }) => captureGameEvent("game_combat_started", { combatant_count: combatantCount }));
-  return (
-    <Button type="button" variant="outline" onClick={join} disabled={isPending || (!view.combat && view.viewedSceneId !== view.activeSceneId)} className="h-11 w-full gap-2">
-      <Swords className="h-4 w-4" aria-hidden />
-      {view.combat ? `Додати в бій: ${count}` : `Почати бій з вибраними: ${count}`}
-    </Button>
-  );
+export function collectCombatPick(view: GameSessionView, keys: string[]) {
+  const persIds = keys.flatMap((key) => (key.startsWith("hero-") ? (view.members.find((member) => member.heroId === findIdInGroupKey(key))?.persId ?? []) : []));
+  const creatureIds = keys.filter((key) => key.startsWith("creature-")).map(findIdInGroupKey);
+  return { persIds, creatureIds };
 }
 
-type ActiveCombatProps = { sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; newcomers: string[] | null; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
+type ActiveCombatProps = { sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; canAddCreatures: boolean; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
 
 /// Поки на мапі відкрита панель, вибір цілі чи лоток кубиків, бій стискається в рядок над ними, щоб хід не загубився за краєм екрана.
 export const CompactCombatContext = createContext(false);
@@ -193,7 +178,7 @@ const TURN_PLACE: Record<CombatLook, string> = {
   compact: "ml-auto",
 };
 
-function ActiveCombat({ sessionId, combat, canControl, myUserId, newcomers, placement, findSpotlight }: ActiveCombatProps) {
+function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, placement, findSpotlight }: ActiveCombatProps) {
   const isCompact = useContext(CompactCombatContext);
   const { isPending, run } = useCombatCommand();
   const [isQueueShown, setIsQueueShown] = useState(true);
@@ -201,6 +186,19 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, newcomers, plac
   const listRef = useRef<HTMLOListElement>(null);
   const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : "folded";
   const isOpen = look === "open";
+  const selected = useMapPickStore((state) => state.pick);
+  const pick = selected && canControl ? {
+    persIds: selected.persIds.filter((id) => !combat.combatants.some((entry) => entry.hero?.persId === id)),
+    creatureIds: canAddCreatures ? selected.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) : [],
+  } : null;
+  const count = pick ? pick.persIds.length + pick.creatureIds.length : 0;
+  const addSelected = () => {
+    if (!pick || !count) return;
+    run(() => addCombatantsAction(sessionId, pick), ({ addedCount }) => {
+      captureGameEvent("game_combatants_added", { added_count: addedCount });
+      if (!addedCount) toast.info("Вибрані вже в бою");
+    });
+  };
   const current = combat.combatants.find((combatant) => combatant.id === combat.currentId);
   useCenterCurrentCombatant(listRef, combat.currentId);
   const portraitScaleStyle = usePortraitScaleStyle();
@@ -226,13 +224,14 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, newcomers, plac
           {isOpen ? (
             <ol id={queueId} ref={listRef} aria-label="Черга ходів" className="relative flex min-w-0 items-end gap-3 overflow-x-auto px-2.5 pb-2.5 pt-4 [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto">
               {combat.combatants.map((combatant) => (
-                <CombatantItem key={combatant.id} combatant={combatant} isCurrent={combatant.id === combat.currentId} canEdit={canControl} spotlight={findSpotlight(combatant)} onEditInitiative={editInitiative} />
+                <CombatantItem key={combatant.id} combatant={combatant} isCurrent={combatant.id === combat.currentId} canEdit={canControl} spotlight={findSpotlight(combatant)} onEditInitiative={editInitiative} onRemove={canControl ? () => run(() => removeCombatantAction(sessionId, combatant.id)) : undefined} />
               ))}
             </ol>
           ) : null}
           {controls || isMyTurn ? (
             <div className={isOpen ? "flex flex-wrap items-center gap-2 [@container(min-width:48rem)]:w-52 [@container(min-width:48rem)]:flex-col [@container(min-width:48rem)]:flex-nowrap [@container(min-width:48rem)]:items-stretch" : "contents"}>
-              {controls && isOpen ? <CombatSetupButtons {...controls} newcomers={newcomers} /> : null}
+              {count ? <Button type="button" variant="ghost" onClick={addSelected} disabled={isPending} className="min-h-11 gap-2"><UserPlus aria-hidden className="size-4" />Додати в бій{count > 1 ? ` · ${count}` : ""}</Button> : null}
+              {controls && isOpen ? <FinishCombatButton {...controls} /> : null}
               {controls ? <TurnButtons {...controls} className={TURN_PLACE[look]} /> : null}
               {isMyTurn && current ? <EndOwnTurnButton sessionId={sessionId} combat={combat} combatantId={current.id} className={TURN_PLACE[look]} /> : null}
             </div>
@@ -296,38 +295,18 @@ function TurnButtons({ sessionId, combat, className }: CombatControlsProps & { c
   );
 }
 
-function CombatSetupButtons({ sessionId, rounds, isPending, run, newcomers }: CombatControlsProps & { newcomers: string[] | null }) {
-  const addNewcomers = () =>
-    run(() => addCombatantsAction(sessionId), ({ addedCount }) => {
-      captureGameEvent("game_combatants_added", { added_count: addedCount });
-      if (addedCount === 0) toast.info("Усі герої з листами й поставлені на мапу істоти вже в черзі");
-    });
+function FinishCombatButton({ sessionId, rounds, isPending, run }: CombatControlsProps) {
   const finish = async () => {
     if (!(await askToConfirm({ title: "Завершити бій?", description: "Черга ініціативи зникне.", confirmLabel: "Завершити бій", isDestructive: true }))) return;
     run(() => endCombatAction(sessionId), () => captureGameEvent("game_combat_ended", { rounds }));
   };
   return (
-    <>
-      {newcomers?.length === 0 ? null : (
-        <Button type="button" variant="ghost" onClick={addNewcomers} disabled={isPending} className="h-auto min-h-11 min-w-0 basis-full justify-start gap-2 whitespace-normal px-3 text-left text-slate-300 [@container(min-width:48rem)]:order-1 [@container(min-width:48rem)]:basis-auto">
-          <UserPlus className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="min-w-0">{describeNewcomers(newcomers)}</span>
-        </Button>
-      )}
       <Button type="button" variant="ghost" onClick={finish} disabled={isPending} className="h-11 shrink-0 px-3 text-rose-200 hover:text-rose-100">
         Завершити бій
       </Button>
-    </>
   );
 }
 
-function describeNewcomers(newcomers: string[] | null): string {
-  if (newcomers === null) return "Додати в бій нових з мапи";
-  const shown = newcomers.slice(0, 2).join(", ");
-  return newcomers.length > 2 ? `Додати в бій: ${shown} і ще ${newcomers.length - 2}` : `Додати в бій: ${shown}`;
-}
-
-/// Прокручується сам рядок, а не сторінка: оновлення від майстра не мають зсувати екран гравця.
 function useCenterCurrentCombatant(listRef: React.RefObject<HTMLOListElement | null>, currentId: number | null) {
   useEffect(() => {
     const list = listRef.current;

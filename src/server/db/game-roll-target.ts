@@ -1,3 +1,4 @@
+import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { findDamageDefense, resolveCreatureSave, type SaveEffect } from "@/rules/creature-save";
@@ -151,6 +152,7 @@ async function removeHitPoints(tx: Prisma.TransactionClient, sessionId: number, 
     ) old
     WHERE creature.game_map_creature_id = old.id AND old.hp_max >= 1
     RETURNING old.hp_before AS hp_before, creature.hp_current AS hp_after, old.absorbed AS temp_change`;
+  if (changed?.hp_after === 0) await removeDefeatedCombatants(tx, sessionId);
   return changed ? { hpBefore: changed.hp_before, hpChange: changed.hp_before - changed.hp_after, tempHpChange: changed.temp_change } : NO_HIT_POINT_CHANGE;
 }
 

@@ -50,7 +50,10 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
           НІП
         </Button>
       </DialogTrigger>
-      <DialogContent className={pickerEdition ? BESTIARY_DIALOG_CLASS : "max-h-[90dvh] overflow-y-auto bg-slate-950 sm:max-w-md"}>
+      <DialogContent onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true });
+      }} className={pickerEdition ? BESTIARY_DIALOG_CLASS : "max-w-md grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto overscroll-contain bg-slate-950"}>
         {pickerEdition ? (
           <BestiaryFrame
             heading={
@@ -72,7 +75,7 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
           </div>
         )}
         {isOpen ? (
-          <div hidden={isPicking}>
+          <div hidden={isPicking} className="min-w-0">
             <NpcForm sessionId={sessionId} statblock={statblock} onStatblockChange={setStatblock} onPickStatblock={() => setPickerEdition(statblock.ruleset === "RULES_2024" ? "2024" : "2014")} onAdded={() => openChange(false)} />
           </div>
         ) : null}
@@ -111,9 +114,9 @@ function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onA
     <form onSubmit={add} className="grid gap-4">
       <div className="flex items-end gap-3">
         <NpcPreview label={name.trim() || statblock.name} imageSrc={imageKey ? buildMediaImageUrl(imageKey, "thumbnail") : statblock.imageUrl} />
-        <label className="grid flex-1 gap-1 text-sm text-slate-400">
+        <label className="grid min-w-0 flex-1 gap-1 text-sm text-slate-400">
           Імʼя для гравців
-          <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} maxLength={MAP_CREATURE_LIMITS.customNameLength} placeholder="Наприклад, Корчмар" className="h-12 text-base" />
+          <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={MAP_CREATURE_LIMITS.customNameLength} placeholder="Наприклад, Корчмар" className="h-12 text-base" />
         </label>
       </div>
       <div className="grid gap-1 text-sm text-slate-400">
@@ -155,7 +158,7 @@ function OwnPersSelect({ statblock, onChange }: { statblock: PickedStatblock; on
     onChange(pers ? { key, name: pers.name, ruleset: pers.ruleset, imageUrl: pers.portraitKey ? buildMediaImageUrl(pers.portraitKey, "thumbnail") : null } : DEFAULT_STATBLOCK);
   };
   return (
-    <select aria-label="Статблок із мого персонажа" value={statblock.key.startsWith("pers-") ? statblock.key : ""} onChange={(event) => choose(event.target.value)} className="h-11 rounded-lg border border-white/15 bg-slate-950 px-3 text-base text-slate-100">
+    <select aria-label="Статблок із мого персонажа" value={statblock.key.startsWith("pers-") ? statblock.key : ""} onChange={(event) => choose(event.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-white/15 bg-slate-950 px-3 text-base text-slate-100">
       <option value="">Або з мого персонажа…</option>
       {options.map((pers) => <option key={pers.persId} value={buildPersKey(pers)}>{`${pers.name} · ${translateValue(pers.class.name)} ${pers.level}`}</option>)}
     </select>

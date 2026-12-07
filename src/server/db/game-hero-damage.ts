@@ -17,7 +17,7 @@ export async function changeHeroTargetHitPoints(tx: Prisma.TransactionClient, se
   const { damage: amount, notes } = target.kind === "damage" ? resolveTypedDamage(roll, (damageType) => findHeroDamageDefense(hero, damageType)) : { damage: roll.total, notes: [] };
   const adjusted = notes.length ? { amount, damageDefenses: notes } : {};
   if (amount <= 0) return { ...target, ...adjusted };
-  await changeHeroHitPoints(tx, hero, target.kind, amount, buildHeroDamageOperationId(sessionId, seq));
+  await changeHeroHitPoints(tx, sessionId, hero, target.kind, amount, buildHeroDamageOperationId(sessionId, seq));
   return { ...target, ...adjusted, isAppliedToSheet: true };
 }
 
@@ -31,7 +31,7 @@ export async function applyReviewedHeroDamage(tx: Prisma.TransactionClient, sess
   const hero = heroes.get(target.persId);
   const reviewed = { ...target, amount, ...(notes.length ? { damageDefenses: notes } : {}) };
   if (!hero || amount <= 0) return reviewed;
-  await changeHeroHitPoints(tx, hero, "damage", amount, buildHeroDamageOperationId(sessionId, seq));
+  await changeHeroHitPoints(tx, sessionId, hero, "damage", amount, buildHeroDamageOperationId(sessionId, seq));
   return { ...reviewed, isAppliedToSheet: true };
 }
 
@@ -40,14 +40,14 @@ export async function damageHeroSaveRows(tx: Prisma.TransactionClient, sessionId
   const rows: StoredSaves["rows"] = [];
   for (const [index, row] of saves.rows.entries()) {
     const hero = row.persId !== undefined ? heroes.get(row.persId) : undefined;
-    if (hero && row.damage > 0) await changeHeroHitPoints(tx, hero, "damage", row.damage, buildHeroDamageOperationId(sessionId, seq, index));
+    if (hero && row.damage > 0) await changeHeroHitPoints(tx, sessionId, hero, "damage", row.damage, buildHeroDamageOperationId(sessionId, seq, index));
     rows.push(hero && row.damage > 0 ? { ...row, isAppliedToSheet: true } : row);
   }
   return { ...saves, rows };
 }
 
-function changeHeroHitPoints(tx: Prisma.TransactionClient, hero: RoomHero, mode: "damage" | "heal", amount: number, operationId: string) {
-  return applyPersFieldOperationIn(tx, hero.userId, { kind: "hp", mode, amount, operationId, persId: hero.persId, createdAt: new Date().toISOString() });
+function changeHeroHitPoints(tx: Prisma.TransactionClient, sessionId: number, hero: RoomHero, mode: "damage" | "heal", amount: number, operationId: string) {
+  return applyPersFieldOperationIn(tx, hero.userId, { kind: "hp", mode, amount, operationId, persId: hero.persId, createdAt: new Date().toISOString() }, sessionId);
 }
 
 export type RestoredHero = { persId: number; name: string; kind: "damage" | "heal"; amount: number };
@@ -59,7 +59,7 @@ export async function revertHeroHitPoints(tx: Prisma.TransactionClient, sessionI
     const hero = heroes.get(change.persId);
     if (!hero) continue;
     const kind = change.kind === "damage" ? "heal" : "damage";
-    await changeHeroHitPoints(tx, hero, kind, change.amount, buildHeroDamageOperationId(sessionId, cancelSeq, restored.length));
+    await changeHeroHitPoints(tx, sessionId, hero, kind, change.amount, buildHeroDamageOperationId(sessionId, cancelSeq, restored.length));
     restored.push({ persId: hero.persId, name: hero.name, kind, amount: change.amount });
   }
   return restored;

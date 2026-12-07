@@ -1,7 +1,7 @@
 "use client";
 
 import { classTranslations, classTranslationsEng } from "@/lib/refs/translation";
-import { findClassSupplement } from "@/lib/refs/class-supplements";
+import { findClassSupplement, findClassSupplementOrder } from "@/lib/refs/class-supplements";
 import { useStepForm } from "@/hooks/useStepForm";
 import { classSchema } from "@/lib/zod/schemas/persCreateSchema";
 import { ClassI } from "@/lib/types/model-types";
@@ -56,7 +56,7 @@ export const ClassesForm = (
 
   const chosenClassId = form.watch('classId') || 0;
   const sortedClasses = useMemo(
-    () => [...classes].sort((a, b) => (a.sortOrder - b.sortOrder) || (a.classId - b.classId)),
+    () => [...classes].sort((a, b) => (findClassSupplementOrder(a.name) - findClassSupplementOrder(b.name)) || (a.sortOrder - b.sortOrder) || (a.classId - b.classId)),
     [classes]
   );
 

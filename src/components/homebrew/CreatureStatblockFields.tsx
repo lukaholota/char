@@ -65,7 +65,7 @@ export function CreatureStatblockFields({ values, errors, set, children }: Props
 
       <div className="grid gap-3 sm:grid-cols-2">
         {DETAIL_FIELDS.map((field) => (
-          <TextField key={field.name} name={field.name} label={field.label} value={values[field.name]} onChange={set(field.name)} maxLength={300} placeholder={field.placeholder} error={errors[field.name]} />
+          <TextField key={field.name} name={field.name} label={field.label} value={values[field.name]} onChange={set(field.name)} maxLength={300} placeholder={field.placeholder} error={errors[field.name]} rows={field.name === "skills" ? 3 : undefined} className={field.name === "skills" ? "sm:col-span-2" : undefined} />
         ))}
       </div>
 

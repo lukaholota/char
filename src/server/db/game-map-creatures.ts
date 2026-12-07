@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { applyHitPointChange, findCreatureHitPoints, rollCreatureMaxHitPoints, type HitPointChange } from "@/rules/creature-hit-points";
+import { readCreatureResources } from "@/rules/game-creature-resources";
 import type { TokenLight } from "@/rules/game-lighting";
 import { findPastePosition, type TokenPosition } from "@/rules/game-map";
 import {
@@ -15,6 +16,7 @@ import {
 import { findViewedSceneId } from "@/rules/game-scenes";
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
 import type { TokenTransform } from "@/rules/token-transform";
+import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { findRoomCreature } from "@/server/db/room-creatures";
 import { linkPersCreature } from "@/server/db/linked-creatures";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
@@ -117,9 +119,10 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     const [number] = isWalking && !taken.includes(original.number) ? [original.number] : findFreeCreatureNumbers(taken, 1);
     const at = pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step));
     const hpMax = rollCreatureMaxHitPoints(entry.hp);
-    const { id: _id, createdAt: _createdAt, conditions, exhaustionLevel, ...look } = original;
+    const { id: _id, createdAt: _createdAt, conditions, exhaustionLevel, resources, ...look } = original;
     const state = isWalking ? { conditions, exhaustionLevel, floor: null } : { hpMax, hpCurrent: hpMax, hpTemp: 0 };
-    const copy = await tx.gameMapCreature.create({ data: { ...look, ...state, gameSceneId: sceneId, number, tokenX: at?.x ?? null, tokenY: at?.y ?? null }, select: { id: true } });
+    const copiedResources = readCreatureResources(resources).map((resource) => isWalking ? resource : { ...resource, remaining: resource.max });
+    const copy = await tx.gameMapCreature.create({ data: { ...look, ...state, resources: copiedResources, gameSceneId: sceneId, number, tokenX: at?.x ?? null, tokenY: at?.y ?? null }, select: { id: true } });
     return { ok: true as const, value: copy };
   });
   if (duplicated.ok) await signalGameSession(sessionId, "session");
@@ -215,6 +218,7 @@ export async function changeMapCreatureHitPoints(sessionId: number, userId: numb
   const placed = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true } });
   const statblockHp = placed ? (await findRoomCreature(placed.creatureKey, placed.ruleset))?.hp : undefined;
   const changed = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
     const [creature] = await tx.$queryRaw<{ creature_key: string; ruleset: MapCreatureRuleset; hp_max: number | null; hp_current: number | null; hp_temp: number }[]>`
       SELECT creature_key, ruleset, hp_max, hp_current, hp_temp FROM game_map_creature
       WHERE game_map_creature_id = ${creatureId} AND game_session_id = ${sessionId} FOR UPDATE`;
@@ -223,6 +227,7 @@ export async function changeMapCreatureHitPoints(sessionId: number, userId: numb
     const next = applyHitPointChange(findCreatureHitPoints(stored, statblockHp), change);
     if (!next) return fail("no_hit_points");
     await tx.gameMapCreature.update({ where: { id: creatureId }, data: { hpMax: next.max, hpCurrent: next.current, hpTemp: next.temp ?? 0 } });
+    if (next.current === 0) await removeDefeatedCombatants(tx, sessionId);
     return { ok: true as const, value: null };
   });
   if (changed.ok) await signalGameSession(sessionId, "session");

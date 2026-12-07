@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MAP_VIEW_WIDTH } from "@/rules/game-grid";
 import type { DarkvisionLook, SceneSight } from "@/rules/game-lighting";
 import type { ViewPoint } from "@/rules/map-visibility";
+import { MAP_VIEWPORT_PAINT_STYLE } from "./MapOverlay";
 import { Segmented } from "./MapToolbar";
 import type { CharacterView } from "./use-map-sight";
 
@@ -38,7 +39,7 @@ export function DarkvisionTint({ sight, look, className }: { sight: SceneSight; 
   const mask = useMemo(() => buildDarkvisionMask(sight), [sight]);
   if (!mask) return null;
   const filter = DARKVISION_FILTERS[look];
-  return <div aria-hidden data-darkvision={look} className={`pointer-events-none absolute inset-0 ${className ?? ""}`} style={{ backdropFilter: filter, WebkitBackdropFilter: filter, maskImage: mask, WebkitMaskImage: mask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" }} />;
+  return <div aria-hidden data-darkvision={look} className={`pointer-events-none absolute ${className ?? ""}`} style={{ ...MAP_VIEWPORT_PAINT_STYLE, backdropFilter: filter, WebkitBackdropFilter: filter, maskImage: mask, WebkitMaskImage: mask, maskSize: "var(--map-paint-mask-size, 100% 100%)", maskPosition: "var(--map-paint-mask-position, 0 0)", maskRepeat: "no-repeat" }} />;
 }
 
 export function DarkvisionLookRows({ look, onChange }: { look: DarkvisionLook; onChange: (look: DarkvisionLook) => void }) {

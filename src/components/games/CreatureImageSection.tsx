@@ -49,6 +49,19 @@ export function CreatureImageSection({ sessionId, creature, cutout }: Props) {
   );
 }
 
+export function CreaturePortraitButton({ sessionId, creature }: Omit<Props, "cutout">) {
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <div className={cn("min-w-0 space-y-2", isOpen && "basis-full")}>
+      <Button type="button" variant="outline" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} className="h-11 gap-2">
+        <ImagePlus aria-hidden className="size-4" />
+        {isOpen ? "Згорнути вибір портрета" : "Змінити портрет"}
+      </Button>
+      {isOpen ? <CreatureImagePicker sessionId={sessionId} creature={creature} onApplied={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
+
 function TokenPreview({ creature, isCutout, onLoad }: { creature: MapCreatureView; isCutout: boolean; onLoad: (image: HTMLImageElement) => void }) {
   const isArtHidden = useIsArtHidden(creature.imageUrl, "manual");
   const src = isArtHidden ? null : creature.imageUrl;

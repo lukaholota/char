@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { isPointInArea, isTokenInArea, type AreaPlacement } from "@/rules/game-areas";
 import { isPointHidden } from "@/rules/game-fog";
 import { findFreeCellNear, formatGridDistance, measureGridCells, snapToHalfCell, type MapFrame } from "@/rules/game-grid";
-import { findPointSight, isTokenSeen } from "@/rules/game-lighting";
+import { findPointSight, hasLight, isTokenSeen } from "@/rules/game-lighting";
 import { findMapShareInRect, findTokenPositionInRect } from "@/rules/game-map";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -28,6 +28,7 @@ import { MAP_BOARD_LAYOUT } from "./map-board-layout";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { CompactCombatContext } from "./CombatTracker";
+import { useMapCombat } from "./use-map-combat";
 import { ChosenDrawingPanel, MapDrawingEditingLayer } from "./MapDrawingEditing";
 import { DrawPanel, MapDrawingsLayer, TextPanel } from "./MapDrawings";
 import { LightPanel, MapLightMarkers, MapSeenImage, MapSight, TokenLightRows } from "./MapLighting";
@@ -87,8 +88,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const boardRef = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState<number | null>(null);
-  const [isBroken, setIsBroken] = useState(false);
-  const { tool, setTool, ruler, setRuler, area: areaStore, skippedKeys, setSkippedKeys, replacedAreaId } = useSharedBoard();
+  const [isBroken, setIsBroken] = useState(false);  const { tool, setTool, ruler, setRuler, area: areaStore, skippedKeys, setSkippedKeys, replacedAreaId } = useSharedBoard();
   const [isFogPreview, setIsFogPreview] = useState(false);
   const targeting = useMapTargetingStore((state) => (state.targeting?.sessionId === view.id ? state.targeting : null));
   const canEditScene = view.myRole === "GM" && !view.isArchived;
@@ -97,7 +97,6 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const grid = gridDraft.grid;
   const frame: MapFrame | null = aspect && grid ? { aspect, grid } : null;
   const boardWidth = useElementWidth(boardRef);
-
   const isQuarterTurned = () => Boolean(turn?.isTurned) && window.matchMedia("(orientation: portrait)").matches;
   const toShare = (point: Point) => {
     const rect = boardRef.current?.getBoundingClientRect();
@@ -156,13 +155,14 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const characterView = useCharacterView({ view, scope: boardRef, findSelected: () => heroes.selected, findPosition: moves.findPosition, onStart: () => selection.select(null) });
   const seesAsPlayer = view.myRole !== "GM" || (isFogPreview && tool === "fog") || characterView.hero !== null;
   const hidesForMe = fog !== null && seesAsPlayer;
-  const isGridChosenOutsideCombat = useRollPreferences(view.houseRules).isMoveGridOutsideCombat;
-  const isOnGrid = view.combat !== null || isGridChosenOutsideCombat;
+  const { isMoveGridOutsideCombat } = useRollPreferences(view.houseRules);
+  const isOnGrid = view.combat !== null || isMoveGridOutsideCombat;
   const activeArea = tool === "area" ? (area.draft?.placement ?? null) : null;
   const layout: TokenLayout = {
     cellPx: grid && boardWidth ? boardWidth / grid.columns : null,
     scale: tokenScale, zoom: viewport.zoom, frame, floors,
     isSnappedToGrid: isOnGrid,
+    hasLight: lights.lighting === "off" ? undefined : (target) => hasLight(tokenLights.findLight(target)),
     isHidden: (position) => hidesForMe && isPointHidden(position, fog, aspect ?? 1),
     isHighlighted: (position, cells) => Boolean(frame && activeArea && isTokenInArea(position, cells, activeArea, frame)),
     isCutoutOutlined: cutoutOutline.isOn,
@@ -182,6 +182,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition, findViewCentre: () => findViewCentre(), group });
   const selectedToken = heroes.selected ?? creatures.selected;
   const drawingEditing = useDrawingEditing({ view, store: drawings.store, aspect, toShare, isEditingAll: isEditingObjects, isEditingText: tool === "text", isActive: isEditingObjects ? !objects.chosen : (tool === null || tool === "text") && !selectedToken, group, onChoose: () => objects.choose(null) });
+  useMapCombat({ view, heroes: visibleHeroes, creatures: creatures.placed, canPick: canEditScene && tool === null, canOpenActions: canEditScene && !tool && !targeting, selected: selection.key, group: group.findMembers(), openActions: (key) => { group.clear(); selection.select(key, "sheet"); }, centerOn: viewport.centerOn });
   const clipboard = useMapClipboard({ view, canEdit: canEditScene, scope: boardRef, toShare, objects, lights, drawings: drawingEditing, token: selectedToken, group });
   const changeTool = (next: MapTool | null) => {
     if (next !== "area") area.close();
@@ -317,7 +318,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
         {combat && !isPortraitRowOverMap ? <div className={MAP_BOARD_LAYOUT.combat}>{portraitRow}</div> : null}
         {localPanel ? (
           <div className={MAP_BOARD_LAYOUT.side}>
-            <div className={cn(MAP_BOARD_LAYOUT.panel, "shrink-0")}>{localPanel}</div>
+            <div data-map-statblock-scroll className={cn(MAP_BOARD_LAYOUT.panel, "shrink-0")}>{localPanel}</div>
           </div>
         ) : null}
         {shownPanel && panelSlot ? createPortal(shownPanel, panelSlot) : null}

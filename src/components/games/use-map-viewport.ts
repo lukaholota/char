@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+
+import { updateMapViewportPaint } from "./map-viewport-paint";
 
 export type MapPoint = { clientX: number; clientY: number; isTouch?: boolean };
 type Point = MapPoint;
@@ -82,9 +84,18 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
       x: clampBoardShift(next.x, { size: board.offsetWidth * zoomValue, room: viewport.clientWidth, offset: board.offsetLeft }),
       y: clampBoardShift(next.y, { size: board.offsetHeight * zoomValue, room: viewport.clientHeight, offset: board.offsetTop }),
     };
-    board.style.transform = isFittedView(view.current) ? "" : `translate3d(${view.current.x}px, ${view.current.y}px, 0) scale(${zoomValue})`;
-    board.style.setProperty("--map-zoom", String(zoomValue));
+    const fitted = isFittedView(view.current);
+    if (fitted) view.current = { zoom: 1, x: 0, y: 0 };
+    updateMapViewportPaint(board, viewport, view.current.zoom, view.current);
+    board.style.transform = fitted ? "" : `translate(${view.current.x}px, ${view.current.y}px) scale(${zoomValue})`;
+    board.style.setProperty("--map-zoom", String(view.current.zoom));
   };
+
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    const viewport = viewportRef.current;
+    if (board && viewport) updateMapViewportPaint(board, viewport, view.current.zoom, view.current);
+  });
 
   /// Точка мапи під фокусом лишається під пальцем або курсором.
   const zoomAround = (local: Vector, nextZoom: number) => {
@@ -127,6 +138,7 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
     const observer = new ResizeObserver(() => apply(view.current));
     viewport.addEventListener("wheel", onWheel, { passive: false });
     observer.observe(viewport);
+    if (boardRef.current) observer.observe(boardRef.current);
     return () => {
       viewport.removeEventListener("wheel", onWheel);
       observer.disconnect();
@@ -252,5 +264,14 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
     },
   };
 
-  return { viewportRef, bindViewport, zoom, minZoom: MIN_ZOOM, isFitted, zoomIn: () => zoomByButton(BUTTON_ZOOM_STEP), zoomOut: () => zoomByButton(1 / BUTTON_ZOOM_STEP), fit };
+  const centerOn = (at: Vector) => {
+    const board = boardRef.current;
+    const viewport = viewportRef.current;
+    if (!board || !viewport) return;
+    const { zoom: current } = view.current;
+    apply({ zoom: current, x: viewport.clientWidth / 2 - board.offsetLeft - at.x * board.offsetWidth * current, y: viewport.clientHeight / 2 - board.offsetTop - at.y * board.offsetHeight * current });
+    settle();
+  };
+
+  return { centerOn, viewportRef, bindViewport, zoom, minZoom: MIN_ZOOM, isFitted, zoomIn: () => zoomByButton(BUTTON_ZOOM_STEP), zoomOut: () => zoomByButton(1 / BUTTON_ZOOM_STEP), fit };
 }

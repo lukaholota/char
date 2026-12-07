@@ -12,11 +12,12 @@ vi.mock("@/server/media/media-store", () => ({
   deleteMediaObject: async () => undefined,
 }));
 
-import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
-import { addMapCreatures, moveMapCreature, removeMapCreatures } from "@/server/db/game-map-creatures";
+import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, removeCombatant, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
+import { addMapCreatures, changeMapCreatureHitPoints, moveMapCreature, removeMapCreatures } from "@/server/db/game-map-creatures";
 import { insertGameRollEvent, type GameRollDraft } from "@/server/db/game-roll-events";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken, setGameSessionArchived } from "@/server/db/game-sessions";
 import { setActiveSceneMap } from "./game-scene-setup";
+import { saveCreatureResourceChange } from "@/server/db/game-creature-resources";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -310,4 +311,38 @@ describe("що бачить гравець", () => {
     const gmShadow = (await readCombat(sessionId, gm.id))!.combatants.find((combatant) => combatant.creature)!.creature!;
     expect(gmShadow.creatureKey).toBe("goblin");
   });
+});
+
+it("прибирає активного учасника і передає хід, залишаючи його токен на мапі", async () => {
+  const { gm, player, sessionId } = await createTable();
+  const creatureIds = await placeCreatures(sessionId, gm.id, 2);
+  await startCombat(sessionId, gm.id, { persIds: [], creatureIds });
+  const combat = (await readCombat(sessionId, gm.id))!;
+  const [current, next] = combat.combatants;
+  expect(combat.currentId).toBe(current.id);
+  expect(await removeCombatant(sessionId, player.id, current.id)).toMatchObject({ ok: false, error: "forbidden" });
+  expect(await removeCombatant(sessionId, gm.id, current.id)).toMatchObject({ ok: true });
+  expect((await readCombat(sessionId, gm.id))?.currentId).toBe(next.id);
+  const view = await findGameSessionView(sessionId, gm.id);
+  expect(view?.creatures.map(({ id }) => id)).toEqual(expect.arrayContaining(creatureIds));
+  expect(view?.combat?.combatants.map(({ id }) => id)).toEqual([next.id]);
+});
+
+it("ресурс зберігається лише на своєму токені, а повалений ворог зникає з черги", async () => {
+  const { gm, player, sessionId } = await createTable();
+  const creatureIds = await placeCreatures(sessionId, gm.id, 2);
+  const [first, second] = creatureIds;
+  const id = randomUUID();
+  expect(await saveCreatureResourceChange(sessionId, player.id, first, { kind: "add", id, name: "Стріли", max: 3 })).toMatchObject({ ok: false, error: "forbidden" });
+  expect(await saveCreatureResourceChange(sessionId, gm.id, first, { kind: "add", id, name: "Стріли", max: 3 })).toMatchObject({ ok: true });
+  await Promise.all(Array.from({ length: 2 }, () => saveCreatureResourceChange(sessionId, gm.id, first, { kind: "step", id, step: -1 })));
+  const creatures = (await findGameSessionView(sessionId, gm.id))!.creatures;
+  expect(creatures.find((entry) => entry.id === first)?.resources).toEqual([{ id, name: "Стріли", max: 3, remaining: 1 }]);
+  expect(creatures.find((entry) => entry.id === second)?.resources).toEqual([]);
+  expect((await findGameSessionView(sessionId, player.id))!.creatures.find((entry) => entry.id === first)?.resources).toBeUndefined();
+  await prisma.gameSession.update({ where: { id: sessionId }, data: { houseRules: { isDefeatedAutoRemoved: true } } });
+  await startCombat(sessionId, gm.id, { persIds: [], creatureIds });
+  await changeMapCreatureHitPoints(sessionId, gm.id, first, { kind: "damage", amount: 9999 });
+  expect((await readCombat(sessionId, gm.id))?.combatants.map((entry) => entry.creature?.id)).toEqual([second]);
+  expect((await readCombat(sessionId, player.id))?.combatants.map((entry) => entry.creature?.id)).toEqual([second]);
 });

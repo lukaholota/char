@@ -3,6 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { PersWithRelations } from "@/lib/actions/pers";
+import { useSheetFeatureUses } from "./useSheetFeatureUses";
+import { PinnedSheetResources } from "./PinnedSheetResources";
 import MainStatsSlide from "./slides/MainStatsSlide";
 import { listSlidesToMount } from "./carousel-slide-window";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -52,6 +54,7 @@ interface CharacterCarouselProps {
 export default function CharacterCarousel({ pers, spellcastingSources, onPersUpdate, groupedFeatures, isReadOnly, reloadFeatures, isEmbedded = false }: CharacterCarouselProps) {
   const swiperRef = useRef<SwiperType | null>(null);
   const wildshape = useWildshapeState(pers.persId);
+  const featureUses = useSheetFeatureUses(pers.persId, groupedFeatures, isReadOnly, wildshape.reload);
   /// У кімнаті друїд у формі грає звіром, тож спершу бачить його статблок; на сторінці листа — лист у формі.
   const [beastLayer, setBeastLayer] = useState<BeastSheetLayer>(isEmbedded ? "statblock" : "beast");
   const showBeastLayer = beastLayer !== "own";
@@ -155,11 +158,11 @@ export default function CharacterCarousel({ pers, spellcastingSources, onPersUpd
   /// їде власний лист — щоб підміна не протекла в те, що вона змінювати не мусить. Стани рис
   /// спорядження все ж бачить: Робота клинком і бонус шкоди Люті живуть у зброї.
   const renderSlide = (id: SlideId) => {
-    if (id === "stats") return <MainStatsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} />;
+    if (id === "stats") return <MainStatsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} isInRoom={isEmbedded} pinnedResources={<PinnedSheetResources pers={pers} groupedFeatures={groupedFeatures} featureUses={featureUses} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />} />;
     if (id === "skills") return <SkillsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} />;
     if (id === "equipment") return <CombatSlide pers={ownPersWithStates} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} wildshape={wildshape} />;
     if (id === "magic") return <MagicSlide pers={ownPersWithStates} spellcastingSources={spellcastingSources} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} onFeaturesChanged={reloadFeatures} />;
-    if (id === "features") return <FeaturesSlide pers={pers} onPersUpdate={onPersUpdate} groupedFeatures={groupedFeatures} isReadOnly={isReadOnly} onResourcesChanged={wildshape.reload} onFeaturesChanged={reloadFeatures} />;
+    if (id === "features") return <FeaturesSlide pers={pers} onPersUpdate={onPersUpdate} groupedFeatures={groupedFeatures} isReadOnly={isReadOnly} featureUses={featureUses} onFeaturesChanged={reloadFeatures} />;
     return null;
   };
 

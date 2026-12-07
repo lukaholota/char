@@ -1,11 +1,11 @@
 import type { DamageDefense, DamageType } from "./creature-save";
-import type { CriticalDamage } from "./game-roll";
+import type { CriticalDamage, DamageMultiplier } from "./game-roll";
 import { DAMAGE_TYPE_KEYS, type DamageTypeKey } from "./types";
 
 /// Пласка частина шкоди іншого типу, уже врахована в bonus кидка: «+5» додаткової дробильної шкоди.
 export type DamageBonusPart = { label: string; damageType?: DamageTypeKey; value: number };
 type TypedDie = { sign: 1 | -1; label: string; value: number; damageType?: DamageTypeKey };
-export type TypedDamageRoll = { damageType?: DamageTypeKey; groups: readonly { values: readonly number[] }[]; extra: readonly TypedDie[]; bonus: number; bonusParts?: readonly DamageBonusPart[]; critical?: CriticalDamage };
+export type TypedDamageRoll = { damageType?: DamageTypeKey; groups: readonly { values: readonly number[] }[]; extra: readonly TypedDie[]; bonus: number; bonusParts?: readonly DamageBonusPart[]; critical?: CriticalDamage; damageMultiplier?: DamageMultiplier };
 export type DamagePart = { damageType: DamageTypeKey | null; label: string; values: number[]; bonus: number };
 export type DamageDefenseNote = { damageType: DamageTypeKey; defense: DamageDefense; before: number; after: number };
 
@@ -28,7 +28,16 @@ export function splitDamageByType(roll: TypedDamageRoll): DamagePart[] {
   for (const die of roll.extra) findPart(die.damageType ?? roll.damageType, die.label).values.push(die.sign * die.value);
   for (const part of roll.bonusParts ?? []) findPart(part.damageType ?? roll.damageType, part.label).bonus += part.value;
   const filled = parts.filter((part) => part.values.length || part.bonus);
-  return roll.critical === "TOTAL" ? filled.map((part) => ({ ...part, values: part.values.map((value) => value * 2), bonus: part.bonus * 2 })) : filled;
+  const criticalFactor = roll.critical === "TOTAL" ? 2 : 1;
+  const multiplier = criticalFactor * (roll.damageMultiplier ?? 1);
+  if (multiplier === 1) return filled;
+  if (multiplier !== 0.5) return filled.map((part) => ({ ...part, values: part.values.map((value) => value * multiplier), bonus: part.bonus * multiplier }));
+  let runningTotal = 0;
+  return filled.map((part) => {
+    const previous = runningTotal;
+    runningTotal += sumDamagePart(part);
+    return { ...part, values: [], bonus: Math.floor(runningTotal / 2) - Math.floor(previous / 2) };
+  });
 }
 
 export function sumDamagePart(part: Pick<DamagePart, "values" | "bonus">): number {

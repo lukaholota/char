@@ -1,7 +1,7 @@
 import type { DiceRollAction, DiceRollContext, ExtraDie, RollStateView } from "@/lib/stores/diceUIStore";
 import type { SaveSpellRef } from "@/rules/game-roll-saves";
 import { countD20Dice, parseDiceNotation, pickD20Value, type D20Mode } from "@/rules/dice-roll";
-import { computeGameRollTotal, type CriticalDamage } from "@/rules/game-roll";
+import { computeGameRollTotal, type CriticalDamage, type DamageMultiplier } from "@/rules/game-roll";
 import { parseWeaponDamageFormula } from "@/rules/weapon-damage-formula";
 import type { CreatureSaveAction, CreatureSaveEffect } from "@/rules/creature-area-action";
 import type { CreatureRoll } from "@/rules/creature-rolls";
@@ -197,6 +197,7 @@ export type PendingRollMeta = {
   damageType?: DamageTypeKey;
   bonusParts?: DamageBonusPart[];
   critical?: CriticalDamage;
+  damageMultiplier?: DamageMultiplier;
 };
 
 export type ExtraDieOutcome = ExtraDie & { value: number };
@@ -218,6 +219,7 @@ export function buildPendingRollMeta(action: DiceRollAction, d20Mode: D20Mode): 
     extraDice: action.extraDice ?? [],
     ...(action.damageType ? { damageType: action.damageType } : {}),
     ...(action.bonusParts?.length ? { bonusParts: action.bonusParts } : {}),
+    ...(action.damageMultiplier && !action.isD20 ? { damageMultiplier: action.damageMultiplier } : {}),
     ...(action.critical && !action.isD20 ? { critical: action.critical } : {}),
   };
 }
@@ -227,7 +229,7 @@ export function buildRollOutcome(meta: PendingRollMeta, values: number[]): DiceR
   const dieValues = values.slice(0, meta.mainDiceCount);
   const extraValues = meta.extraDice.map((die, index) => ({ ...die, value: values[meta.mainDiceCount + index] ?? 0 }));
   const baseValue = meta.d20Mode ? pickD20Value(dieValues, meta.d20Mode) : dieValues.reduce((sum, value) => sum + value, 0);
-  const total = computeGameRollTotal({ d20Mode: meta.d20Mode, groups: [{ values: dieValues }], extra: extraValues, bonus: meta.bonus, critical: meta.critical });
+  const total = computeGameRollTotal({ d20Mode: meta.d20Mode, groups: [{ values: dieValues }], extra: extraValues, bonus: meta.bonus, critical: meta.critical, damageMultiplier: meta.damageMultiplier });
   return { ...meta, dieValues, extraValues, baseValue, total };
 }
 

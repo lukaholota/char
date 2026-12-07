@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Prisma, Ruleset } from "@prisma/client";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
+import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { buildCombatView, type CombatHeroView, type CombatView } from "@/rules/game-combat";
 import type { GameRollVisibility } from "@/rules/game-roll";
 import type { TokenPosition } from "@/rules/game-map";
@@ -217,6 +218,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     buildMapCreatureViews(session.mapCreatures.filter((creature) => creature.gameSceneId === sceneId), findCreature, isGm, myHeroIds);
   const creatures = buildSceneCreatures(viewedSceneId);
   const combatCreatures = viewedSceneId === session.activeSceneId ? creatures : buildSceneCreatures(session.activeSceneId);
+  const houseRules = parseCampaignHouseRules(session.houseRules);
   const viewedMapKey = session.scenes.find((scene) => scene.id === viewedSceneId)?.mapImageKey ?? null;
   const viewedTools = sceneTools.find((scene) => scene.id === viewedSceneId);
   const floors = readSceneFloors(viewedTools?.floors);
@@ -250,7 +252,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
       tokenTransform: member.persId !== null ? findHeroTokenTransform(tokenByHeroId.get(member.id)) : DEFAULT_TOKEN_TRANSFORM,
       isCutout: member.isCutout,
       conditions: normalizeTokenConditions(member),
-      lifeState: findHeroLifeState(member.pers),
+      lifeState: findHeroLifeState(member.pers, houseRules.deathHpThreshold),
       ...findHeroSight(tokenByHeroId.get(member.id), member.pers),
       floor: tokenByHeroId.get(member.id)?.floor ?? null,
       beastForm: findBeastForm(member.pers?.wildshapes[0], findCreature),
@@ -258,7 +260,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     creatures,
     creatureNameMode: parseTokenNameMode(session.creatureNameMode) ?? "short",
     darkvisionLook: parseDarkvisionLook(session.darkvisionLook) ?? "grey",
-    houseRules: parseCampaignHouseRules(session.houseRules),
+    houseRules,
     campaignSkills: isGm ? session.customSkills : [],
     campaignFeatures: isGm ? session.customFeatures : [],
     combat: buildCombatView({
@@ -351,7 +353,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       mapCreatures: {
         where: { scene: sceneVisibleTo(sessionId, viewerUserId) },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true },
+        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true },
       },
     },
   });
@@ -470,7 +472,11 @@ export async function renameGameSession(sessionId: number, userId: number, rawNa
 export async function saveGameSessionHouseRules(sessionId: number, userId: number, raw: unknown): Promise<GameSessionResult<null>> {
   const gm = await findGmSession(sessionId, userId);
   if (!gm.ok) return gm;
-  await prisma.gameSession.update({ where: { id: sessionId }, data: { houseRules: parseCampaignHouseRules(raw), updatedAt: new Date() } });
+  const houseRules = parseCampaignHouseRules(raw);
+  await prisma.$transaction(async (tx) => {
+    await tx.gameSession.update({ where: { id: sessionId }, data: { houseRules, updatedAt: new Date() } });
+    if (houseRules.isDefeatedAutoRemoved) await removeDefeatedCombatants(tx, sessionId);
+  });
   await signalGameSession(sessionId, "session");
   return succeed(null);
 }

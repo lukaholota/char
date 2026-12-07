@@ -1,3 +1,4 @@
+import { readCreatureResources } from "@/rules/game-creature-resources";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { buildMediaObjectKey } from "@/lib/media-url";
@@ -118,7 +119,7 @@ async function insertSceneCopy(tx: Transaction, source: SceneToCopy, sessionId: 
     data: objects.map((object) => ({ ...dropIdentity(object), imageKey: images.get(object.imageKey) ?? object.imageKey, appearance: object.appearance ?? Prisma.DbNull, sceneId })),
   });
   await tx.gameSceneWall.createMany({ data: walls.map((wall) => ({ ...dropIdentity(wall), points: wall.points ?? [], sceneId })) });
-  await tx.gameMapCreature.createMany({ data: mapCreatures.map((creature) => ({ ...dropIdentity(creature), gameSessionId: sessionId, gameSceneId: sceneId, controllerMemberId: null })) });
+  await tx.gameMapCreature.createMany({ data: mapCreatures.map((creature) => ({ ...dropIdentity(creature), resources: readCreatureResources(creature.resources), gameSessionId: sessionId, gameSceneId: sceneId, controllerMemberId: null })) });
   return sceneId;
 }
 

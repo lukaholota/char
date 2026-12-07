@@ -99,31 +99,28 @@ export function CreatureStatblockCard({
       {/* Basic Combat Stats (AC, HP, Initiative, Speed) */}
       <div
         className={cn(
-          "mt-3 grid grid-cols-1 gap-2",
-          creature.initiative ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+          "mt-3 grid grid-cols-2 gap-1.5",
+          creature.initiative ? "md:grid-cols-4" : "md:grid-cols-3"
         )}
       >
-        <div className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-slate-900/40 p-2.5 glass-panel">
-          <Shield className={cn("h-5 w-5 shrink-0", findAccentVariant(is2024, { prism: "text-prism-400", arcane: "text-arcane-400" }))} />
+        <div className="min-w-0 rounded-lg border border-white/5 bg-slate-900/40 px-2 py-1.5 glass-panel">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Клас обладунку</div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400"><Shield aria-hidden className={cn("size-3.5 shrink-0", findAccentVariant(is2024, { prism: "text-prism-400", arcane: "text-arcane-400" }))} /> Клас обладунку</div>
             <div className="text-xs sm:text-sm font-semibold text-slate-200 break-words">{creature.ac || "10"}</div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-slate-900/40 p-2.5 glass-panel">
-          <Heart className="h-5 w-5 shrink-0 text-rose-400" />
+        <div className="min-w-0 rounded-lg border border-white/5 bg-slate-900/40 px-2 py-1.5 glass-panel">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Хіт-поінти</div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400"><Heart aria-hidden className="size-3.5 shrink-0 text-rose-400" /> Хіт-поінти</div>
             <div className="text-xs sm:text-sm font-semibold text-slate-200 break-words">{creature.hp || "10"}</div>
           </div>
         </div>
 
         {creature.initiative && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-slate-900/40 p-2.5 glass-panel">
-            <Swords className="h-5 w-5 shrink-0 text-violet-400" />
+          <div className="min-w-0 rounded-lg border border-white/5 bg-slate-900/40 px-2 py-1.5 glass-panel">
             <div className="min-w-0">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Ініціатива</div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-400"><Swords aria-hidden className="size-3.5 shrink-0 text-violet-400" /> Ініціатива</div>
               <div className="text-xs sm:text-sm font-semibold text-slate-200 break-words">
                 {initiativeBonus === null ? creature.initiative : <CreatureInitiativeChip creatureName={rollName} bonus={initiativeBonus}>{creature.initiative}</CreatureInitiativeChip>}
               </div>
@@ -131,10 +128,9 @@ export function CreatureStatblockCard({
           </div>
         )}
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-white/5 bg-slate-900/40 p-2.5 glass-panel">
-          <Zap className="h-5 w-5 shrink-0 text-amber-400" />
+        <div className="min-w-0 rounded-lg border border-white/5 bg-slate-900/40 px-2 py-1.5 glass-panel">
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Швидкість</div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-400"><Zap aria-hidden className="size-3.5 shrink-0 text-amber-400" /> Швидкість</div>
             <div className="text-xs sm:text-sm font-semibold text-slate-200 break-words">{creature.speed || "30 фт."}</div>
           </div>
         </div>
@@ -314,7 +310,16 @@ function ProseSection({
 }) {
   const sectionRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isScrolledTo) sectionRef.current?.scrollIntoView({ block: "start" });
+    const section = sectionRef.current;
+    if (!isScrolledTo || !section) return;
+    for (let parent = section.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      const isDialog = parent.hasAttribute("data-rpg-dialog-content");
+      if ((isDialog || parent.hasAttribute("data-map-statblock-scroll")) && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) {
+        parent.scrollTop += section.getBoundingClientRect().top - parent.getBoundingClientRect().top - 8;
+        break;
+      }
+      if (isDialog) break;
+    }
   }, [isScrolledTo, content]);
   if (!content) return null;
 

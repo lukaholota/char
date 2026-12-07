@@ -8,8 +8,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useCreatureStatblock } from "@/hooks/useCreatureStatblock";
 import { cn } from "@/lib/utils";
 import { CREATURE_TOKEN_SIZES, CREATURE_TOKEN_SIZE_LABELS, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView } from "@/rules/game-map-creatures";
-import { CreatureImageSection, type CutoutControl } from "./CreatureImageSection";
+import { CreatureImageSection, CreaturePortraitButton, type CutoutControl } from "./CreatureImageSection";
 import { CreatureStatblockEditButton } from "./CreatureStatblockEditButton";
+import { MapCreatureResources, type CreatureResourcesControl } from "./MapCreatureResources";
 import { DownBadge, MapCreatureHitPoints, type HitPointsControl } from "./MapCreatureHitPoints";
 import { CreaturePlayerNameEditor, type NameControl } from "./CreaturePlayerNameEditor";
 import { RollTargetButton, type TargetControl } from "./RollTargetControls";
@@ -20,7 +21,7 @@ type SizeControl = { value: CreatureTokenSize; onChange: (size: CreatureTokenSiz
 type BorderColorControl = { value: CreatureBorderColor; onChange: (color: CreatureBorderColor) => void };
 type CopyToSceneControl = { scenes: Array<{ id: number; name: string }>; onCopy: (sceneId: number) => void };
 type ControllerControl = { value: number | null; heroes: Array<{ id: number; name: string }>; onChange: (heroId: number | null) => void };
-export type CreatureControls = { onRemove: (() => void) | null; copyToScene: CopyToSceneControl | null; controller: ControllerControl | null; size: SizeControl | null; cutout: CutoutControl | null; hitPoints: HitPointsControl | null; conditions: ConditionsControl | null; target: TargetControl | null; naming: NameControl | null; borderColor: BorderColorControl | null; startsAtActions: boolean; editSessionId: number | null };
+export type CreatureControls = { onRemove: (() => void) | null; copyToScene: CopyToSceneControl | null; controller: ControllerControl | null; size: SizeControl | null; cutout: CutoutControl | null; hitPoints: HitPointsControl | null; conditions: ConditionsControl | null; target: TargetControl | null; naming: NameControl | null; borderColor: BorderColorControl | null; startsAtActions: boolean; resources?: CreatureResourcesControl | null; editSessionId: number | null };
 type Props = { creature: MapCreatureView | null; onClose: () => void; sessionId: number; controls: CreatureControls };
 const BORDER_COLORS = [{ value: "default", label: "Звичайна" }, { value: "green", label: "Зелена" }, { value: "red", label: "Червона" }] as const;
 
@@ -33,7 +34,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
   const realName = creature?.statblockName ?? statblock?.name ?? creature?.label ?? "";
   return (
     <Dialog open={creature !== null} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined} className={cn("max-w-2xl grid-cols-1 overflow-y-auto", isSplit && SPLIT_DIALOG, isPlayerView && "max-w-md", target && !isSplit && "pb-0")}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={controls.startsAtActions ? (event) => event.preventDefault() : undefined} className={cn("max-w-2xl grid-cols-1 overflow-y-auto", isSplit && SPLIT_DIALOG, isPlayerView && "max-w-md", target && !isSplit && "pb-0")}>
         <div className={cn("grid gap-2", isSplit && "lg:col-span-2")}>
           <div className="flex flex-wrap items-center gap-2 pr-10">
             <DialogTitle className="normal-case leading-8 tracking-normal">{creature?.label}</DialogTitle>
@@ -47,6 +48,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
           {cutout && creature ? <CreatureImageSection key={creature.id} sessionId={sessionId} creature={creature} cutout={cutout} /> : null}
           {borderColor ? <TokenBorderColorPicker control={borderColor} /> : null}
           {hitPoints ? <MapCreatureHitPoints control={hitPoints} /> : null}
+          {controls.resources && creature ? <MapCreatureResources key={creature.id} control={controls.resources} /> : null}
           {conditions ? <TokenConditionToggles control={conditions} /> : null}
           {controller ? <ControllerPicker control={controller} /> : null}
           {size ? <TokenSizePicker size={size} /> : null}
@@ -54,7 +56,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
           {onRemove ? <RemoveFromMapButton onRemove={onRemove} /> : null}
         </div>
         {isPlayerView ? null : (
-          <div className={cn(isSplit && cn(SPLIT_COLUMN, "lg:col-start-1 lg:row-start-2"))}>
+          <div data-map-statblock-scroll className={cn(isSplit && cn(SPLIT_COLUMN, "lg:col-start-1 lg:row-start-2"))}>
             <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
           </div>
         )}
@@ -78,6 +80,7 @@ export function CreatureSheet({ creature, controls }: { creature: MapCreatureVie
       {controls.hitPoints ? <MapCreatureHitPoints control={controls.hitPoints} /> : null}
       {controls.controller ? <ControllerPicker control={controls.controller} /> : null}
       <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
+      {controls.resources ? <MapCreatureResources key={creature.id} control={controls.resources} /> : null}
       {controls.conditions ? <TokenConditionToggles control={controls.conditions} /> : null}
     </>
   );
@@ -151,8 +154,13 @@ function StatblockBody({ creature, statblock, loreDescription, startsAtActions, 
   if (!statblock || !creature) return <p className="py-10 text-center text-sm text-slate-400">Завантаження статблоку…</p>;
   return (
     <div className="grid grid-cols-1 gap-2">
-      {editSessionId === null ? null : <CreatureStatblockEditButton sessionId={editSessionId} creature={creature} statblock={statblock} />}
-      <CreatureStatblockCard creature={statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} />
+      {editSessionId === null ? null : (
+        <div className="flex flex-wrap items-start gap-2">
+          <CreatureStatblockEditButton sessionId={editSessionId} creature={creature} statblock={statblock} />
+          <CreaturePortraitButton key={creature.id} sessionId={editSessionId} creature={creature} />
+        </div>
+      )}
+      <CreatureStatblockCard creature={creature.imageUrl && creature.imageUrl !== statblock.imageUrl ? { ...statblock, imageUrl: creature.imageUrl, imageShape: creature.isRoundImage ? "round" : undefined, imageWidth: undefined, imageHeight: undefined } : statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} />
     </div>
   );
 }

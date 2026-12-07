@@ -184,7 +184,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
       const isGrouped = group.isGrouped(findKey(member.heroId));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={shownSize} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
+        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={shownSize} hasLight={layout.hasLight?.({ kind: "hero", member })} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
           {renderToken(member, shownSize, { screenPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transform), labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
@@ -219,7 +219,7 @@ function TokenFace({ member, isMine, isDimmed, size = TOKEN_SIZE_PX, nameMode = 
       <div className={cn("relative isolate rounded-full", onBoard?.isHighlighted && HIGHLIGHT_RING_CLASS)} style={buildTokenSizeStyle(size)}>
         <SpotlightAura style={spotlight} />
         <div className="h-full w-full" style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
-          <HeroPortrait member={member} name={name} isOnBoard={onBoard !== null} screenPx={onBoard?.screenPx ?? TOKEN_SIZE_PX} frameClass={cn(lifeState.kind === "dead" && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={lifeState.kind === "dying" ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass(lifeState.kind === "dying" ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
+          <HeroPortrait member={member} name={name} isOnBoard={onBoard !== null} screenPx={onBoard?.screenPx ?? TOKEN_SIZE_PX} frameClass={cn(lifeState.kind === "dead" && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={(lifeState.kind === "dying" || lifeState.kind === "down") ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass((lifeState.kind === "dying" || lifeState.kind === "down") ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
         </div>
         {lifeState.kind === "dead" ? <DownMark /> : null}
         {children}

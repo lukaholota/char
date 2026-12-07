@@ -1,5 +1,6 @@
 "use client";
 
+import { PinSheetResource } from "../sheet-resource-pins";
 import { useRef, useState } from "react";
 import { Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -67,7 +68,12 @@ function CustomFeatureCard({ pers, feature, isReadOnly, onPersUpdate, onEdit }: 
       {feature.description ? <CustomFeatureDescription text={feature.description} /> : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <CustomFeatureRolls pers={pers} feature={feature} />
-        {feature.usesMax !== null && feature.usesRemaining !== null ? <CustomFeatureUses pers={pers} feature={feature} usesMax={feature.usesMax} usesRemaining={feature.usesRemaining} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} /> : null}
+        {feature.usesMax !== null && feature.usesRemaining !== null ? (
+          <>
+            <CustomFeatureUses pers={pers} feature={feature} usesMax={feature.usesMax} usesRemaining={feature.usesRemaining} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />
+            {isReadOnly ? null : <PinSheetResource persId={pers.persId} resourceKey={`custom:${feature.id}`} />}
+          </>
+        ) : null}
       </div>
     </li>
   );
@@ -105,7 +111,7 @@ function CustomFeatureRolls({ pers, feature }: { pers: PersWithRelations; featur
   );
 }
 
-function CustomFeatureUses({ pers, feature, usesMax, usesRemaining, isReadOnly, onPersUpdate }: { pers: PersWithRelations; feature: PersCustomFeature; usesMax: number; usesRemaining: number; isReadOnly?: boolean; onPersUpdate?: (next: PersWithRelations) => void }) {
+export function CustomFeatureUses({ pers, feature, usesMax, usesRemaining, isReadOnly, onPersUpdate, isCompact }: { pers: PersWithRelations; feature: PersCustomFeature; usesMax: number; usesRemaining: number; isReadOnly?: boolean; isCompact?: boolean; onPersUpdate?: (next: PersWithRelations) => void }) {
   const { commitOperation } = useOfflineQueue();
   const showUses = (next: number) => onPersUpdate?.({ ...pers, persCustomFeatures: (pers.persCustomFeatures ?? []).map((row) => (row.id === feature.id ? { ...row, usesRemaining: next } : row)) });
 
@@ -131,7 +137,7 @@ function CustomFeatureUses({ pers, feature, usesMax, usesRemaining, isReadOnly, 
         <span aria-hidden={!isReadOnly}>/{usesMax}</span>
       </span>
       {isReadOnly ? null : <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={`Повернути: ${feature.name}`} disabled={usesRemaining === usesMax} onClick={() => changeUses(usesRemaining + 1)}><Plus className="h-4 w-4" aria-hidden /></Button>}
-      <span className="text-xs text-slate-400">{restLabel}</span>
+      {isCompact ? null : <span className="text-xs text-slate-400">{restLabel}</span>}
     </div>
   );
 }

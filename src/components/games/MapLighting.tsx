@@ -1,11 +1,12 @@
 "use client";
 
 import { Lightbulb, LightbulbOff, Trash2 } from "lucide-react";
-import { useId } from "react";
+import { memo, useId } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { OBSIDIAN } from "@/styles/palette";
 import { cn } from "@/lib/utils";
 import type { SceneFog } from "@/rules/game-fog";
 import { MAP_VIEW_WIDTH, findViewUnitsPerFoot, toViewPoint, type MapFrame } from "@/rules/game-grid";
@@ -16,6 +17,7 @@ import type { MapHistory } from "./map-history";
 import { MapTintRows } from "./MapAtmosphere";
 import { CharacterViewButton, DarkvisionLookRows, DarkvisionTint } from "./MapDarkvision";
 import { buildConePath, LightGlows, LightLookRows } from "./MapLightLook";
+import { MapRaster } from "./MapRaster";
 import { FogMask, MapSvg } from "./MapOverlay";
 import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
@@ -67,13 +69,15 @@ function collectPatches(sight: SceneSight): Patch[] {
 }
 
 /// Темрява поверх мапи. Гравцю — непрозора, майстрові — вуаль, як у тумані.
-export function MapSightLayer({ sight, isVeil, className }: { sight: SceneSight; isVeil: boolean; className?: string }) {
+export const MapSightLayer = memo(function MapSightLayer({ sight, isVeil, className }: { sight: SceneSight; isVeil: boolean; className?: string }) {
   const id = useId();
   const findUrl = (name: string) => `url(#${CSS.escape(`${id}${name}`)})`;
   const height = MAP_VIEW_WIDTH / sight.aspect;
   const patches = collectPatches(sight);
   return (
-    <MapSvg aspect={sight.aspect} className={className}>
+    <>
+      <MapSvg aspect={sight.aspect} className={className}><LightGlows sight={sight} idPrefix={id} /></MapSvg>
+      <MapRaster aspect={sight.aspect} className={className}>
       <defs>
         <clipPath id={`${id}eyes`}>
           {sight.eyes.map((eye, index) => <polygon key={index} points={toPoints(eye.polygon)} />)}
@@ -87,21 +91,21 @@ export function MapSightLayer({ sight, isVeil, className }: { sight: SceneSight;
           </g>
         </mask>
       </defs>
-      <LightGlows sight={sight} idPrefix={id} />
-      <rect width={MAP_VIEW_WIDTH} height={height} mask={findUrl("mask")} className={isVeil ? "fill-slate-950/55" : "fill-slate-950"} />
-    </MapSvg>
+      <rect width={MAP_VIEW_WIDTH} height={height} mask={findUrl("mask")} fill={OBSIDIAN[950]} fillOpacity={isVeil ? 0.55 : 1} />
+      </MapRaster>
+    </>
   );
-}
+});
 
 /// Мапа гравця, вже обрізана туманом і темрявою в тому самому малюнку. Окремий шар темряви браузер може не встигнути
 /// домалювати при швидкому зумі великої мапи — тоді під ним відкрилася б уся мапа; тут без маски немає й мапи.
-export function MapSeenImage({ src, aspect, fog, sight }: { src: string; aspect: number; fog: SceneFog | null; sight: SceneSight | null }) {
+export const MapSeenImage = memo(function MapSeenImage({ src, aspect, fog, sight }: { src: string; aspect: number; fog: SceneFog | null; sight: SceneSight | null }) {
   const id = useId();
   const findUrl = (name: string) => `url(#${CSS.escape(`${id}${name}`)})`;
   const height = MAP_VIEW_WIDTH / aspect;
-  const image = <image href={src} width={MAP_VIEW_WIDTH} height={height} preserveAspectRatio="none" mask={sight ? findUrl("sight") : undefined} />;
+  const image = <rect width={MAP_VIEW_WIDTH} height={height} fill="white" mask={sight ? findUrl("sight") : undefined} />;
   return (
-    <MapSvg aspect={aspect}>
+    <MapRaster key={src} aspect={aspect} mapSrc={src}>
       <defs>
         {sight ? <SeenMask id={`${id}sight`} sight={sight} /> : null}
         {fog ? (
@@ -115,9 +119,9 @@ export function MapSeenImage({ src, aspect, fog, sight }: { src: string; aspect:
         ) : null}
       </defs>
       {fog ? <g mask={findUrl("clear")}>{image}</g> : image}
-    </MapSvg>
+    </MapRaster>
   );
-}
+});
 
 /// Біле — те, що герої бачать хоч трохи: лише там мапа взагалі є.
 function SeenMask({ id, sight }: { id: string; sight: SceneSight }) {

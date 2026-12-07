@@ -138,6 +138,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       naming: editable({ value: creature.customName, isHidden: creature.isNameHidden, onSave: (name: string) => renameCreature(creature.id, name), onHiddenChange: (isHidden: boolean) => refreshAfter(setMapCreatureNameHiddenAction(view.id, creature.id, isHidden)) }),
       borderColor: editable({ value: creature.borderColor, onChange: (color: CreatureBorderColor) => void looks.sendBorderColor(creature, color) }),
       startsAtActions: view.combat !== null,
+      resources: commandable({ sessionId: view.id, creatureId: creature.id, resources: creature.resources ?? [] }),
     };
   };
 
@@ -253,7 +254,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       const isGrouped = group.isGrouped(findKey(creature.id));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={creature.id} position={position} size={size} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
+        <MapTokenSlot key={creature.id} position={position} size={size} hasLight={layout.hasLight?.({ kind: "creature", creature })} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
           {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx: scaleGhostSize(findGhostTokenSize(layout, findCells(creature), sizeScale), transform), labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );

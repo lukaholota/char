@@ -1,0 +1,34 @@
+"use client";
+
+import { Pin } from "lucide-react";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { Button } from "@/components/ui/button";
+import type { CharacterFeatureItem } from "@/lib/actions/pers";
+
+type SheetPins = { byPers: Record<number, string[]>; toggle: (persId: number, key: string) => void };
+
+export const useSheetPins = create<SheetPins>()(persist((set) => ({
+  byPers: {},
+  toggle: (persId, key) => set(({ byPers }) => {
+    const keys = byPers[persId] ?? [];
+    return { byPers: { ...byPers, [persId]: keys.includes(key) ? keys.filter((item) => item !== key) : [...keys, key] } };
+  }),
+}), { name: "sheet-resource-pins" }));
+
+export function findSheetFeatureResourceKey(item: CharacterFeatureItem) {
+  return item.usesPoolKey ? `pool:${item.usesPoolKey}` : `feature:${item.key}`;
+}
+
+export function PinSheetResource({ persId, resourceKey }: { persId: number; resourceKey: string }) {
+  const isPinned = useSheetPins((state) => state.byPers[persId]?.includes(resourceKey) ?? false);
+  return (
+    <Button variant="ghost" type="button" aria-pressed={isPinned} className="min-h-10 gap-1.5 px-2 text-xs text-slate-300" onClick={(event) => {
+      event.stopPropagation();
+      useSheetPins.getState().toggle(persId, resourceKey);
+    }}>
+      <Pin aria-hidden className="size-4" />
+      На головній вкладці
+    </Button>
+  );
+}

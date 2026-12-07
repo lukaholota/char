@@ -16,7 +16,6 @@ import { joinUndoSteps } from "./map-history";
 import { isDrawingKey, type DrawingEditing } from "./use-drawing-editing";
 import type { MapObjects } from "./use-map-objects";
 import { useGroupSpotlight } from "./use-token-conditions";
-import { PickedCombatButton } from "./CombatTracker";
 import { hasCopyableMembers } from "./map-clipboard";
 
 
@@ -45,15 +44,8 @@ export function MapGroupActions({ view, group, objects, drawings, findLook, move
   return (
     <MapGroupPanel count={members.length} removeLabel={objects ? "Видалити" : "Прибрати з мапи"} onRemove={objects ? () => removeObjects(objects) : () => void removeTokens()} onCopy={hasCopyableMembers(group) ? onCopy : null} onClear={group.clear}>
       {looks.length ? <GroupLookControls looks={looks} sessionId={view.id} sceneId={view.viewedSceneId} /> : null}
-      {objects || view.myRole !== "GM" ? null : <PickedCombatButton view={view} pick={collectCombatPick(view, members.map((item) => item.key))} />}
     </MapGroupPanel>
   );
-}
-
-function collectCombatPick(view: GameSessionView, keys: string[]) {
-  const persIds = keys.flatMap((key) => (key.startsWith("hero-") ? (view.members.find((member) => member.heroId === findIdInGroupKey(key))?.persId ?? []) : []));
-  const creatureIds = keys.filter((key) => key.startsWith("creature-")).map(findIdInGroupKey);
-  return { persIds, creatureIds };
 }
 
 const describeShared = (values: string[]) => (values.every((value) => value === values[0]) ? values[0] : "різні");

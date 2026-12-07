@@ -1676,6 +1676,7 @@ model GameMapCreature {
   borderColor        String?            @map("border_color") @db.VarChar(5)
   controllerMemberId Int?               @map("controller_member_id")
   hpTemp             Int                @default(0) @map("hp_temp") @db.SmallInt
+  resources          Json               @default("[]")
   combatant          GameCombatant?
   controller         GameSessionMember? @relation(fields: [controllerMemberId], references: [id], onUpdate: NoAction)
   customImage        UserTokenImage?    @relation(fields: [customImageKey], references: [imageKey], onUpdate: NoAction)

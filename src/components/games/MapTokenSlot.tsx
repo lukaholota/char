@@ -1,6 +1,8 @@
 "use client";
 
+import type { TokenLightTarget } from "./use-map-lights";
 import type { CSSProperties, ReactNode } from "react";
+import { Flame } from "lucide-react";
 import { useLiveTokenDrags } from "@/lib/components/game/live-token-drags";
 import { THUMBNAIL_PX } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,7 @@ export const COUNTER_ZOOM = "scale(calc(1 / var(--map-zoom, 1)))";
 
 /// cellPx — ширина клітинки на незбільшеній мапі; без сітки токен тримає сталий розмір на екрані за будь-якого масштабу.
 export type TokenLayout = {
+  hasLight?: (target: TokenLightTarget) => boolean;
   cellPx: number | null;
   scale: number;
   zoom: number;
@@ -93,7 +96,7 @@ export function findTappedObjectId(board: HTMLElement | null, point: ScreenPoint
 /// Живу позицію читає сам слот, тож кадр чужого перетягування перемальовує один токен, а не мапу з оглядом героїв.
 type SlotMotion = { liveKey: string; isMovedLocally: boolean };
 
-export function MapTokenSlot({ position: landed, size, isGroupFollower = false, motion, className, children }: { position: TokenPosition; size: string; isGroupFollower?: boolean; motion?: SlotMotion; className?: string; children: ReactNode }) {
+export function MapTokenSlot({ position: landed, size, isGroupFollower = false, motion, className, hasLight, children }: { hasLight?: boolean; position: TokenPosition; size: string; isGroupFollower?: boolean; motion?: SlotMotion; className?: string; children: ReactNode }) {
   const live = useLiveTokenDrags((drags) => (motion && !motion.isMovedLocally ? drags[motion.liveKey] : undefined));
   const position = live ?? landed;
   const isGliding = Boolean(motion) && !motion?.isMovedLocally && !isGroupFollower;
@@ -107,6 +110,7 @@ export function MapTokenSlot({ position: landed, size, isGroupFollower = false, 
   return (
     <div className={cn("pointer-events-auto absolute", isGliding && "motion-reduce:!transition-none", className)} style={style}>
       {children}
+      {hasLight ? <span role="img" aria-label="Несе джерело світла" className="pointer-events-none absolute -right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full border border-amber-300/70 bg-amber-950 text-amber-200"><Flame aria-hidden className="size-3.5 fill-amber-400/50" /></span> : null}
     </div>
   );
 }

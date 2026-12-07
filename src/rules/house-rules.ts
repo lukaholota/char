@@ -6,13 +6,15 @@ export type PersHouseRules = SharedHouseRules & { darkvisionRange: number | null
 /// isDamageConfirmedByGm — шкода гравців чекає майстра, лише якщо він сам це ввімкнув.
 /// isCriticalTotalDoubled — критичне влучання подвоює суму шкоди замість кубиків; лише майстер.
 /// isAttackTrayShown, isDamageAutoRolled, isMoveGridOutsideCombat, isRollInstant, isTrayClosedAfterRoll — типові налаштування кімнати; гравець може змінити їх для себе.
-export type CampaignHouseRules = SharedHouseRules & { damageTypes: string[]; isDamageConfirmedByGm: boolean; isAttackTrayShown: boolean; isDamageAutoRolled: boolean; isMoveGridOutsideCombat: boolean; isRollInstant: boolean; isTrayClosedAfterRoll: boolean; isCriticalTotalDoubled: boolean };
+export type CampaignHouseRules = SharedHouseRules & { damageTypes: string[]; isDamageConfirmedByGm: boolean; isAttackTrayShown: boolean; isDamageAutoRolled: boolean; isMoveGridOutsideCombat: boolean; isRollInstant: boolean; isTrayClosedAfterRoll: boolean; isCriticalTotalDoubled: boolean; deathHpThreshold?: number | null; isDefeatedAutoRemoved?: boolean };
 export type HouseRules = { attunementLimit: number | null; magicSystem: MagicSystem; damageTypes: string[] };
 
 export const ATTUNEMENT_LIMIT_MAX = 20;
 export const CUSTOM_DAMAGE_TYPES_LIMIT = 8;
 export const CUSTOM_DAMAGE_TYPE_MAX_LENGTH = 24;
 export const DARKVISION_OVERRIDE_MAX = 300;
+export const DEFAULT_DEATH_HP_THRESHOLD = -30;
+export const MIN_DEATH_HP_THRESHOLD = -9999;
 
 export function parsePersHouseRules(value: unknown): PersHouseRules {
   const raw = isRecord(value) ? value : {};
@@ -32,7 +34,7 @@ function readWholeInRange(value: unknown, min: number, max: number): number | nu
 
 export function parseCampaignHouseRules(value: unknown): CampaignHouseRules {
   const raw = isRecord(value) ? value : {};
-  return { ...parseSharedHouseRules(raw), damageTypes: parseCustomDamageTypes(raw.damageTypes), isDamageConfirmedByGm: raw.isDamageConfirmedByGm === true, isAttackTrayShown: raw.isAttackTrayShown !== false, isDamageAutoRolled: raw.isDamageAutoRolled !== false, isMoveGridOutsideCombat: raw.isMoveGridOutsideCombat === true, isRollInstant: raw.isRollInstant !== false, isTrayClosedAfterRoll: raw.isTrayClosedAfterRoll === true, isCriticalTotalDoubled: raw.isCriticalTotalDoubled === true };
+  return { ...parseSharedHouseRules(raw), damageTypes: parseCustomDamageTypes(raw.damageTypes), isDamageConfirmedByGm: raw.isDamageConfirmedByGm === true, isAttackTrayShown: raw.isAttackTrayShown !== false, isDamageAutoRolled: raw.isDamageAutoRolled !== false, isMoveGridOutsideCombat: raw.isMoveGridOutsideCombat === true, isRollInstant: raw.isRollInstant !== false, isTrayClosedAfterRoll: raw.isTrayClosedAfterRoll === true, isCriticalTotalDoubled: raw.isCriticalTotalDoubled === true, ...(raw.deathHpThreshold != null ? { deathHpThreshold: readWholeInRange(raw.deathHpThreshold, MIN_DEATH_HP_THRESHOLD, -1) } : {}), ...(raw.isDefeatedAutoRemoved === true ? { isDefeatedAutoRemoved: true } : {}) };
 }
 
 export function parseCustomDamageTypes(value: unknown): string[] {
@@ -49,4 +51,10 @@ export function resolveHouseRules(pers: SharedHouseRules, campaigns: readonly Ca
     magicSystem: pers.magicSystem ?? campaigns.find((campaign) => campaign.magicSystem)?.magicSystem ?? "SLOTS",
     damageTypes: parseCustomDamageTypes(campaigns.flatMap((campaign) => campaign.damageTypes)),
   };
+}
+
+
+export function findDeathHpThreshold(campaigns: readonly { gameSession: { houseRules: unknown } }[] | undefined): number | null {
+  const thresholds = (campaigns ?? []).flatMap(({ gameSession }) => parseCampaignHouseRules(gameSession.houseRules).deathHpThreshold ?? []);
+  return thresholds.length ? Math.min(...thresholds) : null;
 }

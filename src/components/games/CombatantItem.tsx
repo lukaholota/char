@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
@@ -27,10 +28,10 @@ export function usePortraitScaleStyle(): CSSProperties {
   return { "--portrait-scale": scale / 100 } as CSSProperties;
 }
 
-type CombatantItemProps = { combatant: CombatantView; isCurrent: boolean; canEdit: boolean; spotlight: PortraitSpotlightInput | null; onEditInitiative: (combatantId: number, initiative: number) => void };
+type CombatantItemProps = { combatant: CombatantView; isCurrent: boolean; canEdit: boolean; spotlight: PortraitSpotlightInput | null; onEditInitiative: (combatantId: number, initiative: number) => void; onRemove?: () => void };
 
 /// Портрет у стрічці ініціативи: хто зараз ходить — більший і в кільці, ініціатива — під портретом.
-export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotlightInput, onEditInitiative }: CombatantItemProps) {
+export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotlightInput, onEditInitiative, onRemove }: CombatantItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const name = combatant.hero?.name ?? combatant.creature?.label ?? "";
   const openCreatureCard = useContext(OpenCreatureCardContext);
@@ -40,7 +41,7 @@ export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotli
   const spoken = combatant.initiative === null ? "ще не кинули" : String(combatant.initiative);
   const portrait = <CombatantPortrait creature={combatant.creature} avatarUrl={combatant.hero?.avatarUrl ?? null} name={name} isCurrent={isCurrent} isDown={Boolean(combatant.creature?.isDown)} spotlight={spotlight.style} />;
   return (
-    <li aria-current={isCurrent ? "true" : undefined} className={cn("flex shrink-0 flex-col items-center gap-1", isCurrent ? CURRENT_CARD_WIDTH : CARD_WIDTH)}>
+    <li aria-current={isCurrent ? "true" : undefined} className={cn("group/combatant relative flex shrink-0 flex-col items-center gap-1", isCurrent ? CURRENT_CARD_WIDTH : CARD_WIDTH)}>
       {openCreatureCard && creatureId !== null ? (
         <button type="button" onClick={() => openCreatureCard(creatureId)} aria-label={canEdit ? `Статблок «${name}»` : `Картка «${name}»`} className="block w-full rounded-xl text-left">
           {portrait}
@@ -48,6 +49,7 @@ export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotli
       ) : (
         <SpotlightPortraitButton control={spotlight.control} name={name}>{portrait}</SpotlightPortraitButton>
       )}
+      {onRemove ? <button type="button" aria-label={`Прибрати з бою: ${name}`} title="Прибрати з бою" onClick={onRemove} className="absolute -right-1 -top-2 z-10 grid size-10 place-items-center rounded-full bg-slate-950/90 text-slate-200 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/combatant:opacity-100 focus-visible:opacity-100"><X aria-hidden className="size-4" /></button> : null}
       {isEditing ? (
         <InitiativeEditor
           initiative={combatant.initiative}

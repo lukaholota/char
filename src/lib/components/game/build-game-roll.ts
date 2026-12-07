@@ -23,13 +23,15 @@ export function buildActionGameRoll({ context, action, d20Mode }: ActionRequest,
     extra: outcome.extraValues.slice(0, GAME_ROLL_LIMITS.extraDice).map((die) => ({ sides: die.sides, sign: die.sign, label: clip(die.label, GAME_ROLL_LIMITS.textItem), value: die.value, ...(die.damageType ? { damageType: die.damageType } : {}) })),
     bonus: outcome.bonus,
     ...(!isD20 && outcome.damageType ? { damageType: outcome.damageType } : {}),
+    ...(!isD20 && outcome.damageMultiplier ? { damageMultiplier: outcome.damageMultiplier } : {}),
     ...(!isD20 && outcome.critical ? { critical: outcome.critical } : {}),
     ...(!isD20 && outcome.bonusParts?.length ? { bonusParts: outcome.bonusParts.slice(0, GAME_ROLL_LIMITS.extraDice).map((part) => ({ ...part, label: clip(part.label, GAME_ROLL_LIMITS.textItem) })) } : {}),
   };
   const total = computeGameRollTotal(dice);
   const roll: GameRoll = { ...dice, total, check: isD20 && context.check ? { dc: context.check.dc, isSuccess: total >= context.check.dc } : null };
   const saveText = isD20 || !context.targetSave ? null : describeTargetSave(context.targetSave);
-  const labelParts = context.isCreatureRoll ? [context.title, context.subtitle, action.label, saveText] : [context.title, action.label, saveText];
+  const scale = outcome.damageMultiplier === 2 ? "×2" : outcome.damageMultiplier === 0.5 ? "÷2" : null;
+  const labelParts = context.isCreatureRoll ? [context.title, context.subtitle, action.label, scale, saveText] : [context.title, action.label, scale, saveText];
   const kind = findActionRollKind(context, action);
   const save = kind === "damage" ? findPublishedSave(context.targetSave) : undefined;
   const isInitiative = !context.isCreatureRoll && action.key === "initiative";

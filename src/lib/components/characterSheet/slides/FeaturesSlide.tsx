@@ -4,14 +4,10 @@ import { memo, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRelations } from "@/lib/actions/pers";
 import { FeatureDisplayType } from "@/lib/prisma-enums";
+import { PinSheetResource, findSheetFeatureResourceKey } from "../sheet-resource-pins";
+import { useSheetFeatureUses } from "../useSheetFeatureUses";
 import { ChevronRight, Search } from "lucide-react";
 import { CustomFeaturesSection } from "@/lib/components/characterSheet/custom/CustomFeaturesSection";
-import { useRouter } from "next/navigation";
-import { spendFeatureUse, restoreFeatureUse } from "@/lib/actions/feature-uses";
-import { useLatestMutation } from "@/hooks/useLatestMutation";
-import { useOfflineQueue } from "@/hooks/useOfflineQueue";
-import { createOperationId } from "@/lib/offline/queue";
-import type { FeatureUseDirection } from "@/lib/offline/operations";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FormattedDescription } from "@/components/ui/FormattedDescription";
 import { FeatureCard, type FeatureStateToggle } from "@/lib/components/characterSheet/shared/FeatureCards";
@@ -30,7 +26,6 @@ import { ATTACK_CATEGORY_HINT, categoryVariant, type Category } from "@/lib/comp
 import { useBastionEntry } from "@/lib/components/characterSheet/slides/useBastionEntry";
 import { ClassInfoModal } from "@/lib/components/characterCreator/modals/ClassInfoModal";
 import { SubclassInfoModal } from "@/lib/components/characterCreator/modals/SubclassInfoModal";
-import { toast } from "sonner";
 import { isDivineSmite2014, isLayOnHands } from "@/rules/paladin-actions";
 import { DivineSmiteActions, LayOnHandsAction } from "@/lib/components/characterSheet/shared/PaladinFeatureActions";
 
@@ -83,7 +78,7 @@ interface FeaturesSlideProps {
   groupedFeatures: CharacterFeaturesGroupedResult | null;
   onPersUpdate?: (next: PersWithRelations) => void;
   isReadOnly?: boolean;
-  /// Пул використань спільний із Дикою формою (KR24.5): її бейдж мусить побачити ручну витрату.
+  featureUses?: ReturnType<typeof useSheetFeatureUses>;
   onResourcesChanged?: () => void;
   onFeaturesChanged?: () => void;
 }
@@ -94,10 +89,19 @@ type EntityDialogKind = "race" | "raceVariant" | "subrace" | "background";
 
 // Redundant local FeatureCard removed - using shared/FeatureCards.tsx
 
-const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isReadOnly, onPersUpdate, onResourcesChanged, onFeaturesChanged }: FeaturesSlideProps) {
+const FeaturesSlide = memo(function FeaturesSlide({ featureUses, ...props }: FeaturesSlideProps) {
+  if (featureUses) return <FeaturesSlideContent {...props} featureUses={featureUses} />;
+  return <StandaloneFeaturesSlide {...props} />;
+});
+
+function StandaloneFeaturesSlide({ pers, groupedFeatures, isReadOnly, onResourcesChanged, ...props }: Omit<FeaturesSlideProps, "featureUses">) {
+  const featureUses = useSheetFeatureUses(pers.persId, groupedFeatures, isReadOnly, onResourcesChanged);
+  return <FeaturesSlideContent {...props} pers={pers} groupedFeatures={groupedFeatures} isReadOnly={isReadOnly} featureUses={featureUses} />;
+}
+
+function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate, featureUses, onFeaturesChanged }: FeaturesSlideProps & { featureUses: ReturnType<typeof useSheetFeatureUses> }) {
   const featureStates = useSheetStatesContext();
-  const router = useRouter();
-  const { commitOperation } = useOfflineQueue();
+  const { getUsesRemaining, applyOptimisticRemaining, spendUses, restoreOneUse } = featureUses;
 
   const [selected, setSelected] = useState<CharacterFeatureItem | null>(null);
   const [entityOpen, setEntityOpen] = useState(false);
@@ -109,15 +113,6 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
   const [featureQuery, setFeatureQuery] = useState("");
 
   const bastionEntry = useBastionEntry({ persId: pers.persId, ruleset: pers.ruleset, isReadOnly: Boolean(isReadOnly), isSnapshot: pers.isSnapshot });
-
-  const [usesOverrideByKey, setUsesOverrideByKey] = useState<Record<string, number | null>>({});
-  const [usesOverrideByPoolKey, setUsesOverrideByPoolKey] = useState<Record<string, number | null>>({});
-  const { startMutation, finishMutation } = useLatestMutation();
-
-  useEffect(() => {
-    setUsesOverrideByKey({});
-    setUsesOverrideByPoolKey({});
-  }, [groupedFeatures, pers.persId]);
 
   const featExistingState = useMemo(() => findSheetFeatExistingState(pers), [pers]);
 
@@ -289,96 +284,6 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
 
 // limitedUseGroups removed
 
-  const getUsesRemaining = (item: CharacterFeatureItem) => {
-    if (item.usesPoolKey) {
-      const pooled = usesOverrideByPoolKey[item.usesPoolKey];
-      if (typeof pooled === "number") return pooled;
-    }
-    const overridden = usesOverrideByKey[item.key];
-    if (typeof overridden === "number") return overridden;
-    // If no override, use actual value from item. 
-    // If item value is null (not in DB yet), default to max uses (usesPer).
-    return item.usesRemaining ?? item.usesPer ?? 0;
-  };
-
-  const getMutationKey = (item: CharacterFeatureItem) => item.usesPoolKey ? `pool:${item.usesPoolKey}` : `feature:${item.key}`;
-
-  const bumpMutationVersion = (item: CharacterFeatureItem) => {
-    const mutationKey = getMutationKey(item);
-    return { mutationKey, version: startMutation(mutationKey) };
-  };
-
-  const applyOptimisticRemaining = (
-    item: CharacterFeatureItem,
-    updater: (current: number, max: number) => number
-  ) => {
-    const max = Math.max(0, Number(item.usesPer ?? 0));
-
-    if (item.usesPoolKey) {
-      setUsesOverrideByPoolKey((prev) => {
-        const current = typeof prev[item.usesPoolKey as string] === "number"
-          ? (prev[item.usesPoolKey as string] as number)
-          : (item.usesRemaining ?? item.usesPer ?? 0);
-
-        return {
-          ...prev,
-          [item.usesPoolKey as string]: Math.max(0, Math.min(max, updater(current, max))),
-        };
-      });
-      return;
-    }
-
-    setUsesOverrideByKey((prev) => {
-      const current = typeof prev[item.key] === "number"
-        ? (prev[item.key] as number)
-        : (item.usesRemaining ?? item.usesPer ?? 0);
-
-      return {
-        ...prev,
-        [item.key]: Math.max(0, Math.min(max, updater(current, max))),
-      };
-    });
-  };
-
-  const applyServerRemaining = (item: CharacterFeatureItem, usesRemaining: number | null) => {
-    if (item.usesPoolKey) {
-      setUsesOverrideByPoolKey((prev) => ({ ...prev, [item.usesPoolKey as string]: usesRemaining }));
-      return;
-    }
-
-    setUsesOverrideByKey((prev) => ({ ...prev, [item.key]: usesRemaining }));
-  };
-
-  const spendUses = (item: CharacterFeatureItem, amount?: number) => {
-    if (isReadOnly || !item.featureId) return;
-    const cur = getUsesRemaining(item);
-    const cost = amount ?? Math.max(1, Number(item.usePrice ?? 1));
-    if (typeof cur !== "number" || cur < cost) return;
-
-    applyOptimisticRemaining(item, (current) => current - cost);
-    const { mutationKey, version } = bumpMutationVersion(item);
-
-    void commitFeatureUse(item, "spend", mutationKey, version, (operationId) =>
-      spendFeatureUse({ persId: pers.persId, featureId: item.featureId!, operationId, amount }),
-      amount,
-    );
-  };
-
-  const restoreOneUse = (item: CharacterFeatureItem) => {
-    if (isReadOnly || !item.featureId) return;
-    const cur = getUsesRemaining(item);
-    const cost = Math.max(1, Number(item.usePrice ?? 1));
-    const max = item.usesPer ?? 0;
-    if (typeof cur !== "number" || cur >= max) return;
-
-    applyOptimisticRemaining(item, (current, currentMax) => Math.min(currentMax, current + cost));
-    const { mutationKey, version } = bumpMutationVersion(item);
-
-    void commitFeatureUse(item, "restore", mutationKey, version, (operationId) =>
-      restoreFeatureUse({ persId: pers.persId, featureId: item.featureId!, operationId }),
-    );
-  };
-
   const renderPaladinAction = (item: CharacterFeatureItem, remaining: number) => {
     if (isDivineSmite2014(item.engName)) return <DivineSmiteActions pers={pers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} />;
     if (!isLayOnHands(item.engName) || !item.featureId) return undefined;
@@ -401,35 +306,6 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
         featureStates.setFeatureActive(featureId, next);
       },
     };
-  };
-
-  /// Витрата й відновлення йдуть через офлайн-чергу: без мережі оптимістичне значення лишається,
-  /// а сервер відтворює операцію тим самим правилом, коли звʼязок повернеться.
-  const commitFeatureUse = async (
-    item: CharacterFeatureItem,
-    direction: FeatureUseDirection,
-    mutationKey: string,
-    version: number,
-    sendToServer: (operationId: string) => Promise<{ success: true; usesRemaining: number | null } | { success: false; error: string }>,
-    amount?: number,
-  ) => {
-    const outcome = await commitOperation(
-      { kind: "feature-use", featureId: item.featureId!, direction, amount, operationId: createOperationId(), persId: pers.persId, createdAt: new Date().toISOString() },
-      sendToServer,
-    );
-    const isLatest = finishMutation(mutationKey, version);
-    if (outcome.queued) return;
-
-    const res = outcome.result;
-    if (!isLatest) return;
-    if (!res.success) {
-      toast.error(res.error);
-      router.refresh();
-      return;
-    }
-    applyServerRemaining(item, res.usesRemaining);
-    router.refresh();
-    onResourcesChanged?.();
   };
 
   const raceName = useMemo(
@@ -788,7 +664,12 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
                               onSpend={() => spendUses(item)}
                               onRestore={() => restoreOneUse(item)}
                               stateToggle={findStateToggle(item, remaining)}
-                              footer={renderPaladinAction(item, remaining)}
+                              footer={(
+                                <>
+                                  {renderPaladinAction(item, remaining)}
+                                  {!isReadOnly && item.featureId && typeof item.usesPer === "number" && item.usesPer > 0 ? <PinSheetResource persId={pers.persId} resourceKey={findSheetFeatureResourceKey(item)} /> : null}
+                                </>
+                              )}
                           />
                         );
                       })}
@@ -842,6 +723,6 @@ const FeaturesSlide = memo(function FeaturesSlide({ pers, groupedFeatures, isRea
       </div>
     </div>
   );
-});
+}
 
 export default FeaturesSlide;

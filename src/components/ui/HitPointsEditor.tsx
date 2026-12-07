@@ -15,12 +15,13 @@ type HitPointsEditorProps = {
   max: number | null;
   temp?: number;
   disabled?: boolean;
+  allowNegative?: boolean;
   onApply: (edit: HitPointsEdit) => void;
 };
 
 const MAX_DIGITS = 4;
 
-export function HitPointsEditor({ current, max, temp, disabled = false, onApply }: HitPointsEditorProps) {
+export function HitPointsEditor({ current, max, temp, disabled = false, allowNegative = false, onApply }: HitPointsEditorProps) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const edit = readHitPointsEdit(drafts, { current, max, temp });
   const hasEdit = Object.keys(edit).length > 0;
@@ -33,11 +34,11 @@ export function HitPointsEditor({ current, max, temp, disabled = false, onApply 
     setDrafts({});
   };
   const bindField = (field: EditField, shown: number | null | undefined) => ({
-    inputMode: "numeric" as const,
+    inputMode: allowNegative && field === "current" ? "text" as const : "numeric" as const,
     enterKeyHint: "done" as const,
-    maxLength: MAX_DIGITS,
+    maxLength: allowNegative && field === "current" ? MAX_DIGITS + 1 : MAX_DIGITS,
     value: drafts[field] ?? (shown === null || shown === undefined ? "" : String(shown)),
-    onChange: (event: ChangeEvent<HTMLInputElement>) => setDrafts((previous) => ({ ...previous, [field]: event.target.value.replace(/\D/g, "") })),
+    onChange: (event: ChangeEvent<HTMLInputElement>) => setDrafts((previous) => ({ ...previous, [field]: allowNegative && field === "current" ? event.target.value.replace(/[^\d-]/g, "").replace(/(?!^)-/g, "") : event.target.value.replace(/\D/g, "") })),
   });
 
   return (
@@ -94,7 +95,7 @@ export function readHitPointsEdit(drafts: Drafts, shown: { current: number | nul
   const max = read("max");
   if (max !== null && max >= 1 && max !== shown.max) edit.max = max;
   const current = read("current");
-  if (current !== null && current !== shown.current) edit.current = current;
+  if (current !== null && Number.isFinite(current) && current !== shown.current) edit.current = current;
   const temp = read("temp");
   if (temp !== null && shown.temp !== undefined && temp !== shown.temp) edit.temp = temp;
   const damage = read("damage");

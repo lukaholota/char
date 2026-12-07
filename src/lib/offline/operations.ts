@@ -1,3 +1,4 @@
+import { findDeathHpThreshold } from "@/rules/house-rules";
 import { limitHeroicInspirationCount } from "@/rules/heroic-inspiration";
 import { MAX_FEATURE_USES as MAX_CUSTOM_FEATURE_USES } from "@/rules/pers-custom-content";
 import { applyChargesStep, type MagicItemCharges } from "@/rules/magic-item-charges";
@@ -72,8 +73,8 @@ export type FeatureUseDirection = "spend" | "restore";
 
 export type OfflineOperation =
   | (OfflineOperationBase & { kind: "details"; patch: OfflineDetailsPatch })
-  | (OfflineOperationBase & { kind: "hp"; mode: HpMode; amount: number })
-  | (OfflineOperationBase & { kind: "death-saves"; successes: number; failures: number })
+  | (OfflineOperationBase & { kind: "hp"; mode: HpMode; amount: number; campaignId?: number })
+  | (OfflineOperationBase & { kind: "death-saves"; successes: number; failures: number; campaignId?: number })
   | (OfflineOperationBase & { kind: "spend-spell-slot"; slotLevel: number })
   | (OfflineOperationBase & { kind: "restore-spell-slot"; slotLevel: number })
   | (OfflineOperationBase & { kind: "spend-pact-slot" })
@@ -107,6 +108,8 @@ export type OfflinePersState = OfflineDetailsPatch & {
   currentHp: number;
   maxHp: number;
   tempHp: number;
+  deathHpThreshold?: number | null;
+  gameSessionMembers?: ReadonlyArray<{ gameSession: { id?: number; houseRules: unknown } }>;
   deathSaveSuccesses: number;
   deathSaveFailures: number;
   isDead: boolean;
@@ -138,9 +141,9 @@ export function applyOfflineOperation<T extends OfflinePersState>(pers: T, opera
     case "details":
       return { ...pers, ...operation.patch };
     case "hp":
-      return applyHpChange(pers, operation.mode, operation.amount);
+      return applyHpChange(pers, operation.mode, operation.amount, readDeathHpThreshold(pers, operation.campaignId));
     case "death-saves":
-      return applyDeathSaves(pers, operation.successes, operation.failures);
+      return readDeathHpThreshold(pers, operation.campaignId) === null ? applyDeathSaves(pers, operation.successes, operation.failures) : pers;
     case "spend-spell-slot":
       return { ...pers, currentSpellSlots: stepSlot(pers.currentSpellSlots, operation.slotLevel, -1, pers.maxSpellSlots) };
     case "restore-spell-slot":
@@ -183,16 +186,23 @@ export function applyOfflineOperation<T extends OfflinePersState>(pers: T, opera
 export type HpMode = "damage" | "heal" | "temp" | "set-current" | "set-temp";
 export const HP_MODES: readonly HpMode[] = ["damage", "heal", "temp", "set-current", "set-temp"];
 
-function applyHpChange<T extends OfflinePersState>(pers: T, mode: HpMode, rawAmount: number): T {
-  const amount = clampInteger(rawAmount, 0);
+function readDeathHpThreshold(pers: OfflinePersState, campaignId?: number): number | null {
+  if (pers.deathHpThreshold !== undefined) return pers.deathHpThreshold;
+  const campaign = campaignId === undefined ? null : pers.gameSessionMembers?.find((member) => member.gameSession.id === campaignId);
+  return findDeathHpThreshold(campaign ? [campaign] : pers.gameSessionMembers);
+}
+
+function applyHpChange<T extends OfflinePersState>(pers: T, mode: HpMode, rawAmount: number, deathHpThreshold: number | null): T {
+  const floor = deathHpThreshold ?? 0;
+  const amount = clampInteger(rawAmount, mode === "set-current" ? floor : 0);
   const maxHp = Math.max(1, clampInteger(pers.maxHp, 1));
-  let currentHp = clampInteger(pers.currentHp, 0);
+  let currentHp = clampInteger(pers.currentHp, floor);
   let tempHp = clampInteger(pers.tempHp, 0);
 
   if (mode === "damage") {
     const absorbed = Math.min(tempHp, amount);
     tempHp -= absorbed;
-    currentHp = Math.max(0, currentHp - (amount - absorbed));
+    currentHp = Math.max(floor, currentHp - (amount - absorbed));
   } else if (mode === "heal") {
     currentHp = Math.min(maxHp, currentHp + amount);
   } else if (mode === "set-current") {
@@ -207,7 +217,9 @@ function applyHpChange<T extends OfflinePersState>(pers: T, mode: HpMode, rawAmo
     ...pers,
     currentHp,
     tempHp,
-    ...(currentHp > 0 ? { deathSaveSuccesses: 0, deathSaveFailures: 0, isDead: false } : {}),
+    ...(deathHpThreshold !== null
+      ? { deathSaveSuccesses: 0, deathSaveFailures: 0, isDead: currentHp <= deathHpThreshold || (pers.isDead && currentHp <= 0) }
+      : currentHp > 0 ? { deathSaveSuccesses: 0, deathSaveFailures: 0, isDead: false } : {}),
   };
 }
 
@@ -356,9 +368,9 @@ export function isOfflineOperation(value: unknown): value is OfflineOperation {
     case "details":
       return Boolean(operation.patch) && typeof operation.patch === "object" && !Array.isArray(operation.patch);
     case "hp":
-      return HP_MODES.includes(operation.mode as HpMode) && Number.isFinite(operation.amount);
+      return HP_MODES.includes(operation.mode as HpMode) && Number.isFinite(operation.amount) && isOptionalCampaignId(operation.campaignId);
     case "death-saves":
-      return Number.isFinite(operation.successes) && Number.isFinite(operation.failures);
+      return Number.isFinite(operation.successes) && Number.isFinite(operation.failures) && isOptionalCampaignId(operation.campaignId);
     case "spend-spell-slot":
     case "restore-spell-slot":
       return Number.isInteger(operation.slotLevel);
@@ -415,4 +427,9 @@ function isHitDiceSpendList(value: unknown): value is OfflineHitDiceSpend[] {
       Number.isInteger((spend as OfflineHitDiceSpend).count) &&
       (spend as OfflineHitDiceSpend).count >= 0,
   );
+}
+
+
+function isOptionalCampaignId(value: unknown): boolean {
+  return value === undefined || (typeof value === "number" && Number.isSafeInteger(value) && value > 0);
 }

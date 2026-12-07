@@ -1,5 +1,5 @@
 import type { D20Mode } from "./dice-roll";
-import type { GameRoll } from "./game-roll";
+import { scaleDamage, type GameRoll } from "./game-roll";
 import { findSpellSaveDamage, type CreatureSaveResult, type DamageDefense, type DamageType, type SaveDieRoll, type SaveEffect } from "./creature-save";
 import { ABILITY_KEYS } from "./feat-grants";
 import { isRuleConditionKey, type RuleConditionKey } from "./token-conditions";
@@ -38,8 +38,9 @@ export type SaveDefense = { damageType: DamageTypeKey; defense: DamageDefense };
 export type SaveDamageParts = { rolledDamage: number; secondRolledDamage: number };
 
 /// Друга група кубиків — шкода другого типу; бонус і додаткові кубики лишаються в першій частині.
-export function splitSaveDamage(roll: Pick<GameRoll, "groups" | "total">, effect: SaveEffect): SaveDamageParts {
-  const secondRolledDamage = effect.secondDamageType ? (roll.groups[1]?.values ?? []).reduce((sum, value) => sum + value, 0) : 0;
+export function splitSaveDamage(roll: Pick<GameRoll, "groups" | "total" | "damageMultiplier" | "critical">, effect: SaveEffect): SaveDamageParts {
+  const secondBase = effect.secondDamageType ? (roll.groups[1]?.values ?? []).reduce((sum, value) => sum + value, 0) : 0;
+  const secondRolledDamage = scaleDamage(roll.critical === "TOTAL" ? secondBase * 2 : secondBase, roll.damageMultiplier);
   return { rolledDamage: Math.max(0, roll.total - secondRolledDamage), secondRolledDamage };
 }
 

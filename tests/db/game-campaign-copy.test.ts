@@ -55,6 +55,7 @@ async function createFullScene(sessionId: number, gmId: number) {
   await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2 } });
   await prisma.gameSceneWall.create({ data: { sceneId, kind: "wall", points: [[0, 0], [1, 0]] } });
   expect(await addMapCreatures(sessionId, gmId, { creatureKey: "goblin", ruleset: "RULES_2014", count: 1, customName: "Крук" })).toMatchObject({ ok: true });
+  await prisma.gameMapCreature.updateMany({ where: { gameSceneId: sceneId }, data: { resources: [{ id: randomUUID(), name: "Стріли", max: 3, remaining: 1 }] } });
   return sceneId;
 }
 

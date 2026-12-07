@@ -100,6 +100,7 @@ class WideCartImage {
 }
 
 beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   vi.clearAllMocks();
   useGameSessionStore.setState({ ruler: { isSnapped: false, isShared: false, isKept: true } });
   vi.stubGlobal("Image", WideCartImage);
@@ -1725,19 +1726,30 @@ describe("інструменти мапи на весь екран", () => {
     expect(isGoblinShown(gmView({ grid, lighting: "dark", creatures: [farGoblin], members }))).toBe(true);
   });
 
+  it("токен показує вогник лише коли несе світло в освітленій сцені", () => {
+    const hero = { ...member(2, "PLAYER", "Арвен", { x: 0.5, y: 0.5 }), light: { brightFeet: 20, dimFeet: 20 } };
+    const view = buildView({ grid, members: [hero], lighting: "dark" });
+    const { dialog } = openFullscreen(view);
+    expect(within(dialog).getByRole("img", { name: "Несе джерело світла" })).toBeTruthy();
+    cleanup();
+    const unlit = openFullscreen({ ...view, lighting: "off" }).dialog;
+    expect(within(unlit).queryByRole("img", { name: "Несе джерело світла" })).toBeNull();
+  });
+
   it("у темряві чи тумані гравець отримує мапу лише крізь маску видимого, а майстер — звичайну картинку", () => {
     const members = [member(1, "GM", null), member(2, "PLAYER", "Арвен", { x: 0.5, y: 0.5 })];
-    const findMaskedMap = (dialog: HTMLElement) => dialog.querySelector("svg image");
+    const findMaskedMap = (dialog: HTMLElement) => dialog.querySelector('canvas[data-map-raster="seen"]');
+    const findMaskSource = (dialog: HTMLElement) => findMaskedMap(dialog)?.nextElementSibling?.querySelector("svg");
     const isPlainMapShown = (dialog: HTMLElement) => !within(dialog).getByRole("img", { name: "Мапа сцени" }).classList.contains("invisible");
 
     const dark = openFullscreen(buildView({ grid, lighting: "dark", members })).dialog;
     expect(isPlainMapShown(dark)).toBe(false);
-    expect(findMaskedMap(dark)?.getAttribute("mask")).toMatch(/^url\(#/);
+    expect(findMaskSource(dark)?.querySelector("svg > rect[mask]")?.getAttribute("mask")).toMatch(/^url\(#/);
     cleanup();
 
     const fogged = openFullscreen(buildView({ grid, fog: { areas: [] }, members })).dialog;
     expect(isPlainMapShown(fogged)).toBe(false);
-    expect(findMaskedMap(fogged)?.parentElement?.getAttribute("mask")).toMatch(/^url\(#/);
+    expect(findMaskSource(fogged)?.querySelector("svg > g[mask]")?.getAttribute("mask")).toMatch(/^url\(#/);
     cleanup();
 
     const gm = openFullscreen(gmView({ grid, lighting: "dark", fog: { areas: [] }, members })).dialog;

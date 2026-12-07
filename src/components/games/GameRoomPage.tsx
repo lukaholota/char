@@ -82,7 +82,7 @@ export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPe
         </RoomPanel>
         {shown.isSideFolded ? null : <PanelResizeHandle panel={SIDE_PANEL_SIZE} size={sidePanelWidth} onSave={useGameSessionStore.getState().resizeSidePanel} className="hidden lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:block" />}
         {shown.isJournalDocked && !shown.isSideFolded ? <PanelResizeHandle panel={DOCKED_JOURNAL_SIZE} size={dockedJournalHeight} onSave={useGameSessionStore.getState().resizeDockedJournal} className="hidden lg:col-start-2 lg:row-start-3 lg:block" /> : null}
-        <div ref={setToolPanelSlot} className="relative z-20 hidden h-full min-h-0 overflow-y-auto overscroll-contain border-l border-white/10 bg-slate-950 p-2 lg:col-start-2 lg:row-start-2 lg:[&:not(:empty)]:block" />
+        <div ref={setToolPanelSlot} data-map-statblock-scroll className="relative z-20 hidden h-full min-h-0 overflow-y-auto overscroll-contain border-l border-white/10 bg-slate-950 p-2 lg:col-start-2 lg:row-start-2 lg:[&:not(:empty)]:block" />
       </div>
     </div>
   );

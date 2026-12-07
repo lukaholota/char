@@ -2,7 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import { canEditPers } from "@/lib/actions/pers";
-import { findCombatState, saveCombatState } from "@/server/db/combat-state";
+import { findCampaignDeathHpThreshold, findCombatState, saveCombatState } from "@/server/db/combat-state";
 import { applyPersFieldOperation, isOperationId } from "@/server/db/offline-operations";
 import { findUserIdByEmail } from "@/server/db/users";
 import { revalidatePath } from "next/cache";
@@ -40,8 +40,10 @@ export async function applyHpChange({
   mode,
   amount,
   operationId,
+  campaignId,
 }: {
   persId: number;
+  campaignId?: number;
   mode: HpMode;
   amount: number;
   operationId?: string;
@@ -49,9 +51,9 @@ export async function applyHpChange({
   const owned = await assertOwnsPers(persId);
   if (!owned.ok) return { success: false, error: owned.error };
   if (!HP_MODES.includes(mode)) return { success: false, error: "Невідомий режим" };
-  if (isOperationId(operationId)) {
-    return applyHpOperation(owned.userId, { kind: "hp", mode, amount, operationId, persId, createdAt: new Date().toISOString() });
-  }
+  if (campaignId !== undefined && (!Number.isSafeInteger(campaignId) || campaignId < 1)) return { success: false, error: "Невідома кампанія" };
+  const id = isOperationId(operationId) ? operationId : (await findCampaignDeathHpThreshold(persId, undefined, campaignId)) !== null ? crypto.randomUUID() : null;
+  if (id) return applyHpOperation(owned.userId, { kind: "hp", mode, amount, operationId: id, persId, campaignId, createdAt: new Date().toISOString() });
 
   const amt = Math.max(0, clampInt(amount, 0));
   const curHp = Math.max(0, clampInt(owned.pers.currentHp, 0));
@@ -107,8 +109,10 @@ export async function setDeathSaves({
   persId,
   successes,
   failures,
+  campaignId,
 }: {
   persId: number;
+  campaignId?: number;
   successes: number;
   failures: number;
 }): Promise<
@@ -117,6 +121,8 @@ export async function setDeathSaves({
 > {
   const owned = await assertOwnsPers(persId);
   if (!owned.ok) return { success: false, error: owned.error };
+  if (campaignId !== undefined && (!Number.isSafeInteger(campaignId) || campaignId < 1)) return { success: false, error: "Невідома кампанія" };
+  if (await findCampaignDeathHpThreshold(persId, undefined, campaignId) !== null) return { success: false, error: "У цій кампанії немає ряткидків від смерті" };
 
   const nextSuccess = Math.max(0, Math.min(3, clampInt(successes, 0)));
   const nextFail = Math.max(0, Math.min(3, clampInt(failures, 0)));
