@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FeatureDisplayType } from "@prisma/client";
 import type { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRelations } from "@/lib/actions/pers";
 
@@ -36,11 +36,17 @@ vi.mock("@/lib/components/characterCreator/modals/ClassInfoModal", () => ({ Clas
 vi.mock("@/lib/components/characterCreator/modals/SubclassInfoModal", () => ({ SubclassInfoModal: () => null }));
 
 import FeaturesSlide from "@/lib/components/characterSheet/slides/FeaturesSlide";
+import { useSheetPins } from "@/lib/components/characterSheet/sheet-resource-pins";
+
+beforeAll(() => {
+  useSheetPins.persist.setOptions({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
+});
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   operations.length = 0;
+  useSheetPins.setState({ byPers: {} });
 });
 
 const feature = (fields: Partial<CharacterFeatureItem> & Pick<CharacterFeatureItem, "key" | "name">): CharacterFeatureItem => ({
@@ -81,6 +87,26 @@ function renderSheet(pers: PersWithRelations = paladinFive) {
   render(<FeaturesSlide pers={pers} groupedFeatures={groupedFeatures} onPersUpdate={onPersUpdate} />);
   return { onPersUpdate };
 }
+
+it("прикріплює ресурс у деталях і відразу показує його стан", () => {
+  renderSheet();
+
+  expect(screen.queryByRole("button", { name: "На головній вкладці" })).toBeNull();
+  fireEvent.click(screen.getByText("Накладання рук"));
+  const details = screen.getByRole("dialog", { name: "Накладання рук" });
+  const pin = within(details).getByRole("button", { name: "На головній вкладці", pressed: false });
+  expect(pin.textContent).toBe("Закріпити на головній вкладці");
+
+  fireEvent.click(pin);
+  expect(pin.getAttribute("aria-pressed")).toBe("true");
+  expect(pin.textContent).toBe("Закріплено на головній вкладці");
+  expect(useSheetPins.getState().byPers[3]).toEqual(["feature:loh"]);
+
+  fireEvent.click(pin);
+  expect(pin.getAttribute("aria-pressed")).toBe("false");
+  expect(pin.textContent).toBe("Закріпити на головній вкладці");
+  expect(useSheetPins.getState().byPers[3]).toEqual([]);
+});
 
 describe("Божественна кара 2014 однією кнопкою", () => {
   it("тап по слоту списує саме його й кидає кубики кари в ціль", async () => {

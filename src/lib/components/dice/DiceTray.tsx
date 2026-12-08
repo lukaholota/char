@@ -119,14 +119,14 @@ function TraySheet({ title, subtitle, layoutKey, isRolling, hasDiceOnTable, onLa
       onDragEnd={handleDragEnd}
       style={{ zIndex: DICE_TRAY_Z_INDEX }}
       className={cn(
-        "pointer-events-auto fixed inset-x-0 bottom-0 px-safe rounded-t-3xl border border-white/10 bg-slate-950/90 shadow-2xl shadow-black/50 backdrop-blur-xl",
+        "pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[calc(100dvh-max(4rem,14dvh)-env(safe-area-inset-top,0px))] flex-col px-safe rounded-t-3xl border border-white/10 bg-slate-950/90 shadow-2xl shadow-black/50 backdrop-blur-xl",
         "pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]",
-        "md:inset-x-auto md:bottom-6 md:right-6 md:w-[26rem] md:rounded-3xl",
+        "md:inset-x-auto md:bottom-6 md:right-6 md:max-h-[calc(100dvh-3rem)] md:w-[26rem] md:rounded-3xl",
       )}
     >
       <header
         onPointerDown={(event) => dragControls.start(event)}
-        className="cursor-grab touch-none select-none pt-2 active:cursor-grabbing"
+        className="shrink-0 cursor-grab touch-none select-none pt-2 active:cursor-grabbing"
       >
         <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-white/20 md:hidden" />
         <div className="flex items-center gap-2 px-4 pb-3">
@@ -156,7 +156,9 @@ function TraySheet({ title, subtitle, layoutKey, isRolling, hasDiceOnTable, onLa
           </button>
         </div>
       </header>
-      {children}
+      <div className="min-h-0 overflow-y-auto overscroll-contain">
+        {children}
+      </div>
     </motion.section>
   );
 }

@@ -4,7 +4,6 @@ import { memo, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRelations } from "@/lib/actions/pers";
 import { FeatureDisplayType } from "@/lib/prisma-enums";
-import { PinSheetResource, findSheetFeatureResourceKey } from "../sheet-resource-pins";
 import { useSheetFeatureUses } from "../useSheetFeatureUses";
 import { ChevronRight, Search } from "lucide-react";
 import { CustomFeaturesSection } from "@/lib/components/characterSheet/custom/CustomFeaturesSection";
@@ -664,12 +663,7 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
                               onSpend={() => spendUses(item)}
                               onRestore={() => restoreOneUse(item)}
                               stateToggle={findStateToggle(item, remaining)}
-                              footer={(
-                                <>
-                                  {renderPaladinAction(item, remaining)}
-                                  {!isReadOnly && item.featureId && typeof item.usesPer === "number" && item.usesPer > 0 ? <PinSheetResource persId={pers.persId} resourceKey={findSheetFeatureResourceKey(item)} /> : null}
-                                </>
-                              )}
+                              footer={renderPaladinAction(item, remaining)}
                           />
                         );
                       })}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { PersCustomFeature } from "@prisma/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { FormField, TextField, ToggleChip, describedBy } from "@/components/homebrew/HomebrewFormFields";
@@ -13,6 +13,7 @@ import { calculateCustomRollBonus, parseCustomRollFormulas, type CustomRollStats
 import type { CustomContentErrors, CustomFeatureDraft } from "@/rules/pers-custom-content";
 import { formatCustomRoll } from "./custom-roll-view";
 import { CustomContentForm, useCustomContentSave } from "./custom-content-form";
+import { PinSheetResource } from "../sheet-resource-pins";
 
 export type CustomFeatureTarget = PersCustomFeature | "new" | null;
 type FeatureFields = Pick<PersCustomFeature, "id" | "name" | "description" | "rollFormula" | "usesMax" | "restoredOn">;
@@ -52,11 +53,15 @@ export function CustomFeatureDialog({ pers, target, onClose, onSaved }: {
       store={store}
       onClose={onClose}
       onSaved={(result) => result.success && onSaved(result.features)}
-    />
+    >
+      {target && target !== "new" && target.usesMax !== null && target.usesRemaining !== null ? (
+        <PinSheetResource persId={pers.persId} resourceKey={`custom:${target.id}`} />
+      ) : null}
+    </CustomFeatureEditor>
   );
 }
 
-export function CustomFeatureEditor<Feature extends FeatureFields, Result extends FeatureSaveResult>({ pers, target, title, description, deleteWarning, store, onClose, onSaved }: {
+export function CustomFeatureEditor<Feature extends FeatureFields, Result extends FeatureSaveResult>({ pers, target, title, description, deleteWarning, store, onClose, onSaved, children }: {
   pers: PersWithRelations | null;
   target: Feature | "new" | null;
   title: string;
@@ -65,12 +70,14 @@ export function CustomFeatureEditor<Feature extends FeatureFields, Result extend
   store: CustomFeatureStore<Result>;
   onClose: () => void;
   onSaved: (result: Result) => void;
+  children?: ReactNode;
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(isOpen) => !isOpen && onClose()} enableBackButtonClose>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
+        {children}
         {target !== null ? <CustomFeatureForm key={target === "new" ? "new" : target.id} pers={pers} feature={target === "new" ? null : target} deleteWarning={deleteWarning ?? "Її не вийде повернути."} store={store} onSaved={onSaved} /> : null}
       </DialogContent>
     </Dialog>

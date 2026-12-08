@@ -653,8 +653,6 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         </button>
       </div>
 
-      {pinnedResources}
-
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
         {attributes.map((attr) => {
           const ability = abilityByKey[attr.key];
@@ -739,6 +737,8 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         onCountChange={changeHeroicInspirationCount}
         onCanStackChange={changeCanStackHeroicInspiration}
       />
+
+      {pinnedResources}
 
       <Dialog open={hpOpen} onOpenChange={setHpOpen}>
         <DialogContent className="max-w-md" onOpenAutoFocus={(event) => event.preventDefault()}>

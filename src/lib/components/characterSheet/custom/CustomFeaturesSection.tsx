@@ -1,6 +1,5 @@
 "use client";
 
-import { PinSheetResource } from "../sheet-resource-pins";
 import { useRef, useState } from "react";
 import { Minus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -69,10 +68,7 @@ function CustomFeatureCard({ pers, feature, isReadOnly, onPersUpdate, onEdit }: 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <CustomFeatureRolls pers={pers} feature={feature} />
         {feature.usesMax !== null && feature.usesRemaining !== null ? (
-          <>
-            <CustomFeatureUses pers={pers} feature={feature} usesMax={feature.usesMax} usesRemaining={feature.usesRemaining} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />
-            {isReadOnly ? null : <PinSheetResource persId={pers.persId} resourceKey={`custom:${feature.id}`} />}
-          </>
+          <CustomFeatureUses pers={pers} feature={feature} usesMax={feature.usesMax} usesRemaining={feature.usesRemaining} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />
         ) : null}
       </div>
     </li>

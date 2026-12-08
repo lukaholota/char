@@ -17,6 +17,7 @@ import { SubclassOptionRechoiceDialog } from "@/lib/components/characterSheet/Su
 import { buildSpellLinkForSpell, openSpellLink } from "@/lib/spell-link";
 import type { FeatureSpellRow } from "@/lib/logic/free-feat-spell-casts";
 import { capturePostHogEvent } from "@/lib/monitoring/posthog-client";
+import { findSheetFeatureResourceKey, PinSheetResource } from "./sheet-resource-pins";
 
 type Props = {
   persId: number;
@@ -107,6 +108,10 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
         ) : null}
 
         {spells && spells.length > 0 && !isEditing ? <FeatureSpellLinks spells={spells} onOpen={onClose} /> : null}
+
+        {!isReadOnly && !isEditing && feature?.featureId && typeof feature.usesPer === "number" && feature.usesPer > 0 ? (
+          <PinSheetResource persId={persId} resourceKey={findSheetFeatureResourceKey(feature)} />
+        ) : null}
 
         {rechoosableGroupName && !isEditing ? (
           <Button type="button" variant="secondary" className="h-11 gap-2 sm:h-9 sm:self-start" onClick={() => setIsRechoiceOpen(true)}>

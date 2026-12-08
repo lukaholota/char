@@ -187,11 +187,17 @@ describe("трекер бою", () => {
     expect(mocks.captureGameEvent).toHaveBeenCalledWith("game_combat_ended", { rounds: 2 });
   });
 
-  it("додавання потребує виділення, а істоти з іншої сцени не додаються", () => {
+  it("пояснює, коли вибрані токени вже в бою або на іншій сцені", () => {
     const { rerender } = render(<CombatTracker view={gmView({ combat })} />);
     expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
+    rerender(<><CombatTracker view={gmView({ combat })} /><MapPick pick={{ persIds: [20], creatureIds: [5] }} /></>);
+    expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Вибрані вже в черзі ходів");
     rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 1 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
     expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Істот можна додати з активної сцени");
+    rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 2 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
+    expect(screen.getByRole("button", { name: "Додати в бій" })).toBeTruthy();
   });
 
   it("майстер може прибрати одного учасника з черги", async () => {

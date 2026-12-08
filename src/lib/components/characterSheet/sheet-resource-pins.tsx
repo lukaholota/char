@@ -23,12 +23,9 @@ export function findSheetFeatureResourceKey(item: CharacterFeatureItem) {
 export function PinSheetResource({ persId, resourceKey }: { persId: number; resourceKey: string }) {
   const isPinned = useSheetPins((state) => state.byPers[persId]?.includes(resourceKey) ?? false);
   return (
-    <Button variant="ghost" type="button" aria-pressed={isPinned} className="min-h-10 gap-1.5 px-2 text-xs text-slate-300" onClick={(event) => {
-      event.stopPropagation();
-      useSheetPins.getState().toggle(persId, resourceKey);
-    }}>
-      <Pin aria-hidden className="size-4" />
-      На головній вкладці
+    <Button variant="ghost" type="button" aria-label="На головній вкладці" aria-pressed={isPinned} title={isPinned ? "Прибрати з головної вкладки" : undefined} className="min-h-11 justify-self-start gap-2 px-2 text-sm text-slate-300 aria-pressed:text-arcane-200" onClick={() => useSheetPins.getState().toggle(persId, resourceKey)}>
+      <Pin aria-hidden className={isPinned ? "size-4 fill-current" : "size-4"} />
+      {isPinned ? "Закріплено на головній вкладці" : "Закріпити на головній вкладці"}
     </Button>
   );
 }

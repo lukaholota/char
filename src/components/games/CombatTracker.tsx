@@ -186,12 +186,14 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
   const listRef = useRef<HTMLOListElement>(null);
   const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : "folded";
   const isOpen = look === "open";
-  const selected = useMapPickStore((state) => state.pick);
-  const pick = selected && canControl ? {
+  const selected = useMapPickStore((state) => canControl ? state.pick : null);
+  const newCreatureIds = selected?.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) ?? [];
+  const pick = selected ? {
     persIds: selected.persIds.filter((id) => !combat.combatants.some((entry) => entry.hero?.persId === id)),
-    creatureIds: canAddCreatures ? selected.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) : [],
+    creatureIds: canAddCreatures ? newCreatureIds : [],
   } : null;
   const count = pick ? pick.persIds.length + pick.creatureIds.length : 0;
+  const addHint = !canAddCreatures && newCreatureIds.length ? "Істот можна додати з активної сцени" : "Вибрані вже в черзі ходів";
   const addSelected = () => {
     if (!pick || !count) return;
     run(() => addCombatantsAction(sessionId, pick), ({ addedCount }) => {
@@ -231,6 +233,7 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
           {controls || isMyTurn ? (
             <div className={isOpen ? "flex flex-wrap items-center gap-2 [@container(min-width:48rem)]:w-52 [@container(min-width:48rem)]:flex-col [@container(min-width:48rem)]:flex-nowrap [@container(min-width:48rem)]:items-stretch" : "contents"}>
               {count ? <Button type="button" variant="ghost" onClick={addSelected} disabled={isPending} className="min-h-11 gap-2"><UserPlus aria-hidden className="size-4" />Додати в бій{count > 1 ? ` · ${count}` : ""}</Button> : null}
+              {selected && count === 0 ? <p role="status" className="px-2 text-center text-sm text-slate-300">{addHint}</p> : null}
               {controls && isOpen ? <FinishCombatButton {...controls} /> : null}
               {controls ? <TurnButtons {...controls} className={TURN_PLACE[look]} /> : null}
               {isMyTurn && current ? <EndOwnTurnButton sessionId={sessionId} combat={combat} combatantId={current.id} className={TURN_PLACE[look]} /> : null}
