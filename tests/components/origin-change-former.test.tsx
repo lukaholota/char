@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { FormerOriginStep } from "@/lib/components/originChange/FormerOriginStep";
 import { hasFormerGrants, readFormerRace, type RaceWithTraits } from "@/lib/components/originChange/former-origin";
 import type { OriginChangePers } from "@/server/db/origin-change-pers";
 
@@ -19,6 +22,7 @@ function buildPers(ruleset: OriginChangePers["ruleset"], raceVariantId: number |
     featIds: [ALERT_ID],
     choiceOptionIds: [],
     spells: [],
+    originChoices: {},
   };
 }
 
@@ -49,5 +53,45 @@ describe("що дала стара раса", () => {
     const former = readFormerRace(buildPers("RULES_2024"), [], [], null);
     expect(former.ownedSkills).toEqual(["ATHLETICS"]);
     expect(hasFormerGrants(former, "RULES_2024")).toBe(true);
+  });
+});
+
+describe("крок зі старими бонусами", () => {
+  beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+  afterEach(cleanup);
+
+  const FLEXIBLE_ASI = { tasha: { flexible: { groups: [{ value: 1, unique: false, groupName: "+1 до Двох", choiceCount: 2 }, { value: 1, unique: false, groupName: "+1 до Однієї", choiceCount: 1 }] } } };
+  const FIXED_ASI = { basic: { simple: { DEX: 2 } }, tasha: { flexible: { groups: [{ value: 2, unique: true, groupName: "+2 до Однієї", choiceCount: 1 }] } } };
+
+  function renderStep(race: RaceWithTraits, originChoices: OriginChangePers["originChoices"] = {}) {
+    const pers = { ...buildPers("RULES_2014"), originChoices };
+    render(<FormerOriginStep pers={pers} former={readFormerRace(pers, [race], [], null)} feats={[]} title="Що дала стара раса" formId="former" onNextDisabledChange={() => {}} />);
+  }
+
+  it("раса з вибором: пояснює, чого сайт не знає, показує числа й не дає зайвого перемикача", () => {
+    renderStep(buildRace({ name: "FAIRY_MPMM", ASI: FLEXIBLE_ASI }));
+    expect(screen.getByText(/Сайт не записав, які характеристики.*позначте її в обох блоках/)).not.toBeNull();
+    expect(screen.getAllByRole("button", { name: /СИЛ\s*15/ })).toHaveLength(2);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("записаний вибір: усе вже позначене, і сайт нічого не питає", () => {
+    const choices = [{ groupIndex: 0, choiceCount: 2, selectedAbilities: ["WIS" as const, "CHA" as const] }, { groupIndex: 1, choiceCount: 1, selectedAbilities: ["WIS" as const] }];
+    renderStep(buildRace({ name: "FAIRY_MPMM", ASI: FLEXIBLE_ASI }), { race: { bonus: { isDefaultASI: true, choices } } });
+    expect(screen.getByText(/Сайт записав, які характеристики/)).not.toBeNull();
+    expect(screen.queryByText(/Сайт не записав/)).toBeNull();
+    expect(screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent)).toHaveLength(3);
+  });
+
+  it("записаний вибір іншої раси не підходить: сайт питає, як і раніше", () => {
+    const choices = [{ groupIndex: 0, choiceCount: 1, selectedAbilities: ["WIS" as const] }];
+    renderStep(buildRace({ name: "FAIRY_MPMM", ASI: FLEXIBLE_ASI }), { race: { bonus: { isDefaultASI: true, choices } } });
+    expect(screen.getByText(/Сайт не записав/)).not.toBeNull();
+  });
+
+  it("раса зі сталими бонусами: нічого не питає, але дає сказати про правила Таші", () => {
+    renderStep(buildRace({ name: "ELF_2014", ASI: FIXED_ASI }));
+    expect(screen.queryByText(/Сайт не записав/)).toBeNull();
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
   });
 });

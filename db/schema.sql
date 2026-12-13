@@ -3387,12 +3387,14 @@ CREATE TABLE public.pers (
     source_build_revision_id text,
     house_rules jsonb DEFAULT '{}'::jsonb NOT NULL,
     spell_points_spent integer DEFAULT 0 NOT NULL,
+    origin_choices jsonb,
     CONSTRAINT pers_exhaustion_level_range CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
     CONSTRAINT pers_heroic_inspiration_count_non_negative CHECK ((heroic_inspiration_count >= 0)),
     CONSTRAINT pers_source_build_pair_check CHECK (((source_build_id IS NULL) = (source_build_revision_id IS NULL)))
 );
 ALTER TABLE ONLY public.pers ALTER COLUMN house_rules SET (pg_attver=9544457328);
 ALTER TABLE ONLY public.pers ALTER COLUMN spell_points_spent SET (pg_attver=9544458624);
+ALTER TABLE ONLY public.pers ALTER COLUMN origin_choices SET (pg_attver=10454203632);
 
 
 --

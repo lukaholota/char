@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { RaceSelection } from "@/rules/race-change";
 import { toAbilityScores } from "@/server/db/identity-change";
+import { parseOriginChoices } from "@/server/db/origin-choices";
 
 export type OriginChangePers = NonNullable<Awaited<ReturnType<typeof findOriginChangePers>>>;
 
@@ -16,6 +17,7 @@ export async function findOriginChangePers(persId: number) {
       raceId: true,
       subraceId: true,
       backgroundId: true,
+      originChoices: true,
       class: { select: { name: true, spellcastingType: true } },
       subclass: { select: { spellcastingType: true } },
       multiclasses: { select: { class: { select: { spellcastingType: true } }, subclass: { select: { spellcastingType: true } } } },
@@ -46,6 +48,7 @@ export async function findOriginChangePers(persId: number) {
     hasSpellcasting: casters.some((caster) => caster && caster.spellcastingType !== "NONE"),
     race,
     backgroundId: pers.backgroundId,
+    originChoices: parseOriginChoices(pers.originChoices),
     skills: pers.skills,
     featIds: pers.feats.map(({ featId }) => featId),
     choiceOptionIds: pers.choiceOptions.map(({ choiceOptionId }) => choiceOptionId),

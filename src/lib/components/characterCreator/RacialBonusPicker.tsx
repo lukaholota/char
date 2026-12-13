@@ -22,10 +22,11 @@ type Props = {
   isDefaultASI: boolean;
   groups: readonly RacialBonusGroup[];
   choices: readonly RacialChoice[];
+  currentScores?: Readonly<Record<string, number>>;
   onChange: (choices: RacialChoice[]) => void;
 };
 
-export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, groups, choices, onChange }: Props) {
+export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, groups, choices, currentScores, onChange }: Props) {
   const raceAsi = useMemo(() => normalizeRaceASI(findEffectiveRacialASI({
     raceASI: race.ASI,
     variantASI: raceVariant?.overridesRaceASI,
@@ -71,7 +72,7 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
                     disabled={isDisabled}
                     onClick={() => onChange(toggleRacialChoice(choices, { groupIndex, choiceCount: group.choiceCount, ability: eng }))}
                   >
-                    <span className="text-sm">{ukr}</span>
+                    <span className="text-sm">{ukr}{currentScores && <span className="ml-2 text-slate-400">{currentScores[eng]}</span>}</span>
                     {isSelected && <Check className="h-4 w-4" />}
                   </Button>
                 );
@@ -94,13 +95,13 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
   );
 }
 
-export function RacialBonusModeSwitch({ isDefaultASI, onChange, id = "isDefaultASI" }: { isDefaultASI: boolean; onChange: (isDefaultASI: boolean) => void; id?: string }) {
+export function RacialBonusModeSwitch({ isDefaultASI, onChange, id = "isDefaultASI", hint = "Вимкніть, щоб перейти на правила Таші з вільним розподілом." }: { isDefaultASI: boolean; onChange: (isDefaultASI: boolean) => void; id?: string; hint?: string }) {
   return (
     <div className="glass-panel border-gradient-rpg space-y-3 rounded-2xl p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-white">Базові расові бонуси</p>
-          <p className="text-xs text-slate-400">Вимкніть, щоб перейти на правила Таші з вільним розподілом.</p>
+          <p className="text-xs text-slate-400">{hint}</p>
         </div>
         <div className="flex items-center gap-3">
           <Switch id={id} checked={isDefaultASI} onCheckedChange={onChange} />

@@ -19,6 +19,7 @@ export interface BackgroundAsiFormProps {
   draft: BackgroundAsiDraft | null;
   scoresBefore: AbilityScores;
   isRemoval?: boolean;
+  isRecorded?: boolean;
   onChange: (draft: BackgroundAsiDraft) => void;
 }
 
@@ -36,7 +37,7 @@ const MODE_LABELS: Record<BackgroundAsiMode, string> = {
   "+1/+1/+1": "+1 до всіх трьох",
 };
 
-export function BackgroundAsiForm({ step, background, draft, scoresBefore, isRemoval = false, onChange }: BackgroundAsiFormProps) {
+export function BackgroundAsiForm({ step, background, draft, scoresBefore, isRemoval = false, isRecorded = false, onChange }: BackgroundAsiFormProps) {
   const mode = draft?.mode ?? "+2/+1";
   const backgroundName = background ? backgroundTranslations[background.name] ?? background.name : "походження";
 
@@ -45,7 +46,9 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, isRem
       <div>
         <p className="text-sm font-semibold text-white">Бонуси походження «{backgroundName}»</p>
         <p className="text-xs text-slate-400">
-          {isRemoval
+          {isRecorded
+            ? "Сайт записав, як ви розподілили їх, і зніме саме ці бонуси."
+            : isRemoval
             ? "Позначте, як ви розподілили їх під час створення: сайт зніме саме ці бонуси."
             : "У правилах 2024 бонуси до характеристик дає походження, а не вид. Розподіліть три очки між трьома дозволеними характеристиками."}
         </p>

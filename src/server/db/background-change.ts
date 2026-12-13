@@ -14,6 +14,7 @@ import {
 import type { FeatAcquisitionInput } from "@/server/db/feat-acquisition";
 import { removePersFeatInTransaction } from "@/server/db/feat-removal";
 import { changePersSkills, gainOriginFeat, runIdentityChange, toAbilityScores, type IdentityChangeSuccess } from "@/server/db/identity-change";
+import { replaceOriginChoices } from "@/server/db/origin-choices";
 
 export type BackgroundChangeInput = {
   backgroundId: number;
@@ -78,6 +79,7 @@ function loadChangingPers(tx: Prisma.TransactionClient, persId: number) {
       currentHp: true,
       customLanguagesKnown: true,
       customProficiencies: true,
+      originChoices: true,
       skills: { select: { name: true, proficiencyType: true } },
       background: { select: BACKGROUND_SELECT },
     },
@@ -111,6 +113,7 @@ function buildPersUpdate(pers: ChangingPers, next: Background, input: Background
     ...changeHitPointsByConstitution(pers.level, pers, before, scores),
     customProficiencies: replaceTextLine(pers.customProficiencies, findSavedToolLine(pers), findToolLine(next)),
     customLanguagesKnown: addLanguageChoice(pers, next),
+    originChoices: replaceOriginChoices(pers.originChoices, { background: { asi: input.abilityChange?.next ?? null, skills: input.addedSkills } }),
   };
 }
 

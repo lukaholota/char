@@ -1,12 +1,12 @@
 "use client";
 
 import { BackgroundAsiForm } from "@/lib/components/characterCreator/BackgroundAsiForm";
-import { RacialBonusModeSwitch, RacialBonusPicker } from "@/lib/components/characterCreator/RacialBonusPicker";
+import { RacialBonusModeSwitch, RacialBonusPicker, type RacialBonusGroup } from "@/lib/components/characterCreator/RacialBonusPicker";
 import { featTranslations, skillTranslations } from "@/lib/refs/translation";
 import { usePersFormStore } from "@/lib/stores/persFormStore";
 import type { FeatPrisma } from "@/lib/types/model-types";
 import type { OriginChangePers } from "@/server/db/origin-change-pers";
-import { listRacialBonusGroupsOf, type FormerOrigin } from "./former-origin";
+import { hasRacialBonusModes, listRacialBonusGroupsOf, type FormerOrigin } from "./former-origin";
 import { StepForm } from "./StepForm";
 import { ToggleList } from "./ToggleList";
 
@@ -14,28 +14,37 @@ type Props = { pers: OriginChangePers; former: FormerOrigin; feats: readonly Fea
 
 export function FormerOriginStep({ pers, former, feats, title, formId, onNextDisabledChange }: Props) {
   const updateFormerOriginDraft = usePersFormStore((state) => state.updateFormerOriginDraft);
-  const backgroundAsiDraft = usePersFormStore((state) => state.formerOriginDraft?.backgroundAsi ?? null);
-  const { race, racialBonus, background, backgroundAsiStep } = former;
+  const { race, racialBonus, background, backgroundAsiStep, isBonusRecorded } = former;
+  const racialBonusGroups = race && pers.ruleset === "RULES_2014" ? listRacialBonusGroupsOf(race, racialBonus.isDefaultASI) : null;
 
   return (
     <StepForm formId={formId} title={title} problem={former.bonusProblem} onNextDisabledChange={onNextDisabledChange}>
-      <p className="text-center text-slate-300">Це зникне з персонажа. Перевірте, чи сайт нічого не переплутав.</p>
-      {race && pers.ruleset === "RULES_2014" ? (
+      <p className="text-center text-slate-300">Позначене тут зникне з персонажа.</p>
+      {race && racialBonusGroups ? (
         <section className="space-y-4" aria-label="Старі бонуси характеристик">
-          <RacialBonusModeSwitch id="formerIsDefaultASI" isDefaultASI={racialBonus.isDefaultASI} onChange={(isDefaultASI) => updateFormerOriginDraft({ isDefaultASI, racialChoices: [] })} />
+          {hasRacialBonusModes(race) ? (
+            <RacialBonusModeSwitch
+              id="formerIsDefaultASI"
+              isDefaultASI={racialBonus.isDefaultASI}
+              hint="Вимкніть, якщо під час створення ви розподілили їх вільно, за правилами Таші."
+              onChange={(isDefaultASI) => updateFormerOriginDraft({ isDefaultASI, racialChoices: [] })}
+            />
+          ) : null}
+          {racialBonusGroups.length > 0 ? <p className="text-sm text-slate-300">{isBonusRecorded ? "Сайт записав, які характеристики підняла стара раса, і зніме саме ці бонуси." : describeBonusQuestion(racialBonusGroups)}</p> : null}
           <RacialBonusPicker
             race={race.race}
             raceVariant={race.variant}
             subrace={race.subrace}
             isDefaultASI={racialBonus.isDefaultASI}
-            groups={listRacialBonusGroupsOf(race, racialBonus.isDefaultASI)}
+            groups={racialBonusGroups}
             choices={racialBonus.choices}
+            currentScores={pers.scores}
             onChange={(racialChoices) => updateFormerOriginDraft({ racialChoices })}
           />
         </section>
       ) : null}
       {background && backgroundAsiStep ? (
-        <BackgroundAsiForm step={backgroundAsiStep} background={background} draft={backgroundAsiDraft} scoresBefore={pers.scores} isRemoval onChange={(backgroundAsi) => updateFormerOriginDraft({ backgroundAsi })} />
+        <BackgroundAsiForm step={backgroundAsiStep} background={background} draft={former.backgroundAsiDraft} scoresBefore={pers.scores} isRemoval isRecorded={isBonusRecorded} onChange={(backgroundAsi) => updateFormerOriginDraft({ backgroundAsi })} />
       ) : null}
       {former.ownedSkills.length > 0 ? (
         <ToggleList
@@ -57,6 +66,12 @@ export function FormerOriginStep({ pers, former, feats, title, formId, onNextDis
       ) : null}
     </StepForm>
   );
+}
+
+function describeBonusQuestion(groups: readonly RacialBonusGroup[]): string {
+  const question = "Сайт не записав, які характеристики підняла стара раса. Позначте їх, і він зніме саме ці бонуси.";
+  const canRaiseSameAbilityTwice = groups.length > 1 && groups.every((group) => group.value === 1 && !group.unique);
+  return canRaiseSameAbilityTwice ? `${question} Якщо одна отримала +2, позначте її в обох блоках.` : question;
 }
 
 export function findFeatName(feats: readonly FeatPrisma[], featId: number): string {

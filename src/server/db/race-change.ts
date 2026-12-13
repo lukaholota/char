@@ -11,6 +11,7 @@ import type { FeatAcquisitionInput } from "@/server/db/feat-acquisition";
 import { removePersFeatInTransaction } from "@/server/db/feat-removal";
 import { changePersSkills, gainOriginFeat, runIdentityChange, toAbilityScores, type IdentityChangeSuccess } from "@/server/db/identity-change";
 import { parseStringArray, parseWeaponProficiencies } from "@/server/db/json";
+import { replaceOriginChoices } from "@/server/db/origin-choices";
 import { findRaceSpellChoiceProblem2014 } from "@/server/db/race-spell-choices-2014";
 import { saveRaceSpellGrants2014 } from "@/server/db/race-spell-grants-2014";
 import { buildSpeciesPersSpellRows, findMissingSpeciesGrants } from "@/server/db/species-level-grants";
@@ -115,6 +116,7 @@ function loadChangingPers(tx: Transaction, persId: number) {
       currentHp: true,
       customLanguagesKnown: true,
       customProficiencies: true,
+      originChoices: true,
       skills: { select: { name: true, proficiencyType: true } },
       features: { select: { featureId: true, feature: { select: { bonusHitPointsPerLevel: true } } } },
       feats: { select: { featId: true, feat: { select: { grantsFeature: { select: { featureId: true } } } } } },
@@ -237,6 +239,7 @@ function buildPersUpdate(pers: ChangingPers, previous: Origin, next: Origin, fea
     currentHp: Math.min(maxHp, Math.max(Math.min(0, pers.currentHp), hitPoints.currentHp + featureHitPoints)),
     customLanguagesKnown: changeLanguages(pers.customLanguagesKnown, previous, next),
     customProficiencies: changeProficiencies(pers.customProficiencies, previous, next),
+    originChoices: replaceOriginChoices(pers.originChoices, { race: { bonus: input.nextBonus, skills: input.addedSkills, featIds: input.gainedFeat ? [input.gainedFeat.featId] : [] } }),
   };
 }
 

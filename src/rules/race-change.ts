@@ -28,6 +28,9 @@ export type RaceOrigin<Race extends RaceWithChoices = RaceWithChoices> = {
   options: Race["raceChoiceOptions"][number][];
 };
 
+type SkillSource = { skillProficiencies: unknown };
+export type RaceSkillSources = { race: SkillSource; subrace: SkillSource | null; options: readonly SkillSource[] };
+
 export type RacialBonusChoice = { isDefaultASI: boolean; choices: RacialAbilityChoice<AbilityKey>[] };
 
 const MAX_NATURAL_SCORE = 20;
@@ -66,7 +69,7 @@ export function findRaceSelectionProblem(race: RaceWithChoices, selection: RaceS
   return unfinished ? `Оберіть одне: ${unfinished.groupName}` : null;
 }
 
-export function listRaceSkills(origin: RaceOrigin, allSkills: readonly string[]): string[] {
+export function listRaceSkills(origin: RaceSkillSources, allSkills: readonly string[]): string[] {
   return [...new Set(listSkillSources(origin).flatMap((source) => findSkillsGrantedByChosenOption(source, allSkills)))];
 }
 
@@ -106,7 +109,7 @@ export function findRaceNaturalArmorName(raceArmorClass: unknown): string | null
   return base === 12 && bonus === "CON" ? "NATURAL_ARMOR_12_CON" : null;
 }
 
-function listSkillSources({ race, subrace, options }: RaceOrigin): unknown[] {
+function listSkillSources({ race, subrace, options }: RaceSkillSources): unknown[] {
   return [race.skillProficiencies, subrace?.skillProficiencies, ...options.map((option) => option.skillProficiencies)];
 }
 

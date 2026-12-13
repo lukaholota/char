@@ -53,6 +53,7 @@ import type { AbilityKey, BackgroundASIChoice } from "@/rules/types";
 import type { RulesetId } from "@/rules/strategies/types";
 import type { Ruleset } from "@prisma/client";
 import { loadCreationContent } from "@/server/db/creation-content";
+import { buildCreationOriginChoices } from "@/server/db/origin-choices";
 import { findCreationWeaponMasteryOffer, replacePersWeaponMastery } from "@/server/db/weapon-mastery";
 import { grantAlternativeArmorClassFormulas } from "@/server/db/armor-class-formulas";
 import { grantStartingUnarmedStrike } from "@/server/db/unarmed-strike";
@@ -1173,6 +1174,7 @@ function prepareCharacterWrite(
         classId: validData.classId,
         subclassId: validData.subclassId,
         backgroundId: validData.backgroundId,
+        originChoices: buildCreationOriginChoices(validData, { race, subrace, variant: content.variant, background, options: raceChoiceOptions, areSkillsChosenFreely: isOriginSkillsChosenFreely }),
 
         currentSpellSlots,
         currentPactSlots,

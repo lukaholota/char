@@ -704,6 +704,7 @@ model Pers {
   sourceBuildRevisionId       String?                  @map("source_build_revision_id")
   houseRules                  Json                     @default("{}") @map("house_rules")
   spellPointsSpent            Int                      @default(0) @map("spell_points_spent")
+  originChoices               Json?                    @map("origin_choices")
   gameCombatants              GameCombatant[]
   gameRollEvents              GameRollEvent[]
   gameSessionMembers          GameSessionMember[]

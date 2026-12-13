@@ -3,7 +3,7 @@ import type { RacialBonusGroup, RacialChoice } from "@/lib/components/characterC
 import type { FormerOriginDraft } from "@/lib/stores/formerOriginDraft";
 import { SkillsEnum } from "@/lib/types/enums";
 import type { BackgroundI, FeatPrisma, RaceI } from "@/lib/types/model-types";
-import { findBackgroundAsiStep, findCompleteBackgroundAsi, type BackgroundAsiStep } from "@/rules/background-asi";
+import { findBackgroundAsiStep, findCompleteBackgroundAsi, type BackgroundAsiDraft, type BackgroundAsiStep } from "@/rules/background-asi";
 import { countBackgroundSkills, findBackgroundFeatsToRemove, findDefaultSkillsToRemove, listBackgroundFeatIds } from "@/rules/background-change";
 import { hasFeatSpellChoice } from "@/rules/feat-spell-choices";
 import { listFixedSkillProficiencies } from "@/rules/proficiency";
@@ -15,13 +15,15 @@ import type { OriginChangePers } from "@/server/db/origin-change-pers";
 export type RaceWithTraits = RaceI & { raceChoiceOptions: { traits?: { featureId: number }[] }[] };
 export type RaceOriginOf = RaceOrigin<RaceWithTraits>;
 
-/** Що з листа дало старе походження: сайт цього не зберігав, тож фіксоване позначаємо самі, а вибір гравця питаємо. */
+/** Що з листа дало старе походження: записане сайтом і фіксоване позначаємо самі, решту питаємо в гравця. */
 export type FormerOrigin = {
   race: RaceOriginOf | null;
   racialBonus: RacialBonusChoice & { choices: RacialChoice[] };
   background: BackgroundI | null;
   backgroundAsiStep: BackgroundAsiStep | null;
   backgroundAsi: BackgroundASIChoice | null;
+  backgroundAsiDraft: BackgroundAsiDraft | null;
+  isBonusRecorded: boolean;
   ownedSkills: string[];
   removedSkills: string[];
   chosenSkillCount: number;
@@ -41,7 +43,10 @@ export function readFormerRace(pers: OriginChangePers, races: readonly RaceWithT
   const hasChosenFeat = hasRaceFeatChoice(origin?.race.name, origin?.variant?.name);
   const ownedFeatIds = [...new Set(pers.featIds)];
   const removableFeatIds = hasChosenFeat ? ownedFeatIds : listSpeciesFeats(origin, feats).map((feat) => feat.featId).filter((featId) => ownedFeatIds.includes(featId));
-  const racialBonus = origin && pers.ruleset === "RULES_2014" ? readRacialBonus(origin, draft?.isDefaultASI, draft?.racialChoices) : STARTING_BONUS;
+  const recorded = pers.originChoices.race;
+  const racialBonus = origin && pers.ruleset === "RULES_2014" ? readRacialBonus(origin, draft?.isDefaultASI ?? recorded?.bonus.isDefaultASI, draft?.racialChoices ?? recorded?.bonus.choices) : STARTING_BONUS;
+  const recordedSkills = recorded?.skills;
+  const recordedFeatIds = recorded?.featIds;
 
   return {
     race: origin,
@@ -49,12 +54,14 @@ export function readFormerRace(pers: OriginChangePers, races: readonly RaceWithT
     background: null,
     backgroundAsiStep: null,
     backgroundAsi: null,
+    backgroundAsiDraft: null,
+    isBonusRecorded: origin !== null && recorded !== undefined && findRacialBonusProblem(origin, readRacialBonus(origin, recorded.bonus.isDefaultASI, recorded.bonus.choices)) === null,
     ownedSkills: origin && grantedSkillCount === 0 ? [] : listProficientSkills(pers),
-    removedSkills: draft?.removedSkills ?? listProficientSkills(pers).filter((skill) => fixedSkills.includes(skill)),
-    chosenSkillCount: grantedSkillCount - fixedSkills.length,
+    removedSkills: draft?.removedSkills ?? listProficientSkills(pers).filter((skill) => (recordedSkills ?? fixedSkills).includes(skill)),
+    chosenSkillCount: recordedSkills ? 0 : grantedSkillCount - fixedSkills.length,
     removableFeatIds,
-    removedFeatIds: draft?.removedFeatIds ?? (hasChosenFeat && ownedFeatIds.length > 1 ? [] : removableFeatIds),
-    hasChosenFeat,
+    removedFeatIds: draft?.removedFeatIds ?? (recordedFeatIds ? removableFeatIds.filter((featId) => recordedFeatIds.includes(featId)) : hasChosenFeat && ownedFeatIds.length > 1 ? [] : removableFeatIds),
+    hasChosenFeat: hasChosenFeat && !recordedFeatIds,
     bonusProblem: origin && pers.ruleset === "RULES_2014" ? findRacialBonusProblem(origin, racialBonus) : null,
   };
 }
@@ -65,7 +72,10 @@ export function readFormerBackground(pers: OriginChangePers, backgrounds: readon
   const nextFeatIds = listFeatIdsOfBackground(next);
   const isChosenAnew = (featId: number) => nextFeatIds.length > 1 || hasFeatSpellChoice(pers.ruleset, feats.find((feat) => feat.featId === featId)?.name);
   const backgroundAsiStep = background ? findBackgroundAsiStep(pers.ruleset, background.abilityOptions) : null;
-  const backgroundAsi = backgroundAsiStep ? findCompleteBackgroundAsi(backgroundAsiStep, draft?.backgroundAsi) : null;
+  const recorded = pers.originChoices.background;
+  const recordedSkills = recorded?.skills;
+  const backgroundAsiDraft = draft?.backgroundAsi ?? recorded?.asi ?? null;
+  const backgroundAsi = backgroundAsiStep ? findCompleteBackgroundAsi(backgroundAsiStep, backgroundAsiDraft) : null;
 
   return {
     race: null,
@@ -73,9 +83,11 @@ export function readFormerBackground(pers: OriginChangePers, backgrounds: readon
     background,
     backgroundAsiStep,
     backgroundAsi,
+    backgroundAsiDraft,
+    isBonusRecorded: backgroundAsiStep !== null && findCompleteBackgroundAsi(backgroundAsiStep, recorded?.asi) !== null,
     ownedSkills: listProficientSkills(pers),
-    removedSkills: draft?.removedSkills ?? (background ? findDefaultSkillsToRemove(background.skillProficiencies, pers.skills, SkillsEnum) : []),
-    chosenSkillCount: background ? countBackgroundSkills(background.skillProficiencies, SkillsEnum) - listFixedSkillProficiencies(background.skillProficiencies, SkillsEnum).length : 0,
+    removedSkills: draft?.removedSkills ?? (recordedSkills ? listProficientSkills(pers).filter((skill) => recordedSkills.includes(skill)) : background ? findDefaultSkillsToRemove(background.skillProficiencies, pers.skills, SkillsEnum) : []),
+    chosenSkillCount: background && !recordedSkills ? countBackgroundSkills(background.skillProficiencies, SkillsEnum) - listFixedSkillProficiencies(background.skillProficiencies, SkillsEnum).length : 0,
     removableFeatIds: previousFeatIds.filter((featId) => pers.featIds.includes(featId)),
     removedFeatIds: draft?.removedFeatIds ?? findBackgroundFeatsToRemove(previousFeatIds, nextFeatIds, pers.featIds, isChosenAnew),
     hasChosenFeat: false,
@@ -103,6 +115,11 @@ export function listSpeciesFeats(origin: RaceOriginOf | null, feats: readonly Fe
 
 function listProficientSkills(pers: OriginChangePers): string[] {
   return pers.skills.filter((skill) => skill.proficiencyType === "PROFICIENT").map((skill) => skill.name);
+}
+
+/** Раси без сталих бонусів мають той самий вибір в обох режимах, тож перемикач нічого не міняв би. */
+export function hasRacialBonusModes(origin: RaceOriginOf): boolean {
+  return JSON.stringify(listRacialBonusGroups(origin, true)) !== JSON.stringify(listRacialBonusGroups(origin, false));
 }
 
 export function listRacialBonusGroupsOf(origin: RaceOriginOf, isDefaultASI: boolean): RacialBonusGroup[] {

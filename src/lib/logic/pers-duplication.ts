@@ -163,6 +163,7 @@ function buildPersRow(pers: PersCloneSource, target: PersCloneTarget) {
       usedHitDice: pers.usedHitDice || undefined,
       houseRules: pers.houseRules ?? undefined,
       spellPointsSpent: pers.spellPointsSpent,
+      originChoices: pers.originChoices ?? undefined,
       folderId: target.folderId,
       isPinned: target.isPinned,
       isActive: target.snapshotOf === null,
