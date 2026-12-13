@@ -31,7 +31,7 @@ export function findCreatureHitPoints(stored: { hpMax: number | null; hpCurrent:
 }
 
 export function isCreatureDown(hitPoints: CreatureHitPoints | null): boolean {
-  return hitPoints !== null && hitPoints.current === 0;
+  return hitPoints !== null && hitPoints.current <= 0;
 }
 
 export function parseHitPointChange(raw: unknown): HitPointChange | null {
@@ -43,15 +43,15 @@ export function parseHitPointChange(raw: unknown): HitPointChange | null {
   return { kind: kind as HitPointChange["kind"], amount: amount as number };
 }
 
-/// Шкода спершу знімає тимчасові хіти й не опускає нижче нуля, лікування — не вище максимуму.
-export function applyHitPointChange(hitPoints: CreatureHitPoints | null, change: HitPointChange): CreatureHitPoints | null {
+/// Шкода спершу знімає тимчасові хіти й не опускає нижче floor, лікування — не вище максимуму.
+export function applyHitPointChange(hitPoints: CreatureHitPoints | null, change: HitPointChange, floor = 0): CreatureHitPoints | null {
   if (change.kind === "set_max") return { ...hitPoints, current: Math.min(hitPoints?.current ?? change.amount, change.amount), max: change.amount };
   if (!hitPoints) return null;
   if (change.kind === "set_temp") return { ...hitPoints, temp: change.amount };
   if (change.kind === "heal") return { ...hitPoints, current: Math.min(hitPoints.max, hitPoints.current + change.amount) };
   const temp = hitPoints.temp ?? 0;
   const absorbed = Math.min(temp, change.amount);
-  return { ...hitPoints, current: Math.max(0, hitPoints.current - (change.amount - absorbed)), ...(absorbed ? { temp: temp - absorbed } : {}) };
+  return { ...hitPoints, current: Math.min(hitPoints.current, Math.max(floor, hitPoints.current - (change.amount - absorbed))), ...(absorbed ? { temp: temp - absorbed } : {}) };
 }
 
 /// Скасування хітів: максимум, тоді поточні (тимчасові обнулено, щоб шкода не пішла в них), тоді тимчасові.

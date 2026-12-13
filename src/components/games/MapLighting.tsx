@@ -1,7 +1,7 @@
 "use client";
 
 import { Lightbulb, LightbulbOff, Trash2 } from "lucide-react";
-import { memo, useId } from "react";
+import { memo, useId, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,7 +17,7 @@ import type { MapHistory } from "./map-history";
 import { MapTintRows } from "./MapAtmosphere";
 import { CharacterViewButton, DarkvisionLookRows, DarkvisionTint } from "./MapDarkvision";
 import { buildConePath, LightGlows, LightLookRows } from "./MapLightLook";
-import { MapRaster } from "./MapRaster";
+import { MapRaster, type RasterOverlay } from "./MapRaster";
 import { FogMask, MapSvg } from "./MapOverlay";
 import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
@@ -99,13 +99,13 @@ export const MapSightLayer = memo(function MapSightLayer({ sight, isVeil, classN
 
 /// Мапа гравця, вже обрізана туманом і темрявою в тому самому малюнку. Окремий шар темряви браузер може не встигнути
 /// домалювати при швидкому зумі великої мапи — тоді під ним відкрилася б уся мапа; тут без маски немає й мапи.
-export const MapSeenImage = memo(function MapSeenImage({ src, aspect, fog, sight }: { src: string; aspect: number; fog: SceneFog | null; sight: SceneSight | null }) {
+export const MapSeenImage = memo(function MapSeenImage({ src, aspect, fog, sight, overlay, seenMaskRef }: { src: string; aspect: number; fog: SceneFog | null; sight: SceneSight | null; overlay: RasterOverlay | null; seenMaskRef: RefObject<HTMLCanvasElement | null> }) {
   const id = useId();
   const findUrl = (name: string) => `url(#${CSS.escape(`${id}${name}`)})`;
   const height = MAP_VIEW_WIDTH / aspect;
   const image = <rect width={MAP_VIEW_WIDTH} height={height} fill="white" mask={sight ? findUrl("sight") : undefined} />;
   return (
-    <MapRaster key={src} aspect={aspect} mapSrc={src}>
+    <MapRaster key={src} aspect={aspect} mapSrc={src} overlay={overlay} seenMaskRef={seenMaskRef}>
       <defs>
         {sight ? <SeenMask id={`${id}sight`} sight={sight} /> : null}
         {fog ? (

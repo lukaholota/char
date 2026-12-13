@@ -48,7 +48,7 @@ async function createFullScene(sessionId: number, gmId: number) {
   const created = await createGameScene(sessionId, gmId, "Склеп", { kind: "upload", file: new Blob([new Uint8Array(bytes)], { type: "image/png" }) });
   if (!created.ok) throw new Error(created.error);
   const sceneId = created.value.id;
-  await prisma.gameScene.update({ where: { id: sceneId }, data: { lighting: "dark", gridColumns: 14, weather: "rain" } });
+  await prisma.gameScene.update({ where: { id: sceneId }, data: { lighting: "dark", gridColumns: 14, weather: "rain", terrainRevision: 3, terrain: [{ id: "room01", kind: "erase", z: 0, target: "both", points: [] }] } });
   await prisma.gameSceneArea.create({ data: { sceneId, userId: gmId, shape: "circle", sizeFeet: 20, originX: 0.5, originY: 0.5 } });
   await prisma.gameSceneDrawing.create({ data: { sceneId, userId: gmId, color: "red", width: "medium", points: [[0, 0], [1, 1]] } });
   await prisma.gameSceneLight.create({ data: { sceneId, x: 0.2, y: 0.3, brightFeet: 20, dimFeet: 40 } });

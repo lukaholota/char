@@ -3,7 +3,7 @@ import { BackgroundCategory, Classes, Races, SpellOrigin } from "@prisma/client"
 import { prisma } from "@/lib/prisma";
 import { createCharacter } from "@/lib/actions/character";
 import { setSpellPresenceForPers, setSpellPresenceForPersByLink } from "@/lib/actions/spell-actions";
-import { getUserPersesSpellIndex } from "@/lib/actions/pers";
+import { getPersSpellKeys, getUserPersesSpellIndex } from "@/lib/actions/pers";
 import { minimalForm } from "../helpers/build-form";
 import { backgroundByName, classByName, raceByName } from "../helpers/seed-lookup";
 import { disconnectDatabase, resetUserData } from "../user-data";
@@ -55,6 +55,15 @@ describe("spell actions", () => {
       .resolves.toMatchObject({ origin: SpellOrigin.MANUAL });
     const index = await getUserPersesSpellIndex("RULES_2024");
     expect(index.find((p) => p.persId === created.persId)?.spellKeys).toEqual(["produce-flame"]);
+    await expect(getPersSpellKeys(created.persId)).resolves.toEqual(["produce-flame"]);
+
+    const [friend, stranger] = await Promise.all(["friend", "stranger"].map((name) => prisma.user.create({ data: { email: `spell-keys-${name}@golden.test`, name } })));
+    await prisma.persAdditionalUser.create({ data: { persId: created.persId, userId: friend.id } });
+    vi.mocked(auth).mockResolvedValue({ user: { email: friend.email } } as never);
+    await expect(getPersSpellKeys(created.persId)).resolves.toEqual(["produce-flame"]);
+    vi.mocked(auth).mockResolvedValue({ user: { email: stranger.email } } as never);
+    await expect(getPersSpellKeys(created.persId)).resolves.toEqual([]);
+    vi.mocked(auth).mockResolvedValue({ user: { email: user.email } } as never);
 
     await expect(setSpellPresenceForPersByLink({ persId: created.persId, link: { spellKey: "no-such-spell", ruleset: "RULES_2024" }, present: true }))
       .resolves.toMatchObject({ success: false });

@@ -46,6 +46,7 @@ import { findFeatSpellChoiceProblem2014 } from "@/server/db/feat-spell-choices-2
 import { buildFeatPersSpellRows } from "@/server/db/feat-spell-grants";
 import type { ChosenRaceChoiceOption, FeatureWithSpells, GrantedSpell } from "@/rules/spell-sources";
 import { sumFeatureHitPointsPerLevel } from "@/rules/hit-points";
+import { findRaceNaturalArmorName } from "@/rules/race-change";
 import { findSkillsGrantedByChosenOption, listFixedSkillProficiencies } from "@/rules/proficiency";
 import type { CreationFeatAbilityInput } from "@/rules/character-creation";
 import type { AbilityKey, BackgroundASIChoice } from "@/rules/types";
@@ -1396,23 +1397,9 @@ function prepareCharacterWrite(
     try {
       const isTortle = race.name === "TORTLE_MPMM";
 
-      const raceAc = parseJsonRecord(race.ac);
-      const getSeededNaturalArmorName = (): string | null => {
-        if (!raceAc || typeof raceAc !== "object") return null;
-        if (typeof raceAc.base === "number") {
-          const base = Math.trunc(raceAc.base);
-          const bonus = raceAc.bonus;
-          if (base === 17 && (bonus === null || bonus === undefined)) return "NATURAL_ARMOR_TORTLE";
-          if (base === 13 && bonus === "DEX") return "NATURAL_ARMOR_13_DEX";
-          if (base === 12 && bonus === "DEX") return "NATURAL_ARMOR_12_DEX";
-          if (base === 12 && bonus === "CON") return "NATURAL_ARMOR_12_CON";
-        }
-        return null;
-      };
-
       const seededArmorNames = new Set<string>();
 
-      const naturalArmorName = getSeededNaturalArmorName();
+      const naturalArmorName = findRaceNaturalArmorName(race.ac);
       if (naturalArmorName) seededArmorNames.add(naturalArmorName);
       if (cls.name === "MONK_2014") seededArmorNames.add("UNARMORED_DEFENSE_MONK");
       if (cls.name === "BARBARIAN_2014") seededArmorNames.add("UNARMORED_DEFENSE_BARBARIAN");

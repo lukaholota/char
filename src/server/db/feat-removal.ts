@@ -25,16 +25,20 @@ export async function loadFeatRemovalPreview(persId: number, featId: number): Pr
 }
 
 export async function removePersFeatWithGrants(persId: number, featId: number): Promise<{ success: true } | { error: string }> {
-  const pers = await loadRemovingPers(persId);
+  return prisma.$transaction((tx) => removePersFeatInTransaction(tx, persId, featId));
+}
+
+export async function removePersFeatInTransaction(tx: Prisma.TransactionClient, persId: number, featId: number): Promise<{ success: true } | { error: string }> {
+  const pers = await loadRemovingPers(persId, tx);
   const plan = pers ? buildFeatRemovalPlan(pers, featId) : null;
   if (!pers || !plan) return { error: "Рису не знайдено" };
 
-  await prisma.$transaction((tx) => persistFeatRemoval(tx, pers, plan));
+  await persistFeatRemoval(tx, pers, plan);
   return { success: true };
 }
 
-function loadRemovingPers(persId: number) {
-  return prisma.pers.findUnique({
+function loadRemovingPers(persId: number, db: Prisma.TransactionClient = prisma) {
+  return db.pers.findUnique({
     where: { persId },
     select: {
       persId: true,

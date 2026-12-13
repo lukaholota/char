@@ -27,6 +27,7 @@ describe("відкат риси", () => {
 
   it("поранений персонаж не йде в мінус", () => {
     expect(findHitPointsAfterRemoval({ level: 10, scores, maxHp: 90, currentHp: 5, isTough: true }, scores)).toEqual({ maxHp: 70, currentHp: 0 });
+    expect(findHitPointsAfterRemoval({ level: 10, scores, maxHp: 90, currentHp: -12, isTough: true }, scores)).toEqual({ maxHp: 70, currentHp: -12 });
   });
 
   it("знімає з тексту лише рядки риси", () => {

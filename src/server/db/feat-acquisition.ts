@@ -29,16 +29,20 @@ const ALL_SKILLS = Object.values(Skills);
 // Рішення власника 2026-09-13: риса, додана з листа, набувається повністю — ті самі надання, що на
 // підвищенні рівня, лише без нового рівня.
 export async function acquirePersFeat(persId: number, input: FeatAcquisitionInput): Promise<{ success: true } | { error: string }> {
-  const [pers, feat] = await Promise.all([loadAcquiringPers(persId), loadAcquiredFeat(input.featId)]);
+  return prisma.$transaction((tx) => acquirePersFeatInTransaction(tx, persId, input));
+}
+
+export async function acquirePersFeatInTransaction(tx: Prisma.TransactionClient, persId: number, input: FeatAcquisitionInput): Promise<{ success: true } | { error: string }> {
+  const [pers, feat] = await Promise.all([loadAcquiringPers(tx, persId), loadAcquiredFeat(tx, input.featId)]);
   if (!pers) return { error: "Персонажа не знайдено" };
   if (!feat || feat.ruleset !== pers.ruleset) return { error: "Ця риса належить іншій редакції правил" };
 
   const featSpellIds = hasFeatSpellChoice(pers.ruleset as RulesetId, feat.name) ? input.featSpellIds : [];
-  const problem = await findFeatAcquisitionProblem(pers, feat, { ...input, featSpellIds });
+  const problem = await findFeatAcquisitionProblem(tx, pers, feat, { ...input, featSpellIds });
   if (problem) return { error: problem };
 
   const plan = buildFeatAcquisitionPlan(pers, feat, { ...input, featSpellIds });
-  await prisma.$transaction((tx) => persistFeatAcquisition(tx, pers, plan));
+  await persistFeatAcquisition(tx, pers, plan);
   return { success: true };
 }
 
@@ -55,8 +59,8 @@ export async function loadSheetFeatAcquisitionContent(persId: number, featEngNam
   return feat ? { ruleset: pers.ruleset, feat } : null;
 }
 
-function loadAcquiringPers(persId: number) {
-  return prisma.pers.findUnique({
+function loadAcquiringPers(tx: Prisma.TransactionClient, persId: number) {
+  return tx.pers.findUnique({
     where: { persId },
     select: {
       persId: true,
@@ -76,8 +80,8 @@ function loadAcquiringPers(persId: number) {
   });
 }
 
-function loadAcquiredFeat(featId: number) {
-  return prisma.feat.findUnique({
+function loadAcquiredFeat(tx: Prisma.TransactionClient, featId: number) {
+  return tx.feat.findUnique({
     where: { featId },
     include: {
       grantsFeature: { select: { featureId: true } },
@@ -86,14 +90,14 @@ function loadAcquiredFeat(featId: number) {
   });
 }
 
-async function findFeatAcquisitionProblem(pers: AcquiringPers, feat: AcquiredFeat, input: FeatAcquisitionInput): Promise<string | null> {
+async function findFeatAcquisitionProblem(tx: Prisma.TransactionClient, pers: AcquiringPers, feat: AcquiredFeat, input: FeatAcquisitionInput): Promise<string | null> {
   const packageProblem = findFeatPackageProblem(
     [{ feat, source: "CLASS_ASI", choiceOptionIds: input.choiceOptionIds }],
     pers.feats.map(toFeatInstance),
   );
   if (packageProblem) return packageProblem;
 
-  return findFeatSpellChoiceProblem(prisma, {
+  return findFeatSpellChoiceProblem(tx, {
     ruleset: pers.ruleset as RulesetId,
     featName: feat.name,
     chosenOptionIds: input.choiceOptionIds,

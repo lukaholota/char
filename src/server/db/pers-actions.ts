@@ -597,6 +597,16 @@ export async function setPersPinned(persId: number, isPinned: boolean) {
     return { success: true as const };
 }
 
+const PERS_SPELL_KEYS_INCLUDE = {
+    persSpells: {
+        select: {
+            spellId: true,
+            spell: { select: { spellId: true, engName: true, ruleset: true } },
+        },
+    },
+    homebrewSpells: { select: { homebrewEntryId: true } },
+} satisfies Prisma.PersInclude;
+
 export async function getUserPersesSpellIndex(ruleset: Ruleset) {
     const session = await auth();
     if (!session?.user?.email) {
@@ -616,17 +626,7 @@ export async function getUserPersesSpellIndex(ruleset: Ruleset) {
             isSnapshot: false,
             isActive: true
         },
-        select: {
-            persId: true,
-            name: true,
-            persSpells: {
-                select: {
-                    spellId: true,
-                    spell: { select: { spellId: true, engName: true, ruleset: true } },
-                },
-            },
-            homebrewSpells: { select: { homebrewEntryId: true } },
-        },
+        select: { persId: true, name: true, ...PERS_SPELL_KEYS_INCLUDE },
         orderBy: { updatedAt: "desc" },
     });
 
@@ -634,11 +634,21 @@ export async function getUserPersesSpellIndex(ruleset: Ruleset) {
         persId: p.persId,
         name: p.name,
         spellIds: p.persSpells.map((s) => s.spellId),
-        spellKeys: [
-            ...p.persSpells.map((s) => buildSpellLinkForSpell(s.spell).spellKey),
-            ...p.homebrewSpells.map((s) => buildHomebrewSpellKey(s.homebrewEntryId)),
-        ],
+        spellKeys: collectSpellKeys(p),
     }));
+}
+
+/** Працює і для чужого персонажа, якого користувач може редагувати: спільна папка, майстер кімнати. */
+export async function getPersSpellKeys(persId: number): Promise<string[]> {
+    const pers = await findVisiblePers(persId, PERS_SPELL_KEYS_INCLUDE);
+    return pers ? collectSpellKeys(pers) : [];
+}
+
+function collectSpellKeys(pers: Prisma.PersGetPayload<{ select: typeof PERS_SPELL_KEYS_INCLUDE }>): string[] {
+    return [
+        ...pers.persSpells.map((s) => buildSpellLinkForSpell(s.spell).spellKey),
+        ...pers.homebrewSpells.map((s) => buildHomebrewSpellKey(s.homebrewEntryId)),
+    ];
 }
 
 /** Для друку й серверних перерахунків: з описами заклинань і власником (імʼя гравця в PDF). */

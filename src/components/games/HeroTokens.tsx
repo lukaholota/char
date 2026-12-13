@@ -17,7 +17,7 @@ import { findCutoutOutlineClass, findHeroCutoutKey, useCutoutImage } from "./tok
 import { HeroConditionToggles, HeroConditionsDialog, HeroTokenLook } from "./HeroConditionsDialog";
 import { useRoomHeroSheetOpener } from "./use-room-hero-sheet";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
-import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, isAboveThumbnail, findBoardTokenSize, findGhostTokenSize, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, isAboveThumbnail, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
 import { useShareTokenDrag } from "./use-share-token-drag";
 import { SpotlightAura, findSpotlightRingClass, useIsHeroTurn } from "./combat-turn";
 import { TokenConditionMarks } from "./TokenConditionMarks";
@@ -31,7 +31,7 @@ import { TOKEN_SIZE_PX } from "./use-token-scale";
 import { DownMark } from "./MapCreatureHitPoints";
 import { describeHeroLifeState, type HeroLifeState } from "@/rules/hero-life-state";
 import type { TokenTransform } from "@/rules/token-transform";
-import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scaleGhostSize, scaleTokenSize, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
+import { GroupedTokenFrame, TokenTransformHandles, findShownTokenSize, findTokenRotationStyle, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
 
 type Point = { clientX: number; clientY: number };
 const HERO_CELLS = 1;
@@ -153,13 +153,12 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
 
   const placed: PlacedToken[] = heroes.flatMap((member) => {
     const position = moves.findPosition(member);
-    return position ? [{ key: `hero-${member.heroId}`, name: member.persName ?? member.name, position, cells: HERO_CELLS, ...(member.persId !== null ? { persId: member.persId } : {}) }] : [];
+    return position ? [{ key: `hero-${member.heroId}`, name: member.persName ?? member.name, position, cells: HERO_CELLS, ...findShownTokenSize(layout, HERO_CELLS, 1, transforms.find(member)), ...(member.persId !== null ? { persId: member.persId } : {}) }] : [];
   });
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
   const walking = ghost && walk?.ghost === ghost ? walk : null;
   const isBlocked = Boolean(walking?.isBlocked);
-  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.heroId), from: draggedFrom, to: walking ? walking.at : findSnappedDrop(ghost), at: isBlocked ? null : findDropPosition(ghost), cells: HERO_CELLS, ghostPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transforms.find(dragged)), isBlocked } : null;
-  const size = findBoardTokenSize(layout, HERO_CELLS, 1);
+  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.heroId), from: draggedFrom, to: walking ? walking.at : findSnappedDrop(ghost), at: isBlocked ? null : findDropPosition(ghost), cells: HERO_CELLS, ghostPx: findShownTokenSize(layout, HERO_CELLS, 1, transforms.find(dragged)).screenPx, isBlocked } : null;
   useShareTokenDrag(view.id, drag, group);
 
   return {
@@ -180,12 +179,12 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
       const isSelected = selected?.key === findKey(member.heroId);
       const zClass = isSelected ? "z-[33]" : member.userId === view.myUserId ? "z-[32]" : canMove(member) ? "z-[31]" : "z-30";
       const transform = transforms.find(member);
-      const shownSize = scaleTokenSize(size, transform);
+      const { size, screenPx } = findShownTokenSize(layout, HERO_CELLS, 1, transform);
       const isGrouped = group.isGrouped(findKey(member.heroId));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={shownSize} hasLight={layout.hasLight?.({ kind: "hero", member })} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
-          {renderToken(member, shownSize, { screenPx: scaleGhostSize(findGhostTokenSize(layout, HERO_CELLS, 1), transform), labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
+        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={size} hasLight={layout.hasLight?.({ kind: "hero", member })} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
+          {renderToken(member, size, { screenPx, labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
     }),

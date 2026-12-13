@@ -2426,7 +2426,7 @@ CREATE TABLE public.game_map_creature (
     CONSTRAINT game_map_creature_border_color_check CHECK (((border_color)::text = ANY ((ARRAY['green'::character varying, 'red'::character varying])::text[]))),
     CONSTRAINT game_map_creature_custom_name_check CHECK (((custom_name IS NULL) OR ((length(btrim((custom_name)::text)) >= 1) AND (length(btrim((custom_name)::text)) <= 40)))),
     CONSTRAINT game_map_creature_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
-    CONSTRAINT game_map_creature_hp_check CHECK ((((hp_max IS NULL) AND (hp_current IS NULL)) OR ((hp_max IS NOT NULL) AND (hp_current IS NOT NULL) AND (hp_max >= 1) AND (hp_current >= 0) AND (hp_current <= hp_max)))),
+    CONSTRAINT game_map_creature_hp_check CHECK ((((hp_max IS NULL) AND (hp_current IS NULL)) OR ((hp_max IS NOT NULL) AND (hp_current IS NOT NULL) AND (hp_max >= 1) AND (hp_current >= '-9999'::integer) AND (hp_current <= hp_max)))),
     CONSTRAINT game_map_creature_hp_temp_check CHECK (((hp_temp >= 0) AND (hp_temp <= 9999))),
     CONSTRAINT game_map_creature_light_bright_feet_check CHECK (((light_bright_feet >= 0) AND (light_bright_feet <= 300))),
     CONSTRAINT game_map_creature_light_dim_feet_check CHECK (((light_dim_feet >= 0) AND (light_dim_feet <= 300))),
@@ -2590,6 +2590,8 @@ CREATE TABLE public.game_scene (
     folder character varying(60) DEFAULT ''::character varying NOT NULL,
     cell_distance real,
     distance_unit character varying(12),
+    terrain jsonb,
+    terrain_revision integer DEFAULT 0 NOT NULL,
     CONSTRAINT game_scene_grid_columns_check CHECK (((grid_columns >= (2)::double precision) AND (grid_columns <= (300)::double precision))),
     CONSTRAINT game_scene_grid_offset_x_check CHECK (((grid_offset_x >= (0)::double precision) AND (grid_offset_x < (1)::double precision))),
     CONSTRAINT game_scene_grid_offset_y_check CHECK (((grid_offset_y >= (0)::double precision) AND (grid_offset_y < (1)::double precision))),
@@ -2613,6 +2615,8 @@ ALTER TABLE ONLY public.game_scene ALTER COLUMN tint_strength SET (pg_attver=954
 ALTER TABLE ONLY public.game_scene ALTER COLUMN folder SET (pg_attver=10009525944);
 ALTER TABLE ONLY public.game_scene ALTER COLUMN cell_distance SET (pg_attver=10009534720);
 ALTER TABLE ONLY public.game_scene ALTER COLUMN distance_unit SET (pg_attver=10009535168);
+ALTER TABLE ONLY public.game_scene ALTER COLUMN terrain SET (pg_attver=10428098872);
+ALTER TABLE ONLY public.game_scene ALTER COLUMN terrain_revision SET (pg_attver=10428124112);
 
 
 --

@@ -24,6 +24,8 @@ describe("де показується «що нового»", () => {
 
   it("конструктор — ні, бо перебивати створення персонажа гірше, ніж не показати", () => {
     expect(isWhatsNewSurface("/char/create")).toBe(false);
+    expect(isWhatsNewSurface("/char/1234/race")).toBe(false);
+    expect(isWhatsNewSurface("/char/1234/background")).toBe(false);
   });
 
   it("каталог, відкритий із пошуку, — ні", () => {

@@ -60,6 +60,16 @@ describe("хіти істот на мапі", () => {
     expect(applyHitPointChange(null, { kind: "heal", amount: 1 })).toBeNull();
   });
 
+  it("з правилом відʼємних хітів шкода спиняється на порозі, а зміна порогу не лікує", () => {
+    const hurt = { current: 6, max: 10, temp: 2 };
+    expect(applyHitPointChange(hurt, { kind: "damage", amount: 20 }, -30)).toEqual({ current: -12, max: 10, temp: 0 });
+    expect(applyHitPointChange({ current: 6, max: 10 }, { kind: "damage", amount: 500 }, -30)).toEqual({ current: -30, max: 10 });
+    expect(applyHitPointChange({ current: -12, max: 10 }, { kind: "damage", amount: 1 })).toEqual({ current: -12, max: 10 });
+    expect(applyHitPointChange({ current: -12, max: 10 }, { kind: "heal", amount: 15 })).toEqual({ current: 3, max: 10 });
+    expect(isCreatureDown({ current: -12, max: 10 })).toBe(true);
+    expect(findHitPointChangesFromEdit({ current: 6, max: 10 }, { current: -4 })).toEqual([{ kind: "damage", amount: 10 }]);
+  });
+
   it("новий максимум не лишає поточних хітів над собою, а без хітів дає цілу істоту", () => {
     expect(applyHitPointChange({ current: 6, max: 10 }, { kind: "set_max", amount: 4 })).toEqual({ current: 4, max: 4 });
     expect(applyHitPointChange({ current: 6, max: 10 }, { kind: "set_max", amount: 30 })).toEqual({ current: 6, max: 30 });

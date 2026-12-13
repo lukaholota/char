@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { NextStepButton } from "@/lib/components/wizard/NextStepButton";
 import { buildFallbackNextStepHint } from "@/lib/components/wizard/next-step-hint";
 
+export type SubmitLabel = { idle: string; busy: string };
+
+const CREATE_LABEL: SubmitLabel = { idle: "Створити", busy: "Створення..." };
+
 interface Props {
   stepNumber: number;
   stepCount: number;
@@ -15,12 +19,13 @@ interface Props {
   isNextBlocked: boolean;
   nextStepHint: string | null;
   isSubmitting: boolean;
+  submitLabel?: SubmitLabel;
   onPrev: () => void;
   onSkip?: () => void;
   onNextBlocked?: (hint: string) => void;
 }
 
-export function CreationFooter({ stepNumber, stepCount, stepTitle, activeFormId, isNextBlocked, nextStepHint, isSubmitting, onPrev, onSkip, onNextBlocked }: Props) {
+export function CreationFooter({ stepNumber, stepCount, stepTitle, activeFormId, isNextBlocked, nextStepHint, isSubmitting, submitLabel = CREATE_LABEL, onPrev, onSkip, onNextBlocked }: Props) {
   const isLastStep = stepNumber === stepCount;
   const blockedHint = nextStepHint ?? buildFallbackNextStepHint(stepTitle);
 
@@ -62,7 +67,7 @@ export function CreationFooter({ stepNumber, stepCount, stepTitle, activeFormId,
             size="sm"
             className="h-11 bg-arcane-600/90 px-5 text-sm text-white shadow-lg shadow-arcane-900/40 hover:bg-arcane-500 sm:text-base md:h-9 md:px-3"
           >
-            {isLastStep ? (isSubmitting ? "Створення..." : "Створити") : "Далі →"}
+            {isLastStep ? (isSubmitting ? submitLabel.busy : submitLabel.idle) : "Далі →"}
           </NextStepButton>
         </div>
       </div>

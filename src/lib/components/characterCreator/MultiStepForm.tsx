@@ -49,7 +49,7 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { getRulesStrategy } from "@/rules/strategies";
 import { countOriginLanguageChoices } from "@/rules/languages";
 import { canJumpForwardTo, isCreationStepCompleted, isCreationStepSkippable } from "./creation-step-completion";
-import { findStaleDraftReset } from "./creation-draft-reset";
+import { useStaleDraftReset } from "./use-stale-draft-reset";
 import { CreationStepLayout } from "./CreationStepLayout";
 import { useNextStepHintState } from "@/lib/components/wizard/next-step-hint";
 import { hasWeaponMastery } from "@/rules/weapon-mastery";
@@ -229,19 +229,7 @@ export const MultiStepForm = (
     }
   }
 
-  const previousDraftRef = useRef<{ formData: typeof formData; resetNonce: number } | null>(null);
-
-  useEffect(() => {
-    if (!isHydrated) {
-      previousDraftRef.current = null;
-      return;
-    }
-    const previous = previousDraftRef.current;
-    previousDraftRef.current = { formData, resetNonce };
-    if (!previous || previous.resetNonce !== resetNonce) return;
-    const staleReset = findStaleDraftReset(previous.formData, formData);
-    if (Object.keys(staleReset).length) updateFormData(staleReset);
-  }, [formData, isHydrated, resetNonce, updateFormData]);
+  useStaleDraftReset();
 
   const race = useMemo(() => races.find(r => r.raceId === formData.raceId) as RaceI, [races, formData.raceId])
   const subrace = useMemo(

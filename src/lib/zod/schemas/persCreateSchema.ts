@@ -72,7 +72,7 @@ const choices = z.object({
   selectedAbilities: z.array(z.nativeEnum(Ability))
 })
 
-const backgroundAsiChoiceSchema = z.union([
+export const backgroundAsiChoiceSchema = z.union([
   z.object({
     mode: z.literal("+2/+1"),
     plusTwo: z.nativeEnum(Ability),
@@ -83,6 +83,12 @@ const backgroundAsiChoiceSchema = z.union([
     abilities: z.array(z.nativeEnum(Ability)).length(3),
   }),
 ])
+
+export const featAcquisitionSchema = z.object({
+  featId: z.number().int().positive(),
+  choiceOptionIds: z.array(z.number().int().positive()),
+  featSpellIds: z.array(z.number().int().positive()),
+})
 
 export const asiSchema = z.object({
   isDefaultASI: z.boolean().default(true), // ТОБТО НЕ ТАША

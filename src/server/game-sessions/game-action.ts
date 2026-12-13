@@ -60,6 +60,8 @@ export const FAILURE_MESSAGES: Record<GameSessionFailure | "signed_out" | "too_f
   object_limit: `На сцені вже ${OBJECT_LIMITS.perScene} обʼєктів — приберіть зайві`,
   object_gone: "Цього обʼєкта вже немає на мапі",
   bad_wall: "Не вдалося зберегти стіну",
+  bad_terrain: "Не вдалося зберегти місцевість",
+  terrain_limit: "Забагато намальованого на сцені — приберіть зайве",
   wall_limit: "Забагато стін на сцені — приберіть зайві",
   wall_gone: "Цих дверей уже немає на мапі",
   door_locked: "Двері замкнені — відімкнути може лише майстер",

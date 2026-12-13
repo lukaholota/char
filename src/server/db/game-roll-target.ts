@@ -9,6 +9,7 @@ import type { GameRollSavesDraft, SaveDamageParts, StoredSaveRow, StoredSaves } 
 import { buildMapCreatureViews } from "@/rules/game-map-creatures";
 import { findAttackHit, parseArmorClass, type GameRollTargetDraft } from "@/rules/game-roll-target";
 import type { GameRoll } from "@/rules/game-roll";
+import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
 import { BLESSED_DIE, BLESSED_MARK, type RuleConditionKey } from "@/rules/token-conditions";
 import { CREATURE_HIT_POINT_LIMIT } from "@/rules/creature-hit-points";
 import { parseCreatureHitPoints } from "@/rules/wildshape";
@@ -139,9 +140,11 @@ const NO_HIT_POINT_CHANGE = { hpBefore: null, hpChange: null, tempHpChange: 0 };
 /// Істота без збережених хітів стартує з середніх хітів статблока; без них шкоди не буде. Шкода спершу знімає тимчасові хіти.
 /// hpBefore і hpChange — лише звичайні хіти: «повалений» у журналі рахується з них.
 async function removeHitPoints(tx: Prisma.TransactionClient, sessionId: number, creatureId: number, damage: number, statblockHitPoints: number | null) {
+  const session = await tx.gameSession.findUnique({ where: { id: sessionId }, select: { houseRules: true } });
+  const floor = findCreatureHitPointFloor(parseCampaignHouseRules(session?.houseRules));
   const [changed] = await tx.$queryRaw<{ hp_before: number; hp_after: number; temp_change: number }[]>`
     UPDATE game_map_creature creature
-    SET hp_max = old.hp_max, hp_temp = old.hp_temp - old.absorbed, hp_current = GREATEST(0, old.hp_before - (${damage}::int - old.absorbed))
+    SET hp_max = old.hp_max, hp_temp = old.hp_temp - old.absorbed, hp_current = LEAST(old.hp_before, GREATEST(${floor}::int, old.hp_before - (${damage}::int - old.absorbed)))
     FROM (
       SELECT game_map_creature_id AS id, hp_temp, LEAST(hp_temp, ${damage}::int) AS absorbed,
              COALESCE(hp_max, ${statblockHitPoints}::int) AS hp_max,
@@ -152,7 +155,7 @@ async function removeHitPoints(tx: Prisma.TransactionClient, sessionId: number, 
     ) old
     WHERE creature.game_map_creature_id = old.id AND old.hp_max >= 1
     RETURNING old.hp_before AS hp_before, creature.hp_current AS hp_after, old.absorbed AS temp_change`;
-  if (changed?.hp_after === 0) await removeDefeatedCombatants(tx, sessionId);
+  if (changed && changed.hp_after <= 0) await removeDefeatedCombatants(tx, sessionId);
   return changed ? { hpBefore: changed.hp_before, hpChange: changed.hp_before - changed.hp_after, tempHpChange: changed.temp_change } : NO_HIT_POINT_CHANGE;
 }
 

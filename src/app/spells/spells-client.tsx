@@ -42,6 +42,7 @@ import {
   findSpellRangeBucket,
   type SpellComponent,
 } from "@/lib/spell-filter-facets";
+import { useKnownSpellKeys } from "@/hooks/useKnownSpellKeys";
 import { useCatalogUrlSync } from "@/hooks/useCatalogUrlSync";
 import {
   getParamSet,
@@ -256,7 +257,7 @@ export function SpellsClient({
   const { isReady: areRatingsReady, findMatches: findRatingMatches } = ratings;
   useRpgbotSurfaceView(ratings.canOffer ? { surface: "spell_catalog" } : null);
   const [isAddingSpell, setIsAddingSpell] = useState(false);
-  const [addedSpellIds, setAddedSpellIds] = useState<Set<number>>(new Set());
+  const [knownSpellKeys, setKnownSpellKeys] = useKnownSpellKeys(isEmbedMode ? embedParams.persId : null);
 
   const buildRowTarget = (spell: SpellListItem): SpellbookTarget => {
     const ruleset = is2024 ? "RULES_2024" : "RULES_2014";
@@ -267,15 +268,16 @@ export function SpellsClient({
 
   const toggleSpellForPers = async (spell: SpellListItem) => {
     if (!embedParams.persId) return;
-    const isAdding = !addedSpellIds.has(spell.spellId);
+    const target = buildRowTarget(spell);
+    const isAdding = !knownSpellKeys?.has(target.spellKey);
     setIsAddingSpell(true);
     try {
-      const res = await setSpellbookPresence(buildRowTarget(spell), embedParams.persId, isAdding);
+      const res = await setSpellbookPresence(target, embedParams.persId, isAdding);
       if (res.success) {
-        setAddedSpellIds((prev) => {
+        setKnownSpellKeys((prev) => {
           const next = new Set(prev);
-          if (isAdding) next.add(spell.spellId);
-          else next.delete(spell.spellId);
+          if (isAdding) next.add(target.spellKey);
+          else next.delete(target.spellKey);
           return next;
         });
         if (isAdding && ratings.canOffer) captureRpgbotEvent("rpgbot_catalog_spell_added", { rating_score: findBestSpellRating(findRatingMatches(spell))?.score, recommendations_on: ratings.canRate });
@@ -593,6 +595,7 @@ export function SpellsClient({
         const spell = row.spell;
         const isSelected = selectedSpell?.spellId === spell.spellId;
         const inPrint = printIds.includes(spell.spellId);
+        const isKnownSpell = knownSpellKeys?.has(buildRowTarget(spell).spellKey) ?? false;
 
         return (
           <div key={spell.spellId} className="pt-2 pb-0.5 px-0.5">
@@ -675,15 +678,15 @@ export function SpellsClient({
                     <button
                       type="button"
                       onClick={() => toggleSpellForPers(spell)}
-                      disabled={isAddingSpell}
+                      disabled={isAddingSpell || knownSpellKeys === null}
                       className={cn(
                         "inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:text-arcane-300 hover:bg-white/5 md:h-9 md:w-9",
                         isAddingSpell && "opacity-50"
                       )}
-                      aria-label={addedSpellIds.has(spell.spellId) ? `Прибрати з персонажа: ${spell.name}` : `Додати персонажу: ${spell.name}`}
-                      aria-pressed={addedSpellIds.has(spell.spellId)}
+                      aria-label={isKnownSpell ? `Прибрати з персонажа: ${spell.name}` : `Додати персонажу: ${spell.name}`}
+                      aria-pressed={isKnownSpell}
                     >
-                      {addedSpellIds.has(spell.spellId) ? <Check className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                      {isKnownSpell ? <Check className="h-4 w-4 text-arcane-400" /> : <UserPlus className="h-4 w-4" />}
                     </button>
                   )}
                 </div>

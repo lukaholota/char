@@ -23,7 +23,7 @@ export type LitArea = { at: ViewPoint; polygon: ViewPoint[]; bright: number; rea
 export type SeeingEye = { at: ViewPoint; polygon: ViewPoint[]; darkvision: number; ownCell: number };
 export type SceneSight = { lighting: Exclude<SceneLighting, "off">; aspect: number; eyes: SeeingEye[]; lights: LitArea[] };
 
-export const LIGHT_LIMITS = { perScene: 40, feet: 300, cone: { min: 15, max: 360, step: 15 }, directionStep: 15 } as const;
+export const LIGHT_LIMITS = { perScene: 100, feet: 300, cone: { min: 15, max: 360, step: 15 }, directionStep: 15 } as const;
 export const FLICKER_SPEED = { min: 25, max: 200, step: 25, default: 100 } as const;
 export const DEFAULT_LIGHT_LOOK: LightLook = { color: null, coneDegrees: 360, directionDegrees: 0, effect: "steady" };
 /// Око завжди бачить свою клітинку, щоб у темряві гравець не загубив токен.

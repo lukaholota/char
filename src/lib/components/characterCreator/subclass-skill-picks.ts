@@ -12,7 +12,7 @@ const FIRST_LEVEL = 1;
 const NO_SUBCLASS_SKILLS: SubclassSkillPicks = { count: 0, options: [], fixed: [] };
 
 /// Як і сервер, дивиться лише риси підкласу 1-го рівня: у 2024 підклас приходить на 3-му.
-export function findSubclassSkillPicks(selectedClass: ClassI, subclassId: number | undefined): SubclassSkillPicks {
+export function findSubclassSkillPicks(selectedClass: Pick<ClassI, "ruleset" | "subclasses">, subclassId: number | undefined): SubclassSkillPicks {
   if (selectedClass.ruleset === "RULES_2024") return NO_SUBCLASS_SKILLS;
   const subclass = selectedClass.subclasses?.find((entry) => entry.subclassId === subclassId);
   const sources = (subclass?.features ?? []).filter((entry) => entry.levelGranted === FIRST_LEVEL).map((entry) => entry.feature.skillProficiencies);

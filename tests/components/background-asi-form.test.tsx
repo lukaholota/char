@@ -19,6 +19,14 @@ describe("KR18.2 — екран бонусів походження у режи�
     expect(screen.queryByRole("button", { name: /Харизма/ })).toBeNull();
   });
 
+  it("для старих бонусів показує, як число зменшиться", () => {
+    render(<BackgroundAsiForm step={soldierStep} background={{ name: "SOLDIER_2024" }} draft={null} scoresBefore={scoresBefore} isRemoval onChange={vi.fn()} />);
+
+    const [plusTwo, plusOne] = screen.getAllByRole("button", { name: /Сила/ });
+    expect(plusTwo.textContent).toContain("15 → 13");
+    expect(plusOne.textContent).toContain("15 → 14");
+  });
+
   it("перемикає режим на +1/+1/+1 і сам проставляє всі три характеристики", () => {
     const onChange = vi.fn();
     render(<BackgroundAsiForm step={soldierStep} background={{ name: "SOLDIER_2024" }} draft={null} scoresBefore={scoresBefore} onChange={onChange} />);

@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import { Button } from "@/components/ui/button";
 import { buildStrokePath } from "@/rules/map-strokes";
-import { DOOR_LOCKS } from "@/rules/game-walls";
+import { DOOR_LOCKS, type WallLine } from "@/rules/game-walls";
 import type { MapHistory } from "./map-history";
 import { MapHandle, MapSvg } from "./MapOverlay";
 import { HistoryButtons, Segmented, SwitchRow, ToolPanel } from "./MapToolbar";
@@ -31,11 +31,12 @@ const NO_KEYS: string[] = [];
 const ENTER_KEYS = ["Enter"];
 const LOCK_HINTS = { none: null, locked: "Гравці не відчинять, доки ви не зробите двері звичайними.", secret: "Гравці бачать тут стіну, доки ви не зробите двері звичайними." } as const;
 
-export function MapWallsLayer({ walls, aspect }: { walls: MapWalls; aspect: number }) {
+export function MapWallsLayer({ walls, terrainLines, aspect }: { walls: MapWalls; terrainLines: WallLine[]; aspect: number }) {
   const draft = walls.pointer && walls.draft.length ? [...walls.draft, walls.pointer] : walls.draft;
   return (
     <>
       <MapSvg aspect={aspect}>
+        {terrainLines.map((line, index) => <path key={index} d={buildStrokePath(line.points, aspect)} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.7} className={findOpeningLook(line).stroke} />)}
         {walls.shown.map((wall) => (
           <path
             key={wall.id}

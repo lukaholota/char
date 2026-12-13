@@ -108,6 +108,7 @@ async function insertSceneCopy(tx: Transaction, source: SceneToCopy, sessionId: 
       fog: look.fog ?? Prisma.DbNull,
       ambience: look.ambience ?? Prisma.DbNull,
       floors: look.floors ?? Prisma.DbNull,
+      terrain: look.terrain ?? Prisma.DbNull,
     },
     select: { id: true },
   });

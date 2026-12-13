@@ -15,7 +15,7 @@ import { createIdChain } from "./id-chain";
 import { buildDragGesture, toRect } from "./use-map-tools";
 
 type Point = { clientX: number; clientY: number };
-type Options = { view: GameSessionView; toShare: (point: Point) => TokenPosition | null; frame: MapFrame | null; aspect: number | null; isEditing: boolean };
+type Options = { view: GameSessionView; toShare: (point: Point) => TokenPosition | null; frame: MapFrame | null; aspect: number | null; isEditing: boolean; snapOpening: (from: TokenPosition, to: TokenPosition) => [TokenPosition, TokenPosition] };
 export type WallMode = "wall" | "room" | "door" | "window" | "edit";
 type WallChange = "wall" | "room" | "door" | "window" | "move" | "remove" | "clear";
 
@@ -30,7 +30,7 @@ const toLine = ({ kind, isOpen, lock, isCurtained, points }: WallLine): WallLine
 /// Для скасування — ті самі поля, але зі значеннями до зміни.
 const findChangeBefore = (wall: SceneWallView, change: OpeningChange): OpeningChange => Object.fromEntries(Object.keys(change).map((field) => [field, wall[field as keyof OpeningChange]]));
 
-export function useMapWalls({ view, toShare, frame, aspect, isEditing }: Options) {
+export function useMapWalls({ view, toShare, frame, aspect, isEditing, snapOpening }: Options) {
   const read = useOptimisticReader();
   const sceneId = view.viewedSceneId;
   const key = `walls:${sceneId}`;
@@ -130,7 +130,9 @@ export function useMapWalls({ view, toShare, frame, aspect, isEditing }: Options
     showDraft([]);
     const shown = readShown();
     const kind = mode === "window" ? "window" : "door";
-    const edit = aspect ? cutOpening(shown, buildOpening(kind, doorLock), from, to, aspect) : null;
+    const cut = (start: TokenPosition, end: TokenPosition) => (aspect ? cutOpening(shown, buildOpening(kind, doorLock), start, end, aspect) : null);
+    const onWall = cut(from, to);
+    const edit = onWall?.removedIds.length ? onWall : cut(...snapOpening(from, to));
     if (edit) change(shown.filter((wall) => edit.removedIds.includes(wall.id)), edit.added, kind);
   };
 
@@ -236,6 +238,7 @@ export function useMapWalls({ view, toShare, frame, aspect, isEditing }: Options
     },
     clearAll: () => change(readShown(), [], "clear"),
     changeOpening,
+    placeOpenings: (openings: SceneWallView[], place: (point: TokenPosition) => TokenPosition) => change(openings, openings.map((opening) => ({ ...toLine(opening), points: opening.points.map(place).map(clampShare) })), "move"),
     doorLock,
     setDoorLock,
     isSnapOff,

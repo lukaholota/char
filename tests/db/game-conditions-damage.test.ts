@@ -207,6 +207,27 @@ describe("кидок із ціллю: шкода", () => {
     expect((await findGameSessionView(sessionId, player.id))!.creatures.find((creature) => creature.id === creatureId)).toMatchObject({ hitPoints: null, isDown: true });
   });
 
+  it("з правилом відʼємних ХП шкода йде нижче нуля до порогу, а скасування й панель рахують від мінуса", async () => {
+    const { gm, player, sessionId } = await createTable();
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { houseRules: { isDamageConfirmedByGm: false, deathHpThreshold: -30 } } });
+    const creatureId = await placeGoblin(sessionId, gm.id, { max: 10, current: 4 });
+    const damage = (total: number) => insertGameRollEvent(sessionId, player.id, buildSheetDraft({ roll: buildRoll({ total }), target: { creatureId, kind: "damage" } }));
+
+    const downed = await damage(9);
+    expect(downed).toMatchObject({ ok: true, value: { target: { isDowned: true } } });
+    expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: -5 });
+    await damage(500);
+    expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: -30 });
+    expect((await findGameSessionView(sessionId, gm.id))!.creatures.find((creature) => creature.id === creatureId)).toMatchObject({ hitPoints: { current: -30, max: 10 }, isDown: true });
+
+    await undoRollDamage(sessionId, gm.id, downed.ok ? downed.value.seq : 0);
+    expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: -21 });
+    await changeMapCreatureHitPoints(sessionId, gm.id, creatureId, { kind: "damage", amount: 4 });
+    expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: -25 });
+    await changeMapCreatureHitPoints(sessionId, gm.id, creatureId, { kind: "heal", amount: 27 });
+    expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: 2 });
+  });
+
   it("приховане майстром імʼя не просочується в журнал: ціль підписана «Невідома істота», а гравець так і бачить токен", async () => {
     const { gm, player, sessionId } = await createTable();
     const creatureId = await placeGoblin(sessionId, gm.id, { max: 10, current: 10 });
@@ -576,7 +597,7 @@ describe("ряткидок без шкоди: стан при провалі", (
     expect(failed.forGm.saves!.rows[0]).toMatchObject({ condition: "frightened", gm: { canUndo: false } });
     expect(await undoRollDamage(table.sessionId, table.gm.id, failed.seq, 0)).toMatchObject({ ok: false });
     expect(await readCreatureConditions(scared)).toEqual(["frightened"]);
-    const saved = await gazeAt(table, { creatureIds: [brave], persIds: [] }, 1);
+    const saved = await gazeAt(table, { creatureIds: [brave], persIds: [] }, 0);
     expect(saved.forGm.saves!.rows[0]).toMatchObject({ isSaved: true, condition: null, gm: { canUndo: false } });
     expect(await readCreatureConditions(brave)).toEqual([]);
   });

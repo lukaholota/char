@@ -59,7 +59,7 @@ describe("стіни сцени", () => {
     expect(await see(table.sessionId, table.player.id)).toEqual([{ ...room, id: roomId }, { ...door, id: doorId }, { ...locked, id: lockedId }, { ...buildWall(secret.points), id: secretId }, { ...window, id: windowId }]);
 
     expect((await changeSceneOpening(table.sessionId, table.gm.id, table.sceneId, secretId, { isOpen: true })).ok).toBe(true);
-    expect((await see(table.sessionId, table.player.id)).map((wall) => wall.id)).toEqual([roomId, doorId, lockedId, windowId]);
+    expect((await see(table.sessionId, table.player.id)).find((wall) => wall.id === secretId)).toEqual({ ...buildWall(secret.points), isOpen: true, id: secretId });
   });
 
   it("гравець відчиняє лише звичайні двері й не міняє ні виду дверей, ні штор", async () => {

@@ -1,5 +1,6 @@
 import {PersFormData} from "@/lib/zod/schemas/persCreateSchema";
 import type {LevelUpDraft} from "@/lib/stores/levelUpDraft";
+import type {FormerOriginDraft, OriginKind} from "@/lib/stores/formerOriginDraft";
 import {useLayoutEffect, useSyncExternalStore} from "react";
 import {create} from "zustand";
 import {createJSONStorage, persist} from "zustand/middleware";
@@ -11,7 +12,7 @@ import {captureInAppDraftRestored} from "@/lib/monitoring/funnel-analytics";
 export type DraftRuleset = "RULES_2014" | "RULES_2024";
 
 type FixedDraftScope = "CREATOR_2014" | "CREATOR_2024" | "PRESET_2014" | "LEVEL_UP" | "SHEET_FEAT";
-type DraftScope = FixedDraftScope | `PRESET_2014:${string}` | `LEVEL_UP:${number}`;
+type DraftScope = FixedDraftScope | `PRESET_2014:${string}` | `LEVEL_UP:${number}` | `ORIGIN_CHANGE:${OriginKind}:${number}`;
 
 const DRAFT_STORAGE_KEY_BY_SCOPE: Record<FixedDraftScope, string> = {
   CREATOR_2014: "dnd-pers-form",
@@ -53,6 +54,7 @@ const createEmptyDraft = () => ({
   prevRaceId: null as number | null,
   totalSteps: 7,
   levelUpDraft: null as LevelUpDraft | null,
+  formerOriginDraft: null as FormerOriginDraft | null,
 });
 
 interface FormStore {
@@ -63,6 +65,7 @@ interface FormStore {
   isHydrated: boolean
   resetNonce: number
   levelUpDraft: LevelUpDraft | null
+  formerOriginDraft: FormerOriginDraft | null
 
   updateFormData: (data: Partial<PersFormData>) => void
   setCurrentStep: (step: number) => void
@@ -73,6 +76,7 @@ interface FormStore {
   setPrevRaceId: (id: number) => void;
   setHydrated: (hydrated: boolean) => void;
   setLevelUpDraft: (draft: LevelUpDraft | null) => void;
+  updateFormerOriginDraft: (changes: FormerOriginDraft) => void;
 }
 
 export const usePersFormStore = create<FormStore>()(
@@ -129,6 +133,7 @@ export const usePersFormStore = create<FormStore>()(
       setPrevRaceId: (id: number) => set({ prevRaceId: id }),
       setHydrated: (hydrated: boolean) => set({ isHydrated: hydrated }),
       setLevelUpDraft: (draft) => set({ levelUpDraft: draft }),
+      updateFormerOriginDraft: (changes) => set((state) => ({ formerOriginDraft: { ...state.formerOriginDraft, ...changes } })),
     }),
     {
       name: DRAFT_STORAGE_KEY_BY_SCOPE.CREATOR_2014,
@@ -138,6 +143,7 @@ export const usePersFormStore = create<FormStore>()(
         currentStep: state.currentStep,
         totalSteps: state.totalSteps,
         ...(state.levelUpDraft ? { levelUpDraft: state.levelUpDraft } : {}),
+        ...(state.formerOriginDraft ? { formerOriginDraft: state.formerOriginDraft } : {}),
       }),
       // Креатор 2014, креатор 2024 і левелап мають свої ключі, тож при перемиканні
       // чернетка попереднього не має протікати в стан, коли під новим ключем
@@ -171,6 +177,7 @@ function migrateDraft(persistedDraft: Partial<FormStore>, storedVersion: number)
 function findPersDraftStorageKey(scope: DraftScope): string {
   if (scope.startsWith("PRESET_2014:")) return `dnd-preset-2014-${scope.slice("PRESET_2014:".length)}-pers-form`;
   if (scope.startsWith("LEVEL_UP:")) return `dnd-pers-levelup-${scope.slice("LEVEL_UP:".length)}`;
+  if (scope.startsWith("ORIGIN_CHANGE:")) return `dnd-pers-origin-change-${scope.slice("ORIGIN_CHANGE:".length).replace(":", "-")}`;
   return DRAFT_STORAGE_KEY_BY_SCOPE[scope as FixedDraftScope];
 }
 
@@ -194,6 +201,10 @@ export function usePresetDraftStorage(buildId: string): boolean {
 
 export function useLevelUpDraftStorage(persId: number | null): boolean {
   return useDraftStorage(persId === null ? "LEVEL_UP" : `LEVEL_UP:${persId}`);
+}
+
+export function useOriginChangeDraftStorage(kind: OriginKind, persId: number): boolean {
+  return useDraftStorage(`ORIGIN_CHANGE:${kind}:${persId}`);
 }
 
 function useDraftStorage(scope: DraftScope): boolean {

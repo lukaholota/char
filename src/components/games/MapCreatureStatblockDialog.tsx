@@ -48,7 +48,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
           {cutout && creature ? <CreatureImageSection key={creature.id} sessionId={sessionId} creature={creature} cutout={cutout} /> : null}
           {borderColor ? <TokenBorderColorPicker control={borderColor} /> : null}
           {hitPoints ? <MapCreatureHitPoints control={hitPoints} /> : null}
-          {controls.resources && creature ? <MapCreatureResources key={creature.id} control={controls.resources} /> : null}
+          {controls.resources && creature ? <MapCreatureResources key={`resources-${creature.id}`} control={controls.resources} /> : null}
           {conditions ? <TokenConditionToggles control={conditions} /> : null}
           {controller ? <ControllerPicker control={controller} /> : null}
           {size ? <TokenSizePicker size={size} /> : null}
@@ -80,7 +80,7 @@ export function CreatureSheet({ creature, controls }: { creature: MapCreatureVie
       {controls.hitPoints ? <MapCreatureHitPoints control={controls.hitPoints} /> : null}
       {controls.controller ? <ControllerPicker control={controls.controller} /> : null}
       <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
-      {controls.resources ? <MapCreatureResources key={creature.id} control={controls.resources} /> : null}
+      {controls.resources ? <MapCreatureResources key={`resources-${creature.id}`} control={controls.resources} /> : null}
       {controls.conditions ? <TokenConditionToggles control={controls.conditions} /> : null}
     </>
   );

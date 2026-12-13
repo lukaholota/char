@@ -10,8 +10,8 @@ export type MapHint = { keys: string; action: string };
 export type MapHintState = { isGm: boolean; isArchived: boolean; tool: MapTool | null; isGroup: boolean; token: SelectedToken | null; tab: TokenPanelTab; isSide: boolean };
 type MapHintsProps = MapHintState & { isFullscreen?: boolean };
 
-const UNDO_TOOLS: MapTool[] = ["walls", "light", "objects", "draw", "text", "fog"];
-const TOOL_DRAGS: Partial<Record<MapTool, string>> = { ruler: "виміряти відстань", draw: "малювати", text: "пересунути текст", fog: "малювати туман", objects: "рамка для кількох" };
+const UNDO_TOOLS: MapTool[] = ["terrain", "walls", "light", "objects", "draw", "text", "fog"];
+const TOOL_DRAGS: Partial<Record<MapTool, string>> = { ruler: "виміряти відстань", draw: "малювати", terrain: "малювати", text: "пересунути текст", fog: "малювати туман", objects: "рамка для кількох" };
 
 /// Підказки живуть у шапці кімнати: на компʼютері там порожньо, а мапа міняє їх під те, що зараз вибрано.
 export function MapHints({ isFullscreen, ...state }: MapHintsProps) {
@@ -56,7 +56,7 @@ function listToolHints(tool: MapTool, undo: MapHint, copy: MapHint, scatter: Map
     ...(tool === "objects" || tool === "light" ? [copy] : []),
     ...(tool === "objects" ? [scatter] : []),
     { keys: "Esc", action: "закрити інструмент" },
-    ...(tool === "walls" || tool === "area" ? [] : [{ keys: "Клік по токену", action: "вибрати його" }]),
+    ...(tool === "walls" || tool === "terrain" || tool === "area" ? [] : [{ keys: "Клік по токену", action: "вибрати його" }]),
   ];
 }
 

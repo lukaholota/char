@@ -96,7 +96,7 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
       />
       <SwitchRow label="Майстер перевіряє шкоду гравців перед тим, як зняти хіти" isChecked={rules.isDamageConfirmedByGm} onChange={(isDamageConfirmedByGm) => setRules({ ...rules, isDamageConfirmedByGm })} />
       <SwitchRow label="Прибирати повалених ворогів з черги бою" isChecked={Boolean(rules.isDefeatedAutoRemoved)} onChange={(isDefeatedAutoRemoved) => setRules({ ...rules, isDefeatedAutoRemoved })} />
-      <SwitchRow label="Від’ємні ХП, без ряткидків від смерті" isChecked={rules.deathHpThreshold != null} onChange={(enabled) => setRules({ ...rules, deathHpThreshold: enabled ? DEFAULT_DEATH_HP_THRESHOLD : null })} />
+      <SwitchRow label="Від’ємні ХП у героїв та істот, без ряткидків від смерті" isChecked={rules.deathHpThreshold != null} onChange={(enabled) => setRules({ ...rules, deathHpThreshold: enabled ? DEFAULT_DEATH_HP_THRESHOLD : null })} />
       {rules.deathHpThreshold != null ? <TextField name="death-hp-threshold" label="Поріг смерті в ХП" value={thresholdText} onChange={setThresholdText} maxLength={5} placeholder="-30" /> : null}
       <SwitchRow label="Критичне влучання подвоює суму шкоди, а не кубики" isChecked={rules.isCriticalTotalDoubled} onChange={(isCriticalTotalDoubled) => setRules({ ...rules, isCriticalTotalDoubled })} />
       <SwitchRow label="Показувати вікно кидка атаки" isChecked={rules.isAttackTrayShown} onChange={(isAttackTrayShown) => setRules({ ...rules, isAttackTrayShown })} />

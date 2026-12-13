@@ -129,7 +129,7 @@ export async function removeDefeatedCombatants(tx: Transaction, sessionId: numbe
   const state = await lockCombatState(tx, sessionId);
   if (state.round === null) return;
   const defeated = await tx.gameCombatant.findMany({
-    where: { gameSessionId: sessionId, gameMapCreature: { hpCurrent: 0, isAlly: false, controllerMemberId: null } },
+    where: { gameSessionId: sessionId, gameMapCreature: { hpCurrent: { lte: 0 }, isAlly: false, controllerMemberId: null } },
     select: { id: true },
   });
   if (defeated.length) await removeQueuedCombatants(tx, sessionId, { ...state, round: state.round }, defeated.map((row) => row.id));
@@ -223,7 +223,7 @@ async function rollNewCombatants(sessionId: number, known: CombatPresence, pick:
   ]);
   const newPersIds = members.flatMap((member) => (member.persId === null || known.persIds.has(member.persId) || !isPickedForCombat(pick, "persIds", member.persId) ? [] : [member.persId]));
   const removeDefeated = parseCampaignHouseRules(session?.houseRules).isDefeatedAutoRemoved;
-  const eligibleCreatures = removeDefeated ? creatures.filter((row) => row.isAlly || row.controllerMemberId !== null || row.hpCurrent !== 0) : creatures;
+  const eligibleCreatures = removeDefeated ? creatures.filter((row) => row.isAlly || row.controllerMemberId !== null || row.hpCurrent === null || row.hpCurrent > 0) : creatures;
   const pickedCreatures = eligibleCreatures.filter((creature) => !known.creatureIds.has(creature.id) && isPickedForCombat(pick, "creatureIds", creature.id));
   const [heroes, findCreature] = await Promise.all([listHeroesAwaitingRoll(newPersIds), loadRoomCreatures(pickedCreatures)]);
   const monsters = pickedCreatures

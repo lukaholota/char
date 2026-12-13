@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, ImagePlus, Library, Trash2, X } from "lucide-react";
+import { Copy, Grid2x2, ImagePlus, Library, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { LIGHT_LIMITS } from "@/rules/game-lighting";
 import { GAME_SCENE_LIMITS, findAutoSceneName, type GameSceneListItem } from "@/rules/game-scenes";
 import { countWallSegments, WALL_LIMITS } from "@/rules/game-walls";
 import { parseUvttScene, UVTT_FILE_EXTENSIONS, UVTT_FILE_PATTERN, type SceneLayout, type UvttFailure } from "@/rules/uvtt-import";
+import { BLANK_MAP_CELLS, buildBlankMapLayout, drawBlankMap, INITIAL_BLANK_MAP, parseBlankMapSize, type BlankMapDraft } from "./blank-map";
 import { CampaignScenePicker } from "./CampaignScenePicker";
 import { MapLibraryPicker, MapQuickPicks, useMapLibrary, type LibraryState } from "./MapLibraryPicker";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
@@ -27,13 +28,13 @@ import { useBusyAction } from "./use-busy-action";
 import { useFileDrop } from "./use-file-drop";
 
 type UploadChoice = { kind: "upload"; source: Blob; file: Blob; isDetailed: boolean; label: string; previewUrl: string; layout: SceneLayout | null };
-type MapChoice = UploadChoice | { kind: "library"; map: LibraryMap };
+type MapChoice = UploadChoice | { kind: "library"; map: LibraryMap } | { kind: "blank"; draft: BlankMapDraft };
 
 const UVTT_ERRORS: Record<UvttFailure | "edit_scene", string> = {
   bad_file: "Файл не схожий на експорт Universal VTT",
   no_image: "У файлі немає картинки мапи",
-  too_many_walls: `Забагато стін: понад ${WALL_LIMITS.segmentsPerScene} відрізків навіть після спрощення`,
-  too_many_lights: `Забагато світла: понад ${LIGHT_LIMITS.perScene} джерел`,
+  too_many_walls: `У файлі понад ${WALL_LIMITS.segmentsPerScene} відрізків стін — більше сцена не вміщує. Спростіть стіни в редакторі мапи й експортуйте файл ще раз`,
+  too_many_lights: `У файлі понад ${LIGHT_LIMITS.perScene} джерел світла — більше сцена не вміщує. Приберіть зайві в редакторі мапи й експортуйте файл ще раз`,
   edit_scene: "Мапу зі стінами відкрийте як нову сцену",
 };
 
@@ -56,8 +57,10 @@ type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; fold
 function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProps) {
   const router = useModeRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(scene?.name ?? "");
   const [folder, setFolder] = useState(scene?.folder ?? "");
+  const [isNameMissing, setIsNameMissing] = useState(false);
   const [autoName, setAutoName] = useState<string | null>(null);
   const [choice, setChoice] = useState<MapChoice | null>(null);
   useRevokedPreview(choice);
@@ -111,9 +114,16 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
   };
 
   const save = async () => {
+    if (!name.trim()) {
+      setIsNameMissing(true);
+      nameInputRef.current?.focus();
+      return;
+    }
     if (scene?.hasMap && choice && !(await askToConfirm({ title: "Замінити мапу?", description: "Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.", confirmLabel: "Замінити" }))) return;
     void run(async () => {
-      const result = await saveScene(sessionId, buildSceneForm({ scene, name, folder, choice }));
+      const form = await buildSceneForm({ scene, name, folder, choice });
+      if (!form) return { ok: false as const, error: "Не вдалося намалювати порожню мапу" };
+      const result = await saveScene(sessionId, form);
       if (!result.ok) return result;
       if (!scene) captureGameEvent("game_scene_created", { source: choice?.kind ?? "none" });
       if (!scene && choice?.kind === "upload" && choice.layout) captureGameEvent("game_uvtt_imported", countLayout(choice.layout));
@@ -139,6 +149,8 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
       return result;
     });
 
+  const showsNameError = isNameMissing && !name.trim();
+  const isBlankSizeWrong = choice?.kind === "blank" && !parseBlankMapSize(choice.draft);
   const chosenSlug = choice?.kind === "library" ? choice.map.slug : null;
   if (isPickingFromLibrary) {
     return <MapLibraryPicker library={library} chosenSlug={chosenSlug} onBack={() => setIsPickingFromLibrary(false)} onPick={pickLibraryMap} />;
@@ -150,7 +162,8 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
     <form onSubmit={(event) => { event.preventDefault(); save(); }} className="space-y-4">
       <div className="space-y-2">
         <label htmlFor="game-scene-name" className="text-sm font-semibold text-slate-200">Назва сцени</label>
-        <Input id="game-scene-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={GAME_SCENE_LIMITS.name} placeholder="Наприклад, Лісова дорога" className="h-12 text-base" />
+        <Input id="game-scene-name" ref={nameInputRef} value={name} onChange={(event) => setName(event.target.value)} maxLength={GAME_SCENE_LIMITS.name} placeholder="Наприклад, Лісова дорога" aria-invalid={showsNameError} aria-describedby={showsNameError ? "game-scene-name-error" : undefined} className={cn("h-12 text-base", showsNameError && "border-rose-400/70")} />
+        {showsNameError ? <p id="game-scene-name-error" role="alert" className="text-sm text-rose-200">Вкажіть назву сцени.</p> : null}
       </div>
       <div className="space-y-2">
         <label htmlFor="game-scene-folder" className="text-sm font-semibold text-slate-200">Папка</label>
@@ -170,23 +183,31 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
             Усі мапи
           </Button>
           {scene ? null : (
-            <Button type="button" variant="outline" onClick={() => setIsPickingFromCampaign(true)} className="col-span-2 h-12 gap-2 text-base">
-              <Copy className="h-4 w-4" aria-hidden />
-              Сцена з іншої кампанії
-            </Button>
+            <>
+              <Button type="button" variant="outline" onClick={() => setChoice({ kind: "blank", draft: INITIAL_BLANK_MAP })} className="h-12 gap-2 text-base">
+                <Grid2x2 className="h-4 w-4" aria-hidden />
+                Порожня мапа
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setIsPickingFromCampaign(true)} className="h-12 gap-2 text-base">
+                <Copy className="h-4 w-4" aria-hidden />
+                З кампанії
+              </Button>
+            </>
           )}
         </div>
         <input ref={fileInputRef} type="file" accept={scene ? ACCEPTED_IMAGE_MIME_TYPES : `${ACCEPTED_IMAGE_MIME_TYPES},${UVTT_FILE_EXTENSIONS}`} className="hidden" aria-label="Картинка мапи" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseFile(file); }} />
-        {choice ? (
+        {choice?.kind === "blank" ? (
+          <BlankMapFields draft={choice.draft} isWrong={isBlankSizeWrong} onChange={(draft) => setChoice({ kind: "blank", draft })} onClear={() => setChoice(null)} />
+        ) : choice ? (
           <ChosenMap choice={choice} onClear={() => setChoice(null)} />
         ) : (
-          <p className="text-sm text-slate-300">{scene ? (scene.hasMap ? "Лишиться поточна мапа." : "У сцени ще немає мапи.") : "Мапу можна додати й пізніше."}</p>
+          <p className="text-sm text-slate-300">{scene ? (scene.hasMap ? "Лишиться поточна мапа." : "У сцени ще немає мапи.") : "Файл Universal VTT (.uvtt, .dd2vtt) додасть мапу одразу зі стінами, дверима й світлом. Мапу можна додати й пізніше."}</p>
         )}
         {choice?.kind === "upload" ? <DetailToggle isOn={choice.isDetailed} disabled={isShrinking} onChange={(detailed) => void changeDetail(choice, detailed)} /> : null}
         {scene?.hasMap && choice ? <p className="text-sm text-amber-200">Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.</p> : null}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Button type="submit" disabled={isBusy || isShrinking || !name.trim()} className="h-12 text-base">{isBusy ? "Зберігаємо…" : scene ? "Зберегти" : "Створити"}</Button>
+        <Button type="submit" disabled={isBusy || isShrinking || isBlankSizeWrong} className="h-12 text-base">{isBusy ? "Зберігаємо…" : isShrinking ? "Стискаю мапу…" : scene ? "Зберегти" : "Створити"}</Button>
         {scene?.isActive ? <p className="self-center text-sm text-slate-300">Гравці бачать цю сцену — щоб видалити, спершу покажіть їм іншу.</p> : null}
         {scene && !scene.isActive ? (
           <Button type="button" variant="ghost" onClick={remove} disabled={isBusy} className="h-12 gap-2 text-base text-rose-200">
@@ -199,7 +220,29 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
   );
 }
 
-function ChosenMap({ choice, onClear }: { choice: MapChoice; onClear: () => void }) {
+function BlankMapFields({ draft, isWrong, onChange, onClear }: { draft: BlankMapDraft; isWrong: boolean; onChange: (draft: BlankMapDraft) => void; onClear: () => void }) {
+  const { min, max } = BLANK_MAP_CELLS;
+  return (
+    <div className="space-y-2 rounded-lg border border-arcane-300/40 bg-arcane-500/10 p-3">
+      <div className="flex items-end gap-3">
+        {([["columns", "Стовпців"], ["rows", "Рядів"]] as const).map(([side, label]) => (
+          <label key={side} className="grid min-w-0 flex-1 gap-1 text-sm text-slate-200">
+            {label}
+            <Input type="number" inputMode="numeric" min={min} max={max} value={draft[side]} onChange={(event) => onChange({ ...draft, [side]: event.target.value })} aria-describedby="blank-map-hint" className="h-11 text-base" />
+          </label>
+        ))}
+        <Button type="button" variant="ghost" onClick={onClear} aria-label="Прибрати порожню мапу" title="Прибрати порожню мапу" className="h-11 w-11 shrink-0 p-0 text-slate-300">
+          <X className="h-4 w-4" aria-hidden />
+        </Button>
+      </div>
+      <p id="blank-map-hint" role={isWrong ? "alert" : undefined} className={cn("text-sm", isWrong ? "text-rose-200" : "text-slate-300")}>
+        {isWrong ? `Вкажіть від ${min} до ${max} клітинок на кожен бік.` : "Підлогу, кімнати й стіни малюйте на самій мапі інструментом «Місцевість»."}
+      </p>
+    </div>
+  );
+}
+
+function ChosenMap({ choice, onClear }: { choice: Exclude<MapChoice, { kind: "blank" }>; onClear: () => void }) {
   const isLibrary = choice.kind === "library";
   const src = isLibrary ? buildMediaImageUrl(choice.map.key, "thumbnail") : choice.previewUrl;
   return (
@@ -235,7 +278,7 @@ function useRevokedPreview(choice: MapChoice | null) {
   useEffect(() => (previewUrl ? () => URL.revokeObjectURL(previewUrl) : undefined), [previewUrl]);
 }
 
-function buildSceneForm({ scene, name, folder, choice }: { scene: GameSceneListItem | null; name: string; folder: string; choice: MapChoice | null }): FormData {
+async function buildSceneForm({ scene, name, folder, choice }: { scene: GameSceneListItem | null; name: string; folder: string; choice: MapChoice | null }): Promise<FormData | null> {
   const formData = new FormData();
   if (scene) formData.append("sceneId", String(scene.id));
   formData.append("name", name);
@@ -244,6 +287,14 @@ function buildSceneForm({ scene, name, folder, choice }: { scene: GameSceneListI
   if (choice?.kind === "upload") formData.append("file", choice.file, "map.webp");
   if (choice?.kind === "upload" && choice.isDetailed) formData.append("detailed", "1");
   if (choice?.kind === "upload" && choice.layout) formData.append("layout", JSON.stringify(choice.layout));
+  if (choice?.kind === "blank") {
+    const size = parseBlankMapSize(choice.draft);
+    const image = size && (await drawBlankMap(size));
+    if (!image) return null;
+    formData.append("file", image, "map.png");
+    formData.append("detailed", "1");
+    formData.append("layout", JSON.stringify(buildBlankMapLayout(size)));
+  }
   return formData;
 }
 

@@ -67,7 +67,7 @@ export async function replaceGameSceneMap(sessionId: number, userId: number, sce
     const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: { mapImageKey: true } });
     if (!scene) return fail("bad_scene");
     if (locked.isInCombat && locked.activeSceneId === sceneId) return fail("scene_in_combat");
-    await tx.gameScene.update({ where: { id: sceneId }, data: { ...buildSceneMapData(resolvedMap.value), lighting: "off" } });
+    await tx.gameScene.update({ where: { id: sceneId }, data: { ...buildSceneMapData(resolvedMap.value), lighting: "off", terrain: Prisma.DbNull, terrainRevision: { increment: 1 } } });
     await tx.gameSceneArea.deleteMany({ where: { sceneId } });
     await tx.gameSceneObject.deleteMany({ where: { sceneId } });
     await tx.gameSceneWall.deleteMany({ where: { sceneId } });

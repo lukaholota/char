@@ -47,7 +47,7 @@ export async function refreshRolledCreatures(sessionId: number, creatureIds: rea
 export async function changeCreatureHitPoints(keys: string[], before: number | null, after: number): Promise<void> {
   const changed = await prisma.$queryRaw<{ game_session_id: number }[]>`
     UPDATE game_map_creature SET hp_max = ${after}::int,
-      hp_current = CASE WHEN hp_current = 0 THEN 0 ELSE GREATEST(1, ${after}::int - COALESCE(hp_max - hp_current, 0)) END
+      hp_current = CASE WHEN hp_current <= 0 THEN hp_current ELSE GREATEST(1, ${after}::int - COALESCE(hp_max - hp_current, 0)) END
     WHERE creature_key = ANY(${keys}::text[]) AND (${before}::int IS NULL OR hp_max = ${before}::int)
     RETURNING game_session_id`;
   await Promise.all([...new Set(changed.map((row) => row.game_session_id))].map((sessionId) => signalGameSession(sessionId, "session")));

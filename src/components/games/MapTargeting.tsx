@@ -20,23 +20,23 @@ import { cn } from "@/lib/utils";
 import { countTargetPicks, groupTargetPicks, type RollTargetRef } from "@/rules/map-target-picks";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ToolPanel } from "./MapToolbar";
-import { findBoardTokenSize, MapTokenSlot, type PlacedToken, type TokenLayout } from "./MapTokenSlot";
+import { MapTokenSlot, type PlacedToken } from "./MapTokenSlot";
 
 const findTokenTarget = (token: PlacedToken): RollTargetRef | null => (token.creatureId !== undefined ? { creatureId: token.creatureId } : token.persId !== undefined ? { persId: token.persId } : null);
 const isBlessing = (targeting: MapTargeting): targeting is BlessTargeting => "blessing" in targeting;
 const isFriendly = (targeting: MapTargeting) => isBlessing(targeting) || targeting.isHeal;
 
-/// Поверх токенів — прозорі кнопки цілей не менші за палець; лічильник показує, скільки зарядів уже летить у ціль.
-export function MapTargetPicks({ tokens, layout, targeting }: { tokens: PlacedToken[]; layout: TokenLayout; targeting: MapTargeting }) {
+/// Поверх токенів — прозорі кнопки цілей не менші за палець; лічильник показує, скільки зарядів уже летить у ціль. Менші токени лежать вище, щоб збільшений сусід не закривав їх.
+export function MapTargetPicks({ tokens, targeting }: { tokens: PlacedToken[]; targeting: MapTargeting }) {
   const isBless = isBlessing(targeting);
   const isFriendlyPick = isFriendly(targeting);
   return (
     <div className="pointer-events-none absolute inset-0 z-40">
-      {tokens.map((token) => {
+      {tokens.toSorted((left, right) => right.screenPx - left.screenPx).map((token) => {
         const target = findTokenTarget(token);
         if (!target || (!isBless && targeting.isHeal && !("persId" in target))) return null;
         const count = countTargetPicks(targeting.picks, target);
-        const size = `max(${findBoardTokenSize(layout, token.cells, 1)}, 44px)`;
+        const size = `max(${token.size}, 44px)`;
         return (
           <MapTokenSlot key={token.key} position={token.position} size={size}>
             <button

@@ -28,6 +28,8 @@ const damageOutcome: DiceRollOutcome = { actionKey: "damage", label: "Шкода
 const verdict = (isHit: boolean | null) => ({ target: { name: "Гоблін", kind: "attack", isHit } }) as unknown as GameRollEventView;
 
 describe("шкода після атаки", () => {
+  afterEach(cleanup);
+
   it("на натуральній 20 подвоює кубики шкоди, але не бонус і не штрафні кубики", () => {
     const critical = buildCriticalDamageAction(damageAction);
     expect(critical).toMatchObject({ label: "Шкода", count: 2, sides: 8, bonus: 3 });
@@ -66,6 +68,16 @@ describe("шкода після атаки", () => {
     fireEvent.click(screen.getByRole("button", { name: /Шкода.*критична/ }));
     expect(onRoll).toHaveBeenCalledWith(expect.objectContaining({ count: 2, critical: "DICE" }), "NORMAL");
   });
+
+  it("÷2, обране на екрані атаки, йде в шкоду з першого тапу, а атаки не чіпає", () => {
+    const onRoll = vi.fn();
+    render(<DiceRollPanel context={sword} activeActionKey={attackAction.key} isReady isRolling={false} outcome={null} isSecret={false} onRoll={onRoll} />);
+    fireEvent.click(screen.getByRole("button", { name: "÷2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Кинути" }));
+    expect(onRoll.mock.lastCall?.[0]).not.toHaveProperty("damageMultiplier");
+    fireEvent.click(screen.getByRole("button", { name: /^Шкода/ }));
+    expect(onRoll.mock.lastCall?.[0]).toMatchObject({ key: damageAction.key, damageMultiplier: 0.5 });
+  });
 });
 
 function rollPublished(action: DiceRollAction, values: number[]) {
@@ -99,6 +111,18 @@ describe("лоток у кімнаті", () => {
     settleRollVerdict("hit", verdict(true));
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(rollDamage).toHaveBeenCalledWith(damageAction);
+  });
+
+  it("÷2 з екрана атаки доходить і до шкоди, яка летить сама, а бонус атаки — ні", async () => {
+    const onRoll = vi.fn();
+    const panel = (outcome: DiceRollOutcome | null) => <DiceRollPanel context={sword} activeActionKey={attackAction.key} isReady isRolling={false} outcome={outcome} isSecret={false} onRoll={onRoll} />;
+    const { rerender } = render(panel(null));
+    fireEvent.click(screen.getByRole("button", { name: "÷2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Модифікатори кидка/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Збільшити бонус" }));
+    rerender(panel(attackOutcome(14)));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(onRoll).toHaveBeenCalledWith(expect.objectContaining({ key: damageAction.key, bonus: damageAction.bonus, damageMultiplier: 0.5 }), "NORMAL");
   });
 
   it("промах, мовчання кімнати чи вимкнений перемикач шкоди не кидають", async () => {

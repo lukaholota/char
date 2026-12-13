@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 
-import { updateMapViewportPaint } from "./map-viewport-paint";
+import { MAP_VIEW_CHANGE_EVENT, updateMapViewportPaint } from "./map-viewport-paint";
+import { dropFollowingClick } from "./use-token-drag";
 
 export type MapPoint = { clientX: number; clientY: number; isTouch?: boolean };
 type Point = MapPoint;
@@ -89,6 +90,7 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
     updateMapViewportPaint(board, viewport, view.current.zoom, view.current);
     board.style.transform = fitted ? "" : `translate(${view.current.x}px, ${view.current.y}px) scale(${zoomValue})`;
     board.style.setProperty("--map-zoom", String(view.current.zoom));
+    board.dispatchEvent(new Event(MAP_VIEW_CHANGE_EVENT));
   };
 
   useLayoutEffect(() => {
@@ -239,8 +241,11 @@ export function useMapViewport({ boardRef, isTurned, maxZoom, gesture, boxGestur
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
       if (!pointers.current.delete(event.pointerId)) return;
       const point = { clientX: event.clientX, clientY: event.clientY };
-      if (mode.current === "tool" && !isToolMoved.current && latest.current.onToolTap?.(point)) toolGesture.current?.cancel();
-      else if (mode.current === "tool") toolGesture.current?.end(point);
+      if (mode.current === "tool" && !isToolMoved.current && latest.current.onToolTap?.(point)) {
+        dropFollowingClick(event);
+        toolGesture.current?.cancel();
+      } else if (mode.current === "tool") toolGesture.current?.end(point);
+      if (mode.current === "tap") dropFollowingClick(event);
       if (mode.current === "tap" && !handleDoubleTap(point)) latest.current.onTap(point);
       if (mode.current === "pinch" && pointers.current.size === 1) {
         const [rest] = [...pointers.current.values()];

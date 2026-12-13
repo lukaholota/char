@@ -5,14 +5,14 @@ import { HitPointsEditor, type HitPointsEdit } from "@/components/ui/HitPointsEd
 import { cn } from "@/lib/utils";
 import { findHitPointBarTone, findHitPointChangesFromEdit, type CreatureHitPoints, type HitPointBarTone, type HitPointChange } from "@/rules/creature-hit-points";
 
-export type HitPointsControl = { value: CreatureHitPoints | null; onChange: (change: HitPointChange) => void };
+export type HitPointsControl = { value: CreatureHitPoints | null; allowNegative: boolean; onChange: (change: HitPointChange) => void };
 
 const BAR_TONE_CLASSES: Record<HitPointBarTone, string> = { healthy: "bg-emerald-500", hurt: "bg-amber-400", critical: "bg-rose-500" };
 
 export function HitPointBar({ hitPoints, width }: { hitPoints: CreatureHitPoints; width?: number }) {
   return (
     <div aria-hidden className="h-1 overflow-hidden rounded-full bg-slate-800 ring-1 ring-slate-950/80" style={{ width }}>
-      <div className={cn("h-full", BAR_TONE_CLASSES[findHitPointBarTone(hitPoints)])} style={{ width: `${(hitPoints.current / hitPoints.max) * 100}%` }} />
+      <div className={cn("h-full", BAR_TONE_CLASSES[findHitPointBarTone(hitPoints)])} style={{ width: `${Math.max(0, hitPoints.current / hitPoints.max) * 100}%` }} />
     </div>
   );
 }
@@ -39,7 +39,7 @@ export function MapCreatureHitPoints({ control }: { control: HitPointsControl })
         {value ? null : <span className="text-sm text-slate-400">не задано — впишіть максимум</span>}
       </div>
       {value ? <HitPointBar hitPoints={value} /> : null}
-      <HitPointsEditor current={value?.current ?? null} max={value?.max ?? null} temp={value ? value.temp ?? 0 : undefined} onApply={apply} />
+      <HitPointsEditor allowNegative={control.allowNegative} current={value?.current ?? null} max={value?.max ?? null} temp={value ? value.temp ?? 0 : undefined} onApply={apply} />
     </section>
   );
 }

@@ -17,7 +17,7 @@ import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { buildCriticalDamageAction, findDamageAction, isAttackWithDamage, useAutoDamageAfterAttack, useCloseTrayAfterRoll } from "./useAutoDamage";
 import { chooseRollPreference, readCriticalDamage, useCampaignRollPreferences, useRollPreferences } from "./useRollPreferences";
-import { applyRollModifiers, describeRollModifiers, NO_ROLL_MODIFIERS, RollModifiersPanel, RollModifiersToggle, type RollModifiers } from "./RollModifiers";
+import { applyRollModifiers, DamageMultiplierPicker, describeRollModifiers, NO_ROLL_MODIFIERS, RollModifiersPanel, RollModifiersToggle, type RollModifiers } from "./RollModifiers";
 
 type Props = {
   context: DiceRollContext;
@@ -59,7 +59,8 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
     if (action === criticalDamage) return rollDamage(buildCriticalDamageAction(modifiers.apply(action), readCriticalDamage()));
     onRoll(modifiers.apply(action), action.mode ?? "NORMAL");
   };
-  useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollDamage, preferences.isDamageAutoRolled);
+  const rollAutoDamage = (action: DiceRollAction) => rollDamage(applyRollModifiers(action, { ...NO_ROLL_MODIFIERS, damageMultiplier: modifiers.value.damageMultiplier }));
+  useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollAutoDamage, preferences.isDamageAutoRolled);
   useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, preferences.isTrayClosedAfterRoll, preferences.isDamageAutoRolled);
   return (
     <div className="space-y-3 px-4">
@@ -110,7 +111,8 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
             })}
             {isFlatAction(activeAction) ? null : <RollModifiersToggle isOpen={modifiers.isOpen} modifiers={modifiers.value} onToggle={modifiers.toggle} />}
           </div>
-          {modifiers.isOpen && !isFlatAction(activeAction) ? <RollModifiersPanel isDamage={findActionRollKind(context, activeAction) === "damage"} modifiers={modifiers.value} sign={modifiers.sign} onSign={modifiers.setSign} onChange={modifiers.change} /> : null}
+          {!isFlatAction(activeAction) && (findActionRollKind(context, activeAction) === "damage" || findDamageAction(context)) ? <DamageMultiplierPicker modifiers={modifiers.value} onChange={modifiers.change} /> : null}
+          {modifiers.isOpen && !isFlatAction(activeAction) ? <RollModifiersPanel modifiers={modifiers.value} sign={modifiers.sign} onSign={modifiers.setSign} onChange={modifiers.change} /> : null}
           {!context.targetSave && findActionRollKind(context, activeAction) === "damage" ? <AddedDamageDice disabled={!canRoll} onRoll={rollDamage} /> : null}
           {isAttackWithDamage(context) ? <AutoDamageSwitch /> : null}
         </>

@@ -8,16 +8,19 @@ import type { RaceSpellOffer2014 } from "@/server/db/race-spell-choices-2014";
 
 interface Props {
   formId: string;
+  knownSpellIds?: readonly number[];
   onNextDisabledChange?: (disabled: boolean) => void;
 }
 
+const NO_SPELLS: readonly number[] = [];
+
 /** O48 — замовляння, яке раса 2014 дає обрати: Високий ельф, Кобольд із Драконячим чаклунством, Астральний ельф. */
-export const CreationRaceSpellsForm = ({ formId, onNextDisabledChange }: Props) => {
+export const CreationRaceSpellsForm = ({ formId, knownSpellIds = NO_SPELLS, onNextDisabledChange }: Props) => {
   const { formData, updateFormData, nextStep } = usePersFormStore();
   const offer = useCreationRaceSpellOffer(formData.raceId, formData.subraceId ?? null, formData.raceChoiceSelections);
   const takenSpellIds = useMemo(
-    () => [...(formData.classSpells?.cantripIds ?? []), ...(formData.classSpells?.spellbookIds ?? []), ...(formData.classSpells?.preparedIds ?? []), ...(formData.classOptionSpellIds ?? []), ...(formData.initialPreparedSpellIds ?? [])],
-    [formData.classSpells, formData.classOptionSpellIds, formData.initialPreparedSpellIds],
+    () => [...knownSpellIds, ...(formData.classSpells?.cantripIds ?? []), ...(formData.classSpells?.spellbookIds ?? []), ...(formData.classSpells?.preparedIds ?? []), ...(formData.classOptionSpellIds ?? []), ...(formData.initialPreparedSpellIds ?? [])],
+    [knownSpellIds, formData.classSpells, formData.classOptionSpellIds, formData.initialPreparedSpellIds],
   );
   const [isPickComplete, setIsPickComplete] = useState(false);
   const isComplete = offer !== undefined && (offer === null || isPickComplete);

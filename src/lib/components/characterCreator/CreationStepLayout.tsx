@@ -6,7 +6,7 @@ import { Check, Circle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { NextStepHintProvider, type SetNextStepHint } from "@/lib/components/wizard/next-step-hint";
-import { CreationFooter } from "./CreationFooter";
+import { CreationFooter, type SubmitLabel } from "./CreationFooter";
 
 export type CreationLayoutStep = { id: string; name: string };
 
@@ -24,6 +24,7 @@ type Props = {
   isNextBlocked: boolean;
   nextStepHint: string | null;
   isSubmitting: boolean;
+  submitLabel?: SubmitLabel;
   onPrev: () => void;
   onSkip?: () => void;
   onNextBlocked?: (stepId: string | undefined, hint: string) => void;
@@ -31,7 +32,7 @@ type Props = {
   after?: ReactNode;
 };
 
-export function CreationStepLayout({ header, ruleLink, steps, currentStep, progress, isStepDone, canJumpTo, onJump, onHintChange, activeFormId, isNextBlocked, nextStepHint, isSubmitting, onPrev, onSkip, onNextBlocked, children, after }: Props) {
+export function CreationStepLayout({ header, ruleLink, steps, currentStep, progress, isStepDone, canJumpTo, onJump, onHintChange, activeFormId, isNextBlocked, nextStepHint, isSubmitting, submitLabel, onPrev, onSkip, onNextBlocked, children, after }: Props) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-4 pb-[calc(11rem+env(safe-area-inset-bottom))] sm:px-4 md:gap-6 md:px-0 md:py-6">
       {header}
@@ -124,6 +125,7 @@ export function CreationStepLayout({ header, ruleLink, steps, currentStep, progr
         isNextBlocked={isNextBlocked}
         nextStepHint={nextStepHint}
         isSubmitting={isSubmitting}
+        submitLabel={submitLabel}
         onPrev={onPrev}
         onSkip={onSkip}
         onNextBlocked={(hint) => onNextBlocked?.(steps[currentStep - 1]?.id, hint)}

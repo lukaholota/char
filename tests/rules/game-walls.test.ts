@@ -69,9 +69,10 @@ describe("buildSceneWallViews", () => {
     expect(buildSceneWallViews(rows, true)).toEqual(rows.slice(0, 6).flatMap(buildWallView));
   });
 
-  it("shows a player a closed secret door as a plain wall and drops an open one", () => {
+  it("shows a player a secret door as a plain wall, open or closed", () => {
     const view = buildSceneWallViews(rows, false);
-    expect(view.map((each) => [each.id, each.kind, each.lock])).toEqual([[1, "wall", "none"], [2, "door", "none"], [3, "door", "locked"], [4, "wall", "none"], [6, "window", "none"]]);
+    expect(view.map((each) => [each.id, each.kind, each.lock])).toEqual([[1, "wall", "none"], [2, "door", "none"], [3, "door", "locked"], [4, "wall", "none"], [5, "wall", "none"], [6, "window", "none"]]);
+    expect(view.filter((each) => each.isOpen).map((each) => each.id)).toEqual([5]);
   });
 });
 
@@ -91,6 +92,12 @@ describe("collectSightLines and collectMoveLines", () => {
 
   it("blocks movement with walls and every closed door or window", () => {
     expect(collectMoveLines(lines)).toEqual([lines[0].points, lines[2].points, lines[3].points, lines[4].points]);
+  });
+
+  it("lets everyone through an open secret door, which a player sees as an open wall", () => {
+    const passage = { ...buildWall([at(0, 0), at(1, 0)]), isOpen: true };
+    expect(collectSightLines([passage])).toEqual([]);
+    expect(collectMoveLines([passage])).toEqual([]);
   });
 });
 

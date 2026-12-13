@@ -4,6 +4,7 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { setMapCreatureBorderColorAction } from "@/lib/actions/game-creature-border-color";
 import { changeMapCreatureHitPointsAction, setCreatureNameModeAction, setMapCreatureCutoutAction, setMapCreatureSizeAction, transformMapCreatureAction } from "@/lib/actions/game-sessions";
 import { applyHitPointChange, findHitPointChangesTo, isCreatureDown, type CreatureHitPoints, type HitPointChange } from "@/rules/creature-hit-points";
+import { findCreatureHitPointFloor } from "@/rules/house-rules";
 import type { CreatureBorderColor, CreatureTokenSize, MapCreatureView, TokenNameMode } from "@/rules/game-map-creatures";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -58,18 +59,19 @@ export function useCreatureLooks(view: GameSessionView) {
     rememberUndo(view.viewedSceneId, nameModeKey, readOptimistic(nameModeKey, view.creatureNameMode), mode, sendNameMode);
     finish(await sendOptimistic(nameModeKey, mode, () => setCreatureNameModeAction(view.id, mode)));
   };
+  const hitPointFloor = findCreatureHitPointFloor(view.houseRules);
   /// Скасування й повтор шлють різницю між двома відомими значеннями: збережене на клієнті могло вже застаріти.
   const sendHitPointPath = async (creature: MapCreatureView, from: CreatureHitPoints, to: CreatureHitPoints) => {
     let shown = from;
     for (const change of findHitPointChangesTo(from, to)) {
-      shown = applyHitPointChange(shown, change) ?? shown;
+      shown = applyHitPointChange(shown, change, hitPointFloor) ?? shown;
       if (!(await sendOptimistic(findHitPointsKey(creature), shown, () => changeMapCreatureHitPointsAction(view.id, creature.id, change))).ok) return;
     }
     router.refresh();
   };
   const sendHitPointChange = async (creature: MapCreatureView, change: HitPointChange) => {
     const before = readOptimistic(findHitPointsKey(creature), creature.hitPoints);
-    const after = applyHitPointChange(before, change);
+    const after = applyHitPointChange(before, change, hitPointFloor);
     if (view.viewedSceneId !== null && before && after) pushUndoStep(view.viewedSceneId, { undo: () => sendHitPointPath(creature, after, before), redo: () => sendHitPointPath(creature, before, after) });
     finish(await sendOptimistic(findHitPointsKey(creature), after ?? creature.hitPoints, () => changeMapCreatureHitPointsAction(view.id, creature.id, change)));
   };

@@ -20,8 +20,11 @@ export type CreationSpellFeat = {
 interface Props {
   feats: readonly CreationSpellFeat[];
   formId: string;
+  knownSpellIds?: readonly number[];
   onNextDisabledChange?: (disabled: boolean) => void;
 }
+
+const NO_SPELLS: readonly number[] = [];
 
 const SOURCE_LABELS: Record<CreationFeatSpellSource, string> = {
   BACKGROUND_ORIGIN: "від передісторії",
@@ -29,7 +32,7 @@ const SOURCE_LABELS: Record<CreationFeatSpellSource, string> = {
 };
 
 /** KR31.5 — «Посвячений у магію» від передісторії чи Людини 2024 просить два замовляння й заклинання 1-го рівня. */
-export const CreationFeatSpellsForm = ({ feats, formId, onNextDisabledChange }: Props) => {
+export const CreationFeatSpellsForm = ({ feats, formId, knownSpellIds = NO_SPELLS, onNextDisabledChange }: Props) => {
   const { formData, updateFormData, nextStep } = usePersFormStore();
   const [completeSources, setCompleteSources] = useState<Partial<Record<CreationFeatSpellSource, boolean>>>({});
   const isComplete = feats.every((feat) => completeSources[feat.source]);
@@ -43,7 +46,7 @@ export const CreationFeatSpellsForm = ({ feats, formId, onNextDisabledChange }: 
   }, []);
 
   const selections = formData.featSpellSelections ?? {};
-  const classSpellIds = useMemo(() => [...collectClassSpellIds(formData.classSpells), ...(formData.initialPreparedSpellIds ?? [])], [formData.classSpells, formData.initialPreparedSpellIds]);
+  const classSpellIds = useMemo(() => [...knownSpellIds, ...collectClassSpellIds(formData.classSpells), ...(formData.initialPreparedSpellIds ?? [])], [knownSpellIds, formData.classSpells, formData.initialPreparedSpellIds]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

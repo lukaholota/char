@@ -62,3 +62,4 @@
 | O54 | [Аптекар (Apothecary, SCGtD) в обох редакціях](o54-apothecary/README.md) |
 | O55 | [Передісторії Драккенгайму (Dungeons of Drakkenheim)](o55-drakkenheim-backgrounds/README.md) |
 | O56 | [Підкласи Драккенгайму для звичайних класів](o56-drakkenheim-subclasses/README.md) |
+| O57 | [Редактор місцевості й покращення за відгуками гравців](o57-map-editor/README.md) |

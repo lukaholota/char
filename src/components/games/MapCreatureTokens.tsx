@@ -36,9 +36,9 @@ import { useTokenDrag, type TokenGhost } from "./use-token-drag";
 import { TokenName } from "./TokenName";
 import { TOKEN_SIZE_PX } from "./use-token-scale";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
-import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findBoardTokenSize, findGhostTokenSize, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
 import { useShareTokenDrag } from "./use-share-token-drag";
-import { GroupedTokenFrame, TokenTransformHandles, findTokenRotationStyle, scaleGhostSize, scaleTokenSize, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
+import { GroupedTokenFrame, TokenTransformHandles, findShownTokenSize, findTokenRotationStyle, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
 
 type Point = { clientX: number; clientY: number };
 
@@ -132,7 +132,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       controller: editable({ value: creature.controllerHeroId, heroes, onChange: (heroId: number | null) => void refreshAfter(setMapCreatureControllerAction(view.id, creature.id, heroId)) }),
       size: editable({ value: looks.findSize(creature), onChange: (size: CreatureTokenSize) => void looks.sendSize(creature.id, size) }),
       cutout: editable({ value: looks.findIsCutout(creature), onChange: (isCutout: boolean) => void looks.sendCutout(creature, isCutout) }),
-      hitPoints: commandable({ value: creature.hitPoints, onChange: (change: HitPointChange) => void looks.sendHitPointChange(creature, change) }),
+      hitPoints: commandable({ value: creature.hitPoints, allowNegative: view.houseRules.deathHpThreshold != null, onChange: (change: HitPointChange) => void looks.sendHitPointChange(creature, change) }),
       conditions: { value: conditions, onChange: commandable((change: TokenConditionChange) => void changeConditions({ kind: "creature", id: creature.id }, creature.conditions, change)) },
       target: myHeroName && moves.findPosition(creature) ? buildCreatureTargetControl(view.id, creature.id, targetId, myHeroName) : null,
       naming: editable({ value: creature.customName, isHidden: creature.isNameHidden, onSave: (name: string) => renameCreature(creature.id, name), onHiddenChange: (isHidden: boolean) => refreshAfter(setMapCreatureNameHiddenAction(view.id, creature.id, isHidden)) }),
@@ -179,9 +179,10 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
         settings: <CreatureTokenSettings creature={selectedCreature} sessionId={view.id} controls={selectedControls} />,
       }
     : null;
-  const placed: PlacedToken[] = shown.filter(isShownOnMap).map((creature) => ({ key: `creature-${creature.id}`, creatureId: creature.id, name: creature.label, position: moves.findPosition(creature)!, cells: findCells(creature) }));
+  const findShownSize = (creature: MapCreatureView) => findShownTokenSize(layout, findCells(creature), CREATURE_TOKEN_SIZE_SCALES[looks.findSize(creature)], looks.findTransform(creature));
+  const placed: PlacedToken[] = shown.filter(isShownOnMap).map((creature) => ({ key: `creature-${creature.id}`, creatureId: creature.id, name: creature.label, position: moves.findPosition(creature)!, cells: findCells(creature), ...findShownSize(creature) }));
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
-  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.id), from: draggedFrom, to: findSnappedDrop(dragged, ghost), at: findDropPosition(ghost), cells: findCells(dragged), ghostPx: scaleGhostSize(findGhostTokenSize(layout, findCells(dragged), CREATURE_TOKEN_SIZE_SCALES[looks.findSize(dragged)]), looks.findTransform(dragged)) } : null;
+  const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.id), from: draggedFrom, to: findSnappedDrop(dragged, ghost), at: findDropPosition(ghost), cells: findCells(dragged), ghostPx: findShownSize(dragged).screenPx } : null;
 
   useShareTokenDrag(view.id, drag, group);
   const renderToken = (creature: MapCreatureView, size: string | number, shownName: TokenNameMode | null, onBoard: TokenOnBoard | null, handles: ReactNode = null) => {
@@ -249,13 +250,13 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       const position = moves.findPosition(creature)!;
       const sizeScale = CREATURE_TOKEN_SIZE_SCALES[looks.findSize(creature)];
       const transform = looks.findTransform(creature);
-      const size = scaleTokenSize(findBoardTokenSize(layout, findCells(creature), sizeScale), transform);
+      const { size, screenPx } = findShownSize(creature);
       const isSelected = selected?.key === findKey(creature.id);
       const isGrouped = group.isGrouped(findKey(creature.id));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
         <MapTokenSlot key={creature.id} position={position} size={size} hasLight={layout.hasLight?.({ kind: "creature", creature })} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
-          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx: scaleGhostSize(findGhostTokenSize(layout, findCells(creature), sizeScale), transform), labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
+          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx, labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
         </MapTokenSlot>
       );
     }),

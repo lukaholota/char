@@ -18,6 +18,7 @@ export interface BackgroundAsiFormProps {
   background?: { name: BackgroundCategory; abilityOptions?: string[] | null } | null;
   draft: BackgroundAsiDraft | null;
   scoresBefore: AbilityScores;
+  isRemoval?: boolean;
   onChange: (draft: BackgroundAsiDraft) => void;
 }
 
@@ -35,7 +36,7 @@ const MODE_LABELS: Record<BackgroundAsiMode, string> = {
   "+1/+1/+1": "+1 до всіх трьох",
 };
 
-export function BackgroundAsiForm({ step, background, draft, scoresBefore, onChange }: BackgroundAsiFormProps) {
+export function BackgroundAsiForm({ step, background, draft, scoresBefore, isRemoval = false, onChange }: BackgroundAsiFormProps) {
   const mode = draft?.mode ?? "+2/+1";
   const backgroundName = background ? backgroundTranslations[background.name] ?? background.name : "походження";
 
@@ -44,8 +45,9 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, onCha
       <div>
         <p className="text-sm font-semibold text-white">Бонуси походження «{backgroundName}»</p>
         <p className="text-xs text-slate-400">
-          У правилах 2024 бонуси до характеристик дає походження, а не вид. Розподіліть три очки між
-          трьома дозволеними характеристиками.
+          {isRemoval
+            ? "Позначте, як ви розподілили їх під час створення: сайт зніме саме ці бонуси."
+            : "У правилах 2024 бонуси до характеристик дає походження, а не вид. Розподіліть три очки між трьома дозволеними характеристиками."}
         </p>
       </div>
 
@@ -71,6 +73,7 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, onCha
           selected={draft.abilities}
           bonus={1}
           scoresBefore={scoresBefore}
+          isRemoval={isRemoval}
           onPick={(ability) => onChange(toggleBackgroundAsiSpread(draft, ability))}
         />
       ) : (
@@ -81,6 +84,7 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, onCha
             selected={draft?.mode === "+2/+1" && draft.plusTwo ? [draft.plusTwo] : []}
             bonus={2}
             scoresBefore={scoresBefore}
+            isRemoval={isRemoval}
             onPick={(ability) => onChange(pickPlusTwo(draft, ability))}
           />
           <AbilityPicker
@@ -89,6 +93,7 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, onCha
             selected={draft?.mode === "+2/+1" && draft.plusOne ? [draft.plusOne] : []}
             bonus={1}
             scoresBefore={scoresBefore}
+            isRemoval={isRemoval}
             onPick={(ability) => onChange(pickPlusOne(draft, ability))}
           />
         </>
@@ -103,6 +108,7 @@ function AbilityPicker({
   selected,
   bonus,
   scoresBefore,
+  isRemoval,
   onPick,
 }: {
   title: string;
@@ -110,6 +116,7 @@ function AbilityPicker({
   selected: AbilityKey[];
   bonus: number;
   scoresBefore: AbilityScores;
+  isRemoval: boolean;
   onPick: (ability: AbilityKey) => void;
 }) {
   return (
@@ -118,7 +125,8 @@ function AbilityPicker({
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {abilities.map((ability) => {
           const isSelected = selected.includes(ability);
-          const scoresAfter = raiseScoresByBackgroundAsi(scoresBefore, { [ability]: bonus });
+          const scoreBefore = scoresBefore[ability];
+          const scoreAfter = isRemoval ? scoreBefore - bonus : raiseScoresByBackgroundAsi(scoresBefore, { [ability]: bonus })[ability];
           return (
             <Button
               key={ability}
@@ -130,7 +138,7 @@ function AbilityPicker({
             >
               <span className="text-sm">{ABILITY_LABELS[ability]}</span>
               <span className="flex items-center gap-2 text-sm tabular-nums text-slate-300">
-                {formatScoreChange(scoresBefore[ability], scoresAfter[ability])}
+                {formatScoreChange(scoreBefore, scoreAfter)}
                 {isSelected && <Check className="h-4 w-4" />}
               </span>
             </Button>

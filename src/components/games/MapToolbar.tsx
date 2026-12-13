@@ -1,6 +1,6 @@
 "use client";
 
-import { BrickWall, ChevronDown, CloudFog, CloudSnow, Flame, Grid3x3, Layers, Lightbulb, Maximize2, Minus, Package, PawPrint, PencilLine, Plus, Redo2, Ruler, RotateCw, Scan, SlidersHorizontal, Type, Undo2, Volume2, X, type LucideIcon } from "lucide-react";
+import { BrickWall, ChevronDown, CloudFog, CloudSnow, Flame, Grid3x3, Layers, Lightbulb, Maximize2, Minus, Package, Paintbrush, PawPrint, PencilLine, Plus, Redo2, Ruler, RotateCw, Scan, SlidersHorizontal, Type, Undo2, Volume2, X, type LucideIcon } from "lucide-react";
 import { Fragment, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -21,6 +21,7 @@ const TOOLS: Array<{ tool: MapTool; label: string; icon: LucideIcon; isGmOnly?: 
   { tool: "text", label: "Текст", icon: Type },
   { tool: "sounds", label: "Звуки", icon: Volume2, isGmOnly: true },
   { tool: "objects", label: "Обʼєкти", icon: Package, isGmOnly: true, startsGroup: true },
+  { tool: "terrain", label: "Місцевість", icon: Paintbrush, isGmOnly: true },
   { tool: "walls", label: "Стіни", icon: BrickWall, isGmOnly: true },
   { tool: "light", label: "Світло", icon: Lightbulb, isGmOnly: true },
   { tool: "fog", label: "Туман", icon: CloudFog, isGmOnly: true },

@@ -41,7 +41,7 @@ export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted
 export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; at: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
 export type TokenGroupBinding = { isGrouped: (key: string) => boolean; moveWith: (key: string, to: TokenPosition) => boolean; findMembers: () => GroupItem[] };
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
-export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; creatureId?: number; persId?: number };
+export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; creatureId?: number; persId?: number };
 
 export function findBoardTokenSize(layout: TokenLayout, cells: number, sizeScale: number): string {
   if (layout.cellPx) return `max(calc(${(layout.cellPx * cells).toFixed(2)}px * var(--map-zoom, 1)), ${SMALLEST_TOKEN_ON_SCREEN_PX}px)`;

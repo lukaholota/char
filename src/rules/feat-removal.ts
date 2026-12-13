@@ -40,7 +40,7 @@ export function removeAbilityIncreases(scores: AbilityScores, increases: readonl
 export function findHitPointsAfterRemoval(state: FeatRemovalState, scoresAfter: AbilityScores): { maxHp: number; currentHp: number } {
   const loss = findFeatHitPointIncrease({ level: state.level, conBefore: scoresAfter.CON, conAfter: state.scores.CON, takesTough: state.isTough });
   const maxHp = Math.max(MIN_MAX_HP, state.maxHp - loss);
-  return { maxHp, currentHp: Math.min(maxHp, Math.max(0, state.currentHp - loss)) };
+  return { maxHp, currentHp: Math.min(maxHp, Math.max(Math.min(0, state.currentHp), state.currentHp - loss)) };
 }
 
 export function removeTextLines(text: string, lines: readonly string[]): string {

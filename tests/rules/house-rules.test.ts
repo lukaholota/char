@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCampaignHouseRules, parsePersHouseRules, resolveHouseRules } from "@/rules/house-rules";
+import { findCreatureHitPointFloor, parseCampaignHouseRules, parsePersHouseRules, resolveHouseRules } from "@/rules/house-rules";
 import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
 
 describe("house rules", () => {
@@ -55,5 +55,10 @@ describe("house rules", () => {
     expect(findOwnDarkvisionRange(drow, 30)).toBe(30);
     expect(findOwnDarkvisionRange(drow, 0)).toBeNull();
     expect(findOwnDarkvisionRange([], 60)).toBe(60);
+  });
+
+  it("хіти істот падають до порогу смерті лише з увімкненим правилом", () => {
+    expect(findCreatureHitPointFloor(parseCampaignHouseRules({}))).toBe(0);
+    expect(findCreatureHitPointFloor(parseCampaignHouseRules({ deathHpThreshold: -30 }))).toBe(-30);
   });
 });

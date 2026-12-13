@@ -10,6 +10,13 @@ export type TokenGhost<Id = number> = Point & { id: Id; isOverTarget: boolean };
 
 const toPoint = (event: Point): Point => ({ clientX: event.clientX, clientY: event.clientY });
 
+/// Дотик відкриває панель просто під пальцем, і браузер віддав би їй свій клік: повзунок розміру стрибав би сам.
+export function dropFollowingClick({ pointerType }: { pointerType: string }) {
+  if (pointerType !== "touch") return;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  window.addEventListener("touchend", (event) => event.cancelable && event.preventDefault(), { once: true, capture: true, passive: false });
+}
+
 /// Токен лишається на місці, а за пальцем їде його копія. Рух і відпускання слухає вікно:
 /// якщо новий стан кімнати перемонтує кнопку посеред руху, копія не зависає.
 /// onTap — дотик без руху: так токен відкриває картку, не заважаючи перетягуванню.
@@ -48,7 +55,10 @@ export function useTokenDrag<Id = number>(onDrop: (id: Id, point: Point) => void
       if (!isSamePointer(event)) return;
       finish();
       if (isDragging) latest.current.onDrop(id, toPoint(event));
-      else latest.current.onTap?.(id);
+      else if (latest.current.onTap) {
+        dropFollowingClick(event);
+        latest.current.onTap(id);
+      }
     };
     const onCancel = (event: globalThis.PointerEvent) => isSamePointer(event) && finish();
     const finish = () => {

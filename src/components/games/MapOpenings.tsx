@@ -18,7 +18,7 @@ const OPENING_LOOKS = {
   secret: { stroke: "stroke-violet-300", badge: "border-violet-300 bg-violet-950/90 text-violet-100" },
   window: { stroke: "stroke-emerald-300", badge: "border-emerald-300 bg-emerald-950/90 text-emerald-100" },
 };
-export const findOpeningLook = (wall: SceneWallView) => OPENING_LOOKS[wall.kind === "door" && wall.lock === "secret" ? "secret" : wall.kind];
+export const findOpeningLook = (wall: Pick<SceneWallView, "kind" | "lock">) => OPENING_LOOKS[wall.kind === "door" && wall.lock === "secret" ? "secret" : wall.kind];
 
 const describeOpening = (wall: SceneWallView) =>
   wall.kind === "window"

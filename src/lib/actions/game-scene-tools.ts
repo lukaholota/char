@@ -11,6 +11,8 @@ import { parsePositionMoves } from "@/rules/map-group";
 import { addSceneObject, changeSceneObject, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
 import { removeSceneLights, saveSceneLight, setDarkvisionLook, setSceneLighting } from "@/server/db/game-scene-lighting";
 import { changeSceneOpening, editSceneWalls } from "@/server/db/game-scene-walls";
+import { editSceneTerrain } from "@/server/db/game-scene-terrain";
+import { parseTerrainEdit } from "@/lib/zod/schemas/terrainSchema";
 import { setMapCreatureLight } from "@/server/db/game-map-creatures";
 import { setHeroDarkvision, setHeroTokenLight } from "@/server/db/game-scenes";
 import { changeSceneDrawings, changeSceneFog, changeSceneGrid, removeSceneAreas, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
@@ -23,6 +25,7 @@ const rejectBadArea = { ok: false as const, error: "bad_area" as const };
 const rejectBadDrawing = { ok: false as const, error: "bad_drawing" as const };
 const rejectBadObject = { ok: false as const, error: "bad_object" as const };
 const rejectBadWall = { ok: false as const, error: "bad_wall" as const };
+const rejectBadTerrain = { ok: false as const, error: "bad_terrain" as const };
 const rejectBadLight = { ok: false as const, error: "bad_light" as const };
 const isFeetOrNull = (value: unknown): value is number | null => value === null || (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= LIGHT_LIMITS.feet);
 const isImageKey = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
@@ -205,5 +208,15 @@ export async function moveSceneObjectsAction(sessionId: number, sceneId: number,
     if (!isId(sessionId) || !isId(sceneId) || !moves?.length) return rejectBadObject;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
     return moveSceneObjects(sessionId, userId, sceneId, moves);
+  });
+}
+
+export async function editSceneTerrainAction(sessionId: number, sceneId: number, rawEdit: unknown) {
+  const edit = parseTerrainEdit(rawEdit);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(sceneId)) return rejectBadInput;
+    if (!edit) return rejectBadTerrain;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return editSceneTerrain(sessionId, userId, sceneId, edit);
   });
 }

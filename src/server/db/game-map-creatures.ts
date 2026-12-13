@@ -14,6 +14,7 @@ import {
   type TokenNameMode,
 } from "@/rules/game-map-creatures";
 import { findViewedSceneId } from "@/rules/game-scenes";
+import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
 import type { TokenTransform } from "@/rules/token-transform";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
@@ -218,16 +219,16 @@ export async function changeMapCreatureHitPoints(sessionId: number, userId: numb
   const placed = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true } });
   const statblockHp = placed ? (await findRoomCreature(placed.creatureKey, placed.ruleset))?.hp : undefined;
   const changed = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
+    const [session] = await tx.$queryRaw<{ house_rules: unknown }[]>`SELECT house_rules FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
     const [creature] = await tx.$queryRaw<{ creature_key: string; ruleset: MapCreatureRuleset; hp_max: number | null; hp_current: number | null; hp_temp: number }[]>`
       SELECT creature_key, ruleset, hp_max, hp_current, hp_temp FROM game_map_creature
       WHERE game_map_creature_id = ${creatureId} AND game_session_id = ${sessionId} FOR UPDATE`;
     if (!creature) return fail("creature_gone");
     const stored = { hpMax: creature.hp_max, hpCurrent: creature.hp_current, hpTemp: creature.hp_temp };
-    const next = applyHitPointChange(findCreatureHitPoints(stored, statblockHp), change);
+    const next = applyHitPointChange(findCreatureHitPoints(stored, statblockHp), change, findCreatureHitPointFloor(parseCampaignHouseRules(session?.house_rules)));
     if (!next) return fail("no_hit_points");
     await tx.gameMapCreature.update({ where: { id: creatureId }, data: { hpMax: next.max, hpCurrent: next.current, hpTemp: next.temp ?? 0 } });
-    if (next.current === 0) await removeDefeatedCombatants(tx, sessionId);
+    if (next.current <= 0) await removeDefeatedCombatants(tx, sessionId);
     return { ok: true as const, value: null };
   });
   if (changed.ok) await signalGameSession(sessionId, "session");

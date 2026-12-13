@@ -52,6 +52,9 @@ export const useCutoutOutline = (sessionId: number) => useStoredSwitch(`game-map
 /// Анімацію погоди кожен вимикає для себе: на слабкому телефоні вона коштує батареї.
 export const useWeatherShown = (sessionId: number) => useStoredSwitch(`game-map:weather:${sessionId}`, true);
 
+/// Воду й лаву теж: нерухома картинка лишається на місці.
+export const useWaterMotion = (sessionId: number) => useStoredSwitch(`game-map:water-motion:${sessionId}`, true);
+
 /// Портрети героїв поза боєм кожен вмикає для себе; у бою чергу згортає стрілка біля заголовка.
 export const usePartyPortraits = (sessionId: number) => useStoredSwitch(`game-map:party-portraits:${sessionId}`, true);
 

@@ -24,7 +24,12 @@ const nextConfig: NextConfig = {
     return buildStaticAssetHeaders();
   },
   async rewrites() {
-    return [{ source: "/scene-sounds/:file", destination: `${readMediaBaseUrl()}/scene-sounds/:file` }];
+    const media = readMediaBaseUrl();
+    return [
+      { source: "/scene-sounds/:file", destination: `${media}/scene-sounds/:file` },
+      { source: "/map-media/library/tiles/:file", destination: `${media}/library/tiles/:file` },
+      { source: "/map-media/token-images/:owner/:file", destination: `${media}/token-images/:owner/:file` },
+    ];
   },
   async redirects() {
     return [

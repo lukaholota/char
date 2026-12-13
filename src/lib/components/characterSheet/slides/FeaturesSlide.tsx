@@ -11,8 +11,11 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { FormattedDescription } from "@/components/ui/FormattedDescription";
 import { FeatureCard, type FeatureStateToggle } from "@/lib/components/characterSheet/shared/FeatureCards";
 import { useSheetStatesContext } from "@/lib/components/characterSheet/states/SheetStatesContext";
+import { ModeLink } from "@/components/no-ai/ModeLink";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { filterFeaturesByQuery } from "@/lib/utils/features";
+import { findOriginChangeLabels } from "@/lib/components/originChange/origin-change-labels";
 import { MagicItemInfoModal } from "@/lib/components/levelUp/MagicItemInfoModal";
 import { FeatureDetailsDialog } from "@/lib/components/characterSheet/FeatureDetailsDialog";
 import { RemovedFeaturesList } from "@/lib/components/characterSheet/RemovedFeatures";
@@ -695,6 +698,13 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
         subtitle={entityDialog.subtitle}
       >
         {entityDialog.content}
+        {!isReadOnly ? (
+          <Button asChild variant="outline" className="h-11 w-full sm:h-10">
+            <ModeLink href={`/char/${pers.persId}/${entityKind === "background" ? "background" : "race"}`}>
+              {findOriginChangeLabels(entityKind === "background" ? "background" : "race", pers.ruleset).submit}
+            </ModeLink>
+          </Button>
+        ) : null}
       </ControlledInfoDialog>
 
         <MagicItemInfoModal 

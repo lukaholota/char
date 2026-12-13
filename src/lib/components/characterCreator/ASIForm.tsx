@@ -1,25 +1,23 @@
 "use client";
 
 import { useStepForm } from "@/hooks/useStepForm";
-import { Ability, BackgroundCategory, Classes } from "@/lib/prisma-enums";
+import { BackgroundCategory, Classes } from "@/lib/prisma-enums";
 import { asiSchema } from "@/lib/zod/schemas/persCreateSchema";
 import { useFieldArray, useWatch } from "react-hook-form";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePersFormStore } from "@/lib/stores/persFormStore";
 import { classAbilityScores } from "@/lib/refs/classesBaseASI";
-import { ClassI, RaceI, RaceASI } from "@/lib/types/model-types";
+import { ClassI, RaceI } from "@/lib/types/model-types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { ArrowUp, ArrowDown, Check, AlertCircle } from "lucide-react";
+import { ArrowUp, ArrowDown, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
 import type { RaceVariant } from "@prisma/client";
-import { normalizeRaceASI } from "@/lib/components/characterCreator/infoUtils";
+import { RacialBonusModeSwitch, RacialBonusPicker, type RacialBonusGroup, type RacialChoice } from "@/lib/components/characterCreator/RacialBonusPicker";
 import { BackgroundAsiForm } from "@/lib/components/characterCreator/BackgroundAsiForm";
-import { asiSystemCopy, asiSystems, attributes, attributesUrkShort } from "@/lib/components/characterCreator/asi-fields";
+import { asiSystemCopy, asiSystems, attributes } from "@/lib/components/characterCreator/asi-fields";
 import { useBackgroundAsi } from "@/lib/components/characterCreator/useBackgroundAsi";
 import { PointBuyAbilityCard } from "@/lib/components/characterCreator/PointBuyAbilityCard";
 import { findAsiStepHint } from "@/lib/components/characterCreator/asi-step-hint";
@@ -28,9 +26,6 @@ import type { RulesetId } from "@/rules/strategies/types";
 import { buildScoresBeforeBackgroundAsi } from "@/rules/character-creation";
 import { toast } from "sonner";
 import { findRacialChoiceStepProblem, keepFittingRacialChoices, listOfferedRacialChoiceGroups } from "@/rules/racial-ability-choices";
-
-type RacialBonusGroup = { groupName: string; value: number; choiceCount: number; unique: boolean };
-type RacialChoice = { groupIndex: number; choiceCount: number; selectedAbilities: Ability[] };
 
 
 interface Props {
@@ -64,38 +59,6 @@ export const ASIForm = (
 
   const subraceReplacesAsi = Boolean((subrace as any)?.replacesASI);
   
-  const raceAsi = useMemo(() => {
-    const baseAsi = raceVariant?.overridesRaceASI
-      ? raceVariant.overridesRaceASI
-      : subraceReplacesAsi
-        ? (subrace as any)?.additionalASI
-        : race.ASI;
-
-    return normalizeRaceASI(baseAsi) as RaceASI;
-  }, [race, raceVariant, subrace, subraceReplacesAsi]);
-
-  const subraceFixedAsi = useMemo(() => {
-    if (subraceReplacesAsi) return {} as Record<string, number>;
-    const map = (subrace as any)?.additionalASI as Record<string, unknown> | undefined;
-    if (!map || typeof map !== "object") return {} as Record<string, number>;
-
-    const abilityKeys = new Set(Object.values(Ability));
-    const entries = Object.entries(map)
-      .filter(([k]) => abilityKeys.has(k as Ability))
-      .map(([k, raw]) => {
-        const value =
-          typeof raw === "number"
-            ? raw
-            : typeof raw === "string"
-              ? Number(raw)
-              : NaN;
-        return [k, value] as const;
-      })
-      .filter(([, v]) => Number.isFinite(v) && Number(v) !== 0);
-
-    return Object.fromEntries(entries) as Record<string, number>;
-  }, [subrace, subraceReplacesAsi]);
-
   const scrollToRacialBonuses = () => {
     const prefersReducedMotion =
       typeof window !== "undefined" &&
@@ -251,80 +214,6 @@ export const ASIForm = (
     }
   }
 
-  const handleToggleRacialBonus = ({ groupIndex, choiceCount, ability }: {
-    groupIndex: number,
-    choiceCount: number,
-    ability: Ability
-  }) => {
-    const schemaPath = racialBonusSchemaPath;
-
-    const groups: {
-      groupIndex: number;
-      choiceCount: number;
-      selectedAbilities: Ability[];
-    }[] = form.getValues(schemaPath) || []
-
-    const arrayIndex = groups.findIndex((g) => g.groupIndex === groupIndex)
-
-    if (arrayIndex !== -1) {
-      const currentAbilities = groups[arrayIndex]?.selectedAbilities ?? []
-      const hasAbility = currentAbilities.includes(ability)
-
-      if (!hasAbility && currentAbilities.length >= choiceCount) return null
-
-      const newAbilities = hasAbility
-        ? currentAbilities.filter((a) => a !== ability)
-        : [...currentAbilities, ability]
-
-      const nextGroups = groups.map((g, idx) =>
-        idx === arrayIndex
-          ? {
-              ...g,
-              choiceCount,
-              selectedAbilities: newAbilities,
-            }
-          : g
-      )
-
-      form.setValue(schemaPath, nextGroups, {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: true,
-      })
-      return
-    }
-
-    const newGroup = {
-      groupIndex,
-      choiceCount,
-      selectedAbilities: [ability],
-    }
-    form.setValue(schemaPath, [...groups, newGroup], {
-      shouldDirty: true,
-      shouldTouch: true,
-      shouldValidate: true,
-    })
-  }
-
-  const getRacialBonusGroup = (groupIndex: number) => {
-    const groups: {
-      groupIndex: number;
-      choiceCount: number;
-      selectedAbilities: Ability[];
-    }[] = form.getValues(racialBonusSchemaPath) || []
-    return groups.find((g) => g.groupIndex === groupIndex)
-  }
-
-  const isRacialBonusSelected = (groupIndex: number, ability: Ability) => {
-    const group = getRacialBonusGroup(groupIndex)
-    return (group?.selectedAbilities ?? []).includes(ability)
-  }
-
-  const getCurrentSelectedCount = (groupIndex: number) => {
-    const group = getRacialBonusGroup(groupIndex)
-    return (group?.selectedAbilities ?? []).length
-  }
-
   useEffect(() => {
     if (selectedClass) {
       const defaultClassASI = classAbilityScores[selectedClass.name as Classes]
@@ -364,8 +253,10 @@ export const ASIForm = (
     }
   }, [form])
 
-  useEffect(() => {form.register('racialBonusChoiceSchema')},
-    [form])
+  useEffect(() => {
+    form.register('racialBonusChoiceSchema')
+    form.register('isDefaultASI')
+  }, [form])
 
   useEffect(() => {
     if (prevRaceId !== null && prevRaceId !== race.raceId) {
@@ -610,144 +501,21 @@ export const ASIForm = (
             </div>
           )}
 
-          {racialBonusGroups?.length ? (
-            racialBonusGroups.map((group: any, index) => (
-              <div
-                key={index}
-                className="glass-panel border-gradient-rpg rounded-xl p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-white">{group.groupName}</p>
-                    <p className="text-xs text-slate-400">Оберіть {group.choiceCount}</p>
-                  </div>
-                  <Badge variant="secondary" className="bg-white/5 text-white">
-                    +{group.value}
-                  </Badge>
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {attributesUrkShort.map((attr, i) => {
-                    const isSelected = isRacialBonusSelected(index, attr.eng);
-                    const currentCount = getCurrentSelectedCount(index);
-                    const isMaxReached = currentCount >= group.choiceCount;
-                    const formGroups: {
-                      groupIndex: number;
-                      choiceCount: number;
-                      selectedAbilities: Ability[];
-                    }[] = form.getValues(racialBonusSchemaPath) || [];
-
-                    const currentGroup = formGroups.find((g) => g.groupIndex === index);
-
-                    const areAllUnique = (racialBonusGroups?.length ?? 0) > 0
-                      && racialBonusGroups.every((flexGroup: any) => flexGroup.unique);
-
-                    const uniqueDisabled = isDefaultASI
-                      ? (
-                        raceAsi.basic?.simple
-                        && (raceAsi.basic?.flexible?.groups?.length ?? 0) > 0
-                        && (raceAsi.basic?.flexible?.groups?.every((flexGroup) => flexGroup.unique))
-                        && (Object.keys({
-                          ...(raceAsi.basic?.simple ?? {}),
-                          ...subraceFixedAsi,
-                        }).includes(attr.eng))
-                      )
-                      : (
-                        (racialBonusGroups.length ?? 0) > 1
-                        && areAllUnique
-                        && (formGroups?.some((flexGroup) =>
-                          (flexGroup.groupIndex !== (currentGroup?.groupIndex ?? index))
-                          && (flexGroup.selectedAbilities.includes(attr.eng))
-                        ))
-                      );
-
-                    const isDisabled = (!isSelected && isMaxReached) || uniqueDisabled;
-
-                    return (
-                      <Button
-                        key={i}
-                        type="button"
-                        variant={isSelected ? 'secondary' : 'outline'}
-                        className={`justify-between border-white/15 bg-white/5 text-slate-200 hover:bg-white/7 hover:text-white ${isSelected ? 'border-gradient-rpg border-gradient-rpg-active glass-active text-slate-100' : ''} ${isDisabled ? 'opacity-60' : ''}`}
-                        disabled={isDisabled}
-                        onClick={() =>
-                          handleToggleRacialBonus({
-                            groupIndex: index,
-                            choiceCount: group.choiceCount,
-                            ability: attr.eng,
-                          })
-                        }
-                      >
-                        <span className="text-sm">{attr.ukr}</span>
-                        {isSelected && <Check className="h-4 w-4" />}
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="text-sm text-slate-400">Для цієї раси немає гнучких бонусів.</p>
-          )}
-
-          {isDefaultASI && (
-            Object.entries({
-              ...(raceAsi.basic?.simple || {}),
-              ...subraceFixedAsi,
-            }).length > 0
-          ) && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {Object.entries({
-                ...(raceAsi.basic?.simple || {}),
-                ...subraceFixedAsi,
-              }).map(([attrEng, value], index) => {
-                const attr = attributes.find((a) => a.eng === attrEng);
-
-                return (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-4 py-3"
-                  >
-                    <span className="font-semibold text-white">{attr?.ukr}</span>
-                    <Badge variant="outline" className="border-white/15 bg-white/5 text-slate-100">
-                      +{value}
-                    </Badge>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
+          <RacialBonusPicker
+            race={race}
+            raceVariant={raceVariant}
+            subrace={subrace}
+            isDefaultASI={isDefaultASI}
+            groups={racialBonusGroups}
+            choices={(watchedRacialBonusChoices as RacialChoice[] | undefined) ?? []}
+            onChange={(choices) => form.setValue(racialBonusSchemaPath, choices, { shouldDirty: true, shouldTouch: true, shouldValidate: true })}
+          />
         </CardContent>
         )}
       </Card>
 
       {!backgroundAsi.step && !lockOrigin && (
-      <div className="glass-panel border-gradient-rpg space-y-3 rounded-2xl p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-white">Базові расові бонуси</p>
-            <p className="text-xs text-slate-400">Вимкніть, щоб перейти на правила Таші з вільним розподілом.</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              className="sr-only"
-              {...form.register('isDefaultASI')}
-              checked={isDefaultASI}
-              onChange={(event) => form.setValue('isDefaultASI', event.target.checked)}
-            />
-            <Switch
-              id="isDefaultASI"
-              checked={isDefaultASI}
-              onCheckedChange={(checked) => form.setValue('isDefaultASI', checked)}
-            />
-            <Label htmlFor="isDefaultASI" className="text-slate-200">
-              Базові
-            </Label>
-          </div>
-        </div>
-      </div>
+        <RacialBonusModeSwitch isDefaultASI={isDefaultASI} onChange={(checked) => form.setValue('isDefaultASI', checked)} />
       )}
     </form>
   )

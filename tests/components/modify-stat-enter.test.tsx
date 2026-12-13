@@ -58,4 +58,17 @@ describe("Enter у вікні зміни значення", () => {
     const onOpenChange = submitFirstNumberField({ type: "skill", skill: "ATHLETICS" as never });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("після тапу на «+» Enter зберігає й закриває, а не додає ще раз", () => {
+    actions.updateBonus.mockResolvedValue({ success: true });
+    actions.updateSkillProficiency.mockResolvedValue({ success: true });
+    const onOpenChange = vi.fn();
+    render(<ModifyStatModal open onOpenChange={onOpenChange} onPersUpdate={vi.fn()} pers={pers} config={{ type: "skill", skill: "ATHLETICS" as never }} />);
+    const plus = screen.getAllByRole("button", { name: /^Збільшити/ })[0];
+    fireEvent.click(plus);
+    const isClickStillComing = fireEvent.keyDown(plus, { key: "Enter" });
+    expect(isClickStillComing).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(actions.updateBonus).toHaveBeenCalledWith(7, expect.anything(), "ATHLETICS", 1);
+  });
 });

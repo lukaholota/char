@@ -459,7 +459,7 @@ export default function ModifyStatModal({
         className="max-w-sm"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onKeyDown={(event) => {
-          if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+          if (event.key !== "Enter" || !isNumberControl(event.target)) return;
           event.preventDefault();
           void handleSave();
         }}
@@ -703,6 +703,10 @@ function findBreakdowns(pers: PersWithRelations, config: ModifyConfig): { title:
   return [];
 }
 
+function isNumberControl(target: EventTarget): boolean {
+  return target instanceof HTMLInputElement || (target instanceof HTMLElement && target.closest("[data-number-step]") !== null);
+}
+
 function NumberInput({
   value,
   onChange,
@@ -726,6 +730,7 @@ function NumberInput({
           variant="secondary"
           className="h-9 w-9"
           aria-label={`Зменшити: ${label}`}
+          data-number-step
           onClick={() => onChange(value - 1)}
           disabled={isDisabled}
         >
@@ -746,6 +751,7 @@ function NumberInput({
           variant="secondary"
           className="h-9 w-9"
           aria-label={`Збільшити: ${label}`}
+          data-number-step
           onClick={() => onChange(value + 1)}
           disabled={isDisabled}
         >

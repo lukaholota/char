@@ -55,17 +55,17 @@ export function buildWallView(row: WallRow): SceneWallView[] {
 
 export function buildSceneWallViews(rows: WallRow[], isGm: boolean): SceneWallView[] {
   const walls = rows.flatMap(buildWallView);
-  return isGm ? walls : walls.flatMap(maskSecretDoor);
+  return isGm ? walls : walls.map(maskSecretDoor);
 }
 
-/// Таємні двері в даних гравця — звичайна стіна, поки зачинені; відчинені просто зникають.
-function maskSecretDoor(wall: SceneWallView): SceneWallView[] {
-  if (wall.kind !== "door" || wall.lock !== "secret") return [wall];
-  return wall.isOpen ? [] : [{ ...buildWall(wall.points), id: wall.id }];
+/// Таємні двері в даних гравця — звичайна стіна; відчинені — отвір у ній, щоб намальована стіна під ними теж розійшлася.
+function maskSecretDoor(wall: SceneWallView): SceneWallView {
+  if (wall.kind !== "door" || wall.lock !== "secret") return wall;
+  return { ...buildWall(wall.points), isOpen: wall.isOpen, id: wall.id };
 }
 
-const isSightBlocking = (wall: WallLine) => wall.kind === "wall" || (wall.kind === "door" && !wall.isOpen) || (wall.kind === "window" && wall.isCurtained);
-const isMoveBlocking = (wall: WallLine) => wall.kind === "wall" || !wall.isOpen;
+const isSightBlocking = (wall: WallLine) => (wall.kind !== "window" && !wall.isOpen) || (wall.kind === "window" && wall.isCurtained);
+const isMoveBlocking = (wall: WallLine) => !wall.isOpen;
 export const collectSightLines = (walls: WallLine[]) => walls.filter(isSightBlocking).map((wall) => wall.points);
 export const collectMoveLines = (walls: WallLine[]) => walls.filter(isMoveBlocking).map((wall) => wall.points);
 

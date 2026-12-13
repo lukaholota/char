@@ -340,7 +340,7 @@ it("ресурс зберігається лише на своєму токен�
   expect(creatures.find((entry) => entry.id === first)?.resources).toEqual([{ id, name: "Стріли", max: 3, remaining: 1 }]);
   expect(creatures.find((entry) => entry.id === second)?.resources).toEqual([]);
   expect((await findGameSessionView(sessionId, player.id))!.creatures.find((entry) => entry.id === first)?.resources).toBeUndefined();
-  await prisma.gameSession.update({ where: { id: sessionId }, data: { houseRules: { isDefeatedAutoRemoved: true } } });
+  await prisma.gameSession.update({ where: { id: sessionId }, data: { houseRules: { isDefeatedAutoRemoved: true, deathHpThreshold: -30 } } });
   await startCombat(sessionId, gm.id, { persIds: [], creatureIds });
   await changeMapCreatureHitPoints(sessionId, gm.id, first, { kind: "damage", amount: 9999 });
   expect((await readCombat(sessionId, gm.id))?.combatants.map((entry) => entry.creature?.id)).toEqual([second]);

@@ -8,6 +8,7 @@ import type { SceneObjectView } from "@/rules/game-objects";
 import type { GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
 import { setMapCreatureBorderColorAction } from "@/lib/actions/game-creature-border-color";
 
+vi.mock("@/components/games/terrain-textures", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/components/games/terrain-textures")>()), loadTiles: () => new Promise(() => {}) }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn() }) }));
 import { toast } from "sonner";
 
@@ -24,7 +25,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), changeSceneDrawingsAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), changeSceneDrawingsAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), editSceneTerrainAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
 vi.mock("@/lib/actions/game-token-images", () => ({ listTokenImagesAction: async () => ({ ok: true, value: ["token-images/1/chest"] }) }));
 vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: async () => ({ ok: true, value: { folders: [], images: [{ imageKey: "token-images/1/chest", folderId: null }] } }), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: vi.fn() }));
 vi.mock("@/lib/actions/game-creature-border-color", () => ({ setMapCreatureBorderColorAction: vi.fn(async () => ({ ok: true, value: null })) }));
@@ -62,6 +63,7 @@ vi.mock("@/lib/actions/game-scene-tools", () => ({
   changeSceneObjectAction: mocks.changeSceneObjectAction,
   removeSceneObjectsAction: mocks.removeSceneObjectsAction,
   editSceneWallsAction: mocks.editSceneWallsAction,
+  editSceneTerrainAction: mocks.editSceneTerrainAction,
   changeSceneOpeningAction: mocks.changeSceneOpeningAction,
   setSceneLightingAction: mocks.setSceneLightingAction,
   saveSceneLightAction: mocks.saveSceneLightAction,
@@ -126,6 +128,7 @@ beforeEach(() => {
   mocks.changeSceneObjectAction.mockResolvedValue({ ok: true, value: null });
   mocks.removeSceneObjectsAction.mockResolvedValue({ ok: true, value: null });
   mocks.editSceneWallsAction.mockResolvedValue({ ok: true, value: { ids: [601] } });
+  mocks.editSceneTerrainAction.mockResolvedValue({ ok: true, value: { revision: 1 } });
   mocks.changeSceneOpeningAction.mockResolvedValue({ ok: true, value: null });
   mocks.setSceneLightingAction.mockResolvedValue({ ok: true, value: null });
   mocks.saveSceneLightAction.mockResolvedValue({ ok: true, value: { id: 701 } });
@@ -137,6 +140,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   resetOptimisticValues();
   resetMapHistory();
+  useMapTargetingStore.setState({ targeting: null });
 });
 
 const member = (userId: number, role: "GM" | "PLAYER", persName: string | null, token: GameSessionMemberView["token"] = null): GameSessionMemberView => ({
@@ -1521,6 +1525,27 @@ describe("інструменти мапи на весь екран", () => {
 
     expect(mocks.saveSceneDrawingsAction.mock.calls.map(([, , strokes]) => strokes.length)).toEqual([50, 50, 20]);
   });
+  it("стіна місцевості росте від точки, де майстер почав тягнути, а чернетка лежить під сіткою", async () => {
+    const { dialog, viewport, board } = openFullscreen(gmView({ grid, viewedSceneId: 90 }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Місцевість" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Стіна" }));
+    const readCorners = () => [...board.querySelectorAll<HTMLElement>("span.bg-amber-100")].map(({ style }) => [style.left, style.top]);
+
+    fireEvent.pointerDown(viewport, { button: 0, clientX: 40, clientY: 40, pointerId: 1 });
+    expect(readCorners()).toEqual([["10%", "20%"]]);
+    fireEvent.pointerMove(viewport, { clientX: 200, clientY: 40, pointerId: 1 });
+    expect(readCorners()).toEqual([["10%", "20%"], ["50%", "20%"]]);
+    const draft = board.querySelector("[data-terrain-draft]")!;
+    const gridLines = board.querySelector("path.stroke-white")!;
+    expect(draft.compareDocumentPosition(gridLines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.pointerUp(viewport, { clientX: 200, clientY: 40, pointerId: 1 });
+    await act(async () => {});
+    expect(readCorners()).toEqual([]);
+    expect(mocks.editSceneTerrainAction).toHaveBeenCalledTimes(1);
+    expect(mocks.editSceneTerrainAction).toHaveBeenLastCalledWith(7, 90, { removedIds: [], put: [expect.objectContaining({ kind: "wall", points: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.2 }] })] });
+  });
+
   it("майстер обводить кімнату рамкою й врізає двері; скасування повертає цілу стіну, а гравець інструмента не має", async () => {
     const { dialog, viewport, board } = openFullscreen(gmView({ grid }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Стіни" }));
@@ -1779,10 +1804,10 @@ describe("інструменти мапи на весь екран", () => {
       expect(isGoblinShown(dialog)).toBe(true);
 
       tap(within(dialog).getByRole("button", { name: /Токен «Арвен»/ }));
-      expect(within(dialog).getByRole("button", { name: /^Повернути токен/ })).toBeTruthy();
+      expect(within(dialog).getByRole("button", { name: /^Повернути: тягніть/ })).toBeTruthy();
       fireEvent.keyDown(window, { code: "KeyL", ctrlKey: true });
       expect(isGoblinShown(dialog)).toBe(false);
-      expect(within(dialog).queryByRole("button", { name: /^Повернути токен/ })).toBeNull();
+      expect(within(dialog).queryByRole("button", { name: /^Повернути: тягніть/ })).toBeNull();
 
       fireEvent.click(within(dialog).getByRole("button", { name: "Світло" }));
       expect(within(dialog).getByRole("button", { name: /Вийти з погляду: Арвен/ }).getAttribute("aria-pressed")).toBe("true");
@@ -1962,9 +1987,9 @@ describe("поворот і розмір токена на мапі", () => {
     const panel = screen.getByRole("region", { name: "Гоблін 1" });
     expect((within(panel).getByRole("button", { name: "Скинути" }) as HTMLButtonElement).disabled).toBe(true);
 
-    dragHandle(within(map).getByRole("button", { name: /^Повернути токен/ }), { clientX: 0, clientY: -40 }, { clientX: 40, clientY: 0 });
+    dragHandle(within(map).getByRole("button", { name: /^Повернути: тягніть/ }), { clientX: 0, clientY: -40 }, { clientX: 40, clientY: 0 });
     expect(mocks.transformMapCreatureAction).toHaveBeenLastCalledWith(9, 61, { rotation: 90, scale: 100 });
-    dragHandle(within(map).getByRole("button", { name: /^Розмір токена/ }), { clientX: 30, clientY: 30 }, { clientX: 60, clientY: 60 });
+    dragHandle(within(map).getByRole("button", { name: /^Розмір: тягніть/ }), { clientX: 30, clientY: 30 }, { clientX: 60, clientY: 60 });
     expect(mocks.transformMapCreatureAction).toHaveBeenLastCalledWith(9, 61, { rotation: 90, scale: 200 });
     expect(token.parentElement!.style.width).toBe("calc(88px)");
 
@@ -1989,7 +2014,7 @@ describe("поворот і розмір токена на мапі", () => {
     expect(token.parentElement!.querySelector<HTMLElement>("[style*=rotate]")!.style.transform).toBe("rotate(45deg)");
     fireEvent.click(token);
     expect(screen.getByRole("dialog", { name: "Гоблін 2" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Повернути токен/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Повернути: тягніть/ })).toBeNull();
   });
 
   it("під пальцем токен лишається повернутим так само, як на мапі", () => {
@@ -2060,9 +2085,9 @@ describe("поворот і розмір токена на мапі", () => {
     expect(mocks.transformHeroTokenAction).toHaveBeenCalledWith(7, 1, 2, { rotation: 0, scale: 800 });
     expect(portrait()).toBe("https://media.char.holota.family/heroes/arven.webp");
 
-    fireEvent.keyDown(within(map).getByRole("button", { name: /^Розмір токена/ }), { key: "Escape" });
+    fireEvent.keyDown(within(map).getByRole("button", { name: /^Розмір: тягніть/ }), { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Арвен" })).toBeNull();
-    expect(within(map).queryByRole("button", { name: /^Розмір токена/ })).toBeNull();
+    expect(within(map).queryByRole("button", { name: /^Розмір: тягніть/ })).toBeNull();
   });
 
   it("дотик до токена з відкритим інструментом закриває інструмент і показує панель токена, а не картку", () => {
@@ -2115,6 +2140,20 @@ describe("поворот і розмір токена на мапі", () => {
     useDiceUIStore.setState({ rollContext: null });
   });
 
+  it("рамка цілі завбільшки з токен: збільшені герой та істота не лишають її в центрі", () => {
+    const big = { ...goblin(52, 2, { x: 0.5, y: 0.5 }), tokenTransform: { rotation: 0, scale: 500 } };
+    const hero = { ...member(1, "PLAYER", "Ірмаель", { x: 0.2, y: 0.2 }), tokenTransform: { rotation: 0, scale: 300 } };
+    render(<GameRoomMap view={gmView({ creatures: [goblin(53, 3, { x: 0.52, y: 0.5 }), big], members: [hero] })} />);
+    const map = placeMap();
+    act(() => useMapTargetingStore.setState({ targeting: { sessionId: 7, roll: { title: "Кинджал", actions: [] }, isHeal: false, maxPicks: 1, picks: [] } }));
+
+    const findFaceWidth = (key: string) => map.querySelector<HTMLElement>(`[data-token-tap="${key}"]`)!.closest<HTMLElement>("[style*='--token-size']")!.style.width;
+    const findPick = (name: string) => within(map).getByRole("button", { name: `Обрати ціль «${name}»` });
+    expect([findPick("Гоблін 2"), findPick("Ірмаель")].map((pick) => pick.style.width)).toEqual([findFaceWidth("creature-52"), findFaceWidth("hero-1")]);
+    expect(findPick("Гоблін 2").className.split(" ")).toEqual(expect.arrayContaining(["outline", "outline-2"]));
+    expect(findPick("Гоблін 2").compareDocumentPosition(findPick("Гоблін 3")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("другий дотик відкриває вкладку «Токен», де майстер змінює колір обводки", async () => {
     const slot = renderWithSidePanel(gmView({ id: 9, creatures: [goblin(65, 5, { x: 0.5, y: 0.5 })] }));
     const map = placeMap();
@@ -2153,7 +2192,7 @@ describe("поворот і розмір токена на мапі", () => {
     tap(token);
     expect(useRoomTabStore.getState().sideTab).toBe("hero");
     expect(slot.childElementCount).toBe(0);
-    expect(within(map).getByRole("button", { name: /^Повернути токен/ })).toBeTruthy();
+    expect(within(map).getByRole("button", { name: /^Повернути: тягніть/ })).toBeTruthy();
 
     tap(token);
     const panel = within(slot).getByRole("region", { name: "Торин" });
@@ -2163,7 +2202,7 @@ describe("поворот і розмір токена на мапі", () => {
 
     fireEvent.click(within(panel).getByRole("tab", { name: "Лист" }));
     expect(slot.childElementCount).toBe(0);
-    expect(within(map).getByRole("button", { name: /^Повернути токен/ })).toBeTruthy();
+    expect(within(map).getByRole("button", { name: /^Повернути: тягніть/ })).toBeTruthy();
     slot.remove();
   });
 

@@ -117,10 +117,10 @@ export const CURRENT_RELEASE_SLIDES: readonly ReleaseSlide[] = [
 
 /// Поверхні, де «що нового» доречне: головна обох редакцій і сторінки персонажів. На каталог,
 /// відкритий із пошуку Google, модалка не виходить — людина прийшла читати заклинання,
-/// а не наші новини. Конструктор теж поза списком: перебивати створення персонажа гірше,
+/// а не наші новини. Конструктор і заміна раси чи передісторії теж поза списком: перебивати створення персонажа гірше,
 /// ніж не показати зовсім.
 export function isWhatsNewSurface(pathname: string): boolean {
   if (pathname === "/" || pathname === "/2024") return true;
-  if (pathname.startsWith("/char/create")) return false;
+  if (pathname.startsWith("/char/create") || /^\/char\/\d+\/(race|background)$/.test(pathname)) return false;
   return pathname.startsWith("/char") || pathname.startsWith("/pers");
 }

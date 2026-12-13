@@ -20,7 +20,7 @@ type GameEventProperties = {
   game_session_left: Record<string, never>;
   game_member_removed: Record<string, never>;
   game_map_changed: { has_map: boolean };
-  game_scene_created: { source: "upload" | "library" | "campaign" | "none" };
+  game_scene_created: { source: "upload" | "library" | "blank" | "campaign" | "none" };
   game_uvtt_imported: { walls: number; doors: number; lights: number };
   game_scene_shown: Record<string, never>;
   game_scene_deleted: Record<string, never>;
@@ -50,6 +50,7 @@ type GameEventProperties = {
   game_ambience_changed: { layer_count: number };
   game_object_hidden_toggled: { is_hidden: boolean };
   game_walls_changed: { kind: "wall" | "room" | "door" | "window" | "move" | "remove" | "clear"; segment_count: number };
+  game_terrain_changed: { kind: "room" | "wall" | "stroke" | "erase" | "fill" | "edit" | "copy" | "remove" | "clear"; item_count: number };
   game_door_toggled: { is_open: boolean };
   game_lighting_changed: { lighting: "off" | "bright" | "dim" | "dark" };
   game_light_placed: { preset: string; target: "scene" | "hero" | "creature" };

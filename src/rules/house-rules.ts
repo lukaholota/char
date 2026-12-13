@@ -53,6 +53,10 @@ export function resolveHouseRules(pers: SharedHouseRules, campaigns: readonly Ca
   };
 }
 
+/// Найнижчі хіти істоти в кімнаті: з правилом відʼємних ХП — поріг смерті, як у героїв.
+export function findCreatureHitPointFloor(rules: Pick<CampaignHouseRules, "deathHpThreshold">): number {
+  return rules.deathHpThreshold ?? 0;
+}
 
 export function findDeathHpThreshold(campaigns: readonly { gameSession: { houseRules: unknown } }[] | undefined): number | null {
   const thresholds = (campaigns ?? []).flatMap(({ gameSession }) => parseCampaignHouseRules(gameSession.houseRules).deathHpThreshold ?? []);

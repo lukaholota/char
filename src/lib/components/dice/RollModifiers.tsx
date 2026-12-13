@@ -64,9 +64,9 @@ export function RollModifiersToggle({ isOpen, modifiers, onToggle }: { isOpen: b
   );
 }
 
-type PanelProps = { isDamage: boolean; modifiers: RollModifiers; sign: 1 | -1; onSign: (sign: 1 | -1) => void; onChange: (modifiers: RollModifiers) => void };
+type PanelProps = { modifiers: RollModifiers; sign: 1 | -1; onSign: (sign: 1 | -1) => void; onChange: (modifiers: RollModifiers) => void };
 
-export function RollModifiersPanel({ isDamage, modifiers, sign, onSign, onChange }: PanelProps) {
+export function RollModifiersPanel({ modifiers, sign, onSign, onChange }: PanelProps) {
   const isFull = modifiers.dice.length >= MAX_DICE;
   return (
     <div role="group" aria-label="Модифікатори кидка" className="space-y-2 rounded-xl border border-white/10 bg-slate-900/40 p-2">
@@ -116,18 +116,21 @@ export function RollModifiersPanel({ isDamage, modifiers, sign, onSign, onChange
           Скинути
         </button>
       </div>
-      {isDamage ? (
-        <div className="flex items-center gap-1.5" role="group" aria-label="Множник шкоди">
-          <span className="flex-1 px-1 text-sm text-slate-300">Шкода</span>
-          {([2, 0.5] as const).map((factor) => {
-            const selected = modifiers.damageMultiplier === factor;
-            return <button key={factor} type="button" aria-pressed={selected} onClick={() => onChange({ ...modifiers, damageMultiplier: selected ? undefined : factor })} className={cn(BUTTON, "min-w-11 px-2", selected ? ACTIVE : IDLE)}>{factor === 2 ? "×2" : "÷2"}</button>;
-          })}
-        </div>
-      ) : null}
       <RollMoodPicker />
       <PreferenceSwitch preference="isRollInstant" />
       <PreferenceSwitch preference="isTrayClosedAfterRoll" />
+    </div>
+  );
+}
+
+export function DamageMultiplierPicker({ modifiers, onChange }: Pick<PanelProps, "modifiers" | "onChange">) {
+  return (
+    <div className="flex items-center gap-1.5" role="group" aria-label="Множник шкоди">
+      <span className="flex-1 text-sm text-slate-300">Множник шкоди</span>
+      {([2, 0.5] as const).map((factor) => {
+        const selected = modifiers.damageMultiplier === factor;
+        return <button key={factor} type="button" aria-pressed={selected} onClick={() => onChange({ ...modifiers, damageMultiplier: selected ? undefined : factor })} className={cn(BUTTON, "min-w-11 px-2", selected ? ACTIVE : IDLE)}>{factor === 2 ? "×2" : "÷2"}</button>;
+      })}
     </div>
   );
 }

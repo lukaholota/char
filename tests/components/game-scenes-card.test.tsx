@@ -159,6 +159,24 @@ describe("сцени кімнати", () => {
     expect(readSavedScene()).toMatchObject({ name: "Таверна", library: "castle" });
   });
 
+  it("без назви «Створити» пояснює, чого бракує, ставить курсор у назву й нічого не зберігає", async () => {
+    render(<GameScenesCard view={buildView({ scenes: [], viewedSceneId: null, activeSceneId: null })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Додайте першу сцену" }));
+    const nameInput = screen.getByLabelText("Назва сцени");
+    fireEvent.change(nameInput, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Створити" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("Вкажіть назву сцени.");
+    expect(nameInput.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(nameInput);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, { target: { value: "Таверна" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Створити" }));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+  });
+
   it("порожня бібліотека підказує завантажити свою мапу", async () => {
     mocks.listMapLibraryAction.mockResolvedValue({ ok: true, value: [] });
     render(<GameScenesCard view={buildView({ scenes: [], viewedSceneId: null, activeSceneId: null })} />);

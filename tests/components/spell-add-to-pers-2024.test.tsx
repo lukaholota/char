@@ -13,6 +13,7 @@ vi.mock("@/components/no-ai/NoAiModeProvider", async (importOriginal) => ({
 }));
 vi.mock("@/lib/actions/pers", () => ({
   getUserPersesSpellIndex: vi.fn(async () => [{ persId: 7, name: "Друїдка", spellIds: [], spellKeys: [] }]),
+  getPersSpellKeys: vi.fn(async () => []),
 }));
 vi.mock("@/lib/actions/spell-actions", () => ({
   setSpellPresenceForPersByLink: vi.fn(async ({ present }: { present: boolean }) => ({ success: true, present, spellId: 1700 })),

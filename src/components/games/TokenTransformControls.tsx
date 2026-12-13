@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TOKEN_TRANSFORM, TOKEN_SCALE_RANGE, findDraggedRotation, findDraggedScale, isDefaultTokenTransform, resizeToken, turnToken, type ScaleRange, type TokenTransform } from "@/rules/token-transform";
 import type { SpotlightStyle } from "@/rules/token-conditions";
-import { COUNTER_ZOOM } from "./MapTokenSlot";
+import { COUNTER_ZOOM, findBoardTokenSize, findGhostTokenSize, type TokenLayout } from "./MapTokenSlot";
 import { ToolPanel } from "./MapToolbar";
 import { SpotlightAura } from "./combat-turn";
 import type { TokenLightTarget } from "./use-map-lights";
@@ -63,13 +63,18 @@ const SCALE_STEP = 10;
 const SCALE_SLIDER_STEP = 5;
 export const ROTATION_STEP = 15;
 
-export function scaleTokenSize(size: string, transform: TokenTransform): string {
+function scaleTokenSize(size: string, transform: TokenTransform): string {
   return transform.scale === 100 ? size : `calc(${size} * ${transform.scale / 100})`;
 }
 
-export function scaleGhostSize(size: number, transform: TokenTransform): number {
+function scaleGhostSize(size: number, transform: TokenTransform): number {
   return Math.round((size * transform.scale) / 100);
 }
+
+export const findShownTokenSize = (layout: TokenLayout, cells: number, sizeScale: number, transform: TokenTransform) => ({
+  size: scaleTokenSize(findBoardTokenSize(layout, cells, sizeScale), transform),
+  screenPx: scaleGhostSize(findGhostTokenSize(layout, cells, sizeScale), transform),
+});
 
 export function findTokenRotationStyle(rotation: number) {
   return rotation ? { transform: `rotate(${rotation}deg)` } : undefined;
@@ -119,8 +124,8 @@ export function GroupedTokenFrame({ rotation }: { rotation: number }) {
 
 const HANDLE_PX = 44;
 const HANDLE_LABELS: Record<HandleKind, string> = {
-  rotate: "Повернути токен: тягніть по колу або стрілками",
-  scale: "Розмір токена: тягніть від центру чи до центру або стрілками",
+  rotate: "Повернути: тягніть по колу або стрілками",
+  scale: "Розмір: тягніть від центру чи до центру або стрілками",
 };
 
 /// Кутова ручка простягається лише назовні від кута, тож не перекриває сам токен.

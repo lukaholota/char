@@ -22,10 +22,10 @@ import { listFixedSkillProficiencies } from "@/rules/proficiency";
 import { buildSubclassPickGroup, findSubclassSkillGroup, findSubclassSkillPicks, settleSubclassPicks } from "./subclass-skill-picks";
 
 interface Props {
-  race: RaceI
-  raceVariant?: RaceVariant | null
-  selectedClass: ClassI
-  background: BackgroundI
+  race: Pick<RaceI, "skillProficiencies" | "subraces" | "raceChoiceOptions">
+  raceVariant?: Pick<RaceVariant, "name"> | null
+  selectedClass: Pick<ClassI, "ruleset" | "skillProficiencies" | "subclasses">
+  background: Pick<BackgroundI, "skillProficiencies">
   formId: string
   onNextDisabledChange?: (disabled: boolean) => void
   activeFeatures?: any[]

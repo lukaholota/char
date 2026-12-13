@@ -219,10 +219,11 @@ type ViewPanelProps = {
   cutoutOutline: { isOn: boolean; onChange: (isOn: boolean) => void };
   partyPortraits: { isOn: boolean; onChange: (isOn: boolean) => void };
   weather: { isOn: boolean; onChange: (isOn: boolean) => void } | null;
+  waterMotion: { isOn: boolean; onChange: (isOn: boolean) => void } | null;
   onClose: () => void;
 };
 
-export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, creatureNames, cutoutOutline, partyPortraits, weather, onClose }: ViewPanelProps) {
+export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, creatureNames, cutoutOutline, partyPortraits, weather, waterMotion, onClose }: ViewPanelProps) {
   return (
     <ToolPanel title="Вигляд" onClose={onClose}>
       {hasGrid ? <Hint>Токени займають клітинки сітки й ростуть разом із мапою.</Hint> : <TokenScaleSlider scale={tokenScale} onChange={onTokenScaleChange} />}
@@ -234,6 +235,7 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
       <DevicePreferenceRows />
       <SceneVolumeSlider />
       {weather ? <SwitchRow label="Показувати погоду в мене" isChecked={weather.isOn} onChange={weather.onChange} /> : null}
+      {waterMotion ? <SwitchRow label="Рух води й лави в мене" isChecked={waterMotion.isOn} onChange={waterMotion.onChange} /> : null}
       <Hint>Щоб показати всім точку на мапі, утримуйте на ній палець або кнопку миші.</Hint>
     </ToolPanel>
   );

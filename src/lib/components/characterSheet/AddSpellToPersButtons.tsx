@@ -7,7 +7,7 @@ import {
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { setSpellPresenceForPersByLink } from "@/lib/actions/spell-actions";
-import { getUserPersesSpellIndex } from "@/lib/actions/pers";
+import { getPersSpellKeys, getUserPersesSpellIndex } from "@/lib/actions/pers";
 import type { SpellLink } from "@/lib/spell-link";
 import { useModalBackButton } from "@/hooks/useModalBackButton";
 
@@ -127,10 +127,8 @@ export function AddToSinglePersButton({ link, persId, spellLevel }: { link: Spel
     async function check() {
       setLoading(true);
       try {
-        const data = await getUserPersesSpellIndex(link.ruleset);
-        if (cancelled) return;
-        const p = data.find((item) => item.persId === persId);
-        setHas(p ? hasSpellLink(p, link) : false);
+        const spellKeys = await getPersSpellKeys(persId);
+        if (!cancelled) setHas(spellKeys.includes(link.spellKey));
       } finally {
         if (!cancelled) setLoading(false);
       }
