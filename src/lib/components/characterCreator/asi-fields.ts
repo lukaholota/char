@@ -29,3 +29,7 @@ export const asiSystemCopy: Record<string, string> = {
   [asiSystems.SIMPLE]: "Швидкий старт — пересувайте значення вгору та вниз без калькулятора.",
   [asiSystems.CUSTOM]: "Повна свобода: введіть будь-які значення вручну, якщо ви знаєте що робите.",
 };
+
+export function showBonusAsLoss(label: string): string {
+  return label.replaceAll("+", "−");
+}

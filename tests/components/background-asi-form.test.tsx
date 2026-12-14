@@ -25,6 +25,7 @@ describe("KR18.2 — екран бонусів походження у режи�
     const [plusTwo, plusOne] = screen.getAllByRole("button", { name: /Сила/ });
     expect(plusTwo.textContent).toContain("15 → 13");
     expect(plusOne.textContent).toContain("15 → 14");
+    expect(document.body.textContent).not.toContain("+");
   });
 
   it("перемикає режим на +1/+1/+1 і сам проставляє всі три характеристики", () => {

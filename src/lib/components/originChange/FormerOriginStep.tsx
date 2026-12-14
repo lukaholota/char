@@ -38,7 +38,7 @@ export function FormerOriginStep({ pers, former, feats, title, formId, onNextDis
             isDefaultASI={racialBonus.isDefaultASI}
             groups={racialBonusGroups}
             choices={racialBonus.choices}
-            currentScores={pers.scores}
+            scoresToLower={pers.scores}
             onChange={(racialChoices) => updateFormerOriginDraft({ racialChoices })}
           />
         </section>

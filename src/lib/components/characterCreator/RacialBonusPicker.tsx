@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { attributes, attributesUrkShort } from "@/lib/components/characterCreator/asi-fields";
+import { attributes, attributesUrkShort, showBonusAsLoss } from "@/lib/components/characterCreator/asi-fields";
 import { normalizeRaceASI } from "@/lib/components/characterCreator/infoUtils";
 import { Ability } from "@/lib/prisma-enums";
 import type { RaceASI } from "@/lib/types/model-types";
@@ -22,11 +22,11 @@ type Props = {
   isDefaultASI: boolean;
   groups: readonly RacialBonusGroup[];
   choices: readonly RacialChoice[];
-  currentScores?: Readonly<Record<string, number>>;
+  scoresToLower?: Readonly<Record<string, number>>;
   onChange: (choices: RacialChoice[]) => void;
 };
 
-export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, groups, choices, currentScores, onChange }: Props) {
+export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, groups, choices, scoresToLower, onChange }: Props) {
   const raceAsi = useMemo(() => normalizeRaceASI(findEffectiveRacialASI({
     raceASI: race.ASI,
     variantASI: raceVariant?.overridesRaceASI,
@@ -34,6 +34,13 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
     subraceReplacesASI: Boolean(subrace?.replacesASI),
   })) as RaceASI, [race, raceVariant, subrace]);
   const fixedBonuses = useMemo(() => ({ ...raceAsi.basic?.simple, ...listSubraceBonuses(subrace) }), [raceAsi, subrace]);
+
+  const isPicked = (groupIndex: number, ability: Ability) => choices.some((choice) => choice.groupIndex === groupIndex && choice.selectedAbilities.includes(ability));
+  const describeLoweredScore = (ability: Ability, groupIndex: number, loss: number) => {
+    const lostInEarlierGroups = groups.reduce((total, group, index) => (index < groupIndex && isPicked(index, ability) ? total + group.value : total), 0);
+    const score = Number(scoresToLower?.[ability]) - lostInEarlierGroups;
+    return loss === 0 ? String(score) : `${score} → ${score - loss}`;
+  };
 
   const isTakenByUniqueRule = (groupIndex: number, ability: Ability) => {
     if (isDefaultASI) {
@@ -49,14 +56,15 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
       {groups.length === 0 && <p className="text-sm text-slate-400">Для цієї раси немає гнучких бонусів.</p>}
       {groups.map((group, groupIndex) => {
         const selected = choices.find((choice) => choice.groupIndex === groupIndex)?.selectedAbilities ?? [];
+        const groupName = scoresToLower ? showBonusAsLoss(group.groupName) : group.groupName;
         return (
-          <div key={groupIndex} role="group" aria-label={group.groupName} className="glass-panel border-gradient-rpg rounded-xl p-4">
+          <div key={groupIndex} role="group" aria-label={groupName} className="glass-panel border-gradient-rpg rounded-xl p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-semibold text-white">{group.groupName}</p>
+                <p className="text-sm font-semibold text-white">{groupName}</p>
                 <p className="text-xs text-slate-400">Оберіть {group.choiceCount}</p>
               </div>
-              <Badge variant="secondary" className="bg-white/5 text-white">+{group.value}</Badge>
+              <Badge variant="secondary" className="bg-white/5 text-white">{formatBonus(scoresToLower ? -group.value : group.value)}</Badge>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {attributesUrkShort.map(({ eng, ukr }) => {
@@ -72,7 +80,7 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
                     disabled={isDisabled}
                     onClick={() => onChange(toggleRacialChoice(choices, { groupIndex, choiceCount: group.choiceCount, ability: eng }))}
                   >
-                    <span className="text-sm">{ukr}{currentScores && <span className="ml-2 text-slate-400">{currentScores[eng]}</span>}</span>
+                    <span className="text-sm">{ukr}{scoresToLower && <span className={`ml-2 tabular-nums ${isSelected ? "text-slate-100" : "text-slate-400"}`}>{describeLoweredScore(eng, groupIndex, isSelected ? group.value : 0)}</span>}</span>
                     {isSelected && <Check className="h-4 w-4" />}
                   </Button>
                 );
@@ -85,8 +93,8 @@ export function RacialBonusPicker({ race, raceVariant, subrace, isDefaultASI, gr
         <div className="grid gap-3 sm:grid-cols-2">
           {Object.entries(fixedBonuses).map(([ability, value]) => (
             <div key={ability} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-4 py-3">
-              <span className="font-semibold text-white">{attributes.find(({ eng }) => eng === ability)?.ukr}</span>
-              <Badge variant="outline" className="border-white/15 bg-white/5 text-slate-100">{Number(value) > 0 ? "+" : ""}{value}</Badge>
+              <span className="font-semibold text-white">{attributes.find(({ eng }) => eng === ability)?.ukr}{scoresToLower && <span className="ml-2 font-normal tabular-nums text-slate-300">{describeLoweredScore(ability as Ability, groups.length, Number(value))}</span>}</span>
+              <Badge variant="outline" className="border-white/15 bg-white/5 text-slate-100">{formatBonus(scoresToLower ? -Number(value) : Number(value))}</Badge>
             </div>
           ))}
         </div>
@@ -110,6 +118,10 @@ export function RacialBonusModeSwitch({ isDefaultASI, onChange, id = "isDefaultA
       </div>
     </div>
   );
+}
+
+function formatBonus(value: number): string {
+  return value > 0 ? `+${value}` : `−${Math.abs(value)}`;
 }
 
 function toggleRacialChoice(choices: readonly RacialChoice[], { groupIndex, choiceCount, ability }: { groupIndex: number; choiceCount: number; ability: Ability }): RacialChoice[] {

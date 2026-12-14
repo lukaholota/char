@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
+import { showBonusAsLoss } from "@/lib/components/characterCreator/asi-fields";
 import { backgroundTranslations } from "@/lib/refs/translation";
 import type { BackgroundCategory } from "@prisma/client";
 import { Check } from "lucide-react";
@@ -64,7 +65,7 @@ export function BackgroundAsiForm({ step, background, draft, scoresBefore, isRem
             aria-pressed={candidate === mode}
             onClick={() => onChange(startBackgroundAsiDraft(candidate, step.allowedAbilities))}
           >
-            {MODE_LABELS[candidate]}
+            {isRemoval ? showBonusAsLoss(MODE_LABELS[candidate]) : MODE_LABELS[candidate]}
           </Button>
         ))}
       </div>
@@ -124,7 +125,7 @@ function AbilityPicker({
 }) {
   return (
     <div className="glass-panel border-gradient-rpg rounded-xl p-4">
-      <p className="text-sm font-semibold text-white">{title}</p>
+      <p className="text-sm font-semibold text-white">{isRemoval ? showBonusAsLoss(title) : title}</p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {abilities.map((ability) => {
           const isSelected = selected.includes(ability);

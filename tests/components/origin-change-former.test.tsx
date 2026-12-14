@@ -83,6 +83,14 @@ describe("крок зі старими бонусами", () => {
     expect(screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent)).toHaveLength(3);
   });
 
+  it("показує втрату: мінус замість плюса і яким стане число, зокрема коли +2 склали з двох блоків", () => {
+    const choices = [{ groupIndex: 0, choiceCount: 2, selectedAbilities: ["DEX" as const, "CON" as const] }, { groupIndex: 1, choiceCount: 1, selectedAbilities: ["DEX" as const] }];
+    renderStep(buildRace({ name: "FAIRY_MPMM", ASI: FLEXIBLE_ASI }), { race: { bonus: { isDefaultASI: true, choices } } });
+    expect(screen.getAllByRole("button", { pressed: true }).map((button) => button.textContent)).toEqual(["СПР13 → 12", "СТА14 → 13", "СПР12 → 11"]);
+    expect(screen.getByRole("group", { name: "−1 до Двох" })).not.toBeNull();
+    expect(document.body.textContent).not.toContain("+");
+  });
+
   it("записаний вибір іншої раси не підходить: сайт питає, як і раніше", () => {
     const choices = [{ groupIndex: 0, choiceCount: 1, selectedAbilities: ["WIS" as const] }];
     renderStep(buildRace({ name: "FAIRY_MPMM", ASI: FLEXIBLE_ASI }), { race: { bonus: { isDefaultASI: true, choices } } });
@@ -93,5 +101,7 @@ describe("крок зі старими бонусами", () => {
     renderStep(buildRace({ name: "ELF_2014", ASI: FIXED_ASI }));
     expect(screen.queryByText(/Сайт не записав/)).toBeNull();
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("13 → 11")).not.toBeNull();
+    expect(screen.getByText("−2")).not.toBeNull();
   });
 });
