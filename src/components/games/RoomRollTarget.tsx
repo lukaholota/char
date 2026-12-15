@@ -2,8 +2,10 @@
 
 import { Archive, Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { useDiceUIStore } from "@/lib/stores/diceUIStore";
+import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { cn } from "@/lib/utils";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -37,6 +39,28 @@ export function RollTargetSwitch({ view }: { view: GameSessionView }) {
       {isTarget ? <span className="h-2 w-2 shrink-0 rounded-full bg-arcane-300" aria-hidden /> : <Dices className="h-4 w-4" aria-hidden />}
       {isTarget ? "Кидки йдуть сюди" : "Кидати сюди"}
     </Button>
+  );
+}
+
+/// Ціль на мапі обирається лише там, куди йдуть кидки: на мапі іншої кампанії лоток каже чому й перемикає одним дотиком.
+export function TrayRoomSwitch({ roll }: { roll: DiceRollContext }) {
+  const view = useGameSessionLiveStore((state) => state.view);
+  const viewedRoomId = useGameSessionStore((state) => state.viewedRoomId);
+  const active = useGameSessionStore((state) => state.active);
+  if (!view || view.isArchived || view.id !== viewedRoomId || active?.id === view.id || roll.rollTarget !== undefined) return null;
+  const switchHere = () => {
+    changeRollTarget(view, true);
+    useDiceUIStore.getState().close();
+    openRoomRoll(roll);
+  };
+  return (
+    <div className="mx-4 mb-3 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 p-1.5 pl-3">
+      <p className="min-w-0 flex-1 text-sm text-slate-200">{active ? `Кидки йдуть у «${active.name}», тож ціль на цій мапі не обрати.` : "Кидки зараз бачите лише ви, тож ціль на мапі не обрати."}</p>
+      <Button type="button" onClick={switchHere} className="h-11 shrink-0 gap-2 px-3">
+        <Dices className="h-4 w-4" aria-hidden />
+        Кидати сюди
+      </Button>
+    </div>
   );
 }
 

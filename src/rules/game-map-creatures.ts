@@ -6,7 +6,7 @@ import type { TokenPosition } from "@/rules/game-map";
 import { isTokenInvisible, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { readTokenTransform, type TokenTransform } from "@/rules/token-transform";
 
-export const MAP_CREATURE_LIMITS = { perScene: 40, perAdd: 10, keyLength: 120, customNameLength: 40, imagesPerUser: 60 } as const;
+export const MAP_CREATURE_LIMITS = { perScene: 100, perAdd: 10, keyLength: 120, customNameLength: 40, imagesPerUser: 60 } as const;
 export const HIDDEN_CREATURE_NAME = "Невідома істота";
 export const MAP_CREATURE_RULESETS = ["RULES_2014", "RULES_2024"] as const;
 export type MapCreatureRuleset = (typeof MAP_CREATURE_RULESETS)[number];

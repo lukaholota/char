@@ -10,6 +10,7 @@ import { FreeDicePanel } from "./FreeDicePanel";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { useDiceRolls } from "./useDiceRolls";
 import { GameRollTargetBar } from "@/components/games/GameRollTargetBar";
+import { TrayRoomSwitch } from "@/components/games/RoomRollTarget";
 import { canRollTakeTarget, isAimedAtHeroes } from "@/lib/components/game/build-game-roll";
 import { DICE_TRAY_HEIGHT_VAR, DICE_TRAY_WIDTH_VAR, DICE_TRAY_Z_INDEX, findDiceFieldInsets, holdTrayResize, requestTrayResize, waitForAnimationFrames } from "./dice-tray-layout";
 
@@ -46,6 +47,7 @@ export function DiceTray() {
           onEdit={handleEdit}
         >
           <GameRollTargetBar isSheetRoll={isRollMode} isCreatureRoll={isRollMode && Boolean(rollContext?.isCreatureRoll)} isAimedAtHeroes={isRollMode && isAimedAtHeroes(rollContext)} canTarget={!isRollMode || canRollTakeTarget(rollContext)} pickedTarget={isRollMode ? rollContext.rollTarget : undefined} />
+          {isRollMode && canRollTakeTarget(rollContext) ? <TrayRoomSwitch roll={rollContext} /> : null}
           {isRollMode ? (
             <DiceRollPanel
               context={rollContext}
