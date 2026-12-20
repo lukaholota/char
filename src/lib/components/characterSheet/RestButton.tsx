@@ -39,6 +39,7 @@ interface RestButtonProps {
   triggerClassName?: string;
   triggerLabel?: string;
   triggerLabelClassName?: string;
+  triggerChevronClassName?: string;
 }
 
 export default function RestButton({
@@ -49,6 +50,7 @@ export default function RestButton({
   triggerClassName,
   triggerLabel,
   triggerLabelClassName,
+  triggerChevronClassName,
 }: RestButtonProps) {
   const router = useRouter();
   const { commitOperation } = useOfflineQueue();
@@ -140,7 +142,7 @@ export default function RestButton({
           >
             <Moon className="w-4 h-4" />
             <span className={triggerLabelClassName ?? "hidden sm:inline"}>{triggerLabel ?? restTranslations.rest}</span>
-            <ChevronDown className="w-3 h-3" />
+            <ChevronDown className={triggerChevronClassName ?? "w-3 h-3"} aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

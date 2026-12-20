@@ -2,7 +2,7 @@ import { getAllClasses, type ClassData, type ClassFeature, type SubclassData } f
 import { buildClassReadingHref, findFeatureKey, findPlainEnglishName } from "@/lib/catalogs/reading-target";
 import { toEntitySlug } from "@/lib/slug-utils";
 import { normalizeContentName, type HydrationTarget } from "./content-hydration";
-import { resolvePrimaryBinding } from "./bindings";
+import { entityIdentity, resolvePrimaryBinding } from "./bindings";
 import type { AnalysisArticle, ContentReference, EntityBinding, TranslationRevision } from "./types";
 
 type FeatureReference = { reference: ContentReference; target: HydrationTarget; classKey: string; classEngName: string; subclassKey: string | null; featureKey: string; level: number };
@@ -51,7 +51,14 @@ function collectSectionScopes(article: AnalysisArticle, revisions: TranslationRe
 export function collectArticleFeatureHydration(article: AnalysisArticle, revisions: TranslationRevision[], bindings: readonly EntityBinding[], articleSubclassKey?: string) {
   const classes = getAllClasses(article.ruleset);
   const features = collectFeatureReferences(classes);
-  for (const feature of features) attachBoundFeatureAnalysis(feature, bindings, article.ruleset);
+  const bindingsByEntity = new Map<string, EntityBinding[]>();
+  for (const binding of bindings) {
+    const key = entityIdentity(binding.entity);
+    const candidates = bindingsByEntity.get(key);
+    if (candidates) candidates.push(binding);
+    else bindingsByEntity.set(key, [binding]);
+  }
+  for (const feature of features) attachBoundFeatureAnalysis(feature, bindingsByEntity, article.ruleset);
   const scopes = collectSectionScopes(article, revisions, classes, articleSubclassKey);
   const targets = features.flatMap((feature) => [feature.target, { ...feature.target, engName: feature.reference.engName }, ...scopes.filter((scope) => scope.classKey === feature.classKey
     && (feature.subclassKey === null || scope.subclassKey === feature.subclassKey)).map((scope) => ({ ...feature.target, sectionId: scope.sectionId, priority: feature.subclassKey ? 2 : 1 }))]);
@@ -68,10 +75,11 @@ export function collectArticleFeatureHydration(article: AnalysisArticle, revisio
   return { references: features.map((feature) => feature.reference), targets: [...targets, ...qualifiedClassTargets, ...components, ...frenzyAliases, ...shortNames] };
 }
 
-function attachBoundFeatureAnalysis(feature: FeatureReference, bindings: readonly EntityBinding[], ruleset: AnalysisArticle["ruleset"]) {
+function attachBoundFeatureAnalysis(feature: FeatureReference, bindingsByEntity: ReadonlyMap<string, EntityBinding[]>, ruleset: AnalysisArticle["ruleset"]) {
   if (!feature.subclassKey) return;
   const featureKey = feature.featureKey;
-  const bound = resolvePrimaryBinding(bindings, { ruleset, kind: "feature", parentKey: feature.subclassKey, entityKey: featureKey });
+  const entity = { ruleset, kind: "feature" as const, parentKey: feature.subclassKey, entityKey: featureKey };
+  const bound = resolvePrimaryBinding(bindingsByEntity.get(entityIdentity(entity)) ?? [], entity);
   if (bound.status === "resolved") feature.reference.feature = { entity: { ruleset, kind: "subclass", parentKey: feature.classKey, entityKey: feature.subclassKey }, featureKey,
     level: feature.level };
 }

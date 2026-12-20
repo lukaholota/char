@@ -11,7 +11,8 @@ export type TerrainSurface = { aspect: number; width: number; height: number; ce
 export type TerrainWalls = { chains: WallChain[]; gaps: WallGap[] };
 export type TerrainPainter = ReturnType<typeof createTerrainPainter>;
 
-const SHADOW = { color: "rgba(0, 0, 0, 0.75)", cells: 0.45 };
+const OUTER_SHADOW = { color: "rgba(0, 0, 0, 0.8)", cells: 0.6, spreadCells: 0.5 };
+const SHADOW_SHIFT = 100_000;
 const OUTLINE_COLOR = "#15110d";
 const DOOR_COLOR = "#7a4f2a";
 const GLASS_COLOR = "#b9d8e4";
@@ -67,7 +68,7 @@ export function createTerrainPainter(out: HTMLCanvasElement, start: TerrainSurfa
     items.slice(drawn.length).forEach((item) => drawItem(item, { floors, paint, scratch }, surface, findBounds));
     drawn = items;
     clearCanvas(walls);
-    drawWalls(getContext(walls), shape, surface);
+    drawWalls(getContext(walls), shape, items.filter(hasVisibleWalls).map((room) => findPixelOutline(room, surface)), surface);
     clearCanvas(out);
     [floors, paint, walls].forEach((layer) => getContext(out).drawImage(layer, 0, 0));
   }
@@ -79,6 +80,7 @@ export function createTerrainPainter(out: HTMLCanvasElement, start: TerrainSurfa
 /// Кімната, що злилася з чужою, розширює місце вже намальованих мазків.
 const isTied = (item: TerrainItem) => item.kind === "stroke" && item.roomId !== null;
 const isJoining = (item: TerrainItem) => item.kind === "room" && item.isMerged && item.wall !== null;
+const hasVisibleWalls = (item: TerrainItem) => item.kind === "room" && Boolean(item.wall?.look);
 
 function drawItem(item: TerrainItem, { floors, paint, scratch }: Record<"floors" | "paint" | "scratch", HTMLCanvasElement>, surface: TerrainSurface, findBounds: StrokeBounds) {
   if (item.kind === "stroke") return drawStroke(item, paint, scratch, surface, findBounds);
@@ -236,20 +238,33 @@ function spreadAlongPath(points: ViewPoint[], gap: number): ViewPoint[] {
 type WallLine = { chain: WallChain; points: ViewPoint[]; thickness: number };
 
 /// Спершу всі тіні, тоді всі контури: сусідня стіна не має отримати тінь зверху.
-function drawWalls(context: CanvasRenderingContext2D, { chains, gaps }: TerrainWalls, surface: TerrainSurface) {
+/// Тінь лягає лише назовні кімнат, як від будівлі на землю: підлога всередині лишається чистою.
+function drawWalls(context: CanvasRenderingContext2D, { chains, gaps }: TerrainWalls, rooms: ViewPoint[][], surface: TerrainSurface) {
   const lines = chains.flatMap((chain): WallLine[] => {
     const thickness = Math.max(1, chain.wall.thickness * surface.width);
     return chain.wall.look ? [{ chain, thickness, points: extendEnds(chain, chain.points.map((point) => toPixel(point, surface.width)), thickness / 2) }] : [];
   });
   const rim = Math.max(1, surface.cell * 0.035);
   context.save();
-  Object.assign(context, { lineJoin: "miter", miterLimit: MITER_LIMIT, lineCap: "butt", strokeStyle: OUTLINE_COLOR, shadowColor: SHADOW.color, shadowBlur: surface.cell * SHADOW.cells });
-  lines.forEach((line) => strokeWall(context, line, 0));
-  context.shadowColor = "transparent";
+  Object.assign(context, { lineJoin: "miter", miterLimit: MITER_LIMIT, lineCap: "butt", strokeStyle: OUTLINE_COLOR, shadowColor: OUTER_SHADOW.color, shadowBlur: surface.cell * OUTER_SHADOW.cells, shadowOffsetX: SHADOW_SHIFT });
+  lines.forEach((line) => strokeShadowOnly(context, line, surface.cell * OUTER_SHADOW.spreadCells));
+  Object.assign(context, { shadowColor: "transparent", shadowOffsetX: 0, globalCompositeOperation: "destination-out", fillStyle: "#000" });
+  rooms.forEach((outline) => {
+    tracePath(context, outline, true);
+    context.fill();
+  });
+  context.globalCompositeOperation = "source-over";
   lines.forEach((line) => strokeWall(context, line, rim * 2));
   lines.forEach((line) => drawWallBody(context, line, surface));
   gaps.forEach((gap) => drawOpening(context, gap, surface, rim));
   context.restore();
+}
+
+/// Сама лінія лягає далеко за полотно, на мапу падає лише тінь: густа біля стіни, без темної смуги.
+function strokeShadowOnly(context: CanvasRenderingContext2D, { chain, points, thickness }: WallLine, spread: number) {
+  context.lineWidth = thickness + spread;
+  tracePath(context, points.map((point) => ({ x: point.x - SHADOW_SHIFT, y: point.y })), chain.isClosed);
+  context.stroke();
 }
 
 function strokeWall(context: CanvasRenderingContext2D, { chain, points, thickness }: WallLine, rim: number) {

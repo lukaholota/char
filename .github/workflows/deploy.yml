@@ -2,7 +2,7 @@ name: Checks → Image → Deploy
 
 # Один воркфлоу замість двох. Раніше `image.yml` збирав образ окремо, бо старий `deploy.yml`
 # викочував на інший сервер і чіпати його було не можна; після переїзду ця причина зникла.
-# rules-coverage, checks і image ідуть паралельно, deploy чекає на всі три. Поки вони йшли
+# rules-coverage, checks, tests і image ідуть паралельно, deploy чекає на всі. Поки вони йшли
 # ланцюжком, пуш їхав на прод ~12 хв, з них ~4,5 хв — очікування чужої джоби. Образ, що не
 # пройшов тести, лежить у GHCR лише під SHA; `:latest` ставиться в deploy, після тестів.
 
@@ -80,12 +80,46 @@ jobs:
       - name: Lint
         run: bun run lint
 
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Prisma Generate
+        run: bunx prisma generate
+        env:
+          DATABASE_URL: "postgresql://none:none@127.0.0.1:1/none_test"
+
       # `test:no-db` підставляє мертву адресу сам. Це не косметика, а сама перевірка: якщо
       # у набір знову заповзе файл, що ходить у базу, крок стане червоним із назвою файлу.
       # Тести, яким база потрібна, живуть у vitest.integration.config.mts і ганяються локально
       # (`bun run test:integration`) — свідомо, див. Р32.
       - name: Tests
-        run: bun run test:no-db
+        run: bun run test:no-db --shard=${{ matrix.shard }}/3
+        env:
+          TEST_FILE_DURATIONS_PATH: .vitest/no-db-${{ matrix.shard }}.json
+
+      - name: Upload test durations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-durations-${{ matrix.shard }}
+          path: .vitest/no-db-${{ matrix.shard }}.json
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   # Карантин не тримає деплой: джоба лише показує, чи його тести досі червоні на раннері.
   # Зелений прогін — привід повернути файл у `test:no-db` (vitest.quarantine-files.mts).
@@ -129,21 +163,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # `prisma generate` нікуди не підключається, але prisma.config.ts падає на порожньому
-      # DATABASE_URL. Адреса завідомо мертва — жива база збірці більше не потрібна.
-      - name: Prisma Generate
-        run: bunx prisma generate
-        env:
-          DATABASE_URL: "postgresql://build:build@127.0.0.1:1/none"
-
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -176,11 +195,14 @@ jobs:
             NEXT_PUBLIC_SENTRY_DSN=${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_POSTHOG_KEY=${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
             NEXT_PUBLIC_POSTHOG_HOST=${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Окремий експорт усіх проміжних шарів у GHA коштував до 15 хв на реліз 13.12.2026.
+          cache-from: |
+            type=registry,ref=ghcr.io/lukaholota/char:latest
+            type=gha
+          cache-to: type=inline
 
   deploy:
-    needs: [rules-coverage, checks, image]
+    needs: [rules-coverage, checks, tests, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read

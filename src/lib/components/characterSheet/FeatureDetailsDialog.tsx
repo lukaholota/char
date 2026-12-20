@@ -14,10 +14,12 @@ import { Input } from "@/components/ui/input";
 import { MAX_CUSTOM_FEATURE_NAME, canRemoveFromSheet } from "@/rules/sheet-feature-overrides";
 import { RemoveFromSheetButton } from "@/lib/components/characterSheet/RemovedFeatures";
 import { SubclassOptionRechoiceDialog } from "@/lib/components/characterSheet/SubclassOptionRechoiceDialog";
+import { MetamagicChoiceDialog } from "@/lib/components/characterSheet/MetamagicChoiceDialog";
 import { buildSpellLinkForSpell, openSpellLink } from "@/lib/spell-link";
 import type { FeatureSpellRow } from "@/lib/logic/free-feat-spell-casts";
 import { capturePostHogEvent } from "@/lib/monitoring/posthog-client";
 import { findSheetFeatureResourceKey, PinSheetResource } from "./sheet-resource-pins";
+import { UsesMaxBonusField } from "./UsesMaxBonusField";
 
 type Props = {
   persId: number;
@@ -38,6 +40,8 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
   const [isRechoiceOpen, setIsRechoiceOpen] = useState(false);
   const canEdit = !isReadOnly && Boolean(feature?.descriptionTarget);
   const rechoosableGroupName = !isReadOnly ? feature?.rechoosableGroupName ?? null : null;
+  const canChangeMetamagic = !isReadOnly && Boolean(feature?.canChangeMetamagic);
+  const [isMetamagicOpen, setIsMetamagicOpen] = useState(false);
 
   const savedDraft = feature ? buildEditableDescription(feature.description, Boolean(feature.hasCustomDescription)) : "";
 
@@ -109,6 +113,10 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
 
         {spells && spells.length > 0 && !isEditing ? <FeatureSpellLinks spells={spells} onOpen={onClose} /> : null}
 
+        {!isReadOnly && !isEditing && feature?.featureId && typeof feature.usesPer === "number" ? (
+          <UsesMaxBonusField persId={persId} feature={feature} onSaved={onDescriptionSaved} />
+        ) : null}
+
         {!isReadOnly && !isEditing && feature?.featureId && typeof feature.usesPer === "number" && feature.usesPer > 0 ? (
           <PinSheetResource persId={persId} resourceKey={findSheetFeatureResourceKey(feature)} />
         ) : null}
@@ -117,6 +125,13 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
           <Button type="button" variant="secondary" className="h-11 gap-2 sm:h-9 sm:self-start" onClick={() => setIsRechoiceOpen(true)}>
             <Repeat className="h-4 w-4" />
             Змінити вибір
+          </Button>
+        ) : null}
+
+        {canChangeMetamagic && !isEditing ? (
+          <Button type="button" variant="secondary" className="h-11 gap-2 sm:h-9 sm:self-start" onClick={() => setIsMetamagicOpen(true)}>
+            <Repeat className="h-4 w-4" />
+            Змінити метамагію
           </Button>
         ) : null}
 
@@ -157,6 +172,17 @@ export function FeatureDetailsDialog({ persId, feature, spells, title, isReadOnl
           groupName={rechoosableGroupName}
           open={isRechoiceOpen}
           onOpenChange={setIsRechoiceOpen}
+          onSaved={() => {
+            onDescriptionSaved();
+            onClose();
+          }}
+        />
+      ) : null}
+      {canChangeMetamagic ? (
+        <MetamagicChoiceDialog
+          persId={persId}
+          open={isMetamagicOpen}
+          onOpenChange={setIsMetamagicOpen}
           onSaved={() => {
             onDescriptionSaved();
             onClose();

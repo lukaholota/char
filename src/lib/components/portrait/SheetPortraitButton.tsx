@@ -28,7 +28,7 @@ export function SheetPortraitButton({ persId, name, portraitKey, canEdit, onPort
 
   return (
     <>
-      <button type="button" {...bindDrop} onClick={() => setOpen(true)} className={cn("aspect-square w-16 shrink-0 transition hover:brightness-110 md:w-20", isOver && "ring-2 ring-arcane-400", PRIVATE_ELEMENT_CLASS)} aria-label={canEdit ? "Портрет персонажа: змінити" : "Портрет персонажа"}>
+      <button type="button" {...bindDrop} onClick={() => setOpen(true)} className={cn("aspect-square w-12 shrink-0 transition hover:brightness-110 sm:w-16 md:w-20", isOver && "ring-2 ring-arcane-400", PRIVATE_ELEMENT_CLASS)} aria-label={canEdit ? "Портрет персонажа: змінити" : "Портрет персонажа"}>
         <FramedIllustration
           src={portraitKey ? buildMediaImageUrl(portraitKey, "full") : null}
           alt={`Портрет: ${name}`}

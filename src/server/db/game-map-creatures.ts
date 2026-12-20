@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { applyHitPointChange, findCreatureHitPoints, rollCreatureMaxHitPoints, type HitPointChange } from "@/rules/creature-hit-points";
 import { readCreatureResources } from "@/rules/game-creature-resources";
 import type { TokenLight } from "@/rules/game-lighting";
-import { findPastePosition, type TokenPosition } from "@/rules/game-map";
+import { clampTokenPosition, findPastePosition, OFF_MAP_REACH, type TokenPosition } from "@/rules/game-map";
 import {
   MAP_CREATURE_LIMITS,
   findCreatureGroupKey,
@@ -26,7 +26,7 @@ import { buildCreatureLookFilter, isOwnTokenImage } from "@/server/db/token-imag
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 
 /// Майстер керує будь-якою істотою, гравець — лише тією, яку майстер передав його героєві.
-export async function findCreatureCommand(sessionId: number, userId: number, creatureId: number): Promise<GameSessionResult<null>> {
+export async function findCreatureCommand(sessionId: number, userId: number, creatureId: number): Promise<GameSessionResult<{ isGm: boolean }>> {
   const [membership, creature] = await Promise.all([
     findMembership(sessionId, userId),
     prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { controller: { select: { userId: true } } } }),
@@ -35,7 +35,7 @@ export async function findCreatureCommand(sessionId: number, userId: number, cre
   if (membership.gameSession.archivedAt) return fail("archived");
   if (!creature) return fail("creature_gone");
   if (membership.role !== "GM" && creature.controller?.userId !== userId) return fail("forbidden");
-  return { ok: true, value: null };
+  return { ok: true, value: { isGm: membership.role === "GM" } };
 }
 
 /// heroId null повертає істоту майстрові.
@@ -118,9 +118,9 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     const taken = siblings.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
     const isWalking = original.gameSceneId !== sceneId;
     const [number] = isWalking && !taken.includes(original.number) ? [original.number] : findFreeCreatureNumbers(taken, 1);
-    const at = pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step));
+    const at = pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step, OFF_MAP_REACH));
     const hpMax = rollCreatureMaxHitPoints(entry.hp);
-    const { id: _id, createdAt: _createdAt, conditions, exhaustionLevel, resources, ...look } = original;
+    const { id: _id, createdAt: _createdAt, groupKey: _groupKey, conditions, exhaustionLevel, resources, ...look } = original;
     const state = isWalking ? { conditions, exhaustionLevel, floor: null } : { hpMax, hpCurrent: hpMax, hpTemp: 0 };
     const copiedResources = readCreatureResources(resources).map((resource) => isWalking ? resource : { ...resource, remaining: resource.max });
     const copy = await tx.gameMapCreature.create({ data: { ...look, ...state, resources: copiedResources, gameSceneId: sceneId, number, tokenX: at?.x ?? null, tokenY: at?.y ?? null }, select: { id: true } });
@@ -153,9 +153,10 @@ export async function renameMapCreature(sessionId: number, userId: number, creat
 export async function moveMapCreature(sessionId: number, userId: number, creatureId: number, position: TokenPosition, floor?: number | null): Promise<GameSessionResult<null>> {
   const command = await findCreatureCommand(sessionId, userId, creatureId);
   if (!command.ok) return command;
+  const at = command.value.isGm ? position : clampTokenPosition(position);
   const moved = await prisma.gameMapCreature.updateMany({
     where: { id: creatureId, gameSessionId: sessionId, scene: { mapImageKey: { not: null } } },
-    data: { tokenX: position.x, tokenY: position.y, floor },
+    data: { tokenX: at.x, tokenY: at.y, floor },
   });
   if (!moved.count) return fail("creature_gone");
   await signalGameSession(sessionId, "session");

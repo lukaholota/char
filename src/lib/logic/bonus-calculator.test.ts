@@ -615,6 +615,24 @@ describe("хват двома руками", () => {
   });
 });
 
+describe("зброя в другій руці", () => {
+  const dueling = { featureId: 50, engName: "Fighting Style: Dueling", bonusToMeleeOneHandedWeaponDamage: 2 };
+  const shortsword = { isProficient: true, isTwoHanded: false, isOffHand: true, twoHandedDamage: null, weapon: { name: "SHORTSWORD", weaponType: "MARTIAL_WEAPON", properties: ["FINESSE", "LIGHT"], isRanged: false, damage: "1d6" } };
+  const rogue = (draft: Record<string, unknown> = {}) => buildPers({ level: 5, dex: 16, ruleset: "RULES_2014", armors: [], wearsShield: false, ...draft } as never);
+
+  it("не додає додатний модифікатор і Дуель, а відʼємний лишає", () => {
+    expect(calculateWeaponDamageBonus(rogue(), { ...shortsword, isOffHand: false } as never)).toBe(3);
+    expect(calculateWeaponDamageBonus(rogue({ features: [{ feature: dueling }] }), shortsword as never)).toBe(0);
+    expect(calculateWeaponDamageBonus(rogue({ dex: 8, str: 6 }), shortsword as never)).toBe(-1);
+  });
+
+  it("стиль «Бій двома зброями» повертає модифікатор — з класу, з опції стилю чи з риси 2024", () => {
+    expect(calculateWeaponDamageBonus(rogue({ features: [{ feature: { featureId: 51, engName: "Two-Weapon Fighting" } }] }), shortsword as never)).toBe(3);
+    expect(calculateWeaponDamageBonus(rogue({ choiceOptions: [{ optionNameEng: "Two-Weapon Fighting (Swords)", features: [] }] }), shortsword as never)).toBe(3);
+    expect(calculateWeaponDamageBonus(rogue({ ruleset: "RULES_2024", feats: [{ feat: { name: "TWO_WEAPON_FIGHTING" } }] }), shortsword as never)).toBe(3);
+  });
+});
+
 describe("власні навички", () => {
   const skill = { ability: "WIS", bonus: 0 } as const;
   const wise = (draft: Record<string, unknown> = {}) => buildPers({ level: 5, wis: 16, ...draft });

@@ -2,7 +2,7 @@ import { readCreatureResources, type CreatureResource } from "./game-creature-re
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { findCreatureHitPoints, isCreatureDown, type CreatureHitPoints } from "@/rules/creature-hit-points";
 import type { TokenLight } from "@/rules/game-lighting";
-import type { TokenPosition } from "@/rules/game-map";
+import { isOnMap, type TokenPosition } from "@/rules/game-map";
 import { isTokenInvisible, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { readTokenTransform, type TokenTransform } from "@/rules/token-transform";
 
@@ -148,7 +148,7 @@ export function findFreeCreatureNumbers(takenNumbers: number[], count: number): 
   return free;
 }
 
-/// Гравці бачать лише видимих істот на мапі: ряд під мапою — підготовка майстра до бою.
+/// Гравці бачать лише видимих істот на мапі: ряд під мапою й чорне поле довкола — підготовка майстра до бою.
 export function buildMapCreatureViews(
   rows: MapCreatureRow[],
   findEntry: (key: string, ruleset: MapCreatureRuleset) => MapCreatureCatalogEntry | null,
@@ -159,7 +159,7 @@ export function buildMapCreatureViews(
   for (const row of rows) copiesByGroup.set(findCreatureGroupKey(row), (copiesByGroup.get(findCreatureGroupKey(row)) ?? 0) + 1);
   const isMine = (row: MapCreatureRow) => row.controllerMemberId != null && myHeroIds.includes(row.controllerMemberId);
   return rows
-    .filter((row) => isGm || (row.tokenX !== null && (isMine(row) || !isTokenInvisible(row.conditions))))
+    .filter((row) => isGm || (row.tokenX !== null && row.tokenY !== null && isOnMap({ x: row.tokenX, y: row.tokenY }) && (isMine(row) || !isTokenInvisible(row.conditions))))
     .map((row) => {
       const canSeeStatblock = isGm || isMine(row);
       const entry = findEntry(row.creatureKey, row.ruleset);

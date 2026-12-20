@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import type { SourceSelection } from "@/lib/catalog-source-filter";
 import { getSearchParamsFromLocation, replaceUrlSearchParams } from "@/lib/catalog-url-helpers";
 
 type InitialSearchParams = Record<string, string | string[] | undefined>;
@@ -9,7 +11,7 @@ type InitialSearchParams = Record<string, string | string[] | undefined>;
 /// Каталоги статичні (KR22.4): вони нічого не передають, а фільтри з адреси читає `sync()` нижче
 /// одразу після монтування. Прапорець лишений для `/spells` і `/magic-items` — вони динамічні
 /// через режим вбудовування з листа персонажа.
-export function useCatalogUrlSync<T extends { q: string }>(
+export function useCatalogUrlSync<T extends { q: string; source?: SourceSelection }>(
   parseSelection: (params: URLSearchParams) => T,
   initialSearchParams: InitialSearchParams = {}
 ) {
@@ -21,7 +23,7 @@ export function useCatalogUrlSync<T extends { q: string }>(
   const [qInput, updateQInput] = useState(initialQ);
   const debounceRef = useRef<number | null>(null);
 
-  const [selection, setSelection] = useState<T>(() => {
+  const [urlSelection, setSelection] = useState<T>(() => {
     const urlParams = new URLSearchParams();
     for (const [key, value] of Object.entries(initialSearchParams)) {
       const v = Array.isArray(value) ? value[0] : value;
@@ -63,6 +65,12 @@ export function useCatalogUrlSync<T extends { q: string }>(
       replaceUrlSearchParams(next);
     }, 250);
   }, []);
+
+  const switches = useSourceSwitches();
+  const selection = useMemo(
+    () => (urlSelection.source ? { ...urlSelection, source: { ...urlSelection.source, switches } } : urlSelection),
+    [urlSelection, switches],
+  );
 
   return {
     qInput,

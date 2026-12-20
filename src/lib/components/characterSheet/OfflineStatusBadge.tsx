@@ -17,7 +17,7 @@ const READINESS_LABEL = {
   failed: { icon: <TriangleAlert aria-hidden className="h-3 w-3" />, label: "Офлайн не збережено", tone: "text-amber-300/80" },
 } as const;
 
-export default function OfflineStatusBadge({ readiness, className }: { readiness: OfflineReadiness; className?: string }) {
+export default function OfflineStatusBadge({ readiness, className, readinessLabelClassName }: { readiness: OfflineReadiness; className?: string; readinessLabelClassName?: string }) {
   const { isOnline, pendingCount, syncStatus, flush } = useOfflineQueue();
 
   if (isOnline && pendingCount === 0) {
@@ -26,7 +26,7 @@ export default function OfflineStatusBadge({ readiness, className }: { readiness
     return (
       <span data-offline-readiness={readiness} role="status" className={`inline-flex items-center gap-1 ${tone}`}>
         {icon}
-        {label}
+        <span className={readinessLabelClassName}>{label}</span>
       </span>
     );
   }

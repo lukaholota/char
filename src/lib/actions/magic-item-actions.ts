@@ -8,9 +8,7 @@ import {
   findAttunementLimitError,
   findMagicItemPersId,
   findPersMagicItemCharges,
-  hasMagicItemLink,
   isMagicItemOfPersRuleset,
-  removeMagicItemLinks,
   savePersMagicItemCharges,
   isWeaponOfPers,
   updatePersMagicItem,
@@ -21,6 +19,7 @@ import { drinkPersPotion, type PotionDrinkResult } from "@/server/db/potion-drin
 import { findUserIdByEmail } from "@/server/db/users";
 import { revalidatePath } from "next/cache";
 import { applyChargesMax, applyChargesStep, type MagicItemCharges } from "@/rules/magic-item-charges";
+import { MAGIC_ITEM_QUANTITY_LIMIT, isMagicItemQuantity } from "@/rules/magic-item-quantity";
 
 type ChargesResult = { success: true } | { success: false; error: string };
 
@@ -50,6 +49,10 @@ export async function updateMagicItem(
   if (updates.isAttuned) {
     const limitError = await findAttunementLimitError(persId, persMagicItemId);
     if (limitError) return { success: false, error: limitError };
+  }
+
+  if (updates.quantity !== undefined && !isMagicItemQuantity(updates.quantity)) {
+    return { success: false, error: `Кількість — ціле число від 1 до ${MAGIC_ITEM_QUANTITY_LIMIT}` };
   }
 
   if (updates.persWeaponId != null && !(await isWeaponOfPers(updates.persWeaponId, persId))) {
@@ -139,30 +142,7 @@ export async function drinkPotion(persMagicItemId: number): Promise<PotionDrinkR
   return result;
 }
 
-export async function toggleMagicItemForPers({
-  persId,
-  magicItemId,
-}: {
-  persId: number;
-  magicItemId: number;
-}): Promise<{ success: true; added: boolean } | { success: false; error: string }> {
-  const owned = await assertOwnsPers(persId);
-  if (!owned.ok) return { success: false, error: owned.error };
-
-  const existing = await hasMagicItemLink(persId, magicItemId);
-
-  if (existing) {
-    await removeMagicItemLinks(persId, magicItemId);
-
-    revalidatePath(`/char/${persId}`);
-    return { success: true, added: false };
-  }
-
-  const added = await linkMagicItem(persId, magicItemId);
-  return added.success ? { success: true, added: true } : added;
-}
-
-/// Ще один такий самий предмет: «Додати зброю» дає другий меч, а не прибирає перший.
+/// Каталог, меню «Додати до персонажа» й «Додати зброю» завжди додають ще один примірник; прибирають його на листі.
 export async function addMagicItemToPers({ persId, magicItemId }: { persId: number; magicItemId: number }): Promise<{ success: true } | { success: false; error: string }> {
   const owned = await assertOwnsPers(persId);
   if (!owned.ok) return { success: false, error: owned.error };

@@ -8,6 +8,7 @@ import {
   collectCreatureTypes,
   matchesCreatureSelection,
 } from "@/lib/bestiary-index";
+import { ALL_SOURCES_SHOWN } from "@/lib/catalog-settings";
 import { getAllCreatures, getCreatureIndex } from "@/lib/bestiaryData";
 import {
   findCreatureKeysMatchingText,
@@ -50,7 +51,7 @@ const emptySelection = (q = "") => ({
   types: new Set<string>(),
   sizes: new Set<string>(),
   crs: new Set<string>(),
-  source: { sources: new Set<string>(), homebrew: true },
+  source: { sources: new Set<string>(), homebrew: true, switches: ALL_SOURCES_SHOWN },
   moves: new Set<string>(),
 });
 

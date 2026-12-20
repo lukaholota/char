@@ -6,16 +6,17 @@ export const STROKE_POINT_LIMIT = 400;
 
 type ViewPoint = { x: number; y: number };
 
-export const roundShare = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 10_000) / 10_000;
+/// reach — на скільки частка може вийти за край мапи: майстер кладе нотатки в чорне поле поруч.
+export const roundShare = (value: number, reach = 0) => Math.round(Math.min(1 + reach, Math.max(reach ? -reach : 0, value)) * 10_000) / 10_000;
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-export function parseStrokePoints(raw: unknown): TokenPosition[] | null {
+export function parseStrokePoints(raw: unknown, reach = 0): TokenPosition[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > STROKE_POINT_LIMIT) return null;
   const points: TokenPosition[] = [];
   for (const point of raw) {
     const { x, y } = (point ?? {}) as Record<string, unknown>;
     if (!isFiniteNumber(x) || !isFiniteNumber(y)) return null;
-    points.push({ x: roundShare(x), y: roundShare(y) });
+    points.push({ x: roundShare(x, reach), y: roundShare(y, reach) });
   }
   return points;
 }

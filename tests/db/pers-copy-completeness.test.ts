@@ -188,7 +188,7 @@ async function createRichPers2024() {
       currentHp: 41, maxHp: 58, tempHp: 3,
       str: 16, dex: 14, con: 14, int: 12, wis: 10, cha: 8,
       gp: "123", raceStaticAcBonus: 1, heroicInspirationCount: 3, canStackHeroicInspiration: true, notes: "нотатки",
-      currentHitDice: { d10: 4 }, customProficiencies: "Своє володіння",
+      currentHitDice: { d10: 4 }, customProficiencies: "Своє володіння", usesMaxBonuses: { "pool:SORCERY_POINTS": 2 }, featureOrder: ["FEAT:1", "PERS:feature:2"],
       raceVariants: { connect: [{ raceVariantId: raceVariant.raceVariantId }] },
       raceChoiceOptions: { connect: [{ optionId: raceChoiceOption.optionId }] },
       choiceOptions: { connect: [{ choiceOptionId: choiceOption.choiceOptionId }] },

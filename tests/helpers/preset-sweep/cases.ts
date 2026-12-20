@@ -14,6 +14,9 @@ const BUILDS_DIRECTORY = "data/rpgbot/builds";
 export type StoredPreset = { slug: string; preset: ReadyPreset; recipe: BuildRecipe };
 export type PresetSweepCase = { slug: string; ruleset: Ruleset; targetLevel: number; customizedTrial?: number };
 
+const storedPresets = new Map<string, StoredPreset>();
+const levelsByPreset = new WeakMap<StoredPreset, number[]>();
+
 export function listPresetSweepCases(ruleset: Ruleset): PresetSweepCase[] {
   return listStoredPresets(ruleset).flatMap((stored) => listPresetLevels(stored).map((targetLevel) => ({ slug: stored.slug, ruleset, targetLevel })));
 }
@@ -25,19 +28,28 @@ export function listCustomizedSweepCases(ruleset: Ruleset, trials: number): Pres
 }
 
 export function listStoredPresets(ruleset: Ruleset): StoredPreset[] {
-  return listPresetSlugs().flatMap((slug) => {
-    const recipe = readRecipeOf(slug);
-    return recipe.ruleset === ruleset ? [{ slug, preset: readPreset(slug), recipe }] : [];
-  });
+  return listPresetSlugs().map(readStoredPreset).filter(({ recipe }) => recipe.ruleset === ruleset);
 }
 
 export function readStoredPreset(slug: string): StoredPreset {
-  return { slug, preset: readPreset(slug), recipe: readRecipeOf(slug) };
+  const existing = storedPresets.get(slug);
+  if (existing) return existing;
+  const preset = readyPresetSchema.parse(JSON.parse(readFileSync(`${READY_BUILDS_DIRECTORY}/${slug}.json`, "utf8")));
+  const recipe = buildRecipeSchema.parse(JSON.parse(readFileSync(`${BUILDS_DIRECTORY}/${preset.buildId}.json`, "utf8")));
+  const stored = { slug, preset, recipe };
+  storedPresets.set(slug, stored);
+  return stored;
 }
 
-export function listPresetLevels({ recipe, preset }: StoredPreset): number[] {
-  const levels = buildReadyPresetLevels(recipe, findCharacterCreationOptions(recipe.ruleset), preset.subraceKey);
-  return [1, ...(levels?.targetLevels ?? [])];
+export function listPresetLevels(stored: StoredPreset): number[] {
+  let levels = levelsByPreset.get(stored);
+  if (!levels) {
+    const { recipe, preset } = stored;
+    const readyLevels = buildReadyPresetLevels(recipe, findCharacterCreationOptions(recipe.ruleset), preset.subraceKey);
+    levels = [1, ...(readyLevels?.targetLevels ?? [])];
+    levelsByPreset.set(stored, levels);
+  }
+  return [...levels];
 }
 
 export function listLevelsOutsideExecutable(stored: StoredPreset): number[] {
@@ -52,16 +64,4 @@ export function listSupportedLevelsNotOffered(stored: StoredPreset): number[] {
 
 function listPresetSlugs(): string[] {
   return readdirSync(READY_BUILDS_DIRECTORY).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5)).sort();
-}
-
-function readPreset(slug: string): ReadyPreset {
-  return readyPresetSchema.parse(readPresetJson(slug));
-}
-
-function readPresetJson(slug: string): { buildId: string } {
-  return JSON.parse(readFileSync(`${READY_BUILDS_DIRECTORY}/${slug}.json`, "utf8"));
-}
-
-function readRecipeOf(slug: string): BuildRecipe {
-  return buildRecipeSchema.parse(JSON.parse(readFileSync(`${BUILDS_DIRECTORY}/${readPresetJson(slug).buildId}.json`, "utf8")));
 }

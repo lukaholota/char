@@ -7,11 +7,11 @@ import { useLiveTokenDrags } from "@/lib/components/game/live-token-drags";
 import { THUMBNAIL_PX } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import { snapToGrid, type MapFrame } from "@/rules/game-grid";
-import type { TokenPosition } from "@/rules/game-map";
+import { isOnMap, OFF_MAP_REACH, type TokenPosition } from "@/rules/game-map";
 import type { TokenConditions } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { TokenRef } from "./use-token-conditions";
-import type { GroupItem } from "./use-map-group";
+import type { MapGroup } from "./use-map-group";
 import type { MapFloors } from "./use-map-floors";
 import { SMALLEST_SCALE_WITH_NAMES, TOKEN_SIZE_PX } from "./use-token-scale";
 
@@ -39,7 +39,7 @@ export const OFF_FLOOR_CLASS = "opacity-40";
 
 export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted: boolean; isOutlined: boolean; rotation: number };
 export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; at: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
-export type TokenGroupBinding = { isGrouped: (key: string) => boolean; moveWith: (key: string, to: TokenPosition) => boolean; findMembers: () => GroupItem[] };
+export type TokenGroupBinding = Pick<MapGroup, "isGrouped" | "moveWith" | "findMembers" | "withGrab">;
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
 export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; creatureId?: number; persId?: number };
 
@@ -67,9 +67,9 @@ export function hasTokenNames(layout: TokenLayout, cells = 1): boolean {
   return layout.cellPx ? layout.cellPx * cells * layout.zoom >= SMALLEST_TOKEN_WITH_NAMES_PX : layout.scale >= SMALLEST_SCALE_WITH_NAMES;
 }
 
-/// Велика істота стає кутами на перетини ліній, середня — у центр клітинки.
+/// Велика істота стає кутами на перетини ліній, середня — у центр клітинки. У чорному полі сітки немає.
 export function snapTokenPosition(position: TokenPosition, layout: TokenLayout, cells: number): TokenPosition {
-  return layout.frame && layout.isSnappedToGrid ? snapToGrid(position, layout.frame, Math.max(1, Math.round(cells))) : position;
+  return layout.frame && layout.isSnappedToGrid && isOnMap(position) ? snapToGrid(position, layout.frame, Math.max(1, Math.round(cells))) : position;
 }
 
 /// Поки інструмент мапи забирає дотики собі, токени для них прозорі, тож вибраний дотиком токен шукаємо за рамкою кнопки.
@@ -101,8 +101,8 @@ export function MapTokenSlot({ position: landed, size, isGroupFollower = false, 
   const position = live ?? landed;
   const isGliding = Boolean(motion) && !motion?.isMovedLocally && !isGroupFollower;
   const style: CSSProperties = {
-    left: isGroupFollower ? `clamp(0%, calc((${position.x} + var(--group-dx, 0)) * 100%), 100%)` : `${position.x * 100}%`,
-    top: isGroupFollower ? `clamp(0%, calc((${position.y} + var(--group-dy, 0)) * 100%), 100%)` : `${position.y * 100}%`,
+    left: isGroupFollower ? `clamp(${-OFF_MAP_REACH * 100}%, calc((${position.x} + var(--group-dx, 0)) * 100%), ${(1 + OFF_MAP_REACH) * 100}%)` : `${position.x * 100}%`,
+    top: isGroupFollower ? `clamp(${-OFF_MAP_REACH * 100}%, calc((${position.y} + var(--group-dy, 0)) * 100%), ${(1 + OFF_MAP_REACH) * 100}%)` : `${position.y * 100}%`,
     transform: `translate(-50%, calc(${size} / -2)) ${COUNTER_ZOOM}`,
     transformOrigin: `50% calc(${size} / 2)`,
     ...(isGliding ? { transitionProperty: "left, top", transitionDuration: `${live ? LIVE_GLIDE_MS : MOVE_GLIDE_MS}ms`, transitionTimingFunction: live ? "linear" : "ease-out" } : {}),

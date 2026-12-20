@@ -8,15 +8,16 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateWeapon, deleteWeapon } from "@/lib/actions/equipment-actions";
-import { Ability, DamageType } from "@/lib/prisma-enums";
+import { DamageType } from "@/lib/prisma-enums";
 import type { PersWeaponWithWeapon } from "@/lib/actions/pers";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { attributesUkrFull, damageTypeTranslations } from "@/lib/refs/translation";
+import { damageTypeTranslations } from "@/lib/refs/translation";
 import { ExtraDamageFields } from "./ExtraDamageFields";
+import { AbilityField, AUTO_ABILITY, type AbilityChoice } from "./WeaponAbilityField";
 import { buildExtraDamage, toExtraDamageDrafts, type ExtraDamageDraft } from "@/rules/weapon-profile";
 import { AMMO_LABELS, findWeaponAmmoKind, isAmmoKind, NO_AMMO, type AmmoKind } from "@/rules/ammunition";
-import { TWO_HANDED_DAMAGE_MAX } from "@/rules/weapon-grip";
+import { canHoldInOffHand, TWO_HANDED_DAMAGE_MAX } from "@/rules/weapon-grip";
 
 interface WeaponCustomizeModalProps {
   persWeapon: PersWeaponWithWeapon;
@@ -50,6 +51,7 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
         overrideLongRange: parseRangeInput(formData.overrideLongRange),
         twoHandedDamage: formData.twoHandedDamage.trim() || null,
         ammoKind: formData.ammoKind === BOOK_AMMO ? null : formData.ammoKind,
+        ...(formData.isOffHand ? { isTwoHanded: false } : {}),
       });
 
       if (res.success) {
@@ -268,6 +270,20 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
             />
           </div>
 
+          {canHoldInOffHand(persWeapon) && (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/5 border border-white/10">
+              <div className="space-y-0.5">
+                <Label htmlFor="weapon-off-hand">Друга рука</Label>
+                <div className="text-xs text-slate-400">Шкода без додатного модифікатора; стиль «Бій двома зброями» повертає його</div>
+              </div>
+              <Switch
+                id="weapon-off-hand"
+                checked={formData.isOffHand}
+                onCheckedChange={(val) => setFormData({ ...formData, isOffHand: val })}
+              />
+            </div>
+          )}
+
           <div className="flex gap-2 pt-4">
             <Button 
                 variant="destructive" 
@@ -318,30 +334,6 @@ function AmmoField({ weapon, value, onChange }: { weapon: PersWeaponWithWeapon["
     </div>
   );
 }
-const AUTO_ABILITY = "AUTO" as const;
-type AbilityChoice = Ability | typeof AUTO_ABILITY;
-
-function AbilityField({ label, autoLabel, value, onChange }: { label: string; autoLabel: string; value: AbilityChoice; onChange: (value: AbilityChoice) => void }) {
-  return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <Select value={value} onValueChange={(next) => onChange(next as AbilityChoice)}>
-        <SelectTrigger className="bg-white/5 border-white/10" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={AUTO_ABILITY}>{autoLabel}</SelectItem>
-          {Object.values(Ability).map((ability) => (
-            <SelectItem key={ability} value={ability}>
-              {attributesUkrFull[ability as keyof typeof attributesUkrFull] || ability}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 type WeaponFormState = {
   overrideName: string;
   attackBonus: string;
@@ -355,6 +347,7 @@ type WeaponFormState = {
   overrideLongRange: string;
   isMagical: boolean;
   isProficient: boolean;
+  isOffHand: boolean;
   twoHandedDamage: string;
   ammoKind: AmmoChoice;
 };
@@ -373,6 +366,7 @@ function buildWeaponFormState(persWeapon: PersWeaponWithWeapon): WeaponFormState
     overrideLongRange: persWeapon.overrideLongRange?.toString() ?? "",
     isMagical: persWeapon.isMagical,
     isProficient: persWeapon.isProficient,
+    isOffHand: persWeapon.isOffHand,
     twoHandedDamage: persWeapon.twoHandedDamage ?? "",
     ammoKind: isAmmoChoice(persWeapon.ammoKind) ? persWeapon.ammoKind : BOOK_AMMO,
   };

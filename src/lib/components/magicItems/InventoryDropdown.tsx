@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useModalBackButton } from "@/hooks/useModalBackButton";
 import { getUserPersesMagicItemIndex } from "@/lib/actions/pers";
-import { toggleMagicItemForPers } from "@/lib/actions/magic-item-actions";
+import { addMagicItemToPers } from "@/lib/actions/magic-item-actions";
 import { describeMissingSteps, findMissingActivationSteps } from "@/lib/logic/magic-item-activation";
 import { hasCountedEffects } from "@/lib/logic/magic-item-effect-text";
 import { findMagicItemEffects, type MagicItemEffectSource } from "@/rules/magic-item-effects";
@@ -23,10 +23,10 @@ import type { Ruleset } from "@/lib/prisma-enums";
 
 export type PersIndexItem = { persId: number; name: string; magicItemIds: number[] };
 
-export type ToggledMagicItem = MagicItemEffectSource & { magicItemId: number; name: string; requiresAttunement: boolean };
+export type AddedMagicItem = MagicItemEffectSource & { magicItemId: number; name: string; requiresAttunement: boolean };
 
 type Props = {
-  item: ToggledMagicItem;
+  item: AddedMagicItem;
   ruleset: Ruleset;
   persIndex: PersIndexItem[] | null;
   setPersIndex: (value: PersIndexItem[] | null) => void;
@@ -50,17 +50,11 @@ export function InventoryDropdown({ item, ruleset, persIndex, setPersIndex, trig
     }
   };
 
-  const toggleFor = async (pers: PersIndexItem) => {
-    const res = await toggleMagicItemForPers({ persId: pers.persId, magicItemId: item.magicItemId });
+  const addTo = async (pers: PersIndexItem) => {
+    const res = await addMagicItemToPers({ persId: pers.persId, magicItemId: item.magicItemId });
     if (!res.success) return void toast.error(res.error);
-    announceMagicItemToggle(item, res.added, () => router.push(`/char/${pers.persId}`));
-    setPersIndex(
-      (persIndex || []).map((entry) =>
-        entry.persId !== pers.persId
-          ? entry
-          : { ...entry, magicItemIds: res.added ? [...entry.magicItemIds, item.magicItemId] : entry.magicItemIds.filter((id) => id !== item.magicItemId) }
-      )
-    );
+    announceMagicItemAdded(item, () => router.push(`/char/${pers.persId}`));
+    setPersIndex((persIndex || []).map((entry) => (entry.persId === pers.persId ? { ...entry, magicItemIds: [...entry.magicItemIds, item.magicItemId] } : entry)));
   };
 
   return (
@@ -102,11 +96,15 @@ export function InventoryDropdown({ item, ruleset, persIndex, setPersIndex, trig
               className="flex items-center justify-between gap-2 cursor-pointer"
               onSelect={(event) => {
                 event.preventDefault();
-                void toggleFor(pers);
+                void addTo(pers);
               }}
             >
               <span className="truncate">{pers.name || `Персонаж #${pers.persId}`}</span>
-              {pers.magicItemIds.includes(item.magicItemId) ? <Check className="h-4 w-4 text-arcane-400" /> : null}
+              {pers.magicItemIds.includes(item.magicItemId) ? (
+                <span className="flex shrink-0 items-center gap-1 text-xs text-arcane-300">
+                  <Check className="h-4 w-4" aria-hidden /> вже є
+                </span>
+              ) : null}
             </DropdownMenuItem>
           ))
         )}
@@ -115,8 +113,7 @@ export function InventoryDropdown({ item, ruleset, persIndex, setPersIndex, trig
   );
 }
 
-export function announceMagicItemToggle(item: ToggledMagicItem, isAdded: boolean, openSheet?: () => void) {
-  if (!isAdded) return void toast(`Прибрано з персонажа: ${item.name}`);
+export function announceMagicItemAdded(item: AddedMagicItem, openSheet?: () => void) {
   const steps = findMissingActivationSteps({ isEquipped: false, isAttuned: false, magicItem: item });
   toast.success(`Додано: ${item.name}`, {
     description: hasCountedEffects(findMagicItemEffects(item)) ? `Щоб бонуси почали діяти, на листі ${describeMissingSteps(steps)}.` : undefined,

@@ -46,6 +46,7 @@ export type SpellChoiceOption = SpellChoiceCandidate & {
   ruleset?: "RULES_2014" | "RULES_2024";
   castingTime?: string | null;
   isConcentration?: boolean;
+  source?: string | null;
 };
 
 export function isSpellChoiceCandidate(filter: SpellChoiceFilter, spell: SpellChoiceCandidate): boolean {

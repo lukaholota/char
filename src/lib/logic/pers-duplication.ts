@@ -153,6 +153,8 @@ function buildPersRow(pers: PersCloneSource, target: PersCloneTarget) {
       skillBonuses: pers.skillBonuses || undefined,
       passiveBonuses: pers.passiveBonuses || undefined,
       hpBonuses: pers.hpBonuses || undefined,
+      usesMaxBonuses: pers.usesMaxBonuses || undefined,
+      featureOrder: pers.featureOrder ?? undefined,
       acBonuses: pers.acBonuses || undefined,
       speedBonuses: pers.speedBonuses || undefined,
       proficiencyBonuses: pers.proficiencyBonuses || undefined,
@@ -261,6 +263,7 @@ async function copyWeapons(tx: TransactionClient, pers: PersCloneSource, persId:
         customDamageDice: w.customDamageDice,
         isMagical: w.isMagical,
         isTwoHanded: w.isTwoHanded,
+        isOffHand: w.isOffHand,
         twoHandedDamage: w.twoHandedDamage,
         ammoKind: w.ammoKind,
       },
@@ -296,7 +299,7 @@ async function copyMagicItems(tx: TransactionClient, pers: PersCloneSource, pers
   for (const mi of pers.magicItems) {
     const persWeaponId = mi.persWeaponId ? (copiedWeaponIds.get(mi.persWeaponId) ?? null) : null;
     const created = await tx.persMagicItem.create({
-      data: { persId, magicItemId: mi.magicItemId, isEquipped: mi.isEquipped, isAttuned: mi.isAttuned, chargesMax: mi.chargesMax, chargesCurrent: mi.chargesCurrent, persWeaponId },
+      data: { persId, magicItemId: mi.magicItemId, isEquipped: mi.isEquipped, isAttuned: mi.isAttuned, chargesMax: mi.chargesMax, chargesCurrent: mi.chargesCurrent, persWeaponId, quantity: mi.quantity },
     });
     copiedIds.set(mi.persMagicItemId, created.persMagicItemId);
   }

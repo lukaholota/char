@@ -18,7 +18,6 @@ import {
   collectCreatureSizes,
   collectCreatureTypes,
   findEditionLabel,
-  matchesCreatureSelection,
   rankNameMatchesFirst,
 } from "@/lib/bestiary-index";
 import {
@@ -33,12 +32,13 @@ import {
 } from "@/lib/catalog-source-filter";
 import type { CreatureStatblockView } from "@/lib/catalog-reads";
 import { useCreatureStatblock } from "@/hooks/useCreatureStatblock";
+import { HiddenBySettingNotice } from "@/components/catalogs/HiddenBySettingNotice";
 import { CreatureMedallion } from "@/components/bestiary/CreatureMedallion";
 import { StatblockPanel } from "@/components/bestiary/BestiaryStatblockPanel";
 import { BestiaryFilterDialog } from "@/components/bestiary/BestiaryFilterDialog";
 import { WildshapeFilterSection, WildshapeRowNote } from "@/components/bestiary/BestiaryWildshapePicking";
 import { useWildshapeRatings } from "@/components/bestiary/useWildshapeRatings";
-import { isCommunityCreature, useDeepSearchMatches, useIndexWithCommunityHomebrew, useShuffleSeed } from "@/components/bestiary/useCreatureListing";
+import { isCommunityCreature, useCreatureMatches, useDeepSearchMatches, useIndexWithCommunityHomebrew, useShuffleSeed } from "@/components/bestiary/useCreatureListing";
 import { useWildshapePicking } from "@/components/bestiary/useWildshapePicking";
 import { BestiarySortMenu } from "@/components/bestiary/BestiarySortMenu";
 import { DEFAULT_CREATURE_SORT, parseCreatureSortMode, sortCreatureListing, type CreatureSortMode } from "@/lib/bestiary-sort";
@@ -83,6 +83,8 @@ const parseSelection = (params: URLSearchParams): SelectionState => {
   return { types, sizes, crs, source, moves, q, creature, sort };
 };
 
+const CREATURE_FORMS = { one: "істота", few: "істоти", many: "істот" };
+
 type Props = {
   ruleset?: Ruleset;
   index: CreatureIndexEntry[];
@@ -108,13 +110,8 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
   const wildshape = useWildshapePicking(ruleset);
   const ratings = useWildshapeRatings(ruleset, wildshape);
 
-  const filtered = useMemo(
-    () =>
-      index.filter(
-        (entry) => matchesCreatureSelection(entry, homebrewOnly ? includeHomebrewSource(selection) : selection, deepMatchKeys, homebrewSourceByCreatureId.get(entry.creatureId)) && wildshape.matches(entry)
-      ),
-    [index, selection, deepMatchKeys, wildshape, homebrewOnly, homebrewSourceByCreatureId]
-  );
+  const sourceSelection = useMemo(() => (homebrewOnly ? includeHomebrewSource(selection) : selection).source, [selection, homebrewOnly]);
+  const { filtered, hiddenMatches } = useCreatureMatches(index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, wildshape.matches);
 
   const shuffleSeed = useShuffleSeed();
 
@@ -266,6 +263,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
           </DropdownMenu>
         </div>
       }
+      tabs={hiddenMatches.length > 0 ? <HiddenBySettingNotice codes={hiddenMatches.map((entry) => entry.source)} wordForms={CREATURE_FORMS} /> : null}
       data={ordered}
       emptyState={
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">

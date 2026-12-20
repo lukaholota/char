@@ -15,7 +15,7 @@ function renderSlot(props: { motion?: { liveKey: string; isMovedLocally: boolean
 }
 
 function bindGroup(members: Array<{ key: string; position: { x: number; y: number } }>): TokenGroupBinding {
-  return { isGrouped: (key) => members.some((member) => member.key === key), moveWith: () => false, findMembers: () => members };
+  return { isGrouped: (key) => members.some((member) => member.key === key), moveWith: () => false, findMembers: () => members, withGrab: (_key, binding) => binding };
 }
 
 describe("map token glide", () => {

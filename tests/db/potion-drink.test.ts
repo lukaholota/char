@@ -7,7 +7,7 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { auth } from "@/lib/auth";
-import { drinkPotion } from "@/lib/actions/magic-item-actions";
+import { addMagicItemToPers, drinkPotion, updateMagicItem } from "@/lib/actions/magic-item-actions";
 
 const EMAIL = "potion-drink@test.local";
 
@@ -99,5 +99,23 @@ describe("випити зілля", () => {
     const ringLink = await prisma.persMagicItem.create({ data: { persId: links[0].persId, magicItemId: ring.magicItemId } });
     expect(await drinkPotion(ringLink.persMagicItemId)).toEqual({ success: false, error: "Це не зілля" });
     expect(await prisma.persMagicItem.count({ where: { persId: links[0].persId } })).toBe(2);
+  });
+
+  it("друге таке саме зілля додає кількість, а випите — зменшує її", async () => {
+    const { persId, links } = await createPersWithPotions(["Potion of Healing"]);
+    expect(await addMagicItemToPers({ persId, magicItemId: links[0].magicItemId })).toEqual({ success: true });
+    expect(await prisma.persMagicItem.findMany({ where: { persId }, select: { quantity: true } })).toEqual([{ quantity: 2 }]);
+
+    expect(await drinkPotion(links[0].persMagicItemId)).toMatchObject({ success: true });
+    expect(await prisma.persMagicItem.findMany({ where: { persId }, select: { quantity: true } })).toEqual([{ quantity: 1 }]);
+    expect(await drinkPotion(links[0].persMagicItemId)).toMatchObject({ success: true });
+    expect(await prisma.persMagicItem.count({ where: { persId } })).toBe(0);
+  });
+
+  it("кількість з листа — лише ціле число від 1 до 99", async () => {
+    const { links } = await createPersWithPotions(["Potion of Healing"]);
+    expect(await updateMagicItem(links[0].persMagicItemId, { quantity: 0 })).toMatchObject({ success: false });
+    expect(await updateMagicItem(links[0].persMagicItemId, { quantity: 4 })).toMatchObject({ success: true });
+    expect((await prisma.persMagicItem.findUniqueOrThrow({ where: { persMagicItemId: links[0].persMagicItemId } })).quantity).toBe(4);
   });
 });

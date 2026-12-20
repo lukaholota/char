@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, toObjectPlacement, toObjectTransform, type ObjectPlacement } from "@/rules/game-objects";
+import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, stretchObject, toObjectPlacement, toObjectTransform, turnObjectWithGroup, type ObjectPlacement } from "@/rules/game-objects";
 
 const placement = { at: { x: 0.5, y: 0.25 }, widthCells: 2, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0 };
-const row = (id: number, overrides: Partial<{ isHidden: boolean; sortOrder: number }> = {}) => ({ id, imageKey: `token-images/1/${id}`, name: null, x: 0.1, y: 0.2, widthCells: 1, rotation: 0, isHidden: false, sortOrder: 0, ...overrides });
+const row = (id: number, overrides: Partial<{ isHidden: boolean; sortOrder: number; x: number }> = {}) => ({ id, imageKey: `token-images/1/${id}`, name: null, x: 0.1, y: 0.2, widthCells: 1, heightScale: 1, rotation: 0, isHidden: false, sortOrder: 0, floor: null, aspect: 1, ...overrides });
 
 describe("parseObjectPlacement", () => {
   it("keeps a valid placement with a trimmed name and rounded shares", () => {
-    expect(parseObjectPlacement({ ...placement, at: { x: 0.123456, y: 1 }, name: "  Скриня  ", widthCells: 1.234 })).toEqual({ ...placement, at: { x: 0.1235, y: 1 }, widthCells: 1.23, floor: null, aspect: 1 });
+    expect(parseObjectPlacement({ ...placement, at: { x: 0.123456, y: 1 }, name: "  Скриня  ", widthCells: 1.234 })).toEqual({ ...placement, at: { x: 0.1235, y: 1 }, widthCells: 1.23, heightScale: 1, floor: null, aspect: 1 });
+  });
+
+  it("keeps a stretch and a point in the black field beside the map, up to half the map away", () => {
+    expect(parseObjectPlacement({ ...placement, at: { x: 1.2, y: -0.4 }, heightScale: 0.333 })).toMatchObject({ at: { x: 1.2, y: -0.4 }, heightScale: 0.33 });
   });
 
   it("turns an empty name into none", () => {
@@ -16,7 +20,9 @@ describe("parseObjectPlacement", () => {
 
   it.each([
     ["null", null],
-    ["a point off the map", { ...placement, at: { x: 1.2, y: 0.5 } }],
+    ["a point beyond the black field", { ...placement, at: { x: 1.6, y: 0.5 } }],
+    ["a stretch above the limit", { ...placement, heightScale: OBJECT_LIMITS.heightScale.max + 1 }],
+    ["a stretch as text", { ...placement, heightScale: "2" }],
     ["no point", { ...placement, at: null }],
     ["a size below a quarter cell", { ...placement, widthCells: 0.1 }],
     ["a size above the limit", { ...placement, widthCells: OBJECT_LIMITS.widthCells.max + 1 }],
@@ -37,6 +43,12 @@ describe("buildSceneObjectViews", () => {
     const rows = [row(1), row(2, { isHidden: true })];
     expect(buildSceneObjectViews(rows, false).map((object) => object.id)).toEqual([1]);
     expect(buildSceneObjectViews(rows, true).map((object) => object.id)).toEqual([1, 2]);
+  });
+
+  it("gives players neither hidden objects nor the GM's objects in the black field", () => {
+    const rows = [row(1), row(2, { x: 1.2 }), row(3, { x: -0.01 })];
+    expect(buildSceneObjectViews(rows, false).map((object) => object.id)).toEqual([1]);
+    expect(buildSceneObjectViews(rows, true).map((object) => object.id)).toEqual([1, 2, 3]);
   });
 
   it("orders by layer, then by creation", () => {
@@ -114,5 +126,65 @@ describe("clampObjectAspect", () => {
     expect(clampObjectAspect(100, 0)).toBe(1);
     expect(clampObjectAspect(10_000, 10)).toBe(OBJECT_LIMITS.aspect.max);
     expect(clampObjectAspect(1, 10_000)).toBe(OBJECT_LIMITS.aspect.min);
+  });
+});
+
+describe("parseObjectChanges", () => {
+  const full = { ...placement, floor: null, aspect: 1 };
+  it("keeps a batch of valid changes", () => {
+    expect(parseObjectChanges([{ id: 1, placement: full }, { id: 2, placement: { ...full, at: { x: 1.3, y: 0.5 } } }])?.map((change) => change.placement.at)).toEqual([full.at, { x: 1.3, y: 0.5 }]);
+  });
+
+  it.each([
+    ["an empty batch", []],
+    ["not a list", { id: 1, placement: full }],
+    ["a repeated object", [{ id: 1, placement: full }, { id: 1, placement: full }]],
+    ["a wrong id", [{ id: 0, placement: full }]],
+    ["a broken placement", [{ id: 1, placement: { ...full, widthCells: 0 } }]],
+    ["more than a scene holds", Array.from({ length: OBJECT_LIMITS.perScene + 1 }, (_, index) => ({ id: index + 1, placement: full }))],
+  ])("rejects %s", (_name, raw) => {
+    expect(parseObjectChanges(raw)).toBeNull();
+  });
+});
+
+describe("stretchObject", () => {
+  const rug: ObjectPlacement = { at: { x: 0.5, y: 0.5 }, widthCells: 2, heightScale: 1, rotation: 0, name: null, isHidden: false, sortOrder: 0, floor: null, aspect: 1 };
+  const findHeight = (object: ObjectPlacement) => object.widthCells * object.heightScale;
+
+  it("makes a rug longer without making it wider", () => {
+    expect(stretchObject(rug, "height", 3)).toEqual({ ...rug, heightScale: 3 });
+  });
+
+  it("makes a rug wider and keeps its height", () => {
+    const wide = stretchObject(rug, "width", 2);
+    expect(wide.widthCells).toBe(4);
+    expect(findHeight(wide)).toBeCloseTo(findHeight(rug), 5);
+  });
+
+  it("stays inside the size limits", () => {
+    expect(stretchObject(rug, "height", 1000).heightScale).toBe(OBJECT_LIMITS.heightScale.max);
+    expect(stretchObject({ ...rug, widthCells: OBJECT_LIMITS.widthCells.max }, "width", 2).widthCells).toBe(OBJECT_LIMITS.widthCells.max);
+  });
+});
+
+describe("turnObjectWithGroup", () => {
+  const horse: ObjectPlacement = { at: { x: 0.6, y: 0.5 }, widthCells: 1, heightScale: 1, rotation: 350, name: null, isHidden: false, sortOrder: 0, floor: null, aspect: 1 };
+  const pivot = { x: 0.5, y: 0.5 };
+
+  it("swings around the group middle and turns by the same angle", () => {
+    const turned = turnObjectWithGroup(horse, pivot, { degrees: 90, factor: 1 }, 1);
+    expect(turned.at.x).toBeCloseTo(0.5, 5);
+    expect(turned.at.y).toBeCloseTo(0.6, 5);
+    expect(turned.rotation).toBe(80);
+  });
+
+  it("grows with the group away from its middle", () => {
+    const grown = turnObjectWithGroup(horse, pivot, { degrees: 0, factor: 2 }, 1);
+    expect(grown.at.x).toBeCloseTo(0.7, 5);
+    expect(grown.widthCells).toBe(2);
+  });
+
+  it("stops at the edge of the black field", () => {
+    expect(turnObjectWithGroup({ ...horse, at: { x: 1.4, y: 0.5 } }, pivot, { degrees: 0, factor: 3 }, 1).at.x).toBe(1.5);
   });
 });

@@ -168,10 +168,13 @@ export function FeatureCard({
   // Hide badge if source is PERS (Custom) as per user request
   const sourceLabel = badgeLabel ?? (normalizedSource && normalizedSource !== 'PERS' ? getFeatureSourceLabel(normalizedSource) : null);
 
+  const preview = findFeaturePreview(feature);
+  const remaining = feature.usesRemaining ?? feature.usesCount ?? 0;
+
   return (
     <div 
       className={clsx(
-        "p-4 rounded-xl border transition group animate-in fade-in slide-in-from-bottom-2",
+        "px-3 py-2 rounded-xl border transition group animate-in fade-in slide-in-from-bottom-2",
         isClass 
           ? 'bg-purple-900/10 border-purple-500/20 hover:border-purple-500/40' 
           : 'bg-slate-900/30 border-white/10 hover:border-white/20',
@@ -180,9 +183,9 @@ export function FeatureCard({
       )}
       onClick={onClick}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className={clsx("flex items-center gap-2", hasTracker && "min-h-8")}>
             <span className="font-rpg-display font-bold text-slate-100 group-hover:text-purple-200 transition truncate">{displayName}</span>
             {sourceLabel && (
               <span className={clsx(
@@ -192,13 +195,45 @@ export function FeatureCard({
                 {sourceLabel}
               </span>
             )}
+            {hasTracker && (
+              <div
+                className="ml-auto flex shrink-0 items-center rounded-lg border border-white/5 bg-black/40"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {!isReadOnly && onSpend && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-lg hover:bg-white/10 text-white"
+                    aria-label={`${displayName}: витратити використання`}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onSpend(); }}
+                    disabled={isPending || remaining < cost}
+                  >
+                    <Minus className="w-4 h-4" />
+                  </Button>
+                )}
+                <span className="min-w-[2.5rem] px-1 text-center text-sm font-black tabular-nums text-white">
+                  {remaining}<span className="text-xs font-bold text-slate-400">/{feature.usesCount}</span>
+                </span>
+                {!isReadOnly && onRestore && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-lg hover:bg-white/10 text-white"
+                    aria-label={`${displayName}: повернути використання`}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRestore(); }}
+                    disabled={isPending || remaining >= (feature.usesCount ?? 0)}
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
-          {findFeaturePreview(feature) ? (
-            <div className="text-xs text-slate-400 line-clamp-2 pr-2">
-              {findFeaturePreview(feature)}
+          {preview && (
+            <div className="text-xs text-slate-400 line-clamp-1">
+              {preview}
             </div>
-          ) : (
-            <div className="text-[10px] italic text-slate-500">Натисніть для деталей...</div>
           )}
           {stateToggle && <StateToggleButton name={displayName} toggle={stateToggle} />}
         </div>
@@ -206,46 +241,6 @@ export function FeatureCard({
         {actions && (
           <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
             {actions}
-          </div>
-        )}
-
-        {hasTracker && (
-          <div 
-            className="flex flex-col items-center bg-black/40 rounded-xl p-1 border border-white/5 shrink-0 min-w-[2.8rem]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {!isReadOnly && onRestore && (
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-7 w-7 rounded-lg hover:bg-white/10 text-white" 
-                aria-label={`${displayName}: повернути використання`}
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onRestore(); }}
-                disabled={isPending || (feature.usesRemaining ?? feature.usesCount ?? 0) >= (feature.usesCount ?? 0)}
-              >
-                <Plus className="w-4 h-4" />
-              </Button>
-            )}
-            <div className="py-1 text-center leading-tight">
-              <div className="text-sm font-black text-white">
-                {feature.usesRemaining ?? feature.usesCount}
-              </div>
-              <div className="text-[9px] font-bold text-slate-400 border-t border-white/10 mt-1 pt-1 opacity-70">
-                {feature.usesCount}
-              </div>
-            </div>
-            {!isReadOnly && onSpend && (
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-7 w-7 rounded-lg hover:bg-white/10 text-white" 
-                aria-label={`${displayName}: витратити використання`}
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onSpend(); }}
-                disabled={isPending || (feature.usesRemaining ?? feature.usesCount ?? 0) < cost}
-              >
-                <Minus className="w-4 h-4" />
-              </Button>
-            )}
           </div>
         )}
       </div>
@@ -264,7 +259,7 @@ function StateToggleButton({ name, toggle }: { name: string; toggle: FeatureStat
       disabled={toggle.disabled}
       onClick={(e) => { e.stopPropagation(); toggle.onChange(!toggle.isActive); }}
       className={clsx(
-        "mt-2 inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition active:scale-95 disabled:opacity-40",
+        "mt-1.5 inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition active:scale-95 disabled:opacity-40",
         toggle.isActive ? "border-amber-300/70 bg-amber-500/25 text-amber-50" : "border-amber-400/40 text-amber-200 hover:bg-amber-500/10"
       )}
     >

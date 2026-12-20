@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Button } from "@/components/ui/button";
 import type { CharacterFeatureItem } from "@/lib/actions/pers";
+import { FeatureDisplayType } from "@/lib/prisma-enums";
 
 type SheetPins = { byPers: Record<number, string[]>; toggle: (persId: number, key: string) => void };
 
@@ -18,6 +19,12 @@ export const useSheetPins = create<SheetPins>()(persist((set) => ({
 
 export function findSheetFeatureResourceKey(item: CharacterFeatureItem) {
   return item.usesPoolKey ? `pool:${item.usesPoolKey}` : `feature:${item.key}`;
+}
+
+/// Спільний запас показує саму здібність-ресурс («Джерело магії»), а не першу здібність, що його витрачає.
+export function findPinnedFeatureItem(items: CharacterFeatureItem[], key: string): CharacterFeatureItem | undefined {
+  const matches = items.filter((item) => item.featureId && typeof item.usesPer === "number" && findSheetFeatureResourceKey(item) === key);
+  return matches.find((item) => item.displayTypes?.includes(FeatureDisplayType.CLASS_RESOURCE)) ?? matches.find((item) => (item.usePrice ?? 1) <= 1) ?? matches[0];
 }
 
 export function PinSheetResource({ persId, resourceKey }: { persId: number; resourceKey: string }) {

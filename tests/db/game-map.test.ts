@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { getAllCreatures } from "@/lib/bestiaryData";
 import { buildHomebrewEntryKey } from "@/lib/logic/homebrew-catalog";
+import { MAP_CREATURE_LIMITS } from "@/rules/game-map-creatures";
 import { disconnectDatabase, resetUserData } from "../user-data";
 
 const stored = vi.hoisted(() => new Map<string, Uint8Array>());
@@ -27,8 +28,9 @@ import {
 } from "@/server/db/game-sessions";
 import { createGameScene, moveGameToken, moveMapTokens, transformHeroToken } from "@/server/db/game-scenes";
 import { setActiveSceneMap } from "./game-scene-setup";
-import { addMapCreatures, changeMapCreatureHitPoints, duplicateMapCreature, moveMapCreature, removeMapCreatures, renameMapCreature, setCreatureNameMode, setMapCreatureCutout, setMapCreatureSize, transformMapCreature } from "@/server/db/game-map-creatures";
+import { addMapCreatures, changeMapCreatureHitPoints, duplicateMapCreature, moveMapCreature, removeMapCreatures, renameMapCreature, setCreatureNameMode, setMapCreatureController, setMapCreatureCutout, setMapCreatureSize, transformMapCreature } from "@/server/db/game-map-creatures";
 import { openGameSessionStream } from "@/server/game-sessions/game-session-stream";
+import { setMapGroup } from "@/server/db/game-map-groups";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -146,6 +148,31 @@ describe("мапа кімнати", () => {
     expect(await findToken(sessionId, gm.id, player.id)).toEqual({ x: 0.2, y: 0.3 });
     expect(await findToken(sessionId, gm.id, other.id)).toBeNull();
     expect(await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: goblin.id }, select: { tokenX: true, tokenY: true } })).toEqual({ tokenX: 0.6, tokenY: 0.7 });
+  });
+
+  it("у чорне поле довкола мапи токени ставить лише майстер, і гравці їх там не бачать", async () => {
+    const { gm, player, sessionId } = await createTableWithHeroes();
+    await setActiveSceneMap(sessionId, gm.id, await createMapImage());
+    await addMapCreatures(sessionId, gm.id, { creatureKey: "goblin", ruleset: "RULES_2014", count: 2, customName: null });
+    const sceneId = (await findViewedScene(sessionId, gm.id))!;
+    const heroId = await findHeroId(sessionId, player.id);
+    const [goblin, wolf] = (await findGameSessionView(sessionId, gm.id))!.creatures;
+    const findStored = async (id: number) => prisma.gameMapCreature.findUniqueOrThrow({ where: { id }, select: { tokenX: true, tokenY: true } });
+
+    await moveGameToken(sessionId, player.id, sceneId, heroId, { x: 1.3, y: 0.5 });
+    expect(await findToken(sessionId, gm.id, player.id)).toEqual({ x: 1, y: 0.5 });
+    await moveGameToken(sessionId, gm.id, sceneId, heroId, { x: -0.3, y: 0.2 });
+    expect(await findToken(sessionId, gm.id, player.id)).toEqual({ x: -0.3, y: 0.2 });
+    expect(await findToken(sessionId, player.id, player.id)).toBeNull();
+
+    await moveMapCreature(sessionId, gm.id, goblin.id, { x: 0.4, y: 1.2 });
+    expect(await findStored(goblin.id)).toEqual({ tokenX: 0.4, tokenY: 1.2 });
+    await moveMapTokens(sessionId, gm.id, sceneId, { heroes: [], creatures: [{ id: wolf.id, at: { x: 0.5, y: 0.5 } }] });
+    expect((await findGameSessionView(sessionId, player.id))!.creatures.map((creature) => creature.id)).toEqual([wolf.id]);
+
+    await setMapCreatureController(sessionId, gm.id, wolf.id, heroId);
+    await moveMapCreature(sessionId, player.id, wolf.id, { x: 1.4, y: -0.2 });
+    expect(await findStored(wolf.id)).toEqual({ tokenX: 1, tokenY: 0 });
   });
 
   it("рух токена приходить іншим учасникам тим самим потоком кімнати", async () => {
@@ -294,6 +321,24 @@ describe("мапа кімнати", () => {
     expect(await duplicateMapCreature(sessionId, gm.id, 999_999, 1, sceneId!)).toEqual({ ok: false, error: "creature_gone" });
   });
 
+  it("сталу групу істот бачить лише майстер, а копія істоти в групу оригіналу не потрапляє", async () => {
+    const { gm, player, sessionId } = await createTableWithHeroes();
+    await setActiveSceneMap(sessionId, gm.id, await createMapImage());
+    await addMapCreatures(sessionId, gm.id, { creatureKey: "goblin", ruleset: "RULES_2014", count: 2, customName: null });
+    const sceneId = (await findViewedScene(sessionId, gm.id))!;
+    const [first, second] = (await findGameSessionView(sessionId, gm.id))!.creatures;
+    await moveMapTokens(sessionId, gm.id, sceneId, { heroes: [], creatures: [{ id: first.id, at: { x: 0.2, y: 0.2 } }, { id: second.id, at: { x: 0.3, y: 0.2 } }] });
+
+    expect(await setMapGroup(sessionId, gm.id, sceneId, { objects: [], drawings: [], creatures: [first.id, second.id] }, true)).toEqual({ ok: true, value: null });
+    expect((await findGameSessionView(sessionId, gm.id))!.mapGroups).toEqual([[`creature-${first.id}`, `creature-${second.id}`]]);
+    expect((await findGameSessionView(sessionId, player.id))!.mapGroups).toEqual([]);
+
+    const copied = await duplicateMapCreature(sessionId, gm.id, first.id, 1, sceneId);
+    if (!copied.ok) throw new Error(copied.error);
+    expect(await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: copied.value.id }, select: { groupKey: true } })).toEqual({ groupKey: null });
+    expect((await findGameSessionView(sessionId, gm.id))!.mapGroups).toEqual([[`creature-${first.id}`, `creature-${second.id}`]]);
+  });
+
   it("НІП переходить на іншу карту: копія на ній, з тими самими хітами, станами й номером", async () => {
     const { gm, sessionId } = await createTableWithHeroes();
     await setActiveSceneMap(sessionId, gm.id, await createMapImage());
@@ -314,11 +359,11 @@ describe("мапа кімнати", () => {
     expect(await prisma.gameMapCreature.count({ where: { gameSceneId: original.gameSceneId } })).toBe(3);
   });
 
-  it("на мапі не більше 40 істот; «прибрати всіх» очищує сцену, а нова мапа знімає істот з мапи", async () => {
+  it("на сцені не більше ліміту істот; «прибрати всіх» очищує сцену, а нова мапа знімає істот з мапи", async () => {
     const { gm, sessionId } = await createTableWithHeroes();
     await setActiveSceneMap(sessionId, gm.id, await createMapImage());
     const goblins = { creatureKey: "goblin", ruleset: "RULES_2014" as const, count: 10, customName: null };
-    for (let batch = 0; batch < 4; batch++) await addMapCreatures(sessionId, gm.id, goblins);
+    for (let batch = 0; batch < MAP_CREATURE_LIMITS.perScene / goblins.count; batch++) await addMapCreatures(sessionId, gm.id, goblins);
     expect(await addMapCreatures(sessionId, gm.id, { ...goblins, count: 1 })).toEqual({ ok: false, error: "creature_limit" });
     expect(await removeMapCreatures(sessionId, gm.id, null)).toEqual({ ok: true, value: null });
     expect((await findGameSessionView(sessionId, gm.id))!.creatures).toEqual([]);

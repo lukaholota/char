@@ -1,7 +1,7 @@
 "use server";
 
 import { captureServerPostHogEvent } from "@/lib/monitoring/posthog-server";
-import { parseTokenPosition } from "@/rules/game-map";
+import { OFF_MAP_REACH, parseTokenPosition } from "@/rules/game-map";
 import { parseFloorId } from "@/rules/game-floors";
 import { parseMapTokenMoves } from "@/rules/map-group";
 import { parseTokenTransform } from "@/rules/token-transform";
@@ -145,7 +145,7 @@ export async function deleteGameSceneAction(sessionId: number, sceneId: number) 
 }
 
 export async function moveGameTokenAction(sessionId: number, sceneId: number, heroId: number, rawPosition: unknown, rawFloor?: unknown) {
-  const position = rawPosition === null ? null : parseTokenPosition(rawPosition);
+  const position = rawPosition === null ? null : parseTokenPosition(rawPosition, OFF_MAP_REACH);
   const floor = rawFloor === undefined ? undefined : parseFloorId(rawFloor);
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !isId(sceneId) || !isId(heroId) || (rawPosition !== null && !position) || (rawFloor !== undefined && floor === undefined)) return rejectBadInput;
@@ -213,7 +213,7 @@ export async function summonMapCreatureAction(sessionId: number, rawSummon: unkn
 }
 
 export async function duplicateMapCreatureAction(sessionId: number, creatureId: number, step: number, sceneId: number, rawAt: unknown = null) {
-  const at = rawAt === null ? null : parseTokenPosition(rawAt);
+  const at = rawAt === null ? null : parseTokenPosition(rawAt, OFF_MAP_REACH);
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !isId(creatureId) || !isId(sceneId) || !Number.isInteger(step) || step < 1 || step > 100 || (rawAt !== null && !at)) return rejectBadInput;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
@@ -222,7 +222,7 @@ export async function duplicateMapCreatureAction(sessionId: number, creatureId: 
 }
 
 export async function moveMapCreatureAction(sessionId: number, creatureId: number, rawPosition: unknown, rawFloor?: unknown) {
-  const position = parseTokenPosition(rawPosition);
+  const position = parseTokenPosition(rawPosition, OFF_MAP_REACH);
   const floor = rawFloor === undefined ? undefined : parseFloorId(rawFloor);
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !isId(creatureId) || !position || (rawFloor !== undefined && floor === undefined)) return rejectBadInput;

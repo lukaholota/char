@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { getAllCreatures } from "@/lib/bestiaryData";
 import { findPlainEnglishName } from "@/lib/catalogs/reading-target";
@@ -8,7 +8,7 @@ import { normalizeContentName } from "@/lib/optimization/content-hydration";
 import { collectCreatureAbilityReferences } from "@/lib/optimization/creature-hydration";
 import { collectArticleFeatureHydration } from "@/lib/optimization/feature-hydration";
 import { parseArticleDocument } from "@/lib/optimization/document";
-import { hydrateArticleDocument } from "@/lib/optimization/hydration-catalog";
+import { createArticleHydrator } from "@/lib/optimization/hydration-catalog";
 import { bindingSchema } from "@/lib/optimization/schema";
 import type { ContentBlock, ContentReference, InlineNode, OptimizationRuleset } from "@/lib/optimization/types";
 
@@ -17,6 +17,12 @@ const articleFiles = readdirSync(ARTICLE_DIRECTORY).filter((name) => name.endsWi
 const bindings = z.array(bindingSchema).parse(JSON.parse(readFileSync("data/rpgbot/bindings.json", "utf8")));
 const articleSubclassKeys = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync("data/rpgbot/article-art.json", "utf8")));
 const CREATURE_LINK = /^(\/2024)?\/bestiary\?creature=([^&]+)(&feature=.+)?$/;
+
+let hydrateArticleDocument: Awaited<ReturnType<typeof createArticleHydrator>>;
+
+beforeAll(async () => {
+  hydrateArticleDocument = await createArticleHydrator();
+});
 
 const abilityNamesByRuleset = new Map<OptimizationRuleset, Map<string, Set<string>>>();
 const creatureSlugsByRuleset = new Map<OptimizationRuleset, Set<string>>();
@@ -70,7 +76,7 @@ function isReaderOwnLink(href: string) {
 
 async function hydratePublishedArticle(file: string) {
   const document = parseArticleDocument(JSON.parse(readFileSync(`${ARTICLE_DIRECTORY}/${file}`, "utf8")));
-  const hydrated = await hydrateArticleDocument(document);
+  const hydrated = hydrateArticleDocument(document);
   const revisionId = document.article.publishedRevisionId;
   const revision = hydrated.translations.find((entry) => entry.translationRevisionId === revisionId) ?? hydrated.translations.at(-1)!;
   const features = collectArticleFeatureHydration(document.article, document.translations, bindings, articleSubclassKeys[document.article.slug]);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MOVE_LIMIT, changeGroupKeys, collectKeysInRect, isPointInRect, parseGroupMoves, parseMapTokenMoves, parsePositionMoves, shiftGroup, findIdInGroupKey } from "@/rules/map-group";
+import { GROUP_MOVE_LIMIT, addRotation, changeGroupKeys, collectKeysInRect, collectMapGroups, changeMapGroups, parseGroupedKeys, findPointsMean, findGroupFrame, isPointInRect, parseGroupMoves, parseMapTokenMoves, parsePositionMoves, shiftGroup, findIdInGroupKey, turnAroundPivot } from "@/rules/map-group";
+import { OFF_MAP_REACH } from "@/rules/game-map";
 
 const rect = { x: 0.2, y: 0.2, width: 0.3, height: 0.3 };
 
@@ -29,6 +30,45 @@ describe("map group selection", () => {
     const shifted = shiftGroup([{ key: "a", position: { x: 0.5, y: 0.5 } }, { key: "b", position: { x: 0.95, y: 0.1 } }], { x: 0.1, y: -0.2 });
     expect(shifted.map((item) => item.next)).toEqual([{ x: 0.6, y: 0.3 }, { x: 1, y: 0 }]);
   });
+
+  it("lets the GM's group step into the black field but not past it", () => {
+    const shifted = shiftGroup([{ key: "a", position: { x: 0.95, y: 0.1 } }, { key: "b", position: { x: 1.45, y: 0.5 } }], { x: 0.1, y: -0.2 }, OFF_MAP_REACH);
+    expect(shifted.map((item) => item.next)).toEqual([{ x: 1.05, y: -0.1 }, { x: 1.5, y: 0.3 }]);
+  });
+});
+
+describe("group turn", () => {
+  it("turns a point around the pivot in map proportions, so a quarter turn on a wide map goes twice as far down", () => {
+    const turned = turnAroundPivot({ x: 0.6, y: 0.5 }, { x: 0.5, y: 0.5 }, { degrees: 90, factor: 1 }, 2);
+    expect(turned.x).toBeCloseTo(0.5);
+    expect(turned.y).toBeCloseTo(0.7);
+  });
+
+  it("grows the distance from the pivot and returns home after four quarter turns", () => {
+    expect(turnAroundPivot({ x: 0.6, y: 0.5 }, { x: 0.5, y: 0.5 }, { degrees: 0, factor: 2 }, 1.5)).toEqual({ x: 0.7, y: 0.5 });
+    let point = { x: 0.3, y: 0.8 };
+    for (let step = 0; step < 4; step += 1) point = turnAroundPivot(point, { x: 0.5, y: 0.5 }, { degrees: 90, factor: 1 }, 1.5);
+    expect(point.x).toBeCloseTo(0.3);
+    expect(point.y).toBeCloseTo(0.8);
+  });
+
+  it("wraps rotation into 0..359 both ways", () => {
+    expect(addRotation(350, 20)).toBe(10);
+    expect(addRotation(10, -20)).toBe(350);
+    expect(addRotation(0, 360)).toBe(0);
+  });
+
+  it("takes the mean of the members as the pivot", () => {
+    expect(findPointsMean([{ x: 0, y: 0 }, { x: 1, y: 0.5 }, { x: 0.5, y: 1 }])).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it("centres the group frame on that pivot, wide enough for the farthest member", () => {
+    const frame = findGroupFrame([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0.9, y: 0.3 }]);
+    expect(frame.x).toBeCloseTo(-0.3);
+    expect(frame.y).toBeCloseTo(-0.1);
+    expect(frame.width).toBeCloseTo(1.2);
+    expect(frame.height).toBeCloseTo(0.4);
+  });
 });
 
 describe("parseGroupMoves", () => {
@@ -51,6 +91,10 @@ describe("parseGroupMoves", () => {
     expect(parseMapTokenMoves({ heroes: [], creatures: [{ id: 5, at: null }] })).toBeNull();
     expect(parseMapTokenMoves(null)).toBeNull();
   });
+
+  it("lets the GM move heroes and creatures into the black field around the map", () => {
+    expect(parseMapTokenMoves({ heroes: [{ id: 1, at: { x: -0.3, y: 0.5 } }], creatures: [{ id: 5, at: { x: 1.4, y: 1.7 } }] })).toEqual({ heroes: [{ id: 1, at: { x: -0.3, y: 0.5 } }], creatures: [{ id: 5, at: { x: 1.4, y: 1.5 } }] });
+  });
 });
 
 describe("parsePositionMoves", () => {
@@ -58,11 +102,46 @@ describe("parsePositionMoves", () => {
     expect(parsePositionMoves([{ id: 3, at: { x: 0.4, y: 0.6 } }])).toEqual([{ id: 3, at: { x: 0.4, y: 0.6 } }]);
     expect(parsePositionMoves([{ id: 3, at: null }])).toBeNull();
   });
+
+  it("keeps moves on the map unless the black field is allowed", () => {
+    expect(parsePositionMoves([{ id: 3, at: { x: 1.2, y: -0.3 } }])).toEqual([{ id: 3, at: { x: 1, y: 0 } }]);
+    expect(parsePositionMoves([{ id: 3, at: { x: 1.2, y: -0.3 } }], OFF_MAP_REACH)).toEqual([{ id: 3, at: { x: 1.2, y: -0.3 } }]);
+    expect(parsePositionMoves([{ id: 3, at: { x: 1.7, y: -0.3 } }], OFF_MAP_REACH)).toEqual([{ id: 3, at: { x: 1.5, y: -0.3 } }]);
+  });
 });
 
 describe("findIdInGroupKey", () => {
   it("бере число після останнього дефіса ключа групи", () => {
     expect(findIdInGroupKey("object-42")).toBe(42);
     expect(findIdInGroupKey("creature-7")).toBe(7);
+  });
+});
+
+describe("сталі групи", () => {
+  it("збирає ключі вибору за спільним ключем групи й пропускає самотні рядки", () => {
+    const groups = collectMapGroups({
+      objects: [{ id: 1, groupKey: "a" }, { id: 2, groupKey: null }, { id: 3, groupKey: "lonely" }],
+      drawings: [{ id: 5, groupKey: "a" }],
+      creatures: [{ id: 7, groupKey: "b" }, { id: 8, groupKey: "b" }],
+    });
+    expect(groups).toEqual([["object-1", "drawing-5"], ["creature-7", "creature-8"]]);
+  });
+
+  it("групує обʼєкти, намальоване й істот, але не героїв і не сміття", () => {
+    expect(parseGroupedKeys(["object-1", "drawing-2", "creature-3", "object-4"])).toEqual({ objects: [1, 4], drawings: [2], creatures: [3] });
+    expect(parseGroupedKeys(["hero-1", "object-2"])).toBeNull();
+    expect(parseGroupedKeys(["object-0"])).toBeNull();
+    expect(parseGroupedKeys(["object-1", "object-1"])).toBeNull();
+    expect(parseGroupedKeys([])).toBeNull();
+    expect(parseGroupedKeys("object-1")).toBeNull();
+    expect(parseGroupedKeys([1])).toBeNull();
+    expect(parseGroupedKeys(Array.from({ length: GROUP_MOVE_LIMIT + 1 }, (_, index) => `object-${index + 1}`))).toBeNull();
+  });
+
+  it("нова група забирає учасників зі старих, а розгрупування їх звільняє", () => {
+    const groups = [["object-1", "object-2", "object-3"], ["drawing-4", "object-5"]];
+    expect(changeMapGroups(groups, ["object-3", "drawing-4"], true)).toEqual([["object-1", "object-2"], ["object-3", "drawing-4"]]);
+    expect(changeMapGroups(groups, ["object-1", "object-2", "object-3"], false)).toEqual([["drawing-4", "object-5"]]);
+    expect(changeMapGroups(groups, ["object-5"], true)).toEqual([["object-1", "object-2", "object-3"]]);
   });
 });

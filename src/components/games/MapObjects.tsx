@@ -4,6 +4,7 @@ import { ArrowDownToLine, ArrowUpToLine, Copy, Trash2 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { findObjectShadow, type ObjectShadow, type SceneSight } from "@/rules/game-lighting";
 import { OBJECT_LIMITS, OBJECT_SCALE_RANGE, toObjectPlacement, toObjectTransform, type SceneObjectView } from "@/rules/game-objects";
 import { TokenImageLibrary } from "./CreatureImageSection";
 import type { MapHistory } from "./map-history";
@@ -23,8 +24,18 @@ const describeObject = (object: SceneObjectView) => object.name ?? "Обʼєкт
 const IMAGE_SOURCES = [{ value: "own", label: "Свої" }, { value: "set", label: "Набір" }] as const;
 type ImageSource = (typeof IMAGE_SOURCES)[number]["value"];
 
+/// Висоту тягнемо scaleY, а не пропорцією коробки: збережене співвідношення сторін картинки буває неточним.
+const findObjectShapeStyle = ({ rotation, heightScale }: { rotation: number; heightScale: number }) => {
+  const parts = [rotation ? `rotate(${rotation}deg)` : "", heightScale === 1 ? "" : `scaleY(${heightScale})`].filter(Boolean);
+  return parts.length ? { transform: parts.join(" ") } : undefined;
+};
+
+/// cqw — сота частка ширини обʼєкта, тож тінь росте разом з ним і з мапою; фільтр поза поворотом, щоб тінь не крутилась з обʼєктом.
+const toShadowStyle = (shadow: ObjectShadow | null) =>
+  shadow ? { filter: `drop-shadow(${shadow.x * 100}cqw ${shadow.y * 100}cqw ${shadow.blur * 100}cqw rgb(0 0 0 / ${shadow.opacity}))` } : undefined;
+
 /// Обʼєкт — частина мапи: росте разом із нею, без протизуму токенів. Поза інструментом він не ловить дотиків.
-export function MapObjectsLayer({ objects, isGrouped }: { objects: MapObjects; isGrouped: (id: number) => boolean }) {
+export function MapObjectsLayer({ objects, sight, isGrouped }: { objects: MapObjects; sight: SceneSight | null; isGrouped: (id: number) => boolean }) {
   return (
     <div className={cn("absolute inset-0", !objects.isEditing && "pointer-events-none")}>
       {objects.shown.map((object) => {
@@ -33,8 +44,10 @@ export function MapObjectsLayer({ objects, isGrouped }: { objects: MapObjects; i
         const isEditing = objects.isEditable(object);
         const box = { left: `${at.x * 100}%`, top: `${at.y * 100}%`, width: `${objects.findWidthShare(object) * 100}%` };
         const appearance = object.appearance;
-        const look = { transform: object.rotation ? `rotate(${object.rotation}deg)` : undefined, filter: appearance ? `brightness(${appearance.brightness}%) contrast(${appearance.contrast}%) hue-rotate(${appearance.hue}deg)` : undefined, opacity: appearance ? appearance.opacity / 100 : undefined };
+        const shape = findObjectShapeStyle(object);
+        const look = { filter: appearance ? `brightness(${appearance.brightness}%) contrast(${appearance.contrast}%) hue-rotate(${appearance.hue}deg)` : undefined, opacity: appearance ? appearance.opacity / 100 : undefined };
         const label = isEditing ? "" : (object.name ?? "");
+        const shadow = sight ? findObjectShadow(at, sight) : null;
         const image = (
           <LoopingMediaVideo stillUrl={object.imageUrl} label={label} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" style={look}>
             {/* eslint-disable-next-line @next/next/no-img-element -- зображення з бібліотеки вже стиснуте до webp, а розмір залежить від зуму мапи */}
@@ -43,12 +56,36 @@ export function MapObjectsLayer({ objects, isGrouped }: { objects: MapObjects; i
         );
         return (
           <div key={object.id} data-object-tap={object.id} className={cn("absolute -translate-x-1/2 -translate-y-1/2", !isEditing && "pointer-events-none", object.isHidden && "opacity-50", objects.ghostId === object.id && "opacity-80")} style={box}>
-            {isEditing ? (
-              <button type="button" data-map-control aria-label={`${describeObject(object)}${object.isHidden ? ", схований" : ""}`} aria-pressed={isChosen} className="block w-full touch-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-200" {...objects.bindObject(object.id)}>
-                {image}
-              </button>
-            ) : image}
-            {isChosen ? <TokenTransformHandles token={{ transform: toObjectTransform(object), onPreview: (transform) => objects.preview(object.id, transform), onChange: (transform) => objects.changeTransform(object.id, transform), scaleRange: OBJECT_SCALE_RANGE, describeSize: (transform) => describeCells(transform.scale / 100), growsWithMap: true }} onDeselect={() => objects.choose(null)} /> : isEditing && isGrouped(object.id) ? <GroupedTokenFrame rotation={object.rotation} /> : null}
+            <div className="[container-type:inline-size]">
+              <div style={toShadowStyle(shadow)}>
+                {isEditing ? (
+                  <button type="button" data-map-control aria-label={`${describeObject(object)}${object.isHidden ? ", схований" : ""}`} aria-pressed={isChosen} className="relative block w-full touch-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-200" style={shape} {...objects.bindObject(object.id)}>
+                    {image}
+                  </button>
+                ) : (
+                  <div className="relative" style={shape}>
+                    {image}
+                  </div>
+                )}
+              </div>
+            </div>
+            {isChosen ? (
+              <TokenTransformHandles
+                token={{
+                  transform: toObjectTransform(object),
+                  onPreview: (transform) => objects.preview(object.id, transform),
+                  onChange: (transform) => objects.changeTransform(object.id, transform),
+                  scaleRange: OBJECT_SCALE_RANGE,
+                  describeSize: (transform) => describeCells(transform.scale / 100),
+                  growsWithMap: true,
+                  heightScale: object.heightScale,
+                  stretch: { onPreview: (axis, factor) => objects.previewStretch(object.id, axis, factor), onChange: (axis, factor) => objects.changeStretch(object.id, axis, factor) },
+                }}
+                onDeselect={() => objects.choose(null)}
+              />
+            ) : isEditing && isGrouped(object.id) ? (
+              <GroupedTokenFrame rotation={object.rotation} heightScale={object.heightScale} />
+            ) : null}
           </div>
         );
       })}

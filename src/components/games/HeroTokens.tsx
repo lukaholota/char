@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { moveGameTokenAction, transformHeroTokenAction } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { cn } from "@/lib/utils";
-import { shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
+import { OFF_MAP_REACH, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { findTokenArrowStep } from "@/rules/game-grid";
 import type { FloorId } from "@/rules/game-floors";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
@@ -116,7 +116,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
     const onKeyDown = (event: KeyboardEvent) => {
       const step = findTokenArrowStep(event.key, layout.frame);
       const position = moves.findPosition(member);
-      if (step && position) moves.showPosition(member, shiftTokenPosition(position, step));
+      if (step && position) moves.showPosition(member, shiftTokenPosition(position, step, view.myRole === "GM" ? OFF_MAP_REACH : 0));
       else if ((event.key === "Enter" || event.key === " ") && !isPlaced) {
         const spot = layout.findFreeSpot();
         void moves.sendPosition(member, spot, findLandingFloor(member, spot));

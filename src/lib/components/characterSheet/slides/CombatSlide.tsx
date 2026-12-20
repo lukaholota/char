@@ -1,21 +1,20 @@
 "use client";
 
-import { useState, useEffect, useMemo, memo } from "react";
+import { useState, useEffect, useMemo, useTransition, memo } from "react";
 import { PersWithRelations, PersWeaponWithWeapon, PersArmorWithArmor } from "@/lib/actions/pers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatModifier } from "@/lib/logic/utils";
 import { armorTypeTranslations, armorTranslations } from "@/lib/refs/translation";
-import { Shield, Settings2, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { useTransition } from "react";
+import { Shield, Settings2, AlertTriangle } from "lucide-react";
 import AddArmorDialog from "../AddArmorDialog";
 import WeaponCustomizeModal from "../WeaponCustomizeModal";
 import { findPersHouseRules } from "@/lib/logic/pers-house-rules";
 import ArmorCustomizeModal from "../ArmorCustomizeModal";
 import { Button } from "@/components/ui/button";
-import { updateShieldStatus, updateArmor, deleteArmor, updateRaceStaticAcBonus } from "@/lib/actions/equipment-actions";
+import { updateShieldStatus, updateArmor, updateRaceStaticAcBonus } from "@/lib/actions/equipment-actions";
 import { ToggleRow } from "@/lib/components/characterSheet/shared/ToggleRow";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { HoverHint } from "@/components/ui/HoverHint";
 import { MagicItemsCard } from "../MagicItemsCard";
 import { useRouter } from "next/navigation";
 import { WildshapeCard } from "../WildshapeCard";
@@ -39,21 +38,14 @@ type CombatSlideProps = {
 const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdate, isReadOnly, wildshape }: CombatSlideProps) {
 
   const [selectedWeapon, setSelectedWeapon] = useState<PersWeaponWithWeapon | null>(null);
+  const [weaponOpen, setWeaponOpen] = useState(false);
   const [selectedArmor, setSelectedArmor] = useState<PersArmorWithArmor | null>(null);
+  const [armorOpen, setArmorOpen] = useState(false);
 
-  const [confirmDeleteArmorId, setConfirmDeleteArmorId] = useState<number | null>(null);
-  const [removingArmorIds, setRemovingArmorIds] = useState<Set<number>>(() => new Set());
   const [isPending, startTransition] = useTransition();
 
 
   const router = useRouter();
-
-  useEffect(() => {
-    // Reset confirmation when any click happens outside
-    const handleGlobalClick = () => setConfirmDeleteArmorId(null);
-    window.addEventListener("click", handleGlobalClick);
-    return () => window.removeEventListener("click", handleGlobalClick);
-  }, []);
 
   const [wearsShield, setWearsShield] = useState(pers.wearsShield);
   const [raceStaticAcBonus, setRaceStaticAcBonus] = useState<number>((pers as any).raceStaticAcBonus ?? 0);
@@ -193,7 +185,9 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
     return armorBase + bonus + misc;
   };
 
-
+  const armorRows = pers.armors
+    .filter((pa) => pa.armor?.armorType !== "SHIELD")
+    .sort((a, b) => Number(b.equipped) - Number(a.equipped));
 
   return (
     <div className="space-y-4">
@@ -212,7 +206,7 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
         </p>
       )}
 
-      <WeaponsCard pers={pers} isReadOnly={isReadOnly} isPending={isPending} onCustomize={setSelectedWeapon} />
+      <WeaponsCard pers={pers} isReadOnly={isReadOnly} isPending={isPending} onCustomize={(weapon) => { setSelectedWeapon(weapon); setWeaponOpen(true); }} />
 
       <WeaponMasteryCard pers={pers} isReadOnly={isReadOnly} />
 
@@ -225,106 +219,67 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
           </CardTitle>
           {!isReadOnly && <AddArmorDialog persId={pers.persId} ruleset={pers.ruleset} />}
         </CardHeader>
-        <CardContent className="p-2 space-y-4">
-          <div className="space-y-2">
-            {pers.armors.filter(pa => pa.armor?.armorType !== 'SHIELD').length > 0 ? (
-              pers.armors.filter(pa => pa.armor?.armorType !== 'SHIELD')
-                .sort((a, b) => (b.equipped ? 1 : 0) - (a.equipped ? 1 : 0))
-                .map((pa) => (
-                <div 
-                  key={pa.persArmorId}
-                  onClick={async () => {
-                    if (pa.equipped || isReadOnly) return;
-                    const res = await updateArmor(pa.persArmorId, { equipped: true });
-                    if (res.success) {
-                      toast.success(`Екіпіровано: ${pa.overrideName || pa.armor?.name || "Обладунок"}`);
-                      router.refresh();
-                    } else {
-                      toast.error(res.error);
-                    }
-                  }}
-                  className={`flex items-center justify-between p-3 rounded-lg border transition overflow-hidden ${
-                    !isReadOnly && !pa.equipped ? 'cursor-pointer hover:bg-slate-800/80 hover:scale-[1.01]' : ''
-                  } ${
-                    pa.equipped 
-                      ? 'bg-indigo-500/15 border-indigo-500/40 ring-1 ring-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.1)]' 
-                      : 'bg-slate-800/40 border-white/5 opacity-70 hover:opacity-100'
-                  } ${
-                    removingArmorIds.has(pa.persArmorId) ? "opacity-0 translate-x-4 max-h-0 py-0 border-transparent" : "opacity-100 translate-x-0"
-                  }`}
-                >
-                  <div className="flex-1">
-                    <div className="font-bold text-slate-50 flex items-center gap-2">
-                      {pa.overrideName || armorTranslations[pa.armor?.name as keyof typeof armorTranslations] || pa.armor?.name || "Кастомний обладунок"}
-                      {pa.equipped && <span className="text-[10px] bg-indigo-500 text-white px-1.5 py-0.5 rounded uppercase font-bold">Активний</span>}
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      {armorTypeTranslations[pa.armor?.armorType as keyof typeof armorTypeTranslations] || pa.armor?.armorType}
-                      {!!pa.miscACBonus && pa.miscACBonus !== 0 && ` • ${formatModifier(pa.miscACBonus)} бонус`}
-                    </div>
+        <CardContent className="p-2 space-y-2">
+          <div className="space-y-1.5">
+            {armorRows.length > 0 ? (
+              armorRows.map((pa) => {
+                const armorName = pa.overrideName || armorTranslations[pa.armor?.name as keyof typeof armorTranslations] || pa.armor?.name || "Кастомний обладунок";
+                return (
+                  <div
+                    key={pa.persArmorId}
+                    className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg border transition-colors ${
+                      !isReadOnly && !pa.equipped ? 'hover:bg-slate-800/80' : ''
+                    } ${
+                      pa.equipped
+                        ? 'bg-indigo-500/15 border-indigo-500/40 ring-1 ring-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.1)]'
+                        : 'bg-slate-800/40 border-white/5 opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={pa.equipped}
+                      disabled={isReadOnly || isPending}
+                      className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => {
+                        if (pa.equipped || isReadOnly) return;
+                        startTransition(async () => {
+                          const res = await updateArmor(pa.persArmorId, { equipped: true });
+                          if (res.success) {
+                            toast.success(`Екіпіровано: ${armorName}`);
+                            router.refresh();
+                          } else toast.error(res.error);
+                        });
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-bold text-slate-50">{armorName}</span>
+                        <span className="block text-xs text-slate-400">
+                          {armorTypeTranslations[pa.armor?.armorType as keyof typeof armorTypeTranslations] || pa.armor?.armorType}
+                          {!!pa.miscACBonus && pa.miscACBonus !== 0 && ` • ${formatModifier(pa.miscACBonus)} бонус`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-center">
+                        <span className="block text-xs uppercase font-bold text-slate-500 leading-none mb-0.5">баз. КБ</span>
+                        <span className="block text-xl font-black text-slate-50 leading-none">
+                          {getDisplayedArmorBaseAC(pa as PersArmorWithArmor)}
+                        </span>
+                      </span>
+                    </button>
+                    {!isReadOnly && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-10 w-10 md:h-8 md:w-8 shrink-0 text-slate-500 hover:text-indigo-400 transition-colors"
+                          aria-label={`Налаштувати обладунок: ${armorName}`}
+                          disabled={isPending}
+                          onClick={() => { setSelectedArmor(pa as PersArmorWithArmor); setArmorOpen(true); }}
+                        >
+                          <Settings2 className="w-4 h-4" />
+                        </Button>
+                    )}
                   </div>
-
-                  <div className="flex items-center gap-2 sm:gap-3 ml-2">
-                    <div className="text-center mr-2">
-                      <div className="text-[10px] uppercase font-bold text-slate-500 line-height-none mb-0.5">баз. КБ</div>
-                      <div className="text-xl font-black text-slate-50 leading-none">
-                        {getDisplayedArmorBaseAC(pa as PersArmorWithArmor)}
-                      </div>
-                    </div>
-                  {!isReadOnly && (
-                    <div className="flex items-center gap-1">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-slate-500 hover:text-indigo-400 transition-colors"
-                        disabled={isPending}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedArmor(pa as PersArmorWithArmor);
-                        }}
-                      >
-                        <Settings2 className="w-4 h-4" />
-                      </Button>
-
-                      <Button 
-                        variant="ghost" 
-                        size={confirmDeleteArmorId === pa.persArmorId ? "default" : "icon"} 
-                        className={`h-8 transition-all duration-300 ${
-                          confirmDeleteArmorId === pa.persArmorId 
-                            ? "text-red-500 bg-red-500/10 px-2 w-auto gap-1 border border-red-500/30" 
-                            : "text-slate-500 hover:text-red-400 w-8"
-                        }`}
-                        disabled={isPending}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirmDeleteArmorId === pa.persArmorId) {
-                            startTransition(async () => {
-                              const res = await deleteArmor(pa.persArmorId);
-                              if (res.success) {
-                                setRemovingArmorIds((prev) => new Set([...prev, pa.persArmorId]));
-                                setTimeout(() => {
-                                  toast.success("Обладунок видалено");
-                                  router.refresh();
-                                }, 300);
-                              } else {
-                                toast.error(res.error);
-                              }
-                            });
-                          } else {
-                            setConfirmDeleteArmorId(pa.persArmorId);
-                          }
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        {confirmDeleteArmorId === pa.persArmorId && (
-                          <span className="text-[10px] font-bold uppercase">Впевнені?</span>
-                        )}
-                      </Button>
-                    </div>
-                  )}
-                  </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <div className="text-center py-4 text-slate-500 text-sm">Обладунки не додані</div>
             )}
@@ -332,25 +287,16 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
 
             {/* Proficiency Status & Shield Toggle */ }
           <div className="space-y-2">
-            {wearsShield && (
-              <div className="flex justify-end px-1">
-                 {hasShieldProficiency ? (
-                    <span className="text-[11px] flex items-center gap-1.5 text-emerald-400 font-medium tracking-wide uppercase">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                       Є володіння щитами
-                    </span>
-                  ) : (
-                    <span className="text-[11px] flex items-center gap-1.5 text-amber-400 font-medium tracking-wide uppercase bg-amber-500/10 px-2 py-1 rounded-md border border-amber-500/20">
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                       Немає володіння щитами
-                    </span>
-                  )}
-              </div>
-            )}
-            
             <ToggleRow
               icon={Shield}
               label="Використовувати щит"
+              hint={wearsShield && !hasShieldProficiency ? (
+                <HoverHint text="Немає володіння щитами" tapToShow>
+                  <button type="button" aria-label="Немає володіння щитами" className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring before:absolute before:-inset-2">
+                    <AlertTriangle aria-hidden className="h-4 w-4" />
+                  </button>
+                </HoverHint>
+              ) : undefined}
               description="Додає +2 до КБ (та бонуси)"
               checked={wearsShield}
               onCheckedChange={handleShieldToggle}
@@ -380,15 +326,15 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
         <WeaponCustomizeModal 
           persWeapon={selectedWeapon}
           customDamageTypes={findPersHouseRules(pers).damageTypes}
-          open={!!selectedWeapon} 
-          onOpenChange={(open) => !open && setSelectedWeapon(null)} 
+          open={weaponOpen}
+          onOpenChange={setWeaponOpen}
         />
       )}
       {selectedArmor && (
         <ArmorCustomizeModal 
-          persArmor={selectedArmor as any} 
-          open={!!selectedArmor} 
-          onOpenChange={(open) => !open && setSelectedArmor(null)} 
+          persArmor={selectedArmor}
+          open={armorOpen}
+          onOpenChange={setArmorOpen}
         />
       )}
     </div>

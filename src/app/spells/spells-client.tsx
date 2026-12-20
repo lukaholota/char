@@ -22,6 +22,7 @@ import {
   clearSourceParams,
   collectCatalogSources,
   countSourceFilters,
+  includeAllSources,
   matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
@@ -30,6 +31,8 @@ import {
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
+import { isHiddenBySwitch, findCatalogSetting, DEFAULT_SOURCE_SWITCHES } from "@/lib/catalog-settings";
+import { SPELL_FORMS } from "@/lib/components/wizard/pick-hint";
 import { shortenCastingTime } from "@/lib/spell-casting-time";
 import {
   SUBCLASS_FILTER_FALLBACK_CLASS,
@@ -52,6 +55,7 @@ import {
   getSearchParamsFromLocation,
   replaceUrlSearchParams,
 } from "@/lib/catalog-url-helpers";
+import { HiddenBySettingNotice } from "@/components/catalogs/HiddenBySettingNotice";
 import { ContentListPage } from "@/components/catalogs/ContentListPage";
 import { SpellDetailCard } from "@/components/spells/SpellDetailCard";
 import { SpellIconAttribution } from "@/components/spells/SpellIconAttribution";
@@ -222,6 +226,12 @@ type RowItem =
   | { kind: "spell"; spell: SpellListItem }
   | { kind: "attribution" };
 
+/// Вибраний список Аптекаря чи підкласу сетингу сам відкриває книги цього сетингу.
+function openSelectedSpellLists(source: SourceSelection, { classes, subclasses }: Pick<SelectionState, "classes" | "subclasses">): SourceSelection {
+  const opened = [...classes, ...subclasses].flatMap((name) => findCatalogSetting(name)?.key ?? []);
+  return opened.length > 0 ? { ...source, switches: new Set([...(source.switches ?? []), ...opened]) } : source;
+}
+
 export function SpellsClient({
   spells: catalogSpells,
   initialSearchParams = {},
@@ -308,7 +318,13 @@ export function SpellsClient({
   );
   const homebrewSourceBySpellId = useMemo(() => new Map(communityHomebrew.map((entry) => [-entry.entryId, entry.sourceName])), [communityHomebrew]);
 
-  const filtered = useMemo(() => {
+  const sourceSelection = useMemo(
+    () => openSelectedSpellLists(homebrewOnly ? includeHomebrewSource(selection).source : selection.source, selection),
+    [selection, homebrewOnly],
+  );
+
+  const matchesInAnySetting = useMemo(() => {
+    const anySetting = includeAllSources(sourceSelection);
     const q = selection.q.trim().toLowerCase();
     return spells.filter((spell) => {
       if (q) {
@@ -348,7 +364,7 @@ export function SpellsClient({
         return false;
       }
 
-      if (!matchesSourceSelection(spell.source, homebrewOnly ? includeHomebrewSource(selection).source : selection.source, homebrewSourceBySpellId.get(spell.spellId))) {
+      if (!matchesSourceSelection(spell.source, anySetting, homebrewSourceBySpellId.get(spell.spellId))) {
         return false;
       }
 
@@ -385,7 +401,17 @@ export function SpellsClient({
 
       return true;
     });
-  }, [spells, selection, embedParams, homebrewOnly, areRatingsReady, findRatingMatches, ratingSelection, homebrewSourceBySpellId]);
+  }, [spells, selection, sourceSelection, embedParams, areRatingsReady, findRatingMatches, ratingSelection, homebrewSourceBySpellId]);
+
+  const filtered = useMemo(
+    () => matchesInAnySetting.filter((spell) => matchesSourceSelection(spell.source, sourceSelection, homebrewSourceBySpellId.get(spell.spellId))),
+    [matchesInAnySetting, sourceSelection, homebrewSourceBySpellId],
+  );
+  const hiddenMatches = useMemo(() => {
+    if (!selection.q.trim() && filtered.length > 0) return [];
+    const shown = new Set(filtered);
+    return matchesInAnySetting.filter((spell) => !shown.has(spell));
+  }, [matchesInAnySetting, filtered, selection.q]);
 
   const selectedSpell = useMemo(() => {
     if (selection.spell) {
@@ -439,6 +465,8 @@ export function SpellsClient({
       sources: { ...collectCatalogSources(spells), hasHomebrew: !homebrewOnly, homebrewSources: collectHomebrewSourceNames(communityHomebrew.map((entry) => entry.sourceName)) },
     };
   }, [spells, homebrewOnly, communityHomebrew]);
+  const isSpellListOffered = (name: string) =>
+    selection.classes.has(name) || selection.subclasses.has(name) || !isHiddenBySwitch(name, selection.source.switches ?? DEFAULT_SOURCE_SWITCHES);
 
   const clearFilters = () => {
     setParams((next) => {
@@ -554,6 +582,7 @@ export function SpellsClient({
           </div>
         )
       }
+      tabs={hiddenMatches.length > 0 && !isWaitingForRatings ? <HiddenBySettingNotice codes={hiddenMatches.map((spell) => spell.source)} wordForms={SPELL_FORMS} /> : null}
       data={isWaitingForRatings ? [] : flatRows}
       emptyState={isWaitingForRatings ? (
         <div role="status" className="flex flex-1 items-center justify-center gap-2 p-8 text-sm text-slate-400">
@@ -624,6 +653,7 @@ export function SpellsClient({
                     castingTime: spell.castingTime,
                     isRitual: isYesFlag(spell.hasRitual),
                     isConcentration: isYesFlag(spell.hasConcentration),
+                    source: spell.source,
                   }}
                   is2024={is2024}
                   isSelected={isSelected}
@@ -733,8 +763,10 @@ export function SpellsClient({
           onOpenChange={setFiltersOpen}
           is2024={is2024}
           availableLevels={available.levels}
-          availableClasses={available.classes}
-          availableSubclassesByClass={available.subclassesByClass}
+          availableClasses={available.classes.filter(isSpellListOffered)}
+          availableSubclassesByClass={available.subclassesByClass
+            .map((group) => ({ ...group, subclasses: group.subclasses.filter(isSpellListOffered) }))
+            .filter((group) => group.subclasses.length > 0)}
           availableSchools={available.schools}
           availableTimes={available.times}
           availableSources={available.sources}

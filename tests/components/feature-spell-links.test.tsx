@@ -13,6 +13,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 vi.mock("@/lib/actions/feature-uses", () => ({ spendFeatureUse: vi.fn(), restoreFeatureUse: vi.fn() }));
 vi.mock("@/lib/actions/feature-descriptions", () => ({ saveFeatureDescription: vi.fn() }));
 vi.mock("@/lib/actions/subclass-option-rechoice", () => ({ loadSubclassOptionRechoice: vi.fn(), saveSubclassOptionRechoice: vi.fn() }));
+vi.mock("@/lib/actions/metamagic-choice", () => ({ loadMetamagicChoice: vi.fn(), saveMetamagicChoice: vi.fn() }));
+vi.mock("@/lib/actions/uses-max-bonus", () => ({ saveUsesMaxBonus: vi.fn() }));
+vi.mock("@/lib/actions/pers-feature-order", () => ({ savePersFeatureOrder: vi.fn() }));
 vi.mock("@/lib/actions/bastion-actions", () => ({ loadBastion: vi.fn() }));
 vi.mock("@/lib/actions/spell-slots", () => ({ spendSpellSlot: vi.fn(), spendPactSlot: vi.fn() }));
 vi.mock("@/lib/actions/pers-custom-content-actions", () => ({}));

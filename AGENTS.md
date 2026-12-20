@@ -36,7 +36,7 @@ do not create a separate Codex memory or change Claude's setup to accommodate Co
   no `prisma db push` or Prisma migrations. Schema exceptions and test-DB sync:
   [WORKFLOWS](docs/WORKFLOWS.md#schema-and-databases).
 - DB tests use local Postgres 17 `spells_test`; check `scripts/local-test-db.sh status` first.
-  Keep per-worker database copies, parallel files and `TEST_DB_WORKERS` (default 4).
+  Keep per-worker database copies, parallel files and `TEST_DB_WORKERS` (default 3).
 - For D&D translation, invoke the repository `dnd-ua-translation` skill; check the dictionaries
   and apply its new-term approval gate before a batch. The Claude skill is linked to the same
   repository skill; do not keep a second version.

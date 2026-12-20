@@ -16,7 +16,11 @@ import { BackgroundI, FeatPrisma } from "@/lib/types/model-types";
 import { Source } from "@/lib/prisma-enums";
 import { BackgroundsFilterDialog } from "@/components/backgrounds/BackgroundsFilterDialog";
 import { findSourceLabel } from "@/lib/refs/source-label";
-import { collectCatalogSources, countSourceFilters, matchesSourceSelection, parseSourceSelection, toggleHomebrewParam, toggleSourceParam } from "@/lib/catalog-source-filter";
+import { collectCatalogSources, countSourceFilters, includeAllSources, matchesSourceSelection, parseSourceSelection, toggleHomebrewParam, toggleSourceParam } from "@/lib/catalog-source-filter";
+import { SettingSwitches } from "@/components/catalogs/SettingSwitches";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import { findCatalogSetting } from "@/lib/catalog-settings";
+import { countWithWordUk } from "@/lib/ukrainian-plural";
 import { getParamSet, setParamSet } from "@/lib/catalog-url-helpers";
 import { CreationCard } from "@/components/characterCreator/CreationCard";
 import { formatSkillProficiencies } from "@/lib/components/characterCreator/infoUtils";
@@ -33,6 +37,8 @@ const normalizeText = (value?: string) =>
     .trim();
 
 // parseItems removed as it was unused
+
+const BACKGROUND_FORMS = { one: "передісторія", few: "передісторії", many: "передісторій" };
 
 interface Props {
   backgrounds: BackgroundI[]
@@ -85,7 +91,7 @@ export const BackgroundsForm = (
 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(() => new URLSearchParams());
-  const sourceSelection = parseSourceSelection(filters);
+  const sourceSelection = { ...parseSourceSelection(filters), switches: useSourceSwitches() };
   const selectedSkills = getParamSet(filters, "skill");
   const selectedAbilities = getParamSet(filters, "abl");
   const filterCount = countSourceFilters(sourceSelection) + selectedSkills.size + selectedAbilities.size;
@@ -111,12 +117,13 @@ export const BackgroundsForm = (
   const is2024 = backgrounds.some((b) => b.ruleset === "RULES_2024");
   const primarySource = is2024 ? Source.PHB_2024 : Source.PHB;
   const shown = backgrounds.filter((b) => matchesSearch(b)
-    && matchesSourceSelection(b.source, sourceSelection)
+    && matchesSourceSelection(b.source, b.backgroundId === chosenBackgroundId ? includeAllSources(sourceSelection) : sourceSelection)
     && (!selectedSkills.size || listSkills(b).some((skill) => selectedSkills.has(skill)))
     && (!selectedAbilities.size || b.abilityOptions?.some((ability) => selectedAbilities.has(ability))))
     .sort((a, b) => getLabel(a.name).localeCompare(getLabel(b.name), "uk"));
   const primaryBackgrounds = shown.filter((b) => b.source === primarySource);
-  const otherBackgrounds = shown.filter((b) => b.source !== primarySource);
+  const settingBackgrounds = shown.filter((b) => findCatalogSetting(b.source));
+  const otherBackgrounds = shown.filter((b) => b.source !== primarySource && !findCatalogSetting(b.source));
 
   const renderBackgroundCard = (b: BackgroundI) => {
     const originFeat = findOriginFeat(feats, b.originFeatId);
@@ -213,6 +220,8 @@ export const BackgroundsForm = (
             </div>
           </details>
         )}
+        <SettingSwitches codes={backgrounds.map((b) => b.source)} describeCount={(count) => countWithWordUk(count, BACKGROUND_FORMS)} />
+        {settingBackgrounds.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{settingBackgrounds.map(renderBackgroundCard)}</div>}
       </div>
 
       {filtersOpen ? (

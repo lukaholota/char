@@ -87,7 +87,7 @@ export async function saveSceneDrawings(sessionId: number, userId: number, scene
     if (!(await lockScene(tx, sessionId, sceneId))) return fail("bad_scene");
     if ((await tx.gameSceneDrawing.count({ where: { sceneId } })) + strokes.length > DRAWING_LIMITS.perScene) return fail("drawing_limit");
     const created = await tx.gameSceneDrawing.createManyAndReturn({
-      data: strokes.map((stroke) => ({ sceneId, userId, ...toDrawingColumns(stroke) })),
+      data: strokes.map((stroke) => ({ sceneId, userId, ...toDrawingColumns(keepHiddenForGm(stroke, editor.value.isGm)) })),
       select: { id: true },
     });
     return succeed({ ids: created.map((row) => row.id) });
@@ -117,12 +117,15 @@ export async function changeSceneDrawings(sessionId: number, userId: number, sce
     const rows = await tx.gameSceneDrawing.findMany({ where: { sceneId, id: { in: edits.map((edit) => edit.id) } }, select: { userId: true } });
     if (rows.length < edits.length) return fail("drawing_gone");
     if (!rows.every((row) => canEditDrawing(row, userId, editor.value.isGm))) return fail("forbidden");
-    for (const { id, stroke } of edits) await tx.gameSceneDrawing.update({ where: { id }, data: toDrawingColumns(stroke), select: { id: true } });
+    for (const { id, stroke } of edits) await tx.gameSceneDrawing.update({ where: { id }, data: toDrawingColumns(keepHiddenForGm(stroke, editor.value.isGm)), select: { id: true } });
     return succeed(null);
   });
   if (changed.ok) await signalGameSession(sessionId, "session");
   return changed;
 }
+
+/// Ховати нотатки від гравців може лише майстер.
+const keepHiddenForGm = (stroke: DrawingStroke, isGm: boolean): DrawingStroke => (stroke.isHidden && !isGm ? { ...stroke, isHidden: false } : stroke);
 
 export async function findSceneEditor(sessionId: number, userId: number, sceneId: number): Promise<GameSessionResult<{ isGm: boolean }>> {
   const membership = await findMembership(sessionId, userId);

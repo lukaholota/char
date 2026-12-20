@@ -46,8 +46,9 @@ export function DrawingTextShape({ drawing, aspect, filterIds }: { drawing: Scen
   const corner = toViewPoint(drawing.points[0], aspect);
   const hex = findDrawingHex(drawing.color);
   const outline = effect === "outline" ? { stroke: isLightColor(hex) ? "#0f172a" : "#f8fafc", strokeWidth: size * 0.14, strokeLinejoin: "round" as const, paintOrder: "stroke" } : {};
+  const widen = drawing.widthScale === 1 ? undefined : `matrix(${drawing.widthScale} 0 0 1 ${corner.x * (1 - drawing.widthScale)} 0)`;
   return (
-    <text fontSize={size} fill={hex} style={{ fontFamily: FONT_LOOKS[font].family }} filter={effect === "shadow" || effect === "glow" ? `url(#${filterIds[effect]})` : undefined} {...outline}>
+    <text transform={widen} fontSize={size} fill={hex} style={{ fontFamily: FONT_LOOKS[font].family }} filter={effect === "shadow" || effect === "glow" ? `url(#${filterIds[effect]})` : undefined} {...outline}>
       {text.split("\n").map((line, index) => (
         <tspan key={index} x={corner.x} y={corner.y + size * (FIRST_BASELINE + index * LINE_HEIGHT)}>{line}</tspan>
       ))}

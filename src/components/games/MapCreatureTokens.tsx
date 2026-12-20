@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { NO_TOKEN_CONDITIONS, type TokenConditionChange, type TokenConditions } from "@/rules/token-conditions";
 import type { HitPointChange } from "@/rules/creature-hit-points";
 import type { FloorId } from "@/rules/game-floors";
-import { shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
+import { OFF_MAP_REACH, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { findTokenArrowStep } from "@/rules/game-grid";
 import { CREATURE_SIZE_CELLS, CREATURE_TOKEN_SIZE_SCALES, buildCreatureInitials, isCreatureLabelShown, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -189,7 +189,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
     const position = moves.findPosition(creature);
     const onKeyDown = (event: KeyboardEvent) => {
       const step = findTokenArrowStep(event.key, layout.frame);
-      if (step && position) moves.show(creature.id, shiftTokenPosition(position, step));
+      if (step && position) moves.show(creature.id, shiftTokenPosition(position, step, view.myRole === "GM" ? OFF_MAP_REACH : 0));
       else if ((event.key === "Enter" || event.key === " ") && position) tapCreature(creature.id);
       else if (event.key === "Escape" && handles) selection.select(null);
       else if (event.key === "Enter" || event.key === " ") {
@@ -213,7 +213,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
           aria-label={`Токен «${creature.label}»${status}. ${hint}`}
           className={cn("absolute inset-0 rounded-full", isCommanded && "cursor-grab touch-none active:cursor-grabbing")}
           data-token-tap={canEdit && onBoard ? findKey(creature.id) : undefined}
-          {...(isCommanded ? { onKeyDown, onKeyUp, ...bindToken(creature.id) } : { onClick: () => openStatblock(creature.id) })}
+          {...(isCommanded ? { onKeyDown, onKeyUp, ...(onBoard ? group.withGrab(findKey(creature.id), bindToken(creature.id)) : bindToken(creature.id)) } : { onClick: () => openStatblock(creature.id) })}
         />
         {handles}
       </CreatureTokenFace>

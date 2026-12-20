@@ -14,7 +14,11 @@ vi.mock("@/server/media/media-store", () => ({
 }));
 vi.mock("@/lib/refs/object-library-catalog", () => ({ OBJECT_LIBRARY: [{ slug: "chest", category: "storage", widthCells: 1 }] }));
 
-import { addSceneObject, changeSceneObject, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
+import { auth } from "@/lib/auth";
+import { changeSceneObjectsAction, moveSceneObjectsAction, setMapGroupAction } from "@/lib/actions/game-scene-tools";
+import { setMapGroup } from "@/server/db/game-map-groups";
+import { saveSceneDrawings } from "@/server/db/game-scene-tools";
+import { addSceneObject, changeSceneObject, changeSceneObjects, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
 import { createGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
 import { createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { addImageToLibrary, createImageFolder, deleteTokenImage, listImageLibrary, moveLibraryImage } from "@/server/db/token-images";
@@ -24,7 +28,7 @@ vi.setConfig({ testTimeout: 60_000 });
 beforeEach(resetUserData);
 afterAll(disconnectDatabase);
 
-const chest: ObjectPlacement = { at: { x: 0.4, y: 0.6 }, widthCells: 2, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0, floor: null, aspect: 1 };
+const chest: ObjectPlacement = { at: { x: 0.4, y: 0.6 }, widthCells: 2, heightScale: 1, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0, floor: null, aspect: 1 };
 
 async function createMapImage() {
   const bytes = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#335522" } }).png().toBuffer();
@@ -106,6 +110,76 @@ describe("обʼєкти сцени", () => {
 
     expect(await moveSceneObjects(table.sessionId, table.gm.id, table.sceneId, moves)).toEqual({ ok: true, value: null });
     expect((await seeObjects(table.sessionId, table.gm.id)).map((object) => [object.id, object.at])).toEqual([[first, { x: 0.5, y: 0.7 }], [second, { x: 0.2, y: 0.2 }]]);
+  });
+
+  it("віз із кіньми майстер крутить і розтягує разом; зниклий обʼєкт скасовує всю зміну", async () => {
+    const table = await createTable();
+    const [wagon, horse] = [await addChest(table), await addChest(table, { ...chest, at: { x: 0.5, y: 0.6 }, sortOrder: 1 })];
+    const changes = [
+      { id: wagon, placement: { ...chest, at: { x: 0.45, y: 0.55 }, rotation: 180, widthCells: 3, heightScale: 2.5 } },
+      { id: horse, placement: { ...chest, at: { x: 1.2, y: 0.6 }, rotation: 180, sortOrder: 1 } },
+    ];
+    const readShapes = async () => (await seeObjects(table.sessionId, table.gm.id)).map(({ id, at, rotation, widthCells, heightScale }) => ({ id, at, rotation, widthCells, heightScale }));
+
+    expect(await changeSceneObjects(table.sessionId, table.player.id, table.sceneId, changes)).toEqual({ ok: false, error: "forbidden" });
+    expect(await changeSceneObjects(table.sessionId, table.gm.id, table.sceneId, [...changes, { id: horse + 999, placement: chest }])).toEqual({ ok: false, error: "object_gone" });
+    expect((await readShapes()).map((object) => object.rotation)).toEqual([90, 90]);
+
+    expect(await changeSceneObjects(table.sessionId, table.gm.id, table.sceneId, changes)).toEqual({ ok: true, value: null });
+    expect(await readShapes()).toEqual([
+      { id: wagon, at: { x: 0.45, y: 0.55 }, rotation: 180, widthCells: 3, heightScale: 2.5 },
+      { id: horse, at: { x: 1.2, y: 0.6 }, rotation: 180, widthCells: 2, heightScale: 1 },
+    ]);
+    expect((await seeObjects(table.sessionId, table.player.id)).map((object) => object.id)).toEqual([wagon]);
+  });
+
+  it("дія переносу кладе обʼєкт майстра в чорне поле, а дія групи відкидає зіпсований розтяг", async () => {
+    const table = await createTable();
+    const id = await addChest(table);
+    vi.mocked(auth).mockResolvedValue({ user: { email: table.gm.email } } as never);
+
+    expect(await moveSceneObjectsAction(table.sessionId, table.sceneId, [{ id, at: { x: 1.2, y: -0.3 } }])).toMatchObject({ ok: true });
+    expect((await seeObjects(table.sessionId, table.gm.id))[0].at).toEqual({ x: 1.2, y: -0.3 });
+    expect(await changeSceneObjectsAction(table.sessionId, table.sceneId, [{ id, placement: { ...chest, heightScale: 0 } }])).toMatchObject({ ok: false });
+    expect((await seeObjects(table.sessionId, table.gm.id))[0].heightScale).toBe(1);
+  });
+
+  it("сталу групу з обʼєктів і намальованого збирає й розбирає лише майстер; гравець груп не бачить", async () => {
+    const table = await createTable();
+    const [wagon, horse, rock] = [await addChest(table), await addChest(table, { ...chest, sortOrder: 1 }), await addChest(table, { ...chest, sortOrder: 2 })];
+    const line = { shape: "line", isFilled: false, fillOpacity: 1, color: "sky", width: "thin", points: [{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }], label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1 } as const;
+    const drawn = await saveSceneDrawings(table.sessionId, table.gm.id, table.sceneId, [line]);
+    if (!drawn.ok) throw new Error(drawn.error);
+    const [note] = drawn.value.ids;
+    const ids = { objects: [wagon, horse], drawings: [note], creatures: [] };
+    const seeGroups = async (userId: number) => (await findGameSessionView(table.sessionId, userId))!.mapGroups;
+
+    expect(await setMapGroup(table.sessionId, table.player.id, table.sceneId, ids, true)).toEqual({ ok: false, error: "forbidden" });
+    expect(await setMapGroup(table.sessionId, table.gm.id, table.sceneId, { ...ids, objects: [wagon, rock + 999] }, true)).toEqual({ ok: false, error: "object_gone" });
+    expect(await seeGroups(table.gm.id)).toEqual([]);
+
+    expect(await setMapGroup(table.sessionId, table.gm.id, table.sceneId, ids, true)).toEqual({ ok: true, value: null });
+    expect(await seeGroups(table.gm.id)).toEqual([[`object-${wagon}`, `object-${horse}`, `drawing-${note}`]]);
+    expect(await seeGroups(table.player.id)).toEqual([]);
+
+    await setMapGroup(table.sessionId, table.gm.id, table.sceneId, { objects: [wagon, horse, rock], drawings: [note], creatures: [] }, true);
+    expect(await seeGroups(table.gm.id)).toEqual([[`object-${wagon}`, `object-${horse}`, `object-${rock}`, `drawing-${note}`]]);
+    await setMapGroup(table.sessionId, table.gm.id, table.sceneId, { objects: [rock], drawings: [], creatures: [] }, false);
+    expect(await seeGroups(table.gm.id)).toEqual([[`object-${wagon}`, `object-${horse}`, `drawing-${note}`]]);
+    await setMapGroup(table.sessionId, table.gm.id, table.sceneId, { objects: [wagon], drawings: [note], creatures: [] }, false);
+    expect(await seeGroups(table.gm.id)).toEqual([]);
+  });
+
+  it("дія групи не приймає героїв, одного учасника й чужу сцену", async () => {
+    const table = await createTable();
+    const [wagon, horse] = [await addChest(table), await addChest(table, { ...chest, sortOrder: 1 })];
+    vi.mocked(auth).mockResolvedValue({ user: { email: table.gm.email } } as never);
+
+    expect(await setMapGroupAction(table.sessionId, table.sceneId, [`object-${wagon}`, "hero-1"], true)).toMatchObject({ ok: false });
+    expect(await setMapGroupAction(table.sessionId, table.sceneId, [`object-${wagon}`], true)).toMatchObject({ ok: false });
+    expect(await setMapGroupAction(table.sessionId, table.sceneId + 999, [`object-${wagon}`, `object-${horse}`], true)).toMatchObject({ ok: false });
+    expect(await setMapGroupAction(table.sessionId, table.sceneId, [`object-${wagon}`, `object-${horse}`], true)).toMatchObject({ ok: true });
+    expect((await findGameSessionView(table.sessionId, table.gm.id))!.mapGroups).toHaveLength(1);
   });
 
   it("схований обʼєкт гравець не отримує зовсім", async () => {

@@ -6,6 +6,10 @@ describe("parseStrokePoints", () => {
     expect(parseStrokePoints([{ x: 0.123456, y: -0.2 }, { x: 2, y: 0.5 }])).toEqual([{ x: 0.1235, y: 0 }, { x: 1, y: 0.5 }]);
   });
 
+  it("lets points reach into the black field up to the given reach", () => {
+    expect(parseStrokePoints([{ x: -0.2, y: 2 }], 0.5)).toEqual([{ x: -0.2, y: 1.5 }]);
+  });
+
   it.each([
     ["not a list", "points"],
     ["an empty list", []],

@@ -46,11 +46,11 @@ export default defineConfig({
     setupFiles: ["tests/setup.ts"],
     // Кожен воркер отримує власну копію spells_test (див. tests/global-setup-db-copies.ts),
     // тому файли можуть іти паралельно й прогони різних сесій не заважають один одному.
-    // Набір упирається в затримку тунелю, а не в CPU: більше воркерів — коротший прогін,
-    // поки сервер витримує. TEST_DB_WORKERS=1 повертає послідовний прогін.
+    // Замір восьми файлів на локальному Postgres 2026-12-19: 3 воркери швидші за 4 та споживають менше пам'яті.
+    // TEST_DB_WORKERS=1 повертає послідовний прогін.
     globalSetup: ["tests/global-setup-db-copies.ts"],
     reporters: ["default", "./tests/reporters/file-durations.ts"],
-    maxWorkers: Number(process.env.TEST_DB_WORKERS ?? 4),
+    maxWorkers: Number(process.env.TEST_DB_WORKERS ?? 3),
     testTimeout: 15000,
     hookTimeout: 15000,
   },

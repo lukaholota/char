@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { collectAmbiguousHydration } from "./ambiguous-hydration";
-import { collectSectionCreatureAbilities, hydrateArticleRevision, type HydrationTarget } from "./content-hydration";
+import { collectSectionCreatureAbilities, filterMentionedTargets, hydrateArticleRevision, normalizeContentName, type HydrationTarget } from "./content-hydration";
 import { fixtureCorpus } from "./fixtures.test-helper";
 import type { InlineNode } from "./types";
 
@@ -9,6 +9,16 @@ const targets: HydrationTarget[] = [
   { name: "Отруєний", engName: "Poisoned", href: "/rules/conditions#condition-poisoned", linkPlainText: true },
   { name: "Довгий лук", engName: "Longbow", href: "/weapons/longbow" },
 ];
+
+it("finds exactly the normalized names present anywhere in the article", () => {
+  const text = normalizeContentName("Fire flight. Fire Shield, Fireball and Magic Missile. Зв’язок з леґенями. Aim 🎲.");
+  const names = ["Fire", "Fireball", "fire shield", "Fire Missile", "Fireflight", "Aim", "🎲", "Зв'язок", "неіснуюче", "", " "];
+  const candidates = names.map((name) => ({ name, engName: "Unknown", href: `/${name}` }));
+  candidates.push({ name: "Невідоме", engName: "Magic Missile", href: "/spells/magic-missile" });
+
+  expect(filterMentionedTargets(candidates, text)).toEqual(candidates.filter((target) =>
+    [target.name, target.engName].some((name) => !!name && text.includes(normalizeContentName(name)))));
+});
 
 function hydrateText(text: string, extraTargets: HydrationTarget[] = []) {
   const revision = fixtureCorpus().translations[0];

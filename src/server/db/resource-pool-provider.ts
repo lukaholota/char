@@ -6,11 +6,18 @@ import { findPoolProvider } from "@/rules/resource-pools";
 const PROVIDER_FIELDS = {
   featureId: true,
   engName: true,
+  usesPoolKey: true,
   usesCount: true,
   usesCountDependsOnProficiencyBonus: true,
   usesCountSpecial: true,
   classFeatures: { select: { classId: true } },
   subclassFeatures: { select: { subclass: { select: { classId: true } } } },
+} as const;
+
+/// Поля персонажа, з яких `calculateMaxUsesForFeature` додає бонус до максимуму.
+export const USES_MAX_BONUS_PERS_FIELDS = {
+  usesMaxBonuses: true,
+  feats: { select: { feat: { select: { name: true } } } },
 } as const;
 
 export type PoolProvider = Prisma.FeatureGetPayload<{ select: typeof PROVIDER_FIELDS }>;

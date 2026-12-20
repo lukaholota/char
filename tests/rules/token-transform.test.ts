@@ -3,6 +3,7 @@ import {
   DEFAULT_TOKEN_TRANSFORM,
   findDraggedRotation,
   findDraggedScale,
+  findDraggedStretch,
   isDefaultTokenTransform,
   parseTokenTransform,
   readTokenTransform,
@@ -62,5 +63,26 @@ describe("token transform", () => {
     expect(findDraggedScale(3000, centre, corner, { clientX: 131, clientY: 131 }, planRange)).toBe(3100);
     expect(findDraggedScale(3000, centre, corner, { clientX: 400, clientY: 400 }, planRange)).toBe(30000);
     expect(resizeToken({ rotation: 0, scale: 3000 }, 3010, planRange)).toEqual({ rotation: 0, scale: 3010 });
+  });
+});
+
+describe("findDraggedStretch", () => {
+  const widthEnd = { clientX: 130, clientY: 100 };
+
+  it("stretches only along the handle's axis, in 5% steps", () => {
+    expect(findDraggedStretch(centre, widthEnd, widthEnd, { clientX: 160, clientY: 100 })).toBe(2);
+    expect(findDraggedStretch(centre, widthEnd, widthEnd, { clientX: 130, clientY: 160 })).toBe(1);
+    expect(findDraggedStretch(centre, widthEnd, widthEnd, { clientX: 131, clientY: 100 })).toBe(1.05);
+  });
+
+  it("follows a turned frame and never flips the object", () => {
+    const heightEnd = { clientX: 100, clientY: 130 };
+    expect(findDraggedStretch(centre, heightEnd, heightEnd, { clientX: 100, clientY: 115 })).toBe(0.5);
+    expect(findDraggedStretch(centre, widthEnd, widthEnd, { clientX: 40, clientY: 100 })).toBe(0.05);
+  });
+
+  it("ignores a drag that starts on the centre or behind it", () => {
+    expect(findDraggedStretch(centre, widthEnd, centre, { clientX: 160, clientY: 100 })).toBe(1);
+    expect(findDraggedStretch(centre, widthEnd, { clientX: 70, clientY: 100 }, { clientX: 160, clientY: 100 })).toBe(1);
   });
 });

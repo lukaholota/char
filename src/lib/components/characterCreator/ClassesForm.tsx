@@ -7,6 +7,11 @@ import { classSchema } from "@/lib/zod/schemas/persCreateSchema";
 import { ClassI } from "@/lib/types/model-types";
 import { useEffect, useMemo, useState } from "react";
 import { usePersFormStore } from "@/lib/stores/persFormStore";
+import { SettingSwitches } from "@/components/catalogs/SettingSwitches";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import { isHiddenBySwitch } from "@/lib/catalog-settings";
+import { findClassSource } from "@/lib/refs/subclass-source";
+import { countWithWordUk } from "@/lib/ukrainian-plural";
 import { ClassInfoModal } from "@/lib/components/characterCreator/modals/ClassInfoModal";
 import { CreationCard } from "@/components/characterCreator/CreationCard";
 import { getClassVisual } from "@/components/characterCreator/creation-visuals";
@@ -14,6 +19,8 @@ import { PrerequisiteConfirmationDialog } from "@/lib/components/ui/Prerequisite
 import { useNextStepHint } from "@/lib/components/wizard/next-step-hint";
 
 export type ClassRulesLock = { note: string; reason: string };
+
+const CLASS_FORMS = { one: "клас", few: "класи", many: "класів" };
 
 interface Props {
   classes: ClassI[];
@@ -59,6 +66,8 @@ export const ClassesForm = (
     () => [...classes].sort((a, b) => (findClassSupplementOrder(a.name) - findClassSupplementOrder(b.name)) || (a.sortOrder - b.sortOrder) || (a.classId - b.classId)),
     [classes]
   );
+  const switches = useSourceSwitches();
+  const shownClasses = sortedClasses.filter((cls) => cls.classId === chosenClassId || !isHiddenBySwitch(findClassSource(cls.name, cls.ruleset), switches));
 
   useNextStepHint(chosenClassId ? null : "Оберіть клас персонажа.");
 
@@ -110,7 +119,7 @@ export const ClassesForm = (
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
-        {sortedClasses.map((c) => (
+        {shownClasses.map((c) => (
           <CreationCard
             key={c.classId}
             testId={`class-${c.name}`}
@@ -129,6 +138,7 @@ export const ClassesForm = (
           />
         ))}
       </div>
+      <SettingSwitches codes={classes.map((cls) => findClassSource(cls.name, cls.ruleset))} describeCount={(count) => countWithWordUk(count, CLASS_FORMS)} />
 
       <input
         type="hidden"

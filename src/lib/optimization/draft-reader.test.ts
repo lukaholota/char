@@ -1,14 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { buildArticleOutline, resolveArticleLink } from "./article-view";
-import { findTranslatedArticleSlug, listDraftRevisions, listDraftSummaries, readDraftArticle } from "./draft-reader";
+import { createDraftArticleReader, findTranslatedArticleSlug, listDraftRevisions, listDraftSummaries, readDraftArticle } from "./draft-reader";
 import { joinLeadingMarkers } from "./inline-view";
 import { findGlossaryMarkers } from "@/lib/refs/glossary-marker";
 import type { ContentBlock, InlineNode } from "./types";
 import { readSliceArticle } from "./slice-reader";
 
 describe("читання приватних чернеток", () => {
+  it("reuses catalog data for articles without mixing rulesets", async () => {
+    const read = await createDraftArticleReader();
+    const monk2014 = (await read("monk-2014"))!;
+    const subclasses = (await read("monk-subclasses-2014"))!;
+    const monk2024 = (await read("monk-2024"))!;
+
+    expect(monk2014).toEqual(await readDraftArticle("monk-2014"));
+    expect(monk2024).toEqual(await readDraftArticle("monk-2024"));
+    expect(subclasses.summaries).toBe(monk2014.summaries);
+    expect(subclasses.linkTargets).toBe(monk2014.linkTargets);
+    expect([...monk2024.linkTargets.values()].every((target) => target.ruleset === "RULES_2024")).toBe(true);
+    expect(await read("no-such-article")).toBeNull();
+  });
+
   it("видає порожній список, коли теки з чернетками немає", async () => {
     const missing = { draftsDirectory: join(tmpdir(), "no-such-drafts-directory"), coverageLedgerPath: join(tmpdir(), "no-ledger.json") };
     await expect(listDraftSummaries(missing)).resolves.toEqual([]);
@@ -28,14 +42,24 @@ describe("читання приватних чернеток", () => {
     await expect(readDraftArticle("no-such-article")).resolves.toBeNull();
   });
 
-  it.each(["druid-taldorei-circle-of-the-blighted-2014", "bard-taldorei-college-of-tragedy-2014", "cleric-taldorei-blood-domain-2014",
-    "barbarian-juggernaut-2014", "wizard-blood-magic-2014", "barbarian-lightning-vessel-2014", "druid-steinhardts-circle-of-symbiosis-2014",
-    "fighter-buccaneer-2014", "warlock-protean-2014", "wizard-valdas-gastronomy-2014", "paladin-oath-of-veneration-2014"])("excludes rejected homebrew guide: %s", async (slug) => {
-    expect((await listDraftSummaries()).some((summary) => summary.slug === slug)).toBe(false);
-    expect(await readDraftArticle(slug)).toBeNull();
-    expect(await readSliceArticle(slug, "RULES_2014")).toBeNull();
-    const draft = (await readDraftArticle("barbarian-subclasses-2014"))!;
-    expect([...draft.linkTargets.values()].some((target) => target.slug === slug)).toBe(false);
+  describe("rejected homebrew guides", () => {
+    let summaries: Awaited<ReturnType<typeof listDraftSummaries>>;
+    let read: Awaited<ReturnType<typeof createDraftArticleReader>>;
+
+    beforeAll(async () => {
+      summaries = await listDraftSummaries();
+      read = await createDraftArticleReader();
+    });
+
+    it.each(["druid-taldorei-circle-of-the-blighted-2014", "bard-taldorei-college-of-tragedy-2014", "cleric-taldorei-blood-domain-2014",
+      "barbarian-juggernaut-2014", "wizard-blood-magic-2014", "barbarian-lightning-vessel-2014", "druid-steinhardts-circle-of-symbiosis-2014",
+      "fighter-buccaneer-2014", "warlock-protean-2014", "wizard-valdas-gastronomy-2014", "paladin-oath-of-veneration-2014"])("excludes rejected homebrew guide: %s", async (slug) => {
+      expect(summaries.some((summary) => summary.slug === slug)).toBe(false);
+      expect(await read(slug)).toBeNull();
+      expect(await readSliceArticle(slug, "RULES_2014")).toBeNull();
+      const draft = (await read("barbarian-subclasses-2014"))!;
+      expect([...draft.linkTargets.values()].some((target) => target.slug === slug)).toBe(false);
+    });
   });
 
   it("читає статтю з оцінками, джерелом і мапою посилань на інші чернетки", async () => {
@@ -64,13 +88,14 @@ describe("читання приватних чернеток", () => {
   });
 
   it("веде кожне посилання з якорем у розділ, який є на сторінці-цілі", async () => {
-    const draft = (await readDraftArticle("monk-2014"))!;
+    const read = await createDraftArticleReader();
+    const draft = (await read("monk-2014"))!;
     const hrefs = draft.revision.sections.flatMap((entry) => entry.blocks).flatMap(collectLinkHrefs);
     const resolved = hrefs.map((href) => resolveArticleLink(href, draft.linkTargets)).filter((link) => !link.isExternal && link.href.includes("#"));
     expect(resolved.length).toBeGreaterThanOrEqual(10);
     for (const link of resolved) {
       const [path, sectionId] = link.href.split("#");
-      const target = (await readDraftArticle(path.split("/").pop()!))!;
+      const target = (await read(path.split("/").pop()!))!;
       expect(buildArticleOutline(target.revision.sections).some((entry) => entry.sectionId === sectionId), link.href).toBe(true);
     }
   });

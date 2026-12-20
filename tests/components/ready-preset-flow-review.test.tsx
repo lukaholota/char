@@ -79,6 +79,7 @@ describe("guide path on the review", () => {
   it("creates from the keyboard when the player confirms the name field", async () => {
     mocks.create.mockResolvedValue({ success: true, persId: 52 });
     await renderPreset("bugbear-fiend-warlock-2014", true);
+    await waitForGeneratedName();
     fireEvent.change(findNameInput(), { target: { value: "Мирон" } });
     await act(async () => { fireEvent.submit(findNameInput().form!); });
     expect(mocks.create.mock.calls[0][0]).toMatchObject({ name: "Мирон" });

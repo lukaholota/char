@@ -20,7 +20,7 @@ import { collectCreatureReferences, collectCreatureAbilityReferences, collectCre
 import { hydrateReferenceSpellLinks } from "./reference-spell-links";
 import { collectSummoningReferenceAliases } from "./summoning-reference-aliases";
 import { collectContextualReferenceAliases } from "./contextual-reference-aliases";
-import type { ArticleDocument, ContentReference, OptimizationRuleset } from "./types";
+import type { ArticleDocument, ContentReference, EntityBinding, OptimizationRuleset } from "./types";
 
 function stripEnglishLabel(name: string) {
   return name.replace(/\s*\[[^\]]+\]\s*$/, "");
@@ -77,18 +77,55 @@ function buildArmorReference(armor: ReturnType<typeof getAllArmors>[number], pre
     ] };
 }
 
-export async function hydrateArticleDocument<T extends Pick<ArticleDocument, "article" | "translations">>(document: T): Promise<T & { contentReferences: ContentReference[] }> {
-  const ruleset = document.article.ruleset;
-  const bindings = z.array(bindingSchema).parse(JSON.parse(await readFile("data/rpgbot/bindings.json", "utf8")));
-  const articleSubclassKeys = z.record(z.string(), z.string()).parse(JSON.parse(await readFile("data/rpgbot/article-art.json", "utf8")));
-  const features = collectArticleFeatureHydration(document.article, document.translations, bindings, articleSubclassKeys[document.article.slug]);
+type ArticleHydrationInput = Pick<ArticleDocument, "article" | "translations">;
+
+function buildHydrationCatalog(ruleset: OptimizationRuleset) {
   const creatures = collectCreatureReferences(ruleset);
   const entities = [...collectEntityReferences(ruleset), ...creatures];
   const creatureAbilities = collectCreatureAbilityReferences(ruleset);
   const equipment = collectEquipmentReferences(ruleset);
-  const targets = [...collectSpellTargets(ruleset), ...collectTermTargets(ruleset), ...equipment, ...entities, ...features.targets,
+  const baseTargets = [...collectSpellTargets(ruleset), ...collectTermTargets(ruleset), ...equipment, ...entities];
+  const creatureTargets = [
     ...creatureAbilities.map((reference) => ({ ...reference, priority: -1 })),
-    ...collectCreatureAbilityAliases(ruleset, creatureAbilities), ...collectCreatureNameAliases(creatures)];
+    ...collectCreatureAbilityAliases(ruleset, creatureAbilities), ...collectCreatureNameAliases(creatures),
+  ];
+  const spells = getAllSpells(ruleset);
+  const spellReferences: ContentReference[] = spells.map((spell) => ({ kind: "spell", name: stripEnglishLabel(spell.name), engName: spell.engName, description: spell.description,
+    href: buildSpellHref({ ruleset, spellKey: buildSpellSlug(spell.engName) }), details: [{ label: "Рівень заклинання", value: String(spell.level) }] }));
+  return { entities, creatureAbilities, equipment, baseTargets, creatureTargets, spells, spellReferences };
+}
+
+type HydrationCatalog = ReturnType<typeof buildHydrationCatalog>;
+
+export async function createArticleHydrator() {
+  const [bindingsText, artText] = await Promise.all([
+    readFile("data/rpgbot/bindings.json", "utf8"),
+    readFile("data/rpgbot/article-art.json", "utf8"),
+  ]);
+  const bindings = z.array(bindingSchema).parse(JSON.parse(bindingsText));
+  const articleSubclassKeys = z.record(z.string(), z.string()).parse(JSON.parse(artText));
+  const catalogs = new Map<OptimizationRuleset, HydrationCatalog>();
+
+  return <T extends ArticleHydrationInput>(document: T) => {
+    const ruleset = document.article.ruleset;
+    let catalog = catalogs.get(ruleset);
+    if (!catalog) {
+      catalog = buildHydrationCatalog(ruleset);
+      catalogs.set(ruleset, catalog);
+    }
+    return hydrateArticleFromCatalog(document, catalog, bindings, articleSubclassKeys[document.article.slug]);
+  };
+}
+
+export async function hydrateArticleDocument<T extends ArticleHydrationInput>(document: T): Promise<T & { contentReferences: ContentReference[] }> {
+  return (await createArticleHydrator())(document);
+}
+
+function hydrateArticleFromCatalog<T extends ArticleHydrationInput>(document: T, catalog: HydrationCatalog, bindings: readonly EntityBinding[], subclassKey?: string): T & { contentReferences: ContentReference[] } {
+  const ruleset = document.article.ruleset;
+  const { entities, creatureAbilities, equipment, baseTargets, creatureTargets, spells, spellReferences } = catalog;
+  const features = collectArticleFeatureHydration(document.article, document.translations, bindings, subclassKey);
+  const targets: HydrationTarget[] = [...baseTargets, ...features.targets, ...creatureTargets];
   const supplemental = collectSupplementalReferences(ruleset, targets);
   targets.push(...supplemental);
   targets.push(...collectEntityAliases(document.translations, [...entities, ...features.references, ...supplemental], targets, document.article));
@@ -96,14 +133,12 @@ export async function hydrateArticleDocument<T extends Pick<ArticleDocument, "ar
   targets.push(...collectSummoningReferenceAliases(document.article, targets));
   targets.push(...collectContextualReferenceAliases(document.article, targets));
   const references = [...equipment, ...entities, ...features.references, ...supplemental, ...creatureAbilities];
-  const spellReferences: ContentReference[] = getAllSpells(ruleset).map((spell) => ({ kind: "spell", name: stripEnglishLabel(spell.name), engName: spell.engName, description: spell.description,
-    href: buildSpellHref({ ruleset, spellKey: buildSpellSlug(spell.engName) }), details: [{ label: "Рівень заклинання", value: String(spell.level) }] }));
   targets.push(...collectSectionCreatureAbilities(document.translations, targets));
   const alternatives = collectAmbiguousHydration(document.translations, targets, [...references, ...spellReferences]);
   const translations = document.translations.map((revision) => hydrateArticleRevision(revision, [...targets, ...alternatives.targets]));
   const usedHrefs = new Set(translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap(collectBlockLinks))));
   const contentReferences = [...new Map([...references, ...alternatives.references].filter((reference) => usedHrefs.has(reference.href)).map((reference) => [reference.href, reference])).values()];
-  return { ...document, translations, contentReferences: hydrateReferenceSpellLinks(contentReferences, getAllSpells(ruleset), ruleset) };
+  return { ...document, translations, contentReferences: hydrateReferenceSpellLinks(structuredClone(contentReferences), spells, ruleset) };
 }
 
 export function collectBlockLinks(block: import("./types").ContentBlock) {

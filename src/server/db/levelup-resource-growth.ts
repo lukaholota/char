@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { calculateMaxUsesForFeature, type FeatureResourcePersLike } from "@/lib/logic/feature-resources";
 import { applyUsesMaximumDelta, findPoolProvider } from "@/rules/resource-pools";
+import { USES_MAX_BONUS_PERS_FIELDS } from "@/server/db/resource-pool-provider";
 
 /// Поля, з яких `calculateMaxUsesForFeature` рахує максимум — ті самі, що й у `PROVIDER_FIELDS`.
 const MAXIMUM_FIELDS = {
   featureId: true,
   engName: true,
+  usesPoolKey: true,
   usesCount: true,
   usesCountDependsOnProficiencyBonus: true,
   usesCountSpecial: true,
@@ -28,12 +30,11 @@ type FeatureWithMaximum = Prisma.FeatureGetPayload<{ select: typeof MAXIMUM_FIEL
 export async function growFeatureUsesToNewMaximums(
   tx: Prisma.TransactionClient,
   persId: number,
-  levelBefore: number,
+  persBefore: PersForMaximums | null,
 ): Promise<void> {
   const persAfter = await loadPersForMaximums(tx, persId);
-  if (!persAfter) return;
+  if (!persAfter || !persBefore) return;
 
-  const persBefore = { ...persAfter, level: levelBefore };
   const findDelta = (feature: FeatureWithMaximum, usesRemaining: number | null) =>
     applyUsesMaximumDelta({
       usesRemaining,
@@ -89,10 +90,13 @@ async function growResourcePools(tx: Prisma.TransactionClient, persId: number, f
   }
 }
 
-async function loadPersForMaximums(
+export type PersForMaximums = FeatureResourcePersLike & { classId: number };
+
+/// Знімок до будь-якого запису підвищення: нова риса чи характеристика теж ростить максимум.
+export async function loadPersForMaximums(
   tx: Prisma.TransactionClient,
   persId: number,
-): Promise<(FeatureResourcePersLike & { classId: number }) | null> {
+): Promise<PersForMaximums | null> {
   const pers = await tx.pers.findUnique({
     where: { persId },
     select: {
@@ -100,6 +104,7 @@ async function loadPersForMaximums(
       classId: true,
       str: true, dex: true, con: true, int: true, wis: true, cha: true,
       multiclasses: { select: { classId: true, classLevel: true } },
+      ...USES_MAX_BONUS_PERS_FIELDS,
     },
   });
   return pers ?? null;

@@ -29,7 +29,7 @@ import {
   type HitDiceSpend,
   type StoredHitDice,
 } from "@/rules/hit-dice";
-import { findPoolProviderForPers } from "@/server/db/resource-pool-provider";
+import { findPoolProviderForPers, USES_MAX_BONUS_PERS_FIELDS } from "@/server/db/resource-pool-provider";
 import { endFeatureStates } from "@/server/db/feature-state-change";
 import { endPersEffectsAfterRest } from "@/server/db/pers-effect-change";
 
@@ -52,6 +52,7 @@ export async function findRestPers(persId: number) {
       currentPactSlots: true,
       heroicInspirationCount: true,
       canStackHeroicInspiration: true,
+      ...USES_MAX_BONUS_PERS_FIELDS,
       class: {
         select: {
           classId: true,
@@ -195,6 +196,8 @@ async function restoreFeaturesAfterShortRest(pers: RestPers): Promise<number> {
     include: {
       feature: {
         select: {
+          featureId: true,
+          usesPoolKey: true,
           engName: true,
           usesCount: true,
           usesCountDependsOnProficiencyBonus: true,
@@ -347,6 +350,8 @@ async function restoreFeaturesAfterLongRest(pers: RestPers): Promise<number> {
     include: {
       feature: {
         select: {
+          featureId: true,
+          usesPoolKey: true,
           usesCount: true,
           usesCountDependsOnProficiencyBonus: true,
           usesCountSpecial: true,
@@ -387,9 +392,7 @@ async function restoreFeaturesAfterLongRest(pers: RestPers): Promise<number> {
       restTypes: [RestType.SHORT_REST, RestType.LONG_REST],
     });
 
-    if (!provider) continue;
-
-    const maxUses = calculateMaxUsesForFeature(pers, provider) ?? 0;
+    const maxUses = calculateMaxUsesForFeature(pers, provider ?? buildBooklessPoolFeature(pool.poolKey)) ?? 0;
 
     if (maxUses > 0) {
       await prisma.persResourcePool.update({
@@ -401,6 +404,11 @@ async function restoreFeaturesAfterLongRest(pers: RestPers): Promise<number> {
   }
 
   return featuresRestored;
+}
+
+/// Запас без риси-джерела (очки «Адепта метамагії» в нечародія) має лише бонусний максимум.
+function buildBooklessPoolFeature(poolKey: string) {
+  return { usesPoolKey: poolKey, usesCount: null, usesCountDependsOnProficiencyBonus: false, usesCountSpecial: null };
 }
 
 async function findSpellcastingPers(persId: number) {

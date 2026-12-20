@@ -34,7 +34,7 @@ only on a server clone are invisible locally. The older server clone is reachabl
 `./scripts/db-clone.sh <target> [content|full|schema]` is the separate server-clone tool.
 
 Integration runs create a separate copy per worker from `spells_test` and drop those copies
-on teardown. Preserve parallel files and `TEST_DB_WORKERS` (default 4). Do not add a global
+on teardown. Preserve parallel files and `TEST_DB_WORKERS` (default 3). Do not add a global
 machine lock or disable isolation to shorten a run. Tests truncate user tables on their
 copies; never point them at production. Seeds modify the template; copies made earlier do
 not see a new seed, so restart the run after seeding.
@@ -48,6 +48,27 @@ server to bypass that wait. See [Р45](DECISIONS.md#р45).
 
 - `bun run test:no-db` is the default CI test suite with a deliberately dead DB URL.
   `bun run test` uses the same Vitest config; do not read it as a DB integration run.
+- `bun run test:fast` runs the full default suite locally using Bun 1.5.0 through
+  `bunx`. It discovers the exact files through the Vitest config, uses the same setup
+  and dead DB URL, and runs the runtime-sensitive geometry file in Node/Vitest. The first
+  use downloads the pinned executable to the Bun cache. `bun run test:all` uses this
+  fast suite followed by the DB integration suite. The fast suite defaults to two Bun
+  workers with `--smol` and reduced scheduling priority on macOS. It runs in batches
+  of up to 200 files to reclaim worker memory between batches. It sets the canonical
+  site URL for sitemap and metadata tests, independently of the local dev URL.
+  `TEST_FAST_WORKERS=4 bun run test:fast` runs the Bun files in a single batch when the laptop is free.
+  When the pinned executable is unavailable, Vitest runs the selected files.
+  The canonical CI gate is `test:no-db`.
+- The local Vitest default is three workers. Pure rule files reuse worker
+  environments and must clean up any state they change. Other test files retain file
+  isolation. `--maxWorkers=N` allows explicit tuning. See the
+  [measurements](performance/2026-12-19-test-and-deploy-performance.md).
+- For an edit to a specific module, use `bun run test:no-db path/to/file.test.ts` or
+  `bun run test:related src/path/to/changed.ts` for tests that import the edited module.
+  Vitest's related selection follows static imports. Changes to data read through `fs`,
+  generated catalogs, schema or shared test configuration need explicit suite selection.
+  Run the relevant DB test files with `bun run test:integration`. For a single DB file,
+  `TEST_DB_WORKERS=1 bun run test:integration path/to/file.test.ts` creates only its own copy.
 - `bun run test:integration` uses `vitest.integration.config.mts`, worker DB copies and
   the file-duration guard. DB files must also be excluded from the default suite through
   `vitest.db-integration-files.mts`. Do not add DB queries to default-suite files.
@@ -70,7 +91,8 @@ server to bypass that wait. See [Р45](DECISIONS.md#р45).
 
 Before an authorized push, run all current checks in
 [deploy.yml](../.github/workflows/deploy.yml): UI decomposition, DB boundary, TypeScript, lint,
-default tests without DB, and rules coverage. Keep logic added to large legacy components in
+the full default suite without DB (`test:fast` locally, `test:no-db` in CI), and rules coverage.
+Keep logic added to large legacy components in
 neighboring modules rather than raising size limits. Push is never implied by finishing a fix.
 
 ## Content and translations

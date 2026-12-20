@@ -1,3 +1,5 @@
+import { applyUsesMaximumBonus } from "@/rules/uses-maximum-bonus";
+
 export interface FeatureResourceClassLink {
   classId: number;
 }
@@ -10,6 +12,7 @@ export interface FeatureResourceSubclassLink {
 
 export interface FeatureResourceFeatureLike {
   featureId?: number | null;
+  usesPoolKey?: string | null;
   usesCount: number | null;
   usesCountDependsOnProficiencyBonus: boolean;
   usesCountSpecial: unknown;
@@ -94,6 +97,13 @@ function getAbilityModFromPers(pers: FeatureResourcePersLike, stat: string): num
 }
 
 export function calculateMaxUsesForFeature(
+  pers: FeatureResourcePersLike,
+  feature: FeatureResourceFeatureLike
+): number | null {
+  return applyUsesMaximumBonus(calculateBookMaxUses(pers, feature), pers, feature);
+}
+
+function calculateBookMaxUses(
   pers: FeatureResourcePersLike,
   feature: FeatureResourceFeatureLike
 ): number | null {

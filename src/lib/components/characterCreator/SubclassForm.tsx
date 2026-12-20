@@ -5,6 +5,11 @@ import { ClassI, SubclassI } from "@/lib/types/model-types";
 import { CreationCard } from "@/components/characterCreator/CreationCard";
 import { getClassVisual } from "@/components/characterCreator/creation-visuals";
 import { getSubclassImagePath } from "@/lib/assets/image-manifest";
+import { SettingSwitches } from "@/components/catalogs/SettingSwitches";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import { findCatalogSetting, isHiddenBySwitch } from "@/lib/catalog-settings";
+import { findSubclassSource } from "@/lib/refs/subclass-source";
+import { describeSubclassCount } from "@/lib/logic/setting-counts";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -70,11 +75,20 @@ export const SubclassForm = ({ cls, formId, onNextDisabledChange, analysisPlacem
   useScrollToChosenOnArrival(chosenId);
 
   const allSubclasses = useMemo(() => cls.subclasses ?? [], [cls.subclasses]);
-  const offersLegacy = hasLegacySubclasses(allSubclasses);
-  const [showLegacy, setShowLegacy] = useState(() => isLegacyChosen(allSubclasses, chosenId));
+  const bookSubclasses = useMemo(() => allSubclasses.filter((subclass) => !findCatalogSetting(subclass.name)), [allSubclasses]);
+  const settingSubclasses = useMemo(
+    () => splitSubclassesForStep(allSubclasses.filter((subclass) => findCatalogSetting(subclass.name)), true, (subclass) => translateSubclassName(subclass.name)),
+    [allSubclasses],
+  );
+  const switches = useSourceSwitches();
+  const findSource = (subclass: SubclassI) => findSubclassSource(cls.name, subclass.name, cls.ruleset);
+  const isShown = (subclass: SubclassI) => subclass.subclassId === chosenId || !isHiddenBySwitch(findSource(subclass), switches);
+  const shownSettingSubclasses = [...settingSubclasses.current, ...settingSubclasses.legacy].filter(isShown);
+  const offersLegacy = hasLegacySubclasses(bookSubclasses);
+  const [showLegacy, setShowLegacy] = useState(() => isLegacyChosen(bookSubclasses, chosenId));
   const { current, legacy } = useMemo(
-    () => splitSubclassesForStep(allSubclasses, showLegacy, (subclass) => translateSubclassName(subclass.name)),
-    [allSubclasses, showLegacy],
+    () => splitSubclassesForStep(bookSubclasses, showLegacy, (subclass) => translateSubclassName(subclass.name)),
+    [bookSubclasses, showLegacy],
   );
 
   const chooseSubclass = (subclassId: number | undefined) => {
@@ -85,7 +99,7 @@ export const SubclassForm = ({ cls, formId, onNextDisabledChange, analysisPlacem
   };
 
   const toggleLegacy = (checked: boolean) => {
-    if (!checked && isLegacyChosen(allSubclasses, chosenId)) chooseSubclass(undefined);
+    if (!checked && isLegacyChosen(bookSubclasses, chosenId)) chooseSubclass(undefined);
     setShowLegacy(checked);
   };
 
@@ -124,13 +138,15 @@ export const SubclassForm = ({ cls, formId, onNextDisabledChange, analysisPlacem
           </p>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">{renderCards(current)}</div>
-      {legacy.length > 0 && (
+      <div className="grid gap-4 sm:grid-cols-2">{renderCards(current.filter(isShown))}</div>
+      {legacy.some(isShown) && (
         <section className="space-y-2" aria-label="Зі старих книг">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">Зі старих книг</h3>
-          <div className="grid gap-4 sm:grid-cols-2">{renderCards(legacy)}</div>
+          <div className="grid gap-4 sm:grid-cols-2">{renderCards(legacy.filter(isShown))}</div>
         </section>
       )}
+      <SettingSwitches codes={allSubclasses.map(findSource)} describeCount={describeSubclassCount} />
+      {shownSettingSubclasses.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{renderCards(shownSettingSubclasses)}</div>}
       <input
         type="hidden"
         {...form.register("subclassId", {

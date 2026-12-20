@@ -25,7 +25,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
-const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), changeSceneDrawingsAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), editSceneTerrainAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), measureTrackDuration: vi.fn(async () => 42) }));
+const mocks = vi.hoisted(() => ({ replace: vi.fn(), moveGameTokenAction: vi.fn(), moveMapCreatureAction: vi.fn(), removeMapCreaturesAction: vi.fn(), setMapCreatureSizeAction: vi.fn(), setCreatureNameModeAction: vi.fn(), changeMapCreatureHitPointsAction: vi.fn(), changeMapCreatureConditionsAction: vi.fn(), changeHeroConditionsAction: vi.fn(), transformHeroTokenAction: vi.fn(), transformMapCreatureAction: vi.fn(), refresh: vi.fn(), changeSceneFogAction: vi.fn(), changeSceneGridAction: vi.fn(), saveSceneAreaAction: vi.fn(), removeSceneAreasAction: vi.fn(), saveSceneDrawingsAction: vi.fn(), removeSceneDrawingsAction: vi.fn(), changeSceneDrawingsAction: vi.fn(), listAreaSpellsAction: vi.fn(), addSceneObjectAction: vi.fn(), changeSceneObjectAction: vi.fn(), removeSceneObjectsAction: vi.fn(), editSceneWallsAction: vi.fn(), editSceneTerrainAction: vi.fn(), changeSceneOpeningAction: vi.fn(), setSceneLightingAction: vi.fn(), saveSceneLightAction: vi.fn(), removeSceneLightsAction: vi.fn(), setHeroTokenLightAction: vi.fn(), setMapCreatureLightAction: vi.fn(), setHeroDarkvisionAction: vi.fn(), setDarkvisionLookAction: vi.fn(), moveMapTokensAction: vi.fn(), setSceneAmbienceAction: vi.fn(), duplicateMapCreatureAction: vi.fn(), setMapCreatureControllerAction: vi.fn(), setMapGroupAction: vi.fn(async () => ({ ok: true, value: null })), changeSceneObjectsAction: vi.fn(async () => ({ ok: true, value: null })), measureTrackDuration: vi.fn(async () => 42) }));
 vi.mock("@/lib/actions/game-token-images", () => ({ listTokenImagesAction: async () => ({ ok: true, value: ["token-images/1/chest"] }) }));
 vi.mock("@/lib/actions/game-image-library", () => ({ listImageLibraryAction: async () => ({ ok: true, value: { folders: [], images: [{ imageKey: "token-images/1/chest", folderId: null }] } }), createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn(), uploadImageToLibraryAction: vi.fn() }));
 vi.mock("@/lib/actions/game-creature-border-color", () => ({ setMapCreatureBorderColorAction: vi.fn(async () => ({ ok: true, value: null })) }));
@@ -72,6 +72,8 @@ vi.mock("@/lib/actions/game-scene-tools", () => ({
   setMapCreatureLightAction: mocks.setMapCreatureLightAction,
   setHeroDarkvisionAction: mocks.setHeroDarkvisionAction,
   setDarkvisionLookAction: mocks.setDarkvisionLookAction,
+  setMapGroupAction: mocks.setMapGroupAction,
+  changeSceneObjectsAction: mocks.changeSceneObjectsAction,
 }));
 vi.mock("@/lib/actions/game-scene-atmosphere", () => ({ setSceneAtmosphereAction: vi.fn(), setSceneAmbienceAction: mocks.setSceneAmbienceAction, changeSceneFloorsAction: vi.fn(), addFloorPlanAction: vi.fn() }));
 vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: mocks.listAreaSpellsAction }));
@@ -159,7 +161,7 @@ function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
     fog: null,
     areas: [],
     drawings: [],
-    objects: [],
+    objects: [], mapGroups: [],
     walls: [],
     lighting: "off", darkvisionLook: "grey", houseRules: { attunementLimit: null, magicSystem: null, damageTypes: [], isDamageConfirmedByGm: true, isAttackTrayShown: true, isDamageAutoRolled: true, isMoveGridOutsideCombat: false, isRollInstant: true, isTrayClosedAfterRoll: false, isCriticalTotalDoubled: false }, lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
     viewedSceneId: 1,
@@ -593,6 +595,64 @@ describe("мапа кімнати", () => {
     expect(within(panel.getByRole("group", { name: "Підсвітка" })).getByRole("button", { name: "Полумʼя" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("сталу групу істот вибирає один натиск і тягне разом; дотик до вибраної групи бере одного; «Розгрупувати» шле дію й скасовується", async () => {
+    render(<GameRoomMap view={gmView({ creatures: [goblin(55, 1, { x: 0.25, y: 0.25 }), goblin(56, 2, { x: 0.5, y: 0.5 }), goblin(57, 3, { x: 0.9, y: 0.9 })], mapGroups: [["creature-55", "creature-56"]] })} />);
+    const map = placeMap();
+    const firstGoblin = () => within(map).getByRole("button", { name: /«Гоблін 1»/ });
+
+    drag(firstGoblin(), { clientX: 100, clientY: 50 }, { clientX: 140, clientY: 70 });
+    expect(screen.getByRole("region", { name: "Група: 2" })).toBeTruthy();
+    expect(mocks.moveMapTokensAction).toHaveBeenCalledWith(7, 1, expect.objectContaining({ creatures: [{ id: 55, at: { x: 0.35, y: 0.35 } }, { id: 56, at: { x: 0.6, y: 0.6 } }] }));
+
+    tap(firstGoblin());
+    expect(screen.queryByRole("region", { name: /Група|Вибрано/ })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Гоблін 1" })).toBeNull();
+
+    fireEvent.pointerDown(map.parentElement!, { button: 0, clientX: 380, clientY: 20, pointerId: 3, pointerType: "mouse" });
+    fireEvent.pointerUp(map.parentElement!, { clientX: 380, clientY: 20, pointerId: 3, pointerType: "mouse" });
+    tap(within(map).getByRole("button", { name: /«Гоблін 2»/ }));
+    const panel = within(screen.getByRole("region", { name: "Група: 2" }));
+    await act(async () => void fireEvent.click(panel.getByRole("button", { name: "Розгрупувати" })));
+    expect(mocks.setMapGroupAction).toHaveBeenLastCalledWith(7, 1, ["creature-55", "creature-56"], false);
+    expect(screen.getByRole("region", { name: "Вибрано: 2" })).toBeTruthy();
+    await act(async () => void fireEvent.keyDown(window, { key: "z", ctrlKey: true }));
+    expect(mocks.setMapGroupAction).toHaveBeenLastCalledWith(7, 1, ["creature-55", "creature-56"], true);
+    expect(screen.getByRole("region", { name: "Група: 2" })).toBeTruthy();
+
+    const sent = mocks.setMapGroupAction.mock.calls.length;
+    await act(async () => void fireEvent.keyDown(window, { key: "g", code: "KeyG", ctrlKey: true }));
+    await act(async () => void fireEvent.keyDown(window, { key: "g", code: "KeyG", repeat: true }));
+    expect(mocks.setMapGroupAction).toHaveBeenCalledTimes(sent);
+    await act(async () => void fireEvent.keyDown(window, { key: "п", code: "KeyG" }));
+    expect(mocks.setMapGroupAction).toHaveBeenLastCalledWith(7, 1, ["creature-55", "creature-56"], false);
+    expect(screen.getByRole("region", { name: "Вибрано: 2" })).toBeTruthy();
+    await act(async () => void fireEvent.keyDown(window, { key: "g", code: "KeyG" }));
+    expect(mocks.setMapGroupAction).toHaveBeenLastCalledWith(7, 1, ["creature-55", "creature-56"], true);
+  });
+
+  it("ручки групи на мапі крутять кожен токен на місці й збільшують наживо, а зберігають після відпускання", () => {
+    render(<GameRoomMap view={gmView({ creatures: [goblin(55, 1, { x: 0.25, y: 0.25 }), goblin(56, 2, { x: 0.5, y: 0.5 })], mapGroups: [["creature-55", "creature-56"]] })} />);
+    const map = placeMap();
+    tap(within(map).getByRole("button", { name: /«Гоблін 1»/ }));
+    const handles = within(screen.getByRole("group", { name: "Ручки групи" }));
+
+    fireEvent.keyDown(handles.getByRole("button", { name: /^Повернути/ }), { key: "ArrowRight" });
+    expect(mocks.transformMapCreatureAction).toHaveBeenCalledWith(7, 55, { rotation: 15, scale: 100 });
+    expect(mocks.transformMapCreatureAction).toHaveBeenCalledWith(7, 56, { rotation: 15, scale: 100 });
+
+    const scaleHandle = handles.getByRole("button", { name: /^Розмір/ });
+    const findGoblinWidth = () => Number(within(map).getByRole("button", { name: /«Гоблін 1»/ }).closest<HTMLElement>("[style*='width']")!.style.width.match(/[\d.]+/)![0]);
+    const startWidth = findGoblinWidth();
+    fireEvent.pointerDown(scaleHandle, { button: 0, clientX: 10, clientY: 10, pointerId: 4 });
+    fireEvent.pointerMove(scaleHandle, { clientX: 20, clientY: 20, pointerId: 4 });
+    fireEvent.pointerMove(scaleHandle, { clientX: 30, clientY: 30, pointerId: 4 });
+    expect(mocks.transformMapCreatureAction).toHaveBeenCalledTimes(2);
+    expect(findGoblinWidth()).toBeCloseTo(startWidth * 3);
+    fireEvent.pointerUp(scaleHandle, { clientX: 30, clientY: 30, pointerId: 4 });
+    expect(mocks.transformMapCreatureAction).toHaveBeenLastCalledWith(7, 56, { rotation: 15, scale: 300 });
+    expect(mocks.transformMapCreatureAction).toHaveBeenCalledTimes(4);
+  });
+
   it("гравець не рухає істот і не має ряду майстра, але дотиком відкриває статблок без кнопки «прибрати»", () => {
     render(<GameRoomMap view={buildView({ creatures: [goblin(52, 2, { x: 0.5, y: 0.5 })] })} />);
     const map = placeMap();
@@ -797,6 +857,33 @@ describe("обʼєкти на мапі", () => {
     expect(mocks.addSceneObjectAction).toHaveBeenCalledWith(7, 1, "token-images/1/chest", expect.objectContaining({ at: { x: 0.25, y: 0.75 }, isHidden: true }));
   });
 
+  it("сталу групу обʼєктів бере один натиск, а ручки рамки повертають і збільшують її навколо середини одним кроком скасування", async () => {
+    render(<GameRoomMap view={gmView({ objects: [chest({ id: 61, at: { x: 0.25, y: 0.5 } }), chest({ id: 62, name: "Бочка", at: { x: 0.75, y: 0.5 } })], mapGroups: [["object-61", "object-62"]] })} />);
+    const map = loadMap();
+    fireEvent.click(screen.getByRole("button", { name: "Обʼєкти" }));
+    tap(within(map).getByRole("button", { name: "Скриня" }));
+    const panel = within(screen.getByRole("region", { name: "Група: 2" }));
+    const handles = within(screen.getByRole("group", { name: "Ручки групи" }));
+
+    await act(async () => void fireEvent.keyDown(handles.getByRole("button", { name: /^Повернути/ }), { key: "ArrowRight" }));
+    const [, , turned] = mocks.changeSceneObjectsAction.mock.lastCall!;
+    expect(turned).toEqual([expect.objectContaining({ id: 61, placement: expect.objectContaining({ rotation: 15 }) }), expect.objectContaining({ id: 62, placement: expect.objectContaining({ rotation: 15 }) })]);
+    expect(turned[0].placement.at.x + turned[1].placement.at.x).toBeCloseTo(1);
+    expect(panel.getByText("15°")).toBeTruthy();
+
+    const scaleHandle = handles.getByRole("button", { name: /^Розмір/ });
+    fireEvent.pointerDown(scaleHandle, { button: 0, clientX: 10, clientY: 10, pointerId: 4 });
+    fireEvent.pointerMove(scaleHandle, { clientX: 20, clientY: 20, pointerId: 4 });
+    expect(mocks.changeSceneObjectsAction).toHaveBeenCalledTimes(1);
+    await act(async () => void fireEvent.pointerUp(scaleHandle, { clientX: 20, clientY: 20, pointerId: 4 }));
+    expect(mocks.changeSceneObjectsAction).toHaveBeenCalledTimes(2);
+    expect(panel.getByText("200%")).toBeTruthy();
+
+    await act(async () => void fireEvent.keyDown(window, { key: "z", ctrlKey: true }));
+    expect(mocks.changeSceneObjectsAction).toHaveBeenLastCalledWith(7, 1, [expect.objectContaining({ id: 61 }), expect.objectContaining({ id: 62 })]);
+    expect(mocks.changeSceneObjectsAction.mock.lastCall![2][0].placement.widthCells).toBe(turned[0].placement.widthCells);
+  });
+
   it("в інструменті «Поверхи» майстер тягне план показаного поверху, а решта обʼєктів не ловить дотиків", () => {
     const plan = chest({ id: 41, name: "План горища", floor: 1 });
     render(<GameRoomMap view={gmView({ objects: [plan, chest()], floors: [{ id: 1, name: "Горище" }], shownFloor: 1 })} />);
@@ -829,7 +916,7 @@ describe("обʼєкти на мапі", () => {
     fireEvent.click(screen.getByRole("button", { name: "Обʼєкти" }));
     const tile = await screen.findByRole("button", { name: "Поставити зображення 1" });
     await act(async () => fireEvent.click(tile));
-    expect(mocks.addSceneObjectAction).toHaveBeenCalledWith(7, 1, "token-images/1/chest", { at: { x: 0.5, y: 0.5 }, widthCells: 1, rotation: 0, name: null, isHidden: false, sortOrder: 0, floor: null, aspect: 2.133 });
+    expect(mocks.addSceneObjectAction).toHaveBeenCalledWith(7, 1, "token-images/1/chest", { at: { x: 0.5, y: 0.5 }, widthCells: 1, heightScale: 1, rotation: 0, name: null, isHidden: false, sortOrder: 0, floor: null, aspect: 2.133 });
     cleanup();
     render(<GameRoomMap view={buildView()} />);
     expect(screen.queryByRole("button", { name: "Обʼєкти" })).toBeNull();
@@ -1397,7 +1484,7 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("в інструменті «Текст» свій напис тягнуть і відкривають дотиком, а дотик повз нього знімає вибір", async () => {
-    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
+    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
     const { dialog, viewport, board } = openFullscreen(buildView({ grid, drawings: [sign] }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Текст" }));
     const text = within(board).getByRole("button", { name: "Текст «Брама»" });
@@ -1418,8 +1505,8 @@ describe("інструменти мапи на весь екран", () => {
 
   it("гравець торкається своєї лінії, змінює її в панелі й видаляє клавішею; чужа не вибирається", async () => {
     const drawings = [
-      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
-      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
+      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
+      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
     ];
     const { dialog, viewport } = openFullscreen(buildView({ grid, drawings }));
     swipe(viewport, [[200, 40]]);
@@ -1435,7 +1522,7 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("майстер торкається тексту й змінює його слова, розмір і шар", async () => {
-    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
+    const sign = { id: 9, userId: 2, shape: "text" as const, isFilled: false, fillOpacity: 1, color: "#ffffff", width: "thin" as const, label: { text: "Брама", font: "plain" as const, effect: "outline" as const }, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.4, y: 0.4 }, { x: 0.4, y: 0.6 }] };
     const { dialog, viewport } = openFullscreen(gmView({ grid, drawings: [sign] }));
     swipe(viewport, [[180, 110]]);
     const panel = within(within(dialog).getByRole("region", { name: "Текст" }));
@@ -1479,7 +1566,7 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("повтор стирання знову прибирає повернуті лінії", async () => {
-    const drawings = [{ id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }];
+    const drawings = [{ id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }];
     mocks.saveSceneDrawingsAction.mockResolvedValueOnce({ ok: true, value: { ids: [601] } });
     const { dialog } = openFullscreen(buildView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
@@ -1494,8 +1581,8 @@ describe("інструменти мапи на весь екран", () => {
 
   it("гравець стирає лише свої лінії, а майстер — усі; в архіві олівця немає", () => {
     const drawings = [
-      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
-      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
+      { id: 9, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "sky", width: "bold" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] },
+      { id: 10, userId: 3, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }] },
     ];
     const { dialog } = openFullscreen(buildView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
@@ -1515,7 +1602,7 @@ describe("інструменти мапи на весь екран", () => {
   });
 
   it("скасоване «Стерти все» повертає 120 ліній запитами по 50", async () => {
-    const drawings = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }));
+    const drawings = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, userId: 2, shape: "line" as const, isFilled: false, fillOpacity: 1, color: "red", width: "thin" as const, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }));
     const { dialog } = openFullscreen(gmView({ grid, drawings }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Малювання" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Стерти все" }));

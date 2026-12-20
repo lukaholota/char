@@ -3,7 +3,7 @@ import { MAP_LIBRARY } from "@/lib/refs/map-library-catalog";
 import { prisma } from "@/lib/prisma";
 import { buildLibraryGrid, GRID_OPACITY_RANGE, type SceneGrid } from "@/rules/game-grid";
 import type { TokenLight } from "@/rules/game-lighting";
-import type { TokenPosition } from "@/rules/game-map";
+import { clampTokenPosition, type TokenPosition } from "@/rules/game-map";
 import type { MapTokenMoves } from "@/rules/map-group";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { SceneLayout } from "@/rules/uvtt-import";
@@ -156,7 +156,8 @@ export async function moveGameToken(sessionId: number, userId: number, sceneId: 
   if (position === null) {
     await prisma.gameSceneHeroToken.deleteMany({ where: { sceneId: placedSceneId, memberId: heroId } });
   } else {
-    const data = { tokenX: position.x, tokenY: position.y, floor };
+    const at = access.value.isGm ? position : clampTokenPosition(position);
+    const data = { tokenX: at.x, tokenY: at.y, floor };
     await prisma.gameSceneHeroToken.upsert({ where: { sceneId_memberId: { sceneId: placedSceneId, memberId: heroId } }, create: { sceneId: placedSceneId, memberId: heroId, ...data }, update: data });
   }
   await signalGameSession(sessionId, "session");
@@ -200,7 +201,7 @@ export async function moveMapTokens(sessionId: number, userId: number, sceneId: 
 }
 
 /// Своїх героїв рухає гравець, будь-якого — майстер; лише на сцені, яку він зараз бачить і де є мапа.
-async function checkHeroTokenAccess(sessionId: number, userId: number, sceneId: number | null, heroId: number): Promise<GameSessionResult<{ sceneId: number }>> {
+async function checkHeroTokenAccess(sessionId: number, userId: number, sceneId: number | null, heroId: number): Promise<GameSessionResult<{ sceneId: number; isGm: boolean }>> {
   const [membership, hero] = await Promise.all([findMembership(sessionId, userId), findRoomHero(sessionId, heroId)]);
   if (!membership) return fail("not_found");
   if (membership.gameSession.archivedAt) return fail("archived");
@@ -210,7 +211,7 @@ async function checkHeroTokenAccess(sessionId: number, userId: number, sceneId: 
   if (sceneId !== viewedSceneId) return fail("scene_changed");
   const scene = await prisma.gameScene.findFirst({ where: { id: sceneId, sessionId, mapImageKey: { not: null } }, select: { id: true } });
   if (!scene || !hero || hero.persId === null) return fail("no_map");
-  return succeed({ sceneId: scene.id });
+  return succeed({ sceneId: scene.id, isGm: membership.role === "GM" });
 }
 
 async function lockSessionScenes(tx: Transaction, sessionId: number): Promise<{ activeSceneId: number | null; isInCombat: boolean }> {

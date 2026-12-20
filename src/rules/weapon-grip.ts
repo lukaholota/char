@@ -23,6 +23,10 @@ export function isHeldTwoHanded(pw: GripWeapon): boolean {
   return Boolean(pw.isTwoHanded) && canHoldTwoHanded(pw);
 }
 
+export function canHoldInOffHand(pw: GripWeapon): boolean {
+  return !pw.weapon?.properties?.includes("TWO_HANDED");
+}
+
 export function applyTwoHandedGrip<T extends GripWeapon>(pw: T): T {
   const damage = pw.isTwoHanded ? findTwoHandedDamage(pw) : null;
   return damage ? { ...pw, customDamageDice: damage } : pw;

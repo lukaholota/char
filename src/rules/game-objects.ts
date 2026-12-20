@@ -1,14 +1,15 @@
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { parseFloorId, type FloorId } from "./game-floors";
-import type { TokenPosition } from "./game-map";
-import { roundShare } from "./map-strokes";
-import type { TokenTransform } from "./token-transform";
+import { isOnMap, OFF_MAP_REACH, parseTokenPosition, type TokenPosition } from "./game-map";
+import { addRotation, turnAroundPivot, type GroupTurn } from "./map-group";
+import type { StretchAxis, TokenTransform } from "./token-transform";
 
 /// Обʼєкт — картинка, що лежить на мапі: без хітів, ініціативи й статблоку.
 /// floor — поверх, на якому лежить обʼєкт (null — основна мапа); aspect — ширина картинки до висоти, для сліду плану поверху.
-export type ObjectPlacement = { at: TokenPosition; widthCells: number; rotation: number; name: string | null; isHidden: boolean; sortOrder: number; floor: FloorId; aspect: number; appearance?: ObjectAppearance };
+/// heightScale — розтяг лише по висоті: килим стає доріжкою, ширина лишається.
+export type ObjectPlacement = { at: TokenPosition; widthCells: number; heightScale: number; rotation: number; name: string | null; isHidden: boolean; sortOrder: number; floor: FloorId; aspect: number; appearance?: ObjectAppearance };
 export type SceneObjectView = ObjectPlacement & { id: number; imageKey: string; imageUrl: string };
-type SceneObjectRow = { id: number; imageKey: string; name: string | null; x: number; y: number; widthCells: number; rotation: number; isHidden: boolean; sortOrder: number; floor: number | null; aspect: number; appearance?: unknown };
+type SceneObjectRow = { id: number; imageKey: string; name: string | null; x: number; y: number; widthCells: number; heightScale: number; rotation: number; isHidden: boolean; sortOrder: number; floor: number | null; aspect: number; appearance?: unknown };
 
 export type ObjectAppearance = { brightness: number; contrast: number; hue: number; opacity: number };
 export const DEFAULT_OBJECT_APPEARANCE: ObjectAppearance = { brightness: 100, contrast: 100, hue: 0, opacity: 100 };
@@ -20,7 +21,7 @@ export const OBJECT_APPEARANCE_LIMITS = {
 } as const;
 
 /// План поверху буває завширшки з усю мапу, тож межа ширини — як у найширшої сітки.
-export const OBJECT_LIMITS = { perScene: 100, nameLength: 40, widthCells: { min: 0.25, max: 300 }, aspect: { min: 0.05, max: 20 } } as const;
+export const OBJECT_LIMITS = { perScene: 100, nameLength: 40, widthCells: { min: 0.25, max: 300 }, heightScale: { min: 0.05, max: 20 }, aspect: { min: 0.05, max: 20 } } as const;
 /// Без сітки обʼєкт міряється умовною клітинкою в двадцяту частину ширини мапи.
 export const CELLS_ACROSS_MAP_WITHOUT_GRID = 20;
 
@@ -44,17 +45,16 @@ export function clampObjectAspect(width: number, height: number): number {
   return Math.round(Math.min(OBJECT_LIMITS.aspect.max, Math.max(OBJECT_LIMITS.aspect.min, aspect)) * 1000) / 1000;
 }
 
-const isShare = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 const isInRange = (value: unknown, min: number, max: number): value is number => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 export const isRotation = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, 0, 359);
 export const isSortOrder = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, -SORT_ORDER_LIMIT, SORT_ORDER_LIMIT);
 
 export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { at, widthCells, rotation, name, isHidden, sortOrder, floor = null, aspect = 1, appearance } = raw as Record<string, unknown>;
-  const point = typeof at === "object" && at !== null ? (at as Record<string, unknown>) : {};
-  if (!isShare(point.x) || !isShare(point.y)) return null;
-  if (!isInRange(widthCells, OBJECT_LIMITS.widthCells.min, OBJECT_LIMITS.widthCells.max)) return null;
+  const { at, widthCells, heightScale = 1, rotation, name, isHidden, sortOrder, floor = null, aspect = 1, appearance } = raw as Record<string, unknown>;
+  const point = parseOffMapPoint(at);
+  if (!point) return null;
+  if (!isInRange(widthCells, OBJECT_LIMITS.widthCells.min, OBJECT_LIMITS.widthCells.max) || !isInRange(heightScale, OBJECT_LIMITS.heightScale.min, OBJECT_LIMITS.heightScale.max)) return null;
   if (!isRotation(rotation) || !isSortOrder(sortOrder)) return null;
   if (typeof isHidden !== "boolean") return null;
   const parsedName = parseObjectName(name);
@@ -62,7 +62,22 @@ export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   if (parsedName === undefined || parsedFloor === undefined || !isInRange(aspect, OBJECT_LIMITS.aspect.min, OBJECT_LIMITS.aspect.max)) return null;
   const parsedAppearance = parseObjectAppearance(appearance);
   if (parsedAppearance === null) return null;
-  return { at: { x: roundShare(point.x), y: roundShare(point.y) }, widthCells: Math.round(widthCells * 100) / 100, rotation, name: parsedName, isHidden, sortOrder, floor: parsedFloor, aspect: Math.round(aspect * 1000) / 1000, ...(parsedAppearance ? { appearance: parsedAppearance } : {}) };
+  return { at: point, widthCells: Math.round(widthCells * 100) / 100, heightScale: Math.round(heightScale * 100) / 100, rotation, name: parsedName, isHidden, sortOrder, floor: parsedFloor, aspect: Math.round(aspect * 1000) / 1000, ...(parsedAppearance ? { appearance: parsedAppearance } : {}) };
+}
+
+export type ObjectChange = { id: number; placement: ObjectPlacement };
+
+export function parseObjectChanges(raw: unknown): ObjectChange[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > OBJECT_LIMITS.perScene) return null;
+  const changes = raw.map((change) => ({ id: change?.id as unknown, placement: parseObjectPlacement(change?.placement) }));
+  const isValid = (change: (typeof changes)[number]): change is ObjectChange => Number.isInteger(change.id) && (change.id as number) > 0 && change.placement !== null;
+  return changes.every(isValid) && new Set(changes.map((change) => change.id)).size === changes.length ? changes : null;
+}
+
+function parseOffMapPoint(raw: unknown): TokenPosition | null {
+  const point = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const isInReach = (value: unknown) => isInRange(value, -OFF_MAP_REACH, 1 + OFF_MAP_REACH);
+  return isInReach(point.x) && isInReach(point.y) ? parseTokenPosition(point, OFF_MAP_REACH) : null;
 }
 
 function parseObjectAppearance(raw: unknown): ObjectAppearance | null | undefined {
@@ -82,10 +97,10 @@ function parseObjectName(raw: unknown): string | null | undefined {
   return trimmed || null;
 }
 
-/// Схований обʼєкт гравцю не віддається зовсім: у відповіді сервера його немає.
+/// Схований обʼєкт і обʼєкт у чорному полі поза мапою гравцю не віддаються зовсім: у відповіді сервера їх немає.
 export function buildSceneObjectViews(rows: SceneObjectRow[], isGm: boolean): SceneObjectView[] {
   return rows
-    .filter((row) => isGm || !row.isHidden)
+    .filter((row) => isGm || (!row.isHidden && isOnMap({ x: row.x, y: row.y })))
     .toSorted((left, right) => left.sortOrder - right.sortOrder || left.id - right.id)
     .map((row) => ({
       id: row.id,
@@ -93,6 +108,7 @@ export function buildSceneObjectViews(rows: SceneObjectRow[], isGm: boolean): Sc
       imageUrl: buildMediaImageUrl(row.imageKey, "full"),
       at: { x: row.x, y: row.y },
       widthCells: row.widthCells,
+      heightScale: row.heightScale,
       rotation: row.rotation,
       name: row.name,
       isHidden: row.isHidden,
@@ -120,6 +136,20 @@ export function applyObjectTransform<T extends ObjectPlacement>(object: T, trans
   return { ...object, rotation: transform.rotation, widthCells };
 }
 
+const fitToRange = (value: number, { min, max }: { min: number; max: number }) => Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
+
+/// Бічна ручка: ширина росте без висоти (heightScale стискається назад), висота — без ширини.
+export function stretchObject<T extends ObjectPlacement>(object: T, axis: StretchAxis, factor: number): T {
+  if (axis === "height") return { ...object, heightScale: fitToRange(object.heightScale * factor, OBJECT_LIMITS.heightScale) };
+  const widthCells = fitToRange(object.widthCells * factor, OBJECT_LIMITS.widthCells);
+  return { ...object, widthCells, heightScale: fitToRange((object.heightScale * object.widthCells) / widthCells, OBJECT_LIMITS.heightScale) };
+}
+
+export function turnObjectWithGroup<T extends ObjectPlacement>(object: T, pivot: TokenPosition, turn: GroupTurn, aspect: number): T {
+  const at = parseTokenPosition(turnAroundPivot(object.at, pivot, turn, aspect), OFF_MAP_REACH) ?? object.at;
+  return { ...object, at, rotation: addRotation(object.rotation, turn.degrees), widthCells: fitToRange(object.widthCells * turn.factor, OBJECT_LIMITS.widthCells) };
+}
+
 export function findFrontSortOrder(objects: Pick<ObjectPlacement, "sortOrder">[]): number {
   return Math.min(SORT_ORDER_LIMIT, Math.max(0, ...objects.map((object) => object.sortOrder + 1)));
 }
@@ -129,6 +159,6 @@ export function findBackSortOrder(objects: Pick<ObjectPlacement, "sortOrder">[])
 }
 
 export function toObjectPlacement(object: ObjectPlacement): ObjectPlacement {
-  const { at, widthCells, rotation, name, isHidden, sortOrder, floor, aspect, appearance } = object;
-  return { at, widthCells, rotation, name, isHidden, sortOrder, floor, aspect, ...(appearance ? { appearance } : {}) };
+  const { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, appearance } = object;
+  return { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, ...(appearance ? { appearance } : {}) };
 }

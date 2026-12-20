@@ -110,7 +110,7 @@ export function ToolPanel({ title, onClose, children, aside }: { title: string; 
   const panelRef = useRef<HTMLElement>(null);
   useMapKey(ESCAPE_KEYS, onClose, panelRef);
   return (
-    <section ref={panelRef} aria-label={title} className="w-full space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-3">
+    <section ref={panelRef} aria-label={title} data-map-tool-panel className="w-full space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-3">
       <div className="flex min-h-11 items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate font-rpg-display text-base text-slate-100">{title}</h3>
         {aside}

@@ -2423,6 +2423,7 @@ CREATE TABLE public.game_map_creature (
     controller_member_id integer,
     hp_temp smallint DEFAULT 0 NOT NULL,
     resources jsonb DEFAULT '[]'::jsonb NOT NULL,
+    group_key uuid,
     CONSTRAINT game_map_creature_border_color_check CHECK (((border_color)::text = ANY ((ARRAY['green'::character varying, 'red'::character varying])::text[]))),
     CONSTRAINT game_map_creature_custom_name_check CHECK (((custom_name IS NULL) OR ((length(btrim((custom_name)::text)) >= 1) AND (length(btrim((custom_name)::text)) <= 40)))),
     CONSTRAINT game_map_creature_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
@@ -2431,7 +2432,7 @@ CREATE TABLE public.game_map_creature (
     CONSTRAINT game_map_creature_light_bright_feet_check CHECK (((light_bright_feet >= 0) AND (light_bright_feet <= 300))),
     CONSTRAINT game_map_creature_light_dim_feet_check CHECK (((light_dim_feet >= 0) AND (light_dim_feet <= 300))),
     CONSTRAINT game_map_creature_number_check CHECK (((number >= 1) AND (number <= 999))),
-    CONSTRAINT game_map_creature_token_check CHECK ((((token_x IS NULL) = (token_y IS NULL)) AND ((token_x IS NULL) OR (((token_x >= (0)::double precision) AND (token_x <= (1)::double precision)) AND ((token_y >= (0)::double precision) AND (token_y <= (1)::double precision)))))),
+    CONSTRAINT game_map_creature_token_check CHECK ((((token_x IS NULL) = (token_y IS NULL)) AND ((token_x IS NULL) OR ((token_x >= ('-0.5'::numeric)::double precision) AND (token_x <= (1.5)::double precision) AND (token_y >= ('-0.5'::numeric)::double precision) AND (token_y <= (1.5)::double precision))))),
     CONSTRAINT game_map_creature_token_rotation_check CHECK (((token_rotation >= 0) AND (token_rotation <= 359))),
     CONSTRAINT game_map_creature_token_scale_percent_check CHECK (((token_scale_percent >= 10) AND (token_scale_percent <= 1000))),
     CONSTRAINT game_map_creature_token_size_check CHECK (((token_size)::text = ANY ((ARRAY['tiny'::character varying, 'small'::character varying, 'medium'::character varying, 'large'::character varying, 'huge'::character varying, 'gargantuan'::character varying])::text[])))
@@ -2442,6 +2443,7 @@ ALTER TABLE ONLY public.game_map_creature ALTER COLUMN border_color SET (pg_attv
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN controller_member_id SET (pg_attver=9661039392);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN hp_temp SET (pg_attver=9708901480);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN resources SET (pg_attver=10223624856);
+ALTER TABLE ONLY public.game_map_creature ALTER COLUMN group_key SET (pg_attver=10698046184);
 
 
 --
@@ -2682,6 +2684,9 @@ CREATE TABLE public.game_scene_drawing (
     text_effect character varying(7),
     rotation smallint DEFAULT 0 NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL,
+    is_hidden boolean DEFAULT false NOT NULL,
+    width_scale real DEFAULT 1 NOT NULL,
+    group_key uuid,
     CONSTRAINT game_scene_drawing_color_check CHECK ((((color)::text = ANY (ARRAY['red'::text, 'orange'::text, 'amber'::text, 'emerald'::text, 'teal'::text, 'sky'::text, 'blue'::text, 'violet'::text, 'pink'::text, 'stone'::text, 'white'::text, 'black'::text])) OR ((color)::text ~ '^#[0-9a-f]{6}$'::text))),
     CONSTRAINT game_scene_drawing_fill_opacity_check CHECK (((fill_opacity >= (0.1)::double precision) AND (fill_opacity <= (1)::double precision))),
     CONSTRAINT game_scene_drawing_font_check CHECK (((font IS NULL) OR ((font)::text = ANY (ARRAY['plain'::text, 'antique'::text, 'hand'::text, 'ornate'::text])))),
@@ -2699,6 +2704,9 @@ ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN font SET (pg_attver=9544
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN text_effect SET (pg_attver=9544396232);
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN rotation SET (pg_attver=10009535728);
 ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN sort_order SET (pg_attver=10009537136);
+ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN is_hidden SET (pg_attver=10697474392);
+ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN width_scale SET (pg_attver=10697475816);
+ALTER TABLE ONLY public.game_scene_drawing ALTER COLUMN group_key SET (pg_attver=10698045696);
 
 
 --
@@ -2761,8 +2769,8 @@ CREATE TABLE public.game_scene_hero_token (
     CONSTRAINT game_scene_hero_token_light_dim_feet_check CHECK (((light_dim_feet >= 0) AND (light_dim_feet <= 300))),
     CONSTRAINT game_scene_hero_token_token_rotation_check CHECK (((token_rotation >= 0) AND (token_rotation <= 359))),
     CONSTRAINT game_scene_hero_token_token_scale_percent_check CHECK (((token_scale_percent >= 10) AND (token_scale_percent <= 1000))),
-    CONSTRAINT game_scene_hero_token_token_x_check CHECK (((token_x >= (0)::double precision) AND (token_x <= (1)::double precision))),
-    CONSTRAINT game_scene_hero_token_token_y_check CHECK (((token_y >= (0)::double precision) AND (token_y <= (1)::double precision)))
+    CONSTRAINT game_scene_hero_token_token_x_check CHECK (((token_x >= ('-0.5'::numeric)::double precision) AND (token_x <= (1.5)::double precision))),
+    CONSTRAINT game_scene_hero_token_token_y_check CHECK (((token_y >= ('-0.5'::numeric)::double precision) AND (token_y <= (1.5)::double precision)))
 );
 ALTER TABLE ONLY public.game_scene_hero_token ALTER COLUMN floor SET (pg_attver=9356947160);
 
@@ -2841,15 +2849,20 @@ CREATE TABLE public.game_scene_object (
     floor smallint,
     aspect real DEFAULT 1 NOT NULL,
     appearance jsonb,
+    height_scale real DEFAULT 1 NOT NULL,
+    group_key uuid,
     CONSTRAINT game_scene_object_aspect_check CHECK (((aspect >= (0.05)::double precision) AND (aspect <= (20)::double precision))),
+    CONSTRAINT game_scene_object_height_scale_check CHECK (((height_scale >= (0.05)::double precision) AND (height_scale <= (20)::double precision))),
     CONSTRAINT game_scene_object_rotation_check CHECK (((rotation >= 0) AND (rotation <= 359))),
     CONSTRAINT game_scene_object_width_cells_check CHECK (((width_cells >= (0.25)::double precision) AND (width_cells <= (300)::double precision))),
-    CONSTRAINT game_scene_object_x_check CHECK (((x >= (0)::double precision) AND (x <= (1)::double precision))),
-    CONSTRAINT game_scene_object_y_check CHECK (((y >= (0)::double precision) AND (y <= (1)::double precision)))
+    CONSTRAINT game_scene_object_x_check CHECK (((x >= ('-0.5'::numeric)::double precision) AND (x <= (1.5)::double precision))),
+    CONSTRAINT game_scene_object_y_check CHECK (((y >= ('-0.5'::numeric)::double precision) AND (y <= (1.5)::double precision)))
 );
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN floor SET (pg_attver=9356849112);
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN aspect SET (pg_attver=9356866312);
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN appearance SET (pg_attver=9576439344);
+ALTER TABLE ONLY public.game_scene_object ALTER COLUMN height_scale SET (pg_attver=10697477280);
+ALTER TABLE ONLY public.game_scene_object ALTER COLUMN group_key SET (pg_attver=10698045208);
 
 
 --
@@ -3388,13 +3401,18 @@ CREATE TABLE public.pers (
     house_rules jsonb DEFAULT '{}'::jsonb NOT NULL,
     spell_points_spent integer DEFAULT 0 NOT NULL,
     origin_choices jsonb,
+    uses_max_bonuses jsonb,
+    feature_order jsonb,
     CONSTRAINT pers_exhaustion_level_range CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
+    CONSTRAINT pers_feature_order_is_array CHECK (((feature_order IS NULL) OR (jsonb_typeof(feature_order) = 'array'::text))),
     CONSTRAINT pers_heroic_inspiration_count_non_negative CHECK ((heroic_inspiration_count >= 0)),
     CONSTRAINT pers_source_build_pair_check CHECK (((source_build_id IS NULL) = (source_build_revision_id IS NULL)))
 );
 ALTER TABLE ONLY public.pers ALTER COLUMN house_rules SET (pg_attver=9544457328);
 ALTER TABLE ONLY public.pers ALTER COLUMN spell_points_spent SET (pg_attver=9544458624);
 ALTER TABLE ONLY public.pers ALTER COLUMN origin_choices SET (pg_attver=10454203632);
+ALTER TABLE ONLY public.pers ALTER COLUMN uses_max_bonuses SET (pg_attver=10697473784);
+ALTER TABLE ONLY public.pers ALTER COLUMN feature_order SET (pg_attver=10698061528);
 
 
 --
@@ -4019,9 +4037,12 @@ CREATE TABLE public.pers_magic_item (
     charges_max integer,
     charges_current integer,
     pers_weapon_id integer,
-    CONSTRAINT pers_magic_item_charges_within_max CHECK ((((charges_max IS NULL) AND (charges_current IS NULL)) OR ((charges_max > 0) AND ((charges_current >= 0) AND (charges_current <= charges_max)))))
+    quantity integer DEFAULT 1 NOT NULL,
+    CONSTRAINT pers_magic_item_charges_within_max CHECK ((((charges_max IS NULL) AND (charges_current IS NULL)) OR ((charges_max > 0) AND ((charges_current >= 0) AND (charges_current <= charges_max))))),
+    CONSTRAINT pers_magic_item_quantity_positive CHECK ((quantity >= 1))
 );
 ALTER TABLE ONLY public.pers_magic_item ALTER COLUMN pers_weapon_id SET (pg_attver=9346393792);
+ALTER TABLE ONLY public.pers_magic_item ALTER COLUMN quantity SET (pg_attver=10697463128);
 
 
 --
@@ -4279,12 +4300,14 @@ CREATE TABLE public.pers_weapon (
     is_two_handed boolean DEFAULT false NOT NULL,
     two_handed_damage character varying(60),
     ammo_kind character varying(16),
+    is_off_hand boolean DEFAULT false NOT NULL,
     CONSTRAINT pers_weapon_ammo_kind_check CHECK (((ammo_kind)::text = ANY ((ARRAY['ARROW'::character varying, 'BOLT'::character varying, 'SLING_BULLET'::character varying, 'NEEDLE'::character varying, 'FIREARM_BULLET'::character varying, 'ENERGY_CELL'::character varying, 'AMMUNITION'::character varying, 'NONE'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.pers_weapon ALTER COLUMN extra_damage SET (pg_attver=9544436832);
 ALTER TABLE ONLY public.pers_weapon ALTER COLUMN is_two_handed SET (pg_attver=9883498240);
 ALTER TABLE ONLY public.pers_weapon ALTER COLUMN two_handed_damage SET (pg_attver=9883506688);
 ALTER TABLE ONLY public.pers_weapon ALTER COLUMN ammo_kind SET (pg_attver=9883507536);
+ALTER TABLE ONLY public.pers_weapon ALTER COLUMN is_off_hand SET (pg_attver=10697453744);
 
 
 --

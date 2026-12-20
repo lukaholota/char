@@ -5,10 +5,12 @@ import { DRAWING_LIMITS, parseDrawingEdits, parseDrawingStrokes } from "@/rules/
 import { parseFogChange } from "@/rules/game-fog";
 import { parseSceneGrid } from "@/rules/game-grid";
 import { LIGHT_LIMITS, parseDarkvisionLook, parseLightSource, parseSceneLighting, parseTokenLight } from "@/rules/game-lighting";
-import { OBJECT_LIMITS, parseObjectPlacement } from "@/rules/game-objects";
+import { OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement } from "@/rules/game-objects";
+import { OFF_MAP_REACH } from "@/rules/game-map";
 import { parseOpeningChange, parseWallEdit } from "@/rules/game-walls";
-import { parsePositionMoves } from "@/rules/map-group";
-import { addSceneObject, changeSceneObject, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
+import { parseGroupedKeys, parsePositionMoves } from "@/rules/map-group";
+import { setMapGroup } from "@/server/db/game-map-groups";
+import { addSceneObject, changeSceneObject, changeSceneObjects, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
 import { removeSceneLights, saveSceneLight, setDarkvisionLook, setSceneLighting } from "@/server/db/game-scene-lighting";
 import { changeSceneOpening, editSceneWalls } from "@/server/db/game-scene-walls";
 import { editSceneTerrain } from "@/server/db/game-scene-terrain";
@@ -114,6 +116,16 @@ export async function changeSceneObjectAction(sessionId: number, sceneId: number
   });
 }
 
+export async function changeSceneObjectsAction(sessionId: number, sceneId: number, rawChanges: unknown) {
+  const changes = parseObjectChanges(rawChanges);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(sceneId)) return rejectBadInput;
+    if (!changes) return rejectBadObject;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return changeSceneObjects(sessionId, userId, sceneId, changes);
+  });
+}
+
 export async function removeSceneObjectsAction(sessionId: number, sceneId: number, objectIds: number[]) {
   const isTargetValid = Array.isArray(objectIds) && objectIds.length > 0 && objectIds.length <= OBJECT_LIMITS.perScene && objectIds.every(isId);
   return runAsUser(async (userId) => {
@@ -203,11 +215,20 @@ export async function setMapCreatureLightAction(sessionId: number, creatureId: n
 }
 
 export async function moveSceneObjectsAction(sessionId: number, sceneId: number, rawMoves: unknown) {
-  const moves = parsePositionMoves(rawMoves);
+  const moves = parsePositionMoves(rawMoves, OFF_MAP_REACH);
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !isId(sceneId) || !moves?.length) return rejectBadObject;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
     return moveSceneObjects(sessionId, userId, sceneId, moves);
+  });
+}
+
+export async function setMapGroupAction(sessionId: number, sceneId: number, rawKeys: unknown, isGrouped: boolean) {
+  const ids = parseGroupedKeys(rawKeys);
+  const isEnough = ids !== null && (!isGrouped || ids.objects.length + ids.drawings.length + ids.creatures.length > 1);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(sceneId) || !ids || !isEnough || typeof isGrouped !== "boolean") return rejectBadObject;
+    return setMapGroup(sessionId, userId, sceneId, ids, isGrouped);
   });
 }
 

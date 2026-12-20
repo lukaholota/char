@@ -1,5 +1,5 @@
-import { expect, it, vi } from "vitest";
-import { hydrateArticleDocument } from "./hydration-catalog";
+import { beforeAll, expect, it, vi } from "vitest";
+import { createArticleHydrator, hydrateArticleDocument as hydrateSingleArticle } from "./hydration-catalog";
 import { readSliceArticle } from "./slice-reader";
 import { documentSchema } from "./schema";
 import { fixtureCorpus } from "./fixtures.test-helper";
@@ -12,8 +12,25 @@ import { collectRareReferenceAliases } from "./rare-reference-aliases";
 // Each test links a whole RPGbot article (several seconds); under a full parallel run that crosses the default 15 s.
 vi.setConfig({ testTimeout: 60_000 });
 
+let hydrateArticleDocument: Awaited<ReturnType<typeof createArticleHydrator>>;
+
+beforeAll(async () => {
+  hydrateArticleDocument = await createArticleHydrator();
+});
+
+it("reuses the catalog per ruleset and returns the same article as standalone hydration", async () => {
+  const original = (await readSliceArticle("monk-2014", "RULES_2014"))!;
+  const revised = (await readSliceArticle("monk-2024", "RULES_2024"))!;
+  const expected = await hydrateSingleArticle(original);
+  const hydrated = hydrateArticleDocument(original);
+  expect(hydrated).toEqual(expected);
+  hydrated.contentReferences[0].details.push({ label: "Test", value: "Test" });
+  expect(hydrateArticleDocument(revised)).toEqual(await hydrateSingleArticle(revised));
+  expect(hydrateArticleDocument(original)).toEqual(expected);
+});
+
 it("opens Cohort of Chaos and its complete Chaotic Flares table from the Planescape article", async () => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle("planescape-backgrounds-feats-2014", "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle("planescape-backgrounds-feats-2014", "RULES_2014"))!);
   const markers = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) =>
     section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers)));
   expect(markers.map((marker) => marker.original)).not.toContain("Chaotic Flares");
@@ -33,7 +50,7 @@ it("opens Cohort of Chaos and its complete Chaotic Flares table from the Planesc
 
 it("keeps the owner-excluded Nyxborn Lynx as plain article text", async () => {
   const document = (await readSliceArticle("polymorph-2014", "RULES_2014"))!;
-  const hydrated = await hydrateArticleDocument(document);
+  const hydrated = hydrateArticleDocument(document);
   const text = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap(collectBlockText))).join("\n");
   expect(text).toContain("Nyxborn Lynx");
   expect(findGlossaryMarkers(text).some((marker) => marker.original === "Nyxborn Lynx")).toBe(false);
@@ -41,7 +58,7 @@ it("keeps the owner-excluded Nyxborn Lynx as plain article text", async () => {
 });
 
 it.each(["monk-ascendant-dragon-2014", "monk-subclasses-2014"])("opens %s's Resistance as the dragon aura", async (slug) => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
   const sections = hydrated.translations.flatMap((revision) => revision.sections);
   const markers = sections.flatMap((section) => section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers));
   expect(markers.map((marker) => marker.original)).not.toContain("Resistance");
@@ -67,7 +84,7 @@ it.each([
   ["paladin-oath-of-conquest-2014", "Hexblade Warlocks", "Hexblade"],
 ])("opens the native rules for %s's %s alias", async (slug, original, canonicalName) => {
   const document = (await readSliceArticle(slug, "RULES_2014"))!;
-  const hydrated = await hydrateArticleDocument(document);
+  const hydrated = hydrateArticleDocument(document);
   const markers = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) =>
     section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers)));
   expect(markers.map((marker) => marker.original)).not.toContain(original);
@@ -86,7 +103,7 @@ it.each([
 });
 
 it("opens Drakewarden's resistance and infused strikes as subclass rules", async () => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle("ranger-drakewarden-2014", "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle("ranger-drakewarden-2014", "RULES_2014"))!);
   const section = hydrated.translations[0].sections.find((section) => section.sectionId === "section-features")!;
   const list = section.blocks[0];
   if (list.type !== "list") throw new Error("Expected feature list");
@@ -103,7 +120,7 @@ it("opens Drakewarden's resistance and infused strikes as subclass rules", async
 });
 
 it("opens Alchemist elixirs and Tasha's tool proficiency with their own rules", async () => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle("artificer-alchemist-2014", "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle("artificer-alchemist-2014", "RULES_2014"))!);
   const section = hydrated.translations[0].sections.find((section) => section.sectionId === "section-features")!;
   const list = section.blocks[0];
   if (list.type !== "list") throw new Error("Expected feature list");
@@ -133,7 +150,7 @@ it.each([
   ["ranger-2014", "Fighting Style Options"],
   ["sorcerer-2014", "Metamagic Options"],
 ])("opens approved optional rules in %s: %s", async (slug, original) => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
   const markers = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers)));
   expect(markers.some((marker) => marker.original.replace(/\s*\([^)]*\)$/, "") === original)).toBe(false);
   const references = hydrated.contentReferences.flatMap((reference) => reference.options ?? [reference])
@@ -152,7 +169,7 @@ it.each([
 it.each(["Card Tricks", "Hidden Ace"])("opens Cartomancer's original rules for %s", async (original) => {
   const corpus = structuredClone(fixtureCorpus());
   corpus.translations[0].sections[0].blocks = [{ type: "paragraph", blockId: "card-component", content: [{ type: "text", text: `{{Картомант|${original}}}` }] }];
-  const hydrated = await hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2014" }, translations: corpus.translations });
+  const hydrated = hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2014" }, translations: corpus.translations });
   expect(hydrated.contentReferences[0]).toMatchObject({ engName: "Cartomancer", kind: "feat" });
   expect(hydrated.contentReferences[0].description).toContain("Карткові трюки{{Card Tricks}}");
   expect(hydrated.contentReferences[0].description).toContain("Прихований туз{{Hidden Ace}}");
@@ -162,7 +179,7 @@ it("opens the published 2014 Cartomancer feat with its full restrictions", async
   const corpus = fixtureCorpus();
   const revision = corpus.translations[0];
   revision.sections[0].blocks = [{ type: "paragraph", blockId: "cartomancer", content: [{ type: "text", text: "{{Картомант|Cartomancer}}" }] }];
-  const hydrated = await hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2014" as const }, translations: [revision] });
+  const hydrated = hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2014" as const }, translations: [revision] });
   expect(hydrated.contentReferences).toHaveLength(1);
   expect(hydrated.contentReferences[0]).toMatchObject({ kind: "feat", name: "Картомант" });
   expect(hydrated.contentReferences[0].description).toContain("для якого ви маєте слоти заклинань");
@@ -172,7 +189,7 @@ it("opens the published 2014 Cartomancer feat with its full restrictions", async
 
 it("opens reviewed optional 2014 rules in the actual Cleric and Druid articles", async () => {
   for (const slug of ["cleric-2014", "druid-2014"]) {
-    const hydrated = await hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
+    const hydrated = hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
     const markers = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers)));
     expect(markers.map((marker) => marker.original)).not.toContain("Cantrip Versatility (Addition)");
     const cantrips = [...new Map(hydrated.contentReferences.flatMap((reference) => reference.options ?? [reference])
@@ -193,7 +210,7 @@ it("opens optional features and fighting styles from existing Ukrainian seed des
   const article = { ...corpus.articles[0], ruleset: "RULES_2014" as const, topics: ["Монах"] };
   const revision = corpus.translations[0];
   revision.sections[0].blocks = [{ type: "paragraph", blockId: "optional", content: [{ type: "text", text: "{{Зосереджене прицілювання|Focused Aim}} та {{Бій наосліп|Blind Fighting}}" }] }];
-  const hydrated = await hydrateArticleDocument({ article, translations: [revision] });
+  const hydrated = hydrateArticleDocument({ article, translations: [revision] });
   expect(hydrated.translations[0].sections[0].blocks[0]).toMatchObject({ content: [{ type: "link" }, { type: "text" }, { type: "link" }] });
   expect(hydrated.contentReferences.find((reference) => reference.engName === "Focused Aim")?.description).toContain("від 1 до 3 очок кі");
   expect(hydrated.contentReferences.find((reference) => reference.engName === "Blind Fighting")?.description).toContain("сліповид");
@@ -204,7 +221,7 @@ it("opens annotated optional labels and feat components without replacing their 
   const article = { ...corpus.articles[0], ruleset: "RULES_2014" as const, topics: ["Монах"] };
   const revision = corpus.translations[0];
   revision.sections[0].blocks = [{ type: "paragraph", blockId: "components", content: [{ type: "text", text: "{{Зосереджене прицілювання|Focused Aim (Addition)}}. {{Захисні крила|Protective Wings}}. {{Реактивний опір|Reactive Resistance}}." }] }];
-  const hydrated = await hydrateArticleDocument({ article, translations: [revision] });
+  const hydrated = hydrateArticleDocument({ article, translations: [revision] });
   const block = hydrated.translations[0].sections[0].blocks[0];
   if (block.type !== "paragraph") throw new Error("Expected paragraph");
   const links = block.content.filter((node) => node.type === "link");
@@ -217,7 +234,7 @@ it("keeps 2014-only seed features out of a 2024 article", async () => {
   const corpus = fixtureCorpus();
   const revision = corpus.translations[0];
   revision.sections[0].blocks = [{ type: "paragraph", blockId: "old", content: [{ type: "text", text: "{{Зосереджене прицілювання|Focused Aim}}" }] }];
-  const hydrated = await hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2024" as const }, translations: [revision] });
+  const hydrated = hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2024" as const }, translations: [revision] });
   expect(hydrated.contentReferences.some((reference) => reference.engName === "Focused Aim")).toBe(false);
 });
 
@@ -225,7 +242,7 @@ it("keeps a class name from turning into all features that use its owner prefix"
   const corpus = fixtureCorpus();
   const revision = corpus.translations[0];
   revision.sections[0].blocks = [{ type: "paragraph", blockId: "class", content: [{ type: "text", text: "{{Чародій|Sorcerer}}" }] }];
-  const hydrated = await hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2024" as const }, translations: [revision] });
+  const hydrated = hydrateArticleDocument({ article: { ...corpus.articles[0], ruleset: "RULES_2024" as const }, translations: [revision] });
   expect(hydrated.contentReferences).toHaveLength(1);
   expect(hydrated.contentReferences[0]).toMatchObject({ kind: "class", engName: "Sorcerer" });
   expect(hydrated.contentReferences[0].options).toBeUndefined();
@@ -233,7 +250,7 @@ it("keeps a class name from turning into all features that use its owner prefix"
 
 it("makes contextual components readable in their actual subclass articles", async () => {
   for (const [slug, original] of [["warlock-genie-2014", "Dao"], ["bard-spirits-2014", "Renowned Duelist"], ["barbarian-path-of-the-beast-2014", "Swim Speed"]]) {
-    const hydrated = await hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
+    const hydrated = hydrateArticleDocument((await readSliceArticle(slug, "RULES_2014"))!);
     const markers = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap(collectBlockText).flatMap(findGlossaryMarkers)));
     expect(markers.map((marker) => marker.original)).not.toContain(original);
   }
@@ -242,7 +259,7 @@ it("makes contextual components readable in their actual subclass articles", asy
 it("hydrates all reviewed Monk feature labels and preserves the raw document", async () => {
   const document = (await readSliceArticle("monk-subclasses-2014", "RULES_2014"))!;
   const original = structuredClone(document);
-  const hydrated = await hydrateArticleDocument(document);
+  const hydrated = hydrateArticleDocument(document);
   expect(document).toEqual(original);
   expect(documentSchema.safeParse(hydrated).success).toBe(true);
   expect(hydrated.contentReferences.filter((reference) => reference.feature?.entity.parentKey === "MONK_2014")).toHaveLength(42);
@@ -254,7 +271,7 @@ it("hydrates all reviewed Monk feature labels and preserves the raw document", a
 
 it.each(["RULES_2014", "RULES_2024"] as const)("keeps hydrated links in their own edition: %s", async (ruleset) => {
   const slug = ruleset === "RULES_2014" ? "monk-2014" : "monk-2024";
-  const hydrated = await hydrateArticleDocument((await readSliceArticle(slug, ruleset))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle(slug, ruleset))!);
   const texts = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap((block) => block.type === "rating" ? [] : block.type === "list" ? block.items.flat() : block.type === "table" ? block.rows.flat(2) : block.content)));
   const spellLinks = texts.filter((node) => node.type === "link" && /\/spells\//.test(node.href));
   expect(spellLinks.length).toBeGreaterThan(0);
@@ -265,7 +282,7 @@ it.each(["RULES_2014", "RULES_2024"] as const)("keeps hydrated links in their ow
 });
 
 it("opens every Hunter Evasion mention as subclass rules rather than the Dodge action", async () => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle("ranger-hunter-2014", "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle("ranger-hunter-2014", "RULES_2014"))!);
   const nodes = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) =>
     section.blocks.flatMap((block) => block.type === "rating" ? [] : block.type === "list" ? block.items.flat() :
       block.type === "table" ? [...block.headers.flat(), ...block.rows.flat(2)] : block.content)));
@@ -283,7 +300,7 @@ it("opens every Hunter Evasion mention as subclass rules rather than the Dodge a
 it("opens the guns in Gunner's comparison table locally without changing source links", async () => {
   const document = (await readSliceArticle("gunner-2014", "RULES_2014"))!;
   const original = structuredClone(document);
-  const hydrated = await hydrateArticleDocument(document);
+  const hydrated = hydrateArticleDocument(document);
   const section = hydrated.translations[0].sections.find((section) => section.sectionId === "section-firearms-vs-the-world")!;
   const table = section.blocks.find((block) => block.type === "table");
   if (table?.type !== "table") throw new Error("Expected weapon table");
@@ -297,7 +314,7 @@ it("opens the guns in Gunner's comparison table locally without changing source 
 });
 
 it.each(["artificer", "barbarian", "cleric", "druid", "fighter", "monk", "ranger", "rogue", "sorcerer", "warlock", "wizard"])("opens the %s card from the guide's «Ряткидки» and «Володіння» headers", async (classKey) => {
-  const hydrated = await hydrateArticleDocument((await readSliceArticle(`${classKey}-2014`, "RULES_2014"))!);
+  const hydrated = hydrateArticleDocument((await readSliceArticle(`${classKey}-2014`, "RULES_2014"))!);
   const links = hydrated.translations.flatMap((revision) => revision.sections.flatMap((section) => section.blocks.flatMap((block) =>
     block.type === "list" ? block.items.flat() : block.type === "rating" || block.type === "table" ? [] : block.content)));
   for (const header of ["Ряткидки", "Володіння"]) {

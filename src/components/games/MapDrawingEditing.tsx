@@ -10,7 +10,7 @@ import { turnToken } from "@/rules/token-transform";
 import type { MapHistory } from "./map-history";
 import { DrawingLookOptions, DrawingSizeSlider, findDrawingTurn } from "./MapDrawings";
 import { DrawTextOptions } from "./MapDrawingText";
-import { HistoryButtons, Stepper, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { GroupedTokenFrame, ROTATION_STEP, TokenTransformHandles } from "./TokenTransformControls";
 import type { DrawingEditing } from "./use-drawing-editing";
 import { buildFillFields, findFill, type DrawingLook } from "./use-map-drawings";
@@ -62,7 +62,7 @@ export function MapDrawingEditingLayer({ editing, aspect, isGrouped }: { editing
       ))}
       {chosen && transform ? (
         <div className="pointer-events-none absolute" style={findBox(chosen, aspect)}>
-          <TokenTransformHandles token={{ transform, onPreview: editing.previewTransform, onChange: editing.changeTransform, scaleRange: DRAWING_SIZE_RANGE, describeSize: ({ scale }) => String(scale), growsWithMap: true }} onDeselect={() => editing.choose(null)} />
+          <TokenTransformHandles token={{ transform, onPreview: editing.previewTransform, onChange: editing.changeTransform, scaleRange: DRAWING_SIZE_RANGE, describeSize: ({ scale }) => String(scale), growsWithMap: true, stretch: { onPreview: editing.previewStretch, onChange: editing.changeStretch } }} onDeselect={() => editing.choose(null)} />
         </div>
       ) : null}
     </>
@@ -74,7 +74,7 @@ function findBox(drawing: SceneDrawingView, aspect: number) {
   return { left: `${from.x * 100}%`, top: `${from.y * 100}%`, width: `${(to.x - from.x) * 100}%`, height: `${(to.y - from.y) * 100}%` };
 }
 
-export function ChosenDrawingPanel({ drawing, editing, history }: { drawing: SceneDrawingView; editing: DrawingEditing; history: MapHistory }) {
+export function ChosenDrawingPanel({ drawing, editing, isGm, history }: { drawing: SceneDrawingView; editing: DrawingEditing; isGm: boolean; history: MapHistory }) {
   useMapKey(DELETE_KEYS, editing.remove);
   const look: DrawingLook = { fill: findFill(drawing), color: findDrawingHex(drawing.color), width: drawing.width };
   const changeLook = ({ fill, ...next }: Partial<DrawingLook>) => editing.changeChosen({ ...next, ...(fill ? buildFillFields(fill) : {}) });
@@ -87,6 +87,7 @@ export function ChosenDrawingPanel({ drawing, editing, history }: { drawing: Sce
       <DrawingLookOptions shape={drawing.shape} look={look} onChange={changeLook} />
       <DrawingSizeSlider size={size} min={range.min} max={range.max} onPreview={(scale) => editing.previewTransform({ scale, rotation })} onCommit={(scale) => editing.changeTransform({ scale, rotation })} />
       <Stepper label="Поворот" value={`${rotation}°`} onStep={(direction) => editing.changeChosen({ rotation: turnToken({ scale: size, rotation }, direction * ROTATION_STEP).rotation })} />
+      {isGm ? <SwitchRow label="Сховати від гравців" isChecked={drawing.isHidden} onChange={(isHidden) => editing.changeChosen({ isHidden })} /> : null}
       <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
         <Button type="button" variant="outline" onClick={editing.raise} className="h-11 gap-2"><ArrowUpToLine className="h-4 w-4" aria-hidden />Наперед</Button>
         <Button type="button" variant="outline" onClick={editing.lower} className="h-11 gap-2"><ArrowDownToLine className="h-4 w-4" aria-hidden />Назад</Button>

@@ -152,7 +152,7 @@ describe("лоток у кімнаті", () => {
     const tray = document.createElement("section");
     tray.setAttribute("data-dice-tray", "");
     document.body.append(tray);
-    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterRoll({ context: sword, activeAction: damageAction, outcome, isRolling: false }, true, true), { initialProps: { outcome: damageOutcome } });
+    const { rerender } = renderHook(({ outcome }) => useCloseTrayAfterRoll({ context: sword, activeAction: damageAction, outcome, isRolling: false }, true), { initialProps: { outcome: damageOutcome } });
     await act(() => vi.advanceTimersByTimeAsync(1100));
     expect(close).toHaveBeenCalledTimes(1);
     rerender({ outcome: { ...damageOutcome, total: 10 } });
@@ -165,7 +165,7 @@ describe("лоток у кімнаті", () => {
   const renderQuickClose = (outcome: DiceRollOutcome, isQuick = true) => {
     const close = vi.fn();
     useDiceUIStore.setState({ close });
-    renderHook(() => useCloseTrayAfterRoll({ context: sword, activeAction: outcome.actionKey === "attack" ? attackAction : damageAction, outcome, isRolling: false }, isQuick, true));
+    renderHook(() => useCloseTrayAfterRoll({ context: sword, activeAction: outcome.actionKey === "attack" ? attackAction : damageAction, outcome, isRolling: false }, isQuick));
     return close;
   };
 
@@ -202,10 +202,15 @@ describe("лоток у кімнаті", () => {
     expect(missClose).toHaveBeenCalledTimes(1);
   });
 
-  it("швидке закриття поза кімнатою закриває й атаку", async () => {
+  it("швидке закриття поза кімнатою лишає атаку відкритою для шкоди, а натуральну 1 закриває", async () => {
     useGameSessionStore.setState({ active: null });
-    const close = renderQuickClose(attackOutcome(14));
+    const attackClose = renderQuickClose(attackOutcome(14));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(attackClose).not.toHaveBeenCalled();
+    cleanup();
+
+    const fumbleClose = renderQuickClose(attackOutcome(1));
     await act(() => vi.advanceTimersByTimeAsync(1100));
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(fumbleClose).toHaveBeenCalledTimes(1);
   });
 });

@@ -19,12 +19,15 @@ import {
   clearSourceParams,
   collectCatalogSources,
   countSourceFilters,
+  includeAllSources,
   matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
+import { HiddenBySettingNotice } from "@/components/catalogs/HiddenBySettingNotice";
+import { isHiddenBySwitch, DEFAULT_SOURCE_SWITCHES } from "@/lib/catalog-settings";
 import { ContentListPage } from "@/components/catalogs/ContentListPage";
 import { CatalogIllustrationCard } from "@/components/catalogs/CatalogIllustrationCard";
 import {
@@ -67,6 +70,8 @@ function findSearchHaystack(background: BackgroundData): string {
   return `${background.name} ${background.engName} ${background.description} ${skills} ${background.tools.join(" ")} ${background.specialAbilityName ?? ""} ${background.originFeat?.nameUa ?? ""}`.toLowerCase();
 }
 
+const BACKGROUND_FORMS = { one: "походження", few: "походження", many: "походжень" };
+
 type Props = {
   backgrounds: BackgroundData[];
   ruleset?: Ruleset;
@@ -86,11 +91,12 @@ export function BackgroundsClient({ backgrounds, ruleset = "RULES_2014" }: Props
   const availableSkills = useMemo(() => collectSkills(backgrounds), [backgrounds]);
   const availableAbilities = useMemo(() => collectAbilities(backgrounds), [backgrounds]);
 
-  const filtered = useMemo(() => {
+  const matchesInAnySetting = useMemo(() => {
+    const anySetting = includeAllSources(selection.source);
     const q = selection.q.trim().toLowerCase();
     return backgrounds.filter((b) => {
       if (q && !findSearchHaystack(b).includes(q)) return false;
-      if (!matchesSourceSelection(b.source, selection.source)) return false;
+      if (!matchesSourceSelection(b.source, anySetting)) return false;
       if (selection.skills.size > 0 && !b.skills.some((skill) => selection.skills.has(skill.enum))) return false;
       if (selection.abilities.size > 0 && !b.abilityOptions.some((ability) => selection.abilities.has(ability))) {
         return false;
@@ -98,6 +104,11 @@ export function BackgroundsClient({ backgrounds, ruleset = "RULES_2014" }: Props
       return true;
     });
   }, [backgrounds, selection]);
+  const filtered = useMemo(
+    () => matchesInAnySetting.filter((b) => matchesSourceSelection(b.source, selection.source)),
+    [matchesInAnySetting, selection.source],
+  );
+  const hiddenMatches = selection.q.trim() || filtered.length === 0 ? matchesInAnySetting.filter((b) => !filtered.includes(b)) : [];
 
   const selectedBackground = useMemo(() => {
     if (selection.background) {
@@ -144,7 +155,7 @@ export function BackgroundsClient({ backgrounds, ruleset = "RULES_2014" }: Props
       listContainerClassName={ILLUSTRATION_LIST_CLASSNAME}
       detailContainerClassName={ILLUSTRATION_DETAIL_CLASSNAME}
       is2024={is2024}
-      totalCount={backgrounds.length}
+      totalCount={backgrounds.filter((b) => !isHiddenBySwitch(b.source, selection.source.switches ?? DEFAULT_SOURCE_SWITCHES)).length}
       filteredCount={filtered.length}
       searchQuery={qInput}
       onSearchChange={setQInput}
@@ -153,6 +164,7 @@ export function BackgroundsClient({ backgrounds, ruleset = "RULES_2014" }: Props
       activeFiltersCount={activeFiltersCount}
       onOpenFilters={() => setFiltersOpen(true)}
       onClearFilters={clearFilters}
+      tabs={hiddenMatches.length > 0 ? <HiddenBySettingNotice codes={hiddenMatches.map((b) => b.source)} wordForms={BACKGROUND_FORMS} /> : null}
       data={filtered}
       emptyState={
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">

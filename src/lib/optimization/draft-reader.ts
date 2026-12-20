@@ -24,19 +24,39 @@ export async function listDraftRevisions(locations = DEFAULT_LOCATIONS) {
 }
 
 export async function readDraftArticle(slug: string, locations = DEFAULT_LOCATIONS) {
+  const read = await createDraftArticleReader(locations);
+  return read(slug);
+}
+
+export async function createDraftArticleReader(locations = DEFAULT_LOCATIONS) {
   const documents = await loadDraftDocuments(locations.draftsDirectory);
-  const document = documents.find((entry) => entry.article.slug === slug);
-  if (!document) return null;
-  const revision = findDraftRevision(document);
-  const sourceUrlsByArticleId = await readSourceUrlsByArticleId(locations);
-  return {
-    article: document.article,
-    revision,
-    ratings: document.ratings.filter((rating) => rating.translationRevisionId === revision.translationRevisionId),
-    sourceRevision: document.sourceRevisions.find((source) => source.revisionId === revision.sourceRevisionId)!,
-    sourceUrl: sourceUrlsByArticleId.get(document.article.articleId)?.[0],
-    summaries: documents.map(summarizeDraft),
-    linkTargets: buildDraftLinkTargets(documents.filter((entry) => entry.article.ruleset === document.article.ruleset), sourceUrlsByArticleId),
+  let summaries: DraftSummary[] | undefined;
+  let sourceUrls: Promise<Map<string, string[]>> | undefined;
+  const linkTargetsByRuleset = new Map<OptimizationRuleset, LinkTargets>();
+
+  return async (slug: string) => {
+    const document = documents.find((entry) => entry.article.slug === slug);
+    if (!document) return null;
+    const revision = findDraftRevision(document);
+    const sourceUrlsByArticleId = await (sourceUrls ??= readSourceUrlsByArticleId(locations).catch((error) => {
+      sourceUrls = undefined;
+      throw error;
+    }));
+    const { ruleset } = document.article;
+    let linkTargets = linkTargetsByRuleset.get(ruleset);
+    if (!linkTargets) {
+      linkTargets = buildDraftLinkTargets(documents.filter((entry) => entry.article.ruleset === ruleset), sourceUrlsByArticleId);
+      linkTargetsByRuleset.set(ruleset, linkTargets);
+    }
+    return {
+      article: document.article,
+      revision,
+      ratings: document.ratings.filter((rating) => rating.translationRevisionId === revision.translationRevisionId),
+      sourceRevision: document.sourceRevisions.find((source) => source.revisionId === revision.sourceRevisionId)!,
+      sourceUrl: sourceUrlsByArticleId.get(document.article.articleId)?.[0],
+      summaries: summaries ??= documents.map(summarizeDraft),
+      linkTargets,
+    };
   };
 }
 

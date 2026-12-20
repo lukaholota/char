@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyTwoHandedGrip, canHoldTwoHanded, findTwoHandedDamage, isHeldTwoHanded } from "@/rules/weapon-grip";
+import { applyTwoHandedGrip, canHoldInOffHand, canHoldTwoHanded, findTwoHandedDamage, isHeldTwoHanded } from "@/rules/weapon-grip";
 
 const LONGSWORD = { properties: ["VERSATILE"], versatileDamage: "1d10" };
 const GREATSWORD = { properties: ["TWO_HANDED", "HEAVY"], versatileDamage: null };
@@ -26,5 +26,11 @@ describe("хват двома руками", () => {
     expect(applyTwoHandedGrip(oneHanded)).toBe(oneHanded);
     const impossible = { weapon: GREATSWORD, isTwoHanded: true };
     expect(applyTwoHandedGrip(impossible)).toBe(impossible);
+  });
+
+  it("у другу руку не береться лише дворучна зброя", () => {
+    expect(canHoldInOffHand({ weapon: LONGSWORD })).toBe(true);
+    expect(canHoldInOffHand({ weapon: null })).toBe(true);
+    expect(canHoldInOffHand({ weapon: GREATSWORD })).toBe(false);
   });
 });

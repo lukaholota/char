@@ -12,29 +12,33 @@ interface Props {
 }
 
 export function MagicItemInfoModal({ item, open, onOpenChange, sheetStatus, hasRollChips }: Props) {
-  if (!item) return null;
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent 
-        className="max-h-[90vh] w-[92vw] max-w-xl overflow-y-auto overflow-x-hidden p-0 border-0 bg-transparent shadow-none selection:bg-arcane-500/30"
+    <Dialog open={Boolean(item) && open} onOpenChange={onOpenChange}>
+      {item && <DialogContent
+        className="max-h-[90vh] w-[92vw] max-w-xl overflow-y-auto overflow-x-hidden overscroll-contain p-0 border-0 bg-transparent shadow-none selection:bg-arcane-500/30"
+        aria-describedby={undefined}
         showClose={false}
       >
         <div className="sr-only">
             <DialogTitle>{item.name}</DialogTitle>
         </div>
-        <div className="relative">
-            <MagicItemDetailPane item={item} sheetStatus={sheetStatus} hasRollChips={hasRollChips} />
+        <MagicItemDetailPane
+          item={item}
+          sheetStatus={sheetStatus}
+          hasRollChips={hasRollChips}
+          className={sheetStatus ? "max-md:bg-slate-950/95" : undefined}
+          headerAction={
             <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="absolute top-3 right-3 z-50 glass-panel inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-700/50 text-slate-200/90 hover:text-arcane-300 transition-all"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-colors hover:bg-white/5 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Закрити"
             >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
             </button>
-        </div>
-      </DialogContent>
+          }
+        />
+      </DialogContent>}
     </Dialog>
   );
 }

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SourceFilterSection } from "@/components/catalogs/SourceFilterSection";
 import { SpellsFilterDialog } from "@/components/spells/SpellsFilterDialog";
 import { collectCatalogSources } from "@/lib/catalog-source-filter";
-import { findSourceLabel } from "@/lib/refs/source-label";
+import { findSourceLabelWithAbbreviation } from "@/lib/refs/source-label";
 
 afterEach(cleanup);
 
@@ -24,7 +24,7 @@ describe("SourceFilterSection", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: findSourceLabel("MM") }));
+    fireEvent.click(screen.getByRole("button", { name: findSourceLabelWithAbbreviation("MM") }));
     fireEvent.click(screen.getByRole("button", { name: /хоумбрю/i }));
 
     expect(onToggleSource).toHaveBeenCalledWith("MM");
@@ -91,6 +91,6 @@ describe("SpellsFilterDialog", () => {
     }
     expect(screen.getByText("1 реакція")).toBeTruthy();
     expect(screen.getByText("Домен життя")).toBeTruthy();
-    expect(screen.getByRole("button", { name: findSourceLabel("PHB") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: findSourceLabelWithAbbreviation("PHB") })).toBeTruthy();
   });
 });

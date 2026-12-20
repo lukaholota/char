@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { executeLevelUp } from "@/server/db/levelup-persistence";
+import { acquirePersFeat } from "@/server/db/feat-acquisition";
 import { parseLevelUpInput } from "@/lib/zod/schemas/levelUpSchema";
 import { backgroundByName, classByName, raceByName } from "../helpers/seed-lookup";
 import { disconnectDatabase, resetUserData } from "../user-data";
@@ -52,11 +53,33 @@ async function createBarbarianAtLevelTwo(usesRemaining: number | null) {
   return { persId: pers.persId, classId: barbarian.classId, featureId: rage.featureId };
 }
 
-async function levelUp(persId: number, classId: number) {
+async function createSorcererAtLevelThree(sorceryPointsRemaining: number) {
+  const [sorcerer, race, background, fontOfMagic] = await Promise.all([
+    classByName("SORCERER_2014"),
+    raceByName("HUMAN_2014"),
+    backgroundByName("ACOLYTE"),
+    prisma.feature.findFirstOrThrow({ where: { engName: "Font of Magic", ruleset: "RULES_2014" } }),
+  ]);
+  const user = await prisma.user.create({ data: { email: EMAIL, name: "Тестовий гравець" } });
+  const pers = await prisma.pers.create({
+    data: {
+      userId: user.id, name: "Чародійка на межі рівня", ruleset: "RULES_2014",
+      classId: sorcerer.classId, raceId: race.raceId, backgroundId: background.backgroundId,
+      level: 3, currentHp: 18, maxHp: 18, str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16,
+    },
+  });
+  await prisma.persFeature.create({ data: { persId: pers.persId, featureId: fontOfMagic.featureId } });
+  await prisma.persResourcePool.create({ data: { persId: pers.persId, poolKey: "SORCERY_POINTS", usesRemaining: sorceryPointsRemaining } });
+  vi.mocked(auth).mockResolvedValue({ user: { email: EMAIL } } as never);
+  return { persId: pers.persId, classId: sorcerer.classId };
+}
+
+async function levelUp(persId: number, classId: number, extra: Record<string, unknown> = {}) {
   const result = await executeLevelUp(persId, parseLevelUpInput({
     levelUpPath: "EXISTING",
     classId,
     levelUpHpIncrease: 6,
+    ...extra,
   }));
   expect(result).toEqual({ success: true });
 }
@@ -92,5 +115,35 @@ describe("підвищення рівня доростає лічильники 
     await levelUp(persId, classId);
 
     expect(await findRageUses(persId, featureId)).toBeNull();
+  });
+
+  it("риса «Адепт метамагії» на новому рівні одразу додає 2 очки чародійства до поточних", async () => {
+    const { persId, classId } = await createSorcererAtLevelThree(1);
+    const [metamagicAdept, cantrip, firstLevelSpell] = await Promise.all([
+      prisma.feat.findFirstOrThrow({ where: { name: "METAMAGIC_ADEPT", ruleset: "RULES_2014" }, include: { featChoiceOptions: { take: 2 } } }),
+      prisma.spell.findFirstOrThrow({ where: { level: 0, ruleset: "RULES_2014", spellClasses: { some: { className: "Чародій" } } }, select: { spellId: true } }),
+      prisma.spell.findFirstOrThrow({ where: { level: 1, ruleset: "RULES_2014", spellClasses: { some: { className: "Чародій" } } }, select: { spellId: true } }),
+    ]);
+
+    await levelUp(persId, classId, {
+      featId: metamagicAdept.featId,
+      featChoiceSelections: { Метамагія: metamagicAdept.featChoiceOptions.map((option) => option.choiceOptionId) },
+      classSpells: { cantripIds: [cantrip.spellId], preparedIds: [firstLevelSpell.spellId] },
+    });
+
+    const pool = await prisma.persResourcePool.findUniqueOrThrow({ where: { persId_poolKey: { persId, poolKey: "SORCERY_POINTS" } } });
+    expect(pool.usesRemaining).toBe(1 + 1 + 2);
+  });
+});
+
+describe("риса з листа доростає лічильники так само, як на підвищенні", () => {
+  it("«Адепт метамагії», доданий на листі, одразу дає 2 очки чародійства до поточних", async () => {
+    const { persId } = await createSorcererAtLevelThree(1);
+    const metamagicAdept = await prisma.feat.findFirstOrThrow({ where: { name: "METAMAGIC_ADEPT", ruleset: "RULES_2014" }, include: { featChoiceOptions: { take: 2 } } });
+
+    expect(await acquirePersFeat(persId, { featId: metamagicAdept.featId, choiceOptionIds: metamagicAdept.featChoiceOptions.map((option) => option.choiceOptionId), featSpellIds: [] })).toEqual({ success: true });
+
+    const pool = await prisma.persResourcePool.findUniqueOrThrow({ where: { persId_poolKey: { persId, poolKey: "SORCERY_POINTS" } } });
+    expect(pool.usesRemaining).toBe(1 + 2);
   });
 });

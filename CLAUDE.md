@@ -75,13 +75,14 @@ Versions and runnable commands: [package.json](package.json).
   and the new-term approval gate. Read [content procedures](docs/WORKFLOWS.md#content-and-translations)
   before touching seed text. Fix source files, then seed and regenerate.
 - Database tests use local Postgres 17 `spells_test`; check `./scripts/local-test-db.sh status`
-  first. Integration runs use per-worker copies, parallel files and `TEST_DB_WORKERS` (default 4).
+  first. Integration runs use per-worker copies, parallel files and `TEST_DB_WORKERS` (default 3).
   Keep this configuration unless the task changes it. Details: [test procedures](docs/WORKFLOWS.md#tests-and-ci).
 - Use [browser procedures](docs/WORKFLOWS.md#ui-and-browser-checks) for gestures, modal history,
   phone performance and UI changes. Preserve the site's chosen serif fonts; do not add motion
   unless requested. For user-facing UI work, load the `ui-craft` skill.
 - Run the checks appropriate to the change. Before an authorized push, run all current CI
-  guards from [.github/workflows/deploy.yml](.github/workflows/deploy.yml), then verify the deployment.
+  guards from [.github/workflows/deploy.yml](.github/workflows/deploy.yml), using `test:fast`
+  for the local full no-DB suite. CI runs `test:no-db` in Node/Vitest. Verify the deployment.
   A local fix or green local test is not proof that users received it.
 - Do not add `Co-Authored-By` trailers to commits.
 
@@ -95,6 +96,9 @@ Versions and runnable commands: [package.json](package.json).
 | `bunx next build` | Build from committed catalogs; writes build artifacts |
 | `bun run build` | Runs `prebuild` → `generate:content` first; reads configured DB and rewrites catalogs |
 | `bun run test:no-db` | Run default tests with a deliberately dead DB URL |
+| `bun run test:fast` | Run the full default suite locally in batches with two low-memory Bun 1.5 workers and Node/Vitest for runtime-sensitive tests; use `TEST_FAST_WORKERS=4` for a single faster batch |
+| `bun run test:all` | Run the fast default suite, then DB integration tests |
+| `bun run test:related src/path/to/file.ts` | Run default-suite tests related by static import to changed modules, with a dead DB URL |
 | `bun run test:integration` | Run integration tests; creates and drops local worker DB copies |
 | `bun run db:pull` | Read DB schema and regenerate schema/client/enums/dump after owner-applied SQL |
 

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { buildTextPoints, canEditDrawing, DRAWING_LIMITS, DRAWING_TEXT_SIZE, findDrawingPointGap, parseDrawingStroke, SEE_THROUGH_FILL, SOLID_FILL, type DrawingLabel, type DrawingShape, type DrawingStroke, type DrawingWidth } from "@/rules/game-drawings";
 import { snapToHalfCell, type MapFrame } from "@/rules/game-grid";
-import type { TokenPosition } from "@/rules/game-map";
+import { isOnMap, OFF_MAP_REACH, type TokenPosition } from "@/rules/game-map";
 import { appendStrokePoint, isPointNearStroke } from "@/rules/map-strokes";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { useDraftUndo } from "./map-history";
@@ -16,7 +16,6 @@ export type DrawingFill = "outline" | "solid" | "see-through";
 export type DrawingLook = { fill: DrawingFill; color: string; width: DrawingWidth };
 export type DrawnShape = Exclude<DrawingShape, "text">;
 
-const clampShare = (at: TokenPosition) => ({ x: Math.min(1, Math.max(0, at.x)), y: Math.min(1, Math.max(0, at.y)) });
 export const buildFillFields = (fill: DrawingFill) => ({ isFilled: fill !== "outline", fillOpacity: fill === "see-through" ? SEE_THROUGH_FILL : SOLID_FILL });
 export const findFill = ({ isFilled, fillOpacity }: DrawingStroke): DrawingFill => (!isFilled ? "outline" : fillOpacity < SOLID_FILL ? "see-through" : "solid");
 
@@ -24,6 +23,9 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
   const store = useDrawingStore(view);
   const sceneId = view.viewedSceneId;
   const isGm = view.myRole === "GM";
+  const reach = isGm ? OFF_MAP_REACH : 0;
+  const clampShare = (at: TokenPosition) => ({ x: Math.min(1 + reach, Math.max(-reach, at.x)), y: Math.min(1 + reach, Math.max(-reach, at.y)) });
+  const [isTextHidden, setIsTextHidden] = useState(false);
   const [look, setLook] = useState<DrawingLook>({ fill: "outline", color: "#ef4444", width: "thin" });
   const [shape, setShapeState] = useState<DrawnShape>("line");
   const [label, setLabel] = useState<DrawingLabel>({ text: "", font: "plain", effect: "outline" });
@@ -38,8 +40,8 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
 
   /// Нове лягає поверх намальованого раніше, навіть якщо щось підняли кнопкою «Наперед».
   const draw = (stroke: DrawingStroke) => store.draw([{ ...stroke, sortOrder: Math.max(0, ...store.saved.map((drawing) => drawing.sortOrder)) }]);
-  const buildStroke = (points: TokenPosition[], strokeShape: DrawingShape = shape): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(look.fill), color: look.color, width: look.width, points, label: null, rotation: 0, sortOrder: 0 });
-  const snap = (at: TokenPosition) => (frame && !isSnapOff ? snapToHalfCell(clampShare(at), frame) : clampShare(at));
+  const buildStroke = (points: TokenPosition[], strokeShape: DrawingShape = shape): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(look.fill), color: look.color, width: look.width, points, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1 });
+  const snap = (at: TokenPosition) => (frame && !isSnapOff && isOnMap(at) ? snapToHalfCell(at, frame) : clampShare(at));
   const isNear = (at: TokenPosition, point: TokenPosition | undefined) => Boolean(point && aspect && isPointNearStroke(at, [point], DRAWING_LIMITS.eraserReach, aspect));
   const drawIfValid = (stroke: DrawingStroke) => {
     const parsed = parseDrawingStroke(stroke);
@@ -94,7 +96,7 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     cancel: () => showLine(null),
   });
   const polygonGesture = buildDragGesture(toShare, { start: () => {}, move: () => {}, end: (_from, at) => addCorner(snap(at)), cancel: () => {} });
-  const buildText = (at: TokenPosition, text: string) => (aspect ? parseDrawingStroke({ ...buildStroke(buildTextPoints(at, textSize, aspect), "text"), label: { ...label, text } }) : null);
+  const buildText = (at: TokenPosition, text: string) => (aspect ? parseDrawingStroke({ ...buildStroke(buildTextPoints(at, textSize, aspect, reach), "text"), label: { ...label, text }, isHidden: isGm && isTextHidden }) : null);
   const placeText = (at: TokenPosition | null) => {
     const stroke = at && label.text.trim() ? buildText(at, label.text) : null;
     if (!stroke) return false;
@@ -134,6 +136,8 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     changeLabel: (next: Partial<DrawingLabel>) => setLabel({ ...label, ...next }),
     textSize,
     setTextSize,
+    isTextHidden,
+    setIsTextHidden,
     isSnapOff,
     setIsSnapOff,
     hasGrid: frame !== null,

@@ -40,7 +40,8 @@ import { findPersWeaponAmmoKind } from "@/rules/ammunition";
 import { usePersAmmo } from "./usePersAmmo";
 import { AmmoAutoSpendToggle, WeaponAmmoCounter } from "./WeaponAmmoCounter";
 
-const NO_GRIPS: ReadonlyMap<number, boolean> = new Map();
+type WeaponGrip = { isTwoHanded: boolean; isOffHand: boolean };
+const NO_GRIPS: ReadonlyMap<number, WeaponGrip> = new Map();
 
 type Props = {
   pers: PersWithRelations;
@@ -72,20 +73,18 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
 
   const router = useRouter();
   const [, startGripTransition] = useTransition();
-  const [grips, setOptimisticGrip] = useOptimistic(NO_GRIPS, (current, [id, isTwoHanded]: [number, boolean]) => new Map(current).set(id, isTwoHanded));
-  const withGrip = (pw: PersWeaponWithWeapon): PersWeaponWithWeapon => {
-    const grip = grips.get(pw.persWeaponId);
-    return grip === undefined ? pw : { ...pw, isTwoHanded: grip };
-  };
-  const toggleGrip = (pw: PersWeaponWithWeapon) => {
-    const isTwoHanded = !pw.isTwoHanded;
+  const [grips, setOptimisticGrip] = useOptimistic(NO_GRIPS, (current, [id, grip]: [number, WeaponGrip]) => new Map(current).set(id, grip));
+  const withGrip = (pw: PersWeaponWithWeapon): PersWeaponWithWeapon => ({ ...pw, ...grips.get(pw.persWeaponId) });
+  const changeGrip = (pw: PersWeaponWithWeapon, grip: WeaponGrip) => {
     startGripTransition(async () => {
-      setOptimisticGrip([pw.persWeaponId, isTwoHanded]);
-      const result = await updateWeapon(pw.persWeaponId, { isTwoHanded });
+      setOptimisticGrip([pw.persWeaponId, grip]);
+      const result = await updateWeapon(pw.persWeaponId, grip);
       if (!result.success) toast.error(result.error ?? "Не вдалося змінити хват");
       router.refresh();
     });
   };
+  const toggleGrip = (pw: PersWeaponWithWeapon) => changeGrip(pw, pw.isTwoHanded ? { isTwoHanded: false, isOffHand: pw.isOffHand } : { isTwoHanded: true, isOffHand: false });
+  const releaseOffHand = (pw: PersWeaponWithWeapon) => changeGrip(pw, { isTwoHanded: pw.isTwoHanded, isOffHand: false });
 
   const ammo = usePersAmmo(pers);
   const hasAmmoWeapons = pers.weapons.some((pw) => findPersWeaponAmmoKind(pw) !== null);
@@ -126,7 +125,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
       const hasCustomAbility = !!pw.customDamageAbility;
       const hasCustomBonus = typeof pw.customDamageBonus === "number" ? pw.customDamageBonus !== 0 : !!pw.customDamageBonus;
       const hasAttackBonus = typeof pw.attackBonus === "number" ? pw.attackBonus !== 0 : false;
-      const hasOverrides = pw.overrideDamageType !== null || pw.overrideNormalRange !== null || pw.overrideLongRange !== null || !!pw.overrideAttackAbility || parseExtraDamage(pw.extraDamage).length > 0 || pw.isTwoHanded || !!pw.twoHandedDamage || pw.ammoKind !== null;
+      const hasOverrides = pw.overrideDamageType !== null || pw.overrideNormalRange !== null || pw.overrideLongRange !== null || !!pw.overrideAttackAbility || parseExtraDamage(pw.extraDamage).length > 0 || pw.isTwoHanded || pw.isOffHand || !!pw.twoHandedDamage || pw.ammoKind !== null;
       return !hasOverrideName && !hasCustomDice && !hasCustomAbility && !hasCustomBonus && !hasAttackBonus && !hasOverrides && !pw.isMagical && !pw.crimsonRiteFeatureId && !linkedWeaponIds.has(pw.persWeaponId);
     };
 
@@ -175,7 +174,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
         </CardTitle>
         {!isReadOnly && <AddWeaponDialog persId={pers.persId} ruleset={pers.ruleset} />}
       </CardHeader>
-      <CardContent className="p-2 space-y-2">
+      <CardContent className="p-2 space-y-1.5">
         {pers.weapons.length > 0 ? (
           weaponRows.map((row) => {
             const pw = withGrip(row.pw);
@@ -192,7 +191,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
             return (
             <div 
               key={row.kind === "group" ? `group-${pw.weaponId}` : pw.persWeaponId}
-              className="flex items-center justify-between p-3 rounded-lg border border-white/5 bg-slate-800/40 hover:bg-slate-800/60 transition group"
+              className="flex items-center justify-between px-2.5 py-2 rounded-lg border border-white/5 bg-slate-800/40 hover:bg-slate-800/60 transition group"
             >
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-slate-50 flex items-center gap-2">
@@ -215,6 +214,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
                     {formatDiceUkr(calculateWeaponDamageDice(pers, pw))}{formatModifier(getDamageBonus(pw))}
                   </span>
                   <WeaponGripToggle pw={pw} name={findWeaponName(pw)} isReadOnly={isReadOnly} onToggle={() => toggleGrip(pw)} />
+                  <OffHandMark pw={pw} name={findWeaponName(pw)} isReadOnly={isReadOnly} onRelease={() => releaseOffHand(pw)} />
                   <span className="whitespace-nowrap"><span className="mr-2 text-slate-600">•</span>{formatWeaponDamageType(pers, pw)}</span>
                   {findWeaponRange(pers, pw) && (
                     <span className="whitespace-nowrap"><span className="mr-2 text-slate-600">•</span>{formatWeaponRange(pers, pw)}</span>
@@ -226,7 +226,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
                 <WeaponAmmoCounter kind={findPersWeaponAmmoKind(pw)} ammo={ammo} isReadOnly={isReadOnly} />
               </div>
 
-              <div className="flex items-center gap-3 sm:gap-4 ml-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 ml-2">
                 {isReadOnly ? (
                   attackBonus
                 ) : (
@@ -248,7 +248,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
                   <Button 
                     variant="ghost" 
                     size="icon" 
-                    className="h-8 w-8 text-slate-500 hover:text-indigo-400 transition-colors"
+                    className="h-10 w-10 md:h-8 md:w-8 text-slate-500 hover:text-indigo-400 transition-colors"
                     aria-label={`Налаштувати зброю: ${findWeaponName(pw)}`}
                     disabled={isPending}
                     onClick={(e) => {
@@ -288,6 +288,27 @@ function WeaponGripToggle({ pw, name, isReadOnly, onToggle }: { pw: PersWeaponWi
       onClick={(event) => {
         event.stopPropagation();
         onToggle();
+      }}
+      className="-my-3 inline-flex min-h-11 items-center rounded-md text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-300"
+    >
+      {chip}
+    </button>
+  );
+}
+
+function OffHandMark({ pw, name, isReadOnly, onRelease }: { pw: PersWeaponWithWeapon; name: string; isReadOnly?: boolean; onRelease: () => void }) {
+  if (!pw.isOffHand) return null;
+  const chip = <span className="rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-sky-100">друга рука</span>;
+  if (isReadOnly) return chip;
+  return (
+    <button
+      type="button"
+      aria-pressed
+      aria-label={`Друга рука: ${name}. Натисніть, щоб зробити основною`}
+      title="Друга рука: без додатного модифікатора до шкоди. Натисніть, щоб зробити основною"
+      onClick={(event) => {
+        event.stopPropagation();
+        onRelease();
       }}
       className="-my-3 inline-flex min-h-11 items-center rounded-md text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-300"
     >

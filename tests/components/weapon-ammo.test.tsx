@@ -126,7 +126,7 @@ describe("своя зброя й хват двома руками", () => {
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /Бити двома руками/ })));
 
-    expect(updateWeapon).toHaveBeenCalledWith(1, { isTwoHanded: true });
+    expect(updateWeapon).toHaveBeenCalledWith(1, { isTwoHanded: true, isOffHand: false });
   });
 
   it("зброя без другого хвату перемикача не має", () => {

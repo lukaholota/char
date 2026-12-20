@@ -157,6 +157,30 @@ export function findPointSight(point: TokenPosition, sight: SceneSight): PointSi
   return "hidden";
 }
 
+/// Довжини — у частках ширини обʼєкта: що далі від джерела, то довша й розмитіша тінь.
+export type ObjectShadow = { x: number; y: number; blur: number; opacity: number };
+const OBJECT_SHADOW = { length: { near: 0.05, far: 0.35 }, blur: { near: 0.03, far: 0.1 }, opacity: { bright: 0.7, dim: 0.45 } };
+const blend = ({ near, far }: { near: number; far: number }, share: number) => near + (far - near) * share;
+
+/// Тінь відкидає найближче джерело, чиє світло дістає до обʼєкта крізь стіни; без такого джерела тіні немає.
+/// shortcut: лише одне джерело — drop-shadow поверх drop-shadow тінить і саму тінь; кілька тіней — окремими копіями картинки, якщо попросять.
+export function findObjectShadow(point: TokenPosition, sight: SceneSight): ObjectShadow | null {
+  const at = toViewPoint(point, sight.aspect);
+  const light = sight.lights
+    .filter((lit) => findDistance(lit.at, at) <= lit.reach && isPointInPolygon(at, lit.polygon))
+    .sort((left, right) => findDistance(left.at, at) - findDistance(right.at, at))[0];
+  if (!light) return null;
+  const distance = findDistance(light.at, at);
+  const share = light.reach ? distance / light.reach : 0;
+  const length = distance ? blend(OBJECT_SHADOW.length, share) / distance : 0;
+  return {
+    x: (at.x - light.at.x) * length,
+    y: (at.y - light.at.y) * length,
+    blur: blend(OBJECT_SHADOW.blur, share),
+    opacity: distance <= light.bright ? OBJECT_SHADOW.opacity.bright : OBJECT_SHADOW.opacity.dim,
+  };
+}
+
 /// Велику істоту видно, якщо видно її центр або будь-який кут її квадрата.
 export function isTokenSeen(position: TokenPosition, sizeCells: number, sight: SceneSight, frame: MapFrame | null): boolean {
   if (findPointSight(position, sight) !== "hidden") return true;

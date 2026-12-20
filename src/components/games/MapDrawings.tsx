@@ -33,11 +33,12 @@ const WIDTH_LOOKS: Record<DrawingWidth, { label: string; dot: string }> = {
 
 const DRAWING_WIDTH_NAMES = Object.keys(WIDTH_LOOKS) as DrawingWidth[];
 
-export function MapDrawingsLayer({ drawings, aspect }: { drawings: SceneDrawingView[]; aspect: number }) {
+/// isClipped: гравець не бачить того, що майстер намалював у чорному полі за краєм мапи.
+export function MapDrawingsLayer({ drawings, aspect, isClipped = false }: { drawings: SceneDrawingView[]; aspect: number; isClipped?: boolean }) {
   const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const filterIds = { shadow: `${baseId}-shadow`, glow: `${baseId}-glow` };
   return (
-    <MapSvg aspect={aspect}>
+    <MapSvg aspect={aspect} className={isClipped ? "overflow-hidden" : undefined}>
       {drawings.some((drawing) => drawing.label) ? <TextEffectFilters ids={filterIds} /> : null}
       {drawings.map((drawing) => (
         <DrawingShapeView key={drawing.id} drawing={drawing} aspect={aspect} filterIds={filterIds} />
@@ -56,7 +57,7 @@ export function findDrawingTurn(drawing: DrawingStroke, aspect: number): string 
 const DrawingShapeView = memo(function DrawingShapeView({ drawing, aspect, filterIds }: { drawing: SceneDrawingView; aspect: number; filterIds: TextFilterIds }) {
   const hex = findDrawingHex(drawing.color);
   return (
-    <g transform={findDrawingTurn(drawing, aspect)}>
+    <g transform={findDrawingTurn(drawing, aspect)} opacity={drawing.isHidden ? 0.5 : undefined}>
       {drawing.shape === "text" ? <DrawingTextShape drawing={drawing} aspect={aspect} filterIds={filterIds} /> : (
         <path
           d={buildStrokePath(findShapeOutline(drawing, aspect), aspect)}
@@ -162,7 +163,8 @@ export function TextPanel({ drawings, isGm, history, onClose }: { drawings: MapD
       {canPlace ? <Button type="button" onClick={drawings.placeTextAtSpot} className="h-11 w-full">Поставити</Button> : null}
       <DrawingSizeSlider size={drawings.textSize} min={DRAWING_TEXT_SIZE.min} max={DRAWING_TEXT_SIZE.max} step={DRAWING_TEXT_SIZE.step} onPreview={drawings.setTextSize} />
       <DrawingLookOptions shape="text" look={drawings.look} onChange={drawings.changeLook} />
-      <p className="text-sm leading-snug text-slate-400">{`Торкніться мапи, де має стояти текст, і пишіть. ${isGm ? "Будь-який" : "Свій"} текст на мапі тягніть пальцем, а дотиком відкривайте, щоб змінити чи видалити.`}</p>
+      {isGm ? <SwitchRow label="Сховати від гравців" isChecked={drawings.isTextHidden} onChange={drawings.setIsTextHidden} /> : null}
+      <p className="text-sm leading-snug text-slate-400">{`Торкніться мапи, де має стояти текст, і пишіть. ${isGm ? "Будь-який" : "Свій"} текст на мапі тягніть пальцем, а дотиком відкривайте, щоб змінити чи видалити.${isGm ? " Нотатки для себе можна ставити й у чорне поле поза мапою." : ""}`}</p>
     </ToolPanel>
   );
 }

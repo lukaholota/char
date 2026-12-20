@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Printer, UserPlus, Check, Trash2, Package } from "lucide-react";
+import { Printer, UserPlus, Trash2, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,8 +38,8 @@ import {
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
 import { collectMagicItemTraits, hasMagicItemTrait } from "@/lib/magic-item-traits";
-import { toggleMagicItemForPers } from "@/lib/actions/magic-item-actions";
-import { announceMagicItemToggle, InventoryDropdown, type PersIndexItem } from "@/lib/components/magicItems/InventoryDropdown";
+import { addMagicItemToPers } from "@/lib/actions/magic-item-actions";
+import { announceMagicItemAdded, InventoryDropdown, type PersIndexItem } from "@/lib/components/magicItems/InventoryDropdown";
 import { useMagicItemsWithHomebrew } from "@/lib/components/magicItems/useMagicItemsWithHomebrew";
 import { HomebrewCatalogBanner } from "@/components/homebrew/HomebrewCatalogBanner";
 import { HomebrewToggleButton } from "@/components/homebrew/HomebrewToggleButton";
@@ -282,27 +282,20 @@ export function MagicItemsClient({
   const hasActiveFilters = activeFiltersCount > 0;
 
   const [isPending, setIsPending] = useState(false);
-  const [addedItems, setAddedItems] = useState<Set<number>>(new Set());
 
   const handleAddItem = async (item: MagicItemListItem) => {
     if (!embedParams.persId) return;
     setIsPending(true);
     try {
-      const res = await toggleMagicItemForPers({ persId: embedParams.persId, magicItemId: item.magicItemId });
+      const res = await addMagicItemToPers({ persId: embedParams.persId, magicItemId: item.magicItemId });
       if (!res.success) return void toast.error(res.error);
-      setAddedItems((prev) => {
-        const next = new Set(prev);
-        if (res.added) next.add(item.magicItemId);
-        else next.delete(item.magicItemId);
-        return next;
-      });
-      announceMagicItemToggle(item, res.added);
+      announceMagicItemAdded(item);
       if (isEmbedMode) {
         window.parent.postMessage({ type: "ITEM_ADDED" }, "*");
       }
     } catch (e) {
       console.error(e);
-      toast.error("Не вдалося змінити предмети персонажа");
+      toast.error("Не вдалося додати предмет — перевірте звʼязок");
     } finally {
       setIsPending(false);
     }
@@ -544,14 +537,13 @@ export function MagicItemsClient({
                       type="button"
                       onClick={() => handleAddItem(item)}
                       disabled={isPending}
-                      aria-label={addedItems.has(item.magicItemId) ? `Прибрати з персонажа: ${item.name}` : `Додати персонажу: ${item.name}`}
-                      aria-pressed={addedItems.has(item.magicItemId)}
+                      aria-label={`Додати персонажу: ${item.name}`}
                       className={cn(
                         "inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 transition hover:text-arcane-300 hover:bg-white/5 md:h-9 md:w-9",
                         isPending && "opacity-50"
                       )}
                     >
-                      {addedItems.has(item.magicItemId) ? <Check className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                      <UserPlus className="h-4 w-4" />
                     </button>
                   )}
                 </div>

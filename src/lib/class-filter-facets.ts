@@ -1,4 +1,5 @@
 import type { ClassData } from "@/lib/classesData";
+import { matchesSourceSelection, type SourceSelection } from "@/lib/catalog-source-filter";
 
 /// Каталог класів пише вид чарування готовим підписом («Повний», «Половинний», «Магія пакту»)
 /// або `null`. Фільтр працює з тим самим підписом; порожнє значення дістає власний ключ.
@@ -20,4 +21,12 @@ export function collectSpellcastingKinds(classes: readonly ClassData[]): string[
 
 export function collectHitDice(classes: readonly ClassData[]): number[] {
   return Array.from(new Set(classes.map((characterClass) => characterClass.hitDie))).sort((a, b) => a - b);
+}
+
+/// Книжку вибирають і вимикають для підкласів так само, як для класів: клас лишається, поки
+/// підходить він сам або хоч один його підклас, і показує лише ті підкласи, що підходять.
+export function narrowClassToSources(characterClass: ClassData, selection: SourceSelection): ClassData | null {
+  const subclasses = characterClass.subclasses.filter((subclass) => matchesSourceSelection(subclass.source, selection));
+  if (subclasses.length === 0 && !matchesSourceSelection(characterClass.source, selection)) return null;
+  return { ...characterClass, subclasses };
 }

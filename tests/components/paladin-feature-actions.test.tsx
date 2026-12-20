@@ -28,6 +28,9 @@ vi.mock("@/hooks/useOfflineQueue", () => ({
 }));
 vi.mock("@/lib/actions/feature-descriptions", () => ({ saveFeatureDescription: vi.fn() }));
 vi.mock("@/lib/actions/subclass-option-rechoice", () => ({ loadSubclassOptionRechoice: vi.fn(), saveSubclassOptionRechoice: vi.fn() }));
+vi.mock("@/lib/actions/metamagic-choice", () => ({ loadMetamagicChoice: vi.fn(), saveMetamagicChoice: vi.fn() }));
+vi.mock("@/lib/actions/uses-max-bonus", () => ({ saveUsesMaxBonus: vi.fn() }));
+vi.mock("@/lib/actions/pers-feature-order", () => ({ savePersFeatureOrder: vi.fn() }));
 vi.mock("@/lib/actions/bastion-actions", () => ({ loadBastion: vi.fn() }));
 vi.mock("@/lib/components/characterSheet/FeatsSheetManagerModal", () => ({ FeatsSheetManagerModal: () => null }));
 vi.mock("@/lib/components/levelUp/MagicItemInfoModal", () => ({ MagicItemInfoModal: () => null }));

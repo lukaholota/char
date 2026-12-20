@@ -49,6 +49,12 @@ describe("істоти на мапі кімнати", () => {
     expect(buildMapCreatureViews(rows, findEntry, true)[0].controllerHeroId).toBe(42);
   });
 
+  it("істота в чорному полі довкола мапи — запас майстра: гравці її не бачать, навіть свою", () => {
+    const rows = [row({ id: 1, tokenX: 1.2, tokenY: 0.5, controllerMemberId: 42 }), row({ id: 2, tokenX: 1, tokenY: 0.5 })];
+    expect(buildMapCreatureViews(rows, findEntry, false, [42]).map((view) => view.id)).toEqual([2]);
+    expect(buildMapCreatureViews(rows, findEntry, true).map((view) => view.id)).toEqual([1, 2]);
+  });
+
   it("власне зображення замінює картинку бестіарію для всіх, а ключ бачить лише майстер", () => {
     const rows = [row({ creatureKey: "wolf", customImageKey: "token-images/1/dragon", tokenX: 0.5, tokenY: 0.5 })];
     const [gmView] = buildMapCreatureViews(rows, findEntry, true);

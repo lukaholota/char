@@ -7,7 +7,7 @@ import type { SelectedToken, TokenPanelTab } from "./TokenTransformControls";
 import type { MapTool } from "./use-map-tools";
 
 export type MapHint = { keys: string; action: string };
-export type MapHintState = { isGm: boolean; isArchived: boolean; tool: MapTool | null; isGroup: boolean; token: SelectedToken | null; tab: TokenPanelTab; isSide: boolean };
+export type MapHintState = { isGm: boolean; isArchived: boolean; tool: MapTool | null; isGroup: boolean; grouping: { isOneGroup: boolean } | null; token: SelectedToken | null; tab: TokenPanelTab; isSide: boolean };
 type MapHintsProps = MapHintState & { isFullscreen?: boolean };
 
 const UNDO_TOOLS: MapTool[] = ["terrain", "walls", "light", "objects", "draw", "text", "fog"];
@@ -33,7 +33,7 @@ export function MapHints({ isFullscreen, ...state }: MapHintsProps) {
 export function listMapHints(state: MapHintState, isMac: boolean): MapHint[] {
   const undo = { keys: isMac ? "⌘Z" : "Ctrl+Z", action: "скасувати" };
   const copy = { keys: isMac ? "⌘C ⌘V" : "Ctrl+C Ctrl+V", action: "копія" };
-  if (state.isGroup) return listGroupHints(state.tool === "objects");
+  if (state.isGroup) return listGroupHints(state.tool === "objects", state.grouping);
   const scatter = { keys: isMac ? "⇧⌘V" : "Ctrl+Shift+V", action: "копія з розкидом" };
   const picks = [{ keys: "Shift + клік", action: "додати до вибору" }, { keys: isMac ? "⌘ + клік" : "Ctrl + клік", action: "прибрати з вибору" }];
   if (state.tool) return listToolHints(state.tool, undo, copy, scatter, picks);
@@ -43,8 +43,9 @@ export function listMapHints(state: MapHintState, isMac: boolean): MapHint[] {
   return [{ keys: "Клік по своєму герою", action: "вибрати" }, { keys: "Тягни", action: "рухати мапу" }, { keys: "Колесо", action: "масштаб" }, { keys: "Утримати", action: "позначка для всіх" }];
 }
 
-function listGroupHints(areObjects: boolean): MapHint[] {
-  return [{ keys: "Тягни будь-кого", action: "рухаються всі" }, { keys: "Delete", action: areObjects ? "видалити" : "прибрати з мапи" }, { keys: "Esc", action: "зняти вибір" }];
+function listGroupHints(areObjects: boolean, grouping: { isOneGroup: boolean } | null): MapHint[] {
+  const group = grouping ? [{ keys: "G", action: grouping.isOneGroup ? "розгрупувати" : "згрупувати" }] : [];
+  return [{ keys: "Тягни будь-кого", action: "рухаються всі" }, ...group, { keys: "Delete", action: areObjects ? "видалити" : "прибрати з мапи" }, { keys: "Esc", action: "зняти вибір" }];
 }
 
 function listToolHints(tool: MapTool, undo: MapHint, copy: MapHint, scatter: MapHint, picks: MapHint[]): MapHint[] {

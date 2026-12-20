@@ -12,7 +12,7 @@ const { findCurrentId, takeTempId, link } = createIdChain();
 /// Частинами: 300 довгих ліній одним запитом перевищують ліміт тіла server action (1 МБ).
 const CHUNK = 50;
 
-export const toStroke = ({ shape, isFilled, fillOpacity, color, width, points, label, rotation, sortOrder }: DrawingStroke): DrawingStroke => ({ shape, isFilled, fillOpacity, color, width, points, label, rotation, sortOrder });
+export const toStroke = ({ shape, isFilled, fillOpacity, color, width, points, label, rotation, sortOrder, isHidden, widthScale }: DrawingStroke): DrawingStroke => ({ shape, isFilled, fillOpacity, color, width, points, label, rotation, sortOrder, isHidden, widthScale });
 const splitInChunks = <T,>(list: T[]) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, index) => list.slice(index * CHUNK, (index + 1) * CHUNK));
 /// Незмінений малюнок лишається тим самим обʼєктом, інакше шар перемальовував би всі лінії.
 const arrange = (drawings: SceneDrawingView[]) => drawings.map((drawing) => (findCurrentId(drawing.id) === drawing.id ? drawing : { ...drawing, id: findCurrentId(drawing.id) })).sort((left, right) => left.sortOrder - right.sortOrder);

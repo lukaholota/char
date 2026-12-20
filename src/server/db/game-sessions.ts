@@ -5,10 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { buildCombatView, type CombatHeroView, type CombatView } from "@/rules/game-combat";
 import type { GameRollVisibility } from "@/rules/game-roll";
-import type { TokenPosition } from "@/rules/game-map";
+import { isOnMap, type TokenPosition } from "@/rules/game-map";
+import { collectMapGroups } from "@/rules/map-group";
 import { DEFAULT_TOKEN_TRANSFORM, readTokenTransform, type TokenTransform } from "@/rules/token-transform";
 import { parseAreaPlacement, type SceneAreaView } from "@/rules/game-areas";
-import { buildDrawingView, type SceneDrawingView } from "@/rules/game-drawings";
+import { buildDrawingViews, type SceneDrawingView } from "@/rules/game-drawings";
 import { parseSceneFog, type SceneFog } from "@/rules/game-fog";
 import { parseSceneGrid, type SceneGrid } from "@/rules/game-grid";
 import { buildSceneObjectViews, type SceneObjectView } from "@/rules/game-objects";
@@ -34,7 +35,7 @@ export type { CampaignFeatureView, CampaignSkillView };
 
 export const GAME_SESSION_LIMITS = { members: 12, heroesPerMember: 6, activeOwnedSessions: 30, name: 80, parties: 6 } as const;
 const ONLINE_WINDOW_MS = 60_000;
-export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: true, shape: true, isFilled: true, fillOpacity: true, points: true, text: true, font: true, textEffect: true, rotation: true, sortOrder: true } as const;
+export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: true, shape: true, isFilled: true, fillOpacity: true, points: true, text: true, font: true, textEffect: true, rotation: true, sortOrder: true, isHidden: true, widthScale: true, groupKey: true } as const;
 export const GAME_SESSION_SIGNAL_CHANNEL = "game_session";
 
 export type GameSessionRole = "GM" | "PLAYER";
@@ -95,6 +96,8 @@ export type GameSessionView = {
   areas: SceneAreaView[];
   drawings: SceneDrawingView[];
   objects: SceneObjectView[];
+  /// Сталі групи сцени ключами вибору; бачить лише майстер.
+  mapGroups: string[][];
   /// Таємні двері гравцям приходять звичайною стіною.
   walls: SceneWallView[];
   lighting: SceneLighting;
@@ -249,7 +252,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
       persName: member.pers?.name ?? null,
       avatarUrl: buildAvatarUrl(member.pers?.portraitKey, member.user.image),
       isOnline: member.lastSeenAt !== null && now - member.lastSeenAt.getTime() < ONLINE_WINDOW_MS,
-      token: member.persId !== null && !isTokenHiddenFromViewer({ userId: viewerUserId, isGm }, member, member.conditions) ? findHeroTokenPosition(tokenByHeroId.get(member.id)) : null,
+      token: member.persId !== null && !isTokenHiddenFromViewer({ userId: viewerUserId, isGm }, member, member.conditions) ? findHeroTokenPosition(tokenByHeroId.get(member.id), isGm) : null,
       tokenTransform: member.persId !== null ? findHeroTokenTransform(tokenByHeroId.get(member.id)) : DEFAULT_TOKEN_TRANSFORM,
       isCutout: member.isCutout,
       conditions: normalizeTokenConditions(member),
@@ -273,8 +276,9 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity, scale: { distance: viewedTools.cellDistance, unit: viewedTools.distanceUnit } }) : null,
     fog: viewedTools ? parseSceneFog(viewedTools.fog) : null,
     areas: viewedTools ? viewedTools.areas.flatMap(buildAreaView) : [],
-    drawings: viewedTools ? viewedTools.drawings.flatMap(buildDrawingView) : [],
+    drawings: viewedTools ? buildDrawingViews(viewedTools.drawings, isGm) : [],
     objects: viewedTools ? buildSceneObjectViews(viewedTools.objects, isGm) : [],
+    mapGroups: isGm && viewedTools ? collectMapGroups({ objects: viewedTools.objects, drawings: viewedTools.drawings, creatures: session.mapCreatures.filter((creature) => creature.gameSceneId === viewedSceneId) }) : [],
     walls: viewedTools ? buildSceneWallViews(viewedTools.walls, isGm) : [],
     lighting: (viewedTools && parseSceneLighting(viewedTools.lighting)) || "off",
     lights: viewedTools ? buildSceneLightViews(viewedTools.lights, isGm) : [],
@@ -355,7 +359,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       mapCreatures: {
         where: { scene: sceneVisibleTo(sessionId, viewerUserId) },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true },
+        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true, groupKey: true },
       },
     },
   });
@@ -385,7 +389,7 @@ function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
       fog: true,
       areas: { orderBy: { id: "asc" }, select: { id: true, userId: true, shape: true, sizeFeet: true, originX: true, originY: true, angle: true, label: true } },
       drawings: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: DRAWING_ROW_SELECT },
-      objects: { select: { id: true, imageKey: true, name: true, x: true, y: true, widthCells: true, rotation: true, isHidden: true, sortOrder: true, floor: true, aspect: true, appearance: true } },
+      objects: { select: { id: true, imageKey: true, name: true, x: true, y: true, widthCells: true, heightScale: true, rotation: true, isHidden: true, sortOrder: true, floor: true, aspect: true, appearance: true, groupKey: true } },
       walls: { orderBy: { id: "asc" }, select: { id: true, kind: true, isOpen: true, doorLock: true, isCurtained: true, points: true } },
       lighting: true,
       lights: { orderBy: { id: "asc" }, select: { id: true, x: true, y: true, brightFeet: true, dimFeet: true, isOn: true, color: true, coneDegrees: true, directionDegrees: true, effect: true, flickerSpeed: true } },
@@ -441,8 +445,10 @@ function findHeroDarkvisionRange(pers: DarkvisionPers): number | null {
   return findItemDarkvisionRange(items, ownRange);
 }
 
-function findHeroTokenPosition(token: SceneHeroToken | undefined): TokenPosition | null {
-  return token ? { x: token.tokenX, y: token.tokenY } : null;
+/// Чорне поле довкола мапи — запасник майстра: гравці бачать героя там як непоставленого.
+function findHeroTokenPosition(token: SceneHeroToken | undefined, isGm: boolean): TokenPosition | null {
+  const at = token ? { x: token.tokenX, y: token.tokenY } : null;
+  return at && (isGm || isOnMap(at)) ? at : null;
 }
 
 function findHeroTokenTransform(token: SceneHeroToken | undefined): TokenTransform {

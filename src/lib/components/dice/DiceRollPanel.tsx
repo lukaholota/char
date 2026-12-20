@@ -61,7 +61,7 @@ export function DiceRollPanel({ context, activeActionKey, isReady, isRolling, ou
   };
   const rollAutoDamage = (action: DiceRollAction) => rollDamage(applyRollModifiers(action, { ...NO_ROLL_MODIFIERS, damageMultiplier: modifiers.value.damageMultiplier }));
   useAutoDamageAfterAttack({ context, activeAction, outcome, isRolling }, rollAutoDamage, preferences.isDamageAutoRolled);
-  useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, preferences.isTrayClosedAfterRoll, preferences.isDamageAutoRolled);
+  useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }, preferences.isTrayClosedAfterRoll);
   return (
     <div className="space-y-3 px-4">
       {context.actions.length > 1 ? (

@@ -246,7 +246,7 @@ export function SpellsFilterDialog({
               )}
             </Section>
 
-            <div className="glass-panel rounded-xl border border-white/10 p-3">
+            <div className="glass-panel rounded-xl border border-white/10 space-y-4 p-3">
               <SourceFilterSection
                 is2024={is2024}
                 available={availableSources}

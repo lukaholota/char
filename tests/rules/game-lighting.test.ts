@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapFrame } from "@/rules/game-grid";
-import { buildSceneLightViews, buildSceneSight, clipPolygonToCone, DEFAULT_LIGHT_LOOK, findPointSight, hasLight, isTokenSeen, LIGHT_PRESETS, parseDarkvisionLook, parseLightLook, parseLightSource, parseSceneLighting, parseTokenLight, type SightInput } from "@/rules/game-lighting";
+import { buildSceneLightViews, buildSceneSight, clipPolygonToCone, DEFAULT_LIGHT_LOOK, findObjectShadow, findPointSight, hasLight, isTokenSeen, LIGHT_PRESETS, parseDarkvisionLook, parseLightLook, parseLightSource, parseSceneLighting, parseTokenLight, type SightInput } from "@/rules/game-lighting";
 import { collectSightSegments } from "@/rules/game-walls";
 
 const at = (x: number, y: number) => ({ x, y });
@@ -124,5 +124,31 @@ describe("isTokenSeen", () => {
     expect(isTokenSeen(at(0.55, 0.32), 4, sight, frame)).toBe(true);
     expect(isTokenSeen(at(0.55, 0.32), 4, sight, null)).toBe(false);
     expect(isTokenSeen(at(0.2, 0.5), 1, sight, frame)).toBe(true);
+  });
+});
+
+describe("findObjectShadow", () => {
+  const torchAt = (x: number, y: number) => ({ at: at(x, y), brightFeet: 20, dimFeet: 20, look });
+  const shadowAt = (point: { x: number; y: number }, overrides: Partial<SightInput>) => findObjectShadow(point, buildSceneSight(input(overrides))!);
+
+  it("falls away from the light, longer and fainter in dim light", () => {
+    const near = shadowAt(at(0.4, 0.5), { lights: [torchAt(0.3, 0.5)] })!;
+    const far = shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5)] })!;
+    expect(near.x).toBeGreaterThan(0);
+    expect(near.y).toBeCloseTo(0);
+    expect(near.opacity).toBeGreaterThan(far.opacity);
+    expect(Math.hypot(far.x, far.y)).toBeGreaterThan(Math.hypot(near.x, near.y));
+    expect(far.blur).toBeGreaterThan(near.blur);
+    const below = shadowAt(at(0.3, 0.8), { lights: [torchAt(0.3, 0.5)] })!;
+    expect(below.x).toBeCloseTo(0);
+    expect(below.y).toBeGreaterThan(0);
+  });
+
+  it("follows the nearest light that reaches the object through walls", () => {
+    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5), torchAt(0.7, 0.5)] })!.x).toBeLessThan(0);
+    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5), torchAt(0.7, 0.5)], segments: collectSightSegments([[at(0.65, 0), at(0.65, 1)]], 1) })!.x).toBeGreaterThan(0);
+    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5)], segments: wallAtHalf })).toBeNull();
+    expect(shadowAt(at(0.75, 0.5), { lights: [torchAt(0.3, 0.5)] })).toBeNull();
+    expect(shadowAt(at(0.3, 0.5), { lights: [torchAt(0.3, 0.5)] })).toMatchObject({ x: 0, y: 0 });
   });
 });

@@ -114,6 +114,27 @@ describe("кидки по цілях з мапи", () => {
     unregister();
   });
 
+  it("Enter кидає, щойно цілі обрано, — і з фокусом на токені після кліку; кнопки панелі Enter не перехоплює", () => {
+    const unregister = enterRoom();
+    startMapTargeting(ray);
+    const { rerender } = render(<MapTargetingPanel view={view} targeting={useMapTargetingStore.getState().targeting!} />);
+    fireEvent.keyDown(document.body, { key: "Enter" });
+    expect(useMapTargetingStore.getState().targeting).not.toBeNull();
+
+    ["c3", "c4", "c3"].forEach((key) => pickMapTarget({ creatureId: Number(key.slice(1)) }));
+    rerender(<MapTargetingPanel view={view} targeting={useMapTargetingStore.getState().targeting!} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Скасувати" }), { key: "Enter" });
+    expect(useMapTargetingStore.getState().targeting).not.toBeNull();
+
+    const token = document.createElement("button");
+    document.body.append(token);
+    fireEvent.keyDown(token, { key: "Enter" });
+    expect(useMapTargetingStore.getState().targeting).toBeNull();
+    expect(useDiceUIStore.getState().rollContext).toMatchObject({ rollTarget: { creatureId: 3 } });
+    token.remove();
+    unregister();
+  });
+
   it("гравець статблоком не цілиться: кидки істот — лише майстра", () => {
     const unregister = enterRoom();
     useGameSessionLiveStore.setState({ view: { ...view, myRole: "PLAYER" } as GameSessionView });

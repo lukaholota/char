@@ -26,6 +26,10 @@ import { CatalogCardContent } from "@/components/optimization/CatalogCardContent
 import { ClassTableView } from "@/components/classes/ClassTableView";
 import { Button } from "@/components/ui/button";
 import { Layers3 } from "lucide-react";
+import { SettingSwitches } from "@/components/catalogs/SettingSwitches";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import { isHiddenBySwitch } from "@/lib/catalog-settings";
+import { describeSubclassCount } from "@/lib/logic/setting-counts";
 import { SubclassListDialogBody } from "@/lib/components/characterCreator/modals/SubclassListDialogBody";
 import { splitSubclassesForStep, type SubclassCard } from "@/lib/logic/legacy-subclass-visibility";
 import { getSubclassesByClassId } from "@/lib/actions/class-actions";
@@ -110,9 +114,10 @@ export const ClassInfoModal = ({
 
   const classTable = useMemo(() => buildClassTable(cls, subclassesForTable), [cls, subclassesForTable]);
 
+  const switches = useSourceSwitches();
   const subclassBlocks = useMemo(
-    () => splitSubclassesForStep(loadedSubclasses ?? [], true, (subclass: SubclassCard) => translateValue(subclass.name) || subclass.name),
-    [loadedSubclasses],
+    () => splitSubclassesForStep((loadedSubclasses ?? []).filter((subclass: SubclassCard) => !isHiddenBySwitch(subclass.name, switches)), true, (subclass: SubclassCard) => translateValue(subclass.name) || subclass.name),
+    [loadedSubclasses, switches],
   );
 
   const showSubclassCount = !asyncFetchSubclasses || loadedSubclasses !== null;
@@ -265,6 +270,7 @@ export const ClassInfoModal = ({
         contentClassName="w-[95vw] max-w-[95vw] sm:max-w-2xl overflow-x-hidden"
       >
         <SubclassListDialogBody current={subclassBlocks.current} legacy={subclassBlocks.legacy} isLoading={isLoadingSubclasses} parentClass={cls} />
+        <SettingSwitches className="mt-3" codes={(loadedSubclasses ?? []).map((subclass: SubclassCard) => subclass.name)} describeCount={describeSubclassCount} />
       </ControlledInfoDialog>
     </>
   );

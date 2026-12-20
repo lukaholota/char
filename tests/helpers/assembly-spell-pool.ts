@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { buildSpellSlug } from "@/lib/spell-link";
-import { buildAssemblyCatalog } from "@/lib/optimization/assembly-catalog";
-import type { SpellPoolEntry, WalkEnvironment } from "@/lib/optimization/progression-walk-types";
-import type { CreatorContent } from "@/server/db/creator-content-query";
+import type { SpellPoolEntry } from "@/lib/optimization/progression-walk-types";
 import { findSchoolKey } from "@/server/db/spell-choice-options";
 
 const YES_FLAG = "так";
@@ -18,9 +16,4 @@ export async function loadDatabaseSpellPool(): Promise<SpellPoolEntry[]> {
       spellLists: row.spellClasses.map((entry) => entry.className), isRitual: row.hasRitual === YES_FLAG, key: buildSpellSlug(row.engName),
     }))
     .sort((left, right) => left.level - right.level || left.engName.localeCompare(right.engName));
-}
-
-export async function applyDatabaseSpellPool(env: WalkEnvironment, content: CreatorContent): Promise<WalkEnvironment> {
-  const spellPool = await loadDatabaseSpellPool();
-  return { ...env, spellPool, catalog: buildAssemblyCatalog(content, spellPool) };
 }

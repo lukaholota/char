@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findMapShareInRect, findPastePosition, findShiftToPoint, findTokenPositionInRect, parseTokenPosition, shiftTokenPosition } from "@/rules/game-map";
+import { OFF_MAP_REACH, clampTokenPosition, findMapShareInRect, findPastePosition, findShiftToPoint, findTokenPositionInRect, isOnMap, parseTokenPosition, shiftTokenPosition } from "@/rules/game-map";
 
 describe("позиція токена на мапі кімнати", () => {
   it("приймає лише скінченні числа й тримає токен у межах мапи", () => {
@@ -34,6 +34,27 @@ describe("позиція токена на мапі кімнати", () => {
     expect(shiftTokenPosition({ x: 0.99, y: 0.01 }, { x: 0.02, y: -0.02 })).toEqual({ x: 1, y: 0 });
   });
 
+  it("майстрові пускає точку в чорне поле на пів мапи довкола, але не далі", () => {
+    const rect = { left: 100, top: 50, width: 400, height: 200 };
+    expect(parseTokenPosition({ x: -0.2, y: 1.7 }, OFF_MAP_REACH)).toEqual({ x: -0.2, y: 1.5 });
+    expect(findTokenPositionInRect({ clientX: 501, clientY: 100 }, rect, false, OFF_MAP_REACH)).toEqual({ x: 1.0025, y: 0.25 });
+    expect(findTokenPositionInRect({ clientX: 700, clientY: 100 }, rect, false, OFF_MAP_REACH)).toEqual({ x: 1.5, y: 0.25 });
+    expect(findTokenPositionInRect({ clientX: 701, clientY: 100 }, rect, false, OFF_MAP_REACH)).toBeNull();
+    expect(shiftTokenPosition({ x: 0.99, y: 0.01 }, { x: 0.02, y: -0.02 }, OFF_MAP_REACH)).toEqual({ x: 1.01, y: -0.01 });
+  });
+
+  it("відрізняє точку на мапі, включно з краєм, від точки в чорному полі", () => {
+    expect(isOnMap({ x: 1, y: 0 })).toBe(true);
+    expect(isOnMap({ x: 1.01, y: 0.5 })).toBe(false);
+    expect(isOnMap({ x: 0.5, y: -0.01 })).toBe(false);
+  });
+
+  it("повертає токен гравця з чорного поля на край мапи, а майстрові лишає його там", () => {
+    expect(clampTokenPosition({ x: 1.3, y: -0.2 })).toEqual({ x: 1, y: 0 });
+    expect(clampTokenPosition({ x: 1.3, y: -0.2 }, OFF_MAP_REACH)).toEqual({ x: 1.3, y: -0.2 });
+    expect(clampTokenPosition({ x: 0.4, y: 0.6 })).toEqual({ x: 0.4, y: 0.6 });
+  });
+
   it("для інструментів дає частки й поза мапою, щоб рамку можна було тягнути за край", () => {
     const rect = { left: 100, top: 50, width: 400, height: 200 };
     expect(findMapShareInRect({ clientX: 600, clientY: 0 }, rect)).toEqual({ x: 1.25, y: -0.25 });
@@ -59,5 +80,6 @@ describe("findPastePosition", () => {
     expect(findPastePosition({ x: 0.5, y: 0.2 }, 1)).toEqual({ x: 0.53, y: 0.23 });
     expect(findPastePosition({ x: 0.5, y: 0.2 }, 3)).toEqual({ x: 0.59, y: 0.29 });
     expect(findPastePosition({ x: 0.99, y: 1 }, 2)).toEqual({ x: 0.93, y: 0.94 });
+    expect(findPastePosition({ x: 0.99, y: 1 }, 2, OFF_MAP_REACH)).toEqual({ x: 1.05, y: 1.06 });
   });
 });

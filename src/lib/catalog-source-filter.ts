@@ -1,3 +1,4 @@
+import { ALL_SOURCES_SHOWN, isHiddenBySwitch, DEFAULT_SOURCE_SWITCHES, type SourceSwitches } from "@/lib/catalog-settings";
 import { getParamSet, setParamSet } from "@/lib/catalog-url-helpers";
 import { findSourceLabel } from "@/lib/refs/source-label";
 
@@ -11,6 +12,8 @@ export type SourceSelection = {
   sources: Set<string>;
   homebrew: boolean;
   homebrewSources?: Set<string>;
+  /// Увімкнені сетинги — вибір користувача на всі каталоги, а не частина адреси сторінки.
+  switches?: SourceSwitches;
 };
 
 export type CatalogSources = {
@@ -51,6 +54,20 @@ export function collectHomebrewSourceNames(names: readonly (string | null | unde
   return Array.from(unique).sort((a, b) => a.localeCompare(b, "uk"));
 }
 
+/// Книги вимкненого сетингу не пропонуються серед джерел, поки їх не вибрано посиланням.
+export function listVisibleSources(available: CatalogSources, selection: SourceSelection): string[] {
+  return available.official.filter((source) => isSettingOpen(source, selection));
+}
+
+/// Для пошуку того, що приховав лише вимкнений сетинг.
+export function includeAllSources(selection: SourceSelection): SourceSelection {
+  return { ...selection, switches: ALL_SOURCES_SHOWN };
+}
+
+function isSettingOpen(source: string, selection: SourceSelection): boolean {
+  return selection.sources.has(source) || !isHiddenBySwitch(source, selection.switches ?? DEFAULT_SOURCE_SWITCHES);
+}
+
 /// Вибрана кампанія хоумбрю показує свої записи незалежно від вибраних книжок.
 export function matchesSourceSelection(
   source: string | null | undefined,
@@ -62,8 +79,8 @@ export function matchesSourceSelection(
     if (!selection.homebrew) return false;
     if (selection.homebrewSources?.size) return selection.homebrewSources.has((homebrewSource ?? "").trim());
   }
-  if (selection.sources.size > 0 && !selection.sources.has(value)) return false;
-  return true;
+  if (selection.sources.size > 0) return selection.sources.has(value);
+  return isSettingOpen(value, selection);
 }
 
 export function parseSourceSelection(params: URLSearchParams): SourceSelection {

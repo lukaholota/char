@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { findPoolProviderForPers } from "@/server/db/resource-pool-provider";
+import { findPoolProviderForPers, USES_MAX_BONUS_PERS_FIELDS } from "@/server/db/resource-pool-provider";
 import { calculateMaxUsesForFeature } from "@/lib/logic/feature-resources";
 import { stepFeatureUses, type FeatureUseDirection } from "@/lib/offline/operations";
 
@@ -97,6 +97,7 @@ async function findFeatureUseCounter({ persId, featureId }: { persId: number; fe
   const feature = await prisma.feature.findUnique({
     where: { featureId },
     select: {
+      featureId: true,
       usesCount: true,
       usesCountDependsOnProficiencyBonus: true,
       usesCountSpecial: true,
@@ -110,7 +111,7 @@ async function findFeatureUseCounter({ persId, featureId }: { persId: number; fe
 
   const pers = await prisma.pers.findUnique({
     where: { persId },
-    include: { multiclasses: true, class: true },
+    include: { multiclasses: true, class: true, feats: USES_MAX_BONUS_PERS_FIELDS.feats },
   });
   if (!pers) return { error: "Немає доступу до персонажа" };
 

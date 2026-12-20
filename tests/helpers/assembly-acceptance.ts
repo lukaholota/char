@@ -9,7 +9,7 @@ import { findCreatorContent } from "@/server/db/creator-content-query";
 import { buildAssemblyCatalog } from "@/lib/optimization/assembly-catalog";
 import { buildAssemblyPlan } from "@/lib/optimization/assembly-plan";
 import { findExecutableLevels } from "@/lib/optimization/build-executable-levels";
-import { walkProgression, buildWalkEnvironment, listOpenSelectionsUpTo } from "@/lib/optimization/progression-walk";
+import { walkProgression, listOpenSelectionsUpTo } from "@/lib/optimization/progression-walk";
 import { buildReadyPresetDraft, readyPresetSchema, type ReadyPreset } from "@/lib/optimization/ready-preset";
 import { buildRecipeSchema } from "@/lib/optimization/schema";
 import type { BuildRecipe } from "@/lib/optimization/types";
@@ -17,7 +17,7 @@ import { buildSpellSlug } from "@/lib/spell-link";
 import { normalizeSpellSlotArray } from "@/rules/spellcasting";
 import { disconnectDatabase, resetUserData } from "../user-data";
 import { correctStaleWizardEquipmentSeed } from "./stale-wizard-seed";
-import { applyDatabaseSpellPool } from "./assembly-spell-pool";
+import { loadDatabaseSpellPool } from "./assembly-spell-pool";
 import { buildAssemblyExpectation, type AssemblyExpectation } from "./assembly-expectation";
 
 export const ASSEMBLY_SHARD_COUNT = 12;
@@ -28,12 +28,17 @@ const SENSITIVITY_SLUG = "hexadin-ancients-2014";
 
 export type AssemblyCase = { slug: string; targetLevel: number };
 
+type StoredBuild = { recipe: BuildRecipe; preset: ReadyPreset };
+const storedBuilds = new Map<string, StoredBuild>();
+let executableRecipeSlugs: string[] | undefined;
+
 export function listExecutableRecipeSlugs(): string[] {
-  return readdirSync(READY_BUILDS_DIRECTORY)
+  executableRecipeSlugs ??= readdirSync(READY_BUILDS_DIRECTORY)
     .filter((name) => name.endsWith(".json"))
     .map((name) => name.slice(0, -5))
     .filter((slug) => findExecutableLevels(readStoredBuild(slug).recipe).length > 1)
     .sort();
+  return [...executableRecipeSlugs];
 }
 
 export function listShardSlugs(slugs: readonly string[], shardIndex: number, shardCount: number): string[] {
@@ -50,10 +55,14 @@ export function listAssemblyCases(slugs: readonly string[]): AssemblyCase[] {
   return slugs.flatMap((slug) => pickTargetLevels(readStoredBuild(slug).recipe).map((targetLevel) => ({ slug, targetLevel })));
 }
 
-function readStoredBuild(slug: string): { recipe: BuildRecipe; preset: ReadyPreset } {
+function readStoredBuild(slug: string): StoredBuild {
+  const existing = storedBuilds.get(slug);
+  if (existing) return existing;
   const preset = readyPresetSchema.parse(JSON.parse(readFileSync(`${READY_BUILDS_DIRECTORY}/${slug}.json`, "utf8")));
   const recipe = buildRecipeSchema.parse(JSON.parse(readFileSync(`data/rpgbot/builds/${preset.buildId}.json`, "utf8")));
-  return { recipe, preset };
+  const build = { recipe, preset };
+  storedBuilds.set(slug, build);
+  return build;
 }
 
 export function registerAssemblyShardCoverageCheck(): void {
@@ -94,9 +103,10 @@ export function registerAssemblyShard(shardIndex: number, shardCount: number = A
   registerOwner(`shard-${shardIndex}`);
   describe(`2014 executable recipes in the database, shard ${shardIndex + 1}/${shardCount}`, () => {
     it("takes only its own remainder class of recipes and stays under the size limit", () => {
-      const slugs = listShardSlugs(listExecutableRecipeSlugs(), shardIndex, shardCount);
+      const executableSlugs = listExecutableRecipeSlugs();
+      const slugs = listShardSlugs(executableSlugs, shardIndex, shardCount);
       expect(slugs.length).toBeLessThanOrEqual(MAX_RECIPES_PER_SHARD);
-      expect(slugs.every((slug) => listExecutableRecipeSlugs().indexOf(slug) % shardCount === shardIndex)).toBe(true);
+      expect(slugs.every((slug) => executableSlugs.indexOf(slug) % shardCount === shardIndex)).toBe(true);
     });
 
     it.each(cases.map((entry) => [entry.slug, entry.targetLevel] as const))("assembles %s to level %i exactly as the recipe describes", async (slug, targetLevel) => {
@@ -109,17 +119,35 @@ export function registerAssemblyShard(shardIndex: number, shardCount: number = A
 
 type AssemblyRun = { persId: number; expectation: AssemblyExpectation; request: Record<string, unknown> };
 
+async function loadAssemblyFixtures() {
+  const [fullContent, spellPool, spells] = await Promise.all([
+    findCreatorContent(prisma, "RULES_2014"),
+    loadDatabaseSpellPool(),
+    prisma.spell.findMany({ where: { ruleset: "RULES_2014" }, select: { spellId: true, engName: true } }),
+  ]);
+  return {
+    fullContent,
+    creationContent: buildCharacterCreationOptions(fullContent),
+    spellPool,
+    walkCatalog: buildAssemblyCatalog(fullContent, spellPool),
+    planCatalog: buildAssemblyCatalog(fullContent, spells),
+  };
+}
+
+let assemblyFixtures: ReturnType<typeof loadAssemblyFixtures> | undefined;
+
 async function assembleCharacter(slug: string, targetLevel: number): Promise<AssemblyRun> {
   const { recipe, preset } = readStoredBuild(slug);
-  const fullContent = await findCreatorContent(prisma, "RULES_2014");
-  const creationContent = buildCharacterCreationOptions(fullContent);
+  const { fullContent, creationContent, spellPool, walkCatalog, planCatalog } = await (assemblyFixtures ??= loadAssemblyFixtures().catch((error) => {
+    assemblyFixtures = undefined;
+    throw error;
+  }));
   const draft = { ...buildReadyPresetDraft(recipe, preset, creationContent), name: `Складання ${slug}` };
-  const walk = walkProgression(await applyDatabaseSpellPool(buildWalkEnvironment({ recipe, preset, content: fullContent }), fullContent), draft);
+  const walk = walkProgression({ recipe, preset, content: fullContent, spellPool, catalog: walkCatalog }, draft);
   const openSelections = listOpenSelectionsUpTo(walk.openSelections, targetLevel);
   expect(walk.errors, `помилки прогресії ${slug}`).toEqual([]);
 
-  const spells = await prisma.spell.findMany({ where: { ruleset: "RULES_2014" }, select: { spellId: true, engName: true } });
-  const plan = buildAssemblyPlan({ recipe, targetLevel, catalog: buildAssemblyCatalog(fullContent, spells), openSelections });
+  const plan = buildAssemblyPlan({ recipe, targetLevel, catalog: planCatalog, openSelections });
   if (!plan.plan) throw new Error(`План ${slug} не збирається: ${JSON.stringify(plan.issues)}`);
 
   const request = { buildId: recipe.buildId, revisionId: recipe.revisionId, targetLevel, requestId: randomUUID(), start: draft, openSelections };

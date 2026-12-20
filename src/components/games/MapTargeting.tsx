@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Check, Crosshair, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAreaCastStore, type AreaCast } from "@/lib/components/game/area-cast";
@@ -77,6 +77,7 @@ function RollTargetingPanel({ view, targeting }: { view: GameSessionView; target
   const { roll, maxPicks, picks, isHeal } = targeting;
   const left = maxPicks - picks.length;
   const canRoll = picks.length > 0 && left === 0;
+  useRollOnEnter(canRoll, view);
   return (
     <ToolPanel title={`${isHeal ? "Кого лікуєте" : "Ціль"}: ${roll.title}`} onClose={cancelMapTargeting}>
       <p className="text-sm text-slate-300">{describeRollPicking(maxPicks, isHeal)}</p>
@@ -84,12 +85,27 @@ function RollTargetingPanel({ view, targeting }: { view: GameSessionView; target
       <p className="text-sm text-slate-400">{maxPicks > 1 ? `Обрано ${picks.length} з ${maxPicks}` : picks.length ? null : isHeal ? "Героя ще не обрано" : "Ціль ще не обрана"}</p>
       <PanelActions>
         <Button type="button" variant="outline" onClick={() => confirmMapTargets(view, [])} className="h-11 px-3">Без цілі</Button>
-        <Button type="button" disabled={!canRoll} onClick={() => confirmMapTargets(view)} className="h-11 flex-1">
+        <Button type="button" disabled={!canRoll} onClick={() => confirmMapTargets(view)} aria-keyshortcuts="Enter" className="h-11 flex-1">
           {canRoll || !picks.length ? "Кинути" : `Ще ${left}`}
         </Button>
       </PanelActions>
     </ToolPanel>
   );
+}
+
+/// Enter на клавіатурі — те саме, що «Кинути»; кнопки панелі й поля вводу лишають Enter собі.
+function useRollOnEnter(canRoll: boolean, view: GameSessionView) {
+  useEffect(() => {
+    if (!canRoll) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.defaultPrevented || event.repeat) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable], [role=dialog], [data-map-tool-panel] button")) return;
+      event.preventDefault();
+      confirmMapTargets(view);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canRoll, view]);
 }
 
 function describeRollPicking(maxPicks: number, isHeal: boolean): string {

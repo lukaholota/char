@@ -1,11 +1,12 @@
-import { collectSectionTargets, filterMentionedTargets, normalizeContentName, type HydrationTarget } from "./content-hydration";
+import { collectSectionTargets, createTextContains, filterMentionedTargets, normalizeContentName, type HydrationTarget } from "./content-hydration";
 import type { ContentBlock, ContentReference, TranslationRevision } from "./types";
 
 function collectCandidates(targets: readonly HydrationTarget[], sectionText: string) {
   const candidates = new Map<string, HydrationTarget[]>();
+  const contains = createTextContains(sectionText);
   for (const target of targets) for (const name of [target.name, target.engName]) {
     const key = normalizeContentName(name);
-    if (!key || !sectionText.includes(key)) continue;
+    if (!key || !contains(key)) continue;
     const previous = candidates.get(key) ?? [];
     const priority = target.priority ?? 0;
     const previousPriority = previous[0]?.priority ?? 0;

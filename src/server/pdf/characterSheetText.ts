@@ -7,6 +7,7 @@ import {
   calculateWeaponDamageDice,
 } from "@/lib/logic/bonus-calculator";
 import { formatModifier } from "@/lib/logic/utils";
+import { describeMagicItemName } from "@/rules/magic-item-quantity";
 import { appendMissingProficiencies, calculatePersProficiencies } from "@/lib/logic/pers-proficiencies";
 import { calculateCasterLevel, findPactSlots } from "@/lib/logic/spell-logic";
 import {
@@ -79,7 +80,7 @@ export function buildEquipmentText(pers: CharacterPdfData["pers"]): string {
     parts.push("Магічні предмети:");
     for (const pmi of magicItems) {
       if (!pmi.magicItem) continue;
-      const name = pmi.magicItem.name;
+      const name = describeMagicItemName(pmi.magicItem.name, pmi.quantity ?? 1);
       const attunementMark = pmi.isAttuned ? " (A)" : "";
       const equippedMark = pmi.isEquipped ? "[x]" : "[ ]";
       

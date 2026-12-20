@@ -13,6 +13,7 @@ import { buildChosenFeatSpells, findFeatSpellChoiceProblem } from "@/server/db/f
 import { buildFeatPersSpellRows, findMissingFeatSpells } from "@/server/db/feat-spell-grants";
 import { buildFeatLanguageLines, buildFeatProficiencyLines } from "@/server/db/feat-text-grants";
 import { grantSkillProficiencies } from "@/server/db/pers-skill-grants";
+import { growFeatureUsesToNewMaximums, loadPersForMaximums } from "@/server/db/levelup-resource-growth";
 
 export type FeatAcquisitionInput = {
   featId: number;
@@ -137,6 +138,7 @@ function buildFeatAcquisitionPlan(pers: AcquiringPers, feat: AcquiredFeat, input
 
 async function persistFeatAcquisition(tx: Prisma.TransactionClient, pers: AcquiringPers, plan: FeatAcquisitionPlan): Promise<void> {
   const { persId } = pers;
+  const persBefore = await loadPersForMaximums(tx, persId);
   const persFeat = await tx.persFeat.create({ data: { persId, featId: plan.featId }, select: { persFeatId: true } });
   if (plan.choiceOptionIds.length) {
     await tx.persFeatChoice.createMany({
@@ -158,6 +160,7 @@ async function persistFeatAcquisition(tx: Prisma.TransactionClient, pers: Acquir
 
   const record: FeatGrantRecord = { ...plan.record, spellIds: [...new Set(spells.map((spell) => spell.spellId))] };
   await tx.persFeat.update({ where: { persFeatId: persFeat.persFeatId }, data: { grants: record } });
+  await growFeatureUsesToNewMaximums(tx, persId, persBefore);
 }
 
 function buildGrantRecord(

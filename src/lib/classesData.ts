@@ -10,6 +10,7 @@ import type { Ruleset, Skills } from "@prisma/client";
 import classesJson from "@/lib/generated/classes.json";
 import { getClassImagePath, getSubclassImagePath } from "@/lib/assets/image-manifest";
 import { toEntitySlug } from "@/lib/slug-utils";
+import { findClassSource, findSubclassSource } from "@/lib/refs/subclass-source";
 
 export type ClassFeature = {
   level: number;
@@ -57,17 +58,6 @@ export type ClassData = {
 type RawSubclass = Omit<SubclassData, "slug" | "imageSrc">;
 type RawClass = Omit<ClassData, "slug" | "imageSrc" | "subclasses" | "source"> & { subclasses: RawSubclass[] };
 
-/// Таблиця `class` не має стовпця з джерелом: усі класи — з Книги Гравця своєї редакції, крім
-/// Винахідника (Казан Таші 2014; Горнило Винахідника 2024), Кривавого мисливця (Метт Мерсер, 2020)
-/// і Аптекаря (Посібник Себастьяна Кроу з Драккенгайму).
-function findClassSource(key: string, ruleset: Ruleset): string {
-  if (key.startsWith("BLOOD_HUNTER")) return "BLOOD_HUNTER";
-  if (key.startsWith("APOTHECARY")) return "SCGTD";
-  const isArtificer = key.startsWith("ARTIFICER");
-  if (ruleset === "RULES_2024") return isArtificer ? "EFA" : "PHB_2024";
-  return isArtificer ? "TCOE" : "PHB";
-}
-
 const ALL_CLASSES: ClassData[] = (classesJson as RawClass[]).map((characterClass) => ({
   ...characterClass,
   slug: toEntitySlug(characterClass.engName),
@@ -75,6 +65,7 @@ const ALL_CLASSES: ClassData[] = (classesJson as RawClass[]).map((characterClass
   source: findClassSource(characterClass.key, characterClass.ruleset),
   subclasses: characterClass.subclasses.map((subclass) => ({
     ...subclass,
+    source: subclass.source ?? findSubclassSource(characterClass.key, subclass.key, characterClass.ruleset),
     slug: toEntitySlug(subclass.engName),
     imageSrc: getSubclassImagePath(subclass.key),
   })),

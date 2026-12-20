@@ -6,6 +6,8 @@ import { Shield } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CatalogIllustrationCard } from "@/components/catalogs/CatalogIllustrationCard";
+import { HiddenBySettingNotice } from "@/components/catalogs/HiddenBySettingNotice";
+import { isHiddenBySwitch, DEFAULT_SOURCE_SWITCHES, type SourceSwitches } from "@/lib/catalog-settings";
 import { ContentListPage } from "@/components/catalogs/ContentListPage";
 import { ClassDetailCard } from "@/components/classes/ClassDetailCard";
 import { ClassesFilterDialog } from "@/components/classes/ClassesFilterDialog";
@@ -38,13 +40,12 @@ import {
   clearSourceParams,
   collectCatalogSources,
   countSourceFilters,
-  matchesSourceSelection,
   parseSourceSelection,
   toggleHomebrewParam,
   toggleSourceParam,
   type SourceSelection,
 } from "@/lib/catalog-source-filter";
-import { collectHitDice, collectSpellcastingKinds, findSpellcastingKey } from "@/lib/class-filter-facets";
+import { collectHitDice, collectSpellcastingKinds, findSpellcastingKey, narrowClassToSources } from "@/lib/class-filter-facets";
 
 import {
   ILLUSTRATION_DETAIL_CLASSNAME,
@@ -79,6 +80,17 @@ function findSearchHaystack(characterClass: ClassData): string {
   return `${characterClass.name} ${characterClass.engName} ${features} ${subclasses}`.toLowerCase();
 }
 
+const CLASS_MATCH_FORMS = { one: "збіг", few: "збіги", many: "збігів" };
+
+function findHiddenNames(classes: readonly ClassData[], rawQuery: string, switches: SourceSwitches): string[] {
+  const query = rawQuery.trim().toLowerCase();
+  if (!query) return [];
+  return classes
+    .flatMap((characterClass) => [characterClass, ...characterClass.subclasses])
+    .filter(({ name, engName }) => `${name} ${engName}`.toLowerCase().includes(query))
+    .flatMap(({ key, source }) => [key, source ?? ""].filter((code) => isHiddenBySwitch(code, switches)).slice(0, 1));
+}
+
 export function ClassesClient({
   classes,
   ruleset = "RULES_2014",
@@ -102,14 +114,20 @@ export function ClassesClient({
     () => ({
       hitDice: collectHitDice(classes),
       spellcasting: collectSpellcastingKinds(classes),
-      sources: collectCatalogSources(classes),
+      sources: collectCatalogSources(classes.flatMap((characterClass) => [characterClass, ...characterClass.subclasses])),
     }),
     [classes],
   );
 
+  const switches = selection.source.switches ?? DEFAULT_SOURCE_SWITCHES;
+  const visibleClasses = useMemo(
+    () => classes.map((characterClass) => ({ ...characterClass, subclasses: characterClass.subclasses.filter((subclass) => !isHiddenBySwitch(subclass.source, switches)) })),
+    [classes, switches],
+  );
+
   const filtered = useMemo(() => {
     const query = selection.q.trim().toLowerCase();
-    return classes.filter((characterClass) => {
+    return visibleClasses.flatMap((visibleClass) => narrowClassToSources(visibleClass, selection.source) ?? []).filter((characterClass) => {
       if (query && !findSearchHaystack(characterClass).includes(query) && findClassMatches(characterClass, query).length === 0) {
         return false;
       }
@@ -117,16 +135,18 @@ export function ClassesClient({
       if (selection.spellcasting.size > 0 && !selection.spellcasting.has(findSpellcastingKey(characterClass))) {
         return false;
       }
-      if (!matchesSourceSelection(characterClass.source, selection.source)) return false;
       return true;
     });
-  }, [classes, selection]);
+  }, [visibleClasses, selection]);
+  const hiddenMatches = useMemo(() => findHiddenNames(classes, selection.q, switches), [classes, selection.q, switches]);
+  const findVisibleClass = (characterClass: ClassData) =>
+    [...filtered, ...visibleClasses].find(({ slug }) => slug === characterClass.slug) ?? characterClass;
 
   const reading = useMemo(
     () => (selection.reading ? findClassReading(classes, selection.reading) : null),
     [classes, selection.reading],
   );
-  const selectedClass = reading?.characterClass ?? filtered[0] ?? null;
+  const selectedClass = reading ? findVisibleClass(reading.characterClass) : filtered[0] ?? null;
   const openSubclass = reading?.subclass ?? null;
 
   const syncSelectionFromUrl = useCallback(
@@ -220,7 +240,7 @@ export function ClassesClient({
       listContainerClassName={ILLUSTRATION_LIST_CLASSNAME}
       detailContainerClassName={ILLUSTRATION_DETAIL_CLASSNAME}
       is2024={is2024}
-      totalCount={classes.length}
+      totalCount={classes.filter((characterClass) => !isHiddenBySwitch(characterClass.source, switches)).length}
       filteredCount={filtered.length}
       searchQuery={qInput}
       onSearchChange={setQInput}
@@ -229,6 +249,7 @@ export function ClassesClient({
       activeFiltersCount={activeFiltersCount}
       onOpenFilters={() => setFiltersOpen(true)}
       onClearFilters={clearFilters}
+      tabs={hiddenMatches.length > 0 ? <HiddenBySettingNotice codes={hiddenMatches} wordForms={CLASS_MATCH_FORMS} /> : null}
       data={filtered}
       emptyState={
         <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
@@ -294,8 +315,9 @@ export function ClassesClient({
       onCloseModal={() => navigation.closeModalWithBranch(closeModal, toClassSection("overview"))}
       isModalChromeHidden={Boolean(openSubclass)}
       modalTitle={openSubclass?.name ?? selectedModalClass?.name ?? "Клас"}
-      renderModalContent={(characterClass) =>
-        openSubclass && characterClass === selectedClass ? (
+      renderModalContent={(modalClass) => {
+        const characterClass = findVisibleClass(modalClass);
+        return openSubclass && characterClass === selectedClass ? (
           <SubclassReader
             characterClass={characterClass}
             subclass={openSubclass}
@@ -307,8 +329,8 @@ export function ClassesClient({
           />
         ) : (
           <ClassDetailCard characterClass={characterClass} table={tables[characterClass.key]} is2024={is2024} view={view} actions={actions} />
-        )
-      }
+        );
+      }}
       filterDialogOpen={filtersOpen}
       onFilterDialogClose={() => setFiltersOpen(false)}
       filterDialogContent={

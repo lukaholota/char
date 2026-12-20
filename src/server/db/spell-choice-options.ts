@@ -35,6 +35,7 @@ export async function loadSpellChoiceOptions(
       engName: true,
       level: true,
       school: true,
+      source: true,
       hasRitual: true,
       castingTime: true,
       hasConcentration: true,

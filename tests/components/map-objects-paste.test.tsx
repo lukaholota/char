@@ -13,7 +13,7 @@ const placement = { at: { x: 0.5, y: 0.5 }, widthCells: 2, rotation: 0, name: nu
 function renderPasting() {
   let answer: (value: unknown) => void = () => {};
   mocks.add.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-  const options = { view: { id: 7, viewedSceneId: 3, objects: [] }, shownFloor: null, editing: "all", gridColumns: null, findDropPosition: () => null, findViewCentre: () => ({ x: 0.5, y: 0.5 }), group: { isGrouped: () => false, moveWith: () => false, clear: () => {} } } as unknown as Parameters<typeof useMapObjects>[0];
+  const options = { view: { id: 7, viewedSceneId: 3, objects: [] }, shownFloor: null, editing: "all", gridColumns: null, findDropPosition: () => null, findViewCentre: () => ({ x: 0.5, y: 0.5 }), group: { isGrouped: () => false, moveWith: () => false, clear: () => {}, withGrab: (_key: string, binding: unknown) => binding } } as unknown as Parameters<typeof useMapObjects>[0];
   const hook = renderHook(() => useMapObjects(options));
   return { ...hook, answer: (id: number) => act(async () => answer({ ok: true, value: { id } })) };
 }

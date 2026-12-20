@@ -2,12 +2,17 @@
 
 import { useMemo, type ReactNode } from "react";
 import { Check, Info } from "lucide-react";
+import { SettingSwitches } from "@/components/catalogs/SettingSwitches";
 import { SpellRatingChipButton } from "@/components/spells/SpellRatingChipButton";
 import { SpellSummary } from "@/components/spells/SpellSummary";
+import { useSourceSwitches } from "@/hooks/useSourceSwitches";
+import { findCatalogSetting, isHiddenBySwitch, type SourceSwitches } from "@/lib/catalog-settings";
 import { captureRpgbotEvent, type SpellPickSection } from "@/lib/monitoring/rpgbot-analytics";
 import { findBestSpellRating, sortByBestRating, type SpellRatingMatch } from "@/lib/optimization/spell-rating-lookup";
 import { buildSpellLinkForSpell, openSpellLink } from "@/lib/spell-link";
 import { useSpellRatingContextStore } from "@/lib/stores/spellRatingContextStore";
+import { SPELL_FORMS } from "@/lib/components/wizard/pick-hint";
+import { countWithWordUk } from "@/lib/ukrainian-plural";
 import { cn } from "@/lib/utils";
 import type { SpellChoiceOption } from "@/rules/spell-choice-filter";
 import { findAccentVariant } from "@/styles/edition-accent";
@@ -29,8 +34,10 @@ export type SpellPickTracking = { section: SpellPickSection; class_key: string; 
 
 /** Р42 — список кандидатів на вибір заклинання: риса, крок заклинань конструктора й майстра. Картка — та сама, що в каталозі. */
 export function SpellChoiceGrid({ spells, selectedIds, limit, onChange, findGroupLabel, isSelectable, highestLevelFirst = false, findRatingMatches, pickTracking }: Props) {
+  const switches = useSourceSwitches();
+  const offered = useMemo(() => hideDisabledSettings(spells, switches, selectedIds), [spells, switches, selectedIds]);
   const groups = useMemo(() => {
-    const grouped = rankGroupsByRating(groupSpells(spells, findGroupLabel), findRatingMatches);
+    const grouped = rankGroupsByRating(groupSpells(offered, findGroupLabel), findRatingMatches);
     if (!highestLevelFirst) return grouped;
     return grouped.sort((a, b) => {
       const firstLevel = a[1][0].level;
@@ -40,7 +47,7 @@ export function SpellChoiceGrid({ spells, selectedIds, limit, onChange, findGrou
       if (secondLevel === 0) return 1;
       return secondLevel - firstLevel;
     });
-  }, [spells, findGroupLabel, highestLevelFirst, findRatingMatches]);
+  }, [offered, findGroupLabel, highestLevelFirst, findRatingMatches]);
   const isFull = selectedIds.length >= limit;
 
   const toggleSpell = (spellId: number) => {
@@ -62,6 +69,7 @@ export function SpellChoiceGrid({ spells, selectedIds, limit, onChange, findGrou
 
   return (
     <div className="space-y-4">
+      {!isSettingSpellList(spells) && <SettingSwitches codes={spells.map((spell) => spell.source)} describeCount={(count) => countWithWordUk(count, SPELL_FORMS)} />}
       {isFull && limit > 0 && <p className="text-sm text-slate-300" role="status">Усі заклинання обрано. Щоб змінити вибір, натисніть на позначене заклинання.</p>}
       {groups.map(([label, groupSpells]) => (
         <section key={label} aria-label={groups.length > 1 ? label : undefined}>
@@ -138,6 +146,7 @@ export function SpellChoiceCard({
             castingTime: spell.castingTime ?? null,
             isRitual: spell.isRitual ?? false,
             isConcentration: spell.isConcentration ?? false,
+            source: spell.source,
           }}
           is2024={is2024}
           isSelected={isSelected === true}
@@ -163,6 +172,17 @@ export function SpellChoiceCard({
       </button>
     </div>
   );
+}
+
+/// Обране раніше лишається на місці й тоді, коли його сетинг вимкнули.
+function hideDisabledSettings(spells: readonly SpellChoiceOption[], switches: SourceSwitches, selectedIds: readonly number[]): readonly SpellChoiceOption[] {
+  if (isSettingSpellList(spells)) return spells;
+  return spells.filter((spell) => !isHiddenBySwitch(spell.source, switches) || selectedIds.includes(spell.spellId));
+}
+
+/// Клас самого сетингу (Аптекар) бачить свій список повністю: сетинг уже обрано разом із класом.
+function isSettingSpellList(spells: readonly SpellChoiceOption[]): boolean {
+  return spells.length > 0 && spells.every((spell) => spell.spellLists?.some((list) => findCatalogSetting(list)));
 }
 
 function rankGroupsByRating(

@@ -705,6 +705,8 @@ model Pers {
   houseRules                  Json                     @default("{}") @map("house_rules")
   spellPointsSpent            Int                      @default(0) @map("spell_points_spent")
   originChoices               Json?                    @map("origin_choices")
+  usesMaxBonuses              Json?                    @map("uses_max_bonuses")
+  featureOrder                Json?                    @map("feature_order")
   gameCombatants              GameCombatant[]
   gameRollEvents              GameRollEvent[]
   gameSessionMembers          GameSessionMember[]
@@ -883,6 +885,7 @@ model PersInfusion {
   @@map("pers_infusion")
 }
 
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model PersMagicItem {
   persMagicItemId Int            @id @default(autoincrement()) @map("pers_magic_item_id")
   persId          Int            @map("pers_id")
@@ -892,6 +895,7 @@ model PersMagicItem {
   chargesMax      Int?           @map("charges_max")
   chargesCurrent  Int?           @map("charges_current")
   persWeaponId    Int?           @map("pers_weapon_id")
+  quantity        Int            @default(1)
   infusions       PersInfusion[]
   magicItem       MagicItem      @relation(fields: [magicItemId], references: [magicItemId])
   pers            Pers           @relation(fields: [persId], references: [persId], onDelete: Cascade)
@@ -998,6 +1002,7 @@ model PersWeapon {
   isTwoHanded           Boolean         @default(false) @map("is_two_handed")
   twoHandedDamage       String?         @map("two_handed_damage") @db.VarChar(60)
   ammoKind              String?         @map("ammo_kind") @db.VarChar(16)
+  isOffHand             Boolean         @default(false) @map("is_off_hand")
   infusions             PersInfusion[]
   magicItems            PersMagicItem[]
   crimsonRiteFeature    Feature?        @relation(fields: [crimsonRiteFeatureId], references: [featureId])
@@ -1678,6 +1683,7 @@ model GameMapCreature {
   controllerMemberId Int?               @map("controller_member_id")
   hpTemp             Int                @default(0) @map("hp_temp") @db.SmallInt
   resources          Json               @default("[]")
+  groupKey           String?            @map("group_key") @db.Uuid
   combatant          GameCombatant?
   controller         GameSessionMember? @relation(fields: [controllerMemberId], references: [id], onUpdate: NoAction)
   customImage        UserTokenImage?    @relation(fields: [customImageKey], references: [imageKey], onUpdate: NoAction)
@@ -1767,6 +1773,9 @@ model GameSceneDrawing {
   textEffect  String?   @map("text_effect") @db.VarChar(7)
   rotation    Int       @default(0) @db.SmallInt
   sortOrder   Int       @default(0) @map("sort_order")
+  isHidden    Boolean   @default(false) @map("is_hidden")
+  widthScale  Float     @default(1) @map("width_scale") @db.Real
+  groupKey    String?   @map("group_key") @db.Uuid
   scene       GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -1797,21 +1806,23 @@ model GameSceneLight {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model GameSceneObject {
-  id         Int       @id @default(autoincrement()) @map("game_scene_object_id")
-  sceneId    Int       @map("game_scene_id")
-  imageKey   String    @map("image_key") @db.VarChar(200)
-  name       String?   @db.VarChar(40)
-  x          Float     @db.Real
-  y          Float     @db.Real
-  widthCells Float     @default(1) @map("width_cells") @db.Real
-  rotation   Int       @default(0) @db.SmallInt
-  isHidden   Boolean   @default(false) @map("is_hidden")
-  sortOrder  Int       @default(0) @map("sort_order")
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  floor      Int?      @db.SmallInt
-  aspect     Float     @default(1) @db.Real
-  appearance Json?
-  scene      GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id          Int       @id @default(autoincrement()) @map("game_scene_object_id")
+  sceneId     Int       @map("game_scene_id")
+  imageKey    String    @map("image_key") @db.VarChar(200)
+  name        String?   @db.VarChar(40)
+  x           Float     @db.Real
+  y           Float     @db.Real
+  widthCells  Float     @default(1) @map("width_cells") @db.Real
+  rotation    Int       @default(0) @db.SmallInt
+  isHidden    Boolean   @default(false) @map("is_hidden")
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  floor       Int?      @db.SmallInt
+  aspect      Float     @default(1) @db.Real
+  appearance  Json?
+  heightScale Float     @default(1) @map("height_scale") @db.Real
+  groupKey    String?   @map("group_key") @db.Uuid
+  scene       GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([imageKey], map: "game_scene_object_image_idx")
   @@index([sceneId], map: "game_scene_object_scene_idx")

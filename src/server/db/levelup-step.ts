@@ -51,7 +51,7 @@ import {
 import { hasFeatSpellChoice } from "@/rules/feat-spell-choices";
 import { findClassSpellProblem, saveClassSpellSelection } from "@/server/db/class-spell-choices";
 import { applyLevelUp, mergeUniqueLines } from "@/rules/levelup";
-import { growFeatureUsesToNewMaximums } from "@/server/db/levelup-resource-growth";
+import { growFeatureUsesToNewMaximums, loadPersForMaximums } from "@/server/db/levelup-resource-growth";
 import { getRulesStrategy } from "@/rules/strategies";
 import type { SpellcastingCharacter } from "@/rules/types";
 import type { GrantedSpell } from "@/rules/spell-sources";
@@ -1129,6 +1129,7 @@ export async function executeLevelUpStep(executor: LevelUpExecutor, persId: numb
     const applied = await executor.runWrites(async (tx) => {
       if (!(await lockUnchangedLevel(tx, persId, pers.level))) return false;
       if (executor.takesSnapshot) await createCharacterSnapshot(persId);
+      const persBeforeLevelUp = await loadPersForMaximums(tx, persId);
 
       // multiclass row update/create
       if (levelUpPath === "MULTICLASS") {
@@ -1381,7 +1382,7 @@ export async function executeLevelUpStep(executor: LevelUpExecutor, persId: numb
 
       // Новий рівень міг підняти максимум використань — залишок доростає на ту саму дельту, що й
       // слоти заклинань. Після запису рівня й після створення нових рядків фіч. KR31.3.
-      await growFeatureUsesToNewMaximums(tx, persId, pers.level);
+      await growFeatureUsesToNewMaximums(tx, persId, persBeforeLevelUp);
 
       // Майстерність зброї 2024. Ємність береться вже з нових рівнів — саме тому пул рахується
       // всередині транзакції, після запису рівня. Вибір змінний будь-коли, тож приходить повний

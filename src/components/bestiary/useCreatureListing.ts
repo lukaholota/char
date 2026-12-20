@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buildCreatureIndexEntry, type CreatureIndexEntry } from "@/lib/bestiary-index";
+import { buildCreatureIndexEntry, matchesCreatureSelection, type CreatureIndexEntry } from "@/lib/bestiary-index";
 import { useCatalogHomebrew } from "@/hooks/useCommunityHomebrew";
 import { toHomebrewCatalogId, type HomebrewCatalogEntry, type HomebrewCreatureEntry } from "@/lib/logic/homebrew-view";
-import { collectHomebrewSourceNames } from "@/lib/catalog-source-filter";
+import { collectHomebrewSourceNames, includeAllSources, matchesSourceSelection, type SourceSelection } from "@/lib/catalog-source-filter";
 import { buildHomebrewEntryKey, type HomebrewSort } from "@/lib/logic/homebrew-catalog";
 import { Ruleset } from "@/lib/prisma-enums";
 import { fetchCreatureKeysMatchingText } from "@/lib/catalog-reads";
@@ -72,4 +72,26 @@ export function isCommunityCreature(creature: CreatureIndexEntry): boolean {
 
 function toHomebrewIndexEntry(entry: HomebrewCatalogEntry): CreatureIndexEntry[] {
   return entry.kind === "CREATURE" ? [{ ...buildCreatureIndexEntry(entry.creature), key: buildHomebrewEntryKey(entry.entryId) }] : [];
+}
+
+/// `hiddenMatches` — збіги, які ховає лише вимкнений сетинг: за пошуком або коли більше нічого показати.
+export function useCreatureMatches(
+  index: CreatureIndexEntry[],
+  selection: Parameters<typeof matchesCreatureSelection>[1],
+  sourceSelection: SourceSelection,
+  deepMatchKeys: Parameters<typeof matchesCreatureSelection>[2],
+  homebrewSourceByCreatureId: ReadonlyMap<number, string | null>,
+  matchesWildshape: (entry: CreatureIndexEntry) => boolean,
+) {
+  return useMemo(() => {
+    const anySetting = { ...selection, source: includeAllSources(sourceSelection) };
+    const filtered: CreatureIndexEntry[] = [];
+    const hidden: CreatureIndexEntry[] = [];
+    for (const entry of index) {
+      const homebrewSource = homebrewSourceByCreatureId.get(entry.creatureId);
+      if (!matchesCreatureSelection(entry, anySetting, deepMatchKeys, homebrewSource) || !matchesWildshape(entry)) continue;
+      (matchesSourceSelection(entry.source, sourceSelection, homebrewSource) ? filtered : hidden).push(entry);
+    }
+    return { filtered, hiddenMatches: selection.q.trim() || filtered.length === 0 ? hidden : [] };
+  }, [index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, matchesWildshape]);
 }

@@ -90,15 +90,14 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/// Лоток закривається сам лише на прохання гравця — за секунду після кидка; атака, за якою сама полетить шкода,
-/// чекає шкоди. Дотик до лотка лишає його відкритим.
-export function useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }: PanelRoll, isQuick: boolean, isDamageAuto: boolean) {
+/// Лоток закривається сам лише на прохання гравця — за секунду після кидка; атака, за якою йде шкода,
+/// чекає шкоди й закривається лише після промаху. Дотик до лотка лишає його відкритим.
+export function useCloseTrayAfterRoll({ context, activeAction, outcome, isRolling }: PanelRoll, isQuick: boolean) {
   useEffect(() => {
     if (!isQuick || isRolling || !outcome || context.next) return;
-    const isInRoom = useGameSessionStore.getState().active !== null;
-    if (isInRoom && isDamageAuto && findActionRollKind(context, activeAction) === "attack" && pickDamageAfterAttack(context, outcome)) return closeTrayAfterMiss();
+    if (findActionRollKind(context, activeAction) === "attack" && pickDamageAfterAttack(context, outcome)) return closeTrayAfterMiss();
     return closeTrayUnlessTouched();
-  }, [context, activeAction, outcome, isRolling, isQuick, isDamageAuto]);
+  }, [context, activeAction, outcome, isRolling, isQuick]);
 }
 
 function closeTrayAfterMiss(): () => void {

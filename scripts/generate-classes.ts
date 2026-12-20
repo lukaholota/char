@@ -27,6 +27,7 @@ import {
 import { failOnShrunkCatalog } from "./lib/fail-on-shrunk-catalog";
 import { normalizeSkillProficiencies } from "../src/rules/proficiency";
 import { findLegacySubclass2024, isLegacySubclass2024 } from "../src/rules/legacy-subclasses-2024";
+import { findSubclassSource as findListedSubclassSource } from "../src/lib/refs/subclass-source";
 import subclasses2024 from "../data/2024/normalized/subclasses.json";
 
 dotenv.config();
@@ -83,7 +84,7 @@ const SUBCLASS_UA: Record<string, string> = subclassTranslations;
 const SUBCLASS_ENG: Record<string, string> = subclassTranslationsEng;
 
 export function findSubclassSource(classKey: string, subclassKey: string, ruleset: Ruleset): string | null {
-  if (ruleset !== "RULES_2024") return null;
+  if (ruleset !== "RULES_2024") return findListedSubclassSource(classKey, subclassKey, ruleset);
   if (classKey === "BLOOD_HUNTER_2024") return "BLOOD_HUNTER";
   if (classKey === "APOTHECARY_2024") return "SCGTD";
   const legacy = findLegacySubclass2024(classKey, subclassKey);

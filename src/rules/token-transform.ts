@@ -46,6 +46,18 @@ export function findDraggedScale(start: number, centre: ScreenPoint, from: Scree
   return clampScale(roundToStep((start * findDistance(to)) / fromDistance), range);
 }
 
+export type StretchAxis = "width" | "height";
+export const STRETCH_RANGE = { min: 0.05, max: 20 } as const;
+const STRETCH_STEPS_PER_UNIT = 20;
+
+/// Ручка на боці рамки тягне лише вздовж своєї осі: рух уздовж краю розміру не змінює. axisEnd — середина ручки, тож вісь іде від центру крізь неї.
+export function findDraggedStretch(centre: ScreenPoint, axisEnd: ScreenPoint, from: ScreenPoint, to: ScreenPoint): number {
+  const project = (point: ScreenPoint) => (point.clientX - centre.clientX) * (axisEnd.clientX - centre.clientX) + (point.clientY - centre.clientY) * (axisEnd.clientY - centre.clientY);
+  const fromReach = project(from);
+  if (fromReach <= 0) return 1;
+  return Math.max(STRETCH_RANGE.min, Math.round((project(to) / fromReach) * STRETCH_STEPS_PER_UNIT) / STRETCH_STEPS_PER_UNIT);
+}
+
 function isTokenTransformValid({ rotation, scale }: TokenTransform): boolean {
   return rotation >= 0 && rotation <= 359 && scale >= TOKEN_SCALE_RANGE.min && scale <= TOKEN_SCALE_RANGE.max;
 }

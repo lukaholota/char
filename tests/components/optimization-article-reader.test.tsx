@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ArticleIndex } from "@/components/optimization/ArticleIndex";
 import { ArticleReader } from "@/components/optimization/ArticleReader";
 import { groupDraftSummaries, resolveArticleLink } from "@/lib/optimization/article-view";
-import { readDraftArticle } from "@/lib/optimization/draft-reader";
+import { createDraftArticleReader } from "@/lib/optimization/draft-reader";
+
+let readDraftArticle: Awaited<ReturnType<typeof createDraftArticleReader>>;
+
+beforeAll(async () => {
+  readDraftArticle = await createDraftArticleReader();
+});
 
 afterEach(cleanup);
 

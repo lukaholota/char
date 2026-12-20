@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { calculateMaxUsesForFeature } from "@/lib/logic/feature-resources";
-import { buildOwnedFeatureFilter, findPoolProviderForPers } from "@/server/db/resource-pool-provider";
+import { buildOwnedFeatureFilter, findPoolProviderForPers, USES_MAX_BONUS_PERS_FIELDS } from "@/server/db/resource-pool-provider";
 import {
   WILDSHAPE_POOL_KEY,
   findFormFeature,
@@ -87,7 +87,7 @@ async function findPoolMaximum(persId: number): Promise<{ max: number; isUnlimit
   const [pers, provider] = await Promise.all([
     prisma.pers.findUnique({
       where: { persId },
-      include: { multiclasses: { include: { class: true, subclass: true } }, class: true, subclass: true },
+      include: { multiclasses: { include: { class: true, subclass: true } }, class: true, subclass: true, feats: USES_MAX_BONUS_PERS_FIELDS.feats },
     }),
     findPoolProviderForPers({ persId, poolKey: WILDSHAPE_POOL_KEY }),
   ]);

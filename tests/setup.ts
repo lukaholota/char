@@ -16,3 +16,12 @@ function findDatabaseUrlForThisWorker(): string | undefined {
   if (runId === undefined) return process.env.DATABASE_URL;
   return buildCopyDatabaseUrl(inject("testDatabaseSourceUrl"), runId, Number(process.env.VITEST_POOL_ID));
 }
+
+// Radix міряє вузли через ResizeObserver, якого в jsdom немає.
+if (typeof window !== "undefined") {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}

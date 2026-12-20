@@ -1,11 +1,11 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRelations } from "@/lib/actions/pers";
 import { FeatureDisplayType } from "@/lib/prisma-enums";
 import { useSheetFeatureUses } from "../useSheetFeatureUses";
-import { ChevronRight, Search } from "lucide-react";
+import { ArrowUpDown, ChevronRight, Search } from "lucide-react";
 import { CustomFeaturesSection } from "@/lib/components/characterSheet/custom/CustomFeaturesSection";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FormattedDescription } from "@/components/ui/FormattedDescription";
@@ -24,12 +24,16 @@ import { findSheetFeatExistingState } from "@/lib/components/characterSheet/feat
 import { FeaturesHeaderCards } from "@/lib/components/characterSheet/slides/FeaturesHeaderCards";
 import { CategoryHint } from "@/lib/components/characterSheet/slides/CategoryHint";
 import { isUsedDuringAttack } from "@/rules/attack-riders";
+import { readFeatureOrder, sortByStoredOrder, storeCategoryOrder } from "@/rules/feature-order";
+import { savePersFeatureOrder } from "@/lib/actions/pers-feature-order";
+import { toast } from "sonner";
 import { ATTACK_CATEGORY_HINT, categoryVariant, type Category } from "@/lib/components/characterSheet/slides/features-slide-categories";
 import { useBastionEntry } from "@/lib/components/characterSheet/slides/useBastionEntry";
 import { ClassInfoModal } from "@/lib/components/characterCreator/modals/ClassInfoModal";
 import { SubclassInfoModal } from "@/lib/components/characterCreator/modals/SubclassInfoModal";
 import { isDivineSmite2014, isLayOnHands } from "@/rules/paladin-actions";
 import { DivineSmiteActions, LayOnHandsAction } from "@/lib/components/characterSheet/shared/PaladinFeatureActions";
+import { FeatureOrderList } from "./FeatureOrderList";
 
 import {
   ControlledInfoDialog,
@@ -113,6 +117,9 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
   const [featsManagerOpen, setFeatsManagerOpen] = useState(false);
   const [isFeatsManagerMounted, setIsFeatsManagerMounted] = useState(false);
   const [featureQuery, setFeatureQuery] = useState("");
+  const [isOrdering, setIsOrdering] = useState(false);
+  const featureOrder = useSavedFeatureOrder(pers.persId, pers.featureOrder);
+  const storedOrder = featureOrder.order;
 
   const bastionEntry = useBastionEntry({ persId: pers.persId, ruleset: pers.ruleset, isReadOnly: Boolean(isReadOnly), isSnapshot: pers.isSnapshot });
 
@@ -243,7 +250,7 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
         RACE_CHOICE: 9
       };
 
-      return [...items].sort((a, b) => {
+      const bySource = [...items].sort((a, b) => {
         // 1. Sort by Source
         const pA = sourcePriority[a.source] ?? 99;
         const pB = sourcePriority[b.source] ?? 99;
@@ -257,6 +264,7 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
         
         return 0;
       });
+      return sortByStoredOrder(bySource, storedOrder);
     };
 
     const list: Category[] = [];
@@ -274,9 +282,10 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
     );
 
     return list;
-  }, [groupedFeatures, resourceItems, allItems]);
+  }, [groupedFeatures, resourceItems, allItems, storedOrder]);
 
   const isSearching = featureQuery.trim().length > 0;
+  const isOrderingShown = isOrdering && !isSearching && !isReadOnly;
   const shownCategories = useMemo(() => {
     if (!isSearching) return categories.filter((category) => category.items.length > 0);
     return categories
@@ -574,7 +583,7 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
   return (
     <div className="flex min-h-0 flex-col">
       <div
-        className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 touch-pan-y"
+        className={`flex-1 min-h-0 p-3 sm:p-4 space-y-3 touch-pan-y ${isOrderingShown ? "overflow-visible" : "overflow-y-auto"}`}
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         <h2 className="font-rpg-display text-xl sm:text-2xl font-bold text-slate-50">Здібності</h2>
@@ -598,18 +607,42 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
       <CustomFeaturesSection pers={pers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} />
 
       {groupedFeatures ? (
-        <label className="relative block">
-          <span className="sr-only">Пошук по здібностях</span>
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input
-            type="search"
-            value={featureQuery}
-            onChange={(event) => setFeatureQuery(event.target.value)}
-            placeholder="Пошук по здібностях"
-            className="pl-9"
-          />
-        </label>
+        <div className="flex items-center gap-2">
+          <label className="relative block flex-1">
+            <span className="sr-only">Пошук по здібностях</span>
+            <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              type="search"
+              value={featureQuery}
+              onChange={(event) => setFeatureQuery(event.target.value)}
+              placeholder="Пошук по здібностях"
+              className="pl-9"
+            />
+          </label>
+          {!isReadOnly ? (
+            <Button
+              type="button"
+              variant="outline"
+              aria-pressed={isOrdering}
+              disabled={isSearching}
+              onClick={() => setIsOrdering((current) => !current)}
+              className="h-10 shrink-0 gap-1.5 px-3 aria-pressed:border-arcane-300/60 aria-pressed:text-arcane-100"
+            >
+              <ArrowUpDown aria-hidden className="h-4 w-4" />
+              {isOrdering ? "Готово" : "Порядок"}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
+
+      {isOrderingShown && <p className="text-xs text-slate-400">Перетягніть здібності за ручку в межах категорії.</p>}
+      {featureOrder.saveStatus === "saving" && <p role="status" className="text-xs text-slate-400">Зберігаємо порядок…</p>}
+      {featureOrder.saveStatus === "failed" && (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-amber-300">
+          <p role="status">Порядок не збережено.</p>
+          <Button type="button" variant="outline" size="sm" onClick={featureOrder.retry}>Повторити</Button>
+        </div>
+      )}
 
       {!groupedFeatures ? (
         <div className="text-sm text-slate-400">Завантаження фіч…</div>
@@ -639,9 +672,11 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
                   {category.hint ? <CategoryHint text={category.hint} /> : null}
                 </div>
 
-                <CollapsibleContent className="mt-3 sm:mt-4 pl-1">
+                <CollapsibleContent className={`mt-2 sm:mt-3 pl-1 ${isOrderingShown ? "overflow-visible" : ""}`}>
                   {total === 0 ? (
                     <div className="text-xs text-slate-400">Немає в цій категорії</div>
+                  ) : isOrderingShown ? (
+                    <FeatureOrderList items={category.items} title={category.title} onCommit={featureOrder.commit} />
                   ) : (
                     <div className="space-y-2">
                       {category.items.map((item) => {
@@ -655,8 +690,8 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
                         };
 
                         return (
-                          <FeatureCard 
-                              key={item.key} 
+                          <FeatureCard
+                              key={item.key}
                               feature={featureRef} 
                               onClick={() => {
                                   if (item.magicItem) setMagicItemToShow(item.magicItem);
@@ -730,3 +765,34 @@ function FeaturesSlideContent({ pers, groupedFeatures, isReadOnly, onPersUpdate,
 }
 
 export default FeaturesSlide;
+
+function useSavedFeatureOrder(persId: number, saved: unknown) {
+  const [order, setOrder] = useState(() => readFeatureOrder(saved));
+  const orderRef = useRef(order);
+  const saveQueue = useRef(Promise.resolve());
+  const saveVersion = useRef(0);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "failed">("idle");
+
+  const save = (next: string[]) => {
+    const version = ++saveVersion.current;
+    setSaveStatus("saving");
+    saveQueue.current = saveQueue.current.then(async () => {
+      const result = await savePersFeatureOrder({ persId, order: next }).catch(() => null);
+      if (version !== saveVersion.current) return;
+      if (result?.success) {
+        setSaveStatus("idle");
+      } else {
+        setSaveStatus("failed");
+        toast.error(result?.error ?? "Порядок не збережено — перевірте звʼязок");
+      }
+    });
+  };
+
+  const commit = (categoryKeys: string[]) => {
+    const next = storeCategoryOrder(orderRef.current, categoryKeys);
+    orderRef.current = next;
+    setOrder(next);
+    save(next);
+  };
+  return { order, commit, saveStatus, retry: () => save(orderRef.current) };
+}

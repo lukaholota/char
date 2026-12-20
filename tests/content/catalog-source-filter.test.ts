@@ -10,7 +10,7 @@ import {
   toggleHomebrewSourceParam,
   toggleSourceParam,
 } from "@/lib/catalog-source-filter";
-import { findSourceLabel } from "@/lib/refs/source-label";
+import { findSourceLabel, findSourceLabelWithAbbreviation } from "@/lib/refs/source-label";
 
 /// Фільтр за джерелом спільний для всіх каталогів; хоумбрю за замовчуванням приховане.
 
@@ -113,5 +113,18 @@ describe("findSourceLabel", () => {
     expect(findSourceLabel("TCoE")).toBe(findSourceLabel("TCOE"));
     expect(findSourceLabel("PHB_2024")).not.toBe("PHB_2024");
     expect(findSourceLabel("UNKNOWN_CODE")).toBe("UNKNOWN_CODE");
+  });
+
+  it.each([
+    ["PHB_2014", "Книга Гравця (2014) (PHB)"],
+    ["PHB_2024", "Книга Гравця (2024) (XPHB)"],
+    ["TCoE", "Казан Таші з усім (TCE)"],
+    ["Казан Таші з усім", "Казан Таші з усім (TCE)"],
+    ["VGM", "Довідник Воло з монстрів (VGM)"],
+    ["SATO", "Сиґіл і Зовнішні землі (SatO)"],
+    ["FRAiF", "Forgotten Realms: Adventures in Faerûn (FRAiF)"],
+    ["UNKNOWN_CODE", "UNKNOWN_CODE"],
+  ])("підпис джерела %s", (source, expected) => {
+    expect(findSourceLabelWithAbbreviation(source)).toBe(expected);
   });
 });

@@ -19,7 +19,7 @@ vi.mock("@/server/media/media-store", () => ({
 }));
 
 import { deleteHomebrewEntry, listCreatureSpellChoices, listHomebrewEntries, loadHomebrewEditValues, loadHomebrewEntry, saveHomebrewCreature, saveHomebrewItem, saveHomebrewSpell } from "@/lib/actions/homebrew-actions";
-import { addMagicItemToPers, toggleMagicItemForPers } from "@/lib/actions/magic-item-actions";
+import { addMagicItemToPers } from "@/lib/actions/magic-item-actions";
 import { deleteWeapon } from "@/lib/actions/equipment-actions";
 import { prisma } from "@/lib/prisma";
 import { BackgroundCategory, Classes, Races } from "@prisma/client";
@@ -138,13 +138,13 @@ describe("хоумбрю-предмети", () => {
     if (!both.success || !only2024.success) throw new Error("не збережено");
     const [bothId, only2024Id] = [1_000_000 + both.entryId, 1_000_000 + only2024.entryId];
 
-    expect(await toggleMagicItemForPers({ persId, magicItemId: bothId })).toEqual({ success: true, added: true });
-    expect(await toggleMagicItemForPers({ persId, magicItemId: only2024Id })).toMatchObject({ success: false });
+    expect(await addMagicItemToPers({ persId, magicItemId: bothId })).toEqual({ success: true });
+    expect(await addMagicItemToPers({ persId, magicItemId: only2024Id })).toMatchObject({ success: false });
 
     await deleteHomebrewEntry(both.entryId);
     expect(await prisma.persMagicItem.count({ where: { persId, magicItemId: bothId } })).toBe(1);
-    expect(await toggleMagicItemForPers({ persId, magicItemId: bothId })).toEqual({ success: true, added: false });
-    expect(await toggleMagicItemForPers({ persId, magicItemId: bothId })).toMatchObject({ success: false });
+    expect(await addMagicItemToPers({ persId, magicItemId: bothId })).toMatchObject({ success: false });
+    expect(await prisma.persMagicItem.count({ where: { persId, magicItemId: bothId } })).toBe(1);
   });
 
   it("звичайна зброя й обладунок з основою: без магічних бонусів, профіль зберігається, у персонажа зʼявляються рядки", async () => {
@@ -176,21 +176,21 @@ describe("хоумбрю-предмети", () => {
       expect(await listHomebrewEntries({ kind: "ITEM", ruleset, sort: "NEW" })).toContainEqual(expect.objectContaining({ entryId: savedBow.entryId, item: expect.objectContaining({ isMundane: true, itemType: "WEAPON" }) }));
     }
 
-    await toggleMagicItemForPers({ persId, magicItemId: bowId });
-    await toggleMagicItemForPers({ persId, magicItemId: armorItemId });
+    await addMagicItemToPers({ persId, magicItemId: bowId });
+    await addMagicItemToPers({ persId, magicItemId: armorItemId });
     const link = await prisma.persMagicItem.findFirstOrThrow({ where: { persId, magicItemId: bowId }, include: { weapon: { include: { weapon: true } } } });
     expect(link.weapon).toMatchObject({ overrideName: "Блочний лук", isMagical: false, weapon: { name: "LONGBOW", ruleset: "RULES_2014" } });
     expect(await prisma.persArmor.findFirstOrThrow({ where: { persId, overrideName: "Шкіра василіска" }, include: { armor: true } })).toMatchObject({ overrideBaseAC: 13, armor: { name: "LEATHER", ruleset: "RULES_2014" } });
   });
 
-  it("зброя без основи теж стає рядком зброї; з «Додати зброю» береться ще раз, а не прибирається", async () => {
+  it("зброя без основи теж стає рядком зброї; повторне додавання дає ще один меч, а не прибирає перший", async () => {
     await signInAs("author");
     const persId = await createPers2014();
     const saved = await saveHomebrewItem(buildCreatureForm({ ...ITEM, name: "Меч Дана", itemType: "WEAPON", isMundane: true, damageFormula: "1к6+СИЛ", damageType: "SLASHING" }));
     if (!saved.success) throw new Error(JSON.stringify(saved));
     const magicItemId = 1_000_000 + saved.entryId;
 
-    expect(await toggleMagicItemForPers({ persId, magicItemId })).toEqual({ success: true, added: true });
+    expect(await addMagicItemToPers({ persId, magicItemId })).toEqual({ success: true });
     expect(await addMagicItemToPers({ persId, magicItemId })).toEqual({ success: true });
     const links = await prisma.persMagicItem.findMany({ where: { persId, magicItemId }, include: { weapon: { include: { weapon: true } } } });
     expect(links.map((link) => link.weapon)).toEqual([

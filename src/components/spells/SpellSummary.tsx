@@ -3,6 +3,7 @@ import { Clock3, Sparkles } from "lucide-react";
 
 import { getSpellSchoolVisual } from "@/components/catalogs/catalog-visuals";
 import { SpellIcon } from "@/components/spells/SpellIcon";
+import { findCatalogSetting } from "@/lib/catalog-settings";
 import { spellSchoolTranslations } from "@/lib/refs/translation";
 import { shortenCastingTime } from "@/lib/spell-casting-time";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ export type SpellSummaryFacts = {
   castingTime: string | null;
   isRitual: boolean;
   isConcentration: boolean;
+  source?: string | null;
 };
 
 /** Іконка школи, назва з оригіналом і рядок фактів — одна картка заклинання для каталогу й кроку вибору. */
@@ -23,6 +25,7 @@ export function SpellSummary(props: { spell: SpellSummaryFacts; is2024: boolean;
   const { spell, is2024, isSelected } = props;
   const accent = findEditionAccent(is2024 ? "2024" : "2014");
   const visual = getSpellSchoolVisual(spell.school);
+  const setting = findCatalogSetting(spell.source);
   const hasOriginalInName = spell.name.includes("[");
 
   return (
@@ -62,6 +65,7 @@ export function SpellSummary(props: { spell: SpellSummaryFacts; is2024: boolean;
               Концентрація
             </span>
           )}
+          {setting && <span className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">{setting.label}</span>}
           {props.factBadges}
         </div>
       </div>

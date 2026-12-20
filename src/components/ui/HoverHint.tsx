@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { useCloseOnOutsidePress } from "./GlossaryTerm";
 
 const HINT_WIDTH_PX = 288;
 const HINT_HEIGHT_ESTIMATE_PX = 110;
@@ -12,15 +13,15 @@ const EXIT_DURATION_MS = 120;
 
 type HintPlacement = { left: number; arrowLeft: number; edge: { top: number } | { bottom: number }; isAbove: boolean };
 
-export function HoverHint({ text, children }: { text: string | undefined; children: ReactNode }) {
+export function HoverHint({ text, children, tapToShow = false }: { text: string | undefined; children: ReactNode; tapToShow?: boolean }) {
   const hintId = useId();
+  const wrapper = useRef<HTMLSpanElement>(null);
+  const pointerType = useRef<string | null>(null);
   const [placement, setPlacement] = useState<HintPlacement | null>(null);
   const [isClosing, setIsClosing] = useState(false);
   const exitTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(exitTimer.current), []);
-
-  if (!text) return <>{children}</>;
 
   const show = (target: HTMLElement) => {
     window.clearTimeout(exitTimer.current);
@@ -28,18 +29,34 @@ export function HoverHint({ text, children }: { text: string | undefined; childr
     setPlacement(findHintPlacement(target.getBoundingClientRect()));
   };
   const hide = () => {
+    window.clearTimeout(exitTimer.current);
     setIsClosing(true);
     exitTimer.current = window.setTimeout(() => setPlacement(null), EXIT_DURATION_MS);
   };
+  useCloseOnOutsidePress(tapToShow && !!placement && !isClosing, wrapper, hide);
+
+  if (!text) return <>{children}</>;
 
   return (
     <span
+      ref={wrapper}
       className="inline-flex"
       aria-describedby={placement ? hintId : undefined}
-      onMouseEnter={(event) => show(event.currentTarget)}
-      onMouseLeave={hide}
-      onFocus={(event) => show(event.currentTarget)}
+      onMouseEnter={tapToShow ? undefined : (event) => show(event.currentTarget)}
+      onMouseLeave={tapToShow ? undefined : hide}
+      onPointerEnter={tapToShow ? (event) => { if (event.pointerType === "mouse") show(event.currentTarget); } : undefined}
+      onPointerLeave={tapToShow ? (event) => { if (event.pointerType === "mouse") hide(); } : undefined}
+      onPointerDown={tapToShow ? (event) => { pointerType.current = event.pointerType; } : undefined}
+      onClick={tapToShow ? (event) => {
+        if (pointerType.current === "mouse" && event.detail > 0) return;
+        if (placement && !isClosing) hide();
+        else show(event.currentTarget);
+      } : undefined}
+      onFocus={(event) => {
+        if (!tapToShow || pointerType.current === null || pointerType.current === "mouse") show(event.currentTarget);
+      }}
       onBlur={hide}
+      onKeyDown={tapToShow ? (event) => { if (event.key === "Escape") hide(); } : undefined}
     >
       {children}
       {placement && createPortal(<HintBubble id={hintId} text={text} placement={placement} isClosing={isClosing} />, document.body)}

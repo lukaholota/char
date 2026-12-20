@@ -1,7 +1,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeMagicItemEffect } from "@/lib/logic/magic-item-effect-text";
-import { describeActivationAction, describeMissingSteps, type MagicItemActivationStep } from "@/lib/logic/magic-item-activation";
+import { describeMissingSteps, type MagicItemActivationStep } from "@/lib/logic/magic-item-activation";
 import { describeStatePart } from "@/lib/logic/state-labels";
 import { buildItemStateKey, type MagicItemState } from "@/rules/magic-item-states";
 import { describeDrinkVerb, describeHealingDice, findPotionHealingDice, findPotionTempHp } from "@/rules/potions";
@@ -15,26 +15,14 @@ type Props = {
   manualOverlaps: string[];
   hasCountedEffects: boolean;
   activationLabel?: string;
-  isReadOnly?: boolean;
-  isPending?: boolean;
-  onActivate: (step: MagicItemActivationStep) => void;
 };
 
-export function MagicItemSheetStatus({ missingSteps, manualOverlaps, hasCountedEffects, activationLabel, isReadOnly, isPending, onActivate }: Props) {
+export function MagicItemSheetStatus({ missingSteps, manualOverlaps, hasCountedEffects, activationLabel }: Props) {
   if (missingSteps.length > 0) {
     const outcome = hasCountedEffects ? "і лист сам урахує ці бонуси" : `тоді зможете ${activationLabel?.toLowerCase() ?? "користуватися ним"}`;
     return (
       <div className={STATUS_SECTION_CLASS}>
         <p className="text-sm text-slate-300">Поки не діє: {describeMissingSteps(missingSteps)}, {outcome}.</p>
-        {!isReadOnly && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            {missingSteps.map((step) => (
-              <Button key={step} size="sm" variant="secondary" disabled={isPending} onClick={() => onActivate(step)}>
-                {describeActivationAction([step])}
-              </Button>
-            ))}
-          </div>
-        )}
       </div>
     );
   }
@@ -93,21 +81,24 @@ type PotionItem = { magicItemId: number; engName: string | null };
 export function PotionDrinkPanel({ item, state, isAtFullHp, isReadOnly, isPending, onDrink }: { item: PotionItem; state: MagicItemState | null; isAtFullHp: boolean; isReadOnly?: boolean; isPending: boolean; onDrink: () => void }) {
   const isOnline = useIsOnline();
   const outcomes = listPotionOutcomes(item, state);
+  const isHealingAtFullHp = isAtFullHp && isHealingOnly(item, state);
   return (
     <div className={`${STATUS_SECTION_CLASS} text-sm`}>
       <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-slate-200">
-          {outcomes.length > 0 ? outcomes.join(" · ") : "Ефект зілля лист не рахує — застосуйте його самі."}
-        </p>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-semibold leading-snug text-slate-100">
+            {outcomes.length > 0 ? outcomes.join(" · ") : "Ефект зілля лист не рахує — застосуйте його самі."}
+          </p>
+          <p className={`mt-0.5 text-xs leading-snug ${isHealingAtFullHp && !isReadOnly && isOnline ? "text-amber-300" : "text-slate-400"}`}>
+            {isReadOnly ? "Одноразовий предмет." : !isOnline ? "Потрібен інтернет." : isHealingAtFullHp ? "ХП уже повні. Предмет буде витрачено без лікування." : "Витрачає один предмет."}
+          </p>
+        </div>
         {isReadOnly ? null : (
-          <Button size="sm" disabled={isPending || !isOnline} onClick={onDrink}>
+          <Button className="shrink-0" disabled={isPending || !isOnline} onClick={onDrink}>
             {describeDrinkVerb(item)}
           </Button>
         )}
       </div>
-      <p className="mt-2 text-xs text-slate-500">
-        {isReadOnly ? "Одноразовий предмет." : !isOnline ? "Потрібен інтернет." : isAtFullHp && isHealingOnly(item, state) ? "ХП уже повні — лікування нічого не додасть, а предмет зникне." : "Предмет зникне зі спорядження."}
-      </p>
     </div>
   );
 }

@@ -14,6 +14,7 @@ const CUSTOMIZED_TRIALS_PER_PRESET = 3;
 // BUG-O49-FUZZ-20261013: removing a start spell that a later level swaps out blocks the page with a clear message; the server is never reached.
 const KNOWN_PLAN_SWAP_BLOCKER = "план замінює";
 const catalogs = new Map<Ruleset, AssemblyCatalog>();
+let currentPage: PresetPage | undefined;
 
 function findCatalog(ruleset: Ruleset): AssemblyCatalog {
   if (!catalogs.has(ruleset)) {
@@ -22,8 +23,11 @@ function findCatalog(ruleset: Ruleset): AssemblyCatalog {
   return catalogs.get(ruleset)!;
 }
 
-function openPage(stored: StoredPreset): PresetPage {
-  return openPresetPage(stored, findCharacterCreationOptions(stored.recipe.ruleset));
+function openPage(slug: string): PresetPage {
+  if (currentPage?.slug === slug) return currentPage;
+  const stored = readStoredPreset(slug);
+  currentPage = openPresetPage(stored, findCharacterCreationOptions(stored.recipe.ruleset));
+  return currentPage;
 }
 
 function listServerProblems(session: PresetSession): string[] {
@@ -46,14 +50,14 @@ function listServerProblems(session: PresetSession): string[] {
 }
 
 function sweepUntouched(sweepCase: PresetSweepCase): void {
-  const session = selectTargetLevel(startPresetSession(openPage(readStoredPreset(sweepCase.slug)), `Перевірка ${sweepCase.slug}`), sweepCase.targetLevel);
+  const session = selectTargetLevel(startPresetSession(openPage(sweepCase.slug), `Перевірка ${sweepCase.slug}`), sweepCase.targetLevel);
   expect(session.assembly.targetLevel, "рівень, який гравець обрав на сторінці").toBe(sweepCase.targetLevel);
   expect(listCreationBlockers(session), "сторінка не блокує кнопку створення").toEqual([]);
   expect(listServerProblems(session), "сервер прийме те, що дозволила сторінка").toEqual([]);
 }
 
 function sweepCustomized(stored: StoredPreset, trial: number): string[] {
-  const { session, trace } = startCustomizedSession(openPage(stored), trial, listPresetLevels(stored));
+  const { session, trace } = startCustomizedSession(openPage(stored.slug), trial, listPresetLevels(stored));
   const blockers = listCreationBlockers(session);
   if (blockers.length && blockers.every((blocker) => blocker.includes(KNOWN_PLAN_SWAP_BLOCKER))) return [];
   if (blockers.length) return [`${trace} ⇒ кроки: ${blockers.join("; ")}`];

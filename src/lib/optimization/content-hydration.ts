@@ -78,11 +78,11 @@ export function hydrateArticleRevision(revision: TranslationRevision, targets: r
 }
 
 export function filterMentionedTargets(targets: readonly HydrationTarget[], text: string) {
-  const textChunks = collectTextChunks(text);
+  const contains = createTextContains(text);
   const mentionedNames = new Map<string, boolean>();
   const isMentioned = (name: string) => {
     let isFound = mentionedNames.get(name);
-    if (isFound === undefined) mentionedNames.set(name, isFound = !!name && isNameInText(normalizeContentName(name), text, textChunks));
+    if (isFound === undefined) mentionedNames.set(name, isFound = !!name && contains(normalizeContentName(name)));
     return isFound;
   };
   return targets.filter((target) => isMentioned(target.name) || isMentioned(target.engName));
@@ -90,16 +90,27 @@ export function filterMentionedTargets(targets: readonly HydrationTarget[], text
 
 const CHUNK_LENGTH = 4;
 
+export function createTextContains(text: string) {
+  const chunks = collectTextChunks(text);
+  return (name: string) => isNameInText(name, text, chunks);
+}
+
 function collectTextChunks(text: string) {
-  const chunks = new Set<string>();
-  for (let start = 0; start + CHUNK_LENGTH <= text.length; start++) chunks.add(text.slice(start, start + CHUNK_LENGTH));
+  const chunks = new Map<string, number[]>();
+  for (let start = 0; start + CHUNK_LENGTH <= text.length; start++) {
+    const chunk = text.slice(start, start + CHUNK_LENGTH);
+    const positions = chunks.get(chunk);
+    if (positions) positions.push(start);
+    else chunks.set(chunk, [start]);
+  }
   return chunks;
 }
 
-// Tens of thousands of catalog names are checked against the whole article; most fail on the chunk lookup.
-function isNameInText(name: string, text: string, textChunks: ReadonlySet<string>) {
-  if (name.length >= CHUNK_LENGTH && (!textChunks.has(name.slice(0, CHUNK_LENGTH)) || !textChunks.has(name.slice(-CHUNK_LENGTH)))) return false;
-  return text.includes(name);
+function isNameInText(name: string, text: string, textChunks: ReadonlyMap<string, readonly number[]>) {
+  if (name.length < CHUNK_LENGTH) return text.includes(name);
+  const starts = textChunks.get(name.slice(0, CHUNK_LENGTH));
+  if (!starts || !textChunks.has(name.slice(-CHUNK_LENGTH))) return false;
+  return starts.some((start) => text.startsWith(name, start));
 }
 
 export function collectSectionTargets(targets: readonly HydrationTarget[], sectionId: string) {

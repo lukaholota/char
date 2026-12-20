@@ -799,7 +799,7 @@ function getFeatureWeaponDamageBonus(pers: PersWithRelations, pw: PersWeaponWith
       }
 
       // Dueling: "empty offhand" is not tracked; two-handed grip comes from the weapon or the sheet toggle.
-      if (!isTwoHanded && isHeldWeapon && typeof feature.bonusToMeleeOneHandedWeaponDamage === "number" && Number.isFinite(feature.bonusToMeleeOneHandedWeaponDamage)) {
+      if (!isTwoHanded && isHeldWeapon && !pw.isOffHand && typeof feature.bonusToMeleeOneHandedWeaponDamage === "number" && Number.isFinite(feature.bonusToMeleeOneHandedWeaponDamage)) {
         bonus += feature.bonusToMeleeOneHandedWeaponDamage;
       }
     }
@@ -950,7 +950,7 @@ export function calculateWeaponDamageBonus(pers: PersWithRelations, ownPw: PersW
   const pw = applyItemWeaponProfile(pers, ownPw);
   const formula = findDamageFormula(pw);
   const abilities = formula?.abilities.length ? formula.abilities : [{ ability: findWeaponDamageAbility(pers, pw), multiplier: 1 }];
-  const mod = sumAbilityTerms(abilities, (ability) => calculateFinalModifier(pers, ability as Ability));
+  const mod = findHandDamageModifier(pers, pw, sumAbilityTerms(abilities, (ability) => calculateFinalModifier(pers, ability as Ability)));
   let bonus = mod + (formula?.flat ?? 0) + toNumber(pw.customDamageBonus, 0) + sumWeaponItemBonus(pers, pw);
 
   // Add bonuses granted by active features (e.g., Dueling, Thrown Weapon Fighting)
@@ -965,6 +965,17 @@ export function calculateWeaponDamageBonus(pers: PersWithRelations, ownPw: PersW
   }
 
   return bonus;
+}
+
+/// Атака другою рукою додає до шкоди лише відʼємний модифікатор; стиль «Бій двома зброями» повертає й додатний.
+function findHandDamageModifier(pers: PersWithRelations, pw: PersWeaponWithWeapon, mod: number): number {
+  return pw.isOffHand && mod > 0 && !hasTwoWeaponFightingStyle(pers) ? 0 : mod;
+}
+
+function hasTwoWeaponFightingStyle(pers: PersWithRelations): boolean {
+  return collectActiveFeatures(pers).some((feature) => feature.engName === "Two-Weapon Fighting")
+    || (pers.choiceOptions ?? []).some((option) => option.optionNameEng.startsWith("Two-Weapon Fighting"))
+    || (pers.feats ?? []).some((persFeat) => persFeat.feat?.name === "TWO_WEAPON_FIGHTING");
 }
 
 // ============================================================================

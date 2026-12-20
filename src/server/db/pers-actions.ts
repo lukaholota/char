@@ -16,6 +16,9 @@ import { buildVisiblePersFilter, buildVisibleFolderFilter } from "@/server/db/pe
 import { findCurrentUserId } from "@/server/db/current-user";
 import { deleteUnusedPortraits } from "@/server/db/pers-portrait-cleanup";
 import { findPoolProvider, regainsOneUseOnShortRest } from "@/rules/resource-pools";
+import { applyUsesMaximumBonus, findFeatUsesMaxBonus, findManualUsesMaxBonus } from "@/rules/uses-maximum-bonus";
+import { isMetamagicClassFeature } from "@/rules/metamagic-choice";
+import { CHOICE_GROUPS } from "@/lib/logic/choicePoolRules";
 import { buildSpellLinkForSpell } from "@/lib/spell-link";
 import { buildHomebrewSpellKey } from "@/lib/logic/homebrew-view";
 import { findRechoosableSubclassOptionGroup } from "@/rules/subclass-option-rechoice";
@@ -724,6 +727,14 @@ export interface CharacterFeatureItem {
     rechoosableGroupName?: string;
     /** Лють чи Велика форма зараз увімкнена (O38). */
     isActive?: boolean;
+    usesMaxManualBonus?: number;
+    usesMaxFeatBonus?: number;
+    canChangeMetamagic?: boolean;
+}
+
+function findUsesMaxBonusParts(pers: { usesMaxBonuses?: unknown; feats?: unknown }, item: Pick<CharacterFeatureItem, "featureId" | "usesPoolKey" | "usesPer">) {
+    if (typeof item.usesPer !== "number" || !item.featureId) return {};
+    return { usesMaxManualBonus: findManualUsesMaxBonus(pers, item), usesMaxFeatBonus: findFeatUsesMaxBonus(pers, item) };
 }
 
 export type CharacterFeaturesGroupedResult = Record<CharacterFeatureGroupKey, CharacterFeatureItem[]> & { removed?: RemovedSheetFeature[] };
@@ -850,6 +861,7 @@ function buildCharacterFeaturesGrouped(pers: any): CharacterFeaturesGroupedResul
         if (group) co.features.forEach(cof => rechoosableGroupByFeatureId.set(cof.feature.featureId, group.groupName));
     });
     pers.raceChoiceOptions.forEach(rco => rco.traits.forEach(t => { if (t.featureId) choiceFeatureIds.set(t.featureId, "RACE_CHOICE"); }));
+    const metamagicFeatureIds = new Set(pers.choiceOptions.filter(co => co.groupName === CHOICE_GROUPS.SORCERER_METAMAGIC).flatMap(co => co.features.map(cof => cof.feature.featureId)));
 
     const poolRemainingByKey = new Map<string, number | null>();
     pers.resourcePools?.forEach(pool => {
@@ -907,8 +919,9 @@ function buildCharacterFeaturesGrouped(pers: any): CharacterFeaturesGroupedResul
         return 2 + Math.floor((level - 1) / 4);
     };
 
-    const calculateMaxUsesForFeature = (f: any) => {
-        if (!f) return null;
+    const calculateMaxUsesForFeature = (f: any) => f ? applyUsesMaximumBonus(calculateBookMaxUses(f), pers, f) : null;
+
+    const calculateBookMaxUses = (f: any) => {
         const special = f.usesCountSpecial;
         const getClassLevel = () => {
             if (f.featureId && featureClassLevelMap.has(f.featureId)) {
@@ -1005,6 +1018,8 @@ function buildCharacterFeaturesGrouped(pers: any): CharacterFeaturesGroupedResul
         const customName = item.descriptionTarget ? findCustomName(pers.featureDescriptions, item.descriptionTarget) : null;
         buckets[key].push({
             ...item,
+            ...findUsesMaxBonusParts(pers, item),
+            ...(isMetamagicClassFeature(item.engName) || (item.featureId && metamagicFeatureIds.has(item.featureId)) ? { canChangeMetamagic: true } : {}),
             name: customName ?? item.name,
             ...(customName === null ? {} : { originalName: item.name }),
             description: customDescription ?? item.description,

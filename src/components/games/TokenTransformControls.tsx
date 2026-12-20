@@ -4,13 +4,13 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerE
 import { RotateCcw, RotateCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { DEFAULT_TOKEN_TRANSFORM, TOKEN_SCALE_RANGE, findDraggedRotation, findDraggedScale, isDefaultTokenTransform, resizeToken, turnToken, type ScaleRange, type TokenTransform } from "@/rules/token-transform";
-import type { SpotlightStyle } from "@/rules/token-conditions";
+import { DEFAULT_TOKEN_TRANSFORM, TOKEN_SCALE_RANGE, findDraggedRotation, findDraggedScale, findDraggedStretch, isDefaultTokenTransform, resizeToken, turnToken, type ScaleRange, type StretchAxis, type TokenTransform } from "@/rules/token-transform";
 import { COUNTER_ZOOM, findBoardTokenSize, findGhostTokenSize, type TokenLayout } from "./MapTokenSlot";
 import { ToolPanel } from "./MapToolbar";
-import { SpotlightAura } from "./combat-turn";
 import type { TokenLightTarget } from "./use-map-lights";
 import type { SpotlightControl } from "./use-token-conditions";
+import { SpotlightPicker, SPOTLIGHT_LABEL } from "./SpotlightPicker";
+export { SpotlightPicker } from "./SpotlightPicker";
 
 type ScreenPoint = { clientX: number; clientY: number };
 type HandleKind = "rotate" | "scale";
@@ -80,12 +80,22 @@ export function findTokenRotationStyle(rotation: number) {
   return rotation ? { transform: `rotate(${rotation}deg)` } : undefined;
 }
 
+/// Розтягнутий по висоті обʼєкт виходить за свою коробку порівну вгору й униз — рамка йде за ним.
+function findFrameStyle(rotation: number, heightScale = 1): CSSProperties | undefined {
+  const overhang = `${((1 - heightScale) / 2) * 100}%`;
+  return heightScale === 1 ? findTokenRotationStyle(rotation) : { ...findTokenRotationStyle(rotation), top: overhang, bottom: overhang };
+}
+
 export const describeScale = (transform: TokenTransform) => `${transform.scale}%`;
 export const describeRotation = (transform: TokenTransform) => `${transform.rotation}°`;
 
+/// Розтяг однієї осі; factor рахується від початку руху ручки.
+export type StretchControl = { onPreview: (axis: StretchAxis, factor: number) => void; onChange: (axis: StretchAxis, factor: number) => void };
+
 /// Обʼєкт мапи (план поверху) може бути в сотні разів більшим за токен, тож має власні межі й підпис розміру.
 /// growsWithMap — обʼєкт мапи масштабується разом із нею, тож ручки протизумлені й лишаються сталими на екрані.
-type TransformTarget = Pick<SelectedToken, "transform" | "onPreview" | "onChange"> & Partial<Pick<SelectedToken, "spotlight">> & { scaleRange?: ScaleRange; describeSize?: (transform: TokenTransform) => string; growsWithMap?: boolean };
+/// stretch додає бічні ручки ширини й висоти; heightScale — наскільки обʼєкт уже розтягнутий понад свою коробку.
+type TransformTarget = Pick<SelectedToken, "transform" | "onPreview" | "onChange"> & Partial<Pick<SelectedToken, "spotlight">> & { scaleRange?: ScaleRange; describeSize?: (transform: TokenTransform) => string; growsWithMap?: boolean; stretch?: StretchControl; heightScale?: number };
 
 type ScreenUnits = { px: (value: number) => string; counterZoom: string };
 const buildScreenUnits = (growsWithMap = false): ScreenUnits =>
@@ -97,10 +107,11 @@ export function TokenTransformHandles({ token, onDeselect }: { token: TransformT
   const units = buildScreenUnits(token.growsWithMap);
   return (
     <>
-      <div className="pointer-events-none absolute inset-0 z-10" style={findTokenRotationStyle(token.transform.rotation)}>
+      <div className="pointer-events-none absolute inset-0 z-10" style={findFrameStyle(token.transform.rotation, token.heightScale)}>
         <span aria-hidden className="absolute rounded-md border-dashed border-arcane-200" style={{ inset: units.px(-6), borderWidth: units.px(2) }} />
         <span aria-hidden className="absolute left-1/2 -translate-x-1/2 bg-arcane-200" style={{ bottom: `calc(100% + ${units.px(6)})`, height: units.px(16), width: units.px(2) }} />
         <TransformHandle kind="rotate" token={token} units={units} onReadout={setReadout} onDeselect={onDeselect} />
+        {token.stretch ? STRETCH_AXES.map((axis) => <StretchHandle key={axis} axis={axis} stretch={token.stretch!} units={units} onReadout={setReadout} onDeselect={onDeselect} />) : null}
         <TransformHandle kind="scale" token={token} units={units} onReadout={setReadout} onDeselect={onDeselect} />
         {token.spotlight ? <SpotlightHandle spotlight={token.spotlight} units={units} onDeselect={onDeselect} /> : null}
       </div>
@@ -114,9 +125,9 @@ export function TokenTransformHandles({ token, onDeselect }: { token: TransformT
 }
 
 /// Річ у групі з рамки: та сама пунктирна рамка, що й у вибраної, але без ручок — група крутиться й росте лише поодинці.
-export function GroupedTokenFrame({ rotation }: { rotation: number }) {
+export function GroupedTokenFrame({ rotation, heightScale }: { rotation: number; heightScale?: number }) {
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-0 z-10" style={findTokenRotationStyle(rotation)}>
+    <span aria-hidden className="pointer-events-none absolute inset-0 z-10" style={findFrameStyle(rotation, heightScale)}>
       <span className="absolute -inset-1.5 rounded-md border-2 border-dashed border-arcane-200" />
     </span>
   );
@@ -202,7 +213,74 @@ function TransformHandle({ kind, token, units, onReadout, onDeselect }: HandlePr
   );
 }
 
-const SPOTLIGHT_LABEL = "Підсвітка";
+const STRETCH_AXES: StretchAxis[] = ["width", "height"];
+const STRETCH_NAMES: Record<StretchAxis, string> = { width: "Ширина", height: "Висота" };
+const STRETCH_KEY_FACTOR = 1.1;
+type StretchDrag = { centre: ScreenPoint; axisEnd: ScreenPoint; from: ScreenPoint; last: number };
+
+const findRectCentre = (element: Element): ScreenPoint => {
+  const rect = element.getBoundingClientRect();
+  return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+};
+
+/// Ручки на правому й нижньому боці: тягнуть лише свою вісь, тож килим стає доріжкою, а не більшим килимом.
+const findStretchPlace = (axis: StretchAxis, units: ScreenUnits): CSSProperties =>
+  axis === "width"
+    ? { left: `calc(100% - ${units.px(2)})`, top: "50%", transform: `translateY(-50%) ${units.counterZoom}`, transformOrigin: "0 50%" }
+    : { left: "50%", top: `calc(100% - ${units.px(2)})`, transform: `translateX(-50%) ${units.counterZoom}`, transformOrigin: "50% 0" };
+
+type StretchHandleProps = { axis: StretchAxis; stretch: StretchControl; units: ScreenUnits; onReadout: (text: string | null) => void; onDeselect: () => void };
+
+function StretchHandle({ axis, stretch, units, onReadout, onDeselect }: StretchHandleProps) {
+  const drag = useRef<StretchDrag | null>(null);
+  const name = STRETCH_NAMES[axis];
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    drag.current = { centre: findRectCentre(event.currentTarget.parentElement!), axisEnd: findRectCentre(event.currentTarget), from: { clientX: event.clientX, clientY: event.clientY }, last: 1 };
+  };
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const current = drag.current;
+    if (!current) return;
+    const factor = findDraggedStretch(current.centre, current.axisEnd, current.from, { clientX: event.clientX, clientY: event.clientY });
+    if (factor === current.last) return;
+    current.last = factor;
+    stretch.onPreview(axis, factor);
+    onReadout(`${name} ${Math.round(factor * 100)}%`);
+  };
+  const finishDrag = () => {
+    const finished = drag.current;
+    drag.current = null;
+    onReadout(null);
+    if (finished && finished.last !== 1) stretch.onChange(axis, finished.last);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1 : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 0;
+    if (event.key === "Escape") onDeselect();
+    else if (direction) stretch.onChange(axis, direction > 0 ? STRETCH_KEY_FACTOR : 1 / STRETCH_KEY_FACTOR);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  return (
+    <button
+      type="button"
+      data-map-control
+      aria-label={`${name}: тягніть від центру чи до центру або стрілками — змінюється лише ${axis === "width" ? "ширина" : "висота"}`}
+      className={cn("pointer-events-auto absolute flex h-11 w-11 touch-none rounded-full", axis === "width" ? "items-center justify-start" : "items-start justify-center")}
+      style={findStretchPlace(axis, units)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onKeyDown={onKeyDown}
+    >
+      <span aria-hidden className={cn("block rounded-full border-2 border-slate-950 bg-arcane-200 shadow-lg shadow-black/60", axis === "width" ? "h-5 w-3" : "h-3 w-5")} />
+    </button>
+  );
+}
 
 function SpotlightHandle({ spotlight, units, onDeselect }: { spotlight: SpotlightControl; units: ScreenUnits; onDeselect: () => void }) {
   return (
@@ -222,34 +300,6 @@ function SpotlightHandle({ spotlight, units, onDeselect }: { spotlight: Spotligh
         <Sparkles className="h-3.5 w-3.5" />
       </span>
     </button>
-  );
-}
-
-const SPOTLIGHT_OPTIONS: Array<{ style: SpotlightStyle; label: string }> = [
-  { style: "glow", label: "Сяйво" },
-  { style: "fire", label: "Полумʼя" },
-  { style: "arcane", label: "Чари" },
-  { style: "frost", label: "Іній" },
-  { style: "rays", label: "Промені" },
-  { style: "shadow", label: "Тінь" },
-  { style: "storm", label: "Блискавка" },
-];
-
-/// Повторний дотик до вибраного вигляду гасить підсвітку.
-export function SpotlightPicker({ spotlight }: { spotlight: SpotlightControl }) {
-  return (
-    <div role="group" aria-label={SPOTLIGHT_LABEL} className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5">
-      <span className="col-span-full text-sm text-slate-300">{SPOTLIGHT_LABEL}</span>
-      {SPOTLIGHT_OPTIONS.map(({ style, label }) => {
-        const isChosen = spotlight.style === style;
-        return (
-          <Button key={style} type="button" variant="outline" aria-pressed={isChosen} onClick={() => spotlight.onChoose(isChosen ? null : style)} className={cn("relative isolate h-11 overflow-hidden px-2.5", style === "glow" && "shadow-[inset_0_0_0.6rem] shadow-arcane-300/60", isChosen && "border-arcane-300 bg-arcane-300/20 text-arcane-100")}>
-            <SpotlightAura style={style} isInside />
-            <span className="relative">{label}</span>
-          </Button>
-        );
-      })}
-    </div>
   );
 }
 

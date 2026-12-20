@@ -11,7 +11,7 @@ import { isPointInArea, isTokenInArea, type AreaPlacement } from "@/rules/game-a
 import { isPointHidden } from "@/rules/game-fog";
 import { findFreeCellNear, snapToHalfCell, type MapFrame } from "@/rules/game-grid";
 import { findPointSight, hasLight, isTokenSeen } from "@/rules/game-lighting";
-import { findMapShareInRect, findTokenPositionInRect } from "@/rules/game-map";
+import { findMapShareInRect, OFF_MAP_REACH } from "@/rules/game-map";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { AreaControls, AreaPanel, type AreaStart } from "./AreaToolPanel";
@@ -24,7 +24,7 @@ import { findTappedTokenKey, type TokenLayout } from "./MapTokenSlot";
 import { MapToolRow, MapZoomControls } from "./MapToolbar";
 import { FogPanel, GridPanel, ViewPanel } from "./MapToolPanels";
 import { MapRulers, RulerPanel } from "./MapRuler";
-import { MAP_BOARD_LAYOUT } from "./map-board-layout";
+import { findMapDropPosition, MAP_BOARD_LAYOUT } from "./map-board-layout";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { CompactCombatContext } from "./CombatTracker";
@@ -33,7 +33,7 @@ import { ChosenDrawingPanel, MapDrawingEditingLayer } from "./MapDrawingEditing"
 import { DrawPanel, MapDrawingsLayer, TextPanel } from "./MapDrawings";
 import { LightPanel, MapLightMarkers, MapSight, TokenLightRows } from "./MapLighting";
 import { CharacterViewChip } from "./MapDarkvision";
-import { MapGroupActions } from "./MapGroupPanel";
+import { MapGroupActions, MapGroupFrame, useGroupTurning } from "./MapGroupPanel";
 import { MapObjectsLayer, ObjectsPanel } from "./MapObjects";
 import { FloorsPanel, MapFloorSwitch } from "./MapFloors";
 import { useMapFloors } from "./use-map-floors";
@@ -69,7 +69,6 @@ import { SelectedTokenPanel } from "./SelectedTokenPanel";
 import { MapHints } from "./MapHints";
 
 type Point = { clientX: number; clientY: number };
-const isInsideRect = (point: Point, rect: DOMRect) => point.clientX >= rect.left && point.clientX <= rect.right && point.clientY >= rect.top && point.clientY <= rect.bottom;
 export type MapBoardProps = {
   view: GameSessionView;
   moves: TokenMoves;
@@ -121,7 +120,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
 
   const panelSlot = useToolPanelSlot(isFullscreen, () => changeTool(null));
   const selection = useTokenSelection(!targeting && tool !== "area", tool === null ? null : () => changeTool(null), panelSlot !== null);
-  const { group, moveTokenGroup, tokenSelection } = useBoardGroup({ view, toShare, selection, isEditingObjects, findObjects: () => objects, findDrawings: () => drawingEditing, findTokens: () => [...visibleHeroes, ...creatures.placed] });
+  const { group, moveTokenGroup, tokenSelection, findGrouping } = useBoardGroup({ view, toShare, selection, isEditingObjects, findObjects: () => objects, findDrawings: () => drawingEditing, findTokens: () => [...visibleHeroes, ...creatures.placed] });
   const clearChoices = () => { group.clear(); selection.select(null); objects.choose(null); drawingEditing.choose(null); lights.choose(null); };
   const openTappedArea = (point: Point) => {
     if (isEditingWalls && walls.mode === "edit") return walls.chooseAt(point);
@@ -144,14 +143,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const maxZoom = grid ? Math.min(12, Math.max(5, grid.columns / 6)) : 5;
   const viewport = useMapViewport({ boardRef, isTurned: isQuarterTurned, maxZoom, gesture, boxGesture: canEditScene && ((tool === null && !targeting) || isEditingObjects) ? group.boxGesture : null, onTap: openTappedArea, onToolTap: tool === "walls" || tool === "terrain" || tool === "area" ? null : (point) => selection.pick(findTappedTokenKey(boardRef.current, point)), onHold: pingHeldPoint });
 
-  const findDropPosition = (point: Point) => {
-    const viewportRect = viewport.viewportRef.current?.getBoundingClientRect();
-    const rect = boardRef.current?.getBoundingClientRect();
-    if (!rect || (viewportRect && !isInsideRect(point, viewportRect))) return null;
-    const trayRect = trayRef.current?.getBoundingClientRect();
-    if (trayRect && isInsideRect(point, trayRect)) return null;
-    return findTokenPositionInRect(point, rect, isQuarterTurned());
-  };
+  const findDropPosition = (point: Point, reach = 0) => findMapDropPosition(point, boardRef.current, viewport.viewportRef.current, trayRef.current, isQuarterTurned, reach);
   const atmosphere = useSceneAtmosphere(view);
   const [isWeatherShown, changeWeatherShown] = useWeatherShown(view.id);
   const floors = useMapFloors({ view, aspect, gridColumns: grid?.columns ?? null, findViewCentre: () => findViewCentre() });
@@ -175,7 +167,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     isCutoutOutlined: cutoutOutline.isOn,
     findFreeSpot: () => findFreeCellNear(findViewCentre(), [...heroes.placed, ...creatures.placed].map((token) => token.position), frame),
   };
-  const heroes = useHeroTokens({ view, moves, layout, nameMode: heroNames.mode, selection: tokenSelection, group, findDropPosition, isTurned: isQuarterTurned, blocksMove: view.myRole !== "GM" && lights.lighting !== "off" ? wallSight.blocksMove : null });
+  const tokenReach = canEditScene ? OFF_MAP_REACH : 0;
+  const heroes = useHeroTokens({ view, moves, layout, nameMode: heroNames.mode, selection: tokenSelection, group, findDropPosition: (point) => findDropPosition(point, tokenReach), isTurned: isQuarterTurned, blocksMove: view.myRole !== "GM" && lights.lighting !== "off" ? wallSight.blocksMove : null });
   const { sight, fading: fadingSight, eyes } = usePartySight({ view, heroes, moves, lights, tokenLights, frame, aspect, walls: wallSight, viewerHeroId: characterView.hero?.heroId ?? null });
   const sightHidesForMe = sight !== null && seesAsPlayer;
   const creatureLayout: TokenLayout = {
@@ -183,10 +176,10 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     isHidden: (position, cells) => layout.isHidden(position, cells) || (sightHidesForMe && !isTokenSeen(position, cells, sight, frame)),
     revealClassName: sightHidesForMe ? "map-sight-reveal" : undefined,
   };
-  const creatures = useMapCreatureTokens({ view, layout: creatureLayout, selection: tokenSelection, group, findDropPosition, isTurned: isQuarterTurned, hasSidePanel: panelSlot !== null });
+  const creatures = useMapCreatureTokens({ view, layout: creatureLayout, selection: tokenSelection, group, findDropPosition: (point) => findDropPosition(point, tokenReach), isTurned: isQuarterTurned, hasSidePanel: panelSlot !== null });
   const hiddenHeroKeys = findHiddenPreviewHeroes({ viewer: characterView.hero, members: heroes.heroes, moves, layout: creatureLayout });
   const visibleHeroes = hiddenHeroKeys.size ? heroes.placed.filter((hero) => !hiddenHeroKeys.has(hero.key)) : heroes.placed;
-  const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition, findViewCentre: () => findViewCentre(), group });
+  const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition: (point) => findDropPosition(point, OFF_MAP_REACH), findViewCentre: () => findViewCentre(), group });
   const selectedToken = heroes.selected ?? creatures.selected;
   const drawingEditing = useDrawingEditing({ view, store: drawings.store, aspect, toShare, isEditingAll: isEditingObjects, isEditingText: tool === "text", isActive: isEditingObjects ? !objects.chosen : (tool === null || tool === "text") && !selectedToken, group, onChoose: () => objects.choose(null) });
   useMapCombat({ view, heroes: visibleHeroes, creatures: creatures.placed, canPick: canEditScene && tool === null, canOpenActions: canEditScene && !tool && !targeting, selected: selection.key, group: group.findMembers(), openActions: (key) => { group.clear(); selection.select(key, "sheet"); }, centerOn: viewport.centerOn });
@@ -272,8 +265,10 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const areaLooks: Array<{ key: string | number; area: AreaPlacement; look: AreaLook }> = scene.areas.filter((saved) => saved.id !== area.draft?.id || tool !== "area").map((saved) => ({ key: saved.id, area: saved, look: "saved" }));
   if (tool === "area" && area.draft) areaLooks.push({ key: "active", area: area.draft.placement, look: area.draft.id === null ? "draft" : "selected" });
 
-  const groupPanel = group.findMembers().length > 1 ? <MapGroupActions view={view} group={group} objects={isEditingObjects ? objects : null} drawings={drawingEditing} findLook={(key) => heroes.findGroupLook(key) ?? creatures.findGroupLook(key)} moveTokenGroup={moveTokenGroup} removeCreature={creatures.remove} onCopy={clipboard.duplicateChosen} /> : null;
-  const drawingPanel = drawingEditing.chosen ? <ChosenDrawingPanel key={drawingEditing.chosen.id} drawing={drawingEditing.chosen} editing={drawingEditing} history={history} /> : null;
+  const groupTurning = useGroupTurning({ view, group, objects: isEditingObjects ? objects : null, drawings: drawingEditing, aspect: aspect ?? 1, findLook: (key) => heroes.findGroupLook(key) ?? creatures.findGroupLook(key) });
+  const grouping = groupTurning.members.length > 1 ? findGrouping() : null;
+  const groupPanel = groupTurning.members.length > 1 ? <MapGroupActions view={view} group={group} objects={isEditingObjects ? objects : null} drawings={drawingEditing} turning={groupTurning} moveTokenGroup={moveTokenGroup} removeCreature={creatures.remove} onCopy={clipboard.duplicateChosen} grouping={grouping} /> : null;
+  const drawingPanel = drawingEditing.chosen ? <ChosenDrawingPanel key={drawingEditing.chosen.id} drawing={drawingEditing.chosen} editing={drawingEditing} isGm={view.myRole === "GM"} history={history} /> : null;
   const panel =
     tool === "ruler" ? <RulerPanel frame={frame} ruler={ruler} isGm={canEditScene} onClose={() => changeTool(null)} />
     : tool === "area" ? (
@@ -352,8 +347,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                     {isEditingTerrain ? <MapTerrainDraft terrain={terrain.editor} aspect={aspect} cellUnits={terrain.cellUnits} /> : null}
                     {frame && (frame.grid.isVisible || tool === "grid") ? <MapGridLayer frame={frame} /> : null}
                     {frame && areaLooks.length ? <MapAreasLayer frame={frame} areas={areaLooks} /> : null}
-                    {objects.shown.length ? <MapObjectsLayer objects={objects} isGrouped={(id) => group.isGrouped(`object-${id}`)} /> : null}
-                    <MapDrawingsLayer drawings={drawings.preview ? [...drawingEditing.shown, drawings.preview] : drawingEditing.shown} aspect={aspect} />
+                    {objects.shown.length ? <MapObjectsLayer objects={objects} sight={sight} isGrouped={(id) => group.isGrouped(`object-${id}`)} /> : null}
+                    <MapDrawingsLayer drawings={drawings.preview ? [...drawingEditing.shown, drawings.preview] : drawingEditing.shown} aspect={aspect} isClipped={view.myRole !== "GM"} />
                     <MapDrawingEditingLayer editing={drawingEditing} aspect={aspect} isGrouped={(id) => group.isGrouped(`drawing-${id}`)} />
                     {isEditingTerrain ? null : <MapTint atmosphere={atmosphere} />}
                     {fog && !hidesForMe && !isEditingTerrain ? <MapFogLayer fog={fog} aspect={aspect} isVeil /> : null}
@@ -368,6 +363,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                 {aspect && !isEditingWalls && !view.isArchived ? <MapOpeningButtons walls={walls} isGm={canEditScene} isActive={gesture === null} isSeen={(at) => !layout.isHidden(at, 1) && !(sightHidesForMe && findPointSight(at, sight) === "hidden")} aspect={aspect} /> : null}
                 {sightHidesForMe && !eyes.length ? <p className="pointer-events-none absolute inset-x-4 top-1/2 z-20 -translate-y-1/2 text-center text-sm text-slate-300">{characterView.hero ? `${characterView.hero.persName ?? characterView.hero.name} не на мапі` : view.myRole === "GM" ? "На сцені немає героїв — гравцям нічого не видно. Перетягніть героя з «Поза мапою»." : "Поставте героя на мапу, щоб бачити"}</p> : null}
                 <div onPointerDownCapture={leaveGridOnToken} style={buildGroupShiftStyle(group, drag)} className={cn("pointer-events-none absolute inset-0", areTokensBlocked && "[&>*]:!pointer-events-none")}>{heroes.renderMapTokens((member) => hiddenHeroKeys.has(`hero-${member.heroId}`))}</div>
+                {groupPanel && shownPanel === groupPanel && !buildGroupShiftStyle(group, drag) ? <MapGroupFrame turning={groupTurning} onDeselect={group.clear} /> : null}
                 {targeting ? <MapTargetPicks tokens={[...visibleHeroes, ...creatures.placed]} targeting={targeting} /> : null}
                 {aspect && isEditingLights ? <MapLightMarkers lights={lights} frame={frame} aspect={aspect} /> : null}
                 {aspect ? <MapMeasureLayer frame={frame} aspect={aspect} move={isOnGrid ? move : null} rect={tool === "walls" ? walls.rect : tool === "fog" ? fogTool.rect : tool === "grid" ? gridTool.rect : group.rect} /> : null}
@@ -392,7 +388,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
           </div>
         )}
       </div>
-      <MapHints isGm={canEditScene} isArchived={view.isArchived} tool={tool} isGroup={groupPanel !== null} token={selectedToken} tab={selection.tab} isSide={panelSlot !== null} isFullscreen={isFullscreen} />
+      <MapHints isGm={canEditScene} isArchived={view.isArchived} tool={tool} isGroup={groupPanel !== null} grouping={grouping} token={selectedToken} tab={selection.tab} isSide={panelSlot !== null} isFullscreen={isFullscreen} />
       {heroes.overlay}
       {creatures.overlay}
     </div>

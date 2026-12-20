@@ -4,6 +4,7 @@ import { findAttunementCapacityForPers } from "@/rules/attunement";
 import { findPersHouseRules } from "@/lib/logic/pers-house-rules";
 import type { MagicItemCharges } from "@/rules/magic-item-charges";
 import { fillDefaultCharges, findItemChargeRules, rollChargeRecovery } from "@/rules/magic-item-charge-text";
+import { MAGIC_ITEM_QUANTITY_LIMIT, isStackableMagicItem } from "@/rules/magic-item-quantity";
 
 export type RegainedItemCharges = { name: string; regained: number };
 
@@ -11,6 +12,7 @@ export type MagicItemUpdates = {
   isEquipped?: boolean;
   isAttuned?: boolean;
   persWeaponId?: number | null;
+  quantity?: number;
 };
 
 export async function findMagicItemPersId(persMagicItemId: number): Promise<number | null> {
@@ -22,10 +24,10 @@ export async function findMagicItemPersId(persMagicItemId: number): Promise<numb
   return item?.persId ?? null;
 }
 
-export function updatePersMagicItem(persMagicItemId: number, { isEquipped, isAttuned, persWeaponId }: MagicItemUpdates) {
+export function updatePersMagicItem(persMagicItemId: number, { isEquipped, isAttuned, persWeaponId, quantity }: MagicItemUpdates) {
   return prisma.persMagicItem.update({
     where: { persMagicItemId },
-    data: { isEquipped, isAttuned, persWeaponId },
+    data: { isEquipped, isAttuned, persWeaponId, quantity },
   });
 }
 
@@ -105,15 +107,6 @@ export function deletePersMagicItem(persMagicItemId: number) {
   return prisma.persMagicItem.delete({ where: { persMagicItemId } });
 }
 
-export async function hasMagicItemLink(persId: number, magicItemId: number): Promise<boolean> {
-  const link = await prisma.persMagicItem.findFirst({
-    where: { persId, magicItemId },
-    select: { persMagicItemId: true },
-  });
-
-  return link !== null;
-}
-
 export async function isMagicItemOfPersRuleset(persId: number, magicItemId: number): Promise<boolean> {
   const [pers, magicItem] = await Promise.all([
     prisma.pers.findUnique({ where: { persId }, select: { ruleset: true } }),
@@ -125,10 +118,7 @@ export async function isMagicItemOfPersRuleset(persId: number, magicItemId: numb
   return homebrew.deletedAt === null && (homebrew.ruleset === null || homebrew.ruleset === pers.ruleset);
 }
 
-export function removeMagicItemLinks(persId: number, magicItemId: number) {
-  return prisma.persMagicItem.deleteMany({ where: { persId, magicItemId } });
-}
-
+/// Друге таке саме зілля чи сувій — це +1 до кількості, а не ще один рядок.
 /// Хомбрю-предмет з основою одразу дає рядок зброї чи обладунку на листі; зброю привʼязує до предмета.
 /// Зброя без основи стоїть на кийку, як і кастомний рядок: шкоду й дальність дає профіль предмета.
 export async function addMagicItemLink(persId: number, magicItemId: number) {
@@ -139,6 +129,10 @@ export async function addMagicItemLink(persId: number, magicItemId: number) {
       select: { name: true, itemType: true, isMundane: true, armorBaseAC: true, baseWeapon: { select: { weaponId: true, name: true, ruleset: true } }, baseArmor: { select: { armorId: true, name: true, ruleset: true } } },
     }),
   ]);
+  if (isStackableMagicItem(item)) {
+    const stack = await prisma.persMagicItem.findFirst({ where: { persId, magicItemId, quantity: { lt: MAGIC_ITEM_QUANTITY_LIMIT } }, select: { persMagicItemId: true } });
+    if (stack) return prisma.persMagicItem.update({ where: { persMagicItemId: stack.persMagicItemId }, data: { quantity: { increment: 1 } } });
+  }
   const [weaponId, armorId] = await Promise.all([
     item.baseWeapon ? findSameWeaponInRuleset(item.baseWeapon, pers.ruleset) : item.itemType === "WEAPON" ? findWeaponIdByName("CLUB", pers.ruleset) : null,
     item.baseArmor ? findSameArmorInRuleset(item.baseArmor, pers.ruleset) : null,

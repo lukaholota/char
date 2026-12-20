@@ -43,7 +43,7 @@ export function StatusChips() {
 
   const open = () => control.setPanelOpen(true);
   return (
-    <div className="mt-1.5 flex min-w-0 flex-nowrap gap-1">
+    <div className="flex min-w-0 flex-nowrap gap-1">
       {items.slice(0, MAX_VISIBLE).map((item) => {
         const Icon = TONE_ICONS[item.tone];
         return (

@@ -125,6 +125,7 @@ export async function updateWeapon(
     isMagical?: boolean;
     isProficient?: boolean;
     isTwoHanded?: boolean;
+    isOffHand?: boolean;
     twoHandedDamage?: string | null;
     ammoKind?: string | null;
   }
@@ -160,6 +161,7 @@ export async function updateWeapon(
       isMagical: updates.isMagical,
       isProficient: updates.isProficient,
       isTwoHanded: updates.isTwoHanded,
+      isOffHand: updates.isOffHand,
       twoHandedDamage: updates.twoHandedDamage === undefined ? undefined : updates.twoHandedDamage?.trim() || null,
       ammoKind: updates.ammoKind,
     };
@@ -178,8 +180,9 @@ export async function updateWeapon(
   }
 }
 
-function findWeaponGripProblem(updates: { isTwoHanded?: unknown; twoHandedDamage?: unknown; ammoKind?: unknown }): string | null {
+function findWeaponGripProblem(updates: { isTwoHanded?: unknown; isOffHand?: unknown; twoHandedDamage?: unknown; ammoKind?: unknown }): string | null {
   if (updates.isTwoHanded !== undefined && typeof updates.isTwoHanded !== "boolean") return "Невідомий хват зброї";
+  if (updates.isOffHand !== undefined && typeof updates.isOffHand !== "boolean") return "Невідома рука для зброї";
   const damage = updates.twoHandedDamage;
   if (damage != null && (typeof damage !== "string" || damage.trim().length > TWO_HANDED_DAMAGE_MAX)) return "Задовга формула шкоди двома руками";
   const ammo = updates.ammoKind;
