@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, stretchObject, toObjectPlacement, toObjectTransform, turnObjectWithGroup, type ObjectPlacement } from "@/rules/game-objects";
+import { findDefaultObjectHeight } from "@/lib/refs/object-heights";
+import { buildLibraryObjectKey, OBJECT_LIBRARY_CATEGORIES } from "@/lib/refs/object-library";
+import { OBJECT_LIBRARY } from "@/lib/refs/object-library-catalog";
+import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findObjectHeight, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, stretchObject, toObjectPlacement, toObjectTransform, turnObjectWithGroup, type ObjectPlacement } from "@/rules/game-objects";
 
 const placement = { at: { x: 0.5, y: 0.25 }, widthCells: 2, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0 };
 const row = (id: number, overrides: Partial<{ isHidden: boolean; sortOrder: number; x: number }> = {}) => ({ id, imageKey: `token-images/1/${id}`, name: null, x: 0.1, y: 0.2, widthCells: 1, heightScale: 1, rotation: 0, isHidden: false, sortOrder: 0, floor: null, aspect: 1, ...overrides });
@@ -41,25 +44,46 @@ describe("parseObjectPlacement", () => {
 describe("buildSceneObjectViews", () => {
   it("never gives hidden objects to players", () => {
     const rows = [row(1), row(2, { isHidden: true })];
-    expect(buildSceneObjectViews(rows, false).map((object) => object.id)).toEqual([1]);
-    expect(buildSceneObjectViews(rows, true).map((object) => object.id)).toEqual([1, 2]);
+    expect(buildSceneObjectViews(rows, false, () => 3).map((object) => object.id)).toEqual([1]);
+    expect(buildSceneObjectViews(rows, true, () => 3).map((object) => object.id)).toEqual([1, 2]);
   });
 
   it("gives players neither hidden objects nor the GM's objects in the black field", () => {
     const rows = [row(1), row(2, { x: 1.2 }), row(3, { x: -0.01 })];
-    expect(buildSceneObjectViews(rows, false).map((object) => object.id)).toEqual([1]);
-    expect(buildSceneObjectViews(rows, true).map((object) => object.id)).toEqual([1, 2, 3]);
+    expect(buildSceneObjectViews(rows, false, () => 3).map((object) => object.id)).toEqual([1]);
+    expect(buildSceneObjectViews(rows, true, () => 3).map((object) => object.id)).toEqual([1, 2, 3]);
   });
 
   it("orders by layer, then by creation", () => {
     const rows = [row(3, { sortOrder: 1 }), row(2), row(1), row(4, { sortOrder: -1 })];
-    expect(buildSceneObjectViews(rows, true).map((object) => object.id)).toEqual([4, 1, 2, 3]);
+    expect(buildSceneObjectViews(rows, true, () => 3).map((object) => object.id)).toEqual([4, 1, 2, 3]);
   });
 
   it("builds an image address and a point from the row", () => {
-    const [object] = buildSceneObjectViews([row(1)], true);
+    const [object] = buildSceneObjectViews([row(1)], true, () => 3);
     expect(object.at).toEqual({ x: 0.1, y: 0.2 });
     expect(object.imageUrl).toContain("token-images/1/1");
+  });
+});
+
+describe("object height", () => {
+  it("is the picture's own until the GM sets one, and zero means flat", () => {
+    const [object] = buildSceneObjectViews([row(1)], true, () => 3);
+    expect(findObjectHeight(object)).toBe(3);
+    expect(findObjectHeight({ ...object, heightFeet: 0 })).toBe(0);
+    expect(toObjectPlacement({ ...object, heightFeet: 12 })).toMatchObject({ heightFeet: 12 });
+  });
+
+  it("accepts whole feet from 0 to 300", () => {
+    expect(parseObjectPlacement({ ...placement, heightFeet: 300 })).toMatchObject({ heightFeet: 300 });
+    expect([-1, 301, 2.5, "7"].map((heightFeet) => parseObjectPlacement({ ...placement, heightFeet }))).toEqual([null, null, null, null]);
+  });
+
+  it("comes from the library category; floor plans are flat and own images stand tall", () => {
+    expect(findDefaultObjectHeight("games/7/floors/plan")).toBe(0);
+    expect(findDefaultObjectHeight("token-images/1/abc")).toBe(5);
+    const heights = new Map(OBJECT_LIBRARY.map(({ slug, category }) => [category, findDefaultObjectHeight(buildLibraryObjectKey(slug))]));
+    expect(OBJECT_LIBRARY_CATEGORIES.filter(({ id, heightFeet }) => heights.has(id) && heights.get(id) !== heightFeet)).toEqual([]);
   });
 });
 

@@ -22,9 +22,9 @@ export const CREATURE_TOKEN_SIZES = ["tiny", "small", "medium", "large", "huge",
 export type CreatureTokenSize = (typeof CREATURE_TOKEN_SIZES)[number];
 
 /// Множник до розміру токена героя: дракон на мапі більший за пацюка ще до того, як майстер щось змінить.
-export const CREATURE_TOKEN_SIZE_SCALES: Record<CreatureTokenSize, number> = { tiny: 0.6, small: 0.8, medium: 1, large: 1.5, huge: 2, gargantuan: 2.6 };
-/// Скільки клітинок сітки займає істота: крихітна — пів клітинки, велика — 2×2, гігантська — 4×4.
-export const CREATURE_SIZE_CELLS: Record<CreatureTokenSize, number> = { tiny: 0.5, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 };
+export const CREATURE_TOKEN_SIZE_SCALES: Record<CreatureTokenSize, number> = { tiny: 0.25, small: 0.5, medium: 1, large: 1.5, huge: 2, gargantuan: 2.6 };
+/// Ширина токена в клітинках сітки: малий — половина середнього, крихітний — чверть, великий — 2×2, гігантський — 4×4.
+export const CREATURE_SIZE_CELLS: Record<CreatureTokenSize, number> = { tiny: 0.25, small: 0.5, medium: 1, large: 2, huge: 3, gargantuan: 4 };
 export const CREATURE_TOKEN_SIZE_LABELS: Record<CreatureTokenSize, string> = {
   tiny: "Крихітний",
   small: "Малий",

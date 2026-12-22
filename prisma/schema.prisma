@@ -1607,6 +1607,7 @@ model GameSession {
   darkvisionLook           String                     @default("grey") @map("darkvision_look") @db.VarChar(5)
   houseRules               Json                       @default("{}") @map("house_rules")
   activePartyId            Int?                       @map("active_party_id")
+  combatSceneId            Int?                       @map("combat_scene_id")
   combatants               GameCombatant[]            @relation("GameSessionCombatants")
   mapCreatures             GameMapCreature[]
   parties                  GameParty[]                @relation("GamePartySession")
@@ -1615,12 +1616,14 @@ model GameSession {
   activeParty              GameParty?                 @relation("GameSessionActiveParty", fields: [activePartyId], references: [id], onUpdate: NoAction)
   activeScene              GameScene?                 @relation("GameSessionActiveScene", fields: [activeSceneId], references: [id], onUpdate: NoAction)
   combatCurrentCombatant   GameCombatant?             @relation("GameSessionCurrentCombatant", fields: [combatCurrentCombatantId], references: [id], onUpdate: NoAction)
+  combatScene              GameScene?                 @relation("GameSessionCombatScene", fields: [combatSceneId], references: [id], onUpdate: NoAction)
   owner                    User                       @relation(fields: [ownerUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   customFeatures           GameSessionCustomFeature[]
   customSkills             GameSessionCustomSkill[]
   members                  GameSessionMember[]
 
   @@index([ownerUserId], map: "game_session_owner_idx")
+  @@index([combatSceneId])
   @@map("game_session")
 }
 
@@ -1733,6 +1736,7 @@ model GameScene {
   heroTokens         GameSceneToken[]
   walls              GameSceneWall[]
   activeIn           GameSession[]        @relation("GameSessionActiveScene")
+  combatIn           GameSession[]        @relation("GameSessionCombatScene")
   openedBy           GameSessionMember[]  @relation("GameSceneOpenedBy")
 
   @@index([sessionId], map: "game_scene_session_idx")
@@ -1798,6 +1802,7 @@ model GameSceneLight {
   directionDegrees Int       @default(0) @map("direction_degrees") @db.SmallInt
   effect           String    @default("steady") @db.VarChar(7)
   flickerSpeed     Int       @default(100) @map("flicker_speed") @db.SmallInt
+  sun              String?
   scene            GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([sceneId], map: "game_scene_light_scene_idx")
@@ -1822,6 +1827,7 @@ model GameSceneObject {
   appearance  Json?
   heightScale Float     @default(1) @map("height_scale") @db.Real
   groupKey    String?   @map("group_key") @db.Uuid
+  heightFeet  Int?      @map("height_feet") @db.SmallInt
   scene       GameScene @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([imageKey], map: "game_scene_object_image_idx")

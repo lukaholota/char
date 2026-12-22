@@ -19,7 +19,7 @@ export async function findMemberRequest(rawSessionId: string): Promise<MemberReq
   const membership = await findMembership(sessionId, userId);
   if (!membership) return respondWithError(403, "not_member");
   const isGm = membership.role === "GM";
-  const viewedSceneId = findViewedSceneId({ isGm, activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
+  const viewedSceneId = findViewedSceneId({ activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
   return { userId, sessionId, isGm, isArchived: membership.gameSession.archivedAt !== null, viewedSceneId };
 }
 

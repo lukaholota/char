@@ -22,7 +22,7 @@ export function useMapCombat({ view, heroes, creatures, canPick, canOpenActions,
   const combat = useShownCombat(view);
   const turnId = combat?.currentId ?? null;
   const round = combat?.round;
-  const turnScene = view.viewedSceneId === view.activeSceneId ? view.viewedSceneId : null;
+  const turnScene = view.viewedSceneId === view.combat?.sceneId ? view.viewedSceneId : null;
   const previousTurn = useRef({ id: turnId, round });
   useEffect(() => {
     const previous = previousTurn.current;

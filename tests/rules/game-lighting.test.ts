@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MapFrame } from "@/rules/game-grid";
-import { buildSceneLightViews, buildSceneSight, clipPolygonToCone, DEFAULT_LIGHT_LOOK, findObjectShadow, findPointSight, hasLight, isTokenSeen, LIGHT_PRESETS, parseDarkvisionLook, parseLightLook, parseLightSource, parseSceneLighting, parseTokenLight, type SightInput } from "@/rules/game-lighting";
+import { buildSceneLightViews, buildSceneSight, clipPolygonToCone, DEFAULT_LIGHT_LOOK, findPointSight, hasLight, isDaylight, isTokenSeen, LIGHT_PRESETS, SUN_PRESETS, parseDarkvisionLook, parseLightLook, parseLightSource, parseSceneLighting, parseTokenLight, type SightInput } from "@/rules/game-lighting";
 import { collectSightSegments } from "@/rules/game-walls";
+import { findClosedOutlines } from "@/rules/wall-outlines";
 
 const at = (x: number, y: number) => ({ x, y });
 const look = DEFAULT_LIGHT_LOOK;
@@ -12,7 +13,7 @@ const input = (overrides: Partial<SightInput>): SightInput => ({ lighting: "dark
 const sightAt = (point: { x: number; y: number }, overrides: Partial<SightInput>) => findPointSight(point, buildSceneSight(input(overrides))!);
 
 describe("parsing", () => {
-  it("accepts known lighting, light feet 0–300 and a source inside the map", () => {
+  it("accepts known lighting, light feet 0–300 and a source up to half a map beyond the edge", () => {
     expect(parseSceneLighting("dim")).toBe("dim");
     expect(parseSceneLighting("night")).toBeNull();
     expect(parseTokenLight({ brightFeet: 20, dimFeet: 20 })).toEqual({ brightFeet: 20, dimFeet: 20 });
@@ -20,7 +21,10 @@ describe("parsing", () => {
     expect(parseTokenLight({ brightFeet: 1.5, dimFeet: 0 })).toBeNull();
     expect(parseTokenLight(null)).toBeNull();
     expect(parseLightSource({ at: at(0.2, 0.3), brightFeet: 5, dimFeet: 5 })).toEqual({ at: at(0.2, 0.3), brightFeet: 5, dimFeet: 5, look });
-    expect(parseLightSource({ at: at(1.2, 0.3), brightFeet: 5, dimFeet: 5, look })).toBeNull();
+    expect(parseLightSource({ at: at(1.2, -0.3), brightFeet: 5, dimFeet: 5, look })).toMatchObject({ at: at(1.2, -0.3) });
+    expect(parseLightSource({ at: at(1.6, 0.3), brightFeet: 5, dimFeet: 5, look })).toBeNull();
+    expect(parseLightSource({ at: at(0.2, 0.3), brightFeet: 5, dimFeet: 5, look, sun: "low" })).toMatchObject({ sun: "low" });
+    expect(parseLightSource({ at: at(0.2, 0.3), brightFeet: 5, dimFeet: 5, look, sun: "moon" })).toBeNull();
     expect(parseLightSource({ brightFeet: 5, dimFeet: 5 })).toBeNull();
     expect(hasLight({ brightFeet: 0, dimFeet: 0 })).toBe(false);
     expect(LIGHT_PRESETS.find((preset) => preset.key === "torch")).toMatchObject({ brightFeet: 20, dimFeet: 20 });
@@ -48,7 +52,7 @@ describe("parsing", () => {
   it("players get only lights that are on", () => {
     const blue = { color: "#2563eb", coneDegrees: 60, directionDegrees: 90, effect: "flicker" as const };
     const rows = [{ id: 1, x: 0.2, y: 0.3, brightFeet: 20, dimFeet: 20, isOn: true, ...blue }, { id: 2, x: 0.5, y: 0.5, brightFeet: 5, dimFeet: 5, isOn: false, ...look }];
-    expect(buildSceneLightViews(rows, false)).toEqual([{ id: 1, at: at(0.2, 0.3), brightFeet: 20, dimFeet: 20, isOn: true, look: blue }]);
+    expect(buildSceneLightViews(rows, false)).toEqual([{ id: 1, at: at(0.2, 0.3), brightFeet: 20, dimFeet: 20, isOn: true, sun: null, look: blue }]);
     expect(buildSceneLightViews(rows, true).map((light) => light.id)).toEqual([1, 2]);
   });
 });
@@ -127,28 +131,28 @@ describe("isTokenSeen", () => {
   });
 });
 
-describe("findObjectShadow", () => {
-  const torchAt = (x: number, y: number) => ({ at: at(x, y), brightFeet: 20, dimFeet: 20, look });
-  const shadowAt = (point: { x: number; y: number }, overrides: Partial<SightInput>) => findObjectShadow(point, buildSceneSight(input(overrides))!);
+describe("daylight", () => {
+  const house = [at(0.4, 0.45), at(0.4, 0.4), at(0.6, 0.4), at(0.6, 0.6), at(0.4, 0.6), at(0.4, 0.55)];
+  const segments = collectSightSegments([house], 1);
+  const outlines = findClosedOutlines(collectSightSegments([[...house, house[0]]], 1));
+  const eyes = [{ at: at(0.5, 0.5), darkvisionFeet: 0 }];
+  const lamp = { at: at(-0.2, 0.5), brightFeet: 5, dimFeet: 5, look };
 
-  it("falls away from the light, longer and fainter in dim light", () => {
-    const near = shadowAt(at(0.4, 0.5), { lights: [torchAt(0.3, 0.5)] })!;
-    const far = shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5)] })!;
-    expect(near.x).toBeGreaterThan(0);
-    expect(near.y).toBeCloseTo(0);
-    expect(near.opacity).toBeGreaterThan(far.opacity);
-    expect(Math.hypot(far.x, far.y)).toBeGreaterThan(Math.hypot(near.x, near.y));
-    expect(far.blur).toBeGreaterThan(near.blur);
-    const below = shadowAt(at(0.3, 0.8), { lights: [torchAt(0.3, 0.5)] })!;
-    expect(below.x).toBeCloseTo(0);
-    expect(below.y).toBeGreaterThan(0);
+  it("a source beyond the edge lights the whole map except what walls of a building hide", () => {
+    const lights = [{ ...lamp, isDaylight: true }];
+    expect(sightAt(at(0.95, 0.5), { lights, segments, outlines, eyes: [{ at: at(0.9, 0.9), darkvisionFeet: 0 }] })).toBe("bright");
+    expect(sightAt(at(0.55, 0.5), { lights, segments, outlines, eyes })).toBe("bright");
+    expect(sightAt(at(0.42, 0.42), { lights, segments, outlines, eyes })).toBe("hidden");
   });
 
-  it("follows the nearest light that reaches the object through walls", () => {
-    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5), torchAt(0.7, 0.5)] })!.x).toBeLessThan(0);
-    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5), torchAt(0.7, 0.5)], segments: collectSightSegments([[at(0.65, 0), at(0.65, 1)]], 1) })!.x).toBeGreaterThan(0);
-    expect(shadowAt(at(0.6, 0.5), { lights: [torchAt(0.3, 0.5)], segments: wallAtHalf })).toBeNull();
-    expect(shadowAt(at(0.75, 0.5), { lights: [torchAt(0.3, 0.5)] })).toBeNull();
-    expect(shadowAt(at(0.3, 0.5), { lights: [torchAt(0.3, 0.5)] })).toMatchObject({ x: 0, y: 0 });
+  it("a torch carried off the map stays a torch, and a lamp without bright light gives a dim day", () => {
+    expect(sightAt(at(0.12, 0.5), { lights: [lamp] })).toBe("dim");
+    expect(sightAt(at(0.3, 0.5), { lights: [lamp] })).toBe("hidden");
+    expect(sightAt(at(0.3, 0.5), { lights: [{ ...lamp, brightFeet: 0, isDaylight: true }] })).toBe("dim");
+  });
+
+  it("is any sun, and any source outside the map", () => {
+    expect([lamp, { ...lamp, at: at(0.5, 0.5) }, { ...lamp, at: at(0.5, 0.5), sun: "low" as const }].map(isDaylight)).toEqual([true, false, true]);
+    expect(SUN_PRESETS.map((preset) => preset.sun)).toEqual(["zenith", "low"]);
   });
 });

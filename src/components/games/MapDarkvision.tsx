@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MAP_VIEW_WIDTH } from "@/rules/game-grid";
 import type { DarkvisionLook, SceneSight } from "@/rules/game-lighting";
 import type { ViewPoint } from "@/rules/map-visibility";
+import { buildOpenAirPath } from "@/rules/object-shadow";
 import { MAP_VIEWPORT_PAINT_STYLE } from "./MapOverlay";
 import { Segmented } from "./MapToolbar";
 import type { CharacterView } from "./use-map-sight";
@@ -28,7 +29,7 @@ export function buildDarkvisionMask(sight: SceneSight): string | null {
   if (sight.lighting !== "dark" || !eyes.length) return null;
   const height = round(MAP_VIEW_WIDTH / sight.aspect);
   const gradients = [...eyes.map((eye, index) => buildDisc(`e${index}`, eye.at, eye.darkvision, "#fff")), ...sight.lights.map((light, index) => buildDisc(`l${index}`, light.at, light.reach, "#000"))].join("");
-  const lit = sight.lights.map((light, index) => `<polygon points="${toPoints(light.polygon)}" fill="url(#l${index})"/>`).join("");
+  const lit = sight.lights.map((light, index) => `<polygon points="${toPoints(light.polygon)}" fill="url(#l${index})"/>${light.buildings ? `<path d="${buildOpenAirPath(light.buildings)}" fill="#000" fill-rule="evenodd"/>` : ""}`).join("");
   const seen = eyes.map((eye, index) => `<polygon points="${toPoints(eye.polygon)}" fill="url(#e${index})"/>`).join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MAP_VIEW_WIDTH} ${height}" preserveAspectRatio="none"><defs>${gradients}<mask id="lit" maskUnits="userSpaceOnUse" x="0" y="0" width="${MAP_VIEW_WIDTH}" height="${height}"><rect width="${MAP_VIEW_WIDTH}" height="${height}" fill="#fff"/>${lit}</mask></defs><g mask="url(#lit)">${seen}</g></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;

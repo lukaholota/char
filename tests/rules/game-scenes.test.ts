@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryMap } from "@/lib/refs/map-library";
-import { GAME_SCENE_LIMITS, buildSceneListItems, filterLibraryMaps, findAutoSceneName, findLibraryMap, findQuickLibraryMaps, listLibraryPacks, findViewedSceneId, groupScenesByFolder, isLibraryMapKey, parseSceneFolder, isRoomUploadedMapKey, parseSceneMapSource, parseSceneName } from "@/rules/game-scenes";
+import { GAME_SCENE_LIMITS, buildSceneListItems, filterLibraryMaps, findAutoSceneName, findLibraryMap, findQuickLibraryMaps, listLibraryPacks, findHeroSceneId, findViewedSceneId, groupScenesByFolder, isLibraryMapKey, parseSceneFolder, isRoomUploadedMapKey, parseSceneMapSource, parseSceneName } from "@/rules/game-scenes";
 
 const catalog: LibraryMap[] = [
   { slug: "forest-road", name: "Лісова дорога", originalName: "Forest Road", pack: "dndavid", key: "library/maps/forest-road", width: 1600, height: 1000, grid: { columns: 32, rows: 20 } },
@@ -18,14 +18,18 @@ describe("parseSceneName", () => {
 });
 
 describe("findViewedSceneId", () => {
-  it("shows a player only the active scene, ignoring any open scene", () => {
-    expect(findViewedSceneId({ isGm: false, activeSceneId: 1, openSceneId: 2 })).toBe(1);
-    expect(findViewedSceneId({ isGm: false, activeSceneId: null, openSceneId: 2 })).toBeNull();
+  it("shows the separately opened scene, falling back to the active one", () => {
+    expect(findViewedSceneId({ activeSceneId: 1, openSceneId: 2 })).toBe(2);
+    expect(findViewedSceneId({ activeSceneId: 1, openSceneId: null })).toBe(1);
+    expect(findViewedSceneId({ activeSceneId: null, openSceneId: null })).toBeNull();
   });
-  it("shows the GM the open scene, falling back to the active one", () => {
-    expect(findViewedSceneId({ isGm: true, activeSceneId: 1, openSceneId: 2 })).toBe(2);
-    expect(findViewedSceneId({ isGm: true, activeSceneId: 1, openSceneId: null })).toBe(1);
-    expect(findViewedSceneId({ isGm: true, activeSceneId: null, openSceneId: null })).toBeNull();
+});
+
+describe("findHeroSceneId", () => {
+  it("puts a player's hero where the player looks, the GM's own hero on the active scene", () => {
+    expect(findHeroSceneId({ role: "PLAYER", openSceneId: 2 }, 1)).toBe(2);
+    expect(findHeroSceneId({ role: "PLAYER", openSceneId: null }, 1)).toBe(1);
+    expect(findHeroSceneId({ role: "GM", openSceneId: 2 }, 1)).toBe(1);
   });
 });
 

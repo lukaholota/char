@@ -43,13 +43,16 @@ export type TokenGroupBinding = Pick<MapGroup, "isGrouped" | "moveWith" | "findM
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
 export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; creatureId?: number; persId?: number };
 
+/// Найменший розмір на екрані теж ділиться, інакше на дрібній мапі маленька істота зрівнялася б із середньою.
+const findSmallestTokenPx = (cells: number) => SMALLEST_TOKEN_ON_SCREEN_PX * Math.min(1, cells);
+
 export function findBoardTokenSize(layout: TokenLayout, cells: number, sizeScale: number): string {
-  if (layout.cellPx) return `max(calc(${(layout.cellPx * cells).toFixed(2)}px * var(--map-zoom, 1)), ${SMALLEST_TOKEN_ON_SCREEN_PX}px)`;
+  if (layout.cellPx) return `max(calc(${(layout.cellPx * cells).toFixed(2)}px * var(--map-zoom, 1)), ${findSmallestTokenPx(cells)}px)`;
   return `${Math.round(TOKEN_SIZE_PX * layout.scale * sizeScale)}px`;
 }
 
 export function findGhostTokenSize(layout: TokenLayout, cells: number, sizeScale: number): number {
-  if (layout.cellPx) return Math.round(Math.max(SMALLEST_TOKEN_ON_SCREEN_PX, layout.cellPx * cells * layout.zoom));
+  if (layout.cellPx) return Math.round(Math.max(findSmallestTokenPx(cells), layout.cellPx * cells * layout.zoom));
   return Math.round(TOKEN_SIZE_PX * layout.scale * sizeScale);
 }
 
@@ -73,12 +76,18 @@ export function snapTokenPosition(position: TokenPosition, layout: TokenLayout, 
 }
 
 /// Поки інструмент мапи забирає дотики собі, токени для них прозорі, тож вибраний дотиком токен шукаємо за рамкою кнопки.
+const SMALLEST_TAP_AREA_PX = 24;
 type ScreenPoint = { clientX: number; clientY: number };
 const isPointInRect = (point: ScreenPoint, rect: DOMRect) => point.clientX >= rect.left && point.clientX <= rect.right && point.clientY >= rect.top && point.clientY <= rect.bottom;
 
+function isPointOnToken(point: ScreenPoint, rect: DOMRect): boolean {
+  const reach = Math.max(SMALLEST_TAP_AREA_PX, rect.width) / 2;
+  return Math.abs(point.clientX - (rect.left + rect.right) / 2) <= reach && Math.abs(point.clientY - (rect.top + rect.bottom) / 2) <= reach;
+}
+
 export function findTappedTokenKey(board: HTMLElement | null, point: ScreenPoint): string | null {
   const buttons = [...(board?.querySelectorAll<HTMLElement>("[data-token-tap]") ?? [])];
-  return buttons.findLast((button) => isPointInRect(point, button.getBoundingClientRect()))?.dataset.tokenTap ?? null;
+  return buttons.findLast((button) => isPointOnToken(point, button.getBoundingClientRect()))?.dataset.tokenTap ?? null;
 }
 
 /// Обʼєкт ширший за пів мапи (план поверху, підлога) не ловить дотик — інакше будь-який дотик до мапи відкривав би обʼєкти.

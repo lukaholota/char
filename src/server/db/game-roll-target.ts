@@ -51,15 +51,15 @@ const CREATURE_ROW_SELECT = {
   isNameHidden: true,
 } satisfies Prisma.GameMapCreatureSelect;
 
-/// Ціль — лише істота активної сцени, що стоїть на мапі: підготовка майстра (під мапою чи в іншій сцені) не видає себе в журналі.
+/// Ціль — лише істота сцени, яку бачить автор кидка, що стоїть на мапі: інші сцени майстра не видають себе в журналі.
 /// Істота зникла або знята з мапи, поки кидок чекав у черзі, — кидок лишається без цілі; чужа кімната — відмова.
 /// damageDefenses — опори цілі, що змінили шкоду: їх бачать усі в журналі.
 /// review — шкода чекає майстра: хіти не знято, захисти цілі лише запропоновано.
 /// tempHpChange — скільки шкоди забрали тимчасові хіти: скасування повертає їх окремо від звичайних.
 export type RolledTarget = { columns: RollTargetEffect; damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number; review?: DamageReview };
 
-export async function applyRollTarget(tx: Prisma.TransactionClient, sessionId: number, target: GameRollTargetDraft, roll: GameRoll, isReviewed = false): Promise<GameSessionResult<RolledTarget | null>> {
-  const rows = await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, scene: { activeIn: { some: { id: sessionId } } } }, select: CREATURE_ROW_SELECT });
+export async function applyRollTarget(tx: Prisma.TransactionClient, sessionId: number, sceneId: number | null, target: GameRollTargetDraft, roll: GameRoll, isReviewed = false): Promise<GameSessionResult<RolledTarget | null>> {
+  const rows = sceneId === null ? [] : await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId }, select: CREATURE_ROW_SELECT });
   const findCreature = await loadRoomCreatures(rows);
   const creature = buildMapCreatureViews(rows, findCreature, true).find((view) => view.id === target.creatureId);
   const row = rows.find((candidate) => candidate.id === target.creatureId);
@@ -79,11 +79,11 @@ export async function applyRollTarget(tx: Prisma.TransactionClient, sessionId: n
 }
 
 /// Кожна істота в зоні кидає свій ряткидок тут, на сервері: гравець не підкрутить чужий к20.
-/// Істоти поза активною сценою чи зняті з мапи пропускаються — зона лишається такою, як її побачили всі.
+/// Істоти поза сценою автора кидка чи зняті з мапи пропускаються — зона лишається такою, як її побачили всі.
 /// Герой кидає теж тут, з бонусом свого листа; хіти з листа знімає сам гравець кнопкою в журналі.
-export async function applySaveTargets(tx: Prisma.TransactionClient, sessionId: number, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>): Promise<StoredSaves | null> {
+export async function applySaveTargets(tx: Prisma.TransactionClient, sessionId: number, sceneId: number | null, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>): Promise<StoredSaves | null> {
   const { effect } = draft;
-  const rows = await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, scene: { activeIn: { some: { id: sessionId } } } }, select: CREATURE_ROW_SELECT });
+  const rows = sceneId === null ? [] : await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId }, select: CREATURE_ROW_SELECT });
   const findCreature = await loadRoomCreatures(rows);
   const views = buildMapCreatureViews(rows, findCreature, true);
   const saveRows: StoredSaveRow[] = [];

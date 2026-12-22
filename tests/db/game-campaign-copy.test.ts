@@ -51,8 +51,8 @@ async function createFullScene(sessionId: number, gmId: number) {
   await prisma.gameScene.update({ where: { id: sceneId }, data: { lighting: "dark", gridColumns: 14, weather: "rain", terrainRevision: 3, terrain: [{ id: "room01", kind: "erase", z: 0, target: "both", points: [] }] } });
   await prisma.gameSceneArea.create({ data: { sceneId, userId: gmId, shape: "circle", sizeFeet: 20, originX: 0.5, originY: 0.5 } });
   await prisma.gameSceneDrawing.create({ data: { sceneId, userId: gmId, color: "red", width: "medium", points: [[0, 0], [1, 1]] } });
-  await prisma.gameSceneLight.create({ data: { sceneId, x: 0.2, y: 0.3, brightFeet: 20, dimFeet: 40 } });
-  await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2 } });
+  await prisma.gameSceneLight.create({ data: { sceneId, x: -0.2, y: 0.3, brightFeet: 20, dimFeet: 40, sun: "low" } });
+  await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2, heightFeet: 12 } });
   await prisma.gameSceneWall.create({ data: { sceneId, kind: "wall", points: [[0, 0], [1, 0]] } });
   expect(await addMapCreatures(sessionId, gmId, { creatureKey: "goblin", ruleset: "RULES_2014", count: 1, customName: "Крук" })).toMatchObject({ ok: true });
   await prisma.gameMapCreature.updateMany({ where: { gameSceneId: sceneId }, data: { resources: [{ id: randomUUID(), name: "Стріли", max: 3, remaining: 1 }] } });
@@ -142,7 +142,7 @@ describe("копія нічого не забуває", () => {
   const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_custom_feature", "game_session_custom_skill"];
   const PLAYERS_AND_PLAY_TABLES = ["game_combatant", "game_party", "game_roll_event", "game_scene_hero_token", "game_scene_token", "game_session", "game_session_member"];
   const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name"];
-  const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];
+  const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_scene_id", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];
 
   it("усі таблиці кампанії й сцени враховано", async () => {
     const tables = await prisma.$queryRaw<{ table_name: string }[]>`

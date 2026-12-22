@@ -132,7 +132,7 @@ export async function findSceneEditor(sessionId: number, userId: number, sceneId
   if (!membership) return fail("not_found");
   if (membership.gameSession.archivedAt) return fail("archived");
   const isGm = membership.role === "GM";
-  if (!isGm && findViewedSceneId({ isGm, activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId }) !== sceneId) return fail("scene_changed");
+  if (!isGm && findViewedSceneId({ activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId }) !== sceneId) return fail("scene_changed");
   return succeed({ isGm });
 }
 

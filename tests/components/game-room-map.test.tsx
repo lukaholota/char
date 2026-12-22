@@ -679,7 +679,7 @@ describe("мапа кімнати", () => {
     const statblock = screen.getByRole("dialog", { name: "Гоблін 2" });
     fireEvent.click(within(statblock).getByRole("button", { name: "Крихітний" }));
     expect(mocks.setMapCreatureSizeAction).toHaveBeenCalledWith(9, 62, "tiny");
-    expect(readSize(/«Гоблін 2»/)).toBe(onMap(26));
+    expect(readSize(/«Гоблін 2»/)).toBe(onMap(11));
 
     fireEvent.keyDown(statblock, { key: "Escape" });
     openViewTool();
@@ -711,7 +711,7 @@ describe("мапа кімнати", () => {
 
   it("майстер відкриває статблок істоти з черги бою", () => {
     const shade = goblin(91, 1, { x: 0.5, y: 0.5 });
-    const combat = { round: 1, currentId: 1, combatants: [{ id: 1, initiative: 14, hero: null, creature: shade }] };
+    const combat = { sceneId: 1, round: 1, currentId: 1, combatants: [{ id: 1, initiative: 14, hero: null, creature: shade }] };
     render(
       <CombatTurnProvider combat={combat}>
         <GameRoomMap view={gmView({ combat, creatures: [shade] })} />
@@ -723,7 +723,7 @@ describe("мапа кімнати", () => {
   });
 
   it("токен героя, чий зараз хід, підсвічено для всіх, а токен того, хто чекає, — ні", () => {
-    const combat = { round: 1, currentId: 1, combatants: [{ id: 1, initiative: 15, hero: { persId: 30, userId: 3, name: "Торин", avatarUrl: null }, creature: null }] };
+    const combat = { sceneId: 1, round: 1, currentId: 1, combatants: [{ id: 1, initiative: 15, hero: { persId: 30, userId: 3, name: "Торин", avatarUrl: null }, creature: null }] };
     render(
       <CombatTurnProvider combat={combat}>
         <GameRoomMap view={buildView({ combat, members: [member(1, "GM", null), member(2, "PLAYER", "Арвен", { x: 0.2, y: 0.2 }), member(3, "PLAYER", "Торин", { x: 0.5, y: 0.5 })] })} />
@@ -735,7 +735,7 @@ describe("мапа кімнати", () => {
   });
 
   it("обрана аура замінює рамку ходу на токені", () => {
-    const combat = { round: 1, currentId: 1, combatants: [{ id: 1, initiative: 15, hero: { persId: 30, userId: 3, name: "Торин", avatarUrl: null }, creature: null }] };
+    const combat = { sceneId: 1, round: 1, currentId: 1, combatants: [{ id: 1, initiative: 15, hero: { persId: 30, userId: 3, name: "Торин", avatarUrl: null }, creature: null }] };
     render(
       <CombatTurnProvider combat={combat}>
         <GameRoomMap view={buildView({ combat, members: [member(1, "GM", null), { ...member(3, "PLAYER", "Торин", { x: 0.5, y: 0.5 }), conditions: { conditions: ["spotlit-arcane"], exhaustionLevel: 0 } }] })} />
@@ -1633,6 +1633,13 @@ describe("інструменти мапи на весь екран", () => {
     expect(mocks.editSceneTerrainAction).toHaveBeenLastCalledWith(7, 90, { removedIds: [], put: [expect.objectContaining({ kind: "wall", points: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.2 }] })] });
   });
 
+  it("поки майстер розміщує героїв, плашка «Поза мапою» не закриває мапу від дотику", () => {
+    const { dialog } = openFullscreen(gmView({ grid }));
+    expect(within(dialog).getByRole("button", { name: /^Поза мапою/ })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Розмістити" }));
+    expect(within(dialog).queryByRole("button", { name: /^Поза мапою/ })).toBeNull();
+  });
+
   it("майстер обводить кімнату рамкою й врізає двері; скасування повертає цілу стіну, а гравець інструмента не має", async () => {
     const { dialog, viewport, board } = openFullscreen(gmView({ grid }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Стіни" }));
@@ -2000,7 +2007,7 @@ describe("інструменти мапи на весь екран", () => {
     };
     const dropHero = (view: GameSessionView) => drop(view, /Токен «Арвен»/, mocks.moveGameTokenAction, 3);
     const dropGoblin = (view: GameSessionView) => drop(view, /Гоблін 1/, mocks.moveMapCreatureAction, 2);
-    const combat = { round: 1, currentId: 1, combatants: [] };
+    const combat = { sceneId: 1, round: 1, currentId: 1, combatants: [] };
 
     expect(dropHero(buildView({ grid, members }))).toEqual({ x: 0.5075, y: 0.585 });
     expect(dropHero(buildView({ grid, members, combat }))).toEqual({ x: 0.525, y: 0.55 });

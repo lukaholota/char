@@ -5,7 +5,7 @@ import { findActiveGmSession, signalGameSession, type GameSessionFailure, type G
 
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 const succeed = <T,>(value: T) => ({ ok: true as const, value });
-const toLightRow = ({ at, brightFeet, dimFeet, isOn, look }: LightSource & { isOn: boolean }) => ({ x: at.x, y: at.y, brightFeet, dimFeet, isOn, ...look, flickerSpeed: look.flickerSpeed ?? FLICKER_SPEED.default });
+const toLightRow = ({ at, brightFeet, dimFeet, isOn, look, sun }: LightSource & { isOn: boolean }) => ({ x: at.x, y: at.y, brightFeet, dimFeet, isOn, sun: sun ?? null, ...look, flickerSpeed: look.flickerSpeed ?? FLICKER_SPEED.default });
 
 export async function setSceneLighting(sessionId: number, userId: number, sceneId: number, lighting: SceneLighting): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);

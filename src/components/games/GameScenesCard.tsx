@@ -68,7 +68,7 @@ function SceneFolders({ view, onEdit, onOpened }: { view: GameSessionView; onEdi
   const listScenes = (scenes: GameSceneListItem[]) => (
     <ul className="space-y-2">
       {scenes.map((scene) => (
-        <SceneRow key={scene.id} sessionId={view.id} scene={scene} isOpen={scene.id === view.viewedSceneId} onEdit={() => onEdit(scene)} onOpened={onOpened} />
+        <SceneRow key={scene.id} sessionId={view.id} scene={scene} players={describeScenePlayers(view, scene)} isOpen={scene.id === view.viewedSceneId} onEdit={() => onEdit(scene)} onOpened={onOpened} />
       ))}
     </ul>
   );
@@ -94,6 +94,16 @@ function SceneFolders({ view, onEdit, onOpened }: { view: GameSessionView; onEdi
   );
 }
 
+type ScenePlayers = { label: string | null; isEveryoneHere: boolean };
+
+/// Партія може розділитися по сценах, тож підпис називає героїв, щойно хтось із них не там, де решта.
+function describeScenePlayers(view: GameSessionView, scene: GameSceneListItem): ScenePlayers {
+  const heroes = view.members.filter((member) => member.role === "PLAYER");
+  const here = heroes.filter((hero) => hero.sceneId === scene.id);
+  if (here.length === heroes.length) return { label: scene.isActive || here.length ? "Гравці бачать" : null, isEveryoneHere: scene.isActive };
+  return { label: here.length ? `Тут: ${here.map((hero) => hero.persName ?? hero.name).join(", ")}` : null, isEveryoneHere: false };
+}
+
 function EmptyScenes({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="space-y-3">
@@ -106,7 +116,7 @@ function EmptyScenes({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function SceneRow({ sessionId, scene, isOpen, onEdit, onOpened }: { sessionId: number; scene: GameSceneListItem; isOpen: boolean; onEdit: () => void; onOpened?: () => void }) {
+function SceneRow({ sessionId, scene, players, isOpen, onEdit, onOpened }: { sessionId: number; scene: GameSceneListItem; players: ScenePlayers; isOpen: boolean; onEdit: () => void; onOpened?: () => void }) {
   const router = useModeRouter();
   const { isBusy, run } = useBusyAction(() => router.refresh());
   const open = () =>
@@ -131,10 +141,10 @@ function SceneRow({ sessionId, scene, isOpen, onEdit, onOpened }: { sessionId: n
       >
         <span className="block truncate text-base text-slate-100">{scene.name}</span>
         <span className="block text-xs text-slate-300">
-          {[isOpen ? "Відкрита" : null, scene.isActive ? "Гравці бачать" : null, scene.hasMap ? null : "Без мапи"].filter(Boolean).join(" · ") || " "}
+          {[isOpen ? "Відкрита" : null, players.label, scene.hasMap ? null : "Без мапи"].filter(Boolean).join(" · ") || " "}
         </span>
       </button>
-      {scene.isActive ? null : (
+      {players.isEveryoneHere ? null : (
         <Button type="button" variant="outline" onClick={show} disabled={isBusy} className="h-11 px-3 text-sm">
           Показати гравцям
         </Button>

@@ -42,7 +42,7 @@ export function useMapObjects({ view, shownFloor, editing, gridColumns, findDrop
   const add = async (imageKey: string, placement: ObjectPlacement, replacedId?: number, tempId = takeTempId()): Promise<number | null> => {
     if (sceneId === null) return null;
     if (replacedId !== undefined) link(replacedId, tempId);
-    const added: SceneObjectView = { ...placement, id: tempId, imageKey, imageUrl: buildMediaImageUrl(imageKey, "full") };
+    const added: SceneObjectView = { ...placement, id: tempId, imageKey, imageUrl: buildMediaImageUrl(imageKey, "full"), defaultHeightFeet: 0 };
     const result = await sendOptimistic(key, [...readShown(), added], () => addSceneObjectAction(view.id, sceneId, imageKey, placement));
     const waiting = waitingForId.get(tempId);
     waitingForId.delete(tempId);

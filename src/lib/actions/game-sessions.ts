@@ -3,7 +3,7 @@
 import { captureServerPostHogEvent } from "@/lib/monitoring/posthog-server";
 import { OFF_MAP_REACH, parseTokenPosition } from "@/rules/game-map";
 import { parseFloorId } from "@/rules/game-floors";
-import { parseMapTokenMoves } from "@/rules/map-group";
+import { parseMapTokenMoves, parsePositionMoves } from "@/rules/map-group";
 import { parseTokenTransform } from "@/rules/token-transform";
 import { parseCreatureResourceChange } from "@/rules/game-creature-resources";
 import { saveCreatureResourceChange } from "@/server/db/game-creature-resources";
@@ -15,7 +15,7 @@ import { parseCreatureTokenSize, parseCustomName, parseNewMapCreatures, parseTok
 import { parseTokenConditionChange } from "@/rules/token-conditions";
 import { parseSummonRequest } from "@/rules/summon-spells";
 import { isId, rejectBadInput, runAsUser, tooFast } from "@/server/game-sessions/game-action";
-import { activateGameScene, deleteGameScene, moveGameToken, moveMapTokens, openGameScene, transformHeroToken } from "@/server/db/game-scenes";
+import { activateGameScene, deleteGameScene, moveGameToken, moveMapTokens, openGameScene, placeHeroesOnScene, transformHeroToken } from "@/server/db/game-scenes";
 import { changeCreatureConditions, changeHeroConditions, clearBlessedMarks, markBlessedTargets } from "@/server/db/game-conditions";
 import { parseRollTargets } from "@/rules/map-target-picks";
 import { cancelGameRoll, confirmRollDamage, insertJournalMessage, undoRollDamage } from "@/server/db/game-roll-events";
@@ -160,6 +160,16 @@ export async function moveMapTokensAction(sessionId: number, sceneId: number, ra
     if (!isId(sessionId) || !isId(sceneId) || !moves || moves.heroes.length + moves.creatures.length === 0) return rejectBadInput;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
     return moveMapTokens(sessionId, userId, sceneId, moves);
+  });
+}
+
+export async function placeHeroesOnSceneAction(sessionId: number, sceneId: number, rawPlaced: unknown, rawFloor: unknown) {
+  const placed = parsePositionMoves(rawPlaced);
+  const floor = parseFloorId(rawFloor);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(sceneId) || !placed?.length || floor === undefined) return rejectBadInput;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return placeHeroesOnScene(sessionId, userId, sceneId, placed, floor);
   });
 }
 

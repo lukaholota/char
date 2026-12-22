@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MOVE_LIMIT, addRotation, changeGroupKeys, collectKeysInRect, collectMapGroups, changeMapGroups, parseGroupedKeys, findPointsMean, findGroupFrame, isPointInRect, parseGroupMoves, parseMapTokenMoves, parsePositionMoves, shiftGroup, findIdInGroupKey, turnAroundPivot } from "@/rules/map-group";
+import { GROUP_MOVE_LIMIT, addRotation, changeGroupKeys, collectKeysInRect, collectMapGroups, changeMapGroups, parseGroupedKeys, findPointsMean, findPartySpots, findGroupFrame, isPointInRect, parseGroupMoves, parseMapTokenMoves, parsePositionMoves, shiftGroup, findIdInGroupKey, turnAroundPivot } from "@/rules/map-group";
 import { OFF_MAP_REACH } from "@/rules/game-map";
 
 const rect = { x: 0.2, y: 0.2, width: 0.3, height: 0.3 };
@@ -143,5 +143,19 @@ describe("сталі групи", () => {
     expect(changeMapGroups(groups, ["object-3", "drawing-4"], true)).toEqual([["object-1", "object-2"], ["object-3", "drawing-4"]]);
     expect(changeMapGroups(groups, ["object-1", "object-2", "object-3"], false)).toEqual([["drawing-4", "object-5"]]);
     expect(changeMapGroups(groups, ["object-5"], true)).toEqual([["object-1", "object-2", "object-3"]]);
+  });
+});
+
+describe("findPartySpots", () => {
+  it("без сітки ставить партію колом навколо точки, не купою й не за краєм", () => {
+    const spots = findPartySpots({ x: 0.5, y: 0.5 }, 5, [], null, 2);
+    expect(spots[0]).toEqual({ x: 0.5, y: 0.5 });
+    expect(new Set(spots.map((spot) => `${spot.x.toFixed(3)}:${spot.y.toFixed(3)}`)).size).toBe(5);
+    expect(findPartySpots({ x: 0, y: 0 }, 5, [], null, 2).every((spot) => spot.x >= 0 && spot.y >= 0)).toBe(true);
+  });
+  it("на сітці обходить зайняті клітинки", () => {
+    const frame = { aspect: 1, grid: { columns: 10, offsetX: 0, offsetY: 0, isVisible: true } };
+    const [spot] = findPartySpots({ x: 0.55, y: 0.55 }, 1, [{ x: 0.55, y: 0.55 }], frame, 1);
+    expect(spot).not.toEqual({ x: 0.55, y: 0.55 });
   });
 });

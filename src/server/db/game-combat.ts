@@ -8,7 +8,7 @@ import {
   findCombatOrder,
   findCreatureInitiativeBonus,
   findTurnIndex,
-  isPickedForCombat,
+  isHeroAtScene,
   moveTurn,
   rollInitiative,
   type CombatantRow,
@@ -16,9 +16,13 @@ import {
   type CombatPresence,
   type CombatState,
 } from "@/rules/game-combat";
+import { findHeroSceneId, findViewedSceneId } from "@/rules/game-scenes";
 import { findActiveGmSession, findMembership, IN_ACTIVE_PARTY, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import type { PersWithRelations } from "@/server/db/pers-actions";
 import { PERS_SHEET_INCLUDE } from "@/server/db/pers-sheet-include";
+
+/// Бій без жодної сцени: істот на мапі немає.
+const NO_SCENE = 0;
 
 type Transaction = Prisma.TransactionClient;
 type NewCombatant = Pick<CombatantRow, "persId" | "gameMapCreatureId" | "initiative" | "initiativeBonus">;
@@ -29,14 +33,15 @@ const succeed = <T,>(value: T) => ({ ok: true as const, value });
 export async function startCombat(sessionId: number, userId: number, pick: CombatPick = null): Promise<GameSessionResult<{ combatantCount: number }>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
-  const newcomers = await rollNewCombatants(sessionId, { persIds: new Set(), creatureIds: new Set() }, pick);
+  const sceneId = findViewedSceneId({ activeSceneId: gm.value.gameSession.activeSceneId, openSceneId: gm.value.openSceneId });
+  const newcomers = await rollNewCombatants(sessionId, sceneId, { persIds: new Set(), creatureIds: new Set() }, pick);
   if (newcomers.length === 0) return fail("no_combatants");
   const started = await prisma.$transaction(async (tx) => {
     const state = await lockCombatState(tx, sessionId);
     if (state.round !== null) return fail("combat_active");
     await tx.gameCombatant.createMany({ data: newcomers.map((newcomer) => ({ ...newcomer, gameSessionId: sessionId })) });
-    const order = await readCombatOrder(tx, sessionId);
-    await tx.gameSession.update({ where: { id: sessionId }, data: { combatRound: 1, combatTurn: 0, combatCurrentCombatantId: order[0]?.id ?? null } });
+    const order = await readCombatOrder(tx, sessionId, sceneId);
+    await tx.gameSession.update({ where: { id: sessionId }, data: { combatRound: 1, combatTurn: 0, combatSceneId: sceneId, combatCurrentCombatantId: order[0]?.id ?? null } });
     return succeed({ combatantCount: order.length });
   });
   if (started.ok) await signalGameSession(sessionId, "session");
@@ -49,7 +54,7 @@ export async function endCombat(sessionId: number, userId: number): Promise<Game
   const ended = await prisma.$transaction(async (tx) => {
     const state = await lockCombatState(tx, sessionId);
     if (state.round === null) return fail("no_combat");
-    await tx.gameSession.update({ where: { id: sessionId }, data: { combatRound: null, combatTurn: null, combatCurrentCombatantId: null } });
+    await tx.gameSession.update({ where: { id: sessionId }, data: { combatRound: null, combatTurn: null, combatCurrentCombatantId: null, combatSceneId: null } });
     await tx.gameCombatant.deleteMany({ where: { gameSessionId: sessionId } });
     return succeed({ rounds: state.round });
   });
@@ -87,7 +92,7 @@ export async function endOwnCombatTurn(sessionId: number, userId: number, combat
 }
 
 async function moveCombatTurn(tx: Transaction, sessionId: number, state: CombatState & { round: number }, step: 1 | -1): Promise<GameSessionResult<null>> {
-  const order = await readCombatOrder(tx, sessionId);
+  const order = await readCombatOrder(tx, sessionId, state.sceneId);
   if (order.length === 0) return fail("no_combatants");
   const index = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
   const next = moveTurn({ round: state.round, index }, order.length, step);
@@ -136,7 +141,7 @@ export async function removeDefeatedCombatants(tx: Transaction, sessionId: numbe
 }
 
 async function removeQueuedCombatants(tx: Transaction, sessionId: number, state: CombatState & { round: number }, ids: number[]) {
-  const order = await readCombatOrder(tx, sessionId);
+  const order = await readCombatOrder(tx, sessionId, state.sceneId);
   const deleted = await tx.gameCombatant.deleteMany({ where: { id: { in: ids }, gameSessionId: sessionId } });
   if (!deleted.count) return false;
   const removed = new Set(ids);
@@ -156,8 +161,11 @@ async function removeQueuedCombatants(tx: Transaction, sessionId: number, state:
 export async function addMissingCombatants(sessionId: number, userId: number, pick: CombatPick = null): Promise<GameSessionResult<{ addedCount: number }>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
-  const known = await prisma.gameCombatant.findMany({ where: { gameSessionId: sessionId }, select: { persId: true, gameMapCreatureId: true } });
-  const newcomers = await rollNewCombatants(sessionId, collectKnownPresence(known), pick);
+  const [known, session] = await Promise.all([
+    prisma.gameCombatant.findMany({ where: { gameSessionId: sessionId }, select: { persId: true, gameMapCreatureId: true } }),
+    prisma.gameSession.findUnique({ where: { id: sessionId }, select: { combatSceneId: true, activeSceneId: true } }),
+  ]);
+  const newcomers = await rollNewCombatants(sessionId, session?.combatSceneId ?? session?.activeSceneId ?? null, collectKnownPresence(known), pick);
   const added = await prisma.$transaction(async (tx) => {
     const state = await lockCombatState(tx, sessionId);
     if (state.round === null) return fail("no_combat");
@@ -180,20 +188,16 @@ export async function takeRolledInitiative(tx: Transaction, sessionId: number, p
 }
 
 async function lockCombatState(tx: Transaction, sessionId: number): Promise<CombatState> {
-  const [row] = await tx.$queryRaw<{ combat_round: number | null; combat_turn: number | null; combat_current_combatant_id: number | null }[]>`
-    SELECT combat_round, combat_turn, combat_current_combatant_id FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
-  return { round: row?.combat_round ?? null, turn: row?.combat_turn ?? null, currentCombatantId: row?.combat_current_combatant_id ?? null };
+  const [row] = await tx.$queryRaw<{ combat_round: number | null; combat_turn: number | null; combat_current_combatant_id: number | null; combat_scene_id: number | null }[]>`
+    SELECT combat_round, combat_turn, combat_current_combatant_id, COALESCE(combat_scene_id, active_scene_id) AS combat_scene_id FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
+  return { round: row?.combat_round ?? null, turn: row?.combat_turn ?? null, currentCombatantId: row?.combat_current_combatant_id ?? null, sceneId: row?.combat_scene_id ?? null };
 }
 
-function findPlacedActiveSceneCreatures(sessionId: number): Prisma.GameMapCreatureWhereInput {
-  return { gameSessionId: sessionId, tokenX: { not: null }, scene: { activeIn: { some: { id: sessionId } } } };
-}
-
-async function readCombatOrder(tx: Transaction, sessionId: number): Promise<CombatantRow[]> {
+async function readCombatOrder(tx: Transaction, sessionId: number, sceneId: number | null): Promise<CombatantRow[]> {
   const [rows, members, creatures] = await Promise.all([
     tx.gameCombatant.findMany({ where: { gameSessionId: sessionId } }),
     tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { persId: true } }),
-    tx.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true } }),
+    tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId ?? NO_SCENE, tokenX: { not: null } }, select: { id: true } }),
   ]);
   const presence: CombatPresence = {
     persIds: new Set(members.flatMap((member) => (member.persId === null ? [] : [member.persId]))),
@@ -203,7 +207,7 @@ async function readCombatOrder(tx: Transaction, sessionId: number): Promise<Comb
 }
 
 async function keepTurnOnCurrentCombatant(tx: Transaction, sessionId: number, state: CombatState): Promise<void> {
-  const order = await readCombatOrder(tx, sessionId);
+  const order = await readCombatOrder(tx, sessionId, state.sceneId);
   const index = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
   await tx.gameSession.update({ where: { id: sessionId }, data: { combatTurn: index, combatCurrentCombatantId: order[index]?.id ?? null } });
 }
@@ -215,16 +219,16 @@ function collectKnownPresence(known: { persId: number | null; gameMapCreatureId:
   };
 }
 
-async function rollNewCombatants(sessionId: number, known: CombatPresence, pick: CombatPick): Promise<NewCombatant[]> {
-  const [members, creatures, session] = await Promise.all([
-    prisma.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { persId: true } }),
-    prisma.gameMapCreature.findMany({ where: findPlacedActiveSceneCreatures(sessionId), select: { id: true, creatureKey: true, ruleset: true, isAlly: true, controllerMemberId: true, hpCurrent: true } }),
+async function rollNewCombatants(sessionId: number, sceneId: number | null, known: CombatPresence, pick: CombatPick): Promise<NewCombatant[]> {
+  const [persIds, creatures, session] = await Promise.all([
+    listCombatHeroes(sessionId, sceneId, pick),
+    prisma.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId ?? NO_SCENE, tokenX: { not: null } }, select: { id: true, creatureKey: true, ruleset: true, isAlly: true, controllerMemberId: true, hpCurrent: true } }),
     prisma.gameSession.findUnique({ where: { id: sessionId }, select: { houseRules: true } }),
   ]);
-  const newPersIds = members.flatMap((member) => (member.persId === null || known.persIds.has(member.persId) || !isPickedForCombat(pick, "persIds", member.persId) ? [] : [member.persId]));
+  const newPersIds = persIds.filter((persId) => !known.persIds.has(persId));
   const removeDefeated = parseCampaignHouseRules(session?.houseRules).isDefeatedAutoRemoved;
   const eligibleCreatures = removeDefeated ? creatures.filter((row) => row.isAlly || row.controllerMemberId !== null || row.hpCurrent === null || row.hpCurrent > 0) : creatures;
-  const pickedCreatures = eligibleCreatures.filter((creature) => !known.creatureIds.has(creature.id) && isPickedForCombat(pick, "creatureIds", creature.id));
+  const pickedCreatures = eligibleCreatures.filter((creature) => !known.creatureIds.has(creature.id) && (pick === null || pick.creatureIds.includes(creature.id)));
   const [heroes, findCreature] = await Promise.all([listHeroesAwaitingRoll(newPersIds), loadRoomCreatures(pickedCreatures)]);
   const monsters = pickedCreatures
     .map((creature) => {
@@ -232,6 +236,24 @@ async function rollNewCombatants(sessionId: number, known: CombatPresence, pick:
       return { persId: null, gameMapCreatureId: creature.id, initiative: rollInitiative(initiativeBonus), initiativeBonus };
     });
   return [...heroes, ...monsters];
+}
+
+/// Вибраних на мапі героїв беремо звідусіль; без вибору — лише тих, хто на сцені бою.
+async function listCombatHeroes(sessionId: number, sceneId: number | null, pick: CombatPick): Promise<number[]> {
+  const [heroes, session] = await Promise.all([
+    prisma.gameSessionMember.findMany({
+      where: { gameSessionId: sessionId, persId: { not: null }, ...IN_ACTIVE_PARTY },
+      select: { userId: true, role: true, persId: true, sceneTokens: { select: { sceneId: true } } },
+    }),
+    prisma.gameSession.findUnique({ where: { id: sessionId }, select: { activeSceneId: true, members: { where: { heroSlot: 0 }, select: { userId: true, openSceneId: true } } } }),
+  ]);
+  const openSceneIds = new Map(session?.members.map((owner) => [owner.userId, owner.openSceneId]));
+  return heroes.flatMap(({ persId, userId, role, sceneTokens }) => {
+    if (persId === null) return [];
+    if (pick) return pick.persIds.includes(persId) ? [persId] : [];
+    const hero = { hasToken: sceneTokens.some((token) => token.sceneId === sceneId), sceneId: findHeroSceneId({ role, openSceneId: openSceneIds.get(userId) ?? null }, session?.activeSceneId ?? null) };
+    return isHeroAtScene(hero, sceneId) ? [persId] : [];
+  });
 }
 
 /// Гравці кидають ініціативу самі; бонус зберігаємо лише для рівності кидків.

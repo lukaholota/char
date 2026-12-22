@@ -60,6 +60,13 @@ async function createTable() {
 const findHero = async (sessionId: number, viewerId: number, heroId: number) => (await findGameSessionView(sessionId, viewerId))!.members.find((member) => member.heroId === heroId)!;
 
 describe("освітлення сцени", () => {
+  it("сонце за краєм мапи зберігається й доходить до гравця", async () => {
+    const { gm, player, sessionId, sceneId } = await createTable();
+    const sun = { ...torch, at: { x: -0.1, y: 0.4 }, sun: "low" as const };
+    expect(await saveSceneLight(sessionId, gm.id, sceneId, null, sun)).toMatchObject({ ok: true });
+    expect((await findGameSessionView(sessionId, player.id))!.lights).toMatchObject([{ at: sun.at, sun: "low" }]);
+  });
+
   it("майстер вмикає темряву й ставить світло; гравець не може й не бачить вимкнених джерел; нова мапа все скидає", async () => {
     const { gm, player, sessionId, sceneId } = await createTable();
     expect((await findGameSessionView(sessionId, player.id))!.lighting).toBe("off");
@@ -74,7 +81,7 @@ describe("освітлення сцени", () => {
 
     const playerView = (await findGameSessionView(sessionId, player.id))!;
     expect(playerView.lighting).toBe("dark");
-    expect(playerView.lights).toEqual([{ id: lit.value.id, at: torch.at, brightFeet: 20, dimFeet: 20, isOn: true, look: DEFAULT_LIGHT_LOOK }]);
+    expect(playerView.lights).toEqual([{ id: lit.value.id, at: torch.at, brightFeet: 20, dimFeet: 20, isOn: true, sun: null, look: DEFAULT_LIGHT_LOOK }]);
     expect((await findGameSessionView(sessionId, gm.id))!.lights.map((light) => light.isOn)).toEqual([true, false]);
 
     const lantern = { ...torch, look: { color: "#38bdf8", coneDegrees: 60, directionDegrees: 90, effect: "flicker" as const, flickerSpeed: 50 } };

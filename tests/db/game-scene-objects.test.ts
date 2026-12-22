@@ -91,6 +91,9 @@ describe("обʼєкти сцени", () => {
 
     expect(await changeSceneObject(table.sessionId, table.player.id, table.sceneId, id, { ...chest, rotation: 0 })).toEqual({ ok: false, error: "forbidden" });
     expect(await changeSceneObject(table.sessionId, table.gm.id, table.sceneId, id, { ...chest, rotation: 45 })).toEqual({ ok: true, value: null });
+    expect(await prisma.gameSceneObject.findUniqueOrThrow({ where: { id } })).toMatchObject({ heightFeet: null });
+    expect(await changeSceneObject(table.sessionId, table.gm.id, table.sceneId, id, { ...chest, rotation: 45, heightFeet: 0 })).toEqual({ ok: true, value: null });
+    expect(await prisma.gameSceneObject.findUniqueOrThrow({ where: { id } })).toMatchObject({ heightFeet: 0 });
     expect((await seeObjects(table.sessionId, table.gm.id))[0].rotation).toBe(45);
 
     expect(await removeSceneObjects(table.sessionId, table.player.id, table.sceneId, [id])).toEqual({ ok: false, error: "forbidden" });

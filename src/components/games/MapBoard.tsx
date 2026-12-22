@@ -15,6 +15,7 @@ import { findMapShareInRect, OFF_MAP_REACH } from "@/rules/game-map";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { AreaControls, AreaPanel, type AreaStart } from "./AreaToolPanel";
+import { HeroPlacementPanel, useHeroPlacement } from "./HeroPlacement";
 import { useHeroTokens, type TokenMoves } from "./HeroTokens";
 import { MapTokenTray } from "./HeroTokenTray";
 import { OpenCreatureCardContext, useMapCreatureTokens } from "./MapCreatureTokens";
@@ -45,6 +46,7 @@ import { MapPings, pingMap } from "./MapPings";
 import { MapOpeningButtons } from "./MapOpenings";
 import { MapWallsLayer, WallsPanel } from "./MapWalls";
 import { MapGround } from "./MapGround";
+import { MapBuildingShadows } from "./MapShadows";
 import { MapTerrainDraft, MapTerrainEditor } from "./MapTerrain";
 import { TerrainPanel } from "./TerrainPanel";
 import { useBoardTerrain } from "./use-board-terrain";
@@ -125,6 +127,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const openTappedArea = (point: Point) => {
     if (isEditingWalls && walls.mode === "edit") return walls.chooseAt(point);
     if (isEditingTerrain) return terrain.editor.tap(point);
+    if (placement.isAiming) return placement.placeAt(toShare(point));
     clearChoices();
     if (targeting) return;
     const at = toShare(point);
@@ -148,14 +151,14 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const [isWeatherShown, changeWeatherShown] = useWeatherShown(view.id);
   const floors = useMapFloors({ view, aspect, gridColumns: grid?.columns ?? null, findViewCentre: () => findViewCentre() });
   const isEditingLights = tool === "light" && canEditScene;
-  const lights = useMapLights({ view, isEditing: isEditingLights, findDropPosition, findViewCentre: () => findViewCentre() });
+  const lights = useMapLights({ view, isEditing: isEditingLights, findDropPosition: (point) => findDropPosition(point, OFF_MAP_REACH), findViewCentre: () => findViewCentre() });
   const tokenLights = useTokenLights(view);
   const wallSight = useWallSight([...walls.shown, ...terrain.lines], aspect);
   const characterView = useCharacterView({ view, scope: boardRef, findSelected: () => heroes.selected, findPosition: moves.findPosition, onStart: () => selection.select(null) });
   const seesAsPlayer = view.myRole !== "GM" || (isFogPreview && tool === "fog") || characterView.hero !== null;
   const hidesForMe = fog !== null && seesAsPlayer;
   const { isMoveGridOutsideCombat } = useRollPreferences(view.houseRules);
-  const isOnGrid = view.combat !== null || isMoveGridOutsideCombat;
+  const isOnGrid = view.viewedSceneId === view.combat?.sceneId || isMoveGridOutsideCombat;
   const activeArea = tool === "area" ? (area.draft?.placement ?? null) : null;
   const layout: TokenLayout = {
     cellPx: grid && boardWidth ? boardWidth / grid.columns : null,
@@ -169,7 +172,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   };
   const tokenReach = canEditScene ? OFF_MAP_REACH : 0;
   const heroes = useHeroTokens({ view, moves, layout, nameMode: heroNames.mode, selection: tokenSelection, group, findDropPosition: (point) => findDropPosition(point, tokenReach), isTurned: isQuarterTurned, blocksMove: view.myRole !== "GM" && lights.lighting !== "off" ? wallSight.blocksMove : null });
-  const { sight, fading: fadingSight, eyes } = usePartySight({ view, heroes, moves, lights, tokenLights, frame, aspect, walls: wallSight, viewerHeroId: characterView.hero?.heroId ?? null });
+  const { sight, shadowScene, fading: fadingSight, eyes } = usePartySight({ view, heroes, moves, lights, tokenLights, frame, aspect, walls: wallSight, viewerHeroId: characterView.hero?.heroId ?? null });
   const sightHidesForMe = sight !== null && seesAsPlayer;
   const creatureLayout: TokenLayout = {
     ...layout,
@@ -177,6 +180,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     revealClassName: sightHidesForMe ? "map-sight-reveal" : undefined,
   };
   const creatures = useMapCreatureTokens({ view, layout: creatureLayout, selection: tokenSelection, group, findDropPosition: (point) => findDropPosition(point, tokenReach), isTurned: isQuarterTurned, hasSidePanel: panelSlot !== null });
+  const placement = useHeroPlacement({ view, frame, aspect, findTokens: () => [...heroes.placed, ...creatures.placed], findLanding: floors.findLanding });
   const hiddenHeroKeys = findHiddenPreviewHeroes({ viewer: characterView.hero, members: heroes.heroes, moves, layout: creatureLayout });
   const visibleHeroes = hiddenHeroKeys.size ? heroes.placed.filter((hero) => !hiddenHeroKeys.has(hero.key)) : heroes.placed;
   const objects = useMapObjects({ view, shownFloor: floors.shown, editing: isEditingObjects ? "all" : tool === "floors" && canEditScene ? "shownFloor" : null, gridColumns: grid?.columns ?? null, findDropPosition: (point) => findDropPosition(point, OFF_MAP_REACH), findViewCentre: () => findViewCentre(), group });
@@ -189,9 +193,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     if (cast) dropAreaCast();
     if (tool === "ruler") setRuler(null); else if (tool === "grid") gridDraft.dropDraft();
     setIsFogPreview(false); clearChoices();
-    walls.reset();
-    terrain.editor.reset();
-    drawings.reset();
+    walls.reset(); terrain.editor.reset(); drawings.reset(); placement.setChoice(null);
     if (next !== null && next !== tool) captureGameEvent("game_map_tool_opened", { tool: next });
     setTool(next);
   };
@@ -259,7 +261,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     area.close();
   };
   const isShiftingGrid = tool === "grid" && gridTool.mode === "shift";
-  const areTokensBlocked = gesture !== null && !isShiftingGrid;
+  const areTokensBlocked = (gesture !== null && !isShiftingGrid) || placement.isAiming;
   const leaveGridOnToken = isShiftingGrid ? () => changeTool(null) : undefined;
   const canTurn = turn && (turn.isTurned || (aspect ?? 0) > 1) ? turn : null;
   const areaLooks: Array<{ key: string | number; area: AreaPlacement; look: AreaLook }> = scene.areas.filter((saved) => saved.id !== area.draft?.id || tool !== "area").map((saved) => ({ key: saved.id, area: saved, look: "saved" }));
@@ -298,6 +300,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     : tool === "floors" && canEditScene ? <FloorsPanel floors={floors} objects={objects} history={history} onClose={() => changeTool(null)} />
     : tool === "atmosphere" && canEditScene ? <AtmospherePanel view={view} onClose={() => changeTool(null)} />
     : tool === "summon" ? <SummonPanel sessionId={view.id} findPosition={findViewCentre} onClose={() => changeTool(null)} />
+    : tool === "place" && canEditScene ? <HeroPlacementPanel view={view} placement={placement} findViewCentre={findViewCentre} onClose={() => changeTool(null)} />
     : tool === "sounds" && canEditScene ? <SoundsPanel view={view} onClose={() => changeTool(null)} />
     : tool === "grid" ? <GridPanel grid={grid} aspect={aspect} isSaving={gridDraft.isSaving} onChange={gridDraft.changeGrid} tool={gridTool} onClose={() => changeTool(null)} />
     : tool === "view" ? <ViewPanel hasGrid={grid !== null} tokenScale={tokenScale} onTokenScaleChange={onTokenScaleChange} heroNames={heroNames} creatureNames={creatures.names} cutoutOutline={cutoutOutline} partyPortraits={partyPortraits} weather={atmosphere.weather === "none" ? null : { isOn: isWeatherShown, onChange: changeWeatherShown }} waterMotion={terrain.waterMotion} onClose={() => changeTool(null)} />
@@ -347,7 +350,8 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                     {isEditingTerrain ? <MapTerrainDraft terrain={terrain.editor} aspect={aspect} cellUnits={terrain.cellUnits} /> : null}
                     {frame && (frame.grid.isVisible || tool === "grid") ? <MapGridLayer frame={frame} /> : null}
                     {frame && areaLooks.length ? <MapAreasLayer frame={frame} areas={areaLooks} /> : null}
-                    {objects.shown.length ? <MapObjectsLayer objects={objects} sight={sight} isGrouped={(id) => group.isGrouped(`object-${id}`)} /> : null}
+                    {shadowScene && !isEditingTerrain ? <MapBuildingShadows scene={shadowScene} /> : null}
+                    {objects.shown.length ? <MapObjectsLayer objects={objects} shadowScene={shadowScene} isGrouped={(id) => group.isGrouped(`object-${id}`)} /> : null}
                     <MapDrawingsLayer drawings={drawings.preview ? [...drawingEditing.shown, drawings.preview] : drawingEditing.shown} aspect={aspect} isClipped={view.myRole !== "GM"} />
                     <MapDrawingEditingLayer editing={drawingEditing} aspect={aspect} isGrouped={(id) => group.isGrouped(`drawing-${id}`)} />
                     {isEditingTerrain ? null : <MapTint atmosphere={atmosphere} />}
@@ -384,7 +388,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
               <MapTaskHint view={view} className="max-w-full bg-slate-950/90 shadow-xl shadow-black/50 [@container(min-width:40rem)]:hidden" />
               {combat && isPortraitRowOverMap ? <div className="!pointer-events-none min-w-0 grow basis-[22rem]">{portraitRow}</div> : null}
             </div>
-            {tool === "walls" || tool === "terrain" || tool === "draw" ? null : <MapTokenTray view={view} canEdit={canEditScene} trayRef={trayRef} heroes={{ waiting: heroes.waiting, trayTokens: heroes.trayTokens, placedCount: heroes.placed.length }} creatures={creatures} />}
+            {tool === "walls" || tool === "terrain" || tool === "draw" || tool === "place" ? null : <MapTokenTray view={view} canEdit={canEditScene} trayRef={trayRef} heroes={{ waiting: heroes.waiting, trayTokens: heroes.trayTokens, placedCount: heroes.placed.length }} creatures={creatures} />}
           </div>
         )}
       </div>

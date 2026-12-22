@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { removeSceneLightsAction, saveSceneLightAction, setDarkvisionLookAction, setHeroDarkvisionAction, setHeroTokenLightAction, setMapCreatureLightAction, setSceneLightingAction } from "@/lib/actions/game-scene-tools";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
-import { DEFAULT_LIGHT_LOOK, LIGHT_LIMITS, LIGHT_PRESETS, type DarkvisionLook, type LightSource, type SceneLighting, type SceneLightView, type TokenLight } from "@/rules/game-lighting";
+import { DEFAULT_LIGHT_LOOK, LIGHT_LIMITS, LIGHT_PRESETS, SUN_SIDES, type DarkvisionLook, type LightSource, type SceneLighting, type SceneLightView, type TokenLight } from "@/rules/game-lighting";
 import type { TokenPosition } from "@/rules/game-map";
 import type { MapCreatureView } from "@/rules/game-map-creatures";
 import type { GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
@@ -19,7 +19,7 @@ export type LightPreset = (typeof LIGHT_PRESETS)[number];
 export type TokenLightTarget = { kind: "hero"; member: GameSessionMemberView } | { kind: "creature"; creature: MapCreatureView };
 
 const { findCurrentId, takeTempId, link } = createIdChain();
-export const toDraft = ({ at, brightFeet, dimFeet, isOn, look }: LightDraft): LightDraft => ({ at, brightFeet, dimFeet, isOn, look });
+export const toDraft = ({ at, brightFeet, dimFeet, isOn, look, sun }: LightDraft): LightDraft => ({ at, brightFeet, dimFeet, isOn, look, ...(sun ? { sun } : {}) });
 
 /// Джерела світла сцени й освітлення — лише майстрові; гравцеві вигляд уже несе лише запалені.
 export function useMapLights({ view, isEditing, findDropPosition, findViewCentre }: Options) {
@@ -65,9 +65,9 @@ export function useMapLights({ view, isEditing, findDropPosition, findViewCentre
   };
 
   const placePreset = async (preset: LightPreset, point?: Point) => {
-    const at = point ? findDropPosition(point) : findViewCentre();
+    const at = point ? findDropPosition(point) : preset.sun ? SUN_SIDES[0].at : findViewCentre();
     if (sceneId === null || !at || readShown().length >= LIGHT_LIMITS.perScene) return;
-    const light: LightDraft = { at, brightFeet: preset.brightFeet, dimFeet: preset.dimFeet, isOn: true, look: { ...DEFAULT_LIGHT_LOOK, coneDegrees: preset.coneDegrees ?? DEFAULT_LIGHT_LOOK.coneDegrees } };
+    const light: LightDraft = { at, brightFeet: preset.brightFeet, dimFeet: preset.dimFeet, isOn: true, look: { ...DEFAULT_LIGHT_LOOK, coneDegrees: preset.coneDegrees ?? DEFAULT_LIGHT_LOOK.coneDegrees }, ...(preset.sun ? { sun: preset.sun } : {}) };
     captureGameEvent("game_light_placed", { preset: preset.key, target: "scene" });
     await place(light);
   };

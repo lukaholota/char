@@ -81,13 +81,14 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
   );
 }
 
-/// Майстер перемикає сцену; «Лише для вас» — коли він дивиться не ту сцену, що гравці.
+/// Майстер перемикає сцену; «Лише для вас» — коли її не бачить жоден гравець.
 export function SceneSwitch({ view }: { view: GameSessionView }) {
   if (view.myRole !== "GM" || view.isArchived) return null;
+  const isSeenByPlayers = view.members.some((member) => member.role === "PLAYER" && member.sceneId === view.viewedSceneId);
   return (
     <>
       <ScenesButton view={view} />
-      {view.viewedSceneId !== view.activeSceneId ? <span className="shrink-0 rounded-lg bg-slate-950/85 px-2 py-1 text-xs text-slate-300">Лише для вас</span> : null}
+      {view.viewedSceneId !== view.activeSceneId ? <span className="shrink-0 rounded-lg bg-slate-950/85 px-2 py-1 text-xs text-slate-300">{isSeenByPlayers ? "Тут частина партії" : "Лише для вас"}</span> : null}
     </>
   );
 }

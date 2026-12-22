@@ -6,10 +6,11 @@ import type { StretchAxis, TokenTransform } from "./token-transform";
 
 /// Обʼєкт — картинка, що лежить на мапі: без хітів, ініціативи й статблоку.
 /// floor — поверх, на якому лежить обʼєкт (null — основна мапа); aspect — ширина картинки до висоти, для сліду плану поверху.
+/// heightFeet — висота предмета для тіні (0 — плаский, тіні немає; null — типова для картинки).
 /// heightScale — розтяг лише по висоті: килим стає доріжкою, ширина лишається.
-export type ObjectPlacement = { at: TokenPosition; widthCells: number; heightScale: number; rotation: number; name: string | null; isHidden: boolean; sortOrder: number; floor: FloorId; aspect: number; appearance?: ObjectAppearance };
-export type SceneObjectView = ObjectPlacement & { id: number; imageKey: string; imageUrl: string };
-type SceneObjectRow = { id: number; imageKey: string; name: string | null; x: number; y: number; widthCells: number; heightScale: number; rotation: number; isHidden: boolean; sortOrder: number; floor: number | null; aspect: number; appearance?: unknown };
+export type ObjectPlacement = { at: TokenPosition; widthCells: number; heightScale: number; rotation: number; name: string | null; isHidden: boolean; sortOrder: number; floor: FloorId; aspect: number; heightFeet?: number | null; appearance?: ObjectAppearance };
+export type SceneObjectView = ObjectPlacement & { id: number; imageKey: string; imageUrl: string; defaultHeightFeet: number };
+type SceneObjectRow = { id: number; imageKey: string; name: string | null; x: number; y: number; widthCells: number; heightScale: number; rotation: number; isHidden: boolean; sortOrder: number; floor: number | null; aspect: number; heightFeet?: number | null; appearance?: unknown };
 
 export type ObjectAppearance = { brightness: number; contrast: number; hue: number; opacity: number };
 export const DEFAULT_OBJECT_APPEARANCE: ObjectAppearance = { brightness: 100, contrast: 100, hue: 0, opacity: 100 };
@@ -21,7 +22,7 @@ export const OBJECT_APPEARANCE_LIMITS = {
 } as const;
 
 /// План поверху буває завширшки з усю мапу, тож межа ширини — як у найширшої сітки.
-export const OBJECT_LIMITS = { perScene: 100, nameLength: 40, widthCells: { min: 0.25, max: 300 }, heightScale: { min: 0.05, max: 20 }, aspect: { min: 0.05, max: 20 } } as const;
+export const OBJECT_LIMITS = { perScene: 100, nameLength: 40, widthCells: { min: 0.25, max: 300 }, heightScale: { min: 0.05, max: 20 }, aspect: { min: 0.05, max: 20 }, heightFeet: { min: 0, max: 300 } } as const;
 /// Без сітки обʼєкт міряється умовною клітинкою в двадцяту частину ширини мапи.
 export const CELLS_ACROSS_MAP_WITHOUT_GRID = 20;
 
@@ -49,9 +50,11 @@ const isInRange = (value: unknown, min: number, max: number): value is number =>
 export const isRotation = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, 0, 359);
 export const isSortOrder = (value: unknown): value is number => Number.isInteger(value) && isInRange(value, -SORT_ORDER_LIMIT, SORT_ORDER_LIMIT);
 
+const isObjectHeight = (value: unknown): value is number | null => value === null || (Number.isInteger(value) && isInRange(value, OBJECT_LIMITS.heightFeet.min, OBJECT_LIMITS.heightFeet.max));
+
 export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { at, widthCells, heightScale = 1, rotation, name, isHidden, sortOrder, floor = null, aspect = 1, appearance } = raw as Record<string, unknown>;
+  const { at, widthCells, heightScale = 1, rotation, name, isHidden, sortOrder, floor = null, aspect = 1, heightFeet = null, appearance } = raw as Record<string, unknown>;
   const point = parseOffMapPoint(at);
   if (!point) return null;
   if (!isInRange(widthCells, OBJECT_LIMITS.widthCells.min, OBJECT_LIMITS.widthCells.max) || !isInRange(heightScale, OBJECT_LIMITS.heightScale.min, OBJECT_LIMITS.heightScale.max)) return null;
@@ -60,9 +63,10 @@ export function parseObjectPlacement(raw: unknown): ObjectPlacement | null {
   const parsedName = parseObjectName(name);
   const parsedFloor = parseFloorId(floor);
   if (parsedName === undefined || parsedFloor === undefined || !isInRange(aspect, OBJECT_LIMITS.aspect.min, OBJECT_LIMITS.aspect.max)) return null;
+  if (!isObjectHeight(heightFeet)) return null;
   const parsedAppearance = parseObjectAppearance(appearance);
   if (parsedAppearance === null) return null;
-  return { at: point, widthCells: Math.round(widthCells * 100) / 100, heightScale: Math.round(heightScale * 100) / 100, rotation, name: parsedName, isHidden, sortOrder, floor: parsedFloor, aspect: Math.round(aspect * 1000) / 1000, ...(parsedAppearance ? { appearance: parsedAppearance } : {}) };
+  return { at: point, widthCells: Math.round(widthCells * 100) / 100, heightScale: Math.round(heightScale * 100) / 100, rotation, name: parsedName, isHidden, sortOrder, floor: parsedFloor, aspect: Math.round(aspect * 1000) / 1000, ...(heightFeet === null ? {} : { heightFeet }), ...(parsedAppearance ? { appearance: parsedAppearance } : {}) };
 }
 
 export type ObjectChange = { id: number; placement: ObjectPlacement };
@@ -98,7 +102,7 @@ function parseObjectName(raw: unknown): string | null | undefined {
 }
 
 /// Схований обʼєкт і обʼєкт у чорному полі поза мапою гравцю не віддаються зовсім: у відповіді сервера їх немає.
-export function buildSceneObjectViews(rows: SceneObjectRow[], isGm: boolean): SceneObjectView[] {
+export function buildSceneObjectViews(rows: SceneObjectRow[], isGm: boolean, findDefaultHeight: (imageKey: string) => number): SceneObjectView[] {
   return rows
     .filter((row) => isGm || (!row.isHidden && isOnMap({ x: row.x, y: row.y })))
     .toSorted((left, right) => left.sortOrder - right.sortOrder || left.id - right.id)
@@ -115,9 +119,13 @@ export function buildSceneObjectViews(rows: SceneObjectRow[], isGm: boolean): Sc
       sortOrder: row.sortOrder,
       floor: row.floor,
       aspect: row.aspect,
+      heightFeet: row.heightFeet ?? null,
+      defaultHeightFeet: findDefaultHeight(row.imageKey),
       appearance: parseObjectAppearance(row.appearance) ?? undefined,
     }));
 }
+
+export const findObjectHeight = (object: Pick<SceneObjectView, "heightFeet" | "defaultHeightFeet">) => object.heightFeet ?? object.defaultHeightFeet;
 
 /// Ширина обʼєкта в частках ширини мапи: на сітці — клітинки, без неї — умовні клітинки.
 export function findObjectWidthShare(widthCells: number, gridColumns: number | null): number {
@@ -159,6 +167,6 @@ export function findBackSortOrder(objects: Pick<ObjectPlacement, "sortOrder">[])
 }
 
 export function toObjectPlacement(object: ObjectPlacement): ObjectPlacement {
-  const { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, appearance } = object;
-  return { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, ...(appearance ? { appearance } : {}) };
+  const { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, heightFeet = null, appearance } = object;
+  return { at, widthCells, heightScale, rotation, name, isHidden, sortOrder, floor, aspect, ...(heightFeet === null ? {} : { heightFeet }), ...(appearance ? { appearance } : {}) };
 }

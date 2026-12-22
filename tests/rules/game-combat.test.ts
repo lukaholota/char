@@ -5,6 +5,7 @@ import {
   findCombatOrder,
   findCreatureInitiativeBonus,
   findTurnIndex,
+  isHeroAtScene,
   moveTurn,
   parseCombatPick,
   parseInitiative,
@@ -126,11 +127,11 @@ describe("вигляд бою для глядача", () => {
   ];
 
   it("без бою вигляду немає", () => {
-    expect(buildCombatView({ state: { round: null, turn: null, currentCombatantId: null }, rows, heroesByPersId: heroes, creatures: [] })).toBeNull();
+    expect(buildCombatView({ state: { round: null, turn: null, currentCombatantId: null, sceneId: 3 }, rows, heroesByPersId: heroes, creatures: [] })).toBeNull();
   });
 
   it("впорядковує, відкидає тих, кого глядач не бачить, і не віддає бонус", () => {
-    const view = buildCombatView({ state: { round: 2, turn: 0, currentCombatantId: 1 }, rows, heroesByPersId: heroes, creatures: [goblin(7, { creatureKey: null, imageUrl: null, label: "Тінь" })] })!;
+    const view = buildCombatView({ state: { round: 2, turn: 0, currentCombatantId: 1, sceneId: 3 }, rows, heroesByPersId: heroes, creatures: [goblin(7, { creatureKey: null, imageUrl: null, label: "Тінь" })] })!;
     expect(view.round).toBe(2);
     expect(view.currentId).toBe(1);
     expect(view.combatants.map((combatant) => combatant.id)).toEqual([2, 1]);
@@ -141,21 +142,21 @@ describe("вигляд бою для глядача", () => {
   });
 
   it("якщо поточного прибрано, хід лишається на тому ж номері, а порожній бій не має поточного", () => {
-    const state = { round: 1, turn: 1, currentCombatantId: null };
+    const state = { round: 1, turn: 1, currentCombatantId: null, sceneId: 3 };
     expect(buildCombatView({ state, rows, heroesByPersId: heroes, creatures: [goblin(7)] })!.currentId).toBe(1);
-    expect(buildCombatView({ state, rows: [], heroesByPersId: heroes, creatures: [] })).toEqual({ round: 1, currentId: null, combatants: [] });
+    expect(buildCombatView({ state, rows: [], heroesByPersId: heroes, creatures: [] })).toEqual({ round: 1, currentId: null, sceneId: 3, combatants: [] });
   });
 
   it("тримається за поточного після зміни порядку", () => {
     const edited = rows.map((item) => (item.id === 1 ? { ...item, initiative: 30 } : item));
-    const view = buildCombatView({ state: { round: 1, turn: 1, currentCombatantId: 1 }, rows: edited, heroesByPersId: heroes, creatures: [goblin(7)] })!;
+    const view = buildCombatView({ state: { round: 1, turn: 1, currentCombatantId: 1, sceneId: 3 }, rows: edited, heroesByPersId: heroes, creatures: [goblin(7)] })!;
     expect(view.combatants.map((combatant) => combatant.id)).toEqual([1, 2]);
     expect(view.currentId).toBe(1);
   });
 });
 
 describe("нові учасники бою", () => {
-  const combat = { round: 1, currentId: 1, combatants: [
+  const combat = { round: 1, currentId: 1, sceneId: 3, combatants: [
     { id: 1, initiative: 12, hero: { persId: 5, userId: 5, name: "Арвен", avatarUrl: null }, creature: null },
     { id: 2, initiative: 8, hero: null, creature: goblin(7) },
   ] };
@@ -168,5 +169,13 @@ describe("нові учасники бою", () => {
 
   it("без істот активної сцени не вгадує", () => {
     expect(findCombatNewcomers(combat, { heroes: [], creatures: null })).toBeNull();
+  });
+});
+
+describe("герой на сцені бою", () => {
+  it("той, хто має там токен або чий гравець її бачить", () => {
+    expect(isHeroAtScene({ hasToken: true, sceneId: 1 }, 2)).toBe(true);
+    expect(isHeroAtScene({ hasToken: false, sceneId: 2 }, 2)).toBe(true);
+    expect(isHeroAtScene({ hasToken: false, sceneId: 1 }, 2)).toBe(false);
   });
 });

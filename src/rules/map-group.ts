@@ -1,3 +1,4 @@
+import { findFreeCellNear, type MapFrame } from "@/rules/game-grid";
 import { OFF_MAP_REACH, parseTokenPosition, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
 
 export type ShareRect = { x: number; y: number; width: number; height: number };
@@ -52,6 +53,24 @@ export function findGroupFrame(points: TokenPosition[]): ShareRect {
   const mean = findPointsMean(points);
   const [halfWidth, halfHeight] = [Math.max(...points.map((point) => Math.abs(point.x - mean.x))), Math.max(...points.map((point) => Math.abs(point.y - mean.y)))];
   return { x: mean.x - halfWidth, y: mean.y - halfHeight, width: 2 * halfWidth, height: 2 * halfHeight };
+}
+
+const LOOSE_STEP = 0.04;
+
+/// Партія стає навколо точки дотику: на сітці — по вільних клітинках, без неї — колом, щоб токени не лягли купою.
+export function findPartySpots(point: TokenPosition, count: number, occupied: readonly TokenPosition[], frame: MapFrame | null, aspect: number): TokenPosition[] {
+  const spots: TokenPosition[] = [];
+  for (let index = 0; index < count; index++) {
+    spots.push(frame ? findFreeCellNear(point, [...occupied, ...spots], frame) : shiftTokenPosition(point, findCircleStep(index, count - 1, aspect)));
+  }
+  return spots;
+}
+
+function findCircleStep(index: number, around: number, aspect: number): TokenPosition {
+  if (index === 0) return { x: 0, y: 0 };
+  const angle = (2 * Math.PI * (index - 1)) / around;
+  const radius = Math.max(LOOSE_STEP, (LOOSE_STEP * around) / (2 * Math.PI));
+  return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) * aspect };
 }
 
 const isId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;

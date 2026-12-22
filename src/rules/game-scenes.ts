@@ -27,9 +27,14 @@ export function listSceneFolders(scenes: readonly GameSceneListItem[]): string[]
   return [...new Set(scenes.map((scene) => scene.folder))].sort((one, other) => one.localeCompare(other, "uk"));
 }
 
-/// Гравець бачить лише активну сцену; майстер — ту, яку відкрив, а без відкритої — активну.
-export function findViewedSceneId(viewer: { isGm: boolean; activeSceneId: number | null; openSceneId: number | null }): number | null {
-  return viewer.isGm ? (viewer.openSceneId ?? viewer.activeSceneId) : viewer.activeSceneId;
+/// Майстер бачить сцену, яку відкрив, гравець — ту, куди майстер поставив його героя; без окремої сцени — активну.
+export function findViewedSceneId(viewer: { activeSceneId: number | null; openSceneId: number | null }): number | null {
+  return viewer.openSceneId ?? viewer.activeSceneId;
+}
+
+/// Сцена героя — та, яку бачить його гравець. Майстер гортає сцени без своїх персонажів: вони там, де всі.
+export function findHeroSceneId(owner: { role: string; openSceneId: number | null }, activeSceneId: number | null): number | null {
+  return owner.role === "GM" ? activeSceneId : findViewedSceneId({ activeSceneId, openSceneId: owner.openSceneId });
 }
 
 export function buildSceneListItems(scenes: readonly { id: number; name: string; folder: string; mapImageKey: string | null }[], activeSceneId: number | null): GameSceneListItem[] {

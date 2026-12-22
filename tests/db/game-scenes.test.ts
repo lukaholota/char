@@ -24,7 +24,7 @@ vi.mock("@/lib/refs/map-library-catalog", () => ({
 
 import { startCombat } from "@/server/db/game-combat";
 import { addMapCreatures, moveMapCreature } from "@/server/db/game-map-creatures";
-import { activateGameScene, createGameScene, deleteGameScene, moveGameToken, openGameScene, renameGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
+import { activateGameScene, placeHeroesOnScene, createGameScene, deleteGameScene, moveGameToken, openGameScene, renameGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
 import { parseUvttScene } from "@/rules/uvtt-import";
@@ -222,8 +222,8 @@ describe("сцени кімнати", () => {
     expect(await createGameScene(sessionId, gm.id, "   ", { kind: "none" })).toEqual({ ok: false, error: "bad_scene_name" });
   });
 
-  it("під час бою активну сцену не перемкнути, не видалити й не змінити їй мапу", async () => {
-    const { gm, sessionId } = await createTable();
+  it("під час бою його сцену не видалити й не змінити їй мапу, а гравців можна перевести на іншу — бій лишається на своїй", async () => {
+    const { gm, player, sessionId } = await createTable();
     const first = await createScene(sessionId, gm.id, "Ліс");
     const second = await createScene(sessionId, gm.id, "Підземелля");
     await addMapCreatures(sessionId, gm.id, goblins);
@@ -233,12 +233,66 @@ describe("сцени кімнати", () => {
     await moveMapCreature(sessionId, gm.id, (await seeScenes(sessionId, gm.id)).creatures[0].id, { x: 0.5, y: 0.5 });
     expect((await startCombat(sessionId, gm.id)).ok).toBe(true);
 
-    expect(await activateGameScene(sessionId, gm.id, second)).toEqual({ ok: false, error: "scene_in_combat" });
     expect(await deleteGameScene(sessionId, gm.id, first)).toEqual({ ok: false, error: "scene_active" });
     expect(await replaceGameSceneMap(sessionId, gm.id, first, await createMapImage())).toEqual({ ok: false, error: "scene_in_combat" });
+    expect(await activateGameScene(sessionId, gm.id, second)).toEqual({ ok: true, value: null });
+    expect(await deleteGameScene(sessionId, gm.id, first)).toEqual({ ok: false, error: "scene_in_combat" });
+    expect((await seeScenes(sessionId, player.id)).combat).toBeNull();
+    expect((await seeScenes(sessionId, gm.id)).combat).toMatchObject({ sceneId: first, combatants: [expect.anything(), expect.anything()] });
     expect(await activateGameScene(sessionId, gm.id, first)).toEqual({ ok: true, value: null });
+    expect((await seeScenes(sessionId, player.id)).combat!.combatants).toHaveLength(2);
     expect(await deleteGameScene(sessionId, gm.id, second)).toEqual({ ok: true, value: null });
-    expect((await seeScenes(sessionId, gm.id)).combat!.combatants).toHaveLength(2);
+  });
+
+  it("«Розмістити» переносить героя з його гравцем на сцену майстра, а решта партії лишається, де була", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const other = await createUser("other");
+    await joinGameSessionByToken((await seeScenes(sessionId, gm.id)).inviteToken!, other.id);
+    await bindMemberPers(sessionId, other.id, await createPers(other.id, "Борін"));
+    const forest = await createScene(sessionId, gm.id, "Ліс");
+    const cave = await createScene(sessionId, gm.id, "Печера");
+    const [arwen, borin] = [await findHeroId(sessionId, player.id), await findHeroId(sessionId, other.id)];
+    await moveGameToken(sessionId, player.id, forest, arwen, { x: 0.2, y: 0.2 });
+    await prisma.gameSceneHeroToken.updateMany({ where: { memberId: arwen }, data: { tokenRotation: 90 } });
+
+    expect(await placeHeroesOnScene(sessionId, gm.id, forest, [{ id: arwen, at: { x: 0.5, y: 0.5 } }], null)).toEqual({ ok: false, error: "scene_changed" });
+    expect((await placeHeroesOnScene(sessionId, player.id, cave, [{ id: arwen, at: { x: 0.5, y: 0.5 } }], null)).ok).toBe(false);
+    expect(await placeHeroesOnScene(sessionId, gm.id, cave, [{ id: arwen, at: { x: 0.5, y: 0.5 } }], null)).toEqual({ ok: true, value: null });
+
+    expect((await seeScenes(sessionId, player.id)).viewedSceneId).toBe(cave);
+    expect((await seeScenes(sessionId, other.id)).viewedSceneId).toBe(forest);
+    const gmView = await seeScenes(sessionId, gm.id);
+    expect(gmView.activeSceneId).toBe(forest);
+    expect(gmView.members.filter((member) => member.heroId === arwen || member.heroId === borin).map((member) => [member.heroId, member.sceneId])).toEqual([[arwen, cave], [borin, forest]]);
+    expect((await seeScenes(sessionId, player.id)).members.every((member) => member.sceneId === null)).toBe(true);
+    expect(await prisma.gameSceneHeroToken.findMany({ select: { sceneId: true, tokenX: true, tokenRotation: true } })).toEqual([{ sceneId: cave, tokenX: 0.5, tokenRotation: 90 }]);
+
+    expect(await placeHeroesOnScene(sessionId, gm.id, cave, [{ id: borin, at: { x: 0.6, y: 0.5 } }], null)).toEqual({ ok: true, value: null });
+    expect((await seeScenes(sessionId, gm.id)).activeSceneId).toBe(cave);
+    expect(await prisma.gameSessionMember.count({ where: { gameSessionId: sessionId, role: "PLAYER", openSceneId: { not: null } } })).toBe(0);
+  });
+
+  it("глядач без героя не тримає стару сцену, коли майстер розмістив усіх героїв", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const spectator = await createUser("spectator");
+    await joinGameSessionByToken((await seeScenes(sessionId, gm.id)).inviteToken!, spectator.id);
+    await createScene(sessionId, gm.id, "Ліс");
+    const cave = await createScene(sessionId, gm.id, "Печера");
+    expect(await placeHeroesOnScene(sessionId, gm.id, cave, [{ id: await findHeroId(sessionId, player.id), at: { x: 0.5, y: 0.5 } }], null)).toEqual({ ok: true, value: null });
+    expect((await seeScenes(sessionId, spectator.id)).viewedSceneId).toBe(cave);
+  });
+
+  it("«Показати гравцям» збирає на сцені й тих, кого розмістили окремо", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const other = await createUser("other");
+    await joinGameSessionByToken((await seeScenes(sessionId, gm.id)).inviteToken!, other.id);
+    await bindMemberPers(sessionId, other.id, await createPers(other.id, "Борін"));
+    const forest = await createScene(sessionId, gm.id, "Ліс");
+    const cave = await createScene(sessionId, gm.id, "Печера");
+    await placeHeroesOnScene(sessionId, gm.id, cave, [{ id: await findHeroId(sessionId, player.id), at: { x: 0.5, y: 0.5 } }], null);
+    expect((await seeScenes(sessionId, player.id)).viewedSceneId).toBe(cave);
+    expect(await activateGameScene(sessionId, gm.id, forest)).toEqual({ ok: true, value: null });
+    expect((await seeScenes(sessionId, player.id)).viewedSceneId).toBe(forest);
   });
 
   it("нова мапа знімає з мапи істот і токени лише цієї сцени, а самі істоти лишаються в сцені", async () => {

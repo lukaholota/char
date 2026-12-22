@@ -9,6 +9,7 @@ import { findAttackHit } from "@/rules/game-roll-target";
 import type { DamageDefenseNote } from "@/rules/damage-parts";
 import { applyDamageReviewChoices, parseDamageReviewChoices, resolveReviewedDamage, type DamageReview } from "@/rules/damage-review";
 import { parseCampaignHouseRules } from "@/rules/house-rules";
+import { findViewedSceneId } from "@/rules/game-scenes";
 import { takeRolledInitiative } from "@/server/db/game-combat";
 import { applyReviewedHeroDamage, buildHeroDamageReview, changeHeroTargetHitPoints, damageHeroSaveRows, revertHeroHitPoints, type RestoredHero } from "@/server/db/game-hero-damage";
 import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
@@ -169,16 +170,17 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
     const isStillMember = await tx.gameSessionMember.count({ where: { gameSessionId: sessionId, userId: authorUserId } });
     if (!isStillMember) return { ok: false as const, error: "forbidden" as const };
     const isReviewed = !author.value.isGm && draft.visibility !== "SELF" && isDamageAtTarget(draft) && parseCampaignHouseRules(session.house_rules).isDamageConfirmedByGm;
-    const effect = draft.target ? await applyRollTarget(tx, sessionId, draft.target, draft.roll, isReviewed) : { ok: true as const, value: null };
+    const effect = draft.target ? await applyRollTarget(tx, sessionId, author.value.sceneId, draft.target, draft.roll, isReviewed) : { ok: true as const, value: null };
     if (!effect.ok) return effect;
     const seq = session.last_event_seq + BigInt(1);
-    const rolledSaves = draft.saves ? await applySaveTargets(tx, sessionId, draft.saves, splitSaveDamage(draft.roll, draft.saves.effect), heroes) : null;
+    const rolledSaves = draft.saves ? await applySaveTargets(tx, sessionId, author.value.sceneId, draft.saves, splitSaveDamage(draft.roll, draft.saves.effect), heroes) : null;
     const saves = await damageHeroSaveRows(tx, sessionId, Number(seq), rolledSaves, heroes);
     const builtHeroTarget = draft.heroTarget ? buildHeroTarget(draft.heroTarget, heroes.get(draft.heroTarget.persId), draft.roll) : null;
     const heroReview = isReviewed && builtHeroTarget?.kind === "damage" ? buildHeroDamageReview(builtHeroTarget, draft.roll, heroes) : null;
     const heroTarget = heroReview ? builtHeroTarget : await changeHeroTargetHitPoints(tx, sessionId, Number(seq), builtHeroTarget, draft.roll, heroes);
     const targetDamage = effect.value?.damageDefenses.length || effect.value?.tempHpChange ? buildTargetDamage(effect.value.damage, effect.value.damageDefenses, effect.value.tempHpChange) : null;
     const damageReview = effect.value?.review ?? heroReview;
+    const isPreparation = author.value.isScenePrivate && (effect.value !== null || (saves !== null && saves.rows.every((row) => row.creatureId !== undefined)));
     await tx.gameSession.update({ where: { id: sessionId }, data: { lastEventSeq: seq, updatedAt: new Date() } });
     const created = await tx.gameRollEvent.create({
       data: {
@@ -187,7 +189,7 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
         authorUserId,
         persId: author.value.persId,
         idempotencyKey: draft.idempotencyKey,
-        visibility: draft.visibility,
+        visibility: isPreparation && draft.visibility === "PUBLIC" ? "GM" : draft.visibility,
         source: draft.source,
         authorName: author.value.authorName,
         persName: author.value.persName,
@@ -355,20 +357,29 @@ async function findCancelFailure(tx: Prisma.TransactionClient, sessionId: number
   return (event?.roll as StoredRoll | undefined)?.isCancelled ? "already_cancelled" : "not_found";
 }
 
-async function findRollAuthor(sessionId: number, userId: number, draft: Pick<GameRollDraft, "source" | "persId">): Promise<GameSessionResult<{ authorName: string; isGm: boolean; persId: number | null; persName: string | null }>> {
+type RollAuthor = { authorName: string; isGm: boolean; sceneId: number | null; isScenePrivate: boolean; persId: number | null; persName: string | null };
+
+/// isScenePrivate — сцену бачить лише майстер: кидок по її істотах не показує гравцям їхніх назв.
+async function findRollAuthor(sessionId: number, userId: number, draft: Pick<GameRollDraft, "source" | "persId">): Promise<GameSessionResult<RollAuthor>> {
   const member = await prisma.gameSessionMember.findUnique({
     where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } },
-    select: { role: true, persId: true, pers: { select: { name: true } }, user: { select: { id: true, displayName: true, name: true } } },
+    select: {
+      role: true, persId: true, openSceneId: true, pers: { select: { name: true } }, user: { select: { id: true, displayName: true, name: true } },
+      gameSession: { select: { activeSceneId: true, members: { where: { heroSlot: 0, role: { not: "GM" } }, select: { openSceneId: true } } } },
+    },
   });
   if (!member) return { ok: false, error: "forbidden" };
-  const authorName = buildMemberName(member.user);
   const isGm = member.role === "GM";
+  const { activeSceneId, members: players } = member.gameSession;
+  const sceneId = findViewedSceneId({ activeSceneId, openSceneId: member.openSceneId });
+  const isScenePrivate = isGm && sceneId !== activeSceneId && !players.some((player) => player.openSceneId === sceneId);
+  const author = { authorName: buildMemberName(member.user), isGm, sceneId, isScenePrivate };
   const persId = draft.source === "CHARACTER" && draft.persId !== null ? draft.persId : member.persId;
-  if (persId === null) return { ok: true, value: { authorName, isGm, persId: null, persName: null } };
-  if (persId === member.persId) return { ok: true, value: { authorName, isGm, persId, persName: member.pers?.name ?? null } };
+  if (persId === null) return { ok: true, value: { ...author, persId: null, persName: null } };
+  if (persId === member.persId) return { ok: true, value: { ...author, persId, persName: member.pers?.name ?? null } };
   if (!(await isBindablePers(persId, userId))) return { ok: false, error: "bad_pers" };
   const pers = await prisma.pers.findUnique({ where: { persId }, select: { name: true } });
-  return { ok: true, value: { authorName, isGm, persId, persName: pers?.name ?? null } };
+  return { ok: true, value: { ...author, persId, persName: pers?.name ?? null } };
 }
 
 /// Кидки зі статблоку (без листа) по істоті, герою чи зоні — справа майстра; гравець бʼє своїм персонажем або істотою, якою керує.

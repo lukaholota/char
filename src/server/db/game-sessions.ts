@@ -12,6 +12,7 @@ import { parseAreaPlacement, type SceneAreaView } from "@/rules/game-areas";
 import { buildDrawingViews, type SceneDrawingView } from "@/rules/game-drawings";
 import { parseSceneFog, type SceneFog } from "@/rules/game-fog";
 import { parseSceneGrid, type SceneGrid } from "@/rules/game-grid";
+import { findDefaultObjectHeight } from "@/lib/refs/object-heights";
 import { buildSceneObjectViews, type SceneObjectView } from "@/rules/game-objects";
 import { buildSceneWallViews, type SceneWallView } from "@/rules/game-walls";
 import { readAmbience, readSceneAtmosphere, type AmbienceLayer, type OwnSoundKey, type SceneAtmosphere, type SoundEffectKey } from "@/rules/game-atmosphere";
@@ -21,7 +22,7 @@ import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
 import { findItemDarkvisionRange, findMagicItemEffects } from "@/rules/magic-item-effects";
 import { isMagicItemActive } from "@/lib/logic/magic-item-activation";
 import { isInActiveParty, selectPartyMembers } from "@/rules/game-room-heroes";
-import { buildSceneListItems, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
+import { buildSceneListItems, findHeroSceneId, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapRuler } from "@/rules/map-ruler";
 import type { LiveTokenDrag } from "@/rules/live-token-drag";
@@ -60,6 +61,8 @@ export type GameSessionMemberView = {
   light: TokenLight;
   darkvisionFeet: number;
   floor: FloorId;
+  /// Сцена, яку бачить гравець цього героя; лише для майстра.
+  sceneId: number | null;
   beastForm: { name: string; imageUrl: string | null } | null;
 };
 
@@ -217,11 +220,14 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
   const findCreature = await loadRoomCreatures([...session.mapCreatures, ...beastForms]);
   const now = Date.now();
   const isGm = me.role === "GM";
-  const viewedSceneId = findViewedSceneId({ isGm, activeSceneId: session.activeSceneId, openSceneId: me.openSceneId });
+  const viewedSceneId = findViewedSceneId({ activeSceneId: session.activeSceneId, openSceneId: me.openSceneId });
   const buildSceneCreatures = (sceneId: number | null) =>
     buildMapCreatureViews(session.mapCreatures.filter((creature) => creature.gameSceneId === sceneId), findCreature, isGm, myHeroIds);
   const creatures = buildSceneCreatures(viewedSceneId);
-  const combatCreatures = viewedSceneId === session.activeSceneId ? creatures : buildSceneCreatures(session.activeSceneId);
+  const combatSceneId = session.combatSceneId ?? session.activeSceneId;
+  /// Бій на сцені, якої гравець не бачить, для нього не існує.
+  const isCombatShown = isGm || viewedSceneId === combatSceneId;
+  const openSceneIds = new Map(session.members.flatMap((member) => (member.heroSlot === 0 ? [[member.userId, member.openSceneId] as const] : [])));
   const houseRules = parseCampaignHouseRules(session.houseRules);
   const viewedMapKey = session.scenes.find((scene) => scene.id === viewedSceneId)?.mapImageKey ?? null;
   const viewedTools = sceneTools.find((scene) => scene.id === viewedSceneId);
@@ -259,6 +265,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
       lifeState: findHeroLifeState(member.pers, houseRules.deathHpThreshold),
       ...findHeroSight(tokenByHeroId.get(member.id), member.pers),
       floor: tokenByHeroId.get(member.id)?.floor ?? null,
+      sceneId: isGm ? findHeroSceneId({ role: member.role, openSceneId: openSceneIds.get(member.userId) ?? null }, session.activeSceneId) : null,
       beastForm: findBeastForm(member.pers?.wildshapes[0], findCreature),
     })),
     creatures,
@@ -267,17 +274,17 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     houseRules,
     campaignSkills: isGm ? session.customSkills : [],
     campaignFeatures: isGm ? session.customFeatures : [],
-    combat: buildCombatView({
-      state: { round: session.combatRound, turn: session.combatTurn, currentCombatantId: session.combatCurrentCombatantId },
+    combat: isCombatShown ? buildCombatView({
+      state: { round: session.combatRound, turn: session.combatTurn, currentCombatantId: session.combatCurrentCombatantId, sceneId: combatSceneId },
       rows: session.combatants,
       heroesByPersId: buildCombatHeroes(members),
-      creatures: combatCreatures,
-    }),
+      creatures: viewedSceneId === combatSceneId ? creatures : buildSceneCreatures(combatSceneId),
+    }) : null,
     grid: viewedTools ? parseSceneGrid({ columns: viewedTools.gridColumns, offsetX: viewedTools.gridOffsetX, offsetY: viewedTools.gridOffsetY, isVisible: viewedTools.isGridVisible, opacity: viewedTools.gridOpacity, scale: { distance: viewedTools.cellDistance, unit: viewedTools.distanceUnit } }) : null,
     fog: viewedTools ? parseSceneFog(viewedTools.fog) : null,
     areas: viewedTools ? viewedTools.areas.flatMap(buildAreaView) : [],
     drawings: viewedTools ? buildDrawingViews(viewedTools.drawings, isGm) : [],
-    objects: viewedTools ? buildSceneObjectViews(viewedTools.objects, isGm) : [],
+    objects: viewedTools ? buildSceneObjectViews(viewedTools.objects, isGm, findDefaultObjectHeight) : [],
     mapGroups: isGm && viewedTools ? collectMapGroups({ objects: viewedTools.objects, drawings: viewedTools.drawings, creatures: session.mapCreatures.filter((creature) => creature.gameSceneId === viewedSceneId) }) : [],
     walls: viewedTools ? buildSceneWallViews(viewedTools.walls, isGm) : [],
     lighting: (viewedTools && parseSceneLighting(viewedTools.lighting)) || "off",
@@ -334,6 +341,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       customSkills: { orderBy: { name: "asc" }, select: CAMPAIGN_SKILL_SELECT },
       customFeatures: { orderBy: { id: "asc" }, select: CAMPAIGN_FEATURE_SELECT },
       combatRound: true,
+      combatSceneId: true,
       combatTurn: true,
       combatCurrentCombatantId: true,
       scenes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true, folder: true, mapImageKey: true } },
@@ -357,7 +365,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
         },
       },
       mapCreatures: {
-        where: { scene: sceneVisibleTo(sessionId, viewerUserId) },
+        where: { scene: { OR: [...sceneVisibleTo(sessionId, viewerUserId).OR, { combatIn: { some: { id: sessionId } } }] } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true, groupKey: true },
       },
@@ -389,10 +397,10 @@ function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
       fog: true,
       areas: { orderBy: { id: "asc" }, select: { id: true, userId: true, shape: true, sizeFeet: true, originX: true, originY: true, angle: true, label: true } },
       drawings: { orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: DRAWING_ROW_SELECT },
-      objects: { select: { id: true, imageKey: true, name: true, x: true, y: true, widthCells: true, heightScale: true, rotation: true, isHidden: true, sortOrder: true, floor: true, aspect: true, appearance: true, groupKey: true } },
+      objects: { select: { id: true, imageKey: true, name: true, x: true, y: true, widthCells: true, heightScale: true, rotation: true, isHidden: true, sortOrder: true, floor: true, aspect: true, heightFeet: true, appearance: true, groupKey: true } },
       walls: { orderBy: { id: "asc" }, select: { id: true, kind: true, isOpen: true, doorLock: true, isCurtained: true, points: true } },
       lighting: true,
-      lights: { orderBy: { id: "asc" }, select: { id: true, x: true, y: true, brightFeet: true, dimFeet: true, isOn: true, color: true, coneDegrees: true, directionDegrees: true, effect: true, flickerSpeed: true } },
+      lights: { orderBy: { id: "asc" }, select: { id: true, x: true, y: true, brightFeet: true, dimFeet: true, isOn: true, color: true, coneDegrees: true, directionDegrees: true, effect: true, flickerSpeed: true, sun: true } },
       weather: true,
       weatherSpeed: true,
       weatherColor: true,

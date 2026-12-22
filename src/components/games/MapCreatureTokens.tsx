@@ -42,6 +42,9 @@ import { GroupedTokenFrame, TokenTransformHandles, findShownTokenSize, findToken
 
 type Point = { clientX: number; clientY: number };
 
+/// Крихітна істота на екрані менша за палець і за власний номер, тож дотик ширший за обличчя, а номер не заходить за його центр.
+const SMALL_TOKEN_TAP_AREA = "before:absolute before:left-1/2 before:top-1/2 before:h-full before:min-h-6 before:w-full before:min-w-6 before:-translate-x-1/2 before:-translate-y-1/2 before:content-['']";
+const BADGE_OFFSET = "max(50%, calc(100% - 1rem))";
 const NO_CREATURE_CONTROLS: CreatureControls = { onRemove: null, copyToScene: null, controller: null, size: null, cutout: null, hitPoints: null, conditions: null, target: null, naming: null, borderColor: null, startsAtActions: false, editSessionId: null };
 
 type CreatureTokensInput = { view: GameSessionView; layout: TokenLayout; selection: TokenSelection; group: TokenGroupBinding; findDropPosition: (point: Point) => TokenPosition | null; isTurned: () => boolean; hasSidePanel: boolean };
@@ -137,7 +140,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       target: myHeroName && moves.findPosition(creature) ? buildCreatureTargetControl(view.id, creature.id, targetId, myHeroName) : null,
       naming: editable({ value: creature.customName, isHidden: creature.isNameHidden, onSave: (name: string) => renameCreature(creature.id, name), onHiddenChange: (isHidden: boolean) => refreshAfter(setMapCreatureNameHiddenAction(view.id, creature.id, isHidden)) }),
       borderColor: editable({ value: creature.borderColor, onChange: (color: CreatureBorderColor) => void looks.sendBorderColor(creature, color) }),
-      startsAtActions: view.combat !== null,
+      startsAtActions: view.viewedSceneId === view.combat?.sceneId,
       resources: commandable({ sessionId: view.id, creatureId: creature.id, resources: creature.resources ?? [] }),
     };
   };
@@ -211,7 +214,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
         <button
           type="button"
           aria-label={`Токен «${creature.label}»${status}. ${hint}`}
-          className={cn("absolute inset-0 rounded-full", isCommanded && "cursor-grab touch-none active:cursor-grabbing")}
+          className={cn("absolute inset-0 rounded-full", SMALL_TOKEN_TAP_AREA, isCommanded && "cursor-grab touch-none active:cursor-grabbing")}
           data-token-tap={canEdit && onBoard ? findKey(creature.id) : undefined}
           {...(isCommanded ? { onKeyDown, onKeyUp, ...(onBoard ? group.withGrab(findKey(creature.id), bindToken(creature.id)) : bindToken(creature.id)) } : { onClick: () => openStatblock(creature.id) })}
         />
@@ -302,7 +305,7 @@ export function CreatureTokenFace({ creature, size = TOKEN_SIZE_PX, nameMode, is
         {creature.isDown ? <DownMark /> : null}
         {isTarget ? <span aria-hidden className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-dashed border-amber-300" /> : null}
         {creature.badge !== null ? (
-          <span aria-hidden className={cn("absolute -bottom-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-slate-950 px-1 text-xs leading-none text-slate-100 ring-1", border.badge)}>
+          <span aria-hidden style={{ left: BADGE_OFFSET, top: BADGE_OFFSET }} className={cn("absolute grid h-5 min-w-5 place-items-center rounded-full bg-slate-950 px-1 text-xs leading-none text-slate-100 ring-1", border.badge)}>
             {creature.badge}
           </span>
         ) : null}

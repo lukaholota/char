@@ -61,6 +61,7 @@ afterEach(cleanup);
 const combat: CombatView = {
   round: 2,
   currentId: 12,
+  sceneId: 1,
   combatants: [
     { id: 11, initiative: 18, hero: { persId: 20, userId: 2, name: "Арвен", avatarUrl: null }, creature: null },
     { id: 12, initiative: 14, hero: null, creature: { id: 5, creatureKey: null, ruleset: "RULES_2014", label: "Тінь", statblockName: null, customName: null, badge: null, borderColor: null, imageUrl: null, isRoundImage: false, tokenSize: "medium", token: { x: 0.5, y: 0.5 }, hitPoints: null, isDown: false, conditions: { conditions: [], exhaustionLevel: 0 } } },
@@ -96,26 +97,12 @@ describe("трекер бою", () => {
     expect(screen.getByRole("button", { name: "Почати бій" })).toBeTruthy();
   });
 
-  it("зі сцени «лише для вас» бій починається після показу її гравцям — інакше істоти з неї не потрапили б у чергу", async () => {
+  it("зі сцени «лише для вас» бій починається одразу: гравців на неї не переносить", async () => {
     const scenes = [{ id: 1, name: "Табір", isActive: true, hasMap: true }, { id: 2, name: "Засідка", isActive: false, hasMap: true }] as GameSessionView["scenes"];
-    render(<><CombatTracker view={gmView({ scenes, activeSceneId: 1, viewedSceneId: 2 })} /><ConfirmDialogHost /></>);
+    render(<CombatTracker view={gmView({ scenes, activeSceneId: 1, viewedSceneId: 2 })} />);
     fireEvent.click(screen.getByRole("button", { name: "Почати бій" }));
-    expect(await screen.findByText(/«Засідка» відкриється для всіх/)).toBeTruthy();
-    expect(mocks.startCombatAction).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Показати й почати" }));
     await waitFor(() => expect(mocks.startCombatAction).toHaveBeenCalledWith(7, null));
-    expect(mocks.activateGameSceneAction).toHaveBeenCalledWith(7, 2);
-    expect(mocks.activateGameSceneAction.mock.invocationCallOrder[0]).toBeLessThan(mocks.startCombatAction.mock.invocationCallOrder[0]);
-  });
-
-  it("якщо сцену не вдалося показати, бій не починається", async () => {
-    mocks.activateGameSceneAction.mockResolvedValue({ ok: false, error: "Сцену вже видалено" });
-    const scenes = [{ id: 2, name: "Засідка", isActive: false, hasMap: true }] as GameSessionView["scenes"];
-    render(<><CombatTracker view={gmView({ scenes, activeSceneId: 1, viewedSceneId: 2 })} /><ConfirmDialogHost /></>);
-    fireEvent.click(screen.getByRole("button", { name: "Почати бій" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Показати й почати" }));
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Сцену вже видалено"));
-    expect(mocks.startCombatAction).not.toHaveBeenCalled();
+    expect(mocks.activateGameSceneAction).not.toHaveBeenCalled();
   });
 
   it("в архівній кімнаті майстер не бачить кнопок початку й керування", () => {
@@ -195,8 +182,8 @@ describe("трекер бою", () => {
     expect(screen.getByRole("status").textContent).toBe("Вибрані вже в черзі ходів");
     rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 1 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
     expect(screen.queryByRole("button", { name: /Додати в бій/ })).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Істот можна додати з активної сцени");
-    rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 2, activeSceneId: 2 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
+    expect(screen.getByRole("status").textContent).toBe("Істот можна додати зі сцени, де йде бій");
+    rerender(<><CombatTracker view={gmView({ combat, viewedSceneId: 1, activeSceneId: 2 })} /><MapPick pick={{ persIds: [], creatureIds: [99] }} /></>);
     expect(screen.getByRole("button", { name: "Додати в бій" })).toBeTruthy();
   });
 

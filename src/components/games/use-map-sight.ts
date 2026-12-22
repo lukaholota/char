@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { toViewPoint, type MapFrame } from "@/rules/game-grid";
-import { buildSceneSight, DEFAULT_LIGHT_LOOK, type BuildPolygon, type Eye, type LightSource, type SceneLighting, type SceneSight, type TokenLight } from "@/rules/game-lighting";
+import { buildLitAreas, buildSceneSight, DEFAULT_LIGHT_LOOK, isDaylight, type BuildPolygon, type Eye, type SightLight, type SceneLighting, type SceneSight, type TokenLight } from "@/rules/game-lighting";
 import type { TokenPosition } from "@/rules/game-map";
 import { collectMoveLines, collectSightLines, collectSightSegments, type WallLine } from "@/rules/game-walls";
 import { buildVisibilityPolygon, isMoveBlocked, type ViewPoint } from "@/rules/map-visibility";
+import type { ShadowScene } from "@/rules/object-shadow";
+import { findClosedOutlines } from "@/rules/wall-outlines";
 import { isTokenHiddenFromViewer } from "@/rules/token-conditions";
 import type { GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
 import type { TokenMoves, useHeroTokens } from "./HeroTokens";
@@ -17,7 +19,7 @@ import type { TokenLayout } from "./MapTokenSlot";
 
 const POLYGON_CACHE_LIMIT = 200;
 const SIGHT_MEASURE = "scene-sight";
-const toLightSource = (at: TokenPosition, { brightFeet, dimFeet }: TokenLight, look = DEFAULT_LIGHT_LOOK): LightSource => ({ at, brightFeet, dimFeet, look });
+const toLightSource = (at: TokenPosition, { brightFeet, dimFeet }: TokenLight, look = DEFAULT_LIGHT_LOOK): SightLight => ({ at, brightFeet, dimFeet, look });
 
 /// Стіни міняються рідко, а світло й очі — щокадру під пальцем: многокутник для тієї ж точки й радіуса не рахуємо вдруге.
 /// Зір спиняють стіни, зачинені двері й вікна за шторою; рух — ще й зачинені вікна.
@@ -28,6 +30,7 @@ export function useWallSight(walls: WallLine[], aspect: number | null) {
     const [sightLines, moveLines] = [collectSightLines(lines), collectMoveLines(lines)];
     const segments = aspect ? collectSightSegments(sightLines, aspect) : [];
     const moveSegments = aspect ? collectSightSegments(moveLines, aspect) : [];
+    const outlines = aspect ? findClosedOutlines(collectSightSegments(lines.map((line) => line.points), aspect)) : [];
     const polygons = new Map<string, ViewPoint[]>();
     const buildPolygon: BuildPolygon = (origin, walls, radius) => {
       const key = `${origin.x},${origin.y},${radius}`;
@@ -38,12 +41,12 @@ export function useWallSight(walls: WallLine[], aspect: number | null) {
     };
     const ratio = aspect ?? 1;
     const blocksMove = (from: TokenPosition, to: TokenPosition) => isMoveBlocked(toViewPoint(from, ratio), toViewPoint(to, ratio), moveSegments);
-    return { segments, buildPolygon, blocksMove };
+    return { segments, outlines, buildPolygon, blocksMove };
   }, [wallsKey, aspect]);
 }
 
 export type WallSight = ReturnType<typeof useWallSight>;
-type SightOptions = { lighting: SceneLighting; lights: LightSource[]; eyes: Eye[]; frame: MapFrame | null; aspect: number | null; walls: WallSight };
+type SightOptions = { lighting: SceneLighting; lights: SightLight[]; eyes: Eye[]; frame: MapFrame | null; aspect: number | null; walls: WallSight };
 
 type PartySightOptions = {
   view: GameSessionView;
@@ -91,29 +94,34 @@ export function usePartySight({ view, heroes, moves, lights, tokenLights, frame,
   });
   const eyes: Eye[] = findEyeHeroes(view, heroesAt, viewerHeroId).map(({ member, at }) => ({ at, darkvisionFeet: tokenLights.findDarkvision(member) }));
   const lightSources = [
-    ...lights.shown.filter((light) => light.isOn).map((light) => toLightSource(lights.findShownAt(light), light, light.look)),
+    ...lights.shown.filter((light) => light.isOn).map((light) => {
+      const source = { ...toLightSource(lights.findShownAt(light), light, light.look), sun: light.sun };
+      return { ...source, isDaylight: isDaylight(source) };
+    }),
     ...heroesAt.map(({ member, at }) => toLightSource(at, tokenLights.findLight({ kind: "hero", member }))),
     ...view.creatures.flatMap((creature) => {
       const at = readOptimistic(`creature-removed:${creature.id}`, false) ? null : readOptimistic(`creature-position:${creature.id}`, creature.token);
       return at ? [toLightSource(at, tokenLights.findLight({ kind: "creature", creature }))] : [];
     }),
   ];
-  const sight = useSceneSight({ lighting: lights.lighting, lights: lightSources, eyes, frame, aspect, walls });
+  const { sight, shadowScene } = useSceneSight({ lighting: lights.lighting, lights: lightSources, eyes, frame, aspect, walls });
   const fading = useFadingSight(sight, previewedHeroId !== undefined || lights.ghostId !== null);
-  return { sight, fading, eyes };
+  return { sight, shadowScene, fading, eyes };
 }
 
-function useSceneSight({ lighting, lights, eyes, frame, aspect, walls }: SightOptions): SceneSight | null {
+function useSceneSight({ lighting, lights, eyes, frame, aspect, walls }: SightOptions): { sight: SceneSight | null; shadowScene: ShadowScene | null } {
   const inputKey = JSON.stringify({ lighting, lights, eyes, frame });
   return useMemo(() => {
-    if (!aspect) return null;
+    if (!aspect) return { sight: null, shadowScene: null };
     const input = JSON.parse(inputKey) as Pick<SightOptions, "lighting" | "lights" | "eyes" | "frame">;
     const startedAt = performance.now();
-    const sight = buildSceneSight({ ...input, segments: walls.segments, aspect }, walls.buildPolygon);
+    const fullInput = { ...input, segments: walls.segments, outlines: walls.outlines, aspect };
+    const litAreas = buildLitAreas(fullInput, walls.buildPolygon);
+    const sight = buildSceneSight(fullInput, walls.buildPolygon, litAreas);
     /// Ворота KR52.6: час видно в профілі й у PerformanceObserver на телефоні; буфер не накопичуємо.
     performance.measure(SIGHT_MEASURE, { start: startedAt });
     performance.clearMeasures(SIGHT_MEASURE);
-    return sight;
+    return { sight, shadowScene: { lighting: input.lighting, lights: litAreas, frame: input.frame, aspect } };
   }, [inputKey, aspect, walls]);
 }
 

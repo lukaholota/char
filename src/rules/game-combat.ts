@@ -4,7 +4,8 @@ import { countD20Dice, type D20Mode } from "@/rules/dice-roll";
 
 export const INITIATIVE_LIMITS = { min: -99, max: 99 } as const;
 
-export type CombatState = { round: number | null; turn: number | null; currentCombatantId: number | null };
+/// sceneId — сцена, на якій іде бій; вона може бути не тією, яку бачать гравці. null — бій без мапи.
+export type CombatState = { round: number | null; turn: number | null; currentCombatantId: number | null; sceneId: number | null };
 
 export type CombatantRow = {
   id: number;
@@ -16,7 +17,7 @@ export type CombatantRow = {
   sortTiebreak: number;
 };
 
-/// Кого майстер вибрав на мапі для бою; null — усіх героїв з листами й поставлених істот.
+/// Кого майстер вибрав на мапі для бою; null — усіх, хто на сцені бою.
 export type CombatPick = { persIds: readonly number[]; creatureIds: readonly number[] } | null;
 
 export type CombatPresence = { persIds: ReadonlySet<number>; creatureIds: ReadonlySet<number> };
@@ -25,7 +26,7 @@ export type CombatHeroView = { persId: number; userId: number; name: string; ava
 
 /// Бонус ініціативи гравцям не віддається: за ним можна вирахувати Спритність прихованої істоти.
 export type CombatantView = { id: number; initiative: number | null; hero: CombatHeroView | null; creature: MapCreatureView | null };
-export type CombatView = { round: number; currentId: number | null; combatants: CombatantView[] };
+export type CombatView = { round: number; currentId: number | null; sceneId: number | null; combatants: CombatantView[] };
 
 export type TurnPosition = { round: number; index: number };
 
@@ -76,8 +77,9 @@ export function clampInitiative(total: number): number {
   return Math.min(INITIATIVE_LIMITS.max, Math.max(INITIATIVE_LIMITS.min, total));
 }
 
-export function isPickedForCombat(pick: CombatPick, side: "persIds" | "creatureIds", id: number): boolean {
-  return pick === null || pick[side].includes(id);
+/// Герой на сцені бою, якщо там стоїть його токен або саме її бачить його гравець.
+export function isHeroAtScene(hero: { hasToken: boolean; sceneId: number | null }, sceneId: number | null): boolean {
+  return hero.hasToken || hero.sceneId === sceneId;
 }
 
 /// У бою лишаються герої, чий персонаж ще у кімнаті, і істоти, що ще є на мапі.
@@ -121,13 +123,13 @@ export function buildCombatView({ state, rows, heroesByPersId, creatures }: Comb
     hero: row.persId === null ? null : (heroesByPersId.get(row.persId) ?? null),
     creature: row.gameMapCreatureId === null ? null : (creaturesById.get(row.gameMapCreatureId) ?? null),
   }));
-  return { round: state.round, currentId: order[currentIndex]?.id ?? null, combatants };
+  return { round: state.round, currentId: order[currentIndex]?.id ?? null, sceneId: state.sceneId, combatants };
 }
 
 type CombatCandidates = { heroes: readonly { persId: number; name: string }[]; creatures: readonly MapCreatureView[] | null };
 
-/// Кого додасть «Додати в бій»: героїв із листом і поставлених на мапу істот, яких ще немає в черзі.
-/// Без істот активної сцени (майстер дивиться іншу) відповідь невідома — null.
+/// Кого додасть «Додати в бій»: героїв і поставлених істот сцени бою, яких ще немає в черзі.
+/// Без істот сцени бою (майстер дивиться іншу) відповідь невідома — null.
 export function findCombatNewcomers(combat: CombatView, { heroes, creatures }: CombatCandidates): string[] | null {
   if (creatures === null) return null;
   const heroIds = new Set(combat.combatants.flatMap((combatant) => (combatant.hero ? [combatant.hero.persId] : [])));

@@ -4,11 +4,12 @@ import { ArrowDownToLine, ArrowUpToLine, Copy, Trash2 } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { findObjectShadow, type ObjectShadow, type SceneSight } from "@/rules/game-lighting";
-import { OBJECT_LIMITS, OBJECT_SCALE_RANGE, toObjectPlacement, toObjectTransform, type SceneObjectView } from "@/rules/game-objects";
+import { findObjectHeight, OBJECT_LIMITS, OBJECT_SCALE_RANGE, toObjectPlacement, toObjectTransform, type SceneObjectView } from "@/rules/game-objects";
+import { findObjectShadow, type ShadowScene } from "@/rules/object-shadow";
 import { TokenImageLibrary } from "./CreatureImageSection";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
+import { ObjectShadowImage } from "./MapShadows";
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import { ObjectLibraryPicker } from "./ObjectLibraryPicker";
 import { MapObjectAppearance } from "./MapObjectAppearance";
@@ -19,6 +20,9 @@ import type { MapObjects } from "./use-map-objects";
 
 const SIZE_STEP = 0.25;
 const ROTATION_STEP = 15;
+const FINE_HEIGHT_FEET = 10;
+/// До 10 футів крок 1, вище — 5: і скриня, і вежа за кілька дотиків.
+const findNextHeight = (feet: number, direction: number) => Math.min(OBJECT_LIMITS.heightFeet.max, Math.max(OBJECT_LIMITS.heightFeet.min, feet + direction * (feet + direction > FINE_HEIGHT_FEET || (feet > FINE_HEIGHT_FEET && direction < 0) ? 5 : 1)));
 const describeCells = (widthCells: number) => `${widthCells.toLocaleString("uk-UA")} кл.`;
 const describeObject = (object: SceneObjectView) => object.name ?? "Обʼєкт";
 const IMAGE_SOURCES = [{ value: "own", label: "Свої" }, { value: "set", label: "Набір" }] as const;
@@ -30,12 +34,10 @@ const findObjectShapeStyle = ({ rotation, heightScale }: { rotation: number; hei
   return parts.length ? { transform: parts.join(" ") } : undefined;
 };
 
-/// cqw — сота частка ширини обʼєкта, тож тінь росте разом з ним і з мапою; фільтр поза поворотом, щоб тінь не крутилась з обʼєктом.
-const toShadowStyle = (shadow: ObjectShadow | null) =>
-  shadow ? { filter: `drop-shadow(${shadow.x * 100}cqw ${shadow.y * 100}cqw ${shadow.blur * 100}cqw rgb(0 0 0 / ${shadow.opacity}))` } : undefined;
+const describeHeight = (heightFeet: number) => (heightFeet ? `${heightFeet} фт` : "Плаский");
 
 /// Обʼєкт — частина мапи: росте разом із нею, без протизуму токенів. Поза інструментом він не ловить дотиків.
-export function MapObjectsLayer({ objects, sight, isGrouped }: { objects: MapObjects; sight: SceneSight | null; isGrouped: (id: number) => boolean }) {
+export function MapObjectsLayer({ objects, shadowScene, isGrouped }: { objects: MapObjects; shadowScene: ShadowScene | null; isGrouped: (id: number) => boolean }) {
   return (
     <div className={cn("absolute inset-0", !objects.isEditing && "pointer-events-none")}>
       {objects.shown.map((object) => {
@@ -47,7 +49,7 @@ export function MapObjectsLayer({ objects, sight, isGrouped }: { objects: MapObj
         const shape = findObjectShapeStyle(object);
         const look = { filter: appearance ? `brightness(${appearance.brightness}%) contrast(${appearance.contrast}%) hue-rotate(${appearance.hue}deg)` : undefined, opacity: appearance ? appearance.opacity / 100 : undefined };
         const label = isEditing ? "" : (object.name ?? "");
-        const shadow = sight ? findObjectShadow(at, sight) : null;
+        const shadow = shadowScene ? findObjectShadow({ at, widthShare: objects.findWidthShare(object), heightFeet: findObjectHeight(object) }, shadowScene) : null;
         const image = (
           <LoopingMediaVideo stillUrl={object.imageUrl} label={label} className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain" style={look}>
             {/* eslint-disable-next-line @next/next/no-img-element -- зображення з бібліотеки вже стиснуте до webp, а розмір залежить від зуму мапи */}
@@ -56,18 +58,17 @@ export function MapObjectsLayer({ objects, sight, isGrouped }: { objects: MapObj
         );
         return (
           <div key={object.id} data-object-tap={object.id} className={cn("absolute -translate-x-1/2 -translate-y-1/2", !isEditing && "pointer-events-none", object.isHidden && "opacity-50", objects.ghostId === object.id && "opacity-80")} style={box}>
-            <div className="[container-type:inline-size]">
-              <div style={toShadowStyle(shadow)}>
-                {isEditing ? (
-                  <button type="button" data-map-control aria-label={`${describeObject(object)}${object.isHidden ? ", схований" : ""}`} aria-pressed={isChosen} className="relative block w-full touch-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-200" style={shape} {...objects.bindObject(object.id)}>
-                    {image}
-                  </button>
-                ) : (
-                  <div className="relative" style={shape}>
-                    {image}
-                  </div>
-                )}
-              </div>
+            <div className="relative [container-type:inline-size]">
+              {shadow ? <ObjectShadowImage shadow={shadow} imageUrl={object.imageUrl} aspect={object.aspect} shape={shape} imageOpacity={appearance ? appearance.opacity / 100 : 1} /> : null}
+              {isEditing ? (
+                <button type="button" data-map-control aria-label={`${describeObject(object)}${object.isHidden ? ", схований" : ""}`} aria-pressed={isChosen} className="relative block w-full touch-none rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-200" style={shape} {...objects.bindObject(object.id)}>
+                  {image}
+                </button>
+              ) : (
+                <div className="relative" style={shape}>
+                  {image}
+                </div>
+              )}
             </div>
             {isChosen ? (
               <TokenTransformHandles
@@ -122,6 +123,8 @@ function ChosenObjectPanel({ object, objects, history, onClose }: { object: Scen
   const placement = toObjectPlacement(object);
   const changeSize = (direction: number) => objects.change(object.id, { ...placement, widthCells: Math.min(OBJECT_LIMITS.widthCells.max, Math.max(OBJECT_LIMITS.widthCells.min, object.widthCells + direction * SIZE_STEP)) });
   const turn = (direction: number) => objects.change(object.id, { ...placement, rotation: (object.rotation + direction * ROTATION_STEP + 360) % 360 });
+  const heightFeet = findObjectHeight(object);
+  const changeHeight = (direction: number) => objects.change(object.id, { ...placement, heightFeet: findNextHeight(heightFeet, direction) });
   useMapKey(DELETE_KEYS, objects.remove);
   return (
     <ToolPanel title={describeObject(object)} onClose={onClose} aside={<HistoryButtons history={history} />}>
@@ -129,6 +132,8 @@ function ChosenObjectPanel({ object, objects, history, onClose }: { object: Scen
       <SwitchRow label="Сховати від гравців" isChecked={object.isHidden} onChange={objects.toggleHidden} />
       <Stepper label="Розмір" value={describeCells(object.widthCells)} onStep={changeSize} canDecrease={object.widthCells > OBJECT_LIMITS.widthCells.min} canIncrease={object.widthCells < OBJECT_LIMITS.widthCells.max} />
       <Stepper label="Поворот" value={`${object.rotation}°`} onStep={turn} />
+      <Stepper label="Висота" value={describeHeight(heightFeet)} onStep={changeHeight} canDecrease={heightFeet > OBJECT_LIMITS.heightFeet.min} canIncrease={heightFeet < OBJECT_LIMITS.heightFeet.max} />
+      <p className="text-sm leading-snug text-slate-400">Від висоти залежить довжина тіні. Плаский обʼєкт тіні не кидає.</p>
       <MapObjectAppearance value={object.appearance} onPreview={(appearance) => objects.previewAppearance(object.id, appearance)} onCommit={(appearance) => objects.change(object.id, { ...placement, appearance })} />
       <ObjectScatterControls />
       <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">

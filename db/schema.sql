@@ -2793,6 +2793,7 @@ CREATE TABLE public.game_scene_light (
     direction_degrees smallint DEFAULT 0 NOT NULL,
     effect character varying(7) DEFAULT 'steady'::character varying NOT NULL,
     flicker_speed smallint DEFAULT 100 NOT NULL,
+    sun text,
     CONSTRAINT game_scene_light_bright_feet_check CHECK (((bright_feet >= 0) AND (bright_feet <= 300))),
     CONSTRAINT game_scene_light_color_check CHECK (((color IS NULL) OR ((color)::text ~ '^#[0-9a-f]{6}$'::text))),
     CONSTRAINT game_scene_light_cone_degrees_check CHECK (((cone_degrees >= 15) AND (cone_degrees <= 360))),
@@ -2800,14 +2801,16 @@ CREATE TABLE public.game_scene_light (
     CONSTRAINT game_scene_light_direction_degrees_check CHECK (((direction_degrees >= 0) AND (direction_degrees <= 359))),
     CONSTRAINT game_scene_light_effect_check CHECK (((effect)::text = ANY (ARRAY['steady'::text, 'flicker'::text, 'pulse'::text]))),
     CONSTRAINT game_scene_light_flicker_speed_check CHECK (((flicker_speed >= 25) AND (flicker_speed <= 200))),
-    CONSTRAINT game_scene_light_x_check CHECK (((x >= (0)::double precision) AND (x <= (1)::double precision))),
-    CONSTRAINT game_scene_light_y_check CHECK (((y >= (0)::double precision) AND (y <= (1)::double precision)))
+    CONSTRAINT game_scene_light_sun_check CHECK ((sun = ANY (ARRAY['zenith'::text, 'low'::text]))),
+    CONSTRAINT game_scene_light_x_check CHECK (((x >= ('-0.5'::numeric)::double precision) AND (x <= (1.5)::double precision))),
+    CONSTRAINT game_scene_light_y_check CHECK (((y >= ('-0.5'::numeric)::double precision) AND (y <= (1.5)::double precision)))
 );
 ALTER TABLE ONLY public.game_scene_light ALTER COLUMN color SET (pg_attver=9544419552);
 ALTER TABLE ONLY public.game_scene_light ALTER COLUMN cone_degrees SET (pg_attver=9544419992);
 ALTER TABLE ONLY public.game_scene_light ALTER COLUMN direction_degrees SET (pg_attver=9544421408);
 ALTER TABLE ONLY public.game_scene_light ALTER COLUMN effect SET (pg_attver=9544422824);
 ALTER TABLE ONLY public.game_scene_light ALTER COLUMN flicker_speed SET (pg_attver=9576346424);
+ALTER TABLE ONLY public.game_scene_light ALTER COLUMN sun SET (pg_attver=10825540520);
 
 
 --
@@ -2851,7 +2854,9 @@ CREATE TABLE public.game_scene_object (
     appearance jsonb,
     height_scale real DEFAULT 1 NOT NULL,
     group_key uuid,
+    height_feet smallint,
     CONSTRAINT game_scene_object_aspect_check CHECK (((aspect >= (0.05)::double precision) AND (aspect <= (20)::double precision))),
+    CONSTRAINT game_scene_object_height_feet_check CHECK (((height_feet >= 0) AND (height_feet <= 300))),
     CONSTRAINT game_scene_object_height_scale_check CHECK (((height_scale >= (0.05)::double precision) AND (height_scale <= (20)::double precision))),
     CONSTRAINT game_scene_object_rotation_check CHECK (((rotation >= 0) AND (rotation <= 359))),
     CONSTRAINT game_scene_object_width_cells_check CHECK (((width_cells >= (0.25)::double precision) AND (width_cells <= (300)::double precision))),
@@ -2863,6 +2868,7 @@ ALTER TABLE ONLY public.game_scene_object ALTER COLUMN aspect SET (pg_attver=935
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN appearance SET (pg_attver=9576439344);
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN height_scale SET (pg_attver=10697477280);
 ALTER TABLE ONLY public.game_scene_object ALTER COLUMN group_key SET (pg_attver=10698045208);
+ALTER TABLE ONLY public.game_scene_object ALTER COLUMN height_feet SET (pg_attver=10825458016);
 
 
 --
@@ -2965,6 +2971,7 @@ CREATE TABLE public.game_session (
     darkvision_look character varying(5) DEFAULT 'grey'::character varying NOT NULL,
     house_rules jsonb DEFAULT '{}'::jsonb NOT NULL,
     active_party_id integer,
+    combat_scene_id integer,
     CONSTRAINT game_session_combat_check CHECK ((((combat_round IS NULL) = (combat_turn IS NULL)) AND ((combat_round IS NULL) OR ((combat_round >= 1) AND (combat_turn >= 0))))),
     CONSTRAINT game_session_creature_name_mode_check CHECK (((creature_name_mode)::text = ANY ((ARRAY['short'::character varying, 'wrap'::character varying, 'full'::character varying])::text[]))),
     CONSTRAINT game_session_darkvision_look_check CHECK (((darkvision_look)::text = ANY ((ARRAY['grey'::character varying, 'dim'::character varying, 'heat'::character varying])::text[])))
@@ -2972,6 +2979,7 @@ CREATE TABLE public.game_session (
 ALTER TABLE ONLY public.game_session ALTER COLUMN darkvision_look SET (pg_attver=9544432664);
 ALTER TABLE ONLY public.game_session ALTER COLUMN house_rules SET (pg_attver=9544450320);
 ALTER TABLE ONLY public.game_session ALTER COLUMN active_party_id SET (pg_attver=9993287136);
+ALTER TABLE ONLY public.game_session ALTER COLUMN combat_scene_id SET (pg_attver=10825625992);
 
 
 --
@@ -7241,6 +7249,13 @@ CREATE INDEX game_scene_wall_scene_idx ON public.game_scene_wall USING btree (ga
 
 
 --
+-- Name: game_session_combat_scene_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_session_combat_scene_id_idx ON public.game_session USING btree (combat_scene_id);
+
+
+--
 -- Name: game_session_custom_feature_session_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8277,6 +8292,14 @@ ALTER TABLE ONLY public.game_session
 
 ALTER TABLE ONLY public.game_session
     ADD CONSTRAINT game_session_combat_current_combatant_id_fkey FOREIGN KEY (combat_current_combatant_id) REFERENCES public.game_combatant(game_combatant_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_session game_session_combat_scene_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_session
+    ADD CONSTRAINT game_session_combat_scene_id_fkey FOREIGN KEY (combat_scene_id) REFERENCES public.game_scene(game_scene_id) ON DELETE SET NULL;
 
 
 --

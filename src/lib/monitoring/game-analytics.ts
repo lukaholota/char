@@ -23,6 +23,7 @@ type GameEventProperties = {
   game_scene_created: { source: "upload" | "library" | "blank" | "campaign" | "none" };
   game_uvtt_imported: { walls: number; doors: number; lights: number };
   game_scene_shown: Record<string, never>;
+  game_heroes_placed: { hero_count: number; is_party: boolean };
   game_scene_deleted: Record<string, never>;
   game_token_moved: { is_own: boolean; is_on_map: boolean };
   game_creatures_added: { count: number; edition: "2014" | "2024" };

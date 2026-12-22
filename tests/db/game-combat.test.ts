@@ -17,6 +17,7 @@ import { addMapCreatures, changeMapCreatureHitPoints, moveMapCreature, removeMap
 import { insertGameRollEvent, type GameRollDraft } from "@/server/db/game-roll-events";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken, setGameSessionArchived } from "@/server/db/game-sessions";
 import { setActiveSceneMap } from "./game-scene-setup";
+import { createGameScene, openGameScene } from "@/server/db/game-scenes";
 import { saveCreatureResourceChange } from "@/server/db/game-creature-resources";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -345,4 +346,23 @@ it("ресурс зберігається лише на своєму токен�
   await changeMapCreatureHitPoints(sessionId, gm.id, first, { kind: "damage", amount: 9999 });
   expect((await readCombat(sessionId, gm.id))?.combatants.map((entry) => entry.creature?.id)).toEqual([second]);
   expect((await readCombat(sessionId, player.id))?.combatants.map((entry) => entry.creature?.id)).toEqual([second]);
+});
+
+it("бій на сцені «лише для вас»: гравці лишаються на своїй, про бій не знають, а в чергу стають самі істоти", async () => {
+  const { gm, player, sessionId } = await createTable();
+  const shown = (await findGameSessionView(sessionId, gm.id))!.activeSceneId!;
+  const ambush = await createGameScene(sessionId, gm.id, "Засідка", { kind: "upload", file: await createMapImage() });
+  if (!ambush.ok) throw new Error(ambush.error);
+  await openGameScene(sessionId, gm.id, ambush.value.id);
+  const [goblin] = await placeCreatures(sessionId, gm.id, 1);
+
+  expect(await startCombat(sessionId, gm.id)).toEqual({ ok: true, value: { combatantCount: 1 } });
+  const gmView = (await findGameSessionView(sessionId, gm.id))!;
+  expect(gmView.activeSceneId).toBe(shown);
+  expect(gmView.combat).toMatchObject({ sceneId: ambush.value.id, combatants: [{ hero: null, creature: { id: goblin } }] });
+  const playerView = (await findGameSessionView(sessionId, player.id))!;
+  expect(playerView).toMatchObject({ viewedSceneId: shown, combat: null });
+
+  await endCombat(sessionId, gm.id);
+  expect((await prisma.gameSession.findUniqueOrThrow({ where: { id: sessionId } })).combatSceneId).toBeNull();
 });

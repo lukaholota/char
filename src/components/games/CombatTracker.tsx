@@ -16,7 +16,6 @@ import {
   endOwnCombatTurnAction,
   setCombatantInitiativeAction,
   startCombatAction,
-  activateGameSceneAction,
 } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
@@ -56,7 +55,7 @@ function PlacementButton({ placement }: { placement: PortraitPlacement }) {
 export function CombatTracker({ view, placement }: { view: GameSessionView; placement?: PortraitPlacement }) {
   const canControl = view.myRole === "GM" && !view.isArchived;
   const combat = useShownCombat(view);
-  if (combat) return <ActiveCombat sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === view.activeSceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
+  if (combat) return <ActiveCombat sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === combat.sceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
   return canControl ? <StartCombatButton view={view} /> : null;
 }
 
@@ -99,21 +98,13 @@ export function useShareMapPick(pick: NonNullable<CombatPick>) {
   }, [key]);
 }
 
-/// Бій іде на сцені, яку бачать гравці. Якщо майстер дивиться іншу, її спершу показуємо всім — інакше істоти з неї не потрапили б у чергу.
 function StartCombatButton({ view }: { view: GameSessionView }) {
   const { isPending, run } = useCombatCommand();
   const pick = useMapPickStore((state) => state.pick);
   const pickedCount = pick ? pick.persIds.length + pick.creatureIds.length : 0;
-  const privateScene = view.viewedSceneId === view.activeSceneId ? undefined : view.scenes.find((scene) => scene.id === view.viewedSceneId);
-  const start = async () => {
-    if (privateScene && !(await askToConfirm({ title: "Показати сцену гравцям і почати бій?", description: `Гравці зараз бачать іншу сцену, а бій іде там, де вони. «${privateScene.name}» відкриється для всіх.`, confirmLabel: "Показати й почати" }))) return;
-    run(async () => {
-      const shown = privateScene ? await activateGameSceneAction(view.id, privateScene.id) : null;
-      return shown && !shown.ok ? shown : startCombatAction(view.id, pick);
-    }, ({ combatantCount }) => captureGameEvent("game_combat_started", { combatant_count: combatantCount }));
-  };
+  const start = () => run(() => startCombatAction(view.id, pick), ({ combatantCount }) => captureGameEvent("game_combat_started", { combatant_count: combatantCount }));
   return (
-    <Button type="button" variant="outline" onClick={start} disabled={isPending} title="Усі герої й поставлені істоти. Лише декого — виділіть рамкою чи Shift-кліком. Істотам ініціативу кине сервер, гравці кидають самі з листа" className="h-11 gap-2 px-3">
+    <Button type="button" variant="outline" onClick={start} disabled={isPending} title="Усі, хто на цій сцені. Гравців бій нікуди не переносить. Лише декого — виділіть рамкою чи Shift-кліком. Істотам ініціативу кине сервер, гравці кидають самі з листа" className="h-11 gap-2 px-3">
       <Swords className="h-4 w-4" aria-hidden />
       {pickedCount ? `Почати бій з вибраними: ${pickedCount}` : "Почати бій"}
     </Button>
@@ -193,7 +184,7 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
     creatureIds: canAddCreatures ? newCreatureIds : [],
   } : null;
   const count = pick ? pick.persIds.length + pick.creatureIds.length : 0;
-  const addHint = !canAddCreatures && newCreatureIds.length ? "Істот можна додати з активної сцени" : "Вибрані вже в черзі ходів";
+  const addHint = !canAddCreatures && newCreatureIds.length ? "Істот можна додати зі сцени, де йде бій" : "Вибрані вже в черзі ходів";
   const addSelected = () => {
     if (!pick || !count) return;
     run(() => addCombatantsAction(sessionId, pick), ({ addedCount }) => {

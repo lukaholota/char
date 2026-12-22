@@ -68,7 +68,7 @@ export async function summonMapCreature(sessionId: number, userId: number, summo
   if (membership.gameSession.archivedAt) return fail("archived");
   if (!hero?.pers) return fail("no_map");
   if (!canSummon(hero.pers.ruleset, summon.spellEngName, summon.creatureKey)) return fail("bad_creature");
-  const sceneId = findViewedSceneId({ isGm: membership.role === "GM", activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
+  const sceneId = findViewedSceneId({ activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
   const input = { creatureKey: summon.creatureKey, ruleset: hero.pers.ruleset, count: 1, customName: null };
   return placeSceneCreatures(sessionId, sceneId, input, { tokenX: summon.position.x, tokenY: summon.position.y, controllerMemberId: hero.id });
 }
@@ -245,7 +245,7 @@ export async function setCreatureNameMode(sessionId: number, userId: number, mod
 }
 
 function findGmSceneId(membership: { openSceneId: number | null; gameSession: { activeSceneId: number | null } }): number | null {
-  return findViewedSceneId({ isGm: true, activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
+  return findViewedSceneId({ activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
 }
 
 export async function setMapCreatureNameHidden(sessionId: number, userId: number, creatureId: number, isNameHidden: boolean): Promise<GameSessionResult<null>> {

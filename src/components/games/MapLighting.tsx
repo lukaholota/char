@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, LightbulbOff, Trash2 } from "lucide-react";
+import { ArrowRight, Lightbulb, LightbulbOff, Sun, SunDim, Sunset, Trash2 } from "lucide-react";
 import { memo, useId, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,9 @@ import { OBSIDIAN } from "@/styles/palette";
 import { cn } from "@/lib/utils";
 import type { SceneFog } from "@/rules/game-fog";
 import { MAP_VIEW_WIDTH, findViewUnitsPerFoot, toViewPoint, type MapFrame } from "@/rules/game-grid";
-import { LIGHT_LIMITS, LIGHT_PRESETS, type DarkvisionLook, type SceneLighting, type SceneSight, type TokenLight } from "@/rules/game-lighting";
+import { isDaylight, LIGHT_LIMITS, LIGHT_PRESETS, SUN_PRESETS, SUN_SIDES, type DarkvisionLook, type SceneLighting, type SceneLightView, type SceneSight, type SunKind, type TokenLight } from "@/rules/game-lighting";
 import type { ViewPoint } from "@/rules/map-visibility";
+import { buildOpenAirPath, findSunShadowDirection } from "@/rules/object-shadow";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import type { MapHistory } from "./map-history";
 import { MapTintRows } from "./MapAtmosphere";
@@ -39,6 +40,7 @@ const BRIGHT_SHADE = "#000";
 const NO_LIGHT_KEY = "none";
 
 const toPoints = (polygon: ViewPoint[]) => polygon.map((point) => `${point.x},${point.y}`).join(" ");
+const SUN_ICONS = { zenith: Sun, low: Sunset } as const satisfies Record<SunKind, typeof Sun>;
 const describeFeet = (light: TokenLight) => `${light.brightFeet}/${light.dimFeet} фт`;
 const toPercent = (at: { x: number; y: number }) => ({ left: `${at.x * 100}%`, top: `${at.y * 100}%` });
 
@@ -53,16 +55,25 @@ function SoftDisc({ id, at, radius, shade, solidUntil = 0.85 }: { id: string; at
   );
 }
 
-type Patch = { key: string; polygon: ViewPoint[]; at: ViewPoint; radius: number; shade: string };
+type Patch = { key: string; polygon: ViewPoint[]; at: ViewPoint; radius: number; shade: string; buildings?: ViewPoint[][] | null };
+
+function PatchShape({ patch, fill }: { patch: Patch; fill: string }) {
+  return (
+    <>
+      <polygon points={toPoints(patch.polygon)} fill={fill} />
+      {patch.buildings ? <path d={buildOpenAirPath(patch.buildings)} fillRule="evenodd" fill={fill} /> : null}
+    </>
+  );
+}
 
 /// Спершу тьмяні плями, потім яскраві: сіре не притемнює чуже яскраве.
 function collectPatches(sight: SceneSight): Patch[] {
   const darkvisionShade = sight.lighting === "dim" ? BRIGHT_SHADE : DIM_SHADE;
   const dim: Patch[] = [
-    ...sight.lights.map((light, index) => ({ key: `light-dim-${index}`, polygon: light.polygon, at: light.at, radius: light.reach, shade: DIM_SHADE })),
+    ...sight.lights.map((light, index) => ({ key: `light-dim-${index}`, polygon: light.polygon, at: light.at, radius: light.reach, shade: DIM_SHADE, buildings: light.buildings })),
     ...(sight.lighting === "dark" ? sight.eyes.map((eye, index) => ({ key: `eye-cell-${index}`, polygon: eye.polygon, at: eye.at, radius: eye.ownCell, shade: DIM_SHADE })) : []),
   ];
-  const bright: Patch[] = sight.lights.map((light, index) => ({ key: `light-bright-${index}`, polygon: light.polygon, at: light.at, radius: light.bright, shade: BRIGHT_SHADE }));
+  const bright: Patch[] = sight.lights.map((light, index) => ({ key: `light-bright-${index}`, polygon: light.polygon, at: light.at, radius: light.bright, shade: BRIGHT_SHADE, buildings: light.buildings }));
   const darkvision: Patch[] = sight.eyes.map((eye, index) => ({ key: `eye-darkvision-${index}`, polygon: eye.polygon, at: eye.at, radius: eye.darkvision, shade: darkvisionShade }));
   const ordered = darkvisionShade === DIM_SHADE ? [...dim, ...darkvision, ...bright] : [...dim, ...bright, ...darkvision];
   return ordered.filter((patch) => patch.radius > 0);
@@ -87,7 +98,7 @@ export const MapSightLayer = memo(function MapSightLayer({ sight, isVeil, classN
           <rect width={MAP_VIEW_WIDTH} height={height} fill="white" />
           <g clipPath={findUrl("eyes")}>
             {sight.lighting === "dark" ? null : <rect width={MAP_VIEW_WIDTH} height={height} fill={sight.lighting === "bright" ? BRIGHT_SHADE : DIM_SHADE} />}
-            {sight.lighting === "bright" ? null : patches.map((patch) => <polygon key={patch.key} points={toPoints(patch.polygon)} fill={findUrl(patch.key)} />)}
+            {sight.lighting === "bright" ? null : patches.map((patch) => <PatchShape key={patch.key} patch={patch} fill={findUrl(patch.key)} />)}
           </g>
         </mask>
       </defs>
@@ -136,7 +147,7 @@ function SeenMask({ id, sight }: { id: string; sight: SceneSight }) {
       {patches.map((patch) => <SoftDisc key={patch.key} id={`${id}${patch.key}`} at={patch.at} radius={patch.radius} shade="white" solidUntil={0.999} />)}
       <mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={MAP_VIEW_WIDTH} height={height}>
         <g clipPath={findUrl("eyes")}>
-          {sight.lighting === "dark" ? patches.map((patch) => <polygon key={patch.key} points={toPoints(patch.polygon)} fill={findUrl(patch.key)} />) : <rect width={MAP_VIEW_WIDTH} height={height} fill="white" />}
+          {sight.lighting === "dark" ? patches.map((patch) => <PatchShape key={patch.key} patch={patch} fill={findUrl(patch.key)} />) : <rect width={MAP_VIEW_WIDTH} height={height} fill="white" />}
         </g>
       </mask>
     </>
@@ -159,6 +170,11 @@ export function MapSight({ sight, fading, isVeil, darkvisionLook }: { sight: Sce
   );
 }
 
+/// Дивимось на місце під пальцем, а не збережене: світло стає денним, щойно його витягли за край.
+const isShownAsDaylight = (light: SceneLightView, lights: MapLights) => isDaylight({ ...light, at: lights.findShownAt(light) });
+const findSunName = (sun: SunKind) => SUN_PRESETS.find((preset) => preset.sun === sun)?.name ?? "Сонце";
+const describeLight = (light: SceneLightView) => (light.sun ? findSunName(light.sun) : `Джерело світла ${describeFeet(light)}`);
+
 /// Джерела сцени під інструментом «Світло»: дотик вибирає, перетягування пересуває; кола показують яскраве й тьмяне.
 export function MapLightMarkers({ lights, frame, aspect }: { lights: MapLights; frame: MapFrame | null; aspect: number }) {
   const perFoot = frame ? findViewUnitsPerFoot(frame) : 0;
@@ -167,6 +183,7 @@ export function MapLightMarkers({ lights, frame, aspect }: { lights: MapLights; 
       {perFoot ? (
         <MapSvg aspect={aspect} className="overflow-hidden">
           {lights.shown.map((light) => {
+            if (isShownAsDaylight(light, lights)) return null;
             const at = toViewPoint(lights.findShownAt(light), aspect);
             const stroke = light.isOn ? "stroke-amber-200" : "stroke-slate-400";
             const isCone = light.look.coneDegrees < LIGHT_LIMITS.cone.max;
@@ -181,14 +198,14 @@ export function MapLightMarkers({ lights, frame, aspect }: { lights: MapLights; 
         </MapSvg>
       ) : null}
       {lights.shown.map((light) => {
-        const Icon = light.isOn ? Lightbulb : LightbulbOff;
+        const Icon = light.sun ? (light.isOn ? SUN_ICONS[light.sun] : SunDim) : light.isOn ? Lightbulb : LightbulbOff;
         const isChosen = lights.chosen?.id === light.id;
         return (
           <button
             key={light.id}
             type="button"
             data-map-control
-            aria-label={`Джерело світла ${describeFeet(light)}${light.isOn ? "" : ", згасле"}. Дотик — вибрати, тягніть — пересунути`}
+            aria-label={`${describeLight(light)}${light.isOn ? "" : ", згасле"}. Дотик — вибрати, тягніть — пересунути`}
             aria-pressed={isChosen}
             className={cn("pointer-events-auto absolute grid h-11 w-11 touch-none place-items-center rounded-full", lights.ghostId === light.id && "opacity-70")}
             style={{ ...toPercent(lights.findShownAt(light)), transform: `translate(-50%, -50%) ${COUNTER_ZOOM}` }}
@@ -204,10 +221,37 @@ export function MapLightMarkers({ lights, frame, aspect }: { lights: MapLights; 
   );
 }
 
+const DAYLIGHT_HINT = "Освітлює всю мапу. У будівлі потрапляє лише крізь вікна й відчинені двері. Тіні падають у протилежний бік.";
+
+/// Значок сонця стоїть за краєм мапи й часто поза екраном, тож сторону вибирають тут.
+function SunSidePicker({ light, onChange }: { light: SceneLightView; onChange: (at: SceneLightView["at"]) => void }) {
+  const shown = findSunShadowDirection(light.at);
+  const sides = SUN_SIDES.map(({ at, label }) => {
+    const { x, y } = findSunShadowDirection(at);
+    const isChosen = Math.hypot(x - shown.x, y - shown.y) < 0.01;
+    return (
+      <button key={label} type="button" role="radio" aria-checked={isChosen} aria-label={label} title={label} onClick={() => onChange(at)} className={cn("grid h-11 w-11 place-items-center rounded-lg hover:bg-white/10", isChosen ? "bg-white/15 text-amber-200" : "text-slate-400")}>
+        <ArrowRight className="h-4 w-4" style={{ rotate: `${Math.atan2(y, x)}rad` }} aria-hidden />
+      </button>
+    );
+  });
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm text-slate-300">Звідки світить</span>
+      <div role="radiogroup" aria-label="Звідки світить" className="grid shrink-0 grid-cols-3 rounded-xl border border-white/10 p-0.5">
+        {sides.slice(0, 4)}
+        <span aria-hidden className="m-2 rounded border border-white/15" />
+        {sides.slice(4)}
+      </div>
+    </div>
+  );
+}
+
 type LightPanelProps = { view: GameSessionView; lights: MapLights; hasGrid: boolean; characterView: CharacterView; history: MapHistory; onClose: () => void };
 
 export function LightPanel({ view, lights, hasGrid, characterView, history, onClose }: LightPanelProps) {
   const chosen = lights.chosen;
+  const isChosenDaylight = chosen !== null && isShownAsDaylight(chosen, lights);
   const hint = LIGHTINGS.find((option) => option.value === lights.lighting)?.hint;
   return (
     <ToolPanel title="Світло" onClose={onClose} aside={<HistoryButtons history={history} />}>
@@ -215,9 +259,15 @@ export function LightPanel({ view, lights, hasGrid, characterView, history, onCl
       <p className="text-sm leading-snug text-slate-400">{hint}</p>
       {chosen ? (
         <div className="space-y-2 border-t border-white/10 pt-2">
-          <Stepper label="Яскраве" value={`${chosen.brightFeet} фт`} onStep={(direction) => lights.change(chosen.id, { ...chosen, brightFeet: chosen.brightFeet + direction * FEET_STEP })} canDecrease={chosen.brightFeet > 0} canIncrease={chosen.brightFeet < LIGHT_LIMITS.feet} />
-          <Stepper label="Тьмяне понад нього" value={`${chosen.dimFeet} фт`} onStep={(direction) => lights.change(chosen.id, { ...chosen, dimFeet: chosen.dimFeet + direction * FEET_STEP })} canDecrease={chosen.dimFeet > 0} canIncrease={chosen.dimFeet < LIGHT_LIMITS.feet} />
-          <LightLookRows look={chosen.look} onChange={(look) => lights.change(chosen.id, { ...chosen, look })} />
+          {chosen.sun ? <h3 className="text-sm font-medium text-slate-200">{findSunName(chosen.sun)}</h3> : null}
+          {isChosenDaylight ? <p className="text-sm leading-snug text-slate-400">{DAYLIGHT_HINT}</p> : null}
+          {chosen.sun ? <SunSidePicker light={chosen} onChange={(at) => lights.change(chosen.id, { ...chosen, at })} /> : (
+            <>
+              <Stepper label="Яскраве" value={`${chosen.brightFeet} фт`} onStep={(direction) => lights.change(chosen.id, { ...chosen, brightFeet: chosen.brightFeet + direction * FEET_STEP })} canDecrease={chosen.brightFeet > 0} canIncrease={chosen.brightFeet < LIGHT_LIMITS.feet} />
+              <Stepper label="Тьмяне понад нього" value={`${chosen.dimFeet} фт`} onStep={(direction) => lights.change(chosen.id, { ...chosen, dimFeet: chosen.dimFeet + direction * FEET_STEP })} canDecrease={chosen.dimFeet > 0} canIncrease={chosen.dimFeet < LIGHT_LIMITS.feet} />
+            </>
+          )}
+          <LightLookRows look={chosen.look} hasCone={!isChosenDaylight} onChange={(look) => lights.change(chosen.id, { ...chosen, look })} />
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
             Горить
             <Switch checked={chosen.isOn} onCheckedChange={(isOn) => lights.change(chosen.id, { ...chosen, isOn })} />
@@ -229,8 +279,8 @@ export function LightPanel({ view, lights, hasGrid, characterView, history, onCl
         </div>
       ) : (
         <div className="space-y-2 border-t border-white/10 pt-2">
-          <p className="text-sm leading-snug text-slate-400">{hasGrid ? (lights.isFull ? `На сцені вже ${LIGHT_LIMITS.perScene} джерел — приберіть зайві.` : "Перетягніть джерело на мапу або натисніть, щоб поставити його в центр. На сенсорному екрані спершу затисніть джерело.") : "Спершу підженіть сітку — світло міряється футами."}</p>
-          <LightPresetPicker lights={lights} disabled={!hasGrid || lights.isFull} />
+          <p className="text-sm leading-snug text-slate-400">{hasGrid ? (lights.isFull ? `На сцені вже ${LIGHT_LIMITS.perScene} джерел — приберіть зайві.` : "Перетягніть джерело на мапу або натисніть, щоб поставити його в центр. Джерело за краєм мапи світить на неї всю. На сенсорному екрані спершу затисніть джерело.") : "Спершу підженіть сітку — світло міряється футами. Сонце можна ставити й без неї."}</p>
+          <LightPresetPicker lights={lights} hasGrid={hasGrid} />
         </div>
       )}
       <MapTintRows view={view} />
@@ -242,21 +292,25 @@ export function LightPanel({ view, lights, hasGrid, characterView, history, onCl
   );
 }
 
-function LightPresetPicker({ lights, disabled }: { lights: MapLights; disabled: boolean }) {
+function LightPresetPicker({ lights, hasGrid }: { lights: MapLights; hasGrid: boolean }) {
+  const isDisabled = (preset: LightPreset) => lights.isFull || (!hasGrid && !preset.sun);
   const { bindToken, ghost } = useTokenDrag<LightPreset>(
-    (preset, point) => { if (!disabled) void lights.placePreset(preset, point); },
+    (preset, point) => { if (!isDisabled(preset)) void lights.placePreset(preset, point); },
     lights.canDropPreset,
-    (preset) => { if (!disabled) void lights.placePreset(preset); },
+    (preset) => { if (!isDisabled(preset)) void lights.placePreset(preset); },
     LIST_TOUCH_HOLD_MS,
   );
   return (
     <div className="grid grid-cols-2 gap-2">
-      {LIGHT_PRESETS.map((preset) => (
-        <Button key={preset.key} type="button" variant="outline" disabled={disabled} onClick={(event) => { if (event.detail === 0) void lights.placePreset(preset); }} {...bindToken(preset)} className="h-auto min-h-11 cursor-grab select-none flex-col items-start gap-0 px-3 py-1.5 text-left [-webkit-touch-callout:none] active:cursor-grabbing">
-          <span className="w-full truncate">{preset.name}</span>
-          <span className="text-xs tabular-nums text-slate-400">{describeFeet(preset)}</span>
-        </Button>
-      ))}
+      {[...SUN_PRESETS, ...LIGHT_PRESETS].map((preset) => {
+        const Icon = preset.sun ? SUN_ICONS[preset.sun] : null;
+        return (
+          <Button key={preset.key} type="button" variant="outline" disabled={isDisabled(preset)} onClick={(event) => { if (event.detail === 0) void lights.placePreset(preset); }} {...bindToken(preset)} className="h-auto min-h-11 cursor-grab select-none flex-col items-start gap-0 px-3 py-1.5 text-left [-webkit-touch-callout:none] active:cursor-grabbing">
+            <span className="flex w-full items-center gap-1.5">{Icon ? <Icon className="h-4 w-4 shrink-0 text-amber-200" aria-hidden /> : null}<span className="min-w-0 truncate">{preset.name}</span></span>
+            <span className="text-xs tabular-nums text-slate-400">{preset.sun ? "На всю мапу" : describeFeet(preset)}</span>
+          </Button>
+        );
+      })}
       {ghost ? createPortal(
         <span aria-hidden className={cn("pointer-events-none fixed z-[10000] grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-amber-200 bg-amber-950 text-amber-100 shadow-lg shadow-black/60", !ghost.isOverTarget && "opacity-50")} style={{ left: ghost.clientX, top: ghost.clientY }}>
           <Lightbulb className="h-5 w-5" />
