@@ -273,10 +273,10 @@ export async function damageBeastForm(input: {
       data: { currentHp: outcome.persCurrent },
     });
     await leaveBeastForm(input.persId);
-    await signalPersRooms(input.persId).catch(() => undefined);
   } else {
     await setBeastHitPoints(active.wildshapeId, outcome.beastCurrent);
   }
+  await signalPersRooms(input.persId).catch(() => undefined);
 
   revalidatePath(`/char/${input.persId}`);
   return {
@@ -305,6 +305,7 @@ export async function healBeastForm(input: {
     input.healing
   );
   await setBeastHitPoints(active.wildshapeId, beastCurrentHp);
+  await signalPersRooms(input.persId).catch(() => undefined);
 
   revalidatePath(`/char/${input.persId}`);
   return { ok: true, beastCurrentHp };

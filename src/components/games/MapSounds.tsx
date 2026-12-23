@@ -89,7 +89,7 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
         </div>
       </section>
       <section aria-label="Фон сцени" className="space-y-1.5">
-        <p className="text-sm text-slate-300">Фон сцени — грає, доки не вимкнете</p>
+        <p className="text-sm text-slate-300">Фон — грає лише на цій сцені</p>
         <div className="grid grid-cols-2 gap-1.5">
           {AMBIENT_SOUNDS.map((key) => {
             const isOn = layers.some((layer) => layer.key === key);
@@ -122,8 +122,9 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
             />
           </div>
         ))}
+        {layers.some((layer) => layer.track) ? <p className="pt-1 text-sm text-slate-300">Треки — грають на всіх мапах, доки не зупините</p> : null}
         <SceneTracks layers={layers} findName={(key) => findOwnSoundName(library.sounds, key)} onChange={changeLayers} />
-        {isFull ? <Hint>На сцені вже {AMBIENCE_LIMITS.layers} фонів і треків — приберіть один, щоб додати інший.</Hint> : null}
+        {isFull ? <Hint>Уже грає {AMBIENCE_LIMITS.layers} фонів і треків — приберіть один, щоб додати інший.</Hint> : null}
       </section>
       <OwnSoundsSection library={library} playback={playback} isAmbienceFull={isFull} onToggle={(key) => void toggleOwnSound(key)} />
       <SceneVolumeSlider />

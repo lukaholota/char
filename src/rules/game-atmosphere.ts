@@ -76,6 +76,17 @@ export function readAmbience(raw: unknown): AmbienceLayer[] {
   return layers.slice(0, AMBIENCE_LIMITS.layers);
 }
 
+/// Фон свій у кожної сцени, а треки — спільні для кампанії: перемикання мапи музику не перериває.
+export function joinCampaignTracks(sceneAmbience: unknown, campaignTracks: unknown): AmbienceLayer[] {
+  const { loops } = splitCampaignTracks(readAmbience(sceneAmbience));
+  const { tracks } = splitCampaignTracks(readAmbience(campaignTracks));
+  return [...loops.slice(0, AMBIENCE_LIMITS.layers - tracks.length), ...tracks];
+}
+
+export function splitCampaignTracks(layers: AmbienceLayer[]) {
+  return { tracks: layers.filter((layer) => layer.track), loops: layers.filter((layer) => !layer.track) };
+}
+
 export function parseAmbience(raw: unknown): AmbienceLayer[] | null {
   if (!Array.isArray(raw) || raw.length > AMBIENCE_LIMITS.layers) return null;
   const layers = readAmbience(raw);

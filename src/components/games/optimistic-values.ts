@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 
 type Failure = { ok: false; error: string };
-type Override = { value: unknown; settledAt: number | null };
+type Override = { value: unknown; settledAt: number | null; sentAt: number };
 
 const NETWORK_ERROR = "Не вдалося зберегти. Перевірте звʼязок і спробуйте ще раз.";
 
@@ -24,17 +24,21 @@ export function dropOptimistic(key: string) {
   }, true);
 }
 
-/// Після відповіді показане тримається до першого вигляду кімнати з сервера, що прийшов уже після запасу, — він точно правда.
+/// Після відповіді показане тримається весь запас, а далі — до першого вигляду кімнати, що прийшов після запиту.
+let lastViewAt = 0;
+
 function dropSettledOverrides() {
   const now = Date.now();
-  const isKept = (override: Override) => override.settledAt === null || now - override.settledAt < SETTLED_GRACE_MS;
+  const isKept = (override: Override) => override.settledAt === null || now - override.settledAt < SETTLED_GRACE_MS || lastViewAt < override.sentAt;
   const overrides = useOverrides.getState();
   if (Object.values(overrides).every(isKept)) return;
   useOverrides.setState(Object.fromEntries(Object.entries(overrides).filter(([, override]) => isKept(override))), true);
 }
 
 useGameSessionLiveStore.subscribe((state, previous) => {
-  if (state.view !== previous.view) dropSettledOverrides();
+  if (state.view === previous.view) return;
+  lastViewAt = Date.now();
+  dropSettledOverrides();
 });
 
 export function readOptimistic<T>(key: string, server: T): T {
@@ -58,7 +62,7 @@ export function useOptimisticReader() {
 export function showOptimistic(key: string, value: unknown): number {
   const version = (versions.get(key) ?? 0) + 1;
   versions.set(key, version);
-  useOverrides.setState({ [key]: { value, settledAt: null } });
+  useOverrides.setState({ [key]: { value, settledAt: null, sentAt: Date.now() } });
   return version;
 }
 
@@ -70,16 +74,21 @@ export function sendOptimistic<R extends { ok: true } | Failure>(key: string, va
 
 /// Група з рамки: усі ключі видно одразу, а відповідь одного запиту підтверджує чи відкочує кожен окремо.
 export async function sendOptimisticMany<R extends { ok: true } | Failure>(values: Record<string, unknown>, send: () => Promise<R>): Promise<R | Failure> {
+  const sentAt = Date.now();
   const shown = Object.entries(values).map(([key, value]) => ({ key, value, version: showOptimistic(key, value) }));
   const result: R | Failure = await send().catch((): Failure => ({ ok: false, error: NETWORK_ERROR }));
   if (!result.ok) toast.error((result as Failure).error);
   const latest = shown.filter(({ key, version }) => versions.get(key) === version);
-  if (result.ok) useOverrides.setState(Object.fromEntries(latest.map(({ key, value }) => [key, { value, settledAt: Date.now() }])));
+  if (result.ok) {
+    useOverrides.setState(Object.fromEntries(latest.map(({ key, value }) => [key, { value, settledAt: Date.now(), sentAt }])));
+    setTimeout(dropSettledOverrides, SETTLED_GRACE_MS);
+  }
   else latest.forEach(({ key }) => dropOptimistic(key));
   return result;
 }
 
 export function resetOptimisticValues() {
   versions.clear();
+  lastViewAt = 0;
   useOverrides.setState({}, true);
 }

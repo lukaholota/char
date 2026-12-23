@@ -2,8 +2,9 @@
 
 import { useLiveRulers } from "@/lib/components/game/live-rulers";
 import { useGameSessionStore, type RulerPreferences } from "@/lib/stores/gameSessionStore";
-import { formatGridDistance, toViewPoint, type MapFrame } from "@/rules/game-grid";
+import { formatGridDistance, toViewPoint, type MapFrame, type SceneGrid } from "@/rules/game-grid";
 import { measureRulerCells, type MapRuler } from "@/rules/map-ruler";
+import { findElevationUnit, formatElevation } from "@/rules/token-elevation";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { MapLabel, MapSvg } from "./MapOverlay";
 import { findMapAuthorName } from "./MapPings";
@@ -56,10 +57,12 @@ export function RulerPanel({ frame, ruler, isGm, onClose }: RulerPanelProps) {
   const aside = frame && total !== undefined ? <output aria-live="polite" className="font-rpg-display text-lg tabular-nums text-amber-100">{formatGridDistance(total, frame.grid)}</output> : null;
   return (
     <ToolPanel title="Лінійка" onClose={onClose} aside={aside}>
-      {frame ? <RulerSettings /> : <Hint>{isGm ? "Щоб міряти відстань, задайте сітку: інструмент «Сітка»." : "Майстер ще не задав масштаб мапи — міряти поки нічим."}</Hint>}
+      {frame ? <><RulerSettings />{ruler?.heights ? <Hint>{describeRulerHeights(ruler.heights, frame.grid)}</Hint> : null}</> : <Hint>{isGm ? "Щоб міряти відстань, задайте сітку: інструмент «Сітка»." : "Майстер ще не задав масштаб мапи — міряти поки нічим."}</Hint>}
     </ToolPanel>
   );
 }
+
+const describeRulerHeights = (heights: number[], grid: SceneGrid) => `Висота точок: ${heights.map((feet) => formatElevation(feet, grid)).join(" → ")} ${findElevationUnit(grid)}.`;
 
 function RulerSettings() {
   const ruler = useGameSessionStore((state) => state.ruler);
@@ -68,6 +71,7 @@ function RulerSettings() {
     <>
       <Hint>Ведіть від точки до точки. Поворот: права кнопка миші, не відпускаючи лівої, або затримайте палець на місці.</Hint>
       <SwitchRow label="Привʼязувати до центру клітинки" isChecked={ruler.isSnapped} onChange={(isSnapped) => change({ isSnapped })} />
+      <SwitchRow label="З урахуванням висоти" isChecked={ruler.isHeightCounted ?? false} onChange={(isHeightCounted) => change({ isHeightCounted })} />
       <SwitchRow label="Показувати всім на сцені" isChecked={ruler.isShared} onChange={(isShared) => change({ isShared })} />
       <SwitchRow label="Лишати, доки не натисну на мапу" isChecked={ruler.isKept} onChange={(isKept) => change({ isKept })} />
     </>

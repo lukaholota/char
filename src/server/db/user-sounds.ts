@@ -22,16 +22,16 @@ export async function addOwnSound(userId: number, file: unknown, fileName: strin
   return { sound };
 }
 
-/// Звук зникає й з фону сцен, де він грав: інакше гравці чекали б файл, якого вже немає.
+/// Звук зникає й з музики кампаній, де він грав: інакше гравці чекали б файл, якого вже немає.
 export async function deleteOwnSound(userId: number, key: OwnSoundKey): Promise<void> {
   const removed = await prisma.userSound.deleteMany({ where: { userId, audioKey: key } });
   if (!removed.count) return;
-  const scenes = await prisma.gameScene.findMany({ where: { ambience: { array_contains: [{ key }] } }, select: { id: true, sessionId: true, ambience: true } });
-  for (const scene of scenes) {
-    const layers = readAmbience(scene.ambience).filter((layer) => layer.key !== key);
-    await prisma.gameScene.update({ where: { id: scene.id }, data: { ambience: layers.length ? layers : Prisma.DbNull } });
+  const sessions = await prisma.gameSession.findMany({ where: { soundTracks: { array_contains: [{ key }] } }, select: { id: true, soundTracks: true } });
+  for (const session of sessions) {
+    const tracks = readAmbience(session.soundTracks).filter((layer) => layer.key !== key);
+    await prisma.gameSession.update({ where: { id: session.id }, data: { soundTracks: tracks.length ? tracks : Prisma.DbNull } });
   }
-  await Promise.all([...new Set(scenes.map((scene) => scene.sessionId))].map((sessionId) => signalGameSession(sessionId, "session")));
+  await Promise.all(sessions.map((session) => signalGameSession(session.id, "session")));
   await deleteSceneSound(key);
 }
 

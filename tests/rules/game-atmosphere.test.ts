@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOwnSoundKey, DEFAULT_ATMOSPHERE, findOwnSoundFile, findOwnSoundKeys, isAmbientSoundKey, isOwnSoundKey, isSceneSoundKey, isSoundEffectKey, parseAmbience, parseSceneAtmosphere, readAmbience, readOwnSoundName, readSceneAtmosphere, removeTrack, startTrack, toggleAmbienceLayer } from "@/rules/game-atmosphere";
+import { buildOwnSoundKey, DEFAULT_ATMOSPHERE, findOwnSoundFile, findOwnSoundKeys, isAmbientSoundKey, isOwnSoundKey, isSceneSoundKey, isSoundEffectKey, joinCampaignTracks, parseAmbience, parseSceneAtmosphere, readAmbience, readOwnSoundName, readSceneAtmosphere, removeTrack, startTrack, toggleAmbienceLayer } from "@/rules/game-atmosphere";
 import type { TrackState } from "@/rules/scene-tracks";
 
 const FILE_ID = "0b6f3c1e-8a2d-4c4e-9f00-1234567890ab";
@@ -101,4 +101,12 @@ describe("атмосфера сцени", () => {
     expect(startTrack(full, buildTrackKey(99), 10, 0)).toBe(full);
     expect(removeTrack(full, buildTrackKey(0), 0)).toHaveLength(11);
   });
+});
+
+it("треки спільні для кампанії, а фон лишається на своїй сцені", () => {
+  const track: TrackState = { onEnd: "loop", startedAt: 1_000, pausedAt: null, duration: 90 };
+  const music = { key: buildOwnSoundKey(FILE_ID), volume: 60, track };
+  expect(joinCampaignTracks([{ key: "rain", volume: 25 }, { ...music, volume: 10 }], [music])).toEqual([{ key: "rain", volume: 25 }, music]);
+  expect(joinCampaignTracks(null, [music])).toEqual([music]);
+  expect(joinCampaignTracks([{ key: "rain", volume: 25 }], null)).toEqual([{ key: "rain", volume: 25 }]);
 });

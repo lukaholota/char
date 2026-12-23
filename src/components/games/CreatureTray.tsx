@@ -15,7 +15,7 @@ export function CreatureTray({ sessionId, hasCreatures, hasWaiting, children }: 
   const router = useModeRouter();
   const [isClearing, setIsClearing] = useState(false);
   const clearAll = async () => {
-    if (!(await askToConfirm({ title: "Прибрати всіх істот?", description: "Зникнуть і з мапи, і з ряду під нею.", confirmLabel: "Прибрати всіх", isDestructive: true }))) return;
+    if (!(await askToConfirm({ title: "Прибрати всіх істот?", description: "Зникнуть і ті, що на мапі, і ті, що чекають поза нею.", confirmLabel: "Прибрати всіх", isDestructive: true }))) return;
     setIsClearing(true);
     const result = await removeMapCreaturesAction(sessionId, null);
     setIsClearing(false);

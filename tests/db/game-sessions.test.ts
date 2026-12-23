@@ -297,6 +297,20 @@ describe("лист героя в кімнаті", () => {
     expect(view!.members.find((member) => member.persId === persId)?.lifeState).toEqual({ kind: "dying", successes: 0, failures: 1 });
   });
 
+  it("хіти героя приходять майстру й самому гравцеві, решті столу — ні", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const gmPersId = await createPers(gm.id, "Торин");
+    const persId = await createPers(player.id, "Арвен");
+    await bindMemberPers(sessionId, gm.id, gmPersId);
+    await bindMemberPers(sessionId, player.id, persId);
+    await saveCombatState(persId, { currentHp: 4 });
+    const findHeroState = async (viewerId: number, heroPersId: number) => (await findGameSessionView(sessionId, viewerId))!.members.find((member) => member.persId === heroPersId)!.heroState;
+
+    expect((await findHeroState(gm.id, persId))?.combat.currentHp).toBe(4);
+    expect((await findHeroState(player.id, persId))?.combat.currentHp).toBe(4);
+    expect(await findHeroState(player.id, gmPersId)).toBeNull();
+  });
+
   it("герой у звіриній формі приходить у кімнату з іменем і картинкою звіра, поза формою — без неї", async () => {
     const { gm, player, sessionId } = await createTable();
     const persId = await createPers(player.id, "Арвен");

@@ -7,6 +7,7 @@ import { canEditPers } from "@/lib/actions/pers";
 import { revalidatePath } from "next/cache";
 import { Ability, Prisma, Skills, SkillProficiencyType } from "@prisma/client";
 import { StatBonuses, SkillBonuses, SimpleBonusField } from "@/lib/types/model-types";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import { parseStringArray } from "@/server/db/json";
 import { calculateAbilityModifier } from "@/rules/abilities";
 import { applyMaxHitPointShift, findRetroactiveConstitutionHitPoints } from "@/rules/health";
@@ -581,6 +582,7 @@ export async function updateMaxHp(
       where: { persId },
       data: { maxHp, currentHp },
     });
+    await signalPersRooms(persId).catch(() => undefined);
 
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/character/${persId}`);

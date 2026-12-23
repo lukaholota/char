@@ -24,6 +24,7 @@ import { CreatureTray } from "./CreatureTray";
 import { SpotlightAura, findSpotlightRingClass, useIsCreatureTurn } from "./combat-turn";
 import { DownMark, HitPointBar } from "./MapCreatureHitPoints";
 import { buildCreatureTargetControl, useRollTargetCreatureId } from "./RollTargetControls";
+import { TokenShadowLayer, findPlacedTokenShadow } from "./TokenShadowLayer";
 import { TokenConditionMarks } from "./TokenConditionMarks";
 import { useIsTokenInvisible, useSpotlightStyle, useShownConditions, useSpotlightControl, useTokenConditionChanges } from "./use-token-conditions";
 import { CreatureSheet, CreatureTokenSettings, MapCreatureStatblockDialog, type CreatureControls } from "./MapCreatureStatblockDialog";
@@ -104,7 +105,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
   };
   /// Прибрану істоту не повернути кроком назад, тож клавіша, яку легко натиснути випадково, спершу питає.
   const removeAfterConfirm = async (creature: MapCreatureView) => {
-    if (await askToConfirm({ title: `Прибрати «${creature.label}»?`, description: "Істота зникне і з мапи, і з ряду під нею.", confirmLabel: "Прибрати", isDestructive: true })) void moves.send(creature.id, null);
+    if (await askToConfirm({ title: `Прибрати «${creature.label}»?`, description: "Істота зникне зі сцени зовсім.", confirmLabel: "Прибрати", isDestructive: true })) void moves.send(creature.id, null);
   };
   const heroes = view.members.flatMap((member) => (member.persId !== null ? [{ id: member.heroId, name: member.persName ?? member.name }] : []));
   const otherScenes = view.scenes.filter((scene) => scene.hasMap && scene.id !== view.viewedSceneId);
@@ -183,7 +184,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       }
     : null;
   const findShownSize = (creature: MapCreatureView) => findShownTokenSize(layout, findCells(creature), CREATURE_TOKEN_SIZE_SCALES[looks.findSize(creature)], looks.findTransform(creature));
-  const placed: PlacedToken[] = shown.filter(isShownOnMap).map((creature) => ({ key: `creature-${creature.id}`, creatureId: creature.id, name: creature.label, position: moves.findPosition(creature)!, cells: findCells(creature), ...findShownSize(creature) }));
+  const placed: PlacedToken[] = shown.filter(isShownOnMap).map((creature) => ({ key: `creature-${creature.id}`, creatureId: creature.id, name: creature.label, position: moves.findPosition(creature)!, cells: findCells(creature), elevationFeet: layout.elevations.find({ kind: "creature", creature }), ...findShownSize(creature) }));
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
   const drag: TokenDrag | null = ghost && dragged ? { key: findKey(dragged.id), from: draggedFrom, to: findSnappedDrop(dragged, ghost), at: findDropPosition(ghost), cells: findCells(dragged), ghostPx: findShownSize(dragged).screenPx } : null;
 
@@ -258,8 +259,8 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       const isGrouped = group.isGrouped(findKey(creature.id));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={creature.id} position={position} size={size} hasLight={layout.hasLight?.({ kind: "creature", creature })} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} className={cn(isSelected ? "z-[33]" : canEdit ? "z-[11]" : "z-10", layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
-          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx, labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
+        <MapTokenSlot key={creature.id} position={position} size={size} hasLight={layout.hasLight?.({ kind: "creature", creature })} isGroupFollower={isGrouped && ghost?.id !== creature.id} motion={{ liveKey: findKey(creature.id), isMovedLocally: moves.isMovedLocally(creature) }} {...layout.elevations.findSlotLook({ kind: "creature", creature }, canEdit ? 11 : 10, isSelected)} className={cn(layout.revealClassName, isOffFloor(creature) && OFF_FLOOR_CLASS)}>
+          {renderToken(creature, size, hasTokenNames(layout, findCells(creature)) && isCreatureLabelShown(creature, creatureLabels) ? looks.nameMode : null, { screenPx, labelWidth: findLabelWidth(layout, sizeScale), isHighlighted: layout.isHighlighted(position, findCells(creature)), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation, shadow: findPlacedTokenShadow({ at: position, cells: findCells(creature), screenPx, elevationFeet: layout.elevations.find({ kind: "creature", creature }) }, layout, layout.shadowScene) }, handles)}
         </MapTokenSlot>
       );
     }),
@@ -285,16 +286,18 @@ export function CreatureTokenFace({ creature, size = TOKEN_SIZE_PX, nameMode, is
   const isInvisible = useIsTokenInvisible({ kind: "creature", id: creature.id }, creature.conditions);
   const { isCutout: isCutoutImage, inspectImage } = useCutoutImage(src);
   const isCutout = creature.isCutout && isCutoutImage && Boolean(onBoard) && !creature.isRoundImage;
+  const sizes = `${Math.max(128, Math.round(onBoard?.screenPx ?? 0))}px`;
   const border = CREATURE_BORDER_CLASSES[creature.borderColor ?? "default"];
   const labelWidth = onBoard?.labelWidth ?? (typeof size === "number" ? size : TOKEN_SIZE_PX);
   return (
     <div className={cn("flex flex-col items-center", !children && "pointer-events-none", isInvisible && "opacity-50", isDimmed && "opacity-40")} title={creature.label}>
       <div className={cn("relative isolate rounded-full", onBoard?.isHighlighted && HIGHLIGHT_RING_CLASS)} style={buildTokenSizeStyle(size)}>
+        <TokenShadowLayer shadow={onBoard?.shadow} cutout={isCutout && src ? { src, sizes } : null} rotation={onBoard?.rotation ?? 0} />
         <SpotlightAura style={spotlight} />
         <div className={cn("relative h-full w-full rounded-full", isCutout ? findCutoutOutlineClass(creature.borderColor ?? "other", Boolean(onBoard?.isOutlined)) : cn("overflow-hidden border-2 bg-slate-900 shadow-lg shadow-black/50 ring-2 ring-slate-950/80", border.border), creature.isDown && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
           {src ? (
             <LoopingMediaVideo stillUrl={src} className={cn("absolute inset-0 h-full w-full", creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top")}>
-              <ContentImage src={src} alt="" provenance="manual" fill sizes={`${Math.max(128, Math.round(onBoard?.screenPx ?? 0))}px`} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top"} />
+              <ContentImage src={src} alt="" provenance="manual" fill sizes={sizes} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top"} />
             </LoopingMediaVideo>
           ) : (
             <span aria-hidden className="grid h-full w-full place-items-center font-rpg-display text-slate-100" style={{ fontSize: typeof size === "number" ? Math.max(12, Math.round(size * 0.34)) : `calc(${size} * 0.34)` }}>

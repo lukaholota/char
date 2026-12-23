@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatGridDistance, parseSceneGrid, type MapFrame } from "@/rules/game-grid";
-import { MAX_RULER_POINTS, measureRulerCells, parseMapRuler } from "@/rules/map-ruler";
+import { findHeightAt, MAX_RULER_POINTS, measureRulerCells, parseMapRuler } from "@/rules/map-ruler";
 
 const grid = { columns: 20, offsetX: 0, offsetY: 0, isVisible: true, opacity: 0.35 };
 const frame: MapFrame = { aspect: 2, grid };
@@ -19,6 +19,29 @@ describe("лінійка мапи", () => {
     expect(parseMapRuler({ points: path })?.isSnapped).toBe(false);
     for (const points of [undefined, [path[0]], [path[0], { x: "1" }], Array(MAX_RULER_POINTS + 1).fill(path[0])]) expect(parseMapRuler({ points })).toBeNull();
     expect(parseMapRuler(null)).toBeNull();
+  });
+});
+
+describe("лінійка з висотою", () => {
+  it("рахує гіпотенузу кожного відрізка", () => {
+    expect(measureRulerCells({ points: [path[0], path[1]], isSnapped: true, heights: [0, 20] }, frame)).toEqual([5]);
+    expect(measureRulerCells({ points: [path[0], path[1]], isSnapped: true, heights: [-10, 10] }, frame)).toEqual([5]);
+  });
+
+  it("бере висоти лише тоді, коли їх стільки ж, скільки точок, і всі правильні", () => {
+    expect(parseMapRuler({ points: path, heights: [0, 30, -10] })?.heights).toEqual([0, 30, -10]);
+    for (const heights of [[0, 30], [0, 30, "x"], "30", [0, 30, 5000]]) expect(parseMapRuler({ points: path, heights })).not.toHaveProperty("heights");
+  });
+
+  it("під точкою шукає найвищий токен, потім верхній обʼєкт, інакше земля", () => {
+    const at = { x: 0.5, y: 0.5 };
+    const objects = [{ at, widthShare: 0.2, aspect: 4, rotation: 0, heightFeet: 10 }];
+    const token = (elevationFeet: number) => ({ position: at, cells: 1, elevationFeet });
+    expect(findHeightAt(at, [token(0), token(30)], objects, frame)).toBe(30);
+    expect(findHeightAt(at, [token(0)], objects, frame)).toBe(0);
+    expect(findHeightAt({ x: 0.59, y: 0.5 }, [token(30)], objects, frame)).toBe(10);
+    expect(findHeightAt({ x: 0.5, y: 0.65 }, [token(30)], objects, frame)).toBe(0);
+    expect(findHeightAt({ x: 0.5, y: 0.65 }, [], [{ ...objects[0], rotation: 90 }], frame)).toBe(10);
   });
 });
 

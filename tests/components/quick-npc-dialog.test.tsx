@@ -50,7 +50,7 @@ describe("швидкий НІП", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Змінити портрет" })).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Додати НІПа" }));
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Корчмар — у розділі «Поза мапою»"));
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Корчмар — у «Розмістити», перетягніть на мапу"));
     expect(mocks.addCreatures).toHaveBeenCalledWith(5, { creatureKey: "commoner", ruleset: "RULES_2014", count: 1, customName: "Корчмар", imageKey: "token-images/1/face" });
     expect(mocks.refresh).toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

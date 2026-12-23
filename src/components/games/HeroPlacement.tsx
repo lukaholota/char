@@ -1,7 +1,7 @@
 "use client";
 
 import { MapPin, Users } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { placeHeroesOnSceneAction } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
@@ -51,10 +51,11 @@ export function useHeroPlacement({ view, frame, aspect, findTokens, findLanding 
   return { heroes, choice, setChoice, placeAt, isAiming: chosen.length > 0 };
 }
 
-export function HeroPlacementPanel({ view, placement, findViewCentre, onClose }: { view: GameSessionView; placement: HeroPlacement; findViewCentre: () => TokenPosition; onClose: () => void }) {
+export function HeroPlacementPanel({ view, placement, creatures, findViewCentre, onClose }: { view: GameSessionView; placement: HeroPlacement; creatures: ReactNode; findViewCentre: () => TokenPosition; onClose: () => void }) {
   const { heroes, choice, setChoice, placeAt, isAiming } = placement;
   return (
-    <ToolPanel title="Розмістити героїв" onClose={onClose}>
+    <ToolPanel title="Розмістити" onClose={onClose}>
+      {creatures}
       {heroes.length ? (
         <div role="radiogroup" aria-label="Кого розмістити" className="space-y-1">
           {heroes.length > 1 ? <PlacementOption label="Партія" hint={`Усі герої: ${heroes.length}`} icon="party" isChosen={choice === "party"} onChoose={() => setChoice("party")} /> : null}

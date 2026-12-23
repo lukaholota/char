@@ -44,7 +44,7 @@ export function SnapshotHistoryModal({
   noButtonTrigger: hideTrigger,
   onSuccess
 }: SnapshotHistoryModalProps) {
-  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
+  const [snapshots, setSnapshots] = useState<Snapshot[] | "loading" | "failed">("loading");
   const [internalOpen, setInternalOpen] = useState(false);
   
   const isOpen = openOverride !== undefined ? openOverride : internalOpen;
@@ -53,8 +53,12 @@ export function SnapshotHistoryModal({
   const [isPending, startTransition] = useTransition();
 
   const loadSnapshots = async () => {
-    const data = await getSnapshots(persId);
-    setSnapshots(data as any);
+    setSnapshots("loading");
+    try {
+      setSnapshots(await getSnapshots(persId));
+    } catch {
+      setSnapshots("failed");
+    }
   };
 
   useEffect(() => {
@@ -111,7 +115,14 @@ export function SnapshotHistoryModal({
         </DialogHeader>
         
         <div className="mt-4 space-y-4 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
-          {snapshots.length === 0 ? (
+          {snapshots === "loading" ? (
+            <p role="status" className="py-8 text-center text-slate-400">Завантажуємо історію…</p>
+          ) : snapshots === "failed" ? (
+            <div role="alert" className="space-y-3 py-6 text-center text-slate-300">
+              <p>Не вдалося завантажити історію.</p>
+              <Button variant="secondary" onClick={() => void loadSnapshots()}>Спробувати ще раз</Button>
+            </div>
+          ) : snapshots.length === 0 ? (
             <div className="text-center py-8 text-slate-400">
               Знімків ще немає. Вони створюються автоматично при підвищенні рівня.
             </div>
@@ -130,21 +141,16 @@ export function SnapshotHistoryModal({
                   </p>
                 </div>
                 
-                <div className="flex gap-2">
-                  <Link href={`/char/${snapshot.persId}`} target="_blank">
-                    <Button variant="ghost" size="icon" title="Переглянути">
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                                     <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      title="Скопіювати"
-                      disabled={isPending}
-                      onClick={() => handleCopy(snapshot.persId)}
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
+                <div className="flex shrink-0 gap-2">
+                  <Button asChild variant="ghost" size="icon" title="Переглянути" className="h-11 w-11">
+                    <Link href={`/char/${snapshot.persId}`} target="_blank" aria-label={`Переглянути рівень ${snapshot.snapshotLevel || snapshot.level}`}>
+                      <Eye className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </Button>
+                  <Button variant="secondary" className="h-11 gap-2" disabled={isPending} onClick={() => handleCopy(snapshot.persId)} aria-label={`Скопіювати рівень ${snapshot.snapshotLevel || snapshot.level}`}>
+                    <Copy className="h-4 w-4" aria-hidden />
+                    Скопіювати
+                  </Button>
                 </div>
               </div>
             ))
@@ -152,8 +158,8 @@ export function SnapshotHistoryModal({
         </div>
         
         <div className="mt-4 pt-4 border-t border-white/5">
-          <p className="text-[10px] uppercase font-bold tracking-[0.16em] text-cyan-400 text-center">
-            потрібно зіграти іншим рівнем? скопіюйте з історії!
+          <p className="text-sm leading-snug text-slate-300">
+            Щоб повернутися на нижчий рівень, скопіюйте його: зʼявиться окремий персонаж, а цей лишиться як є.
           </p>
         </div>
       </DialogContent>

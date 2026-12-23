@@ -6,7 +6,9 @@ import { subscribeToGameSession, type GameSessionWake } from "@/server/db/game-s
 
 const FIRST_PAGE_SIZE = 50;
 const CATCH_UP_BATCH = 200;
+const PING_MS = 10_000;
 const HEARTBEAT_MS = 20_000;
+const RETRY_MS = 2_000;
 const MAX_STREAM_MS = 10 * 60_000;
 
 type StreamInput = { sessionId: number; userId: number; afterSeq: number | null; abortSignal: AbortSignal };
@@ -96,8 +98,13 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
         sendEvent("removed", {});
         return close();
       }
-      if (kind !== "rolls" && !(await refreshSession())) return;
-      await catchUp();
+      try {
+        if (kind !== "rolls" && !(await refreshSession())) return;
+        await catchUp();
+      } catch (error) {
+        setTimeout(() => wake(kind), RETRY_MS);
+        throw error;
+      }
     });
   };
 
@@ -139,16 +146,15 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
   });
 
   const unsubscribe = subscribeToGameSession(sessionId, onSignal);
-  const heartbeat = setInterval(() => {
-    send(": ping\n\n");
-    wake("presence");
-  }, HEARTBEAT_MS);
+  const ping = setInterval(() => send(": ping\n\n"), PING_MS);
+  const heartbeat = setInterval(() => wake("presence"), HEARTBEAT_MS);
   const lifetime = setTimeout(() => runTask(async () => close()), MAX_STREAM_MS);
 
   function close() {
     if (state.isClosed) return;
     state.isClosed = true;
     unsubscribe();
+    clearInterval(ping);
     clearInterval(heartbeat);
     clearTimeout(lifetime);
     abortSignal.removeEventListener("abort", close);

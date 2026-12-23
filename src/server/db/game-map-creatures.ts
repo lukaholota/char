@@ -194,6 +194,15 @@ export async function transformMapCreature(sessionId: number, userId: number, cr
   return { ok: true, value: null };
 }
 
+export async function setMapCreatureElevation(sessionId: number, userId: number, creatureId: number, elevationFeet: number): Promise<GameSessionResult<null>> {
+  const command = await findCreatureCommand(sessionId, userId, creatureId);
+  if (!command.ok) return command;
+  const changed = await prisma.gameMapCreature.updateMany({ where: { id: creatureId, gameSessionId: sessionId }, data: { elevationFeet } });
+  if (!changed.count) return fail("creature_gone");
+  await signalGameSession(sessionId, "session");
+  return { ok: true, value: null };
+}
+
 export async function setMapCreatureLight(sessionId: number, userId: number, creatureId: number, light: TokenLight): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;

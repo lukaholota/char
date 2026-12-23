@@ -10,7 +10,7 @@ type ActiveGameSession = { id: number; name: string };
 export type RollPreferences = Pick<CampaignHouseRules, "isAttackTrayShown" | "isDamageAutoRolled" | "isMoveGridOutsideCombat" | "isRollInstant" | "isTrayClosedAfterRoll">;
 export type ObjectScatter = { isOn: boolean; sizeSpread: number };
 /// isKept — лінійка лишається на мапі, доки не натиснути на вільне місце; isShared — її бачать усі на сцені.
-export type RulerPreferences = { isSnapped: boolean; isShared: boolean; isKept: boolean };
+export type RulerPreferences = { isSnapped: boolean; isShared: boolean; isKept: boolean; isHeightCounted?: boolean };
 export type PickableRollVisibility = Extract<GameRollVisibility, "PUBLIC" | "GM" | "SECRET">;
 
 type ViewPreferences = Pick<GameSessionState, "portraitScale" | "areDiceAnimated" | "rollMood" | "objectScatter" | "creatureLabels" | "ruler">;

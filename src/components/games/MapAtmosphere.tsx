@@ -31,10 +31,11 @@ const TINT_OPTIONS: Array<{ value: SceneTint; label: string }> = [
   { value: "custom", label: "Свій колір" },
 ];
 
-type TintLook = { rgb: string; alpha: number; blend: CSSProperties["mixBlendMode"] };
+/// fade — наскільки під відтінком вицвітають кольори мапи: вночі око їх майже не розрізняє.
+type TintLook = { rgb: string; alpha: number; blend: CSSProperties["mixBlendMode"]; fade?: number };
 const TINT_LOOKS: Record<Exclude<SceneTint, "none" | "custom">, TintLook> = {
   sunset: { rgb: "255 120 50", alpha: 0.45, blend: "multiply" },
-  night: { rgb: "25 35 90", alpha: 0.65, blend: "multiply" },
+  night: { rgb: "38 46 72", alpha: 0.72, blend: "multiply", fade: 0.85 },
   ethereal: { rgb: "60 255 180", alpha: 0.4, blend: "color" },
   feywild: { rgb: "190 80 255", alpha: 0.45, blend: "overlay" },
   shadowfell: { rgb: "70 75 90", alpha: 0.8, blend: "saturation" },
@@ -47,7 +48,8 @@ const toRgb = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start
 function findTintLook({ tint, tintColor, tintStrength }: SceneAtmosphere): TintLook | null {
   if (tint === "none") return null;
   const look = tint === "custom" ? (tintColor ? { rgb: toRgb(tintColor), alpha: CUSTOM_TINT_ALPHA, blend: "multiply" as const } : null) : TINT_LOOKS[tint];
-  return look && { ...look, alpha: Math.min(MAX_TINT_ALPHA, (look.alpha * tintStrength) / 100) };
+  const scale = (alpha: number) => Math.min(MAX_TINT_ALPHA, (alpha * tintStrength) / 100);
+  return look && { ...look, alpha: scale(look.alpha), fade: look.fade && scale(look.fade) };
 }
 
 export const findAtmosphereKey = (sceneId: number | null) => `atmosphere:${sceneId}`;
@@ -70,7 +72,13 @@ function useAtmosphereChange(view: GameSessionView) {
 export function MapTint({ atmosphere }: { atmosphere: SceneAtmosphere }) {
   const look = findTintLook(atmosphere);
   if (!look) return null;
-  return <div aria-hidden className="pointer-events-none absolute inset-0 rounded-xl" style={{ backgroundColor: `rgb(${look.rgb} / ${look.alpha})`, mixBlendMode: look.blend }} />;
+  const layer = "pointer-events-none absolute inset-0 rounded-xl";
+  return (
+    <>
+      {look.fade ? <div aria-hidden className={layer} style={{ backgroundColor: `rgb(128 128 128 / ${look.fade})`, mixBlendMode: "saturation" }} /> : null}
+      <div aria-hidden className={layer} style={{ backgroundColor: `rgb(${look.rgb} / ${look.alpha})`, mixBlendMode: look.blend }} />
+    </>
+  );
 }
 
 /// Погода падає лише над мапою й їде разом із нею, але частинки лишаються екранного розміру: при наближенні сніг не росте.

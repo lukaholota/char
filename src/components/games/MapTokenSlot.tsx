@@ -13,6 +13,9 @@ import type { TokenTransform } from "@/rules/token-transform";
 import type { TokenRef } from "./use-token-conditions";
 import type { MapGroup } from "./use-map-group";
 import type { MapFloors } from "./use-map-floors";
+import type { TokenElevations } from "./TokenElevation";
+import type { TokenShadow } from "@/rules/token-shadow";
+import type { ShadowScene } from "@/rules/object-shadow";
 import { SMALLEST_SCALE_WITH_NAMES, TOKEN_SIZE_PX } from "./use-token-scale";
 
 const SMALLEST_TOKEN_ON_SCREEN_PX = 28;
@@ -23,6 +26,9 @@ export const COUNTER_ZOOM = "scale(calc(1 / var(--map-zoom, 1)))";
 export type TokenLayout = {
   hasLight?: (target: TokenLightTarget) => boolean;
   cellPx: number | null;
+  boardPx: number | null;
+  elevations: TokenElevations;
+  shadowScene?: ShadowScene | null;
   scale: number;
   zoom: number;
   frame: MapFrame | null;
@@ -37,11 +43,11 @@ export type TokenLayout = {
 /// Токен з іншого поверху майстер бачить блідим, щоб не загубити; гравцям видно лише блідих героїв.
 export const OFF_FLOOR_CLASS = "opacity-40";
 
-export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted: boolean; isOutlined: boolean; rotation: number };
+export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted: boolean; isOutlined: boolean; rotation: number; shadow?: TokenShadow | null };
 export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; at: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
 export type TokenGroupBinding = Pick<MapGroup, "isGrouped" | "moveWith" | "findMembers" | "withGrab">;
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
-export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; creatureId?: number; persId?: number };
+export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; elevationFeet: number; creatureId?: number; persId?: number };
 
 /// Найменший розмір на екрані теж ділиться, інакше на дрібній мапі маленька істота зрівнялася б із середньою.
 const findSmallestTokenPx = (cells: number) => SMALLEST_TOKEN_ON_SCREEN_PX * Math.min(1, cells);
@@ -105,11 +111,12 @@ export function findTappedObjectId(board: HTMLElement | null, point: ScreenPoint
 /// Живу позицію читає сам слот, тож кадр чужого перетягування перемальовує один токен, а не мапу з оглядом героїв.
 type SlotMotion = { liveKey: string; isMovedLocally: boolean };
 
-export function MapTokenSlot({ position: landed, size, isGroupFollower = false, motion, className, hasLight, children }: { hasLight?: boolean; position: TokenPosition; size: string; isGroupFollower?: boolean; motion?: SlotMotion; className?: string; children: ReactNode }) {
+export function MapTokenSlot({ position: landed, size, isGroupFollower = false, motion, className, hasLight, zIndex, elevation, children }: { hasLight?: boolean; zIndex?: number; elevation?: string | null; position: TokenPosition; size: string; isGroupFollower?: boolean; motion?: SlotMotion; className?: string; children: ReactNode }) {
   const live = useLiveTokenDrags((drags) => (motion && !motion.isMovedLocally ? drags[motion.liveKey] : undefined));
   const position = live ?? landed;
   const isGliding = Boolean(motion) && !motion?.isMovedLocally && !isGroupFollower;
   const style: CSSProperties = {
+    zIndex,
     left: isGroupFollower ? `clamp(${-OFF_MAP_REACH * 100}%, calc((${position.x} + var(--group-dx, 0)) * 100%), ${(1 + OFF_MAP_REACH) * 100}%)` : `${position.x * 100}%`,
     top: isGroupFollower ? `clamp(${-OFF_MAP_REACH * 100}%, calc((${position.y} + var(--group-dy, 0)) * 100%), ${(1 + OFF_MAP_REACH) * 100}%)` : `${position.y * 100}%`,
     transform: `translate(-50%, calc(${size} / -2)) ${COUNTER_ZOOM}`,
@@ -120,6 +127,7 @@ export function MapTokenSlot({ position: landed, size, isGroupFollower = false, 
     <div className={cn("pointer-events-auto absolute", isGliding && "motion-reduce:!transition-none", className)} style={style}>
       {children}
       {hasLight ? <span role="img" aria-label="Несе джерело світла" className="pointer-events-none absolute -right-1 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full border border-amber-300/70 bg-amber-950 text-amber-200"><Flame aria-hidden className="size-3.5 fill-amber-400/50" /></span> : null}
+      {elevation ? <span role="img" aria-label={`Висота ${elevation}`} style={{ left: `calc(50% + ${size} * 0.3)`, top: `calc(${size} * 0.12)` }} className="pointer-events-none absolute -translate-y-1/2 rounded-full bg-slate-950 px-1.5 text-xs leading-5 tabular-nums text-slate-100 ring-1 ring-white/40">{elevation}</span> : null}
     </div>
   );
 }

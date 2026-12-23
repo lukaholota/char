@@ -8,7 +8,7 @@ const LONGEST_SHADOW_STEP = 0.2;
 
 /// Кожна drop-shadow подвоює вже намальоване, тож кілька фільтрів тягнуть силует суцільною смугою від основи обʼєкта до кінця тіні.
 /// cqw — сота частка ширини обʼєкта: тінь росте разом із ним і з мапою.
-function buildShadowFilter({ x, y, blur }: ObjectShadow): string {
+export function buildShadowFilter({ x, y, blur }: ObjectShadow): string {
   const passes = Math.max(1, Math.ceil(Math.log2(Math.hypot(x, y) / LONGEST_SHADOW_STEP + 1)));
   const steps = 2 ** passes - 1;
   const stretches = Array.from({ length: passes }, (_, pass) => `drop-shadow(${((x * 100) / steps) * 2 ** pass}cqw ${((y * 100) / steps) * 2 ** pass}cqw 0 black)`);

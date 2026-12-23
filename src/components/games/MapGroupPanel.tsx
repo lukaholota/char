@@ -27,7 +27,7 @@ export function MapGroupActions({ view, group, objects, drawings, turning, moveT
   const findIds = (isWanted: (key: string) => boolean) => members.flatMap(({ key }) => (isWanted(key) ? [findIdInGroupKey(key)] : []));
   const removeTokens = async () => {
     const creatureIds = members.filter((item) => item.key.startsWith("creature-")).map((item) => findIdInGroupKey(item.key));
-    if (creatureIds.length && !(await askToConfirm({ title: `Прибрати істот: ${creatureIds.length}?`, description: "Вони зникнуть і з мапи, і з ряду під нею.", confirmLabel: "Прибрати", isDestructive: true }))) return;
+    if (creatureIds.length && !(await askToConfirm({ title: `Прибрати істот: ${creatureIds.length}?`, description: "Вони зникнуть зі сцени зовсім.", confirmLabel: "Прибрати", isDestructive: true }))) return;
     moveTokenGroup(members.filter((item) => item.key.startsWith("hero-")).map((item) => ({ key: item.key, from: item.position, to: null })));
     creatureIds.forEach(removeCreature);
     group.clear();
@@ -123,7 +123,7 @@ export function MapGroupFrame({ turning, onDeselect }: { turning: GroupTurning; 
   const [[left, width], [top, height]] = [place(centreX, frame.width), place(centreY, frame.height)];
   const style: CSSProperties = { left, top, width, height };
   return (
-    <div role="group" aria-label="Ручки групи" className="pointer-events-none absolute z-[35]" style={style}>
+    <div role="group" aria-label="Ручки групи" className="pointer-events-none absolute z-[39]" style={style}>
       <TokenTransformHandles
         token={{
           transform,

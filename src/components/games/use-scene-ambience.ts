@@ -23,7 +23,7 @@ export const dropVolumePreviews = () => useVolumePreview.setState({}, true);
 
 export const useAmbienceLayers = (view: GameSessionView) => useOptimistic<AmbienceLayer[]>(findAmbienceKey(view.viewedSceneId), view.ambience);
 
-/// Фон сцени грає, поки відкрита кімната, на будь-якій вкладці; перемикання сцени міняє його плавно.
+/// Звук грає, поки відкрита кімната, на будь-якій вкладці; перемикання сцени міняє фон плавно, а треки грають далі.
 /// Окремий компонент: повзунок гучності перемальовує лише його, а не всю кімнату.
 export function SceneAmbience({ view }: { view: GameSessionView }) {
   const layers = useAmbienceLayers(view);

@@ -81,17 +81,19 @@ async function readSceneContent(sceneId: number) {
   return { scene: dropOwnFields(scene), ...Object.fromEntries(Object.entries(content).map(([kind, rows]) => [kind, rows.map(dropOwnFields)])) };
 }
 
+const SOUND_TRACKS = [{ key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab", volume: 60, track: { onEnd: "loop", startedAt: 1_000, pausedAt: null, duration: 90 } }];
+
 describe("копіювання кампанії", () => {
   it("переносить сцени з усім вмістом, правила й показану сцену, але не гравців", async () => {
     const { gm, sessionId, sceneId } = await createFullCampaign();
-    await prisma.gameSession.update({ where: { id: sessionId }, data: { darkvisionLook: "heat" } });
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { darkvisionLook: "heat", soundTracks: SOUND_TRACKS } });
     await prisma.gameSessionCustomSkill.create({ data: { gameSessionId: sessionId, name: "Мореплавство", ability: "WIS" } });
     const copied = await copyGameSession(sessionId, gm.id);
     if (!copied.ok) throw new Error(copied.error);
     expect(copied.value.name).toBe("Печера (копія)");
 
     const copy = await prisma.gameSession.findUniqueOrThrow({ where: { id: copied.value.id }, include: { scenes: true, members: true, customSkills: true } });
-    expect(copy).toMatchObject({ darkvisionLook: "heat", activeSceneId: copy.scenes[0].id, customSkills: [{ name: "Мореплавство", ability: "WIS" }] });
+    expect(copy).toMatchObject({ darkvisionLook: "heat", soundTracks: SOUND_TRACKS, activeSceneId: copy.scenes[0].id, customSkills: [{ name: "Мореплавство", ability: "WIS" }] });
     expect(copy.members.map((member) => member.userId)).toEqual([gm.id]);
     const original = await readSceneContent(sceneId);
     expect(Object.values(original).every((rows) => !Array.isArray(rows) || rows.length === 1)).toBe(true);
@@ -141,7 +143,7 @@ describe("сцена з іншої кампанії", () => {
 describe("копія нічого не забуває", () => {
   const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_custom_feature", "game_session_custom_skill"];
   const PLAYERS_AND_PLAY_TABLES = ["game_combatant", "game_party", "game_roll_event", "game_scene_hero_token", "game_scene_token", "game_session", "game_session_member"];
-  const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name"];
+  const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name", "sound_tracks"];
   const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_scene_id", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];
 
   it("усі таблиці кампанії й сцени враховано", async () => {

@@ -44,7 +44,7 @@ export function SceneTracks({ layers, findName, onChange }: Props) {
                 <p className="truncate text-sm text-slate-200" title={name}>{name}</p>
                 <p className="text-xs tabular-nums text-slate-400">{formatTrackTime(offset)} / {duration ? formatTrackTime(duration) : "—"}</p>
               </div>
-              <button type="button" aria-label={`Прибрати зі сцени: ${name}`} onClick={() => change((all, at) => removeTrack(all, key, at))} className={ICON_BUTTON}>
+              <button type="button" aria-label={`Прибрати трек: ${name}`} onClick={() => change((all, at) => removeTrack(all, key, at))} className={ICON_BUTTON}>
                 <X className="h-4 w-4" aria-hidden />
               </button>
             </div>

@@ -102,7 +102,7 @@ test("майстер ставить мапу, гравець тягне свій
   const playerMap = player.getByRole("img", { name: "Мапа сцени" }).locator("..");
   const gmMap = gm.getByRole("img", { name: "Мапа сцени" }).locator("..");
   await Promise.all([gm, player].map(waitForMapImage));
-  await expect(player.getByText("Перетягніть токен на мапу.")).toBeVisible();
+  await expect(player.getByText("Перетягніть свого героя на мапу.")).toBeVisible();
   if (SCREENSHOT_DIR) await player.screenshot({ path: `${SCREENSHOT_DIR}/map-phone-tray.png`, fullPage: true });
 
   // Перший жест у dev-збірці може випередити гідратацію: повторюємо, доки токен не стане на мапу.
@@ -131,7 +131,8 @@ test("майстер ставить мапу, гравець тягне свій
     await expect(playerMap.getByRole("button", { name: /Токен «Торвальд»/ })).toHaveCount(0, { timeout: 1_000 });
   }).toPass();
   await expect(gmMap.getByRole("button", { name: /Токен «Торвальд»/ })).toHaveCount(0);
-  await expect(gm.getByRole("button", { name: /Токен «Торвальд»/ })).toBeVisible();
+  await gm.getByRole("button", { name: /^Розмістити/ }).click();
+  await expect(gm.getByRole("radio", { name: /Торвальд.*токена ще немає/ })).toBeVisible();
 
   await gmContext.close();
   await playerContext.close();

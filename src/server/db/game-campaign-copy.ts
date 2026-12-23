@@ -77,6 +77,7 @@ export async function copyGameSession(sessionId: number, userId: number): Promis
         data: {
           creatureNameMode: source.creatureNameMode,
           darkvisionLook: source.darkvisionLook,
+          soundTracks: source.soundTracks ?? Prisma.DbNull,
           houseRules: source.houseRules ?? {},
           activeSceneId,
           customSkills: { create: source.customSkills.map(({ id: _id, gameSessionId: _session, createdAt: _createdAt, ...skill }) => skill) },

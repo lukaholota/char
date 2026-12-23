@@ -17,7 +17,9 @@ import { parseMapRuler } from "@/rules/map-ruler";
 import { showLiveTokenDrags } from "./live-token-drags";
 import { showLiveRuler } from "./live-rulers";
 
-const SILENCE_LIMIT_MS = 45_000;
+/// Сервер озивається кожні 10 с, тож довша тиша — це мертвий сокет, хоч браузер і вважає його живим.
+const SILENCE_LIMIT_MS = 25_000;
+const RESUME_SILENCE_LIMIT_MS = 12_000;
 const HIDDEN_GRACE_MS = 30_000;
 const MAX_BACKOFF_MS = 30_000;
 
@@ -35,6 +37,7 @@ function startConnection(sessionId: number) {
   let cursor: number | null = null;
   let hasLoadedJournal = false;
   let attempt = 0;
+  let lastHeardAt = 0;
   let isStopped = false;
   let abort: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -68,6 +71,7 @@ function startConnection(sessionId: number) {
   };
 
   const resetSilenceTimer = () => {
+    lastHeardAt = Date.now();
     clearTimeout(silenceTimer);
     silenceTimer = setTimeout(scheduleRetry, SILENCE_LIMIT_MS);
   };
@@ -156,7 +160,7 @@ function startConnection(sessionId: number) {
   const resume = () => {
     clearTimeout(hiddenTimer);
     if (isStopped || isAsleep()) return;
-    if (!abort) {
+    if (!abort || Date.now() - lastHeardAt > RESUME_SILENCE_LIMIT_MS) {
       attempt = 0;
       void connect();
     }

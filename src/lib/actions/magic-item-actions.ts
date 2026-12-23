@@ -15,6 +15,7 @@ import {
   type MagicItemUpdates,
 } from "@/server/db/magic-items";
 import { applyChangeOnce } from "@/server/db/offline-operations";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import { drinkPersPotion, type PotionDrinkResult } from "@/server/db/potion-drink";
 import { findUserIdByEmail } from "@/server/db/users";
 import { revalidatePath } from "next/cache";
@@ -138,7 +139,10 @@ export async function drinkPotion(persMagicItemId: number): Promise<PotionDrinkR
   if (!owned.ok) return { success: false, error: owned.error };
 
   const result = await drinkPersPotion(owned.userId, persMagicItemId);
-  if (result.success) revalidatePath(`/char/${persId}`);
+  if (result.success) {
+    await signalPersRooms(persId).catch(() => undefined);
+    revalidatePath(`/char/${persId}`);
+  }
   return result;
 }
 

@@ -2424,8 +2424,10 @@ CREATE TABLE public.game_map_creature (
     hp_temp smallint DEFAULT 0 NOT NULL,
     resources jsonb DEFAULT '[]'::jsonb NOT NULL,
     group_key uuid,
+    elevation_feet smallint DEFAULT 0 NOT NULL,
     CONSTRAINT game_map_creature_border_color_check CHECK (((border_color)::text = ANY ((ARRAY['green'::character varying, 'red'::character varying])::text[]))),
     CONSTRAINT game_map_creature_custom_name_check CHECK (((custom_name IS NULL) OR ((length(btrim((custom_name)::text)) >= 1) AND (length(btrim((custom_name)::text)) <= 40)))),
+    CONSTRAINT game_map_creature_elevation_feet_check CHECK (((elevation_feet >= '-1000'::integer) AND (elevation_feet <= 1000))),
     CONSTRAINT game_map_creature_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
     CONSTRAINT game_map_creature_hp_check CHECK ((((hp_max IS NULL) AND (hp_current IS NULL)) OR ((hp_max IS NOT NULL) AND (hp_current IS NOT NULL) AND (hp_max >= 1) AND (hp_current >= '-9999'::integer) AND (hp_current <= hp_max)))),
     CONSTRAINT game_map_creature_hp_temp_check CHECK (((hp_temp >= 0) AND (hp_temp <= 9999))),
@@ -2444,6 +2446,7 @@ ALTER TABLE ONLY public.game_map_creature ALTER COLUMN controller_member_id SET 
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN hp_temp SET (pg_attver=9708901480);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN resources SET (pg_attver=10223624856);
 ALTER TABLE ONLY public.game_map_creature ALTER COLUMN group_key SET (pg_attver=10698046184);
+ALTER TABLE ONLY public.game_map_creature ALTER COLUMN elevation_feet SET (pg_attver=10890843904);
 
 
 --
@@ -2764,7 +2767,9 @@ CREATE TABLE public.game_scene_hero_token (
     light_dim_feet smallint DEFAULT 0 NOT NULL,
     darkvision_feet smallint,
     floor smallint,
+    elevation_feet smallint DEFAULT 0 NOT NULL,
     CONSTRAINT game_scene_hero_token_darkvision_feet_check CHECK (((darkvision_feet >= 0) AND (darkvision_feet <= 300))),
+    CONSTRAINT game_scene_hero_token_elevation_feet_check CHECK (((elevation_feet >= '-1000'::integer) AND (elevation_feet <= 1000))),
     CONSTRAINT game_scene_hero_token_light_bright_feet_check CHECK (((light_bright_feet >= 0) AND (light_bright_feet <= 300))),
     CONSTRAINT game_scene_hero_token_light_dim_feet_check CHECK (((light_dim_feet >= 0) AND (light_dim_feet <= 300))),
     CONSTRAINT game_scene_hero_token_token_rotation_check CHECK (((token_rotation >= 0) AND (token_rotation <= 359))),
@@ -2773,6 +2778,7 @@ CREATE TABLE public.game_scene_hero_token (
     CONSTRAINT game_scene_hero_token_token_y_check CHECK (((token_y >= ('-0.5'::numeric)::double precision) AND (token_y <= (1.5)::double precision)))
 );
 ALTER TABLE ONLY public.game_scene_hero_token ALTER COLUMN floor SET (pg_attver=9356947160);
+ALTER TABLE ONLY public.game_scene_hero_token ALTER COLUMN elevation_feet SET (pg_attver=10890860192);
 
 
 --
@@ -2972,6 +2978,7 @@ CREATE TABLE public.game_session (
     house_rules jsonb DEFAULT '{}'::jsonb NOT NULL,
     active_party_id integer,
     combat_scene_id integer,
+    sound_tracks jsonb,
     CONSTRAINT game_session_combat_check CHECK ((((combat_round IS NULL) = (combat_turn IS NULL)) AND ((combat_round IS NULL) OR ((combat_round >= 1) AND (combat_turn >= 0))))),
     CONSTRAINT game_session_creature_name_mode_check CHECK (((creature_name_mode)::text = ANY ((ARRAY['short'::character varying, 'wrap'::character varying, 'full'::character varying])::text[]))),
     CONSTRAINT game_session_darkvision_look_check CHECK (((darkvision_look)::text = ANY ((ARRAY['grey'::character varying, 'dim'::character varying, 'heat'::character varying])::text[])))
@@ -2980,6 +2987,7 @@ ALTER TABLE ONLY public.game_session ALTER COLUMN darkvision_look SET (pg_attver
 ALTER TABLE ONLY public.game_session ALTER COLUMN house_rules SET (pg_attver=9544450320);
 ALTER TABLE ONLY public.game_session ALTER COLUMN active_party_id SET (pg_attver=9993287136);
 ALTER TABLE ONLY public.game_session ALTER COLUMN combat_scene_id SET (pg_attver=10825625992);
+ALTER TABLE ONLY public.game_session ALTER COLUMN sound_tracks SET (pg_attver=10890872168);
 
 
 --

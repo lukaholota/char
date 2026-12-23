@@ -137,6 +137,15 @@ export async function setHeroTokenLight(sessionId: number, userId: number, scene
   return succeed(null);
 }
 
+export async function setHeroTokenElevation(sessionId: number, userId: number, sceneId: number, heroId: number, elevationFeet: number): Promise<GameSessionResult<null>> {
+  const access = await checkHeroTokenAccess(sessionId, userId, sceneId, heroId);
+  if (!access.ok) return access;
+  const changed = await prisma.gameSceneHeroToken.updateMany({ where: { sceneId, memberId: heroId }, data: { elevationFeet } });
+  if (!changed.count) return fail("no_map");
+  await signalGameSession(sessionId, "session");
+  return succeed(null);
+}
+
 /// null повертає темний зір з листа героя; перебити його може лише майстер.
 export async function setHeroDarkvision(sessionId: number, userId: number, sceneId: number, heroId: number, darkvisionFeet: number | null): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);

@@ -98,7 +98,7 @@ function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onA
     startAdding(async () => {
       const result = await addMapCreaturesAction(sessionId, { creatureKey: statblock.key, ruleset: statblock.ruleset, count: 1, customName: name, imageKey }).catch(() => null);
       if (!result?.ok) return void toast.error(result?.error ?? "Не вдалося звʼязатися із сервером — спробуйте ще раз");
-      toast.success(`${result.value.name} — у розділі «Поза мапою»`);
+      toast.success(`${result.value.name} — у «Розмістити», перетягніть на мапу`);
       captureGameEvent("game_creatures_added", { count: 1, edition: statblock.ruleset === "RULES_2024" ? "2024" : "2014" });
       router.refresh();
       onAdded();

@@ -7,7 +7,7 @@ import { getCharacterFeaturesGrouped, getCharacterFeaturesGroupedByShareToken, r
 import CharacterCarousel, { LAZY_SLIDE_LOADERS } from "./CharacterCarousel";
 import type { SpellSource } from "@/rules/spell-sources";
 import { Button } from "@/components/ui/button";
-import { ArrowUpCircle, Ellipsis, Loader2, Pencil, Printer, Share2 } from "lucide-react";
+import { ArrowUpCircle, Ellipsis, History, Loader2, Pencil, Printer, Share2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import RestButton from "./RestButton";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { acceptPersEditShareToken, copyPersByToken } from "@/lib/actions/share-a
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import PrintCharacterDialog from "./PrintCharacterDialog";
-import { SheetRenameDialog, LevelUpChip, ReadOnlyBadge, describeReadOnlyView } from "./SheetIdentityControls";
+import { SheetRenameDialog, LevelHistoryChip, LevelUpChip, ReadOnlyBadge, describeReadOnlyView } from "./SheetIdentityControls";
 import OfflineStatusBadge from "./OfflineStatusBadge";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { applyQueuedOperationsToSheet } from "@/lib/offline/sheet-state";
@@ -30,6 +30,7 @@ import type { SpellBuffCatalogEntry } from "@/lib/logic/state-labels";
 import { SheetStatesProvider } from "./states/SheetStatesContext";
 import { StatesSheet } from "./states/StatesSheet";
 import { StatusChips } from "./states/StatusChips";
+import { useRoomCombatState } from "@/lib/components/game/useRoomHeroState";
 import { showSheetPers } from "@/lib/stores/sheetPersStore";
 import { useSheetStates } from "./states/useSheetStates";
 import { CharacterSourceBuildContext, type CharacterSourceBuild } from "@/components/optimization/CharacterSourceBuildContext";
@@ -56,6 +57,7 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
   const [isLevelUpPending, setIsLevelUpPending] = useState<boolean>(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const isReadOnly = isPublicView || pers.isSnapshot;
   const isWide = !isEmbedded;
   const canLevelUp = !isReadOnly && pers.level < 20;
@@ -89,6 +91,7 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
   }, [pers, groupedFeatures]);
 
   useEffect(() => showQueuedOperations(), [showQueuedOperations]);
+  useRoomCombatState(pers.persId, (combat) => setLocalPers((prev) => ({ ...prev, ...combat })));
   useEffect(() => (isReadOnly ? undefined : showSheetPers({ persId: pers.persId, name: pers.name })), [isReadOnly, pers.persId, pers.name]);
   const sourceBuild = useMemo(() => ({ sourceBuildId: pers.sourceBuildId, guide: sourceBuildGuide }), [pers.sourceBuildId, sourceBuildGuide]);
   const sheetStates = useSheetStates({ pers: localPers, onPersUpdate: setLocalPers, groupedFeatures: localGroupedFeatures, catalog: spellBuffCatalog, isReadOnly, onFeaturesChanged: () => reloadFeatures() });
@@ -232,6 +235,7 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
                  ) : (
                    <span>Рівень {localPers.level}</span>
                  )}
+                 {canShareFromSheet && isWide && <LevelHistoryChip persId={localPers.persId} name={localPers.name} isOpen={historyOpen} onOpenChange={setHistoryOpen} />}
                  {!isReadOnly && (
                    <OfflineStatusBadge
                      readiness={offlineReadiness}
@@ -339,6 +343,12 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
                        <DropdownMenuItem className="min-h-11 gap-2.5" onClick={() => setShareOpen(true)}>
                          <Share2 className="h-4 w-4" aria-hidden />
                          Поділитися
+                       </DropdownMenuItem>
+                     )}
+                     {canShareFromSheet && isWide && (
+                       <DropdownMenuItem className="min-h-11 gap-2.5" onClick={() => setHistoryOpen(true)}>
+                         <History className="h-4 w-4" aria-hidden />
+                         Історія рівнів
                        </DropdownMenuItem>
                      )}
                      {isPublicView && (

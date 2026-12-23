@@ -9,14 +9,15 @@ import { OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement } from "@/rules
 import { OFF_MAP_REACH } from "@/rules/game-map";
 import { parseOpeningChange, parseWallEdit } from "@/rules/game-walls";
 import { parseGroupedKeys, parsePositionMoves } from "@/rules/map-group";
+import { parseElevationFeet } from "@/rules/token-elevation";
 import { setMapGroup } from "@/server/db/game-map-groups";
 import { addSceneObject, changeSceneObject, changeSceneObjects, moveSceneObjects, removeSceneObjects } from "@/server/db/game-scene-objects";
 import { removeSceneLights, saveSceneLight, setDarkvisionLook, setSceneLighting } from "@/server/db/game-scene-lighting";
 import { changeSceneOpening, editSceneWalls } from "@/server/db/game-scene-walls";
 import { editSceneTerrain } from "@/server/db/game-scene-terrain";
 import { parseTerrainEdit } from "@/lib/zod/schemas/terrainSchema";
-import { setMapCreatureLight } from "@/server/db/game-map-creatures";
-import { setHeroDarkvision, setHeroTokenLight } from "@/server/db/game-scenes";
+import { setMapCreatureElevation, setMapCreatureLight } from "@/server/db/game-map-creatures";
+import { setHeroDarkvision, setHeroTokenElevation, setHeroTokenLight } from "@/server/db/game-scenes";
 import { changeSceneDrawings, changeSceneFog, changeSceneGrid, removeSceneAreas, removeSceneDrawings, saveSceneArea, saveSceneDrawings } from "@/server/db/game-scene-tools";
 import { isId, rejectBadInput, runAsUser, tooFast } from "@/server/game-sessions/game-action";
 import { tryTakeTokenMoveSlot } from "@/server/game-sessions/game-session-limits";
@@ -211,6 +212,24 @@ export async function setMapCreatureLightAction(sessionId: number, creatureId: n
     if (!light) return rejectBadLight;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
     return setMapCreatureLight(sessionId, userId, creatureId, light);
+  });
+}
+
+export async function setHeroTokenElevationAction(sessionId: number, sceneId: number, heroId: number, rawFeet: unknown) {
+  const feet = parseElevationFeet(rawFeet);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(sceneId) || !isId(heroId) || feet === null) return rejectBadInput;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return setHeroTokenElevation(sessionId, userId, sceneId, heroId, feet);
+  });
+}
+
+export async function setMapCreatureElevationAction(sessionId: number, creatureId: number, rawFeet: unknown) {
+  const feet = parseElevationFeet(rawFeet);
+  return runAsUser(async (userId) => {
+    if (!isId(sessionId) || !isId(creatureId) || feet === null) return rejectBadInput;
+    if (!tryTakeTokenMoveSlot(userId)) return tooFast;
+    return setMapCreatureElevation(sessionId, userId, creatureId, feet);
   });
 }
 

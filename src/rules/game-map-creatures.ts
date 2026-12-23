@@ -57,6 +57,7 @@ export type MapCreatureRow = {
   lightBrightFeet: number;
   lightDimFeet: number;
   floor?: number | null;
+  elevationFeet?: number;
   isNameHidden?: boolean;
   controllerMemberId?: number | null;
 };
@@ -92,6 +93,7 @@ export type MapCreatureView = {
   conditions: TokenConditions;
   light: TokenLight;
   floor: number | null;
+  elevationFeet: number;
   controllerHeroId: number | null;
 };
 
@@ -195,6 +197,7 @@ export function buildMapCreatureViews(
         conditions: normalizeTokenConditions(row),
         light: { brightFeet: row.lightBrightFeet, dimFeet: row.lightDimFeet },
         floor: row.floor ?? null,
+    elevationFeet: row.elevationFeet ?? 0,
         controllerHeroId: canSeeStatblock ? row.controllerMemberId ?? null : null,
       };
     });

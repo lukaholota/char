@@ -1,11 +1,14 @@
 "use client";
 
-import { ArrowUp, Loader2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { ArrowUp, History, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+const SnapshotHistoryModal = dynamic(() => import("./SnapshotHistoryModal").then((module) => module.SnapshotHistoryModal), { loading: () => null });
 
 type SheetRenameDialogProps = {
   name: string;
@@ -76,6 +79,25 @@ export function LevelUpChip({ level, isPending, disabled, onLevelUp, className }
       Рівень {level}
       {isPending ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <ArrowUp className="h-3 w-3" aria-hidden />}
     </button>
+  );
+}
+
+export function LevelHistoryChip({ persId, name, isOpen, onOpenChange }: { persId: number; name: string; isOpen: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => onOpenChange(true)}
+        aria-label="Історія рівнів"
+        aria-haspopup="dialog"
+        title="Персонаж на попередніх рівнях"
+        className="relative hidden h-6 shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 text-[11px] font-semibold leading-none text-slate-200 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300/60 after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] sm:inline-flex"
+      >
+        <History className="h-3 w-3" aria-hidden />
+        Історія
+      </button>
+      {isOpen ? <SnapshotHistoryModal persId={persId} characterName={name} openOverride onOpenChangeOverride={onOpenChange} noButtonTrigger /> : null}
+    </>
   );
 }
 

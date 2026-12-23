@@ -17,8 +17,8 @@ import { parseSignal } from "@/server/db/game-session-signals";
 import { setSceneAmbience, setSceneAtmosphere } from "@/server/db/game-scene-atmosphere";
 import { DEFAULT_ATMOSPHERE } from "@/rules/game-atmosphere";
 import { addFloorPlan, changeSceneFloors } from "@/server/db/game-scene-floors";
-import { addMapCreatures, moveMapCreature } from "@/server/db/game-map-creatures";
-import { moveGameToken } from "@/server/db/game-scenes";
+import { addMapCreatures, moveMapCreature, setMapCreatureElevation } from "@/server/db/game-map-creatures";
+import { moveGameToken, setHeroTokenElevation } from "@/server/db/game-scenes";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { addOwnSound, deleteOwnSound, findOwnSounds, isOwnSound } from "@/server/db/user-sounds";
 import { OWN_SOUND_LIMITS } from "@/rules/game-atmosphere";
@@ -88,6 +88,22 @@ describe("поверхи сцени", () => {
     expect(deleted.every((key) => key.startsWith(`games/${sessionId}/floors/`))).toBe(true);
   });
 
+  it("висоту героя міняють його гравець і майстер, висоту істоти — лише майстер", async () => {
+    const { gm, player, sessionId, sceneId, heroId } = await createTable();
+    await addMapCreatures(sessionId, gm.id, { creatureKey: "goblin", ruleset: "RULES_2014", count: 1, customName: null });
+    const creature = await prisma.gameMapCreature.findFirstOrThrow({ where: { gameSceneId: sceneId }, select: { id: true } });
+    await moveGameToken(sessionId, player.id, sceneId, heroId, { x: 0.5, y: 0.5 }, null);
+    await moveMapCreature(sessionId, gm.id, creature.id, { x: 0.5, y: 0.5 }, null);
+
+    expect(await setHeroTokenElevation(sessionId, player.id, sceneId, heroId, 30)).toEqual({ ok: true, value: null });
+    expect((await setMapCreatureElevation(sessionId, player.id, creature.id, 20)).ok).toBe(false);
+    expect(await setMapCreatureElevation(sessionId, gm.id, creature.id, -10)).toEqual({ ok: true, value: null });
+
+    const view = (await findGameSessionView(sessionId, player.id))!;
+    expect(view.members.find((member) => member.heroId === heroId)?.elevationFeet).toBe(30);
+    expect(view.creatures.map((shown) => shown.elevationFeet)).toEqual([-10]);
+  });
+
   it("не показує поверх, якого немає, і не додає понад межу", async () => {
     const { gm, sessionId, sceneId } = await createTable();
     expect(await changeSceneFloors(sessionId, gm.id, sceneId, { kind: "show", id: 2 })).toEqual({ ok: false, error: "bad_floor" });
@@ -142,6 +158,11 @@ describe("свої звуки майстра", () => {
     const track = { onEnd: "next", startedAt: 1_000, pausedAt: null, duration: 42.5 } as const;
     expect(await setSceneAmbience(sessionId, gm.id, sceneId, [{ key: "rain", volume: 25 }, { key: own.key, volume: 60, track }])).toEqual({ ok: true, value: null });
     expect((await findGameSessionView(sessionId, player.id))!.ambience).toEqual([{ key: "rain", volume: 25 }, { key: own.key, volume: 60, track }]);
+
+    const cellar = await prisma.gameScene.create({ data: { sessionId, name: "Погріб" } });
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: cellar.id } });
+    expect((await findGameSessionView(sessionId, player.id))!.ambience).toEqual([{ key: own.key, volume: 60, track }]);
+    await prisma.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: sceneId } });
 
     await deleteOwnSound(player.id, own.key);
     expect(await isOwnSound(gm.id, own.key)).toBe(true);

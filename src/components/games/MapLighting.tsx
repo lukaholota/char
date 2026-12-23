@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Lightbulb, LightbulbOff, Sun, SunDim, Sunset, Trash2 } from "lucide-react";
-import { memo, useId, type RefObject } from "react";
+import { memo, useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,6 +22,7 @@ import { MapRaster, type RasterOverlay } from "./MapRaster";
 import { FogMask, MapSvg } from "./MapOverlay";
 import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
+import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import type { LightPreset, MapLights, TokenLights, TokenLightTarget } from "./use-map-lights";
 import type { CharacterView, FadingSight } from "./use-map-sight";
 import { LIST_TOUCH_HOLD_MS, useTokenDrag } from "./use-token-drag";
@@ -179,7 +180,7 @@ const describeLight = (light: SceneLightView) => (light.sun ? findSunName(light.
 export function MapLightMarkers({ lights, frame, aspect }: { lights: MapLights; frame: MapFrame | null; aspect: number }) {
   const perFoot = frame ? findViewUnitsPerFoot(frame) : 0;
   return (
-    <div className="pointer-events-none absolute inset-0 z-[34]">
+    <div className="pointer-events-none absolute inset-0 z-[39]">
       {perFoot ? (
         <MapSvg aspect={aspect} className="overflow-hidden">
           {lights.shown.map((light) => {
@@ -249,6 +250,13 @@ function SunSidePicker({ light, onChange }: { light: SceneLightView; onChange: (
 
 type LightPanelProps = { view: GameSessionView; lights: MapLights; hasGrid: boolean; characterView: CharacterView; history: MapHistory; onClose: () => void };
 
+/// Існує, лише поки джерело вибране, тож клавіша не чіпає нічого іншого.
+function RemoveLightButton({ onRemove }: { onRemove: () => void }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useMapKey(DELETE_KEYS, onRemove, buttonRef);
+  return <Button ref={buttonRef} type="button" variant="outline" onClick={onRemove} className="h-11 gap-2 text-rose-200"><Trash2 className="h-4 w-4" aria-hidden />Видалити</Button>;
+}
+
 export function LightPanel({ view, lights, hasGrid, characterView, history, onClose }: LightPanelProps) {
   const chosen = lights.chosen;
   const isChosenDaylight = chosen !== null && isShownAsDaylight(chosen, lights);
@@ -273,7 +281,7 @@ export function LightPanel({ view, lights, hasGrid, characterView, history, onCl
             <Switch checked={chosen.isOn} onCheckedChange={(isOn) => lights.change(chosen.id, { ...chosen, isOn })} />
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" onClick={() => lights.remove(chosen.id)} className="h-11 gap-2 text-rose-200"><Trash2 className="h-4 w-4" aria-hidden />Видалити</Button>
+            <RemoveLightButton onRemove={() => lights.remove(chosen.id)} />
             <Button type="button" variant="ghost" onClick={() => lights.choose(null)} className="h-11 text-slate-300">Готово</Button>
           </div>
         </div>

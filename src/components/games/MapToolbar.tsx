@@ -37,7 +37,7 @@ const TOOL_ROW = "flex min-h-0 w-12 shrink flex-col gap-0.5 overflow-y-auto over
 const TOOL_BUTTON = "flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs text-slate-300 hover:bg-white/10 hover:text-slate-100 [@container(min-width:40rem)]:h-14 [@container(min-width:40rem)]:w-full";
 const TOOL_GROUP_RULE = "mx-2 my-0.5 h-px shrink-0 bg-white/10";
 
-export function MapToolRow({ tool, onToolChange, canEditScene, canDraw, className, characterView }: { tool: MapTool | null; onToolChange: (tool: MapTool | null) => void; canEditScene: boolean; canDraw: boolean; className?: string; characterView?: CharacterView | null }) {
+export function MapToolRow({ tool, onToolChange, canEditScene, canDraw, className, characterView, waitingCount = 0 }: { tool: MapTool | null; onToolChange: (tool: MapTool | null) => void; canEditScene: boolean; canDraw: boolean; className?: string; characterView?: CharacterView | null; waitingCount?: number }) {
   const tools = TOOLS.filter((entry) => (canEditScene ? !entry.isPlayerOnly : !entry.isGmOnly) && (canDraw || (entry.tool !== "draw" && entry.tool !== "text")));
   return (
     <div role="toolbar" aria-label="Інструменти мапи" className={cn(TOOL_ROW, className)}>
@@ -45,9 +45,10 @@ export function MapToolRow({ tool, onToolChange, canEditScene, canDraw, classNam
       {tools.map(({ tool: entry, label, icon: Icon, startsGroup }, index) => (
         <Fragment key={entry}>
           {startsGroup && index > 0 ? <span aria-hidden className={TOOL_GROUP_RULE} /> : null}
-          <button type="button" title={label} aria-pressed={tool === entry} onClick={() => onToolChange(tool === entry ? null : entry)} className={cn(TOOL_BUTTON, tool === entry && "bg-arcane-300/20 text-arcane-100 ring-1 ring-inset ring-arcane-300/60")}>
+          <button type="button" title={label} aria-pressed={tool === entry} onClick={() => onToolChange(tool === entry ? null : entry)} className={cn(TOOL_BUTTON, "relative", tool === entry && "bg-arcane-300/20 text-arcane-100 ring-1 ring-inset ring-arcane-300/60")}>
             <Icon className="h-5 w-5" aria-hidden />
             <span className="sr-only [@container(min-width:40rem)]:not-sr-only [@container(min-width:40rem)]:max-w-full [@container(min-width:40rem)]:truncate">{label}</span>
+            {entry === "place" && waitingCount ? <span className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-arcane-300 px-1 text-center text-xs leading-5 tabular-nums text-slate-950"><span className="sr-only">, чекають поза мапою: </span>{waitingCount}</span> : null}
           </button>
         </Fragment>
       ))}

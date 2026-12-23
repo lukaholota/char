@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Prisma, Ruleset } from "@prisma/client";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
+import { buildRoomHeroState, COMBAT_STATE_SELECT, type RoomHeroState } from "@/server/db/hero-combat-state";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { buildCombatView, type CombatHeroView, type CombatView } from "@/rules/game-combat";
 import type { GameRollVisibility } from "@/rules/game-roll";
@@ -15,7 +16,7 @@ import { parseSceneGrid, type SceneGrid } from "@/rules/game-grid";
 import { findDefaultObjectHeight } from "@/lib/refs/object-heights";
 import { buildSceneObjectViews, type SceneObjectView } from "@/rules/game-objects";
 import { buildSceneWallViews, type SceneWallView } from "@/rules/game-walls";
-import { readAmbience, readSceneAtmosphere, type AmbienceLayer, type OwnSoundKey, type SceneAtmosphere, type SoundEffectKey } from "@/rules/game-atmosphere";
+import { joinCampaignTracks, readSceneAtmosphere, type AmbienceLayer, type OwnSoundKey, type SceneAtmosphere, type SoundEffectKey } from "@/rules/game-atmosphere";
 import { readSceneFloors, readShownFloor, type FloorId, type SceneFloor } from "@/rules/game-floors";
 import { buildSceneLightViews, parseDarkvisionLook, parseSceneLighting, type DarkvisionLook, type SceneLighting, type SceneLightView, type TokenLight } from "@/rules/game-lighting";
 import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
@@ -58,9 +59,12 @@ export type GameSessionMemberView = {
   isCutout: boolean;
   conditions: TokenConditions;
   lifeState: HeroLifeState;
+  /// Хіти й натхнення для відкритого листа; лише майстру й гравцеві цього героя.
+  heroState: RoomHeroState | null;
   light: TokenLight;
   darkvisionFeet: number;
   floor: FloorId;
+  elevationFeet: number;
   /// Сцена, яку бачить гравець цього героя; лише для майстра.
   sceneId: number | null;
   beastForm: { name: string; imageUrl: string | null } | null;
@@ -263,8 +267,10 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
       isCutout: member.isCutout,
       conditions: normalizeTokenConditions(member),
       lifeState: findHeroLifeState(member.pers, houseRules.deathHpThreshold),
+      heroState: member.pers && (isGm || member.userId === viewerUserId) ? buildRoomHeroState(member.pers) : null,
       ...findHeroSight(tokenByHeroId.get(member.id), member.pers),
       floor: tokenByHeroId.get(member.id)?.floor ?? null,
+      elevationFeet: tokenByHeroId.get(member.id)?.elevationFeet ?? 0,
       sceneId: isGm ? findHeroSceneId({ role: member.role, openSceneId: openSceneIds.get(member.userId) ?? null }, session.activeSceneId) : null,
       beastForm: findBeastForm(member.pers?.wildshapes[0], findCreature),
     })),
@@ -290,7 +296,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
     lighting: (viewedTools && parseSceneLighting(viewedTools.lighting)) || "off",
     lights: viewedTools ? buildSceneLightViews(viewedTools.lights, isGm) : [],
     atmosphere: readSceneAtmosphere(viewedTools),
-    ambience: readAmbience(viewedTools?.ambience),
+    ambience: joinCampaignTracks(viewedTools?.ambience, session.soundTracks),
     terrainRevision: viewedTools?.terrainRevision ?? 0,
     floors,
     shownFloor: readShownFloor(viewedTools?.shownFloor, floors),
@@ -337,6 +343,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
       parties: { orderBy: { id: "asc" }, select: { id: true, name: true } },
       creatureNameMode: true,
       darkvisionLook: true,
+      soundTracks: true,
       houseRules: true,
       customSkills: { orderBy: { name: "asc" }, select: CAMPAIGN_SKILL_SELECT },
       customFeatures: { orderBy: { id: "asc" }, select: CAMPAIGN_FEATURE_SELECT },
@@ -360,14 +367,14 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
           openSceneId: true,
           conditions: true,
           exhaustionLevel: true,
-          pers: { select: { name: true, portraitKey: true, currentHp: true, deathSaveSuccesses: true, deathSaveFailures: true, isDead: true, ...DARKVISION_SELECT, wildshapes: { where: { isActive: true }, take: 1, select: { creatureKey: true, ruleset: true } } } },
+          pers: { select: { name: true, portraitKey: true, ...COMBAT_STATE_SELECT, ...DARKVISION_SELECT, wildshapes: { where: { isActive: true }, take: 1, select: { persWildshapeId: true, currentHp: true, creatureKey: true, ruleset: true } } } },
           user: { select: { id: true, displayName: true, name: true, image: true } },
         },
       },
       mapCreatures: {
         where: { scene: { OR: [...sceneVisibleTo(sessionId, viewerUserId).OR, { combatIn: { some: { id: sessionId } } }] } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, isNameHidden: true, controllerMemberId: true, groupKey: true },
+        select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, elevationFeet: true, isNameHidden: true, controllerMemberId: true, groupKey: true },
       },
     },
   });
@@ -418,7 +425,7 @@ function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
 function findSceneHeroTokens(sessionId: number, viewerUserId: number) {
   return prisma.gameSceneHeroToken.findMany({
     where: { scene: { sessionId, ...sceneVisibleTo(sessionId, viewerUserId) } },
-    select: { sceneId: true, memberId: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, lightBrightFeet: true, lightDimFeet: true, darkvisionFeet: true, floor: true },
+    select: { sceneId: true, memberId: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, lightBrightFeet: true, lightDimFeet: true, darkvisionFeet: true, floor: true, elevationFeet: true },
   });
 }
 

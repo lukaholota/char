@@ -1608,6 +1608,7 @@ model GameSession {
   houseRules               Json                       @default("{}") @map("house_rules")
   activePartyId            Int?                       @map("active_party_id")
   combatSceneId            Int?                       @map("combat_scene_id")
+  soundTracks              Json?                      @map("sound_tracks")
   combatants               GameCombatant[]            @relation("GameSessionCombatants")
   mapCreatures             GameMapCreature[]
   parties                  GameParty[]                @relation("GamePartySession")
@@ -1687,6 +1688,7 @@ model GameMapCreature {
   hpTemp             Int                @default(0) @map("hp_temp") @db.SmallInt
   resources          Json               @default("[]")
   groupKey           String?            @map("group_key") @db.Uuid
+  elevationFeet      Int                @default(0) @map("elevation_feet") @db.SmallInt
   combatant          GameCombatant?
   controller         GameSessionMember? @relation(fields: [controllerMemberId], references: [id], onUpdate: NoAction)
   customImage        UserTokenImage?    @relation(fields: [customImageKey], references: [imageKey], onUpdate: NoAction)
@@ -1901,6 +1903,7 @@ model GameSceneHeroToken {
   lightDimFeet      Int               @default(0) @map("light_dim_feet") @db.SmallInt
   darkvisionFeet    Int?              @map("darkvision_feet") @db.SmallInt
   floor             Int?              @db.SmallInt
+  elevationFeet     Int               @default(0) @map("elevation_feet") @db.SmallInt
   scene             GameScene         @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   member            GameSessionMember @relation(fields: [memberId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

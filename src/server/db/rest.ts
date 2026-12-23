@@ -2,6 +2,7 @@ import { RestType } from "@prisma/client";
 import { restoreCustomFeatureUses } from "@/server/db/pers-custom-content";
 
 import { prisma } from "@/lib/prisma";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import { restoreMagicItemChargesAtDawn, type RegainedItemCharges } from "@/server/db/magic-items";
 import { getAbilityMod } from "@/lib/logic/utils";
 import {
@@ -163,6 +164,8 @@ export async function takeShortRest(
     },
   });
 
+  await signalPersRooms(pers.persId).catch(() => undefined);
+
   return {
     success: true,
     hpRestored: totalHpRestored,
@@ -310,6 +313,8 @@ export async function takeLongRest(pers: RestPers): Promise<LongRestResult> {
       heroicInspirationCount,
     },
   });
+
+  await signalPersRooms(persId).catch(() => undefined);
 
   return {
     success: true,

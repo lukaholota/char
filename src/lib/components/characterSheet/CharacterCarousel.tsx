@@ -25,6 +25,7 @@ import { ChunkLoadBoundary } from "@/components/errors/ChunkLoadBoundary";
 import { SlideNotSavedNotice } from "./SlideNotSavedNotice";
 import { cn } from "@/lib/utils";
 import { useRoomBlessedPers } from "@/lib/components/game/room-blessing";
+import { useRoomBeastHitPoints } from "@/lib/components/game/useRoomHeroState";
 
 export const LAZY_SLIDE_LOADERS = {
   skills: () => import("./slides/SkillsSlide"),
@@ -63,6 +64,7 @@ export default function CharacterCarousel({ pers, spellcastingSources, onPersUpd
   /// «Ресурси класу» на слайді Рис із серверних фіч (KR24.5). Тому вхід у форму й вихід із неї
   /// перечитують фічі — інакше слайд Рис показував би число, витрачене хвилину тому.
   /// Зворотний бік — ручна витрата — перечитує стан форми сам, через `onResourcesChanged`.
+  useRoomBeastHitPoints(pers.persId, wildshape.reload);
   const activeFormId = wildshape.active?.wildshapeId ?? null;
   const seenFormId = useRef(activeFormId);
   useEffect(() => {

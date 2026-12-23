@@ -14,11 +14,9 @@ export const MAP_BOARD_LAYOUT = {
 type Point = { clientX: number; clientY: number };
 const isInsideRect = (point: Point, rect: DOMRect) => point.clientX >= rect.left && point.clientX <= rect.right && point.clientY >= rect.top && point.clientY <= rect.bottom;
 
-export function findMapDropPosition(point: Point, board: HTMLElement | null, viewport: HTMLElement | null, tray: HTMLElement | null, isTurned: () => boolean, reach: number) {
+export function findMapDropPosition(point: Point, board: HTMLElement | null, viewport: HTMLElement | null, isTurned: () => boolean, reach: number) {
   const viewportRect = viewport?.getBoundingClientRect();
   const rect = board?.getBoundingClientRect();
   if (!rect || (viewportRect && !isInsideRect(point, viewportRect))) return null;
-  const trayRect = tray?.getBoundingClientRect();
-  if (trayRect && isInsideRect(point, trayRect)) return null;
   return findTokenPositionInRect(point, rect, isTurned(), reach);
 }

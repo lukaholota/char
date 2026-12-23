@@ -24,6 +24,8 @@ import { TokenConditionMarks } from "./TokenConditionMarks";
 import { useIsTokenInvisible, useSpotlightStyle, useSpotlightControl } from "./use-token-conditions";
 import { NO_TOKEN_CONDITIONS, isTokenHiddenFromViewer } from "@/rules/token-conditions";
 import { TokenName } from "./TokenName";
+import { TokenShadowLayer, findPlacedTokenShadow } from "./TokenShadowLayer";
+import type { ShadowScene } from "@/rules/object-shadow";
 import { holdValueBefore, rememberUndo } from "./map-history";
 import { showOptimistic, sendOptimistic, sendOptimisticMany, useOptimistic, useOptimisticReader } from "./optimistic-values";
 import { useTokenDrag, type TokenGhost } from "./use-token-drag";
@@ -78,7 +80,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
   /// Блідий токен з іншого поверху лишається на своєму поверсі, хоч куди його посунуть.
   const findLandingFloor = (member: GameSessionMemberView, to: TokenPosition | null) => (to && !isOffFloor(member) ? layout.floors.findLanding(to) : undefined);
   const heroes = view.members.filter((member) => member.persId !== null && !isTokenHiddenFromViewer({ userId: view.myUserId, isGm: view.myRole === "GM" }, member, member.conditions.conditions));
-  const waiting = heroes.filter((member) => !moves.findPosition(member));
+  const myWaitingHero = heroes.find((member) => member.userId === view.myUserId && !moves.findPosition(member));
   const dragged = ghost ? heroes.find((member) => member.heroId === ghost.id) : undefined;
   if (ghost !== (walk?.ghost ?? null)) setWalk(ghost && dragged ? { ghost, ...findAllowedStep(findWalkStart(ghost.id, dragged), findSnappedDrop(ghost)) } : null);
   const showsNames = hasTokenNames(layout);
@@ -153,7 +155,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
 
   const placed: PlacedToken[] = heroes.flatMap((member) => {
     const position = moves.findPosition(member);
-    return position ? [{ key: `hero-${member.heroId}`, name: member.persName ?? member.name, position, cells: HERO_CELLS, ...findShownTokenSize(layout, HERO_CELLS, 1, transforms.find(member)), ...(member.persId !== null ? { persId: member.persId } : {}) }] : [];
+    return position ? [{ key: `hero-${member.heroId}`, name: member.persName ?? member.name, position, cells: HERO_CELLS, elevationFeet: layout.elevations.find({ kind: "hero", member }), ...findShownTokenSize(layout, HERO_CELLS, 1, transforms.find(member)), ...(member.persId !== null ? { persId: member.persId } : {}) }] : [];
   });
   const draggedFrom = dragged ? moves.findPosition(dragged) : null;
   const walking = ghost && walk?.ghost === ghost ? walk : null;
@@ -167,24 +169,24 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
     placed,
     selected,
     heroes,
-    waiting,
     findGroupLook: (key: string): GroupTokenLook | null => {
       const member = heroes.find((candidate) => findKey(candidate.heroId) === key);
       return member ? { token: { kind: "hero", id: member.heroId }, conditions: member.conditions, transform: transforms.find(member), showTransform: (transform) => transforms.show(member, transform), sendTransform: (transform) => void transforms.send(member, transform) } : null;
     },
-    trayTokens: waiting.map((member) => <li key={member.heroId}>{renderToken(member, TOKEN_SIZE_PX, null)}</li>),
-    renderMapTokens: (isHidden: (member: GameSessionMemberView, position: TokenPosition) => boolean) => heroes.map((member) => {
+    waitingCount: heroes.filter((member) => member.sceneId !== null && member.sceneId === view.viewedSceneId && !moves.findPosition(member)).length,
+    myWaitingToken: myWaitingHero && canMove(myWaitingHero) ? renderToken(myWaitingHero, TOKEN_SIZE_PX, null) : null,
+    renderMapTokens: (isHidden: (member: GameSessionMemberView, position: TokenPosition) => boolean, shadowScene: ShadowScene | null) => heroes.map((member) => {
       const position = moves.findPosition(member);
       if (!position || isHidden(member, position)) return null;
       const isSelected = selected?.key === findKey(member.heroId);
-      const zClass = isSelected ? "z-[33]" : member.userId === view.myUserId ? "z-[32]" : canMove(member) ? "z-[31]" : "z-30";
+      const groundZIndex = member.userId === view.myUserId ? 32 : canMove(member) ? 31 : 30;
       const transform = transforms.find(member);
       const { size, screenPx } = findShownTokenSize(layout, HERO_CELLS, 1, transform);
       const isGrouped = group.isGrouped(findKey(member.heroId));
       const handles = isSelected && selected ? <TokenTransformHandles token={selected} onDeselect={() => selection.select(null)} /> : isGrouped ? <GroupedTokenFrame rotation={transform.rotation} /> : null;
       return (
-        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={size} hasLight={layout.hasLight?.({ kind: "hero", member })} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} className={cn(zClass, isOffFloor(member) && OFF_FLOOR_CLASS)}>
-          {renderToken(member, size, { screenPx, labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation }, handles)}
+        <MapTokenSlot key={`${view.viewedSceneId}:${member.heroId}`} position={position} size={size} hasLight={layout.hasLight?.({ kind: "hero", member })} isGroupFollower={isGrouped && ghost?.id !== member.heroId} motion={{ liveKey: findKey(member.heroId), isMovedLocally: moves.isMovedLocally(member) }} {...layout.elevations.findSlotLook({ kind: "hero", member }, groundZIndex, isSelected)} className={cn(isOffFloor(member) && OFF_FLOOR_CLASS)}>
+          {renderToken(member, size, { screenPx, labelWidth: findLabelWidth(layout, 1), isHighlighted: layout.isHighlighted(position, HERO_CELLS), isOutlined: layout.isCutoutOutlined, rotation: transform.rotation, shadow: findPlacedTokenShadow({ at: position, cells: HERO_CELLS, screenPx, elevationFeet: layout.elevations.find({ kind: "hero", member }) }, layout, shadowScene) }, handles)}
         </MapTokenSlot>
       );
     }),
@@ -213,12 +215,15 @@ function TokenFace({ member, isMine, isDimmed, size = TOKEN_SIZE_PX, nameMode = 
   const spotlight = useSpotlightStyle({ kind: "hero", id: member.heroId }, member.conditions);
   const isInvisible = useIsTokenInvisible({ kind: "hero", id: member.heroId }, member.conditions);
   const { lifeState } = member;
+  const screenPx = onBoard?.screenPx ?? TOKEN_SIZE_PX;
+  const image = useHeroImage(member, onBoard !== null, screenPx);
   return (
     <div className={cn("flex flex-col items-center", !children && "pointer-events-none", isInvisible && "opacity-50", isDimmed && "opacity-40")} title={name + describeBeastSuffix(member)}>
       <div className={cn("relative isolate rounded-full", onBoard?.isHighlighted && HIGHLIGHT_RING_CLASS)} style={buildTokenSizeStyle(size)}>
+        <TokenShadowLayer shadow={onBoard?.shadow} cutout={image.isCutout && image.cutoutSrc ? { src: image.cutoutSrc, sizes: `${Math.round(screenPx)}px` } : null} rotation={onBoard?.rotation ?? 0} />
         <SpotlightAura style={spotlight} />
         <div className="h-full w-full" style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
-          <HeroPortrait member={member} name={name} isOnBoard={onBoard !== null} screenPx={onBoard?.screenPx ?? TOKEN_SIZE_PX} frameClass={cn(lifeState.kind === "dead" && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={(lifeState.kind === "dying" || lifeState.kind === "down") ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass((lifeState.kind === "dying" || lifeState.kind === "down") ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
+          <HeroPortrait image={image} name={name} screenPx={screenPx} frameClass={cn(lifeState.kind === "dead" && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={(lifeState.kind === "dying" || lifeState.kind === "down") ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass((lifeState.kind === "dying" || lifeState.kind === "down") ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
         </div>
         {lifeState.kind === "dead" ? <DownMark /> : null}
         {children}
@@ -236,17 +241,22 @@ function TokenFace({ member, isMine, isDimmed, size = TOKEN_SIZE_PX, nameMode = 
 
 const describeBeastSuffix = (member: GameSessionMemberView) => (member.beastForm ? ` у формі «${member.beastForm.name}»` : "");
 
-type HeroPortraitProps = { member: GameSessionMemberView; name: string; isOnBoard: boolean; screenPx: number; frameClass: string; borderClass: string; outlineClass: string };
+type HeroPortraitProps = { image: HeroImage; name: string; screenPx: number; frameClass: string; borderClass: string; outlineClass: string };
 
 const ROUND_FRAME = "border-2 shadow-lg shadow-black/50 ring-2 ring-slate-950/80";
 
 /// У лотку токен завжди круглий; на мапі й під пальцем прозорий герой лишається прозорим.
-function HeroPortrait({ member, name, isOnBoard, screenPx, frameClass, borderClass, outlineClass }: HeroPortraitProps) {
+function useHeroImage(member: GameSessionMemberView, isOnBoard: boolean, screenPx: number) {
   const isCutoutChosen = useOptimistic(findHeroCutoutKey(member.heroId), member.isCutout);
   const beastImageUrl = member.beastForm?.imageUrl ?? null;
   const avatarUrl = beastImageUrl ?? (isAboveThumbnail(screenPx) && isMediaImageUrl(member.avatarUrl) ? buildFullSizeMediaUrl(member.avatarUrl) : member.avatarUrl);
   const cutoutSrc = !beastImageUrl && isCutoutChosen && isOnBoard && isMediaImageUrl(avatarUrl) ? avatarUrl : null;
-  const { isCutout, inspectImage } = useCutoutImage(cutoutSrc);
+  return { avatarUrl, cutoutSrc, ...useCutoutImage(cutoutSrc) };
+}
+
+type HeroImage = ReturnType<typeof useHeroImage>;
+
+function HeroPortrait({ image: { avatarUrl, cutoutSrc, isCutout, inspectImage }, name, screenPx, frameClass, borderClass, outlineClass }: HeroPortraitProps) {
   if (!cutoutSrc) return <GameAvatar src={avatarUrl} name={name} className={cn("h-full w-full", ROUND_FRAME, borderClass, frameClass)} />;
   return (
     <div className={cn("relative h-full w-full rounded-full", isCutout ? outlineClass : cn("overflow-hidden", ROUND_FRAME, borderClass), frameClass)}>
