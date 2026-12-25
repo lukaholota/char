@@ -14,24 +14,20 @@ const globalForPrisma = globalThis as unknown as {
 // зʼєднання до 600 мс (Sentry, 2026-11-01); на проді max_connections 100, зайнято ~13.
 // Локальний dev ходить у ту саму продову базу через тунель: його 30 разом з продовими
 // вибили ліміт 100 (2026-11-27, 78 помилок P2037 у гравців) — тож поза продом дефолтні 10.
-const pool = new Pool({
+const createPool = () => new Pool({
   connectionString: process.env.DATABASE_URL,
   max: process.env.NODE_ENV === "production" ? 30 : 10,
   idleTimeoutMillis: 5 * 60_000,
   allowExitOnIdle: true,
 });
-const adapter = new PrismaPg(pool);
 
 // Продакшн тримає дефолтні 5 с. Тести ходять у базу через SSH-тунель і на кількох воркерах,
 // де левелап зі снапшотом у 5 с не влазить (P2028) — tests/setup.ts піднімає планку.
 const transactionTimeoutMs = Number(process.env.PRISMA_TRANSACTION_TIMEOUT_MS) || undefined;
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    adapter,
-    log: ['error', 'warn'],
-    transactionOptions: transactionTimeoutMs ? { timeout: transactionTimeoutMs } : undefined,
-  })
-
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+/// Збірка має дві копії цього модуля (сторінки й API): без globalThis кожна тримала свій пул на 30 зʼєднань.
+export const prisma = globalForPrisma.prisma ??= new PrismaClient({
+  adapter: new PrismaPg(createPool()),
+  log: ['error', 'warn'],
+  transactionOptions: transactionTimeoutMs ? { timeout: transactionTimeoutMs } : undefined,
+});

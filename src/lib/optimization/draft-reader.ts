@@ -24,8 +24,18 @@ export async function listDraftRevisions(locations = DEFAULT_LOCATIONS) {
 }
 
 export async function readDraftArticle(slug: string, locations = DEFAULT_LOCATIONS) {
-  const read = await createDraftArticleReader(locations);
+  const read = await findDraftArticleReader(locations);
   return read(slug);
+}
+
+let sharedReader: ReturnType<typeof createDraftArticleReader> | null = null;
+
+function findDraftArticleReader(locations: DraftLocations) {
+  if (process.env.NODE_ENV !== "production" || locations !== DEFAULT_LOCATIONS) return createDraftArticleReader(locations);
+  return sharedReader ??= createDraftArticleReader(locations).catch((error) => {
+    sharedReader = null;
+    throw error;
+  });
 }
 
 export async function createDraftArticleReader(locations = DEFAULT_LOCATIONS) {

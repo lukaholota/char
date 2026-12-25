@@ -1,4 +1,5 @@
 import { Client } from "pg";
+import { runOutsideRequestTrace } from "@/lib/monitoring/run-outside-request-trace";
 import { parseTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { isSceneSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
 import { parseLiveTokenDrags, type LiveTokenDrag } from "@/rules/live-token-drag";
@@ -40,7 +41,7 @@ export function subscribeToGameSession(sessionId: number, listener: Listener): (
 
 function ensureListening(): Promise<void> {
   if (hub.client) return Promise.resolve();
-  hub.connecting ??= connectListener().finally(() => {
+  hub.connecting ??= runOutsideRequestTrace(connectListener).finally(() => {
     hub.connecting = null;
   });
   return hub.connecting;

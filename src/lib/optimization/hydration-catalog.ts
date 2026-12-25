@@ -118,7 +118,17 @@ export async function createArticleHydrator() {
 }
 
 export async function hydrateArticleDocument<T extends ArticleHydrationInput>(document: T): Promise<T & { contentReferences: ContentReference[] }> {
-  return (await createArticleHydrator())(document);
+  return (await findArticleHydrator())(document);
+}
+
+let sharedHydrator: ReturnType<typeof createArticleHydrator> | null = null;
+
+function findArticleHydrator() {
+  if (process.env.NODE_ENV !== "production") return createArticleHydrator();
+  return sharedHydrator ??= createArticleHydrator().catch((error) => {
+    sharedHydrator = null;
+    throw error;
+  });
 }
 
 function hydrateArticleFromCatalog<T extends ArticleHydrationInput>(document: T, catalog: HydrationCatalog, bindings: readonly EntityBinding[], subclassKey?: string): T & { contentReferences: ContentReference[] } {

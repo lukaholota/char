@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { buildSecretRollLabel, canSeeGameRollValues, EMPTY_GAME_ROLL, type GameRoll, type GameRollSource, type GameRollVisibility } from "@/rules/game-roll";
+import { createSharedRead } from "@/server/db/shared-read";
+import { buildSecretRollLabel, canSeeGameRoll, canSeeGameRollValues, EMPTY_GAME_ROLL, type GameRoll, type GameRollSource, type GameRollVisibility } from "@/rules/game-roll";
 import { buildGameRollHeroTargetView, type GameRollHeroTargetDraft, type GameRollHeroTargetView, type StoredHeroTarget } from "@/rules/game-roll-hero-target";
 import { buildGameRollSavesView, splitSaveDamage, type GameRollSavesDraft, type GameRollSavesView, type StoredSaves } from "@/rules/game-roll-saves";
 import { buildGameRollTargetView, type GameRollTargetDraft, type GameRollTargetView } from "@/rules/game-roll-target";
@@ -122,14 +123,19 @@ export function buildVisibleEventFilter(viewer: GameRollViewer): Prisma.GameRoll
   return { OR: [{ visibility: "PUBLIC" }, { authorUserId: viewer.userId }, ...(viewer.isGm ? [{ visibility: { in: ["GM", "SECRET"] } }] : [])] };
 }
 
+/// Рядки журналу з прихованими включно: назовні йдуть лише через readEventPage.
+const readEventRows = createSharedRead((sessionId: number, afterSeq: number, limit: number) =>
+  prisma.gameRollEvent.findMany({ where: { gameSessionId: sessionId, seq: { gt: afterSeq } }, orderBy: { seq: "asc" }, take: limit, select: EVENT_SELECT }));
+
+/// lastSeq рахує й приховані від глядача події, тож клієнтові його не віддаємо.
+export async function readEventPage(sessionId: number, viewer: GameRollViewer, afterSeq: number, limit: number): Promise<{ events: GameRollEventView[]; lastSeq: number; isLast: boolean }> {
+  const rows = await readEventRows(sessionId, afterSeq, limit);
+  const visible = rows.filter((row) => canSeeGameRoll(row.visibility as GameRollVisibility, { isAuthor: row.authorUserId === viewer.userId, isGm: viewer.isGm }));
+  return { events: visible.map((row) => toEventView(row, viewer)), lastSeq: rows.length ? Number(rows[rows.length - 1].seq) : afterSeq, isLast: rows.length < limit };
+}
+
 export async function listEventsAfter(sessionId: number, viewer: GameRollViewer, afterSeq: number, limit: number): Promise<GameRollEventView[]> {
-  const rows = await prisma.gameRollEvent.findMany({
-    where: { gameSessionId: sessionId, seq: { gt: afterSeq }, ...buildVisibleEventFilter(viewer) },
-    orderBy: { seq: "asc" },
-    take: limit,
-    select: EVENT_SELECT,
-  });
-  return rows.map((row) => toEventView(row, viewer));
+  return (await readEventPage(sessionId, viewer, afterSeq, limit)).events;
 }
 
 export async function listEventsBefore(sessionId: number, viewer: GameRollViewer, beforeSeq: number | null, limit: number): Promise<{ events: GameRollEventView[]; hasOlder: boolean }> {

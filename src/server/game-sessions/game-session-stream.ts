@@ -1,5 +1,6 @@
 import { findGameSessionView, touchMemberPresence, signalGameSession, type GameSessionView } from "@/server/db/game-sessions";
-import { listEventsAfter, listEventsBefore, type GameRollViewer } from "@/server/db/game-roll-events";
+import { listEventsBefore, readEventPage, type GameRollViewer } from "@/server/db/game-roll-events";
+import { runOutsideRequestTrace } from "@/lib/monitoring/run-outside-request-trace";
 import { canSeeGameRoll } from "@/rules/game-roll";
 import { listTokenPositions } from "@/rules/live-token-drag";
 import { subscribeToGameSession, type GameSessionWake } from "@/server/db/game-session-signals";
@@ -18,7 +19,7 @@ export function openGameSessionStream(input: StreamInput): ReadableStream<Uint8A
   let cleanup = () => {};
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      cleanup = runStream(input, controller);
+      cleanup = runOutsideRequestTrace(() => runStream(input, controller));
     },
     cancel() {
       cleanup();
@@ -40,7 +41,8 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
       close();
     }
   };
-  const sendEvent = (event: string, data: unknown, id?: number) => send(`${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const sendJson = (event: string, json: string, id?: number) => send(`${id !== undefined ? `id: ${id}\n` : ""}event: ${event}\ndata: ${json}\n\n`);
+  const sendEvent = (event: string, data: unknown, id?: number) => sendJson(event, JSON.stringify(data), id);
 
   const refreshSession = async (): Promise<boolean> => {
     const view = await findGameSessionView(sessionId, userId);
@@ -51,23 +53,21 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
     }
     state.viewer = { userId, isGm: view.myRole === "GM" };
     state.viewedSceneId = view.viewedSceneId;
-    const json = JSON.stringify(view);
+    const json = JSON.stringify(view satisfies GameSessionView);
     if (json !== state.sessionJson) {
       state.sessionJson = json;
       state.visibleTokenKeys = new Set(listTokenPositions(view).keys());
-      sendEvent("session", view satisfies GameSessionView);
+      sendJson("session", json);
     }
     return true;
   };
 
   const catchUp = async () => {
     for (;;) {
-      const events = await listEventsAfter(sessionId, state.viewer, state.cursor, CATCH_UP_BATCH);
-      for (const event of events) {
-        sendEvent("roll", event, event.seq);
-        state.cursor = event.seq;
-      }
-      if (events.length < CATCH_UP_BATCH || state.isClosed) return;
+      const { events, lastSeq, isLast } = await readEventPage(sessionId, state.viewer, state.cursor, CATCH_UP_BATCH);
+      for (const event of events) sendEvent("roll", event, event.seq);
+      state.cursor = lastSeq;
+      if (isLast || state.isClosed) return;
     }
   };
 
@@ -147,7 +147,11 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
 
   const unsubscribe = subscribeToGameSession(sessionId, onSignal);
   const ping = setInterval(() => send(": ping\n\n"), PING_MS);
-  const heartbeat = setInterval(() => wake("presence"), HEARTBEAT_MS);
+  /// Усі потоки кімнати нагадують про себе в одну мить, тож кімнату для них читаємо раз; різні кімнати — урізнобій.
+  let heartbeat = setTimeout(() => {
+    wake("presence");
+    heartbeat = setInterval(() => wake("presence"), HEARTBEAT_MS);
+  }, HEARTBEAT_MS - ((Date.now() + sessionId * 1_237) % HEARTBEAT_MS));
   const lifetime = setTimeout(() => runTask(async () => close()), MAX_STREAM_MS);
 
   function close() {

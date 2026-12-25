@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Prisma, Ruleset } from "@prisma/client";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
+import { createSharedRead } from "@/server/db/shared-read";
 import { buildRoomHeroState, COMBAT_STATE_SELECT, type RoomHeroState } from "@/server/db/hero-combat-state";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { buildCombatView, type CombatHeroView, type CombatView } from "@/rules/game-combat";
@@ -214,14 +215,25 @@ export async function listGameSessionsForUser(userId: number): Promise<GameSessi
 }
 
 export async function findGameSessionView(sessionId: number, viewerUserId: number): Promise<GameSessionView | null> {
-  const [session, heroTokens, sceneTools] = await Promise.all([findSessionWithMembers(sessionId, viewerUserId), findSceneHeroTokens(sessionId, viewerUserId), findVisibleSceneTools(sessionId, viewerUserId)]);
-  const me = session?.members.find((member) => member.userId === viewerUserId && member.heroSlot === 0);
-  if (!session || !me) return null;
+  const facts = await readRoomFacts(sessionId);
+  return facts && buildSessionView(facts, viewerUserId);
+}
+
+/// Уся кімната для всіх глядачів одразу, зі схованим: назовні вона йде лише через buildSessionView.
+const readRoomFacts = createSharedRead(async (sessionId: number) => {
+  const [session, heroTokens, sceneTools] = await Promise.all([findSessionWithMembers(sessionId), findSceneHeroTokens(sessionId), findShownSceneTools(sessionId)]);
+  if (!session) return null;
+  const beastForms = session.members.flatMap((member) => member.pers?.wildshapes ?? []);
+  return { session, heroTokens, sceneTools, findCreature: await loadRoomCreatures([...session.mapCreatures, ...beastForms]) };
+});
+type RoomFacts = NonNullable<Awaited<ReturnType<typeof readRoomFacts>>>;
+
+function buildSessionView({ session, heroTokens, sceneTools, findCreature }: RoomFacts, viewerUserId: number): GameSessionView | null {
+  const me = session.members.find((member) => member.userId === viewerUserId && member.heroSlot === 0);
+  if (!me) return null;
   const members = selectPartyMembers(session.members, session.activePartyId, viewerUserId);
   const myPersIds = members.flatMap((member) => (member.userId === viewerUserId && member.persId !== null ? [member.persId] : []));
   const myHeroIds = session.members.flatMap((member) => (member.userId === viewerUserId ? [member.id] : []));
-  const beastForms = session.members.flatMap((member) => member.pers?.wildshapes ?? []);
-  const findCreature = await loadRoomCreatures([...session.mapCreatures, ...beastForms]);
   const now = Date.now();
   const isGm = me.role === "GM";
   const viewedSceneId = findViewedSceneId({ activeSceneId: session.activeSceneId, openSceneId: me.openSceneId });
@@ -303,7 +315,7 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
   };
 }
 
-type SessionMembers = NonNullable<Awaited<ReturnType<typeof findSessionWithMembers>>>["members"];
+type SessionMembers = RoomFacts["session"]["members"];
 
 /// Партії ділять персонажів; гравець без жодного героя йде з `name: null`, щоб майстер бачив, хто ще не обрав.
 function buildPartyHeroes(members: SessionMembers): PartyHeroView[] {
@@ -330,7 +342,7 @@ function findBeastForm(form: { creatureKey: string; ruleset: Ruleset } | undefin
   return { name: creature?.name ?? form.creatureKey, imageUrl: creature?.imageUrl ?? null };
 }
 
-function findSessionWithMembers(sessionId: number, viewerUserId: number) {
+function findSessionWithMembers(sessionId: number) {
   return prisma.gameSession.findUnique({
     where: { id: sessionId },
     select: {
@@ -372,7 +384,7 @@ function findSessionWithMembers(sessionId: number, viewerUserId: number) {
         },
       },
       mapCreatures: {
-        where: { scene: { OR: [...sceneVisibleTo(sessionId, viewerUserId).OR, { combatIn: { some: { id: sessionId } } }] } },
+        where: { scene: { OR: [...sceneShownInRoom(sessionId).OR, { combatIn: { some: { id: sessionId } } }] } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         select: { id: true, gameSceneId: true, creatureKey: true, ruleset: true, number: true, borderColor: true, customName: true, tokenSize: true, isCutout: true, customImageKey: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, hpMax: true, hpCurrent: true, hpTemp: true, resources: true, conditions: true, exhaustionLevel: true, lightBrightFeet: true, lightDimFeet: true, floor: true, elevationFeet: true, isNameHidden: true, controllerMemberId: true, groupKey: true },
       },
@@ -384,14 +396,19 @@ export function sceneVisibleTo(sessionId: number, viewerUserId: number) {
   return { OR: [{ activeIn: { some: { id: sessionId } } }, { openedBy: { some: { gameSessionId: sessionId, userId: viewerUserId } } }] };
 }
 
+/// Спільна сцена й усі, що їх хтось за столом відкрив окремо.
+function sceneShownInRoom(sessionId: number) {
+  return { OR: [{ activeIn: { some: { id: sessionId } } }, { openedBy: { some: { gameSessionId: sessionId } } }] };
+}
+
 function buildAreaView(row: { id: number; userId: number; shape: string; sizeFeet: number; originX: number; originY: number; angle: number; label: string | null }): SceneAreaView[] {
   const placement = parseAreaPlacement({ shape: row.shape, sizeFeet: row.sizeFeet, origin: { x: row.originX, y: row.originY }, angle: row.angle, label: row.label });
   return placement ? [{ ...placement, id: row.id, userId: row.userId }] : [];
 }
 
-function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
+function findShownSceneTools(sessionId: number) {
   return prisma.gameScene.findMany({
-    where: { sessionId, ...sceneVisibleTo(sessionId, viewerUserId) },
+    where: { sessionId, ...sceneShownInRoom(sessionId) },
     select: {
       id: true,
       gridColumns: true,
@@ -422,9 +439,9 @@ function findVisibleSceneTools(sessionId: number, viewerUserId: number) {
   });
 }
 
-function findSceneHeroTokens(sessionId: number, viewerUserId: number) {
+function findSceneHeroTokens(sessionId: number) {
   return prisma.gameSceneHeroToken.findMany({
-    where: { scene: { sessionId, ...sceneVisibleTo(sessionId, viewerUserId) } },
+    where: { scene: { sessionId, ...sceneShownInRoom(sessionId) } },
     select: { sceneId: true, memberId: true, tokenX: true, tokenY: true, tokenRotation: true, tokenScalePercent: true, lightBrightFeet: true, lightDimFeet: true, darkvisionFeet: true, floor: true, elevationFeet: true },
   });
 }
