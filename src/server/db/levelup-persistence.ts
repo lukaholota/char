@@ -9,6 +9,7 @@ import { loadClassSpellOffer, type ClassSpellOffer } from "@/server/db/class-spe
 import type { RulesetId } from "@/rules/strategies/types";
 
 import type { LevelUpInput } from "@/lib/zod/schemas/levelUpSchema";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import { findUserIdByEmail } from "@/server/db/users";
 import { canEditPers } from "@/lib/actions/pers";
 import { captureServerPostHogEvent } from "@/lib/monitoring/posthog-server";
@@ -149,6 +150,7 @@ export async function executeLevelUp(persId: number, data: LevelUpInput) {
       return outcome;
     }
 
+    await signalPersRooms(persId).catch(() => undefined);
     captureServerPostHogEvent("character_leveled_up", { pers_id: persId, edition: outcome.ruleset === "RULES_2024" ? "2024" : "2014", level: outcome.level });
     return { success: true };
   } catch (e) {

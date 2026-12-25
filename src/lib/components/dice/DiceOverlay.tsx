@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { diceService } from "./diceService";
+import { startDiceBox } from "./start-dice-box";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ export function DiceOverlay() {
   useEffect(() => {
     if (!isOpen || initRef.current || !areDiceAnimated) return;
     initRef.current = true;
-    void initDiceBox().catch(() => {
+    void startDiceBox().catch(() => {
       initRef.current = false;
     });
   }, [isOpen, areDiceAnimated]);
@@ -58,18 +59,4 @@ export function DiceOverlay() {
       )}
     </div>
   );
-}
-
-async function initDiceBox(): Promise<void> {
-  try {
-    await diceService.init("#dice-box", fitBoxToOpenTray);
-  } catch (error) {
-    console.error("Failed to initialize dice overlay:", error);
-    throw error;
-  }
-}
-
-function fitBoxToOpenTray(): void {
-  diceService.setVisualPreset(useDiceUIStore.getState().mode);
-  window.dispatchEvent(new Event("resize"));
 }

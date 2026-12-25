@@ -1,6 +1,7 @@
 import { pickD20Value, type D20Mode } from "./dice-roll";
 import { readAbilityModifier, readSignedNumber } from "./creature-rolls";
 import { findSpellDice } from "./spell-dice";
+import { isDamageTypeKey } from "./damage-parts";
 import { findConditionStem, normalizeApostrophes, TOKEN_CONDITION_LABELS, type RuleConditionKey } from "./token-conditions";
 import type { AbilityKey } from "./types";
 
@@ -193,11 +194,13 @@ const ABILITY_SCORE_FIELD = {
 const AUTO_FAIL_CONDITIONS = new Set(["paralyzed", "stunned", "unconscious", "petrified"]);
 const MAGIC_RESISTANCE = /Опір магії/u;
 
-export function findSpellSaveDamage(spell: { engName?: string | null; level: number; ruleset?: string | null }): SpellSaveDamage | null {
+/// choice — «Руйнівна хвиля»: променисту чи некротичну половину обирає заклинач.
+export function findSpellSaveDamage(spell: { engName?: string | null; level: number; ruleset?: string | null; choice?: string }): SpellSaveDamage | null {
   const dice = findSpellDice(spell);
   const effect = spell.engName ? SAVE_DAMAGE[spell.engName] ?? (spell.ruleset === "RULES_2024" ? SAVE_DAMAGE_2024[spell.engName] : undefined) : undefined;
   if (!dice?.save || dice.attack || dice.rollsLater || !effect) return null;
-  return { ability: dice.save, damageType: effect[0], isHalfOnSave: effect[1] === "half", ...(effect[2] ? { secondDamageType: effect[2] } : {}) };
+  const chosen = isDamageTypeKey(spell.choice) ? (spell.choice.toLowerCase() as DamageType) : undefined;
+  return { ability: dice.save, damageType: effect[0], isHalfOnSave: effect[1] === "half", ...(effect[2] ? { secondDamageType: chosen ?? effect[2] } : {}) };
 }
 
 export function findDamageDefense(creature: Pick<CreatureSaveStats, "damageImmunity" | "damageResistance" | "damageVulnerability">, damageType: DamageType): DamageDefense | null {

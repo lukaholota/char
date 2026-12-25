@@ -46,7 +46,7 @@ export function GameRollEntry({ event, isMine, isNew, canCancel = false }: { eve
           {canCancel && !event.isCancelled ? <GameRollCancelButton isAsking={isAskingCancel} onAsk={() => setIsAskingCancel((isAsking) => !isAsking)} /> : null}
         </div>
       </div>
-      {isAskingCancel && canCancel && !event.isCancelled ? <GameRollCancelConfirm seq={event.seq} onClose={() => setIsAskingCancel(false)} /> : null}
+      {isAskingCancel && canCancel && !event.isCancelled ? <GameRollCancelConfirm seq={event.seq} isSlotSpent={event.roll?.isSlotSpent === true} onClose={() => setIsAskingCancel(false)} /> : null}
     </li>
   );
 }

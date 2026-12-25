@@ -62,14 +62,20 @@ describe("KR31.2 — persistence of 2024 choices", () => {
   it.each([
     ["CLERIC_2024", "Божественний орден", "Divine Order: Protector (2024)", "Важкі обладунки"],
     ["DRUID_2024", "Первісний орден", "Primal Order: Warden (2024)", "Середні обладунки"],
-  ])("%s requires and persists %s", async (className, groupName, optionNameEng, armorLabel) => {
+  ])("%s persists %s, creates without it when skipped and rejects two at once", async (className, groupName, optionNameEng, armorLabel) => {
     await signIn(`order-${className.toLowerCase()}`);
     const { characterClass } = fixtures(className);
     const selected = characterClass.classChoiceOptions.find(
       (link) => link.choiceOption.optionNameEng === optionNameEng,
     )!;
 
-    await expect(createBase(className)).resolves.toHaveProperty("error");
+    const skipped = await createBase(className);
+    expect(skipped).not.toHaveProperty("error");
+    expect(await prisma.pers.findUniqueOrThrow({ where: { persId: skipped.persId! }, select: { choiceOptions: true } })).toEqual({ choiceOptions: [] });
+
+    const bothOrders = [optionId(characterClass, groupName, 0), optionId(characterClass, groupName, 1)];
+    expect(await createBase(className, { [groupName]: bothOrders })).toHaveProperty("error", `«${groupName}»: оберіть 1 опц.`);
+
     const created = await createBase(className, { [groupName]: selected.choiceOptionId });
     expect(created).not.toHaveProperty("error");
 

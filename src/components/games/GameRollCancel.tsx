@@ -16,7 +16,7 @@ export function GameRollCancelButton({ isAsking, onAsk }: { isAsking: boolean; o
   );
 }
 
-export function GameRollCancelConfirm({ seq, onClose }: { seq: number; onClose: () => void }) {
+export function GameRollCancelConfirm({ seq, isSlotSpent, onClose }: { seq: number; isSlotSpent: boolean; onClose: () => void }) {
   const sessionId = useGameSessionLiveStore((state) => state.sessionId);
   const [isCancelling, setIsCancelling] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -37,7 +37,7 @@ export function GameRollCancelConfirm({ seq, onClose }: { seq: number; onClose: 
   };
   return (
     <div ref={boxRef} className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
-      <p className="basis-full text-xs text-slate-300">Скасувати кидок для всіх? Шкоду, лікування й стани від нього буде повернуто, а в журналі зʼявиться запис.</p>
+      <p className="basis-full text-xs text-slate-300">Скасувати кидок для всіх? Шкоду, лікування й стани від нього буде повернуто, а в журналі зʼявиться запис.{isSlotSpent ? " Слот закляття гравець за потреби повертає на листі." : null}</p>
       <Button ref={confirmRef} type="button" variant="outline" disabled={isCancelling} onClick={cancel} className="h-11 px-3 text-sm">
         Так, скасувати
       </Button>

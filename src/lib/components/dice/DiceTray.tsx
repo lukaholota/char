@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useDragControls, type PanInfo } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useIsPresent, type PanInfo } from "framer-motion";
 import { Pencil, X } from "lucide-react";
 import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { cn } from "@/lib/utils";
@@ -258,12 +258,15 @@ function useTrayLayout(
 
 /// Лоток не модальний, тож Escape закриває його лише тоді, коли поверх немає іншого діалогу.
 function useEscapeToClose(onClose: () => void) {
+  const isPresent = useIsPresent();
   useEffect(() => {
+    if (!isPresent) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"]')) return;
+      event.preventDefault();
       onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [isPresent, onClose]);
 }

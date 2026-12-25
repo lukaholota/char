@@ -1,3 +1,4 @@
+import { isRowId } from "@/rules/game-roll";
 import { GAME_ROLL_KINDS, type GameRollKind } from "@/rules/game-roll-target";
 import type { DamageDefenseNote } from "@/rules/damage-parts";
 
@@ -17,8 +18,8 @@ export function parseGameRollHeroTarget(raw: unknown): GameRollHeroTargetDraft |
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== "object") return undefined;
   const { persId, kind } = raw as Record<string, unknown>;
-  if (!Number.isInteger(persId) || (persId as number) < 1 || !HERO_ROLL_KINDS.includes(kind as HeroRollKind)) return undefined;
-  return { persId: persId as number, kind: kind as HeroRollKind };
+  if (!isRowId(persId) || !HERO_ROLL_KINDS.includes(kind as HeroRollKind)) return undefined;
+  return { persId, kind: kind as HeroRollKind };
 }
 
 /// Дії статблоку мають ключі roll-N, тож атаку й шкоду впізнаємо за підписом кнопки.

@@ -1,5 +1,7 @@
 import { toast } from "sonner";
 import { readAudioDuration } from "@/lib/components/game/scene-sounds";
+import { isChunkLoadError } from "@/lib/offline/chunk-load-error";
+import { offerReopening } from "@/lib/offline/offer-reopening";
 import { OWN_SOUND_LIMITS } from "@/rules/game-atmosphere";
 import { isMp3, MAX_COMPRESSED_SECONDS } from "@/rules/sound-compression";
 
@@ -18,6 +20,7 @@ export async function prepareOwnSound(file: File, onProgress: (percent: number) 
     if (duration > MAX_COMPRESSED_SECONDS) toast(`Файл задовгий — залишили перші ${MAX_COMPRESSED_SECONDS / 60} хвилин`);
     return sound;
   } catch (error) {
+    if (isChunkLoadError(error)) return offerReopening("З вашим файлом усе гаразд: відкрийте сторінку наново й додайте його ще раз."), null;
     console.error("Не вдалося стиснути звук", error);
     return reportFailure("Не вдалося стиснути файл — спробуйте інший");
   }

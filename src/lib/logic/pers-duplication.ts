@@ -10,7 +10,7 @@ export const PERS_DUPLICATION_INCLUDE = {
       choices: true,
     }
   },
-  weapons: true,
+  weapons: { include: { look: true } },
   pers_weapon_mastery: true,
   armors: true,
   multiclasses: { include: { class: true, subclass: true } },
@@ -32,6 +32,7 @@ export const PERS_DUPLICATION_INCLUDE = {
   classOptionalFeatures: true,
   spells: true,
   featureDescriptions: true,
+  appearance: true,
 } satisfies Prisma.PersInclude;
 
 export type PersCloneSource = Prisma.PersGetPayload<{
@@ -71,7 +72,7 @@ export async function clonePersWithRelations(tx: TransactionClient, pers: PersCl
 
   await copySkillsSpellsAndFeatures(tx, pers, persId);
   await copyFeats(tx, pers, persId);
-  const weapons = await copyWeapons(tx, pers, persId);
+  const weapons = await copyWeapons(tx, pers, persId, target.userId);
   const copiedRowIds: CopiedRowIds = {
     weapons,
     armors: await copyArmors(tx, pers, persId),
@@ -82,8 +83,18 @@ export async function clonePersWithRelations(tx: TransactionClient, pers: PersCl
   await copyFeatureDescriptions(tx, pers, persId, copiedInfusionIds);
   await copyResourcePoolsAndWildshapes(tx, pers, persId);
   await copyBastion(tx, pers, persId);
+  await copyAppearance(tx, pers, persId, target.userId);
 
   return newPers;
+}
+
+/// Чужа людина за посиланням отримує лише застосований вигляд: модель і чернетка лишаються власникові.
+async function copyAppearance(tx: TransactionClient, pers: PersCloneSource, persId: number, userId: number) {
+  if (!pers.appearance) return;
+  const { recipe } = pers.appearance;
+  const { draft, assetId } = userId === pers.userId ? pers.appearance : { draft: null, assetId: null };
+  if (recipe === null && draft === null && assetId === null) return;
+  await tx.persAppearance.create({ data: { persId, recipe: toJsonInput(recipe), draft: toJsonInput(draft), assetId } });
 }
 
 function buildPersRow(pers: PersCloneSource, target: PersCloneTarget) {
@@ -240,7 +251,7 @@ async function copyFeats(tx: TransactionClient, pers: PersCloneSource, persId: n
   }
 }
 
-async function copyWeapons(tx: TransactionClient, pers: PersCloneSource, persId: number) {
+async function copyWeapons(tx: TransactionClient, pers: PersCloneSource, persId: number, userId: number) {
   const copiedIds = new Map<number, number>();
   for (const w of pers.weapons) {
     const created = await tx.persWeapon.create({
@@ -266,6 +277,8 @@ async function copyWeapons(tx: TransactionClient, pers: PersCloneSource, persId:
         isOffHand: w.isOffHand,
         twoHandedDamage: w.twoHandedDamage,
         ammoKind: w.ammoKind,
+        crimsonRiteFeatureId: w.crimsonRiteFeatureId,
+        look: w.look ? { create: { look: w.look.look as Prisma.InputJsonValue, assetId: userId === pers.userId ? w.look.assetId : null } } : undefined,
       },
     });
     copiedIds.set(w.persWeaponId, created.persWeaponId);
@@ -377,6 +390,7 @@ async function copyResourcePoolsAndWildshapes(tx: TransactionClient, pers: PersC
       persId,
       effectKey: effect.effectKey,
       spellId: effect.spellId,
+      spellChoice: effect.spellChoice,
       homebrewEntryId: effect.homebrewEntryId,
       magicItemId: effect.magicItemId,
       endsWithConcentration: effect.endsWithConcentration,

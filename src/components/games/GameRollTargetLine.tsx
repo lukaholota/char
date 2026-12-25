@@ -15,7 +15,7 @@ export function GameRollTargetLine({ target, seq }: { target: GameRollTargetView
       <div className="flex flex-wrap items-center gap-x-2">
         <span className="min-w-0 break-words">→ {target.name}</span>
         <span className="font-semibold tabular-nums">· {buildOutcomeText(target)}</span>
-        {target.gm?.isUndone ? <span className="rounded-md border border-white/10 px-1.5 text-xs text-slate-300">скасовано</span> : null}
+        {target.isUndone ? <span className="rounded-md border border-white/10 px-1.5 text-xs text-slate-300">скасовано</span> : null}
       </div>
       {target.damageDefenses.length ? <p className="text-xs text-amber-100/90">{target.damageDefenses.map(describeDamageDefense).join(" · ")}</p> : null}
       {target.gm ? <GmDetails gm={target.gm} kind={target.kind} seq={seq} /> : null}

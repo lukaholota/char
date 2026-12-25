@@ -287,11 +287,12 @@ describe("O39 — концентрація, бафи й виснаження в 
       operation({ kind: "concentration", spellId: 501 }, 1),
       operation({ kind: "spell-buff", effectKey: "HASTE", isActive: true, spellId: 501, endsWithConcentration: true }, 2),
       operation({ kind: "spell-buff", effectKey: "MAGE_ARMOR", isActive: true, spellId: null, endsWithConcentration: false }, 3),
-      operation({ kind: "concentration", spellId: 502 }, 4),
+      operation({ kind: "concentration", spellId: 502, choice: "RADIANT" }, 4),
     ]);
 
     expect(keys(pers)).toEqual(["CONCENTRATION", "MAGE_ARMOR"]);
     expect(pers.effects.find((row) => row.effectKey === "CONCENTRATION")?.spell?.name).toBe("Благословення [Bless]");
+    expect(pers.effects.find((row) => row.effectKey === "CONCENTRATION")?.spellChoice).toBe("RADIANT");
   });
 
   it("стан предмета вмикається й вимикається з черги, а короткий відпочинок його знімає", () => {

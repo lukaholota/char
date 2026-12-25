@@ -118,9 +118,22 @@ describe("KR31.5 — заклинання 1-го рівня в конструк�
     expect(spells.filter((spell) => spell.level === 1 && !spell.isPrepared).map((spell) => spell.engName)).toEqual(WIZARD_BOOK.slice(4));
   });
 
-  it("заклинач без вибору заклинань не створюється", async () => {
-    await signIn("creation-spells-missing");
+  it("заклинач, що пропустив крок заклинань, створюється без заклинань класу", async () => {
+    await signIn("creation-spells-skipped");
     const { form } = await buildForm({ className: Classes.WIZARD_2024 });
+
+    const created = await createCharacter(form);
+    if (!created.persId) throw new Error(`не створився: ${JSON.stringify(created)}`);
+    expect((await readPersSpells(created.persId)).filter((spell) => spell.origin === "CLASS")).toEqual([]);
+  });
+
+  it("заклинач із неповним вибором замовлянь не створюється", async () => {
+    await signIn("creation-spells-partial");
+    const book = await findSpellIds(WIZARD_BOOK);
+    const { form } = await buildForm({
+      className: Classes.WIZARD_2024,
+      classSpells: { cantripIds: await findSpellIds(WIZARD_CANTRIPS.slice(0, 2)), spellbookIds: book, preparedIds: book.slice(0, 4) },
+    });
 
     expect(await createCharacter(form)).toMatchObject({ error: "Оберіть замовлянь: 3" });
     expect(await prisma.pers.count()).toBe(0);

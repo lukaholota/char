@@ -62,6 +62,7 @@ describe("searchUserPersAndFolders — ізоляція (KR13.4, пункт 7)",
       data: {
         ...snapshot,
         persId: undefined,
+        featureOrder: undefined,
         name: "Іскандер Основний (Знімок)",
         isSnapshot: true,
         isActive: false,

@@ -18,6 +18,7 @@ import { setFeatureActive } from "@/server/db/feature-uses";
 import { getPersById } from "@/server/db/pers-actions";
 import { longRest, shortRest } from "@/server/db/rest-actions";
 import { applyActiveStates } from "@/lib/logic/active-states";
+import { findConcentration } from "@/lib/logic/pers-effect-rows";
 import { calculateFinalAC } from "@/lib/logic/bonus-calculator";
 
 const EMAIL = "pers-effects@test.local";
@@ -68,6 +69,30 @@ describe("O39 — концентрація й бафи", () => {
     await setConcentration({ persId, spellId: bless });
     expect(await listEffectKeys(persId)).toEqual(["CONCENTRATION", "MAGE_ARMOR"]);
     expect((await prisma.persEffect.findFirstOrThrow({ where: { persId, effectKey: "CONCENTRATION" } })).spellId).toBe(bless);
+  });
+
+  it("концентрація памʼятає обраний варіант, нове закляття його скидає, а чужий варіант — помилка", async () => {
+    const persId = await createCharacter("WIZARD_2024");
+    const [guardians, haste] = await Promise.all([findSpellId("Spirit Guardians"), findSpellId("Haste")]);
+    const readChoice = async () => (await prisma.persEffect.findFirstOrThrow({ where: { persId, effectKey: "CONCENTRATION" } })).spellChoice;
+
+    expect(await setConcentration({ persId, spellId: guardians, choice: "NECROTIC" })).toEqual({ success: true });
+    expect(await readChoice()).toBe("NECROTIC");
+    expect(await setConcentration({ persId, spellId: guardians, choice: "FIRE" })).toEqual({ success: false, error: "Заклинання не має такого варіанта" });
+    expect(await setConcentration({ persId, spellId: haste, choice: "NECROTIC" })).toMatchObject({ success: false });
+    expect(await readChoice()).toBe("NECROTIC");
+    await setConcentration({ persId, spellId: haste });
+    expect(await readChoice()).toBeNull();
+  });
+
+  it("лист відкривається з ефектами, записаними до появи варіанта", async () => {
+    const persId = await createCharacter("WIZARD_2024");
+    const [guardians, mageArmor] = await Promise.all([findSpellId("Spirit Guardians"), findSpellId("Mage Armor")]);
+    await prisma.$executeRaw`INSERT INTO pers_effect (pers_id, effect_key, spell_id) VALUES (${persId}, 'CONCENTRATION', ${guardians}), (${persId}, 'MAGE_ARMOR', ${mageArmor})`;
+
+    const pers = applyActiveStates((await getPersById(persId))!);
+    expect(findConcentration(pers)).toMatchObject({ spellId: guardians, spellChoice: null, spell: { engName: "Spirit Guardians" } });
+    expect(calculateFinalAC(pers)).toBe(16);
   });
 
   it("лист бачить Обладунок мага: КБ 10 + 3 → 13 + 3", async () => {

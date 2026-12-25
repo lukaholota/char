@@ -86,6 +86,7 @@ describe("KR31.9 — видалення персонажа доступне ли
     const snapshot = await prisma.pers.create({
       data: {
         ...rest,
+        featureOrder: undefined,
         userId: otherUser.id,
         isSnapshot: true,
         isActive: false,

@@ -27,7 +27,7 @@ describe("Кожен маршрут API персонажа перевіряє д
     (relative) => {
       const source = fs.readFileSync(path.resolve(process.cwd(), relative), "utf-8");
       const guarded =
-        source.includes("findCharacterAccessFailure") || source.includes('from "@/lib/auth"');
+        ["findCharacterAccessFailure", "await findLibraryUser()", 'from "@/lib/auth"'].some((check) => source.includes(check));
 
       expect(guarded, `${relative} читає або пише персонажа без перевірки доступу`).toBe(true);
     },

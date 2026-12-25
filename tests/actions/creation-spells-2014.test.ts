@@ -41,8 +41,8 @@ async function readPersSpells(persId: number) {
 
 const ids = (spells: { spellId: number }[], count: number) => spells.slice(0, count).map((spell) => spell.spellId);
 
-describe("заклинання в конструкторі 2014 — уся таблиця 1-го рівня обовʼязкова", () => {
-  it("клірик обирає три замовляння: без них не створюється, з ними — рядки класу з бейджем", async () => {
+describe("заклинання в конструкторі 2014 — обрати всю таблицю 1-го рівня або пропустити крок", () => {
+  it("клірик обирає три замовляння: крок можна пропустити, обрати частину — ні, з трьома — рядки класу з бейджем", async () => {
     await signIn("creation-2014-cleric");
     const { form, classId, subclassId } = await buildForm(Classes.CLERIC_2014, Subclasses.LIFE_DOMAIN);
     const offer = await getCreationSpellOffer(classId, [], subclassId);
@@ -50,8 +50,8 @@ describe("заклинання в конструкторі 2014 — уся та�
     expect(offer).toMatchObject({ ruleset: "RULES_2014", classLabel: "Клірик", quota: { cantrips: 3, prepared: 0, spellbook: 0, maxSpellLevel: 1 }, catchUp: { cantrips: 0, prepared: 0, spellbook: 0 }, swap: null });
     expect(offer!.cantrips.every((spell) => spell.level === 0 && spell.spellLists?.includes("Клірик"))).toBe(true);
 
-    expect(await createCharacter(form())).toMatchObject({ error: "Оберіть замовлянь: 3" });
-    expect(await createCharacter(form({ cantripIds: ids(offer!.cantrips, 4), preparedIds: [], spellbookIds: [] }))).toMatchObject({ error: "Оберіть замовлянь: 3" });
+    expect(await createCharacter(form())).toMatchObject({ success: true });
+    for (const count of [2, 4]) expect(await createCharacter(form({ cantripIds: ids(offer!.cantrips, count), preparedIds: [], spellbookIds: [] }))).toMatchObject({ error: "Оберіть замовлянь: 3" });
 
     const created = await createCharacter(form({ cantripIds: ids(offer!.cantrips, 3), preparedIds: [], spellbookIds: [] }));
     if (!("persId" in created) || !created.persId) throw new Error(`не створився: ${JSON.stringify(created)}`);

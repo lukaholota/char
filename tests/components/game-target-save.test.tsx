@@ -166,7 +166,7 @@ describe("журнал ряткидка без шкоди", () => {
   const event = {
     seq: 4, authorUserId: 7, authorName: "Майстер", persName: null, avatarUrl: null, source: "FREE", visibility: "PUBLIC", label: "Банка · Погляд · ряткидок Мудрості СК 12",
     roll: { d20Mode: null, modeSources: [], groups: [], extra: [], bonus: 0, total: 0, check: null }, total: 0, rolledAt: "2026-11-08T10:00:00Z", createdAt: "2026-11-08T10:00:00Z", target: null, heroTarget: null,
-    saves: { ability: "WIS", dc: 12, damageType: null, rows: [{ name: "Варлок", persId: 5, isSaved: false, damage: 0, condition: "frightened", isAppliedToSheet: false, defenses: [], gm: { d20: [7], mode: "NORMAL", bonus: 2, dice: [], total: 9, isAutoFail: false, hitPointsBefore: null, hitPointsAfter: null, canUndo: true, isUndone: false } }] },
+    saves: { ability: "WIS", dc: 12, damageType: null, rows: [{ name: "Варлок", persId: 5, isSaved: false, damage: 0, condition: "frightened", isAppliedToSheet: false, defenses: [], gm: { d20: [7], mode: "NORMAL", bonus: 2, dice: [], total: 9, isAutoFail: false, hitPointsBefore: null, hitPointsAfter: null, canUndo: true } }] },
   } as unknown as GameRollEventView;
 
   it("озвучує результат ряткидка, а не нульовий підсумок", () => {

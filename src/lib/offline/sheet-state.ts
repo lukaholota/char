@@ -89,7 +89,7 @@ function applyPersEffectToPers(
 ): PersWithRelations {
   if (operation.kind === "exhaustion") return markExhaustion(pers, operation.level);
   if (operation.kind === "item-state") return markItemState(pers, operation.magicItemId, operation.isActive);
-  if (operation.kind === "concentration") return markConcentration(pers, findKnownSpell(pers, operation.spellId));
+  if (operation.kind === "concentration") return markConcentration(pers, findKnownSpell(pers, operation.spellId), operation.choice);
   if (!isSpellBuffKey(operation.effectKey)) return pers;
   return markSpellBuff(pers, operation.effectKey, operation.isActive, {
     spell: findKnownSpell(pers, operation.spellId),

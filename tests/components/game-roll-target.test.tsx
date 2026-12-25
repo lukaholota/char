@@ -141,9 +141,9 @@ describe("рядок цілі в журналі", () => {
   const damaged: GameRollEventView = {
     seq: 4, authorUserId: 7, authorName: "Оксана", persName: "Тарн", avatarUrl: null, source: "CHARACTER", visibility: "PUBLIC", label: "Шкода", roll: damageRoll, total: 6,
     rolledAt: "2026-11-06T10:00:00.000Z", createdAt: "2026-11-06T10:00:00.000Z",
-    target: { name: "Гоблін 1", kind: "damage", isHit: null, damage: 6, isDowned: false, damageDefenses: [], gm: null },
+    target: { name: "Гоблін 1", kind: "damage", isHit: null, damage: 6, isDowned: false, damageDefenses: [], isUndone: false, gm: null },
   };
-  const gmTarget = { armorClass: null, hitPointsBefore: 10, hitPointsAfter: 4, canUndo: true, isUndone: false };
+  const gmTarget = { armorClass: null, hitPointsBefore: 10, hitPointsAfter: 4, canUndo: true };
 
   it("гравець бачить лише ціль і число шкоди, без хітів і кнопки скасування", () => {
     render(<ol><GameRollEntry event={damaged} isMine isNew={false} /></ol>);
@@ -151,6 +151,12 @@ describe("рядок цілі в журналі", () => {
     expect(screen.getByText("· −6")).toBeTruthy();
     expect(screen.queryByText(/Хіти/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Скасувати" })).toBeNull();
+  });
+
+  it("гравець бачить, що шкоду скасовано, але без хітів", () => {
+    render(<ol><GameRollEntry event={{ ...damaged, target: { ...damaged.target!, isUndone: true } }} isMine isNew={false} /></ol>);
+    expect(screen.getByText("скасовано")).toBeTruthy();
+    expect(screen.queryByText(/Хіти/)).toBeNull();
   });
 
   it("гравець бачить влучання чи промах без КБ, майстер — ще й КБ", () => {
@@ -169,7 +175,7 @@ describe("рядок цілі в журналі", () => {
   it("майстер бачить хіти до й після та скасовує шкоду один раз: рядок оновлюється відповіддю сервера", async () => {
     enterRoom([61]);
     const forGm = { ...damaged, target: { ...damaged.target!, gm: gmTarget } };
-    const undone = { ...damaged, target: { ...damaged.target!, gm: { ...gmTarget, canUndo: false, isUndone: true } } };
+    const undone = { ...damaged, target: { ...damaged.target!, isUndone: true, gm: { ...gmTarget, canUndo: false } } };
     mocks.undoRollDamageAction.mockResolvedValue({ ok: true, value: undone });
     useGameSessionLiveStore.setState({ events: [forGm] });
     const Journal = () => <ol>{useGameSessionLiveStore((state) => state.events).map((event) => <GameRollEntry key={event.seq} event={event} isMine={false} isNew={false} />)}</ol>;

@@ -29,9 +29,9 @@ export function ImageCropDialog({ file, title, onCancel, onCropped, onUnreadable
 
   return (
     <Dialog open={file !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle className="pr-6 text-lg">{title}</DialogTitle>
+      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto p-4 [&>button.absolute]:h-11 [&>button.absolute]:w-11 sm:p-6">
+        <DialogHeader className="px-10 sm:pl-0 sm:pr-8">
+          <DialogTitle className="text-lg">{title}</DialogTitle>
           <DialogDescription>Потягніть картинку й наблизьте, щоб обрати квадрат.</DialogDescription>
         </DialogHeader>
 

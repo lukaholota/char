@@ -11,7 +11,7 @@ export function unlockRollChimeOnFirstTap(): () => void {
   const unlock = () => {
     const audio = findAudioContext();
     if (!audio) return stop();
-    void audio.resume().then(() => audio.state === "running" && stop(), () => undefined);
+    if (audio.state !== "running") void audio.resume().catch(() => undefined);
   };
   UNLOCK_EVENTS.forEach((type) => window.addEventListener(type, unlock, { capture: true }));
   return stop;

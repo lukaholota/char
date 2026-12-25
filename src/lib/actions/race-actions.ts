@@ -5,6 +5,7 @@ import { Skills } from "@prisma/client";
 import { z } from "zod";
 import { findPersEditProblem } from "@/lib/actions/pers-edit-access";
 import { featAcquisitionSchema } from "@/lib/zod/schemas/persCreateSchema";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import type { IdentityChangeResult } from "@/server/db/identity-change";
 import { racialBonusSchema } from "@/server/db/origin-choices";
 import { changePersRace, type RaceChangeInput } from "@/server/db/race-change";
@@ -34,6 +35,7 @@ export async function changeRaceOfPers(persId: number, change: RaceChangeInput):
   try {
     const result = await changePersRace(persId, parsed.data);
     if ("error" in result) return { success: false, error: result.error };
+    await signalPersRooms(persId).catch(() => undefined);
     for (const path of [`/char/${persId}`, "/char/home", `/character/${persId}`]) revalidatePath(path);
     return result;
   } catch (error) {

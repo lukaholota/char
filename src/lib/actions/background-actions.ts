@@ -6,6 +6,7 @@ import { z } from "zod";
 import { findPersEditProblem } from "@/lib/actions/pers-edit-access";
 import { backgroundAsiChoiceSchema, featAcquisitionSchema } from "@/lib/zod/schemas/persCreateSchema";
 import { changePersBackground, type BackgroundChangeInput } from "@/server/db/background-change";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import type { IdentityChangeResult } from "@/server/db/identity-change";
 
 const idSchema = z.number().int().positive();
@@ -28,6 +29,7 @@ export async function changeBackgroundOfPers(persId: number, change: BackgroundC
   try {
     const result = await changePersBackground(persId, parsed.data);
     if ("error" in result) return { success: false, error: result.error };
+    await signalPersRooms(persId).catch(() => undefined);
     for (const path of [`/char/${persId}`, "/char/home", `/character/${persId}`]) revalidatePath(path);
     return result;
   } catch (error) {

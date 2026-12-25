@@ -35,6 +35,7 @@ beforeEach(() => {
   mocks.upload.mockReset().mockResolvedValue({ ok: true, value: { key: "own:1", name: "бій" } });
   mocks.compress.mockReset().mockResolvedValue(compressed);
   mocks.duration.mockReset().mockResolvedValue(25 * 60);
+  mocks.toastError.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -65,5 +66,13 @@ it.each([
   chooseFile(buildFile(OWN_SOUND_LIMITS.bytes + 1, name === "задовгий M4A" ? "бій.m4a" : "бій.mp3"));
   await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining(message)));
   await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Додати" }).disabled).toBe(false));
+  expect(mocks.upload).not.toHaveBeenCalled();
+});
+
+it("обірваний код стискача: файл не винен, радимо відкрити сторінку наново", async () => {
+  mocks.compress.mockRejectedValue(new Error("Failed to load chunk /_next/static/chunks/a.js from module 1"));
+  chooseFile(buildFile(OWN_SOUND_LIMITS.bytes + 1));
+  await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith("Частина сайту не завантажилася.", expect.objectContaining({ description: expect.stringContaining("файлом усе гаразд") })));
+  expect(mocks.toastError).not.toHaveBeenCalledWith(expect.stringContaining("спробуйте інший"));
   expect(mocks.upload).not.toHaveBeenCalled();
 });

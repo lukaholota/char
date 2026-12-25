@@ -53,7 +53,7 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
       <DialogContent onOpenAutoFocus={(event) => {
         event.preventDefault();
         if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true });
-      }} className={pickerEdition ? BESTIARY_DIALOG_CLASS : "max-w-md grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto overscroll-contain bg-slate-950"}>
+      }} className={pickerEdition ? BESTIARY_DIALOG_CLASS : "max-w-md grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto overscroll-contain bg-slate-950 [&>button.absolute]:h-11 [&>button.absolute]:w-11"}>
         {pickerEdition ? (
           <BestiaryFrame
             heading={
@@ -61,7 +61,7 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
                 <Button type="button" variant="ghost" size="icon" aria-label="Назад до НІПа" onClick={() => setPickerEdition(null)} className="h-10 w-10 shrink-0">
                   <ArrowLeft className="h-4 w-4" aria-hidden />
                 </Button>
-                <DialogTitle className="truncate normal-case leading-10 tracking-normal">Статблок НІПа</DialogTitle>
+                <DialogTitle className="text-base normal-case leading-tight tracking-normal sm:text-lg">Статблок НІПа</DialogTitle>
               </div>
             }
             url={buildBestiaryPickerUrl(sessionId, pickerEdition, STATBLOCK_PICK_PARAM)}

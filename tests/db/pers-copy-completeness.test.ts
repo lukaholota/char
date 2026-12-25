@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { disconnectDatabase, resetUserData } from "../user-data";
 
@@ -18,6 +18,7 @@ import { auth } from "@/lib/auth";
 import { duplicatePers, duplicatePersFolder } from "@/server/db/pers-actions";
 import { copyFolderByShareToken, copyPersByToken } from "@/server/db/share-actions";
 import { createPersSnapshot } from "@/server/db/snapshots";
+import { findUnusedAssets } from "@/server/db/world-assets";
 
 const OWNER_EMAIL = "copy-owner@test.local";
 const COPIER_EMAIL = "copy-reader@test.local";
@@ -48,7 +49,7 @@ const GRAPH_INCLUDE = {
   homebrewSpells: true,
   features: true,
   feats: { include: { choices: true } },
-  weapons: true,
+  weapons: { include: { look: true } },
   pers_weapon_mastery: true,
   armors: true,
   multiclasses: true,
@@ -66,7 +67,13 @@ const GRAPH_INCLUDE = {
   classOptionalFeatures: true,
   spells: true,
   featureDescriptions: true,
+  appearance: true,
 } satisfies Prisma.PersInclude;
+
+const LOOK = { body: "застосований" };
+const FIRST_REVISIONS = { revision: 1, draftRevision: 1 };
+const LOOK_FOR_STRANGER = { ...FIRST_REVISIONS, recipe: LOOK, draft: null, assetId: null };
+const WEAPON_LOOK = { blade: "срібло" };
 
 beforeEach(resetUserData);
 afterAll(disconnectDatabase);
@@ -147,6 +154,33 @@ async function readCopyGraph(persId: number) {
   return { graph, pathSpecific };
 }
 
+type CopyGraph = Awaited<ReturnType<typeof readCopyGraph>>["graph"];
+
+function expectOwnerGraph(graph: CopyGraph) {
+  return { ...graph, appearance: { ...(graph.appearance as object), ...FIRST_REVISIONS }, weapons: replaceWeaponLooks(graph, { revision: 1 }) };
+}
+
+function expectStrangerGraph(graph: CopyGraph) {
+  return { ...graph, appearance: LOOK_FOR_STRANGER, weapons: replaceWeaponLooks(graph, { revision: 1, look: WEAPON_LOOK, assetId: null }) };
+}
+
+function replaceWeaponLooks(graph: CopyGraph, change: object) {
+  return (graph.weapons as { look: object }[]).map((weapon) => ({ ...weapon, look: { ...weapon.look, ...change } }));
+}
+
+function findUncoveredChildren() {
+  const covered = findModelFields("Pers").filter((field) => field.name in GRAPH_INCLUDE && isPersOwnedModel(field.type));
+  const coveredModels = new Set(covered.map((field) => field.type));
+  return covered.flatMap((field) => {
+    const include = GRAPH_INCLUDE[field.name as keyof typeof GRAPH_INCLUDE];
+    const nested = typeof include === "object" ? Object.keys(include.include) : [];
+    return findModelFields(field.type)
+      .filter((child) => child.isRelation && isPersOwnedModel(child.type) && !child.foreignKeys.length)
+      .filter((child) => !coveredModels.has(child.type) && !nested.includes(child.name))
+      .map((child) => `${field.type}.${child.name}`);
+  });
+}
+
 async function createRichPers2024() {
   const [owner, copier] = await Promise.all([
     prisma.user.create({ data: { email: OWNER_EMAIL, name: "Власник" } }),
@@ -205,6 +239,7 @@ async function createRichPers2024() {
           weaponId: weapon.weaponId, overrideName: "Сяйво", attackBonus: 1, overrideDamage: "2d6", overrideNormalRange: 5,
           overrideLongRange: 10, overrideDamageType: "RADIANT", overrideAttackAbility: "DEX", isProficient: false,
           customAttackBonus: 2, customDamageAbility: "STR", customDamageBonus: 3, customDamageCount: 2, customDamageDice: "1d10", isMagical: true,
+          extraDamage: [{ dice: "1d6", type: "FIRE" }], isTwoHanded: true, isOffHand: true, twoHandedDamage: "1d12", ammoKind: "ARROW", crimsonRiteFeatureId: feature.featureId,
         }],
       },
       pers_weapon_mastery: { create: [{ weapon_id: weapon.weaponId }] },
@@ -232,7 +267,12 @@ async function createRichPers2024() {
   await prisma.persCustomSkill.create({ data: { persId: pers.persId, name: "Екстрасенсорика", ability: "WIS", proficiencyType: "PROFICIENT", bonus: 1 } });
   await prisma.persCustomFeature.create({ data: { persId: pers.persId, name: "Подих", rollFormula: "2к6+СТА", usesMax: 3, usesRemaining: 1, restoredOn: "SHORT_REST" } });
 
-  return { owner, copier, folder, pers };
+  const model = await prisma.worldAsset.create({ data: { ownerUserId: owner.id, purpose: "character", name: "Модель", author: "Автор", license: "own", rightsConfirmedAt: new Date() } });
+  await prisma.persAppearance.create({ data: { persId: pers.persId, recipe: LOOK, draft: { body: "чернетка" }, assetId: model.id, revision: 4, draftRevision: 3 } });
+  const blade = await prisma.worldAsset.create({ data: { ownerUserId: owner.id, purpose: "gear", name: "Клинок", author: "Автор", license: "own", rightsConfirmedAt: new Date() } });
+  await prisma.persWeaponLook.create({ data: { persWeaponId: pers.weapons[0].persWeaponId, look: WEAPON_LOOK, assetId: blade.id, revision: 5 } });
+
+  return { owner, copier, folder, pers, model };
 }
 
 function signInAs(email: string) {
@@ -250,6 +290,7 @@ describe("повнота копії персонажа", () => {
     const relations = findModelFields("Pers").filter((field) => field.isRelation).map((field) => field.name);
     const uncovered = relations.filter((name) => !(name in GRAPH_INCLUDE) && !(name in RELATIONS_NOT_COPIED));
     expect(uncovered).toEqual([]);
+    expect(findUncoveredChildren()).toEqual([]);
 
     const { pers } = await createRichPers2024();
     const { graph } = await readCopyGraph(pers.persId);
@@ -258,6 +299,7 @@ describe("повнота копії персонажа", () => {
       return value === null || (Array.isArray(value) && value.length === 0);
     });
     expect(empty).toEqual([]);
+    expect((graph.weapons as object[]).flatMap(Object.entries).filter(([, value]) => value === null)).toEqual([]);
   });
 
   it("копія персонажа", async () => {
@@ -269,7 +311,7 @@ describe("повнота копії персонажа", () => {
     if (!result.success) throw new Error(result.error);
     const copy = await readCopyGraph(result.pers.persId);
 
-    expect(copy.graph).toEqual(original.graph);
+    expect(copy.graph).toEqual(expectOwnerGraph(original.graph));
     expect(copy.pathSpecific).toMatchObject({
       userId: owner.id, name: "Складна (Копія)", folderId: folder.folderId, isPinned: true,
       shareToken: null, parentPersId: null, isSnapshot: false, isActive: true,
@@ -285,7 +327,7 @@ describe("повнота копії персонажа", () => {
     if (!result.success) throw new Error(result.error);
     const copy = await readCopyGraph(await findOnlyCopy({ persId: { not: pers.persId } }));
 
-    expect(copy.graph).toEqual(original.graph);
+    expect(copy.graph).toEqual(expectOwnerGraph(original.graph));
     expect(copy.pathSpecific).toMatchObject({ userId: owner.id, shareToken: null, isSnapshot: false, isActive: true });
   });
 
@@ -298,7 +340,7 @@ describe("повнота копії персонажа", () => {
     if (!("success" in result) || typeof result.persId !== "number") throw new Error(JSON.stringify(result));
     const copy = await readCopyGraph(result.persId);
 
-    expect(copy.graph).toEqual(original.graph);
+    expect(copy.graph).toEqual(expectStrangerGraph(original.graph));
     expect(copy.pathSpecific).toMatchObject({
       userId: copier.id, name: "Складна (Копія)", folderId: null, isPinned: false, shareToken: null, isSnapshot: false, isActive: true,
     });
@@ -314,8 +356,32 @@ describe("повнота копії персонажа", () => {
     if (!("success" in result)) throw new Error(result.error);
     const copy = await readCopyGraph(await findOnlyCopy({ userId: copier.id }));
 
-    expect(copy.graph).toEqual(original.graph);
+    expect(copy.graph).toEqual(expectStrangerGraph(original.graph));
     expect(copy.pathSpecific).toMatchObject({ userId: copier.id, shareToken: null, isSnapshot: false, isActive: true });
+  });
+
+  it("за посиланням без застосованого вигляду рядок вигляду не створюється", async () => {
+    const { pers } = await createRichPers2024();
+    await prisma.persAppearance.update({ where: { persId: pers.persId }, data: { recipe: Prisma.DbNull } });
+    signInAs(COPIER_EMAIL);
+
+    const result = await copyPersByToken("copy-completeness-token");
+    if (!("success" in result) || typeof result.persId !== "number") throw new Error(JSON.stringify(result));
+
+    expect(await prisma.persAppearance.count({ where: { persId: result.persId } })).toBe(0);
+  });
+
+  it("модель, видалену з бібліотеки, копія власника носить далі й береже від прибирання", async () => {
+    const { owner, pers, model } = await createRichPers2024();
+    await prisma.worldAsset.update({ where: { id: model.id }, data: { deletedAt: new Date() } });
+    signInAs(OWNER_EMAIL);
+
+    const result = await duplicatePers(pers.persId);
+    if (!result.success) throw new Error(result.error);
+    await prisma.persAppearance.delete({ where: { persId: pers.persId } });
+
+    expect(await prisma.persAppearance.findUnique({ where: { persId: result.pers.persId } })).toMatchObject({ assetId: model.id });
+    expect(await findUnusedAssets(owner.id)).toEqual([]);
   });
 
   it("знімок рівня", async () => {
@@ -326,7 +392,7 @@ describe("повнота копії персонажа", () => {
     if (snapshotId === null) throw new Error("знімок не створено");
     const copy = await readCopyGraph(snapshotId);
 
-    expect(copy.graph).toEqual(original.graph);
+    expect(copy.graph).toEqual(expectOwnerGraph(original.graph));
     expect(copy.pathSpecific).toMatchObject({
       userId: owner.id, name: "Складна (Рівень 7)", folderId: null, isPinned: false, shareToken: null,
       parentPersId: pers.persId, snapshotLevel: 7, isSnapshot: true, isActive: false,

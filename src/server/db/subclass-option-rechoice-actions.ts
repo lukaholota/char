@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { canEditPers } from "@/lib/actions/pers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import {
   loadSubclassOptionRechoiceOffers,
   replaceSubclassChoiceOption,
@@ -46,6 +47,7 @@ export async function saveSubclassOptionRechoice(
 
   const result = await replaceSubclassChoiceOption(prisma, { persId, ...input });
   if (result.ok && result.changed) {
+    await signalPersRooms(persId).catch(() => undefined);
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/character/${persId}`);
   }

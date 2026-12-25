@@ -294,7 +294,11 @@ function SpotlightHandle({ spotlight, units, onDeselect }: { spotlight: Spotligh
       style={{ left: `calc(${units.px(4)} - ${HANDLE_PX}px)`, top: `calc(${units.px(4)} - ${HANDLE_PX}px)`, transform: units.counterZoom, transformOrigin: "100% 100%" }}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={spotlight.onToggle}
-      onKeyDown={(event) => event.key === "Escape" && onDeselect()}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        onDeselect();
+      }}
     >
       <span aria-hidden className={cn("grid h-6 w-6 place-items-center rounded-full border-2 shadow-lg shadow-black/60", spotlight.isOn ? "border-slate-950 bg-arcane-300 text-slate-950" : "border-arcane-200 bg-slate-950 text-arcane-200")}>
         <Sparkles className="h-3.5 w-3.5" />

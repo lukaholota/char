@@ -102,7 +102,7 @@ describe("KR31.9 — ліміт налаштованих магічних пре
 
     vi.mocked(auth).mockResolvedValue({ user: { email: user.email } } as never);
     await expect(savePersHouseRulesAction(persId, { attunementLimit: 4, magicSystem: "MANA" })).resolves.toEqual({ success: true });
-    await expect(prisma.pers.findUniqueOrThrow({ where: { persId }, select: { houseRules: true } })).resolves.toEqual({ houseRules: { attunementLimit: 4, magicSystem: null, darkvisionRange: null } });
+    await expect(prisma.pers.findUniqueOrThrow({ where: { persId }, select: { houseRules: true } })).resolves.toEqual({ houseRules: { attunementLimit: 4, magicSystem: null, darkvisionRange: null, isAmmoAutoSpent: true } });
     await expect(updateMagicItem(fifthId, { isAttuned: true })).resolves.toEqual({ success: false, error: "Налаштовано 4 з 4 — спершу скасуйте налаштування іншого предмета" });
   });
 });

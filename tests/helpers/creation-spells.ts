@@ -201,26 +201,27 @@ async function findSpeciesFeatId(form: PersFormData): Promise<number | null> {
 
 function pickFromOffer(offer: ClassSpellOffer, ruleGrantedSpellIds: Set<number>, picks: CreationSpellPicks): ClassSpellSelection {
   const isFree = (spell: SpellChoiceOption) => !ruleGrantedSpellIds.has(spell.spellId);
-  const spellbookIds = pickSpells(offer.spells.filter(isFree), picks.spellbook ?? [], offer.quota.spellbook);
+  const spellbookIds = pickSpells(offer.spells, picks.spellbook ?? [], offer.quota.spellbook, isFree);
   const usesBook = offer.quota.spellbook > 0 || offer.bookSpells.length > 0;
   const preparable = usesBook
     ? [...offer.bookSpells, ...offer.spells.filter((spell) => spellbookIds.includes(spell.spellId))]
-    : offer.spells.filter(isFree);
+    : offer.spells;
 
   return {
-    cantripIds: pickSpells(offer.cantrips.filter(isFree), picks.cantrips ?? [], offer.quota.cantrips),
+    cantripIds: pickSpells(offer.cantrips, picks.cantrips ?? [], offer.quota.cantrips, isFree),
     spellbookIds,
-    preparedIds: pickSpells(preparable, picks.prepared ?? [], offer.quota.prepared),
+    preparedIds: pickSpells(preparable, picks.prepared ?? [], offer.quota.prepared, usesBook ? undefined : isFree),
   };
 }
 
-function pickSpells(candidates: readonly SpellChoiceOption[], named: readonly string[], count: number): number[] {
+function pickSpells(candidates: readonly SpellChoiceOption[], named: readonly string[], count: number, isAutoPick: (spell: SpellChoiceOption) => boolean = () => true): number[] {
   const namedIds = named.map((engName) => {
     const spell = candidates.find((candidate) => candidate.engName === engName);
     if (!spell) throw new Error(`«${engName}» немає серед кандидатів кроку заклинань`);
     return spell.spellId;
   });
-  const rest = [...candidates]
+  const rest = candidates
+    .filter(isAutoPick)
     .sort((a, b) => a.engName.localeCompare(b.engName))
     .map((spell) => spell.spellId)
     .filter((spellId) => !namedIds.includes(spellId));

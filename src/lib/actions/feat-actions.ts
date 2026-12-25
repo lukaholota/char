@@ -17,6 +17,7 @@ import type { FeatSpellChoiceOffer } from "@/rules/feat-spell-choices";
 import type { RulesetId } from "@/rules/strategies/types";
 import { loadSheetFeatAcquisitionContent } from "@/server/db/feat-acquisition";
 import { loadFeatRemovalPreview, removePersFeatWithGrants, type FeatRemovalPreview } from "@/server/db/feat-removal";
+import { signalPersRooms } from "@/server/db/game-sessions";
 import { loadSheetFeatSpellOffer } from "@/server/db/levelup-persistence";
 
 async function assertOwnsPers(persId: number) {
@@ -52,6 +53,7 @@ export async function addFeatToPers({
   try {
     const acquired = await acquirePersFeat(persId, { featId, choiceOptionIds, featSpellIds });
     if ("error" in acquired) return { success: false, error: acquired.error };
+    await signalPersRooms(persId).catch(() => undefined);
 
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/char/home`);
@@ -91,6 +93,7 @@ export async function removeFeatFromPers({
   try {
     const removed = await removePersFeatWithGrants(persId, featId);
     if ("error" in removed) return { success: false, error: removed.error };
+    await signalPersRooms(persId).catch(() => undefined);
 
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/char/home`);

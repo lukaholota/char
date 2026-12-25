@@ -62,6 +62,7 @@ export async function updateMagicItem(
 
   try {
     const updated = await updatePersMagicItem(persMagicItemId, updates);
+    if (updates.isEquipped !== undefined || updates.isAttuned !== undefined) await signalPersRooms(persId).catch(() => undefined);
 
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/character/${persId}`);
@@ -121,6 +122,7 @@ export async function deleteMagicItem(persMagicItemId: number) {
 
   try {
     await deletePersMagicItem(persMagicItemId);
+    await signalPersRooms(persId).catch(() => undefined);
 
     revalidatePath(`/char/${persId}`);
     revalidatePath(`/character/${persId}`);

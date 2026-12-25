@@ -148,7 +148,9 @@ function InitiativeEditor({ initiative, label, onCommit, onCancel }: InitiativeE
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onCancel();
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          onCancel();
         }}
         className="h-10 w-16 rounded-lg border border-arcane-300 bg-slate-950 px-2 text-center text-base text-slate-50"
       />

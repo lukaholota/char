@@ -40,7 +40,7 @@ export default defineConfig({
             "tests/logic/**/*.test.ts",
             "tests/golden/levelup/**/*.test.ts",
             "tests/content/**/*.test.ts",
-            "tests/components/**/*.test.tsx",
+            "tests/components/**/*.test.{ts,tsx}",
             "tests/routes/**/*.test.ts",
           ],
           exclude: [...excludedFiles, ...RULES_TEST_FILES],

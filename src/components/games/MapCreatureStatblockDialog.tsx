@@ -34,7 +34,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
   const realName = creature?.statblockName ?? statblock?.name ?? creature?.label ?? "";
   return (
     <Dialog open={creature !== null} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined} onOpenAutoFocus={controls.startsAtActions ? (event) => event.preventDefault() : undefined} className={cn("max-w-2xl grid-cols-1 overflow-y-auto", isSplit && SPLIT_DIALOG, isPlayerView && "max-w-md", target && !isSplit && "pb-0")}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={controls.startsAtActions ? (event) => event.preventDefault() : undefined} className={cn("max-w-2xl grid-cols-1 overflow-y-auto [&>button.absolute]:h-11 [&>button.absolute]:w-11", isSplit && SPLIT_DIALOG, isPlayerView && "max-w-md", target && !isSplit && "pb-0")}>
         <div className={cn("grid gap-2", isSplit && "lg:col-span-2")}>
           <div className="flex flex-wrap items-center gap-2 pr-10">
             <DialogTitle className="normal-case leading-8 tracking-normal">{creature?.label}</DialogTitle>
