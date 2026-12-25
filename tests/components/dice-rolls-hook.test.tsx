@@ -37,7 +37,8 @@ vi.mock("@/lib/components/dice/diceService", () => ({
   },
 }));
 
-import { buildAbilityRollContext, buildSpellRollContext, buildWeaponRollContext } from "@/lib/components/dice/roll-contexts";
+import { buildAbilityRollContext, buildWeaponRollContext } from "@/lib/components/dice/roll-contexts";
+import { buildSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 import { useDiceRolls } from "@/lib/components/dice/useDiceRolls";
 import { addSituationalDie, applyRollModifiers, changeSituationalBonus, NO_ROLL_MODIFIERS } from "@/lib/components/dice/RollModifiers";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";

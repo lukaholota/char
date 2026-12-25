@@ -1,5 +1,7 @@
+import { parseGameRollDraft } from "@/server/game-sessions/parse-game-roll-draft";
 import { describe, expect, it } from "vitest";
-import { buildCreatureActionRollContext, buildD20Action, buildInitiativeRollContext, buildRollOutcome, buildSpellRollContext, buildWeaponRollContext, countMainDice } from "@/lib/components/dice/roll-contexts";
+import { buildCreatureActionRollContext, buildD20Action, buildInitiativeRollContext, buildRollOutcome, buildWeaponRollContext, countMainDice } from "@/lib/components/dice/roll-contexts";
+import { buildSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 import { findGameRollProblem } from "@/rules/game-roll";
 import { ADDED_DAMAGE_KEY, buildActionGameRoll, buildFreeGameRoll, buildTargetSaveGameRoll, canRollTakeTarget, findActionRollKind, takeDiceToPublish } from "./build-game-roll";
 
@@ -157,6 +159,14 @@ describe("шкода заклинання з ряткидком", () => {
     expect(rollFireball({ ...fireball, areaTargets: targets }).areaTargets).toEqual(targets);
   });
 
+  it("несе позначку витраченого слота, і сервер її приймає", () => {
+    const { roll } = rollFireball({ ...fireball, isSlotSpent: true });
+    expect(roll.isSlotSpent).toBe(true);
+    expect(rollFireball(fireball).roll).not.toHaveProperty("isSlotSpent");
+    const body = { idempotencyKey: "0b7c3c1e-1d2f-4a9b-8c3d-5e6f7a8b9c0d", visibility: "PUBLIC", source: "CHARACTER", persId: 5, label: "Вогняна куля", rolledAt: new Date().toISOString(), roll };
+    expect(parseGameRollDraft(body)).toMatchObject({ draft: { roll: { isSlotSpent: true } } });
+  });
+
   it("заклинання без шкоди з ряткидком лишається звичайною шкодою", () => {
     const sleep = buildSpellRollContext({ spellName: "Сон", plan: fireballPlan, attackBonus: 5, saveDC: 15, spell: { ...spell, engName: "Sleep" } });
     const targets = { creatureIds: [3], persIds: [] };
@@ -212,5 +222,37 @@ describe("кидок ініціативи з листа", () => {
     expect(rollAction(initiative, 0, "NORMAL", [13])).toMatchObject({ isInitiative: true, roll: { total: 15 } });
     const weapon = buildWeaponRollContext({ weaponName: "Кинджал", attackBonus: 4, damageBonus: 2, damageDice: "1d4" });
     expect(rollAction(weapon, 0, "NORMAL", [10]).isInitiative).toBeUndefined();
+  });
+});
+
+describe("місце дії у 3D-світі", () => {
+  const zone = { sceneId: 119, from: "hero:7", spell: "Fireball", volume: { shape: "sphere" as const, origin: [0, 4572, 0] as [number, number, number], sizeFeet: 20 } };
+  const aimed = { ...zone, spell: null, volume: null };
+  const sword = buildWeaponRollContext({ weaponName: "Меч", attackBonus: 5, damageBonus: 3, damageDice: "1d8" });
+
+  it("зона їде зі шкодою, але не з атакою; дія по цілі — з обома", () => {
+    expect(rollAction({ ...sword, worldCue: zone }, 1, "NORMAL", [6]).roll.worldCue).toEqual(zone);
+    expect(rollAction({ ...sword, worldCue: zone }, 0, "NORMAL", [12]).roll.worldCue).toBeUndefined();
+    expect(rollAction({ ...sword, worldCue: aimed }, 0, "NORMAL", [12]).roll.worldCue).toEqual(aimed);
+    expect(rollAction(sword, 1, "NORMAL", [6]).roll).not.toHaveProperty("worldCue");
+    const rapier = { ...sword, worldCue: aimed, actions: sword.actions.map((action) => (action.isD20 ? action : { ...action, damageType: "PIERCING" as const })) };
+    expect(rollAction(rapier, 0, "NORMAL", [12]).roll.worldCue).toEqual({ ...aimed, damageType: "PIERCING" });
+    const bow = { reachFeet: null, normalFeet: 80, longFeet: 320 };
+    expect(rollAction({ ...sword, worldCue: aimed, range: bow }, 0, "NORMAL", [12]).roll.worldCue).toEqual({ ...aimed, isShot: true });
+    expect(rollAction({ ...sword, worldCue: aimed, range: { ...bow, reachFeet: 5 } }, 0, "NORMAL", [12]).roll.worldCue).toEqual(aimed);
+  });
+
+  it("ряткидок цілей без кубиків теж несе зону, і сервер його приймає", () => {
+    const rolls = [{ kind: "save" as const, ability: "WIS" as const, dc: 12 }];
+    const gaze = buildCreatureActionRollContext({ creatureName: "Банка", actionName: "Погляд", rolls, index: 0, canRollTargetSave: true, saveEffect: { ability: "WIS", dc: 12, condition: "frightened" } });
+    const { roll } = buildTargetSaveGameRoll({ ...gaze, worldCue: zone }, gaze.actions[0].targetSave!);
+    expect(roll.worldCue).toEqual(zone);
+    expect(findGameRollProblem(roll, { isDiceless: true })).toBeNull();
+  });
+
+  it("закляття й редакцію бере з кидка, id істоти-нападника не розкриває, кидок без цілі не ставить", () => {
+    const spell = { engName: "Fire Bolt", level: 0, ruleset: "RULES_2024" as const };
+    expect(rollAction({ ...sword, spell, worldCue: { ...aimed, from: "creature:9" } }, 0, "NORMAL", [12]).roll.worldCue).toEqual({ ...aimed, from: null, spell: "Fire Bolt", ruleset: "RULES_2024" });
+    expect(rollAction({ ...(buildInitiativeRollContext(2) as typeof sword), worldCue: aimed }, 0, "NORMAL", [13]).roll.worldCue).toBeUndefined();
   });
 });

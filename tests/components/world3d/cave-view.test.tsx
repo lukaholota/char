@@ -1,0 +1,272 @@
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { describe, expect, it, vi } from "vitest";
+import { EMPTY_RUNTIME, type PropNode, type RoofNode } from "@/rules/world3d/nodes";
+import { findPropSpec } from "@/rules/world3d/props";
+import { buildWorldSpace } from "@/rules/world3d/space";
+import { buildSaltWorld, SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
+import type { Vec3Mm } from "@/rules/world3d/units";
+import { CameraRig } from "@/components/games/world3d/camera-rig";
+import { Cutaway } from "@/components/games/world3d/cutaway";
+import { PartStates } from "@/components/games/world3d/part-states";
+import { readGround } from "@/components/games/world3d/build-terrain";
+import { findPropDraw } from "@/components/games/world3d/draw-props";
+import { createDice, MeshWriter } from "@/components/games/world3d/mesh-writer";
+import { RockCut } from "@/components/games/world3d/rock-cut";
+import { WorldMesh } from "@/components/games/world3d/world-mesh";
+import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
+import { openWholePack } from "./open-packs";
+
+vi.mock("@/components/games/world3d/prop-models", async (load) => ({ ...(await load<object>()), findPackedModel: (name: string) => pack.get(name) ?? null }));
+
+const { nodes } = buildSaltWorld();
+const space = buildWorldSpace(nodes, EMPTY_RUNTIME);
+const ground = readGround(nodes);
+const pack = openWholePack("public/world3d/structures", "cave");
+const QUARTERS = [0, 90, 180, 270];
+/// Середина зали, берег, підніжжя сходів, південний вхід, північна стіна.
+const SPOTS: Vec3Mm[] = [[0, 0, 0], [2500, 0, 2000], [-2200, 0, 900], [8500, 0, 1000], [1500, 0, 8500], [2500, 0, -6500]];
+const AROUND_METERS = 1.5;
+
+/// Для правил гри пласт — не перешкода, тож затуляння видно лише за справжньою сіткою, обабіч грані.
+const rocks = nodes.filter((node): node is PropNode => node.kind === "prop" && ["rockStrata", "rockLedge"].includes(node.model)).map((node) => {
+  const rock = new Mesh(pack.get(node.model)!.levels[0]!, new MeshBasicMaterial({ side: DoubleSide }));
+  rock.name = node.id;
+  rock.position.fromArray(node.at).divideScalar(1000);
+  rock.rotation.y = (node.yaw * Math.PI) / 180;
+  rock.scale.setScalar(node.scale);
+  rock.updateMatrixWorld();
+  return rock;
+});
+
+function aimCamera(at: Vec3Mm, yaw: number, distance: number) {
+  const rig = new CameraRig();
+  const hero = new Vector3().fromArray(at).divideScalar(1000);
+  rig.look({ target: hero, yaw: (yaw * Math.PI) / 180, pitch: 0.82, distance }, true);
+  rig.update(0);
+  return { rig, hero };
+}
+
+function openCave(at: Vec3Mm, yaw: number, distance: number) {
+  const { rig, hero } = aimCamera(at, yaw, distance);
+  const cutaway = new Cutaway(new PartStates());
+  const rock = new RockCut();
+  rock.show(nodes, true);
+  rock.update(at, rig.camera.position, ground, false);
+  cutaway.isFaceless = (node) => rock.isCutBehind(node, ground);
+  const parts = new Map(nodes.map(({ id }, index) => [id, index]));
+  cutaway.show(nodes, (key) => parts.get(key) ?? 4000);
+  for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at, camera: rig.camera.position, distance }, space, 0.5);
+  return { rig, hero, cutaway, rock };
+}
+
+function listCovering(at: Vec3Mm, yaw: number, distance: number): string[] {
+  const { rig, hero, cutaway } = openCave(at, yaw, distance);
+  const floor = Array.from({ length: 8 }, (_, turn) => hero.clone().add(new Vector3(Math.sin((turn * Math.PI) / 4), 0.05, Math.cos((turn * Math.PI) / 4)).multiply(new Vector3(AROUND_METERS, 1, AROUND_METERS))));
+  const body = [0.3, 1.1, 1.7].map((height) => hero.clone().setY(hero.y + height));
+  const covering = [...body, ...floor].flatMap((point) => {
+    const way = point.clone().sub(rig.camera.position);
+    const ray = new Raycaster(rig.camera.position, way.clone().normalize(), 0, way.length() - 0.02);
+    return ray.intersectObjects(rocks).filter((hit) => hit.point.y * 1000 < cutaway.findTopLimit(hit.object.name)).map((hit) => hit.object.name);
+  });
+  return [...new Set(covering)];
+}
+
+describe("тіні скельних модулів", () => {
+  it.each([["rockStrata", true], ["rockLedge", true], ["rockHeap", false]] as const)("%s: втоплений у стіну — %s", (model, isFlush) => {
+    const writer = new MeshWriter();
+    findPropDraw(model)(writer, createDice(1), null, "green");
+    expect(writer.models.map((placed) => placed.isFlush)).toEqual([isFlush]);
+  });
+});
+
+describe("озерна зала згори", () => {
+  it.each([16, 40])("з %i м жоден видимий пласт не затуляє героя й підлоги довкола нього", (distance) => {
+    const found = SPOTS.flatMap((at) => QUARTERS.map((yaw) => ({ at, yaw, covering: listCovering(at, yaw, distance) })));
+    expect(found.filter(({ covering }) => covering.length)).toEqual([]);
+  });
+});
+
+/// Клітинки зали, де герой справді може стати. Западину озера закриває власний берег, а не схил.
+const cells = Array.from({ length: 24 * 16 }, (_, index): [number, number] => [(index % 24) * 1500 - 17_250, Math.floor(index / 24) * 1500 - 9250]).flatMap(([x, z]): Vec3Mm[] => {
+  const floor = space.findSurfaceNear([x, 0, z], 600);
+  const isInHall = Math.hypot(x / 14_500, (z - 2000) / 9500) < 1.05;
+  return isInHall && floor && floor.y > -300 && space.isBodyClear([x, floor.y, z], 400, 1700) ? [[x, floor.y, z]] : [];
+});
+
+function cutFrom(at: Vec3Mm, yaw: number, distance: number, isWhole = false) {
+  const { rig } = aimCamera(at, yaw, distance);
+  const rock = new RockCut();
+  rock.show(nodes, true);
+  rock.update(at, rig.camera.position, ground, isWhole);
+  return { rock, camera: rig.camera.position };
+}
+
+function isCoveredByRock(cell: Vec3Mm, { rock, camera }: ReturnType<typeof cutFrom>): boolean {
+  const from = new Vector3(cell[0] / 1000, cell[1] / 1000 + 0.05, cell[2] / 1000);
+  const steps = Math.ceil(from.distanceTo(camera) / 0.1);
+  return Array.from({ length: steps }, (_, step) => from.clone().lerp(camera, (step + 1) / steps)).some(({ x, y, z }) => {
+    const height = ground.findHeight(x, z);
+    return height !== null && y < height && y < rock.findTop(x, z, height, ground);
+  });
+}
+
+describe("ближній схил озерної зали", () => {
+  const views = [...SPOTS.flatMap((at) => QUARTERS.map((yaw) => [at, yaw, 16] as const)), [[-1500, 0, 3000], 149, 24] as const];
+
+  it("не закриває жодної клітинки, де можна стати", () => {
+    expect(cells.length).toBeGreaterThan(100);
+    const covered = views.flatMap(([at, yaw, distance]) => {
+      const cut = cutFrom([...at] as Vec3Mm, yaw, distance);
+      return cells.filter((cell) => isCoveredByRock(cell, cut)).map((cell) => ({ at, yaw, cell }));
+    });
+    expect(covered).toEqual([]);
+  });
+
+  /// Зі сходів і збоку пласт над зрізаною скелею видно зсередини: чорні зубці й «дірки».
+  it("не лишає пластів і осипу без скелі за ними, а далека стіна їх зберігає", () => {
+    const lining = nodes.filter((node): node is PropNode => node.kind === "prop" && node.group === "Стіни печери");
+    const camp = [21_000, SALT_UPPER_MM, 1000] as const;
+    const found = [...views, [[13_000, 1300, 1000], 90, 16] as const, [camp, 90, 16] as const, [camp, 270, 16] as const].map(([at, yaw, distance]) => {
+      const { cutaway, rock } = openCave([...at] as Vec3Mm, yaw, distance);
+      const shown = lining.filter((node) => cutaway.findTopLimit(node.id) > node.at[1]);
+      const bare = shown.filter((node) => {
+        const [x, z] = [node.at[0] / 1000, node.at[2] / 1000];
+        const height = ground.findHeight(x, z)!;
+        return rock.findTop(x, z, height, ground) < Math.min(height, node.at[1] / 1000 + findPropSpec(node.model)!.size[1] * node.scale / 1000) - 0.5;
+      });
+      return { at, yaw, bare: bare.map(({ id }) => id), shown: shown.length };
+    });
+    expect(found.filter(({ bare }) => bare.length)).toEqual([]);
+    expect(Math.min(...found.filter(({ at }) => at[1] === 0).map(({ shown }) => shown))).toBeGreaterThan(8);
+  });
+
+  it("не ховає пластів, коли скелю не зрізано: надворі й для очей героя", () => {
+    const hero: Vec3Mm = [0, 0, 0];
+    const peak = { ...readGround([]), findHeight: (_x: number, z: number) => (z < 2 ? 0 : 30) };
+    const face: PropNode = { id: "face", kind: "prop", model: "rockStrata", at: [0, 24_000, 6000], yaw: 0, scale: 1.5 };
+    const isHidden = (isUnderground: boolean, isWhole: boolean) => {
+      const rock = new RockCut();
+      rock.show([face], isUnderground);
+      rock.update(hero, aimCamera(hero, 0, 40).rig.camera.position, peak, isWhole);
+      return rock.isCutBehind(face, peak);
+    };
+    expect([isHidden(true, false), isHidden(false, false), isHidden(true, true)]).toEqual([true, false, false]);
+  });
+
+  it("ховає високий пласт, коли камера бачить його спину, і лишає його нижчій камері", () => {
+    const hero: Vec3Mm = [0, 0, 0];
+    const flat = { ...readGround([]), findHeight: () => 0 };
+    const rock = new RockCut();
+    const far: PropNode = { id: "far", kind: "prop", model: "rockStrata", at: [0, 0, -6000], yaw: 180, scale: 1.5 };
+    rock.show([far], true);
+    const isHidden = (eyeHeight: number, isWhole = false) => {
+      rock.update(hero, new Vector3(0, eyeHeight, 8), flat, isWhole);
+      return [far, { ...far, model: "rockLedge" as const }].map((node) => rock.isCutBehind(node, flat));
+    };
+    expect([isHidden(12), isHidden(6), isHidden(12, true)]).toEqual([[true, false], [false, false], [false, false]]);
+  });
+
+  it("сходить від підлоги сусідньої зали рівно, а не сходинками сітки", () => {
+    const { rock, camera } = cutFrom([13_000, 1300, 1000], 90, 16);
+    const readTop = (x: number, z: number) => rock.findTop(x, z, ground.findHeight(x, z)!, ground);
+    const spots = Array.from({ length: 12 * 24 }, (_, index): [number, number] => [15 + (index % 12), Math.floor(index / 12) - 11]).filter(([x, z]) => [[0, 0], [1, 0], [0, 1]].every(([dx, dz]) => ground.findHeight(x + dx, z + dz)! > SALT_UPPER_MM / 1000 - 0.1));
+    expect(camera.x).toBeGreaterThan(20);
+    expect(spots.length).toBeGreaterThan(100);
+    expect(spots.filter(([x, z]) => [[1, 0], [0, 1]].some(([dx, dz]) => Math.abs(readTop(x, z) - readTop(x + dx, z + dz)) > 1.3))).toEqual([]);
+  });
+
+  /// Різкий стик зрізів двох зал на освітленій породі видно прямою складкою. Рядки ближче за x = 3,5 м — власний схил зрізу.
+  it("стик зрізів табору й озерної зали плавний", () => {
+    const { rock } = cutFrom([13_000, 1300, 1000], 90, 16);
+    const step = 0.25;
+    const readTop = (x: number, z: number) => rock.findTop(x, z, 60, ground);
+    const bends = Array.from({ length: 106 * 128 }, (_, index) => [3.5 + (index % 106) * step, Math.floor(index / 106) * step - 16]).map(([x, z]) =>
+      Math.max(readTop(x - step, z) + readTop(x + step, z), readTop(x, z - step) + readTop(x, z + step)) - 2 * readTop(x, z));
+    expect(Math.max(...bends) / step).toBeLessThan(0.1);
+  });
+
+  /// Намальоване склепіння ширше за вузол і несе товщу скелі над собою.
+  it("не ховається за склепінням іншої зали", () => {
+    const vaults = nodes.filter((node): node is RoofNode => node.kind === "roof" && node.shape === "vault");
+    expect(vaults.length).toBeGreaterThan(4);
+    const covered = views.flatMap(([at, yaw, distance]) => {
+      const { rig, cutaway } = openCave([...at] as Vec3Mm, yaw, distance);
+      const eye = rig.camera.position.toArray().map((value) => value * 1000) as Vec3Mm;
+      return vaults.filter((vault) => cutaway.findTopLimit(vault.id) > vault.at[1] && cells.some((cell) => [0, vault.size[1] + 2300].some((rise) => {
+        const share = (vault.at[1] + rise - cell[1]) / (eye[1] - cell[1]);
+        return share > 0 && share < 1 && [0, 2].every((axis) => Math.abs(cell[axis] + (eye[axis] - cell[axis]) * share - vault.at[axis]) < vault.size[axis] / 2 + 900);
+      }))).map(({ id }) => ({ at, yaw, id }));
+    });
+    expect(covered).toEqual([]);
+  });
+
+  it("лишає невисокий зріз спереду, а позаду й для очей героя скеля ціла", () => {
+    const { rock } = cutFrom([0, 0, 2000], 0, 16);
+    const [near, far] = [ground.findHeight(-8, 14)!, ground.findHeight(-9, -8)!];
+    expect(near).toBeGreaterThan(6);
+    expect(rock.findTop(-8, 14, near, ground)).toBeCloseTo(0.7, 0);
+    expect(rock.findTop(-9, -8, far, ground)).toBe(far);
+    const { rock: whole } = cutFrom([0, 0, 2000], 0, 16, true);
+    expect(whole.findTop(-8, 14, near, ground)).toBe(near);
+  });
+
+  it("дотик крізь зрізане влучає в підлогу під курсором", () => {
+    const listMissed = (at: Vec3Mm, yaw: number, distance: number, isAware: boolean) => {
+      const { rock, camera } = cutFrom(at, yaw, distance);
+      const from = camera.toArray().map((value) => value * 1000) as Vec3Mm;
+      return cells.filter((cell) => {
+        const to = cell.map((value, axis) => value + (value - from[axis]) * 0.05) as Vec3Mm;
+        const hit = space.findRayHit(isAware ? rock.skip(from, to, ground) : from, to);
+        return hit?.supportId.includes("ground") && Math.hypot(hit.point[0] - cell[0], hit.point[2] - cell[2]) > 400;
+      });
+    };
+    const closeViews = [[[1500, 0, 8500], 0, 24], [[1500, 0, 8500], 315, 24], [[-1500, 0, 3000], 0, 40]] as const;
+    for (const [at, yaw, distance] of closeViews) {
+      expect(listMissed([...at], yaw, distance, false).length, "без зрізу скеля тут справді на шляху").toBeGreaterThan(3);
+      expect(listMissed([...at], yaw, distance, true)).toEqual([]);
+    }
+  });
+
+  /// Уся видима скеля перед залою — низький зріз. Дотик до нього не має ставити ціль на невидиму гору над ним.
+  it("дотик до самого зрізу не дає точки на верху гори", () => {
+    const at: Vec3Mm = [0, 0, 2000];
+    const { rock, camera } = cutFrom(at, 0, 16);
+    const from = camera.toArray().map((value) => value * 1000) as Vec3Mm;
+    const faces = Array.from({ length: 60 }, (_, index): Vec3Mm => [(index % 12) * 2000 - 11_000, 0, 12_500 + Math.floor(index / 12) * 1000]).flatMap(([x, , z]): Vec3Mm[] => {
+      const height = ground.findHeight(x / 1000, z / 1000)!;
+      const top = rock.findTop(x / 1000, z / 1000, height, ground);
+      return height > top + 1 ? [[x, top * 1000, z]] : [];
+    });
+    expect(faces.length).toBeGreaterThan(20);
+    const onMountain = faces.flatMap((face) => {
+      const to = face.map((value, axis) => from[axis] + (value - from[axis]) * 5) as Vec3Mm;
+      const hit = space.findRayHit(rock.skip(from, to, ground), to);
+      return hit && hit.point[1] > 1000 ? [{ face, point: hit.point }] : [];
+    });
+    expect(onMountain).toEqual([]);
+  });
+
+  it("правила гри зрізу не бачать: скеля далі закриває погляд і шлях", () => {
+    const [inside, outside]: Vec3Mm[] = [[0, 1500, 2000], [-8000, 1500, 20_000]];
+    const read = () => ({ isClear: space.isRayClear(inside, outside), floor: space.listSurfaces(-8000, 14_000), height: ground.findHeight(-8, 14), nodes: JSON.stringify(nodes) });
+    const before = read();
+    const { rock } = cutFrom([0, 0, 2000], 0, 16);
+    expect(rock.findTop(-8, 14, ground.findHeight(-8, 14)!, ground)).toBeLessThan(1);
+    expect(before.isClear).toBe(false);
+    expect(read()).toEqual(before);
+  });
+
+  /// Власний матеріал тіні на землі зробив би тінь залежною від камери: three мусить узяти свій, без зрізу.
+  it("тінь від породи рахується з повної скелі", () => {
+    const shared = createSharedUniforms();
+    const terrain = createWorldMaterial(shared, "terrain");
+    new RockCut().trim(terrain);
+    const world = new WorldMesh({ solid: createWorldMaterial(shared, "solid"), terrain, shadows: createShadowMaterials(shared) });
+    world.show(nodes.filter(({ kind }) => kind === "terrain"), EMPTY_RUNTIME);
+    const land: Mesh[] = [];
+    world.root.traverse((item) => { if (item instanceof Mesh && item.material === terrain && item.castShadow) land.push(item); });
+    expect(land.length).toBeGreaterThan(0);
+    expect(land.filter((mesh) => mesh.customDepthMaterial || mesh.customDistanceMaterial)).toEqual([]);
+    world.dispose();
+  });
+});

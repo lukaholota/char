@@ -3,10 +3,11 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
+import { isBareCast } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { createSseParser, type SseMessage } from "./sse-parser";
-import { addGameEvents, markMemberRolling, resetLiveSession, setConnectionStatus, setHasOlder, setSessionView, showMapPing, useGameSessionLiveStore, type GameConnectionStatus, type MapPing } from "./game-session-live-store";
+import { addGameEvents, markMemberRolling, replaceGameEvent, resetLiveSession, setConnectionStatus, setHasOlder, setSessionView, markWorldChanged, showMapPing, useGameSessionLiveStore, type GameConnectionStatus, type MapPing } from "./game-session-live-store";
 import { flushGameRollOutbox } from "./game-roll-publisher";
 import { isJournalPoppedOut, useJournalPopoutStore } from "./journal-popout";
 import { playRollChime, unlockRollChimeOnFirstTap } from "./play-roll-chime";
@@ -83,6 +84,8 @@ function startConnection(sessionId: number) {
       if (hasLoadedJournal && event.seq > (cursor ?? 0)) chimeForOthersRoll(event);
       addGameEvents(sessionId, [event]);
       cursor = Math.max(cursor ?? 0, event.seq);
+    } else if (message.event === "changed") {
+      replaceGameEvent(sessionId, data as GameRollEventView);
     } else if (message.event === "rolling") {
       markMemberRolling(sessionId, (data as { userId: number }).userId);
     } else if (message.event === "sound") {
@@ -96,12 +99,15 @@ function startConnection(sessionId: number) {
       showLiveRuler(sessionId, userId, parseMapRuler(ruler));
     } else if (message.event === "ping") {
       showMapPing(sessionId, data as MapPing);
+    } else if (message.event === "world") {
+      markWorldChanged(sessionId);
     } else if (message.event === "session") {
       followSessionView(data as GameSessionView);
     } else if (message.event === "ready") {
       const ready = data as { hasOlder: boolean | null };
       if (ready.hasOlder !== null) setHasOlder(sessionId, ready.hasOlder);
       cursor ??= 0;
+      markWorldChanged(sessionId);
       hasLoadedJournal = true;
       attempt = 0;
       setStatus("live");
@@ -205,7 +211,7 @@ function startConnection(sessionId: number) {
 
 function chimeForOthersRoll(event: GameRollEventView) {
   const myUserId = useGameSessionLiveStore.getState().view?.myUserId;
-  if (event.authorUserId !== myUserId && useGameSessionStore.getState().isSoundOn) playRollChime();
+  if (event.authorUserId !== myUserId && !isBareCast(event) && useGameSessionStore.getState().isSoundOn) playRollChime();
 }
 
 function followSessionView(view: GameSessionView) {

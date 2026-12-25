@@ -34,6 +34,17 @@ describe("кубики в діях істоти", () => {
     expect(useDiceUIStore.getState().rollContext).toMatchObject({ subtitle: "Промінь Вельзевула", targetSave: { abilityName: "Статури", dc: 17 } });
   });
 
+  it("чип дальньої атаки несе дальність у кидок, чип рятунку без атаки — ні", () => {
+    const pressFirst = (content: string) => {
+      const { container } = render(<FormattedDescription content={content} rollsForCreature="Гоблін" />);
+      fireEvent.click(container.querySelector("button")!);
+      return useDiceUIStore.getState().rollContext;
+    };
+    expect(pressFirst("<p><b>Короткий лук.</b> Кидок дальньої атаки: +4, дистанція 80/320 фт. Влучання: 5 (1к6 + 2) колючих ушкоджень.</p>")?.range).toEqual({ reachFeet: null, normalFeet: 80, longFeet: 320 });
+    cleanup();
+    expect(pressFirst("<p><b>Подих.</b> Ціль повинна пройти рятівний кидок Статури СК 17, інакше отримує 27 (6к8) некротичних ушкоджень.</p>")).not.toHaveProperty("range");
+  });
+
   it("без назви істоти текст лишається простим", () => {
     const { container } = render(<FormattedDescription content={DRAGON_BITE} />);
     expect(container.querySelectorAll("button")).toHaveLength(0);

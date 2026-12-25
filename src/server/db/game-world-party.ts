@@ -1,0 +1,20 @@
+import { prisma } from "@/lib/prisma";
+import { findHeroSceneId } from "@/rules/game-scenes";
+import type { Scene, Transaction } from "@/server/db/game-world-scene";
+import { signalGameWorld } from "@/server/db/game-worlds";
+
+/// Герой живе на тій сцені, яку бачить його гравець (Р85).
+export async function findPlayerScenes(sessionId: number): Promise<ReadonlyMap<number, number | null>> {
+  const session = await prisma.gameSession.findUniqueOrThrow({ where: { id: sessionId }, select: { activeSceneId: true, members: { where: { heroSlot: 0 }, select: { userId: true, role: true, openSceneId: true } } } });
+  return new Map(session.members.flatMap((owner) => (owner.role === "GM" ? [] : [[owner.userId, findHeroSceneId(owner, session.activeSceneId)] as const])));
+}
+
+/// «Поставити» переводить героя разом із гравцем, а зі сцени, яку той бачив, герой зникає (Р85).
+/// shortcut: коли перейшли всі, активною лишається стара сцена, доки майстер не натисне «Показати гравцям»; міняти її тут — взаємне блокування з чужим рухом.
+export async function bringPlayerAlong(tx: Transaction, { sessionId, sceneId }: Scene, hero: { memberId: number; userId: number; isHidden: boolean }, leftSceneId: number | null): Promise<void> {
+  await tx.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, heroSlot: 0, userId: hero.userId, role: { not: "GM" } }, data: { openSceneId: sceneId } });
+  if (leftSceneId === null) return;
+  await tx.gameWorldActor.deleteMany({ where: { memberId: hero.memberId, world: { sceneId: leftSceneId } } });
+  await tx.gameSceneHeroToken.deleteMany({ where: { memberId: hero.memberId, sceneId: leftSceneId } });
+  await signalGameWorld(sessionId, leftSceneId, hero.isHidden, [hero.userId], tx);
+}

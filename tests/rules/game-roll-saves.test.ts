@@ -49,17 +49,17 @@ describe("buildGameRollSavesView", () => {
 
   it("гравець бачить лише імʼя, успіх і шкоду", () => {
     const view = buildGameRollSavesView(stored, { isGm: false });
-    expect(view?.rows.map(({ name, isSaved, damage, gm }) => ({ name, isSaved, damage, gm }))).toEqual([
-      { name: "Гоблін 1", isSaved: false, damage: 20, gm: null },
-      { name: "Гоблін 2", isSaved: true, damage: 10, gm: null },
-      { name: "Мефіт", isSaved: false, damage: 0, gm: null },
+    expect(view?.rows.map(({ creatureId, name, isSaved, damage, isUndone, gm }) => ({ creatureId, name, isSaved, damage, isUndone, gm }))).toEqual([
+      { creatureId: 3, name: "Гоблін 1", isSaved: false, damage: 20, isUndone: false, gm: null },
+      { creatureId: 4, name: "Гоблін 2", isSaved: true, damage: 10, isUndone: true, gm: null },
+      { creatureId: 5, name: "Мефіт", isSaved: false, damage: 0, isUndone: false, gm: null },
     ]);
   });
 
   it("майстер бачить кидок, хіти й може скасувати лише зняті, ще не скасовані хіти", () => {
     const rows = buildGameRollSavesView(stored, { isGm: true })!.rows.map((row) => row.gm!);
-    expect(rows[0]).toMatchObject({ d20: [12], bonus: 2, total: 14, hitPointsBefore: 7, hitPointsAfter: 0, canUndo: true, isUndone: false });
-    expect(rows[1]).toMatchObject({ canUndo: false, isUndone: true });
+    expect(rows[0]).toMatchObject({ d20: [12], bonus: 2, total: 14, hitPointsBefore: 7, hitPointsAfter: 0, canUndo: true });
+    expect(rows[1]).toMatchObject({ canUndo: false });
     expect(rows[2]).toMatchObject({ hitPointsBefore: null, hitPointsAfter: null, canUndo: false });
   });
 
@@ -67,7 +67,7 @@ describe("buildGameRollSavesView", () => {
     const row = { persId: 5, name: "Варлок", d20: [7], mode: "NORMAL" as const, bonus: 2, total: 9, isSaved: false, isAutoFail: false, defense: null, damage: 0, condition: "frightened" as const, hpBefore: null, hpChange: null, isConditionAdded: true, isUndone: true };
     const gaze: StoredSaves = { ability: "WIS", dc: 12, damageType: null, isHalfOnSave: false, condition: "frightened", rows: [row] };
     expect(buildGameRollSavesView(gaze, { isGm: false })?.rows[0].condition).toBeNull();
-    expect(buildGameRollSavesView(gaze, { isGm: true })?.rows[0]).toMatchObject({ condition: "frightened", gm: { isUndone: true } });
+    expect(buildGameRollSavesView(gaze, { isGm: true })?.rows[0]).toMatchObject({ condition: "frightened", isUndone: true });
   });
 
   it("стан від провалу бачать усі, а скасувати його можна, лише якщо провал його справді додав", () => {

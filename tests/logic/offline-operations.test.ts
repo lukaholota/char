@@ -310,7 +310,11 @@ describe("Офлайн-аудит 2026-09-18 — ресурси рис, заря
     expect(isOfflineOperation(operation({ kind: "feature-state", featureId: 1, isActive: "yes" as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "concentration", spellId: 5 }))).toBe(true);
     expect(isOfflineOperation(operation({ kind: "concentration", spellId: null }))).toBe(true);
+    expect(isOfflineOperation(operation({ kind: "concentration", spellId: 5, isNewCast: true }))).toBe(true);
+    expect(isOfflineOperation(operation({ kind: "concentration", spellId: 5, isNewCast: "yes" as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "concentration", spellId: "5" as never }))).toBe(false);
+    expect(isOfflineOperation(operation({ kind: "concentration", spellId: 5, choice: "NECROTIC" }))).toBe(true);
+    expect(isOfflineOperation(operation({ kind: "concentration", spellId: 5, choice: 7 as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "spell-buff", effectKey: "HASTE", isActive: true, spellId: null, endsWithConcentration: false }))).toBe(true);
     expect(isOfflineOperation(operation({ kind: "spell-buff", effectKey: "HASTE", isActive: true, spellId: null, endsWithConcentration: "no" as never }))).toBe(false);
     expect(isOfflineOperation(operation({ kind: "exhaustion", level: 2 }))).toBe(true);

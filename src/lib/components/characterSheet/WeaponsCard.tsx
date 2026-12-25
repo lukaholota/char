@@ -36,6 +36,7 @@ import { listWeaponExtraBonusParts, listWeaponExtraDice, listWeaponMagicItems } 
 import type { AbilityKey } from "@/rules/types";
 import { describeHitDamage } from "@/lib/logic/magic-item-effect-text";
 import { parseExtraDamage } from "@/rules/weapon-profile";
+import { findWeaponRollRange } from "@/rules/roll-range";
 import { findPersWeaponAmmoKind } from "@/rules/ammunition";
 import { usePersAmmo } from "./usePersAmmo";
 import { AmmoAutoSpendToggle, WeaponAmmoCounter } from "./WeaponAmmoCounter";
@@ -107,6 +108,7 @@ export function WeaponsCard({ pers, isReadOnly, isPending, onCustomize }: Props)
         damageDice: String(calculateWeaponDamageDice(pers, pw) || "1d4"),
         attackState,
         damageExtraDice: [...describeRollState(pers, { kind: "attack" }, "WEAPON_DAMAGE").extraDice, ...riteDie, ...listWeaponExtraDice(pers, pw)],
+        range: findWeaponRollRange(pw.weapon, findWeaponRange(pers, pw)),
       }),
       ...(ammoKind ? { onAttackRolled: () => ammo.spendOnAttack(ammoKind) } : {}),
     });

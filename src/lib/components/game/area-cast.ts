@@ -12,6 +12,7 @@ import { findGameRollKind } from "@/rules/game-roll-target";
 import type { RollTargets } from "@/rules/map-target-picks";
 import { showRoomTab } from "@/components/games/room-tabs";
 import { useGameSessionLiveStore } from "./game-session-live-store";
+import { findZoneForm } from "./zone-orders";
 
 export type CastArea = { name: string; shape: AreaShape; sizeFeet: number };
 export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean };
@@ -92,7 +93,15 @@ function hasSaveEffect(roll: DiceRollContext): boolean {
 async function findCastArea(sessionId: number, roll: DiceRollContext): Promise<CastArea | null> {
   if (roll.targetArea) return { name: roll.targetArea.label, shape: roll.targetArea.shape, sizeFeet: roll.targetArea.sizeFeet };
   const engName = roll.targetSave?.spell?.engName;
-  return (engName && (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName)) || null;
+  if (!engName) return null;
+  const listed = (await loadAreaSpells(sessionId))?.spells.find((spell) => spell.engName === engName);
+  return listed ?? (roll.worldCue ? findWorldArea(engName, roll.title) : null);
+}
+
+/// Стіни на пласкій мапі не мають форми, тож їх знає лише відкритий 3D-світ.
+function findWorldArea(engName: string, name: string): CastArea | null {
+  const form = findZoneForm(engName);
+  return form && { name, shape: form.shape, sizeFeet: form.sizeFeet };
 }
 
 /// Перша мапа, що побачила каст, ставить зону; друга (на весь екран) його вже не підхопить.

@@ -1,0 +1,139 @@
+import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
+import { findBeat, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
+import type { GameRollEventView } from "@/server/db/game-roll-events";
+import type { WorldContext, WorldExtension } from "../session/world-extension";
+import { findAttacker } from "./find-attacker";
+import { FloatText } from "./float-text";
+import { StageShow, type Aimed } from "./stage-show";
+
+type Waiting = { beat: Beat; event: GameRollEventView; arrivedAt: number };
+
+/// Після обриву звʼязку чи згорнутої вкладки події приходять гуртом: їх видно в журналі, а не в показі.
+const QUEUE_LIMIT = 6;
+const STALE_MS = 12_000;
+const FOLLOW_UP_MS = 90_000;
+const WALK_WAIT_MS = 3000;
+const PAUSE_SECONDS = 0.45;
+/// Слід і хвіст звуку живуть до семи секунд після числа; скасувати вже згаслий показ безпечно.
+const PAST_LIMIT = 20;
+
+export const openStaging = (context: WorldContext): WorldExtension => new Staging(context);
+
+/// Черга боєвих подій журналу. Хітів вона не рахує — лише обирає мить, коли світ покаже вже відомий стан.
+class Staging implements WorldExtension {
+  private readonly floats: FloatText;
+  private readonly offEvents: () => void;
+  private lastSeq: number;
+  private queue: Waiting[] = [];
+  private show: StageShow | null = null;
+  private past: StageShow[] = [];
+  private pause = 0;
+  private previous: { beat: Beat; at: number } | null = null;
+
+  constructor(private readonly context: WorldContext) {
+    this.floats = new FloatText(context);
+    markOpenWorldScene(context.world.sceneId);
+    const { events, liveFromSeq } = useGameSessionLiveStore.getState();
+    this.lastSeq = Math.max(events.at(-1)?.seq ?? 0, liveFromSeq ?? 0);
+    this.offEvents = useGameSessionLiveStore.subscribe((state, before) => {
+      if (state.events !== before.events) this.take(state.events, state.liveFromSeq !== null);
+    });
+  }
+
+  update(seconds: number): boolean {
+    const isTextShown = this.floats.update(seconds);
+    if (this.show && !this.show.update(seconds)) {
+      this.past = [this.show, ...this.past].slice(0, PAST_LIMIT);
+      this.show = null;
+      this.pause = PAUSE_SECONDS;
+    } else if (!this.show && this.pause > 0) this.pause -= seconds;
+    if (!this.show && this.pause <= 0) this.startNext();
+    return isTextShown || this.show !== null || this.queue.length > 0;
+  }
+
+  dispose() {
+    markOpenWorldScene(null);
+    this.offEvents();
+    this.show?.letGo();
+    this.dropQueue();
+    this.floats.clear();
+  }
+
+  /// Старіші сторінки журналу додаються в той самий список, тож нове — лише те, чий номер більший.
+  /// До готовності потоку надходить історія: її лише пропускаємо.
+  private take(events: readonly GameRollEventView[], isLive: boolean) {
+    const fresh = events.filter((event) => event.seq > this.lastSeq);
+    if (!fresh.length) return;
+    this.lastSeq = fresh.at(-1)!.seq;
+    if (!isLive) return;
+    fresh.forEach((event) => event.cancelsSeq && this.drop(event.cancelsSeq));
+    for (const event of fresh) {
+      const beat = findBeat(event);
+      if (!beat || (beat.cue && beat.cue.sceneId !== this.context.world.sceneId)) continue;
+      this.queue.push({ beat, event, arrivedAt: performance.now() });
+      this.aim(beat.targets).forEach(({ actor }) => this.context.crew.hold(actor.key));
+    }
+    if (this.queue.length > QUEUE_LIMIT) this.dropQueue();
+    this.context.wake();
+  }
+
+  private drop(seq: number) {
+    this.queue = this.queue.filter((waiting) => {
+      if (waiting.beat.seq === seq) this.letGo(waiting);
+      return waiting.beat.seq !== seq;
+    });
+    this.past.find(({ plan }) => plan.beat.seq === seq)?.cancel();
+    this.past = this.past.filter(({ plan }) => plan.beat.seq !== seq);
+    if (this.show?.plan.beat.seq !== seq) return;
+    this.show.cancel();
+    this.show = null;
+  }
+
+  private dropQueue() {
+    this.queue.forEach((waiting) => this.letGo(waiting));
+    this.queue = [];
+  }
+
+  private startNext() {
+    const [next] = this.queue;
+    if (!next || this.isStillWalking(next)) return;
+    this.queue.shift();
+    const aimed = this.aim(next.beat.targets);
+    const attacker = this.findAttacker(next.event);
+    const isCast = next.beat.kind === "cast";
+    if (performance.now() - next.arrivedAt > STALE_MS || (isCast ? !attacker : !aimed.length && !next.beat.cue?.volume)) return this.letGo(next);
+    const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
+    this.show = new StageShow(this.context, this.floats, {
+      beat: next.beat, aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, next.beat),
+      ruleset: next.beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014",
+    });
+    /// «Щит» між ударом і його шкодою не робить шкоду другим замахом.
+    if (!isCast) this.previous = { beat: next.beat, at: performance.now() };
+  }
+
+  /// Герой спершу доходить, потім бʼє.
+  private isStillWalking({ event, arrivedAt }: Waiting): boolean {
+    return !!this.findAttacker(event)?.actor.walk && performance.now() - arrivedAt < WALK_WAIT_MS;
+  }
+
+  private findAttacker(event: GameRollEventView) {
+    const { crew, readView } = this.context;
+    const attacker = findAttacker(event, readView(), (key) => crew.find(key) !== null);
+    const actor = crew.find(attacker?.key ?? null);
+    return attacker && actor ? { actor, ruleset: attacker.ruleset } : null;
+  }
+
+  private aim(targets: readonly BeatTarget[]): Aimed[] {
+    const actors = this.context.crew.list();
+    return targets.flatMap((target) => {
+      const { key } = target;
+      const actor = actors.find(({ person }) => ("persId" in key ? person.persId === key.persId : person.creatureId === key.creatureId));
+      return actor ? [{ target, actor }] : [];
+    });
+  }
+
+  private letGo({ beat }: Waiting) {
+    this.aim(beat.targets).forEach(({ actor }) => this.context.crew.release(actor.key));
+  }
+}

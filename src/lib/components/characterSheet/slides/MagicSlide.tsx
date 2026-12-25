@@ -25,13 +25,13 @@ import SpellcastingSourceCards from "@/lib/components/characterSheet/shared/Spel
 import type { SpellSource } from "@/rules/spell-sources";
 import { openHomebrewSpell, openSpellLink } from "@/lib/spell-link";
 import { buildPersSpellLink, getPersSpellId, listCatalogSpellLinks } from "./sheet-spell-links";
-import { buildSheetSpellRoll, type CastSlot } from "./sheet-spell-rolls";
-import { SpellRollButton } from "./SpellRollButton";
+import { buildSheetSpellCast, buildSheetSpellRoll, listCastChoices, type CastSlot } from "./sheet-spell-rolls";
+import { SpellCastControls } from "./SpellCastControls";
 import { SpellPointsCounter, useSpellPoints } from "./SpellPointsCounter";
 import { describeTargetSave } from "@/lib/components/dice/roll-contexts";
-import { openRoomRoll } from "@/lib/components/game/open-room-roll";
+import { useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { startBlessTargeting } from "@/lib/components/game/map-targeting";
-import { startSummonCast } from "@/lib/components/game/summon-cast";
+import { openCantripCast, openSpellCast } from "@/lib/components/game/open-spell-cast";
 import { isBlessSpell } from "@/lib/components/game/room-blessing";
 import { preloadSpellCardsWhenIdle } from "@/lib/spell-cards";
 import { buildHomebrewSheetSpellRows, isHomebrewCatalogId } from "@/lib/logic/homebrew-view";
@@ -42,10 +42,11 @@ import { getSpellcastingCountsLines } from "@/lib/logic/spellcasting-progression
 import SpellcastingCountsBlock from "@/lib/components/characterSheet/shared/SpellcastingCountsBlock";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SpellListGroup from "@/lib/components/characterSheet/shared/SpellListGroup";
-import CastSpellMenu, { describeSlot } from "@/lib/components/characterSheet/shared/CastSpellMenu";
+import { describeSlot } from "@/lib/components/characterSheet/shared/CastSpellMenu";
 import { listCastingSlotOptions, type CastingSlotOption } from "@/rules/spell-casting-slots";
 import { collectFreeSpellCasts } from "@/lib/logic/free-feat-spell-casts";
 import { findFreeSpellCastsForSpell } from "@/rules/free-feat-spell-casts";
+import type { SpellChoice } from "@/rules/world3d/spells/spell-choices";
 import { isAlwaysPreparedSpell } from "@/rules/always-prepared-spells";
 import { spendFeatureUse } from "@/lib/actions/feature-uses";
 import { classTranslations, raceTranslations, subclassTranslations, subraceTranslations, variantTranslations } from "@/lib/refs/translation";
@@ -189,6 +190,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
   const [confirmDeleteInBadgeEditor, setConfirmDeleteInBadgeEditor] = useState(false);
 
   const [localPers, setLocalPers] = useState<PersWithRelations>(pers);
+  const isWorldOpen = useIsWorldOpen();
   const [lastCastSlotBySpellId, setLastCastSlotBySpellId] = useState<Record<number, CastSlot>>({});
   const [modifyConfig, setModifyConfig] = useState<ModifyConfig | null>(null);
 
@@ -582,21 +584,25 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     });
   };
 
-  const castSpell = (ps: any, option: CastingSlotOption) => {
+  const castSpell = (ps: any, option: CastingSlotOption, choice?: SpellChoice) => {
     if (option.kind === "FREE_USE") spendFreeCastUse(option.featureId, option.remaining);
     else if (option.kind === "PACT_SLOT") spendPactSlotOnce();
     else if (option.kind === "SPELL_POINTS") spellPoints.change(option.cost);
     else spendSpellSlotOfLevel(option.slotLevel);
-    const slot = { slotLevel: option.kind === "FREE_USE" ? Number(ps?.spell?.level ?? 0) : option.slotLevel, slotLabel: describeSlot(option) };
+    const slot = { slotLevel: option.kind === "FREE_USE" ? Number(ps?.spell?.level ?? 0) : option.slotLevel, slotLabel: describeSlot(option), ...(option.kind === "SPELL_SLOT" || option.kind === "PACT_SLOT" ? { isSlotSpent: true as const } : {}), ...(choice ? { choice: choice.key } : {}) };
     const roll = buildSpellRoll(ps, slot);
-    const castText = [slot.slotLabel.toLocaleLowerCase("uk"), roll?.targetSave ? describeTargetSave(roll.targetSave) : null].filter(Boolean).join(" · ");
+    const castText = [slot.slotLabel.toLocaleLowerCase("uk"), choice?.name.toLocaleLowerCase("uk"), roll?.targetSave ? describeTargetSave(roll.targetSave) : null].filter(Boolean).join(" · ");
     const isBlessedOnMap = isBlessSpell(ps?.spell) && startBlessTargeting(String(ps.spell.name ?? "Благословення"), slot.slotLevel);
-    if (sheetStates && ps?.spell) sheetStates.onSpellCast(ps.spell, castText, { isTargetedOnMap: isBlessedOnMap });
+    if (sheetStates && ps?.spell) sheetStates.onSpellCast(ps.spell, castText, { isTargetedOnMap: isBlessedOnMap, ...(choice ? { choice: choice.key } : {}) });
     else toast.info(`«${ps?.spell?.name ?? "Заклинання"}»: ${castText}`);
     const spellId = getPersSpellId(ps);
     if (spellId !== null) setLastCastSlotBySpellId((prev) => ({ ...prev, [spellId]: slot }));
-    if (roll) openRoomRoll(roll);
-    else startSummonCast(ps?.spell?.engName);
+    openSpellCast({ ...buildSheetSpellCast(localPers, ps), ...slot }, roll);
+  };
+
+  const castCantrip = (ps: any, choice?: SpellChoice) => {
+    const chosen = choice ? { choice: choice.key } : {};
+    openCantripCast({ ...buildSheetSpellCast(localPers, ps), ...chosen }, buildSpellRoll(ps, { slotLevel: 0, slotLabel: "", ...chosen }));
   };
 
   const buildSpellRoll = (ps: any, slot: CastSlot | null) =>
@@ -626,10 +632,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     return (
       <div className="flex items-center gap-1">
         {isReadOnly ? null : (
-          <CastSpellMenu spellName={String(ps?.spell?.name ?? "")} options={castOptions} disabled={isPending} onCast={(option) => castSpell(ps, option)} />
-        )}
-        {isReadOnly || !spellRoll ? null : (
-          <SpellRollButton spellName={String(ps?.spell?.name ?? "")} lastCastSlot={lastCastSlot} onRoll={() => openRoomRoll(spellRoll)} />
+          <SpellCastControls spellName={String(ps?.spell?.name ?? "")} spellLevel={levelValue} options={castOptions} choices={listCastChoices(localPers, ps, isWorldOpen)} disabled={isPending} spellRoll={spellRoll} lastCastSlot={lastCastSlot} isWorldOpen={isWorldOpen} onCast={(option, choice) => castSpell(ps, option, choice)} onCastCantrip={(choice) => castCantrip(ps, choice)} />
         )}
         <Button
           type="button"

@@ -1,21 +1,58 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { toEntitySlug } from "@/lib/slug-utils";
+import { GAME_SESSION_SIGNAL_CHANNEL } from "@/server/db/game-sessions";
+import { countToldZones, removeZones } from "@/server/db/game-world-zone-end";
 import { CONCENTRATION_EFFECT_KEY } from "@/rules/concentration";
 import { clampExhaustionLevel } from "@/rules/exhaustion";
 import { buildItemStateKey, findSwitchableItemState } from "@/rules/magic-item-states";
 import { SPELL_BUFF_KEYS, doesSpellBuffSurviveShortRest, isSpellBuffKey } from "@/rules/spell-buffs";
+import { isSpellChoice } from "@/rules/world3d/spells/spell-choices";
 
 export type PersEffectResult = { success: true } | { success: false; error: string };
 
 /// Спільні кроки для дій листа й відтворення офлайн-черги; права перевіряє той, хто кличе.
 /// Кожен крок ідемпотентний: повтор тієї самої операції з черги дає той самий стан.
 
-export async function changeConcentration(persId: number, spellId: number | null): Promise<PersEffectResult> {
-  await prisma.$transaction(async (tx) => {
-    await tx.persEffect.deleteMany({ where: { persId, OR: [{ effectKey: CONCENTRATION_EFFECT_KEY }, { endsWithConcentration: true }] } });
-    if (spellId !== null) await tx.persEffect.create({ data: { persId, effectKey: CONCENTRATION_EFFECT_KEY, spellId } });
-  });
+/// isNewCast — закляття накладено знову, тож давня зона зникає; без нього лист лише повторює ту саму концентрацію.
+/// Нову зону світ ставить уже після цього запису (див. zone-watch.ts).
+export async function changeConcentration(persId: number, spellId: number | null, { isNewCast = false, choice }: { isNewCast?: boolean; choice?: string } = {}): Promise<PersEffectResult> {
+  if (choice !== undefined && !(await isChoiceOfSpell(spellId, choice))) return { success: false, error: "Заклинання не має такого варіанта" };
+  await prisma.$transaction((tx) => replaceConcentration(tx, persId, spellId, isNewCast ? null : spellId, choice));
   return { success: true };
 }
+
+async function isChoiceOfSpell(spellId: number | null, choice: string): Promise<boolean> {
+  const spell = spellId === null ? null : await prisma.spell.findUnique({ where: { spellId }, select: { engName: true, ruleset: true } });
+  return spell !== null && isSpellChoice(spell.ruleset, toEntitySlug(spell.engName), choice);
+}
+
+export async function replaceConcentration(tx: Prisma.TransactionClient, persId: number, spellId: number | null, keptSpellId: number | null = null, spellChoice: string | null = null): Promise<void> {
+  await endEffects(tx, persId, Prisma.sql`effect_key = ${CONCENTRATION_EFFECT_KEY} OR ends_with_concentration`, { keptSpellId, told: countToldWorldRooms(persId, spellId, spellChoice) });
+  if (spellId === null) return;
+  await tx.persEffect.upsert({
+    where: { persId_effectKey: { persId, effectKey: CONCENTRATION_EFFECT_KEY } },
+    create: { persId, effectKey: CONCENTRATION_EFFECT_KEY, spellId, spellChoice },
+    update: { spellId, spellChoice },
+  });
+}
+
+/// Ауру концентрації й відкритий лист показує лише кімната з 3D-світом; те саме закляття з тим самим варіантом нікого не будить.
+const countToldWorldRooms = (persId: number, spellId: number | null, spellChoice: string | null) => Prisma.sql`
+  SELECT count(pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, jsonb_build_object('s', room.game_session_id, 'k', 'members')::text))::int
+  FROM game_session_member m JOIN game_session room ON room.game_session_id = m.game_session_id AND room.archived_at IS NULL
+  WHERE m.pers_id = ${persId}
+    AND EXISTS (SELECT 1 FROM game_scene s JOIN game_world w ON w.game_scene_id = s.game_scene_id WHERE s.game_session_id = room.game_session_id)
+    AND (SELECT spell_id || ':' || coalesce(spell_choice, '') FROM pers_effect WHERE pers_id = ${persId} AND effect_key = ${CONCENTRATION_EFFECT_KEY})
+      IS DISTINCT FROM ${spellId}::int || ':' || coalesce(${spellChoice}::text, '')`;
+
+type EffectsEnd = { keptSpellId: number | null; told: Prisma.Sql };
+
+/// Разом із концентрацією зникають і зони цього героя у 3D-світі, крім зон закляття, яке він тримає далі.
+const endEffects = (client: Pick<Prisma.TransactionClient, "$executeRaw">, persId: number, ended: Prisma.Sql, { keptSpellId, told }: EffectsEnd = { keptSpellId: null, told: Prisma.sql`SELECT 0` }) => client.$executeRaw`
+  WITH ended AS (DELETE FROM pers_effect WHERE pers_id = ${persId} AND (${ended})),
+    gone AS (${removeZones(Prisma.sql`z.is_concentration AND z.spell_id IS DISTINCT FROM ${keptSpellId}::int AND z.owner_member_id = caster.game_session_member_id AND caster.pers_id = ${persId}`, Prisma.sql`, game_session_member caster`)})
+  SELECT (${countToldZones(GAME_SESSION_SIGNAL_CHANNEL)}) + (${told})`;
 
 export async function changeSpellBuff(
   persId: number,
@@ -68,10 +105,10 @@ export async function changeExhaustion(persId: number, level: number): Promise<P
 export async function endPersEffectsAfterRest(persId: number, rest: "SHORT" | "LONG"): Promise<void> {
   if (rest === "SHORT") {
     const surviving = SPELL_BUFF_KEYS.filter(doesSpellBuffSurviveShortRest);
-    await prisma.persEffect.deleteMany({ where: { persId, effectKey: { notIn: surviving } } });
+    await endEffects(prisma, persId, Prisma.sql`effect_key <> ALL(${surviving})`);
     return;
   }
 
-  await prisma.persEffect.deleteMany({ where: { persId } });
+  await endEffects(prisma, persId, Prisma.sql`TRUE`);
   await prisma.pers.updateMany({ where: { persId, exhaustionLevel: { gt: 0 } }, data: { exhaustionLevel: { decrement: 1 } } });
 }

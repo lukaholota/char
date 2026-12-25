@@ -129,7 +129,7 @@ type SegmentedProps<Value extends string> = { label: string; value: Value; optio
 
 export function Segmented<Value extends string>({ label, value, options, onChange, isTwoRows }: SegmentedProps<Value>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("rounded-xl border border-white/10 p-0.5", isTwoRows ? "grid grid-cols-2" : "flex")}>
+    <div role="radiogroup" aria-label={label} className={cn("rounded-xl border border-white/10", isTwoRows ? "grid grid-cols-2" : "flex")}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -137,7 +137,7 @@ export function Segmented<Value extends string>({ label, value, options, onChang
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={cn("h-10 min-w-0 flex-auto truncate rounded-lg px-1.5 text-sm", value === option.value ? "bg-white/10 text-slate-100" : "text-slate-400 hover:text-slate-200")}
+          className={cn("h-11 min-w-0 flex-auto truncate rounded-[10px] border-2 border-transparent bg-clip-padding px-1 text-sm", value === option.value ? "bg-white/10 text-slate-100" : "text-slate-400 hover:text-slate-200")}
         >
           {option.label}
         </button>

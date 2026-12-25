@@ -25,6 +25,20 @@ describe("кидок заклинання з листа", () => {
     expect(roll?.actions).toMatchObject([{ count: 9, sides: 6, bonus: 0 }]);
   });
 
+  it("витрачений слот доходить до кидка, а безкоштовне застосування й очки чар його не мають", () => {
+    const slot = { slotLevel: 3, slotLabel: "Слот 3-го рівня" };
+    expect(buildSheetSpellRoll({ pers, persSpell: fireball, statRows, slot: { ...slot, isSlotSpent: true } })).toMatchObject({ isSlotSpent: true });
+    expect(buildSheetSpellRoll({ pers, persSpell: fireball, statRows, slot })).not.toHaveProperty("isSlotSpent");
+  });
+
+  it("дальність заклинання доходить до кидка, а без неї чи з незрозумілим текстом кидок той самий", () => {
+    const plain = buildSheetSpellRoll({ pers, persSpell: fireball, statRows, slot: null });
+    const withRange = (range: string) => buildSheetSpellRoll({ pers, persSpell: { ...fireball, spell: { ...fireball.spell, range } }, statRows, slot: null });
+    expect(plain).not.toHaveProperty("range");
+    expect(withRange("150 футів")).toEqual({ ...plain, range: { reachFeet: null, normalFeet: 150, longFeet: null } });
+    expect(withRange("Поле зору")).toEqual(plain);
+  });
+
   it("бейдж класу бере модифікатор цього класу", () => {
     const roll = buildSheetSpellRoll({ pers, persSpell: cureWounds, statRows, slot: null });
     expect(roll?.actions).toMatchObject([{ label: "Лікування", count: 1, sides: 8, bonus: 3 }]);

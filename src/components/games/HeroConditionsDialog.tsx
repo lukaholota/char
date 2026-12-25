@@ -7,6 +7,7 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { setRoomHeroCutoutAction } from "@/lib/actions/game-sessions";
+import { isWorldOpen } from "@/lib/components/game/open-room-roll";
 import { isMediaImageUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
@@ -28,11 +29,11 @@ export function HeroConditionsDialog({ view, hero, onClose }: Props) {
   const sessionId = view.id;
   return (
     <Dialog open={hero !== null} onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined} className="max-w-md overflow-y-auto">
-        <DialogTitle className="pr-10 normal-case leading-8 tracking-normal">{hero?.persName ?? hero?.name}: стани</DialogTitle>
+      <DialogContent aria-describedby={undefined} className="max-w-md grid-cols-[minmax(0,1fr)] overflow-y-auto [&>button.absolute]:h-11 [&>button.absolute]:w-11">
+        <DialogTitle className="pr-12 normal-case leading-8 tracking-normal">{hero?.persName ?? hero?.name}: стани</DialogTitle>
         {hero ? <OpenHeroSheetAction view={view} hero={hero} onClose={onClose} /> : null}
         {hero ? <HeroConditionToggles sessionId={sessionId} sceneId={view.viewedSceneId} hero={hero} /> : null}
-        {hero ? <HeroTokenLook key={hero.heroId} sessionId={sessionId} sceneId={view.viewedSceneId} hero={hero} /> : null}
+        {hero && !isWorldOpen() ? <HeroTokenLook key={hero.heroId} sessionId={sessionId} sceneId={view.viewedSceneId} hero={hero} /> : null}
       </DialogContent>
     </Dialog>
   );

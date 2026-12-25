@@ -55,12 +55,18 @@ export async function endCombat(sessionId: number, userId: number): Promise<Game
     const state = await lockCombatState(tx, sessionId);
     if (state.round === null) return fail("no_combat");
     await tx.gameSession.update({ where: { id: sessionId }, data: { combatRound: null, combatTurn: null, combatCurrentCombatantId: null, combatSceneId: null } });
-    await tx.gameCombatant.deleteMany({ where: { gameSessionId: sessionId } });
+    await removeCombatants(tx, sessionId, state.sceneId, state.round);
     return succeed({ rounds: state.round });
   });
   if (ended.ok) await signalGameSession(sessionId, "session");
   return ended;
 }
+
+/// Після бою зони 3D-сцени живуть далі за годинником: пройдені раунди стають секундами. Час — із застосунку: адаптер читає й пише timestamptz без зони сеансу, тож now() бази розійшовся б із ним.
+const removeCombatants = (tx: Transaction, sessionId: number, sceneId: number | null, round: number) => tx.$executeRaw`
+  WITH gone AS (DELETE FROM game_combatant WHERE game_session_id = ${sessionId})
+  UPDATE game_world_zone z SET started_round = NULL, started_at = ${new Date()}::timestamptz - GREATEST(0, ${round}::int - COALESCE(z.started_round, 1)) * interval '6 seconds'
+  FROM game_world w WHERE w.world_id = z.world_id AND w.game_scene_id = ${sceneId}`;
 
 export async function advanceCombatTurn(sessionId: number, userId: number, step: 1 | -1): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);

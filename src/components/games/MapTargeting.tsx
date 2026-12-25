@@ -16,6 +16,7 @@ import {
   type MapTargeting,
   type RollTargeting,
 } from "@/lib/components/game/map-targeting";
+import { isWorldOpen } from "@/lib/components/game/open-room-roll";
 import { cn } from "@/lib/utils";
 import { countTargetPicks, groupTargetPicks, type RollTargetRef } from "@/rules/map-target-picks";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -23,7 +24,7 @@ import { ToolPanel } from "./MapToolbar";
 import { MapTokenSlot, type PlacedToken } from "./MapTokenSlot";
 
 const findTokenTarget = (token: PlacedToken): RollTargetRef | null => (token.creatureId !== undefined ? { creatureId: token.creatureId } : token.persId !== undefined ? { persId: token.persId } : null);
-const isBlessing = (targeting: MapTargeting): targeting is BlessTargeting => "blessing" in targeting;
+export const isBlessing = (targeting: MapTargeting): targeting is BlessTargeting => "blessing" in targeting;
 const isFriendly = (targeting: MapTargeting) => isBlessing(targeting) || targeting.isHeal;
 
 /// Поверх токенів — прозорі кнопки цілей не менші за палець; лічильник показує, скільки зарядів уже летить у ціль. Менші токени лежать вище, щоб збільшений сусід не закривав їх.
@@ -94,7 +95,7 @@ function RollTargetingPanel({ view, targeting }: { view: GameSessionView; target
 }
 
 /// Enter на клавіатурі — те саме, що «Кинути»; кнопки панелі й поля вводу лишають Enter собі.
-function useRollOnEnter(canRoll: boolean, view: GameSessionView) {
+export function useRollOnEnter(canRoll: boolean, view: GameSessionView) {
   useEffect(() => {
     if (!canRoll) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,15 +110,16 @@ function useRollOnEnter(canRoll: boolean, view: GameSessionView) {
 }
 
 function describeRollPicking(maxPicks: number, isHeal: boolean): string {
-  if (isHeal) return "Торкніться героя на мапі — лікування одразу додасть хіти на його лист.";
-  return maxPicks > 1 ? `Оберіть ${maxPicks} цілі: кожен дотик по токену — ще один заряд, в одну ціль можна кілька.` : "Торкніться токена, у кого летить кидок.";
+  const isWorld = isWorldOpen();
+  if (isHeal) return `Торкніться героя ${isWorld ? "у світі" : "на мапі"} — лікування одразу додасть хіти на його лист.`;
+  return maxPicks > 1 ? `Оберіть ${maxPicks} цілі: кожен дотик по ${isWorld ? "фігурі" : "токену"} — ще один заряд, в одну ціль можна кілька.` : `Торкніться ${isWorld ? "фігури" : "токена"}, у кого летить кидок.`;
 }
 
 function BlessTargetingPanel({ view, targeting }: { view: GameSessionView; targeting: BlessTargeting }) {
   const { blessing, maxPicks, picks } = targeting;
   return (
     <ToolPanel title={blessing.title} onClose={cancelMapTargeting}>
-      <p className="text-sm text-slate-300">Торкніться до {maxPicks} істот на мапі — своїх чи чужих. Кожна отримає +к4 до атак і ряткидків, поки триває концентрація.</p>
+      <p className="text-sm text-slate-300">Торкніться до {maxPicks} істот {isWorldOpen() ? "у світі" : "на мапі"} — своїх чи чужих. Кожна отримає +к4 до атак і ряткидків, поки триває концентрація.</p>
       <PickedTargets view={view} picks={picks} tone="friendly" removeLabel={(name) => `Прибрати «${name}» з цілей`} />
       <p className="text-sm text-slate-400">Обрано {picks.length} з {maxPicks}</p>
       <PanelActions>
@@ -130,7 +132,7 @@ function BlessTargetingPanel({ view, targeting }: { view: GameSessionView; targe
   );
 }
 
-function PickedTargets({ view, picks, tone, removeLabel }: { view: GameSessionView; picks: RollTargetRef[]; tone: "hostile" | "friendly"; removeLabel: (name: string) => string }) {
+export function PickedTargets({ view, picks, tone, removeLabel }: { view: GameSessionView; picks: RollTargetRef[]; tone: "hostile" | "friendly"; removeLabel: (name: string) => string }) {
   const groups = groupTargetPicks(picks);
   if (!groups.length) return null;
   const Icon = tone === "friendly" ? Sparkles : Crosshair;

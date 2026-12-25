@@ -24,7 +24,7 @@ import { openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
-import { buildCreatureSpellRollContext } from "@/lib/components/dice/roll-contexts";
+import { buildCreatureSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 
 const fireball: DiceRollContext = {
   title: "Вогняна куля",
@@ -56,7 +56,7 @@ describe("каст заклинання з областю", () => {
   it("без мапи кімнати кидок відкривається одразу, як раніше", async () => {
     enterRoom();
     openRoomRoll(fireball);
-    expect(useDiceUIStore.getState().rollContext).toBe(fireball);
+    expect(useDiceUIStore.getState().rollContext).toEqual(fireball);
     expect(useAreaCastStore.getState().cast).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe("каст заклинання з областю", () => {
 
 describe("ряткидки цілей у журналі", () => {
   const roll = { d20Mode: null, modeSources: [], groups: [{ sides: 6, values: [6, 6, 6] }], extra: [], bonus: 0, total: 18, check: null };
-  const gmRow = { d20: [12], mode: "NORMAL" as const, bonus: 2, dice: [], total: 14, isAutoFail: false, hitPointsBefore: 20, hitPointsAfter: 16, canUndo: true, isUndone: false };
+  const gmRow = { d20: [12], mode: "NORMAL" as const, bonus: 2, dice: [], total: 14, isAutoFail: false, hitPointsBefore: 20, hitPointsAfter: 16, canUndo: true };
   const event: GameRollEventView = {
     seq: 9, authorUserId: 7, authorName: "Оксана", persName: "Тарн", avatarUrl: null, source: "CHARACTER", visibility: "PUBLIC", label: "Вогняна куля · Шкода", roll, total: 18,
     rolledAt: "2026-11-07T10:00:00.000Z", createdAt: "2026-11-07T10:00:00.000Z", target: null,
@@ -149,6 +149,12 @@ describe("ряткидки цілей у журналі", () => {
     expect(rows.map((row) => row.textContent)).toEqual(["→ Гоблін 1провал−18", "→ Огруспіх−4опір (вогняна)"]);
     expect(screen.queryByText(/к20/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Скасувати/ })).toBeNull();
+  });
+
+  it("гравець бачить «скасовано» саме на поверненому рядку", () => {
+    const [goblin, ogre] = event.saves!.rows;
+    render(<ol><GameRollEntry event={{ ...event, saves: { ...event.saves!, rows: [goblin, { ...ogre, isUndone: true }] } }} isMine isNew={false} /></ol>);
+    expect(screen.getAllByText("скасовано").map((mark) => mark.closest("li")!.textContent)).toEqual(["→ Огруспіх−4скасованоопір (вогняна)"]);
   });
 
   it("майстер бачить кидок і хіти та скасовує шкоду одного рядка", async () => {

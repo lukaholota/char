@@ -34,7 +34,7 @@ vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ 
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError, info: vi.fn() } }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: mocks.captureGameEvent }));
 
-import { CombatTracker, CompactCombatContext, useShareMapPick } from "@/components/games/CombatTracker";
+import { CombatTracker, CompactCombatContext, FoldedQueueContext, useShareMapPick } from "@/components/games/CombatTracker";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { resetOptimisticValues } from "@/components/games/optimistic-values";
 import { DEFAULT_ATMOSPHERE } from "@/rules/game-atmosphere";
@@ -164,6 +164,7 @@ describe("трекер бою", () => {
     fireEvent.click(screen.getByRole("button", { name: "Додати в бій" }));
     await waitFor(() => expect(mocks.addCombatantsAction).toHaveBeenCalledWith(7, { persIds: [40], creatureIds: [] }));
 
+    await waitFor(() => expect(screen.getByRole("button", { name: "Завершити бій" })).toHaveProperty("disabled", false));
     fireEvent.click(screen.getByRole("button", { name: "Завершити бій" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Завершити бій?" })).getByRole("button", { name: "Скасувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Завершити бій?" })).toBeNull());
@@ -250,6 +251,27 @@ describe("трекер бою", () => {
     expect(screen.getByText("Ваш хід")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Черга ходів" })).toBeNull();
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Завершити хід"]);
+  });
+
+  it("у 3D на телефоні черга спершу згорнута, а розгорнута вручну лишається розгорнутою", () => {
+    const build = (isFolded: boolean) => <FoldedQueueContext.Provider value={isFolded}><CombatTracker view={buildView({ combat })} /></FoldedQueueContext.Provider>;
+    const { rerender } = render(build(false));
+    expect(screen.getByRole("list", { name: "Черга ходів" })).toBeTruthy();
+    rerender(build(true));
+    expect(screen.queryByRole("list", { name: "Черга ходів" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Показати чергу" }));
+    expect(screen.getByRole("list", { name: "Черга ходів" })).toBeTruthy();
+  });
+
+  it("над 3D-світом згорнута смуга — раунд, хто ходить і кнопка ходу; у 2D заголовок лишається повним", () => {
+    const build = (isFolded: boolean) => <FoldedQueueContext.Provider value={isFolded}><CombatTracker view={gmView({ combat: { ...combat, currentId: 11 } })} /></FoldedQueueContext.Provider>;
+    const { rerender } = render(build(true));
+    expect(screen.getByRole("heading", { name: "Раунд 2" })).toBeTruthy();
+    expect(screen.getByTitle("Зараз ходить: Арвен").textContent).toBe("Зараз ходить: Арвен");
+    expect(screen.getByRole("button", { name: "Наступний хід" })).toBeTruthy();
+    rerender(build(false));
+    fireEvent.click(screen.getByRole("button", { name: "Згорнути чергу" }));
+    expect(screen.getByRole("heading", { name: "Бій · раунд 2" })).toBeTruthy();
   });
 
   it("чужий хід, хід наступного героя й архівна кімната — без кнопки завершення", () => {

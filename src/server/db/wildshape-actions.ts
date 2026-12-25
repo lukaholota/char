@@ -6,6 +6,7 @@ import { canEditPers } from "@/lib/actions/pers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { signalPersRooms } from "@/server/db/game-sessions";
+import { endZonesOfFallenHero } from "@/server/db/game-world-zone-end";
 import {
   applyDamageInBeastForm,
   applyHealingInBeastForm,
@@ -268,9 +269,9 @@ export async function damageBeastForm(input: {
   );
 
   if (outcome.reverted) {
-    await prisma.pers.update({
-      where: { persId: input.persId },
-      data: { currentHp: outcome.persCurrent },
+    await prisma.$transaction(async (tx) => {
+      await tx.pers.update({ where: { persId: input.persId }, data: { currentHp: outcome.persCurrent } });
+      if (outcome.persCurrent <= 0) await endZonesOfFallenHero(tx, input.persId);
     });
     await leaveBeastForm(input.persId);
   } else {

@@ -12,9 +12,9 @@ export const COMBAT_STATE_SELECT = {
 } satisfies Prisma.PersSelect;
 
 export type HeroCombatState = Prisma.PersGetPayload<{ select: typeof COMBAT_STATE_SELECT }>;
-export type RoomHeroState = { combat: HeroCombatState; beastHitPoints: string | null };
+export type RoomHeroState = { combat: HeroCombatState; beastHitPoints: string | null; concentrationSpellId: number | null };
 
-type HeroRow = HeroCombatState & { wildshapes: Array<{ persWildshapeId: number; currentHp: number | null }> };
+type HeroRow = HeroCombatState & { wildshapes: Array<{ persWildshapeId: number; currentHp: number | null }>; effects: Array<{ spellId: number | null }> };
 
 export function buildRoomHeroState(pers: HeroRow): RoomHeroState {
   const form = pers.wildshapes[0];
@@ -30,5 +30,6 @@ export function buildRoomHeroState(pers: HeroRow): RoomHeroState {
       canStackHeroicInspiration: pers.canStackHeroicInspiration,
     },
     beastHitPoints: form ? `${form.persWildshapeId}:${form.currentHp}` : null,
+    concentrationSpellId: pers.effects[0]?.spellId ?? null,
   };
 }

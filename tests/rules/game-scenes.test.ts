@@ -35,13 +35,13 @@ describe("findHeroSceneId", () => {
 
 describe("buildSceneListItems", () => {
   it("marks the active scene and whether a map is set", () => {
-    const items = buildSceneListItems([{ id: 1, name: "A", folder: "", mapImageKey: "k" }, { id: 2, name: "B", folder: "Місто", mapImageKey: null }], 2);
-    expect(items).toEqual([{ id: 1, name: "A", folder: "", hasMap: true, isActive: false }, { id: 2, name: "B", folder: "Місто", hasMap: false, isActive: true }]);
+    const items = buildSceneListItems([{ id: 1, name: "A", folder: "", mapImageKey: "k", world: null }, { id: 2, name: "B", folder: "Місто", mapImageKey: null, world: { id: 7 } }], 2);
+    expect(items).toEqual([{ id: 1, name: "A", folder: "", hasMap: true, isWorld: false, isActive: false }, { id: 2, name: "B", folder: "Місто", hasMap: false, isWorld: true, isActive: true }]);
   });
 });
 
 describe("папки сцен", () => {
-  const scene = (id: number, name: string, folder: string) => ({ id, name, folder, hasMap: true, isActive: false });
+  const scene = (id: number, name: string, folder: string) => ({ id, name, folder, hasMap: true, isWorld: false, isActive: false });
   const scenes = [scene(1, "Таверна", "Місто"), scene(2, "Дорога", ""), scene(3, "Ринок", "Місто"), scene(4, "Печера", "Гори")];
   const read = (query?: string) => groupScenesByFolder(scenes, query).map((folder) => [folder.name, folder.scenes.map((item) => item.id)]);
 

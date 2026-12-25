@@ -1,33 +1,71 @@
 "use client";
 
 import { useEffect } from "react";
+import { create } from "zustand";
+import { shortenSpellName } from "@/lib/logic/spell-name";
+import { EMPTY_GAME_ROLL, GAME_ROLL_LIMITS } from "@/rules/game-roll";
+import type { Ruleset } from "@/rules/types";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { canCastOnArea, startAreaCast, warnAreaWithoutGrid } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
 import { startMapTargeting } from "./map-targeting";
+import { captureGameRollTarget, publishGameRoll } from "./game-roll-publisher";
 import { openRollOrRollQuietly } from "./quiet-attack-roll";
 
-let ownCreatureId: number | null = null;
+let openStatblock: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId"> = {};
 
-/// Відкритий статблок своєї істоти: кидки з нього несуть, з якої вони істоти, — і після вибору цілі на мапі.
-export function useOwnCreatureRolls(creatureId: number | null) {
+/// Відкритий статблок істоти на полі: кидки з нього несуть, з якої вони істоти, — і після вибору цілі на мапі.
+/// Істота гравця бʼє ворогів, істота майстра — героїв, тож майстрова йде окремим полем.
+export function useOwnCreatureRolls(creatureId: number | null, isMaster = false) {
   useEffect(() => {
-    ownCreatureId = creatureId;
+    openStatblock = creatureId === null ? {} : isMaster ? { rollerCreatureId: creatureId } : { fromCreatureId: creatureId };
     return () => {
-      ownCreatureId = null;
+      openStatblock = {};
     };
-  }, [creatureId]);
+  }, [creatureId, isMaster]);
 }
+
+const useOpenWorldStore = create<{ sceneId: number | null }>(() => ({ sceneId: null }));
+const readOpenWorldScene = () => useOpenWorldStore.getState().sceneId;
+
+/// Відкритий 3D-світ: кидок звідси несе сцену, щоб кожен стіл показав його саме у ній.
+export function markOpenWorldScene(sceneId: number | null) {
+  useOpenWorldStore.setState({ sceneId });
+}
+
+export const isWorldOpen = () => readOpenWorldScene() !== null;
+export const useIsWorldOpen = () => useOpenWorldStore(({ sceneId }) => sceneId !== null);
 
 /// Кидок у кімнаті з мапою спершу питає, куди він летить: область — поставити зону, ціль — дотикнути токен.
 export function openRoomRoll(input: DiceRollContext) {
-  const roll = input.isCreatureRoll && ownCreatureId !== null ? { ...input, fromCreatureId: ownCreatureId } : input;
+  const sceneId = readOpenWorldScene();
+  const roll = {
+    ...input,
+    ...(input.isCreatureRoll ? openStatblock : {}),
+    ...(sceneId === null ? {} : { worldCue: { sceneId, from: null, spell: null, volume: null } }),
+  };
   if (!canCastOnArea(roll)) {
     void warnAreaWithoutGrid(roll);
     return openTargetedRoll(roll);
   }
   void startAreaCast(roll).then((isStarted) => isStarted || openTargetedRoll(roll));
+}
+
+/// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.
+/// persId — чий це запис, коли лист могли вже закрити; без нього автор той, чий лист відкрито.
+export function publishSpellCast({ engName, name, ruleset, slotLabel, isSlotSpent, persId, choice }: { engName: string; name: string; ruleset: Ruleset; slotLabel: string | null; isSlotSpent?: true; persId?: number; choice?: string }) {
+  const sceneId = readOpenWorldScene();
+  const target = sceneId === null ? null : findCastAuthor(persId);
+  if (sceneId === null || !target) return;
+  const label = [shortenSpellName(name), slotLabel?.toLocaleLowerCase("uk")].filter(Boolean).join(" · ").slice(0, GAME_ROLL_LIMITS.label);
+  publishGameRoll(target, { label, roll: { ...EMPTY_GAME_ROLL, worldCue: { sceneId, from: null, spell: engName, volume: null, ruleset, ...(choice ? { choice } : {}) }, ...(isSlotSpent ? { isSlotSpent } : {}) }, isFromSheet: true, kind: null });
+}
+
+function findCastAuthor(persId?: number) {
+  if (persId === undefined) return captureGameRollTarget("sheet", null);
+  const room = captureGameRollTarget("free", null);
+  return room && { ...room, persId };
 }
 
 /// Ряткидок цілі кидає кімната, тож поза нею чи без ролі майстра кидати нічого.

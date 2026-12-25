@@ -48,8 +48,8 @@ function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
     members: [], creatures: [], creatureNameMode: "short", combat: null, grid: null, fog: null, areas: [], drawings: [], objects: [], mapGroups: [], walls: [], lighting: "off", lights: [], atmosphere: DEFAULT_ATMOSPHERE, ambience: [], floors: [], shownFloor: null,
     viewedSceneId: 1, activeSceneId: 1,
     scenes: [
-      { id: 1, name: "Лісова дорога", folder: "", hasMap: true, isActive: true },
-      { id: 2, name: "Підземелля", folder: "", hasMap: false, isActive: false },
+      { id: 1, name: "Лісова дорога", folder: "", hasMap: true, isWorld: false, isActive: true },
+      { id: 2, name: "Підземелля", folder: "", hasMap: false, isWorld: false, isActive: false },
     ],
     ...overrides,
   };
@@ -82,7 +82,7 @@ describe("сцени кімнати", () => {
   });
 
   it("сцени лежать у папках, а пошук зʼявляється, коли їх багато", () => {
-    const scenes = ["Таверна", "Ринок", "Порт", "Замок", "Храм", "Печера"].map((name, index) => ({ id: index + 1, name, folder: index < 5 ? "Місто" : "", hasMap: true, isActive: index === 0 }));
+    const scenes = ["Таверна", "Ринок", "Порт", "Замок", "Храм", "Печера"].map((name, index) => ({ id: index + 1, name, folder: index < 5 ? "Місто" : "", hasMap: true, isWorld: false, isActive: index === 0 }));
     render(<GameScenesCard view={buildView({ scenes })} />);
     expect(screen.getByText("Місто · 5")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Пошук сцени"), { target: { value: "порт" } });

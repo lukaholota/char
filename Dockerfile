@@ -37,6 +37,14 @@ RUN for f in spells magicItems feats backgrounds armor weapons infusions invocat
         || { echo "ВІДМОВА: немає src/lib/generated/$f.json — він має лежати в git"; exit 1; }; \
     done
 
+# Цих файлів збірка не помічає: без них 3D ламається вже в гравця, а не тут.
+RUN for f in src/lib/generated/world3d-model-worker.cjs \
+             public/world3d/creatures/manifest.json public/world3d/decor/manifest.json \
+             public/world3d/environment/manifest.json public/world3d/figures/manifest.json \
+             public/world3d/sounds/manifest.json public/world3d/structures/manifest.json; do \
+      test -s "$f" || { echo "ВІДМОВА: немає $f — він має лежати в git"; exit 1; }; \
+    done
+
 # prisma.config.ts кидає помилку, якщо DATABASE_URL не визначений, хоча сам `generate` нікуди
 # не підключається. `.env` у образ не потрапляє (див. .dockerignore), тож підставляємо завідомо
 # непрацездатну адресу: справжніх креденшелів у шарах образу бути не повинно.

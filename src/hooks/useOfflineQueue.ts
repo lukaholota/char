@@ -12,6 +12,7 @@ import {
   readOfflineSyncStatus,
   subscribeToOfflineQueue,
   subscribeToOfflineSyncStatus,
+  trackSending,
   type OfflineSyncStatus,
 } from "@/lib/offline/queue";
 
@@ -61,16 +62,18 @@ export function useOfflineQueue() {
         return { queued: true };
       }
 
-      try {
-        return { queued: false, result: await sendToServer(operation.operationId) };
-      } catch (error) {
-        queueOfflineOperation(operation);
-        if (isOfflineActionError(error)) {
-          showKeptOnDeviceNotice();
-          flush();
+      return trackSending(operation, async () => {
+        try {
+          return { queued: false, result: await sendToServer(operation.operationId) };
+        } catch (error) {
+          queueOfflineOperation(operation);
+          if (isOfflineActionError(error)) {
+            showKeptOnDeviceNotice();
+            flush();
+          }
+          return { queued: true };
         }
-        return { queued: true };
-      }
+      });
     },
     [flush],
   );

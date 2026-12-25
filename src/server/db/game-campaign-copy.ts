@@ -5,6 +5,7 @@ import { buildMediaObjectKey } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
 import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
 import { createGameSession, findActiveGmSession, GAME_SESSION_LIMITS, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
+import { insertWorldCopy, WORLD_CONTENT } from "@/server/db/game-world-copy";
 import { copyMediaObject } from "@/server/media/media-store";
 import { deleteStoredImage } from "@/server/media/image-upload";
 
@@ -21,7 +22,7 @@ const ROOM_IMAGE_KEY = /^games\/\d+\/([a-z]+)\/[^/]+$/;
 
 const BY_AGE = { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] };
 /// Усе, що лежить на сцені, крім героїв гравців. Нова таблиця сцени має зʼявитися тут, інакше копія її загубить.
-const SCENE_CONTENT = { areas: BY_AGE, drawings: BY_AGE, lights: BY_AGE, objects: BY_AGE, walls: BY_AGE, mapCreatures: BY_AGE } satisfies Prisma.GameSceneInclude;
+const SCENE_CONTENT = { areas: BY_AGE, drawings: BY_AGE, lights: BY_AGE, objects: BY_AGE, walls: BY_AGE, mapCreatures: BY_AGE, world: WORLD_CONTENT } satisfies Prisma.GameSceneInclude;
 type SceneToCopy = Prisma.GameSceneGetPayload<{ include: typeof SCENE_CONTENT }>;
 
 export type CampaignWithScenes = { id: number; name: string; scenes: { id: number; name: string }[] };
@@ -60,7 +61,13 @@ export async function copySceneToCampaign(sessionId: number, userId: number, sou
 export async function copyGameSession(sessionId: number, userId: number): Promise<GameSessionResult<{ id: number; name: string }>> {
   const source = await prisma.gameSession.findFirst({
     where: { id: sessionId, ...ownedBy(userId) },
-    include: { customSkills: true, customFeatures: { orderBy: { id: "asc" } }, scenes: { ...BY_AGE, include: SCENE_CONTENT } },
+    include: {
+      customSkills: true,
+      customFeatures: { orderBy: { id: "asc" } },
+      scenes: { ...BY_AGE, include: SCENE_CONTENT },
+      /// Моделі гравців у нову кампанію без них не йдуть; поставлені на сцену переносить копія світу.
+      assets: { where: { asset: { ownerUserId: userId, deletedAt: null } }, select: { assetId: true } },
+    },
   });
   if (!source) return fail("not_found");
   const name = `${source.name.slice(0, GAME_SESSION_LIMITS.name - COPY_SUFFIX.length)}${COPY_SUFFIX}`;
@@ -82,6 +89,7 @@ export async function copyGameSession(sessionId: number, userId: number): Promis
           activeSceneId,
           customSkills: { create: source.customSkills.map(({ id: _id, gameSessionId: _session, createdAt: _createdAt, ...skill }) => skill) },
           customFeatures: { create: source.customFeatures.map(({ id: _id, gameSessionId: _session, createdAt: _createdAt, ...feature }) => feature) },
+          assets: { createMany: { data: source.assets.map(({ assetId }) => ({ assetId, grantedByUserId: userId })), skipDuplicates: true } },
         },
       });
       return succeed({ id, name });
@@ -100,7 +108,7 @@ async function openSceneForGm(tx: Transaction, sessionId: number, userId: number
 
 /// Рядки копіюємо цілком, без переліку полів: нове поле сцени потрапляє в копію саме.
 async function insertSceneCopy(tx: Transaction, source: SceneToCopy, sessionId: number, userId: number, images: CopiedImages): Promise<number> {
-  const { id: _id, createdAt: _createdAt, areas, drawings, lights, objects, walls, mapCreatures, ...look } = source;
+  const { id: _id, createdAt: _createdAt, areas, drawings, lights, objects, walls, mapCreatures, world, ...look } = source;
   const scene = await tx.gameScene.create({
     data: {
       ...look,
@@ -121,7 +129,11 @@ async function insertSceneCopy(tx: Transaction, source: SceneToCopy, sessionId: 
     data: objects.map((object) => ({ ...dropIdentity(object), imageKey: images.get(object.imageKey) ?? object.imageKey, appearance: object.appearance ?? Prisma.DbNull, sceneId })),
   });
   await tx.gameSceneWall.createMany({ data: walls.map((wall) => ({ ...dropIdentity(wall), points: wall.points ?? [], sceneId })) });
-  await tx.gameMapCreature.createMany({ data: mapCreatures.map((creature) => ({ ...dropIdentity(creature), resources: readCreatureResources(creature.resources), gameSessionId: sessionId, gameSceneId: sceneId, controllerMemberId: null })) });
+  const creatures = await tx.gameMapCreature.createManyAndReturn({
+    data: mapCreatures.map((creature) => ({ ...dropIdentity(creature), resources: readCreatureResources(creature.resources), gameSessionId: sessionId, gameSceneId: sceneId, controllerMemberId: null })),
+    select: { id: true },
+  });
+  if (world) await insertWorldCopy(tx, world, sceneId, new Map(mapCreatures.map((creature, index) => [creature.id, creatures[index].id])));
   return sceneId;
 }
 

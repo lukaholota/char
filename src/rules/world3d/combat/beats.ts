@@ -1,0 +1,99 @@
+import { toDamageTypeKey } from "@/rules/damage-parts";
+import { findNaturalD20, isBareCast, type GameRoll, type GameRollSource } from "@/rules/game-roll";
+import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
+import type { GameRollSaveRowView, GameRollSavesView } from "@/rules/game-roll-saves";
+import type { GameRollTargetView } from "@/rules/game-roll-target";
+import { TOKEN_CONDITION_LABELS } from "@/rules/token-conditions";
+import type { WorldCue } from "../cue";
+
+/// Подія журналу такою, якою її отримав саме цей глядач: чого йому не показано, того тут немає.
+export type RolledEvent = {
+  seq: number; authorUserId: number | null; label: string; source: GameRollSource; roll: GameRoll | null;
+  target: GameRollTargetView | null; saves: GameRollSavesView | null; heroTarget: GameRollHeroTargetView | null;
+  fromCreatureId?: number; isCancelled?: true; cancelsSeq?: number; confirmsSeq?: number; damageReview?: { isPending: boolean };
+};
+
+export type BeatOutcome = "hit" | "miss" | "saved" | "healed" | null;
+export type BeatTarget = {
+  key: { persId: number } | { creatureId: number };
+  outcome: BeatOutcome;
+  reaction: "hurt" | "dodge" | null;
+  /// Рядки над ціллю: «−7», «Промах», «Врятувався».
+  notes: string[];
+  tone: "harm" | "heal" | "calm";
+};
+/// Одна дія в бою, готова до показу. kind відрізняє замах від шкоди, що прийшла після нього; cast — чари без кидка й цілі.
+export type Beat = {
+  seq: number; kind: "attack" | "damage" | "heal" | "save" | "cast"; authorUserId: number | null; fromCreatureId: number | null;
+  cue: WorldCue | null; damageType: string | null; isCritical: boolean; isConfirmation: boolean; dice: number; targets: BeatTarget[];
+};
+
+export function findBeat(event: RolledEvent): Beat | null {
+  const { roll } = event;
+  if (!roll || event.isCancelled || event.cancelsSeq || event.source === "MESSAGE") return null;
+  const targets = event.saves ? listSaveTargets(event.saves.rows) : listRollTargets(event, roll);
+  const isCast = isBareCast(event);
+  if (!targets.length && !roll.worldCue?.volume && !isCast) return null;
+  return {
+    seq: event.seq,
+    kind: isCast ? "cast" : event.saves ? "save" : (event.target?.kind ?? event.heroTarget?.kind ?? "damage"),
+    authorUserId: event.authorUserId,
+    fromCreatureId: event.fromCreatureId ?? null,
+    cue: roll.worldCue ?? null,
+    damageType: roll.damageType ?? roll.worldCue?.damageType ?? (event.saves?.damageType ? toDamageTypeKey(event.saves.damageType) : null),
+    isCritical: roll.critical !== undefined || (roll.d20Mode !== null && findNaturalD20(roll) === "NAT_20"),
+    isConfirmation: event.confirmsSeq !== undefined,
+    dice: roll.groups.reduce((sum, { values }) => sum + values.length, 0),
+    targets,
+  };
+}
+
+function listSaveTargets(rows: readonly GameRollSaveRowView[]): BeatTarget[] {
+  return rows.flatMap((row): BeatTarget[] => {
+    const key = row.persId !== null ? { persId: row.persId } : row.creatureId !== null ? { creatureId: row.creatureId } : null;
+    if (!key) return [];
+    const notes = [row.isSaved ? "Врятувався" : null, row.damage ? `−${row.damage}` : null, row.condition ? TOKEN_CONDITION_LABELS[row.condition] : null].filter((note) => note !== null);
+    return [{ key, outcome: row.isSaved ? "saved" : "hit", reaction: row.damage ? "hurt" : row.isSaved ? "dodge" : null, notes: notes.length ? notes : ["Не врятувався"], tone: row.isSaved && !row.damage ? "calm" : "harm" }];
+  });
+}
+
+function listRollTargets(event: RolledEvent, roll: GameRoll): BeatTarget[] {
+  const { target, heroTarget } = event;
+  if (heroTarget?.kind === "heal") return [{ key: { persId: heroTarget.persId }, outcome: "healed", reaction: null, notes: [`+${heroTarget.healing ?? roll.total}`], tone: "heal" }];
+  const found = target?.creatureId ? { ...target, key: { creatureId: target.creatureId } } : heroTarget ? { ...heroTarget, key: { persId: heroTarget.persId } } : null;
+  if (!found) return [];
+  if (found.kind === "attack") return [{ key: found.key, ...describeAttack(roll, found.isHit) }];
+  if (event.damageReview?.isPending) return [{ key: found.key, outcome: "hit", reaction: "hurt", notes: ["Шкода чекає майстра"], tone: "calm" }];
+  const damage = found.damage ?? roll.total;
+  return [{ key: found.key, outcome: "hit", reaction: damage ? "hurt" : null, notes: [damage ? `−${damage}` : "Без шкоди"], tone: damage ? "harm" : "calm" }];
+}
+
+/// Майстер може ще не знати КЗ: тоді показуємо замах без вироку.
+function describeAttack(roll: GameRoll, isHit: boolean | null): Omit<BeatTarget, "key"> {
+  if (isHit === null) return { outcome: null, reaction: null, notes: [], tone: "calm" };
+  if (!isHit) return { outcome: "miss", reaction: "dodge", notes: ["Промах"], tone: "calm" };
+  return { outcome: "hit", reaction: "hurt", notes: [findNaturalD20(roll) === "NAT_20" ? "Критичне влучання" : "Влучання"], tone: "harm" };
+}
+
+const isSameTarget = (left: BeatTarget["key"], right: BeatTarget["key"]) =>
+  "persId" in left ? "persId" in right && left.persId === right.persId : "creatureId" in right && left.creatureId === right.creatureId;
+
+/// Шкода після атаки того самого автора по тій самій цілі — це завершення одного удару, а не другий замах.
+export function isFollowUp(previous: Beat | null, beat: Beat): boolean {
+  if (beat.isConfirmation) return true;
+  if (!previous || previous.kind !== "attack" || beat.kind !== "damage" || previous.authorUserId !== beat.authorUserId || previous.fromCreatureId !== beat.fromCreatureId) return false;
+  const [before, after] = [previous.targets[0], beat.targets[0]];
+  return !!before && !!after && isSameTarget(before.key, after.key);
+}
+
+export type StrikeAct = "cast" | "shoot" | "throw" | "slash" | "cut" | "chop" | "bash";
+export type StrikeFacts = { isSpell: boolean; isShot: boolean; isClose: boolean; damageType: string | null; seq: number };
+
+export function findStrikeAct({ isSpell, isShot, isClose, damageType, seq }: StrikeFacts): StrikeAct {
+  if (isSpell) return "cast";
+  if (isShot) return "shoot";
+  if (!isClose) return "throw";
+  if (damageType === "BLUDGEONING") return "bash";
+  if (damageType === "PIERCING") return "cut";
+  return seq % 2 ? "slash" : "chop";
+}

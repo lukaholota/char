@@ -1,6 +1,7 @@
 import { limitRollTotal, pickD20Value, type D20Mode } from "./dice-roll";
 import { isDamageTypeKey, type DamageBonusPart } from "./damage-parts";
 import type { DamageTypeKey } from "./types";
+import type { WorldCue } from "./world3d/cue";
 
 export const GAME_ROLL_VISIBILITIES = ["PUBLIC", "GM", "SELF", "SECRET"] as const;
 export type GameRollVisibility = (typeof GAME_ROLL_VISIBILITIES)[number];
@@ -24,6 +25,9 @@ export type GameRoll = {
   mood?: RollMood;
   critical?: CriticalDamage;
   damageMultiplier?: DamageMultiplier;
+  worldCue?: WorldCue;
+  /// За цим закляттям витратили слот: скасування кидка його не повертає.
+  isSlotSpent?: true;
 };
 
 /// Критичне влучання за правилами кампанії: подвоєні кубики (за книгою) або подвоєна сума шкоди.
@@ -103,9 +107,30 @@ export function hasRollResult(roll: Pick<GameRoll, "groups" | "bonus">): boolean
   return roll.groups.length > 0 || roll.bonus > 0;
 }
 
+type CastFacts = { roll: Pick<GameRoll, "groups" | "bonus" | "worldCue"> | null; target?: unknown; saves?: unknown; heroTarget?: unknown };
+
+/// Заклинання без кубиків у 3D-світі: ні числа, ні цілі — лише мить чаклування, яку бачить увесь стіл.
+export function isBareCast({ roll, target, saves, heroTarget }: CastFacts): boolean {
+  return !!roll?.worldCue?.spell && !hasRollResult(roll) && !target && !saves && !heroTarget;
+}
+
 export function buildSecretRollLabel(roll: Pick<GameRoll, "groups">): string {
   if (!roll.groups.length) return "Секретний кидок";
   return `Секретний кидок · ${roll.groups.map((group) => `${group.values.length}к${group.sides}`).join(" + ")}`;
+}
+
+/// Істота, невидима гравцям на мить кидка: у журналі її бачать лише майстер і гравець, що нею керує.
+export type HiddenCreature = { ownerUserId?: number };
+
+export function canSeeHiddenCreature(hidden: HiddenCreature | null | undefined, viewer: { isGm: boolean; userId?: number }): boolean {
+  return !hidden || viewer.isGm || (hidden.ownerUserId !== undefined && hidden.ownerUserId === viewer.userId);
+}
+
+/// Кидок зі статблоку починається з назви істоти: «Крук · Дзьоб» чи «Скасовано: Крук · Дзьоб».
+export function hideRollerName(label: string): string {
+  const [, prefix, rest] = label.match(/^((?:Скасовано: |Підтверджено: )?)([\s\S]*)$/)!;
+  const separator = [" · ", ": "].find((mark) => rest.includes(mark));
+  return prefix + (separator ? rest.slice(rest.indexOf(separator) + separator.length) : "Кидок");
 }
 
 export function isGameRollVisibility(value: unknown): value is GameRollVisibility {
@@ -184,6 +209,10 @@ function isTextList(value: unknown, maxItems: number): boolean {
 function isAllowedSides(value: unknown): value is number {
   return (GAME_ROLL_LIMITS.sides as readonly unknown[]).includes(value);
 }
+
+/// Більше число впало б уже в запиті до бази: номери рядків там integer.
+const LARGEST_ROW_ID = 2_147_483_647;
+export const isRowId = (value: unknown): value is number => isWholeNumber(value) && value >= 1 && value <= LARGEST_ROW_ID;
 
 function isWholeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);

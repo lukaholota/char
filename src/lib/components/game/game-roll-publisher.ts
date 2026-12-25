@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { readHeroTargetPersId, readRollTargetCreatureId, readRollVisibility, useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
 import type { DiceRollContext, TargetSaveRequest } from "@/lib/stores/diceUIStore";
-import { buildSecretRollLabel, canSeeGameRollValues, type GameRoll, type GameRollVisibility } from "@/rules/game-roll";
+import { buildSecretRollLabel, canSeeGameRollValues, isBareCast, type GameRoll, type GameRollVisibility } from "@/rules/game-roll";
 import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
 import { buildTargetSaveGameRoll, type GameRollPublication } from "./build-game-roll";
 import { addGameEvents, addPendingRoll, dropPendingRoll, markMeRolling, stopMeRolling, useGameSessionLiveStore } from "./game-session-live-store";
@@ -12,6 +12,7 @@ import { createIdempotencyKey, enqueueGameRoll, flushOutbox, readOutbox, sendQue
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionMemberView } from "@/server/db/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
+import { releaseZone } from "./zone-orders";
 
 export type GameRollTarget = { sessionId: number; visibility: GameRollVisibility; persId: number | null; creatureId: number | null; heroPersId?: number | null; fromCreatureId?: number };
 
@@ -24,7 +25,7 @@ let quickRetryTimer: ReturnType<typeof setTimeout> | null = null;
 /// Ціль фіксується в момент натискання: поки кубики котяться, кімнату можуть змінити в іншій вкладці.
 /// picked — ціль, обрана на мапі для цього кидка, — важить більше за закріплену; null — свідомо без цілі.
 /// З листа бʼє гравець (будь-яку істоту чи героя), зі статблоку — майстер або гравець зі статблоку своєї істоти (fromCreatureId).
-export function captureGameRollTarget(kind: "sheet" | "free" | "pool", picked?: RollTargetRef | null, fromCreatureId?: number): GameRollTarget | null {
+export function captureGameRollTarget(kind: "sheet" | "free" | "pool", picked?: RollTargetRef | null, fromCreatureId?: number, rollerCreatureId?: number): GameRollTarget | null {
   const active = useGameSessionStore.getState().active;
   if (!active) return null;
   const persId = useSheetPersStore.getState().pers?.persId ?? null;
@@ -32,6 +33,7 @@ export function captureGameRollTarget(kind: "sheet" | "free" | "pool", picked?: 
   const isOwnCreature = kind === "free" && fromCreatureId !== undefined;
   const canTarget = kind === "sheet" || isOwnCreature || (kind === "free" && useGameSessionLiveStore.getState().view?.myRole === "GM");
   const sticky = kind === "sheet" || isOwnCreature ? readStickyCreature(active.id) : readStickyHero(active.id);
+  const attackerId = fromCreatureId ?? rollerCreatureId;
   const aim = canTarget ? (picked === undefined ? sticky : picked) : null;
   return {
     sessionId: active.id,
@@ -39,7 +41,7 @@ export function captureGameRollTarget(kind: "sheet" | "free" | "pool", picked?: 
     persId: kind === "sheet" ? persId : null,
     creatureId: aim && "creatureId" in aim ? aim.creatureId : null,
     heroPersId: aim && "persId" in aim ? aim.persId : null,
-    ...(isOwnCreature ? { fromCreatureId } : {}),
+    ...(kind === "free" && attackerId !== undefined ? { fromCreatureId: attackerId } : {}),
   };
 }
 
@@ -77,9 +79,9 @@ export function settleGameRollStart(target: GameRollTarget) {
 
 /// Без цілі ряткидка немає: сервер такий запис не прийме, тож кидок навіть не стає в чергу.
 export function publishTargetSave(context: DiceRollContext, targetSave: TargetSaveRequest) {
-  const target = captureGameRollTarget("free", context.rollTarget, context.fromCreatureId);
+  const target = captureGameRollTarget("free", context.rollTarget, context.fromCreatureId, context.rollerCreatureId);
   const targets = target && (context.areaTargets ?? listSingleTarget(target));
-  if (!target || !targets || targets.creatureIds.length + targets.persIds.length === 0) return void toast.info("Оберіть ціль ряткидка на мапі або в лотку");
+  if (!target || !targets || targets.creatureIds.length + targets.persIds.length === 0) return void toast.info(`Оберіть ціль ряткидка ${context.worldCue ? "у світі" : "на мапі або в лотку"}`);
   publishGameRoll(target, buildTargetSaveGameRoll(context, targetSave));
 }
 
@@ -137,7 +139,7 @@ function showPendingRoll(item: QueuedGameRoll) {
   const me = view?.members.find((member) => member.userId === view.myUserId);
   if (!view || view.id !== item.sessionId || !me) return;
   addPendingRoll(item.sessionId, { key: item.draft.idempotencyKey, event: buildPendingEvent(item, me) });
-  if (useGameSessionStore.getState().isSoundOn) playRollChime();
+  if (useGameSessionStore.getState().isSoundOn && !isBareCast(item.draft)) playRollChime();
 }
 
 /// Підпис той самий, що поставить сервер: персонаж з листа, інакше привʼязаний до кімнати.
@@ -186,6 +188,8 @@ export function retryGameRollOutbox(): () => void {
 function showSentRoll(item: QueuedGameRoll, event: Parameters<typeof addGameEvents>[1][number]) {
   addGameEvents(item.sessionId, [event]);
   settleRollVerdict(item.draft.idempotencyKey, event);
+  const volume = item.draft.roll.worldCue?.volume;
+  if (volume) releaseZone(volume, item.draft.idempotencyKey);
 }
 
 function reportDroppedRoll(item: QueuedGameRoll, reason: "rejected" | "expired") {

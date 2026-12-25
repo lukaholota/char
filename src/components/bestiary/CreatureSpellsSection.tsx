@@ -3,7 +3,8 @@
 import { Dice6 } from "lucide-react";
 import { SpellAnchor } from "@/components/ui/SpellAnchor";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
-import { ABILITY_GENITIVE, buildCreatureSpellRollContext, describeActionDice, describeTargetSave } from "@/lib/components/dice/roll-contexts";
+import { ABILITY_GENITIVE, describeActionDice, describeTargetSave } from "@/lib/components/dice/roll-contexts";
+import { buildCreatureSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 import { openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { formatModifier } from "@/lib/logic/utils";
 import { buildSpellSlug } from "@/lib/spell-link";

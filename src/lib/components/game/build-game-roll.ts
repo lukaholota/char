@@ -6,6 +6,7 @@ import { findSpellSaveDamage, type SaveEffect } from "@/rules/creature-save";
 import type { RollTargets } from "@/rules/map-target-picks";
 import type { SaveSpellRef } from "@/rules/game-roll-saves";
 import type { D20Mode } from "@/rules/dice-roll";
+import type { WorldCue } from "@/rules/world3d/cue";
 import { describeTargetSave, type DiceRollOutcome } from "@/lib/components/dice/roll-contexts";
 
 /// save — шкода з ряткидком (заклинання з листа чи дія статблоку): кімната кидає ряткидки цілей (зони або обраної) замість повної шкоди.
@@ -16,6 +17,8 @@ type ActionRequest = { context: DiceRollContext; action: DiceRollAction; d20Mode
 
 export function buildActionGameRoll({ context, action, d20Mode }: ActionRequest, outcome: DiceRollOutcome): GameRollPublication {
   const isD20 = outcome.d20Mode !== null;
+  const kind = findActionRollKind(context, action);
+  const worldCue = kind === null || (isD20 && context.worldCue?.volume) ? null : completeWorldCue(context);
   const dice = {
     d20Mode: outcome.d20Mode,
     modeSources: isD20 && d20Mode !== "NORMAL" && d20Mode === action.mode ? clipList(action.modeSources ?? []) : [],
@@ -26,13 +29,14 @@ export function buildActionGameRoll({ context, action, d20Mode }: ActionRequest,
     ...(!isD20 && outcome.damageMultiplier ? { damageMultiplier: outcome.damageMultiplier } : {}),
     ...(!isD20 && outcome.critical ? { critical: outcome.critical } : {}),
     ...(!isD20 && outcome.bonusParts?.length ? { bonusParts: outcome.bonusParts.slice(0, GAME_ROLL_LIMITS.extraDice).map((part) => ({ ...part, label: clip(part.label, GAME_ROLL_LIMITS.textItem) })) } : {}),
+    ...(worldCue ? { worldCue } : {}),
+    ...(context.isSlotSpent ? { isSlotSpent: context.isSlotSpent } : {}),
   };
   const total = computeGameRollTotal(dice);
   const roll: GameRoll = { ...dice, total, check: isD20 && context.check ? { dc: context.check.dc, isSuccess: total >= context.check.dc } : null };
   const saveText = isD20 || !context.targetSave ? null : describeTargetSave(context.targetSave);
   const scale = outcome.damageMultiplier === 2 ? "×2" : outcome.damageMultiplier === 0.5 ? "÷2" : null;
   const labelParts = context.isCreatureRoll ? [context.title, context.subtitle, action.label, scale, saveText] : [context.title, action.label, scale, saveText];
-  const kind = findActionRollKind(context, action);
   const save = kind === "damage" ? findPublishedSave(context.targetSave) : undefined;
   const isInitiative = !context.isCreatureRoll && action.key === "initiative";
   return { label: clip(labelParts.filter(Boolean).join(" · "), GAME_ROLL_LIMITS.label), roll, isFromSheet: !context.isCreatureRoll, kind, ...(isInitiative ? { isInitiative } : {}), ...(save ? { save } : {}), ...(save && context.areaTargets ? { areaTargets: context.areaTargets } : {}) };
@@ -52,8 +56,17 @@ function buildDiceGroups(action: DiceRollAction, dieValues: number[]): GameRoll[
 /// Кубики ряткидка кидає сервер за статами цілі, тож у самому кидку їх немає.
 export function buildTargetSaveGameRoll(context: DiceRollContext, targetSave: TargetSaveRequest): GameRollPublication {
   const label = [context.title, context.subtitle, describeTargetSave(targetSave)].filter(Boolean).join(" · ");
-  const roll: GameRoll = { d20Mode: null, modeSources: [], groups: [], extra: [], bonus: 0, total: 0, check: null };
+  const worldCue = completeWorldCue(context);
+  const roll: GameRoll = { d20Mode: null, modeSources: [], groups: [], extra: [], bonus: 0, total: 0, check: null, ...(worldCue ? { worldCue } : {}) };
   return { label: clip(label, GAME_ROLL_LIMITS.label), roll, isFromSheet: false, kind: null, save: { spell: null, effect: targetSave.effect, dc: targetSave.dc }, ...(context.areaTargets ? { areaTargets: context.areaTargets } : {}) };
+}
+
+/// Істоту-нападника називає сервер (`fromCreatureId`), і лише тим, хто її бачить: тут її id розкрив би схованку.
+function completeWorldCue({ worldCue, spell, targetSave, actions, range }: DiceRollContext): WorldCue | null {
+  if (!worldCue) return null;
+  const source = spell ?? targetSave?.spell;
+  const damageType = actions.find((action) => action.damageType)?.damageType;
+  return { ...worldCue, from: worldCue.from?.startsWith("creature:") ? null : worldCue.from, spell: worldCue.spell ?? source?.engName ?? null, ...(source ? { ruleset: source.ruleset } : {}), ...(source?.choice ? { choice: source.choice } : {}), ...(damageType ? { damageType } : {}), ...(!source && range?.reachFeet === null ? { isShot: true } : {}) };
 }
 
 export const ADDED_DAMAGE_KEY = "added-damage";

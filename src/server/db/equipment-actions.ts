@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canEditPers } from "@/lib/actions/pers";
 import { revalidatePath } from "next/cache";
+import { insertPersArmor, insertPersWeapon } from "@/server/db/pers-equipment";
 import { isCrimsonRiteFeature } from "@/rules/crimson-rite";
 import { parseExtraDamage, type ExtraDamage } from "@/rules/weapon-profile";
 import { isAmmoKind, NO_AMMO } from "@/rules/ammunition";
@@ -78,21 +79,15 @@ export async function addWeapon(
   }
 
   try {
-    const newWeapon = await prisma.persWeapon.create({
-      data: {
-        persId,
-        weaponId: weaponId || 1, // Fallback to a default weapon if null? Wait, weaponId is required in schema?
-        // Let me check PersWeapon.prisma again.
-        // Yes, weaponId is required. I should probably have a "Custom" weapon in DB or allow it to be 0/null if possible.
-        // Actually, seed likely has a generic weapon.
-        overrideName: customData.overrideName || null,
-        attackBonus: customData.attackBonus || 0,
-        customDamageBonus: customData.customDamageBonus || 0,
-        customDamageDice: customData.customDamageDice || null,
-        customDamageAbility: customData.customDamageAbility || null,
-        isMagical: customData.isMagical || false,
-        isProficient: customData.isProficient ?? true,
-      },
+    // Без основи — перший рядок каталогу: PersWeapon не буває без зброї.
+    const newWeapon = await insertPersWeapon(prisma, persId, weaponId || 1, {
+      overrideName: customData.overrideName || null,
+      attackBonus: customData.attackBonus || 0,
+      customDamageBonus: customData.customDamageBonus || 0,
+      customDamageDice: customData.customDamageDice || null,
+      customDamageAbility: customData.customDamageAbility || null,
+      isMagical: customData.isMagical || false,
+      isProficient: customData.isProficient ?? true,
     });
 
     revalidatePath(`/char/${persId}`);
@@ -286,19 +281,6 @@ export async function addArmor(
           })
         )?.armorId ?? 1;
 
-    const armorDefaults = await prisma.armor.findUnique({
-      where: { armorId: resolvedArmorId },
-      select: { abilityBonuses: true, abilityBonusType: true },
-    });
-
-    const defaultAbilityBonuses =
-      customData.abilityBonuses !== undefined ? customData.abilityBonuses : (armorDefaults?.abilityBonuses ?? []);
-
-    const defaultAbilityBonusType =
-      customData.abilityBonusType !== undefined
-        ? customData.abilityBonusType
-        : (armorDefaults?.abilityBonusType ?? AbilityBonusType.FULL);
-
     // If equipping new armor, unequip others
     if (customData.equipped) {
       await prisma.persArmor.updateMany({
@@ -307,18 +289,14 @@ export async function addArmor(
       });
     }
 
-    const newArmor = await prisma.persArmor.create({
-      data: {
-        persId,
-        armorId: resolvedArmorId,
-        overrideName: customData.overrideName || null,
-        overrideBaseAC: customData.overrideBaseAC ?? null,
-        abilityBonuses: Array.from(new Set(defaultAbilityBonuses ?? [])),
-        abilityBonusType: defaultAbilityBonusType,
-        miscACBonus: customData.miscACBonus ?? 0,
-        isProficient: customData.isProficient ?? true,
-        equipped: customData.equipped ?? false,
-      },
+    const newArmor = await insertPersArmor(prisma, persId, resolvedArmorId, {
+      overrideName: customData.overrideName || null,
+      overrideBaseAC: customData.overrideBaseAC ?? null,
+      ...(customData.abilityBonuses ? { abilityBonuses: Array.from(new Set(customData.abilityBonuses)) } : {}),
+      ...(customData.abilityBonusType ? { abilityBonusType: customData.abilityBonusType } : {}),
+      miscACBonus: customData.miscACBonus ?? 0,
+      isProficient: customData.isProficient ?? true,
+      equipped: customData.equipped ?? false,
     });
 
     revalidatePath(`/char/${persId}`);

@@ -67,6 +67,22 @@ export function dropOfflineOperations(operationIds: string[]): OfflineOperation[
   return saveOfflineQueue(readOfflineQueue().filter((operation) => !dropped.has(operation.operationId)));
 }
 
+const sending = new Set<OfflineOperation>();
+
+/// Запис без черги теж ще не підтверджено, доки сервер не відповів. send кладе невдалий у чергу сам: між ними не має бути щілини.
+export async function trackSending<TResult>(operation: OfflineOperation, send: () => Promise<TResult>): Promise<TResult> {
+  sending.add(operation);
+  try {
+    return await send();
+  } finally {
+    sending.delete(operation);
+    for (const listener of queueListeners) listener();
+  }
+}
+
+export const isConcentrationSaved = (persId: number): boolean =>
+  readOfflineQueue().every((operation) => operation.persId !== persId) && [...sending].every((operation) => operation.persId !== persId || operation.kind !== "concentration");
+
 export function clearOfflineQueue(): OfflineOperation[] {
   return saveOfflineQueue([]);
 }

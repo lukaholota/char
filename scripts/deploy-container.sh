@@ -100,7 +100,7 @@ start_container() {
 }
 
 # Сторінкові маршрути віддають 200 навіть із мертвою базою, тому перевіряється саме
-# /api/health і саме вміст відповіді — він робить SELECT 1 (та сама причина, що в смоуці).
+# /api/health і саме вміст відповіді — він питає базу (та сама причина, що в смоуці).
 wait_until_healthy() {
   local port="$1" attempt=1 body
   while [ "$attempt" -le "$HEALTH_ATTEMPTS" ]; do
@@ -134,11 +134,12 @@ switch_upstream_to() {
 
 # `docker stop`, а не `rm -f`: після `nginx -s reload` старі воркери ще дораховують запити,
 # які встигли зайти до перемикання. SIGKILL обірвав би їх посеред відповіді.
+# Межа 60 с замість типових 10: 40 сторінок кімнати в черзі до бази дораховувались 23 с.
 stop_container_on_port() {
   local port="$1" name
   name=$(find_container_on_port "$port")
   [ -n "$name" ] || { echo "  на порту $port контейнера немає"; return 0; }
-  docker stop "$name" >/dev/null
+  docker stop -t 60 "$name" >/dev/null
   docker rm "$name" >/dev/null
   echo "  прибрано $name (порт $port)"
 }

@@ -1,0 +1,82 @@
+import type { Ruleset } from "@/rules/types";
+import type { ZoneView } from "../zones";
+import type { CloudLook, EffectPalette, EffectStep, StrandsStep, WashStep } from "./effect-steps";
+import { findChoiceLook } from "./choice-looks";
+import { findSpellPresentation } from "./spell-presentations";
+
+/// Зона, що стоїть на місці, доки її не приберуть: `volume` уже там, де її показують.
+export type StandingZone = Pick<ZoneView, "id" | "spell" | "choice" | "ruleset" | "volume" | "ageMs">;
+export type ZoneLook = {
+  palette: EffectPalette;
+  cloud: { look: CloudLook; strength: number } | null;
+  wash: WashStep["look"] | null;
+  strands: Pick<StrandsStep, "form" | "amount" | "width"> | null;
+};
+
+/// Коротше — спалах самого накладання, а не те, що лишається.
+const LASTING_MS = 4000;
+const BLANK = { cloud: null, wash: null, strands: null };
+const paint = (core: string, body: string, edge: string, dark: string): EffectPalette => ({ core, body, edge, dark });
+const FLAME = paint("#fff0c2", "#ff7a1c", "#c22a06", "#4d4139");
+const FROST = paint("#f6fcff", "#b4e2fa", "#5fb0e6", "#5d7c90");
+const MURK = paint("#3b3150", "#171024", "#0c0814", "#020103");
+const ARCANE = paint("#f4f6ff", "#8fb4ff", "#4a5fe0", "#141a38");
+const RADIANT = paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a");
+const THORNS = paint("#7d6a48", "#5a4c2c", "#241f12", "#12130a");
+
+const fill = (palette: EffectPalette, look: CloudLook, strength: number, wash: ZoneLook["wash"] = null): ZoneLook => ({ ...BLANK, palette, cloud: { look, strength }, wash });
+const mark = (palette: EffectPalette): ZoneLook => ({ ...BLANK, palette, wash: "light" });
+
+/// Те, що не має власного показу накладання: спільна механіка, різниця лише в барві й густині.
+const ZONES: Readonly<Record<string, ZoneLook>> = {
+  "stinking-cloud": fill(paint("#f3f3a4", "#c2bb46", "#6f6a20", "#2c2a0e"), "mist", 1.1),
+  "insect-plague": fill(paint("#8d7a52", "#4d3f26", "#2a2113", "#0f0b06"), "murk", 1.3),
+  "sleet-storm": fill(FROST, "mist", 0.9, "frost"),
+  "hunger-of-hadar": fill(MURK, "murk", 3.4),
+  "maddening-darkness": fill(MURK, "murk", 3.4),
+  "storm-sphere": fill(paint("#eef4ff", "#a9bcd8", "#5c6f94", "#28324a"), "mist", 0.7, "light"),
+  "sickening-radiance": fill(paint("#f1ffc4", "#b7e04a", "#5f8a1c", "#26330c"), "mist", 0.5, "light"),
+  "dawn": fill(RADIANT, "pillar", 0.8, "light"),
+  "incendiary-cloud": fill(FLAME, "blaze", 0.8, "scorch"),
+  "create-bonfire": fill(FLAME, "blaze", 1, "scorch"),
+  "flaming-sphere": fill(FLAME, "blaze", 1.2, "scorch"),
+  "wall-of-fire": fill(FLAME, "blaze", 1.2, "scorch"),
+  "wall-of-ice": fill(FROST, "frost", 2.8, "frost"),
+  "wall-of-water": fill(paint("#e9f8ff", "#6fb6d8", "#2b6f9a", "#12303f"), "mist", 1.2),
+  "wall-of-sand": fill(paint("#f1dcae", "#c39b5c", "#7d5d31", "#33240f"), "mist", 1.5),
+  "wind-wall": fill(paint("#f4fbff", "#b7cbd4", "#6d8894", "#2a363c"), "mist", 0.5),
+  "wall-of-light": fill(RADIANT, "mist", 0.8, "light"),
+  "wall-of-thorns": { ...BLANK, palette: THORNS, strands: { form: "thorns", amount: 230, width: 0.055 }, wash: "roots" },
+  "evards-black-tentacles": { ...BLANK, palette: paint("#5a4d70", "#2c2239", "#160f20", "#07040b"), strands: { form: "vines", amount: 90, width: 0.12 }, wash: "slick" },
+  "zone-of-truth": mark(RADIANT),
+  "silence": mark(paint("#f3f4f8", "#b9bfd0", "#6f7792", "#2a2e3d")),
+};
+
+/// Незнайома зона теж має видиму межу: гравець мусить знати, куди не ставати.
+export function findZoneLook(ruleset: Ruleset, spell: string, choice?: string | null): ZoneLook {
+  const look = findPlainZoneLook(ruleset, spell);
+  const chosen = findChoiceLook(ruleset, spell, choice);
+  return chosen ? { ...look, palette: chosen.palette ?? look.palette, ...chosen.zone } : look;
+}
+
+function findPlainZoneLook(ruleset: Ruleset, spell: string): ZoneLook {
+  const shown = findSpellPresentation(ruleset, spell);
+  const lasting = shown?.steps.filter(isZoneStep) ?? [];
+  if (!shown || !lasting.length) return ZONES[spell] ?? mark(shown?.palette ?? ARCANE);
+  return lasting.reduce<ZoneLook>((look, step) => ({ ...look, [step.kind]: step.kind === "wash" ? step.look : step }), { ...BLANK, palette: shown.palette });
+}
+
+type ZoneStep = Extract<EffectStep, { kind: "cloud" | "wash" | "strands" }>;
+/// Кроки накладання, які надалі показує сама зона; кіптява — слід минулого вогню, а не зона.
+export function isZoneStep(step: EffectStep): step is ZoneStep {
+  if (step.kind === "strands") return true;
+  if (step.kind === "wash" && step.look === "scorch") return false;
+  return (step.kind === "cloud" || step.kind === "wash") && step.place === "center" && step.meters === null && step.lasts >= LASTING_MS;
+}
+
+/// Хмар пристрій тягне менше, ніж зон: зайва показує саму межу. Першими йдуть ті, що затуляють вид.
+export function chooseShownZones<Zone extends Pick<StandingZone, "ruleset" | "spell" | "choice">>(zones: readonly Zone[], { zones: limit, clouds }: { zones: number; clouds: number }): (Zone & { look: ZoneLook })[] {
+  const looked = zones.map((zone) => ({ ...zone, look: findZoneLook(zone.ruleset, zone.spell, zone.choice) }));
+  return looked.sort((left, right) => Number(right.look.cloud !== null) - Number(left.look.cloud !== null)).slice(0, limit)
+    .map((zone, index) => (zone.look.cloud && index >= clouds ? { ...zone, look: { ...zone.look, cloud: null, wash: zone.look.wash ?? "light" } } : zone));
+}

@@ -23,10 +23,10 @@ export function listActiveBuffKeys(pers: PersWithRelations): SpellBuffKey[] {
 }
 
 /// Нова концентрація зриває попередню разом із бафами, що на ній трималися.
-export function markConcentration(pers: PersWithRelations, spell: EffectSpell | null): PersWithRelations {
+export function markConcentration(pers: PersWithRelations, spell: EffectSpell | null, spellChoice: string | null = null): PersWithRelations {
   const kept = (pers.effects ?? []).filter((row) => row.effectKey !== CONCENTRATION_EFFECT_KEY && !row.endsWithConcentration);
   if (!spell) return { ...pers, effects: kept };
-  return { ...pers, effects: [...kept, buildRow(pers, CONCENTRATION_EFFECT_KEY, spell, false)] };
+  return { ...pers, effects: [...kept, { ...buildRow(pers, CONCENTRATION_EFFECT_KEY, spell, false), spellChoice }] };
 }
 
 export function markSpellBuff(
@@ -72,6 +72,7 @@ function buildRow(pers: PersWithRelations, effectKey: string, spell: EffectSpell
     persId: pers.persId,
     effectKey,
     spellId: spell?.spellId ?? null,
+    spellChoice: null,
     homebrewEntryId: null,
     magicItemId: null,
     endsWithConcentration,
@@ -89,6 +90,15 @@ export function findKnownSpell(pers: PersWithRelations, spellId: number | null):
   if (fromEffects) return fromEffects;
   const fromList = (pers.persSpells ?? []).find((row) => row.spell?.spellId === spellId)?.spell;
   return fromList ? { spellId, name: fromList.name, engName: fromList.engName, hasConcentration: fromList.hasConcentration } : null;
+}
+
+/// Кінець стосується лише закляття, яке тримала кімната: гравець міг уже накласти інше.
+/// shortcut: кімната несе лише spellId, тож закляття не зі списку героя без назви до перезавантаження — поки його накладає тільки майстер.
+export function followRoomConcentration(pers: PersWithRelations, spellId: number | null, heldSpellId: number | null): PersWithRelations {
+  const currentSpellId = findConcentration(pers)?.spellId ?? null;
+  if (currentSpellId === spellId) return pers;
+  if (spellId === null) return currentSpellId === heldSpellId ? markConcentration(pers, null) : pers;
+  return markConcentration(pers, findKnownSpell(pers, spellId) ?? { spellId, name: "Заклинання", engName: "", hasConcentration: "так" });
 }
 
 /// Що зробити з кастом: концентрація і баф, про який варто спитати гравця (Прискорення може бути

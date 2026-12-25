@@ -56,7 +56,7 @@ describe("ціль кидка", () => {
   });
 });
 
-const damageRow: GameRollTargetRow = { targetName: "Гоблін 2", targetCreatureId: 7, rollKind: "damage", total: 9, targetAc: null, isHit: null, hpBefore: 7, hpChange: 7, hpChangeUndone: false };
+const damageRow: GameRollTargetRow = { targetName: "Гоблін 2", targetCreatureId: 4, rollKind: "damage", total: 9, targetAc: null, isHit: null, hpBefore: 7, hpChange: 7, hpChangeUndone: false };
 const attackRow: GameRollTargetRow = { targetName: "Гоблін 2", targetCreatureId: 7, rollKind: "attack", total: 14, targetAc: 15, isHit: false, hpBefore: null, hpChange: null, hpChangeUndone: false };
 
 describe("вигляд цілі в журналі", () => {
@@ -67,15 +67,21 @@ describe("вигляд цілі в журналі", () => {
 
   it("гравець бачить кинуту шкоду, але ні хітів, ні КБ, ні кнопки скасування", () => {
     const view = buildGameRollTargetView(damageRow, { isGm: false });
-    expect(view).toEqual({ name: "Гоблін 2", kind: "damage", isHit: null, damage: 9, damageDefenses: [], isDowned: true, gm: null });
+    expect(view).toEqual({ creatureId: 4, name: "Гоблін 2", kind: "damage", isHit: null, damage: 9, damageDefenses: [], isDowned: true, isUndone: false, gm: null });
     expect(JSON.stringify(view)).not.toContain("7");
   });
 
   it("майстер бачить хіти до й після та може скасувати один раз", () => {
-    expect(buildGameRollTargetView(damageRow, { isGm: true })?.gm).toEqual({ armorClass: null, hitPointsBefore: 7, hitPointsAfter: 0, canUndo: true, isUndone: false });
-    expect(buildGameRollTargetView({ ...damageRow, hpChangeUndone: true }, { isGm: true })).toMatchObject({ gm: { canUndo: false, isUndone: true } });
+    expect(buildGameRollTargetView(damageRow, { isGm: true })?.gm).toEqual({ armorClass: null, hitPointsBefore: 7, hitPointsAfter: 0, canUndo: true });
+    expect(buildGameRollTargetView({ ...damageRow, hpChangeUndone: true }, { isGm: true })).toMatchObject({ isUndone: true, gm: { canUndo: false } });
     expect(buildGameRollTargetView({ ...damageRow, targetCreatureId: null }, { isGm: true })?.gm?.canUndo).toBe(false);
     expect(buildGameRollTargetView({ ...damageRow, hpChange: 0 }, { isGm: true })?.gm?.canUndo).toBe(false);
+  });
+
+  it("скасовану шкоду гравець бачить скасованою, але зняті хіти й далі ні", () => {
+    const view = buildGameRollTargetView({ ...damageRow, hpChangeUndone: true }, { isGm: false });
+    expect(view).toMatchObject({ isUndone: true, damage: 9, gm: null });
+    expect(JSON.stringify(view)).not.toContain("7");
   });
 
   it("«повалений» — лише коли саме цей удар довів хіти до нуля і його не скасували", () => {
@@ -86,7 +92,7 @@ describe("вигляд цілі в журналі", () => {
   });
 
   it("шкода без хітів не дає ні діапазону, ні скасування", () => {
-    expect(buildGameRollTargetView({ ...damageRow, hpBefore: null, hpChange: null }, { isGm: true })?.gm).toEqual({ armorClass: null, hitPointsBefore: null, hitPointsAfter: null, canUndo: false, isUndone: false });
+    expect(buildGameRollTargetView({ ...damageRow, hpBefore: null, hpChange: null }, { isGm: true })?.gm).toEqual({ armorClass: null, hitPointsBefore: null, hitPointsAfter: null, canUndo: false });
   });
 
   it("атаку всі бачать як влучання чи промах, КБ — лише майстер", () => {

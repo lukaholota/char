@@ -1,4 +1,4 @@
-import { findNaturalD20, type GameRoll } from "@/rules/game-roll";
+import { findNaturalD20, isRowId, type GameRoll } from "@/rules/game-roll";
 import type { DamageDefenseNote } from "@/rules/damage-parts";
 
 export const GAME_ROLL_KINDS = ["attack", "damage"] as const;
@@ -24,6 +24,8 @@ export type GameRollTargetRow = {
 };
 
 export type GameRollTargetView = {
+  /// null — істоту вже прибрано з кімнати.
+  creatureId: number | null;
   name: string;
   kind: GameRollKind;
   isHit: boolean | null;
@@ -31,7 +33,9 @@ export type GameRollTargetView = {
   /// Цей удар звалив істоту — гравці й так бачать «повалений» на токені, залишку хітів це не видає.
   isDowned: boolean;
   damageDefenses: DamageDefenseNote[];
-  gm: { armorClass: number | null; hitPointsBefore: number | null; hitPointsAfter: number | null; canUndo: boolean; isUndone: boolean } | null;
+  /// Майстер повернув зняті хіти. Скільки їх було, гравець і далі не знає.
+  isUndone: boolean;
+  gm: { armorClass: number | null; hitPointsBefore: number | null; hitPointsAfter: number | null; canUndo: boolean } | null;
 };
 
 /// undefined — запис зіпсований, null — цілі немає.
@@ -39,8 +43,8 @@ export function parseGameRollTarget(raw: unknown): GameRollTargetDraft | null | 
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== "object") return undefined;
   const { creatureId, kind } = raw as Record<string, unknown>;
-  if (!Number.isInteger(creatureId) || (creatureId as number) < 1 || !GAME_ROLL_KINDS.includes(kind as GameRollKind)) return undefined;
-  return { creatureId: creatureId as number, kind: kind as GameRollKind };
+  if (!isRowId(creatureId) || !GAME_ROLL_KINDS.includes(kind as GameRollKind)) return undefined;
+  return { creatureId, kind: kind as GameRollKind };
 }
 
 /// Атака — це к20 з модом, шкода — звичайна сума без к20 і не менша за нуль.
@@ -76,19 +80,20 @@ export function buildGameRollTargetView(row: GameRollTargetRow, viewer: { isGm: 
   const isDamage = row.rollKind === "damage";
   const hitPoints = isDamage && row.hpBefore !== null && row.hpChange !== null ? { before: row.hpBefore, change: row.hpChange } : null;
   return {
+    creatureId: row.targetCreatureId,
     name: row.targetName,
     kind: row.rollKind,
     isHit: isDamage ? null : row.isHit,
     damage: isDamage ? (row.damage ?? row.total) : null,
     damageDefenses: isDamage ? (row.damageDefenses ?? []) : [],
     isDowned: hitPoints !== null && !row.hpChangeUndone && hitPoints.before > 0 && hitPoints.change >= hitPoints.before,
+    isUndone: row.hpChangeUndone,
     gm: viewer.isGm
       ? {
           armorClass: row.targetAc,
           hitPointsBefore: hitPoints?.before ?? null,
           hitPointsAfter: hitPoints ? hitPoints.before - hitPoints.change : null,
           canUndo: hitPoints !== null && (hitPoints.change > 0 || (row.tempHpChange ?? 0) > 0) && !row.hpChangeUndone && row.targetCreatureId !== null,
-          isUndone: row.hpChangeUndone,
         }
       : null,
   };

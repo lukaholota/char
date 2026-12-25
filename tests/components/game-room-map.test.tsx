@@ -149,7 +149,7 @@ afterEach(() => {
 
 const member = (userId: number, role: "GM" | "PLAYER", persName: string | null, token: GameSessionMemberView["token"] = null): GameSessionMemberView => ({
   heroId: userId, heroSlot: 0, isCutout: false,
-  userId, name: `Гравець ${userId}`, role, persId: persName ? userId * 10 : null, persName, avatarUrl: null, isOnline: true, token, tokenTransform: { rotation: 0, scale: 100 }, conditions: { conditions: [], exhaustionLevel: 0 }, lifeState: { kind: "up" }, light: { brightFeet: 0, dimFeet: 0 }, darkvisionFeet: 0, floor: null, elevationFeet: 0, beastForm: null, heroState: null,
+  userId, name: `Гравець ${userId}`, role, persId: persName ? userId * 10 : null, persName, avatarUrl: null, isOnline: true, token, tokenTransform: { rotation: 0, scale: 100 }, conditions: { conditions: [], exhaustionLevel: 0 }, lifeState: { kind: "up" }, light: { brightFeet: 0, dimFeet: 0 }, darkvisionFeet: 0, floor: null, elevationFeet: 0, beastForm: null, heroState: null, lasting: null,
 });
 
 function buildView(overrides: Partial<GameSessionView> = {}): GameSessionView {
@@ -364,6 +364,19 @@ describe("мапа кімнати", () => {
   it("майстер бачить, що відкрита сцена ще не показана гравцям", () => {
     render(<GameRoomMap view={buildView({ myUserId: 1, myRole: "GM", myPersId: null, myPersIds: [], viewedSceneId: 2, activeSceneId: 1 })} />);
     expect(screen.getByText("Лише для вас")).toBeTruthy();
+  });
+
+  it.each([
+    ["партія пішла без «Показати гравцям», а майстер лишився на відкритій сцені", 1, [2, 2], "Гравці не тут"],
+    ["один гравець пішов з відкритої сцени", 1, [1, 2], "Тут частина партії"],
+    ["уся партія в сцені, яку майстер не відкривав", 2, [2, 2], "Усі гравці тут"],
+    ["усі дивляться відкриту сцену", 1, [1, 1], null],
+  ])("%s: підпис біля сцени", (_, viewedSceneId, seen, hint) => {
+    const { members } = buildView();
+    const players = members.slice(1).map((player, index) => ({ ...player, sceneId: seen[index] }));
+    render(<GameRoomMap view={buildView({ myUserId: 1, myRole: "GM", myPersId: null, myPersIds: [], viewedSceneId, activeSceneId: 1, members: [members[0], ...players] })} />);
+    const hints = ["Гравці не тут", "Тут частина партії", "Усі гравці тут", "Лише для вас"].filter((text) => screen.queryByText(text));
+    expect(hints).toEqual(hint ? [hint] : []);
   });
 
   it("на телефоні широку мапу можна повернути горизонтально, і токен падає туди, куди його тягнуть", () => {
@@ -1378,6 +1391,13 @@ describe("інструменти мапи на весь екран", () => {
     fireEvent.keyDown(window, { key: "z", ctrlKey: true });
     expect(mocks.changeSceneFogAction).toHaveBeenLastCalledWith(7, 1, { kind: "set", fog: null });
     expect(mocks.changeSceneFogAction).toHaveBeenCalledTimes(4);
+  });
+
+  it("у 3D-сцені Ctrl+Z лишається редакторові світу", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<GameRoomMap view={gmView({ world: { isOpen: true, hasFullEffects: true } })} />);
+    const isPassedOn = fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(isPassedOn).toBe(true);
   });
 
   it("Ctrl+Z скасовує й на українській розкладці", () => {

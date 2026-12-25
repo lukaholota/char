@@ -7,7 +7,6 @@ import {
   buildRollOutcome,
   buildSkillRollContext,
   buildSpellAttackRollContext,
-  buildSpellRollContext,
   buildWeaponRollContext,
   formatExtraDice,
   listRollNotations,
@@ -16,6 +15,7 @@ import {
   describeDamageByType,
   isFlatAction,
 } from "./roll-contexts";
+import { buildSpellRollContext } from "./spell-roll-contexts";
 
 describe("підсумок кидка", () => {
   it("к20 з перевагою бере більший кубик і додає бонус", () => {
@@ -25,6 +25,17 @@ describe("підсумок кидка", () => {
 
   it("шкода складає всі кубики", () => {
     expect(buildRollOutcome({ actionKey: "damage", label: "Шкода", bonus: 2, d20Mode: null, mainDiceCount: 2, extraDice: [] }, [3, 5])).toMatchObject({ baseValue: 8, total: 10 });
+  });
+});
+
+describe("дальність у кидку зброї", () => {
+  it("є лише коли відома; без неї контекст старий", () => {
+    const input = { weaponName: "Спис", attackBonus: 5, damageBonus: 3, damageDice: "1к6", damageType: "PIERCING" as const };
+    const plain = buildWeaponRollContext(input);
+    const range = { reachFeet: 5, normalFeet: 20, longFeet: 60 };
+    expect(plain).not.toHaveProperty("range");
+    expect(buildWeaponRollContext({ ...input, range: null })).toEqual(plain);
+    expect(buildWeaponRollContext({ ...input, range })).toEqual({ ...plain, range });
   });
 });
 
@@ -188,6 +199,23 @@ describe("кидок заклинання", () => {
     expect(context.actions.map((action) => action.key)).toEqual(["spell-attack", "spell-0"]);
     expect(context).toMatchObject({ subtitle: "Слот 3 рівня · Променів: 4", autoRollKey: "spell-attack", targetSave: undefined });
     expect(context.actions[0]).toMatchObject({ isD20: true, bonus: 7 });
+  });
+
+  it("заклинання без ряткидка теж лишається названим у кидку", () => {
+    const ray = { attack: true, save: null, rollsLater: false, pieces: null, rolls: [{ key: "spell-0", label: "Шкода", count: 1, sides: 10, bonus: 0 }] };
+    const spell = { engName: "Fire Bolt", level: 0, ruleset: "RULES_2014" as const };
+    expect(buildSpellRollContext({ spellName: "Вогняний снаряд", plan: ray, attackBonus: 5, saveDC: 13, spell })).toMatchObject({ spell, targetSave: undefined });
+  });
+
+  it.each(["RULES_2014", "RULES_2024"] as const)("шкода атаки заклинанням несе свій тип, %s", (ruleset) => {
+    const plan = { attack: true, save: null, rollsLater: false, pieces: null, rolls: [{ key: "spell-0", label: "Шкода", count: 1, sides: 10, bonus: 0 }] };
+    const { actions } = buildSpellRollContext({ spellName: "Вогняний снаряд", plan, attackBonus: 5, saveDC: 13, spell: { engName: "Fire Bolt", level: 0, ruleset } });
+    expect(actions.map((action) => action.damageType)).toEqual([undefined, "FIRE"]);
+  });
+
+  it("без книжного заклинання кидок не називає ні його, ні типу", () => {
+    const ray = { attack: true, save: null, rollsLater: false, pieces: null, rolls: [{ key: "spell-0", label: "Шкода", count: 1, sides: 10, bonus: 0 }] };
+    expect(buildSpellRollContext({ spellName: "Вогняний снаряд", plan: ray, attackBonus: 5, saveDC: 13 })).not.toHaveProperty("spell");
   });
 
   it("шкода, що приходить пізніше, не кидається сама", () => {

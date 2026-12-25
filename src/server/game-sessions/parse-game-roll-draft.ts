@@ -1,4 +1,5 @@
-import { findGameRollProblem, GAME_ROLL_LIMITS, isGameRollVisibility, type GameRoll } from "@/rules/game-roll";
+import { isCueChoice, parseWorldCue } from "@/rules/world3d/cue";
+import { findGameRollProblem, GAME_ROLL_LIMITS, isBareCast, isGameRollVisibility, isRowId, type GameRoll } from "@/rules/game-roll";
 import { parseGameRollHeroTarget } from "@/rules/game-roll-hero-target";
 import { parseGameRollSaves } from "@/rules/game-roll-saves";
 import { findGameRollTargetProblem, parseGameRollTarget } from "@/rules/game-roll-target";
@@ -14,8 +15,8 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
   if (typeof input.idempotencyKey !== "string" || !UUID.test(input.idempotencyKey)) return { problem: "bad idempotency key" };
   if (!isGameRollVisibility(input.visibility)) return { problem: "bad visibility" };
   if (input.source !== "CHARACTER" && input.source !== "FREE") return { problem: "bad source" };
-  if (input.persId !== null && !(Number.isInteger(input.persId) && (input.persId as number) > 0)) return { problem: "bad pers" };
-  if (input.fromCreatureId !== undefined && !(input.source === "FREE" && Number.isInteger(input.fromCreatureId) && (input.fromCreatureId as number) > 0)) return { problem: "bad roller creature" };
+  if (input.persId !== null && !isRowId(input.persId)) return { problem: "bad pers" };
+  if (input.fromCreatureId !== undefined && !(input.source === "FREE" && isRowId(input.fromCreatureId))) return { problem: "bad roller creature" };
   const label = typeof input.label === "string" ? input.label.trim() : "";
   if (!label || label.length > GAME_ROLL_LIMITS.label) return { problem: "bad label" };
   const rolledAt = typeof input.rolledAt === "string" ? new Date(input.rolledAt) : null;
@@ -23,9 +24,10 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
   const saves = parseGameRollSaves(input.saves);
   if (saves === undefined) return { problem: "bad saves" };
   const isSaveOnly = saves?.effect.damageType === null;
-  const rollProblem = findGameRollProblem(input.roll, { isDiceless: isSaveOnly });
+  const rollProblem = findGameRollProblem(input.roll, { isDiceless: isSaveOnly || isBareCastInput(input) });
   if (rollProblem) return { problem: rollProblem };
   if (saves?.effect.secondDamageType && (input.roll as GameRoll).groups.length !== 2) return { problem: "damage of two types needs two dice groups" };
+  if (hasForeignChoice((input.roll as GameRoll).worldCue)) return { problem: "bad spell choice" };
   const target = parseGameRollTarget(input.target);
   if (target === undefined) return { problem: "bad target" };
   const heroTarget = parseGameRollHeroTarget(input.heroTarget);
@@ -40,17 +42,27 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
       idempotencyKey: input.idempotencyKey.toLowerCase(),
       visibility: input.visibility,
       source: input.source,
-      persId: input.persId as number | null,
+      persId: input.persId,
       label,
       roll: pickRollFields(input.roll as GameRoll),
       rolledAt: alignRollTime(rolledAt, readClientTime(input.sentAt), now),
       target,
       saves,
       heroTarget,
-      fromCreatureId: (input.fromCreatureId as number | undefined) ?? null,
+      fromCreatureId: input.fromCreatureId ?? null,
       isInitiative: input.isInitiative === true && input.source === "CHARACTER" && !target && !saves && !heroTarget,
     },
   };
+}
+
+const hasForeignChoice = (cue: unknown): boolean =>
+  typeof cue === "object" && cue !== null && "choice" in cue && !isCueChoice("ruleset" in cue ? cue.ruleset : null, "spell" in cue ? cue.spell : null, cue.choice);
+
+/// Порожній кидок без заклинання так і лишається помилкою.
+function isBareCastInput({ source, roll, target, saves, heroTarget }: Record<string, unknown>): boolean {
+  if (source !== "CHARACTER" || typeof roll !== "object" || roll === null) return false;
+  const { groups, bonus, worldCue } = roll as Record<string, unknown>;
+  return Array.isArray(groups) && bonus === 0 && isBareCast({ roll: { groups, bonus, worldCue: parseWorldCue(worldCue) ?? undefined }, target, saves, heroTarget });
 }
 
 function readClientTime(value: unknown): number | null {
@@ -65,6 +77,8 @@ function alignRollTime(rolledAt: Date, sentAt: number | null, now: number): Date
 }
 
 function pickRollFields(roll: GameRoll): GameRoll {
+  /// Зіпсована постановка не скасовує кидка: шкода важливіша за картинку.
+  const worldCue = parseWorldCue(roll.worldCue);
   return {
     d20Mode: roll.d20Mode,
     modeSources: roll.modeSources,
@@ -77,5 +91,8 @@ function pickRollFields(roll: GameRoll): GameRoll {
     ...(roll.bonusParts?.length ? { bonusParts: roll.bonusParts.map(({ label, value, damageType }) => ({ label, value, ...(damageType ? { damageType } : {}) })) } : {}),
     ...(roll.mood ? { mood: roll.mood } : {}),
     ...(roll.critical ? { critical: roll.critical } : {}),
+    ...(roll.damageMultiplier ? { damageMultiplier: roll.damageMultiplier } : {}),
+    ...(worldCue ? { worldCue } : {}),
+    ...(roll.isSlotSpent === true ? { isSlotSpent: true } : {}),
   };
 }

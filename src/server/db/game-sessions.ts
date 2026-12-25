@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Prisma, Ruleset } from "@prisma/client";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
+import { findSheetDarkvisions } from "@/server/db/game-world-hero-sheets";
 import { createSharedRead } from "@/server/db/shared-read";
 import { buildRoomHeroState, COMBAT_STATE_SELECT, type RoomHeroState } from "@/server/db/hero-combat-state";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
@@ -20,18 +21,20 @@ import { buildSceneWallViews, type SceneWallView } from "@/rules/game-walls";
 import { joinCampaignTracks, readSceneAtmosphere, type AmbienceLayer, type OwnSoundKey, type SceneAtmosphere, type SoundEffectKey } from "@/rules/game-atmosphere";
 import { readSceneFloors, readShownFloor, type FloorId, type SceneFloor } from "@/rules/game-floors";
 import { buildSceneLightViews, parseDarkvisionLook, parseSceneLighting, type DarkvisionLook, type SceneLighting, type SceneLightView, type TokenLight } from "@/rules/game-lighting";
-import { findOwnDarkvisionRange } from "@/rules/senses-and-resistances";
-import { findItemDarkvisionRange, findMagicItemEffects } from "@/rules/magic-item-effects";
-import { isMagicItemActive } from "@/lib/logic/magic-item-activation";
 import { isInActiveParty, selectPartyMembers } from "@/rules/game-room-heroes";
 import { buildSceneListItems, findHeroSceneId, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapRuler } from "@/rules/map-ruler";
 import type { LiveTokenDrag } from "@/rules/live-token-drag";
+import { CONCENTRATION_EFFECT_KEY } from "@/rules/concentration";
+import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
+import { findSustainedLook } from "@/rules/world3d/spells/sustained-looks";
+import { toEntitySlug } from "@/lib/slug-utils";
 import { isTokenHiddenFromViewer, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
 import { findHeroLifeState, type HeroLifeState } from "@/rules/hero-life-state";
 import { canEditPers } from "@/server/db/pers-actions";
-import { parseCampaignHouseRules, parsePersHouseRules, type CampaignHouseRules } from "@/rules/house-rules";
+import { canBuildWorlds, isWorldEntryOpen, isWorldPartOn } from "@/server/game-sessions/world-access";
+import { parseCampaignHouseRules, type CampaignHouseRules } from "@/rules/house-rules";
 import { loadRoomCreatures, type RoomCreatureLookup } from "@/server/db/room-creatures";
 import { CAMPAIGN_FEATURE_SELECT, CAMPAIGN_SKILL_SELECT, syncCampaignCopies, type CampaignFeatureView, type CampaignSkillView } from "@/server/db/campaign-custom-content";
 export type { CampaignFeatureView, CampaignSkillView };
@@ -42,7 +45,7 @@ export const DRAWING_ROW_SELECT = { id: true, userId: true, color: true, width: 
 export const GAME_SESSION_SIGNAL_CHANNEL = "game_session";
 
 export type GameSessionRole = "GM" | "PLAYER";
-export type GameSessionFailure = "not_found" | "forbidden" | "archived" | "full" | "too_many" | "bad_name" | "bad_pers" | "bad_image" | "copy_failed" | "bad_party" | "party_limit" | "no_map" | "bad_creature" | "creature_limit" | "creature_gone" | "no_hit_points" | "combat_active" | "no_combat" | "no_combatants" | "combatant_gone" | "turn_moved" | "bad_scene" | "bad_scene_name" | "scene_limit" | "scene_in_combat" | "scene_active" | "scene_changed" | "bad_target" | "already_undone" | "already_cancelled" | "already_confirmed" | "bad_damage" | "bad_grid" | "bad_fog" | "fog_limit" | "bad_area" | "area_limit" | "area_gone" | "bad_drawing" | "drawing_limit" | "drawing_gone" | "token_image_gone" | "hero_limit" | "bad_object" | "object_limit" | "object_gone" | "bad_wall" | "wall_limit" | "wall_gone" | "door_locked" | "bad_light" | "light_limit" | "light_gone" | "bad_atmosphere" | "bad_ambience" | "bad_floor" | "floor_limit" | "sound_gone" | "bad_terrain" | "terrain_limit";
+export type GameSessionFailure = "not_found" | "forbidden" | "archived" | "full" | "too_many" | "bad_name" | "bad_pers" | "bad_image" | "copy_failed" | "bad_party" | "party_limit" | "no_map" | "bad_creature" | "creature_limit" | "creature_gone" | "no_hit_points" | "combat_active" | "no_combat" | "no_combatants" | "combatant_gone" | "turn_moved" | "bad_scene" | "no_worlds" | "bad_scene_name" | "scene_limit" | "scene_in_combat" | "scene_active" | "scene_changed" | "bad_target" | "already_undone" | "already_cancelled" | "already_confirmed" | "bad_damage" | "bad_grid" | "bad_fog" | "fog_limit" | "bad_area" | "area_limit" | "area_gone" | "bad_drawing" | "drawing_limit" | "drawing_gone" | "token_image_gone" | "hero_limit" | "bad_object" | "object_limit" | "object_gone" | "bad_wall" | "wall_limit" | "wall_gone" | "door_locked" | "bad_light" | "light_limit" | "light_gone" | "bad_atmosphere" | "bad_ambience" | "bad_floor" | "floor_limit" | "sound_gone" | "bad_terrain" | "terrain_limit";
 export type GameSessionResult<T> = { ok: true; value: T } | { ok: false; error: GameSessionFailure };
 
 export type GameSessionMemberView = {
@@ -69,7 +72,11 @@ export type GameSessionMemberView = {
   /// Сцена, яку бачить гравець цього героя; лише для майстра.
   sceneId: number | null;
   beastForm: { name: string; imageUrl: string | null } | null;
+  /// Аура заклинання, на якому герой концентрується; невидимого героя вона не видає.
+  lasting: LastingAura | null;
 };
+
+export type LastingAura = { spell: string; ruleset: Ruleset; choice?: string };
 
 export type GamePartyView = { id: number; name: string; isActive: boolean };
 export type PartyHeroView = { heroId: number; name: string | null; playerName: string; partyId: number | null };
@@ -117,6 +124,9 @@ export type GameSessionView = {
   terrainRevision: number;
   floors: SceneFloor[];
   shownFloor: FloorId;
+  /// Сцена має 3D-світ; сам світ вантажиться окремо, після входу.
+  world: { isOpen: boolean; hasFullEffects: boolean } | null;
+  canBuildWorlds: boolean;
 };
 
 export type GameSessionListItem = { id: number; name: string; isArchived: boolean; myRole: GameSessionRole; memberCount: number; updatedAt: string };
@@ -165,6 +175,11 @@ export async function signalMapRuler(sessionId: number, userId: number, sceneId:
   await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "ruler", u: userId, c: sceneId, r: ruler })})`;
 }
 
+/// Уже записаний кидок змінився (повернуто шкоду): нової події немає, тож відкриті журнали перечитують саме його.
+export async function signalRollChanged(sessionId: number, seq: number): Promise<void> {
+  await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "changed", q: seq })})`;
+}
+
 export async function signalSceneSound(sessionId: number, userId: number, sceneId: number, key: SoundEffectKey | OwnSoundKey): Promise<void> {
   await prisma.$executeRaw`SELECT pg_notify(${GAME_SESSION_SIGNAL_CHANNEL}, ${JSON.stringify({ s: sessionId, k: "sound", u: userId, c: sceneId, n: key })})`;
 }
@@ -179,8 +194,8 @@ export async function signalPersRooms(persId: number): Promise<void> {
   await Promise.all(rooms.map((room) => signalGameSession(room.gameSessionId, "members")));
 }
 
-export async function findMembership(sessionId: number, userId: number) {
-  return prisma.gameSessionMember.findUnique({
+export async function findMembership(sessionId: number, userId: number, db: Prisma.TransactionClient = prisma) {
+  return db.gameSessionMember.findUnique({
     where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } },
     select: { role: true, persId: true, openSceneId: true, gameSession: { select: { archivedAt: true, name: true, activeSceneId: true } } },
   });
@@ -224,11 +239,15 @@ const readRoomFacts = createSharedRead(async (sessionId: number) => {
   const [session, heroTokens, sceneTools] = await Promise.all([findSessionWithMembers(sessionId), findSceneHeroTokens(sessionId), findShownSceneTools(sessionId)]);
   if (!session) return null;
   const beastForms = session.members.flatMap((member) => member.pers?.wildshapes ?? []);
-  return { session, heroTokens, sceneTools, findCreature: await loadRoomCreatures([...session.mapCreatures, ...beastForms]) };
+  const [findCreature, darkvisions] = await Promise.all([
+    loadRoomCreatures([...session.mapCreatures, ...beastForms]),
+    findSheetDarkvisions(session.members.flatMap((member) => member.persId ?? [])),
+  ]);
+  return { session, heroTokens, sceneTools, findCreature, darkvisions };
 });
 type RoomFacts = NonNullable<Awaited<ReturnType<typeof readRoomFacts>>>;
 
-function buildSessionView({ session, heroTokens, sceneTools, findCreature }: RoomFacts, viewerUserId: number): GameSessionView | null {
+function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkvisions }: RoomFacts, viewerUserId: number): GameSessionView | null {
   const me = session.members.find((member) => member.userId === viewerUserId && member.heroSlot === 0);
   if (!me) return null;
   const members = selectPartyMembers(session.members, session.activePartyId, viewerUserId);
@@ -245,7 +264,8 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature }: Roo
   const isCombatShown = isGm || viewedSceneId === combatSceneId;
   const openSceneIds = new Map(session.members.flatMap((member) => (member.heroSlot === 0 ? [[member.userId, member.openSceneId] as const] : [])));
   const houseRules = parseCampaignHouseRules(session.houseRules);
-  const viewedMapKey = session.scenes.find((scene) => scene.id === viewedSceneId)?.mapImageKey ?? null;
+  const viewedScene = session.scenes.find((scene) => scene.id === viewedSceneId);
+  const viewedMapKey = viewedScene?.mapImageKey ?? null;
   const viewedTools = sceneTools.find((scene) => scene.id === viewedSceneId);
   const floors = readSceneFloors(viewedTools?.floors);
   const tokenByHeroId = new Map(heroTokens.filter((token) => token.sceneId === viewedSceneId).map((token) => [token.memberId, token]));
@@ -280,11 +300,12 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature }: Roo
       conditions: normalizeTokenConditions(member),
       lifeState: findHeroLifeState(member.pers, houseRules.deathHpThreshold),
       heroState: member.pers && (isGm || member.userId === viewerUserId) ? buildRoomHeroState(member.pers) : null,
-      ...findHeroSight(tokenByHeroId.get(member.id), member.pers),
+      ...findHeroSight(tokenByHeroId.get(member.id), member.persId === null ? undefined : darkvisions.get(member.persId)),
       floor: tokenByHeroId.get(member.id)?.floor ?? null,
       elevationFeet: tokenByHeroId.get(member.id)?.elevationFeet ?? 0,
       sceneId: isGm ? findHeroSceneId({ role: member.role, openSceneId: openSceneIds.get(member.userId) ?? null }, session.activeSceneId) : null,
       beastForm: findBeastForm(member.pers?.wildshapes[0], findCreature),
+      lasting: isTokenHiddenFromViewer({ userId: viewerUserId, isGm }, member, member.conditions) ? null : findLastingAura(member.pers),
     })),
     creatures,
     creatureNameMode: parseTokenNameMode(session.creatureNameMode) ?? "short",
@@ -312,6 +333,8 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature }: Roo
     terrainRevision: viewedTools?.terrainRevision ?? 0,
     floors,
     shownFloor: readShownFloor(viewedTools?.shownFloor, floors),
+    world: viewedScene?.world ? { isOpen: isWorldEntryOpen(), hasFullEffects: isWorldPartOn("effects") } : null,
+    canBuildWorlds: isGm && canBuildWorlds(viewerUserId),
   };
 }
 
@@ -342,6 +365,14 @@ function findBeastForm(form: { creatureKey: string; ruleset: Ruleset } | undefin
   return { name: creature?.name ?? form.creatureKey, imageUrl: creature?.imageUrl ?? null };
 }
 
+function findLastingAura(pers: SessionMembers[number]["pers"]): LastingAura | null {
+  const { spell, spellChoice } = pers?.effects[0] ?? {};
+  if (!pers || !spell) return null;
+  const aura = findSpatialProfile(pers.ruleset, toEntitySlug(spell.engName));
+  /// Виявлення магії й подібне бачить лише сам заклинач, тож назви закляття кімната не отримує.
+  return aura && findSustainedLook(aura.ruleset, aura.key) ? { spell: aura.key, ruleset: aura.ruleset, ...(spellChoice ? { choice: spellChoice } : {}) } : null;
+}
+
 function findSessionWithMembers(sessionId: number) {
   return prisma.gameSession.findUnique({
     where: { id: sessionId },
@@ -363,7 +394,7 @@ function findSessionWithMembers(sessionId: number) {
       combatSceneId: true,
       combatTurn: true,
       combatCurrentCombatantId: true,
-      scenes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true, folder: true, mapImageKey: true } },
+      scenes: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true, folder: true, mapImageKey: true, world: { select: { id: true } } } },
       combatants: { select: { id: true, persId: true, gameMapCreatureId: true, initiative: true, initiativeBonus: true, sortTiebreak: true } },
       members: {
         orderBy: [{ joinedAt: "asc" }, { userId: "asc" }, { heroSlot: "asc" }],
@@ -379,7 +410,7 @@ function findSessionWithMembers(sessionId: number) {
           openSceneId: true,
           conditions: true,
           exhaustionLevel: true,
-          pers: { select: { name: true, portraitKey: true, ...COMBAT_STATE_SELECT, ...DARKVISION_SELECT, wildshapes: { where: { isActive: true }, take: 1, select: { persWildshapeId: true, currentHp: true, creatureKey: true, ruleset: true } } } },
+          pers: { select: { name: true, ruleset: true, portraitKey: true, effects: { where: { effectKey: CONCENTRATION_EFFECT_KEY }, take: 1, select: { spellId: true, spellChoice: true, spell: { select: { engName: true } } } }, ...COMBAT_STATE_SELECT, wildshapes: { where: { isActive: true }, take: 1, select: { persWildshapeId: true, currentHp: true, creatureKey: true, ruleset: true } } } },
           user: { select: { id: true, displayName: true, name: true, image: true } },
         },
       },
@@ -448,33 +479,9 @@ function findSceneHeroTokens(sessionId: number) {
 
 type SceneHeroToken = Awaited<ReturnType<typeof findSceneHeroTokens>>[number];
 
-const SPECIES_FEATURE_SELECT = { select: { feature: { select: { darkvisionRange: true } } } };
-/// shortcut: темний зір беремо з рис виду, власних фіч героя й активних предметів — у сіді він більше ніде не задається; якщо зʼявиться в класах, рахувати через calculateDarkvisionRange.
-const DARKVISION_SELECT = {
-  race: { select: { traits: SPECIES_FEATURE_SELECT } },
-  subrace: { select: { traits: SPECIES_FEATURE_SELECT } },
-  raceVariants: { select: { traits: SPECIES_FEATURE_SELECT } },
-  raceChoiceOptions: { select: { traits: SPECIES_FEATURE_SELECT } },
-  features: SPECIES_FEATURE_SELECT,
-  magicItems: { where: { isEquipped: true }, select: { isEquipped: true, isAttuned: true, magicItem: { select: { name: true, engName: true, ruleset: true, requiresAttunement: true } } } },
-  houseRules: true,
-} as const;
-
-type FeatureLinks = { traits: Array<{ feature: { darkvisionRange: number | null } }> };
-type DarkvisionItemLink = { isEquipped: boolean; isAttuned: boolean; magicItem: { name: string; engName: string | null; ruleset: string | null; requiresAttunement: boolean } };
-type DarkvisionPers = { race: FeatureLinks; subrace: FeatureLinks | null; raceVariants: FeatureLinks[]; raceChoiceOptions: FeatureLinks[]; features: Array<{ feature: { darkvisionRange: number | null } }>; magicItems: DarkvisionItemLink[]; houseRules: unknown };
-
 /// Поправка майстра на токені переважає зір з листа.
-function findHeroSight(token: SceneHeroToken | undefined, pers: DarkvisionPers | null): { light: TokenLight; darkvisionFeet: number } {
-  const fromSheet = pers ? findHeroDarkvisionRange(pers) : null;
-  return { light: { brightFeet: token?.lightBrightFeet ?? 0, dimFeet: token?.lightDimFeet ?? 0 }, darkvisionFeet: token?.darkvisionFeet ?? fromSheet ?? 0 };
-}
-
-function findHeroDarkvisionRange(pers: DarkvisionPers): number | null {
-  const links = [pers.race, ...(pers.subrace ? [pers.subrace] : []), ...pers.raceVariants, ...pers.raceChoiceOptions].flatMap((owner) => owner.traits);
-  const ownRange = findOwnDarkvisionRange([...links, ...pers.features].map((link) => link.feature), parsePersHouseRules(pers.houseRules).darkvisionRange);
-  const items = pers.magicItems.filter(isMagicItemActive).map((link) => ({ name: link.magicItem.name, effects: findMagicItemEffects(link.magicItem) }));
-  return findItemDarkvisionRange(items, ownRange);
+function findHeroSight(token: SceneHeroToken | undefined, sheetDarkvision = 0): { light: TokenLight; darkvisionFeet: number } {
+  return { light: { brightFeet: token?.lightBrightFeet ?? 0, dimFeet: token?.lightDimFeet ?? 0 }, darkvisionFeet: token?.darkvisionFeet ?? sheetDarkvision };
 }
 
 /// Чорне поле довкола мапи — запасник майстра: гравці бачать героя там як непоставленого.

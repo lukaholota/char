@@ -52,7 +52,9 @@
     ".next-ammo-probe/types/**/*.ts",
     ".next-ammo-probe/dev/types/**/*.ts",
     ".next-browser-check/types/**/*.ts",
-    ".next-browser-check/dev/types/**/*.ts"
+    ".next-browser-check/dev/types/**/*.ts",
+    ".next-world3d/types/**/*.ts",
+    ".next-world3d/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

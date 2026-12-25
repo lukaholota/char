@@ -1,0 +1,30 @@
+import { PATH_AND_SIGHT, type FactBatch } from "./fact-batch";
+
+/// Лише те, що 2024 змінила проти спільних фактів.
+export const FACTS_2024: readonly FactBatch[] = [
+  { reach: "ranged", rangeFeet: 10, aims: "creature", center: "target", blockedBy: PATH_AND_SIGHT, keys: "friends" },
+  { blockedBy: ["path"], keys: "vicious-mockery chromatic-orb water-breathing water-walk wind-walk divine-word tsunami prismatic-wall storm-of-vengeance" },
+  { reach: "self", rangeFeet: 0, aims: "nothing", center: "caster", blockedBy: [], keys: "shillelagh true-strike swift-quiver heroes-feast" },
+  { aims: "point", picks: 1, shape: { shape: "sphere", sizeFeet: 5 }, center: "point", blockedBy: ["path"], keys: "acid-splash" },
+  { reach: "ranged", rangeFeet: 15, keys: "spare-the-dying" },
+  { reach: "touch", rangeFeet: 5, keys: "chill-touch" },
+  { rangeFeet: 30, blockedBy: ["path"], keys: "poison-spray" },
+  { shape: { shape: "sphere", sizeFeet: 30 }, isAttached: true, blockedBy: ["path"], keys: "detect-evil-and-good detect-magic detect-poison-and-disease" },
+  { rangeFeet: 60, keys: "witch-bolt giant-insect grasping-vine conjure-fey" },
+  { blockedBy: PATH_AND_SIGHT, keys: "dissonant-whispers mass-cure-wounds" },
+  { rangeFeet: 60, aims: "point", shape: { shape: "sphere", sizeFeet: 5 }, center: "point", keys: "sleep" },
+  { reach: "touch", keys: "cordon-of-arrows" },
+  { picks: 5, blockedBy: ["path"], keys: "prayer-of-healing" },
+  { rangeFeet: 120, keys: "mind-spike blindness-deafness" },
+  { shape: { shape: "sphere", sizeFeet: 20 }, keys: "spike-growth" },
+  { shape: { shape: "cylinder", sizeFeet: 20, heightFeet: 40 }, keys: "sleet-storm" },
+  { rangeFeet: 30, keys: "banishment" },
+  { reach: "self", rangeFeet: 0, aims: "nothing", shape: { shape: "sphere", sizeFeet: 10 }, center: "caster", isAttached: true, blockedBy: ["path"], keys: "conjure-woodland-beings" },
+  { reach: "self", rangeFeet: 0, aims: "nothing", shape: { shape: "sphere", sizeFeet: 15 }, center: "caster", isAttached: true, blockedBy: ["path"], keys: "conjure-minor-elementals" },
+  { rangeFeet: 60, blockedBy: PATH_AND_SIGHT, keys: "conjure-elemental" },
+  { picks: 1, keys: "animate-objects" },
+  { reach: "self", rangeFeet: 0, aims: "nothing", center: "caster", keys: "dream" },
+  { shape: { shape: "cylinder", sizeFeet: 10, heightFeet: 40 }, keys: "conjure-celestial" },
+  { rangeFeet: 90, keys: "mordenkainens-sword" },
+  { reach: "ranged", rangeFeet: 60, blockedBy: PATH_AND_SIGHT, keys: "power-word-heal" },
+];

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { GameRoll } from "@/rules/game-roll";
+import { splitSaveDamage } from "@/rules/game-roll-saves";
 import { parseGameRollDraft } from "./parse-game-roll-draft";
 
 const NOW = Date.parse("2026-11-02T15:17:00Z");
@@ -46,6 +48,14 @@ describe("ряткидки цілей", () => {
     const result = parseGameRollDraft(sheetBody({ saves: iceStorm, roll: twoGroups }), NOW);
     expect("draft" in result && result.draft.saves?.effect).toMatchObject({ damageType: "bludgeoning", secondDamageType: "cold" });
     expect(parseGameRollDraft(sheetBody({ saves: iceStorm }), NOW)).toEqual({ problem: "damage of two types needs two dice groups" });
+  });
+
+  it("÷2 на шкоді двох типів лишається в збереженому кидку, інакше частини типів не сходяться з підсумком", () => {
+    const iceStorm = { ...saves, spell: { engName: "Ice Storm", level: 4, ruleset: "RULES_2014" } };
+    const halved: GameRoll = { ...damage, groups: [{ sides: 8, values: [5, 4] }, { sides: 6, values: [6, 3, 2, 5] }], damageMultiplier: 0.5, total: 12 };
+    const result = parseGameRollDraft(sheetBody({ saves: iceStorm, roll: halved }), NOW);
+    if (!("draft" in result) || !result.draft.saves) throw new Error("draft expected");
+    expect(splitSaveDamage(result.draft.roll, result.draft.saves.effect)).toEqual(splitSaveDamage(halved, result.draft.saves.effect));
   });
 
   it("відмовляє ряткидкам разом з ціллю, з к20 чи з зіпсованим записом; заклинання зі статблоку — як із листа", () => {
@@ -116,5 +126,22 @@ describe("настрій кидка", () => {
     const plain = withMood(undefined);
     expect("draft" in plain && "mood" in plain.draft.roll).toBe(false);
     expect(withMood("<script>")).toEqual({ problem: "bad mood" });
+  });
+});
+
+describe("місце дії у 3D-світі", () => {
+  const withCue = (worldCue: unknown) => {
+    const body = draftBody({ rolledAt: new Date(NOW).toISOString() });
+    const result = parseGameRollDraft({ ...body, roll: { ...body.roll, worldCue } }, NOW);
+    return "draft" in result ? result.draft.roll : null;
+  };
+  const cue = { sceneId: 119, from: "hero:7", spell: "Fireball", volume: { shape: "sphere", origin: [0, 4572, 0], sizeFeet: 20 } };
+
+  it("лишає справне, а зіпсоване відкидає без шкоди для кидка", () => {
+    expect(withCue({ ...cue, note: "<script>" })?.worldCue).toEqual(cue);
+    expect(withCue({ ...cue, volume: null })?.worldCue).toEqual({ ...cue, volume: null });
+    const spoiled = withCue({ ...cue, sceneId: "119" });
+    expect(spoiled).toMatchObject({ total: 12 });
+    expect(spoiled).not.toHaveProperty("worldCue");
   });
 });

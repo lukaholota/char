@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Ability } from "@/lib/prisma-enums";
 import type { Feature } from "@prisma/client";
@@ -57,7 +57,7 @@ export type SheetStatesControl = {
   setBuff: (key: SpellBuffKey, isActive: boolean, source?: { spell: EffectSpell | null; endsWithConcentration: boolean }) => void;
   setExhaustion: (level: number) => void;
   setItemState: (magicItemId: number, isActive: boolean) => void;
-  onSpellCast: (spell: EffectSpell, slotLabel?: string, options?: { isTargetedOnMap?: boolean }) => void;
+  onSpellCast: (spell: EffectSpell, slotLabel?: string, options?: { isTargetedOnMap?: boolean; choice?: string }) => void;
   promptConcentrationCheck: (damage: number) => void;
 };
 
@@ -106,11 +106,10 @@ export function useSheetStates(input: {
   );
 
   const setConcentrationOn = useCallback(
-    (spell: EffectSpell | null) => {
+    (spell: EffectSpell | null, { isNewCast, choice }: { isNewCast?: true; choice?: string } = {}) => {
       endRoomBlessing(findConcentration(persRef.current)?.spell, spell);
-      return commit((current) => markConcentration(current, spell), { kind: "concentration", spellId: spell?.spellId ?? null }, () =>
-        setConcentration({ persId: pers.persId, spellId: spell?.spellId ?? null }),
-      );
+      const change = { spellId: spell?.spellId ?? null, ...(isNewCast ? { isNewCast } : {}), ...(choice ? { choice } : {}) };
+      return commit((current) => markConcentration(current, spell, choice), { kind: "concentration", ...change }, () => setConcentration({ persId: pers.persId, ...change }));
     },
     [commit, pers.persId],
   );
@@ -141,10 +140,10 @@ export function useSheetStates(input: {
   );
 
   const onSpellCast = useCallback(
-    (spell: EffectSpell, slotLabel?: string, options?: { isTargetedOnMap?: boolean }) => {
+    (spell: EffectSpell, slotLabel?: string, options?: { isTargetedOnMap?: boolean; choice?: string }) => {
       const plan = planSpellCast(persRef.current, spell);
       const source = { spell, endsWithConcentration: plan.isConcentration };
-      if (plan.isConcentration) void setConcentrationOn(spell);
+      if (plan.isConcentration) void setConcentrationOn(spell, { isNewCast: true, choice: options?.choice });
       const offered = options?.isTargetedOnMap ? null : plan.offeredBuff;
       toast(plan.title, {
         description: [slotLabel, plan.endedName ? `«${plan.endedName}» завершено` : null].filter(Boolean).join(" · ") || undefined,
@@ -154,6 +153,7 @@ export function useSheetStates(input: {
     [setBuff, setConcentrationOn],
   );
 
+  const saveOffers = useRef<(string | number)[]>([]);
   const promptConcentrationCheck = useCallback(
     (damage: number) => {
       const concentration = findConcentration(pers);
@@ -173,14 +173,20 @@ export function useSheetStates(input: {
             onResult: (isSuccess) => {
               if (isSuccess) return;
               void setConcentrationOn(null);
-              toast(`Концентрацію на «${name}» втрачено`, { action: { label: "Повернути", onClick: () => void setConcentrationOn(concentration.spell) } });
+              toast(`Концентрацію на «${name}» втрачено`, { action: { label: "Повернути", onClick: () => void setConcentrationOn(concentration.spell, { choice: concentration.spellChoice ?? undefined }) } });
             },
           },
         });
-      toast(`Ряткидок концентрації · СК ${dc}`, { description: `«${name}»`, duration: 15000, action: { label: "Кинути", onClick: rollSave } });
+      saveOffers.current.push(toast(`Ряткидок концентрації · СК ${dc}`, { description: `«${name}»`, duration: 15000, action: { label: "Кинути", onClick: rollSave } }));
     },
     [openRoll, pers, setConcentrationOn, statesPers],
   );
+
+  /// Концентрацію міг зняти й сервер (0 ПЗ у 3D-світі): кидати за неї вже нема за що.
+  const isConcentrating = findConcentration(pers) !== null;
+  useEffect(() => {
+    if (!isConcentrating) saveOffers.current.splice(0).forEach((offer) => toast.dismiss(offer));
+  }, [isConcentrating]);
 
   return {
     pers,

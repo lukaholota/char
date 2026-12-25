@@ -16,9 +16,12 @@ import {
 import { findViewedSceneId } from "@/rules/game-scenes";
 import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
+import { isTokenInvisible } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
 import { findRoomCreature } from "@/server/db/room-creatures";
+import { signalWithin } from "@/server/db/game-session-signals";
+import { signalGameWorld } from "@/server/db/game-worlds";
 import { linkPersCreature } from "@/server/db/linked-creatures";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { buildCreatureLookFilter, isOwnTokenImage } from "@/server/db/token-images";
@@ -43,10 +46,21 @@ export async function setMapCreatureController(sessionId: number, userId: number
   const [gm, hero] = await Promise.all([findActiveGmSession(sessionId, userId), heroId === null ? null : findRoomHero(sessionId, heroId)]);
   if (!gm.ok) return gm;
   if (heroId !== null && hero?.persId == null) return fail("bad_pers");
-  const changed = await prisma.gameMapCreature.updateMany({ where: { id: creatureId, gameSessionId: sessionId }, data: { controllerMemberId: heroId } });
-  if (!changed.count) return fail("creature_gone");
-  await signalGameSession(sessionId, "session");
-  return { ok: true, value: null };
+  return prisma.$transaction(async (tx) => {
+    const [locked] = await tx.$queryRaw<{ former: number | null }[]>`
+      SELECT m.user_id AS former FROM game_map_creature c LEFT JOIN game_session_member m ON m.game_session_member_id = c.controller_member_id
+      WHERE c.game_map_creature_id = ${creatureId} AND c.game_session_id = ${sessionId} FOR UPDATE OF c`;
+    if (!locked) return fail("creature_gone");
+    const { conditions, controller, worldActors } = await tx.gameMapCreature.update({
+      where: { id: creatureId }, data: { controllerMemberId: heroId },
+      select: { conditions: true, controller: { select: { userId: true } }, worldActors: { select: { world: { select: { sceneId: true } } } } },
+    });
+    /// Невидиму істоту сервер показує лише її власникові, тож старий і новий мусять перечитати світ.
+    const owners = [locked.former, controller?.userId].flatMap((id) => id ?? []);
+    for (const { world } of worldActors) await signalGameWorld(sessionId, world.sceneId, isTokenInvisible(conditions), owners, tx);
+    await signalWithin(tx, sessionId, "session");
+    return { ok: true as const, value: null };
+  });
 }
 
 export async function addMapCreatures(sessionId: number, userId: number, input: NewMapCreatures): Promise<GameSessionResult<{ name: string }>> {
@@ -73,6 +87,11 @@ export async function summonMapCreature(sessionId: number, userId: number, summo
   return placeSceneCreatures(sessionId, sceneId, input, { tokenX: summon.position.x, tokenY: summon.position.y, controllerMemberId: hero.id });
 }
 
+const SCENE_GROUND = { mapImageKey: true, world: { select: { id: true } } } as const;
+
+/// У 3D-світі істота спершу без місця: точку опори дає лише команда світу.
+const hasGround = (scene: { mapImageKey: string | null; world: unknown }) => scene.mapImageKey !== null || scene.world !== null;
+
 type CreaturePlacement = { tokenX?: number; tokenY?: number; controllerMemberId?: number };
 
 async function placeSceneCreatures(sessionId: number, sceneId: number | null, input: NewMapCreatures, placement: CreaturePlacement): Promise<GameSessionResult<{ name: string }>> {
@@ -82,8 +101,8 @@ async function placeSceneCreatures(sessionId: number, sceneId: number | null, in
   const added = await prisma.$transaction(async (tx) => {
     // Рядок кімнати під замком: два швидкі додавання не візьмуть ті самі номери.
     await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
-    const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: { mapImageKey: true } });
-    if (!scene?.mapImageKey) return fail("no_map");
+    const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: SCENE_GROUND });
+    if (!scene || !hasGround(scene)) return fail("no_map");
     const existing = await tx.gameMapCreature.findMany({ where: { gameSceneId: sceneId }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
     if (existing.length + input.count > MAP_CREATURE_LIMITS.perScene) return fail("creature_limit");
     const group = findCreatureGroupKey(input);
@@ -92,7 +111,7 @@ async function placeSceneCreatures(sessionId: number, sceneId: number | null, in
     await tx.gameMapCreature.createMany({
       data: findFreeCreatureNumbers(taken, input.count).map((number) => {
         const hpMax = rollCreatureMaxHitPoints(entry.hp);
-        return { gameSessionId: sessionId, gameSceneId: sceneId, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? look?.customImageKey ?? null, ...placement };
+        return { gameSessionId: sessionId, gameSceneId: sceneId, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? look?.customImageKey ?? null, controllerMemberId: placement.controllerMemberId, ...(scene.world ? {} : { tokenX: placement.tokenX, tokenY: placement.tokenY }) };
       }),
     });
     return { ok: true as const, value: { name: input.customName ?? entry.name } };
@@ -107,9 +126,9 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
   if (!gm.ok) return gm;
   const duplicated = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
-    const [original, scene] = await Promise.all([tx.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId } }), tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: { mapImageKey: true } })]);
+    const [original, scene] = await Promise.all([tx.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId } }), tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: SCENE_GROUND })]);
     if (!original?.gameSceneId) return fail("creature_gone");
-    if (!scene?.mapImageKey) return fail("no_map");
+    if (!scene || !hasGround(scene)) return fail("no_map");
     const entry = await findRoomCreature(original.creatureKey, original.ruleset);
     if (!entry) return fail("bad_creature");
     const siblings = await tx.gameMapCreature.findMany({ where: { gameSceneId: sceneId }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
@@ -118,7 +137,7 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     const taken = siblings.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
     const isWalking = original.gameSceneId !== sceneId;
     const [number] = isWalking && !taken.includes(original.number) ? [original.number] : findFreeCreatureNumbers(taken, 1);
-    const at = pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step, OFF_MAP_REACH));
+    const at = scene.world ? null : pastedAt ?? (original.tokenX === null || original.tokenY === null ? null : findPastePosition({ x: original.tokenX, y: original.tokenY }, step, OFF_MAP_REACH));
     const hpMax = rollCreatureMaxHitPoints(entry.hp);
     const { id: _id, createdAt: _createdAt, groupKey: _groupKey, conditions, exhaustionLevel, resources, ...look } = original;
     const state = isWalking ? { conditions, exhaustionLevel, floor: null } : { hpMax, hpCurrent: hpMax, hpTemp: 0 };

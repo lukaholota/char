@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import { InstancedMesh, Vector3 } from "three";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
+import type { PropModel } from "@/rules/world3d/props";
+
+const place = (...models: PropModel[]): WorldNode[] => models.map((model, index) => ({ id: `${model}${index}`, kind: "prop", at: [index * 3000, 0, 0], yaw: 0, model, scale: 1 }));
+const isPack = (url: string) => url.endsWith(".bin");
+
+/// Модулі тримають пакети між входами, тож кожен тест бере їх свіжими.
+async function openRoom() {
+  vi.resetModules();
+  const [{ openPropModels, needModels, findPackedModel }, { WorldMesh }, material] = await Promise.all([
+    import("@/components/games/world3d/prop-models"), import("@/components/games/world3d/world-mesh"), import("@/components/games/world3d/world-material"),
+  ]);
+  const shared = material.createSharedUniforms();
+  const world = new WorldMesh({ solid: material.createWorldMaterial(shared, "solid"), terrain: material.createWorldMaterial(shared, "terrain"), shadows: material.createShadowMaterials(shared) });
+  const wake = vi.fn();
+  const open = (quality: "high" | "light" = "light") => {
+    const extension = openPropModels({ stage: { quality, refreshModels: () => world.refresh() } as never, wake });
+    wake.mockClear();
+    return extension;
+  };
+  const show = (nodes: WorldNode[]) => world.show(nodes, EMPTY_RUNTIME);
+  return { open, show, wake, needModels, findPackedModel, world };
+}
+
+describe("моделі за потребою", () => {
+  const asked: string[] = [];
+  const broken = new Set<string>();
+  const listPacks = () => asked.filter(isPack).map((url) => url.split("/").pop());
+
+  beforeEach(() => {
+    asked.length = 0;
+    broken.clear();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", async (address: string) => {
+      const url = address.split("?")[0];
+      asked.push(url);
+      if ([...broken].some((part) => url.includes(part))) return new Response(null, { status: 503 });
+      return new Response(new Uint8Array(readFileSync(`public${url}`)));
+    });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it("сцена зі столом просить лише меблі, а доставлений саркофаг — ще й підземелля", async () => {
+    const room = await openRoom();
+    room.show(place("table"));
+    room.open();
+    await room.needModels([]);
+    expect(listPacks()).toEqual(["furniture.bin"]);
+    room.show(place("table", "chair", "sarcophagus"));
+    await room.needModels([]);
+    expect(listPacks()).toEqual(["furniture.bin", "dungeon.bin"]);
+    expect(room.findPackedModel("sarcophagus")).not.toBeNull();
+  });
+
+  it.each(["roundTable", "bench", "stool", "sack", "sackPile"] as const)("%s, розставлений ще до моделі, видно відразу, а пакет його лише уточнює", async (model) => {
+    const room = await openRoom();
+    const [{ findPropDraw }, { createDice, MeshWriter }] = await Promise.all([import("@/components/games/world3d/draw-props"), import("@/components/games/world3d/mesh-writer")]);
+    const countPoints = () => {
+      const writer = new MeshWriter();
+      findPropDraw(model)(writer, createDice(7), null, "green");
+      writer.bake();
+      return writer.build().getAttribute("position").count;
+    };
+    const early = countPoints();
+    expect(early).toBeGreaterThan(0);
+    room.show(place(model));
+    room.open();
+    await room.needModels([]);
+    expect(room.findPackedModel(model)).not.toBeNull();
+    expect(countPoints()).toBeGreaterThan(early);
+  });
+
+  it("намальоване кодом не вантажить жодного пакета", async () => {
+    const room = await openRoom();
+    room.show(place("oak", "rug"));
+    room.open();
+    await room.needModels([]);
+    expect(listPacks()).toEqual([]);
+  });
+
+  it("кілька пакетів — одна перемальовка, і жоден не їде двічі", async () => {
+    const room = await openRoom();
+    room.open();
+    room.show(place("table", "barrel", "sarcophagus"));
+    await Promise.all([room.needModels(["table"]), room.needModels(["altar", "table"])]);
+    expect(room.wake).toHaveBeenCalledTimes(1);
+    room.show(place("table", "barrel", "sarcophagus", "altar"));
+    await room.needModels(["table", "altar"]);
+    expect(listPacks().sort()).toEqual(["dungeon.bin", "furniture.bin", "storage.bin", "temple.bin"]);
+    expect(asked.filter((url) => url.endsWith("manifest.json"))).toHaveLength(2);
+  });
+
+  it("пакет, що не приїхав, решті не заважає й пробується знову сам", async () => {
+    const room = await openRoom();
+    broken.add("dungeon");
+    room.open();
+    room.show(place("table", "sarcophagus"));
+    await room.needModels([]);
+    expect(room.findPackedModel("table")).not.toBeNull();
+    expect(room.findPackedModel("sarcophagus")).toBeNull();
+    broken.clear();
+    room.wake.mockClear();
+    await vi.advanceTimersByTimeAsync(2000);
+    await vi.waitFor(() => expect(room.findPackedModel("sarcophagus")).not.toBeNull());
+    expect(room.wake).toHaveBeenCalledTimes(1);
+    expect(listPacks()).toEqual(["furniture.bin", "dungeon.bin", "dungeon.bin"]);
+  });
+
+  const countDrawnFaces = ({ world }: Awaited<ReturnType<typeof openRoom>>) => {
+    world.animate(0, 0, new Vector3(0, 1, 1));
+    let faces = 0;
+    world.root.traverseVisible((mesh) => { if (mesh instanceof InstancedMesh && mesh.geometry.index) faces += (mesh.count * mesh.geometry.index.count) / 3; });
+    return faces;
+  };
+  const [, { triangles: [NEAR_FACES, MIDDLE_FACES] }] = Object.entries(JSON.parse(readFileSync("public/world3d/decor/manifest.json", "utf8")).packs.furniture.models as Record<string, { triangles: number[] }>).find(([name]) => name === "table")!;
+
+  it("Економний докладних сіток не просить, а перехід на Високий довозить їх без порожнього місця", async () => {
+    const room = await openRoom();
+    room.show(place("table"));
+    const light = room.open("light");
+    await room.needModels([]);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(listPacks()).toEqual(["furniture.bin"]);
+    expect(countDrawnFaces(room)).toBe(MIDDLE_FACES);
+
+    light.dispose();
+    room.open("high");
+    expect(countDrawnFaces(room)).toBe(MIDDLE_FACES);
+    await vi.waitFor(() => expect(room.wake).toHaveBeenCalledTimes(1));
+    expect(listPacks()).toEqual(["furniture.bin", "furniture-near.bin"]);
+    expect(countDrawnFaces(room)).toBe(NEAR_FACES);
+  });
+
+  it("докладна сітка, що не приїхала, лишає середню й пробується знову сама", async () => {
+    const room = await openRoom();
+    broken.add("-near");
+    room.show(place("table"));
+    room.open("high");
+    await room.needModels([]);
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
+    expect(countDrawnFaces(room)).toBe(MIDDLE_FACES);
+    broken.clear();
+    await vi.advanceTimersByTimeAsync(4000);
+    await vi.waitFor(() => expect(countDrawnFaces(room)).toBe(NEAR_FACES));
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(listPacks()).toEqual(["furniture.bin", "furniture-near.bin", "furniture-near.bin"]);
+  });
+
+  it("без описів пакетів світ відкривається, а після виходу ніхто їх не смикає", async () => {
+    const room = await openRoom();
+    broken.add("manifest");
+    room.show(place("table"));
+    const extension = room.open();
+    await room.needModels([]);
+    expect(room.findPackedModel("table")).toBeNull();
+    extension.dispose();
+    const before = asked.length;
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(asked).toHaveLength(before);
+    broken.clear();
+    room.open();
+    await room.needModels([]);
+    expect(room.findPackedModel("table")).not.toBeNull();
+  });
+});

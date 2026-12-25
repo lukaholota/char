@@ -11,12 +11,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (member instanceof NextResponse) return member;
   const releaseSlot = tryOpenStreamSlot(member.userId);
   if (!releaseSlot) return respondWithError(429, "too_many_streams");
-  request.signal.addEventListener("abort", releaseSlot);
 
   const afterSeq = parseSeq(request.nextUrl.searchParams.get("after") ?? request.headers.get("last-event-id"));
-  const stream = openGameSessionStream({ sessionId: member.sessionId, userId: member.userId, afterSeq, abortSignal: request.signal });
-  const released = stream.pipeThrough(new TransformStream({ flush: releaseSlot }));
-  return new Response(released, {
+  const stream = openGameSessionStream({ sessionId: member.sessionId, userId: member.userId, afterSeq, abortSignal: request.signal, onClose: releaseSlot });
+  return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-store, no-transform, private",

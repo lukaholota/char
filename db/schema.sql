@@ -1605,6 +1605,34 @@ ALTER SEQUENCE public.background_background_id_seq OWNED BY public.background.ba
 
 
 --
+-- Name: character_appearance; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.character_appearance (
+    pers_id integer NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    recipe jsonb,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    draft jsonb,
+    draft_revision integer DEFAULT 1 NOT NULL,
+    world_asset_id integer
+);
+
+
+--
+-- Name: character_weapon_look; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.character_weapon_look (
+    pers_weapon_id integer NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    look jsonb NOT NULL,
+    world_asset_id integer,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: choice_option; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2983,6 +3011,18 @@ CREATE TABLE public.game_session (
     CONSTRAINT game_session_creature_name_mode_check CHECK (((creature_name_mode)::text = ANY ((ARRAY['short'::character varying, 'wrap'::character varying, 'full'::character varying])::text[]))),
     CONSTRAINT game_session_darkvision_look_check CHECK (((darkvision_look)::text = ANY ((ARRAY['grey'::character varying, 'dim'::character varying, 'heat'::character varying])::text[])))
 );
+
+
+--
+-- Name: game_session_asset; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_session_asset (
+    game_session_id integer NOT NULL,
+    world_asset_id integer NOT NULL,
+    granted_by_user_id integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
 ALTER TABLE ONLY public.game_session ALTER COLUMN darkvision_look SET (pg_attver=9544432664);
 ALTER TABLE ONLY public.game_session ALTER COLUMN house_rules SET (pg_attver=9544450320);
 ALTER TABLE ONLY public.game_session ALTER COLUMN active_party_id SET (pg_attver=9993287136);
@@ -3144,6 +3184,286 @@ CREATE SEQUENCE public.game_session_member_game_session_member_id_seq
 --
 
 ALTER SEQUENCE public.game_session_member_game_session_member_id_seq OWNED BY public.game_session_member.game_session_member_id;
+
+
+--
+-- Name: game_world; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world (
+    world_id integer NOT NULL,
+    game_scene_id integer NOT NULL,
+    schema_version smallint DEFAULT 1 NOT NULL,
+    draft_revision integer DEFAULT 1 NOT NULL,
+    published_revision integer DEFAULT 0 NOT NULL,
+    runtime_revision integer DEFAULT 1 NOT NULL,
+    settings jsonb NOT NULL,
+    runtime jsonb DEFAULT '{"lights": {}, "openings": {}, "revealed": []}'::jsonb NOT NULL,
+    published_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    settings_revision integer DEFAULT 1 NOT NULL
+);
+
+
+--
+-- Name: game_world_actor; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_actor (
+    world_actor_id integer NOT NULL,
+    world_id integer NOT NULL,
+    game_session_member_id integer,
+    game_map_creature_id integer,
+    x_mm integer NOT NULL,
+    y_mm integer NOT NULL,
+    z_mm integer NOT NULL,
+    support_id character varying(40),
+    facing smallint DEFAULT 0 NOT NULL,
+    move_mode character varying(8) DEFAULT 'walk'::character varying NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    last_move jsonb,
+    turn_key character varying(60),
+    turn_spent_mm integer DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    turn_dashes smallint DEFAULT 0 NOT NULL,
+    world_asset_id integer,
+    creature_look jsonb,
+    asset_version integer,
+    CONSTRAINT game_world_actor_move_mode_check CHECK (((move_mode)::text = ANY ((ARRAY['walk'::character varying, 'fly'::character varying, 'climb'::character varying, 'swim'::character varying, 'jump'::character varying])::text[]))),
+    CONSTRAINT game_world_actor_owner_check CHECK ((num_nonnulls(game_session_member_id, game_map_creature_id) = 1))
+);
+
+
+--
+-- Name: game_world_actor_world_actor_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_actor_world_actor_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_actor_world_actor_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_actor_world_actor_id_seq OWNED BY public.game_world_actor.world_actor_id;
+
+
+--
+-- Name: game_world_exploration; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_exploration (
+    world_id integer NOT NULL,
+    game_session_member_id integer NOT NULL,
+    published_revision integer NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    seen jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: game_world_loot; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_loot (
+    loot_id integer NOT NULL,
+    world_id integer NOT NULL,
+    x_mm integer NOT NULL,
+    y_mm integer NOT NULL,
+    z_mm integer NOT NULL,
+    node_id character varying(40),
+    magic_item_id integer,
+    weapon_id integer,
+    armor_id integer,
+    quantity smallint DEFAULT 1 NOT NULL,
+    charges_max smallint,
+    charges_current smallint,
+    state jsonb,
+    look character varying(8) DEFAULT 'bundle'::character varying NOT NULL,
+    disguise_name character varying(80),
+    is_unidentified boolean DEFAULT false NOT NULL,
+    is_hidden boolean DEFAULT false NOT NULL,
+    needs_approval boolean DEFAULT false NOT NULL,
+    allowed_member_ids integer[] DEFAULT '{}'::integer[] NOT NULL,
+    is_placed boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT game_world_loot_item_check CHECK ((num_nonnulls(magic_item_id, weapon_id, armor_id) = 1)),
+    CONSTRAINT game_world_loot_look_check CHECK (((look)::text = ANY ((ARRAY['bundle'::character varying, 'weapon'::character varying, 'armor'::character varying, 'potion'::character varying, 'scroll'::character varying, 'jewel'::character varying])::text[]))),
+    CONSTRAINT game_world_loot_quantity_check CHECK (((quantity >= 1) AND (quantity <= 99)))
+);
+
+
+--
+-- Name: game_world_loot_loot_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_loot_loot_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_loot_loot_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_loot_loot_id_seq OWNED BY public.game_world_loot.loot_id;
+
+
+--
+-- Name: game_world_loot_request; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_loot_request (
+    loot_request_id integer NOT NULL,
+    world_id integer NOT NULL,
+    loot_id integer,
+    from_member_id integer,
+    to_member_id integer NOT NULL,
+    item_kind character varying(8),
+    item_id integer,
+    item_name character varying(120),
+    quantity smallint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT game_world_loot_request_source_check CHECK (((num_nonnulls(loot_id, from_member_id) = 1) AND (num_nonnulls(from_member_id, item_kind, item_id, item_name) = ANY (ARRAY[0, 4]))))
+);
+
+
+--
+-- Name: game_world_loot_request_loot_request_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_loot_request_loot_request_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_loot_request_loot_request_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_loot_request_loot_request_id_seq OWNED BY public.game_world_loot_request.loot_request_id;
+
+
+--
+-- Name: game_world_node; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_node (
+    world_id integer NOT NULL,
+    node_id character varying(40) NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    doc jsonb NOT NULL
+);
+
+
+--
+-- Name: game_world_receipt; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_receipt (
+    world_id integer NOT NULL,
+    user_id integer NOT NULL,
+    command_id uuid NOT NULL,
+    payload_digest character(64) NOT NULL,
+    result jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: game_world_version; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_version (
+    world_id integer NOT NULL,
+    published_revision integer NOT NULL,
+    settings jsonb NOT NULL,
+    nodes jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by_user_id integer
+);
+
+
+--
+-- Name: game_world_zone; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_zone (
+    zone_id integer NOT NULL,
+    world_id integer NOT NULL,
+    spell_key character varying(80) NOT NULL,
+    spell_name character varying(255) NOT NULL,
+    spell_id integer,
+    ruleset public."Ruleset" NOT NULL,
+    volume jsonb NOT NULL,
+    anchor_actor_id integer,
+    owner_member_id integer,
+    owner_creature_id integer,
+    roll_key uuid,
+    roll_author_id integer,
+    started_round integer,
+    started_at timestamp with time zone DEFAULT now() NOT NULL,
+    duration_seconds integer,
+    is_concentration boolean DEFAULT false NOT NULL,
+    is_hidden boolean DEFAULT false NOT NULL,
+    CONSTRAINT game_world_zone_duration_check CHECK ((duration_seconds > 0)),
+    CONSTRAINT game_world_zone_owner_check CHECK ((num_nonnulls(owner_member_id, owner_creature_id) <= 1))
+);
+
+
+--
+-- Name: game_world_zone_zone_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_zone_zone_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_zone_zone_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_zone_zone_id_seq OWNED BY public.game_world_zone.zone_id;
+
+
+--
+-- Name: game_world_world_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_world_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_world_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_world_id_seq OWNED BY public.game_world.world_id;
 
 
 --
@@ -3708,7 +4028,8 @@ CREATE TABLE public.pers_effect (
     homebrew_entry_id integer,
     ends_with_concentration boolean DEFAULT false NOT NULL,
     created_at timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    magic_item_id integer
+    magic_item_id integer,
+    spell_choice character varying(40)
 );
 ALTER TABLE ONLY public.pers_effect ALTER COLUMN magic_item_id SET (pg_attver=9344380008);
 
@@ -5304,6 +5625,100 @@ ALTER SEQUENCE public.weapon_weapon_id_seq OWNED BY public.weapon.weapon_id;
 
 
 --
+-- Name: world_asset; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.world_asset (
+    world_asset_id integer NOT NULL,
+    owner_user_id integer,
+    purpose character varying(9) NOT NULL,
+    name character varying(80) NOT NULL,
+    author character varying(120) NOT NULL,
+    source_url character varying(500),
+    license character varying(40) NOT NULL,
+    rights_confirmed_at timestamp with time zone NOT NULL,
+    current_version integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT world_asset_purpose_check CHECK (((purpose)::text = ANY ((ARRAY['prop'::character varying, 'gear'::character varying, 'creature'::character varying, 'character'::character varying])::text[])))
+);
+
+
+--
+-- Name: world_asset_version; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.world_asset_version (
+    world_asset_id integer NOT NULL,
+    version integer NOT NULL,
+    source_digest character(64) NOT NULL,
+    source_bytes integer NOT NULL,
+    stored_bytes integer NOT NULL,
+    storage_key character varying(80) NOT NULL,
+    files jsonb NOT NULL,
+    report jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: world_asset_world_asset_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.world_asset_world_asset_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: world_asset_world_asset_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.world_asset_world_asset_id_seq OWNED BY public.world_asset.world_asset_id;
+
+
+--
+-- Name: world_prefab; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.world_prefab (
+    world_prefab_id integer NOT NULL,
+    owner_user_id integer NOT NULL,
+    name character varying(80) NOT NULL,
+    schema_version smallint DEFAULT 1 NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    node_count integer NOT NULL,
+    nodes jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: world_prefab_world_prefab_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.world_prefab_world_prefab_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: world_prefab_world_prefab_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.world_prefab_world_prefab_id_seq OWNED BY public.world_prefab.world_prefab_id;
+
+
+--
 -- Name: account account_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5518,6 +5933,41 @@ ALTER TABLE ONLY public.game_session_custom_skill ALTER COLUMN game_session_cust
 --
 
 ALTER TABLE ONLY public.game_session_member ALTER COLUMN game_session_member_id SET DEFAULT nextval('public.game_session_member_game_session_member_id_seq'::regclass);
+
+
+--
+-- Name: game_world world_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world ALTER COLUMN world_id SET DEFAULT nextval('public.game_world_world_id_seq'::regclass);
+
+
+--
+-- Name: game_world_actor world_actor_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN world_actor_id SET DEFAULT nextval('public.game_world_actor_world_actor_id_seq'::regclass);
+
+
+--
+-- Name: game_world_loot loot_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN loot_id SET DEFAULT nextval('public.game_world_loot_loot_id_seq'::regclass);
+
+
+--
+-- Name: game_world_loot_request loot_request_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN loot_request_id SET DEFAULT nextval('public.game_world_loot_request_loot_request_id_seq'::regclass);
+
+
+--
+-- Name: game_world_zone zone_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN zone_id SET DEFAULT nextval('public.game_world_zone_zone_id_seq'::regclass);
 
 
 --
@@ -5878,6 +6328,20 @@ ALTER TABLE ONLY public.weapon ALTER COLUMN weapon_id SET DEFAULT nextval('publi
 
 
 --
+-- Name: world_asset world_asset_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset ALTER COLUMN world_asset_id SET DEFAULT nextval('public.world_asset_world_asset_id_seq'::regclass);
+
+
+--
+-- Name: world_prefab world_prefab_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN world_prefab_id SET DEFAULT nextval('public.world_prefab_world_prefab_id_seq'::regclass);
+
+
+--
 -- Name: _BackgroundToFeat _BackgroundToFeat_AB_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6011,6 +6475,22 @@ ALTER TABLE ONLY public.background
 
 ALTER TABLE ONLY public.background
     ADD CONSTRAINT background_pkey PRIMARY KEY (background_id);
+
+
+--
+-- Name: character_appearance character_appearance_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_appearance
+    ADD CONSTRAINT character_appearance_pkey PRIMARY KEY (pers_id);
+
+
+--
+-- Name: character_weapon_look character_weapon_look_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_weapon_look
+    ADD CONSTRAINT character_weapon_look_pkey PRIMARY KEY (pers_weapon_id);
 
 
 --
@@ -6310,6 +6790,14 @@ ALTER TABLE ONLY public.game_scene_wall
 
 
 --
+-- Name: game_session_asset game_session_asset_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_session_asset
+    ADD CONSTRAINT game_session_asset_pkey PRIMARY KEY (game_session_id, world_asset_id);
+
+
+--
 -- Name: game_session_custom_feature game_session_custom_feature_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6363,6 +6851,118 @@ ALTER TABLE ONLY public.game_session_member
 
 ALTER TABLE ONLY public.game_session
     ADD CONSTRAINT game_session_pkey PRIMARY KEY (game_session_id);
+
+
+--
+-- Name: game_world_actor game_world_actor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_pkey PRIMARY KEY (world_actor_id);
+
+
+--
+-- Name: game_world_actor game_world_actor_world_id_game_map_creature_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_world_id_game_map_creature_id_key UNIQUE (world_id, game_map_creature_id);
+
+
+--
+-- Name: game_world_actor game_world_actor_world_id_game_session_member_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_world_id_game_session_member_id_key UNIQUE (world_id, game_session_member_id);
+
+
+--
+-- Name: game_world_exploration game_world_exploration_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_exploration
+    ADD CONSTRAINT game_world_exploration_pkey PRIMARY KEY (world_id, game_session_member_id);
+
+
+--
+-- Name: game_world game_world_game_scene_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world
+    ADD CONSTRAINT game_world_game_scene_id_key UNIQUE (game_scene_id);
+
+
+--
+-- Name: game_world_loot game_world_loot_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot
+    ADD CONSTRAINT game_world_loot_pkey PRIMARY KEY (loot_id);
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_from_member_id_item_kind_item_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_from_member_id_item_kind_item_id_key UNIQUE (from_member_id, item_kind, item_id);
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_loot_id_to_member_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_loot_id_to_member_id_key UNIQUE (loot_id, to_member_id);
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_pkey PRIMARY KEY (loot_request_id);
+
+
+--
+-- Name: game_world_node game_world_node_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_node
+    ADD CONSTRAINT game_world_node_pkey PRIMARY KEY (world_id, node_id);
+
+
+--
+-- Name: game_world game_world_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world
+    ADD CONSTRAINT game_world_pkey PRIMARY KEY (world_id);
+
+
+--
+-- Name: game_world_receipt game_world_receipt_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_receipt
+    ADD CONSTRAINT game_world_receipt_pkey PRIMARY KEY (world_id, user_id, command_id);
+
+
+--
+-- Name: game_world_version game_world_version_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_version
+    ADD CONSTRAINT game_world_version_pkey PRIMARY KEY (world_id, published_revision);
+
+
+--
+-- Name: game_world_zone game_world_zone_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone
+    ADD CONSTRAINT game_world_zone_pkey PRIMARY KEY (zone_id);
 
 
 --
@@ -6942,6 +7542,38 @@ ALTER TABLE ONLY public.weapon
 
 
 --
+-- Name: world_asset world_asset_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset
+    ADD CONSTRAINT world_asset_pkey PRIMARY KEY (world_asset_id);
+
+
+--
+-- Name: world_asset_version world_asset_version_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset_version
+    ADD CONSTRAINT world_asset_version_pkey PRIMARY KEY (world_asset_id, version);
+
+
+--
+-- Name: world_asset_version world_asset_version_storage_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset_version
+    ADD CONSTRAINT world_asset_version_storage_key_key UNIQUE (storage_key);
+
+
+--
+-- Name: world_prefab world_prefab_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_prefab
+    ADD CONSTRAINT world_prefab_pkey PRIMARY KEY (world_prefab_id);
+
+
+--
 -- Name: _BackgroundToFeat_B_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7044,6 +7676,20 @@ CREATE UNIQUE INDEX account_provider_provider_account_id_key ON public.account U
 --
 
 CREATE UNIQUE INDEX armor_name_ruleset_key ON public.armor USING btree (name, ruleset);
+
+
+--
+-- Name: character_appearance_asset_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX character_appearance_asset_idx ON public.character_appearance USING btree (world_asset_id);
+
+
+--
+-- Name: character_weapon_look_asset_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX character_weapon_look_asset_idx ON public.character_weapon_look USING btree (world_asset_id);
 
 
 --
@@ -7257,6 +7903,13 @@ CREATE INDEX game_scene_wall_scene_idx ON public.game_scene_wall USING btree (ga
 
 
 --
+-- Name: game_session_asset_asset_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_session_asset_asset_idx ON public.game_session_asset USING btree (world_asset_id);
+
+
+--
 -- Name: game_session_combat_scene_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7271,6 +7924,13 @@ CREATE INDEX game_session_custom_feature_session_idx ON public.game_session_cust
 
 
 --
+-- Name: game_session_member_pers_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_session_member_pers_idx ON public.game_session_member USING btree (pers_id);
+
+
+--
 -- Name: game_session_member_user_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -7282,6 +7942,104 @@ CREATE INDEX game_session_member_user_idx ON public.game_session_member USING bt
 --
 
 CREATE INDEX game_session_owner_idx ON public.game_session USING btree (owner_user_id);
+
+
+--
+-- Name: game_world_actor_asset_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_actor_asset_idx ON public.game_world_actor USING btree (world_asset_id);
+
+
+--
+-- Name: game_world_actor_creature_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_actor_creature_idx ON public.game_world_actor USING btree (game_map_creature_id);
+
+
+--
+-- Name: game_world_actor_member_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_actor_member_idx ON public.game_world_actor USING btree (game_session_member_id);
+
+
+--
+-- Name: game_world_exploration_member_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_exploration_member_idx ON public.game_world_exploration USING btree (game_session_member_id);
+
+
+--
+-- Name: game_world_loot_magic_item_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_loot_magic_item_idx ON public.game_world_loot USING btree (magic_item_id);
+
+
+--
+-- Name: game_world_loot_request_to_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_loot_request_to_idx ON public.game_world_loot_request USING btree (to_member_id);
+
+
+--
+-- Name: game_world_loot_request_world_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_loot_request_world_idx ON public.game_world_loot_request USING btree (world_id);
+
+
+--
+-- Name: game_world_loot_world_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_loot_world_idx ON public.game_world_loot USING btree (world_id);
+
+
+--
+-- Name: game_world_receipt_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_receipt_created_idx ON public.game_world_receipt USING btree (created_at);
+
+
+--
+-- Name: game_world_zone_anchor_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_zone_anchor_idx ON public.game_world_zone USING btree (anchor_actor_id);
+
+
+--
+-- Name: game_world_zone_creature_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_zone_creature_idx ON public.game_world_zone USING btree (owner_creature_id);
+
+
+--
+-- Name: game_world_zone_member_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_zone_member_idx ON public.game_world_zone USING btree (owner_member_id);
+
+
+--
+-- Name: game_world_zone_roll_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_zone_roll_idx ON public.game_world_zone USING btree (roll_key);
+
+
+--
+-- Name: game_world_zone_world_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_zone_world_idx ON public.game_world_zone USING btree (world_id);
 
 
 --
@@ -7429,6 +8187,20 @@ CREATE UNIQUE INDEX pers_folder_share_token_token_key ON public.pers_folder_shar
 --
 
 CREATE INDEX pers_folder_user_id_idx ON public.pers_folder USING btree (user_id);
+
+
+--
+-- Name: pers_infusion_pers_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX pers_infusion_pers_idx ON public.pers_infusion USING btree (pers_id);
+
+
+--
+-- Name: pers_magic_item_pers_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX pers_magic_item_pers_idx ON public.pers_magic_item USING btree (pers_id);
 
 
 --
@@ -7653,6 +8425,27 @@ CREATE INDEX user_token_image_folder_idx ON public.user_token_image USING btree 
 --
 
 CREATE INDEX user_token_image_user_idx ON public.user_token_image USING btree (user_id, created_at DESC);
+
+
+--
+-- Name: world_asset_owner_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX world_asset_owner_idx ON public.world_asset USING btree (owner_user_id);
+
+
+--
+-- Name: world_asset_version_digest_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX world_asset_version_digest_idx ON public.world_asset_version USING btree (source_digest);
+
+
+--
+-- Name: world_prefab_owner_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX world_prefab_owner_idx ON public.world_prefab USING btree (owner_user_id, updated_at DESC);
 
 
 --
@@ -7884,6 +8677,38 @@ ALTER TABLE ONLY public.account
 
 ALTER TABLE ONLY public.background
     ADD CONSTRAINT background_origin_feat_id_fkey FOREIGN KEY (origin_feat_id) REFERENCES public.feat(feat_id);
+
+
+--
+-- Name: character_appearance character_appearance_pers_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_appearance
+    ADD CONSTRAINT character_appearance_pers_id_fkey FOREIGN KEY (pers_id) REFERENCES public.pers(pers_id) ON DELETE CASCADE;
+
+
+--
+-- Name: character_appearance character_appearance_world_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_appearance
+    ADD CONSTRAINT character_appearance_world_asset_id_fkey FOREIGN KEY (world_asset_id) REFERENCES public.world_asset(world_asset_id) ON DELETE SET NULL;
+
+
+--
+-- Name: character_weapon_look character_weapon_look_pers_weapon_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_weapon_look
+    ADD CONSTRAINT character_weapon_look_pers_weapon_id_fkey FOREIGN KEY (pers_weapon_id) REFERENCES public.pers_weapon(pers_weapon_id) ON DELETE CASCADE;
+
+
+--
+-- Name: character_weapon_look character_weapon_look_world_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.character_weapon_look
+    ADD CONSTRAINT character_weapon_look_world_asset_id_fkey FOREIGN KEY (world_asset_id) REFERENCES public.world_asset(world_asset_id) ON DELETE SET NULL;
 
 
 --
@@ -8295,6 +9120,30 @@ ALTER TABLE ONLY public.game_session
 
 
 --
+-- Name: game_session_asset game_session_asset_game_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_session_asset
+    ADD CONSTRAINT game_session_asset_game_session_id_fkey FOREIGN KEY (game_session_id) REFERENCES public.game_session(game_session_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_session_asset game_session_asset_granted_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_session_asset
+    ADD CONSTRAINT game_session_asset_granted_by_user_id_fkey FOREIGN KEY (granted_by_user_id) REFERENCES public."user"(user_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_session_asset game_session_asset_world_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_session_asset
+    ADD CONSTRAINT game_session_asset_world_asset_id_fkey FOREIGN KEY (world_asset_id) REFERENCES public.world_asset(world_asset_id) ON DELETE CASCADE;
+
+
+--
 -- Name: game_session game_session_combat_current_combatant_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8372,6 +9221,198 @@ ALTER TABLE ONLY public.game_session_member
 
 ALTER TABLE ONLY public.game_session
     ADD CONSTRAINT game_session_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public."user"(user_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_actor game_world_actor_game_map_creature_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_game_map_creature_id_fkey FOREIGN KEY (game_map_creature_id) REFERENCES public.game_map_creature(game_map_creature_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_actor game_world_actor_game_session_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_game_session_member_id_fkey FOREIGN KEY (game_session_member_id) REFERENCES public.game_session_member(game_session_member_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_actor game_world_actor_world_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_world_asset_id_fkey FOREIGN KEY (world_asset_id) REFERENCES public.world_asset(world_asset_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_world_actor game_world_actor_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_actor
+    ADD CONSTRAINT game_world_actor_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_exploration game_world_exploration_game_session_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_exploration
+    ADD CONSTRAINT game_world_exploration_game_session_member_id_fkey FOREIGN KEY (game_session_member_id) REFERENCES public.game_session_member(game_session_member_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_exploration game_world_exploration_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_exploration
+    ADD CONSTRAINT game_world_exploration_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world game_world_game_scene_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world
+    ADD CONSTRAINT game_world_game_scene_id_fkey FOREIGN KEY (game_scene_id) REFERENCES public.game_scene(game_scene_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot game_world_loot_armor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot
+    ADD CONSTRAINT game_world_loot_armor_id_fkey FOREIGN KEY (armor_id) REFERENCES public.armor(armor_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot game_world_loot_magic_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot
+    ADD CONSTRAINT game_world_loot_magic_item_id_fkey FOREIGN KEY (magic_item_id) REFERENCES public.magic_item(magic_item_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_from_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_from_member_id_fkey FOREIGN KEY (from_member_id) REFERENCES public.game_session_member(game_session_member_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_loot_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_loot_id_fkey FOREIGN KEY (loot_id) REFERENCES public.game_world_loot(loot_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_to_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_to_member_id_fkey FOREIGN KEY (to_member_id) REFERENCES public.game_session_member(game_session_member_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot_request game_world_loot_request_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot_request
+    ADD CONSTRAINT game_world_loot_request_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot game_world_loot_weapon_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot
+    ADD CONSTRAINT game_world_loot_weapon_id_fkey FOREIGN KEY (weapon_id) REFERENCES public.weapon(weapon_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_loot game_world_loot_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_loot
+    ADD CONSTRAINT game_world_loot_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_node game_world_node_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_node
+    ADD CONSTRAINT game_world_node_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_receipt game_world_receipt_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_receipt
+    ADD CONSTRAINT game_world_receipt_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(user_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_receipt game_world_receipt_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_receipt
+    ADD CONSTRAINT game_world_receipt_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_version game_world_version_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_version
+    ADD CONSTRAINT game_world_version_created_by_user_id_fkey FOREIGN KEY (created_by_user_id) REFERENCES public."user"(user_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_world_version game_world_version_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_version
+    ADD CONSTRAINT game_world_version_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_zone game_world_zone_anchor_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone
+    ADD CONSTRAINT game_world_zone_anchor_actor_id_fkey FOREIGN KEY (anchor_actor_id) REFERENCES public.game_world_actor(world_actor_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_zone game_world_zone_owner_creature_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone
+    ADD CONSTRAINT game_world_zone_owner_creature_id_fkey FOREIGN KEY (owner_creature_id) REFERENCES public.game_map_creature(game_map_creature_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_world_zone game_world_zone_owner_member_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone
+    ADD CONSTRAINT game_world_zone_owner_member_id_fkey FOREIGN KEY (owner_member_id) REFERENCES public.game_session_member(game_session_member_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_world_zone game_world_zone_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_zone
+    ADD CONSTRAINT game_world_zone_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
 
 
 --
@@ -9140,6 +10181,30 @@ ALTER TABLE ONLY public.user_token_image
 
 ALTER TABLE ONLY public.user_token_image
     ADD CONSTRAINT user_token_image_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(user_id) ON DELETE CASCADE;
+
+
+--
+-- Name: world_asset world_asset_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset
+    ADD CONSTRAINT world_asset_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public."user"(user_id) ON DELETE SET NULL;
+
+
+--
+-- Name: world_asset_version world_asset_version_world_asset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_asset_version
+    ADD CONSTRAINT world_asset_version_world_asset_id_fkey FOREIGN KEY (world_asset_id) REFERENCES public.world_asset(world_asset_id) ON DELETE CASCADE;
+
+
+--
+-- Name: world_prefab world_prefab_owner_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.world_prefab
+    ADD CONSTRAINT world_prefab_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public."user"(user_id) ON DELETE CASCADE;
 
 
 --

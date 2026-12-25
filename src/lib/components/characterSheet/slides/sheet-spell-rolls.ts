@@ -1,20 +1,25 @@
 import type { PersWithRelations } from "@/lib/actions/pers";
-import { buildSpellRollContext, type RollStateView } from "@/lib/components/dice/roll-contexts";
+import type { RollStateView } from "@/lib/components/dice/roll-contexts";
+import { buildSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 import { calculateFinalModifier } from "@/lib/logic/bonus-calculator";
 import { isHomebrewCatalogId } from "@/lib/logic/homebrew-view";
 import type { SpellcastingStatRow } from "@/lib/logic/spellcasting-stats";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
+import { toEntitySlug } from "@/lib/slug-utils";
 import { describeCharges, findSpellLevelForCharges, type ItemSpellUse } from "@/rules/magic-item-spell-uses";
+import type { Ruleset } from "@/rules/types";
+import { findChosenDamageType } from "@/rules/spell-damage-types";
 import { findSpellDice, planSpellRolls } from "@/rules/spell-dice";
+import { listSpellChoices, type SpellChoice } from "@/rules/world3d/spells/spell-choices";
 import { getPersSpellId } from "./sheet-spell-links";
 
 type SheetSpellRow = {
   spellId?: unknown;
   badgeText?: unknown;
-  spell?: { spellId?: unknown; name?: unknown; engName?: unknown; level?: unknown; ruleset?: unknown } | null;
+  spell?: { spellId?: unknown; name?: unknown; engName?: unknown; level?: unknown; ruleset?: unknown; range?: unknown } | null;
 };
 
-export type CastSlot = { slotLevel: number; slotLabel: string };
+export type CastSlot = { slotLevel: number; slotLabel: string; isSlotSpent?: true; choice?: string };
 
 /// Домашні заклинання не мають кубиків, навіть якщо їхня англійська назва збігається з книжною.
 export function buildSheetSpellRoll(input: {
@@ -29,7 +34,7 @@ export function buildSheetSpellRoll(input: {
   const spell = persSpell.spell;
   if (!spell || spellId === null || isHomebrewCatalogId(spellId)) return null;
   const spellLevel = Number(spell.level ?? 0);
-  const ruleset = spell.ruleset === "RULES_2024" || (!spell.ruleset && pers.ruleset === "RULES_2024") ? "RULES_2024" : "RULES_2014";
+  const ruleset = findSheetSpellRuleset(pers, spell);
   const engName = String(spell.engName ?? "");
   const dice = findSpellDice({ engName, level: spellLevel, ruleset });
   if (!dice) return null;
@@ -40,15 +45,35 @@ export function buildSheetSpellRoll(input: {
     characterLevel: pers.level,
     spellcastingModifier: row?.ability ? calculateFinalModifier(pers, row.ability) : 0,
   });
-  return buildSpellRollContext({
+  const roll = buildSpellRollContext({
     spellName: String(spell.name ?? ""),
     plan,
     slotLabel: slot?.slotLabel,
     attackBonus: row?.attackBonus ?? 0,
     saveDC: row?.saveDC ?? 0,
     attackState: input.attackState,
-    spell: { engName, level: spellLevel, ruleset },
+    spell: { engName, level: spellLevel, ruleset, ...(slot?.choice ? { choice: slot.choice } : {}) },
+    rangeText: typeof spell.range === "string" ? spell.range : null,
   });
+  return slot?.isSlotSpent ? { ...roll, isSlotSpent: true } : roll;
+}
+
+const findSheetSpellRuleset = (pers: Pick<PersWithRelations, "ruleset">, spell: { ruleset?: unknown }): Ruleset =>
+  spell.ruleset === "RULES_2024" || (!spell.ruleset && pers.ruleset === "RULES_2024") ? "RULES_2024" : "RULES_2014";
+
+/// Домашнє заклинання може носити книжну назву, тож чужого вигляду йому не даємо.
+export function buildSheetSpellCast(pers: Pick<PersWithRelations, "ruleset">, persSpell: SheetSpellRow) {
+  const { spell } = persSpell;
+  const spellId = getPersSpellId(persSpell);
+  const isHomebrew = spellId === null || isHomebrewCatalogId(spellId);
+  return { engName: (!isHomebrew && String(spell?.engName ?? "")) || "homebrew", name: String(spell?.name ?? "Заклинання"), ruleset: findSheetSpellRuleset(pers, spell ?? {}) };
+}
+
+/// Вид шкоди гравець обирає завжди, а дію, форму й колір показує лише 3D-світ. «Стріла хаосу» визначає вид шкоди кубиком.
+export function listCastChoices(pers: Pick<PersWithRelations, "ruleset">, persSpell: SheetSpellRow, isWorldOpen: boolean): SpellChoice[] {
+  const { engName, ruleset } = buildSheetSpellCast(pers, persSpell);
+  if (engName === "Chaos Bolt") return [];
+  return listSpellChoices(ruleset, toEntitySlug(engName)).filter(({ key }) => isWorldOpen || findChosenDamageType({ engName, ruleset }, key) !== null);
 }
 
 /// Заклинання з предмета має власний СК і не залежить від характеристик персонажа.

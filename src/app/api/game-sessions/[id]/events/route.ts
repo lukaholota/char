@@ -21,7 +21,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const member = await findMemberRequest((await params).id);
   if (member instanceof NextResponse) return member;
-  if (member.isArchived) return respondWithError(409, "archived");
 
   const body = await readLimitedJson(request);
   if (body === undefined) return respondWithError(413, "too_large");

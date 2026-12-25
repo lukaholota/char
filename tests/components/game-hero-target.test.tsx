@@ -20,6 +20,7 @@ import { GameRollEntry } from "@/components/games/GameRollEntry";
 import { GameRollTargetBar } from "@/components/games/GameRollTargetBar";
 import { useRoomTabStore } from "@/components/games/room-tabs";
 import { readOutbox } from "@/lib/components/game/game-roll-outbox";
+import { isAimedAtHeroes } from "@/lib/components/game/build-game-roll";
 import { captureGameRollTarget, publishGameRoll } from "@/lib/components/game/game-roll-publisher";
 import { addGameEvents, resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { useHeroDamageRequests, useHeroDamageStore, type HeroDamageRequest } from "@/lib/components/game/hero-damage";
@@ -96,6 +97,22 @@ describe("майстер цілиться в героя", () => {
     publishGameRoll(captureGameRollTarget("free")!, { label: "Гоблін · Шкода", roll: damageRoll, isFromSheet: false, kind: "damage" });
     expect(readOutbox(window.localStorage).at(-1)!.draft).toMatchObject({ target: null });
     expect(readOutbox(window.localStorage).at(-1)!.draft).not.toHaveProperty("fromCreatureId");
+  });
+
+  it("майстер бʼє зі статблоку істоти на полі: ціль лишається героєм, а кидок каже, хто саме бʼє", () => {
+    enterRoom({ myRole: "GM", myPersId: null });
+    useGameSessionStore.getState().setHeroTarget(1, 5);
+    const openStatblock = renderHook(() => useOwnCreatureRolls(3, true));
+    openRoomRoll({ title: "Гоблін", actions: [], isCreatureRoll: true });
+    const context = useDiceUIStore.getState().rollContext!;
+    expect(isAimedAtHeroes(context)).toBe(true);
+    expect(context.fromCreatureId).toBeUndefined();
+    publishGameRoll(captureGameRollTarget("free", context.rollTarget, context.fromCreatureId, context.rollerCreatureId)!, { label: "Гоблін · Шкода", roll: damageRoll, isFromSheet: false, kind: "damage" });
+    expect(readOutbox(window.localStorage).at(-1)!.draft).toMatchObject({ source: "FREE", heroTarget: { persId: 5, kind: "damage" }, fromCreatureId: 3 });
+
+    openStatblock.unmount();
+    openRoomRoll({ title: "Гоблін", actions: [], isCreatureRoll: true });
+    expect(useDiceUIStore.getState().rollContext!.rollerCreatureId).toBeUndefined();
   });
 });
 
@@ -194,6 +211,13 @@ describe("майстер скасовує кидок", () => {
     fireEvent.click(screen.getByRole("button", { name: "Так, скасувати" }));
     await vi.waitFor(() => expect(useGameSessionLiveStore.getState().events.map((event) => event.seq)).toEqual([60, 61]));
     expect(cancelGameRollAction).toHaveBeenCalledWith(1, 60);
+  });
+
+  it.each([[true, "зі слотом"], [undefined, "без слота"]] as const)("про слот нагадує лише закляттю, що його витратило: %s (%s)", (isSlotSpent) => {
+    enterRoom({ myRole: "GM", myPersId: null });
+    render(<ol><GameRollEntry event={{ ...hit, roll: { ...hit.roll!, isSlotSpent } }} isMine={false} isNew={false} canCancel /></ol>);
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати кидок" }));
+    expect(screen.queryByText(/Слот закляття гравець за потреби повертає на листі\./) !== null).toBe(isSlotSpent === true);
   });
 });
 

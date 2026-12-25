@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ import { MapBoard } from "./MapBoard";
 import { useMapUndoShortcut } from "./map-history";
 import { SharedBoardProvider } from "./shared-board";
 import { showRoomTab, useRoomTabStore } from "./room-tabs";
+import { WorldEntry } from "./WorldEntry";
 import { useCutoutOutline, useHeroNameMode, usePartyPortraits, usePortraitsOverMap, useTokenScale } from "./use-token-scale";
 
 const FULLSCREEN_MAP =
@@ -35,7 +36,8 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
   const [arePortraitsOverMap, changePortraitsOverMap] = usePortraitsOverMap(view.id);
   const placement = view.mapImageUrl ? { isOverMap: arePortraitsOverMap, onChange: changePortraitsOverMap } : undefined;
   const [isTurned, setIsTurned] = useState(false);
-  useMapUndoShortcut(view.viewedSceneId);
+  const insideWorldRef = useRef(false);
+  useMapUndoShortcut(view.world ? null : view.viewedSceneId);
   const changeFullscreen = (isOpen: boolean) => {
     setIsFullscreen(isOpen);
     if (!isOpen) setIsTurned(false);
@@ -48,7 +50,21 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <PickHeroHint view={view} />
-      {shared ? (
+      {view.world && view.viewedSceneId !== null ? (
+        <WorldEntry
+          key={view.viewedSceneId}
+          view={view}
+          sceneId={view.viewedSceneId}
+          combat={combat}
+          insideRef={insideWorldRef}
+          stageTop={
+            <>
+              <SceneSwitch view={view} />
+              {startCombat}
+            </>
+          }
+        />
+      ) : shared ? (
         <SharedBoardProvider key={boardKey} sessionId={view.id}>
           <MapBoard
             {...shared}
@@ -81,16 +97,25 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
   );
 }
 
-/// Майстер перемикає сцену; «Лише для вас» — коли її не бачить жоден гравець.
+/// Майстер перемикає сцену й бачить, чи дивляться її гравці: у 3D-світі партія переходить і без «Показати гравцям».
 export function SceneSwitch({ view }: { view: GameSessionView }) {
   if (view.myRole !== "GM" || view.isArchived) return null;
-  const isSeenByPlayers = view.members.some((member) => member.role === "PLAYER" && member.sceneId === view.viewedSceneId);
+  const audience = describeSceneAudience(view);
   return (
     <>
       <ScenesButton view={view} />
-      {view.viewedSceneId !== view.activeSceneId ? <span className="shrink-0 rounded-lg bg-slate-950/85 px-2 py-1 text-xs text-slate-300">{isSeenByPlayers ? "Тут частина партії" : "Лише для вас"}</span> : null}
+      {audience ? <span className="shrink-0 rounded-lg bg-slate-950/85 px-2 py-1 text-xs text-slate-300">{audience}</span> : null}
     </>
   );
+}
+
+function describeSceneAudience({ members, viewedSceneId, activeSceneId }: GameSessionView): string | null {
+  const players = members.filter(({ role }) => role === "PLAYER");
+  const here = players.filter(({ sceneId }) => sceneId === viewedSceneId).length;
+  const isActive = viewedSceneId === activeSceneId;
+  if (here === players.length && (isActive || here > 0)) return isActive ? null : "Усі гравці тут";
+  if (here > 0) return "Тут частина партії";
+  return isActive ? "Гравці не тут" : "Лише для вас";
 }
 
 function PickHeroHint({ view }: { view: GameSessionView }) {

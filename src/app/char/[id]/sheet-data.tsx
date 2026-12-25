@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import CharacterSheet from "@/lib/components/characterSheet/CharacterSheet";
 import { PersEditionPin } from "@/components/ui/PersEditionPin";
 import { findCurrentUserId } from "@/server/db/current-user";
+import { canOpenSheetWorkshop } from "@/server/game-sessions/world-access";
 import { findSourceBuildGuide } from "@/lib/optimization/ready-preset.server";
 
 /// null — персонажа немає або його не можна бачити.
@@ -20,7 +21,8 @@ export async function loadSheetProps(id: number) {
   ]);
   if (!pers) return null;
   const [spellBuffCatalog, sourceBuildGuide] = await Promise.all([loadSpellBuffCatalog(pers.ruleset), findSourceBuildGuide(pers.sourceBuildId)]);
-  return { pers, spellcastingSources, groupedFeatures, spellBuffCatalog, canShare: pers.userId === currentUserId, sourceBuildGuide };
+  const isOwner = pers.userId === currentUserId;
+  return { pers, spellcastingSources, groupedFeatures, spellBuffCatalog, canShare: isOwner, canChangeWorldLook: isOwner && canOpenSheetWorkshop(currentUserId), sourceBuildGuide };
 }
 
 export type SheetProps = NonNullable<Awaited<ReturnType<typeof loadSheetProps>>>;

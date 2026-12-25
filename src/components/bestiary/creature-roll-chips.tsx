@@ -12,6 +12,7 @@ import { attributesUkrFull } from "@/lib/refs/translation";
 import { pluralizeCharges } from "@/rules/magic-item-charge-text";
 import { findItemActionChargeCost, findItemRolls } from "@/rules/magic-item-action-rolls";
 import { findCreatureSaveAction, findCreatureSaveEffect, findCreatureSaveSpots, type CreatureSaveAction, type CreatureSaveEffect } from "@/rules/creature-area-action";
+import { parseAttackRange, type RollRange } from "@/rules/roll-range";
 import { findCreatureRolls, splitNamedBonuses, type CreatureRoll, type CreatureRollSpot } from "@/rules/creature-rolls";
 
 type HastText = { type: "text"; value: string };
@@ -19,7 +20,7 @@ type HastElement = { type: "element"; tagName: string; properties: Record<string
 type HastNode = HastText | HastElement | { type: "comment" | "doctype" | "raw"; value?: string };
 
 /// isItem — опис магічного предмета: кидає герой, а chargeCost знімає заряди перед кидком.
-export type CreatureRollChipData = { creatureName: string; actionName: string; rolls: CreatureRoll[]; index: number; save?: CreatureSaveAction; saveEffect?: CreatureSaveEffect; isItem?: true; chargeCost?: number };
+export type CreatureRollChipData = { creatureName: string; actionName: string; rolls: CreatureRoll[]; index: number; save?: CreatureSaveAction; saveEffect?: CreatureSaveEffect; range?: RollRange; isItem?: true; chargeCost?: number };
 
 export const CREATURE_ROLL_TAG = "creature-roll";
 const SKIPPED_TAGS = new Set(["a", "abbr", "code", "pre"]);
@@ -45,8 +46,9 @@ function addRollChips(block: HastElement, creatureName: string, isItem: boolean)
   const rolls = found.map(({ roll }) => roll);
   const save = found.length ? findCreatureSaveAction(text) : null;
   const chargeCost = isItem ? findItemActionChargeCost(text) : null;
+  const range = found.length ? parseAttackRange(text) : null;
   found.forEach(({ chip }, index) => {
-    const data: CreatureRollChipData = { creatureName, actionName, rolls, index, ...(save ? { save } : {}), ...(saveEffect ? { saveEffect } : {}), ...(isItem ? { isItem } : {}), ...(chargeCost ? { chargeCost } : {}) };
+    const data: CreatureRollChipData = { creatureName, actionName, rolls, index, ...(save ? { save } : {}), ...(saveEffect ? { saveEffect } : {}), ...(range ? { range } : {}), ...(isItem ? { isItem } : {}), ...(chargeCost ? { chargeCost } : {}) };
     chip.properties.dataRoll = JSON.stringify(data);
   });
 }

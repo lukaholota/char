@@ -8,14 +8,15 @@ import { resolveHeroSave } from "@/rules/hero-save";
 import type { GameRollSavesDraft, SaveDamageParts, StoredSaveRow, StoredSaves } from "@/rules/game-roll-saves";
 import { buildMapCreatureViews } from "@/rules/game-map-creatures";
 import { findAttackHit, parseArmorClass, type GameRollTargetDraft } from "@/rules/game-roll-target";
-import type { GameRoll } from "@/rules/game-roll";
+import { canSeeHiddenCreature, type GameRoll, type HiddenCreature } from "@/rules/game-roll";
 import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
-import { BLESSED_DIE, BLESSED_MARK, type RuleConditionKey } from "@/rules/token-conditions";
+import { BLESSED_DIE, BLESSED_MARK, isTokenInvisible, type RuleConditionKey } from "@/rules/token-conditions";
 import { CREATURE_HIT_POINT_LIMIT } from "@/rules/creature-hit-points";
 import { parseCreatureHitPoints } from "@/rules/wildshape";
 import type { RoomHero } from "@/server/db/game-room-heroes";
+import { addHeroCondition } from "@/server/db/game-world-zone-end";
 import type { GameSessionResult } from "@/server/db/game-sessions";
-import { loadRoomCreatures, type RoomCreatureLookup } from "@/server/db/room-creatures";
+import { loadRoomCreatures } from "@/server/db/room-creatures";
 
 export type RollTargetEffect = {
   targetCreatureId: number;
@@ -49,6 +50,7 @@ const CREATURE_ROW_SELECT = {
   lightBrightFeet: true,
   lightDimFeet: true,
   isNameHidden: true,
+  controller: { select: { userId: true } },
 } satisfies Prisma.GameMapCreatureSelect;
 
 /// Ціль — лише істота сцени, яку бачить автор кидка, що стоїть на мапі: інші сцени майстра не видають себе в журналі.
@@ -56,58 +58,79 @@ const CREATURE_ROW_SELECT = {
 /// damageDefenses — опори цілі, що змінили шкоду: їх бачать усі в журналі.
 /// review — шкода чекає майстра: хіти не знято, захисти цілі лише запропоновано.
 /// tempHpChange — скільки шкоди забрали тимчасові хіти: скасування повертає їх окремо від звичайних.
-export type RolledTarget = { columns: RollTargetEffect; damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number; review?: DamageReview };
+export type RolledTarget = { columns: RollTargetEffect; damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number; review?: DamageReview; hidden?: HiddenCreature };
+type RollScene = { sessionId: number; sceneId: number | null; author: { userId: number; isGm: boolean } };
 
-export async function applyRollTarget(tx: Prisma.TransactionClient, sessionId: number, sceneId: number | null, target: GameRollTargetDraft, roll: GameRoll, isReviewed = false): Promise<GameSessionResult<RolledTarget | null>> {
+export function findHiddenCreature(creature: { conditions: string[]; controller: { userId: number } | null }): HiddenCreature | null {
+  if (!isTokenInvisible(creature.conditions)) return null;
+  return creature.controller ? { ownerUserId: creature.controller.userId } : {};
+}
+
+/// Гравець кидає лише по тому, що бачить: невидима істота для нього — те саме, що неіснуюча.
+async function findSceneCreatures(tx: Prisma.TransactionClient, { sessionId, sceneId, author }: RollScene) {
   const rows = sceneId === null ? [] : await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId }, select: CREATURE_ROW_SELECT });
   const findCreature = await loadRoomCreatures(rows);
-  const creature = buildMapCreatureViews(rows, findCreature, true).find((view) => view.id === target.creatureId);
-  const row = rows.find((candidate) => candidate.id === target.creatureId);
-  if (!row && (await tx.gameMapCreature.count({ where: { id: target.creatureId } }))) return { ok: false, error: "bad_target" };
-  if (!creature?.token || !row) return { ok: true, value: null };
-  const statblock = findCreature(row.creatureKey, row.ruleset);
-  const base = { targetCreatureId: creature.id, targetName: creature.playerLabel, rollKind: target.kind };
+  const views = new Map(buildMapCreatureViews(rows, findCreature, true).map((view) => [view.id, view]));
+  return rows.flatMap((row) => {
+    const view = views.get(row.id);
+    const hidden = findHiddenCreature(row);
+    if (!view?.token || !canSeeHiddenCreature(hidden, author)) return [];
+    return [{ row, name: view.playerLabel, statblock: findCreature(row.creatureKey, row.ruleset), hidden }];
+  });
+}
+
+export async function applyRollTarget(tx: Prisma.TransactionClient, scene: RollScene, target: GameRollTargetDraft, roll: GameRoll, isReviewed = false): Promise<GameSessionResult<RolledTarget | null>> {
+  const creature = (await findSceneCreatures(tx, scene)).find(({ row }) => row.id === target.creatureId);
+  if (!creature) return (await isForeignCreature(tx, scene, target.creatureId)) ? { ok: false, error: "bad_target" } : { ok: true, value: null };
+  const { row, statblock } = creature;
+  const hidden = creature.hidden ? { hidden: creature.hidden } : {};
+  const base = { targetCreatureId: row.id, targetName: creature.name, rollKind: target.kind };
   if (target.kind === "attack") {
     const targetAc = parseArmorClass(statblock?.ac);
-    return { ok: true, value: { columns: { ...base, targetAc, isHit: findAttackHit(roll, roll.total, targetAc), hpBefore: null, hpChange: null }, damage: 0, damageDefenses: [] } };
+    return { ok: true, value: { columns: { ...base, targetAc, isHit: findAttackHit(roll, roll.total, targetAc), hpBefore: null, hpChange: null }, damage: 0, damageDefenses: [], ...hidden } };
   }
   const findDefense = (damageType: Parameters<typeof toCreatureDamageType>[0]) => (statblock ? findDamageDefense(statblock, toCreatureDamageType(damageType)) : null);
-  if (isReviewed) return { ok: true, value: { columns: { ...base, targetAc: null, isHit: null, hpBefore: null, hpChange: null }, damage: 0, damageDefenses: [], review: buildDamageReview(roll, findDefense) } };
+  if (isReviewed) return { ok: true, value: { columns: { ...base, targetAc: null, isHit: null, hpBefore: null, hpChange: null }, damage: 0, damageDefenses: [], review: buildDamageReview(roll, findDefense), ...hidden } };
   const { damage, notes } = statblock ? resolveTypedDamage(roll, findDefense) : { damage: roll.total, notes: [] };
-  const { tempHpChange, ...change } = await removeHitPoints(tx, sessionId, creature.id, damage, parseCreatureHitPoints(statblock?.hp ?? ""));
-  return { ok: true, value: { columns: { ...base, targetAc: null, isHit: null, ...change }, damage, damageDefenses: notes, tempHpChange } };
+  const { tempHpChange, ...change } = await removeHitPoints(tx, scene.sessionId, row.id, damage, parseCreatureHitPoints(statblock?.hp ?? ""));
+  return { ok: true, value: { columns: { ...base, targetAc: null, isHit: null, ...change }, damage, damageDefenses: notes, tempHpChange, ...hidden } };
+}
+
+async function isForeignCreature(tx: Prisma.TransactionClient, { sessionId, sceneId, author }: RollScene, creatureId: number): Promise<boolean> {
+  const row = await tx.gameMapCreature.findUnique({ where: { id: creatureId }, select: { gameSessionId: true, gameSceneId: true, conditions: true, controller: { select: { userId: true } } } });
+  return row !== null && (sceneId === null || row.gameSessionId !== sessionId || row.gameSceneId !== sceneId) && canSeeHiddenCreature(findHiddenCreature(row), author);
 }
 
 /// Кожна істота в зоні кидає свій ряткидок тут, на сервері: гравець не підкрутить чужий к20.
 /// Істоти поза сценою автора кидка чи зняті з мапи пропускаються — зона лишається такою, як її побачили всі.
 /// Герой кидає теж тут, з бонусом свого листа; хіти з листа знімає сам гравець кнопкою в журналі.
-export async function applySaveTargets(tx: Prisma.TransactionClient, sessionId: number, sceneId: number | null, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>): Promise<StoredSaves | null> {
+export async function applySaveTargets(tx: Prisma.TransactionClient, scene: RollScene, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>): Promise<StoredSaves | null> {
   const { effect } = draft;
-  const rows = sceneId === null ? [] : await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId }, select: CREATURE_ROW_SELECT });
-  const findCreature = await loadRoomCreatures(rows);
-  const views = buildMapCreatureViews(rows, findCreature, true);
+  const { sessionId } = scene;
+  const creatures = await findSceneCreatures(tx, scene);
   const saveRows: StoredSaveRow[] = [];
   for (const creatureId of draft.creatureIds) {
-    const view = views.find((candidate) => candidate.id === creatureId);
-    const row = rows.find((candidate) => candidate.id === creatureId);
-    if (view?.token && row) saveRows.push(await applyCreatureSave(tx, sessionId, { row, name: view.playerLabel, statblock: findCreature(row.creatureKey, row.ruleset) }, effect, draft.dc, damage));
+    const creature = creatures.find(({ row }) => row.id === creatureId);
+    if (creature) saveRows.push(await applyCreatureSave(tx, sessionId, creature, effect, draft.dc, damage));
   }
   for (const persId of draft.persIds) {
     const hero = heroes.get(persId);
     if (hero) saveRows.push(await rollHeroSave(tx, sessionId, hero, effect, draft.dc, damage));
   }
+  /// Невидимі — в кінці: лист упізнає свою шкоду за номером рядка, а гравець їх не отримує.
+  const rows = [...saveRows.filter((row) => !row.hidden), ...saveRows.filter((row) => row.hidden)];
   const condition = effect.condition ? { condition: effect.condition } : {};
-  return saveRows.length ? { ability: effect.ability, dc: draft.dc, damageType: effect.damageType, ...(effect.secondDamageType ? { secondDamageType: effect.secondDamageType } : {}), isHalfOnSave: effect.isHalfOnSave, ...condition, rows: saveRows } : null;
+  return rows.length ? { ability: effect.ability, dc: draft.dc, damageType: effect.damageType, ...(effect.secondDamageType ? { secondDamageType: effect.secondDamageType } : {}), isHalfOnSave: effect.isHalfOnSave, ...condition, rows } : null;
 }
 
-type SaveTarget = { row: Prisma.GameMapCreatureGetPayload<{ select: typeof CREATURE_ROW_SELECT }>; name: string; statblock: ReturnType<RoomCreatureLookup> };
+type SaveTarget = Awaited<ReturnType<typeof findSceneCreatures>>[number];
 
-async function applyCreatureSave(tx: Prisma.TransactionClient, sessionId: number, { row, name, statblock }: SaveTarget, effect: SaveEffect, dc: number, damage: SaveDamageParts): Promise<StoredSaveRow> {
+async function applyCreatureSave(tx: Prisma.TransactionClient, sessionId: number, { row, name, statblock, hidden }: SaveTarget, effect: SaveEffect, dc: number, damage: SaveDamageParts): Promise<StoredSaveRow> {
   const dice = rollSaveDice(row.conditions.includes(BLESSED_MARK) ? [BLESSED_DIE] : []);
   const save = resolveCreatureSave({ creature: statblock, conditions: row.conditions, effect, dc, ...damage, d20Pair: [randomInt(1, 21), randomInt(1, 21)], dice });
   const change = save.damage > 0 ? await removeHitPoints(tx, sessionId, row.id, save.damage, parseCreatureHitPoints(statblock?.hp ?? "")) : NO_HIT_POINT_CHANGE;
   const isConditionAdded = save.condition ? await addSaveCondition(tx, Prisma.sql`game_map_creature_id = ${row.id}`, save.condition, "creature") : null;
-  return { ...save, creatureId: row.id, name, ...change, isUndone: false, ...(isConditionAdded === null ? {} : { isConditionAdded }) };
+  return { ...save, creatureId: row.id, name, ...change, isUndone: false, ...(isConditionAdded === null ? {} : { isConditionAdded }), ...(hidden ? { hidden } : {}) };
 }
 
 async function rollHeroSave(tx: Prisma.TransactionClient, sessionId: number, hero: RoomHero, effect: SaveEffect, dc: number, damage: SaveDamageParts): Promise<StoredSaveRow> {
@@ -121,8 +144,8 @@ async function rollHeroSave(tx: Prisma.TransactionClient, sessionId: number, her
 /// false — стан уже був: скасування його тоді не зніме.
 async function addSaveCondition(tx: Prisma.TransactionClient, where: Prisma.Sql, condition: RuleConditionKey, target: "creature" | "hero"): Promise<boolean> {
   const table = target === "creature" ? Prisma.sql`game_map_creature` : Prisma.sql`game_session_member`;
-  const added = await tx.$executeRaw`UPDATE ${table} SET conditions = array_append(conditions, ${condition}) WHERE ${where} AND NOT (${condition} = ANY(conditions))`;
-  return added > 0;
+  const update = Prisma.sql`UPDATE ${table} SET conditions = array_append(conditions, ${condition}) WHERE ${where} AND NOT (${condition} = ANY(conditions))`;
+  return (target === "hero" ? await addHeroCondition(tx, update, condition) : await tx.$executeRaw(update)) > 0;
 }
 
 async function removeSaveCondition(tx: Prisma.TransactionClient, sessionId: number, claimed: { creature_id: number | null; pers_id: number | null }, condition: string): Promise<void> {

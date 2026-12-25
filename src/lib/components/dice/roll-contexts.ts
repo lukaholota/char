@@ -1,12 +1,11 @@
 import type { DiceRollAction, DiceRollContext, ExtraDie, RollStateView } from "@/lib/stores/diceUIStore";
-import type { SaveSpellRef } from "@/rules/game-roll-saves";
 import { countD20Dice, parseDiceNotation, pickD20Value, type D20Mode } from "@/rules/dice-roll";
 import { computeGameRollTotal, type CriticalDamage, type DamageMultiplier } from "@/rules/game-roll";
 import { parseWeaponDamageFormula } from "@/rules/weapon-damage-formula";
 import type { CreatureSaveAction, CreatureSaveEffect } from "@/rules/creature-area-action";
 import type { CreatureRoll } from "@/rules/creature-rolls";
 import { AREA_SHAPE_LABELS } from "@/rules/game-areas";
-import type { SpellRollPlan } from "@/rules/spell-dice";
+import type { RollRange } from "@/rules/roll-range";
 import type { AbilityKey, DamageTypeKey } from "@/rules/types";
 import { hasDamageTypes, splitDamageByType, type DamageBonusPart, type DamageDefenseNote, type DamagePart, type TypedDamageRoll } from "@/rules/damage-parts";
 import type { DamageDefense } from "@/rules/creature-save";
@@ -77,6 +76,7 @@ export function buildWeaponRollContext(input: {
   damageExtraDice?: ExtraDie[];
   damageType?: DamageTypeKey | null;
   damageBonusParts?: DamageBonusPart[];
+  range?: RollRange | null;
 }): DiceRollContext {
   const formulaDice = parseWeaponDamageFormula(input.damageDice)?.dice ?? [];
   const [damage, ...otherGroups] = formulaDice.length ? formulaDice : [parseDiceNotation(input.damageDice)];
@@ -91,44 +91,11 @@ export function buildWeaponRollContext(input: {
       { key: "damage", label: "Шкода", count: damage.count, sides: damage.sides, bonus: input.damageBonus, isD20: false, extraDice: extraDice.length ? extraDice : input.damageExtraDice, ...(damageType ? { damageType } : {}), ...(input.damageBonusParts?.length ? { bonusParts: input.damageBonusParts } : {}) },
     ],
     autoRollKey: "attack",
+    ...(input.range ? { range: input.range } : {}),
   };
 }
 
 export const ABILITY_GENITIVE: Record<AbilityKey, string> = { STR: "Сили", DEX: "Спритності", CON: "Статури", INT: "Інтелекту", WIS: "Мудрості", CHA: "Харизми" };
-
-/// Шкода, що приходить пізніше (Мітка мисливця, зони), не кидається сама: панель чекає натискання.
-export function buildSpellRollContext(input: {
-  spellName: string;
-  plan: SpellRollPlan;
-  slotLabel?: string;
-  attackBonus: number;
-  saveDC: number;
-  attackState?: RollStateView;
-  spell?: SaveSpellRef;
-}): DiceRollContext {
-  const { plan } = input;
-  const actions = [
-    ...(plan.attack ? [buildD20Action("spell-attack", "Атака", input.attackBonus, input.attackState)] : []),
-    ...plan.rolls.map((roll): DiceRollAction => ({ key: roll.key, label: roll.label, count: roll.count, sides: roll.sides, bonus: roll.bonus, isD20: false, ...(roll.secondDice ? { secondDice: roll.secondDice } : {}) })),
-  ];
-  const pieces = plan.pieces ? `${plan.pieces.label}: ${plan.pieces.count}` : null;
-  const targetPicks = plan.pieces ? { count: plan.pieces.count, isSummed: false } : plan.darts ? { count: plan.darts, isSummed: true } : null;
-  return {
-    title: input.spellName,
-    subtitle: [input.slotLabel, pieces].filter(Boolean).join(" · ") || undefined,
-    actions,
-    autoRollKey: plan.rollsLater ? undefined : actions[0]?.key,
-    targetSave: plan.save ? { abilityName: ABILITY_GENITIVE[plan.save], dc: input.saveDC, ...(input.spell ? { spell: input.spell } : {}) } : undefined,
-    ...(targetPicks && targetPicks.count > 1 ? { targetPicks } : {}),
-  };
-}
-
-/// Заклинання монстра в журналі підписане монстром, а панель одразу кидає те, що натиснули.
-export function buildCreatureSpellRollContext(input: { creatureName: string; spellName: string; plan: SpellRollPlan; attackBonus: number; saveDC: number; spell: SaveSpellRef; pressedKey: string }): DiceRollContext {
-  const { creatureName, spellName, pressedKey, ...spellRoll } = input;
-  const context = buildSpellRollContext({ ...spellRoll, spellName: creatureName });
-  return { ...context, subtitle: [spellName, context.subtitle].filter(Boolean).join(" · "), autoRollKey: pressedKey, isCreatureRoll: true };
-}
 
 export function describeTargetSave(save: NonNullable<DiceRollContext["targetSave"]>): string {
   return `ряткидок ${save.abilityName} СК ${save.dc}`;
@@ -147,7 +114,7 @@ const MAX_CREATURE_ACTIONS = 4;
 /// Абзац з купою кубиків (опис чаротворення) не влазить у ряд кнопок — тоді в панелі лише натиснутий.
 /// Дія з ряткидком несе його в кидок: шкода кидає ряткидки обраної цілі, а з областю (подих) — усіх, хто в зоні.
 /// Ряткидок без шкоди — окрема кнопка: шкода перед ним (промінь) лишається звичайною шкодою.
-export function buildCreatureActionRollContext(input: { creatureName: string; actionName: string; rolls: CreatureRoll[]; index: number; save?: CreatureSaveAction; saveEffect?: CreatureSaveEffect; canRollTargetSave?: boolean }): DiceRollContext {
+export function buildCreatureActionRollContext(input: { creatureName: string; actionName: string; rolls: CreatureRoll[]; index: number; save?: CreatureSaveAction; saveEffect?: CreatureSaveEffect; range?: RollRange; canRollTargetSave?: boolean }): DiceRollContext {
   const allIndexes = input.rolls.length <= MAX_CREATURE_ACTIONS ? input.rolls.map((_, index) => index) : [input.index];
   const indexes = allIndexes.filter((index) => input.canRollTargetSave || input.rolls[index].kind !== "save");
   const { save, saveEffect } = input;
@@ -159,6 +126,7 @@ export function buildCreatureActionRollContext(input: { creatureName: string; ac
     actions: indexes.map((index) => buildCreatureAction(`roll-${index}`, input.rolls[index], saveEffect)),
     autoRollKey: `roll-${input.index}`,
     isCreatureRoll: true,
+    ...(input.range ? { range: input.range } : {}),
     ...(save ? { targetSave: { abilityName: ABILITY_GENITIVE[save.ability], dc: save.dc, effect: { ability: save.ability, damageType: save.damageType, isHalfOnSave: save.isHalfOnSave, ...(save.condition ? { condition: save.condition } : {}) } } } : {}),
     ...(area ? { targetArea: { label: input.actionName || AREA_SHAPE_LABELS[area.shape], shape: area.shape, sizeFeet: area.sizeFeet } } : {}),
   };

@@ -1,0 +1,257 @@
+import { MathUtils, Vector3 } from "three";
+import type { BeamStep, CrystalsStep, FacetStep, SeamStep, SpiritsStep, SyllablesStep, VeilStep, VortexStep, WeaveStep } from "@/rules/world3d/spells/effect-steps";
+import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
+import { listWallSegments } from "@/rules/world3d/wall-volume";
+import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
+import { findFieldReach, findZoneBound } from "../spell-field";
+import type { EffectShow, EffectStage } from "./effect-stage";
+import type { Ribbon } from "./effect-ribbons";
+import { listSpots } from "./stage-spots";
+import { SpiritRiders } from "./spirit-riders";
+import { VeilFigure } from "./veil-figure";
+
+const FOOT = 0.3048;
+/// Коло аури, поки зони ще немає: пів ходи навколо заклинача (15 футів).
+export const OPEN_AURA_METERS = 15 * FOOT;
+const UP = new Vector3(0, 1, 0);
+const LINE_PIECE_METERS = 7;
+/// У light крига не заломлює сцени й на інеї губиться, тож кілька високих брил спереду гарантовані за будь-якого жереба.
+const LEADING_CRYSTALS = 4;
+const BODY_DEPTH = 0.27;
+const between = (roll: () => number, low: number, high: number) => low + (high - low) * roll();
+
+/// Напрям «праворуч» і «вгору» впоперек погляду від from до to.
+export function findFrame(from: Vector3, to: Vector3) {
+  const way = to.clone().sub(from);
+  if (way.lengthSq() < 0.01) way.set(0, 0, 1);
+  way.normalize();
+  const side = new Vector3().crossVectors(Math.abs(way.y) > 0.95 ? new Vector3(1, 0, 0) : UP, way).normalize();
+  return { way, side, up: new Vector3().crossVectors(way, side) };
+}
+
+export function strikeBeam(stage: EffectStage, show: EffectShow, step: BeamStep) {
+  const bornAt = show.startAt + (step.from === "impact" ? show.schedule.impact : 0) / 1000 + step.at / 1000;
+  if (step.along === "targets" || !show.volume) return show.marks.forEach(({ point }) => weaveBeam(stage, show, step, point, bornAt));
+  const { roll, volume } = show;
+  const way = new Vector3(...findDirection(volume.yaw, volume.pitch));
+  const reach = Math.min(show.reach?.read(way.toArray()) ?? Infinity, volume.sizeFeet * FOOT);
+  const spread = ((volume.widthFeet ?? 5) * FOOT) / 2;
+  const { side, up } = findFrame(show.center, show.center.clone().add(way));
+  const nodes = listNodes(show, way, reach, spread, side, up);
+  const drawBolt = (from: Vector3, to: Vector3, look: Partial<Ribbon>) => {
+    const [near, far] = [from.clone().lerp(to, 1 / 3), from.clone().lerp(to, 2 / 3)];
+    stage.ribbons.draw({ mode: "bolt", points: [from, near, far, to], bornAt, travel: 0, lasts: step.lasts / 1000, seed: roll(), width: step.width, jag: spread * 0.42, dark: 0, glow: 5, ...look }, show.colors.core, show.colors.body);
+  };
+  const findThickness = (index: number) => (1 - 0.65 * (index / (nodes.length - 1))) * (index === 0 || index === nodes.length - 1 ? 1 : -1);
+  nodes.slice(1).forEach((node, index) => {
+    const ends = [findThickness(index), findThickness(index + 1)] as const;
+    drawBolt(nodes[index], node, { ends });
+    drawBolt(nodes[index], node, { ends, width: step.width * 0.4, jag: spread * 0.8, glow: 3, lasts: step.lasts / 1600 });
+  });
+  for (let index = 0; index < step.branches; index += 1) {
+    const root = show.center.clone().addScaledVector(way, reach * between(roll, 0.06, 0.9));
+    const turn = roll() * Math.PI * 2;
+    const tip = root.clone().addScaledVector(way, between(roll, 0.6, 1.9)).addScaledVector(side, Math.cos(turn) * spread).addScaledVector(up, Math.sin(turn) * spread * 0.9);
+    drawBolt(root, tip, { width: step.width * 0.28, jag: 0.16, glow: 3.4, lasts: (step.lasts / 1000) * between(roll, 0.25, 0.6) });
+  }
+}
+
+/// Розряд зривається з долоні, хитається в межах ширини лінії й закінчується точно на ній.
+function listNodes({ center, from, roll }: EffectShow, way: Vector3, reach: number, spread: number, side: Vector3, up: Vector3): Vector3[] {
+  const pieces = Math.max(1, Math.round(reach / LINE_PIECE_METERS));
+  return Array.from({ length: pieces + 1 }, (_, index) => {
+    if (index === 0) return from.clone();
+    const sway = index === pieces ? 0 : spread * 0.45;
+    return center.clone().addScaledVector(way, (reach * index) / pieces).addScaledVector(side, between(roll, -sway, sway)).addScaledVector(up, between(roll, -sway, sway) * 0.6);
+  });
+}
+
+function weaveBeam({ ribbons }: EffectStage, { from, colors, roll }: EffectShow, step: BeamStep, to: Vector3, bornAt: number) {
+  const { side, up } = findFrame(from, to);
+  const place = (share: number, lift: number) => from.clone().lerp(to, share).addScaledVector(side, lift * 0.5).addScaledVector(up, Math.abs(lift));
+  for (const lift of [0.18, -0.14]) {
+    ribbons.draw({ mode: "bolt", points: [from, place(0.33, lift), place(0.66, -lift), to], bornAt, travel: 0.12, lasts: step.lasts / 1000, seed: roll(), width: step.width, jag: 0.035, dark: 0, glow: 3.2 }, colors.core, colors.body);
+  }
+}
+
+/// Лід росте лише там, куди конус справді дістає: біля заклинача густо й високо, далі рідше й нижче.
+export function growCrystals(stage: EffectStage, show: EffectShow, step: CrystalsStep) {
+  const { volume, reach, roll, startAt, schedule } = show;
+  if (!volume || !reach) return;
+  const size = volume.sizeFeet * FOOT;
+  const bodies = stage.base.crew.list().map(({ spot: feet }) => feet);
+  let left = step.amount;
+  let leaders = stage.base.quality === "light" ? LEADING_CRYSTALS : 0;
+  for (let attempt = 0; attempt < step.amount * 5 && left > 0; attempt += 1) {
+    const spot = pickFloor(stage, volume, roll);
+    if (!spot) continue;
+    const offset = spot.clone().sub(show.center);
+    const far = offset.length();
+    if (reach.read(offset.toArray()) < far - 0.25) continue;
+    const near = 1 - far / size;
+    const wait = findFrontTime(far / findFieldReach(volume)) * (step.opensMs / 1000) + roll() * 0.07;
+    const bornAt = startAt + (schedule.impact + step.at) / 1000 + wait;
+    const lasts = (step.lasts / 1000) * between(roll, 0.8, 1) - wait;
+    const lean = offset.setY(0).normalize().multiplyScalar(0.45);
+    const clearance = MathUtils.smoothstep(Math.min(...bodies.map((feet) => feet.distanceTo(spot)), 9), 0.6, 1.9);
+    const isLeading = leaders > 0 && far > 2 && far < 10 && clearance > 0.8;
+    if (isLeading) leaders -= 1;
+    const grandeur = (0.35 + Math.max(roll() ** 3, isLeading ? 0.6 : 0) * 1.9) * (0.28 + 0.72 * clearance);
+    const shards = grandeur > 1 ? 5 : grandeur > 0.5 ? 3 : 2;
+    for (let shard = 0; shard < shards; shard += 1) {
+      const turn = (shard / shards) * Math.PI * 2 + roll();
+      const spreads = shard === 0 ? 0.1 : 0.62;
+      const way = new Vector3(lean.x + Math.cos(turn) * spreads, 1, lean.z + Math.sin(turn) * spreads);
+      const height = step.size * grandeur * (0.7 + near * 0.7) * (shard === 0 ? 1.25 : between(roll, 0.3, 0.85));
+      const at = shard === 0 ? spot : spot.clone().add(new Vector3(Math.cos(turn), 0, Math.sin(turn)).multiplyScalar(height * 0.16));
+      stage.crystals.grow({ at, way, bornAt: bornAt + shard * 0.035, lasts, width: 0.02 + height * between(roll, 0.1, 0.24), height, seed: roll() });
+    }
+    left -= 1;
+  }
+}
+
+/// Випадкове місце на підлозі всередині зони; null — ця спроба за її межею.
+export function pickFloor({ base }: Pick<EffectStage, "base">, volume: SpellVolume, roll: () => number): Vector3 | null {
+  const [x, z] = volume.shape === "cone" ? pickInCone(volume, roll) : volume.shape === "wall" ? pickAlongWall(volume, roll) : pickAround(volume, roll);
+  const floors = base.stage.space.listSurfaces(x, z).map(({ y }) => y).filter((y) => isPointInVolume(volume, [x, y, z]));
+  return floors.length ? new Vector3(x, floors[Math.floor(roll() * floors.length)], z).divideScalar(1000) : null;
+}
+
+function pickInCone({ origin, yaw, sizeFeet }: SpellVolume, roll: () => number) {
+  const [ax, , az] = findDirection(yaw, 0);
+  const along = sizeFeet * FOOT * (0.08 + 0.9 * roll() ** 0.8);
+  const across = (roll() - 0.5) * along;
+  return [origin[0] + (ax * along + az * across) * 1000, origin[2] + (az * along - ax * across) * 1000];
+}
+
+function pickAlongWall(volume: SpellVolume, roll: () => number) {
+  const segments = listWallSegments(volume);
+  const [from, to] = segments[Math.floor(roll() * segments.length)] ?? [volume.origin, volume.origin];
+  const [share, off] = [roll(), (roll() - 0.5) * (volume.widthFeet ?? 1) * FOOT * 1000];
+  const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+  const length = Math.hypot(dx, dz) || 1;
+  return [from[0] + dx * share + (dz / length) * off, from[2] + dz * share - (dx / length) * off];
+}
+
+function pickAround(volume: SpellVolume, roll: () => number) {
+  const { center, radius } = findZoneBound(volume);
+  return [(center.x + between(roll, -radius, radius)) * 1000, (center.z + between(roll, -radius, radius)) * 1000];
+}
+
+const VORTEX_STRIPS = 6;
+export function turnVortex(stage: EffectStage, show: EffectShow, step: VortexStep) {
+  const { roll, colors } = show;
+  for (const { at, when } of listSpots(show, step)) for (let index = 0; index < VORTEX_STRIPS; index += 1) {
+    const feet = stage.findFloor(at);
+    const [center, height] = [feet.clone().setY(feet.y + 0.03), 1.95];
+    const shape = new Vector3(between(roll, 0.5, 0.92), height * between(roll, 0.8, 1.05), step.turn * between(roll, 0.9, 1.5));
+    stage.ribbons.draw({ mode: "helix", points: [center, center, center, shape], bornAt: when + index * 0.03, travel: 0.1, lasts: step.lasts / 1000 - index * 0.02, seed: (index + roll() * 0.5) / VORTEX_STRIPS, width: between(roll, 0.03, 0.075), jag: 0, dark: 0, glow: 1.5, cutAt: step.turn > 0 ? 1 : 0 }, colors.core, colors.body);
+  }
+}
+
+/// Без удару кокон лише стоїть: хвилі від влучання немає.
+export function raiseFacet(stage: EffectStage, { origin, towards, marks, startAt, schedule, colors, roll }: EffectShow, step: FacetStep) {
+  const isStruck = marks.some(({ target }) => target?.outcome);
+  const actor = stage.findActor(origin);
+  const [feet, head] = [actor ? actor.spot.y : stage.findFloor(origin).y, stage.findHead(origin).y];
+  const half = (head - feet) * 0.62;
+  const body = step.isWhole ? { at: origin.clone().setY(feet + half * 0.9), tall: half / step.size } : { at: origin.clone().setY(origin.y - 0.12) };
+  stage.ward.raise({ ...body, towards, bornAt: startAt + step.at / 1000, lasts: step.lasts / 1000, size: step.size, hitAfter: isStruck ? schedule.impact / 1000 : 99, seed: roll() }, colors.core, colors.edge);
+}
+
+/// corners 0 — коло; два трикутники складають зірку чужих чарів.
+const WEAVE_LINES = [
+  { radius: 0.66, corners: 0, turn: 1, seed: 0, tilt: 0, width: 0.052 }, { radius: 0.62, corners: 3, turn: 1, seed: 0, tilt: 0, width: 0.036 },
+  { radius: 0.62, corners: 3, turn: 1, seed: 0.5, tilt: 0, width: 0.036 }, { radius: 0.27, corners: 0, turn: -1, seed: 0.2, tilt: 0.5, width: 0.045 },
+];
+/// Розріз розводить половини плетива в різні боки; невдача чи закляття без цілі лишає його цілим.
+export function weaveRings({ ribbons }: EffectStage, { marks, from, startAt, colors, isCalm }: EffectShow, step: WeaveStep) {
+  for (const { target, point, impactAt } of marks) {
+    const { way, side, up } = findFrame(from, point);
+    const center = point.clone().addScaledVector(way, -0.42);
+    const isCut = Boolean(target?.outcome) && target?.outcome !== "miss";
+    const spin = isCalm ? 0 : 1;
+    WEAVE_LINES.forEach(({ radius, corners, turn, seed, tilt, width }) => {
+      const right = side.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(way, Math.sin(tilt));
+      ribbons.draw({ mode: "ring", points: [center, right, up, new Vector3(radius, turn * spin, corners)], bornAt: startAt + step.at / 1000, travel: 0.16, lasts: step.lasts / 1000, seed, width, jag: isCut ? 1 : 0, dark: 0, glow: 2.6, cutAt: impactAt - startAt - step.at / 1000 }, colors.core, corners ? colors.edge : colors.body);
+    });
+  }
+}
+
+/// Шов світла на грудях із того боку, звідки лягає долоня.
+export function sewSeam({ ribbons }: EffectStage, { marks, origin, colors, roll }: EffectShow, step: SeamStep) {
+  for (const { point, target, impactAt } of marks) {
+    const { side } = findFrame(origin.clone().setY(point.y), point);
+    const way = findFrame(origin.clone().setY(point.y), point).way.multiplyScalar(-1);
+    const scale = (target?.height ?? 1.75) / 1.75;
+    const place = (across: number, rise: number, depth: number) => point.clone().addScaledVector(side, across * scale).addScaledVector(way, depth * scale).setY(point.y + rise * scale);
+    ribbons.draw({ mode: "seam", points: [place(-0.16, 0.2, BODY_DEPTH - 0.03), place(-0.07, 0.09, BODY_DEPTH + 0.02), place(0.05, -0.06, BODY_DEPTH + 0.02), place(0.15, -0.19, BODY_DEPTH - 0.02)], bornAt: impactAt + step.at / 1000, travel: 0.35, lasts: step.lasts / 1000, seed: roll(), width: 0.12, jag: 0.055, dark: 0, glow: 5 }, colors.core, colors.body);
+  }
+}
+
+/// Духи й межа зони йдуть за заклиначем; досяжність за стінами міряється знову, коли він спинився.
+export function raiseSpirits(stage: EffectStage, show: EffectShow, step: SpiritsStep) {
+  const { roll, colors, startAt, schedule, isCalm } = show;
+  const radius = show.volume ? show.volume.sizeFeet * FOOT : OPEN_AURA_METERS;
+  const feet = stage.findFloor(show.origin);
+  const bornAt = startAt + (schedule.impact + step.at) / 1000;
+  const lasts = step.lasts / 1000;
+  const riders = new SpiritRiders(stage.spirits, { feet, radius, count: step.count, bornAt, staggers: isCalm ? 0 : 0.07, lasts, roll, core: colors.core, edge: colors.edge, isStill: isCalm, isFell: step.isFell });
+  const { reach } = show;
+  if (reach) stage.follow({ until: bornAt + lasts, step: (now) => riders.keepClear(reach, now) });
+  const actor = stage.findActor(show.origin);
+  if (!actor) return;
+  const last = actor.spot.clone();
+  const lift = show.center.y - last.y;
+  let isMoving = false;
+  stage.follow({ until: bornAt + lasts, step: () => {
+    const hasMoved = last.distanceToSquared(actor.spot) > 0.0004;
+    if (!hasMoved && !isMoving) return;
+    isMoving = hasMoved;
+    last.copy(actor.spot);
+    riders.moveTo(last);
+    if (show.volume) stage.moveAura(show, show.volume, last.clone().setY(last.y + lift), isMoving);
+  } });
+}
+
+/// Перші склади зриваються з уст, решта ламається довкола голови жертви.
+export function breakSyllables(stage: EffectStage, show: EffectShow, step: SyllablesStep) {
+  const { roll, colors, startAt, schedule, isCalm } = show;
+  const mouth = stage.findHead(show.origin);
+  const heads = show.marks.filter(({ target }) => !target || target.feet.distanceTo(show.origin) > target.height).map(({ point, target }) => ({ at: target ? target.feet.clone().setY(target.feet.y + target.height * 0.92) : point, isHit: target?.outcome !== "miss" }));
+  const { way, side } = findFrame(mouth, heads[0]?.at ?? mouth.clone().add(show.towards));
+  const first = Math.floor(roll() * 8);
+  const say = (at: Vector3, index: number, delay: number, isBroken: boolean) => {
+    const drift: [number, number, number] = isCalm ? [0, 0, 0] : [way.x * 1.1 + between(roll, -0.4, 0.4), between(roll, 0.1, 0.6), way.z * 1.1 + between(roll, -0.4, 0.4)];
+    stage.words.say({ at, way: drift, bornAt: startAt + delay, lasts: (step.lasts / 1000) * between(roll, 0.75, 1), size: between(roll, 0.42, 0.56), tilt: between(roll, 0.12, 0.4) * (index % 2 ? -1 : 1), syllable: first + index * 3, breaksAt: isBroken ? 0.3 : 1 }, colors.core, colors.edge);
+  };
+  for (let index = 0; index < 3; index += 1) say(mouth.clone().addScaledVector(way, 0.35 + index * 0.4).addScaledVector(side, (index - 1) * 0.12).setY(mouth.y + 0.05 + (index % 2) * 0.26), index, step.at / 1000 + index * 0.09, false);
+  heads.forEach(({ at, isHit }) => {
+    for (let index = 3; index < step.count + 3; index += 1) {
+      const turn = ((index - 3 + roll() * 0.3) / step.count) * Math.PI * 2;
+      say(at.clone().add(new Vector3(Math.cos(turn) * 0.76, 0.14 + (index % 2 ? 0.42 : -0.14), Math.sin(turn) * 0.76)), index, schedule.impact / 1000 + (index - 3) * 0.06, isHit);
+    }
+  });
+}
+
+const VEIL_RISES = 0.42;
+export function dropVeil(stage: EffectStage, show: EffectShow, step: VeilStep) {
+  const lasts = step.lasts / 1000;
+  for (const { target, impactAt } of show.marks) {
+    const actor = target && stage.base.crew.find(target.key);
+    if (!actor) continue;
+    const bornAt = impactAt + step.at / 1000;
+    let veil: VeilFigure | null = null;
+    stage.follow({
+      until: bornAt + lasts,
+      step: (now) => {
+        const life = (now - bornAt) / lasts;
+        if (life < 0) return;
+        veil ??= new VeilFigure(actor.figure.root, actor.spot.y, actor.figure.height, show.palette);
+        const back = Math.max(0, (life - 0.88) / 0.12);
+        veil.show(back > 0 ? 1.75 - back : Math.min(1.75, life < VEIL_RISES ? life / VEIL_RISES : 1 + (life - VEIL_RISES) * 3), 1);
+      },
+      stop: () => veil?.dispose(),
+    });
+  }
+}

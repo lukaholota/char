@@ -8,7 +8,12 @@ const tokenMoveTimesByUser = new Map<number, number[]>();
 const mapPingTimesByUser = new Map<number, number[]>();
 const tokenDragTimesByUser = new Map<number, number[]>();
 const mapRulerTimesByUser = new Map<number, number[]>();
+const worldCommandTimesByUser = new Map<number, number[]>();
+const worldDraftTimesByUser = new Map<number, number[]>();
+const worldReadTimesByUser = new Map<number, number[]>();
+const worldExplorationTimesByUser = new Map<number, number[]>();
 const LIVE_FRAMES_PER_WINDOW = 160;
+const WORLD_READS_PER_WINDOW = 120;
 const sceneSoundTimesByUser = new Map<number, number[]>();
 const openStreamsByUser = new Map<number, number>();
 
@@ -39,6 +44,23 @@ export function tryTakeMapRulerSlot(userId: number, now = Date.now()): boolean {
 
 export function tryTakeSceneSoundSlot(userId: number, now = Date.now()): boolean {
   return tryTakeSlot(sceneSoundTimesByUser, userId, now);
+}
+
+export function tryTakeWorldCommandSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(worldCommandTimesByUser, userId, now);
+}
+
+export function tryTakeWorldDraftSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(worldDraftTimesByUser, userId, now);
+}
+
+/// Кожен рух за столом змушує всіх перечитати світ, тож читань законно більше, ніж команд.
+export function tryTakeWorldReadSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(worldReadTimesByUser, userId, now, WORLD_READS_PER_WINDOW);
+}
+
+export function tryTakeWorldExplorationSlot(userId: number, now = Date.now()): boolean {
+  return tryTakeSlot(worldExplorationTimesByUser, userId, now);
 }
 
 function tryTakeSlot(timesByUser: Map<number, number[]>, userId: number, now: number, limit = ROLLS_PER_WINDOW): boolean {

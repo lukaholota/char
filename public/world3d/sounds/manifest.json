@@ -1,0 +1,42 @@
+{
+  "author": "Holota",
+  "license": "Власний синтез, сторонніх записів немає",
+  "source": "scripts/world3d/sounds",
+  "files": [
+    {
+      "file": "clips-fe6cf0cf.mp3",
+      "bytes": 649971,
+      "sha256": "fe6cf0cfa9a0a5e6c6243d8e6b3ba01b78dd015819ab315b93146185c1d7db36"
+    },
+    {
+      "file": "loop-fire-8c5e60cf.mp3",
+      "bytes": 64957,
+      "sha256": "8c5e60cf1a5b4b1d5b633448c1b6af6104df39c6473f1ef570b1002298065d12"
+    },
+    {
+      "file": "loop-mill-3c106338.mp3",
+      "bytes": 85986,
+      "sha256": "3c106338477061976c72cce70d36624621f84e12909b3bd939c76b74af4e0a9b"
+    },
+    {
+      "file": "loop-rain-522690e2.mp3",
+      "bytes": 71906,
+      "sha256": "522690e25a64b598d420c63948a6ff82faf7907a9231ed873f48ce901878beb1"
+    },
+    {
+      "file": "loop-roof-7ade3784.mp3",
+      "bytes": 64957,
+      "sha256": "7ade37846895f65788abc144e7d49871c0e1e2a8bdd9a8388fb48ac2203f1c32"
+    },
+    {
+      "file": "loop-water-3ec59c6d.mp3",
+      "bytes": 78854,
+      "sha256": "3ec59c6d1919d87324c77b6923ec5198a060b8a5879b6f232aa362b5098d3947"
+    },
+    {
+      "file": "loop-wind-ef6853e4.mp3",
+      "bytes": 99883,
+      "sha256": "ef6853e456a9906947285a1c9674ef39e3ae3d36933419cedf486632558fd3fa"
+    }
+  ]
+}

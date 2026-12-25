@@ -26,6 +26,7 @@ const FALLBACK_SETTLE_MS = 350;
 class DiceService {
   private box: DiceBox | null = null;
   private status: DiceStatus = "loading";
+  private startPromise: Promise<void> | null = null;
   private initPromise: Promise<void> | null = null;
   private onRollCompleteCallback: RollCallback | null = null;
   private statusListeners = new Set<() => void>();
@@ -34,28 +35,25 @@ class DiceService {
   private isAnimationOff = false;
 
   async init(containerSelector: string, prepareBox: () => void = () => {}): Promise<void> {
-    if (this.initPromise) {
-      return this.initPromise;
-    }
-
-    this.initPromise = this.initOrFallBack(containerSelector, prepareBox);
+    this.initPromise ??= this.waitOrFallBack(this.warmUp(containerSelector, prepareBox));
     return this.initPromise;
   }
 
-  private async initOrFallBack(containerSelector: string, prepareBox: () => void): Promise<void> {
+  /// Кидка ще ніхто не чекає, тож повільний старт не вимикає 3D-кубики: час рахує `init`.
+  warmUp(containerSelector: string, prepareBox: () => void = () => {}): Promise<void> {
+    this.startPromise ??= this.createBox(containerSelector, prepareBox).catch((error) => this.enterFallback(error instanceof Error ? error.message : String(error)));
+    return this.startPromise;
+  }
+
+  private async waitOrFallBack(start: Promise<void>): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<"timeout">((resolve) => {
       timer = setTimeout(() => resolve("timeout"), INIT_TIMEOUT_MS);
     });
 
-    try {
-      const outcome = await Promise.race([this.createBox(containerSelector, prepareBox).then(() => "ready" as const), timeout]);
-      if (outcome === "timeout") this.enterFallback("dice-box init timed out");
-    } catch (error) {
-      this.enterFallback(error instanceof Error ? error.message : String(error));
-    } finally {
-      clearTimeout(timer);
-    }
+    const outcome = await Promise.race([start.then(() => "started" as const), timeout]);
+    clearTimeout(timer);
+    if (outcome === "timeout") this.enterFallback("dice-box init timed out");
   }
 
   private async createBox(containerSelector: string, prepareBox: () => void): Promise<void> {
@@ -245,6 +243,10 @@ class DiceService {
 
   isInitialized(): boolean {
     return this.isAnimationOff || this.status !== "loading";
+  }
+
+  isStarting(): boolean {
+    return this.initPromise !== null && this.status === "loading";
   }
 
   private isRolledPlain(): boolean {

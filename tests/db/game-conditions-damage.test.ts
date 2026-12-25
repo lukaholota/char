@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import type { GameRoll } from "@/rules/game-roll";
+import type { SpellVolume } from "@/rules/world3d/volumes";
 import { disconnectDatabase, resetUserData } from "../user-data";
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
@@ -15,10 +16,11 @@ vi.mock("@/server/media/media-store", () => ({
 
 import { changeCreatureConditions, changeHeroConditions, clearBlessedMarks, markBlessedTargets } from "@/server/db/game-conditions";
 import { addMapCreatures, changeMapCreatureHitPoints, moveMapCreature, removeMapCreatures, setMapCreatureController, setMapCreatureNameHidden, summonMapCreature } from "@/server/db/game-map-creatures";
-import { cancelGameRoll, confirmRollDamage, insertGameRollEvent, listEventsAfter, undoRollDamage, type GameRollDraft } from "@/server/db/game-roll-events";
+import { cancelGameRoll, confirmRollDamage, findVisibleEvent, insertGameRollEvent, listEventsAfter, undoRollDamage, type GameRollDraft } from "@/server/db/game-roll-events";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { createGameScene, moveGameToken, openGameScene } from "@/server/db/game-scenes";
 import { setActiveSceneMap } from "./game-scene-setup";
+import { hearRoom } from "./game-world-setup";
 import { applyPersFieldOperation } from "@/server/db/offline-operations";
 import { buildHeroDamageOperationId } from "@/rules/game-roll-hero-target";
 
@@ -169,7 +171,7 @@ describe("кидок із ціллю: атака", () => {
     expect(results.map((result) => (result.ok ? result.value.target?.isHit : "fail"))).toEqual([true, false, true, false]);
 
     const forPlayer = await listEventsAfter(sessionId, { userId: player.id, isGm: false }, 0, 10);
-    expect(forPlayer[0].target).toEqual({ name: "Гоблін", kind: "attack", isHit: true, damage: null, isDowned: false, damageDefenses: [], gm: null });
+    expect(forPlayer[0].target).toEqual({ creatureId, name: "Гоблін", kind: "attack", isHit: true, damage: null, isDowned: false, damageDefenses: [], isUndone: false, gm: null });
     expect(JSON.stringify(forPlayer)).not.toMatch(/armorClass|hitPointsBefore/);
     const forGm = await listEventsAfter(sessionId, { userId: gm.id, isGm: true }, 0, 10);
     expect(forGm[0].target?.gm).toMatchObject({ armorClass: 15 });
@@ -371,9 +373,14 @@ describe("скасування шкоди", () => {
   }
 
   it("повертає рівно зняті хіти один раз, далі відмова, далі подія заблокована", async () => {
-    const { gm, sessionId, creatureId, seq } = await createDamageEvent();
+    const { gm, player, sessionId, creatureId, seq } = await createDamageEvent();
+    const room = await hearRoom(sessionId);
     const undone = await undoRollDamage(sessionId, gm.id, seq);
-    expect(undone).toMatchObject({ ok: true, value: { seq, target: { gm: { canUndo: false, isUndone: true } } } });
+    await room.expectHeard(expect.arrayContaining([{ changedSeq: seq }]));
+    expect(undone).toMatchObject({ ok: true, value: { seq, target: { isUndone: true, gm: { canUndo: false } } } });
+    expect(await findVisibleEvent(sessionId, { userId: player.id, isGm: false }, seq)).toMatchObject({ seq, target: { isUndone: true, damage: 6, gm: null } });
+    const hidden = await insertGameRollEvent(sessionId, gm.id, buildDraft({ visibility: "GM" }));
+    expect(await findVisibleEvent(sessionId, { userId: player.id, isGm: false }, hidden.ok ? hidden.value.seq : seq)).toBeNull();
     expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: 10 });
     expect(await undoRollDamage(sessionId, gm.id, seq)).toEqual({ ok: false, error: "already_undone" });
     expect((await readStoredHitPoints(creatureId)).hpCurrent).toBe(10);
@@ -523,8 +530,8 @@ describe("ряткидки зони", () => {
     expect(await readStoredHitPoints(first)).toEqual({ hpMax: 10, hpCurrent: 10 });
     expect(await readStoredHitPoints(second)).toEqual(secondBefore);
     const [forGm] = await listEventsAfter(sessionId, { userId: gm.id, isGm: true }, seq - 1, 1);
-    expect(forGm.saves!.rows[0].gm).toMatchObject({ canUndo: false, isUndone: true });
-    expect(forGm.saves!.rows[1].gm).toMatchObject({ canUndo: true, isUndone: false });
+    expect(forGm.saves!.rows[0]).toMatchObject({ isUndone: true, gm: { canUndo: false } });
+    expect(forGm.saves!.rows[1]).toMatchObject({ isUndone: false, gm: { canUndo: true } });
     expect(await undoRollDamage(sessionId, gm.id, seq, 7)).toEqual({ ok: false, error: "not_found" });
   });
 
@@ -757,6 +764,40 @@ describe("удар майстра по герою", () => {
     expect(await prisma.gameMapCreature.findUniqueOrThrow({ where: { id: familiar }, select: { hpCurrent: true, conditions: true, tokenX: true } })).toEqual({ hpCurrent: 7, conditions: ["prone"], tokenX: 0.6 });
   });
 
+  it("журнал називає істоту, що кидала: невидиму бачить лише майстер, чужої кімнати не приймає", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const attacker = await placeGoblin(sessionId, gm.id);
+    const enemy = await placeGoblin(sessionId, gm.id);
+    const stranger = await createTable();
+    const foreign = await placeGoblin(stranger.sessionId, stranger.gm.id);
+    const strike = (fromCreatureId: number) => insertGameRollEvent(sessionId, gm.id, buildDraft({ target: { creatureId: enemy, kind: "damage" }, fromCreatureId }));
+
+    await strike(attacker);
+    await changeCreatureConditions(sessionId, gm.id, attacker, { kind: "toggle", condition: "invisible", isActive: true });
+    await strike(attacker);
+    await strike(foreign);
+
+    const readRollers = async (viewer: { userId: number; isGm: boolean }) => (await listEventsAfter(sessionId, viewer, 0, 10)).map((event) => event.fromCreatureId);
+    expect(await readRollers({ userId: gm.id, isGm: true })).toEqual([attacker, attacker, undefined]);
+    expect(await readRollers({ userId: player.id, isGm: false })).toEqual([attacker, undefined, undefined]);
+  });
+
+  it("ефект у 3D не видає гравцям місця невидимої істоти: ні точки, ні зони з її рук", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const attacker = await placeGoblin(sessionId, gm.id);
+    await changeCreatureConditions(sessionId, gm.id, attacker, { kind: "toggle", condition: "invisible", isActive: true });
+    const zone: SpellVolume = { shape: "sphere", origin: [1000, 0, 2000], sizeFeet: 20 };
+    const cast = (spell: string, volume: SpellVolume) =>
+      insertGameRollEvent(sessionId, gm.id, buildDraft({ fromCreatureId: attacker, roll: { ...buildRoll(), worldCue: { sceneId: 1, from: `creature:${attacker}`, spell, volume } } }));
+    await cast("Fireball", zone);
+    await cast("Cone of Cold", { ...zone, shape: "cone" });
+    await cast("Spirit Guardians", zone);
+
+    const readCues = async (viewer: { userId: number; isGm: boolean }) => (await listEventsAfter(sessionId, viewer, 0, 10)).map(({ roll }) => [roll?.worldCue?.from ?? null, roll?.worldCue?.volume?.shape ?? null]);
+    expect(await readCues({ userId: player.id, isGm: false })).toEqual([[null, "sphere"], [null, null], [null, null]]);
+    expect(await readCues({ userId: gm.id, isGm: true })).toEqual([[`creature:${attacker}`, "sphere"], [`creature:${attacker}`, "cone"], [`creature:${attacker}`, "sphere"]]);
+  });
+
   it("керування віддається лише герою з персонажем цієї кімнати; вигнаний гравець повертає істоту майстрові", async () => {
     const { gm, player, sessionId } = await createTable();
     const familiar = await placeGoblin(sessionId, gm.id);
@@ -805,7 +846,7 @@ describe("майстер скасовує кидок", () => {
     const seq = created.value.seq;
     expect(await cancelGameRoll(sessionId, player.id, seq)).toEqual({ ok: false, error: "forbidden" });
     const cancelled = await cancelGameRoll(sessionId, gm.id, seq);
-    expect(cancelled).toMatchObject({ ok: true, value: [{ seq, isCancelled: true, target: { gm: { isUndone: true } } }, { seq: seq + 1, cancelsSeq: seq, label: "Скасовано: Меч · Шкода" }] });
+    expect(cancelled).toMatchObject({ ok: true, value: [{ seq, isCancelled: true, target: { isUndone: true } }, { seq: seq + 1, cancelsSeq: seq, label: "Скасовано: Меч · Шкода" }] });
     expect(await readStoredHitPoints(creatureId)).toEqual({ hpMax: 10, hpCurrent: 10 });
     const forPlayer = await listEventsAfter(sessionId, { userId: player.id, isGm: false }, seq - 1, 5);
     expect(forPlayer.map((event) => [event.seq, event.isCancelled, event.cancelsSeq])).toEqual([[seq, true, undefined], [seq + 1, undefined, seq]]);

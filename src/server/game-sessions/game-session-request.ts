@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { findCurrentUserId } from "@/server/db/current-user";
 import { findViewedSceneId } from "@/rules/game-scenes";
+import { rowNumber } from "@/rules/world3d/row-number";
 import { findMembership } from "@/server/db/game-sessions";
 
 export const NO_STORE_HEADERS = { "Cache-Control": "no-store, private" } as const;
@@ -13,7 +14,7 @@ export function respondWithError(status: number, error: string): NextResponse {
 
 export async function findMemberRequest(rawSessionId: string): Promise<MemberRequest | NextResponse> {
   const sessionId = Number(rawSessionId);
-  if (!Number.isInteger(sessionId) || sessionId <= 0) return respondWithError(400, "bad_session");
+  if (!rowNumber.safeParse(sessionId).success) return respondWithError(400, "bad_session");
   const userId = await findCurrentUserId();
   if (userId === null) return respondWithError(401, "unauthorized");
   const membership = await findMembership(sessionId, userId);

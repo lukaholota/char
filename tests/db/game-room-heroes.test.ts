@@ -16,6 +16,7 @@ import type { GameRoll } from "@/rules/game-roll";
 import { findMemberSpellbook } from "@/server/db/game-area-spells";
 import { changeHeroConditions } from "@/server/db/game-conditions";
 import { advanceCombatTurn, endOwnCombatTurn, startCombat } from "@/server/db/game-combat";
+import { changeConcentration } from "@/server/db/pers-effect-change";
 import { insertGameRollEvent } from "@/server/db/game-roll-events";
 import { moveGameToken } from "@/server/db/game-scenes";
 import {
@@ -230,5 +231,48 @@ describe("кожен герой окремо на столі", () => {
     const roll: GameRoll = { d20Mode: "NORMAL", modeSources: [], groups: [{ sides: 20, values: [12] }], extra: [], bonus: 3, total: 15, check: null };
     const draft = { idempotencyKey: randomUUID(), visibility: "PUBLIC", source: "CHARACTER", persId: secondPersId, label: "Перевірка", roll, rolledAt: new Date() } as const;
     expect(await insertGameRollEvent(sessionId, player.id, draft)).toMatchObject({ ok: true, value: { persName: "Боромир" } });
+  });
+});
+
+describe("аура, яку герой тримає концентрацією", () => {
+  const spiritGuardians = { spell: "spirit-guardians", ruleset: "RULES_2014" };
+  const findSpellId = async (engName: string) =>
+    (await prisma.spell.findUniqueOrThrow({ where: { engName_ruleset: { engName, ruleset: "RULES_2014" } } })).spellId;
+
+  it("її бачить стіл, а звичайна концентрація лишається в листі", async () => {
+    const { other, sessionId, firstPersId } = await createTable();
+    await changeConcentration(firstPersId, await findSpellId("Spirit Guardians"));
+    expect((await findHero(sessionId, other.id, firstPersId)).lasting).toEqual(spiritGuardians);
+
+    await changeConcentration(firstPersId, await findSpellId("Bless"));
+    expect((await findHero(sessionId, other.id, firstPersId)).lasting).toBeNull();
+  });
+
+  it("разом з аурою стіл бачить обраний варіант", async () => {
+    const { other, sessionId, firstPersId } = await createTable();
+    await changeConcentration(firstPersId, await findSpellId("Spirit Guardians"), { choice: "NECROTIC" });
+    expect((await findHero(sessionId, other.id, firstPersId)).lasting).toEqual({ ...spiritGuardians, choice: "NECROTIC" });
+  });
+
+  it("невидимого героя аура не видає нікому, крім власника й майстра", async () => {
+    const { gm, player, other, sessionId, firstPersId } = await createTable();
+    await changeConcentration(firstPersId, await findSpellId("Spirit Guardians"));
+    const { heroId } = await findHero(sessionId, player.id, firstPersId);
+    expect(await changeHeroConditions(sessionId, player.id, heroId, { kind: "toggle", condition: "invisible", isActive: true })).toMatchObject({ ok: true });
+
+    expect((await findHero(sessionId, other.id, firstPersId)).lasting).toBeNull();
+    expect((await findHero(sessionId, player.id, firstPersId)).lasting).toEqual(spiritGuardians);
+    expect((await findHero(sessionId, gm.id, firstPersId)).lasting).toEqual(spiritGuardians);
+  });
+
+  it("закляття, якого не видно, сервер не називає нікому", async () => {
+    const { gm, player, other, sessionId, firstPersId } = await createTable();
+    await prisma.pers.update({ where: { persId: firstPersId }, data: { ruleset: "RULES_2024" } });
+    for (const engName of ["Detect Magic", "Detect Evil and Good", "Detect Poison and Disease"]) {
+      await changeConcentration(firstPersId, await findSpellId(engName));
+      for (const { id } of [other, player, gm]) expect((await findHero(sessionId, id, firstPersId)).lasting, engName).toBeNull();
+    }
+    await changeConcentration(firstPersId, await findSpellId("Pass without Trace"));
+    expect((await findHero(sessionId, other.id, firstPersId)).lasting).toMatchObject({ spell: "pass-without-trace" });
   });
 });

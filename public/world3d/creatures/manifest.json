@@ -1,0 +1,201 @@
+{
+ "author": "char.holota.family",
+ "licence": "власна робота, процедурне ліплення scripts/world3d/creatures",
+ "status": "prototype",
+ "models": [
+  {
+   "name": "drake",
+   "triangles": [
+    {
+     "b": 23168
+    },
+    {
+     "b": 11248
+    },
+    {
+     "b": 4000
+    }
+   ],
+   "files": [
+    {
+     "file": "drake.bin",
+     "bytes": 126771,
+     "sha256": "bd75c30c4f04864eeded29535581c777144a056c624eb587bc5ccb88a8a9f6b4"
+    },
+    {
+     "file": "drake-near.bin",
+     "bytes": 221470,
+     "sha256": "bd1bad4ea1f6ab75f37569ae70eb96a8cd86b97174010fadeabd0f3f329f5cda"
+    }
+   ]
+  },
+  {
+   "name": "griffon",
+   "triangles": [
+    {
+     "b": 18936,
+     "c": 26064
+    },
+    {
+     "b": 6736,
+     "c": 8264
+    },
+    {
+     "b": 2696,
+     "c": 1304
+    }
+   ],
+   "files": [
+    {
+     "file": "griffon.bin",
+     "bytes": 254107,
+     "sha256": "3ce7d9cac7c8ccb0bd088cdcbf64845fd47072ca2c4d2d874e0c31b7ba3f5037"
+    },
+    {
+     "file": "griffon-near.bin",
+     "bytes": 573314,
+     "sha256": "ab947e30a462faa3fb99dd61263cc8027e7c3c463f5ba04cf780e7e63c1abdf5"
+    }
+   ]
+  },
+  {
+   "name": "ogre",
+   "triangles": [
+    {
+     "b": 20999,
+     "c": 24000
+    },
+    {
+     "b": 8799,
+     "c": 6200
+    },
+    {
+     "b": 2880,
+     "c": 1120
+    }
+   ],
+   "files": [
+    {
+     "file": "ogre.bin",
+     "bytes": 263463,
+     "sha256": "070297bfeac0464a2f80061f1f84fee3cbbca7eec14f1006074ba0633d5bfdeb"
+    },
+    {
+     "file": "ogre-near.bin",
+     "bytes": 597373,
+     "sha256": "02b5dcd9d57358e16de1ae9329cbbb54f33241fad5beb004ce58e8ea0a6fa6ae"
+    }
+   ]
+  },
+  {
+   "name": "ooze",
+   "triangles": [
+    {
+     "b": 21356
+    },
+    {
+     "b": 7886
+    },
+    {
+     "b": 2700
+    }
+   ],
+   "files": [
+    {
+     "file": "ooze.bin",
+     "bytes": 121731,
+     "sha256": "f470c3eade357fed981d3b6d9b52b97b3712cbeda9c7bee986a7de871cfd16c6"
+    },
+    {
+     "file": "ooze-near.bin",
+     "bytes": 234685,
+     "sha256": "521d0ea037dcfed2215195080063742d21b180023934d0d72dad10a9be769bc0"
+    }
+   ]
+  },
+  {
+   "name": "snake",
+   "triangles": [
+    {
+     "b": 18467
+    },
+    {
+     "b": 6487
+    },
+    {
+     "b": 2700
+    }
+   ],
+   "files": [
+    {
+     "file": "snake.bin",
+     "bytes": 94971,
+     "sha256": "0356015a5f4c7de5f11984538a73df4a09a449db3ada7e88382ba011909a10c8"
+    },
+    {
+     "file": "snake-near.bin",
+     "bytes": 165240,
+     "sha256": "2f849b19c4b3de75c7dd05ec11c5e05746a1e31931bdc8a814d39489d834885b"
+    }
+   ]
+  },
+  {
+   "name": "spider",
+   "triangles": [
+    {
+     "b": 19176,
+     "c": 24000
+    },
+    {
+     "b": 7136,
+     "c": 6200
+    },
+    {
+     "b": 2880,
+     "c": 1120
+    }
+   ],
+   "files": [
+    {
+     "file": "spider.bin",
+     "bytes": 236554,
+     "sha256": "d0955331608867e19b0301691af8d96927bdb06ecd555394435078c6d8cebcba"
+    },
+    {
+     "file": "spider-near.bin",
+     "bytes": 553392,
+     "sha256": "186e061942388138fde75f9c4ec9540cfbf318b0fc59170257f3fc21c17b6a5e"
+    }
+   ]
+  },
+  {
+   "name": "wolf",
+   "triangles": [
+    {
+     "b": 19056,
+     "c": 24000
+    },
+    {
+     "b": 5600,
+     "c": 7800
+    },
+    {
+     "b": 2700,
+     "c": 1120
+    }
+   ],
+   "files": [
+    {
+     "file": "wolf.bin",
+     "bytes": 259948,
+     "sha256": "a4d6737b091f97d30c9901adbddfa5f10b95bf1dacce39ea4a256b62ee8d8981"
+    },
+    {
+     "file": "wolf-near.bin",
+     "bytes": 603068,
+     "sha256": "4e4c619e4115bf19c652280e850b52cbcffeb1f1065e1cbf26f58b882ae7ae4c"
+    }
+   ]
+  }
+ ]
+}

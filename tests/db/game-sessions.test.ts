@@ -309,6 +309,7 @@ describe("лист героя в кімнаті", () => {
     expect((await findHeroState(gm.id, persId))?.combat.currentHp).toBe(4);
     expect((await findHeroState(player.id, persId))?.combat.currentHp).toBe(4);
     expect(await findHeroState(player.id, gmPersId)).toBeNull();
+    expect((await findHeroState(player.id, persId))?.concentrationSpellId).toBeNull();
   });
 
   it("герой у звіриній формі приходить у кімнату з іменем і картинкою звіра, поза формою — без неї", async () => {

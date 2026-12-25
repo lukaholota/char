@@ -1,0 +1,181 @@
+import { Vector3, Vector4, type MeshStandardMaterial } from "three";
+import type { PropNode, WorldNode, ZoneNode } from "@/rules/world3d/nodes";
+import { findPropSpec } from "@/rules/world3d/props";
+import { rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
+import { findGroundNormal, type Ground } from "./build-terrain";
+import { findLayerIndex } from "./surface-layers";
+
+/// Стільки породи лишається від ближнього схилу: зріз видно, а підлогу за ним не закрито.
+const LIP = 0.7;
+/// Бічні стіни сходять до зрізу похило, а дальня половина зали лишається цілою.
+const BAND = 2.5;
+const RISE = 3.4;
+const WHOLE = 14;
+/// Підлога лишається цілою, схил зрізається, а поміж ними перехід плавний: від різкої межі на сітці виходили б сходинки.
+const FLOOR_FACING = [0.8, 0.95] as const;
+const FLOOR_BELOW = 3.5;
+/// Вища зала поруч стоїть на своєму підмурку, що сходить від її краю положистіше за погляд камери.
+const MAX_FLOORS = 8;
+const FLOOR_EDGE = 0.2;
+const FLOOR_MARGIN = 3;
+const FLOOR_SLOPE = 0.6;
+/// Підмурок сходить у зріз сусідньої зали плавно: від різкого стику через усю породу йшла пряма складка.
+const FLOOR_BLEND = 1;
+/// На стільки пласт може виступати над зрізом: більше — і за ним порожньо.
+const LINING_SLACK = 0.3;
+const NO_FLOOR = -1e6;
+const PLACED = 2;
+const STEP = 0.25;
+const ABOVE_FLOOR_MM = 20;
+
+const blendTop = (one: number, other: number) => Math.max(one, other) + Math.max(0, FLOOR_BLEND - Math.abs(one - other)) ** 2 / (4 * FLOOR_BLEND);
+const ease = (from: number, to: number, value: number) => { const share = Math.min(1, Math.max(0, (value - from) / (to - from))); return share * share * (3 - 2 * share); };
+
+/// Під землею камера згори стоїть за скелею. Ближній схил осідає до низького зрізу; простір гри при цьому не міняється.
+export class RockCut {
+  readonly uniforms = {
+    uRockAt: { value: new Vector3() },
+    uRockWay: { value: new Vector3() },
+    uRockFloor: { value: Array.from({ length: MAX_FLOORS }, () => new Vector4(0, 0, 1, 1)) },
+    uRockFloorTop: { value: new Array<number>(MAX_FLOORS).fill(NO_FLOOR) },
+  };
+  private halls: readonly ZoneNode[] = [];
+  private isUnderground = false;
+  private eyeHeight = 0;
+
+  show(nodes: readonly WorldNode[], isUnderground: boolean) {
+    this.isUnderground = isUnderground;
+    this.halls = nodes.filter((node): node is ZoneNode => node.kind === "zone" && node.use === "interior");
+  }
+
+  update(hero: Vec3Mm, camera: Vector3, ground: Ground, isWhole: boolean) {
+    const { uRockAt: { value: at }, uRockWay: { value: way } } = this.uniforms;
+    this.eyeHeight = camera.y;
+    const near = this.listNearHalls(hero);
+    this.aim(at, hero, ground, near[0]);
+    this.raiseFloors(near, ground);
+    const [x, z] = [camera.x - hero[0] / 1000, camera.z - hero[2] / 1000];
+    const far = Math.max(0.01, Math.hypot(x, z));
+    const isOutside = Math.max(ease(5, 8, camera.y - at.y), ease(0.5, 2.5, (ground.findHeight(camera.x, camera.z) ?? at.y) - at.y));
+    way.set(x / far, this.isUnderground && !isWhole ? isOutside : 0, z / far);
+  }
+
+  /// Дотик проходить крізь зрізане: промінь починається там, де виходить зі скелі в залу. Сам зріз непрозорий: за ним нема чого шукати, і повертається кінець променя `to`.
+  skip(from: Vec3Mm, to: Vec3Mm, ground: Ground): Vec3Mm {
+    if (!this.uniforms.uRockWay.value.y) return from;
+    const way = to.map((value, axis) => value - from[axis]);
+    const length = Math.hypot(...way) / 1000;
+    let start = from;
+    let isInRock = false;
+    for (let gone = STEP; gone < length; gone += STEP) {
+      const spot = from.map((value, axis) => value + (way[axis] * gone) / length) as unknown as Vec3Mm;
+      const [x, y, z] = spot.map((value) => value / 1000);
+      const height = ground.findHeight(x, z);
+      if (height === null) continue;
+      if (y > height) {
+        if (isInRock) start = spot;
+        isInRock = false;
+        continue;
+      }
+      const top = this.findTop(x, z, height, ground);
+      if (y <= top && top < height) return to;
+      if (y <= top) return isInRock ? [spot[0], height * 1000 + ABOVE_FLOOR_MM, spot[2]] : start;
+      isInRock = true;
+    }
+    return start;
+  }
+
+  /// Висота породи в кадрі після зрізу.
+  findTop(x: number, z: number, height: number, ground: Ground): number {
+    return height - this.findTrim(x, height, z, findGroundNormal(ground, x, z)[1]);
+  }
+
+  /// Скільки зрізано. Те саме, що TRIM_ROCK у шейдері.
+  findTrim(x: number, height: number, z: number, facing: number): number {
+    const { uRockAt: { value: at }, uRockWay: { value: way } } = this.uniforms;
+    if (!way.y) return 0;
+    const along = (x - at.x) * way.x + (z - at.z) * way.z;
+    const slope = at.y + LIP + Math.max(0, BAND - along) * RISE;
+    const top = this.findFloorTop(slope, x, z) + (1 - way.y) * WHOLE;
+    const floorShare = height < at.y + FLOOR_BELOW ? ease(...FLOOR_FACING, facing) : 0;
+    return Math.max(0, height - top) * (1 - floorShare);
+  }
+
+  /// Пласт прикриває схил спереду. Де схил зрізано, пласт висів би порожньою шкаралупою, а з камери над верхом високого пласта видно щілини за його плитами.
+  isCutBehind({ model, at, yaw, scale }: PropNode, ground: Ground): boolean {
+    const [width, tall, deep] = findPropSpec(model)!.size.map((side) => (side * scale) / 1000);
+    if (model === "rockStrata" && this.uniforms.uRockWay.value.y && this.eyeHeight > at[1] / 1000 + tall) return true;
+    return [-0.5, 0, 0.5].some((across) => [-0.5, 0].some((back) => {
+      const side = rotateFlat(across * width, back * deep, yaw);
+      const [x, z] = [at[0] / 1000 + side.x, at[2] / 1000 + side.z];
+      const height = ground.findHeight(x, z);
+      return height !== null && this.findTop(x, z, height, ground) < Math.min(height, at[1] / 1000 + tall) - LINING_SLACK;
+    }));
+  }
+
+  trim(material: MeshStandardMaterial) {
+    const compile = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      compile.call(material, shader, renderer);
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${ROCK_PARS}`).replace("#include <project_vertex>", `${TRIM_ROCK}\n#include <project_vertex>`);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${ROCK_PARS}`).replace("#include <opaque_fragment>", `${PAINT_ROCK_CUT}\n#include <opaque_fragment>`);
+    };
+  }
+
+  private listNearHalls(hero: Vec3Mm) {
+    return this.halls.map((hall) => ({ hall, gap: findGap(hall, hero) })).sort((left, right) => left.gap - right.gap);
+  }
+
+  /// У залі межа зрізу стоїть посередині, хоч де герой: інакше вигнута ближня стіна закривала б боки. У ході без зали її веде герой.
+  private aim(at: Vector3, hero: Vec3Mm, ground: Ground, near?: NearHall) {
+    at.fromArray(hero).divideScalar(1000);
+    if (!near || near.gap >= PLACED) return;
+    const [x, z] = [near.hall.at[0] / 1000, near.hall.at[2] / 1000];
+    at.lerp(new Vector3(x, ground.findHeight(x, z) ?? at.y, z), 1 - ease(0, PLACED, near.gap));
+  }
+
+  /// shortcut: до 8 найближчих зал, поворот зони не враховано; масив більший і кут у ньому — коли з'являться повернуті печерні зали.
+  private raiseFloors(near: readonly NearHall[], ground: Ground) {
+    const { uRockFloor: { value: floors }, uRockFloorTop: { value: tops } } = this.uniforms;
+    floors.forEach((floor, index) => {
+      const hall = near[index]?.hall;
+      const [x, z] = hall ? [hall.at[0] / 1000, hall.at[2] / 1000] : [0, 0];
+      const height = hall && ground.findHeight(x, z);
+      tops[index] = height == null ? NO_FLOOR : height + FLOOR_EDGE;
+      if (hall) floor.set(x, z, hall.size[0] / 2000, hall.size[2] / 2000);
+    });
+  }
+
+  private findFloorTop(slope: number, x: number, z: number): number {
+    const { uRockFloor: { value: floors }, uRockFloorTop: { value: tops } } = this.uniforms;
+    return floors.reduce((top, floor, index) => {
+      const away = (Math.hypot((x - floor.x) / floor.z, (z - floor.y) / floor.w) - 1) * Math.min(floor.z, floor.w);
+      return blendTop(top, tops[index] - Math.max(0, away - FLOOR_MARGIN) * FLOOR_SLOPE);
+    }, slope);
+  }
+}
+
+type NearHall = { hall: ZoneNode; gap: number };
+
+function findGap({ at, yaw, size }: ZoneNode, [x, , z]: Vec3Mm): number {
+  const local = rotateFlat(x - at[0], z - at[2], -yaw);
+  return Math.hypot(Math.max(0, Math.abs(local.x) - size[0] / 2), Math.max(0, Math.abs(local.z) - size[2] / 2)) / 1000;
+}
+
+const ROCK_PARS = `uniform vec3 uRockAt; uniform vec3 uRockWay; uniform vec4 uRockFloor[${MAX_FLOORS}]; uniform float uRockFloorTop[${MAX_FLOORS}]; varying float vRock;`;
+/// Зрізане трохи вище там, де скеля була вища: інакше схил і його шкіра лягли б в одну площину й блимали.
+const TRIM_ROCK = /* glsl */ `
+  vRock=0.;
+  if(uRockWay.y>0.){ vec3 at=(modelMatrix*vec4(transformed,1.)).xyz; float top=uRockAt.y+${LIP.toFixed(2)}+max(0.,${BAND.toFixed(2)}-dot(at.xz-uRockAt.xz,uRockWay.xz))*${RISE.toFixed(2)};
+    for(int i=0;i<${MAX_FLOORS};i++){ vec4 hall=uRockFloor[i]; float away=(length((at.xz-hall.xy)/hall.zw)-1.)*min(hall.z,hall.w); float base=uRockFloorTop[i]-max(0.,away-${FLOOR_MARGIN.toFixed(2)})*${FLOOR_SLOPE.toFixed(2)}; float near=max(0.,${FLOOR_BLEND.toFixed(2)}-abs(top-base)); top=max(top,base)+near*near/${(4 * FLOOR_BLEND).toFixed(2)}; }
+    top+=(1.-uRockWay.y)*${WHOLE.toFixed(1)};
+    float flatness=at.y<uRockAt.y+${FLOOR_BELOW.toFixed(1)}?smoothstep(${FLOOR_FACING.map((facing) => facing.toFixed(2)).join()},normalize(objectNormal).y):0.;
+    vRock=max(0.,at.y-top)*(1.-flatness); transformed.y-=vRock-min(.12,vRock*.02); }`;
+/// Світло зали в товщу скелі не сягає, тож зріз має власний тон: край світлий, далі й вище темніший. До чорного не доходить: чорна пляма серед світлої породи читалася дірою.
+/// Тон починається з третини метра: від нуля його межа йшла б по ребрах сітки сходинками.
+const PAINT_ROCK_CUT = /* glsl */ `
+  if(vRock>.3){ Tiling face=planTiling(p/2.7,p); face.dx=stepX.xz/2.7; face.dy=stepY.xz/2.7;
+    vec3 stone=readTiled(uSurfaceColor,face,${findLayerIndex("rock")}.).rgb; vec4 relief=readTiled(uSurfaceDetail,face,${findLayerIndex("rock")}.); stone*=stone*(.8+(relief.x-.5)*.8+(relief.y-.5)*.6);
+    vec3 glow=readLight(vWorld+vec3(0.,.8,0.)-vec3(uRockWay.x,0.,uRockWay.z)*(1.+vRock*.35)).rgb; float edge=1.-smoothstep(.7,1.6,vRock);
+    vec3 section=stone*(.42+edge*.5+glow*.5)*mix(1.,.5,smoothstep(1.5,8.,vRock))*mix(1.,.4,smoothstep(1.5,6.,vWorld.y-uRockAt.y)); outgoingLight=mix(outgoingLight,section,smoothstep(.3,1.,vRock)); }`;

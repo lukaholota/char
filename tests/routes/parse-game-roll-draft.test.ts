@@ -43,3 +43,61 @@ describe("parseGameRollDraft: кидок зі статблоку своєї іс
     expect(parseGameRollDraft(buildBody({ roll: damageRoll, saves: fireball, source: "CHARACTER", persId: 2 }), now)).toMatchObject({ draft: { source: "CHARACTER" } });
   });
 });
+
+describe("parseGameRollDraft: заклинання без кубиків у 3D-світі", () => {
+  const worldCue = { sceneId: 119, from: null, spell: "Shield", volume: null, ruleset: "RULES_2014" };
+  const cast = { source: "CHARACTER", persId: 2, label: "Щит", saves: undefined, roll: { ...diceless, worldCue } };
+
+  it("приймає чаклування з листа", () => {
+    expect(parseGameRollDraft(buildBody(cast), now)).toMatchObject({ draft: { label: "Щит", roll: { groups: [], total: 0, worldCue } } });
+  });
+
+  it.each([
+    ["без листа", { ...cast, source: "FREE", persId: null }],
+    ["без світу", { ...cast, roll: diceless }],
+    ["без заклинання", { ...cast, roll: { ...diceless, worldCue: { ...worldCue, spell: null } } }],
+    ["зі зіпсованою сценою", { ...cast, roll: { ...diceless, worldCue: { ...worldCue, sceneId: "119" } } }],
+    ["з ціллю", { ...cast, target: { creatureId: 9, kind: "damage" } }],
+  ])("%s — відмова", (_, body) => {
+    expect(parseGameRollDraft(buildBody(body), now)).toHaveProperty("problem");
+  });
+});
+
+describe("parseGameRollDraft: обраний варіант закляття", () => {
+  const buildCast = (choice: unknown, ruleset = "RULES_2014", spell = "Destructive Wave") =>
+    buildBody({ source: "CHARACTER", persId: 2, label: "Закляття", saves: undefined, roll: { ...diceless, worldCue: { sceneId: 119, from: null, spell, volume: null, ruleset, choice } } });
+
+  it("бере варіант із реєстру закляття, чужий — відмова, а не мовчазне відкидання", () => {
+    expect(parseGameRollDraft(buildCast("NECROTIC"), now)).toMatchObject({ draft: { roll: { worldCue: { choice: "NECROTIC" } } } });
+    for (const choice of ["FIRE", "", null, 7, { key: "NECROTIC" }]) expect(parseGameRollDraft(buildCast(choice), now), String(choice)).toEqual({ problem: "bad spell choice" });
+    expect(parseGameRollDraft(buildCast("insanity", "RULES_2014", "Symbol"), now)).toHaveProperty("draft");
+    expect(parseGameRollDraft(buildCast("insanity", "RULES_2024", "Symbol"), now)).toEqual({ problem: "bad spell choice" });
+  });
+
+  it("у ряткидку цілі варіант міняє вид шкоди, чужий — відмова", () => {
+    const buildSaves = (choice?: string) => ({ creatureIds: [3], persIds: [], spell: { engName: "Destructive Wave", level: 5, ruleset: "RULES_2014", ...(choice ? { choice } : {}) }, dc: 15 });
+    const twoTypes = { ...damageRoll, groups: [...damageRoll.groups, { sides: 6, values: [3] }], total: 7 };
+    const parse = (choice?: string) => parseGameRollDraft(buildBody({ roll: twoTypes, saves: buildSaves(choice) }), now);
+    expect(parse()).toMatchObject({ draft: { saves: { effect: { damageType: "thunder", secondDamageType: "radiant" } } } });
+    expect(parse("NECROTIC")).toMatchObject({ draft: { saves: { effect: { secondDamageType: "necrotic" } } } });
+    expect(parse("FIRE")).toHaveProperty("problem");
+  });
+});
+
+describe("parseGameRollDraft: номери рядків, яких база не вміщає", () => {
+  const largest = 2_147_483_647;
+  const fireball = { creatureIds: [3], persIds: [], spell: { engName: "Fireball", level: 3, ruleset: "RULES_2014" }, dc: 14 };
+  const withId: Record<string, (id: number) => Record<string, unknown>> = {
+    "persId": (id) => ({ source: "CHARACTER", persId: id, saves: undefined, roll: damageRoll }),
+    "fromCreatureId": (id) => ({ fromCreatureId: id, saves: undefined, roll: damageRoll }),
+    "target.creatureId": (id) => ({ saves: undefined, roll: damageRoll, target: { creatureId: id, kind: "damage" } }),
+    "heroTarget.persId": (id) => ({ saves: undefined, roll: damageRoll, heroTarget: { persId: id, kind: "damage" } }),
+    "saves.creatureIds": (id) => ({ roll: damageRoll, saves: { ...fireball, creatureIds: [3, id] } }),
+    "saves.persIds": (id) => ({ roll: damageRoll, saves: { ...fireball, persIds: [id] } }),
+  };
+
+  it.each(Object.keys(withId))("%s: найбільший integer приймає, решту відхиляє до запиту", (field) => {
+    expect(parseGameRollDraft(buildBody(withId[field](largest)), now)).toHaveProperty("draft");
+    for (const id of [largest + 1, 5e9, 0, -1, 1.5]) expect(parseGameRollDraft(buildBody(withId[field](id)), now)).toHaveProperty("problem");
+  });
+});

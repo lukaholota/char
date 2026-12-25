@@ -85,7 +85,7 @@ export type OfflineOperation =
   | (OfflineOperationBase & { kind: "feature-use"; featureId: number; direction: FeatureUseDirection; amount?: number })
   | (OfflineOperationBase & { kind: "feature-state"; featureId: number; isActive: boolean })
   | (OfflineOperationBase & { kind: "custom-feature-use"; customFeatureId: number; direction: FeatureUseDirection; amount?: number })
-  | (OfflineOperationBase & { kind: "concentration"; spellId: number | null })
+  | (OfflineOperationBase & { kind: "concentration"; spellId: number | null; isNewCast?: boolean; choice?: string })
   | (OfflineOperationBase & { kind: "spell-buff"; effectKey: string; isActive: boolean; spellId: number | null; endsWithConcentration: boolean })
   | (OfflineOperationBase & { kind: "exhaustion"; level: number })
   | (OfflineOperationBase & { kind: "item-state"; magicItemId: number; isActive: boolean })
@@ -390,7 +390,7 @@ export function isOfflineOperation(value: unknown): value is OfflineOperation {
     case "custom-feature-use":
       return Number.isInteger(operation.customFeatureId) && ["spend", "restore"].includes(String(operation.direction)) && (operation.amount === undefined || isCustomFeatureUseAmount(operation.amount));
     case "concentration":
-      return operation.spellId === null || Number.isInteger(operation.spellId);
+      return (operation.spellId === null || Number.isInteger(operation.spellId)) && (operation.isNewCast === undefined || typeof operation.isNewCast === "boolean") && (operation.choice === undefined || typeof operation.choice === "string");
     case "spell-buff":
       return (
         typeof operation.effectKey === "string" &&

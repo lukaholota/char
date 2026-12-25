@@ -1,0 +1,266 @@
+import { Color, Vector3, type DataTexture, type Object3D } from "three";
+import type { EffectPalette } from "@/rules/world3d/spells/effect-steps";
+import type { EffectSchedule } from "@/rules/world3d/spells/effect-timing";
+import type { SpellVolume } from "@/rules/world3d/volumes";
+import type { WorldBase } from "../session/world-extension";
+import type { CrewActor } from "../actors/actor-crew";
+import { ReachMap, toMeters } from "../spell-field";
+import { EffectClock } from "./effect-clock";
+import { EffectClouds } from "./effect-clouds";
+import { EffectCrystals } from "./effect-crystals";
+import type { EffectCue, EffectTarget } from "./effect-cue";
+import { EffectFlash } from "./effect-flash";
+import { paintEffectNoise } from "./effect-noise";
+import { EffectRibbons } from "./effect-ribbons";
+import { EffectSparks } from "./effect-sparks";
+import { EffectSpirits } from "./effect-spirits";
+import { EffectWard } from "./effect-ward";
+import { EffectWashes } from "./effect-washes";
+import { EffectWords } from "./effect-words";
+import { VeilFigure } from "./veil-figure";
+import { SceneDepth } from "./scene-depth";
+
+const FLASH_MAPS = 6;
+const SAME_FLASH_PLACE = 0.4;
+const OWN_REACH = 1.1;
+const FOOT = 0.3048;
+/// Один показ на сцені: коли почався, звідки, куди й на що перетворено подію.
+export type EffectBase = Pick<WorldBase, "stage" | "crew" | "quality" | "isCalm" | "wake">;
+export type EffectShow = {
+  cue: EffectCue; schedule: EffectSchedule; startAt: number; from: Vector3; findPalm: () => Vector3; origin: Vector3; towards: Vector3; center: Vector3; volume: SpellVolume | null; reach: ReachMap | null;
+  marks: readonly { target: EffectTarget | null; point: Vector3; impactAt: number }[];
+  palette: EffectPalette; colors: Record<keyof EffectPalette, Color>; roll: () => number; isCalm: boolean;
+};
+
+/// Те, що рухає сцена, а не відеокарта: аура за героєм, пелена на тілі.
+export type EffectTask = { until: number; step: (now: number) => void; stop?: () => void };
+
+/// Усі запаси частинок, стрічок і обʼємів. Створюються раз на світ, показ лише займає вільні місця.
+export class EffectStage {
+  readonly clock = new EffectClock();
+  readonly depth: SceneDepth;
+  readonly flash: EffectFlash;
+  readonly clouds: EffectClouds;
+  readonly sparks: EffectSparks;
+  readonly ribbons: EffectRibbons;
+  readonly washes: EffectWashes;
+  readonly crystals: EffectCrystals;
+  readonly ward: EffectWard;
+  readonly spirits: EffectSpirits;
+  readonly words: EffectWords;
+  readonly noise = paintEffectNoise();
+  private readonly reaches: { map: ReachMap; until: number }[] = [];
+  private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(), at: null as Vector3 | null, meters: 0 }));
+  private nextFlash = 0;
+  private warmVeil: VeilFigure | null = null;
+  private isVeilWarm = false;
+  private owner = 0;
+  private lastOwner = 0;
+  private tasks: (EffectTask & { owner: number })[] = [];
+  private waiting: { at: number; release: () => void; owner: number }[] = [];
+  private isWarm = false;
+  private isDepthKept = false;
+
+  constructor(readonly base: EffectBase) {
+    const { shared, scene } = base.stage;
+    const isLight = base.quality === "light";
+    this.flash = new EffectFlash(shared, this.clock);
+    this.depth = new SceneDepth(!isLight);
+    this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
+    this.sparks = new EffectSparks(this.clock, this.depth, isLight);
+    this.ribbons = new EffectRibbons(this.clock, this.depth, base.isCalm);
+    this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
+    this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
+    this.ward = new EffectWard(this.clock);
+    this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
+    this.words = new EffectWords(this.clock);
+    this.depth.mesh.visible = false;
+    scene.add(...this.listMeshes());
+  }
+
+  /// Та сама міра, що й у правил: промені від початку зони до першої суцільної перешкоди.
+  measureReach(volume: SpellVolume, until: number): ReachMap {
+    let free = this.reaches.find((known) => known.until < this.clock.now.value);
+    if (!free) this.reaches.push(free = { map: new ReachMap(), until });
+    free.until = until;
+    free.map.measure(this.base.stage.space, volume);
+    return free.map;
+  }
+
+  /// Спалах не світить крізь стіну: у кожного місця своя, грубша мірка на всю дальність світла.
+  measureFlash(at: Vector3, meters: number): DataTexture {
+    const known = this.flashReaches.find((place) => place.at && place.meters === meters && place.at.distanceTo(at) < SAME_FLASH_PLACE);
+    if (known) return known.map.texture;
+    const place = this.flashReaches[this.nextFlash];
+    this.nextFlash = (this.nextFlash + 1) % FLASH_MAPS;
+    [place.at, place.meters] = [at.clone(), meters];
+    place.map.measure(this.base.stage.space, { shape: "sphere", origin: [at.x * 1000, at.y * 1000, at.z * 1000], sizeFeet: meters / FOOT });
+    return place.map.texture;
+  }
+
+  moveAura({ reach }: EffectShow, volume: SpellVolume, at: Vector3, isMoving: boolean) {
+    if (!reach) return;
+    if (!isMoving) reach.measure(this.base.stage.space, volume, [at.x * 1000, at.y * 1000, at.z * 1000]);
+    this.washes.move(reach.texture, at, isMoving ? this.flash.openReach : reach.texture);
+  }
+
+  findReach(show: EffectShow): DataTexture {
+    return show.reach?.texture ?? this.flash.openReach;
+  }
+
+  flush() {
+    this.listPools().forEach((pool) => pool.flush());
+    this.depth.mesh.visible = true;
+  }
+
+  /// Аури теж читають знімок глибини: поки стоїть хоч одна, він живе й між показами.
+  keepDepth(isKept: boolean) {
+    const wasKept = this.isDepthKept;
+    this.isDepthKept = isKept;
+    if (isKept) this.depth.mesh.visible = true;
+    else if (wasKept && !this.clock.isBusy) this.dropDepth();
+  }
+
+  update(seconds: number): boolean {
+    if (!this.clock.isBusy) return this.isWarm ? this.warmVeilUp() : this.warmUp();
+    this.clock.step(seconds);
+    if (!this.clock.isBusy) { this.clear(); return false; }
+    this.releaseWaiting();
+    [this.flash, this.clouds, this.washes].forEach((layer) => layer.update());
+    this.runTasks();
+    [this.washes, this.clouds].forEach((layer) => layer.coat(this.base.crew.list()));
+    return true;
+  }
+
+  /// Усе, що `part` поставить на сцену, належить одному показу.
+  stageShow(part: () => void): number {
+    this.lastOwner += 1;
+    this.stageAs(this.lastOwner, part);
+    return this.lastOwner;
+  }
+
+  cancel(owner: number) {
+    this.tasks.filter((task) => task.owner === owner).forEach((task) => task.stop?.());
+    this.tasks = this.tasks.filter((task) => task.owner !== owner);
+    this.waiting = this.waiting.filter((held) => held.owner !== owner);
+    this.listOwned().forEach((layer) => layer.erase(owner));
+  }
+
+  clear() {
+    this.tasks.forEach((task) => task.stop?.());
+    this.tasks = [];
+    this.waiting = [];
+    this.reaches.forEach((known) => { known.until = -1; });
+    this.flashReaches.forEach((place) => { place.at = null; });
+    this.listOwned().forEach((layer) => layer.clear());
+    if (!this.isDepthKept) this.dropDepth();
+    this.clock.reset();
+  }
+
+  dispose() {
+    this.clear();
+    this.warmVeil?.dispose();
+    this.flashReaches.forEach(({ map }) => map.dispose());
+    this.listMeshes().forEach((mesh) => mesh.removeFromParent());
+    [this.depth, this.noise, ...this.listOwned(), ...this.reaches.map(({ map }) => map)].forEach((layer) => layer.dispose());
+  }
+
+  wait(at: number, release: () => void) {
+    this.waiting.push({ at, release, owner: this.owner });
+  }
+
+  follow(task: EffectTask) {
+    this.tasks.push({ ...task, owner: this.owner });
+  }
+
+  findActor(point: Vector3): CrewActor | null {
+    const near = (actor: CrewActor) => Math.hypot(actor.spot.x - point.x, actor.spot.z - point.z) + Math.max(0, Math.abs(actor.spot.y + actor.figure.height / 2 - point.y) - actor.figure.height);
+    return this.base.crew.list().filter((actor) => near(actor) < OWN_REACH).sort((left, right) => near(left) - near(right))[0] ?? null;
+  }
+
+  findHead(point: Vector3): Vector3 {
+    const actor = this.findActor(point);
+    return actor ? actor.spot.clone().setY(actor.spot.y + actor.figure.height * 0.9) : point.clone().setY(point.y + 0.3);
+  }
+
+  findFloor(point: Vector3): Vector3 {
+    const floors = this.base.stage.space.listSurfaces(point.x * 1000, point.z * 1000).map(({ y }) => y / 1000).filter((y) => y < point.y + 0.4);
+    return point.clone().setY(floors.length ? Math.max(...floors) : point.y);
+  }
+
+  /// Шейдери й шум готуємо з першим кадром світу, а не з першим вибухом. Лише справжній малюнок у ціль світу змушує відеокарту закінчити програму.
+  private warmUp(): true {
+    this.isWarm = true;
+    [...this.clouds.meshes, ...this.washes.meshes].forEach((mesh) => mesh.scale.setScalar(0));
+    this.listPools().forEach((pool) => pool.meshes.forEach(({ geometry }) => { geometry.instanceCount = 1; }));
+    this.listMeshes().forEach(drawOnce);
+    return true;
+  }
+
+  /// Пелена одягається на справжнє тіло, тож чекає першого героя: один кадр із нульовим підйомом нічого не ховає, але готує програму.
+  private warmVeilUp(): boolean {
+    if (this.isVeilWarm) return false;
+    if (this.warmVeil) {
+      this.warmVeil.lift();
+      this.isVeilWarm = true;
+      return false;
+    }
+    const actor = this.base.crew.list()[0];
+    if (!actor) return false;
+    this.warmVeil = new VeilFigure(actor.figure.root, actor.spot.y, actor.figure.height, { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" });
+    this.warmVeil.show(0, 1);
+    return true;
+  }
+
+  private dropDepth() {
+    this.depth.clear();
+    this.depth.mesh.visible = false;
+  }
+
+  private releaseWaiting() {
+    const due = this.waiting.filter(({ at }) => at <= this.clock.now.value);
+    if (!due.length) return;
+    this.waiting = this.waiting.filter((held) => !due.includes(held));
+    due.forEach(({ release, owner }) => this.stageAs(owner, release));
+    this.flush();
+  }
+
+  private runTasks() {
+    const now = this.clock.now.value;
+    this.tasks = this.tasks.filter((task) => {
+      if (now < task.until) { this.stageAs(task.owner, () => task.step(now)); return true; }
+      task.stop?.();
+      return false;
+    });
+  }
+
+  private stageAs(owner: number, part: () => void) {
+    this.owner = owner;
+    this.listOwned().forEach((layer) => { layer.owner = owner; });
+    part();
+    this.owner = 0;
+    this.listOwned().forEach((layer) => { layer.owner = 0; });
+  }
+
+  private listOwned() {
+    return [this.flash, this.clouds, this.washes, ...this.listPools()];
+  }
+
+  private listPools() {
+    return [this.sparks, this.ribbons, this.crystals, this.ward, this.spirits, this.words];
+  }
+
+  private listMeshes() {
+    return [this.depth.mesh, ...this.clouds.meshes, ...this.washes.meshes, ...this.listPools().flatMap((pool) => pool.meshes)];
+  }
+}
+
+export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
+
+function drawOnce(mesh: Object3D) {
+  mesh.visible = true;
+  mesh.onAfterRender = () => {
+    mesh.visible = false;
+    mesh.onAfterRender = () => undefined;
+  };
+}

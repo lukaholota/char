@@ -1,5 +1,5 @@
 import { findGameSessionView, touchMemberPresence, signalGameSession, type GameSessionView } from "@/server/db/game-sessions";
-import { listEventsBefore, readEventPage, type GameRollViewer } from "@/server/db/game-roll-events";
+import { findVisibleEvent, listEventsBefore, readEventPage, type GameRollViewer } from "@/server/db/game-roll-events";
 import { runOutsideRequestTrace } from "@/lib/monitoring/run-outside-request-trace";
 import { canSeeGameRoll } from "@/rules/game-roll";
 import { listTokenPositions } from "@/rules/live-token-drag";
@@ -12,7 +12,13 @@ const HEARTBEAT_MS = 20_000;
 const RETRY_MS = 2_000;
 const MAX_STREAM_MS = 10 * 60_000;
 
-type StreamInput = { sessionId: number; userId: number; afterSeq: number | null; abortSignal: AbortSignal };
+/// Next на SIGTERM чекає кінця всіх відповідей, а потік живе до MAX_STREAM_MS. Збірка має кілька копій модуля, тому перелік один на процес.
+type LiveStreams = { stops: Set<() => void>; isStopping: boolean };
+const globalForStreams = globalThis as unknown as { gameSessionStreams?: LiveStreams };
+
+type WakeKind = "rolls" | "session" | "presence";
+/// onClose — рівно один раз, хоч би чим потік скінчився: обривом, скасуванням, вилученням учасника чи віком.
+type StreamInput = { sessionId: number; userId: number; afterSeq: number | null; abortSignal: AbortSignal; onClose?: () => void };
 
 /// Живий потік і догін після реконекту — один шлях: будь-яке пробудження перечитує події від курсора з фільтром видимості.
 export function openGameSessionStream(input: StreamInput): ReadableStream<Uint8Array> {
@@ -27,11 +33,22 @@ export function openGameSessionStream(input: StreamInput): ReadableStream<Uint8A
   });
 }
 
-function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, controller: ReadableStreamDefaultController<Uint8Array>): () => void {
+function stopStreamsOnShutdown(): LiveStreams {
+  const streams: LiveStreams = { stops: new Set(), isStopping: false };
+  process.once("SIGTERM", () => {
+    streams.isStopping = true;
+    streams.stops.forEach((stop) => stop());
+  });
+  return streams;
+}
+
+function runStream({ sessionId, userId, afterSeq, abortSignal, onClose }: StreamInput, controller: ReadableStreamDefaultController<Uint8Array>): () => void {
+  const live = (globalForStreams.gameSessionStreams ??= stopStreamsOnShutdown());
   const encoder = new TextEncoder();
-  const state = { cursor: afterSeq ?? 0, viewer: { userId, isGm: false } as GameRollViewer, viewedSceneId: null as number | null, visibleTokenKeys: new Set<string>(), sessionJson: "", isClosed: false };
+  const state = { cursor: afterSeq ?? 0, viewer: { userId, isGm: false } as GameRollViewer, viewedSceneId: null as number | null, visibleTokenKeys: new Set<string>(), sessionJson: "", isReady: false, isClosed: false };
   let queue = Promise.resolve();
-  const pending = new Set<"rolls" | "session" | "presence">();
+  const pending = new Set<WakeKind>();
+  const retries = new Map<WakeKind | "enter", NodeJS.Timeout>();
 
   const send = (chunk: string) => {
     if (state.isClosed) return;
@@ -78,6 +95,11 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
     sendEvent("ready", { hasOlder, isFresh: true });
   };
 
+  const sendChangedEvent = async (seq: number) => {
+    const event = state.isReady && (await findVisibleEvent(sessionId, state.viewer, seq));
+    if (event) sendEvent("changed", event);
+  };
+
   const runTask = (task: () => Promise<unknown>) => {
     queue = queue.then(async () => {
       if (state.isClosed) return;
@@ -89,11 +111,18 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
     });
   };
 
-  const wake = (kind: "rolls" | "session" | "presence") => {
+  /// Один таймер на вид: спроба скасовує повтор, що на неї чекав, інакше довга відмова бази множить запити.
+  const retryLater = (kind: WakeKind | "enter", retry: () => void) => {
+    if (!state.isClosed) retries.set(kind, setTimeout(retry, RETRY_MS));
+  };
+
+  const wake = (kind: WakeKind) => {
     if (pending.has(kind)) return;
     pending.add(kind);
     runTask(async () => {
       pending.delete(kind);
+      clearTimeout(retries.get(kind));
+      if (!state.isReady) return;
       if (kind === "presence" && !(await touchMemberPresence(sessionId, userId))) {
         sendEvent("removed", {});
         return close();
@@ -102,7 +131,7 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
         if (kind !== "rolls" && !(await refreshSession())) return;
         await catchUp();
       } catch (error) {
-        setTimeout(() => wake(kind), RETRY_MS);
+        retryLater(kind, () => wake(kind));
         throw error;
       }
     });
@@ -122,28 +151,42 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
       if (signal.sceneId === state.viewedSceneId && signal.rulerUserId !== userId) sendEvent("ruler", { userId: signal.rulerUserId, ruler: signal.ruler });
       return;
     }
+    if (typeof signal === "object" && "worldSceneId" in signal) {
+      if (signal.worldSceneId === state.viewedSceneId && (state.viewer.isGm || !signal.isGmOnly || signal.ownerUserIds.includes(userId))) sendEvent("world", {});
+      return;
+    }
     if (typeof signal === "object" && "pingerUserId" in signal) {
       if (signal.sceneId === state.viewedSceneId) sendEvent("ping", { userId: signal.pingerUserId, at: signal.at });
       return;
     }
+    if (typeof signal === "object" && "changedSeq" in signal) return runTask(() => sendChangedEvent(signal.changedSeq));
     if (typeof signal === "object") {
       if (signal.rollerUserId !== userId && canSeeGameRoll(signal.visibility, { isAuthor: false, isGm: state.viewer.isGm })) sendEvent("rolling", { userId: signal.rollerUserId });
       return;
     }
     if (signal === "roll") return wake("rolls");
+    if (signal === "resync") sendEvent("world", {});
     wake("session");
   };
 
-  runTask(async () => {
-    await touchMemberPresence(sessionId, userId);
-    if (!(await refreshSession())) return;
-    if (afterSeq === null) await sendFirstPage();
-    else {
-      await catchUp();
-      sendEvent("ready", { hasOlder: null, isFresh: false });
+  /// Без `ready` вкладка лишається «підключаюся», тому вхід повторюється, доки не вдасться; до того сигнали нічого не читають.
+  const enter = async () => {
+    try {
+      await touchMemberPresence(sessionId, userId);
+      if (!(await refreshSession())) return;
+      if (afterSeq === null) await sendFirstPage();
+      else {
+        await catchUp();
+        sendEvent("ready", { hasOlder: null, isFresh: false });
+      }
+    } catch (error) {
+      retryLater("enter", () => runTask(enter));
+      throw error;
     }
+    state.isReady = true;
     void signalGameSession(sessionId, "members").catch(() => undefined);
-  });
+  };
+  runTask(enter);
 
   const unsubscribe = subscribeToGameSession(sessionId, onSignal);
   const ping = setInterval(() => send(": ping\n\n"), PING_MS);
@@ -157,16 +200,31 @@ function runStream({ sessionId, userId, afterSeq, abortSignal }: StreamInput, co
   function close() {
     if (state.isClosed) return;
     state.isClosed = true;
+    live.stops.delete(stop);
     unsubscribe();
     clearInterval(ping);
     clearInterval(heartbeat);
     clearTimeout(lifetime);
+    retries.forEach((retry) => clearTimeout(retry));
     abortSignal.removeEventListener("abort", close);
     try {
       controller.close();
     } catch {}
+    onClose?.();
   }
 
-  abortSignal.addEventListener("abort", close);
+  /// Обрив, а не звичайний кінець: після кінця вкладка вертається одразу тим самим зʼєднанням і не дає процесу вийти. AbortError Next не пише як помилку.
+  function stop() {
+    try {
+      controller.error(new DOMException("server is stopping", "AbortError"));
+    } catch {}
+    close();
+  }
+
+  live.stops.add(stop);
+  /// Вкладку могли закрити, доки перевіряли доступ: тоді події abort уже не буде.
+  if (abortSignal.aborted) close();
+  else abortSignal.addEventListener("abort", close);
+  if (live.isStopping) stop();
   return close;
 }

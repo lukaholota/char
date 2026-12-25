@@ -28,7 +28,7 @@ export function TokenConditionToggles({ control }: { control: ConditionsControl 
       <p className="text-sm text-slate-400">«Невидимий» ховає токен від гравців, які ним не керують. Власник і майстер бачать його напівпрозорим.</p>
       <div role="group" aria-label={EXHAUSTION_LABEL} className="grid gap-1.5">
         <span className="text-sm text-slate-400">{EXHAUSTION_LABEL}: рівень</span>
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
           {LEVELS.map((level) => (
             <button key={level} type="button" aria-pressed={value.exhaustionLevel === level} aria-label={level ? `Рівень ${level}` : "Без виснаження"} onClick={() => onChange({ kind: "exhaustion", level })} className={toggleClass(value.exhaustionLevel === level)}>
               {level}

@@ -10,6 +10,10 @@ const LOW_MEMORY_BATCH_SIZE = 200;
 const NODE_TEST_FILES = new Set([
   // JavaScriptCore and V8 produce different vertex ordering for this geometry test.
   "tests/rules/game-lighting.test.ts",
+  // Model processing runs in a real Node worker thread.
+  "tests/routes/world3d/model-worker.test.ts",
+  "tests/routes/world3d/prepare-model.test.ts",
+  "tests/routes/world3d/prepare-rigged.test.ts",
 ]);
 
 const root = fileURLToPath(new URL("..", import.meta.url));

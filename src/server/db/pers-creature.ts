@@ -28,6 +28,7 @@ import { formatDiceUkr } from "@/lib/logic/equipment-stats";
 import { HIT_DAMAGE_WORDS, describeHitDamage } from "@/lib/logic/magic-item-effect-text";
 import { listWeaponMagicItems } from "@/lib/logic/magic-weapon-links";
 import { appendMissingProficiencies, calculatePersProficiencies } from "@/lib/logic/pers-proficiencies";
+import { findWeaponReachFeet } from "@/rules/roll-range";
 import { shortenSpellName } from "@/lib/logic/spell-name";
 import { formatModifier } from "@/lib/logic/utils";
 import { findPersWeaponName } from "@/lib/logic/weapon-name";
@@ -136,7 +137,7 @@ function describeDamageTypes(damageTypes: readonly string[]): string {
 function describeWeaponAttack(pers: PersWithRelations, weapon: PersWeaponWithWeapon): string {
   const name = findPersWeaponName(pers, weapon).replace(MARKUP, "");
   const range = findWeaponRange(pers, weapon);
-  const reach = weapon.weapon.properties.includes("REACH") ? 10 : 5;
+  const reach = findWeaponReachFeet(weapon.weapon.properties);
   const distance = range ? `дистанція ${range.normal}${range.long ? `/${range.long}` : ""} фт.` : "";
   const places = [weapon.weapon.isRanged ? "" : `досяжність ${reach} фт.`, distance].filter(Boolean).join(" або ");
   return `<p><b>${name}.</b> Кидок ${weapon.weapon.isRanged ? "дальньої" : "ближньої"} атаки зброєю: ${formatModifier(calculateWeaponAttackBonus(pers, weapon))}, ${places} Влучання: ${describeWeaponDamage(pers, weapon)}.</p>`;

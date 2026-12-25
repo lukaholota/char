@@ -1,16 +1,19 @@
 import type { D20Mode } from "./dice-roll";
-import { scaleDamage, type GameRoll } from "./game-roll";
+import { canSeeHiddenCreature, isRowId, scaleDamage, type GameRoll, type HiddenCreature } from "./game-roll";
 import { findSpellSaveDamage, type CreatureSaveResult, type DamageDefense, type DamageType, type SaveDieRoll, type SaveEffect } from "./creature-save";
 import { ABILITY_KEYS } from "./feat-grants";
 import { isRuleConditionKey, type RuleConditionKey } from "./token-conditions";
 import type { AbilityKey, DamageTypeKey } from "./types";
 import { toDamageTypeKey } from "./damage-parts";
+import { toEntitySlug } from "@/lib/slug-utils";
+import { isSpellChoice } from "./world3d/spells/spell-choices";
 
 export const MAX_SAVE_TARGETS = 40;
 const DC_RANGE = { min: 1, max: 40 } as const;
 const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"] as const satisfies readonly DamageType[];
 
-export type SaveSpellRef = { engName: string; level: number; ruleset: "RULES_2014" | "RULES_2024" };
+/// choice — варіант закляття з реєстру (`spell-choices.ts`): вид шкоди, дія, форма.
+export type SaveSpellRef = { engName: string; level: number; ruleset: "RULES_2014" | "RULES_2024"; choice?: string };
 /// spell — заклинання з листа чи статблоку, ефект сервер бере з таблиці; без нього ефект прийшов із дії статблоку, і такий кидок приймається лише від майстра чи того, хто керує істотою.
 export type GameRollSavesDraft = { creatureIds: number[]; persIds: number[]; spell: SaveSpellRef | null; effect: SaveEffect; dc: number };
 /// Що надсилає клієнт: ефект заклинання сервер бере з довідника сам, тож effect потрібен лише дії статблоку.
@@ -18,11 +21,12 @@ export type GameRollSavesRequest = { creatureIds: number[]; persIds: number[]; s
 
 /// Рядок героя хітів не знімає: їх знімає гравець на своєму листі, тож hpChange там завжди null.
 /// isConditionAdded — провал справді додав стан (його не було), тож скасування його зніме.
-export type StoredSaveRow = CreatureSaveResult & { creatureId?: number; persId?: number; name: string; hpBefore: number | null; hpChange: number | null; tempHpChange?: number; isUndone: boolean; isAppliedToSheet?: boolean; isConditionAdded?: boolean };
+export type StoredSaveRow = CreatureSaveResult & { creatureId?: number; persId?: number; name: string; hpBefore: number | null; hpChange: number | null; tempHpChange?: number; isUndone: boolean; isAppliedToSheet?: boolean; isConditionAdded?: boolean; hidden?: HiddenCreature };
 export type StoredSaves = { ability: AbilityKey; dc: number; damageType: DamageType | null; secondDamageType?: DamageType; isHalfOnSave: boolean; condition?: RuleConditionKey; rows: StoredSaveRow[] };
 
 export type GameRollSaveRowView = {
   name: string;
+  creatureId: number | null;
   persId: number | null;
   isSaved: boolean;
   damage: number;
@@ -30,7 +34,8 @@ export type GameRollSaveRowView = {
   isAppliedToSheet: boolean;
   /// Опори видно всім: гравець має знати, чому шкода менша за кинуту.
   defenses: SaveDefense[];
-  gm: { d20: number[]; mode: D20Mode; bonus: number; dice: SaveDieRoll[]; total: number; isAutoFail: boolean; hitPointsBefore: number | null; hitPointsAfter: number | null; canUndo: boolean; isUndone: boolean } | null;
+  isUndone: boolean;
+  gm: { d20: number[]; mode: D20Mode; bonus: number; dice: SaveDieRoll[]; total: number; isAutoFail: boolean; hitPointsBefore: number | null; hitPointsAfter: number | null; canUndo: boolean } | null;
 };
 export type GameRollSavesView = { ability: AbilityKey; dc: number; damageType: DamageType | null; secondDamageType?: DamageType; rows: GameRollSaveRowView[] };
 
@@ -71,30 +76,33 @@ function parseSaveEffect(raw: unknown): SaveEffect | null {
 
 function parseSpellRef(raw: unknown): SaveSpellRef | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { engName, level, ruleset } = raw as Record<string, unknown>;
+  const { engName, level, ruleset, choice } = raw as Record<string, unknown>;
   if (typeof engName !== "string" || !Number.isInteger(level) || (ruleset !== "RULES_2014" && ruleset !== "RULES_2024")) return null;
-  return { engName, level: level as number, ruleset };
+  if (choice === undefined) return { engName, level: level as number, ruleset };
+  return typeof choice === "string" && isSpellChoice(ruleset, toEntitySlug(engName), choice) ? { engName, level: level as number, ruleset, choice } : null;
 }
 
-const isPositiveInteger = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
-const isIdList = (value: unknown): value is number[] => Array.isArray(value) && value.every(isPositiveInteger);
+const isIdList = (value: unknown): value is number[] => Array.isArray(value) && value.every(isRowId);
 
 /// Гравці бачать успіх чи провал і шкоду; кидок, бонус, опір і хіти — лише майстер.
-export function buildGameRollSavesView(saves: StoredSaves | undefined, viewer: { isGm: boolean }): GameRollSavesView | null {
-  if (!saves?.rows?.length) return null;
+export function buildGameRollSavesView(saves: StoredSaves | undefined, viewer: { isGm: boolean; userId?: number }): GameRollSavesView | null {
+  const shown = (saves?.rows ?? []).filter((row) => canSeeHiddenCreature(row.hidden, viewer));
+  if (!saves || !shown.length) return null;
   return {
     ability: saves.ability,
     dc: saves.dc,
     damageType: saves.damageType,
     ...(saves.secondDamageType ? { secondDamageType: saves.secondDamageType } : {}),
-    rows: saves.rows.map((row) => ({
+    rows: shown.map((row) => ({
       name: row.name,
+      creatureId: row.creatureId ?? null,
       persId: row.persId ?? null,
       isSaved: row.isSaved,
       damage: row.damage,
       condition: viewer.isGm || !row.isUndone ? row.condition ?? null : null,
       isAppliedToSheet: row.isAppliedToSheet ?? false,
       defenses: listSaveDefenses(saves, row),
+      isUndone: row.isUndone,
       gm: viewer.isGm
         ? {
             d20: row.d20,
@@ -106,7 +114,6 @@ export function buildGameRollSavesView(saves: StoredSaves | undefined, viewer: {
             hitPointsBefore: row.hpBefore,
             hitPointsAfter: row.hpBefore !== null && row.hpChange !== null ? row.hpBefore - row.hpChange : null,
             canUndo: ((row.hpChange ?? 0) > 0 || (row.tempHpChange ?? 0) > 0 || Boolean(row.isConditionAdded)) && !row.isUndone,
-            isUndone: row.isUndone,
           }
         : null,
     })),

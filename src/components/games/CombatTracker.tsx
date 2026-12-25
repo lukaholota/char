@@ -122,6 +122,9 @@ type ActiveCombatProps = { sessionId: number; combat: CombatView; canControl: bo
 /// Поки на мапі відкрита панель, вибір цілі чи лоток кубиків, бій стискається в рядок над ними, щоб хід не загубився за краєм екрана.
 export const CompactCombatContext = createContext(false);
 
+/// На телефоні у 3D черга спершу згорнута: розгорнута забирає половину екрана світу.
+export const FoldedQueueContext = createContext(false);
+
 /// Поза боєм стоять лише герої, без ініціативи. Відкрита панель чи інструмент забирає їх із мапи, а з ряду над нею — лише на вузькому екрані.
 export function PartyPortraits({ view, placement }: { view: GameSessionView; placement?: PortraitPlacement }) {
   const isCompact = useContext(CompactCombatContext);
@@ -155,28 +158,34 @@ function PartyHeroPortrait({ hero, spotlight: spotlightInput }: { hero: HeroMemb
   );
 }
 
-type CombatLook = "open" | "folded" | "compact";
+/// world — над відкритим 3D-світом: один рядок навіть на телефоні, бо кожен зайвий забирає місце в полотна.
+type CombatLook = "open" | "folded" | "compact" | "world";
 
 /// Ширину міряє секція бою: на вузькій — заголовок, портрети й кнопки згори донизу, на широкій — в один ряд над мапою.
 const LOOK_LAYOUT: Record<CombatLook, string> = {
   open: "grid gap-2 [@container(min-width:48rem)]:grid-cols-[auto_minmax(0,1fr)_auto] [@container(min-width:48rem)]:items-center [@container(min-width:48rem)]:gap-x-4",
   folded: "flex flex-wrap items-center gap-2",
   compact: "flex flex-wrap items-center gap-2",
+  world: "flex flex-wrap items-center gap-1",
 };
 const TURN_PLACE: Record<CombatLook, string> = {
   open: "min-w-0 flex-1 [@container(min-width:48rem)]:-order-1 [@container(min-width:48rem)]:flex-none",
   folded: "w-full [@container(min-width:30rem)]:ml-auto [@container(min-width:30rem)]:w-auto",
   compact: "ml-auto",
+  world: "ml-auto [@container(max-width:30rem)]:[&>:nth-last-child(2)]:hidden",
 };
 
 function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, placement, findSpotlight }: ActiveCombatProps) {
   const isCompact = useContext(CompactCombatContext);
   const { isPending, run } = useCombatCommand();
-  const [isQueueShown, setIsQueueShown] = useState(true);
+  const isFoldedAtFirst = useContext(FoldedQueueContext);
+  const [chosenQueue, setIsQueueShown] = useState<boolean | null>(null);
+  const isQueueShown = chosenQueue ?? !isFoldedAtFirst;
   const queueId = useId();
   const listRef = useRef<HTMLOListElement>(null);
-  const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : "folded";
-  const isOpen = look === "open";
+  const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : isFoldedAtFirst ? "world" : "folded";
+  const [isOpen, isWorld] = [look === "open", look === "world"];
+  const turnText = describeCurrentTurn(combat, canControl ? null : myUserId);
   const selected = useMapPickStore((state) => canControl ? state.pick : null);
   const newCreatureIds = selected?.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) ?? [];
   const pick = selected ? {
@@ -201,10 +210,10 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
     run(() => setCombatantInitiativeAction(sessionId, combatantId, initiative), () => captureGameEvent("game_combat_initiative_edited", {}));
   return (
     <div style={portraitScaleStyle} className="shrink-0 [container-type:inline-size]">
-      <section aria-label="Бій" className={cn("group/portraits pointer-events-auto rounded-2xl border border-arcane-400/30 p-2", placement?.isOverMap ? cn("mx-auto w-fit max-w-full", OVER_MAP) : "bg-arcane-500/5")}>
+      <section aria-label="Бій" className={cn("group/portraits pointer-events-auto rounded-2xl border border-arcane-400/30", isWorld ? "p-1" : "p-2", placement?.isOverMap ? cn("mx-auto w-fit max-w-full", OVER_MAP) : "bg-arcane-500/5")}>
         <div className={LOOK_LAYOUT[look]}>
           <div className={cn("flex min-w-0 items-center gap-x-2 pl-1", isOpen ? "[@container(min-width:48rem)]:max-w-[14rem] [@container(min-width:48rem)]:flex-wrap" : "flex-1")}>
-            <h2 className="shrink-0 font-rpg-display text-lg text-slate-50">{isCompact ? `Раунд ${combat.round}` : `Бій · раунд ${combat.round}`}</h2>
+            {isWorld ? <WorldTurn round={combat.round} turnText={turnText} /> : <h2 className="shrink-0 font-rpg-display text-lg text-slate-50">{isCompact ? `Раунд ${combat.round}` : `Бій · раунд ${combat.round}`}</h2>}
             {isCompact ? null : (
               <Button type="button" variant="ghost" aria-expanded={isQueueShown} aria-controls={queueId} onClick={() => setIsQueueShown(!isQueueShown)} aria-label={isQueueShown ? "Згорнути чергу" : "Показати чергу"} title={isQueueShown ? "Згорнути чергу" : "Показати чергу"} className="h-11 w-11 shrink-0 p-0 text-slate-300">
                 <ChevronDown className={cn("h-4 w-4", isQueueShown && "rotate-180")} aria-hidden />
@@ -212,7 +221,7 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
             )}
             {placement ? <PlacementButton placement={placement} /> : null}
             {isOpen ? <PortraitScaleHandle /> : null}
-            <p aria-live="polite" className={cn("min-w-0 flex-1 text-sm leading-tight text-slate-300", isOpen ? "line-clamp-2 [@container(min-width:48rem)]:line-clamp-none [@container(min-width:48rem)]:basis-full" : "truncate")}>{describeCurrentTurn(combat, canControl ? null : myUserId)}</p>
+            {isWorld ? null : <p aria-live="polite" className={cn("min-w-0 flex-1 text-sm leading-tight text-slate-300", isOpen ? "line-clamp-2 [@container(min-width:48rem)]:line-clamp-none [@container(min-width:48rem)]:basis-full" : "truncate")}>{turnText}</p>}
           </div>
           {isOpen ? (
             <ol id={queueId} ref={listRef} aria-label="Черга ходів" className="relative flex min-w-0 items-end gap-3 overflow-x-auto px-2.5 pb-2.5 pt-4 [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto">
@@ -236,6 +245,19 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
   );
 }
 
+const NOW_ACTS = "Зараз ходить: ";
+
+/// Раунд над іменем, а «Зараз ходить» лише вголос: так уся смуга — один рядок і на телефоні.
+function WorldTurn({ round, turnText }: { round: number; turnText: string }) {
+  const isOthersTurn = turnText.startsWith(NOW_ACTS);
+  return (
+    <div className="min-w-0 flex-1 text-sm leading-tight">
+      <h2 className="font-rpg-display text-slate-400">Раунд {round}</h2>
+      <p aria-live="polite" title={turnText} className="truncate text-slate-100">{isOthersTurn ? <span className="sr-only">{NOW_ACTS}</span> : null}{isOthersTurn ? turnText.slice(NOW_ACTS.length) : turnText}</p>
+    </div>
+  );
+}
+
 type CombatControlsProps = { sessionId: number; combat: CombatView; rounds: number; isPending: boolean; run: ReturnType<typeof useCombatCommand>["run"] };
 
 function findTurnAfter(combat: CombatView, step: 1 | -1): TurnShown {
@@ -253,9 +275,9 @@ export function describeCurrentTurn(combat: CombatView, myUserId: number | null)
   if (myUserId !== null && current.hero?.userId === myUserId) return "Ваш хід";
   const myIndex = myUserId === null ? -1 : combat.combatants.findIndex((combatant) => combatant.hero?.userId === myUserId);
   const name = current.hero?.name ?? current.creature?.label;
-  if (myIndex < 0) return `Зараз ходить: ${name}`;
+  if (myIndex < 0) return `${NOW_ACTS}${name}`;
   const turnsUntilMine = (myIndex - currentIndex + combat.combatants.length) % combat.combatants.length;
-  return `Зараз ходить: ${name} · ваш хід ${turnsUntilMine === 1 ? "наступний" : `через ${turnsUntilMine}`}`;
+  return `${NOW_ACTS}${name} · ваш хід ${turnsUntilMine === 1 ? "наступний" : `через ${turnsUntilMine}`}`;
 }
 
 function EndOwnTurnButton({ sessionId, combat, combatantId, className }: { sessionId: number; combat: CombatView; combatantId: number; className: string }) {

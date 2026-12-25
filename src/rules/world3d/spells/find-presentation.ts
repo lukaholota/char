@@ -1,0 +1,60 @@
+import type { Ruleset } from "@/rules/types";
+import type { EffectPresentation, EffectRecipe, EffectStep, EffectStepKind } from "./effect-steps";
+import { findCastIntent } from "./cast-intents";
+import { dressPresentation, findChoiceLook } from "./choice-looks";
+import { buildCasting, findSchoolLook, markCaster, type SchoolLook } from "./school-casting";
+import { findSpellPresentation } from "./spell-presentations";
+import { findSpellSchool } from "./spell-schools";
+import { buildStrikePresentation, type StrikeFacts } from "./strike-presentations";
+
+/// isOwnCast — чаклування без цілі й наслідку: кидка не було, `from` і `to` збігаються.
+export type ShownFacts = Omit<StrikeFacts, "school"> & { ruleset: Ruleset; spell: string | null; choice?: string | null; isOwnCast?: boolean };
+
+export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }: ShownFacts): EffectPresentation {
+  const chosen = findChoiceLook(ruleset, spell, choice);
+  const known = spell ? findSpellPresentation(ruleset, spell) : null;
+  const plain = spell === null ? null : findSchoolLook(findSpellSchool(ruleset, spell));
+  const school = plain && chosen ? { ...plain, ...chosen } : plain;
+  if (spell && school && isOwnCast) {
+    const kept = known && keepOwnCast(known, school);
+    if (kept) return chosen ? dressPresentation(kept, chosen) : kept;
+    return buildCasting({ look: school, intent: findCastIntent(ruleset, spell), recipe: known?.recipe, palette: chosen?.palette ?? known?.palette });
+  }
+  const damageType = facts.damageType && (chosen?.damageType ?? facts.damageType);
+  const shown = (known && facts.isHidden ? hideCaster(known, facts.hasVolume) : known) ?? buildStrikePresentation({ ...facts, damageType, school });
+  return chosen ? dressPresentation(shown, chosen, facts.isHidden) : shown;
+}
+
+const BODY_RECIPES: readonly EffectRecipe[] = ["ward", "step", "touch", "aura", "boon", "body", "summon", "interrupt", "voice"];
+
+/// Кокон і вихор самі показують, хто чаклує.
+const SELF_MARKED: readonly EffectRecipe[] = ["ward", "step", "aura", "summon"];
+
+/// Чари, що й так живуть на тілі, лишають свій вигляд, крім польоту до цілі й відповіді на влучання. null — без цілі показувати нічого.
+function keepOwnCast(shown: EffectPresentation, look: SchoolLook): EffectPresentation | null {
+  if (!BODY_RECIPES.includes(shown.recipe)) return null;
+  const isKept = (item: object) => !("when" in item);
+  const steps = shown.steps.filter((step) => step.kind !== "beam" && step.kind !== "flight" && isKept(step));
+  return { ...shown, steps: SELF_MARKED.includes(shown.recipe) ? steps : [markCaster(look), ...steps], sounds: shown.sounds.filter(isKept) };
+}
+
+const CASTER_STEPS: readonly EffectStepKind[] = ["gather", "flight", "beam", "facet", "spirits", "syllables", "slash"];
+
+/// Лишає тільки те, що стається на цілях чи в зоні далеко від заклинача. null — без нього показувати нічого.
+function hideCaster(shown: EffectPresentation, hasVolume: boolean): EffectPresentation | null {
+  const isOpen = (item: object) => !("place" in item) || item.place === "targets" || (hasVolume && item.place === "center");
+  const steps = shown.steps.filter((step) => !CASTER_STEPS.includes(step.kind) && (hasVolume || step.kind !== "crystals") && isOpen(step));
+  return steps.length ? { ...shown, steps, sounds: shown.sounds.filter(isOpen) } : null;
+}
+
+/// Зменшений рух: жодного спалаху, польоту уламків і вихору в жодному вигляді; форма й межа зони лишаються.
+const RESTLESS: readonly EffectStepKind[] = ["flash", "sparks", "vortex"];
+
+/// Кроки для цього пристрою й налаштування руху; кількість частинок уже зменшена.
+export function chooseSteps({ steps, lightShare }: EffectPresentation, isLight: boolean, isCalm: boolean): EffectStep[] {
+  const shrink = (count: number) => Math.ceil(count * (isLight ? lightShare : 1));
+  return steps.filter(({ kind }) => !(isCalm && RESTLESS.includes(kind))).map((step) => {
+    if (step.kind === "gather") return { ...step, motes: isCalm ? 0 : shrink(step.motes) };
+    return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" ? { ...step, amount: shrink(step.amount) } : step;
+  });
+}

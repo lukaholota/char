@@ -46,6 +46,7 @@ model User {
   gameSceneTokens        GameSceneToken[]
   ownedGameSessions      GameSession[]
   gameSessionMembers     GameSessionMember[]
+  worldReceipts          GameWorldReceipt[]
   homebrewEntries        HomebrewEntry[]
   perses                 Pers[]
   additionalPerses       PersAdditionalUser[]
@@ -56,6 +57,10 @@ model User {
   imageFolders           UserImageFolder[]
   sounds                 UserSound[]
   tokenImages            UserTokenImage[]
+  worldAssets            WorldAsset[]
+  worldAssetGrants       GameSessionAsset[]
+  worldPrefabs           WorldPrefab[]
+  worldVersions          GameWorldVersion[]
 
   @@map("user")
 }
@@ -514,6 +519,7 @@ model Armor {
   classStartingEquipmentOption ClassStartingEquipmentOption[]
   homebrewItems                MagicItem[]
   persArmor                    PersArmor[]
+  worldLoot                    GameWorldLoot[]
 
   @@unique([name, ruleset])
   @@map("armor")
@@ -589,6 +595,7 @@ model MagicItem {
   baseWeapon                 Weapon?         @relation(fields: [baseWeaponId], references: [weaponId], onUpdate: NoAction)
   persEffects                PersEffect[]
   persMagicItems             PersMagicItem[]
+  worldLoot                  GameWorldLoot[]
   givesSpells                Spell[]         @relation("MagicItemToSpell")
 
   @@unique([engName, ruleset])
@@ -613,6 +620,7 @@ model Weapon {
   classStartingEquipmentOption ClassStartingEquipmentOption[]
   homebrewItems                MagicItem[]
   persWeapons                  PersWeapon[]
+  worldLoot                    GameWorldLoot[]
   pers_weapon_mastery          pers_weapon_mastery[]
 
   @@unique([name, ruleset])
@@ -707,6 +715,7 @@ model Pers {
   originChoices               Json?                    @map("origin_choices")
   usesMaxBonuses              Json?                    @map("uses_max_bonuses")
   featureOrder                Json?                    @map("feature_order")
+  appearance                  PersAppearance?
   gameCombatants              GameCombatant[]
   gameRollEvents              GameRollEvent[]
   gameSessionMembers          GameSessionMember[]
@@ -882,6 +891,7 @@ model PersInfusion {
   magicItem       PersMagicItem? @relation(fields: [persMagicItemId], references: [persMagicItemId], onDelete: Cascade)
   weapon          PersWeapon?    @relation(fields: [persWeaponId], references: [persWeaponId], onDelete: Cascade)
 
+  @@index([persId], map: "pers_infusion_pers_idx")
   @@map("pers_infusion")
 }
 
@@ -901,6 +911,7 @@ model PersMagicItem {
   pers            Pers           @relation(fields: [persId], references: [persId], onDelete: Cascade)
   weapon          PersWeapon?    @relation(fields: [persWeaponId], references: [persWeaponId], onUpdate: NoAction)
 
+  @@index([persId], map: "pers_magic_item_pers_idx")
   @@map("pers_magic_item")
 }
 
@@ -1008,6 +1019,7 @@ model PersWeapon {
   crimsonRiteFeature    Feature?        @relation(fields: [crimsonRiteFeatureId], references: [featureId])
   pers                  Pers            @relation(fields: [persId], references: [persId], onDelete: Cascade)
   weapon                Weapon          @relation(fields: [weaponId], references: [weaponId])
+  look                  PersWeaponLook?
 
   @@index([persId])
   @@map("pers_weapon")
@@ -1527,6 +1539,7 @@ model PersEffect {
   endsWithConcentration Boolean        @default(false) @map("ends_with_concentration")
   createdAt             DateTime       @default(now()) @map("created_at")
   magicItemId           Int?           @map("magic_item_id")
+  spellChoice           String?        @map("spell_choice") @db.VarChar(40)
   homebrewEntry         HomebrewEntry? @relation(fields: [homebrewEntryId], references: [homebrewEntryId], onUpdate: NoAction)
   magicItem             MagicItem?     @relation(fields: [magicItemId], references: [magicItemId], onDelete: Cascade, onUpdate: NoAction)
   pers                  Pers           @relation(fields: [persId], references: [persId], onDelete: Cascade, onUpdate: NoAction)
@@ -1622,6 +1635,7 @@ model GameSession {
   customFeatures           GameSessionCustomFeature[]
   customSkills             GameSessionCustomSkill[]
   members                  GameSessionMember[]
+  assets                   GameSessionAsset[]
 
   @@index([ownerUserId], map: "game_session_owner_idx")
   @@index([combatSceneId])
@@ -1630,29 +1644,35 @@ model GameSession {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model GameSessionMember {
-  id                  Int                  @id @default(autoincrement()) @map("game_session_member_id")
-  gameSessionId       Int                  @map("game_session_id")
-  userId              Int                  @map("user_id")
-  role                String               @db.VarChar(8)
-  persId              Int?                 @map("pers_id")
-  joinedAt            DateTime             @default(now()) @map("joined_at") @db.Timestamptz(6)
-  lastSeenAt          DateTime?            @map("last_seen_at") @db.Timestamptz(6)
-  conditions          String[]             @default([])
-  exhaustionLevel     Int                  @default(0) @map("exhaustion_level") @db.SmallInt
-  openSceneId         Int?                 @map("open_scene_id")
-  heroSlot            Int                  @default(0) @map("hero_slot") @db.SmallInt
-  isCutout            Boolean              @default(false) @map("is_cutout")
-  partyId             Int?                 @map("game_party_id")
+  id                  Int                    @id @default(autoincrement()) @map("game_session_member_id")
+  gameSessionId       Int                    @map("game_session_id")
+  userId              Int                    @map("user_id")
+  role                String                 @db.VarChar(8)
+  persId              Int?                   @map("pers_id")
+  joinedAt            DateTime               @default(now()) @map("joined_at") @db.Timestamptz(6)
+  lastSeenAt          DateTime?              @map("last_seen_at") @db.Timestamptz(6)
+  openSceneId         Int?                   @map("open_scene_id")
+  conditions          String[]               @default([])
+  exhaustionLevel     Int                    @default(0) @map("exhaustion_level") @db.SmallInt
+  heroSlot            Int                    @default(0) @map("hero_slot") @db.SmallInt
+  isCutout            Boolean                @default(false) @map("is_cutout")
+  partyId             Int?                   @map("game_party_id")
   controlledCreatures GameMapCreature[]
   sceneTokens         GameSceneHeroToken[]
-  party               GameParty?           @relation(fields: [partyId], references: [id], onUpdate: NoAction)
-  gameSession         GameSession          @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  openScene           GameScene?           @relation("GameSceneOpenedBy", fields: [openSceneId], references: [id], onUpdate: NoAction)
-  pers                Pers?                @relation(fields: [persId], references: [persId], onUpdate: NoAction)
-  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  party               GameParty?             @relation(fields: [partyId], references: [id], onUpdate: NoAction)
+  gameSession         GameSession            @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  openScene           GameScene?             @relation("GameSceneOpenedBy", fields: [openSceneId], references: [id], onUpdate: NoAction)
+  pers                Pers?                  @relation(fields: [persId], references: [persId], onUpdate: NoAction)
+  user                User                   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  worldActors         GameWorldActor[]
+  worldExplorations   GameWorldExploration[]
+  lootOffers          GameWorldLootRequest[] @relation("GameWorldLootOffer")
+  lootRequests        GameWorldLootRequest[] @relation("GameWorldLootTarget")
+  worldZones          GameWorldZone[]
 
   @@unique([gameSessionId, userId, heroSlot], map: "game_session_member_session_user_slot_key")
   @@index([userId], map: "game_session_member_user_idx")
+  @@index([persId], map: "game_session_member_pers_idx")
   @@map("game_session_member")
 }
 
@@ -1672,9 +1692,9 @@ model GameMapCreature {
   tokenSize          String?            @map("token_size") @db.VarChar(10)
   hpMax              Int?               @map("hp_max") @db.SmallInt
   hpCurrent          Int?               @map("hp_current") @db.SmallInt
+  gameSceneId        Int                @map("game_scene_id")
   conditions         String[]           @default([])
   exhaustionLevel    Int                @default(0) @map("exhaustion_level") @db.SmallInt
-  gameSceneId        Int                @map("game_scene_id")
   isCutout           Boolean            @default(false) @map("is_cutout")
   customImageKey     String?            @map("custom_image_key") @db.VarChar(200)
   tokenRotation      Int                @default(0) @map("token_rotation") @db.SmallInt
@@ -1695,6 +1715,8 @@ model GameMapCreature {
   scene              GameScene          @relation(fields: [gameSceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   gameSession        GameSession        @relation(fields: [gameSessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   rollEvents         GameRollEvent[]
+  worldActors        GameWorldActor[]
+  worldZones         GameWorldZone[]
 
   @@index([gameSessionId], map: "game_map_creature_session_idx")
   @@index([gameSceneId], map: "game_map_creature_scene_idx")
@@ -1740,6 +1762,7 @@ model GameScene {
   activeIn           GameSession[]        @relation("GameSessionActiveScene")
   combatIn           GameSession[]        @relation("GameSessionCombatScene")
   openedBy           GameSessionMember[]  @relation("GameSceneOpenedBy")
+  world              GameWorld?
 
   @@index([sessionId], map: "game_scene_session_idx")
   @@map("game_scene")
@@ -2016,6 +2039,309 @@ model GameCreatureStatblock {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("game_creature_statblock")
+}
+
+model PersAppearance {
+  persId        Int         @id @map("pers_id")
+  revision      Int         @default(1)
+  recipe        Json?
+  updatedAt     DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  pers          Pers        @relation(fields: [persId], references: [persId], onDelete: Cascade, onUpdate: NoAction)
+  draft         Json?
+  draftRevision Int         @default(1) @map("draft_revision")
+  assetId       Int?        @map("world_asset_id")
+  asset         WorldAsset? @relation(fields: [assetId], references: [id], onUpdate: NoAction)
+
+  @@index([assetId], map: "character_appearance_asset_idx")
+  @@map("character_appearance")
+}
+
+model GameWorld {
+  id                Int                    @id @default(autoincrement()) @map("world_id")
+  sceneId           Int                    @unique @map("game_scene_id")
+  schemaVersion     Int                    @default(1) @map("schema_version") @db.SmallInt
+  draftRevision     Int                    @default(1) @map("draft_revision")
+  publishedRevision Int                    @default(0) @map("published_revision")
+  runtimeRevision   Int                    @default(1) @map("runtime_revision")
+  settings          Json
+  runtime           Json                   @default("{\"lights\": {}, \"openings\": {}, \"revealed\": []}")
+  publishedAt       DateTime?              @map("published_at") @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  scene             GameScene              @relation(fields: [sceneId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  actors            GameWorldActor[]
+  nodes             GameWorldNode[]
+  receipts          GameWorldReceipt[]
+  versions          GameWorldVersion[]
+  settingsRevision  Int                    @default(1) @map("settings_revision")
+  explorations      GameWorldExploration[]
+  loot              GameWorldLoot[]
+  lootRequests      GameWorldLootRequest[]
+  zones             GameWorldZone[]
+
+  @@map("game_world")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameWorldActor {
+  id           Int                @id @default(autoincrement()) @map("world_actor_id")
+  worldId      Int                @map("world_id")
+  memberId     Int?               @map("game_session_member_id")
+  creatureId   Int?               @map("game_map_creature_id")
+  xMm          Int                @map("x_mm")
+  yMm          Int                @map("y_mm")
+  zMm          Int                @map("z_mm")
+  supportId    String?            @map("support_id") @db.VarChar(40)
+  facing       Int                @default(0) @db.SmallInt
+  moveMode     String             @default("walk") @map("move_mode") @db.VarChar(8)
+  revision     Int                @default(1)
+  lastMove     Json?              @map("last_move")
+  turnKey      String?            @map("turn_key") @db.VarChar(60)
+  turnSpentMm  Int                @default(0) @map("turn_spent_mm")
+  updatedAt    DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  turnDashes   Int                @default(0) @map("turn_dashes") @db.SmallInt
+  assetId      Int?               @map("world_asset_id")
+  creatureLook Json?              @map("creature_look")
+  assetVersion Int?               @map("asset_version")
+  asset        WorldAsset?        @relation(fields: [assetId], references: [id], onUpdate: NoAction)
+  creature     GameMapCreature?   @relation(fields: [creatureId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  member       GameSessionMember? @relation(fields: [memberId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  world        GameWorld          @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  zones        GameWorldZone[]
+
+  @@unique([worldId, creatureId])
+  @@unique([worldId, memberId])
+  @@index([assetId], map: "game_world_actor_asset_idx")
+  @@index([creatureId], map: "game_world_actor_creature_idx")
+  @@index([memberId], map: "game_world_actor_member_idx")
+  @@map("game_world_actor")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameWorldLoot {
+  id               Int                    @id @default(autoincrement()) @map("loot_id")
+  worldId          Int                    @map("world_id")
+  xMm              Int                    @map("x_mm")
+  yMm              Int                    @map("y_mm")
+  zMm              Int                    @map("z_mm")
+  nodeId           String?                @map("node_id") @db.VarChar(40)
+  magicItemId      Int?                   @map("magic_item_id")
+  weaponId         Int?                   @map("weapon_id")
+  armorId          Int?                   @map("armor_id")
+  quantity         Int                    @default(1) @db.SmallInt
+  chargesMax       Int?                   @map("charges_max") @db.SmallInt
+  chargesCurrent   Int?                   @map("charges_current") @db.SmallInt
+  state            Json?
+  look             String                 @default("bundle") @db.VarChar(8)
+  disguiseName     String?                @map("disguise_name") @db.VarChar(80)
+  isUnidentified   Boolean                @default(false) @map("is_unidentified")
+  isHidden         Boolean                @default(false) @map("is_hidden")
+  needsApproval    Boolean                @default(false) @map("needs_approval")
+  allowedMemberIds Int[]                  @default([]) @map("allowed_member_ids")
+  isPlaced         Boolean                @default(false) @map("is_placed")
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  armor            Armor?                 @relation(fields: [armorId], references: [armorId], onDelete: Cascade, onUpdate: NoAction)
+  magicItem        MagicItem?             @relation(fields: [magicItemId], references: [magicItemId], onDelete: Cascade, onUpdate: NoAction)
+  weapon           Weapon?                @relation(fields: [weaponId], references: [weaponId], onDelete: Cascade, onUpdate: NoAction)
+  world            GameWorld              @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requests         GameWorldLootRequest[]
+
+  @@index([magicItemId], map: "game_world_loot_magic_item_idx")
+  @@index([worldId], map: "game_world_loot_world_idx")
+  @@map("game_world_loot")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameWorldLootRequest {
+  id           Int                @id @default(autoincrement()) @map("loot_request_id")
+  worldId      Int                @map("world_id")
+  lootId       Int?               @map("loot_id")
+  fromMemberId Int?               @map("from_member_id")
+  toMemberId   Int                @map("to_member_id")
+  itemKind     String?            @map("item_kind") @db.VarChar(8)
+  itemId       Int?               @map("item_id")
+  itemName     String?            @map("item_name") @db.VarChar(120)
+  quantity     Int                @db.SmallInt
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  fromMember   GameSessionMember? @relation("GameWorldLootOffer", fields: [fromMemberId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  loot         GameWorldLoot?     @relation(fields: [lootId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  toMember     GameSessionMember  @relation("GameWorldLootTarget", fields: [toMemberId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  world        GameWorld          @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([fromMemberId, itemKind, itemId])
+  @@unique([lootId, toMemberId])
+  @@index([toMemberId], map: "game_world_loot_request_to_idx")
+  @@index([worldId], map: "game_world_loot_request_world_idx")
+  @@map("game_world_loot_request")
+}
+
+model GameWorldNode {
+  worldId  Int       @map("world_id")
+  nodeId   String    @map("node_id") @db.VarChar(40)
+  revision Int       @default(1)
+  doc      Json
+  world    GameWorld @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([worldId, nodeId])
+  @@map("game_world_node")
+}
+
+model GameWorldReceipt {
+  worldId       Int       @map("world_id")
+  userId        Int       @map("user_id")
+  commandId     String    @map("command_id") @db.Uuid
+  payloadDigest String    @map("payload_digest") @db.Char(64)
+  result        Json
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  world         GameWorld @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([worldId, userId, commandId])
+  @@index([createdAt], map: "game_world_receipt_created_idx")
+  @@map("game_world_receipt")
+}
+
+model GameWorldVersion {
+  worldId           Int       @map("world_id")
+  publishedRevision Int       @map("published_revision")
+  settings          Json
+  nodes             Json
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  world             GameWorld @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  createdByUserId   Int?      @map("created_by_user_id")
+  createdBy         User?     @relation(fields: [createdByUserId], references: [id], onUpdate: NoAction)
+
+  @@id([worldId, publishedRevision])
+  @@map("game_world_version")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model GameWorldZone {
+  id              Int                @id @default(autoincrement()) @map("zone_id")
+  worldId         Int                @map("world_id")
+  spellKey        String             @map("spell_key") @db.VarChar(80)
+  spellName       String             @map("spell_name") @db.VarChar(255)
+  spellId         Int?               @map("spell_id")
+  ruleset         Ruleset
+  volume          Json
+  anchorActorId   Int?               @map("anchor_actor_id")
+  ownerMemberId   Int?               @map("owner_member_id")
+  ownerCreatureId Int?               @map("owner_creature_id")
+  rollKey         String?            @map("roll_key") @db.Uuid
+  rollAuthorId    Int?               @map("roll_author_id")
+  startedRound    Int?               @map("started_round")
+  startedAt       DateTime           @default(now()) @map("started_at") @db.Timestamptz(6)
+  durationSeconds Int?               @map("duration_seconds")
+  isConcentration Boolean            @default(false) @map("is_concentration")
+  isHidden        Boolean            @default(false) @map("is_hidden")
+  anchor          GameWorldActor?    @relation(fields: [anchorActorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ownerCreature   GameMapCreature?   @relation(fields: [ownerCreatureId], references: [id], onUpdate: NoAction)
+  ownerMember     GameSessionMember? @relation(fields: [ownerMemberId], references: [id], onUpdate: NoAction)
+  world           GameWorld          @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([anchorActorId], map: "game_world_zone_anchor_idx")
+  @@index([ownerCreatureId], map: "game_world_zone_creature_idx")
+  @@index([ownerMemberId], map: "game_world_zone_member_idx")
+  @@index([rollKey], map: "game_world_zone_roll_idx")
+  @@index([worldId], map: "game_world_zone_world_idx")
+  @@map("game_world_zone")
+}
+
+model WorldAsset {
+  id                Int                 @id @default(autoincrement()) @map("world_asset_id")
+  ownerUserId       Int?                @map("owner_user_id")
+  purpose           String              @db.VarChar(9)
+  name              String              @db.VarChar(80)
+  author            String              @db.VarChar(120)
+  sourceUrl         String?             @map("source_url") @db.VarChar(500)
+  license           String              @db.VarChar(40)
+  rightsConfirmedAt DateTime            @map("rights_confirmed_at") @db.Timestamptz(6)
+  currentVersion    Int                 @default(1) @map("current_version")
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt         DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  owner             User?               @relation(fields: [ownerUserId], references: [id], onUpdate: NoAction)
+  versions          WorldAssetVersion[]
+  grants            GameSessionAsset[]
+  appearances       PersAppearance[]
+  weaponLooks       PersWeaponLook[]
+  actors            GameWorldActor[]
+
+  @@index([ownerUserId], map: "world_asset_owner_idx")
+  @@map("world_asset")
+}
+
+model WorldAssetVersion {
+  assetId      Int        @map("world_asset_id")
+  version      Int
+  sourceDigest String     @map("source_digest") @db.Char(64)
+  sourceBytes  Int        @map("source_bytes")
+  storedBytes  Int        @map("stored_bytes")
+  storageKey   String     @unique @map("storage_key") @db.VarChar(80)
+  files        Json
+  report       Json
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  asset        WorldAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([assetId, version])
+  @@index([sourceDigest], map: "world_asset_version_digest_idx")
+  @@map("world_asset_version")
+}
+
+model GameSessionAsset {
+  sessionId       Int         @map("game_session_id")
+  assetId         Int         @map("world_asset_id")
+  grantedByUserId Int?        @map("granted_by_user_id")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  session         GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  asset           WorldAsset  @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  grantedBy       User?       @relation(fields: [grantedByUserId], references: [id], onUpdate: NoAction)
+
+  @@id([sessionId, assetId])
+  @@index([assetId], map: "game_session_asset_asset_idx")
+  @@map("game_session_asset")
+}
+
+model WorldPrefab {
+  id            Int      @id @default(autoincrement()) @map("world_prefab_id")
+  ownerUserId   Int      @map("owner_user_id")
+  name          String   @db.VarChar(80)
+  schemaVersion Int      @default(1) @map("schema_version") @db.SmallInt
+  revision      Int      @default(1)
+  nodeCount     Int      @map("node_count")
+  nodes         Json
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  owner         User     @relation(fields: [ownerUserId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([ownerUserId, updatedAt(sort: Desc)], map: "world_prefab_owner_idx")
+  @@map("world_prefab")
+}
+
+model PersWeaponLook {
+  persWeaponId Int         @id @map("pers_weapon_id")
+  revision     Int         @default(1)
+  look         Json
+  assetId      Int?        @map("world_asset_id")
+  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  weapon       PersWeapon  @relation(fields: [persWeaponId], references: [persWeaponId], onDelete: Cascade, onUpdate: NoAction)
+  asset        WorldAsset? @relation(fields: [assetId], references: [id], onUpdate: NoAction)
+
+  @@index([assetId], map: "character_weapon_look_asset_idx")
+  @@map("character_weapon_look")
+}
+
+model GameWorldExploration {
+  worldId           Int               @map("world_id")
+  memberId          Int               @map("game_session_member_id")
+  publishedRevision Int               @map("published_revision")
+  revision          Int               @default(1)
+  seen              Json
+  updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  world             GameWorld         @relation(fields: [worldId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  member            GameSessionMember @relation(fields: [memberId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([worldId, memberId])
+  @@index([memberId], map: "game_world_exploration_member_idx")
+  @@map("game_world_exploration")
 }
 
 enum AOEShapes {

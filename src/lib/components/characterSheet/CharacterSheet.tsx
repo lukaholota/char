@@ -7,7 +7,7 @@ import { getCharacterFeaturesGrouped, getCharacterFeaturesGroupedByShareToken, r
 import CharacterCarousel, { LAZY_SLIDE_LOADERS } from "./CharacterCarousel";
 import type { SpellSource } from "@/rules/spell-sources";
 import { Button } from "@/components/ui/button";
-import { ArrowUpCircle, Ellipsis, History, Loader2, Pencil, Printer, Share2 } from "lucide-react";
+import { ArrowUpCircle, Box, Ellipsis, History, Loader2, Pencil, Printer, Share2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import RestButton from "./RestButton";
 import { cn } from "@/lib/utils";
@@ -22,6 +22,7 @@ import { SheetRenameDialog, LevelHistoryChip, LevelUpChip, ReadOnlyBadge, descri
 import OfflineStatusBadge from "./OfflineStatusBadge";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { applyQueuedOperationsToSheet } from "@/lib/offline/sheet-state";
+import { followRoomConcentration } from "@/lib/logic/pers-effect-rows";
 import { readOfflineQueue } from "@/lib/offline/queue";
 import { useOfflineReadiness } from "@/lib/offline/offline-readiness";
 import { listCatalogSpellLinks } from "./slides/sheet-spell-links";
@@ -30,7 +31,9 @@ import type { SpellBuffCatalogEntry } from "@/lib/logic/state-labels";
 import { SheetStatesProvider } from "./states/SheetStatesContext";
 import { StatesSheet } from "./states/StatesSheet";
 import { StatusChips } from "./states/StatusChips";
-import { useRoomCombatState } from "@/lib/components/game/useRoomHeroState";
+import { buildMediaImageUrl } from "@/lib/media-url";
+import { HeroLookDialog } from "@/components/games/hero-workshop/HeroLookDialog";
+import { useRoomCombatState, useRoomConcentration } from "@/lib/components/game/useRoomHeroState";
 import { showSheetPers } from "@/lib/stores/sheetPersStore";
 import { useSheetStates } from "./states/useSheetStates";
 import { CharacterSourceBuildContext, type CharacterSourceBuild } from "@/components/optimization/CharacterSourceBuildContext";
@@ -47,17 +50,19 @@ interface CharacterSheetProps {
   isPublicView?: boolean;
   editShareToken?: string | null;
   canShare?: boolean;
+  canChangeWorldLook?: boolean;
   sourceBuildGuide?: CharacterSourceBuild["guide"];
   isEmbedded?: boolean;
 }
 
-export default function CharacterSheet({ pers, spellcastingSources, groupedFeatures, spellBuffCatalog = [], isPublicView, editShareToken, canShare, sourceBuildGuide = null, isEmbedded = false }: CharacterSheetProps) {
+export default function CharacterSheet({ pers, spellcastingSources, groupedFeatures, spellBuffCatalog = [], isPublicView, editShareToken, canShare, canChangeWorldLook = false, sourceBuildGuide = null, isEmbedded = false }: CharacterSheetProps) {
   const [localPers, setLocalPers] = useState<PersWithRelations>(pers);
   const [localGroupedFeatures, setLocalGroupedFeatures] = useState<CharacterFeaturesGroupedResult | null>(groupedFeatures);
   const [isLevelUpPending, setIsLevelUpPending] = useState<boolean>(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [worldLookOpen, setWorldLookOpen] = useState(false);
   const isReadOnly = isPublicView || pers.isSnapshot;
   const isWide = !isEmbedded;
   const canLevelUp = !isReadOnly && pers.level < 20;
@@ -92,6 +97,7 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
 
   useEffect(() => showQueuedOperations(), [showQueuedOperations]);
   useRoomCombatState(pers.persId, (combat) => setLocalPers((prev) => ({ ...prev, ...combat })));
+  useRoomConcentration(pers.persId, (spellId, heldSpellId) => setLocalPers((prev) => followRoomConcentration(prev, spellId, heldSpellId)));
   useEffect(() => (isReadOnly ? undefined : showSheetPers({ persId: pers.persId, name: pers.name })), [isReadOnly, pers.persId, pers.name]);
   const sourceBuild = useMemo(() => ({ sourceBuildId: pers.sourceBuildId, guide: sourceBuildGuide }), [pers.sourceBuildId, sourceBuildGuide]);
   const sheetStates = useSheetStates({ pers: localPers, onPersUpdate: setLocalPers, groupedFeatures: localGroupedFeatures, catalog: spellBuffCatalog, isReadOnly, onFeaturesChanged: () => reloadFeatures() });
@@ -310,6 +316,11 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
                    triggerLabelClassName="sr-only"
                  />
                )}
+               {canChangeWorldLook && (
+                 <Button size="sm" variant="secondary" className={cn(mobileIconButtonClassName, "hidden text-slate-200", isWide && "sm:inline-flex")} aria-label="Зовнішність у 3D" title="Зовнішність у 3D" onClick={() => setWorldLookOpen(true)}>
+                   <Box className="h-4 w-4" aria-hidden />
+                 </Button>
+               )}
                {!isReadOnly && (
                  <Button
                    size="sm"
@@ -339,6 +350,12 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
                        <Printer className="h-4 w-4" aria-hidden />
                        Друк
                      </DropdownMenuItem>
+                     {canChangeWorldLook && (
+                       <DropdownMenuItem className="min-h-11 gap-2.5" onClick={() => setWorldLookOpen(true)}>
+                         <Box className="h-4 w-4" aria-hidden />
+                         Зовнішність у 3D
+                       </DropdownMenuItem>
+                     )}
                      {canShareFromSheet && (
                        <DropdownMenuItem className="min-h-11 gap-2.5" onClick={() => setShareOpen(true)}>
                          <Share2 className="h-4 w-4" aria-hidden />
@@ -369,6 +386,7 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
       </div>
       {isPublicView && signInDialog}
       <StatesSheet />
+      {canChangeWorldLook && <HeroLookDialog persId={localPers.persId} name={localPers.name} portraitUrl={localPers.portraitKey ? buildMediaImageUrl(localPers.portraitKey, "full") : null} isOpen={worldLookOpen} onOpenChange={setWorldLookOpen} onPortraitChange={(portraitKey) => setLocalPers((prev) => ({ ...prev, portraitKey }))} />}
     </div>
     </SheetStatesProvider>
     </CharacterSourceBuildContext.Provider>

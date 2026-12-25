@@ -4,7 +4,7 @@ import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameRollTargetView } from "@/rules/game-roll-target";
 import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
 
-const creature = (overrides: Partial<GameRollTargetView>) => ({ target: { name: "Гоблін", kind: "attack" as const, isHit: null, damage: null, isDowned: false, damageDefenses: [], gm: null, ...overrides }, heroTarget: null, saves: null });
+const creature = (overrides: Partial<GameRollTargetView>) => ({ target: { creatureId: 9, name: "Гоблін", kind: "attack" as const, isHit: null, damage: null, isDowned: false, damageDefenses: [], isUndone: false, gm: null, ...overrides }, heroTarget: null, saves: null });
 const hero = (overrides: Partial<GameRollHeroTargetView>) => ({ target: null, heroTarget: { persId: 1, name: "Тарас", kind: "heal" as const, damage: null, healing: null, isHit: null, armorClass: null, isAppliedToSheet: true, damageDefenses: [], ...overrides }, saves: null });
 
 describe("вердикт кидка в лотку", () => {
@@ -28,7 +28,7 @@ describe("вердикт кидка в лотку", () => {
   });
 
   it("ряткидки: одна ціль — ім'я, шкода й стан; кілька — підсумок; провал цілі — добрий тон", () => {
-    const row = { name: "Варлок", persId: 5, isSaved: false, damage: 0, condition: null, isAppliedToSheet: false, defenses: [], gm: null };
+    const row = { creatureId: null, name: "Варлок", persId: 5, isSaved: false, damage: 0, condition: null, isAppliedToSheet: false, defenses: [], isUndone: false, gm: null };
     const saves = (rows: Array<typeof row | (Omit<typeof row, "condition"> & { condition: "frightened" })>) => ({ target: null, heroTarget: null, saves: { ability: "WIS" as const, dc: 12, damageType: null, rows } });
     expect(buildRollVerdict(saves([{ ...row, condition: "frightened" }]))).toEqual({ tone: "good", text: "Варлок — провал · Наляканий" });
     expect(buildRollVerdict(saves([{ ...row, damage: 7 }]))).toEqual({ tone: "good", text: "Варлок — провал · −7" });

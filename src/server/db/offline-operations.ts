@@ -27,6 +27,7 @@ import { changePersAmmo } from "@/server/db/pers-ammo";
 import { findRestPers, takeLongRest, takeShortRest } from "@/server/db/rest";
 import { findSpellcastingSlotState } from "@/server/db/spell-slots";
 import { signalPersRooms } from "@/server/db/game-sessions";
+import { endZonesOfFallenHero } from "@/server/db/game-world-zone-end";
 
 export type ApplyOfflineOperationResult =
   | { ok: true; duplicate: boolean }
@@ -126,6 +127,7 @@ export async function applyPersFieldOperationIn(tx: Prisma.TransactionClient, us
   if (operation.kind === "death-saves" && deathHpThreshold !== null) return { ok: true, duplicate: false };
   const next = applyOfflineOperation({ ...pers, ...maxima, deathHpThreshold }, operation);
   await tx.pers.update({ where: { persId: operation.persId }, data: buildPersUpdate(operation, next) });
+  if (operation.kind === "hp" && pers.currentHp > 0 && next.currentHp <= 0) await endZonesOfFallenHero(tx, operation.persId);
 
   return { ok: true, duplicate: false };
 }
@@ -184,7 +186,7 @@ async function applyRelationChange(operation: OfflineOperation): Promise<string 
       await stepCustomFeatureUses(operation.persId, operation.customFeatureId, operation.direction, operation.amount);
       return null;
     case "concentration":
-      return describeFailure(await changeConcentration(operation.persId, operation.spellId));
+      return describeFailure(await changeConcentration(operation.persId, operation.spellId, { isNewCast: operation.isNewCast, choice: operation.choice }));
     case "spell-buff":
       return describeFailure(await changeSpellBuff(operation.persId, operation));
     case "exhaustion":

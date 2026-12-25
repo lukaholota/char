@@ -8,6 +8,8 @@ import type { SaveEffect } from "@/rules/creature-save";
 import type { AreaShape } from "@/rules/game-areas";
 import type { SaveSpellRef } from "@/rules/game-roll-saves";
 import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
+import type { RollRange } from "@/rules/roll-range";
+import type { WorldCue } from "@/rules/world3d/cue";
 
 export type DiceMode = "free" | "roll";
 
@@ -54,6 +56,14 @@ export interface DiceRollContext {
   isCreatureRoll?: boolean;
   /// Статблок істоти, якою керує гравець: такий кидок бʼє ворогів, як із листа, а сервер звіряє, що істота його.
   fromCreatureId?: number;
+  /// Істота майстра, з чийого статблоку кидок: журнал і 3D-світ знають, хто бʼє, а ціллю лишається герой.
+  rollerCreatureId?: number;
+  /// Куди дістає удар чи заклинання: 3D-світ попереджає про задалеку ціль. Без поля дальність невідома.
+  range?: RollRange;
+  /// Яке це заклинання — і коли ряткидка в нього немає.
+  spell?: SaveSpellRef;
+  /// Закляття витратило слот, а не безкоштовне застосування чи очки чар.
+  isSlotSpent?: true;
   /// Кидок проти СК (ряткидок концентрації): панель показує вердикт і повідомляє про нього раз.
   check?: { dc: number; successText: string; failureText: string; onResult: (isSuccess: boolean) => void };
   /// Ряткидок, який кидає ціль заклинання: панель і журнал показують його СК поруч зі шкодою.
@@ -64,6 +74,8 @@ export interface DiceRollContext {
   targetArea?: { label: string; shape: AreaShape; sizeFeet: number };
   /// Хто в зоні, накладеній на мапі: шкода йде всім їм — і ворогам, і своїм, — а не обраній цілі.
   areaTargets?: RollTargets;
+  /// Місце у 3D-світі, де сталася дія.
+  worldCue?: WorldCue;
   /// Скільки цілей обрати на мапі: промені й дротики можна розвести по різних токенах або вліпити в один.
   targetPicks?: { count: number; isSummed: boolean };
   /// Ціль, обрана на мапі саме для цього кидка; null — кидок свідомо без цілі.

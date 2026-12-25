@@ -56,7 +56,7 @@ export function GameScenesCard({ view, onSceneOpened }: { view: GameSessionView;
       {view.scenes.length === 0 ? <EmptyScenes onAdd={() => setFormTarget({ scene: null })} /> : (
         <SceneFolders view={view} onEdit={(scene) => setFormTarget({ scene })} onOpened={onSceneOpened} />
       )}
-      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} folders={listSceneFolders(view.scenes).filter(Boolean)} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} />
+      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} folders={listSceneFolders(view.scenes).filter(Boolean)} canBuildWorlds={view.canBuildWorlds} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} />
     </section>
   );
 }
@@ -141,7 +141,7 @@ function SceneRow({ sessionId, scene, players, isOpen, onEdit, onOpened }: { ses
       >
         <span className="block truncate text-base text-slate-100">{scene.name}</span>
         <span className="block text-xs text-slate-300">
-          {[isOpen ? "Відкрита" : null, players.label, scene.hasMap ? null : "Без мапи"].filter(Boolean).join(" · ") || " "}
+          {[isOpen ? "Відкрита" : null, players.label, scene.isWorld ? "3D-світ" : scene.hasMap ? null : "Без мапи"].filter(Boolean).join(" · ") || " "}
         </span>
       </button>
       {players.isEveryoneHere ? null : (

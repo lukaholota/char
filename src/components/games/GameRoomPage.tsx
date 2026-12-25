@@ -162,7 +162,7 @@ function GameRoomHeader({ view, hintSlotRef, isMapShown }: GameRoomHeaderProps) 
   const gamesHref = useGamesHref();
   return (
     <header className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-slate-950/60 px-2 py-1.5 sm:gap-3 sm:px-3">
-      <Link href={gamesHref("/games")} aria-label="До списку кампаній" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-slate-300 hover:bg-white/10">
+      <Link href={gamesHref("/games")} aria-label="До списку кампаній" className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-slate-300 hover:bg-white/10">
         <ChevronLeft className="h-5 w-5" aria-hidden />
         <span className="hidden sm:inline">Кампанії</span>
       </Link>

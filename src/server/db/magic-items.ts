@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import type { ArmorCategory, Ruleset, WeaponCategory } from "@prisma/client";
+import type { ArmorCategory, Prisma, Ruleset, WeaponCategory } from "@prisma/client";
 import { findAttunementCapacityForPers } from "@/rules/attunement";
 import { findPersHouseRules } from "@/lib/logic/pers-house-rules";
 import type { MagicItemCharges } from "@/rules/magic-item-charges";
 import { fillDefaultCharges, findItemChargeRules, rollChargeRecovery } from "@/rules/magic-item-charge-text";
 import { MAGIC_ITEM_QUANTITY_LIMIT, isStackableMagicItem } from "@/rules/magic-item-quantity";
+import type { PersArmorFields, PersWeaponFields } from "@/server/db/pers-equipment";
 
 export type RegainedItemCharges = { name: string; regained: number };
 
@@ -121,40 +122,45 @@ export async function isMagicItemOfPersRuleset(persId: number, magicItemId: numb
 /// Друге таке саме зілля чи сувій — це +1 до кількості, а не ще один рядок.
 /// Хомбрю-предмет з основою одразу дає рядок зброї чи обладунку на листі; зброю привʼязує до предмета.
 /// Зброя без основи стоїть на кийку, як і кастомний рядок: шкоду й дальність дає профіль предмета.
-export async function addMagicItemLink(persId: number, magicItemId: number) {
-  const [pers, item] = await Promise.all([
-    prisma.pers.findUniqueOrThrow({ where: { persId }, select: { ruleset: true } }),
-    prisma.magicItem.findUniqueOrThrow({
-      where: { magicItemId },
-      select: { name: true, itemType: true, isMundane: true, armorBaseAC: true, baseWeapon: { select: { weaponId: true, name: true, ruleset: true } }, baseArmor: { select: { armorId: true, name: true, ruleset: true } } },
-    }),
-  ]);
-  if (isStackableMagicItem(item)) {
-    const stack = await prisma.persMagicItem.findFirst({ where: { persId, magicItemId, quantity: { lt: MAGIC_ITEM_QUANTITY_LIMIT } }, select: { persMagicItemId: true } });
-    if (stack) return prisma.persMagicItem.update({ where: { persMagicItemId: stack.persMagicItemId }, data: { quantity: { increment: 1 } } });
-  }
-  const [weaponId, armorId] = await Promise.all([
-    item.baseWeapon ? findSameWeaponInRuleset(item.baseWeapon, pers.ruleset) : item.itemType === "WEAPON" ? findWeaponIdByName("CLUB", pers.ruleset) : null,
-    item.baseArmor ? findSameArmorInRuleset(item.baseArmor, pers.ruleset) : null,
-  ]);
-  return prisma.$transaction(async (tx) => {
-    const weapon = weaponId ? await tx.persWeapon.create({ data: { persId, weaponId, overrideName: item.name, isMagical: !item.isMundane }, select: { persWeaponId: true } }) : null;
-    if (armorId) await tx.persArmor.create({ data: { persId, armorId, overrideName: item.name, overrideBaseAC: item.armorBaseAC } });
-    return tx.persMagicItem.create({ data: { persId, magicItemId, isEquipped: false, isAttuned: false, persWeaponId: weapon?.persWeaponId ?? null } });
+export const addMagicItemLink = (persId: number, magicItemId: number) =>
+  prisma.$transaction((tx) => insertPersMagicItem(tx, persId, { magicItemId, quantity: 1 }));
+
+/// weapon й armor — рядки, з якими річ уже жила на іншому листі: її поправки їдуть за нею.
+export type MagicItemStock = {
+  magicItemId: number; quantity: number; charges?: MagicItemCharges;
+  weapon?: PersWeaponFields & { weaponId: number }; armor?: PersArmorFields & { armorId: number };
+};
+
+export async function insertPersMagicItem(tx: Prisma.TransactionClient, persId: number, { magicItemId, quantity, charges, weapon, armor }: MagicItemStock) {
+  const { ruleset } = await tx.pers.findUniqueOrThrow({ where: { persId }, select: { ruleset: true } });
+  const item = await tx.magicItem.findUniqueOrThrow({
+    where: { magicItemId },
+    select: { name: true, itemType: true, isMundane: true, armorBaseAC: true, baseWeapon: { select: { weaponId: true, name: true, ruleset: true } }, baseArmor: { select: { armorId: true, name: true, ruleset: true } } },
   });
+  if (isStackableMagicItem(item)) {
+    const stack = await tx.persMagicItem.findFirst({ where: { persId, magicItemId, quantity: { lt: MAGIC_ITEM_QUANTITY_LIMIT } }, select: { persMagicItemId: true, quantity: true } });
+    const added = stack ? Math.min(quantity, MAGIC_ITEM_QUANTITY_LIMIT - stack.quantity) : 0;
+    const filled = stack && (await tx.persMagicItem.update({ where: { persMagicItemId: stack.persMagicItemId }, data: { quantity: { increment: added } } }));
+    return filled && added === quantity ? filled : tx.persMagicItem.create({ data: { persId, magicItemId, quantity: quantity - added, ...charges } });
+  }
+  const weaponId = weapon?.weaponId ?? (item.baseWeapon ? await findSameWeaponInRuleset(tx, item.baseWeapon, ruleset) : item.itemType === "WEAPON" ? await findWeaponIdByName(tx, "CLUB", ruleset) : null);
+  const armorId = armor?.armorId ?? (item.baseArmor ? await findSameArmorInRuleset(tx, item.baseArmor, ruleset) : null);
+  const linked = weaponId ? await tx.persWeapon.create({ data: { overrideName: item.name, isMagical: !item.isMundane, ...weapon, persId, weaponId }, select: { persWeaponId: true } }) : null;
+  if (armorId) await tx.persArmor.create({ data: { overrideName: item.name, overrideBaseAC: item.armorBaseAC, ...armor, persId, armorId } });
+  return tx.persMagicItem.create({ data: { persId, magicItemId, isEquipped: false, isAttuned: false, ...charges, persWeaponId: linked?.persWeaponId ?? null } });
 }
 
-async function findSameWeaponInRuleset(base: { weaponId: number; name: WeaponCategory; ruleset: Ruleset }, ruleset: Ruleset): Promise<number | null> {
-  return base.ruleset === ruleset ? base.weaponId : findWeaponIdByName(base.name, ruleset);
+async function findSameWeaponInRuleset(tx: Prisma.TransactionClient, base: { weaponId: number; name: WeaponCategory; ruleset: Ruleset }, ruleset: Ruleset): Promise<number | null> {
+  return base.ruleset === ruleset ? base.weaponId : findWeaponIdByName(tx, base.name, ruleset);
 }
 
-async function findWeaponIdByName(name: WeaponCategory, ruleset: Ruleset): Promise<number | null> {
-  const weapon = await prisma.weapon.findFirst({ where: { name, ruleset }, select: { weaponId: true } });
+async function findWeaponIdByName(tx: Prisma.TransactionClient, name: WeaponCategory, ruleset: Ruleset): Promise<number | null> {
+  const weapon = await tx.weapon.findFirst({ where: { name, ruleset }, select: { weaponId: true } });
   return weapon?.weaponId ?? null;
 }
 
-async function findSameArmorInRuleset(base: { armorId: number; name: ArmorCategory; ruleset: Ruleset }, ruleset: Ruleset): Promise<number | null> {
+async function findSameArmorInRuleset(tx: Prisma.TransactionClient, base: { armorId: number; name: ArmorCategory; ruleset: Ruleset }, ruleset: Ruleset): Promise<number | null> {
   if (base.ruleset === ruleset) return base.armorId;
-  const same = await prisma.armor.findFirst({ where: { name: base.name, ruleset }, select: { armorId: true } });
+  const same = await tx.armor.findFirst({ where: { name: base.name, ruleset }, select: { armorId: true } });
   return same?.armorId ?? null;
 }

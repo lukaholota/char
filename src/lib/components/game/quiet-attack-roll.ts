@@ -34,7 +34,7 @@ function findQuietAttack(context: DiceRollContext): DiceRollAction | null {
 }
 
 function captureRollTarget(context: DiceRollContext): GameRollTarget | null {
-  return captureGameRollTarget(context.isCreatureRoll ? "free" : "sheet", context.rollTarget, context.fromCreatureId);
+  return captureGameRollTarget(context.isCreatureRoll ? "free" : "sheet", context.rollTarget, context.fromCreatureId, context.rollerCreatureId);
 }
 
 async function rollAttackQuietly(context: DiceRollContext, attack: DiceRollAction, target: GameRollTarget) {

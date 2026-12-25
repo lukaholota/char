@@ -1,0 +1,149 @@
+import { BackSide, BoxGeometry, Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4, type Vector3, type Data3DTexture, type DataTexture } from "three";
+import type { EffectPalette, WashStep } from "@/rules/world3d/spells/effect-steps";
+import type { SpellVolume } from "@/rules/world3d/volumes";
+import { findFieldReach, findZoneBound, READ_REACH, READ_ZONE, createWallUniform, writeZone } from "../spell-field";
+import { COMMON_PARS, type SharedUniforms } from "../world-material";
+import { READ_EDGE } from "./cloud-edge";
+import { READ_FRONT, type EffectClock } from "./effect-clock";
+import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
+import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
+
+const CAPACITY = 8;
+const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick"];
+const FOOT = 0.3048;
+/// На стільки метрів слід виходить за межу; те саме рахує шейдер.
+const findSpill = (look: WashStep["look"], size: number) => (look === "light" ? Math.min(0.5, size * 0.11) : look === "scorch" || look === "frost" ? size * 0.06 : 0);
+/// hold — сила сліду, якою керує сцена: такий стоїть, доки його не сховають.
+export type WashShot = { look: WashStep["look"]; at: Vector3; volume: SpellVolume | null; meters: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; seed: number; opens: number; hold?: number };
+
+/// Слід на самих поверхнях: кіптява, іній, світло. Лягає на підлогу, стіни й сходи за глибиною кадру.
+export class EffectWashes {
+  readonly meshes: Mesh<BoxGeometry, ShaderMaterial>[];
+  private readonly geometry = new BoxGeometry(2, 2, 2);
+  owner = 0;
+  private next = 0;
+
+  constructor(shared: SharedUniforms, private readonly clock: EffectClock, depth: SceneDepth, noise: Data3DTexture, isCalm: boolean, capacity = CAPACITY) {
+    this.meshes = Array.from({ length: capacity }, () => {
+      const mesh = new Mesh(this.geometry, new ShaderMaterial({
+        transparent: true, depthWrite: false, depthTest: false, side: BackSide, defines: { FLOW: isCalm ? "0." : "1.", ...(depth.hasColor ? { SHOWN: 1 } : {}) }, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+        uniforms: { ...shared, ...depth.uniforms, uNow: clock.now, uNoise: { value: noise }, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAim: { value: new Vector4() }, uSide: { value: new Vector4() }, uZoneWall: createWallUniform(), uLook: { value: 0 }, uHold: { value: -1 }, uBodies: createBodiesUniform(), uFar: { value: 1 }, uReach: { value: null }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
+        vertexShader: "varying vec3 vWorld; void main(){ vWorld=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }",
+        fragmentShader: FRAGMENT,
+      }));
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.renderOrder = 5;
+      return mesh;
+    });
+  }
+
+  show(shot: WashShot) {
+    const free = this.meshes.findIndex(({ visible }) => !visible);
+    const index = free < 0 ? this.next : free;
+    const mesh = this.meshes[index];
+    this.next = (index + 1) % this.meshes.length;
+    const { uniforms } = mesh.material;
+    const size = shot.volume ? shot.volume.sizeFeet * FOOT : shot.meters;
+    const { center, radius } = shot.volume ? findZoneBound(shot.volume) : { center: shot.at, radius: size };
+    if (shot.volume) writeZone(uniforms.uAim.value, uniforms.uSide.value, shot.volume, uniforms.uZoneWall.value);
+    else uniforms.uAim.value.set(0, 1, 0, 1);
+    uniforms.uTimes.value.set(shot.bornAt, shot.lasts, shot.opens, shot.seed);
+    uniforms.uPlace.value.set(...shot.at.toArray(), size);
+    uniforms.uHold.value = shot.hold ?? -1;
+    uniforms.uLook.value = LOOKS.indexOf(shot.look);
+    uniforms.uFar.value = shot.volume ? findFieldReach(shot.volume) : size;
+    uniforms.uReach.value = shot.reach;
+    uniforms.uCore.value.set(shot.palette.core);
+    uniforms.uBody.value.set(shot.palette.body);
+    uniforms.uEdge.value.set(shot.palette.edge);
+    uniforms.uDark.value.set(shot.palette.dark);
+    mesh.position.copy(center);
+    mesh.scale.setScalar(radius * 1.02 + findSpill(shot.look, size));
+    Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, reach: shot.reach, owner: this.owner });
+    mesh.visible = true;
+  }
+
+  /// На одязі слід лежить лише зверху й тонко: інакше іній читається як камуфляж.
+  coat(figures: Parameters<typeof writeBodies>[2]) {
+    for (const mesh of this.meshes) if (mesh.visible) writeBodies(mesh.material.uniforms.uBodies.value, mesh.position, figures);
+  }
+
+  /// Межа аури йде за героєм разом зі своєю мірою досяжності.
+  move(reach: DataTexture, at: Vector3, shown: DataTexture) {
+    for (const mesh of this.meshes) {
+      if (!mesh.visible || mesh.userData.reach !== reach) continue;
+      const { uPlace } = mesh.material.uniforms;
+      mesh.position.x += at.x - uPlace.value.x;
+      mesh.position.y += at.y - uPlace.value.y;
+      mesh.position.z += at.z - uPlace.value.z;
+      uPlace.value.setX(at.x).setY(at.y).setZ(at.z);
+      mesh.material.uniforms.uReach.value = shown;
+    }
+  }
+
+  hold(reach: DataTexture, amount: number) {
+    this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.material.uniforms.uHold.value = amount; });
+  }
+
+  hide(reach: DataTexture) {
+    this.meshes.forEach((mesh) => { if (mesh.userData.reach === reach) mesh.visible = false; });
+  }
+
+  erase(owner: number) {
+    this.meshes.forEach((mesh) => { if (mesh.userData.owner === owner) mesh.visible = false; });
+  }
+
+  update() {
+    for (const mesh of this.meshes) if (mesh.visible && mesh.userData.until < this.clock.now.value) mesh.visible = false;
+  }
+
+  clear() {
+    this.meshes.forEach((mesh) => { mesh.visible = false; });
+  }
+
+  dispose() {
+    this.meshes.forEach((mesh) => mesh.material.dispose());
+    this.geometry.dispose();
+  }
+}
+
+const FRAGMENT = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${COLOR_PARS}${READ_REACH}${READ_ZONE}${READ_FRONT}${READ_EDGE}${READ_BODIES}
+uniform mat4 projectionMatrix; uniform float uDaylight,uNow,uFar,uHold; uniform int uLook; uniform highp sampler3D uNoise; uniform vec4 uTimes,uPlace,uAim,uSide; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark; varying vec3 vWorld;
+/// Наскільки камінь тут темніший за сусідній: у швах і вибоїнах паморозь лягає першою.
+float findSeam(float far){
+#ifdef SHOWN
+  vec2 pixel=gl_FragCoord.xy*uSceneLens.zw; vec2 step2=max(vec2(.05)*projectionMatrix[1][1]*.5/far*vec2(uSceneLens.z/uSceneLens.w,1.),uSceneLens.zw*1.5); vec3 lum=vec3(.3,.5,.2); float here=dot(texture(uSceneColor,pixel).rgb,lum); float round=0.;
+  for(int i=0;i<6;i++){ float turn=float(i)*1.0472+.4; round+=dot(texture(uSceneColor,pixel+vec2(cos(turn),sin(turn))*step2).rgb,lum); } round/=6.; return smoothstep(.02,.4,(round-here)/max(round,.0005));
+#else
+  return 0.;
+#endif
+}
+void main(){
+  float age=uNow-uTimes.x; float life=uHold<0.?age/uTimes.y:.5; if(age<0.||life>1.) discard; vec3 ray=normalize(vWorld-cameraPosition); vec3 p=cameraPosition+ray*findSceneWay(ray); vec3 o=p-uPlace.xyz; float far=length(o); float size=uPlace.w;
+  /// Слід конуса міряємо на висоті його осі: там він зачіпає того, хто стоїть, і звужується до ніг заклинача. Далекий іній вертається до самої бруківки.
+  vec3 low=o; bool isCone=abs(uAim.w-3.)<.5; if(uLook<2&&isCone&&o.y<0.) low.y=mix(max(o.y,min(0.,uAim.y/max(length(uAim.xz),.001)*length(o.xz))),o.y,uLook==1?smoothstep(1.2,3.6,length(o.xz)):0.); float inside=findZoneDepth(low,uAim,uSide,size); float wide=findZoneWidth(uLook==0?length(low):far,uAim,uSide,size); float spill=uLook==2?min(.5,size*.11):uLook<2?.06*wide:0.; if(inside<=-spill||(uAim.w>2.5&&uAim.y<.9&&length(o.xz)<(uLook==1||uLook==0&&isCone?.22:.7))) discard; bool isLine=abs(uAim.w-5.)<.5; bool isTower=abs(uAim.w-2.)<.5; if(isTower) inside=size-length(o.xz);
+  float seen=smoothstep(-.6,0.,readSurfaceReach(uReach,o,far)-far); if(uLook==2) seen=mix(.5,1.,seen); if(seen<.01) discard;
+  vec3 normal=cross(dFdx(p),dFdy(p)); float steep=length(normal); normal=steep>1e-9?normal/steep:vec3(0.,1.,0.); vec2 grain=texture(uNoise,p*.31+uTimes.w).rg; vec2 fine=texture(uNoise,p*1.13).rg; float front=findFront(age/uTimes.z); float behind=front*uFar-far+(uLook<2?.8*smoothstep(.85,1.,front):0.); float reached=smoothstep(0.,.5,behind); float worn=uLook<2?findBody(p):0.;
+  vec4 lit=readLight(p+normal*.4); vec3 air=uFogNear*1.3*mix(.3,1.,lit.a)+uFogSun*.2*lit.a+lit.rgb*1.2; vec3 tone=vec3(0.); float cover=0.;
+  if(uLook==0){ float off=1.-inside/wide; float ground=isTower?smoothstep(.2,.7,abs(normal.y)):1.; float core=mix(.4,1.,ground)*(1.-pow(min(off,1.),12.)); float patch3=smoothstep(.3,.78,grain.x*.62+fine.x*.4+core*.42-.2); float ragged=findScorch(off,grain.x*.6+fine.y*.4); float fade=1.-smoothstep(.72,1.,life); float seam=findSeam(distance(cameraPosition,p)); cover=clamp((patch3*.45+.3+seam*.3)*ragged*mix(.66,1.,ground),0.,.88)*fade*reached; float hot=1.-smoothstep(0.,isLine?.3:.8,life); cover*=1.-worn*.65; float ember=(1.-worn)*smoothstep(.52,.95,fine.y*.55+grain.y*.35+core*.12+seam*.2*smoothstep(.5,.75,grain.x))*smoothstep(.35,.85,normal.y); tone=uDark*air*cover*.3+mix(uEdge,uBody,ember*hot)*ember*ragged*hot*hot*(.35+core)*reached*(isTower?.7:1.1); }
+  else if(uLook==1){ vec3 needle=vec3(p.x*2.2+p.z*.9,p.y*2.6,p.z*2.2-p.x*.9); vec2 lace=texture(uNoise,needle+grain.x*.5).rg; float ridge=pow(1.-abs(lace.r*2.-1.),3.); float spike=smoothstep(.45,.9,ridge*.7+lace.g*.55); float seam=findSeam(distance(cameraPosition,p));
+    float heart=smoothstep(0.,min(1.2,wide*.2),inside); float drift=smoothstep(.36,.64,texture(uNoise,p*.085+uTimes.w).r*.75+heart*.2); float open=abs(uAim.w-3.)<.5?smoothstep(.5,3.4,length(o.xz)):1.; float hem=inside-((1.-spike)*(.12+.5*grain.y)*min(1.,wide*.12)+fine.x*min(.18,wide*.045))*mix(.2,1.,open)+.1*wide*open; hem-=(smoothstep(.42,.66,grain.x)*.85+smoothstep(.4,.65,fine.y)*.35)*min(1.,wide*.1)*open; float edge=smoothstep(0.,mix(.16,min(.5,.1*wide+.05),open),hem)*mix(1.,mix(.3+spike,1.,smoothstep(0.,min(1.1,wide*.13),hem)),open); float dust=smoothstep(.25,.75,grain.x*.6+fine.x*.5);
+    float fade=1.-smoothstep(.4,1.,life+(1.-seam)*.16*life+fine.x*.12-.08); float crest=exp(-behind*1.6)*(1.-smoothstep(.8,1.1,age/uTimes.z)); vec3 lamp=mix(vec3(dot(air,vec3(.3,.5,.2))),air,.45);
+#ifdef SHOWN
+    float hoar=(dust*.44+spike*.2)*mix(.3,1.,heart)*mix(.45,1.,drift)+seam*mix(.12,.55,drift*heart);
+#else
+    float hoar=(dust*.44+spike*.34)*mix(.35,1.,heart)*mix(.5,1.,drift);
+#endif
+    cover=reached*fade*edge*clamp(hoar*mix(1.8,1.,open)+crest*.25,0.,.82)*mix(.55,1.,smoothstep(-.1,.7,normal.y))*mix(1.,.12+.55*smoothstep(.25,.9,normal.y),worn);
+    float glint=step(.8,lace.g)*pow(max(sin(dot(p,vec3(41.,23.,37.))+dot(ray,vec3(60.))),0.),14.); tone=(mix(mix(uEdge,uBody,.6),uCore,clamp(spike*.5+seam*.35+crest*.3,0.,1.))*(lamp*1.1+.02)+uCore*glint*.4*(lamp+.04))*cover; }
+  else if(uLook==2){ float thick=max(1.,distance(cameraPosition,p)*.075); /// З тактичної висоти риска ширшає, щоб на екрані лишатися тією самою; зблизька вона тонка.
+    float edge=(inside>0.?exp(-inside*6.):exp(inside/spill*5.))*.42+smoothstep(.09*thick,.02*thick,abs(inside-.06*thick))*2.6; if(isTower) edge=edge*.05+.3*smoothstep(-.1,.7*size,inside); float drift=.62+.38*texture(uNoise,vec3(p.xz*.2,age*FLOW*.06)).r; float fade=smoothstep(0.,.08,life)*(1.-smoothstep(.86,1.,life)); /// Середина лишається чистою: коло читається з межі на землі, а на стінах і постатях воно лише тонка риска.
+    float flat3=mix(isTower?.72:mix(.3,.62,clamp(thick-1.,0.,1.)),1.,smoothstep(.2,.7,abs(normal.y)))*fade*reached; tone=mix(uBody,uCore,isTower?0.:.35)*edge*drift*flat3; cover=min(edge*.16,.4)*flat3;
+    /// Удень додане світло губиться на траві: там межу тримає суцільна темна облямівка з кольоровою серединою, однакова на стеблі й на камені.
+    if(uDaylight>.01&&!isTower){ float even=uDaylight*fade*reached; float gap=abs(inside-.06*thick)/thick; float trim=smoothstep(.21,.12,gap); float heart=smoothstep(.09,.045,gap); tone=mix(tone,mix(uDark*.12,mix(uBody,uCore,.4)*1.9,heart)*trim*.92,even); cover=mix(cover,trim*.92,even); } }
+  else if(uLook==4){ float ridge=1.-abs(texture(uNoise,p*.46+grain.y*.1).r*2.-1.); float vein=smoothstep(.7,.92,ridge+fine.x*.1); float hem=smoothstep(0.,.5,inside-fine.x*.45); cover=(vein*.8+.3*smoothstep(.35,.7,grain.x))*hem*(1.-smoothstep(.72,1.,life))*reached*smoothstep(.3,.8,abs(normal.y)); tone=mix(uDark,uBody,vein*(.25+fine.y*.6))*air*cover; }
+  else if(uLook==5){ float pool=smoothstep(.0,.1,inside-grain.x*.34-fine.x*.1); float flat3=smoothstep(.55,.9,abs(normal.y)); vec3 skin=normalize(vec3((fine.x-.5)*.5,1.,(fine.y-.5)*.5)); vec3 bounce=reflect(ray,skin); float sheen=.08+.7*pow(1.-clamp(dot(-ray,skin),0.,1.),3.); float glint=pow(max(dot(bounce,uSunWay),0.),48.)*lit.a; float rim=smoothstep(.22,.0,inside-grain.x*.34-fine.x*.1);
+    float power=pool*flat3*reached*(1.-smoothstep(.75,1.,life)); cover=power*.88; float wet=smoothstep(.6,.72,fine.y*.6+grain.x*.5)*smoothstep(0.,.3,inside); tone=(mix(uDark,uBody,.1+.25*grain.y)*air*.3+uBody*rim*air*.6+mix(uBody,uCore,.6)*air*(sheen*.5+wet*.4)+uCore*glint*1.6)*power; }
+  else { float run=size*(1.-pow(1.-life,2.6)); float gap=run-far; float line=gap<0.?smoothstep(-.18,0.,gap):exp(-gap*3.2); float torn=smoothstep(.25,.7,fine.x*.6+grain.y*.5); tone=mix(uEdge,uCore,line*line)*line*(1.-life)*mix(.12,.6,torn)*mix(.22,1.,smoothstep(.3,.8,abs(normal.y))); }
+  seen*=uHold<0.?1.:uHold; gl_FragColor=vec4(tone*seen,cover*seen); }`;

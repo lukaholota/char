@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { RollTargets } from "@/rules/map-target-picks";
 import { BLESSED_MARK, SPOTLIGHT_MARK_KEYS, canChangeTokenConditions, isSpotlightMark, type TokenConditionChange } from "@/rules/token-conditions";
 import { findCreatureCommand } from "@/server/db/game-map-creatures";
+import { addHeroCondition } from "@/server/db/game-world-zone-end";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
@@ -35,9 +36,11 @@ export async function changeHeroConditions(sessionId: number, userId: number, he
   if (membership.gameSession.archivedAt) return fail("archived");
   if (!hero) return fail("no_map");
   if (!canChangeTokenConditions({ userId, isGm: membership.role === "GM" }, { userId: hero.userId })) return fail("forbidden");
-  const changed = await prisma.$executeRaw`
+  const update = Prisma.sql`
     UPDATE game_session_member SET ${buildConditionAssignment(change)}
     WHERE game_session_member_id = ${heroId} AND game_session_id = ${sessionId} AND pers_id IS NOT NULL`;
+  const isAdded = change.kind === "toggle" && change.isActive;
+  const changed = isAdded ? await addHeroCondition(prisma, update, change.condition) : await prisma.$executeRaw(update);
   if (!changed) return fail("no_map");
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };

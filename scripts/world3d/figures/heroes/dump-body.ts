@@ -1,0 +1,11 @@
+import { readFileSync, writeFileSync } from "node:fs"; import { gunzipSync } from "node:zlib";
+import { openHeroPack } from "@/components/games/world3d/hero/hero-pack"; import { shapeBody } from "@/components/games/world3d/hero/shape-body"; import { findSmoothNormals } from "@/components/games/world3d/hero/compile-hero"; import { PLAIN_BUILD } from "@/rules/world3d/hero-build";
+const [root, out] = process.argv.slice(2); const HEIGHT = 1.8;
+const open = (n: string): any => { const b = gunzipSync(readFileSync(`${root}/${n}.bin`)); return openHeroPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); };
+const m = (n: string) => { const p = open(n); return { step: p.step, morphs: p.morphs, ids: p.read("ids"), moves: p.read("moves") }; };
+const c = open("core"); const core: any = { ...c, spots: Float32Array.from(c.read("spots"), (v: number) => v * c.spotStep), corners: c.read("corners"), index: c.read("index"), boneIds: c.read("boneIds"), boneShares: c.read("boneShares") };
+const library: any = { core, bodies: { male: m("body-male") }, traits: m("traits") };
+const body = shapeBody(library, { ...PLAIN_BUILD, muscle: 0.6, weight: 0.42, age: 0.5, tallness: 0.6, proportions: 0.9, traits: {} } as any, HEIGHT);
+const w = (n: string, a: ArrayBufferView) => writeFileSync(`${out}/body-${n}.bin`, new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+w("spots", body.spots); w("normals", findSmoothNormals(body.spots, core.corners, core.index)); w("faces", Int32Array.from(core.index, (i: number) => core.corners[i])); w("boneIds", core.boneIds); w("boneShares", core.boneShares);
+writeFileSync(`${out}/body.json`, JSON.stringify({ body: core.body, height: HEIGHT, bones: core.bones.map((b: any, i: number) => ({ name: b.name, parent: b.parent, ...body.joints[i] })) }));

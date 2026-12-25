@@ -1,0 +1,370 @@
+import { EMPTY_RUNTIME, WORLD_LIMITS, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
+import { isWallWhole, parseWorldNode, parseWorldSettings } from "@/rules/world3d/parse";
+import { projectWorldForPlayer } from "@/rules/world3d/projection";
+import { applyEdits, applyStep, buildStep, isSameValue, makeRandomId, sortNodes, type NodeEdits, type WorldStep } from "@/rules/world3d/edit/document";
+import { dropBlockedStep, EMPTY_JOURNAL, recordStep, redoStep, undoStep, type Journal } from "@/rules/world3d/edit/journal";
+import { findBounds } from "@/rules/world3d/edit/node-box";
+import { followLights } from "@/rules/world3d/edit/lights";
+import { followRoof } from "@/rules/world3d/edit/roofs";
+import { listSnapAnchors, snapPoint, type Snapped } from "@/rules/world3d/edit/snap";
+import { findGroundHeight } from "@/rules/world3d/edit/terrain-brush";
+import type { Vec3Mm } from "@/rules/world3d/units";
+import type { WorldHudState } from "../session/world-hud-store";
+import type { WorldSession } from "../session/world-session";
+import type { ScreenSpot } from "../session/world-picker";
+import { readDraft } from "./draft-client";
+import { DraftSync } from "./draft-sync";
+import { EditorEye } from "./editor-eye";
+import { EditorInk } from "./editor-ink";
+import { countWords } from "./editor-names";
+import { fitBetweenPanels, type FreeArea } from "./framing";
+import { EditorPointer } from "./editor-pointer";
+import { createEditorStore, type EditorState, type EditorStore, type ToolId, type ToolOptions } from "./editor-store";
+import type { EditorTool } from "./editor-tool";
+import { openTool } from "./tools";
+
+const LEVEL_MARGIN_MM = 300;
+const FLOOR_REACH_MM = 700;
+const NOTICE_MS = 6000;
+/// Ділянка, що вміщує кімнату 30×25 футів із запасом на стіни.
+const PLOT_RADIUS_M = 7;
+/// Частка неба, що сягає закритих кімнат: у грі там темно, а будувати наосліп не можна.
+const WORK_LIGHT = 0.5;
+/// Під землею гра вже бере повітря печери цілим, а воно майже чорне: до першого ліхтаря його множимо, однаково для скелі й залів. Лампи ставлять у слабшому, щоб бачити їхнє справжнє сяйво.
+const CAVE_WORK_LIGHT = { build: 24, lamps: 8 };
+export const LOCKED_NOTICE = "Обʼєкт замкнено. Відімкніть його у властивостях або в дереві сцени.";
+
+const isCaveCeiling = (node: WorldNode) => node.kind === "roof" && node.shape === "vault" && !node.group;
+
+const countOpenings = (node: WorldNode | null | undefined) => (node?.kind === "wall" ? node.openings.length : 0);
+/// Новий отвір — теж нова річ, хоча стіна під ним стара.
+const listPlaced = ({ changes }: WorldStep) => changes.filter(({ before, after }) => after && (!before || countOpenings(after) > countOpenings(before))).map(({ id }) => id);
+
+/// Документ чернетки на екрані: кожна правка — один крок, який видно одразу, можна скасувати й не можна загубити.
+export class WorldEditor {
+  readonly store: EditorStore;
+  readonly sync: DraftSync;
+  readonly eye: EditorEye;
+  readonly makeId = makeRandomId;
+  tool: EditorTool;
+  private readonly ink: EditorInk;
+  private readonly pointer: EditorPointer;
+  private journal: Journal = EMPTY_JOURNAL;
+  private zones: readonly WorldNode[] = [];
+  private gesture: NodeEdits | null = null;
+  private workArea: HTMLElement | null = null;
+  private frame = 0;
+  private noticeTimer = 0;
+  private readonly gameLight = { deep: 0, air: 0 };
+  private shownLight: { deep: number; air: number } | null = null;
+  private readonly forgetMode: () => void;
+
+  static async open(session: WorldSession): Promise<WorldEditor> {
+    const editor = new WorldEditor(session, await readDraft(session.context.world));
+    const { returned, broken } = await editor.sync.recover();
+    const story = [
+      returned && `Повернули ${countWords(returned, "незбережену правку", "незбережені правки", "незбережених правок")} з минулого разу. Не потрібно — скасуйте.`,
+      broken && `${countWords(broken, "правка", "правки", "правок")} з минулого разу пошкоджено, їх не повернути. Перегляньте, чого бракує.`,
+    ].filter(Boolean).join(" ");
+    if (story) editor.notify(story, broken > 0);
+    return editor;
+  }
+
+  private constructor(readonly session: WorldSession, first: Awaited<ReturnType<typeof readDraft>>) {
+    const { nodes, settings, draftRevision, publishedRevision, versions } = first;
+    this.store = createEditorStore({ settings, nodes: sortNodes(nodes.map(({ doc }) => doc)) }, { save: "saved", saveTrouble: null, conflicts: [], settingsConflict: null, draftRevision, publishedRevision, versions });
+    this.sync = new DraftSync({
+      userId: session.context.readView().myUserId, world: session.context.world, first, readDocument: () => this.document,
+      takeMerged: this.takeMerged,
+      onStatus: (status) => this.store.setState(status),
+    });
+    this.eye = new EditorEye(session);
+    this.tool = openTool("select", this);
+    this.pointer = new EditorPointer(this);
+    this.ink = new EditorInk(session, (ink) => { if (!this.state.isRehearsing || this.state.tool === "measure") this.tool.draw?.(ink); });
+    session.takeTool(this.pointer);
+    this.store.setState({ hint: this.tool.hint });
+    this.forgetMode = session.context.hud.subscribe(this.followCamera);
+    this.showDocument();
+  }
+
+  get state(): EditorState { return this.store.getState(); }
+  get document(): WorldDocument { return this.state.document; }
+  /// Приховане лише для майстра не ловить ні клік, ні прилипання.
+  get shownNodes(): readonly WorldNode[] { return this.leaveShown(this.document.nodes); }
+  listSelected = (): WorldNode[] => this.findNodes(this.state.selection);
+  findNodes(ids: readonly string[]): WorldNode[] {
+    const wanted = new Set(ids);
+    return this.document.nodes.filter(({ id }) => wanted.has(id));
+  }
+  findNode = (id: string | null) => this.document.nodes.find((node) => node.id === id) ?? null;
+
+  /// false — крок не прийнято або він нічого не міняє; тимчасовий вигляд у будь-якому разі прибрано.
+  commit(label: string, edits: NodeEdits): boolean {
+    const full = followRoof(this.document.nodes, followLights(this.document.nodes, edits), this.makeId);
+    const step = this.state.isRehearsing || typeof full === "string" ? null : buildStep(this.document, label, full);
+    const trouble = typeof full === "string" ? full : step && this.findTrouble(step);
+    if (!step || trouble) {
+      this.showGesture(null);
+      if (trouble) this.notify(trouble, true);
+      return false;
+    }
+    this.notify(null);
+    this.journal = recordStep(this.journal, step);
+    this.adopt(applyStep(this.document, step));
+    const placed = listPlaced(step);
+    if (placed.length) this.store.setState({ placed });
+    return true;
+  }
+
+  selectPlaced() {
+    const nodes = this.findNodes(this.state.placed);
+    const [first] = nodes;
+    this.chooseTool("select");
+    this.select(nodes.map(({ id }) => id), (nodes.length === 1 && first.kind === "wall" && first.openings.at(-1)?.id) || null);
+  }
+
+  undo = () => this.move("past");
+  redo = () => this.move("future");
+
+  /// Жест показує справжню геометрію, але без перерахунку світла: він коштує третину секунди на млині.
+  showGesture(edits: NodeEdits | null) {
+    if (!edits && !this.gesture) return;
+    this.gesture = edits && followLights(this.document.nodes, edits);
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      const { stage, sync } = this.session;
+      const nodes = this.gesture ? this.leaveShown(applyEdits(this.document, this.gesture).nodes) : this.shownNodes;
+      stage.world.show(nodes, sync.snapshot.runtime, this.gesture !== null);
+      stage.cutaway.show(nodes, stage.world.findPart, sync.snapshot.runtime);
+      this.wake();
+    });
+  }
+
+  wake = () => this.session.wake();
+
+  notify(text: string | null, isError = false) {
+    clearTimeout(this.noticeTimer);
+    this.store.setState({ notice: text ? { text, isError } : null });
+    if (text) this.noticeTimer = window.setTimeout(() => this.store.setState({ notice: null }), NOTICE_MS);
+  }
+
+  select(ids: readonly string[], openingId: string | null = null) {
+    const { selection, openingId: known, panel } = this.state;
+    if (known === openingId && isSameValue(selection, ids)) return;
+    this.store.setState({ selection: ids, openingId, ...(ids.length && panel && panel !== "tree" && { panel: "tool" }) });
+    this.wake();
+  }
+
+  chooseTool(tool: ToolId) {
+    this.tool.cancel?.();
+    this.showGesture(null);
+    this.tool = openTool(tool, this);
+    this.store.setState({ tool, panel: this.state.panel && "tool", hint: this.tool.hint, reading: null, canFinish: false, notice: null, ...(tool !== "select" && { selection: [], openingId: null }) });
+    this.applyWorkView();
+  }
+
+  setOptions<Id extends ToolId>(tool: Id, patch: Partial<ToolOptions[Id]>) {
+    const { options } = this.state;
+    this.store.setState({ options: { ...options, [tool]: { ...options[tool], ...patch } } });
+    if (this.state.tool === tool) {
+      this.tool.refresh?.();
+      this.store.setState({ hint: this.tool.hint });
+      this.wake();
+    }
+  }
+
+  setHidden(hidden: ReadonlySet<string>) {
+    this.store.setState({ hidden });
+    this.showDocument();
+  }
+
+  /// Обраний рівень тримає і погляд, і площину будівництва.
+  chooseLevel(workLevel: string) {
+    this.store.setState({ workLevel });
+    const { navigator, stage } = this.session;
+    const floor = this.findFloor();
+    if (navigator.mode !== "top") navigator.setMode(floor === null ? "free" : "level", null);
+    const { x, z } = stage.rig.want.target;
+    if (floor !== null) navigator.lookAt([Math.round(x * 1000), floor, Math.round(z * 1000)]);
+    this.applyWorkView();
+    this.tool.refresh?.();
+  }
+
+  findFloor(): number | null {
+    const level = this.document.settings.levels.find(({ id }) => id === this.state.workLevel);
+    return level ? level.fromMm + LEVEL_MARGIN_MM : null;
+  }
+
+  /// Куди стане нове: на поверхню під курсором або на підлогу обраного рівня, навіть якщо її ще нема.
+  findPlace(spot: ScreenSpot, ignored?: ReadonlySet<string>): Vec3Mm | null {
+    const floor = this.findFloor();
+    if (floor === null) return this.eye.findSurface(spot, ignored) ?? this.eye.findOnPlane(spot, 0);
+    const point = this.eye.findOnPlane(spot, floor);
+    const surface = point && this.session.stage.space.listSurfaces(point[0], point[2]).filter((entry) => !ignored?.has(entry.supportId) && Math.abs(entry.y - floor) <= FLOOR_REACH_MM).sort((a, b) => b.y - a.y)[0];
+    return point && surface ? [point[0], Math.round(surface.y), point[2]] : point;
+  }
+
+  snap(point: Vec3Mm, { from, isFree = false, ignored, reachMm }: { from?: Vec3Mm; isFree?: boolean; ignored?: ReadonlySet<string>; reachMm?: number } = {}): Snapped {
+    const nodes = ignored ? this.shownNodes.filter(({ id }) => !ignored.has(id)) : this.shownNodes;
+    const reach = reachMm ?? Math.min(700, Math.max(120, this.session.stage.rig.now.distance * 14));
+    return snapPoint(point, { stepFeet: this.state.stepFeet, anchors: isFree ? [] : listSnapAnchors(nodes, point[1]), reachMm: reach, from, isFree });
+  }
+
+  focusOn(nodes: readonly WorldNode[]) {
+    const bounds = findBounds(nodes);
+    if (!bounds) return;
+    const { min, max } = bounds;
+    this.frameBall([(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2], Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2000);
+  }
+
+  /// Панелі щойно стали на місце: показуємо ділянку для роботи там, куди майстер уже дивився.
+  startWork(workArea: HTMLElement) {
+    this.workArea = workArea;
+    const { navigator, stage } = this.session;
+    const [x, z] = [stage.rig.want.target.x * 1000, stage.rig.want.target.z * 1000];
+    if (navigator.mode !== "top") navigator.setMode("free", null);
+    this.frameBall([x, findGroundHeight(this.document.nodes.filter((node) => node.kind === "terrain"), x, z) ?? 0, z], PLOT_RADIUS_M);
+  }
+
+  /// Просвіт між панелями в пікселях полотна.
+  findFreeArea(): FreeArea {
+    const { host, readSize } = this.session.context;
+    const [whole, free] = [host.getBoundingClientRect(), this.workArea?.getBoundingClientRect()];
+    return free?.width && free.height ? { left: free.left - whole.left, top: free.top - whole.top, width: free.width, height: free.height } : { left: 0, top: 0, ...readSize() };
+  }
+
+  private frameBall([x, y, z]: Vec3Mm, radius: number) {
+    const { stage: { rig }, context: { host }, navigator } = this.session;
+    const screen = { width: host.clientWidth, height: host.clientHeight };
+    const area = this.findFreeArea();
+    if (!area.width || !area.height) return navigator.lookAt([Math.round(x), Math.round(y), Math.round(z)], { distance: radius * 3.2 });
+    const { target, distance } = fitBetweenPanels([x / 1000, y / 1000, z / 1000], radius, { ...rig.want, fov: rig.camera.fov, screen, area });
+    navigator.lookAt([Math.round(target[0] * 1000), Math.round(y), Math.round(target[2] * 1000)], { distance });
+    this.wake();
+  }
+
+  rehearse(isRehearsing: boolean) {
+    this.store.setState({ isRehearsing, selection: [], openingId: null });
+    this.chooseTool(isRehearsing ? "measure" : "select");
+    if (isRehearsing) this.setOptions("measure", { mode: "route" });
+    this.showDocument();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    clearTimeout(this.noticeTimer);
+    this.tool.cancel?.();
+    cancelAnimationFrame(this.frame);
+    this.pointer.dispose();
+    this.ink.dispose();
+    this.sync.stop();
+    this.session.takeTool(null);
+    this.forgetMode();
+    this.session.stage.shared.uDeep.value = this.gameLight.deep;
+    this.session.stage.scene.environmentIntensity = this.gameLight.air;
+    this.session.stage.cutaway.isWhole = false;
+    this.session.stage.cutaway.show([], this.session.stage.world.findPart);
+    this.session.showPreview(null);
+  }
+
+  /// Ні гравець, ні герой не мають бачити того, що редактор показує лише для зручності.
+  private isWorking = () => !this.state.isRehearsing && this.session.context.hud.getState().cameraMode !== "eyes";
+
+  /// Склепіння печери закривало б згори все, що під ним прорізали. Дахи будівель лишаються.
+  private leaveShown(nodes: readonly WorldNode[]): readonly WorldNode[] {
+    const { hidden } = this.state;
+    const isOpen = this.document.settings.isUnderground && this.isWorking();
+    return hidden.size || isOpen ? nodes.filter((node) => !hidden.has(node.id) && !(isOpen && isCaveCeiling(node))) : nodes;
+  }
+
+  private followCamera = (now: WorldHudState, before: WorldHudState) => {
+    const hasChangedEyes = (now.cameraMode === "eyes") !== (before.cameraMode === "eyes");
+    if (hasChangedEyes && this.document.settings.isUnderground) this.showDocument();
+    else this.applyWorkView();
+  };
+
+  /// «Усі поверхи» — будівля ціла, обраний поверх — розріз. Під землею навскіс розріз завжди: інакше ближча скеля затуляє печеру.
+  private applyWorkView = () => {
+    const { stage: { shared: { uDeep }, scene, cutaway }, context } = this.session;
+    const { cameraMode } = context.hud.getState();
+    const { isUnderground } = this.document.settings;
+    if (uDeep.value !== this.shownLight?.deep) this.gameLight.deep = uDeep.value;
+    if (scene.environmentIntensity !== this.shownLight?.air) this.gameLight.air = scene.environmentIntensity;
+    const isWorking = this.isWorking();
+    cutaway.isWhole = cameraMode === "eyes" || (isWorking && this.findFloor() === null && (!isUnderground || cameraMode === "top"));
+    const { deep, air } = isWorking ? this.findWorkLight(isUnderground) : { deep: 0, air: 1 };
+    uDeep.value = Math.max(this.gameLight.deep, deep);
+    scene.environmentIntensity = this.gameLight.air * air;
+    this.shownLight = { deep: uDeep.value, air: scene.environmentIntensity };
+    this.wake();
+  };
+
+  private findWorkLight(isUnderground: boolean): { deep: number; air: number } {
+    const isPlacingLamps = this.state.tool === "light";
+    if (isUnderground) return { deep: 1, air: isPlacingLamps ? CAVE_WORK_LIGHT.lamps : CAVE_WORK_LIGHT.build };
+    return { deep: isPlacingLamps ? 0 : WORK_LIGHT, air: 1 };
+  }
+
+  private adopt(document: WorldDocument) {
+    this.gesture = null;
+    this.replace(document);
+    this.sync.touch();
+  }
+
+  private replace(document: WorldDocument) {
+    const known = new Set(document.nodes.map(({ id }) => id));
+    const { selection, openingId } = this.state;
+    const kept = selection.filter((id) => known.has(id));
+    const placed = this.state.placed.filter((id) => known.has(id));
+    const hasOpening = kept.length === 1 && document.nodes.some((node) => node.id === kept[0] && node.kind === "wall" && node.openings.some(({ id }) => id === openingId));
+    this.store.setState({
+      document, placed, selection: kept.length === selection.length ? selection : kept, openingId: hasOpening ? openingId : null, problems: null,
+      undo: this.journal.past.at(-1)?.label ?? null, redo: this.journal.future[0]?.label ?? null,
+    });
+    this.showDocument();
+  }
+
+  private takeMerged = (document: WorldDocument, changed: readonly string[], stepLabel?: string) => {
+    if (changed.length) this.tool.cancel?.();
+    this.gesture = null;
+    const kept = new Set(document.nodes.map(({ id }) => id));
+    const step = stepLabel ? buildStep(this.document, stepLabel, { put: document.nodes, remove: this.document.nodes.filter(({ id }) => !kept.has(id)).map(({ id }) => id), settings: document.settings }) : null;
+    if (step) this.journal = recordStep(this.journal, step);
+    this.replace(document);
+  };
+
+  private move(from: "past" | "future") {
+    if (this.state.isRehearsing) return;
+    if (this.tool.cancel?.()) return;
+    this.notify(null);
+    const moved = (from === "past" ? undoStep : redoStep)(this.journal, this.document);
+    this.journal = moved.blocked.length ? dropBlockedStep(this.journal, from) : moved.journal;
+    if (moved.blocked.length) this.notify("Відтоді це змінили в іншій вкладці або інший майстер, тож крок не чіпаємо. Наступне скасування візьме попередній.", true);
+    if (moved.step) this.adopt(moved.document);
+    else this.replace(this.document);
+  }
+
+  private findTrouble(step: WorldStep): string | null {
+    const added = step.changes.filter(({ before, after }) => !before && after).length - step.changes.filter(({ after }) => !after).length;
+    if (this.document.nodes.length + added > WORLD_LIMITS.nodes) return `У сцені вже ${this.document.nodes.length} обʼєктів, а межа — ${WORLD_LIMITS.nodes}. Обʼєднайте дрібне або винесіть частину в іншу сцену.`;
+    if (step.changes.some(({ before, after }) => before?.isLocked && (!after || after.isLocked))) return LOCKED_NOTICE;
+    if (step.settings && step.settings.after.levels.length > WORLD_LIMITS.levels) return `У світі вже ${WORLD_LIMITS.levels} поверхів — це межа. Приберіть зайвий у «Світі» або будуйте на наявному.`;
+    if (step.changes.some(({ after }) => after?.kind === "wall" && !isWallWhole(after))) return "Отвори не вміщуються в таку стіну. Спершу зменште, посуньте або приберіть зайвий отвір.";
+    const isBroken = step.changes.some(({ after }) => after && !parseWorldNode(after)) || (step.settings && !parseWorldSettings(step.settings.after));
+    return isBroken ? "Такий розмір або місце вийшли за межі світу. Спробуйте менше значення." : null;
+  }
+
+  private showDocument() {
+    const { document, isRehearsing } = this.state;
+    const nodes = this.shownNodes;
+    const shown = isRehearsing ? projectWorldForPlayer(document, EMPTY_RUNTIME).document : nodes === document.nodes ? document : { ...document, nodes: [...nodes] };
+    const zones = shown.nodes.filter((node) => node.kind === "zone" && node.use === "interior");
+    const { stage } = this.session;
+    /// Розріз памʼятає, до якої будівлі належить стіна, і сам не помічає, що будівля щойно зʼявилася.
+    if (!isSameValue(zones, this.zones)) stage.cutaway.show([], stage.world.findPart);
+    this.zones = zones;
+    this.session.showPreview(shown);
+    this.applyWorkView();
+  }
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, Grid2x2, ImagePlus, Library, Trash2, X } from "lucide-react";
+import { Box, Copy, Grid2x2, ImagePlus, Library, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { LIGHT_LIMITS } from "@/rules/game-lighting";
 import { GAME_SCENE_LIMITS, findAutoSceneName, type GameSceneListItem } from "@/rules/game-scenes";
 import { countWallSegments, WALL_LIMITS } from "@/rules/game-walls";
 import { parseUvttScene, UVTT_FILE_EXTENSIONS, UVTT_FILE_PATTERN, type SceneLayout, type UvttFailure } from "@/rules/uvtt-import";
+import { WORLD_TEMPLATES, WORLD_TEMPLATE_NAMES, type WorldTemplate } from "@/rules/world3d/template-names";
 import { BLANK_MAP_CELLS, buildBlankMapLayout, drawBlankMap, INITIAL_BLANK_MAP, parseBlankMapSize, type BlankMapDraft } from "./blank-map";
 import { CampaignScenePicker } from "./CampaignScenePicker";
 import { MapLibraryPicker, MapQuickPicks, useMapLibrary, type LibraryState } from "./MapLibraryPicker";
@@ -28,7 +29,7 @@ import { useBusyAction } from "./use-busy-action";
 import { useFileDrop } from "./use-file-drop";
 
 type UploadChoice = { kind: "upload"; source: Blob; file: Blob; isDetailed: boolean; label: string; previewUrl: string; layout: SceneLayout | null };
-type MapChoice = UploadChoice | { kind: "library"; map: LibraryMap } | { kind: "blank"; draft: BlankMapDraft };
+type MapChoice = UploadChoice | { kind: "library"; map: LibraryMap } | { kind: "blank"; draft: BlankMapDraft } | { kind: "world"; template: WorldTemplate };
 
 const UVTT_ERRORS: Record<UvttFailure | "edit_scene", string> = {
   bad_file: "Файл не схожий на експорт Universal VTT",
@@ -38,23 +39,23 @@ const UVTT_ERRORS: Record<UvttFailure | "edit_scene", string> = {
   edit_scene: "Мапу зі стінами відкрийте як нову сцену",
 };
 
-type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; open: boolean; onOpenChange: (open: boolean) => void };
+type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; open: boolean; onOpenChange: (open: boolean) => void };
 
-export function SceneFormDialog({ sessionId, scene, folders, open, onOpenChange }: SceneFormDialogProps) {
+export function SceneFormDialog({ sessionId, scene, folders, canBuildWorlds, open, onOpenChange }: SceneFormDialogProps) {
   const library = useMapLibrary(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
         <DialogTitle className="pr-10 normal-case leading-10 tracking-normal">{scene ? "Сцена" : "Нова сцена"}</DialogTitle>
-        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} library={library} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} library={library} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; library: LibraryState; onDone: () => void };
+type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; library: LibraryState; onDone: () => void };
 
-function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProps) {
+function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onDone }: SceneFormProps) {
   const router = useModeRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -170,42 +171,52 @@ function SceneForm({ sessionId, scene, folders, library, onDone }: SceneFormProp
         <Input id="game-scene-folder" list="game-scene-folders" value={folder} onChange={(event) => setFolder(event.target.value)} maxLength={GAME_SCENE_LIMITS.name} placeholder="Без папки" className="h-12 text-base" />
         <datalist id="game-scene-folders">{folders.map((name) => <option key={name} value={name} />)}</datalist>
       </div>
-      <div className="space-y-2">
-        <p className="text-sm font-semibold text-slate-200">{scene ? "Нова мапа" : "Мапа"}</p>
-        <MapQuickPicks library={library} chosenSlug={chosenSlug} onPick={pickLibraryMap} />
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} {...drop.bindDrop} title="Натисніть або перетягніть файл сюди" className={cn("h-12 gap-2 text-base", drop.isOver && "border-amber-300 bg-amber-300/10")}>
-            <ImagePlus className="h-4 w-4" aria-hidden />
-            Завантажити
-          </Button>
-          <Button type="button" variant="outline" onClick={() => setIsPickingFromLibrary(true)} className="h-12 gap-2 text-base">
-            <Library className="h-4 w-4" aria-hidden />
-            Усі мапи
-          </Button>
-          {scene ? null : (
-            <>
-              <Button type="button" variant="outline" onClick={() => setChoice({ kind: "blank", draft: INITIAL_BLANK_MAP })} className="h-12 gap-2 text-base">
-                <Grid2x2 className="h-4 w-4" aria-hidden />
-                Порожня мапа
-              </Button>
-              <Button type="button" variant="outline" onClick={() => setIsPickingFromCampaign(true)} className="h-12 gap-2 text-base">
-                <Copy className="h-4 w-4" aria-hidden />
-                З кампанії
-              </Button>
-            </>
+      {scene?.isWorld ? null : (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-slate-200">{scene ? "Нова мапа" : "Мапа"}</p>
+          <MapQuickPicks library={library} chosenSlug={chosenSlug} onPick={pickLibraryMap} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} {...drop.bindDrop} title="Натисніть або перетягніть файл сюди" className={cn("h-12 gap-2 text-base", drop.isOver && "border-amber-300 bg-amber-300/10")}>
+              <ImagePlus className="h-4 w-4" aria-hidden />
+              Завантажити
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setIsPickingFromLibrary(true)} className="h-12 gap-2 text-base">
+              <Library className="h-4 w-4" aria-hidden />
+              Усі мапи
+            </Button>
+            {scene ? null : (
+              <>
+                <Button type="button" variant="outline" onClick={() => setChoice({ kind: "blank", draft: INITIAL_BLANK_MAP })} className="h-12 gap-2 text-base">
+                  <Grid2x2 className="h-4 w-4" aria-hidden />
+                  Порожня мапа
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setIsPickingFromCampaign(true)} className="h-12 gap-2 text-base">
+                  <Copy className="h-4 w-4" aria-hidden />
+                  З кампанії
+                </Button>
+                {canBuildWorlds ? (
+                  <Button type="button" variant="outline" onClick={() => setChoice({ kind: "world", template: "mill" })} className="col-span-2 h-12 gap-2 text-base">
+                    <Box className="h-4 w-4" aria-hidden />
+                    3D-світ
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
+          <input ref={fileInputRef} type="file" accept={scene ? ACCEPTED_IMAGE_MIME_TYPES : `${ACCEPTED_IMAGE_MIME_TYPES},${UVTT_FILE_EXTENSIONS}`} className="hidden" aria-label="Картинка мапи" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseFile(file); }} />
+          {choice?.kind === "blank" ? (
+            <BlankMapFields draft={choice.draft} isWrong={isBlankSizeWrong} onChange={(draft) => setChoice({ kind: "blank", draft })} onClear={() => setChoice(null)} />
+          ) : choice?.kind === "world" ? (
+            <WorldFields template={choice.template} onChange={(template) => setChoice({ kind: "world", template })} onClear={() => setChoice(null)} />
+          ) : choice ? (
+            <ChosenMap choice={choice} onClear={() => setChoice(null)} />
+          ) : (
+            <p className="text-sm text-slate-300">{scene ? (scene.hasMap ? "Лишиться поточна мапа." : "У сцени ще немає мапи.") : "Файл Universal VTT (.uvtt, .dd2vtt) додасть мапу одразу зі стінами, дверима й світлом. Мапу можна додати й пізніше."}</p>
           )}
+          {choice?.kind === "upload" ? <DetailToggle isOn={choice.isDetailed} disabled={isShrinking} onChange={(detailed) => void changeDetail(choice, detailed)} /> : null}
+          {scene?.hasMap && choice ? <p className="text-sm text-amber-200">Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.</p> : null}
         </div>
-        <input ref={fileInputRef} type="file" accept={scene ? ACCEPTED_IMAGE_MIME_TYPES : `${ACCEPTED_IMAGE_MIME_TYPES},${UVTT_FILE_EXTENSIONS}`} className="hidden" aria-label="Картинка мапи" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseFile(file); }} />
-        {choice?.kind === "blank" ? (
-          <BlankMapFields draft={choice.draft} isWrong={isBlankSizeWrong} onChange={(draft) => setChoice({ kind: "blank", draft })} onClear={() => setChoice(null)} />
-        ) : choice ? (
-          <ChosenMap choice={choice} onClear={() => setChoice(null)} />
-        ) : (
-          <p className="text-sm text-slate-300">{scene ? (scene.hasMap ? "Лишиться поточна мапа." : "У сцени ще немає мапи.") : "Файл Universal VTT (.uvtt, .dd2vtt) додасть мапу одразу зі стінами, дверима й світлом. Мапу можна додати й пізніше."}</p>
-        )}
-        {choice?.kind === "upload" ? <DetailToggle isOn={choice.isDetailed} disabled={isShrinking} onChange={(detailed) => void changeDetail(choice, detailed)} /> : null}
-        {scene?.hasMap && choice ? <p className="text-sm text-amber-200">Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.</p> : null}
-      </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button type="submit" disabled={isBusy || isShrinking || isBlankSizeWrong} className="h-12 text-base">{isBusy ? "Зберігаємо…" : isShrinking ? "Стискаю мапу…" : scene ? "Зберегти" : "Створити"}</Button>
         {scene?.isActive ? <p className="self-center text-sm text-slate-300">Гравці бачать цю сцену — щоб видалити, спершу покажіть їм іншу.</p> : null}
@@ -242,7 +253,34 @@ function BlankMapFields({ draft, isWrong, onChange, onClear }: { draft: BlankMap
   );
 }
 
-function ChosenMap({ choice, onClear }: { choice: Exclude<MapChoice, { kind: "blank" }>; onClear: () => void }) {
+const WORLD_TEMPLATE_HINTS: Record<WorldTemplate, string> = {
+  mill: "Готова місцина: двір, зала, галерея, підвал і вежа. Її можна перебудувати.",
+  salt: "Готова місцина: печерні зали, озеро, прірва з мостом і верхній ярус. Її можна перебудувати.",
+  empty: "Рівна галявина, де ви все збудуєте самі.",
+};
+
+function WorldFields({ template, onChange, onClear }: { template: WorldTemplate; onChange: (template: WorldTemplate) => void; onClear: () => void }) {
+  return (
+    <fieldset className="space-y-2 rounded-lg border border-arcane-300/40 bg-arcane-500/10 p-3">
+      <legend className="sr-only">З чого почати 3D-світ</legend>
+      <div className="flex items-start gap-2">
+        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+          {WORLD_TEMPLATES.map((name) => (
+            <Button key={name} type="button" variant="outline" aria-pressed={template === name} onClick={() => onChange(name)} className={cn("h-11 text-base", template === name && "border-amber-300 bg-amber-300/10")}>
+              {WORLD_TEMPLATE_NAMES[name]}
+            </Button>
+          ))}
+        </div>
+        <Button type="button" variant="ghost" onClick={onClear} aria-label="Прибрати 3D-світ" title="Прибрати 3D-світ" className="h-11 w-11 shrink-0 p-0 text-slate-300">
+          <X className="h-4 w-4" aria-hidden />
+        </Button>
+      </div>
+      <p className="text-sm text-slate-300">{WORLD_TEMPLATE_HINTS[template]}</p>
+    </fieldset>
+  );
+}
+
+function ChosenMap({ choice, onClear }: { choice: Exclude<MapChoice, { kind: "blank" | "world" }>; onClear: () => void }) {
   const isLibrary = choice.kind === "library";
   const src = isLibrary ? buildMediaImageUrl(choice.map.key, "thumbnail") : choice.previewUrl;
   return (
@@ -283,6 +321,7 @@ async function buildSceneForm({ scene, name, folder, choice }: { scene: GameScen
   if (scene) formData.append("sceneId", String(scene.id));
   formData.append("name", name);
   formData.append("folder", folder);
+  if (choice?.kind === "world") formData.append("world", choice.template);
   if (choice?.kind === "library") formData.append("library", choice.map.slug);
   if (choice?.kind === "upload") formData.append("file", choice.file, "map.webp");
   if (choice?.kind === "upload" && choice.isDetailed) formData.append("detailed", "1");

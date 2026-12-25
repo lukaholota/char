@@ -9,8 +9,8 @@ import {
   type PersEffectResult,
 } from "@/server/db/pers-effect-change";
 
-export async function setConcentration(input: { persId: number; spellId: number | null }): Promise<PersEffectResult> {
-  return runAsEditor(input.persId, () => changeConcentration(input.persId, input.spellId));
+export async function setConcentration(input: { persId: number; spellId: number | null; isNewCast?: boolean; choice?: string }): Promise<PersEffectResult> {
+  return runAsEditor(input.persId, () => changeConcentration(input.persId, input.spellId, { isNewCast: input.isNewCast === true, choice: input.choice }));
 }
 
 export async function setSpellBuff(input: {

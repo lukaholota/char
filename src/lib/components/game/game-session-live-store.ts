@@ -22,6 +22,8 @@ type LiveState = {
   liveFromSeq: number | null;
   pendingRolls: PendingGameRoll[];
   rollKeys: Record<number, string>;
+  /// Росте з кожним сигналом «світ сцени змінився»; сам світ читає лише той, хто в нього увійшов.
+  worldTick: number;
 };
 
 export type MapPing = { userId: number; at: TokenPosition };
@@ -29,7 +31,7 @@ export type PendingGameRoll = { key: string; event: GameRollEventView };
 
 const ROLLING_TIMEOUT_MS = 8000;
 const MAP_PING_MS = 3000;
-const EMPTY: Omit<LiveState, "sessionId"> = { status: "idle", view: null, events: [], hasOlder: false, isLoadingOlder: false, rollingUserIds: [], mapPings: [], liveFromSeq: null, pendingRolls: [], rollKeys: {} };
+const EMPTY: Omit<LiveState, "sessionId"> = { status: "idle", view: null, events: [], hasOlder: false, isLoadingOlder: false, rollingUserIds: [], mapPings: [], liveFromSeq: null, pendingRolls: [], rollKeys: {}, worldTick: 0 };
 const rollingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const mapPingTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
@@ -132,6 +134,11 @@ function dropFinishedRollTarget(view: GameSessionView) {
   if (!target || target.isDown) useGameSessionStore.getState().setRollTarget(view.id, null);
 }
 
+export function markWorldChanged(sessionId: number) {
+  const state = useGameSessionLiveStore.getState();
+  if (state.sessionId === sessionId) useGameSessionLiveStore.setState({ worldTick: state.worldTick + 1 });
+}
+
 export function setHasOlder(sessionId: number, hasOlder: boolean) {
   if (useGameSessionLiveStore.getState().sessionId === sessionId) useGameSessionLiveStore.setState({ hasOlder });
 }
@@ -142,6 +149,12 @@ export function addGameEvents(sessionId: number, incoming: readonly GameRollEven
   useGameSessionLiveStore.setState({ events: markCancelledRolls(mergeBySeq(state.events, incoming), incoming), ...matchPendingRolls(state, incoming) });
   stopMembersRolling(incoming.flatMap((event) => event.authorUserId ?? []));
   syncSheetHeroDamage(state, sessionId, incoming);
+}
+
+/// Змінений кидок лише замінює вже показаний: старіший за завантажену сторінку лишив би в журналі діру.
+export function replaceGameEvent(sessionId: number, changed: GameRollEventView) {
+  const { sessionId: openId, events } = useGameSessionLiveStore.getState();
+  if (openId === sessionId) useGameSessionLiveStore.setState({ events: events.map((event) => (event.seq === changed.seq ? changed : event)) });
 }
 
 /// Лише події після підключення: старі удари лист уже отримав з сервера разом зі сторінкою.

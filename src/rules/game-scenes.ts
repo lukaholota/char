@@ -1,8 +1,9 @@
 import { MAP_LIBRARY_KEY_PREFIX, type LibraryMap } from "@/lib/refs/map-library";
+import { isWorldTemplate, type WorldTemplate } from "@/rules/world3d/template-names";
 
 export const GAME_SCENE_LIMITS = { perRoom: 100, name: 60 } as const;
 
-export type GameSceneListItem = { id: number; name: string; folder: string; hasMap: boolean; isActive: boolean };
+export type GameSceneListItem = { id: number; name: string; folder: string; hasMap: boolean; isWorld: boolean; isActive: boolean };
 
 export function parseSceneName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -37,8 +38,8 @@ export function findHeroSceneId(owner: { role: string; openSceneId: number | nul
   return owner.role === "GM" ? activeSceneId : findViewedSceneId({ activeSceneId, openSceneId: owner.openSceneId });
 }
 
-export function buildSceneListItems(scenes: readonly { id: number; name: string; folder: string; mapImageKey: string | null }[], activeSceneId: number | null): GameSceneListItem[] {
-  return scenes.map((scene) => ({ id: scene.id, name: scene.name, folder: scene.folder, hasMap: scene.mapImageKey !== null, isActive: scene.id === activeSceneId }));
+export function buildSceneListItems(scenes: readonly { id: number; name: string; folder: string; mapImageKey: string | null; world: unknown }[], activeSceneId: number | null): GameSceneListItem[] {
+  return scenes.map((scene) => ({ id: scene.id, name: scene.name, folder: scene.folder, hasMap: scene.mapImageKey !== null, isWorld: scene.world !== null, isActive: scene.id === activeSceneId }));
 }
 
 export function findLibraryMap(slug: unknown, catalog: readonly LibraryMap[]): LibraryMap | null {
@@ -81,9 +82,11 @@ export function isRoomUploadedMapKey(sessionId: number, key: string): boolean {
   return key.startsWith(`games/${sessionId}/map/`) && !key.includes("..");
 }
 
-export type SceneMapSource = { kind: "none" } | { kind: "upload"; file: unknown; isDetailed?: boolean } | { kind: "library"; slug: string };
+export type SceneMapSource = { kind: "none" } | { kind: "upload"; file: unknown; isDetailed?: boolean } | { kind: "library"; slug: string } | { kind: "world"; template: WorldTemplate };
 
 export function parseSceneMapSource(form: { get(name: string): unknown }): SceneMapSource {
+  const template = form.get("world");
+  if (isWorldTemplate(template)) return { kind: "world", template };
   const slug = form.get("library");
   if (typeof slug === "string" && slug) return { kind: "library", slug };
   const file = form.get("file");

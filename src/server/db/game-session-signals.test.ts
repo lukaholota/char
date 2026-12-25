@@ -9,6 +9,11 @@ describe("parseSignal", () => {
     expect(parseSignal(JSON.stringify({ s: 7, k: "rolling", u: 3, v: "GM" }))).toEqual({ sessionId: 7, wake: { rollerUserId: 3, visibility: "GM" } });
   });
 
+  it("читає зміну вже записаного кидка", () => {
+    expect(parseSignal(JSON.stringify({ s: 7, k: "changed", q: 41 }))).toEqual({ sessionId: 7, wake: { changedSeq: 41 } });
+    expect(parseSignal(JSON.stringify({ s: 7, k: "changed" }))).toBeNull();
+  });
+
   it("відкидає «кидає» без автора чи з чужою видимістю", () => {
     expect(parseSignal(JSON.stringify({ s: 7, k: "rolling", v: "PUBLIC" }))).toBeNull();
     expect(parseSignal(JSON.stringify({ s: 7, k: "rolling", u: 3, v: "ALL" }))).toBeNull();
@@ -25,5 +30,11 @@ describe("parseSignal", () => {
     expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, c: 12, t: [{ key: "creature-5", x: 0.2, y: 0.3 }] }))).toEqual({ sessionId: 7, wake: { draggerUserId: 3, sceneId: 12, drags: [{ key: "creature-5", x: 0.2, y: 0.3 }] } });
     expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, t: [{ key: "creature-5", x: 0.2, y: 0.3 }] }))).toBeNull();
     expect(parseSignal(JSON.stringify({ s: 7, k: "drag", u: 3, c: 12, t: [{ key: "wall-5", x: 0.2, y: 0.3 }] }))).toBeNull();
+  });
+
+  it("читає сигнал світу; прихований несе лише номери власників", () => {
+    expect(parseSignal(JSON.stringify({ s: 7, k: "world", c: 12 }))).toEqual({ sessionId: 7, wake: { worldSceneId: 12, isGmOnly: false, ownerUserIds: [] } });
+    expect(parseSignal(JSON.stringify({ s: 7, k: "world", c: 12, g: 1, o: [3, "4"] }))).toEqual({ sessionId: 7, wake: { worldSceneId: 12, isGmOnly: true, ownerUserIds: [3] } });
+    expect(parseSignal(JSON.stringify({ s: 7, k: "world", g: 1 }))).toBeNull();
   });
 });

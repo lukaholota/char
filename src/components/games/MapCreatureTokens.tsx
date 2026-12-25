@@ -108,7 +108,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
     if (await askToConfirm({ title: `Прибрати «${creature.label}»?`, description: "Істота зникне зі сцени зовсім.", confirmLabel: "Прибрати", isDestructive: true })) void moves.send(creature.id, null);
   };
   const heroes = view.members.flatMap((member) => (member.persId !== null ? [{ id: member.heroId, name: member.persName ?? member.name }] : []));
-  const otherScenes = view.scenes.filter((scene) => scene.hasMap && scene.id !== view.viewedSceneId);
+  const otherScenes = view.scenes.filter((scene) => (scene.hasMap || scene.isWorld) && scene.id !== view.viewedSceneId);
   const copyToScene = async (creature: MapCreatureView, sceneId: number) => {
     const result = await duplicateMapCreatureAction(view.id, creature.id, 1, sceneId).catch(() => ({ ok: false as const, error: "Немає звʼязку — копію не додано" }));
     if (!result.ok) return void toast.error(result.error);
@@ -123,7 +123,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
   const dragged = ghost ? shown.find((creature) => creature.id === ghost.id) : undefined;
   const openCreature = shown.find((creature) => creature.id === openId) ?? null;
   const ownCreature = !canEdit && openCreature?.creatureKey ? openCreature : null;
-  useOwnCreatureRolls(ownCreature?.id ?? null);
+  useOwnCreatureRolls(openCreature?.creatureKey ? openCreature.id : null, canEdit);
   const openConditions = useShownConditions({ kind: "creature", id: openCreature?.id ?? 0 }, openCreature?.conditions ?? NO_TOKEN_CONDITIONS);
   const buildControls = (creature: MapCreatureView | null, conditions: TokenConditions): CreatureControls => {
     if (!creature) return NO_CREATURE_CONTROLS;

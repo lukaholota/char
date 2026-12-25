@@ -100,6 +100,22 @@ describe("копіювання кампанії", () => {
     expect(await readSceneContent(copy.scenes[0].id)).toEqual(original);
   });
 
+  it("дозволені 3D-моделі майстра йдуть у копію, моделі гравця й видалені — ні", async () => {
+    const { gm, player, sessionId } = await createFullCampaign();
+    const grantModel = async (ownerUserId: number, name: string, deletedAt: Date | null = null) => {
+      const asset = await prisma.worldAsset.create({ data: { ownerUserId, purpose: "prop", name, author: name, license: "own", rightsConfirmedAt: new Date(), deletedAt } });
+      await prisma.gameSessionAsset.create({ data: { sessionId, assetId: asset.id, grantedByUserId: ownerUserId } });
+      return asset.id;
+    };
+    const own = await grantModel(gm.id, "Вівтар");
+    await grantModel(player.id, "Плащ гравця");
+    await grantModel(gm.id, "Видалений стіл", new Date());
+
+    const copied = await copyGameSession(sessionId, gm.id);
+    if (!copied.ok) throw new Error(copied.error);
+    expect(await prisma.gameSessionAsset.findMany({ where: { sessionId: copied.value.id }, select: { assetId: true, grantedByUserId: true } })).toEqual([{ assetId: own, grantedByUserId: gm.id }]);
+  });
+
   it("мапа копії має власний файл і переживає видалення оригіналу", async () => {
     const { gm, sessionId, sceneId } = await createFullCampaign();
     const copied = await copyGameSession(sessionId, gm.id);
@@ -141,7 +157,7 @@ describe("сцена з іншої кампанії", () => {
 
 /// Новий стовпець чи таблиця кампанії впаде тут: додайте їх у game-campaign-copy.ts або сюди, якщо копії вони не потрібні.
 describe("копія нічого не забуває", () => {
-  const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_custom_feature", "game_session_custom_skill"];
+  const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_asset", "game_session_custom_feature", "game_session_custom_skill", "game_world"];
   const PLAYERS_AND_PLAY_TABLES = ["game_combatant", "game_party", "game_roll_event", "game_scene_hero_token", "game_scene_token", "game_session", "game_session_member"];
   const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name", "sound_tracks"];
   const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_scene_id", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];

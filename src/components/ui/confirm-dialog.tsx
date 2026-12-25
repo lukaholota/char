@@ -5,12 +5,12 @@ import { create } from "zustand";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
 
-export type ConfirmRequest = { title: string; description?: string; confirmLabel: string; isDestructive?: boolean };
+export type ConfirmRequest = { title: string; description?: string; confirmLabel: string; cancelLabel?: string; isDestructive?: boolean };
 type PendingConfirm = ConfirmRequest & { resolve: (isConfirmed: boolean) => void };
 
 const usePendingConfirm = create<{ pending: PendingConfirm | null }>(() => ({ pending: null }));
 
-/// Замість window.confirm: діалог у стилі сайту, «Скасувати» у фокусі, Esc і «назад» — це відмова.
+/// Замість window.confirm: діалог у стилі сайту, у фокусі кнопка відмови, Esc і «назад» теж відмовляють.
 export function askToConfirm(request: ConfirmRequest): Promise<boolean> {
   usePendingConfirm.getState().pending?.resolve(false);
   return new Promise((resolve) => usePendingConfirm.setState({ pending: { ...request, resolve } }));
@@ -37,7 +37,7 @@ export function ConfirmDialogHost() {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" onClick={() => settleConfirm(false)} className="h-11">
-            Скасувати
+            {shown?.cancelLabel ?? "Скасувати"}
           </Button>
           <Button type="button" variant={shown?.isDestructive ? "destructive" : "default"} onClick={() => settleConfirm(true)} className="h-11">
             {shown?.confirmLabel}

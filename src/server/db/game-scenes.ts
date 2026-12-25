@@ -8,6 +8,9 @@ import type { MapTokenMoves } from "@/rules/map-group";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { SceneLayout } from "@/rules/uvtt-import";
 import { toWallColumns } from "@/server/db/game-scene-walls";
+import { createSceneWorld } from "@/server/db/game-worlds";
+import { canBuildWorlds } from "@/server/game-sessions/world-access";
+import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { GAME_SCENE_LIMITS, findLibraryMap, findViewedSceneId, isRoomUploadedMapKey, parseSceneFolder, parseSceneName, type SceneMapSource } from "@/rules/game-scenes";
 import { findActiveGmSession, findMembership, findRoomHero, IN_ACTIVE_PARTY, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { MAX_MAP_UPLOAD_BYTES } from "@/lib/media-upload-limits";
@@ -26,6 +29,7 @@ export async function createGameScene(sessionId: number, userId: number, rawName
   const name = parseSceneName(rawName);
   if (!name) return fail("bad_scene_name");
   if (layout && source.kind !== "upload") return fail("bad_image");
+  if (source.kind === "world" && !canBuildWorlds(userId)) return fail("no_worlds");
   const resolvedMap = await resolveSceneMap(sessionId, source);
   if (!resolvedMap.ok) return resolvedMap;
   const created = await prisma.$transaction(async (tx) => {
@@ -35,6 +39,7 @@ export async function createGameScene(sessionId: number, userId: number, rawName
     const mapData = buildSceneMapData({ ...resolvedMap.value, grid: layout?.grid ?? resolvedMap.value.grid });
     const scene = await tx.gameScene.create({ data: { sessionId, name, folder: parseSceneFolder(rawFolder), ...mapData, lighting: layout?.lighting }, select: { id: true } });
     if (layout) await createSceneLayout(tx, scene.id, layout);
+    if (source.kind === "world") await createSceneWorld(tx, scene.id, buildWorldFromTemplate(source.template));
     await tx.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { openSceneId: scene.id } });
     if (sceneCount === 0) await tx.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: scene.id } });
     return succeed({ id: scene.id });
@@ -59,13 +64,14 @@ export async function renameGameScene(sessionId: number, userId: number, sceneId
 export async function replaceGameSceneMap(sessionId: number, userId: number, sceneId: number, source: SceneMapSource): Promise<GameSessionResult<null>> {
   const gm = await findActiveGmSession(sessionId, userId);
   if (!gm.ok) return gm;
-  if (source.kind === "none") return fail("bad_image");
+  if (source.kind === "none" || source.kind === "world") return fail("bad_image");
   const resolvedMap = await resolveSceneMap(sessionId, source);
   if (!resolvedMap.ok) return resolvedMap;
   const replaced = await prisma.$transaction(async (tx) => {
     const locked = await lockSessionScenes(tx, sessionId);
-    const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: { mapImageKey: true } });
+    const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: { mapImageKey: true, world: { select: { id: true } } } });
     if (!scene) return fail("bad_scene");
+    if (scene.world) return fail("bad_image");
     if (locked.combatSceneId === sceneId) return fail("scene_in_combat");
     await tx.gameScene.update({ where: { id: sceneId }, data: { ...buildSceneMapData(resolvedMap.value), lighting: "off", terrain: Prisma.DbNull, terrainRevision: { increment: 1 } } });
     await tx.gameSceneArea.deleteMany({ where: { sceneId } });
@@ -305,7 +311,7 @@ function buildSceneMapData(map: ResolvedSceneMap) {
 }
 
 async function resolveSceneMap(sessionId: number, source: SceneMapSource): Promise<GameSessionResult<ResolvedSceneMap>> {
-  if (source.kind === "none") return succeed({ key: null, grid: null });
+  if (source.kind === "none" || source.kind === "world") return succeed({ key: null, grid: null });
   if (source.kind === "library") {
     const entry = findLibraryMap(source.slug, MAP_LIBRARY);
     return entry ? succeed({ key: entry.key, grid: buildLibraryGrid(entry.grid) }) : fail("bad_image");

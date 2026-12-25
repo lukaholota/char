@@ -148,8 +148,8 @@ describe("сцени кімнати", () => {
 
     const gmView = await seeScenes(sessionId, gm.id);
     expect(gmView.scenes).toEqual([
-      { id: first, name: "Ліс", folder: "", hasMap: true, isActive: true },
-      { id: second, name: "Підземелля", folder: "", hasMap: true, isActive: false },
+      { id: first, name: "Ліс", folder: "", hasMap: true, isWorld: false, isActive: true },
+      { id: second, name: "Підземелля", folder: "", hasMap: true, isWorld: false, isActive: false },
     ]);
     expect([gmView.activeSceneId, gmView.viewedSceneId]).toEqual([first, second]);
     expect(gmView.creatures).toHaveLength(1);

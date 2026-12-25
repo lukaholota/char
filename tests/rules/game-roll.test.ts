@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findGameRollTargetProblem } from "@/rules/game-roll-target";
-import { buildSecretRollLabel, canSeeGameRoll, canSeeGameRollValues, computeGameRollTotal, findGameRollProblem, findNaturalD20, hasRollResult, isGameRollVisibility, JOURNAL_MESSAGE_LENGTH, parseJournalMessage, type GameRoll } from "@/rules/game-roll";
+import { buildSecretRollLabel, canSeeGameRoll, canSeeGameRollValues, canSeeHiddenCreature, computeGameRollTotal, EMPTY_GAME_ROLL, findGameRollProblem, findNaturalD20, hasRollResult, hideRollerName, isBareCast, isGameRollVisibility, JOURNAL_MESSAGE_LENGTH, parseJournalMessage, type GameRoll } from "@/rules/game-roll";
 
 const attack: GameRoll = {
   d20Mode: "ADVANTAGE",
@@ -171,4 +171,40 @@ describe("parseJournalMessage", () => {
     expect(parseJournalMessage("а".repeat(JOURNAL_MESSAGE_LENGTH))).toHaveLength(JOURNAL_MESSAGE_LENGTH);
     expect(parseJournalMessage("а".repeat(JOURNAL_MESSAGE_LENGTH + 1))).toBeNull();
   });
+});
+
+describe("isBareCast", () => {
+  const worldCue = { sceneId: 1, from: null, spell: "Shield", volume: null };
+  const cast = { roll: { ...EMPTY_GAME_ROLL, worldCue } };
+
+  it("лише заклинання у світі без кубиків і цілей", () => {
+    expect(isBareCast(cast)).toBe(true);
+    expect(isBareCast({ roll: null })).toBe(false);
+    expect(isBareCast({ roll: EMPTY_GAME_ROLL })).toBe(false);
+    expect(isBareCast({ roll: { ...EMPTY_GAME_ROLL, worldCue: { ...worldCue, spell: null } } })).toBe(false);
+    expect(isBareCast({ roll: { ...attack, worldCue } })).toBe(false);
+    expect(isBareCast({ ...cast, target: { creatureId: 5 } })).toBe(false);
+    expect(isBareCast({ ...cast, saves: { rows: [] } })).toBe(false);
+    expect(isBareCast({ ...cast, heroTarget: { persId: 5 } })).toBe(false);
+  });
+});
+
+describe("невидима істота в журналі", () => {
+  it("бачать майстер і гравець, що нею керує", () => {
+    expect(canSeeHiddenCreature(undefined, { isGm: false, userId: 1 })).toBe(true);
+    expect(canSeeHiddenCreature({}, { isGm: true })).toBe(true);
+    expect(canSeeHiddenCreature({}, { isGm: false })).toBe(false);
+    expect(canSeeHiddenCreature({ ownerUserId: 1 }, { isGm: false, userId: 1 })).toBe(true);
+    expect(canSeeHiddenCreature({ ownerUserId: 1 }, { isGm: false, userId: 2 })).toBe(false);
+  });
+
+  it.each([
+    ["Вовкулака · Укус", "Укус"],
+    ["Вовкулака · Рукопашна атака · Укус: шкода", "Рукопашна атака · Укус: шкода"],
+    ["Крук: Ятаган", "Ятаган"],
+    ["Скасовано: Вовкулака · Укус", "Скасовано: Укус"],
+    ["Підтверджено: Крук: Ятаган", "Підтверджено: Ятаган"],
+    ["Вовкулака", "Кидок"],
+    ["Скасовано: Вовкулака", "Скасовано: Кидок"],
+  ])("«%s» для гравця — «%s»", (label, shown) => expect(hideRollerName(label)).toBe(shown));
 });
