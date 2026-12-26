@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { listSummonSpellsAction, type SummonSpellOption } from "@/lib/actions/game-area-spells";
 import { summonMapCreatureAction } from "@/lib/actions/game-sessions";
-import { dropSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
+import { cancelSummonCast, holdSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
 import type { TokenPosition } from "@/rules/game-map";
 import { ToolPanel } from "./MapToolbar";
+import type { MapTool } from "./use-map-tools";
 
 type Props = { sessionId: number; findPosition: () => TokenPosition; onClose: () => void };
 const CHOICE = "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-slate-100 hover:bg-white/10 disabled:opacity-50";
@@ -21,20 +22,25 @@ export function SummonPanel({ sessionId, findPosition, onClose }: Props) {
   const [picked, setPicked] = useState<SummonSpellOption | null>(null);
   const chosen = (Array.isArray(spells) && spells.find((spell) => spell.engName === castEngName)) || picked;
   const choose = (spell: SummonSpellOption | null) => {
-    dropSummonCast();
+    cancelSummonCast();
     setPicked(spell);
   };
   const close = () => {
-    dropSummonCast();
+    cancelSummonCast();
     onClose();
   };
   const [isSending, setIsSending] = useState(false);
   const router = useModeRouter();
   const summon = async (spell: SummonSpellOption, creatureKey: string) => {
     setIsSending(true);
+    const cast = holdSummonCast();
     const result = await summonMapCreatureAction(sessionId, { spellEngName: spell.engName, creatureKey, position: findPosition() }).catch(() => null);
     setIsSending(false);
-    if (!result?.ok) return void toast.error(result?.error ?? "Не вдалося закликати — спробуйте ще раз");
+    if (!result?.ok) {
+      cast.release();
+      return void toast.error(result?.error ?? "Не вдалося закликати — спробуйте ще раз");
+    }
+    cast.keep();
     toast.success(`«${result.value.name}» уже на мапі — тягніть токен на потрібне місце`);
     router.refresh();
     close();
@@ -97,10 +103,16 @@ function CreatureChoice({ spell, isSending, onPick, onBack }: { spell: SummonSpe
   );
 }
 
-export function useSummonCastOpener(sessionId: number, openSummonTool: () => void) {
+/// Новий каст відкриває «Виклик», а перехід на інший інструмент без істоти його скасовує.
+export function useSummonCastTool(sessionId: number, tool: MapTool | null, changeTool: (tool: MapTool) => void) {
   const cast = useSummonCastStore((state) => state.cast);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (cast?.sessionId === sessionId) openSummonTool();
+    if (cast?.sessionId === sessionId) changeTool("summon");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- панель відкриває лише новий каст
   }, [cast, sessionId]);
+  useEffect(() => {
+    if (wasOpen.current && tool !== "summon") cancelSummonCast();
+    wasOpen.current = tool === "summon";
+  }, [tool]);
 }

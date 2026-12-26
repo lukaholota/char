@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { dropLeapCast, isLeapOver, useLeapCastStore } from "@/lib/components/game/leap-cast";
+import { cancelLeapCast, isLeapOver, useLeapCastStore } from "@/lib/components/game/leap-cast";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
 
@@ -15,14 +15,14 @@ export function openLeapWatch({ hud, crew, readView, findOwnKey, wake }: Pick<Wo
     if (!cast?.isPicking || before.cast?.isPicking) return;
     const own = findOwnKey();
     if (own) showPicking(own);
-    else dropLeapCast();
+    else cancelLeapCast();
   });
   const review = (view: GameSessionView) => {
     const { cast } = useLeapCastStore.getState();
     if (!cast) return;
-    if (cast.roomId !== view.id) return dropLeapCast();
+    if (cast.roomId !== view.id) return cancelLeapCast();
     if (isLeapOver(cast, view)) {
-      dropLeapCast();
+      cancelLeapCast();
       toast.info(`Хід завершено: «${cast.name}» нікуди не переніс`);
       return;
     }

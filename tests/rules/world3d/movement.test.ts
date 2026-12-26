@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { findMoveAbility } from "@/rules/world3d/movement/ability";
-import { findJumpReach } from "@/rules/world3d/movement/jump";
+import { findJumpReach, RUN_UP_MM } from "@/rules/world3d/movement/jump";
+import { listSamples } from "@/rules/world3d/movement/line";
 import { checkPlace, checkTeleport, findFall, findFreePlace, findGroupPlaces, findPushEnd } from "@/rules/world3d/movement/place";
 import { finishSteps } from "@/rules/world3d/movement/steps";
 import { StepQueue } from "@/rules/world3d/movement/step-queue";
@@ -205,6 +206,25 @@ describe("стрибок", () => {
     expect(jump.ok && jump.path.points.some(([, y]) => y > 300)).toBe(true);
     expect(feet(go(PIT, { ...route, strength: 8 }))).toBe("blocked");
     expect(feet(go(PIT, { ...route, strength: 16, maxCostMm: toMm(20) }))).toBe("out_of_range");
+  });
+
+  it("у млині знаходить вузький прохід для розбігу між речами двору", () => {
+    const space = buildWorldSpace(buildMillWorld().nodes);
+    const goal: Vec3Mm = [4000, -2300, 3000];
+    const jump = findWorldPath(space, { from: [-7600, 0, 5000], goal, body: HERO, mode: "jump", strength: 18 });
+    if (!jump.ok) throw new Error(jump.reason);
+    const { points } = jump.path;
+    const takeoff = points.findIndex(([, y], index) => points[index + 1]?.[1] > y + 100);
+    const [runFrom, at] = [points[takeoff - 1], points[takeoff]];
+    expect(findDistanceMm(runFrom, at)).toBeGreaterThanOrEqual(RUN_UP_MM - 1);
+    expect(findDistanceMm(at, goal)).toBeLessThanOrEqual(findDistanceMm([0, at[1], 0], [findJumpReach(18, true).longMm, goal[1], 0]) + 2);
+    for (const spot of listSamples(runFrom, at)) {
+      const floor = space.findSurfaceNear(spot);
+      expect(floor).toMatchObject({ isDifficult: false });
+      expect(space.isBodyClear([spot[0], floor!.y, spot[2]], HERO)).toBe(true);
+    }
+    for (const point of points.slice(takeoff)) expect(space.isBodyClear(point, HERO)).toBe(true);
+    expect(points.at(-1)).toEqual(goal);
   });
 
   it("не стрибає в зайняте, у стіну й без опори", () => {

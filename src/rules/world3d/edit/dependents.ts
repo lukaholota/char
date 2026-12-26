@@ -1,5 +1,6 @@
 import type { WorldDocument, WorldNode } from "../nodes";
 import { EMPTY_RUNTIME } from "../nodes";
+import type { PropModel } from "../props";
 import type { WorldSpace } from "../space";
 import { buildWorldSpace } from "../space";
 import type { Vec3Mm } from "../units";
@@ -25,14 +26,22 @@ const doesRest = (space: WorldSpace, [x, y, z]: Vec3Mm) => space.listSurfaces(x,
 const isStairTo = (supports: readonly WorldNode[], node: WorldNode) =>
   (node.kind === "stairs" || node.kind === "ladder") && supports.some((slab) => slab.kind === "slab" && Math.abs(node.at[1] + node.size[1] - slab.at[1]) <= TOUCH_MM && isPointInBox(findNodeBox(slab), node.at[0], node.at[2], 1000));
 
+const ROOF_THINGS: ReadonlySet<string> = new Set<PropModel>(["village-chimney"]);
+const slidesOffRoof = (node: WorldNode) => node.kind === "light" || (node.kind === "prop" && !ROOF_THINGS.has(node.model));
+
+/// На схилі даху річ не втримається: її місце під дахом, на підлозі чи землі.
+export const listPassedRoofs = (nodes: readonly WorldNode[], things: readonly WorldNode[]): string[] =>
+  things.every(slidesOffRoof) ? nodes.flatMap(({ kind, id }) => (kind === "roof" ? [id] : [])) : [];
+
 /// Опускає вибране на найближчу поверхню під ним, не рахуючи самого себе.
 export function dropToSurface(document: WorldDocument, nodes: readonly WorldNode[]): WorldNode[] {
   const moving = new Set(nodes.map(({ id }) => id));
   const space = buildWorldSpace(document.nodes.filter(({ id }) => !moving.has(id)), EMPTY_RUNTIME);
   return nodes.flatMap((node): WorldNode[] => {
     if (node.kind === "terrain") return [];
-    const below = space.listSurfaces(node.at[0], node.at[2]).filter(({ y }) => y <= node.at[1] + 450).sort((a, b) => b.y - a.y)[0];
-    const y = below ? below.y : space.listSurfaces(node.at[0], node.at[2]).sort((a, b) => a.y - b.y)[0]?.y;
+    const passed = new Set(listPassedRoofs(document.nodes, [node]));
+    const heights = space.listSurfaces(node.at[0], node.at[2]).flatMap(({ y, supportId }) => (passed.has(supportId) ? [] : [y])).sort((a, b) => a - b);
+    const y = heights.findLast((height) => height <= node.at[1] + 450) ?? heights[0];
     return y === undefined || Math.round(y) === node.at[1] ? [] : [{ ...node, at: [node.at[0], Math.round(y), node.at[2]] }];
   });
 }

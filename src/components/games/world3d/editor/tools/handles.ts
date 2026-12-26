@@ -68,7 +68,7 @@ function listSizeHandles(editor: WorldEditor, node: WorldNode): Handle[] {
   const sides = ([[0, 1], [0, -1], [2, 1], [2, -1]] as const).map(([axis, side]): Handle => ({
     key: `${axis}${side}`, at: place(axis === 0 ? side : 0, 0, axis === 2 ? side : 0), icon: "dot", label: "Розмір", start: () => pullSide(editor, node, axis, side),
   }));
-  return node.kind === "slab" || node.kind === "water" || node.kind === "hatch" || node.kind === "bridge" ? sides : [top, ...sides];
+  return node.kind === "slab" || (node.kind === "water" && node.style !== "fall") || node.kind === "hatch" || node.kind === "bridge" ? sides : [top, ...sides];
 }
 
 function pullTop(editor: WorldEditor, node: WorldNode & { size: Vec3Mm }): Pull {

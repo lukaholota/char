@@ -73,7 +73,7 @@ it("«Туманний крок» з аркуша списує комірку й
   await castMistyStep();
   expect(steps).toEqual(["slot", "place"]);
   expect(spendSpellSlot).toHaveBeenCalledTimes(1);
-  expect(useLeapCastStore.getState().cast).toEqual({ roomId: ROOM, spell: "misty-step", name: "Туманний крок", turnId: "2:4", isPicking: true });
+  expect(useLeapCastStore.getState().cast).toMatchObject({ roomId: ROOM, spell: "misty-step", name: "Туманний крок", turnId: "2:4", isPicking: true });
   stopWatching();
 });
 

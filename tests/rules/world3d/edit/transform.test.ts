@@ -94,6 +94,11 @@ describe("коробка вузла", () => {
     }
     expect(findNodeBox(terrain).size).toEqual([1000, 12, 1000]);
   });
+  it("озеро лежить під своєю поверхнею, а водоспад стоїть над своїм дном", () => {
+    const water = (style: "still" | "fall"): WorldNode => ({ id: style, kind: "water", at: [0, 1000, 0], yaw: 0, size: [4000, 3000, 500], style });
+    expect(findBounds([water("still")])).toMatchObject({ min: [-2000, -2000, -250], max: [2000, 1000, 250] });
+    expect(findBounds([water("fall")])).toMatchObject({ min: [-2000, 1000, -250], max: [2000, 4000, 250] });
+  });
   it("межі й центр рахують поворот", () => {
     const bounds = findBounds([buildTestWall("w", { yaw: 90 })])!;
     expect(bounds.max.map(Math.round)).toEqual([200, 3000, 3000]);

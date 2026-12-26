@@ -13,7 +13,9 @@ const DEFAULT_STRENGTH = 10;
 const ARC_STEP_MM = 300;
 const ARC_LIFT = 0.18;
 const DROP_LIMIT_MM = toMm(10) - 1;
-const TAKEOFF_TURNS = 24;
+/// Спершу рідке коло місць для відриву, а коли з нього не стрибнути — густе, лише з розбігом: між речами у дворі йому часто лишається вузький сектор.
+const TAKEOFF_CIRCLES = [{ turns: 24, runs: [false, true] }, { turns: 72, runs: [true] }];
+type TakeoffCircle = (typeof TAKEOFF_CIRCLES)[number];
 const MAX_TAKEOFFS = 12;
 /// Обмацати одне місце — дуга й розбіг — коштує як 1/1500 усієї праці маршруту.
 const SPOT_EFFORT = 1 / 1500;
@@ -38,6 +40,7 @@ export function* findJumpingPath(space: WorldSpace, leg: Leg): Steps<PathResult>
   const from: Vec3Mm = [leg.from[0], start.y, leg.from[2]];
   if (!space.isBodyClear(goal, body) || isTaken(goal, body, occupants)) return { ok: false, reason: "blocked" };
   const maxCost = leg.limits.footMm;
+  if (findDistanceMm(from, goal) > maxCost + BUDGET_SLACK_MM) return { ok: false, reason: "out_of_range" };
   const strength = leg.strength ?? DEFAULT_STRENGTH;
   const standing = buildTakeoff(space, leg, from, goal, null, findJumpReach(strength, false));
   if (standing) return finish(standing.arc, standing.costMm, landing.supportId, maxCost);
@@ -52,17 +55,22 @@ function finish(points: Vec3Mm[], costMm: number, supportId: string, maxCost: nu
 
 /// Беремо найдешевші на вигляд місця, з яких справді можна стрибнути, а котре з них ближче — каже один спільний пошук.
 function* findBestApproach(space: WorldSpace, leg: Leg, goal: Vec3Mm, strength: number): Steps<Pick<WorldPath, "points" | "costMm"> | null> {
-  const takeoffs = yield* listTakeoffs(space, leg, goal, strength);
-  if (!takeoffs.length) return null;
-  const ends = takeoffs.map(({ at, runFrom, costMm }) => ({ at: runFrom ?? at, extraMm: costMm }));
-  const walk = yield* findNearestWalk(space, { ...leg, mode: "walk" }, ends);
-  if (!walk.ok) return null;
-  const { runFrom, arc, costMm } = takeoffs[ends.indexOf(walk.end)];
-  return { points: [...walk.path.points, ...(runFrom ? arc : arc.slice(1))], costMm: walk.path.costMm + costMm };
+  for (const circle of TAKEOFF_CIRCLES) {
+    const takeoffs = yield* listTakeoffs(space, leg, goal, strength, circle);
+    if (!takeoffs.length) continue;
+    const ends = takeoffs.map(({ at, runFrom, costMm }) => ({ at: runFrom ?? at, extraMm: costMm }));
+    const walk = yield* findNearestWalk(space, { ...leg, mode: "walk" }, ends);
+    if (!walk.ok) continue;
+    const { runFrom, arc, costMm } = takeoffs[ends.indexOf(walk.end)];
+    return { points: [...walk.path.points, ...(runFrom ? arc : arc.slice(1))], costMm: walk.path.costMm + costMm };
+  }
+  return null;
 }
 
-function* listTakeoffs(space: WorldSpace, leg: Leg, goal: Vec3Mm, strength: number): Steps<Takeoff[]> {
-  const spots = [...(yield* listSpots(space, leg, goal, findJumpReach(strength, false), false)), ...(yield* listSpots(space, leg, goal, findJumpReach(strength, true), true))].sort((a, b) => a.leastMm - b.leastMm);
+function* listTakeoffs(space: WorldSpace, leg: Leg, goal: Vec3Mm, strength: number, { turns, runs }: TakeoffCircle): Steps<Takeoff[]> {
+  const spots: Spot[] = [];
+  for (const isRunning of runs) spots.push(...(yield* listSpots(space, leg, goal, findJumpReach(strength, isRunning), isRunning, turns)));
+  spots.sort((a, b) => a.leastMm - b.leastMm);
   const takeoffs: Takeoff[] = [];
   for (const spot of spots) {
     if (takeoffs.length === MAX_TAKEOFFS || leg.effort.left < 0 || spot.leastMm >= leg.limits.footMm + BUDGET_SLACK_MM) break;
@@ -75,11 +83,11 @@ function* listTakeoffs(space: WorldSpace, leg: Leg, goal: Vec3Mm, strength: numb
   return takeoffs;
 }
 
-function* listSpots(space: WorldSpace, leg: Leg, goal: Vec3Mm, reach: JumpReach, isRunning: boolean): Steps<Spot[]> {
+function* listSpots(space: WorldSpace, leg: Leg, goal: Vec3Mm, reach: JumpReach, isRunning: boolean, turns: number): Steps<Spot[]> {
   const spots: Spot[] = [];
-  for (let turn = 0; turn < TAKEOFF_TURNS; turn += 1) {
+  for (let turn = 0; turn < turns; turn += 1) {
     yield;
-    const [dx, dz] = [Math.sin((turn / TAKEOFF_TURNS) * 2 * Math.PI), Math.cos((turn / TAKEOFF_TURNS) * 2 * Math.PI)];
+    const [dx, dz] = [Math.sin((turn / turns) * 2 * Math.PI), Math.cos((turn / turns) * 2 * Math.PI)];
     for (let far = Math.floor(reach.longMm / 250) * 250; far >= 500; far -= 250) {
       const [x, z] = [goal[0] + dx * far, goal[2] + dz * far];
       for (const { y } of space.listSurfaces(x, z)) {

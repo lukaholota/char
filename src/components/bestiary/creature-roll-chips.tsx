@@ -126,8 +126,8 @@ function ItemRollChip({ data, children }: { data: CreatureRollChipData; children
   const isShort = use.chargesLeft !== null && use.chargesLeft < cost;
   const costText = !cost ? "" : isShort ? "не вистачає зарядів" : `витратить ${cost} ${pluralizeCharges(cost)}`;
   const rollItem = async () => {
-    if (!(await use.startRoll(cost))) return;
-    openRoomRoll(buildItemActionRollContext({ ...data, canRollTargetSave: isInRoom }));
+    const started = await use.startRoll(cost);
+    if (started) openRoomRoll({ ...buildItemActionRollContext({ ...data, canRollTargetSave: isInRoom }), ...started });
   };
   return (
     <RollChip isD20={isD20Roll(roll)} label={[describeChipAloud(data), costText].filter(Boolean).join(" — ")} isDisabled={isShort || use.isPending} onRoll={() => void rollItem()}>

@@ -61,7 +61,7 @@ describe("кубики в описі магічного предмета на л
     );
 
   it("атака кидається від героя й знімає заряд лише першою кнопкою дії", async () => {
-    const startRoll = vi.fn(async () => true);
+    const startRoll = vi.fn(async () => ({}));
     const { container } = renderItem({ chargesLeft: 3, isPending: false, startRoll });
     const chips = [...container.querySelectorAll("button")];
     expect(chips.map((chip) => chip.textContent)).toEqual(["+7", "4к10"]);
@@ -74,14 +74,14 @@ describe("кубики в описі магічного предмета на л
   });
 
   it("без зарядів кнопка вимкнена й каже чому", () => {
-    const { container } = renderItem({ chargesLeft: 0, isPending: false, startRoll: vi.fn(async () => true) });
+    const { container } = renderItem({ chargesLeft: 0, isPending: false, startRoll: vi.fn(async () => ({})) });
     const [attack] = container.querySelectorAll("button");
     expect((attack as HTMLButtonElement).disabled).toBe(true);
     expect(attack.getAttribute("aria-label")).toMatch(/не вистачає зарядів$/);
   });
 
   it("відмова зняти заряд — кидка немає", async () => {
-    const startRoll = vi.fn(async () => false);
+    const startRoll = vi.fn(async () => null);
     const { container } = renderItem({ chargesLeft: 3, isPending: false, startRoll });
     fireEvent.click(container.querySelector("button")!);
     await waitFor(() => expect(startRoll).toHaveBeenCalled());

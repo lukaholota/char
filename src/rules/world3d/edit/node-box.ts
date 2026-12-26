@@ -20,8 +20,8 @@ function findReach(node: WorldNode): Reach {
   switch (node.kind) {
     case "terrain": return findTerrainReach(node);
     case "slab":
-    case "hatch":
-    case "water": return centered(node.size[0], node.size[2], [-node.size[1], 0]);
+    case "hatch": return centered(node.size[0], node.size[2], [-node.size[1], 0]);
+    case "water": return centered(node.size[0], node.size[2], node.style === "fall" ? [0, node.size[1]] : [-node.size[1], 0]);
     case "wall": return centered(node.size[0], node.size[2], [0, node.size[1] + (node.gable ?? 0)]);
     case "stairs": return findStairsReach(node);
     case "bridge": {

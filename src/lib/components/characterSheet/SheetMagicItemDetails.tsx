@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import type { PersWithRelations } from "@/lib/actions/pers";
 import { deleteMagicItem, drinkPotion, stepMagicItemCharges, updateMagicItem } from "@/lib/actions/magic-item-actions";
 import { openRoomRoll } from "@/lib/components/game/open-room-roll";
+import { useOfflineQueue } from "@/hooks/useOfflineQueue";
+import { createOperationId } from "@/lib/offline/queue";
 import { MagicItemInfoModal } from "@/lib/components/levelUp/MagicItemInfoModal";
 import { listManualBonusOverlaps } from "@/lib/logic/magic-item-sheet-status";
 import { describeMissingSteps, findMissingActivationSteps, isMagicItemActive } from "@/lib/logic/magic-item-activation";
@@ -19,6 +21,7 @@ import { isDrinkableMagicItem } from "@/rules/potions";
 import { findMagicWeaponTraits } from "@/rules/magic-weapons";
 import { findPersWeaponName } from "@/lib/logic/weapon-name";
 import { MagicWeaponLinkPanel } from "./MagicWeaponLinkPanel";
+import { buildSpentReturn } from "./shared/build-spent-return";
 import { MagicItemSpellUsePanel } from "./MagicItemSpellUsePanel";
 import { buildItemSpellRoll } from "./slides/sheet-spell-rolls";
 import { pluralizeCharges } from "@/rules/magic-item-charge-text";
@@ -35,6 +38,7 @@ export function SheetMagicItemDetails({ pers, isReadOnly, selected, open, onClos
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const { commitOperation } = useOfflineQueue();
   const isDrinkable = selected && isDrinkableMagicItem(selected.magicItem);
 
   const updateLink = (pmi: PersMagicItemLink, updates: MagicItemLinkUpdates) =>
@@ -55,16 +59,30 @@ export function SheetMagicItemDetails({ pers, isReadOnly, selected, open, onClos
       router.refresh();
     });
 
+  const buildChargesSpending = ({ persMagicItemId }: PersMagicItemLink, charges: number) => {
+    const returnCharges = async () => {
+      const outcome = await commitOperation(
+        { kind: "magic-item-charges", persMagicItemId, step: charges, operationId: createOperationId(), persId: pers.persId, createdAt: new Date().toISOString() },
+        (operationId) => stepMagicItemCharges(persMagicItemId, charges, operationId),
+      );
+      if (outcome.queued) return true;
+      router.refresh();
+      return outcome.result.success;
+    };
+    return { giveBack: buildSpentReturn(Promise.resolve(true), returnCharges, "Заряди") };
+  };
+
   const castFromItem = (pmi: PersMagicItemLink, use: ItemSpellUse, charges: number) =>
     startTransition(async () => {
-      if (findLinkCharges(pmi).chargesMax !== null) {
+      const hasCharges = findLinkCharges(pmi).chargesMax !== null;
+      if (hasCharges) {
         const res = await stepMagicItemCharges(pmi.persMagicItemId, -charges).catch(() => null);
         if (!res?.success) return void toast.error(res?.error ?? "Немає звʼязку з сервером — спробуйте ще раз");
       }
       toast.success(`${pmi.magicItem.name}: ${describeCharges(use, charges)}`);
       onClose(pmi.persMagicItemId);
       const roll = buildItemSpellRoll({ pers, itemName: pmi.magicItem.name, use, charges });
-      if (roll) openRoomRoll(roll);
+      if (roll) openRoomRoll({ ...roll, ...(hasCharges ? { spending: buildChargesSpending(pmi, charges) } : {}) });
       router.refresh();
     });
 
@@ -73,13 +91,13 @@ export function SheetMagicItemDetails({ pers, isReadOnly, selected, open, onClos
       const res = await stepMagicItemCharges(pmi.persMagicItemId, -chargeCost).catch(() => null);
       if (!res?.success) {
         toast.error(res?.error ?? "Немає звʼязку з сервером — спробуйте ще раз");
-        return false;
+        return null;
       }
       toast.success(`${pmi.magicItem.name}: −${chargeCost} ${pluralizeCharges(chargeCost)}`);
       router.refresh();
     }
     onClose(pmi.persMagicItemId);
-    return true;
+    return chargeCost ? { spending: buildChargesSpending(pmi, chargeCost) } : {};
   };
   const itemRollUse: ItemRollUse | null = selected && hasDescriptionRolls(selected, isReadOnly) ? { chargesLeft: findLinkCharges(selected).chargesCurrent, isPending, startRoll: (cost) => startItemRoll(selected, cost) } : null;
 

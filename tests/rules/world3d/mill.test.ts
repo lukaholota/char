@@ -57,6 +57,11 @@ describe("млин над урвищем", () => {
     expect([[foot, top], [top, foot]].map(([from, goal]) => findWorldPath(space, { from, goal, body, mode: "walk" }).ok)).toEqual([true, true]);
   });
 
+  it("двір лишає розбіг: із Силою 10 річку перестрибують", () => {
+    const result = findWorldPath(mill, { from: YARD, goal: [3000, -2300, 3000], body, mode: "jump" });
+    expect(result.ok ? result.path.supportId : result.reason).toMatch(/^ground/);
+  });
+
   it("на навісний місток виводять лише відчинені двері галереї", () => {
     expect(go(GALLERY, FOOTBRIDGE).ok).toBe(false);
     expect(go(GALLERY, FOOTBRIDGE, open({ "mill-upper-south:bridge": "open" })).ok).toBe(true);
