@@ -1,7 +1,8 @@
-import { Group, MathUtils, Vector3, type PerspectiveCamera } from "three";
+import { Group, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { offerReopeningOnce } from "@/lib/offline/offer-reopening";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { buildModelKey, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
+import type { RoofNode, StairsNode, WorldNode } from "@/rules/world3d/nodes";
 import type { WorldActorView, WorldMoveResult } from "@/rules/world3d/protocol";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { buildAssetKey, type ModelStore } from "../assets/model-loader";
@@ -10,6 +11,7 @@ import type { HeroKit } from "../hero/hero-kit";
 import { insist } from "../insist";
 import type { ActName } from "../motion/hero-motion";
 import type { ContactBody } from "../contact-shadows";
+import { findStairStep, type StairStep } from "../stair-steps";
 import type { WorldStage } from "../world-stage";
 import type { ActorFigure } from "./actor-figure";
 import { ActorLabel } from "./actor-label";
@@ -20,13 +22,20 @@ import { FIRST_LEVEL, ModelFigure, type ActorModel } from "./model-figure";
 import type { WorldPerson } from "./people";
 import { PortraitFigure } from "./portrait-figure";
 import { STANDING, takePosture } from "./posture";
+import { buildStrandSamples } from "./strand-samples";
 import { isWalkAlive, Walk } from "./walk";
 
 export type CrewActor = {
   key: string; view: WorldActorView; person: WorldPerson; figure: ActorFigure; figureKey: string; place: Group; radius: number; ring: ActorRing; label: ActorLabel;
   spot: Vector3; yaw: number;
+  /// Де фігура стояла, коли востаннє оновлювали її тінь від ліхтарів.
+  shadedSpot: Vector3;
   /// Поверхня води, на якій пливе чи щойно плив герой, і наскільки вище за спот лежить його кільце.
-  waterTop: number; lift: number; walk: Walk | null; faces: { spot: Vector3; seconds: number } | null;
+  waterTop: number; lift: number;
+  supportId: string | null;
+  /// Наскільки намальована опора вища за спот і як на ній лежить кільце. null — герой щойно став сюди.
+  footing: { raise: number; ring: number; tilt: Quaternion } | null;
+  walk: Walk | null; faces: { spot: Vector3; seconds: number } | null;
   /// Поки > 0, на полі лишаються хіти й стан, що були до удару: новий стан чекає на його мить.
   holdSeconds: number;
   /// Час, який фігура ще не прожила.
@@ -42,10 +51,18 @@ const THRIFTY_BEYOND = 12;
 const THRIFTY_REST_SECONDS = 1 / 15;
 const FACE_SECONDS = 1.6;
 const RING_RATE = 10;
+/// На стільки метрів довкола споту шукаємо нахил даху.
+const SLOPE_REACH = 0.3;
+/// Рвані краї соломʼяних рядів стирчать над її середнім рівнем і ховали б шматки кільця.
+const STRAW_LIP = 0.05;
 const HEADING = new Vector3();
+const UP = new Vector3(0, 1, 0);
 /// Знімок кімнати може випередити подію журналу; запас на випадок, коли її взагалі не буде.
 const EVENT_GRACE_SECONDS = 0.6;
 const HOLD_LIMIT_SECONDS = 10;
+
+/// Хто впав чи довантажився на місці, не рухається, тож тіні від ліхтарів час від часу оновлюємо всім.
+const LAMP_SHADOW_REST_SECONDS = 2;
 
 /// Усі учасники на полі. Знає лише те, що дав сервер: місце, розмір, вигляд і підтверджений рух.
 export class ActorCrew {
@@ -55,12 +72,17 @@ export class ActorCrew {
   private views: readonly WorldActorView[] = [];
   private marks: Marks = { selectedKey: null, hoveredKey: null, targetKeys: new Set() };
   private turnKey: string | null = null;
+  private lampShadowSeconds = 0;
   private readonly swimmers: CrewActor[] = [];
+  private uneven: { nodes: readonly WorldNode[]; byId: ReadonlyMap<string, StairsNode | RoofNode> } = { nodes: [], byId: new Map() };
   private yard: CreatureYard | null = null;
   private readonly askedModels = new Set<string>();
   private models: ModelStore | null = null;
   private readonly readyModels = new Set<string>();
+  private readonly warmCreatures = new Set<string>();
   private heroWarmth: "cold" | "warming" | "warm" = "cold";
+  private warmHero: HeroFigure | null = null;
+  private warmHair: ReturnType<typeof buildStrandSamples> | null = null;
   private readonly leaving = new AbortController();
   hiddenKey: string | null = null;
 
@@ -106,7 +128,7 @@ export class ActorCrew {
     if (!actor || !goal || actor.view.revision >= move.actorRev) return;
     actor.view = { ...actor.view, at: goal, supportId: move.supportId, mode, revision: move.actorRev };
     this.views = this.views.map((view) => (view.key === key ? actor.view : view));
-    actor.walk = new Walk({ points: move.points, durationMs: move.durationMs, ageMs: 0, mode });
+    actor.walk = new Walk({ points: move.points, durationMs: move.durationMs, ageMs: 0, mode }, this.props.stage.nodes);
   }
 
   find = (key: string | null) => (key ? (this.actors.get(key) ?? null) : null);
@@ -140,22 +162,32 @@ export class ActorCrew {
     const standing: ContactBody[] = [];
     const { swimmers } = this;
     swimmers.length = 0;
+    this.lampShadowSeconds += seconds;
+    const isLampShadowDue = this.lampShadowSeconds >= LAMP_SHADOW_REST_SECONDS || this.list().some(({ holdSeconds }) => holdSeconds > 0);
+    if (isLampShadowDue) this.lampShadowSeconds = 0;
     for (const actor of this.actors.values()) {
       const isWalking = this.step(actor, seconds);
       if (isWalking || actor.holdSeconds > 0) isMoving = true;
       if (actor.holdSeconds > 0 && (actor.holdSeconds -= seconds) <= 0) this.release(actor.key);
-      const isSeen = !this.props.stage.cutaway.isPointHidden([actor.spot.x * 1000, actor.spot.y * 1000 + 100, actor.spot.z * 1000]) && actor.key !== this.hiddenKey;
+      /// Своїх героїв та істот гравець бачить завжди, хоч би який поверх розрізала камера.
+      const isCut = !actor.person.isMine && this.props.stage.cutaway.isPointHidden([actor.spot.x * 1000, actor.spot.y * 1000 + 100, actor.spot.z * 1000]);
+      const isSeen = !isCut && actor.key !== this.hiddenKey;
       actor.place.visible = isSeen;
       const { y, way, top } = findAfloat(this.props.stage.space, actor.spot, actor.figure.height, actor.view.mode);
-      const spot = y === actor.spot.y ? actor.spot : actor.spot.clone().setY(y);
+      const step = y === actor.spot.y ? this.findStepOn(actor.supportId, actor.spot) : null;
+      const raise = this.takeFooting(actor, step, top !== undefined, isWalking, seconds);
+      const spot = y + raise === actor.spot.y ? actor.spot : actor.spot.clone().setY(y + raise);
+      if (isLampShadowDue || isSeen !== actor.figure.root.visible || !spot.equals(actor.shadedSpot)) this.moveLampShadow(actor, spot);
       this.floatRing(actor, top, seconds);
+      if (isSeen) this.drapeRing(actor, Boolean(step?.stride));
       if (actor.lift && isSeen && actor.waterTop - y < actor.figure.height) swimmers.push(actor);
+      const hasAppeared = isSeen && !actor.figure.root.visible;
       actor.figure.root.visible = isSeen;
       if (isSeen) standing.push(actor);
       actor.owedSeconds += seconds;
-      const isResting = isSeen && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
+      const isResting = isSeen && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
       if (!isResting) {
-        actor.figure.update({ spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, lookAt: actor.faces?.spot ?? null, camera: camera.position, cameraPitch }, wind, actor.owedSeconds);
+        actor.figure.update({ spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, camera: camera.position, cameraPitch }, wind, actor.owedSeconds);
         actor.owedSeconds = 0;
       }
       const { selectedKey, hoveredKey, targetKeys } = this.marks;
@@ -163,7 +195,7 @@ export class ActorCrew {
       actor.label.place(spot === actor.spot ? actor : { ...actor, spot }, camera, size, isSeen && isNamed, actor.key === selectedKey ? 3 : actor.key === this.turnKey ? 2 : actor.key === hoveredKey || targetKeys.has(actor.key) ? 1 : 0);
     }
     this.props.stage.waters.follow(swimmers);
-    this.props.stage.contacts?.follow(standing, this.props.stage.space);
+    this.props.stage.contacts?.follow(standing, this.props.stage.space, this.props.stage.world.findRoofTop);
     return isMoving;
   }
 
@@ -171,6 +203,14 @@ export class ActorCrew {
     this.leaving.abort();
     for (const actor of [...this.actors.values()]) this.remove(actor);
     this.yard?.dispose();
+    this.warmHero?.dispose();
+    this.warmHair?.dispose();
+  }
+
+  /// Тінь міняється і там, де фігура була, і там, де стала.
+  private moveLampShadow(actor: CrewActor, spot: Vector3) {
+    this.props.stage.lamps.refreshAround(actor.shadedSpot, actor);
+    this.props.stage.lamps.refreshAround(actor.shadedSpot.copy(spot), actor);
   }
 
   /// Поки герой пливе, його кільце лежить на поверхні: під водою його не видно.
@@ -178,18 +218,62 @@ export class ActorCrew {
     if (top !== undefined) actor.waterTop = top;
     const wanted = top === undefined ? 0 : top - actor.spot.y;
     actor.lift = Math.abs(wanted - actor.lift) < 0.01 ? wanted : MathUtils.damp(actor.lift, wanted, RING_RATE, seconds);
-    actor.place.position.copy(actor.spot).y += actor.lift;
+    actor.place.position.copy(actor.spot).y += actor.lift + (actor.footing?.ring ?? 0);
     actor.ring.float(actor.lift > 0);
   }
 
+  /// Скільки додати до рівного схилу правил: хто стоїть — стоїть на сходинці, хто йде — пливе посередині між ними. Кільце лягає на ребра сходинок або на схил, а на воді лишається рівним.
+  private takeFooting(actor: CrewActor, step: StairStep | null, isInWater: boolean, isWalking: boolean, seconds: number): number {
+    const rise = step ? 0 : this.findRoofRise(actor.supportId, actor.spot.x, actor.spot.z);
+    const roof = isInWater ? null : this.findUneven(actor.supportId, "roof");
+    const wanted = { raise: rise, ring: rise + (roof?.material === "thatch" ? STRAW_LIP : 0), tilt: roof ? this.findSlopeTilt(actor) : new Quaternion() };
+    if (step) wanted.raise = isWalking ? step.height / 2 : step.top - actor.spot.y;
+    if (step && !step.stride) {
+      const { spot: { x, y, z }, radius } = actor;
+      const yaw = MathUtils.degToRad(step.yaw);
+      const [ahead, behind] = [radius, -radius].map((far) => this.findWay(x + Math.sin(yaw) * far, y, z + Math.cos(yaw) * far));
+      wanted.ring = (ahead + behind) / 2 - y + step.height;
+      wanted.tilt.setFromAxisAngle(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), -Math.atan2(ahead - behind, radius * 2));
+    }
+    const shown = actor.footing ?? wanted;
+    const ease = (from: number, to: number) => (Math.abs(to - from) < 0.001 ? to : MathUtils.damp(from, to, RING_RATE, seconds));
+    actor.footing = { raise: ease(shown.raise, wanted.raise), ring: ease(shown.ring, wanted.ring), tilt: shown.tilt.slerp(wanted.tilt, 1 - Math.exp(-RING_RATE * seconds)) };
+    actor.place.quaternion.copy(actor.footing.tilt);
+    return actor.footing.raise;
+  }
+
+  /// Клини під кільцем здіймаються на різну висоту, і рівний обруч тонув би в них: воно лягає на кожен.
+  private drapeRing({ ring, spot, place: { position } }: CrewActor, isWinding: boolean) {
+    ring.drape(isWinding ? position : null, (x, z) => {
+      const height = this.findKnownGround(position.x + x, spot.y, position.z + z);
+      return height === null ? null : height - position.y;
+    });
+  }
+
+  /// Край опори не рахується: за ним нахил беремо з боку, де вона ще є.
+  private findSlopeTilt({ supportId, spot: { x, y, z } }: CrewActor): Quaternion {
+    const [east, north] = [[SLOPE_REACH, 0], [0, SLOPE_REACH]].map(([dx, dz]) => {
+      const climbs = [1, -1].flatMap((side) => {
+        const floor = this.findFloor(x + dx * side, y, z + dz * side);
+        return floor.supportId === supportId ? [(floor.y - y) * side] : [];
+      });
+      return climbs.length ? climbs.reduce((sum, climb) => sum + climb, 0) / climbs.length / SLOPE_REACH : 0;
+    });
+    return new Quaternion().setFromUnitVectors(UP, new Vector3(-east, 1, -north).normalize());
+  }
+
   private step(actor: CrewActor, seconds: number): boolean {
-    const isWalking = actor.walk?.step(seconds, actor.spot, HEADING) ?? false;
+    const isWalking = actor.walk?.step(seconds, actor.spot, HEADING, this.findStepOn(actor.supportId, actor.spot)?.stride !== undefined) ?? false;
     if (actor.walk && !isWalking) this.settle(actor);
-    if (isWalking && actor.view.mode === "walk") actor.spot.y = this.findGround(actor.spot.x, actor.spot.y, actor.spot.z);
+    if (isWalking) {
+      const floor = actor.view.mode === "walk" ? this.findFloor(actor.spot.x, actor.spot.y, actor.spot.z) : null;
+      actor.supportId = floor?.supportId ?? null;
+      if (floor) actor.spot.y = this.findStepOn(floor.supportId, actor.spot)?.way ?? floor.y;
+    }
     if (actor.faces && (actor.faces.seconds -= seconds) <= 0) actor.faces = null;
     const goal = actor.faces ? Math.atan2(actor.faces.spot.x - actor.spot.x, actor.faces.spot.z - actor.spot.z) : isWalking && Math.hypot(HEADING.x, HEADING.z) > 0.01 ? Math.atan2(HEADING.x, HEADING.z) : isWalking ? actor.yaw : MathUtils.degToRad(actor.view.facing);
     const turn = Math.atan2(Math.sin(goal - actor.yaw), Math.cos(goal - actor.yaw));
-    actor.yaw += turn * (1 - Math.exp(-seconds * TURN_RATE));
+    actor.yaw += turn * (1 - Math.exp(-seconds * TURN_RATE * (1 + 2 * (actor.walk?.winding ?? 0))));
     return isWalking;
   }
 
@@ -202,19 +286,55 @@ export class ActorCrew {
   private settleSpot(actor: CrewActor) {
     const [x, y, z] = actor.view.at;
     actor.spot.set(x / 1000, y / 1000, z / 1000);
+    actor.supportId = actor.view.supportId;
+    actor.spot.y = this.findStepOn(actor.supportId, actor.spot)?.way ?? actor.spot.y;
   }
 
-  private findGround = (x: number, y: number, z: number, hasSteep = false): number => {
+  private findWay(x: number, y: number, z: number): number {
+    const floor = this.findFloor(x, y, z);
+    return this.findStepOn(floor.supportId, { x, y, z })?.way ?? floor.y;
+  }
+
+  /// Правила бачать сходи рівним схилом, а дах — площиною; стопи стають на намальоване.
+  private findGround = (x: number, y: number, z: number, hasSteep = false): number => this.findKnownGround(x, y, z, hasSteep) ?? y;
+
+  /// null — поруч немає жодної опори.
+  private findKnownGround(x: number, y: number, z: number, hasSteep = false): number | null {
+    const floor = this.findFloor(x, y, z, hasSteep);
+    if (!floor.supportId && floor.y === y) return null;
+    const step = this.findStepOn(floor.supportId, { x, y, z });
+    return step ? step.top : floor.y + this.findRoofRise(floor.supportId, x, z);
+  }
+
+  /// Гонт і стріха лежать над площиною правил або трохи нижче за неї.
+  private findRoofRise = (supportId: string | null, x: number, z: number) => (supportId ? this.props.stage.world.findRoofTop(supportId, x * 1000, z * 1000) : 0);
+
+  /// Висоти — у метрах.
+  private findStepOn(supportId: string | null, { x, y, z }: { x: number; y: number; z: number }): StairStep | null {
+    const stairs = this.findUneven(supportId, "stairs");
+    const step = stairs && findStairStep(stairs, x * 1000, z * 1000, y * 1000);
+    return step && { ...step, top: step.top / 1000, height: step.height / 1000, ...(step.way !== undefined && { way: step.way / 1000 }), ...(step.stride && { stride: step.stride / 1000 }) };
+  }
+
+  private findUneven<Kind extends "stairs" | "roof">(supportId: string | null, kind: Kind) {
+    if (!supportId) return null;
+    const { nodes } = this.props.stage;
+    if (nodes !== this.uneven.nodes) this.uneven = { nodes, byId: new Map(nodes.flatMap((node) => (node.kind === "stairs" || node.kind === "roof" ? [[node.id, node] as const] : []))) };
+    const found = this.uneven.byId.get(supportId);
+    return found?.kind === kind ? (found as Extract<WorldNode, { kind: Kind }>) : null;
+  }
+
+  private findFloor(x: number, y: number, z: number, hasSteep = false): { y: number; supportId: string | null } {
     const { space } = this.props.stage;
     const surfaces = hasSteep ? space.listAllSurfaces(x * 1000, z * 1000) : space.listSurfaces(x * 1000, z * 1000);
-    let best = y;
+    let best: { y: number; supportId: string | null } = { y, supportId: null };
     let gap = 0.6;
     for (const surface of surfaces) {
       const distance = Math.abs(surface.y / 1000 - y);
-      if (distance < gap) [best, gap] = [surface.y / 1000, distance];
+      if (distance < gap) [best, gap] = [{ y: surface.y / 1000, supportId: surface.supportId }, distance];
     }
     return best;
-  };
+  }
 
   private put(view: WorldActorView, person: WorldPerson) {
     const known = this.actors.get(view.key);
@@ -222,16 +342,19 @@ export class ActorCrew {
     if (!known) return this.add(view, person, figureKey, build);
     const isNewer = view.revision > known.view.revision;
     if (isNewer) {
-      known.walk = isWalkAlive(view.move) ? new Walk(view.move) : null;
+      known.walk = isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null;
       known.view = view;
       if (!known.walk) {
         this.settleSpot(known);
+        known.footing = null;
         known.figure.jumpTo();
       }
     } else if (view.revision === known.view.revision) known.view = { ...view, facing: known.walk ? view.facing : known.view.facing };
     if (known.figureKey !== figureKey) {
       const old = known.figure;
       /// Нова фігура — до прибирання старої: спільна модель істот зникає разом з останнім, хто нею користується.
+      this.moveLampShadow(known, known.shadedSpot);
+      this.lampShadowSeconds = LAMP_SHADOW_REST_SECONDS;
       known.figure = this.stand(build());
       known.owedSeconds = THRIFTY_REST_SECONDS;
       known.figureKey = figureKey;
@@ -264,7 +387,7 @@ export class ActorCrew {
     const radius = findActorBody(view.size).radius / 1000;
     const actor: CrewActor = {
       key: view.key, view, person, figureKey, figure: this.stand(build()), place, radius, ring: new ActorRing(place, radius, person.tone),
-      label: new ActorLabel(this.props.overlay), spot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, walk: isWalkAlive(view.move) ? new Walk(view.move) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
+      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
     };
     this.settleSpot(actor);
     this.props.stage.scene.add(place);
@@ -305,6 +428,7 @@ export class ActorCrew {
     const model = buildModelKey(recipe);
     if (this.askedModels.has(model)) return;
     this.askedModels.add(model);
+    this.warmCreatures.delete(model);
     const { signal } = this.leaving;
     const load = async () => {
       const { CreatureYard } = await import("../creatures/creature-yard");
@@ -314,7 +438,9 @@ export class ActorCrew {
       await this.yard.load(recipe);
     };
     await insist(load, signal, { onCodeLost: offerReopeningOnce }).finally(() => this.askedModels.delete(model));
+    if (!signal.aborted) await this.props.stage.settle().catch(() => undefined);
     if (signal.aborted) return;
+    this.warmCreatures.add(model);
     this.show(this.views, this.people, this.turnKey);
     this.props.wake();
   }
@@ -333,7 +459,7 @@ export class ActorCrew {
       const gear = loaded.motions && look ? look.slots : null;
       return { key: `file:${buildAssetKey(model)}:${JSON.stringify([model.acts, gear])}`, build: () => new ModelFigure(loaded, { asset: model, store: models, findGround, seed, isLight: stage.quality === "light", isCalm, wake, gear, settle: stage.settle }) };
     }
-    if (creature && this.yard?.has(creature)) return { key: `creature:${JSON.stringify(creature)}`, build: () => this.yard?.build(creature, findGround, seed / 9973) ?? portrait.build() };
+    if (creature && this.warmCreatures.has(buildModelKey(creature)) && this.yard?.has(creature)) return { key: `creature:${JSON.stringify(creature)}`, build: () => this.yard?.build(creature, findGround, seed / 9973) ?? portrait.build() };
     if (look?.model !== "bard" || !assets) return portrait;
     const build = () => new HeroFigure(stage.shared, assets, look, findGround, seed, stage.quality);
     if (!prepareHero(assets, look, this.showHeroes)) return waitAs("model:");
@@ -345,16 +471,21 @@ export class ActorCrew {
   }
 
   /// Матеріали в усіх героїв однакові, тож досить зібрати шейдери на першому: інакше кадр з його появою завмер би.
+  /// Останній власник шейдера забирає його із собою, тому перший герой живе поза сценою, доки не закриють світ.
   private async warmHeroes(build: () => HeroFigure) {
     if (this.heroWarmth !== "cold") return;
     this.heroWarmth = "warming";
     const first = build();
     first.root.visible = false;
+    this.warmHair = buildStrandSamples(this.props.stage.shared);
+    first.root.add(this.warmHair.root);
     this.props.stage.scene.add(first.root);
     await this.props.stage.settle().catch(() => undefined);
+    if (this.leaving.signal.aborted) return first.dispose();
+    first.root.removeFromParent();
+    this.warmHero = first;
     this.heroWarmth = "warm";
     this.showHeroes();
-    first.dispose();
   }
 
   private readonly showHeroes = () => {
@@ -374,6 +505,7 @@ export class ActorCrew {
   }
 
   private remove(actor: CrewActor) {
+    this.moveLampShadow(actor, actor.shadedSpot);
     actor.figure.dispose();
     actor.ring.dispose();
     actor.label.remove();

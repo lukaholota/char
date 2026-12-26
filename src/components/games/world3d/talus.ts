@@ -1,5 +1,6 @@
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import type { TerrainNode } from "@/rules/world3d/nodes";
+import { rotateFlat } from "@/rules/world3d/units";
 import { isInCut, type Ground } from "./build-terrain";
 import type { CoverName } from "./cover-species";
 import type { Plant } from "./foliage";
@@ -13,6 +14,14 @@ type Foot = { x: number; z: number; toWall: readonly [number, number]; rise: num
 
 /// Камінь на схилі сідає за нижнім краєм, інакше під ним видно щілину.
 export const findLowest = (ground: Ground, x: number, y: number, z: number) => Math.min(y, ...SIDES.map(([dx, dz]) => Math.max(y - 0.4, ground.findHeight(x + dx * 0.7, z + dz * 0.7) ?? y)));
+
+/// Глибше за це камінь не видно й крізь прозору воду при березі, метри.
+const SEEN_DEPTH = 2;
+export const isDrowned = ({ waters }: Ground, { x, y, z, size }: Pick<Plant, "x" | "y" | "z" | "size">) =>
+  waters.some(({ at, size: [wide, , long], yaw, style }) => {
+    const local = rotateFlat(x - at[0] / 1000, z - at[2] / 1000, -yaw);
+    return style !== "fall" && y + size * 0.3 < at[1] / 1000 - SEEN_DEPTH && Math.abs(local.x) < wide / 2000 && Math.abs(local.z) < long / 2000;
+  });
 
 const seedAt = (x: number, z: number) => (Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) >>> 0;
 

@@ -34,14 +34,17 @@ export class WorldRequestError extends Error {
 
 const readReason = async (response: Response) => ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
 
-/// Забагато читань за 10 секунд — не обрив: чекаємо мовчки, і в грі, і при вході.
+/// Забагато читань за 10 секунд чи зайнятий стіл — не обрив: чекаємо мовчки, і в грі, і при вході.
+const findReadPauses = (status: number): readonly number[] => (status === 429 ? CROWD_PAUSES_MS : status === 503 ? RETRY_PAUSES_MS : []);
+
 export async function readWorldSnapshot(ref: WorldRef, knownGeometry: string | null, signal: AbortSignal): Promise<WorldSnapshot> {
   const query = knownGeometry ? `?geometry=${encodeURIComponent(knownGeometry)}` : "";
   for (let attempt = 0; ; attempt += 1) {
     const response = await fetch(buildWorldUrl(ref) + query, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_LIMIT_MS)]) });
     if (response.ok) return (await response.json()) as WorldSnapshot;
-    if (response.status !== 429 || attempt >= CROWD_PAUSES_MS.length) throw new WorldRequestError(response.status, await readReason(response));
-    await wait(CROWD_PAUSES_MS[attempt], signal);
+    const pause = findReadPauses(response.status)[attempt];
+    if (pause === undefined) throw new WorldRequestError(response.status, await readReason(response));
+    await wait(pause, signal);
   }
 }
 

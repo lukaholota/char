@@ -37,6 +37,19 @@ describe("де лежить здобич", () => {
     expect(things.map((thing) => listLootOf(thing, items).map(({ id }) => id))).toEqual([[3], [4], [1, 2], []]);
     expect(things.every(isLootThing)).toBe(true);
   });
+  it("скриня-важіль тягнеться, а не відкривається; що в ній лежало, беруть поруч", () => {
+    const lever: PropNode = { ...chest, pulls: ["wall:door"] };
+    expect([lever, { ...chest, pulls: [] }].some(isLootHolder)).toBe(false);
+    const items = [{ id: 7, at: chest.at, nodeId: chest.id, name: "Кинджал", quantity: 1 } as unknown as LootView];
+    const things = listLootThings([lever], items);
+    expect(things).toMatchObject([{ key: "loot:7", nodeId: "chest-1", at: [1000, 200, 2000] }]);
+    expect(listLootOf(things[0], items)).toEqual(items);
+  });
+  it("вміст скрині-важеля сервер і далі рахує вмістом: здалеку його не видно", () => {
+    const lever: PropNode = { ...chest, pulls: ["wall:door"] };
+    expect(findLootSpot(loot, [lever], [lever])).toEqual({ at: [1000, 0, 2000], nodeId: "chest-1" });
+    expect(findLootSpot(loot, [lever], [])).toBeNull();
+  });
   it("руку тягнуть до речі над підлогою, а не крізь неї", () => {
     expect(toLootThing("loot:1", "Меч", { at: [0, 0, 0], nodeId: null })).toMatchObject({ kind: "light", at: [0, 200, 0], nodeId: "loot:1" });
     expect(toLootThing("loot:1", "Меч", { at: [0, 0, 0], nodeId: "chest-1" })).toMatchObject({ at: [0, 500, 0], nodeId: "chest-1" });

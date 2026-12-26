@@ -38,6 +38,9 @@ describe("buildSceneListItems", () => {
     const items = buildSceneListItems([{ id: 1, name: "A", folder: "", mapImageKey: "k", world: null }, { id: 2, name: "B", folder: "Місто", mapImageKey: null, world: { id: 7 } }], 2);
     expect(items).toEqual([{ id: 1, name: "A", folder: "", hasMap: true, isWorld: false, isActive: false }, { id: 2, name: "B", folder: "Місто", hasMap: false, isWorld: true, isActive: true }]);
   });
+  it("картинка під 3D-світом — не мапа: на ній не ставлять токени", () => {
+    expect(buildSceneListItems([{ id: 1, name: "A", folder: "", mapImageKey: "k", world: { id: 7 } }], null)[0]).toMatchObject({ hasMap: false, isWorld: true });
+  });
 });
 
 describe("папки сцен", () => {

@@ -248,10 +248,10 @@ function buildStones(isLight: boolean) {
   for (let stone = 0; stone < (isLight ? 1 : 3); stone += 1) {
     const size = stone ? dice.between(0.035, 0.1) : 0.21;
     const [turn, out] = [stone * 1.9 + dice.roll(), stone ? 0.2 + dice.roll() * 0.22 : 0];
-    writer.boulder([Math.sin(turn) * out, -size * 0.2, Math.cos(turn) * out], [size * 1.4, size * 0.7, size], dice, 1);
+    writer.boulder([Math.sin(turn) * out, -size * 0.2, Math.cos(turn) * out], [size * 1.4, size * 0.7, size], dice, stone ? 0 : 1);
   }
   const geometry = writer.build();
-  geometry.userData.farVertices = geometry.getAttribute("position").count / (isLight ? 1 : 3);
+  if (!isLight) geometry.userData.farVertices = geometry.getAttribute("position").count / 2;
   return geometry;
 }
 
@@ -264,7 +264,7 @@ const RUBBLE: readonly Lump[] = [[-0.3, 0.02, -0.19, 0.76, 0.76, 0.58, 0.25], [0
 function buildRocks(lumps: readonly Lump[], seed: number, isLight: boolean) {
   const writer = new MeshWriter(isLight).use({ layer: "rock" });
   const dice = createDice(seed);
-  for (const [x, z, low, wide, high, deep, lean] of isLight ? lumps.slice(0, 3) : lumps) writer.at(x, low, z, () => writer.boulder([0, 0, 0], [wide, high, deep], dice, wide > 0.8 && !isLight ? 2 : 1, true), dice.roll() * 6.283, 0, lean);
+  for (const [x, z, low, wide, high, deep, lean] of isLight ? lumps.slice(0, 3) : lumps) writer.at(x, low, z, () => writer.boulder([0, 0, 0], [wide, high, deep], dice, wide > 0.8 && !isLight ? 2 : wide < 0.4 ? 0 : 1, true), dice.roll() * 6.283, 0, lean);
   const stone = writer.build();
   /// Земля підсвічує каменю боки знизу, тож навислі грані не чорні.
   const normals = stone?.getAttribute("normal");

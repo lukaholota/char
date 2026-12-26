@@ -27,6 +27,8 @@ const CAPES = [{ at: 0, deep: 0.3, wide: 0.42 }, { at: 1.55, deep: 0.24, wide: 0
 const RIM_POINTS = 72;
 const LEVEL_SPOTS = 9;
 const DEPTH_SPOTS = 24;
+/// Обвести той самий ставок удруге точно до міліметра рукою не вийде.
+const SAME_SHORE_MM = 1000;
 const HEARTS = [-0.25, -0.125, 0, 0.125, 0.25];
 /// Найкрутіше місце високого берега — 0,6.
 const SHORE_RUN = 1.5 / 0.6;
@@ -83,11 +85,29 @@ export function findPondDepth({ plan: { deep }, heart, measure }: PondShape, x: 
   return Math.min(deep, inside < beach ? shelf * Math.min(1, inside / near) : shelf + (inside - beach) * slope);
 }
 
+type PondArea = Pick<PondPlan, "center" | "size">;
+
 /// Майстер міг почати з каменя чи підніжжя стіни: берег лягає на рівень більшості землі, а не підсипається до першого кута.
-export function findShoreLevel(tiles: readonly TerrainNode[], { center: [x, z], size: [width, depth], y }: Pick<PondPlan, "center" | "size" | "y">): number {
+/// Копають ставок ще раз — вода лишається, де була: її берег уже зрізано, і рівень опускався б щоразу.
+export function findShoreLevel(tiles: readonly TerrainNode[], waters: readonly WaterNode[], { center: [x, z], size: [width, depth], y, above }: Pick<PondPlan, "center" | "size" | "y" | "above">): number {
+  const old = waters.find((water) => isSamePond(water, { center: [x, z], size: [width, depth] }));
+  if (old) return old.at[1] + above;
   const spread = Array.from({ length: LEVEL_SPOTS }, (_, index) => (index + 0.5) / LEVEL_SPOTS - 0.5);
   const heights = spread.flatMap((across) => spread.map((along) => findGroundHeight(tiles, x + across * width, z + along * depth))).filter((height) => height !== null).sort((a, b) => a - b);
   return Math.round(Math.min(y, heights[Math.floor(heights.length / 2)] ?? y));
+}
+
+const isWithin = ([x, z]: FlatPoint, center: FlatPoint, [width, depth]: FlatPoint) => Math.abs(x - center[0]) <= width / 2 && Math.abs(z - center[1]) <= depth / 2;
+
+function isSamePond({ at, size, style }: WaterNode, area: PondArea): boolean {
+  if (style === "river" || style === "fall") return false;
+  return isWithin([at[0], at[2]], area.center, area.size) || isWithin(area.center, [at[0], at[2]], [size[0], size[2]]);
+}
+
+/// Нова вода вкрила стару цілком: дві поверхні на одному рівні мерехтіли б.
+export function listCoveredPonds(waters: readonly WaterNode[], area: PondArea): string[] {
+  const roomy: FlatPoint = [area.size[0] + SAME_SHORE_MM, area.size[1] + SAME_SHORE_MM];
+  return waters.filter((water) => !water.isLocked && water.yaw % 180 === 0 && isSamePond(water, area) && [-1, 1].every((side) => isWithin([water.at[0] + (side * water.size[0]) / 2, water.at[2] + (side * water.size[2]) / 2], area.center, roomy))).map(({ id }) => id);
 }
 
 /// Вода прямокутна, а ставок ні: роги ховає берег, тож нижчу землю під ними підсипаємо, а вищу лишаємо.

@@ -1,21 +1,25 @@
 import { READ_SHADE, type PostPipeline } from "../post";
-import { BufferGeometry, DepthTexture, Mesh, MeshBasicMaterial, NearestFilter, RedFormat, UnsignedByteType, UnsignedIntType, type ColorSpace, type PixelFormat, type Texture, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer } from "three";
+import { CloudLayer } from "./cloud-layer";
+import { BufferGeometry, DepthTexture, Mesh, MeshBasicMaterial, NearestFilter, RedFormat, UnsignedByteType, UnsignedIntType, type ColorSpace, type PixelFormat, type Texture, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Scene, type WebGLRenderer } from "three";
 
 /// Знімок глибини посеред кадру: дим і слід знають, де поверхня, хоча малюються в той самий кадр.
 /// Береться лише поки живий хоч один показ, тож звичайний кадр нічого не платить.
 export class SceneDepth {
   readonly uniforms = { uSceneDepth: { value: null as DepthTexture | null }, uSceneColor: { value: null as Texture | null }, uSceneShade: { value: null as Texture | null }, uShadeShare: { value: 0 }, uSceneLens: { value: new Vector4(0.1, 100, 1, 1) } };
   readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true }));
+  readonly layer: CloudLayer;
   private target: WebGLRenderTarget | null = null;
 
   /// Колір кадру потрібен льоду й інею: крізь грань видно заломлену сцену, а паморозь сідає в темні шви каменю.
   constructor(readonly hasColor = false, private readonly takeShade?: PostPipeline["takeShade"]) {
+    this.layer = new CloudLayer({ uniforms: this.uniforms, defines: hasColor ? { SHOWN: 1 } : {}, pars: `${DEPTH_PARS}${COLOR_PARS}` });
+    this.mesh.add(this.layer.cover);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
-    this.mesh.onBeforeRender = (renderer, _scene, camera) => this.copy(renderer, camera as PerspectiveCamera);
+    this.mesh.onBeforeRender = (renderer, scene, camera) => this.copy(renderer, scene, camera as PerspectiveCamera);
   }
 
-  private copy(renderer: WebGLRenderer, camera: PerspectiveCamera) {
+  private copy(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
     const frame = renderer.getRenderTarget() as WebGLRenderTarget | null;
     if (!frame || !camera.isPerspectiveCamera) return;
     const target = this.findTarget(renderer, frame);
@@ -30,6 +34,7 @@ export class SceneDepth {
     const shade = target.depthTexture && this.takeShade?.(target.depthTexture, camera);
     this.uniforms.uSceneShade.value = shade ? shade.texture : null;
     this.uniforms.uShadeShare.value = shade ? shade.share : 0;
+    this.layer.paint(renderer, scene, camera, frame);
   }
 
   private findTarget(renderer: WebGLRenderer, { width, height, texture }: WebGLRenderTarget) {
@@ -47,10 +52,12 @@ export class SceneDepth {
     this.target?.depthTexture?.dispose();
     this.target?.dispose();
     this.target = null;
+    this.layer.clear();
   }
 
   dispose() {
     this.clear();
+    this.layer.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }
@@ -65,7 +72,8 @@ export const DEPTH_PARS = /* glsl */ `
 uniform highp sampler2D uSceneDepth; uniform vec4 uSceneLens;
 float readSceneFar(vec2 pixel){ float d=texture(uSceneDepth,pixel*uSceneLens.zw).r; return uSceneLens.x*uSceneLens.y/(uSceneLens.y-d*(uSceneLens.y-uSceneLens.x)); }
 /// Скільки вздовж цього променя до найближчої поверхні.
-float findSceneWay(vec3 ray){ vec3 ahead=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); return readSceneFar(gl_FragCoord.xy)/max(dot(ray,ahead),.05); }
+float findSceneWay(vec3 ray,vec2 pixel){ vec3 ahead=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]); return readSceneFar(pixel)/max(dot(ray,ahead),.05); }
+float findSceneWay(vec3 ray){ return findSceneWay(ray,gl_FragCoord.xy); }
 `;
 
 /// Колір кадру є лише у високому профілі (SHOWN): легкий місця для текстури не займає й малює власний вигляд.

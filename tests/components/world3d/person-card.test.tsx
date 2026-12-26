@@ -5,6 +5,7 @@ import { PersonCard } from "@/components/games/world3d/PersonCard";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
 import { toMm } from "@/rules/world3d/units";
 
+vi.mock("@/lib/actions/game-area-spells", () => ({ listSummonSpellsAction: vi.fn() }));
 vi.mock("@/lib/actions/game-sessions", () => ({ setRoomHeroCutoutAction: vi.fn(), changeHeroConditionsAction: vi.fn() }));
 vi.mock("@/components/no-ai/NoAiModeProvider", async (load) => ({ ...(await load<object>()), useModeRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 
@@ -54,6 +55,17 @@ it("за умирущого картка каже, скільки вже рят�
   showEagle(0, 10, { kind: "dying", successes: 1, failures: 2 });
   expect(screen.getByText("без тями, кидки смерті: успіхів 1 з 3, провалів 2 з 3")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Ривок|Підвестися/ })).toBeNull();
+});
+
+it.each([["portal", "Увійти в портал"], ["descent", "Спуститися"], ["exit", "Попросити перейти"]] as const)("у зоні %s герой має кнопку «%s»", (use, label) => {
+  const send = vi.fn();
+  const hud = createWorldHudStore();
+  hud.setState({ actors: [{ key: "hero:1", canMove: true, at: [0, 0, 0] }] as never, nodes: [{ id: "gate", kind: "zone", at: [0, 0, 0], yaw: 0, size: [2000, 2000, 2000], use }] });
+  const member = { heroId: 1, userId: 1, role: "PLAYER", persId: 5, persName: "Каель", lifeState: { kind: "up" }, heroState: null, conditions: { conditions: [] } };
+  const view = { members: [member], creatures: [], combat: null, myUserId: 1, myPersIds: [5], myRole: "PLAYER", isArchived: false };
+  render(<PersonCard view={view as never} actorKey="hero:1" session={{ hands: { send }, wake: vi.fn(), context: { host: document.body } } as never} hud={hud} />);
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  expect(send).toHaveBeenCalledWith({ kind: "pass", actor: { kind: "hero", memberId: 1 }, zoneId: "gate" });
 });
 
 const showWolf = (room: { myRole: "GM" | "PLAYER"; isArchived: boolean }) => {

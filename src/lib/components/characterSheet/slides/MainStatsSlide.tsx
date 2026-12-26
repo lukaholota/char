@@ -459,8 +459,8 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
   /// Хіти вже змінила кімната: той самий ідентифікатор сервер визнає повтором і просто віддає свіжий стан листа.
   const syncRoomHitPoints = (mode: "damage" | "heal", amount: number, operationId: string, isOthersHero?: boolean) => {
     startHpTransition(async () => {
-      const res = await applyHpChange({ persId, mode, amount, operationId, campaignId });
-      if (res.success) writeCombatState({ ...readCombatState(), ...res });
+      const res = await applyHpChange({ persId, mode, amount, operationId, campaignId }).catch(() => null);
+      if (res?.success) writeCombatState({ ...readCombatState(), ...res });
     });
     if (mode === "damage" && !isOthersHero) sheetStates?.promptConcentrationCheck(amount);
   };

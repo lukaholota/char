@@ -10,10 +10,10 @@ import { findMapRoomId, showMapForPicking } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
 import { isWorldOpen } from "./open-room-roll";
 
-/// spending живе лише до перезавантаження сторінки. Без нього комірку не повернути, тож вибір місця можна відкласти, доки триває той самий хід.
+/// Без spending слот уже не повернути, тож вибір місця можна відкласти, доки триває той самий хід.
 export type LeapCast = { roomId: number; spell: string; name: string; turnId: string | null; isPicking: boolean; spending?: AimSpending };
 
-/// Перезавантаження сторінки комірки не поверне, тож і вибір місця має його пережити.
+/// Перезавантаження закриває вибір і повертає слот. Коли вкладку вбила система чи сервер ще відповідав, лишається збережений вибір.
 export const useLeapCastStore = create<{ cast: LeapCast | null }>()(persist((): { cast: LeapCast | null } => ({ cast: null }), { name: "holota-leap-cast", storage: createJSONStorage(() => sessionStorage), partialize: ({ cast }) => ({ cast: cast && { ...cast, spending: undefined } }) }));
 
 /// «Туманний крок» та інші перенесення з листа одразу просять місце у 3D-світі. На пласкій мапі токен переставляють рукою.

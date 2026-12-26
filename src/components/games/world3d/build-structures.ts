@@ -1,10 +1,11 @@
-import { buildOpeningKey, isHatchOpen, isOpeningPassable, type BlockNode, type HatchNode, type LadderNode, type SlabNode, type StairsNode, type WallNode, type WallOpening, type WorldMaterial, type WorldRuntime } from "@/rules/world3d/nodes";
+import { buildOpeningKey, isCurtainDrawn, isHatchOpen, isOpeningPassable, type BlockNode, type HatchNode, type LadderNode, type SlabNode, type StairsNode, type WallNode, type WallOpening, type WorldMaterial, type WorldRuntime } from "@/rules/world3d/nodes";
 import { buildStairParts, splitRectByHoles, splitWallByOpenings } from "@/rules/world3d/solids";
 import { findStepTop, listWallSteps } from "@/rules/world3d/broken-top";
+import { isSpiral } from "@/rules/world3d/spiral";
 import { toRadians } from "@/rules/world3d/units";
 import type { DoorSwing, WallSwings } from "./door-swing";
 import { clearFrames, createRainStains, findMoss, findWear, frameOpening, layMasonry, listClearSpans, laySill, pickHewn, type Mason } from "./build-masonry";
-import { layLogPatch, layLogs } from "./build-logs";
+import { layLogs } from "./build-logs";
 import { breakWall, drawBrokenPost, drawBrokenBrace } from "./break-wall";
 import { dressRoom } from "./dress-room";
 import { dressWall, FOOT_TOP, isFooting, layFooting } from "./dress-wall";
@@ -12,8 +13,10 @@ import { drawRockArch, isRockArch } from "./draw-rock-arch";
 import { drawIvy } from "./draw-trees";
 import { JOIST, listJoists, listMainBeams, MAIN_BEAM } from "./floor-beams";
 import { drawWornStep } from "./draw-rock-steps";
+import { drawSpiralStairs } from "./draw-spiral-stairs";
 import { CLAY } from "./peel-plaster";
 import { createDice, hashText, mixTint, WHITE, type Dice, type Look, type MeshWriter, type Tint } from "./mesh-writer";
+import { countStairSteps, isHewn } from "./stair-steps";
 import { isMetal, WOODS, type SurfaceLayer } from "./surface-layers";
 import { isLogWall, listFramePosts, type WallSite } from "./wall-site";
 
@@ -53,8 +56,9 @@ function drawHoleFrame(writer: MeshWriter, x: number, z: number, w: number, d: n
   }
 }
 
-export function drawWall(writer: MeshWriter, node: WallNode, runtime: WorldRuntime, findPart: (key: string) => number, site: WallSite, swings: WallSwings) {
+export function drawWall(writer: MeshWriter, built: WallNode, runtime: WorldRuntime, findPart: (key: string) => number, site: WallSite, swings: WallSwings) {
   const { ivySides, openSides } = site;
+  const node = fillShutSecrets(built, runtime);
   if (node.top === "rail") return drawBalustrade(writer, node);
   writer.hasLids = true;
   if (isRockArch(node)) return drawRockArch(writer, node);
@@ -72,19 +76,24 @@ export function drawWall(writer: MeshWriter, node: WallNode, runtime: WorldRunti
   const ivy = createDice(hashText(`${node.id}:ivy`));
   if (ivySides.length && ivy.roll() < 0.4) drawIvy(writer, ivy, length, Math.min(...listWallSteps(node).map(({ top }) => top)) * M, thickness, node.openings.map((opening) => [(opening.at - opening.width / 2) * M - 0.5, (opening.at + opening.width / 2) * M + 0.5]), ivySides);
   node.openings.forEach((opening) => {
-    /// Власний випадок: сусідні камені не міняються, коли цей проріз відчинено.
+    /// Власний випадок: сусідні камені не міняються, коли цей проріз відчинено. Потаємні двері — виняток: з ними вся стіна складається наново.
     const setter = { ...mason, dice: createDice(hashText(`${node.id}:${opening.id}`)) };
     if (!opening.isSecret) writer.part = findPart(buildOpeningKey(node.id, opening.id));
     const isOpen = isOpeningPassable(node, opening, runtime);
-    if (hasStoneFrame(node, opening, runtime)) frameOpening(setter, opening);
-    writer.at(opening.at * M, opening.sill * M, 0, () => drawOpening(setter, opening, isOpen, thickness, swings.get(opening.id) ?? OUTWARD));
+    if (!hasWoodenFrames(node)) frameOpening(setter, opening);
+    writer.at(opening.at * M, opening.sill * M, 0, () => {
+      const swing = swings.get(opening.id) ?? OUTWARD;
+      drawOpening(setter, opening, isOpen, thickness, swing);
+      if (opening.kind === "window" && opening.hasCurtain) drawCurtain(writer, opening, isCurtainDrawn(node, opening, runtime), swing.face, setter.dice);
+    });
   });
 }
 
-const hasStoneFrame = (node: WallNode, opening: WallOpening, runtime: WorldRuntime) => !hasWoodenFrames(node) && !(opening.isSecret && !isOpeningPassable(node, opening, runtime));
+/// Зачинені потаємні двері — суцільна стіна: будь-яка накладка чи виїмка в оздобі їх видала б.
+const fillShutSecrets = (node: WallNode, runtime: WorldRuntime): WallNode => ({ ...node, openings: node.openings.filter((opening) => !opening.isSecret || isOpeningPassable(node, opening, runtime)) });
 const hasWoodenFrames = (node: WallNode) => node.trim === "timber" || isLogWall(node);
 /// Чи кладе стіна камені з пакета: лише тоді пакет вантажать і перемальовують її, коли він приїде.
-export const hasHewnStone = (node: WallNode, runtime: WorldRuntime) => !isRockArch(node) && (node.trim === "stone" || node.top === "crenels" || node.openings.some((opening) => hasStoneFrame(node, opening, runtime)));
+export const hasHewnStone = (node: WallNode, runtime: WorldRuntime) => !isRockArch(node) && (node.trim === "stone" || node.top === "crenels" || (!hasWoodenFrames(node) && fillShutSecrets(node, runtime).openings.length > 0));
 
 const ROUGH: readonly SurfaceLayer[] = ["fieldstone", "rock", "salt"];
 /// Груба кладка ледь хвилюється: рівна площина мур не нагадує.
@@ -202,16 +211,10 @@ const FITTINGS: Look = { layer: "hewn", tint: [0.17, 0.17, 0.18] };
 function drawOpening(mason: Mason, opening: WallOpening, isOpen: boolean, thickness: number, swing: DoorSwing) {
   const { writer, node, dice } = mason;
   const [w, h] = [opening.width * M, opening.height * M];
-  if (opening.isSecret && !isOpen) {
-    if (isLogWall(node)) return writer.at(-opening.at * M, -opening.sill * M, 0, () => layLogPatch(writer, node, { x: opening.at, width: opening.width, bottom: opening.sill, top: opening.sill + opening.height }));
-    writer.use({ layer: node.material });
-    writer.box([0, h / 2, 0], [w, h, thickness], 0);
-    return;
-  }
   if (hasWoodenFrames(node)) drawTimberFraming(writer, opening, thickness, dice);
   if (opening.kind === "window") {
     if (!hasWoodenFrames(node)) writer.at(-opening.at * M, -opening.sill * M, 0, () => laySill(mason, opening, swing.face));
-    drawWindowPane(writer, w, h, isOpen, (hashText(buildOpeningKey(node.id, opening.id)) % 997) / 997);
+    drawWindowPane(writer, w, h, isOpen, swing.face, (hashText(buildOpeningKey(node.id, opening.id)) % 997) / 997);
     drawShutters(writer, w, h, thickness, swing.face, dice);
     return;
   }
@@ -233,7 +236,7 @@ function drawTimberFraming(writer: MeshWriter, { kind, width, height }: WallOpen
 /// Колір скла несе не фарбу, а місце на шибці й власну вдачу вікна: усе інше робить шейдер. Кодування кольору — корінь із чверті.
 const placeOnPane = (across: number, up: number, mood: number): Tint => [4 * across ** 2, 4 * up ** 2, 4 * mood ** 2];
 
-function drawWindowPane(writer: MeshWriter, w: number, h: number, isOpen: boolean, mood: number) {
+function drawWindowPane(writer: MeshWriter, w: number, h: number, isOpen: boolean, face: number, mood: number) {
   const drawSash = (width: number) => {
     writer.use({ layer: "darkwood" });
     for (const side of [-1, 1]) {
@@ -248,7 +251,27 @@ function drawWindowPane(writer: MeshWriter, w: number, h: number, isOpen: boolea
       writer.quad([-x * side, 0.04, z], [x * side, 0.04, z], [x * side, h - 0.04, z], [-x * side, h - 0.04, z], { tints: [placeOnPane(0, 0, mood), placeOnPane(1, 0, mood), placeOnPane(1, 1, mood), placeOnPane(0, 1, mood)] });
     }
   };
-  for (const side of [-1, 1]) writer.at(side * (w / 2), 0, 0, () => writer.at(-side * (w / 4), 0, 0, () => drawSash(w / 2)), isOpen ? side * 1.9 : 0);
+  for (const side of [-1, 1]) writer.at(side * (w / 2), 0, 0, () => writer.at(-side * (w / 4), 0, 0, () => drawSash(w / 2)), isOpen ? side * face * 1.9 : 0);
+}
+
+const CURTAINS: readonly Tint[] = [[0.62, 0.22, 0.18], [0.3, 0.42, 0.3], [0.32, 0.36, 0.52], [0.72, 0.6, 0.38]];
+const CURTAIN = { inside: 0.09, pleat: 0.07, fold: 0.02, bunched: 0.16 };
+
+/// Висить у прорізі з боку кімнати, а рама відчиняється назовні й тканини не торкається.
+function drawCurtain(writer: MeshWriter, { width, height }: WallOpening, isDrawn: boolean, face: number, dice: Dice) {
+  const [w, h, z] = [width * M, height * M, -face * CURTAIN.inside];
+  writer.use({ layer: "darkwood" });
+  writer.box([0, h - 0.05, z], [w, 0.03, 0.03], 0);
+  writer.use({ layer: "cloth", tint: mixTint(CURTAINS[Math.floor(dice.roll() * CURTAINS.length)], dice.between(0.85, 1.1)) });
+  const share = isDrawn ? 0.5 : CURTAIN.bunched;
+  const pleats = Math.max(3, Math.round((w * share) / (isDrawn ? CURTAIN.pleat : CURTAIN.pleat / 2)));
+  for (const side of [-1, 1])
+    for (let pleat = 0; pleat < pleats; pleat += 1) {
+      const findSpot = (index: number) => ({ x: side * w * (0.5 - (share * index) / pleats), z: z + (index % 2 ? 1 : -1) * CURTAIN.fold });
+      const [from, to] = [findSpot(pleat), findSpot(pleat + 1)];
+      const [low, high] = [0.02, h - 0.04];
+      writer.quad([from.x, low, from.z], [to.x, low, to.z], [to.x, high, to.z], [from.x, high, from.z]);
+    }
 }
 
 function drawShutters(writer: MeshWriter, w: number, h: number, thickness: number, face: number, dice: Dice) {
@@ -283,18 +306,19 @@ function drawDoorLeaf(frame: MeshWriter, key: string, w: number, h: number, thic
 }
 
 export function drawStairs(writer: MeshWriter, node: StairsNode) {
+  if (isSpiral(node)) return drawSpiralStairs(writer, node);
   const { flights, landing } = buildStairParts(node);
   const dice = createDice(hashText(node.id));
-  const isHewn = node.isSolid && node.material === "rock";
+  const isWorn = isHewn(node);
   for (const flight of flights) {
     const [width, rise, run] = [flight.width * M, flight.rise * M, flight.run * M];
-    const steps = Math.max(2, Math.round(rise / 0.19));
+    const steps = countStairSteps(flight.rise);
     writer.at(flight.from[0] * M, flight.from[1] * M, flight.from[2] * M, () => {
       for (let step = 0; step < steps; step += 1) {
         const [y, z] = [(rise * (step + 1)) / steps, (run * (step + 0.5)) / steps];
         const tint = varyTint(dice);
         writer.use({ layer: node.material, tint });
-        if (isHewn) drawWornStep(writer, { width, base: -flight.from[1] * M, below: (rise * step) / steps, top: y, front: (run * step) / steps, back: (run * (step + 1)) / steps + 0.01, isLast: step === steps - 1 }, tint, dice);
+        if (isWorn) drawWornStep(writer, { width, base: -flight.from[1] * M, below: (rise * step) / steps, top: y, front: (run * step) / steps, back: (run * (step + 1)) / steps + 0.01, isLast: step === steps - 1 }, tint, dice);
         else if (node.isSolid) writer.box([0, (y - flight.from[1] * M) / 2, z], [width, y + flight.from[1] * M, run / steps + 0.01], 0.015);
         else writer.box([0, y - 0.03, z], [width - 0.06, 0.06, run / steps + 0.04], 0.012);
       }
@@ -309,7 +333,7 @@ export function drawStairs(writer: MeshWriter, node: StairsNode) {
   const [x, y, z] = landing.center.map((value) => value * M);
   const side = landing.side * M;
   writer.use({ layer: node.material });
-  if (isHewn) return writer.at(x, 0, z - side / 2, () => drawWornStep(writer, { width: side, base: 0, below: 0, top: y, front: 0, back: side, isLast: true }, varyTint(dice), dice));
+  if (isWorn) return writer.at(x, 0, z - side / 2, () => drawWornStep(writer, { width: side, base: 0, below: 0, top: y, front: 0, back: side, isLast: true }, varyTint(dice), dice));
   if (node.isSolid) return writer.box([x, y / 2, z], [side, y, side], 0.02);
   writer.box([x, y - 0.04, z], [side, 0.08, side], 0.015);
   writer.use({ layer: "darkwood" });

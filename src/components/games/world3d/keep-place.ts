@@ -14,7 +14,7 @@ export function rememberPlace(session: WorldSession, hud: WorldHudStore): Place 
   return {
     snapshot: { ...session.sync.snapshot, document: session.sync.document },
     look: { yaw, pitch, distance, target: target.clone() },
-    cameraMode, levelMm, selectedKey, followedKey: findFollowedKey(session),
+    cameraMode, levelMm, selectedKey, followedKey: session.navigator.followKey,
   };
 }
 
@@ -25,11 +25,4 @@ export function restorePlace({ look, cameraMode, levelMm, selectedKey, followedK
   stage.rig.look(look, true);
   hands.select(crew.find(selectedKey) ? selectedKey : null);
   wake();
-}
-
-/// Камера, що їде за учасником, стоїть рівно над ним.
-function findFollowedKey({ crew, stage }: WorldSession): string | null {
-  const { target } = stage.rig.want;
-  const findGap = ({ spot }: { spot: { x: number; z: number } }) => Math.hypot(spot.x - target.x, spot.z - target.z);
-  return crew.hiddenKey ?? crew.list().sort((left, right) => findGap(left) - findGap(right))[0]?.key ?? null;
 }

@@ -75,8 +75,8 @@ function findLitter(x: number, z: number): TerrainPaint | null {
 
 /// Віз розвантажують праворуч від дверей; колії лишаються там, де бруківку збили колеса.
 const WORK_SPOT: [number, number] = [-2500, 4050];
-/// Ближче до мішків віз забирає розбіг для стрибка через річку.
-const CART_SPOT = { x: -5200, z: 7150, yaw: 180 };
+/// Де сценка ставить їх сама, віз і стос мішків забирають розбіг для стрибка через річку.
+const YARD_SPOTS: Readonly<Record<string, { x: number; z: number; yaw?: number }>> = { "yard-work-1": { x: -5200, z: 7150, yaw: 180 }, "yard-work-9": { x: -200, z: 6000 } };
 const CART_TRACK: readonly [number, number][] = [[-15_000, 4900], [-9000, 5900], [-3000, 5500]];
 /// Мішки зважують при дверях: борошно висипається на бруківку коло ваг.
 const FLOUR_SPOT: readonly [number, number] = [-2900, 4500];
@@ -200,8 +200,8 @@ function buildTower(): WorldNode[] {
   return [
     { id: "tower-floor", kind: "slab", at: meters(x, base + 0.05, z), yaw: 0, size: [5900, 500, 5900], material: "cobble", holes: [], name: "Низ вежі", group: TOWER_GROUP },
     floor("tower-mid", base + 4.2, [{ x: 1900, z: 1900, w: 1300, d: 1300 }]), floor("tower-top", base + 8.4, [{ x: -1900, z: -1900, w: 1300, d: 1300 }]),
-    side("tower-south", 0, 3, 0, [opening("door", "arch", 0, 1300, 2400), opening("slit", "window", 1700, 350, 1200, 5400)]), side("tower-north", 0, -3, 0, [opening("slit", "window", 0, 350, 1200, 5400)]),
-    side("tower-west", -3, 0, 90, [opening("slit", "window", 0, 350, 1200, 5400)]), side("tower-east", 3, 0, 90, []),
+    side("tower-south", 0, 3, 0, [opening("door", "arch", 0, 1300, 2400), opening("slit", "arch", 1700, 350, 1200, 5400)]), side("tower-north", 0, -3, 0, [opening("slit", "arch", 0, 350, 1200, 5400)]),
+    side("tower-west", -3, 0, 90, [opening("slit", "arch", 0, 350, 1200, 5400)]), side("tower-east", 3, 0, 90, []),
     { id: "tower-ladder-1", kind: "ladder", at: meters(x + 1.9, base + 0.05, z + 1.45), yaw: 180, size: [620, 4150, 160], material: "timber", group: TOWER_GROUP },
     { id: "tower-ladder-2", kind: "ladder", at: meters(x - 1.9, base + 4.2, z - 1.45), yaw: 0, size: [620, 4200, 160], material: "timber", group: TOWER_GROUP },
     prop("tower-brazier", "brazier", x + 1.2, base + 8.4, z + 1.2), prop("tower-bones", "bones", x - 1.4, base + 0.05, z + 1.1, 40), prop("tower-column", "column", x - 5, base - 0.15, z + 4.4, 20),
@@ -245,7 +245,10 @@ function buildYardWork(nodes: readonly WorldNode[]): WorldNode[] {
   let count = 0;
   const [x, z] = WORK_SPOT;
   return buildVignette({ vignette: VIGNETTES.millYard, seed: 1, at: [x, findMillGround(x, z), z], yaw: 0, nodes, marks: {} }, () => `yard-work-${++count}`)
-    .map((node) => node.kind === "prop" && node.model === "cart" ? { ...node, at: [CART_SPOT.x, Math.round(findMillGround(CART_SPOT.x, CART_SPOT.z)), CART_SPOT.z], yaw: CART_SPOT.yaw } : node);
+    .map((node) => {
+      const spot = YARD_SPOTS[node.id];
+      return spot ? { ...node, at: [spot.x, Math.round(findMillGround(spot.x, spot.z)), spot.z], yaw: spot.yaw ?? node.yaw } : node;
+    });
 }
 
 /// Контрольна сцена O58: ті самі вузли, що їх створює редактор, без окремого формату чи коду відтворення.

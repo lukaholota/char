@@ -31,8 +31,18 @@ const BRAKE_LIFT = 2;
 const CLEARANCE = 0.08;
 /// Таз сідає до опори одразу, а випростується плавно; за секунду.
 const RISE_RATE = 14;
+/// Тіло йде вгору чи вниз не швидше за це, метрів за секунду, хіба сам шлях крутіший: інакше кожна сходинка смикала б таз.
+const BODY_RATE = 1.4;
+/// На спуску, швидшому за LEAD_FROM метрів за секунду, таз сідає заздалегідь, на стільки секунд уперед і не глибше за стільки метрів. Пологим схилом герой біжить не присідаючи.
+const [LEAD, LEAD_DEPTH, LEAD_FROM] = [0.2, 0.2, 0.8];
 /// Стопа, що лишилася на нижчій сходинці на стільки позаду, вже відривається, а не тягне таз до себе; у довжинах ноги.
 const BEHIND = 0.25;
+/// А на схилі задня стопа ще стоїть, тож таз до неї присідає, але не глибше за це; у довжинах ноги.
+const CROUCH = 0.2;
+/// Від такого нахилу під тілом, у радіанах, присідає повністю; міряється на стільки метрів назад.
+const [SLOPE_FROM, SLOPE_REACH] = [0.1, 0.15];
+/// І сідає там не швидше за це, метрів за секунду: інакше на бігу таз смикався б.
+const CROUCH_RATE = 2.1;
 /// Нижче коліно повзучого тоне в підлозі; у довжинах ноги.
 const KNEE_HEIGHT = 0.055;
 const FLOOR_RATE = { swinging: 24, falling: 40, planted: 34 };
@@ -50,6 +60,8 @@ const GRIP = 0.015;
 /// Опорна стопа лишається там, де стала. Коли тіло відійшло від неї, герой переступає, а не ковзає.
 export class FootPlanter {
   private sunk = 0;
+  /// Висота землі під тілом у минулому кадрі.
+  private floor = NaN;
   /// Висота таза над шляхом минулого кадру, поки він наздоганяє потрібну.
   private pelvis = NaN;
   private readonly spot = new Vector3();
@@ -59,12 +71,13 @@ export class FootPlanter {
 
   forget() {
     this.sunk = 0;
+    this.floor = NaN;
     this.pelvis = NaN;
     for (const foot of this.feet) Object.assign(foot, { aim: null, lock: null, gapYaw: 0, step: 0, stepSeconds: 0, floor: NaN, tilt: 0, pull: 0, lift: Infinity, grips: false, gap: foot.gap.set(0, 0, 0) });
   }
 
-  /// hold — наскільки героя тримає земля: у польоті, воді й на стіні ноги вільні; isLow — тіло лежить, і стопи торкаються землі не підошвою; crawls — наскільки воно ще й повзе, відштовхуючись ними.
-  plant(stand: Stand, touch: ArrayLike<number>, moving: number, hold: number, seconds: number, isLow = false, crawls = 0) {
+  /// hold — наскільки героя тримає земля: у польоті, воді й на стіні ноги вільні; isLow — тіло лежить, і стопи торкаються землі не підошвою; crawls — наскільки воно ще й повзе, відштовхуючись ними; stride — частка записаного розмаху стопи вперед і назад; laid — наскільки поза вже нахилена за землею.
+  plant(stand: Stand, touch: ArrayLike<number>, moving: number, hold: number, seconds: number, isLow = false, crawls = 0, stride = 1, laid = 0) {
     if (this.spot.distanceTo(stand.spot) > FASTEST * seconds) this.forget();
     this.spot.copy(stand.spot);
     if (!hold && Number.isNaN(this.pelvis)) return this.forget();
@@ -73,15 +86,18 @@ export class FootPlanter {
     const toLocal = toWorld.clone().invert();
     const goals = this.feet.map((foot, at) => {
       const isPlanted = foot.grips || (touch[at] > 0.5 && hold > 0.4);
-      const ball = this.rig.findSpot(`ball_${foot.side}`).clone().applyQuaternion(toWorld).add(stand.spot);
-      const ankle = this.rig.findSpot(`foot_${foot.side}`).clone().applyQuaternion(toWorld).add(stand.spot);
+      const hip = this.rig.findSpot(`thigh_${foot.side}`).z;
+      const slide = new Vector3(0, 0, (this.rig.findSpot(`ball_${foot.side}`).z - hip) * (stride - 1));
+      const place = (bone: string) => this.rig.findSpot(`${bone}_${foot.side}`).clone().add(slide).applyQuaternion(toWorld).add(stand.spot);
+      const [ball, ankle] = [place("ball"), place("foot")];
       this.follow(foot, ball, stand.yaw, isPlanted, moving > 0.25 || foot.grips, seconds);
       foot.aim = ball.clone().add(foot.gap);
       const reach = ankle.clone().sub(ball);
       const sole = stand.spot.y + this.rig.findRest(`ball_${foot.side}`).y;
       const lift = toeLift * (1 - touch[at]);
+      if (laid) ball.y -= (this.findGround(ball.x, stand.spot.y, ball.z) - stand.spot.y) * laid;
       ball.y = isLow ? Math.max(sole + lift * crawls, ball.y) : Math.max(sole + lift, ball.y + (sole - ball.y) * touch[at]);
-      this.feel(foot, ball.add(foot.gap), stand, reach, isPlanted, seconds);
+      this.feel(foot, ball.add(foot.gap), stand, reach, isPlanted, seconds, laid ? [] : stride < 1 ? [0.9, 1.8] : [0.9], laid);
       const lifted = ball.y - sole;
       ball.y = sole + Math.max(Math.min(lifted, CLEARANCE * this.rig.leg), lifted - Math.max(0, foot.floor - stand.spot.y));
       const goal = ball.add(turnFoot(foot, stand.yaw, reach));
@@ -89,11 +105,14 @@ export class FootPlanter {
       goal.y += findArc(foot);
       return ankle.lerp(goal, hold).sub(stand.spot).applyQuaternion(toLocal);
     });
-    this.lowerPelvis(goals, stand.spot.y, hold, seconds);
+    this.lowerPelvis(goals, stand.spot.y, this.findCrouch(stand), hold, seconds);
     this.feet.forEach((foot, at) => {
       const { side } = foot;
       this.rig.reach(`thigh_${side}`, `calf_${side}`, `foot_${side}`, goals[at], crawls ? undefined : KNEE);
-      if (crawls) this.liftKnee(side, UP, KNEE_HEIGHT * this.rig.leg - this.rig.findSpot(`calf_${side}`).y, crawls);
+      if (crawls) {
+        const knee = this.rig.findSpot(`calf_${side}`), { x, z } = knee.clone().applyQuaternion(toWorld).add(stand.spot);
+        this.liftKnee(side, UP, KNEE_HEIGHT * this.rig.leg - knee.y + this.findGround(x, stand.spot.y, z) - stand.spot.y, crawls);
+      }
       if (foot.gapYaw || foot.tilt) this.rig.turnBranch(`foot_${side}`, findFootTurn(foot, 0, hold));
     });
   }
@@ -197,14 +216,20 @@ export class FootPlanter {
     foot.gap.set(0, 0, 0);
   }
 
-  /// Стопа, що летить, заздалегідь підіймається над сходинкою попереду; опорна лягає по схилу.
-  private feel(foot: Foot, ball: Vector3, { spot }: Stand, reach: Vector3, isPlanted: boolean, seconds: number) {
+  /// На скільки метрів таз може присісти до задньої стопи: на сходинках і рівному — нуль.
+  private findCrouch({ spot: { x, y, z }, yaw }: Stand) {
+    const slope = Math.atan2(this.findGround(x, y, z) - this.findGround(x - Math.sin(yaw) * SLOPE_REACH, y, z - Math.cos(yaw) * SLOPE_REACH), SLOPE_REACH);
+    return slope > 0 && slope < SLOPE_LIMIT ? CROUCH * this.rig.leg * Math.min(1, slope / SLOPE_FROM) : 0;
+  }
+
+  /// Стопа, що летить, заздалегідь підіймається над сходинкою попереду, на looks своїх довжин; опорна лягає по схилу.
+  private feel(foot: Foot, ball: Vector3, { spot }: Stand, reach: Vector3, isPlanted: boolean, seconds: number, looks: readonly number[], laid: number) {
     const under = this.findGround(ball.x, spot.y, ball.z);
-    const ahead = isPlanted ? under : Math.max(under, this.findGround(ball.x - reach.x * 0.9, spot.y, ball.z - reach.z * 0.9));
+    const ahead = isPlanted ? under : Math.max(under, ...looks.map((far) => this.findGround(ball.x - reach.x * far, spot.y, ball.z - reach.z * far)));
     const rate = isPlanted ? FLOOR_RATE.planted : ahead < foot.floor ? FLOOR_RATE.falling : FLOOR_RATE.swinging;
     foot.floor = Number.isNaN(foot.floor) ? under : foot.floor + (ahead - foot.floor) * (1 - Math.exp(-rate * seconds));
     const slope = isPlanted ? Math.atan2(under - this.findGround(ball.x + reach.x, spot.y, ball.z + reach.z), Math.hypot(reach.x, reach.z)) : 0;
-    foot.tilt += ((Math.abs(slope) < SLOPE_LIMIT ? slope : 0) - foot.tilt) * (1 - Math.exp(-14 * seconds));
+    foot.tilt += ((Math.abs(slope) < SLOPE_LIMIT ? slope * (1 - laid) : 0) - foot.tilt) * (1 - Math.exp(-14 * seconds));
   }
 
   /// Коліно обходить лінію від стегна до кісточки назовні, доки не вийде з поверхні на missing уздовж up; стопа лишається, як стояла.
@@ -226,15 +251,21 @@ export class FootPlanter {
   }
 
   /// Таз опускається рівно настільки, щоб нижча нога дістала до опори.
-  private lowerPelvis(goals: readonly Vector3[], floor: number, hold: number, seconds: number) {
+  private lowerPelvis(goals: readonly Vector3[], floor: number, crouch: number, hold: number, seconds: number) {
     const drop = Math.max(...this.feet.map((foot, at) => {
       const hip = this.rig.findSpot(`thigh_${foot.side}`);
       const flat = Math.hypot(goals[at].x - hip.x, goals[at].z - hip.z);
       const reach = this.rig.leg * 0.992;
       const left = Math.max(0, floor - foot.floor) * ease((hip.z - goals[at].z) / (BEHIND * this.rig.leg));
-      return hip.y - goals[at].y - left - Math.sqrt(Math.max(0, reach * reach - flat * flat));
+      return hip.y - goals[at].y - Math.max(0, left - crouch) - Math.sqrt(Math.max(0, reach * reach - flat * flat));
     }));
-    this.sunk = Math.max(0, drop * hold, this.sunk * Math.exp(-RISE_RATE * seconds));
+    const climbed = Number.isNaN(this.floor) ? 0 : floor - this.floor;
+    const most = Math.max(BODY_RATE * seconds, Math.abs(climbed));
+    const ahead = Math.min((-climbed / Math.max(seconds, 0.001) - LEAD_FROM) * LEAD, LEAD_DEPTH);
+    const wanted = Math.max(0, drop * hold, ahead * hold, this.sunk * Math.exp(-RISE_RATE * seconds));
+    const fastest = crouch ? Math.min(climbed + most, CROUCH_RATE * seconds) : climbed + most;
+    this.sunk = Math.max(0, Math.min(this.sunk + fastest, Math.max(this.sunk + climbed - most, wanted)));
+    this.floor = floor;
     if (!this.sunk) return;
     const pelvis = this.rig.findBone("pelvis");
     this.rig.spots[pelvis].y -= Math.min(this.sunk, this.rig.leg * 0.5);

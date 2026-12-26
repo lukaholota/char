@@ -1,4 +1,5 @@
 import { findActorBody } from "./actor-body";
+import { inspectLinks } from "./links";
 import { EMPTY_RUNTIME, WORLD_LIMITS, type WorldDocument, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
 import { buildStairParts } from "./solids";
 import { buildWorldSpace, type WorldSpace } from "./space";
@@ -12,6 +13,7 @@ export function inspectWorld(document: WorldDocument, actors: readonly PlacedAct
   return [
     ...inspectSize(document.nodes),
     ...inspectEntrance(document.nodes, space),
+    ...inspectLinks(document.nodes),
     ...document.nodes.flatMap((node) => inspectConnector(node, space)),
     ...actors.filter((actor) => !findFooting(space, actor.at)).map((actor): WorldProblem => ({ level: "error", text: `Під ногами «${actor.name}» немає опори` })),
   ];

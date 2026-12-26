@@ -2,6 +2,7 @@ import type { BlockNode, RoofNode, SlabNode, StairsNode, WallNode, WorldDocument
 import { rotateFlat, roundVec, type Vec3Mm } from "../units";
 import { applyEdits, joinEdits, type MakeId, type NodeEdits } from "./document";
 import { findBounds, findNodeBox, isPointInBox } from "./node-box";
+import { isDoorway } from "./openings";
 import { findOutlineFrame, splitOutline, type FlatPoint, type OutlineFrame } from "./outline";
 import { isEnclosing } from "./roof-plan";
 import { addLadder, openSlabForStairs } from "./stairs";
@@ -125,7 +126,7 @@ export function addStorey(document: WorldDocument, group: string, floor: WorldMa
   const y = topOf(walls[0]);
   const height = walls[0].size[1];
   const { settings, levelId } = ensureLevel(document.settings, y, height, makeId);
-  const upper = walls.map((wall): WallNode => ({ ...wall, id: makeId("wall"), at: [wall.at[0], y, wall.at[2]], level: levelId, openings: wall.openings.filter(({ kind }) => kind === "window").map((opening) => ({ ...opening, id: makeId("opening") })) }));
+  const upper = walls.map((wall): WallNode => ({ ...wall, id: makeId("wall"), at: [wall.at[0], y, wall.at[2]], level: levelId, openings: wall.openings.filter((opening) => opening.kind !== "door" && !isDoorway(opening)).map((opening) => ({ ...opening, id: makeId("opening") })) }));
   const members = listGroup(document.nodes, group);
   const floors = openForStairs(copyFloors(members, walls[0].at[1], y, levelId, floor, makeId), members, makeId);
   return { settings, put: [...upper, ...floors, ...raiseTop(document.nodes, group, y, height)] };

@@ -68,6 +68,24 @@ describe("перетворення вузлів", () => {
     expect(nameNextGroup("Хата 2", new Set(["Хата 2", "Хата 3"]))).toBe("Хата 4");
   });
 
+  it("копія порталу веде до копії, важіль перемикає скопійоване, а решта звʼязків спільна", () => {
+    const zone = (id: string, target: string): WorldNode => ({ id, kind: "zone", at: [0, 0, 0], yaw: 0, size: [1000, 1000, 1000], use: "portal", target: { zone: target } });
+    const lever: WorldNode = { id: "lever", kind: "prop", at: [0, 0, 0], yaw: 0, model: "barrel", scale: 1, pulls: ["wall:d", "hatch"] };
+    const exit: WorldNode = { id: "exit", kind: "zone", at: [0, 0, 0], yaw: 0, size: [1000, 1000, 1000], use: "exit", target: { scene: 5 } };
+    const copies = duplicateNodes([zone("a", "b"), zone("b", "far"), lever, buildTestWall("wall", { openings: [door] }), exit], [10, 0, 0], createIds());
+    expect(copies[0]).toMatchObject({ target: { zone: copies[1].id } });
+    expect(copies[1]).toMatchObject({ target: { zone: "far" } });
+    expect(copies[2]).toMatchObject({ pulls: [`${copies[3].id}:d`, "hatch"] });
+    expect(copies[4]).toMatchObject({ target: { scene: 5 } });
+  });
+
+  it("гвинт лишається круглим, за який бік не тягни", () => {
+    const spiral: WorldNode = { id: "s", kind: "stairs", at: [0, 0, 0], yaw: 0, size: [2400, 3000, 2400], turn: "spiralLeft", material: "timber" };
+    expect(resizeNode(spiral, 0, 3000)).toMatchObject({ size: [3000, 3000, 3000] });
+    expect(resizeNode(spiral, 2, 2000)).toMatchObject({ size: [2000, 3000, 2000] });
+    expect(resizeNode(spiral, 1, 4000)).toMatchObject({ size: [2400, 4000, 2400] });
+  });
+
   it("вирівнює й розкладає рівно", () => {
     const row = [buildCrate("a", [0, 0, 0]), buildCrate("b", [1000, 0, 700]), buildCrate("c", [9000, 0, 100])];
     expect(new Set(alignNodes(row, 2, "min").map(({ at }) => at[2])).size).toBe(1);

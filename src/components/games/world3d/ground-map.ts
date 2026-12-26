@@ -3,7 +3,7 @@ import type { Biome, PropNode, WaterNode, WorldNode } from "@/rules/world3d/node
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findNoise } from "@/rules/world3d/templates/terrain";
-import { rotateFlat } from "@/rules/world3d/units";
+import { rotateFlat, toRadians } from "@/rules/world3d/units";
 import { findBiomeTone } from "./biome-looks";
 import type { Ground } from "./build-terrain";
 import { findLayerIndex, SURFACE_LAYERS } from "./surface-layers";
@@ -57,7 +57,8 @@ export function* layGroundMap(ground: Ground, nodes: readonly WorldNode[]): Step
   for (const fall of falls) { yield; soakFall(field, pixels, heights, fall); }
   for (const node of waters) if (node.style !== "fall" && node.style !== "lava") yield* soakShore(field, pixels, heights, node, falls);
   /// Мокра земля під стіною — лише малюнок: осока й схили за краєм питають про справжню воду.
-  const soaked = pixels.subarray(0, columns * rows * 4).filter((_, at) => at % 4 === 1);
+  const soaked = new Uint8Array(columns * rows);
+  for (let at = 0; at < soaked.length; at += 1) soaked[at] = pixels[at * 4 + 1];
   const trodden = new Uint8Array(columns * rows);
   const sheltered = yield* shelterEdges(field, pixels, trodden, heights, nodes);
   yield* paintBiomes(field, pixels, heights, ground);
@@ -117,7 +118,10 @@ function* paintLayers(field: Field, pixels: Uint8Array, heights: Float32Array, g
   const layers = yield* smoothLayers(field, raw);
   const spread = function* (isKind: (layer: number) => boolean, metres?: number): Steps<Float32Array> {
     yield;
-    return blurField(field, Float32Array.from(raw, (own) => (isKind(own) ? 1 : 0)), metres);
+    const chosen = SURFACE_LAYERS.map((_, layer) => (isKind(layer) ? 1 : 0));
+    const own = new Float32Array(raw.length);
+    for (let at = 0; at < raw.length; at += 1) own[at] = chosen[raw[at]];
+    return blurField(field, own, metres);
   };
   const shares: Float32Array[] = [];
   for (const layer of GREENS) shares.push(yield* spread((own) => own === layer));
@@ -132,8 +136,10 @@ function* paintLayers(field: Field, pixels: Uint8Array, heights: Float32Array, g
     pixels[at * 4] = layers[at];
     pixels[at * 4 + 3] = Math.round(hollows[at] * 255);
     /// Співвідношення каналів — які це рослини, а їхня сума — скільки зелені проти голої скелі.
-    const [all, rooted] = [shares.reduce((sum, share) => sum + share[at], 0), isNear(crags[at]) ? verdure[at] / (verdure[at] + crags[at]) : isNear(cragsAround[at]) && !isNear(verdureAround[at]) ? 0 : 1];
-    shares.forEach((share, channel) => { pixels[(columns * rows + at) * 4 + channel] = Math.round((all ? share[at] / all : channel === 3 ? 1 : 0) * rooted * 255); });
+    const rooted = isNear(crags[at]) ? verdure[at] / (verdure[at] + crags[at]) : isNear(cragsAround[at]) && !isNear(verdureAround[at]) ? 0 : 1;
+    let all = 0;
+    for (let channel = 0; channel < 4; channel += 1) all += shares[channel][at];
+    for (let channel = 0; channel < 4; channel += 1) pixels[(columns * rows + at) * 4 + channel] = Math.round((all ? shares[channel][at] / all : channel === 3 ? 1 : 0) * rooted * 255);
   }
   return layers;
 }
@@ -165,7 +171,9 @@ function* smoothLayers({ columns, rows }: Field, raw: Uint8Array): Steps<Uint8Ar
   const smoothed = raw.slice();
   for (let at = 0; at < raw.length; at += 1) {
     if (at % PAUSE_CELLS === 0) yield;
-    const [own, column, row] = [raw[at], at % columns, Math.floor(at / columns)];
+    const own = raw[at];
+    const column = at % columns;
+    const row = Math.floor(at / columns);
     if (read(column - 2, row - 2) === own && read(column + 2, row - 2) === own && read(column - 2, row + 2) === own && read(column + 2, row + 2) === own) continue;
     votes.fill(0);
     for (let dz = -2; dz <= 2; dz += 1) for (let dx = -2; dx <= 2; dx += 1) votes[read(column + dx, row + dz)] += NEAR[dx + 2] * NEAR[dz + 2];
@@ -213,7 +221,9 @@ function* carveRuts(field: Field, raw: Uint8Array, hollows: Float32Array): Steps
   const { columns, rows, step } = field;
   const weigh = function* (read: (at: number) => number): Steps<Float32Array> {
     yield;
-    return blurField(field, Float32Array.from(raw, (layer, at) => (layer === SOIL ? read(at) : 0)), AROUND);
+    const own = new Float32Array(raw.length);
+    for (let at = 0; at < raw.length; at += 1) if (raw[at] === SOIL) own[at] = read(at);
+    return blurField(field, own, AROUND);
   };
   const [column, row] = [(at: number) => at % columns, (at: number) => Math.floor(at / columns)];
   const [soil, across, down] = [yield* weigh(() => 1), yield* weigh(column), yield* weigh(row)];
@@ -254,12 +264,13 @@ function findRimTone({ columns, rows }: Field, pixels: Uint8Array): [number, num
 function blur(values: Float32Array, length: number, lines: number, reach: number, stride: number, lineStride: number): Float32Array {
   const blurred = new Float32Array(values.length);
   for (let line = 0; line < lines; line += 1) {
-    const read = (index: number) => values[line * lineStride + clampTo(index, length - 1) * stride];
+    const first = line * lineStride;
+    const last = first + (length - 1) * stride;
     let sum = 0;
-    for (let index = -reach; index <= reach; index += 1) sum += read(index);
+    for (let index = -reach; index <= reach; index += 1) sum += values[first + clampTo(index, length - 1) * stride];
     for (let index = 0; index < length; index += 1) {
-      blurred[line * lineStride + index * stride] = sum / (reach * 2 + 1);
-      sum += read(index + reach + 1) - read(index - reach);
+      blurred[first + index * stride] = sum / (reach * 2 + 1);
+      sum += values[Math.min(last, first + (index + reach + 1) * stride)] - values[Math.max(first, first + (index - reach) * stride)];
     }
   }
   return blurred;
@@ -270,12 +281,18 @@ function visitAround(field: Field, print: Footprint, visit: (at: number, away: n
   const far = Math.hypot(print.halfX, print.halfZ) + print.reach;
   const range = (center: number, min: number, count: number) => [clampTo(Math.floor((center - far - min) / field.step), count - 1), clampTo(Math.ceil((center + far - min) / field.step), count - 1)];
   const [[fromX, toX], [fromZ, toZ]] = [range(print.x, field.minX, field.columns), range(print.z, field.minZ, field.rows)];
-  for (let row = fromZ; row <= toZ; row += 1)
+  const [cos, sin] = [Math.cos(toRadians(-print.yaw)), Math.sin(toRadians(-print.yaw))];
+  for (let row = fromZ; row <= toZ; row += 1) {
+    const z = field.minZ + (row + 0.5) * field.step - print.z;
     for (let column = fromX; column <= toX; column += 1) {
-      const local = rotateFlat(field.minX + (column + 0.5) * field.step - print.x, field.minZ + (row + 0.5) * field.step - print.z, -print.yaw);
-      const away = Math.hypot(Math.max(0, Math.abs(local.x) - print.halfX), Math.max(0, Math.abs(local.z) - print.halfZ));
+      const x = field.minX + (column + 0.5) * field.step - print.x;
+      const overX = Math.max(0, Math.abs(x * cos + z * sin) - print.halfX);
+      const overZ = Math.max(0, Math.abs(z * cos - x * sin) - print.halfZ);
+      if (overX > print.reach || overZ > print.reach) continue;
+      const away = Math.hypot(overX, overZ);
       if (away <= print.reach) visit(row * field.columns + column, away);
     }
+  }
 }
 
 const SHORE_REACH = 2.5;

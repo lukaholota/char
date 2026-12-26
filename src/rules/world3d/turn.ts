@@ -1,7 +1,9 @@
 import { findExhaustionPart } from "@/rules/exhaustion";
 import type { Ruleset } from "@/rules/spell-buffs";
 import type { WorldMoveMode } from "./path";
-import { toMm } from "./units";
+import type { WorldNode } from "./nodes";
+import { buildSpiral, findSpiralStep, isSpiral } from "./spiral";
+import { findDistanceMm, rotateFlat, toMm, type Vec3Mm } from "./units";
 
 export type ActorSpeeds = { walk: number; fly: number; climb: number; swim: number };
 const HELPLESS_CONDITIONS = ["paralyzed", "petrified", "stunned", "unconscious"];
@@ -52,6 +54,34 @@ export function findMoveDurationMs(lengthMm: number, mode: WorldMoveMode, condit
   const pace = mode === "walk" && conditions.includes("prone") ? CRAWL_MM_PER_SECOND : PACE_MM_PER_SECOND[mode];
   return Math.round(Math.min(DURATION_RANGE_MS[1], Math.max(DURATION_RANGE_MS[0], (lengthMm / pace) * 1000)));
 }
+
+/// Гвинтом ідуть утричі повільніше: інакше за один крок тіло повертало б на три сходинки.
+const SPIRAL_DRAG = 3;
+/// Далі по висоті — вже інший виток.
+const SPIRAL_REACH_MM = 300;
+type Trail = { points: readonly Vec3Mm[]; mode: WorldMoveMode };
+
+/// У скільки разів довше за рівний іде кожен відрізок шляху. Відстань і витрату руху це не міняє.
+export function findLegDrags({ points, mode }: Trail, nodes: readonly WorldNode[]): number[] {
+  const spirals = mode === "walk" ? nodes.flatMap((node) => (node.kind === "stairs" && isSpiral(node) ? [{ node, spiral: buildSpiral(node) }] : [])) : [];
+  const isWinding = (from: Vec3Mm, to: Vec3Mm) => spirals.some(({ node, spiral }) => {
+    const spot = rotateFlat((from[0] + to[0]) / 2 - node.at[0], (from[2] + to[2]) / 2 - node.at[2], -node.yaw);
+    const y = (from[1] + to[1]) / 2 - node.at[1];
+    const step = findSpiralStep(spiral, [spot.x, y, spot.z]);
+    return step !== null && step.index < spiral.steps.length && Math.abs(step.top - y) < SPIRAL_REACH_MM;
+  });
+  return points.slice(1).map((to, index) => (isWinding(points[index], to) ? SPIRAL_DRAG : 1));
+}
+
+/// На скільки шлях для годинника довший, ніж для лінійки.
+export const findDragMm = (trail: Trail, nodes: readonly WorldNode[]) =>
+  findLegDrags(trail, nodes).reduce((sum, drag, index) => sum + (drag - 1) * findDistanceMm(trail.points[index], trail.points[index + 1]), 0);
+
+/// Загін рушає по одному, від найближчого до мети: інакше у дверях фігурки пройшли б одна крізь одну.
+const GROUP_GAP_MS = 350;
+/// Гвинтом розрив росте разом із часом ходи, тож відстань між фігурками та сама.
+export const findGroupGapMs = (paths: readonly Pick<Trail, "points">[], nodes: readonly WorldNode[]) =>
+  GROUP_GAP_MS * Math.max(1, ...paths.flatMap(({ points }) => findLegDrags({ points, mode: "walk" }, nodes)));
 
 /// 0° дивиться вздовж +Z, додатний кут веде до +X.
 export function findFacing(from: readonly [number, number, number], to: readonly [number, number, number], previous: number): number {

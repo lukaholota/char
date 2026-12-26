@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { DoorClosed, DoorOpen, Eye, EyeOff, Flame, FlameKindling, Lock, MapPinPlus, Package, RotateCw, Undo2, UserPlus, Users, WifiOff, X } from "lucide-react";
+import { Blinds, Cog, DoorClosed, DoorOpen, Eye, EyeOff, Flame, FlameKindling, Lock, MapPinPlus, Package, RotateCw, Undo2, UserPlus, Users, WifiOff, X } from "lucide-react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { findTargetName, useMapTargetingStore, type MapTargeting } from "@/lib/components/game/map-targeting";
 import { cn } from "@/lib/utils";
 import { isLootThing } from "@/rules/world3d/loot";
+import { TRAP_STOP } from "@/rules/world3d/protocol";
 import type { WorldThing } from "@/rules/world3d/things";
 import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -20,6 +21,7 @@ import { LootCard } from "./loot/LootCard";
 import { LootRequests } from "./loot/LootRequests";
 import { LowStrip, LowTargeting } from "./LowStrip";
 import { useLowScreen } from "../use-low-screen";
+import { MechanismCards } from "./MechanismCards";
 import { PersonCard } from "./PersonCard";
 import { shortenRisks } from "./shorten-risks";
 import { WorldStatblock } from "./WorldStatblock";
@@ -75,6 +77,7 @@ export function WorldCards({ view, session, hud, isUnderStrip, className }: Prop
     : thing ? <ThingRow thing={thing.thing} reach={thing.reach} isMaster={view.myRole === "GM"} isBusy={isBusy} session={session} />
     : selectedKey ? <Card><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
     : null;
+  const notice = findNotice(problem, actors.some(({ isHeld }) => isHeld), view.myRole === "GM");
   /// Поки звʼязку немає, повтор не вдасться: на 320×568 рядок із ним не лишав місця картці героя. Повернеться зі звʼязком.
   const canRetry = problem === TABLE_BUSY || problem === ZONE_UNSENT;
   const isUnderBuildButton = view.canBuildWorlds && view.myRole === "GM" && !view.isArchived;
@@ -82,23 +85,31 @@ export function WorldCards({ view, session, hud, isUnderStrip, className }: Prop
   return (
     <div data-hud style={{ "--cards-max": top } as CSSProperties} className={cn("pointer-events-none flex max-h-[var(--cards-max)] flex-col justify-end gap-2 [&>*]:pointer-events-auto [&>:is(ul,section)]:min-h-11 [&>:is(ul,section)]:shrink [&>section:has(ul)]:min-h-24", className, isAiming && "max-h-[60%] [@container(min-width:40rem)]:max-h-[var(--cards-max)] [@container(min-width:40rem)]:w-[calc(100%-11rem)] [@container(min-width:40rem)]:max-w-[34rem]")}>
       {trouble ? <p className="flex items-center gap-2 rounded-xl bg-slate-950/90 px-3 py-2 text-sm text-gold-200 ring-1 ring-white/10"><WifiOff className="h-4 w-4 shrink-0" aria-hidden />{trouble}</p> : null}
-      {problem && !(trouble && canRetry) ? (
+      {notice && !(trouble && canRetry) ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 px-3 py-2 text-sm text-rose-200 ring-1 ring-rose-300/30">
-          <p role="alert" className="flex-1">{problem}</p>
+          <p role="alert" className="flex-1">{notice}</p>
           {canRetry && retry ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={retry}><RotateCw className="h-4 w-4" aria-hidden />Повторити</Button> : null}
         </div>
       ) : null}
       {!card && nearby.length ? (
         <div className="flex flex-wrap gap-1">
-          {nearby.slice(0, 3).map((near) => <Button key={near.key} type="button" variant="outline" className="h-11 gap-2 bg-slate-950/85" onClick={() => hands.inspect(near)}><ThingIcon thing={near} />{near.name}</Button>)}
+          {nearby.slice(0, 3).map((near) => <Button key={`${near.kind}:${near.key}`} type="button" variant="outline" className="h-11 gap-2 bg-slate-950/85" onClick={() => hands.inspect(near)}><ThingIcon thing={near} />{near.name}</Button>)}
         </div>
       ) : null}
       <LootRequests session={session} hud={hud} />
+      {view.myRole === "GM" && !view.isArchived && !isAiming ? <MechanismCards view={view} session={session} hud={hud} /> : null}
       <ZoneCards view={view} session={session} hud={hud} />
       {card}
       {openCreature ? <WorldStatblock key={openCreature.id} view={view} creature={openCreature} session={session} onClose={() => hud.setState({ openCardId: null })} /> : null}
     </div>
   );
+}
+
+/// Гравцеві рядок про пастку стоїть рівно доти, доки герой чекає; майстер має картку пастки, йому досить відповіді на його дію.
+function findNotice(problem: string | null, isHeld: boolean, isGm: boolean): string | null {
+  const notes = problem?.split(". ") ?? [];
+  const isHoldShown = isHeld && (!isGm || notes.includes(TRAP_STOP));
+  return [...notes.filter((note) => note !== TRAP_STOP), ...(isHoldShown ? [TRAP_STOP] : [])].join(". ") || null;
 }
 
 /// Вдарити себе гра дозволяє, але не мовчки: палець міг промахнутися.
@@ -216,17 +227,20 @@ function TargetNotes({ card }: { card: TargetCard }) {
 function ThingRow({ thing, reach, isMaster, isBusy, session }: { thing: WorldThing; reach: ThingReach; isMaster: boolean; isBusy: boolean; session: WorldSession }) {
   const { hands } = session;
   const canReach = reach === "near" || isMaster;
+  const isPlain = thing.kind === "light" || thing.kind === "lever";
   const setOpening = (state: "open" | "closed" | "barred") => void hands.send({ kind: "opening", key: thing.key, state });
   return (
     <Card>
       <div className="min-w-0 flex-1 basis-32 text-sm">
         <p className="text-base text-slate-100">{thing.name}</p>
-        <p className="text-slate-400">{STATE_NAMES[thing.state]}{thing.isSecret ? ` · ${thing.kind === "light" || thing.state === "open" ? "таємне, гравці не бачать" : "таємне: гравці побачать, щойно відчините"}` : ""}</p>
+        <p className="text-slate-400">{STATE_NAMES[thing.state]}{thing.isCurtained ? ", заслонено" : ""}{thing.isSecret ? ` · ${isPlain || thing.state === "open" ? "таємне, гравці не бачать" : "таємне: гравці побачать, щойно відчините"}` : ""}</p>
       </div>
-      {isMaster && thing.kind !== "light" && thing.state !== "open" ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={() => setOpening(thing.state === "barred" ? "closed" : "barred")}><Lock className="h-4 w-4" aria-hidden />{thing.state === "barred" ? "Відімкнути" : "Замкнути"}</Button> : null}
+      {isMaster && !isPlain && thing.state !== "open" ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={() => setOpening(thing.state === "barred" ? "closed" : "barred")}><Lock className="h-4 w-4" aria-hidden />{thing.state === "barred" ? "Відімкнути" : "Замкнути"}</Button> : null}
       {isMaster && thing.isSecret ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={() => void hands.send({ kind: "reveal", key: thing.key, isRevealed: true })}><Eye className="h-4 w-4" aria-hidden />Відкрити гравцям</Button> : null}
+      {canReach && thing.isCurtained !== undefined ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={() => void hands.send({ kind: "curtain", key: thing.key, state: thing.isCurtained ? "open" : "drawn" })}><Blinds className="h-4 w-4" aria-hidden />{thing.isCurtained ? "Розслонити" : "Заслонити"}</Button> : null}
       {!canReach && reach !== "far" ? <p className="text-sm text-slate-300">{reach === "waiting" ? "Зараз не ваш хід" : HELPLESS}</p>
         : !canReach ? <Button type="button" className="h-11" onClick={() => hands.approach(thing)}>Підійти</Button>
+        : thing.kind === "lever" ? <Button type="button" className="h-11" disabled={isBusy} onClick={() => void hands.send({ kind: "pull", nodeId: thing.nodeId })}>Потягнути</Button>
         : thing.kind === "light" ? <Button type="button" className="h-11" disabled={isBusy} onClick={() => void hands.send({ kind: "light", nodeId: thing.nodeId, state: thing.state === "on" ? "off" : "on" })}>{thing.state === "on" ? "Погасити" : "Засвітити"}</Button>
         : <Button type="button" className="h-11" disabled={isBusy} onClick={() => setOpening(thing.state === "open" ? "closed" : "open")}>{thing.state === "open" ? "Зачинити" : "Відчинити"}</Button>}
     </Card>
@@ -234,7 +248,7 @@ function ThingRow({ thing, reach, isMaster, isBusy, session }: { thing: WorldThi
 }
 
 function ThingIcon({ thing }: { thing: WorldThing }) {
-  const Icon = isLootThing(thing) ? Package : thing.isSecret ? EyeOff : thing.kind === "light" ? (thing.state === "on" ? Flame : FlameKindling) : thing.state === "open" ? DoorOpen : DoorClosed;
+  const Icon = isLootThing(thing) ? Package : thing.isSecret ? EyeOff : thing.kind === "lever" ? Cog : thing.kind === "light" ? (thing.state === "on" ? Flame : FlameKindling) : thing.state === "open" ? DoorOpen : DoorClosed;
   return <Icon className="h-4 w-4" aria-hidden />;
 }
 

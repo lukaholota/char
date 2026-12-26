@@ -9,7 +9,7 @@ import { findAttacker } from "../find-roll-author";
 import type { PlanCard, WorldHudState } from "./session/world-hud-store";
 
 type NameOf = (key: string) => string | null;
-export const STATE_NAMES: Record<WorldThing["state"], string> = { open: "відчинено", closed: "зачинено", barred: "замкнено", on: "горить", off: "погашено" };
+export const STATE_NAMES: Record<WorldThing["state"], string> = { open: "відчинено", closed: "зачинено", barred: "замкнено", on: "горить", off: "погашено", ready: "можна потягнути" };
 const SLOWDOWN_NAMES: Record<Slowdown["reason"], string> = { swim: "плавання", climb: "лазіння", terrain: "важка місцевість" };
 const TIMES: Record<number, string> = { 2: "удвічі", 3: "утричі", 4: "учетверо" };
 const MOVE_TOLERANCE_MM = 100;

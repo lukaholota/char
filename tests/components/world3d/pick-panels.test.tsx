@@ -4,17 +4,23 @@ import { toast } from "sonner";
 import { Scene } from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openLeapWatch } from "@/components/games/world3d/staging/leap-watch";
-import { LeapControl, PushControl } from "@/components/games/world3d/PickPanels";
+import { openSummonWatch } from "@/components/games/world3d/staging/summon-watch";
+import { LeapControl, PushControl, SummonControl } from "@/components/games/world3d/PickPanels";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
 import { useLeapCastStore } from "@/lib/components/game/leap-cast";
+import { useSummonCastStore } from "@/lib/components/game/summon-cast";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { EMPTY_RUNTIME, findPaintCode, type WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ZoneShape } from "@/rules/world3d/zone-space";
 
-vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
+const server = vi.hoisted(() => ({ listSummonSpellsAction: vi.fn(), summonMapCreatureAction: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/actions/game-area-spells", () => ({ listSummonSpellsAction: server.listSummonSpellsAction }));
+vi.mock("@/lib/actions/game-sessions", () => ({ summonMapCreatureAction: server.summonMapCreatureAction }));
 
 const slab = (id: string, at: Vec3Mm, size: Vec3Mm): WorldNode => ({ id, kind: "slab", at, yaw: 0, size, material: "planks", holes: [] });
 const LEDGE_MM = 6200;
@@ -51,7 +57,10 @@ function buildWorld(at: Vec3Mm, { mode = "walk", push = {}, message = undefined 
 const tapGround = (at: Vec3Mm) => act(() => { ground = at; tool!.tap({ x: 0, y: 0 } as never); });
 const press = (...codes: string[]) => act(async () => codes.forEach((code) => tool!.press(code, {} as KeyboardEvent)));
 
-beforeEach(() => useLeapCastStore.setState({ cast: null }));
+beforeEach(() => {
+  useLeapCastStore.setState({ cast: null });
+  useSummonCastStore.setState({ cast: null });
+});
 afterEach(() => {
   cleanup();
   useDiceUIStore.getState().close();
@@ -142,6 +151,25 @@ it("поки сторінку не перезавантажили, закрит�
   watch.dispose();
 });
 
+it("перезавантаження закриває вибір і повертає витрачене раз, а поки сервер відповідає — лишає сам вибір", () => {
+  const { hud, context } = buildWorld([0, 0, 8000]);
+  const watch = openLeapWatch(context as never);
+  const spending = { giveBack: vi.fn(), keep: vi.fn() };
+  const leavePage = () => act(() => void window.dispatchEvent(new Event("pagehide")));
+  act(() => useLeapCastStore.setState({ cast: { ...CAST, spending } }));
+  act(() => hud.setState({ isBusy: true }));
+  leavePage();
+  expect(spending.giveBack).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem("holota-leap-cast")).toContain("misty-step");
+  act(() => hud.setState({ isBusy: false }));
+  leavePage();
+  leavePage();
+  expect(spending.giveBack).toHaveBeenCalledTimes(1);
+  expect(sessionStorage.getItem("holota-leap-cast")).not.toContain("misty-step");
+  watch.dispose();
+  window.dispatchEvent(new Event("pageshow"));
+});
+
 it("після перезавантаження закритий вибір не губить заклинання: місце можна обрати до кінця ходу", async () => {
   const { hud, context, props } = buildWorld([0, 0, 8000]);
   const watch = openLeapWatch(context as never);
@@ -181,4 +209,78 @@ it("тінь поштовху спиняє суцільна зона, як і н
   render(<PushControl {...buildWorld([0, 0, 0], { zones: [wall] }).props} />);
   fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
   expect(screen.queryByText("Зсунеться на 5 фт")).toBeNull();
+});
+
+const STEED = { engName: "Find Steed", name: "Пошук скакуна", isKnown: true, creatures: [{ key: "warhorse", name: "Бойовий кінь", isChainOnly: false, size: "LARGE" }, { key: "mastiff", name: "Мастиф", isChainOnly: false, size: "MEDIUM" }] };
+const HORSE_ORDER = { kind: "summon", actor: { kind: "hero", memberId: 1 }, spellEngName: "Find Steed", creatureKey: "warhorse", goal: [3000, 0, 8000] };
+
+async function openSummon(at: Vec3Mm = [0, 0, 8000]) {
+  server.listSummonSpellsAction.mockResolvedValue({ ok: true, value: [STEED] });
+  const world = buildWorld(at);
+  const spending = { giveBack: vi.fn(), keep: vi.fn() };
+  useSummonCastStore.setState({ cast: { sessionId: 119, spellEngName: "Find Steed", spending } });
+  render(<SummonControl {...world.props} sessionId={119} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Бойовий кінь" }));
+  return { ...world, spending };
+}
+const findSummonButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Прикликати" });
+const listOrders = (order: ReturnType<typeof vi.fn>) => JSON.parse(JSON.stringify(order.mock.calls)) as [object, string][];
+
+it("прикликання: істоту обрано, місце з її розміром, один наказ і витрачений слот", async () => {
+  const { order, spending } = await openSummon();
+  expect(server.summonMapCreatureAction).not.toHaveBeenCalled();
+  expect(screen.getByText("Торкніться місця, де зʼявиться істота. Дальність 30 фт.")).toBeTruthy();
+  expect(findSummonButton().disabled).toBe(true);
+  tapGround([1000, 0, 8000]);
+  expect(screen.getByText("Тут істота не поміститься")).toBeTruthy();
+  tapGround([0, 0, -8000]);
+  expect(screen.getByText("Задалеко: дальність 30 фт")).toBeTruthy();
+  await press("Enter");
+  expect(order).not.toHaveBeenCalled();
+  tapGround([3000, 0, 8000]);
+  await press("Enter");
+  expect(listOrders(order)).toEqual([[HORSE_ORDER, expect.any(String)]]);
+  expect([spending.keep.mock.calls.length, spending.giveBack.mock.calls.length]).toEqual([1, 0]);
+  expect(toast.success).toHaveBeenCalledWith("«Бойовий кінь» уже поруч");
+  expect(useSummonCastStore.getState().cast).toBeNull();
+});
+
+it("після відмови сервера вибір лишається, повтор іде з тим самим номером, а нове місце — з новим", async () => {
+  const { order, spending } = await openSummon();
+  order.mockResolvedValue(null as never);
+  tapGround([3000, 0, 8000]);
+  await press("Enter");
+  await press("Enter");
+  tapGround([-3500, 0, 8000]);
+  await press("Enter");
+  const ids = listOrders(order).map(([, id]) => id);
+  expect([ids[0] === ids[1], ids[1] === ids[2]]).toEqual([true, false]);
+  expect([spending.keep.mock.calls.length, spending.giveBack.mock.calls.length]).toEqual([0, 0]);
+  await press("Escape");
+  expect([spending.keep.mock.calls.length, spending.giveBack.mock.calls.length]).toEqual([0, 1]);
+});
+
+it("«Інша істота» повертає до вибору й нічого не витрачає і не повертає", async () => {
+  const { order, spending } = await openSummon();
+  fireEvent.click(screen.getByRole("button", { name: "Інша істота" }));
+  expect(await screen.findByRole("button", { name: "Мастиф" })).toBeTruthy();
+  expect(tool).toBeNull();
+  expect([order.mock.calls.length, spending.keep.mock.calls.length, spending.giveBack.mock.calls.length]).toEqual([0, 0, 0]);
+});
+
+it("вихід зі світу повертає слот раз, а без героя у світі закляття лишається спрацьованим", () => {
+  const { context } = buildWorld([0, 0, 8000]);
+  const cast = (spending: object) => act(() => useSummonCastStore.setState({ cast: { sessionId: 119, spellEngName: "Find Steed", spending } as never }));
+  const left = { giveBack: vi.fn(), keep: vi.fn() };
+  const watch = openSummonWatch(context as never);
+  cast(left);
+  watch.dispose!();
+  expect([left.keep.mock.calls.length, left.giveBack.mock.calls.length]).toEqual([0, 1]);
+  const absent = { giveBack: vi.fn(), keep: vi.fn() };
+  const lonely = openSummonWatch({ ...context, findOwnKey: () => null } as never);
+  cast(absent);
+  expect([absent.keep.mock.calls.length, absent.giveBack.mock.calls.length]).toEqual([1, 0]);
+  expect(toast.info).toHaveBeenCalledWith("Вашого героя ще немає у світі", expect.anything());
+  expect(useSummonCastStore.getState().cast).toBeNull();
+  lonely.dispose!();
 });

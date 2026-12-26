@@ -1,6 +1,7 @@
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3 } from "three";
 import { isLightOn, type LightNode, type RoofNode, type TerrainNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import type { PropModel } from "@/rules/world3d/props";
 import { BLOCKS_SIGHT, buildNodeSolids, findHalfX, findTerrainHeight, type Solid } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
 import { readShape } from "./draw-vault";
@@ -23,8 +24,12 @@ export type LightVolume = { light: Data3DTexture; occlusion: Data3DTexture; min:
 
 export type Grid = { nx: number; ny: number; nz: number; min: Vector3; solid: Uint8Array };
 
-type Setting = { isUnderground: boolean; daylight: number };
+/// Боки цих речей сходяться доверху, а пласка брила вдвічі нижча за свою коробку: повна коробка накривала б їхній верх темрявою.
+const SLOPING_PROPS: ReadonlySet<string> = new Set<PropModel>(["boulder", "crystalCluster", "stalagmite", "ruin-stalagmites", "hayStack"]);
+const CORE_SHARE = 0.25;
+const lowerSolid = (solid: Solid): Solid => ({ ...solid, topBack: solid.bottomBack + (solid.topBack - solid.bottomBack) * CORE_SHARE, topFront: solid.bottomFront + (solid.topFront - solid.bottomFront) * CORE_SHARE });
 
+type Setting = { isUnderground: boolean; daylight: number };
 
 export const buildLightVolume = (nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds, setting: Setting) => finishSteps(buildLightVolumeSteps(nodes, runtime, bounds, setting));
 
@@ -80,7 +85,7 @@ function* buildGridSteps(nodes: readonly WorldNode[], runtime: WorldRuntime, bou
   for (const node of nodes) {
     if (node.kind === "roof" && node.shape === "vault") fillVault(grid, node);
     // Колесо млина в правилах — суцільна коробка, а світло проходить між лопатями.
-    else if (node.kind !== "prop" || node.model !== "millWheel") for (const solid of buildNodeSolids(node, runtime)) if (solid.blocks & BLOCKS_SIGHT) fillSolid(grid, solid);
+    else if (node.kind !== "prop" || node.model !== "millWheel") for (const solid of buildNodeSolids(node, runtime)) if (solid.blocks & BLOCKS_SIGHT) fillSolid(grid, node.kind === "prop" && SLOPING_PROPS.has(node.model) ? lowerSolid(solid) : solid);
     yield;
   }
   return grid;
@@ -369,7 +374,7 @@ function* packLight(grid: Grid, sky: Uint8Array, lamps: Float32Array): Steps<Uin
 function packLightLayer({ nx, ny, solid }: Grid, sky: Uint8Array, lamps: Float32Array, packed: Uint8Array, from: number, to: number) {
   const around = [0, -1, 1, -nx, nx, -nx * ny, nx * ny];
   for (let index = from; index < to; index += 1) {
-    let [red, green, blue, open, count] = [0, 0, 0, 0, 0];
+    let red = 0, green = 0, blue = 0, open = 0, count = 0;
     for (let side = 0; side < around.length; side += 1) {
       const near = index + around[side];
       if (near < 0 || near >= solid.length || solid[near]) continue;

@@ -12,11 +12,13 @@ import type { TokenPosition } from "@/rules/game-map";
 import { ToolPanel } from "./MapToolbar";
 import type { MapTool } from "./use-map-tools";
 
-type Props = { sessionId: number; findPosition: () => TokenPosition; onClose: () => void };
+type Creature = SummonSpellOption["creatures"][number];
+/// На пласкій мапі істота одразу стає в findPosition; у 3D-світі onChoose далі питає місце.
+type Props = { sessionId: number; onClose: () => void } & ({ findPosition: () => TokenPosition; onChoose?: undefined } | { onChoose: (creature: Creature) => void; findPosition?: undefined });
 const CHOICE = "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-slate-100 hover:bg-white/10 disabled:opacity-50";
 
 /// Фамільяр, скакун чи дух: гравець обирає заклинання й форму, істота стає посеред видимої частини мапи, далі він тягне її сам.
-export function SummonPanel({ sessionId, findPosition, onClose }: Props) {
+export function SummonPanel({ sessionId, onClose, ...place }: Props) {
   const spells = useSummonSpells(sessionId);
   const castEngName = useSummonCastStore((state) => (state.cast?.sessionId === sessionId ? state.cast.spellEngName : null));
   const [picked, setPicked] = useState<SummonSpellOption | null>(null);
@@ -31,10 +33,11 @@ export function SummonPanel({ sessionId, findPosition, onClose }: Props) {
   };
   const [isSending, setIsSending] = useState(false);
   const router = useModeRouter();
-  const summon = async (spell: SummonSpellOption, creatureKey: string) => {
+  const summon = async (spell: SummonSpellOption, creature: Creature) => {
+    if (place.onChoose) return place.onChoose(creature);
     setIsSending(true);
     const cast = holdSummonCast();
-    const result = await summonMapCreatureAction(sessionId, { spellEngName: spell.engName, creatureKey, position: findPosition() }).catch(() => null);
+    const result = await summonMapCreatureAction(sessionId, { spellEngName: spell.engName, creatureKey: creature.key, position: place.findPosition() }).catch(() => null);
     setIsSending(false);
     if (!result?.ok) {
       cast.release();
@@ -47,7 +50,7 @@ export function SummonPanel({ sessionId, findPosition, onClose }: Props) {
   };
   return (
     <ToolPanel title={chosen?.name ?? "Виклик істоти"} onClose={close}>
-      {chosen ? <CreatureChoice spell={chosen} isSending={isSending} onPick={(key) => void summon(chosen, key)} onBack={() => choose(null)} /> : <SpellChoice spells={spells} onPick={choose} />}
+      {chosen ? <CreatureChoice spell={chosen} isSending={isSending} onPick={(creature) => void summon(chosen, creature)} onBack={place.onChoose ? null : () => choose(null)} /> : <SpellChoice spells={spells} onPick={choose} />}
     </ToolPanel>
   );
 }
@@ -81,24 +84,26 @@ function SpellChoice({ spells, onPick }: { spells: SummonSpellOption[] | null | 
   );
 }
 
-function CreatureChoice({ spell, isSending, onPick, onBack }: { spell: SummonSpellOption; isSending: boolean; onPick: (creatureKey: string) => void; onBack: () => void }) {
+function CreatureChoice({ spell, isSending, onPick, onBack }: { spell: SummonSpellOption; isSending: boolean; onPick: (creature: Creature) => void; onBack: (() => void) | null }) {
   return (
     <>
-      <p className="text-sm leading-snug text-slate-400">Істота стане посеред мапи, яку ви зараз бачите. Рухати її, міняти хіти й стани зможете ви, а майстер — прибрати.</p>
+      <p className="text-sm leading-snug text-slate-400">{onBack ? "Істота стане посеред мапи, яку ви зараз бачите." : "Далі оберете місце, де істота зʼявиться."} Рухати її, міняти хіти й стани зможете ви, а майстер — прибрати.</p>
       <ul aria-label="Кого закликати" className="max-h-64 space-y-0.5 overflow-y-auto">
         {spell.creatures.map((creature) => (
           <li key={creature.key}>
-            <button type="button" disabled={isSending} onClick={() => onPick(creature.key)} className={CHOICE}>
+            <button type="button" disabled={isSending} onClick={() => onPick(creature)} className={CHOICE}>
               <span className="min-w-0 flex-1 truncate">{creature.name}</span>
               {creature.isChainOnly ? <span className="shrink-0 text-xs text-slate-400">Пакт ланцюга</span> : null}
             </button>
           </li>
         ))}
       </ul>
-      <Button type="button" variant="ghost" onClick={onBack} className="h-11 gap-2 text-slate-400">
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        Інше заклинання
-      </Button>
+      {onBack ? (
+        <Button type="button" variant="ghost" onClick={onBack} className="h-11 gap-2 text-slate-400">
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          Інше заклинання
+        </Button>
+      ) : null}
     </>
   );
 }

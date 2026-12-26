@@ -35,7 +35,7 @@ function findUndoChange(before: TokenConditions, change: TokenConditionChange): 
 
 export function useTokenConditionChanges(sessionId: number, sceneId: number | null) {
   const router = useModeRouter();
-  const changeConditions = async (token: TokenRef, server: TokenConditions, change: TokenConditionChange) => {
+  const changeConditions = async (token: TokenRef, server: TokenConditions, change: TokenConditionChange): Promise<boolean> => {
     const key = findConditionsKey(token);
     const before = readOptimistic(key, server);
     const next = applyTokenConditionChange(before, change);
@@ -45,6 +45,7 @@ export function useTokenConditionChanges(sessionId: number, sceneId: number | nu
     const result = await sendOptimistic(key, next, () => sendChange(sessionId, token, change));
     if (result.ok) captureGameEvent("game_condition_changed", buildConditionEvent(token, change));
     router.refresh();
+    return result.ok;
   };
   return changeConditions;
 }

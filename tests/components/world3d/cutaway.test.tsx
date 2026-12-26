@@ -1,6 +1,6 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, type PointLight, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type BlockNode, type PropNode, type RoofNode, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
+import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type BlockNode, type PropNode, type RoofNode, type StairsNode, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
 import { findWorldPath } from "@/rules/world3d/path";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { findPropSpec } from "@/rules/world3d/props";
@@ -8,8 +8,9 @@ import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
 import { buildWorldSpace } from "@/rules/world3d/space";
+import { buildSpiral } from "@/rules/world3d/spiral";
 import { findThingOnRay, listWorldThings } from "@/rules/world3d/things";
-import type { Vec3Mm } from "@/rules/world3d/units";
+import { placeLocal, type Vec3Mm } from "@/rules/world3d/units";
 import type { Ground } from "@/components/games/world3d/build-terrain";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { Cutaway } from "@/components/games/world3d/cutaway";
@@ -30,6 +31,17 @@ const MILL = { nodes, space };
 const HALL: Vec3Mm = [-6000, 0, -4000];
 const GALLERY: Vec3Mm = [-5900, 4572, -500];
 const QUARTERS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+
+const HOLE_MM = 2400;
+/// Підлога, гвинт і плита над ним: проріз обгороджено поруччям з усіх боків.
+function buildSpiralTower(rise: number, isIndoors: boolean) {
+  const stairs: StairsNode = { id: "stairs", kind: "stairs", at: [0, 0, 0], yaw: 0, size: [1900, rise, 1900], material: "timber", turn: "spiralRight", rail: true };
+  const buildFloor = (id: string, top: number, holes: { x: number; z: number; w: number; d: number }[]): WorldNode => ({ id, kind: "slab", at: [0, top, 0], yaw: 0, size: [9000, 240, 9000], material: "planks", holes });
+  const rails = [0, 90, 180, 270].map((yaw): WallNode => ({ id: `rail-${yaw}`, kind: "wall", at: placeLocal([0, rise, 0], yaw, [0, 0, HOLE_MM / 2 + 50]), yaw, size: [HOLE_MM, 1000, 100], material: "timber", openings: [], top: "rail", trim: "none" }));
+  const zone: WorldNode = { id: "tower", kind: "zone", use: "interior", at: [0, -300, 0], yaw: 0, size: [9000, rise + 3300, 9000] };
+  const nodes = [buildFloor("floor", 0, []), stairs, buildFloor("upper", rise, [{ x: 0, z: 0, w: HOLE_MM, d: HOLE_MM }]), ...rails, ...(isIndoors ? [zone] : [])];
+  return { stairs, nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) };
+}
 
 function openView(at: Vec3Mm, yaw: number, distance = 15, { nodes, space } = MILL) {
   const parts = new Map(nodes.map(({ id }, index) => [id, index]));
@@ -525,6 +537,39 @@ describe("Герой не губиться", () => {
       expect(countCut(true)).toBeGreaterThan(15);
       expect(countCut(false)).toBe(0);
     });
+  });
+
+  it.each([true, false])("на гвинтових сходах витки над героєм розступаються, а сходинки під ногами й наступна лишаються, у будівлі: %s", (isIndoors) => {
+    const { stairs, ...tower } = buildSpiralTower(6000, isIndoors);
+    const { steps, lane, riser } = buildSpiral(stairs);
+    let opened = 0;
+    for (const yaw of QUARTERS) {
+      const view = openView([3000, 0, 3000], yaw, 12, tower);
+      for (const step of steps) {
+        view.put(placeLocal(stairs.at, step.yaw, [0, step.top, lane]));
+        view.settle(0.6);
+        const limit = view.cutaway.findTopLimit("stairs");
+        expect(view.isCovered(), `сходинка на ${step.top}, погляд ${yaw}`).toBe(false);
+        expect(limit).toBeGreaterThan(step.top + riser);
+        if (limit !== Infinity) opened += 1;
+      }
+    }
+    expect(opened).toBeGreaterThan(0);
+  });
+
+  it("поруччя верхнього поверху бліднуть разом із перекриттям, а поруч із героєм лишаються цілими", () => {
+    const { stairs, ...tower } = buildSpiralTower(3000, true);
+    const { steps, lane } = buildSpiral(stairs);
+    const place = (index: number) => placeLocal(stairs.at, steps.at(index)!.yaw, [0, steps.at(index)!.top, lane]);
+    const listRails = (view: ReturnType<typeof openView>) => tower.nodes.filter(({ id }) => id.startsWith("rail-")).map(({ id }) => view.cutaway.findTopLimit(id));
+    for (const yaw of QUARTERS) {
+      const below = openView(place(Math.floor(steps.length / 2)), yaw, 6, tower);
+      const limit = below.cutaway.findTopLimit("upper");
+      for (const top of listRails(below)) expect(top, `погляд ${yaw}`).toBeLessThanOrEqual(limit);
+      const almostUp = openView(place(-2), yaw, 9, tower);
+      for (const top of listRails(almostUp)) expect(top === Infinity || top <= place(-2)[1] + 351).toBe(true);
+    }
+    expect(QUARTERS.map((yaw) => openView(place(Math.floor(steps.length / 2)), yaw, 6, tower).cutaway.findTopLimit("upper"))).toContain(-Infinity);
   });
 
   it("сховане склепіння печери не ловить дотику: приціл лягає на підлогу під ним", () => {

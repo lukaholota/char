@@ -1,6 +1,7 @@
 "use client";
 
 import { Dices, PaintBucket } from "lucide-react";
+import { HEIGHT_LIMIT_MM } from "@/rules/world3d/edit/terrain-brush";
 import { growTerrain, isBiome, listWaters, readGrowthSeed, reseedTerrain, type GrowthChoice, type GrowthMask } from "@/rules/world3d/edit/growth";
 import { CAVE_FLOOR } from "@/rules/world3d/edit/cave";
 import type { CaveGlow } from "@/rules/world3d/edit/cave-lights";
@@ -15,7 +16,8 @@ import { isTerrain } from "../tools/aim";
 import { NOT_UNDERGROUND } from "../tools/cave-tool";
 import { nameGrowth } from "../tools/brush-tool";
 import { ColorField, FeetField, listOptions, NumberField, PanelButton, PickField, RangeField, SwatchGrid, SwitchField, TextField } from "./fields";
-import { LIGHT_COLORS, PROP_COLORS } from "./palettes";
+import { ScenePick } from "./LinkFields";
+import { LIGHT_COLORS, LIGHT_LOOKS, PROP_COLORS } from "./palettes";
 import { PropLibrary } from "./PropLibrary";
 import { AreaByNumbers, LineByNumbers, TurnRow } from "./StructureOptions";
 import { useEditor, useEditorState, useToolOptions } from "./use-editor";
@@ -25,11 +27,18 @@ const RadiusField = ({ value, onChange }: { value: number; onChange: (radius: nu
 
 export function TerrainOptions() {
   const [terrain, setTerrain] = useToolOptions("terrain");
+  const isExact = terrain.mode === "flatten";
   return (
     <>
       <Segmented isTwoRows label="Що робить пензель" value={terrain.mode} options={listOptions(SCULPT_NAMES)} onChange={(mode) => setTerrain({ mode })} />
       <RadiusField value={terrain.radius} onChange={(radius) => setTerrain({ radius })} />
-      <RangeField label="Сила" value={terrain.strength} text={`${Math.round(terrain.strength * 100)} %`} min={0.05} max={1} step={0.05} onChange={(strength) => setTerrain({ strength })} />
+      {isExact ? (
+        <>
+          <SwitchField label="Задати висоту числом" isChecked={terrain.level !== null} onChange={(isTyped) => setTerrain({ level: isTyped ? 0 : null })} />
+          {terrain.level === null ? null : <FeetField label="Висота землі" min={-HEIGHT_LIMIT_MM} max={HEIGHT_LIMIT_MM} value={terrain.level} onCommit={(level) => setTerrain({ level })} />}
+        </>
+      ) : null}
+      {isExact && terrain.level !== null ? null : <RangeField label="Сила" value={terrain.strength} text={`${Math.round(terrain.strength * 100)} %`} min={0.05} max={1} step={0.05} onChange={(strength) => setTerrain({ strength })} />}
       <RangeField label="Твердість краю" value={terrain.hardness} text={`${Math.round(terrain.hardness * 100)} %`} min={0} max={1} step={0.05} onChange={(hardness) => setTerrain({ hardness })} />
     </>
   );
@@ -161,7 +170,7 @@ export function LightOptions() {
   const [light, setLight] = useToolOptions("light");
   return (
     <>
-      <PickField label="Джерело" value={light.style} options={listOptions(LIGHT_NAMES)} onChange={(style) => setLight({ style })} />
+      <PickField label="Джерело" value={light.style} options={listOptions(LIGHT_NAMES)} onChange={(style) => setLight({ style, ...LIGHT_LOOKS[style] })} />
       <ColorField label="Колір світла" value={light.color} colors={LIGHT_COLORS} onChange={(color) => color !== null && setLight({ color })} />
       <NumberField label="Яскравість" min={0} max={1000} step={10} value={light.power} onCommit={(power) => setLight({ power })} />
       <FeetField label="Дальність" min={500} max={60_000} value={light.reach} onCommit={(reach) => setLight({ reach })} />
@@ -175,6 +184,7 @@ export function ZoneOptions() {
     <>
       <PickField label="Зона" value={zone.use} options={listOptions(ZONE_NAMES, [...ZONE_USES])} onChange={(use) => setZone({ use })} />
       <p className="text-sm text-slate-400">{ZONE_NOTES[zone.use]}</p>
+      {zone.use === "exit" ? <ScenePick value={zone.scene} onChange={(scene) => setZone({ scene })} /> : null}
       <TextField label="Назва" placeholder={ZONE_NAMES[zone.use]} value={zone.name} onCommit={(name) => setZone({ name })} />
       <FeetField label="Висота" min={toMm(1)} max={60_000} value={zone.height} onCommit={(height) => setZone({ height })} />
       <AreaByNumbers />

@@ -20,6 +20,7 @@ const wanted = new Set<string>();
 const viewers = new Map<() => void, Quality>();
 let batch: Promise<void> | null = null;
 let isRefining = false;
+let arrivals = 0;
 let canLoadLate = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let retryMs = FIRST_RETRY_MS;
@@ -58,7 +59,12 @@ async function refineModels() {
 }
 
 const needsNear = () => rough.size > 0 && [...viewers.values()].includes("high");
-const repaintAll = () => viewers.forEach((_, repaint) => repaint());
+const repaintAll = () => {
+  arrivals += 1;
+  viewers.forEach((_, repaint) => repaint());
+};
+/// Скільки разів приїздили моделі: сцена памʼятає, з яким числом її складено.
+export const countArrivals = () => arrivals;
 
 const isMaybePacked = (name: string) => packs.has(name) || unreadFolders.size > 0;
 
@@ -125,7 +131,7 @@ export function openPropModels({ stage, wake, hud }: Pick<WorldBase, "stage" | "
   };
   viewers.set(repaint, stage.quality);
   // Світ складено ще до сесії: пакети могли приїхати, поки ніхто не дивився.
-  repaint();
+  if (stage.seenArrivals !== arrivals) repaint();
   void needModels([]);
   void refineModels();
   return {

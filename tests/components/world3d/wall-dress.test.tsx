@@ -1,13 +1,16 @@
-import { Vector3 } from "three";
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { createRoofBend } from "@/components/games/world3d/bend-roof";
-import { findRoofSite } from "@/components/games/world3d/build-roofs";
+import { createRoofBend, createRoofTop } from "@/components/games/world3d/bend-roof";
+import { drawRoof, findRoofSite } from "@/components/games/world3d/build-roofs";
 import { drawBlock, drawWall } from "@/components/games/world3d/build-structures";
 import { MeshWriter } from "@/components/games/world3d/mesh-writer";
 import { findLayerIndex, type SurfaceLayer } from "@/components/games/world3d/surface-layers";
 import { findWallSite, listFramePosts, listNeighbours } from "@/components/games/world3d/wall-site";
+import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
+import { WorldMesh } from "@/components/games/world3d/world-mesh";
 import { findStepTop, listWallSteps } from "@/rules/world3d/broken-top";
 import { EMPTY_RUNTIME, type BlockNode, type RoofNode, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
+import { buildWorldSpace } from "@/rules/world3d/space";
 import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 import { findFlatDistanceMm, placeLocal } from "@/rules/world3d/units";
 import { buildTestSlab, buildTestWall } from "../../rules/world3d/edit/helpers";
@@ -202,6 +205,42 @@ describe("просілий дах", () => {
     expect(joints.map(Math.round)).toEqual([1500]);
     expect(drop(1.5, joints)).toBeCloseTo(0);
     expect(findRoofSite(ROOF, listNeighbours([ROOF, { ...inner, gable: undefined }])).joints).toEqual([]);
+  });
+
+  it.each([["shingle", "gable", false], ["shingle", "gable", true], ["thatch", "gable", false], ["thatch", "gable", true], ["slate", "hip", false], ["thatch", "hip", false]] as const)("фігурка стає на намальований гребінь: %s, %s, грубо %s", (material, shape, isLight) => {
+    const roof: RoofNode = { ...ROOF, material, shape, at: [4000, 3000, -2000], yaw: 90 };
+    const writer = new MeshWriter(isLight);
+    const site = findRoofSite(roof, listNeighbours([roof]));
+    drawRoof(writer, roof, site);
+    const geometry = writer.build();
+    const drawn = new Mesh(geometry.index ? geometry.toNonIndexed() : geometry, new MeshBasicMaterial({ side: DoubleSide }));
+    const findTop = createRoofTop(roof, site.joints);
+    const half = shape === "hip" ? 1200 : 4000;
+    const misses = Array.from({ length: 41 }, (_, index) => {
+      const x = -half + (index / 40) * half * 2;
+      const [hit] = new Raycaster(new Vector3(x / 1000, 9, 0.001), new Vector3(0, -1, 0)).intersectObject(drawn);
+      const world = placeLocal(roof.at, roof.yaw, [x, 0, 1]);
+      const [surface] = buildWorldSpace([roof], EMPTY_RUNTIME).listAllSurfaces(world[0], world[2]).sort((left, right) => right.y - left.y);
+      return hit.point.y - (surface.y / 1000 - 3 + findTop(world[0], world[2]));
+    });
+    const sorted = misses.map(Math.abs).sort((left, right) => left - right);
+    /// Кілька променів влучають у жердини, що стирчать над валком: стопа стоїть на соломі поруч.
+    expect(sorted[36]).toBeLessThan(0.05);
+  });
+
+  it("світ каже, наскільки намальований гребінь вищий за правила: ґонт просів, солома товща", () => {
+    const shared = createSharedUniforms();
+    const world = new WorldMesh({ solid: createWorldMaterial(shared, "solid"), terrain: createWorldMaterial(shared, "terrain"), shadows: createShadowMaterials(shared) });
+    world.show([ROOF, { ...ROOF, id: "straw", material: "thatch", at: [20000, 3000, 0] }, buildSide()], EMPTY_RUNTIME);
+    expect(world.findRoofTop("roof", 2000, 0)).toBeCloseTo(-0.025, 3);
+    expect(world.findRoofTop("straw", 22000, 0)).toBeGreaterThan(0.1);
+    expect([world.findRoofTop("side", 0, 0), world.findRoofTop("nobody", 0, 0)]).toEqual([0, 0]);
+    world.dispose();
+  });
+
+  it("поза дахом і на склепінні намальованої різниці немає", () => {
+    expect(createRoofTop(ROOF, [])(9000, 0)).toBe(0);
+    expect(createRoofTop({ ...ROOF, shape: "vault" }, [])(0, 0)).toBe(0);
   });
 
   it("хвиля живе лише на звисі", () => {

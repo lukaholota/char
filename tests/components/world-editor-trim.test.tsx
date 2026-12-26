@@ -99,6 +99,16 @@ describe("інструменти самі доводять роботу до л�
     expect(findGroundHeight(listLand(editor), 7500, 5500)).toBeLessThanOrEqual(0);
   }, 40_000);
 
+  it("ставок, обведений удруге, не опускає воду й лишається один", async () => {
+    const editor = await openEditor();
+    press("Вода");
+    act(() => editor.setOptions("water", { style: "still", isDug: true, depth: 1500, bank: 150 }));
+    drag(editor, [-7000, 0, -5000], [7000, 0, 5000]);
+    expectOneStep(editor, () => drag(editor, [-7100, 0, -5000], [7000, 0, 5100]));
+    const waters = editor.document.nodes.flatMap((node) => (node.kind === "water" ? [node.at[1]] : []));
+    expect(waters).toEqual([-150]);
+  }, 40_000);
+
   it("замалий для обраної глибини ставок каже справжню, а просторий мовчить", async () => {
     const editor = await openEditor();
     const notify = vi.spyOn(editor, "notify");

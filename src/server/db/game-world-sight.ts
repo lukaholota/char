@@ -1,7 +1,8 @@
 import { findActorBody } from "@/rules/world3d/actor-body";
-import type { WorldDocument } from "@/rules/world3d/nodes";
+import type { WorldDocument, WorldNode } from "@/rules/world3d/nodes";
 import type { WorldActorMove } from "@/rules/world3d/protocol";
 import { buildWorldSight, cutHiddenStart, findCarriedLamp, type SightEye, type WorldSightView } from "@/rules/world3d/sight/sight";
+import { findDragMm } from "@/rules/world3d/turn";
 import { findDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
 import { listSightWalls, type ZoneShape } from "@/rules/world3d/zone-space";
 import type { WorldActor } from "@/server/db/game-world-actors";
@@ -59,12 +60,13 @@ function listEyeActors(actors: readonly WorldActor[], userId: number): WorldActo
 }
 
 /// Шлях показуємо звідти, де учасника вперше видно, і рівно стільки часу, скільки лишилося йти.
-export function cutUnseenStart(move: WorldActorMove, isSeen: (at: Vec3Mm) => boolean): WorldActorMove | null {
+export function cutUnseenStart(move: WorldActorMove, isSeen: (at: Vec3Mm) => boolean, nodes: readonly WorldNode[] = []): WorldActorMove | null {
   const whole = splitSteps(move.points);
   const points = cutHiddenStart(whole, isSeen);
   if (points.length === whole.length) return move;
   if (points.length < 2) return null;
-  const hiddenMs = move.durationMs * (1 - measureLength(points) / measureLength(whole));
+  const measureTime = (part: Vec3Mm[]) => measureLength(part) + findDragMm({ points: part, mode: move.mode }, nodes);
+  const hiddenMs = move.durationMs * (1 - measureTime(points) / measureTime(whole));
   return { ...move, points, durationMs: Math.round(move.durationMs - hiddenMs), ageMs: Math.max(0, Math.round(move.ageMs - hiddenMs)) };
 }
 

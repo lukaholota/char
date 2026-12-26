@@ -5,6 +5,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { isOfflineActionError, showKeptOnDeviceNotice } from "@/lib/offline/action-guard";
 import type { OfflineOperation } from "@/lib/offline/operations";
+import { isPageLeaving } from "@/lib/offline/page-leave";
 import {
   flushOfflineQueue,
   queueOfflineOperation,
@@ -55,6 +56,10 @@ export function useOfflineQueue() {
       operation: OfflineOperation,
       sendToServer: (operationId: string) => Promise<TResult>,
     ): Promise<OfflineCommitOutcome<TResult>> => {
+      if (isPageLeaving()) {
+        queueOfflineOperation(operation);
+        return { queued: true };
+      }
       const mustPreserveQueueOrder = readOfflineQueue().length > 0;
       if (!navigator.onLine || mustPreserveQueueOrder) {
         queueOfflineOperation(operation);

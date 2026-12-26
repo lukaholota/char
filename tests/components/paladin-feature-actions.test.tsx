@@ -136,7 +136,7 @@ describe("Божественна кара 2014 однією кнопкою", () 
     await waitFor(() => expect(slotChanges.restoreSpellSlot).toHaveBeenCalledWith(3, 2, expect.any(String)));
     expect(operations.map(({ kind }) => kind)).toEqual(["spend-spell-slot", "restore-spell-slot"]);
     expect(onPersUpdate).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Комірку повернуто"));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Слот заклинань повернуто"));
   });
 
   it("повернення після закритого листа міняє лише сервер", async () => {

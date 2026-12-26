@@ -1,4 +1,4 @@
-import { Color, DataTexture, DoubleSide, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type Data3DTexture, type Material, type Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { Color, DataTexture, DoubleSide, EqualDepth, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type Data3DTexture, type Material, type Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { EARTHEN_FLOCK, FLOCK_SHADER } from "./foliage";
 import { createFieldUniforms, FIELD_PARS, PUT_FIELD, PUT_FLASH } from "./spell-field";
 import { TONES_IN_ORDER } from "./biome-looks";
@@ -6,6 +6,7 @@ import type { GroundMap } from "./ground-map";
 import { PART_MIDDLE } from "./mesh-writer";
 import { ROCK_BEDS } from "./rock-beds";
 import { CLOUD_LAYER, findLayerIndex, FIRST_CARD, GROUND_TILE, isMetal, SURFACE_LAYERS, type SurfaceLayer } from "./surface-layers";
+import { unrollLoops } from "./unroll-loops";
 
 /// Полумʼя, якому забракло справжнього світла, однаково кладе пляму довкола: місце й дальність, а слідом барва й те саме decay, що в ліхтаря.
 const MAX_SPARE_FLAMES = 6;
@@ -122,7 +123,8 @@ const READ_SOLID = /* glsl */ `
 /// crust: зелень на камені сідає в западини й рветься об вищі брили, а де її мало, вона вигоріла й сірувата.
 /// isCovered: стрімку скелю видно замість землі, тож пласкі шари під нею не читаємо.
 /// Сипкі покриви кришаться одне в одне крихтами до пів метра; бруківка тримає рівний край.
-const READ_TERRAIN = /* glsl */ `
+const GREEN_LAYERS: readonly SurfaceLayer[] = ["grass", "meadow", "moss", "autumn"];
+const READ_TERRAIN = unrollLoops(/* glsl */ `
   vec3 stepX=dFdx(vWorld), stepY=dFdy(vWorld); vec3 facing=mix(abs(vWorldNormal),abs(normalize(cross(stepX,stepY))),.65); facing.y=min(facing.y,abs(vWorldNormal.y)); bool isCrag=vSurface.y>.5; float metal=0.; bool isLeaf=false; vec2 p=vWorld.xz;
   vec4 wide=readClouds(p/61.), waves=readClouds(p/13.7+.21+wide.yz*.12), crumbs=readClouds(p/3.1+.6+waves.zy*.2); float broad=wide.x, wavy=waves.x, fine=crumbs.x;
   vec2 bend=(waves.yz-.5)*2.6+(crumbs.yz-.5)*1.1;
@@ -131,7 +133,7 @@ const READ_TERRAIN = /* glsl */ `
   vec3 traits=vec3(0.); vec4 greens=vec4(0.), biome=vec4(0.); float green=0.; vec2 outside=max(max(-texel,texel-uGroundFrame.zw),0.); float far=smoothstep(3.,16.,length(outside)/uGroundScale+(wavy-.5)*12.);
   for(int i=0;i<4;i++){ vec2 corner=base+vec2(float(i&1),float(i>>1)); vec4 found=readGround(corner,0.); traits+=found.gba*near[i]; greens+=readMirrored(corner,1.)*near[i]; biome+=readMirrored(corner,3.)*near[i]; kinds[i]=int(found.r*255.+.5); }
   float rooted=dot(greens,vec4(1.)), crust=0., soil=0., rubble=0., dirt=0., strewn=0.; Tiling spun=planTiling(p/GROUND_TILE,p,2.4);
-  greens=mix(greens,uBeyond.w==AUTUMN_LAYER?vec4(.15+.75*smoothstep(.42,.6,broad),.35,0.,.35):vec4(0.,.1+.8*smoothstep(.3,.7,broad),0.,.6),far); biome=mix(biome,vec4(uBeyond.rgb,0.),far); bool isBarren=!(IS_BEYOND_GREEN); 
+  greens=mix(greens,uBeyond.w==AUTUMN_LAYER?vec4(.15+.75*smoothstep(.42,.6,broad),.35,0.,.35):vec4(0.,.1+.8*smoothstep(.3,.7,broad),0.,.6),far); biome=mix(biome,vec4(uBeyond.rgb,0.),far); bool isBarren=IS_BARREN; 
   if(!(PAVED(0)||PAVED(1)||PAVED(2)||PAVED(3))){ vec2 loose=texel+((specks.yz-.5)*(isBarren?.6:.8)+(crumbs.zw-.5)*(isBarren?1.4:1.))*GROUND_STEP; float coarse=isBarren||uGroundScale>1.9?.5:1.; loose*=coarse; base=floor(loose); share=isBarren?fract(loose):smoothstep(.08,.92,fract(loose)); weights[0]=(1.-share.x)*(1.-share.y); weights[1]=share.x*(1.-share.y); weights[2]=(1.-share.x)*share.y; weights[3]=share.x*share.y;
     for(int i=0;i<4;i++){ vec2 corner=base+vec2(float(i&1),float(i>>1)); int found=int(readGround(corner/coarse,0.).r*255.+.5); if(found!=PAVING) kinds[i]=found; } }
   if(far<.5){ vec2 trail=(p-uGroundFrame.xy)*GROUND_STEP-.5+(specks.yz-.5)*.9*GROUND_STEP; vec2 from=floor(trail), within=smoothstep(0.,1.,fract(trail)); traits.yz=mix(mix(readGround(from,0.).ba,readGround(from+vec2(1.,0.),0.).ba,within.x),mix(readGround(from+vec2(0.,1.),0.).ba,readGround(from+1.,0.).ba,within.x),within.y); }
@@ -156,7 +158,7 @@ const READ_TERRAIN = /* glsl */ `
   if(under>0.&&weights[8]<.02){ float worn=smoothstep(.62,.8,waves.z*.7+fine*.3)*under; weights[8]=0.; kinds[8]=CRAG; for(int i=0;i<4;i++) if(float(kinds[i])==SALT){ weights[8]+=weights[i]*worn; weights[i]*=1.-worn; } }
   Tiling laid=spun; laid.turn=laid.nextTurn=mat2(1.); float blur=1.+7.*smoothstep(.03,.14,max(length(spun.dx),length(spun.dy))); float melted=smoothstep(1.2,5.,blur), calm=smoothstep(.003,.011,max(length(spun.dx),length(spun.dy))), aloft=smoothstep(.01,.024,max(length(spun.dx),length(spun.dy))); spun.dx*=blur; spun.dy*=blur; lair.dx*=blur; lair.dy*=blur; vec4 paint=vec4(0.), detail=vec4(0.); float total=0., grit=0., leafy=0., fringe=isBarren?0.:max(smoothstep(0.,.3,green)*smoothstep(1.,.7,green),smoothstep(0.,.5,4.*green*bare*(1.-bare))); if(uBeyond.w==SALT) for(int i=0;i<10;i++) if(IS_LOOSE) grit+=weights[i];
   float cliff=isCrag?1.-hung:smoothstep(mix(.82,.76,green),mix(.68,.58,green),slope)*(1.-turfed); bool isCovered=cliff>=1.;
-  for(int i=0;i<10&&!isCovered;i++){ if(weights[i]<.06) continue; float layer=float(kinds[i]); Tiling plan=spun; if(kinds[i]==PAVING) plan=laid; else if(under>.5&&(kinds[i]==CRAG||float(kinds[i])==SALT)) plan=lair; vec4 c=readTiled(uSurfaceColor,plan,layer); if(IS_GREEN) c=mix(c,textureLod(uSurfaceColor,vec3((p+bend)/GROUND_TILE*.27,layer),mix(2.,6.,melted)),calm*(kinds[i]==AUTUMN?.8:.6)); else if(kinds[i]==PAVING&&!isBarren) c.rgb*=1.1; if(kinds[i]==SOIL) c.rgb=mix(mix(c.rgb,dot(c.rgb,vec3(.3,.5,.2))*(i<4?vec3(1.1,1.,.84):vec3(1.05,1.,.78)),i<4?.4:.8)*(i<4?mix(vec3(.94,.97,.78),vec3(1.42,1.4,1.13),smoothstep(.06,.4,weights[i])*mix(.8,1.,smoothstep(.35,.85,traits.y+(fine-.5)*.16))):vec3(1.12,1.1,.9)),c.rgb*vec3(.94,.97,.78),under); if(!isBarren&&(kinds[i]==CRAG||kinds[i]==GRAVEL)) c.rgb*=STONE_TONE; if(fringe>0.&&IS_SCATTERED) c.rgb*=mix(vec3(1.),vec3(.8,.8,.7),fringe); float w=pow(weights[i]*(.2+c.a),mix(mix(4.,1.3,fringe),1.2,max(melted,calm*.7)));
+  for(int i=0;i<10;i++) if(!isCovered&&weights[i]>=.06){ float layer=float(kinds[i]); Tiling plan=spun; if(kinds[i]==PAVING) plan=laid; else if(under>.5&&(kinds[i]==CRAG||float(kinds[i])==SALT)) plan=lair; vec4 c=readTiled(uSurfaceColor,plan,layer); if(IS_GREEN) c=mix(c,textureLod(uSurfaceColor,vec3((p+bend)/GROUND_TILE*.27,layer),mix(2.,6.,melted)),calm*(kinds[i]==AUTUMN?.8:.6)); else if(kinds[i]==PAVING&&!isBarren) c.rgb*=1.1; if(kinds[i]==SOIL) c.rgb=mix(mix(c.rgb,dot(c.rgb,vec3(.3,.5,.2))*(i<4?vec3(1.1,1.,.84):vec3(1.05,1.,.78)),i<4?.4:.8)*(i<4?mix(vec3(.94,.97,.78),vec3(1.42,1.4,1.13),smoothstep(.06,.4,weights[i])*mix(.8,1.,smoothstep(.35,.85,traits.y+(fine-.5)*.16))):vec3(1.12,1.1,.9)),c.rgb*vec3(.94,.97,.78),under); if(!isBarren&&(kinds[i]==CRAG||kinds[i]==GRAVEL)) c.rgb*=STONE_TONE; if(fringe>0.&&IS_SCATTERED) c.rgb*=mix(vec3(1.),vec3(.8,.8,.7),fringe); float w=pow(weights[i]*(.2+c.a),mix(mix(4.,1.3,fringe),1.2,max(melted,calm*.7)));
     if(isBarren){ bool isLoose=IS_LOOSE; if(uBeyond.w==SALT) c.rgb=isLoose?mix(c.rgb,vec3(.8,.77,.74)*mix(1.,.78,under)*(.4+.6*c.a),.7-.25*grit):c.rgb*mix(1.,mix(.62,.85,under),smoothstep(0.,.6,grit)); c.rgb*=mix(1.,float(kinds[i])==SALT?.8:kinds[i]==CRAG?1.12:1.,under); w=exp(2.6*weights[i]+3.2*(isLoose?.44+(c.a-.5)*.3:c.a))*smoothstep(0.,.3,weights[i]); }
     if(crust>0.&&(i>3||kinds[i]==CRAG)) w=pow(soil*(.2+c.a),mix(4.,1.2,max(melted,calm*.7)))*weights[i]/soil;
     paint+=c*w; vec4 relief=readRelief(plan,layer); if(kinds[i]==GRAVEL) relief.xy=mix(vec2(.5),relief.xy,.5); detail+=relief*w; total+=w; if(IS_GREEN) leafy+=w; }
@@ -203,13 +205,13 @@ const READ_TERRAIN = /* glsl */ `
   float sunk=0., soaked=0.; { if(shore.a>0.){ bool isWall=shore.a<.3; if(isWall) over+=(1.-traits.x)*3.; float rough=(wavy-.5)*.5+(fine-.5)*.35, ragged=(specks.x-.5)*.5+(paint.a-.5)*.35;
     float away=over/clamp(length(vWorldNormal.xz),.1,1.), spread=smoothstep(.34,.66,wavy*.55+fine*.45), banked=isBarren?0.:1., wide=mix(mix(mix(.2,1.15,spread),mix(.18,.8,spread),lush),mix(.2,.6,spread),banked); float edgeAway=away/wide+ragged*.6;
     float core=0., wet=mix(smoothstep(1.12,.88,edgeAway),smoothstep(mix(.95,.62,step(.75,shore.a)),mix(.3,.12,step(.75,shore.a)),over+rough),cliff); sunk=smoothstep(.02,-.06,over); if(isWall){ core=smoothstep(.4,.8,traits.x+(wavy-.5)*.5+(fine-.5)*.3); wet=max(smoothstep(1.3,-1.3,over+(wavy-.5)*2.6+rough)*smoothstep(0.,.8,traits.x),core)*cliff; soaked=wet; sunk=0.; } damp=max(damp,isWall?wet*mix(.7,1.,core):max(sunk,smoothstep(.24,.08,over+rough*.15))); vec3 mud=textureLod(uSurfaceColor,vec3(p/2.7,${findLayerIndex("mud")}.),1.5).rgb; paint.rgb=mix(paint.rgb,mud*1.05,wet*max(lush,banked*.45)*(1.-cliff)*.8); lush*=1.-wet*.8; paint.rgb*=mix(1.,mix(.62,isWall?.47:mix(.84,.42,step(.75,shore.a)),cliff),wet*(1.-sunk));
-    if(uBeyond.w==SALT){ float crust=smoothstep(.95,1.2,edgeAway)*smoothstep(2.1,1.3,edgeAway+(crumbs.y-.5)*1.4)*mix(1.,smoothstep(.74,.88,waves.y*.6+waves.w*.4),under)*(1.-cliff)*.8; paint.rgb=mix(paint.rgb,mix(vec3(.95,.94,.92),paint.rgb*1.2+.04,under),crust); damp*=1.-crust*.8; }
+    if(isBarren&&uBeyond.w==SALT){ float crust=smoothstep(.95,1.2,edgeAway)*smoothstep(2.1,1.3,edgeAway+(crumbs.y-.5)*1.4)*mix(1.,smoothstep(.74,.88,waves.y*.6+waves.w*.4),under)*(1.-cliff)*.8; paint.rgb=mix(paint.rgb,mix(vec3(.95,.94,.92),paint.rgb*1.2+.04,under),crust); damp*=1.-crust*.8; }
     if(under>0.&&shore.a<.75){ float brink=under*smoothstep(.985,.9,facing.y)*smoothstep(1.2,.1,over+rough)*(1.-sunk); paint.rgb*=1.-.55*brink; damp=max(damp,brink*.8); }
     if(sunk>0.){ float river=step(.75,shore.a), deep=rough*.3-over, silt=sunk*mix(smoothstep(.1,.75,deep)*mix(.55,.45,river),.35+.5*smoothstep(-.05,.35,deep),banked*(1.-.6*cliff)); paint.rgb=mix(paint.rgb,mud*(.7+.35*wavy)*(1.+.7*banked),silt); paint.rgb*=mix(1.,mix(max(mix(.7,.8,river),banked*.95),mix(mix(.42,.6,under),.5,river)+.15*banked,smoothstep(0.,mix(.8,2.2,under),deep)),sunk); detail.b=mix(detail.b,1.,sunk*.7); lush*=1.-sunk; } } }`
   .replaceAll("ROCK_TILE", "2.7").replaceAll("STONE_TONE", "vec3(.98,.95,.88)").replaceAll("EARTHEN_FLOCK", EARTHEN_FLOCK.toFixed(2)).replaceAll("GROUND_STEP", "uGroundScale")
   .replaceAll("GROUND_TILE", GROUND_TILE.toFixed(1))
   .replace(/PAVED\((\d)\)/g, "kinds[$1]==PAVING").replaceAll("PAVING", String(findLayerIndex("cobble")))
-  .replaceAll("IS_GREEN", isLayer("kinds[i]", ["grass", "meadow", "moss", "autumn"])).replace("IS_BEYOND_GREEN", isLayer("int(uBeyond.w+.5)", ["grass", "meadow", "moss", "autumn"])).replaceAll("IS_LOOSE", isLayer("kinds[i]", ["earth", "mud", "gravel", "sand"])).replaceAll("IS_SCATTERED", isLayer("kinds[i]", ["gravel", "sand"])).replace("AUTUMN_LAYER", `${findLayerIndex("autumn")}.`).replaceAll("CRAG", String(findLayerIndex("rock"))).replaceAll("GRAVEL", String(findLayerIndex("gravel"))).replaceAll("SOIL", String(findLayerIndex("earth"))).replaceAll("SALT", `${findLayerIndex("salt")}.`).replaceAll("MOSSY", `${findLayerIndex("moss")}.`).replace("EARTH,GRASS,MEADOW,MOSS,AUTUMN", (["earth", "grass", "meadow", "moss", "autumn"] as const).map(findLayerIndex).join(",")).replace("AUTUMN", String(findLayerIndex("autumn")));
+  .replaceAll("IS_GREEN", isLayer("kinds[i]", GREEN_LAYERS)).replaceAll("IS_LOOSE", isLayer("kinds[i]", ["earth", "mud", "gravel", "sand"])).replaceAll("IS_SCATTERED", isLayer("kinds[i]", ["gravel", "sand"])).replace("AUTUMN_LAYER", `${findLayerIndex("autumn")}.`).replaceAll("CRAG", String(findLayerIndex("rock"))).replaceAll("GRAVEL", String(findLayerIndex("gravel"))).replaceAll("SOIL", String(findLayerIndex("earth"))).replaceAll("SALT", `${findLayerIndex("salt")}.`).replaceAll("MOSSY", `${findLayerIndex("moss")}.`).replace("EARTH,GRASS,MEADOW,MOSS,AUTUMN", (["earth", "grass", "meadow", "moss", "autumn"] as const).map(findLayerIndex).join(",")).replace("AUTUMN", String(findLayerIndex("autumn"))));
 
 /// Ліхтарі без тіней не світять крізь стіну: частку заступленого вогню вже пораховано в обʼємі. Рядок працює лише всередині main.
 export const HIDE_LAMPS = /* glsl */ `
@@ -243,7 +245,7 @@ const PUT_MEADOW_TONE = ` if(vKind.x>=${findLayerIndex("cover")}&&vKind.x<=${fin
       float away=distance(vWorld,cameraPosition), gloomy=smoothstep(soilLight*1.1,soilLight*.45,dot(diffuseColor.rgb,vec3(.33))); vec3 rolled=mix(vec3(1.),findRolling(vWorld.xz),findRollingShare(vWorld)); diffuseColor.rgb=mix(diffuseColor.rgb,soil*vec3(.76,.86,.92)*rolled*rolled*(.72+.5*risen)*clamp(.45+dot(paint.rgb,vec3(.33))*1.6,.62,1.2),lawn*(1.-steep)*max(smoothstep(9.,38.,away),smoothstep(3.,9.,away)*gloomy*.9)*(vKind.x==FLOWERS?.6*(1.-bloom):.88)); diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.5,.2))*vec3(1.17,1.06,.64),.32*lawn*(1.-bloom)); }`.replaceAll("FLOWERS", String(findLayerIndex("flowers")));
 
 const PUT_NORMAL = /* glsl */ `
-  { vec3 bump=vec3(detail.xy*2.-1.,0.); bump.xy*=1.-puddle*.96; bump.xy*=1.-snowed*.7; bump.z=sqrt(max(1.-dot(bump.xy,bump.xy),.05)); vec2 atUv=SURFACE_UV; normal=normalize(findFrame(-vViewPosition,normal,atUv)*bump);
+  { vec3 bump=vec3(detail.xy*2.-1.,0.); bump.xy*=1.-puddle*.96; bump.xy*=1.-snowed*.7; bump.z=sqrt(max(1.-dot(bump.xy,bump.xy),.05)); vec2 atUv=SURFACE_UV; if(!isLeaf) normal=normalize(findFrame(-vViewPosition,normal,atUv)*bump);
     float near=smoothstep(34.,12.,length(vViewPosition)); if(rainy*near>.05){ vec2 r=vWorld.xz*5.; float ring=0.; for(int i=0;i<2;i++){ vec2 cell=floor(r)+float(i)*7.; vec2 f=fract(r)-.5; float t=fract(uTime*.9+fract(sin(dot(cell,vec2(12.98,78.23)))*43758.5)); float d=length(f); ring+=sin((d-t*.6)*38.)*smoothstep(.14,.0,abs(d-t*.6))*(1.-t); r=r*1.31+3.7; } normal=normalize(normal+vec3(ring*.07*rainy*near,0.,ring*.05*rainy*near)); } }`;
 
 /// Плесо віддзеркалює хмари: світлі плями пливуть разом із камерою, тож воду видно й згори.
@@ -289,23 +291,34 @@ function placeLampShadows(shader: WebGLProgramParametersWithUniforms) {
     .replace("#include <shadowmap_vertex>", swap("shadowmap_vertex", /vPointShadowCoord\[ i \] = .*;/, ""));
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <shadowmap_pars_fragment>", swap("shadowmap_pars_fragment", /varying vec4 vPointShadowCoord.*;/, "uniform mat4 pointShadowMatrix[ NUM_POINT_LIGHT_SHADOWS ];"))
-    .replace("#include <lights_fragment_begin>", swap("lights_fragment_begin", "vPointShadowCoord[ i ]", LAMP_SPOT));
+    .replace("#include <lights_fragment_begin>", swap("lights_fragment_begin", "vPointShadowCoord[ i ]", LAMP_SPOT)
+      /// Лампа, що сюди не дістає, не коштує й читання власної тіні.
+      .replace(/(getPointLightInfo\(.*\);)([^]*?RE_Direct\( directLight.*\);)/, "$1 if ( directLight.visible ) {$2 }"));
 }
 
+/// "depth" лише вирізає й лишає глибину; "seen" фарбує те, що глибина вже відібрала, тож сам нічого не вирізає.
+const PASSES = {
+  solid: { whole: READ_SOLID, depth: `${READ_SOLID} gl_FragColor=vec4(0.); return;`, seen: READ_SOLID.replaceAll("discard;", ";") },
+  terrain: { whole: "", depth: "gl_FragColor=vec4(0.); return;", seen: "" },
+};
+export type WorldKind = keyof typeof PASSES;
+export type WorldPass = keyof typeof PASSES[WorldKind];
+
 /// Той самий матеріал для стін, ґрунту й дахів: різниться лише звідки береться малюнок поверхні.
-export function createWorldMaterial(shared: SharedUniforms, kind: "solid" | "terrain"): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ side: DoubleSide, shadowSide: DoubleSide });
+export function createWorldMaterial(shared: SharedUniforms, kind: WorldKind, pass: WorldPass = "whole"): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ side: DoubleSide, shadowSide: DoubleSide, colorWrite: pass !== "depth", ...(pass === "seen" ? { depthFunc: EqualDepth, depthWrite: false } : {}) });
   const isTerrain = kind === "terrain";
-  material.customProgramCacheKey = () => `world-${kind}`;
+  if (isTerrain) material.defines!.IS_BARREN = "true";
+  material.customProgramCacheKey = () => `world-${kind}-${PASSES[kind][pass]}`;
   const ground = { uGround: { value: new DataTexture(new Uint8Array(4), 1, 1) as Texture }, uGroundFrame: { value: new Vector4(0, 0, 1, 1) }, uGroundScale: { value: 1 }, uBeyond: { value: new Vector4() } };
   material.userData.ground = ground;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, isTerrain ? ground : {});
+    Object.assign(shader.uniforms, shared, isTerrain ? material.userData.ground : {});
     writeVertex(shader, isTerrain);
     placeLampShadows(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${COMMON_PARS}${SURFACE_PARS}${FIELD_PARS}${isTerrain ? ROCK_BEDS + TERRAIN_PARS : SOLID_PARS + BREAK_PARS}`)
-      .replace("#include <map_fragment>", `${isTerrain ? READ_SPACE + READ_TERRAIN : READ_SOLID + READ_SPACE}${PUT_SURFACE.replace("GROWTH", isTerrain ? "" : GROW_MOSS)}${isTerrain ? "" : PUT_MEADOW_TONE}`)
+      .replace("#include <map_fragment>", `${PASSES[kind][pass]}${READ_SPACE}${isTerrain ? READ_TERRAIN : ""}${PUT_SURFACE.replace("GROWTH", isTerrain ? "" : GROW_MOSS)}${isTerrain ? "" : PUT_MEADOW_TONE}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=clamp(surfaceRough,.05,1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor=metal*.92;")
       .replace("#include <normal_fragment_begin>", isTerrain ? "vec3 normal=normalize(vNormal); if(cliff>.003) normal=normalize(mix(normal,normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),cliff*(isBarren?.45:.8))); vec3 nonPerturbedNormal=normal;" : "float faceDirection=gl_FrontFacing?1.:-1.; vec3 normal=normalize(vNormal)*(isLeaf?1.:faceDirection); if(isLeaf&&vSoil>=0) normal=normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),.85*(1.-above))); vec3 nonPerturbedNormal=normal;")
@@ -324,6 +337,12 @@ export function aimGround(material: Material, { texture, beyond, beyondTone, min
   ground.uGroundFrame.value.set(minX, minZ, columns, rows);
   ground.uGroundScale.value = 1 / step;
   ground.uBeyond.value.set(...beyondTone, beyond);
+  /// Гола земля й зелена рахуються різними гілками: сталою в шейдері зайва нічого не коштує.
+  /// shortcut: новий ґрунт на краю карти перезбирає шейдер землі, готувати обидва наперед — якщо в редакторі це помітять.
+  const isBarren = String(!GREEN_LAYERS.some((layer) => findLayerIndex(layer) === beyond));
+  if (material.defines!.IS_BARREN === isBarren) return;
+  material.defines!.IS_BARREN = isBarren;
+  material.needsUpdate = true;
 }
 
 const SWAY = /* glsl */ ` if(meta.z>0.){
@@ -375,7 +394,7 @@ function writeVertex(shader: WebGLProgramParametersWithUniforms, isTerrain: bool
     : "attribute vec3 color; attribute vec4 meta; attribute vec4 sprig; flat varying ivec2 vKind; flat varying int vSoil; flat varying vec3 vSoilTone; varying float vGlow; varying float vSway; uniform highp sampler2D uParts;\n" + `const vec3 TONES[${TONES_IN_ORDER.length}]=vec3[](${TONES_IN_ORDER.map((tone) => `vec3(${tone.map((value) => value.toFixed(3)).join(",")})`).join(",")});`;
   const write = isTerrain ? "vTint=vec3(.5*sqrt(max(1.+shade.x,.2))); vSurface=vec2(shade.y,shade.z+2.*(1.-shade.w));" : `vTint=color; vSurface=uv; vKind=ivec2(meta.x+.5,meta.y+${PART_MIDDLE}.5); vSoil=-1; vSoilTone=vec3(1.); vGlow=meta.w; vSway=meta.z;\n if(meta.z<0.){ float cut=texelFetch(uParts,ivec2(vKind.y%64,vKind.y/64),0).y-modelMatrix[3].y; transformed=cut>position.y&&cut<position.y-meta.z?vec3(position.x,cut-.024+.04*min(meta.w,.5)+.0002*float(vKind.y%5),position.z):vec3(0.); }\n#ifdef USE_INSTANCING\n if(sprig.w<0.){ vKind.y=int(sprig.x+.5); int side=int(fract(meta.x)*10.+.5); if(side>0){ vec3 wide=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz)); vSurface=side==1?uv.yx*wide.zy:side==2?uv*wide.xz:uv*wide.xy; } if(meta.y>.5) vTint*=mod(floor(sprig.y/vec3(65536.,256.,1.)),256.)/64.; if(sprig.z<0.){ vec3 spot=instanceMatrix[3].xyz; vSurface+=fract(vec2(spot.x*.37+spot.z*.53,spot.y*.71+spot.x*.19)); if(vGlow==0.) vGlow=sprig.z*(sprig.w==-2.?1.:1.-max(0.,normal.z*(sprig.w+2.))); } }\n else if(sprig.w>0.){ int look=int(sprig.x+.5); vKind.x=look/64%64; vSoil=look%64-1; vSoilTone=TONES[look/4096]; vSurface+=sprig.yz; transformed*=1.-smoothstep(sprig.w*.75,sprig.w,distance(cameraPosition,instanceMatrix[3].xyz)); }\n#endif\n`;
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", `#include <common>\nuniform float uTime; uniform vec2 uWind; varying vec3 vWorld; varying vec3 vWorldNormal; varying vec2 vSurface; centroid varying vec3 vTint;\n${pars}`)
+    .replace("#include <common>", `#include <common>\ninvariant gl_Position; uniform float uTime; uniform vec2 uWind; varying vec3 vWorld; varying vec3 vWorldNormal; varying vec2 vSurface; centroid varying vec3 vTint;\n${pars}`)
     .replace("#include <begin_vertex>", `#include <begin_vertex>\n${write}${isTerrain ? "" : SWAY}`)
     .replace("#include <project_vertex>", `#include <project_vertex>\n${PUT_WORLD}`);
 }

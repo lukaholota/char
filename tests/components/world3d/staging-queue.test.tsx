@@ -20,20 +20,20 @@ const buildCast = (seq: number, spell: string) =>
 const buildGoblinRoll = (seq: number, kind: "attack" | "damage") =>
   ({ ...buildCast(seq, ""), authorUserId: 1, source: "CREATURE", fromCreatureId: 9, roll: { ...EMPTY_GAME_ROLL, total: 5 }, heroTarget: { persId: 11, name: "Каель", kind, isHit: true, damage: kind === "damage" ? 5 : null } }) as unknown as GameRollEventView;
 
-function openScene() {
+function openScene(isReady = () => true) {
   const [cancelEffect, cancelSound] = [vi.fn(), vi.fn()];
   const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, cancel: cancelEffect }));
   const crew = { act: vi.fn((_key: string, _act: string) => 0), hold: vi.fn(), release: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
-  const staging = openStaging({ world: { sceneId: 1 }, crew, effects: { play }, sound: { play: () => cancelSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
+  const staging = openStaging({ world: { sceneId: 1 }, crew, effects: { play, isReady, prepare: () => ({ windup: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: () => cancelSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
   const playOut = () => {
     for (let step = 0; step < 200; step += 1) staging.update!(0.1);
     return play.mock.calls.map(([cue]) => cue.spell);
   };
-  return { staging, playOut, crew, cancelEffect, cancelSound };
+  return { staging, playOut, play, crew, cancelEffect, cancelSound };
 }
 
 beforeEach(() => resetLiveSession(SESSION));
-afterEach(() => resetLiveSession(null));
+afterEach(() => { resetLiveSession(null); vi.restoreAllMocks(); });
 
 describe("черга показів", () => {
   it("історія, що дійшла вже після входу в 3D, не програється; нове заклинання — так", () => {
@@ -81,6 +81,78 @@ describe("черга показів", () => {
     expect(crew.release).toHaveBeenCalledTimes(releases);
     addGameEvents(SESSION, [{ ...buildCast(12, ""), roll: EMPTY_GAME_ROLL, cancelsSeq: 9 } as GameRollEventView]);
     expect(cancelEffect).toHaveBeenCalledTimes(1);
+    staging.dispose();
+  });
+});
+
+describe("поки ефекти ще їдуть", () => {
+  const strike = (kind: "attack" | "damage", isWithoutCue = false) => {
+    const event = buildGoblinRoll(20, kind);
+    return isWithoutCue ? event : { ...event, roll: { ...event.roll, worldCue: buildCast(20, "").roll!.worldCue } } as unknown as GameRollEventView;
+  };
+
+  it("подія без показу в світі їх не чекає", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut, crew } = openScene(() => false);
+    addGameEvents(SESSION, [strike("attack", true)]);
+    playOut();
+    expect(crew.act.mock.calls.map(([key]) => key)).toContain("hero:1");
+    staging.dispose();
+  });
+
+  it("подія з показом чекає готовності й тоді починається", () => {
+    setConnectionStatus(SESSION, "live");
+    let isReady = false;
+    const { staging, playOut, crew } = openScene(() => isReady);
+    addGameEvents(SESSION, [buildCast(21, "Shield")]);
+    expect(playOut()).toEqual([]);
+    expect([staging.update!(0.1), crew.act.mock.calls.length]).toEqual([true, 0]);
+    isReady = true;
+    expect(playOut()).toEqual(["shield"]);
+    staging.dispose();
+  });
+
+  it("довше за три секунди удар і число не стоять", () => {
+    setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { staging, playOut, crew } = openScene(() => false);
+    addGameEvents(SESSION, [strike("damage")]);
+    clock.mockReturnValue(3900);
+    playOut();
+    expect(crew.act).not.toHaveBeenCalled();
+    clock.mockReturnValue(4100);
+    playOut();
+    expect(crew.act.mock.calls.map(([key]) => key)).toEqual(["creature:9", "hero:1"]);
+    staging.dispose();
+  });
+
+  it("чекаємо раз на вхід: нова подія після межі вже не стоїть", () => {
+    setConnectionStatus(SESSION, "live");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { staging, playOut, play } = openScene(() => false);
+    addGameEvents(SESSION, [strike("damage")]);
+    clock.mockReturnValue(4100);
+    playOut();
+    play.mockClear();
+    addGameEvents(SESSION, [buildCast(21, "Shield")]);
+    expect(playOut()).toEqual(["shield"]);
+    staging.dispose();
+  });
+
+  it("чекання не робить подію застарілою, а схована вкладка — робить", () => {
+    setConnectionStatus(SESSION, "live");
+    let isReady = false;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const { staging, playOut } = openScene(() => isReady);
+    addGameEvents(SESSION, [buildCast(21, "Shield")]);
+    clock.mockReturnValue(3500);
+    expect(playOut()).toEqual([]);
+    isReady = true;
+    clock.mockReturnValue(14_000);
+    expect(playOut()).toEqual(["shield"]);
+    addGameEvents(SESSION, [buildCast(22, "Light")]);
+    clock.mockReturnValue(27_000);
+    expect(playOut()).toEqual(["shield"]);
     staging.dispose();
   });
 });

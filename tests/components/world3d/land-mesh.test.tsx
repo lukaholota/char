@@ -1,4 +1,4 @@
-import { Vector3, type Mesh, type Object3D } from "three";
+import { Raycaster, Vector3, type Mesh, type Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 import { WorldMesh } from "@/components/games/world3d/world-mesh";
@@ -166,3 +166,22 @@ describe("показ порціями", () => {
 });
 
 const readBuilt = (mesh: WorldMesh) => mesh.root.children.filter((part) => part !== mesh.land.root).flatMap(listMeshes).map(readMesh).sort();
+
+describe("викопана яма", () => {
+  it.each([[0, false], [30, false], [0, true], [30, true]])("на кутах довкола неї немає дірок у небо (поворот %i, легкий профіль %s)", (yaw, isLight) => {
+    /// Краї не лягають на сітку землі, тож вирізані клітинки заходять за яму на 20 см.
+    const pit: CutNode = { ...cut, yaw, size: [3600, 2500, 2600] };
+    const { land } = openWorld([...tiles, pit], isLight);
+    land.root.updateMatrixWorld(true);
+    const holes: string[] = [];
+    for (const [sideX, sideZ] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
+      for (let outX = 0.03; outX < 0.6; outX += 0.08)
+        for (let outZ = 0.03; outZ < 0.6; outZ += 0.08) {
+          const from = new Vector3(sideX * (pit.size[0] / 2000 + outX), 20, sideZ * (pit.size[2] / 2000 + outZ)).applyAxisAngle(new Vector3(0, 1, 0), (yaw * Math.PI) / 180);
+          from.x += pit.at[0] / 1000;
+          from.z += pit.at[2] / 1000;
+          if (!new Raycaster(from, new Vector3(0, -1, 0)).intersectObject(land.root).length) holes.push(`${sideX * outX} ${sideZ * outZ}`);
+        }
+    expect(holes).toEqual([]);
+  }, 20_000);
+});

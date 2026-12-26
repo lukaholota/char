@@ -24,8 +24,8 @@ import { startSummonCast, useSummonCastStore } from "@/lib/components/game/summo
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
-const familiar = { engName: "Find Familiar", name: "Пошук фамільяра", isKnown: true, creatures: [{ key: "owl", name: "Сова", isChainOnly: false }, { key: "imp", name: "Імп (Бісеня)", isChainOnly: true }] };
-const steed = { engName: "Find Steed", name: "Пошук скакуна", isKnown: false, creatures: [{ key: "warhorse", name: "Бойовий кінь", isChainOnly: false }] };
+const familiar = { engName: "Find Familiar", name: "Пошук фамільяра", isKnown: true, creatures: [{ key: "owl", name: "Сова", isChainOnly: false, size: "TINY" }, { key: "imp", name: "Імп (Бісеня)", isChainOnly: true, size: "TINY" }] };
+const steed = { engName: "Find Steed", name: "Пошук скакуна", isKnown: false, creatures: [{ key: "warhorse", name: "Бойовий кінь", isChainOnly: false, size: "LARGE" }] };
 
 afterEach(() => {
   cleanup();
@@ -76,6 +76,19 @@ describe("панель виклику істоти", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Інше заклинання/ }));
     expect(screen.getByRole("list", { name: "Заклинання виклику" })).toBeTruthy();
+  });
+
+  it("у 3D панель лише віддає обрану істоту: місце вибирають у світі, а сервера вона не кличе", async () => {
+    mocks.listSummonSpellsAction.mockResolvedValue({ ok: true, value: [familiar, steed] });
+    useSummonCastStore.setState({ cast: { sessionId: 7, spellEngName: "Find Familiar" } });
+    const [onChoose, onClose] = [vi.fn(), vi.fn()];
+    render(<SummonPanel sessionId={7} onChoose={onChoose} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Сова" }));
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(familiar.creatures[0]);
+    expect(mocks.summonMapCreatureAction).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Інше заклинання/ })).toBeNull();
+    expect(screen.getByText(/Далі оберете місце/)).toBeTruthy();
   });
 
   it("список не завантажився — каже про це, а не показує порожнечу", async () => {

@@ -25,7 +25,7 @@ vi.mock("@/components/games/world3d/hero/hero-textures", () => {
 });
 vi.mock("@/components/games/world3d/actors/portrait-figure", () => ({ PortraitFigure: function PortraitFigure() { return shelf.figure; } }));
 vi.mock("@/components/games/world3d/actors/actor-label", () => ({ ActorLabel: class { show() {} place() {} remove() {} } }));
-vi.mock("@/components/games/world3d/actors/actor-ring", () => ({ ActorRing: class { mark() {} float() {} dispose() {} } }));
+vi.mock("@/components/games/world3d/actors/actor-ring", () => ({ ActorRing: class { mark() {} drape() {} float() {} dispose() {} } }));
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 
 import { ActorCrew } from "@/components/games/world3d/actors/actor-crew";

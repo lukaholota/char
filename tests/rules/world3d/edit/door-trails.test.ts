@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layDoorTrails, listDoors, type Door } from "@/rules/world3d/edit/door-trails";
+import { buildWildCells } from "@/rules/world3d/edit/growth";
 import { readCell, trimBuilding } from "@/rules/world3d/edit/trim";
 import type { PropNode, SlabNode, TerrainNode, TerrainPaint, WallOpening, WorldNode, ZoneNode } from "@/rules/world3d/nodes";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
@@ -78,6 +79,14 @@ describe("стежка від дверей до вулиці", () => {
     const patch: FindPaint = (x, z) => (Math.abs(x) < 2000 && z > 8000 && z < 12_000 ? "earth" : "grass");
     const far: FindPaint = (_, z) => (z > 27_000 ? "earth" : "grass");
     for (const paint of [patch, far]) expect(listEarth(lay(house, buildLand(paint))).filter(([, z]) => z > 4000 && z < 8000)).toEqual([]);
+  });
+
+  it("вузька вулиця притягує стежку, а слід воза такої ж довжини — ні", () => {
+    const track: FindPaint = (x, z) => (Math.abs(x) < 16_000 && z > 8000 && z < 9000 ? "earth" : "grass");
+    const grow = (code: string) => buildLand(track).map((tile) => ({ ...tile, growth: { ...buildWildCells(tile), seed: 1, density: code.repeat(tile.columns * tile.rows) } }));
+    const listApproach = (code: string) => listEarth(lay(house, grow(code))).filter(([, z]) => z > 4000 && z < 8000);
+    expect(listApproach("0").length).toBeGreaterThan(3);
+    expect(listApproach("1")).toEqual([]);
   });
 
   it("вікно, внутрішні двері й двері на поверсі стежки не дають", () => {

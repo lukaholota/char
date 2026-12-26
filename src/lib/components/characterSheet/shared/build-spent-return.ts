@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-type SpentThing = "Комірку" | "Очки заклинань" | "Використання" | "Заряди";
+type SpentThing = "Слот заклинань" | "Очки заклинань" | "Використання" | "Заряди";
 
 /// Дія для прицілу, закритого без кидка. Повернення чекає на витрату, тож при збої мережі стає в чергу після неї; відхилену витрату не повертає.
 export function buildSpentReturn(spending: Promise<boolean>, restore: () => Promise<boolean>, what: SpentThing): () => void {

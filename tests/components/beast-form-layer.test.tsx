@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Skills } from "@prisma/client";
 import type { PersWithRelations } from "@/lib/actions/pers";
 import { getAllCreatures } from "@/lib/bestiaryData";
@@ -12,6 +13,8 @@ import SkillsSlide from "@/lib/components/characterSheet/slides/SkillsSlide";
 import MainStatsSlide from "@/lib/components/characterSheet/slides/MainStatsSlide";
 import { BeastHitPointsDialog } from "@/lib/components/characterSheet/BeastHitPointsDialog";
 import { damageBeastForm } from "@/server/db/wildshape-actions";
+import { applyHpChange } from "@/lib/actions/combat-actions";
+import { requestHeroDamage } from "@/lib/components/game/hero-damage";
 
 /// KR24.4. Другий шар перевіряється там, де його бачить гравець: змінене значення несе поруч
 /// власне ([Р-5]), незмінене — ні, а повний статблок читається з листа, не виходячи з нього.
@@ -262,6 +265,33 @@ describe("діалог хітів листа", () => {
     fireEvent.submit(damageField.closest("form")!);
     await waitFor(() => expect(screen.getAllByText(String(currentHp)).length).toBeGreaterThan(0));
     await waitFor(() => expect(onFallen).toHaveBeenCalledTimes(times));
+  });
+});
+
+class ErrorScreen extends Component<{ children: ReactNode }> {
+  state = { hasFailed: false };
+  static getDerivedStateFromError = () => ({ hasFailed: true });
+  render = () => (this.state.hasFailed ? <p>Помилка 500</p> : this.props.children);
+}
+
+describe("BUG-095: кімната змінила хіти, а запит листа зірвався", () => {
+  it.each([
+    ["обрив", () => vi.mocked(applyHpChange).mockRejectedValueOnce(new Error("Failed to fetch"))],
+    ["порожня відповідь", () => vi.mocked(applyHpChange).mockResolvedValueOnce(undefined as never)],
+  ])("%s — лист на місці, наступна подія знову оновлює хіти", async (name, breakRequest) => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const hit = (operationId: string) => requestHeroDamage({ persId: 1, amount: 6, operationId, isAppliedOnServer: true });
+    render(<ErrorScreen><MainStatsSlide pers={buildDruid()} /></ErrorScreen>);
+    breakRequest();
+    await act(async () => hit(`${name}-1`));
+    expect(applyHpChange).toHaveBeenLastCalledWith(expect.objectContaining({ operationId: `${name}-1` }));
+    expect(screen.queryByText("Помилка 500")).toBeNull();
+    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
+
+    vi.mocked(applyHpChange).mockResolvedValueOnce({ success: true, currentHp: 18 } as never);
+    await act(async () => hit(`${name}-2`));
+    expect(screen.getAllByText("18").length).toBeGreaterThan(0);
+    consoleError.mockRestore();
   });
 });
 

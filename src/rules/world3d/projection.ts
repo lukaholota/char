@@ -4,8 +4,8 @@ type NodeOf<Kind extends WorldNodeKind> = Extract<WorldNode, { kind: Kind }>;
 type FieldsByKind = { [Kind in WorldNodeKind]: readonly (keyof NodeOf<Kind>)[] };
 
 const COMMON_FIELDS = ["id", "kind", "at", "yaw"] as const;
-type GmField = "name" | "group" | "level" | "isSecret" | "isLocked" | "isBarred";
-const OPENING_FIELDS = ["id", "kind", "at", "width", "height", "sill", "isOpen"] as const satisfies readonly (keyof WallOpening)[];
+type GmField = "name" | "group" | "level" | "isSecret" | "isLocked" | "isBarred" | "target" | "trap";
+const OPENING_FIELDS = ["id", "kind", "at", "width", "height", "sill", "isOpen", "hasCurtain", "isCurtained"] as const satisfies readonly (keyof WallOpening)[];
 
 /// Що гравець дізнається про вузол. Поля поза переліком до нього не доходять, тож нове поле майстра не витече саме.
 const PLAYER_FIELDS = {
@@ -20,7 +20,7 @@ const PLAYER_FIELDS = {
   bridge: ["size", "style", "rise", "drop"],
   block: ["size", "material", "shape"],
   hatch: ["size", "material", "isOpen"],
-  prop: ["model", "scale", "tint"],
+  prop: ["model", "scale", "tint", "pulls"],
   light: ["style", "color", "power", "reach", "isOff"],
   zone: ["size", "use"],
   asset: ["assetId", "version", "size", "scale", "isPassable"],
@@ -34,12 +34,18 @@ const GM_ONLY_ZONES = ["danger", "note"];
 
 /// Гравець отримує лише те, що міг би побачити: таємні вузли зникають, таємні двері стають глухою стіною, засув — просто зачиненими дверима.
 export function projectWorldForPlayer(document: WorldDocument, runtime: WorldRuntime): { document: WorldDocument; runtime: WorldRuntime } {
-  const nodes = document.nodes.filter((node) => isShown(node, runtime)).map((node) => projectNode(node, runtime));
+  const nodes = document.nodes.filter((node) => isShownToPlayers(node, runtime)).map((node) => projectNode(node, runtime));
   return { document: { settings: projectSettings(document.settings, nodes), nodes }, runtime: projectRuntime(nodes, runtime) };
 }
 
 export const isRevealed = (key: string, runtime: WorldRuntime) => runtime.revealed.includes(key) || runtime.openings[key] === "open";
-const isShown = (node: WorldNode, runtime: WorldRuntime) => (!node.isSecret || isRevealed(node.id, runtime)) && !(node.kind === "zone" && GM_ONLY_ZONES.includes(node.use));
+/// Пастка завжди таємна, доки не спрацює або майстер не покаже її сам.
+const isTrapShown = (id: string, runtime: WorldRuntime) => runtime.traps?.[id]?.state === "sprung" || isRevealed(id, runtime);
+
+export function isShownToPlayers(node: WorldNode, runtime: WorldRuntime): boolean {
+  if (node.kind === "zone" && node.use === "trap") return isTrapShown(node.id, runtime);
+  return (!node.isSecret || isRevealed(node.id, runtime)) && !(node.kind === "zone" && GM_ONLY_ZONES.includes(node.use));
+}
 
 function pickFields<Item extends object>(item: Item, fields: readonly string[]): Item {
   return Object.fromEntries(Object.entries(item).filter(([field]) => fields.includes(field))) as Item;
@@ -47,7 +53,9 @@ function pickFields<Item extends object>(item: Item, fields: readonly string[]):
 
 function projectNode(node: WorldNode, runtime: WorldRuntime): WorldNode {
   const shown = pickFields(node, [...COMMON_FIELDS, ...PLAYER_FIELDS[node.kind]]);
-  return shown.kind === "wall" ? { ...shown, openings: projectOpenings(shown, runtime) } : shown;
+  if (shown.kind === "wall") return { ...shown, openings: projectOpenings(shown, runtime) };
+  /// Важіль видно, а що він перемикає — ні.
+  return shown.kind === "prop" && shown.pulls ? { ...shown, pulls: [] } : shown;
 }
 
 const projectOpenings = (node: WallNode, runtime: WorldRuntime): WallNode["openings"] =>
@@ -55,8 +63,8 @@ const projectOpenings = (node: WallNode, runtime: WorldRuntime): WallNode["openi
     .filter((opening) => !opening.isSecret || isRevealed(buildOpeningKey(node.id, opening.id), runtime))
     .map((opening) => pickFields(opening, OPENING_FIELDS));
 
-function projectSettings({ hour, weather, windPercent, isUnderground, ground, sight, levels }: WorldSettings, nodes: readonly WorldNode[]): WorldSettings {
-  return { hour, weather, windPercent, isUnderground, ground, ...(sight ? { sight } : {}), levels: projectLevels(levels, nodes) };
+function projectSettings({ hour, weather, windPercent, isUnderground, ground, sight, underlay, levels }: WorldSettings, nodes: readonly WorldNode[]): WorldSettings {
+  return { hour, weather, windPercent, isUnderground, ground, ...(sight ? { sight } : {}), ...(underlay?.shownTo === "all" ? { underlay } : {}), levels: projectLevels(levels, nodes) };
 }
 
 /// Поверх, на якому гравцеві ще нічого не видно, видав би таємний льох; назву поверху майстер писав для себе.
@@ -73,5 +81,6 @@ function projectRuntime(nodes: readonly WorldNode[], runtime: WorldRuntime): Wor
     openings: Object.fromEntries(pickKnown(runtime.openings).map(([key, state]) => [key, state === "barred" ? "closed" : state])),
     lights: Object.fromEntries(pickKnown(runtime.lights)),
     revealed: [],
+    ...(runtime.curtains ? { curtains: Object.fromEntries(pickKnown(runtime.curtains)) } : {}),
   };
 }

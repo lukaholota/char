@@ -19,6 +19,9 @@ import { deleteStoredImage, storeScreenshotImage } from "@/server/media/image-up
 
 type Transaction = Prisma.TransactionClient;
 
+/// Картинка 3D-сцени лежить на землі світу, токенів на ній немає.
+export const HAS_FLAT_MAP = { mapImageKey: { not: null }, world: null } satisfies Prisma.GameSceneWhereInput;
+
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 const succeed = <T,>(value: T) => ({ ok: true as const, value });
 
@@ -198,7 +201,7 @@ export async function moveMapTokens(sessionId: number, userId: number, sceneId: 
   const heroIds = moves.heroes.map((move) => move.id);
   const creatureIds = moves.creatures.map((move) => move.id);
   const [scene, heroCount, creatureCount] = await Promise.all([
-    prisma.gameScene.count({ where: { id: sceneId, sessionId, mapImageKey: { not: null } } }),
+    prisma.gameScene.count({ where: { id: sceneId, sessionId, ...HAS_FLAT_MAP } }),
     prisma.gameSessionMember.count({ where: { id: { in: heroIds }, gameSessionId: sessionId, persId: { not: null } } }),
     prisma.gameMapCreature.count({ where: { id: { in: creatureIds }, gameSessionId: sessionId, gameSceneId: sceneId } }),
   ]);
@@ -228,7 +231,7 @@ export async function placeHeroesOnScene(sessionId: number, userId: number, scen
   const result = await prisma.$transaction(async (tx) => {
     const locked = await lockSessionScenes(tx, sessionId);
     const [scene, heroes, owners] = await Promise.all([
-      tx.gameScene.count({ where: { id: sceneId, sessionId, mapImageKey: { not: null } } }),
+      tx.gameScene.count({ where: { id: sceneId, sessionId, ...HAS_FLAT_MAP } }),
       tx.gameSessionMember.findMany({ where: { id: { in: heroIds }, gameSessionId: sessionId, persId: { not: null } }, select: { id: true, userId: true } }),
       tx.gameSessionMember.findMany({ where: { gameSessionId: sessionId, heroSlot: 0, role: { not: "GM" }, persId: { not: null }, ...IN_ACTIVE_PARTY }, select: { userId: true, openSceneId: true } }),
     ]);
@@ -271,14 +274,14 @@ async function checkHeroTokenAccess(sessionId: number, userId: number, sceneId: 
   const viewedSceneId = findViewedSceneId({ activeSceneId: membership.gameSession.activeSceneId, openSceneId: membership.openSceneId });
   if (viewedSceneId === null) return fail("no_map");
   if (sceneId !== viewedSceneId) return fail("scene_changed");
-  const scene = await prisma.gameScene.findFirst({ where: { id: sceneId, sessionId, mapImageKey: { not: null } }, select: { id: true } });
+  const scene = await prisma.gameScene.findFirst({ where: { id: sceneId, sessionId, ...HAS_FLAT_MAP }, select: { id: true } });
   if (!scene || !hero || hero.persId === null) return fail("no_map");
   return succeed({ sceneId: scene.id, isGm: membership.role === "GM" });
 }
 
 type LockedScenes = { activeSceneId: number | null; combatSceneId: number | null };
 
-async function lockSessionScenes(tx: Transaction, sessionId: number): Promise<LockedScenes> {
+export async function lockSessionScenes(tx: Transaction, sessionId: number): Promise<LockedScenes> {
   const [row] = await tx.$queryRaw<{ active_scene_id: number | null; combat_scene_id: number | null }[]>`
     SELECT active_scene_id, CASE WHEN combat_round IS NOT NULL THEN COALESCE(combat_scene_id, active_scene_id) END AS combat_scene_id FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
   return { activeSceneId: row?.active_scene_id ?? null, combatSceneId: row?.combat_scene_id ?? null };

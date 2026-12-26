@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, type Mesh, type Vector3 } from "three";
-import { EMPTY_RUNTIME, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, isCurtainDrawn, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findBurning } from "@/rules/world3d/prop-lights";
 import { isPropModel } from "@/rules/world3d/props";
@@ -9,6 +9,7 @@ import type { Season } from "./draw-trees";
 import { findPropDraw } from "./draw-props";
 import { drawCandles, drawFlame, drawPropFlames } from "./prop-parts";
 import { drawBridge } from "./build-bridges";
+import { createRoofTop } from "./bend-roof";
 import { drawRoof, findRoofSite, type RoofSite } from "./build-roofs";
 import { describeSwings, findWallSwings } from "./door-swing";
 import { drawBlock, drawHatch, drawLadder, drawSlab, drawStairs, drawWall, hasHewnStone } from "./build-structures";
@@ -19,17 +20,21 @@ import { createMesh, isSameList, LandMesh, type WorldMaterials } from "./land-me
 import { createDice, hashText, hexTint, MeshWriter, type Leaf, type PlacedModel } from "./mesh-writer";
 import { easeTurn, isTurning, ModelBatches } from "./model-batches";
 import { findPackedModel } from "./prop-models";
+import { weldVertices } from "./weld-vertices";
+import { countLeaves, shuffleLeaves, thinByDistance } from "./thin-crowns";
 import { findWallSite, isUnderCover, listNeighbours, type WallNeighbours, type WallSite } from "./wall-site";
 
 export type { WorldMaterials };
 
 const CHUNK_METERS = 32;
+/// Другорядне листя міряє відстань саме, тож його клітинки менші за квартал.
+const GROVE_METERS = 16;
 const M = 0.001;
 const GROVE_SIZE = 10;
 const CAVE_DRESSING = "cave-dressing";
 /// Скільки кадру віддавати землі, що ще доробляється.
 const LAND_SLICE_MS = 6;
-type Drawn = { node: WorldNode; stateKey: string; geometry: BufferGeometry; leaves: Leaf[]; models: PlacedModel[]; spin: SpinPart | null; chunk: string };
+type Drawn = { node: WorldNode; stateKey: string; geometry: BufferGeometry; leaves: Leaf[]; models: PlacedModel[]; spin: SpinPart | null; chunk: string; fine: BufferGeometry | null; grove: string; findRoofTop?: (x: number, z: number) => number };
 type Surroundings = { site: WallSite | null; isSheltered: boolean; roofSite?: RoofSite };
 type SpinPart = { geometry: BufferGeometry; place: Matrix4; height: number };
 type LeafMesh = { mesh: Mesh; leaf: Leaf; turn: number };
@@ -37,6 +42,8 @@ type LeafMesh = { mesh: Mesh; leaf: Leaf; turn: number };
 /// Статичний світ: кварталами в одному меші кожен. Змінений вузол перебудовує лише себе й свій квартал.
 export class WorldMesh {
   readonly root = new Group();
+  /// Крутиться без упину, тож до нерухомого світу не належить: копія тіней ліхтарів запамʼятала б колесо застиглим.
+  readonly turning = new Group();
   readonly parts = new Map<string, number>();
   private readonly drawn = new Map<string, Drawn>();
   private readonly chunks = new Map<string, Mesh>();
@@ -44,6 +51,7 @@ export class WorldMesh {
   private readonly spins = new Map<string, Group>();
   /// Квартали, чиї вузли вже змінились, а злитий меш ще старий.
   private readonly stale = new Set<string>();
+  isUnderground = false;
   private burning = findBurning([], EMPTY_RUNTIME);
   private isRough = false;
   private isAssembling = false;
@@ -68,6 +76,9 @@ export class WorldMesh {
     this.parts.set(key, part);
     return part;
   };
+
+  /// На скільки метрів намальований дах вищий за правила; точка світу — у міліметрах. Не дах — нуль.
+  findRoofTop = (id: string, x: number, z: number): number => this.drawn.get(id)?.findRoofTop?.(x, z) ?? 0;
 
   /// isRough — посеред жесту редактора: наступний показ без нього все доробить.
   show(nodes: readonly WorldNode[], runtime: WorldRuntime, isRough = false) {
@@ -105,7 +116,7 @@ export class WorldMesh {
       const next = yield* this.draw(node, runtime, stateKey, { site, isSheltered, roofSite });
       if (before) this.forget(before);
       this.drawn.set(node.id, next);
-      this.stale.add(next.chunk);
+      this.markStale(next);
       this.placeLeaves(next);
       this.placeSpin(next);
       this.models.place(node.id, next.models, runtime.openings[node.id] === "open");
@@ -153,26 +164,32 @@ export class WorldMesh {
   dispose() {
     this.chunks.forEach((mesh) => mesh.geometry.dispose());
     this.leaves.forEach(({ mesh }) => mesh.geometry.dispose());
-    this.drawn.forEach(({ geometry, spin }) => { geometry.dispose(); spin?.geometry.dispose(); });
+    this.drawn.forEach(({ geometry, fine, spin }) => { geometry.dispose(); fine?.dispose(); spin?.geometry.dispose(); });
     this.models.dispose();
     this.land.dispose();
     this.root.removeFromParent();
+    this.turning.removeFromParent();
   }
 
   private *draw(node: WorldNode, runtime: WorldRuntime, stateKey: string, { site, isSheltered, roofSite }: Surroundings): Steps<Drawn> {
     const writer = new MeshWriter(this.isLight);
     writer.isSheltered = isSheltered;
     writer.part = this.findPart(node.id);
+    if (!this.isLight) writer.fine = new MeshWriter();
     let spin: SpinPart | null = null;
     const place = new Matrix4().makeRotationY(toRadians(node.yaw)).setPosition(node.at[0] * M, node.at[1] * M, node.at[2] * M);
     if (node.kind === "prop" && node.model === "millWheel") {
       this.drawNode(writer, node, runtime, site);
       spin = { geometry: writer.build(), place, height: 2.6 * node.scale };
-      return { node, stateKey, geometry: new MeshWriter().build(), leaves: [], models: [], spin, chunk: findChunk(node) };
+      return { node, stateKey, geometry: weldVertices(new MeshWriter().build()), leaves: [], models: [], spin, chunk: findChunk(node), fine: null, grove: "" };
     }
     writer.within(place, () => (node.kind === "roof" ? drawRoof(writer, node, roofSite) : this.drawNode(writer, node, runtime, site)));
     yield;
-    return { node, stateKey, geometry: writer.build(), leaves: writer.leaves, models: writer.models, spin, chunk: findChunk(node) };
+    const solid = writer.build();
+    yield;
+    const fine = writer.fine?.vertexCount ? weldVertices(writer.fine.build()) : null;
+    if (fine) yield;
+    return { node, stateKey, geometry: weldVertices(solid), leaves: writer.leaves, models: writer.models, spin, chunk: findChunk(node), fine, grove: `leaves ${findChunk(node, GROVE_METERS)}`, findRoofTop: node.kind === "roof" && roofSite ? createRoofTop(node, roofSite.joints) : undefined };
   }
 
   private drawNode(writer: MeshWriter, node: WorldNode, runtime: WorldRuntime, site: WallSite | null) {
@@ -190,7 +207,9 @@ export class WorldMesh {
 
   private findSite(node: WallNode, neighbours: WallNeighbours): WallSite {
     const ground = this.ground.findHeight(node.at[0] * M, node.at[2] * M);
-    return findWallSite(node, ground === null ? null : ground / M, neighbours);
+    const site = findWallSite(node, ground === null ? null : ground / M, neighbours);
+    /// У печері порода довкола гола, і мох показав би, де стіну поставили руками.
+    return this.isUnderground ? { ...site, openSides: [] } : site;
   }
 
   /// Ліс зелений, хоч під ним і опале листя; осіннім гай роблять осінній біом або намальована осіння земля.
@@ -203,12 +222,18 @@ export class WorldMesh {
 
   private forget(drawn: Drawn) {
     drawn.geometry.dispose();
-    this.stale.add(drawn.chunk);
+    drawn.fine?.dispose();
+    this.markStale(drawn);
     const spin = this.spins.get(drawn.node.id);
     if (!spin) return;
     drawn.spin?.geometry.dispose();
     spin.removeFromParent();
     this.spins.delete(drawn.node.id);
+  }
+
+  private markStale({ chunk, fine, grove }: Drawn) {
+    this.stale.add(chunk);
+    if (fine) this.stale.add(grove);
   }
 
   private placeLeaves(drawn: Drawn) {
@@ -231,24 +256,30 @@ export class WorldMesh {
     const mesh = createMesh(this.materials, drawn.spin.geometry);
     mesh.position.y = drawn.spin.height;
     group.add(mesh);
-    this.root.add(group);
+    this.turning.add(group);
     this.spins.set(drawn.node.id, group);
   }
 
   private *mergeChunk(chunk: string): Steps<void> {
-    const geometries = [...this.drawn.values()].filter((drawn) => drawn.chunk === chunk).map(({ geometry }) => geometry);
+    const [geometries, leaves] = [[] as BufferGeometry[], [] as BufferGeometry[]];
+    for (const drawn of this.drawn.values()) {
+      if (drawn.chunk === chunk) geometries.push(drawn.geometry);
+      if (drawn.fine && drawn.grove === chunk) leaves.push(drawn.fine);
+    }
     const before = this.chunks.get(chunk);
-    const merged = yield* mergeBySteps(geometries);
+    const merged = yield* mergeBySteps(leaves.length ? leaves : geometries);
+    if (merged && leaves.length) { merged.computeBoundingBox(); shuffleLeaves(merged, leaves.map(countLeaves)); }
     before?.geometry.dispose();
     if (!merged) { before?.removeFromParent(); this.chunks.delete(chunk); return; }
     if (before) { before.geometry = merged; return; }
     const mesh = createMesh(this.materials, merged);
+    if (leaves.length) thinByDistance(mesh);
     this.chunks.set(chunk, mesh);
     this.root.add(mesh);
   }
 }
 
-const findChunk = (node: WorldNode) => `${Math.floor((node.at[0] * M) / CHUNK_METERS)}:${Math.floor((node.at[2] * M) / CHUNK_METERS)}`;
+const findChunk = (node: WorldNode, meters = CHUNK_METERS) => `${Math.floor((node.at[0] * M) / meters)}:${Math.floor((node.at[2] * M) / meters)}`;
 
 function placeLeaf({ mesh, leaf, turn }: LeafMesh) {
   mesh.matrixAutoUpdate = false;
@@ -257,7 +288,7 @@ function placeLeaf({ mesh, leaf, turn }: LeafMesh) {
 }
 
 function findStateKey(node: WorldNode, runtime: WorldRuntime): string {
-  if (node.kind === "wall") return (hasHewnStone(node, runtime) && findPackedModel("fortress-keystone") ? "packed" : "") + node.openings.map((opening) => runtime.openings[`${node.id}:${opening.id}`] ?? "").join();
+  if (node.kind === "wall") return (hasHewnStone(node, runtime) && findPackedModel("fortress-keystone") ? "packed" : "") + node.openings.map((opening) => `${runtime.openings[`${node.id}:${opening.id}`] ?? ""}${isCurtainDrawn(node, opening, runtime) ? "+" : ""}`).join();
   if (node.kind === "prop") { const packed = findPackedModel(node.model); return packed ? `packed ${Object.keys(packed.pieces).length ? runtime.openings[node.id] ?? "" : ""}` : ""; }
   if (node.kind === "hatch") return runtime.openings[node.id] ?? "";
   return node.kind === "light" ? String(runtime.lights[node.id] ?? "") : "";
@@ -267,7 +298,7 @@ function findStateKey(node: WorldNode, runtime: WorldRuntime): string {
 const freeAfterUpload = (attribute: BufferAttribute) => attribute.onUpload(() => { attribute.array = new Float32Array(0); });
 
 /// Кількість вершин усіх стін кварталу відома наперед, тож зливаємо без проміжних масивів.
-export const mergeSolids = (geometries: readonly BufferGeometry[]) => finishSteps(mergeBySteps(geometries));
+export const mergeSolids = (geometries: readonly BufferGeometry[]) => finishSteps(mergeBySteps(geometries.map(weldVertices)));
 
 function* mergeBySteps(geometries: readonly BufferGeometry[]): Steps<BufferGeometry | null> {
   const total = geometries.reduce((sum, geometry) => sum + geometry.getAttribute("position").count, 0);
@@ -281,8 +312,23 @@ function* mergeBySteps(geometries: readonly BufferGeometry[]): Steps<BufferGeome
     merged.setAttribute(name, freeAfterUpload(new BufferAttribute(array, sample.itemSize, sample.normalized)));
     yield;
   }
+  merged.setIndex(freeAfterUpload(new BufferAttribute(joinIndices(geometries), 1)));
   merged.computeBoundingSphere();
   return merged;
+}
+
+/// Кути йдуть у тому ж порядку, що й частини: суцільні лишаються підряд.
+/// shortcut: без WEBGL_provoking_vertex Metal копіює індекс на кожен виклик (BUG-067), неіндексована гілка — якщо такий пристрій знайдеться.
+function joinIndices(geometries: readonly BufferGeometry[]): Uint32Array {
+  const joined = new Uint32Array(geometries.reduce((sum, geometry) => sum + geometry.getIndex()!.count, 0));
+  let [corner, vertices] = [0, 0];
+  for (const geometry of geometries) {
+    const { array } = geometry.getIndex()!;
+    for (let at = 0; at < array.length; at += 1) joined[corner + at] = array[at] + vertices;
+    corner += array.length;
+    vertices += geometry.getAttribute("position").count;
+  }
+  return joined;
 }
 
 /// Тон крон іде гаями по 15–25 м: головний ≈70 %, споріднений ≈20 %, акцент ≈10 %.

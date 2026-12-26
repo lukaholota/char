@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 import { listBuildings } from "@/rules/world3d/edit/building";
 import { OPENING_PRESETS } from "@/rules/world3d/edit/openings";
 import { fitRoofShape } from "@/rules/world3d/edit/roofs";
+import { LEAST_SPIRAL_MM } from "@/rules/world3d/edit/stairs";
+import { isSpiral } from "@/rules/world3d/spiral";
 import { MM_PER_FOOT, toMm } from "@/rules/world3d/units";
 import { Segmented } from "../../../MapToolbar";
 import { BLOCK_NAMES, BRIDGE_NAMES, formatExactFeet, listRoofShapes, TOP_NAMES, TRIM_NAMES, TURN_NAMES } from "../editor-names";
@@ -179,8 +181,8 @@ export function StairsOptions() {
       <Segmented label="Вид" value={stairs.kind} options={[{ value: "stairs", label: "Сходи" }, { value: "ladder", label: "Драбина й люк" }]} onChange={(kind) => setStairs({ kind })} />
       {stairs.kind === "stairs" ? (
         <>
-          <Segmented label="Поворот" value={stairs.turn} options={listOptions(TURN_NAMES)} onChange={(turn) => setStairs({ turn })} />
-          <FeetField label="Ширина" min={600} max={6000} value={stairs.width} onCommit={(width) => setStairs({ width })} />
+          <PickField label="Поворот" value={stairs.turn} options={listOptions(TURN_NAMES)} onChange={(turn) => setStairs({ turn })} />
+          {isSpiral(stairs) ? <FeetField label="Діаметр" min={LEAST_SPIRAL_MM} max={12_000} value={Math.max(LEAST_SPIRAL_MM, stairs.width * 2)} onCommit={(size) => setStairs({ width: Math.round(size / 2) })} /> : <FeetField label="Ширина" min={600} max={6000} value={stairs.width} onCommit={(width) => setStairs({ width })} />}
           <MaterialField label="Матеріал" value={stairs.material} onChange={(material) => setStairs({ material })} />
           <SwitchField label="Поруччя" isChecked={stairs.hasRail} onChange={(hasRail) => setStairs({ hasRail })} />
         </>

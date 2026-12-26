@@ -15,7 +15,6 @@ import { forgetHeroAssets, loadHeroAssets } from "../actors/hero-figure";
 import { listWorldPeople } from "../actors/people";
 import type { Graphics } from "../graphics-presets";
 import { WorldStage } from "../world-stage";
-import { openEffects } from "../effects/open-effects";
 import { openSound } from "../sound/open-sound";
 import { openExtensions } from "./extensions";
 import { WorldAim } from "./world-aim";
@@ -23,6 +22,7 @@ import type { PointerTool, WorldBase, WorldContext, WorldExtension } from "./wor
 import { WorldHands } from "./world-hands";
 import type { WorldHudStore } from "./world-hud-store";
 import { findCaster } from "./find-caster";
+import { LateEffects } from "./late-effects";
 import type { Thrift } from "./frame-budget";
 import { WorldInput } from "./world-input";
 import { WorldLoop } from "./world-loop";
@@ -42,6 +42,9 @@ const START_DISTANCE = 17;
 const LIGHT_LOST = "Відеокарта закрила світ — таке буває, коли памʼяті обмаль. Стан сцени збережено, увійдіть знову.";
 const NO_WEBGL = "Цей пристрій або браузер не може показати 3D-світ. Решта кімнати працює як завжди.";
 
+/// Звук, люди й шейдери разом тримали б сторінку понад пів секунди: кожен крок іде окремо.
+const letPageBreathe = () => new Promise((resolve) => setTimeout(resolve));
+
 /// Один вхід у світ: складає сцену, людей, камеру й керування, а на виході прибирає все до останньої текстури.
 export class WorldSession {
   readonly hands: WorldHands;
@@ -49,12 +52,16 @@ export class WorldSession {
   readonly aim: WorldAim;
   readonly crew: ActorCrew;
   readonly sync: WorldSync;
-  readonly context: WorldContext;
+  private readonly base: WorldBase;
+  /// Складається за кілька кроків у openParts, до першого показу сцени.
+  context!: WorldContext;
+  private readonly effects: LateEffects;
   private readonly input: WorldInput;
   private readonly picker: WorldPicker;
   private readonly resizing: ResizeObserver;
   private readonly offTargets: () => void;
-  private readonly extensions: WorldExtension[];
+  private extensions: WorldExtension[] = [];
+  private readonly parts: { dispose(): void }[] = [];
   private tool: PointerTool | null = null;
   private preview: WorldDocument | null = null;
   private loop: WorldLoop | null = null;
@@ -91,8 +98,13 @@ export class WorldSession {
         if (stage.renderer.getContext().isContextLost()) reportGpuLoss(props);
         else {
           session = new WorldSession(props, canvas, stage);
-          session.fillScene();
-          await stage.settle();
+          await letPageBreathe();
+          if (await session.openParts(isCurrent)) {
+            session.fillScene();
+            await session.effects.loadStanding();
+            await letPageBreathe();
+            await stage.settle();
+          }
           if (isCurrent()) {
             session.start();
             return session;
@@ -138,12 +150,11 @@ export class WorldSession {
       findOwnKey: this.findOwnKey, listThings: () => this.things, readSize: () => this.size,
     });
     this.input = new WorldInput(host, this.buildHandlers());
-    const base: WorldBase = {
+    this.base = {
       stage, crew: this.crew, navigator: this.navigator, picker: this.picker, sync: this.sync, hud, host, overlay, world, quality: props.view.world?.hasFullEffects === false ? "light" : stage.quality, isCalm,
       readView: () => this.view, readSize: () => this.size, findOwnKey: this.findOwnKey, wake: this.wake,
     };
-    this.context = { ...base, effects: openEffects(base), sound: openSound(base) };
-    this.extensions = openExtensions(this.context);
+    this.effects = new LateEffects(this.base);
     this.offTargets = useMapTargetingStore.subscribe(() => this.paintTargets());
     this.resizing = new ResizeObserver(() => this.fit());
     canvas.addEventListener("webglcontextlost", (event) => {
@@ -198,15 +209,27 @@ export class WorldSession {
     this.offTargets();
     this.resizing.disconnect();
     this.input.dispose();
-    this.extensions.forEach((extension) => extension.dispose());
-    this.context.effects.dispose();
-    this.context.sound.dispose();
+    this.parts.forEach((part) => part.dispose());
     this.hands.dispose();
     this.aim.dispose();
     this.crew.dispose();
     forgetHeroAssets();
     this.stage.dispose();
     this.canvas.remove();
+  }
+
+  private async openParts(isCurrent: () => boolean): Promise<boolean> {
+    if (!isCurrent()) return false;
+    this.parts.unshift(this.effects);
+    const sound = openSound(this.base);
+    this.parts.unshift(sound);
+    await letPageBreathe();
+    if (!isCurrent()) return false;
+    this.context = { ...this.base, effects: this.effects, sound };
+    this.extensions = openExtensions(this.context);
+    this.parts.unshift(...this.extensions);
+    await letPageBreathe();
+    return isCurrent();
   }
 
   private fillScene() {
@@ -219,9 +242,18 @@ export class WorldSession {
   private start() {
     this.draw(0.016);
     this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, onScale: this.adapt, onReturn: this.refresh });
+    void this.stage.showUnderlay(this.sync.snapshot.underlayUrl);
     this.props.hud.setState({ phase: "ready" });
     noteWorldShown(this.props.graphics.profile);
+    requestAnimationFrame(() => setTimeout(this.bringRest));
   }
+
+  /// Перший кадр уже на екрані: веземо те, без чого він обійшовся.
+  private readonly bringRest = () => {
+    if (this.isDisposed) return;
+    void this.effects.load();
+    void this.stage.contacts?.bringPrints();
+  };
 
   private show(snapshot: WorldSnapshot, document: WorldDocument) {
     if (this.isDisposed) return;
@@ -233,9 +265,10 @@ export class WorldSession {
       this.stage.show(shown, snapshot.runtime);
       this.fixtures = listWorldThings(shown.nodes, snapshot.runtime);
     }
+    if (this.loop) void this.stage.showUnderlay(snapshot.underlayUrl);
     this.things = [...listLootThings(shown.nodes, snapshot.loot.items), ...this.fixtures];
     this.crew.show(snapshot.actors, listWorldPeople(this.view), snapshot.turn?.key ?? null);
-    hud.setState({ actors: snapshot.actors, turn: snapshot.turn, loot: snapshot.loot });
+    hud.setState({ actors: snapshot.actors, turn: snapshot.turn, loot: snapshot.loot, nodes: document.nodes, runtime: snapshot.runtime });
     this.extensions.forEach((extension) => extension.showWorld?.(snapshot, shown));
     this.hands.refresh();
     this.dressHeroes();
@@ -295,7 +328,6 @@ export class WorldSession {
     this.hands.update(seconds);
     this.wind.set(stage.shared.uWind.value.x, 0, stage.shared.uWind.value.y);
     const isCrewMoving = this.crew.update(seconds, stage.rig.camera, stage.rig.now.pitch, this.size, this.wind);
-    if (isCrewMoving) stage.lamps.refreshShadows(stage.rig.now.target);
     this.aim.update(seconds);
     const { target, yaw } = stage.rig.now;
     this.context.sound.setListener(target, yaw);
@@ -309,9 +341,9 @@ export class WorldSession {
     const { clientWidth, clientHeight } = this.props.host;
     if (!clientWidth || !clientHeight) return;
     this.size = { width: clientWidth, height: clientHeight };
-    this.stage.resize(clientWidth, clientHeight, devicePixelRatio, this.scale);
+    const isErased = this.stage.resize(clientWidth, clientHeight, devicePixelRatio, this.scale);
     /// Новий розмір стирає полотно вже після кадру: без негайного малювання воно блимне чорним.
-    if (this.loop) this.stage.render(0);
+    if (isErased && this.loop) this.stage.render(0);
     this.wake();
   }
 

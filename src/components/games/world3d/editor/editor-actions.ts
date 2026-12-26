@@ -13,6 +13,7 @@ import { HALL } from "@/rules/world3d/edit/furnish-hall";
 import { HOMESTEAD } from "@/rules/world3d/edit/homestead";
 import { VIGNETTES, type VignetteId } from "@/rules/world3d/edit/vignette-sets";
 import { countThings, nameNode } from "./editor-names";
+import { findHookMate } from "./tools/mount";
 import type { WorldEditor } from "./world-editor";
 
 const buildClipboardKey = (editor: WorldEditor) => `world3d:clipboard:${editor.session.context.readView().myUserId}`;
@@ -38,7 +39,8 @@ export function changeNodes(editor: WorldEditor, label: string, nodes: readonly 
 
 export async function removeNodes(editor: WorldEditor, nodes: readonly WorldNode[]) {
   if (!nodes.length) return;
-  const ids = nodes.map(({ id }) => id);
+  const mate = nodes.length === 1 ? findHookMate(editor, nodes[0]) : null;
+  const ids = [...nodes, ...(mate ? [mate] : [])].map(({ id }) => id);
   const actors = editor.session.sync.snapshot.actors.map(({ key, at }) => ({ name: editor.session.crew.find(key)?.person.name ?? "Учасник", at }));
   const { nodes: resting, creatures } = listDependents(editor.document, ids, actors);
   if (resting.length || creatures.length) {

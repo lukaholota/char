@@ -23,6 +23,8 @@ import { parseJournalMessage } from "@/rules/game-roll";
 import { tryTakeRollSlot, tryTakeTokenMoveSlot } from "@/server/game-sessions/game-session-limits";
 import { MAX_SAVE_TARGETS } from "@/rules/game-roll-saves";
 import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
+import { createWorldFromFlatScene, describeFlatScene } from "@/server/db/game-world-from-scene";
+import { parseFlatRequest } from "@/rules/world3d/flat-scene/parse-choice";
 import { activateGameParty, assignHeroToParty, createGameParty, deleteGameParty, renameGameParty } from "@/server/db/game-parties";
 import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, removeCombatant, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
 import { parseCreatureEdit } from "@/lib/logic/creature-edit";
@@ -122,6 +124,15 @@ export async function listScenesOfOtherCampaignsAction(sessionId: number) {
 
 export async function copySceneToCampaignAction(sessionId: number, sourceSceneId: number) {
   return runAsUser(async (userId) => (isId(sessionId) && isId(sourceSceneId) ? copySceneToCampaign(sessionId, userId, sourceSceneId) : rejectBadInput));
+}
+
+export async function describeFlatSceneAction(sessionId: number, sceneId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(sceneId) ? describeFlatScene(sessionId, userId, sceneId) : rejectBadInput));
+}
+
+export async function createWorldFromFlatSceneAction(sessionId: number, sceneId: number, rawRequest: unknown) {
+  const request = parseFlatRequest(rawRequest);
+  return runAsUser(async (userId) => (isId(sessionId) && isId(sceneId) && request ? createWorldFromFlatScene(sessionId, userId, sceneId, request) : rejectBadInput));
 }
 
 export async function listMapLibraryAction() {

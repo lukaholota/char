@@ -3,7 +3,7 @@
 import { SelectField } from "@/components/homebrew/HomebrewFormFields";
 import { ATTUNEMENT_LIMIT_MAX, type MagicSystem, type SharedHouseRules } from "@/rules/house-rules";
 
-export const MAGIC_SYSTEM_LABELS: Record<MagicSystem, string> = { SLOTS: "Комірки заклять", POINTS: "Очки чар (ДМГ)" };
+export const MAGIC_SYSTEM_LABELS: Record<MagicSystem, string> = { SLOTS: "Слоти заклинань", POINTS: "Очки чар (ДМГ)" };
 
 const LIMIT_OPTIONS = Array.from({ length: ATTUNEMENT_LIMIT_MAX }, (_, index) => ({ value: String(index + 1), label: `${index + 1}` }));
 const MAGIC_OPTIONS = Object.entries(MAGIC_SYSTEM_LABELS).map(([value, label]) => ({ value, label }));
@@ -32,7 +32,7 @@ export function HouseRulesFields<Rules extends SharedHouseRules>({ rules, onChan
         value={rules.magicSystem ?? (defaultMagicLabel ? "" : "SLOTS")}
         onChange={(value) => onChange({ ...rules, magicSystem: value ? (value as MagicSystem) : null })}
         options={magicOptions}
-        hint={rules.magicSystem === "POINTS" ? "Замість комірок — запас очок: заклинання 1 кола коштує 2 очки, 9 кола — 13. Комірки договору лишаються." : undefined}
+        hint={rules.magicSystem === "POINTS" ? "Замість слотів — запас очок: заклинання 1 кола коштує 2 очки, 9 кола — 13. Слоти договору лишаються." : undefined}
       />
     </div>
   );

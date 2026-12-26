@@ -61,8 +61,9 @@ export type WorldLootView = { items: LootView[]; requests: LootRequestView[] };
 export type BagItem = { item: LootItemRef; name: string; quantity: number; note: string | null };
 export type LootOffer = { item: LootItemRef; name: string; ruleset: string; look: LootLook; chargesMax: number | null };
 
+/// Важіль на моделі бочки лишається важелем: дотик має його тягнути, а не відкривати бочку.
 export const isLootHolder = (node: WorldNode | undefined): node is PropNode => {
-  const spec = node?.kind === "prop" ? findPropSpec(node.model) : null;
+  const spec = node?.kind === "prop" && !node.pulls ? findPropSpec(node.model) : null;
   return spec !== null && (spec.holds === true || spec.category === "storage");
 };
 
@@ -84,11 +85,17 @@ export function toLootThing(key: string, name: string, { at: [x, y, z], nodeId }
 /// Зазирнути можна в кожну скриню: чи є в ній щось, до дотику не знає ніхто, крім майстра.
 export function listLootThings(nodes: readonly WorldNode[], items: readonly LootView[]): LootThing[] {
   const holders = nodes.filter(isLootHolder).map((node) => toLootThing(node.id, node.name ?? findPropSpec(node.model)?.name ?? "Скриня", { at: node.at, nodeId: node.id }));
-  const lying = items.filter(({ nodeId }) => nodeId === null).map((item) => toLootThing(buildLootKey(item.id), describeLootName(item.name, item.quantity), item));
+  const holderKeys = new Set(holders.map(({ key }) => key));
+  const lying = items.filter(({ nodeId }) => nodeId === null || !holderKeys.has(nodeId)).map(toLyingThing);
   return [...lying, ...holders];
 }
 const buildLootKey = (lootId: number) => `loot:${lootId}`;
-export const listLootOf = ({ key }: Pick<WorldThing, "key">, items: readonly LootView[]) => items.filter(({ id, nodeId }) => (nodeId ?? buildLootKey(id)) === key);
+/// Покладене в бочку до того, як вона стала важелем, беруть окремо, біля її підніжжя.
+function toLyingThing({ id, name, quantity, at, nodeId }: LootView): LootThing {
+  const key = buildLootKey(id);
+  return { ...toLootThing(key, describeLootName(name, quantity), { at, nodeId: null }), nodeId: nodeId ?? key };
+}
+export const listLootOf = ({ key }: Pick<WorldThing, "key">, items: readonly LootView[]) => items.filter(({ id, nodeId }) => nodeId === key || buildLootKey(id) === key);
 
 export const isLootAllowed = ({ allowedMemberIds }: Pick<LootTerms, "allowedMemberIds">, memberId: number) => !allowedMemberIds.length || allowedMemberIds.includes(memberId);
 /// У листі CHAR немає невпізнаних речей: хто таку забирає, той дізнається назву, тож слово за майстром.

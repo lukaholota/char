@@ -57,8 +57,8 @@ describe("млин над урвищем", () => {
     expect([[foot, top], [top, foot]].map(([from, goal]) => findWorldPath(space, { from, goal, body, mode: "walk" }).ok)).toEqual([true, true]);
   });
 
-  it("двір лишає розбіг: із Силою 10 річку перестрибують", () => {
-    const result = findWorldPath(mill, { from: YARD, goal: [3000, -2300, 3000], body, mode: "jump" });
+  it.each([2500, 3000, 3500])("двір лишає розбіг: із Силою 10 річку перестрибують до z = %s", (z) => {
+    const result = findWorldPath(mill, { from: YARD, goal: [3000, -2300, z], body, mode: "jump" });
     expect(result.ok ? result.path.supportId : result.reason).toMatch(/^ground/);
   });
 

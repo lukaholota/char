@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Vector3, type Quaternion } from "three";
 import type { Stand } from "./foot-planter";
 import type { HeroRig, Side } from "./hero-rig";
 
@@ -20,8 +20,8 @@ export class ElbowAnchor {
 
   constructor(private readonly rig: HeroRig) {}
 
-  /// share — наскільки герой лежить на ліктях.
-  hold({ spot, yaw }: Stand, share: number, isMoving: boolean, seconds: number) {
+  /// share — наскільки герой лежить на ліктях, tilt — як земля його нахилить.
+  hold({ spot, yaw }: Stand, share: number, isMoving: boolean, seconds: number, tilt: Quaternion) {
     if (!share) {
       this.side = null;
       this.lowest = Infinity;
@@ -31,7 +31,7 @@ export class ElbowAnchor {
     const { rig, sway } = this;
     const [left, right] = [rig.findSpot("lowerarm_l"), rig.findSpot("lowerarm_r")];
     const [side, elbow]: [Side, Vector3] = left.y < right.y ? ["l", left] : ["r", right];
-    const wanted = elbow.clone().applyAxisAngle(UP, yaw).add(spot);
+    const wanted = elbow.clone().applyQuaternion(tilt).applyAxisAngle(UP, yaw).add(spot);
     this.lowest = Math.min(this.lowest, elbow.y);
     if (isMoving && elbow.y > this.lowest + PRESSED * rig.leg) {
       this.side = null;

@@ -8,13 +8,17 @@ export const OPENING_PRESETS = {
   door: { name: "Двері", kind: "door", width: 1200, height: 2200, sill: 0 },
   gate: { name: "Ворота", kind: "door", width: 2600, height: 2900, sill: 0 },
   window: { name: "Вікно", kind: "window", width: 1000, height: 1200, sill: 950 },
-  slit: { name: "Бійниця", kind: "window", width: 350, height: 1200, sill: 1200 },
+  slit: { name: "Бійниця", kind: "arch", width: 350, height: 1200, sill: 1200 },
   arch: { name: "Арка", kind: "arch", width: 1600, height: 2500, sill: 0 },
 } as const satisfies Record<string, { name: string; kind: OpeningKind; width: number; height: number; sill: number }>;
 export type OpeningPreset = keyof typeof OPENING_PRESETS;
 
 const EDGE_MM = 150;
 const LEAST_MM = 100;
+const DOORSTEP_MM = 500;
+
+/// Крізь високий отвір без скла, як-от бійницю, дивляться й стріляють, але не ходять.
+export const isDoorway = ({ kind, sill }: WallOpening) => kind !== "window" && sill <= DOORSTEP_MM;
 
 /// Місце точки вздовж стіни, від її середини.
 export const findWallPlace = (wall: WallNode, point: Vec3Mm) => Math.round(rotateFlat(point[0] - wall.at[0], point[2] - wall.at[2], -wall.yaw).x);
@@ -64,10 +68,13 @@ export function changeOpening(wall: WallNode, openingId: string, patch: Partial<
 export const refitOpenings = (wall: WallNode): WallNode =>
   wall.openings.reduce((known, opening) => (isOpeningInside(known.size, opening) ? known : changeOpening(known, opening.id, {}) ?? known), wall);
 
-/// Замкнене не буває відчиненим, а вікно чи арка — потаємними дверима.
-function cleanFlags({ isOpen, isBarred, isSecret, ...opening }: WallOpening): WallOpening {
+/// Замкнене не буває відчиненим, вікно чи арка — потаємними дверима, а штора висить лише на вікні.
+function cleanFlags({ isOpen, isBarred, isSecret, hasCurtain, isCurtained, ...opening }: WallOpening): WallOpening {
   const isDoor = opening.kind === "door";
-  return { ...opening, ...(isOpen && !isBarred && opening.kind !== "arch" && { isOpen }), ...(isBarred && opening.kind !== "arch" && { isBarred }), ...(isSecret && isDoor && { isSecret }) };
+  return {
+    ...opening, ...(isOpen && !isBarred && opening.kind !== "arch" && { isOpen }), ...(isBarred && opening.kind !== "arch" && { isBarred }), ...(isSecret && isDoor && { isSecret }),
+    ...(hasCurtain && opening.kind === "window" && { hasCurtain, ...(isCurtained && { isCurtained }) }),
+  };
 }
 
 export const removeOpening = (wall: WallNode, openingId: string): WallNode => ({ ...wall, openings: wall.openings.filter(({ id }) => id !== openingId) });

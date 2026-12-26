@@ -1,12 +1,14 @@
-import { buildOpeningKey, isHatchOpen, isLightOn, type LightNode, type WallNode, type WallOpening, type WorldNode, type WorldRuntime } from "./nodes";
+import { buildOpeningKey, isCurtainDrawn, isHatchOpen, isLightOn, type LightNode, type PropNode, type WallNode, type WallOpening, type WorldNode, type WorldRuntime } from "./nodes";
 import { isRevealed } from "./projection";
+import { findPropSpec } from "./props";
 import { findFlatDistanceMm, placeLocal, rotateFlat, type Vec3Mm } from "./units";
 
-export type ThingState = "open" | "closed" | "barred" | "on" | "off";
-/// Усе, чого можна торкнутися у світі: двері, вікна, ляди та світло.
+export type ThingState = "open" | "closed" | "barred" | "on" | "off" | "ready";
+/// Усе, чого можна торкнутися у світі: двері, вікна, ляди, світло та важелі.
 export type WorldThing = {
-  key: string; nodeId: string; kind: "door" | "window" | "hatch" | "light"; name: string; at: Vec3Mm; yaw: number;
+  key: string; nodeId: string; kind: "door" | "window" | "hatch" | "light" | "lever"; name: string; at: Vec3Mm; yaw: number;
   width: number; height: number; depth: number; state: ThingState; /** Гравці ще не бачать. */ isSecret: boolean;
+  /** Є лише у вікна зі шторою. */ isCurtained?: boolean;
 };
 
 export const THING_REACH_MM = 2600;
@@ -22,6 +24,7 @@ export function listWorldThings(nodes: readonly WorldNode[], runtime: WorldRunti
   return nodes.flatMap((node): WorldThing[] => {
     if (node.kind === "wall") return node.openings.flatMap((opening) => (opening.kind === "arch" ? [] : [describeOpening(node, opening, opening.kind, runtime)]));
     if (node.kind === "light") return [describeLight(node, runtime)];
+    if (node.kind === "prop" && node.pulls) return [describeLever(node, runtime)];
     if (node.kind !== "hatch") return [];
     const state = runtime.openings[node.id] ?? (node.isBarred ? "barred" : isHatchOpen(node, runtime) ? "open" : "closed");
     return [{ key: node.id, nodeId: node.id, kind: "hatch", name: node.name ?? "Ляда", at: node.at, yaw: node.yaw, width: node.size[0], height: node.size[1], depth: node.size[2], state, isSecret: isStillSecret(node, node.id, runtime) }];
@@ -36,6 +39,7 @@ function describeOpening(wall: WallNode, opening: WallOpening, kind: "door" | "w
   return {
     key, nodeId: wall.id, kind, name: OPENING_NAMES[kind], at: placeLocal(wall.at, wall.yaw, [opening.at, opening.sill, 0]), yaw: wall.yaw,
     width: opening.width, height: opening.height, depth: wall.size[2], state, isSecret: isStillSecret(opening, key, runtime),
+    ...(kind === "window" && opening.hasCurtain ? { isCurtained: isCurtainDrawn(wall, opening, runtime) } : {}),
   };
 }
 
@@ -44,14 +48,24 @@ function describeLight(node: LightNode, runtime: WorldRuntime): WorldThing {
   return { key: node.id, nodeId: node.id, kind: "light", name: node.name ?? "Світло", at: node.at, yaw: 0, width: size, height: size, depth: size, state: isLightOn(node, runtime) ? "on" : "off", isSecret: isStillSecret(node, node.id, runtime) };
 }
 
+function describeLever(node: PropNode, runtime: WorldRuntime): WorldThing {
+  const spec = findPropSpec(node.model);
+  const [x, y, z] = node.at;
+  const [width, height, depth] = (spec?.size ?? [0, 0, 0]).map((side) => side * node.scale);
+  const touch = Math.max(LIGHT_TOUCH_MM * 2, Math.min(width, height, depth));
+  return { key: node.id, nodeId: node.id, kind: "lever", name: node.name ?? "Важіль", at: [x, y + height / 2, z], yaw: node.yaw, width: touch, height: touch, depth: touch, state: "ready", isSecret: isStillSecret(node, node.id, runtime) };
+}
+
+const isBall = (kind: WorldThing["kind"]) => kind === "light" || kind === "lever";
+
 /// Та сама межа, за якою сервер відмовляє «Підійдіть ближче».
 export const isThingInReach = ({ kind, at, width }: Pick<WorldThing, "kind" | "at" | "width">, from: Vec3Mm) =>
-  findFlatDistanceMm(from, at) <= THING_REACH_MM + (kind === "light" ? 0 : width / 2) && from[1] - at[1] <= THING_REACH_MM && at[1] - from[1] <= (kind === "light" ? LIGHT_RISE_MM : THING_REACH_MM);
+  findFlatDistanceMm(from, at) <= THING_REACH_MM + (isBall(kind) ? 0 : width / 2) && from[1] - at[1] <= THING_REACH_MM && at[1] - from[1] <= (kind === "light" ? LIGHT_RISE_MM : THING_REACH_MM);
 
 export function findThingOnRay(things: readonly WorldThing[], from: Vec3Mm, to: Vec3Mm, findTopLimit: (key: string) => number = () => Infinity): { thing: WorldThing; share: number } | null {
   let nearest: { thing: WorldThing; share: number } | null = null;
   for (const thing of things) {
-    const share = thing.kind === "light" ? crossBall(thing, from, to) : thing.kind === "hatch" ? crossHatch(thing, from, to) : crossOpening(thing, from, to);
+    const share = isBall(thing.kind) ? crossBall(thing, from, to) : thing.kind === "hatch" ? crossHatch(thing, from, to) : crossOpening(thing, from, to);
     if (share === null || (nearest && nearest.share <= share)) continue;
     if (from[1] + (to[1] - from[1]) * share > findTopLimit(thing.key)) continue;
     nearest = { thing, share };

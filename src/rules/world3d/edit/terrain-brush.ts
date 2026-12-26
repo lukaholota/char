@@ -8,9 +8,9 @@ export type SculptMode = (typeof SCULPT_MODES)[number];
 /// strength — міліметри за один дотик пензля; hardness — частка радіуса, де сила ще повна.
 export type TerrainBrush = { center: Vec3Mm; radius: number; hardness: number; strength: number };
 
-const HEIGHT_LIMIT = 60_000;
+export const HEIGHT_LIMIT_MM = 60_000;
 const TERRACE_MM = 1524;
-const keepHeight = (value: number) => Math.round(Math.max(-HEIGHT_LIMIT, Math.min(HEIGHT_LIMIT, value))) + 0;
+const keepHeight = (value: number) => Math.round(Math.max(-HEIGHT_LIMIT_MM, Math.min(HEIGHT_LIMIT_MM, value))) + 0;
 
 export function findBrushWeight(away: number, radius: number, hardness: number): number {
   if (away >= radius) return 0;

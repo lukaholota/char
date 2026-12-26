@@ -75,6 +75,23 @@ describe("моделі за потребою", () => {
     expect(countPoints()).toBeGreaterThan(early);
   });
 
+  it("сцену, складену з тими самими моделями, відкриття не перемальовує, а пізніший пакет — перемальовує", async () => {
+    const room = await openRoom();
+    const { openPropModels, countArrivals } = await import("@/components/games/world3d/prop-models");
+    const refreshModels = vi.fn();
+    const open = (seenArrivals: number) => openPropModels({ stage: { quality: "light", refreshModels, seenArrivals } as never, wake: vi.fn(), hud: { getState: () => room.session } as never });
+    const early = countArrivals();
+    room.show(place("table"));
+    await room.needModels([]);
+    open(countArrivals());
+    expect(refreshModels).not.toHaveBeenCalled();
+    open(early);
+    expect(refreshModels).toHaveBeenCalledOnce();
+    room.show(place("table", "sarcophagus"));
+    await room.needModels([]);
+    expect(refreshModels).toHaveBeenCalledTimes(3);
+  });
+
   it("начиння кімнат їде лише після першого керованого кадру й решти не затримує", async () => {
     const room = await openRoom();
     room.show(place("table", "hide"));

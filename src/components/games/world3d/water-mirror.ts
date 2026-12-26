@@ -1,4 +1,4 @@
-import { CubeCamera, DataTexture, HalfFloatType, Light, LinearFilter, LinearMipmapLinearFilter, Vector3, WebGLCoordinateSystem, WebGLCubeRenderTarget, type Camera, type CubeTexture, type Object3D, type PixelFormat, type Scene, type Texture, type WebGLRenderer } from "three";
+import { CubeCamera, DataTexture, DirectionalLight, HalfFloatType, Light, LinearFilter, LinearMipmapLinearFilter, PointLight, Vector3, WebGLCoordinateSystem, WebGLCubeRenderTarget, type Camera, type CubeTexture, type Object3D, type PixelFormat, type Scene, type Texture, type WebGLRenderer } from "three";
 import type { WaterNode } from "@/rules/world3d/nodes";
 import type { WorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
@@ -44,8 +44,9 @@ export class WaterMirror {
     if (nearest !== this.pool || (isNear && !this.isTakenNear)) this.aim(nearest, isNear);
     this.waited += view.seconds;
     if (this.waited < LAMPS_SETTLE_SECONDS) return;
-    if (this.face < FACES.length) this.takeFace(view);
-    else this.uniforms.uMirrorShare.value = Math.min(1, this.uniforms.uMirrorShare.value + view.seconds / RISE_SECONDS);
+    if (this.face < FACES.length) {
+      if (!hasUndrawnShadow(view)) this.takeFace(view);
+    } else this.uniforms.uMirrorShare.value = Math.min(1, this.uniforms.uMirrorShare.value + view.seconds / RISE_SECONDS);
   }
 
   dispose() {
@@ -96,6 +97,16 @@ export class WaterMirror {
     this.uniforms.uMirror.value = this.target.texture;
     return { target: this.target, eye: this.eye };
   }
+}
+
+/// Лампи додають карту тіней перед самим кадром. Доки кадр її не намалював, вона ламає кожен виклик малювання, і грань вийшла б порожня.
+function hasUndrawnShadow({ renderer, scene }: MirrorScene): boolean {
+  let isFound = false;
+  scene.traverseVisible((object) => {
+    const depth = (object instanceof PointLight || object instanceof DirectionalLight) && object.castShadow && object.shadow.map?.depthTexture;
+    if (depth && !renderer.properties.has(depth)) isFound = true;
+  });
+  return isFound;
 }
 
 /// Коли дивляться згори, стеля схована; у воді вона має лишитися.

@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WorldActorView, WorldTurnView } from "@/rules/world3d/protocol";
+import { EMPTY_RUNTIME, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import type { Slowdown } from "@/rules/world3d/path-plan";
 import type { WorldLootView } from "@/rules/world3d/loot";
 import type { WorldThing } from "@/rules/world3d/things";
@@ -27,6 +28,9 @@ export type WorldHudState = {
   phase: "loading" | "ready";
   actors: readonly WorldActorView[];
   turn: WorldTurnView | null;
+  /// Світ, як його бачить ця людина: гравцеві захованого й відповідей майстра тут немає.
+  nodes: readonly WorldNode[];
+  runtime: WorldRuntime;
   loot: WorldLootView;
   /// Скільки своїх наказів про речі прийнято: передачу між власними героями не видно ні в речах, ні в проханнях.
   bagMoves: number;
@@ -62,6 +66,6 @@ export type WorldHudStore = StoreApi<WorldHudState>;
 
 export const createWorldHudStore = (): WorldHudStore =>
   createStore<WorldHudState>(() => ({
-    phase: "loading", actors: [], turn: null, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
+    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
     cameraMode: "free", levelMm: 0, trouble: null, isBusy: false, isSoundOn: false,
   }));

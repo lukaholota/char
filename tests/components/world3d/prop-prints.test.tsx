@@ -1,21 +1,24 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Box3, type BufferAttribute } from "three";
-import { describe, expect, it, vi } from "vitest";
-import { ContactShadows, findPropStain } from "@/components/games/world3d/contact-shadows";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { findPropStain } from "@/components/games/world3d/contact-shadows";
 import type { PackedModel } from "@/components/games/world3d/assets/model-pack";
 import { findPropDraw } from "@/components/games/world3d/draw-props";
 import { createDice, MeshWriter } from "@/components/games/world3d/mesh-writer";
-import { findPropPrint, measurePrint, PROP_SPREAD_METERS, type PropPrint } from "@/components/games/world3d/prop-prints";
-import { WorldStage } from "@/components/games/world3d/world-stage";
+import { findPropPrint, loadPropFeet, PROP_SPREAD_METERS, readPrint, type PropPrint } from "@/components/games/world3d/prop-prints";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
 import { buildWorldSpace } from "@/rules/world3d/space";
+import { measureFoot, measureTouch } from "./measure-feet";
 import { openWholePack } from "./open-packs";
 
 const packed = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("@/components/games/world3d/prop-models", () => ({ findPackedModel: (name: string) => packed.get(name) ?? null }));
 for (const home of ["decor", "structures"]) for (const pack of Object.keys(JSON.parse(readFileSync(`public/world3d/${home}/manifest.json`, "utf8")).packs))
   openWholePack(`public/world3d/${home}`, pack).forEach((model: PackedModel, name) => packed.set(name, model));
+
+beforeAll(loadPropFeet);
 
 const MODELS = Object.keys(WORLD_PROPS) as PropModel[];
 const space = buildWorldSpace([{ id: "floor", kind: "slab", at: [0, 0, 0], yaw: 0, size: [12000, 300, 12000], material: "stone", holes: [] } as unknown as WorldNode]);
@@ -73,23 +76,17 @@ describe("слід речі на підлозі", () => {
     expect([stain.x, stain.z]).toEqual([expect.closeTo(z, 4), expect.closeTo(-x, 4)]);
   });
 
-  it("приїхала модель — пляма замінника стає плямою моделі", () => {
-    const [model, shadows] = [packed.get("fishRack"), new ContactShadows({ value: null })];
-    const readShape = () => [...shadows.mesh.geometry.getAttribute("shape").array.slice(0, 2)];
-    packed.delete("fishRack");
-    shadows.showProps([buildProp("fishRack")], space, () => 0);
-    const standIn = readShape();
-    packed.set("fishRack", model);
-    WorldStage.prototype.refreshModels.call({ world: { refresh() {} }, lamps: { refreshShadows() {} }, contacts: shadows } as unknown as WorldStage);
-    const { halfX, halfZ } = findPropPrint("fishRack")!;
-    expect(readShape()).toEqual([expect.closeTo(halfX, 4), expect.closeTo(halfZ, 4)]);
-    expect(readShape()).not.toEqual(standIn);
-    shadows.dispose();
-  });
+  /// Змінилася модель — перерахуй файл цим самим тестом з прапором -u.
+  it("сліди у файлі ті самі, що й під моделями", async () => {
+    const feet = MODELS.flatMap((model) => { const foot = measureFoot(model); return foot ? [`  ${JSON.stringify(model)}: ${JSON.stringify(foot)}`] : []; });
+    await expect(`{\n${feet.join(",\n")}\n}\n`).toMatchFileSnapshot(resolve("src/components/games/world3d/prop-feet.json"));
+  }, 60_000);
 
-  it("що вище частина над підлогою, то слабша її тінь", () => {
-    const [low, high] = [0, PROP_SPREAD_METERS / 2].map((y) => Math.max(...measurePrint([0, y, 0])!.shade));
-    expect([low, high / low]).toEqual([255, expect.closeTo(0.5, 1)]);
-    expect(measurePrint([])).toBeNull();
+  it("що вище частина над підлогою, то слабша її тінь, а за край вона виходить рівномірно", () => {
+    const [low, high] = [0, PROP_SPREAD_METERS / 2].map((y) => readPrint(measureTouch([0, y, 0])!));
+    expect(Math.max(...low.shade)).toBe(255);
+    expect(Math.max(...high.shade) / 255).toBeCloseTo(0.5, 1);
+    expect([[0.5, 0], [0, -0.5], [0.95, 0]].map(([x, z]) => readShade(low, x * PROP_SPREAD_METERS, z * PROP_SPREAD_METERS))).toEqual([expect.closeTo(0.5, 1), expect.closeTo(0.5, 1), expect.closeTo(0.05, 1)]);
+    expect(measureTouch([])).toBeNull();
   });
 });

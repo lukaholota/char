@@ -179,12 +179,14 @@ describe("у глибокій воді", () => {
     const walker = await raiseHero({ ...DEFAULT_APPEARANCE.slots, main, off: null });
     const { hero } = walker;
     const measureReach = () => hero.rig.findSpot("hand_r").distanceTo(new Vector3().setFromMatrixPosition(hero.root.getObjectByName(main)!.matrix));
-    walker.go([{ pose: "armed", speed: 1.6, seconds: 1 }]);
+    walker.go([{ pose: "armed", speed: 1.6, seconds: 1.5 }]);
     const held = measureReach();
-    const entry = walker.go([{ way: "swim", speed: 1.6, seconds: 1 }]);
+    const start = walker.go([{ way: "swim", speed: 1.6, seconds: 0.2 }]);
+    expect(measureReach(), "рука ще не дотяглася за спину").toBeLessThan(held + 0.1);
+    const entry = walker.go([{ way: "swim", speed: 1.6, seconds: 0.8 }]);
     expect(measureReach()).toBeGreaterThan(held + 0.2);
     const exit = walker.go([{ way: "walk", speed: 1.6, seconds: 1 }]);
-    for (const { jump, jumped } of [entry, exit]) expect(jump, jumped).toBeLessThan(LARGEST_JUMP);
+    for (const { jump, jumped } of [start, entry, exit]) expect(jump, jumped).toBeLessThan(LARGEST_JUMP);
     expect(measureReach()).toBeCloseTo(held, 1);
   });
 
@@ -463,3 +465,30 @@ describe("на схилі, крутішому за межу ходи, герой
     }
   });
 });
+describe("угору схилом", () => {
+  it.each([["halfElf", 20], ["halfElf", 30], ["dwarf", 30]] as const)("%s, %i°: опорна стопа стоїть на землі, а з рівного на схил і назад герой переходить без ривка", async (species, degrees) => {
+    const [FROM, UNTIL, END] = [2, 7, 9];
+    const ramp = (_x: number, _y: number, z: number) => (Math.min(UNTIL, Math.max(FROM, z)) - FROM) * Math.tan((degrees * Math.PI) / 180);
+    /// Біг і на рівному гне стопу різкіше за ходу, схил не має додавати.
+    for (const [speed, largestJump] of [[1.4, LARGEST_JUMP], [3.6, 24]] as const) {
+      const walker = await raiseHero(undefined, species, ramp);
+      const sole = walker.hero.rig.findRest("ball_l").y;
+      const { feet } = (walker.hero.motion as never as { planter: { feet: { side: string; lock: unknown; stepSeconds: number }[] } }).planter;
+      const held = [0, 0];
+      let height = walker.find("pelvis").y, pace = 0;
+      while (walker.spot.z < END) {
+        const { jump, jumped } = walker.go([{ speed, seconds: 1 / 120 }]);
+        expect(jump, `${speed} м/с, ${jumped}, z ${walker.spot.z.toFixed(2)}`).toBeLessThan(largestJump);
+        const high = walker.find("pelvis").y;
+        if (walker.spot.z > 1) expect(Math.abs(high - height - pace), `${speed} м/с, таз, z ${walker.spot.z.toFixed(2)}`).toBeLessThan(0.045);
+        [pace, height] = [high - height, high];
+        feet.forEach(({ side, lock, stepSeconds }, at) => {
+          held[at] = lock && !stepSeconds ? held[at] + 1 : 0;
+          const { x, y, z } = walker.find(`ball_${side}`);
+          if (held[at] > 8) expect(y - ramp(x, y, z) - sole, `${speed} м/с, стопа ${side}, z ${z.toFixed(2)}`).toBeLessThan(0.04);
+        });
+      }
+    }
+  });
+});
+

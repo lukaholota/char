@@ -1,8 +1,9 @@
 import { listWallSteps } from "./broken-top";
 import { listMerlons, MERLON_HEIGHT_MM, MERLON_WIDTH_MM } from "./merlons";
-import { DIFFICULT_PAINTS, findPaint, isHatchOpen, isOpeningPassable, type BridgeNode, type HatchNode, type RectHole, type RoofNode, type SlabNode, type StairsNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "./nodes";
+import { DIFFICULT_PAINTS, findPaint, isCurtainDrawn, isHatchOpen, isOpeningPassable, type BridgeNode, type HatchNode, type RectHole, type RoofNode, type SlabNode, type StairsNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "./nodes";
 import { findPropSpec } from "./props";
 import { buildRoofSlopes } from "./roof-shape";
+import { buildSpiral, findWedgeBase, isSpiral, SPIRAL_LANDING_MM, SPIRAL_TREAD_MM } from "./spiral";
 import { placeLocal, type Vec3Mm } from "./units";
 import { findVaultHeight } from "./vault-shape";
 import { findWallEnd } from "./wall-ends";
@@ -152,7 +153,10 @@ function buildWallSolids(node: WallNode, runtime: WorldRuntime): Solid[] {
         blocks: opening.kind === "window" ? BLOCKS_ALL & ~BLOCKS_SIGHT : BLOCKS_ALL,
       }),
     );
-  return [...pieces, ...leaves, ...buildGableSolids(node)];
+  const curtains = node.openings
+    .filter((opening) => isCurtainDrawn(node, opening, runtime))
+    .map((opening) => buildSolid(node, { center: [opening.at, 0, 0], halfX: opening.width / 2 + SEAM_MM, halfZ: LEAF_THICKNESS / 2, bottom: opening.sill - SEAM_MM, top: opening.sill + opening.height + SEAM_MM }, { isWalkable: false, blocks: BLOCKS_SIGHT }));
+  return [...pieces, ...leaves, ...curtains, ...buildGableSolids(node)];
 }
 
 function buildGableSolids(node: WallNode): Solid[] {
@@ -168,9 +172,13 @@ function buildGableSolids(node: WallNode): Solid[] {
 export type StairFlight = { from: Vec3Mm; yaw: number; width: number; rise: number; run: number; bottom: number };
 export type StairLanding = { center: Vec3Mm; side: number };
 
-/// size сходів: ширина, підйом, довжина маршу. З поворотом — два марші й площадка між ними.
+/// size сходів: ширина, підйом, довжина маршу. З поворотом — два марші й площадка між ними. Гвинт тут — лише напрям виходу від осі, його форма в spiral.ts.
 export function buildStairParts(node: Pick<StairsNode, "size" | "turn">): { flights: StairFlight[]; landing: StairLanding | null } {
   const [width, rise, run] = node.size;
+  if (isSpiral(node)) {
+    const { exitYaw, radius } = buildSpiral(node);
+    return { flights: [{ from: [0, 0, 0], yaw: exitYaw, width: radius, rise, run: radius, bottom: 0 }], landing: null };
+  }
   if (node.turn === "none") return { flights: [{ from: [0, 0, 0], yaw: 0, width, rise, run, bottom: 0 }], landing: null };
   const side = node.turn === "right" ? -1 : 1;
   const half = rise / 2;
@@ -185,7 +193,20 @@ export function buildStairParts(node: Pick<StairsNode, "size" | "turn">): { flig
 
 const TREAD_THICKNESS = 220;
 
+function buildSpiralSolids(node: StairsNode): Solid[] {
+  const { radius, post, steps, landing } = buildSpiral(node);
+  const { outer, depth } = findWedgeBase(radius);
+  const wedges = steps.map(({ yaw, top }) => buildSolid(node, { center: placeLocal([0, 0, 0], yaw, [0, 0, depth / 2]), halfX: outer, halfZ: depth / 2, bottom: top - SPIRAL_TREAD_MM, top }, { yaw: node.yaw + yaw + 180, halfXFront: 0 }));
+  const { center: [x, top, z], width, depth: length, yaw } = landing;
+  return [
+    ...wedges,
+    buildSolid(node, { center: [x, 0, z], halfX: width / 2 + SEAM_MM, halfZ: length / 2 + SEAM_MM, bottom: top - SPIRAL_LANDING_MM, top }, { yaw: node.yaw + yaw }),
+    buildSolid(node, { center: [0, 0, 0], halfX: post, halfZ: post, bottom: 0, top }, { isRound: true, isWalkable: false }),
+  ];
+}
+
 function buildStairsSolids(node: StairsNode): Solid[] {
+  if (isSpiral(node)) return buildSpiralSolids(node);
   const { flights, landing } = buildStairParts(node);
   const solids = flights.map((flight): Solid => {
     const center = placeLocal(flight.from, flight.yaw, [0, 0, flight.run / 2]);

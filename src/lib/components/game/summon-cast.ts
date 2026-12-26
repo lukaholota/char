@@ -5,17 +5,16 @@ import type { AimSpending } from "@/lib/stores/diceUIStore";
 import { isSummonSpell } from "@/rules/summon-spells";
 import { findMapRoomId, showMapForPicking } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
-import { isWorldOpen } from "./open-room-roll";
 
 type SummonCast = { sessionId: number; spellEngName: string; spending?: AimSpending };
 
 export const useSummonCastStore = create<{ cast: SummonCast | null }>(() => ({ cast: null }));
 
-/// Каст фамільяра чи духа з листа гравця одразу відкриває на мапі «Виклик» з цим заклинанням. У 3D-світі цієї панелі немає.
+/// Каст фамільяра чи духа з листа гравця одразу відкриває «Виклик» з цим заклинанням: на мапі чи в картці героя у 3D-світі.
 export function startSummonCast(spellEngName: string | null | undefined, spending?: AimSpending): boolean {
   const sessionId = findMapRoomId();
   const isPlayer = useGameSessionLiveStore.getState().view?.myRole !== "GM";
-  if (!spellEngName || !isSummonSpell(spellEngName) || sessionId === null || !isPlayer || isWorldOpen()) return false;
+  if (!spellEngName || !isSummonSpell(spellEngName) || sessionId === null || !isPlayer) return false;
   cancelSummonCast();
   useSummonCastStore.setState({ cast: { sessionId, spellEngName, spending } });
   showMapForPicking();

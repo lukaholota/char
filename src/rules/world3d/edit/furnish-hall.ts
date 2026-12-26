@@ -2,7 +2,8 @@ import type { LightNode, PropNode, WallNode, WorldNode } from "../nodes";
 import { buildPropLight } from "../prop-lights";
 import { findFlatDistanceMm, placeLocal, rotateFlat, roundVec, type Vec3Mm } from "../units";
 import type { MakeId } from "./document";
-import { findNodeBox, type NodeBox } from "./node-box";
+import { findGap, findNodeBox, type NodeBox } from "./node-box";
+import { isDoorway } from "./openings";
 import { createDice } from "./scatter";
 import { cleanYaw } from "./transform";
 import { VIGNETTES, type Vignette, type VignettePart } from "./vignette-sets";
@@ -29,8 +30,6 @@ const CLOSE: Gaps = { passage: PASSAGE_MM, wall: 350 };
 const SNUG: Gaps = { passage: 700, wall: 350 };
 const [CELL_MM, MOST_CELLS, STEP_MM] = [250, 8000, 500];
 const [TABLE_AREA_M2, PAIR_FROM_M2, MOST_TABLES, SPREAD_MM, STRAY_MM] = [34, 40, 6, 5000, 900];
-/// Від лави до килима перед вогнищем.
-const RUG_GAP_MM = 600;
 const [UNDERFOOT_MM, REACH_UP_MM, FLAT_MM] = [400, 1300, 150];
 const [LIT_MM, STOREY_MM, ATTEMPTS] = [3000, 3500, 40];
 /// Різні столи: коли один склад не стає, стає інший.
@@ -51,8 +50,8 @@ const CORNERS: readonly { corner: Vignette; has: readonly string[]; fromM2: numb
 const LAMP_ON_TABLE = put("candlestick", 700, 0, 0, 784);
 
 /// taken — усе, що обминають: меблі, прорізи в підлозі й двері.
-type Room = { cells: Vec3Mm[]; has: (at: Vec3Mm) => boolean; walls: WallNode[]; wallBoxes: NodeBox[]; taken: NodeBox[]; rugs: NodeBox[]; areaM2: number };
-type Group = { parts: NodeBox[]; rugs: NodeBox[]; nodes: WorldNode[] };
+type Room = { cells: Vec3Mm[]; has: (at: Vec3Mm) => boolean; walls: WallNode[]; wallBoxes: NodeBox[]; taken: NodeBox[]; areaM2: number };
+type Group = { parts: NodeBox[]; nodes: WorldNode[] };
 type Corner = { corner: Vignette; at: Vec3Mm; yaw: number } & Omit<Group, "nodes">;
 type Seat = { seed: number; yaw: number; at: Vec3Mm; parts: NodeBox[] };
 type Layout = { corners: Corner[]; seats: Seat[] };
@@ -89,7 +88,7 @@ function arrange(nodes: readonly WorldNode[], room: Room, missing: readonly Vign
 
 function arrangeWith(nodes: readonly WorldNode[], room: Room, wanted: readonly Vignette[], tables: number, plan: HallPlan): Layout {
   const corners: Corner[] = [];
-  const findTaken = (): Room => ({ ...room, taken: [...room.taken, ...corners.flatMap(({ parts }) => parts)], rugs: corners.flatMap(({ rugs }) => rugs) });
+  const findTaken = (): Room => ({ ...room, taken: [...room.taken, ...corners.flatMap(({ parts }) => parts)] });
   for (const corner of wanted) corners.push(...(placeCorner(nodes, findTaken(), corner, plan) ?? []));
   const least = Math.min(tables, findLeastTables(room));
   let seats: Seat[] = [];
@@ -119,11 +118,11 @@ function findRoom(nodes: readonly WorldNode[], at: Vec3Mm): Room | null {
     queue.push([column + 1, row], [column - 1, row], [column, row + 1], [column, row - 1]);
   }
   if (!cells.length) return null;
-  const doors = walls.flatMap((wall) => wall.openings.filter(({ kind }) => kind !== "window").map(({ at: along, width }): NodeBox => ({ center: placeLocal(wall.at, wall.yaw, [along, 0, 0]), size: [width, 0, wall.size[2]], yaw: wall.yaw })));
+  const doors = walls.flatMap((wall) => wall.openings.filter(isDoorway).map(({ at: along, width }): NodeBox => ({ center: placeLocal(wall.at, wall.yaw, [along, 0, 0]), size: [width, 0, wall.size[2]], yaw: wall.yaw })));
   return {
     cells: cells.sort((a, b) => a[0] - b[0] || a[2] - b[2]), walls, wallBoxes: walls.map(findNodeBox),
     has: ([x, , z]) => seen.has(key(Math.round(x / CELL_MM), Math.round(z / CELL_MM))),
-    taken: [...listStanding(nodes, floor), ...listGaps(nodes, floor), ...doors], rugs: [],
+    taken: [...listStanding(nodes, floor), ...listGaps(nodes, floor), ...doors],
     areaM2: (cells.length * CELL_MM ** 2) / 1e6,
   };
 }
@@ -166,8 +165,7 @@ function placeCorner(nodes: readonly WorldNode[], room: Room, corner: Vignette, 
   const spot = spots.sort((a, b) => findRoomy(b.at) - findRoomy(a.at)).find(({ at, yaw, wall }) =>
     isFree(room, build(at, yaw).parts, room.walls.filter((other) => other !== wall).map(findNodeBox), { passage: PASSAGE_MM, wall: 0 }));
   if (!spot) return null;
-  const { parts, rugs } = build(spot.at, spot.yaw);
-  return [{ corner, at: spot.at, yaw: spot.yaw, parts, rugs }];
+  return [{ corner, at: spot.at, yaw: spot.yaw, parts: build(spot.at, spot.yaw).parts }];
 }
 
 /// Столи рівно за стінами, кожен зі своїм слабким вогником.
@@ -214,7 +212,7 @@ function listSeats(nodes: readonly WorldNode[], room: Room, plan: HallPlan, gaps
 
 function buildGroup(nodes: readonly WorldNode[], vignette: Vignette, seed: number, at: Vec3Mm, yaw: number, { level }: HallPlan, group: string, makeId: MakeId, isExact?: true): Group {
   const built = buildVignette({ vignette, seed, at, yaw, nodes: nodes.filter(({ kind }) => kind === "slab" || kind === "terrain"), marks: { group, ...(level && { level }) }, isExact }, makeId);
-  return { nodes: built, parts: listStanding(built, at[1]), rugs: built.filter((node) => node.kind === "prop" && node.model === "rug").map(findNodeBox) };
+  return { nodes: built, parts: listStanding(built, at[1]) };
 }
 
 /// Під балкою — підвісний ліхтар, без неї — свічка на столі.
@@ -233,23 +231,9 @@ function buildLamp(group: readonly WorldNode[], [x, floor, z]: Vec3Mm, { findHoo
 }
 
 const isFree = (room: Room, parts: readonly NodeBox[], walls: readonly NodeBox[], { passage, wall }: Gaps) =>
-  parts.every(({ center }) => room.has(center)) && isApart(parts, walls, wall) && isApart(parts, room.taken, passage) && isApart(parts, room.rugs, RUG_GAP_MM);
+  parts.every(({ center }) => room.has(center)) && isApart(parts, walls, wall) && isApart(parts, room.taken, passage);
 
 const isApart = (parts: readonly NodeBox[], others: readonly NodeBox[], gap: number) => parts.every((part) => others.every((other) => {
   const reach = (Math.hypot(part.size[0], part.size[2]) + Math.hypot(other.size[0], other.size[2])) / 2;
   return findFlatDistanceMm(part.center, other.center) >= reach + gap || findGap(part, other) >= gap;
 }));
-
-/// Найбільший просвіт між двома повернутими коробками вздовж їхніх осей; менше нуля — перетинаються.
-export function findGap(a: NodeBox, b: NodeBox): number {
-  const [x, z] = [b.center[0] - a.center[0], b.center[2] - a.center[2]];
-  return Math.max(...[a.yaw, a.yaw + 90, b.yaw, b.yaw + 90].map((yaw) => {
-    const axis = rotateFlat(1, 0, yaw);
-    return Math.abs(x * axis.x + z * axis.z) - measureReach(a, axis) - measureReach(b, axis);
-  }));
-}
-
-function measureReach({ size, yaw }: NodeBox, axis: { x: number; z: number }): number {
-  const [along, across] = [rotateFlat(1, 0, yaw), rotateFlat(0, 1, yaw)];
-  return (Math.abs(along.x * axis.x + along.z * axis.z) * size[0] + Math.abs(across.x * axis.x + across.z * axis.z) * size[2]) / 2;
-}

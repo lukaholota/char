@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { extendTerrain, LAND_SIDES, type LandSide } from "@/rules/world3d/edit/terrain-brush";
-import { TERRAIN_PAINTS, WEATHERS, WORLD_LIMITS, type TerrainNode, type WorldLevel, type WorldSettings } from "@/rules/world3d/nodes";
+import { TERRAIN_PAINTS, WEATHERS, WORLD_LIMITS, type TerrainNode, type WorldLevel, type WorldSettings, type WorldUnderlay } from "@/rules/world3d/nodes";
 import { toMm } from "@/rules/world3d/units";
 import { WEATHER_NAMES } from "../editor-names";
 import { FeetField, IconButton, listOptions, MaterialField, PanelButton, PanelPart, PickField, RangeField, TextField, SwitchField } from "./fields";
@@ -13,6 +13,13 @@ const SIGHT_NOTES = {
   open: "Гравець роздивляється всю сцену, хоч би де стояв його герой. Таємне лишається таємним.",
   heroes: "Гравець бачить лише те, що видно його героям. Де вони ще не були, темно, а істоти за стіною чи рогом зникають. Діє після публікації.",
 } as const;
+const UNDERLAY_VIEWERS = [{ value: "all", label: "Всім" }, { value: "gm", label: "Лише мені" }, { value: "none", label: "Нікому" }] as const;
+const UNDERLAY_NOTES = {
+  all: "Картинка лежить на землі. Після публікації її бачать і гравці. Перевірте, чи немає на ній таємних кімнат.",
+  gm: "Після публікації картинку бачите тільки ви, гравцям вона не надсилається.",
+  none: "Після публікації картинку не бачить ніхто. Її місце й розмір збережені.",
+} as const;
+const UNDERLAY = WORLD_LIMITS.underlay;
 const formatHour = (hour: number) => `${Math.floor(hour)}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`;
 
 export function WorldSettingsPanel() {
@@ -31,9 +38,29 @@ export function WorldSettingsPanel() {
       )}
       <PickField label="Гравці бачать" value={settings.sight ?? "open"} options={[{ value: "open", label: "Усе відкрите" }, { value: "heroes", label: "Те, що бачать герої" }]} onChange={(sight) => change("Видимість", { sight })} />
       <p className="text-sm text-slate-400">{SIGHT_NOTES[settings.sight ?? "open"]}</p>
+      {settings.underlay ? <UnderlayFields underlay={settings.underlay} onChange={(label, underlay) => change(label, { underlay })} /> : null}
       <LandFields ground={settings.ground} onGround={(ground) => change("Земля довкола", { ground })} />
       <LevelFields levels={settings.levels} onChange={(label, levels) => change(label, { levels })} />
     </div>
+  );
+}
+
+function UnderlayFields({ underlay, onChange }: { underlay: WorldUnderlay; onChange: (label: string, underlay: WorldUnderlay) => void }) {
+  const { size: [width, depth], center: [x, z], y, shownTo } = underlay;
+  const move = (center: WorldUnderlay["center"]) => onChange("Зсув картинки", { ...underlay, center });
+  return (
+    <PanelPart title="Картинка мапи">
+      <PickField label="Показувати" value={shownTo} options={UNDERLAY_VIEWERS} onChange={(next) => onChange("Картинка мапи", { ...underlay, shownTo: next })} />
+      <p className="text-sm text-slate-400">{UNDERLAY_NOTES[shownTo]}</p>
+      {shownTo === "none" ? null : (
+        <>
+          <FeetField label="Ширина картинки" min={Math.ceil(UNDERLAY.sideMm.min * Math.max(1, width / depth))} max={Math.floor(UNDERLAY.sideMm.max * Math.min(1, width / depth))} value={width} onCommit={(next) => onChange("Розмір картинки", { ...underlay, size: [next, Math.round((depth * next) / width)] })} />
+          <FeetField label="Середина: на схід" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={x} onCommit={(next) => move([next, z])} />
+          <FeetField label="Середина: на південь" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={z} onCommit={(next) => move([x, next])} />
+          <FeetField label="Рівень" min={UNDERLAY.y.min} max={UNDERLAY.y.max} value={y} onCommit={(next) => onChange("Рівень картинки", { ...underlay, y: next })} />
+        </>
+      )}
+    </PanelPart>
   );
 }
 

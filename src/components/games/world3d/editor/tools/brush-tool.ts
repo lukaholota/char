@@ -10,7 +10,7 @@ import { isTrail, plantThicket } from "@/rules/world3d/edit/thicket";
 import { trimPath } from "@/rules/world3d/edit/trim";
 import { findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
-import { countWords, GROWTH_NAMES, SCULPT_NAMES } from "../editor-names";
+import { countWords, formatExactFeet, GROWTH_NAMES, SCULPT_NAMES } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { ToolOptions } from "../editor-store";
 import type { EditorTool, Grip } from "../editor-tool";
@@ -39,6 +39,7 @@ export class BrushTool implements EditorTool {
     if (this.id === "plants" && plants.mode === "grow") return "Ведіть пензлем по землі. Трава й квіти зʼявляться, щойно ви відпустите.";
     if (this.id === "plants") return plants.mode === "erase" ? "Ведіть пензлем, щоб прибрати дерева, кущі й каміння. Меблі й бочки лишаться." : "Ведіть пензлем, щоб розсипати вибране. Дерева стануть гаєм: гуща посередині, кущі й молодняк скраю. Стежку пензель обминає.";
     if (terrain.mode === "slope") return "Протягніть від нижньої точки до верхньої або натисніть обидві.";
+    if (terrain.mode === "flatten" && terrain.level !== null) return `Земля стане рівно на висоті ${formatExactFeet(terrain.level)}.`;
     if (terrain.mode === "flatten") return "Земля вирівняється до висоти, з якої ви почали мазок.";
     return "Ведіть пензлем по землі. З клавішею Shift «Підняти» й «Опустити» міняються місцями.";
   }
@@ -97,10 +98,13 @@ export class BrushTool implements EditorTool {
     const color = this.id === "plants" && this.editor.state.options.plants.mode === "erase" ? INK.bad : INK.main;
     if (this.isGrowing) this.stroke?.dabs.forEach((dab) => ink.ring(dab, this.radius, findY, { color: INK.quiet, width: 1 }));
     ink.ring(center, this.radius, findY, { color });
-    if (this.id === "terrain") ink.ring(center, this.radius * Math.max(0.05, this.editor.state.options.terrain.hardness), findY, { color: INK.quiet, width: 1 });
+    if (this.id !== "terrain") return;
+    ink.label(center, formatExactFeet(center[1]));
+    ink.ring(center, this.radius * Math.max(0.05, this.editor.state.options.terrain.hardness), findY, { color: INK.quiet, width: 1 });
   };
 
   private get isSlope() { return this.id === "terrain" && this.editor.state.options.terrain.mode === "slope"; }
+  private get level() { const { mode, level } = this.editor.state.options.terrain; return this.id === "terrain" && mode === "flatten" ? level : null; }
   private get isGrowing() { return this.id === "plants" && this.editor.state.options.plants.mode === "grow"; }
   private get radius() { return this.editor.state.options[this.id].radius; }
   private listTiles = () => this.editor.shownNodes.filter((node): node is TerrainNode => isTerrain(node) && !node.isLocked);
@@ -113,7 +117,7 @@ export class BrushTool implements EditorTool {
   }
 
   private start(center: Vec3Mm, grip: Grip) {
-    this.stroke = { tiles: this.listTiles(), changed: new Map(), planted: [], removed: new Set(), dabs: [], startHeight: center[1], isLift: false };
+    this.stroke = { tiles: this.listTiles(), changed: new Map(), planted: [], removed: new Set(), dabs: [], startHeight: this.level ?? center[1], isLift: false };
     this.dab(center, grip);
   }
 
@@ -138,7 +142,7 @@ export class BrushTool implements EditorTool {
       const { mode, radius, hardness, strength } = options.terrain;
       const actual = isShift && mode === "raise" ? "lower" : isShift && mode === "lower" ? "raise" : mode;
       const isLift = actual === "raise" || actual === "lower";
-      const changed = this.id === "paint" || actual === "slope" ? paintTerrain(stroke.tiles, center, this.radius, options.paint.paint) : sculptTerrain(stroke.tiles, actual, { center, radius, hardness, strength: strength * (isLift ? FULL_RAISE_MM : 1000) }, stroke.startHeight);
+      const changed = this.id === "paint" || actual === "slope" ? paintTerrain(stroke.tiles, center, this.radius, options.paint.paint) : sculptTerrain(stroke.tiles, actual, { center, radius, hardness, strength: this.level !== null ? 1000 : strength * (isLift ? FULL_RAISE_MM : 1000) }, stroke.startHeight);
       stroke.isLift ||= this.id === "terrain" && isLift;
       take(stroke, changed);
     }

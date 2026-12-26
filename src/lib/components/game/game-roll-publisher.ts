@@ -56,7 +56,7 @@ function readStickyHero(sessionId: number): RollTargetRef | null {
 }
 
 /// «Лише майстру» для самого майстра — те саме, що «Лише мені»: результат він бачить.
-function findMyRollVisibility(sessionId: number): GameRollVisibility {
+export function findMyRollVisibility(sessionId: number): GameRollVisibility {
   const visibility = readRollVisibility(sessionId);
   return visibility === "SECRET" && useGameSessionLiveStore.getState().view?.myRole === "GM" ? "GM" : visibility;
 }
@@ -88,11 +88,29 @@ export function publishTargetSave(context: DiceRollContext, targetSave: TargetSa
 export function publishGameRoll(target: GameRollTarget, publication: GameRollPublication) {
   const storage = findStorage();
   if (!storage) return settleGameRollStart(target);
-  const item: QueuedGameRoll = {
+  const item = buildQueuedRoll(target, publication, createIdempotencyKey());
+  enqueueGameRoll(storage, item);
+  showPendingRoll(item);
+  if (item.draft.target || item.draft.heroTarget || item.draft.saves) watchRollVerdict(item.draft.idempotencyKey);
+  else clearRollVerdict();
+  void flushGameRollOutbox();
+}
+
+/// Повз чергу: той, хто кинув, чекає, чи стіл прийняв. Повтор із тим самим ключем кімната вдруге не застосує.
+export async function sendGameRoll(target: GameRollTarget, publication: GameRollPublication, idempotencyKey: string): Promise<boolean> {
+  const item = buildQueuedRoll(target, publication, idempotencyKey);
+  const outcome = await sendQueuedGameRoll(item);
+  if (outcome.kind !== "sent") return false;
+  showSentRoll(item, outcome.event);
+  return true;
+}
+
+function buildQueuedRoll(target: GameRollTarget, publication: GameRollPublication, idempotencyKey: string): QueuedGameRoll {
+  return {
     sessionId: target.sessionId,
     queuedAt: Date.now(),
     draft: {
-      idempotencyKey: createIdempotencyKey(),
+      idempotencyKey,
       visibility: target.visibility,
       source: publication.isFromSheet ? "CHARACTER" : "FREE",
       persId: publication.isFromSheet ? target.persId : null,
@@ -104,11 +122,6 @@ export function publishGameRoll(target: GameRollTarget, publication: GameRollPub
       ...buildRollTargets(target, publication),
     },
   };
-  enqueueGameRoll(storage, item);
-  showPendingRoll(item);
-  if (item.draft.target || item.draft.heroTarget || item.draft.saves) watchRollVerdict(item.draft.idempotencyKey);
-  else clearRollVerdict();
-  void flushGameRollOutbox();
 }
 
 function addRollMood(roll: GameRoll): GameRoll {

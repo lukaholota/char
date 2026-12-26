@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findGap, furnishHall, PASSAGE_MM, WALL_GAP_MM, type HallPlan } from "@/rules/world3d/edit/furnish-hall";
-import { findNodeBox, type NodeBox } from "@/rules/world3d/edit/node-box";
+import { furnishHall, PASSAGE_MM, WALL_GAP_MM, type HallPlan } from "@/rules/world3d/edit/furnish-hall";
+import { findGap, findNodeBox, type NodeBox } from "@/rules/world3d/edit/node-box";
 import type { LightNode, PropNode, WorldNode } from "@/rules/world3d/nodes";
 import { parseWorldNode } from "@/rules/world3d/parse";
 import type { PropModel } from "@/rules/world3d/props";
@@ -104,6 +104,13 @@ describe("наповнена зала", () => {
     const lamp: LightNode = { id: "lamp", kind: "light", at: [0, 2300, 0], yaw: 0, style: "lantern", color: 0xffffff, power: 60, reach: 9000 };
     expect(listLights(fill([...buildRoom(6500, 6000), lamp]))).toEqual([]);
   });
+  it("бійниця меблям не заважає, як і вікно, а крізь арку ходять", () => {
+    const pierce = (kind: "window" | "arch", sill: number) => HALL_ROOM.map((node) => (node.kind === "wall" ? { ...node, openings: [...node.openings, ...[-3000, 3000].map((at) => ({ id: `hole-${at}`, kind, at, width: 350, height: 1200, sill }))] } : node));
+    const listHalls = (nodes: readonly WorldNode[]) => SEEDS.map((seed) => fill(nodes, { seed }));
+    expect(listHalls(pierce("arch", 1200))).toEqual(listHalls(pierce("window", 1200)));
+    expect(listHalls(pierce("arch", 0))).not.toEqual(listHalls(pierce("window", 1200)));
+  });
+
   it("вогнище й шинквас стоять спиною до суцільної стіни", () => {
     const nodes = fill(HALL_ROOM);
     const walls = HALL_ROOM.filter(({ kind }) => kind === "wall").map(findNodeBox);

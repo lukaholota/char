@@ -71,7 +71,7 @@ it.each([
   editor.failure = new Error(message);
   const [reload, tell] = [vi.fn(), vi.spyOn(toast, "error").mockReturnValue(1)];
   vi.stubGlobal("location", { ...window.location, reload });
-  open.mockResolvedValue({ dispose: vi.fn(), refresh: vi.fn(), showPeople: vi.fn(), limitFrames: vi.fn(), context: {}, stage: { rig: { want: { target: { clone: vi.fn() } } } }, crew: { hiddenKey: "x" }, sync: { snapshot: {} } });
+  open.mockResolvedValue({ dispose: vi.fn(), refresh: vi.fn(), showPeople: vi.fn(), limitFrames: vi.fn(), context: {}, stage: { rig: { want: { target: { clone: vi.fn() } } } }, crew: { hiddenKey: "x" }, navigator: { followKey: null }, sync: { snapshot: {} } });
   const props = { view: { ...roomView, canBuildWorlds: true, myRole: "GM" }, world: {}, snapshot: {}, isFullscreen: false, onFullscreen: vi.fn(), onFail: vi.fn(), onCardOpener: vi.fn(), onExit: vi.fn() } as unknown as WorldRoomProps;
   render(<WorldRoom {...props} />);
   fireEvent.click(await screen.findByRole("button", { name: "Будувати" }));

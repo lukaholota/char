@@ -5,6 +5,7 @@ import { readGround } from "@/components/games/world3d/build-terrain";
 import { EditorPanels, WorldEditor } from "@/components/games/world3d/editor";
 import { RockCut } from "@/components/games/world3d/rock-cut";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
+import type { GameSceneListItem } from "@/rules/game-scenes";
 import { ASSET_QUOTA } from "@/rules/world3d/assets/limits";
 import { EMPTY_RUNTIME, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
 import type { DraftEdit, DraftReply, PublishReply, WorldActorView } from "@/rules/world3d/protocol";
@@ -12,6 +13,10 @@ import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 
 export const PREFAB_CONFLICT = "Заготовку щойно змінено в іншій вкладці. Оновіть список.";
+
+const buildScene = (id: number, name: string, patch: Partial<GameSceneListItem> = {}): GameSceneListItem => ({ id, name, folder: "", hasMap: false, isWorld: false, isActive: false, ...patch });
+/// Друга — та, яку правлять, четверта порожня: в обидві вести нікуди.
+const CAMPAIGN_SCENES = [buildScene(1, "Ліс", { isWorld: true }), buildScene(2, "Корчма", { isWorld: true }), buildScene(3, "Мапа міста", { hasMap: true }), buildScene(4, "Порожня")];
 
 /// Сервер у памʼяті: ревізія на вузол і відмова на чужу зміну, як у справжнього.
 export class DraftServer {
@@ -89,6 +94,7 @@ export class DraftServer {
 }
 
 /// Полотно jsdom не малює, тож справжні лише камера й простір; решта сцени приймає виклики мовчки.
+const SCREEN = { width: 900, height: 600 };
 function openSession(server: DraftServer, myUserId: number) {
   const camera = new PerspectiveCamera(50, 1.5, 0.1, 500);
   camera.position.set(0, 20, 20);
@@ -96,14 +102,14 @@ function openSession(server: DraftServer, myUserId: number) {
   camera.updateMatrixWorld();
   const stage = {
     scene: new Scene(), space: buildWorldSpace(server.published.nodes), world: { show: vi.fn(), findPart: vi.fn(), ground: readGround([]) }, rock: new RockCut(),
-    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { target: { x: 0, y: 0, z: 0 } } },
+    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { yaw: 0, pitch: 0.8, target: { x: 0, y: 0, z: 0 } } },
   };
   const hud = createWorldHudStore();
   hud.setState({ actors: server.actors });
   stage.scene.environmentIntensity = 0.3;
   const sync = { document: server.published, snapshot: { actors: server.actors, runtime: EMPTY_RUNTIME }, refresh: async () => { sync.document = server.published; hud.setState({ actors: server.actors }); sync.snapshot.actors = server.actors; } };
   return {
-    context: { world: { sessionId: 1, sceneId: 2 }, readView: () => ({ myUserId }), hud, overlay: document.createElement("div"), host: document.createElement("div"), readSize: () => ({ width: 900, height: 600 }) },
+    context: { world: { sessionId: 1, sceneId: 2 }, readView: () => ({ myUserId, scenes: CAMPAIGN_SCENES }), hud, overlay: document.createElement("div"), host: Object.defineProperties(document.createElement("div"), { clientWidth: { value: SCREEN.width }, clientHeight: { value: SCREEN.height } }), readSize: () => SCREEN },
     stage, sync, crew: { find: () => null }, navigator: { mode: "free", setMode: vi.fn(), lookAt: vi.fn() }, wake: vi.fn(), takeTool: vi.fn(),
     showPreview: vi.fn((shown: WorldDocument | null) => { stage.space = buildWorldSpace((shown ?? server.published).nodes); }),
   };

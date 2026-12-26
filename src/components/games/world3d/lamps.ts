@@ -1,16 +1,19 @@
-import { Group, PointLight, ShaderChunk, Vector3, type MeshDistanceMaterial } from "three";
+import { Frustum, Group, Plane, PointLight, ShaderChunk, Vector3, type MeshDistanceMaterial, type Object3D, type WebGLCubeRenderTarget } from "three";
 import { isLightOn, type LightNode, type LightStyle, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { findOwnLights } from "@/rules/world3d/prop-lights";
 import { findOwnShare, isCutAway, pickSpread, pickWallLayers, probeLamp, rateProbe, type FindClear, type FindHolder, type LampView, type Probe } from "./lamp-choice";
 import { findGlowTint, isFlame } from "./exposure";
 import { hashText } from "./mesh-writer";
 import { buildShadowMap } from "./shadow-map";
+import type { StillShadows } from "./still-shadows";
 import { createSpareFlames } from "./world-material";
 
 type Lamp = { id: string; at: Vector3; color: readonly [number, number, number]; power: number; reach: number; flame: number; layer: number; style: LightStyle; softness: number; flicker: number; seed: number };
 type Beam = Probe & { lampId: string; seen: number };
 type Spare = { lamp: Lamp; share: number };
-type Slot = { light: PointLight; lamp: Lamp | null; share: number; isStale: boolean };
+type Slot = { light: PointLight; lamp: Lamp | null; share: number; staleSides: number; turningSides: number; drawnSides: number; store: ShadowMap | null; knownSides: number };
+type ShadowMap = WebGLCubeRenderTarget;
+type Body = { radius: number; figure: { height: number } };
 
 const FLICKERS = { hearth: 0.2, torch: 0.17, candle: 0.1, lantern: 0.045, crystal: 0, bare: 0 } as const;
 /// Канделам вузла відповідає ця сила в сцені; пологе згасання не випалює стіну біля самого вогню.
@@ -39,6 +42,13 @@ const CUT_METERS = 5;
 const SHADOW_SOFTNESS = 2.2;
 /// Вогнище — широка пляма жару, а не точка: з мʼяким краєм тінь ковадла не ріже підлогу клином.
 const HEARTH_SOFTNESS = 9;
+/// Точки, де рухаються лопаті й шпиці колеса радіусом 1: з обох боків, край і середина. Вісь сюди не входить: кругла, вона й обертаючись кидає ту саму тінь.
+const RIM = [1, 0.55].flatMap((reach) => [-0.19, 0.19].flatMap((x) => Array.from({ length: 24 }, (_, part) => new Vector3(x, Math.sin((part / 12) * Math.PI) * reach, Math.cos((part / 12) * Math.PI) * reach))));
+/// Карта ліхтаря — куб: по біту на бік, у порядку three (+x, −x, +y, −y, +z, −z).
+const ALL_SIDES = 63;
+/// Наскільки метрів рука, зброя чи крило виходять за тіло.
+const LIMB_REACH = 0.8;
+const NOTHING = new Frustum(...Array.from({ length: 6 }, () => new Plane(undefined, -Infinity)));
 const WIDE_SOFTNESS: Partial<Record<string, number>> = { chandelier: 16 };
 
 /// Камін, жаровня й багаття — одного виду: відрізняє їх лише предмет, у якому горить вогонь.
@@ -52,13 +62,15 @@ export class Lamps {
   private spares: Spare[] = [];
   private lamps: Lamp[] = [];
   private turn = 0;
+  private findClear: FindClear | null = null;
+  private litWheels = new Map<string, boolean>();
   private beams: Beam[] = [];
   private rated = 0;
   private readonly lastEye = new Vector3(Infinity, 0, 0);
   /// Скільком лампам дозволено світити. Світел у сцені стільки ж: їхнє число вшите в шейдери, а погашена майже нічого не коштує.
   limit: number;
 
-  constructor(count: number, private readonly hasShadows: boolean, private readonly spareLimit = 0, private readonly shared = createSpareFlames()) {
+  constructor(count: number, private readonly hasShadows: boolean, private readonly spareLimit = 0, private readonly shared = createSpareFlames(), private readonly still?: StillShadows) {
     this.limit = count;
     this.slots = Array.from({ length: count }, () => {
       const light = new PointLight(0xffffff, 0, 10, FIRE_METERS);
@@ -70,11 +82,18 @@ export class Lamps {
       light.shadow.radius = SHADOW_SOFTNESS;
       light.shadow.autoUpdate = false;
       this.root.add(light);
-      return { light, lamp: null, share: 0, isStale: false };
+      const slot: Slot = { light, lamp: null, share: 0, staleSides: 0, turningSides: 0, drawnSides: 0, store: null, knownSides: 0 };
+      drawStaleSides(slot, still);
+      return slot;
     });
   }
 
+  get hasLit() {
+    return this.lamps.length > 0;
+  }
+
   show(nodes: readonly WorldNode[], runtime: WorldRuntime) {
+    this.forgetWalls(null);
     const lights = nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime));
     const props = mapLampProps(nodes, lights);
     const layers = pickWallLayers(nodes.filter((node) => node.kind === "light"));
@@ -90,6 +109,7 @@ export class Lamps {
 
   /// Коли відомо, де стіни, знаємо й плями, які ліхтар справді кладе.
   survey(findClear: FindClear, findHolder?: FindHolder) {
+    this.forgetWalls(findClear);
     this.aim((lamp) => probeLamp(lamp, findClear, findHolder));
   }
 
@@ -100,10 +120,53 @@ export class Lamps {
 
   refreshShadows(near?: Vector3) {
     if (!this.hasShadows) return;
-    for (const slot of this.slots) if (slot.lamp && (!near || near.distanceTo(slot.lamp.at) < slot.lamp.reach)) slot.isStale = true;
+    for (const slot of this.slots) if (slot.lamp && (!near || near.distanceTo(slot.lamp.at) < slot.lamp.reach)) Object.assign(slot, { staleSides: ALL_SIDES, knownSides: 0 });
+  }
+
+  /// Ворухнулося одне тіло: перемальовуємо лише ті боки карт, куди воно потрапляє.
+  refreshAround(spot: Vector3, body: Body) {
+    this.queueSides("staleSides", (lamp) => findTouchedSides(lamp, spot, body));
+  }
+
+  /// Колесо крутиться без упину: воно чекає, доки намалюють тих, хто йде, а лампи за стіною його тіні не мають.
+  refreshTurning(wheel: Object3D, radius: number) {
+    const body = { radius, figure: { height: radius * 2 } };
+    this.queueSides("turningSides", (lamp) => (this.isWheelLit(lamp, wheel, radius) ? findTouchedSides(lamp, wheel.position, body) : 0));
+  }
+
+  private isWheelLit({ id, at }: Lamp, wheel: Object3D, radius: number): boolean {
+    const { findClear, litWheels } = this;
+    if (!findClear) return true;
+    const key = `${id} ${wheel.uuid}`;
+    if (!litWheels.has(key)) {
+      wheel.updateMatrixWorld();
+      litWheels.set(key, RIM.some((point) => {
+        const spot = wheel.localToWorld(new Vector3(point.x, point.y + 1, point.z).multiplyScalar(radius));
+        return findClear(at, spot) > at.distanceTo(spot) - 0.01;
+      }));
+    }
+    return litWheels.get(key)!;
+  }
+
+  /// Стіни змінилися: доки нових не знаємо, кожна лампа може світити на колесо.
+  private forgetWalls(findClear: FindClear | null) {
+    this.findClear = findClear;
+    this.litWheels.clear();
+  }
+
+  private queueSides(queue: "staleSides" | "turningSides", findSides: (lamp: Lamp) => number) {
+    if (!this.hasShadows) return;
+    for (const slot of this.slots) {
+      const sides = slot.lamp && findSides(slot.lamp);
+      if (!sides) continue;
+      slot[queue] |= sides;
+      /// Памʼять під світ без рухомих беремо лише там, де справді щось рухається.
+      if (this.still) slot.store ??= buildCubeMap(slot);
+    }
   }
 
   update(view: LampView, seconds: number, time: number, findStrength: (at: Vector3) => number) {
+    this.still?.startAfresh();
     const isCut = this.lastEye.distanceTo(view.camera.position) > CUT_METERS;
     this.lastEye.copy(view.camera.position);
     if (isCut) this.rated = 0;
@@ -115,12 +178,12 @@ export class Lamps {
     const waiting = chosen.filter(({ id }) => !lit.has(id));
     for (const slot of this.slots) {
       const wanted = slot.lamp && chosen.find(({ id }) => id === slot.lamp!.id);
-      slot.share = Math.min(1, Math.max(0, slot.share + (wanted ? seconds : -seconds) * FADE));
+      slot.share = this.root.visible ? Math.min(1, Math.max(0, slot.share + (wanted ? seconds : -seconds) * FADE)) : 0;
       if (wanted && wanted !== slot.lamp) this.place(slot, wanted);
       if (!wanted && (isCut || slot.share <= 0)) {
         this.place(slot, waiting.shift() ?? null);
         /// З тінями розгоряємося з нуля: доки карта тіней стара, світло пройшло б крізь стіни.
-        slot.share = isCut && slot.lamp && !this.hasShadows ? 1 : 0;
+        slot.share = isCut && slot.lamp && !this.hasShadows && this.root.visible ? 1 : 0;
       }
       const { lamp, light, share } = slot;
       if (!lamp) { light.intensity = 0; continue; }
@@ -180,21 +243,25 @@ export class Lamps {
     return [...ranked.slice(0, this.limit), ...dim.slice(0, this.spareLimit)];
   }
 
-  /// Тінь одного ліхтаря — шість проходів усієї сцени, тож за кадр оновлюється лише один, по черзі.
+  /// Тінь одного ліхтаря — до шести проходів усієї сцени, тож за кадр оновлюється лише один, по черзі.
   private refreshOneShadow() {
+    if (!this.root.visible) return;
     const order = this.slots.map((_, index) => (this.turn + index) % this.slots.length);
-    const at = order.find((index) => this.slots[index].isStale);
+    const at = order.find((index) => this.slots[index].staleSides) ?? order.find((index) => this.slots[index].turningSides);
     if (at === undefined) return;
-    this.slots[at].isStale = false;
-    const { shadow } = this.slots[at].light;
+    const slot = this.slots[at];
+    const { shadow } = slot.light;
+    /// Кадр могли не намалювати: тоді боки, що чекали, лишаються в черзі.
+    slot.drawnSides = slot.staleSides | slot.turningSides | (shadow.needsUpdate ? slot.drawnSides : 0);
+    slot.staleSides = slot.turningSides = 0;
     /// Карта зʼявляється разом із першим малюванням: порожня, але вже привʼязана, вона ламає кожен виклик малювання.
-    shadow.map ??= buildShadowMap(shadow.mapSize.x, true);
+    shadow.map ??= buildCubeMap(slot);
     shadow.needsUpdate = true;
     this.turn = at + 1;
   }
 
   dispose() {
-    this.slots.forEach(({ light }) => light.dispose());
+    this.slots.forEach(({ light, store }) => { light.dispose(); store?.dispose(); });
     this.root.removeFromParent();
   }
 
@@ -208,8 +275,59 @@ export class Lamps {
     slot.light.shadow.radius = lamp.softness;
     slot.light.shadow.camera.far = lamp.reach;
     slot.light.shadow.camera.updateProjectionMatrix();
-    slot.isStale = this.hasShadows;
+    Object.assign(slot, { staleSides: this.hasShadows ? ALL_SIDES : 0, knownSides: 0 });
   }
+}
+
+const buildCubeMap = ({ light: { shadow } }: Slot) => buildShadowMap(shadow.mapSize.x, true) as ShadowMap;
+
+/// Решту боків three не чистить і нічого в них не малює. У боках, де світ уже відомий, малює лише рухомих поверх нього.
+function drawStaleSides(slot: Slot, still?: StillShadows) {
+  const { shadow } = slot.light;
+  const isDrawn = (side = 0) => (slot.drawnSides & (1 << side)) > 0;
+  shadow.getCamera = (side) => {
+    const map = shadow.map!;
+    map.scissorTest = !isDrawn(side);
+    map.scissor.set(0, 0, map.scissorTest ? 0 : map.width, map.scissorTest ? 0 : map.height);
+    return shadow.camera;
+  };
+  const getFrustum = shadow.getFrustum.bind(shadow) as () => Frustum;
+  /// Сюди three заходить між очищенням боку й малюванням у нього.
+  shadow.getFrustum = (side = 0) => {
+    still?.startAfresh();
+    if (!isDrawn(side)) {
+      still?.hideWorld();
+      return NOTHING;
+    }
+    const { store } = slot;
+    const frustum = getFrustum();
+    if (still && store) putStillWorld(still, slot, store, side, frustum);
+    return frustum;
+  };
+}
+
+function putStillWorld(still: StillShadows, slot: Slot, store: ShadowMap, side: number, frustum: Frustum) {
+  const map = slot.light.shadow.map as ShadowMap;
+  if (slot.knownSides & (1 << side)) {
+    still.copy(store, map, side, map);
+    still.hideWorld();
+  } else still.onWorldDrawn(frustum, () => {
+    still.copy(map, store, side, map);
+    slot.knownSides |= 1 << side;
+  });
+}
+
+/// Бік бачить усе, що зміщене від вогню вздовж його осі далі, ніж упоперек.
+export function findTouchedSides({ at, reach }: Pick<Lamp, "at" | "reach">, spot: Vector3, { radius, figure: { height } }: Body): number {
+  const half = [radius + LIMB_REACH, height / 2 + LIMB_REACH, radius + LIMB_REACH];
+  const away = [spot.x - at.x, spot.y + height / 2 - at.y, spot.z - at.z];
+  const nearest = away.map((far, axis) => Math.max(0, Math.abs(far) - half[axis]));
+  if (Math.hypot(...nearest) > reach) return 0;
+  return [0, 1, 2, 3, 4, 5].reduce((sides, side) => {
+    const axis = side >> 1;
+    const ahead = away[axis] * (side % 2 ? -1 : 1) + half[axis];
+    return ahead > 0 && nearest.every((far, other) => other === axis || ahead >= far) ? sides | (1 << side) : sides;
+  }, 0);
 }
 
 function findPower({ power, seed, flicker }: Lamp, time: number): number {

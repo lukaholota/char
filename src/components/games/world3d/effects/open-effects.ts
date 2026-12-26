@@ -7,6 +7,7 @@ import { isZoneStep } from "@/rules/world3d/spells/zone-looks";
 import { isVolumeFromCaster } from "@/rules/world3d/spells/spatial-profile";
 import { createDice } from "../mesh-writer";
 import { findFieldReach } from "../spell-field";
+import { listCueSounds } from "./cue-sounds";
 import type { EffectCue, EffectPlayer, EffectRun, EffectTarget, SustainedAura } from "./effect-cue";
 import { EffectStage, findVolumeCenter, type EffectBase, type EffectShow } from "./effect-stage";
 import { stageStep } from "./stage-steps";
@@ -43,6 +44,8 @@ export function openEffects(base: EffectBase): EffectPlayer {
   const findDelay = ({ key, spell }: SustainedAura) => (raised && stage.clock.isBusy && raised.key === key && raised.spell === spell ? Math.max(0, raised.until - stage.clock.now.value - HANDOVER_SECONDS) : 0);
   base.stage.scene.add(...auras.meshes, ...zones.meshes);
   return {
+    isReady: () => stage.isWarm,
+    prepare: (cue) => ({ windup: findCuePresentation(cue).windupMs / 1000, sounds: listCueSounds(cue) }),
     play: (cue) => {
       const caster = cue.from ? stage.findActor(cue.from) : null;
       const isStanding = caster !== null && auras.has(caster.key, cue.spell);

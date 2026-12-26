@@ -27,7 +27,8 @@ export type ToolOptions = {
   stairs: { kind: "stairs" | "ladder"; width: number; turn: StairsNode["turn"]; material: WorldMaterial; hasRail: boolean };
   bridge: { style: BridgeNode["style"]; width: number; rise: number };
   block: { shape: BlockNode["shape"]; material: WorldMaterial; height: number };
-  terrain: { mode: SculptMode | "slope"; radius: number; hardness: number; strength: number };
+  /// level — точна висота для «Вирівняти»; null — висота місця, з якого почато мазок.
+  terrain: { mode: SculptMode | "slope"; radius: number; hardness: number; strength: number; level: number | null };
   paint: { paint: TerrainPaint; radius: number };
   water: { style: WaterNode["style"]; depth: number; isDug: boolean; bank: number };
   cut: { depth: number };
@@ -36,7 +37,8 @@ export type ToolOptions = {
   plants: { mode: "grow" | "plant" | "erase"; radius: number; growth: { biome: GrowthChoice; density: number; mask: GrowthMask; hasGround: boolean }; models: PropModel[]; density: number; seed: number };
   prop: { model: PropModel; scale: number; tint: number | null };
   light: { style: LightNode["style"]; color: number; power: number; reach: number };
-  zone: { use: ZoneNode["use"]; height: number; name: string };
+  /// scene — куди веде «Вихід у сцену».
+  zone: { use: ZoneNode["use"]; height: number; name: string; scene: number | null };
   /// vignette складається наново щоразу, тож її вузлів тут немає; seed росте з кожною поставленою.
   stamp: { nodes: readonly WorldNode[]; name: string; vignette: VignetteId | typeof HOMESTEAD | typeof HALL | null; seed: number };
   measure: { mode: "ruler" | "route"; body: "SMALL" | "MEDIUM" | "LARGE" | "HUGE" };
@@ -52,7 +54,7 @@ export const DEFAULT_OPTIONS: ToolOptions = {
   stairs: { kind: "stairs", width: 1219, turn: "none", material: "timber", hasRail: true },
   bridge: { style: "planks", width: 1829, rise: 0 },
   block: { shape: "box", material: "ashlar", height: 1524 },
-  terrain: { mode: "raise", radius: 3048, hardness: 0.35, strength: 0.4 },
+  terrain: { mode: "raise", radius: 3048, hardness: 0.35, strength: 0.4, level: null },
   paint: { paint: "earth", radius: 1524 },
   water: { style: "still", depth: 1524, isDug: true, bank: 150 },
   cut: { depth: 3048 },
@@ -60,7 +62,7 @@ export const DEFAULT_OPTIONS: ToolOptions = {
   plants: { mode: "grow", radius: 4572, growth: { biome: "meadow", density: NATURAL_DENSITY, mask: "all", hasGround: true }, models: ["oak", "birch", "bush"], density: 6, seed: 1 },
   prop: { model: "table", scale: 1, tint: null },
   light: { style: "lantern", color: 0xffb765, power: 60, reach: 9144 },
-  zone: { use: "entrance", height: 3048, name: "" },
+  zone: { use: "entrance", height: 3048, name: "", scene: null },
   stamp: { nodes: [], name: "", vignette: null, seed: 0 },
   measure: { mode: "ruler", body: "MEDIUM" },
 };
@@ -79,12 +81,12 @@ export type EditorState = DraftStatus & {
   hidden: ReadonlySet<string>;
   undo: string | null; redo: string | null; panel: EditorPanel | null; hint: string; notice: Notice | null; reading: string | null;
   /// Чи є що довершувати кнопкою «Готово»: дотиком подвійного кліку не зробиш.
-  canFinish: boolean; isRehearsing: boolean; problems: readonly WorldProblem[] | null;
+  canFinish: boolean; isRehearsing: boolean; isSampling: boolean; isLinking: boolean; problems: readonly WorldProblem[] | null;
 };
 export type EditorStore = StoreApi<EditorState>;
 
 export const createEditorStore = (document: WorldDocument, status: DraftStatus): EditorStore =>
   createStore<EditorState>(() => ({
     ...status, document, tool: "select", options: DEFAULT_OPTIONS, selection: [], left: [], openingId: null, placed: [], workLevel: "auto", stepFeet: 2.5, yawStep: 15, hidden: new Set<string>(),
-    undo: null, redo: null, panel: "tool", hint: "", notice: null, reading: null, canFinish: false, isRehearsing: false, problems: null,
+    undo: null, redo: null, panel: "tool", hint: "", notice: null, reading: null, canFinish: false, isRehearsing: false, isSampling: false, isLinking: false, problems: null,
   }));

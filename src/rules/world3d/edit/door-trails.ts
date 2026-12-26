@@ -1,4 +1,4 @@
-import type { TerrainNode, TerrainPaint, WallNode, WallOpening, WorldNode } from "../nodes";
+import type { TerrainNode, WallNode, WallOpening, WorldNode } from "../nodes";
 import { findPropSpec } from "../props";
 import { findNoise } from "../templates/terrain";
 import { placeLocal } from "../units";
@@ -15,8 +15,8 @@ type Spot = { column: number; row: number };
 type Visit = Spot & { cost: number; from: Visit | null; isDone: boolean };
 
 const REACH_MM = 24_000;
-/// Менша латка землі — поріг сусіда чи слід сценки, а не вулиця.
-const LEAST_STREET_CELLS = 40;
+/// Менша латка землі — поріг сусіда чи слід воза, а не вулиця. Вузьку вулицю видно з голої землі: слід воза напівзарослий.
+const [LEAST_STREET_CELLS, LEAST_TRODDEN_CELLS] = [40, 28];
 const STEEP = 0.55;
 const START_MM = 1700;
 /// Крізь ворота протискуються, а повз криницю чи тин ідуть просторіше.
@@ -46,7 +46,7 @@ function findTrail(tiles: readonly TerrainNode[], nodes: readonly WorldNode[], {
   const [doorX, , doorZ] = placeLocal(wall.at, wall.yaw, [opening.at, 0, 0]);
   const covers = readCovers(nodes, [doorX, doorZ], wall.group);
   const toPoint = ({ column, row }: Spot): FlatPoint => [corner[0] + (column + 0.5) * cell, corner[2] + (row + 0.5) * cell];
-  const isStreet = readStreets((spot) => readCell(tiles, ...toPoint(spot))?.paint);
+  const isStreet = readStreets((spot) => readCell(tiles, ...toPoint(spot)));
   const findCost = (spot: Spot): number | null => {
     const [x, z] = toPoint(spot);
     const land = Math.hypot(x - doorX, z - doorZ) < REACH_MM ? readCell(tiles, x, z) : null;
@@ -105,14 +105,16 @@ const smoothLine = (line: readonly FlatPoint[]): FlatPoint[] =>
     return before && after ? [(before[0] + x * 2 + after[0]) / 4, (before[1] + z * 2 + after[1]) / 4] : [x, z];
   });
 
-function readStreets(readPaint: (spot: Spot) => TerrainPaint | undefined): (spot: Spot) => boolean {
-  const isPath = (spot: Spot) => PATH_PAINTS.some((paint) => paint === readPaint(spot));
+function readStreets(readGround: (spot: Spot) => ReturnType<typeof readCell>): (spot: Spot) => boolean {
+  const isPath = (spot: Spot) => PATH_PAINTS.some((paint) => paint === readGround(spot)?.paint);
   return (spot) => {
     if (!isPath(spot)) return false;
     const [found, queue] = [new Set([nameSpot(spot)]), [spot]];
-    for (const { column, row } of queue) {
-      if (found.size >= LEAST_STREET_CELLS) return true;
-      for (const next of STEPS.map((step) => ({ column: column + step.column, row: row + step.row }))) {
+    let trodden = 0;
+    for (const here of queue) {
+      if (readGround(here)?.isTrodden) trodden++;
+      if (found.size >= LEAST_STREET_CELLS || trodden >= LEAST_TRODDEN_CELLS) return true;
+      for (const next of STEPS.map((step) => ({ column: here.column + step.column, row: here.row + step.row }))) {
         if (found.has(nameSpot(next)) || !isPath(next)) continue;
         found.add(nameSpot(next));
         queue.push(next);

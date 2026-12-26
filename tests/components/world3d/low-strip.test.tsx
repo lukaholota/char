@@ -13,6 +13,7 @@ vi.mock("@/components/games/world3d/actors/frame-duel", () => ({ frameDuel: vi.f
 vi.mock("@/components/games/world3d/ZoneCards", () => ({ ZoneCards: () => null }));
 vi.mock("@/components/games/world3d/loot/LootRequests", () => ({ LootRequests: () => null }));
 vi.mock("@/components/games/world3d/loot/LootCard", () => ({ LootCard: () => null }));
+vi.mock("@/components/games/world3d/MechanismCards", () => ({ MechanismCards: () => null }));
 vi.mock("@/components/games/world3d/PersonCard", () => ({ PersonCard: () => null }));
 vi.mock("@/components/games/world3d/WorldStatblock", () => ({ WorldStatblock: () => null }));
 vi.mock("@/components/games/world3d/BudgetButtons", () => ({ BudgetButtons: () => null }));

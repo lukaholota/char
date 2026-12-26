@@ -38,7 +38,7 @@ export function DivineSmiteActions({ pers, onPersUpdate, isReadOnly }: { pers: P
 
   const smite = (option: SlotOption) => {
     if (option.remaining <= 0) return;
-    const giveBack = buildSpentReturn(changeSlot(option, "spend"), () => changeSlot(option, "restore"), option.kind === "SPELL_POINTS" ? "Очки заклинань" : "Комірку");
+    const giveBack = buildSpentReturn(changeSlot(option, "spend"), () => changeSlot(option, "restore"), option.kind === "SPELL_POINTS" ? "Очки заклинань" : "Слот заклинань");
     openRoomRoll({ ...buildSmiteRoll(option, isUndeadOrFiend), spending: { giveBack } });
   };
 

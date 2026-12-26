@@ -4,10 +4,8 @@ import { findStrikeAct, type Beat, type BeatTarget } from "@/rules/world3d/comba
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { Ruleset } from "@/rules/types";
 import type { CrewActor } from "../actors/actor-crew";
-import { listCueSounds } from "../effects/cue-sounds";
-import type { EffectCue } from "../effects/effect-cue";
+import type { EffectCue, EffectPlayer } from "../effects/effect-cue";
 import { findAimSpot, findChest } from "../effects/find-chest";
-import { findCuePresentation } from "../effects/open-effects";
 import type { WorldContext } from "../session/world-extension";
 import type { FloatText } from "./float-text";
 
@@ -24,6 +22,7 @@ export class StageShow {
   private seconds = 0;
   private readonly cue: EffectCue;
   private readonly effectAt: number;
+  private readonly sounds: ReturnType<EffectPlayer["prepare"]>["sounds"];
   private strikeAt = LONGEST_SECONDS;
   private hasFlown = false;
   private cancels: readonly (() => void)[] = [];
@@ -32,7 +31,9 @@ export class StageShow {
   constructor(private readonly context: WorldContext, private readonly floats: FloatText, readonly plan: Plan) {
     this.cue = this.buildCue();
     const contact = this.swing();
-    this.effectAt = Math.max(0, contact - findCuePresentation(this.cue).windupMs / 1000);
+    const { windup, sounds } = context.effects.prepare(this.cue);
+    this.effectAt = Math.max(0, contact - windup);
+    this.sounds = sounds;
   }
 
   /// false — наслідок уже показано, черга може йти далі.
@@ -70,7 +71,7 @@ export class StageShow {
     if (this.plan.isFollowUp) return;
     const run = this.context.effects.play(this.cue);
     this.strikeAt += run.impact;
-    this.cancels = [run.cancel, ...listCueSounds(this.cue).map((sound) => this.context.sound.play(sound))];
+    this.cancels = [run.cancel, ...this.sounds.map((sound) => this.context.sound.play(sound))];
   }
 
   private strike() {

@@ -92,3 +92,17 @@ export function isPointInBox(box: NodeBox, x: number, z: number, margin = 0): bo
   const local = rotateFlat(x - box.center[0], z - box.center[2], -box.yaw);
   return Math.abs(local.x) <= box.size[0] / 2 + margin && Math.abs(local.z) <= box.size[2] / 2 + margin;
 }
+
+/// Найбільший просвіт між двома повернутими коробками вздовж їхніх осей; менше нуля — перетинаються.
+export function findGap(a: NodeBox, b: NodeBox): number {
+  const [x, z] = [b.center[0] - a.center[0], b.center[2] - a.center[2]];
+  return Math.max(...[a.yaw, a.yaw + 90, b.yaw, b.yaw + 90].map((yaw) => {
+    const axis = rotateFlat(1, 0, yaw);
+    return Math.abs(x * axis.x + z * axis.z) - measureReach(a, axis) - measureReach(b, axis);
+  }));
+}
+
+function measureReach({ size, yaw }: NodeBox, axis: { x: number; z: number }): number {
+  const [along, across] = [rotateFlat(1, 0, yaw), rotateFlat(0, 1, yaw)];
+  return (Math.abs(along.x * axis.x + along.z * axis.z) * size[0] + Math.abs(across.x * axis.x + across.z * axis.z) * size[2]) / 2;
+}

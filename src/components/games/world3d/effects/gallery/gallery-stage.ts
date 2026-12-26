@@ -162,6 +162,6 @@ export class GalleryStage {
 }
 
 const buildPerson = (key: string): WorldPerson => ({
-  key, name: key === "caster" ? "Заклинач" : `Ціль ${Number(key.at(-1)) + 1}`, imageUrl: null, tone: key === "caster" ? "own" : "foe", target: null, persId: null, creatureId: null,
+  key, name: key === "caster" ? "Заклинач" : `Ціль ${Number(key.at(-1)) + 1}`, imageUrl: null, tone: key === "caster" ? "own" : "foe", isMine: key === "caster", target: null, persId: null, creatureId: null,
   isDown: false, isTurn: false, isFighting: false, health: null, lasting: null, ...NO_TOKEN_CONDITIONS,
 });

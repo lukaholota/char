@@ -1,16 +1,21 @@
 import { Group, Mesh, Scene, type Object3D } from "three";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { findPaintCode, type WorldNode } from "@/rules/world3d/nodes";
 import { WORLD_PROPS } from "@/rules/world3d/props";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { ContactShadows, findFigureStain, findPropStain } from "@/components/games/world3d/contact-shadows";
+import { loadPropFeet } from "@/components/games/world3d/prop-prints";
+
+beforeAll(loadPropFeet);
 
 const floor: WorldNode = { id: "floor", kind: "slab", at: [0, 0, 0], yaw: 0, size: [12000, 300, 12000], material: "stone", holes: [] } as unknown as WorldNode;
 const lake: WorldNode = { id: "lake", kind: "water", at: [0, 900, 0], yaw: 0, size: [12000, 900, 12000], style: "still" } as unknown as WorldNode;
 const stairs: WorldNode = { id: "stairs", kind: "stairs", at: [0, 0, 0], yaw: 0, size: [2000, 2000, 3000], material: "stone", turn: "none" } as unknown as WorldNode;
 const hill: WorldNode = { id: "hill", kind: "terrain", at: [-4000, 0, -4000], yaw: 0, cell: 1000, columns: 8, rows: 8, heights: Array.from({ length: 81 }, (_, index) => (index % 9) * 300), paint: findPaintCode("grass").repeat(64) } as unknown as WorldNode;
 const bridge: WorldNode = { id: "bridge", kind: "bridge", at: [0, 0, 0], yaw: 0, size: [2000, 300, 6000], style: "stone", rise: 900 } as unknown as WorldNode;
-const buildRoof = (material: string) => ({ id: "roof", kind: "roof", at: [0, 3000, 0], yaw: 0, size: [10000, 2000, 6000], material, shape: "gable" }) as unknown as WorldNode;
+const roof: WorldNode = { id: "roof", kind: "roof", at: [0, 3000, 0], yaw: 0, size: [10000, 2000, 6000], material: "thatch", shape: "gable" } as unknown as WorldNode;
+const findCover = (x: number, z: number) => 0.1 + x / 10_000 + z / 20_000;
+const findNoRoof = () => 0;
 const buildProp = (model: string, at: [number, number, number] = [0, 0, 0]) => ({ id: model, kind: "prop", model, at, yaw: 30, scale: 1 }) as unknown as WorldNode;
 const findPart = () => 7;
 const stand = (y: number, z = 0) => ({ spot: { x: 0, y, z }, radius: 0.4 });
@@ -34,21 +39,22 @@ describe("контактні плями", () => {
   });
 
   it.each([
-    ["приступки сходів", stairs, 0.19],
-    ["солома даху", buildRoof("thatch"), 0.3],
-    ["черепиця даху", buildRoof("slate"), 0.12],
-    ["схил", hill, 0],
-    ["міст", bridge, 0],
-  ])("лежать на намальованій поверхні, а не під нею: %s", (_, node, expected) => {
+    ["приступки сходів", stairs, () => 0.19],
+    ["покрівля, у кожній точці своєї товщини", roof, findCover],
+    ["схил", hill, () => 0],
+    ["міст", bridge, () => 0],
+  ])("лежать на намальованій поверхні, а не під нею: %s", (_, node, findExpected) => {
     const space = buildWorldSpace([node]);
     const shadows = new ContactShadows({ value: null });
     const body = { spot: { x: 0, y: space.listSurfaces(0, 1000)[0].y / 1000, z: 1 }, radius: 0.4 };
     shadows.showProps([node], space, findPart);
-    shadows.follow([body], space);
-    const surface = findFigureStain(body, space).heights;
-    const lifts = [...shadows.mesh.geometry.getAttribute("heights").array.slice(0, 16)].map((rise, index) => rise - surface[index]).filter((_lift, index) => surface[index] > -1);
-    expect(lifts.length).toBeGreaterThan(3);
-    lifts.forEach((lift) => expect(lift).toBeCloseTo(expected, 3));
+    shadows.follow([body], space, (id, x, z) => (id === "roof" ? findCover(x, z) : 0));
+    const { heights, halfX, spread } = findFigureStain(body, space);
+    const drawn = shadows.mesh.geometry.getAttribute("heights").array;
+    const seen = heights.flatMap((rise, index) => (rise > -1 ? [index] : []));
+    expect(seen.length).toBeGreaterThan(3);
+    const findSide = (step: number) => ((step / 3) * 2 - 1) * (halfX + spread) * 1000;
+    seen.forEach((index) => expect(drawn[index] - heights[index]).toBeCloseTo(findExpected(findSide(index % 4), 1000 + findSide(Math.floor(index / 4))), 3));
     shadows.dispose();
   });
 
@@ -103,14 +109,14 @@ describe("контактні плями", () => {
     const shadows = new ContactShadows({ value: null });
     shadows.showProps([floor, buildProp("barrel"), buildProp("table", [3000, 0, 0])], space, findPart);
     expect(shadows.mesh.geometry.instanceCount).toBe(2);
-    shadows.follow([stand(0)], space);
+    shadows.follow([stand(0)], space, findNoRoof);
     expect(shadows.mesh.geometry.instanceCount).toBe(3);
     const listSurfaces = vi.spyOn(space, "listSurfaces");
-    shadows.follow([stand(0)], space);
+    shadows.follow([stand(0)], space, findNoRoof);
     expect(listSurfaces).not.toHaveBeenCalled();
-    shadows.follow([stand(0, 0.2)], space);
+    shadows.follow([stand(0, 0.2)], space, findNoRoof);
     expect(listSurfaces).toHaveBeenCalled();
-    shadows.follow([], space);
+    shadows.follow([], space, findNoRoof);
     expect(shadows.mesh.geometry.instanceCount).toBe(2);
     shadows.dispose();
   });

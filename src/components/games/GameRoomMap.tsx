@@ -5,6 +5,7 @@ import { UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useAimReturnOnLeave } from "@/lib/components/game/useAimReturnOnLeave";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { CombatTracker, PartyPortraits } from "./CombatTracker";
 import { ScenesButton } from "./GameScenesCard";
@@ -37,6 +38,7 @@ export function GameRoomMap({ view }: { view: GameSessionView }) {
   const placement = view.mapImageUrl ? { isOverMap: arePortraitsOverMap, onChange: changePortraitsOverMap } : undefined;
   const [isTurned, setIsTurned] = useState(false);
   const insideWorldRef = useRef(false);
+  useAimReturnOnLeave();
   useMapUndoShortcut(view.world ? null : view.viewedSceneId);
   const changeFullscreen = (isOpen: boolean) => {
     setIsFullscreen(isOpen);

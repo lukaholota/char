@@ -5,7 +5,7 @@ import type { GameSessionView, LastingAura } from "@/server/db/game-sessions";
 export type PersonTone = "own" | "ally" | "foe" | "neutral";
 /// Те, що кімната вже знає про учасника: імʼя, портрет, стан. Місце у світі приходить окремо зі знімком світу.
 export type WorldPerson = {
-  key: string; name: string; imageUrl: string | null; tone: PersonTone; target: RollTargetRef | null; persId: number | null; creatureId: number | null;
+  key: string; name: string; imageUrl: string | null; tone: PersonTone; isMine: boolean; target: RollTargetRef | null; persId: number | null; creatureId: number | null;
   isDown: boolean; isTurn: boolean; isFighting: boolean; health: { share: number; label: string } | null;
   lasting: LastingAura | null;
 } & TokenConditions;
@@ -14,11 +14,13 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
   const turnId = view.combat?.currentId ?? null;
   const current = view.combat?.combatants.find((combatant) => combatant.id === turnId) ?? null;
   const fighters = view.combat?.combatants ?? [];
+  const myHeroIds = new Set(view.members.filter(({ userId }) => userId === view.myUserId).map(({ heroId }) => heroId));
   const heroes = view.members.filter((member) => member.role === "PLAYER").map((member): WorldPerson => ({
     key: `hero:${member.heroId}`,
     name: member.beastForm?.name ?? member.persName ?? member.name,
     imageUrl: member.beastForm?.imageUrl ?? member.avatarUrl,
     tone: member.userId === view.myUserId ? "own" : "ally",
+    isMine: member.userId === view.myUserId,
     target: member.persId === null ? null : { persId: member.persId },
     persId: member.persId,
     creatureId: null,
@@ -34,6 +36,7 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
     name: creature.label,
     imageUrl: creature.imageUrl,
     tone: creature.borderColor === "red" ? "foe" : creature.borderColor === "green" || creature.controllerHeroId !== null ? "ally" : "neutral",
+    isMine: creature.controllerHeroId !== null && myHeroIds.has(creature.controllerHeroId),
     target: { creatureId: creature.id },
     persId: null,
     creatureId: creature.id,

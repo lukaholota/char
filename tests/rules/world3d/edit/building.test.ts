@@ -106,6 +106,11 @@ describe("двоповерховий дім самими операціями", 
     const raised = applyEdits(applyEdits(early, { put: [stairs] }), addStorey(applyEdits(early, { put: [stairs] }), "Хата", "planks", ids)!);
     expect(raised.nodes.filter((node): node is SlabNode => node.kind === "slab").some(({ holes }) => holes.length === 1)).toBe(true);
     expect(addStorey(world, "нема", "planks", ids)).toBeNull();
+    const holes = [["window", 900], ["arch", 1200], ["arch", 0], ["door", 0], ["door", 1200]] as const;
+    const pierced = applyEdits(world, { put: world.nodes.flatMap((node) => (node.kind === "wall" ? [{ ...node, openings: holes.map(([kind, sill], index) => ({ id: `hole-${index}`, kind, sill, at: index * 800 - 1600, width: 350, height: 1200 })) }] : [])) });
+    const upper = addStorey(pierced, "Хата", "planks", (kind) => `high-${ids(kind)}`)!.put!.filter((node): node is WallNode => node.kind === "wall" && node.id.startsWith("high-"));
+    expect(upper.length).toBeGreaterThan(0);
+    for (const { openings } of upper) expect(openings.map(({ kind, sill }) => [kind, sill])).toEqual([["window", 900], ["arch", 1200]]);
   });
 
   describe("кімната, намальована поверхом вище", () => {

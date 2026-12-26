@@ -1,4 +1,4 @@
-import { Color, Vector3, type DataTexture, type Object3D } from "three";
+import { Color, Group, InstancedBufferGeometry, Mesh, Skeleton, SkinnedMesh, Vector3, type DataTexture } from "three";
 import type { EffectPalette } from "@/rules/world3d/spells/effect-steps";
 import type { EffectSchedule } from "@/rules/world3d/spells/effect-timing";
 import type { SpellVolume } from "@/rules/world3d/volumes";
@@ -54,13 +54,15 @@ export class EffectStage {
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(), at: null as Vector3 | null, meters: 0 }));
   private nextFlash = 0;
-  private warmVeil: VeilFigure | null = null;
-  private isVeilWarm = false;
+  private readonly veilSample = buildVeilSample();
   private owner = 0;
   private lastOwner = 0;
   private tasks: (EffectTask & { owner: number })[] = [];
   private waiting: { at: number; release: () => void; owner: number }[] = [];
-  private isWarm = false;
+  /// Програми, яких відеокарта ще не малювала, найважчі останні. Меші одного гурту ділять програму.
+  private cold: Mesh[][];
+  private warming: Mesh | null = null;
+  isWarm = false;
   private isDepthKept = false;
 
   constructor(readonly base: EffectBase) {
@@ -78,7 +80,8 @@ export class EffectStage {
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
     this.words = new EffectWords(this.clock);
     this.depth.mesh.visible = false;
-    scene.add(...this.listMeshes());
+    this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.washes.meshes], [...this.clouds.meshes]];
+    scene.add(...this.listMeshes(), this.veilSample.root);
   }
 
   /// Та сама міра, що й у правил: промені від початку зони до першої суцільної перешкоди.
@@ -113,6 +116,7 @@ export class EffectStage {
 
   flush() {
     this.listPools().forEach((pool) => pool.flush());
+    this.drawOwnCold();
     this.depth.mesh.visible = true;
   }
 
@@ -125,10 +129,11 @@ export class EffectStage {
   }
 
   update(seconds: number): boolean {
-    if (!this.clock.isBusy) return this.isWarm ? this.warmVeilUp() : this.warmUp();
+    if (!this.clock.isBusy) return !this.isWarm && this.warmNext();
     this.clock.step(seconds);
     if (!this.clock.isBusy) { this.clear(); return false; }
     this.releaseWaiting();
+    this.drawOwnCold();
     [this.flash, this.clouds, this.washes].forEach((layer) => layer.update());
     this.runTasks();
     [this.washes, this.clouds].forEach((layer) => layer.coat(this.base.crew.list()));
@@ -137,6 +142,7 @@ export class EffectStage {
 
   /// Усе, що `part` поставить на сцену, належить одному показу.
   stageShow(part: () => void): number {
+    this.pauseWarming();
     this.lastOwner += 1;
     this.stageAs(this.lastOwner, part);
     return this.lastOwner;
@@ -162,7 +168,7 @@ export class EffectStage {
 
   dispose() {
     this.clear();
-    this.warmVeil?.dispose();
+    this.veilSample.dispose();
     this.flashReaches.forEach(({ map }) => map.dispose());
     this.listMeshes().forEach((mesh) => mesh.removeFromParent());
     [this.depth, this.noise, ...this.listOwned(), ...this.reaches.map(({ map }) => map)].forEach((layer) => layer.dispose());
@@ -191,28 +197,46 @@ export class EffectStage {
     return point.clone().setY(floors.length ? Math.max(...floors) : point.y);
   }
 
-  /// Шейдери й шум готуємо з першим кадром світу, а не з першим вибухом. Лише справжній малюнок у ціль світу змушує відеокарту закінчити програму.
-  private warmUp(): true {
-    this.isWarm = true;
-    [...this.clouds.meshes, ...this.washes.meshes].forEach((mesh) => mesh.scale.setScalar(0));
-    this.listPools().forEach((pool) => pool.meshes.forEach(({ geometry }) => { geometry.instanceCount = 1; }));
-    this.listMeshes().forEach(drawOnce);
+  /// Лише справжній малюнок у ціль світу змушує відеокарту закінчити програму, тож до першого вибуху малюємо їх невидимими, по одній за кадр. Хмару малює знімок глибини.
+  private warmNext(): boolean {
+    const [group] = this.cold;
+    if (!group) {
+      this.isWarm = true;
+      if (!this.isDepthKept) this.dropDepth();
+      /// Ще один кадр: зони й аури, що чекали кінця прогріву, нагадають про себе саме в ньому.
+      return true;
+    }
+    const [mesh] = group;
+    if (mesh.geometry instanceof InstancedBufferGeometry) mesh.geometry.instanceCount = 1;
+    else mesh.scale.setScalar(0);
+    this.depth.mesh.visible = mesh.visible = true;
+    this.warming = mesh;
+    this.awaitDrawing(group, () => this.pauseWarming());
     return true;
   }
 
-  /// Пелена одягається на справжнє тіло, тож чекає першого героя: один кадр із нульовим підйомом нічого не ховає, але готує програму.
-  private warmVeilUp(): boolean {
-    if (this.isVeilWarm) return false;
-    if (this.warmVeil) {
-      this.warmVeil.lift();
-      this.isVeilWarm = true;
-      return false;
-    }
-    const actor = this.base.crew.list()[0];
-    if (!actor) return false;
-    this.warmVeil = new VeilFigure(actor.figure.root, actor.spot.y, actor.figure.height, { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" });
-    this.warmVeil.show(0, 1);
-    return true;
+  private pauseWarming() {
+    if (!this.warming) return;
+    this.warming.visible = false;
+    this.warming.onAfterRender = () => undefined;
+    this.warming = null;
+  }
+
+  /// Показ, що випередив прогрів, бере лише свої програми, по одній за кадр. Хмара перша: її малює знімок глибини, і шар її не ховає.
+  private drawOwnCold() {
+    const [next, ...rest] = this.cold.filter((group) => group.some(({ visible }) => visible)).reverse();
+    rest.flat().forEach(({ layers }) => layers.disableAll());
+    if (next) this.awaitDrawing(next);
+  }
+
+  private awaitDrawing(group: Mesh[], onDrawn?: () => void) {
+    group.forEach(({ layers }) => layers.enable(0));
+    const mesh = group.find(({ visible }) => visible)!;
+    mesh.onAfterRender = () => {
+      mesh.onAfterRender = () => undefined;
+      this.cold = this.cold.filter((other) => other !== group);
+      onDrawn?.();
+    };
   }
 
   private dropDepth() {
@@ -260,10 +284,15 @@ export class EffectStage {
 
 export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
 
-function drawOnce(mesh: Object3D) {
-  mesh.visible = true;
-  mesh.onAfterRender = () => {
-    mesh.visible = false;
-    mesh.onAfterRender = () => undefined;
-  };
+/// Пелена одягає і фігурку, і тіло зі скелетом, а це дві програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
+function buildVeilSample() {
+  const root = new Group();
+  const skinned = new SkinnedMesh();
+  skinned.bind(new Skeleton([]));
+  const bodies = [new Mesh(), skinned];
+  root.visible = false;
+  root.add(...bodies);
+  const veil = new VeilFigure(root, 0, 1, { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" });
+  root.remove(...bodies);
+  return { root, dispose: () => { root.removeFromParent(); veil.dispose(); } };
 }

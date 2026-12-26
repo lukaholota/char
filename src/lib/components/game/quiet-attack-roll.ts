@@ -82,11 +82,15 @@ async function rollDamageQuietly(context: DiceRollContext, damage: DiceRollActio
 }
 
 function rollQuietly(context: DiceRollContext, action: DiceRollAction, target: GameRollTarget): QuietRoll {
+  const outcome = rollDiceQuietly(action);
+  publishGameRoll(target, buildActionGameRoll({ context, action, d20Mode: action.mode ?? "NORMAL" }, outcome));
+  return { outcome, verdictKey: useRollVerdictStore.getState().key };
+}
+
+export function rollDiceQuietly(action: DiceRollAction): DiceRollOutcome {
   const d20Mode = action.mode ?? "NORMAL";
   const meta = buildPendingRollMeta(action, d20Mode);
-  const outcome = isFlatAction(action) ? buildRollOutcome({ ...meta, extraDice: [] }, []) : buildRollOutcome(meta, rollFallbackDice(listRollNotations(action, d20Mode), 0).map((die) => die.value));
-  publishGameRoll(target, buildActionGameRoll({ context, action, d20Mode }, outcome));
-  return { outcome, verdictKey: useRollVerdictStore.getState().key };
+  return isFlatAction(action) ? buildRollOutcome({ ...meta, extraDice: [] }, []) : buildRollOutcome(meta, rollFallbackDice(listRollNotations(action, d20Mode), 0).map((die) => die.value));
 }
 
 function describeAttack(outcome: DiceRollOutcome): string {

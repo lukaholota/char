@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { digPond, findPondDepth, findShoreLevel, measureDeepest, shapePond, type PondPlan } from "@/rules/world3d/edit/pond";
+import { digPond, findPondDepth, findShoreLevel, listCoveredPonds, measureDeepest, shapePond, type PondPlan } from "@/rules/world3d/edit/pond";
 import { findGroundHeight } from "@/rules/world3d/edit/terrain-brush";
 import { readCell } from "@/rules/world3d/edit/trim";
-import type { TerrainNode, TerrainPaint } from "@/rules/world3d/nodes";
+import type { TerrainNode, TerrainPaint, WaterNode } from "@/rules/world3d/nodes";
 import { isSteep, SWIM_DEPTH_MM } from "@/rules/world3d/space";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
 
@@ -94,15 +94,19 @@ describe("дно ставка", () => {
       const land = run(buildLand(), pond);
       const shape = shapePond(pond);
       const surface = pond.y - above;
-      let [steepest, wading] = [0, 0];
+      let [steepest, wading, beach, lowest] = [0, 0, 0, Infinity];
       for (const [x, z] of listSpots({ ...pond, center: [0, 0], size: [44000, 38000] }, 1000)) {
         const middle = shape.measure(x + 500, z + 500).inside;
         if (Math.abs(middle) <= 600) steepest = Math.max(steepest, findCellSlope(land, x, z));
         if (middle > 0) wading = Math.max(wading, findCellSlope(land, x, z));
         const { inside } = shape.measure(x, z);
-        if (inside < 0 && inside > -1000) expect(read(land, x, z) - surface).toBeLessThanOrEqual(150);
-        if (inside < 0) expect(read(land, x, z)).toBeGreaterThan(surface);
+        if (inside >= 0) continue;
+        const height = read(land, x, z) - surface;
+        if (inside > -1000) beach = Math.max(beach, height);
+        lowest = Math.min(lowest, height);
       }
+      expect(beach).toBeLessThanOrEqual(150);
+      expect(lowest).toBeGreaterThan(0);
       expect((Math.atan(steepest) * 180) / Math.PI).toBeLessThanOrEqual(35);
       expect(isSteep({ slope: wading })).toBe(false);
     }
@@ -148,7 +152,7 @@ describe("дно ставка", () => {
 
 describe("рівень берега", () => {
   const area = { center: [0, 0], size: [20000, 14000] } as const;
-  const measure = (land: readonly TerrainNode[], y: number) => findShoreLevel(land, { center: [...area.center], size: [...area.size], y });
+  const measure = (land: readonly TerrainNode[], y: number) => findShoreLevel(land, [], { center: [...area.center], size: [...area.size], y, above: 150 });
 
   it("почали з підніжжя стіни: вода лягає на підлогу зали, і довкола неї не росте вал", () => {
     const land = buildLand((x, z) => (x < -8000 || z < -6000 ? 730 : 0), "rock");
@@ -162,6 +166,37 @@ describe("рівень берега", () => {
     expect(measure(buildLand(() => 1500), 1500)).toBe(1500);
     expect(measure(buildLand((x) => (x < -8000 ? 200 : 1500)), 200)).toBe(200);
     expect(measure([], 640)).toBe(640);
+  });
+
+  const buildWater = (change: Partial<WaterNode> = {}): WaterNode => ({ id: "old", kind: "water", at: [0, -150, 0], yaw: 0, size: [20000, 1524, 14000], style: "still", ...change });
+
+  it("той самий ставок викопали тричі: вода й береги лишилися на місці", () => {
+    const pond = plan();
+    let land = run(buildLand(), pond);
+    const first = land;
+    for (let turn = 0; turn < 2; turn += 1) {
+      const y = findShoreLevel(land, [buildWater()], { ...pond, y: read(land, -10000, -7000) });
+      expect(y).toBe(0);
+      land = run(land, { ...pond, y });
+    }
+    for (const [x, z] of listSpots(plan({ size: [26000, 20000] }), 1000)) expect(Math.abs(read(land, x, z) - read(first, x, z))).toBeLessThanOrEqual(30);
+  });
+
+  it("чужа вода рівня не диктує: річка поруч, ставок осторонь", () => {
+    const land = buildLand(() => 400);
+    const others = [buildWater({ style: "river" }), buildWater({ at: [40000, -900, 0] })];
+    expect(findShoreLevel(land, others, { ...plan(), y: 400 })).toBe(400);
+  });
+
+  it("прибирає лише воду, яку нова вкрила цілком", () => {
+    const list = (change: Partial<WaterNode>) => listCoveredPonds([buildWater(change)], plan());
+    expect(list({})).toEqual(["old"]);
+    expect(list({ at: [300, -150, -300] })).toEqual(["old"]);
+    expect(list({ size: [23000, 1524, 14000] })).toEqual([]);
+    expect(list({ at: [6000, -150, 0] })).toEqual([]);
+    expect(list({ style: "river" })).toEqual([]);
+    expect(list({ yaw: 90 })).toEqual([]);
+    expect(list({ isLocked: true })).toEqual([]);
   });
 });
 

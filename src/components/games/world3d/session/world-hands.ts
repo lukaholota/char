@@ -218,7 +218,7 @@ export class WorldHands {
     if (reply.ok) {
       const isLoot = order.kind.startsWith("loot-");
       if (isLoot) hud.setState(({ bagMoves }) => ({ bagMoves: bagMoves + 1 }));
-      if (reply.message && isLoot) toast(reply.message);
+      if (reply.message && (isLoot || order.kind === "pull" || order.kind === "pass")) toast(reply.message);
       else if (reply.message) hud.setState({ problem: reply.message });
       return reply.move ?? true;
     }

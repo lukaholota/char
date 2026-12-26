@@ -57,6 +57,7 @@ export class EditorPointer implements PointerTool {
     if (code === "KeyR") return this.consume(event, () => turnSelected(editor, event.shiftKey ? -1 : 1));
     if (code === "KeyF") return this.consume(event, () => editor.focusOn(editor.listSelected()));
     if (code === "KeyV") return this.consume(event, () => editor.chooseTool("select"));
+    if (code === "KeyI") return this.consume(event, () => editor.startSampling());
     return isGameKey(code);
   };
 

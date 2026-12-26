@@ -29,7 +29,7 @@ const LIFT = 0.9;
 /// Камера гравця: будь-який ручний жест одразу забирає її в автоматики.
 export class WorldNavigator {
   mode: CameraMode = "free";
-  private followKey: string | null = null;
+  followKey: string | null = null;
   private levelMm = 0;
   private saveIn = SAVE_GAP_SECONDS;
   private savedText = "";

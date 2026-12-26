@@ -17,23 +17,24 @@ export function parseNumber(text: string): number | null {
   return /^-?\d+(\.\d*)?$/.test(cleaned) ? Number(cleaned) : null;
 }
 
-type NumberProps = { label: string; value: number; onCommit: (value: number) => void; unit?: string; min?: number; max?: number; step?: number; isDisabled?: boolean; isCompact?: boolean };
+/// null — у вибраних речей числа різні: поле порожнє, а введене стає спільним.
+type NumberProps = { label: string; value: number | null; onCommit: (value: number) => void; unit?: string; min?: number; max?: number; step?: number; isDisabled?: boolean; isCompact?: boolean };
 
 /// Число застосовується, коли поле лишають: посеред набору «12» світ не має стати на 1 фут. Enter теж лишає поле, тож наступне Ctrl+Z скасовує крок у світі.
 export function NumberField({ label, value, onCommit, unit, min = -Infinity, max = Infinity, step = 1, isDisabled, isCompact }: NumberProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value.toLocaleString("uk-UA", { maximumFractionDigits: 2, useGrouping: false });
+  const shown = draft ?? value?.toLocaleString("uk-UA", { maximumFractionDigits: 2, useGrouping: false }) ?? "";
   const commit = (next: number | null) => {
     setDraft(null);
     if (next === null) return;
     const fitted = Math.min(max, Math.max(min, next));
-    if (Math.abs(fitted - value) > 1e-6) onCommit(fitted);
+    if (value === null || Math.abs(fitted - value) > 1e-6) onCommit(fitted);
   };
   const press = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") event.currentTarget.blur();
     else if (event.key === "Escape") setDraft(null);
-    else if (event.key === "ArrowUp" || event.key === "ArrowDown") commit((parseNumber(shown) ?? value) + (event.key === "ArrowUp" ? step : -step));
+    else if (event.key === "ArrowUp" || event.key === "ArrowDown") commit((parseNumber(shown) ?? value ?? 0) + (event.key === "ArrowUp" ? step : -step));
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -42,7 +43,7 @@ export function NumberField({ label, value, onCommit, unit, min = -Infinity, max
     <div className={cn("min-w-0", isCompact ? "" : "grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2")}>
       <label htmlFor={id} className={cn("block truncate text-slate-300", isCompact ? "pb-1 text-xs" : "text-sm")}>{label}</label>
       <span className="relative block">
-        <input id={id} type="text" inputMode="decimal" autoComplete="off" disabled={isDisabled} value={shown} onFocus={(event) => event.target.select()} onChange={(event) => setDraft(event.target.value)} onBlur={() => draft !== null && commit(parseNumber(draft))} onKeyDown={press} className={cn(INPUT, "tabular-nums", unit && "pr-8")} />
+        <input id={id} type="text" inputMode="decimal" autoComplete="off" disabled={isDisabled} placeholder={value === null ? "Різні" : undefined} value={shown} onFocus={(event) => event.target.select()} onChange={(event) => setDraft(event.target.value)} onBlur={() => draft !== null && commit(parseNumber(draft))} onKeyDown={press} className={cn(INPUT, "tabular-nums", unit && "pr-8")} />
         {unit ? <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 grid place-items-center text-xs text-slate-400">{unit}</span> : null}
       </span>
     </div>
@@ -52,7 +53,7 @@ export function NumberField({ label, value, onCommit, unit, min = -Infinity, max
 type FeetProps = Omit<NumberProps, "unit" | "step">;
 /// Світ рахує в міліметрах, майстер — у футах.
 export const FeetField = ({ value, onCommit, min, max, ...rest }: FeetProps) => (
-  <NumberField {...rest} unit="фт" step={0.5} value={Math.round((value / MM_PER_FOOT) * 100) / 100} min={min === undefined ? undefined : min / MM_PER_FOOT} max={max === undefined ? undefined : max / MM_PER_FOOT} onCommit={(feet) => onCommit(Math.round(feet * MM_PER_FOOT))} />
+  <NumberField {...rest} unit="фт" step={0.5} value={value === null ? null : Math.round((value / MM_PER_FOOT) * 100) / 100} min={min === undefined ? undefined : min / MM_PER_FOOT} max={max === undefined ? undefined : max / MM_PER_FOOT} onCommit={(feet) => onCommit(Math.round(feet * MM_PER_FOOT))} />
 );
 
 export function TextField({ label, value, onCommit, placeholder, isLabelHidden }: { label: string; value: string; onCommit: (value: string) => void; placeholder?: string; isLabelHidden?: boolean }) {

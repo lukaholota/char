@@ -4,10 +4,11 @@ import type { ZoneDrift } from "@/rules/world3d/spells/zone-looks";
 import { findDirection, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach, findZoneBound, READ_REACH, READ_ZONE, createWallUniform, findWallHeight, writeZone } from "../spell-field";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
+import { LAYER_PARS } from "./cloud-layer";
 import { CONE_FRONT, EDGE_SPILL, JET_FRONT, PALM_NARROW, PALM_PULL, PILLAR_EDGE, READ_EDGE, SOFT } from "./cloud-edge";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
-import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
+import { DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly CloudLook[] = ["fire", "frost", "mist", "glow", "murk", "jet", "pillar", "blaze"];
 const CAPACITY = 8;
@@ -25,21 +26,27 @@ function findDrift({ volume, drift }: CloudShot): Vector3 {
   return new Vector3(x, 0, z).normalize().multiplyScalar(ahead).setY(up);
 }
 
+/// Рідкий рівний туман не має дрібних язиків: йому досить частини кроків.
+const SMOOTH_LOOKS: readonly string[] = ["mist", "glow"];
+const [THIN, THIN_SHARE] = [0.5, 0.75];
+
 /// Обʼємний вогонь, дим, іній і туман: промінь іде крізь шум, а карта досяжності й глибина кадру обрізають його об стіни.
 export class EffectClouds {
   readonly meshes: Mesh<SphereGeometry, ShaderMaterial>[];
   private readonly geometry = new SphereGeometry(1, 20, 14);
   owner = 0;
   private next = 0;
+  private readonly most: number;
 
-  constructor(shared: SharedUniforms, private readonly clock: EffectClock, depth: SceneDepth, noise: Data3DTexture, { isLight, isCalm }: { isLight: boolean; isCalm: boolean }, capacity = CAPACITY) {
-    const sample = { ...shared, ...depth.uniforms, uNow: clock.now, uNoise: { value: noise } };
+  constructor(shared: SharedUniforms, private readonly clock: EffectClock, private readonly depth: SceneDepth, noise: Data3DTexture, { isLight, isCalm }: { isLight: boolean; isCalm: boolean }, capacity = CAPACITY) {
+    this.most = isLight ? 26 : 40;
+    const sample = { ...shared, ...depth.uniforms, uLayerLens: depth.layer.uniforms.uLayerLens, uNow: clock.now, uNoise: { value: noise } };
     this.meshes = Array.from({ length: capacity }, () => {
       const material = new ShaderMaterial({
         transparent: true, depthWrite: false, depthTest: false, side: BackSide,
         blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-        defines: { STEPS: isLight ? 26 : 40, FLOW: isCalm ? "0." : "1.", ...(depth.hasColor ? { SHOWN: 1 } : {}) },
-        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAim: { value: new Vector4() }, uSide: { value: new Vector4() }, uDrift: { value: new Vector3() }, uZoneWall: createWallUniform(), uBodies: createBodiesUniform(), uZone: { value: 0 }, uHold: { value: new Vector4() }, uBound: { value: new Vector4() }, uLook: { value: 0 }, uMix: { value: new Vector4() }, uReach: { value: null }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
+        defines: { STEPS: this.most, FLOW: isCalm ? "0." : "1.", LEAP: isLight ? "false" : "true" },
+        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAim: { value: new Vector4() }, uSide: { value: new Vector4() }, uDrift: { value: new Vector3() }, uZoneWall: createWallUniform(), uBodies: createBodiesUniform(), uZone: { value: 0 }, uSteps: { value: 0 }, uHold: { value: new Vector4() }, uBound: { value: new Vector4() }, uLook: { value: 0 }, uMix: { value: new Vector4() }, uReach: { value: null }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
         vertexShader: VERTEX, fragmentShader: FRAGMENT,
       });
       const mesh = new Mesh(this.geometry, material);
@@ -48,6 +55,7 @@ export class EffectClouds {
       mesh.renderOrder = 30;
       return mesh;
     });
+    depth.layer.add(this.meshes);
   }
 
   show(shot: CloudShot) {
@@ -72,6 +80,7 @@ export class EffectClouds {
     uniforms.uMix.value.set(shot.swirl, shot.strength, 0.17 * Math.min(7, Math.max(1, 6 / grain)), Math.min(9, Math.max(1, 6 / depth)));
     uniforms.uDrift.value.copy(findDrift(shot));
     uniforms.uReach.value = shot.reach;
+    uniforms.uSteps.value = this.most * ((shot.look === "pillar" || (SMOOTH_LOOKS.includes(shot.look) && shot.strength <= THIN)) ? THIN_SHARE : 1);
     uniforms.uCore.value.set(shot.palette.core);
     uniforms.uBody.value.set(shot.palette.body);
     uniforms.uEdge.value.set(shot.palette.edge);
@@ -125,6 +134,7 @@ export class EffectClouds {
   }
 
   dispose() {
+    this.depth.layer.remove(this.meshes);
     this.meshes.forEach((mesh) => mesh.material.dispose());
     this.geometry.dispose();
   }
@@ -133,8 +143,8 @@ export class EffectClouds {
 const VERTEX = /* glsl */ `${COMMON_PARS} uniform vec4 uPlace; varying vec3 vWorld; varying vec4 vLit;
 void main(){ vWorld=(modelMatrix*vec4(position,1.)).xyz; vLit=readLight(uPlace.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
-const FRAGMENT = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${COLOR_PARS}${READ_REACH}${READ_ZONE}${READ_FRONT}${READ_EDGE}${READ_BODIES}
-uniform float uNow,uZone; uniform highp sampler3D uNoise; uniform vec4 uHold,uTimes,uPlace,uAim,uSide,uBound,uMix; uniform vec3 uDrift; uniform int uLook; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark;
+const FRAGMENT = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${LAYER_PARS}${READ_REACH}${READ_ZONE}${READ_FRONT}${READ_EDGE}${READ_BODIES}
+uniform float uNow,uZone; uniform float uSteps; uniform highp sampler3D uNoise; uniform vec4 uHold,uTimes,uPlace,uAim,uSide,uBound,uMix; uniform vec3 uDrift; uniform int uLook; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark;
 varying vec3 vWorld; varying vec4 vLit;
 float age, flow, life, open, billow, stride, zone, wide; vec3 spot;
 /// Поріг не різкіший за крок променя, інакше дрібний шум лягає сіткою.
@@ -210,20 +220,23 @@ void main(){
   age=uNow-uTimes.x; flow=age*FLOW; life=age/uTimes.y; if(age<0.||life>1.) discard;
   float opening=clamp((age-.07)/max(uTimes.z-.07,.01),0.,1.); open=uLook==0?mix(.07-.03*min(age/.07,1.),1.,1.-pow(1.-opening,3.2)):findFront(age/uTimes.z);
   vec3 ray=normalize(vWorld-cameraPosition); vec3 back=cameraPosition-uBound.xyz; float b=dot(back,ray); float c=dot(back,back)-uBound.w*uBound.w; float h=b*b-c; if(h<=0.) discard; h=sqrt(h);
-  float near=max(-b-h,0.); float limit=min(-b+h,findSceneWay(ray)); float finest=uBound.w/float(STEPS);
-  bool isLine=abs(uAim.w-5.)<.5; bool isWall=uAim.w>5.5; if(isLine||abs(uAim.w-2.)<.5){ vec3 axis=isLine?uAim.xyz:vec3(0.,1.,0.); float tube=(isLine?uSide.w:uZone)*${EDGE_SPILL}+length(uHold.xyz); vec3 across=ray-axis*dot(ray,axis); vec3 off=cameraPosition-uPlace.xyz; off-=axis*dot(off,axis); float qa=max(dot(across,across),1e-5); float qb=dot(off,across); float cut=qb*qb-qa*(dot(off,off)-tube*tube); if(cut<=0.) discard; cut=sqrt(cut); near=max(near,(-qb-cut)/qa); limit=min(limit,(-qb+cut)/qa); finest=tube*.06; }
-  if(limit<=near) discard; stride=isWall?max(uSide.w*.5,.07):max(finest,(limit-near)/float(STEPS)); float way=near+stride*ditherNoise(gl_FragCoord.xy+5.588238*mod(floor(uNow*60.),64.)); vec3 color=vec3(0.); float clear=1.;
+  float near=max(-b-h,0.); float fullWay=findSceneWay(ray,findLayerPixel(floor(gl_FragCoord.xy))), limit=min(-b+h,fullWay); float finest=uBound.w/uSteps;
+  bool isLine=abs(uAim.w-5.)<.5; bool isWall=uAim.w>5.5; if(isLine||abs(uAim.w-2.)<.5){ vec3 axis=isLine?uAim.xyz:vec3(0.,1.,0.); float tube=(isLine?uSide.w:uZone)*${EDGE_SPILL}+length(uHold.xyz); vec3 across=ray-axis*dot(ray,axis); vec3 off=cameraPosition-uPlace.xyz; off-=axis*dot(off,axis); float qa=max(dot(across,across),1e-5); float qb=dot(off,across); float cut=qb*qb-qa*(dot(off,off)-tube*tube); if(cut<=0.) discard; cut=sqrt(cut); near=max(near,(-qb-cut)/qa); limit=min(limit,(-qb+cut)/qa); finest=tube*2.4/uSteps; }
+  if(limit<=near) discard; stride=isWall?max(uSide.w*.5,.07):max(finest,(limit-near)/uSteps); float way=near+stride*ditherNoise(gl_FragCoord.xy+5.588238*mod(floor(uNow*60.),64.)); vec3 color=vec3(0.); float clear=1.;
   vec3 air=uFogNear*1.35*mix(.35,1.,vLit.a)+uFogSun*.22*vLit.a+vLit.rgb*1.1; float lum=dot(air,vec3(.3,.5,.2)); float thick=(uLook==0?2.9:uLook==1?1.35:uLook==4?2.6:uLook==5||uLook==7?2.4:uLook==6?1.:1.9)*uMix.w*uMix.y*(uLook==0?1.-.72*smoothstep(.36,.95,life):1.);
   /// Біля ока крок дрібний: зблизька видно язики, а не розмите тло. Полумʼя впритул до камери прозоре.
-  bool isBurning=uLook==0||uLook==5||uLook==7; float widest=stride; float sceneWay=findSceneWay(ray); bool isBody=sceneWay<-b+h; float shape=isBurning&&isBody?findBody(cameraPosition+ray*sceneWay)*(1.-smoothstep(.3,.65,life)):0.;
+  bool isBurning=uLook==0||uLook==5||uLook==7; float widest=stride; float sceneWay=fullWay; bool isBody=sceneWay<-b+h; float shape=isBurning&&isBody?findBody(cameraPosition+ray*sceneWay)*(1.-smoothstep(.3,.65,life)):0.;
   /// Порожнє поза зоною перестрибуємо одразу: інакше кроки скінчаться раніше, ніж промінь дійде до хмари над самою землею.
   for(int i=0;i<STEPS;i++){
-    if(way>limit||clear<.02) break; if(uLook==0) stride=clamp(way*.045,.09,widest*1.25);
+    if(way>limit||clear<(LEAP?.03:.02)) break; if(uLook==0) stride=clamp(way*.045,.09,widest*1.25);
     vec3 o=cameraPosition+ray*way-uPlace.xyz; vec3 lap=isWall&&uLook==7?vec3(sin(o.y*6.-flow*5.+o.z*2.),0.,sin(o.y*5.-flow*4.+o.x*2.))*.09*min(max(o.y,0.)*1.5,1.):vec3(0.); float narrow=1., sent=1.; if(uHold.w>0.){ float along=dot(o,uAim.xyz), past=along-uHold.w, pull=${PALM_PULL}; sent=smoothstep(-.06,.1,past); o-=uHold.xyz*pull; if(uAim.w<3.5){ narrow=${PALM_NARROW}; o=uAim.xyz*along+(o-uAim.xyz*along)*narrow; } } float far=length(o); zone=uAim.w>1.5?findZoneDepth(o+lap,uAim,uSide,uZone):isBurning&&uLook!=0?uZone-far:99.; wide=findZoneWidth(far,uAim,uSide,uZone); if(!isWall&&zone<.12*wide&&zone>-.12*wide) zone+=findZoneTear(readNoise(o*uMix.z*2.+uTimes.w-vec3(0.,flow*.2,0.)).x)*wide; if(zone<=0.){ way+=isWall?max(-zone*(uLook==7?.5:1.),.03):max(-zone/narrow,stride*.5); continue; } vec3 out3=o/max(far,.001);
     vec3 found=uLook==0?sampleFire(o,far,out3):uLook==1?isWall?sampleIce(o):sampleFrost(o,far,out3):uLook==5?sampleJet(o,far,out3):uLook==6?samplePillar(o):uLook==7?sampleBlaze(o):isWall?sampleSheet(o):sampleMist(o,far,out3);
     if(found.z<0.){ way+=max(stride,-found.z*.55); continue; }
     float room=readReach(uReach,out3)-far; float walled=uLook==6?smoothstep(-.8,-.2,room):uLook==1&&!isWall?smoothstep(-.1,1.1,room):smoothstep(-.02,.3,room); float soft=smoothstep(0.,.35,limit-way+.05); float amount=found.x*walled*sent*mix(.35,1.,soft)*smoothstep(0.,isWall?uSide.w*.7:${SOFT.zone}*wide+.02,zone);
-    if(isBurning) amount*=smoothstep(.8,3.6,way); float pace=stride*clamp(.35/max(amount*thick*stride,.001),.4,1.);
+    if(isBurning) amount*=smoothstep(.8,3.6,way);
+    float pace=stride*clamp(.35/max(amount*thick*stride,.001),.4,1.);
+    /// Далі за густим місцем і в порожньому помилка кроку майже не видна, тож там він довший.
+    if(LEAP) pace=amount>.003?pace/max(clear,.6):stride*1.5;
     if(amount>.003){
       float cover=1.-exp(-amount*thick*pace); vec3 light;
       if(uLook==0||uLook==5||uLook==7){ float heat=max(found.y,0.); float shade=clamp(.5+(billow-readNoise(spot+vec3(.012,.06,.02)).x*.6-billow*.42)*3.4,.08,1.5); vec3 tone=mix(uEdge*.7,uBody*1.25,smoothstep(.3,.72,heat)); tone=mix(tone,uCore*2.1,smoothstep(.92,1.6,heat));
@@ -239,5 +252,5 @@ void main(){
     }
     way+=pace;
   }
-  if(isBurning&&isBody) clear=max(clear,.1); color*=1.-.62*shape; if(clear>.996) discard; gl_FragColor=vec4(liftShade(color),(1.-clear)*(uLook==3||uLook==6?.2:1.));
+  if(isBurning&&isBody) clear=max(clear,.1); color*=1.-.62*shape; if(clear>.996) discard; gl_FragColor=vec4(color,(1.-clear)*(uLook==3||uLook==6?.2:1.));
 }`;

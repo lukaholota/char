@@ -1,12 +1,13 @@
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { findBounds, findNodeBox, findPivot, type NodeBox } from "@/rules/world3d/edit/node-box";
-import { placeLocal, toMm, type Vec3Mm } from "@/rules/world3d/units";
+import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { moveSelected } from "../editor-actions";
 import { isMarked, type NodePick } from "../editor-eye";
 import { nameNode } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
+import { drawLinks, findOpeningBox } from "../node-links";
 import type { WorldEditor } from "../world-editor";
 import { listHandles, type GestureView, type Handle, type Pull } from "./handles";
 import { pullNodes, pullOpening } from "./moves";
@@ -110,6 +111,7 @@ export class SelectTool implements EditorTool {
     if (shown.length <= BOXES_SHOWN) for (const node of shown) ink.box(findNodeBox(node), { color: node.isLocked ? INK.quiet : INK.main });
     else drawBounds(ink, shown);
     this.drawOpening(ink, shown);
+    if (shown.length === 1) drawLinks(ink, this.editor, shown[0]);
     this.drawHovered(ink);
     if (this.frame) ink.frame(this.frame.from, this.frame.to);
     if (this.gesture) return this.gesture.view && ink.label({ x: this.gesture.spot.x, y: this.gesture.spot.y - 34 }, this.gesture.view.note);
@@ -201,7 +203,7 @@ export class SelectTool implements EditorTool {
     const { openingId } = this.editor.state;
     const opening = wall?.kind === "wall" ? wall.openings.find(({ id }) => id === openingId) : null;
     if (!opening || wall.kind !== "wall") return;
-    ink.box({ center: placeLocal(wall.at, wall.yaw, [opening.at, opening.sill + opening.height / 2, 0]), size: [opening.width, opening.height, wall.size[2] + 60], yaw: wall.yaw }, { color: INK.warm, width: 3 });
+    ink.box(findOpeningBox(wall, opening), { color: INK.warm, width: 3 });
   }
 
   private drawHovered(ink: EditorInk) {

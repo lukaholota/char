@@ -71,11 +71,6 @@ function layLooseLog(writer: MeshWriter, node: WallNode, steps: readonly WallSte
   writer.at(((bed.from + bed.to) / 2) * M, bed.top * M + radius * 1.05, 0, () => { for (const side of [1, -1] as const) layLogTip(writer, lying, side, -0.01, half * dice.between(0.85, 1.05), radius, dice); }, dice.between(0.14, 0.26) * (dice.roll() < 0.5 ? 1 : -1), 0, dice.between(-0.09, 0.09));
 }
 
-/// Таємні двері мають лишатися тими самими колодами, що й стіна довкола.
-export function layLogPatch(writer: MeshWriter, node: WallNode, patch: WallPiece) {
-  listLogs(node).forEach((log) => layLogPiece(writer, node, log, patch, ["joined", "joined"]));
-}
-
 function layLogPiece(writer: MeshWriter, node: WallNode, log: Log, piece: WallPiece, ends: readonly [WallEnd, WallEnd]) {
   const [bottom, top] = [Math.max(log.bottom, piece.bottom * M), Math.min(log.top, piece.top * M)];
   if (top - bottom < 0.002) return;

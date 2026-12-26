@@ -86,6 +86,7 @@ export class Atmosphere {
   readonly dome: Mesh;
   private readonly material: ShaderMaterial;
   private environment: WebGLRenderTarget | null = null;
+  private rehearsal: PMREMGenerator | null = null;
   sky: Sky | null = null;
 
   constructor(private readonly scene: Scene, private readonly shared: SharedUniforms, shadowSide: number) {
@@ -103,6 +104,12 @@ export class Atmosphere {
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.035;
     scene.add(this.dome, this.sun, this.sun.target);
+  }
+
+  /// PMREM не вміє збиратися асинхронно. Той самий прохід, де замість малювання compile, лише починає збірку неба й фільтрів, а запікання бере вже готові програми.
+  warm(renderer: WebGLRenderer) {
+    this.rehearsal = new PMREMGenerator(new Proxy(renderer, { get: (target, key) => key === "render" ? target.compile.bind(target) : Reflect.get(target, key) }));
+    this.capture(this.rehearsal).dispose();
   }
 
   apply(renderer: WebGLRenderer, settings: WorldSettings) {
@@ -164,6 +171,7 @@ export class Atmosphere {
 
   dispose() {
     this.environment?.dispose();
+    this.rehearsal?.dispose();
     this.dome.geometry.dispose();
     this.material.dispose();
     this.sun.dispose();
@@ -172,15 +180,22 @@ export class Atmosphere {
 
   private bakeEnvironment(renderer: WebGLRenderer) {
     const generator = new PMREMGenerator(renderer);
+    const next = this.capture(generator);
+    this.environment?.dispose();
+    this.environment = next;
+    this.scene.environment = next.texture;
+    generator.dispose();
+    this.rehearsal?.dispose();
+    this.rehearsal = null;
+  }
+
+  private capture(generator: PMREMGenerator) {
     const scene = new Scene();
     this.material.uniforms.uDisc.value = 0;
     scene.add(this.dome);
     const next = generator.fromScene(scene, 0.02, 0.1, 10);
     this.scene.add(this.dome);
     this.material.uniforms.uDisc.value = 1;
-    this.environment?.dispose();
-    this.environment = next;
-    this.scene.environment = next.texture;
-    generator.dispose();
+    return next;
   }
 }

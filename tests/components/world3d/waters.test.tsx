@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readGround } from "@/components/games/world3d/build-terrain";
 import { buildGroundMap, type GroundMap } from "@/components/games/world3d/ground-map";
 import { Waters } from "@/components/games/world3d/water";
+import { SceneDepth } from "@/components/games/world3d/effects/scene-depth";
 import { PartStates } from "@/components/games/world3d/part-states";
 import { buildJets, planFall } from "@/components/games/world3d/water-fall";
+import { buildShadowMap } from "@/components/games/world3d/shadow-map";
 import { WaterMirror } from "@/components/games/world3d/water-mirror";
 import { buildSpray, SPRAY_VERTEX } from "@/components/games/world3d/water-spray";
 import { furnishShore, LOW_STONE, readBank } from "@/components/games/world3d/water-stones";
@@ -156,6 +158,13 @@ describe("вода", () => {
 
   it("струмені, плівка й піна біля каменів усієї карти — одна сітка", () => {
     expect(collectMeshes(pourAll()).filter(({ geometry }) => geometry.hasAttribute("sheet"))).toHaveLength(1);
+  });
+
+  it.each([["бризки", "toss"], ["серпанок болота", "seed"]])("%s малюються до хмар заклинань: густа хмара перед ними їх ховає", (_, part) => {
+    const veil = collectMeshes(pourAll()).find(({ geometry }) => geometry.hasAttribute(part))!;
+    const surfaces = collectMeshes(pourAll()).filter((mesh) => (mesh.material as ShaderMaterial).transparent && !(mesh.geometry instanceof InstancedBufferGeometry));
+    expect(veil.renderOrder).toBeLessThan(new SceneDepth().layer.cover.renderOrder);
+    expect(veil.renderOrder).toBeGreaterThan(Math.max(...surfaces.map(({ renderOrder }) => renderOrder)));
   });
 
   it("бризки всіх водоспадів — одна партія", () => {
@@ -310,19 +319,20 @@ describe("дзеркало печерного плеса", () => {
   const POOL = pour("still", [0, 0, 0], [6000, 1000, 6000]);
   const enterCave = (openness = 0) => {
     const [mirror, scene, world, hero, parts] = [new WaterMirror(), new Scene(), new Group(), new Group(), new PartStates()];
-    scene.add(world, hero, new PointLight());
+    const [lamp, drawn] = [new PointLight(), new WeakSet<object>()];
+    scene.add(world, hero, lamp);
     parts.set(3, 0, 1.2, 1);
     const uParts = { value: parts.texture as Texture | null };
     const shots: { isHeroSeen: boolean; isWorldSeen: boolean; roof: number }[] = [];
     let target: unknown = null;
     const renderer = {
-      shadowMap: { autoUpdate: true }, getRenderTarget: () => target, setRenderTarget: (next: unknown) => { target = next; },
+      properties: { has: (texture: object) => drawn.has(texture) }, shadowMap: { autoUpdate: true }, getRenderTarget: () => target, setRenderTarget: (next: unknown) => { target = next; },
       render: () => shots.push({ isHeroSeen: hero.visible, isWorldSeen: world.visible, roof: (uParts.value!.image as { data: Float32Array }).data[12] }),
     } as unknown as WebGLRenderer;
     const show = () => mirror.show([POOL], buildWorldSpace([]), () => openness);
     const live = (seconds: number, focus = new Vector3()) => { for (let passed = 0; passed < seconds; passed += 0.05) mirror.update({ renderer, scene, shown: [world], parts: uParts, focus, seconds: 0.05 }); };
     show();
-    return { mirror, shots, show, live, uParts, parts, hero, readTarget: () => target };
+    return { mirror, shots, show, live, uParts, parts, hero, lamp, drawn, readTarget: () => target };
   };
 
   it("знімає залу один раз: без героїв і з цілою стелею", () => {
@@ -331,6 +341,18 @@ describe("дзеркало печерного плеса", () => {
     expect(shots).toHaveLength(5);
     expect(shots.every(({ isHeroSeen, isWorldSeen, roof }) => !isHeroSeen && isWorldSeen && roof === 1)).toBe(true);
     expect([hero.visible, uParts.value, readTarget(), mirror.uniforms.uMirrorShare.value]).toEqual([true, parts.texture, null, 1]);
+  });
+
+  it("чекає, доки кадр намалює нову карту тіней, а на оновлення вже намальованої не зважає", () => {
+    const { shots, live, lamp, drawn } = enterCave();
+    lamp.castShadow = true;
+    lamp.shadow.map = buildShadowMap(4, true);
+    live(3);
+    expect(shots).toHaveLength(0);
+    drawn.add(lamp.shadow.map.depthTexture!);
+    lamp.shadow.needsUpdate = true;
+    live(1);
+    expect(shots).toHaveLength(5);
   });
 
   it("знімає знову після зміни світла й коли до води вперше підійшли", () => {

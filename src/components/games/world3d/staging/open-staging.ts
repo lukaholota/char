@@ -14,6 +14,8 @@ const QUEUE_LIMIT = 6;
 const STALE_MS = 12_000;
 const FOLLOW_UP_MS = 90_000;
 const WALK_WAIT_MS = 3000;
+/// Довше за це показ не чекає: удар і число важливіші за спалах.
+const EFFECTS_WAIT_MS = 3000;
 const PAUSE_SECONDS = 0.45;
 /// Слід і хвіст звуку живуть до семи секунд після числа; скасувати вже згаслий показ безпечно.
 const PAST_LIMIT = 20;
@@ -29,6 +31,8 @@ class Staging implements WorldExtension {
   private show: StageShow | null = null;
   private past: StageShow[] = [];
   private pause = 0;
+  private effectsAwaitedAt = 0;
+  private hasWaitedEnough = false;
   private previous: { beat: Beat; at: number } | null = null;
 
   constructor(private readonly context: WorldContext) {
@@ -97,12 +101,12 @@ class Staging implements WorldExtension {
 
   private startNext() {
     const [next] = this.queue;
-    if (!next || this.isStillWalking(next)) return;
+    if (!next || this.isStillWalking(next) || this.awaitEffects(next)) return;
     this.queue.shift();
     const aimed = this.aim(next.beat.targets);
     const attacker = this.findAttacker(next.event);
     const isCast = next.beat.kind === "cast";
-    if (performance.now() - next.arrivedAt > STALE_MS || (isCast ? !attacker : !aimed.length && !next.beat.cue?.volume)) return this.letGo(next);
+    if (performance.now() - Math.max(next.arrivedAt, this.effectsAwaitedAt) > STALE_MS || (isCast ? !attacker : !aimed.length && !next.beat.cue?.volume)) return this.letGo(next);
     const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
     this.show = new StageShow(this.context, this.floats, {
       beat: next.beat, aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, next.beat),
@@ -115,6 +119,14 @@ class Staging implements WorldExtension {
   /// Герой спершу доходить, потім бʼє.
   private isStillWalking({ event, arrivedAt }: Waiting): boolean {
     return !!this.findAttacker(event)?.actor.walk && performance.now() - arrivedAt < WALK_WAIT_MS;
+  }
+
+  /// Чекаємо раз на вхід, і це чекання не робить подій застарілими.
+  private awaitEffects({ beat, arrivedAt }: Waiting): boolean {
+    if (!beat.cue || this.hasWaitedEnough || this.context.effects.isReady()) return false;
+    this.hasWaitedEnough = performance.now() - arrivedAt >= EFFECTS_WAIT_MS;
+    if (!this.hasWaitedEnough) this.effectsAwaitedAt = performance.now();
+    return !this.hasWaitedEnough;
   }
 
   private findAttacker(event: GameRollEventView) {

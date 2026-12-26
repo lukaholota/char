@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as slots from "@/components/games/world3d/actors/label-slots";
 import { LabelLayout } from "@/components/games/world3d/actors/label-layout";
-import { shortenName } from "@/components/games/world3d/actors/actor-label";
+import { ActorLabel, shortenName } from "@/components/games/world3d/actors/actor-label";
 
 const FRAME = { width: 800, height: 600, walls: [] };
 const stand = (key: string, x: number): slots.LabelSpot => ({ key, x, y: 200, width: 80, shortWidth: 50, height: 26, distance: 10, headY: 208, rank: 0, isHero: false, slot: 0, body: { left: x - 20, right: x + 20, top: 200, bottom: 320 } });
@@ -72,4 +72,14 @@ it("світ закрили — відкладеного вибору не ли�
 
 it("коротке імʼя — перше слово, а номер лишається", () => {
   expect(["Каель Вейр", "Гоблін-лучник 2", "Гоблін 3", "Тінемисливець", "Орк"].map(shortenName)).toEqual(["Каель", "Гоблін 2", "Гоблін 3", "Тінеми…", "Орк"]);
+});
+
+it("риска пізнішої таблички не перекреслює імені ранішої", () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const room = document.createElement("div");
+  const overlay = room.appendChild(document.createElement("div"));
+  const labels = [new ActorLabel(overlay), new ActorLabel(overlay)];
+  expect([...overlay.children].map((element) => (element.childElementCount ? "табличка" : "риска"))).toEqual(["риска", "риска", "табличка", "табличка"]);
+  labels.forEach((label) => label.remove());
+  expect(overlay.childElementCount).toBe(0);
 });

@@ -65,9 +65,9 @@ export function useSlotChanges(pers: PersWithRelations, maxSlots: readonly numbe
     spellSlots,
     pactSlots,
     /// Витрати віддають дію, що повертає слот, якщо приціл закрили без кидка.
-    spendSpellSlotOfLevel: (level: number) => buildSpentReturn(commitSpellSlot("spend-spell-slot", level), () => commitSpellSlot("restore-spell-slot", level), "Комірку"),
+    spendSpellSlotOfLevel: (level: number) => buildSpentReturn(commitSpellSlot("spend-spell-slot", level), () => commitSpellSlot("restore-spell-slot", level), "Слот заклинань"),
     restoreSpellSlotOfLevel: (level: number) => void commitSpellSlot("restore-spell-slot", level),
-    spendPactSlotOnce: () => (pactSlots > 0 ? buildSpentReturn(commitPactSlot("spend-pact-slot"), () => commitPactSlot("restore-pact-slot"), "Комірку") : undefined),
+    spendPactSlotOnce: () => (pactSlots > 0 ? buildSpentReturn(commitPactSlot("spend-pact-slot"), () => commitPactSlot("restore-pact-slot"), "Слот заклинань") : undefined),
     restorePactSlotOnce: () => void (pactSlots < pactMax && commitPactSlot("restore-pact-slot")),
   };
 }

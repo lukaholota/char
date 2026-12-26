@@ -18,7 +18,7 @@ export function canTouchThing(space: Pick<WorldSpace, "findRayHit">, nodes: read
 }
 
 function listTouchPoints({ kind, at, yaw, width, height, depth }: WorldThing, eye: Vec3Mm): Vec3Mm[] {
-  if (kind === "light") return [at];
+  if (kind === "light" || kind === "lever") return [at];
   if (kind === "hatch") return eye[1] > at[1] ? [[at[0], at[1] + FACE_GAP_MM, at[2]]] : [FACE_GAP_MM, UNDER_HATCH_MM].map((gap): Vec3Mm => [at[0], at[1] - height - gap, at[2]]);
   const side = rotateFlat(eye[0] - at[0], eye[2] - at[2], -yaw).z < 0 ? -1 : 1;
   return [0, -width / 3, width / 3].map((along) => placeLocal(at, yaw, [along, height / 2, side * (depth / 2 + FACE_GAP_MM)]));

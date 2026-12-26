@@ -17,7 +17,7 @@ export type SceneSeat = { userId: number; role: string; openSceneId: number | nu
 export type WorldCombat = { turnKey: string; round: number; persId: number | null; creatureId: number | null };
 export type StoredMove = Omit<WorldActorMove, "ageMs"> & { at: number; isHidden: boolean };
 
-export const WORLD_ROW_SELECT = { id: true, publishedRevision: true, runtimeRevision: true, runtime: true } as const;
+export const WORLD_ROW_SELECT = { id: true, publishedRevision: true, runtimeRevision: true, runtime: true, scene: { select: { mapImageKey: true } } } as const;
 
 export async function createSceneWorld(tx: Transaction, sceneId: number, { settings, nodes }: WorldDocument): Promise<void> {
   const world = await tx.gameWorld.create({ data: { sceneId, settings: toJson(settings), publishedRevision: 1, publishedAt: new Date() }, select: { id: true } });

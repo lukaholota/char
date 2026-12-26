@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readWorldSnapshot } from "@/components/games/world-client";
 import { WorldSync, type WorldOrder } from "@/components/games/world3d/session/world-sync";
 import type { WorldDocument } from "@/rules/world3d/nodes";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
@@ -77,6 +78,22 @@ describe("звірка світу з сервером", () => {
     expect(sync.snapshot.geometryKey).toBe("b");
     expect(told.onTrouble.mock.calls.flat()).not.toContainEqual(expect.any(String));
     expect(told.onClosed).not.toHaveBeenCalled();
+  });
+
+  it("стіл зайнятий: мовчки дочитує, а після двох повторів каже правду", async () => {
+    const entry = readWorldSnapshot({ sessionId: 1, sceneId: 2 }, null, new AbortController().signal);
+    await requests[0].reply({ error: "busy" }, 503);
+    await vi.advanceTimersByTimeAsync(600);
+    await requests[1].reply(buildSnapshot("b", DOCUMENT));
+    expect((await entry).geometryKey).toBe("b");
+
+    const refused = expect(readWorldSnapshot({ sessionId: 1, sceneId: 2 }, null, new AbortController().signal)).rejects.toMatchObject({ status: 503, reason: "busy" });
+    for (const pause of [600, 1500, 0]) {
+      await requests.at(-1)!.reply({ error: "busy" }, 503);
+      await vi.advanceTimersByTimeAsync(pause);
+    }
+    await refused;
+    expect(requests).toHaveLength(5);
   });
 
   it.each([["раз на секунду — жодної відмови", 1000, 0], ["утричі частіше — із чергою, але без обривів", 330, 1]] as const)("вісім вкладок одного акаунта, дія %s", async (_name, pauseMs, minRefused) => {

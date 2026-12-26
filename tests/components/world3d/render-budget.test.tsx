@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { HalfFloatType, Mesh, PerspectiveCamera, RGBAFormat, RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type BufferAttribute, type Data3DTexture, type PointLight } from "three";
+import { Box3, HalfFloatType, Mesh, PerspectiveCamera, RGBAFormat, RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type BufferAttribute, type Data3DTexture, type Frustum, type PointLight } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listSheetUrls, pickSheetSet, pickStageQuality, pickWorldProfile, readWorldQuality, readWorldTuning, rememberGpuLoss, saveWorldQuality, saveWorldTuning, SHEET_SETS } from "@/components/games/world-client";
 import { findSky, mixTriple } from "@/components/games/world3d/atmosphere";
@@ -8,7 +8,7 @@ import { readGround } from "@/components/games/world3d/build-terrain";
 import { Cutaway } from "@/components/games/world3d/cutaway";
 import { easeExposure, findClearAir, findDeepFill, findExposure, findFlameStrength, findGlowTint, findGrade, findHeroFill } from "@/components/games/world3d/exposure";
 import { pickSpread, pickWallLayers, probeLamp, rateProbe, type LampView } from "@/components/games/world3d/lamp-choice";
-import { LAMP_SPREAD, Lamps } from "@/components/games/world3d/lamps";
+import { findTouchedSides, LAMP_SPREAD, Lamps } from "@/components/games/world3d/lamps";
 import { buildGrid, buildLightVolume, findFlameCell, findHiddenLight, type Grid, type LightVolume } from "@/components/games/world3d/light-volume";
 import { FrameBudget } from "@/components/games/world3d/session/frame-budget";
 import { WorldLoop } from "@/components/games/world3d/session/world-loop";
@@ -709,6 +709,62 @@ describe("тіні ліхтарів", () => {
     lamps.refreshShadows(new Vector3());
     expect([...drawFrame(), ...drawFrame(), ...drawFrame()].sort()).toEqual([0, 1]);
   });
+
+  const body = { radius: 0.3, figure: { height: 1.8 } };
+
+  it("жодна частина тіла не лишається на боці карти, який не перемалюють", () => {
+    const lamp = { at: new Vector3(0, 2, 0), reach: 6 };
+    const steps = Array.from({ length: 33 }, (_, step) => step / 2 - 8);
+    const missed = steps.flatMap((x) => steps.flatMap((z) => [-3, 0, 1.5, 3].flatMap((y) => {
+      const sides = findTouchedSides(lamp, new Vector3(x, y, z), body);
+      return [-1, 0, 1].flatMap((right) => [0, 0.5, 1].flatMap((up) => [-1, 0, 1].flatMap((ahead) => {
+        const away = [x + right, y + up * 1.8 - 2, z + ahead];
+        const axis = away.map(Math.abs).indexOf(Math.max(...away.map(Math.abs)));
+        const isMissed = Math.hypot(...away) < lamp.reach && !(sides & (1 << (axis * 2 + (away[axis] < 0 ? 1 : 0))));
+        return isMissed ? [[x, y, z]] : [];
+      })));
+    })));
+    expect(missed).toEqual([]);
+  });
+
+  it.each([
+    ["збоку — цей бік і підлога", [3, 0, 0], 0b001001],
+    ["навскоси — два боки й підлога", [3, 0, -3], 0b101001],
+    ["під самим вогнем — усі", [0, 0, 0], 0b111111],
+    ["куди вогонь не дістає — жодного", [9, 0, 0], 0],
+  ])("боки карти для того, хто %s", (_, spot, sides) => {
+    expect(findTouchedSides({ at: new Vector3(0, 2, 0), reach: 6 }, new Vector3(...(spot as [number, number, number])), body)).toBe(sides);
+  });
+
+  it("хто йде, перемальовує лише свої боки; решту three не чистить і не малює, а ненамальоване чекає", () => {
+    const lamps = new Lamps(1, true);
+    lamps.show([makeLight("a", 0)], EMPTY_RUNTIME);
+    const { shadow } = lamps.root.children[0] as PointLight;
+    const box = new Box3(new Vector3(-9, -9, -9), new Vector3(9, 9, 9));
+    const drawFrame = ({ isLost = false } = {}) => {
+      lamps.update(LAMP_VIEW, 0.016, 0, () => 1);
+      if (isLost || !shadow.needsUpdate) return [];
+      shadow.needsUpdate = false;
+      return [0, 1, 2, 3, 4, 5].filter((side) => {
+        const { getCamera, getFrustum } = shadow as unknown as { getCamera: (side: number) => PerspectiveCamera; getFrustum: (side: number) => Frustum };
+        const camera = getCamera(side);
+        const isCleared = !shadow.map!.scissorTest && shadow.map!.scissor.z === 512;
+        if (isCleared) getFrustum(side).setFromProjectionMatrix(camera.projectionMatrix);
+        expect(getFrustum(side).intersectsBox(box)).toBe(isCleared);
+        return isCleared;
+      });
+    };
+    expect(drawFrame()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(drawFrame()).toEqual([]);
+    lamps.refreshAround(new Vector3(3, -1, 0), body);
+    expect(drawFrame()).toEqual([0, 3]);
+    lamps.refreshAround(new Vector3(3, -1, 0), body);
+    drawFrame({ isLost: true });
+    lamps.refreshAround(new Vector3(-3, -1, 0), body);
+    expect(drawFrame()).toEqual([0, 1, 3]);
+    lamps.refreshAround(new Vector3(60, 0, 0), body);
+    expect(drawFrame()).toEqual([]);
+  });
 });
 
 describe("карти тіней", () => {
@@ -939,8 +995,9 @@ it("квартал віддає вершини відеокарті, а двер
   const shared = createSharedUniforms();
   const world = new WorldMesh({ solid: createWorldMaterial(shared, "solid"), terrain: createWorldMaterial(shared, "terrain"), shadows: createShadowMaterials(shared) });
   const findChunk = () => (world.root.children.find((item) => item instanceof Mesh && item.matrixAutoUpdate) as Mesh).geometry;
-  const listSizes = () => Object.values(findChunk().attributes).map((attribute) => (attribute as BufferAttribute).array.length);
-  const upload = () => Object.values(findChunk().attributes).forEach((attribute) => (attribute as BufferAttribute).onUploadCallback());
+  const listBuffers = () => [...Object.values(findChunk().attributes) as BufferAttribute[], findChunk().getIndex()!];
+  const listSizes = () => listBuffers().map(({ array }) => array.length);
+  const upload = () => listBuffers().forEach((attribute) => attribute.onUploadCallback());
 
   const neighbour: WallNode = { ...wall, id: "neighbour", openings: [], at: [wall.at[0], wall.at[1] + wall.size[1], wall.at[2]] };
   world.show([wall, neighbour], EMPTY_RUNTIME);
@@ -949,9 +1006,9 @@ it("квартал віддає вершини відеокарті, а двер
   for (const [node, state] of edits) {
     const before = findChunk();
     upload();
-    expect(listSizes()).toEqual([0, 0, 0, 0, 0]);
+    expect(listSizes()).toEqual([0, 0, 0, 0, 0, 0]);
     expect(before.getAttribute("position").count).toBeGreaterThan(0);
-    expect(before.getIndex()).toBeNull();
+    expect(before.getIndex()!.count).toBeGreaterThan(before.getAttribute("position").count);
     expect(before.boundingSphere!.radius).toBeGreaterThan(1);
     world.show([node, neighbour], { ...EMPTY_RUNTIME, openings: { [door]: state } });
     expect(findChunk()).not.toBe(before);

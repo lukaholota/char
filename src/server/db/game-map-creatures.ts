@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { applyHitPointChange, findCreatureHitPoints, rollCreatureMaxHitPoints, type HitPointChange } from "@/rules/creature-hit-points";
 import { readCreatureResources } from "@/rules/game-creature-resources";
@@ -19,6 +20,7 @@ import { canSummon, type SummonRequest } from "@/rules/summon-spells";
 import { isTokenInvisible } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
 import { removeDefeatedCombatants } from "@/server/db/game-combat";
+import { HAS_FLAT_MAP } from "@/server/db/game-scenes";
 import { findRoomCreature } from "@/server/db/room-creatures";
 import { signalWithin } from "@/server/db/game-session-signals";
 import { signalGameWorld } from "@/server/db/game-worlds";
@@ -103,21 +105,29 @@ async function placeSceneCreatures(sessionId: number, sceneId: number | null, in
     await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
     const scene = await tx.gameScene.findFirst({ where: { id: sceneId, sessionId }, select: SCENE_GROUND });
     if (!scene || !hasGround(scene)) return fail("no_map");
-    const existing = await tx.gameMapCreature.findMany({ where: { gameSceneId: sceneId }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
-    if (existing.length + input.count > MAP_CREATURE_LIMITS.perScene) return fail("creature_limit");
-    const group = findCreatureGroupKey(input);
-    const taken = existing.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
-    const look = await tx.gameMapCreature.findFirst({ where: buildCreatureLookFilter(sessionId, input), select: { isCutout: true, customImageKey: true } });
-    await tx.gameMapCreature.createMany({
-      data: findFreeCreatureNumbers(taken, input.count).map((number) => {
-        const hpMax = rollCreatureMaxHitPoints(entry.hp);
-        return { gameSessionId: sessionId, gameSceneId: sceneId, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? look?.customImageKey ?? null, controllerMemberId: placement.controllerMemberId, ...(scene.world ? {} : { tokenX: placement.tokenX, tokenY: placement.tokenY }) };
-      }),
-    });
-    return { ok: true as const, value: { name: input.customName ?? entry.name } };
+    const { controllerMemberId } = placement;
+    const ids = await createSceneCreatures(tx, { id: sceneId, sessionId }, input, entry.hp, scene.world ? { controllerMemberId } : placement);
+    return ids ? { ok: true as const, value: { name: input.customName ?? entry.name } } : fail("creature_limit");
   });
   if (added.ok) await signalGameSession(sessionId, "session");
   return added;
+}
+
+/// Лише під замком кімнати чи світу: інакше двоє візьмуть ті самі номери. null — на сцені вже немає місця.
+export async function createSceneCreatures(tx: Prisma.TransactionClient, scene: { id: number; sessionId: number }, input: NewMapCreatures, hp: string, placement: CreaturePlacement): Promise<number[] | null> {
+  const existing = await tx.gameMapCreature.findMany({ where: { gameSceneId: scene.id }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
+  if (existing.length + input.count > MAP_CREATURE_LIMITS.perScene) return null;
+  const group = findCreatureGroupKey(input);
+  const taken = existing.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
+  const look = await tx.gameMapCreature.findFirst({ where: buildCreatureLookFilter(scene.sessionId, input), select: { isCutout: true, customImageKey: true } });
+  const created = await tx.gameMapCreature.createManyAndReturn({
+    data: findFreeCreatureNumbers(taken, input.count).map((number) => {
+      const hpMax = rollCreatureMaxHitPoints(hp);
+      return { gameSessionId: scene.sessionId, gameSceneId: scene.id, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? look?.customImageKey ?? null, ...placement };
+    }),
+    select: { id: true },
+  });
+  return created.map(({ id }) => id);
 }
 
 /// Копія на тій самій карті — нова істота: свій номер і хіти, без станів. На іншій карті це той самий НІП, що перейшов: хіти, стани й номер, якщо він вільний, лишаються.
@@ -174,7 +184,7 @@ export async function moveMapCreature(sessionId: number, userId: number, creatur
   if (!command.ok) return command;
   const at = command.value.isGm ? position : clampTokenPosition(position);
   const moved = await prisma.gameMapCreature.updateMany({
-    where: { id: creatureId, gameSessionId: sessionId, scene: { mapImageKey: { not: null } } },
+    where: { id: creatureId, gameSessionId: sessionId, scene: HAS_FLAT_MAP },
     data: { tokenX: at.x, tokenY: at.y, floor },
   });
   if (!moved.count) return fail("creature_gone");

@@ -83,6 +83,35 @@ it("зупинившись будь-де у гребку, лежачий не т
   }
 });
 
+const LIMBS = ["lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "calf_l", "calf_r", "ball_l", "ball_r"];
+const findMiddle = (list: number[]) => [...list].sort((one, other) => one - other)[Math.floor(list.length / 2)];
+
+/// Як високо над землею тримаються руки й ноги: лежачого, повзучого й непритомного.
+async function measureLimbs(yaw: number, degrees: number) {
+  const slope = (degrees * Math.PI) / 180, ground = (_x: number, _y: number, z: number) => z * Math.tan(slope);
+  const walker = await raiseHero({ main: null, off: null }, "halfElf", ground);
+  const measure = () => LIMBS.map((bone) => { const { x, y, z } = walker.find(bone); return (y - ground(x, y, z)) * Math.cos(slope); });
+  walker.go([{ yaw, seconds: 1.5 }, { yaw, prone: true, isInstant: true, seconds: 1 }]);
+  const lying = measure();
+  walker.go([{ yaw, speed: 1.3, seconds: 1.5 }]);
+  const frames = Array.from({ length: 160 }, () => { walker.go([{ yaw, speed: 1.3, seconds: 1 / 120 }]); return measure(); });
+  walker.go([{ yaw, prone: false, isInstant: true, seconds: 1 }, { yaw, act: "fall", seconds: 3 }]);
+  return { lying, crawling: LIMBS.map((_, at) => findMiddle(frames.map((frame) => frame[at]))), fallen: measure() };
+}
+
+it.each([["угору", 0], ["униз", Math.PI], ["поперек", Math.PI / 2]] as const)("на схилі 20° голова %s: руки й ноги лежать на землі, як на рівному", async (_name, yaw) => {
+  const [flat, sloping] = [await measureLimbs(yaw, 0), await measureLimbs(yaw, 20)];
+  for (const [state, limit] of [["lying", 0.03], ["fallen", 0.03], ["crawling", 0.06]] as const) LIMBS.forEach((bone, at) => {
+    expect(Math.abs(sloping[state][at] - flat[state][at]), `${state} ${bone}`).toBeLessThan(limit);
+  });
+});
+
+it("на краю обриву лежачий не нахиляється в порожнечу", async () => {
+  const [level, edge] = [await raiseHero(), await raiseHero(undefined, undefined, (_x, _y, z) => (z > 0.3 ? -3 : 0))];
+  for (const walker of [level, edge]) walker.go([{ prone: true, isInstant: true, seconds: 1 }]);
+  expect(edge.find("head").distanceTo(level.find("head"))).toBeLessThan(0.01);
+});
+
 it("хто вже лежав, входить у світ лежачи", async () => {
   const walker = await raiseHero();
   walker.go([{ prone: true, isInstant: true, seconds: 1 / 120 }]);
@@ -115,4 +144,22 @@ it("поза змінюється лише там, де змінився ста�
   takePosture(figure, fallen, STANDING, false);
   takePosture(figure, STANDING, STANDING, false);
   expect(calls).toEqual(["down true true", "prone true", "prone false", "down false false"]);
+});
+
+it.each([["угору", 0], ["униз", Math.PI]] as const)("непритомний, що лежав на схилі 20° ногами %s, підводиться без стрибка й не крізь землю", async (_name, yaw) => {
+  const watchRise = async (degrees: number) => {
+    const ground = (_x: number, _y: number, z: number) => z * Math.tan((degrees * Math.PI) / 180);
+    const walker = await raiseHero(undefined, undefined, ground);
+    walker.go([{ yaw, seconds: 1.5 }, { yaw, act: "fall", seconds: 3 }]);
+    let [depth, turn] = [Infinity, 0];
+    for (let frame = 0; frame < 120; frame += 1) {
+      const { jump } = walker.go([{ yaw, seconds: 1 / 120, ...(!frame && { act: "rise" as const }) }]);
+      turn = Math.max(turn, jump);
+      for (const bone of ["pelvis", "spine_03", "head"]) { const { x, y, z } = walker.find(bone); depth = Math.min(depth, y - ground(x, y, z)); }
+    }
+    return { depth, turn };
+  };
+  const [flat, sloping] = [await watchRise(0), await watchRise(20)];
+  expect(sloping.depth).toBeGreaterThan(flat.depth - 0.05);
+  expect(sloping.turn).toBeLessThan(flat.turn + 1);
 });

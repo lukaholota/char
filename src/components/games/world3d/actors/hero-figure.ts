@@ -1,8 +1,12 @@
 import { Group, type Vector3 } from "three";
 import type { HeroAppearance } from "@/rules/world3d/appearance";
+import { finishStepsWithRests, type Steps } from "@/rules/world3d/movement/steps";
+import { Cage, linkHead } from "../hero/cage";
 import { HeroKit, type Detail, type HeroAssets } from "../hero/hero-kit";
 import { buildLookFromRecipe } from "../hero/look-from-recipe";
+import { findStrandDetail } from "../hero/strand-detail";
 import { listParts, TailoredHero } from "../hero/tailored-hero";
+import { openStrands, shapeHead } from "../hero/tailored-parts";
 import type { FindGround } from "../motion/foot-planter";
 import type { ActName } from "../motion/hero-motion";
 import type { SharedUniforms } from "../world-material";
@@ -40,27 +44,87 @@ export function forgetHeroAssets() {
 }
 
 const RETRY_MS = 15_000;
-const resting = new WeakSet<() => void>();
+/// Скількох точок речі вистачає на один крок примірки.
+const FIT_SPOTS = 32;
+/// Між появою двох героїв сцена встигає намалювати кадр і відповісти на дотик.
+const NEXT_HERO_MS = 40;
+const [failed, queued] = [new WeakSet<() => void>(), new WeakSet<() => void>()];
+const fittings = new WeakMap<HeroAssets, { isDone: boolean; done: Promise<void> }>();
+let fittingLine: Promise<unknown> = Promise.resolve();
+let nextHeroAt = 0;
 
-/// Чи вже можна поставити цього героя моделлю; інакше кличе onReady, коли його складники прийдуть або час спробувати знову.
+/// Чи вже можна поставити цього героя моделлю; інакше кличе onReady, коли його складники прийдуть, одяг буде приміряно або час спробувати знову.
 export function prepareHero(kit: HeroKit, look: HeroAppearance, onReady: () => void): boolean {
   const parts = listParts(buildLookFromRecipe(look));
-  if (kit.peek(parts)) return true;
-  kit.load(parts).then(onReady, (error: unknown) => {
-    console.error("Модель героя не завантажилась", error);
-    retryLater(onReady);
-  });
-  return false;
+  const assets = kit.peek(parts);
+  if (!assets) {
+    kit.load(parts).then(onReady, (error: unknown) => {
+      console.error("Модель героя не завантажилась", error);
+      askLater(failed, onReady, RETRY_MS);
+    });
+    return false;
+  }
+  const fitting = fittings.get(assets) ?? startFitting(assets, () => kit.peek(parts) !== null);
+  if (!fitting.isDone) {
+    void fitting.done.then(() => fitting.isDone && onReady());
+    return false;
+  }
+  const rest = nextHeroAt - performance.now();
+  if (rest > 0) askLater(queued, onReady, rest);
+  return rest <= 0;
 }
 
 /// Скільки б героїв не дійшло, сцена перепитує всіх одним разом.
-function retryLater(onReady: () => void) {
-  if (resting.has(onReady)) return;
-  resting.add(onReady);
+function askLater(waiting: WeakSet<() => void>, onReady: () => void, delay: number) {
+  if (waiting.has(onReady)) return;
+  waiting.add(onReady);
   setTimeout(() => {
-    resting.delete(onReady);
+    waiting.delete(onReady);
     onReady();
-  }, RETRY_MS);
+  }, delay);
+}
+
+/// Героїв приміряємо по одному: разом їхні порції забрали б цілий кадр.
+function startFitting(assets: HeroAssets, isNeeded: () => boolean) {
+  const rest = () => new Promise((resolve) => setTimeout(resolve));
+  const done = fittingLine.then(() => finishStepsWithRests(fitWear(assets, isNeeded), rest, SLICE_MS)).catch((error: unknown) => {
+    console.error("Одяг героя не приміряно наперед", error);
+    return isNeeded();
+  }).then((isDone) => { fitting.isDone = isDone; });
+  const fitting = { isDone: false, done };
+  fittings.set(assets, fitting);
+  fittingLine = done;
+  return fitting;
+}
+
+/// Зв'язки простору з тілом і головою однакові для всіх героїв, але перший рахує їх пів секунди. Наповнюємо їх порціями ще до появи моделі.
+function* fitWear(assets: HeroAssets, isNeeded: () => boolean): Steps<boolean> {
+  for (const [cage, spots, width] of listFitted(assets)) for (let at = 0; at < spots.length; at += FIT_SPOTS * width) {
+    if (!isNeeded()) return false;
+    cage.push(spots.subarray(at, at + FIT_SPOTS * width), width);
+    yield;
+  }
+  return true;
+}
+
+/// Точки одягу й пасом, які герой зсуне за своєю статурою. До появи героя є лише найдальший рівень: брів і вій, що мають власну клітку, на ньому нема.
+function* listFitted({ links, grades }: HeroAssets): Generator<[Cage, Float32Array, number]> {
+  const body = new Cage(links, links.rests);
+  for (const [detail, { head: pack, morphs, wear, strands }] of grades) {
+    const { plain } = shapeHead(pack, morphs, {});
+    const head = new Cage(linkHead(pack, plain).wide, plain);
+    for (const { read, space, eyes, offsetStep, extras } of wear) {
+      /// Кістки плаща й хвоста.
+      if (extras) yield [body, Float32Array.from(extras.flatMap(({ head: from, tail: to }) => [...from, ...to])), 3];
+      /// Чужа голова сідає як є, без зсуву.
+      if (space === "head" && eyes) continue;
+      yield [space === "head" ? head : body, Float32Array.from(read("rests"), (value) => value * offsetStep), 3];
+    }
+    for (const [name, locks] of strands) {
+      const { spots, count, points } = openStrands(locks, findStrandDetail(name, detail)?.share ?? 0, null, {});
+      yield [head, (spots.image.data as Float32Array).subarray(0, count * points * 4), 4];
+    }
+  }
 }
 
 export class HeroFigure implements ActorFigure {
@@ -90,13 +154,14 @@ export class HeroFigure implements ActorFigure {
       this.showPose();
       this.hero.motion.setProne(this.isProne, true);
       if (this.isDown) this.lieDown(this.hero);
+      nextHeroAt = performance.now() + NEXT_HERO_MS;
     };
     const ready = kit.peek(parts);
     if (ready) build(ready);
     else kit.load(parts).then(build).catch((error: unknown) => console.error("Модель героя не завантажилась", error));
   }
 
-  update({ spot, yaw, speed, way, lookAt, camera }: FigureBearing, wind: Vector3, seconds: number) {
+  update({ spot, yaw, speed, way, stride, lookAt, camera }: FigureBearing, wind: Vector3, seconds: number) {
     const { hero } = this;
     if (!hero) return;
     this.setWading(way === "climb" || way === "swim");
@@ -104,12 +169,13 @@ export class HeroFigure implements ActorFigure {
       this.wasSeen = false;
       return;
     }
-    if (!this.wasSeen) this.appear(hero);
+    const hasAppeared = !this.wasSeen;
+    if (hasAppeared) this.appear(hero);
     const distance = camera.distanceTo(spot);
     this.tuneDetail(hero, distance);
     this.waited += seconds;
-    if (this.waited < (FAR.find(({ beyond }) => distance > beyond)?.seconds ?? 0) - 0.002) return;
-    hero.update({ spot: spot.clone().setY(spot.y + SOLE_LIFT), yaw, speed, way, lookAt: this.isDown ? null : lookAt }, wind, this.waited);
+    if (!hasAppeared && this.waited < (FAR.find(({ beyond }) => distance > beyond)?.seconds ?? 0) - 0.002) return;
+    hero.update({ spot: spot.clone().setY(spot.y + SOLE_LIFT), yaw, speed, way, stride, lookAt: this.isDown ? null : lookAt }, wind, this.waited);
     this.waited = 0;
   }
 

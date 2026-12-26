@@ -2,6 +2,7 @@ import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { RoofNode, StairsNode, TerrainPaint, WallNode, WaterNode, WorldNode } from "@/rules/world3d/nodes";
 import { findPropSpec } from "@/rules/world3d/props";
 import { buildStairParts } from "@/rules/world3d/solids";
+import { isSpiral } from "@/rules/world3d/spiral";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { placeLocal, rotateFlat } from "@/rules/world3d/units";
 import type { PackedModel } from "./assets/model-pack";
@@ -45,7 +46,7 @@ export function dressCaves(nodes: readonly WorldNode[], ground: Ground, isLight:
     const foot = findFoot(ground, x, z);
     return foot ? pileFoot(ground, foot, dice) : strewFloor(ground, x, z, dice);
   }).filter(({ name, place }) => isUnderfoot(ground, models[name], place));
-  const fallen = nodes.flatMap((node) => (node.kind === "wall" && isRockArch(node) ? pileAtArch(ground, node, step) : node.kind === "stairs" && isInCave(vaults, node) ? pileAtStairs(ground, node, step) : []));
+  const fallen = nodes.flatMap((node) => (node.kind === "wall" && isRockArch(node) ? pileAtArch(ground, node, step) : node.kind === "stairs" && !isSpiral(node) && isInCave(vaults, node) ? pileAtStairs(ground, node, step) : []));
   return [...loose, ...fallen].flatMap(({ name, place, tone, isLining, moss = MOSSLESS }) => { const model = models[name]; return model ? [{ model, place, part: 0, tint: model.dye && mixTint(model.dye, tone), moss, dry: isLining ? LINING_MARK : 0, isFlush: isUnderGlow(place) }] : []; });
 }
 

@@ -7,6 +7,7 @@ import { WorldCards } from "@/components/games/world3d/WorldCards";
 import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
+vi.mock("@/components/games/world3d/MechanismCards", () => ({ MechanismCards: () => null }));
 vi.mock("@/components/games/world3d/ZoneCards", () => ({ ZoneCards: () => null }));
 vi.mock("@/components/games/world3d/loot/LootRequests", () => ({ LootRequests: () => null }));
 vi.mock("@/components/games/world3d/loot/LootCard", () => ({ LootCard: () => null }));
@@ -116,4 +117,65 @@ it("вибір цілі закриває відкритий приціл зон�
   expect(cancel).toHaveBeenCalledOnce();
   act(() => useMapTargetingStore.setState({ targeting: null }));
   expect(cancel).toHaveBeenCalledOnce();
+});
+
+const showThing = (thing: object, myRole = "PLAYER") => {
+  const hud = createWorldHudStore();
+  const send = vi.fn(async () => true);
+  hud.setState({ thing: { thing: { key: "lever", nodeId: "lever", kind: "lever", name: "Важіль", state: "ready", isSecret: false, ...thing }, reach: "near" } as never });
+  render(<WorldCards view={{ myRole, creatures: [], participants: [], scenes: [] } as unknown as GameSessionView} session={{ ...session, hands: { press: vi.fn(), send } } as unknown as WorldSession} hud={hud} />);
+  return send;
+};
+
+it.each(["PLAYER", "GM"])("важіль тягнуть однією кнопкою, без засуву (%s)", (role) => {
+  const send = showThing({}, role);
+  fireEvent.click(screen.getByRole("button", { name: "Потягнути" }));
+  expect(send).toHaveBeenCalledWith({ kind: "pull", nodeId: "lever" });
+  expect(screen.queryByRole("button", { name: /Замкнути|Відчинити|Зачинити/ })).toBeNull();
+});
+
+it("вікно зі шторою заслоняють і розслоняють, без штори кнопки немає", () => {
+  const glass = { key: "w:glass", nodeId: "w", kind: "window", name: "Вікно", state: "closed" };
+  const send = showThing({ ...glass, isCurtained: false });
+  fireEvent.click(screen.getByRole("button", { name: "Заслонити" }));
+  expect(send).toHaveBeenCalledWith({ kind: "curtain", key: "w:glass", state: "drawn" });
+  cleanup();
+  showThing({ ...glass, isCurtained: true });
+  expect(screen.getByRole("button", { name: "Розслонити" })).toBeTruthy();
+  cleanup();
+  showThing(glass);
+  expect(screen.queryByRole("button", { name: /аслонити/ })).toBeNull();
+});
+
+const HOLD = "Стійте: майстер вирішує, що сталося";
+const showHold = (myRole: "PLAYER" | "GM") => {
+  const hud = createWorldHudStore();
+  render(<WorldCards view={{ myRole, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} />);
+  const see = (change: { problem?: string | null; isHeld?: boolean }) => act(() => hud.setState({
+    ...("problem" in change ? { problem: change.problem } : {}),
+    ...("isHeld" in change ? { actors: [{ key: "hero:1", canMove: true, ...(change.isHeld ? { isHeld: true } : {}) }] as never } : {}),
+  }));
+  return { see, read: () => screen.queryByRole("alert")?.textContent ?? null };
+};
+
+it("«Стійте…» стоїть, доки герой чекає майстра, і зникає з його рішенням", () => {
+  const { see, read } = showHold("PLAYER");
+  see({ problem: `Двері відчинено. ${HOLD}`, isHeld: true });
+  expect(read()).toBe(`Двері відчинено. ${HOLD}`);
+  see({ problem: null });
+  expect(read()).toBe(HOLD);
+  see({ problem: HOLD, isHeld: false });
+  expect(read()).toBeNull();
+  see({ problem: "Замкнено" });
+  expect(read()).toBe("Замкнено");
+});
+
+it("майстрові «Стійте…» — лише відповідь на його власну дію", () => {
+  const { see, read } = showHold("GM");
+  see({ isHeld: true });
+  expect(read()).toBeNull();
+  see({ problem: HOLD });
+  expect(read()).toBe(HOLD);
+  see({ isHeld: false });
+  expect(read()).toBeNull();
 });

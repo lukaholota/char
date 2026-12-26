@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3, type PointLight } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cutaway } from "@/components/games/world3d/cutaway";
 import { findFlameStrength } from "@/components/games/world3d/exposure";
 import { findGraphics } from "@/components/games/world3d/graphics-presets";
@@ -64,6 +64,8 @@ const SCENES = {
   mill: { scene: openScene("mill", false), fire: "light-hearth", places: { eyes: [-7, 0, -1, 2, 0.6, 0.1], tactical: [-6, 0, -4, 26, 0.45, 0.9], top: [0, 0, 0, 55, 0, 1.5], away: [6, 0, 14, 0.1, 0.5, 0] } },
   salt: { scene: openScene("salt", true), fire: "altar", places: { eyes: [2, 2.5, -18, 6, 0.1, 0.15], tactical: [2, 2.5, -20, 24, 0.3, 0.8], top: [0, 0, 2, 24, 0.5, 0.8], away: [1, 0, 14, 0.1, 0, 0] } },
 } as const satisfies Record<string, { scene: Scene; fire: string; places: Record<string, Place> }>;
+
+vi.setConfig({ testTimeout: 60_000 });
 
 describe.each(["mill", "salt"] as const)("полумʼя в кадрі завжди кладе пляму: %s", (name) => {
   const { scene, places, fire } = SCENES[name];

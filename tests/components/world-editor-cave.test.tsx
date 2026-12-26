@@ -204,6 +204,17 @@ describe("інструмент «Печера»", () => {
     expect([countKind(editor, "stairs"), countKind(editor, "ladder")]).toEqual([1, 1]);
   });
 
+  it.each([false, true])("сходи під поверненим перекриттям стають уздовж нього, Alt: %s", async (isAlt) => {
+    const editor = await openCave();
+    lookDown(editor);
+    tap(editor, [0, 0, 0]);
+    const buildDeck = (id: string, y: number) => ({ id, kind: "slab" as const, at: [0, y, 0] as const, yaw: 30, size: [14_000, 100, 14_000] as const, material: "planks" as const, holes: [] });
+    act(() => void editor.commit("Поміст", { put: [buildDeck("floor", 100), buildDeck("deck", 3100)] }));
+    press("Сходи");
+    act(() => editor.tool.tap?.(toSpot(editor, [0, 0, 0]), { isAlt, isShift: false }));
+    expect(editor.document.nodes.find((node) => node.kind === "stairs")?.yaw).toBe(30);
+  });
+
   it("стіна впоперек ходу сягає підлоги, хоч дотик влучив у скелю; на настилі вона стоїть на настилі", async () => {
     const editor = await openCave();
     lookDown(editor);

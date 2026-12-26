@@ -2,7 +2,7 @@ import type { Group, Vector3 } from "three";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { ActName } from "../motion/hero-motion";
 
-export type FigureBearing = { spot: Vector3; yaw: number; speed: number; way?: WorldActorView["mode"]; lookAt: Vector3 | null; camera: Vector3; cameraPitch: number };
+export type FigureBearing = { spot: Vector3; yaw: number; speed: number; way?: WorldActorView["mode"]; stride?: number; lookAt: Vector3 | null; camera: Vector3; cameraPitch: number };
 
 /// Однакова поведінка для портретної фігурки й повної моделі: гра не знає, що саме стоїть на полі.
 export interface ActorFigure {

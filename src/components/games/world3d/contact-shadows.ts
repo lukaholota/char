@@ -1,9 +1,10 @@
 import { CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, ZeroFactor, type IUniform, type Object3D } from "three";
 import type { PropNode, WorldNode } from "@/rules/world3d/nodes";
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
-import type { WorldSpace } from "@/rules/world3d/space";
+import type { Surface, WorldSpace } from "@/rules/world3d/space";
 import { toRadians } from "@/rules/world3d/units";
-import { findPropPrint, packPrints, PROP_SPREAD_METERS, type PropPrint } from "./prop-prints";
+import { insist } from "./insist";
+import { findPropPrint, hasPropFeet, loadPropFeet, packPrints, PROP_SPREAD_METERS, type PropPrint } from "./prop-prints";
 
 /// Пляма — килимок SIDE × SIDE точок: кожна лежить на своїй висоті, тож сходи й схил він обгортає.
 const SIDE = 4;
@@ -21,12 +22,14 @@ const NO_PRINT = -1;
 /// Завантажена модель трохи вужча за свою коробку: тінь починається під самим тілом.
 const BOX_SHARE = 0.88;
 const STILL_METERS = 0.01;
-/// Сходи й дах у правилах — похилі площини, а намальовані приступка й покрівля стоять над ними на стільки метрів.
-const STAND_OUT_METERS = { stairs: 0.19, thatch: 0.3, tiles: 0.12 };
+const PRINTS_APPEAR_MS = 400;
+/// Сходи в правилах — похила площина, а намальована приступка стоїть над нею на стільки метрів.
+const STAIRS_STAND_OUT_METERS = 0.19;
 /// Породу ніхто не ставив: вона росте з підлоги рядами, де плями сусідів складаються в чорну облямівку, або звисає зі стелі.
 const ROCK_GROWTH: ReadonlySet<string> = new Set<PropModel>(["saltGrowth", "rockHeap", "rockLedge", "rockStrata", "stalagmite", "ruin-stalagmites", "crystalCluster", "stalactite", "caveColumn", "dripstoneCurtain", "saltPlate", "ruin-flowstone", "ruin-vault-edge"]);
-type Lifts = ReadonlyMap<string, number>;
-const NO_LIFTS: Lifts = new Map();
+/// На скільки метрів намальоване вище за поверхню правил; точка світу — у міліметрах.
+type FindLift = (surface: Surface, x: number, z: number) => number;
+const findNoLift: FindLift = () => 0;
 
 export type ContactBody = { spot: { x: number; y: number; z: number }; radius: number };
 type Stain = { x: number; y: number; z: number; yaw: number; halfX: number; halfZ: number; spread: number; darkness: number; part: number; heights: readonly number[]; print?: PropPrint; fade?: number };
@@ -35,12 +38,13 @@ type Stain = { x: number; y: number; z: number; yaw: number; halfX: number; half
 export class ContactShadows {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private propCount = 0;
-  private lifts = NO_LIFTS;
-  private shown: Parameters<ContactShadows["showProps"]> | null = null;
+  private stairs: ReadonlySet<string> = new Set();
+  private showAgain: () => void = () => undefined;
+  private readonly leaving = new AbortController();
   private readonly known: (ContactBody["spot"] & { radius: number })[] = [];
 
   constructor(uParts: IUniform) {
-    this.mesh = new Mesh(createRug(FIGURES), new ShaderMaterial({ uniforms: { uParts, uPrints: { value: packPrints([]) } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthWrite: false, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }));
+    this.mesh = new Mesh(createRug(FIGURES), new ShaderMaterial({ uniforms: { uParts, uPrints: { value: packPrints([]) }, uPrinted: { value: 1 } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthWrite: false, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1;
   }
@@ -52,8 +56,8 @@ export class ContactShadows {
   }
 
   showProps(nodes: readonly WorldNode[], space: WorldSpace, findPart: (id: string) => number) {
-    this.shown = [nodes, space, findPart];
-    this.lifts = findLifts(nodes);
+    this.showAgain = () => this.showProps(nodes, space, findPart);
+    this.stairs = new Set(nodes.flatMap(({ kind, id }) => (kind === "stairs" ? [id] : [])));
     const stains = nodes.flatMap((node) => findPropStain(node, space, findPart) ?? []);
     const prints = [...new Set(stains.flatMap(({ print }) => print ?? []))];
     const { uPrints } = this.mesh.material.uniforms;
@@ -67,13 +71,25 @@ export class ContactShadows {
     this.mesh.geometry.instanceCount = stains.length;
   }
 
-  /// Приїхали моделі: слід замінника поступається справжньому.
-  refresh() {
-    if (this.shown) this.showProps(...this.shown);
+  /// Сліди речей приїжджають після першого кадру й проступають плавно. Без них плями лишаються такими, як були.
+  async bringPrints() {
+    if (hasPropFeet()) return;
+    const { signal } = this.leaving;
+    try {
+      await insist(loadPropFeet, signal);
+    } catch (error) {
+      if (!signal.aborted) console.error("Сліди речей не завантажилися", error);
+    }
+    if (signal.aborted || !hasPropFeet()) return;
+    this.showAgain();
+    const { uPrinted } = this.mesh.material.uniforms, cameAt = performance.now();
+    uPrinted.value = 0;
+    this.mesh.onBeforeRender = () => { uPrinted.value = Math.min(1, (performance.now() - cameAt) / PRINTS_APPEAR_MS); };
   }
 
   /// Стійка фігура не коштує нічого: висоти під нею рахуються, лише коли вона зрушила.
-  follow(bodies: readonly ContactBody[], space: WorldSpace) {
+  follow(bodies: readonly ContactBody[], space: WorldSpace, findRoofTop: (id: string, x: number, z: number) => number) {
+    const findLift: FindLift = ({ supportId, slope }, x, z) => (slope && this.stairs.has(supportId) ? STAIRS_STAND_OUT_METERS : findRoofTop(supportId, x, z));
     const count = Math.min(FIGURES, bodies.length);
     this.mesh.geometry.instanceCount = this.propCount + count;
     for (let index = 0; index < count; index += 1) {
@@ -81,11 +97,12 @@ export class ContactShadows {
       const known = this.known[index];
       if (known && known.radius === radius && Math.hypot(known.x - x, known.y - y, known.z - z) < STILL_METERS) continue;
       this.known[index] = { x, y, z, radius };
-      this.write(this.propCount + index, findFigureStain(bodies[index], space, this.lifts));
+      this.write(this.propCount + index, findFigureStain(bodies[index], space, findLift));
     }
   }
 
   dispose() {
+    this.leaving.abort();
     this.mesh.removeFromParent();
     this.mesh.material.uniforms.uPrints.value.dispose();
     this.mesh.geometry.dispose();
@@ -102,13 +119,13 @@ export class ContactShadows {
   }
 }
 
-export function findFigureStain({ spot: { x, y, z }, radius }: ContactBody, space: WorldSpace, lifts = NO_LIFTS): Stain {
+export function findFigureStain({ spot: { x, y, z }, radius }: ContactBody, space: WorldSpace, findLift = findNoLift): Stain {
   const floors = space.listSurfaces(x * 1000, z * 1000).filter((surface) => surface.y / 1000 < y + 0.3).map((surface) => surface.y / 1000);
   const floor = Math.max(...floors);
   const rise = Math.max(0, y - floor);
   const isDry = Number.isFinite(floor) && !isUnderWater(space, x, floor, z);
   const stain = { x, y: Number.isFinite(floor) ? floor : y, z, yaw: 0, halfX: radius * 0.35, halfZ: radius * 0.35, spread: radius * (0.9 + rise * 0.5), darkness: isDry ? DARKNESS.figure * Math.max(0, 1 - rise / FADE_METERS) : 0, part: 0 };
-  return { ...stain, heights: stain.darkness ? listHeights(stain, space, FIGURE_REACH_METERS, undefined, lifts) : NOWHERE };
+  return { ...stain, heights: stain.darkness ? listHeights(stain, space, FIGURE_REACH_METERS, undefined, findLift) : NOWHERE };
 }
 
 /// Стоїть лише те, під чиїм краєм є підлога: люстра й сталактит плями не мають, рослини й порода зливаються з землею самі.
@@ -153,24 +170,20 @@ const findStandingSize = (model: string) => {
 
 const isUnderWater = (space: WorldSpace, x: number, y: number, z: number) => space.findWaterTop([x * 1000, y * 1000, z * 1000]) !== null;
 
-const findLifts = (nodes: readonly WorldNode[]): Lifts => new Map(nodes.flatMap((node): [string, number][] => {
-  if (node.kind === "stairs") return [[node.id, STAND_OUT_METERS.stairs]];
-  return node.kind === "roof" ? [[node.id, STAND_OUT_METERS[node.material === "thatch" ? "thatch" : "tiles"]]] : [];
-}));
-
 const NOWHERE = Array<number>(SIDE * SIDE).fill(NO_FLOOR);
 
 /// Висоти точок килимка відносно його середини; де підлоги поруч немає — там і плями немає.
-function listHeights({ x, y, z, yaw, halfX, halfZ, spread }: Omit<Stain, "heights">, space: WorldSpace, reach: number, owner?: string, lifts = NO_LIFTS): number[] {
+function listHeights({ x, y, z, yaw, halfX, halfZ, spread }: Omit<Stain, "heights">, space: WorldSpace, reach: number, owner?: string, findLift = findNoLift): number[] {
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   return NOWHERE.map((_, index) => {
     const [across, along] = [index % SIDE, Math.floor(index / SIDE)].map((step) => (step / (SIDE - 1)) * 2 - 1);
     const [dx, dz] = [across * (halfX + spread), along * (halfZ + spread)];
     let [nearest, lift] = [NO_FLOOR, 0];
-    for (const surface of space.listSurfaces((x + dx * cos + dz * sin) * 1000, (z - dx * sin + dz * cos) * 1000)) {
+    const [atX, atZ] = [(x + dx * cos + dz * sin) * 1000, (z - dx * sin + dz * cos) * 1000];
+    for (const surface of space.listSurfaces(atX, atZ)) {
       const rise = surface.supportId === owner ? 0 : surface.y / 1000 - y;
       if (Math.abs(rise) >= Math.min(reach, Math.abs(nearest))) continue;
-      [nearest, lift] = [rise, surface.slope ? lifts.get(surface.supportId) ?? 0 : 0];
+      [nearest, lift] = [rise, findLift(surface, atX, atZ)];
     }
     return nearest + lift;
   });
@@ -201,9 +214,9 @@ void main(){
 
 /// Пляма речі йде за її слідом, а фігури — колом. Утоплена річ стирчить менше, тож і пляма її вужча.
 const FRAGMENT = /* glsl */ `
-uniform sampler2DArray uPrints;
+uniform sampler2DArray uPrints; uniform float uPrinted;
 varying vec2 vAt; varying float vDark; varying vec3 vPrint; flat varying vec4 vShape;
 void main(){
   float print=1.-(1.-texture(uPrints,vec3(vPrint.xy,max(vPrint.z,0.))).r)/vShape.w, round=1.-length(max(abs(vAt)-vShape.xy,0.))/vShape.z;
-  float gap=clamp(vPrint.z<0.?round:print,0.,1.); gl_FragColor=vec4(0.,0.,0.,vDark*gap*gap*(3.-2.*gap));
+  float gap=clamp(vPrint.z<0.?round:print,0.,1.); gl_FragColor=vec4(0.,0.,0.,vDark*(vPrint.z<0.?1.:uPrinted)*gap*gap*(3.-2.*gap));
 }`;

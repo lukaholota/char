@@ -110,6 +110,7 @@ export async function publishWorldDraft(sessionId: number, userId: number, scene
     if (!world) return { ok: false, reason: "forbidden", problems: [] };
     if (world.draftRevision !== draftRevision) break;
     const publication = await preparePublication(world, isMovingActors);
+    publication.problems.push(...(await findExitProblems(publication.document, sessionId, sceneId)));
     if (isPublishedAlready(publication)) return { ok: true, publishedRevision: world.publishedRevision, problems: publication.problems };
     const problems = [...publication.problems, ...findActorProblems(publication)];
     if (hasErrors(problems)) return { ok: false, reason: "problems", problems };
@@ -131,6 +132,16 @@ function findActorProblems({ space, actors, isMovingActors }: Publication): Worl
   const { blocked, homeless } = planActorPlaces(space, actors);
   if (homeless.length || !blocked.length || isMovingActors) return describeHomeless(homeless);
   return [{ level: "error", text: `Фігури на заваді: ${blocked.map(({ name }) => name).join(", ")}` }];
+}
+
+/// Які сцени є в кампанії, правила світу не знають.
+async function findExitProblems({ nodes }: WorldDocument, sessionId: number, sceneId: number): Promise<WorldProblem[]> {
+  const exits = nodes.flatMap((node) => (node.kind === "zone" && node.use === "exit" && node.target && "scene" in node.target ? [{ id: node.id, name: node.name ?? "Вихід", scene: node.target.scene }] : []));
+  if (!exits.length) return [];
+  const scenes = await prisma.gameScene.findMany({ where: { sessionId, id: { in: exits.map(({ scene }) => scene) } }, select: { id: true } });
+  const known = new Set(scenes.map(({ id }) => id));
+  return exits.flatMap(({ id, name, scene }): WorldProblem[] =>
+    scene === sceneId ? [{ level: "error", text: `${name}: веде в цю саму сцену`, nodeId: id }] : known.has(scene) ? [] : [{ level: "error", text: `${name}: сцени, куди веде, у кампанії немає`, nodeId: id }]);
 }
 
 async function preparePublication(world: DraftWorld, isMovingActors: boolean): Promise<Publication> {

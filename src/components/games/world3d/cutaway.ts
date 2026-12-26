@@ -3,6 +3,7 @@ import { buildOpeningKey, EMPTY_RUNTIME, isOpeningPassable, type BlockNode, type
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
 import { buildNodeSolids, findBridgeHeight } from "@/rules/world3d/solids";
 import { isInsideVolume, type WorldSpace } from "@/rules/world3d/space";
+import { isSpiral } from "@/rules/world3d/spiral";
 import { rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
 import { findVaultHeight } from "@/rules/world3d/vault-shape";
 import { STONE_RAIL_MM } from "./build-bridges";
@@ -49,6 +50,7 @@ const CAVE_STONES: ReadonlySet<string> = new Set<PropModel>(["crystalCluster", "
 const HANGING_MODELS: ReadonlySet<string> = new Set<PropModel>(["hangingSign", "tankardSign", "toolRack", "fishingNet", "dryHerbs", "pans", "wallShelf", "wallShield", "wallTrophy", "lanternHook", "chandelier"]);
 /// Дах лягає на стовп через балку.
 const ROOF_REST_MM = 500;
+const RAIL_REST_MM = 100;
 /// Ланцюг люстри чи ліхтаря: що нижче від стелі, те стоїть на своєму.
 const CHAIN_MM = 1500;
 /// Пласти печерної стіни позаду порожні: це лице схилу, а не брила.
@@ -110,6 +112,7 @@ export class Cutaway {
     this.faceless = { view: "", ids: NOTHING };
     for (const piece of this.pieces) if (isHanging(piece.node)) piece.holder = findHoldingUpright(piece, this.pieces) ?? findHoldingCeiling(piece, this.pieces);
     for (const piece of this.pieces) if (!piece.building && isPost(piece.node)) piece.holder = findRoofOver(piece, this.pieces);
+    for (const piece of this.pieces) if (isRail(piece.node)) piece.holder = findFloorUnder(piece, this.pieces);
     for (const piece of this.pieces) if (isLeaning(piece.node)) piece.walls = findSupportingWalls(piece, this.pieces);
     this.pieces.forEach((piece) => this.write(piece));
   }
@@ -228,8 +231,11 @@ export class Cutaway {
     if (view.isUnderVault && !blockers.has(piece.node.id)) return OPEN;
     if (hall && piece.building !== hall.id && isVaultInWay(piece.node, hall, focus)) return HIDDEN;
     const holder = piece.holder && this.findWish(piece.holder, focus, view);
-    if (holder && isLeftInAir(piece, holder)) return isPost(piece.node) && !isBeam(piece.node) ? { visible: 1, cutMm: piece.bottom + POST_BASE_MM } : HIDDEN;
+    if (holder && isRail(piece.node) && holder.visible < 1) return holder;
+    if (holder && !isRail(piece.node) && isLeftInAir(piece, holder)) return isPost(piece.node) && !isBeam(piece.node) ? { visible: 1, cutMm: piece.bottom + POST_BASE_MM } : HIDDEN;
     const isInWay = blockers.has(piece.node.id);
+    /// Верхні витки над головою того, хто йде гвинтом, розступаються, а сходинки під ногами й наступні лишаються.
+    if (isInWay && piece.node.kind === "stairs" && isSpiral(piece.node) && !isOverhead(piece, focus)) return { visible: 1, cutMm: Math.max(piece.bottom, focus.at[1]) + COVERING_WALL_MM };
     if (inside && piece.building === inside.id) return findInsideWish(piece, focus, isInWay);
     if (inside && !piece.building && isOverhead(piece, focus) && isInsideVolume(widen(inside, OUTSKIRTS_MM), [piece.node.at[0], inside.at[1] + 1, piece.node.at[2]])) return HIDDEN;
     return findOutsideWish(piece, focus, isInWay, !!piece.building && blocked.has(piece.building));
@@ -287,6 +293,7 @@ function findInsideWish(piece: Piece, focus: CutawayFocus, isInWay: boolean): Wi
   const { node, bottom, top } = piece;
   const eye = focus.at[1];
   if (isOverhead(piece, focus)) return HIDDEN;
+  if (isRail(node) && !isInWay) return OPEN;
   if (node.kind === "wall") return { visible: 1, cutMm: eye + (isInWay ? COVERING_WALL_MM : isWallInFront(node, focus) ? NEAR_WALL_MM : FAR_WALL_MM) };
   const foot = Math.max(bottom, eye);
   if (isPost(node) && (top > eye + HEADROOM_MM || (isInWay && top > foot + LOW_PROP_MM))) return { visible: 1, cutMm: foot + POST_BASE_MM };
@@ -344,6 +351,10 @@ function findFlatGap({ at, yaw, size }: WallNode | SlabNode | RoofNode | BlockNo
 
 /// Стовпи ґанку без його дашка стирчали б посеред двору.
 const findRoofOver = ({ node, top }: Piece, pieces: readonly Piece[]) => pieces.find((piece) => piece.node.kind === "roof" && Math.abs(piece.bottom - top) < ROOF_REST_MM && findFlatGap(piece.node, node.at) === 0) ?? null;
+
+const isRail = (node: WorldNode) => node.kind === "wall" && node.top === "rail";
+/// Поруччя без перекриття, що розступилося, висіло б у повітрі.
+const findFloorUnder = ({ node, bottom }: Piece, pieces: readonly Piece[]) => pieces.find((piece) => piece.node.kind === "slab" && Math.abs(piece.top - bottom) < RAIL_REST_MM && findFlatGap(piece.node, node.at) === 0) ?? null;
 
 const isRockFace = (node: WorldNode): node is PropNode => node.kind === "prop" && ROCK_FACES.has(node.model);
 

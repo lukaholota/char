@@ -5,7 +5,7 @@ import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type WorldDocument, type WorldNo
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
 
-export type WorldRow = { id: number; publishedRevision: number; runtimeRevision: number; runtime: Prisma.JsonValue };
+export type WorldRow = { id: number; publishedRevision: number; runtimeRevision: number; runtime: Prisma.JsonValue; scene: { mapImageKey: string | null } };
 type PublishedWorld = Pick<WorldRow, "id" | "publishedRevision">;
 export type ShownWorld = { document: WorldDocument; runtime: WorldRuntime; geometryKey: string };
 
@@ -50,7 +50,7 @@ export function showWorld(world: WorldRow, document: WorldDocument, isGm: boolea
 
 /// Ключ — сама показана геометрія, тож простір майстра з таємними стінами ніколи не дістанеться гравцеві.
 export const loadShownSpace = ({ document, runtime, geometryKey }: ShownWorld): WorldSpace =>
-  remember(spaces, `${geometryKey}:${digest(runtime.openings)}`, () => buildWorldSpace(document.nodes, runtime));
+  remember(spaces, `${geometryKey}:${digest([runtime.openings, runtime.curtains])}`, () => buildWorldSpace(document.nodes, runtime));
 
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 24);
 

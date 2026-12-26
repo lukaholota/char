@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findNodeBox, isPointInBox } from "@/rules/world3d/edit/node-box";
+import { findGap, findNodeBox, isPointInBox } from "@/rules/world3d/edit/node-box";
 import { findAwayFromOutline } from "@/rules/world3d/edit/terrain-brush";
 import { readCell } from "@/rules/world3d/edit/trim";
 import { dressYard, listFootprint, listOuterWalls, YARD_NAME } from "@/rules/world3d/edit/yard";
@@ -66,6 +66,13 @@ describe("замкнений двір довкола хати", () => {
       expect(listFootprint(findNodeBox(node)).filter(([x, z]) => others.some((box) => isPointInBox(box, x, z, -90)))).toEqual([]);
     }
   });
+
+  it("дрова не стоять у бочці: сорок дворів поспіль речі не заходять одна в одну", () => {
+    for (let seed = 0; seed < 40; seed += 1) {
+      const boxes = listThings(dress(seed)).map(findNodeBox);
+      boxes.forEach((box, index) => boxes.slice(index + 1).forEach((other) => expect(findGap(box, other)).toBeGreaterThanOrEqual(0)));
+    }
+  }, 20_000);
 
   it("сусідні двори різні, а те саме зерно дає той самий", () => {
     expect(new Set([0, 1, 2].map((seed) => listModels(dress(seed)).join())).size).toBe(3);

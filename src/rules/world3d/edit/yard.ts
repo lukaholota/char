@@ -4,7 +4,7 @@ import { placeLocal, rotateFlat, type Vec3Mm } from "../units";
 import { listGroup } from "./building";
 import type { MakeId } from "./document";
 import { layDoorTrails, listDoors } from "./door-trails";
-import { findNodeBox, isPointInBox, listBoxCorners, type NodeBox } from "./node-box";
+import { findGap, findNodeBox, isPointInBox, listBoxCorners, type NodeBox } from "./node-box";
 import type { FlatPoint } from "./outline";
 import { createDice } from "./scatter";
 import { findAwayFromOutline } from "./terrain-brush";
@@ -232,7 +232,8 @@ function leanToWall(yard: Yard, model: string, near: FlatPoint | null): PropNode
   });
   for (const { x, z, yaw } of spots.filter(({ order }) => order <= CLUSTER_MM).sort((a, b) => a.order - b.order)) {
     const node = isInYard(yard, x, z) ? findFreeAt(yard, model, x, z, cleanYaw(yaw + 180 + sway), isUntrodden) : null;
-    if (!node || !isClearOfWalk(yard, node)) continue;
+    const box = node && findNodeBox(node);
+    if (!node || !box || !isClearOfWalk(yard, node) || yard.put.some((other) => findGap(box, findNodeBox(other)) < 0)) continue;
     yard.put.push(node);
     return node;
   }

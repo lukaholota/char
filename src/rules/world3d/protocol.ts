@@ -37,9 +37,17 @@ const command = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("budget"), actor, change: z.enum(["dash", "stand"]) }),
   /// Дальність бере сервер із просторового профілю закляття, не з команди.
   z.object({ ...base, kind: z.literal("teleport"), actor, goal: point, spell: z.string().min(1).max(80) }),
+  /// Одна дія створює істоту й ставить її: повтор тієї самої команди другої не дасть.
+  z.object({ ...base, kind: z.literal("summon"), actor: hero, spellEngName: z.string().min(1).max(80), creatureKey: z.string().min(1).max(80), goal: point }),
   /// from — точка, від якої відштовхують.
   z.object({ ...base, kind: z.literal("push"), actor, from: point, feet: z.number().int().multipleOf(5).min(5).max(100) }),
   z.object({ ...base, kind: z.literal("gather"), actors: z.array(actor).min(2).max(GROUP_LIMIT).refine((actors) => new Set(actors.map(buildActorKey)).size === actors.length), goal: point }),
+  /// Куди веде зона, знає лише сервер.
+  z.object({ ...base, kind: z.literal("pass"), actor, zoneId: nodeId }),
+  z.object({ ...base, kind: z.literal("pass-close"), zoneId: nodeId }),
+  z.object({ ...base, kind: z.literal("pull"), nodeId }),
+  z.object({ ...base, kind: z.literal("curtain"), key: z.string().min(1).max(81), state: z.enum(["open", "drawn"]) }),
+  z.object({ ...base, kind: z.literal("trap"), zoneId: nodeId, answer: z.enum(["sprung", "missed", "rearm", "show"]) }),
   z.object({ ...base, kind: z.literal("loot-place"), at: point, ...lootPlacing }),
   z.object({ ...base, kind: z.literal("loot-change"), ...lootChange }),
   z.object({ ...base, kind: z.literal("loot-remove"), lootId: id }),
@@ -81,6 +89,7 @@ const REFUSAL_MESSAGES: Record<WorldRefusal, string> = {
   gone: "Цього вже немає у світі",
   archived: "Кампанію заархівовано",
 };
+export const TRAP_STOP = "Стійте: майстер вирішує, що сталося";
 export const refuseCommand = (reason: WorldRefusal): WorldReply => ({ ok: false, reason, message: REFUSAL_MESSAGES[reason] });
 
 /// ageMs — давність руху за годинником сервера: старий рух не програється після перепідключення. Відʼємна, коли рух починається після попереднього.
@@ -103,6 +112,8 @@ export type WorldActorView = {
   /// Лише для тих, ким глядач керує: чужі Сила й швидкості — таємниця.
   /// budgetsMm — межа ходу для режиму зі станами й ривками, до віднімання витраченого; 0 — режим недоступний.
   ability?: { strength: number; ownSpeeds: ("climb" | "swim")[]; budgetsMm: Record<WorldMoveMode, number>; isCrawling?: boolean; ruleset?: Ruleset };
+  /// Герой чекає рішення майстра; знають лише власник і майстер. Немає поля — не чекає.
+  isHeld?: true;
   move: WorldActorMove | null;
 };
 /// spentMm — пройдене за хід, dashes — зроблені ривки; обидва бачить лише той, хто цим учасником керує.
@@ -111,6 +122,8 @@ export type WorldSnapshot = {
   geometryKey: string;
   document: WorldDocument | null;
   runtime: WorldRuntime;
+  /// Картинка мапи на землі; де вона лежить — settings.underlay.
+  underlayUrl: string | null;
   actors: WorldActorView[];
   turn: WorldTurnView | null;
   zones: ZoneView[];

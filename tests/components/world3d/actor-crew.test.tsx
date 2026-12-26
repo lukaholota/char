@@ -1,26 +1,31 @@
 // @vitest-environment jsdom
-import { Group, PerspectiveCamera, Vector3 } from "three";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Group, Mesh, PerspectiveCamera, Vector3, type Material } from "three";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { ModelStore } from "@/components/games/world3d/assets/model-loader";
-import type { WorldPerson } from "@/components/games/world3d/actors/people";
+import { listWorldPeople, type WorldPerson } from "@/components/games/world3d/actors/people";
 import type { HeroKit } from "@/components/games/world3d/hero/hero-kit";
 import type { WorldStage } from "@/components/games/world3d/world-stage";
 import type { WorldActorMove, WorldActorView } from "@/rules/world3d/protocol";
+import type { GameSessionView } from "@/server/db/game-sessions";
 
+const figures: { root: Group; dispose: Mock }[] = [];
 function buildFigure(kind: string) {
   const root = new Group();
-  return { kind, root, height: 1, update: vi.fn(), play: vi.fn(), setDown: vi.fn(), setProne: vi.fn(), setAlert: vi.fn(), jumpTo: vi.fn(), dispose: vi.fn(() => void root.removeFromParent()) };
+  const figure = { kind, root, height: 1, update: vi.fn(), play: vi.fn(), setDown: vi.fn(), setProne: vi.fn(), setAlert: vi.fn(), jumpTo: vi.fn(), dispose: vi.fn(() => void root.removeFromParent()) };
+  figures.push(figure);
+  return figure;
 }
 const tellError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: tellError } }));
 const rings = vi.hoisted((): number[] => []);
+const labelled = vi.hoisted(() => new Set<string>());
 const afloat = vi.hoisted((): boolean[] => []);
 const yard = vi.hoisted(() => ({ loading: Promise.withResolvers<void>(), isReady: false, loads: 0, disposals: 0 }));
 vi.mock("@/components/games/world3d/actors/portrait-figure", () => ({ PortraitFigure: function PortraitFigure() { return buildFigure("portrait"); } }));
 vi.mock("@/components/games/world3d/actors/hero-figure", () => ({ HeroFigure: function HeroFigure(...[, , , findGround]: unknown[]) { return { ...buildFigure("hero"), findGround }; }, prepareHero: () => true }));
 vi.mock("@/components/games/world3d/actors/model-figure", () => ({ FIRST_LEVEL: 2, ModelFigure: function ModelFigure(_: unknown, { asset, gear }: { asset: { version: number }; gear: unknown }) { return { ...buildFigure(`model-${asset.version}`), gear }; } }));
-vi.mock("@/components/games/world3d/actors/actor-label", () => ({ ActorLabel: class { show() {} place() {} remove() {} } }));
-vi.mock("@/components/games/world3d/actors/actor-ring", () => ({ ActorRing: class { constructor(_: unknown, radius: number) { rings.push(radius); } mark() {} float(isAfloat: boolean) { afloat.push(isAfloat); } dispose() { rings.push(-1); } } }));
+vi.mock("@/components/games/world3d/actors/actor-label", () => ({ ActorLabel: class { show() {} place({ key }: { key: string }, _camera: unknown, _size: unknown, isShown: boolean) { if (isShown) labelled.add(key); } remove() {} } }));
+vi.mock("@/components/games/world3d/actors/actor-ring", () => ({ ActorRing: class { constructor(_: unknown, radius: number) { rings.push(radius); } mark() {} drape() {} float(isAfloat: boolean) { afloat.push(isAfloat); } dispose() { rings.push(-1); } } }));
 vi.mock("@/components/games/world3d/creatures/creature-yard", () => ({
   CreatureYard: class {
     has = () => yard.isReady;
@@ -45,12 +50,90 @@ function openCrew(view: WorldActorView, settle = async () => {}, thrift = 0, spa
   const scene = new Group();
   const wake = vi.fn();
   const follow = vi.fn();
-  const stage = { waters: { follow }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
+  const refreshAround = vi.fn();
+  const stage = { waters: { follow }, lamps: { refreshAround }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: document.createElement("div"), isCalm: false, wake });
   crew.show([view], PEOPLE, null);
   const readFigure = () => crew.find("creature:1")!.figure as unknown as ReturnType<typeof buildFigure>;
-  return { crew, scene, wake, readFigure, follow };
+  return { crew, scene, wake, readFigure, follow, refreshAround, stage };
 }
+
+it("тінь від ліхтарів оновлює той, хто йде, — і де був, і де став, а під час удару — всі", () => {
+  const move = { points: [[0, 0, 0], [3000, 0, 0]], durationMs: 1000, ageMs: 0, mode: "walk" } as unknown as WorldActorMove;
+  const { crew, refreshAround } = openCrew(buildView({ at: [3000, 0, 0], move }));
+  const show = (seconds: number) => {
+    const spots: number[] = [];
+    refreshAround.mockReset().mockImplementation((spot: Vector3) => spots.push(spot.x));
+    crew.update(seconds, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+    return spots;
+  };
+  show(0.1);
+  const [was, now] = show(0.1);
+  expect(now).toBeGreaterThan(was);
+  expect(show(0.1)[0]).toBe(now);
+  const standing = Array.from({ length: 60 }, () => show(0.1).length).slice(20);
+  expect(standing.filter((count) => count === 0).length).toBeGreaterThan(35);
+  expect(standing).toContain(2);
+  crew.find("creature:1")!.holdSeconds = 1;
+  expect(show(0.1)).toEqual([3, 3]);
+  expect(show(0.1)).toEqual([3, 3]);
+});
+
+it("фігура, яку прибрали, сховали чи замінили, не лишає тіні від ліхтарів", () => {
+  let isHidden = false;
+  const { crew, refreshAround, stage } = openCrew(buildView({ at: [3000, 0, 0] }));
+  stage.cutaway.isPointHidden = () => isHidden;
+  const update = () => crew.update(0.1, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  const countAround = (act: () => void) => { refreshAround.mockClear(); act(); return refreshAround.mock.calls.length; };
+  update();
+  expect(countAround(update)).toBe(0);
+  isHidden = true;
+  expect(countAround(update)).toBe(2);
+  expect(countAround(update)).toBe(0);
+  isHidden = false;
+  update();
+  const old = crew.find("creature:1")!.figure;
+  expect(countAround(() => crew.show([buildView({ at: [3000, 0, 0], revision: 2 })], new Map([["creature:1", { ...person, tone: "ally" }]]), null))).toBe(2);
+  expect(crew.find("creature:1")!.figure).not.toBe(old);
+  expect(countAround(update)).toBe(2);
+  const seen: number[] = [];
+  refreshAround.mockImplementation((spot: Vector3) => seen.push(spot.x));
+  crew.show([], PEOPLE, null);
+  expect(seen).toEqual([3, 3]);
+});
+
+it("розріз ховає чужих на іншому поверсі, а всіх своїх — героїв і керованих істот — ніколи, крім погляду їхніми очима", () => {
+  const { crew, stage } = openCrew(buildView());
+  stage.cutaway.isPointHidden = () => true;
+  const members = [{ heroId: 1, userId: 5 }, { heroId: 2, userId: 5 }, { heroId: 3, userId: 6 }].map((member) => ({ ...member, role: "PLAYER", name: "Герой", lifeState: { kind: "up" }, conditions: { conditions: [] } }));
+  const creatures = [{ id: 1, controllerHeroId: 2 }, { id: 2, controllerHeroId: 3 }, { id: 3, controllerHeroId: null }].map((creature) => ({ ...creature, label: "Вовк", borderColor: "green", conditions: { conditions: [] } }));
+  const people = listWorldPeople({ myUserId: 5, members, creatures, combat: null } as unknown as GameSessionView);
+  const findShown = () => {
+    labelled.clear();
+    crew.update(0.1, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+    const shown = crew.list().filter(({ figure }) => figure.root.visible).map(({ key }) => key);
+    expect(crew.list().filter(({ place }) => place.visible).map(({ key }) => key)).toEqual(shown);
+    expect([...labelled]).toEqual(shown);
+    return shown;
+  };
+  crew.show([...people.keys()].map((key) => buildView({ key })), people, null);
+  expect(findShown()).toEqual(["creature:1", "hero:1", "hero:2"]);
+  crew.hiddenKey = "hero:1";
+  expect(findShown()).toEqual(["creature:1", "hero:2"]);
+});
+
+it("далека фігура, що зʼявилася з-за розрізу, рухається з першого ж видимого кадру, хоч «Авто» й ощадить", () => {
+  const { crew, stage, readFigure } = openCrew(buildView(), undefined, 1);
+  const camera = new PerspectiveCamera();
+  camera.position.set(0, 0, 30);
+  const countUpdates = (isHidden: boolean) => {
+    stage.cutaway.isPointHidden = () => isHidden;
+    readFigure().update.mockClear();
+    crew.update(1 / 60, camera, 0, { width: 100, height: 100 }, new Vector3());
+    return readFigure().update.mock.calls.length;
+  };
+  expect([false, false, true, true, false, false].map(countUpdates)).toEqual([1, 0, 1, 1, 1, 0]);
+});
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
 
@@ -188,6 +271,19 @@ describe("модель істоти", () => {
     expect(wake).not.toHaveBeenCalled();
   });
 
+  it("стає на місце лише тоді, коли зібрано її шейдери", async () => {
+    const warmth = Promise.withResolvers<void>();
+    const warm = vi.fn(() => warmth.promise);
+    const { crew, readFigure, wake } = openCrew(wolf, warm);
+    yard.loading.resolve();
+    await vi.waitFor(() => expect(warm).toHaveBeenCalledOnce());
+    expect([readFigure().kind, wake.mock.calls.length]).toEqual(["portrait", 0]);
+    crew.show([wolf], PEOPLE, null);
+    expect(readFigure().kind).toBe("portrait");
+    warmth.resolve();
+    await vi.waitFor(() => expect(readFigure().kind).toBe("creature"));
+  });
+
   it("вихід ще до приїзду коду — двір навіть не відкривається", async () => {
     const { crew } = openCrew(wolf);
     crew.dispose();
@@ -303,6 +399,33 @@ describe("модель героя", () => {
     expect(warm).toHaveBeenCalledOnce();
   });
 
+  /// Матеріал, що пішов останнім, забирає шейдери: нові герої збирали б їх посеред кадру.
+  it("прогрітий герой живе поза сценою, доки світ відкритий, і зникає разом із ним", async () => {
+    const { crew, scene, readFigure, warmth } = openWarming();
+    const first = figures.at(-1)!;
+    warmth.resolve();
+    await vi.waitFor(() => expect(readFigure().kind).toBe("hero"));
+    expect([first.dispose.mock.calls.length, scene.children.includes(first.root)]).toEqual([0, false]);
+    crew.dispose();
+    expect(first.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("гріє обидва роди волосся, хоч би яким був перший герой, і прибирає їх разом зі світом", async () => {
+    const { crew, readFigure, warmth } = openWarming();
+    const strands: Mesh[] = [];
+    figures.at(-1)!.root.traverse((part) => { if (part instanceof Mesh) strands.push(part); });
+    const materials = strands.map(({ material }) => material as Material);
+    expect(strands.map(({ castShadow }) => castShadow)).toEqual([true, true]);
+    expect(materials.map(({ alphaToCoverage, transparent }) => [alphaToCoverage, transparent])).toEqual([[false, true], [true, false]]);
+    const drop = vi.fn();
+    materials.forEach((material) => material.addEventListener("dispose", drop));
+    warmth.resolve();
+    await vi.waitFor(() => expect(readFigure().kind).toBe("hero"));
+    expect(drop).not.toHaveBeenCalled();
+    crew.dispose();
+    expect(drop).toHaveBeenCalledTimes(2);
+  });
+
   it("питає про опору двічі: де стояти — без крутого схилу, а де лізти — разом із ним", async () => {
     const space = { listSurfaces: () => [], listAllSurfaces: () => [{ y: 1300 }] };
     const { crew, readFigure } = openCrew(hero, undefined, 0, space);
@@ -314,11 +437,14 @@ describe("модель героя", () => {
 
   it.each(["герой пішов", "світ закрили"])("%s під час прогріву — невидимої фігури не лишилось", async (reason) => {
     const { crew, scene, warmth, countHidden } = openWarming();
+    const first = figures.at(-1)!;
     expect(countHidden()).toBe(1);
     if (reason === "герой пішов") crew.show([], new Map(), null);
     else crew.dispose();
     warmth.resolve();
     await settle();
+    crew.dispose();
+    expect(first.dispose).toHaveBeenCalledOnce();
     expect([crew.list(), countHidden(), scene.children]).toEqual([[], 0, []]);
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, ArrowDownToLine, ArrowLeft, Copy, CopyPlus, Group, Layers, ListPlus, ScanEye, RotateCcw, RotateCw, Trash2, Ungroup } from "lucide-react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, ArrowDownToLine, ArrowLeft, Copy, CopyPlus, Group, Layers, ListPlus, Pipette, ScanEye, RotateCcw, RotateCw, Trash2, Ungroup } from "lucide-react";
 import { useState } from "react";
 import { findPivot } from "@/rules/world3d/edit/node-box";
 import { scaleNodes, setNodeField } from "@/rules/world3d/edit/transform";
@@ -9,14 +9,16 @@ import { alignSelected, changeNodes, copySelected, dropSelected, duplicateSelect
 import { countThings, KIND_NAMES, nameNode } from "../editor-names";
 import { SelectTool } from "../tools/select-tool";
 import { FeetField, IconButton, NumberField, PanelButton, PanelPart, TextField } from "./fields";
-import { FlagRows, KindFields, OpeningFields, PlaceFields, SharedMaterial, SizeFields } from "./NodeFields";
+import { FlagRows, KindFields, OpeningFields, PlaceFields, SharedMaterial, SharedSizes, SizeFields } from "./NodeFields";
 import { KIND_ICONS } from "./tool-list";
+import { ToolHint } from "./ToolOptionsPanel";
 import { useEditor, useEditorState } from "./use-editor";
 
 export function SelectionPanel() {
   const editor = useEditor();
   const selection = useEditorState((state) => state.selection);
   const nodes = useEditorState((state) => state.document.nodes);
+  const isSampling = useEditorState((state) => state.isSampling);
   const wanted = new Set(selection);
   const chosen = nodes.filter(({ id }) => wanted.has(id));
   if (!chosen.length) return null;
@@ -30,8 +32,10 @@ export function SelectionPanel() {
         <IconButton icon={RotateCw} label="Повернути праворуч" onClick={() => turnSelected(editor, -1)} />
         <IconButton icon={ArrowDownToLine} label="Опустити на поверхню" onClick={() => dropSelected(editor)} />
         <IconButton icon={ScanEye} label="Показати ближче" onClick={() => editor.focusOn(chosen)} />
+        <IconButton icon={Pipette} label="Зробити як інше" isOn={isSampling} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())} />
         <IconButton icon={Trash2} label="Видалити" onClick={() => void removeSelected(editor)} className="text-rose-200" />
       </div>
+      {isSampling ? <div role="status"><ToolHint /></div> : null}
       {chosen.length === 1 ? <SingleFields key={chosen[0].id} node={chosen[0]} /> : <ManyFields nodes={chosen} />}
       <FlagRows nodes={chosen} />
     </div>
@@ -84,6 +88,7 @@ function ManyFields({ nodes }: { nodes: readonly WorldNode[] }) {
     <>
       <GroupField nodes={nodes} />
       <SharedMaterial nodes={nodes} />
+      <SharedSizes nodes={nodes} />
       <PanelPart title="Посунути на">
         <div className="grid grid-cols-3 gap-2">
           <FeetField isCompact label="Схід, X" value={0} onCommit={(value) => shift(0, value)} />

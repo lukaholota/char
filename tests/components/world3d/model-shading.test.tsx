@@ -101,6 +101,15 @@ describe("барва вершин на тонких предметах", () => {
   });
 });
 
+describe("рельєф поверхні", () => {
+  it.each(["solid", "terrain"] as const)("%s: лист його не має, тож і не рахує", (kind) => {
+    const { fragmentShader } = compile(createWorldMaterial(shared, kind));
+    expect(countText(fragmentShader, "findFrame(-vViewPosition")).toBe(1);
+    expect(fragmentShader).toContain("if(!isLeaf) normal=normalize(findFrame(-vViewPosition");
+    expect(fragmentShader).toContain(kind === "solid" ? "vec4 detail=isLeaf?vec4(.5,.5," : "bool isLeaf=false;");
+  });
+});
+
 describe("місце в тіні ліхтаря", () => {
   it.each(["solid", "terrain"] as const)("%s рахує його в пікселі, а вершина не несе нічого", (kind) => {
     const { vertexShader, fragmentShader } = compile(createWorldMaterial(shared, kind));

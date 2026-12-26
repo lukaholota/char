@@ -4,29 +4,31 @@ import { findPropSpec } from "@/rules/world3d/props";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { listPassedRoofs } from "@/rules/world3d/edit/dependents";
 import { addOpening, findWallPlace, OPENING_PRESETS } from "@/rules/world3d/edit/openings";
+import { dropLostLinks } from "@/rules/world3d/edit/follow-links";
 import { placeAssembly } from "@/rules/world3d/edit/presets";
 import { layDoorTrails, listDoors } from "@/rules/world3d/edit/door-trails";
 import { furnishHall, HALL, type Hall } from "@/rules/world3d/edit/furnish-hall";
 import { buildHomestead, dressHomestead, HOMESTEAD } from "@/rules/world3d/edit/homestead";
 import { snapValue } from "@/rules/world3d/edit/snap";
 import { findBuildingZone } from "@/rules/world3d/edit/building";
-import { addLadder, addStairs, buildStairs, findRise, findStairsFoot, findStairsTrouble, fitStairs, NO_FLOOR_ABOVE, type StairsTrouble } from "@/rules/world3d/edit/stairs";
+import { addLadder, addStairs, alignStairs, buildStairs, findRise, findStairsFoot, findStairsTrouble, fitStairs, NO_FLOOR_ABOVE, type StairsTrouble } from "@/rules/world3d/edit/stairs";
 import { cleanYaw, turnNodes } from "@/rules/world3d/edit/transform";
 import { VIGNETTES, type Vignette } from "@/rules/world3d/edit/vignette-sets";
 import { buildVignette, drawTrace } from "@/rules/world3d/edit/vignettes";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { nameFreeGroup } from "../editor-actions";
-import { countThings, LIGHT_NAMES } from "../editor-names";
+import { countThings, LIGHT_NAMES, nameNode } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
+import { listCampaignScenes } from "../node-links";
 import type { WorldEditor } from "../world-editor";
 import { drawAim, findAim, findFooting, findMarks, findTabletop, isTableThing, isTerrain, listNarrowSupports, snapFlat } from "./aim";
 import { buildHook, findHangingPlace, findWallMount, isWallThing, type Mount } from "./mount";
 
 type PlaceId = "opening" | "stairs" | "prop" | "light" | "stamp";
-/// dress — облямівка довкола поставленого; рахується один раз, коли його вже ставлять.
-type Placing = { edits: NodeEdits; at: Vec3Mm; yaw?: number; dress?: () => WorldNode[] };
+/// dress — облямівка довкола поставленого; рахується один раз, коли його вже ставлять. cleared — хто лишився без цілі, бо вона в іншому світі.
+type Placing = { edits: NodeEdits; at: Vec3Mm; yaw?: number; dress?: () => WorldNode[]; cleared?: readonly WorldNode[] };
 
 const FLOOR_GAP_MM = 60;
 const GROUP_FOOTING_MM = 1500;
@@ -80,7 +82,8 @@ export class PlaceTool implements EditorTool {
     if (!editor.commit(this.nameStep(), { ...rest, put: [...put, ...(placing.dress?.() ?? [])] }) || this.id !== "stamp") return;
     const { stamp } = editor.state.options;
     if (stamp.vignette) editor.setOptions("stamp", { seed: stamp.seed + 1 });
-    editor.notify(`Поставлено ${countThings(put.length)}.`);
+    const { cleared = [] } = placing;
+    editor.notify(`Поставлено ${countThings(put.length)}.${cleared.length ? ` Ціль не задано: ${cleared.map(nameNode).join(", ")}.` : ""}`);
   };
 
   press = (event: KeyboardEvent) => {
@@ -131,8 +134,9 @@ export class PlaceTool implements EditorTool {
       if (vignette) return this.placeVignette(VIGNETTES[vignette], at);
       if (!nodes.length) return null;
       const { put = [], settings } = placeAssembly(document, nodes, at, editor.makeId);
-      const placed = turnNodes(put, at, this.yaw);
-      return { at, edits: { put: placed, ...(settings && { settings }) }, dress: () => layDoorTrails(this.listTiles(), [...document.nodes, ...placed], listDoors(placed)) };
+      const scenes = listCampaignScenes(editor).map(({ id }) => id);
+      const { put: placed, cleared } = dropLostLinks(turnNodes(put, at, this.yaw), document.nodes, scenes);
+      return { at, cleared, edits: { put: placed, ...(settings && { settings }) }, dress: () => layDoorTrails(this.listTiles(), [...document.nodes, ...placed], listDoors(placed)) };
     }
     const put = this.buildThing(at);
     const mount = findWallMount(editor, spot, put[0], this.grip.isAlt);
@@ -201,7 +205,7 @@ export class PlaceTool implements EditorTool {
       if (isIndoors && !findStairsFoot(nodes, [at])) return this.refuse(NO_FLOOR_ABOVE);
       return { at, edits: addLadder(nodes, at, this.yaw, editor.makeId, marks) };
     }
-    const wanted = buildStairs({ at, yaw: this.yaw, rise: findRise(nodes, at), ...stairs }, editor.makeId("stairs"), marks);
+    const wanted = alignStairs(nodes, buildStairs({ at, yaw: this.yaw, rise: findRise(nodes, at), ...stairs }, editor.makeId("stairs"), marks));
     const fitted = grip.isAlt ? wanted : fitStairs(nodes, wanted);
     const trouble = isIndoors ? findStairsTrouble(nodes, fitted) : null;
     return trouble ? this.refuse(trouble) : { at: fitted.at, yaw: fitted.yaw, edits: addStairs(nodes, fitted, editor.makeId) };

@@ -9,7 +9,7 @@ import type { GroundTraits } from "./ground-map";
 import { findPlantTone } from "./biome-looks";
 import { findChangesSteps, isTouched, watchReads } from "./grass-plots";
 import { createDice, type Dice } from "./mesh-writer";
-import { findLowest, fringeRimsSteps, strewTalusSteps } from "./talus";
+import { findLowest, fringeRimsSteps, isDrowned, strewTalusSteps } from "./talus";
 import { plantUndergrowth } from "./undergrowth";
 
 const PATCH = 20;
@@ -22,7 +22,8 @@ const STEP = 0.5;
 const PLOT = 16;
 const PLANTS_PER_METER = 3;
 /// За краєм карти рослини рідшають, а не обриваються по лінійці.
-const FRINGE = 26;
+const FRINGE = 12;
+const findFringe = (far: number) => (1 - far / 26) ** 2.5 * (1 - smooth(4, FRINGE, far));
 /// Очерет і квіти ростуть гуртами, решта — упереміш.
 const GREGARIOUS: ReadonlySet<CoverName> = new Set(["tussock", "heath", "daisy", "dandelion", "violet", "marigold", "fern", "tallFern", "thicket", "boulder", "slab", "rubble"]);
 const WADING: ReadonlySet<CoverName> = new Set(["reed", "hummock"]);
@@ -114,17 +115,19 @@ function plantCell(ground: Ground, column: number, row: number, share: number): 
   const paint = ground.findPaint(rootX, rootZ);
   if (!paint) return null;
   const found = ground.map!.readTraits(rim.x, rim.z);
+  const growth = ground.findGrowth(rootX, rootZ);
+  const around = (share < CROWDED ? Math.max(gathered, PULLED * findPull(found)) : share) * growth.share * findFringe(rim.far);
+  /// Добір виду лише зменшує шанс, тож дві третини клітинок відпадають ще до нього.
+  if (chance > around) return null;
   const gap = 1 + findNoise(x - 21, z + 13, 1.9) * 1.5;
   const traits = { ...found, sheltered: found.sheltered * gap };
-  const growth = ground.findGrowth(rootX, rootZ);
   const isEdging = paint === "rock" && traits.damp < 0.45 && isNextTo(ground, GREENERY, rootX, rootZ);
   const isByPaving = paint !== "cobble" && isNextTo(ground, PAVED, rootX, rootZ);
   const { density, plants } = isByPaving ? PAVED_EDGE : isEdging ? ROCK_EDGE : gatherReeds(findCoverMix(paint, traits, growth.biome), x, z);
   /// Попід стінами ніхто не ходить і не косить: там прогалин немає.
   const flock = Math.max(findFlock(x, z), smooth(0.2, 0.45, found.sheltered) * 0.8);
   const crowd = (0.45 + 0.68 * flock) * (found.sheltered > 0.3 || found.damp > 0.45 ? Math.min(1, Math.max(0, gap)) : 1);
-  const around = share < CROWDED ? Math.max(gathered, PULLED * findPull(found)) : share;
-  if (chance > around * Math.min(1, density * crowd) * growth.share * (1 - rim.far / FRINGE) ** 2.5) return null;
+  if (chance > around * Math.min(1, density * crowd)) return null;
   const y = rim.far ? findRimHeight(ground, x, z, rim) : ground.findHeight(x, z);
   /// Земляний берег заростає й на схилі; деінде на стрімкому рослина висіла б.
   const steepest = found.damp > 0.1 && flock < EARTHEN_FLOCK ? 0.85 : 0.42;
@@ -137,7 +140,7 @@ function plantCell(ground: Ground, column: number, row: number, share: number): 
   const grown = dice.roll();
   const size = (UNEVEN.has(COVER_SPECIES[name].shape) ? 0.45 + 0.95 * grown ** 1.7 : 0.65 + 0.65 * grown) * (FIXED_SIZE.has(COVER_SPECIES[name].shape) ? 1 : 0.75 + 0.55 * flock) * (isEdging ? 0.6 : 1);
   const soil = blendSoil(rim.far ? paint : ground.findPaint(x, z) ?? paint, ground.findPaint(rootX + dice.between(-2, 2), rootZ + dice.between(-2, 2)));
-  return { name, x, y: ROCKY.has(COVER_SPECIES[name].shape) ? findLowest(ground, x, y, z) : y, z, biome: growth.biome, soil, turn: dice.roll() * 6.283, size, squeeze: dice.between(0.8, 1.2), stretch: dice.between(0.62, 1.45), tone: dice.between(0.82, 1.14) * (name === "stones" ? 1 - traits.damp * 0.45 : 1), dry: soil === "autumn" ? 0.7 : soil === "meadow" ? 0.3 : 0, reach: COVER_SPECIES[name].reach * (COVER_SPECIES[name].shape === "bloom" ? 1 - rim.far / FRINGE : 1) * dice.between(0.5, 1.15) * (share < CROWDED && COVER_SPECIES[name].shape !== "bloom" ? 0.68 : 0.86) };
+  return { name, x, y: ROCKY.has(COVER_SPECIES[name].shape) ? findLowest(ground, x, y, z) : y, z, biome: growth.biome, soil, turn: dice.roll() * 6.283, size, squeeze: dice.between(0.8, 1.2), stretch: dice.between(0.62, 1.45), tone: dice.between(0.82, 1.14) * (name === "stones" ? 1 - traits.damp * 0.45 : 1), dry: soil === "autumn" ? 0.7 : soil === "meadow" ? 0.3 : 0, reach: COVER_SPECIES[name].reach * (COVER_SPECIES[name].shape === "bloom" ? 1 - rim.far / 26 : 1) * dice.between(0.5, 1.15) * (share < CROWDED && COVER_SPECIES[name].shape !== "bloom" ? 0.68 : 0.86) };
 }
 
 const ROCKY: ReadonlySet<CoverShape> = new Set(["crag", "ledge", "rubble"]);
@@ -154,7 +157,7 @@ function mirrorInside({ edge }: Ground, x: number, z: number): readonly [number,
 
 const GREENERY: ReadonlySet<TerrainPaint | null> = new Set(["grass", "meadow", "moss", "autumn"]);
 const PAVED: ReadonlySet<TerrainPaint | null> = new Set(["cobble"]);
-const isNextTo = (ground: Ground, paints: ReadonlySet<TerrainPaint | null>, x: number, z: number) => [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([dx, dz]) => paints.has(ground.findPaint(x + dx, z + dz)));
+const isNextTo = (ground: Ground, paints: ReadonlySet<TerrainPaint | null>, x: number, z: number) => paints.has(ground.findPaint(x + 0.8, z)) || paints.has(ground.findPaint(x - 0.8, z)) || paints.has(ground.findPaint(x, z + 0.8)) || paints.has(ground.findPaint(x, z - 0.8));
 
 const isByShore = (ground: Ground, x: number, z: number) => [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([dx, dz]) => ground.map!.readTraits(x + dx, z + dz).damp < 0.97);
 
@@ -171,8 +174,9 @@ const findRoom = (name: CoverName, flock: number) => (LOW_COVER.has(name) ? 1 - 
 /// Кожен вид любить свої місця: власний повільний шум збирає його в острівці.
 function chooseSpecies(plants: Partial<Record<CoverName, number>>, x: number, z: number, flock: number, dice: Dice): CoverName {
   const weights = NAMES.map((name, index) => {
+    if (!plants[name]) return 0;
     const liking = 0.5 + findNoise(x + index * 57.3, z - index * 31.7, 3.4 + (index % 3)) * 1.5;
-    return !plants[name] || (name === "stones" && liking < 0.95) ? 0 : plants[name] * findRoom(name, flock) * (GREGARIOUS.has(name) ? Math.max(0, liking) ** (COVER_SPECIES[name].shape === "bloom" ? 3 : 5) : Math.max(0.04, liking) ** 2);
+    return name === "stones" && liking < 0.95 ? 0 : plants[name] * findRoom(name, flock) * (GREGARIOUS.has(name) ? Math.max(0, liking) ** (COVER_SPECIES[name].shape === "bloom" ? 3 : 5) : Math.max(0.04, liking) ** 2);
   });
   let left = dice.roll() * weights.reduce((sum, weight) => sum + weight, 0);
   return NAMES[Math.max(0, weights.findIndex((weight) => (left -= weight) <= 0))];
@@ -185,8 +189,8 @@ const GROUP_COST = 3;
 export const growGrass = (ground: Ground, material: Material, limit: number, isCovered: IsCovered): InstancedMesh[] => listGrass(finishSteps(growGrassSteps(ground, material, limit, isCovered)));
 export const listGrass = ({ patches }: Meadow) => [...patches.values()].map(({ mesh }) => mesh);
 
-/// З попередньою травою перевирощує лише ділянки, які читали змінену землю, і лишає ті самі латки, де рослини не змінилися. Наслідок той самий, що й з нуля.
-export function* growGrassSteps(ground: Ground, material: Material, limit: number, isCovered: IsCovered, previous?: Meadow): Steps<Meadow> {
+/// isPaved — де не лежить і каміння під кручами. З попередньою травою перевирощує лише ділянки, які читали змінену землю, і лишає ті самі латки, де рослини не змінилися. Наслідок той самий, що й з нуля.
+export function* growGrassSteps(ground: Ground, material: Material, limit: number, isCovered: IsCovered, previous?: Meadow, isPaved: IsCovered = () => false): Steps<Meadow> {
   const before = previous?.limit === limit ? previous : undefined;
   const groupShare = Math.min(1, 0.2 + limit / 24_000);
   const groups = [...yield* strewTalusSteps(ground, groupShare), ...yield* fringeRimsSteps(ground, groupShare), ...plantUndergrowth(ground, groupShare).filter(({ x, y, z }) => !isCovered(x, y, z))];
@@ -195,8 +199,9 @@ export function* growGrassSteps(ground: Ground, material: Material, limit: numbe
   const share = ground.edge ? findShare(ground.edge, limit, groups.length * GROUP_COST) : 0;
   const plots: ReadonlyMap<string, Plot> = ground.edge ? yield* growPlotsSteps(ground, share, before) : new Map();
   const layout = new Map<string, Plant[]>();
-  for (const { plants } of [...plots.values(), { plants: groups }]) {
-    for (const plant of plants) if (plants === groups || !isCovered(plant.x, plant.y, plant.z)) putInPatch(layout, ground, plant);
+  const seen = groups.filter((plant) => !isDrowned(ground, plant) && !isPaved(plant.x, plant.y, plant.z));
+  for (const { plants } of [...plots.values(), { plants: seen }]) {
+    for (const plant of plants) if (plants === seen || !isCovered(plant.x, plant.y, plant.z)) putInPatch(layout, ground, plant);
     yield;
   }
   const patches = new Map<string, Patch>();

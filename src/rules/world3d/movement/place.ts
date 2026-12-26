@@ -37,16 +37,32 @@ export function findFreePlace(space: WorldSpace, near: Vec3Mm, body: Body, occup
   const here = checkPlace(space, near, body, occupants);
   if (here.ok) return here.place;
   const chest = near[1] + body.height * CHEST_SHARE;
+  for (const point of listRingPoints(near, reachMm)) {
+    const check = checkPlace(space, point, body, occupants);
+    if (check.ok && space.isRayClear([near[0], chest, near[2]], [point[0], chest, point[2]], BLOCKS_MOVE)) return check.place;
+  }
+  return null;
+}
+
+/// Коли середина сама в камені, промінь із неї не вийде нікуди: беремо найближче вільне місце навколо. Межі тримає той, хто кличе.
+export function findPlaceAroundSolid(space: WorldSpace, near: Vec3Mm, body: Body, occupants: readonly Obstacle[], reachMm: number): StandingPlace | null {
+  const chest = near[1] + body.height * CHEST_SHARE;
+  if (space.isRayClear([near[0], chest, near[2]], [near[0], chest + 1, near[2]], BLOCKS_MOVE)) return null;
+  for (const point of listRingPoints(near, reachMm)) {
+    const check = checkPlace(space, point, body, occupants);
+    if (check.ok) return check.place;
+  }
+  return null;
+}
+
+function* listRingPoints([x, y, z]: Vec3Mm, reachMm: number): Generator<Vec3Mm> {
   for (let ring = RING_MM; ring <= reachMm; ring += RING_MM) {
     const count = Math.ceil((2 * Math.PI * ring) / (RING_MM * 2));
     for (let index = 0; index < count; index += 1) {
       const turn = (index / count) * 2 * Math.PI;
-      const point: Vec3Mm = [near[0] + Math.sin(turn) * ring, near[1], near[2] + Math.cos(turn) * ring];
-      const check = checkPlace(space, point, body, occupants);
-      if (check.ok && space.isRayClear([near[0], chest, near[2]], [point[0], chest, point[2]], BLOCKS_MOVE)) return check.place;
+      yield [x + Math.sin(turn) * ring, y, z + Math.cos(turn) * ring];
     }
   }
-  return null;
 }
 
 export type Fall = StandingPlace & { fallMm: number; dice: number };

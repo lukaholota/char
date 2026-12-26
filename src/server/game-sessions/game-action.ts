@@ -28,6 +28,8 @@ export const FAILURE_MESSAGES: Record<GameSessionFailure | "signed_out" | "too_f
   no_map: "Мапи вже немає або токен без персонажа",
   bad_scene: "Цієї сцени вже немає",
   no_worlds: "3D-світи поки відкриті не всім майстрам",
+  bad_world_size: "Мапа замала або завелика для 3D — перевірте її ширину",
+  world_too_big: "На сцені забагато стін для 3D — приберіть зайві",
   bad_scene_name: `Назва сцени — від 1 до ${GAME_SCENE_LIMITS.name} символів`,
   scene_limit: `У кампанії вже ${GAME_SCENE_LIMITS.perRoom} сцен — видаліть непотрібну`,
   scene_in_combat: "Спершу завершіть бій",

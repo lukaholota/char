@@ -2,6 +2,7 @@
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
+import { removeSelected } from "@/components/games/world3d/editor/editor-actions";
 import { listFramePosts, POST_PROUD_MM } from "@/components/games/world3d/wall-site";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
 import type { LightNode, PropNode, SlabNode, WallNode, WorldNode } from "@/rules/world3d/nodes";
@@ -161,6 +162,24 @@ describe("світло не висить у повітрі", () => {
     expect([movedLight?.at[0] === light.at[0], movedHook?.at]).toEqual([false, [movedLight?.at[0], (movedLight?.at[1] ?? 0) + 360, movedLight?.at[2]]]);
     act(() => { editor.undo(); editor.undo(); });
     expect([editor.findNode(light.id), editor.findNode(hook.id)]).toEqual([null, null]);
+  });
+
+  it("«Змінити щойно поставлене» вибирає сам ліхтар без гака", async () => {
+    const editor = await openWith(wall);
+    const light = hangLight(editor, "lantern", [-2000, 1900, FACE]);
+    act(() => editor.selectPlaced());
+    expect(editor.state.selection).toEqual([light.id]);
+  });
+
+  it("ліхтар видаляють разом із гаком, і повертаються вони одним «Скасувати»", async () => {
+    const editor = await openWith(wall);
+    const light = hangLight(editor, "lantern", [-2000, 1900, FACE]);
+    const hook = findNew(editor, "prop") as PropNode;
+    act(() => { editor.chooseTool("select"); editor.select([light.id]); });
+    await act(() => removeSelected(editor));
+    expect([editor.findNode(light.id), editor.findNode(hook.id)]).toEqual([null, null]);
+    act(() => editor.undo());
+    expect([editor.findNode(light.id)?.id, editor.findNode(hook.id)?.id]).toEqual([light.id, hook.id]);
   });
 
   it("ліхтар просто неба стоїть на землі", async () => {

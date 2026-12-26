@@ -14,7 +14,7 @@ export const MATERIAL_NAMES: Record<WorldMaterial, string> = {
 export const PAINT_NAMES = MATERIAL_NAMES as Record<TerrainPaint, string>;
 export const WATER_NAMES: Record<WaterStyle, string> = { river: "Річка", still: "Ставок", marsh: "Болото", lava: "Лава", fall: "Водоспад" };
 export const LIGHT_NAMES: Record<LightStyle, string> = { lantern: "Ліхтар", torch: "Смолоскип", candle: "Свічка", hearth: "Вогнище", crystal: "Кристал", bare: "Лише сяйво" };
-export const ZONE_NAMES: Record<ZoneUse, string> = { entrance: "Вхід", interior: "Усередині", difficult: "Важка місцевість", echo: "Відлуння", danger: "Небезпека", note: "Нотатка" };
+export const ZONE_NAMES: Record<ZoneUse, string> = { entrance: "Вхід", interior: "Усередині", difficult: "Важка місцевість", echo: "Відлуння", danger: "Небезпека", note: "Нотатка", portal: "Портал", descent: "Спуск", exit: "Вихід у сцену", trap: "Пастка" };
 export const ZONE_NOTES: Record<ZoneUse, string> = {
   entrance: "Тут стають герої, коли входять у світ. Без входу сцену не опублікувати.",
   interior: "Коли герой усередині, дах і верхні поверхи розсуваються.",
@@ -22,12 +22,16 @@ export const ZONE_NOTES: Record<ZoneUse, string> = {
   echo: "Звуки тут відлунюють, як у печері.",
   danger: "Нагадування для вас: гравці цієї зони не бачать.",
   note: "Підпис лише для вас: гравці його не бачать.",
+  portal: "Герой стає сюди, підтверджує й опиняється в цільовій зоні. Щоб вертатися, поставте портал і там: своєї цілі йому не треба.",
+  descent: "Веде лише в один бік: звідти сюди не повернутися.",
+  exit: "Гравець просить перейти в іншу сцену, а переводите ви.",
+  trap: "Гравці її не бачать. Хто ступить, спиниться на межі, а ви вирішите, що сталося.",
 };
 export const BLOCK_NAMES: Record<BlockNode["shape"], string> = { box: "Куб", round: "Колона", rock: "Скеля", wedge: "Пандус", cone: "Конус" };
 const ROOF_NAMES: Record<RoofNode["shape"], string> = { gable: "Двосхилий", hip: "Чотирисхилий", shed: "Односхилий", vault: "Склепіння" };
 export const listRoofShapes = (material: WorldMaterial) => (Object.keys(ROOF_NAMES) as RoofNode["shape"][]).filter((shape) => fitRoofShape(shape, material) === shape).map((value) => ({ value, label: ROOF_NAMES[value] }));
 export const BRIDGE_NAMES: Record<BridgeNode["style"], string> = { planks: "Дощаний", stone: "Камʼяний", rope: "Мотузяний" };
-export const TURN_NAMES: Record<StairsNode["turn"], string> = { none: "Прямо", left: "Ліворуч", right: "Праворуч" };
+export const TURN_NAMES: Record<StairsNode["turn"], string> = { none: "Прямо", left: "Ліворуч", right: "Праворуч", spiralLeft: "Гвинтом ліворуч", spiralRight: "Гвинтом праворуч" };
 export const TRIM_NAMES: Record<NonNullable<WallNode["trim"]>, string> = { none: "Без оздоби", timber: "Фахверк", stone: "Кутовий камінь" };
 export const TOP_NAMES: Record<NonNullable<WallNode["top"]>, string> = { flat: "Рівний верх", crenels: "Зубці", rail: "Поруччя", broken: "Зруйнований" };
 export const WEATHER_NAMES: Record<WorldWeather, string> = { clear: "Ясно", rain: "Дощ", snow: "Сніг", fog: "Туман", ash: "Попіл" };

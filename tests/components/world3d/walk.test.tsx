@@ -1,5 +1,8 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { buildStairs } from "@/rules/world3d/edit/stairs";
+import { buildSpiral } from "@/rules/world3d/spiral";
+import { placeLocal, type Vec3Mm } from "@/rules/world3d/units";
 import { Walk } from "@/components/games/world3d/actors/walk";
 import type { WorldActorMove } from "@/rules/world3d/protocol";
 
@@ -57,4 +60,30 @@ it("плавець випростується перед кінцем шляху
   expect(turned.find(({ z }) => z > 1)!.speed).toBeGreaterThan(LIES);
   expect(turned.at(-1)!.speed).toBeLessThan(0.1);
   for (const { z, speed } of readSpeeds([[0, 0, 0], [0, 0, 3000], [1000, 0, 6000]])) if (z < 4.5) expect(speed).toBeGreaterThan(LIES);
+});
+
+describe("хода з гвинтом на шляху", () => {
+  const stairs = buildStairs({ at: [0, 0, 0], yaw: 0, width: 1200, rise: 4500, turn: "spiralLeft", material: "timber", hasRail: false }, "stairs");
+  const { steps, lane, exitYaw } = buildSpiral(stairs);
+  const climb = steps.map(({ yaw, top }) => placeLocal([0, 0, 0], yaw, [0, top, lane]));
+  const points: Vec3Mm[] = [[-4000, 0, climb[0][2]], [-2000, 0, climb[0][2]], ...climb, placeLocal([0, 0, 0], exitYaw, [0, 4500, 5000])];
+
+  it("гвинтом тіло йде втричі повільніше за рівне, без стрибків, і закінчує вчасно", () => {
+    const walk = new Walk({ points, durationMs: 6000, ageMs: 0, mode: "walk" }, [stairs]);
+    const [spot, heading, before] = [new Vector3(), new Vector3(), new Vector3()];
+    const paces: { y: number; pace: number }[] = [];
+    walk.step(0, before, heading);
+    let seconds = 0;
+    while (walk.step(1 / 60, spot, heading)) {
+      seconds += 1 / 60;
+      paces.push({ y: spot.y, pace: spot.distanceTo(before) * 60 });
+      expect(paces.at(-1)!.pace).toBeLessThan(walk.speed * 3 + 0.01);
+      before.copy(spot);
+    }
+    const [flat, winding] = [paces.filter(({ y }) => y === 0), paces.filter(({ y }) => y > 0.5 && y < 4)].map((list) => list.reduce((sum, { pace }) => sum + pace, 0) / list.length);
+    expect(flat / winding).toBeGreaterThan(2.8);
+    expect(flat / winding).toBeLessThan(3.2);
+    expect(seconds).toBeCloseTo(6, 1);
+    expect(spot.toArray().map((value) => Math.round(value * 1000))).toEqual(points.at(-1)!.map(Math.round));
+  });
 });

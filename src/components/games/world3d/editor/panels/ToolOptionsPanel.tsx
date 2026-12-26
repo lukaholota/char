@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, Pencil } from "lucide-react";
+import { ClipboardPaste, Pencil, Pipette } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { GRID_STEPS, YAW_STEPS } from "@/rules/world3d/edit/snap";
@@ -24,14 +24,19 @@ const splitSentences = (text: string) => text.split(/(?<=\.)\s+/);
 /// Латиницею в підказках пишуться лише клавіші, а на дотику їх немає.
 const hasKeyName = (sentence: string) => /[a-z]/i.test(sentence);
 
+export function ToolHint() {
+  const hint = useEditorState((state) => state.hint);
+  return hint ? <p className="text-sm text-slate-300">{splitSentences(hint).map((sentence) => <span key={sentence} className={cn(hasKeyName(sentence) && KEYS_ONLY)}>{sentence} </span>)}</p> : null;
+}
+
 export function ToolOptionsPanel() {
   const tool = useEditorState((state) => state.tool);
-  const hint = useEditorState((state) => state.hint);
   const Options = OPTIONS[tool];
   return (
     <div className="space-y-3">
-      {hint ? <p className="text-sm text-slate-300">{splitSentences(hint).map((sentence) => <span key={sentence} className={cn(hasKeyName(sentence) && KEYS_ONLY)}>{sentence} </span>)}</p> : null}
+      <ToolHint />
       {tool === "select" || UNSNAPPED.includes(tool) ? null : <PlacedButton />}
+      {tool === "measure" ? null : <SampleButton />}
       <Options />
       {UNSNAPPED.includes(tool) ? null : <SnapFields />}
     </div>
@@ -43,6 +48,14 @@ function PlacedButton() {
   const editor = useEditor();
   const isEmpty = useEditorState((state) => state.placed.length === 0);
   return <div className="grid"><PanelButton icon={Pencil} isDisabled={isEmpty} onClick={() => editor.selectPlaced()}>Змінити щойно поставлене</PanelButton></div>;
+}
+
+/// У рельєфі зразок дає висоту, в решті — матеріал, модель і числа.
+function SampleButton() {
+  const editor = useEditor();
+  const isSampling = useEditorState((state) => state.isSampling);
+  const isHeight = useEditorState((state) => state.tool === "terrain");
+  return <div className="grid"><PanelButton icon={Pipette} tone={isSampling ? "main" : undefined} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())}>{isSampling ? "Не брати" : isHeight ? "Взяти висоту з місця" : "Взяти з наявного"}</PanelButton></div>;
 }
 
 function SnapFields() {

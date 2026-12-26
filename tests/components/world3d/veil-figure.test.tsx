@@ -1,6 +1,9 @@
-import { BoxGeometry, Camera, Group, Mesh, MeshBasicMaterial, type Object3D } from "three";
-import { describe, expect, it } from "vitest";
+import { BoxGeometry, Camera, Group, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, type Object3D } from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EffectBase } from "@/components/games/world3d/effects/effect-stage";
+import { openEffects } from "@/components/games/world3d/effects/open-effects";
 import { VeilFigure } from "@/components/games/world3d/effects/veil-figure";
+import { createSharedUniforms } from "@/components/games/world3d/world-material";
 
 const PALETTE = { core: "#ffffff", body: "#aaccff", edge: "#aaccff", dark: "#000000" };
 const EYE = new Camera();
@@ -44,5 +47,27 @@ describe("пелена невидимості", () => {
 
     veil.dispose();
     expect([isDrawn(shownBody), isDrawn(spareBody)]).toEqual([false, true]);
+  });
+});
+
+describe("програма пелени", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it("обидва її різновиди чекають у сцені ще до першого кадру, а кадри нових не додають", () => {
+    const pen = new Proxy({}, { get: () => () => undefined, set: () => true });
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const scene = new Scene();
+    const hero = { key: "hero:1", spot: { y: 0 }, figure: { root: buildLevel(), height: 1.8 } };
+    const effects = openEffects({ quality: "high", isCalm: false, wake: vi.fn(), crew: { list: () => [hero], find: () => hero }, stage: { shared: createSharedUniforms(), scene, space: {} } } as unknown as EffectBase);
+    const listVeils = () => [scene, hero.figure.root].flatMap((root) => {
+      const veils: boolean[] = [];
+      root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial && part.material.uniforms.uRise && part.material.uniforms.uFloor) veils.push(part instanceof SkinnedMesh); });
+      return veils;
+    });
+    expect(listVeils()).toEqual([false, true]);
+    for (let frame = 0; frame < 3; frame += 1) effects.update(0.016);
+    expect(listVeils()).toEqual([false, true]);
+    effects.dispose();
+    expect(listVeils()).toEqual([]);
   });
 });

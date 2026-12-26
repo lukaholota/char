@@ -276,11 +276,15 @@ function drawPits(ground: Ground): BufferGeometry {
         const length = Math.hypot(endX - startX, endZ - startZ);
         const pieces = Math.ceil(length / PIT_PIECE);
         const [outX, outZ] = [((endZ - startZ) / length) * PIT_LIP, ((startX - endX) / length) * PIT_LIP];
-        const findLip = (x: number, z: number): [number, number, number] => [x + outX, findRim(x + outX, z + outZ) - 0.04, z + outZ];
+        /// На кутах відгин тягнеться ще й уздовж краю, до сусіднього: інакше між ними світить небо.
+        const findLip = (x: number, z: number, along: number): [number, number, number] => {
+          const [lipX, lipZ] = [x + outX - outZ * along, z + outZ + outX * along];
+          return [lipX, findRim(lipX, lipZ) - 0.04, lipZ];
+        };
         for (let piece = 0; piece < pieces; piece += 1) {
           const [x, z, nextX, nextZ] = [piece, piece + 1].flatMap((part) => [startX + (endX - startX) * part / pieces, startZ + (endZ - startZ) * part / pieces]);
           writer.quad([x, 0, z], [nextX, 0, nextZ], [nextX, findRim(nextX, nextZ), nextZ], [x, findRim(x, z), z]);
-          writer.quad([x, findRim(x, z), z], [nextX, findRim(nextX, nextZ), nextZ], findLip(nextX, nextZ), findLip(x, z));
+          writer.quad([x, findRim(x, z), z], [nextX, findRim(nextX, nextZ), nextZ], findLip(nextX, nextZ, piece === pieces - 1 ? 1 : 0), findLip(x, z, piece ? 0 : -1));
         }
       });
     });

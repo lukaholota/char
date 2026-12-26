@@ -44,6 +44,7 @@ const BAKED_LEVEL = 1;
 export const PART_MIDDLE = 2048;
 /// Найменший мох: сам він невидимий, але каже матеріалу зсунути малюнок каменю.
 export const MOSSLESS = 0.001;
+const [NEAR_HALF, FAR_HALF, BOTH_HALVES] = [[0, 1, 2], [0, 2, 3], [0, 1, 2, 0, 2, 3]];
 const findShift = ({ elements: [, , , , , , , , , , , , x, y, z] }: Matrix4) => [x * 0.37 + z * 0.53, y * 0.71 + x * 0.19].map((value) => value - Math.floor(value));
 
 /// Пише одразу в координати світу: увесь квартал стає одним мешем з одним матеріалом.
@@ -70,6 +71,8 @@ export class MeshWriter {
   hasLids = false;
   /// Предмет під дахом чи склепінням не обростає.
   isSheltered = false;
+  /// Другорядне листя йде окремою сіткою, яку здалеку й у тіні не малюють. Хто її не просив, отримує все разом.
+  fine: MeshWriter | null = null;
   readonly leaves: Leaf[] = [];
   readonly models: PlacedModel[] = [];
 
@@ -118,9 +121,17 @@ export class MeshWriter {
       this.normals.push(...this.b.fromBufferAttribute(normal, vertex).applyMatrix3(turn).normalize());
       const [across, along] = scaleStoneUv(meta.getX(vertex), uv.getX(vertex), uv.getY(vertex), scale);
       this.uvs.push(across + shift[0], along + shift[1]);
-      for (const channel of [0, 1, 2]) this.colors.push(color.getComponent(vertex, channel) ** 2 * 4 * (meta.getY(vertex) ? dye[channel] : 1));
+      for (let channel = 0; channel < 3; channel += 1) this.colors.push(color.getComponent(vertex, channel) ** 2 * 4 * (meta.getY(vertex) ? dye[channel] : 1));
       this.metas.push(meta.getX(vertex), part - PART_MIDDLE, meta.getZ(vertex), meta.getW(vertex) || -moss * (dry ? Math.max(0, -normal.getZ(vertex) * dry) : 1));
     }
+  }
+
+  /// Писар другорядного листя: те саме місце, та сама частина.
+  aimFine(): MeshWriter {
+    if (!this.fine) return this;
+    this.fine.matrix = this.matrix;
+    this.fine.part = this.part;
+    return this.fine.use(this.look);
   }
 
   get vertexCount() {
@@ -186,7 +197,7 @@ export class MeshWriter {
   quad(a: Point, b: Point, c: Point, d: Point, options: { normals?: readonly [Point, Point, Point, Point]; uvs?: readonly [number, number][]; tints?: readonly Tint[]; sway?: readonly number[]; moss?: readonly number[] } = {}) {
     const points = [a, b, c, d];
     const flat = options.normals ? null : this.findNormal(a, b, c);
-    const order = isSamePoint(a, b) ? [0, 2, 3] : isSamePoint(c, d) ? [0, 1, 2] : [0, 1, 2, 0, 2, 3];
+    const order = isSamePoint(a, b) ? FAR_HALF : isSamePoint(c, d) ? NEAR_HALF : BOTH_HALVES;
     for (const index of order) {
       const normal = options.normals?.[index] ?? flat!;
       const [u, v] = options.uvs?.[index] ?? mapByNormal(points[index], normal);
@@ -372,12 +383,18 @@ export class MeshWriter {
     });
     const isLayered = detail > 2;
     const [tiltX, tiltZ, beds, shift] = [dice.between(-0.35, 0.35), dice.between(-0.35, 0.35), dice.between(2.6, 4.2), dice.roll() * 6];
-    const steps = this.isLight ? findFewer(4 * 2 ** (detail - 1)) : 4 * 2 ** (detail - 1);
+    const steps = this.isLight || !detail ? findFewer(4 * 2 ** (detail - 1)) : 4 * 2 ** (detail - 1);
     const place = (row: number, column: number): Vector3 => {
       const [polar, angle] = [(row / steps) * Math.PI, (column / (steps * 2)) * Math.PI * 2];
       const way = new Vector3(Math.sin(polar) * Math.sin(angle), Math.cos(polar), Math.sin(polar) * Math.cos(angle));
-      const facings = cuts.map((cut) => { const facing = way.dot(cut.way); return facing > 0.05 ? Math.min(1, cut.reach / facing) : 1; }).sort((left, right) => left - right);
-      const reach = facings[0] - Math.max(0, 0.05 - (facings[1] - facings[0])) * 0.35;
+      let [nearest, second] = [1, 1];
+      for (const cut of cuts) {
+        const facing = way.dot(cut.way);
+        const own = facing > 0.05 ? Math.min(1, cut.reach / facing) : 1;
+        if (own < nearest) { second = nearest; nearest = own; }
+        else if (own < second) second = own;
+      }
+      const reach = nearest - Math.max(0, 0.05 - (second - nearest)) * 0.35;
       const bed = (way.y * reach + way.x * tiltX + way.z * tiltZ) * beds + shift;
       const ledge = isLayered ? 1 - 0.055 * Math.max(0, 1 - Math.abs((bed - Math.floor(bed)) * 2 - 1) * 4) + Math.sin(Math.floor(bed) * 12.9) * 0.028 + Math.sin(angle * 5 + polar * 7 + shift) * 0.012 : 1;
       return new Vector3(center[0] + way.x * reach * ledge * size[0] / 2, center[1] + way.y * reach * ledge * size[1] / 2, center[2] + way.z * reach * ledge * size[2] / 2);

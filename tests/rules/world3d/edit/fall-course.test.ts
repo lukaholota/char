@@ -69,6 +69,18 @@ describe("водоспад між водою й урвищем", () => {
     expect(planFall(land, waters, draft([0, -14000], [6000, 2000]))).toBeNull();
   });
 
+  it("завіса кінчається на воді уступу, хоч за ним земля падає ще нижче", () => {
+    const terrace = (x: number, z: number) => (z < LIP ? plateau(LIP)(x, z) : z < 1000 ? 1000 : -3000);
+    const pool = lay("pool", [0, 0], [16000, 2000], 2000);
+    expect(planFall(buildLand(terrace), [stream(LIP), pool], draft([0, LIP], [5000, 2000]))?.falls).toMatchObject([{ bottom: 2000, height: TALL - 600 - 2000 }]);
+  });
+
+  it("сухий яр між річкою й урвищем не дає водоспаду, що починається з нічого", () => {
+    const withGully = (depth: number) => buildLand((x, z) => plateau(-7000)(x, z) - (z === -6000 ? depth : 0));
+    expect(planFall(withGully(0), [stream(-7000)], draft([0, LIP], [6000, 2000]))).not.toBeNull();
+    expect(planFall(withGully(3000), [stream(-7000)], draft([0, LIP], [6000, 2000]))).toBeNull();
+  });
+
   it("вода нижче за сухий берег свого ложа не рахується: русло мусить починатися просто з неї", () => {
     const land = buildLand((x, z) => (z < LIP && Math.abs(x) <= 2000 && z < -4000 ? TALL - 2100 : z < LIP ? TALL : 0));
     expect(planFall(land, [stream(-6000)], draft([0, LIP], [6000, 2000]))).toBeNull();

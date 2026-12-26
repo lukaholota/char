@@ -1,6 +1,7 @@
 import { EMPTY_RUNTIME, type CutNode, type LadderNode, type TerrainNode, type WaterNode, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
 import { listPassages, listSlits, type Passage, type Slit } from "./passages";
 import { BLOCKS_EFFECT, BLOCKS_MOVE, buildSceneSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, TERRAIN_THICKNESS, type Solid } from "./solids";
+import { listSpiralLane } from "./spiral";
 import { rotateFlat, toRadians, type Vec3Mm } from "./units";
 
 const BUCKET_MM = 2000;
@@ -36,6 +37,8 @@ export type WorldSpace = {
   findWaterTop: (point: Vec3Mm) => number | null;
   ladders: LadderNode[];
   passages: Passage[];
+  /// Лінія ходи гвинтових сходів: клини вужчі за клітинку пошуку.
+  lanes: Vec3Mm[];
   slits: Slit[];
   zones: ZoneNode[];
 };
@@ -283,7 +286,7 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
 
   const findWaterTop = ([x, y, z]: Vec3Mm) => waters.find((water) => isInsideBox(water, x, z) && y < water.at[1] && y > water.at[1] - water.size[1] - 2000)?.at[1] ?? null;
 
-  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), slits: nodes.flatMap(listSlits).filter(([front, back]) => isRayClear(front, back, BLOCKS_EFFECT)), zones };
+  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), lanes: nodes.flatMap(listSpiralLane), slits: nodes.flatMap(listSlits).filter(([front, back]) => isRayClear(front, back, BLOCKS_EFFECT)), zones };
 }
 
 /// Частка відрізка, на якій промінь входить у тіло.

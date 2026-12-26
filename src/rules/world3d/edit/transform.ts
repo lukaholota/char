@@ -1,4 +1,5 @@
-import type { RectHole, WallOpening, WorldNode } from "../nodes";
+import { buildOpeningKey, type RectHole, type WallOpening, type WorldNode } from "../nodes";
+import { isSpiral } from "../spiral";
 import { rotateFlat, roundVec, type Vec3Mm } from "../units";
 import type { MakeId } from "./document";
 import { findBounds } from "./node-box";
@@ -49,6 +50,7 @@ export function resizeNode(node: WorldNode, axis: 0 | 1 | 2, value: number, side
   if (!isSizedNode(node) || node.kind === "asset") return node;
   const wanted: [number, number, number] = [...node.size];
   wanted[axis] = value;
+  if (node.kind === "stairs" && isSpiral(node) && axis !== 1) wanted[2 - axis] = value;
   const size = clampSize(node.kind, wanted);
   const shift = axis === 1 || node.kind === "stairs" ? 0 : (side * (size[axis] - node.size[axis])) / 2;
   const flat = rotateFlat(axis === 0 ? shift : 0, axis === 2 ? shift : 0, node.yaw);
@@ -58,10 +60,22 @@ export function resizeNode(node: WorldNode, axis: 0 | 1 | 2, value: number, side
   return { ...node, at, size };
 }
 
+/// Скопійований портал веде до скопійованої зони, важіль перемикає скопійовані двері; чого серед копій немає, лишається спільним.
+function followCopies(node: WorldNode, findId: (id: string) => string): WorldNode {
+  if (node.kind === "zone" && node.target && "zone" in node.target) return { ...node, target: { zone: findId(node.target.zone) } };
+  if (node.kind !== "prop" || !node.pulls) return node;
+  return { ...node, pulls: node.pulls.map((key) => {
+    const [id, opening] = key.split(":");
+    return opening ? buildOpeningKey(findId(id), opening) : findId(id);
+  }) };
+}
+
 export function duplicateNodes(nodes: readonly WorldNode[], shift: Vec3Mm, makeId: MakeId, nameGroup: (group: string) => string = (group) => group): WorldNode[] {
   const groups = new Map<string, string>();
   const findGroup = (group: string) => groups.get(group) ?? groups.set(group, nameGroup(group)).get(group)!;
-  return moveNodes(nodes, shift).map((node) => ({ ...node, id: makeId(node.kind), ...(node.group && { group: findGroup(node.group) }) }));
+  const ids = new Map(nodes.map(({ id, kind }) => [id, makeId(kind)]));
+  const findId = (id: string) => ids.get(id) ?? id;
+  return moveNodes(nodes, shift).map((node) => ({ ...followCopies(node, findId), id: findId(node.id), ...(node.group && { group: findGroup(node.group) }) }));
 }
 
 /// «Хата» → «Хата 2», «Хата 2» → «Хата 3».

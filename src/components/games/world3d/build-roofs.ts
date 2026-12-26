@@ -2,7 +2,7 @@ import { Matrix4 } from "three";
 import type { RoofNode, WorldMaterial } from "@/rules/world3d/nodes";
 import { buildRoofSlopes, listSlopeCorners, type RoofSlope } from "@/rules/world3d/roof-shape";
 import { rotateFlat, toRadians } from "@/rules/world3d/units";
-import { createRoofBend } from "./bend-roof";
+import { createRoofBend, findTopSlope, listRollSpots } from "./bend-roof";
 import { M, isWooden, varyTint } from "./build-structures";
 import { drawVault, isSeatedOnWalls, type VaultColumn } from "./draw-vault";
 import { createDice, hashText, mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
@@ -36,8 +36,8 @@ export function drawRoof(writer: MeshWriter, node: RoofNode, { isOnWalls, seams,
 }
 
 function drawTop(writer: MeshWriter, node: RoofNode, slopes: readonly RoofSlope[], dice: Dice) {
-  const top = slopes.reduce((best, slope) => (slope.halfRidge > best.halfRidge ? slope : best));
-  if (top.halfRidge > 0) writer.at(0, top.rise * M, 0, () => drawRidge(writer, node.material, top.halfRidge * M, dice), toRadians(top.yaw));
+  const top = findTopSlope(slopes);
+  if (top.halfRidge > 0) writer.at(0, top.rise * M, 0, () => drawRidge(writer, node, top.halfRidge * M, dice), toRadians(top.yaw));
   if (node.shape === "hip") drawHips(writer, node.material, slopes, dice);
 }
 
@@ -63,8 +63,8 @@ const [LOST_CAP, SLID_CAP] = [0.16, 0.2];
 const PEG_STEP = [0.5, 1.3] as const;
 const [LOST_PEG, SINGLE_PEG, ROLL_LAP] = [0.2, 0.22, 0.06];
 
-function drawRidge(writer: MeshWriter, material: WorldMaterial, half: number, dice: Dice) {
-  if (material === "thatch") return drawStrawRidge(writer, half, dice);
+function drawRidge(writer: MeshWriter, { id, material }: RoofNode, half: number, dice: Dice) {
+  if (material === "thatch") return drawStrawRidge(writer, listRollSpots(id, half), half, dice);
   const count = Math.max(1, Math.round((half * 2) / RIDGE_STEP));
   const cuts = Array.from({ length: count + 1 }, (_, index) => -half - 0.05 + ((half * 2 + 0.1) * (index + (index && index < count ? dice.between(-0.22, 0.22) : 0))) / count);
   let isBareBefore = true;
@@ -85,9 +85,8 @@ function drawRidge(writer: MeshWriter, material: WorldMaterial, half: number, di
 
 const pickCap = (writer: MeshWriter, material: WorldMaterial, dice: Dice) => writer.use(isWooden(material) ? { layer: "darkwood", tint: varyTint(dice, 0.2) } : { layer: "hewn", tint: mixTint([0.6, 0.62, 0.66], dice.between(0.8, 1.2)) });
 
-function drawStrawRidge(writer: MeshWriter, half: number, dice: Dice) {
-  const steps = Math.max(2, Math.round((half * 2) / 0.8));
-  const spots = Array.from({ length: steps + 1 }, (_, index) => ({ x: -half - 0.05 + ((half * 2 + 0.1) * index) / steps, y: 0.19 + dice.between(-0.035, 0.045), z: dice.between(-0.05, 0.05), radius: dice.between(0.17, 0.245) }));
+function drawStrawRidge(writer: MeshWriter, spots: ReturnType<typeof listRollSpots>, half: number, dice: Dice) {
+  const steps = spots.length - 1;
   writer.use({ layer: "thatch", tint: mixTint(STRAW[0], 1.1) });
   for (let from = 0; from < steps; from += 4) {
     const part = spots.slice(from, from + 5);

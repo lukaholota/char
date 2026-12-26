@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
-import type { Data3DTexture, Mesh } from "three";
+import { Mesh, ShaderLib, type Data3DTexture, type Material, type Object3D, type WebGLProgramParametersWithUniforms } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ModelStore } from "@/components/games/world3d/assets/model-loader";
+import { PlacedModels } from "@/components/games/world3d/assets/placed-models";
 import { Atmosphere } from "@/components/games/world3d/atmosphere";
+import { CreatureYard } from "@/components/games/world3d/creatures/creature-yard";
+import { EffectStage, type EffectBase } from "@/components/games/world3d/effects/effect-stage";
 import { findGraphics } from "@/components/games/world3d/graphics-presets";
 import { WorldStage } from "@/components/games/world3d/world-stage";
-import { EMPTY_RUNTIME, type WorldDocument } from "@/rules/world3d/nodes";
+import { buildOpeningKey, EMPTY_RUNTIME, type WorldDocument } from "@/rules/world3d/nodes";
+import type { CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 
 /// Відеокарти тут немає: перевіряємо, що саме сцена складає й коли, а не як це намальовано.
 vi.mock("@/components/games/world3d/open-renderer", () => ({
   openRenderer: () => ({ shadowMap: {}, info: {}, extensions: { has: () => true, get: () => ({}) }, capabilities: {}, renderLists: { dispose() {} }, dispose() {}, forceContextLoss() {} }),
 }));
-const { paint } = vi.hoisted(() => ({ paint: vi.fn() }));
+const { paint, awaitPrograms } = vi.hoisted(() => ({ paint: vi.fn(), awaitPrograms: vi.fn() }));
+vi.mock("@/components/games/world3d/warm-programs", async (load) => ({ ...await load<object>(), awaitPrograms }));
 vi.mock("@/components/games/world3d/surface-textures", () => ({ paintSurfaceTextures: paint }));
 
 const MILL = buildWorldFromTemplate("mill");
@@ -45,6 +51,8 @@ beforeEach(() => {
   let now = 0;
   vi.spyOn(performance, "now").mockImplementation(() => (now += 10));
   vi.spyOn(Atmosphere.prototype as unknown as { bakeEnvironment: () => void }, "bakeEnvironment").mockImplementation(() => {});
+  vi.spyOn(Atmosphere.prototype, "warm").mockImplementation(() => {});
+  awaitPrograms.mockResolvedValue(undefined);
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   paint.mockImplementation(async () => ({ color: {}, detail: {}, dispose() {} }));
 });
@@ -61,12 +69,76 @@ describe("світ, складений наперед", () => {
     while (!isDone) { await letOthersWork(); turns += 1; }
     expect(await preparing).toBe(true);
     expect(turns).toBeGreaterThan(20);
-    expect(settle).toHaveBeenCalledOnce();
+    expect(settle).toHaveBeenCalledTimes(2);
     const ahead = describeWorld(stage);
     expect(ahead).toEqual(showAtOnce(CORNER));
-    const rebuild = vi.spyOn(stage.world, "show");
+    const rebuild = vi.spyOn(stage.world, "showSteps");
     stage.show(CORNER, EMPTY_RUNTIME);
     expect(rebuild).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it("земля й предмети теж ідуть порціями, а не одним заходом", async () => {
+    const { stage } = openStage();
+    const cut = vi.spyOn(stage.cutaway, "show");
+    const preparing = stage.prepare(() => true, first);
+    for (let turn = 0; turn < 5; turn += 1) await letOthersWork();
+    expect(stage.world.root.children.length).toBeGreaterThan(0);
+    expect(cut).not.toHaveBeenCalled();
+    await preparing;
+    expect(cut).toHaveBeenCalledOnce();
+  }, 60_000);
+
+  it("небо чекає на свої програми, а світло й трава вже не чекають на шейдери сцени", async () => {
+    const { stage, settle } = openStage();
+    const apply = vi.spyOn(Atmosphere.prototype, "apply");
+    const cut = vi.spyOn(stage.cutaway, "show");
+    let finishSky = () => {};
+    awaitPrograms.mockReturnValue(new Promise<void>((resolve) => { finishSky = resolve; }));
+    const lightAtSettle: boolean[] = [];
+    settle.mockImplementation(async () => { lightAtSettle.push(Boolean(stage.volume)); });
+    const preparing = stage.prepare(() => true, first);
+    while (!cut.mock.calls.length) await letOthersWork();
+    for (let turn = 0; turn < 20; turn += 1) await letOthersWork();
+    expect(apply).not.toHaveBeenCalled();
+    finishSky();
+    await preparing;
+    expect(apply).toHaveBeenCalledOnce();
+    expect(lightAtSettle).toEqual([false, true]);
+  }, 60_000);
+
+  it("складена сцена не чекає своїх шейдерів: ефекти й звук відкриваються, поки відеокарта їх збирає", async () => {
+    const { stage, settle } = openStage();
+    settle.mockReturnValue(new Promise(() => {}));
+    expect(await stage.prepare(() => true, first)).toBe(true);
+    expect(settle).toHaveBeenCalledTimes(2);
+  }, 60_000);
+
+  it("збій шейдерів під час складання не губить вхід: його покаже останній settle", async () => {
+    const { stage, settle } = openStage();
+    settle.mockRejectedValue(new Error("втрачений контекст"));
+    expect(await stage.prepare(() => true, first)).toBe(true);
+  }, 60_000);
+
+  it("прогрів неба не вдався: світ складається, як і без нього", async () => {
+    const { stage } = openStage();
+    awaitPrograms.mockRejectedValue(new Error("втрачений контекст"));
+    expect(await stage.prepare(() => true, first)).toBe(true);
+    expect(stage.volume).not.toBeNull();
+  }, 60_000);
+
+  it("сцену закрито, поки збирається небо: далі нічого не складається", async () => {
+    const { stage, settle } = openStage();
+    const cut = vi.spyOn(stage.cutaway, "show");
+    let finishSky = () => {};
+    awaitPrograms.mockReturnValue(new Promise<void>((resolve) => { finishSky = resolve; }));
+    const preparing = stage.prepare(() => true, first);
+    while (!cut.mock.calls.length) await letOthersWork();
+    for (let turn = 0; turn < 5; turn += 1) await letOthersWork();
+    stage.dispose();
+    finishSky();
+    await preparing;
+    expect(stage.volume).toBeNull();
+    expect(settle).not.toHaveBeenCalled();
   }, 60_000);
 
   it.each<[string, (stage: WorldStage, leave: () => void) => void]>([
@@ -105,4 +177,220 @@ describe("світ, складений наперед", () => {
     expect(describeWorld(stage)).toEqual(showAtOnce(BARE));
     expect(settle).not.toHaveBeenCalled();
   }, 60_000);
+});
+
+const readVertexShader = (material: Material) => {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  material.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
+  return shader.vertexShader;
+};
+
+describe("глибина окремим проходом", () => {
+  it.each(["economy", "light", "high", "ultra"] as const)("%s: проходить у сцені, лише якщо так каже профіль, і зникає разом із нею", (quality) => {
+    const graphics = findGraphics(quality);
+    const stage = new WorldStage(document.createElement("canvas"), graphics);
+    const { depthFirst } = stage as unknown as { depthFirst: { mesh: Mesh; passes: Map<Material, { depth: Material; seen: Material }> } | null };
+    expect(Boolean(depthFirst)).toBe(graphics.isDepthFirst);
+    expect(stage.scene.children.filter(({ renderOrder }) => renderOrder === -1000)).toEqual(depthFirst ? [depthFirst.mesh] : []);
+    const left = vi.fn();
+    depthFirst?.passes.forEach(({ depth, seen }, whole) => {
+      /// Прохід без зрізу скелі закрив би глибиною відкриту печеру.
+      for (const pass of [depth, seen]) expect(readVertexShader(pass)).toBe(readVertexShader(whole));
+      seen.addEventListener("dispose", left);
+    });
+    stage.dispose();
+    expect(left).toHaveBeenCalledTimes(depthFirst ? 2 : 0);
+  });
+});
+
+describe("нерухомі тіні ліхтарів", () => {
+  const openHigh = () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
+    vi.spyOn(stage, "settle").mockResolvedValue(undefined);
+    vi.spyOn((stage as unknown as { post: { render: () => void } }).post, "render").mockImplementation(() => {});
+    vi.spyOn(stage.waters.mirror, "update").mockImplementation(() => {});
+    Object.assign(stage.renderer.info, { reset() {} });
+    return stage;
+  };
+  const listSlots = (stage: WorldStage) => (stage.lamps as unknown as { slots: { lamp: object | null; staleSides: number; knownSides: number }[] }).slots.filter(({ lamp }) => lamp);
+  /// Ніби кожна лампа вже намальована й памʼятає нерухомий світ з усіх боків.
+  const rememberWorld = (stage: WorldStage) => listSlots(stage).forEach((slot) => Object.assign(slot, { staleSides: 0, knownSides: 63 }));
+  const readMemory = (stage: WorldStage) => new Set(listSlots(stage).map(({ knownSides }) => knownSides));
+  const settleDown = (stage: WorldStage) => {
+    for (let frame = 0; frame < 400; frame += 1) { rememberWorld(stage); stage.render(0.05); if (listSlots(stage).length && [...readMemory(stage)].every((known) => known === 63)) return; }
+    throw new Error("світ не заспокоївся");
+  };
+  const countForgetting = (stage: WorldStage) => {
+    let count = 0;
+    for (let frame = 0; frame < 60; frame += 1) { rememberWorld(stage); stage.render(0.05); if (readMemory(stage).has(0)) count += 1; }
+    return count;
+  };
+
+  it.each(["light", "high"] as const)("%s: шов стоїть одразу за світом і травою, до ліхтарів та фігур", (quality) => {
+    const graphics = findGraphics(quality);
+    const stage = new WorldStage(document.createElement("canvas"), graphics);
+    const { grass } = stage as unknown as { grass: Object3D };
+    const { children } = stage.scene;
+    const start = children.indexOf(stage.world.root);
+    const seam = children.filter((part) => "isMesh" in part && !(part instanceof Mesh));
+    expect(seam).toHaveLength(graphics.hasLampShadows ? 1 : 0);
+    expect(children.slice(start, start + 4 + seam.length)).toEqual([stage.world.root, grass, ...seam, stage.world.turning, stage.lamps.root]);
+    expect(children.slice(0, start).filter((part) => part instanceof Mesh && part.castShadow)).toEqual([]);
+    stage.dispose();
+  });
+
+  it("предмет у русі, прикликана істота й ефект стають у сцену після шва: у запамʼятаний світ вони не потрапляють", async () => {
+    const stage = openHigh();
+    const find = (part: Object3D) => stage.scene.children.indexOf(part);
+    const seam = stage.scene.children.findIndex((part) => "isMesh" in part && !(part instanceof Mesh));
+    const before = new Set(stage.scene.children);
+    const wake = vi.fn();
+    const models = new PlacedModels(stage, {} as ModelStore, wake);
+    const pen = { fillText: () => undefined, fillRect: () => undefined };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
+    const effects = new EffectStage({ stage, quality: "high", isCalm: true } as unknown as EffectBase);
+    const herd = new Mesh();
+    const load = vi.spyOn(CreatureYard.prototype as unknown as { bring: () => Promise<void> }, "bring").mockImplementation(async function (this: unknown) { (this as { scene: Object3D }).scene.add(herd); });
+    await new CreatureYard(stage.scene, stage.shared, "high").load({ body: "wolf" } as unknown as CreatureRecipe);
+    load.mockRestore();
+    const added = stage.scene.children.filter((part) => !before.has(part));
+    expect(added.length).toBeGreaterThan(10);
+    expect(Math.min(...added.map(find))).toBeGreaterThan(seam);
+    const inWorld = new Set<Object3D>();
+    for (const part of [stage.world.root, (stage as unknown as { grass: Object3D }).grass]) part.traverse((child) => void inWorld.add(child));
+    expect(added.filter((part) => inWorld.has(part))).toEqual([]);
+    effects.dispose();
+    models.dispose();
+    stage.dispose();
+  });
+
+  it("двері й люк у русі, інший світ, моделі, трава й атласи скидають запамʼятане; зріз стін — ні", async () => {
+    const stage = openHigh();
+    stage.show(CORNER, EMPTY_RUNTIME);
+    settleDown(stage);
+    expect(countForgetting(stage)).toBe(0);
+
+    const expectForgotten = (act: () => void) => { rememberWorld(stage); act(); expect(readMemory(stage)).toEqual(new Set([0])); };
+    const [shutDoor, shutHatch] = [{ [buildOpeningKey("mill-south", "main")]: "closed" }, { "mill-hatch": "closed" }] as const;
+    for (const openings of [shutDoor, { ...shutDoor, ...shutHatch }]) {
+      expectForgotten(() => stage.show(CORNER, { ...EMPTY_RUNTIME, openings }));
+      settleDown(stage);
+    }
+    stage.show(CORNER, { ...EMPTY_RUNTIME, openings: shutHatch });
+    expect(countForgetting(stage)).toBeGreaterThan(3);
+    settleDown(stage);
+
+    expectForgotten(() => stage.refreshModels());
+    expectForgotten(() => (stage as unknown as { showMeadow: (meadow: null) => void }).showMeadow(null));
+    rememberWorld(stage);
+    await stage.prepare(() => true);
+    expect(readMemory(stage)).toEqual(new Set([0]));
+    expectForgotten(() => stage.show({ ...CORNER, nodes: CORNER.nodes.filter(({ id }) => id !== "mill-west") }, EMPTY_RUNTIME));
+    settleDown(stage);
+
+    stage.focus = [-10_200, 0, -4_000];
+    expect(countForgetting(stage)).toBe(0);
+    const { distance } = (stage as unknown as { materials: { shadows: { distance: Material } } }).materials.shadows;
+    const shader = { uniforms: {}, vertexShader: ShaderLib.distance.vertexShader, fragmentShader: ShaderLib.distance.fragmentShader };
+    distance.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
+    expect(shader.vertexShader).toContain("vBeam");
+    expect(shader.vertexShader + shader.fragmentShader).not.toContain("uParts");
+    stage.dispose();
+  }, 120_000);
+
+  it("колесо млина стоїть після шва й щокадру оновлює свої боки, а нерухомий світ лишається запамʼятаним", () => {
+    const stage = openHigh();
+    const wheel = MILL.nodes.find(({ id }) => id === "mill-wheel")!;
+    stage.show({ ...CORNER, nodes: [...CORNER.nodes.filter(({ id }) => id !== wheel.id), wheel] }, EMPTY_RUNTIME);
+    settleDown(stage);
+    const inWorld: Object3D[] = [];
+    stage.world.root.traverse((part) => inWorld.push(part));
+    expect(stage.world.turning.children).toHaveLength(1);
+    const [group] = stage.world.turning.children;
+    const readTurn = () => group.children[0].rotation.x;
+    expect(inWorld).not.toContain(group);
+    const refresh = vi.spyOn(stage.lamps, "refreshTurning");
+    const before = readTurn();
+    expect(countForgetting(stage)).toBe(0);
+    expect(readTurn()).toBeGreaterThan(before);
+    expect(refresh).toHaveBeenCalledTimes(60);
+    expect(refresh.mock.calls[0]).toEqual([group, 2.6]);
+    stage.show({ ...CORNER, nodes: CORNER.nodes.filter(({ id }) => id !== wheel.id) }, EMPTY_RUNTIME);
+    expect(stage.world.turning.children).toEqual([]);
+    stage.dispose();
+  }, 120_000);
+});
+
+describe("світ без запаленої лампи", () => {
+  const DARK: WorldDocument = { ...CORNER, nodes: CORNER.nodes.filter(({ kind }) => kind === "terrain") };
+  const LIT: WorldDocument = { ...DARK, nodes: [...DARK.nodes, { ...LAMP, style: "torch" } as WorldDocument["nodes"][number]] };
+
+  it("відкривається без світел, а запалений смолоскип до готових шейдерів світить запасною плямою", async () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
+    const { post } = stage as unknown as { post: { render: () => void; compile: () => Promise<void> } };
+    vi.spyOn(post, "render").mockImplementation(() => {});
+    vi.spyOn(post, "compile").mockResolvedValue(undefined);
+    vi.spyOn(stage.waters.mirror, "update").mockImplementation(() => {});
+    let target: unknown = null;
+    const seen: boolean[] = [];
+    const compile = vi.fn((_part: Object3D, _camera: unknown, _lights: unknown) => void seen.push(stage.lamps.root.visible));
+    Object.assign(stage.renderer.info, { reset() {} });
+    Object.assign(stage.renderer, { compile, getRenderTarget: () => target, setRenderTarget: (next: unknown) => { target = next; } });
+    const listLooks = () => { const looks: unknown[] = []; stage.scene.traverse((part) => looks.push((part as Mesh).material)); return looks; };
+    let finishPrograms = () => {};
+    awaitPrograms.mockReturnValue(new Promise<void>((resolve) => { finishPrograms = resolve; }));
+
+    stage.show(DARK, EMPTY_RUNTIME);
+    expect(stage.lamps.root.visible).toBe(false);
+    for (let frame = 0; frame < 300; frame += 1) stage.render(0.05);
+    expect(compile).not.toHaveBeenCalled();
+
+    stage.show(LIT, EMPTY_RUNTIME);
+    awaitPrograms.mockClear();
+    const looks = listLooks();
+    for (let frame = 0; frame < 20_000 && !awaitPrograms.mock.calls.length; frame += 1) {
+      const before = compile.mock.calls.length;
+      stage.render(0.001);
+      expect(compile.mock.calls.length - before).toBeLessThan(3);
+    }
+    expect(new Set(seen)).toEqual(new Set([true]));
+    expect(listLooks()).toEqual(looks);
+    expect(target).toBeNull();
+    stage.render(0.5);
+    stage.render(0.5);
+    expect(stage.lamps.root.visible).toBe(false);
+    expect(stage.shared.uSpareCount.value).toBe(1);
+
+    const warmed = compile.mock.calls.length;
+    finishPrograms();
+    await letOthersWork();
+    expect(stage.lamps.root.visible).toBe(true);
+    /// Світла перелічено ще до кадру, і без жодної нової програми.
+    expect(compile).toHaveBeenCalledTimes(warmed + 1);
+    const [part, , lights] = compile.mock.lastCall!;
+    expect(part.children).toEqual([]);
+    expect(lights).toBe(stage.scene);
+    for (let frame = 0; frame < 40; frame += 1) stage.render(0.05);
+    expect(stage.shared.uSpareCount.value).toBe(0);
+    stage.dispose();
+  }, 120_000);
+
+  it("нове в сцені й нову картинку мапи перемикач ламп бачить, а повторний показ тієї самої картинки — ні", async () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
+    const { post, underlay, lampSwitch } = stage as unknown as { post: { compile: () => Promise<void>; compilePart: () => Promise<void> }; underlay: { load: () => Promise<boolean> }; lampSwitch: { refresh: () => void } };
+    vi.spyOn(post, "compile").mockResolvedValue(undefined);
+    vi.spyOn(post, "compilePart").mockResolvedValue(undefined);
+    const load = vi.spyOn(underlay, "load").mockResolvedValue(false);
+    const refresh = vi.spyOn(lampSwitch, "refresh");
+    await stage.settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await stage.settlePart([]);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    await stage.showUnderlay();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    load.mockResolvedValue(true);
+    await stage.showUnderlay("map.webp");
+    expect(refresh).toHaveBeenCalledTimes(3);
+    stage.dispose();
+  }, 120_000);
 });

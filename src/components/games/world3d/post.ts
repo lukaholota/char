@@ -1,5 +1,7 @@
-import { ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, UnsignedIntType, Vector2, WebGLRenderTarget, type PerspectiveCamera, type RenderTargetOptions, type Texture, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DepthTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, RGFormat, Scene, ShaderMaterial, UnsignedInt101111Type, UnsignedIntType, Vector2, WebGLRenderTarget, type Object3D, type PerspectiveCamera, type RenderTargetOptions, type Texture, type WebGLRenderer } from "three";
+import type { Steps } from "@/rules/world3d/movement/steps";
 import type { Grade } from "./exposure";
+import { awaitPrograms, ShadowLooks, uploadTextures, type Look } from "./warm-programs";
 
 const LEVELS = 5;
 const VERTEX = "varying vec2 vAt; void main(){ vAt=uv; gl_Position=vec4(position.xy,0.,1.); }";
@@ -36,13 +38,14 @@ type Pass = ShaderMaterial;
 const createPass = (fragmentShader: string, uniforms: Record<string, unknown>): Pass =>
   new ShaderMaterial({ vertexShader: VERTEX, fragmentShader, blending: NoBlending, depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }])) });
 
-/// Тіньовий матеріал рендерер бере сам, коли малює тінь; щоб зібрати його наперед, меші мають ненадовго його вдягти.
-function wearShadowLook(scene: Scene, look: "customDepthMaterial" | "customDistanceMaterial") {
+/// Матеріали тіні й глибини рендерер бере сам посеред кадру; щоб зібрати їх наперед, меші мають ненадовго їх вдягти.
+function wearLook(scene: Object3D, findLook: Look) {
   const worn: { mesh: Mesh; material: Mesh["material"] }[] = [];
   scene.traverse((object) => {
-    if (!(object instanceof Mesh) || !object.castShadow || !object[look]) return;
+    const look = object instanceof Mesh && findLook(object);
+    if (!look) return;
     worn.push({ mesh: object, material: object.material });
-    object.material = object[look];
+    object.material = look;
   });
   return () => worn.forEach(({ mesh, material }) => { mesh.material = material; });
 }
@@ -68,6 +71,7 @@ export class PostPipeline {
     shade: createPass(SHADE, { uDepth: null, uTexel: new Vector2(), uLens: [0.1, 100, 1, 1] }), blur: createPass(BLUR, { uFrom: null, uTexel: new Vector2() }),
     final: createPass(FINAL, { uFrom: null, uBloom: null, uShade: null, uExposure: 1, uTime: 0, uShadeShare: 0, uBloomShare: 0.17, uGrade: [0, 1.09, 1, 1.09], uTexel: new Vector2() }),
   };
+  private readonly shadowLooks = new ShadowLooks();
   exposure = 1;
   grade: Grade = [0, 1.09, 1, 1.09];
   /// Сила тіні в кутках; на нулі прохід не малюється зовсім.
@@ -97,23 +101,52 @@ export class PostPipeline {
   }
 
   /// Програма залежить від того, куди малюють, тож збираємо кожну для її справжньої цілі. Готові програми вдруге не збираються.
-  async compile(scene: Scene, camera: PerspectiveCamera) {
+  async compile(scene: Scene, camera: PerspectiveCamera, looks: Look[] = []) {
     const { renderer, passes } = this;
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(this.frame);
-    const waits: Promise<unknown>[] = [renderer.compileAsync(scene, camera)];
-    for (const look of ["customDepthMaterial", "customDistanceMaterial"] as const) {
-      const takeOff = wearShadowLook(scene, look);
-      waits.push(renderer.compileAsync(scene, camera));
+    renderer.compile(scene, camera);
+    for (const look of [...this.shadowLooks.list(scene), ...looks]) {
+      const takeOff = wearLook(scene, look);
+      renderer.compile(scene, camera);
       takeOff();
     }
     for (const pass of Object.values(passes)) {
       this.quad.material = pass;
       renderer.setRenderTarget(pass === passes.final ? null : this.bloom[0]);
-      waits.push(renderer.compileAsync(this.scene, this.lens));
+      renderer.compile(this.scene, this.lens);
     }
     renderer.setRenderTarget(previous);
-    await Promise.all(waits);
+    await awaitPrograms(renderer);
+    await uploadTextures(renderer, scene);
+  }
+
+  /// Те саме порціями й без власних проходів: світ уже на екрані й довгої паузи не пробачить.
+  *compileSteps(scene: Scene, camera: PerspectiveCamera, looks: Look[] = []): Steps<void> {
+    const { renderer } = this;
+    const drawn: Object3D[] = [];
+    scene.traverse((object) => void ("material" in object && drawn.push(object)));
+    for (const look of [() => undefined, ...this.shadowLooks.list(scene), ...looks]) for (const object of drawn) {
+      const previous = renderer.getRenderTarget();
+      const takeOff = wearLook(object, look);
+      renderer.setRenderTarget(this.frame);
+      renderer.compile(object, camera, scene);
+      renderer.setRenderTarget(previous);
+      takeOff();
+      yield;
+    }
+  }
+
+  /// Додане до світу, що вже на екрані. Повний обхід чекав би на весь світ удруге: секунди замість частки. Порожньої черги відеокарти посеред гри не дочекатися, тож спроба одна. Тіней ці речі не кидають.
+  async compilePart(part: readonly Object3D[], scene: Scene, camera: PerspectiveCamera) {
+    const { renderer } = this;
+    const known = new Set(renderer.info.programs);
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.frame);
+    part.forEach((object) => renderer.compile(object, camera, scene));
+    renderer.setRenderTarget(previous);
+    await awaitPrograms(renderer, known, 1, 1);
+    for (const object of part) await uploadTextures(renderer, object);
   }
 
   render(scene: Scene, camera: PerspectiveCamera, time: number) {
@@ -149,6 +182,7 @@ export class PostPipeline {
     this.frame.depthTexture?.dispose();
     Object.values(this.passes).forEach((pass) => pass.dispose());
     this.quad.geometry.dispose();
+    this.shadowLooks.dispose();
   }
 
   private renderShade(depth: DepthTexture | null, camera: PerspectiveCamera) {

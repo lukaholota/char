@@ -5,6 +5,7 @@ import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { applyEdits, applyStep, buildStep, isSameValue, makeRandomId, sortNodes, type NodeEdits, type WorldStep } from "@/rules/world3d/edit/document";
 import { dropBlockedStep, EMPTY_JOURNAL, recordStep, redoStep, undoStep, type Journal } from "@/rules/world3d/edit/journal";
 import { findBounds } from "@/rules/world3d/edit/node-box";
+import { followLinks } from "@/rules/world3d/edit/follow-links";
 import { followLights } from "@/rules/world3d/edit/lights";
 import { followRoof } from "@/rules/world3d/edit/roofs";
 import { listSnapAnchors, snapPoint, type Snapped } from "@/rules/world3d/edit/snap";
@@ -23,6 +24,9 @@ import { EditorPointer } from "./editor-pointer";
 import { createEditorStore, type EditorState, type EditorStore, type ToolId, type ToolOptions } from "./editor-store";
 import type { EditorTool } from "./editor-tool";
 import { openTool } from "./tools";
+import { LinkTool } from "./tools/link-tool";
+import { SampleTool } from "./tools/sample-tool";
+import { findHookMate } from "./tools/mount";
 
 const LEVEL_MARGIN_MM = 300;
 const FLOOR_REACH_MM = 700;
@@ -48,6 +52,7 @@ export class WorldEditor {
   readonly eye: EditorEye;
   readonly makeId = makeRandomId;
   tool: EditorTool;
+  private waiting: EditorTool | null = null;
   private readonly ink: EditorInk;
   private readonly pointer: EditorPointer;
   private journal: Journal = EMPTY_JOURNAL;
@@ -102,7 +107,8 @@ export class WorldEditor {
 
   /// false — крок не прийнято або він нічого не міняє; тимчасовий вигляд у будь-якому разі прибрано.
   commit(label: string, edits: NodeEdits): boolean {
-    const full = followRoof(this.document.nodes, followLights(this.document.nodes, edits), this.makeId);
+    const { nodes } = this.document;
+    const full = followRoof(nodes, followLinks(nodes, followLights(nodes, edits)), this.makeId);
     const step = this.state.isRehearsing || typeof full === "string" ? null : buildStep(this.document, label, full);
     const trouble = typeof full === "string" ? full : step && this.findTrouble(step);
     if (!step || trouble) {
@@ -119,7 +125,8 @@ export class WorldEditor {
   }
 
   selectPlaced() {
-    const nodes = this.findNodes(this.state.placed);
+    /// Ліхтар із гаком — одна річ: вибираємо світло, бо яскравість і назва в нього.
+    const nodes = this.findNodes(this.state.placed).filter((node, _, { length }) => length !== 2 || node.kind !== "prop" || !findHookMate(this, node));
     const [first] = nodes;
     this.chooseTool("select");
     this.select(nodes.map(({ id }) => id), (nodes.length === 1 && first.kind === "wall" && first.openings.at(-1)?.id) || null);
@@ -153,6 +160,7 @@ export class WorldEditor {
   select(ids: readonly string[], openingId: string | null = null) {
     const { selection, openingId: known, panel } = this.state;
     if (known === openingId && isSameValue(selection, ids)) return;
+    if (this.state.isLinking) this.returnTool();
     this.store.setState({ selection: ids, openingId, ...(ids.length && panel && panel !== "tree" && { panel: "tool" }) });
     this.wake();
   }
@@ -164,6 +172,27 @@ export class WorldEditor {
     if (tool !== this.state.tool) this.store.setState({ left: this.state.selection });
     this.store.setState({ tool, panel: this.state.panel && "tool", hint: this.tool.hint, reading: null, canFinish: false, notice: null, ...(tool !== "select" && { selection: [], openingId: null }) });
     this.applyWorkView();
+  }
+
+  startSampling = () => this.borrow(new SampleTool(this), { isSampling: true });
+  startLinking = (sourceId: string) => this.borrow(new LinkTool(this, sourceId), { isLinking: true, canFinish: this.findNode(sourceId)?.kind === "prop" });
+
+  /// Піпетка й вказування цілі працюють поверх інструмента в руках: він чекає й повертається.
+  private borrow(tool: EditorTool, mode: Partial<EditorState>) {
+    if (this.waiting) return;
+    this.tool.cancel?.();
+    this.waiting = this.tool;
+    this.tool = tool;
+    this.store.setState({ ...mode, hint: tool.hint });
+    this.wake();
+  }
+
+  returnTool() {
+    if (!this.waiting) return;
+    this.tool = this.waiting;
+    this.waiting = null;
+    this.store.setState({ isSampling: false, isLinking: false, canFinish: false, hint: this.tool.hint });
+    this.wake();
   }
 
   setOptions<Id extends ToolId>(tool: Id, patch: Partial<ToolOptions[Id]>) {
@@ -360,8 +389,7 @@ export class WorldEditor {
   }
 
   private showDocument() {
-    const { document, isRehearsing } = this.state;
-    const nodes = this.shownNodes;
+    const { state: { document, isRehearsing }, shownNodes: nodes } = this;
     const shown = isRehearsing ? projectWorldForPlayer(document, EMPTY_RUNTIME).document : nodes === document.nodes ? document : { ...document, nodes: [...nodes] };
     const zones = shown.nodes.filter((node) => node.kind === "zone" && node.use === "interior");
     const { stage } = this.session;

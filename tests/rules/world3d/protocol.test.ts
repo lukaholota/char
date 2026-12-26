@@ -24,6 +24,12 @@ describe("команди світу", () => {
     expect(parseWorldCommand(null)).toBeNull();
   });
 
+  it("прикликання шле герой, і завжди з названими закляттям та істотою", () => {
+    const summon = { ...base(), kind: "summon", actor: hero, spellEngName: "Find Familiar", creatureKey: "owl", goal: [0, 0, 0] };
+    expect(parseWorldCommand(summon)).toEqual(summon);
+    for (const broken of [{ actor: { kind: "creature", creatureId: 3 } }, { spellEngName: "" }, { creatureKey: "" }, { creatureKey: "o".repeat(81) }, { goal: [0.5, 0, 0] }]) expect(parseWorldCommand({ ...summon, ...broken })).toBeNull();
+  });
+
   it("рух приймає проміжні точки, але не безмежно", () => {
     const move = { ...base(), kind: "move", actor: hero, expect: { actorRev: 1, geometryKey: "abc" }, goal: [1000, 0, 0], mode: "walk" };
     const via = Array.from({ length: WAYPOINTS_LIMIT }, (_, index) => [index, 0, 0]);
@@ -61,7 +67,7 @@ describe("збереження чернетки", () => {
     ["вузол під чужим id", { edits: [{ nodeId: "other", baseRevision: null, doc: zone }] }],
     ["видалення невідомого", { edits: [{ nodeId: "gate", baseRevision: null, doc: null }] }],
     ["двічі той самий вузол", { edits: [{ nodeId: "gate", baseRevision: 1, doc: zone }, { nodeId: "gate", baseRevision: 1, doc: null }] }],
-    ["зламаний вузол", { edits: [{ nodeId: "gate", baseRevision: null, doc: { ...zone, use: "portal" } }] }],
+    ["зламаний вузол", { edits: [{ nodeId: "gate", baseRevision: null, doc: { ...zone, use: "teleport" } }] }],
     ["зламані налаштування", { edits: [], settings: { hour: 99 } }],
     ["не чернетка", "світ"],
   ])("відкидає: %s", (_name, value) => {
@@ -97,4 +103,10 @@ describe("шаблони світу", () => {
   });
 
   it("невідомого шаблону немає", () => expect(isWorldTemplate("castle")).toBe(false));
+});
+
+it("відповідь на пастку: чотири слова, і жодного іншого", () => {
+  const parse = (answer: string) => parseWorldCommand({ ...base(), kind: "trap", zoneId: "gate", answer });
+  for (const answer of ["sprung", "missed", "rearm", "show"]) expect(parse(answer)).toMatchObject({ kind: "trap", answer });
+  expect(parse("armed")).toBeNull();
 });

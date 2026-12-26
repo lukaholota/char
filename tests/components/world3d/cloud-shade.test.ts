@@ -1,10 +1,7 @@
-import { Color, Data3DTexture, DepthTexture, PerspectiveCamera, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { Color, DepthTexture, PerspectiveCamera, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { describe, expect, it } from "vitest";
-import { EffectClouds } from "@/components/games/world3d/effects/effect-clouds";
-import type { EffectClock } from "@/components/games/world3d/effects/effect-clock";
 import { COLOR_PARS, SceneDepth } from "@/components/games/world3d/effects/scene-depth";
 import { PostPipeline, READ_SHADE } from "@/components/games/world3d/post";
-import type { SharedUniforms } from "@/components/games/world3d/world-material";
 
 /// Обидві формули рахує сам JavaScript з рядка шейдера: окремої копії в тесті немає. Беремо один канал.
 const readShade = (open: number, share: number) => {
@@ -17,10 +14,8 @@ const liftShade = (light: number, open: number, share: number) => {
 };
 const paintFrame = (cloud: number, cover: number, wall: number, open: number, share: number) => (wall * (1 - cover) + liftShade(cloud, open, share)) * (share > 0 ? readShade(open, share) : 1);
 
-function openClouds(hasColor: boolean) {
-  const clouds = new EffectClouds({} as SharedUniforms, { now: { value: 0 } } as unknown as EffectClock, new SceneDepth(hasColor), new Data3DTexture(), { isLight: !hasColor, isCalm: false });
-  return clouds.meshes[0].material;
-}
+/// У кадр хмару кладе один прямокутник спільного буфера, і тінь з неї знімає він.
+const openClouds = (hasColor: boolean) => new SceneDepth(hasColor).layer.cover.material;
 
 function openPost(hasShade: boolean) {
   let target: WebGLRenderTarget | null = null;
@@ -47,7 +42,7 @@ describe("тінь кутків і щільний ефект", () => {
     const { passes } = openPost(true).post as unknown as { passes: { final: { fragmentShader: string } } };
     expect(passes.final.fragmentShader).toContain("color*=readShade(uShade,vAt,uShadeShare)");
     const { fragmentShader, defines } = openClouds(true);
-    expect(fragmentShader).toContain("gl_FragColor=vec4(liftShade(color),");
+    expect(fragmentShader).toContain("gl_FragColor=vec4(liftShade(found.rgb),found.a)");
     expect(fragmentShader).toContain(READ_SHADE);
     expect(defines).toHaveProperty("SHOWN");
   });

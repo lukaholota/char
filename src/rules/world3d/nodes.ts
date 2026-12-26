@@ -1,6 +1,8 @@
+import type { RuleConditionKey } from "@/rules/token-conditions";
+import type { AbilityKey, DamageTypeKey } from "@/rules/types";
 import type { Vec3Mm } from "./units";
 
-export const WORLD_LIMITS = { nodes: 4000, openings: 12, holes: 12, reachMm: 512_000, heightMm: 120_000, terrainSide: 65, levels: 20, name: 80, actors: 120 } as const;
+export const WORLD_LIMITS = { nodes: 4000, openings: 12, holes: 12, pulls: 12, reachMm: 512_000, heightMm: 120_000, terrainSide: 65, levels: 20, name: 80, actors: 120, underlay: { sideMm: { min: 1_000, max: 512_000 }, reachMm: 512_000, y: { min: -20_000, max: 60_000 } } } as const;
 
 export const WORLD_MATERIALS = [
   "fieldstone", "ashlar", "cobble", "slate", "brick", "plaster", "timber", "planks", "darkwood", "shingle", "thatch", "iron", "copper",
@@ -29,7 +31,8 @@ export type WaterStyle = (typeof WATER_STYLES)[number];
 
 export type OpeningKind = "door" | "window" | "arch";
 /// Секретні двері гравець бачить суцільною стіною, доки їх не відчинять.
-export type WallOpening = { id: string; kind: OpeningKind; at: number; width: number; height: number; sill: number; isOpen?: true; isBarred?: true; isSecret?: true };
+/// Штора буває лише на вікні: закриває погляд, не прохід. isCurtained — запнута від початку.
+export type WallOpening = { id: string; kind: OpeningKind; at: number; width: number; height: number; sill: number; isOpen?: true; isBarred?: true; isSecret?: true; hasCurtain?: true; isCurtained?: true };
 export type RectHole = { x: number; z: number; w: number; d: number };
 
 /// Низова рослинність по клітинках, у тому самому порядку, що paint: код біому («.» — рослини за покриттям) і густота 0–8, де 4 — природна.
@@ -40,22 +43,31 @@ export type WaterNode = NodeBase & { kind: "water"; size: Vec3Mm; style: WaterSt
 export type SlabNode = NodeBase & { kind: "slab"; size: Vec3Mm; material: WorldMaterial; holes: RectHole[]; isRound?: true };
 /// top "rail" — балюстрада: тіло не пускає, погляд і заклинання пускає. gable — висота фронтону над стіною.
 export type WallNode = NodeBase & { kind: "wall"; size: Vec3Mm; material: WorldMaterial; openings: WallOpening[]; trim?: "timber" | "stone" | "none"; top?: "flat" | "crenels" | "rail" | "broken"; gable?: number };
-export type StairsNode = NodeBase & { kind: "stairs"; size: Vec3Mm; material: WorldMaterial; turn: "none" | "left" | "right"; isSolid?: true; rail?: true };
+export const STAIR_TURNS = ["none", "left", "right", "spiralLeft", "spiralRight"] as const;
+/// У гвинта size[0] = size[2] — діаметр, at — центр унизу, yaw — напрям першої сходинки; оберти рахуються з висоти.
+export type StairsNode = NodeBase & { kind: "stairs"; size: Vec3Mm; material: WorldMaterial; turn: (typeof STAIR_TURNS)[number]; isSolid?: true; rail?: true };
 export type LadderNode = NodeBase & { kind: "ladder"; size: Vec3Mm; material: WorldMaterial };
 export type RoofNode = NodeBase & { kind: "roof"; size: Vec3Mm; material: WorldMaterial; shape: "gable" | "hip" | "shed" | "vault" };
 /// drop — наскільки дальній кінець вищий за ближній.
 export type BridgeNode = NodeBase & { kind: "bridge"; size: Vec3Mm; style: "stone" | "planks" | "rope"; rise: number; drop?: number };
 export type BlockNode = NodeBase & { kind: "block"; size: Vec3Mm; material: WorldMaterial; shape: "box" | "round" | "rock" | "wedge" | "cone" };
 export type HatchNode = NodeBase & { kind: "hatch"; size: Vec3Mm; material: WorldMaterial; isOpen?: true; isBarred?: true };
-export type PropNode = NodeBase & { kind: "prop"; model: string; scale: number; tint?: number };
+/// pulls — важіль: ключі отворів, люків і ламп, які він перемикає разом. Гравцеві доходить порожній перелік.
+export type PropNode = NodeBase & { kind: "prop"; model: string; scale: number; tint?: number; pulls?: string[] };
 export type LightNode = NodeBase & { kind: "light"; style: LightStyle; color: number; power: number; reach: number; isOff?: true };
-export type ZoneNode = NodeBase & { kind: "zone"; size: Vec3Mm; use: ZoneUse };
+export type ZoneNode = NodeBase & { kind: "zone"; size: Vec3Mm; use: ZoneUse; target?: ZoneTarget; trap?: ZoneTrap };
 export type AssetNode = NodeBase & { kind: "asset"; assetId: number; version: number; size: Vec3Mm; scale: number; isPassable?: true };
 
 export const LIGHT_STYLES = ["lantern", "torch", "candle", "hearth", "crystal", "bare"] as const;
 export type LightStyle = (typeof LIGHT_STYLES)[number];
-export const ZONE_USES = ["entrance", "interior", "difficult", "echo", "danger", "note"] as const;
+/// portal веде в обидва боки, descent лише до цілі, exit — прохання перейти в іншу сцену, trap спиняє рух на своїй межі.
+export const ZONE_USES = ["entrance", "interior", "difficult", "echo", "danger", "note", "portal", "descent", "exit", "trap"] as const;
 export type ZoneUse = (typeof ZONE_USES)[number];
+/// Портал і спуск ведуть у зону цього світу, вихід — у сцену кампанії.
+export type ZoneTarget = { zone: string } | { scene: number };
+export const TRAP_DIE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
+/// Числа задає майстер; усе, крім місця, необовʼязкове. Без isHalfOnSave вдалий ряткидок знімає всю шкоду.
+export type ZoneTrap = { save?: AbilityKey; dc?: number; damage?: { count: number; sides: (typeof TRAP_DIE_SIDES)[number]; bonus?: number; type?: DamageTypeKey }; condition?: RuleConditionKey; isHalfOnSave?: true };
 
 export type WorldNode =
   | TerrainNode | CutNode | WaterNode | SlabNode | WallNode | StairsNode | LadderNode | RoofNode | BridgeNode | BlockNode | HatchNode | PropNode | LightNode | ZoneNode | AssetNode;
@@ -66,15 +78,27 @@ export const WEATHERS = ["clear", "rain", "snow", "fog", "ash"] as const;
 export type WorldWeather = (typeof WEATHERS)[number];
 export const WORLD_SIGHTS = ["open", "heroes"] as const;
 export type WorldSight = (typeof WORLD_SIGHTS)[number];
+/// Кому видно картинку мапи на землі: на ній бувають потаємні кімнати.
+export const UNDERLAY_AUDIENCES = ["all", "gm", "none"] as const;
+export type UnderlayAudience = (typeof UNDERLAY_AUDIENCES)[number];
+/// Картинка сцени лежить на землі без повороту: верх — менша z. size — ширина й глибина, center — x і z середини, усе цілі мм.
+export type WorldUnderlay = { size: [number, number]; center: [number, number]; y: number; shownTo: UnderlayAudience };
 /// hour — година доби 0–24: від неї рахуються сонце, небо й тон світла.
 /// sight "heroes" — гравець бачить лише те, що видно його героям; без поля світ відкритий усім.
-export type WorldSettings = { hour: number; weather: WorldWeather; windPercent: number; isUnderground: boolean; levels: WorldLevel[]; ground: TerrainPaint; sight?: WorldSight };
+export type WorldSettings = { hour: number; weather: WorldWeather; windPercent: number; isUnderground: boolean; levels: WorldLevel[]; ground: TerrainPaint; sight?: WorldSight; underlay?: WorldUnderlay };
 export const DEFAULT_WORLD_SETTINGS: WorldSettings = { hour: 18.2, weather: "clear", windPercent: 30, isUnderground: false, levels: [], ground: "grass" };
 
 export type WorldDocument = { settings: WorldSettings; nodes: WorldNode[] };
 
 /// Стан партії окремо від будівлі: ключ — `${nodeId}` люка чи `${nodeId}:${openingId}` дверей.
-export type WorldRuntime = { openings: Record<string, "open" | "closed" | "barred">; lights: Record<string, "on" | "off">; revealed: string[] };
+/// Пастка без запису заряджена. waiting — хтось у неї ступив і майстер вирішує; sprung видно гравцям; missed — не спрацювала, лишилась таємною.
+/// actors — усі, хто в неї ступив, доки майстер вирішує; callId — ключ кидків цієї картки: повтор другої шкоди не дає.
+export type TrapState = { state: "waiting" | "sprung" | "missed"; actors?: string[]; callId?: string };
+/// requests — прохання про перехід: ключ учасника → зона виходу. barred — засуви, які відсунув важіль: зачиняючи, він їх повертає.
+export type WorldRuntime = {
+  openings: Record<string, "open" | "closed" | "barred">; lights: Record<string, "on" | "off">; revealed: string[];
+  curtains?: Record<string, "open" | "drawn">; traps?: Record<string, TrapState>; requests?: Record<string, string>; barred?: string[];
+};
 export const EMPTY_RUNTIME: WorldRuntime = { openings: {}, lights: {}, revealed: [] };
 
 export const buildOpeningKey = (nodeId: string, openingId: string) => `${nodeId}:${openingId}`;
@@ -83,6 +107,12 @@ export function isOpeningPassable(node: { id: string }, opening: WallOpening, ru
   if (opening.kind === "arch") return true;
   const state = runtime.openings[buildOpeningKey(node.id, opening.id)];
   return state ? state === "open" : opening.isOpen === true;
+}
+
+export function isCurtainDrawn(node: { id: string }, opening: WallOpening, runtime: WorldRuntime): boolean {
+  if (opening.kind !== "window" || !opening.hasCurtain) return false;
+  const state = runtime.curtains?.[buildOpeningKey(node.id, opening.id)];
+  return state ? state === "drawn" : opening.isCurtained === true;
 }
 
 export const isHatchOpen = (node: HatchNode, runtime: WorldRuntime) => (runtime.openings[node.id] ? runtime.openings[node.id] === "open" : node.isOpen === true);

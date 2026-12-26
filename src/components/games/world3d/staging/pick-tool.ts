@@ -48,10 +48,14 @@ export abstract class PickTool<Card> implements PointerTool {
     const order = this.buildOrder();
     if (!order || hud.getState().isBusy) return;
     hud.setState({ isBusy: true, problem: null });
-    const reply = await sync.order(order);
+    const reply = await this.send(order);
     hud.setState({ isBusy: false, problem: sync.isTableBusy ? TABLE_BUSY : reply && !reply.ok ? reply.message : null, retry: () => void this.confirm() });
     void sync.refresh();
     if (reply?.ok) this.kit.onDone(reply);
+  }
+
+  protected send(order: WorldOrder) {
+    return this.kit.context.sync.order(order);
   }
 
   dispose() {
@@ -69,7 +73,7 @@ export abstract class PickTool<Card> implements PointerTool {
   }
 
   protected showGhost(actor: CrewActor, body: Body, at: CrewActor["view"]["at"] | null) {
-    this.ghosts.show([{ at: actor.view.at, body }], at ? [{ at, body }] : []);
+    this.ghosts.show([{ at: actor.view.at, body: findActorBody(actor.view.size) }], at ? [{ at, body }] : []);
     this.kit.context.wake();
   }
 }

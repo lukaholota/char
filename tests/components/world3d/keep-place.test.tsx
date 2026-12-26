@@ -54,6 +54,23 @@ it("«Слідувати» їде за тим самим героєм, а не �
   expect(next.stage.rig.want.target.x).toBe(6);
 });
 
+it.each([
+  ["нікого не ведемо: розріз лишається там, куди дивиться людина", null, [9000, 100, -2000]],
+  ["ведемо дальшого героя: розріз не перескакує на ближчого", FRIEND.key, [20000, 0, 9000]],
+])("%s", (_, followedKey, focus) => {
+  const hud = createWorldHudStore();
+  const before = openSession(hud);
+  before.navigator.lookAt([9000, 0, -2000], { distance: 34, isInstant: true });
+  before.navigator.setMode("free", followedKey);
+  const next = openSession(createWorldHudStore());
+  restorePlace(rememberPlace(before, hud), next);
+  for (const { stage, navigator } of [before, next]) {
+    Object.assign(stage, { space: { zones: [], findRayHit: () => null } });
+    navigator.update(0.016, { turn: 0, right: 0, back: 0 });
+    expect(stage.focus).toEqual(focus);
+  }
+});
+
 it("героя тим часом зняли: вибір порожній, камера вільна, місце те саме", () => {
   const { next, hud } = rebuild("follow", [FRIEND]);
   expect(hud).toMatchObject({ cameraMode: "free", selectedKey: null });

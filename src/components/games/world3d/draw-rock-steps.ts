@@ -8,6 +8,10 @@ const [SAG, RAGGED, CHIP, BLUNT] = [0.035, 0.04, 0.07, 0.03];
 /// Бруд лежить у кутах, а ребро, по якому ходять, світле.
 const TONES = [0.5, 0.86, 1.16, 1.02, 0.55] as const;
 
+const findSag = (across: number) => SAG * Math.max(0, 1 - (across * 2 - 1) ** 2);
+/// Наскільки сходинку стерто: across — упоперек маршу, depth — від ребра вглиб, обидва від 0 до 1.
+export const findStepWear = (across: number, depth: number) => findSag(across) * (depth < 0.5 ? 1 - depth * 0.4 : 1.4 - depth * 1.2);
+
 type Step = { width: number; base: number; below: number; top: number; front: number; back: number; isLast: boolean };
 
 /// Сходинка, витесана в породі: посередині стерта, ребро вищерблене, боки не під лінійку.
@@ -18,7 +22,7 @@ export function drawWornStep(writer: MeshWriter, { width, base, below, top, fron
   const grid = Array.from({ length: columns + 1 }, (_, column) => {
     const across = column / columns;
     const x = -width / 2 + left + across * (width - left - right);
-    const sag = SAG * (1 - (across * 2 - 1) ** 2);
+    const sag = findSag(across);
     const bitten = Math.max(0, findNoise(x * 1000 + seed, 0, 420)) * RAGGED + (dice.roll() < 0.16 ? dice.between(0.4, 1) * CHIP : 0);
     const uneven = findNoise(x * 1000, seed, 600) * 0.012;
     const edge = front + bitten;

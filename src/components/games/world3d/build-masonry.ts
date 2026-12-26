@@ -69,7 +69,7 @@ function layStone(mason: Mason, { name, x, y, z = 0, scale, yaw = 0, isProud = f
 
 /// Камінь обрамлення має фаски: ріг поля під ним відступає, щоб бут не визирав у шов.
 export const clearFrames = (node: WallNode): WallNode =>
-  node.trim === "timber" || isLogWall(node) ? node : { ...node, openings: node.openings.map((opening) => (opening.isSecret ? opening : { ...opening, width: opening.width + 80 })) };
+  node.trim === "timber" || isLogWall(node) ? node : { ...node, openings: node.openings.map((opening) => ({ ...opening, width: opening.width + 80 })) };
 
 export const pickHewn = (writer: MeshWriter, { material }: WallNode, y: number, shade = 1) =>
   writer.use({ layer: "hewn", tint: mixTint(findStoneTone(material), findWear(y + 0.15)[0] * shade) });

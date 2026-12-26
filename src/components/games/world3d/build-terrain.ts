@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
-import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type TerrainNode, type TerrainPaint, type WorldNode } from "@/rules/world3d/nodes";
+import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findTerrainHeight } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -9,7 +9,7 @@ import { listYards, type Edge, type Yard } from "./yards";
 
 export type Growth = { biome: Biome | null; share: number; seed: number };
 const WILD: Growth = { biome: null, share: 1, seed: 0 };
-export type Ground = { map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; bridges: BridgeNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
+export type Ground = { map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; bridges: BridgeNode[]; waters: WaterNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
 
 export function readGround(nodes: readonly WorldNode[]): Ground {
   const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
@@ -22,7 +22,7 @@ export function readGround(nodes: readonly WorldNode[]): Ground {
     maxX: Math.max(...terrains.map((node) => node.at[0] + node.columns * node.cell)) / 1000, maxZ: Math.max(...terrains.map((node) => node.at[2] + node.rows * node.cell)) / 1000,
   } : null;
   return {
-    map: null, terrains, cuts, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
+    map: null, terrains, cuts, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), waters: nodes.filter((node): node is WaterNode => node.kind === "water"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
     wheels: nodes.filter((node): node is PropNode => node.kind === "prop" && node.model === "millWheel"), edge, yards: edge ? listYards(nodes, edge) : [],
     findHeight: (x, z) => {
       const node = findAt(x * 1000, z * 1000);

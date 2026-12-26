@@ -21,6 +21,7 @@ import { parseUvttScene, UVTT_FILE_EXTENSIONS, UVTT_FILE_PATTERN, type SceneLayo
 import { WORLD_TEMPLATES, WORLD_TEMPLATE_NAMES, type WorldTemplate } from "@/rules/world3d/template-names";
 import { BLANK_MAP_CELLS, buildBlankMapLayout, drawBlankMap, INITIAL_BLANK_MAP, parseBlankMapSize, type BlankMapDraft } from "./blank-map";
 import { CampaignScenePicker } from "./CampaignScenePicker";
+import { FlatSceneToWorld } from "./FlatSceneToWorld";
 import { MapLibraryPicker, MapQuickPicks, useMapLibrary, type LibraryState } from "./MapLibraryPicker";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
@@ -43,19 +44,20 @@ type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null
 
 export function SceneFormDialog({ sessionId, scene, folders, canBuildWorlds, open, onOpenChange }: SceneFormDialogProps) {
   const library = useMapLibrary(open);
+  const isCreatingRef = useRef(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next || !isCreatingRef.current) && onOpenChange(next)}>
       <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
         <DialogTitle className="pr-10 normal-case leading-10 tracking-normal">{scene ? "Сцена" : "Нова сцена"}</DialogTitle>
-        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} library={library} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} library={library} onCreatingChange={(isCreating) => { isCreatingRef.current = isCreating; }} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; library: LibraryState; onDone: () => void };
+type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; library: LibraryState; onCreatingChange: (isCreating: boolean) => void; onDone: () => void };
 
-function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onDone }: SceneFormProps) {
+function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreatingChange, onDone }: SceneFormProps) {
   const router = useModeRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -67,6 +69,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onDone 
   useRevokedPreview(choice);
   const [isPickingFromLibrary, setIsPickingFromLibrary] = useState(false);
   const [isPickingFromCampaign, setIsPickingFromCampaign] = useState(false);
+  const [isBuildingWorld, setIsBuildingWorld] = useState(false);
   const { isBusy, run } = useBusyAction(() => {
     router.refresh();
     onDone();
@@ -159,6 +162,9 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onDone 
   if (isPickingFromCampaign) {
     return <CampaignScenePicker sessionId={sessionId} isBusy={isBusy} onBack={() => setIsPickingFromCampaign(false)} onPick={(sceneId) => void copyFromCampaign(sceneId)} />;
   }
+  if (scene && isBuildingWorld) {
+    return <FlatSceneToWorld sessionId={sessionId} sceneId={scene.id} onBack={() => setIsBuildingWorld(false)} onDone={onDone} onCreatingChange={onCreatingChange} />;
+  }
   return (
     <form onSubmit={(event) => { event.preventDefault(); save(); }} className="space-y-4">
       <div className="space-y-2">
@@ -217,6 +223,12 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onDone 
           {scene?.hasMap && choice ? <p className="text-sm text-amber-200">Істоти й герої цієї сцени зійдуть з мапи в ряд під нею.</p> : null}
         </div>
       )}
+      {scene?.hasMap && canBuildWorlds ? (
+        <Button type="button" variant="outline" onClick={() => setIsBuildingWorld(true)} disabled={isBusy || isShrinking} className="h-12 w-full gap-2 text-base">
+          <Box className="h-4 w-4" aria-hidden />
+          Створити 3D із цієї сцени
+        </Button>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button type="submit" disabled={isBusy || isShrinking || isBlankSizeWrong} className="h-12 text-base">{isBusy ? "Зберігаємо…" : isShrinking ? "Стискаю мапу…" : scene ? "Зберегти" : "Створити"}</Button>
         {scene?.isActive ? <p className="self-center text-sm text-slate-300">Гравці бачать цю сцену — щоб видалити, спершу покажіть їм іншу.</p> : null}

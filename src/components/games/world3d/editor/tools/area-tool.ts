@@ -1,18 +1,18 @@
-import type { SlabNode, TerrainNode, WaterNode, WorldNode } from "@/rules/world3d/nodes";
+import type { SlabNode, TerrainNode, WaterNode, WorldNode, ZoneNode } from "@/rules/world3d/nodes";
 import { buildRoom } from "@/rules/world3d/edit/building";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { planFall } from "@/rules/world3d/edit/fall-course";
 import { findNodeBox, isPointInBox, type NodeBox } from "@/rules/world3d/edit/node-box";
 import { cutSlab } from "@/rules/world3d/edit/openings";
 import { toFlat, type FlatPoint } from "@/rules/world3d/edit/outline";
-import { digPond, findShoreLevel, measureDeepest, type PondPlan } from "@/rules/world3d/edit/pond";
+import { digPond, findShoreLevel, listCoveredPonds, measureDeepest, type PondPlan } from "@/rules/world3d/edit/pond";
 import { digCourse, planRiver, type RiverCourse } from "@/rules/world3d/edit/river-course";
 import { levelTerrain } from "@/rules/world3d/edit/terrain-brush";
 import { trimBuilding } from "@/rules/world3d/edit/trim";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { nameFreeGroup } from "../editor-actions";
-import { formatExactFeet, KIND_NAMES } from "../editor-names";
+import { formatExactFeet, KIND_NAMES, ZONE_NAMES } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
@@ -38,6 +38,8 @@ export class AreaTool implements EditorTool {
   private readonly path: PathDraft;
   private corner: Vec3Mm | null = null;
   private warning: string | null = null;
+  /// Звідки веде портал чи спуск: чекає, поки обведуть, куди.
+  private first: ZoneNode | null = null;
 
   constructor(private readonly editor: WorldEditor, private readonly id: AreaToolId) {
     this.path = new PathDraft(editor);
@@ -46,7 +48,8 @@ export class AreaTool implements EditorTool {
   get hint() {
     if (this.isFree) return "Натискайте кути кімнати; натисніть перший кут або «Готово», щоб замкнути стіни.";
     if (this.isHole) return `${RECT_HINT} Проріз зʼявиться в перекритті під курсором.`;
-    return RECT_HINT;
+    if (this.first) return "Тепер обведіть, куди веде: протягніть або натисніть два кути. Escape — почати спочатку.";
+    return this.isPair ? `${RECT_HINT} Спершу обведіть, звідки, потім — куди.` : RECT_HINT;
   }
 
   hover = (spot: ScreenSpot | null, grip: Grip) => {
@@ -106,18 +109,27 @@ export class AreaTool implements EditorTool {
   };
 
   cancel = () => {
-    const had = this.corner !== null;
-    this.corner = null;
-    this.path.aim = null;
-    this.editor.showGesture(null);
-    return this.path.clear() || had;
+    const had = this.corner ?? this.first;
+    if (!this.corner) this.first = null;
+    this.dropCorner();
+    return this.path.clear() || had !== null;
   };
 
-  refresh = () => (this.isFree ? this.editor.showGesture(null) : this.show());
+  refresh = () => {
+    if (this.first?.use !== this.editor.state.options.zone.use) this.first = null;
+    if (this.isFree) this.editor.showGesture(null);
+    else this.show();
+  };
 
   draw = (ink: EditorInk) => {
     if (this.isFree) return this.path.draw(ink, true);
-    const { corner, path: { aim } } = this;
+    const { corner, first, path: { aim } } = this;
+    if (first) {
+      const box = findNodeBox(first);
+      ink.box(box);
+      ink.label(box.center, "Звідки");
+      if (aim) ink.line([box.center, aim.point], { color: INK.good, dash: [8, 6] });
+    }
     if (aim) drawAim(ink, this.editor, aim);
     if (!corner || !aim) return;
     const corners = listCorners(corner, aim.point).map(([x, z]): Vec3Mm => [x, corner[1], z]);
@@ -128,6 +140,7 @@ export class AreaTool implements EditorTool {
 
   private get isFree() { return this.id === "room" && this.editor.state.options.room.shape === "free"; }
   private get isHole() { return this.id === "slab" && this.editor.state.options.slab.mode === "hole"; }
+  private get isPair() { return this.id === "zone" && ["portal", "descent"].includes(this.editor.state.options.zone.use); }
   private isTooSmall = (from: Vec3Mm, to: Vec3Mm) => Math.min(Math.abs(to[0] - from[0]), Math.abs(to[2] - from[2])) < LEAST_SIDE[this.id];
 
   private start(point: Vec3Mm) {
@@ -135,9 +148,16 @@ export class AreaTool implements EditorTool {
     this.editor.wake();
   }
 
+  private dropCorner() {
+    this.corner = null;
+    this.path.aim = null;
+    this.editor.showGesture(this.first && { put: [this.first] });
+    this.editor.store.setState({ hint: this.hint });
+  }
+
   private show() {
     const { corner, path: { aim } } = this;
-    this.editor.showGesture(corner && aim && !this.isTooSmall(corner, aim.point) ? this.build(corner, aim.point, false) : null);
+    this.editor.showGesture(corner && aim && !this.isTooSmall(corner, aim.point) ? this.build(corner, aim.point, false) : this.first && { put: [this.first] });
   }
 
   private place(from: Vec3Mm, to: Vec3Mm) {
@@ -145,14 +165,17 @@ export class AreaTool implements EditorTool {
     if (this.isTooSmall(from, to)) return editor.notify(`Замало місця: кожен бік має бути не менший за ${formatExactFeet(LEAST_SIDE[this.id])}.`, true);
     this.warning = null;
     const edits = this.build(from, to, true);
-    this.cancel();
+    const start = this.isPair && !this.first ? edits?.put?.find((node) => node.kind === "zone") : null;
+    const label = this.isHole ? "Проріз" : this.first ? ZONE_NAMES[this.first.use] : LABELS[this.id];
+    this.first = start ?? null;
+    this.dropCorner();
+    if (start) return;
     if (!edits) return editor.notify("Тут немає перекриття, у якому можна зробити проріз, або прорізи перетинаються.", true);
-    this.commit(edits);
+    this.commit(edits, label);
   }
 
-  private commit(edits: NodeEdits) {
+  private commit(edits: NodeEdits, label = LABELS[this.id]) {
     const { editor } = this;
-    const label = this.isHole ? "Проріз" : LABELS[this.id];
     if (!editor.commit(label, edits)) return;
     if (this.warning) editor.notify(this.warning);
     const group = this.id === "room" ? edits.put?.find((node) => node.kind === "zone")?.group : null;
@@ -165,7 +188,7 @@ export class AreaTool implements EditorTool {
     const [width, depth] = [Math.abs(to[0] - from[0]), Math.abs(to[2] - from[2])];
     const center: Vec3Mm = [Math.round((from[0] + to[0]) / 2), from[1], Math.round((from[2] + to[2]) / 2)];
     if (this.isHole) return this.buildHole(center, width, depth);
-    const { isDug, style } = this.editor.state.options.water;
+    const { isDug, style, bank: above } = this.editor.state.options.water;
     if (this.id === "water" && style === "river") return this.buildRiver(from, to, isFinal);
     if (this.id === "water" && style === "fall" && isDug) {
       const fall = this.buildFall(toFlat(center), [width, depth], isFinal);
@@ -174,9 +197,12 @@ export class AreaTool implements EditorTool {
     }
     const isPit = this.id === "water" && isDug;
     const isShoreFound = isPit && style !== "fall" && this.editor.state.workLevel === "auto";
-    const level = isShoreFound ? findShoreLevel(this.listTiles(), { center: toFlat(center), size: [width, depth], y: from[1] }) : from[1];
+    const area = { center: toFlat(center), size: [width, depth] as FlatPoint };
+    const waters = isPit && style !== "fall" ? this.listWaters() : [];
+    const level = isShoreFound ? findShoreLevel(this.listTiles(), waters, { ...area, y: from[1], above }) : from[1];
     const node = this.buildNode([center[0], level, center[2]], width, depth);
-    return { put: [node, ...(isPit && isFinal ? this.digPit(outline, level, width, depth) : [])] };
+    if (this.first && node.kind === "zone") return { put: joinZones(this.first, node) };
+    return { put: [node, ...(isPit && isFinal ? this.digPit(outline, level, width, depth) : [])], ...(isShoreFound && { remove: listCoveredPonds(waters, area) }) };
   }
 
   private buildNode([x, y, z]: Vec3Mm, width: number, depth: number): WorldNode {
@@ -195,8 +221,8 @@ export class AreaTool implements EditorTool {
       case "cut": return { ...base, kind: "cut", at: [x, y - options.cut.depth, z], size: [width, options.cut.depth + ZONE_BELOW_MM, depth], name: KIND_NAMES.cut };
       case "block": return { ...base, kind: "block", at: [x, y, z], size: [width, options.block.height, depth], material: options.block.material, shape: options.block.shape };
       default: {
-        const { use, height, name } = options.zone;
-        return { ...base, kind: "zone", at: [x, y - ZONE_BELOW_MM, z], size: [width, height + ZONE_BELOW_MM, depth], use, ...(name.trim() && { name: name.trim().slice(0, 80) }) };
+        const { use, height, name, scene } = options.zone;
+        return { ...base, kind: "zone", at: [x, y - ZONE_BELOW_MM, z], size: [width, height + ZONE_BELOW_MM, depth], use, ...(name.trim() && { name: name.trim().slice(0, 80) }), ...(use === "exit" && scene !== null && { target: { scene } }) };
       }
     }
   }
@@ -267,6 +293,13 @@ export class AreaTool implements EditorTool {
 
   private listTiles = () => this.editor.document.nodes.filter(isTerrain);
   private listWaters = () => this.editor.document.nodes.filter((node): node is WaterNode => node.kind === "water" && node.style !== "fall");
+}
+
+/// Портал працює в обидва боки, тож його другий бік — теж портал. Зі спуску не повертаються: там лише місце прибуття.
+function joinZones(first: ZoneNode, { name: _, ...second }: ZoneNode): ZoneNode[] {
+  const title = (first.name ?? ZONE_NAMES[first.use]).slice(0, 60);
+  const end: ZoneNode = first.use === "portal" ? { ...second, name: `${title}: другий бік` } : { ...second, use: "note", name: `${title}: місце прибуття` };
+  return [{ ...first, target: { zone: end.id } }, end];
 }
 
 const listCorners = ([ax, , az]: Vec3Mm, [bx, , bz]: Vec3Mm): FlatPoint[] => {

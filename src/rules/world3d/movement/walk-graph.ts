@@ -111,11 +111,10 @@ type Cell = Place[] | { places: Place[]; steep: Surface[]; all: Place[] | null }
 /// Сітка влучає у вузький отвір лише випадково, тож на осі кожного є свої місця. Живуть вони в тих самих клітинках: сусіди, області й мета знаходять їх, як решту.
 function groupAxisPoints(space: WorldSpace, body: Body): Map<number, Vec3Mm[]> {
   const byCell = new Map<number, Vec3Mm[]>();
-  for (const passage of space.passages)
-    for (const point of listAxisPoints(passage, body.radius, GRID_MM)) {
-      const key = toCellKey(toCell(point[0]), toCell(point[2]));
-      byCell.set(key, [...(byCell.get(key) ?? []), point]);
-    }
+  for (const point of [...space.passages.flatMap((passage) => listAxisPoints(passage, body.radius, GRID_MM)), ...space.lanes]) {
+    const key = toCellKey(toCell(point[0]), toCell(point[2]));
+    byCell.set(key, [...(byCell.get(key) ?? []), point]);
+  }
   return byCell;
 }
 

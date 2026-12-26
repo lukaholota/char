@@ -9,9 +9,12 @@ vi.mock("@/server/media/media-store", () => ({ isMediaStoreConfigured: () => tru
 /// Гонки тут — як між двома процесами сервера: черга лише в памʼяті одного, тож захищати мусить база.
 vi.mock("@/server/db/game-world-queue", () => ({ createQueue: () => (_sceneId: number, run: () => unknown) => run() }));
 
+import { buildStairs } from "@/rules/world3d/edit/stairs";
 import type { WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
 import type { WorldActorRef, WorldCommand, WorldReply } from "@/rules/world3d/protocol";
-import { findDistanceMm, toFeet, type Vec3Mm } from "@/rules/world3d/units";
+import { buildSpiral } from "@/rules/world3d/spiral";
+import { findDragMm, findMoveDurationMs } from "@/rules/world3d/turn";
+import { findDistanceMm, placeLocal, toFeet, type Vec3Mm } from "@/rules/world3d/units";
 import { startCombat } from "@/server/db/game-combat";
 import { publishWorldDraft, saveWorldDraft } from "@/server/db/game-world-draft";
 import { addGoblin, buildMove, createMill, edit, hearRoom, look, planOnClient, resetWorlds, send, type Draftless, type Mill } from "./game-world-setup";
@@ -153,6 +156,22 @@ describe("прихована річ для гравця не існує", () => 
     expect(repeated).toEqual(reply);
     const receipts = await prisma.gameWorldReceipt.findMany({ where: { commandId } });
     for (const seen of [reply, repeated, receipts, await look(mill, mill.player.id)]) expect(JSON.stringify(seen)).not.toContain(SLAB);
+  });
+
+  it("таємний гвинт не видає себе часом ходи: гравець іде крізь нього, як рівним", async () => {
+    const mill = await openMill();
+    const { at } = await findHero(mill);
+    const stairs = buildStairs({ at: [0, 0, 0], yaw: 0, width: 1200, rise: 3000, turn: "spiralLeft", material: "timber", hasRail: false }, "secret-spiral");
+    const { steps, lane } = buildSpiral(stairs);
+    const [dx, , dz] = placeLocal([0, 0, 0], steps[0].yaw, [0, 0, lane]);
+    const goal: Vec3Mm = [at[0] + 3000, at[1], at[2]];
+    const { path: { points: [from, to] }, mode } = await planOnClient(mill, mill.player.id, goal);
+    stairs.at = [Math.round((from[0] + to[0]) / 2 - dx), at[1], Math.round((from[2] + to[2]) / 2 - dz)];
+    await publish(mill, [{ ...stairs, isSecret: true }]);
+    const { points, durationMs } = expectMoved(await walk(mill, goal));
+    expect(findDragMm({ points, mode }, [stairs])).toBeGreaterThan(0);
+    expect(durationMs).toBe(findMoveDurationMs(measure(points), mode));
+    expect((await findHero(mill)).move).toMatchObject({ durationMs });
   });
 
   it("світло й двері від гравця не стирають прихованого стану майстра", async () => {

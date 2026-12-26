@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MoveRight, RotateCcw, RotateCw, Sparkles } from "lucide-react";
+import { ArrowLeft, MoveRight, RotateCcw, RotateCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { cancelLeapCast, keepLeapCast, setLeapPicking, useLeapCastStore, type LeapCast } from "@/lib/components/game/leap-cast";
 import { openRollOrRollQuietly } from "@/lib/components/game/quiet-attack-roll";
+import { cancelSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
+import { buildSpellSlug } from "@/lib/spell-link";
 import type { WorldReply } from "@/rules/world3d/protocol";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { formatFeet } from "@/rules/world3d/units";
+import type { SummonCreatureOption } from "@/server/game-sessions/summon-spells";
 import { Stepper, ToolPanel } from "../MapToolbar";
+import { SummonPanel } from "../SummonPanel";
 import type { WorldPerson } from "./actors/people";
 import type { WorldHudStore } from "./session/world-hud-store";
 import type { WorldSession } from "./session/world-session";
-import { LeapPick, type LeapCard } from "./staging/leap-pick";
+import { LeapPick } from "./staging/leap-pick";
 import type { PickKit, PickTool } from "./staging/pick-tool";
 import { MAX_PUSH_FEET, MIN_PUSH_FEET, PushPick, type PushCard } from "./staging/push-pick";
+import type { SpotCard } from "./staging/spot-pick";
+import { SummonPick } from "./staging/summon-pick";
 
 type Props = { person: WorldPerson; session: WorldSession; hud: WorldHudStore };
 type Done = Extract<WorldReply, { ok: true }>;
@@ -83,7 +89,7 @@ function rollFallDamage({ name, target }: WorldPerson, dice: number) {
   });
 }
 
-/// Після перезавантаження сторінки комірку вже не повернути, тож без місця заклинання лишається «в руках» до кінця ходу.
+/// Після вбитої вкладки слот уже не повернути, тож без місця заклинання лишається «в руках» до кінця ходу.
 export function LeapControl({ person, session, hud }: Props) {
   const cast = useLeapCastStore((state) => state.cast);
   if (!cast) return null;
@@ -94,18 +100,25 @@ export function LeapControl({ person, session, hud }: Props) {
 function LeapPanel({ cast, person, session, hud }: Props & { cast: LeapCast }) {
   const { isBusy } = useStore(hud);
   const close = () => hud.getState().isBusy || closeLeap();
-  const { card, pick } = usePick<LeapCard, LeapPick>(person.key, session, hud, (kit) => new LeapPick(kit, findSpatialProfile("RULES_2014", cast.spell)!), keepLeapCast, close);
+  const { card, pick } = usePick<SpotCard, LeapPick>(person.key, session, hud, (kit) => new LeapPick(kit, findSpatialProfile("RULES_2014", cast.spell)!), keepLeapCast, close);
   return (
     <div className="basis-full">
       <ToolPanel title={cast.name} onClose={close}>
         <div role="status" className="text-sm">
-          {!card || card.distanceMm === null ? <p className="text-slate-300">Торкніться місця, де опиниться герой.</p>
-            : <p className="tabular-nums text-slate-100">{formatFeet(card.distanceMm)}{describeRise(card.riseMm)}</p>}
-          {card?.problem ? <p className="text-rose-200">{card.problem}</p> : null}
+          <SpotFacts card={card} hint="Торкніться місця, де опиниться герой." />
         </div>
         <Button type="button" className="h-11 w-full" disabled={isBusy || !card || card.distanceMm === null || card.problem !== null} onClick={() => void pick?.confirm()}>Перенестися</Button>
       </ToolPanel>
     </div>
+  );
+}
+
+function SpotFacts({ card, hint }: { card: SpotCard | null; hint: string }) {
+  return (
+    <>
+      {!card || card.distanceMm === null ? <p className="text-slate-300">{hint}</p> : <p className="tabular-nums text-slate-100">{formatFeet(card.distanceMm)}{describeRise(card.riseMm)}</p>}
+      {card?.problem ? <p className="text-rose-200">{card.problem}</p> : null}
+    </>
   );
 }
 
@@ -117,6 +130,43 @@ function closeLeap() {
   if (cast.spending) return cancelLeapCast();
   setLeapPicking(false);
   toast.info(`«${cast.name}» уже витрачено`, { description: `Місце можна обрати в картці героя${cast.turnId === null ? "" : " до кінця ходу"}.` });
+}
+
+/// Прикликання з листа: спершу істота, тоді місце, де вона зʼявиться.
+export function SummonControl({ sessionId, ...props }: Props & { sessionId: number }) {
+  const spellEngName = useSummonCastStore(({ cast }) => (cast && cast.sessionId === sessionId ? cast.spellEngName : null));
+  return spellEngName ? <SummonSteps key={spellEngName} {...props} sessionId={sessionId} spellEngName={spellEngName} /> : null;
+}
+
+function SummonSteps({ sessionId, spellEngName, ...props }: Props & { sessionId: number; spellEngName: string }) {
+  const [creature, setCreature] = useState<SummonCreatureOption | null>(null);
+  if (creature) return <SummonPlacePanel {...props} spellEngName={spellEngName} creature={creature} onBack={() => setCreature(null)} />;
+  return <div className="basis-full"><SummonPanel sessionId={sessionId} onChoose={setCreature} onClose={cancelSummonCast} /></div>;
+}
+
+function SummonPlacePanel({ person, session, hud, spellEngName, creature, onBack }: Props & { spellEngName: string; creature: SummonCreatureOption; onBack(): void }) {
+  const { isBusy } = useStore(hud);
+  /// Дальність і перешкоди викликів в обох редакціях однакові; сервер бере редакцію героя.
+  const profile = findSpatialProfile("RULES_2014", buildSpellSlug(spellEngName))!;
+  const close = () => hud.getState().isBusy || cancelSummonCast();
+  const finish = (reply: Done) => {
+    cancelSummonCast();
+    toast.success(`«${reply.message ?? creature.name}» уже поруч`);
+  };
+  const { card, pick } = usePick<SpotCard, SummonPick>(person.key, session, hud, (kit) => new SummonPick(kit, { spellEngName, creatureKey: creature.key, size: creature.size, profile }), finish, close);
+  return (
+    <div className="basis-full">
+      <ToolPanel title={creature.name} onClose={close}>
+        <div role="status" className="text-sm">
+          <SpotFacts card={card} hint={`Торкніться місця, де зʼявиться істота. Дальність ${profile.rangeFeet} фт.`} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="ghost" className="h-11 gap-2 text-slate-400" disabled={isBusy} onClick={onBack}><ArrowLeft className="h-4 w-4" aria-hidden />Інша істота</Button>
+          <Button type="button" className="h-11 flex-1" disabled={isBusy || !card || card.distanceMm === null || card.problem !== null} onClick={() => void pick?.confirm()}>Прикликати</Button>
+        </div>
+      </ToolPanel>
+    </div>
+  );
 }
 
 /// Поки панель відкрита, дотики й клавіші у світі належать її вибору.

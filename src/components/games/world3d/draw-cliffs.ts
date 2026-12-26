@@ -170,14 +170,27 @@ function probeWall(ground: Ground, x: number, z: number, dice: Dice): Wall | nul
 
 /// Уздовж стіни порода розколота на стовпи через нерівні 4–10 м: на самому розломі брил немає, і лишається темна щілина на всю висоту.
 const FAULT = 6.4;
+/// Кожна проба питає девʼять сусідніх клітинок, а клітинок на мапу — кілька сотень.
+const faults = new Map<number, readonly [x: number, z: number]>();
+function findFaultCore(own: number): readonly [x: number, z: number] {
+  const known = faults.get(own);
+  if (known) return known;
+  const dice = createDice(own);
+  const core = [dice.roll(), dice.roll()] as const;
+  if (faults.size > 4096) faults.clear();
+  faults.set(own, core);
+  return core;
+}
+
 function findFault(x: number, z: number): { away: number; seed: number } {
   let [closest, second, seed] = [Infinity, Infinity, 0];
   for (let dx = -1; dx <= 1; dx += 1)
     for (let dz = -1; dz <= 1; dz += 1) {
-      const [column, row] = [Math.floor(x / FAULT) + dx, Math.floor(z / FAULT) + dz];
+      const column = Math.floor(x / FAULT) + dx;
+      const row = Math.floor(z / FAULT) + dz;
       const own = (Math.imul(column, 83492791) ^ Math.imul(row, 2971215073)) >>> 0;
-      const dice = createDice(own);
-      const away = Math.hypot((column + dice.roll()) * FAULT - x, (row + dice.roll()) * FAULT - z);
+      const core = findFaultCore(own);
+      const away = Math.hypot((column + core[0]) * FAULT - x, (row + core[1]) * FAULT - z);
       if (away < closest) [closest, second, seed] = [away, closest, own];
       else second = Math.min(second, away);
     }

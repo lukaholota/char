@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { addDashes, buildTurnKey, canAct, findFacing, findMoveBudgetMm, findMoveDurationMs, findSpendAfterChange, FRESH_TURN, slowByExhaustion } from "@/rules/world3d/turn";
+import { buildStairs } from "@/rules/world3d/edit/stairs";
+import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
+import { projectWorldForPlayer } from "@/rules/world3d/projection";
+import { buildSpiral } from "@/rules/world3d/spiral";
+import { addDashes, buildTurnKey, canAct, findDragMm, findFacing, findGroupGapMs, findLegDrags, findMoveBudgetMm, findMoveDurationMs, findSpendAfterChange, FRESH_TURN, slowByExhaustion } from "@/rules/world3d/turn";
+import { findDistanceMm, placeLocal, type Vec3Mm } from "@/rules/world3d/units";
+
+const measure = (points: readonly Vec3Mm[]) => points.slice(1).reduce((sum, point, index) => sum + findDistanceMm(points[index], point), 0);
+function buildTower(turn: "spiralLeft" | "spiralRight") {
+  const stairs = buildStairs({ at: [4000, 500, -2000], yaw: 30, width: 1200, rise: 4500, turn, material: "timber", hasRail: false }, "stairs");
+  const { steps, lane } = buildSpiral(stairs);
+  const climb = steps.map(({ yaw, top }) => placeLocal(stairs.at, stairs.yaw, placeLocal([0, 0, 0], yaw, [0, top, lane])));
+  return { nodes: [stairs] as WorldNode[], climb };
+}
 
 const speeds = { walk: 30, fly: 0, climb: 40, swim: 20 };
 
@@ -48,6 +61,45 @@ describe("хід і рух", () => {
 
   it("новий раунд того самого учасника — новий хід", () => {
     expect(buildTurnKey(1, 5)).not.toBe(buildTurnKey(2, 5));
+  });
+
+  it.each(["spiralLeft", "spiralRight"] as const)("гвинтом %s ідуть утричі довше, а рівним — як завжди", (turn) => {
+    const { nodes, climb } = buildTower(turn);
+    const straight: Vec3Mm[] = [[0, 500, 0], [0, 500, 3000], [2000, 500, 3000]];
+    expect(findDragMm({ points: straight, mode: "walk" }, nodes)).toBe(0);
+    for (const points of [climb, [...climb].reverse()]) {
+      expect(findLegDrags({ points, mode: "walk" }, nodes)).toEqual(points.slice(1).map(() => 3));
+      expect(findDragMm({ points, mode: "walk" }, nodes)).toBeCloseTo(2 * measure(points));
+    }
+    expect(findLegDrags({ points: [...straight, ...climb.slice(0, 3)], mode: "walk" }, nodes)).toEqual([1, 1, 1, 3, 3]);
+  });
+
+  it("повз гвинт, над ним і в повітрі — без затримки", () => {
+    const { nodes, climb } = buildTower("spiralLeft");
+    expect(findDragMm({ points: climb, mode: "fly" }, nodes)).toBe(0);
+    expect(findDragMm({ points: climb.map(([x, y, z]): Vec3Mm => [x, y + 6000, z]), mode: "walk" }, nodes)).toBe(0);
+    expect(findDragMm({ points: climb.map(([x, y, z]): Vec3Mm => [x + 3000, y, z]), mode: "walk" }, nodes)).toBe(0);
+  });
+
+  it("загін: хоч один шлях гвинтом — проміжок утричі довший, жодного — як завжди", () => {
+    const { nodes, climb } = buildTower("spiralLeft");
+    const straight: Vec3Mm[] = [[0, 500, 0], [0, 500, 3000]];
+    expect(findGroupGapMs([{ points: straight }, { points: [straight[0]] }], nodes)).toBe(350);
+    expect(findGroupGapMs([{ points: climb }, { points: climb }], [])).toBe(350);
+    expect(findGroupGapMs([{ points: straight }, { points: climb }], nodes)).toBe(1050);
+  });
+
+  it("схований гвинт тривалістю себе не видає: гравцеві шлях крізь нього — рівний", () => {
+    const { nodes: [stairs], climb } = buildTower("spiralLeft");
+    const whole = { settings: DEFAULT_WORLD_SETTINGS, nodes: [{ ...stairs, isSecret: true }] as WorldNode[] };
+    const [x, , z] = climb[0];
+    const trail = { points: [[x - 100, 500, z], [x + 100, 500, z]] as Vec3Mm[], mode: "walk" as const };
+    const shown = projectWorldForPlayer(whole, EMPTY_RUNTIME).document;
+    expect(findDragMm(trail, whole.nodes)).toBeGreaterThan(0);
+    expect(findDragMm(trail, shown.nodes)).toBe(0);
+    expect(findGroupGapMs([trail], shown.nodes)).toBe(350);
+    const opened = projectWorldForPlayer(whole, { ...EMPTY_RUNTIME, revealed: [stairs.id] }).document;
+    expect(findDragMm(trail, opened.nodes)).toBeGreaterThan(0);
   });
 
   it("тривалість має межі, обличчя дивиться туди, куди йдуть", () => {

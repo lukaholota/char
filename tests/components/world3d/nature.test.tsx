@@ -3,10 +3,10 @@ import { Mesh, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry, type 
 import { describe, expect, it } from "vitest";
 import { drawRoof } from "@/components/games/world3d/build-roofs";
 import { buildFarWoods, buildOutskirts } from "@/components/games/world3d/build-outskirts";
-import { buildTerrainGeometry, readGround } from "@/components/games/world3d/build-terrain";
+import { buildTerrainGeometry, readGround, type Ground } from "@/components/games/world3d/build-terrain";
 import { buildCliffs } from "@/components/games/world3d/draw-cliffs";
 import { EARTHEN_FLOCK, findFlock, growGrass, plantCover, type Plant } from "@/components/games/world3d/foliage";
-import { fringeRims, strewTalus } from "@/components/games/world3d/talus";
+import { fringeRims, isDrowned, strewTalus } from "@/components/games/world3d/talus";
 import { buildCoverShapes } from "@/components/games/world3d/cover-species";
 import { buildGroundMap } from "@/components/games/world3d/ground-map";
 import { PROP_DRAWS } from "@/components/games/world3d/draw-props";
@@ -299,6 +299,22 @@ describe("скелі", () => {
     expect(talus.every(({ x }) => Math.abs(x) < 4)).toBe(true);
   });
 
+  it("каміння, якого крізь воду не видно, не малюється, а решта лежить, де лежала", () => {
+    const layPool = (level: number) => {
+      const nodes: WorldNode[] = [...buildTerrainTiles({ corner: [-16000, 0, -16000], tiles: [1, 1], side: 32, cell: 1000, findHeight: (x) => (x > 0 ? 5000 : 0), findPaint: () => "grass" }), { id: "pool", kind: "water", at: [0, level, 0], yaw: 0, size: [32000, 4000, 32000], style: "still" }];
+      const ground = readGround(nodes);
+      ground.map = layCliff().map;
+      return ground;
+    };
+    const countPlants = (ground: Ground) => growGrass(ground, createWorldMaterial(createSharedUniforms(), "solid"), 24000, OPEN_SKY).reduce((sum, { count }) => sum + count, 0);
+    const [shallow, deep] = [layPool(1000), layPool(3500)];
+    expect(strewTalus(shallow).filter((stone) => isDrowned(shallow, stone))).toEqual([]);
+    expect(strewTalus(deep).filter((stone) => !isDrowned(deep, stone)).every(({ y }) => y > 1)).toBe(true);
+    const drowned = strewTalus(deep).filter((stone) => isDrowned(deep, stone)).length;
+    expect(drowned).toBeGreaterThan(20);
+    expect(countPlants(shallow) - countPlants(deep)).toBe(drowned);
+  });
+
   it("берег річки в прогалині земляний, а в гурті камʼяний", () => {
     const river: WorldNode = { id: "river", kind: "water", at: [0, -500, 0], yaw: 0, size: [8000, 1500, 32000], style: "river" };
     const nodes: WorldNode[] = [...buildTerrainTiles({ corner: [-16000, 0, -16000], tiles: [1, 1], side: 32, cell: 1000, findHeight: (x) => (Math.abs(x) < 4000 ? -2000 : 0), findPaint: () => "grass" }), river];
@@ -416,6 +432,15 @@ describe("далина за краєм карти", () => {
     return ground;
   };
 
+  it("трава сходить нанівець за дюжину метрів від краю й не краде рослин у карти", () => {
+    const plants = plant(() => "grass");
+    const beyond = plants.map(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) - 16).filter((far) => far > 0);
+    expect(Math.max(...beyond)).toBeLessThan(12.5);
+    const [near, middle, far] = [0, 4, 8].map((from) => beyond.filter((away) => away >= from && away < from + 4).length / (32 + 2 * from + 4));
+    expect(near).toBeGreaterThan(middle * 1.4);
+    expect(middle).toBeGreaterThan(far * 1.4);
+  });
+
   it("річка тече долиною до обрію, а обабіч стають пагорби", () => {
     const far = readSpots(buildOutskirts(layRiver())).filter(({ z }) => z > 150);
     const valley = far.filter(({ x }) => Math.abs(x) < 20);
@@ -431,12 +456,13 @@ describe("далина за краєм карти", () => {
         const [sin, cos] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
         const findDepth = (x: number, z: number) => Math.min(1, Math.max(0, (x * cos + z * sin - shift) / run)) * -9000;
         const ground = layGround(() => "grass", findDepth);
-        const meshes = [...ground.terrains.map((node) => buildTerrainGeometry(node, ground, true)), buildCliffs(ground, ground.terrains, "light")!, buildOutskirts(ground)!].map((geometry) => new Mesh(geometry));
+        const meshes = [...ground.terrains.map((node) => buildTerrainGeometry(node, ground, true)), buildOutskirts(ground)!, buildCliffs(ground, ground.terrains, "light")!].map((geometry) => new Mesh(geometry));
         for (const [x, z] of listRim(16).filter(([x, z]) => [[0.3, 0], [0, 0.3]].some(([dx, dz]) => findDepth((x + dx) * 1000, (z + dz) * 1000) !== findDepth((x - dx) * 1000, (z - dz) * 1000))))
           for (const yaw of [0.4, 3.5]) {
             const way = new Vector3(Math.sin(yaw), 0.8, Math.cos(yaw)).normalize();
             const at = new Vector3(x, (ground.findHeight(x, z) ?? 0) - 0.1, z);
-            if (!new Raycaster(at.clone().addScaledVector(way, 40), way.clone().negate()).intersectObjects(meshes).length) holes.push(`${turn}° ${shift} мм: ${x}, ${z}`);
+            const ray = new Raycaster(at.clone().addScaledVector(way, 40), way.clone().negate());
+            if (!meshes.some((mesh) => ray.intersectObject(mesh).length)) holes.push(`${turn}° ${shift} мм: ${x}, ${z}`);
           }
       }
     expect(holes).toEqual([]);

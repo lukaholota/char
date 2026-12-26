@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { PersWithRelations } from "@/lib/actions/pers";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
@@ -52,7 +52,9 @@ import { cancelMapTargeting, confirmBlessing, confirmMapTargets, pickMapTarget, 
 import { cancelLeapCast, keepLeapCast, useLeapCastStore } from "@/lib/components/game/leap-cast";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { cancelSummonCast, holdSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
+import { useAimReturnOnLeave } from "@/lib/components/game/useAimReturnOnLeave";
 import { clearOfflineQueue, readOfflineQueue } from "@/lib/offline/queue";
+import { applyQueuedOperationsToSheet } from "@/lib/offline/sheet-state";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 
@@ -182,7 +184,7 @@ describe.each(EDITIONS)("слот і приціл на мапі, %s", (ruleset) 
     expect(readTargeting()).toBeNull();
     expect(server.state.calls).toEqual(["spend-3", "restore-3"]);
     expect(readSlots(3)).toContain("2/2");
-    expect(listReturnToasts()).toEqual(["Комірку повернуто"]);
+    expect(listReturnToasts()).toEqual(["Слот заклинань повернуто"]);
   });
 
   it("слот пакту теж", async () => {
@@ -191,7 +193,7 @@ describe.each(EDITIONS)("слот і приціл на мапі, %s", (ruleset) 
     await cancelAim();
     expect(server.state.calls).toEqual(["spend-pact", "restore-pact"]);
     expect(server.state.pact).toBe(2);
-    expect(listReturnToasts()).toEqual(["Комірку повернуто"]);
+    expect(listReturnToasts()).toEqual(["Слот заклинань повернуто"]);
   });
 
   it("закрита зона повертає слот раз", async () => {
@@ -314,12 +316,13 @@ describe.each(EDITIONS)("прикликання й стрибок, %s", (ruleset
     expect(server.state.calls).toEqual(["spend-1", "restore-1"]);
   });
 
-  it("у 3D-світі панелі виклику немає, тож закляття відбувається одразу", async () => {
+  it("у 3D-світі виклик теж чекає на місце, а закритий повертає слот раз", async () => {
     markOpenWorldScene(67);
-    openSheet(buildCaster(ruleset));
-    await castWith("Find Familiar", /1-го рівня/);
-    expect(useSummonCastStore.getState().cast).toBeNull();
-    expect(onSpellCast).toHaveBeenCalledOnce();
+    await summon();
+    expect(onSpellCast).not.toHaveBeenCalled();
+    act(() => { cancelSummonCast(); cancelSummonCast(); });
+    await settle();
+    expect(server.state.calls).toEqual(["spend-1", "restore-1"]);
   });
 
   it("стрибок без місця повертає слот раз, а новий стрибок — слот попереднього", async () => {
@@ -368,7 +371,7 @@ describe("мережа й відмова сервера", () => {
     await cancelAim();
     expect(readOfflineQueue()).toMatchObject([{ kind: "spend-spell-slot", slotLevel: 2 }, { kind: "restore-spell-slot", slotLevel: 2 }]);
     expect(readSlots(2)).toContain("3/3");
-    expect(listReturnToasts()).toEqual(["Комірку повернуто"]);
+    expect(listReturnToasts()).toEqual(["Слот заклинань повернуто"]);
   });
 
   it("мережа зникла вже під час прицілу: повернення лишається в черзі", async () => {
@@ -396,7 +399,7 @@ describe("мережа й відмова сервера", () => {
     server.state.refusal = "Збій";
     await cancelAim();
     expect(listReturnToasts()).toEqual([]);
-    expect(mocks.toast.error).toHaveBeenCalledWith("Комірку не повернуто. Поверніть на листі.");
+    expect(mocks.toast.error).toHaveBeenCalledWith("Слот заклинань не повернуто. Поверніть на листі.");
   });
 });
 
@@ -445,5 +448,81 @@ describe("«Благословення» на мапі", () => {
     await settle();
     expect(server.state.calls).toEqual(["spend-1", "restore-1"]);
     expect(onSpellCast).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(EDITIONS)("перезавантаження з відкритим прицілом, %s", (ruleset) => {
+  const leavePage = async () => {
+    act(() => void window.dispatchEvent(new Event("pagehide")));
+    await settle();
+  };
+  /// Нова сторінка: памʼять чиста, лишилося тільки сховище пристрою й те, що записав сервер.
+  const reopenSheet = async () => {
+    vi.resetModules();
+    const queue = await import("@/lib/offline/queue");
+    const { pers } = applyQueuedOperationsToSheet({ ...buildCaster(ruleset), maxSpellSlots: [4, 3, 2, 0, 0, 0, 0, 0, 0], currentSpellSlots: [...server.state.slots] } as unknown as PersWithRelations, null, queue.readOfflineQueue());
+    return { slots: (pers.currentSpellSlots as number[]).slice(0, 3), queue };
+  };
+  const openRoomSheet = () => {
+    renderHook(() => useAimReturnOnLeave());
+    openSheet(buildCaster(ruleset));
+  };
+  afterEach(() => window.dispatchEvent(new Event("pageshow")));
+
+  describe.each([["пласка мапа", null], ["3D-світ", 67]])("%s", (_, sceneId) => {
+    it.each([["Scorching Ray", /2-го рівня/, 2], ["Fireball", /3-го рівня/, 3], ["Bless", /1-го рівня/, 1]] as const)("%s: слот повертається рівно раз, а закляття не відбулося", async (spell, slotName, slotLevel) => {
+      markOpenWorldScene(sceneId);
+      openRoomSheet();
+      await aimWith(spell, slotName);
+      await settle();
+      await leavePage();
+      await leavePage();
+      expect(server.state.calls).toEqual([`spend-${slotLevel}`]);
+      expect(onSpellCast).not.toHaveBeenCalled();
+      const { slots, queue } = await reopenSheet();
+      expect(slots).toEqual([4, 3, 2]);
+      expect(queue.readOfflineQueue()).toMatchObject([{ kind: "restore-spell-slot", slotLevel, persId: 7 }]);
+    });
+  });
+
+  it("відкритий виклик істоти теж повертає слот", async () => {
+    openRoomSheet();
+    await castWith("Find Familiar", /1-го рівня/);
+    await settle();
+    await leavePage();
+    expect(server.state.calls).toEqual(["spend-1"]);
+    expect((await reopenSheet()).slots).toEqual([4, 3, 2]);
+  });
+
+  it("кинуте, скасоване і відіслане до відповіді нічого не додає", async () => {
+    openRoomSheet();
+    await aimWith("Scorching Ray", /2-го рівня/);
+    pickMapTarget({ creatureId: 3 });
+    act(() => confirmMapTargets(view));
+    await aimWith("Fireball", /3-го рівня/);
+    act(() => { cancelAreaCast(); cancelAreaCast(); });
+    await settle();
+    await aimWith("Bless", /1-го рівня/);
+    pickMapTarget({ creatureId: 3 });
+    mocks.blessRoomTargetsAction.mockReturnValue(new Promise(() => {}));
+    void confirmBlessing(view);
+    await settle();
+    await leavePage();
+    expect(readOfflineQueue()).toEqual([]);
+    expect(server.state.calls).toEqual(["spend-2", "spend-3", "restore-3", "spend-1"]);
+  });
+
+  it("сторінка повернулася з кешу браузера: приціл закрито, наступні чари знову йдуть одразу", async () => {
+    openRoomSheet();
+    await aimWith("Scorching Ray", /2-го рівня/);
+    await settle();
+    await leavePage();
+    window.dispatchEvent(new Event("pageshow"));
+    clearOfflineQueue();
+    expect(readTargeting()).toBeNull();
+    expect(readSlots(2)).toContain("3/3");
+    await aimWith("Scorching Ray", /2-го рівня/);
+    await cancelAim();
+    expect(server.state.calls).toEqual(["spend-2", "spend-2", "restore-2"]);
   });
 });

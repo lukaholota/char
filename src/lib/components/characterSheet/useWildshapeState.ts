@@ -61,8 +61,8 @@ export function useWildshapeState(persId: number): WildshapeState {
   const reload = useCallback(() => {
     if (!navigator.onLine) return;
     startTransition(async () => {
-      const result = await loadWildshapeForms(persId);
-      if (!result.ok) return;
+      const result = await loadWildshapeForms(persId).catch(() => null);
+      if (!result?.ok) return;
       setForms(result.forms);
       setStanding(result.standing);
       setActive(result.active);

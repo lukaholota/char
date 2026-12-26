@@ -101,7 +101,7 @@ function drawFork(writer: MeshWriter, dice: Dice, root: Vector3, way: Vector3, t
   const tip = root.clone().add(way).add(sway()).add(new Vector3(0, long * 0.1, 0));
   const sides = thick > 0.05 ? 6 : thick > 0.018 && !writer.isLight ? 4 : 3;
   /// Найтонші гілочки сховані в листі: легкому профілю вони не потрібні.
-  if (!writer.isLight || thick > 0.018) writer.tube((sides > 3 ? [root, knee, tip] : [root, tip]).map((point) => point.toArray() as Spot), sides > 3 ? [thick, thick * 0.74, thick * 0.5] : [thick, thick * 0.4], sides, { capStart: false, capEnd: false });
+  if (!writer.isLight || thick > 0.018) (thick > 0.018 ? writer : writer.aimFine()).tube((sides > 3 ? [root, knee, tip] : [root, tip]).map((point) => point.toArray() as Spot), sides > 3 ? [thick, thick * 0.74, thick * 0.5] : [thick, thick * 0.4], sides, { capStart: false, capEnd: false });
   if (forks <= 1) { tips.push(tip); return; }
   const turn = dice.roll() * 6.283;
   const count = dice.roll() < 0.55 ? 3 : 2;
@@ -134,8 +134,9 @@ function drawClump(writer: MeshWriter, dice: Dice, species: Species, middle: Vec
     const across = way.clone().cross(new Vector3(dice.between(-1, 1), dice.between(0.2, 1), dice.between(-1, 1))).normalize().multiplyScalar(long);
     const normal = tip.clone().sub(heart).normalize().addScaledVector(out, 0.8).add(new Vector3(0, 0.45, 0)).normalize();
     const shade = (0.46 + 0.54 * Math.min(1, tip.distanceTo(heart) / (species.reach * 1.25)) * (0.62 + 0.38 * Math.min(1, Math.max(0, lift + 0.6)))) * dice.between(0.88, 1.12);
-    writer.use({ layer: "twigs", tint: [leaf[0] * shade, leaf[1] * shade, leaf[2] * shade] });
-    putSprig(writer, root, way, across, normal, findCellFrame(species.cell), 0.25 + 0.5 * (tip.y / height));
+    const leaves = card % 2 ? writer.aimFine() : writer;
+    leaves.use({ layer: "twigs", tint: [leaf[0] * shade, leaf[1] * shade, leaf[2] * shade] });
+    putSprig(leaves, root, way, across, normal, findCellFrame(species.cell), 0.25 + 0.5 * (tip.y / height));
   }
 }
 
@@ -155,7 +156,7 @@ function drawFir(writer: MeshWriter, dice: Dice) {
       const angle = (index / count) * 6.283 + tier * 1.1 + dice.between(-0.3, 0.3);
       const isCore = index % 4 === 3;
       const length = ((1 - share) ** 0.95 * 1.9 + 0.16) * (isCore ? 0.5 : dice.between(0.68, 1.12) * broad * (1 + 0.12 * Math.cos(angle - sunny)));
-      drawBough(writer, dice, root, angle, length, share, isCore ? [tone[0] * 0.42, tone[1] * 0.45, tone[2] * 0.48] : tone);
+      drawBough(isCore || (index + tier) % 2 ? writer : writer.aimFine(), dice, root, angle, length, share, isCore ? [tone[0] * 0.42, tone[1] * 0.45, tone[2] * 0.48] : tone);
     }
   }
   const top = path[path.length - 1];

@@ -2,14 +2,13 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isTokenInvisible } from "@/rules/token-conditions";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { canTouchThing } from "@/rules/world3d/combat/touch";
 import { listEntranceSpots } from "@/rules/world3d/inspect";
-import { buildOpeningKey, type WorldRuntime, type ZoneNode } from "@/rules/world3d/nodes";
+import { dropLeftRequests } from "@/rules/world3d/mechanisms";
+import type { WorldRuntime, ZoneNode } from "@/rules/world3d/nodes";
 import type { Occupant } from "@/rules/world3d/path";
-import { refuseCommand, type WorldActorRef, type WorldCommand, type WorldReply } from "@/rules/world3d/protocol";
-import { listWorldThings, type WorldThing } from "@/rules/world3d/things";
+import { buildActorKey, refuseCommand, type WorldActorRef, type WorldCommand, type WorldReply } from "@/rules/world3d/protocol";
 import { buildTurnKey } from "@/rules/world3d/turn";
-import { findDistanceMm, findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
+import { findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
 import { insertJournalMessage } from "@/server/db/game-roll-events";
 import { signalWithin } from "@/server/db/game-session-signals";
 import { IN_ACTIVE_PARTY } from "@/server/db/game-sessions";
@@ -19,12 +18,15 @@ import { digest, loadPublishedWorld, loadShownSpace, readWorldRuntime, toJson, t
 import { planAnswerLoot, planChangeLoot, planDropLoot, planGiveLoot, planPlaceLoot, planRemoveLoot, planTakeLoot } from "@/server/db/game-world-loot";
 import { findActorMoveStats, planBudget, planGather, planMove, planPush, planTeleport } from "@/server/db/game-world-moves";
 import { bringPlayerAlong, findPlayerScenes } from "@/server/db/game-world-party";
+import { callGm, findSprungTrap, findTrapUnder, planPass, planPassClose, planTrap } from "@/server/db/game-world-passages";
 import { loadRoomCreatures } from "@/server/db/room-creatures";
 import { createQueue } from "@/server/db/game-world-queue";
-import { findActor, isInTurn, listOccupants, placeActor, PlanRefusal, refuse, refuseIdle, type Plan, type Planned, type Refusal, type Scene, type Transaction } from "@/server/db/game-world-scene";
+import { planSummon } from "@/server/db/game-world-summon";
+import { planCurtain, planLight, planOpening, planPull, planReveal } from "@/server/db/game-world-things";
+import { findActor, listOccupants, placeActor, PlanRefusal, refuse, type Plan, type Planned, type Scene, type Transaction } from "@/server/db/game-world-scene";
 import { planZoneCast, planZoneMove, planZoneRemove, planZoneShow } from "@/server/db/game-world-zone-commands";
 import { buildZoneStamp, judgeZones, readZones } from "@/server/db/game-world-zones";
-import { canCommandActor, findSceneWorld, findWorldCombat, findWorldViewer, showScene, signalGameWorld, type WorldViewer } from "@/server/db/game-worlds";
+import { findSceneWorld, findWorldCombat, findWorldViewer, showScene, signalGameWorld, type WorldViewer } from "@/server/db/game-worlds";
 
 const ATTEMPTS = 6;
 const RECEIPT_LIFETIME_MS = 24 * 3600 * 1000;
@@ -91,20 +93,33 @@ const commitPlan = (scene: Scene, command: WorldCommand, plan: Plan): Promise<Wo
     const runtime = readWorldRuntime(locked.runtime);
     if (locked.runtime_revision !== world.runtimeRevision && !(await isPlanStillTrue(tx, scene, command, runtime))) return null;
     const reply: WorldReply = { ok: true, commandId: command.commandId, ...(await plan.apply?.(tx)) };
-    await tx.gameWorld.update({ where: { id: world.id }, data: { runtimeRevision: { increment: 1 }, ...(plan.changeRuntime ? { runtime: toJson(plan.changeRuntime(runtime)) } : {}) }, select: { id: true } });
+    const changed = await dropStaleRequests(tx, scene, plan.changeRuntime?.(runtime) ?? runtime);
+    await tx.gameWorld.update({ where: { id: world.id }, data: { runtimeRevision: { increment: 1 }, ...(changed === runtime ? {} : { runtime: toJson(changed) }) }, select: { id: true } });
     await tx.gameWorldReceipt.create({ data: { worldId: world.id, userId: viewer.userId, commandId: command.commandId, payloadDigest: digest(command), result: toJson(reply) }, select: { worldId: true } });
     await signalGameWorld(sessionId, sceneId, plan.isHidden, plan.owners ?? listCommandOwners(scene, command), tx);
     if (plan.changesRoom) await signalWithin(tx, sessionId, "session");
     return reply;
   }).catch((error: unknown) => (error instanceof PlanRefusal ? error.refusal : isActorLost(error) ? null : Promise.reject(error)));
 
+/// Фігури читаємо вже після дії: прохання живе, доки той, хто просив, стоїть у виході.
+async function dropStaleRequests(tx: Transaction, { world, whole }: Scene, runtime: WorldRuntime): Promise<WorldRuntime> {
+  if (!Object.keys(runtime.requests ?? {}).length) return runtime;
+  const rows = await tx.gameWorldActor.findMany({ where: { worldId: world.id }, select: { memberId: true, creatureId: true, xMm: true, yMm: true, zMm: true } });
+  return dropLeftRequests(whole.nodes, runtime, rows.map(({ memberId, creatureId, xMm, yMm, zMm }) => ({
+    key: buildActorKey(memberId === null ? { kind: "creature", creatureId: creatureId ?? 0 } : { kind: "hero", memberId }), at: [xMm, yMm, zMm] as const,
+  })));
+}
+
 /// Учасника вилучили на мапі вже після плану: наступна спроба побачить, що його нема.
 const isActorLost = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2025" || error.code === "P2003");
+
+/// Штора міняє видиме, пастка — де спиниться крок.
+const pickPlanned = ({ openings, revealed, curtains, traps }: WorldRuntime) => [openings, revealed, curtains, traps];
 
 /// Чужа дія, що не зачепила ні проходів, ні учасників (світло, наприклад), плану не скасовує. Ту саму команду, вже виконану паралельно, видає квитанція.
 async function isPlanStillTrue(tx: Transaction, { world, viewer, actors, unseen, everyZone }: Scene, { commandId }: WorldCommand, runtime: WorldRuntime): Promise<boolean> {
   const planned = readWorldRuntime(world.runtime);
-  if (digest([planned.openings, planned.revealed]) !== digest([runtime.openings, runtime.revealed])) return false;
+  if (digest(pickPlanned(planned)) !== digest(pickPlanned(runtime))) return false;
   const [rows, repeats, zones] = [
     await tx.gameWorldActor.findMany({ where: { worldId: world.id }, orderBy: { id: "asc" }, select: { id: true, revision: true, turnKey: true, turnSpentMm: true, turnDashes: true } }),
     await tx.gameWorldReceipt.count({ where: { worldId: world.id, userId: viewer.userId, commandId } }),
@@ -132,11 +147,17 @@ function planCommand(scene: Scene, command: WorldCommand): Promise<Planned> | Pl
     case "enter": return planEnter(scene);
     case "budget": return planBudget(scene, command);
     case "teleport": return planTeleport(scene, command);
+    case "summon": return planSummon(scene, command);
     case "push": return planPush(scene, command);
     case "gather": return planGather(scene, command);
     case "opening": return planOpening(scene, command.key, command.state);
     case "light": return planLight(scene, command.nodeId, command.state);
     case "reveal": return planReveal(scene, command.key, command.isRevealed);
+    case "pass": return planPass(scene, command);
+    case "pass-close": return planPassClose(scene, command.zoneId);
+    case "pull": return planPull(scene, command.nodeId);
+    case "curtain": return planCurtain(scene, command.key, command.state);
+    case "trap": return planTrap(scene, command);
     case "loot-place": return planPlaceLoot(scene, command);
     case "loot-change": return planChangeLoot(scene, command);
     case "loot-remove": return planRemoveLoot(scene, command.lootId);
@@ -163,7 +184,8 @@ async function planPlace(scene: Scene, { actor: ref, goal }: Extract<WorldComman
   if (!scene.space.isBodyClear(at, body)) return refuse("invalid");
   if (isTaken(listOccupants(scene, known ?? null, true), at, body)) return refuse("occupied");
   const plan: Plan = { isHidden: placed.isHidden, owners: placed.ownerUserId === null ? [] : [placed.ownerUserId], apply: (tx) => placeActor(tx, scene, ref, at, surface?.supportId ?? null) };
-  return ref.kind === "hero" && placed.ownerUserId !== null ? planTransfer(scene, { memberId: ref.memberId, userId: placed.ownerUserId, isHidden: placed.isHidden }, plan) : plan;
+  const trapped = callGm(plan, known ? findSprungTrap(scene, known, [known.at, at]) : findTrapUnder(scene, placed, at), () => ref);
+  return ref.kind === "hero" && placed.ownerUserId !== null ? planTransfer(scene, { memberId: ref.memberId, userId: placed.ownerUserId, isHidden: placed.isHidden }, trapped) : trapped;
 }
 
 async function planTransfer(scene: Scene, hero: { memberId: number; userId: number; isHidden: boolean }, plan: Plan): Promise<Plan> {
@@ -181,14 +203,14 @@ async function planTransfer(scene: Scene, hero: { memberId: number; userId: numb
 }
 
 /// Учасник гри, якого у світі ще немає: прихований лишається прихованим і з першої появи.
-async function findNewcomer({ sessionId, sceneId }: Scene, ref: WorldActorRef): Promise<Pick<WorldActor, "isHidden" | "ownerUserId" | "size"> | null> {
+async function findNewcomer({ sessionId, sceneId }: Scene, ref: WorldActorRef): Promise<Pick<WorldActor, "isAlly" | "isHidden" | "ownerUserId" | "size"> | null> {
   if (ref.kind === "hero") {
     const member = await prisma.gameSessionMember.findFirst({ where: { id: ref.memberId, gameSessionId: sessionId, persId: { not: null } }, select: { conditions: true, userId: true, pers: { select: { race: { select: { size: true } }, wildshapes: { where: { isActive: true }, select: { creatureKey: true, ruleset: true } } } } } });
     const form = member?.pers?.wildshapes[0];
-    return member && { size: findActorSize(await loadRoomCreatures(form ? [form] : []), form, member.pers?.race.size[0]), isHidden: isTokenInvisible(member.conditions), ownerUserId: member.userId };
+    return member && { isAlly: true, size: findActorSize(await loadRoomCreatures(form ? [form] : []), form, member.pers?.race.size[0]), isHidden: isTokenInvisible(member.conditions), ownerUserId: member.userId };
   }
-  const creature = await prisma.gameMapCreature.findFirst({ where: { id: ref.creatureId, gameSceneId: sceneId, gameSessionId: sessionId }, select: { conditions: true, creatureKey: true, ruleset: true, tokenSize: true, controller: { select: { userId: true } } } });
-  return creature && { size: findActorSize(await loadRoomCreatures([creature]), creature, undefined, creature.tokenSize), isHidden: isTokenInvisible(creature.conditions), ownerUserId: creature.controller?.userId ?? null };
+  const creature = await prisma.gameMapCreature.findFirst({ where: { id: ref.creatureId, gameSceneId: sceneId, gameSessionId: sessionId }, select: { conditions: true, creatureKey: true, isAlly: true, ruleset: true, tokenSize: true, controller: { select: { userId: true } } } });
+  return creature && { isAlly: creature.isAlly || creature.controller !== null, size: findActorSize(await loadRoomCreatures([creature]), creature, undefined, creature.tokenSize), isHidden: isTokenInvisible(creature.conditions), ownerUserId: creature.controller?.userId ?? null };
 }
 
 const isTaken = (occupants: Occupant[], at: Vec3Mm, body: Occupant["body"]) =>
@@ -225,57 +247,10 @@ async function planEnter(scene: Scene): Promise<Planned> {
   const spots = zones.flatMap((zone) => listEntranceSpots(zone, space, newcomers.length, actors.map((actor) => actor.at)));
   if (newcomers.length && spots.length < newcomers.length) return refuse("occupied");
   const arrivals = newcomers.map(({ id }, index) => ({ id, at: spots[index], supportId: space.findSurfaceNear(spots[index])?.supportId ?? null }));
-  return {
+  const plan: Plan = {
     apply: async (tx) => {
       for (const { id, at, supportId } of arrivals) await placeActor(tx, scene, { kind: "hero", memberId: id }, at, supportId);
     },
   };
-}
-
-function planOpening(scene: Scene, key: string, state: "open" | "closed" | "barred"): Planned {
-  const thing = findThing(scene, key);
-  if (!thing || thing.kind === "light") return refuse("gone");
-  if (!scene.viewer.isGm) {
-    if (state === "barred") return refuse("forbidden");
-    const refusal = refuseTouch(scene, thing);
-    if (refusal) return refusal;
-    if (isBarred(scene, key)) return refuse("locked");
-  }
-  const width = Math.max(thing.width, thing.depth);
-  if (scene.actors.some((actor) => findDistanceMm(actor.at, thing.at) < width / 2 + findActorBody(actor.size).radius / 2)) return refuse("occupied");
-  return { changeRuntime: (runtime) => ({ ...runtime, openings: { ...runtime.openings, [key]: state } }) };
-}
-
-const findThing = ({ document, runtime }: Pick<Scene, "document" | "runtime">, key: string) => listWorldThings(document.nodes, runtime).find((thing) => thing.key === key);
-/// Засув гравцеві не показано: він дізнається про нього, лише взявшись за двері.
-const isBarred = ({ whole, world }: Scene, key: string) => findThing({ document: whole, runtime: readWorldRuntime(world.runtime) }, key)?.state === "barred";
-
-/// У бою до речей береться лише той, чий хід.
-function refuseTouch(scene: Scene, thing: WorldThing): Refusal | null {
-  const { viewer, combat, space, document, actors } = scene;
-  const acting = actors.filter((actor) => canCommandActor(actor, viewer) && (!combat || isInTurn(scene, actor)));
-  if (combat && !acting.length) return refuse("out_of_turn");
-  const near = acting.filter(({ at, size }) => canTouchThing(space, document.nodes, thing, at, findActorBody(size)));
-  if (!near.length) return refuse("too_far");
-  const refusals = near.map((actor) => refuseIdle(scene, actor));
-  return refusals.includes(null) ? null : refusals[0];
-}
-
-function planLight(scene: Scene, nodeId: string, state: "on" | "off"): Planned {
-  const thing = findThing(scene, nodeId);
-  if (thing?.kind !== "light") return refuse("gone");
-  const refusal = scene.viewer.isGm ? null : refuseTouch(scene, thing);
-  return refusal ?? { changeRuntime: (runtime) => ({ ...runtime, lights: { ...runtime.lights, [nodeId]: state } }) };
-}
-
-function planReveal(scene: Scene, key: string, isRevealed: boolean): Planned {
-  if (!scene.viewer.isGm) return refuse("forbidden");
-  const isKnown = scene.document.nodes.some((node) => node.id === key || (node.kind === "wall" && node.openings.some((opening) => buildOpeningKey(node.id, opening.id) === key)));
-  if (!isKnown) return refuse("gone");
-  return {
-    changeRuntime: (runtime) => {
-      const others = runtime.revealed.filter((known) => known !== key);
-      return { ...runtime, revealed: isRevealed ? [...others, key] : others };
-    },
-  };
+  return arrivals.reduce((sum, { id, at }) => callGm(sum, findTrapUnder(scene, { isAlly: true }, at), () => ({ kind: "hero", memberId: id })), plan);
 }

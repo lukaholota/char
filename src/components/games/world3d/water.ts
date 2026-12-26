@@ -176,7 +176,7 @@ export class Waters {
   private buildSprayMesh(geometry: BufferGeometry): Mesh {
     const mesh = new Mesh(geometry, this.findShader("spray", SPRAY_LOOK, SPRAY_VERTEX));
     mesh.frustumCulled = false;
-    mesh.renderOrder = 31;
+    mesh.renderOrder = 29;
     return mesh;
   }
 
@@ -201,7 +201,7 @@ export class Waters {
       `attribute vec4 seed; varying vec2 vAt; varying vec3 vWorld; varying float vFade; uniform float uTime,uPace;
       void main(){ vAt=position.xy*2.; vec4 root=modelMatrix*vec4(seed.x+sin(uTime*uPace*.04+seed.w*6.3)*1.6,0.,seed.y+cos(uTime*uPace*.03+seed.w*9.)*1.2,1.); vec3 way=cameraPosition-root.xyz; float away=length(way); vec2 side=normalize(vec2(way.z,-way.x)+1e-4); root.xz+=side*position.x*seed.z; root.y+=(position.y+.5)*(.7+seed.w*.9); vWorld=root.xyz; vFade=smoothstep(1.5,6.,away)*(.6+seed.w*.4)*(1.-smoothstep(.3,.95,abs(way.y)/away)*.85); gl_Position=projectionMatrix*viewMatrix*root; }`));
     mesh.frustumCulled = false;
-    return placeAt(mesh, node, 31);
+    return placeAt(mesh, node, 29);
   }
 
   private findMaterial(style: SurfaceStyle): Material {

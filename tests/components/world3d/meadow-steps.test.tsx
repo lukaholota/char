@@ -31,7 +31,7 @@ const openStage = (world: WorldDocument) => {
 };
 const readMeadow = (stage: WorldStage) => (stage as unknown as { meadow: Meadow }).meadow;
 const isWorking = (stage: WorldStage) => (stage as unknown as { lateLight: unknown }).lateLight !== null;
-const listPatches = (stage: WorldStage) => stage.scene.children.filter((child): child is InstancedMesh => child instanceof InstancedMesh && Boolean(child.geometry.getAttribute("sprig")));
+const listPatches = (stage: WorldStage) => (stage as unknown as { grass: Object3D }).grass.children.filter((child): child is InstancedMesh => child instanceof InstancedMesh && Boolean(child.geometry.getAttribute("sprig")));
 const describePatches = (patches: readonly InstancedMesh[]) => patches.map(({ instanceMatrix, geometry }) => Buffer.from(new Float32Array(instanceMatrix.array).buffer).toString("base64") + geometry.getAttribute("position").count).sort();
 
 /// Кожна латка, яку сцена колись показала, і скільки разів її звільнили.

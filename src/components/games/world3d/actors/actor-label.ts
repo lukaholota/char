@@ -124,7 +124,9 @@ export class ActorLabel {
     this.box.append(this.name, this.level, this.track);
     this.line.className = LINE;
     this.line.style.display = "none";
-    overlay.append(this.line, this.box);
+    /// Риски лежать під усіма табличками, інакше перекреслювали б чужі імена.
+    overlay.prepend(this.line);
+    overlay.append(this.box);
     this.group.join(this);
   }
 

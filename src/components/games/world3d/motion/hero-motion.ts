@@ -13,13 +13,14 @@ import { PRONE_ACTS, ProneBody, RISE_TO_KNEE } from "./prone-body";
 import { isCalmStance, RESTING_HANDS } from "./stances";
 import { StillBody } from "./still-body";
 import { Travel } from "./travel";
+import { findDraw } from "./weapon-acts";
 
 export { ACTS, type ActName } from "./hero-acts";
 
 /// stance — поза на місці; keepsArms — частка, з якою руки тримають її й на ходу; holds — які долоні стиснуті на речі; acts — рухи саме цієї зброї замість загальних; plants — у спокої права рука впирає держак у землю; restsOnHilt — ліва лежить на руківʼї в піхвах.
 export type Carry = { stance: ClipName; keepsArms?: number; holds: Record<Side, boolean>; plants?: boolean; restsOnHilt?: boolean; acts?: Partial<Record<ActName, Act>> };
-/// way — як сервер веде героя; пішки — якщо не сказано.
-export type Bearing = Stand & { speed: number; way?: WorldMoveMode; sneaks?: boolean; lookAt?: Vector3 | null; lungeLimit?: number };
+/// way — як сервер веде героя; пішки — якщо не сказано. stride — найдовший крок у метрах, коли сходи не дають ступити ширше.
+export type Bearing = Stand & { speed: number; way?: WorldMoveMode; sneaks?: boolean; stride?: number; lookAt?: Vector3 | null; lungeLimit?: number };
 /// plants — наскільки держак упертий у землю, drops — наскільки зброя випала з рук на підлогу, still — наскільки герой спокійно стоїть у стійці stance, moving — наскільки він іде;
 /// grips — наскільки ліва рука зараз на держаку, isArmed — чи дія вимагає зброї в руках, string — наскільки пальці тримають тятиву, null — лук спущений.
 export type HandsFacts = { plants: number; drops: number; still: number; moving: number; grips: number; isArmed: boolean; stows?: boolean; string: number | null; stance: ClipName; findFloor: (x: number, z: number) => number };
@@ -30,6 +31,10 @@ const STANCE_SECONDS = 0.35;
 const NOCK_SECONDS = 0.1;
 /// Долоня не кидається на держак чи на пояс тієї ж миті, коли змінилася стійка.
 const HAND_SECONDS = 0.25;
+/// Посох і спис на суші не ховають, тож у воді їх кладуть за спину тим самим рухом, що й дворучний меч.
+const STOW_SHAFT = findDraw({ main: "greatsword", off: null })!;
+/// Стільки секунд той, хто підводиться, ще вирівнюється після схилу, на якому лежав, а стопи беруть його вагу.
+const RISE_SECONDS = 0.9;
 /// Швидше за це (780° за секунду) тіло повертається лише в ударі, а ноги — ще й на ходу.
 const EASY_TURN = 13.6;
 /// 1090° за секунду: швидше нога не махає й у спринті, а на крутих сходах опора просила б удвічі більше.
@@ -71,6 +76,10 @@ export class HeroMotion {
   private resting: ClipName = "idle";
   private readonly ease = { still: 0, grips: 0, plants: 0, clears: 1, drops: 0 };
   private lunge = 0;
+  /// Наскільки тіло лежить непритомне: стопи його вже чи ще не тримають.
+  private fallenShare = 0;
+  private wasBusy = false;
+  private stows = false;
   /// Якими кінцівки показали минулого кадру: хват, опора й обхід тулуба накладаються вже після обмеження пози.
   private readonly limbs: Record<string, Quaternion[]> = {};
   private stand: Stand = { spot: new Vector3(), yaw: 0 };
@@ -96,7 +105,7 @@ export class HeroMotion {
 
   get isActing() { return Boolean(this.act); }
   get handsFacts(): HandsFacts {
-    return { ...this.ease, moving: this.moving, isArmed: Boolean(this.act?.act.armed), stows: this.isHandsBusy, string: this.findString(), stance: this.resting, findFloor: this.findFloor };
+    return { ...this.ease, moving: this.moving, isArmed: Boolean(this.act?.act.armed), stows: this.stows, string: this.findString(), stance: this.resting, findFloor: this.findFloor };
   }
   /// Руки гребуть чи тримаються за стіну: зброї в них не місце.
   get isHandsBusy() { return this.travel.isHandsBusy; }
@@ -125,6 +134,15 @@ export class HeroMotion {
     ease.clears = near(ease.clears, this.act?.act.isLow || this.lieShare > 0.1 ? 0 : 1, step);
     ease.drops = near(ease.drops, this.act?.act.stays && this.act.seconds >= this.act.act.contact * this.act.length ? 1 : 0, step);
     ease.plants = near(ease.plants, carry.plants ? (1 - this.travel.share) * free : 0, step);
+  }
+
+  /// Річ переходить за спину й назад, лише коли рука по неї дотяглася.
+  private stowGear() {
+    const isBusy = this.isHandsBusy;
+    if (isBusy !== this.wasBusy && this.shown && !this.act && this.carry.holds.r) this.start(STOW_SHAFT);
+    this.wasBusy = isBusy;
+    const reaches = this.shown && this.act?.act.onlyArms && this.act.seconds < this.act.act.contact * this.act.length;
+    if (!reaches) this.stows = isBusy;
   }
 
   private findString(): number | null {
@@ -176,6 +194,7 @@ export class HeroMotion {
   jumpTo() {
     if (this.act?.act.stays) this.finish();
     this.shown = null;
+    this.fallenShare = 0;
     this.planter.forget();
     this.travel.forget();
     this.prone.finish();
@@ -200,7 +219,7 @@ export class HeroMotion {
     this.speed += (bearing.speed / rig.leg - this.speed) * (1 - Math.exp(-seconds * 10));
     if (this.travel.share === 1) this.gait.halt();
     const isGoing = bearing.speed / rig.leg > STANDING;
-    const moving = this.moving = this.gait.step(this.travel.share ? bearing.speed / rig.leg : this.speed, isGoing, seconds, this.walk, bearing.sneaks);
+    const moving = this.moving = this.gait.step(this.travel.share ? bearing.speed / rig.leg : this.speed, isGoing, seconds, this.walk, bearing.sneaks, bearing.stride && bearing.stride / rig.leg);
     this.hands.relax(this.walk);
     const stood = bearing.sneaks ? "crouch" : stance;
     this.still.stand(stood, seconds, pose);
@@ -212,6 +231,7 @@ export class HeroMotion {
     mixPose(pose, this.walk, moving);
     this.lieDown(pose, bearing.speed / rig.leg, seconds);
     if (this.travel.carry(wanted, this.speed, rig.leg, seconds, pose) && !this.act) this.play("land");
+    this.stowGear();
     this.leaving = this.layAct(this.leaving, seconds, moving, false, bearing);
     this.act = this.layAct(this.act, seconds, moving, true, bearing);
     this.easeHands(stood, seconds);
@@ -224,10 +244,13 @@ export class HeroMotion {
     this.turnHead(bearing, this.lookSpot, seconds);
     this.clearArms();
     const lunged = this.moveLunge(bearing, seconds);
-    this.elbows.hold(lunged, this.act?.act.stays ? 0 : this.prone.elbowShare, bearing.speed > 0, seconds);
+    this.easeFallen(seconds);
+    const laid = this.laidShare, tilt = this.footing.tiltLying(lunged, laid, seconds);
+    this.elbows.hold(lunged, this.act?.act.stays ? 0 : this.prone.elbowShare, bearing.speed > 0, seconds, tilt);
+    if (laid) this.layOnSlope(tilt);
     const { share, crawlShare } = this.prone;
-    const hold = (1 - this.travel.share ** 3) * (1 - share + crawlShare);
-    this.planter.plant(lunged, pose.touch, moving, hold, seconds, share > 0.5 || Boolean((this.act ?? this.leaving)?.act.isLow), crawlShare);
+    const hold = (1 - this.travel.share ** 3) * (1 - Math.max(share - crawlShare, this.fallenShare));
+    this.planter.plant(lunged, pose.touch, moving, hold, seconds, share > 0.5 || Boolean((this.act ?? this.leaving)?.act.isLow), crawlShare, share ? 1 : 1 + (this.gait.stride - 1) * moving, laid);
     this.planter.cling(lunged, this.travel, wanted.spot.y, seconds);
     rig.write();
     this.stand = lunged;
@@ -258,6 +281,26 @@ export class HeroMotion {
     const act = this.act?.act;
     if (act?.stays && this.act?.fade === 1) this.prone.finish();
     if (!act?.stays || this.prone.share) this.prone.lay(pose, speed, seconds, Boolean(act && (!act.isLow || act.kneels)));
+  }
+
+  private easeFallen(step: number) {
+    const { act, seconds, length, fade } = this.act ?? { seconds: 0, length: 1, fade: 0 };
+    const falling = act?.stays ? smooth(Math.min(1, seconds / Math.max(1e-3, act.contact * length))) * smooth(fade) : 0;
+    this.fallenShare = Math.max(falling, this.fallenShare - step / RISE_SECONDS);
+  }
+
+  /// Наскільки тіло лежить на землі: повзе, лежить на ліктях чи впало непритомне.
+  private get laidShare() {
+    return Math.max(this.fallenShare, this.lieShare) * (1 - this.travel.share);
+  }
+
+  /// Записана поза лежить на рівному, тож за землею нахиляється ціле тіло, навколо свого місця.
+  private layOnSlope(tilt: Quaternion) {
+    const { spots, turns } = this.rig;
+    for (let at = this.rig.findBone("pelvis"); at < spots.length; at += 1) {
+      spots[at].applyQuaternion(tilt);
+      turns[at].premultiply(tilt);
+    }
   }
 
   private layAct(running: Running | null, seconds: number, moving: number, isCurrent: boolean, bearing: Bearing): Running | null {
