@@ -1,8 +1,10 @@
 import { CAVE_FLOOR, cutCave, LEAST_HALL_MM, type CaveCut, type CaveHall } from "@/rules/world3d/edit/cave";
+import { CAVE_LIGHT_GROUP } from "@/rules/world3d/edit/cave-lights";
 import { toFlat } from "@/rules/world3d/edit/outline";
 import { snapDirection } from "@/rules/world3d/edit/snap";
 import { findFlatDistanceMm, roundVec, toRadians, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
+import { nameFreeGroup } from "../editor-actions";
 import { formatExactFeet } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
@@ -134,11 +136,11 @@ export class CaveTool implements EditorTool {
   }
 
   private cut(shape: CaveCut["shape"]): boolean {
-    const { editor, options: { floor, paint } } = this;
+    const { editor, options: { floor, paint, light } } = this;
     const { nodes, settings } = editor.document;
     const trouble = !settings.isUnderground ? NOT_UNDERGROUND
       : "rx" in shape && Math.min(shape.rx, shape.rz) * 2 < LEAST_HALL_MM ? `Замало для зали: кожен бік має бути не менший за ${formatExactFeet(LEAST_HALL_MM)}.` : null;
-    const edits = trouble ?? cutCave(nodes, { shape, floor, paint }, editor.makeId);
+    const edits = trouble ?? cutCave(nodes, { shape, floor, paint, light: { glow: light, group: nameFreeGroup(editor)(CAVE_LIGHT_GROUP) } }, editor.makeId);
     if (typeof edits === "string") {
       editor.notify(edits, true);
       return false;

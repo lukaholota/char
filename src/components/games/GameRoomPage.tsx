@@ -14,11 +14,12 @@ import { CombatTracker, useShownCombat } from "./CombatTracker";
 import { CombatTurnProvider } from "./combat-turn";
 import { GameRoomMap, SceneSwitch } from "./GameRoomMap";
 import { useUnseenSinceClosed } from "./GameSessionDock";
-import { HeroPanelContent, JournalPanelContent, RoomPanel, RoomPanelContent, RoomTabBar } from "./RoomPanels";
+import { HeroPanelContent, JournalPanelContent, RoomPanel, RoomPanelContent, RoomTabBar, type RoomTabBarProps } from "./RoomPanels";
 import { RollTargetSwitch } from "./RoomRollTarget";
 import { DOCKED_JOURNAL_SIZE, PanelResizeHandle, SIDE_PANEL_SIZE } from "./PanelResizeHandle";
 import { findSideTab, HeroTokenSlotContext, MapHintSlotContext, resetRoomTabs, showRoomTab, ToolPanelSlotContext, useRoomTabStore, type RoomSideTab, type RoomTab } from "./room-tabs";
 import { useGamesHref } from "./use-games-href";
+import { useLowScreen } from "./use-low-screen";
 import { SceneAmbience } from "./use-scene-ambience";
 
 type GameRoomPageProps = { initialView: GameSessionView; bindablePers: Promise<BindablePers[]>; heroSheet: ReactNode; shownHeroPersId: number | null };
@@ -26,8 +27,10 @@ type GameRoomPageProps = { initialView: GameSessionView; bindablePers: Promise<B
 export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPersId }: GameRoomPageProps) {
   const view = useRoomView(initialView);
   const combat = useShownCombat(view);
+  const isLow = useLowScreen();
   const hasHeroTab = view.myRole === "PLAYER" || view.myPersId !== null || shownHeroPersId !== null;
   const shown = useShownTabs(hasHeroTab);
+  const tabBar = { tabs: hasHeroTab ? ["map", "hero", "journal", "room"] : ["map", "journal", "room"], current: shown.tab, label: "Розділи кампанії" } satisfies Partial<RoomTabBarProps>;
   const sideTabs: RoomSideTab[] = [...(hasHeroTab ? ["hero" as const] : []), "journal", "room"];
   const unseen = useUnseenSinceClosed(shown.isJournalShown);
   const [toolPanelSlot, setToolPanelSlot] = useState<HTMLElement | null>(null);
@@ -40,14 +43,14 @@ export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPe
   useRoomTabsReset(view);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-      <GameRoomHeader view={view} hintSlotRef={setMapHintSlot} isMapShown={shown.isLarge || shown.tab === "map"} />
+    <div className={cn("min-h-0 w-full flex-1 overflow-hidden", isLow ? LOW_ROOM : "flex flex-col")}>
+      {isLow ? <RoomSideColumn view={view}><RoomTabBar {...tabBar} unseen={unseen} isColumn /></RoomSideColumn> : <GameRoomHeader view={view} hintSlotRef={setMapHintSlot} isMapShown={shown.isLarge || shown.tab === "map"} />}
       <LostRoomAlert sessionId={view.id} />
       <SceneAmbience view={view} />
-      <RoomTabBar tabs={hasHeroTab ? ["map", "hero", "journal", "room"] : ["map", "journal", "room"]} current={shown.tab} unseen={unseen} label="Розділи кампанії" className="lg:hidden" />
+      {isLow ? <RoomTitle view={view} className={shown.tab === "room" ? "col-start-2 row-start-2 px-3 pt-2" : "sr-only"} /> : <RoomTabBar {...tabBar} unseen={unseen} className="lg:hidden" />}
       <div
         style={{ [SIDE_PANEL_SIZE.cssVar]: `${sidePanelWidth}px`, [DOCKED_JOURNAL_SIZE.cssVar]: `${dockedJournalHeight}px` } as CSSProperties}
-        className={cn("min-h-0 flex-1 lg:grid lg:grid-rows-[auto_minmax(0,1fr)_auto]", shown.isSideFolded ? "lg:grid-cols-[minmax(0,1fr)_3.75rem]" : "lg:grid-cols-[minmax(0,1fr)_clamp(22rem,var(--side-panel-width),100%_-_30rem)]")}
+        className={cn("min-h-0 flex-1", isLow && "col-start-2 row-start-3", "lg:grid lg:grid-rows-[auto_minmax(0,1fr)_auto]", shown.isSideFolded ? "lg:grid-cols-[minmax(0,1fr)_3.75rem]" : "lg:grid-cols-[minmax(0,1fr)_clamp(22rem,var(--side-panel-width),100%_-_30rem)]")}
       >
         <RoomPanel tab="map" className={cn(shown.tab === "map" ? "flex" : "hidden", "h-full lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:flex")}>
           <CombatTurnProvider combat={combat}>
@@ -84,6 +87,24 @@ export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPe
         {shown.isJournalDocked && !shown.isSideFolded ? <PanelResizeHandle panel={DOCKED_JOURNAL_SIZE} size={dockedJournalHeight} onSave={useGameSessionStore.getState().resizeDockedJournal} className="hidden lg:col-start-2 lg:row-start-3 lg:block" /> : null}
         <div ref={setToolPanelSlot} data-map-statblock-scroll className="relative z-20 hidden h-full min-h-0 overflow-y-auto overscroll-contain border-l border-white/10 bg-slate-950 p-2 lg:col-start-2 lg:row-start-2 lg:[&:not(:empty)]:block" />
       </div>
+    </div>
+  );
+}
+
+/// Телефон боком: назад, кидки й вкладки стоять стовпцем ліворуч, під великим пальцем, тож мапа має всю висоту. Мапа при повороті лишається на своєму місці в дереві, інакше світ відкривався б наново.
+const LOW_ROOM = "group/room grid grid-cols-[4rem_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] md:pb-[var(--safe-bottom)]";
+/// Світ на весь екран накриває меню сайту, а стовпець лишається поруч: вкладки й вихід видно завжди.
+const ABOVE_FULL_WORLD = "group-has-[[data-full-world]]/room:fixed group-has-[[data-full-world]]/room:inset-y-0 group-has-[[data-full-world]]/room:left-0 group-has-[[data-full-world]]/room:z-[75] group-has-[[data-full-world]]/room:w-[calc(4rem+var(--safe-left))] group-has-[[data-full-world]]/room:pb-[calc(0.125rem+var(--safe-bottom))] group-has-[[data-full-world]]/room:pl-[calc(0.125rem+var(--safe-left))] group-has-[[data-full-world]]/room:pt-[calc(0.125rem+var(--safe-top))]";
+
+function RoomSideColumn({ view, children }: { view: GameSessionView; children: ReactNode }) {
+  const gamesHref = useGamesHref();
+  return (
+    <div data-room-column className={cn("row-span-3 flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain border-r border-white/10 bg-slate-950 p-0.5 [scrollbar-width:none]", ABOVE_FULL_WORLD)}>
+      <Link href={gamesHref("/games")} aria-label="До списку кампаній" className="grid h-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10">
+        <ChevronLeft className="h-5 w-5" aria-hidden />
+      </Link>
+      <RollTargetSwitch view={view} isColumn />
+      {children}
     </div>
   );
 }
@@ -166,14 +187,7 @@ function GameRoomHeader({ view, hintSlotRef, isMapShown }: GameRoomHeaderProps) 
         <ChevronLeft className="h-5 w-5" aria-hidden />
         <span className="hidden sm:inline">Кампанії</span>
       </Link>
-      <div className={cn("min-w-0 flex-1", isMapShown && "md:[@media(pointer:fine)]:max-w-56 md:[@media(pointer:fine)]:flex-none")}>
-        <h1 className="truncate font-rpg-display text-lg leading-tight text-slate-50 sm:text-xl">{view.name}</h1>
-        <div className="flex items-center gap-1.5 text-xs text-slate-400">
-          {view.myRole === "GM" ? <Crown className="h-3.5 w-3.5 text-arcane-300" aria-hidden /> : null}
-          {view.myRole === "GM" ? "Ви майстер" : "Ви гравець"}
-          {view.isArchived ? " · в архіві" : ""}
-        </div>
-      </div>
+      <RoomTitle view={view} className={cn("min-w-0 flex-1", isMapShown && "md:[@media(pointer:fine)]:max-w-56 md:[@media(pointer:fine)]:flex-none")} />
       <div ref={hintSlotRef} aria-label="Підказки мапи" className={cn("hidden max-h-[2.625rem] min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 overflow-hidden text-xs text-slate-400", isMapShown && "md:[@media(pointer:fine)]:flex")} />
       <div className="hidden min-w-0 items-center gap-2 lg:flex">
         <SceneSwitch view={view} />
@@ -181,5 +195,18 @@ function GameRoomHeader({ view, hintSlotRef, isMapShown }: GameRoomHeaderProps) 
       </div>
       <RollTargetSwitch view={view} />
     </header>
+  );
+}
+
+function RoomTitle({ view, className }: { view: GameSessionView; className: string }) {
+  return (
+    <div className={className}>
+      <h1 className="truncate font-rpg-display text-lg leading-tight text-slate-50 sm:text-xl">{view.name}</h1>
+      <div className="flex items-center gap-1.5 text-xs text-slate-400">
+        {view.myRole === "GM" ? <Crown className="h-3.5 w-3.5 text-arcane-300" aria-hidden /> : null}
+        {view.myRole === "GM" ? "Ви майстер" : "Ви гравець"}
+        {view.isArchived ? " · в архіві" : ""}
+      </div>
+    </div>
   );
 }

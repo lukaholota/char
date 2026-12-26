@@ -1,5 +1,5 @@
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { findPushEnd } from "@/rules/world3d/movement/place";
+import { findPushEnd, stayAtEdge } from "@/rules/world3d/movement/place";
 import { findDistanceMm, toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { CrewActor } from "../actors/actor-crew";
 import { toRef } from "../session/world-hands";
@@ -8,7 +8,7 @@ import type { WorldOrder } from "../session/world-sync";
 import { PickTool, type PickKit } from "./pick-tool";
 
 /// movedMm null — у той бік край світу.
-export type PushCard = { feet: number; movedMm: number | null; stoppedBy: "wall" | "actor" | null; fallMm: number; dice: number };
+export type PushCard = { feet: number; movedMm: number | null; stoppedBy: "wall" | "actor" | null; fallMm: number; dice: number; slideMm: number };
 
 const STEP_FEET = 5;
 export const MIN_PUSH_FEET = 5;
@@ -55,12 +55,11 @@ export class PushPick extends PickTool<PushCard> {
     const body = findActorBody(actor.view.size);
     const from = this.findFrom(actor);
     const { at } = actor.view;
-    const push = findPushEnd(this.kit.context.stage.space, at, [at[0] - from[0], at[2] - from[2]], toMm(this.feet), body, this.listObstacles(actor));
-    const edge: Vec3Mm | null = push && [push.at[0], push.at[1] + push.fallMm, push.at[2]];
-    const isAfloat = edge !== null && this.staysAfloat(actor, edge);
+    const pushed = findPushEnd(this.kit.context.stage.space, at, [at[0] - from[0], at[2] - from[2]], toMm(this.feet), body, this.listObstacles(actor));
+    const push = pushed && this.staysAfloat(actor, pushed.edge) ? stayAtEdge(pushed, at) : pushed;
     this.canPush = push !== null;
-    this.showGhost(actor, body, isAfloat ? edge : (push?.at ?? null));
-    this.kit.onCard({ feet: this.feet, movedMm: push?.movedMm ?? null, stoppedBy: push?.stoppedBy ?? null, fallMm: isAfloat ? 0 : (push?.fallMm ?? 0), dice: isAfloat ? 0 : (push?.dice ?? 0) });
+    this.showGhost(actor, body, push?.at ?? null);
+    this.kit.onCard({ feet: this.feet, movedMm: push?.movedMm ?? null, stoppedBy: push?.stoppedBy ?? null, fallMm: push?.fallMm ?? 0, dice: push?.dice ?? 0, slideMm: push?.slideMm ?? 0 });
   }
 
   protected steer(code: string): boolean {

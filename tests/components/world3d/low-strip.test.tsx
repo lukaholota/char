@@ -53,6 +53,17 @@ it("обрана ціль: імʼя, відстань і найважливіш�
   expect(screen.getByRole("list", { name: "Обрані цілі" })).toBeTruthy();
 });
 
+it("ступінь укриття й КБ стоять першими в підказці, і вона переноситься, а не обрізається", () => {
+  const cover = "половинне укриття (+2 до КБ)";
+  showCards({ targeting: target([7]), targetCard: { ...NOTES, facts: ["19 фт", "у межах дальності"], cover } });
+  const strip = screen.getByRole("button", { name: /Гоблін · 19 фт · у межах дальності/ });
+  const note = screen.getByText(`${cover} · За укриттям · Перешкода: ціль лежить`);
+  expect(note.className).toContain("line-clamp-2");
+  expect(note.className).not.toContain("truncate");
+  fireEvent.click(strip);
+  expect(screen.getByText(`19 фт · у межах дальності · ${cover}`)).toBeTruthy();
+});
+
 it("кілька зарядів: рядок каже, скількох ще бракує", () => {
   showCards({ targeting: target([7, 8], 3) });
   expect(screen.getByRole("button", { name: "Обрано 2 з 3: Гоблін, Огр" })).toBeTruthy();

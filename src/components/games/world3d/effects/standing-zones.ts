@@ -154,7 +154,7 @@ export class StandingZones {
     const bornAt = startsAt - (isGrowing ? 0 : 10);
     const common = { at, volume, meters: 0, hold: shown.hold, reach: reach.texture, palette, bornAt, lasts: ALWAYS, opens: OPENS_SECONDS, seed: slot + 0.37 };
     if (wash) this.washes.show({ ...common, look: wash });
-    if (cloud) this.clouds.show({ ...common, look: cloud.look, strength: cloud.strength, hold: null, swirl: 0 });
+    if (cloud) this.clouds.show({ ...common, look: cloud.look, strength: cloud.strength, hold: null, swirl: 0, drift: cloud.drift });
     this.clouds.hold(reach.texture, shown.hold);
     if (!strands) return;
     const colors = { core: new Color(palette.core), body: new Color(palette.body), edge: new Color(palette.edge), dark: new Color(palette.dark) };

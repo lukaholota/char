@@ -9,6 +9,7 @@ import { MM_PER_FOOT, type Vec3Mm } from "@/rules/world3d/units";
 import { ActorCrew } from "../../actors/actor-crew";
 import { forgetHeroAssets, loadHeroAssets } from "../../actors/hero-figure";
 import type { WorldPerson } from "../../actors/people";
+import { findGraphics } from "../../graphics-presets";
 import { openSound } from "../../sound/open-sound";
 import type { SoundPlayer } from "../../sound/sound-cue";
 import { WorldStage, type Quality } from "../../world-stage";
@@ -44,7 +45,7 @@ export class GalleryStage {
   isPaused = false;
 
   constructor(private readonly props: Props) {
-    this.stage = new WorldStage(props.canvas, props.quality);
+    this.stage = new WorldStage(props.canvas, findGraphics(props.quality));
     this.crew = new ActorCrew({ stage: this.stage, overlay: props.overlay, isCalm: props.isCalm, wake: () => undefined });
     this.document.settings.hour = props.hour;
   }

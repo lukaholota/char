@@ -90,9 +90,11 @@ interface MainStatsSlideProps {
   beastForm?: BeastFormView;
   pinnedResources?: React.ReactNode;
   isInRoom?: boolean;
+  /// Нуль хітів у 2024 знімає форму на сервері, тож її стан треба перечитати.
+  onFallen?: () => void;
 }
 
-const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isReadOnly, beastForm, pinnedResources, isInRoom }: MainStatsSlideProps) {
+const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isReadOnly, beastForm, pinnedResources, isInRoom, onFallen }: MainStatsSlideProps) {
   /// Правки завжди пишуться у власний лист, а не в синтетичний: інакше «зберегти» записало б
   /// персонажу характеристики ведмедя.
   const editablePers = beastForm?.ownPers ?? pers;
@@ -422,6 +424,7 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
         return;
       }
       writeCombatState({ ...previous, ...res });
+      if (res.currentHp !== undefined && res.currentHp <= 0) onFallen?.();
       router.refresh();
     });
     return next;

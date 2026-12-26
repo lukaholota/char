@@ -57,7 +57,12 @@ export class ModelStore {
 
   /// Зброю тримають лише деякі моделі, тож її матеріал і тканина приходять із першою з них.
   openRack(quality: "high" | "light"): Promise<GearRack> {
-    this.rack ??= this.insist(async () => (await import("../actors/held-gear")).GearRack.open(this.shared, quality, this.leaving.signal));
+    this.rack ??= this.insist(async () => {
+      const { GearRack } = await import("../actors/held-gear");
+      /// Після виходу спільну комору вже закрито: нова лишилася б у памʼяті.
+      this.leaving.signal.throwIfAborted();
+      return GearRack.open(this.shared, quality);
+    });
     this.rack.catch(() => { this.rack = null; });
     return this.rack;
   }

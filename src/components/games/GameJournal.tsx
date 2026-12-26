@@ -8,6 +8,7 @@ import { loadOlderGameEvents, useGameSessionLiveStore, type GameConnectionStatus
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import { GameRollEntry, GameRollingEntry } from "./GameRollEntry";
+import { findRollAuthor } from "./find-roll-author";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { buildRollVerdict } from "@/lib/components/game/roll-verdict";
 import { hasRollResult, isBareCast } from "@/rules/game-roll";
@@ -166,7 +167,7 @@ function LatestRollAnnouncer({ events }: { events: GameRollEventView[] }) {
   const latest = events.at(-1);
   useEffect(() => {
     if (!latest) return;
-    if (announcedSeqRef.current !== null && latest.seq > announcedSeqRef.current) setText(latest.source === "MESSAGE" || isBareCast(latest) ? `${latest.persName ?? latest.authorName}: ${latest.label}` : `${latest.persName ?? latest.authorName}: ${latest.label} — ${describeRollResult(latest) ?? "результат прихований"}`);
+    if (announcedSeqRef.current !== null && latest.seq > announcedSeqRef.current) setText(describeLatestRoll(latest));
     announcedSeqRef.current = Math.max(announcedSeqRef.current ?? 0, latest.seq);
   }, [latest]);
   return (
@@ -174,6 +175,11 @@ function LatestRollAnnouncer({ events }: { events: GameRollEventView[] }) {
       {text}
     </p>
   );
+}
+
+function describeLatestRoll(event: GameRollEventView) {
+  const line = `${findRollAuthor(event, useGameSessionLiveStore.getState().view?.creatures).name}: ${event.label}`;
+  return event.source === "MESSAGE" || isBareCast(event) ? line : `${line} — ${describeRollResult(event) ?? "результат прихований"}`;
 }
 
 function describeRollResult(event: GameRollEventView) {

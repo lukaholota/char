@@ -1,7 +1,8 @@
 import { splitWallByOpenings, type WallPiece } from "@/rules/world3d/solids";
+import { findStepTop, listWallSteps, type WallStep } from "@/rules/world3d/broken-top";
 import type { WallNode } from "@/rules/world3d/nodes";
-import { createDice, hashText, mixTint, type MeshWriter, type Tint } from "./mesh-writer";
-import type { WallEnd } from "./wall-site";
+import { createDice, hashText, mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
+import type { WallEnd, WallSite } from "./wall-site";
 
 const M = 0.001;
 const COURSE = 0.28;
@@ -12,7 +13,9 @@ const OVERHANG = 0.2;
 const RING_WOOD: Tint = [1.45, 1.22, 0.95];
 
 type LogWall = Pick<WallNode, "id" | "yaw" | "size">;
-type Log = { middle: number; bottom: number; top: number; tone: Tint; swell: number; taper: number; shift: number };
+type Log = { middle: number; bottom: number; top: number; tone: Tint; swell: number; taper: number; shift: number; wear?: LogWear };
+/// Руїна сіра від дощу, темна й мохната знизу. openSides — боки під небом.
+type LogWear = { openSides: readonly number[] };
 type Bend = { y: number; depth: number; normal: readonly [y: number, z: number]; shade: number; along: number };
 
 /// Сусідні стіни рубають зі зсувом на пів колоди. Зсув бере напрям стіни, тож на розі він завжди різний.
@@ -30,15 +33,42 @@ export function listLogs({ id, yaw, size }: LogWall, peak = 0): Log[] {
 }
 
 /// Стіна з круглих колод: видно лише боки, пази й випуски з кільцями, схованих граней немає.
-export function layLogs(writer: MeshWriter, node: WallNode, ends: readonly [WallEnd, WallEnd]) {
+export function layLogs(writer: MeshWriter, node: WallNode, { ends, openSides }: Pick<WallSite, "ends" | "openSides">) {
   const wall = node.size[1] * M;
   const gable = (node.gable ?? 0) * M;
-  const logs = listLogs(node, gable);
+  const wear = node.top === "broken" ? { openSides } : undefined;
+  const logs = listLogs(node, gable).map((log) => ({ ...log, wear }));
   const pieces = splitWallByOpenings(node);
   logs.forEach((log) => pieces.forEach((piece) => layLogPiece(writer, node, log, piece, ends)));
   for (const { x, width, bottom, top } of pieces) writer.lid(x * M, 0, width * M, node.size[2] * M * 0.96, bottom * M, top * M);
   if (gable) logs.filter(({ top }) => top > wall).forEach((log) => layGableLog(writer, node, log, wall, gable));
-  ends.forEach((end, index) => layLogEnds(writer, node, logs.filter(({ bottom }) => bottom < wall - 0.05), end, index ? 1 : -1));
+  const steps = listWallSteps(node);
+  ends.forEach((end, index) => layLogEnds(writer, node, logs, findStepTop(steps, (index ? 1 : -1) * node.size[0] / 2) * M, end, index ? 1 : -1));
+  steps.slice(1).forEach((step, index) => layBrokenLogs(writer, node, logs, steps[index], step));
+  if (wear) layLooseLog(writer, node, steps, logs[0]);
+}
+
+/// Зламані колоди стирчать над нижчим щаблем, кожна на свою довжину.
+function layBrokenLogs(writer: MeshWriter, node: WallNode, logs: readonly Log[], left: WallStep, right: WallStep) {
+  const [side, low, high] = left.top > right.top ? [1, right.top, left.top] as const : [-1, left.top, right.top] as const;
+  const dice = createDice(hashText(`${node.id}:${right.from}:broken`));
+  for (const log of logs.filter(({ bottom, top }) => top > low * M + 0.03 && bottom < high * M - 0.03)) {
+    const whole = { ...log, bottom: Math.max(log.bottom, low * M), top: Math.min(log.top, high * M) };
+    /// Колода, що лежить на щаблі, тримається довша; решту видно короткими обламками.
+    const longest = log.middle - low * M < 0.3 ? 0.95 : 0.42;
+    layLogTip(writer, whole, side, side * right.from * M - 0.02, side * right.from * M + 0.05 + longest * dice.roll() ** 1.4, (node.size[2] * M / 2) * log.swell * 0.97, dice);
+  }
+}
+
+/// Одна колода зʼїхала: лежить упоперек свого місця, і кінець звисає за стіну.
+function layLooseLog(writer: MeshWriter, node: WallNode, steps: readonly WallStep[], log: Log) {
+  const dice = createDice(hashText(`${node.id}:loose`));
+  const highest = Math.max(...steps.map(({ top }) => top));
+  const bed = steps.filter(({ top }) => top < highest).sort((left, right) => right.to - right.from - (left.to - left.from))[0];
+  if (!bed) return;
+  const [half, radius] = [Math.min(1.1, Math.max(0.5, ((bed.to - bed.from) / 2) * M)), (node.size[2] * M) / 2 * 0.8];
+  const lying = { ...log, middle: 0, bottom: -radius, top: radius, tone: mixTint(log.tone, 0.95) };
+  writer.at(((bed.from + bed.to) / 2) * M, bed.top * M + radius * 1.05, 0, () => { for (const side of [1, -1] as const) layLogTip(writer, lying, side, -0.01, half * dice.between(0.85, 1.05), radius, dice); }, dice.between(0.14, 0.26) * (dice.roll() < 0.5 ? 1 : -1), 0, dice.between(-0.09, 0.09));
 }
 
 /// Таємні двері мають лишатися тими самими колодами, що й стіна довкола.
@@ -57,7 +87,7 @@ function layLogPiece(writer: MeshWriter, node: WallNode, log: Log, piece: WallPi
   const bends = bendLog(log, node.size[2] * M / 2, bottom, top, writer.isLight);
   sweepLog(writer, log, bends, node.size[0] * M, () => [left, right]);
   const last = bends[bends.length - 1];
-  if (Math.abs(top - node.size[1] * M) > 0.002 || node.gable) return;
+  if (Math.abs(top - findStepTop(listWallSteps(node), piece.x) * M) > 0.002 || node.gable) return;
   writer.quad([left, top, last.depth], [right, top, last.depth], [right, top, -last.depth], [left, top, -last.depth]);
 }
 
@@ -84,45 +114,52 @@ function bendLog({ middle, bottom: low, top: high, swell }: Log, thick: number, 
 /// Крайні колоди обрізано знизу чи згори, але кривина в них та сама, що й у цілих.
 const findHalfHeight = (high: number, low: number, middle: number) => Math.max(high - middle, middle - low);
 
-function sweepLog(writer: MeshWriter, { tone, taper, shift }: Log, bends: readonly Bend[], length: number, findSpan: (y: number) => readonly number[]) {
+const readDamp = (y: number) => Math.max(0, 1 - Math.max(0, y) / 0.95);
+const weather = (tone: Tint, y: number): Tint => { const grey = (tone[0] + tone[1] + tone[2]) / 3; return [0.8, 0.94, 1.12].map((cool, index) => (tone[index] * 0.2 + grey * 0.8) * cool * (0.86 - 0.42 * readDamp(y))) as unknown as Tint; };
+
+function sweepLog(writer: MeshWriter, { tone, taper, shift, wear }: Log, bends: readonly Bend[], length: number, findSpan: (y: number) => readonly number[]) {
   writer.use({ layer: "timber" });
   for (const side of [1, -1]) for (let at = 1; at < bends.length; at += 1) {
     const [low, high] = [bends[at - 1], bends[at]];
     const corners = [[low, 0], [low, 1], [high, 1], [high, 0]].map(([bend, tip]) => ({ bend: bend as Bend, x: findSpan((bend as Bend).y)[side > 0 ? (tip as number) : 1 - (tip as number)] }));
     const [a, b, c, d] = corners.map(({ bend, x }): [number, number, number] => [x, bend.y, side * bend.depth * (1 + (taper * x) / length)]);
     const [na, nb, nc, nd] = corners.map(({ bend }): [number, number, number] => [0, bend.normal[0], side * bend.normal[1]]);
-    writer.quad(a, b, c, d, { normals: [na, nb, nc, nd], uvs: corners.map(({ bend, x }) => [x + shift, bend.along + shift * 1.7 + side * 0.4]), tints: corners.map(({ bend }) => mixTint(tone, bend.shade)) });
+    writer.quad(a, b, c, d, { normals: [na, nb, nc, nd], uvs: corners.map(({ bend, x }) => [x + shift, bend.along + shift * 1.7 + side * 0.4]), tints: corners.map(({ bend }) => mixTint(wear ? weather(tone, bend.y) : tone, bend.shade)), moss: wear?.openSides.includes(side) ? corners.map(({ bend }) => 0.03 + 0.6 * readDamp(bend.y)) : undefined });
   }
 }
 
-function layLogEnds(writer: MeshWriter, node: WallNode, logs: readonly Log[], end: WallEnd, side: 1 | -1) {
+function layLogEnds(writer: MeshWriter, node: WallNode, logs: readonly Log[], high: number, end: WallEnd, side: 1 | -1) {
   if (end === "joined") return;
   const [half, thick] = [node.size[0] * M / 2, node.size[2] * M / 2];
   const from = half + findNotch(end);
   const isCorner = typeof end === "object";
   const dice = createDice(hashText(`${node.id}:${side}:ends`));
   const reach = isCorner ? half + end.reach * M + OVERHANG : half + 0.02;
-  logs.forEach((log) => layLogTip(writer, log, side, isCorner ? from : half - 0.12, reach + dice.between(-0.035, 0.035), thick * log.swell * 0.97));
-  if (isCorner) return writer.lid(side * (from + reach) / 2, 0, reach - from, thick * 1.8, 0, node.size[1] * M);
+  logs.filter(({ bottom }) => bottom < high - 0.05).forEach((log) => layLogTip(writer, log, side, isCorner ? from : half - 0.12, reach + dice.between(-0.035, 0.035), thick * log.swell * 0.97));
+  if (isCorner) return writer.lid(side * (from + reach) / 2, 0, reach - from, thick * 1.8, 0, high);
   /// Вільний торець: у пази між колами не має бути видно порожнечі.
   writer.use({ layer: "darkwood", tint: [0.5, 0.5, 0.5] });
-  const [deep, high] = [thick * GROOVE * 1.15, node.size[1] * M];
+  const deep = thick * GROOVE * 1.15;
   writer.quad([side * half, 0, side * deep], [side * half, 0, -side * deep], [side * half, high, -side * deep], [side * half, high, side * deep]);
 }
 
-function layLogTip(writer: MeshWriter, { middle, bottom, top, tone, shift }: Log, side: 1 | -1, from: number, to: number, radius: number) {
+/// torn — кости злому: кінець навскіс і з тріскою, а не спиляний.
+function layLogTip(writer: MeshWriter, { middle, bottom, top, tone, shift, wear }: Log, side: 1 | -1, from: number, to: number, radius: number, torn?: Dice) {
   const steps = writer.isLight ? 8 : 12;
   const tall = findHalfHeight(top, bottom, middle);
+  const [lean, slant] = torn ? [torn.roll() * Math.PI * 2, torn.between(0.05, 0.22)] : [0, 0];
+  const tears = Array.from({ length: steps }, () => (torn ? torn.between(-0.05, 0.05) : 0));
+  const [wood, core] = [wear ? weather(tone, middle) : mixTint(tone, 0.8), wear ? weather(RING_WOOD, middle + 0.4) : RING_WOOD];
   const rim = Array.from({ length: steps + 1 }, (_, step) => {
     const angle = ((step + 0.5) / steps) * Math.PI * 2;
-    return { y: Math.min(top, Math.max(bottom, middle + Math.sin(angle) * tall)), z: Math.cos(angle) * radius, normal: [0, Math.sin(angle), Math.cos(angle)] as [number, number, number], along: angle * radius };
+    return { y: Math.min(top, Math.max(bottom, middle + Math.sin(angle) * tall)), z: Math.cos(angle) * radius, normal: [0, Math.sin(angle), Math.cos(angle)] as [number, number, number], along: angle * radius, to: Math.max(from, to + Math.sin(angle + lean) * slant + tears[step % steps]) };
   });
   for (let step = 0; step < steps; step += 1) {
     const [near, far] = side > 0 ? [rim[step + 1], rim[step]] : [rim[step], rim[step + 1]];
-    writer.use({ layer: "timber", tint: mixTint(tone, 0.8) });
-    writer.quad([side * from, near.y, near.z], [side * from, far.y, far.z], [side * to, far.y, far.z], [side * to, near.y, near.z], { normals: [near.normal, far.normal, far.normal, near.normal], uvs: [[from + shift, near.along], [from + shift, far.along], [to + shift, far.along], [to + shift, near.along]] });
-    writer.use({ layer: "timber", tint: RING_WOOD });
+    writer.use({ layer: "timber", tint: wood });
+    writer.quad([side * from, near.y, near.z], [side * from, far.y, far.z], [side * far.to, far.y, far.z], [side * near.to, near.y, near.z], { normals: [near.normal, far.normal, far.normal, near.normal], uvs: [[from + shift, near.along], [from + shift, far.along], [to + shift, far.along], [to + shift, near.along]] });
+    writer.use({ layer: "timber", tint: core });
     /// Волокна на торці лягають довкола серцевини: виходять річні кільця.
-    writer.triangle([side * to, middle, 0], [side * to, near.y, near.z], [side * to, far.y, far.z], [[shift + near.along * 0.2, shift], [shift + near.along * 0.2, shift + radius * 2.4], [shift + far.along * 0.2, shift + radius * 2.4]]);
+    writer.triangle([side * to, middle, 0], [side * near.to, near.y, near.z], [side * far.to, far.y, far.z], [[shift + near.along * 0.2, shift], [shift + near.along * 0.2, shift + radius * 2.4], [shift + far.along * 0.2, shift + radius * 2.4]]);
   }
 }

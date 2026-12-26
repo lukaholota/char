@@ -7,6 +7,7 @@ import { EMPTY_RUNTIME, type WallNode, type WorldNode, type WorldRuntime } from 
 import { parseWorldNode, parseWorldSettings } from "@/rules/world3d/parse";
 import { findWorldPath } from "@/rules/world3d/path";
 import { WORLD_PROPS } from "@/rules/world3d/props";
+import { buildNodeSolids } from "@/rules/world3d/solids";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
@@ -32,6 +33,14 @@ describe("бібліотека збірок", () => {
     for (const node of own) if (node.kind === "slab" && node.at[1] > -1000) expect(node.at[1], `${node.name ?? node.id} врівень із травою`).toBeGreaterThanOrEqual(50);
     const known = new Set(world.settings.levels.map(({ id }) => id));
     for (const node of own) if (node.level) expect(known.has(node.level), node.id).toBe(true);
+  });
+
+  it("начиння кімнат, прикраси стін, грядка й хвіртка не заступають ходи й огляду та не роблять підлогу важкою", () => {
+    const floor: WorldNode = { id: "floor", kind: "block", at: [0, -300, 0], yaw: 0, size: [6000, 300, 6000], material: "planks", shape: "box" };
+    const things = (["hide", "floorStraw", "feast", "wallShelf", "wallShield", "wallTrophy", "lanternHook", "gardenBed", "wicketGate"] as const).map((model): WorldNode => ({ id: model, kind: "prop", model, at: [0, 0, 0], yaw: 0, scale: 1 }));
+    const [bare, dressed] = [[floor], [floor, ...things]].map((nodes) => buildWorldSpace(nodes));
+    expect(things.flatMap((node) => buildNodeSolids(node, EMPTY_RUNTIME))).toEqual([]);
+    expect(dressed.listSurfaces(0, 0)).toEqual(bare.listSurfaces(0, 0));
   });
 
   it("Таверна й Млин приносять свої поверхи з назвами", () => {

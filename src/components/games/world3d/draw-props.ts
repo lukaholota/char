@@ -3,9 +3,45 @@ import { FURNITURE_DRAWS } from "./draw-furniture";
 import { MONUMENT_DRAWS } from "./draw-monuments";
 import { NATURE_DRAWS } from "./draw-nature";
 import { findStandInDraw } from "./draw-stand-in";
-import { mixTint, type Tint } from "./mesh-writer";
+import { mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
 import { findPackedModel } from "./prop-models";
 import { CLAY, boards, drawBarrel, drawCushion, drawLogs, drawPool, drawSheet, drawStraws, drawTuft, drawWheel, hoop, iron, legs, pickStoneTint, ring, wood, type Draw, type Spot } from "./prop-parts";
+
+/// Висоти рядів криниці й верх плит її вінця: нижче 0,9 м, бо все вище розріз перед камерою ховає.
+const [WELL_ROWS, WELL_RIM] = [[0, 0.21, 0.39, 0.59, 0.76], 0.86];
+
+/// Кожен камінь — подушка, що сходиться із сусідніми в темному шві: грубий профіль бачить ту саму кладку, без щілин у нутро.
+function drawWellRing(writer: MeshWriter, dice: Dice) {
+  const top = WELL_ROWS.length - 1;
+  writer.use({ layer: "hewn", tint: [0.3, 0.28, 0.25] });
+  writer.lathe([[0.775, 0], [0.775, WELL_ROWS[top]], [0.61, WELL_ROWS[top]], [0.61, 0.3]], 20);
+  const knots = writer.isLight ? [0, 0.12, 0.88, 1] : [0, 0.08, 0.5, 0.92, 1];
+  const isEdge = (index: number) => index === 0 || index === knots.length - 1;
+  /// turnwise — куди обходимо кільце, щоб лице каменя дивилося назовні чи всередину.
+  const lay = (count: number, by: number, turnwise: 1 | -1, findSpot: (along: number, out: number) => readonly [radius: number, y: number]) => {
+    const turn = dice.between(0, 6.283);
+    const joints = Array.from({ length: count }, (_, index) => turn + ((index + dice.between(-0.2, 0.2)) / count) * 6.283);
+    joints.forEach((from, index) => {
+      const to = index + 1 < count ? joints[index + 1] : joints[0] + 6.283;
+      const [shift, proud, tint] = [dice.between(0, 3), dice.between(0.045, 0.08), mixTint(pickStoneTint(dice), by * dice.between(0.85, 1.12))];
+      const bulges = knots.map(() => knots.map(() => proud + dice.between(-0.008, 0.008)));
+      const isJoint = (column: number, row: number) => isEdge(column) || isEdge(row);
+      const findAngle = (column: number) => turnwise * (from + (to - from) * knots[column]);
+      writer.use({ layer: "hewn", tint });
+      drawSheet(writer, knots.length - 1, knots.length - 1, (column, row): Spot => {
+        const [radius, y] = findSpot(knots[row], isJoint(column, row) ? 0 : bulges[row][column]);
+        return [Math.sin(findAngle(column)) * radius, y, Math.cos(findAngle(column)) * radius];
+      }, ([x, y, z], column) => [findAngle(column) * 0.84 + shift, y - Math.hypot(x, z) + shift], (column, row) => ({ tint: isJoint(column, row) ? mixTint(tint, 0.42) : tint }));
+    });
+  };
+  for (let row = 0; row < top; row += 1) {
+    const [low, high] = [WELL_ROWS[row], WELL_ROWS[row + 1]];
+    lay(dice.roll() < 0.5 ? 12 : 13, row ? 1 : 0.78, 1, (down, out) => [0.785 + out, high - (high - low) * down]);
+    if (row) lay(9, 0.7, -1, (down, out) => [0.605 - out * 0.6, high - (high - low) * down]);
+  }
+  /// Вінець стерли відрами: плити світліші й округлі, одним полотном зсередини через верх назовні.
+  lay(9, 1.1, 1, (along, out) => { const reach = along * 2 - 1; return [0.7 + reach * (0.13 + out * 0.5), WELL_ROWS[top] + (Math.abs(reach) === 1 ? 0 : WELL_RIM - WELL_ROWS[top] - 0.08 + out)]; });
+}
 
 const YARD: Partial<Record<PropModel, Draw>> = {
   firewood(writer, dice) {
@@ -42,10 +78,10 @@ const YARD: Partial<Record<PropModel, Draw>> = {
     writer.at(0, 0.24, -0.52, () => drawWheel(writer, dice, 0.24, 6, 0.05));
   },
   well(writer, dice) {
-    for (let row = 0; row < 4; row += 1) for (let stone = 0; stone < 14; stone += 1) { const angle = ((stone + (row % 2) * 0.5) / 14) * 6.283; writer.use({ layer: "ashlar", tint: pickStoneTint(dice) }); writer.at(Math.sin(angle) * 0.72, 0.11 + row * 0.215, Math.cos(angle) * 0.72, () => writer.box([0, 0, 0], [0.31, 0.208, 0.25], 0.03), angle); }
+    drawWellRing(writer, dice);
     drawPool(writer, 0.34, (angle) => [Math.sin(angle) * 0.62, Math.cos(angle) * 0.62]);
     wood(writer, dice, "darkwood");
-    for (const side of [-1, 1]) writer.box([side * 0.76, 1.15, 0], [0.13, 2.3, 0.13]);
+    for (const side of [-1, 1]) writer.box([side * 0.7, 1.15, 0], [0.12, 2.3, 0.12]);
     writer.tube([[-0.82, 1.45, 0], [1, 1.45, 0]], [0.07], 9);
     writer.beam([1, 1.45, 0], [1, 1.2, 0.16], 0.04, 0.04);
     writer.use({ layer: "wool", tint: [0.65, 0.5, 0.32] });
@@ -217,8 +253,8 @@ const CAMP: Partial<Record<PropModel, Draw>> = {
 
 export const PROP_DRAWS: Partial<Record<PropModel, Draw>> = { ...FURNITURE_DRAWS, ...YARD, ...MILL, ...MONUMENT_DRAWS, ...CAMP, ...NATURE_DRAWS };
 
-/// Їхню тінь дає сама скеля. Власна лишалася б плямою на стіні, коли пласт сховано від камери згори. Осип стоїть на підлозі, тож тінь має.
-const SUNK_IN_ROCK: ReadonlySet<PropModel> = new Set<PropModel>(["rockStrata", "rockLedge"]);
+/// Їхню тінь дає сама скеля. Власна лишалася б плямою на стіні, коли пласт сховано від камери згори. Осип стоїть на підлозі, тож тінь має. Кристал світиться сам: від лампи над ним лягала б чорна зірка.
+const SUNK_IN_ROCK: ReadonlySet<PropModel> = new Set<PropModel>(["rockStrata", "rockLedge", "crystalCluster"]);
 
 export function findPropDraw(model: PropModel): Draw {
   const packed = findPackedModel(model);

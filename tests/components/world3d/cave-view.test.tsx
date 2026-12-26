@@ -1,9 +1,10 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { EMPTY_RUNTIME, type PropNode, type RoofNode } from "@/rules/world3d/nodes";
+import { findActorBody } from "@/rules/world3d/actor-body";
+import { EMPTY_RUNTIME, type PropNode, type RoofNode, type WorldNode } from "@/rules/world3d/nodes";
 import { findPropSpec } from "@/rules/world3d/props";
 import { buildWorldSpace } from "@/rules/world3d/space";
-import { buildSaltWorld, SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
+import { SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { Cutaway } from "@/components/games/world3d/cutaway";
@@ -14,17 +15,22 @@ import { createDice, MeshWriter } from "@/components/games/world3d/mesh-writer";
 import { RockCut } from "@/components/games/world3d/rock-cut";
 import { WorldMesh } from "@/components/games/world3d/world-mesh";
 import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
+import { expectStandable } from "../../fixtures/world3d/standing";
+import { buildLinedSaltWorld } from "./lined-salt";
 import { openWholePack } from "./open-packs";
 
 vi.mock("@/components/games/world3d/prop-models", async (load) => ({ ...(await load<object>()), findPackedModel: (name: string) => pack.get(name) ?? null }));
 
-const { nodes } = buildSaltWorld();
+const { nodes } = buildLinedSaltWorld();
 const space = buildWorldSpace(nodes, EMPTY_RUNTIME);
 const ground = readGround(nodes);
 const pack = openWholePack("public/world3d/structures", "cave");
 const QUARTERS = [0, 90, 180, 270];
 /// Середина зали, берег, підніжжя сходів, південний вхід, північна стіна.
-const SPOTS: Vec3Mm[] = [[0, 0, 0], [2500, 0, 2000], [-2200, 0, 900], [8500, 0, 1000], [1500, 0, 8500], [2500, 0, -6500]];
+const SPOTS: Vec3Mm[] = [[0, 0, 0], [2500, 0, 2000], [-2200, 0, 900], [8500, 0, 1000], [1500, 0, 8500], [2500, 0, -6100]];
+/// Герой посеред сходів до табору.
+const STAIRS: Vec3Mm = [13_000, 1800, 1000];
+const CAMP: Vec3Mm = [21_000, SALT_UPPER_MM, 1000];
 const AROUND_METERS = 1.5;
 
 /// Для правил гри пласт — не перешкода, тож затуляння видно лише за справжньою сіткою, обабіч грані.
@@ -72,7 +78,7 @@ function listCovering(at: Vec3Mm, yaw: number, distance: number): string[] {
 }
 
 describe("тіні скельних модулів", () => {
-  it.each([["rockStrata", true], ["rockLedge", true], ["rockHeap", false]] as const)("%s: втоплений у стіну — %s", (model, isFlush) => {
+  it.each([["rockStrata", true], ["rockLedge", true], ["crystalCluster", true], ["rockHeap", false]] as const)("%s: втоплений у стіну — %s", (model, isFlush) => {
     const writer = new MeshWriter();
     findPropDraw(model)(writer, createDice(1), null, "green");
     expect(writer.models.map((placed) => placed.isFlush)).toEqual([isFlush]);
@@ -80,6 +86,8 @@ describe("тіні скельних модулів", () => {
 });
 
 describe("озерна зала згори", () => {
+  it("герой справді може стати в кожній точці огляду", () => expectStandable(space, [...SPOTS, STAIRS, CAMP]));
+
   it.each([16, 40])("з %i м жоден видимий пласт не затуляє героя й підлоги довкола нього", (distance) => {
     const found = SPOTS.flatMap((at) => QUARTERS.map((yaw) => ({ at, yaw, covering: listCovering(at, yaw, distance) })));
     expect(found.filter(({ covering }) => covering.length)).toEqual([]);
@@ -90,7 +98,7 @@ describe("озерна зала згори", () => {
 const cells = Array.from({ length: 24 * 16 }, (_, index): [number, number] => [(index % 24) * 1500 - 17_250, Math.floor(index / 24) * 1500 - 9250]).flatMap(([x, z]): Vec3Mm[] => {
   const floor = space.findSurfaceNear([x, 0, z], 600);
   const isInHall = Math.hypot(x / 14_500, (z - 2000) / 9500) < 1.05;
-  return isInHall && floor && floor.y > -300 && space.isBodyClear([x, floor.y, z], 400, 1700) ? [[x, floor.y, z]] : [];
+  return isInHall && floor && floor.y > -300 && space.isBodyClear([x, floor.y, z], findActorBody("MEDIUM")) ? [[x, floor.y, z]] : [];
 });
 
 function cutFrom(at: Vec3Mm, yaw: number, distance: number, isWhole = false) {
@@ -125,8 +133,7 @@ describe("ближній схил озерної зали", () => {
   /// Зі сходів і збоку пласт над зрізаною скелею видно зсередини: чорні зубці й «дірки».
   it("не лишає пластів і осипу без скелі за ними, а далека стіна їх зберігає", () => {
     const lining = nodes.filter((node): node is PropNode => node.kind === "prop" && node.group === "Стіни печери");
-    const camp = [21_000, SALT_UPPER_MM, 1000] as const;
-    const found = [...views, [[13_000, 1300, 1000], 90, 16] as const, [camp, 90, 16] as const, [camp, 270, 16] as const].map(([at, yaw, distance]) => {
+    const found = [...views, [STAIRS, 90, 16] as const, [CAMP, 90, 16] as const, [CAMP, 270, 16] as const].map(([at, yaw, distance]) => {
       const { cutaway, rock } = openCave([...at] as Vec3Mm, yaw, distance);
       const shown = lining.filter((node) => cutaway.findTopLimit(node.id) > node.at[1]);
       const bare = shown.filter((node) => {
@@ -167,7 +174,7 @@ describe("ближній схил озерної зали", () => {
   });
 
   it("сходить від підлоги сусідньої зали рівно, а не сходинками сітки", () => {
-    const { rock, camera } = cutFrom([13_000, 1300, 1000], 90, 16);
+    const { rock, camera } = cutFrom(STAIRS, 90, 16);
     const readTop = (x: number, z: number) => rock.findTop(x, z, ground.findHeight(x, z)!, ground);
     const spots = Array.from({ length: 12 * 24 }, (_, index): [number, number] => [15 + (index % 12), Math.floor(index / 12) - 11]).filter(([x, z]) => [[0, 0], [1, 0], [0, 1]].every(([dx, dz]) => ground.findHeight(x + dx, z + dz)! > SALT_UPPER_MM / 1000 - 0.1));
     expect(camera.x).toBeGreaterThan(20);
@@ -177,7 +184,7 @@ describe("ближній схил озерної зали", () => {
 
   /// Різкий стик зрізів двох зал на освітленій породі видно прямою складкою. Рядки ближче за x = 3,5 м — власний схил зрізу.
   it("стик зрізів табору й озерної зали плавний", () => {
-    const { rock } = cutFrom([13_000, 1300, 1000], 90, 16);
+    const { rock } = cutFrom(STAIRS, 90, 16);
     const step = 0.25;
     const readTop = (x: number, z: number) => rock.findTop(x, z, 60, ground);
     const bends = Array.from({ length: 106 * 128 }, (_, index) => [3.5 + (index % 106) * step, Math.floor(index / 106) * step - 16]).map(([x, z]) =>
@@ -268,5 +275,57 @@ describe("ближній схил озерної зали", () => {
     expect(land.length).toBeGreaterThan(0);
     expect(land.filter((mesh) => mesh.customDepthMaterial || mesh.customDistanceMaterial)).toEqual([]);
     world.dispose();
+  }, 60_000);
+});
+
+/// Печера з редактора: зона зали, склепіння над нею й колона, вища за голову героя.
+describe("склепіння й камера в залі", () => {
+  const vault: RoofNode = { id: "vault", kind: "roof", shape: "vault", material: "rock", at: [0, 5000, 0], yaw: 30, size: [24_000, 3000, 18_000] };
+  const column: PropNode = { id: "column", kind: "prop", model: "caveColumn", at: [3000, 0, -3000], yaw: 0, scale: 1 };
+  const hall: WorldNode = { id: "hall", kind: "zone", at: [0, 0, 0], yaw: 0, size: [22_000, 5000, 16_000], use: "interior" };
+  const cave = [vault, column, hall];
+  const room = buildWorldSpace(cave, EMPTY_RUNTIME);
+  const look = (camera: Vector3) => {
+    const cutaway = new Cutaway(new PartStates());
+    cutaway.show(cave, (key) => cave.findIndex(({ id }) => id === key));
+    for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at: [0, 0, 0], camera, distance: camera.length() }, room, 0.5);
+    return [vault, column].map(({ id }) => cutaway.findTopLimit(id));
+  };
+
+  it("з висоти очей стеля й колона цілі, хоч би де під нею стояла камера", () => {
+    for (const camera of [[0, 1.7, 4], [-6, 2.4, 3], [5, 5.6, 0]]) expect(look(new Vector3(...camera))).toEqual([Infinity, Infinity]);
+  });
+
+  it("над склепінням і збоку від нього камера бачить залу згори", () => {
+    for (const camera of [[0, 14, 10], [0, 9, 0], [0, 10, 16]]) expect(look(new Vector3(...camera))[0]).toBeLessThanOrEqual(vault.at[1]);
+  });
+
+  /// Відкрите склепіння не робить відкритою стіну, що стоїть на дорозі погляду.
+  it("стіна між камерою під склепінням і героєм і далі зрізається", () => {
+    const wall: WorldNode = { id: "wall", kind: "wall", at: [0, 0, 3000], yaw: 0, size: [8000, 3500, 400], material: "rock", openings: [] };
+    const divided = [...cave, wall];
+    const cutaway = new Cutaway(new PartStates());
+    cutaway.show(divided, (key) => divided.findIndex(({ id }) => id === key));
+    const space = buildWorldSpace(divided, EMPTY_RUNTIME);
+    for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at: [0, 0, 0], camera: new Vector3(0, 2.4, 6), distance: 6.5 }, space, 0.5);
+    expect(cutaway.findTopLimit("wall")).toBeLessThan(3000);
+    expect([vault, column].map(({ id }) => cutaway.findTopLimit(id))).toEqual([Infinity, Infinity]);
+  });
+
+  it("льох і склеп під дахом чи помостом відкриваються як раніше: правило лише для склепінь", () => {
+    const lid: WorldNode = { id: "lid", kind: "slab", at: [0, 5000, 0], yaw: 0, size: [24_000, 300, 18_000], material: "planks", holes: [] };
+    const attic: RoofNode = { ...vault, id: "attic", shape: "gable", material: "planks" };
+    for (const cover of [lid, attic]) {
+      const cellar = [cover, { ...column, at: [0, 0, 2000] } satisfies PropNode, hall];
+      const space = buildWorldSpace(cellar, EMPTY_RUNTIME);
+      const findLimits = (camera: Vector3) => {
+        const cutaway = new Cutaway(new PartStates());
+        cutaway.show(cellar, (key) => cellar.findIndex(({ id }) => id === key));
+        for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at: [0, 0, 0], camera, distance: camera.length() }, space, 0.5);
+        return [cover, column].map(({ id }) => cutaway.findTopLimit(id));
+      };
+      expect(findLimits(new Vector3(0, 1.7, 4))[1], cover.id).toBeLessThan(5000);
+      expect(findLimits(new Vector3(0, 14, 10))[0], cover.id).toBe(-Infinity);
+    }
   });
 });

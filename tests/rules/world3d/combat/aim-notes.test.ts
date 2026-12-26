@@ -5,7 +5,7 @@ import { toMm } from "@/rules/world3d/units";
 const SWORD = { reachFeet: 5, normalFeet: null, longFeet: null };
 const DAGGER = { reachFeet: 5, normalFeet: 20, longFeet: 60 };
 const ask = (feet: number, change: Partial<AimAsk> = {}, line: Partial<AimAsk["line"]> = {}) =>
-  describeAim({ ruleset: "RULES_2014", kind: "attack", isDexteritySave: false, range: DAGGER, attacker: [], target: [], isFoeAdjacent: false, ...change, line: { gapMm: toMm(feet), riseMm: 0, cover: "none", isSeen: true, ...line } });
+  describeAim({ ruleset: "RULES_2014", kind: "attack", isDexteritySave: false, range: DAGGER, attacker: [], target: [], isFoeAdjacent: false, ...change, line: { gapMm: toMm(feet), riseMm: 0, cover: "none", isSeen: true, isBehindMerlon: false, isBehindGlass: false, ...line } });
 
 describe("підказки до удару", () => {
   it("дальність: рукою, кидком, далеко, задалеко й невідома", () => {
@@ -46,6 +46,9 @@ describe("підказки до удару", () => {
     expect(ask(20, { kind: "save", isDexteritySave: true }, { cover: "threeQuarters" }).coverBonus).toBe(5);
     expect(ask(20, { kind: "save" }, { cover: "half" }).coverBonus).toBe(0);
     expect(ask(20, { kind: "other", target: ["restrained"] }, { cover: "half", isSeen: false })).toMatchObject({ coverBonus: 0, advantages: [], warnings: ["цілі не видно"] });
-    expect(ask(20, {}, { cover: "total", isSeen: false }).warnings).toEqual(["повне укриття — прямо не поцілити"]);
+    expect(ask(20, {}, { cover: "total", isSeen: false })).toMatchObject({ disadvantages: ["цілі не видно"], warnings: ["повне укриття — прямо не поцілити"] });
+    expect(ask(20, {}, { cover: "total", isBehindGlass: true })).toMatchObject({ disadvantages: [], warnings: ["ціль видно, але між вами зачинене вікно чи прозора стіна — прямо не поцілити"] });
+    expect(ask(20, {}, { cover: "total", isSeen: false, isBehindGlass: true })).toMatchObject({ warnings: ["повне укриття — прямо не поцілити"] });
+    expect(ask(20, {}, { cover: "total", isSeen: false, isBehindMerlon: true })).toMatchObject({ disadvantages: [], warnings: ["зубець закриває ціль — ступіть до проміжку"] });
   });
 });

@@ -1,0 +1,138 @@
+import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlightStep, GatherStep, SparksStep, WashStep } from "./effect-steps";
+import { SHAFT_FALLS_MS } from "./effect-timing";
+
+/// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
+export const paint = (core: string, body: string, edge: string, dark: string): EffectPalette => ({ core, body, edge, dark });
+export const FLAME = paint("#fff0c2", "#ff7a1c", "#c22a06", "#4d4139");
+export const FROST = paint("#f6fcff", "#b4e2fa", "#5fb0e6", "#5d7c90");
+export const POISON = paint("#e6f7ae", "#8fb84a", "#476a2a", "#26331a");
+export const ACID = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
+export const RADIANT = paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a");
+export const MOON = paint("#f7fbff", "#b9d4ff", "#6d8fd8", "#28324a");
+export const THUNDER = paint("#f6f3ff", "#c3c8dd", "#7d86ab", "#30344a");
+export const GRAVE = paint("#d9d3e6", "#7b6a96", "#3b2b4d", "#0b0810");
+export const VIOLET = paint("#f0d9ff", "#a35bd6", "#5b2494", "#120819");
+export const LIFE = paint("#fff6d2", "#ffbe48", "#f08a12", "#6b5a32");
+export const ARCANE = paint("#f4f6ff", "#8fb4ff", "#4a5fe0", "#141a38");
+export const FOREST = paint("#e9ffc2", "#8ccf55", "#3f7d2c", "#1d2a12");
+
+export const STEEL = paint("#ffffff", "#c9d2dc", "#76808c", "#23272d");
+export const RIFT = paint("#efffd8", "#9be06a", "#8a4fd0", "#1a0f26");
+export const FEY = paint("#fff4d8", "#ff9fd8", "#6fc05a", "#23301c");
+export const DREAD = paint("#c9b8ea", "#3a2752", "#1a0f28", "#06030a");
+export const PULSE = paint("#eef0ff", "#8c86ff", "#4a36c8", "#120f30");
+export const BREW = paint("#fbffa8", "#cfd832", "#77801a", "#2b3008");
+
+export const present = (recipe: EffectRecipe, palette: EffectPalette, steps: readonly EffectStep[], sounds: readonly EffectSound[], windupMs = 200): EffectPresentation => ({ recipe, palette, windupMs, steps, sounds, lightShare: 0.5 });
+
+export const gather = (size: number, motes: number, lasts = 210): GatherStep => ({ kind: "gather", from: "start", at: 0, lasts, size, motes, swirl: 1 });
+export const say = (name: string, place: EffectSound["place"], gain: number, more: Partial<EffectSound> = {}): EffectSound => ({ name, from: "impact", at: 0, gain, place, ...more });
+export const burst = (place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, more: Partial<SparksStep> = {}): SparksStep => ({ kind: "sparks", from: "impact", at: 0, lasts: 700, place, form, amount, speed, pull: 4, size: 0.026, tint: "body", ...more });
+export const lightUp = (place: CloudStep["place"], strength: number, meters: number, lasts = 300): EffectStep => ({ kind: "flash", from: "impact", at: 0, lasts, place, strength, meters });
+export const puff = (look: CloudLook, place: CloudStep["place"], meters: number | null, lasts: number, opensMs: number, more: Partial<CloudStep> = {}): CloudStep => ({ kind: "cloud", from: "impact", at: 0, lasts, place, look, meters, opensMs, swirl: 0.6, strength: 0.7, ...more });
+export const leave = (look: WashStep["look"], place: WashStep["place"], meters: number | null, lasts: number, opensMs = 450): WashStep => ({ kind: "wash", from: "impact", at: 0, lasts, place, look, meters, opensMs });
+export const circle = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number, lasts: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts, place, form, radius, corners, count });
+
+/// Струмінь із рук: фронт, хмара й іскри йдуть одним відліком і не виходять за межу зони.
+export function buildSpray(palette: EffectPalette, look: "jet" | "frost", sound: string, tints: readonly SparksStep["tint"][], mark?: "scorch"): EffectPresentation {
+  const front = { from: "impact", at: 0, opensMs: 320 } as const;
+  return present("cone", palette, [
+    gather(0.15, 16),
+    { ...puff(look, "center", null, look === "jet" ? 1150 : 1500, 320, { strength: look === "jet" ? 1 : 0.5 }), ...front },
+    ...tints.map((tint) => burst("center", "cone", Math.ceil(110 / tints.length), 14, { ...front, lasts: 800, pull: 1, size: 0.03, tint })),
+    lightUp("source", look === "jet" ? 2.6 : 1.3, 7, look === "jet" ? 700 : 450),
+    ...(mark ? [leave(mark, "center", null, 2400, 420)] : []),
+  ], [say(sound, "source", 0.75)]);
+}
+
+export type BoltLook = { palette: EffectPalette; head: FlightStep["head"]; width: number; tailMs: number; speed: number; gapMs?: number; cloud: CloudLook; meters?: number; form: SparksStep["form"]; launch: string; hit: string; after?: readonly EffectStep[] };
+/// Снаряд у ціль: влучання має власний слід, промах летить повз.
+export const buildBolt = ({ palette, head, width, tailMs, speed, gapMs = 120, cloud, meters = 0.7, form, launch, hit, after = [] }: BoltLook) => present("projectile", palette, [
+  gather(0.17, 14),
+  { kind: "flight", from: "flight", at: 0, path: "straight", head, width, tailMs, metersPerSecond: speed, minMs: 130, maxMs: 460, gapMs },
+  puff(cloud, "targets", meters, 680, 130, { when: "hit" }),
+  burst("targets", form, 34, 4.6, { when: "hit" }),
+  burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
+  { kind: "flash", from: "impact", at: 0, lasts: 260, place: "targets", strength: 1.9, meters: 3.6, when: "hit" },
+  ...after,
+], [
+  { name: launch, from: "flight", at: 0, gain: 0.5, place: "source" },
+  say(hit, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" }),
+], 170);
+
+/// Стовп згори в межах циліндра правила; падає під час замаху й торкається землі разом із числом.
+export const PILLAR_FALLS = 240;
+export const buildPillar = (palette: EffectPalette, lasts: number, strength: number, sound: string, after: readonly EffectStep[] = []) => present("pillar", palette, [
+  gather(0.18, 16),
+  puff("pillar", "center", null, lasts + PILLAR_FALLS, PILLAR_FALLS, { from: "start", swirl: 0, strength }),
+  burst("center", "rise", 50, 2.2, { lasts: lasts * 0.7, pull: -0.8 }),
+  lightUp("center", 3.4, 10, Math.min(1400, lasts * 0.5)),
+  ...after,
+], [say(sound, "center", 0.8)], PILLAR_FALLS);
+
+/// Те, що лягає на місце й тримається.
+export const buildZone = (palette: EffectPalette, sound: string, steps: readonly EffectStep[]) => present("zone", palette, [gather(0.16, 14), ...steps], [say(sound, "center", 0.6)], 240);
+export const buildHaze = (palette: EffectPalette, look: CloudLook, strength: number, sound: string) => buildZone(palette, sound, [puff(look, "center", null, 6200, 1300, { swirl: 0.12, strength })]);
+
+/// Чари на тілі: кола обіймають героя, корона лишається над головою.
+export const buildBoon = (palette: EffectPalette, circles: readonly CirclesStep[], more: readonly EffectStep[] = [], sound = "arcane-hit", recipe: "boon" | "curse" = "boon") => present(recipe, palette, [
+  gather(0.14, 12), ...circles,
+  burst("targets", "swirl", 26, 1.5, { lasts: 1300, pull: -0.3, size: 0.018, tint: "core" }),
+  ...more,
+], [say(sound, "targets", 0.55)]);
+
+export const buildCurse = (palette: EffectPalette, corners: number, sound: string) => buildBoon(palette, [circle("crown", "targets", 0.34, corners, 2, 2200)], [
+  puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.5 }), burst("targets", "inward", 26, 1.4, { pull: 0 }),
+], sound, "curse");
+
+/// Прикликання: печать на землі, туман над нею, світло зсередини.
+export const buildSummon = (palette: EffectPalette, radius: number, corners: number, sound: string, after: readonly EffectStep[] = []) => present("summon", palette, [
+  gather(0.18, 18), circle("sigil", "center", radius, corners, 2, 2600),
+  leave("light", "center", radius * 1.15, 2300, 500),
+  puff("mist", "center", radius * 0.95, 1900, 600, { at: 350, swirl: 2.4, strength: 0.6 }),
+  burst("center", "rise", 46, 1.6, { at: 250, lasts: 1700, pull: -0.5, tint: "core" }),
+  lightUp("center", 2, 5, 1400), ...after,
+], [say(sound, "center", 0.65)]);
+
+export const buildBlast = (palette: EffectPalette, form: "ball" | "cone", place: "center" | "source", sound: string) => present("burst", palette, [
+  gather(0.2, 16),
+  { ...puff("mist", "center", null, 950, 240, { swirl: 0.2, strength: 0.28 }) },
+  burst("center", form, 120, 12, { opensMs: 240, lasts: 650, pull: 1, size: 0.028, tint: "core" }),
+  leave("ring", "center", null, 620), lightUp(place, 2.6, 8, 260),
+], [say(sound, place, 0.95)]);
+
+export const buildHealing = (more: readonly EffectStep[] = []) => present("touch", LIFE, [
+  gather(0.14, 14), circle("wrap", "targets", 0.5, 0, 2, 1300),
+  burst("targets", "rise", 40, 0.9, { lasts: 1400, pull: -0.3, size: 0.034 }),
+  puff("glow", "targets", 0.95, 1200, 420, { strength: 0.3 }), leave("light", "targets", 1.05, 1400), lightUp("targets", 1.8, 3, 1000), ...more,
+], [say("heal-breath", "targets", 0.65)]);
+
+export const drawStrands = (form: "web" | "vines" | "thorns", amount: number, width: number): EffectStep => ({ kind: "strands", from: "impact", at: 0, lasts: 5200, place: "center", form, amount, width });
+
+/// Хмара сили, що летить із рук до межі зони; усе інше додає саме закляття.
+export const buildFan = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present("cone", palette, [gather(0.16, 16), ...steps], sounds);
+/// Частинки, що за opensMs доходять до межі зони.
+export const spray = (amount: number, opensMs: number, more: Partial<SparksStep> = {}): SparksStep => burst("center", "cone", amount, 14, { opensMs, lasts: opensMs + 480, pull: 1, size: 0.03, ...more });
+/// Прибуття істоти: печать чи вихор на її місці, далі стоїть вона сама.
+export const buildArrival = (palette: EffectPalette, sound: string, steps: readonly EffectStep[], windupMs?: number) => present("summon", palette, [gather(0.18, 18), ...steps], [say(sound, "center", 0.65)], windupMs);
+export const onHit = <Step extends EffectStep>(step: Step): Step => ({ ...step, when: "hit" });
+
+/// Звук самого накладання, ще до дотику.
+export const cast = (name: string, gain: number): EffectSound => ({ name, from: "start", at: 40, gain, place: "source" });
+/// Чари, що беруться просто на тілі: ні польоту, ні променя.
+export const enchant = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[], recipe: "boon" | "curse" = "boon") => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
+export const speak = (palette: EffectPalette, count: number, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present("voice", palette, [{ kind: "syllables", from: "start", at: 40, lasts: 900, count }, ...steps], sounds);
+/// Нитка між заклиначем і ціллю.
+export const tie = (width: number, lasts: number): EffectStep => ({ kind: "beam", from: "impact", at: 0, lasts, path: "woven", along: "targets", width, branches: 0 });
+export const fly = (path: FlightStep["path"], head: FlightStep["head"], width: number, tailMs: number, metersPerSecond: number, more: Partial<FlightStep> = {}): FlightStep => ({ kind: "flight", from: "flight", at: 0, path, head, width, tailMs, metersPerSecond, minMs: 130, maxMs: 460, gapMs: 120, ...more });
+/// Снаряд, чиє влучання описане повністю окремо; промах завжди проходить повз.
+export const buildShot = (palette: EffectPalette, flights: FlightStep | readonly FlightStep[], launch: string, steps: readonly EffectStep[], sounds: readonly EffectSound[]) => present("projectile", palette, [
+  gather(0.17, 14), ...[flights].flat(), ...steps, burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
+], [{ name: launch, from: "flight", at: 0, gain: 0.5, place: "source" }, ...sounds, say("spell-pass", "targets", 0.35, { when: "miss" })], 170);
+/// Руна спалахує лише в мить накладання; далі закляття тримає речовина, світло або рух.
+const RUNE_MS = 380;
+export const rune = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts: RUNE_MS, place, form, radius, corners, count, isRune: true });
+/// Шматки речовини, а не іскри: непрозорі, тож видні й опівдні.
+export const toss = (chip: Chip, place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, size: number, more: Partial<SparksStep> = {}): SparksStep => burst(place, form, amount, speed, { chip, size, lasts: 1700, pull: 0.6, ...more });
+/// Річ зі світла: size — у метрах.
+export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size });

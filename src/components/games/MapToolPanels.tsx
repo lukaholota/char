@@ -85,7 +85,7 @@ function NewGridChoice({ onAdd, onFit }: { onAdd: () => void; onFit: () => void 
 function FitSteps({ tool }: { tool: GridTool }) {
   return (
     <>
-      <ol className="list-decimal space-y-2 pl-5 text-sm leading-snug text-slate-300 marker:text-slate-500">
+      <ol className="list-decimal space-y-2 pl-5 text-sm leading-snug text-slate-300 marker:text-slate-400">
         <li>Наблизьте мапу, щоб добре бачити намальовані лінії.</li>
         <li>
           Оберіть розмір квадрата — що більший, то точніше.

@@ -104,7 +104,7 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
       <SwitchRow label="Клітинки й шлях у футах поза боєм" isChecked={rules.isMoveGridOutsideCombat} onChange={(isMoveGridOutsideCombat) => setRules({ ...rules, isMoveGridOutsideCombat })} />
       <SwitchRow label={ROLL_SWITCH_LABELS.isRollInstant} isChecked={rules.isRollInstant} onChange={(isRollInstant) => setRules({ ...rules, isRollInstant })} />
       <SwitchRow label={ROLL_SWITCH_LABELS.isTrayClosedAfterRoll} isChecked={rules.isTrayClosedAfterRoll} onChange={(isTrayClosedAfterRoll) => setRules({ ...rules, isTrayClosedAfterRoll })} />
-      <p className="text-xs text-slate-500">Гравець може змінити ліміт і магію для свого героя на листі персонажа, а вікно атаки, шкоду, клітинки поза боєм і поведінку лотка — для себе в цій кампанії. У бою токени завжди ходять по клітинках.</p>
+      <p className="text-xs text-slate-400">Гравець може змінити ліміт і магію для свого героя на листі персонажа, а вікно атаки, шкоду, клітинки поза боєм і поведінку лотка — для себе в цій кампанії. У бою токени завжди ходять по клітинках.</p>
       <div className="grid grid-cols-2 gap-2">
         <Button type="submit" disabled={isPending} className="h-12 text-base">Зберегти</Button>
         <Button type="button" variant="ghost" onClick={onDone} className="h-12 text-base">Скасувати</Button>

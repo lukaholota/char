@@ -10,7 +10,6 @@ import { blockRays, listZoneSpots, type ZoneShape } from "../zone-space";
 import { buildLightReader, findSkyLighting, listShiningLamps, type PointLight, type WorldLamp } from "./light";
 
 export type SightEye = { at: Vec3Mm; body: Body; darkvisionFeet: number; isBlinded?: boolean };
-export type SightActor = VolumeTarget & { key: string };
 export type WorldSightInput = { space: WorldSpace; document: WorldDocument; runtime: WorldRuntime; eyes: readonly SightEye[]; carried?: readonly WorldLamp[]; zones?: readonly ZoneShape[] };
 /// Точку на поверхні питають трохи над нею: сама поверхня теж спиняє погляд.
 /// isZoneSeen — сама хмара чи стіна себе не ховає; ту, що світиться, видно й у темряві.
@@ -54,10 +53,6 @@ export function judgeSight({ sky, lamp }: PointLight, inDarkvision: boolean, inO
 }
 
 const isInOwnCell = (at: Vec3Mm, [x, y, z]: Vec3Mm) => Math.hypot(at[0] - x, at[2] - z) <= OWN_CELL_MM && y >= at[1] - EYE_LOW_MM - OWN_CELL_MM && y <= at[1] + OWN_CELL_MM * 2;
-
-/// Кого показати глядачеві: свої завжди при ньому. Невидимість чарами вирішує isTokenHiddenFromViewer, тут — лише очі.
-export const findSeenActorKeys = (sight: WorldSightView, actors: readonly SightActor[], ownKeys: ReadonlySet<string>): Set<string> =>
-  new Set(actors.filter((actor) => ownKeys.has(actor.key) || sight.isBodySeen(actor)).map(({ key }) => key));
 
 /// Чужий шлях починається там, де його вперше видно: інакше відповідь гравцеві видала б, звідки той прийшов.
 export function cutHiddenStart(points: readonly Vec3Mm[], isSeen: (point: Vec3Mm) => boolean): Vec3Mm[] {

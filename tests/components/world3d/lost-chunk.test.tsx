@@ -1,27 +1,33 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
+import { Toaster } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatureLookButton } from "@/components/games/hero-workshop/CreatureLookButton";
 import { HeroLookDialog } from "@/components/games/hero-workshop/HeroLookDialog";
 import { WorldEntry } from "@/components/games/WorldEntry";
 import { readWorldSnapshot } from "@/components/games/world-client";
 import { ModelShelf } from "@/components/games/world3d/workshop/import/ModelShelf";
+import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 
 /// import() чекає на модуль, як на проміс: доки failure є, він відмовляє тією самою помилкою, як обірваний чанк у збирача.
-const { chunk, asChunk } = vi.hoisted(() => {
-  const chunk = { failure: null as Error | null, asked: 0 };
+const { chunk, asChunk, canLose } = vi.hoisted(() => {
+  const chunk = { failure: null as Error | null, lostPart: null as string | null, asked: 0 };
   const refuse = (_: unknown, reject: (error: Error) => void) => { chunk.asked++; reject(chunk.failure!); };
-  const asChunk = (name: string) => Object.defineProperty({ [name]: () => <p>відкрито</p> }, "then", { get: () => (chunk.failure ? refuse : undefined) });
-  return { chunk, asChunk };
+  const asChunk = (name: string) => Object.defineProperty({ [name]: () => <p>відкрито</p> }, "then", { get: () => (chunk.failure && !chunk.lostPart ? refuse : undefined) });
+  const canLose = async (name: string, load: () => Promise<object>) => Object.defineProperty({ ...(await load()) }, "then", { get: () => (chunk.lostPart === name ? refuse : undefined) });
+  return { chunk, asChunk, canLose };
 });
 vi.mock("@/components/games/world3d/WorldRoom", () => asChunk("WorldRoom"));
+vi.mock("@/components/games/world-opening", (load) => canLose("world-opening", load<object>));
+vi.mock("@/components/games/hero-workshop/WorkshopDialog", (load) => canLose("WorkshopDialog", load<object>));
 vi.mock("@/components/games/world3d/workshop/HeroWorkshop", () => asChunk("HeroWorkshop"));
 vi.mock("@/components/games/world3d/workshop/creature/CreatureWorkshop", () => asChunk("CreatureWorkshop"));
 vi.mock("@/components/games/world3d/workshop/import/ImportWizard", () => asChunk("ImportWizard"));
 vi.mock("@/components/games/world-client", async (load) => ({ ...(await load<object>()), readWorldSnapshot: vi.fn(), canEnterAtOnce: () => false }));
 vi.mock("@/components/games/world3d/assets/library-client", async (load) => ({ ...(await load<object>()), readLibrary: async () => ({ assets: [], canImport: true }) }));
+vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
 vi.mock("@/components/games/CombatTracker", async () => ({ FoldedQueueContext: (await import("react")).createContext(false) }));
 vi.mock("@/components/games/MapCreatureTokens", async () => ({ OpenCreatureCardContext: (await import("react")).createContext(null) }));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: vi.fn() }) }));
@@ -48,7 +54,9 @@ beforeAll(async () => {
 beforeEach(() => {
   chunk.failure = LOST();
   chunk.asked = 0;
+  chunk.lostPart = null;
   reload.mockReset();
+  vi.mocked(captureGameEvent).mockReset();
   vi.mocked(readWorldSnapshot).mockReset().mockResolvedValue({} as WorldSnapshot);
   vi.stubGlobal("location", { ...window.location, reload });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -99,5 +107,24 @@ it("вхід у 3D памʼятає обрив чанка, навіть коли
   expect((await screen.findByRole("alert")).textContent).toContain("Немає звʼязку");
   setOnline(true);
   await press("Спробувати ще раз");
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it("про невдалий вхід звітуємо раз, навіть коли не приїхав сам чанк зі звітом", async () => {
+  chunk.lostPart = "world-opening";
+  await PLACES[0][1]();
+  expect((await screen.findByRole("alert")).textContent).toContain("Світ не завантажився");
+  expect(vi.mocked(captureGameEvent).mock.calls).toEqual([["game_world_failed", { reason: "server", device: "computer" }]]);
+  await press("Спробувати ще раз");
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it("аркуш без оболонки майстерні закриває її й каже чому", async () => {
+  chunk.lostPart = "WorkshopDialog";
+  const change = vi.fn();
+  show(<><Toaster /><HeroLookDialog persId={7} name="Каель" portraitUrl={null} isOpen onOpenChange={change} onPortraitChange={vi.fn()} /></>);
+  expect(await screen.findByText(/Майстерня не завантажилася/)).toBeTruthy();
+  expect(change).toHaveBeenCalledWith(false);
+  await press("Оновити");
   expect(reload).toHaveBeenCalledTimes(1);
 });

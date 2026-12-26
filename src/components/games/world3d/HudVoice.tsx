@@ -55,7 +55,7 @@ function OutcomeVoice({ myUserId, latest }: { myUserId: number; latest: RefObjec
       const seq = events.at(-1)?.seq ?? 0;
       if (seq <= lastSeq) return;
       /// Історія й пропущене без звʼязку приходять, поки стан не «live»: вони лишаються в журналі.
-      const lines = status === "live" ? describeOutcomes(events, lastSeq, myUserId, buildNameOf(latest.current)) : [];
+      const lines = status === "live" ? describeOutcomes(events, lastSeq, myUserId, latest.current.creatures) : [];
       lastSeq = seq;
       if (lines.length) setSpoken({ seq, text: lines.join(". ") });
     });

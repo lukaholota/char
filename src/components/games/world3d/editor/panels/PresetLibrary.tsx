@@ -1,16 +1,18 @@
 "use client";
 
-import { BookmarkPlus, SquareDashedMousePointer, Trash2 } from "lucide-react";
+import { BookmarkPlus, Pencil, Replace, SquareDashedMousePointer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { listPresets } from "@/rules/world3d/edit/presets";
+import type { WorldNode } from "@/rules/world3d/nodes";
 import type { PrefabSummary } from "@/server/db/game-world-prefabs";
-import { createPrefab, readPrefab, readPrefabs, removePrefab } from "../../assets/library-client";
-import { startPreset, startStamp } from "../editor-actions";
+import { changePrefab, createPrefab, readPrefab, readPrefabs, removePrefab } from "../../assets/library-client";
+import { listForPrefab, startPreset, startStamp } from "../editor-actions";
 import { countThings } from "../editor-names";
-import { IconButton, PanelButton, PanelPart } from "./fields";
+import { IconButton, PanelButton, PanelPart, TextField } from "./fields";
 import { LibraryList } from "./LibraryList";
 import { PresetRow } from "./PresetRow";
+import { VignetteList } from "./VignetteList";
 import { useEditor, useEditorState } from "./use-editor";
 import { OwnModels } from "../../workshop/import/OwnModels";
 
@@ -22,6 +24,7 @@ export function PresetLibrary() {
   const [mine, setMine] = useState<PrefabSummary[] | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
   const reload = useCallback(() => readPrefabs().then((prefabs) => { setMine(prefabs); setTrouble(null); }, (error: unknown) => setTrouble(explain(error))), []);
   useEffect(() => void reload(), [reload]);
 
@@ -36,6 +39,16 @@ export function PresetLibrary() {
     editor.notify(`«${group}» тепер у ваших заготовках: її можна поставити в будь-якій сцені.`);
   });
   const take = ({ id, name }: PrefabSummary) => run(async () => startStamp(editor, (await readPrefab(id)).nodes, `«${name}»`));
+  /// Список перечитуємо й після відмови: інакше стара ревізія відмовляла б і далі.
+  const change = ({ id, revision }: PrefabSummary, name: string, nodes?: readonly WorldNode[]) => run(async () => {
+    await changePrefab(id, revision, name, nodes).finally(reload);
+    setOpenId(null);
+    editor.notify(nodes ? `«${name}» оновлено: ${countThings(nodes.length)}.` : `Заготовка тепер зветься «${name}».`);
+  });
+  const replace = async (prefab: PrefabSummary, nodes: readonly WorldNode[]) => {
+    const isSure = await askToConfirm({ title: `Замінити вміст «${prefab.name}»?`, description: `Було: ${countThings(prefab.nodeCount)}. Стане вибране у сцені: ${countThings(nodes.length)}. Уже поставлені копії не зміняться.`, confirmLabel: "Замінити" });
+    if (isSure) await change(prefab, prefab.name, nodes);
+  };
   const drop = async ({ id, name }: PrefabSummary) => {
     if (!(await askToConfirm({ title: `Видалити «${name}»?`, description: "Заготовка зникне з вашого списку. Уже поставлені копії лишаться у сценах.", confirmLabel: "Видалити" }))) return;
     await run(async () => { await removePrefab(id); await reload(); });
@@ -43,6 +56,7 @@ export function PresetLibrary() {
 
   return (
     <>
+      <VignetteList />
       <LibraryList />
       <PresetList isBusy={isBusy} onSave={(group) => void save(group)} />
       <PanelPart title="Мої заготовки">
@@ -52,13 +66,30 @@ export function PresetLibrary() {
         <ul>
           {mine?.map((prefab) => (
             <PresetRow key={prefab.id} name={prefab.name} note={countThings(prefab.nodeCount)} isDisabled={isBusy} onTake={() => void take(prefab)}>
+              <IconButton icon={Pencil} label={`Змінити заготовку «${prefab.name}»`} isOn={openId === prefab.id} isDisabled={isBusy} onClick={() => setOpenId(openId === prefab.id ? null : prefab.id)} />
               <IconButton icon={Trash2} label={`Видалити заготовку «${prefab.name}»`} isDisabled={isBusy} onClick={() => void drop(prefab)} />
+              {openId === prefab.id ? <PrefabForm prefab={prefab} isBusy={isBusy} onRename={(name) => void change(prefab, name)} onReplace={(nodes) => void replace(prefab, nodes)} /> : null}
             </PresetRow>
           ))}
         </ul>
       </PanelPart>
       <OwnModels />
     </>
+  );
+}
+
+type FormProps = { prefab: PrefabSummary; isBusy: boolean; onRename: (name: string) => void; onReplace: (nodes: readonly WorldNode[]) => void };
+function PrefabForm({ prefab, isBusy, onRename, onReplace }: FormProps) {
+  const editor = useEditor();
+  useEditorState((state) => state.document);
+  useEditorState((state) => state.selection);
+  const nodes = listForPrefab(editor);
+  return (
+    <div className="grid w-full gap-2 px-2 pb-3">
+      <TextField label="Перейменувати" value={prefab.name} onCommit={onRename} />
+      <PanelButton icon={Replace} isDisabled={isBusy || !nodes.length} onClick={() => onReplace(nodes)}>{nodes.length ? `Замінити вибраним: ${countThings(nodes.length)}` : "Замінити вибраним"}</PanelButton>
+      {nodes.length ? null : <p className="text-sm text-slate-400">Спершу виберіть речі у сцені, тоді поверніться до «Заготовок».</p>}
+    </div>
   );
 }
 

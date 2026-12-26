@@ -45,7 +45,7 @@ uniform vec3 uDyes[${COUNT}],uSecond[${COUNT}]; uniform vec4 uFacts[${COUNT}],uM
 
 const READ_CLOTH = /* glsl */ `${HERO_READ_LIGHT}
   vec4 facts=uFacts[vKind], more=uMore[vKind]; vec2 at=vec2(vCloth.x/more.x,more.z>1.5?vCloth.y:vCloth.y/more.x); vec3 weave=texture(uCloth,vec3(at,facts.x)).rgb;
-  float cloud=textureLod(uCloth,vec3(vCloth*1.7+float(vKind)*.37,9.),5.).r*2.-1.; float light=weave.r*2., cavity=vShade.x, edge=vShade.y*2.-1.;
+  float cloud=textureLod(uCloth,vec3(vCloth*1.7+float(vKind)*.37,9.),5.).r*2.-1.; float light=weave.r*2., cavity=clamp(vShade.x,0.,1.), edge=clamp(vShade.y,0.,1.)*2.-1.;
   float gold=more.z<.5?0.:more.z<1.5?smoothstep(.8,1.08,light)*.42:smoothstep(.56,.72,light); vec3 albedo=mix(uDyes[vKind],uSecond[vKind],gold);
   albedo*=max(1.+(light-1.)*more.w,.05)*(1.+cloud*2.2); float deep=smoothstep(.95,.25,cavity), metal=max(facts.z,more.z>1.5?gold*.75:0.);
   albedo=mix(albedo,albedo*albedo*1.1+albedo*vec3(.18,.13,.15),deep*.75); float worn=smoothstep(.12,.7,edge+cloud*1.5)*facts.w; albedo=mix(albedo,albedo*1.5+vec3(.05,.035,.022),worn*(1.-metal*.6));
@@ -55,10 +55,6 @@ const READ_CLOTH = /* glsl */ `${HERO_READ_LIGHT}
   rough+=(brushed*.14+smudge*.5)*facts.z; diffuseColor.rgb*=1.+(brushed*.16+smudge*.3)*facts.z;`;
 /// У русі полотнище перевертається, а кістки плаща лише нахиляються: де нормаль розійшлася з гранню, править грань.
 const PUT_NORMAL = /* glsl */ ` { vec3 facet=normalize(cross(dFdx(-vViewPosition),dFdy(-vViewPosition))); normal=normalize(mix(facet,normal,smoothstep(-.1,.45,dot(facet,normal)))); vec3 slope=vec3((weave.gb*2.-1.)*more.y,1.); normal=normalize(findFrame(-vViewPosition,normal,at)*normalize(slope)); }`;
-/// Небо для відбиттів світле й нижче обрію, а заливка героя рівна: без цього сталь скидається на білу фарбу.
-const DARKEN_METAL_GROUND = /* glsl */ `
-  float skyward=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix).y, mirror=mix(1.,.3+.85*smoothstep(-.25,.4,skyward),metal);
-  reflectedLight.indirectSpecular*=mirror; diffuseColor.rgb*=mix(1.,mirror*.5,metal);`;
 
 export function createCostumeMaterial(shared: SharedUniforms, layers: IUniform<DataArrayTexture>, dyes: CostumeDyes = {}) {
   const facts = COSTUME_KINDS.map((kind) => ({ ...FINISHES[kind], dye: dyes[kind] ?? FINISHES[kind].dye }));
@@ -80,7 +76,7 @@ export function createCostumeMaterial(shared: SharedUniforms, layers: IUniform<D
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor=metal;")
       .replace("#include <normal_fragment_maps>", PUT_NORMAL)
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.sheenColor=(albedo*1.6+.03)*uSheen[vKind]*mix(.25,1.,cavity); { float matt=mix(1.,.06,smoothstep(.6,.85,facts.y)*(1.-facts.z)); material.specularColor*=matt; material.specularColorBlended*=matt; material.specularF90*=matt; }")
-      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${DARKEN_METAL_GROUND}\n${HERO_PUT_LIGHT}
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${HERO_PUT_LIGHT}
   float shine=smoothstep(.05,.7,cavity); reflectedLight.directSpecular*=shine; reflectedLight.indirectSpecular*=mix(.5,1.,shine); reflectedLight.directDiffuse*=mix(.72,1.,smoothstep(.1,.8,cavity));`)
       .replace("#include <fog_fragment>", HERO_PUT_FOG);
   });

@@ -159,7 +159,7 @@ function ObjectNameField({ name, onSave }: { name: string | null; onSave: (name:
   return (
     <label className="grid gap-1 text-sm text-slate-300">
       Назва
-      <input value={draft} maxLength={OBJECT_LIMITS.nameLength} placeholder="Без назви — просто декор" onChange={(event) => setDraft(event.target.value)} onBlur={save} onKeyDown={saveOnEnter} className="h-11 rounded-xl border border-white/10 bg-slate-950/60 px-3 text-base text-slate-100 placeholder:text-slate-500" />
+      <input value={draft} maxLength={OBJECT_LIMITS.nameLength} placeholder="Без назви — просто декор" onChange={(event) => setDraft(event.target.value)} onBlur={save} onKeyDown={saveOnEnter} className="h-11 rounded-xl border border-white/10 bg-slate-950/60 px-3 text-base text-slate-100 placeholder:text-slate-400" />
     </label>
   );
 }

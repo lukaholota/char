@@ -14,7 +14,7 @@ import type { PointerTool } from "../../session/world-extension";
 import type { WorldSession } from "../../session/world-session";
 import { changeTrial, stopTrial, strikeInTrial, useModelTrial, type TrialLight } from "../../../hero-workshop/model-trial";
 
-type Props = { session: WorldSession | null; quality: WorldQuality; onQuality: (quality: WorldQuality) => void };
+type Props = { session: WorldSession | null; playerRoomId?: number | null; quality: WorldQuality; onQuality: (quality: WorldQuality) => void };
 const LIGHTS: { value: TrialLight; label: string }[] = [{ value: "now", label: "Як зараз" }, { value: "sun", label: "Сонце" }, { value: "lamp", label: "Лампа" }];
 const STATUS_NOTES: Record<ReturnType<typeof useModelTrial.getState>["status"], StripNote> = {
   loading: { text: "Ставимо модель…", tone: "text-slate-300" },
@@ -27,15 +27,15 @@ const HERO_KEYS = /^(Enter|Space|Arrow.+)$/;
 const STILL_HANDS: PointerTool = { tap: () => true, menu: () => true, hover: () => true, press: (code) => HERO_KEYS.test(code), dragStart: () => false, dragMove() {}, dragEnd() {} };
 
 /// Доки картка стоїть у кімнаті, полиця знає, що модель є де приміряти.
-export function ModelTrialCard({ session, quality, onQuality }: Props) {
+export function ModelTrialCard({ session, playerRoomId = null, quality, onQuality }: Props) {
   const { trial, status } = useModelTrial();
   const isBusyElsewhere = useBusyHands();
   const isOn = trial !== null;
   const tellQuality = useRef(onQuality);
   useEffect(() => {
-    useModelTrial.setState({ isRoomOpen: true });
-    return () => useModelTrial.setState({ isRoomOpen: false, trial: null });
-  }, []);
+    useModelTrial.setState({ isRoomOpen: true, playerRoomId });
+    return () => useModelTrial.setState({ isRoomOpen: false, playerRoomId: null, trial: null });
+  }, [playerRoomId]);
   useEffect(() => {
     if (isBusyElsewhere) stopTrial();
   }, [isBusyElsewhere]);
@@ -45,11 +45,6 @@ export function ModelTrialCard({ session, quality, onQuality }: Props) {
     showRoomTab("map");
     return () => setQuality(readWorldQuality());
   }, [isOn]);
-  useEffect(() => {
-    if (!session || !isOn) return;
-    session.takeTool(STILL_HANDS);
-    return () => session.takeTool(null);
-  }, [session, isOn]);
   if (!trial) return null;
   const details = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 [&>*]:grow">
@@ -60,10 +55,22 @@ export function ModelTrialCard({ session, quality, onQuality }: Props) {
     </div>
   );
   return (
-    <LowStrip title="Примірка моделі" headline={trial.name} note={STATUS_NOTES[status]} details={details} closeLabel="Закрити примірку" onClose={stopTrial}>
-      {trial.isLiving ? <Button type="button" variant="outline" disabled={status !== "ready"} onClick={strikeInTrial} className="h-11 shrink-0 gap-2"><Swords className="h-4 w-4" aria-hidden />Удар</Button> : null}
-    </LowStrip>
+    <>
+      {session ? <StillHands session={session} /> : null}
+      <LowStrip title="Примірка моделі" headline={trial.name} note={STATUS_NOTES[status]} details={details} closeLabel="Закрити примірку" onClose={stopTrial}>
+        {trial.isLiving ? <Button type="button" variant="outline" disabled={status !== "ready"} onClick={strikeInTrial} className="h-11 shrink-0 gap-2"><Swords className="h-4 w-4" aria-hidden />Удар</Button> : null}
+      </LowStrip>
+    </>
   );
+}
+
+/// Окремо від картки: та живе довше за світ, і її ефекти не мають бачити сесію.
+function StillHands({ session }: { session: WorldSession }) {
+  useEffect(() => {
+    session.takeTool(STILL_HANDS);
+    return () => session.takeTool(null);
+  }, [session]);
+  return null;
 }
 
 /// Вибір цілі чи місця закляття важливіший за примірку.

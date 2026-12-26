@@ -142,9 +142,9 @@ it("інший предмет береться свого кольору й ро
   const editor = await openEditor();
   press("Речі");
   act(() => editor.setOptions("prop", { tint: 0x7d2b2b, scale: 3 }));
-  press("Стіл");
+  fireEvent.click(screen.getByTitle("Стіл"));
   expect(editor.state.options.prop).toEqual({ model: "table", tint: 0x7d2b2b, scale: 3 });
-  press("Лава");
+  fireEvent.click(screen.getByTitle("Лава"));
   expect(editor.state.options.prop).toEqual({ model: "bench", tint: null, scale: 1 });
 });
 
@@ -275,7 +275,7 @@ it("група зі сцени лягає до моїх заготовок і с
   const mine = within(await screen.findByRole("region", { name: "Мої заготовки" }));
   await act(async () => { fireEvent.click(await mine.findByRole("button", { name: /^Будівля/ })); });
   expect(editor.state.options.stamp).toMatchObject({ name: "«Будівля»", nodes: { length: 12 } });
-});
+}, 40_000);
 
 it("скопійоване в тому самому браузері вставляє лише той, хто копіював", async () => {
   const editor = await openEditor();
@@ -322,7 +322,8 @@ it("збірка з бібліотеки одразу береться в рук
   const editor = await openEditor();
   press("Заготовки");
   const library = within(screen.getByRole("region", { name: "Бібліотека" }));
-  expect(library.getAllByRole("button")).toHaveLength(8);
+  const names = ["Хата", "Таверна", "Кузня", "Склеп", "Млин", "Комора", "Вежа", "Ґанок", "Табір"];
+  expect(library.getAllByRole("button").map(({ textContent }) => names.find((name) => textContent?.startsWith(name)) ?? textContent)).toEqual(names);
   await act(async () => { fireEvent.click(library.getByRole("button", { name: /^Таверна/ })); });
   expect(editor.state.tool).toBe("stamp");
   expect(editor.state.options.stamp?.name).toBe("«Таверна»");

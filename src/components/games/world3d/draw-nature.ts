@@ -29,7 +29,7 @@ export const NATURE_DRAWS: Partial<Record<PropModel, Draw>> = {
     writer.lathe([[0.345, 0.49], [0, 0.503]], 20, { wobble });
   },
   log(writer) {
-    writer.use({ layer: "bark", tint: [0.62, 0.52, 0.42], moss: 0.05 });
+    writer.use({ layer: "bark", tint: [0.62, 0.52, 0.42], moss: 0.62 });
     writer.tube([[0, 0.24, -1.4], [0.04, 0.27, 0], [-0.03, 0.22, 1.4]], [0.27, 0.25, 0.22], 11, { capStart: false, capEnd: false });
     writer.use({ layer: "timber", tint: [1.3, 1.15, 0.95] });
     writer.tube([[0, 0.24, -1.4], [0, 0.24, -1.37]], [0.262, 0.262], 11);

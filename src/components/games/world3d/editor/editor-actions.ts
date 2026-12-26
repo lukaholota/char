@@ -9,13 +9,18 @@ import { removeOpening } from "@/rules/world3d/edit/openings";
 import { listPresets, packNodes, unpackNodes, type ReadNodes } from "@/rules/world3d/edit/presets";
 import { refitStairs } from "@/rules/world3d/edit/stairs";
 import { alignNodes, duplicateNodes, groupNodes, moveNodes, nameNextGroup, spreadNodes, turnNodes, type AlignPlace } from "@/rules/world3d/edit/transform";
+import { HALL } from "@/rules/world3d/edit/furnish-hall";
+import { HOMESTEAD } from "@/rules/world3d/edit/homestead";
+import { VIGNETTES, type VignetteId } from "@/rules/world3d/edit/vignette-sets";
 import { countThings, nameNode } from "./editor-names";
 import type { WorldEditor } from "./world-editor";
 
 const buildClipboardKey = (editor: WorldEditor) => `world3d:clipboard:${editor.session.context.readView().myUserId}`;
 
 const listFree = (editor: WorldEditor) => editor.listSelected().filter((node) => !node.isLocked && node.kind !== "terrain");
-const listWhole = (editor: WorldEditor) => addOwnLights(editor.document.nodes, editor.listSelected().filter(({ kind }) => kind !== "terrain"));
+const listWhole = (editor: WorldEditor, chosen = editor.listSelected()) => addOwnLights(editor.document.nodes, chosen.filter(({ kind }) => kind !== "terrain"));
+/// Вибір знімається, щойно беруть «Заготовки», тож беремо те, що було вибране перед тим.
+export const listForPrefab = (editor: WorldEditor) => listWhole(editor, editor.findNodes(editor.state.selection.length ? editor.state.selection : editor.state.left));
 const describe = (nodes: readonly WorldNode[]) => (nodes.length === 1 ? `«${nameNode(nodes[0])}»` : countThings(nodes.length));
 
 /// Перекриття, яке підняли, веде за собою сходи до себе.
@@ -103,7 +108,14 @@ export function pasteCopied(editor: WorldEditor) {
 }
 
 export function startStamp(editor: WorldEditor, nodes: readonly WorldNode[], name: string) {
-  editor.setOptions("stamp", { nodes: nodes.map(unlock), name });
+  editor.setOptions("stamp", { nodes: nodes.map(unlock), name, vignette: null });
+  editor.chooseTool("stamp");
+}
+
+const SPECIAL_SETS = { [HOMESTEAD]: "Хата з двором", [HALL]: "Наповнити залу" };
+
+export function startVignette(editor: WorldEditor, vignette: VignetteId | keyof typeof SPECIAL_SETS) {
+  editor.setOptions("stamp", { nodes: [], name: `«${vignette === HOMESTEAD || vignette === HALL ? SPECIAL_SETS[vignette] : VIGNETTES[vignette].name}»`, vignette, seed: editor.document.nodes.length });
   editor.chooseTool("stamp");
 }
 

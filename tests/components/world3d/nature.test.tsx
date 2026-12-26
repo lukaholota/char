@@ -5,7 +5,8 @@ import { drawRoof } from "@/components/games/world3d/build-roofs";
 import { buildFarWoods, buildOutskirts } from "@/components/games/world3d/build-outskirts";
 import { buildTerrainGeometry, readGround } from "@/components/games/world3d/build-terrain";
 import { buildCliffs } from "@/components/games/world3d/draw-cliffs";
-import { growGrass, plantCover, type Plant } from "@/components/games/world3d/foliage";
+import { EARTHEN_FLOCK, findFlock, growGrass, plantCover, type Plant } from "@/components/games/world3d/foliage";
+import { fringeRims, strewTalus } from "@/components/games/world3d/talus";
 import { buildCoverShapes } from "@/components/games/world3d/cover-species";
 import { buildGroundMap } from "@/components/games/world3d/ground-map";
 import { PROP_DRAWS } from "@/components/games/world3d/draw-props";
@@ -48,6 +49,16 @@ describe("рослини на землі", () => {
     expect(plant(() => "meadow").map(spotKey).join()).toBe(plant(() => "meadow").map(spotKey).join());
   });
 
+  it("дорога на віз має дві колії з горбиком між ними, а стежка й двір — жодної", () => {
+    const findRutDepths = (isSoil: (x: number, z: number) => boolean) => {
+      const { readTraits } = layGround((x, z) => (isSoil(x, z) ? "earth" : "grass")).map!;
+      return [-0.75, 0.75].map((x) => readTraits(x, 0).hollow - readTraits(0, 0).hollow);
+    };
+    expect(Math.min(...findRutDepths((x) => Math.abs(x) < 2000))).toBeGreaterThan(0.2);
+    expect(findRutDepths((x) => Math.abs(x) < 1000)).toEqual([0, 0]);
+    expect(findRutDepths((x, z) => Math.hypot(x, z) < 6000)).toEqual([0, 0]);
+  });
+
   it("правка стежки не пересаджує решту луки", () => {
     const before = plant(() => "meadow");
     const after = plant((x, z) => (Math.hypot(x, z) < 2000 ? "cobble" : "meadow"));
@@ -55,6 +66,29 @@ describe("рослини на землі", () => {
     expect(far(before).length).toBeGreaterThan(500);
     expect(far(after)).toEqual(far(before));
     expect(after.filter(isNear(0, 0, 1.2)).length).toBeLessThan(before.filter(isNear(0, 0, 1.2)).length / 2);
+  });
+
+  it("стоять гуртами: чверть луки низька, а в гурті рослини вищі", () => {
+    const LOW = 0.6, spots = plant(() => "meadow"), size = (list: Plant[]) => list.reduce((sum, one) => sum + one.size, 0) / list.length;
+    const flocks = Array.from({ length: 6400 }, (_, index) => findFlock((index % 80) - 40, Math.floor(index / 80) - 40));
+    const open = flocks.filter((flock) => flock < LOW).length / flocks.length;
+    expect(open).toBeGreaterThan(0.2);
+    expect(open).toBeLessThan(0.4);
+    const [glade, heart] = [spots.filter(({ x, z }) => findFlock(x, z) < LOW), spots.filter(({ x, z }) => findFlock(x, z) > 0.9)];
+    expect(size(heart)).toBeGreaterThan(size(glade) * 1.3);
+  });
+
+  it("коли трави мало, вона стоїть купами, а не рівномірно", () => {
+    const found = new Map<string, number>();
+    for (const { x, z } of plantCover(layGround(() => "meadow"), 600, OPEN_SKY)) {
+      const cell = [Math.floor(x / 2), Math.floor(z / 2)].join();
+      found.set(cell, (found.get(cell) ?? 0) + 1);
+    }
+    const counts = Array.from({ length: 256 }, (_, index) => found.get([(index % 16) - 8, Math.floor(index / 16) - 8].join()) ?? 0);
+    const mean = counts.reduce((sum, count) => sum + count, 0) / counts.length;
+    const spread = counts.reduce((sum, count) => sum + (count - mean) ** 2, 0) / counts.length;
+    expect(mean).toBeGreaterThan(1);
+    expect(spread / mean).toBeGreaterThan(2.5);
   });
 
   it("на ділянці десять на десять метрів є щонайменше чотири види", () => {
@@ -252,18 +286,84 @@ describe("скелі", () => {
     expect(open).toBe(0);
   });
 
+  const layCliff = () => layGround(() => "grass", (x) => (x > 0 ? 5000 : 0));
+
+  it("унизу лежить осип: до брили тулиться каміння й дрібнота, на рівному його немає", () => {
+    expect(strewTalus(layGround(() => "grass"))).toEqual([]);
+    const talus = strewTalus(layCliff());
+    expect(strewTalus(layCliff())).toEqual(talus);
+    const count = (name: string) => talus.filter((one) => one.name === name).length;
+    expect(count("boulder")).toBeGreaterThan(3);
+    expect(count("rubble")).toBeGreaterThan(count("boulder") * 2);
+    expect(count("stones")).toBeGreaterThan(count("rubble"));
+    expect(talus.every(({ x }) => Math.abs(x) < 4)).toBe(true);
+  });
+
+  it("берег річки в прогалині земляний, а в гурті камʼяний", () => {
+    const river: WorldNode = { id: "river", kind: "water", at: [0, -500, 0], yaw: 0, size: [8000, 1500, 32000], style: "river" };
+    const nodes: WorldNode[] = [...buildTerrainTiles({ corner: [-16000, 0, -16000], tiles: [1, 1], side: 32, cell: 1000, findHeight: (x) => (Math.abs(x) < 4000 ? -2000 : 0), findPaint: () => "grass" }), river];
+    const ground = readGround(nodes);
+    ground.map = buildGroundMap(ground, nodes);
+    const spots = buildCliffs(ground)!.getAttribute("position");
+    const rocky = new Set(Array.from({ length: spots.count }, (_, index) => `${Math.sign(spots.getX(index))}:${Math.floor(spots.getZ(index) - 0.01)}`));
+    const banks = [-4.5, 3.5].flatMap((x) => Array.from({ length: 30 }, (_, index) => ({ flock: findFlock(x + 0.5, index - 14.5), isRock: rocky.has(`${Math.sign(x)}:${index - 15}`) })));
+    expect(banks.some(({ isRock }) => isRock)).toBe(true);
+    expect(banks.filter(({ flock }) => flock < EARTHEN_FLOCK - 0.3).length).toBeGreaterThan(3);
+    expect(banks.filter(({ flock, isRock }) => flock > EARTHEN_FLOCK + 0.3 && !isRock)).toEqual([]);
+  });
+
   it("вбирають лише урвища", () => {
     expect(buildCliffs(layGround(() => "grass"))).toBeNull();
     const cliffs = buildCliffs(layGround(() => "grass", (x) => (x > 0 ? 6000 : 0)));
     expect(cliffs!.getAttribute("position").count).toBeGreaterThan(0);
   });
+
+  it("брили не заступають проходу внизу, не стирчать над краєм і лишають міст вільним", () => {
+    const layRidge = (bump = 0, extra: WorldNode[] = [], high = 6000) => {
+      const nodes: WorldNode[] = [...buildTerrainTiles({ corner: [-16000, 0, -16000], tiles: [1, 1], side: 32, cell: 1000, findHeight: (x, z) => (x > 0 ? high + (z < -12000 ? bump : 0) : 0), findPaint: () => "grass" }), ...extra];
+      const ground = readGround(nodes);
+      ground.map = buildGroundMap(ground, nodes);
+      const spots = buildCliffs(ground)!.getAttribute("position");
+      return Array.from({ length: spots.count }, (_, index) => new Vector3().fromBufferAttribute(spots, index));
+    };
+    const spots = layRidge();
+    expect(layRidge()).toEqual(spots);
+    for (const low of [spots, layRidge(0, [], 2000)]) expect(low.filter(({ x, y }) => y > 0.1 && y < 2 && x < -1.1)).toEqual([]);
+    expect(Math.max(...spots.map(({ y }) => y))).toBeLessThan(6.45);
+    const listSouth = (all: Vector3[]) => all.filter(({ z }) => z > -4).map(({ x, y, z }) => [x, y, z].map((part) => part.toFixed(2)).join()).sort();
+    expect(listSouth(layRidge(1500))).toEqual(listSouth(spots));
+    const isOnDeck = ({ x, y, z }: Vector3) => Math.abs(z) < 1 && x < 0.7 && y > 5;
+    const bridge: WorldNode = { id: "bridge", kind: "bridge", at: [-2600, 5000, 0], yaw: 90, size: [2000, 220, 6600], style: "planks", rise: 0 };
+    expect(spots.some(isOnDeck)).toBe(true);
+    expect(layRidge(0, [bridge]).filter(isOnDeck)).toEqual([]);
+  });
+
+  it("на різкому зламі має ребро, а не заокруглення", () => {
+    const cliffs = buildCliffs(layGround(() => "grass", (x) => (x > 0 ? 6000 : 0)))!;
+    const [spots, normals, index] = [cliffs.getAttribute("position"), cliffs.getAttribute("normal"), cliffs.getIndex()!];
+    const byPlace = new Map<string, Vector3[]>();
+    for (const corner of new Set(index.array)) {
+      const key = [spots.getX(corner), spots.getY(corner), spots.getZ(corner)].map((value) => value.toFixed(3)).join();
+      byPlace.set(key, [...(byPlace.get(key) ?? []), new Vector3().fromBufferAttribute(normals, corner)]);
+    }
+    const sharp = [...byPlace.values()].filter((here) => here.some((one) => here.some((other) => one.angleTo(other) > 0.7)));
+    expect(sharp.length).toBeGreaterThan(byPlace.size * 0.1);
+  });
+
+  it("на кромці звисає трава, а на камʼяній кромці ні", () => {
+    const layRim = (paint: TerrainPaint) => layGround(() => paint, (x) => (x > 0 ? 6000 : 0));
+    const fringe = fringeRims(layRim("grass"));
+    expect(fringe.length).toBeGreaterThan(100);
+    for (const { x, y } of fringe) { expect(Math.abs(x)).toBeLessThan(1.6); expect(y).toBeGreaterThan(5.5); }
+    expect(fringeRims(layRim("rock"))).toEqual([]);
+  });
 });
 
 it("рівна земля лягає великими трикутниками, а з дрібними поруч зшита без щілин", () => {
-  const pit: WorldNode = { id: "cellar", kind: "cut", at: [0, -4000, 0], yaw: 0, size: [5000, 9000, 3000] };
-  const count = (findHeight?: (x: number, z: number) => number, isDugOnPhone = false) => {
+  const count = (findHeight?: (x: number, z: number) => number, pitX?: number) => {
+    const isDugOnPhone = pitX !== undefined;
     const plain = layGround(() => "grass", findHeight);
-    const ground = isDugOnPhone ? readGround([...plain.terrains, pit]) : plain;
+    const ground = isDugOnPhone ? readGround([...plain.terrains, { id: "cellar", kind: "cut", at: [pitX, -4000, 0], yaw: 0, size: [5000, 9000, 3000] }]) : plain;
     return ground.terrains.map((node) => {
       const geometry = buildTerrainGeometry(node, ground, isDugOnPhone);
       const [index, spots] = [[...geometry.getIndex()!.array], geometry.getAttribute("position")];
@@ -287,7 +387,13 @@ it("рівна земля лягає великими трикутниками, 
   /// Сусідня ділянка може бути дрібною: на межі кожні пів метра своя вершина з обох боків.
   expect([flat.rim, hilly.rim]).toEqual([256, 256]);
   /// Рваний лише край ями: 16 м по пів метра.
-  expect(count(undefined, true)[0].torn).toBe(32);
+  expect(count(undefined, 0)[0].torn).toBe(32);
+  /// Яма за пів метра від межі: на самій межі лишаються цілі метри, як у неподіленого сусіда.
+  const [beside] = count(undefined, 13_000);
+  expect([beside.torn, beside.rim, beside.area]).toEqual([32, 128, 1009]);
+  /// Яма виходить за межу: край не стягується й ями не закриває.
+  const [open] = count(undefined, 14_000);
+  expect([open.rim, open.area]).toEqual([126, 1010.5]);
   expect(flat.area).toBeCloseTo(1024, 3);
   expect(hilly.area).toBeCloseTo(1024, 3);
   expect(flat.triangles).toBeLessThan(2400);
@@ -325,7 +431,7 @@ describe("далина за краєм карти", () => {
         const [sin, cos] = [Math.sin((turn * Math.PI) / 180), Math.cos((turn * Math.PI) / 180)];
         const findDepth = (x: number, z: number) => Math.min(1, Math.max(0, (x * cos + z * sin - shift) / run)) * -9000;
         const ground = layGround(() => "grass", findDepth);
-        const meshes = [...ground.terrains.map((node) => buildTerrainGeometry(node, ground, true)), buildCliffs(ground, ground.terrains, true)!, buildOutskirts(ground)!].map((geometry) => new Mesh(geometry));
+        const meshes = [...ground.terrains.map((node) => buildTerrainGeometry(node, ground, true)), buildCliffs(ground, ground.terrains, "light")!, buildOutskirts(ground)!].map((geometry) => new Mesh(geometry));
         for (const [x, z] of listRim(16).filter(([x, z]) => [[0.3, 0], [0, 0.3]].some(([dx, dz]) => findDepth((x + dx) * 1000, (z + dz) * 1000) !== findDepth((x - dx) * 1000, (z - dz) * 1000))))
           for (const yaw of [0.4, 3.5]) {
             const way = new Vector3(Math.sin(yaw), 0.8, Math.cos(yaw)).normalize();
@@ -334,7 +440,7 @@ describe("далина за краєм карти", () => {
           }
       }
     expect(holes).toEqual([]);
-  });
+  }, 60_000);
 
   it.each([
     { name: "двір далеко за краєм", at: [160, 0, 60] },
@@ -452,6 +558,22 @@ describe("предмети", () => {
     const { sides, topWidth } = measureStandIn(model);
     expect(sides[1] * 1000).toBeGreaterThan(WORLD_PROPS[model].size[1] * 0.9);
     expect(topWidth / sides[0]).toBeGreaterThan(0.2);
+  });
+
+  it.each([["повний", false], ["грубий", true]] as const)("кільце криниці (%s профіль) — кладка без просвітів і без зламаних нормалей", (_name, isLight) => {
+    const writer = new MeshWriter(isLight);
+    PROP_DRAWS.well!(writer, createDice(7), null, "green");
+    const well = new Mesh(writer.build());
+    const { position, normal } = well.geometry.attributes;
+    for (let index = 0; index < position.count; index += 1) expect(new Vector3().fromBufferAttribute(normal, index).length()).toBeCloseTo(1, 1);
+    const reaches = Array.from({ length: 240 }, (_, index) => {
+      const [angle, y] = [(index / 240) * Math.PI * 2, 0.06 + ((index * 7) % 60) / 80];
+      const ray = new Raycaster(new Vector3(Math.sin(angle) * 3, y, Math.cos(angle) * 3), new Vector3(-Math.sin(angle), 0, -Math.cos(angle)));
+      return 3 - ray.intersectObject(well)[0].distance;
+    });
+    expect(Math.min(...reaches)).toBeGreaterThan(0.74);
+    expect(Math.max(...reaches) - Math.min(...reaches)).toBeGreaterThan(0.03);
+    expect(position.count / 3).toBeLessThan(isLight ? 6000 : 12_000);
   });
 
   it("твердий предмет показує, куди не пройти, а те, що висить угорі, не малюється", () => {

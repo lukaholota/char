@@ -1,33 +1,40 @@
-import { Vector3 } from "three";
-import type { Dice, MeshWriter, Tint } from "./mesh-writer";
+import { Matrix4, Vector3 } from "three";
+import { mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
 import type { SurfaceLayer } from "./surface-layers";
 
-export type Season = "green" | "autumn";
+/// Зелений гай: green, споріднений olive, акцент gold. Осінній: autumn, споріднений gold, акцент rust.
+export type Season = "green" | "olive" | "gold" | "autumn" | "rust";
 type Spot = [number, number, number];
 type Species = {
   height: number; trunk: number; lowest: number; reach: number; limbs: number; rise: number; forks: number; clump: number; cards: number; cell: readonly [number, number];
-  weep: number; topping: number; bark: Tint; layer: "bark" | "birch"; leaves: Record<Season, readonly Tint[]>;
+  weep: number; topping: number; bark: Tint; layer: "bark" | "birch"; leaves: Record<Season, Tint>;
 };
 
-const GREENS: Tint[] = [[0.27, 0.36, 0.12], [0.33, 0.4, 0.13], [0.21, 0.31, 0.12]];
-const OAK: Species = { height: 7.9, trunk: 0.36, lowest: 0.32, reach: 2.9, limbs: 9, rise: 0.5, forks: 3, clump: 0.95, cards: 17, cell: [0, 0], weep: 0, topping: 0.5, bark: [0.85, 0.8, 0.74], layer: "bark", leaves: { green: GREENS, autumn: [[0.68, 0.34, 0.13], [0.78, 0.5, 0.17], [0.5, 0.26, 0.12], [0.46, 0.41, 0.15]] } };
-const MAPLE: Species = { ...OAK, height: 8.6, trunk: 0.27, reach: 2.3, limbs: 10, rise: 0.85, clump: 0.86, cell: [0, 1], topping: 0.6, bark: [1, 0.96, 0.9], leaves: { green: [[0.34, 0.42, 0.13], [0.26, 0.38, 0.14]], autumn: [[0.88, 0.56, 0.16], [0.7, 0.27, 0.12], [0.82, 0.42, 0.14]] } };
-const BIRCH: Species = { ...OAK, height: 8, trunk: 0.13, lowest: 0.3, reach: 1.5, limbs: 13, rise: 1.05, forks: 2, clump: 0.68, cards: 10, cell: [1, 0], weep: 0.75, topping: 0.5, bark: [1, 1, 1], layer: "birch", leaves: { green: [[0.36, 0.45, 0.16], [0.42, 0.47, 0.15]], autumn: [[0.9, 0.68, 0.2], [0.8, 0.64, 0.22], [0.58, 0.54, 0.18]] } };
+const OAK: Species = { height: 7.9, trunk: 0.36, lowest: 0.32, reach: 2.9, limbs: 9, rise: 0.5, forks: 3, clump: 0.95, cards: 17, cell: [0, 0], weep: 0, topping: 0.5, bark: [0.85, 0.8, 0.74], layer: "bark", leaves: { green: [0.27, 0.36, 0.12], olive: [0.39, 0.38, 0.12], gold: [0.68, 0.48, 0.15], autumn: [0.64, 0.36, 0.13], rust: [0.5, 0.25, 0.12] } };
+const MAPLE: Species = { ...OAK, height: 8.6, trunk: 0.27, reach: 2.3, limbs: 10, rise: 0.85, clump: 0.86, cell: [0, 1], topping: 0.6, bark: [1, 0.96, 0.9], leaves: { green: [0.3, 0.4, 0.14], olive: [0.43, 0.42, 0.13], gold: [0.82, 0.56, 0.16], autumn: [0.76, 0.42, 0.14], rust: [0.68, 0.27, 0.12] } };
+const BIRCH: Species = { ...OAK, height: 8, trunk: 0.13, lowest: 0.3, reach: 1.5, limbs: 13, rise: 1.05, forks: 2, clump: 0.68, cards: 10, cell: [1, 0], weep: 0.75, topping: 0.5, bark: [1, 1, 1], layer: "birch", leaves: { green: [0.38, 0.46, 0.16], olive: [0.52, 0.5, 0.17], gold: [0.9, 0.68, 0.2], autumn: [0.84, 0.58, 0.19], rust: [0.74, 0.42, 0.15] } };
 
 export type TreeCrown = { from: number; to: number; reach: number };
 /// Де листя може закрити героя (мм при scale 1): розтин світу відводить крону з погляду.
 export const TREE_CROWNS: Record<string, TreeCrown> = {
-  oak: { from: 2800, to: 9950, reach: 3900 },
-  birch: { from: 2500, to: 8400, reach: 1950 },
-  pine: { from: 600, to: 9700, reach: 2400 },
+  oak: { from: 2000, to: 10900, reach: 4500 },
+  birch: { from: 1800, to: 9300, reach: 2500 },
+  pine: { from: 450, to: 10600, reach: 2900 },
   deadTree: { from: 2250, to: 6200, reach: 2250 },
 };
 
 export const pick = <T,>(items: readonly T[], dice: Dice): T => items[Math.floor(dice.roll() * items.length)];
 export const vary = (tint: Tint, dice: Dice, spread = 0.16): Tint => { const by = dice.between(1 - spread, 1 + spread); return [tint[0] * by * dice.between(0.92, 1.1), tint[1] * by, tint[2] * by]; };
 
-export const drawOak = (writer: MeshWriter, dice: Dice, season: Season) => drawLeafTree(writer, dice, season, dice.roll() < 0.6 ? OAK : MAPLE);
-export const drawBirch = (writer: MeshWriter, dice: Dice, season: Season) => drawLeafTree(writer, dice, season, BIRCH);
+export const drawOak = (writer: MeshWriter, dice: Dice, season: Season) => growUnevenly(writer, dice, () => drawLeafTree(writer, dice, season, dice.roll() < 0.6 ? OAK : MAPLE));
+export const drawBirch = (writer: MeshWriter, dice: Dice, season: Season) => growUnevenly(writer, dice, () => drawLeafTree(writer, dice, season, BIRCH));
+export const drawPine = (writer: MeshWriter, dice: Dice) => growUnevenly(writer, dice, () => drawFir(writer, dice));
+
+/// Сусідні дерева різняться зростом до півтора раза й хиляться, а корені лишаються на землі: зсув, а не поворот.
+function growUnevenly(writer: MeshWriter, dice: Dice, draw: () => void) {
+  const [tall, wide, lean, side] = [dice.between(0.72, 1.12), dice.between(0.86, 1.02), dice.between(0, 0.085), dice.roll() * 6.283];
+  writer.within(new Matrix4().makeShear(0, 0, Math.sin(side) * lean, Math.cos(side) * lean, 0, 0).scale(new Vector3(wide, tall, wide)), draw);
+}
 
 /// Гілка з аркуша росте від кореня вздовж way; нормаль задає крона, а не картка, тож світло лягає на обʼєм.
 function putSprig(writer: MeshWriter, root: Vector3, way: Vector3, across: Vector3, normal: Vector3, frame: readonly [u: number, v: number, width: number, height: number], sway: number) {
@@ -68,7 +75,8 @@ function drawLeafTree(writer: MeshWriter, dice: Dice, season: Season, species: S
   const clumps: Vector3[] = [path[path.length - 1].clone().add(new Vector3(0, height * 0.02, 0))];
   const sunny = dice.roll() * 6.283;
   for (let index = 0; index < species.limbs; index += 1) clumps.push(...drawLimb(writer, dice, species, path, height, index, sunny));
-  const leaf = vary(pick(species.leaves[season], dice), dice, 0.1);
+  const shade = dice.between(0.92, 1.08);
+  const leaf = mixTint(species.leaves[season], shade);
   for (const clump of clumps) drawClump(writer, dice, species, clump, heart, height, vary(leaf, dice));
 }
 
@@ -133,19 +141,21 @@ function drawClump(writer: MeshWriter, dice: Dice, species: Species, middle: Vec
 
 const FIR: Tint = [1.4, 1.4, 1.3];
 
-/// Ялина: яруси лап спадають донизу, молоді верхні тягнуться вгору.
-export function drawPine(writer: MeshWriter, dice: Dice) {
+/// Ялина: лапи провисають одна на одну, верхні тягнуться вгору. Кожна четверта коротка й темна: вона закриває стовбур, і крона не світиться наскрізь.
+function drawFir(writer: MeshWriter, dice: Dice) {
   const height = dice.between(8.2, 9.4);
   const path = drawTrunk(writer, dice, height * 0.97, 0.21, "bark", [0.78, 0.66, 0.58]);
   const tone = vary(FIR, dice, 0.12);
-  const tiers = writer.isLight ? 22 : TIERS;
+  const [tiers, sunny] = [writer.isLight ? 22 : TIERS, dice.roll() * 6.283];
   for (let tier = 0; tier < tiers; tier += 1) {
     const share = Math.min(1, Math.max(0, (tier + dice.between(-0.35, 0.35)) / (tiers - 1)));
     const root = findOnPath(path, height * (0.12 + share * 0.86));
-    const count = Math.round(9 - share * 4.5);
+    const [count, broad] = [Math.round(9 - share * 4.5), dice.between(0.82, 1.12)];
     for (let index = 0; index < count; index += 1) {
       const angle = (index / count) * 6.283 + tier * 1.1 + dice.between(-0.3, 0.3);
-      drawBough(writer, dice, root, angle, ((1 - share) ** 0.95 * 1.95 + 0.14) * dice.between(0.55, 1.15), share, tone);
+      const isCore = index % 4 === 3;
+      const length = ((1 - share) ** 0.95 * 1.9 + 0.16) * (isCore ? 0.5 : dice.between(0.68, 1.12) * broad * (1 + 0.12 * Math.cos(angle - sunny)));
+      drawBough(writer, dice, root, angle, length, share, isCore ? [tone[0] * 0.42, tone[1] * 0.45, tone[2] * 0.48] : tone);
     }
   }
   const top = path[path.length - 1];
@@ -157,9 +167,10 @@ const TIERS = 27;
 /// Лапа ламається посередині й провисає кінцем: одна пласка картка видавала б себе збоку.
 function drawBough(writer: MeshWriter, dice: Dice, root: Vector3, angle: number, length: number, share: number, tone: Tint) {
   const flat = new Vector3(Math.sin(angle), 0, Math.cos(angle));
-  const roll = dice.between(-0.6, 0.6);
-  const across = new Vector3(Math.cos(angle), 0, -Math.sin(angle)).multiplyScalar(Math.cos(roll)).add(new Vector3(0, Math.sin(roll), 0)).multiplyScalar(Math.max(0.36, length * dice.between(0.42, 0.58)));
-  const droop = -0.4 + share * 0.9 + dice.between(-0.14, 0.14);
+  /// Картка, розгорнута до ока, а не до неба: збоку лапа має ширину, а не вигляд пилки.
+  const roll = dice.between(0.35, 1.05) * (dice.roll() < 0.5 ? -1 : 1);
+  const across = new Vector3(Math.cos(angle), 0, -Math.sin(angle)).multiplyScalar(Math.cos(roll)).add(new Vector3(0, Math.sin(roll), 0)).multiplyScalar(Math.max(0.36, length * dice.between(0.5, 0.68)));
+  const droop = -0.62 + share * 1.1 + dice.between(-0.14, 0.14);
   const normal = flat.clone().multiplyScalar(0.6).add(new Vector3(0, 0.8, 0)).normalize();
   const [column, shade] = [dice.roll() < 0.5 ? 0.004 : 0.504, dice.between(0.72, 1.2)];
   const near = flat.clone().multiplyScalar(length * 0.5).add(new Vector3(0, (droop + 0.12) * length * 0.5, 0));
@@ -171,7 +182,7 @@ function drawBough(writer: MeshWriter, dice: Dice, root: Vector3, angle: number,
     return putSprig(writer, root, near.add(far), across, normal, [column, 0.004, 0.492, 0.992], sway);
   }
   /// Біля стовбура темніше: світло туди не доходить.
-  for (const [from, way, low, part] of [[root, near, 0.004, 0.62], [root.clone().add(near), far, 0.5, 1]] as const) {
+  for (const [from, way, low, part] of [[root, near, 0.004, 0.5], [root.clone().add(near), far, 0.5, 1]] as const) {
     writer.use({ layer: "firs", tint: [tone[0] * shade * part, tone[1] * shade * part, tone[2] * shade * part] });
     putSprig(writer, from, way, across, normal, [column, low, 0.492, 0.496], sway * part);
   }
@@ -184,9 +195,10 @@ export function drawDeadTree(writer: MeshWriter, dice: Dice) {
   for (let index = 0; index < species.limbs; index += 1) drawLimb(writer, dice, species, path, species.height, index, sunny);
 }
 
+const BUSH_LEAVES: Record<Season, Tint> = { green: [0.27, 0.36, 0.12], olive: [0.37, 0.37, 0.15], gold: [0.5, 0.41, 0.22], autumn: [0.46, 0.33, 0.19], rust: [0.42, 0.26, 0.17] };
+
 export function drawBush(writer: MeshWriter, dice: Dice, season: Season) {
-  const leaves: Record<Season, readonly Tint[]> = { green: GREENS, autumn: [[0.58, 0.31, 0.14], [0.42, 0.4, 0.15], [0.62, 0.47, 0.17]] };
-  const leaf = vary(pick(leaves[season], dice), dice);
+  const leaf = vary(BUSH_LEAVES[season], dice, 0.08);
   const species: Species = { ...OAK, clump: 0.42, cards: 15, cell: [1, 1], reach: 0.55, topping: 0.85 };
   for (let stem = 0; stem < 6; stem += 1) {
     const [angle, out] = [stem * 2.4 + dice.roll(), stem ? dice.between(0.22, 0.46) : 0];
@@ -198,7 +210,7 @@ export function drawBush(writer: MeshWriter, dice: Dice, season: Season) {
 }
 
 export function drawFern(writer: MeshWriter, dice: Dice, season: Season) {
-  const tone: Tint = season === "autumn" ? [0.95, 0.66, 0.5] : [0.62, 0.66, 0.75];
+  const tone: Tint = season === "green" || season === "olive" ? [0.62, 0.66, 0.75] : [0.95, 0.66, 0.5];
   for (let frond = 0; frond < 11; frond += 1) {
     const [angle, length, cell] = [(frond / 11) * 6.283 + dice.between(-0.2, 0.2), dice.between(0.55, 0.82), dice.roll() < 0.5 ? 0 : 1];
     const [out, side] = [new Vector3(Math.sin(angle), 0, Math.cos(angle)), new Vector3(Math.cos(angle) * 0.4, 0, -Math.sin(angle) * 0.4)];

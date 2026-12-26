@@ -58,7 +58,7 @@ type GameEventProperties = {
   game_lighting_changed: { lighting: "off" | "bright" | "dim" | "dark" };
   game_light_placed: { preset: string; target: "scene" | "hero" | "creature" };
   game_map_tool_opened: { tool: MapTool };
-  game_world_opened: { seconds: number; device: "phone" | "tablet" | "computer"; quality: "high" | "light" | "economy"; after: WorldFailure | null };
+  game_world_opened: { seconds: number; device: "phone" | "tablet" | "computer"; quality: "ultra" | "high" | "light" | "economy"; after: WorldFailure | null };
   game_world_failed: { reason: WorldFailure; device: "phone" | "tablet" | "computer" };
   game_world_first_action: { seconds: number };
   game_world_first_route: { seconds: number };

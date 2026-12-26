@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, Minus, Plus, Swords } from "lucide-react";
 import { toast } from "sonner";
 import clsx from "clsx";
 import type { PersWithRelations } from "@/lib/actions/pers";
 import { applyHpChange } from "@/lib/actions/combat-actions";
-import { changeSpellPoints, spendPactSlot, spendSpellSlot } from "@/lib/actions/spell-slots";
+import { changeSpellPoints, restorePactSlot, restoreSpellSlot, spendPactSlot, spendSpellSlot } from "@/lib/actions/spell-slots";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { createOperationId } from "@/lib/offline/queue";
 import type { OfflineOperation } from "@/lib/offline/operations";
@@ -20,25 +20,26 @@ import { findCastingSpellPoints } from "@/rules/spell-points";
 import { findPersHouseRules } from "@/lib/logic/pers-house-rules";
 import { describeSlot } from "@/lib/components/characterSheet/shared/CastSpellMenu";
 import { openRoomRoll } from "@/lib/components/game/open-room-roll";
+import { buildSpentReturn } from "./build-spent-return";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type PersUpdate = (next: PersWithRelations) => void;
-type SlotSpendResult = { success: true } | { success: false; error: string };
+type SlotChange = "spend" | "restore";
+type SlotChangeResult = { success: true } | { success: false; error: string };
 type SlotOption = Exclude<CastingSlotOption, { kind: "FREE_USE" }>;
 
 export function DivineSmiteActions({ pers, onPersUpdate, isReadOnly }: { pers: PersWithRelations; onPersUpdate?: PersUpdate; isReadOnly?: boolean }) {
-  const commitSlotSpend = useSlotSpend(pers);
+  const changeSlot = useSlotChange(pers, onPersUpdate);
   const [isUndeadOrFiend, setIsUndeadOrFiend] = useState(false);
   const options = useMemo(() => listSmiteSlotOptions(pers), [pers]);
   if (isReadOnly || options.length === 0) return null;
 
   const smite = (option: SlotOption) => {
     if (option.remaining <= 0) return;
-    onPersUpdate?.(spendSlotLocally(pers, option));
-    commitSlotSpend(option);
-    openRoomRoll(buildSmiteRoll(option, isUndeadOrFiend));
+    const giveBack = buildSpentReturn(changeSlot(option, "spend"), () => changeSlot(option, "restore"), option.kind === "SPELL_POINTS" ? "Очки заклинань" : "Комірку");
+    openRoomRoll({ ...buildSmiteRoll(option, isUndeadOrFiend), spending: { giveBack } });
   };
 
   const hasSlots = options.some((option) => option.remaining > 0);
@@ -194,11 +195,12 @@ function listSmiteSlotOptions(pers: PersWithRelations): SlotOption[] {
   }).filter((option): option is SlotOption => option.kind !== "FREE_USE");
 }
 
-function spendSlotLocally(pers: PersWithRelations, option: SlotOption): PersWithRelations {
-  if (option.kind === "PACT_SLOT") return { ...pers, currentPactSlots: Math.max(0, (pers.currentPactSlots ?? 0) - 1) };
-  if (option.kind === "SPELL_POINTS") return { ...pers, spellPointsSpent: (pers.spellPointsSpent ?? 0) + option.cost };
+function changeSlotLocally(pers: PersWithRelations, option: SlotOption, change: SlotChange): PersWithRelations {
+  const step = change === "spend" ? -1 : 1;
+  if (option.kind === "PACT_SLOT") return { ...pers, currentPactSlots: Math.max(0, (pers.currentPactSlots ?? 0) + step) };
+  if (option.kind === "SPELL_POINTS") return { ...pers, spellPointsSpent: Math.max(0, (pers.spellPointsSpent ?? 0) - step * option.cost) };
   const slots = Array.from({ length: 9 }, (_, index) => pers.currentSpellSlots?.[index] ?? 0);
-  slots[option.slotLevel - 1] = Math.max(0, slots[option.slotLevel - 1] - 1);
+  slots[option.slotLevel - 1] = Math.max(0, slots[option.slotLevel - 1] + step);
   return { ...pers, currentSpellSlots: slots };
 }
 
@@ -212,19 +214,34 @@ function buildSmiteRoll(option: SlotOption, isUndeadOrFiend: boolean) {
   };
 }
 
-function useSlotSpend(pers: PersWithRelations) {
+function useSlotChange(pers: PersWithRelations, onPersUpdate?: PersUpdate) {
   const router = useRouter();
   const { commitOperation } = useOfflineQueue();
-  return (option: SlotOption) => {
-    const { body, sendToServer } = buildSlotSpend(pers.persId, option);
-    void commitOperation(buildOperation(pers.persId, body), sendToServer).then((outcome) => reportOutcome(outcome, router.refresh));
+  /// Слот можуть повернути, коли картку вже закрито: тоді змінює його лише сервер, а застарілий лист нічого не перезаписує.
+  const shownPers = useRef<PersWithRelations | null>(pers);
+  useEffect(() => {
+    shownPers.current = pers;
+    return () => {
+      shownPers.current = null;
+    };
+  }, [pers]);
+  return async (option: SlotOption, change: SlotChange): Promise<boolean> => {
+    if (shownPers.current) onPersUpdate?.(changeSlotLocally(shownPers.current, option, change));
+    const { body, sendToServer } = buildSlotChange(pers.persId, option, change);
+    const outcome = await commitOperation(buildOperation(pers.persId, body), sendToServer);
+    reportOutcome(outcome, router.refresh);
+    return outcome.queued || outcome.result.success;
   };
 }
 
-function buildSlotSpend(persId: number, option: SlotOption): { body: OperationBody; sendToServer: (operationId: string) => Promise<SlotSpendResult> } {
-  if (option.kind === "PACT_SLOT") return { body: { kind: "spend-pact-slot" }, sendToServer: (operationId) => spendPactSlot(persId, operationId) };
-  if (option.kind === "SPELL_POINTS") return { body: { kind: "spell-points", amount: option.cost }, sendToServer: (operationId) => changeSpellPoints(persId, option.cost, operationId) };
-  return { body: { kind: "spend-spell-slot", slotLevel: option.slotLevel }, sendToServer: (operationId) => spendSpellSlot(persId, option.slotLevel, operationId) };
+function buildSlotChange(persId: number, option: SlotOption, change: SlotChange): { body: OperationBody; sendToServer: (operationId: string) => Promise<SlotChangeResult> } {
+  const isSpending = change === "spend";
+  if (option.kind === "PACT_SLOT") return { body: { kind: `${change}-pact-slot` }, sendToServer: (operationId) => (isSpending ? spendPactSlot : restorePactSlot)(persId, operationId) };
+  if (option.kind === "SPELL_POINTS") {
+    const amount = isSpending ? option.cost : -option.cost;
+    return { body: { kind: "spell-points", amount }, sendToServer: (operationId) => changeSpellPoints(persId, amount, operationId) };
+  }
+  return { body: { kind: `${change}-spell-slot`, slotLevel: option.slotLevel }, sendToServer: (operationId) => (isSpending ? spendSpellSlot : restoreSpellSlot)(persId, option.slotLevel, operationId) };
 }
 
 function useSelfHeal(pers: PersWithRelations) {
@@ -238,15 +255,15 @@ function useSelfHeal(pers: PersWithRelations) {
   };
 }
 
-function reportOutcome(outcome: { queued: true } | { queued: false; result: SlotSpendResult }, refresh: () => void) {
+function reportOutcome(outcome: { queued: true } | { queued: false; result: SlotChangeResult }, refresh: () => void) {
   if (outcome.queued) return;
   if (!outcome.result.success) toast.error(outcome.result.error);
   refresh();
 }
 
 type OperationBody =
-  | { kind: "spend-spell-slot"; slotLevel: number }
-  | { kind: "spend-pact-slot" }
+  | { kind: `${SlotChange}-spell-slot`; slotLevel: number }
+  | { kind: `${SlotChange}-pact-slot` }
   | { kind: "spell-points"; amount: number }
   | { kind: "hp"; mode: "heal"; amount: number };
 

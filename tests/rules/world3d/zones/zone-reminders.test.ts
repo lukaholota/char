@@ -13,7 +13,7 @@ const cloud = zone("cloudkill", { shape: "sphere", origin: feet(0, 0, 0), sizeFe
 const spikes = zone("spike-growth", { shape: "cylinder", origin: feet(0, 0, 0), sizeFeet: 20, heightFeet: 5 });
 const fire = zone("wall-of-fire", { shape: "wall", origin: feet(-20, 0, 0), points: [feet(-20, 0, 0), feet(20, 0, 0)], sizeFeet: 60, heightFeet: 20, widthFeet: 1 });
 const findLowestFloor = () => 0;
-const OPEN = { isRayClear: () => true, findLowestFloor };
+const OPEN = { isRayClear: () => true, findLowestFloor, slits: [] };
 const [INSIDE, OUTSIDE, BEYOND] = [feet(5, 0, 0), feet(40, 0, 0), feet(-40, 0, 0)];
 
 const remind = (zones: ZoneView[], before: Actor, after: Actor, turns: [string | null, string | null] = [null, null], earlier = zones) =>
@@ -31,6 +31,17 @@ describe("нагадування про зону", () => {
     expect(remind([cloud], hero(OUTSIDE), walk(OUTSIDE, BEYOND))).toEqual(["enter"]);
     expect(remind([cloud], hero(INSIDE), walk(INSIDE, feet(8, 0, 0)))).toEqual([]);
     expect(remind([cloud], hero(OUTSIDE), hero(INSIDE, { revision: 2 }))).toEqual(["enter"]);
+  });
+
+  it.each(["RULES_2014", "RULES_2024"] as const)("поштовх — теж вхід і теж рух крізь зону, а хід у ній закінчує кожен за своїм правилом: %s", (ruleset) => {
+    const [mist, thorns, flames] = [cloud, spikes, fire].map((view) => ({ ...view, ruleset }));
+    const push = (from: Vec3Mm, to: Vec3Mm) => walk(from, to, { move: { points: [from, to], durationMs: 400, ageMs: 0, mode: "fly" } });
+    const victims = ["hero:2", "hero:2"] as [string, string];
+    expect(remind([mist], hero(OUTSIDE), push(OUTSIDE, INSIDE), victims)).toEqual(["enter"]);
+    expect(remind([mist], hero(INSIDE), push(INSIDE, OUTSIDE), victims)).toEqual([]);
+    expect(remind([thorns], hero(INSIDE), push(INSIDE, feet(15, 0, 0)), victims)).toEqual(["move"]);
+    expect(remind([flames], hero(feet(0, 0, 8)), push(feet(0, 0, 8), feet(0, 0, -8)), victims)).toEqual(["enter"]);
+    expect(remind([mist], hero(INSIDE), hero(INSIDE), ["hero:1", "hero:2"])).toEqual(ruleset === "RULES_2024" ? ["end"] : []);
   });
 
   it("щойно поставлена зона входом не є", () => {
@@ -54,7 +65,7 @@ describe("нагадування про зону", () => {
     const pillar = { isRayClear: ([x0]: Vec3Mm, [x1]: Vec3Mm) => Math.min(x0, x1) >= toMm(4) || Math.max(x0, x1) <= toMm(2) };
     const start = (spell: string, isCovered: boolean) => {
       const zones = [zone(spell, { shape: "sphere", origin: feet(0, 3, 0), sizeFeet: 20 })];
-      const space = isCovered ? { isRayClear: (from: Vec3Mm, to: Vec3Mm) => pillar.isRayClear(from, to) || Math.min(Math.abs(from[2]), Math.abs(to[2])) > toMm(4), findLowestFloor } : OPEN;
+      const space = isCovered ? { isRayClear: (from: Vec3Mm, to: Vec3Mm) => pillar.isRayClear(from, to) || Math.min(Math.abs(from[2]), Math.abs(to[2])) > toMm(4), findLowestFloor, slits: [] } : OPEN;
       return listZoneReminders({ zones, actors: [hero(feet(8, 0, 0))], turnKey: "hero:2" }, { zones, actors: [hero(feet(8, 0, 0))], turnKey: "hero:1" }, space).length;
     };
     expect([start("cloudkill", false), start("cloudkill", true), start("moonbeam", false), start("moonbeam", true)]).toEqual([1, 1, 1, 0]);

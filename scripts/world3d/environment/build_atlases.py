@@ -1,5 +1,5 @@
 """Складає атласи ґрунтів і рослин для public/world3d/environment.
-python -I build_atlases.py <тека ґрунтів> <тека моделей> <тека пучків> <куди>
+python -I build_atlases.py <тека ґрунтів> <тека моделей> <тека пучків> <куди> [ultra]
 Порядок клітинок має збігатися з GROUND_PHOTOS і CARD_LAYERS у surface-photos.ts."""
 import math
 import random
@@ -11,7 +11,9 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 GROUND, MODELS, CLUMPS, OUT = (Path(value) for value in sys.argv[1:5])
-CELL = 512
+IS_ULTRA = sys.argv[5:] == ["ultra"]
+CELL = 1024 if IS_ULTRA else 512
+FINE = CELL // 512
 # шар: (джерело, середній колір sRGB, скільки лишити великих плям, насиченість)
 SURFACES = {
     "grass": (None, (96, 106, 58), 1, 1), "meadow": (None, (124, 120, 74), 1, 1), "earth": ("forest_ground_04", (108, 91, 72), 0.4, 0.9),
@@ -49,9 +51,20 @@ def lay_out(image, layer):
     return np.swapaxes(image, 0, 1)
 
 
+def drop_lichen(color):
+    """Світлі цятки лишайника на дошках читалися як бруд на кожній балці."""
+    calm = ndimage.median_filter(color, (24 * FINE + 1, 24 * FINE + 1, 1), mode="wrap")
+    over = ndimage.gaussian_filter((color - calm).mean(2).clip(0), 1.2 * FINE)
+    share = np.clip((over - 0.045) / 0.04, 0, 1)
+    share = ndimage.gaussian_filter(ndimage.grey_dilation(share, (4 * FINE + 1, 4 * FINE + 1)), FINE)[..., None]
+    return color * (1 - share) + calm * share
+
+
 def level_surface(layer, name, mean, broad, saturation):
     """Великі плями роблять повтор плитки помітним, тому їх приглушено, а середній колір зведено до палітри світу."""
     color = lay_out(read_surface(name, "Diffuse"), layer)
+    if layer in BOARDS:
+        color = drop_lichen(color)
     low = blur(color, CELL / 12)
     color = color - low + low.mean((0, 1)) + (low - low.mean((0, 1))) * broad
     # Один світлий камінь на плитку око бачить як повтор по всій стіні.
@@ -82,7 +95,7 @@ def grow_carpet(seed, tufts, long, dry):
         for shift_x in (-big, 0, big):
             for shift_y in (-big, 0, big):
                 moved = [(x + shift_x, y + shift_y) for x, y in points]
-                if any(-9 < x < big + 9 and -9 < y < big + 9 for x, y in moved):
+                if any(-9 * FINE < x < big + 9 * FINE and -9 * FINE < y < big + 9 * FINE for x, y in moved):
                     pens[0].line(moved, fill=tone, width=width)
                     pens[1].line(moved, fill=level, width=width)
 
@@ -94,7 +107,7 @@ def grow_carpet(seed, tufts, long, dry):
             turn = dice.uniform(0, math.tau)
             reach = big * long * size * dice.uniform(0.45, 1.1) * (1 + 0.45 * math.cos(turn - lean))
             tone = dice.choice(straws if dice.random() < dry else greens)
-            blades.append((dice.uniform(0, 1) + (1 - reach / (big * long * 2)) * 0.6, x + dice.gauss(0, 7), y + dice.gauss(0, 7), turn, dice.uniform(-0.9, 0.9), reach, [value * light * dice.uniform(0.9, 1.1) for value in tone]))
+            blades.append((dice.uniform(0, 1) + (1 - reach / (big * long * 2)) * 0.6, x + dice.gauss(0, 7) * FINE, y + dice.gauss(0, 7) * FINE, turn, dice.uniform(-0.9, 0.9), reach, [value * light * dice.uniform(0.9, 1.1) for value in tone]))
     for order, x, y, turn, bend, reach, tone in sorted(blades):
         points = []
         for step in range(6):
@@ -104,7 +117,7 @@ def grow_carpet(seed, tufts, long, dry):
             along = (step + 0.5) / 5
             shade = (0.42 + 0.66 * along) * (0.72 + 0.22 * order)
             level = round(255 * min(1, (0.2 + 0.62 * math.sin(along * 2.2)) * (0.6 + 0.3 * order)))
-            stroke(points[step:step + 2], tuple(min(255, round(value * shade)) for value in tone), level, 4 if step < 3 else 3 if step < 4 else 2)
+            stroke(points[step:step + 2], tuple(min(255, round(value * shade)) for value in tone), level, (4 if step < 3 else 3 if step < 4 else 2) * FINE)
     shrink = lambda image: np.asarray(image.resize((CELL, CELL), Image.BOX), dtype=np.float32) / 255
     return shrink(color), shrink(height)
 
@@ -222,16 +235,16 @@ def grow_fir_branch(width, height, seed):
     branch = Image.new("RGBA", (width * big, height * big))
     pen = ImageDraw.Draw(branch)
     def shoot(x, y, angle, long, light):
-        steps = max(4, round(long / 6))
+        steps = max(4, round(long / 6 / FINE))
         for step in range(steps):
             share = step / steps
             at = (x + math.sin(angle) * long * share, y - math.cos(angle) * long * share)
-            needle = 27 * (1 - share ** 3 * 0.6)
+            needle = 27 * FINE * (1 - share ** 3 * 0.6)
             for side in (-1, 1):
                 way = angle + side * dice.uniform(0.55, 1.05)
                 tone = light * dice.uniform(0.72, 1.2) * (0.8 + share * 0.35)
-                pen.line([at, (at[0] + math.sin(way) * needle, at[1] - math.cos(way) * needle)], fill=(round(69 * tone), round(88 * tone), round(46 * tone), 255), width=5)
-        pen.line([(x, y), (x + math.sin(angle) * long, y - math.cos(angle) * long)], fill=(88, 70, 52, 255), width=6)
+                pen.line([at, (at[0] + math.sin(way) * needle, at[1] - math.cos(way) * needle)], fill=(round(69 * tone), round(88 * tone), round(46 * tone), 255), width=5 * FINE)
+        pen.line([(x, y), (x + math.sin(angle) * long, y - math.cos(angle) * long)], fill=(88, 70, 52, 255), width=6 * FINE)
     middle, low, tall = width * big / 2, height * big * 0.995, height * big * 0.95
     for pair in range(17):
         along = 0.07 + pair * 0.053
@@ -242,7 +255,7 @@ def grow_fir_branch(width, height, seed):
             shoot(middle, y, angle, long, dice.uniform(0.82, 1.05))
             for part in (0.3, 0.5, 0.7):
                 shoot(middle + math.sin(angle) * long * part, y - math.cos(angle) * long * part, angle - side * 0.62, long * 0.26 * (1.3 - part), 0.95)
-    shoot(middle, low, 0, tall - 40, 1)
+    shoot(middle, low, 0, tall - 40 * FINE, 1)
     return branch.resize((width, height), Image.LANCZOS)
 
 
@@ -353,7 +366,7 @@ def build_ground():
 
 colors, heights = build_ground()
 plants = build_plants()
-for profile, scale, height_scale, quality in (("high", 1, 1, 76), ("light", 2, 4, 74)):
+for profile, scale, height_scale, quality in ((("ultra", 1, 1, 76),) if IS_ULTRA else (("high", 1, 1, 76), ("light", 2, 4, 74))):
     folder = OUT / profile
     folder.mkdir(parents=True, exist_ok=True)
     for name, image, extra in (("ground", colors, {}), ("height", heights, {}), ("plants", plants, {"exact": True, "alpha_quality": 70})):

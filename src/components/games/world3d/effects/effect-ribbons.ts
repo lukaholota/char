@@ -1,11 +1,11 @@
 import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Color, type Vector3 } from "three";
 import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
-import { DEPTH_PARS, type SceneDepth } from "./scene-depth";
+import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 240;
-/// trail — слід снаряда, bolt — розряд, ring — нитка плетива по колу, helix — виток вихору, seam — шов, orb — лише ядро.
-const MODES = { trail: 0, bolt: 1, ring: 2, helix: 3, seam: 4, orb: 5 } as const;
+/// trail — слід снаряда, bolt — розряд, ring — нитка плетива по колу, helix — виток вихору, seam — шов, orb — лише ядро, haze — тремтіння гарячого повітря.
+const MODES = { trail: 0, bolt: 1, ring: 2, helix: 3, seam: 4, orb: 5, haze: 6 } as const;
 export type RibbonMode = keyof typeof MODES;
 /// points — крива Безьє; для helix: центр, вісь-права, вісь-вгору, (радіус, висота, оберти); ends — товщина розряду на початку й у кінці, відʼємна: там його продовжує сусідній; для ring останнє — (радіус, напрям обертання, кути; 0 — коло). jag шва: понад 0 — хвиля, менше 0 — шипи.
 export type Ribbon = {
@@ -20,6 +20,7 @@ export class EffectRibbons extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "i
     super(capacity, ["iA", "iB", "iC", "iD", "iTime", "iLook", "iCore", "iEdge"], [
       { ...look, shape: new PlaneGeometry(1, 1, 1, 56), order: 31, vertexShader: STRIP_VERTEX, fragmentShader: STRIP_FRAGMENT },
       { ...look, shape: new PlaneGeometry(1, 1), order: 32, vertexShader: HEAD_VERTEX, fragmentShader: HEAD_FRAGMENT },
+      ...(depth.hasColor ? [{ ...look, shape: new PlaneGeometry(1, 1), order: 4.5, defines: { SHOWN: 1 }, vertexShader: HAZE_VERTEX, fragmentShader: HAZE_FRAGMENT }] : []),
     ]);
   }
 
@@ -54,10 +55,10 @@ vec2 findWindow(float age){ int mode=int(iA.w+.5); if(mode==0||mode==5){ float u
 
 const STRIP_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
 void main(){
-  float age=uNow-iTime.x; int mode=int(iA.w+.5); float total=mode==0||mode==5?iTime.y+iTime.z:iTime.z; if(age<0.||age>=total||total<=0.||mode==5){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float age=uNow-iTime.x; int mode=int(iA.w+.5); float total=mode==0||mode==5?iTime.y+iTime.z:iTime.z; if(age<0.||age>=total||total<=0.||mode>4){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec2 span=findWindow(age); float share=position.y+.5; float u=mix(span.x,span.y,share); if(span.y-span.x<.0005){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float small=.004+.001*float(mode); vec3 at=findSpot(u,age); vec3 way=findSpot(min(u+small,1.),age)-findSpot(max(u-small,0.),age); vec3 eye=normalize(cameraPosition-at); vec3 side=cross(way,eye); side=length(side)>1e-6?normalize(side):vec3(1.,0.,0.);
-  float life=age/total; float taper=mode==0?mix(.06,1.,pow(share,1.6)):mode==1?mix(abs(iB.w),abs(iC.w),u)*findTip(u,iB.w)*findTip(1.-u,iC.w):mode==4?(iLook.z>.5?mix(1.,.05,pow(share,.8)):sin(share*3.14159)*.9+.1):sin(share*3.14159)*.75+.25;
+  float life=age/total; float taper=mode==0?mix(.06,1.,pow(share,1.6)):mode==1?mix(abs(iB.w),abs(iC.w),u)*findTip(u,iB.w)*findTip(1.-u,iC.w):mode==4?(iLook.z>.5?mix(1.,.05,pow(share,.8)):iLook.z>.2&&iLook.z<.4?pow(max(sin(share*3.14159),0.),.3)*.95+.05:sin(share*3.14159)*.9+.1):sin(share*3.14159)*.75+.25;
   if(mode==4&&iLook.y<0.){ float knot=share*14.; taper*=1.-iLook.y*pow(1.-fract(knot),4.)*step(0.,position.x*(mod(floor(knot),2.)-.5)); }
   float far=distance(cameraPosition,at); float width=iLook.x*taper; float shown=max(width,far*.0016); vAt=vec2(position.x*2.,share);
   vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.75,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(.55,1.,life));
@@ -74,6 +75,14 @@ void main(){
   float age=uNow-iTime.x; int mode=int(iA.w+.5); bool isOrb=mode==5; float total=isOrb?iTime.z:iTime.y; if((mode!=0&&!isOrb)||iC.w>.5||age<0.||age>=total){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float life=age/total; vec3 at=isOrb?iA.xyz:findSpot(findWindow(age).y,age); float size=iLook.x*(isOrb?mix(.25,1.,smoothstep(0.,.8,life))*(1.-smoothstep(.93,1.,life)):mix(2.2,1.45,iLook.z))*2.2;
   vAt=position.xy*2.; vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vAge=age; vSeed=iTime.w; vFade=isOrb?smoothstep(0.,.3,life):1.; vec4 seen=viewMatrix*vec4(at,1.); seen.xy+=position.xy*2.*size; vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
+
+/// Кадр за розпеченим хвилюється: зсув у метрах, тож зблизька й здалеку однаковий.
+const HAZE_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre;
+void main(){ float age=uNow-iTime.x; if(int(iA.w+.5)!=6||age<0.||age>=iTime.z){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float life=age/iTime.z; vFade=smoothstep(0.,.2,life)*(1.-smoothstep(.7,1.,life)); vAt=position.xy*2.; vAge=age; vec4 seen=viewMatrix*vec4(iA.xyz,1.); seen.xy+=position.xy*vec2(.8,1.2)*iLook.x; vFar=-seen.z; vMetre=projectionMatrix[1][1]*.5/max(vFar,.3); gl_Position=projectionMatrix*seen; }`;
+const HAZE_FRAGMENT = /* glsl */ `${DEPTH_PARS}${COLOR_PARS} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre;
+void main(){ float soft=(1.-smoothstep(.3,1.,length(vAt)))*vFade; if(soft<.01||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard;
+  vec2 sway=vec2(sin(vAt.y*13.-vAge*10.+sin(vAt.x*5.)*1.3)+.5*sin(vAt.y*29.-vAge*17.),.5*sin(vAt.x*9.+vAge*7.-vAt.y*6.))*.02*soft*vMetre*vec2(uSceneLens.z/uSceneLens.w,1.); float cover=min(soft*4.,1.); gl_FragColor=vec4(texture(uSceneColor,clamp(gl_FragCoord.xy*uSceneLens.zw+sway,.002,.998)).rgb*cover,cover); }`;
 
 const HEAD_FRAGMENT = /* glsl */ `${DEPTH_PARS} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed;
 void main(){ float r=length(vAt); if(r>1.) discard; float turn=atan(vAt.y,vAt.x); float lick=.82+.09*sin(turn+vAge*9.+vSeed*20.)+.07*sin(turn*3.-vAge*13.+vSeed*9.)+.05*sin(turn*7.+vAge*17.); float soft=smoothstep(0.,.12,readSceneFar(gl_FragCoord.xy)-vFar+.12);

@@ -52,7 +52,7 @@ class Bodies:
             self.place = self.place @ Matrix.Translation((start + end) / 2) @ frame
             self.box((0, 0, 0), (width, height or width, way.length), grain=2, **options)
 
-    def lathe(self, profile, sides=16, wobble=0.0, squash=1.0, arc=1.0, prism=False):
+    def lathe(self, profile, sides=16, wobble=0.0, squash=1.0, arc=1.0, prism=False, smooth=42):
         """Точене тіло: профіль [радіус, висота] знизу вгору, назовні праворуч; prism — грані видимі, тож їх число стале."""
         sides = sides if prism else max(5, round(sides * self.pick(1, 0.6, 0.4)))
         shift, grain_shift = self.between(0, 40), (self.between(0, 1.6), self.between(0, 1.6))
@@ -86,7 +86,7 @@ class Bodies:
                         marks.append((vertex.co.x + grain_shift[0], vertex.co.z + grain_shift[1]) if is_flat else (heights[row] + grain_shift[0], around[side if len(ring) == 1 else at] + grain_shift[1]))
                 if len(spots) > 2:
                     uvs[mesh.faces.new(spots)] = marks
-        self.emit(mesh, set(), lambda face: uvs[face], Matrix.Identity(4), smooth=42)
+        self.emit(mesh, set(), lambda face: uvs[face], Matrix.Identity(4), smooth=smooth)
 
     def tube(self, path, radii, sides=8, caps=True, is_loop=False, flat=1.0):
         """Труба змінного перерізу вздовж ламаної; flat < 1 сплющує її вздовж власної нормалі."""

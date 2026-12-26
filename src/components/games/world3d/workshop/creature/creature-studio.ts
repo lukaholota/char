@@ -42,7 +42,7 @@ export class CreatureStudio implements Studio<CreatureRecipe> {
 
   async show(recipe: CreatureRecipe) {
     const asked = ++this.asked;
-    this.surfaces ??= this.stage.paintSurfaces(this.quality === "high" ? 1024 : 512).catch((error) => {
+    this.surfaces ??= this.stage.paintSurfaces(this.quality).catch((error) => {
       this.surfaces = null;
       throw error;
     });

@@ -4,6 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { CombatView } from "@/rules/game-combat";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
+vi.hoisted(() => {
+  const storage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
+  Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
+});
 const mocks = vi.hoisted(() => ({
   startCombatAction: vi.fn(),
   activateGameSceneAction: vi.fn(),
@@ -37,6 +42,7 @@ vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: mocks.capt
 import { CombatTracker, CompactCombatContext, FoldedQueueContext, useShareMapPick } from "@/components/games/CombatTracker";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { resetOptimisticValues } from "@/components/games/optimistic-values";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { DEFAULT_ATMOSPHERE } from "@/rules/game-atmosphere";
 
 function MapPick({ pick }: { pick: { persIds: number[]; creatureIds: number[] } }) {
@@ -47,6 +53,7 @@ function MapPick({ pick }: { pick: { persIds: number[]; creatureIds: number[] } 
 beforeEach(() => {
   vi.clearAllMocks();
   resetOptimisticValues();
+  useGameSessionStore.setState({ active: null, isHydrated: true });
   mocks.advanceCombatTurnAction.mockResolvedValue({ ok: true, value: null });
   mocks.endOwnCombatTurnAction.mockResolvedValue({ ok: true, value: null });
   mocks.setCombatantInitiativeAction.mockResolvedValue({ ok: true, value: null });
@@ -272,6 +279,38 @@ describe("трекер бою", () => {
     rerender(build(false));
     fireEvent.click(screen.getByRole("button", { name: "Згорнути чергу" }));
     expect(screen.getByRole("heading", { name: "Бій · раунд 2" })).toBeTruthy();
+  });
+
+  describe("гравець ще не кинув ініціативу", () => {
+    const waiting: CombatView = { ...combat, combatants: combat.combatants.map((entry) => (entry.id === 11 ? { ...entry, initiative: null } : entry)) };
+    const ASK = "Киньте ініціативу з листа — вона стане в чергу сама";
+    const ELSEWHERE = "Ініціативи не видно: кидки йдуть не сюди";
+
+    it("кидки йдуть у цю кімнату — просить кинути з листа", () => {
+      useGameSessionStore.setState({ active: { id: 7, name: "Печера" } });
+      render(<CombatTracker view={buildView({ combat: waiting })} />);
+      expect(screen.getByText(ASK)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Кидати сюди" })).toBeNull();
+    });
+
+    it.each([null, { id: 8, name: "Інша кампанія" }])("кидки йдуть не сюди (%o) — «Кидати сюди» поруч перемикає їх, навіть у згорнутій смузі", (active) => {
+      useGameSessionStore.setState({ active });
+      render(<CompactCombatContext.Provider value><CombatTracker view={buildView({ combat: waiting })} /></CompactCombatContext.Provider>);
+      expect(screen.getByText(ELSEWHERE)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Кидати сюди" }));
+      expect(useGameSessionStore.getState().active).toEqual({ id: 7, name: "Печера" });
+      expect(screen.getByText(ASK)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Кидати сюди" })).toBeNull();
+    });
+
+    it("хто вже кинув, майстер і архів кнопки не мають", () => {
+      const { rerender } = render(<CombatTracker view={buildView({ combat })} />);
+      expect(screen.queryByRole("button", { name: "Кидати сюди" })).toBeNull();
+      rerender(<CombatTracker view={gmView({ combat: waiting, myUserId: 2 })} />);
+      expect(screen.queryByRole("button", { name: "Кидати сюди" })).toBeNull();
+      rerender(<CombatTracker view={buildView({ combat: waiting, isArchived: true })} />);
+      expect(screen.queryByRole("button", { name: "Кидати сюди" })).toBeNull();
+    });
   });
 
   it("чужий хід, хід наступного героя й архівна кімната — без кнопки завершення", () => {

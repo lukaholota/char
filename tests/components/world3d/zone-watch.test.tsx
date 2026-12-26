@@ -21,7 +21,7 @@ const order: ZoneOrder = { sceneId: 3, actorKey: "hero:1", spell: "fog-cloud", v
 const sync = { snapshot: snap(null), isTableBusy: false, order: vi.fn(), refresh: vi.fn(async () => {}) };
 let hud = createWorldHudStore();
 let watch: WorldExtension;
-const openWatch = () => openZoneWatch({ sync, hud, stage: { space: { isRayClear: () => true, findLowestFloor: () => 0 } }, world: { sessionId: 1, sceneId: 3 }, findOwnKey: () => "hero:1", readView: () => ({ members: [{ heroId: 1, persId: 7 }] }) } as unknown as WorldContext);
+const openWatch = () => openZoneWatch({ sync, hud, stage: { space: { isRayClear: () => true, findLowestFloor: () => 0, slits: [] } }, world: { sessionId: 1, sceneId: 3 }, findOwnKey: () => "hero:1", readView: () => ({ members: [{ heroId: 1, persId: 7 }] }) } as unknown as WorldContext);
 /// Те, що після перезавантаження лишає сама вкладка: памʼять сторінки зникає, sessionStorage — ні.
 const reloadPage = async () => {
   const kept = sessionStorage.getItem("holota-zone-orders")!;

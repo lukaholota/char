@@ -14,7 +14,7 @@ it("обидва атласи одразу мають усі рівні, ще д
     properties: { get: () => ({ __webglTexture: {} }) }, state: { bindTexture: vi.fn(), unbindTexture: vi.fn() },
     getRenderTarget: () => null, setRenderTarget: vi.fn(), render: () => steps.push("малюнок"),
   };
-  const textures = await paintSurfaceTextures(renderer as unknown as WebGLRenderer, 256, () => true);
+  const textures = await paintSurfaceTextures(renderer as unknown as WebGLRenderer, "light", () => true);
   expect(textures?.color).toBeInstanceOf(WebGLArrayRenderTarget);
   const listLevels = (levels: number, side: number) => [levels, 2, side, side, SURFACE_LAYERS.length].join();
   expect(steps.slice(0, 3)).toEqual([listLevels(9, 256), listLevels(8, 128), "малюнок"]);
@@ -29,7 +29,7 @@ describe("завантаження атласів", () => {
     vi.stubGlobal("fetch", async (url: string) => ({ ok: !url.includes(failing), blob: async () => url }));
     vi.stubGlobal("createImageBitmap", async () => ({ close: () => log.push("закрито") }));
     vi.stubGlobal("setTimeout", (next: () => void) => { log.push("кадр"); queueMicrotask(next); });
-    const photos = await loadSurfacePhotos(512, { initTexture: (texture) => { texture.addEventListener("dispose", () => log.push("звільнено")); log.push("заливка"); } });
+    const photos = await loadSurfacePhotos("high", { initTexture: (texture) => { texture.addEventListener("dispose", () => log.push("звільнено")); log.push("заливка"); } });
     return { photos, log };
   };
 

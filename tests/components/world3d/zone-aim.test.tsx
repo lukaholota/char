@@ -27,7 +27,7 @@ type SceneFacts = ReturnType<ConstructorParameters<typeof WorldAim>[0]["readScen
 let scene: SceneFacts;
 let isClear = true;
 function openAim(cast: AreaCast, by: CrewActor | null = caster, first = feet(10)) {
-  const space = { isRayClear: () => isClear, listSurfaces: () => [{ y: 0 }], findSurfaceNear: () => ({ y: 0 }), findLowestFloor: () => 0 };
+  const space = { isRayClear: () => isClear, listSurfaces: () => [{ y: 0 }], findSurfaceNear: () => ({ y: 0 }), findLowestFloor: () => 0, slits: [] };
   const aim = new WorldAim({ stage: { shared: {}, scene: new Scene(), space } as unknown as WorldStage, sceneId: 3, listActors: () => (by ? [by] : []), readScene: () => scene, onCard: (next) => { card = next; } });
   useAreaCastStore.setState({ cast });
   aim.start(cast, by, first);
@@ -52,6 +52,28 @@ describe("зона з прицілу", () => {
     expect(useDiceUIStore.getState().isOpen).toBe(false);
     expect(useAreaCastStore.getState().cast).toBeNull();
     expect(card).toBeNull();
+  });
+
+  it("закрита без кидка повертає витрачене раз, а поставлена чи кинута — ні", () => {
+    const queuedAtKeep: number[] = [];
+    const spending = { giveBack: vi.fn(), keep: vi.fn(() => queuedAtKeep.push(useZoneOrderStore.getState().queue.length)) };
+    const closed = openAim({ ...fog, spending });
+    closed.cancel();
+    closed.cancel();
+    expect(spending.giveBack).toHaveBeenCalledTimes(1);
+
+    for (const cast of [fog, fire]) {
+      const placed = openAim({ ...cast, spending });
+      placed.place(feet(40));
+      placed.confirm();
+      placed.confirm();
+      placed.cancel();
+      expect(useAreaCastStore.getState().cast).toBeNull();
+    }
+    expect(spending.giveBack).toHaveBeenCalledTimes(1);
+    expect(spending.keep).toHaveBeenCalledTimes(2);
+    expect(queuedAtKeep[0], "концентрацію починають до наказу поставити зону").toBe(0);
+    takeZoneOrders();
   });
 
   it("зону, що вже стоїть, веде тим самим прицілом і міряє від її місця", () => {

@@ -25,8 +25,9 @@ export type Scene = {
 export type PlanResult = Pick<Extract<WorldReply, { ok: true }>, "move" | "push" | "message">;
 /// changeRuntime дістає повний стан, прочитаний під замком: проєкція гравця затерла б приховані ключі.
 /// outcome — кінець і ціна: переплановане після чужої дії записуємо, лише коли вони ті самі.
+/// journal — рядок у журнал кімнати, коли дію записано.
 /// owners — кому, крім майстра, сказати про прихованого, якого в scene.actors ще немає.
-export type Plan = { apply?: (tx: Transaction) => Promise<PlanResult | void>; changeRuntime?: (runtime: WorldRuntime) => WorldRuntime; outcome?: string; isHidden?: boolean; owners?: number[]; changesRoom?: boolean };
+export type Plan = { apply?: (tx: Transaction) => Promise<PlanResult | void>; changeRuntime?: (runtime: WorldRuntime) => WorldRuntime; outcome?: string; isHidden?: boolean; owners?: number[]; changesRoom?: boolean; journal?: { text: string; isForGm: boolean } };
 export type Refusal = Extract<WorldReply, { ok: false }>;
 export type Planned = Plan | Refusal;
 

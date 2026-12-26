@@ -6,6 +6,7 @@ import type { CharacterFeatureItem, CharacterFeaturesGroupedResult, PersWithRela
 
 const spendFeatureUse = vi.hoisted(() => vi.fn(async (input: { amount?: number }) => ({ success: true, usesRemaining: 25 - (input.amount ?? 1) })));
 const spendSpellSlot = vi.hoisted(() => vi.fn(async () => ({ success: true, currentSpellSlots: [4, 1, 0, 0, 0, 0, 0, 0, 0] })));
+const slotChanges = vi.hoisted(() => ({ restoreSpellSlot: vi.fn(async () => ({ success: true })), spendPactSlot: vi.fn(async () => ({ success: true })), restorePactSlot: vi.fn(async () => ({ success: true })), changeSpellPoints: vi.fn(async () => ({ success: true })) }));
 const applyHpChange = vi.hoisted(() => vi.fn(async () => ({ success: true })));
 const openRoomRoll = vi.hoisted(() => vi.fn());
 const operations = vi.hoisted(() => [] as Array<Record<string, unknown>>);
@@ -13,7 +14,7 @@ const operations = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), useParams: () => ({}) }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/actions/feature-uses", () => ({ spendFeatureUse, restoreFeatureUse: vi.fn() }));
-vi.mock("@/lib/actions/spell-slots", () => ({ spendSpellSlot, spendPactSlot: vi.fn() }));
+vi.mock("@/lib/actions/spell-slots", () => ({ spendSpellSlot, ...slotChanges }));
 vi.mock("@/lib/actions/pers-custom-content-actions", () => ({}));
 vi.mock("@/lib/actions/combat-actions", () => ({ applyHpChange }));
 vi.mock("@/lib/components/game/open-room-roll", () => ({ openRoomRoll }));
@@ -38,6 +39,7 @@ vi.mock("@/lib/components/characterSheet/slides/FeaturesHeaderCards", () => ({ F
 vi.mock("@/lib/components/characterCreator/modals/ClassInfoModal", () => ({ ClassInfoModal: () => null }));
 vi.mock("@/lib/components/characterCreator/modals/SubclassInfoModal", () => ({ SubclassInfoModal: () => null }));
 
+import { toast } from "sonner";
 import FeaturesSlide from "@/lib/components/characterSheet/slides/FeaturesSlide";
 import { useSheetPins } from "@/lib/components/characterSheet/sheet-resource-pins";
 
@@ -125,6 +127,25 @@ describe("Божественна кара 2014 однією кнопкою", () 
       autoRollKey: "divine-smite",
       actions: [expect.objectContaining({ label: "Шкода", count: 3, sides: 8, isD20: false })],
     }));
+  });
+
+  it("закритий без кидка приціл повертає слот кари раз і показує його на листі", async () => {
+    const { onPersUpdate } = renderSheet();
+    fireEvent.click(screen.getByRole("button", { name: /Слот 2-го рівня · лишилось 2/ }));
+    openRoomRoll.mock.calls[0][0].spending.giveBack();
+    await waitFor(() => expect(slotChanges.restoreSpellSlot).toHaveBeenCalledWith(3, 2, expect.any(String)));
+    expect(operations.map(({ kind }) => kind)).toEqual(["spend-spell-slot", "restore-spell-slot"]);
+    expect(onPersUpdate).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Комірку повернуто"));
+  });
+
+  it("повернення після закритого листа міняє лише сервер", async () => {
+    const { onPersUpdate } = renderSheet();
+    fireEvent.click(screen.getByRole("button", { name: /Слот 2-го рівня · лишилось 2/ }));
+    cleanup();
+    openRoomRoll.mock.calls[0][0].spending.giveBack();
+    await waitFor(() => expect(slotChanges.restoreSpellSlot).toHaveBeenCalledTimes(1));
+    expect(onPersUpdate).toHaveBeenCalledTimes(1);
   });
 
   it("по нежиті кара на кістку більша", () => {

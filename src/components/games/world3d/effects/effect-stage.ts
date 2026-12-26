@@ -11,6 +11,7 @@ import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
 import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
+import { EffectGhosts } from "./effect-ghosts";
 import { EffectRibbons } from "./effect-ribbons";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
@@ -47,6 +48,7 @@ export class EffectStage {
   readonly crystals: EffectCrystals;
   readonly ward: EffectWard;
   readonly spirits: EffectSpirits;
+  readonly ghosts: EffectGhosts;
   readonly words: EffectWords;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
@@ -65,7 +67,7 @@ export class EffectStage {
     const { shared, scene } = base.stage;
     const isLight = base.quality === "light";
     this.flash = new EffectFlash(shared, this.clock);
-    this.depth = new SceneDepth(!isLight);
+    this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
     this.sparks = new EffectSparks(this.clock, this.depth, isLight);
     this.ribbons = new EffectRibbons(this.clock, this.depth, base.isCalm);
@@ -73,6 +75,7 @@ export class EffectStage {
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
+    this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
     this.words = new EffectWords(this.clock);
     this.depth.mesh.visible = false;
     scene.add(...this.listMeshes());
@@ -247,7 +250,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.ward, this.spirits, this.words];
+    return [this.sparks, this.ribbons, this.crystals, this.ward, this.spirits, this.ghosts, this.words];
   }
 
   private listMeshes() {

@@ -6,7 +6,7 @@ import { putReeds } from "./draw-trees";
 import { findBiomeNumber } from "./biome-looks";
 import { findLayerIndex, type SurfaceLayer } from "./surface-layers";
 
-export type CoverShape = "tuft" | "clump" | "bloom" | "rosette" | "stones" | "crag" | "ledge" | "rubble" | "reeds" | "bush" | "sapling";
+export type CoverShape = "tuft" | "clump" | "bloom" | "rosette" | "stones" | "crag" | "ledge" | "rubble" | "reeds" | "bush" | "spray" | "brushwood" | "sapling";
 /// cell — клітинка аркуша 2×2: стовпець і ряд згори; reach — звідки рослину ще видно, метри.
 export type CoverSpecies = { shape: CoverShape; layer: SurfaceLayer; cell: readonly [number, number]; width: number; height: number; reach: number; tint: Tint };
 
@@ -15,36 +15,39 @@ const grow = (layer: SurfaceLayer, cell: readonly [number, number], width: numbe
 export const COVER_SPECIES = {
   short: grow("cover", [0, 0], 0.8, 0.4, 58, [1.9, 1.75, 1.9], "tuft"),
   lush: grow("cover", [0, 0], 0.8, 0.68, 72, [1.9, 1.7, 1.9], "tuft"),
-  dry: grow("cover", [0, 1], 0.8, 0.72, 66),
+  dry: grow("cover", [0, 1], 0.7, 0.92, 66),
   clover: grow("cover", [1, 1], 0.5, 0.36, 42, [1.05, 1, 1.2]),
-  nettle: grow("flowers", [0, 0], 0.55, 0.62, 64, [1.15, 1.2, 0.75]),
+  nettle: grow("flowers", [0, 0], 0.55, 0.62, 64, [0.76, 0.82, 0.5]),
   dandelion: grow("flowers", [1, 0], 0.42, 0.3, 78, [1, 1, 1], "bloom"),
   daisy: grow("flowers", [0, 1], 0.66, 0.52, 88, [1, 1, 1], "bloom"),
   violet: grow("flowers", [1, 1], 0.5, 0.4, 78, [0.9, 0.9, 1], "bloom"),
   marigold: grow("ferns", [0, 1], 0.38, 0.4, 50, [1.7, 1.5, 1.3]),
-  fern: grow("ferns", [0, 0], 0.5, 0.55, 76, [0.62, 0.66, 0.75], "rosette"),
+  fern: grow("ferns", [0, 0], 0.5, 0.55, 76, [0.82, 0.86, 0.72], "rosette"),
   bracken: grow("ferns", [1, 0], 0.62, 0.62, 80, [0.98, 0.62, 0.44], "rosette"),
   reed: grow("thatch", [0, 1], 1, 1, 90, [0.6, 0.92, 0.36], "reeds"),
   sedge: grow("cover", [0, 1], 0.75, 1.1, 80, [0.62, 0.78, 0.45]),
   tussock: grow("cover", [0, 1], 0.82, 1.05, 90, [0.86, 0.92, 0.55], "rosette"),
-  heath: grow("twigs", [1, 1], 0.72, 0.8, 90, [0.28, 0.35, 0.12]),
+  heath: grow("twigs", [1, 1], 0.72, 0.8, 90, [0.19, 0.205, 0.105]),
   stones: grow("rock", [0, 1], 1, 1, 46, [0.92, 0.88, 0.8], "stones"),
-  tallFern: grow("ferns", [0, 0], 0.85, 0.95, 95, [0.4, 0.56, 0.36], "rosette"),
+  tallFern: grow("ferns", [0, 0], 0.85, 0.95, 95, [0.66, 0.8, 0.44], "rosette"),
   hummock: grow("cover", [0, 1], 1.3, 1.15, 95, [0.6, 0.72, 0.36], "rosette"),
-  rowan: grow("twigs", [0, 1], 1.6, 1.7, 120, [1.1, 0.36, 0.13], "bush"),
-  hazel: grow("twigs", [1, 0], 1.8, 1.45, 120, [1.12, 0.56, 0.16], "bush"),
-  thicket: grow("twigs", [1, 1], 1.1, 1, 110, [0.13, 0.22, 0.06], "bush"),
+  rowan: grow("twigs", [0, 1], 1.25, 1.9, 120, [0.74, 0.35, 0.21], "spray"),
+  hazel: grow("twigs", [1, 0], 1.7, 1.35, 120, [0.78, 0.48, 0.25], "bush"),
+  thicket: grow("twigs", [1, 1], 1.35, 0.85, 110, [0.14, 0.17, 0.08], "bush"),
   sapling: grow("firs", [0, 1], 1.15, 1.6, 120, [1, 1.05, 1], "sapling"),
-  boulder: grow("rock", [0, 1], 1.35, 1.15, 120, [0.62, 0.59, 0.55], "crag"),
-  slab: grow("rock", [0, 1], 2, 0.72, 120, [0.74, 0.71, 0.66], "ledge"),
-  rubble: grow("rock", [0, 1], 1.15, 1, 110, [0.68, 0.65, 0.6], "rubble"),
+  boulder: grow("rock", [0, 1], 1.35, 1.15, 120, [0.82, 0.79, 0.72], "crag"),
+  slab: grow("rock", [0, 1], 2, 0.72, 120, [0.86, 0.83, 0.76], "ledge"),
+  rubble: grow("rock", [0, 1], 1.15, 1, 110, [0.86, 0.83, 0.76], "rubble"),
+  awn: grow("cover", [0, 1], 0.72, 0.8, 72, [0.72, 0.84, 0.5]),
+  elder: grow("twigs", [0, 0], 1.3, 1.75, 120, [0.18, 0.21, 0.1], "spray"),
+  brushwood: grow("bark", [0, 1], 1, 1, 80, [0.62, 0.52, 0.42], "brushwood"),
 } satisfies Record<string, CoverSpecies>;
 export type CoverName = keyof typeof COVER_SPECIES;
 
-type Mix = { density: number; plants: Partial<Record<CoverName, number>> };
+export type Mix = { density: number; plants: Partial<Record<CoverName, number>> };
 const MIXES: Record<TerrainPaint, Mix> = {
-  grass: { density: 0.8, plants: { short: 52, lush: 16, clover: 13, dandelion: 3, daisy: 2, dry: 4, violet: 1, fern: 1, heath: 1, stones: 1 } },
-  meadow: { density: 0.86, plants: { lush: 30, short: 20, dry: 18, daisy: 5, dandelion: 4, violet: 3, marigold: 1, nettle: 3, heath: 1.2 } },
+  grass: { density: 0.8, plants: { short: 52, lush: 16, awn: 8, clover: 13, dandelion: 6, daisy: 3, dry: 4, violet: 3, fern: 1, heath: 1, stones: 1 } },
+  meadow: { density: 0.86, plants: { lush: 30, awn: 16, short: 24, dry: 18, daisy: 5, dandelion: 4, violet: 3, marigold: 1, nettle: 3, heath: 1.2 } },
   moss: { density: 0.6, plants: { clover: 38, short: 22, fern: 18, lush: 8, tussock: 5, violet: 5, stones: 3 } },
   autumn: { density: 0.34, plants: { dry: 34, short: 26, bracken: 12, clover: 10, fern: 7, heath: 4, stones: 2, lush: 4 } },
   earth: { density: 0.1, plants: { dry: 26, short: 26, clover: 14, stones: 8, nettle: 4 } },
@@ -60,12 +63,14 @@ const MIXES: Record<TerrainPaint, Mix> = {
 
 /// На камені коріння мало: край луки доростають низькі пучки, а не обрив килима.
 export const ROCK_EDGE: Mix = { density: 0.16, plants: { short: 40, dry: 20 } };
+/// Крайні камені бруківки розсипані в траву, інакше площа кінчається рівною лінією.
+export const PAVED_EDGE: Mix = { density: 0.6, plants: { stones: 44, short: 32, clover: 16, dry: 8 } };
 const BIOME_MIXES: Record<Biome, Mix> = {
-  meadow: { density: 0.92, plants: { lush: 40, short: 14, daisy: 10, dandelion: 5, violet: 5, clover: 6, dry: 10 } },
-  forest: { density: 0.42, plants: { tallFern: 26, clover: 14, fern: 14, sapling: 2.4, thicket: 1, stones: 4, violet: 0.4 } },
+  meadow: { density: 0.92, plants: { lush: 36, awn: 18, short: 26, daisy: 6, dandelion: 5, violet: 5, clover: 6, dry: 10 } },
+  forest: { density: 0.46, plants: { tallFern: 20, short: 16, clover: 14, fern: 12, dry: 9, lush: 6, bracken: 3, thicket: 1.6, elder: 0.6, brushwood: 2, stones: 4, violet: 0.6 } },
   shore: { density: 0.3, plants: { dry: 30, tussock: 9, sedge: 5, stones: 16 } },
   marsh: { density: 0.72, plants: { hummock: 34, sedge: 22, reed: 14, tussock: 14, lush: 8 } },
-  autumn: { density: 0.34, plants: { bracken: 30, dry: 22, rowan: 0.7, hazel: 0.8, fern: 6, stones: 3 } },
+  autumn: { density: 0.34, plants: { bracken: 30, dry: 22, rowan: 0.3, hazel: 0.3, thicket: 0.4, brushwood: 1.5, fern: 6, stones: 3 } },
   rocky: { density: 0.3, plants: { boulder: 0.5, slab: 1.5, rubble: 0.9, stones: 50, dry: 26, sedge: 5, clover: 6 } },
 };
 /// Де біом приживається; решта покриттів родить лише своє.
@@ -75,7 +80,7 @@ function findOwnMix(paint: TerrainPaint, biome: Biome | null): Mix {
   return biome && FERTILE.has(paint) ? BIOME_MIXES[biome] : MIXES[paint];
 }
 
-const TALL_EDGE: Mix = { density: 0.95, plants: { lush: 30, dry: 26, nettle: 16, clover: 8, tussock: 6, fern: 4, violet: 2 } };
+const TALL_EDGE: Mix = { density: 0.95, plants: { lush: 26, dry: 22, nettle: 40, clover: 8, tussock: 6, fern: 4, violet: 2, thicket: 3, elder: 1 } };
 /// З такого витоптаного вже проступає ґрунт: рослина на ньому висіла б без трави довкола.
 const WORN_OUT = 0.42;
 
@@ -92,11 +97,11 @@ function findStandingMix(paint: TerrainPaint, { damp, bare, sheltered }: GroundT
   if (own.density <= 0.3) return own;
   if (sheltered > 0.3 && bare < 0.6) return TALL_EDGE;
   if (bare < 0.2) return own;
-  return bare > 0.42 ? { density: 0.3, plants: { nettle: 18, dry: 28, lush: 22, clover: 16, dandelion: 8, stones: 8 } } : { ...own, density: own.density * 0.8 };
+  return bare > 0.42 ? { density: 0.36, plants: { nettle: 34, dry: 24, lush: 22, clover: 16, dandelion: 8, stones: 8 } } : { ...own, density: own.density * 0.8 };
 }
 
 export function buildCoverShapes(isLight: boolean): Record<CoverShape, BufferGeometry> {
-  return { tuft: buildTuft(isLight), clump: buildClump(isLight), bloom: buildBloom(isLight), rosette: buildRosette(isLight), stones: buildStones(isLight), crag: buildRocks(CRAG, 61, isLight), ledge: buildRocks(LEDGE, 67, isLight), rubble: buildRocks(RUBBLE, 71, isLight), reeds: buildReeds(isLight), bush: buildBush(isLight), sapling: buildSapling(isLight) };
+  return { tuft: buildTuft(isLight), clump: buildClump(isLight), bloom: buildBloom(isLight), rosette: buildRosette(isLight), stones: buildStones(isLight), crag: buildRocks(CRAG, 61, isLight), ledge: buildRocks(LEDGE, 67, isLight), rubble: buildRocks(RUBBLE, 71, isLight), reeds: buildReeds(isLight), bush: buildBush(LOBES, isLight), spray: buildBush(SPRAY, isLight), brushwood: buildBrushwood(isLight), sapling: buildSapling(isLight) };
 }
 
 const INSET = 0.012;
@@ -152,8 +157,8 @@ function buildBloom(isLight: boolean) {
   const dice = createDice(97);
   for (let card = 0; card < 4; card += 1)
     putBlade(writer, card * 1.6 + dice.between(-0.4, 0.4), 0.42, card % 2 === 0, [[0.02, -0.03], [0.14, 0.4], [0.34, 0.72]], SHADED, 0.42, findFoot(dice), 0.36);
-  for (let head = 0; head < (isLight ? 4 : 6); head += 1) {
-    const [turn, out, up, wide] = [head * 2.39996, 0.1 + 0.24 * Math.sqrt(head), dice.between(0.55, 1), dice.between(0.055, 0.085)];
+  for (let head = 0; head < (isLight ? 4 : 8); head += 1) {
+    const [turn, out, up, wide] = [head * 2.39996, 0.1 + 0.24 * Math.sqrt(head), dice.between(0.55, 1), [0.04, 0.022, 0.03][head % 3]];
     const [middle, lean] = [[Math.sin(turn) * out, Math.cos(turn) * out], [Math.sin(turn) * 0.35, Math.cos(turn) * 0.35]];
     const put = (x: number, z: number): readonly [number, number, number] => [middle[0] + x * wide, up - (x * lean[0] + z * lean[1]) * wide, middle[1] + z * wide];
     const sway = 0.3 * up;
@@ -171,9 +176,10 @@ function buildReeds(isLight: boolean) {
 function buildRosette(isLight: boolean) {
   const writer = new MeshWriter(isLight).use({ layer: "ferns" });
   const dice = createDice(77);
-  for (let frond = 0; frond < 7; frond += 1) {
-    const rise = dice.between(0.75, 1.1);
-    putBlade(writer, frond * 0.9 + dice.roll() * 0.3, 0.42, frond % 2 === 0, [[0.02, 0], [0.32, 0.46 * rise], [0.68, 0.6 * rise], [0.98, 0.42 * rise]], SHADED, 0.45);
+  for (let frond = 0; frond < (isLight ? 5 : 8); frond += 1) {
+    /// Молоді пера стоять у серці, старі лягають врозтіч: рівне коло однакових пер згори було пʼятипалою лапкою.
+    const [rise, long] = frond % 3 === 2 ? [dice.between(1.3, 1.65), dice.between(0.35, 0.6)] : [dice.between(0.6, 1.1), dice.between(0.6, 1.08)];
+    putBlade(writer, frond * 2.39996 + dice.between(-0.35, 0.35), 0.42 * (0.45 + 0.55 * long), frond % 2 === 0, [[0.02, 0], [0.32 * long, 0.46 * rise], [0.68 * long, 0.6 * rise], [0.98 * long, 0.42 * rise]], SHADED, 0.45);
   }
   return writer.build();
 }
@@ -183,11 +189,26 @@ const LEAF_TONES: readonly Tint[] = [[1, 1, 1], [0.95, 1.18, 0.95], [0.78, 1.02,
 /// Кущ — кілька округлих куп різної висоти з просвітами між ними, а не один конус.
 const LOBES: readonly (readonly [x: number, y: number, z: number, reach: number])[] = [[-0.16, 0.5, 0.06, 0.3], [0.2, 0.38, 0.14, 0.27], [0.04, 0.3, -0.24, 0.25], [-0.26, 0.24, -0.16, 0.2], [0.3, 0.2, -0.12, 0.17]];
 
-function buildBush(isLight: boolean) {
+/// Другий обрис: стрункі пагони з вузького низу, що розходяться вгорі віялом.
+const SPRAY: typeof LOBES = [[0.02, 0.84, 0.02, 0.17], [0.19, 0.7, 0.1, 0.18], [-0.2, 0.62, -0.08, 0.19], [0.07, 0.44, -0.17, 0.17], [-0.05, 0.3, 0.1, 0.16]];
+
+/// Хмиз: сухі гілки лежать навхрест, нижчі за коліно, тож не вдають перешкоди.
+function buildBrushwood(isLight: boolean) {
+  const writer = new MeshWriter(isLight).use({ layer: "bark" });
+  const dice = createDice(113);
+  for (let stick = 0; stick < (isLight ? 5 : 10); stick += 1) {
+    const [turn, long, thick, low] = [stick * 2.39996 + dice.between(-0.5, 0.5), dice.between(0.35, 0.8), dice.between(0.012, 0.03), dice.between(0, 0.14)];
+    const [x, z, out, side] = [dice.between(-0.3, 0.3), dice.between(-0.3, 0.3), Math.sin(turn) * long, Math.cos(turn) * long];
+    writer.tube([[x - out * 0.5, low, z - side * 0.5], [x + dice.between(-0.06, 0.06), low + 0.05, z + dice.between(-0.06, 0.06)], [x + out * 0.5, low + dice.between(-0.05, 0.12), z + side * 0.5]], [thick, thick * 0.8, thick * 0.35], 3, { capStart: false, capEnd: false });
+  }
+  return writer.build();
+}
+
+function buildBush(lobes: typeof LOBES, isLight: boolean) {
   const writer = new MeshWriter(isLight).use({ layer: "twigs" });
   const [dice, loose] = [createDice(41), isLight ? 1.35 : 1];
   for (let twig = 0; twig < (isLight ? 40 : 66); twig += 1) {
-    const [x, y, z, reach] = LOBES[twig % LOBES.length];
+    const [x, y, z, reach] = lobes[twig % lobes.length];
     const [lift, turn] = [dice.between(-0.45, 1), twig * 2.39996 + dice.between(-0.4, 0.4)];
     const flat = Math.sqrt(1 - lift * lift);
     const out = [Math.sin(turn) * flat, lift, Math.cos(turn) * flat] as const;
@@ -224,13 +245,13 @@ function buildSapling(isLight: boolean) {
 function buildStones(isLight: boolean) {
   const writer = new MeshWriter(isLight).use({ layer: "rock" });
   const dice = createDice(53);
-  for (let stone = 0; stone < (isLight ? 2 : 4); stone += 1) {
+  for (let stone = 0; stone < (isLight ? 1 : 3); stone += 1) {
     const size = stone ? dice.between(0.035, 0.1) : 0.21;
     const [turn, out] = [stone * 1.9 + dice.roll(), stone ? 0.2 + dice.roll() * 0.22 : 0];
     writer.boulder([Math.sin(turn) * out, -size * 0.2, Math.cos(turn) * out], [size * 1.4, size * 0.7, size], dice, 1);
   }
   const geometry = writer.build();
-  geometry.userData.farVertices = geometry.getAttribute("position").count / (isLight ? 2 : 4);
+  geometry.userData.farVertices = geometry.getAttribute("position").count / (isLight ? 1 : 3);
   return geometry;
 }
 
@@ -243,7 +264,7 @@ const RUBBLE: readonly Lump[] = [[-0.3, 0.02, -0.19, 0.76, 0.76, 0.58, 0.25], [0
 function buildRocks(lumps: readonly Lump[], seed: number, isLight: boolean) {
   const writer = new MeshWriter(isLight).use({ layer: "rock" });
   const dice = createDice(seed);
-  for (const [x, z, low, wide, high, deep, lean] of lumps) writer.at(x, low, z, () => writer.boulder([0, 0, 0], [wide, high, deep], dice, wide > 0.7 ? 2 : 1, true), dice.roll() * 6.283, 0, lean);
+  for (const [x, z, low, wide, high, deep, lean] of isLight ? lumps.slice(0, 3) : lumps) writer.at(x, low, z, () => writer.boulder([0, 0, 0], [wide, high, deep], dice, wide > 0.8 && !isLight ? 2 : 1, true), dice.roll() * 6.283, 0, lean);
   const stone = writer.build();
   /// Земля підсвічує каменю боки знизу, тож навислі грані не чорні.
   const normals = stone?.getAttribute("normal");
@@ -255,7 +276,7 @@ function buildRocks(lumps: readonly Lump[], seed: number, isLight: boolean) {
   return stone;
 }
 
-const STANDING: ReadonlySet<CoverShape> = new Set(["bush", "sapling"]);
+const STANDING: ReadonlySet<CoverShape> = new Set(["bush", "spray", "sapling"]);
 /// Шар рослини, шар ґрунту під нею й біом в одному числі та зсув клітинки: уся латка рослин малюється одним викликом.
 /// Кущі й деревця стоять над травою, тож ґрунт їх не перефарбовує: замість нього нуль.
 export const findSprig = ({ layer, cell, shape }: CoverSpecies, soil: TerrainPaint, biome: Biome | null): readonly [number, number, number] =>

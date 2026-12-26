@@ -126,11 +126,21 @@ export function canSeeHiddenCreature(hidden: HiddenCreature | null | undefined, 
   return !hidden || viewer.isGm || (hidden.ownerUserId !== undefined && hidden.ownerUserId === viewer.userId);
 }
 
-/// Кидок зі статблоку починається з назви істоти: «Крук · Дзьоб» чи «Скасовано: Крук · Дзьоб».
-export function hideRollerName(label: string): string {
+/// Кидок зі статблоку починається з назви істоти, а копії ще й з номером: «Крук 2 · Дзьоб» чи «Скасовано: Крук · Дзьоб».
+/// Без name (давні рядки журналу) назвою вважається все до першого розділювача.
+export function hideRollerName(label: string, name?: string): string {
   const [, prefix, rest] = label.match(/^((?:Скасовано: |Підтверджено: )?)([\s\S]*)$/)!;
-  const separator = [" · ", ": "].find((mark) => rest.includes(mark));
-  return prefix + (separator ? rest.slice(rest.indexOf(separator) + separator.length) : "Кидок");
+  return prefix + (((name ? cutKnownName(rest, name) : null) ?? cutToSeparator(rest)) || "Кидок");
+}
+
+function cutKnownName(label: string, name: string): string | null {
+  const ending = label.startsWith(name) ? label.slice(name.length).match(/^(?: \d+)?(?: · |: |$)/) : null;
+  return ending && label.slice(name.length + ending[0].length);
+}
+
+function cutToSeparator(label: string): string {
+  const separator = [" · ", ": "].find((mark) => label.includes(mark));
+  return separator ? label.slice(label.indexOf(separator) + separator.length) : "";
 }
 
 export function isGameRollVisibility(value: unknown): value is GameRollVisibility {

@@ -11,6 +11,8 @@ vi.mock("@/lib/actions/game-image-library", () => ({}));
 vi.mock("@/lib/actions/game-creature-border-color", () => ({}));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: vi.fn() }), useNoAiMode: () => ({ enabled: false }) }));
 
+const { GlossaryTerm } = await import("@/components/ui/GlossaryTerm");
+const { HoverHint } = await import("@/components/ui/HoverHint");
 const { CombatantItem } = await import("@/components/games/CombatantItem");
 const { TokenTransformHandles } = await import("@/components/games/TokenTransformControls");
 const { NumberField, TextField } = await import("@/components/games/world3d/editor/panels/fields");
@@ -59,5 +61,20 @@ describe("Escape, що скасовує правку чи виділення, н
     expect(handles).toHaveLength(5);
     for (const handle of handles) expect([handle.getAttribute("aria-label"), pressEscape(handle).isLeftForPage]).toEqual([handle.getAttribute("aria-label"), false]);
     expect(deselect).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("Escape підказки", () => {
+  it.each<[string, ReactNode]>([
+    ["термін", <GlossaryTerm key="g" original="Insight">аналіз поведінки</GlossaryTerm>],
+    ["попередження", <HoverHint key="h" text="Немає володіння" tapToShow><button type="button">Щит</button></HoverHint>],
+  ])("%s: розкриту закриває й бере клавішу собі, закрита лишає її сторінці", (_, hint) => {
+    render(hint);
+    const trigger = screen.getByRole("button");
+    fireEvent.pointerDown(trigger, { pointerType: "touch" });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    expect(pressEscape(trigger).isLeftForPage).toBe(false);
+    expect(pressEscape(trigger).isLeftForPage).toBe(true);
   });
 });

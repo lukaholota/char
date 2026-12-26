@@ -21,6 +21,7 @@ import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, findHid
 import { buildAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, signalRollChanged, type GameSessionResult } from "@/server/db/game-sessions";
 import { countToldRooms, endZones } from "@/server/db/game-world-zone-end";
 import { refreshRolledCreatures } from "@/server/db/linked-creatures";
+import { findRoomCreature } from "@/server/db/room-creatures";
 
 export type GameRollEventView = {
   seq: number;
@@ -94,13 +95,16 @@ type EventRow = Prisma.GameRollEventGetPayload<{ select: typeof EVENT_SELECT }>;
 /// isCancelled — майстер скасував кидок; cancelsSeq і restoredHeroes — у самої події скасування.
 /// hiddenTarget, hiddenRoller — ціль чи автор удару, невидимі на мить кидка; hiddenRoller несе подія скасування чи підтвердження.
 /// damageReview — шкода гравця чекала майстра; confirmsSeq — у події, якою майстер її наніс.
-type StoredRoll = GameRoll & { saves?: StoredSaves; heroTarget?: StoredHeroTarget; targetDamage?: { damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number }; isCancelled?: true; cancelsSeq?: number; restoredHeroes?: RestoredHero[]; damageReview?: DamageReview; confirmsSeq?: number; fromCreature?: { id: number; isHidden: boolean } & HiddenCreature; hiddenTarget?: HiddenCreature; hiddenRoller?: HiddenCreature };
+/// name — назва істоти на мить кидка: за нею підпис очищають для гравців.
+type HiddenRoller = HiddenCreature & { name?: string };
+type StoredRoll = GameRoll & { saves?: StoredSaves; heroTarget?: StoredHeroTarget; targetDamage?: { damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number }; isCancelled?: true; cancelsSeq?: number; restoredHeroes?: RestoredHero[]; damageReview?: DamageReview; confirmsSeq?: number; fromCreature?: { id: number; isHidden: boolean } & HiddenRoller; hiddenTarget?: HiddenCreature; hiddenRoller?: HiddenRoller };
 
 function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
   const visibility = row.visibility as GameRollVisibility;
   const { saves, heroTarget, targetDamage, isCancelled, cancelsSeq, restoredHeroes, damageReview, confirmsSeq, fromCreature, hiddenTarget, hiddenRoller, ...roll } = row.roll as unknown as StoredRoll;
   const hasValues = canSeeGameRollValues(visibility, viewer);
-  const isRollerSeen = canSeeHiddenCreature(fromCreature?.isHidden ? fromCreature : hiddenRoller, viewer);
+  const roller = fromCreature?.isHidden ? fromCreature : hiddenRoller;
+  const isRollerSeen = canSeeHiddenCreature(roller, viewer);
   return {
     seq: Number(row.seq),
     authorUserId: row.authorUserId,
@@ -109,7 +113,7 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
     avatarUrl: buildAvatarUrl(row.pers?.portraitKey, row.author?.image),
     source: row.source as GameRollSource,
     visibility,
-    label: hasValues ? (isRollerSeen ? row.label : hideRollerName(row.label)) : buildSecretRollLabel(roll),
+    label: hasValues ? (isRollerSeen ? row.label : hideRollerName(row.label, roller?.name)) : buildSecretRollLabel(roll),
     roll: hasValues ? (isRollerSeen ? roll : concealCaster(roll)) : null,
     total: hasValues ? row.total : null,
     rolledAt: row.rolledAt.toISOString(),
@@ -446,15 +450,18 @@ async function dropForeignRoller(sessionId: number, userId: number, draft: GameR
 
 /// Видимість береться на мить кидка: істота, що з’явилася згодом, не розкриває давніх ударів.
 async function findRollerCreature(tx: Prisma.TransactionClient, sessionId: number, creatureId: number) {
-  const creature = await tx.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { id: true, conditions: true, controller: { select: { userId: true } } } });
+  const creature = await tx.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { id: true, creatureKey: true, ruleset: true, customName: true, conditions: true, controller: { select: { userId: true } } } });
   if (!creature) return null;
   const hidden = findHiddenCreature(creature);
-  return { id: creature.id, isHidden: hidden !== null, ...hidden };
+  if (!hidden) return { id: creature.id, isHidden: false };
+  const name = creature.customName ?? (await findRoomCreature(creature.creatureKey, creature.ruleset))?.name;
+  return { id: creature.id, isHidden: true, ...hidden, ...(name ? { name } : {}) };
 }
 
 function keepHiddenRoller({ fromCreature }: StoredRoll): Pick<StoredRoll, "hiddenRoller"> {
   if (!fromCreature?.isHidden) return {};
-  return { hiddenRoller: fromCreature.ownerUserId === undefined ? {} : { ownerUserId: fromCreature.ownerUserId } };
+  const { ownerUserId, name } = fromCreature;
+  return { hiddenRoller: { ...(ownerUserId === undefined ? {} : { ownerUserId }), ...(name ? { name } : {}) } };
 }
 
 /// Герой, що вийшов із кімнати, поки кидок чекав у черзі, — кидок лишається без цілі.

@@ -17,7 +17,7 @@ vi.mock("@/components/games/world3d/actors/hero-figure", () => ({ loadHeroAssets
 vi.mock("@/components/games/world3d/hero/hero-textures", async () => {
   const { DataArrayTexture } = await import("three");
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadMaps: load, loadSkinMaps: load };
+  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
 vi.setConfig({ testTimeout: 60_000 });
 vi.mock("@/components/games/world3d/assets/model-material", () => ({ createModelMaterial: (source: MeshStandardMaterial) => source.clone() }));

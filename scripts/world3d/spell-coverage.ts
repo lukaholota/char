@@ -43,13 +43,13 @@ export function readAtlas(text: string): AtlasRow[] {
 
 const KNOWN_STEPS: Readonly<Record<EffectStepKind, true>> = {
   gather: true, flight: true, beam: true, cloud: true, sparks: true, crystals: true, wash: true, flash: true, vortex: true, facet: true,
-  weave: true, seam: true, spirits: true, veil: true, syllables: true, slash: true, circles: true, strands: true,
+  weave: true, seam: true, spirits: true, veil: true, syllables: true, slash: true, circles: true, strands: true, figure: true,
 };
 /// Саме по собі світло чи збирання сили в долоні не показує, що сталося.
 const HINTS: readonly EffectStepKind[] = ["gather", "flash", "sparks", "vortex"];
 
 const countParticles = (steps: readonly EffectStep[]) => steps.reduce((sum, step) => sum + ("amount" in step ? step.amount : step.kind === "gather" ? step.motes : 0), 0);
-const fillsZone = ({ steps }: EffectPresentation) => steps.some((step) => step.kind === "strands" || step.kind === "crystals" || ("meters" in step && step.meters === null));
+const fillsZone = ({ steps }: EffectPresentation) => steps.some((step) => step.kind === "strands" || (step.kind === "crystals" && step.meters === undefined) || ("meters" in step && step.meters === null));
 
 const CHECKS: readonly ((shown: EffectPresentation, profile: SpellSpatialProfile | null) => string | null)[] = [
   (_, profile) => (profile ? null : "немає просторового профілю"),

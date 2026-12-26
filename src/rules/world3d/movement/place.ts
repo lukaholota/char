@@ -1,8 +1,10 @@
 import type { Occupant, PathFailure } from "../path";
 import { BLOCKS_MOVE } from "../solids";
-import { STEP_UP_MM, type Body, type Surface, type WorldSpace } from "../space";
+import { isSteep, STEP_UP_MM, SWIM_DEPTH_MM, type Body, type Surface, type WorldSpace } from "../space";
 import { findDistanceMm, findFlatDistanceMm, roundVec, toShownFeet, type Vec3Mm } from "../units";
 import { isTaken, type MoveZone, type Obstacle } from "./crowd";
+import { measureLength } from "./line";
+import { findTouch, listSlideFootholds, type Foothold } from "./slide";
 
 export type StandingPlace = { at: Vec3Mm; supportId: string };
 export type PlaceCheck = { ok: true; place: StandingPlace } | { ok: false; reason: PathFailure };
@@ -10,6 +12,8 @@ export type PlaceCheck = { ok: true; place: StandingPlace } | { ok: false; reaso
 const RING_MM = 250;
 const CHEST_SHARE = 0.6;
 const PUSH_STEP_MM = 125;
+/// Дорогу зʼїзду зберігаємо кожні пів метра.
+const TRAIL_STEPS = 4;
 const FALL_DIE_FEET = 10;
 const MAX_FALL_DICE = 20;
 
@@ -47,33 +51,77 @@ export function findFreePlace(space: WorldSpace, near: Vec3Mm, body: Body, occup
 
 export type Fall = StandingPlace & { fallMm: number; dice: number };
 
-/// Куди впаде тіло без опори й скільки к6 воно зазнає: по одному за кожні 10 футів, не більше 20.
+/// Найближче внизу місце, де можна стояти, і скільки к6 коштує дорога туди: по одному за кожні 10 футів, не більше 20.
 export function findFall(space: WorldSpace, point: Vec3Mm): Fall | null {
-  const below = space.listSurfaces(point[0], point[2]).filter((surface) => surface.y <= point[1] + STEP_UP_MM);
-  if (!below.length) return null;
-  const surface = below.reduce((highest, candidate) => (candidate.y > highest.y ? candidate : highest));
-  const fallMm = Math.max(0, Math.round(point[1] - surface.y));
+  const touch = findTouch(space, point, STEP_UP_MM, space.listSurfaces(point[0], point[2]));
+  return touch && measureFall(point, touch);
+}
+
+/// Те саме для тіла, що падає насправді: крутий схил чи дах його теж спиняє.
+export function findCrash(space: WorldSpace, point: Vec3Mm): Fall | null {
+  const touch = findTouch(space, point, STEP_UP_MM);
+  return touch && measureFall(point, touch);
+}
+
+/// Падіння у воду міряємо до її поверхні, а не до глибини, на якій тіло плаває.
+function measureFall(point: Vec3Mm, { surface }: Foothold): Fall {
+  const fallMm = Math.max(0, Math.round(point[1] - surface.y - (surface.isDeep ? SWIM_DEPTH_MM : 0)));
   return { ...toStanding(point, surface), fallMm, dice: Math.min(MAX_FALL_DICE, Math.floor(toShownFeet(fallMm) / FALL_DIE_FEET)) };
 }
 
-export type Push = Fall & { movedMm: number; stoppedBy: "wall" | "actor" | null };
+/// edge — де скінчився сам поштовх; points — дорога звідти: падіння й зʼїзд крутим схилом до at. supportId null — тіло лишилося в повітрі чи у воді.
+export type Push = Omit<Fall, "supportId"> & { supportId: string | null; edge: Vec3Mm; points: Vec3Mm[]; slideMm: number; movedMm: number; stoppedBy: "wall" | "actor" | null };
 
-/// Штовхання йде по прямій, доки не впреться; з краю тіло летить далі рівно й падає вкінці.
+/// Хто летить чи пливе, після поштовху лишається там, де той скінчився.
+export const stayAtEdge = (push: Push, from: Vec3Mm): Push => ({ ...push, at: push.edge, supportId: null, points: [push.edge], movedMm: Math.round(findFlatDistanceMm(from, push.edge)), fallMm: 0, dice: 0, slideMm: 0 });
+
+/// Штовхання йде по прямій, доки не впреться; з краю тіло летить далі рівно, падає, а з крутого схилу ще й зʼїжджає.
 export function findPushEnd(space: WorldSpace, from: Vec3Mm, [dx, dz]: readonly [number, number], distanceMm: number, body: Body, occupants: readonly Obstacle[] = []): Push | null {
   const length = Math.hypot(dx, dz) || 1;
   const walls = occupants.filter((other): other is MoveZone => "isIn" in other);
   const people = occupants.filter((other): other is Occupant => !("isIn" in other));
+  const start = space.findSurfaceNear(from);
   let at = from;
+  let ledge: Pick<Push, "at" | "supportId"> = { at: from, supportId: start?.supportId ?? null };
+  /// Плавець падає від поверхні свого плеса, а не від глибини, на якій тримається.
+  let isAfloat = start?.isDeep;
   let stoppedBy: Push["stoppedBy"] = null;
   for (let moved = Math.min(PUSH_STEP_MM, distanceMm); moved > 0; moved = moved < distanceMm ? Math.min(moved + PUSH_STEP_MM, distanceMm) : 0) {
     const ahead: Vec3Mm = [from[0] + (dx / length) * moved, at[1], from[2] + (dz / length) * moved];
-    const next: Vec3Mm = [ahead[0], space.findSurfaceNear(ahead)?.y ?? at[1], ahead[2]];
+    const support = space.findSurfaceNear(ahead);
+    const next: Vec3Mm = [ahead[0], support?.y ?? at[1], ahead[2]];
     stoppedBy = !space.isBodyClear(next, body) || isTaken(next, body, walls) ? "wall" : isTaken(next, body, people) && findNearestGap(next, people) < findNearestGap(at, people) ? "actor" : null;
     if (stoppedBy) break;
     at = next;
+    if (!support) continue;
+    isAfloat = support.isDeep;
+    ledge = toStanding(at, support);
   }
-  const fall = findFall(space, at);
-  return fall && { ...fall, movedMm: Math.round(findFlatDistanceMm(from, at)), stoppedBy };
+  const touch = findTouch(space, at, STEP_UP_MM);
+  if (!touch) return null;
+  const landing = landAfterPush(space, at, touch, body, occupants);
+  /// Унизу тілу ніде вміститись, хоч би й поруч: у таку щілину воно не провалиться, його тримає край.
+  if (!landing) return { ...ledge, edge: roundVec(at), points: [ledge.at], slideMm: 0, fallMm: 0, dice: 0, movedMm: Math.round(findFlatDistanceMm(from, ledge.at)), stoppedBy: stoppedBy ?? "wall" };
+  const { fallMm, dice } = measureFall(isAfloat ? [at[0], at[1] + SWIM_DEPTH_MM, at[2]] : at, touch);
+  return { ...landing, fallMm, dice, movedMm: Math.round(findFlatDistanceMm(from, at)), stoppedBy };
+}
+
+function landAfterPush(space: WorldSpace, from: Vec3Mm, touch: Foothold, body: Body, occupants: readonly Obstacle[]): Pick<Push, "at" | "supportId" | "edge" | "points" | "slideMm"> | null {
+  const isAbove = from[1] > touch.surface.y;
+  const edge = isAbove ? roundVec(from) : touch.at;
+  const slide = isSteep(touch.surface) ? listSlideFootholds(space, touch, body, occupants) : [touch];
+  const bottom = slide[slide.length - 1];
+  const steps = slide.map(({ at }) => at);
+  const slideMm = Math.round(measureLength(steps));
+  /// Хто нікуди не падав, лишається де був, навіть упритул до того, з ким уже стояв.
+  const hasLanded = steps.length > 1 || roundVec(from)[1] !== touch.at[1];
+  /// Унизу хтось стоїть чи надто тісно: тіло виносить на найближче вільне місце.
+  const free = hasLanded && (!space.isBodyClear(bottom.at, body) || isTaken(bottom.at, body, occupants)) ? findFreePlace(space, bottom.at, body, occupants) : bottom.surface;
+  if (!free) return null;
+  if ("at" in free) steps.push(free.at);
+  const at = steps[steps.length - 1];
+  const trail = steps.filter((step, index) => index % TRAIL_STEPS === 0 || step === at);
+  return { at, supportId: free.supportId, edge, points: isAbove ? [edge, ...trail] : trail, slideMm };
 }
 
 const findNearestGap = (point: Vec3Mm, people: readonly Occupant[]) => Math.min(...people.map((other) => findFlatDistanceMm(point, other.at)));

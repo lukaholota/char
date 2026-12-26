@@ -20,6 +20,7 @@ import { AreaPanel } from "@/components/games/AreaToolPanel";
 import { GameRollEntry } from "@/components/games/GameRollEntry";
 import { useRoomTabStore } from "@/components/games/room-tabs";
 import { castOnArea, registerReadyMapBoard, startAreaCast, useAreaCastStore } from "@/lib/components/game/area-cast";
+import { startBlessTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
@@ -48,6 +49,7 @@ afterEach(() => {
   cleanup();
   useDiceUIStore.getState().close();
   useAreaCastStore.setState({ cast: null });
+  useMapTargetingStore.setState({ targeting: null });
   useGameSessionStore.setState({ active: null, visibilityBySession: {}, targetCreatureBySession: {} });
   resetLiveSession(null);
 });
@@ -72,6 +74,16 @@ describe("каст заклинання з областю", () => {
     castOnArea(cast, { creatureIds: [3, 4], persIds: [7] });
     expect(useAreaCastStore.getState().cast).toBeNull();
     expect(useDiceUIStore.getState().rollContext).toMatchObject({ title: "Вогняна куля", areaTargets: { creatureIds: [3, 4], persIds: [7] }, autoRollKey: "damage" });
+    unregister();
+  });
+
+  it("нова зона знімає незавершений вибір цілі", async () => {
+    enterRoom();
+    const unregister = registerReadyMapBoard(1, true);
+    expect(startBlessTargeting("Благословення", 1)).toBe(true);
+    openRoomRoll(fireball);
+    await waitFor(() => expect(useAreaCastStore.getState().cast).not.toBeNull());
+    expect(useMapTargetingStore.getState().targeting).toBeNull();
     unregister();
   });
 

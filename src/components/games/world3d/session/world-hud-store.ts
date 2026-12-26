@@ -16,7 +16,7 @@ export type PlanCard = { costMm: number; leftMm: number | null; riseMm: number; 
 export type ThingReach = "near" | "far" | "waiting" | "helpless";
 type Member = { key: string; name: string };
 export type GroupCard = { members: readonly Member[]; others: readonly Member[]; hasGoal: boolean; canGo: boolean };
-export type TargetCard = { name: string; facts: string[]; advantages: string[]; disadvantages: string[]; warnings: string[] };
+export type TargetCard = { name: string; facts: string[]; cover?: string | null; advantages: string[]; disadvantages: string[]; warnings: string[] };
 export type Candidate = { id: string; label: string; note: string | null };
 /// moveFeet — на скільки футів за раз іде зона, що вже стоїть; null — її лише ставлять. warning не заважає підтвердити: рішення за майстром.
 export type AimCard = { name: string; targets: { key: string; name: string; tone: "own" | "ally" | "foe" | "neutral"; isSkipped: boolean }[]; save: string | null; canTurn: boolean; heightMm: number; distanceMm: number | null; isPlaced: boolean; obstacle: string | null; warning: string | null; wall: WallCard | null; moveFeet: number | null };

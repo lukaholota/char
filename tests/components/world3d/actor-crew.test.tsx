@@ -209,6 +209,24 @@ it("дика форма міняє розмір тіла: нове кільце 
   expect(rings).toEqual([own, -1, large, -1, own]);
 });
 
+it("дика форма скінчилась посеред проходу: тіло вже інше, а шлях доходить до тієї самої цілі", () => {
+  const { crew } = openCrew(buildView({ size: "LARGE" }));
+  const hero = crew.find("creature:1")!;
+  const show = (seconds: number) => crew.update(seconds, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  crew.walkOwn("creature:1", { points: [[0, 0, 0], [6000, 0, 0]], costMm: 6000, durationMs: 2000, supportId: null, actorRev: 2 } as unknown as Parameters<ActorCrew["walkOwn"]>[1], "walk");
+  show(1);
+  const [large, midway] = [hero.radius, hero.spot.x];
+  crew.show([buildView({ at: [6000, 0, 0], revision: 2 })], PEOPLE, null);
+  expect(hero.radius).toBeLessThan(large);
+  expect(midway).toBeCloseTo(3);
+  expect(hero.spot.x).toBe(midway);
+  show(0.5);
+  expect(hero.spot.x).toBeCloseTo(4.5);
+  show(1);
+  expect(hero.spot.x).toBeCloseTo(6);
+  expect(hero.walk).toBeNull();
+});
+
 describe("завантажена модель", () => {
   const dressed = (version: number, more: Partial<WorldActorView> = {}) => buildView({ model: { assetId: 7, version }, revision: version, ...more });
   function giveStore(crew: ActorCrew) {

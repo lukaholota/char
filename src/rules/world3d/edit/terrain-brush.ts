@@ -1,5 +1,6 @@
 import { findPaintCode, type TerrainNode, type TerrainPaint, type WorldNode } from "../nodes";
 import { findTerrainHeight } from "../solids";
+import { findNoise } from "../templates/terrain";
 import type { Vec3Mm } from "../units";
 
 export const SCULPT_MODES = ["raise", "lower", "smooth", "flatten", "terrace"] as const;
@@ -26,13 +27,18 @@ export function sculptTerrain(tiles: readonly TerrainNode[], mode: SculptMode, b
   const readHeight = buildVertexReader(tiles);
   const share = Math.min(1, brush.strength / 1000);
   return changeHeights(tiles, brush.center, brush.radius, (height, x, z, away) => {
+    if (mode === "raise" || mode === "lower") {
+      const lift = brush.strength * findBrushWeight(away + breakEdge(x, z, brush.radius), brush.radius, brush.hardness);
+      return mode === "raise" ? height + lift : height - lift;
+    }
     const weight = findBrushWeight(away, brush.radius, brush.hardness);
-    if (mode === "raise") return height + brush.strength * weight;
-    if (mode === "lower") return height - brush.strength * weight;
     const wanted = mode === "flatten" ? targetMm : mode === "terrace" ? Math.round(height / TERRACE_MM) * TERRACE_MM : findMeanAround(readHeight, x, z, height);
     return height + (wanted - height) * share * weight;
   });
 }
+
+/// Край пагорба чи обриву ламається виступами до 2,5 м, але не виходить за коло пензля.
+const breakEdge = (x: number, z: number, radius: number) => (0.5 + findNoise(x, z, 1900) * 0.33 + findNoise(z, x, 780) * 0.17) * Math.min(2500, radius * 0.4);
 
 type VertexChange = (height: number, x: number, z: number, away: number, step: number) => number;
 
@@ -60,7 +66,7 @@ export function changeHeights(tiles: readonly TerrainNode[], center: Vec3Mm, rad
 
 const findSpan = (center: number, radius: number, cell: number, most: number) => [Math.max(0, Math.ceil((center - radius) / cell)), Math.min(most, Math.floor((center + radius) / cell))];
 
-function buildVertexReader(tiles: readonly TerrainNode[]): SampleHeight {
+export function buildVertexReader(tiles: readonly TerrainNode[]): SampleHeight {
   return (x, z) => {
     for (const tile of tiles) {
       const [column, row] = [(x - tile.at[0]) / tile.cell, (z - tile.at[2]) / tile.cell];
@@ -157,7 +163,13 @@ export function levelTerrain(tiles: readonly TerrainNode[], outline: readonly (r
   return changeHeights(tiles, center, radius, (height, x, z) => height + (heightMm - height) * findBrushWeight(findAwayFromOutline(outline, x, z), margin + fade, margin / (margin + fade)));
 }
 
-function findAwayFromOutline(outline: readonly (readonly [number, number])[], x: number, z: number): number {
+export function findAwayFromOutline(outline: readonly (readonly [number, number])[], x: number, z: number): number {
+  const { isInside, away } = measureOutline(outline, x, z);
+  return isInside ? 0 : away;
+}
+
+/// away — до найближчого боку, байдуже з середини чи ззовні.
+export function measureOutline(outline: readonly (readonly [number, number])[], x: number, z: number): { isInside: boolean; away: number } {
   let isInside = false;
   let away = Infinity;
   outline.forEach(([fromX, fromZ], index) => {
@@ -167,7 +179,7 @@ function findAwayFromOutline(outline: readonly (readonly [number, number])[], x:
     const share = Math.min(1, Math.max(0, ((x - fromX) * (toX - fromX) + (z - fromZ) * (toZ - fromZ)) / (length || 1)));
     away = Math.min(away, Math.hypot(x - fromX - (toX - fromX) * share, z - fromZ - (toZ - fromZ) * share));
   });
-  return isInside ? 0 : away;
+  return { isInside, away };
 }
 
 export function findGroundHeight(tiles: readonly TerrainNode[], x: number, z: number): number | null {

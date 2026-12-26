@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Eye, FileUp, MoreVertical, Pencil, RefreshCw, Ruler, Trash2 } from "lucide-react";
+import { Box, Eye, FileUp, MoreVertical, Pencil, RefreshCw, Ruler, Trash2, UserRoundCheck, UserRoundX } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MODEL_PROCESSING } from "@/rules/world3d/assets/limits";
 import type { LibraryAsset } from "@/server/db/world-assets";
@@ -11,10 +11,12 @@ const describeKind = ({ purpose, report }: LibraryAsset) => (purpose === "prop" 
 export const isOldProcessing = ({ report }: LibraryAsset) => (report.processing ?? 1) < MODEL_PROCESSING;
 export const findThumbnailUrl = ({ assetId, version, hasThumbnail }: LibraryAsset) => (hasThumbnail ? buildOwnAssetUrl({ assetId, version }, "thumb.webp") : null);
 
+/// null — людина зараз не в кампанії як гравець.
+export type ModelShare = { isAllowed: boolean; toggle: () => void };
 /// usedVersion — версія, яка стоїть там, куди ставлять; null — ця модель там не стоїть.
-type Props = { model: LibraryAsset; use: ModelUse; isUsed: boolean; usedVersion: number | null; isBusy: boolean; canImport: boolean; onUse: () => void; onOpen: (way: WizardWay) => void; onDrop: () => void };
+type Props = { model: LibraryAsset; use: ModelUse; isUsed: boolean; usedVersion: number | null; isBusy: boolean; canImport: boolean; share: ModelShare | null; onUse: () => void; onOpen: (way: WizardWay) => void; onDrop: () => void };
 
-export function ModelRow({ model, use, isUsed, usedVersion, isBusy, canImport, onUse, onOpen, onDrop }: Props) {
+export function ModelRow({ model, use, isUsed, usedVersion, isBusy, canImport, share, onUse, onOpen, onDrop }: Props) {
   const { name, version } = model;
   const isBehind = isUsed && usedVersion !== null && usedVersion < version;
   const update = `Оновити до версії ${version}`;
@@ -43,6 +45,7 @@ export function ModelRow({ model, use, isUsed, usedVersion, isBusy, canImport, o
             </>
           ) : null}
           <Act icon={Pencil} name="Назва, права й джерело" onSelect={() => onOpen({ kind: "details", model })} />
+          {share ? <Act icon={share.isAllowed ? UserRoundX : UserRoundCheck} name={share.isAllowed ? "Забрати дозвіл у майстра" : "Дозволити майстрові"} onSelect={share.toggle} /> : null}
           <DropdownMenuSeparator />
           <Act icon={Trash2} name="Видалити" onSelect={onDrop} />
         </DropdownMenuContent>

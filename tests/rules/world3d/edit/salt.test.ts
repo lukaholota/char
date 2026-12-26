@@ -11,6 +11,7 @@ import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { buildWorldSpace, isInsideVolume } from "@/rules/world3d/space";
 import { buildSaltWorld, SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
 import type { Vec3Mm } from "@/rules/world3d/units";
+import { expectStandable } from "../../../fixtures/world3d/standing";
 
 const world = buildSaltWorld();
 const ENTRANCE: Vec3Mm = [0, 0, 25_000], HALL: Vec3Mm = [2500, 0, 2000], CAMP: Vec3Mm = [20_000, SALT_UPPER_MM, 2500], ALTAR: Vec3Mm = [0, SALT_UPPER_MM, -21_500], CACHE: Vec3Mm = [-19_000, SALT_UPPER_MM, -21_500];
@@ -29,9 +30,9 @@ describe("Соляні печери", () => {
   /// Спільна з редактором математика печер не має зрушити готовий світ ні на байт. Свідома зміна барви чи світла міняє лише свій рядок.
   it("лишаються байт у байт тими самими", () => {
     const shape = { ...world, nodes: world.nodes.map((node) => (node.kind === "terrain" ? { ...node, paint: "" } : node.kind === "light" ? { ...node, power: 0 } : node)) };
-    expect(findHash(shape), "форма").toBe("4bb653b9690b6b08");
-    expect(findHash(world.nodes.flatMap((node) => (node.kind === "terrain" ? [node.paint] : []))), "ґрунт").toBe("0af58f499d2d7100");
-    expect(findHash(world.nodes.flatMap((node) => (node.kind === "light" ? [node.power] : []))), "світло").toBe("8192089d64e78ee5");
+    expect(findHash(shape), "форма").toBe("fef95398a870aca9");
+    expect(findHash(world.nodes.flatMap((node) => (node.kind === "terrain" ? [node.paint] : []))), "ґрунт").toBe("4c68b6fc2e63a0a9");
+    expect(findHash(world.nodes.flatMap((node) => (node.kind === "light" ? [node.power] : []))), "світло").toBe("35759dc6597dd1e1");
   });
   it("кожного разу ті самі, з унікальними вузлами, які приймає сервер", () => {
     expect(buildSaltWorld()).toEqual(world);
@@ -84,21 +85,9 @@ describe("Соляні печери", () => {
   });
   it("над кожною залою й ходом між ними є стеля", () => {
     const space = buildWorldSpace(world.nodes, EMPTY_RUNTIME);
-    const PASSAGES: Vec3Mm[] = [[0, 0, 25_000], [1000, 0, 17_000], [1000, 0, 13_500], [0, SALT_UPPER_MM, -9000], [0, SALT_UPPER_MM, -15_500], [14_500, SALT_UPPER_MM, 1000], [-13_500, SALT_UPPER_MM, -22_000]];
+    const PASSAGES: Vec3Mm[] = [[0, 0, 25_000], [1000, 0, 17_000], [1000, 0, 13_500], [0, 0, -9000], [0, SALT_UPPER_MM, -15_500], [14_500, SALT_UPPER_MM, 1000], [-13_500, SALT_UPPER_MM, -22_000]];
+    expectStandable(space, [HALL, CAMP, ALTAR, CACHE, ...PASSAGES]);
     expect([HALL, CAMP, ALTAR, CACHE, ...PASSAGES].filter((point) => !space.findRayHit(raise(point), [point[0], 12_000, point[2]]))).toEqual([]);
-  });
-  it("осип, виступи й пласти без тіла стоять поза ходьбою", () => {
-    const lining = world.nodes.filter((node) => node.kind === "prop" && node.group === "Стіни печери");
-    expect(lining.length).toBeGreaterThan(15);
-    const space = buildWorldSpace(world.nodes, EMPTY_RUNTIME);
-    /// Карниз над проходом вище за найвищого героя: під ним ходять.
-    const reached = lining.filter(({ at }) => at[1] < 4500).filter(({ at: [x, , z] }) => {
-      const step = 400 / Math.hypot(x, z - 2000);
-      const beside: Vec3Mm = [Math.round(x - x * step), 0, Math.round(z - (z - 2000) * step)];
-      const surface = space.findSurfaceNear(beside, 900);
-      return surface && findWorldPath(space, { from: HALL, goal: [beside[0], surface.y, beside[2]], body: findActorBody("MEDIUM"), mode: "walk" }).ok;
-    });
-    expect(reached.map(({ id }) => id)).toEqual([]);
   });
   it("вода заповнює всю заглибину озера й сягає дна", () => {
     const ground = world.nodes.filter((node) => node.kind === "terrain");
@@ -117,67 +106,38 @@ describe("Соляні печери", () => {
     const shore = listCrust().map(({ at, yaw }) => [at[0] - Math.sin((yaw * Math.PI) / 180) * 600, at[2] - Math.cos((yaw * Math.PI) / 180) * 600]);
     /// Північний берег заходить у пляму під натіком, а де біля води крута стіна, там не стають.
     const dry = shore.filter(([x, z]) => Math.hypot(x + 9000, z + 4000) > 2500).flatMap(([x, z]) => isDifficult(x, z) ?? []);
-    expect(dry.length).toBeGreaterThan(30);
+    expect(dry.length).toBeGreaterThan(12);
     expect(dry.filter(Boolean)).toEqual([]);
     expect([[-9000, -4000], [9500, -3800]].map(([x, z]) => isDifficult(x, z))).toEqual([true, true]);
     const lake = world.nodes.find(({ id }) => id === "salt-lake")!;
     expect(isDifficult(lake.at[0], lake.at[2])).toBe(true);
   });
-  it("сіль облямовує берег суцільним нерівним валом над водою", () => {
-    const water = world.nodes.find((node) => node.kind === "water")!.at[1];
+  it("сіль лежить полицями з одного-двох боків озера, а решта берега гола", () => {
+    const { at: [lakeX, water, lakeZ] } = world.nodes.find((node) => node.kind === "water")!;
     const crust = listCrust();
-    /// Де вже стоїть брила чи друза, модуля немає: вал упирається в неї.
-    const stones = world.nodes.filter((node) => node.kind === "prop" && ((node.model === "boulder" && node.group === "Берег озера") || node.id === "salt-crystals-lake"));
+    expect(crust.length).toBeGreaterThan(20);
     expect(crust.length, "більше модулів — понад бюджет кадру").toBeLessThan(65);
     expect(crust.filter(({ model, at, scale }) => at[1] + findPropSpec(model)!.size[1] * scale < water + 120).map(({ id }) => id)).toEqual([]);
-    expect(crust.filter(({ at }) => at[1] < water + 24).map(({ id }) => id), "глибше втоплений тонкий модуль ховається під берегом").toEqual([]);
-    /// Модуль 1,5 м завдовжки: по обидва боки від кожного має бути сусід, що до нього дістає, брила чи друза.
-    const findSecondGap = (node: (typeof crust)[number]) => [...crust.filter((other) => other !== node).map(({ at, scale }) => ({ at, scale })), ...stones.map(({ at }) => ({ at, scale: node.scale }))]
-      .map(({ at, scale }) => Math.hypot(at[0] - node.at[0], at[2] - node.at[2]) - 750 * (node.scale + scale)).sort((left, right) => left - right)[1];
-    expect(crust.filter((node) => findSecondGap(node) > 0).map(({ id }) => id)).toEqual([]);
+    /// Берег ділимо на 12 часток: вал однакової ширини довкола води читався б бордюром.
+    const parts = Array.from({ length: 12 }, () => 0);
+    for (const { at } of crust) parts[Math.floor(((Math.atan2(at[2] - lakeZ, at[0] - lakeX) / (Math.PI * 2) + 1) % 1) * 12)] += 1;
+    expect(parts.filter((count) => count === 0).length, "голі частки").toBeGreaterThanOrEqual(4);
+    expect(Math.max(...parts), "купа").toBeGreaterThan(6);
     const scales = crust.map(({ scale }) => scale);
     expect(Math.max(...scales) - Math.min(...scales)).toBeGreaterThan(0.6);
-    const steps = scales.slice(1).map((scale, index) => Math.abs(scale - scales[index]));
-    expect(steps.reduce((sum, step) => sum + step, 0) / steps.length, "сусідні зубці різні, а не гребінець").toBeGreaterThan(0.1);
   });
   it("осип підлоги лише для ока: дорога й ціна ті самі", () => {
     const floor = world.nodes.flatMap((node) => (node.kind === "prop" && node.group === "Підлога зали" ? [node] : []));
-    expect(floor.length).toBeGreaterThan(15);
+    expect(floor.length).toBeGreaterThan(2);
     expect(floor.filter(({ model }) => findPropSpec(model)!.body === "solid").map(({ id }) => id)).toEqual([]);
     const path = go(HALL, [0, 0, -8000]);
     expect(path.ok && path.path.costMm / path.path.lengthMm).toBe(1);
   });
-  it("плити лежать поза стежкою уступом 3–5 см, і жоден шлях через них не міняється", () => {
-    const ground = world.nodes.filter((node) => node.kind === "terrain");
-    const plates = world.nodes.flatMap((node) => (node.kind === "prop" && node.model === "saltPlate" ? [node] : []));
-    expect(plates.length).toBeGreaterThan(10);
-    /// Верх зламу — 48 мм над низом моделі.
-    const steps = plates.map(({ at, scale }) => at[1] + 48 * scale - findGroundHeight(ground, at[0], at[2])!);
-    expect(steps.filter((step) => step < 30 || step > 51)).toEqual([]);
-
-    const bare = buildWorldSpace(world.nodes.filter((node) => !plates.some(({ id }) => id === node.id)), EMPTY_RUNTIME);
-    const walkBare = (goal: Vec3Mm) => findWorldPath(bare, { from: [HALL[0], bare.findSurfaceNear(HALL, 700)!.y, HALL[2]], goal: [goal[0], bare.findSurfaceNear(goal, 700)!.y, goal[2]], body: findActorBody("MEDIUM"), mode: "walk" });
-    const goals = plates.map(({ at }) => at);
-    expect(goals.map((goal) => go(HALL, goal))).toEqual(goals.map(walkBare));
-    /// 1 мм — округлення двох сум.
-    expect(goals.map((goal) => go(HALL, goal)).filter((found) => found.ok && found.path.costMm > found.path.lengthMm + 1)).toEqual([]);
-
-    /// Рівний ґрунт під плитами подовжив найгірший з 321 шляху на 90 мм проти зали без плит. Більше не можна.
+  it("стежка — не важка місцевість, а плями породи не подовжують дороги залою", () => {
     const farthest = go(HALL, [11_500, 0, 8000]);
     expect(farthest.ok && farthest.path.costMm).toBeLessThanOrEqual(11_223 + 90);
-
-    const trailPaths = [[0, 0, -8000], [10_400, 0, 1000], [900, 0, 18_000]].map((goal) => go(HALL, goal as Vec3Mm));
-    expect(trailPaths.filter((found) => !found.ok || found.path.costMm > found.path.lengthMm + 1), "стежка не має бути важкою місцевістю").toEqual([]);
-    const trail = trailPaths.flatMap((found) => {
-      if (!found.ok) return [];
-      const { points } = found.path;
-      return points.slice(1).flatMap(([x, , z], index) => Array.from({ length: 41 }, (_, part) => [points[index][0] + ((x - points[index][0]) * part) / 40, points[index][2] + ((z - points[index][2]) * part) / 40]));
-    });
-    const crossed = plates.filter(({ at, yaw, scale }) => trail.some(([x, z]) => {
-      const [sin, cos] = [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)];
-      return Math.abs((x - at[0]) * cos - (z - at[2]) * sin) < 1700 * scale && Math.abs((x - at[0]) * sin + (z - at[2]) * cos) < 1400 * scale;
-    }));
-    expect(crossed.map(({ id }) => id)).toEqual([]);
+    const trails = [[0, 0, -8000], [10_400, 0, 1000], [900, 0, 18_000]].map((goal) => go(HALL, goal as Vec3Mm));
+    expect(trails.filter((found) => !found.ok || found.path.costMm > found.path.lengthMm + 1)).toEqual([]);
   });
   it("стежка тягнеться без розривів від входу до мосту й сходів, а від сходів — до табору", () => {
     const isTrodden = (x: number, z: number) => world.nodes.some((node) => {

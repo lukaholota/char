@@ -9,23 +9,26 @@ import { cn } from "@/lib/utils";
 import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { AddMapCreaturesDialog } from "../AddMapCreaturesDialog";
-import { SwitchRow, ToolPanel, Segmented } from "../MapToolbar";
+import { ToolPanel } from "../MapToolbar";
 import { QuickNpcDialog } from "../QuickNpcDialog";
-import { readQuickMove, saveQuickMove, saveWorldQuality, type WorldQuality } from "../world-client";
 import { listWorldPeople } from "./actors/people";
 import { centreInFreeArea } from "./actors/label-walls";
 import { LootPlacing } from "./loot/LootPlacing";
 import { useRovingFocus } from "./roving-focus";
+import { SettingsPanel, type GraphicsChoice } from "./SettingsPanel";
 import { CAMERA_MODES, type CameraMode, type WorldHudStore } from "./session/world-hud-store";
 import { toRef } from "./session/world-hands";
 import type { WorldSession } from "./session/world-session";
 import { SoundPanel } from "./sound/SoundPanel";
 
 type Props = {
-  view: GameSessionView; session: WorldSession; hud: WorldHudStore; quality: WorldQuality; onQuality: (quality: WorldQuality) => void;
+  view: GameSessionView; hud: WorldHudStore; choice: GraphicsChoice; onChoice: (choice: GraphicsChoice) => void;
+  /// null — світ перебудовують під іншу графіку: рейка й панель лишаються на місці.
+  session: WorldSession | null;
   isFullscreen: boolean; onFullscreen: (isOpen: boolean) => void; onExit: () => void;
-  /// Телефон боком, світ у вікні: заввишки лише чотири кнопки, тож рейка лягає двома рядками самих значків.
+  /// Телефон боком: стовпець значків довший за світ, тож їх два поруч, під великим пальцем.
   isTight: boolean;
+  isUnderStrip: boolean;
 };
 type Panel = "camera" | "party" | "settings" | "sound";
 
@@ -41,8 +44,7 @@ const ICONS_RAIL = "group/rail !w-12";
 /// Кнопка з підписом разом із проміжком; решта рейки — висота поверху, риска й поля. Літери більші за звичні вмістяться гірше, тоді рейка гортається.
 const LABELLED_BUTTON_PX = 50;
 const LABELLED_REST_PX = 50;
-const TIGHT_RAIL = "group/rail absolute right-2 top-2 flex flex-col gap-0.5 rounded-2xl bg-slate-950/85 p-0.5 shadow-xl shadow-black/50 ring-1 ring-white/10";
-const TIGHT_ROW = "flex items-center justify-end gap-0.5";
+const TIGHT_RAIL = "group/rail absolute right-2 top-2 grid max-h-[calc(100%-1rem)] grid-flow-row-dense grid-cols-2 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/85 p-0.5 shadow-xl shadow-black/50 ring-1 ring-white/10 [scrollbar-width:none]";
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-arcane-300";
 const CAMERA_LABELS: Record<CameraMode, [string, string]> = {
   free: ["Вільно", "Камера стоїть там, де ви її лишили"],
@@ -52,24 +54,24 @@ const CAMERA_LABELS: Record<CameraMode, [string, string]> = {
   eyes: ["Очима героя", "Те, що видно з його місця"],
 };
 
-export function WorldRail({ view, session, hud, quality, onQuality, isFullscreen, onFullscreen, onExit, isTight }: Props) {
+export function WorldRail({ view, session, hud, choice, onChoice, isFullscreen, onFullscreen, onExit, isTight, isUnderStrip }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [isShort, setIsShort] = useState(false);
   const cameraMode = useStore(hud, (state) => state.cameraMode);
   const openDice = useDiceUIStore((state) => state.open);
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   const goToHero = () => {
-    const key = session.hands.findMover()?.key;
+    const key = session?.hands.findMover()?.key;
+    if (!session) return;
     if (key) session.navigator.goToActor(key);
     if (key) centreInFreeArea(session.context);
     session.wake();
   };
   const stepLevel = (direction: 1 | -1) => {
-    session.navigator.stepLevel(direction);
-    session.wake();
+    session?.navigator.stepLevel(direction);
+    session?.wake();
   };
   const rail = useRovingFocus();
-  const exit = <RailButton icon={LogOut} label="Вийти" onClick={onExit} />;
   /// Хто закрив панель із клавіатури, повертається до її кнопки, а не на початок сторінки.
   const close = () => {
     const { activeElement } = document;
@@ -80,30 +82,25 @@ export function WorldRail({ view, session, hud, quality, onQuality, isFullscreen
     <>
       <div {...rail.props} data-hud role="toolbar" aria-label="Керування світом" aria-orientation={isTight ? "horizontal" : "vertical"} data-icons={isTight || isShort || undefined} className={isTight ? TIGHT_RAIL : cn(RAIL, isShort && ICONS_RAIL)}>
         <RailScroll isTight={isTight} onShort={setIsShort}>
-          <div className={isTight ? TIGHT_ROW : "contents"}>
-            <RailButton icon={LocateFixed} label="До героя" onClick={goToHero} />
-            <RailButton icon={Video} label="Камера" onClick={() => toggle("camera")} isOn={panel === "camera" || cameraMode !== "free"} />
-            <RailButton icon={ArrowUp} label="Вище" onClick={() => stepLevel(1)} />
-            <LevelMark hud={hud} />
-            <RailButton icon={ArrowDown} label="Нижче" onClick={() => stepLevel(-1)} />
-          </div>
+          <RailButton icon={LocateFixed} label="До героя" onClick={goToHero} />
+          <RailButton icon={Video} label="Камера" onClick={() => toggle("camera")} isOn={panel === "camera" || cameraMode !== "free"} />
+          <RailButton icon={ArrowUp} label="Вище" onClick={() => stepLevel(1)} />
+          <LevelMark hud={hud} />
+          <RailButton icon={ArrowDown} label="Нижче" onClick={() => stepLevel(-1)} />
           {isTight ? null : <span aria-hidden className="mx-2 my-0.5 h-px shrink-0 bg-white/10" />}
-          <div className={isTight ? TIGHT_ROW : "contents"}>
-            {isFullscreen ? <RailButton icon={Dices} label="Кубики" onClick={openDice} /> : null}
-            {view.myRole === "GM" ? <RailButton icon={Users} label="Загін" onClick={() => toggle("party")} isOn={panel === "party"} /> : null}
-            <RailButton icon={Settings2} label="Вигляд" onClick={() => toggle("settings")} isOn={panel === "settings"} />
-            <RailButton icon={Volume2} label="Звук" onClick={() => toggle("sound")} isOn={panel === "sound"} />
-            <RailButton icon={isFullscreen ? Minimize2 : Maximize2} label={isFullscreen ? "Згорнути" : "Весь екран"} onClick={() => onFullscreen(!isFullscreen)} />
-            {isTight ? exit : null}
-          </div>
+          {isFullscreen || isTight ? <RailButton icon={Dices} label="Кубики" onClick={openDice} /> : null}
+          {view.myRole === "GM" ? <RailButton icon={Users} label="Загін" onClick={() => toggle("party")} isOn={panel === "party"} /> : null}
+          <RailButton icon={Settings2} label="Вигляд" onClick={() => toggle("settings")} isOn={panel === "settings"} />
+          <RailButton icon={Volume2} label="Звук" onClick={() => toggle("sound")} isOn={panel === "sound"} />
+          <RailButton icon={isFullscreen ? Minimize2 : Maximize2} label={isFullscreen ? "Згорнути" : "Весь екран"} onClick={() => onFullscreen(!isFullscreen)} />
         </RailScroll>
-        {isTight ? null : exit}
+        <RailButton icon={LogOut} label="Вийти" onClick={onExit} />
       </div>
       {panel ? (
-        <div data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[15.5rem]", isFullscreen ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
-          {panel === "camera" ? <CameraPanel session={session} hud={hud} mode={cameraMode} onClose={close} /> : null}
-          {panel === "party" ? <PartyPanel view={view} session={session} hud={hud} onClose={close} /> : null}
-          {panel === "settings" ? <SettingsPanel quality={quality} onQuality={onQuality} onClose={close} /> : null}
+        <div data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[7.25rem]", isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
+          {session && panel === "camera" ? <CameraPanel session={session} hud={hud} mode={cameraMode} onClose={close} /> : null}
+          {session && panel === "party" ? <PartyPanel view={view} session={session} hud={hud} onClose={close} /> : null}
+          {panel === "settings" ? <SettingsPanel choice={choice} onChoice={onChoice} isRebuilding={!session} onClose={close} /> : null}
           {panel === "sound" ? <SoundPanel onClose={close} /> : null}
         </div>
       ) : null}
@@ -153,7 +150,7 @@ const HALF_FOOT_MM = 152.4;
 function LevelMark({ hud }: { hud: WorldHudStore }) {
   const levelMm = useStore(hud, (state) => state.levelMm);
   const label = `${levelMm < -HALF_FOOT_MM ? "−" : ""}${formatFeet(Math.abs(levelMm))}`;
-  return <p title="Висота поверху" className="shrink-0 text-center text-xs tabular-nums leading-5 text-slate-300"><span className="sr-only">Висота поверху: </span>{label}</p>;
+  return <p title="Висота поверху" className="col-span-2 shrink-0 text-center text-xs tabular-nums leading-5 text-slate-300"><span className="sr-only">Висота поверху: </span>{label}</p>;
 }
 
 export function RailButton({ icon: Icon, label, onClick, isOn }: { icon: LucideIcon; label: string; onClick: () => void; isOn?: boolean }) {
@@ -218,36 +215,4 @@ function PartyPanel({ view, session, hud, onClose }: { view: GameSessionView; se
 
 function PanelAction({ label, isOn, onClick, children }: { label: string; isOn?: boolean; onClick: () => void; children: ReactNode }) {
   return <button type="button" aria-label={label} aria-pressed={isOn} onClick={onClick} className={cn("h-11 shrink-0 rounded-xl px-2 text-sm text-slate-300 hover:bg-white/10 hover:text-white", FOCUS, isOn && "bg-arcane-300/20 text-arcane-100 ring-1 ring-inset ring-arcane-300/60")}>{children}</button>;
-}
-
-const QUALITIES: { value: WorldQuality; label: string }[] = [{ value: "auto", label: "Авто" }, { value: "economy", label: "Економний" }, { value: "light", label: "Збалансований" }, { value: "high", label: "Високий" }];
-const KEYS: [string, string][] = [["Дотик", "вибрати чи показати шлях; ще раз — іти"], ["Shift і дотик до землі, або Пробіл", "закріпити точку й вести шлях далі"], ["Backspace", "прибрати останню точку"], ["Shift і дотик до фігурки", "взяти до загону чи зняти"], ["Права кнопка або довгий дотик", "усе, що під курсором"], ["Затиснута права, Q та E", "повернути камеру"], ["Колесо, + та −", "ближче й далі"], ["Alt і колесо", "наступний варіант під курсором"], ["W A S D", "пересунути погляд"], ["PageUp, PageDown", "поверх вище й нижче; з показаним шляхом літуна — його висота"], ["H, F, T", "до героя, слідувати, зверху"], ["Стрілки, Enter", "ціль на 5 футів, підтвердити"], ["Tab, Shift і Tab", "під час прицілювання: наступна чи попередня ціль"]];
-
-function SettingsPanel({ quality, onQuality, onClose }: { quality: WorldQuality; onQuality: (quality: WorldQuality) => void; onClose: () => void }) {
-  const [isQuick, setIsQuick] = useState(readQuickMove);
-  const changeQuality = (next: WorldQuality) => {
-    saveWorldQuality(next);
-    onQuality(next);
-  };
-  const changeQuick = (next: boolean) => {
-    saveQuickMove(next);
-    setIsQuick(next);
-  };
-  return (
-    <ToolPanel title="Вигляд і керування" onClose={onClose}>
-      <div className="space-y-1">
-        <p className="text-sm text-slate-300">Якість картинки</p>
-        <Segmented label="Якість картинки" value={quality} options={QUALITIES} onChange={changeQuality} isTwoRows />
-      </div>
-      <SwitchRow label="Іти з одного дотику поза боєм" isChecked={isQuick} onChange={changeQuick} />
-      <dl className="space-y-2 text-sm">
-        {KEYS.map(([keys, action]) => (
-          <div key={keys}>
-            <dt className="text-slate-200">{keys}</dt>
-            <dd className="text-slate-400">{action}</dd>
-          </div>
-        ))}
-      </dl>
-    </ToolPanel>
-  );
 }

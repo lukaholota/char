@@ -12,11 +12,9 @@ import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { removeSpellFromPers, setSpellPrepared, updateSpellBadgeForPers } from "@/lib/actions/spell-actions";
-import { spendPactSlot, spendSpellSlot, restorePactSlot, restoreSpellSlot } from "@/lib/actions/spell-slots";
 import type { OfflineOperation } from "@/lib/offline/operations";
 import { createOperationId } from "@/lib/offline/queue";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
-import { useLatestMutation } from "@/hooks/useLatestMutation";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -28,6 +26,8 @@ import { buildPersSpellLink, getPersSpellId, listCatalogSpellLinks } from "./she
 import { buildSheetSpellCast, buildSheetSpellRoll, listCastChoices, type CastSlot } from "./sheet-spell-rolls";
 import { SpellCastControls } from "./SpellCastControls";
 import { SpellPointsCounter, useSpellPoints } from "./SpellPointsCounter";
+import { useSlotChanges } from "./useSlotChanges";
+import { buildSpentReturn } from "../shared/build-spent-return";
 import { describeTargetSave } from "@/lib/components/dice/roll-contexts";
 import { useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { startBlessTargeting } from "@/lib/components/game/map-targeting";
@@ -48,7 +48,7 @@ import { collectFreeSpellCasts } from "@/lib/logic/free-feat-spell-casts";
 import { findFreeSpellCastsForSpell } from "@/rules/free-feat-spell-casts";
 import type { SpellChoice } from "@/rules/world3d/spells/spell-choices";
 import { isAlwaysPreparedSpell } from "@/rules/always-prepared-spells";
-import { spendFeatureUse } from "@/lib/actions/feature-uses";
+import { restoreFeatureUse, spendFeatureUse } from "@/lib/actions/feature-uses";
 import { classTranslations, raceTranslations, subclassTranslations, subraceTranslations, variantTranslations } from "@/lib/refs/translation";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -145,32 +145,16 @@ function toPreparedSpellRows(spells: any[], excludedSpellIds: Set<number>): Prep
   });
 }
 
-const SPELL_SLOTS_MUTATION = "spell-slots";
-const PACT_SLOTS_MUTATION = "pact-slots";
-
-function toSlotCounts(raw: unknown): number[] {
-  const values = Array.isArray(raw) ? raw : [];
-  return Array.from({ length: 9 }, (_, idx) => {
-    const value = Number(values[idx]);
-    return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
-  });
-}
-
 const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersUpdate, isReadOnly, onFeaturesChanged }: MagicSlideProps) {
   const router = useRouter();
   const sheetStates = useSheetStatesContext();
   const [isPending, startTransition] = useTransition();
   const { commitOperation } = useOfflineQueue();
-  const { startMutation, finishMutation, hasPendingMutation } = useLatestMutation();
 
-  const buildSlotOperation = (
+  const buildSheetOperation = (
     body:
-      | { kind: "spend-spell-slot"; slotLevel: number }
-      | { kind: "restore-spell-slot"; slotLevel: number }
-      | { kind: "spend-pact-slot" }
-      | { kind: "restore-pact-slot" }
       | { kind: "spell-prepared"; spellId: number; isPrepared: boolean }
-      | { kind: "feature-use"; featureId: number; direction: "spend" },
+      | { kind: "feature-use"; featureId: number; direction: "spend" | "restore" },
   ): OfflineOperation => ({
     ...body,
     operationId: createOperationId(),
@@ -191,7 +175,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
 
   const [localPers, setLocalPers] = useState<PersWithRelations>(pers);
   const isWorldOpen = useIsWorldOpen();
-  const [lastCastSlotBySpellId, setLastCastSlotBySpellId] = useState<Record<number, CastSlot>>({});
+  const [lastCastSlotBySpellId, setLastCastSlotBySpellId] = useState<Record<number, CastSlot | null>>({});
   const [modifyConfig, setModifyConfig] = useState<ModifyConfig | null>(null);
 
   useEffect(() => {
@@ -214,10 +198,6 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
   useEffect(() => {
     setLocalPersSpells(collectSheetSpells(localPers));
   }, [localPers]);
-
-  const [localCurrentSlots, setLocalCurrentSlots] = useState<number[]>(() => toSlotCounts(pers.currentSpellSlots));
-
-  const [localPactSlots, setLocalPactSlots] = useState(pers.currentPactSlots ?? 0);
 
   /// Залишок безкоштовних застосувань живе в рядку `pers_feature`, а витрата з листа має бути
   /// видною до перечитування сторінки — звідси накладка поверх серверного числа.
@@ -244,14 +224,6 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     window.addEventListener("click", handleGlobalClick);
     return () => window.removeEventListener("click", handleGlobalClick);
   }, []);
-
-  useEffect(() => {
-    const currentPactSlots = (localPers as any).currentPactSlots;
-    if (!hasPendingMutation(SPELL_SLOTS_MUTATION)) setLocalCurrentSlots(toSlotCounts(localPers.currentSpellSlots));
-    if (!hasPendingMutation(PACT_SLOTS_MUTATION)) {
-      setLocalPactSlots(Number.isFinite(currentPactSlots) ? Math.max(0, Math.trunc(currentPactSlots)) : 0);
-    }
-  }, [localPers, hasPendingMutation]);
 
   const caster = useMemo(() => calculateCasterLevel(localPers as any), [localPers]);
 
@@ -338,6 +310,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
       slotLevel: Math.max(1, Math.min(9, Math.trunc(pact.level))),
     };
   }, [localPers]);
+  const slots = useSlotChanges(localPers, maxSlots, pactInfo?.max ?? 0);
   const spellPoints = useSpellPoints(localPers, maxSlots);
 
   const spellsByLevel = useMemo(() => {
@@ -472,7 +445,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
 
     startTransition(async () => {
       const outcome = await commitOperation(
-        buildSlotOperation({ kind: "spell-prepared", spellId, isPrepared: nextPrepared }),
+        buildSheetOperation({ kind: "spell-prepared", spellId, isPrepared: nextPrepared }),
         () => setSpellPrepared({ persId: localPers.persId, spellId, isPrepared: nextPrepared }),
       );
       const res = outcome.queued ? { success: true as const, isPrepared: nextPrepared } : outcome.result;
@@ -509,95 +482,54 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     });
   };
 
-  /// Слот змінюється одразу, а відповідь сервера береться лише від останнього натискання серії —
-  /// як у ресурсів класу. Кнопки слотів не чекають на відповідь.
-  const commitSlotChange = <TResult,>(
-    mutationKey: string,
-    operation: OfflineOperation,
-    sendToServer: (operationId: string) => Promise<TResult>,
-    applyServerResult: (result: TResult) => void,
-  ) => {
-    const version = startMutation(mutationKey);
-    void commitOperation(operation, sendToServer).then((outcome) => {
-      const isLatest = finishMutation(mutationKey, version);
-      if (outcome.queued || !isLatest) return;
-      applyServerResult(outcome.result);
-    });
-  };
-
-  const applySpellSlotsResult = (res: { success: true; currentSpellSlots: number[] } | { success: false; error: string }) => {
-    if (res.success) setLocalCurrentSlots(toSlotCounts(res.currentSpellSlots));
-    router.refresh();
-  };
-
-  const applyPactSlotsResult = (res: { success: true; currentPactSlots: number } | { success: false; error: string }) => {
-    if (res.success) setLocalPactSlots(Math.max(0, Math.trunc(res.currentPactSlots)));
-    router.refresh();
-  };
-
-  const spendSpellSlotOfLevel = (level: number) => {
-    const idx = level - 1;
-    setLocalCurrentSlots((prev) => prev.map((value, index) => (index === idx ? Math.max(0, value - 1) : value)));
-    commitSlotChange(SPELL_SLOTS_MUTATION, buildSlotOperation({ kind: "spend-spell-slot", slotLevel: level }), (operationId) => spendSpellSlot(localPers.persId, level, operationId), applySpellSlotsResult);
-  };
-
-  const restoreSpellSlotOfLevel = (level: number, max: number) => {
-    const idx = level - 1;
-    setLocalCurrentSlots((prev) => prev.map((value, index) => (index === idx ? Math.min(max, value + 1) : value)));
-    commitSlotChange(SPELL_SLOTS_MUTATION, buildSlotOperation({ kind: "restore-spell-slot", slotLevel: level }), (operationId) => restoreSpellSlot(localPers.persId, level, operationId), applySpellSlotsResult);
-  };
-
-  const spendPactSlotOnce = () => {
-    if (!pactInfo || localPactSlots <= 0) return;
-    setLocalPactSlots((v) => Math.max(0, v - 1));
-    commitSlotChange(PACT_SLOTS_MUTATION, buildSlotOperation({ kind: "spend-pact-slot" }), (operationId) => spendPactSlot(localPers.persId, operationId), applyPactSlotsResult);
-  };
-
-  const restorePactSlotOnce = () => {
-    if (!pactInfo || localPactSlots >= pactInfo.max) return;
-    setLocalPactSlots((v) => Math.min(pactInfo.max, v + 1));
-    commitSlotChange(PACT_SLOTS_MUTATION, buildSlotOperation({ kind: "restore-pact-slot" }), (operationId) => restorePactSlot(localPers.persId, operationId), applyPactSlotsResult);
+  const commitFreeCastUse = (featureId: number, direction: "spend" | "restore", remaining: number): Promise<boolean> => {
+    setFreeCastRemainingByFeatureId((prev) => ({ ...prev, [featureId]: remaining }));
+    const sendToServer = direction === "spend" ? spendFeatureUse : restoreFeatureUse;
+    const commit = async () => {
+      const outcome = await commitOperation(buildSheetOperation({ kind: "feature-use", featureId, direction }), (operationId) => sendToServer({ persId: localPers.persId, featureId, operationId }));
+      if (outcome.queued) return true;
+      const res = outcome.result;
+      if (res.success) {
+        const { usesRemaining } = res;
+        if (typeof usesRemaining === "number") setFreeCastRemainingByFeatureId((prev) => ({ ...prev, [featureId]: usesRemaining }));
+        onFeaturesChanged?.();
+      }
+      router.refresh();
+      return res.success;
+    };
+    const committing = commit();
+    startTransition(async () => void (await committing));
+    return committing;
   };
 
   const spendFreeCastUse = (featureId: number, remaining: number) => {
     if (remaining <= 0 || isReadOnly) return;
-    setFreeCastRemainingByFeatureId((prev) => ({ ...prev, [featureId]: remaining - 1 }));
+    return buildSpentReturn(commitFreeCastUse(featureId, "spend", remaining - 1), () => commitFreeCastUse(featureId, "restore", remaining), "Використання");
+  };
 
-    startTransition(async () => {
-      const outcome = await commitOperation(
-        buildSlotOperation({ kind: "feature-use", featureId, direction: "spend" }),
-        (operationId) => spendFeatureUse({ persId: localPers.persId, featureId, operationId }),
-      );
-      if (outcome.queued) return;
-
-      const res = outcome.result;
-      if (!res.success) {
-        router.refresh();
-        return;
-      }
-
-      if (typeof res.usesRemaining === "number") {
-        setFreeCastRemainingByFeatureId((prev) => ({ ...prev, [featureId]: res.usesRemaining as number }));
-      }
-      onFeaturesChanged?.();
-      router.refresh();
-    });
+  const spendCastingOption = (option: CastingSlotOption) => {
+    if (option.kind === "FREE_USE") return spendFreeCastUse(option.featureId, option.remaining);
+    if (option.kind === "PACT_SLOT") return slots.spendPactSlotOnce();
+    if (option.kind === "SPELL_POINTS") return buildSpentReturn(spellPoints.change(option.cost), () => spellPoints.change(-option.cost), "Очки заклинань");
+    return slots.spendSpellSlotOfLevel(option.slotLevel);
   };
 
   const castSpell = (ps: any, option: CastingSlotOption, choice?: SpellChoice) => {
-    if (option.kind === "FREE_USE") spendFreeCastUse(option.featureId, option.remaining);
-    else if (option.kind === "PACT_SLOT") spendPactSlotOnce();
-    else if (option.kind === "SPELL_POINTS") spellPoints.change(option.cost);
-    else spendSpellSlotOfLevel(option.slotLevel);
+    const spellId = getPersSpellId(ps);
+    const returnSpending = spendCastingOption(option);
     const slot = { slotLevel: option.kind === "FREE_USE" ? Number(ps?.spell?.level ?? 0) : option.slotLevel, slotLabel: describeSlot(option), ...(option.kind === "SPELL_SLOT" || option.kind === "PACT_SLOT" ? { isSlotSpent: true as const } : {}), ...(choice ? { choice: choice.key } : {}) };
     const roll = buildSpellRoll(ps, slot);
     const castText = [slot.slotLabel.toLocaleLowerCase("uk"), choice?.name.toLocaleLowerCase("uk"), roll?.targetSave ? describeTargetSave(roll.targetSave) : null].filter(Boolean).join(" · ");
-    const isBlessedOnMap = isBlessSpell(ps?.spell) && startBlessTargeting(String(ps.spell.name ?? "Благословення"), slot.slotLevel);
-    if (sheetStates && ps?.spell) sheetStates.onSpellCast(ps.spell, castText, { isTargetedOnMap: isBlessedOnMap, ...(choice ? { choice: choice.key } : {}) });
-    else toast.info(`«${ps?.spell?.name ?? "Заклинання"}»: ${castText}`);
-    const spellId = getPersSpellId(ps);
-    if (spellId !== null) setLastCastSlotBySpellId((prev) => ({ ...prev, [spellId]: slot }));
-    openSpellCast({ ...buildSheetSpellCast(localPers, ps), ...slot }, roll);
+    const cast = { ...buildSheetSpellCast(localPers, ps), ...slot };
+    const finishCast = (isTargetedOnMap: boolean) => {
+      if (sheetStates && ps?.spell) sheetStates.onSpellCast(ps.spell, castText, { isTargetedOnMap, ...(choice ? { choice: choice.key } : {}) });
+      else toast.info(`«${ps?.spell?.name ?? "Заклинання"}»: ${castText}`);
+      if (spellId !== null) setLastCastSlotBySpellId((prev) => ({ ...prev, [spellId]: slot }));
+    };
+    const giveBack = () => returnSpending?.();
+    const blessing = { giveBack, keep: () => { finishCast(true); openSpellCast(cast, roll); } };
+    if (isBlessSpell(ps?.spell) && startBlessTargeting(String(ps.spell.name ?? "Благословення"), slot.slotLevel, blessing)) return;
+    openSpellCast({ ...cast, spending: { giveBack, keep: () => finishCast(false) } }, roll);
   };
 
   const castCantrip = (ps: any, choice?: SpellChoice) => {
@@ -620,9 +552,9 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
     const isSpellWithPreparation = Number.isFinite(levelValue) && levelValue > 0 && !isAlwaysPrepared;
     const castOptions = listCastingSlotOptions({
       spellLevel: levelValue,
-      currentSpellSlots: localCurrentSlots,
+      currentSpellSlots: slots.spellSlots,
       maxSpellSlots: maxSlots,
-      pact: pactInfo ? { current: localPactSlots, max: pactInfo.max, slotLevel: pactInfo.slotLevel } : null,
+      pact: pactInfo ? { current: slots.pactSlots, max: pactInfo.max, slotLevel: pactInfo.slotLevel } : null,
       freeCasts: findFreeSpellCastsForSpell(freeSpellCasts, spellId),
       spellPoints: spellPoints.isActive ? spellPoints.current : null,
     });
@@ -801,7 +733,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
           {spellPoints.isActive ? <SpellPointsCounter points={spellPoints} isReadOnly={isReadOnly} /> : <div className="grid grid-cols-3 gap-2">
             {Array.from({ length: 9 }, (_, idx) => {
               const level = idx + 1;
-              const cur = localCurrentSlots[idx] ?? 0;
+              const cur = slots.spellSlots[idx] ?? 0;
               const max = maxSlots[idx] ?? 0;
               
               const canSpend = cur > 0;
@@ -847,7 +779,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
                           className="w-full text-left px-3 py-2 text-sm rounded-md transition-colors hover:bg-white/10 disabled:opacity-50 disabled:pointer-events-none"
                           onClick={() => {
                             setOpenSlotLevel(null);
-                            if (canSpend) spendSpellSlotOfLevel(level);
+                            if (canSpend) slots.spendSpellSlotOfLevel(level);
                           }}
                         >
                           Витратити
@@ -857,7 +789,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
                           className="w-full text-left px-3 py-2 text-sm rounded-md transition-colors hover:bg-white/10 disabled:opacity-50 disabled:pointer-events-none"
                           onClick={() => {
                             setOpenSlotLevel(null);
-                            if (canRestore) restoreSpellSlotOfLevel(level, max);
+                            if (canRestore) slots.restoreSpellSlotOfLevel(level);
                           }}
                         >
                           Відновити
@@ -875,7 +807,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
               <div>
                 <div className="text-[10px] uppercase tracking-[0.16em] text-slate-400">Магія пакту</div>
                 <div className="text-sm font-semibold text-slate-50">
-                  {localPactSlots}/{pactInfo.max} • рівень слота: {pactInfo.slotLevel}
+                  {slots.pactSlots}/{pactInfo.max} • рівень слота: {pactInfo.slotLevel}
                 </div>
               </div>
               <Button
@@ -904,21 +836,21 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
-                      disabled={localPactSlots <= 0}
+                      disabled={slots.pactSlots <= 0}
                       className="w-full text-left px-3 py-2 text-sm rounded-md transition-colors hover:bg-white/10 disabled:opacity-50 disabled:pointer-events-none"
                       onClick={() => {
                         setOpenPactSlots(false);
-                        spendPactSlotOnce();
+                        slots.spendPactSlotOnce();
                       }}
                     >
                       Витратити
                     </button>
                     <button
-                      disabled={localPactSlots >= pactInfo.max}
+                      disabled={slots.pactSlots >= pactInfo.max}
                       className="w-full text-left px-3 py-2 text-sm rounded-md transition-colors hover:bg-white/10 disabled:opacity-50 disabled:pointer-events-none"
                       onClick={() => {
                         setOpenPactSlots(false);
-                        restorePactSlotOnce();
+                        slots.restorePactSlotOnce();
                       }}
                     >
                       Відновити

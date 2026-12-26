@@ -1,6 +1,6 @@
 import type { BlockNode, RoofNode, WallNode, WorldMaterial, WorldNode } from "../nodes";
 import { placeLocal, rotateFlat, roundVec, type Vec3Mm } from "../units";
-import { findTopWalls, growZone, isInterior, isRoofEnd, listGroup, ROOF_END, topOf, ZONE_BELOW_MM } from "./building";
+import { findTopWalls, growZone, isInterior, isLeanTo, isRoofEnd, listGroup, ROOF_END, topOf, ZONE_BELOW_MM } from "./building";
 import { joinEdits, type MakeId, type NodeEdits } from "./document";
 import { planRoof, type RoofLayout, type RoofPart } from "./roof-plan";
 import { findWallEnds } from "./snap";
@@ -55,7 +55,7 @@ export function buildRoofOver(nodes: readonly WorldNode[], group: string, wish: 
   const longest = walls.reduce((best, wall) => (wall.size[0] > best.size[0] ? wall : best));
   const { ends, blocks } = plan.shape === "gable" ? closeGables(set, walls, roofs, longest, makeId) : { ends: [], blocks: plan.shape === "shed" ? closeShed(set, roofs[0], longest, makeId) : [] };
   const bare = walls.filter((wall) => (wall.gable || !nodes.includes(wall)) && !ends.some(({ id }) => id === wall.id)).map(({ gable: _, ...wall }) => wall);
-  const old = listGroup(nodes, group).filter((node) => (node.kind === "roof" || isRoofEnd(node)) && [roofs[0].at[1], set.top].some((y) => Math.abs(node.at[1] - y) < 2000)).map(({ id }) => id);
+  const old = listGroup(nodes, group).filter((node) => (node.kind === "roof" || isRoofEnd(node)) && !isLeanTo(node) && [roofs[0].at[1], set.top].some((y) => Math.abs(node.at[1] - y) < 2000)).map(({ id }) => id);
   const zones = listGroup(nodes, group).filter(isInterior).map((zone) => growZone(zone, zone.at[1] + ZONE_BELOW_MM, roofs[0].at[1] + plan.rise));
   return { put: [...roofs, ...inner, ...ends, ...bare, ...blocks, ...zones], remove: old };
 }
@@ -217,7 +217,7 @@ function isUnderRidge(end: WorldNode, { group, at, size, yaw }: RoofNode): boole
 
 /// null — дах не лежить над стінами будівлі або його міряли руками: такий лишаємо, як є.
 function rebuildRoof(nodes: readonly WorldNode[], roof: RoofNode, makeId: MakeId): NodeEdits | string | null {
-  const walls = roof.group ? findTopWalls(nodes, roof.group) : [];
+  const walls = roof.group && !isLeanTo(roof) ? findTopWalls(nodes, roof.group) : [];
   const layout = walls.length ? planRoof(walls) : null;
   if (!roof.group || !layout) return null;
   const away = (part: RoofPart, { at, yaw } = roof) => {

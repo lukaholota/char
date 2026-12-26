@@ -1,7 +1,7 @@
 import type { LadderNode } from "../nodes";
 import { listAxisPoints } from "../passages";
 import { BLOCKS_MOVE } from "../solids";
-import { isSteep, STEP_UP_MM, type Body, type Surface, type WorldSpace } from "../space";
+import { findSlopeAllowance, isSteep, STEP_UP_MM, type Body, type Surface, type WorldSpace } from "../space";
 import { findDistanceMm, findFlatDistanceMm, placeLocal, type Vec3Mm } from "../units";
 import { finishSteps, type Steps } from "./steps";
 
@@ -44,8 +44,8 @@ export const isStepGentle = (from: Vec3Mm, y: number) => Math.abs(y - from[1]) <
 const NO_CLIMBS: Climb[] = [];
 const NO_POINTS: Vec3Mm[] = [];
 const EMPTY: never[] = [];
-/// Місць у світі понад сто тисяч: окремий порожній список на кожне важив би більше за самі місця.
-const shareEmpty = <Item>(list: Item[]): Item[] => (list.length ? list : EMPTY);
+/// Місць у світі понад сто тисяч, а filter і розгортання лишають у списку запас на 17 комірок: копія точно за розміром удвічі легша, порожній список один на всіх.
+const packList = <Item>(list: Item[]): Item[] => (list.length ? list.slice() : EMPTY);
 
 export const toPlace = (x: number, z: number, surface: Surface): Place => ({
   at: [x, surface.y, z], supportId: surface.supportId, isDifficult: surface.isDifficult, isDeep: surface.isDeep, isWading: surface.isWading, slope: surface.slope, steps: null, climbs: NO_CLIMBS, walls: null, ahead: null, back: NO_CLIMBS, visits: null, walkRegion: 0, climbRegion: 0,
@@ -71,12 +71,12 @@ function buildWalkGraph(space: WorldSpace, body: Body): WalkGraph {
     if (place.steps) return place.steps;
     const climbs = listLadderClimbs(ladders, place);
     if (climbs.length) place.climbs = climbs;
-    return (place.steps = isSteep(place) ? [] : findSteps(listPlaces, axisPlaces, place));
+    return (place.steps = isSteep(place) ? EMPTY : packList(findSteps(listPlaces, axisPlaces, place)));
   };
   const listSlopeClimbs = (place: Place, dx: number, dz: number) =>
     listAnyPlaces(toCell(place.at[0]) + dx, toCell(place.at[2]) + dz).flatMap((to) => (isSteep(place) || isSteep(to) ? findSlopeClimb(place, to) ?? [] : []));
   const listAhead = (place: Place) =>
-    (place.ahead ??= shareEmpty(DIRECTIONS.flatMap(([dx, dz]) => {
+    (place.ahead ??= packList(DIRECTIONS.flatMap(([dx, dz]) => {
       const slopes = listSlopeClimbs(place, dx, dz);
       return slopes.length ? slopes : listWallClimbs(space, body, listAnyPlaces, place, dx, dz);
     })));
@@ -105,8 +105,8 @@ function buildWalkGraph(space: WorldSpace, body: Body): WalkGraph {
   return { listSteps, listClimbs, listAround, findFinish, feelWalls, isTwoWay: ladders.every(({ bottom, top }) => !bottom.length === !top.length), busySlots: new Set() };
 }
 
-/// steep — ще не обмацані круті поверхні: вони потрібні лише тому, хто лізе.
-type Cell = { places: Place[]; steep: Surface[]; all: Place[] | null };
+/// Майже кожна клітинка — просто список місць. steep — ще не обмацані круті поверхні: вони потрібні лише тому, хто лізе.
+type Cell = Place[] | { places: Place[]; steep: Surface[]; all: Place[] | null };
 
 /// Сітка влучає у вузький отвір лише випадково, тож на осі кожного є свої місця. Живуть вони в тих самих клітинках: сусіди, області й мета знаходять їх, як решту.
 function groupAxisPoints(space: WorldSpace, body: Body): Map<number, Vec3Mm[]> {
@@ -132,7 +132,9 @@ function rememberPlaces(space: WorldSpace, body: Body): { listPlaces: ListPlaces
   const buildCell = (column: number, row: number): Cell => {
     const surfaces = space.listAllSurfaces(column * GRID_MM, row * GRID_MM);
     const places = standOn(column * GRID_MM, row * GRID_MM, surfaces.filter((surface) => !isSteep(surface)));
-    return { places: shareEmpty([...places, ...standOnAxis(column, row)]), steep: shareEmpty(surfaces.filter(isSteep)), all: null };
+    const walkable = packList([...places, ...standOnAxis(column, row)]);
+    const steep = surfaces.filter(isSteep);
+    return steep.length ? { places: walkable, steep, all: null } : walkable;
   };
   const findCell = (column: number, row: number) => {
     const key = ((column >> CHUNK_BITS) + 1024) * 2048 + (row >> CHUNK_BITS) + 1024;
@@ -142,9 +144,14 @@ function rememberPlaces(space: WorldSpace, body: Body): { listPlaces: ListPlaces
   };
   const listAnyPlaces: ListPlaces = (column, row) => {
     const cell = findCell(column, row);
-    return (cell.all ??= cell.steep.length ? [...cell.places, ...standOn(column * GRID_MM, row * GRID_MM, cell.steep)] : cell.places);
+    if (Array.isArray(cell)) return cell;
+    return (cell.all ??= packList([...cell.places, ...standOn(column * GRID_MM, row * GRID_MM, cell.steep)]));
   };
-  return { listPlaces: (column, row) => findCell(column, row).places, listAnyPlaces, axisPlaces };
+  const listPlaces: ListPlaces = (column, row) => {
+    const cell = findCell(column, row);
+    return Array.isArray(cell) ? cell : cell.places;
+  };
+  return { listPlaces, listAnyPlaces, axisPlaces };
 }
 
 const compareClimbs = ({ to: { at: a } }: Climb, { to: { at: b } }: Climb) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1];
@@ -157,7 +164,7 @@ function rememberWallsBack(body: Body, listPlaces: ListPlaces, listAhead: ListAh
     for (let dx = 0; dx < PATCH_SIDE; dx += 1)
       for (let dz = 0; dz < PATCH_SIDE; dz += 1)
         for (const from of listPlaces(column * PATCH_SIDE + dx, row * PATCH_SIDE + dz))
-          for (const climb of listAhead(from)) if (!climb.isSlope) climb.to.back = [...climb.to.back, { ...climb, to: from }];
+          for (const climb of listAhead(from)) if (!climb.isSlope) climb.to.back = climb.to.back.concat({ ...climb, to: from });
   };
   return function* ({ at }: Place): Steps<void> {
     const [left, right, near, far] = [toCell(at[0]) - reach, toCell(at[0]) + reach, toCell(at[2]) - reach, toCell(at[2]) + reach].map((cell) => Math.floor(cell / PATCH_SIDE));
@@ -239,7 +246,7 @@ function listWallClimbs(space: WorldSpace, body: Body, listPlaces: ListPlaces, p
 function canClimbSlope(space: WorldSpace, body: Body, from: Place, to: Place): boolean {
   const rise = Math.abs(to.at[1] - from.at[1]);
   if (rise <= STEP_UP_MM) return true;
-  if (rise > STEP_UP_MM + findFlatDistanceMm(from.at, to.at) * Math.max(from.slope, to.slope)) return false;
+  if (rise > findSlopeAllowance(findFlatDistanceMm(from.at, to.at), from, to)) return false;
   const [low, high] = from.at[1] < to.at[1] ? [from.at, to.at] : [to.at, from.at];
   return space.isBodyClear([low[0], low[1] + STEP_UP_MM, low[2]], { radius: body.radius, height: high[1] - low[1] + body.height - STEP_UP_MM });
 }

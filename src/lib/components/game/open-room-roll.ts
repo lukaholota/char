@@ -9,7 +9,7 @@ import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { canCastOnArea, startAreaCast, warnAreaWithoutGrid } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
-import { startMapTargeting } from "./map-targeting";
+import { cancelMapTargeting, startMapTargeting } from "./map-targeting";
 import { captureGameRollTarget, publishGameRoll } from "./game-roll-publisher";
 import { openRollOrRollQuietly } from "./quiet-attack-roll";
 
@@ -49,7 +49,7 @@ export function openRoomRoll(input: DiceRollContext) {
     void warnAreaWithoutGrid(roll);
     return openTargetedRoll(roll);
   }
-  void startAreaCast(roll).then((isStarted) => isStarted || openTargetedRoll(roll));
+  void startAreaCast(roll).then((isStarted) => (isStarted ? cancelMapTargeting() : openTargetedRoll(roll)));
 }
 
 /// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.
@@ -75,5 +75,7 @@ export function useCanRollTargetSave(): boolean {
 }
 
 function openTargetedRoll(roll: DiceRollContext) {
-  if (!startMapTargeting(roll)) openRollOrRollQuietly(roll);
+  if (startMapTargeting(roll)) return;
+  roll.spending?.keep?.();
+  openRollOrRollQuietly({ ...roll, spending: undefined });
 }

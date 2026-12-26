@@ -1,19 +1,29 @@
 import { AddEquation, BackSide, Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Data3DTexture, type DataTexture } from "three";
 import type { CloudLook, EffectPalette } from "@/rules/world3d/spells/effect-steps";
-import type { SpellVolume } from "@/rules/world3d/volumes";
+import type { ZoneDrift } from "@/rules/world3d/spells/zone-looks";
+import { findDirection, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach, findZoneBound, READ_REACH, READ_ZONE, createWallUniform, findWallHeight, writeZone } from "../spell-field";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { CONE_FRONT, EDGE_SPILL, JET_FRONT, PALM_NARROW, PALM_PULL, PILLAR_EDGE, READ_EDGE, SOFT } from "./cloud-edge";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
-import { DEPTH_PARS, type SceneDepth } from "./scene-depth";
+import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly CloudLook[] = ["fire", "frost", "mist", "glow", "murk", "jet", "pillar", "blaze"];
 const CAPACITY = 8;
 const FOOT = 0.3048;
 
 /// hold — де долоня відносно вершини зони: xyz — збоку від осі, w — уздовж неї.
-export type CloudShot = { look: CloudLook; at: Vector3; volume: SpellVolume | null; meters: number; hold: Vector4 | null; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; swirl: number; strength: number; seed: number };
+export type CloudShot = { look: CloudLook; at: Vector3; volume: SpellVolume | null; meters: number; hold: Vector4 | null; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; swirl: number; strength: number; seed: number; drift?: ZoneDrift };
+
+const STILL_WALL: ZoneDrift = { ahead: 0, up: 0.35 };
+/// У смуги «вперед» — від заклинача, у стіни — уздовж першого її відтинка.
+function findDrift({ volume, drift }: CloudShot): Vector3 {
+  const { ahead, up } = drift ?? (volume?.shape === "wall" ? STILL_WALL : { ahead: 0, up: 0 });
+  const points = volume?.points;
+  const [x, , z] = points && points.length > 1 ? [points[1][0] - points[0][0], 0, points[1][2] - points[0][2]] : findDirection(volume?.yaw, 0);
+  return new Vector3(x, 0, z).normalize().multiplyScalar(ahead).setY(up);
+}
 
 /// Обʼємний вогонь, дим, іній і туман: промінь іде крізь шум, а карта досяжності й глибина кадру обрізають його об стіни.
 export class EffectClouds {
@@ -28,8 +38,8 @@ export class EffectClouds {
       const material = new ShaderMaterial({
         transparent: true, depthWrite: false, depthTest: false, side: BackSide,
         blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-        defines: { STEPS: isLight ? 26 : 40, FLOW: isCalm ? "0." : "1." },
-        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAim: { value: new Vector4() }, uSide: { value: new Vector4() }, uZoneWall: createWallUniform(), uBodies: createBodiesUniform(), uZone: { value: 0 }, uHold: { value: new Vector4() }, uBound: { value: new Vector4() }, uLook: { value: 0 }, uMix: { value: new Vector4() }, uReach: { value: null }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
+        defines: { STEPS: isLight ? 26 : 40, FLOW: isCalm ? "0." : "1.", ...(depth.hasColor ? { SHOWN: 1 } : {}) },
+        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAim: { value: new Vector4() }, uSide: { value: new Vector4() }, uDrift: { value: new Vector3() }, uZoneWall: createWallUniform(), uBodies: createBodiesUniform(), uZone: { value: 0 }, uHold: { value: new Vector4() }, uBound: { value: new Vector4() }, uLook: { value: 0 }, uMix: { value: new Vector4() }, uReach: { value: null }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
         vertexShader: VERTEX, fragmentShader: FRAGMENT,
       });
       const mesh = new Mesh(this.geometry, material);
@@ -60,6 +70,7 @@ export class EffectClouds {
     uniforms.uBound.value.set(...center.toArray(), radius * EDGE_SPILL);
     uniforms.uLook.value = LOOKS.indexOf(shot.look);
     uniforms.uMix.value.set(shot.swirl, shot.strength, 0.17 * Math.min(7, Math.max(1, 6 / grain)), Math.min(9, Math.max(1, 6 / depth)));
+    uniforms.uDrift.value.copy(findDrift(shot));
     uniforms.uReach.value = shot.reach;
     uniforms.uCore.value.set(shot.palette.core);
     uniforms.uBody.value.set(shot.palette.body);
@@ -122,8 +133,8 @@ export class EffectClouds {
 const VERTEX = /* glsl */ `${COMMON_PARS} uniform vec4 uPlace; varying vec3 vWorld; varying vec4 vLit;
 void main(){ vWorld=(modelMatrix*vec4(position,1.)).xyz; vLit=readLight(uPlace.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
-const FRAGMENT = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${READ_REACH}${READ_ZONE}${READ_FRONT}${READ_EDGE}${READ_BODIES}
-uniform float uNow,uZone; uniform highp sampler3D uNoise; uniform vec4 uHold,uTimes,uPlace,uAim,uSide,uBound,uMix; uniform int uLook; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark;
+const FRAGMENT = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${COLOR_PARS}${READ_REACH}${READ_ZONE}${READ_FRONT}${READ_EDGE}${READ_BODIES}
+uniform float uNow,uZone; uniform highp sampler3D uNoise; uniform vec4 uHold,uTimes,uPlace,uAim,uSide,uBound,uMix; uniform vec3 uDrift; uniform int uLook; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark;
 varying vec3 vWorld; varying vec4 vLit;
 float age, flow, life, open, billow, stride, zone, wide; vec3 spot;
 /// Поріг не різкіший за крок променя, інакше дрібний шум лягає сіткою.
@@ -153,7 +164,7 @@ vec3 sampleFrost(vec3 o, float far, vec3 way){
 }
 vec3 sampleMist(vec3 o, float far, vec3 way){
   float size=uPlace.w*(.45+.55*open); vec3 flat3=vec3(o.x,o.y*.72,o.z); float reach=length(flat3); bool isBall=uAim.w>.5&&uAim.w<1.5; float inside=(isBall?size*findBallReach(way+uTimes.w):size)-reach; if(inside<0.) return vec3(0.,0.,inside);
-  vec3 q=turnAround(o,uMix.x*(flow+.25)*(1.-.75*reach/size))*uMix.z*1.2+uTimes.w; q.y-=flow*.12; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.7+bulge.y*.2);
+  vec3 q=turnAround(o,uMix.x*(flow+.25)*(1.-.75*reach/size))*uMix.z*1.2+uTimes.w-uDrift*flow*uMix.z; q.y-=flow*.12; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.7+bulge.y*.2);
   float body=bulge.x*.62+lick.y*.45; float gone=smoothstep(uTimes.y>4.?.72:.25,1.,life);
   if(uLook==2&&abs(uMix.x)>2.){ float high=clamp(o.y/size*.6+.5,0.,1.); float around=length(o.xz); float hem=size*mix(1.,.3,smoothstep(0.,.75,high)); inside=min(inside,hem-around); if(inside<0.) return vec3(0.,0.,min(inside,-.03)); float arms=.5+.5*cos(atan(o.z,o.x)*3.-uMix.x*(flow+.3)*1.6-high*5.+around/size*3.); body*=mix(.62,1.22,arms); }
   if(uLook==3&&size<2.) return vec3(pow(inside/size,2.2)*(.75+.35*lick.x)*(1.-gone),.5+.5*inside/size,inside);
@@ -179,7 +190,7 @@ vec3 sampleBlaze(vec3 o){
 /// Стіна з туману, води чи піску: пасма повільно здіймаються, гребінь рваний.
 vec3 sampleSheet(vec3 o){
   float high=zoneRise/uSide.x; if(high>open) return vec3(0.,0.,min((open-high)*uSide.x,-.05));
-  vec3 q=vec3(o.x,o.y*.3,o.z)*uMix.z*.6+uTimes.w; q.y-=flow*uMix.z*.35; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.3+bulge.y*.25); float body=bulge.x*.6+lick.y*.45;
+  vec3 run=normalize(uDrift+vec3(0.,1e-4,0.)); vec3 q=(o-run*dot(o,run)*.7)*uMix.z*.6+uTimes.w-uDrift*flow*uMix.z; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.3+bulge.y*.25); float body=bulge.x*.6+lick.y*.45;
   return vec3((.25+.75*cutNoise(.34,.62,body))*smoothstep(0.,.16+.2*lick.x,open*1.02-high),smoothstep(.28,.72,bulge.y*.45+lick.x*.55)*.85+.15*high,1.);
 }
 /// Крига стоїть суцільними брилами: грань тримає один тон, а світліє лише злам між ними.
@@ -228,5 +239,5 @@ void main(){
     }
     way+=pace;
   }
-  if(isBurning&&isBody) clear=max(clear,.1); color*=1.-.62*shape; if(clear>.996) discard; gl_FragColor=vec4(color,(1.-clear)*(uLook==3||uLook==6?.2:1.));
+  if(isBurning&&isBody) clear=max(clear,.1); color*=1.-.62*shape; if(clear>.996) discard; gl_FragColor=vec4(liftShade(color),(1.-clear)*(uLook==3||uLook==6?.2:1.));
 }`;

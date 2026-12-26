@@ -92,8 +92,8 @@ export class StudioStage {
   }
 
   /// Лише для фігур із матеріалом світу (істоти): герої цих шарів не читають.
-  async paintSurfaces(side = 1024) {
-    this.surfaces = await paintSurfaceTextures(this.renderer, side, () => !this.isDisposed);
+  async paintSurfaces(sheets: "high" | "light") {
+    this.surfaces = await paintSurfaceTextures(this.renderer, sheets, () => !this.isDisposed);
     this.shared.uSurfaceColor.value = this.surfaces?.color.texture ?? null;
     this.shared.uSurfaceDetail.value = this.surfaces?.detail.texture ?? null;
   }

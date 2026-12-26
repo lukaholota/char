@@ -5,13 +5,16 @@ import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
 
 const CAPACITY = 220;
+const RIME_RING = 2.3;
+/// Край паморозі у ширинах кристала: кільце, рваний кут (до 1.3) і глибина (до 1.25) з VERTEX.
+export const RIME_REACH = RIME_RING * 1.3 * 1.25;
 export type Crystal = { at: Vector3; way: Vector3; bornAt: number; lasts: number; width: number; height: number; seed: number };
 
 /// Гранчастий лід, що проростає з поверхні й осідає: справжня геометрія, тож має силует і перекривається тілами.
 export class EffectCrystals extends InstancedLayer<"iFrom" | "iWay" | "iLook"> {
   /// Нижнє кільце — намерзла на камінь паморозь: шейдер рве її шумом, тож кристал росте з каменю, а не стоїть на ньому.
   constructor(clock: EffectClock, shared: SharedUniforms, depth: SceneDepth, noise: Data3DTexture) {
-    const shape = new LatheGeometry([new Vector2(2.3, -0.02), new Vector2(1, 0.1), new Vector2(0.8, 0.66), new Vector2(0.001, 1)], 6).toNonIndexed();
+    const shape = new LatheGeometry([new Vector2(RIME_RING, -0.02), new Vector2(1, 0.1), new Vector2(0.8, 0.66), new Vector2(0.001, 1)], 6).toNonIndexed();
     super(CAPACITY, ["iFrom", "iWay", "iLook"], [{ shape, order: 6, depthWrite: true, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, ...depth.uniforms, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: `${depth.hasColor ? "#define SHOWN\n" : ""}${FRAGMENT}` }]);
   }
 
@@ -46,6 +49,8 @@ void main(){
   /// Тонкий край і кінчик просвічують холодним: без цього лід на інеї читається камінням.
   vec3 glow=vec3(.1,.5,.85)*(lamp*.8+.008)*(1.-rimed)*(.7*pow(1.-facing,2.)+.45*smoothstep(.45,1.,vRise));
   vec3 snow=mix(vec3(.5,.74,.9),vec3(.9,.97,1.),grain.y)*(lamp*(.55+.6*max(n.y,0.))+.008); vec3 shine=vec3(.8,.93,1.)*(lamp*.95+.01)*(1.-rimed)*(mirror+sheen*.55)+uFogSun*sun*glint+glow; float foot=clamp(vGrid.y,0.,1.); vec2 frost=texture(uNoise,vWorld*2.3+vSeed).rg; float left=smoothstep(0.,.25,vLeft)*smoothstep(foot*.72-.12,foot*.72+.1,frost.x*.55+frost.y*.45); if(left<.02) discard;
+  /// Паморозь довкола кристала — те саме мереживо, що й на бруківці, й рідшає назовні: суцільне кільце лягало пласкою плямою.
+  if(vGrid.y>.001){ vec2 lace=texture(uNoise,vec3(vWorld.x*2.2+vWorld.z*.9,vWorld.y*2.6,vWorld.z*2.2-vWorld.x*.9)).rg; float spike=smoothstep(.35,.85,pow(1.-abs(lace.r*2.-1.),3.)*.7+lace.g*.55); float cover=left*(1.-foot)*(.1+.62*spike); if(cover<.02) discard; gl_FragColor=vec4(mix(vec3(.5,.74,.9),vec3(.9,.97,1.),spike)*(lamp*1.05+.01)*cover,cover); return; }
 #ifdef SHOWN
   vec2 metre=vec2(uSceneLens.z/uSceneLens.w,1.)/max(distance(cameraPosition,vWorld),.5); vec2 at=clamp(gl_FragCoord.xy*uSceneLens.zw+(mat3(viewMatrix)*(bent+eye)).xy*vWide*(.5+thick)*metre*2.2,.002,.998);
   /// Товстий лід розмиває те, що за ним: інакше шви бруківки малюють на гранях чіткі хвилі.
@@ -53,8 +58,6 @@ void main(){
   vec3 through=(texture(uSceneColor,at+blur).rgb+texture(uSceneColor,at-blur).rgb+texture(uSceneColor,at+turned).rgb+texture(uSceneColor,at-turned).rgb)*.25*mix(vec3(.86,.96,1.),vec3(.16,.5,.76),thick)+vec3(.02,.13,.24)*lamp*(.4+thick);
   gl_FragColor=vec4((mix(through,snow,milk)*(1.-mirror)+shine)*left,left);
 #else
-  /// Паморозь довкола кристала — те саме мереживо, що й на бруківці, й рідшає назовні: суцільне кільце лягало пласкою плямою.
-  if(vGrid.y>.001){ vec2 lace=texture(uNoise,vec3(vWorld.x*2.2+vWorld.z*.9,vWorld.y*2.6,vWorld.z*2.2-vWorld.x*.9)).rg; float spike=smoothstep(.35,.85,pow(1.-abs(lace.r*2.-1.),3.)*.7+lace.g*.55); float cover=left*(1.-foot)*(.1+.62*spike); if(cover<.02) discard; gl_FragColor=vec4(mix(vec3(.5,.74,.9),vec3(.9,.97,1.),spike)*(lamp*1.05+.01)*cover,cover); return; }
   /// Без знімка сцени заломлення замінює темна глибина льоду. Злам світліє плямами, а не лінією: рівна риска робить із льоду креслення.
   float cover=clamp(.68+milk*.25+mirror*.3,0.,.96)*left; vec3 depths=mix(vec3(.03,.17,.33),vec3(.12,.42,.62),grain.x)*(lamp*.95+.006); float chip=smoothstep(.02+.2*smoothstep(.42,.6,grain.y),0.,corner)*smoothstep(.42,.6,inner.x); gl_FragColor=vec4((mix(depths,snow*.9,clamp(milk*.55+smoothstep(.1,.8,n.y)*.35+chip*.22,0.,1.))*(1.-mirror)+shine)*cover,cover);
 #endif

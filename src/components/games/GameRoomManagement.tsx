@@ -48,7 +48,7 @@ function MyRollSettings({ view }: { view: GameSessionView }) {
           <Button type="button" variant="ghost" onClick={() => useGameSessionStore.setState({ rollChoices: {} })} className="h-11 shrink-0 px-3 text-sm">Як у кампанії</Button>
         </div>
       ) : (
-        <p className="text-xs text-slate-500">Зараз — як у правилах кампанії. Змінене тут діє лише для вас і лише на цьому пристрої.</p>
+        <p className="text-xs text-slate-400">Зараз — як у правилах кампанії. Змінене тут діє лише для вас і лише на цьому пристрої.</p>
       )}
     </div>
   );

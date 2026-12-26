@@ -1,5 +1,5 @@
 import type { Ruleset } from "@/rules/types";
-import type { EffectPalette, EffectPresentation, EffectStep, FlightStep } from "./effect-steps";
+import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightStep } from "./effect-steps";
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
 import { DAMAGE_LOOKS } from "./strike-presentations";
@@ -12,6 +12,7 @@ export type ChoiceLook = Partial<SchoolLook> & {
   zone?: Partial<Pick<ZoneLook, "cloud" | "wash" | "strands">>;
   /// Духи темного бога: рогаті біси й женці.
   isFell?: boolean;
+  figure?: FigureStep["form"];
 };
 
 const paint = (core: string, body: string, edge: string, dark: string): EffectPalette => ({ core, body, edge, dark });
@@ -67,6 +68,7 @@ const SYMBOLS: Record<string, ChoiceLook> = {
 
 const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   /// Звичні «Духи захисники» й «Подих дракона» і так сяйні та вогняні.
+  "chromatic-orb": Object.fromEntries(["ACID", "COLD", "FIRE", "LIGHTNING", "POISON", "THUNDER"].map((type) => [type, { ...showDamage(type), flight: { ...DAMAGE_TWISTS[type].flight, head: "orb", width: 0.2 } }])),
   "spirit-guardians": { RADIANT: {}, NECROTIC: { ...showDamage("NECROTIC"), isFell: true } },
   "dragons-breath": { FIRE: { damageType: "FIRE" } },
   "light": COLORS, "leomunds-tiny-hut": COLORS, "faerie-fire": COLORS,
@@ -98,7 +100,7 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "guardian-of-nature": { beast: show("blood", "out", "blunt-hit"), tree: show("leaf", "rise", "step-grass") },
   "tashas-otherworldly-guise": { lower: show("flame", "rise", "fire-hit", { cloud: "murk" }), upper: show("gold", "drift", "radiant-hit", { cloud: "glow" }) },
   "alter-self": { aquatic: show("water", "swirl", "mist-in"), appearance: show("dream", "drift", "veil-fall"), weapons: show("blood", "fan", "blade-hit") },
-  "forcecage": { cage: show("steel", "fall", "shield-block"), box: show("force", "out", "shield-glass", { zone: { cloud: { look: "glow", strength: 0.35 } } }) },
+  "forcecage": { cage: show("steel", "fall", "shield-block"), box: show("force", "out", "shield-glass", { figure: "box", zone: { cloud: { look: "glow", strength: 0.35 } } }) },
   "dancing-lights": { lights: show("amber", "drift", "weave-hum"), figure: show("pearl", "swirl", "weave-hum") },
   "galders-tower": { round: show("pearl", "swirl", "blunt-hit", { corners: 0 }), square: show("stone", "rise", "blunt-hit", { corners: 4 }) },
   "healing-spirit": { beast: show("amber", "drift", "heal-breath"), fey: show("leaf", "swirl", "heal-breath") },
@@ -126,9 +128,10 @@ export function dressPresentation(shown: EffectPresentation, chosen: ChoiceLook,
   };
 }
 
-function dressStep(step: EffectStep, { form, pull, speed, cloud, mark, slash, corners, flight, palette, damageType, isFell }: ChoiceLook, isHidden: boolean): EffectStep | null {
+function dressStep(step: EffectStep, { form, pull, speed, cloud, mark, slash, corners, flight, palette, damageType, isFell, figure }: ChoiceLook, isHidden: boolean): EffectStep | null {
   if (step.kind === "flight") return { ...step, ...flight };
   if (step.kind === "spirits") return { ...step, isFell };
+  if (step.kind === "figure") return { ...step, form: figure ?? step.form };
   if (step.kind === "circles") return { ...step, corners: corners ?? step.corners };
   if (step.kind === "slash" && step.when !== "miss") return { ...step, form: slash ?? step.form };
   if (step.kind === "cloud") return { ...step, look: cloud ?? (palette && step.look === "jet" ? "glow" : step.look) };

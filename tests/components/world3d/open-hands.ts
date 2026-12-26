@@ -11,11 +11,14 @@ import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
 import { listWorldThings } from "@/rules/world3d/things";
 import type { Vec3Mm } from "@/rules/world3d/units";
+import { expectStandable } from "../../fixtures/world3d/standing";
 
 /// Руки гравця над двором млина: Мара й Бран ходять, вовк чужий.
 export const space = buildWorldSpace(buildMillWorld().nodes, EMPTY_RUNTIME);
 export const YARD: Vec3Mm = [-7600, 0, 5000];
 export const FAR: Vec3Mm = [-9000, 0, 8000];
+const [BRAN, WOLF]: Vec3Mm[] = [[-6400, 0, 5000], [-8300, 0, 2700]];
+expectStandable(space, [YARD, FAR, BRAN, WOLF]);
 export const UNREACHABLE: Vec3Mm = [-7600, 40_000, 5000];
 export const place = ([x, y, z]: Vec3Mm): Vec3Mm => [x, Math.round(space.findSurfaceNear([x, y, z], 500)?.y ?? y), z];
 const buildPerson = (key: string, name: string, at: Vec3Mm, canMove = true) => ({
@@ -24,7 +27,7 @@ const buildPerson = (key: string, name: string, at: Vec3Mm, canMove = true) => (
 });
 
 export function openHands(turn: { key: string; spentMm: number; dashes: number } | null = null, nodes: WorldNode[] | null = null, own: { isDown?: boolean; conditions?: string[] } = {}) {
-  const people = [buildPerson("hero:1", "Мара", YARD), buildPerson("hero:2", "Бран", [-6400, 0, 5000]), buildPerson("creature:9", "Вовк", [-9000, 0, 3000], false)];
+  const people = [buildPerson("hero:1", "Мара", YARD), buildPerson("hero:2", "Бран", BRAN), buildPerson("creature:9", "Вовк", WOLF, false)];
   for (const { person } of people.slice(0, 2)) Object.assign(person, own);
   const crew = { list: () => people, find: (key: string | null) => people.find((person) => person.key === key) ?? null, mark: vi.fn(), walkOwn: vi.fn() } as unknown as ActorCrew;
   const hud = createWorldHudStore();

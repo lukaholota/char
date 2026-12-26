@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeroKit, type HeroParts } from "@/components/games/world3d/hero/hero-kit";
 
 type Texture = { name: string; isDisposed: boolean; dispose(): void };
-const server = vi.hoisted(() => ({ asked: [] as string[], held: new Map<string, () => void>(), broken: new Set<string>(), textures: [] as Texture[] }));
+const server = vi.hoisted(() => ({ asked: [] as string[], held: new Map<string, () => void>(), broken: new Set<string>(), textures: [] as Texture[], reliefSizes: {} as Record<string, number | undefined> }));
 
 const answer = vi.hoisted(() => async (name: string) => {
   server.asked.push(name);
@@ -20,7 +20,11 @@ vi.mock("@/components/games/world3d/hero/hero-pack", () => ({ loadHeroPack: asyn
 vi.mock("@/components/games/world3d/hero/hero-textures", () => ({
   loadClothLayers: (url: string) => sendTexture(url.replace("/f/", "").replace(".webp", "")),
   loadGrain: () => sendTexture("grain"),
-  loadHeadMaps: (path: string, size = "") => sendTexture(`${path.replace("/f/", "")}-maps${size}`),
+  loadHeadShape: (_root: string, head: string, size = "", most?: number) => {
+    server.reliefSizes[`${head}${size}`] = most;
+    return sendTexture(`head/${head}-shape${size}`);
+  },
+  loadHeadTone: (_root: string, size = "") => sendTexture(`tone${size}`),
   loadSkinMaps: (_root: string, size = "") => sendTexture(`skin${size}`),
 }));
 vi.mock("@/components/games/world3d/hero/hero-library", () => ({
@@ -32,7 +36,8 @@ vi.mock("@/components/games/world3d/motion/motion-clips", () => ({ loadMotionCli
 vi.mock("@/components/games/world3d/hero/cage", () => ({ CageLinks: class {} }));
 
 const PARTS: HeroParts = { head: "human", figures: ["male"], strands: ["hair-crop", "lashes"], wear: ["coat"], props: ["sword"] };
-const settle = () => new Promise((done) => setTimeout(done));
+const waitForReal = setTimeout;
+const settle = () => new Promise((done) => waitForReal(done));
 
 async function deliver(isWanted: (name: string) => boolean = () => true) {
   for (let round = 0; round < 6; round += 1) {
@@ -42,15 +47,16 @@ async function deliver(isWanted: (name: string) => boolean = () => true) {
   await settle();
 }
 
-describe("комора героїв", () => {
-  beforeEach(() => {
-    server.asked.length = server.textures.length = 0;
-    server.held.clear();
-    server.broken.clear();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-  });
-  afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  server.asked.length = server.textures.length = 0;
+  server.held.clear();
+  server.broken.clear();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+describe("комора героїв", () => {
   it("показує героя після найлегшого рівня й легких карт, решту чекає на прохання", async () => {
     const kit = new HeroKit("/f", [1, 2, 3], false);
     const loading = kit.load(PARTS);
@@ -60,7 +66,7 @@ describe("комора героїв", () => {
     expect(kit.peek(PARTS)).toBe(hero);
     expect([...hero.grades.keys()]).toEqual([3]);
     expect(server.asked).toContain("strands/hair-crop-far");
-    expect(server.asked.filter((name) => /-[012]$|lashes|^cloth-layers$|maps$|^skin$/.test(name))).toEqual([]);
+    expect(server.asked.filter((name) => /-[012]$|lashes|^cloth-layers$|shape$|^skin$|^tone$/.test(name))).toEqual([]);
 
     hero.ask(1);
     hero.ask(1);
@@ -108,12 +114,12 @@ describe("комора героїв", () => {
     const kit = new HeroKit("/f", [1, 2, 3], false);
     const loading = kit.load(PARTS);
     await deliver();
-    const { cloth, ask } = await loading;
-    const light = cloth.value as unknown as Texture;
+    const { heads: { tone }, ask } = await loading;
+    const light = tone.value as unknown as Texture;
     ask(1);
     await deliver();
-    expect(light).toMatchObject({ name: "cloth-layers-512", isDisposed: true });
-    expect(cloth.value).toMatchObject({ name: "cloth-layers", isDisposed: false });
+    expect(light).toMatchObject({ name: "tone-512", isDisposed: true });
+    expect(tone.value).toMatchObject({ name: "tone", isDisposed: false });
   });
 
   it("на слабкому пристрої повних карт не просить", async () => {
@@ -122,7 +128,7 @@ describe("комора героїв", () => {
     await deliver();
     (await loading).ask(2);
     await deliver();
-    expect(server.textures.map(({ name }) => name).sort()).toEqual(["cloth-layers-512", "grain", "head/human-maps-512", "skin-512"]);
+    expect(server.textures.map(({ name }) => name).sort()).toEqual(["cloth-layers-512", "grain", "head/human-shape-512", "skin-512", "tone-512"]);
   });
 
   it("збій детального рівня лишає героя й пробує ще раз лише після перепочинку", async () => {
@@ -180,7 +186,7 @@ describe("комора героїв", () => {
     early.dispose();
     await deliver();
     expect(early.peek(PARTS)).toBeNull();
-    expect(server.textures).toHaveLength(4);
+    expect(server.textures).toHaveLength(5);
     expect(server.textures.filter(({ isDisposed }) => !isDisposed)).toEqual([]);
 
     const late = new HeroKit("/f", [1, 2, 3], false);
@@ -190,7 +196,182 @@ describe("комора героїв", () => {
     await settle();
     late.dispose();
     await deliver();
-    expect(server.textures.length).toBeGreaterThan(8);
+    expect(server.textures.length).toBeGreaterThan(5);
     expect(server.textures.filter(({ isDisposed }) => !isDisposed)).toEqual([]);
+  });
+});
+
+describe("відеопамʼять повних карт", () => {
+  const FULL = ["head/human-shape", "tone"];
+  const listAlive = () => server.textures.filter(({ isDisposed }) => !isDisposed).map(({ name }) => name).sort();
+  const listFull = () => listAlive().filter((name) => /layers$|shape$|^skin$|^tone$/.test(name));
+  const findParts = (head: string) => ({ ...PARTS, head }) as HeroParts;
+  const show = async (kit: HeroKit, head = "human") => {
+    const loading = kit.load(findParts(head));
+    await deliver();
+    return loading;
+  };
+  /// Щосекунди ті, хто поруч, просять повних карт, як це робить кадр.
+  const live = async (seconds: number, near: readonly { ask: (detail: 1) => void }[]) => {
+    for (let second = 0; second < seconds; second += 1) {
+      near.forEach((hero) => hero.ask(1));
+      vi.advanceTimersByTime(1000);
+      await deliver();
+    }
+  };
+
+  it("поруч тримаються, після відходу звільняються, після повернення є знову — і комірка ніколи не порожня", async () => {
+    const hero = await show(new HeroKit("/f", [1, 2, 3], false));
+    const isWhole = () => [hero.cloth, hero.heads.shape, hero.heads.tone, hero.skin.body].every(({ value }) => !(value as unknown as Texture).isDisposed);
+    await live(45, [hero]);
+    expect(listFull()).toEqual(FULL);
+    expect(server.asked.filter((name) => name === "tone")).toHaveLength(1);
+
+    await live(3, []);
+    expect(listFull()).toEqual(FULL);
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect([listFull(), isWhole()]).toEqual([FULL, true]);
+    await deliver();
+    expect(isWhole()).toBe(true);
+    expect(listAlive()).toEqual(["cloth-layers-512", "grain", "head/human-shape-512", "skin-512", "tone-512"]);
+
+    await live(1, [hero]);
+    expect([listFull(), isWhole()]).toEqual([FULL, true]);
+  });
+
+  it("хитання камери за межею рівня 1, але ближче 8 м, не вантажить карт по колу; далі вони звільняються", async () => {
+    const hero = await show(new HeroKit("/f", [1, 2, 3], false));
+    const stand = async (seconds: number, isClose: boolean) => {
+      for (let second = 0; second < seconds; second += 1) {
+        hero.ask(2, isClose);
+        await live(1, []);
+      }
+    };
+    await stand(3, true);
+    expect(listFull()).toEqual([]);
+    for (let swing = 0; swing < 3; swing += 1) {
+      await live(2, [hero]);
+      await stand(3, true);
+      await stand(3, false);
+      await stand(3, true);
+    }
+    expect(listFull()).toEqual(FULL);
+    expect(server.asked.filter((name) => name === "tone")).toHaveLength(1);
+    await stand(7, false);
+    expect(listFull()).toEqual([]);
+  });
+
+  it("щонайбільше дві основи мають повні карти, третя чекає на місце", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const [human, orc, elf] = [await show(kit), await show(kit, "orc"), await show(kit, "elf")];
+    void kit.loadActs();
+    const listHeads = () => listFull().filter((name) => name.startsWith("head/"));
+    await live(3, [human, orc, elf]);
+    expect(listHeads()).toEqual(["head/human-shape", "head/orc-shape"]);
+    for (let second = 0; second < 40; second += 1) {
+      await live(1, [orc, elf]);
+      expect(listHeads().length).toBeLessThanOrEqual(2);
+    }
+    expect(listHeads()).toEqual(["head/elf-shape", "head/orc-shape"]);
+  });
+
+  it("перший кадр не чекає власних карт основи: доти вона має живий людський рельєф, а людський від заміни не зникає", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const [human, orc] = [await show(kit), await show(kit, "orc")];
+    const findShape = (hero: typeof human) => hero.heads.shape.value as unknown as Texture;
+    await live(1, [human, orc]);
+    expect(server.asked.filter((name) => name.startsWith("head/orc-shape"))).toEqual([]);
+    expect([findShape(orc), findShape(orc).name, findShape(orc).isDisposed]).toEqual([findShape(human), "head/human-shape", false]);
+
+    void kit.loadActs();
+    server.broken.add("head/orc-shape-512");
+    await live(3, [orc]);
+    expect([findShape(orc), server.asked.filter((name) => name === "head/orc-shape-512").length]).toEqual([findShape(human), 1]);
+    server.broken.clear();
+    await live(15, [orc]);
+    expect([findShape(orc).name, findShape(orc).isDisposed]).toEqual(["head/orc-shape", false]);
+    expect(findShape(human).isDisposed).toBe(false);
+
+    await live(40, []);
+    expect([findShape(orc).name, findShape(human).name]).toEqual(["head/orc-shape-512", "head/human-shape-512"]);
+    kit.dispose();
+    expect(listAlive()).toEqual([]);
+  });
+
+  it("на телефоні далекий герой теж отримує власні карти основи — лише легкі", async () => {
+    const kit = new HeroKit("/f", [2, 3], true);
+    const orc = await show(kit, "orc");
+    void kit.loadActs();
+    orc.ask(3);
+    await deliver();
+    expect(orc.heads.shape.value).toMatchObject({ name: "head/orc-shape-512" });
+    expect(listFull()).toEqual([]);
+  });
+
+  it.each([
+    ["на телефоні четверта", true, 3],
+    ["на ПК шоста", false, 5],
+  ] as const)("%s основа гурту має зменшений рельєф, а людська й перші — повний легкий", async (_, isLight, clear) => {
+    server.reliefSizes = {};
+    const kit = new HeroKit("/f", [2, 3], isLight);
+    void kit.loadActs();
+    const crowd = ["orc", "elf", "dwarf", "gnome", "tiefling", "halfling", "human"];
+    for (const head of crowd) {
+      (await show(kit, head)).ask(3);
+      await deliver();
+    }
+    const findSizes = (heads: readonly string[]) => heads.map((head) => server.reliefSizes[`${head}-512`]);
+    expect(new Set(findSizes(["human", ...crowd.slice(0, clear)]))).toEqual(new Set([512]));
+    expect(new Set(findSizes(crowd.slice(clear, -1)))).toEqual(new Set([256]));
+  });
+
+  it("карти, спільні для двох героїв, живуть, доки поруч хоч один", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const loading = Promise.all([kit.load(PARTS), kit.load({ ...PARTS, wear: ["robe"] })]);
+    await deliver();
+    const [gone, near] = await loading;
+    await live(2, [gone, near]);
+    await live(60, [near]);
+    expect(listFull()).toEqual(FULL);
+  });
+
+  it("не дійшла легка карта — повна лишається до наступної спроби", async () => {
+    const hero = await show(new HeroKit("/f", [1, 2, 3], false));
+    await live(1, [hero]);
+    server.broken.add("tone-512");
+    await live(35, []);
+    expect(listFull()).toEqual(["tone"]);
+    server.broken.clear();
+    await live(20, []);
+    expect(listFull()).toEqual([]);
+  });
+
+  it("вихід посеред звільнення не лишає ні карт, ні таймерів", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const hero = await show(kit);
+    await live(1, [hero]);
+    vi.advanceTimersByTime(31_000);
+    await settle();
+    kit.dispose();
+    await deliver();
+    hero.ask(1);
+    await deliver();
+    expect([listAlive(), vi.getTimerCount()]).toEqual([[], 0]);
+  });
+
+  it("майстерня тримає повні карти лише показаної основи й без строку", async () => {
+    const kit = new HeroKit("/f", [0], false);
+    await show(kit);
+    kit.keepSharp(["human", "orc"] as unknown as HeroParts["head"][]);
+    await show(kit, "orc");
+    expect(listFull()).toEqual(["cloth-layers", "head/human-shape", "head/orc-shape", "skin", "tone"]);
+    kit.keepSharp(["orc"] as unknown as HeroParts["head"][]);
+    await deliver();
+    vi.advanceTimersByTime(3_600_000);
+    await deliver();
+    expect(listFull()).toEqual(["cloth-layers", "head/orc-shape", "skin", "tone"]);
+    await show(kit);
+    expect(listFull()).toContain("head/human-shape");
   });
 });

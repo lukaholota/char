@@ -67,9 +67,9 @@ const findCellCenter = ({ at, cell, columns }: TerrainNode, index: number) => [a
 
 export const reseedTerrain = (tiles: readonly TerrainNode[], seed: number) => tiles.flatMap((tile) => replaceGrowth(tile, { ...(tile.growth ?? buildWildCells(tile)), seed }));
 
-const buildWildCells = ({ columns, rows }: TerrainNode) => ({ biomes: BIOME_CODES[0].repeat(columns * rows), density: DENSITY_CODES[NATURAL_DENSITY].repeat(columns * rows) });
+export const buildWildCells = ({ columns, rows }: TerrainNode) => ({ biomes: BIOME_CODES[0].repeat(columns * rows), density: DENSITY_CODES[NATURAL_DENSITY].repeat(columns * rows) });
 
-function replaceGrowth({ growth: known, ...tile }: TerrainNode, growth: TerrainGrowth): TerrainNode[] {
+export function replaceGrowth({ growth: known, ...tile }: TerrainNode, growth: TerrainGrowth): TerrainNode[] {
   const wild = buildWildCells(tile);
   const isWild = growth.seed === 0 && growth.biomes === wild.biomes && growth.density === wild.density;
   if (isWild ? !known : known && known.seed === growth.seed && known.biomes === growth.biomes && known.density === growth.density) return [];

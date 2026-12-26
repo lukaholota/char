@@ -8,19 +8,24 @@ type Condition = { when?: "hit" | "miss" };
 export type GatherStep = Moment & Condition & { kind: "gather"; size: number; motes: number; swirl: number };
 export type FlightStep = Condition & {
   kind: "flight"; from: "flight"; at: number;
-  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft"; width: number; tailMs: number;
+  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb"; width: number; tailMs: number;
   metersPerSecond: number; minMs: number; maxMs: number; gapMs: number;
   /// Кожен кубик кидка — окремий снаряд у ту саму ціль.
   isPerDie?: boolean;
+  /// Річ, що летить: уламок, лист чи ніж.
+  carries?: { chip: Chip; size: number };
 };
-export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven"; along: "volume" | "targets"; width: number; branches: number };
+export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets"; width: number; branches: number };
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
 /// meters: null — точно межі обʼєму правила.
-export type CloudStep = Moment & Condition & Place & { kind: "cloud"; look: CloudLook; meters: number | null; opensMs: number; swirl: number; strength: number };
+export type CloudStep = Moment & Condition & Place & { kind: "cloud"; look: CloudLook; meters: number | null; opensMs: number; swirl: number; strength: number; };
 /// opensMs — частинки їдуть на хребті хвилі, що за цей час доходить до межі зони.
-export type SparksStep = Moment & Condition & Place & { kind: "sparks"; form: "ball" | "cone" | "rise" | "fan" | "swirl" | "inward"; opensMs?: number; amount: number; speed: number; pull: number; size: number; tint: "core" | "body" | "edge" };
-export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number };
-export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick"; meters: number | null; opensMs?: number };
+/// chip — не іскра, а непрозорий шматок речовини, що перевертається в польоті.
+export type Chip = "card" | "leaf" | "petal" | "feather" | "blade" | "coin" | "grain" | "shard";
+export type SparksStep = Moment & Condition & Place & { kind: "sparks"; form: "ball" | "cone" | "rise" | "fan" | "swirl" | "inward"; opensMs?: number; amount: number; speed: number; pull: number; size: number; tint: keyof EffectPalette; chip?: Chip };
+/// meters — кристали виростають колом довкола цілі, а не по всій зоні.
+export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number };
+export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
 /// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником.
@@ -28,16 +33,19 @@ export type FacetStep = Moment & { kind: "facet"; size: number; isWhole?: boolea
 export type WeaveStep = Moment & { kind: "weave" };
 export type SeamStep = Moment & { kind: "seam" };
 export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: boolean };
-export type VeilStep = Moment & { kind: "veil" };
+/// coat — тіло лишається видним: на ньому жар розпеченого заліза або іній.
+export type VeilStep = Moment & Condition & { kind: "veil"; coat?: "hot" | "rime" };
 /// Слід дотику: розтин, наскрізний укол, поштовх навсібіч, іскра на підставленому залізі, розряди по тілу, стовп світла згори, промені сонця над головою.
 export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
 /// wrap — кола обіймають тіло, crown — вінець над головою, sigil — печать на землі. corners 0 — коло.
-export type CirclesStep = Moment & Condition & Place & { kind: "circles"; form: "wrap" | "crown" | "sigil" | "palm"; radius: number; corners: number; count: number };
+export type CirclesStep = Moment & Condition & Place & { kind: "circles"; form: "wrap" | "crown" | "sigil" | "palm"; radius: number; corners: number; count: number; isRune?: boolean; breaksAt?: number };
 /// Павутина, лози чи колючки в межах зони.
 export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "web" | "vines" | "thorns"; amount: number; width: number };
+/// Річ, намальована світлом: рука над місцем, клітка чи коробка навколо нього, годинник і око над головою, крила за спиною. size — у метрах.
+export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers"; size: number };
 export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number };
 
-export type EffectStep = GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep;
+export type EffectStep = GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

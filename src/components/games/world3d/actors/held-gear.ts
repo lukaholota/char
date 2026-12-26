@@ -1,16 +1,13 @@
 import { Group, Mesh, type Material } from "three";
 import type { HeroGear } from "@/rules/world3d/heroes/items";
-import { CLOTH_LAYERS, createCostumeMaterial } from "../hero/costume-material";
+import { createCostumeMaterial } from "../hero/costume-material";
 import type { HeroKit } from "../hero/hero-kit";
-import { loadClothLayers } from "../hero/hero-textures";
 import { listGearModels } from "../hero/tailored-carry";
 import { buildProp, type PropPack } from "../hero/tailored-parts";
 import { BowDraw } from "../motion/bow-draw";
 import type { ImportedBody } from "../motion/imported-body";
 import type { SharedUniforms } from "../world-material";
 import { loadHeroAssets } from "./hero-figure";
-
-const CLOTH_URL = "/world3d/figures/cloth-layers-512.webp";
 
 /// Речі, які тримає модель із файлу: сітки ті самі, що й у героїв, а місце кожній дає тіло.
 export class HeldGear {
@@ -43,20 +40,19 @@ export class HeldGear {
   }
 }
 
-/// Комора зброї для моделей із файлів: матеріал і тканина одні на всіх.
+/// Комора зброї для моделей із файлів: матеріал один на всіх, тканина спільна з героями.
 /// shortcut: одна деталізація на всі відстані; додати рівні, коли зі зброєю стоятимуть десятки таких моделей.
 export class GearRack {
-  private constructor(private readonly kit: HeroKit, private readonly material: Material, private readonly freeCloth: () => void) {}
+  private constructor(private readonly kit: HeroKit, private readonly material: Material) {}
 
-  static async open(shared: SharedUniforms, quality: "high" | "light", signal: AbortSignal): Promise<GearRack> {
-    const [kit, cloth] = await Promise.all([loadHeroAssets(quality), loadClothLayers(CLOTH_URL, CLOTH_LAYERS, signal)]);
-    return new GearRack(kit, createCostumeMaterial(shared, { value: cloth }), () => cloth.dispose());
+  static async open(shared: SharedUniforms, quality: "high" | "light"): Promise<GearRack> {
+    const kit = await loadHeroAssets(quality);
+    return new GearRack(kit, createCostumeMaterial(shared, await kit.openCloth()));
   }
 
   raise = async (gear: HeroGear) => new HeldGear(await this.kit.loadProps(listGearModels(gear), this.kit.details[0]), this.material);
 
   dispose() {
     this.material.dispose();
-    this.freeCloth();
   }
 }

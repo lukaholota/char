@@ -74,6 +74,13 @@ describe("прорізання печери", () => {
     const levelled = applyEdits(world, { put: listLand(world).map((tile) => ({ ...tile, heights: tile.heights.map((height) => (height < 4000 ? 0 : height)) })) });
     expect(readHeight(cut(levelled, hall(-20_000, 0)), 0, 0)).toBe(0);
   });
+  it("збережена печера лишається байт у байт, а насип під стіною має лише нова різьба", () => {
+    const old = { ...one, nodes: one.nodes.map((node) => (node.kind === "terrain" ? { ...node, heights: node.heights.map((height) => (height < 1500 ? 0 : height)) } : node)) };
+    const world = cut(old, hall(-18_000, -18_000));
+    const readFoot = (from: typeof one, x: number, z: number) => Array.from({ length: 24 }, (_, step) => readHeight(from, x + Math.round(Math.cos((step * Math.PI) / 12) * 4) * 1000, z + Math.round(Math.sin((step * Math.PI) / 12) * 4) * 1000));
+    expect(readFoot(world, 0, 0)).toEqual(readFoot(old, 0, 0));
+    expect(Math.max(...readFoot(world, -18_000, -18_000).filter((height) => height < 1500))).toBeGreaterThan(100);
+  });
   it("те саме ще раз нічого не міняє", () => {
     for (const cuts of [[hall(0, 0)], [hall(0, 0), hall(1000, 500, 2500, 2000)], [hall(0, 0), passage([[0, 0], [18_000, 6000]])]]) {
       const world = cut(empty, ...cuts);

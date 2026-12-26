@@ -8,17 +8,25 @@ type Triple = readonly [number, number, number];
 
 /// Ключові стани неба за висотою сонця в градусах; між ними — плавний перехід.
 const TONES: readonly Tone[] = [
-  { at: -14, zenith: [0.007, 0.012, 0.032], horizon: [0.022, 0.036, 0.075], glow: [0.03, 0.045, 0.09], sun: [0.42, 0.56, 1], power: 0.5, ambient: 1.5 },
+  { at: -14, zenith: [0.016, 0.03, 0.084], horizon: [0.038, 0.07, 0.158], glow: [0.03, 0.045, 0.09], sun: [0.42, 0.56, 1], power: 2, ambient: 1.8 },
   { at: -4, zenith: [0.03, 0.05, 0.13], horizon: [0.24, 0.17, 0.2], glow: [0.75, 0.28, 0.14], sun: [0.5, 0.55, 0.95], power: 0.45, ambient: 1.25 },
   { at: 2, zenith: [0.075, 0.12, 0.27], horizon: [0.56, 0.34, 0.27], glow: [1.5, 0.58, 0.2], sun: [1, 0.42, 0.17], power: 1.5, ambient: 1.75 },
   { at: 12, zenith: [0.15, 0.26, 0.52], horizon: [0.76, 0.62, 0.53], glow: [1.45, 0.8, 0.38], sun: [1, 0.62, 0.34], power: 5.2, ambient: 1.7 },
-  { at: 32, zenith: [0.17, 0.4, 0.92], horizon: [0.76, 0.98, 1.2], glow: [1, 0.86, 0.66], sun: [1, 0.88, 0.72], power: 8, ambient: 0.95 },
-  { at: 62, zenith: [0.15, 0.4, 1], horizon: [0.76, 1.02, 1.28], glow: [0.9, 0.86, 0.76], sun: [1, 0.95, 0.87], power: 9.5, ambient: 0.95 },
+  { at: 32, zenith: [0.17, 0.4, 0.92], horizon: [0.76, 0.98, 1.2], glow: [1, 0.86, 0.66], sun: [1, 0.88, 0.72], power: 8, ambient: 0.8 },
+  { at: 62, zenith: [0.15, 0.4, 1], horizon: [0.76, 1.02, 1.28], glow: [0.9, 0.86, 0.76], sun: [1, 0.95, 0.87], power: 9.5, ambient: 0.8 },
 ];
 const VEILS = { clear: 0.12, rain: 0.6, snow: 0.7, fog: 0.92, ash: 0.85 } as const;
 const DENSITIES = { clear: 0.0014, rain: 0.0042, snow: 0.009, fog: 0.034, ash: 0.019 } as const;
 
+/// Опівдні сонце не стає в зеніт: прямовисне світло ховає тінь під предметом, і лука згори пласка.
+const SUN_TOP = 50;
+/// Тепле світло, відбите від землі: воно підсвічує стіни в тіні знизу. Без нього вони сіріють від самого лише синього неба.
+const GROUND_TONE = [0.75, 0.645, 0.51] as const;
+/// Далина печери холодна: тепле полумʼя тоді має проти чого горіти.
+const CAVE_AIR = { density: 0.035, tone: [3, 4.1, 4.5] } as const;
 const CAVE_CALM = 0.75;
+/// Відсвіт під землею: форму зали видно й без ламп. Згори він сильніший за бічний, тож підлога й уступи світліші за підніжжя стін.
+const CAVE_FILL = { zenith: [0.045, 0.053, 0.068], horizon: [0.03, 0.036, 0.045] } as const;
 const DAY_CALM = 0.42;
 
 export const mixTriple = (a: Triple, b: Triple, share: number): Triple => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share, a[2] + (b[2] - a[2]) * share];
@@ -27,13 +35,14 @@ export const readGrey = ([red, green, blue]: Triple) => red * 0.3 + green * 0.55
 export type Sky = Tone & { way: Vector3; veil: number; density: number; isNight: boolean };
 
 export function findSky({ hour, weather, isUnderground }: WorldSettings): Sky {
-  const share = (hour - 6) / 13.2;
+  /// Під землею ні години, ні погоди не видно: печера опівночі світла так само, як опівдні.
+  const share = isUnderground ? 0.5 : (hour - 6) / 13.2;
   const isNight = share < -0.03 || share > 1.03;
-  const elevation = share >= 0 && share <= 1 ? Math.sin(share * Math.PI) * 62 : -Math.min(14, 13 * Math.min(Math.abs(share < 0 ? share : share - 1), 0.5) * 6);
+  const elevation = share >= 0 && share <= 1 ? Math.sin(share * Math.PI) * SUN_TOP : -Math.min(14, 13 * Math.min(Math.abs(share < 0 ? share : share - 1), 0.5) * 6);
   const upper = Math.max(1, TONES.findIndex(({ at }) => at >= elevation));
   const [low, high] = [TONES[upper - 1], TONES[upper]];
   const blend = Math.min(1, Math.max(0, (elevation - low.at) / (high.at - low.at)));
-  const veil = VEILS[weather];
+  const veil = VEILS[isUnderground ? "clear" : weather];
   const tone = (key: "zenith" | "horizon" | "glow" | "sun") => mixTriple(low[key], high[key], blend);
   const height = ((isNight ? 46 : Math.max(9, elevation)) * Math.PI) / 180;
   const turn = isNight ? 2.2 : Math.PI * (0.12 + 0.76 * Math.min(1, Math.max(0, share)));
@@ -45,12 +54,12 @@ export function findSky({ hour, weather, isUnderground }: WorldSettings): Sky {
   return {
     at: elevation, zenith: cloud(tone("zenith")), horizon: cloud(tone("horizon")), glow: mixTriple(tone("glow"), cloud(tone("horizon")), veil * 0.45), sun: mixTriple(tone("sun"), [0.72, 0.8, 0.95], veil * 0.22),
     power: isUnderground ? 0 : (low.power + (high.power - low.power) * blend) * (1 - veil * 0.3), ambient: low.ambient + (high.ambient - low.ambient) * blend,
-    way: new Vector3(Math.cos(turn) * Math.cos(height), Math.sin(height), Math.sin(turn) * Math.cos(height) * 0.92).normalize(), veil, density: isUnderground ? 0.012 : DENSITIES[weather], isNight,
+    way: new Vector3(Math.cos(turn) * Math.cos(height), Math.sin(height), Math.sin(turn) * Math.cos(height) * 0.92).normalize(), veil, density: isUnderground ? CAVE_AIR.density : DENSITIES[weather], isNight,
   };
 }
 
 const SKY_FRAGMENT = /* glsl */ `
-varying vec3 vWay; uniform vec3 uZenith,uHorizon,uGlow,uSunTone,uSunWay; uniform float uVeil,uTime,uNight,uDisc;
+varying vec3 vWay; uniform vec3 uZenith,uHorizon,uGlow,uSunTone,uSunWay,uGround; uniform float uVeil,uTime,uNight,uDisc;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=noise(p)*a; p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
@@ -59,13 +68,14 @@ void main(){
   vec3 color=mix(uHorizon,uZenith,pow(up,.52)); float low=exp(-up*5.);
   color+=uGlow*(pow(toSun,5.)*.34*low+pow(toSun,40.)*.35*(1.-uVeil*.8));
   color+=uSunTone*uDisc*smoothstep(.99955,.99985,toSun)*(1.-uVeil)*26.;
-  if(uNight>0.){ vec2 cell=way.xz/(way.y+.35)*90.; float star=pow(hash(floor(cell)),260.)*smoothstep(.5,.1,length(fract(cell)-.5)); color+=vec3(.8,.9,1.)*star*uNight*(1.-uVeil)*2.; }
+  if(uNight>0.){ vec2 cell=way.xz/(way.y+.35)*90.; vec2 home=floor(cell); vec2 shift=vec2(hash(home+7.),hash(home+13.))*.6+.2; float star=pow(hash(home),200.)*(.25+3.*pow(hash(home+3.),5.))*smoothstep(1.5,.4,length((fract(cell)-shift)/fwidth(cell))); color+=mix(vec3(1.,.86,.7),vec3(.7,.85,1.),hash(home+5.))*star*uNight*(1.-uVeil)*2.5; }
   if(way.y>.01){
     vec2 at=way.xz/(way.y+.16)*1.25+vec2(uTime*.004,uTime*.0017); float body=fbm(at+fbm(at*.7)*.9); float cover=smoothstep(mix(.66,.22,uVeil),mix(.9,.72,uVeil),body);
     float edge=fbm(at+uSunWay.xz*.18+fbm(at*.7)*.9); float lit=clamp(.55+(body-edge)*2.6,0.,1.);
     vec3 cloud=mix(uZenith*.62+uHorizon*.2,uHorizon*.82+uGlow*(.1+.42*pow(toSun,3.)),lit*(1.-uVeil*.38));
     color=mix(color,cloud,cover*smoothstep(.01,.16,way.y)*.92);
   }
+  if(uDisc<.5) color=mix(uGround,color,smoothstep(-.05,.05,way.y));
   // Упакований кадр тримає 5–6 бітів дробу й відкидає решту: без цього зерна рівне небо йде смугами.
   gl_FragColor=vec4(color*(1.+hash(gl_FragCoord.xy)*vec3(.0117,.0117,.0234)),1.);
 }`;
@@ -82,7 +92,7 @@ export class Atmosphere {
     this.material = new ShaderMaterial({
       side: BackSide, depthWrite: false, fog: false, fragmentShader: SKY_FRAGMENT,
       vertexShader: "varying vec3 vWay; void main(){ vWay=position; vec4 at=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position=at.xyww; }",
-      uniforms: { uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() }, uSunTone: { value: new Color() }, uSunWay: shared.uSunWay, uVeil: { value: 0 }, uTime: shared.uTime, uNight: { value: 0 }, uDisc: { value: 1 } },
+      uniforms: { uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uGlow: { value: new Color() }, uSunTone: { value: new Color() }, uSunWay: shared.uSunWay, uVeil: { value: 0 }, uTime: shared.uTime, uNight: { value: 0 }, uDisc: { value: 1 }, uGround: { value: new Color() } },
     });
     this.dome = new Mesh(new SphereGeometry(1, 32, 20), this.material);
     this.dome.frustumCulled = false;
@@ -115,14 +125,18 @@ export class Atmosphere {
     this.sun.shadow.radius = 1.5 + sky.veil * 3;
     this.shared.uSunWay.value.copy(sky.way);
     this.shared.uDaylight.value = settings.isUnderground ? 0 : Math.min(1, Math.max(0, (sky.at - 13) / 14)) * (1 - sky.veil * 0.4);
-    this.shared.uFogNear.value.setRGB(...mixTriple(sky.horizon, sky.zenith, 0.42)).multiplyScalar(dark * (0.86 - this.shared.uDaylight.value * 0.24));
-    this.shared.uFogSun.value.setRGB(...mixTriple(sky.horizon, sky.glow, 0.42)).multiplyScalar(dark);
+    this.shared.uFogNear.value.setRGB(...mixTriple(sky.horizon, sky.zenith, 0.42)).multiplyScalar(dark * (0.86 - this.shared.uDaylight.value * 0.36));
+    this.shared.uFogSun.value.setRGB(...mixTriple(sky.horizon, sky.glow, 0.42)).multiplyScalar(dark * (1 - this.shared.uDaylight.value * 0.35));
+    if (settings.isUnderground) this.shared.uFogNear.value.multiply(new Color(...CAVE_AIR.tone));
     this.shared.uFogDensity.value = sky.density;
     this.shared.uWet.value = settings.weather === "rain" ? 1 : 0;
     this.shared.uSnow.value = settings.weather === "snow" ? 1 : 0;
     this.shared.uWind.value.set(0.35 + settings.windPercent * 0.011, 0.12 + settings.windPercent * 0.004).multiplyScalar(0.5);
     /// Тінь заповнює спокійніший колір, ніж саме небо: чиста синь фарбує бруківку, а поруч із вогнем стає бузковою. Під землею неба немає зовсім.
-    paintSky(settings.isUnderground ? CAVE_CALM : DAY_CALM * this.shared.uDaylight.value);
+    paintSky(DAY_CALM * this.shared.uDaylight.value);
+    if (settings.isUnderground) { uniforms.uZenith.value.setRGB(...CAVE_FILL.zenith); uniforms.uHorizon.value.setRGB(...CAVE_FILL.horizon); }
+    const sunlit = (sky.power * Math.max(0, sky.way.y) * 0.5) / (Math.PI * sky.ambient);
+    uniforms.uGround.value.copy(uniforms.uHorizon.value).lerp(uniforms.uZenith.value, 0.79).add(new Color(...sky.sun).multiplyScalar(sunlit)).multiply(new Color(...GROUND_TONE));
     this.bakeEnvironment(renderer);
     paintSky(settings.isUnderground ? CAVE_CALM : 0);
     this.scene.environmentIntensity = sky.ambient;

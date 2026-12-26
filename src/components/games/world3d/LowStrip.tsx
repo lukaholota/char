@@ -11,7 +11,7 @@ import type { TargetCard } from "./session/world-hud-store";
 export type StripNote = { text: string; tone: string };
 type StripProps = { title: string; headline: string; note?: StripNote | null; details?: ReactNode; closeLabel?: string; onClose: () => void; children: ReactNode };
 
-/// Смуга внизу замість панелі: і герой, і ціль лишаються на видноті. Один рядок до 64 px, а у вузькій колонці кнопки під текстом; на малому телефоні рядки стиснуто, щоб світ лишався видимим.
+/// Смуга внизу замість панелі: і герой, і ціль лишаються на видноті. Один рядок до 64 px (довга підказка переноситься раз), а у вузькій колонці кнопки під текстом; на малому телефоні рядки стиснуто, щоб світ лишався видимим.
 export function LowStrip({ title, headline, note, details, closeLabel = "Закрити інструмент", onClose, children }: StripProps) {
   const [isUnfolded, setIsUnfolded] = useState(false);
   /// Розкриті подробиці самі повторюють підказку, тож у рядку її вже не показуємо.
@@ -21,7 +21,7 @@ export function LowStrip({ title, headline, note, details, closeLabel = "Зак�
   const lines = (
     <>
       <span className="block truncate text-slate-100">{headline}</span>
-      {note && !isOpen ? <span className={cn("block truncate", note.tone)}>{note.text}</span> : null}
+      {note && !isOpen ? <span className={cn("line-clamp-2", note.tone)}>{note.text}</span> : null}
     </>
   );
   const place = cn("relative min-h-11 min-w-0 flex-1 basis-[calc(100%-3.25rem)] px-1 text-left text-sm [@container(min-width:30rem)]:basis-0 [@media(max-height:40rem)_and_(max-width:30rem)]:min-h-9 [@media(max-height:40rem)_and_(max-width:30rem)]:leading-[1.125rem]", children && "[@media(max-height:40rem)_and_(max-width:30rem)]:basis-full");
@@ -76,9 +76,10 @@ export function LowTargeting({ view, targeting, card, notes }: LowTargetingProps
   );
 }
 
-/// В один рядок — спершу те, що міняє рішення.
-function summarizeTarget({ facts, advantages, disadvantages, warnings }: TargetCard): StripNote | null {
+/// Укриття першим: у вузькій смузі кінець підказки обрізається, а ступінь укриття й КБ має бути видно завжди.
+function summarizeTarget({ facts, cover, advantages, disadvantages, warnings }: TargetCard): StripNote | null {
   const parts = [
+    ...(cover ? [cover] : []),
     ...warnings,
     ...(disadvantages.length ? [`Перешкода: ${disadvantages.join("; ")}`] : []),
     ...(advantages.length ? [`Перевага: ${advantages.join("; ")}`] : []),

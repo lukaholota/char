@@ -9,13 +9,14 @@ import { HeroRig } from "../motion/hero-rig";
 import { findDraw } from "../motion/weapon-acts";
 import type { SharedUniforms } from "../world-material";
 import { Cage, linkHead } from "./cage";
-import { buildSkin, findBoneIndex, findSmoothNormals, measureTorso } from "./compile-hero";
+import { buildSkin, dropUnusedCorners, findBoneIndex, findSmoothNormals, measureTorso } from "./compile-hero";
 import { createCostumeMaterial, type CostumeDyes } from "./costume-material";
 import { buildEyes, createEyeMaterial, type EyeColors } from "./eyes";
 import { createHeadMaterial, type HeadColors } from "./head-material";
 import type { Detail, HeroAssets, HeroGrade, HeroParts } from "./hero-kit";
 import { measureCloth, type ClothReach } from "./lay-hair";
 import { listFigures, shapeBody, type BoneScales, type HeroBody } from "./shape-body";
+import { FORGET_MS } from "./sharp-map";
 import { createSkinMaterial } from "./skin-material";
 import { findStrandDetail, findStrandFile, findStrandKind } from "./strand-detail";
 import { buildStrands, STRAND_BOUNDS, type StrandLook } from "./strand-hair";
@@ -33,8 +34,11 @@ export type HeroLook = {
 const EYE_ABOVE_HEAD_JOINT = new Vector3(0, 0.04, 0.09);
 const BODY_BOUNDS = new Sphere(new Vector3(0, 1, 0), 2.2);
 const AUTHOR_HEIGHT = 1.8;
+const HOLD_MS = 8000;
 
-type Level = { group: Group; dispose: (() => void)[]; bow?: BowDraw };
+type Level = { group: Group; dispose: (() => void)[]; bow?: BowDraw; leftAt: number; bytes: number };
+
+const weighGeometry = ({ attributes, index }: BufferGeometry) => Object.values(attributes).reduce((sum, { array }) => sum + array.byteLength, index?.array.byteLength ?? 0);
 
 export const listParts = ({ head, build, strands, wear, gear }: HeroLook): HeroParts => ({ head, figures: listFigures(build.feminine), strands: Object.keys(strands), wear, props: listGearModels(gear) });
 
@@ -50,13 +54,17 @@ export class TailoredHero {
   private readonly materials: Record<"cloth" | "head" | "eye" | "hands", Material>;
   private readonly gaze: Matrix3;
   private readonly levels = new Map<Detail, Level>();
+  private forgetting: ReturnType<typeof setTimeout> | undefined;
   private growing: { detail: Detail; level: Level; steps: Iterator<void> } | null = null;
   private readonly cage: Cage;
   private readonly sways: { update: (place: Matrix4, wind: Vector3, seconds: number, lean: number) => void }[];
   private readonly carry: HeroCarry;
   private reach: { wear: HeroGrade["wear"]; reach: ClothReach } | null = null;
+  /// Гола шкіра однакова на всіх рівнях, тож сітка одна й живе разом із героєм.
+  private bareSkin: BufferGeometry | null = null;
   private clock = 0;
   private detail: Detail | null = null;
+  private holdsUntil = 0;
   private pose: HeroPose = "rest";
   /// Де речі насправді: зброя переходить у руку, лише коли та по неї дотяглася.
   private carried: HeroPose = "rest";
@@ -97,17 +105,18 @@ export class TailoredHero {
   }
 
   /// Поки бажаний рівень у дорозі, герой стоїть із найближчим наявним. patience — скільки мілісекунд цього кадру можна віддати на збирання; решта доробиться наступними викликами.
-  setDetail(wanted: Detail, patience = Infinity) {
+  setDetail(wanted: Detail, patience = Infinity, isClose = false) {
+    this.assets.ask(wanted, isClose);
+    if (this.isCrowded()) this.forgetLevels();
+    if (this.detail !== null && wanted <= this.detail) this.holdsUntil = performance.now() + HOLD_MS;
     if (wanted === this.detail) return;
-    if (!this.assets.grades.has(wanted)) this.assets.ask(wanted);
     const detail = [...this.assets.grades.keys()].reduce((best, found) => (Math.abs(found - wanted) < Math.abs(best - wanted) ? found : best));
-    if (detail === this.detail) return;
+    if (detail === this.detail || this.holdsAgainst(detail)) return;
     const level = this.levels.get(detail) ?? this.growLevel(detail, patience);
     if (!level) return;
-    if (this.detail !== null) this.levels.get(this.detail)?.group.removeFromParent();
-    this.root.add(level.group);
-    this.detail = detail;
+    this.showLevel(detail, level);
     this.placeCarried();
+    this.forgetLevels();
   }
 
   update(bearing: Bearing, wind: Vector3, seconds: number) {
@@ -130,21 +139,68 @@ export class TailoredHero {
 
   dispose() {
     this.root.removeFromParent();
+    clearTimeout(this.forgetting);
     [...this.levels.values(), this.growing?.level].forEach((level) => level?.dispose.forEach((drop) => drop()));
+    if (this.bareSkin) this.assets.meshes.bytes -= weighGeometry(this.bareSkin);
+    this.bareSkin?.dispose();
     Object.values(this.materials).forEach((material) => material.dispose());
     this.rig.dispose();
+  }
+
+  private showLevel(detail: Detail, level: Level) {
+    const old = this.detail === null ? null : this.levels.get(this.detail);
+    if (old) old.leftAt = performance.now();
+    old?.group.removeFromParent();
+    this.root.add(level.group);
+    this.detail = detail;
+  }
+
+  private isCrowded = () => this.levels.size > 1 && this.assets.meshes.bytes > this.assets.meshes.most;
+
+  /// Де на другий рівень місця нема, докладний ще якийсь час лишається й здалеку: інакше кожне хитання камери біля межі перебудовувало б героя.
+  private holdsAgainst(coarser: Detail) {
+    const { bytes, most } = this.assets.meshes;
+    const shown = this.detail === null || coarser < this.detail || this.levels.has(coarser) ? null : this.levels.get(this.detail);
+    return !!shown && bytes + shown.bytes > most && performance.now() < this.holdsUntil;
+  }
+
+  /// Щойно покинутий рівень лишається для повернення (навіть коли камера перестрибнула через один), решта звільняється за строком. Коли місця обмаль, лишається тільки поточний.
+  private forgetLevels = () => {
+    clearTimeout(this.forgetting);
+    const isCrowded = this.isCrowded();
+    const hidden = [...this.levels].filter(([detail]) => detail !== this.detail).sort(([, one], [, other]) => other.leftAt - one.leftAt);
+    let next = Infinity;
+    for (const [detail, level] of isCrowded ? hidden : hidden.slice(1)) {
+      const left = isCrowded ? 0 : level.leftAt + FORGET_MS - performance.now();
+      if (left > 0) next = Math.min(next, left);
+      else {
+        level.dispose.forEach((drop) => drop());
+        this.levels.delete(detail);
+      }
+    }
+    if (next < Infinity) this.forgetting = setTimeout(this.forgetLevels, next);
+  };
+
+  private buildBareSkin({ head, wear }: HeroGrade): BufferGeometry {
+    const { core } = this.assets.library;
+    const skin = buildSkin(core, this.body, this.normals);
+    skin.setIndex(new BufferAttribute(keepBareSkin(core, [head, ...wear].map((pack) => pack.read("hides"))), 1));
+    this.assets.meshes.bytes += weighGeometry(dropUnusedCorners(skin));
+    return skin;
   }
 
   private growLevel(detail: Detail, patience: number): Level | null {
     if (this.growing?.detail !== detail) {
       this.growing?.level.dispose.forEach((drop) => drop());
-      const level: Level = { group: new Group(), dispose: [] };
+      const level: Level = { group: new Group(), dispose: [], leftAt: 0, bytes: 0 };
       this.growing = { detail, level, steps: this.buildLevel(level, detail, this.assets.grades.get(detail)!) };
     }
     const { level, steps } = this.growing;
     const until = performance.now() + patience;
     while (!steps.next().done) if (performance.now() >= until) return null;
     this.growing = null;
+    this.assets.meshes.bytes += level.bytes;
+    level.dispose.push(() => { this.assets.meshes.bytes -= level.bytes; });
     this.levels.set(detail, level);
     return level;
   }
@@ -194,16 +250,18 @@ export class TailoredHero {
   }
 
   /// Кожен yield — місце, де можна зупинитися до наступного кадру.
-  private *buildLevel({ group, dispose }: Level, detail: Detail, grade: HeroGrade): Generator<void, void> {
+  private *buildLevel(level: Level, detail: Detail, grade: HeroGrade): Generator<void, void> {
     const { body, normals, shared, look, materials } = this;
     const { core } = this.assets.library;
-    const put = (mesh: Mesh, geometry: BufferGeometry) => { mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); dispose.push(() => geometry.dispose()); };
+    const { group, dispose } = level;
+    const put = (mesh: Mesh) => { mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); };
+    const own = (geometry: BufferGeometry) => { dispose.push(() => geometry.dispose()); level.bytes += weighGeometry(dropUnusedCorners(geometry)); return geometry; };
     const wear = (geometry: BufferGeometry, material: Material) => {
       const mesh = new SkinnedMesh(geometry, material);
       mesh.bindMode = "detached";
       mesh.bind(this.rig.skeleton, new Matrix4());
       mesh.boundingSphere = BODY_BOUNDS;
-      put(mesh, geometry);
+      put(mesh);
     };
     const head = shapeHead(grade.head, grade.morphs, look.morphs);
     const links = head.rests === head.plain ? null : linkHead(grade.head, head.plain);
@@ -211,21 +269,20 @@ export class TailoredHero {
     const ownHead = grade.wear.find((pack) => pack.eyes);
     yield;
     const cloth = yield* buildWear(core, grade.wear, { body: this.cage, head: cages.head }, this.headPlace);
-    wear(cloth, materials.cloth);
+    wear(own(cloth), materials.cloth);
     yield;
     const bust = buildBust(core, body, normals, grade.head, head, this.headPlace, showsBust(grade.wear));
     yield;
-    const hands = buildSkin(core, body, normals);
-    hands.setIndex(new BufferAttribute(keepBareSkin(core, [grade.head.read("hides"), ...grade.wear.map((pack) => pack.read("hides"))]), 1));
-    wear(bust, materials.head);
-    wear(buildEyes(this.placeEyes(ownHead?.eyes ?? head.eyes), (ownHead ? cloth : bust).getAttribute("position").array as Float32Array, findBoneIndex(core, "head")), materials.eye);
-    wear(hands, materials.hands);
+    this.bareSkin ??= this.buildBareSkin(grade);
+    const eyes = buildEyes(this.placeEyes(ownHead?.eyes ?? head.eyes), (ownHead ? cloth : bust).getAttribute("position").array as Float32Array, findBoneIndex(core, "head"), detail > 1 ? 0.5 : 1);
+    wear(own(bust), materials.head);
+    wear(own(eyes), materials.eye);
+    wear(this.bareSkin, materials.hands);
     yield;
     for (const [name, pack] of grade.props) {
-      const geometry = buildProp(pack);
-      const mesh = new Mesh(geometry, materials.cloth);
+      const mesh = new Mesh(own(buildProp(pack)), materials.cloth);
       Object.assign(mesh, { name, matrixAutoUpdate: false });
-      put(mesh, geometry);
+      put(mesh);
     }
     const press = grade.wear.find((pack) => pack.press)?.press;
     const reach = yield* this.measureClothes(grade);
@@ -239,6 +296,7 @@ export class TailoredHero {
       const built = buildStrands(shared, strands, look.strands[name], this.strandPlace, STRAND_BOUNDS, strandDetail);
       Object.assign(built.mesh, { castShadow: kind === "hair" || kind === "beard", frustumCulled: false });
       group.add(built.mesh);
+      level.bytes += weighGeometry(built.mesh.geometry) + strands.spots.image.data!.byteLength;
       dispose.push(built.dispose, () => strands.spots.dispose());
     }
   }

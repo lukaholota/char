@@ -79,6 +79,12 @@ function spendClimb(costs: Costs, spentMm: number, from: Place, { to, via = [], 
   return cost;
 }
 
+/// Після поштовху на крутий схил звідти лише лізуть, але рушити з нього можна.
+function findFoothold(space: WorldSpace, from: Vec3Mm): Place | null {
+  const steep = findNearestSurface(space.listAllSurfaces(from[0], from[2]), from[1], STEP_UP_MM * 2);
+  return stand(space, from, STEP_UP_MM * 2) ?? (steep && toPlace(from[0], from[2], steep));
+}
+
 function stand(space: WorldSpace, point: Vec3Mm, reach: number): Place | null {
   const surface = space.findSurfaceNear(point, reach);
   return surface ? toPlace(point[0], point[2], surface) : null;
@@ -86,7 +92,7 @@ function stand(space: WorldSpace, point: Vec3Mm, reach: number): Place | null {
 
 /// Якщо тіло затисло зачиненою стулкою чи меблями, шлях починається з найближчого вільного місця поруч.
 function findStart(space: WorldSpace, { from, body }: Leg): Place | null {
-  const start = stand(space, from, STEP_UP_MM * 2);
+  const start = findFoothold(space, from);
   if (!start || space.isBodyClear(start.at, body)) return start;
   for (let reach = 250; reach <= ESCAPE_REACH_MM; reach += 250)
     for (let turn = 0; turn < 8; turn += 1) {

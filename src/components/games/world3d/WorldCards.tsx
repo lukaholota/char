@@ -19,7 +19,7 @@ import { useFocusReturn } from "./keep-focus";
 import { LootCard } from "./loot/LootCard";
 import { LootRequests } from "./loot/LootRequests";
 import { LowStrip, LowTargeting } from "./LowStrip";
-import { useLowScreen } from "./low-screen";
+import { useLowScreen } from "../use-low-screen";
 import { PersonCard } from "./PersonCard";
 import { shortenRisks } from "./shorten-risks";
 import { WorldStatblock } from "./WorldStatblock";
@@ -32,7 +32,7 @@ import type { WorldSession } from "./session/world-session";
 type Props = { view: GameSessionView; session: WorldSession; hud: WorldHudStore };
 
 /// Під рукою завжди одна картка: те, що зараз вирішує людина.
-export function WorldCards({ view, session, hud, isFullscreen, className }: Props & { isFullscreen?: boolean; className?: string }) {
+export function WorldCards({ view, session, hud, isUnderStrip, className }: Props & { isUnderStrip?: boolean; className?: string }) {
   const { actors, aim, group, candidates, candidateId, placingKey, plan, thing, selectedKey, problem, retry, trouble, isBusy, nearby, targetCard: pointed, openCardId } = useStore(hud);
   const targeting = useMapTargetingStore((state) => state.targeting);
   const targetCard = warnOwnHero(view, targeting, pointed);
@@ -42,7 +42,10 @@ export function WorldCards({ view, session, hud, isFullscreen, className }: Prop
     const { targeting: aimed } = useMapTargetingStore.getState();
     if (aimed?.picks.length) frameDuel(session.context, aimed);
   }, [session, picks]);
-  const isAiming = targeting !== null || aim !== null;
+  const isTargeting = targeting !== null;
+  /// Відкрита зона забирала б дотики собі, і ціль було б не обрати.
+  useEffect(() => { if (isTargeting) session.aim.cancel(); }, [session, isTargeting]);
+  const isAiming = isTargeting || aim !== null;
   const openCreature = isAiming ? undefined : view.creatures.find(({ id }) => id === openCardId);
   useEffect(() => { if (isAiming) hud.setState({ openCardId: null }); }, [hud, isAiming]);
   useFocusReturn(openCreature !== undefined, () => session.context.host);
@@ -72,15 +75,17 @@ export function WorldCards({ view, session, hud, isFullscreen, className }: Prop
     : thing ? <ThingRow thing={thing.thing} reach={thing.reach} isMaster={view.myRole === "GM"} isBusy={isBusy} session={session} />
     : selectedKey ? <Card><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
     : null;
+  /// Поки звʼязку немає, повтор не вдасться: на 320×568 рядок із ним не лишав місця картці героя. Повернеться зі звʼязком.
+  const canRetry = problem === TABLE_BUSY || problem === ZONE_UNSENT;
   const isUnderBuildButton = view.canBuildWorlds && view.myRole === "GM" && !view.isArchived;
-  const top = `calc(100% - ${isUnderBuildButton ? "4.25rem" : "1rem"}${isFullscreen ? " - var(--world-strip, 0px)" : ""})`;
+  const top = `calc(100% - ${isUnderBuildButton ? "4.25rem" : "1rem"}${isUnderStrip ? " - var(--world-strip, 0px)" : ""})`;
   return (
     <div data-hud style={{ "--cards-max": top } as CSSProperties} className={cn("pointer-events-none flex max-h-[var(--cards-max)] flex-col justify-end gap-2 [&>*]:pointer-events-auto [&>:is(ul,section)]:min-h-11 [&>:is(ul,section)]:shrink [&>section:has(ul)]:min-h-24", className, isAiming && "max-h-[60%] [@container(min-width:40rem)]:max-h-[var(--cards-max)] [@container(min-width:40rem)]:w-[calc(100%-11rem)] [@container(min-width:40rem)]:max-w-[34rem]")}>
       {trouble ? <p className="flex items-center gap-2 rounded-xl bg-slate-950/90 px-3 py-2 text-sm text-gold-200 ring-1 ring-white/10"><WifiOff className="h-4 w-4 shrink-0" aria-hidden />{trouble}</p> : null}
-      {problem ? (
+      {problem && !(trouble && canRetry) ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-950/90 px-3 py-2 text-sm text-rose-200 ring-1 ring-rose-300/30">
           <p role="alert" className="flex-1">{problem}</p>
-          {(problem === TABLE_BUSY || problem === ZONE_UNSENT) && retry ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={retry}><RotateCw className="h-4 w-4" aria-hidden />Повторити</Button> : null}
+          {canRetry && retry ? <Button type="button" variant="outline" className="h-11 gap-2" disabled={isBusy} onClick={retry}><RotateCw className="h-4 w-4" aria-hidden />Повторити</Button> : null}
         </div>
       ) : null}
       {!card && nearby.length ? (
@@ -192,6 +197,7 @@ function GroupPanel({ group, isBusy, session }: { group: GroupCard; isBusy: bool
 
 /// Причини, а не вирок: перевагу, укриття й дальність підтверджує стіл.
 function TargetNotes({ card }: { card: TargetCard }) {
+  const facts = [...card.facts, card.cover].filter(Boolean);
   const rows = [
     { title: "Перевага", texts: card.advantages, tone: "text-emerald-200" },
     { title: "Перешкода", texts: card.disadvantages, tone: "text-rose-200" },
@@ -199,7 +205,7 @@ function TargetNotes({ card }: { card: TargetCard }) {
   return (
     <section aria-label={`Ціль: ${card.name}`} aria-live="polite" className="space-y-1 text-sm">
       <p className="text-base text-slate-100">{card.name}</p>
-      {card.facts.length ? <p className="tabular-nums text-slate-300">{card.facts.join(" · ")}</p> : null}
+      {facts.length ? <p className="tabular-nums text-slate-300">{facts.join(" · ")}</p> : null}
       {rows.map(({ title, texts, tone }) => <p key={title} className={tone}>{title}: {texts.join("; ")}</p>)}
       {rows.length > 1 ? <p className="text-slate-300">Перевага й перешкода гасять одна одну</p> : null}
       {card.warnings.map((warning) => <p key={warning} className="text-gold-200">{warning}</p>)}
@@ -295,7 +301,7 @@ function AimTargets({ aim, act, control }: AimTools) {
   return (
     <ul aria-label="Цілі" className="flex gap-1 overflow-x-auto overscroll-contain [&>li]:shrink-0">
       {aim.targets.map(({ key, name, tone, isSkipped }) => (
-        <li key={key}><button type="button" aria-pressed={!isSkipped} onClick={act(() => control.toggle(key))} className={cn("min-h-11 rounded-xl border border-white/10 px-3 text-sm hover:bg-white/10", isSkipped ? "text-slate-500 line-through" : TONES[tone])}>{name}</button></li>
+        <li key={key}><button type="button" aria-pressed={!isSkipped} onClick={act(() => control.toggle(key))} className={cn("min-h-11 rounded-xl border border-white/10 px-3 text-sm hover:bg-white/10", isSkipped ? "text-slate-400 line-through" : TONES[tone])}>{name}</button></li>
       ))}
     </ul>
   );

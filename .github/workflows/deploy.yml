@@ -72,7 +72,7 @@ jobs:
           DATABASE_URL: "postgresql://none:none@127.0.0.1:1/none_test"
 
       - name: Types
-        run: bunx tsc --noEmit
+        run: bun run typecheck
 
       - name: DB boundary
         run: bun run check:db-boundary

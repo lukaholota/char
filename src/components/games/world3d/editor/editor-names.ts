@@ -29,7 +29,7 @@ export const listRoofShapes = (material: WorldMaterial) => (Object.keys(ROOF_NAM
 export const BRIDGE_NAMES: Record<BridgeNode["style"], string> = { planks: "Дощаний", stone: "Камʼяний", rope: "Мотузяний" };
 export const TURN_NAMES: Record<StairsNode["turn"], string> = { none: "Прямо", left: "Ліворуч", right: "Праворуч" };
 export const TRIM_NAMES: Record<NonNullable<WallNode["trim"]>, string> = { none: "Без оздоби", timber: "Фахверк", stone: "Кутовий камінь" };
-export const TOP_NAMES: Record<NonNullable<WallNode["top"]>, string> = { flat: "Рівний верх", crenels: "Зубці", rail: "Поруччя" };
+export const TOP_NAMES: Record<NonNullable<WallNode["top"]>, string> = { flat: "Рівний верх", crenels: "Зубці", rail: "Поруччя", broken: "Зруйнований" };
 export const WEATHER_NAMES: Record<WorldWeather, string> = { clear: "Ясно", rain: "Дощ", snow: "Сніг", fog: "Туман", ash: "Попіл" };
 export const SCULPT_NAMES: Record<SculptMode | "slope", string> = { raise: "Підняти", lower: "Опустити", smooth: "Згладити", flatten: "Вирівняти", terrace: "Тераси", slope: "Схил" };
 

@@ -4,6 +4,8 @@ import { formatFeet } from "@/rules/world3d/units";
 import { isLootThing } from "@/rules/world3d/loot";
 import type { WorldThing } from "@/rules/world3d/things";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
+import type { GameSessionView } from "@/server/db/game-sessions";
+import { findAttacker } from "../find-roll-author";
 import type { PlanCard, WorldHudState } from "./session/world-hud-store";
 
 type NameOf = (key: string) => string | null;
@@ -27,19 +29,13 @@ export function describeHudChange(before: WorldHudState, now: WorldHudState, nam
 }
 
 /// Влучання й шкода інших: наслідок власного кидка вже озвучує лоток кубиків.
-export function describeOutcomes(events: GameRollEventView[], afterSeq: number, myUserId: number, nameOf: NameOf): string[] {
+export function describeOutcomes(events: GameRollEventView[], afterSeq: number, myUserId: number, creatures: GameSessionView["creatures"]): string[] {
   return events
     .filter(({ seq, authorUserId, isCancelled }) => seq > afterSeq && authorUserId !== myUserId && !isCancelled)
     .flatMap((event) => {
       const verdict = buildRollVerdict(event);
-      return verdict ? [[findAttackerName(event, nameOf), verdict.text].filter(Boolean).join(": ")] : [];
+      return verdict ? [[findAttacker(event, creatures)?.name, verdict.text].filter(Boolean).join(": ")] : [];
     });
-}
-
-/// persName кидка зі статблока — це герой гравця, а не істота. Без fromCreatureId її не видно, тож мовчимо, хто бив.
-function findAttackerName({ source, fromCreatureId, persName, authorName }: GameRollEventView, nameOf: NameOf): string | null {
-  if (fromCreatureId !== undefined) return nameOf(`creature:${fromCreatureId}`);
-  return source === "CHARACTER" ? persName ?? authorName : null;
 }
 
 export const describeSlowdown = ({ reason, factor }: Slowdown) => `${SLOWDOWN_NAMES[reason]} — ${TIMES[factor] ?? `у ${factor} разів`} дорожче`;

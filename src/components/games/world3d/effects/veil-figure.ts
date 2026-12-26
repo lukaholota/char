@@ -1,7 +1,8 @@
 import { Color, CustomBlending, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, type Object3D } from "three";
-import type { EffectPalette } from "@/rules/world3d/spells/effect-steps";
+import type { EffectPalette, VeilStep } from "@/rules/world3d/spells/effect-steps";
 
 const HAIR_HIDES_AT = 0.9;
+const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 
 /// Друга шкіра поверх фігури: пелена проходить знизу вгору, тіло під нею зникає, лишається тонкий контур.
 /// Прозорість самих матеріалів героя не чіпаємо — вони спільні для всіх фігур.
@@ -11,8 +12,8 @@ export class VeilFigure {
   /// Меш фігури → його накладка; у волосся накладки немає.
   private readonly skins = new Map<Mesh, Mesh | null>();
 
-  constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette) {
-    this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) } };
+  constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette, coat?: VeilStep["coat"]) {
+    this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCoat: { value: coat ? COATS.indexOf(coat) + 1 : 0 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) } };
     this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
     this.coverNew();
   }
@@ -27,6 +28,14 @@ export class VeilFigure {
       else part.layers.disableAll();
       if (skin) skin.visible = part.visible;
     });
+  }
+
+  /// Тіло лишається собою, а жар чи іній розходиться по ньому від грудей: spread і left 0–1.
+  wear(spread: number, left: number) {
+    this.uniforms.uRise.value = spread;
+    this.uniforms.uLeft.value = left;
+    this.coverNew();
+    this.skins.forEach((skin, part) => { if (skin) skin.visible = part.visible; });
   }
 
   /// Тіло знову видно, а готова програма відеокарти лишається для наступної пелени.
@@ -75,8 +84,13 @@ void main(){
 #include <skinning_vertex>
 vOut=normalize(mat3(modelMatrix)*objectNormal); vec4 world=modelMatrix*vec4(transformed,1.); world.xyz+=vOut*.006; vWorld=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }`;
 
-const FRAGMENT = /* glsl */ `uniform float uFloor,uHeight,uRise,uLeft; uniform vec3 uCore,uEdge; varying vec3 vWorld,vOut;
+const FRAGMENT = /* glsl */ `uniform float uFloor,uHeight,uRise,uLeft,uCoat; uniform vec3 uCore,uEdge; varying vec3 vWorld,vOut;
 void main(){
+  if(uCoat>.5){
+    float rim=1.-abs(dot(normalize(vOut),normalize(cameraPosition-vWorld))); float away=abs((vWorld.y-uFloor)/uHeight-.62); float spread=1.-smoothstep(uRise*.8-.2,uRise*.8,away);
+    vec3 at=vWorld*(uCoat<1.5?17.:31.); float blot=(sin(at.x+sin(at.y*.7)*1.7)+sin(at.y*.8+sin(at.z*.9)*1.9)+sin(at.z+sin(at.x*.6)*1.6))/6.+.5;
+    if(uCoat<1.5){ float up=(vWorld.y-uFloor)/uHeight; float heat=spread*smoothstep(.42,.86,blot+.2*rim)*smoothstep(.84,.76,up)*uLeft; gl_FragColor=vec4(mix(uEdge,uCore,heat*heat*.55)*heat*1.7,heat*.72); return; }
+    float rime=spread*smoothstep(.5,.82,blot+.25*rim+.3*max(vOut.y,0.))*uLeft; gl_FragColor=vec4(mix(uEdge,uCore,.6)*(.26+.3*rim)*rime,rime*.5); return; }
   float up=(vWorld.y-uFloor)/uHeight; float line=uRise*1.3-.1+sin(vWorld.x*13.+vWorld.z*17.)*.025; float covered=smoothstep(line+.03,line-.05,up); if(covered<.01) discard; float front=smoothstep(.13,0.,abs(up-line))*step(uRise,.999);
   float skim=pow(max(1.-abs(dot(normalize(vOut),normalize(cameraPosition-vWorld))),0.),2.4); float full=1.-smoothstep(.98,1.45,uRise);
   vec3 wave=sin(vWorld*vec3(19.,11.,17.)+vec3(vWorld.y*7.,uRise*9.+vWorld.x*5.,vWorld.x*9.)); float ripple=pow(1.-abs(wave.x+wave.y+wave.z)/3.,7.)*full;

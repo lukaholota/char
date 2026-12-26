@@ -20,9 +20,10 @@ const SKIN_LIGHT = /* glsl */ `
 void RE_Direct_Skin(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial material, inout ReflectedLight reflectedLight){
   float bumped=dot(n,light.direction), broad=dot(smoothNormal,light.direction); vec3 wrap=vec3(.34,.13,.07);
   vec3 lit=clamp((mix(vec3(bumped),vec3(broad),vec3(.72,.4,.22))+wrap)/(1.+wrap),0.,1.); lit*=lit*(1.-wrap*.35)+wrap*.35;
-  reflectedLight.directDiffuse+=light.color*lit*BRDF_Lambert(material.diffuseContribution);
+  vec3 lamp=mix(vec3(dot(light.color,vec3(.2126,.7152,.0722))),light.color,.6);
+  reflectedLight.directDiffuse+=lamp*lit*BRDF_Lambert(material.diffuseContribution);
   PhysicalMaterial oily=material; oily.roughness=max(material.roughness*.58,.12);
-  reflectedLight.directSpecular+=clamp(bumped,0.,1.)*light.color*mix(BRDF_GGX(light.direction,v,n,material),BRDF_GGX(light.direction,v,n,oily),.32);
+  reflectedLight.directSpecular+=clamp(bumped,0.,1.)*lamp*mix(BRDF_GGX(light.direction,v,n,material),BRDF_GGX(light.direction,v,n,oily),.32);
 }`;
 
 const READ_SKIN = /* glsl */ `${HERO_READ_LIGHT}

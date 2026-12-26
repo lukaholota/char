@@ -124,7 +124,7 @@ function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onA
         <button type="button" aria-labelledby="npc-statblock-label npc-statblock-name" onClick={onPickStatblock} className="flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-slate-950 px-3 text-left text-base text-slate-100 hover:border-white/40">
           <BookOpen className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
           <span id="npc-statblock-name" className="min-w-0 flex-1 truncate">{statblock.name}</span>
-          {statblock.ruleset === "RULES_2024" ? <span className="text-xs text-slate-500">2024</span> : null}
+          {statblock.ruleset === "RULES_2024" ? <span className="text-xs text-slate-400">2024</span> : null}
           <span className="text-sm text-slate-400">Змінити</span>
         </button>
         <OwnPersSelect statblock={statblock} onChange={onStatblockChange} />

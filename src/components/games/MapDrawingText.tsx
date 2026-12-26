@@ -70,7 +70,7 @@ export function DrawTextOptions({ label, onChange, onTextDone, fieldRef }: TextO
         maxLength={DRAWING_LIMITS.textLength}
         placeholder="Текст для мапи"
         aria-label="Текст для мапи"
-        className="block max-h-32 min-h-11 w-full resize-none rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500 [field-sizing:content] focus:border-arcane-400/60 focus:outline-none"
+        className="block max-h-32 min-h-11 w-full resize-none rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-base text-slate-100 placeholder:text-slate-400 [field-sizing:content] focus:border-arcane-400/60 focus:outline-none"
       />
       <div role="radiogroup" aria-label="Шрифт" className="grid grid-cols-2 gap-1">
         {DRAWING_FONTS.map((font) => (

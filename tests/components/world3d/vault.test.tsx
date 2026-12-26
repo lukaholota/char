@@ -1,12 +1,12 @@
 import { DoubleSide, FrontSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { drawRoof, findRoofSite } from "@/components/games/world3d/build-roofs";
-import { drawVault, isSeatedOnWalls } from "@/components/games/world3d/draw-vault";
+import { drawVault, findVaultColumns, isSeatedOnWalls } from "@/components/games/world3d/draw-vault";
 import { MeshWriter } from "@/components/games/world3d/mesh-writer";
 import { listNeighbours } from "@/components/games/world3d/wall-site";
 import { buildRoom } from "@/rules/world3d/edit/building";
 import { buildRoofOver } from "@/rules/world3d/edit/roofs";
-import type { RoofNode, WallNode, WorldNode } from "@/rules/world3d/nodes";
+import type { PropNode, RoofNode, WallNode, WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { buildSaltWorld } from "@/rules/world3d/templates/salt";
 import { rotateFlat, toRadians } from "@/rules/world3d/units";
@@ -156,5 +156,34 @@ describe("склепіння", () => {
     const { nodes } = buildSaltWorld();
     expect(nodes.filter(isVault).length).toBeGreaterThan(3);
     expect(nodes.filter(isVault).filter((vault) => isSeatedOnWalls(vault, nodes.filter(isWall)))).toEqual([]);
+  });
+});
+
+describe("колона під склепінням", () => {
+  const vault: RoofNode = { id: "vault", kind: "roof", at: [3000, 5000, -1000], yaw: 40, size: [20_000, 3000, 16_000], shape: "vault", material: "rock" };
+  const column = (at: PropNode["at"], scale = 1): PropNode => ({ id: "column", kind: "prop", model: "caveColumn", at, yaw: 0, scale });
+  const draw = (columns: ReturnType<typeof findVaultColumns>) => {
+    const writer = new MeshWriter();
+    drawVault(writer, vault, false, columns);
+    return new Mesh(writer.build(), new MeshBasicMaterial({ side: DoubleSide }));
+  };
+
+  it.each([[[4000, 0, 1000], 1], [[7000, 0, -4000], 1.4]] as [PropNode["at"], number][])("зростається зі стелею без просвіту: %j", (at, scale) => {
+    const [found] = findVaultColumns(vault, [column(at, scale)]);
+    const mesh = draw([found]);
+    const bare = draw([]);
+    expect([...mesh.geometry.getAttribute("position").array].every(Number.isFinite)).toBe(true);
+    const ceiling = new Raycaster(new Vector3(found.x, found.top, found.z), new Vector3(0, 1, 0)).intersectObject(bare)[0].point.y;
+    const open = Array.from({ length: 12 }, (_, step) => found.top - 0.02 + (step / 11) * (ceiling - found.top - 0.1)).flatMap((y) => Array.from({ length: 8 }, (_, turn) => {
+      const way = new Vector3(Math.sin(turn * Math.PI / 4), 0, Math.cos(turn * Math.PI / 4));
+      const from = new Vector3(found.x, y, found.z).addScaledVector(way, -4);
+      return new Raycaster(from, way, 0, 4).intersectObject(mesh).length ? [] : [[y, turn]];
+    }).flat());
+    expect(open).toEqual([]);
+  });
+
+  it("поза склепінням, над ним і під чужим дахом натіку нема", () => {
+    expect(findVaultColumns(vault, [column([3000, 0, 12_000]), column([3000, 9000, -1000])])).toEqual([]);
+    expect(findVaultColumns({ ...vault, shape: "gable" }, [column([4000, 0, 1000])])).toEqual([]);
   });
 });

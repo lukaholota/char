@@ -142,6 +142,16 @@ export class MeshWriter {
     this.matrix = this.stack.pop()!;
   }
 
+  /// Гне все, що накреслить draw: move править точку в осях поточного місця. Нормалі лишаються, тож вигин має бути пологим.
+  bend(move: (point: Vector3) => void, draw: () => void) {
+    const [from, back, point] = [this.positions.length, this.matrix.clone().invert(), new Vector3()];
+    draw();
+    for (let at = from; at < this.positions.length; at += 3) {
+      move(point.fromArray(this.positions, at).applyMatrix4(back));
+      point.applyMatrix4(this.matrix).toArray(this.positions, at);
+    }
+  }
+
   at(x: number, y: number, z: number, draw: () => void, yaw = 0, pitch = 0, roll = 0) {
     const place = new Matrix4().makeRotationY(yaw);
     if (pitch) place.multiply(new Matrix4().makeRotationX(pitch));

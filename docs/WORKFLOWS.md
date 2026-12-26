@@ -44,6 +44,20 @@ checks should use a separate clone, e.g. `scripts/local-test-db.sh clone spells_
 The integration setup waits for template connections to close; do not stop another session's
 server to bypass that wait. See [Р45](DECISIONS.md#р45).
 
+## Type checking
+
+- `bun run typecheck` runs native TypeScript 7.1 (`@typescript/native`, an npm alias) with `--checkers 1`.
+  Peak memory is about 2 GB cold; more checkers finish sooner but use up to 3 GB each run.
+- The `typescript` package stays at 5.9 because Next.js and typescript-eslint load its Compiler API, so
+  `next build` still checks types with 5.9. Do not upgrade it to 7 or remove it.
+- `bun run typecheck:legacy` runs 5.9 (about 4.4 GB). Use it only when the two compilers may disagree,
+  one run at a time.
+- In a tree copy with its own config, from the copy's root:
+  `node node_modules/@typescript/native/bin/tsc --noEmit -p <config> --checkers 1`. If its tsconfig still has
+  `"moduleResolution": "node"`, change it to `"bundler"`: TypeScript 7 rejects the old value (TS5108).
+- CSS side-effect imports need a declaration in `src/lib/types/css-imports.d.ts` (TS2882).
+  Do not turn that check off.
+
 ## Tests and CI
 
 - `bun run test:no-db` is the default CI test suite with a deliberately dead DB URL.

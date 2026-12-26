@@ -5,7 +5,9 @@ import type { Quality } from "./world-stage";
 const FOLDERS = ["/world3d/decor", "/world3d/structures"];
 type PackFile = { file: string; sha256: string };
 type Manifest = { packs: Record<string, PackFile & { near: PackFile; models: Record<string, unknown> }> };
-type Pack = { url: string; nearUrl: string };
+type Pack = { url: string; nearUrl: string; isLate: boolean };
+/// Дрібне начиння кімнат і двору: перший керований кадр на телефоні його не чекає.
+const LATE_PACKS = new Set(["hall", "wall", "yard"]);
 const [FIRST_RETRY_MS, LAST_RETRY_MS] = [2000, 60_000];
 
 /// Моделі живуть між входами: друга сцена не вантажить і не розпаковує їх знову.
@@ -18,6 +20,7 @@ const wanted = new Set<string>();
 const viewers = new Map<() => void, Quality>();
 let batch: Promise<void> | null = null;
 let isRefining = false;
+let canLoadLate = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let retryMs = FIRST_RETRY_MS;
 
@@ -71,8 +74,12 @@ async function loadWanted(): Promise<boolean> {
   return hasNews;
 }
 
-const listWantedPacks = (tried: ReadonlySet<Pack>) =>
-  [...new Set([...wanted].flatMap((name) => (models.has(name) ? [] : packs.get(name) ?? [])))].filter((pack) => !tried.has(pack));
+/// Пізній пакет їде окремою пачкою: інакше решта моделей чекала б на нього, щоб стати на місця.
+function listWantedPacks(tried: ReadonlySet<Pack>): Pack[] {
+  const missing = [...new Set([...wanted].flatMap((name) => (models.has(name) ? [] : packs.get(name) ?? [])))].filter((pack) => !tried.has(pack));
+  const urgent = missing.filter(({ isLate }) => !isLate);
+  return urgent.length || !canLoadLate || tried.size ? urgent : missing;
+}
 
 async function tryLoad(source: string, load: () => Promise<void>): Promise<boolean> {
   try {
@@ -88,8 +95,8 @@ async function readManifest(folder: string) {
   const answer = await fetch(`${folder}/manifest.json`);
   if (!answer.ok) throw new Error(`${answer.status}`);
   const findUrl = ({ file, sha256 }: PackFile) => `${folder}/${file}?v=${sha256.slice(0, 8)}`;
-  for (const { near, models: listed, ...far } of Object.values(((await answer.json()) as Manifest).packs)) {
-    const pack = { url: findUrl(far), nearUrl: findUrl(near) };
+  for (const [set, { near, models: listed, ...far }] of Object.entries(((await answer.json()) as Manifest).packs)) {
+    const pack = { url: findUrl(far), nearUrl: findUrl(near), isLate: LATE_PACKS.has(set) };
     Object.keys(listed).forEach((name) => packs.set(name, pack));
   }
   unreadFolders.delete(folder);
@@ -110,7 +117,8 @@ function planRetry(hasNews: boolean) {
 }
 
 /// Світ відкривається із замінами, а моделі стають на свої місця, щойно приїдуть.
-export function openPropModels({ stage, wake }: Pick<WorldBase, "stage" | "wake">): WorldExtension {
+export function openPropModels({ stage, wake, hud }: Pick<WorldBase, "stage" | "wake" | "hud">): WorldExtension {
+  let hasShownFrame = false;
   const repaint = () => {
     stage.refreshModels();
     wake();
@@ -120,5 +128,23 @@ export function openPropModels({ stage, wake }: Pick<WorldBase, "stage" | "wake"
   repaint();
   void needModels([]);
   void refineModels();
-  return { dispose: () => { viewers.delete(repaint); if (!viewers.size) clearTimeout(retry); } };
+  return {
+    /// Виклик іде перед малюванням, тож кадр фази ready видно лише на наступному.
+    update() {
+      if (canLoadLate) return false;
+      if (hasShownFrame) {
+        canLoadLate = true;
+        void needModels([]);
+        return false;
+      }
+      hasShownFrame = hud.getState().phase === "ready";
+      return hasShownFrame;
+    },
+    dispose() {
+      viewers.delete(repaint);
+      if (viewers.size) return;
+      clearTimeout(retry);
+      canLoadLate = false;
+    },
+  };
 }

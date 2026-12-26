@@ -224,6 +224,14 @@ export async function leaveBeastForm(persId: number): Promise<void> {
   });
 }
 
+/// Кличе той, хто щойно записав герою 0 ПЗ, у тій самій транзакції. У 2014 форму скидають хіти звіра, а не власні.
+export async function leaveFormOfFallenHero(tx: Pick<Prisma.TransactionClient, "persWildshape">, persId: number): Promise<void> {
+  await tx.persWildshape.updateMany({
+    where: { persId, isActive: true, pers: { ruleset: "RULES_2024" } },
+    data: { isActive: false, currentHp: null },
+  });
+}
+
 export async function setBeastHitPoints(wildshapeId: number, beastCurrentHp: number): Promise<void> {
   await prisma.persWildshape.update({
     where: { persWildshapeId: wildshapeId },

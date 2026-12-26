@@ -1,6 +1,7 @@
 import { addStorey, buildCellar, joinStoreys, listBuildings, type Building } from "@/rules/world3d/edit/building";
 import { applyEdits, joinEdits, type NodeEdits } from "@/rules/world3d/edit/document";
 import { buildRoofOver, findRoofTrouble } from "@/rules/world3d/edit/roofs";
+import { dressYard, YARD_NAME } from "@/rules/world3d/edit/yard";
 import { findBounds, isPointInBox, findNodeBox, type NodeBox } from "@/rules/world3d/edit/node-box";
 import type { WorldDocument } from "@/rules/world3d/nodes";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -11,6 +12,8 @@ import type { WorldEditor } from "../world-editor";
 /// Поверх, дах і погріб для цілої будівлі: контур беруть зі стін, що вже стоять.
 export class BuildingTool implements EditorTool {
   readonly hint = "Натисніть будівлю й додайте їй поверх, дах або погріб.";
+
+  private yardSeed: number | null = null;
 
   constructor(private readonly editor: WorldEditor) {
     const group = this.findChosen()?.group ?? this.listGroups()[0]?.group ?? null;
@@ -39,6 +42,19 @@ export class BuildingTool implements EditorTool {
 
   addCellar() {
     this.build("Погріб", "Для погреба потрібна підлога, не вужча за 9 футів.", (world, group) => buildCellar(world, group, { depth: this.options.depth, walls: "fieldstone", floor: "cobble" }, this.editor.makeId));
+  }
+
+  /// Кожен дотик складає двір наново; замкнені речі лишаються.
+  addYard() {
+    this.yardSeed ??= new Set(this.editor.document.nodes.flatMap(({ name, group }) => (name === YARD_NAME ? [group] : []))).size;
+    const seed = this.yardSeed;
+    this.build("Двір", "Для двору потрібні двері надвір і вільна земля довкола.", ({ nodes }, group) => {
+      const old = nodes.filter((node) => node.group === group && node.name === YARD_NAME && !node.isLocked);
+      const kept = nodes.filter((node) => !old.includes(node));
+      const { trails, yard } = dressYard(kept, group, seed, this.editor.makeId);
+      if (yard.length) this.yardSeed = seed + 1;
+      return yard.length ? { put: [...trails, ...yard], remove: old.map(({ id }) => id) } : null;
+    });
   }
 
   draw = (ink: EditorInk) => {

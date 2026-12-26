@@ -25,13 +25,13 @@ const TAB_LABELS: Record<RoomTab, { label: string; icon: typeof MapIcon }> = {
 
 export const findPanelId = (tab: RoomTab) => `room-panel-${tab}`;
 
-type RoomTabBarProps = { tabs: RoomTab[]; current: RoomTab; unseen: number; label: string; isFolded?: boolean; canFold?: boolean; className?: string };
+export type RoomTabBarProps = { tabs: RoomTab[]; current: RoomTab; unseen: number; label: string; isFolded?: boolean; canFold?: boolean; isColumn?: boolean; className?: string };
 
-export function RoomTabBar({ tabs, current, unseen, label, isFolded = false, canFold = false, className }: RoomTabBarProps) {
+export function RoomTabBar({ tabs, current, unseen, label, isFolded = false, canFold = false, isColumn = false, className }: RoomTabBarProps) {
   return (
-    <div className={cn("flex shrink-0 gap-1 border-b border-white/10 bg-slate-950/60 p-1", isFolded && "flex-col border-b-0", className)}>
+    <div className={cn("flex shrink-0 gap-1 border-b border-white/10 bg-slate-950/60 p-1", isFolded && "flex-col border-b-0", isColumn && "border-b-0 bg-transparent p-0", className)}>
       {canFold ? <FoldSideButton isFolded={isFolded} /> : null}
-      <div role="tablist" aria-label={label} aria-orientation={isFolded ? "vertical" : "horizontal"} className={cn("flex min-w-0 flex-1 gap-1", isFolded && "flex-none flex-col")}>
+      <div role="tablist" aria-label={label} aria-orientation={isFolded || isColumn ? "vertical" : "horizontal"} className={cn("flex min-w-0 flex-1 gap-1", isFolded && "flex-none flex-col", isColumn && "flex-col gap-0.5")}>
         {tabs.map((tab) => {
           const { label: tabLabel, icon: Icon } = TAB_LABELS[tab];
           const isCurrent = tab === current && !isFolded;
@@ -46,13 +46,14 @@ export function RoomTabBar({ tabs, current, unseen, label, isFolded = false, can
               onClick={() => showTab(tab, canFold)}
               className={cn(
                 "relative flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-arcane-300",
+                isColumn && "flex-none flex-col gap-0.5 text-xs leading-none",
                 isCurrent ? "bg-arcane-500/20 text-arcane-50" : "text-slate-300 hover:bg-white/5 hover:text-slate-100",
               )}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
-              <span className={isFolded ? "sr-only" : "truncate"}>{tabLabel}</span>
+              <span className={isFolded ? "sr-only" : isColumn ? "max-w-full truncate leading-4" : "truncate"}>{tabLabel}</span>
               {tab === "journal" && unseen > 0 && !isCurrent ? (
-                <span className="min-w-5 rounded-full bg-arcane-400 px-1.5 text-xs leading-5 text-slate-950">
+                <span className={cn("min-w-5 rounded-full bg-arcane-400 px-1.5 text-xs leading-5 text-slate-950", isColumn && "absolute right-0.5 top-0.5 leading-4")}>
                   {unseen > 99 ? "99+" : unseen}
                   <span className="sr-only"> нових</span>
                 </span>

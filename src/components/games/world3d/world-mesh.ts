@@ -1,7 +1,9 @@
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Vector3, type Material } from "three";
-import { EMPTY_RUNTIME, type LightNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { BufferAttribute, BufferGeometry, Group, Matrix4, type Mesh, type Vector3 } from "three";
+import { EMPTY_RUNTIME, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findBurning } from "@/rules/world3d/prop-lights";
 import { isPropModel } from "@/rules/world3d/props";
+import { findNoise } from "@/rules/world3d/templates/terrain";
 import { toRadians } from "@/rules/world3d/units";
 import type { Season } from "./draw-trees";
 import { findPropDraw } from "./draw-props";
@@ -10,45 +12,27 @@ import { drawBridge } from "./build-bridges";
 import { drawRoof, findRoofSite, type RoofSite } from "./build-roofs";
 import { describeSwings, findWallSwings } from "./door-swing";
 import { drawBlock, drawHatch, drawLadder, drawSlab, drawStairs, drawWall, hasHewnStone } from "./build-structures";
-import { buildCliffs } from "./draw-cliffs";
-import { buildFarWoods, buildOutskirts } from "./build-outskirts";
-import { buildTerrainGeometry, readGround, type Ground } from "./build-terrain";
-import { buildGroundMap } from "./ground-map";
+import { dressCaves, isCaveDressing } from "./draw-cave-dressing";
+import { findVaultColumns } from "./draw-vault";
+import type { CliffDetail } from "./draw-cliffs";
+import { createMesh, isSameList, LandMesh, type WorldMaterials } from "./land-mesh";
 import { createDice, hashText, hexTint, MeshWriter, type Leaf, type PlacedModel } from "./mesh-writer";
 import { easeTurn, isTurning, ModelBatches } from "./model-batches";
 import { findPackedModel } from "./prop-models";
 import { findWallSite, isUnderCover, listNeighbours, type WallNeighbours, type WallSite } from "./wall-site";
-import { aimGround, type createShadowMaterials } from "./world-material";
+
+export type { WorldMaterials };
 
 const CHUNK_METERS = 32;
 const M = 0.001;
-/// Рельєф вирізано клітинками, а яма рівна: земля заходить під край, щоб крізь щілину не світило небо.
-const PIT_LIP = 0.6;
-const PIT_PIECE = 0.5;
-const GROUND_KINDS: readonly WorldNode["kind"][] = ["terrain", "cut", "water", "wall", "slab", "stairs", "block", "prop"];
-const isSameList = (left: readonly unknown[], right: readonly unknown[]) => left.length === right.length && left.every((item, index) => item === right[index]);
-/// Нормалі й скелі читають землю трохи за краєм своєї плитки.
-const TILE_REACH_MM = 2500;
-const listShape = ({ at, cell, columns, rows, heights }: TerrainNode) => [...at, cell, columns, rows, heights];
-/// Сусід бачить лише смугу землі за своїм краєм (скелі — на клітинку далі): мазок посеред плитки його не чіпає.
-function listStrip(near: TerrainNode, tile: TerrainNode): number[] {
-  const reach = Math.max(TILE_REACH_MM, tile.cell + 1000);
-  const findSpan = (axis: 0 | 2, side: "columns" | "rows") => [
-    Math.max(0, Math.floor((tile.at[axis] - reach - near.at[axis]) / near.cell)),
-    Math.min(near[side], Math.ceil((tile.at[axis] + tile[side] * tile.cell + reach - near.at[axis]) / near.cell)) + 1,
-  ];
-  const [[left, right], [top, bottom]] = [findSpan(0, "columns"), findSpan(2, "rows")];
-  const strip = [...near.at, near.cell, near.columns, near.rows];
-  for (let row = top; row < bottom; row += 1) strip.push(...near.heights.slice(row * (near.columns + 1) + left, row * (near.columns + 1) + right));
-  return strip;
-}
-const listPaints = (terrains: readonly TerrainNode[]) => terrains.flatMap(({ paint, growth }) => [paint, growth]);
-type Tile = { own: readonly unknown[]; around: readonly unknown[]; meshes: Mesh[] };
+const GROVE_SIZE = 10;
+const CAVE_DRESSING = "cave-dressing";
+/// Скільки кадру віддавати землі, що ще доробляється.
+const LAND_SLICE_MS = 6;
 type Drawn = { node: WorldNode; stateKey: string; geometry: BufferGeometry; leaves: Leaf[]; models: PlacedModel[]; spin: SpinPart | null; chunk: string };
 type Surroundings = { site: WallSite | null; isSheltered: boolean; roofSite?: RoofSite };
 type SpinPart = { geometry: BufferGeometry; place: Matrix4; height: number };
 type LeafMesh = { mesh: Mesh; leaf: Leaf; turn: number };
-export type WorldMaterials = { solid: Material; terrain: Material; shadows: ReturnType<typeof createShadowMaterials> };
 
 /// Статичний світ: кварталами в одному меші кожен. Змінений вузол перебудовує лише себе й свій квартал.
 export class WorldMesh {
@@ -58,24 +42,24 @@ export class WorldMesh {
   private readonly chunks = new Map<string, Mesh>();
   private readonly leaves = new Map<string, LeafMesh>();
   private readonly spins = new Map<string, Group>();
-  private terrainKey: readonly WorldNode[] = [];
-  private groundKey: readonly WorldNode[] = [];
+  /// Квартали, чиї вузли вже змінились, а злитий меш ще старий.
+  private readonly stale = new Set<string>();
   private burning = findBurning([], EMPTY_RUNTIME);
-  private readonly terrain = new Group();
-  private readonly tiles = new Map<string, Tile>();
-  private readonly pits = new Group();
-  private readonly far = new Group();
-  private farKey = "";
-  private yardKey = "";
   private isRough = false;
+  private isAssembling = false;
+  private hasLateModels = false;
+  private caveKey: readonly WorldNode[] = [];
   private readonly models: ModelBatches;
   private last: { nodes: readonly WorldNode[]; runtime: WorldRuntime } = { nodes: [], runtime: EMPTY_RUNTIME };
-  ground: Ground = readGround([]);
+  readonly land: LandMesh;
 
-  constructor(private readonly materials: WorldMaterials, private readonly isLight = false) {
+  constructor(private readonly materials: WorldMaterials, private readonly isLight = false, cliffs: CliffDetail = isLight ? "light" : "high") {
     this.models = new ModelBatches(materials, isLight);
-    this.root.add(this.terrain, this.pits, this.far, this.models.root);
+    this.land = new LandMesh(materials, isLight, cliffs);
+    this.root.add(this.land.root, this.models.root);
   }
+
+  get ground() { return this.land.ground; }
 
   findPart = (key: string): number => {
     const known = this.parts.get(key);
@@ -87,44 +71,75 @@ export class WorldMesh {
 
   /// isRough — посеред жесту редактора: наступний показ без нього все доробить.
   show(nodes: readonly WorldNode[], runtime: WorldRuntime, isRough = false) {
+    finishSteps(this.showSteps(nodes, runtime, isRough));
+  }
+
+  /// Те саме порціями. Кинути посеред дороги можна: наступний показ доробить.
+  *showSteps(nodes: readonly WorldNode[], runtime: WorldRuntime, isRough = false): Steps<void> {
     this.last = { nodes, runtime };
-    this.showTerrain(nodes, isRough);
+    this.isRough = isRough;
+    this.isAssembling = true;
+    yield* this.land.show(nodes, isRough);
+    yield* this.placeNodes(nodes, runtime);
+    if (!isRough) this.dressCaves(nodes);
+    this.isAssembling = false;
+    if (!this.hasLateModels) return;
+    this.hasLateModels = false;
+    yield;
+    yield* this.redrawModels();
+  }
+
+  private *placeNodes(nodes: readonly WorldNode[], runtime: WorldRuntime): Steps<void> {
     const neighbours = listNeighbours(nodes);
     this.burning = findBurning(nodes, runtime);
-    const changed = new Set<string>();
     const seen = new Set<string>();
     for (const node of nodes) {
       if (node.kind === "terrain" || node.kind === "cut" || node.kind === "water" || node.kind === "zone") continue;
       seen.add(node.id);
       const site = node.kind === "wall" ? this.findSite(node, neighbours) : null;
       const isSheltered = !site && isUnderCover(node.at, neighbours.covers);
-      const roofSite = node.kind === "roof" ? findRoofSite(node, neighbours) : undefined;
+      const roofSite = node.kind === "roof" ? { ...findRoofSite(node, neighbours), columns: findVaultColumns(node, nodes) } : undefined;
       const stateKey = `${isSheltered} ${roofSite ? JSON.stringify(roofSite) : ""} ${this.findFire(node)} ${findStateKey(node, runtime)}${site ? JSON.stringify(site) : this.findSeason(node)} ${describeSwings(this.findSwings(node))}`;
       const before = this.drawn.get(node.id);
       if (before?.node === node && before.stateKey === stateKey) continue;
-      if (before) this.forget(before, changed);
-      const next = this.draw(node, runtime, stateKey, { site, isSheltered, roofSite });
+      const next = yield* this.draw(node, runtime, stateKey, { site, isSheltered, roofSite });
+      if (before) this.forget(before);
       this.drawn.set(node.id, next);
-      changed.add(next.chunk);
+      this.stale.add(next.chunk);
       this.placeLeaves(next);
       this.placeSpin(next);
       this.models.place(node.id, next.models, runtime.openings[node.id] === "open");
+      yield;
     }
-    for (const [id, drawn] of this.drawn) if (!seen.has(id)) { this.forget(drawn, changed); this.models.remove(id); this.drawn.delete(id); }
+    for (const [id, drawn] of this.drawn) if (!seen.has(id)) { this.forget(drawn); this.models.remove(id); this.drawn.delete(id); }
     const alive = new Set([...this.drawn.values()].flatMap(({ leaves }) => leaves.map(({ key }) => key)));
     for (const [key, { mesh }] of this.leaves) if (!alive.has(key)) { mesh.geometry.dispose(); mesh.removeFromParent(); this.leaves.delete(key); }
-    changed.forEach((chunk) => this.mergeChunk(chunk));
+    for (const chunk of this.stale) { yield* this.mergeChunk(chunk); this.stale.delete(chunk); yield; }
+  }
+
+  private dressCaves(nodes: readonly WorldNode[]) {
+    const caveKey = nodes.filter(isCaveDressing);
+    if (isSameList(caveKey, this.caveKey)) return;
+    this.caveKey = caveKey;
+    this.models.place(CAVE_DRESSING, dressCaves(nodes, this.ground, this.isLight, findPackedModel), false);
   }
 
   /// Приїхали файли моделей: перемальовуються лише предмети, що на них чекали.
   refresh() {
+    if (this.isAssembling) this.hasLateModels = true;
+    else finishSteps(this.redrawModels());
+  }
+
+  private *redrawModels(): Steps<void> {
     this.models.chooseAgain();
-    this.show(this.last.nodes, this.last.runtime, this.isRough);
+    this.caveKey = [];
+    yield* this.showSteps(this.last.nodes, this.last.runtime, this.isRough);
   }
 
   /// Повертає true, поки щось рухається: тоді тіні треба оновити.
   animate(seconds: number, spinTurn: number, eye: Vector3): boolean {
-    let isMoving = this.models.animate(seconds, eye);
+    const isLandReady = this.land.advance(LAND_SLICE_MS);
+    let isMoving = this.models.animate(seconds, eye) || isLandReady;
     for (const leaf of this.leaves.values()) {
       if (!isTurning(leaf.turn, leaf.leaf.turn)) continue;
       isMoving = true;
@@ -140,83 +155,11 @@ export class WorldMesh {
     this.leaves.forEach(({ mesh }) => mesh.geometry.dispose());
     this.drawn.forEach(({ geometry, spin }) => { geometry.dispose(); spin?.geometry.dispose(); });
     this.models.dispose();
-    [this.terrain, this.pits, this.far].forEach(clearGroup);
-    this.ground.map?.texture.dispose();
+    this.land.dispose();
     this.root.removeFromParent();
   }
 
-  /// Стіна чи ставок міняє лише мапу ґрунту: рельєф перебудовується тільки від землі й вирізів.
-  private showTerrain(nodes: readonly WorldNode[], isRough: boolean) {
-    const groundKey = nodes.filter((node) => GROUND_KINDS.includes(node.kind));
-    if (isSameList(groundKey, this.groundKey) && (isRough || !this.isRough)) return;
-    this.groundKey = groundKey;
-    this.isRough = isRough;
-    const { map, terrains } = this.ground;
-    this.ground = readGround(nodes);
-    if (isRough && isSameList(listPaints(terrains), listPaints(this.ground.terrains))) this.ground.map = map;
-    else this.showGroundMap(nodes, map);
-    this.showTiles(isRough);
-    const terrainKey = nodes.filter((node) => node.kind === "terrain" || node.kind === "cut");
-    if (isRough) return;
-    const yardKey = JSON.stringify(this.ground.yards);
-    if (isSameList(terrainKey, this.terrainKey)) {
-      if (yardKey !== this.yardKey) this.showFar(yardKey);
-      return;
-    }
-    this.terrainKey = terrainKey;
-    clearGroup(this.pits);
-    if (this.ground.cuts.length) this.pits.add(this.createMesh(drawPits(this.ground)));
-    this.showFar(yardKey);
-  }
-
-  private showGroundMap(nodes: readonly WorldNode[], before: Ground["map"]) {
-    before?.texture.dispose();
-    this.ground.map = buildGroundMap(this.ground, nodes);
-    if (this.ground.map) aimGround(this.materials.terrain, this.ground.map);
-  }
-
-  /// Перебудовується лише плитка, що змінилася; сусідні отримують нові нормалі після жесту, що дійшов до їхнього краю.
-  private showTiles(isRough: boolean) {
-    const { terrains, cuts } = this.ground;
-    const seen = new Set(terrains.map(({ id }) => id));
-    for (const [id, { meshes }] of this.tiles) if (!seen.has(id)) { meshes.forEach(dropMesh); this.tiles.delete(id); }
-    for (const terrain of terrains) {
-      const own = [...listShape(terrain), ...cuts];
-      const around = terrains.filter((other) => other !== terrain && isNear(terrain, other)).flatMap((other) => listStrip(other, terrain));
-      const before = this.tiles.get(terrain.id);
-      if (before && isSameList(before.own, own) && (isRough || isSameList(before.around, around))) continue;
-      before?.meshes.forEach(dropMesh);
-      const cliffs = buildCliffs(this.ground, [terrain], this.isLight);
-      const meshes = [buildTerrainGeometry(terrain, this.ground, this.isLight), ...(cliffs ? [cliffs] : [])].map((geometry) => this.createMesh(geometry, true));
-      /// Рівна земля тіні майже не кидає: кручі поруч роблять це самі.
-      meshes[0].castShadow = !this.isLight;
-      this.terrain.add(...meshes);
-      this.tiles.set(terrain.id, { own, around, meshes });
-    }
-  }
-
-  /// Далина й ліс на обрії залежать від краю світу й споруд за ним.
-  private showFar(yardKey: string) {
-    this.yardKey = yardKey;
-    const land = buildOutskirts(this.ground);
-    const farKey = land ? `${this.ground.map?.beyond}:${land.getAttribute("position").array.join()}` : "";
-    if (farKey === this.farKey) return land?.dispose();
-    this.farKey = farKey;
-    clearGroup(this.far);
-    const woods = buildFarWoods(this.ground);
-    if (land) this.far.add(this.createMesh(land, true));
-    if (woods) this.far.add(this.createMesh(woods));
-    this.far.children.forEach((mesh) => { mesh.castShadow = false; });
-  }
-
-  private createMesh(geometry: BufferGeometry, isTerrain = false): Mesh {
-    const mesh = new Mesh(geometry, isTerrain ? this.materials.terrain : this.materials.solid);
-    mesh.castShadow = mesh.receiveShadow = true;
-    if (!isTerrain) { mesh.customDepthMaterial = this.materials.shadows.depth; mesh.customDistanceMaterial = this.materials.shadows.distance; }
-    return mesh;
-  }
-
-  private draw(node: WorldNode, runtime: WorldRuntime, stateKey: string, { site, isSheltered, roofSite }: Surroundings): Drawn {
+  private *draw(node: WorldNode, runtime: WorldRuntime, stateKey: string, { site, isSheltered, roofSite }: Surroundings): Steps<Drawn> {
     const writer = new MeshWriter(this.isLight);
     writer.isSheltered = isSheltered;
     writer.part = this.findPart(node.id);
@@ -228,6 +171,7 @@ export class WorldMesh {
       return { node, stateKey, geometry: new MeshWriter().build(), leaves: [], models: [], spin, chunk: findChunk(node) };
     }
     writer.within(place, () => (node.kind === "roof" ? drawRoof(writer, node, roofSite) : this.drawNode(writer, node, runtime, site)));
+    yield;
     return { node, stateKey, geometry: writer.build(), leaves: writer.leaves, models: writer.models, spin, chunk: findChunk(node) };
   }
 
@@ -249,16 +193,17 @@ export class WorldMesh {
     return findWallSite(node, ground === null ? null : ground / M, neighbours);
   }
 
-  /// Дерева жовтіють там, де будівничий намалював осінню землю.
+  /// Ліс зелений, хоч під ним і опале листя; осіннім гай роблять осінній біом або намальована осіння земля.
   private findSeason({ kind, at: [x, , z] }: WorldNode): Season {
     if (kind !== "prop") return "green";
+    const { biome } = this.ground.findGrowth(x * M, z * M);
     const spots = [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].map(([dx, dz]) => this.ground.findPaint(x * M + dx, z * M + dz));
-    return spots.filter((paint) => paint === "autumn").length > 1 ? "autumn" : "green";
+    return pickSeason(x * M, z * M, biome !== "forest" && spots.filter((paint) => paint === "autumn").length > 1);
   }
 
-  private forget(drawn: Drawn, changed: Set<string>) {
+  private forget(drawn: Drawn) {
     drawn.geometry.dispose();
-    changed.add(drawn.chunk);
+    this.stale.add(drawn.chunk);
     const spin = this.spins.get(drawn.node.id);
     if (!spin) return;
     drawn.spin?.geometry.dispose();
@@ -269,7 +214,7 @@ export class WorldMesh {
   private placeLeaves(drawn: Drawn) {
     for (const leaf of drawn.leaves) {
       const known = this.leaves.get(leaf.key);
-      const mesh = known?.mesh ?? this.createMesh(leaf.geometry);
+      const mesh = known?.mesh ?? createMesh(this.materials, leaf.geometry);
       if (known) { known.mesh.geometry.dispose(); mesh.geometry = leaf.geometry; }
       else this.root.add(mesh);
       const next = { mesh, leaf, turn: known?.turn ?? leaf.turn };
@@ -283,31 +228,25 @@ export class WorldMesh {
     const group = new Group();
     group.applyMatrix4(drawn.spin.place);
     drawn.spin.geometry.translate(0, -drawn.spin.height, 0);
-    const mesh = this.createMesh(drawn.spin.geometry);
+    const mesh = createMesh(this.materials, drawn.spin.geometry);
     mesh.position.y = drawn.spin.height;
     group.add(mesh);
     this.root.add(group);
     this.spins.set(drawn.node.id, group);
   }
 
-  private mergeChunk(chunk: string) {
+  private *mergeChunk(chunk: string): Steps<void> {
     const geometries = [...this.drawn.values()].filter((drawn) => drawn.chunk === chunk).map(({ geometry }) => geometry);
     const before = this.chunks.get(chunk);
+    const merged = yield* mergeBySteps(geometries);
     before?.geometry.dispose();
-    const merged = mergeSolids(geometries);
     if (!merged) { before?.removeFromParent(); this.chunks.delete(chunk); return; }
     if (before) { before.geometry = merged; return; }
-    const mesh = this.createMesh(merged);
+    const mesh = createMesh(this.materials, merged);
     this.chunks.set(chunk, mesh);
     this.root.add(mesh);
   }
 }
-
-const dropMesh = (mesh: Mesh) => { mesh.geometry.dispose(); mesh.removeFromParent(); };
-const clearGroup = (group: Group) => group.children.slice().forEach((mesh) => dropMesh(mesh as Mesh));
-const isNear = (left: TerrainNode, right: TerrainNode) =>
-  ([[0, "columns"], [2, "rows"]] as const).every(([axis, count]) =>
-    left.at[axis] - TILE_REACH_MM < right.at[axis] + right[count] * right.cell && right.at[axis] - TILE_REACH_MM < left.at[axis] + left[count] * left.cell);
 
 const findChunk = (node: WorldNode) => `${Math.floor((node.at[0] * M) / CHUNK_METERS)}:${Math.floor((node.at[2] * M) / CHUNK_METERS)}`;
 
@@ -328,7 +267,9 @@ function findStateKey(node: WorldNode, runtime: WorldRuntime): string {
 const freeAfterUpload = (attribute: BufferAttribute) => attribute.onUpload(() => { attribute.array = new Float32Array(0); });
 
 /// Кількість вершин усіх стін кварталу відома наперед, тож зливаємо без проміжних масивів.
-function mergeSolids(geometries: readonly BufferGeometry[]): BufferGeometry | null {
+export const mergeSolids = (geometries: readonly BufferGeometry[]) => finishSteps(mergeBySteps(geometries));
+
+function* mergeBySteps(geometries: readonly BufferGeometry[]): Steps<BufferGeometry | null> {
   const total = geometries.reduce((sum, geometry) => sum + geometry.getAttribute("position").count, 0);
   if (!total) return null;
   const merged = new BufferGeometry();
@@ -338,40 +279,18 @@ function mergeSolids(geometries: readonly BufferGeometry[]): BufferGeometry | nu
     let offset = 0;
     for (const geometry of geometries) { const part = geometry.getAttribute(name) as BufferAttribute; array.set(part.array as Float32Array, offset); offset += part.array.length; }
     merged.setAttribute(name, freeAfterUpload(new BufferAttribute(array, sample.itemSize, sample.normalized)));
+    yield;
   }
   merged.computeBoundingSphere();
   return merged;
 }
 
-/// Викопане під будівлею: земляні стінки видно, коли розріз відкриває підвал. Вище за ґрунт вони закривали б героя в підвалі.
-function drawPits(ground: Ground): BufferGeometry {
-  const writer = new MeshWriter();
-  for (const { at, yaw, size } of ground.cuts) {
-    const place = new Matrix4().makeRotationY(toRadians(yaw)).setPosition(at[0] * M, at[1] * M, at[2] * M);
-    const [halfX, height, halfZ] = [size[0] * M / 2, size[1] * M, size[2] * M / 2];
-    const findRim = (x: number, z: number) => {
-      const spot = new Vector3(x, 0, z).applyMatrix4(place);
-      return Math.min(height, Math.max(0, (ground.findHeight(spot.x, spot.z) ?? 0) - at[1] * M));
-    };
-    const corners = [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ]] as const;
-    writer.within(place, () => {
-      writer.use({ layer: "earth", tint: [0.42, 0.37, 0.34], glow: 0.35 });
-      writer.quad([-halfX, 0, halfZ], [halfX, 0, halfZ], [halfX, 0, -halfZ], [-halfX, 0, -halfZ]);
-      corners.forEach(([startX, startZ], index) => {
-        const [endX, endZ] = corners[(index + 1) % corners.length];
-        const length = Math.hypot(endX - startX, endZ - startZ);
-        const pieces = Math.ceil(length / PIT_PIECE);
-        const [outX, outZ] = [((endZ - startZ) / length) * PIT_LIP, ((startX - endX) / length) * PIT_LIP];
-        const findLip = (x: number, z: number): [number, number, number] => [x + outX, findRim(x + outX, z + outZ) - 0.04, z + outZ];
-        for (let piece = 0; piece < pieces; piece += 1) {
-          const [x, z, nextX, nextZ] = [piece, piece + 1].flatMap((part) => [startX + (endX - startX) * part / pieces, startZ + (endZ - startZ) * part / pieces]);
-          writer.quad([x, 0, z], [nextX, 0, nextZ], [nextX, findRim(nextX, nextZ), nextZ], [x, findRim(x, z), z]);
-          writer.quad([x, findRim(x, z), z], [nextX, findRim(nextX, nextZ), nextZ], findLip(nextX, nextZ), findLip(x, z));
-        }
-      });
-    });
-  }
-  return writer.build();
+/// Тон крон іде гаями по 15–25 м: головний ≈70 %, споріднений ≈20 %, акцент ≈10 %.
+export function pickSeason(x: number, z: number, isAutumn: boolean): Season {
+  const tone = findNoise(x, z, GROVE_SIZE);
+  if (tone > 0.54) return isAutumn ? "rust" : "gold";
+  if (tone < -0.35) return isAutumn ? "gold" : "olive";
+  return isAutumn ? "autumn" : "green";
 }
 
 function drawNode(writer: MeshWriter, node: WorldNode, runtime: WorldRuntime, season: Season) {

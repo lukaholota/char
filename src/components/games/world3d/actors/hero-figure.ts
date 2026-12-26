@@ -12,6 +12,8 @@ const FIGURES_ROOT = "/world3d/figures";
 /// Крок деталізації за відстанню до камери; запас не дає моделі миготіти на межі.
 const SWITCH = { high: [{ upTo: 7, detail: 1 }, { upTo: 17, detail: 2 }], light: [{ upTo: 9, detail: 2 }] } as const;
 const SWITCH_MARGIN = 1.12;
+/// Повні карти приходять із рівнем 1, а строк їх звільнення рахується лише звідси: гойдання камери біля 7 м не вантажить їх по колу.
+const CLOSE_UNTIL = 8;
 /// Підошва чобіт нижча за кісточку скелета.
 const SOLE_LIFT = 0.022;
 
@@ -172,7 +174,7 @@ export class HeroFigure implements ActorFigure {
   private tuneDetail(hero: TailoredHero, distance: number) {
     const began = performance.now();
     if (began < restUntil) return;
-    hero.setDetail(this.pickDetail(distance), SLICE_MS);
+    hero.setDetail(this.pickDetail(distance), SLICE_MS, distance < CLOSE_UNTIL);
     const spent = performance.now() - began;
     if (spent > NOTICED_MS) restUntil = began + spent * (1 + REST_SHARE);
   }

@@ -148,7 +148,7 @@ export function buildBust(core: HeroCore, body: HeroBody, bodyNormals: Float32Ar
     spot.fromArray(rests, at * 3).applyMatrix4(place);
     for (let axis = 0; axis < 3; axis += 1) bound.spots[at * 3 + axis] = spot.getComponent(axis) * (1 - share) + bound.spots[at * 3 + axis] * share;
   }
-  const spread = <T extends Float32Array | Uint8Array | Int8Array>(values: ArrayLike<number>, into: T, width: number): T => {
+  const spread = <T extends Float32Array | Uint8Array | Uint16Array | Int8Array>(values: ArrayLike<number>, into: T, width: number): T => {
     for (let at = 0; at < corners.length; at += 1) for (let by = 0; by < width; by += 1) into[at * width + by] = values[corners[at] * width + by];
     return into;
   };
@@ -159,7 +159,7 @@ export function buildBust(core: HeroCore, body: HeroBody, bodyNormals: Float32Ar
   geometry.setAttribute("uv", new BufferAttribute(pack.read("uvs") as Uint16Array, 2, true));
   geometry.setAttribute("scalp", new BufferAttribute(pack.read("scalp") as Uint8Array, 1, true));
   geometry.setAttribute("skinIndex", new BufferAttribute(spread(bound.bones, new Uint8Array(count * 4), 4), 4));
-  geometry.setAttribute("skinWeight", new BufferAttribute(spread(bound.shares, new Float32Array(count * 4), 4), 4));
+  geometry.setAttribute("skinWeight", new BufferAttribute(spread(bound.shares.map((share) => Math.round(share * 65535)), new Uint16Array(count * 4), 4), 4, true));
   const index = Uint32Array.from(pack.read("index"));
   return geometry.setIndex(new BufferAttribute(index.filter((_, at) => isShown(rests[corners[index[at - (at % 3)]] * 3 + 1])), 1));
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findAimLine, findGapMm, isWithinFeet } from "@/rules/world3d/combat/aim-line";
 import { BLOCKS_SIGHT } from "@/rules/world3d/solids";
+import { buildWorldSpace } from "@/rules/world3d/space";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 
 const feet = (x: number, y: number, z: number): Vec3Mm => [toMm(x), toMm(y), toMm(z)];
@@ -32,13 +33,28 @@ describe("укриття й лінія зору", () => {
   it("частка закритого тіла дає ступінь укриття", () => {
     expect(find(OPEN)).toMatchObject({ cover: "none", isSeen: true, riseMm: 0 });
     expect(find(hideBelow(0.4)).cover).toBe("none");
+    expect(find(hideBelow(0.5)).cover).toBe("half");
     expect(find(hideBelow(0.6)).cover).toBe("half");
     expect(find(hideBelow(0.8)).cover).toBe("threeQuarters");
     expect(find({ isRayClear: () => false })).toMatchObject({ cover: "total", isSeen: false });
   });
 
+  /// Очі на 1620 мм за 5 м до стіни, половина зросту — 900 мм. Тінь від краю стіни спадає до 900 мм за 855 мм позаду неї.
+  it.each([
+    [400, 600, "half"],
+    [400, 1000, "half"],
+    [600, 800, "half"],
+    [600, 1140, "half"],
+    [600, 1170, "none"],
+    [600, 1200, "none"],
+  ])("стіна в метр дає половинне укриття, доки закриває половину тіла: товщина %i мм, від осі стіни %i мм — %s", (thickness, behind, cover) => {
+    const space = buildWorldSpace([{ id: "low", kind: "wall", at: [0, 0, 0], yaw: 0, size: [3000, 1000, thickness], material: "fieldstone", openings: [] }]);
+    expect(findAimLine(space, { at: [0, 0, -5000], size: "MEDIUM" }, { at: [0, 0, behind], size: "MEDIUM" }, []).cover).toBe(cover);
+  });
+
   it("скло закриває від удару, але не від очей", () => {
-    expect(find({ isRayClear: (_from, _to, blocks) => blocks === BLOCKS_SIGHT })).toMatchObject({ cover: "total", isSeen: true });
+    expect(find({ isRayClear: (_from, _to, blocks) => blocks === BLOCKS_SIGHT })).toMatchObject({ cover: "total", isSeen: true, isBehindGlass: true });
+    expect(find({ isRayClear: () => false }).isBehindGlass).toBe(false);
   });
 
   it("чуже тіло між нападником і ціллю — половинне укриття", () => {

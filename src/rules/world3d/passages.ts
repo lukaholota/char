@@ -23,3 +23,27 @@ export function listAxisPoints({ at, yaw, halfDepth }: Passage, radius: number, 
   const count = Math.ceil((2 * reach) / step);
   return Array.from({ length: count + 1 }, (_, index) => placeLocal(at, yaw, [0, 0, (index / count) * 2 * reach - reach]));
 }
+
+/// Щілина, вужча за крок пошуку, і два місця обабіч неї: без них дорога крізь бійницю губиться поміж місцями сітки.
+export type Slit = readonly [Vec3Mm, Vec3Mm];
+const SLIT_MM = 1000;
+const SLIT_STEP_MM = 500;
+const SLIT_CLEAR_MM = 100;
+
+/// Зачинені теж тут: їх відсіює промінь у buildWorldSpace.
+export function listSlits(node: WorldNode): Slit[] {
+  if (node.kind === "wall")
+    return node.openings.flatMap(({ at, sill, width, height }) => {
+      const depth = node.size[2] / 2 + SLIT_CLEAR_MM;
+      return spreadOver(width, height).map(([across, up]): Slit => [-depth, depth].map((z) => placeLocal(node.at, node.yaw, [at + across, sill + height / 2 + up, z])) as [Vec3Mm, Vec3Mm]);
+    });
+  if (node.kind !== "slab") return [];
+  return node.holes.flatMap(({ x, z, w, d }) => spreadOver(w, d).map(([across, along]): Slit => [SLIT_CLEAR_MM, -node.size[1] - SLIT_CLEAR_MM].map((y) => placeLocal(node.at, node.yaw, [x + across, y, z + along])) as [Vec3Mm, Vec3Mm]));
+}
+
+const spreadOver = (width: number, height: number) => (Math.min(width, height) > SLIT_MM ? [] : listShifts(width).flatMap((across) => listShifts(height).map((up) => [across, up] as const)));
+
+function listShifts(length: number): number[] {
+  const count = Math.ceil(length / SLIT_STEP_MM);
+  return Array.from({ length: count }, (_, index) => ((index + 0.5) / count - 0.5) * length);
+}

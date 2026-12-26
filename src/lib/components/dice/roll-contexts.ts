@@ -4,12 +4,12 @@ import { computeGameRollTotal, type CriticalDamage, type DamageMultiplier } from
 import { parseWeaponDamageFormula } from "@/rules/weapon-damage-formula";
 import type { CreatureSaveAction, CreatureSaveEffect } from "@/rules/creature-area-action";
 import type { CreatureRoll } from "@/rules/creature-rolls";
-import { AREA_SHAPE_LABELS } from "@/rules/game-areas";
+import { AREA_SHAPE_LABELS } from "@/rules/area-shapes";
 import type { RollRange } from "@/rules/roll-range";
 import type { AbilityKey, DamageTypeKey } from "@/rules/types";
 import { hasDamageTypes, splitDamageByType, type DamageBonusPart, type DamageDefenseNote, type DamagePart, type TypedDamageRoll } from "@/rules/damage-parts";
 import type { DamageDefense } from "@/rules/creature-save";
-import { damageTypeTranslations } from "@/lib/refs/translation";
+import { damageTypeTranslations } from "@/lib/refs/damage-type-labels";
 import type { CustomRollFormula } from "@/rules/custom-roll-formula";
 
 export type AbilityRollKind = "check" | "save";

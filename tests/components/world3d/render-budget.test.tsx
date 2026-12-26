@@ -1,10 +1,12 @@
+import sharp from "sharp";
 import { HalfFloatType, Mesh, PerspectiveCamera, RGBAFormat, RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type BufferAttribute, type Data3DTexture, type PointLight } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pickStageQuality, pickWorldProfile, readWorldQuality, rememberGpuLoss, saveWorldQuality } from "@/components/games/world-client";
-import { findSky } from "@/components/games/world3d/atmosphere";
+import { listSheetUrls, pickSheetSet, pickStageQuality, pickWorldProfile, readWorldQuality, readWorldTuning, rememberGpuLoss, saveWorldQuality, saveWorldTuning, SHEET_SETS } from "@/components/games/world-client";
+import { findSky, mixTriple } from "@/components/games/world3d/atmosphere";
+import { findGraphics } from "@/components/games/world3d/graphics-presets";
 import { readGround } from "@/components/games/world3d/build-terrain";
 import { Cutaway } from "@/components/games/world3d/cutaway";
-import { easeExposure, findDeepFill, findExposure, findFlameStrength, findHeroFill } from "@/components/games/world3d/exposure";
+import { easeExposure, findClearAir, findDeepFill, findExposure, findFlameStrength, findGlowTint, findGrade, findHeroFill } from "@/components/games/world3d/exposure";
 import { pickSpread, pickWallLayers, probeLamp, rateProbe, type LampView } from "@/components/games/world3d/lamp-choice";
 import { LAMP_SPREAD, Lamps } from "@/components/games/world3d/lamps";
 import { buildGrid, buildLightVolume, findFlameCell, findHiddenLight, type Grid, type LightVolume } from "@/components/games/world3d/light-volume";
@@ -14,8 +16,10 @@ import { PartStates } from "@/components/games/world3d/part-states";
 import { canPaintFrame, pickFrameFormat } from "@/components/games/world3d/post";
 import { readShape } from "@/components/games/world3d/draw-vault";
 import { RockCut } from "@/components/games/world3d/rock-cut";
-import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
+import { createShadowMaterials, createSharedUniforms, createWorldMaterial, HIDE_LAMPS } from "@/components/games/world3d/world-material";
+import { hexTint } from "@/components/games/world3d/mesh-writer";
 import { WorldMesh } from "@/components/games/world3d/world-mesh";
+import { SHEET_SIDES } from "@/components/games/world3d/surface-textures";
 import { findRatio } from "@/components/games/world3d/world-stage";
 import { diceService } from "@/lib/components/dice/diceService";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -268,6 +272,70 @@ describe("витримка", () => {
   });
 });
 
+describe("градація за часом доби", () => {
+  const outside = { isUnderground: false, daylight: 1, open: 1 };
+
+  it("крутішає лише сонячний двір: печера й зала опівдні лишаються мʼякими", () => {
+    expect(findGrade({ at: 50 }, outside)[0]).toBeGreaterThan(0.2);
+    expect(findGrade({ at: 50 }, { ...outside, open: 0 })[0]).toBe(0);
+    expect(findGrade({ at: 50 }, { ...outside, isUnderground: true })[0]).toBe(0);
+  });
+
+  it("смеркання переходить у ніч без стрибка", () => {
+    const evening = { ...outside, daylight: 0 };
+    const saturations = [6, 2, -2, -6, -14].map((at) => findGrade({ at }, evening)[1]);
+    expect(saturations).toEqual([...saturations].sort((left, right) => right - left));
+    expect(saturations[0]).toBeGreaterThan(saturations[4]);
+    expect(saturations[2]).toBeCloseTo((saturations[0] + saturations[4]) / 2, 5);
+  });
+
+  it("при низькому сонці крутість не топить землю в тіні: сірий .15 губить менш як десяту частину", () => {
+    const lowSun = findSky({ hour: 18.2, weather: "clear", isUnderground: false } as WorldSettings);
+    const [crush] = findGrade(lowSun, { ...outside, daylight: 0 });
+    const shade = 0.15;
+    expect((crush * (shade - shade * shade * (3 - 2 * shade))) / shade).toBeLessThan(0.1);
+  });
+
+  it("уночі темне втрачає барву, а освітлене ліхтарем — ні", () => {
+    const [, dim, , lit] = findGrade({ at: -14 }, { ...outside, daylight: 0 });
+    expect(dim).toBeLessThan(0.8);
+    expect(lit).toBeGreaterThan(1);
+  });
+
+  it("небо опівночі помітно темніше за смеркання й синіше", () => {
+    const readSky = (hour: number) => {
+      const sky = findSky({ hour, weather: "clear", isUnderground: false } as WorldSettings);
+      const [red, green, blue] = mixTriple(sky.zenith, sky.horizon, 0.5);
+      return { light: (red + green + blue) * findExposure({ sky, isUnderground: false, isInEyes: false, isSunken: false, open: 1, glow: 0 }), blueness: blue / red };
+    };
+    expect(readSky(23).light).toBeLessThan(readSky(18.6).light * 0.3);
+    expect(readSky(23).blueness).toBeGreaterThan(readSky(18.6).blueness * 1.5);
+  });
+});
+
+describe("повітря перед очима", () => {
+  it("згори ділянка без пелени, з рівня очей серпанок лишається, у дощ пелена густіша", () => {
+    expect(findClearAir(0.4, 0)).toBe(0);
+    expect(findClearAir(20, 0)).toBeGreaterThan(20);
+    expect(findClearAir(20, 1)).toBeLessThan(findClearAir(20, 0));
+  });
+});
+
+it("світло вогню на камені блідіше за саме полумʼя й не рожевіє, а холодне світло кольору не втрачає", () => {
+  const [red, green, blue] = findGlowTint({ color: 0xff8a3c, style: "torch" });
+  const [flameRed, flameGreen, flameBlue] = hexTint(0xff8a3c);
+  expect(blue).toBeLessThan(findGlowTint({ color: 0xff8a3c, style: "bare" })[2]);
+  expect((red - blue) / (flameRed - flameBlue)).toBeGreaterThan(0.6);
+  expect((red - blue) / (flameRed - flameBlue)).toBeLessThan(0.8);
+  expect((green - blue) / (red - blue)).toBeGreaterThan((flameGreen - flameBlue) / (flameRed - flameBlue));
+  expect(findGlowTint({ color: 0x5fa8ff, style: "crystal" })).toEqual(hexTint(0x5fa8ff));
+});
+
+it("печера опівночі в дощ світла так само, як ясного полудня", () => {
+  const cave = (hour: number, weather: WorldSettings["weather"]) => findSky({ hour, weather, isUnderground: true } as WorldSettings);
+  expect(cave(23, "rain")).toEqual(cave(12, "clear"));
+});
+
 describe("заповнення в розрізі", () => {
   const makeSky = (hour: number) => findSky({ hour, weather: "clear", isUnderground: false } as WorldSettings);
 
@@ -325,14 +393,50 @@ describe("профіль якості", () => {
 
   it("збережений до перейменування вибір діє далі, невідомий — «Авто»", () => {
     const read = (value: string) => (openDevice({ isPhone: false, stored: { "world3d:quality": value } }), readWorldQuality());
-    expect(["high", "light", "economy", "ultra"].map(read)).toEqual(["high", "light", "economy", "auto"]);
-    expect(pickStageQuality("economy")).toBe("light");
+    expect(["high", "light", "economy", "ultra", "best"].map(read)).toEqual(["high", "light", "economy", "ultra", "auto"]);
+    expect(["economy", "ultra"].map((quality) => pickStageQuality(quality as "economy" | "ultra"))).toEqual(["light", "high"]);
+  });
+
+  it("Ultra діє лише на компʼютері й лише власним вибором", () => {
+    const stored = { "world3d:quality": "ultra", "world3d:tuning": JSON.stringify({ textures: "ultra", shadows: "light" }) };
+    openDevice({ isPhone: true, stored });
+    expect([readWorldQuality(), readWorldTuning(), pickSheetSet()]).toEqual(["auto", { shadows: "light" }, "light"]);
+    openDevice({ isPhone: false, stored });
+    expect([readWorldQuality(), readWorldTuning(), pickSheetSet()]).toEqual(["ultra", { textures: "ultra", shadows: "light" }, SHEET_SETS.ultra]);
+    openDevice({ isPhone: false, memory: 64 });
+    expect([pickWorldProfile("auto"), pickSheetSet()]).toEqual(["high", "high"]);
+  });
+
+  it("зіпсовані чи невідомі налаштування не ламають вхід", () => {
+    const read = (value: string) => (openDevice({ isPhone: false, stored: { "world3d:tuning": value } }), readWorldTuning());
+    expect(["{", "null", "7", "[]", JSON.stringify({ textures: "best", grass: "high", fps: 45 })].map(read)).toEqual([{}, {}, {}, {}, {}]);
+    expect(read(JSON.stringify({ plants: "economy", fps: 30 }))).toEqual({ plants: "economy", fps: 30 });
+    saveWorldTuning({ effects: "light" });
+    expect(readWorldTuning()).toEqual({ effects: "light" });
+  });
+
+  it("окреме налаштування міняє лише свою частину профілю", () => {
+    const high = findGraphics("high");
+    const { grass } = findGraphics("economy");
+    expect(findGraphics("high", { plants: "economy", fps: 30 })).toEqual({ ...high, grass, fps: 30 });
+    expect(findGraphics("high", { textures: "light" })).toEqual({ ...high, sheets: "light" });
+  });
+
+  it("кожен наступний профіль не бідніший за попередній", () => {
+    const steps = (["economy", "light", "high", "ultra"] as const).map((profile) => findGraphics(profile));
+    const parts = ["sunShadow", "lamps", "spareFlames", "grass", "drops", "ratio", "pixels", "samples"] as const;
+    parts.forEach((part) => expect(steps.map((step) => step[part])).toEqual(steps.map((step) => step[part]).sort((one, other) => one - other)));
+  });
+
+  it.each(Object.values(SHEET_SETS))("атлас «%s» має клітинки саме того розміру, який копіює сцена", async (sheets) => {
+    const { width, height } = await sharp(`public${listSheetUrls(sheets)[0]}`).metadata();
+    expect([width, height]).toEqual([SHEET_SIDES[sheets] * 4, SHEET_SIDES[sheets] * 6]);
   });
 });
 
 describe("вибір ліхтарів", () => {
   const { nodes } = buildWorldFromTemplate("salt");
-  const { findClear } = buildLightVolume(nodes, EMPTY_RUNTIME, { min: new Vector3(-32, -8, -34), max: new Vector3(32, 14, 32) }, { isUnderground: true, daylight: 0, hasLampShadows: true });
+  const { findClear } = buildLightVolume(nodes, EMPTY_RUNTIME, { min: new Vector3(-32, -8, -34), max: new Vector3(32, 14, 32) }, { isUnderground: true, daylight: 0 });
   const space = buildWorldSpace(nodes);
   const toMm = ({ x, y, z }: Vector3): [number, number, number] => [x * 1000, y * 1000, z * 1000];
   const see = (from: Vector3, to: Vector3) => (space.findRayHit(toMm(from), toMm(to))?.share ?? 1) * from.distanceTo(to);
@@ -385,7 +489,7 @@ describe("вибір ліхтарів", () => {
   it("нагорі таверни світять свої лампи, а не люстри зали під підлогою", () => {
     const tavern = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Таверна")!.build();
     const inside = buildWorldSpace(tavern);
-    const volume = buildLightVolume(tavern, EMPTY_RUNTIME, { min: new Vector3(-10, -5, -9), max: new Vector3(10, 11, 9) }, { isUnderground: false, daylight: 1, hasLampShadows: false });
+    const volume = buildLightVolume(tavern, EMPTY_RUNTIME, { min: new Vector3(-10, -5, -9), max: new Vector3(10, 11, 9) }, { isUnderground: false, daylight: 1 });
     const camera = makeCamera([3.4, 15.6, 9.8], [0, 4.3, 0.5]);
     const cutaway = new Cutaway(new PartStates());
     cutaway.show(tavern, () => 0);
@@ -402,7 +506,7 @@ describe("вибір ліхтарів", () => {
     const camera = makeCamera([0, 9, 3], [0, 2, 0]);
     for (const thick of [200, 250, 300]) for (const height of [2500, 2650, 2800, 2950]) {
       const slab = { id: "slab", kind: "block", at: [0, height, 0], yaw: 0, size: [15_000, thick, 15_000], material: "timber", shape: "box" } as unknown as WorldNode;
-      const [volume, floor] = [buildLightVolume([slab], EMPTY_RUNTIME, { min: new Vector3(-8, 0, -8), max: new Vector3(8, 6, 8) }, { isUnderground: false, daylight: 0, hasLampShadows: false }), buildWorldSpace([slab])];
+      const [volume, floor] = [buildLightVolume([slab], EMPTY_RUNTIME, { min: new Vector3(-8, 0, -8), max: new Vector3(8, 6, 8) }, { isUnderground: false, daylight: 0 }), buildWorldSpace([slab])];
       const probes = probeLamp({ id: "lamp", at: new Vector3(0, 1, 0), power: 40, reach: 6 }, volume.findClear);
       const findClear = (from: Vector3, to: Vector3) => (floor.findRayHit(toMm(from), toMm(to))?.share ?? 1) * from.distanceTo(to);
       expect(probes.length).toBeGreaterThan(1);
@@ -414,7 +518,7 @@ describe("вибір ліхтарів", () => {
   it("прохід залою таверни туди й назад міняє набір ламп не частіше, ніж раз на чотири метри", () => {
     const tavern = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Таверна")!.build();
     const inside = buildWorldSpace(tavern);
-    const volume = buildLightVolume(tavern, EMPTY_RUNTIME, { min: new Vector3(-10, -5, -9), max: new Vector3(10, 11, 9) }, { isUnderground: false, daylight: 1, hasLampShadows: false });
+    const volume = buildLightVolume(tavern, EMPTY_RUNTIME, { min: new Vector3(-10, -5, -9), max: new Vector3(10, 11, 9) }, { isUnderground: false, daylight: 1 });
     const lamps = new Lamps(3, false);
     lamps.show(tavern, EMPTY_RUNTIME);
     lamps.survey(volume.findClear, (from, to) => inside.findRayHit(toMm(from), toMm(to))?.supportId);
@@ -440,7 +544,7 @@ describe("вибір ліхтарів", () => {
   it("унизу склепу лампа схованого верхнього поверху не займає місця", () => {
     const crypt = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Склеп")!.build();
     const inside = buildWorldSpace(crypt);
-    const { findClear } = buildLightVolume(crypt, EMPTY_RUNTIME, { min: new Vector3(-6, -5, -7), max: new Vector3(6, 7, 7) }, { isUnderground: false, daylight: 0, hasLampShadows: false });
+    const { findClear } = buildLightVolume(crypt, EMPTY_RUNTIME, { min: new Vector3(-6, -5, -7), max: new Vector3(6, 7, 7) }, { isUnderground: false, daylight: 0 });
     const camera = makeCamera([0, 10, 5], [0, -3.6, 0]);
     const cutaway = new Cutaway(new PartStates());
     cutaway.show(crypt, () => 0);
@@ -620,7 +724,7 @@ describe("карти тіней", () => {
 describe("світло в точці", () => {
   it("над схилом вальмового даху видно небо аж до скосу", () => {
     const roof = { id: "roof", kind: "roof", at: [0, 3000, 0], yaw: 0, size: [12000, 5000, 12000], material: "thatch", shape: "hip" } as WorldNode;
-    const volume = buildLightVolume([roof], EMPTY_RUNTIME, { min: new Vector3(-10, 0, -10), max: new Vector3(10, 9, 10) }, { isUnderground: false, daylight: 1, hasLampShadows: true });
+    const volume = buildLightVolume([roof], EMPTY_RUNTIME, { min: new Vector3(-10, 0, -10), max: new Vector3(10, 9, 10) }, { isUnderground: false, daylight: 1 });
     expect(Math.min(...[-4.5, 4.5].flatMap((side) => [volume.readSky(side, 7.6, 0), volume.readSky(0, 7.6, side)]))).toBeGreaterThan(0.9);
     expect(volume.readSky(0, 3.4, 0)).toBeLessThan(0.7);
     volume.dispose();
@@ -628,18 +732,18 @@ describe("світло в точці", () => {
 
   it("біля вогню яскравіше, поза сіткою — нічого", () => {
     const bounds = { min: new Vector3(-8, 0, -8), max: new Vector3(8, 4, 8) };
-    const volume = buildLightVolume([makeLight("a", 0)], EMPTY_RUNTIME, bounds, { isUnderground: false, daylight: 0, hasLampShadows: true });
+    const volume = buildLightVolume([makeLight("a", 0)], EMPTY_RUNTIME, bounds, { isUnderground: false, daylight: 0 });
     expect(volume.readGlow(0, 1, 0)).toBeGreaterThan(volume.readGlow(3, 1, 0));
     expect(volume.readGlow(999, 1, 0)).toBe(0);
     volume.dispose();
   });
 
   const wall = { id: "wall", kind: "wall", at: [2000, 0, 0], yaw: 90, size: [8000, 3000, 400], material: "stone", openings: [], trim: "none" } as unknown as WorldNode;
-  const buildRoom = (nodes: WorldNode[], hasLampShadows: boolean) => buildLightVolume(nodes, EMPTY_RUNTIME, { min: new Vector3(-8, 0, -8), max: new Vector3(8, 4, 8) }, { isUnderground: false, daylight: 0, hasLampShadows });
+  const buildRoom = (nodes: WorldNode[]) => buildLightVolume(nodes, EMPTY_RUNTIME, { min: new Vector3(-8, 0, -8), max: new Vector3(8, 4, 8) }, { isUnderground: false, daylight: 0 });
   const readHidden = ({ occlusion, min }: LightVolume, x: number, y: number, z: number) => readTexel(occlusion, min, [x, y, z], 1) / 255;
 
   it("без тіней ліхтар не світить крізь стіну, а поруч і над нею — світить", () => {
-    const volume = buildRoom([makeLight("a", 0), wall], false);
+    const volume = buildRoom([makeLight("a", 0), wall]);
     expect(readHidden(volume, 4, 1, 0)).toBeGreaterThan(0.95);
     expect(readHidden(volume, 0.8, 1, 1)).toBe(0);
     expect(readHidden(volume, -4, 1, 0)).toBe(0);
@@ -648,7 +752,7 @@ describe("світло в точці", () => {
 
   it("тонка стіна навскіс теж заступає ліхтар", () => {
     for (const shift of [0, 100, 200, 300, 400]) {
-      const volume = buildRoom([makeLight("a", 0), { ...wall, at: [2000 + shift, 0, 0], yaw: 45, size: [12_000, 3000, 200] } as WorldNode], false);
+      const volume = buildRoom([makeLight("a", 0), { ...wall, at: [2000 + shift, 0, 0], yaw: 45, size: [12_000, 3000, 200] } as WorldNode]);
       expect(readHidden(volume, 4.3, 1, 0)).toBeGreaterThan(0.95);
       volume.dispose();
     }
@@ -662,14 +766,14 @@ describe("світло в точці", () => {
 
   it("стовп, на якому стоїть смолоскип, не кидає темної плями", () => {
     const post = { id: "post", kind: "block", at: [250, -1000, 250], yaw: 12, size: [150, 1950, 150], material: "timber", shape: "box" } as unknown as WorldNode;
-    const volume = buildRoom([{ ...makeLight("a", 250), at: [250, 1200, 250] } as WorldNode, post], false);
+    const volume = buildRoom([{ ...makeLight("a", 250), at: [250, 1200, 250] } as WorldNode, post]);
     expect(volume.occlusion.image.data!.some((value, index) => index % 4 && value > 0)).toBe(false);
     volume.dispose();
   });
 
   it("ліхтарі по різні боки стіни світять лише кожен у своїй кімнаті", () => {
     const lights = [makeLight("a", 0), makeLight("b", 4000)] as LightNode[];
-    const volume = buildRoom([...lights, wall], false);
+    const volume = buildRoom([...lights, wall]);
     const layers = pickWallLayers(lights);
     const readOwn = (id: string, x: number) => readTexel(volume.occlusion, volume.min, [x, 1, 1], layers.get(id)! + 1) / 255;
     expect([readOwn("a", 0), readOwn("b", 4)]).toEqual([0, 0]);
@@ -677,7 +781,7 @@ describe("світло в точці", () => {
     volume.dispose();
   });
 
-  it("шар лампи їде в decay поряд із розміром полумʼя, а з тінями лишається нульовим", () => {
+  it("шар лампи їде в decay поряд із розміром полумʼя, а з власною тінню лишає обʼєм осторонь", () => {
     const lights = [makeLight("a", 0), makeLight("b", 4000)] as LightNode[];
     const readLayers = (hasShadows: boolean) => {
       const lamps = new Lamps(2, hasShadows);
@@ -688,11 +792,12 @@ describe("світло в точці", () => {
       return found;
     };
     expect(readLayers(false)).toEqual([0, 1]);
-    expect(readLayers(true)).toEqual([0, 0]);
+    expect(readLayers(true)).toEqual([3, 3]);
+    expect(HIDE_LAMPS).toContain(`lamp.decay<${3 * 8}.?`);
   });
 
   it("смолоскип у клітинці стіни світить лише зі свого боку", () => {
-    const volume = buildRoom([makeLight("a", 1600), { ...wall, at: [1750, 0, 0] } as WorldNode], false);
+    const volume = buildRoom([makeLight("a", 1600), { ...wall, at: [1750, 0, 0] } as WorldNode]);
     expect(readHidden(volume, 0.2, 1, 0)).toBeLessThan(0.05);
     expect(readHidden(volume, 4, 1, 0)).toBeGreaterThan(0.95);
     expect(volume.readGlow(0.2, 1, 0)).toBeGreaterThan(3 * volume.readGlow(3.8, 1, 0));
@@ -728,7 +833,7 @@ describe("світло в точці", () => {
       { ...wall, at: [3000, -3000, 0], size: [6000, 3000, 400] },
       { ...makeLight("a", 0), at: [1500, -1500, 0] },
     ] as WorldNode[];
-    const volume = buildLightVolume(cellar, EMPTY_RUNTIME, { min: new Vector3(-8, -4, -8), max: new Vector3(8, 4, 8) }, { isUnderground: false, daylight: 0, hasLampShadows: false });
+    const volume = buildLightVolume(cellar, EMPTY_RUNTIME, { min: new Vector3(-8, -4, -8), max: new Vector3(8, 4, 8) }, { isUnderground: false, daylight: 0 });
     expect(readHidden(volume, 0, -1.5, 0)).toBe(0);
     for (const x of [3.8, 4.3, 5.3]) expect(readHidden(volume, x, -1.5, 0)).toBeGreaterThan(0.95);
     volume.dispose();
@@ -738,7 +843,7 @@ describe("світло в точці", () => {
     const forge = { id: "forge", kind: "prop", model: "forge", at: [250, 0, 250], yaw: 0, scale: 1 } as unknown as PropNode;
     const lamp = buildPropLight(forge, "glow")!;
     const flame = new Vector3(...lamp.at).divideScalar(1000);
-    const volume = buildRoom([forge, lamp], false);
+    const volume = buildRoom([forge, lamp]);
     expect(volume.readSky(flame.x, flame.y, flame.z)).toBe(0);
     expect(volume.readFlameSky(flame)).toBe(1);
     expect(findFlameStrength(1, volume.readFlameSky(flame))).toBeCloseTo(0.03);
@@ -748,7 +853,7 @@ describe("світло в точці", () => {
   it("горно в кузні й опівдні лишається головним світлом кімнати, а вночі світить на повну", () => {
     const smithy = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Кузня")!.build();
     const forge = smithy.find((node) => node.kind === "light" && node.style === "hearth")!;
-    const volume = buildLightVolume(smithy, EMPTY_RUNTIME, { min: new Vector3(-10, -2, -10), max: new Vector3(10, 9, 10) }, { isUnderground: false, daylight: 1, hasLampShadows: false });
+    const volume = buildLightVolume(smithy, EMPTY_RUNTIME, { min: new Vector3(-10, -2, -10), max: new Vector3(10, 9, 10) }, { isUnderground: false, daylight: 1 });
     const open = volume.readFlameSky(new Vector3(...forge.at).divideScalar(1000));
     expect(open).toBeGreaterThan(0.2);
     expect(findFlameStrength(1, open)).toBeGreaterThan(0.39);
@@ -758,16 +863,10 @@ describe("світло в точці", () => {
   });
 
   it("смолоскип у клітинці стіни світить від неї, а не гасне в ній", () => {
-    const volume = buildRoom([wall], true);
+    const volume = buildRoom([wall]);
     const [x, y, z] = wall.at.map((value) => value / 1000);
     expect(volume.findClear(new Vector3(x, y + 1, z), new Vector3(x + 3, y + 1, z))).toBe(3);
     expect(volume.findClear(new Vector3(x - 2, y + 1, z), new Vector3(x + 2, y + 1, z))).toBeLessThan(2);
-    volume.dispose();
-  });
-
-  it("де ліхтарі мають тіні, обʼєм їх не приглушує вдруге", () => {
-    const volume = buildRoom([makeLight("a", 0), wall], true);
-    expect(readHidden(volume, 4, 1, 0)).toBe(0);
     volume.dispose();
   });
 });
@@ -777,7 +876,7 @@ describe("печера під склепінням", () => {
     const vault = { id: "vault", kind: "block", at: [0, 5000, 0], yaw: 0, size: [16_000, 1000, 16_000], material: "stone", shape: "box" } as unknown as WorldNode;
     const bounds = { min: new Vector3(-8, 0, -8), max: new Vector3(8, 7, 8) };
     const readRow = (nodes: WorldNode[]) => {
-      const { light, min } = buildLightVolume(nodes, EMPTY_RUNTIME, bounds, { isUnderground: true, daylight: 0, hasLampShadows: true });
+      const { light, min } = buildLightVolume(nodes, EMPTY_RUNTIME, bounds, { isUnderground: true, daylight: 0 });
       return [0, 3].map((channel) => [1, 3, 5].map((x) => readTexel(light, min, [x, 0.6, 0], channel)));
     };
     const [lamp, sky] = readRow([makeLight("a", 0)]);
@@ -787,7 +886,7 @@ describe("печера під склепінням", () => {
   });
 
   const cave = { min: new Vector3(-8, 0, -8), max: new Vector3(8, 9, 8) };
-  const buildCave = (nodes: WorldNode[], hasLampShadows = true) => buildLightVolume(nodes, EMPTY_RUNTIME, cave, { isUnderground: true, daylight: 0, hasLampShadows });
+  const buildCave = (nodes: WorldNode[]) => buildLightVolume(nodes, EMPTY_RUNTIME, cave, { isUnderground: true, daylight: 0 });
 
   it("намальована стеля світла по всій ширині, а над нею темно", () => {
     const vault = { id: "vault", kind: "roof", shape: "vault", at: [0, 2500, 0], yaw: 30, size: [14_000, 3000, 14_000], thickness: 300, material: "stone" } as unknown as RoofNode;

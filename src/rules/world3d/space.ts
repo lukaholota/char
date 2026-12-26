@@ -1,6 +1,6 @@
 import { EMPTY_RUNTIME, type CutNode, type LadderNode, type TerrainNode, type WaterNode, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
-import { listPassages, type Passage } from "./passages";
-import { BLOCKS_MOVE, buildNodeSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, TERRAIN_THICKNESS, type Solid } from "./solids";
+import { listPassages, listSlits, type Passage, type Slit } from "./passages";
+import { BLOCKS_EFFECT, BLOCKS_MOVE, buildSceneSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, TERRAIN_THICKNESS, type Solid } from "./solids";
 import { rotateFlat, toRadians, type Vec3Mm } from "./units";
 
 const BUCKET_MM = 2000;
@@ -12,6 +12,9 @@ const MAX_WALK_SLOPE = 1.05;
 export const isSteep = ({ slope }: Pick<Surface, "slope">) => slope > MAX_WALK_SLOPE;
 
 export type Body = { radius: number; height: number };
+/// Найбільша різниця висот двох сусідніх місць, яку пояснює сам схил між ними.
+export const findSlopeAllowance = (flatMm: number, from: Pick<Surface, "slope">, to: Pick<Surface, "slope">) => STEP_UP_MM + flatMm * Math.max(from.slope, to.slope);
+
 /// isDeep — тіло пливе: опори під ногами немає; isWading — води вище колін, але дно під ногами.
 export type Surface = { y: number; supportId: string; isDifficult: boolean; isDeep?: true; isWading?: true; slope: number };
 export type RayHit = { supportId: string; point: Vec3Mm; share: number };
@@ -33,6 +36,7 @@ export type WorldSpace = {
   findWaterTop: (point: Vec3Mm) => number | null;
   ladders: LadderNode[];
   passages: Passage[];
+  slits: Slit[];
   zones: ZoneNode[];
 };
 
@@ -172,7 +176,7 @@ function createRaySearch(buckets: ReadonlyMap<number, PlacedSolid[]>, count: num
 
 /// Один і той самий простір рахують сервер і клієнт: сервер перевіряє хід, клієнт показує той самий шлях до підтвердження.
 export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRuntime = EMPTY_RUNTIME): WorldSpace {
-  const solids = nodes.flatMap((node) => buildNodeSolids(node, runtime));
+  const solids = buildSceneSolids(nodes, runtime);
   const buckets = indexSolids(solids);
   const listSolidsAlong = createRaySearch(buckets, solids.length);
   const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
@@ -220,7 +224,8 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
       if (surfaces.some((surface) => surface.supportId === solid.supportId && Math.abs(surface.y - y) <= SEAM_MM)) continue;
       surfaces.push({ y, supportId: solid.supportId, isDifficult: isInDifficultZone(x, y, z), slope: findSlope(solid) });
     }
-    const isBuried = ({ y }: Surface) => surfaces.some((other) => other.y > y + SEAM_MM && other.y <= y + STEP_UP_MM);
+    /// Крута скеля при краю моста підлоги не ховає: на ній самій не стоять.
+    const isBuried = ({ y }: Surface) => surfaces.some((other) => other.y > y + (isSteep(other) ? SEAM_MM : 0) && other.y <= y + STEP_UP_MM);
     return surfaces.filter((surface) => !isBuried(surface));
   };
   const listSurfaces = (x: number, z: number) => listAllSurfaces(x, z).filter((surface) => !isSteep(surface));
@@ -278,7 +283,7 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
 
   const findWaterTop = ([x, y, z]: Vec3Mm) => waters.find((water) => isInsideBox(water, x, z) && y < water.at[1] && y > water.at[1] - water.size[1] - 2000)?.at[1] ?? null;
 
-  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), zones };
+  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), slits: nodes.flatMap(listSlits).filter(([front, back]) => isRayClear(front, back, BLOCKS_EFFECT)), zones };
 }
 
 /// Частка відрізка, на якій промінь входить у тіло.

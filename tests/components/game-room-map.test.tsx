@@ -331,6 +331,25 @@ describe("мапа кімнати", () => {
     slot.remove();
   });
 
+  it("на компʼютері вкладка героя закриває вибір цілі, повертає витрачене раз і показує лист", () => {
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    const giveBack = vi.fn();
+    render(
+      <ToolPanelSlotContext.Provider value={slot}>
+        <GameRoomMap view={gmView()} />
+      </ToolPanelSlotContext.Provider>,
+    );
+    act(() => useMapTargetingStore.setState({ targeting: { sessionId: 7, blessing: { title: "Благословення" }, maxPicks: 3, picks: [], spending: { giveBack } } }));
+    expect(within(slot).getByRole("region", { name: "Благословення" })).toBeTruthy();
+
+    act(() => showRoomTab("hero"));
+    expect(useMapTargetingStore.getState().targeting).toBeNull();
+    expect(slot.childElementCount).toBe(0);
+    expect(giveBack).toHaveBeenCalledTimes(1);
+    slot.remove();
+  });
+
   it("на компʼютері «Вигляд» у бічній колонці не ховає портрети з мапи, а куток біля них тягне їхній розмір", () => {
     const slot = document.createElement("div");
     document.body.append(slot);

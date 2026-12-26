@@ -6,9 +6,11 @@ import { findSpellPresentation } from "./spell-presentations";
 
 /// Зона, що стоїть на місці, доки її не приберуть: `volume` уже там, де її показують.
 export type StandingZone = Pick<ZoneView, "id" | "spell" | "choice" | "ruleset" | "volume" | "ageMs">;
+/// Куди й як швидко тече вміст зони, метрів за секунду в шумі.
+export type ZoneDrift = { ahead: number; up: number };
 export type ZoneLook = {
   palette: EffectPalette;
-  cloud: { look: CloudLook; strength: number } | null;
+  cloud: { look: CloudLook; strength: number; drift?: ZoneDrift } | null;
   wash: WashStep["look"] | null;
   strands: Pick<StrandsStep, "form" | "amount" | "width"> | null;
 };
@@ -25,9 +27,10 @@ const RADIANT = paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a");
 const THORNS = paint("#7d6a48", "#5a4c2c", "#241f12", "#12130a");
 
 const fill = (palette: EffectPalette, look: CloudLook, strength: number, wash: ZoneLook["wash"] = null): ZoneLook => ({ ...BLANK, palette, cloud: { look, strength }, wash });
+const flow = (look: ZoneLook, ahead: number, up: number): ZoneLook => ({ ...look, cloud: look.cloud && { ...look.cloud, drift: { ahead, up } } });
 const mark = (palette: EffectPalette): ZoneLook => ({ ...BLANK, palette, wash: "light" });
 
-/// Те, що не має власного показу накладання: спільна механіка, різниця лише в барві й густині.
+/// Зони, що стоять інакше, ніж накладалися, або не мають показу накладання: спільна механіка, різниця лише в барві й густині.
 const ZONES: Readonly<Record<string, ZoneLook>> = {
   "stinking-cloud": fill(paint("#f3f3a4", "#c2bb46", "#6f6a20", "#2c2a0e"), "mist", 1.1),
   "insect-plague": fill(paint("#8d7a52", "#4d3f26", "#2a2113", "#0f0b06"), "murk", 1.3),
@@ -49,7 +52,9 @@ const ZONES: Readonly<Record<string, ZoneLook>> = {
   "wall-of-thorns": { ...BLANK, palette: THORNS, strands: { form: "thorns", amount: 230, width: 0.055 }, wash: "roots" },
   "evards-black-tentacles": { ...BLANK, palette: paint("#5a4d70", "#2c2239", "#160f20", "#07040b"), strands: { form: "vines", amount: 90, width: 0.12 }, wash: "slick" },
   "zone-of-truth": mark(RADIANT),
-  "silence": mark(paint("#f3f4f8", "#b9bfd0", "#6f7792", "#2a2e3d")),
+  "gust-of-wind": flow(fill(paint("#e9e2cf", "#b8ad95", "#8f7d4c", "#5b4024"), "mist", 0.7, "blown"), 2.6, 0),
+  "dust-devil": flow(fill(paint("#f0dfba", "#b99a66", "#7a6040", "#2e2417"), "mist", 1.2, "ring"), 0, 1.6),
+  "silence": fill(paint("#ffffff", "#d3dcf0", "#7d86a0", "#20242f"), "mist", 0.06, "light"),
 };
 
 /// Незнайома зона теж має видиму межу: гравець мусить знати, куди не ставати.
@@ -60,9 +65,10 @@ export function findZoneLook(ruleset: Ruleset, spell: string, choice?: string | 
 }
 
 function findPlainZoneLook(ruleset: Ruleset, spell: string): ZoneLook {
+  if (ZONES[spell]) return ZONES[spell];
   const shown = findSpellPresentation(ruleset, spell);
   const lasting = shown?.steps.filter(isZoneStep) ?? [];
-  if (!shown || !lasting.length) return ZONES[spell] ?? mark(shown?.palette ?? ARCANE);
+  if (!shown || !lasting.length) return mark(shown?.palette ?? ARCANE);
   return lasting.reduce<ZoneLook>((look, step) => ({ ...look, [step.kind]: step.kind === "wash" ? step.look : step }), { ...BLANK, palette: shown.palette });
 }
 

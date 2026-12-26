@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 
 const SPELL_POINTS_MUTATION = "spell-points";
 
-export type SpellPoints = { isActive: boolean; current: number; max: number; levels: number[]; change: (amount: number) => void };
+export type SpellPoints = { isActive: boolean; current: number; max: number; levels: number[]; change: (amount: number) => Promise<boolean> };
 
 export function useSpellPoints(pers: PersWithRelations, maxSlots: readonly number[]): SpellPoints {
   const router = useRouter();
@@ -27,15 +27,18 @@ export function useSpellPoints(pers: PersWithRelations, maxSlots: readonly numbe
     if (!hasPendingMutation(SPELL_POINTS_MUTATION)) setSpent(pers.spellPointsSpent ?? 0);
   }, [pers.spellPointsSpent, hasPendingMutation]);
 
-  const change = (amount: number) => {
+  const change = async (amount: number) => {
     setSpent((value) => Math.max(0, Math.min(max, value + amount)));
     const version = startMutation(SPELL_POINTS_MUTATION);
     const operation = { kind: "spell-points" as const, amount, operationId: createOperationId(), persId: pers.persId, createdAt: new Date().toISOString() };
-    void commitOperation(operation, (operationId) => changeSpellPoints(pers.persId, amount, operationId)).then((outcome) => {
-      if (!finishMutation(SPELL_POINTS_MUTATION, version) || outcome.queued) return;
+    const outcome = await commitOperation(operation, (operationId) => changeSpellPoints(pers.persId, amount, operationId));
+    const isLatest = finishMutation(SPELL_POINTS_MUTATION, version);
+    if (outcome.queued) return true;
+    if (isLatest) {
       if (outcome.result.success) setSpent(outcome.result.spellPointsSpent);
       router.refresh();
-    });
+    }
+    return outcome.result.success;
   };
 
   const current = findCastingSpellPoints(findPersHouseRules(pers).magicSystem, maxSlots, spent);

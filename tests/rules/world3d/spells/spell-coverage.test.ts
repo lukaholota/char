@@ -59,6 +59,16 @@ describe("автоматичні перевірки постановки", () =>
     expect(findProblems(fireball.shown, fireball.profile)).toEqual([]);
     expect(findProblems(shown, profile)).toContain(problem);
   });
+
+  it("кристали без радіуса заповнюють зону, з власним радіусом — ні", () => {
+    const pointed = show("magic-missile").profile;
+    const cone = show("cone-of-cold").shown;
+    const zone = cone.steps.filter(({ kind }) => kind === "crystals");
+    const underTarget = zone.map((step) => ({ ...step, meters: 0.5 }) as (typeof zone)[number]);
+    expect(zone.length).toBeGreaterThan(0);
+    expect(findProblems({ ...cone, steps: zone }, pointed)).toContain("заповнює зону, якої немає в правилі");
+    expect(findProblems({ ...cone, steps: underTarget }, pointed)).toEqual([]);
+  });
 });
 
 describe("пошук двійників", () => {

@@ -1,10 +1,11 @@
 import { Vector3, Vector4 } from "three";
 import type { CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, WashStep } from "@/rules/world3d/spells/effect-steps";
-import { findDirection, type SpellVolume } from "@/rules/world3d/volumes";
+import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { breakSyllables, dropVeil, growCrystals, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
 import { drawCircles, growStrands } from "./stage-circles";
+import { drawFigure } from "./stage-figures";
 import { listSpots } from "./stage-spots";
 import { drawSlash } from "./stage-strikes";
 
@@ -13,7 +14,7 @@ type Builders = { [Kind in EffectStepKind]: (stage: EffectStage, show: EffectSho
 
 const BUILDERS: Builders = {
   gather: gatherPower, flight: launchFlight, cloud: openCloud, sparks: scatterSparks, wash: washSurfaces, flash: lightFlash,
-  beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands,
+  beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -35,14 +36,19 @@ function gatherPower(stage: EffectStage, { from, findPalm, startAt, colors, roll
   }
 }
 
-function launchFlight({ ribbons }: EffectStage, { from, startAt, marks, center, schedule, volume, colors, roll }: EffectShow, step: FlightStep) {
+/// Частка життя шматка, після якої він тане: до влучання летить цілий.
+const CHIP_STAYS = 0.72;
+function launchFlight({ ribbons, sparks }: EffectStage, { from, startAt, marks, center, schedule, volume, colors, roll }: EffectShow, step: FlightStep) {
   const ends = volume ? [{ point: center, impactAt: startAt + schedule.impact / 1000 }] : marks;
   ends.forEach(({ point, impactAt }, index) => {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
     ribbons.draw({
       mode: "trail", points: bendPath(from, point, step.path, roll), bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),
-      width: step.width, jag: step.path === "wander" ? 0.12 : 0, dark: step.head === "void" ? 0.95 : 0, glow: 3.4, isHeadless: step.head === "shaft",
-    }, colors.core, colors.body);
+      width: step.width, jag: step.path === "wander" ? 0.12 : 0, dark: step.head === "void" ? 0.95 : step.head === "orb" ? 0.45 : 0, glow: step.head === "orb" ? 1.7 : 3.4, isHeadless: step.head === "shaft",
+    }, step.head === "orb" ? colors.body : colors.core, colors.body);
+    if (!step.carries) return;
+    const way = point.clone().sub(from);
+    sparks.throw({ at: from, way: [way.x, way.y, way.z], bornAt, lasts: (impactAt - bornAt) / CHIP_STAYS, size: step.carries.size, pull: impactAt - bornAt, limit: 99, seed: roll(), move: 4, glow: 1, chip: step.carries.chip }, colors.core);
   });
 }
 
@@ -65,13 +71,16 @@ function findHold({ from, center }: EffectShow, volume: SpellVolume) {
   return new Vector4(aside.x, aside.y, aside.z, Math.min(HAND_LIMIT, Math.max(0, along)));
 }
 
-/// Рука ще випростується, коли полумʼя вже зірвалося: воно йде за долонею, а коли рука опускається — лишається, де було.
+/// Полумʼя йде за долонею, поки рука простягнута, хай і вгору; коли рука опускається — лишається, де було.
+const STRETCHED = 0.75;
 function gripPalm(stage: EffectStage, show: EffectShow, volume: SpellVolume) {
   const hold = findHold(show, volume);
   const reach = stage.findReach(show);
+  let farthest = hold.w;
   stage.follow({ until: show.startAt + show.schedule.end / 1000, step: () => {
     const next = findHold({ ...show, from: show.findPalm() }, volume);
-    if (next.w >= hold.w) stage.clouds.grip(reach, hold.copy(next));
+    farthest = Math.max(farthest, next.w);
+    if (next.w >= farthest * STRETCHED) stage.clouds.grip(reach, hold.copy(next));
   } });
   return hold;
 }
@@ -87,7 +96,7 @@ function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
   }
 }
 
-const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick"];
+const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool"];
 function washSurfaces(stage: EffectStage, show: EffectShow, step: WashStep) {
   const volume = step.meters === null ? show.volume : null;
   for (const { at, when } of listSpots(show, step)) {
@@ -108,28 +117,89 @@ const listBall = (roll: () => number): [number, number, number] => {
   return [Math.cos(turn) * flat, height, Math.sin(turn) * flat];
 };
 
+/// Іскри від удару в тіло летять нерівно: голки різної довжини, жмут зсунутий, третина осідає на землю.
+const CAP_LEAN = 0.45;
+const CAP_FALL = 9;
 function scatterSparks(stage: EffectStage, show: EffectShow, step: SparksStep) {
   const { roll } = show;
   const reach = step.place === "center" ? show.reach : null;
+  const isCap = step.form === "ball" && step.place === "targets" && !step.chip;
+  /// Іскри на тілі чи в руці міряються тілом, а не зоною, в якій воно стоїть.
+  const zone = step.place === "center" ? show.volume : null;
   for (const { at, when } of listSpots(show, step)) {
+    const lean = scaleWay(listBall(roll), isCap ? CAP_LEAN : 0);
     const away = at.clone().sub(show.from).normalize();
     if (step.opensMs && show.volume) { rideFront(stage, show, step, at, when); continue; }
+    const band = findSwirlBand(at, zone);
     for (let index = 0; index < step.amount; index += 1) {
       /// Втягування зони йде від самого її краю, а не з аршина довкола середини.
       const isDrawnIn = step.form === "inward" && reach !== null && show.volume !== null;
-      const way = aimSpark(isDrawnIn && isFromApex(show.volume!) ? { ...step, form: "cone" } : step, show, away);
+      const [x, y, z] = turnInward(zone, aimSpark(isDrawnIn && isFromApex(show.volume!) ? { ...step, form: "cone" } : step, show, away));
+      const way: [number, number, number] = [x + lean[0], y + lean[1], z + lean[2]];
+      const pull = isCap && index % 3 === 0 ? Math.max(step.pull, CAP_FALL) : step.pull;
       const limit = reach && show.volume ? Math.min(reach.read(way), show.volume.sizeFeet * 0.3048) * 0.98 : 99;
-      const spot = step.form === "rise" ? spreadUp(at, show, limit, way) : at;
-      const speed = step.speed * (0.35 + roll() * 0.65);
+      const spot = step.form === "rise" ? spreadUp(at, zone, roll, limit, way) : step.form === "swirl" ? band.spot : at;
+      const speed = step.speed * (isCap ? 0.2 + 1.1 * roll() ** 1.8 : 0.35 + roll() * 0.65);
       const move = step.form === "swirl" ? 1 : step.form === "inward" ? 2 : 0;
-      const vector: [number, number, number] = move === 1 ? [0.3 + roll() * (show.volume ? show.volume.sizeFeet * 0.26 : 0.8), roll() * 2 - 0.6, step.speed * (0.7 + roll() * 0.6)] : move === 2 ? scaleWay(way, isDrawnIn ? limit * (0.35 + roll() * 0.65) : 0.9) : [way[0] * speed, way[1] * speed, way[2] * speed];
-      stage.sparks.throw({ at: spot, way: vector, bornAt: when + roll() * (step.form === "rise" || move === 1 ? step.lasts * 0.0004 : 0.05), lasts: (step.lasts / 1000) * (0.35 + roll() * 0.6), size: step.size * (0.5 + roll()), pull: step.pull, limit, seed: roll(), move, glow: 6 }, show.colors[step.tint]);
+      const vector: [number, number, number] = move === 1 ? [rollSwirl(zone, roll), band.low + roll() * band.tall, step.speed * (0.7 + roll() * 0.6)] : move === 2 ? scaleWay(way, isDrawnIn ? limit * (0.35 + roll() * 0.65) : 0.9) : [way[0] * speed, way[1] * speed, way[2] * speed];
+      const bornAt = when + roll() * (step.form === "rise" || move === 1 ? step.lasts * 0.0004 : 0.05);
+      const lasts = (step.lasts / 1000) * (0.35 + roll() * 0.6);
+      /// Жар спершу летить своїм напрямком і лише потім підіймається: у зоні мають бути обидва кінці.
+      const share = Math.min(...[pull, 0].map((pull) => findShareInside(zone, spot, findSparkTravel(vector, move, lasts, pull, limit))));
+      stage.sparks.throw({ at: spot, way: move === 1 ? [vector[0] * share, vector[1] * share, vector[2]] : scaleWay(vector, share), bornAt, lasts, size: step.size * (step.chip ? 0.75 + roll() * 0.5 : 0.5 + roll()), pull: move !== 2 && pull < 0 ? pull * share : pull, limit: limit * share, seed: roll(), move, glow: step.chip ? 1 : 6, chip: step.chip }, show.colors[step.tint]);
     }
   }
 }
 
 const isFromApex = ({ shape }: SpellVolume) => shape === "cone" || shape === "line";
+/// sizeFeet куба — його сторона, а кулі — радіус.
+const rollSwirl = (volume: SpellVolume | null, roll: () => number) => !volume ? 0.3 + roll() * 0.8 : volume.shape === "cube" ? Math.min(volume.sizeFeet * 0.14, 0.3 + roll() * volume.sizeFeet * 0.13) : 0.3 + roll() * volume.sizeFeet * 0.26;
 const scaleWay = ([x, y, z]: readonly [number, number, number], by: number): [number, number, number] => [x * by, y * by, z * by];
+
+/// Куб і циліндр стоять на своїй точці, а не довкола неї.
+const findStandingAxis = (volume: SpellVolume | null) => volume?.shape === "cube" ? findDirection(volume.yaw, volume.pitch) : volume?.shape === "cylinder" ? [0, 1, 0] : null;
+
+/// Вихор кружляє довкола осі зони, а не довкола грані, з якої куб викинуто.
+function findSwirlBand(at: Vector3, volume: SpellVolume | null) {
+  const axis = findStandingAxis(volume);
+  if (!volume || !axis) return { spot: at, low: -0.6, tall: 2 };
+  const half = (volume.shape === "cube" ? volume.sizeFeet : volume.heightFeet ?? volume.sizeFeet) * 0.1524;
+  const tall = Math.min(1, half);
+  return { spot: new Vector3(at.x + axis[0] * half, at.y + axis[1] * tall, at.z + axis[2] * half), low: tall * -0.5, tall };
+}
+
+/// Напрямок назад віддзеркалюється всередину зони.
+function turnInward(volume: SpellVolume | null, way: [number, number, number]): [number, number, number] {
+  const axis = findStandingAxis(volume);
+  if (!axis) return way;
+  const behind = Math.min(0, way[0] * axis[0] + way[1] * axis[1] + way[2] * axis[2]) * 2;
+  return [way[0] - axis[0] * behind, way[1] - axis[1] * behind, way[2] - axis[2] * behind];
+}
+
+/// Куди іскра дістанеться до згасання; рух той самий, що у VERTEX іскор, без падіння.
+const DRAG = 1.9;
+function findSparkTravel(vector: readonly [number, number, number], move: 0 | 1 | 2, lasts: number, pull: number, limit: number): Vector3 {
+  if (move === 2) return new Vector3(...vector);
+  if (move === 1) return new Vector3(vector[0], vector[1] + Math.max(0, -pull) * lasts, 0);
+  const gone = (1 - Math.exp(-DRAG * lasts)) / DRAG;
+  const travel = new Vector3(...vector).multiplyScalar(gone).clampLength(0, limit);
+  return travel.setY(travel.y + (Math.max(0, -pull) * (lasts - gone)) / DRAG);
+}
+
+/// Яку частку шляху можна пройти, не вилетівши за зону. Конус і лінію тримає сам напрямок, а стіна росте з усієї основи.
+const HALVINGS = 8;
+function findShareInside(volume: SpellVolume | null, at: Vector3, travel: Vector3): number {
+  if (!volume || isFromApex(volume) || volume.shape === "wall") return 1;
+  const isInside = (share: number) => isPointInVolume(volume, [(at.x + travel.x * share) * 1000, (at.y + travel.y * share) * 1000, (at.z + travel.z * share) * 1000]);
+  if (isInside(1)) return 1;
+  let [inside, outside] = [0, 1];
+  for (let step = 0; step < HALVINGS; step += 1) {
+    const middle = (inside + outside) / 2;
+    if (isInside(middle)) inside = middle;
+    else outside = middle;
+  }
+  return inside * 0.98;
+}
 
 /// Скалки тримаються самого хребта хвилі й ніколи не вилітають за нього.
 function rideFront(stage: EffectStage, show: EffectShow, step: SparksStep, at: Vector3, when: number) {
@@ -138,9 +208,12 @@ function rideFront(stage: EffectStage, show: EffectShow, step: SparksStep, at: V
   const start = isFromApex(volume!) ? show.from : at;
   const back = at.clone().sub(start);
   for (let index = 0; index < step.amount; index += 1) {
-    const [x, y, z] = aimSpark(step, show, UP);
-    const share = far * (1 - 0.5 * roll() ** 2.2);
-    stage.sparks.throw({ at: start, way: [x * share + back.x, y * share + back.y, z * share + back.z], bornAt: when, lasts: (step.lasts / 1000) * (0.75 + roll() * 0.25), size: step.size * (0.35 + 2.2 * roll() ** 4), pull: step.opensMs! / 1000, limit: Math.min(reach?.read([x, y, z]) ?? 99, far) * 0.97, seed: roll(), move: 3, glow: 2.6 }, show.colors[step.tint]);
+    const [x, y, z] = turnInward(volume, aimSpark(step, show, UP));
+    const limit = Math.min(reach?.read([x, y, z]) ?? 99, far) * 0.97;
+    const way = new Vector3(x, y, z).multiplyScalar(far * (1 - 0.5 * roll() ** 2.2));
+    const share = findShareInside(volume, at, way.clone().clampLength(0, limit));
+    way.multiplyScalar(share).add(back);
+    stage.sparks.throw({ at: start, way: [way.x, way.y, way.z], bornAt: when, lasts: (step.lasts / 1000) * (0.75 + roll() * 0.25), size: step.size * (step.chip ? 0.75 + roll() * 0.5 : 0.35 + 2.2 * roll() ** 4), pull: step.opensMs! / 1000, limit: limit * share, seed: roll(), move: 3, glow: step.chip ? 1 : 2.6, chip: step.chip }, show.colors[step.tint]);
   }
 }
 
@@ -159,8 +232,9 @@ function aimSpark({ form }: SparksStep, { roll, volume }: EffectShow, away: Vect
 }
 
 /// Жар підіймається з усього вигорілого місця, а не з однієї точки.
-function spreadUp(at: Vector3, { roll, volume }: EffectShow, limit: number, way: readonly [number, number, number]) {
+function spreadUp(at: Vector3, volume: SpellVolume | null, roll: () => number, limit: number, way: readonly [number, number, number]) {
   if (!volume) return new Vector3(at.x + (roll() - 0.5) * 0.5, at.y + (roll() - 0.6) * 0.9, at.z + (roll() - 0.5) * 0.5);
-  const [reach, turn] = [Math.sqrt(roll()) * volume.sizeFeet * 0.2, roll() * Math.PI * 2];
-  return new Vector3(at.x + Math.cos(turn) * reach, at.y + (way[1] - 0.8) * Math.min(1, limit * 0.3), at.z + Math.sin(turn) * reach);
+  const [reach, turn] = [Math.sqrt(roll()) * volume.sizeFeet * (volume.shape === "cube" ? 0.14 : 0.2), roll() * Math.PI * 2];
+  const offset = new Vector3(...turnInward(volume, [Math.cos(turn) * reach, (way[1] - 0.8) * Math.min(1, limit * 0.3), Math.sin(turn) * reach]));
+  return offset.multiplyScalar(findShareInside(volume, at, offset)).add(at);
 }

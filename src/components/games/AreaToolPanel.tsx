@@ -179,7 +179,7 @@ function SpellPicker({ sessionId, onPick }: { sessionId: number; onPick: (start:
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Заклинання: вогняна куля…"
-          className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/60 pl-9 pr-3 text-base text-slate-100 placeholder:text-slate-500"
+          className="h-11 w-full rounded-xl border border-white/10 bg-slate-950/60 pl-9 pr-3 text-base text-slate-100 placeholder:text-slate-400"
         />
       </label>
       {list === "loading" ? (

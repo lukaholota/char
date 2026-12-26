@@ -50,9 +50,9 @@ export function JournalComposer({ sessionId, isGm }: { sessionId: number; isGm: 
           enterKeyHint="send"
           placeholder={isForGm && !isGm ? "Написати лише майстру…" : "Написати в журнал…"}
           aria-label="Повідомлення в журнал"
-          className="block max-h-28 min-h-10 w-full resize-none rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-base text-slate-100 placeholder:text-slate-500 [field-sizing:content] focus:border-arcane-400/60 focus:outline-none"
+          className="block max-h-28 min-h-10 w-full resize-none rounded-lg border border-white/15 bg-slate-950 px-3 py-2 text-base text-slate-100 placeholder:text-slate-400 [field-sizing:content] focus:border-arcane-400/60 focus:outline-none"
         />
-        {text.length >= COUNTER_FROM ? <span className="pointer-events-none absolute bottom-1 right-2 text-[11px] tabular-nums text-slate-500">{text.length}/{JOURNAL_MESSAGE_LENGTH}</span> : null}
+        {text.length >= COUNTER_FROM ? <span className="pointer-events-none absolute bottom-1 right-2 text-[11px] tabular-nums text-slate-400">{text.length}/{JOURNAL_MESSAGE_LENGTH}</span> : null}
       </div>
       {isGm ? null : (
         <button

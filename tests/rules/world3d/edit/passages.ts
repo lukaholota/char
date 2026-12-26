@@ -7,8 +7,9 @@ const HEAD_ROOM = 1900;
 const STAIR_FOOT = 800;
 const HATCH = 1300;
 const SLACK = 40;
-/// Стільці засувають під стіл, а килим лежить під усім.
-const TUCKED = ["stool", "chair", "bench", "armchair", "rug"];
+/// Стільці засувають під стіл, а килим і шкура лежать під усім.
+const SPREAD = ["rug", "hide"];
+const TUCKED = ["stool", "chair", "bench", "armchair", ...SPREAD];
 
 /// Контрфорс спирається на стіну спиною, тож увесь стоїть перед своєю точкою.
 const BACKED = ["fortress-buttress"];
@@ -51,7 +52,7 @@ function listPassages(node: WorldNode): Zone[] {
 
 export function findBlockedPassages(nodes: readonly WorldNode[]): string[] {
   const passages = nodes.flatMap(listPassages);
-  return nodes.filter((node) => node.kind === "prop" && node.model !== "rug").flatMap((node) => {
+  return nodes.filter((node) => node.kind === "prop" && !SPREAD.includes(node.model)).flatMap((node) => {
     const thing = buildPropZone(node as PropNode);
     return passages.filter((zone) => isOverlapping(zone, thing)).map((zone) => `${zone.name} × ${thing.name}`);
   });

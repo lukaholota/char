@@ -73,14 +73,14 @@ class TargetGuide implements WorldExtension {
       isFoeAdjacent: foes.some((foe) => isWithinFeet(findGapMm(toSide(attacker), toSide(foe)), CLOSE_FEET)),
     });
     const bonus = notes.coverBonus ? ` (+${notes.coverBonus} до ${kind === "save" ? "ряткидка Спритності" : "КБ"})` : "";
+    const cover = COVER_NAMES[line.cover] && !isHeal && line.cover !== "total" ? `${COVER_NAMES[line.cover]}${bonus}` : null;
     const facts = [
       formatFeet(line.gapMm),
       Math.abs(line.riseMm) >= LEVEL_GAP_MM ? `${formatFeet(Math.abs(line.riseMm))} ${line.riseMm > 0 ? "вище" : "нижче"}` : null,
       REACH_TEXTS[notes.reach],
-      COVER_NAMES[line.cover] && !isHeal && line.cover !== "total" ? `${COVER_NAMES[line.cover]}${bonus}` : null,
       ...conditions,
     ].filter((fact) => fact !== null);
-    return { facts, advantages: notes.advantages, disadvantages: notes.disadvantages, warnings: [...(notes.reach === "beyond" ? ["задалеко — не дістає"] : []), ...notes.warnings] };
+    return { facts, cover, advantages: notes.advantages, disadvantages: notes.disadvantages, warnings: [...(notes.reach === "beyond" ? ["задалеко — не дістає"] : []), ...notes.warnings] };
   }
 }
 

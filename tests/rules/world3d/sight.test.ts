@@ -3,7 +3,7 @@ import { DEFAULT_LIGHT_LOOK, findPointSight as findFlatSight, buildSceneSight, t
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type LightNode, type WallNode, type WorldNode, type WorldRuntime, type WorldSettings } from "@/rules/world3d/nodes";
 import { findSkyLighting } from "@/rules/world3d/sight/light";
-import { buildWorldSight, cutHiddenStart, findCarriedLamp, findSeenActorKeys, judgeSight, type SightEye } from "@/rules/world3d/sight/sight";
+import { buildWorldSight, cutHiddenStart, findCarriedLamp, judgeSight, type SightEye } from "@/rules/world3d/sight/sight";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
@@ -103,11 +103,10 @@ describe("очі", () => {
     expect([1000, 4000].map((z) => sight.findPointSight(over(z)))).toEqual(["dim", "hidden"]);
   });
 
-  it("без очей не видно нічого, а власний герой лишається", () => {
-    const sight = look({ nodes: [FLOOR], eyes: [] });
-    const actors = ["hero:1", "creature:2"].map((key) => ({ key, at: over(1000, 0), body: HERO }));
-    expect([...findSeenActorKeys(sight, actors, new Set(["hero:1"]))]).toEqual(["hero:1"]);
-    expect([...findSeenActorKeys(look({ nodes: [FLOOR] }), actors, new Set())]).toEqual(["hero:1", "creature:2"]);
+  it("без очей не видно нікого, з очима видно обох поруч", () => {
+    const body = { at: over(1000, 0), body: HERO };
+    expect(look({ nodes: [FLOOR], eyes: [] }).isBodySeen(body)).toBe(false);
+    expect(look({ nodes: [FLOOR] }).isBodySeen(body)).toBe(true);
   });
 
   it("шлях чужого починається там, де його видно", () => {

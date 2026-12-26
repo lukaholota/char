@@ -10,19 +10,20 @@ import { chromium } from "playwright";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const PUBLIC = join(ROOT, "public");
-const LIMIT_MS = 300_000;
+const PASS_LIMIT_MS = 300_000;
 const TYPES = { js: "text/javascript", json: "application/json", wasm: "application/wasm", mp3: "audio/mpeg" };
 const isBroken = process.argv.includes("--break");
 
 const code = bundleStage();
 const browser = await chromium.launch({ channel: "chromium", args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-audio-output"] });
-setTimeout(() => finish(["час вийшов"]), LIMIT_MS).unref();
 const problems = [];
 const page = await openPage();
 for (const quality of isBroken ? ["high"] : ["high", "light"]) {
   for (const isCalm of isBroken ? [false] : [false, true]) {
-    const { errors, ...counts } = await page.evaluate(drawEverything, { quality, isCalm });
     const name = `${quality}, ${isCalm ? "зменшений рух" : "звичайний рух"}`;
+    const limit = setTimeout(() => finish([...problems, `${name}: час вийшов`]), PASS_LIMIT_MS);
+    const { errors, ...counts } = await page.evaluate(drawEverything, { quality, isCalm });
+    clearTimeout(limit);
     console.log(name, JSON.stringify(counts));
     problems.push(...errors.map((error) => `${name}: ${error}`));
   }

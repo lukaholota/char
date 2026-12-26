@@ -16,13 +16,14 @@ async function openRoom() {
   const shared = material.createSharedUniforms();
   const world = new WorldMesh({ solid: material.createWorldMaterial(shared, "solid"), terrain: material.createWorldMaterial(shared, "terrain"), shadows: material.createShadowMaterials(shared) });
   const wake = vi.fn();
+  const session = { phase: "warming" };
   const open = (quality: "high" | "light" = "light") => {
-    const extension = openPropModels({ stage: { quality, refreshModels: () => world.refresh() } as never, wake });
+    const extension = openPropModels({ stage: { quality, refreshModels: () => world.refresh() } as never, wake, hud: { getState: () => session } as never });
     wake.mockClear();
     return extension;
   };
   const show = (nodes: WorldNode[]) => world.show(nodes, EMPTY_RUNTIME);
-  return { open, show, wake, needModels, findPackedModel, world };
+  return { open, show, wake, session, needModels, findPackedModel, world };
 }
 
 describe("моделі за потребою", () => {
@@ -72,6 +73,60 @@ describe("моделі за потребою", () => {
     await room.needModels([]);
     expect(room.findPackedModel(model)).not.toBeNull();
     expect(countPoints()).toBeGreaterThan(early);
+  });
+
+  it("начиння кімнат їде лише після першого керованого кадру й решти не затримує", async () => {
+    const room = await openRoom();
+    room.show(place("table", "hide"));
+    const extension = room.open();
+    await room.needModels([]);
+    expect(room.wake).toHaveBeenCalledTimes(1);
+    expect(extension.update!(0)).toBe(false);
+    room.session.phase = "ready";
+    expect(extension.update!(0)).toBe(true);
+    await room.needModels([]);
+    expect(listPacks()).toEqual(["furniture.bin"]);
+    expect(extension.update!(0)).toBe(false);
+    await room.needModels([]);
+    expect(listPacks()).toEqual(["furniture.bin", "hall.bin"]);
+    expect(room.findPackedModel("hide")).not.toBeNull();
+  });
+
+  it.each(["wallShield", "wallTrophy", "lanternHook"] as const)("пак прикрас стін їде лише до сцени, де є %s, і його збій не спиняє решти", async (model) => {
+    const room = await openRoom();
+    broken.add("wall");
+    room.show(place("table", "hide"));
+    const extension = room.open();
+    await room.needModels([]);
+    room.session.phase = "ready";
+    for (let frame = 0; frame < 2; frame += 1) {
+      extension.update!(0);
+      await room.needModels([]);
+    }
+    expect(listPacks()).toEqual(["furniture.bin", "hall.bin"]);
+    room.show(place("table", model));
+    await room.needModels([model]);
+    expect(listPacks()).toContain("wall.bin");
+    expect(room.findPackedModel(model)).toBeNull();
+    expect(room.findPackedModel("table")).not.toBeNull();
+    broken.clear();
+  });
+
+  it("пак двору їде лише до сцени з його речами", async () => {
+    const room = await openRoom();
+    room.show(place("table", "fence", "firewood"));
+    const extension = room.open();
+    await room.needModels([]);
+    room.session.phase = "ready";
+    for (let frame = 0; frame < 2; frame += 1) {
+      extension.update!(0);
+      await room.needModels([]);
+    }
+    expect(listPacks()).toEqual(["furniture.bin"]);
+    room.show(place("table", "woodshed", "gardenBed"));
+    await room.needModels(["woodshed", "gardenBed"]);
+    expect(listPacks()).toEqual(["furniture.bin", "yard.bin"]);
+    expect(room.findPackedModel("woodshed")).not.toBeNull();
   });
 
   it("намальоване кодом не вантажить жодного пакета", async () => {

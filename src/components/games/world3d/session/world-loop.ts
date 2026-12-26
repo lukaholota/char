@@ -13,10 +13,12 @@ const DICE_START_GAP_MS = 250;
 const WARM_DICE_AFTER_SECONDS = 1;
 const DICE_WARM_UP_MS = 4000;
 const LONGEST_GAP_MS = 1000;
+/// Екран подає кадри з кроком: чекати рівно 1000/fps означало б пропускати кожен другий.
+const LIMIT_SLACK_MS = 3;
 const SLOW_MS = { desk: 22, phone: 40 };
 
 /// canSave — «Авто»: крім роздільності, можна поступитися й дрібницями сцени.
-type Props = { canSave?: boolean; draw(seconds: number): boolean; onScale(scale: number, thrift: Thrift): void; onReturn(): void };
+type Props = { canSave?: boolean; fps?: number | null; draw(seconds: number): boolean; onScale(scale: number, thrift: Thrift): void; onReturn(): void };
 
 /// Кадри йдуть лише на видимій вкладці; у тиші рідшають, а на слабкій відеокарті падає якість, не плавність.
 export class WorldLoop {
@@ -28,16 +30,26 @@ export class WorldLoop {
   private step: Step = STEPS[0];
   private shown = "1:0";
   private readonly off = new AbortController();
-  private readonly budget: FrameBudget;
+  private budget!: FrameBudget;
+  private limitGap = 0;
 
   constructor(private readonly props: Props) {
-    this.budget = new FrameBudget(matchMedia("(pointer: coarse)").matches ? SLOW_MS.phone : SLOW_MS.desk, props.canSave ?? false);
+    this.limitFrames(props.fps ?? null);
     document.addEventListener("visibilitychange", this.onVisibility, { signal: this.off.signal });
     this.schedule();
   }
 
   wake() {
     this.quietSeconds = 0;
+  }
+
+  limitFrames(fps: number | null) {
+    this.limitGap = fps ? 1000 / fps - LIMIT_SLACK_MS : 0;
+    const slow = matchMedia("(pointer: coarse)").matches ? SLOW_MS.phone : SLOW_MS.desk;
+    /// Обмежені людиною кадри — не слабкість відеокарти.
+    this.budget = new FrameBudget(Math.max(slow, fps ? (1000 / fps) * 1.3 : 0), this.props.canSave ?? false);
+    this.step = STEPS[0];
+    this.wake();
   }
 
   stop() {
@@ -56,7 +68,7 @@ export class WorldLoop {
     const gap = now - this.last;
     const isIdle = this.quietSeconds > (this.step.scale < 1 ? SHARPEN_AFTER_SECONDS : IDLE_AFTER_SECONDS);
     const diceGap = this.findDiceGap(now);
-    if (gap < (diceGap || (isIdle ? IDLE_GAP_MS : 0))) return;
+    if (gap < (diceGap || Math.max(isIdle ? IDLE_GAP_MS : 0, this.limitGap))) return;
     this.last = now;
     const seconds = Math.min(0.1, gap / 1000);
     this.quietSeconds = this.props.draw(seconds) ? 0 : this.quietSeconds + seconds;

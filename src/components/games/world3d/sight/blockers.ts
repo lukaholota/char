@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, CylinderGeometry, SphereGeometry } from "three";
 import type { TerrainNode, WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
-import { BLOCKS_SIGHT, buildNodeSolids, type Solid } from "@/rules/world3d/solids";
+import { BLOCKS_SIGHT, buildSceneSolids, type Solid } from "@/rules/world3d/solids";
 import { placeLocal, toMm } from "@/rules/world3d/units";
 import type { SpellVolume } from "@/rules/world3d/volumes";
 import { listWallSegments } from "@/rules/world3d/wall-volume";
@@ -13,7 +13,7 @@ const CLOUD_SIDES = 32;
 export function buildBlockerGeometry(nodes: readonly WorldNode[], runtime: WorldRuntime, ground: Ground, murk: readonly SpellVolume[] = []): BufferGeometry {
   const points: number[] = [];
   const faces: number[] = [];
-  for (const node of nodes) for (const solid of buildNodeSolids(node, runtime)) if (solid.blocks & BLOCKS_SIGHT) addPrism(points, faces, solid);
+  for (const solid of buildSceneSolids(nodes, runtime)) if (solid.blocks & BLOCKS_SIGHT) addPrism(points, faces, solid);
   for (const terrain of nodes) if (terrain.kind === "terrain") addGeometry(points, faces, buildTerrainGeometry(terrain satisfies TerrainNode, ground));
   for (const volume of murk) addMurk(points, faces, volume);
   const geometry = new BufferGeometry();

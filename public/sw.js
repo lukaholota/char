@@ -146,8 +146,14 @@ async function respondToRouterRequest(event) {
   const pageUrl = new URL(event.request.url);
   pageUrl.searchParams.delete("_rsc");
   const fromNetwork = fetch(event.request);
-  if (!(await findCachedPage(pageUrl.href))) return fromNetwork;
+  if (isRefreshOfOpenPage(event.request, pageUrl) || !(await findCachedPage(pageUrl.href))) return fromNetwork;
   return raceSlowNetwork(fromNetwork, new Response(null, { status: 504 }));
+}
+
+// 504 перезавантажив би вже відкриту сторінку: гравець випадав із 3D-світу. Адреса вікна тут не годиться —
+// після prefetch Next міняє її раніше за відповідь. Голий origin може бути обрізаним referrer, тож головну не чіпаємо.
+function isRefreshOfOpenPage(request, pageUrl) {
+  return pageUrl.pathname !== "/" && request.referrer === pageUrl.href;
 }
 
 async function raceSlowNetwork(fromNetwork, fallback) {

@@ -1,11 +1,13 @@
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType } from "three";
 import type { Biome, PropNode, WaterNode, WorldNode } from "@/rules/world3d/nodes";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
+import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { rotateFlat } from "@/rules/world3d/units";
 import { findBiomeTone } from "./biome-looks";
 import type { Ground } from "./build-terrain";
 import { findLayerIndex, SURFACE_LAYERS } from "./surface-layers";
+import type { Edge } from "./yards";
 
 const STEP = 0.5;
 const MAX_SIDE = 512;
@@ -15,6 +17,7 @@ const NEAR = [0.044, 0.458, 1, 0.458, 0.044];
 /// Зелені фарби переходять одна в одну на кілька метрів, а не по межі клітинки: їхні частки лежать у другій половині мапи.
 const GREENS = (["autumn", "meadow", "moss", "grass"] as const).map(findLayerIndex);
 const CRAG = findLayerIndex("rock");
+const SOIL = findLayerIndex("earth");
 /// Шейдер рве межі фарб на два-три метри: скеля в цих межах лишається голою, якщо зелені поруч немає.
 const RAGGED = 3;
 /// Ковзна сума лишає по собі крихти похибки, а не чистий нуль.
@@ -40,46 +43,99 @@ const TRODDEN_EDGE = 0.3;
 export type GroundTraits = { damp: number; bare: number; trodden: number; hollow: number; pool: number; sheltered: number };
 export type GroundMap = { texture: DataTexture; beyond: number; beyondTone: [number, number, number]; minX: number; minZ: number; step: number; columns: number; rows: number; readTraits: (x: number, z: number) => GroundTraits };
 
-export function buildGroundMap(ground: Ground, nodes: readonly WorldNode[]): GroundMap | null {
+export const buildGroundMap = (ground: Ground, nodes: readonly WorldNode[]) => finishSteps(layGroundMap(ground, nodes));
+
+export function* layGroundMap(ground: Ground, nodes: readonly WorldNode[]): Steps<GroundMap | null> {
   if (!ground.edge) return null;
-  const { minX, minZ, maxX, maxZ } = ground.edge;
-  const step = Math.max(STEP, Math.max(maxX - minX, maxZ - minZ) / MAX_SIDE);
-  const [columns, rows] = [Math.max(1, Math.round((maxX - minX) / step)), Math.max(1, Math.round((maxZ - minZ) / step))];
-  const field: Field = { minX, minZ, step, columns, rows };
-  const heights = readHeights(field, ground);
+  const field = layField(ground.edge);
+  const { minX, minZ, step, columns, rows } = field;
+  const heights = yield* readHeights(field, ground);
   const pixels = new Uint8Array(columns * rows * 16);
-  const raw = readLayers(field, ground);
-  const layers = smoothLayers(field, raw);
-  const spread = (isKind: (layer: number) => boolean, metres?: number) => blurField(field, Float32Array.from(raw, (own) => (isKind(own) ? 1 : 0)), metres);
-  const shares = GREENS.map((layer) => spread((own) => own === layer));
-  const [verdure, crags] = [spread((own) => GREENS.includes(own), 1), spread((own) => own === CRAG, 1)];
-  const [verdureAround, cragsAround] = [spread((own) => GREENS.includes(own), RAGGED), spread((own) => own === CRAG, RAGGED)];
-  scatterLeaves(shares, findLeafFall(field, ground, nodes));
-  const hollows = findHollows(field, heights);
-  for (let at = 0; at < columns * rows; at += 1) {
-    pixels[at * 4] = layers[at];
-    pixels[at * 4 + 3] = Math.round(hollows[at] * 255);
-    /// Співвідношення каналів — які це рослини, а їхня сума — скільки зелені проти голої скелі.
-    const [all, rooted] = [shares.reduce((sum, share) => sum + share[at], 0), isNear(crags[at]) ? verdure[at] / (verdure[at] + crags[at]) : isNear(cragsAround[at]) && !isNear(verdureAround[at]) ? 0 : 1];
-    shares.forEach((share, channel) => { pixels[(columns * rows + at) * 4 + channel] = Math.round((all ? share[at] / all : channel === 3 ? 1 : 0) * rooted * 255); });
-  }
-  for (const node of nodes) if (node.kind === "water" && node.style !== "fall" && node.style !== "lava") soakShore(field, pixels, heights, node);
+  const layers = yield* paintLayers(field, pixels, heights, ground, nodes);
+  const waters = nodes.filter((node): node is WaterNode => node.kind === "water");
+  const falls = waters.filter(({ style }) => style === "fall");
+  for (const fall of falls) { yield; soakFall(field, pixels, heights, fall); }
+  for (const node of waters) if (node.style !== "fall" && node.style !== "lava") yield* soakShore(field, pixels, heights, node, falls);
   /// Мокра земля під стіною — лише малюнок: осока й схили за краєм питають про справжню воду.
   const soaked = pixels.subarray(0, columns * rows * 4).filter((_, at) => at % 4 === 1);
   const trodden = new Uint8Array(columns * rows);
-  const sheltered = shelterEdges(field, pixels, trodden, heights, nodes);
-  paintBiomes(field, pixels, heights, ground);
-  const texture = new DataTexture(pixels, columns, rows * 4, RGBAFormat, UnsignedByteType);
-  texture.minFilter = texture.magFilter = NearestFilter;
-  texture.needsUpdate = true;
+  const sheltered = yield* shelterEdges(field, pixels, trodden, heights, nodes);
+  yield* paintBiomes(field, pixels, heights, ground);
   return {
-    texture, beyond: findRimLayer(field, layers), beyondTone: findRimTone(field, pixels), minX, minZ, step, columns, rows,
+    texture: createTexture(field, pixels), beyond: findRimLayer(field, layers), beyondTone: findRimTone(field, pixels), minX, minZ, step, columns, rows,
     readTraits: (x, z) => {
       const cell = findCell(field, x, z);
       const at = cell * 4;
       return { damp: soaked[cell] / 255, bare: pixels[at + 2] / 255, trodden: trodden[cell] / 255, hollow: pixels[at + 3] / 255, pool: pixels[columns * rows * 12 + at + 3] / 255, sheltered: sheltered[cell] };
     },
   };
+}
+
+/// Посеред мазка фарба й біом лягають лише довкола зміненого місця; сліди людей, води й далину наздоганяє повна мапа.
+export function repaintGroundMap(map: GroundMap, ground: Ground, nodes: readonly WorldNode[], changed: Edge): GroundMap {
+  const { minX, minZ, step, columns, rows } = map;
+  const findWindow = (reach: number) => {
+    const [left, top] = [clampTo(Math.floor((changed.minX - reach - minX) / step), columns - 1), clampTo(Math.floor((changed.minZ - reach - minZ) / step), rows - 1)];
+    return { left, top, right: clampTo(Math.ceil((changed.maxX + reach - minX) / step), columns), bottom: clampTo(Math.ceil((changed.maxZ + reach - minZ) / step), rows) };
+  };
+  const [shown, read] = [findWindow(AROUND + step), findWindow(AROUND * 2 + step)];
+  const part: Field = { minX: minX + read.left * step, minZ: minZ + read.top * step, step, columns: read.right - read.left, rows: read.bottom - read.top };
+  const pixels = (map.texture.image.data as Uint8Array).slice();
+  const own = new Uint8Array(part.columns * part.rows * 16);
+  const copy = (from: Uint8Array, start: number, to: Uint8Array, at: number, length: number) => to.set(from.subarray(start, start + length), at);
+  const listRows = (page: number, { left, right, top, bottom }: typeof shown) => Array.from({ length: bottom - top }, (_, line) => ({ whole: ((page * rows + top + line) * columns + left) * 4, small: ((page * part.rows + top + line - read.top) * part.columns + left - read.left) * 4, length: (right - left) * 4 }));
+  for (const { whole, small, length } of listRows(0, read)) copy(pixels, whole, own, small, length);
+  const heights = finishSteps(readHeights(part, ground));
+  finishSteps(paintLayers(part, own, heights, ground, nodes));
+  finishSteps(paintBiomes(part, own, heights, ground));
+  for (const page of [0, 1, 3]) for (const { whole, small, length } of listRows(page, shown)) copy(own, small, pixels, whole, length);
+  return { ...map, texture: createTexture(map, pixels) };
+}
+
+function createTexture({ columns, rows }: Pick<Field, "columns" | "rows">, pixels: Uint8Array): DataTexture {
+  const texture = new DataTexture(pixels, columns, rows * 4, RGBAFormat, UnsignedByteType);
+  texture.minFilter = texture.magFilter = NearestFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function layField({ minX, minZ, maxX, maxZ }: Edge): Field {
+  const step = Math.max(STEP, Math.max(maxX - minX, maxZ - minZ) / MAX_SIDE);
+  return { minX, minZ, step, columns: Math.max(1, Math.round((maxX - minX) / step)), rows: Math.max(1, Math.round((maxZ - minZ) / step)) };
+}
+
+/// Чи накриває стара мапа ту саму землю: інакше її не підфарбувати.
+export const isSameField = ({ minX, minZ, step, columns, rows }: GroundMap, edge: Edge) => {
+  const field = layField(edge);
+  return field.minX === minX && field.minZ === minZ && field.step === step && field.columns === columns && field.rows === rows;
+};
+
+/// Перша сторінка мапи (фарба й западини) і друга (частки зелені).
+function* paintLayers(field: Field, pixels: Uint8Array, heights: Float32Array, ground: Ground, nodes: readonly WorldNode[]): Steps<Uint8Array> {
+  const { columns, rows } = field;
+  const raw = yield* readLayers(field, ground);
+  const layers = yield* smoothLayers(field, raw);
+  const spread = function* (isKind: (layer: number) => boolean, metres?: number): Steps<Float32Array> {
+    yield;
+    return blurField(field, Float32Array.from(raw, (own) => (isKind(own) ? 1 : 0)), metres);
+  };
+  const shares: Float32Array[] = [];
+  for (const layer of GREENS) shares.push(yield* spread((own) => own === layer));
+  const [verdure, crags] = [yield* spread((own) => GREENS.includes(own), 1), yield* spread((own) => own === CRAG, 1)];
+  const [verdureAround, cragsAround] = [yield* spread((own) => GREENS.includes(own), RAGGED), yield* spread((own) => own === CRAG, RAGGED)];
+  scatterLeaves(shares, yield* findLeafFall(field, ground, nodes));
+  yield;
+  const hollows = findHollows(field, heights);
+  yield* carveRuts(field, raw, hollows);
+  for (let at = 0; at < columns * rows; at += 1) {
+    if (at % PAUSE_CELLS === 0) yield;
+    pixels[at * 4] = layers[at];
+    pixels[at * 4 + 3] = Math.round(hollows[at] * 255);
+    /// Співвідношення каналів — які це рослини, а їхня сума — скільки зелені проти голої скелі.
+    const [all, rooted] = [shares.reduce((sum, share) => sum + share[at], 0), isNear(crags[at]) ? verdure[at] / (verdure[at] + crags[at]) : isNear(cragsAround[at]) && !isNear(verdureAround[at]) ? 0 : 1];
+    shares.forEach((share, channel) => { pixels[(columns * rows + at) * 4 + channel] = Math.round((all ? share[at] / all : channel === 3 ? 1 : 0) * rooted * 255); });
+  }
+  return layers;
 }
 
 type Field = { minX: number; minZ: number; step: number; columns: number; rows: number };
@@ -89,30 +145,38 @@ const clampTo = (value: number, most: number) => Math.min(most, Math.max(0, valu
 const findCell = (field: Field, x: number, z: number) =>
   clampTo(Math.floor((z - field.minZ) / field.step), field.rows - 1) * field.columns + clampTo(Math.floor((x - field.minX) / field.step), field.columns - 1);
 
-function fillField<T extends Float32Array | Uint8Array>(field: Field, values: T, read: (x: number, z: number) => number): T {
-  for (let row = 0; row < field.rows; row += 1)
+/// Скільки клітинок рахувати між перепочинками.
+const PAUSE_CELLS = 1024;
+
+function* fillField<T extends Float32Array | Uint8Array>(field: Field, values: T, read: (x: number, z: number) => number): Steps<T> {
+  for (let row = 0; row < field.rows; row += 1) {
+    yield;
     for (let column = 0; column < field.columns; column += 1) values[row * field.columns + column] = read(field.minX + (column + 0.5) * field.step, field.minZ + (row + 0.5) * field.step);
+  }
   return values;
 }
 
 const readHeights = (field: Field, ground: Ground) => fillField(field, new Float32Array(field.columns * field.rows), (x, z) => ground.findHeight(x, z) ?? 0);
 const readLayers = (field: Field, ground: Ground) => fillField(field, new Uint8Array(field.columns * field.rows), (x, z) => findLayerIndex(ground.findPaint(x, z) ?? "earth"));
 
-function smoothLayers({ columns, rows }: Field, raw: Uint8Array): Uint8Array {
+function* smoothLayers({ columns, rows }: Field, raw: Uint8Array): Steps<Uint8Array> {
   const votes = new Float32Array(SURFACE_LAYERS.length);
   const read = (column: number, row: number) => raw[clampTo(row, rows - 1) * columns + clampTo(column, columns - 1)];
-  return raw.map((own, at) => {
-    const [column, row] = [at % columns, Math.floor(at / columns)];
-    if (read(column - 2, row - 2) === own && read(column + 2, row - 2) === own && read(column - 2, row + 2) === own && read(column + 2, row + 2) === own) return own;
+  const smoothed = raw.slice();
+  for (let at = 0; at < raw.length; at += 1) {
+    if (at % PAUSE_CELLS === 0) yield;
+    const [own, column, row] = [raw[at], at % columns, Math.floor(at / columns)];
+    if (read(column - 2, row - 2) === own && read(column + 2, row - 2) === own && read(column - 2, row + 2) === own && read(column + 2, row + 2) === own) continue;
     votes.fill(0);
     for (let dz = -2; dz <= 2; dz += 1) for (let dx = -2; dx <= 2; dx += 1) votes[read(column + dx, row + dz)] += NEAR[dx + 2] * NEAR[dz + 2];
-    return votes.reduce((best, vote, layer) => (vote > votes[best] ? layer : best), own);
-  });
+    smoothed[at] = votes.reduce((best, vote, layer) => (vote > votes[best] ? layer : best), own);
+  }
+  return smoothed;
 }
 
-function findLeafFall(field: Field, ground: Ground, nodes: readonly WorldNode[]): Float32Array {
-  /// Де ліс засіяно, листя лежить усюди, а не лише під поставленими деревами.
-  const fallen = fillField(field, new Float32Array(field.columns * field.rows), (x, z) => (ground.findGrowth(x, z).biome ? 1 : 0));
+function* findLeafFall(field: Field, ground: Ground, nodes: readonly WorldNode[]): Steps<Float32Array> {
+  /// Де ліс засіяно, трохи листя лежить усюди, а не лише під поставленими деревами.
+  const fallen = yield* fillField(field, new Float32Array(field.columns * field.rows), (x, z) => (ground.findGrowth(x, z).biome ? 0.5 : 0));
   for (const node of nodes) {
     if (node.kind !== "prop" || !LEAF_FALL[node.model]) continue;
     const reach = LEAF_FALL[node.model]! * node.scale;
@@ -125,7 +189,7 @@ function findLeafFall(field: Field, ground: Ground, nodes: readonly WorldNode[])
 function scatterLeaves(shares: readonly Float32Array[], fallen: Float32Array) {
   const [autumn, , , grass] = shares;
   fallen.forEach((near, at) => {
-    const kept = autumn[at] * (0.42 + 0.58 * near);
+    const kept = autumn[at] * (0.15 + 0.85 * near);
     grass[at] += autumn[at] - kept;
     autumn[at] = kept;
   });
@@ -134,6 +198,34 @@ function scatterLeaves(shares: readonly Float32Array[], fallen: Float32Array) {
 /// Різниця із середньою висотою довкола: калюжі й мох збираються там, де нижче.
 function findHollows(field: Field, heights: Float32Array): Float32Array {
   return blurField(field, heights).map((average, at) => Math.min(1, Math.max(0, 0.5 + (average - heights[at]) * 2.2)));
+}
+
+/// Віз лишає дві колії за три чверті метра від осі дороги, а між ними пробивається трава.
+/// Вужче — стежка, ширше — майдан: там витоптано рівно.
+const RUT = 0.75;
+const RUT_WIDE = 0.45;
+const AROUND = 3.25;
+const [LANE, ROAD, YARD_LIKE] = [1, 1.5, 2.7];
+
+/// Вісь дороги — середина ваги її фарби довкола: край пензля зубчастий, а колесо йде рівно.
+function* carveRuts(field: Field, raw: Uint8Array, hollows: Float32Array): Steps<void> {
+  if (!raw.includes(SOIL)) return;
+  const { columns, rows, step } = field;
+  const weigh = function* (read: (at: number) => number): Steps<Float32Array> {
+    yield;
+    return blurField(field, Float32Array.from(raw, (layer, at) => (layer === SOIL ? read(at) : 0)), AROUND);
+  };
+  const [column, row] = [(at: number) => at % columns, (at: number) => Math.floor(at / columns)];
+  const [soil, across, down] = [yield* weigh(() => 1), yield* weigh(column), yield* weigh(row)];
+  yield;
+  raw.forEach((layer, at) => {
+    if (layer !== SOIL) return;
+    const [half, toRim] = [soil[at] * AROUND, Math.min(column(at), row(at), columns - 1 - column(at), rows - 1 - row(at)) * step];
+    const share = clampTo((half - LANE) / (ROAD - LANE), 1) * clampTo(YARD_LIKE + 0.5 - half, 1) * clampTo(toRim / AROUND, 1);
+    const offset = Math.hypot(across[at] / soil[at] - column(at), down[at] / soil[at] - row(at)) * step;
+    const [rut, crown] = [Math.max(0, 1 - Math.abs(offset - RUT) / RUT_WIDE), Math.max(0, 1 - offset / RUT)];
+    hollows[at] = clampTo(hollows[at] + (rut - crown * 0.6) * share * 0.5, 1);
+  });
 }
 
 function blurField({ columns, rows, step }: Field, values: Float32Array, metres = 2): Float32Array {
@@ -187,23 +279,61 @@ function visitAround(field: Field, print: Footprint, visit: (at: number, away: n
 }
 
 const SHORE_REACH = 2.5;
-/// Стояча вода мочить берег від свого краю, а не від краю прямокутника: рівна земля далі від неї поступово сохне.
+/// Вода мочить берег від свого краю, а не від краю прямокутника: рівна земля далі від неї поступово сохне.
 const DRY_OVER = 0.32;
 const findDryRise = (away: number) => DRY_OVER * clampTo((away - 0.5) / 1.5, 1);
+/// Стояча вода хлюпає невисоко й нерівно: місцями берег сухий до самого краю, а не обведений смугою.
+const findStillRise = (x: number, z: number) => 0.3 * clampTo(0.45 + findNoise(x, z, 2.2) + findNoise(z, x, 0.8) * 0.3, 1);
 
-function soakShore(field: Field, pixels: Uint8Array, heights: Float32Array, node: WaterNode) {
+const SPLASH_REACH = 5;
+/// Перемагає позначку плеса під урвищем: скеля мокра згори донизу, а не лише біля нижньої води.
+const ON_WALL = -1;
+/// Що саме мочить: течія, стояча вода чи бризки по стіні, яка під водою не лежить.
+const [FLOWING, STANDING, WET_WALL] = [255, 128, 64];
+
+/// Скеля обабіч струменів мокра від бризок: що далі від них, то нижче починається волога, і край у неї рваний.
+function soakFall(field: Field, pixels: Uint8Array, heights: Float32Array, fall: WaterNode) {
+  const { at: place, size, yaw } = fall;
+  const top = (place[1] + size[1]) * M;
+  const bottom = place[1] * M;
+  const print = { x: place[0] * M, y: top, z: place[2] * M, yaw, halfX: Math.max(0.5, size[0] * M / 2 - 1.2), halfZ: 3, reach: SPLASH_REACH, strength: 1 };
+  visitAround(field, print, (at, away) => {
+    if (!isPastLip(field, heights, fall, top, at)) return;
+    const [x, z] = [(at % field.columns) * field.step, Math.floor(at / field.columns) * field.step];
+    const dry = away / SPLASH_REACH + (findNoise(x + 90, z, 1.3) + findNoise(x, z + 40, 3.1)) * 0.07;
+    if (dry > 1) return;
+    pixels[at * 4 + 1] = Math.max(pixels[at * 4 + 1], Math.round((1 - Math.max(0, dry)) * 255));
+    if (heights[at] > bottom + 0.6 || isUnderWall(field, heights, at, bottom + 1)) markLevel(pixels, (field.columns * field.rows * 2 + at) * 4, top - 0.1, ON_WALL, WET_WALL);
+  });
+}
+
+/// Низ стіни фарбує клітинка підлоги під нею; далі від стіни трава лишається травою.
+const isUnderWall = ({ columns }: Field, heights: Float32Array, at: number, high: number) => [1, -1, columns, -columns].some((shift) => heights[at + shift] > high);
+
+const LIP = -1.5;
+/// Урвище за порогом уже не дно річки, хоч і лежить у її прямокутнику.
+function isPastLip(field: Field, heights: Float32Array, { at: place, size, yaw }: WaterNode, level: number, at: number): boolean {
+  const top = (place[1] + size[1]) * M;
+  if (Math.abs(level - top) > 0.8 || heights[at] > top - 0.5) return false;
+  const local = rotateFlat(field.minX + (at % field.columns + 0.5) * field.step - place[0] * M, field.minZ + (Math.floor(at / field.columns) + 0.5) * field.step - place[2] * M, -yaw);
+  return local.z > LIP && local.z < 12 && Math.abs(local.x) < size[0] * M / 2 + 8;
+}
+
+function* soakShore(field: Field, pixels: Uint8Array, heights: Float32Array, node: WaterNode, falls: readonly WaterNode[]): Steps<void> {
+  yield;
   const level = node.at[1] * M;
   const isRiver = node.style === "river";
   const print = { x: node.at[0] * M, y: level, z: node.at[2] * M, yaw: node.yaw, halfX: node.size[0] * M / 2, halfZ: node.size[2] * M / 2, reach: SHORE_REACH, strength: 1 };
-  const shore = isRiver ? null : measureShore(field, heights, print);
+  const shore = measureShore(field, heights, print);
+  yield;
   visitAround(field, print, (at, fromEdge) => {
     const away = shore ? shore[at] : fromEdge;
-    if (away > SHORE_REACH) return;
+    if (away > SHORE_REACH || falls.some((fall) => isPastLip(field, heights, fall, level, at))) return;
     const above = heights[at] - level;
     const ragged = findNoise(heights[at] * 9 + at, level, 5) * 0.18;
-    const damp = Math.min(1, Math.max(0, 1 - above / 0.7 + ragged * Math.sign(Math.max(0, above)))) * (1 - away / SHORE_REACH);
+    const damp = Math.min(1, Math.max(0, 1 - above / (isRiver ? 0.7 : 0.4) + ragged * Math.sign(Math.max(0, above)))) * (1 - away / SHORE_REACH);
     pixels[at * 4 + 1] = Math.max(pixels[at * 4 + 1], Math.round(damp * 255));
-    markLevel(pixels, (field.columns * field.rows * 2 + at) * 4, shore && away > 0 ? Math.min(level, heights[at] - findDryRise(away)) : level, away, isRiver);
+    markLevel(pixels, (field.columns * field.rows * 2 + at) * 4, shore && away > 0 ? Math.min(level, heights[at] - findDryRise(away)) - (isRiver ? 0 : findStillRise((at % field.columns) * field.step, Math.floor(at / field.columns) * field.step)) : level, away, isRiver ? FLOWING : STANDING);
   });
 }
 
@@ -237,18 +367,22 @@ const WASH_SIZE = 9;
 const DAMP_ONLY = 0.18;
 
 /// Четверта сторінка мапи: тон біому, розмитий на кілька метрів, і плеса болота.
-function paintBiomes(field: Field, pixels: Uint8Array, heights: Float32Array, ground: Ground) {
+function* paintBiomes(field: Field, pixels: Uint8Array, heights: Float32Array, ground: Ground): Steps<void> {
+  yield;
   const page = field.columns * field.rows * 12;
   if (!ground.terrains.some(({ growth }) => growth)) return void pixels.subarray(page).forEach((_, at, tones) => { tones[at] = at % 4 === 3 ? 0 : NEUTRAL_TONE; });
   const biomes: (Biome | null)[] = [];
-  const pools = fillField(field, new Float32Array(field.columns * field.rows), (x, z) => {
+  const pools = yield* fillField(field, new Float32Array(field.columns * field.rows), (x, z) => {
     const { biome } = ground.findGrowth(x, z);
     biomes.push(biome);
     if (biome === "shore") return Math.min(DAMP_ONLY, findNoise(x, z, WASH_SIZE) * 0.5 + findNoise(x + 50, z, 2.3) * 0.15);
     return biome === "marsh" ? findNoise(x, z, POOL_SIZE) + findNoise(x + 50, z, 1.7) * 0.25 : -1;
   });
-  for (let channel = 0; channel < 3; channel += 1)
+  for (let channel = 0; channel < 3; channel += 1) {
+    yield;
     blurField(field, Float32Array.from(biomes, (biome) => Math.sqrt(findBiomeTone(biome)[channel]))).forEach((tone, at) => { pixels[page + at * 4 + channel] = Math.min(255, Math.round(tone * NEUTRAL_TONE)); });
+  }
+  yield;
   pools.forEach((depth, at) => {
     const isFlat = [1, field.columns].every((next) => Math.abs((heights[at + next] ?? heights[at]) - heights[at]) < 0.05 * field.step / STEP);
     pixels[page + at * 4 + 3] = isFlat ? Math.round(clampTo((depth - 0.12) * 3.2, 1) * (1 - pixels[at * 4 + 2] / 255) * 255) : 0;
@@ -256,11 +390,11 @@ function paintBiomes(field: Field, pixels: Uint8Array, heights: Float32Array, gr
 }
 
 /// Третя сторінка мапи: рівень найближчої води в сантиметрах і ознака течії — за ними скеля мокріє й піниться біля плеса.
-function markLevel(pixels: Uint8Array, at: number, level: number, away: number, isFlowing: boolean) {
+function markLevel(pixels: Uint8Array, at: number, level: number, away: number, mark: number) {
   const nearness = Math.round(200 - away * 40);
   if (pixels[at + 2] >= nearness) return;
   const centimeters = Math.round((level + 327.68) * 100);
-  pixels.set([centimeters >> 8, centimeters & 255, nearness, isFlowing ? 255 : 128], at);
+  pixels.set([centimeters >> 8, centimeters & 255, nearness, mark], at);
 }
 
 type Floor = Extract<WorldNode, { kind: "slab" | "block" }>;
@@ -276,7 +410,7 @@ function isOnFloor({ at }: WorldNode, floors: readonly Floor[]): boolean {
 
 function findTrodden(node: PropNode, floors: readonly Floor[]): Footprint | null {
   const { category, body, size } = WORLD_PROPS[node.model as PropModel];
-  const isPassedBy = category === "nature" || body === "none" || node.model === "fence";
+  const isPassedBy = category === "nature" || body === "none" || node.model === "fence" || node.model === "poleFence";
   const wear: Wear | null = TRODDEN[node.model] ?? (isPassedBy ? null : STOOD_BY);
   if (!wear || isOnFloor(node, floors)) return null;
   const [halfX, , halfZ] = size.map((side) => side * M * node.scale / 2 + TRODDEN_EDGE);
@@ -296,16 +430,17 @@ function findFootprint(node: WorldNode, floors: readonly Floor[]): Footprint | n
 }
 
 const SHELTER = 1.5;
-const SHELTERING: ReadonlySet<string> = new Set(["fence", "boulder", "stump", "deadTree"]);
+const SHELTERING: ReadonlySet<string> = new Set(["fence", "poleFence", "boulder", "stump", "deadTree"]);
 const WALL_DAMP = 0.68;
 const TREAD = 1.2;
 const PATH = 3.2;
 
 /// Під стінами волого й буйно, а перед дверима витоптано.
-function shelterEdges(field: Field, pixels: Uint8Array, trodden: Uint8Array, heights: Float32Array, nodes: readonly WorldNode[]): Float32Array {
+function* shelterEdges(field: Field, pixels: Uint8Array, trodden: Uint8Array, heights: Float32Array, nodes: readonly WorldNode[]): Steps<Float32Array> {
   const sheltered = new Float32Array(field.columns * field.rows);
   const floors = nodes.filter(isFloor);
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
+    if (index % 8 === 0) yield;
     const print = findFootprint(node, floors);
     if (print) wearAround(field, pixels, trodden, heights, print);
     const edge = findEdge(node);
@@ -316,6 +451,7 @@ function shelterEdges(field: Field, pixels: Uint8Array, trodden: Uint8Array, hei
       if (node.kind === "wall") pixels[at * 4 + 1] = Math.max(pixels[at * 4 + 1], Math.round(near * WALL_DAMP * 255));
     });
   }
+  yield;
   for (const step of nodes.flatMap(findDoorsteps)) {
     wearAround(field, pixels, trodden, heights, step);
     visitAround(field, step, (at, away) => { sheltered[at] *= away / step.reach; });

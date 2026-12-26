@@ -13,7 +13,8 @@ import { noteWorldAction, noteWorldFailure, noteWorldRoute, noteWorldShown } fro
 import { ActorCrew, toVec3Mm } from "../actors/actor-crew";
 import { forgetHeroAssets, loadHeroAssets } from "../actors/hero-figure";
 import { listWorldPeople } from "../actors/people";
-import { WorldStage, type Profile } from "../world-stage";
+import type { Graphics } from "../graphics-presets";
+import { WorldStage } from "../world-stage";
 import { openEffects } from "../effects/open-effects";
 import { openSound } from "../sound/open-sound";
 import { openExtensions } from "./extensions";
@@ -30,7 +31,9 @@ import { WorldPicker, type ScreenSpot } from "./world-picker";
 import { WorldSync } from "./world-sync";
 
 export type SessionProps = {
-  host: HTMLElement; overlay: HTMLElement; view: GameSessionView; world: WorldRef; snapshot: WorldSnapshot; hud: WorldHudStore; profile: Profile; isAuto: boolean; onFail(message: string): void;
+  host: HTMLElement; overlay: HTMLElement; view: GameSessionView; world: WorldRef; snapshot: WorldSnapshot; hud: WorldHudStore; graphics: Graphics; isAuto: boolean; onFail(message: string): void;
+  /// Світ перебудовано під іншу графіку: людина в ньому вже була, тож героїв наново не вводимо.
+  isReturning?: boolean;
 };
 
 const START_YAW = 0.55;
@@ -73,7 +76,7 @@ export class WorldSession {
     props.host.prepend(canvas);
     let stage: WorldStage;
     try {
-      stage = new WorldStage(canvas, props.profile);
+      stage = new WorldStage(canvas, props.graphics);
     } catch {
       canvas.remove();
       noteWorldFailure("no_webgl");
@@ -114,6 +117,7 @@ export class WorldSession {
   private constructor(private readonly props: SessionProps, private readonly canvas: HTMLCanvasElement, readonly stage: WorldStage) {
     const { host, overlay, view, world, hud } = props;
     this.view = view;
+    this.hasAskedEnter = props.isReturning ?? false;
     const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.crew = new ActorCrew({ stage, overlay, isCalm, wake: () => this.wake() });
     this.sync = new WorldSync({
@@ -159,6 +163,7 @@ export class WorldSession {
 
   refresh = () => void this.sync.refresh();
   wake = () => this.loop?.wake();
+  limitFrames = (fps: number | null) => this.loop?.limitFrames(fps);
 
   /// Поки інструмент узято, дотики й клавіші спершу бачить редактор.
   takeTool(tool: PointerTool | null) {
@@ -213,9 +218,9 @@ export class WorldSession {
 
   private start() {
     this.draw(0.016);
-    this.loop = new WorldLoop({ canSave: this.props.isAuto, draw: this.draw, onScale: this.adapt, onReturn: this.refresh });
+    this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, onScale: this.adapt, onReturn: this.refresh });
     this.props.hud.setState({ phase: "ready" });
-    noteWorldShown(this.props.profile);
+    noteWorldShown(this.props.graphics.profile);
   }
 
   private show(snapshot: WorldSnapshot, document: WorldDocument) {

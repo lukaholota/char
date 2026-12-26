@@ -8,7 +8,7 @@ export type SurfaceStyle = Exclude<WaterStyle, "fall">;
 /// speed — м/с; swell — висота великих і дрібних хвиль; murk — як швидко вода ховає дно, на метр.
 type Look = { deep: number; shallow: number; speed: number; swell: [number, number]; rough: number; murk: number; weed: number };
 export const LOOKS: Record<SurfaceStyle, Look> = {
-  river: { deep: 0x0d211f, shallow: 0x3b4a34, speed: 1.15, swell: [0.36, 0.34], rough: 0.14, murk: 1.6, weed: 0 },
+  river: { deep: 0x1c2821, shallow: 0x4c4731, speed: 1.15, swell: [0.36, 0.34], rough: 0.14, murk: 1.6, weed: 0 },
   still: { deep: 0x0a262a, shallow: 0x2f5a50, speed: 0.12, swell: [0.12, 0.08], rough: 0.07, murk: 1.3, weed: 0 },
   marsh: { deep: 0x11160f, shallow: 0x33301c, speed: 0.04, swell: [0.06, 0.04], rough: 0.05, murk: 5, weed: 1 },
   lava: { deep: 0x1a0502, shallow: 0x2a0a04, speed: 0.12, swell: [0.4, 0.3], rough: 0.7, murk: 30, weed: 0 },
@@ -17,30 +17,45 @@ export const LOOKS: Record<SurfaceStyle, Look> = {
 export const MOST_SWIMMERS = 4;
 const SWIM_METERS = SWIM_DEPTH_MM / 1000;
 
+/// Світло в кінці променя. За межею обʼєму небо відкрите, а відблисків немає: обидва значення сходять до неї плавно, інакше на воді видно плями з обідком.
+const READ_AROUND = /* glsl */ `
+vec4 readAround(vec3 p){ vec3 at=(p-uVolumeMin)/uVolumeSize; float room=min(1.-at.y,min(min(at.x,1.-at.x),min(at.z,1.-at.z))); return mix(vec4(0.,0.,0.,1.),readLight(p),smoothstep(0.,.18,room)); }`;
+
+/// Піна від падіння: під самим струменем густа, вже за метр рветься на клапті 0,2–0,6 м з дірками й мʼяким краєм.
+const LACE_FOAM = /* glsl */ `
+float laceFoam(vec2 at,float amount,float web){ if(amount<.03) return 0.; float lump=waterNoise(at*2.3)*.6+waterNoise(at*5.9+4.)*.4; return smoothstep(-.06,.3,lump-1.+amount*.92)*mix(smoothstep(.12,.72,web+amount*.3),1.,smoothstep(.9,1.05,amount)*.6); }`;
+
 const PARS = /* glsl */ `
-varying vec4 vStream; varying vec3 vWorld; varying vec2 vAt; varying float vBank; varying vec2 vWay;
+varying vec4 vStream; varying vec3 vWorld; varying vec2 vAt; varying float vBank; varying vec2 vWay; varying vec3 vLane;
 uniform vec3 uDeepTone,uShallowTone; uniform vec2 uSwell; uniform float uMurk,uWeed,uWet,uRunning;
 uniform samplerCube uMirror; uniform vec3 uMirrorAt,uMirrorMin,uMirrorMax; uniform float uMirrorShare; uniform vec4 uSwimmers[${MOST_SWIMMERS}];`;
+
+/// Перед самим оком смуги розтяглися б у дуги: там їх змінює дрібна спокійна брижа (atEye).
+/// Смуги течії: малюнок їде своєю смугою, біля порога вони сходяться до струменів, а хвилі розтягуються. ride — метри впоперек і вздовж шляху води.
+const READ_LANES = /* glsl */ `
+  float race=uRunning*smoothstep(1.3,2.9,speed), streak=0., atEye=0.; if(uRunning>.5){ vec4 lane=texture2D(uWater,ride*vec2(.3,.052)+.4), thread=texture2D(uWater,ride*vec2(.85,.083)); lean+=((lane.xy-.5)*vec2(1.,.6)+(thread.xy-.5)*.6)*uSwell.x*(.3+1.9*race); streak=lane.z*.55+thread.z*.45; atEye=smoothstep(6.,1.5,distance(cameraPosition,vWorld)); lean*=1.-.75*atEye;
+    if(atEye>0.){ vec2 calm=vWorld.xz*3.1+vWay*uTime*uPace*.7; lean+=(vec2(waterNoise(calm)+waterNoise(calm*2.3+5.)*.5,waterNoise(calm.yx*1.2+9.)+waterNoise(calm.yx*2.7+3.)*.5)-.75)*.22*atEye; } }`;
 
 const READ_WATER = /* glsl */ `
   float edge=min(vStream.z,vBank*.75+.01); if(edge<=0.) discard; float still=1.-uRunning; edge=max(.002,edge+(waterNoise(vWorld.xz*1.7)-.5)*.07*still*smoothstep(.4,.05,edge)-uRunning*.2*smoothstep(.3,.75,waterNoise(vWorld.xz*1.3)*.7+waterNoise(vWorld.xz*4.1)*.3)*smoothstep(.6,.1,vBank));
   vec4 bounced=readLight(vWorld+vec3(0.,.4,0.)); float open=bounced.a, churn=vStream.w, grain=length(fwidth(vAt)); vec2 flow=vStream.xy; float speed=length(flow);
   float cave=still*(1.-open); vec2 idle=still*vec2(.1,.04);
-  vec4 broad=driftWater(vAt,flow+idle,vec2(.19,.13),2.6), fine=driftWater(vAt+7.3,flow*1.15-idle*1.4,vec2(.62,.47),1.4);
-  vec2 lean=(broad.xy*uSwell.x*mix(1.,mix(1.,.3,smoothstep(.006,.05,grain))*smoothstep(-.15,.7,vBank),cave)+fine.xy*uSwell.y*(1.-cave*smoothstep(.002,.02,grain)))*(1.+churn*1.5)*mix(mix(.35,1.,uRunning),1.,open);`;
+  vec2 ride=vec2(vLane.x,(vLane.y-uTime*uPace)*mix(.12,1.15,uRunning)); vec4 broad; if(uRunning>.5){ broad=texture2D(uWater,ride*vec2(.19,.1)+waterNoise(vWorld.xz*.09)*.5); broad.xyz-=.5; } else broad=driftWater(vAt,flow+idle,vec2(.19,.13),2.6); vec4 fine=driftWater(vAt+7.3,flow*1.15-idle*1.4,vec2(.62,mix(.47,.33,uRunning)),1.4);
+  vec2 lean=(broad.xy*uSwell.x*mix(1.,mix(1.,.3,smoothstep(.006,.05,grain))*smoothstep(-.15,.7,vBank),cave)+fine.xy*uSwell.y*(1.-cave*smoothstep(.002,.02,grain)))*(1.+churn*1.5)*mix(mix(.35,1.,uRunning),1.,open);
+  float pool=waterNoise(vWorld.xz*.17+3.)*.75+waterNoise(vWorld.xz*.6)*.25; lean*=mix(1.,mix(.14,.85,smoothstep(.45,.8,pool+churn*1.4))*mix(1.,.25,smoothstep(8.,40.,distance(cameraPosition,vWorld))),mix(1.,.45+.55*smoothstep(.42,.72,pool+churn),uRunning));${READ_LANES}`;
 
-/// Піна тримається плетива бульбашок: густа під падінням, далі рветься на пасма й тане. Згори берег стоячої води в печері видно за темною смугою глибини; світла крайка піни рветься, а не обводить озеро рівною ниткою (above).
+/// Піна тримається плетива бульбашок: густа під падінням, далі рветься на пасма й тане. Згори берег стоячої води в печері видно за темною смугою глибини; світла крайка піни рветься, а не обводить озеро рівною ниткою (above). Ставок просто неба білої крайки не має зовсім.
 const READ_FOAM = /* glsl */ `
   float web=broad.w*.3+fine.w*.42+broad.z*.7+fine.z*.45+.12; float rush=smoothstep(1.7,3.1,speed)*uRunning;
-  float lap=exp(-vBank/mix(.1,.24,uRunning))*mix(.34,.62,uRunning)*smoothstep(.0,.03,edge);
-  float amount=max(max(churn,rush*.5),lap*(.55+broad.z+.5)); float foam=smoothstep(1.02-amount,1.42-amount,web+.12*amount)*smoothstep(.0,.12,amount);
-  float brim=still*(1.-uWeed)*smoothstep(0.,.012,edge)*max(smoothstep(.07,.02,edge),smoothstep(.13,.04,vBank))*(.75+broad.z); foam=max(foam,brim*mix(.7,.25*smoothstep(.45,.75,waterNoise(vWorld.xz*1.1)),cave));
+  float lap=exp(-vBank/mix(.1,.24,uRunning))*mix(.34*cave,.62*smoothstep(.3,.62,waterNoise(vWorld.xz*.5+2.)),uRunning)*smoothstep(.0,.03,edge);
+  float amount=max(rush*.25,lap*(.55+broad.z+.5)); float foam=smoothstep(1.02-amount,1.42-amount,web+.12*amount)*smoothstep(.0,.12,amount); foam=max(foam,laceFoam(ride+broad.xy*.5,churn,fine.w)); foam=max(foam,(.05*uRunning*smoothstep(.003,.015,grain)+.5*race)*smoothstep(.48,.8,streak+(fine.z-.5)*.25)*smoothstep(.05,.4,vBank));
+  float brim=cave*(1.-uWeed)*smoothstep(0.,.012,edge)*max(smoothstep(.07,.02,edge),smoothstep(.13,.04,vBank))*(.75+broad.z); foam=max(foam,brim*.25*smoothstep(.45,.75,waterNoise(vWorld.xz*1.1)));
   float above=cave*(1.-uWeed)*smoothstep(.35,.62,eyeWay.y); veil=max(veil,above*.6*smoothstep(.2,.8,edge));`;
 
 /// Де починається плавання, стояча вода з прозорої бірюзової стає темнішою й густою, у тому самому тоні.
 const MARK_DEEP = /* glsl */ `
-  if(still>.5&&uMurk<3.){ float sink=smoothstep(${(SWIM_METERS - 0.2).toFixed(2)},${(SWIM_METERS + 0.2).toFixed(2)},vStream.z+(waterNoise(vWorld.xz*1.6)-.5)*.1); float lit=1.+broad.z*.5; veil=mix(veil*mix(1.,.6,smoothstep(.15,.6,edge)),max(veil,.97),sink);
-    diffuseColor.rgb=mix(mix(diffuseColor.rgb,uShallowTone*lit,.7)*1.35,uShallowTone*.22*lit,sink); }`;
+  if(still>.5&&uMurk<3.){ float sink=smoothstep(${(SWIM_METERS - 0.55).toFixed(2)},${(SWIM_METERS + 0.55).toFixed(2)},vLane.z+((waterNoise(vWorld.xz*.45+5.)-.5)*.9+(waterNoise(vWorld.xz*1.9)-.5)*.35)*smoothstep(2.1,1.5,vLane.z)); float lit=1.+broad.z*.5; veil=mix(veil*mix(1.,.6,smoothstep(.15,.6,edge)),max(veil,.97),sink);
+    diffuseColor.rgb=mix(mix(diffuseColor.rgb,uShallowTone*lit,.7)*1.35,uShallowTone*.36*lit,sink); }`;
 
 /// Кола від тих, хто пливе: xyz — де голова виходить з води, w — сила. У «менше руху» лишається одне нерухоме кільце.
 const RIPPLES = /* glsl */ `
@@ -53,27 +68,28 @@ const READ_WEED = /* glsl */ `
     weed=cover*mix(smoothstep(.1,.9,cover)*.92,smoothstep(.56,.3,length(off))*step(1.-cover*.96,leaf+.04),near); foam*=1.-weed; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.085,.02),vec3(.17,.23,.05),leaf*near+(1.-near)*(.1+.35*waterNoise(raft*1.7)))*(.45+.45*waterNoise(vWorld.xz*3.)+.5*waterNoise(vWorld.xz*13.)),weed); }`;
 
 const TINT_WATER = /* glsl */ `
-  vec3 eyeWay=normalize(cameraPosition-vWorld); float afar=cave*smoothstep(2.5,8.,distance(cameraPosition,vWorld)); float bed=edge*mix(1.,.12+.88*smoothstep(.1,1.5,vBank),afar); float path=bed/mix(sqrt(1.-.566*(1.-eyeWay.y*eyeWay.y)),max(.35,eyeWay.y),uRunning); float veil=1.-exp(-path*uMurk*mix(1.,smoothstep(.05,1.5,vBank+broad.z*.5),uRunning)-.8*(1.-uRunning)*smoothstep(.2,.9,bed));
+  vec3 eyeWay=normalize(cameraPosition-vWorld); float afar=cave*smoothstep(2.5,8.,distance(cameraPosition,vWorld)); float shoal=mix(.25,mix(2.6,1.9,uRunning),smoothstep(.3,.72,waterNoise(vWorld.xz*.37+11.))); float bed=edge*mix(1.,.12+.88*smoothstep(.1,1.5,vBank),afar); bed*=mix(.3,1.,smoothstep(0.,shoal,vBank)); float path=bed/mix(sqrt(1.-.566*(1.-eyeWay.y*eyeWay.y)),max(.35,eyeWay.y),uRunning); float veil=1.-exp(-path*uMurk*mix(1.,smoothstep(.05,shoal+.4,vBank+broad.z*.5),uRunning)-.8*(1.-uRunning)*smoothstep(.2,.9,bed));
   diffuseColor.rgb=mix(uShallowTone,uDeepTone,1.-exp(-path*uMurk*.6))*(1.+broad.z*.5);`;
 
 const RAIN = /* glsl */ `
   if(uWet>0.&&open>.6&&uPace>.5){ vec2 r=vAt*3.; for(int i=0;i<2;i++){ vec2 cell=floor(r)+float(i)*9.; vec2 f=fract(r)-.5; float t=fract(uTime*.8+waterHash(cell)); float d=length(f); lean+=f/max(d,.01)*sin((d-t*.5)*40.)*smoothstep(.12,0.,abs(d-t*.5))*(1.-t)*.4/(1.+grain*grain*900.); r=r*1.37+2.3; } }`;
 
-/// Небо відбивається лише там, куди сягає відбитий промінь. Під землею стоячу воду підсвічує лише яскраве поруч: рівне сяйво повітря камінь повертає тьмяним, інакше гладь біліє молоком. toSky: промінь уздовж самої води впирався б у далекий берег і обводив відблиски темною ниткою.
+/// Небо відбивається лише там, куди сягає відбитий промінь. Над річкою промінь піднято: брижа тягне відблиск освітленого берега вгору, а сам берег вищий за воду. Під землею стоячу воду підсвічує лише яскраве поруч: рівне сяйво повітря камінь повертає тьмяним, інакше гладь біліє молоком. Небо шукає спокійніший промінь: із повною брижею він упирався б у берег і обводив відблиски темною ниткою (toSky).
 const REFLECT = /* glsl */ `
-  float reach=mix(uDeep,1.,open*open); vec3 mirrored=reflect(-eyeWay,swell); mirrored.y=abs(mirrored.y); float clear=1.; vec3 glow=vec3(0.); vec3 toSky=vec3(mirrored.x,sqrt(mirrored.y*mirrored.y+.015*open),mirrored.z);
-  for(int i=0;i<3;i++){ float far=i==0?1.5:i==1?4.:9.; vec4 seen=readLight(vWorld+vec3(0.,.3,0.)+toSky*far); clear*=smoothstep(.0,.55,seen.a); glow+=seen.rgb*(i==0?.5:.8); }
-  float buried=cave; float mirror=1.+1.2*buried; float bright=dot(glow,vec3(.33)); glow*=mirror*mix(1.,mix(.3,1.,smoothstep(.5,3.,bright)),buried);
-  vec3 bankTone=mix(uAmbient*uDeep*.6,uFogNear*vec3(.14,.17,.12),open)*(1.-.65*buried);
-  float fresnel=min(1.-.4*buried,.02*mirror+.98*pow(1.-clamp(dot(swell,eyeWay),0.,1.),5.))*(1.-foam*.9)*(1.-weed*.85);
+  float reach=mix(uDeep,1.,open*open); vec3 mirrored=reflect(-eyeWay,swell); mirrored.y=abs(mirrored.y); float clear=1., wide=0.; vec3 glow=vec3(0.); vec3 toSky=reflect(-eyeWay,normalize(mix(swell,vec3(0.,1.,0.),.7*open))); toSky.y=sqrt(toSky.y*toSky.y+.015*open);
+  for(int i=0;i<3;i++){ float far=i==0?1.5:i==1?4.:9.; vec3 there=vWorld+vec3(0.,.3+far*.28*uRunning,0.)+toSky*far; vec4 seen=readAround(there); clear=min(clear,seen.a); wide+=seen.a/3.; glow+=seen.rgb*(i==0?.5:.8+.9*uRunning); }
+  clear=mix(clear,wide,.65*open); float buried=cave; float mirror=1.+1.2*buried; float bright=dot(glow,vec3(.33)); glow*=mirror*mix(1.,mix(.3,1.,smoothstep(.5,3.,bright)),buried);
+  vec3 bankTone=mix(uAmbient*uDeep*.6,uFogNear*vec3(.25,.27,.21),open)*(1.-.65*buried);
+  float fresnel=min(1.-.4*buried,(.02+.05*atEye)*mirror+.98*pow(1.-clamp(dot(swell,eyeWay),0.,1.),5.))*(1.-foam*.9)*(1.-weed*.85);
   float held=buried*uMirrorShare*step(max(uMirrorMin.x-vWorld.x,max(vWorld.x-uMirrorMax.x,max(uMirrorMin.z-vWorld.z,vWorld.z-uMirrorMax.z))),0.);
   if(held>0.){ vec3 way=mirrored+sign(mirrored)*1e-4; vec3 wall=max((uMirrorMin-vWorld)/way,(uMirrorMax-vWorld)/way); vec3 seen=texture(uMirror,vWorld+way*min(wall.x,min(wall.y,wall.z))-uMirrorAt).rgb; bankTone=mix(bankTone,min(seen,vec3(6.)),held); glow*=1.-held; fresnel=mix(fresnel,(.04+.96*pow(1.-clamp(dot(swell,eyeWay),0.,1.),4.))*(1.-foam*.9)*mix(1.,.2+.8*smoothstep(.1,1.3,vBank),afar),held); }
   reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*reach+diffuseColor.rgb*bounced.rgb*uLampBounce;
   reflectedLight.indirectSpecular=(mix(bankTone,radiance,clear)+glow*uLampBounce)*fresnel; reflectedLight.directSpecular=mix(min(reflectedLight.directSpecular,vec3(mix(6.,1.1,uRunning))),reflectedLight.directSpecular/(1.+3.*reflectedLight.directSpecular)*9.*smoothstep(.04,.3,reflectedLight.directSpecular)*smoothstep(.08,.3,fine.z),cave)*(1.-foam)*(1.-smoothstep(.012,.07,grain)*.8*uRunning);
   reflectedLight.directDiffuse*=.75; reflectedLight.indirectDiffuse*=1.3;`;
 
+/// Товща ставка тане до берега, а небо відбивається до самого краю тонкою плівкою.
 const BLEND = /* glsl */ `
-  float cover=max(veil,max(foam,weed)); float solid=1.-(1.-cover)*(1.-fresnel); solid=max(solid,min(1.,dot(totalSpecular,vec3(.33))));
+  float cover=max(veil*mix(1.,smoothstep(0.,.24,edge),still*(1.-cave)*(1.-uWeed)),max(foam,weed)); float solid=1.-(1.-cover)*(1.-fresnel); solid=max(solid,min(1.,dot(totalSpecular,vec3(.33))));
   gl_FragColor=vec4((totalDiffuse*cover+totalSpecular)/max(solid,.02),solid*smoothstep(0.,mix(.03,.05+.14*waterNoise(vWorld.xz*1.9),uRunning),edge));`;
 
 const BURN = /* glsl */ `{ vec2 p=vAt-vec2(0.,uTime*uPace*.12); float crust=waterNoise(p*.9+waterNoise(p*2.4)*1.7); float crack=smoothstep(.2,.02,abs(crust-.5)); totalEmissiveRadiance+=mix(vec3(.5,.035,.005),vec3(5.5,1.5,.18),crack)*(.25+crack)+vec3(.35,.05,.01)*smoothstep(.5,.0,edge); }`;
@@ -86,13 +102,13 @@ export function createSurfaceMaterial(style: SurfaceStyle, shared: SharedUniform
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, shared, own, { uDeepTone: { value: new Color(deep) }, uShallowTone: { value: new Color(shallow) }, uSwell: { value: swell }, uMurk: { value: murk }, uWeed: { value: weed }, uRunning: { value: style === "river" ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 stream; attribute float bank; varying vec4 vStream; varying vec3 vWorld; varying vec2 vAt; varying float vBank; varying vec2 vWay;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvStream=stream; vBank=bank; vAt=position.xz; vWay=normalize((modelMatrix*vec4(0.,0.,1.,0.)).xz); vWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
+      .replace("#include <common>", "#include <common>\nattribute vec4 stream; attribute float bank; attribute vec3 lane; varying vec4 vStream; varying vec3 vWorld; varying vec2 vAt; varying float vBank; varying vec2 vWay; varying vec3 vLane;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvStream=stream; vBank=bank; vLane=lane; vAt=position.xz; vWay=normalize((modelMatrix*vec4(0.,0.,1.,0.)).xz); vWorld=(modelMatrix*vec4(transformed,1.)).xyz;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON_PARS}${WATER_PARS}${PARS}`)
+      .replace("#include <common>", `#include <common>\n${COMMON_PARS}${WATER_PARS}${READ_AROUND}${LACE_FOAM}${PARS}`)
       .replace("#include <map_fragment>", `${READ_WATER}${RAIN}${TINT_WATER}${READ_FOAM}${MARK_DEEP}${RIPPLES}${READ_WEED}\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.55,.54)*(.45+.75*web),foam*.92);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(roughness,.42,smoothstep(.006,.09,grain)*uRunning),.8,max(foam,weed));")
-      .replace("#include <normal_fragment_maps>", "vec2 tilt=vec2(vWay.y,-vWay.x)*lean.x+vWay*lean.y; vec3 swell=normalize(vec3(-tilt.x,1.,-tilt.y)); normal=normalize((viewMatrix*vec4(swell,0.)).xyz);")
+      .replace("#include <normal_fragment_maps>", "vec2 tilt=(vec2(vWay.y,-vWay.x)*lean.x+vWay*lean.y)*mix(1.,.4+.6*smoothstep(.05,.4,eyeWay.y),uRunning); vec3 swell=normalize(vec3(-tilt.x,1.,-tilt.y)); if(eyeWay.y>0.){ vec3 leaving=reflect(-eyeWay,swell); leaving.y=mix(sqrt(leaving.y*leaving.y+.004),.5*(leaving.y+sqrt(leaving.y*leaving.y+.136)),uRunning); swell=normalize(leaving+eyeWay); } normal=normalize((viewMatrix*vec4(swell,0.)).xyz);")
       .replace("#include <emissivemap_fragment>", isLava ? BURN : "")
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${REFLECT}`)
       .replace("#include <opaque_fragment>", isLava ? "#include <opaque_fragment>" : BLEND)

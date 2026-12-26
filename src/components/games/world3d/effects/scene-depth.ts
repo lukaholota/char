@@ -1,14 +1,15 @@
+import { READ_SHADE, type PostPipeline } from "../post";
 import { BufferGeometry, DepthTexture, Mesh, MeshBasicMaterial, NearestFilter, RedFormat, UnsignedByteType, UnsignedIntType, type ColorSpace, type PixelFormat, type Texture, Vector4, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer } from "three";
 
 /// Знімок глибини посеред кадру: дим і слід знають, де поверхня, хоча малюються в той самий кадр.
 /// Береться лише поки живий хоч один показ, тож звичайний кадр нічого не платить.
 export class SceneDepth {
-  readonly uniforms = { uSceneDepth: { value: null as DepthTexture | null }, uSceneColor: { value: null as Texture | null }, uSceneLens: { value: new Vector4(0.1, 100, 1, 1) } };
+  readonly uniforms = { uSceneDepth: { value: null as DepthTexture | null }, uSceneColor: { value: null as Texture | null }, uSceneShade: { value: null as Texture | null }, uShadeShare: { value: 0 }, uSceneLens: { value: new Vector4(0.1, 100, 1, 1) } };
   readonly mesh = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ transparent: true }));
   private target: WebGLRenderTarget | null = null;
 
   /// Колір кадру потрібен льоду й інею: крізь грань видно заломлену сцену, а паморозь сідає в темні шви каменю.
-  constructor(readonly hasColor = false) {
+  constructor(readonly hasColor = false, private readonly takeShade?: PostPipeline["takeShade"]) {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
     this.mesh.onBeforeRender = (renderer, _scene, camera) => this.copy(renderer, camera as PerspectiveCamera);
@@ -26,6 +27,9 @@ export class SceneDepth {
     gl.blitFramebuffer(0, 0, frame.width, frame.height, 0, 0, frame.width, frame.height, gl.DEPTH_BUFFER_BIT | (this.hasColor ? gl.COLOR_BUFFER_BIT : 0), gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, source);
     this.uniforms.uSceneLens.value.set(camera.near, camera.far, 1 / frame.width, 1 / frame.height);
+    const shade = target.depthTexture && this.takeShade?.(target.depthTexture, camera);
+    this.uniforms.uSceneShade.value = shade ? shade.texture : null;
+    this.uniforms.uShadeShare.value = shade ? shade.share : 0;
   }
 
   private findTarget(renderer: WebGLRenderer, { width, height, texture }: WebGLRenderTarget) {
@@ -67,6 +71,11 @@ float findSceneWay(vec3 ray){ vec3 ahead=-vec3(viewMatrix[0][2],viewMatrix[1][2]
 /// Колір кадру є лише у високому профілі (SHOWN): легкий місця для текстури не займає й малює власний вигляд.
 export const COLOR_PARS = /* glsl */ `
 #ifdef SHOWN
-uniform highp sampler2D uSceneColor;
+uniform highp sampler2D uSceneColor; uniform sampler2D uSceneShade; uniform float uShadeShare;
+${READ_SHADE}
+/// Кадр наприкінці множиться на тінь кутків. Своє світло ефект від неї звільняє наперед, інакше крізь туман видно двері за ним.
+vec3 liftShade(vec3 light){ return uShadeShare>0.?light/readShade(uSceneShade,gl_FragCoord.xy*uSceneLens.zw,uShadeShare):light; }
+#else
+vec3 liftShade(vec3 light){ return light; }
 #endif
 `;

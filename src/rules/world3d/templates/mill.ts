@@ -1,6 +1,8 @@
 import type { PropModel } from "../props";
 import type { PropNode, RectHole, TerrainPaint, WallNode, WallOpening, WorldDocument, WorldNode } from "../nodes";
 import type { Vec3Mm } from "../units";
+import { VIGNETTES } from "../edit/vignette-sets";
+import { buildVignette } from "../edit/vignettes";
 import { buildTerrainTiles, findNoise, smooth } from "./terrain";
 
 /// Рівень галереї — рівно 15 футів над залом.
@@ -71,13 +73,29 @@ function findLitter(x: number, z: number): TerrainPaint | null {
   return findNoise(x, z, 2600) > 0.16 + (nearest / DRIFT) * 0.5 ? "autumn" : null;
 }
 
+/// Віз розвантажують праворуч від дверей; колії лишаються там, де бруківку збили колеса.
+const WORK_SPOT: [number, number] = [-2500, 4050];
+/// Ближче до мішків віз забирає розбіг для стрибка через річку.
+const CART_SPOT = { x: -5200, z: 7150, yaw: 180 };
+const CART_TRACK: readonly [number, number][] = [[-15_000, 4900], [-9000, 5900], [-3000, 5500]];
+/// Мішки зважують при дверях: борошно висипається на бруківку коло ваг.
+const FLOUR_SPOT: readonly [number, number] = [-2900, 4500];
+
+function findYardPaint(x: number, z: number): TerrainPaint {
+  const ragged = findNoise(x, z, 1300);
+  if (Math.hypot(x - FLOUR_SPOT[0], z - FLOUR_SPOT[1]) < 1250 + ragged * 300) return "salt";
+  if (isNear(x, z, CART_TRACK, 1050 + ragged * 200)) return "earth";
+  const isByDoor = Math.abs(x + 5400) < 1500;
+  return z < 2700 + ragged * 700 && !isByDoor ? "moss" : "cobble";
+}
+
 /// Крутіше за 40° гравій не втримується: лишається материнська скеля.
 const STEEP = 0.84;
 
 function findMillPaint(x: number, z: number, height: number, slope: number): TerrainPaint {
   if (height < -850 + findNoise(x, z, 1900) * 350) return z > 5000 || slope > STEEP ? "rock" : "gravel";
   if (slope > 0.95) return "rock";
-  if (x > WEST - 800 && x < 0 && z > 1400 && z < 8800) return "cobble";
+  if (x > WEST - 800 && x < 0 && z > 1400 && z < 8800) return findYardPaint(x, z);
   const ragged = findNoise(x, z, 1500) * 550;
   if (isNear(x, z, ROAD, 1500 + ragged) || isNear(x, z, EAST_ROAD, 1500 + ragged) || isNear(x, z, YARD_PATH, 900 + ragged * 0.5)) return "earth";
   if (Math.abs(x - findRiverCenter(z)) < 4900 + findNoise(x, z, 2700) * 900) return "moss";
@@ -222,14 +240,23 @@ function buildSurroundings(): WorldNode[] {
   ];
 }
 
+/// Мірошник переносить мішки: та сама сценка, що її ставить редактор.
+function buildYardWork(nodes: readonly WorldNode[]): WorldNode[] {
+  let count = 0;
+  const [x, z] = WORK_SPOT;
+  return buildVignette({ vignette: VIGNETTES.millYard, seed: 1, at: [x, findMillGround(x, z), z], yaw: 0, nodes, marks: {} }, () => `yard-work-${++count}`)
+    .map((node) => node.kind === "prop" && node.model === "cart" ? { ...node, at: [CART_SPOT.x, Math.round(findMillGround(CART_SPOT.x, CART_SPOT.z)), CART_SPOT.z], yaw: CART_SPOT.yaw } : node);
+}
+
 /// Контрольна сцена O58: ті самі вузли, що їх створює редактор, без окремого формату чи коду відтворення.
 export function buildMillWorld(): WorldDocument {
   const terrain = buildTerrainTiles({ corner: [-40_000, 0, -40_000], tiles: [2, 2], side: 40, cell: 1000, findHeight: findMillGround, findPaint: findMillPaint });
+  const nodes = [...terrain, ...buildMill(), ...buildStore(), ...buildTower(), ...buildSurroundings()];
   return {
     settings: {
       hour: 18.4, weather: "rain", windPercent: 35, isUnderground: false, ground: "grass",
       levels: [{ id: "cellar", name: "Погріб", fromMm: CELLAR_MM - 300, toMm: -300 }, { id: "ground", name: "Двір і зал", fromMm: -300, toMm: MILL_GALLERY_MM - 300 }, { id: "upper", name: "Галерея", fromMm: MILL_GALLERY_MM - 300, toMm: ATTIC_MM }],
     },
-    nodes: [...terrain, ...buildMill(), ...buildStore(), ...buildTower(), ...buildSurroundings()],
+    nodes: [...nodes, ...buildYardWork(nodes)],
   };
 }

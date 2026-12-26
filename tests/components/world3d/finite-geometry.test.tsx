@@ -1,56 +1,49 @@
 import { readFileSync } from "node:fs";
-import type { BufferGeometry } from "three";
-import { describe, expect, it } from "vitest";
-import { PROP_DRAWS } from "@/components/games/world3d/draw-props";
-import { findStandInDraw } from "@/components/games/world3d/draw-stand-in";
-import { createDice, MeshWriter } from "@/components/games/world3d/mesh-writer";
-import type { Draw } from "@/components/games/world3d/prop-parts";
-import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
-import { openWholePack } from "./open-packs";
+import { InstancedMesh, Mesh, type BufferAttribute } from "three";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { needModels } from "@/components/games/world3d/prop-models";
+import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
+import { WorldMesh } from "@/components/games/world3d/world-mesh";
+import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
+import { buildWorldFromTemplate } from "@/rules/world3d/templates";
+import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 
-const SEEDS = [1, 2, 3];
-const MODELS = Object.keys(WORLD_PROPS) as PropModel[];
-const PACKS = ["decor", "structures"].flatMap((home) => Object.keys(JSON.parse(readFileSync(`public/world3d/${home}/manifest.json`, "utf8")).packs).map((pack) => [home, pack] as const));
+type Listed = { packs: Record<string, { models: Record<string, unknown> }> };
+const readPublic = (path: string) => readFileSync(`public/world3d/${path}`);
+const MODELS = ["decor", "structures"].flatMap((folder) => Object.values((JSON.parse(readPublic(`${folder}/manifest.json`).toString()) as Listed).packs).flatMap(({ models }) => Object.keys(models)));
+const SCENES: readonly (readonly [string, () => WorldNode[]])[] = [
+  ["соляні печери", () => buildWorldFromTemplate("salt").nodes], ["млин", () => buildWorldFromTemplate("mill").nodes],
+  ...LIBRARY_ASSEMBLIES.map(({ name, build }) => [name, build] as const),
+];
 
-/// Нуль чи NaN у нормалі шейдер перетворює на NaN у кадрі: предмет світиться білим із чорною дірою.
-function countBrokenVertices(geometry: BufferGeometry) {
-  const { position, normal } = geometry.attributes;
-  let broken = 0;
-  for (let at = 0; at < position.count; at += 1) {
-    const length = Math.hypot(normal.getX(at), normal.getY(at), normal.getZ(at));
-    const isSound = Math.abs(length - 1) <= 0.01 && [position.getX(at), position.getY(at), position.getZ(at)].every(Number.isFinite);
-    if (!isSound) broken += 1;
-  }
-  return broken;
-}
-
-/// Кут, що стрибає з кінця кола на початок, стискає весь малюнок поверхні в одну смугу.
-function findWidestStep({ attributes: { uv } }: BufferGeometry) {
-  return Math.max(...Array.from({ length: uv.count / 3 }, (_, face) => [0, 1, 2].map((corner) => uv.getX(face * 3 + corner))).map((across) => Math.max(...across) - Math.min(...across)));
-}
-
-function drawGeometry(draw: Draw, seed: number, isLight: boolean) {
-  const writer = new MeshWriter(isLight);
-  draw(writer, createDice(seed), null, "green");
-  return writer.vertexCount ? writer.build() : null;
-}
-
-describe("кожна вершина має скінченне місце й одиничну нормаль", () => {
-  it.each([["high", false], ["light", true]] as const)("намальовані предмети й замінники, %s", (_, isLight) => {
-    const broken = MODELS.flatMap((model) => ([["предмет", PROP_DRAWS[model]], ["замінник", findStandInDraw(model)]] as const)
-      .flatMap(([kind, draw]) => (draw ? SEEDS.map((seed) => ({ kind, geometry: drawGeometry(draw, seed, isLight) })) : []))
-      .flatMap(({ kind, geometry }) => { const count = geometry ? countBrokenVertices(geometry) : 0; return count ? [`${model}, ${kind}: ${count}`] : []; }));
-    expect(broken).toEqual([]);
-  });
-
-  it.each(PACKS)("пакет %s/%s, усі рівні й рухомі частини", (home, pack) => {
-    const broken = [...openWholePack(`public/world3d/${home}`, pack)].flatMap(([name, { levels, pieces }]) => [levels, ...Object.values(pieces).map((piece) => piece.levels)]
-      .flatMap((family) => family.map((geometry, level) => ({ level, count: countBrokenVertices(geometry!) })))
-      .filter(({ count }) => count).map(({ level, count }) => `${name}, рівень ${level}: ${count}`));
-    expect(broken).toEqual([]);
-  });
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async (url: string) => new Response(new Uint8Array(readPublic(url.split("?")[0].replace("/world3d/", "")))));
+  await needModels(MODELS);
 });
+afterAll(() => { vi.unstubAllGlobals(); });
 
-it.each(SEEDS.flatMap((seed) => [[seed, false], [seed, true]] as const))("малюнок стога рівний там, де коло замикається, зерно %i, light: %s", (seed, isLight) => {
-  expect(findWidestStep(drawGeometry(PROP_DRAWS.hayStack!, seed, isLight)!)).toBeLessThan(1);
-});
+/// Одне NaN у вершині — і трикутник тягнеться через увесь кадр, а сітка лишається без меж.
+function listBroken(nodes: WorldNode[], isLight: boolean) {
+  const shared = createSharedUniforms();
+  const world = new WorldMesh({ solid: createWorldMaterial(shared, "solid"), terrain: createWorldMaterial(shared, "terrain"), shadows: createShadowMaterials(shared) }, isLight);
+  world.show(nodes, EMPTY_RUNTIME);
+  const broken: string[] = [];
+  let count = 0;
+  world.root.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    const { position, normal } = part.geometry.attributes as Record<string, BufferAttribute>;
+    for (const [name, data] of Object.entries({ position, normal, place: part instanceof InstancedMesh ? part.instanceMatrix : undefined })) {
+      if (!data) continue;
+      count += data.count;
+      const bad = Array.from(data.array).filter((value) => !Number.isFinite(value)).length;
+      if (bad) broken.push(`${name}: ${bad}`);
+    }
+  });
+  return { broken, count };
+}
+
+it.each(SCENES.flatMap(([name, build]) => (["high", "light"] as const).map((quality) => [name, quality, build] as const)))("%s, %s: у вершинах, нормалях і місцях моделей лише скінченні числа", (_name, quality, build) => {
+  const { broken, count } = listBroken(build(), quality === "light");
+  expect(broken).toEqual([]);
+  expect(count).toBeGreaterThan(1000);
+}, 60_000);

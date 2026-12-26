@@ -18,7 +18,7 @@ const door = { key: "d", name: "Двері", state: "closed" } as WorldThing;
 function openVoice() {
   const hud = createWorldHudStore();
   hud.setState({ phase: "ready", actors: [actor("hero:1", [0, 0, 0]), actor("creature:2", [5000, 0, 0])] });
-  render(<HudVoice view={{ myUserId: 1 } as GameSessionView} hud={hud} />);
+  render(<HudVoice view={{ myUserId: 1, creatures: [{ id: 2, label: "Вовк", imageUrl: null }] } as unknown as GameSessionView} hud={hud} />);
   const hear = (change: Parameters<typeof hud.setState>[0]) => {
     act(() => { hud.setState(change); vi.advanceTimersByTime(600); });
     return screen.getAllByRole("status")[0].textContent;

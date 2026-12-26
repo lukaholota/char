@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createWorldHudStore, type PlanCard } from "@/components/games/world3d/session/world-hud-store";
+import { createWorldHudStore, TABLE_BUSY, type PlanCard } from "@/components/games/world3d/session/world-hud-store";
 import type { WorldSession } from "@/components/games/world3d/session/world-session";
 import { WorldCards } from "@/components/games/world3d/WorldCards";
+import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
 vi.mock("@/components/games/world3d/ZoneCards", () => ({ ZoneCards: () => null }));
@@ -91,4 +92,28 @@ it("висока картка прокручується, а не вилазит
   expect(card.className).toContain("min-h-0");
   expect(card.className).toContain("overflow-y-auto");
   expect(card.closest("[data-hud]")!.className).toContain("[&>:is(ul,section)]:shrink");
+});
+
+it("без звʼязку «Повторити» чекає й вертається зі звʼязком, а інші відмови видно одразу", () => {
+  const hud = createWorldHudStore();
+  const offline = "Звʼязок зі столом перервався. Відновлюємо";
+  hud.setState({ trouble: offline, problem: TABLE_BUSY, retry: vi.fn() });
+  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} />);
+  expect(screen.getByText(offline)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  act(() => hud.setState({ trouble: null }));
+  expect(screen.getByRole("alert").textContent).toBe(TABLE_BUSY);
+  expect(screen.getByRole("button", { name: "Повторити" })).toBeTruthy();
+  act(() => hud.setState({ trouble: offline, problem: "Туди не пройти" }));
+  expect(screen.getByRole("alert").textContent).toBe("Туди не пройти");
+});
+
+it("вибір цілі закриває відкритий приціл зони: дотик має діставатися цілі", () => {
+  const cancel = vi.fn();
+  render(<WorldCards view={{ myRole: "PLAYER", myUserId: 1, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={{ ...session, aim: { cancel } } as unknown as WorldSession} hud={createWorldHudStore()} />);
+  expect(cancel).not.toHaveBeenCalled();
+  act(() => useMapTargetingStore.setState({ targeting: { sessionId: 1, roll: { title: "Вогняна стріла", actions: [] }, isHeal: false, maxPicks: 1, picks: [] } }));
+  expect(cancel).toHaveBeenCalledOnce();
+  act(() => useMapTargetingStore.setState({ targeting: null }));
+  expect(cancel).toHaveBeenCalledOnce();
 });

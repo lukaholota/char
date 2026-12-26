@@ -1,6 +1,5 @@
 import type { Vec3Mm } from "./units";
 
-export const WORLD_SCHEMA_VERSION = 1;
 export const WORLD_LIMITS = { nodes: 4000, openings: 12, holes: 12, reachMm: 512_000, heightMm: 120_000, terrainSide: 65, levels: 20, name: 80, actors: 120 } as const;
 
 export const WORLD_MATERIALS = [
@@ -40,7 +39,7 @@ export type CutNode = NodeBase & { kind: "cut"; size: Vec3Mm };
 export type WaterNode = NodeBase & { kind: "water"; size: Vec3Mm; style: WaterStyle };
 export type SlabNode = NodeBase & { kind: "slab"; size: Vec3Mm; material: WorldMaterial; holes: RectHole[]; isRound?: true };
 /// top "rail" — балюстрада: тіло не пускає, погляд і заклинання пускає. gable — висота фронтону над стіною.
-export type WallNode = NodeBase & { kind: "wall"; size: Vec3Mm; material: WorldMaterial; openings: WallOpening[]; trim?: "timber" | "stone" | "none"; top?: "flat" | "crenels" | "rail"; gable?: number };
+export type WallNode = NodeBase & { kind: "wall"; size: Vec3Mm; material: WorldMaterial; openings: WallOpening[]; trim?: "timber" | "stone" | "none"; top?: "flat" | "crenels" | "rail" | "broken"; gable?: number };
 export type StairsNode = NodeBase & { kind: "stairs"; size: Vec3Mm; material: WorldMaterial; turn: "none" | "left" | "right"; isSolid?: true; rail?: true };
 export type LadderNode = NodeBase & { kind: "ladder"; size: Vec3Mm; material: WorldMaterial };
 export type RoofNode = NodeBase & { kind: "roof"; size: Vec3Mm; material: WorldMaterial; shape: "gable" | "hip" | "shed" | "vault" };

@@ -2,7 +2,7 @@
 
 import { findIdInGroupKey } from "@/rules/map-group";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronLeft, ChevronRight, Swords, UserPlus } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronLeft, ChevronRight, Dices, Swords, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
@@ -18,8 +18,10 @@ import {
   startCombatAction,
 } from "@/lib/actions/game-sessions";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
+import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
 import type { GameSessionView } from "@/server/db/game-sessions";
+import { changeRollTarget } from "./RoomRollTarget";
 import { PortraitScaleHandle } from "./PortraitScaleHandle";
 import { CARD_WIDTH, CombatantItem, CombatantPortrait, SpotlightPortraitButton, usePortraitScaleStyle } from "./CombatantItem";
 import { usePortraitSpotlight, type PortraitSpotlightInput } from "./use-token-conditions";
@@ -55,7 +57,9 @@ function PlacementButton({ placement }: { placement: PortraitPlacement }) {
 export function CombatTracker({ view, placement }: { view: GameSessionView; placement?: PortraitPlacement }) {
   const canControl = view.myRole === "GM" && !view.isArchived;
   const combat = useShownCombat(view);
-  if (combat) return <ActiveCombat sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === combat.sceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
+  const areRollsElsewhere = useGameSessionStore((state) => state.isHydrated && state.active?.id !== view.id);
+  const rollHere = areRollsElsewhere && !canControl ? () => changeRollTarget(view, true) : undefined;
+  if (combat) return <ActiveCombat rollHere={rollHere} sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === combat.sceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
   return canControl ? <StartCombatButton view={view} /> : null;
 }
 
@@ -117,7 +121,8 @@ export function collectCombatPick(view: GameSessionView, keys: string[]) {
   return { persIds, creatureIds };
 }
 
-type ActiveCombatProps = { sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; canAddCreatures: boolean; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
+/// rollHere є лише в гравця, чиї кидки зараз ідуть не в цю кімнату.
+type ActiveCombatProps = { rollHere?: () => void; sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; canAddCreatures: boolean; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
 
 /// Поки на мапі відкрита панель, вибір цілі чи лоток кубиків, бій стискається в рядок над ними, щоб хід не загубився за краєм екрана.
 export const CompactCombatContext = createContext(false);
@@ -175,7 +180,7 @@ const TURN_PLACE: Record<CombatLook, string> = {
   world: "ml-auto [@container(max-width:30rem)]:[&>:nth-last-child(2)]:hidden",
 };
 
-function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, placement, findSpotlight }: ActiveCombatProps) {
+function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, placement, findSpotlight, rollHere }: ActiveCombatProps) {
   const isCompact = useContext(CompactCombatContext);
   const { isPending, run } = useCombatCommand();
   const isFoldedAtFirst = useContext(FoldedQueueContext);
@@ -185,7 +190,8 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
   const listRef = useRef<HTMLOListElement>(null);
   const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : isFoldedAtFirst ? "world" : "folded";
   const [isOpen, isWorld] = [look === "open", look === "world"];
-  const turnText = describeCurrentTurn(combat, canControl ? null : myUserId);
+  const turnText = describeCurrentTurn(combat, canControl ? null : myUserId, !rollHere);
+  const mustRollHere = rollHere && owesInitiative(combat, myUserId);
   const selected = useMapPickStore((state) => canControl ? state.pick : null);
   const newCreatureIds = selected?.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) ?? [];
   const pick = selected ? {
@@ -221,7 +227,7 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
             )}
             {placement ? <PlacementButton placement={placement} /> : null}
             {isOpen ? <PortraitScaleHandle /> : null}
-            {isWorld ? null : <p aria-live="polite" className={cn("min-w-0 flex-1 text-sm leading-tight text-slate-300", isOpen ? "line-clamp-2 [@container(min-width:48rem)]:line-clamp-none [@container(min-width:48rem)]:basis-full" : "truncate")}>{turnText}</p>}
+            {isWorld ? null : <p aria-live="polite" className={cn("min-w-0 flex-1 text-sm leading-tight text-slate-300", isOpen ? "line-clamp-2 [@container(min-width:48rem)]:line-clamp-none [@container(min-width:48rem)]:basis-full" : "line-clamp-3")}>{turnText}</p>}
           </div>
           {isOpen ? (
             <ol id={queueId} ref={listRef} aria-label="Черга ходів" className="relative flex min-w-0 items-end gap-3 overflow-x-auto px-2.5 pb-2.5 pt-4 [&>li:first-child]:ml-auto [&>li:last-child]:mr-auto">
@@ -230,12 +236,18 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
               ))}
             </ol>
           ) : null}
-          {controls || isMyTurn ? (
+          {controls || isMyTurn || mustRollHere ? (
             <div className={isOpen ? "flex flex-wrap items-center gap-2 [@container(min-width:48rem)]:w-52 [@container(min-width:48rem)]:flex-col [@container(min-width:48rem)]:flex-nowrap [@container(min-width:48rem)]:items-stretch" : "contents"}>
               {count ? <Button type="button" variant="ghost" onClick={addSelected} disabled={isPending} className="min-h-11 gap-2"><UserPlus aria-hidden className="size-4" />Додати в бій{count > 1 ? ` · ${count}` : ""}</Button> : null}
               {selected && count === 0 ? <p role="status" className="px-2 text-center text-sm text-slate-300">{addHint}</p> : null}
               {controls && isOpen ? <FinishCombatButton {...controls} /> : null}
               {controls ? <TurnButtons {...controls} className={TURN_PLACE[look]} /> : null}
+              {mustRollHere ? (
+                <Button type="button" onClick={rollHere} className={cn("h-11 gap-2 px-3", TURN_PLACE[look])}>
+                  <Dices className="h-4 w-4" aria-hidden />
+                  Кидати сюди
+                </Button>
+              ) : null}
               {isMyTurn && current ? <EndOwnTurnButton sessionId={sessionId} combat={combat} combatantId={current.id} className={TURN_PLACE[look]} /> : null}
             </div>
           ) : null}
@@ -247,13 +259,13 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
 
 const NOW_ACTS = "Зараз ходить: ";
 
-/// Раунд над іменем, а «Зараз ходить» лише вголос: так уся смуга — один рядок і на телефоні.
+/// Раунд над іменем, а «Зараз ходить» лише вголос: так хід — один рядок і на телефоні; прохання кинути ініціативу займає два.
 function WorldTurn({ round, turnText }: { round: number; turnText: string }) {
   const isOthersTurn = turnText.startsWith(NOW_ACTS);
   return (
     <div className="min-w-0 flex-1 text-sm leading-tight">
       <h2 className="font-rpg-display text-slate-400">Раунд {round}</h2>
-      <p aria-live="polite" title={turnText} className="truncate text-slate-100">{isOthersTurn ? <span className="sr-only">{NOW_ACTS}</span> : null}{isOthersTurn ? turnText.slice(NOW_ACTS.length) : turnText}</p>
+      <p aria-live="polite" title={turnText} className="line-clamp-2 text-slate-100">{isOthersTurn ? <span className="sr-only">{NOW_ACTS}</span> : null}{isOthersTurn ? turnText.slice(NOW_ACTS.length) : turnText}</p>
     </div>
   );
 }
@@ -266,12 +278,14 @@ function findTurnAfter(combat: CombatView, step: 1 | -1): TurnShown {
   return { round: next.round, currentId: combat.combatants[next.index]?.id ?? combat.currentId };
 }
 
+const owesInitiative = (combat: CombatView, userId: number | null) => userId !== null && combat.combatants.some(({ hero, initiative }) => hero?.userId === userId && initiative === null);
+
 /// Гравцю — скільки ходів до його героя: можна готуватися, поки ходять інші.
-export function describeCurrentTurn(combat: CombatView, myUserId: number | null): string {
+function describeCurrentTurn(combat: CombatView, myUserId: number | null, areRollsHere: boolean): string {
   const currentIndex = combat.combatants.findIndex((combatant) => combatant.id === combat.currentId);
   const current = combat.combatants[currentIndex];
   if (!current) return "У черзі нікого немає";
-  if (myUserId !== null && combat.combatants.some((combatant) => combatant.hero?.userId === myUserId && combatant.initiative === null)) return "Киньте ініціативу з листа — вона стане в чергу сама";
+  if (owesInitiative(combat, myUserId)) return areRollsHere ? "Киньте ініціативу з листа — вона стане в чергу сама" : "Ініціативи не видно: кидки йдуть не сюди";
   if (myUserId !== null && current.hero?.userId === myUserId) return "Ваш хід";
   const myIndex = myUserId === null ? -1 : combat.combatants.findIndex((combatant) => combatant.hero?.userId === myUserId);
   const name = current.hero?.name ?? current.creature?.label;

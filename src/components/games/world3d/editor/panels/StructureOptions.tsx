@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpFromLine, House, RotateCcw, RotateCw, Shovel } from "lucide-react";
+import { ArrowUpFromLine, Fence, House, RotateCcw, RotateCw, Shovel } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { listBuildings } from "@/rules/world3d/edit/building";
 import { OPENING_PRESETS } from "@/rules/world3d/edit/openings";
@@ -147,6 +147,10 @@ export function BuildingOptions() {
       <PanelPart title="Погріб">
         <FeetField label="Глибина" min={toMm(7)} max={12_000} value={building.depth} onCommit={(depth) => setBuilding({ depth })} />
         <div className="grid"><PanelButton icon={Shovel} tone="main" onClick={() => run((tool) => tool.addCellar())}>Викопати погріб</PanelButton></div>
+      </PanelPart>
+      <PanelPart title="Двір">
+        <p className="text-sm text-slate-400">Тин, грядки, дрова й стежка від дверей до вулиці. Ще один дотик складе двір інакше.</p>
+        <div className="grid"><PanelButton icon={Fence} tone="main" onClick={() => run((tool) => tool.addYard())}>Облаштувати двір</PanelButton></div>
       </PanelPart>
     </>
   );

@@ -38,7 +38,7 @@ const node = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("slab"), size: box(), material, holes: z.array(hole).max(WORLD_LIMITS.holes), isRound: flag }),
   z.strictObject({
     ...base, kind: z.literal("wall"), size: box(128_000, 40_000, 6000), material, openings: z.array(opening).max(WORLD_LIMITS.openings),
-    trim: z.enum(["timber", "stone", "none"]).optional(), top: z.enum(["flat", "crenels", "rail"]).optional(), gable: length(20_000).optional(),
+    trim: z.enum(["timber", "stone", "none"]).optional(), top: z.enum(["flat", "crenels", "rail", "broken"]).optional(), gable: length(20_000).optional(),
   }),
   z.strictObject({ ...base, kind: z.literal("stairs"), size: box(12_000, 20_000, 40_000), material, turn: z.enum(["none", "left", "right"]), isSolid: flag, rail: flag }),
   z.strictObject({ ...base, kind: z.literal("ladder"), size: box(3000, 40_000, 2000), material }),
@@ -70,7 +70,10 @@ export function parseWorldNode(value: unknown): WorldNode | null {
 const EDGE_SLACK_MM = 1;
 export const isOpeningInside = ([length, height]: Vec3Mm, opening: WallOpening) =>
   Math.abs(opening.at) + opening.width / 2 <= length / 2 + EDGE_SLACK_MM && opening.sill + opening.height <= height + EDGE_SLACK_MM;
-export const isWallWhole = ({ size, openings }: WallNode) => new Set(openings.map(({ id: key }) => key)).size === openings.length && openings.every((opening) => isOpeningInside(size, opening));
+/// Щаблі руїни обминають отвори згори, тож потаємні двері видали б себе формою верху.
+const hidesDoorInRuin = ({ top, openings }: WallNode) => top === "broken" && openings.some(({ isSecret }) => isSecret);
+export const isWallWhole = (wall: WallNode) => !hidesDoorInRuin(wall) && areOpeningsWhole(wall);
+const areOpeningsWhole = ({ size, openings }: WallNode) => new Set(openings.map(({ id: key }) => key)).size === openings.length && openings.every((opening) => isOpeningInside(size, opening));
 
 function isTerrainWhole({ heights, paint, growth, columns, rows }: Extract<WorldNode, { kind: "terrain" }>): boolean {
   const isCoded = (cells: string, codes: string) => cells.length === columns * rows && [...cells].every((code) => codes.includes(code));

@@ -73,10 +73,10 @@ describe("контактні плями", () => {
     expect(findPropStain(buildProp("rug"), dry, findPart)).toBeNull();
   });
 
-  it("рослини й печерна порода плям не мають: ряд нарощень не стає чорною облямівкою", () => {
+  it("дерево й валун стоять на своїй плямі, а трава, кущі й ряд печерних нарощень чорної облямівки не мають", () => {
     const space = buildWorldSpace([floor]);
-    for (const model of ["saltGrowth", "rockHeap", "stalagmite", "crystalCluster", "pine"]) expect(findPropStain(buildProp(model), space, findPart), model).toBeNull();
-    expect(findPropStain(buildProp("column"), space, findPart)).not.toBeNull();
+    for (const model of ["saltGrowth", "rockHeap", "stalagmite", "crystalCluster", "bush", "fern"]) expect(findPropStain(buildProp(model), space, findPart), model).toBeNull();
+    for (const model of ["column", "pine", "boulder"]) expect(findPropStain(buildProp(model), space, findPart), model).not.toBeNull();
   });
 
   it("утоплена річ має пляму лише від тієї частини, що стирчить над підлогою", () => {

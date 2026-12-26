@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { signalPersRooms } from "@/server/db/game-sessions";
 import { endZonesOfFallenHero } from "@/server/db/game-world-zone-end";
 import { COMBAT_STATE_SELECT } from "@/server/db/hero-combat-state";
+import { leaveFormOfFallenHero } from "@/server/db/wildshape";
 
 export function findCombatState(persId: number) {
   return prisma.pers.findUnique({ where: { persId }, select: COMBAT_STATE_SELECT });
@@ -12,7 +13,10 @@ export function findCombatState(persId: number) {
 export async function saveCombatState(persId: number, data: Prisma.PersUpdateInput) {
   const saved = await prisma.$transaction(async (tx) => {
     const updated = await tx.pers.update({ where: { persId }, data, select: COMBAT_STATE_SELECT });
-    if (data.currentHp !== undefined && updated.currentHp <= 0) await endZonesOfFallenHero(tx, persId);
+    if (data.currentHp !== undefined && updated.currentHp <= 0) {
+      await endZonesOfFallenHero(tx, persId);
+      await leaveFormOfFallenHero(tx, persId);
+    }
     return updated;
   });
   await signalPersRooms(persId).catch(() => undefined);

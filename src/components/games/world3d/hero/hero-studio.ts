@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import type { HeroRecipe } from "@/rules/world3d/appearance";
 import type { HeroPose } from "@/rules/world3d/heroes/items";
 import type { ActName } from "../motion/hero-motion";
-import { HeroKit } from "./hero-kit";
+import { HeroKit, type HeroParts } from "./hero-kit";
 import { buildLookFromRecipe } from "./look-from-recipe";
 import { StudioStage, type StudioLight } from "./studio-stage";
 import { listParts, TailoredHero } from "./tailored-hero";
@@ -27,6 +27,7 @@ export class HeroStudio {
   private readonly kit: HeroKit;
   private hero: TailoredHero | null = null;
   private recipe: HeroRecipe | null = null;
+  private head: HeroParts["head"] | null = null;
   private asked = 0;
   /// Наскільки поза зсунула голову від рівної постави: кадр обличчя йде за нею.
   private readonly headShift = new Vector3();
@@ -44,13 +45,15 @@ export class HeroStudio {
   async show(recipe: HeroRecipe): Promise<boolean> {
     const asked = ++this.asked;
     const look = buildLookFromRecipe(recipe);
+    this.kit.keepSharp(this.head ? [this.head, look.head] : [look.head]);
     const assets = await this.kit.load(listParts(look));
     if (asked !== this.asked) return false;
     const hero = new TailoredHero(this.stage.shared, assets, look, () => 0);
     hero.setDetail(this.quality === "high" ? 0 : 1);
     hero.hold(recipe.pose);
     this.hero?.dispose();
-    [this.hero, this.recipe] = [hero, recipe];
+    [this.hero, this.recipe, this.head] = [hero, recipe, look.head];
+    this.kit.keepSharp([look.head]);
     this.stage.scene.add(hero.root);
     for (let passed = 0; passed < SETTLE_SECONDS; passed += 1 / 30) this.move(1 / 30);
     this.headShift.copy(findHeadShift(hero));

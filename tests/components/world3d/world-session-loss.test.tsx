@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
 import { pickWorldProfile } from "@/components/games/world-client";
+import { findGraphics } from "@/components/games/world3d/graphics-presets";
 import { WorldSession, type SessionProps } from "@/components/games/world3d/session/world-session";
 
 const { prepare, disposeStage } = vi.hoisted(() => ({ prepare: vi.fn(), disposeStage: vi.fn() }));
@@ -14,7 +15,7 @@ vi.mock("@/components/games/world3d/world-stage", () => ({
 
 const onFail = vi.fn();
 const buildProps = (host: HTMLElement) =>
-  ({ host, snapshot: { document: null, runtime: [] }, profile: "high", isAuto: true, onFail }) as unknown as SessionProps;
+  ({ host, snapshot: { document: null, runtime: [] }, graphics: findGraphics("high"), isAuto: true, onFail }) as unknown as SessionProps;
 
 beforeEach(() => {
   const kept = new Map<string, string>();

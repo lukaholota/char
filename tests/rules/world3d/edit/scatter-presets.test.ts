@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dropToSurface, listDependents } from "@/rules/world3d/edit/dependents";
 import { listPresets, packNodes, placeCopy, unpackNodes } from "@/rules/world3d/edit/presets";
-import { listPlantsWithin, PLANT_GROUP, PLANTS, scatterProps, type ScatterPlan } from "@/rules/world3d/edit/scatter";
+import { listBuildings, listPlantsWithin, PLANT_GROUP, PLANTS, scatterProps, type ScatterPlan } from "@/rules/world3d/edit/scatter";
 import type { PropNode, WorldNode } from "@/rules/world3d/nodes";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
 import { buildCrate, buildDocument, buildTestSlab, buildTestWall, createIds } from "./helpers";
@@ -39,6 +39,16 @@ describe("рослини", () => {
     expect(average(among)).toBeLessThan(even * 0.9);
     expect(average(under)).toBeLessThan(even * 0.75);
     expect(Math.min(...among)).toBeGreaterThanOrEqual(1600);
+  });
+  it("валуни й дерева не стоять упритул до будівлі, а кущі можуть", () => {
+    const wall = buildTestWall("w", { at: [0, 0, 0], size: [12_000, 3000, 300] });
+    const cellar = buildTestWall("c", { at: [0, -3500, 0], size: [12_000, 3000, 300] });
+    const findGap = (model: "boulder" | "oak" | "bush", nodes: WorldNode[]) =>
+      Math.min(...[1, 2, 3, 4, 5, 6].flatMap((seed) => scatterProps({ ...plan, density: 60, seed, models: [model], buildings: listBuildings(nodes) }, createIds())).filter(({ at }) => Math.abs(at[0]) < 6000).map(({ at }) => Math.abs(at[2]) - 150));
+    expect(findGap("boulder", [wall])).toBeGreaterThan(1500);
+    expect(findGap("oak", [wall])).toBeGreaterThan(1900);
+    expect(findGap("bush", [wall])).toBeLessThan(1500);
+    expect(findGap("boulder", [cellar])).toBeLessThan(1000);
   });
   it("гумка знімає лише рослини під пензлем", () => {
     const trees = scatterProps(plan, createIds());

@@ -260,7 +260,7 @@ describe("шлях через точки", () => {
   it("має межу точок, а Escape прибирає все", () => {
     for (let index = 0; index <= WAYPOINTS_LIMIT; index += 1) {
       table.hands.press("Space");
-      table.tap(toGround([-9000 + (index % 2) * 1500, 0, 6000 + (index % 3) * 1000]));
+      table.tap(toGround([-9000 + (index % 2) * 1500, 0, 7000 + (index % 3) * 500]));
     }
     expect(table.hud.getState().plan!.pins).toBe(WAYPOINTS_LIMIT);
     table.hands.press("Space");

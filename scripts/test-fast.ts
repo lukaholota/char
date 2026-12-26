@@ -14,6 +14,8 @@ const NODE_TEST_FILES = new Set([
   "tests/routes/world3d/model-worker.test.ts",
   "tests/routes/world3d/prepare-model.test.ts",
   "tests/routes/world3d/prepare-rigged.test.ts",
+  // Drives the V8 garbage collector to count live worlds.
+  "tests/components/world3d/world-leak.test.tsx",
 ]);
 
 const root = fileURLToPath(new URL("..", import.meta.url));

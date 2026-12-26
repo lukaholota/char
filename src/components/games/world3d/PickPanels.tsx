@@ -5,9 +5,9 @@ import { MoveRight, RotateCcw, RotateCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
-import { dropLeapCast, setLeapPicking, useLeapCastStore, type LeapCast } from "@/lib/components/game/leap-cast";
+import { cancelLeapCast, keepLeapCast, setLeapPicking, useLeapCastStore, type LeapCast } from "@/lib/components/game/leap-cast";
 import { openRollOrRollQuietly } from "@/lib/components/game/quiet-attack-roll";
-import type { WorldPushResult, WorldReply } from "@/rules/world3d/protocol";
+import type { WorldReply } from "@/rules/world3d/protocol";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { formatFeet } from "@/rules/world3d/units";
 import { Stepper, ToolPanel } from "../MapToolbar";
@@ -24,24 +24,26 @@ type Done = Extract<WorldReply, { ok: true }>;
 /// Майстер відштовхує учасника: спершу видно, де той зупиниться і звідки впаде.
 export function PushControl({ person, session, hud }: Props) {
   const [isOpen, setIsOpen] = useState(false);
-  const [push, setPush] = useState<WorldPushResult | null>(null);
-  if (isOpen) return <PushPanel person={person} session={session} hud={hud} onOpen={setIsOpen} onPush={setPush} />;
+  const [pushed, setPushed] = useState<Done | null>(null);
+  if (isOpen) return <PushPanel person={person} session={session} hud={hud} onOpen={setIsOpen} onPush={setPushed} />;
+  const push = pushed?.push;
   return (
     <>
-      <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { setPush(null); setIsOpen(true); }}><MoveRight className="h-4 w-4" aria-hidden />Штовхнути</Button>
+      <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { setPushed(null); setIsOpen(true); }}><MoveRight className="h-4 w-4" aria-hidden />Штовхнути</Button>
+      {pushed?.message ? <p role="status" className="basis-full text-sm text-slate-100">{pushed.message}</p> : null}
       {push?.dice ? (
         <div role="status" className="flex basis-full flex-wrap items-center gap-2 text-sm text-gold-200">
           <p className="min-w-0 flex-1 basis-40">{person.name} падає на {formatFeet(push.fallMm)}. Кого падіння поранило, той повалений.</p>
-          <Button type="button" className="h-11" onClick={() => { rollFallDamage(person, push.dice); setPush(null); }}>Шкода від падіння: {push.dice}к6</Button>
+          <Button type="button" className="h-11" onClick={() => { rollFallDamage(person, push.dice); setPushed(null); }}>Шкода від падіння: {push.dice}к6</Button>
         </div>
       ) : null}
     </>
   );
 }
 
-function PushPanel({ person, session, hud, onOpen, onPush }: Props & { onOpen(isOpen: boolean): void; onPush(push: WorldPushResult | null): void }) {
+function PushPanel({ person, session, hud, onOpen, onPush }: Props & { onOpen(isOpen: boolean): void; onPush(reply: Done): void }) {
   const { isBusy } = useStore(hud);
-  const { card, pick } = usePick<PushCard, PushPick>(person.key, session, hud, buildPushPick, (reply) => { onPush(reply.push ?? null); onOpen(false); }, () => onOpen(false));
+  const { card, pick } = usePick<PushCard, PushPick>(person.key, session, hud, buildPushPick, (reply) => { onPush(reply); onOpen(false); }, () => onOpen(false));
   return (
     <div className="basis-full">
       <ToolPanel title={`Штовхнути: ${person.name}`} onClose={() => onOpen(false)}>
@@ -64,11 +66,12 @@ function PushPanel({ person, session, hud, onOpen, onPush }: Props & { onOpen(is
 
 const buildPushPick = (kit: PickKit<PushCard>) => new PushPick(kit);
 
-export function describePush({ movedMm, stoppedBy, fallMm, dice }: PushCard): string[] {
+export function describePush({ movedMm, stoppedBy, fallMm, dice, slideMm }: PushCard): string[] {
   if (movedMm === null) return ["У той бік немає підлоги"];
   return [
     `Зсунеться на ${formatFeet(movedMm)}${stoppedBy === "wall" ? " — далі стіна" : stoppedBy === "actor" ? " — далі хтось стоїть" : ""}`,
     ...(fallMm ? [`Впаде на ${formatFeet(fallMm)}: ${dice ? `${dice}к6 шкоди` : "без шкоди"}`] : []),
+    ...(slideMm ? [`Далі зʼїжджає схилом на ${formatFeet(slideMm)}`] : []),
   ];
 }
 
@@ -80,7 +83,7 @@ function rollFallDamage({ name, target }: WorldPerson, dice: number) {
   });
 }
 
-/// Комірку списав лист, тож без місця заклинання лишається «в руках» до кінця ходу.
+/// Після перезавантаження сторінки комірку вже не повернути, тож без місця заклинання лишається «в руках» до кінця ходу.
 export function LeapControl({ person, session, hud }: Props) {
   const cast = useLeapCastStore((state) => state.cast);
   if (!cast) return null;
@@ -90,10 +93,11 @@ export function LeapControl({ person, session, hud }: Props) {
 
 function LeapPanel({ cast, person, session, hud }: Props & { cast: LeapCast }) {
   const { isBusy } = useStore(hud);
-  const { card, pick } = usePick<LeapCard, LeapPick>(person.key, session, hud, (kit) => new LeapPick(kit, findSpatialProfile("RULES_2014", cast.spell)!), dropLeapCast, postponeLeap);
+  const close = () => hud.getState().isBusy || closeLeap();
+  const { card, pick } = usePick<LeapCard, LeapPick>(person.key, session, hud, (kit) => new LeapPick(kit, findSpatialProfile("RULES_2014", cast.spell)!), keepLeapCast, close);
   return (
     <div className="basis-full">
-      <ToolPanel title={cast.name} onClose={postponeLeap}>
+      <ToolPanel title={cast.name} onClose={close}>
         <div role="status" className="text-sm">
           {!card || card.distanceMm === null ? <p className="text-slate-300">Торкніться місця, де опиниться герой.</p>
             : <p className="tabular-nums text-slate-100">{formatFeet(card.distanceMm)}{describeRise(card.riseMm)}</p>}
@@ -107,9 +111,10 @@ function LeapPanel({ cast, person, session, hud }: Props & { cast: LeapCast }) {
 
 const describeRise = (riseMm: number) => (Math.abs(riseMm) < 300 ? "" : ` · ${riseMm > 0 ? "вище" : "нижче"} на ${formatFeet(Math.abs(riseMm))}`);
 
-function postponeLeap() {
+function closeLeap() {
   const { cast } = useLeapCastStore.getState();
   if (!cast?.isPicking) return;
+  if (cast.spending) return cancelLeapCast();
   setLeapPicking(false);
   toast.info(`«${cast.name}» уже витрачено`, { description: `Місце можна обрати в картці героя${cast.turnId === null ? "" : " до кінця ходу"}.` });
 }

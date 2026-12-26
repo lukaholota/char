@@ -10,6 +10,9 @@ import { listSpots } from "./stage-spots";
 const RIGHT = new Vector3(1, 0, 0);
 const AHEAD = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
+/// Руна не світить яскравіше за речовину чарів: тонка, у кольорі школи, розкривається за мить.
+const RUNE = { width: 0.5, wait: 0.3, travel: 0.1, glow: 0.8 };
+const BRIGHT = { width: 1, wait: 1, travel: 0.32, glow: 2.2 };
 const OPENS_SECONDS = 0.45;
 const between = (roll: () => number, low: number, high: number) => low + (high - low) * roll();
 
@@ -33,14 +36,16 @@ const RINGS: Readonly<Record<CirclesStep["form"], (step: CirclesStep, body: Body
 export function drawCircles(stage: EffectStage, show: EffectShow, step: CirclesStep) {
   const side = step.form === "palm" ? new Vector3().crossVectors(UP, show.towards).normalize() : RIGHT;
   const rising = step.form === "palm" ? new Vector3().crossVectors(show.towards, side).normalize() : AHEAD;
+  const look = step.isRune ? RUNE : BRIGHT;
+  const [line, halo] = step.isRune ? [show.colors.body, show.colors.edge] : [show.colors.core, show.colors.body];
   for (const { at, when } of listSpots(show, step)) {
     const body = { feet: stage.findFloor(at).y, head: stage.findHead(at).y };
     RINGS[step.form](step, body).forEach(({ rise, radius, corners = 0, seed = 0, width = 0.034, wait = 0 }, index) => {
       const spin = show.isCalm ? 0 : (step.form === "sigil" ? 0.12 : 0.6) * (step.form !== "sigil" && index % 2 ? -1 : 1);
       stage.ribbons.draw({
-        mode: "ring", points: [at.clone().setY(rise ?? at.y), side, rising, new Vector3(radius, spin, corners)], bornAt: when + wait, travel: 0.32,
-        lasts: step.lasts / 1000 - wait, seed, width, jag: 0, dark: 0, glow: 2.2,
-      }, show.colors.core, show.colors.body);
+        mode: "ring", points: [at.clone().setY(rise ?? at.y), side, rising, new Vector3(radius, spin, corners)], bornAt: when + wait * look.wait, travel: look.travel,
+        lasts: step.lasts / 1000 - wait * look.wait, seed, width: width * look.width, jag: step.breaksAt ? 1 : 0, dark: 0, glow: look.glow, cutAt: (step.breaksAt ?? 0) / 1000,
+      }, line, halo);
     });
   }
 }

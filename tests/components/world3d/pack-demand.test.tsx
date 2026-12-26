@@ -29,19 +29,31 @@ const OPENINGS: Record<string, WallOpening[]> = {
   "два різні": [opening({ at: -1500 }), opening({ id: "other", kind: "arch", at: 1500 })],
 };
 const TRIMS: WallNode["trim"][] = [undefined, "timber", "stone", "none"];
-const TOPS: WallNode["top"][] = [undefined, "flat", "crenels", "rail"];
+const TOPS: WallNode["top"][] = [undefined, "flat", "crenels", "rail", "broken"];
 const SITES: WallSite[] = [
-  { openSides: [1, -1], ivySides: [], ends: ["open", "open"], isBareTop: false },
-  { openSides: [1, -1], ivySides: [1, -1], ends: ["open", "open"], isBareTop: true },
+  { openSides: [1, -1], ivySides: [], ends: ["open", "open"], isBareTop: false, isFooted: false },
+  { openSides: [1, -1], ivySides: [1, -1], ends: ["open", "open"], isBareTop: true, isFooted: false },
 ];
+
+/// Перебір тисяч стін питає лише, яких моделей їм треба, тож самих фігур не будуємо.
+class DeafWriter extends MeshWriter {
+  override vertex() {}
+  override triangle() {}
+  override quad() {}
+  override box() {}
+  override beam() {}
+  override tube() {}
+  override lathe() {}
+  override boulder() {}
+}
 
 const asksForStones = (node: WallNode, runtime: WorldRuntime) => SITES.some((site) => {
   asked.clear();
-  drawWall(new MeshWriter(), node, runtime, () => 0, site, new Map());
+  drawWall(new DeafWriter(true), node, runtime, () => 0, site, new Map());
   return [...asked].some((name) => name.startsWith("fortress-"));
 });
 
-const buildWall = (changes: Partial<WallNode>): WallNode => ({ id: "wall", kind: "wall", at: [0, 0, 0], yaw: 0, size: [6000, 3000, 400], material: "fieldstone", openings: [], gable: 1500, ...changes });
+const buildWall = (changes: Partial<WallNode>): WallNode => ({ id: "wall", kind: "wall", at: [0, 0, 0], yaw: 0, size: [4400, 2500, 400], material: "fieldstone", openings: [], gable: 1500, ...changes });
 const RUNTIMES: Record<string, WorldRuntime> = {
   "як збудовано": EMPTY_RUNTIME,
   відчинено: { ...EMPTY_RUNTIME, openings: { [buildOpeningKey("wall", "gap")]: "open" } },
@@ -59,7 +71,7 @@ describe("стіна, що просить тесаний камінь, пере�
   it.each(Object.keys(OPENINGS))("решта стін не просить нічого: %s", (name) => {
     const missed: string[] = [];
     let plain = 0;
-    for (const trim of TRIMS) for (const top of TOPS) for (const material of WORLD_MATERIALS) for (const [state, runtime] of Object.entries(RUNTIMES)) {
+    for (const trim of TRIMS) for (const top of TOPS) for (const material of WORLD_MATERIALS) for (const [state, runtime] of Object.entries(RUNTIMES).slice(0, OPENINGS[name].length ? undefined : 1)) {
       const node = buildWall({ trim, top, material, openings: OPENINGS[name] });
       if (hasHewnStone(node, runtime)) continue;
       plain += 1;

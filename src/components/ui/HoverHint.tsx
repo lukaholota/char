@@ -56,7 +56,11 @@ export function HoverHint({ text, children, tapToShow = false }: { text: string 
         if (!tapToShow || pointerType.current === null || pointerType.current === "mouse") show(event.currentTarget);
       }}
       onBlur={hide}
-      onKeyDown={tapToShow ? (event) => { if (event.key === "Escape") hide(); } : undefined}
+      onKeyDown={tapToShow ? (event) => {
+        if (event.key !== "Escape" || !placement || isClosing) return;
+        event.preventDefault();
+        hide();
+      } : undefined}
     >
       {children}
       {placement && createPortal(<HintBubble id={hintId} text={text} placement={placement} isClosing={isClosing} />, document.body)}

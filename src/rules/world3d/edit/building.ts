@@ -140,7 +140,11 @@ function raiseTop(nodes: readonly WorldNode[], group: string, y: number, height:
   return [...lower, ...roofs, ...zones];
 }
 
-const listTopRoofs = (members: readonly WorldNode[], y: number) => members.filter((node): node is RoofNode | BlockNode => (node.kind === "roof" || isRoofEnd(node)) && node.at[1] > y - 2000);
+/// Навіс при стіні живе сам: поверх його не піднімає, а новий дах не знімає.
+export const LEAN_TO = "Навіс";
+export const isLeanTo = (node: WorldNode) => node.kind === "roof" && node.name === LEAN_TO;
+
+const listTopRoofs = (members: readonly WorldNode[], y: number) => members.filter((node): node is RoofNode | BlockNode => (node.kind === "roof" || isRoofEnd(node)) && !isLeanTo(node) && node.at[1] > y - 2000);
 
 function openForStairs(floors: readonly SlabNode[], members: readonly WorldNode[], makeId: MakeId): WorldNode[] {
   const stairs = members.filter((node): node is StairsNode => node.kind === "stairs");

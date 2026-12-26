@@ -13,6 +13,7 @@ vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: vi.fn(a
 
 import { registerReadyMapBoard, startAreaCast, useAreaCastStore } from "@/lib/components/game/area-cast";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { startBlessTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { startZoneCast } from "@/lib/components/game/zone-cast";
 import { findZoneRoll, registerZoneForms } from "@/lib/components/game/zone-orders";
@@ -42,6 +43,7 @@ afterEach(() => {
   releases.forEach((release) => release());
   markOpenWorldScene(null);
   useAreaCastStore.setState({ cast: null });
+  useMapTargetingStore.setState({ targeting: null });
   resetLiveSession(null);
 });
 
@@ -49,6 +51,12 @@ describe("зона з листа", () => {
   it("без кидка одразу просить місце", () => {
     expect(startZoneCast("Fog Cloud", "Туманна хмара [Fog Cloud]")).toBe(true);
     expect(useAreaCastStore.getState().cast).toMatchObject({ sessionId: 1, area: { name: "Туманна хмара", shape: "circle", sizeFeet: 20 }, roll: { actions: [], spell: { engName: "Fog Cloud" } }, isPlaced: false });
+  });
+
+  it("знімає незавершений вибір цілі", () => {
+    startBlessTargeting("Благословення", 1);
+    startZoneCast("Fog Cloud", "Туманна хмара");
+    expect(useMapTargetingStore.getState().targeting).toBeNull();
   });
 
   it("вища комірка розширює туман", () => {

@@ -1,4 +1,4 @@
-import { castOnArea, dropAreaCast, type AreaCast } from "@/lib/components/game/area-cast";
+import { cancelAreaCast, castOnArea, keepAreaCast, type AreaCast } from "@/lib/components/game/area-cast";
 import { holdZone, orderZone, rememberZoneRoll, type ZoneEntry } from "@/lib/components/game/zone-orders";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
 import { describeTargetSave, findPressedTargetSave } from "@/lib/components/dice/roll-contexts";
@@ -152,7 +152,7 @@ export class WorldAim {
     const zone = this.caster && slug && isZone(cast) ? { sceneId: this.props.sceneId, actorKey: this.caster.key, spell: slug, volume, rollKey: null, ...(choice ? { choice } : {}) } : null;
     if (zone && !hasRoll(cast, chosen.length)) {
       this.close();
-      dropAreaCast();
+      keepAreaCast();
       return orderZone({ ...zone, entry: this.findEntry(cast) });
     }
     if (zone) {
@@ -178,7 +178,7 @@ export class WorldAim {
     if (!this.cast) return;
     const isCasting = !this.moving;
     this.close();
-    if (isCasting) dropAreaCast();
+    if (isCasting) cancelAreaCast();
   }
 
   /// Люди рухаються, двері зачиняються — склад цілей рахується наново.

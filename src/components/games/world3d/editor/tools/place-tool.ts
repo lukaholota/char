@@ -1,34 +1,47 @@
-import type { LightNode, PropNode, WallNode, WorldNode } from "@/rules/world3d/nodes";
+import type { LightNode, PropNode, WallNode, WorldDocument, WorldNode } from "@/rules/world3d/nodes";
 import { buildPropLight } from "@/rules/world3d/prop-lights";
 import { findPropSpec } from "@/rules/world3d/props";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
+import { listPassedRoofs } from "@/rules/world3d/edit/dependents";
 import { addOpening, findWallPlace, OPENING_PRESETS } from "@/rules/world3d/edit/openings";
 import { placeAssembly } from "@/rules/world3d/edit/presets";
+import { layDoorTrails, listDoors } from "@/rules/world3d/edit/door-trails";
+import { furnishHall, HALL, type Hall } from "@/rules/world3d/edit/furnish-hall";
+import { buildHomestead, dressHomestead, HOMESTEAD } from "@/rules/world3d/edit/homestead";
 import { snapValue } from "@/rules/world3d/edit/snap";
 import { findBuildingZone } from "@/rules/world3d/edit/building";
 import { addLadder, addStairs, buildStairs, findRise, findStairsFoot, findStairsTrouble, fitStairs, NO_FLOOR_ABOVE, type StairsTrouble } from "@/rules/world3d/edit/stairs";
 import { cleanYaw, turnNodes } from "@/rules/world3d/edit/transform";
+import { VIGNETTES, type Vignette } from "@/rules/world3d/edit/vignette-sets";
+import { buildVignette, drawTrace } from "@/rules/world3d/edit/vignettes";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
+import { nameFreeGroup } from "../editor-actions";
 import { countThings, LIGHT_NAMES } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
-import { drawAim, findAim, findMarks, snapFlat } from "./aim";
+import { drawAim, findAim, findFooting, findMarks, findTabletop, isTableThing, isTerrain, listNarrowSupports, snapFlat } from "./aim";
+import { buildHook, findHangingPlace, findWallMount, isWallThing, type Mount } from "./mount";
 
 type PlaceId = "opening" | "stairs" | "prop" | "light" | "stamp";
-type Placing = { edits: NodeEdits; at: Vec3Mm; yaw?: number };
+/// dress — облямівка довкола поставленого; рахується один раз, коли його вже ставлять.
+type Placing = { edits: NodeEdits; at: Vec3Mm; yaw?: number; dress?: () => WorldNode[] };
 
 const FLOOR_GAP_MM = 60;
-/// На якій висоті над опорою горить світло кожного виду.
-const LIGHT_LIFT_MM: Record<LightNode["style"], number> = { lantern: 2100, torch: 1700, candle: 60, hearth: 40, crystal: 40, bare: 1500 };
+const GROUP_FOOTING_MM = 1500;
+/// На якій висоті над опорою горить світло кожного виду: ліхтар без гака стоїть, смолоскип встромлено.
+const LIGHT_LIFT_MM: Record<LightNode["style"], number> = { lantern: 170, torch: 480, candle: 60, hearth: 40, crystal: 40, bare: 1500 };
+const HUNG_LANTERN: LightNode = { id: "", kind: "light", at: [0, 0, 0], yaw: 0, style: "lantern", color: 0, power: 1, reach: 1 };
 const HINTS: Record<PlaceId, string> = {
-  opening: "Наведіть на стіну й натисніть там, де має бути отвір.",
+  opening: "Наведіть на стіну й натисніть там, де має бути отвір. Від дверей до найближчої вулиці ляже стежка.",
   stairs: "Натисніть, де починаються сходи. Проріз у перекритті зʼявиться сам. R — повернути, Alt — точно під курсором.",
-  prop: "Натисніть, де поставити. R — повернути, Alt — без сітки.",
-  light: "Натисніть, де поставити світло.",
+  prop: "Натисніть, де поставити. R — повернути, Alt — без сітки й просто на дах.",
+  light: "Натисніть, де поставити світло. Ліхтар і смолоскип вішаються на стіну, ліхтар — ще й під стелю чи балку.",
   stamp: "Натисніть, де поставити копію. R — повернути.",
 };
+
+const WALL_HINT = "Наведіть на стіну: річ притулиться до неї. Alt — без сітки.";
 
 /// Усе, що ставлять одним дотиком: під курсором уже видно справжній майбутній вигляд.
 export class PlaceTool implements EditorTool {
@@ -37,12 +50,17 @@ export class PlaceTool implements EditorTool {
   private grip: Grip = { isShift: false, isAlt: false };
   private placing: Placing | null = null;
   private trouble: StairsTrouble | null = null;
+  private hall: { document: WorldDocument; seed: number; plan: Hall } | null = null;
 
   constructor(private readonly editor: WorldEditor, private readonly id: PlaceId) {}
 
   get hint() {
     const { stamp } = this.editor.state.options;
+    if (this.id === "prop" && isWallThing(this.buildThing([0, 0, 0])[0])) return WALL_HINT;
     if (this.id !== "stamp") return HINTS[this.id];
+    if (stamp.vignette === HOMESTEAD) return "Натисніть, де поставити хату: земля вирівняється, стежка ляже до вулиці, довкола зʼявиться двір. R — повернути вхід.";
+    if (stamp.vignette === HALL) return "Натисніть на підлогу кімнати: зʼявляться столи з лавами й світлом, а у великій залі ще й вогнище та шинквас. Ваші меблі лишаться на місці.";
+    if (stamp.vignette) return "Натисніть, де поставити сценку. Наступна матиме інший склад. R — повернути.";
     return stamp.nodes.length ? `${HINTS.stamp} У копії ${countThings(stamp.nodes.length)}.` : "Спершу виберіть заготовку в панелі або скопіюйте щось.";
   }
 
@@ -58,7 +76,11 @@ export class PlaceTool implements EditorTool {
     if (this.trouble) return editor.notify(`${this.trouble.short}. ${this.trouble.advice}`, true);
     if (!placing) return editor.notify(this.id === "opening" ? "Тут немає стіни або на ній бракує місця для такого отвору." : this.id === "stamp" ? this.hint : "Тут немає поверхні. Спробуйте поруч або оберіть поверх.", true);
     this.placing = null;
-    if (editor.commit(this.nameStep(), placing.edits) && this.id === "stamp") editor.notify(`Поставлено ${countThings(placing.edits.put?.length ?? 0)}.`);
+    const { put = [], ...rest } = placing.edits;
+    if (!editor.commit(this.nameStep(), { ...rest, put: [...put, ...(placing.dress?.() ?? [])] }) || this.id !== "stamp") return;
+    const { stamp } = editor.state.options;
+    if (stamp.vignette) editor.setOptions("stamp", { seed: stamp.seed + 1 });
+    editor.notify(`Поставлено ${countThings(put.length)}.`);
   };
 
   press = (event: KeyboardEvent) => {
@@ -97,18 +119,71 @@ export class PlaceTool implements EditorTool {
     const { editor, id } = this;
     if (id === "opening") return this.placeOpening(spot);
     if (id === "stairs") return this.placeStairs(spot);
-    const aim = findAim(editor, spot, { ...this.grip, isShift: false });
-    if (!aim) return null;
     const { document, options } = editor.state;
+    const roofs = new Set(this.grip.isAlt ? [] : listPassedRoofs(editor.shownNodes, id === "stamp" ? options.stamp.nodes : this.buildThing([0, 0, 0])));
+    const aim = findAim(editor, spot, { ...this.grip, isShift: false }, undefined, listNarrowSupports(editor, spot, this.measureFooting(), roofs));
+    if (!aim) return null;
     const at = aim.point;
     if (id === "stamp") {
-      const { nodes } = options.stamp;
+      const { nodes, vignette } = options.stamp;
+      if (vignette === HOMESTEAD) return this.placeHomestead(at);
+      if (vignette === HALL) return this.placeHall(at);
+      if (vignette) return this.placeVignette(VIGNETTES[vignette], at);
       if (!nodes.length) return null;
       const { put = [], settings } = placeAssembly(document, nodes, at, editor.makeId);
-      return { at, edits: { put: turnNodes(put, at, this.yaw), ...(settings && { settings }) } };
+      const placed = turnNodes(put, at, this.yaw);
+      return { at, edits: { put: placed, ...(settings && { settings }) }, dress: () => layDoorTrails(this.listTiles(), [...document.nodes, ...placed], listDoors(placed)) };
     }
-    return { at, edits: { put: id === "prop" ? this.buildProp(at) : [this.buildLight(at)] } };
+    const put = this.buildThing(at);
+    const mount = findWallMount(editor, spot, put[0], this.grip.isAlt);
+    if (mount) {
+      const hung = this.buildThing(mount.at, mount);
+      return { at: mount.at, edits: { put: [...hung, ...buildHook(hung[0], editor.makeId("prop"), mount.marks)] } };
+    }
+    const top = isTableThing(put[0]) ? findTabletop(editor, spot) : null;
+    if (top) return { at: top, edits: { put: this.buildThing(top) } };
+    const hung = findHangingPlace(editor, put[0], findAim(editor, spot, { isShift: false, isAlt: true }, undefined, roofs)?.point ?? at);
+    return hung ? { at: hung, edits: { put: this.buildThing(hung, { at: hung, yaw: this.yaw, marks: findMarks(editor, at) }) } } : { at, edits: { put } };
   }
+
+  /// Скільки місця треба під ногами, мм: сценка й хата на балці не стануть ніколи.
+  private measureFooting(): number {
+    if (this.id === "light") return 0;
+    return this.id === "stamp" ? GROUP_FOOTING_MM : findFooting(this.buildThing([0, 0, 0])[0]);
+  }
+
+  /// Без mount річ стоїть на опорі at, з ним — висить рівно там, де сказано.
+  private buildThing(at: Vec3Mm, mount: Mount | null = null): WorldNode[] {
+    const place = mount ?? { at, yaw: this.yaw, marks: findMarks(this.editor, at) };
+    return this.id === "prop" ? this.buildProp(place) : [this.buildLight(mount ? place : { ...place, at: [at[0], at[1] + LIGHT_LIFT_MM[this.editor.state.options.light.style], at[2]] })];
+  }
+
+  private placeVignette(vignette: Vignette, at: Vec3Mm): Placing | null {
+    const { editor, yaw } = this;
+    const { seed } = editor.state.options.stamp;
+    const put = buildVignette({ vignette, seed, at, yaw, nodes: editor.document.nodes, marks: { group: nameFreeGroup(editor)(vignette.name), ...findMarks(editor, at) } }, editor.makeId);
+    return put.length ? { at, edits: { put }, dress: () => drawTrace(this.listTiles(), vignette, seed, at, yaw) } : null;
+  }
+
+  private placeHomestead(at: Vec3Mm): Placing | null {
+    const { document, state: { options }, makeId } = this.editor;
+    const home = buildHomestead(document, { at, yaw: this.yaw, seed: options.stamp.seed, group: nameFreeGroup(this.editor)("Хата") }, makeId);
+    return "short" in home ? this.refuse(home) : { at: home.at, edits: home.edits, dress: () => dressHomestead(document, home, makeId) };
+  }
+
+  /// Доки курсор у тій самій кімнаті, план той самий: рахувати його на кожен рух задорого.
+  private placeHall(at: Vec3Mm): Placing | null {
+    const { editor, hall } = this;
+    const { document } = editor;
+    const { seed } = editor.state.options.stamp;
+    if (hall?.document === document && hall.seed === seed && hall.plan.covers(at)) return { at, edits: { put: hall.plan.nodes } };
+    const plan = furnishHall(document.nodes, { at, seed, ...findMarks(editor, at), nameGroup: nameFreeGroup(editor), findHook: (spot) => findHangingPlace(editor, HUNG_LANTERN, spot) }, editor.makeId);
+    if ("short" in plan) return this.refuse(plan);
+    this.hall = { document, seed, plan };
+    return { at, edits: { put: plan.nodes } };
+  }
+
+  private listTiles = () => this.editor.document.nodes.filter(isTerrain);
 
   /// Надворі сходи стають будь-де, а в домі — лише між двома поверхами: інакше вони впруться в стелю.
   private placeStairs(spot: ScreenSpot): Placing | null {
@@ -154,20 +229,21 @@ export class PlaceTool implements EditorTool {
     if (!wall) return null;
     const place = findWallPlace(wall, pick.point);
     const added = addOpening(wall, options.opening.preset, grip.isAlt ? place : snapValue(place, toMm(stepFeet) / 2), editor.makeId);
-    return added && { at: pick.point, edits: { put: [added.wall] } };
+    const opening = added?.wall.openings.find(({ id }) => id === added.openingId);
+    return added && opening ? { at: pick.point, edits: { put: [added.wall] }, dress: () => layDoorTrails(this.listTiles(), editor.document.nodes, [{ wall: added.wall, opening }]) } : null;
   }
 
   /// Свічник чи жаровня одразу несуть своє світло.
-  private buildProp(at: Vec3Mm): WorldNode[] {
+  private buildProp({ at, yaw, marks }: Mount): WorldNode[] {
     const { model, scale, tint } = this.editor.state.options.prop;
-    const prop: PropNode = { id: this.editor.makeId("prop"), kind: "prop", at, yaw: this.yaw, model, scale, ...(tint !== null && { tint }), ...findMarks(this.editor, at) };
+    const prop: PropNode = { id: this.editor.makeId("prop"), kind: "prop", at, yaw, model, scale, ...(tint !== null && { tint }), ...marks };
     const light = buildPropLight(prop, this.editor.makeId("light"));
     return light ? [prop, light] : [prop];
   }
 
-  private buildLight([x, y, z]: Vec3Mm): WorldNode {
+  private buildLight({ at, yaw, marks }: Mount): WorldNode {
     const { style, color, power, reach } = this.editor.state.options.light;
-    return { id: this.editor.makeId("light"), kind: "light", at: [x, y + LIGHT_LIFT_MM[style], z], yaw: this.yaw, style, color, power, reach, ...findMarks(this.editor, [x, y, z]) };
+    return { id: this.editor.makeId("light"), kind: "light", at, yaw, style, color, power, reach, ...marks };
   }
 
   private nameStep(): string {
@@ -177,7 +253,7 @@ export class PlaceTool implements EditorTool {
       case "stairs": return options.stairs.kind === "ladder" ? "Драбина" : "Сходи";
       case "prop": return findPropSpec(options.prop.model)?.name ?? "Предмет";
       case "light": return `Світло: ${LIGHT_NAMES[options.light.style].toLowerCase()}`;
-      default: return `Копія: ${options.stamp.name}`;
+      default: return `${options.stamp.vignette ? "Сценка" : "Копія"}: ${options.stamp.name}`;
     }
   }
 }

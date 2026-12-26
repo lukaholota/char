@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import type { WorldNode } from "@/rules/world3d/nodes";
+import { buildOpeningKey, EMPTY_RUNTIME, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import type { Ruleset } from "@/rules/types";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { isReachedAround, isSpreading } from "@/rules/world3d/spread";
-import { toMm, type Vec3Mm } from "@/rules/world3d/units";
-import { isBodyInVolume, type SpellVolume } from "@/rules/world3d/volumes";
+import { buildSaltWorld } from "@/rules/world3d/templates/salt";
+import { placeLocal, toMm, type Vec3Mm } from "@/rules/world3d/units";
+import { isBodyInVolume, isPointInVolume, listBodyPoints, type SpellVolume } from "@/rules/world3d/volumes";
 import { FIREBALL_AT, YARD_NODES } from "../../../fixtures/world3d/fireball-yard";
+import { expectStandable } from "../../../fixtures/world3d/standing";
 
 const slab = (id: string, at: Vec3Mm, size: Vec3Mm): WorldNode => ({ id, kind: "slab", at, yaw: 0, size, material: "planks", holes: [] });
 const floor = slab("floor", [0, 0, 0], [60_000, 300, 60_000]);
@@ -77,18 +80,65 @@ describe("зона, що огинає кути", () => {
     expect([countReached(false), countReached(true)]).toEqual([0, 9]);
   });
 
+  describe("щілина, вужча за крок пошуку", () => {
+    const putLoophole = (yaw: number, width: number, kind: "arch" | "window"): WorldNode => ({ id: "loophole", kind: "wall", at: [0, 0, 0], yaw, size: [30_000, 9000, 300], material: "fieldstone", openings: [{ id: "slit", kind, at: 0, width, height: 1200, sill: 1200 }] });
+    const listReached = (yaw: number, width: number, { kind = "arch", isAround = true, runtime = EMPTY_RUNTIME }: { kind?: "arch" | "window"; isAround?: boolean; runtime?: WorldRuntime } = {}) => {
+      const put = (at: Vec3Mm) => placeLocal([0, 0, 0], yaw, at).map(Math.round) as Vec3Mm;
+      const space = buildWorldSpace([floor, putLoophole(yaw, width, kind)], runtime);
+      return listSteps(1500, 2500, 100).map((x) => isBodyInVolume({ ...cloud, origin: put([0, 1500, -1000]) }, { ...target, at: put([x, 0, 1000]) }, space, isAround));
+    };
+    const shifts = listSteps(1500, 2500, 100);
+
+    it.each([0, 17, 30, 45, 73])("бійниця у стіні під кутом %i° пускає хмару, хоч як зсунь ціль", (yaw) => {
+      for (const width of [300, 350, 400, 450, 500]) expect([width, listReached(yaw, width)]).toEqual([width, shifts.map(() => true)]);
+    });
+
+    it("вогнекуля 2014 року проходить крізь бійницю 0,3 м, а крізь зачинене віконце — ні; 2024 року спиняється на стіні", () => {
+      const window: WorldRuntime = { ...EMPTY_RUNTIME, openings: { [buildOpeningKey("loophole", "slit")]: "open" } };
+      const cast = (ruleset: Ruleset, kind: "arch" | "window", runtime = EMPTY_RUNTIME) => new Set(listReached(0, 300, { kind, runtime, isAround: isSpreading(ruleset, "fireball") }));
+      expect([cast("RULES_2014", "arch"), cast("RULES_2014", "window", window), cast("RULES_2014", "window")]).toEqual([new Set([true]), new Set([true]), new Set([false])]);
+      expect([cast("RULES_2024", "arch"), cast("RULES_2024", "window", window), cast("RULES_2024", "window")]).toEqual(Array(3).fill(new Set([false])));
+    });
+
+    it("зачинене віконце не додає місць до пошуку", () => {
+      const listSlits = (runtime: WorldRuntime) => buildWorldSpace([floor, putLoophole(0, 300, "window")], runtime).slits.length;
+      expect([listSlits(EMPTY_RUNTIME), listSlits({ ...EMPTY_RUNTIME, openings: { [buildOpeningKey("loophole", "slit")]: "open" } })]).toEqual([0, 3]);
+    });
+
+    it("вузький люк у стелі теж: дорога крізь нього міряється так само", () => {
+      const attic = buildWorldSpace([floor, { ...slab("attic", [0, 3000, 0], [60_000, 300, 60_000]), holes: [{ x: 0, z: 0, w: 350, d: 1200 }] } as WorldNode]);
+      for (const x of shifts) {
+        const way = measureWay([-1000, 1000], [-174, 2699], [174, 3001], [x, 3200]);
+        expect([x, isReachedAround(attic, [-1000, 1000, 0], [[x, 3200, 0]], way + 150), isReachedAround(attic, [-1000, 1000, 0], [[x, 3200, 0]], way - 150)]).toEqual([x, true, false]);
+      }
+    });
+  });
+
   it("на глуху кімнату витрачає обмежену роботу", () => {
     const [isRayClear, findLowestFloor] = [vi.fn(() => false), () => 0];
-    expect(isReachedAround({ isRayClear, findLowestFloor }, ORIGIN, [[0, 1000, 4000]], toMm(60))).toBe(false);
+    expect(isReachedAround({ isRayClear, findLowestFloor, slits: [] }, ORIGIN, [[0, 1000, 4000]], toMm(60))).toBe(false);
     expect(isRayClear.mock.calls.length).toBeLessThan(20);
     const [x0, z0] = [0, 4000];
     const isBoxed = vi.fn((_: Vec3Mm, [x, y, z]: Vec3Mm) => Math.abs(x - x0) < 40_000 && Math.abs(z - z0) < 3500 && y > 0);
-    expect(isReachedAround({ isRayClear: isBoxed, findLowestFloor }, ORIGIN, [[x0, 1000, z0]], toMm(200))).toBe(false);
+    expect(isReachedAround({ isRayClear: isBoxed, findLowestFloor, slits: [] }, ORIGIN, [[x0, 1000, z0]], toMm(200))).toBe(false);
     expect(isBoxed.mock.calls.length).toBeLessThan(25_000);
   });
 
   it("хто огинає — каже опис редакції", () => {
     expect(["cloudkill", "insect-plague", "incendiary-cloud", "fog-cloud"].map((spell) => [isSpreading("RULES_2014", spell), isSpreading("RULES_2024", spell)])).toEqual(Array(4).fill([true, false]));
     expect([isSpreading("RULES_2014", "sickening-radiance"), isSpreading("RULES_2024", "sickening-radiance"), isSpreading("RULES_2014", "moonbeam")]).toEqual([true, true, false]);
+  });
+
+  it("дорога звивистою печерою не розростається дрібними зламами, а коротку натягуємо до кінця", () => {
+    const salt = buildWorldSpace(buildSaltWorld().nodes);
+    const findPoints = (origin: Vec3Mm, size: "SMALL" | "MEDIUM", at: Vec3Mm) => listBodyPoints({ at, body: findActorBody(size) }, origin).filter((point) => isPointInVolume({ ...cloud, origin }, point));
+    const [deep, near]: Vec3Mm[] = [[-4654, 2640, -14_841], [-16_855, 2881, -24_493]];
+    const [deepTarget, nearTarget]: Vec3Mm[] = [[-6512, 2584, -21_011], [-11_367, 2668, -23_005]];
+    expectStandable(salt, [deepTarget]);
+    expectStandable(salt, [nearTarget], "SMALL");
+    const isRayClear = vi.fn(salt.isRayClear);
+    isReachedAround({ ...salt, isRayClear }, deep, findPoints(deep, "MEDIUM", deepTarget), toMm(20));
+    expect(isRayClear.mock.calls.length).toBeLessThan(30_000);
+    expect(isReachedAround(salt, near, findPoints(near, "SMALL", nearTarget), toMm(20))).toBe(true);
   });
 });

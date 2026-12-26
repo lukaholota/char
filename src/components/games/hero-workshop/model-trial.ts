@@ -6,10 +6,10 @@ import type { ActorModel } from "../world3d/actors/model-figure";
 export type TrialLight = "now" | "sun" | "lamp";
 export type ModelTrial = { asset: ActorModel; name: string; isLiving: boolean; /** Кисті зіставлено, і модель носитиме герой. */ hasHands: boolean; light: TrialLight; isArmed: boolean; strikes: number };
 type TrialStatus = "loading" | "ready" | "missing" | "failed";
-type TrialState = { /** Світ відкрито, і приміряти є де. */ isRoomOpen: boolean; trial: ModelTrial | null; status: TrialStatus };
+type TrialState = { /** Світ відкрито, і приміряти є де. */ isRoomOpen: boolean; /** Кампанія, де людина грає й може поділитися моделлю з майстром. */ playerRoomId: number | null; trial: ModelTrial | null; status: TrialStatus };
 
 /// Примірка власної моделі у світі. Живе лише в цій вкладці: сервер і решта гравців про неї не знають.
-export const useModelTrial = create<TrialState>(() => ({ isRoomOpen: false, trial: null, status: "loading" }));
+export const useModelTrial = create<TrialState>(() => ({ isRoomOpen: false, playerRoomId: null, trial: null, status: "loading" }));
 
 export const stopTrial = () => useModelTrial.setState({ trial: null });
 export const changeTrial = (change: Partial<Pick<ModelTrial, "light" | "isArmed">>) => useModelTrial.setState(({ trial }) => ({ trial: trial && { ...trial, ...change } }));

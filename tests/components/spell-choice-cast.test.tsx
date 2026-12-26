@@ -64,10 +64,12 @@ describe("гравець нічого не обрав", () => {
     expect(await listMenu()).toEqual(["Слот 1-го рівня4", "Слот 2-го рівня2", "Слот 3-го рівня0", "Слот 4-го рівня0", "Слот 5-го рівня0"]);
     await cast(/Слот 1-го рівня/);
     expect(spendSpellSlot).toHaveBeenCalledExactlyOnceWith(7, 1, expect.any(String));
+    expect(onSpellCast).not.toHaveBeenCalled();
+    openSpellCast.mock.calls[0][0].spending.keep();
     expect(onSpellCast).toHaveBeenCalledExactlyOnceWith(wizard.persSpells[0].spell, "слот 1-го рівня", { isTargetedOnMap: false });
     const spell = { engName: "Chromatic Orb", level: 1, ruleset: "RULES_2014" };
     expect(openSpellCast.mock.calls).toEqual([[
-      { engName: "Chromatic Orb", name: "Chromatic Orb [Chromatic Orb]", ruleset: "RULES_2014", slotLevel: 1, slotLabel: "Слот 1-го рівня" },
+      { engName: "Chromatic Orb", name: "Chromatic Orb [Chromatic Orb]", ruleset: "RULES_2014", slotLevel: 1, slotLabel: "Слот 1-го рівня", isSlotSpent: true, spending: { giveBack: expect.any(Function), keep: expect.any(Function) } },
       expect.objectContaining({ title: "Chromatic Orb [Chromatic Orb]", spell, actions: [expect.objectContaining({ label: "Атака" }), { key: expect.any(String), label: "Шкода", count: 3, sides: 8, bonus: 0, isD20: false }] }),
     ]]);
   });
@@ -83,6 +85,8 @@ describe("гравець обирає варіант у меню чаклува�
     await choose(/Холодом/);
     expect(screen.getByRole("menuitemradio", { name: /Холодом/ }).getAttribute("aria-checked")).toBe("true");
     await cast(/Слот 2-го рівня/);
+    expect(onSpellCast).not.toHaveBeenCalled();
+    openSpellCast.mock.calls[0][0].spending.keep();
     expect(onSpellCast).toHaveBeenCalledExactlyOnceWith(wizard.persSpells[0].spell, "слот 2-го рівня · холодом", { isTargetedOnMap: false, choice: "COLD" });
     const [input, roll] = openSpellCast.mock.calls[0];
     expect(input).toMatchObject({ choice: "COLD", slotLevel: 2 });

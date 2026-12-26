@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Hammer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
@@ -12,17 +12,20 @@ import { offerReopening } from "@/lib/offline/offer-reopening";
 import { cn } from "@/lib/utils";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { pickWorldProfile, readWorldQuality, type WorldRef } from "../world-client";
-import { createWorldHudStore } from "./session/world-hud-store";
+import { pickWorldProfile, readWorldQuality, readWorldTuning, type WorldQuality, type WorldRef } from "../world-client";
+import { findGraphics, type Graphics } from "./graphics-presets";
+import { rememberPlace, restorePlace, type Place } from "./keep-place";
+import type { GraphicsChoice } from "./SettingsPanel";
+import { createWorldHudStore, type WorldHudStore } from "./session/world-hud-store";
 import { WorldSession } from "./session/world-session";
 import type { WorldEditor } from "./editor";
 import { watchLabelSight } from "./actors/actor-label";
 import { HudVoice } from "./HudVoice";
 import { useFocusAboveCover } from "./keep-focus";
-import { useFullscreenOnLowScreen, useLowScreen } from "./low-screen";
 import { WorldCards } from "./WorldCards";
 import { WorldRail } from "./WorldRail";
 import { useModelTrial } from "../hero-workshop/model-trial";
+import { useLowScreen } from "../use-low-screen";
 import { ModelTrialCard } from "./workshop/import/ModelTrialCard";
 
 export type WorldRoomProps = {
@@ -32,57 +35,55 @@ export type WorldRoomProps = {
 };
 
 type EditorModule = typeof import("./editor");
+/// Перебираючи списки, людина міняє кілька частин поспіль: світ складаємо раз, для останнього вибору.
+const REBUILD_PAUSE_MS = 300;
+/// Коробка замість самої сесії: замикання, що пережило свій рендер, після закриття знаходить її порожньою, а не цілий старий світ.
+type Held = { session: WorldSession | null };
 type Building = { editor: WorldEditor; Panels: EditorModule["EditorPanels"] };
 
 /// React тримає лише рамку й картки; саме полотно живе поза його рендерами, тож розгортання на весь екран його не перестворює.
 export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, onExit, onFail, onCardOpener }: WorldRoomProps) {
   const [hud] = useState(createWorldHudStore);
-  const [session, setSession] = useState<WorldSession | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const first = useRef({ view, world, snapshot, onFail });
   const phase = useStore(hud, (state) => state.phase);
-  const [quality, setQuality] = useState(readWorldQuality);
+  const [choice, setChoice] = useState<GraphicsChoice>(() => ({ quality: readWorldQuality(), tuning: readWorldTuning() }));
+  const place = useRef<Place | null>(null);
+  const [wasInside, setWasInside] = useState(false);
+  /// Рядок, а не обʼєкт: вибір, що дає ту саму графіку, світ не перебудовує. Обмеження кадрів міняється на ходу.
+  const setup = useMemo(() => JSON.stringify({ graphics: { ...findGraphics(pickWorldProfile(choice.quality), choice.tuning), fps: null }, isAuto: choice.quality === "auto" }), [choice]);
+  const fps = choice.tuning.fps ?? null;
   const isLow = useLowScreen();
-  useFullscreenOnLowScreen(isLow, isFullscreen, onFullscreen);
+  /// Боком рядок бою лежить поверх світу й у вікні, а не лише на весь екран.
+  const isUnderStrip = isFullscreen || isLow;
   useFocusAboveCover(isFullscreen, hostRef);
 
-  useEffect(() => {
-    let opened: WorldSession | null = null;
-    let isCurrent = true;
-    hud.setState({ phase: "loading" });
-    void WorldSession.open({ ...first.current, host: hostRef.current!, overlay: overlayRef.current!, hud, profile: pickWorldProfile(quality), isAuto: quality === "auto", onFail: (message) => isCurrent && first.current.onFail(message) }, () => isCurrent).then((next) => {
-      if (!isCurrent) return next?.dispose();
-      opened = next;
-      setSession(next);
-      if (process.env.NODE_ENV !== "production") Object.assign(window, { worldSession: next });
-    });
-    return () => {
-      isCurrent = false;
-      opened?.dispose();
-      setSession(null);
-    };
-  }, [hud, quality]);
+  useEffect(() => keepWorldOpen({ first, place, hud, setup, hostRef, overlayRef, setHeld, setWasInside }), [hud, setup]);
+  useEffect(() => held?.session?.limitFrames(fps), [held, fps]);
 
   useEffect(() => {
     first.current = { ...first.current, view };
-    session?.showPeople(view);
-  }, [session, view]);
-  useEffect(() => (session ? watchLabelSight(overlayRef.current!, session.context.stage) : undefined), [session]);
+    held?.session?.showPeople(view);
+  }, [held, view]);
+  useEffect(() => (held?.session ? watchLabelSight(overlayRef.current!, held.session.context.stage) : undefined), [held]);
   const worldTick = useGameSessionLiveStore((state) => state.worldTick);
-  const { building, isOpening, startBuilding, stopBuilding } = useWorldEditor(session);
+  const { building, isOpening, startBuilding, stopBuilding } = useWorldEditor(held);
   useEffect(() => {
-    session?.refresh();
+    held?.session?.refresh();
     building?.editor.sync.noticeRemote();
-  }, [session, building, worldTick]);
-  useAreaCasting(session, view.id);
+  }, [held, building, worldTick]);
+  useAreaCasting(held, view.id);
   const isTrying = useModelTrial((state) => state.trial !== null);
-  const cardPlace = cn("absolute bottom-2 left-2 right-16 max-w-md [@container(min-width:40rem)]:right-auto [@container(min-width:40rem)]:w-96 [@media(max-height:30rem)]:w-auto [@media(max-height:30rem)]:max-w-[34rem]", isLow && !isFullscreen ? "!right-[15.5rem]" : "[@media(max-height:30rem)]:!right-16");
+  const cardPlace = cn("absolute bottom-2 left-2 right-16 max-w-md [@container(min-width:40rem)]:right-auto [@container(min-width:40rem)]:w-96 [@media(max-height:30rem)]:w-auto [@media(max-height:30rem)]:max-w-[34rem]", isLow ? "!right-[7.25rem]" : "[@media(max-height:30rem)]:!right-16");
   useEffect(() => {
-    if (!session) return;
+    if (!held?.session) return;
     onCardOpener((creatureId) => hud.setState({ openCardId: creatureId }));
     return () => onCardOpener(null);
-  }, [session, hud, onCardOpener]);
+  }, [held, hud, onCardOpener]);
+
+  const changeQuality = (quality: WorldQuality) => setChoice((current) => ({ ...current, quality }));
 
   return (
     <div className={cn("relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl bg-slate-950", !isLow && "[@container(min-width:40rem)]:m-2", building && "z-20")}>
@@ -96,44 +97,74 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
       <div ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
       {phase === "loading" ? (
         <div className="absolute inset-0 grid place-content-center gap-2 bg-slate-950 text-sm text-slate-200">
-          <p role="status" className="flex min-h-12 items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />Збираємо сцену…</p>
-          <Button type="button" variant="outline" onClick={onExit} className="h-11 w-64 max-w-full">Скасувати</Button>
+          <p role="status" className="flex min-h-12 items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />{wasInside ? "Перебудовуємо світ…" : "Збираємо сцену…"}</p>
+          {wasInside ? null : <Button type="button" variant="outline" onClick={onExit} className="h-11 w-64 max-w-full">Скасувати</Button>}
         </div>
       ) : null}
       <HudVoice view={view} hud={hud} />
-      {building ? <building.Panels editor={building.editor} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onClose={stopBuilding} /> : session ? (
+      {building ? <building.Panels editor={building.editor} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onClose={stopBuilding} /> : wasInside ? (
         <>
-          <WorldRail view={view} session={session} hud={hud} quality={quality} onQuality={setQuality} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onExit={onExit} isTight={isLow && !isFullscreen} />
-          {isTrying ? null : <WorldCards view={view} session={session} hud={hud} isFullscreen={isFullscreen} className={cardPlace} />}
-          {!isTrying && view.canBuildWorlds && view.myRole === "GM" && !view.isArchived ? (
-            <button data-hud type="button" disabled={isOpening} onClick={() => void startBuilding()} className={cn("absolute left-2 flex h-11 items-center gap-2 rounded-2xl bg-slate-950/85 px-3 text-sm text-slate-200 shadow-xl shadow-black/50 ring-1 ring-white/10 hover:bg-slate-900 hover:text-white", isFullscreen ? "top-[calc(var(--world-strip,0px)+0.5rem)]" : "top-2")}>
+          <WorldRail view={view} session={held?.session ?? null} hud={hud} choice={choice} onChoice={setChoice} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onExit={onExit} isTight={isLow} isUnderStrip={isUnderStrip} />
+          {isTrying || !held?.session ? null : <WorldCards view={view} session={held.session} hud={hud} isUnderStrip={isUnderStrip} className={cardPlace} />}
+          {held?.session && !isTrying && view.canBuildWorlds && view.myRole === "GM" && !view.isArchived ? (
+            <button data-hud type="button" disabled={isOpening} onClick={() => void startBuilding()} className={cn("absolute left-2 flex h-11 items-center gap-2 rounded-2xl bg-slate-950/85 px-3 text-sm text-slate-200 shadow-xl shadow-black/50 ring-1 ring-white/10 hover:bg-slate-900 hover:text-white", isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)]" : "top-2")}>
               {isOpening ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Hammer className="h-4 w-4" aria-hidden />}{isOpening ? "Відкриваємо…" : "Будувати"}
             </button>
           ) : null}
         </>
       ) : null}
-      {building ? null : <div data-hud className={cn(cardPlace, "flex max-h-[60%] flex-col justify-end empty:hidden [@container(min-width:40rem)]:w-[calc(100%-6.5rem)] [@container(min-width:40rem)]:max-w-[34rem]")}><ModelTrialCard session={session} quality={quality} onQuality={setQuality} /></div>}
+      {building ? null : <div data-hud className={cn(cardPlace, "flex max-h-[60%] flex-col justify-end empty:hidden [@container(min-width:40rem)]:w-[calc(100%-6.5rem)] [@container(min-width:40rem)]:max-w-[34rem]")}><ModelTrialCard playerRoomId={view.myRole === "GM" || view.isArchived ? null : view.id} session={held?.session ?? null} quality={choice.quality} onQuality={changeQuality} /></div>}
     </div>
   );
 }
 
+type Keeping = {
+  first: RefObject<Pick<WorldRoomProps, "view" | "world" | "snapshot" | "onFail">>; place: RefObject<Place | null>; hud: WorldHudStore; setup: string;
+  hostRef: RefObject<HTMLDivElement | null>; overlayRef: RefObject<HTMLDivElement | null>;
+  setHeld: (held: Held | null) => void; setWasInside: (wasInside: boolean) => void;
+};
+
+function keepWorldOpen({ first, place, hud, setup, hostRef, overlayRef, setHeld, setWasInside }: Keeping): () => void {
+  const held: Held = { session: null };
+  let isCurrent = true;
+  const kept = place.current;
+  const { actors, selectedKey, cameraMode, levelMm } = hud.getState();
+  hud.setState({ ...hud.getInitialState(), actors, selectedKey, cameraMode, levelMm });
+  const start = async () => {
+    const next = await WorldSession.open({ ...first.current, ...(JSON.parse(setup) as { graphics: Graphics; isAuto: boolean }), snapshot: kept?.snapshot ?? first.current.snapshot, isReturning: kept !== null, host: hostRef.current!, overlay: overlayRef.current!, hud, onFail: (message) => isCurrent && first.current.onFail(message) }, () => isCurrent);
+    if (!isCurrent) return next?.dispose();
+    if (!next) return;
+    held.session = next;
+    if (kept) restorePlace(kept, next);
+    setHeld(held);
+    setWasInside(true);
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { worldSession: next });
+  };
+  const pause = kept ? setTimeout(start, REBUILD_PAUSE_MS) : void start();
+  return () => {
+    isCurrent = false;
+    clearTimeout(pause);
+    if (held.session) place.current = rememberPlace(held.session, hud);
+    held.session?.dispose();
+    held.session = null;
+    setHeld(null);
+  };
+}
+
 /// Редактор вантажиться лише тому, хто будує, і завжди закривається раніше за сесію, на полотні якої живе.
-function useWorldEditor(session: WorldSession | null) {
+function useWorldEditor(held: Held | null) {
   const [building, setBuilding] = useState<Building | null>(null);
   const [isOpening, setIsOpening] = useState(false);
-  const current = useRef<WorldSession | null>(null);
-  useEffect(() => {
-    current.current = session;
-    return () => { current.current = null; };
-  }, [session]);
+  useEffect(() => () => setBuilding(null), [held]);
   useEffect(() => () => building?.editor.dispose(), [building]);
   const startBuilding = async () => {
+    const session = held?.session;
     if (!session || isOpening) return;
     setIsOpening(true);
     try {
       const { EditorPanels, WorldEditor } = await import("./editor");
       const editor = await WorldEditor.open(session);
-      if (current.current !== session) return editor.dispose();
+      if (held.session !== session) return editor.dispose();
       setBuilding({ editor, Panels: EditorPanels });
       if (process.env.NODE_ENV !== "production") Object.assign(window, { worldEditor: editor });
     } catch (error) {
@@ -143,15 +174,15 @@ function useWorldEditor(session: WorldSession | null) {
       setIsOpening(false);
     }
   };
-  return { building: building?.editor.session === session ? building : null, isOpening, startBuilding, stopBuilding: () => setBuilding(null) };
+  return { building: building && building.editor.session === held?.session ? building : null, isOpening, startBuilding, stopBuilding: () => setBuilding(null) };
 }
 
 /// Доки світ відкритий, закляття з області ставлять у ньому, а не на пласкій мапі.
-function useAreaCasting(session: WorldSession | null, sessionId: number) {
+function useAreaCasting(held: Held | null, sessionId: number) {
   const cast = useAreaCastStore((state) => state.cast);
-  useEffect(() => (session ? registerReadyMapBoard(sessionId, true) : undefined), [session, sessionId]);
+  useEffect(() => (held?.session ? registerReadyMapBoard(sessionId, true) : undefined), [held, sessionId]);
   useEffect(() => {
-    const placed = session && cast && !cast.isPlaced ? placeAreaCast(sessionId) : null;
-    if (placed) session?.startCast(placed);
-  }, [session, cast, sessionId]);
+    const placed = held?.session && cast && !cast.isPlaced ? placeAreaCast(sessionId) : null;
+    if (placed) held?.session?.startCast(placed);
+  }, [held, cast, sessionId]);
 }

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { drawWall, hasHewnStone } from "@/components/games/world3d/build-structures";
 import { isRockArch } from "@/components/games/world3d/draw-rock-arch";
 import { MeshWriter } from "@/components/games/world3d/mesh-writer";
-import { EMPTY_RUNTIME, type WallNode } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, type LightNode, type WallNode } from "@/rules/world3d/nodes";
+import { buildSaltWorld } from "@/rules/world3d/templates/salt";
 
 const ARCH: WallNode = {
   id: "arch", kind: "wall", at: [0, 0, 0], yaw: 0, size: [9000, 4600, 1400], material: "rock",
@@ -42,6 +43,17 @@ describe("скельна арка", () => {
       expect(cast(x, y, -5, back)[0].face!.normal.z).toBeLessThan(0);
     }
     expect(cast(0.4, 1.5, 5, ahead)).toEqual([]);
+  });
+  it.each([["high", false], ["light", true]])("смолоскип печери у профілі %s тримається каменю арки, а полумʼя висить у повітрі", (_name, isLight) => {
+    const { nodes } = buildSaltWorld();
+    const arch = nodes.find((node): node is WallNode => node.id === "salt-arch")!;
+    const torch = nodes.find((node): node is LightNode => node.id === "salt-light-bridge")!;
+    const { geometry } = draw(arch, isLight);
+    const flame = new Vector3(...torch.at.map((value, axis) => (value - arch.at[axis]) / 1000));
+    const toWall = new Vector3(Math.sin((torch.yaw * Math.PI) / 180), 0, Math.cos((torch.yaw * Math.PI) / 180));
+    const findGap = (drop: number) => new Raycaster(flame.clone().setY(flame.y - drop).addScaledVector(toWall, -1), toWall).intersectObject(new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide })))[0].distance - 1;
+    expect(findGap(0.5)).toBeLessThan(0.13);
+    expect(findGap(0)).toBeGreaterThan(0.06);
   });
   it("зріз камери закрито кришкою на кожній висоті", () => {
     const lids = draw(ARCH).spots.filter(({ isLid }) => isLid);

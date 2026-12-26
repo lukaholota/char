@@ -1,6 +1,6 @@
 import { GLSL3, NearestFilter, NoBlending, RawShaderMaterial, Texture, type WebGLRenderer } from "three";
 import { CARD_LAYERS, CLOUD_LAYER, type SurfaceLayer } from "./surface-layers";
-import { listSheetUrls, WORLD_SHEETS } from "../world-client";
+import { listSheetUrls, WORLD_SHEETS, type SheetSet } from "../world-client";
 
 const GROUND_COLUMNS = 4;
 const FRAME_MS = 16;
@@ -26,7 +26,7 @@ export type SurfacePhotos = Record<(typeof WORLD_SHEETS)[number], Texture>;
 
 /// null — мережа не віддала атласи: світ відкриється на простих тонах.
 /// Атлас іде на відеокарту окремим кадром і одразу звільняє памʼять: три разом зупиняли б відкриття й лежали двома копіями.
-export async function loadSurfacePhotos(side: number, renderer: Pick<WebGLRenderer, "initTexture">): Promise<SurfacePhotos | null> {
+export async function loadSurfacePhotos(sheets: SheetSet, renderer: Pick<WebGLRenderer, "initTexture">): Promise<SurfacePhotos | null> {
   let turn = Promise.resolve();
   const upload = async (url: string) => {
     const texture = await loadSheet(url);
@@ -35,10 +35,10 @@ export async function loadSurfacePhotos(side: number, renderer: Pick<WebGLRender
     await uploaded;
     return texture;
   };
-  const sheets = await Promise.allSettled(listSheetUrls(side >= 512 ? "high" : "light").map(upload));
-  const loaded = sheets.flatMap((sheet) => (sheet.status === "fulfilled" ? sheet.value : []));
+  const answers = await Promise.allSettled(listSheetUrls(sheets).map(upload));
+  const loaded = answers.flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []));
   const photos = Object.fromEntries(WORLD_SHEETS.map((name, index) => [name, loaded[index]])) as SurfacePhotos;
-  if (loaded.length === sheets.length) return photos;
+  if (loaded.length === answers.length) return photos;
   loaded.forEach((texture) => texture.dispose());
   return null;
 }

@@ -1,4 +1,5 @@
 import type { BufferGeometry } from "three";
+import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { buildCorners, type Corner, type Ground } from "./build-terrain";
 import { createDice, MeshWriter, type Tint } from "./mesh-writer";
@@ -11,6 +12,10 @@ const RIM_STEP = 2;
 /// Менший розрив з рельєфом ховає перше кільце.
 const RIM_GAP = 0.02;
 const RIDGE_FROM = 90;
+/// Три плани лісу: ближній із прогалинами, середній вищий, дальній блідий. Рваний верх кожного читається крізь свій шар серпанку.
+const TREELINES = [{ far: 66, gap: -0.05, tall: 0.75, pale: 0 }, { far: 125, gap: -0.32, tall: 1.15, pale: 0.25 }, { far: 205, gap: -0.6, tall: 1.75, pale: 0.55 }];
+const HAZE: Tint = [0.42, 0.5, 0.55];
+const TREELINE_STEP = 6;
 /// Біля споруд за краєм карти кільця частіші: інакше долина під ними була б завширшки з пагорб.
 const YARD_STEP = 8;
 const YARD_REACH = 32;
@@ -35,8 +40,10 @@ const FIR_TINTS: readonly Tint[] = [FIR.tint, [0.5, 0.62, 0.56], [0.98, 0.94, 0.
 const AUTUMN_TINTS: readonly Tint[] = [[0.7, 0.24, 0.05], [0.8, 0.46, 0.08], LEAFY.tint];
 
 /// Далина за краєм карти продовжує крайові висоти, тож річка й пагорби не обриваються в порожнечу.
-export function buildOutskirts(ground: Ground): BufferGeometry | null {
-  const rings = layRings(ground, ground.yards.length > 0);
+export const buildOutskirts = (ground: Ground) => finishSteps(layOutskirts(ground));
+
+export function* layOutskirts(ground: Ground): Steps<BufferGeometry | null> {
+  const rings = yield* layRings(ground, ground.yards.length > 0);
   if (!rings) return null;
   const count = rings[0].length;
   const triangles: number[] = [];
@@ -47,43 +54,83 @@ export function buildOutskirts(ground: Ground): BufferGeometry | null {
       triangles.push(a, b, c, a, c, d);
     }
   const corners = rings.flat();
+  yield;
   for (const gap of listRimGaps(ground, rings[RINGS.indexOf(0)])) {
     const start = corners.length;
     corners.push(...gap);
     for (let index = 2; index < gap.length; index += 1) triangles.push(start, start + index - 1, start + index);
   }
+  yield;
   return buildCorners(corners, triangles);
 }
 
 /// Ліс на обрії: дерева стоять парами одинарних карток навхрест, тож одне з двох завжди видно спереду. Схрещені картки одного дерева тінь у кутках креслила темною смугою вздовж стовбура.
-export function buildFarWoods(ground: Ground): BufferGeometry | null {
-  const rings = layRings(ground);
+export const buildFarWoods = (ground: Ground) => finishSteps(layFarWoods(ground));
+
+export function* layFarWoods(ground: Ground): Steps<BufferGeometry | null> {
+  const rings = yield* layRings(ground);
   if (!rings || !ground.map || !WOODED.includes(ground.map.beyond)) return null;
   const isAutumn = ground.map.beyond === findLayerIndex("autumn");
+  /// Довкола лісової мапи ліс зімкнений: між стовбурами не видно неба.
+  const isForest = isAutumn || ground.map.beyond === findLayerIndex("moss");
+  const isFirry = (x: number, z: number, wobble: number) => findNoise(x - 70, z + 410, 38) + wobble <= 0.12;
   const [writer, dice, count] = [new MeshWriter(), createDice(4099), rings[0].length];
   for (let ring = WOODS_FROM; ring < rings.length - 1; ring += 1)
     for (let index = 0; index < count; index += 1) {
+      if (index % 16 === 0) yield;
       if (ground.map.readTraits(rings[0][index].x, rings[0][index].z).damp > 0.2) continue;
       const next = (index + 1) % count;
       const quad = [rings[ring][index], rings[ring][next], rings[ring + 1][index], rings[ring + 1][next]] as const;
-      for (let left = findArea(quad) / TREE_AREA + dice.roll() - 0.5; left > 0; left -= 1) {
+      for (let left = findArea(quad) / (ring < DENSE_FROM ? TREE_AREA : TREE_AREA * 2.5) + dice.roll() - 0.5; left > 0; left -= 1) {
         const [x, y, z] = findInside(quad, dice.roll(), dice.roll());
         if (isByYard(ground.yards, x, z, WOODS_CLEARANCE)) continue;
         const at = [x, sinkLand(ground.yards, { x, z, y, edge: y, far: RINGS[ring] }), z] as const;
         const crowd = findNoise(at[0] + 300, at[2] - 120, 46) + findNoise(at[0], at[2], 13) * 0.75;
-        const [luck, edge] = [dice.roll(), ring < DENSE_FROM ? 0.5 : 0.28];
+        const [luck, edge] = [dice.roll(), isForest ? -0.45 : ring < DENSE_FROM ? 0.5 : 0.28];
         const findTint = (own: Tint) => (isAutumn ? AUTUMN_TINTS[Math.floor(dice.roll() * AUTUMN_TINTS.length)] : own);
         if (crowd < edge && luck > 0.012) {
           if (luck < (crowd > edge - 0.3 ? 0.4 : 0.02)) putTree(writer, { ...BUSH, tint: findTint(BUSH.tint) }, at, dice.roll() * Math.PI, dice.between(0.4, 1), dice.between(0.75, 1.1));
           continue;
         }
-        const isLeafy = findNoise(at[0] - 70, at[2] + 410, 38) + dice.between(-0.3, 0.3) > 0.12;
+        const isLeafy = !isFirry(at[0], at[2], dice.between(-0.3, 0.3));
         const leafy = LEAFY_SHAPES[Math.floor(dice.roll() * LEAFY_SHAPES.length)];
         const tree = isLeafy ? { ...leafy, tint: findTint(leafy.tint) } : { ...FIR, tint: FIR_TINTS[Math.floor(dice.roll() * FIR_TINTS.length)], slim: dice.between(0.72, 1.15) };
         putTree(writer, tree, at, dice.roll() * Math.PI, (isLeafy ? dice.between(0.6, 1.15) : dice.between(0.4, 1.05)) + findNoise(at[0] + 60, at[2], 24) * 0.4, dice.between(0.7, 1.2));
       }
     }
+  yield* putTreelines(writer, ground, rings[0].map(({ x, z }) => [x, z] as const), isFirry, isAutumn);
+  yield;
   return writer.build();
+}
+
+/// Дерева в смузі торкаються кронами й різняться висотою вдвічі: обрій зубчастий, а не округлий.
+function* putTreelines(writer: MeshWriter, ground: Ground, rim: readonly Spot[], isFirry: (x: number, z: number, wobble: number) => boolean, isAutumn: boolean): Steps<void> {
+  const dice = createDice(7919);
+  const { minX, minZ, maxX, maxZ } = ground.edge!;
+  const [centerX, centerZ] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  for (const { far, gap, tall, pale } of TREELINES) {
+    const reach = [1 + (far * 2) / (maxX - minX), 1 + (far * 2) / (maxZ - minZ)] as const;
+    const every = Math.max(1, Math.round(TREELINE_STEP / (RIM_STEP * Math.max(...reach))));
+    const copies = Math.max(1, Math.round((RIM_STEP * Math.max(...reach)) / TREELINE_STEP));
+    for (let index = 0; index < rim.length; index += every) {
+      yield;
+      for (let copy = 0; copy < copies; copy += 1) {
+        const [from, to] = [rim[index], rim[(index + 1) % rim.length]];
+        const share = (copy + dice.between(0.1, 0.9)) / copies;
+        const spot = [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share] as const;
+        const wander = findNoise(spot[0] * reach[0] - 20, spot[1] * reach[1], 40) * 0.12 + dice.between(-0.02, 0.02);
+        const [x, z] = [centerX + (spot[0] - centerX) * (reach[0] + wander), centerZ + (spot[1] - centerZ) * (reach[1] + wander)];
+        if (ground.map!.readTraits(...spot).damp > 0.2 || isByYard(ground.yards, x, z, WOODS_CLEARANCE * Math.max(1, tall))) continue;
+        if (findNoise(x - 35, z + 80, 15) < gap) continue;
+        const y = findRimHeight(ground, x, z, findRim(ground.edge!, x, z));
+        const [isFir, tone] = [isFirry(x, z, dice.between(-0.55, 0.55)), dice.between(0.8, 1.1)];
+        const tree = isFir ? { ...FIR, tint: FIR_TINTS[Math.floor(dice.roll() * 2)], slim: dice.between(0.7, 1) } : LEAFY_SHAPES[Math.floor(dice.roll() * LEAFY_SHAPES.length)];
+        const tint = isAutumn && !isFir ? AUTUMN_TINTS[Math.floor(dice.roll() * AUTUMN_TINTS.length)] : tree.tint;
+        const hazy = [0, 1, 2].map((channel) => tint[channel] * (1 - pale) + HAZE[channel] * pale) as unknown as Tint;
+        putTree(writer, { ...tree, tint: hazy }, [x, y, z], dice.roll() * Math.PI, tall * dice.between(0.5, 1.15) * (1 + findNoise(x + 9, z - 60, 9) * 0.5), tone);
+      }
+    }
+  }
 }
 
 type Quad = readonly [Corner, Corner, Corner, Corner];
@@ -110,7 +157,7 @@ function putTree(writer: MeshWriter, { left, high, wide, deep, tint, slim = 1 }:
   }
 }
 
-function layRings(ground: Ground, hasYards = false): Corner[][] | null {
+function* layRings(ground: Ground, hasYards = false): Steps<Corner[][] | null> {
   if (!ground.edge) return null;
   const { minX, minZ, maxX, maxZ } = ground.edge;
   const [width, depth, centerX, centerZ] = [maxX - minX, maxZ - minZ, (minX + maxX) / 2, (minZ + maxZ) / 2];
@@ -123,8 +170,10 @@ function layRings(ground: Ground, hasYards = false): Corner[][] | null {
   const valleys = rim.map(([x, z]) => 1 - (ground.map?.readTraits(x, z).damp ?? 0));
   const placeFar = ([x, z]: Spot, far: number): Spot => [x + (x - centerX) / (width / 2) * far, z + (z - centerZ) / (depth / 2) * far];
   const fars = hasYards ? addYardRings(ground.yards) : RINGS;
-  const rings = fars.map((far) =>
-    rim.map((spot, index): Corner => {
+  const rings: Corner[][] = [];
+  for (const far of fars) {
+    yield;
+    rings.push(rim.map((spot, index): Corner => {
       const [x, z] = placeFar(spot, far);
       const edge = findEdgeHeight(ground, spot);
       if (far < 0) return { x, z, y: (ground.findHeight(x, z) ?? edge) - 0.08, normal: [0, 1, 0] };
@@ -135,7 +184,11 @@ function layRings(ground: Ground, hasYards = false): Corner[][] | null {
       const y = share === 1 ? findWild(far) : findWild(RINGS[next - 1]) * (1 - share) + findWild(RINGS[next]) * share;
       return { x, z, y: hasYards ? sinkLand(ground.yards, { x, z, far, y, edge }) : y, normal: [0, 1, 0] };
     }));
-  rings.forEach((ring, at) => ring.forEach((corner, index) => { ring[index] = { ...corner, normal: findRingNormal(rings, at, index) }; }));
+  }
+  for (const [at, ring] of rings.entries()) {
+    yield;
+    ring.forEach((corner, index) => { ring[index] = { ...corner, normal: findRingNormal(rings, at, index) }; });
+  }
   return rings;
 }
 
@@ -177,11 +230,11 @@ export function findRim({ minX, minZ, maxX, maxZ }: NonNullable<Ground["edge"]>,
   return { x: centerX + (x - centerX) / (1 + far / halfX), z: centerZ + (z - centerZ) / (1 + far / halfZ), far };
 }
 
-export function findRimHeight(ground: Ground, x: number, z: number, rim: Rim): number | null {
+/// Де плитку на краю прибрано, далина лежить на нулі, і рослини стоять на ній так само.
+export function findRimHeight(ground: Ground, x: number, z: number, rim: Rim): number {
   const { minX, minZ, maxX, maxZ } = ground.edge!;
   const [edgeX, edgeZ] = [Math.min(maxX - 0.01, Math.max(minX + 0.01, rim.x)), Math.min(maxZ - 0.01, Math.max(minZ + 0.01, rim.z))];
-  const height = ground.findHeight(edgeX, edgeZ);
-  if (height === null) return null;
+  const height = findEdgeHeight(ground, [rim.x, rim.z]);
   const y = height + findRise(x, z, rim.far) * (1 - ground.map!.readTraits(edgeX, edgeZ).damp);
   return sinkLand(ground.yards, { x, z, y, edge: height, far: rim.far });
 }
@@ -191,7 +244,8 @@ function findRise(x: number, z: number, far: number): number {
   const share = Math.min(1, far / 60);
   const wave = Math.sin(x * 0.043 + 1.7) * Math.cos(z * 0.037 - 0.6) + Math.sin(x * 0.019 - z * 0.023) * 1.3 + Math.sin(x * 0.11 + z * 0.083) * 0.22;
   const ridge = Math.max(0, far - RIDGE_FROM) / (RINGS[RINGS.length - 1] - RIDGE_FROM);
-  return share * (wave * 3.2 + share * 5) + ridge * (13 + findNoise(x, z, 62) * 15 + findNoise(x + 90, z, 21) * 4);
+  const peak = 1 - Math.abs(findNoise(x, z, 34)) * 2;
+  return share * (wave * 3.2 + share * 5) + ridge * (11 + findNoise(x, z, 62) * 12 + peak * 9 + findNoise(x + 90, z, 11) * 3.5);
 }
 
 function findRingNormal(rings: readonly Corner[][], ring: number, index: number): readonly [number, number, number] {

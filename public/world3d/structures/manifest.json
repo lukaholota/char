@@ -899,14 +899,14 @@
   },
   "cave": {
    "file": "cave.bin",
-   "bytes": 98282,
-   "sha256": "3f1d5d1883f4749976cb7e4604d4ce3240731961ca0532323863e3875f8e7cb8",
+   "bytes": 102399,
+   "sha256": "639643f9d02f61e4457ffc9965829e52d1a64be1842102f44b315ac5719a6110",
    "near": {
     "file": "cave-near.bin",
-    "bytes": 200627,
-    "sha256": "3e04721f821b86ae077e8569dfa5b659726177942bfc93bda090b376d7a1a161"
+    "bytes": 209506,
+    "sha256": "afc380cc0417adbba818bda1c3147645d8693fa3a21616a0a31fe67a98d2ffb7"
    },
-   "source": "755e90d883f5b0088b677bfea762f9adc72f2e76e59b425a81dfb78619df87a6",
+   "source": "35b623af0e77a235cf3d4df7dc846364bff0560fd08ea57742b18f96fdf29df7",
    "models": {
     "rockStrata": {
      "box": [
@@ -1006,20 +1006,20 @@
     "caveColumn": {
      "box": [
       [
-       -898,
+       -930,
        -120,
-       -838
+       -804
       ],
       [
-       941,
+       918,
        3520,
-       901
+       918
       ]
      ],
      "triangles": [
-      2593,
-      660,
-      357
+      3867,
+      975,
+      442
      ]
     },
     "dripstoneCurtain": {

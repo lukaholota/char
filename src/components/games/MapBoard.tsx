@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { castOnArea, dropAreaCast, placeAreaCast, registerReadyMapBoard, useAreaCastStore } from "@/lib/components/game/area-cast";
+import { cancelAreaCast, castOnArea, placeAreaCast, registerReadyMapBoard, useAreaCastStore } from "@/lib/components/game/area-cast";
 import { describeTargetSave, findPressedTargetSave } from "@/lib/components/dice/roll-contexts";
-import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
+import { cancelMapTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { cn } from "@/lib/utils";
 import { isPointInArea, isTokenInArea, type AreaPlacement } from "@/rules/game-areas";
@@ -41,7 +41,7 @@ import { useMapFloors } from "./use-map-floors";
 import { AtmospherePanel, MapTint, MapWeather, useSceneAtmosphere } from "./MapAtmosphere";
 import { useWeatherShown } from "./use-token-scale";
 import { SoundsPanel, SoundUnlockButton } from "./MapSounds";
-import { SummonPanel, useSummonCastOpener } from "./SummonPanel";
+import { SummonPanel, useSummonCastTool } from "./SummonPanel";
 import { MapPings, pingMap } from "./MapPings";
 import { MapOpeningButtons } from "./MapOpenings";
 import { MapWallsLayer, WallsPanel } from "./MapWalls";
@@ -120,7 +120,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const terrain = useBoardTerrain({ view, toShare, frame, aspect, isEditing: isEditingTerrain, openings: walls.shown, placeOpenings: walls.placeOpenings });
   const gesture = tool === "walls" ? walls.gesture : tool === "terrain" ? terrain.editor.gesture : tool === "ruler" ? rulerGesture : tool === "draw" ? drawings.gesture : tool === "text" ? drawings.textGesture : tool === "fog" ? fogTool.gesture : tool === "grid" ? gridTool.gesture : tool === "area" ? area.gesture : null;
 
-  const panelSlot = useToolPanelSlot(isFullscreen, () => changeTool(null));
+  const panelSlot = useToolPanelSlot(isFullscreen, () => { cancelMapTargeting(); changeTool(null); });
   const selection = useTokenSelection(!targeting && tool !== "area", tool === null ? null : () => changeTool(null), panelSlot !== null);
   const { group, moveTokenGroup, tokenSelection, findGrouping } = useBoardGroup({ view, toShare, selection, isEditingObjects, findObjects: () => objects, findDrawings: () => drawingEditing, findTokens: () => [...visibleHeroes, ...creatures.placed] });
   const clearChoices = () => { group.clear(); selection.select(null); objects.choose(null); drawingEditing.choose(null); lights.choose(null); };
@@ -190,7 +190,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const clipboard = useMapClipboard({ view, canEdit: canEditScene, scope: boardRef, toShare, objects, lights, drawings: drawingEditing, token: selectedToken, group });
   const changeTool = (next: MapTool | null) => {
     if (next !== "area") area.close();
-    if (cast) dropAreaCast();
+    if (cast) cancelAreaCast();
     if (tool === "ruler") setRuler(null); else if (tool === "grid") gridDraft.dropDraft();
     setIsFogPreview(false); clearChoices();
     walls.reset(); terrain.editor.reset(); drawings.reset(); placement.setChoice(null);
@@ -236,7 +236,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     startArea(start, earlier?.placement);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- зону ставить лише новий каст, а не кожен рендер мапи
   }, [castState, hasFrame, view.id]);
-  useSummonCastOpener(view.id, () => changeTool("summon"));
+  useSummonCastTool(view.id, tool, changeTool);
   const isTargeting = targeting !== null;
   useEffect(() => {
     if (isTargeting) changeTool(null);

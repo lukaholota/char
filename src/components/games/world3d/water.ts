@@ -1,29 +1,43 @@
 import { BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector4, type Material, type Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { finishSteps, runSlice, type Steps } from "@/rules/world3d/movement/steps";
 import type { WaterNode } from "@/rules/world3d/nodes";
 import { rotateFlat, toRadians } from "@/rules/world3d/units";
 import type { Ground } from "./build-terrain";
-import { createDice, hashText } from "./mesh-writer";
-import { buildFallSheets, FALL_LOOK, FALL_VERTEX } from "./water-fall";
+import { createDice, hashText, MeshWriter } from "./mesh-writer";
+import { isSameWater, type Poured } from "./water-edits";
+import { buildJets, FALL_LOOK, FALL_VERTEX, planFall, type FallPlan } from "./water-fall";
 import { createSurfaceMaterial, LOOKS, MOST_SWIMMERS, type SurfaceStyle } from "./water-look";
 import { WaterMirror } from "./water-mirror";
 import { buildSpray, SPRAY_LOOK, SPRAY_VERTEX } from "./water-spray";
+import { drawShore, splitShore, stepShore, type Obstacle, type Shore } from "./water-stones";
 import { buildWaterSurface } from "./water-surface";
+import { buildWakes } from "./water-wakes";
 import { createWaterTexture, WATER_PARS } from "./water-waves";
 import { COMMON_PARS, type SharedUniforms } from "./world-material";
+import { mergeSolids } from "./world-mesh";
+
+type Solid = { solid: Material };
 
 const HAZE_PUFFS = 130;
 /// Вода одного рівня: водоспад і річка, що його живить, не завжди збігаються до міліметра.
 const SAME_LEVEL = 700;
 const CALM_PACE = 0.12;
 const FULL_LIFT = 0.6;
+/// Разом із найдовшим кроком шматок лишається в межах 8 мс.
+const SLICE_MS = 3;
 
 export class Waters {
   readonly root = new Group();
   private readonly materials = new Map<string, Material>();
+  private poured: Poured | null = null;
+  private steps: Steps<Mesh[]> | null = null;
+  private frame = 0;
+  private pieces = new Map<string, BufferGeometry>();
   readonly mirror = new WaterMirror();
   private readonly own = { uWater: { value: createWaterTexture() }, uPace: { value: 1 }, uSwimmers: { value: Array.from({ length: MOST_SWIMMERS }, () => new Vector4()) }, ...this.mirror.uniforms };
 
-  constructor(private readonly shared: SharedUniforms) {
+  constructor(private readonly shared: SharedUniforms, private readonly world: Solid, private readonly isLight = false) {
     this.isCalm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
@@ -31,16 +45,20 @@ export class Waters {
   get isCalm() { return this.own.uPace.value < 1; }
   set isCalm(isCalm: boolean) { this.own.uPace.value = isCalm ? CALM_PACE : 1; }
 
+  /// Перша вода готова одразу. Після правки біля неї стара лишається на місці, поки нова рахується шматками між кадрами.
   show(nodes: readonly WaterNode[], ground: Ground) {
-    this.clear();
-    const falls = nodes.filter((node) => node.style === "fall");
-    for (const node of nodes) {
-      if (node.style === "fall") this.root.add(placeAt(new Mesh(buildFallSheets(node), this.findShader("fall", FALL_LOOK, FALL_VERTEX)), node, 21));
-      else this.root.add(this.buildSurface(node, node.style, ground, falls));
-      if (node.style === "marsh") this.root.add(this.buildHaze(node, ground));
-    }
-    const spray = buildSpray(falls, ground.wheels, nodes);
-    if (spray) this.root.add(this.buildSprayMesh(spray));
+    const before = this.poured;
+    this.poured = { nodes, ground };
+    if (before && isSameWater(before, this.poured)) return;
+    this.halt();
+    this.steps = this.build(nodes, ground);
+    if (before) this.frame = requestAnimationFrame(this.work);
+    else this.finish();
+  }
+
+  finish() {
+    this.halt();
+    if (this.steps) this.replace(finishSteps(this.steps));
   }
 
   /// Кола розходяться від перших чотирьох плавців; нульова сила спиняє перебір у шейдері.
@@ -53,6 +71,17 @@ export class Waters {
   }
 
   clear() {
+    this.halt();
+    [this.steps, this.poured] = [null, null];
+    this.empty();
+  }
+
+  private halt() {
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  private empty() {
     this.root.children.slice().forEach((mesh) => { (mesh as Mesh).geometry.dispose(); mesh.removeFromParent(); });
   }
 
@@ -65,9 +94,80 @@ export class Waters {
     this.root.removeFromParent();
   }
 
-  private buildSurface(node: WaterNode, style: SurfaceStyle, ground: Ground, falls: readonly WaterNode[]): Mesh {
+  private readonly work = () => {
+    this.frame = 0;
+    if (!this.steps) return;
+    const done = runSlice(this.steps, SLICE_MS);
+    if (done) this.replace(done.value);
+    else this.frame = requestAnimationFrame(this.work);
+  };
+
+  private replace(meshes: readonly Mesh[]) {
+    this.steps = null;
+    this.empty();
+    if (meshes.length) this.root.add(...meshes);
+  }
+
+  private *build(nodes: readonly WaterNode[], ground: Ground): Steps<Mesh[]> {
+    const falls: FallPlan[] = [];
+    for (const node of nodes) if (node.style === "fall") { falls.push(planFall(node, ground)); yield; }
+    const banks = nodes.filter(({ style }) => style === "river" || style === "still");
+    const shores: Shore[] = [];
+    for (const node of banks) shores.push(yield* stepShore(node, ground, falls.map((plan) => plan.node)));
+    const obstacles = shores.flatMap((shore) => shore.obstacles);
+    const meshes: (Mesh | null)[] = [yield* this.buildFoam(falls, banks, shores)];
+    for (const node of nodes) {
+      if (node.style !== "fall") meshes.push(yield* this.buildSurface(node, node.style, ground, falls, obstacles));
+      if (node.style === "marsh") meshes.push(this.buildHaze(node, ground));
+      yield;
+    }
+    const spray = buildSpray(falls, ground.wheels, nodes);
+    meshes.push(spray && this.buildSprayMesh(spray));
+    meshes.push(yield* this.buildStones([...shores.flatMap(splitShore), ...falls.flatMap(({ stones }) => splitShore({ stones, roots: [], logs: [], tufts: [], obstacles: [] }))]));
+    return meshes.filter((mesh) => mesh !== null);
+  }
+
+  /// Струмені, плівка, буруни й піна біля каменів усієї карти — одна сітка й один виклик.
+  private *buildFoam(falls: readonly FallPlan[], banks: readonly WaterNode[], shores: readonly Shore[]): Steps<Mesh | null> {
+    const filled: Mesh[] = [];
+    for (const plan of falls) { filled.push(placeAt(new Mesh(buildJets(plan, this.isLight)), plan.node, 0)); yield; }
+    for (const [at, node] of banks.entries()) {
+      const wakes = node.style === "river" && buildWakes(node, shores[at].obstacles);
+      if (wakes) filled.push(new Mesh(wakes));
+      yield;
+    }
+    if (!filled.length) return null;
+    filled.forEach((part) => part.updateMatrix());
+    const mesh = new Mesh(mergeGeometries(filled.map((part) => part.geometry.applyMatrix4(part.matrix))), this.findShader("fall", FALL_LOOK, FALL_VERTEX));
+    mesh.renderOrder = 21;
+    return mesh;
+  }
+
+  /// Каміння, коріння й колоди — одна сітка на карту в матеріалі світу: один виклик і жодного нового шейдера.
+  private *buildStones(things: readonly Shore[]): Steps<Mesh | null> {
+    const pieces = new Map<string, BufferGeometry>();
+    for (const thing of things) {
+      const key = JSON.stringify(thing);
+      pieces.set(key, this.pieces.get(key) ?? this.drawThing(thing));
+      yield;
+    }
+    this.pieces = pieces;
+    const geometry = mergeSolids([...pieces.values()]);
+    if (!geometry) return null;
+    const mesh = new Mesh(geometry, this.world.solid);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  private drawThing(thing: Shore): BufferGeometry {
+    const writer = new MeshWriter(this.isLight);
+    drawShore(writer, thing);
+    return writer.build();
+  }
+
+  private *buildSurface(node: WaterNode, style: SurfaceStyle, ground: Ground, falls: readonly FallPlan[], obstacles: readonly Obstacle[]): Steps<Mesh> {
     const isNear = (height: number) => Math.abs(height - node.at[1]) < SAME_LEVEL;
-    const geometry = buildWaterSurface({ node, ground, speed: LOOKS[style].speed, falls: falls.filter(({ at }) => isNear(at[1])), brinks: falls.filter(({ at, size }) => isNear(at[1] + size[1])) });
+    const geometry = yield* buildWaterSurface({ node, ground, speed: LOOKS[style].speed, falls: falls.filter((plan) => isNear(plan.node.at[1])), brinks: falls.filter(({ node: { at, size } }) => isNear(at[1] + size[1])), obstacles, isLight: this.isLight });
     const mesh = placeAt(new Mesh(geometry, this.findMaterial(style)), node, 20);
     mesh.receiveShadow = true;
     return mesh;

@@ -40,6 +40,9 @@ do not create a separate Codex memory or change Claude's setup to accommodate Co
 - For D&D translation, invoke the repository `dnd-ua-translation` skill; check the dictionaries
   and apply its new-term approval gate before a batch. The Claude skill is linked to the same
   repository skill; do not keep a second version.
+- Type-check only with `bun run typecheck` (native TypeScript 7.1, one checker). Do not call `tsc`
+  directly; `typecheck:legacy` is a fallback for compiler differences. Tree copies:
+  [WORKFLOWS](docs/WORKFLOWS.md#type-checking).
 - No `Co-Authored-By` commit trailers.
 - For user-facing UI work, invoke the repository `ui-craft` skill.
 

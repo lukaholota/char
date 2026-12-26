@@ -153,11 +153,18 @@ export class SelectTool implements EditorTool {
     return this.known.handles;
   }
 
+  /// Ручки дрібної речі здалеку налягають на неї саму: ближче до середини — беремо річ, а не ручку.
   private findHandle(spot: ScreenSpot): Handle | null {
-    const near = this.listHandles().flatMap((handle) => {
-      const at = this.editor.eye.toScreen(handle.at);
-      const away = at ? Math.hypot(at.x - spot.x, at.y - spot.y) : Infinity;
-      return away <= HANDLE_PIXELS ? [{ handle, away }] : [];
+    const measure = (point: Vec3Mm) => {
+      const at = this.editor.eye.toScreen(point);
+      return at ? Math.hypot(at.x - spot.x, at.y - spot.y) : Infinity;
+    };
+    const handles = this.listHandles();
+    const bounds = handles.length ? findBounds(this.known.nodes) : null;
+    const toMiddle = bounds ? measure(findMiddle(bounds)) : Infinity;
+    const near = handles.flatMap((handle) => {
+      const away = measure(handle.at);
+      return away <= Math.min(HANDLE_PIXELS, toMiddle) ? [{ handle, away }] : [];
     });
     return near.sort((a, b) => a.away - b.away)[0]?.handle ?? null;
   }
@@ -221,10 +228,12 @@ export class SelectTool implements EditorTool {
   }
 }
 
+const findMiddle = ({ min, max }: { min: Vec3Mm; max: Vec3Mm }): Vec3Mm => [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+
 function drawBounds(ink: EditorInk, nodes: readonly WorldNode[]) {
   const bounds = findBounds(nodes);
   if (!bounds) return;
   const { min, max } = bounds;
-  const box: NodeBox = { center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2], size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]], yaw: 0 };
+  const box: NodeBox = { center: findMiddle(bounds), size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]], yaw: 0 };
   ink.box(box);
 }

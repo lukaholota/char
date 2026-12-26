@@ -4,6 +4,7 @@ import { findPropSpec, type PropModel } from "@/rules/world3d/props";
 import { buildNodeSolids, findBridgeHeight } from "@/rules/world3d/solids";
 import { isInsideVolume, type WorldSpace } from "@/rules/world3d/space";
 import { rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
+import { findVaultHeight } from "@/rules/world3d/vault-shape";
 import { STONE_RAIL_MM } from "./build-bridges";
 import { TREE_CROWNS, type TreeCrown } from "./draw-trees";
 import { NO_CUT, type PartStates } from "./part-states";
@@ -44,7 +45,10 @@ const FIGURE_EDGE_MM = 500;
 /// Вивіска на кронштейні тримається стіни краєм, а її вісь — за півметра від неї.
 const HANGING_MM = 600;
 const LEANING_GAP_MM = 100;
-const HANGING_MODELS: ReadonlySet<string> = new Set<PropModel>(["hangingSign", "tankardSign", "toolRack", "fishingNet", "dryHerbs", "pans", "chandelier"]);
+const CAVE_STONES: ReadonlySet<string> = new Set<PropModel>(["crystalCluster", "stalagmite", "ruin-stalagmites", "rockStrata", "rockLedge", "rockHeap"]);
+const HANGING_MODELS: ReadonlySet<string> = new Set<PropModel>(["hangingSign", "tankardSign", "toolRack", "fishingNet", "dryHerbs", "pans", "wallShelf", "wallShield", "wallTrophy", "lanternHook", "chandelier"]);
+/// Дах лягає на стовп через балку.
+const ROOF_REST_MM = 500;
 /// Ланцюг люстри чи ліхтаря: що нижче від стелі, те стоїть на своєму.
 const CHAIN_MM = 1500;
 /// Пласти печерної стіни позаду порожні: це лице схилу, а не брила.
@@ -59,7 +63,7 @@ type Wish = { visible: number; cutMm: number | null };
 /// wish діє зараз, next чекає, доки протримається досить довго; visible і cut наздоганяють wish.
 type Part = { index: number; key: string; isShut: boolean };
 type Piece = { node: WorldNode; parts: Part[]; building: string | null; holder: Piece | null; walls: Piece[]; bottom: number; top: number; wish: Wish; next: Wish; waited: number; visible: number; cut: number };
-type View = { hall: ZoneNode | null; inside: ZoneNode | null; blockers: ReadonlySet<string>; blocked: ReadonlySet<string> };
+type View = { hall: ZoneNode | null; inside: ZoneNode | null; isUnderVault: boolean; blockers: ReadonlySet<string>; blocked: ReadonlySet<string> };
 const OPEN: Wish = { visible: 1, cutMm: null };
 const HIDDEN: Wish = { visible: 0, cutMm: null };
 const NOTHING: ReadonlySet<string> = new Set();
@@ -104,7 +108,8 @@ export class Cutaway {
     this.byPart = new Map(this.pieces.flatMap((piece) => piece.parts.map(({ key, isShut }) => [key, { piece, isShut }] as const)));
     this.rockFaces = this.pieces.flatMap(({ node, building }) => (building && isRockFace(node) ? [node] : []));
     this.faceless = { view: "", ids: NOTHING };
-    for (const piece of this.pieces) if (isHanging(piece.node)) piece.holder = findHoldingWall(piece, this.pieces) ?? findHoldingCeiling(piece, this.pieces);
+    for (const piece of this.pieces) if (isHanging(piece.node)) piece.holder = findHoldingUpright(piece, this.pieces) ?? findHoldingCeiling(piece, this.pieces);
+    for (const piece of this.pieces) if (!piece.building && isPost(piece.node)) piece.holder = findRoofOver(piece, this.pieces);
     for (const piece of this.pieces) if (isLeaning(piece.node)) piece.walls = findSupportingWalls(piece, this.pieces);
     this.pieces.forEach((piece) => this.write(piece));
   }
@@ -117,7 +122,7 @@ export class Cutaway {
 
   update(focus: CutawayFocus, space: WorldSpace, seconds: number) {
     this.last = { focus: { ...focus, camera: focus.camera.clone() }, space };
-    const view = this.isWhole ? { hall: null, inside: null, blockers: NOTHING, blocked: NOTHING } : this.findView(focus, space);
+    const view = this.isWhole ? { hall: null, inside: null, isUnderVault: false, blockers: NOTHING, blocked: NOTHING } : this.findView(focus, space);
     this.ceiling = this.buildings.flatMap((zone) => (zone === view.inside ? [{ zone, y: focus.at[1] + HEADROOM_MM }] : view.blocked.has(zone.id) ? [{ zone, y: focus.at[1] + CHEST_MM }] : []));
     if (!this.isWhole) this.findFaceless(focus);
     this.isMoving = false;
@@ -174,7 +179,7 @@ export class Cutaway {
       if (building && building !== inside?.id) blocked.add(building);
     }
     for (const building of this.listCoveringBuildings(focus, space, inside)) blocked.add(building);
-    return { hall, inside, blockers, blocked };
+    return { hall, inside, isUnderVault: this.pieces.some(({ node }) => isUnderVault(node, focus.camera)), blockers, blocked };
   }
 
   /// Хто став у дверях і хитається туди-сюди, лишається «всередині», доки справді не відійде.
@@ -219,9 +224,11 @@ export class Cutaway {
   private findOwnWish(piece: Piece, focus: CutawayFocus, view: View): Wish {
     const { hall, inside, blockers, blocked } = view;
     if (!this.isWhole && piece.building && isRockFace(piece.node) && (this.faceless.ids.has(piece.node.id) || isSeenFromBehind(piece.node, focus))) return HIDDEN;
+    /// Камера сама під склепінням: зрізана стеля лишила б над стінами сіре небо, а зрізана колона — плаский пеньок.
+    if (view.isUnderVault && !blockers.has(piece.node.id)) return OPEN;
     if (hall && piece.building !== hall.id && isVaultInWay(piece.node, hall, focus)) return HIDDEN;
     const holder = piece.holder && this.findWish(piece.holder, focus, view);
-    if (holder && isLeftInAir(piece, holder)) return HIDDEN;
+    if (holder && isLeftInAir(piece, holder)) return isPost(piece.node) && !isBeam(piece.node) ? { visible: 1, cutMm: piece.bottom + POST_BASE_MM } : HIDDEN;
     const isInWay = blockers.has(piece.node.id);
     if (inside && piece.building === inside.id) return findInsideWish(piece, focus, isInWay);
     if (inside && !piece.building && isOverhead(piece, focus) && isInsideVolume(widen(inside, OUTSKIRTS_MM), [piece.node.at[0], inside.at[1] + 1, piece.node.at[2]])) return HIDDEN;
@@ -284,7 +291,7 @@ function findInsideWish(piece: Piece, focus: CutawayFocus, isInWay: boolean): Wi
   const foot = Math.max(bottom, eye);
   if (isPost(node) && (top > eye + HEADROOM_MM || (isInWay && top > foot + LOW_PROP_MM))) return { visible: 1, cutMm: foot + POST_BASE_MM };
   if (isInWay) return isStanding(node) ? (top > foot + LOW_PROP_MM ? { visible: 1, cutMm: foot + COVERING_WALL_MM } : OPEN) : { visible: FADED, cutMm: null };
-  return top > eye + FAR_WALL_MM ? { visible: 1, cutMm: eye + FAR_WALL_MM } : OPEN;
+  return top > eye + FAR_WALL_MM && !isKeptWhole(node) ? { visible: 1, cutMm: eye + FAR_WALL_MM } : OPEN;
 }
 
 function findOutsideWish({ node, bottom, top }: Piece, focus: CutawayFocus, isInWay: boolean, isBuildingInWay: boolean): Wish {
@@ -308,9 +315,11 @@ function findOutsideWish({ node, bottom, top }: Piece, focus: CutawayFocus, isIn
 const isHanging = (node: WorldNode) => (node.kind === "prop" && HANGING_MODELS.has(node.model)) || (node.kind === "light" && (node.style === "lantern" || node.style === "torch"));
 const isLeftInAir = ({ bottom, top }: Piece, holder: Wish) => holder.visible === 0 || (holder.cutMm !== null && holder.cutMm < (bottom + top) / 2);
 
-function findHoldingWall({ node, bottom, top }: Piece, pieces: readonly Piece[]): Piece | null {
+const isUpright = (node: WorldNode): node is WallNode | BlockNode => node.kind === "wall" || (node.kind === "block" && isPost(node) && !isBeam(node));
+
+function findHoldingUpright({ node, bottom, top }: Piece, pieces: readonly Piece[]): Piece | null {
   const middle = (bottom + top) / 2;
-  const near = pieces.flatMap((piece) => (piece.node.kind === "wall" && piece.bottom <= middle && piece.top >= middle ? [{ piece, gap: findFlatGap(piece.node, node.at) }] : []));
+  const near = pieces.flatMap((piece) => (isUpright(piece.node) && piece.bottom <= middle && piece.top >= middle ? [{ piece, gap: findFlatGap(piece.node, node.at) }] : []));
   return near.filter(({ gap }) => gap <= HANGING_MM).sort((left, right) => left.gap - right.gap)[0]?.piece ?? null;
 }
 
@@ -328,10 +337,13 @@ function findHoldingCeiling({ node, bottom }: Piece, pieces: readonly Piece[]): 
   return above.sort((left, right) => left.bottom - right.bottom)[0] ?? null;
 }
 
-function findFlatGap({ at, yaw, size }: WallNode | SlabNode | RoofNode, [x, , z]: Vec3Mm): number {
+function findFlatGap({ at, yaw, size }: WallNode | SlabNode | RoofNode | BlockNode, [x, , z]: Vec3Mm): number {
   const local = rotateFlat(x - at[0], z - at[2], -yaw);
   return Math.hypot(Math.max(0, Math.abs(local.x) - size[0] / 2), Math.max(0, Math.abs(local.z) - size[2] / 2));
 }
+
+/// Стовпи ґанку без його дашка стирчали б посеред двору.
+const findRoofOver = ({ node, top }: Piece, pieces: readonly Piece[]) => pieces.find((piece) => piece.node.kind === "roof" && Math.abs(piece.bottom - top) < ROOF_REST_MM && findFlatGap(piece.node, node.at) === 0) ?? null;
 
 const isRockFace = (node: WorldNode): node is PropNode => node.kind === "prop" && ROCK_FACES.has(node.model);
 
@@ -355,7 +367,18 @@ function isVaultInWay(node: WorldNode, hall: ZoneNode, { at, camera }: CutawayFo
   }));
 }
 
+function isUnderVault(node: WorldNode, camera: Vector3): boolean {
+  if (node.kind !== "roof" || node.shape !== "vault") return false;
+  const [x, y, z] = toMm(camera);
+  if (findFlatGap(node, [x, y, z]) > 0) return false;
+  const local = rotateFlat(x - node.at[0], z - node.at[2], -node.yaw);
+  return y < node.at[1] + findVaultHeight(node, local.x, local.z);
+}
+
+const isBeam = (node: WorldNode) => node.kind === "block" && node.size[1] < Math.max(node.size[0], node.size[2]);
 const isPost = (node: WorldNode) => (node.kind === "block" && Math.min(node.size[0], node.size[2]) < POST_MM) || (node.kind === "prop" && node.model === "column");
+/// Рівний зріз читався б на них вадою. Колону зрізаємо: без неї стеля ховалася б, а верхівка лишалася.
+const isKeptWhole = (node: WorldNode) => node.kind === "prop" && CAVE_STONES.has(node.model);
 const isStanding = ({ kind }: WorldNode) => kind === "prop" || kind === "block" || kind === "asset";
 
 function isWallInFront(wall: WallNode, { at, camera }: CutawayFocus): boolean {

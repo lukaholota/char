@@ -1,4 +1,6 @@
 import { mixTriple, readGrey, type Sky } from "./atmosphere";
+import type { LightNode, LightStyle } from "@/rules/world3d/nodes";
+import { hexTint, type Tint } from "./mesh-writer";
 
 const EASE_RATE = 3.2;
 /// Стільки світла має діставати підлога без ліхтаря, коли поверх зрізано: постать читається, а теплий вогонь лишається головним.
@@ -39,3 +41,30 @@ export const findFlameStrength = (daylight: number, open: number) => findLampStr
 const findBase = ({ at, isNight }: Pick<Sky, "at" | "isNight">, isUnderground: boolean) => (isUnderground ? 1.5 : isNight ? 2 : 2.1 - 0.95 * clamp(at / 26));
 
 export const easeExposure = (now: number, goal: number, seconds: number) => goal + (now - goal) * Math.exp(-seconds * EASE_RATE);
+
+/// Крутість середини, насиченість темного, холод у тінях, насиченість світлого.
+export type Grade = readonly [number, number, number, number];
+const GRADES = { day: [0.3, 0.88, 0.4, 0.88], room: [0, 1.04, 0.2, 1.04], dusk: [0.1, 1.04, 1, 1.04], night: [0.12, 0.76, 2, 1.2], cave: [0, 1, 1.2, 1.04] } as const;
+const mixGrade = (from: Grade, to: Grade, share: number) => from.map((value, index) => value + (to[index] - value) * share) as unknown as Grade;
+
+/// Уночі око втрачає барви в темряві, а біля ліхтаря бачить їх повністю: трава не зеленіє, вогонь лишається теплим.
+/// Кімната й печера лишаються мʼякими: крутішає лише те, що просто неба.
+export function findGrade({ at }: Pick<Sky, "at">, { isUnderground, daylight, open }: { isUnderground: boolean; daylight: number; open: number }): Grade {
+  if (isUnderground) return GRADES.cave;
+  return mixGrade(mixGrade(GRADES.dusk, GRADES.night, clamp((2 - at) / 8)), mixGrade(GRADES.room, GRADES.day, clamp(open)), daylight);
+}
+
+export const easeGrade = (now: Grade, goal: Grade, seconds: number) => now.map((value, index) => easeExposure(value, goal[index], seconds)) as unknown as Grade;
+
+/// Скільки метрів повітря перед очима чисті: погляд згори бачить свою ділянку без пелени, а з рівня очей далина береться серпанком.
+export const findClearAir = (height: number, veil: number) => Math.max(0, height - 1) * 1.5 * (1 - veil * 0.5);
+
+const FLAMES: ReadonlySet<LightStyle> = new Set(["lantern", "torch", "candle", "hearth"]);
+export const isFlame = (style: LightStyle) => FLAMES.has(style);
+
+/// Полумʼя помаранчеве, а його світло на камені бурштинове: інакше підлога рожевіє. Тепле світло без вогню лише блідішає.
+export function findGlowTint({ color, style }: Pick<LightNode, "color" | "style">): Tint {
+  const tint = hexTint(color), grey = readGrey(tint);
+  if (tint[0] <= tint[2]) return tint;
+  return isFlame(style) ? mixTriple(tint, [grey * 1.35, grey * 0.98, grey * 0.12], 0.5) : mixTriple(tint, [grey, grey * 1.1, grey * 0.6], 0.36);
+}

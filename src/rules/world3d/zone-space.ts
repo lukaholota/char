@@ -1,7 +1,7 @@
 import { OWN_CELL_FEET } from "@/rules/game-lighting";
 import type { MoveZone } from "./movement/crowd";
 import type { WorldMoveMode } from "./path";
-import { BLOCKS_EFFECT, BLOCKS_SIGHT } from "./solids";
+import { BLOCKS_EFFECT, BLOCKS_PAST_MERLONS, BLOCKS_SIGHT } from "./solids";
 import type { WorldSpace } from "./space";
 import type { WallBlock } from "./spells/wall-forms";
 import { findZoneRule } from "./spells/zone-rules";
@@ -48,7 +48,7 @@ function findBounds(volume: SpellVolume): { at: Vec3Mm; radiusMm: number } {
 /// Промінь спиняють і стіни світу, і стіни заклять. Без таких зон простір лишається тим самим обʼєктом.
 export function blockRays<Space extends Pick<WorldSpace, "isRayClear">>(space: Space, zones: readonly ZoneShape[]): Space {
   const walls = zones.flatMap((zone) => {
-    const blocks = (hasBlock(zone, "sight") ? BLOCKS_SIGHT : 0) | (hasBlock(zone, "effect") ? BLOCKS_EFFECT : 0);
+    const blocks = (hasBlock(zone, "sight") ? BLOCKS_SIGHT : 0) | (hasBlock(zone, "effect") ? BLOCKS_EFFECT | BLOCKS_PAST_MERLONS : 0);
     return blocks ? [{ volume: zone.volume, blocks }] : [];
   });
   if (!walls.length) return space;

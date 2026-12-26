@@ -114,7 +114,7 @@ export function ToolPanel({ title, onClose, children, aside }: { title: string; 
   return (
     <section ref={panelRef} aria-label={title} data-map-tool-panel className="w-full space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-3">
       <div className="flex min-h-11 items-center gap-2">
-        <h3 className="min-w-0 flex-1 truncate font-rpg-display text-base text-slate-100">{title}</h3>
+        <h2 className="min-w-0 flex-1 truncate font-rpg-display text-base text-slate-100">{title}</h2>
         {aside}
         <button type="button" onClick={onClose} aria-label="Закрити інструмент" className="-my-2 -mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-slate-100">
           <X className="h-4 w-4" aria-hidden />
@@ -129,7 +129,7 @@ type SegmentedProps<Value extends string> = { label: string; value: Value; optio
 
 export function Segmented<Value extends string>({ label, value, options, onChange, isTwoRows }: SegmentedProps<Value>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("rounded-xl border border-white/10", isTwoRows ? "grid grid-cols-2" : "flex")}>
+    <div role="radiogroup" aria-label={label} className={cn("rounded-xl border border-white/10", isTwoRows ? "grid grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2" : "flex")}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -176,7 +176,7 @@ export function SwitchRow({ label, isChecked, onChange }: { label: string; isChe
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
       {label}
-      <Switch checked={isChecked} onCheckedChange={onChange} />
+      <Switch aria-label={label} checked={isChecked} onCheckedChange={onChange} />
     </label>
   );
 }

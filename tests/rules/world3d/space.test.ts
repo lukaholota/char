@@ -38,6 +38,13 @@ describe("простір світу", () => {
     expect(walk([FLOOR, slab("gallery", [0, 4572, 0], [4000, 200, 4000])], [3000, 0, 0], [0, 4572, 0])).toEqual({ ok: false, reason: "blocked" });
   });
 
+  it("під тонкою плитою немає другої підлоги: герой стає на верх, а не в бруківку", () => {
+    const space = buildWorldSpace([FLOOR, slab("paving", [0, 50, 0], [4000, 500, 4000])]);
+    expect(space.listSurfaces(0, 0).map((surface) => surface.supportId)).toEqual(["paving"]);
+    const inside = walk([FLOOR, slab("paving", [0, 50, 0], [4000, 500, 4000])], [4000, 0, 0], [0, 0, 0]);
+    expect(inside.ok && inside.path.points.at(-1)).toEqual([0, 50, 0]);
+  });
+
   it("у проріз 1,2 м проходить Ø0,8 м і не проходить Ø1,4 м — і під кутом теж", () => {
     for (const yaw of [0, 37]) {
       const nodes = [slab("hall", [0, 0, 0], [8000, 300, 8000]), { ...wall([{ ...door, kind: "arch" }], yaw), size: [14_000, 3000, 300] as Vec3Mm }];

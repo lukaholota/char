@@ -13,6 +13,8 @@ import type { WorldCommand } from "@/rules/world3d/protocol";
 import { toFeet, toMm, type Vec3Mm } from "@/rules/world3d/units";
 import { startCombat } from "@/server/db/game-combat";
 import { findGameSessionView } from "@/server/db/game-sessions";
+import { saveCombatState } from "@/server/db/combat-state";
+import { applyPersFieldOperation } from "@/server/db/offline-operations";
 import { attachForm } from "@/server/db/wildshape";
 import { damageBeastForm, enterWildshapeForm, leaveWildshapeForm } from "@/server/db/wildshape-actions";
 import { addGoblin, buildMove, createMill, hearRoom, look, planOnClient, resetWorlds, send, type Draftless, type Mill } from "./game-world-setup";
@@ -118,6 +120,23 @@ describe("T11: перетворення посеред ходу", () => {
     expect(await damageBeastForm({ persId, damage: 37 + HP })).toMatchObject({ ok: true, reverted: true, persCurrentHp: 0 });
     expect([(await readSheet(persId)).effects, (await look(mill, mill.gm.id)).zones]).toEqual([[], []]);
     expect(await send(mill, mill.player.id, await planNorth(mill, 5))).toMatchObject({ ok: false });
+  });
+
+  const ZERO_WAYS = {
+    "запис хітів": async (_mill: Mill, persId: number) => void (await saveCombatState(persId, { currentHp: 0, tempHp: 0 })),
+    "шкода з листа": async (mill: Mill, persId: number) =>
+      expect(await applyPersFieldOperation(mill.player.id, { kind: "hp", mode: "damage", amount: 500, operationId: `fallen-druid-${persId}`, persId, createdAt: new Date().toISOString() })).toEqual({ ok: true, duplicate: false }),
+  };
+  it.each(EDITIONS.flatMap((ruleset) => (Object.keys(ZERO_WAYS) as (keyof typeof ZERO_WAYS)[]).map((way) => [ruleset, way] as const)))("BUG-079: власні хіти впали до нуля — у 2024 форма спадає, у 2014 її тримають хіти звіра (%s, %s)", async (ruleset, way) => {
+    const { mill, persId } = await openDruidTurn(ruleset);
+    await becomeBeast(persId, ruleset, "Brown Bear");
+    await saveCombatState(persId, { currentHp: 1, tempHp: 0 });
+    expect(await findView(mill)).toMatchObject({ size: "LARGE" });
+
+    await ZERO_WAYS[way](mill, persId);
+    const staysBeast = ruleset === "RULES_2014";
+    expect(await readSheet(persId)).toMatchObject({ currentHp: 0, wildshapes: [{ isActive: staysBeast, currentHp: staysBeast ? 34 : null }] });
+    expect([(await findView(mill)).size, (await readBeastName(mill)) !== null]).toEqual([staysBeast ? "LARGE" : "MEDIUM", staysBeast]);
   });
 
   it.each(EDITIONS)("скинув крила в повітрі: далі йде із землі, рух за падіння не списано (%s)", async (ruleset) => {

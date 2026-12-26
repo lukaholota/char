@@ -251,6 +251,18 @@ describe("діалог хітів листа", () => {
     expect(screen.getByText("9")).toBeTruthy();
     expect(screen.queryByText(/Тимч\.: \+/)).toBeNull();
   });
+
+  it.each([[30, 0, 1], [5, 25, 0]])("шкода %i лишає %i хітів — стан форми перечитано разів: %i", async (damage, currentHp, times) => {
+    offlineQueue.commitOperation.mockResolvedValueOnce({ queued: false, result: { success: true, currentHp } } as never);
+    const onFallen = vi.fn();
+    render(<MainStatsSlide pers={buildDruid()} onFallen={onFallen} />);
+    fireEvent.click(screen.getByText("Здоровʼя").closest("button")!);
+    const damageField = within(screen.getByRole("dialog")).getByLabelText("Шкода");
+    fireEvent.change(damageField, { target: { value: String(damage) } });
+    fireEvent.submit(damageField.closest("form")!);
+    await waitFor(() => expect(screen.getAllByText(String(currentHp)).length).toBeGreaterThan(0));
+    await waitFor(() => expect(onFallen).toHaveBeenCalledTimes(times));
+  });
 });
 
 /// Саме ця гілка згасла в браузері з першого разу: щойно активної форми не стає, другий шар

@@ -42,7 +42,7 @@ const NAV_ACCENT = {
 // drift away from its neighbours.
 const ITEM = "safe-nav-item relative flex min-w-0 flex-1 md:w-16 md:flex-none flex-col items-center justify-center gap-1 rounded-xl py-2 transition-colors";
 const ITEM_IDLE = "text-slate-400 hover:bg-white/5 hover:text-slate-200 active:bg-white/10 active:text-slate-100 disabled:opacity-40";
-const ITEM_LABEL = "safe-nav-label text-xs leading-none";
+const ITEM_LABEL = "safe-nav-label text-xs leading-none max-[359px]:tracking-tighter";
 
 /// The phone shows one row of five; the desktop column has room for the whole catalogue set.
 /// "Пошук" takes the slot "Предмети" used to hold on the phone (KR15.3 §1) and keeps its own

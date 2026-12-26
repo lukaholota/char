@@ -1,5 +1,5 @@
 import { captureGameEvent, type WorldFailure } from "@/lib/monitoring/game-analytics";
-import type { WorldProfile } from "./world-client";
+import { findDevice, type WorldProfile } from "./world-profile";
 
 type Visit = { startedAt: number; after: WorldFailure | null; isShown: boolean; hasActed: boolean; hasWalked: boolean };
 
@@ -7,8 +7,9 @@ type Visit = { startedAt: number; after: WorldFailure | null; isShown: boolean; 
 let visit: Visit | null = null;
 let lastFailure: WorldFailure | null = null;
 
-export function startWorldVisit() {
-  visit = { startedAt: performance.now(), after: lastFailure, isShown: false, hasActed: false, hasWalked: false };
+/// startedAt — мить натискання: сам цей файл приїжджає вже після нього.
+export function startWorldVisit(startedAt = performance.now()) {
+  visit = { startedAt, after: lastFailure, isShown: false, hasActed: false, hasWalked: false };
   lastFailure = null;
 }
 
@@ -37,8 +38,3 @@ export function noteWorldFailure(reason: WorldFailure) {
 }
 
 const readSeconds = ({ startedAt }: Visit) => Math.round((performance.now() - startedAt) / 100) / 10;
-
-function findDevice(): "phone" | "tablet" | "computer" {
-  if (!window.matchMedia("(pointer: coarse)").matches) return "computer";
-  return Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet";
-}

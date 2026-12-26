@@ -84,6 +84,9 @@ Versions and runnable commands: [package.json](package.json).
   guards from [.github/workflows/deploy.yml](.github/workflows/deploy.yml), using `test:fast`
   for the local full no-DB suite. CI runs `test:no-db` in Node/Vitest. Verify the deployment.
   A local fix or green local test is not proof that users received it.
+- Type-check only with `bun run typecheck`. Do not call `tsc` directly or raise `--checkers`: several agents share
+  this machine's memory. `bun run typecheck:legacy` (TypeScript 5.9, about 4.4 GB) is only for suspected compiler
+  differences, one run at a time. Tree copies and details: [type checking](docs/WORKFLOWS.md#type-checking).
 - Do not add `Co-Authored-By` trailers to commits.
 
 ## Commands to choose from
@@ -95,6 +98,7 @@ Versions and runnable commands: [package.json](package.json).
 | `bun dev` | Start development server; it uses the configured database |
 | `bunx next build` | Build from committed catalogs; writes build artifacts |
 | `bun run build` | Runs `prebuild` → `generate:content` first; reads configured DB and rewrites catalogs |
+| `bun run typecheck` | Type-check with native TypeScript 7.1 and one checker (about 2 GB peak); reads the project, writes the ignored `tsconfig.tsbuildinfo` |
 | `bun run test:no-db` | Run default tests with a deliberately dead DB URL |
 | `bun run test:fast` | Run the full default suite locally in batches with two low-memory Bun 1.5 workers and Node/Vitest for runtime-sensitive tests; use `TEST_FAST_WORKERS=4` for a single faster batch |
 | `bun run test:all` | Run the fast default suite, then DB integration tests |

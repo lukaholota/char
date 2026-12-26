@@ -148,7 +148,7 @@ function findBuriedHeight({ at: [x, base, z] }: WorldNode, height: number, space
 
 const findStandingSize = (model: string) => {
   const spec = findPropSpec(model);
-  return spec && spec.category !== "nature" && !ROCK_GROWTH.has(model) ? spec.size : null;
+  return spec && (spec.category !== "nature" || spec.body === "solid") && !ROCK_GROWTH.has(model) ? spec.size : null;
 };
 
 const isUnderWater = (space: WorldSpace, x: number, y: number, z: number) => space.findWaterTop([x * 1000, y * 1000, z * 1000]) !== null;

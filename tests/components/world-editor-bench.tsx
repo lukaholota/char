@@ -11,6 +11,8 @@ import type { DraftEdit, DraftReply, PublishReply, WorldActorView } from "@/rule
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 
+export const PREFAB_CONFLICT = "Заготовку щойно змінено в іншій вкладці. Оновіть список.";
+
 /// Сервер у памʼяті: ревізія на вузол і відмова на чужу зміну, як у справжнього.
 export class DraftServer {
   readonly nodes = new Map<string, { revision: number; doc: WorldNode }>();
@@ -28,6 +30,7 @@ export class DraftServer {
   answer(url: string, init?: RequestInit): unknown {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.startsWith("/api/world-prefabs")) return this.answerLibrary(Number(url.split("/")[3]), init?.method, body);
+    if (url.endsWith("/world-assets") && url.startsWith("/api/game-sessions/")) return { assets: [] };
     if (url.startsWith("/api/world-assets")) return { assets: [], used: { assets: 0, bytes: 0 }, quota: ASSET_QUOTA, canImport: true };
     if (url.endsWith("/publish")) return body?.restore ? this.restore() : this.publish(body?.moveActors);
     return body ? this.save(body) : { draftRevision: this.revision, settingsRevision: 1, publishedRevision: 1, settings: this.settings, nodes: [...this.nodes.values()], versions: [] };
@@ -38,13 +41,23 @@ export class DraftServer {
     this.nodes.set(doc.id, { revision: this.revision, doc });
   }
 
-  private answerLibrary(id: number, method = "GET", body: { name: string; nodes: WorldNode[] } | null) {
+  private answerLibrary(id: number, method = "GET", body: { name: string; nodes?: WorldNode[]; revision?: number } | null) {
     if (method === "DELETE") return { ok: this.prefabs.delete(id) };
+    if (method === "PUT" && body) return this.changePrefab(id, body);
     if (id) return this.prefabs.get(id);
-    if (!body) return { prefabs: [...this.prefabs.values()] };
-    const prefab = { ...body, id: this.prefabs.size + 1, revision: 1, nodeCount: body.nodes.length, updatedAt: "2026-12-24T00:00:00.000Z" };
+    if (!body?.nodes) return { prefabs: [...this.prefabs.values()] };
+    const prefab = { name: body.name, nodes: body.nodes, id: this.prefabs.size + 1, revision: 1, nodeCount: body.nodes.length, updatedAt: "2026-12-24T00:00:00.000Z" };
     this.prefabs.set(prefab.id, prefab);
     return prefab;
+  }
+
+  /// Стара ревізія — та сама відмова, що в prefab-request.ts.
+  private changePrefab(id: number, { name, nodes, revision }: { name: string; nodes?: WorldNode[]; revision?: number }) {
+    const known = this.prefabs.get(id);
+    if (!known || known.revision !== revision) return new Response(JSON.stringify({ error: "conflict", message: PREFAB_CONFLICT }), { status: 409 });
+    const saved = { ...known, name, revision: known.revision + 1, ...(nodes && { nodes, nodeCount: nodes.length }) };
+    this.prefabs.set(id, saved);
+    return saved;
   }
 
   private save({ edits, settings }: { edits: DraftEdit[]; settings?: WorldDocument["settings"] }): DraftReply {
@@ -126,7 +139,7 @@ export function prepareEditorBench(world = buildWorldFromTemplate("empty")) {
   beforeEach(() => {
     vi.stubGlobal("localStorage", buildStorage());
     bench.server = new DraftServer(world);
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => new Response(JSON.stringify(bench.server.answer(url, init)))));
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { const reply = bench.server.answer(url, init); return reply instanceof Response ? reply : new Response(JSON.stringify(reply)); }));
     HTMLCanvasElement.prototype.getContext = (() => null) as never;
   });
   /// Останнє збереження закритого редактора має дійти до свого сервера, а не до сервера наступного тесту.

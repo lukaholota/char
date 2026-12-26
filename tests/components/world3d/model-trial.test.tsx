@@ -56,7 +56,7 @@ vi.stubGlobal("localStorage", { getItem: (key: string) => shelf.get(key) ?? null
 beforeEach(() => {
   [stores.length, figures.length] = [0, 0];
   KNIGHT.asset = { assetId: 5, version: 2 };
-  useModelTrial.setState({ isRoomOpen: false, trial: null, status: "loading" });
+  useModelTrial.setState({ isRoomOpen: false, playerRoomId: null, trial: null, status: "loading" });
 });
 const opened: { dispose(): void }[] = [];
 afterEach(() => {
@@ -287,12 +287,12 @@ describe("картка примірки", () => {
   beforeEach(() => { takeTool.mockClear(); saveWorldQuality("high"); });
 
   it("каже полиці, що кімната відкрита; без моделі нічого не показує", () => {
-    const card = render(<ModelTrialCard session={session} quality="high" onQuality={vi.fn()} />);
-    expect(useModelTrial.getState().isRoomOpen).toBe(true);
+    const card = render(<ModelTrialCard session={session} playerRoomId={5} quality="high" onQuality={vi.fn()} />);
+    expect(useModelTrial.getState()).toMatchObject({ isRoomOpen: true, playerRoomId: 5 });
     expect(card.container.textContent).toBe("");
     expect(takeTool).not.toHaveBeenCalled();
     card.unmount();
-    expect(useModelTrial.getState().isRoomOpen).toBe(false);
+    expect(useModelTrial.getState()).toMatchObject({ isRoomOpen: false, playerRoomId: null });
   });
 
   it("поки модель у світі, дотик не веде героя, а камера слухається", async () => {

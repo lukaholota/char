@@ -8,20 +8,24 @@ import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { ImportWizard, type WizardWay } from "@/components/games/world3d/workshop/import/ImportWizard";
 import { useModelTrial } from "@/components/games/hero-workshop/model-trial";
 import { ModelShelf } from "@/components/games/world3d/workshop/import/ModelShelf";
+import { OwnModels } from "@/components/games/world3d/workshop/import/OwnModels";
+import { EditorContext } from "@/components/games/world3d/editor/panels/use-editor";
+import type { WorldEditor } from "@/components/games/world3d/editor/world-editor";
 import type { LibraryAsset } from "@/server/db/world-assets";
 
-const { client, studio, FakeViewer } = vi.hoisted(() => {
+const { client, studio, FakeViewer, startStamp } = vi.hoisted(() => {
   const studio = { lose: (_: object) => {}, refusal: null as { ok: false; reason: string; retry?: "again" | "reopen" } | null };
   class FakeViewer {
     constructor(_host: unknown, options: { onPhase: (phase: string) => void; openStudio: (canvas: null, quality: string) => unknown }) { options.openStudio(null, "high"); queueMicrotask(() => options.onPhase("ready")); }
     show() {} aim() {} setLight() {} play() {} turn() {} zoom() {} dispose() {}
   }
-  return { FakeViewer, studio, client: { readLibrary: vi.fn(), uploadModel: vi.fn(), changeModelActs: vi.fn(), removeModel: vi.fn(), uploadModelVersion: vi.fn(), changeModelDetails: vi.fn(), readModelSource: vi.fn() } };
+  return { FakeViewer, studio, startStamp: vi.fn(), client: { readLibrary: vi.fn(), uploadModel: vi.fn(), changeModelActs: vi.fn(), removeModel: vi.fn(), uploadModelVersion: vi.fn(), changeModelDetails: vi.fn(), readModelSource: vi.fn(), readCampaignModels: vi.fn(), allowModel: vi.fn(), forbidModel: vi.fn() } };
 });
 const REPORT = { triangles: 1200, materials: 1, textures: 0, bones: 0, sizeMm: [1000, 2000, 1000], isRigged: false, notes: [], rig: null, clips: [], acts: null, morphs: [] };
 vi.mock("@/components/games/world3d/workshop/look-viewer", async (load) => ({ ...(await load<object>()), LookViewer: FakeViewer }));
 vi.mock("@/components/games/world3d/workshop/import/model-studio", () => ({ ModelStudio: function ModelStudio(_: null, __: string, onMissing: (asset: object) => void) { studio.lose = onMissing; } }));
 vi.mock("@/components/games/world3d/assets/library-client", async (load) => ({ ...(await load<object>()), ...client }));
+vi.mock("@/components/games/world3d/editor/editor-actions", () => ({ startStamp }));
 vi.mock("@/components/games/world3d/assets/draw-thumbnail", () => ({ drawThumbnail: async () => null }));
 vi.mock("@/components/games/world3d/assets/prepare-upload", () => ({
   openUpload: async ([file]: File[]) => studio.refusal ?? (file.name.endsWith(".glb") ? { ok: true, bytes: new Uint8Array(4) } : { ok: false, reason: "Цей файл не відкрити." }),
@@ -326,4 +330,50 @@ it("підготовка файла обірвалася: повтор чита�
   } finally {
     studio.refusal = null;
   }
+});
+
+const openActs = async (name: string) => fireEvent.keyDown(await screen.findByRole("button", { name: `Дії з «${name}»` }), { key: "Enter" });
+const pickAct = async (name: string) => fireEvent.click(await screen.findByRole("menuitem", { name }));
+
+it("гравець у кімнаті дозволяє майстрові модель і забирає дозвіл; поза кімнатою такої дії немає", async () => {
+  render(<ModelShelf use={{ label: "Показувати на полі", purposes: ["creature"], run: vi.fn() }} />);
+  await openActs("Дракон");
+  await screen.findByRole("menuitem", { name: "Видалити" });
+  expect(screen.queryByRole("menuitem", { name: "Дозволити майстрові" })).toBeNull();
+  cleanup();
+  useModelTrial.setState({ playerRoomId: 5 });
+  try {
+    render(<ModelShelf use={{ label: "Показувати на полі", purposes: ["creature"], run: vi.fn() }} />);
+    client.readLibrary.mockResolvedValue({ assets: [{ ...DRAGON, campaigns: [{ sessionId: 5, name: "Млин" }] }], canImport: true });
+    await openActs("Дракон");
+    await pickAct("Дозволити майстрові");
+    await waitFor(() => expect(client.allowModel).toHaveBeenCalledWith(5, 8));
+    await waitFor(() => expect(client.readLibrary).toHaveBeenCalledTimes(3));
+    await openActs("Дракон");
+    await pickAct("Забрати дозвіл у майстра");
+    await waitFor(() => expect(client.forbidModel).toHaveBeenCalledWith(5, 8));
+  } finally {
+    useModelTrial.setState({ playerRoomId: null });
+  }
+});
+
+it("майстер бачить моделі гравців, ставить їх і забирає дозвіл лише після підтвердження", async () => {
+  client.readCampaignModels.mockResolvedValueOnce([{ ...DRAGON, isMine: false }, { ...TOWER, isMine: true }]).mockResolvedValue([]);
+  const editor = { session: { context: { world: { sessionId: 5, sceneId: 6 } } }, notify: vi.fn() } as unknown as WorldEditor;
+  render(<EditorContext.Provider value={editor}><OwnModels /><ConfirmDialogHost /></EditorContext.Provider>);
+  const shared = within(await screen.findByRole("region", { name: "Моделі гравців" }));
+  expect(shared.queryByText("Вежа")).toBeNull();
+  fireEvent.click(shared.getByRole("button", { name: /^Дракон/ }));
+  await waitFor(() => expect(startStamp).toHaveBeenCalledWith(editor, [expect.objectContaining({ kind: "asset", assetId: 8, version: 1 })], "«Дракон»"));
+  const forbid = "Забрати дозвіл на «Дракон»";
+  await waitFor(() => expect((shared.getByRole("button", { name: forbid }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(shared.getByRole("button", { name: forbid }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: `${forbid}?` })).getByRole("button", { name: "Скасувати" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(client.forbidModel).not.toHaveBeenCalled();
+  fireEvent.click(shared.getByRole("button", { name: forbid }));
+  const question = within(await screen.findByRole("dialog", { name: `${forbid}?` }));
+  fireEvent.click(question.getByRole("button", { name: "Забрати" }));
+  await waitFor(() => expect(client.forbidModel).toHaveBeenCalledWith(5, 8));
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Моделі гравців" })).toBeNull());
 });

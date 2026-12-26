@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import { WorkshopDialog } from "@/components/games/hero-workshop/WorkshopDialog";
 import { Button } from "@/components/ui/button";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
+import { useModelTrial } from "@/components/games/hero-workshop/model-trial";
 import type { AssetLibrary, LibraryAsset } from "@/server/db/world-assets";
-import { readLibrary, removeModel } from "../../assets/library-client";
+import { allowModel, forbidModel, readLibrary, removeModel } from "../../assets/library-client";
 import type { ImportWizardProps, ModelUse, WizardWay } from "./ImportWizard";
-import { findThumbnailUrl, ModelRow } from "./ModelRow";
+import { findThumbnailUrl, ModelRow, type ModelShare } from "./ModelRow";
 import { announceModelChange } from "./newer-version";
 
 const loadWizard = () => import("./ImportWizard").then(({ ImportWizard }) => ImportWizard);
@@ -24,6 +25,7 @@ type Props = { use: ModelUse; /** Модель, яка вже стоїть та�
 /// Власні моделі людини. Майстер імпорту і рушій для нього вантажаться лише після натискання.
 export function ModelShelf({ use, usedId = null, usedVersion = null }: Props) {
   const { library, trouble, reload } = useLibrary();
+  const playerRoomId = useModelTrial((state) => state.playerRoomId);
   const [way, setWay] = useState<WizardWay | null>(null);
   const [unsaved, setUnsaved] = useState<string | null>(null);
   const [isBusy, setBusy] = useState(false);
@@ -43,6 +45,16 @@ export function ModelShelf({ use, usedId = null, usedVersion = null }: Props) {
     const description = campaigns.length ? "Модель зникне з бібліотеки. Де вона вже стоїть, гравці побачать звичайну фігурку або простий обʼєм." : "Модель зникне з вашої бібліотеки.";
     if (await askToConfirm({ title: `Видалити «${name}»?`, description, confirmLabel: "Видалити" })) await run(() => removeModel(assetId).then(refresh));
   };
+  const buildShare = ({ assetId, name, campaigns }: LibraryAsset): ModelShare | null => {
+    if (playerRoomId === null) return null;
+    const isAllowed = campaigns.some(({ sessionId }) => sessionId === playerRoomId);
+    const change = async () => {
+      await (isAllowed ? forbidModel : allowModel)(playerRoomId, assetId);
+      toast(isAllowed ? `Майстер більше не поставить «${name}». Уже поставлене лишається у сценах.` : `Тепер майстер може поставити «${name}» у цій кампанії.`);
+      await refresh();
+    };
+    return { isAllowed, toggle: () => void run(change) };
+  };
   const wizard: ImportWizardProps = {
     way: way ?? { kind: "new", model: null }, use, onUnsaved: setUnsaved, onClose: close, onSaved: () => void refresh(),
     onLate: (model) => (tellLate(model), void refresh()), onUse: (model) => (close(), void run(() => use.run(model))),
@@ -57,7 +69,7 @@ export function ModelShelf({ use, usedId = null, usedVersion = null }: Props) {
       <ul className="space-y-1">
         {models?.map((model) => {
           const isUsed = model.assetId === usedId;
-          return <ModelRow key={model.assetId} model={model} use={use} isUsed={isUsed} usedVersion={isUsed ? usedVersion : null} isBusy={isBusy} canImport={library?.canImport === true} onUse={() => void run(() => use.run(model))} onOpen={setWay} onDrop={() => void drop(model)} />;
+          return <ModelRow key={model.assetId} model={model} use={use} isUsed={isUsed} usedVersion={isUsed ? usedVersion : null} isBusy={isBusy} canImport={library?.canImport === true} share={buildShare(model)} onUse={() => void run(() => use.run(model))} onOpen={setWay} onDrop={() => void drop(model)} />;
         })}
       </ul>
       <WorkshopDialog title={way?.model?.name ?? "Нова модель"} portraitUrl={way?.model ? findThumbnailUrl(way.model) : null} loadWorkshop={loadWizard} workshop={wizard} unsaved={unsaved} isOpen={way !== null} onOpenChange={(isOpen) => isOpen || close()} />

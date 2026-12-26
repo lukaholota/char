@@ -1,11 +1,14 @@
 import { GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, RepeatWrapping, Scene, UnsignedByteType, WebGLArrayRenderTarget, type WebGLRenderer } from "three";
 import { SURFACE_LAYERS, type SurfaceLayer } from "./surface-layers";
 import { buildPatternShader, findNormalStrength } from "./surface-patterns";
+import type { SheetSet } from "../world-client";
 import { aimPhoto, createPhotoMaterial, loadSurfacePhotos, isPhoto, PHOTO_LAYERS, releasePhotos } from "./surface-photos";
 
 const VERTEX = /* glsl */ `in vec3 position; in vec2 uv; out vec2 vPoint; void main(){ vPoint=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 /// Один великий шейдер на всі матеріали компілюється довго: ділимо на невеликі програми.
 const LAYERS_PER_PROGRAM = 8;
+/// Клітинка матеріалу дорівнює клітинці свого атласу, інакше копіювання бере чужі точки.
+export const SHEET_SIDES: Record<SheetSet, number> = { light: 256, high: 512, ultra: 1024 };
 
 export type SurfaceTextures = { color: WebGLArrayRenderTarget; detail: WebGLArrayRenderTarget; dispose: () => void };
 
@@ -24,7 +27,8 @@ function allocateLevels(renderer: WebGLRenderer, target: WebGLArrayRenderTarget)
   renderer.state.unbindTexture();
 }
 
-export async function paintSurfaceTextures(renderer: WebGLRenderer, side: number, isCurrent: () => boolean): Promise<SurfaceTextures | null> {
+export async function paintSurfaceTextures(renderer: WebGLRenderer, sheets: SheetSet, isCurrent: () => boolean): Promise<SurfaceTextures | null> {
+  const side = SHEET_SIDES[sheets];
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const detailSide = side < 512 ? side / 2 : side;
   const targets = [createTarget(side, anisotropy), createTarget(detailSide, anisotropy)] as const;
@@ -51,7 +55,7 @@ export async function paintSurfaceTextures(renderer: WebGLRenderer, side: number
   const dispose = () => targets.forEach((target) => target.dispose());
 
   scene.add(copier, ...quads.map(({ quad }) => quad));
-  const [photos] = await Promise.all([loadSurfacePhotos(side, renderer), renderer.compileAsync(scene, camera)]);
+  const [photos] = await Promise.all([loadSurfacePhotos(sheets, renderer), renderer.compileAsync(scene, camera)]);
   scene.clear();
   if (!isCurrent()) {
     if (photos) releasePhotos(photos);

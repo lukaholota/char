@@ -1,13 +1,18 @@
+import { listWallSteps } from "./broken-top";
+import { listMerlons, MERLON_HEIGHT_MM, MERLON_WIDTH_MM } from "./merlons";
 import { DIFFICULT_PAINTS, findPaint, isHatchOpen, isOpeningPassable, type BridgeNode, type HatchNode, type RectHole, type RoofNode, type SlabNode, type StairsNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "./nodes";
 import { findPropSpec } from "./props";
 import { buildRoofSlopes } from "./roof-shape";
 import { placeLocal, type Vec3Mm } from "./units";
 import { findVaultHeight } from "./vault-shape";
+import { findWallEnd } from "./wall-ends";
 
 export const BLOCKS_MOVE = 1;
 export const BLOCKS_SIGHT = 2;
 export const BLOCKS_EFFECT = 4;
-const BLOCKS_ALL = BLOCKS_MOVE | BLOCKS_SIGHT | BLOCKS_EFFECT;
+/// Те, що спиняє ефект і без зубців: так підказка відрізняє зубець від стіни.
+export const BLOCKS_PAST_MERLONS = 8;
+const BLOCKS_ALL = BLOCKS_MOVE | BLOCKS_SIGHT | BLOCKS_EFFECT | BLOCKS_PAST_MERLONS;
 
 /// Брус із прямокутною або круглою основою; верх і низ можуть лінійно підійматися вздовж локальної осі Z — цього досить для сходів, дахів і мостів.
 export type Solid = {
@@ -67,6 +72,17 @@ export function buildNodeSolids(node: WorldNode, runtime: WorldRuntime): Solid[]
   }
 }
 
+/// Усе, що стоїть на сцені: зубці залежать від сусідніх стін, тож їх рахуємо разом.
+export function buildSceneSolids(nodes: readonly WorldNode[], runtime: WorldRuntime): Solid[] {
+  const walls = nodes.filter((node): node is WallNode => node.kind === "wall" && node.top !== "rail");
+  return [...nodes.flatMap((node) => buildNodeSolids(node, runtime)), ...walls.filter(({ top }) => top === "crenels").flatMap((wall) => buildMerlonSolids(wall, walls))];
+}
+
+/// Ходи зубці не міняють: по верху стіни ходять, як і ходили.
+const buildMerlonSolids = (node: WallNode, walls: readonly WallNode[]): Solid[] =>
+  listMerlons(node, [findWallEnd(node, -1, walls), findWallEnd(node, 1, walls)]).map(({ at, scale }) =>
+    buildSolid(node, { center: [at, 0, 0], halfX: (MERLON_WIDTH_MM * scale) / 2, halfZ: node.size[2] / 2, bottom: node.size[1], top: node.size[1] + MERLON_HEIGHT_MM }, { isWalkable: false, blocks: BLOCKS_SIGHT | BLOCKS_EFFECT }));
+
 /// На стільки кожне тіло тонше для променя: він буває з точки просто на підлозі чи стіні.
 export const RAY_EDGE_MM = 1;
 /// Шматки одного тіла заходять один на одного, щоб промінь не прослизнув у шов: тоншають обидва, тож перекриття — понад подвійне звуження.
@@ -101,23 +117,25 @@ function buildHatchSolid(node: HatchNode): Solid {
 export type WallPiece = { x: number; width: number; bottom: number; top: number };
 
 /// Суцільні шматки стіни: простінки, підвіконня й перемички. Секретні закриті двері теж суцільні.
-export function splitWallByOpenings(node: Pick<WallNode, "size" | "openings">): WallPiece[] {
-  const [length, height] = node.size;
+export function splitWallByOpenings(node: Parameters<typeof listWallSteps>[0]): WallPiece[] {
+  const [length] = node.size;
+  const steps = listWallSteps(node);
   const openings = [...node.openings].sort((a, b) => a.at - b.at);
   const pieces: WallPiece[] = [];
   let from = -length / 2;
   const addPiece = (left: number, right: number, bottom: number, top: number) => {
     if (right - left > 1 && top - bottom > 1) pieces.push({ x: (left + right) / 2, width: right - left, bottom, top });
   };
+  const addToTop = (left: number, right: number, bottom: number) => steps.forEach((step) => addPiece(Math.max(left, step.from), Math.min(right, step.to), bottom, step.top));
   for (const opening of openings) {
     const left = Math.max(from, opening.at - opening.width / 2);
     const right = Math.min(length / 2, opening.at + opening.width / 2);
-    addPiece(from, left, 0, height);
+    addToTop(from, left, 0);
     addPiece(left, right, 0, opening.sill);
-    addPiece(left, right, opening.sill + opening.height, height);
+    addToTop(left, right, opening.sill + opening.height);
     from = Math.max(from, right);
   }
-  addPiece(from, length / 2, 0, height);
+  addToTop(from, length / 2, 0);
   return pieces;
 }
 
@@ -131,7 +149,7 @@ function buildWallSolids(node: WallNode, runtime: WorldRuntime): Solid[] {
     .map((opening) =>
       buildSolid(node, { center: [opening.at, 0, 0], halfX: opening.width / 2 + SEAM_MM, halfZ: opening.isSecret ? halfZ : LEAF_THICKNESS / 2, bottom: opening.sill - SEAM_MM, top: opening.sill + opening.height + SEAM_MM }, {
         isWalkable: false,
-        blocks: opening.kind === "window" ? BLOCKS_MOVE | BLOCKS_EFFECT : BLOCKS_ALL,
+        blocks: opening.kind === "window" ? BLOCKS_ALL & ~BLOCKS_SIGHT : BLOCKS_ALL,
       }),
     );
   return [...pieces, ...leaves, ...buildGableSolids(node)];

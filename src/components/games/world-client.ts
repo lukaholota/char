@@ -1,12 +1,17 @@
 import type { BagItem, LootOffer } from "@/rules/world3d/loot";
 import type { WorldCommand, WorldReply, WorldSnapshot } from "@/rules/world3d/protocol";
 import type { ExplorationReply, ExplorationSave, ExplorationView } from "@/rules/world3d/sight/exploration";
+import { findAllowedProfile, GPU_LOST_KEY, pickWorldProfile, QUALITY_KEY, readStored, readStoredTuning, readWorldQuality, TUNING_KEY, WORLD_PROFILES, writeStored, type WorldProfile, type WorldQuality } from "./world-profile";
 
-/// Легкий клієнт світу: лише запити й особисті налаштування, без жодного коду рушія.
+export { canEnterAtOnce, canUseUltra, isAutoEntryChosen, listSheetUrls, pickSheetSet, pickWorldProfile, readWorldQuality, saveAutoEntry, SHEET_SETS, WORLD_PROFILES, WORLD_SHEETS, WORLDS_CLOSED, type SheetSet, type WorldProfile, type WorldQuality } from "./world-profile";
+
+/// Клієнт світу без коду рушія: запити й особисті налаштування. Кнопка входу бере його лише після натискання.
 export type WorldRef = { sessionId: number; sceneId: number };
-/// У браузерах гравців уже збережено high і light: значення лишаються, змінилися лише підписи.
-export type WorldProfile = "high" | "light" | "economy";
-export type WorldQuality = "auto" | WorldProfile;
+/// Профіль задає всі частини разом; людина може змінити будь-яку окремо.
+export const TUNED_PARTS = ["textures", "shadows", "plants", "effects", "sharpness"] as const;
+export type TunedPart = (typeof TUNED_PARTS)[number];
+export const FPS_LIMITS = [30, 60] as const;
+export type WorldTuning = Partial<Record<TunedPart, WorldProfile>> & { fps?: (typeof FPS_LIMITS)[number] };
 
 const RETRY_PAUSES_MS = [600, 1500];
 /// Разом довше за вікно сервера (10 с), тож місце звільниться напевно.
@@ -17,8 +22,6 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, r
   const timer = setTimeout(resolve, ms);
   signal?.addEventListener("abort", () => (clearTimeout(timer), reject(signal.reason)), { once: true });
 });
-
-export const WORLDS_CLOSED = "3D-світи зараз недоступні. Сцену збережено, а аркуші, черга й журнал працюють далі.";
 
 export class WorldRequestError extends Error {
   constructor(readonly status: number, readonly reason?: string) {
@@ -79,62 +82,46 @@ async function readLoot<Found>(ref: WorldRef, query: string, signal: AbortSignal
   return (await response.json()) as Found;
 }
 
-const QUALITY_KEY = "world3d:quality";
-const GPU_LOST_KEY = "world3d:gpu-lost";
 const QUICK_MOVE_KEY = "world3d:quick-move";
-const AUTO_ENTRY_KEY = "world3d:auto-entry";
 
-export function readWorldQuality(): WorldQuality {
-  const stored = readStored(QUALITY_KEY);
-  return stored === "high" || stored === "light" || stored === "economy" ? stored : "auto";
-}
 export function saveWorldQuality(quality: WorldQuality) {
   writeStored(QUALITY_KEY, quality);
   writeStored(GPU_LOST_KEY, "");
 }
 
-/// «Авто» стартує з того, що пристрій напевно потягне. Safari не каже про памʼять нічого, тож там єдина чесна ознака браку — світ, який відеокарта вже закривала.
-export function pickWorldProfile(quality: WorldQuality): WorldProfile {
-  if (quality !== "auto") return quality;
-  const isPhone = window.matchMedia("(pointer: coarse)").matches;
-  const isShort = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4 || readStored(GPU_LOST_KEY) === "yes";
-  if (isPhone) return isShort ? "economy" : "light";
-  return isShort ? "light" : "high";
+export function readWorldTuning(): WorldTuning {
+  const stored = readStoredTuning();
+  const levels = TUNED_PARTS.flatMap((part) => {
+    const level = findAllowedProfile(stored[part]);
+    return level ? [[part, level]] : [];
+  });
+  const fps = FPS_LIMITS.find((limit) => limit === stored.fps);
+  return { ...Object.fromEntries(levels), ...(fps && { fps }) };
 }
+export const saveWorldTuning = (tuning: WorldTuning) => writeStored(TUNING_KEY, JSON.stringify(tuning));
 
-/// Скільки файлів і деталей узяти: «Економний» бере ті самі, що й «Збалансований».
-export const pickStageQuality = (quality: WorldQuality): "high" | "light" => (pickWorldProfile(quality) === "high" ? "high" : "light");
+/// Скільки файлів і деталей беруть фігури, істоти й ефекти: наборів два на чотири профілі.
+export const findStageQuality = (profile: WorldProfile): "high" | "light" => (profile === "high" || profile === "ultra" ? "high" : "light");
+export const pickStageQuality = (quality: WorldQuality) => findStageQuality(pickWorldProfile(quality));
 
 /// У згорнутій вкладці телефон закриває відеокарту будь-кому: це не ознака слабкості.
 export function rememberGpuLoss() {
   if (!document.hidden) writeStored(GPU_LOST_KEY, "yes");
 }
 
+/// Хто сам обрав важку графіку, інакше не дістався б до налаштувань: світ падає ще до них.
+export function canLightenGraphics() {
+  const tuning = readWorldTuning();
+  const chosen = [pickWorldProfile(readWorldQuality()), ...TUNED_PARTS.flatMap((part) => tuning[part] ?? [])];
+  const lightest = WORLD_PROFILES.indexOf(pickWorldProfile("auto"));
+  return readStored(GPU_LOST_KEY) === "yes" && chosen.some((profile) => WORLD_PROFILES.indexOf(profile) > lightest);
+}
+/// Мітка втрати лишається, тож «Авто» стартує легшим.
+export function lightenGraphics() {
+  writeStored(QUALITY_KEY, "auto");
+  saveWorldTuning({ fps: readWorldTuning().fps });
+}
+
 /// Один дотик замість двох: лише поза боєм, де помилка нічого не коштує.
 export const readQuickMove = () => readStored(QUICK_MOVE_KEY) === "on";
 export const saveQuickMove = (isOn: boolean) => writeStored(QUICK_MOVE_KEY, isOn ? "on" : "off");
-
-/// Сам світ відкривається лише там, де людина сама це ввімкнула, і ніколи — в режимі економії трафіку.
-export const isAutoEntryChosen = () => readStored(AUTO_ENTRY_KEY) === "on";
-export const canEnterAtOnce = () => isAutoEntryChosen() && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-export const saveAutoEntry = (isOn: boolean) => writeStored(AUTO_ENTRY_KEY, isOn ? "on" : "off");
-
-function readStored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStored(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /// Приватний режим: вибір діє до кінця відвідування.
-  }
-}
-
-export const WORLD_SHEETS = ["ground", "height", "plants"] as const;
-/// Атласи замовляє вже кнопка входу, поки рушій ще їде.
-export const listSheetUrls = (quality: "high" | "light") => WORLD_SHEETS.map((name) => `/world3d/environment/${quality}/${name}.webp`);

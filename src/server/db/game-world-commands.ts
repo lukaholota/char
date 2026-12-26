@@ -10,14 +10,16 @@ import { refuseCommand, type WorldActorRef, type WorldCommand, type WorldReply }
 import { listWorldThings, type WorldThing } from "@/rules/world3d/things";
 import { buildTurnKey } from "@/rules/world3d/turn";
 import { findDistanceMm, findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
+import { insertJournalMessage } from "@/server/db/game-roll-events";
 import { signalWithin } from "@/server/db/game-session-signals";
 import { IN_ACTIVE_PARTY } from "@/server/db/game-sessions";
-import { listWorldActors, type WorldActor } from "@/server/db/game-world-actors";
+import { findActorSize, listWorldActors, type WorldActor } from "@/server/db/game-world-actors";
 import { retryWhenBusy } from "@/server/db/game-world-busy";
 import { digest, loadPublishedWorld, loadShownSpace, readWorldRuntime, toJson, type WorldRow } from "@/server/db/game-world-documents";
 import { planAnswerLoot, planChangeLoot, planDropLoot, planGiveLoot, planPlaceLoot, planRemoveLoot, planTakeLoot } from "@/server/db/game-world-loot";
 import { findActorMoveStats, planBudget, planGather, planMove, planPush, planTeleport } from "@/server/db/game-world-moves";
 import { bringPlayerAlong, findPlayerScenes } from "@/server/db/game-world-party";
+import { loadRoomCreatures } from "@/server/db/room-creatures";
 import { createQueue } from "@/server/db/game-world-queue";
 import { findActor, isInTurn, listOccupants, placeActor, PlanRefusal, refuse, refuseIdle, type Plan, type Planned, type Refusal, type Scene, type Transaction } from "@/server/db/game-world-scene";
 import { planZoneCast, planZoneMove, planZoneRemove, planZoneShow } from "@/server/db/game-world-zone-commands";
@@ -52,7 +54,7 @@ async function tryWorldCommand(sessionId: number, userId: number, sceneId: numbe
     const reply = await commitPlan(scene, command, plan);
     if (!reply) continue;
     if (!reply.ok) return refuse(reply);
-    await removeOldReceipts(world.id);
+    await Promise.all([removeOldReceipts(world.id), writeJournal(scene, command, plan)]);
     return reply;
   }
   return refuseCommand("stale");
@@ -114,6 +116,10 @@ async function isPlanStillTrue(tx: Transaction, { world, viewer, actors, unseen,
 
 const readLockedTurn = (row: LockedRow, sceneId: number) => (row.combat_round === null || row.combat_scene_id !== sceneId ? null : buildTurnKey(row.combat_round, row.combatant_id ?? 0));
 
+/// Окремо від самої дії: журнал блокує всю кімнату, а дія вже тримає її спільно — дві сцени водночас чекали б одна одну.
+const writeJournal = async ({ sessionId, viewer }: Scene, { commandId }: WorldCommand, { journal }: Plan) =>
+  journal && insertJournalMessage(sessionId, viewer.userId, { idempotencyKey: commandId, ...journal }).catch((error: unknown) => console.warn("Рядок журналу не записано", sessionId, error));
+
 /// Прибирання не має ні тримати стіл, ні псувати вже виконану дію.
 const removeOldReceipts = (worldId: number) =>
   prisma.gameWorldReceipt.deleteMany({ where: { worldId, createdAt: { lt: new Date(Date.now() - RECEIPT_LIFETIME_MS) } } }).catch(() => null);
@@ -150,7 +156,7 @@ async function planPlace(scene: Scene, { actor: ref, goal }: Extract<WorldComman
   const known = findActor(scene, ref);
   const placed = known ?? (await findNewcomer(scene, ref));
   if (!placed) return refuse("gone");
-  const body = findActorBody(known?.size);
+  const body = findActorBody(placed.size);
   const surface = scene.space.findSurfaceNear(goal, 700);
   const at: Vec3Mm = [goal[0], surface ? Math.round(surface.y) : goal[1], goal[2]];
   if (!surface && !(known && (await findActorMoveStats(known)).speeds.fly)) return refuse("invalid");
@@ -175,13 +181,14 @@ async function planTransfer(scene: Scene, hero: { memberId: number; userId: numb
 }
 
 /// Учасник гри, якого у світі ще немає: прихований лишається прихованим і з першої появи.
-async function findNewcomer({ sessionId, sceneId }: Scene, ref: WorldActorRef): Promise<Pick<WorldActor, "isHidden" | "ownerUserId"> | null> {
+async function findNewcomer({ sessionId, sceneId }: Scene, ref: WorldActorRef): Promise<Pick<WorldActor, "isHidden" | "ownerUserId" | "size"> | null> {
   if (ref.kind === "hero") {
-    const member = await prisma.gameSessionMember.findFirst({ where: { id: ref.memberId, gameSessionId: sessionId, persId: { not: null } }, select: { conditions: true, userId: true } });
-    return member && { isHidden: isTokenInvisible(member.conditions), ownerUserId: member.userId };
+    const member = await prisma.gameSessionMember.findFirst({ where: { id: ref.memberId, gameSessionId: sessionId, persId: { not: null } }, select: { conditions: true, userId: true, pers: { select: { race: { select: { size: true } }, wildshapes: { where: { isActive: true }, select: { creatureKey: true, ruleset: true } } } } } });
+    const form = member?.pers?.wildshapes[0];
+    return member && { size: findActorSize(await loadRoomCreatures(form ? [form] : []), form, member.pers?.race.size[0]), isHidden: isTokenInvisible(member.conditions), ownerUserId: member.userId };
   }
-  const creature = await prisma.gameMapCreature.findFirst({ where: { id: ref.creatureId, gameSceneId: sceneId, gameSessionId: sessionId }, select: { conditions: true, controller: { select: { userId: true } } } });
-  return creature && { isHidden: isTokenInvisible(creature.conditions), ownerUserId: creature.controller?.userId ?? null };
+  const creature = await prisma.gameMapCreature.findFirst({ where: { id: ref.creatureId, gameSceneId: sceneId, gameSessionId: sessionId }, select: { conditions: true, creatureKey: true, ruleset: true, tokenSize: true, controller: { select: { userId: true } } } });
+  return creature && { size: findActorSize(await loadRoomCreatures([creature]), creature, undefined, creature.tokenSize), isHidden: isTokenInvisible(creature.conditions), ownerUserId: creature.controller?.userId ?? null };
 }
 
 const isTaken = (occupants: Occupant[], at: Vec3Mm, body: Occupant["body"]) =>

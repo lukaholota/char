@@ -83,24 +83,67 @@ function takePart(nodes: readonly WorldNode[], group: string, prefixes: readonly
   return [...own.map((node) => ({ ...sinkGroundWall(node), group })), ...furnish(group, things, makeId), ...lanterns.map((at) => hangLantern(at, group, makeId))];
 }
 
-const [AWNING_REACH, AWNING_WIDTH, AWNING_Y, POST] = [2600, 6600, 2180, 170];
-/// Дашок на стовпах перед фасадом. Кімната тягнеться під нього, тож він відступає з камери разом із дахом.
-function addAwning(house: readonly WorldNode[], group: string): WorldNode[] {
-  const { at, size } = findSideWall(house, "south", 0);
-  const front = at[2] + size[2] / 2;
-  const postZ = front + AWNING_REACH - 180;
-  const beam = (id: string, x: number, y: number, box: Vec3Mm): WorldNode => ({ id: `library-awning-${id}`, kind: "block", at: [x, y, postZ], yaw: 0, size: box, material: "darkwood", shape: "box", group });
-  const posts = [-1, 0, 1].map((side) => side * (AWNING_WIDTH / 2 - 200));
+type Awning = { reach: number; width: number; y: number; posts: number; front: number; name: string };
+const AWNING_POST = 170;
+/// Дашок на стовпах перед фасадом, що дивиться на південь.
+function buildAwning({ reach, width, y, posts, front, name }: Awning, group: string): WorldNode[] {
+  const postZ = front + reach - 180;
+  const beam = (id: string, x: number, bottom: number, box: Vec3Mm): WorldNode => ({ id: `library-awning-${id}`, kind: "block", at: [x, bottom, postZ], yaw: 0, size: box, material: "darkwood", shape: "box", group });
+  const spots = Array.from({ length: posts }, (_, index) => (index / (posts - 1) - 0.5) * (width - 400));
   return [
-    ...house.map((node): WorldNode => (node.kind === "zone" ? { ...node, at: [node.at[0], node.at[1], node.at[2] + AWNING_REACH / 2], size: [node.size[0], node.size[1], node.size[2] + AWNING_REACH] } : node)),
-    { id: "library-awning-roof", kind: "roof", at: [0, AWNING_Y, front + AWNING_REACH / 2], yaw: 180, size: [AWNING_WIDTH, 500, AWNING_REACH], material: "shingle", shape: "shed", name: "Навіс", group },
-    beam("beam", 0, AWNING_Y - 130, [AWNING_WIDTH - 200, 160, POST]),
-    ...posts.map((x, index) => beam(`post-${index + 1}`, x, 0, [POST, AWNING_Y - 130, POST])),
-    ...posts.map((x, index): WorldNode => ({ id: `library-awning-footing-${index + 1}`, kind: "block", at: [x, -FLOOR_MM, postZ], yaw: 0, size: [380, 240, 380], material: "ashlar", shape: "box", group })),
+    { id: "library-awning-roof", kind: "roof", at: [0, y, front + reach / 2], yaw: 180, size: [width, 500, reach], material: "shingle", shape: "shed", name, group },
+    beam("beam", 0, y - 130, [width - 200, 160, AWNING_POST]),
+    ...spots.map((x, index) => beam(`post-${index + 1}`, x, 0, [AWNING_POST, y - 130, AWNING_POST])),
+    ...spots.map((x, index): WorldNode => ({ id: `library-awning-footing-${index + 1}`, kind: "block", at: [x, -FLOOR_MM, postZ], yaw: 0, size: [380, 240, 380], material: "ashlar", shape: "box", group })),
   ];
 }
 
-const takeMill = () => takePart(buildMillWorld().nodes, "Млин", ["mill-", "gallery-", "cellar-"], MILL_THINGS);
+const findFront = (house: readonly WorldNode[]) => { const { at, size } = findSideWall(house, "south", 0); return at[2] + size[2] / 2; };
+
+const SMITHY_AWNING_MM = 2600;
+/// Коваль працює і під навісом, тож кімната тягнеться туди й дашок відступає з камери разом із дахом.
+const addSmithyAwning = (house: readonly WorldNode[]): WorldNode[] => [
+  ...house.map((node): WorldNode => (node.kind === "zone" ? { ...node, at: [node.at[0], node.at[1], node.at[2] + SMITHY_AWNING_MM / 2], size: [node.size[0], node.size[1], node.size[2] + SMITHY_AWNING_MM] } : node)),
+  ...buildAwning({ reach: SMITHY_AWNING_MM, width: 6600, y: 2180, posts: 3, front: findFront(house), name: "Навіс" }, "Кузня"),
+];
+
+const PORCH = { reach: 1700, width: 3200, y: 2300, posts: 2, name: "Ґанок" };
+const SCREEN = { long: 1900, thick: 60, post: 110 };
+const FOLD = { long: 640, step: 618, sway: 83, post: 45, yaws: [-15, 15, -15] };
+type Screen = readonly [x: number, wallZ: number, high: number, isFolding?: true];
+/// Перегородки між ліжками різні: рівний ряд однакових дощок згори читається як казарма.
+const buildScreens = (y: number, spots: readonly Screen[], group: string): WorldNode[] => spots.flatMap(([x, wallZ, high, isFolding], index): WorldNode[] => {
+  const inward = -Math.sign(wallZ);
+  const part = (id: string, reach: number, size: Vec3Mm, material: "planks" | "darkwood" | "cloth", { yaw = 0, aside = 0, lift = 0 } = {}): WorldNode => ({ id: `library-screen-${id}-${index + 1}`, kind: "block", at: [x + aside, y + lift, wallZ + inward * reach], yaw, size, material, shape: "box", group });
+  if (isFolding) return [
+    ...FOLD.yaws.flatMap((yaw, fold) => {
+      const lay = (id: string, size: Vec3Mm, material: "darkwood" | "cloth", lift: number) => part(`${id}-${fold + 1}`, 60 + FOLD.step * (fold + 0.5), size, material, { yaw, lift });
+      return [lay("fold", [20, high - 240, FOLD.long - 40], "cloth", 160), lay("rail", [30, 50, FOLD.long - 40], "darkwood", high - 80), lay("foot", [30, 50, FOLD.long - 40], "darkwood", 110)];
+    }),
+    ...[0, 1, 2, 3].map((joint) => part(`stile-${joint + 1}`, 60 + FOLD.step * joint, [FOLD.post, high, FOLD.post], "darkwood", { aside: (joint % 2 ? -1 : 1) * inward * FOLD.sway })),
+  ];
+  return [
+    part("boards", SCREEN.long / 2, [SCREEN.thick, high, SCREEN.long], "planks"),
+    part("post", SCREEN.long + SCREEN.post / 2, [SCREEN.post, high + 160, SCREEN.post], "darkwood"),
+  ];
+});
+const BEDROOM_SCREENS: readonly Screen[] = [[-2960, -4416, 1500], [700, -4416, 1350, true], [3180, -4416, 1500], [-2960, 4416, 1150], [780, 4416, 1500]];
+
+/// Перегородки нагорі, ґанок над входом і комин надворі, спиною до вогнища: без ґанку й комина двоповерхова корчма здалеку — коробка.
+function addTavernFront(house: readonly WorldNode[]): WorldNode[] {
+  const stack = (id: string, x: number, y: number, size: Vec3Mm, material: "fieldstone" | "ashlar"): WorldNode => ({ id: `library-chimney-${id}`, kind: "block", at: [x, y, 1500], yaw: 0, size, material, shape: "box", group: "Таверна" });
+  return [
+    ...house,
+    ...buildScreens(FLOOR_MM + STOREY_MM, BEDROOM_SCREENS, "Таверна"),
+    ...buildAwning({ ...PORCH, front: findFront(house) }, "Таверна"),
+    stack("base", -6650, -FLOOR_MM, [1000, 3400, 1800], "fieldstone"),
+    stack("shoulder", -6600, 3340, [900, 240, 1420], "ashlar"),
+    stack("stack", -6540, 3580, [760, 5150, 1000], "fieldstone"),
+    { id: "library-chimney-top", kind: "prop", model: "village-chimney", at: [-6540, 8700, 1500], yaw: 0, scale: 1, group: "Таверна" },
+  ];
+}
+
+const takeMill = () => takePart(buildMillWorld().nodes, "Млин", ["mill-", "gallery-", "cellar-"], MILL_THINGS, [[-3350, 1650, -7540]]);
 
 const LOFT_WINDOW: WallOpening = { id: "loft-window", kind: "window", at: 0, width: 900, height: 1000, sill: 900 };
 /// Під солом'яним дахом темні стіни з двома вікнами гасять усе горище.
@@ -138,15 +181,15 @@ export const LIBRARY_ASSEMBLIES: readonly LibraryAssembly[] = [
     name: "Хата", kit: "log", width: 6096, depth: 4572, rise: 2743, holes: [["south", "door", 0], ["west", "window", -1150], ["north", "window", 0], ["east", "window", 0]],
     things: HUT_THINGS,
   }) },
-  { name: "Таверна", note: "2 поверхи й погріб", build: () => buildHouse({
+  { name: "Таверна", note: "2 поверхи й погріб", build: () => addTavernFront(buildHouse({
     name: "Таверна", kit: "timbered", width: 12_192, depth: 9144, storeys: 2, rise: 3658, cellar: 3048, stairs: { at: [5100, 3600], yaw: 180 },
     holes: [["south", "door", 0], ["south", "window", -3500], ["south", "window", 3500], ["west", "window", 1500], ["north", "door", 2600], ["north", "window", -3600], ["south", "window", -3500, 1], ["south", "window", 0, 1], ["south", "window", 3500, 1], ["north", "window", -3600, 1], ["north", "window", 0, 1], ["west", "window", 0, 1], ["east", "window", 2500, 1]],
-    things: TAVERN_THINGS, lanterns: [[1000, 2500, -1400], [-1500, STOREY_MM + 2300, 0]],
-  }) },
-  { name: "Кузня", note: "горно й майстерня під навісом", build: () => addAwning(buildHouse({
+    things: TAVERN_THINGS, lanterns: [[3453, 2000, -3996], [-1500, STOREY_MM + 2300, 0]],
+  })) },
+  { name: "Кузня", note: "горно й майстерня під навісом", build: () => addSmithyAwning(buildHouse({
     name: "Кузня", kit: "stone", width: 7620, depth: 6096, rise: 2743, holes: [["south", "arch", -1729, 0, 2300], ["south", "arch", 1271, 0, 2300], ["east", "window", 0], ["west", "window", 1300], ["north", "door", 2300]],
     things: SMITHY_THINGS, lanterns: [[2300, 2400, 300]],
-  }), "Кузня") },
+  })) },
   { name: "Склеп", note: "усипальниця з нижньою залою", build: () => buildHouse({
     name: "Склеп", kit: "stone", width: 7620, depth: 9144, rise: 1829, cellar: 3658, holes: [["south", "arch", 0], ["west", "slit", 0], ["east", "slit", 0]],
     things: CRYPT_THINGS,
@@ -154,5 +197,6 @@ export const LIBRARY_ASSEMBLIES: readonly LibraryAssembly[] = [
   { name: "Млин", note: "галерея, механізм і погріб", build: takeMill },
   { name: "Комора", note: "з горищем і драбиною", build: takeStore },
   { name: "Вежа", note: "3 яруси й дозорна вежичка", build: takeTower },
+  { name: "Ґанок", note: "дашок на стовпах над входом", build: () => buildAwning({ ...PORCH, front: -PORCH.reach / 2 }, "Ґанок") },
   { name: "Табір", note: "намет, багаття й припаси", build: takeCamp },
 ];

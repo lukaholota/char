@@ -20,6 +20,8 @@ export class CameraRig {
   /// «Очима героя»: камера стоїть у точці очей і лише повертається.
   private eyes: { at: Vector3; pitch: number } | null = null;
 
+  get isInEyes() { return this.eyes !== null; }
+
   watchFrom(at: Vector3 | null) {
     this.eyes = at ? { at: at.clone(), pitch: this.eyes?.pitch ?? -0.08 } : null;
     this.resize(this.camera.aspect);

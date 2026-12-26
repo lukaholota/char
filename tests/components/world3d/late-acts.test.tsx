@@ -6,7 +6,7 @@ import { flat, raiseHero, readFigure } from "./hero-bench";
 
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadMaps: load, loadSkinMaps: load };
+  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
 vi.setConfig({ testTimeout: 60_000 });
 afterEach(() => vi.unstubAllGlobals());

@@ -9,7 +9,7 @@ import { createWorldHudStore } from "@/components/games/world3d/session/world-hu
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
 import { useLeapCastStore } from "@/lib/components/game/leap-cast";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
-import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, findPaintCode, type WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ZoneShape } from "@/rules/world3d/zone-space";
@@ -18,7 +18,13 @@ vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
 
 const slab = (id: string, at: Vec3Mm, size: Vec3Mm): WorldNode => ({ id, kind: "slab", at, yaw: 0, size, material: "planks", holes: [] });
 const LEDGE_MM = 6200;
+/// Плато 9 м, з x = 66 м — крутий схил на шість метрів і рівнина.
+const cliff: WorldNode = {
+  id: "cliff", kind: "terrain", at: [60_000, 0, 0], yaw: 0, cell: 1000, columns: 24, rows: 24, paint: findPaintCode("grass").repeat(24 * 24),
+  heights: Array.from({ length: 25 * 25 }, (_, index) => 9000 - Math.min(6, Math.max(0, (index % 25) - 6)) * 1500),
+};
 const space = buildWorldSpace([
+  cliff,
   slab("floor", [0, 0, 0], [40_000, 300, 40_000]),
   slab("ledge", [0, LEDGE_MM, 0], [6000, 300, 6000]),
   { id: "wall", kind: "wall", at: [-2000, LEDGE_MM, 0], yaw: 0, size: [300, 3000, 6000], material: "fieldstone", openings: [] },
@@ -29,10 +35,10 @@ const PERSON = { key: "hero:1", name: "Каель", target: { persId: 5 } };
 let tool: PointerTool | null = null;
 let ground: Vec3Mm = [0, 0, 0];
 
-function buildWorld(at: Vec3Mm, { mode = "walk", push = {}, zones = [] as ZoneShape[] } = {}) {
+function buildWorld(at: Vec3Mm, { mode = "walk", push = {}, message = undefined as string | undefined, zones = [] as ZoneShape[] } = {}) {
   const hud = createWorldHudStore();
   const actors = [buildActor("hero:1", at, mode), buildActor("creature:2", [at[0] - 1500, at[1], at[2]])];
-  const order = vi.fn(async () => ({ ok: true, commandId: "c", push }));
+  const order = vi.fn(async () => ({ ok: true, commandId: "c", push, message }));
   const crew = { list: () => actors, find: (key: string) => actors.find((actor) => actor.key === key) ?? null, mark: vi.fn() };
   const context = {
     stage: { scene: new Scene(), space, rig: { want: { yaw: 0 } } }, crew, hud, host: document.createElement("div"), wake: vi.fn(), findOwnKey: () => "hero:1",
@@ -64,6 +70,16 @@ it("поштовх з краю показує падіння наперед, а 
   fireEvent.click(screen.getByRole("button", { name: "Шкода від падіння: 2к6" }));
   expect(useDiceUIStore.getState().rollContext).toMatchObject({ rollTarget: { persId: 5 }, isCreatureRoll: true, actions: [{ label: "Шкода", count: 2, sides: 6 }] });
   expect(screen.queryByRole("button", { name: /Шкода від падіння/ })).toBeNull();
+});
+
+it("поштовх над крутим схилом каже про зʼїзд до й після", async () => {
+  const slid = "Каель зʼїжджає схилом на 25 фт";
+  const { props } = buildWorld([65_500, 9000, 12_000], { push: { movedMm: 1524, stoppedBy: null, fallMm: 1536, dice: 0 }, message: slid });
+  render(<PushControl {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  expect(screen.getByText(/^Далі зʼїжджає схилом на \d+ фт$/)).toBeTruthy();
+  await press("Enter");
+  expect(screen.getByText(slid).getAttribute("role")).toBe("status");
 });
 
 it("стіна спиняє, стрілки міняють відстань і напрям, літун з краю не падає", async () => {
@@ -99,7 +115,34 @@ it("перенесення пояснює відмову й шле лише до
   expect(useLeapCastStore.getState().cast).toBeNull();
 });
 
-it("скасований вибір не губить заклинання: місце можна обрати до кінця ходу", async () => {
+it("поки сторінку не перезавантажили, закритий вибір повертає витрачене раз, а перенесення — ні", async () => {
+  const { hud, context, order, props } = buildWorld([0, 0, 8000]);
+  const watch = openLeapWatch(context as never);
+  const spending = { giveBack: vi.fn(), keep: vi.fn() };
+  const open = () => act(() => useLeapCastStore.setState({ cast: { ...CAST, spending } }));
+  open();
+  expect(sessionStorage.getItem("holota-leap-cast")).not.toContain("spending");
+  render(<LeapControl {...props} />);
+  act(() => hud.setState({ isBusy: true }));
+  await press("Escape");
+  expect(spending.giveBack).not.toHaveBeenCalled();
+  act(() => hud.setState({ isBusy: false }));
+  await press("Escape");
+  expect(useLeapCastStore.getState().cast).toBeNull();
+  expect(spending.giveBack).toHaveBeenCalledTimes(1);
+  open();
+  act(() => watch.showPeople!({ id: 119, combat: { round: 1, currentId: 8 } } as never));
+  expect(spending.giveBack).toHaveBeenCalledTimes(2);
+  open();
+  tapGround([0, 0, 5000]);
+  await press("Enter");
+  expect(order).toHaveBeenCalledTimes(1);
+  expect(spending.keep).toHaveBeenCalledTimes(1);
+  expect(spending.giveBack).toHaveBeenCalledTimes(2);
+  watch.dispose();
+});
+
+it("після перезавантаження закритий вибір не губить заклинання: місце можна обрати до кінця ходу", async () => {
   const { hud, context, props } = buildWorld([0, 0, 8000]);
   const watch = openLeapWatch(context as never);
   act(() => useLeapCastStore.setState({ cast: CAST }));

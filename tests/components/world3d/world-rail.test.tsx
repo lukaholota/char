@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readWorldQuality } from "@/components/games/world-client";
+import { readWorldQuality, readWorldTuning } from "@/components/games/world-client";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
 import type { WorldSession } from "@/components/games/world3d/session/world-session";
 import { WorldRail } from "@/components/games/world3d/WorldRail";
@@ -13,13 +13,14 @@ vi.mock("@/components/games/world3d/sound/SoundPanel", () => ({ SoundPanel: () =
 
 const setMode = vi.fn();
 const session = { hands: { findMover: () => null }, navigator: { setMode }, wake: () => {} } as unknown as WorldSession;
-const showRail = (isTight = false, quality = readWorldQuality()) => render(<WorldRail view={{ myRole: "PLAYER" } as GameSessionView} session={session} hud={createWorldHudStore()} quality={quality} onQuality={vi.fn()} isFullscreen={false} onFullscreen={vi.fn()} onExit={vi.fn()} isTight={isTight} />);
+const showRail = (isTight = false) => render(<WorldRail view={{ myRole: "PLAYER" } as GameSessionView} session={session} hud={createWorldHudStore()} choice={{ quality: readWorldQuality(), tuning: readWorldTuning() }} onChoice={vi.fn()} isFullscreen={false} onFullscreen={vi.fn()} onExit={vi.fn()} isTight={isTight} isUnderStrip={isTight} />);
 const listStops = (role: string) => [...screen.getByRole(role).querySelectorAll("button")].filter(({ tabIndex, disabled }) => tabIndex === 0 && !disabled).map(({ textContent }) => textContent);
 const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 const focused = () => document.activeElement?.textContent;
 
 /// Node має власний localStorage без файла; тестам потрібен звичайний.
 const shelf = new Map<string, string>();
+vi.stubGlobal("matchMedia", () => ({ matches: false }));
 vi.stubGlobal("localStorage", { getItem: (key: string) => shelf.get(key) ?? null, setItem: (key: string, value: string) => void shelf.set(key, value) });
 
 let measure = () => {};
@@ -63,11 +64,12 @@ it("режим камери вибирають стрілками, а фокус
   expect(document.activeElement).toBe(opener);
 });
 
-it("телефон боком: рейка у два рядки значків, кожна кнопка лишається з назвою", () => {
+it("телефон боком: рейка у два стовпці значків, кубики під пальцем і без повного екрана, кожна кнопка з назвою", () => {
   showRail(true);
   const rail = screen.getByRole("toolbar");
   expect(rail.getAttribute("aria-orientation")).toBe("horizontal");
-  expect([...rail.querySelectorAll("div:not(:has(div))")].map((row) => row.querySelectorAll("button").length)).toEqual([4, 4]);
+  expect(rail.className).toMatch(/\bgrid-cols-2\b/);
+  expect([...rail.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["До героя", "Камера", "Вище", "Нижче", "Кубики", "Вигляд", "Звук", "Весь екран", "Вийти"]);
   screen.getByRole("button", { name: "До героя" }).focus();
   press("ArrowRight");
   expect(focused()).toBe("Камера");
@@ -78,7 +80,7 @@ it("телефон боком: рейка у два рядки значків, �
 
 it("низьке вікно: «Вийти» не гортається разом з рештою, а край тане лише там, де є куди гортати", () => {
   showRail();
-  const scroll = screen.getByRole("button", { name: "До героя" }).parentElement!.parentElement!;
+  const scroll = screen.getByRole("button", { name: "До героя" }).parentElement!;
   expect(scroll.contains(screen.getByRole("button", { name: "Вийти" }))).toBe(false);
   expect(scroll.contains(screen.getByRole("button", { name: "Весь екран" }))).toBe(true);
   const roll = (scrollTop: number, clientHeight = 200) => {
@@ -113,10 +115,10 @@ const listQualities = () => {
 };
 const findChosen = () => listQualities().filter((radio) => radio.getAttribute("aria-checked") === "true").map(({ textContent }) => textContent);
 
-it("чотири вибори якості, від найлегшого; вибраний лишається в браузері", () => {
+it("пʼять виборів якості, від найлегшого; вибраний лишається в браузері", () => {
   showRail();
   const [auto, economy, ...rest] = listQualities();
-  expect([auto, economy, ...rest].map(({ textContent }) => textContent)).toEqual(["Авто", "Економний", "Збалансований", "Високий"]);
+  expect([auto, economy, ...rest].map(({ textContent }) => textContent)).toEqual(["Авто", "Економний", "Збалансований", "Високий", "Ultra"]);
   expect(auto.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(economy);
   cleanup();

@@ -68,7 +68,10 @@ export function GlossaryTerm({
         }}
         onBlur={() => setIsOpen(false)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") return setIsOpen(false);
+          if (event.key === "Escape") {
+            if (isOpen) event.preventDefault();
+            return setIsOpen(false);
+          }
           if (event.key !== "Enter" && event.key !== " ") return;
           event.preventDefault();
           event.stopPropagation();

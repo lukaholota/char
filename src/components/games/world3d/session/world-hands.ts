@@ -177,6 +177,7 @@ export class WorldHands {
   startZoneMove(zone: ZoneView, others: readonly ZoneView[]) {
     this.dropPlan();
     this.group.clear();
+    this.kit.aim.cancel();
     this.kit.aim.startMove({ zone, others, onMove: (goal) => void this.send({ kind: "zone-move", zoneId: zone.id, goal: [...goal] }) }, this.kit.crew.find(zone.ownerKey));
   }
 

@@ -14,6 +14,7 @@ import type { DamageDefense } from "@/rules/creature-save";
 import { DAMAGE_TYPE_KEYS, type DamageTypeKey } from "@/rules/types";
 import { applyDamageDefense, DAMAGE_DEFENSES, REVIEWED_DAMAGE_LIMIT, resolveReviewedDamage, type DamageReview, type DamageReviewPart } from "@/rules/damage-review";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
+import { findRollAuthor } from "./find-roll-author";
 
 type ReviewQueueState = { openedSeq: number | null; laterSeqs: number[] };
 const useReviewQueueStore = create<ReviewQueueState>(() => ({ openedSeq: null, laterSeqs: [] }));
@@ -57,6 +58,7 @@ type Draft = { amount: string; defense: DamageDefense | null; damageType: Damage
 
 function DamageReviewForm({ event, queueSize, onPutOff }: { event: GameRollEventView; queueSize: number; onPutOff: () => void }) {
   const sessionId = useGameSessionLiveStore((state) => state.sessionId);
+  const attackerName = useGameSessionLiveStore((state) => findRollAuthor(event, state.view?.creatures).name);
   const parts = event.damageReview?.parts ?? [];
   const [drafts, setDrafts] = useState<Draft[]>(() => parts.map((part) => ({ amount: String(part.amount), defense: part.defense, damageType: part.damageType })));
   const [isSending, setIsSending] = useState(false);
@@ -79,7 +81,7 @@ function DamageReviewForm({ event, queueSize, onPutOff }: { event: GameRollEvent
     <div className="grid gap-3">
       <div className="grid gap-0.5">
         <h2 id="damage-review-title" className="font-rpg-display text-lg leading-7 text-slate-50">
-          {event.persName ?? event.authorName} → {event.target?.name ?? event.heroTarget?.name ?? "ціль"}
+          {attackerName} → {event.target?.name ?? event.heroTarget?.name ?? "ціль"}
         </h2>
         <p className="text-sm text-slate-300">
           {event.label}

@@ -77,7 +77,7 @@ function StampOptions() {
   const [stamp] = useToolOptions("stamp");
   return (
     <>
-      {stamp.nodes.length ? <TurnRow>Зараз: <span className="text-slate-100">{stamp.name}</span>, {countThings(stamp.nodes.length)}</TurnRow> : null}
+      {stamp.nodes.length || stamp.vignette ? <TurnRow>Зараз: <span className="text-slate-100">{stamp.name}</span>{stamp.vignette ? null : `, ${countThings(stamp.nodes.length)}`}</TurnRow> : null}
       <PresetLibrary />
       <div className="grid"><PanelButton icon={ClipboardPaste} onClick={() => pasteCopied(editor)}>Взяти скопійоване</PanelButton></div>
     </>

@@ -21,7 +21,7 @@ import { raiseHero } from "./hero-bench";
 const shelf = vi.hoisted((): { figure: unknown } => ({ figure: null }));
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadMaps: load, loadSkinMaps: load };
+  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
 vi.mock("@/components/games/world3d/actors/portrait-figure", () => ({ PortraitFigure: function PortraitFigure() { return shelf.figure; } }));
 vi.mock("@/components/games/world3d/actors/actor-label", () => ({ ActorLabel: class { show() {} place() {} remove() {} } }));
@@ -40,6 +40,7 @@ const TURNS = [0, 90, 180, 265];
 const PITCHES = [-8, -40];
 const MOST_AWAY_DEGREES = 15;
 const MOST_FROM_PALM_METERS = 0.1;
+const STRETCHED = 0.8;
 const CASTER_RADIUS_MM = 400;
 
 const DIRECTED = EDITIONS.flatMap((ruleset) => PROFILED_SPELLS.flatMap((spell) => {
@@ -118,12 +119,15 @@ function castFrom(facing: number, cast: (typeof DIRECTED)[number], pitch: number
   const palm = caster.figure.findForwardHand!()!;
   let lateAway = away;
   const axis = new Vector3(...findDirection(volume.yaw, volume.pitch));
-  let [farthest, flameGap] = [-Infinity, 0];
+  const chest = findChest(caster);
+  let [farthest, flameGap] = [0, 0];
   for (let frame = 0; frame < 300 && hero.walker!.hero.motion.isActing; frame += 1) {
     move();
     effects.update(FRAME);
     const reached = caster.figure.findForwardHand!()!;
-    if (flames.length && reached.dot(axis) > farthest) [farthest, flameGap] = [reached.dot(axis), flames[0]().distanceTo(reached)];
+    const stretch = reached.clone().sub(chest).dot(axis);
+    farthest = Math.max(farthest, stretch);
+    if (flames.length && stretch >= farthest * STRETCHED) flameGap = Math.max(flameGap, flames[0]().distanceTo(reached));
     lateAway = Math.max(lateAway, findAway(caster.yaw));
   }
   return { away, lateAway, palm, starts, flameGap };

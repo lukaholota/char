@@ -56,3 +56,22 @@
 Файли передачі лежать у робочій теці основної сесії; шлях надіслано другій сесії. Доки агент не здав передачу, його файли вважаємо зайнятими.
 
 Стала копія лабораторії (HERO_LAB, Blender, Python, пакети, скрипти черг, передачі): `.shots/o58-lab/`, git її не бачить. Робоча — у `/private/tmp`, перезавантаження може її стерти.
+
+## Хвиля 11В (25.12.2026, 22:05)
+
+Діє поверх таблиць вище, доки хвилю не прийнято.
+
+| Напрям | Файли |
+|---|---|
+| Природа | рельєф, ґрунт, `surface-*`, `foliage`, дерева, скелі, `world-material.ts`, палітра біомів |
+| Речі й архітектура | `build-roofs`, `build-structures`, `build-masonry`, `build-logs`, `wall-site`, `stone-sides`, `kits`, увесь декор і сценки |
+| Вода й рух | `water*.ts`, береги, водоспади, підводний вигляд |
+| Печери | `draw-vault`, `draw-rock-arch`, `rock-cut`, `templates/salt.ts` |
+| Рендеринг | світло, небо, туман, тіні, `post.ts`, `graphics-presets.ts` |
+| Редактор | `src/rules/world3d/edit/`, `editor/`, пʼять еталонних місць |
+| Майстерня | налаштування графіки: `WorldRail`, `WorldRoom`, `world-client.ts`, `world-session.ts`, `world-loop.ts` |
+| Виміри | стенд порівняння профілів на пʼяти місцях |
+
+**Уточнення 26.12 05:00.** `world-stage.ts`, `camera-rig.ts` — Рендеринг; `world-mesh.ts` — Аніматор (ділянки для пензля рельєфу); `foliage.ts` — Природа; `buildAhead` у `world-stage.ts` порціями — Майстерня після приймання витоку на знімку 9, рядки узгоджує з Рендерингом; `merlons.ts`, `sight/blockers.ts` — Простір.
+
+**Уточнення 26.12 07:20.** Телефон боком — Майстерня: `src/components/games/use-low-screen.ts`, низький вигляд у `GameRoomPage.tsx`, `RoomPanels.tsx`, `Navigation.tsx`, `keep-focus.ts`. `LowStrip.tsx`, `target-guide.ts` і картка цілі — Бій. `actors/actor-crew.ts` (висота стоп на сходах), `movement/` — Простір. `land-mesh.ts` — Аніматор. Правку берега в `world-material.ts` (`readLevel`) веде Редактор, решту файла — Природа й Рендеринг за домовленістю.

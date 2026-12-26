@@ -22,7 +22,7 @@ bun dev
 
 ```bash
 bun run test:no-db
-bunx tsc --noEmit
+bun run typecheck
 bun run lint
 ```
 

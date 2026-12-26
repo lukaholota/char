@@ -4,7 +4,8 @@ import { useContext, useRef } from "react";
 import { FoldedQueueContext } from "@/components/games/CombatTracker";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorldEntry } from "@/components/games/WorldEntry";
-import { canEnterAtOnce, listSheetUrls, readWorldSnapshot } from "@/components/games/world-client";
+import { readWorldSnapshot } from "@/components/games/world-client";
+import { canEnterAtOnce, listSheetUrls } from "@/components/games/world-profile";
 import { DiceTray } from "@/lib/components/dice/DiceTray";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
@@ -12,7 +13,8 @@ import type { GameSessionView } from "@/server/db/game-sessions";
 
 const { disposed, preload } = vi.hoisted(() => ({ disposed: vi.fn(), preload: vi.fn() }));
 vi.mock("react-dom", async (load) => ({ ...(await load<typeof import("react-dom")>()), preload }));
-vi.mock("@/components/games/world-client", async (load) => ({ ...(await load<typeof import("@/components/games/world-client")>()), readWorldSnapshot: vi.fn(), canEnterAtOnce: vi.fn() }));
+vi.mock("@/components/games/world-client", async (load) => ({ ...(await load<typeof import("@/components/games/world-client")>()), readWorldSnapshot: vi.fn() }));
+vi.mock("@/components/games/world-profile", async (load) => ({ ...(await load<typeof import("@/components/games/world-profile")>()), canEnterAtOnce: vi.fn() }));
 vi.mock("@/lib/actions/game-sessions", () => ({}));
 vi.mock("@/lib/actions/game-token-images", () => ({}));
 vi.mock("@/lib/actions/game-image-library", () => ({}));
@@ -38,7 +40,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   disposed.mockReset();
   preload.mockReset();
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   read.mockReset().mockResolvedValue({} as WorldSnapshot);
   vi.mocked(canEnterAtOnce).mockReturnValue(false);
 });
@@ -49,6 +51,17 @@ afterEach(() => {
 });
 
 describe("вхід у світ", () => {
+  it.each([[false, false], [true, true]])("телефон боком (%s): рядок бою лежить поверх світу у вікні (%s)", async (isLow, isOver) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: isLow, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(show(true));
+    const strip = screen.getByText("черга").parentElement!.parentElement!;
+    expect(strip.className).not.toContain("absolute");
+    fireEvent.click(screen.getByRole("button", { name: "Увійти в 3D" }));
+    await screen.findByText("живий світ");
+    expect(strip.className.includes("absolute")).toBe(isOver);
+    expect(strip.parentElement!.className.includes("fixed")).toBe(false);
+  });
+
   it.each([["high", "high"], ["light", "light"], ["economy", "light"]] as const)("профіль %s просить один аркуш висот, лише з теки %s", (quality, folder) => {
     vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "world3d:quality" ? quality : null) });
     render(show(true));

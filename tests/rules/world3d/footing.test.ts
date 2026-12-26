@@ -3,7 +3,7 @@ import { addFall, findLostFlight } from "@/rules/world3d/combat/footing";
 import type { WorldPath } from "@/rules/world3d/path";
 import type { WorldSpace } from "@/rules/world3d/space";
 
-const space = { listSurfaces: () => [{ y: 0, supportId: "ground" }, { y: 9000, supportId: "roof" }] } as unknown as WorldSpace;
+const space = { listAllSurfaces: () => [{ y: 0, supportId: "ground", slope: 0 }, { y: 9000, supportId: "roof", slope: 0 }] } as unknown as WorldSpace;
 
 describe("втрачений політ", () => {
   it("падає на найближчу опору під собою, а не на дах над головою", () => {
@@ -14,7 +14,7 @@ describe("втрачений політ", () => {
     expect(findLostFlight(space, [0, 6096, 0], "fly", 1)).toBeNull();
     expect(findLostFlight(space, [0, 6096, 0], "walk", 0)).toBeNull();
     expect(findLostFlight(space, [0, 100, 0], "fly", 0)).toBeNull();
-    expect(findLostFlight({ listSurfaces: () => [] } as unknown as WorldSpace, [0, 6096, 0], "fly", 0)).toBeNull();
+    expect(findLostFlight({ listAllSurfaces: () => [] } as unknown as WorldSpace, [0, 6096, 0], "fly", 0)).toBeNull();
   });
 
   it("падіння видно на шляху, але руху воно не коштує", () => {

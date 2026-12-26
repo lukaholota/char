@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type UIEvent } from "react";
 import dynamic from "next/dynamic";
 import { PersWithRelations } from "@/lib/actions/pers";
 import { useSheetFeatureUses } from "./useSheetFeatureUses";
@@ -155,12 +155,35 @@ export default function CharacterCarousel({ pers, spellcastingSources, onPersUpd
     mountSlidesAround(swiper);
   }, [isEmbedded, mountSlidesAround]);
 
+  /// Tab і пошук на сторінці ведуть у прихований слайд: браузер прокручує саму карусель, і лист лишається зсунутим.
+  const openHiddenSlide = (slideIndex: number) => {
+    const swiper = swiperRef.current;
+    if (!swiper) return;
+    swiper.el.scrollLeft = 0;
+    swiper.slideToLoop(slideIndex % allSlides.length, 0);
+  };
+
+  const openFocusedSlide = (event: FocusEvent<HTMLElement>) => {
+    const swiper = swiperRef.current;
+    const slide = event.target.closest<HTMLElement>(".swiper-slide");
+    if (!swiper || !slide) return;
+    const slideIndex = Number(slide.dataset.swiperSlideIndex);
+    const { visible } = listSlidesToMount(swiper.realIndex, findSlidesPerView(swiper), allSlides.length);
+    if (!visible.includes(slideIndex)) openHiddenSlide(slideIndex);
+  };
+
+  const openScrolledSlide = (event: UIEvent<HTMLElement>) => {
+    const swiper = swiperRef.current;
+    if (!swiper || event.target !== swiper.el || swiper.el.scrollLeft === 0) return;
+    openHiddenSlide(swiper.realIndex + Math.ceil(swiper.el.scrollLeft / swiper.slidesGrid[1]));
+  };
+
   /// Спорядження, магія й риси лишаються персонажевими: обладунок у формі злився з подобою,
   /// заклинальна характеристика ніколи не Сила й не Спритність, а риси форма не міняє. Туди
   /// їде власний лист — щоб підміна не протекла в те, що вона змінювати не мусить. Стани рис
   /// спорядження все ж бачить: Робота клинком і бонус шкоди Люті живуть у зброї.
   const renderSlide = (id: SlideId) => {
-    if (id === "stats") return <MainStatsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} isInRoom={isEmbedded} pinnedResources={<PinnedSheetResources pers={pers} groupedFeatures={groupedFeatures} featureUses={featureUses} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />} />;
+    if (id === "stats") return <MainStatsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} isInRoom={isEmbedded} onFallen={wildshape.active ? wildshape.reload : undefined} pinnedResources={<PinnedSheetResources pers={pers} groupedFeatures={groupedFeatures} featureUses={featureUses} isReadOnly={isReadOnly} onPersUpdate={onPersUpdate} />} />;
     if (id === "skills") return <SkillsSlide pers={sheetPers} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} beastForm={beastForm} />;
     if (id === "equipment") return <CombatSlide pers={ownPersWithStates} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} wildshape={wildshape} />;
     if (id === "magic") return <MagicSlide pers={ownPersWithStates} spellcastingSources={spellcastingSources} onPersUpdate={onPersUpdate} isReadOnly={isReadOnly} onFeaturesChanged={reloadFeatures} />;
@@ -181,7 +204,7 @@ export default function CharacterCarousel({ pers, spellcastingSources, onPersUpd
 
       {/* Content */}
       <div className="relative flex-1 min-h-0 overflow-hidden">
-        <div className={cn("h-full min-h-0", isEmbedded ? "absolute inset-0 px-3 pb-2 pt-3" : "px-3 pt-3 pb-16 md:px-4 md:pt-4 md:pb-2 md:absolute md:inset-0")}>
+        <div onFocusCapture={openFocusedSlide} onScrollCapture={openScrolledSlide} className={cn("h-full min-h-0", isEmbedded ? "absolute inset-0 px-3 pb-2 pt-3" : "px-3 pt-3 pb-16 md:px-4 md:pt-4 md:pb-2 md:absolute md:inset-0")}>
           <Swiper
             onSwiper={(swiper) => {
               swiperRef.current = swiper;

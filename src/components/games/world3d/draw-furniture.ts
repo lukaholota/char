@@ -1,6 +1,6 @@
 import type { PropModel } from "@/rules/world3d/props";
 import { mixTint, type Tint } from "./mesh-writer";
-import { boards, drawLogs, drawShelves, iron, pickStoneTint, wood, type Draw, type Spot } from "./prop-parts";
+import { boards, drawLogs, drawShelves, hoop, iron, pickStoneTint, ring, wood, type Draw, type Spot } from "./prop-parts";
 
 export const FURNITURE_DRAWS: Partial<Record<PropModel, Draw>> = {
   shelf: (writer, dice) => drawShelves(writer, dice, 1.4, 1.9, 0.4, 4),
@@ -26,6 +26,35 @@ export const FURNITURE_DRAWS: Partial<Record<PropModel, Draw>> = {
     writer.at(0, 0.13, 0, () => drawLogs(writer, dice, 0.34, 0.06));
     iron(writer);
     for (const x of [-0.35, 0.35]) writer.beam([x, 0.2, -0.36], [x, 0.44, -0.36], 0.03, 0.03);
+  },
+  /// Важок переважив: порожня чаша висить вище, ніж стане з мішком.
+  grainScales(writer, dice) {
+    const [reach, front, crown] = [0.75, -0.13, 1.72];
+    wood(writer, dice, "darkwood");
+    writer.box([0, 0.96, 0], [0.13, 1.86, 0.13]);
+    for (const [x, z] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { wood(writer, dice, "darkwood"); writer.beam([x * 0.05, 0.05, z * 0.05], [x * 0.5, 0.045, z * 0.38], 0.12, 0.09); writer.beam([x * 0.34, 0.08, z * 0.28], [x * 0.03, 0.52, z * 0.03], 0.055, 0.055); }
+    writer.beam([0, crown + 0.06, 0.12], [0, crown + 0.06, front - 0.05], 0.08, 0.08);
+    iron(writer);
+    writer.beam([0, crown + 0.03, front], [0, crown - 0.12, front], 0.03, 0.05);
+    writer.beam([0, crown - 0.13, front - 0.05], [0.02, crown - 0.42, front - 0.05], 0.015, 0.012);
+    wood(writer, dice, "timber", 1.25);
+    writer.beam([-reach - 0.06, crown - 0.13, front], [reach + 0.06, crown - 0.19, front], 0.05, 0.085);
+    for (const side of [-1, 1]) {
+      const [hook, pan] = [crown - 0.16 - side * 0.03, 0.36 - side * 0.03];
+      iron(writer);
+      hoop(writer, ring(side * reach, hook - 0.07, front, 0.04, "z", 8), 0.009, 4);
+      boards(writer, dice, [side * reach, pan, front], [0.62, 0.035, 0.6], 4, "timber", 1.15);
+      wood(writer, dice, "darkwood");
+      for (const z of [-0.24, 0.24]) writer.box([side * reach, pan - 0.03, front + z], [0.66, 0.035, 0.06]);
+      writer.use({ layer: "wool", tint: [0.62, 0.48, 0.31] });
+      for (const x of [-0.3, 0.3]) for (const z of [-0.24, 0.24]) writer.tube([[side * reach, hook - 0.1, front], [side * reach + x, pan - 0.04, front + z]], [0.012], 5);
+    }
+    for (const [x, z, size] of [[0.66, -0.22, 1], [0.88, -0.12, 0.8], [0.7, 0.03, 0.62]]) writer.at(x, 0.345, z, () => {
+      writer.use({ layer: "hewn", tint: pickStoneTint(dice) });
+      writer.lathe([[0, 0], [0.1 * size, 0], [0.125 * size, 0.06 * size], [0.105 * size, 0.15 * size], [0.04 * size, 0.19 * size], [0, 0.19 * size]], 12);
+      iron(writer);
+      hoop(writer, ring(0, 0.21 * size, 0, 0.035, "z", 8), 0.008, 4);
+    });
   },
   rug(writer, _dice, tint) {
     const base = tint ?? ([0.2, 0.045, 0.045] as Tint);

@@ -1,4 +1,8 @@
+import type { CaveGlow } from "@/rules/world3d/edit/cave-lights";
 import { createStore, type StoreApi } from "zustand";
+import type { HALL } from "@/rules/world3d/edit/furnish-hall";
+import type { HOMESTEAD } from "@/rules/world3d/edit/homestead";
+import type { VignetteId } from "@/rules/world3d/edit/vignette-sets";
 import { NATURAL_DENSITY, type BlockNode, type BridgeNode, type LightNode, type RoofNode, type StairsNode, type TerrainPaint, type WallNode, type WaterNode, type WorldDocument, type WorldMaterial, type WorldNode, type ZoneNode } from "@/rules/world3d/nodes";
 import type { WorldProblem } from "@/rules/world3d/inspect";
 import type { PropModel } from "@/rules/world3d/props";
@@ -25,15 +29,16 @@ export type ToolOptions = {
   block: { shape: BlockNode["shape"]; material: WorldMaterial; height: number };
   terrain: { mode: SculptMode | "slope"; radius: number; hardness: number; strength: number };
   paint: { paint: TerrainPaint; radius: number };
-  water: { style: WaterNode["style"]; depth: number; isDug: boolean };
+  water: { style: WaterNode["style"]; depth: number; isDug: boolean; bank: number };
   cut: { depth: number };
-  cave: { mode: "hall" | "passage"; width: number; floor: number; paint: TerrainPaint };
+  cave: { mode: "hall" | "passage"; width: number; floor: number; paint: TerrainPaint; light: CaveGlow };
   /// grow міняє низову рослинність самої землі, plant і erase ставлять і прибирають окремі дерева. growth.density: 0 — без рослин, 4 — природна.
   plants: { mode: "grow" | "plant" | "erase"; radius: number; growth: { biome: GrowthChoice; density: number; mask: GrowthMask; hasGround: boolean }; models: PropModel[]; density: number; seed: number };
   prop: { model: PropModel; scale: number; tint: number | null };
   light: { style: LightNode["style"]; color: number; power: number; reach: number };
   zone: { use: ZoneNode["use"]; height: number; name: string };
-  stamp: { nodes: readonly WorldNode[]; name: string };
+  /// vignette складається наново щоразу, тож її вузлів тут немає; seed росте з кожною поставленою.
+  stamp: { nodes: readonly WorldNode[]; name: string; vignette: VignetteId | typeof HOMESTEAD | typeof HALL | null; seed: number };
   measure: { mode: "ruler" | "route"; body: "SMALL" | "MEDIUM" | "LARGE" | "HUGE" };
 };
 
@@ -49,14 +54,14 @@ export const DEFAULT_OPTIONS: ToolOptions = {
   block: { shape: "box", material: "ashlar", height: 1524 },
   terrain: { mode: "raise", radius: 3048, hardness: 0.35, strength: 0.4 },
   paint: { paint: "earth", radius: 1524 },
-  water: { style: "still", depth: 1524, isDug: true },
+  water: { style: "still", depth: 1524, isDug: true, bank: 150 },
   cut: { depth: 3048 },
-  cave: { mode: "hall", width: 3048, floor: 0, paint: "rock" },
+  cave: { mode: "hall", width: 3048, floor: 0, paint: "rock", light: "crystals" },
   plants: { mode: "grow", radius: 4572, growth: { biome: "meadow", density: NATURAL_DENSITY, mask: "all", hasGround: true }, models: ["oak", "birch", "bush"], density: 6, seed: 1 },
   prop: { model: "table", scale: 1, tint: null },
   light: { style: "lantern", color: 0xffb765, power: 60, reach: 9144 },
   zone: { use: "entrance", height: 3048, name: "" },
-  stamp: { nodes: [], name: "" },
+  stamp: { nodes: [], name: "", vignette: null, seed: 0 },
   measure: { mode: "ruler", body: "MEDIUM" },
 };
 
@@ -64,7 +69,8 @@ export type EditorPanel = "tool" | "tree" | "world" | "publish" | "conflicts";
 export type Notice = { text: string; isError: boolean };
 
 export type EditorState = DraftStatus & {
-  document: WorldDocument; tool: ToolId; options: ToolOptions; selection: readonly string[]; openingId: string | null;
+  /// left — що було вибране, коли майстер узяв інший інструмент: сам вибір тоді знімається.
+  document: WorldDocument; tool: ToolId; options: ToolOptions; selection: readonly string[]; left: readonly string[]; openingId: string | null;
   /// Щойно поставлене: його майже завжди хочуть одразу назвати, підняти чи перефарбувати.
   placed: readonly string[];
   /// auto — поверхня під курсором; інакше id рівня, на підлозі якого стоїть нове.
@@ -79,6 +85,6 @@ export type EditorStore = StoreApi<EditorState>;
 
 export const createEditorStore = (document: WorldDocument, status: DraftStatus): EditorStore =>
   createStore<EditorState>(() => ({
-    ...status, document, tool: "select", options: DEFAULT_OPTIONS, selection: [], openingId: null, placed: [], workLevel: "auto", stepFeet: 2.5, yawStep: 15, hidden: new Set<string>(),
+    ...status, document, tool: "select", options: DEFAULT_OPTIONS, selection: [], left: [], openingId: null, placed: [], workLevel: "auto", stepFeet: 2.5, yawStep: 15, hidden: new Set<string>(),
     undo: null, redo: null, panel: "tool", hint: "", notice: null, reading: null, canFinish: false, isRehearsing: false, problems: null,
   }));

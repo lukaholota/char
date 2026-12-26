@@ -5,7 +5,6 @@ import { memo, useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { OBSIDIAN } from "@/styles/palette";
 import { cn } from "@/lib/utils";
 import type { SceneFog } from "@/rules/game-fog";
@@ -20,7 +19,7 @@ import { CharacterViewButton, DarkvisionLookRows, DarkvisionTint } from "./MapDa
 import { buildConePath, LightGlows, LightLookRows } from "./MapLightLook";
 import { MapRaster, type RasterOverlay } from "./MapRaster";
 import { FogMask, MapSvg } from "./MapOverlay";
-import { HistoryButtons, Segmented, Stepper, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { COUNTER_ZOOM } from "./MapTokenSlot";
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 import type { LightPreset, MapLights, TokenLights, TokenLightTarget } from "./use-map-lights";
@@ -276,10 +275,7 @@ export function LightPanel({ view, lights, hasGrid, characterView, history, onCl
             </>
           )}
           <LightLookRows look={chosen.look} hasCone={!isChosenDaylight} onChange={(look) => lights.change(chosen.id, { ...chosen, look })} />
-          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm text-slate-300">
-            Горить
-            <Switch checked={chosen.isOn} onCheckedChange={(isOn) => lights.change(chosen.id, { ...chosen, isOn })} />
-          </label>
+          <SwitchRow label="Горить" isChecked={chosen.isOn} onChange={(isOn) => lights.change(chosen.id, { ...chosen, isOn })} />
           <div className="grid grid-cols-2 gap-2">
             <RemoveLightButton onRemove={() => lights.remove(chosen.id)} />
             <Button type="button" variant="ghost" onClick={() => lights.choose(null)} className="h-11 text-slate-300">Готово</Button>

@@ -1,15 +1,21 @@
-import type { RoofNode, WallNode } from "@/rules/world3d/nodes";
+import type { RoofNode, WallNode, WorldNode } from "@/rules/world3d/nodes";
+import { findPropSpec } from "@/rules/world3d/props";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { rotateFlat } from "@/rules/world3d/units";
 import { findVaultHeight } from "@/rules/world3d/vault-shape";
+import { readLedge, rollBed } from "./rock-beds";
 import { createDice, hashText, mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
+
+const DRIPSTONE: Tint = [1.15, 1.08, 1];
+const findFluting = (angle: number, y: number) => 1 + Math.sin(angle * 5 + y * 0.9) * 0.07 + Math.sin(angle * 11 - y * 1.7) * 0.045 + Math.sin(y * 13) * 0.03;
 
 const M = 0.001;
 const [CELL, TOP_CELL] = [0.36, 1.1];
 /// Пласти лежать уступами: рівна поличка, далі крутий злам.
-export const TERRACE = 0.46;
 const RISER = 0.4;
-const ROCKS: readonly Tint[] = [[0.5, 0.45, 0.41], [0.72, 0.64, 0.57], [0.58, 0.5, 0.44], [0.92, 0.84, 0.77]];
+/// Поличка нижча за справжню стелю щонайбільше на стільки: піднята, вона не чіпляє голови.
+const LEDGE_LIFT = 0.48;
+const ROCKS: readonly Tint[] = [[0.56, 0.5, 0.45], [0.72, 0.64, 0.57], [0.63, 0.55, 0.48], [0.8, 0.72, 0.65]];
 const [DOME, GULLY] = [1.15, 0.6];
 /// Край хвилястий: рівне ребро серед скелі видає стик двох склепінь.
 const [EDGE_REACH, EDGE_WAVE] = [2.4, 0.5];
@@ -22,7 +28,7 @@ const TOP_THICK = 2.3;
 const SEAT_DEPTH = 0.12;
 const [SEAT_LEVEL_MM, SEAT_REACH_MM] = [150, 400];
 const BROW_RISES = [...BROW.map(([, up]) => up), TOP_THICK + 2];
-const DRIPS_PER_M2 = 0.055;
+const DRIPS_PER_M2 = 0.11;
 const [DRIP_SIDES, DRIP_RINGS] = [7, [0, 0.05, 0.13, 0.27, 0.5, 0.78, 1]] as const;
 
 export type Triple = [number, number, number];
@@ -30,13 +36,14 @@ type Surface = (x: number, z: number) => number;
 type Shape = { width: number; depth: number; findBare: Surface; findRelief: Surface; findCeiling: Surface; findRock: Surface; findBulge: (x: number, y: number, z: number) => number };
 
 /// Рельєф лише вищий за низ із правил: голова героя не зайде в намальований камінь.
-export function drawVault(writer: MeshWriter, node: RoofNode, isOnWalls = false) {
+export function drawVault(writer: MeshWriter, node: RoofNode, isOnWalls = false, columns: readonly VaultColumn[] = []) {
   const shape = readShape(node);
   const dice = createDice(hashText(node.id));
   writer.use({ layer: "rock" });
   const spots = drawUnderside(writer, shape);
   drawBrow(writer, shape, spots);
   hangDrips(writer, dice, shape);
+  for (const column of columns) drawCrown(writer, shape, column);
   drawTop(writer, shape);
   if (isOnWalls) seatOnWalls(writer, shape, spots);
 }
@@ -71,17 +78,17 @@ export function readShape(node: RoofNode): Shape {
   const findRelief: Surface = (x, z) => (Math.max(0, find(x, z, 2100) + 0.1) * DOME + (1 - Math.abs(find(z, x, 2500))) ** 7 * GULLY) * Math.min(1, findBare(x, z) / 0.9);
   /// Пласти нахилені: їхні краї перетинають залу навскоси, а не йдуть рівними кільцями.
   const findDip: Surface = (x, z) => find(x, z, 4300) * 0.7;
-  const findLevel: Surface = (x, z) => (findBare(x, z) + findRelief(x, z) + findDip(x, z)) / TERRACE;
-  return { width, depth, findBare, findRelief, findCeiling: (x, z) => (layTerraces(findLevel(x, z)) + 0.5) * TERRACE - findDip(x, z), findRock: findLevel, findBulge: (x, y, z) => find(x + y * 1.3, z - y * 0.8, 420) * 0.4 };
+  const findLevel: Surface = (x, z) => findBare(x, z) + findRelief(x, z) + findDip(x, z);
+  return { width, depth, findBare, findRelief, findCeiling: (x, z) => layLedges(findLevel(x, z)) + LEDGE_LIFT - findDip(x, z), findRock: findLevel, findBulge: (x, y, z) => find(x + y * 1.3, z - y * 0.8, 420) * 0.4 };
 }
 
-function layTerraces(at: number): number {
-  const level = Math.floor(at);
-  const share = Math.max(0, (at - level - 1 + RISER) / RISER);
-  return level + share * share * (3 - 2 * share);
+function layLedges(level: number): number {
+  const { above, thick } = readLedge(level);
+  const share = Math.max(0, (above / thick - 1 + RISER) / RISER);
+  return level - above + thick * share * share * (3 - 2 * share);
 }
 
-export const pickTint = (level: number): Tint => ROCKS[((Math.floor(level + 0.2) % ROCKS.length) + ROCKS.length) % ROCKS.length];
+export const pickTint = (level: number): Tint => ROCKS[Math.floor(rollBed(readLedge(level + 0.1).bed) * ROCKS.length)];
 
 /// Повертає вузли сітки рядками: напуск росте з тих самих крайніх точок.
 function drawUnderside(writer: MeshWriter, { width, depth, findCeiling, findRock }: Shape): Triple[][] {
@@ -127,7 +134,7 @@ function drawBrow(writer: MeshWriter, { findBare, findBulge, findRock }: Shape, 
     const along = subtract(lines[(index + 1) % size][step], lines[(index + size - 1) % size][step]);
     return findCross(along, subtract(line[Math.min(line.length - 1, step + 1)], line[Math.max(0, step - 1)]));
   }));
-  const tints = ring.map(({ spot: [x, , z] }) => BROW_RISES.map((up) => pickTint(findRock(x, z) + up / TERRACE)));
+  const tints = ring.map(({ spot: [x, , z] }) => BROW_RISES.map((up) => pickTint(findRock(x, z) + up)));
   for (let index = 0; index < size; index += 1) for (let step = 0; step + 1 < BROW_RISES.length; step += 1) {
     const after = (index + 1) % size;
     const read = <T>(grid: T[][]): [T, T, T, T] => [grid[index][step], grid[after][step], grid[after][step + 1], grid[index][step + 1]];
@@ -168,11 +175,12 @@ function hangDrips(writer: MeshWriter, dice: Dice, shape: Shape) {
   const rise = findBare(0, 0);
   for (let cluster = 0; cluster < Math.round((width * depth * DRIPS_PER_M2) / 3.5); cluster += 1) {
     const center = findLowSpot(shape, dice.between(-0.4, 0.4) * width, dice.between(-0.4, 0.4) * depth);
-    const count = 2 + Math.floor(dice.roll() * 4);
+    const count = 2 + Math.floor(dice.roll() * 5);
+    const reach = dice.between(0.7, 1.35);
     for (let index = 0; index < count; index += 1) {
       const [away, turn] = [index ? dice.between(0.35, 1.1) : 0, dice.between(0, Math.PI * 2)];
       const [x, z] = [center[0] + Math.sin(turn) * away, center[1] + Math.cos(turn) * away];
-      const long = dice.between(0.45, index ? 0.95 : 1.9) * Math.min(1, rise / 2.4);
+      const long = dice.between(0.4, index ? 0.95 : 2.1) * reach * Math.min(1, rise / 2.4);
       if (findBare(x, z) > rise * 0.4) drawDrip(writer, dice, shape, x, z, long);
     }
   }
@@ -185,6 +193,53 @@ function findLowSpot({ findRelief }: Shape, x: number, z: number): [number, numb
     spot = around.reduce((best, next) => (findRelief(...next) < findRelief(...best) ? next : best));
   }
   return spot;
+}
+
+/// Верхівка печерної колони в метрах відносно склепіння.
+export type VaultColumn = { x: number; z: number; top: number; scale: number };
+/// Колона вгорі ширшає: натік виходить з її боку, огортає вінець вузлом і лише далі звужується.
+const [CROWN_FOOT, KNUCKLE] = [0.42, 0.46];
+const CROWN_SIDES = 26;
+
+export const findVaultColumns = (vault: RoofNode, nodes: readonly WorldNode[]): VaultColumn[] => vault.shape !== "vault" ? [] : nodes.flatMap((node) => {
+  if (node.kind !== "prop" || node.model !== "caveColumn") return [];
+  const { x, z } = rotateFlat(node.at[0] - vault.at[0], node.at[2] - vault.at[2], -vault.yaw);
+  const top = node.at[1] + findPropSpec(node.model)!.size[1] * node.scale - vault.at[1];
+  const isBelow = Math.abs(x) < vault.size[0] / 2 && Math.abs(z) < vault.size[2] / 2 && node.at[1] < vault.at[1];
+  return isBelow && top < findVaultHeight(vault, x, z) ? [{ x: x * M, z: z * M, top: top * M, scale: node.scale }] : [];
+});
+
+/// Натік зі стелі зростається з колоною: вузька шийка над її верхівкою й широка пʼята на самому камені.
+function drawCrown(writer: MeshWriter, { findCeiling, findRock }: Shape, { x, z, top, scale }: VaultColumn) {
+  const from = top - CROWN_FOOT * scale;
+  const ceiling = findCeiling(x, z);
+  const high = ceiling - from;
+  const rows = Math.max(6, Math.ceil(high / (writer.isLight ? 0.6 : 0.3)));
+  const stone = pickTint(findRock(x, z));
+  const rings = Array.from({ length: rows + 1 }, (_, row) => {
+    const share = row / rows;
+    const above = (high * share) / scale;
+    const reach = scale * (0.52 + 0.24 * Math.exp(-(((above - KNUCKLE) / 0.34) ** 2)) - 0.3 * Math.max(0, 1 - above / 0.2)) + (share ** 5) * Math.min(1.5, high * 0.45);
+    const clinging = Math.max(0, share - 0.72) / 0.28;
+    return Array.from({ length: CROWN_SIDES }, (__, side): Triple => {
+      const turn = (side / CROWN_SIDES) * Math.PI * 2;
+      const wide = reach * (1 + (findFluting(turn, from + high * share) - 1) * 1.6);
+      const [atX, atZ] = [x + Math.sin(turn) * wide, z + Math.cos(turn) * wide];
+      return [atX, (from + high * share) * (1 - clinging) + (findCeiling(atX, atZ) + 0.05) * clinging, atZ];
+    });
+  });
+  const tint = (row: number): Tint => { const share = (row / rows) ** 3; return [0, 1, 2].map((at) => DRIPSTONE[at] * (1 - share) + stone[at] * share) as unknown as Tint; };
+  const normals = rings.map((ring, row) => ring.map((_, side) => findCross(
+    subtract(ring[(side + 1) % CROWN_SIDES], ring[(side + CROWN_SIDES - 1) % CROWN_SIDES]),
+    subtract(rings[Math.min(rows, row + 1)][side], rings[Math.max(0, row - 1)][side]),
+  )));
+  writer.use({ layer: "rock" });
+  for (let row = 0; row < rows; row += 1) for (let side = 0; side < CROWN_SIDES; side += 1) {
+    const after = (side + 1) % CROWN_SIDES;
+    const read = <T>(grid: T[][]): [T, T, T, T] => [grid[row][side], grid[row][after], grid[row + 1][after], grid[row + 1][side]];
+    const uvs = [[side, row], [side + 1, row], [side + 1, row + 1], [side, row + 1]].map(([across, up]): [number, number] => [(across / CROWN_SIDES) * scale * 3, (up / rows) * high]);
+    writer.quad(...read(rings), { normals: read(normals), uvs, tints: [tint(row), tint(row), tint(row + 1), tint(row + 1)] });
+  }
 }
 
 /// Широка пʼята лежить на самій стелі; нормалі хиляться донизу, як у стелі, інакше проти лампи бурулька — чорний силует.

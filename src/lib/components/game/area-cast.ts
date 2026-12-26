@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import type { AreaSpellList } from "@/lib/actions/game-area-spells";
 import { findPressedAction } from "@/lib/components/dice/roll-contexts";
-import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
+import { useDiceUIStore, type AimSpending, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { findSpellSaveDamage } from "@/rules/creature-save";
 import type { AreaShape } from "@/rules/game-areas";
@@ -15,7 +15,7 @@ import { useGameSessionLiveStore } from "./game-session-live-store";
 import { findZoneForm } from "./zone-orders";
 
 export type CastArea = { name: string; shape: AreaShape; sizeFeet: number };
-export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean };
+export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean; spending?: AimSpending };
 
 const spellLists = new Map<number, Promise<AreaSpellList | null>>();
 const readyMapBoards = new Map<number, number>();
@@ -63,11 +63,12 @@ export function showMapForPicking() {
 }
 
 /// Кидок з ряткидком і областю (заклинання чи подих істоти) спершу просить поставити зону на мапі.
-export async function startAreaCast(roll: DiceRollContext): Promise<boolean> {
+export async function startAreaCast({ spending, ...roll }: DiceRollContext): Promise<boolean> {
   const sessionId = findCastSessionId(roll);
   const area = sessionId === null ? null : await findCastArea(sessionId, roll);
   if (sessionId === null || !area) return false;
-  useAreaCastStore.setState({ cast: { sessionId, roll, area, isPlaced: false } });
+  cancelAreaCast();
+  useAreaCastStore.setState({ cast: { sessionId, roll, area, isPlaced: false, spending } });
   showMapForPicking();
   return true;
 }
@@ -112,13 +113,25 @@ export function placeAreaCast(sessionId: number): AreaCast | null {
   return cast;
 }
 
-export function dropAreaCast() {
+/// Зону поставлено: витрачене лишається витраченим.
+export function keepAreaCast() {
+  takeAreaCast()?.keep?.();
+}
+
+/// Закриває зону без кидка й повертає витрачене на закляття.
+export function cancelAreaCast() {
+  takeAreaCast()?.giveBack();
+}
+
+function takeAreaCast() {
+  const { cast } = useAreaCastStore.getState();
   useAreaCastStore.setState({ cast: null });
+  return cast?.spending;
 }
 
 /// Кидок шкоди чи ряткидка йде одразу: зону вже обрано, тож панель лише показує результат.
 export function castOnArea(cast: AreaCast, targets: RollTargets) {
-  dropAreaCast();
+  keepAreaCast();
   const damage = findPressedAction(cast.roll)?.targetSave ? undefined : cast.roll.actions.find((action) => findGameRollKind(action) === "damage");
   useDiceUIStore.getState().openRoll({ ...cast.roll, areaTargets: targets, ...(damage ? { autoRollKey: damage.key } : {}) });
 }

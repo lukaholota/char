@@ -7,7 +7,7 @@ import sys
 import bpy
 
 SOURCE, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
-SIDE = 768
+SIDE = 1536
 # назва: (моделі, частини назв, кількість кущиків, розкид по ширині, ширина кадру, розтяг угору)
 CLUMPS = {
     "lush": (["grass_medium_01"], ("large", "mid"), 9, 0.2, 0.62, 2.1),

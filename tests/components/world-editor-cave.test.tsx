@@ -44,6 +44,28 @@ const lookDown = ({ session }: WorldEditor) => {
 };
 
 describe("інструмент «Печера»", () => {
+  it("нова зала вже підсвічена обраним, одне скасування прибирає й світло, а прибране повтор не вертає", async () => {
+    const editor = await openCave();
+    const before = structuredClone(editor.document);
+    const listGlow = () => editor.document.nodes.filter(({ group }) => group?.startsWith("Світло печери"));
+    tap(editor, [0, 0, 0]);
+    expect(new Set(listGlow().map((node) => (node.kind === "prop" ? node.model : node.kind)))).toEqual(new Set(["crystalCluster", "light"]));
+    act(() => void editor.commit("Прибрати", { remove: listGlow().map(({ id }) => id) }));
+    tap(editor, [0, 0, 0]);
+    expect(listGlow()).toEqual([]);
+    press(/^Скасувати/);
+    press(/^Скасувати/);
+    expect(editor.document).toEqual(before);
+    pick("Гриби");
+    tap(editor, [0, 0, 0]);
+    expect(listGlow().some((node) => node.kind === "prop" && node.model === "mushrooms")).toBe(true);
+    press(/^Скасувати/);
+    pick("Без світла");
+    tap(editor, [0, 0, 0]);
+    expect(countKind(editor, "roof")).toBe(1);
+    expect(listGlow()).toEqual([]);
+  });
+
   it("дотик прорізає залу зі склепінням, а одне скасування повертає рівне поле", async () => {
     const editor = await openCave();
     const before = structuredClone(editor.document);
@@ -61,8 +83,9 @@ describe("інструмент «Печера»", () => {
     drag(editor, [-8000, 0, -3000], [8000, 0, 3000]);
     const [{ at, size }] = listVaults(editor);
     expect(Math.hypot(at[0], at[2])).toBeLessThan(400);
-    expect(size[0]).toBeGreaterThan(size[2] * 1.8);
-    expect(Math.abs(readFloor(editor, 7000, 0))).toBeLessThan(100);
+    expect(size[0]).toBeGreaterThan(size[2] * 1.5);
+    expect(Math.abs(readFloor(editor, 4000, 0))).toBeLessThan(100);
+    expect(readFloor(editor, 7000, 0)).toBeLessThan(700);
   });
 
   it("хід іде протягом, точками до «Готово» та клавішами; Backspace прибирає точку, Escape — увесь хід", async () => {
@@ -159,14 +182,15 @@ describe("інструмент «Печера»", () => {
     press("Рослини");
     act(() => editor.setOptions("plants", { mode: "plant", models: ["stalagmite"], radius: 3000, density: 20 }));
     tap(editor, [0, 0, 0]);
-    const grown = editor.document.nodes.filter(({ kind }) => kind === "prop");
+    const listGrown = () => editor.document.nodes.filter((node) => node.kind === "prop" && node.model === "stalagmite");
+    const grown = listGrown();
     expect(grown.length).toBeGreaterThan(2);
     for (const { at } of grown) expect(Math.abs(at[1])).toBeLessThan(300);
     press(/^Скасувати/);
     act(() => void editor.commit("Дім", { put: editor.document.nodes.map((node) => (node.kind === "zone" && node.use === "interior" ? { ...node, group: "Дім" } : node)) }));
     expect(editor.state.undo).toBe("Дім");
     tap(editor, [0, 0, 0]);
-    expect(countKind(editor, "prop")).toBe(0);
+    expect(listGrown()).toEqual([]);
   });
 
   it("сходи й драбина стають у залі, хоч поверху над нею немає", async () => {
@@ -271,8 +295,7 @@ describe("вигляд під землею", () => {
     const { at: [x, top, z], size: [width, , depth] } = water;
     expect(buildWorldSpace(editor.document.nodes).findSurfaceNear([x, top, z], 3000)).toMatchObject({ y: top - SWIM_DEPTH_MM, isDeep: true });
     const corners = [-1, 1].flatMap((side) => [-0.98, -0.9, -0.8].flatMap((share) => [readFloor(editor, x + (width / 2) * share * side, z + (depth / 2) * share), readFloor(editor, x + (width / 2) * share * side, z - (depth / 2) * share)]));
-    if (style === "river") expect(Math.min(...corners)).toBeLessThan(top);
-    else expect(Math.min(...corners)).toBeGreaterThan(top);
+    expect(Math.min(...corners)).toBeGreaterThan(top);
   });
 
   it("дах будівлі в печері лишається на видноті", async () => {

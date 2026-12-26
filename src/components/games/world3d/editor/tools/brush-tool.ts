@@ -3,8 +3,11 @@ import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { isBuildingZone } from "@/rules/world3d/edit/building";
 import { findNodeBox, isPointInBox } from "@/rules/world3d/edit/node-box";
 import { growTerrain, listWaters } from "@/rules/world3d/edit/growth";
-import { listPlantsWithin, PLANT_GROUP, scatterProps } from "@/rules/world3d/edit/scatter";
+import { carveLedges } from "@/rules/world3d/edit/ledges";
+import { isTree, listBuildings, listPlantsWithin, PLANT_GROUP, scatterProps } from "@/rules/world3d/edit/scatter";
 import { findGroundHeight, followTerrain, paintTerrain, sculptTerrain, slopeTerrain } from "@/rules/world3d/edit/terrain-brush";
+import { isTrail, plantThicket } from "@/rules/world3d/edit/thicket";
+import { trimPath } from "@/rules/world3d/edit/trim";
 import { findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { countWords, GROWTH_NAMES, SCULPT_NAMES } from "../editor-names";
@@ -15,7 +18,7 @@ import type { WorldEditor } from "../world-editor";
 import { isTerrain } from "./aim";
 
 type BrushId = "terrain" | "paint" | "plants";
-type Stroke = { tiles: TerrainNode[]; changed: Map<string, TerrainNode>; planted: WorldNode[]; removed: Set<string>; dabs: Vec3Mm[]; startHeight: number };
+type Stroke = { tiles: TerrainNode[]; changed: Map<string, TerrainNode>; planted: WorldNode[]; removed: Set<string>; dabs: Vec3Mm[]; startHeight: number; isLift: boolean };
 
 /// Найбільше за один дотик, коли сила повна: пагорб росте помітно, але не стрибком.
 const FULL_RAISE_MM = 900;
@@ -34,7 +37,7 @@ export class BrushTool implements EditorTool {
     const { terrain, plants } = this.editor.state.options;
     if (this.id === "paint") return "Ведіть пензлем по землі, щоб змінити покриття.";
     if (this.id === "plants" && plants.mode === "grow") return "Ведіть пензлем по землі. Трава й квіти зʼявляться, щойно ви відпустите.";
-    if (this.id === "plants") return plants.mode === "erase" ? "Ведіть пензлем, щоб прибрати дерева, кущі й каміння. Меблі й бочки лишаться." : "Ведіть пензлем, щоб розсипати вибране: дерева, кущі, каміння чи сталагміти.";
+    if (this.id === "plants") return plants.mode === "erase" ? "Ведіть пензлем, щоб прибрати дерева, кущі й каміння. Меблі й бочки лишаться." : "Ведіть пензлем, щоб розсипати вибране. Дерева стануть гаєм: гуща посередині, кущі й молодняк скраю. Стежку пензель обминає.";
     if (terrain.mode === "slope") return "Протягніть від нижньої точки до верхньої або натисніть обидві.";
     if (terrain.mode === "flatten") return "Земля вирівняється до висоти, з якої ви почали мазок.";
     return "Ведіть пензлем по землі. З клавішею Shift «Підняти» й «Опустити» міняються місцями.";
@@ -110,7 +113,7 @@ export class BrushTool implements EditorTool {
   }
 
   private start(center: Vec3Mm, grip: Grip) {
-    this.stroke = { tiles: this.listTiles(), changed: new Map(), planted: [], removed: new Set(), dabs: [], startHeight: center[1] };
+    this.stroke = { tiles: this.listTiles(), changed: new Map(), planted: [], removed: new Set(), dabs: [], startHeight: center[1], isLift: false };
     this.dab(center, grip);
   }
 
@@ -136,6 +139,7 @@ export class BrushTool implements EditorTool {
       const actual = isShift && mode === "raise" ? "lower" : isShift && mode === "lower" ? "raise" : mode;
       const isLift = actual === "raise" || actual === "lower";
       const changed = this.id === "paint" || actual === "slope" ? paintTerrain(stroke.tiles, center, this.radius, options.paint.paint) : sculptTerrain(stroke.tiles, actual, { center, radius, hardness, strength: strength * (isLift ? FULL_RAISE_MM : 1000) }, stroke.startHeight);
+      stroke.isLift ||= this.id === "terrain" && isLift;
       take(stroke, changed);
     }
     this.editor.showGesture(readStroke(stroke));
@@ -144,17 +148,22 @@ export class BrushTool implements EditorTool {
   private plant(stroke: Stroke, center: Vec3Mm) {
     const { models, radius, density, seed, mode } = this.editor.state.options.plants;
     if (mode === "erase") return listPlantsWithin(this.editor.shownNodes, center, radius).forEach((id) => stroke.removed.add(id));
-    const standing = [...this.editor.document.nodes, ...stroke.planted];
+    const isThicket = models.some(isTree);
+    const standing = [...this.editor.document.nodes, ...(isThicket ? [] : stroke.planted)];
     const covers = standing.filter((node) => node.kind === "water" || node.kind === "slab" || isBuildingZone(node)).map(findNodeBox);
     const isTaken = (x: number, z: number) => covers.some((cover) => isPointInBox(cover, x, z));
-    const findGround = (x: number, z: number) => (isTaken(x, z) ? null : findGroundHeight(stroke.tiles, x, z));
-    stroke.planted.push(...scatterProps({ center, radius, density, models, seed: seed * 7919 + stroke.dabs.length, group: PLANT_GROUP, findGround, standing }, this.editor.makeId));
+    const findGround = (x: number, z: number) => (isTaken(x, z) || isTrail(stroke.tiles, x, z) ? null : findGroundHeight(stroke.tiles, x, z));
+    const plan = { radius, density, models, group: PLANT_GROUP, findGround, standing, buildings: listBuildings(this.editor.document.nodes) };
+    const thicket = isThicket ? plantThicket({ ...plan, dabs: stroke.dabs, seed }, this.editor.makeId) : [];
+    if (thicket.length) stroke.planted = thicket;
+    else if (!isThicket || !stroke.planted.length) stroke.planted.push(...scatterProps({ ...plan, center, seed: seed * 7919 + stroke.dabs.length }, this.editor.makeId));
   }
 
   private finishStroke() {
     const { stroke, editor } = this;
     this.stroke = null;
     if (!stroke) return;
+    this.dressStroke(stroke);
     const edits = readStroke(stroke);
     const after = [...stroke.changed.values()];
     if (this.id === "terrain") edits.put = [...after, ...followTerrain(editor.document.nodes, this.listTiles(), after)];
@@ -163,6 +172,13 @@ export class BrushTool implements EditorTool {
     if (this.id !== "plants" || this.isGrowing) return;
     if (isDone) editor.setOptions("plants", { seed: editor.state.options.plants.seed + 1 });
     else if (!editor.state.notice) editor.notify(editor.state.options.plants.mode === "erase" ? "Тут немає рослин, які можна прибрати." : "Тут немає вільного рівного місця для рослин.");
+  }
+
+  /// Круча дістає уступи, а стежка — нерівний край, щойно мазок скінчено. Наступне «Згладити» їх уже не повертає.
+  private dressStroke(stroke: Stroke) {
+    const before = this.listTiles();
+    const dressed = stroke.isLift ? carveLedges(before, stroke.tiles, this.editor.state.options.terrain.radius) : this.id === "paint" ? trimPath(before, stroke.tiles, this.editor.state.options.paint.paint) : null;
+    if (dressed) take(stroke, dressed.filter((tile, index) => tile !== before[index]));
   }
 
   private nameStroke(stroke: Stroke): string {

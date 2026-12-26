@@ -6,7 +6,6 @@ import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { findPropSpec } from "@/rules/world3d/props";
 import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
-import { buildSaltWorld } from "@/rules/world3d/templates/salt";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { findThingOnRay, listWorldThings } from "@/rules/world3d/things";
@@ -22,6 +21,7 @@ import { RockCut } from "@/components/games/world3d/rock-cut";
 import { WorldNavigator } from "@/components/games/world3d/session/world-navigator";
 import type { ActorCrew, CrewActor } from "@/components/games/world3d/actors/actor-crew";
 import type { WorldStage } from "@/components/games/world3d/world-stage";
+import { buildLinedSaltWorld } from "./lined-salt";
 
 const FRAME = 1 / 60;
 const { nodes } = buildMillWorld();
@@ -286,10 +286,12 @@ describe("Герой не губиться", () => {
   });
 
   describe("річ під стелею", () => {
-    const tavern = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Таверна")!.build();
+    const built = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Таверна")!.build();
+    const onWall = built.find((node) => node.kind === "light" && node.style === "lantern" && node.at[1] < 3000)!;
+    const underCeiling = { ...onWall, id: "under-ceiling", at: [1000, 2500, -1400] } as WorldNode;
+    const tavern = [...built, underCeiling];
     const inn = { nodes: tavern, space: buildWorldSpace(tavern, EMPTY_RUNTIME) };
     const chandeliers = tavern.filter((node): node is PropNode => node.kind === "prop" && node.model === "chandelier");
-    const hung = tavern.filter((node) => node.kind === "light" && node.style === "lantern" && node.at[1] < 3000);
     const stool = tavern.find((node): node is PropNode => node.kind === "prop" && node.model === "stool")!;
     /// Герой на нижніх сходинках: стеля вже схована, а люстра сама ще не «над головою».
     const hall: Vec3Mm = [0, 460, 800];
@@ -297,16 +299,41 @@ describe("Герой не губиться", () => {
 
     it.each(QUARTERS)("люстра й ліхтар зникають разом зі схованим поверхом, погляд %s", (yaw) => {
       const { cutaway } = openView(hall, yaw, 15, inn);
-      expect([chandeliers.length, hung.length]).toEqual([3, 1]);
-      for (const { id } of [...chandeliers, ...hung]) expect(cutaway.findTopLimit(id)).toBe(-Infinity);
+      expect(chandeliers).toHaveLength(3);
+      for (const { id } of [...chandeliers, underCeiling]) expect(cutaway.findTopLimit(id)).toBe(-Infinity);
       expect(cutaway.findTopLimit(stool.id)).toBe(Infinity);
+    });
+
+    it("ліхтар на гаку лишається зі своєю стіною й зникає, щойно її зрізано", () => {
+      const [facing, behind] = [0, Math.PI].map((yaw) => openView(hall, yaw, 15, inn).cutaway);
+      for (const { id } of [onWall, built.find((node) => node.kind === "prop" && node.model === "lanternHook")!]) expect([facing, behind].map((view) => view.findTopLimit(id)), id).toEqual([Infinity, -Infinity]);
+    });
+
+    it("ліхтар на стовпі не висить у повітрі, коли стовп зрізано", () => {
+      const nodes = LIBRARY_ASSEMBLIES.find(({ name }) => name === "Млин")!.build();
+      const hook = nodes.find((node) => node.kind === "prop" && node.model === "lanternHook")!;
+      const lamp = nodes.find((node) => node.kind === "light" && Math.hypot(node.at[0] - hook.at[0], node.at[2] - hook.at[2]) < 600)!;
+      const view = openView([-4200, 0, -6000], 0.35, 6, { nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) });
+      expect(view.cutaway.findTopLimit("post-3")).toBeLessThan(lamp.at[1]);
+      for (const { id } of [hook, lamp]) expect(view.cutaway.findTopLimit(id), id).toBe(-Infinity);
+      view.cutaway.isWhole = true;
+      view.settle();
+      for (const { id } of [hook, lamp]) expect(view.cutaway.findTopLimit(id), id).toBe(Infinity);
+    });
+
+    it.each(QUARTERS)("стовпи ґанку сходять до пʼят, а балка щезає разом із дашком, а знадвору цілі, погляд %s", (yaw) => {
+      const posts = built.filter(({ id }) => id.startsWith("library-awning-post"));
+      const [inside, outside] = [hall, [9000, 0, 9000] as Vec3Mm].map((at) => openView(at, yaw, 15, inn).cutaway);
+      expect(posts).toHaveLength(2);
+      for (const { id } of posts) expect([inside.findTopLimit(id), outside.findTopLimit(id)]).toEqual([60, Infinity]);
+      expect([inside, outside].map((view) => view.findTopLimit("library-awning-beam"))).toEqual([-Infinity, Infinity]);
     });
 
     it("доки поверх над ними цілий, висять на місці", () => {
       const view = openView(hall, 0, 15, inn);
       view.cutaway.isWhole = true;
       view.settle();
-      for (const { id } of [...chandeliers, ...hung]) expect(view.cutaway.findTopLimit(id)).toBe(Infinity);
+      for (const { id } of [...chandeliers, underCeiling, onWall]) expect(view.cutaway.findTopLimit(id)).toBe(Infinity);
       const upstairs = openView([-1500, 3048, 0], 0, 15, inn).cutaway;
       for (const { id } of chandeliers) expect(upstairs.findTopLimit(id)).toBe(Infinity);
     });
@@ -408,7 +435,7 @@ describe("Герой не губиться", () => {
   });
 
   it("пласти ближньої стіни печери ховаються, дальньої лишаються, а від першої особи всі на місці", () => {
-    const { nodes } = buildSaltWorld();
+    const { nodes } = buildLinedSaltWorld();
     const cave = { nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) };
     const rocks = nodes.filter((node): node is PropNode => node.kind === "prop" && ["rockStrata", "rockLedge"].includes(node.model) && node.id.startsWith("salt-lake-"));
     const vault = nodes.find((node) => node.id === "salt-vault-lake") as RoofNode;
@@ -445,7 +472,7 @@ describe("Герой не губиться", () => {
   });
 
   describe("пласт на зрізаній скелі", () => {
-    const { nodes: list } = buildSaltWorld();
+    const { nodes: list } = buildLinedSaltWorld();
     const cave = { nodes: list, space: buildWorldSpace(list, EMPTY_RUNTIME) };
     const faces: ReadonlySet<string> = new Set(["rockStrata", "rockLedge", "rockHeap"]);
 
@@ -501,7 +528,7 @@ describe("Герой не губиться", () => {
   });
 
   it("сховане склепіння печери не ловить дотику: приціл лягає на підлогу під ним", () => {
-    const salt = buildSaltWorld();
+    const salt = buildLinedSaltWorld();
     const cave = { nodes: salt.nodes, space: buildWorldSpace(salt.nodes, EMPTY_RUNTIME) };
     for (const yaw of QUARTERS) {
       const view = openView([2500, 0, 2000], yaw, 24, cave);

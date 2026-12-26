@@ -4,7 +4,7 @@ import spells2024 from "../../../../data/2024/normalized/spells.json";
 import { buildSpellSlug } from "@/lib/spell-link";
 import type { Ruleset } from "@/rules/types";
 import type { EffectPresentation, EffectStep } from "@/rules/world3d/spells/effect-steps";
-import { COMMON_2024, COMMON_SPELLS } from "@/rules/world3d/spells/common-presentations";
+import { COMMON_SPELLS } from "@/rules/world3d/spells/common-presentations";
 import { findFrontMs, findFrontTime, scheduleEffect } from "@/rules/world3d/spells/effect-timing";
 import { chooseSteps, findPresentation, type ShownFacts } from "@/rules/world3d/spells/find-presentation";
 import { buildCasting, findSchoolLook } from "@/rules/world3d/spells/school-casting";
@@ -38,7 +38,7 @@ describe("дванадцять еталонних заклинань", () => {
   });
 
   it("не знають чужих ключів", () => {
-    expect(findSpellPresentation("RULES_2014", "wish")).toBeNull();
+    expect(findSpellPresentation("RULES_2014", "unlisted-spell")).toBeNull();
     expect(findSpatialProfile("RULES_2014", "unlisted-spell")).toBeNull();
   });
 });
@@ -50,7 +50,7 @@ function expectComplete(shown: EffectPresentation) {
   Object.values(shown.palette).forEach((color) => expect(color).toMatch(/^#[0-9a-f]{6}$/));
 }
 
-const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables"];
+const LASTING_KINDS = ["cloud", "wash", "circles", "slash", "beam", "flight", "crystals", "strands", "facet", "weave", "seam", "spirits", "veil", "syllables", "figure"];
 /// Після дотику має лишитися хоч щось видиме, хай і без жодної рухливої частинки.
 function expectCalm(steps: readonly EffectStep[]) {
   expect(steps.filter((step) => ["flash", "sparks", "vortex"].includes(step.kind) || (step.kind === "gather" && step.motes > 0))).toEqual([]);
@@ -58,7 +58,7 @@ function expectCalm(steps: readonly EffectStep[]) {
 }
 
 describe("найуживаніші заклинання", () => {
-  const COMMON = Object.keys(COMMON_SPELLS);
+  const COMMON = PRESENTED_SPELLS.filter((key) => !REFERENCE.includes(key));
   const fillsZone = ({ steps }: EffectPresentation) => steps.some((step) => step.kind === "strands" || ("meters" in step && step.meters === null) || ("opensMs" in step && step.kind === "sparks"));
 
   it.each(EDITIONS.flatMap((ruleset) => COMMON.filter((key) => CATALOGS[ruleset].has(key)).map((key) => ({ ruleset, key }))))("$key у $ruleset", ({ ruleset, key }) => {
@@ -67,14 +67,18 @@ describe("найуживаніші заклинання", () => {
     if (fillsZone(shown)) expect(findSpatialProfile(ruleset, key)?.shape, "зону малює правило, а не показ").toBeTruthy();
   });
 
-  it("усі є в каталозі", () => {
+  it("усі є в каталозі 2014", () => {
     expect(COMMON.filter((key) => !CATALOGS.RULES_2014.has(key))).toEqual([]);
-    expect(COMMON.filter((key) => !CATALOGS.RULES_2024.has(key))).toEqual(["aganazzars-scorcher"]);
   });
 
-  it("не перекривають еталонів і міняються лише там, де інше правило", () => {
-    expect(COMMON.filter((key) => REFERENCE.includes(key))).toEqual([]);
-    expect(Object.keys(COMMON_2024)).toEqual(["acid-splash"]);
+  it.each(["chill-touch", "sleep", "sorcerous-burst"])("%s у 2024 має власний показ", (key) => {
+    const shown = findSpellPresentation("RULES_2024", key)!;
+    expectComplete(shown);
+    expect(shown).not.toBe(findSpellPresentation("RULES_2014", key));
+    if (fillsZone(shown)) expect(findSpatialProfile("RULES_2024", key)?.shape).toBeTruthy();
+  });
+
+  it("міняються лише там, де інше правило", () => {
     expect(findSpellPresentation("RULES_2014", "acid-splash")!.recipe).toBe("projectile");
     expect(findSpellPresentation("RULES_2024", "acid-splash")!.recipe).toBe("zone");
   });
@@ -224,10 +228,10 @@ describe("чаклування без цілі", () => {
   const STRIKES = ["flight", "beam", "slash", "crystals"];
   const everySpell = EDITIONS.flatMap((ruleset) => [...PRESENTED_SPELLS, "unlisted-spell"].map((spell) => ({ ruleset, spell })));
 
-  it.each(everySpell)("$spell у $ruleset видно без польоту, удару й відповіді на влучання", ({ ruleset, spell }) => {
+  it.each(everySpell)("$spell у $ruleset видно без польоту, удару й відповіді на влучання (денне сяйво — не удар)", ({ ruleset, spell }) => {
     const shown = findPresentation({ ...cast, ruleset, spell });
     expectComplete(shown);
-    expect(shown.steps.filter((step) => STRIKES.includes(step.kind) || "when" in step)).toEqual([]);
+    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || "when" in step)).toEqual([]);
     expect(shown.sounds.filter((sound) => "when" in sound)).toEqual([]);
   });
 
@@ -248,7 +252,7 @@ describe("чаклування без цілі", () => {
   });
 
   it("чари без шкоди на комусь обіймають його фігурою школи, а не спалахом", () => {
-    const shown = findPresentation({ ...cast, isOwnCast: false, ruleset: "RULES_2014", spell: "charm-person" });
+    const shown = findPresentation({ ...cast, isOwnCast: false, ruleset: "RULES_2014", spell: "bane" });
     expect(shown.palette).toEqual(findSchoolLook("enchantment").palette);
     expect(shown.steps.some(({ kind }) => kind === "flash" || kind === "slash")).toBe(false);
   });
@@ -258,7 +262,7 @@ describe("заклинання без власного вигляду", () => {
   it("відрізняються від тих, що його мають", () => {
     for (const ruleset of EDITIONS) {
       expect(PRESENTED_SPELLS.every((key) => findSpellPresentation(ruleset, key) !== null)).toBe(true);
-      expect(findSpellPresentation(ruleset, "charm-person")).toBeNull();
+      expect(findSpellPresentation(ruleset, "bane")).toBeNull();
     }
   });
 });

@@ -28,6 +28,7 @@ import { findRestPers, takeLongRest, takeShortRest } from "@/server/db/rest";
 import { findSpellcastingSlotState } from "@/server/db/spell-slots";
 import { signalPersRooms } from "@/server/db/game-sessions";
 import { endZonesOfFallenHero } from "@/server/db/game-world-zone-end";
+import { leaveFormOfFallenHero } from "@/server/db/wildshape";
 
 export type ApplyOfflineOperationResult =
   | { ok: true; duplicate: boolean }
@@ -127,7 +128,10 @@ export async function applyPersFieldOperationIn(tx: Prisma.TransactionClient, us
   if (operation.kind === "death-saves" && deathHpThreshold !== null) return { ok: true, duplicate: false };
   const next = applyOfflineOperation({ ...pers, ...maxima, deathHpThreshold }, operation);
   await tx.pers.update({ where: { persId: operation.persId }, data: buildPersUpdate(operation, next) });
-  if (operation.kind === "hp" && pers.currentHp > 0 && next.currentHp <= 0) await endZonesOfFallenHero(tx, operation.persId);
+  if (operation.kind === "hp" && pers.currentHp > 0 && next.currentHp <= 0) {
+    await endZonesOfFallenHero(tx, operation.persId);
+    await leaveFormOfFallenHero(tx, operation.persId);
+  }
 
   return { ok: true, duplicate: false };
 }

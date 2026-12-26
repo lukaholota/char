@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, type InterleavedBufferAttribute } from "three";
 import type { BoundFacts, BoundPart, HeroCore } from "./hero-library";
 import type { HeroBody } from "./shape-body";
 
@@ -34,6 +34,21 @@ export function buildSkin(core: HeroCore, { spots }: HeroBody, normals: Float32A
   geometry.setAttribute("skinWeight", new BufferAttribute(Uint8Array.from(spreadToCorners(core.boneShares, core.corners, 4)), 4, true));
   geometry.setIndex(new BufferAttribute(Uint32Array.from(core.index), 1));
   return geometry;
+}
+
+/// Лишає точки, на які посилаються трикутники: тіло під одягом даремно лежало б у відеопамʼяті. Для малих сіток вистачає коротких номерів.
+export function dropUnusedCorners(geometry: BufferGeometry): BufferGeometry {
+  const index = geometry.index!.array;
+  const places = new Int32Array(geometry.attributes.position.count).fill(-1);
+  const kept: number[] = [];
+  for (const corner of index) if (places[corner] < 0) places[corner] = kept.push(corner) - 1;
+  const pick = ({ array, itemSize, normalized }: BufferAttribute | InterleavedBufferAttribute) => {
+    const values = array.slice(0, kept.length * itemSize);
+    kept.forEach((corner, at) => { for (let by = 0; by < itemSize; by += 1) values[at * itemSize + by] = array[corner * itemSize + by]; });
+    return new BufferAttribute(values, itemSize, normalized);
+  };
+  for (const [name, attribute] of Object.entries(geometry.attributes)) geometry.setAttribute(name, pick(attribute));
+  return geometry.setIndex(Array.from(index, (corner) => places[corner]));
 }
 
 function spreadToCorners(values: ArrayLike<number>, corners: ArrayLike<number>, width: number): Float32Array {

@@ -1,4 +1,5 @@
 import { EMPTY_RUNTIME, WORLD_LIMITS, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
+import { findRuinTrouble } from "@/rules/world3d/edit/wall-load";
 import { isWallWhole, parseWorldNode, parseWorldSettings } from "@/rules/world3d/parse";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { applyEdits, applyStep, buildStep, isSameValue, makeRandomId, sortNodes, type NodeEdits, type WorldStep } from "@/rules/world3d/edit/document";
@@ -160,6 +161,7 @@ export class WorldEditor {
     this.tool.cancel?.();
     this.showGesture(null);
     this.tool = openTool(tool, this);
+    if (tool !== this.state.tool) this.store.setState({ left: this.state.selection });
     this.store.setState({ tool, panel: this.state.panel && "tool", hint: this.tool.hint, reading: null, canFinish: false, notice: null, ...(tool !== "select" && { selection: [], openingId: null }) });
     this.applyWorkView();
   }
@@ -350,6 +352,8 @@ export class WorldEditor {
     if (this.document.nodes.length + added > WORLD_LIMITS.nodes) return `У сцені вже ${this.document.nodes.length} обʼєктів, а межа — ${WORLD_LIMITS.nodes}. Обʼєднайте дрібне або винесіть частину в іншу сцену.`;
     if (step.changes.some(({ before, after }) => before?.isLocked && (!after || after.isLocked))) return LOCKED_NOTICE;
     if (step.settings && step.settings.after.levels.length > WORLD_LIMITS.levels) return `У світі вже ${WORLD_LIMITS.levels} поверхів — це межа. Приберіть зайвий у «Світі» або будуйте на наявному.`;
+    const ruinTrouble = findRuinTrouble(this.document, step);
+    if (ruinTrouble) return ruinTrouble;
     if (step.changes.some(({ after }) => after?.kind === "wall" && !isWallWhole(after))) return "Отвори не вміщуються в таку стіну. Спершу зменште, посуньте або приберіть зайвий отвір.";
     const isBroken = step.changes.some(({ after }) => after && !parseWorldNode(after)) || (step.settings && !parseWorldSettings(step.settings.after));
     return isBroken ? "Такий розмір або місце вийшли за межі світу. Спробуйте менше значення." : null;

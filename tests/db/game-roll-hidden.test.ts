@@ -126,6 +126,20 @@ describe("журнал про невидиму істоту", () => {
     expect(await readJournal(table, "gm")).toMatchObject([{ label: `${NAME} · Укус`, from: wolf }, { target: expect.stringContaining(NAME), damage: 3 }, { saves: ["Герой player", expect.stringContaining(NAME)] }, { label: `Скасовано: ${NAME} · Укус` }]);
   });
 
+  it("назва з « · » чи «: » усередині не просочується ні в удар, ні в скасування — і з номером копії теж", async () => {
+    const table = await createTable();
+    const name = "Рада: Тінь · Ворон";
+    await placeCreature(table, name);
+    const raven = await placeCreature(table, name);
+    await toggleInvisible(table, raven);
+    const strike = await insertEvent(table.sessionId, table.gm.id, buildDraft({ label: `${name} 2 · Дзьоб`, fromCreatureId: raven }));
+    await cancelGameRoll(table.sessionId, table.gm.id, strike.seq);
+
+    expect((await readJournal(table, "player")).map(({ label }) => label)).toEqual(["Дзьоб", "Скасовано: Дзьоб"]);
+    expect(JSON.stringify(await listEventsAfter(table.sessionId, table.viewers.gm, 0, 50))).not.toContain("hiddenRoller");
+    expect((await readJournal(table, "gm")).map(({ label }) => label)).toEqual([`${name} 2 · Дзьоб`, `Скасовано: ${name} 2 · Дзьоб`]);
+  });
+
   it("лист упізнає свою шкоду за тим самим номером рядка, хоч істоту сховано", async () => {
     const table = await createTable();
     const wolf = await placeCreature(table, NAME);

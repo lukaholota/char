@@ -3,18 +3,18 @@
 import { toast } from "sonner";
 import { create } from "zustand";
 import { readHeroTargetPersId, readRollTargetCreatureId } from "@/lib/stores/gameSessionStore";
-import type { DiceRollAction, DiceRollContext } from "@/lib/stores/diceUIStore";
+import type { AimSpending, DiceRollAction, DiceRollContext } from "@/lib/stores/diceUIStore";
 import { findGameRollKind } from "@/rules/game-roll-target";
 import { addTargetPick, groupTargetPicks, removeTargetPick, splitRollTargets, toggleUniqueTargetPick, type RollTargetRef, type TargetPickGroup } from "@/rules/map-target-picks";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { findPressedAction } from "@/lib/components/dice/roll-contexts";
 import type { HeroRollKind } from "@/rules/game-roll-hero-target";
-import { findMapRoomId, showMapForPicking } from "./area-cast";
+import { cancelAreaCast, findMapRoomId, showMapForPicking } from "./area-cast";
 import { findActionRollKind, isAimedAtHeroes } from "./build-game-roll";
 import { useGameSessionLiveStore } from "./game-session-live-store";
 import { openRollOrRollQuietly } from "./quiet-attack-roll";
 
-type TargetPicking = { sessionId: number; maxPicks: number; picks: RollTargetRef[] };
+type TargetPicking = { sessionId: number; maxPicks: number; picks: RollTargetRef[]; spending?: AimSpending };
 /// isHeal — лікування: на мапі обирають лише героїв.
 export type RollTargeting = TargetPicking & { roll: DiceRollContext; isHeal: boolean };
 /// «Благословення» нічого не кидає: обрані цілі отримують позначку на токені.
@@ -25,7 +25,7 @@ export const useMapTargetingStore = create<{ targeting: MapTargeting | null }>((
 
 /// Атака чи шкода по одній цілі в кімнаті з мапою: ціль обирають дотиком по токену, як у BG3.
 /// Одна ціль, уже закріплена, — кидок іде одразу, без зайвого кроку; промені й дротики завжди розводять на мапі.
-export function startMapTargeting(roll: DiceRollContext): boolean {
+export function startMapTargeting({ spending, ...roll }: DiceRollContext): boolean {
   const sessionId = findMapRoomId();
   const view = useGameSessionLiveStore.getState().view;
   const kind = view ? findTargetedRollKind(roll, view) : null;
@@ -34,9 +34,16 @@ export function startMapTargeting(roll: DiceRollContext): boolean {
   const maxPicks = roll.targetPicks?.count ?? 1;
   const sticky = isHeal ? null : readStickyTarget(sessionId, roll);
   if (maxPicks === 1 && sticky) return false;
-  useMapTargetingStore.setState({ targeting: { sessionId, roll, isHeal, maxPicks, picks: sticky ? [sticky] : [] } });
-  showMapForPicking();
+  openTargeting({ sessionId, roll, isHeal, maxPicks, picks: sticky ? [sticky] : [], spending });
   return true;
+}
+
+/// Новий приціл закриває попередній — і вибір цілі, і зону.
+function openTargeting(targeting: MapTargeting) {
+  cancelMapTargeting();
+  cancelAreaCast();
+  useMapTargetingStore.setState({ targeting });
+  showMapForPicking();
 }
 
 function findTargetedRollKind(roll: DiceRollContext, view: GameSessionView): HeroRollKind | "save" | null {
@@ -65,9 +72,11 @@ export function unpickMapTarget(target: RollTargetRef) {
   if (targeting) useMapTargetingStore.setState({ targeting: { ...targeting, picks: removeTargetPick(targeting.picks, target) } });
 }
 
-/// Скасування нічого не витрачає: кидок ще не відкривався, комірку лист знімає лише після кидка.
+/// Закриває вибір цілі без кидка й повертає витрачене на закляття.
 export function cancelMapTargeting() {
+  const { targeting } = useMapTargetingStore.getState();
   useMapTargetingStore.setState({ targeting: null });
+  targeting?.spending?.giveBack();
 }
 
 /// picks — замість обраних, щоб «Без цілі» кинуло кидок, нікого не зачепивши.
@@ -76,6 +85,7 @@ export function confirmMapTargets(view: GameSessionView, picks?: RollTargetRef[]
   if (!targeting || !("roll" in targeting)) return;
   useMapTargetingStore.setState({ targeting: null });
   const [first] = buildTargetRolls({ ...targeting, picks: picks ?? targeting.picks }, (target) => findTargetName(view, target));
+  targeting.spending?.keep?.();
   openRollOrRollQuietly(first);
 }
 
@@ -110,21 +120,30 @@ export function findTargetName(view: GameSessionView, target: RollTargetRef): st
 }
 
 /// Цілей стільки, скільки дає комірка: 3 на першому колі й ще одна за кожне коло вище, як у правилах обох редакцій.
-export function startBlessTargeting(title: string, slotLevel: number): boolean {
+export function startBlessTargeting(title: string, slotLevel: number, spending?: AimSpending): boolean {
   const sessionId = findMapRoomId();
   if (sessionId === null) return false;
-  useMapTargetingStore.setState({ targeting: { sessionId, blessing: { title }, maxPicks: 2 + Math.max(1, slotLevel), picks: [] } });
-  showMapForPicking();
+  openTargeting({ sessionId, blessing: { title }, maxPicks: 2 + Math.max(1, slotLevel), picks: [], spending });
   return true;
 }
 
 /// Вибір лишається, доки сервер не прийняв: при обриві звʼязку досить натиснути ще раз.
+/// Поки сервер відповідає, закритий приціл слот не повертає: благословення могло вже спрацювати.
 export async function confirmBlessing(view: GameSessionView): Promise<void> {
   const { targeting } = useMapTargetingStore.getState();
   if (!targeting || !("blessing" in targeting) || !targeting.picks.length) return;
+  const { spending, ...sent } = targeting;
+  useMapTargetingStore.setState({ targeting: sent });
   const result = await import("@/lib/actions/game-sessions").then(({ blessRoomTargetsAction }) => blessRoomTargetsAction(targeting.sessionId, splitRollTargets(targeting.picks))).catch(() => null);
-  if (!result?.ok) return void toast.error(result?.error ?? "Не вдалося накласти благословення — перевірте звʼязок і спробуйте ще раз");
-  if (useMapTargetingStore.getState().targeting === targeting) useMapTargetingStore.setState({ targeting: null });
+  const current = useMapTargetingStore.getState().targeting;
+  const open = current && "blessing" in current && current.blessing === targeting.blessing ? current : null;
+  if (!result?.ok) {
+    if (open) useMapTargetingStore.setState({ targeting: { ...open, spending } });
+    else spending?.giveBack();
+    return void toast.error(result?.error ?? "Не вдалося накласти благословення — перевірте звʼязок і спробуйте ще раз");
+  }
+  if (open) useMapTargetingStore.setState({ targeting: null });
+  spending?.keep?.();
   const names = targeting.picks.map((target) => findTargetName(view, target)).join(", ");
   toast.success(`«${targeting.blessing.title}»: ${names}`, { description: "+к4 до атак і ряткидків, поки триває концентрація" });
 }

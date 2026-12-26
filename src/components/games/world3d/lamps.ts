@@ -2,11 +2,14 @@ import { Group, PointLight, ShaderChunk, Vector3, type MeshDistanceMaterial } fr
 import { isLightOn, type LightNode, type LightStyle, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { findOwnLights } from "@/rules/world3d/prop-lights";
 import { findOwnShare, isCutAway, pickSpread, pickWallLayers, probeLamp, rateProbe, type FindClear, type FindHolder, type LampView, type Probe } from "./lamp-choice";
-import { hashText, hexTint } from "./mesh-writer";
+import { findGlowTint, isFlame } from "./exposure";
+import { hashText } from "./mesh-writer";
 import { buildShadowMap } from "./shadow-map";
+import { createSpareFlames } from "./world-material";
 
-type Lamp = { id: string; at: Vector3; color: readonly [number, number, number]; power: number; reach: number; flame: number; layer: number; softness: number; flicker: number; seed: number };
+type Lamp = { id: string; at: Vector3; color: readonly [number, number, number]; power: number; reach: number; flame: number; layer: number; style: LightStyle; softness: number; flicker: number; seed: number };
 type Beam = Probe & { lampId: string; seen: number };
+type Spare = { lamp: Lamp; share: number };
 type Slot = { light: PointLight; lamp: Lamp | null; share: number; isStale: boolean };
 
 const FLICKERS = { hearth: 0.2, torch: 0.17, candle: 0.1, lantern: 0.045, crystal: 0, bare: 0 } as const;
@@ -22,7 +25,11 @@ ShaderChunk.lights_pars_begin = ShaderChunk.lights_pars_begin.replace("pow( ligh
 /// Світло тягнеться трохи далі, ніж написано у вузлі, щоб край плями згасав мʼяко.
 export const LAMP_SPREAD = 1.25;
 /// Зайняте місце віддаємо лише помітно важливішому: на межі двох ліхтарів вибір не стрибає туди й назад.
-const KEEP = 2;
+const KEEP = 4;
+/// Частка світла зростає й спадає з цією швидкістю за секунду.
+const FADE = 2.2;
+/// Стіну такій лампі показує власна тінь, а не обʼєм.
+const SHADOWED_LAYER = 3;
 /// Погляд до плям ліхтарів — сотні променів крізь світ: за кадр оцінюємо кілька плям, а коло проходимо щонайбільше за пів секунди.
 const RATE_FRAMES = 30;
 /// Камера, що за кадр опинилася далі, — в іншому місці: старого світла там не видно, тож плавно змінювати його нема для кого.
@@ -30,6 +37,8 @@ const CUT_METERS = 5;
 
 /// Свічки по всьому колу люстри розмивають тінь: з однієї точки під столом лежала б різка чорна рамка.
 const SHADOW_SOFTNESS = 2.2;
+/// Вогнище — широка пляма жару, а не точка: з мʼяким краєм тінь ковадла не ріже підлогу клином.
+const HEARTH_SOFTNESS = 9;
 const WIDE_SOFTNESS: Partial<Record<string, number>> = { chandelier: 16 };
 
 /// Камін, жаровня й багаття — одного виду: відрізняє їх лише предмет, у якому горить вогонь.
@@ -40,6 +49,7 @@ const findFlameMeters = (style: LightStyle, prop?: string) => (prop === "campfir
 export class Lamps {
   readonly root = new Group();
   private readonly slots: Slot[];
+  private spares: Spare[] = [];
   private lamps: Lamp[] = [];
   private turn = 0;
   private beams: Beam[] = [];
@@ -48,7 +58,7 @@ export class Lamps {
   /// Скільком лампам дозволено світити. Світел у сцені стільки ж: їхнє число вшите в шейдери, а погашена майже нічого не коштує.
   limit: number;
 
-  constructor(count: number, private readonly hasShadows: boolean) {
+  constructor(count: number, private readonly hasShadows: boolean, private readonly spareLimit = 0, private readonly shared = createSpareFlames()) {
     this.limit = count;
     this.slots = Array.from({ length: count }, () => {
       const light = new PointLight(0xffffff, 0, 10, FIRE_METERS);
@@ -69,7 +79,7 @@ export class Lamps {
     const props = mapLampProps(nodes, lights);
     const layers = pickWallLayers(nodes.filter((node) => node.kind === "light"));
     this.lamps = lights.map((node) => ({
-      id: node.id, at: new Vector3(node.at[0] / 1000, node.at[1] / 1000, node.at[2] / 1000), color: hexTint(node.color), power: node.power * POWER_SCALE, reach: (node.reach / 1000) * LAMP_SPREAD, flame: findFlameMeters(node.style, props.get(node.id)), layer: this.hasShadows ? 0 : layers.get(node.id)!, softness: WIDE_SOFTNESS[props.get(node.id) ?? ""] ?? SHADOW_SOFTNESS, flicker: FLICKERS[node.style], seed: hashText(node.id) % 100,
+      id: node.id, at: new Vector3(node.at[0] / 1000, node.at[1] / 1000, node.at[2] / 1000), color: findGlowTint(node), power: node.power * POWER_SCALE, reach: (node.reach / 1000) * LAMP_SPREAD, flame: findFlameMeters(node.style, props.get(node.id)), layer: layers.get(node.id)!, style: node.style, softness: WIDE_SOFTNESS[props.get(node.id) ?? ""] ?? (node.style === "hearth" ? HEARTH_SOFTNESS : SHADOW_SOFTNESS), flicker: FLICKERS[node.style], seed: hashText(node.id) % 100,
     }));
     this.aim((lamp) => {
       const known = this.beams.filter(({ lampId }) => lampId === lamp.id);
@@ -100,11 +110,12 @@ export class Lamps {
     const lit = new Set(this.slots.map(({ lamp }) => lamp?.id));
     const held: typeof lit = isCut ? new Set() : lit;
     this.rateSome(view, held);
-    const chosen = this.choose(view, findStrength, held);
+    const wished = this.choose(view, findStrength, held);
+    const chosen = wished.slice(0, this.limit);
     const waiting = chosen.filter(({ id }) => !lit.has(id));
     for (const slot of this.slots) {
       const wanted = slot.lamp && chosen.find(({ id }) => id === slot.lamp!.id);
-      slot.share = Math.min(1, Math.max(0, slot.share + (wanted ? seconds : -seconds) * 2.2));
+      slot.share = Math.min(1, Math.max(0, slot.share + (wanted ? seconds : -seconds) * FADE));
       if (wanted && wanted !== slot.lamp) this.place(slot, wanted);
       if (!wanted && (isCut || slot.share <= 0)) {
         this.place(slot, waiting.shift() ?? null);
@@ -113,11 +124,33 @@ export class Lamps {
       }
       const { lamp, light, share } = slot;
       if (!lamp) { light.intensity = 0; continue; }
-      const waver = Math.sin(time * 11 + lamp.seed) * 0.4 + Math.sin(time * 17.3 + lamp.seed * 2.1) * 0.3 + Math.sin(time * 5.1 + lamp.seed * 0.7) * 0.3;
       /// Квадрат частки: оку згасання здається рівномірним, без ривка на початку розгоряння.
-      light.intensity = lamp.power * findStrength(lamp.at) * share * share * (1 + waver * lamp.flicker);
+      light.intensity = findPower(lamp, time) * findStrength(lamp.at) * share * share;
     }
+    this.fadeSpares(wished, isCut ? 1 : seconds * FADE);
+    this.showSpares(time, findStrength);
     this.refreshOneShadow();
+  }
+
+  /// Полумʼя, яке видно, ніколи не лишається без плями: не вистачило місця — світить запасна.
+  private fadeSpares(wished: readonly Lamp[], step: number) {
+    const known = new Map(this.spares.map(({ lamp, share }) => [lamp.id, share]));
+    const lit = wished.filter(({ style }) => isFlame(style)).map((lamp) => ({ lamp, share: Math.min(1, (known.get(lamp.id) ?? 0) + step) }));
+    const fading = this.spares.filter(({ lamp }) => !lit.some((spare) => spare.lamp.id === lamp.id)).map(({ lamp, share }) => ({ lamp, share: share - step }));
+    this.spares = [...lit, ...fading.filter(({ share }) => share > 0)];
+  }
+
+  /// Запасна пляма поступається рівно тим, що вже дає справжнє світло: підміну одного другим не видно.
+  private showSpares(time: number, findStrength: (at: Vector3) => number) {
+    const taken = new Map(this.slots.map(({ lamp, share }) => [lamp?.id, share * share]));
+    const dim = this.spares.map((spare) => ({ spare, lamp: spare.lamp, power: findPower(spare.lamp, time) * findStrength(spare.lamp.at) * spare.share ** 2 * (1 - (taken.get(spare.lamp.id) ?? 0)) })).filter(({ power }) => power > 0.001);
+    /// Кому не вистачило й запасної, згодом розгоряється з нуля, а не спалахує.
+    for (const { spare } of dim.splice(this.spareLimit)) spare.share = 0;
+    this.shared.uSpareCount.value = dim.length;
+    dim.forEach(({ lamp: { at, reach, color, flame, layer }, power }, index) => {
+      this.shared.uSpareFlames.value[index * 2].set(at.x, at.y, at.z, reach);
+      this.shared.uSpareFlames.value[index * 2 + 1].set(color[0] * power, color[1] * power, color[2] * power, flame + layer * 8);
+    });
   }
 
   private rateSome(view: LampView, held: ReadonlySet<string | undefined>) {
@@ -129,6 +162,7 @@ export class Lamps {
     }
   }
 
+  /// Перші limit ламп дістають місця, решта — запасні плями.
   private choose(view: LampView, findStrength: (at: Vector3) => number, held: ReadonlySet<string | undefined>): Lamp[] {
     const worths = new Map<string, number>();
     for (const { lampId, seen } of this.beams) worths.set(lampId, (worths.get(lampId) ?? 0) + seen);
@@ -141,7 +175,9 @@ export class Lamps {
     };
     /// Вільне місце теж не для лампи зі схованого поверху: без тіней вона світила б крізь перекриття.
     const isUseless = ({ id, at }: Lamp) => !worths.get(id) && isCutAway(at, id, view);
-    return pickSpread(this.lamps.filter((lamp) => !isUseless(lamp)), this.limit, findClaim);
+    const ranked = pickSpread(this.lamps.filter((lamp) => !isUseless(lamp)), this.lamps.length, findClaim);
+    const dim = ranked.slice(this.limit).filter(({ id, style }) => isFlame(style) && worths.get(id));
+    return [...ranked.slice(0, this.limit), ...dim.slice(0, this.spareLimit)];
   }
 
   /// Тінь одного ліхтаря — шість проходів усієї сцени, тож за кадр оновлюється лише один, по черзі.
@@ -168,7 +204,7 @@ export class Lamps {
     slot.light.position.copy(lamp.at);
     slot.light.color.setRGB(...lamp.color);
     slot.light.distance = lamp.reach;
-    slot.light.decay = lamp.flame + lamp.layer * 8;
+    slot.light.decay = lamp.flame + (this.hasShadows ? SHADOWED_LAYER : lamp.layer) * 8;
     slot.light.shadow.radius = lamp.softness;
     slot.light.shadow.camera.far = lamp.reach;
     slot.light.shadow.camera.updateProjectionMatrix();
@@ -176,11 +212,16 @@ export class Lamps {
   }
 }
 
-/// Чаша, стовп і держак просто під вогнем не заступають його: інакше під кожним світильником лежить чорна пляма. Рівна підлога заступає далі — під нею інша кімната.
+function findPower({ power, seed, flicker }: Lamp, time: number): number {
+  const waver = Math.sin(time * 11 + seed) * 0.4 + Math.sin(time * 17.3 + seed * 2.1) * 0.3 + Math.sin(time * 5.1 + seed * 0.7) * 0.3;
+  return power * (1 + waver * flicker);
+}
+
+/// Чаша, стовп і держак просто під вогнем не заступають його: інакше під кожним світильником лежить чорна пляма. Стільниця ширша за свічник, тож із нею ціле коло; підлога заступає далі — під нею інша кімната.
 export function spareFixtures(material: MeshDistanceMaterial) {
   const patch = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     patch.call(material, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace("float dist = length", "vec3 away = vWorldPosition - referencePosition; vec3 facing = normalize(cross(dFdx(away), dFdy(away))); if (away.y < .12 && away.y > -1.7 && length(away.xz) < .42 && (away.y > -.55 || abs(facing.y) < .998)) discard;\n\tfloat dist = length");
+    shader.fragmentShader = shader.fragmentShader.replace("float dist = length", "vec3 away = vWorldPosition - referencePosition; vec3 facing = normalize(cross(dFdx(away), dFdy(away))); bool isFlat = abs(facing.y) > .998; float aside = length(away.xz); if (away.y < .12 && (aside < .42 && away.y > (isFlat ? -.55 : -1.7) || isFlat && aside < .8 && away.y > -.55)) discard;\n\tfloat dist = length");
   };
 }

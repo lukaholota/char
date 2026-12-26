@@ -5,7 +5,8 @@ import { PLAYER_DASHES } from "@/rules/world3d/combat/budget-offers";
 import { addFall, findLostFlight } from "@/rules/world3d/combat/footing";
 import { isLeapProfile } from "@/rules/world3d/combat/leap";
 import { isTaken } from "@/rules/world3d/movement/crowd";
-import { checkTeleport, type Fall, findFreePlace, findGroupPlaces, findPushEnd, type Push, type StandingPlace } from "@/rules/world3d/movement/place";
+import { measureLength } from "@/rules/world3d/movement/line";
+import { checkTeleport, type Fall, findFreePlace, findGroupPlaces, findPushEnd, type Push, type StandingPlace, stayAtEdge } from "@/rules/world3d/movement/place";
 import type { PathRequest, WorldMoveMode, WorldPath } from "@/rules/world3d/path";
 import { countPassedPoints, planPath } from "@/rules/world3d/path-plan";
 import { buildActorKey, type WorldActorRef, type WorldCommand } from "@/rules/world3d/protocol";
@@ -13,18 +14,19 @@ import { BLOCKS_SIGHT } from "@/rules/world3d/solids";
 import { STEP_UP_MM } from "@/rules/world3d/space";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { canAct, findFacing, findMoveDurationMs, findSpendAfterChange } from "@/rules/world3d/turn";
-import { findDistanceMm, formatFeet, roundVec, toMm, type Vec3Mm } from "@/rules/world3d/units";
+import { findDistanceMm, formatFeet, roundVec, toMm, toShownFeet, type Vec3Mm } from "@/rules/world3d/units";
 import { listBodyPoints } from "@/rules/world3d/volumes";
 import { blockRays, buildMoveZones, listSolidZones } from "@/rules/world3d/zone-space";
 import { toAbilityView, type MoveStats, type WorldActor } from "@/server/db/game-world-actors";
 import { toJson } from "@/server/db/game-world-documents";
 import { findKnownMoveStats } from "@/server/db/game-world-hero-sheets";
+import { findPlayerScenes } from "@/server/db/game-world-party";
 import { findRouteInSteps } from "@/server/db/game-world-routes";
 import {
   findActor, isInTurn, listOccupants, placeActor, projectToken, refuse, refuseDown, refuseHelpless, refuseIdle, toColumns, toOccupant, toTurnColumns, type Plan, type Planned, type PlanResult, type Refusal, type Scene, type Transaction,
 } from "@/server/db/game-world-scene";
 import { findPlayerSight } from "@/server/db/game-world-sight";
-import { canCommandActor, isActorShown, readTurnSpend, type StoredMove } from "@/server/db/game-worlds";
+import { canCommandActor, isActorShown, readTurnSpend, showScene, type StoredMove } from "@/server/db/game-worlds";
 
 type CommandOf<Kind extends WorldCommand["kind"]> = Extract<WorldCommand, { kind: Kind }>;
 
@@ -77,7 +79,7 @@ export async function planMove(scene: Scene, { actor: ref, expect, goal, via = [
 const listObstacles = (scene: Scene, mover: WorldActor) => [...listOccupants(scene, mover, mover.isAlly), ...listSolidZones(scene.zones)];
 
 const CUT_SHORT = "Далі не пройти";
-const describeFall = ({ fallMm, dice }: Fall) => `Політ скінчився: падіння з ${formatFeet(fallMm)}${dice ? `, ${dice}к6 шкоди` : ""}`;
+const describeFall = ({ fallMm, dice }: Fall) => `Політ скінчився${fallMm ? `: падіння з ${formatFeet(fallMm)}` : ""}${dice ? `, ${dice}к6 шкоди` : ""}`;
 const describeOutcome = (paths: readonly WorldPath[]) => paths.map(({ points, costMm }) => `${points[points.length - 1]}:${Math.round(costMm)}`).join("|");
 
 type Walked = { path: WorldPath; mode: WorldMoveMode; isCut: boolean };
@@ -212,9 +214,23 @@ export async function planPush(scene: Scene, { actor: ref, from, feet }: Command
   if (Math.hypot(...away) < 1) return refuse("invalid", "Незрозуміло, у який бік штовхати");
   const push = findPushEnd(scene.space, actor.at, away, toMm(feet), findActorBody(actor.size), listObstacles(scene, actor));
   if (!push) return refuse("invalid", "Там край світу");
-  const edge: Vec3Mm = [push.at[0], push.at[1] + push.fallMm, push.at[2]];
-  const end = (await staysAfloat(scene, actor, edge)) ? { ...push, at: edge, supportId: null, fallMm: 0, dice: 0 } : push;
-  return { isHidden: actor.isHidden, apply: (tx) => applyPush(tx, scene, actor, end) };
+  const end = (await staysAfloat(scene, actor, push.edge)) ? stayAtEdge(push, actor.at) : push;
+  const text = describePushed(actor.name, end);
+  return { isHidden: actor.isHidden, apply: (tx) => applyPush(tx, scene, actor, end), ...(text ? { journal: { text, isForGm: !(await isKnownAtTable(scene, actor)) } } : {}) };
+}
+
+function describePushed(name: string, { movedMm, fallMm, slideMm }: Push): string | null {
+  const parts = ([["відкинуто", movedMm], ["падіння", fallMm], ["зʼїзд схилом", slideMm]] as const).filter(([, mm]) => toShownFeet(mm) > 0);
+  return parts.length ? `${name}: ${parts.map(([what, mm]) => `${what} на ${formatFeet(mm)}`).join(", ")}` : null;
+}
+
+/// Журнал один на весь стіл, тож істоту в ньому названо, лише коли її бачить кожен гравець сцени.
+async function isKnownAtTable({ sessionId, sceneId, world, whole, actors, unseen, everyZone }: Scene, actor: WorldActor): Promise<boolean> {
+  const watchers = [...(await findPlayerScenes(sessionId))].flatMap(([userId, openSceneId]) => (openSceneId === sceneId ? [userId] : []));
+  if (actor.isHidden || !watchers.length) return false;
+  if (actor.ref.kind === "hero") return true;
+  const views = await Promise.all(watchers.map((userId) => showScene({ userId, isGm: false, isArchived: false }, world, whole, [...actors, ...unseen], everyZone)));
+  return views.every((view) => view.actors.some(({ id }) => id === actor.id));
 }
 
 /// Той, хто летить чи пливе, від поштовху не падає на дно.
@@ -223,16 +239,14 @@ async function staysAfloat({ space }: Scene, actor: WorldActor, at: Vec3Mm): Pro
   return actor.row.moveMode === "fly" && toAbilityView(await findActorMoveStats(actor), actor, 0).budgetsMm.fly > 0;
 }
 
-type PushEnd = Omit<Push, "supportId"> & { supportId: string | null };
-
-async function applyPush(tx: Transaction, scene: Scene, actor: WorldActor, { at, supportId, movedMm, stoppedBy, fallMm, dice }: PushEnd): Promise<PlanResult> {
+async function applyPush(tx: Transaction, scene: Scene, actor: WorldActor, { points: landing, supportId, movedMm, stoppedBy, fallMm, dice, slideMm }: Push): Promise<PlanResult> {
   const moveMode = supportId ? "walk" : (actor.row.moveMode as WorldMoveMode);
-  if (movedMm + fallMm > 0) {
-    const points: Vec3Mm[] = [actor.at, ...(fallMm > 0 ? [[at[0], at[1] + fallMm, at[2]] as const] : []), at];
-    const lengthMm = points.slice(1).reduce((sum, point, index) => sum + findDistanceMm(points[index], point), 0);
+  const points = [actor.at, ...landing];
+  const lengthMm = measureLength(points);
+  if (movedMm + fallMm + slideMm > 0) {
     await saveMove(tx, scene, actor, buildWalk(actor, { points, lengthMm }, "fly"), supportId, { moveMode, facing: actor.row.facing });
   }
-  return { push: { movedMm, stoppedBy, fallMm, dice } };
+  return { push: { movedMm, stoppedBy, fallMm, dice }, ...(slideMm ? { message: `${actor.name} зʼїжджає схилом на ${formatFeet(slideMm)}` } : {}) };
 }
 
 export async function planGather(scene: Scene, { actors: refs, goal }: CommandOf<"gather">): Promise<Planned> {

@@ -3,7 +3,7 @@ import { buildBridge } from "../edit/bridge";
 import { CEILING_MM, findCaveHeight, findHallAway, findPassageSpot, placeVaultZone, sizeHallVault, type CaveHall, type CavePassage } from "../edit/cave";
 import { createDice, scatterProps } from "../edit/scatter";
 import { buildStairs, findRun } from "../edit/stairs";
-import { findGroundHeight, sculptTerrain } from "../edit/terrain-brush";
+import { changeHeights, findBrushWeight, findGroundHeight, sculptTerrain } from "../edit/terrain-brush";
 import { buildWall } from "../edit/walls";
 import { findPaintCode, type LightNode, PropNode, RoofNode, TerrainNode, TerrainPaint, WorldDocument, WorldNode, ZoneNode } from "../nodes";
 import { buildPropLight } from "../prop-lights";
@@ -14,6 +14,8 @@ import { buildTerrainTiles, findNoise } from "./terrain";
 export const SALT_UPPER_MM = 2600;
 const CHASM_MM = -7000;
 const LAKE: Vec3Mm = [-7000, 0, 3000];
+/// Вир посеред озера: x, z.
+const POOL = [-8700, 2700] as const;
 const WATER_MM = -260;
 const STAIRS_FOOT: Vec3Mm = [10_750, 0, 1000];
 
@@ -61,8 +63,10 @@ function findSaltPaint(x: number, z: number, height: number, slope: number): Ter
   if (slope > 0.3 && height < findNearestFloor(x, z).floor + 1500) return slope > 0.6 ? "rock" : "gravel";
   if (slope > 0.7) return findNoise(x, z, 2600) > -0.15 ? "salt" : "rock";
   if (height > CEILING_MM - 2000) return "rock";
-  const isWallFoot = findNearestFloor(x, z).away > -500 + findNoise(x, z, 1700) * 700;
-  return isWallFoot ? "gravel" : "salt";
+  if (findNearestFloor(x, z).away > -500 + findNoise(x, z, 1700) * 700) return "gravel";
+  /// Сіль виступає плямами: суцільна від стіни до стіни, вона читалася б плиткою.
+  if (findNoise(x, z, 3300) + findNoise(z, x, 1500) * 0.4 > 0.2) return "salt";
+  return findNoise(z, x, 2100) > 0.15 ? "gravel" : "rock";
 }
 
 const createNumbers = (): MakeId => {
@@ -79,7 +83,7 @@ const zone = (id: string, use: ZoneNode["use"], at: Vec3Mm, size: Vec3Mm, name: 
 /// Друга сцена зібрана тими самими операціями, що й руками в редакторі: пензлі, міст, сходи, стіна з дверима й насадження.
 export function buildSaltWorld(): WorldDocument {
   const makeId = createNumbers();
-  const ground = wetGround(levelUnderPlates(digLake(buildTerrainTiles({ corner: [-32_000, 0, -32_000], tiles: [2, 2], side: 32, cell: 1000, findHeight: findSaltGround, findPaint: findSaltPaint }))));
+  const ground = wetGround(digLake(buildTerrainTiles({ corner: [-32_000, 0, -32_000], tiles: [2, 2], side: 32, cell: 1000, findHeight: findSaltGround, findPaint: findSaltPaint })));
   const empty: WorldDocument = {
     settings: {
       hour: 12, weather: "clear", windPercent: 0, isUnderground: true, ground: "rock",
@@ -88,9 +92,9 @@ export function buildSaltWorld(): WorldDocument {
     nodes: ground,
   };
   const furniture = furnish(ground);
-  const built = applyEdits(empty, joinEdits({ put: [...buildCrossings(), buildRockArch()] }, { put: buildSecretWall(makeId) }, { put: [...furniture, ...crustShore(ground, furniture)] }, { put: [...raiseVaults(), ...lineWalls("lake", LAKE_HALL, ground)] }));
+  const built = applyEdits(empty, joinEdits({ put: [...buildCrossings(), buildRockArch()] }, { put: buildSecretWall(makeId) }, { put: [...furniture, ...crustShore(ground, furniture)] }, { put: [...raiseVaults()] }));
   const grown = applyEdits(built, { put: growSalt(built.nodes, ground, makeId) });
-  return applyEdits(grown, { put: [...PLATES, ...strewRubble(ground, grown.nodes)] });
+  return applyEdits(grown, { put: strewRubble(ground, grown.nodes) });
 }
 
 /// Берег: чаша, дві затоки й рукав, а поміж них скеля заходить у воду мисом. Схили пологіші за скельні, інакше берег стає гранчастим урвищем.
@@ -100,28 +104,17 @@ const SHORE: readonly { center: Vec3Mm; radius: number; hardness: number }[] = [
   { center: [-4600, -1200, -400], radius: 3200, hardness: 0.3 },
   { center: [-4500, -1200, 5700], radius: 3300, hardness: 0.3 },
   { center: [-3400, 50, 2500], radius: 3100, hardness: 0.05 },
-  /// Вир посередині глибший за зріст: тут пливуть, а довкола лишається брід.
-  { center: [-8700, -1960, 2700], radius: 2500, hardness: 0.5 },
 ];
+/// Вир посередині глибший за зріст: тут пливуть, а довкола лишається брід. Краї його рвані, бо рівне коло темної води читалося б колодязем.
+const [PIT_MM, PIT_REACH, PIT_RAGGED] = [-1960, 2500, 600];
+const digPit = (ground: TerrainNode[]) => changeHeights(ground, [POOL[0], PIT_MM, POOL[1]], PIT_REACH + PIT_RAGGED, (height, x, z, away) =>
+  height + Math.min(0, PIT_MM - height) * findBrushWeight(away + findNoise(x, z, 1500) * PIT_RAGGED + findNoise(z, x, 3300) * PIT_RAGGED * 0.6, PIT_REACH, 0.5));
+
+const putTiles = (ground: TerrainNode[], shaped: TerrainNode[]) => ground.map((tile) => shaped.find(({ id }) => id === tile.id) ?? tile);
 
 function digLake(tiles: TerrainNode[]): TerrainNode[] {
-  return SHORE.reduce((ground, { center, radius, hardness }) => {
-    const shaped = sculptTerrain(ground, "flatten", { center, radius, hardness, strength: 1000 });
-    return ground.map((tile) => shaped.find(({ id }) => id === tile.id) ?? tile);
-  }, tiles);
-}
-
-const FLOOR_WAVE_MM = 120;
-/// Хвилі підлоги сховали б уступ заввишки 3–5 см. Підніжжя стін лишається як було: воно вирішує, де ходять.
-function levelUnderPlates(tiles: TerrainNode[]): TerrainNode[] {
-  return tiles.map((tile) => ({
-    ...tile,
-    heights: tile.heights.map((height, index) => {
-      const [x, z] = [tile.at[0] + (index % (tile.columns + 1)) * tile.cell, tile.at[2] + Math.floor(index / (tile.columns + 1)) * tile.cell];
-      const isUnder = PLATES.some(({ at, scale }) => Math.hypot(at[0] - x, at[2] - z) < 2600 * scale);
-      return isUnder && Math.abs(tile.at[1] + height) < FLOOR_WAVE_MM ? 0 - tile.at[1] : height;
-    }),
-  }));
+  const shaped = SHORE.reduce((ground, { center, radius, hardness }) => putTiles(ground, sculptTerrain(ground, "flatten", { center, radius, hardness, strength: 1000 })), tiles);
+  return putTiles(shaped, digPit(shaped));
 }
 
 /// Під натіками крапає, тож ґрунт там багнистий. Берег — камінь: мокрим його робить шейдер води, а на темному багні не видно ніг героя.
@@ -154,7 +147,7 @@ function buildCrossings(): WorldNode[] {
   const bridge = buildBridge({ from: [0, 40, CHASM.south + 600], to: [0, SALT_UPPER_MM + 60, CHASM.north - 500], width: 1700, style: "rope", rise: 0 }, "salt-bridge")!;
   return [
     { ...bridge, name: "Підвісний міст" },
-    { ...buildStairs({ at: STAIRS_FOOT, yaw: 90, width: 2200, rise: SALT_UPPER_MM, turn: "none", material: "salt", hasRail: false }, "salt-stairs"), isSolid: true, name: "Витесані сходи" },
+    { ...buildStairs({ at: STAIRS_FOOT, yaw: 90, width: 2200, rise: SALT_UPPER_MM, turn: "none", material: "rock", hasRail: false }, "salt-stairs"), isSolid: true, name: "Витесані сходи" },
     { id: "salt-ladder", kind: "ladder", at: [5200, CHASM_MM, CHASM.south - 400], yaw: 0, size: [620, -CHASM_MM, 160], material: "timber", name: "Драбина з провалля" },
     { id: "salt-lake", kind: "water", at: [LAKE[0], WATER_MM, LAKE[2]], yaw: 0, size: [12_400, 1800, 12_400], style: "still", name: "Соляне озеро" },
   ];
@@ -163,7 +156,7 @@ function buildCrossings(): WorldNode[] {
 /// Головна дорога до мосту йде крізь скелю. Кінці стоять у схилах, а середина — в зоні провалля: із зали арку видно на повну висоту. Проріз вищий за великого героя, бо одразу за ним міст іде вгору.
 const ARCH_Z = -7600;
 function buildRockArch(): WorldNode {
-  const wall = buildWall("salt-arch", -500, [-6600, ARCH_Z], [6600, ARCH_Z], { height: 6200, thickness: 2200, material: "rock" }, { name: "Скельна арка" });
+  const wall = buildWall("salt-arch", -500, [-6600, ARCH_Z], [6600, ARCH_Z], { height: 8300, thickness: 2200, material: "rock" }, { name: "Скельна арка" });
   return { ...wall, openings: [{ id: "salt-arch-gap", kind: "arch", at: 0, width: 3800, height: 3900, sill: 0 }] };
 }
 
@@ -199,45 +192,8 @@ function raiseVault(id: string, at: Vec3Mm, size: Vec3Mm, bottom: number, name: 
   return [buildVault(id, at, size, name), zone(`vault-${id}`, "interior", [x, y, z + southward / 2], [width, height, depth + southward], name)];
 }
 
-const STRATA_SPACING_MM = 6200;
-
-/// Пласти й осип не мають тіла, тому стоять у схилі за краєм ходьби; де поруч хід, сходи чи провалля, стіна лишається відкритою.
-function lineWalls(id: string, hall: Hall, ground: readonly TerrainNode[]): PropNode[] {
-  const roll = createDice(hall.rx + hall.z);
-  const between = (from: number, to: number) => from + roll() * (to - from);
-  const least = Math.min(hall.rx, hall.rz);
-  const count = Math.round((2 * Math.PI * Math.hypot(hall.rx, hall.rz)) / Math.SQRT2 / STRATA_SPACING_MM);
-  const findRim = (angle: number, away: number) => ({ x: Math.round(hall.x + Math.sin(angle) * hall.rx * (1 + away / least)), z: Math.round(hall.z + Math.cos(angle) * hall.rz * (1 + away / least)) });
-  const isRock = (angle: number, away: number) => { const { x, z } = findRim(angle, away); return !isChasm(x, z) && findNearestFloor(x, z).away > away * 0.8; };
-  const stand = (name: string, model: PropModel, angle: number, away: number, reach: number, scale: number, y: number): PropNode[] => {
-    if (![-reach, 0, reach].every((side) => isRock(angle + side / hall.rx, away))) return [];
-    const { x, z } = findRim(angle, away);
-    const facing = (Math.atan2(Math.sin(angle) / hall.rx, Math.cos(angle) / hall.rz) * 180) / Math.PI + between(-9, 9);
-    return [prop(`${id}-${name}`, model, [x, y, z], Math.round(facing + 360) % 360, Math.round(scale * 100) / 100, { group: "Стіни печери" })];
-  };
-  /// Висота — за переднім краєм купи: по центру схил уже вищий за неї, і вона висіла б над підлогою.
-  const dropHeap = (name: string, angle: number, away: number, scale: number) => {
-    const toe = findRim(angle, away - 500 * scale);
-    return stand(name, "rockHeap", angle, away, 700, scale, Math.round(findGroundHeight(ground, toe.x, toe.z) ?? hall.floor) - 60);
-  };
-  const lining = Array.from({ length: count }, (_, index) => {
-    const angle = ((index + between(-0.12, 0.12)) / count) * Math.PI * 2;
-    const beside = angle + ((0.5 + between(-0.08, 0.08)) / count) * Math.PI * 2;
-    return [
-      ...stand(`strata-${index}`, "rockStrata", angle, between(850, 1050), 2300, between(1.45, 1.8), hall.floor - Math.round(between(0, 500))),
-      ...stand(`ledge-${index}`, "rockLedge", beside, between(900, 1150), 1200, between(1, 1.5), hall.floor + 200),
-      ...stand(`brow-${index}`, "rockLedge", beside + between(-0.1, 0.1), between(1600, 1900), 1200, between(1.3, 1.7), hall.floor + Math.round(between(2900, 3500))),
-      ...dropHeap(`heap-${index}`, angle + between(0.1, 0.35) / count * Math.PI * 2, between(700, 900), between(0.8, 1.35)),
-    ];
-  }).flat();
-  const scree = Array.from({ length: count * 2 }, (_, index) => dropHeap(`scree-${index}`, ((index + between(-0.3, 0.3)) / count) * Math.PI, between(700, 850), between(1, 1.6))).flat();
-  return [...lining, ...scree];
-}
-
 /// x, z, поворот, розмір: брили на кінчику мису й на косі між затоками.
 const LAKE_STONES = [[-5100, 3250, 20, 0.9], [-4700, 1700, 140, 0.6], [-7100, 7300, 250, 0.75]] as const;
-/// Дрібне каміння на межах гравію й солі.
-const PEBBLES = [[600, 1900, 40, 0.45], [4300, -900, 200, 0.55], [3900, 9800, 110, 0.6], [6200, 10_300, 320, 0.4], [-5600, -5700, 75, 0.5]] as const;
 
 function furnish(ground: readonly TerrainNode[]): WorldNode[] {
   const place = (x: number, z: number, above = 0): Vec3Mm => [x, Math.round(findGroundHeight(ground, x, z) ?? 0) + above, z];
@@ -256,17 +212,18 @@ function furnish(ground: readonly TerrainNode[]): WorldNode[] {
     prop("cart", "cart", place(-2900, 24_800), 160), prop("sign", "signpost", place(2300, 21_800), 180),
     /// На розвилці: стовп між рукавами, вогонь у підніжжі сходів, смолоскип в арці перед мостом.
     prop("fork-sign", "signpost", place(3300, -700), 20), prop("brazier-stairs", "brazier", place(10_400, -900)),
-    light("stairs", "hearth", place(10_400, -900, 1250), 0xff8a3c, 25, 6000, "Жаровня біля сходів"),
+    light("stairs", "hearth", place(10_400, -900, 1250), 0xffa566, 60, 14_000, "Жаровня біля сходів"),
     prop("chest", "chest", place(-21_600, -22_000), 90, 1, { isSecret: true }), prop("hoard", "sackPile", place(-20_200, -24_000), 0, 0.9, { isSecret: true }),
+    /// Колони доростають до стелі: вони ділять залу на плани й мають тіло в правилах.
+    prop("pillar-east", "caveColumn", place(9900, -5300, -200), 40, 2.45), prop("pillar-west", "caveColumn", place(-9900, -5400, -200), 165, 2.35), prop("pillar-camp", "caveColumn", place(18_700, 4700, -200), 80, 1.6),
     prop("skeleton", "bones", place(3800, -13_000), 80),
     ...LAKE_STONES.map(([x, z, yaw, scale], index) => prop(`shore-${index + 1}`, "boulder", place(x, z, -Math.round(scale * 350)), yaw, scale, { group: "Берег озера" })),
-    ...PEBBLES.map(([x, z, yaw, scale], index) => prop(`pebbles-${index + 1}`, "stones", place(x, z, -20), yaw, scale)),
     light("entrance", "torch", place(-3400, 21_600, 2000), 0xffa35c, 90, 12_000, "Смолоскип біля входу"),
     light("camp", "hearth", place(22_300, 900, 500), 0xff9142, 160, 15_000, "Вогонь табору"),
     light("altar-west", "hearth", place(-3200, -23_700, 1250), 0xff8a3c, 65, 13_000, "Жаровня ліворуч"), light("altar-east", "hearth", place(3200, -23_700, 1250), 0xff8a3c, 65, 13_000, "Жаровня праворуч"),
     /// Світло друз висить осторонь від них і від стіни: знизу впритул виступи кидають чорну тінь на край склепіння.
-    light("lake", "bare", [-10_800, 3300, 5000], 0x7fd8e6, 130, 15_000, "Кристали над озером"), light("hall", "bare", [5600, 4600, 4400], 0xffb08e, 120, 16_000, "Рожева сіль"),
-    { ...light("bridge", "torch", place(2000, -6920, 1950), 0xffa35c, 110, 14_000, "Смолоскип біля мосту"), yaw: 135 }, light("chasm", "bare", [-4300, CHASM_MM + 3600, -12_300], 0x62b7d8, 90, 12_000, "Сяйво на дні"),
+    light("lake", "bare", [-10_800, 3300, 5000], 0x9ccdd8, 170, 16_000, "Кристали над озером"), light("hall", "bare", [8000, 3200, 6800], 0xe6c2b2, 85, 13_000, "Рожева сіль"),
+    { ...light("bridge", "torch", place(1885, -6600, 1950), 0xffb27c, 110, 14_000, "Смолоскип біля мосту"), yaw: 135 }, light("chasm", "bare", [-4300, CHASM_MM + 3600, -12_300], 0x62b7d8, 90, 12_000, "Сяйво на дні"),
     prop("crystals-lake", "crystalCluster", place(-12_300, 5600), 30, 1.3), prop("crystals-hall", "crystalCluster", place(8900, 8300), 200, 1.2, { tint: 0xe8a890 }), prop("crystals-chasm", "crystalCluster", [-6900, CHASM_MM, -12_900], 60, 1.4),
   ];
 }
@@ -274,14 +231,19 @@ function furnish(ground: readonly TerrainNode[]): WorldNode[] {
 /// Модуль завдовжки 1,9 м: сусідні заходять один в одного довгими кінцями, тож вал суцільний.
 const CRUST_STRIDE_MM = 950;
 const CRUST_ABOVE_MM = 60;
+/// Сіль осідає там, куди тягне воду: широка полиця під друзами й менша на мисі, а решта берега гола.
+const CRUST_BANKS: readonly { at: [number, number]; reach: number }[] = [{ at: [-12_000, 4300], reach: 4600 }, { at: [-5000, 1500], reach: 3300 }];
+const CRUST_ROWS = [0, 480, 940] as const;
 const MAX_CRUST_STEPS = 160;
-const SALT_LUMP = 0xe6d8c8;
+const SALT_LUMP = 0xc4b5a4;
 /// Типова барва соляних моделей розрахована на сонце, під ліхтарями сіль має бути світлішою.
-const SALT_IN_LAMPLIGHT = 0xffffff;
+const SALT_IN_LAMPLIGHT = 0xd0c4b8;
 
-/// Вал облямовує берег суцільно: де шум сильніший, там він ширший, де слабший — тонкий і втоплений. Брили сидять у ньому лише де-не-де, трьох розмірів.
+const findCrustShare = (x: number, z: number) => Math.min(1, Math.max(...CRUST_BANKS.map(({ at, reach }) => 1 - Math.hypot(x - at[0], z - at[1]) / reach)) * 1.6 + findNoise(x, z, 1500) * 0.35);
+
+/// Сіль наростає гронами там, де вода стоїть: суцільний вал однакової ширини читався б мотузкою довкола озера.
 function crustShore(ground: readonly TerrainNode[], standing: readonly WorldNode[]): PropNode[] {
-  const roll = createDice(73);
+  const [roll, crumble] = [createDice(73), createDice(74)];
   const crust: PropNode[] = [];
   const read = (x: number, z: number) => findGroundHeight(ground, x, z) ?? 0;
   const findUphill = (x: number, z: number) => {
@@ -303,60 +265,29 @@ function crustShore(ground: readonly TerrainNode[], standing: readonly WorldNode
   let [x, z] = start;
   for (let step = 0; step < MAX_CRUST_STEPS && (step < 5 || Math.hypot(x - start[0], z - start[1]) > 500); step += 1) {
     const uphill = findUphill(x, z);
-    const thick = findNoise(x, z, 2300) + findNoise(z, x, 900) * 0.35;
-    const scale = Math.min(1.35, Math.max(0.72, 0.85 + thick * 0.8)) * (0.82 + roll() * 0.4);
-    /// Модуль один: різними зубці роблять розмір, поворот і те, як далеко він заходить на суходіл.
-    const inland = roll() * 140 * scale;
-    const yaw = Math.round((Math.atan2(-uphill.x, -uphill.z) * 180) / Math.PI + (roll() - 0.5) * 26 + 360) % 360;
-    lay("crust", "saltGrowth", [x + uphill.x * inland, z + uphill.z * inland], 20 + Math.min(15, Math.max(0, -thick * 70)), yaw, scale, { tint: SALT_IN_LAMPLIGHT });
-    if (thick > 0 && step % 3 === 0) lay("lump", "stones", [x + uphill.x * 150, z + uphill.z * 150], 60, Math.round(roll() * 360), [0.55, 0.3, 0.42][(step / 3) % 3], { tint: SALT_LUMP });
-    [x, z] = findEdge(x + uphill.z * CRUST_STRIDE_MM * scale, z - uphill.x * CRUST_STRIDE_MM * scale);
+    const thick = findCrustShare(x, z);
+    /// Модуль один: різними напливи роблять розмір, поворот і те, як далеко ряд заходить на суходіл.
+    CRUST_ROWS.slice(0, Math.max(0, Math.ceil(thick * CRUST_ROWS.length))).forEach((row, index) => {
+      const scale = (0.6 + thick * 0.5) * (0.75 + roll() * 0.5);
+      const inland = row + (roll() - 0.5) * 300;
+      const yaw = Math.round((Math.atan2(-uphill.x, -uphill.z) * 180) / Math.PI + (roll() - 0.5) * (index ? 240 : 80) + 720) % 360;
+      if (!index || roll() < 0.7) lay("crust", "saltGrowth", [x + uphill.x * inland, z + uphill.z * inland], 60 + roll() * 110, yaw, scale, { tint: SALT_IN_LAMPLIGHT });
+    });
+    if (thick > 0) lay("lump", "rockHeap", [x + uphill.x * (100 + crumble() * 1100), z + uphill.z * (100 + crumble() * 1100)], 30, Math.round(crumble() * 359), 0.2 + crumble() * 0.16, { tint: SALT_LUMP });
+    [x, z] = findEdge(x + uphill.z * CRUST_STRIDE_MM, z - uphill.x * CRUST_STRIDE_MM);
   }
   return crust;
 }
 
-/// Лінії злому підлоги: уздовж кожної плити лежать внапуск, високим краєм до розвилки стежок, тож читається один уступ заввишки 3–5 см.
-const FAULTS: readonly (readonly (readonly [number, number])[])[] = [
-  [[3300, 8600], [4500, 6500], [6700, 5300], [9200, 5500]],
-  [[6300, 9100], [8300, 7300]],
-  [[2700, -5900], [3900, -4000], [6300, -2700], [8700, -2500]],
-  [[-4600, -6000], [-2600, -5000], [-1500, -3600]],
-];
-const TRAIL_FORK = [1900, 1200] as const;
 const SALT_TINT = 0xcdbba8;
-const PLATES = layPlates();
 
-function layPlates(): PropNode[] {
-  const roll = createDice(19);
-  return FAULTS.flatMap((fault) => fault.slice(1).flatMap(([toX, toZ], index) => {
-    const [fromX, fromZ] = fault[index];
-    const long = Math.hypot(toX - fromX, toZ - fromZ);
-    const side = Math.sign((TRAIL_FORK[0] - fromX) * (toZ - fromZ) - (TRAIL_FORK[1] - fromZ) * (toX - fromX));
-    const [faceX, faceZ] = [((toZ - fromZ) / long) * side, ((fromX - toX) / long) * side];
-    const count = Math.max(1, Math.round(long / 1650));
-    return Array.from({ length: count }, (_, part) => {
-      const along = (part + 0.5 + (roll() - 0.5) * 0.2) / count;
-      const scale = 0.8 + roll() * 0.24;
-      return { x: fromX + (toX - fromX) * along - faceX * 1100 * scale, z: fromZ + (toZ - fromZ) * along - faceZ * 1100 * scale, yaw: (Math.atan2(-faceX, -faceZ) * 180) / Math.PI + (roll() - 0.5) * 26, scale };
-    });
-  })).map(({ x, z, yaw, scale }, index) =>
-    prop(`plate-${index + 1}`, "saltPlate", [Math.round(x), 0, Math.round(z)], Math.round(yaw + 360) % 360, Math.round(scale * 100) / 100, { tint: SALT_IN_LAMPLIGHT, group: "Підлога зали" }));
-}
-
-const RUBBLE_SPOTS = 26;
-
-/// Осип лежить там, куди він падає: під стіною та навколо сталагмітів.
+/// Осип під стінами клієнт кладе сам, а навколо сталагмітів лежить те, що з них відпало.
 function strewRubble(ground: readonly TerrainNode[], standing: readonly WorldNode[]): PropNode[] {
   const roll = createDice(57);
   const { x: hallX, z: hallZ, rx, rz } = LAKE_HALL;
-  const foot = Array.from({ length: RUBBLE_SPOTS }, (_, index) => {
-    const angle = ((index + (roll() - 0.5) * 0.7) / RUBBLE_SPOTS) * Math.PI * 2;
-    const yaw = (Math.atan2(Math.sin(angle) / rx, Math.cos(angle) / rz) * 180) / Math.PI;
-    return { x: hallX + Math.sin(angle) * rx, z: hallZ + Math.cos(angle) * rz, yaw, scale: 0.35 + roll() ** 2 * 0.4 };
-  });
-  const drips = standing.filter((node) => node.kind === "prop" && node.model === "stalagmite" && Math.hypot((node.at[0] - hallX) / rx, (node.at[2] - hallZ) / rz) < 1)
-    .map(({ at }) => { const angle = roll() * Math.PI * 2; return { x: at[0] + Math.sin(angle) * 700, z: at[2] + Math.cos(angle) * 700, yaw: roll() * 359, scale: 0.22 + roll() * 0.16 }; });
-  return [...foot, ...drips].flatMap((spot, index) => {
+  return standing.filter((node) => node.kind === "prop" && node.model === "stalagmite" && Math.hypot((node.at[0] - hallX) / rx, (node.at[2] - hallZ) / rz) < 1)
+    .map(({ at }) => { const angle = roll() * Math.PI * 2; return { x: at[0] + Math.sin(angle) * 700, z: at[2] + Math.cos(angle) * 700, yaw: roll() * 359, scale: 0.22 + roll() * 0.16 }; })
+    .flatMap((spot, index) => {
     const [x, z, scale] = [Math.round(spot.x), Math.round(spot.z), Math.round(spot.scale * 100) / 100];
     const height = findGroundHeight(ground, x, z) ?? 0;
     if (height < WATER_MM || height > 900 || findNearestTrail(x, z) < 1300) return [];
@@ -373,7 +304,13 @@ const GROWTHS: readonly { center: [number, number]; radius: number; density: num
 const isBesideCrystals = (node: WorldNode, standing: readonly WorldNode[]) =>
   node.kind === "prop" && node.model === "crystalCluster" && standing.some((other) => other.kind === "prop" && other.model === "crystalCluster" && Math.hypot(other.at[0] - node.at[0], other.at[2] - node.at[2]) < 4000);
 
+/// Великий герой випливає з виру на брід з усіх боків і йде північним берегом: сталагміт на краю замкнув би прохід.
+const FREE_WALKS = [{ at: POOL, reach: 4700 }, { at: [-9100, -2300], reach: 1300 }] as const;
+const isInWalk = ({ at }: WorldNode) => FREE_WALKS.some(({ at: [x, z], reach }) => Math.hypot(at[0] - x, at[2] - z) < reach);
+
 function growSalt(standing: readonly WorldNode[], ground: readonly TerrainNode[], makeId: MakeId): WorldNode[] {
   return GROWTHS.flatMap(({ center: [x, z], radius, density }, index) =>
-    scatterProps({ center: [x, 0, z], radius, density, models: ["stalagmite", "stalagmite", "stones", "crystalCluster"], seed: 41 + index, group: "Соляні нарости", findGround: (gx, gz) => findGroundHeight(ground, gx, gz), standing }, makeId)).filter((node) => !isBesideCrystals(node, standing));
+    scatterProps({ center: [x, 0, z], radius, density, models: ["stalagmite", "stalagmite", "stones", "crystalCluster"], seed: 41 + index, group: "Соляні нарости", findGround: (gx, gz) => findGroundHeight(ground, gx, gz), standing }, makeId)).filter((node) => !isBesideCrystals(node, standing) && !isInWalk(node))
+    /// Гладенькі камінці читаються рінню з річки, а тут лежить наламане.
+    .map((node) => (node.kind === "prop" && node.model === "stones" ? { ...node, model: "rockHeap", scale: Math.round(node.scale * 28) / 100 } : node));
 }

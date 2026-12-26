@@ -1,0 +1,15 @@
+export const damageTypeTranslations: Record<string, string> = {
+  ACID: "Кислотна",
+  BLUDGEONING: "Дробяча",
+  COLD: "Холодом",
+  FIRE: "Вогняна",
+  FORCE: "Силова",
+  LIGHTNING: "Блискавична",
+  NECROTIC: "Некротична",
+  PIERCING: "Колюча",
+  POISON: "Отрутою",
+  PSYCHIC: "Психічна",
+  RADIANT: "Променева",
+  SLASHING: "Ріжуча",
+  THUNDER: "Громова",
+};

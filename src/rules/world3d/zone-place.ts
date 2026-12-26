@@ -1,7 +1,6 @@
-import type { Ruleset } from "@/rules/types";
 import { findActorBody } from "./actor-body";
 import type { WorldActorView } from "./protocol";
-import { BLOCKS_EFFECT } from "./solids";
+import { BLOCKS_EFFECT, BLOCKS_PAST_MERLONS } from "./solids";
 import type { WorldSpace } from "./space";
 import { findSpatialProfile, isVolumeFromCaster } from "./spells/spatial-profile";
 import { isZoneRooted } from "./spells/zone-rules";
@@ -34,7 +33,9 @@ export function findPlaceTrouble(zone: ZonePlacing, space: PlaceSpace, zones: re
   if (base.some((point) => findDistanceMm(caster.at, point) > rangeMm)) return { kind: "range", text: `Задалеко: дальність ${rangeFeet} фт` };
   const spotTrouble = findSpotTrouble(base, space, isZoneRooted(ruleset, spell));
   if (spotTrouble) return spotTrouble;
-  return isPathClear(volume, caster, blockRays(space, zones)) ? null : { kind: "line", text: "Між заклиначем і цим місцем суцільна перешкода" };
+  const rays = blockRays(space, zones);
+  if (isPathClear(volume, caster, rays, BLOCKS_EFFECT)) return null;
+  return { kind: "line", text: isPathClear(volume, caster, rays, BLOCKS_PAST_MERLONS) ? "Зубець закриває це місце: ступіть до проміжку" : "Між заклиначем і цим місцем суцільна перешкода" };
 }
 
 /// Чи може зона тут бути взагалі: спільне для постановки й кожного руху. Глибину рахуємо від поверхонь, а не від нуля: у печері й погребі місце законне.
@@ -51,9 +52,9 @@ function isAtCaster(origin: Vec3Mm, { at, size }: ZonePlacing["caster"]): boolea
 }
 
 /// Стіна росте звідти, куди дістає погляд, тож досить чистої дороги до будь-якого місця її основи.
-function isPathClear(volume: SpellVolume, { at, size }: ZonePlacing["caster"], space: Pick<WorldSpace, "isRayClear">): boolean {
+function isPathClear(volume: SpellVolume, { at, size }: ZonePlacing["caster"], space: Pick<WorldSpace, "isRayClear">, blocks: number): boolean {
   const { height } = findActorBody(size);
   const starts = CASTER_SHARES.map((share): Vec3Mm => [at[0], at[1] + height * share, at[2]]);
   const ends = volume.shape === "wall" ? listWallSegments(volume).flat() : [volume.origin];
-  return ends.some(([x, y, z]) => starts.some((start) => space.isRayClear(start, [x, y + LINE_LIFT_MM, z], BLOCKS_EFFECT)));
+  return ends.some(([x, y, z]) => starts.some((start) => space.isRayClear(start, [x, y + LINE_LIFT_MM, z], blocks)));
 }

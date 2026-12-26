@@ -15,7 +15,7 @@ function useIsRollTarget(view: GameSessionView) {
   return useGameSessionStore((state) => state.active?.id === view.id);
 }
 
-function changeRollTarget(view: GameSessionView, isOn: boolean) {
+export function changeRollTarget(view: Pick<GameSessionView, "id" | "name">, isOn: boolean) {
   const { activate, deactivate } = useGameSessionStore.getState();
   if (isOn) activate({ id: view.id, name: view.name });
   else deactivate(view.id);
@@ -23,7 +23,7 @@ function changeRollTarget(view: GameSessionView, isOn: boolean) {
 }
 
 /// Куди підуть кидки — головне рішення в кімнаті, тому перемикач у шапці видно з будь-якої вкладки.
-export function RollTargetSwitch({ view }: { view: GameSessionView }) {
+export function RollTargetSwitch({ view, isColumn = false }: { view: GameSessionView; isColumn?: boolean }) {
   const isTarget = useIsRollTarget(view);
   const otherRoom = useGameSessionStore((state) => (state.active && state.active.id !== view.id ? state.active.name : null));
   if (view.isArchived) return null;
@@ -34,9 +34,9 @@ export function RollTargetSwitch({ view }: { view: GameSessionView }) {
       aria-pressed={isTarget}
       title={isTarget ? "Натисніть, щоб кидки знову бачили лише ви" : otherRoom ? `Зараз кидки йдуть у «${otherRoom}»` : "Зараз ваші кидки бачите лише ви"}
       onClick={() => changeRollTarget(view, !isTarget)}
-      className={cn("h-11 shrink-0 gap-2 px-3", isTarget && "border-arcane-400/50 bg-arcane-500/10 text-arcane-50")}
+      className={cn("h-11 shrink-0 gap-2 px-3", isColumn && "h-auto min-h-11 w-full whitespace-normal px-0.5 py-0 text-xs leading-[0.9375rem]", isTarget && "border-arcane-400/50 bg-arcane-500/10 text-arcane-50")}
     >
-      {isTarget ? <span className="h-2 w-2 shrink-0 rounded-full bg-arcane-300" aria-hidden /> : <Dices className="h-4 w-4" aria-hidden />}
+      {isColumn ? null : isTarget ? <span className="h-2 w-2 shrink-0 rounded-full bg-arcane-300" aria-hidden /> : <Dices className="h-4 w-4" aria-hidden />}
       {isTarget ? "Кидки йдуть сюди" : "Кидати сюди"}
     </Button>
   );

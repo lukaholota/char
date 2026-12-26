@@ -12,7 +12,7 @@ import type { WorldActorRef, WorldActorView } from "@/rules/world3d/protocol";
 import { addDashes, type ActorSpeeds } from "@/rules/world3d/turn";
 import { buildPersCreature } from "@/server/db/pers-creature";
 import { PERS_SHEET_INCLUDE } from "@/server/db/pers-sheet-include";
-import { loadRoomCreatures } from "@/server/db/room-creatures";
+import { loadRoomCreatures, type RoomCreatureLookup } from "@/server/db/room-creatures";
 
 /// Форма рядка. Читає його один сирий запит: Prisma на кожен вкладений вибір робить окремий. Те, що вони кажуть те саме, тримає game-world-snapshot-queries.test.ts.
 export const ACTOR_SELECT = {
@@ -88,6 +88,14 @@ export const listWorldActorRows = (worldId: number) => prisma.$queryRaw<WorldAct
   LEFT JOIN game_session_member keeper ON keeper.game_session_member_id = c.controller_member_id
   WHERE a.world_id = ${worldId} ORDER BY a.world_actor_id`;
 
+type Statblock = { creatureKey: string; ruleset: Ruleset };
+
+/// Герой без подоби має розмір раси, решта — статблока, якщо майстер не задав інший.
+export function findActorSize(findCreature: RoomCreatureLookup, statblock: Statblock | undefined | null, raceSize?: string, tokenSize?: string | null): string {
+  const size = statblock ? parseCreatureTokenSize(tokenSize) ?? findStatblockTokenSize(findCreature(statblock.creatureKey, statblock.ruleset)?.size) : raceSize;
+  return size?.toUpperCase() ?? "MEDIUM";
+}
+
 export async function listWorldActors(worldId: number): Promise<WorldActor[]> {
   const rows = await listWorldActorRows(worldId);
   const statblocks = rows.flatMap((row) => [...(row.creature ? [row.creature] : []), ...(row.member?.pers?.wildshapes ?? [])]);
@@ -95,7 +103,6 @@ export async function listWorldActors(worldId: number): Promise<WorldActor[]> {
   return rows.map((row): WorldActor => {
     const form = row.member?.pers?.wildshapes[0];
     const statblock = form ?? row.creature;
-    const statblockSize = () => findStatblockTokenSize(statblock ? findCreature(statblock.creatureKey, statblock.ruleset)?.size : undefined);
     const conditions = row.member?.conditions ?? row.creature?.conditions ?? [];
     return {
       id: row.id,
@@ -103,7 +110,7 @@ export async function listWorldActors(worldId: number): Promise<WorldActor[]> {
       row,
       name: row.member?.pers?.name ?? row.creature?.customName ?? "Істота",
       at: [row.xMm, row.yMm, row.zMm],
-      size: (row.member && !form ? row.member.pers?.race.size[0] : (parseCreatureTokenSize(row.creature?.tokenSize ?? null) ?? statblockSize()))?.toUpperCase() ?? "MEDIUM",
+      size: findActorSize(findCreature, statblock, row.member?.pers?.race.size[0], row.creature?.tokenSize),
       conditions,
       /// Рівень у кімнаті й на листі — той самий стан, тому більший, а не сума.
       exhaustion: Math.max(row.member?.exhaustionLevel ?? 0, row.member?.pers?.exhaustionLevel ?? 0, row.creature?.exhaustionLevel ?? 0),

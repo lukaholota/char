@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Dices, EyeOff, Lock } from "lucide-react";
 import { formatModifier } from "@/lib/logic/utils";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,8 @@ import { CRITICAL_DAMAGE_LABELS, findNaturalD20, hasRollResult, ROLL_MOODS, type
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionMemberView } from "@/server/db/game-sessions";
 import { describeDamageByType } from "@/lib/components/dice/roll-contexts";
+import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { findRollAuthor } from "./find-roll-author";
 import { GameAvatar } from "./GameAvatar";
 import { GameRollDamageReviewLine } from "./GameRollDamageReviewLine";
 import { GameRollCancelButton, GameRollCancelConfirm } from "./GameRollCancel";
@@ -21,13 +24,14 @@ const TIME_FORMAT = new Intl.DateTimeFormat("uk-UA", { hour: "2-digit", minute: 
 
 export function GameRollEntry({ event, isMine, isNew, canCancel = false }: { event: GameRollEventView; isMine: boolean; isNew: boolean; canCancel?: boolean }) {
   const natural = event.roll && !event.isCancelled ? findNaturalD20(event.roll) : null;
+  const author = useGameSessionLiveStore(useShallow((state) => findRollAuthor(event, state.view?.creatures)));
   const [isAskingCancel, setIsAskingCancel] = useState(false);
   return (
     <li className={cn("rounded-xl border px-3 py-2", isNew && "game-entry-in", natural === "NAT_20" ? "border-emerald-400/40 bg-emerald-500/10" : natural === "NAT_1" ? "border-rose-400/40 bg-rose-500/10" : "border-white/10 bg-slate-900/50")}>
       <div className="flex items-start gap-3">
-        <GameAvatar src={event.avatarUrl} name={event.persName ?? event.authorName} className="mt-0.5 h-9 w-9 text-base" />
+        <GameAvatar src={author.avatarUrl} name={author.name} className="mt-0.5 h-9 w-9 text-base" />
         <div className={cn("min-w-0 flex-1", event.isCancelled && "opacity-60")}>
-          <EntryAuthor event={event} isMine={isMine} />
+          <EntryAuthor event={event} name={author.name} isMine={isMine} />
           <div className={cn("break-words text-sm text-slate-100", event.source === "MESSAGE" ? "whitespace-pre-line" : "font-semibold", event.isCancelled && "line-through")}>
             {event.roll?.mood ? <RollMoodMark mood={event.roll.mood} /> : null}
             {event.label}
@@ -63,12 +67,12 @@ export function GameRollingEntry({ member }: { member: GameSessionMemberView }) 
   );
 }
 
-function EntryAuthor({ event, isMine }: { event: GameRollEventView; isMine: boolean }) {
+function EntryAuthor({ event, name, isMine }: { event: GameRollEventView; name: string; isMine: boolean }) {
   const isLate = Date.parse(event.createdAt) - Date.parse(event.rolledAt) > LATE_AFTER_MS;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
-      <span className="font-semibold text-slate-200">{event.persName ?? event.authorName}</span>
-      {event.persName ? <span>{isMine ? "ви" : event.authorName}</span> : null}
+      <span className="font-semibold text-slate-200">{name}</span>
+      {name !== event.authorName ? <span>{isMine ? "ви" : event.authorName}</span> : null}
       <time dateTime={event.rolledAt}>{TIME_FORMAT.format(new Date(event.rolledAt))}</time>
       {isLate ? <span title="Кидок дійшов пізніше — не було звʼязку">надіслано пізніше</span> : null}
       <VisibilityMark visibility={event.visibility} />
@@ -139,7 +143,7 @@ function DiceValues({ values, kept }: { values: number[]; kept: number | null })
         <Fragment key={index}>
           {index ? ", " : ""}
           {keptIndex !== -1 && index !== keptIndex ? (
-            <span className="text-slate-500" title="Відкинуто">
+            <span className="text-slate-400" title="Відкинуто">
               ({value})<span className="sr-only"> відкинуто</span>
             </span>
           ) : (

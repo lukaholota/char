@@ -1,4 +1,10 @@
+import { ARRIVAL_CONE_SPELLS } from "./arrival-cone-presentations";
 import { COMMON_2024, COMMON_SPELLS } from "./common-presentations";
+import { PRESET_SPELLS_A_F } from "./preset-presentations-a-f";
+import { PRESET_SPELLS_G_W } from "./preset-presentations-g-w";
+import { REMOTE_2024_A_I, REMOTE_SPELLS_A_I } from "./remote-presentations-a-i";
+import { REMOTE_2024_I_W, REMOTE_SPELLS_I_W } from "./remote-presentations-i-w";
+import { ZONE_SPELLS } from "./zone-presentations";
 import type { Ruleset } from "@/rules/types";
 import type { EffectPresentation } from "./effect-steps";
 
@@ -200,11 +206,26 @@ const VICIOUS_MOCKERY: EffectPresentation = {
   lightShare: 0.8,
 };
 
+const SPRAY_OF_CARDS: EffectPresentation = {
+  recipe: "cone", windupMs: 200,
+  palette: { core: "#f3ead2", body: "#7a4fd0", edge: "#c0273a", dark: "#1c1430" },
+  steps: [
+    { kind: "gather", from: "start", at: 0, lasts: 210, size: 0.14, motes: 12, swirl: 1.6 },
+    { kind: "sparks", from: "impact", at: 0, lasts: 2300, place: "center", form: "cone", amount: 26, speed: 11, pull: 2.2, size: 0.075, tint: "edge", chip: "card" },
+    { kind: "sparks", from: "impact", at: 60, lasts: 2300, place: "center", form: "cone", amount: 22, speed: 11, pull: 2.2, size: 0.075, tint: "body", chip: "card" },
+    { kind: "circles", from: "start", at: 0, lasts: 380, place: "source", form: "palm", radius: 0.3, corners: 4, count: 2, isRune: true },
+    { kind: "slash", from: "impact", at: 160, lasts: 260, form: "cut", size: 0.7, when: "hit" },
+  ],
+  sounds: [{ name: "veil-fall", from: "impact", at: 0, gain: 0.7, place: "source" }],
+  lightShare: 0.6,
+};
+
 const SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  ...COMMON_SPELLS,
+  ...COMMON_SPELLS, ...ARRIVAL_CONE_SPELLS, ...ZONE_SPELLS, ...REMOTE_SPELLS_A_I, ...REMOTE_SPELLS_I_W, ...PRESET_SPELLS_A_F, ...PRESET_SPELLS_G_W,
   "fireball": FIREBALL, "magic-missile": MAGIC_MISSILE, "eldritch-blast": ELDRITCH_BLAST, "lightning-bolt": LIGHTNING_BOLT,
   "cone-of-cold": CONE_OF_COLD, "misty-step": MISTY_STEP, "shield": SHIELD, "counterspell": COUNTERSPELL,
   "cure-wounds": CURE_WOUNDS, "spirit-guardians": SPIRIT_GUARDIANS, "invisibility": INVISIBILITY, "vicious-mockery": VICIOUS_MOCKERY,
+  "spray-of-cards": SPRAY_OF_CARDS,
 };
 
 export const PRESENTED_SPELLS = Object.keys(SPELLS);
@@ -212,7 +233,7 @@ export const PRESENTED_SPELLS = Object.keys(SPELLS);
 /// Показ однаковий для обох редакцій, доки правило не змінює побачене; окремий запис редакції має перевагу.
 const EDITION_SPELLS: Readonly<Partial<Record<Ruleset, Readonly<Record<string, EffectPresentation>>>>> = {
   /// 2024: ціль сама опирається чарам, тож розріз приходить трохи пізніше за жест.
-  RULES_2024: { ...COMMON_2024, "counterspell": { ...COUNTERSPELL, windupMs: 460 } },
+  RULES_2024: { ...COMMON_2024, ...REMOTE_2024_A_I, ...REMOTE_2024_I_W, "counterspell": { ...COUNTERSPELL, windupMs: 460 } },
 };
 
 export const findSpellPresentation = (ruleset: Ruleset, key: string): EffectPresentation | null => EDITION_SPELLS[ruleset]?.[key] ?? SPELLS[key] ?? null;

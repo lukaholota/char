@@ -3,8 +3,8 @@ import type { SpeciesFlesh } from "@/rules/world3d/heroes/species";
 import type { SharedUniforms } from "../world-material";
 import { HERO_FRAGMENT_PARS, HERO_PUT_FOG, HERO_PUT_LIGHT, HERO_READ_LIGHT, HERO_VERTEX_PARS, HERO_VERTEX_WORLD, patchHeroMaterial } from "./hero-shading";
 
-/// Шари: розмальовані зони відносно тону шкіри; шорсткість/губи/щетина; нахил і заглибини; затінення/кривина/просвічування; нахил і глибина зморшок.
-export type HeadTextures = { maps: IUniform<DataArrayTexture>; grain: Texture };
+/// shape — своє в кожної голови: нахил і заглибини; затінення/кривина/просвічування. tone — спільне: розмальовані зони відносно тону шкіри; шорсткість/губи/щетина; нахил і глибина зморшок; зерно.
+export type HeadTextures = { shape: IUniform<DataArrayTexture>; tone: IUniform<DataArrayTexture> };
 export type HeadColors = SpeciesFlesh & { skin: string; hair: string; stubble: number; gloss: number; old: number };
 
 /// Наскільки далеко світло кожного кольору розходиться під шкірою (міліметри² і вага), за d'Eon та Luebke.
@@ -40,7 +40,7 @@ export function paintSkinSpread(width = 128, height = 32): DataTexture {
 const VERTEX_PARS = /* glsl */ `${HERO_VERTEX_PARS} varying vec2 vSkin; attribute float scalp; varying float vScalp;`;
 const FRAGMENT_PARS = /* glsl */ `${HERO_FRAGMENT_PARS}
 varying vec2 vSkin; varying float vScalp; uniform float uWet;
-uniform highp sampler2DArray uHead; uniform sampler2D uGrain,uSpread; uniform vec3 uSkin,uLips,uHair,uLids; uniform float uLipShare,uStubble,uGloss,uDepth,uOld;
+uniform highp sampler2DArray uShape,uTone; uniform sampler2D uSpread; uniform vec3 uSkin,uLips,uHair,uLids; uniform float uLipShare,uStubble,uGloss,uDepth,uOld;
 vec3 smoothNormal, halfNormal; float thinness, bend, dark;`;
 
 const SKIN_LIGHT = /* glsl */ `
@@ -49,14 +49,15 @@ const SKIN_LIGHT = /* glsl */ `
 void RE_Direct_Head(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in PhysicalMaterial material, inout ReflectedLight reflectedLight){
   vec3 facing=vec3(dot(smoothNormal,light.direction),dot(halfNormal,light.direction),dot(mix(halfNormal,n,.6),light.direction))*.5+.5;
   vec3 lit=vec3(texture2D(uSpread,vec2(facing.r,bend)).r,texture2D(uSpread,vec2(facing.g,bend)).g,texture2D(uSpread,vec2(facing.b,bend)).b); lit=mix(lit,vec3(dot(lit,vec3(.3,.5,.2))),dark*.75);
-  reflectedLight.directDiffuse+=light.color*lit*BRDF_Lambert(material.diffuseContribution);
-  float through=pow(clamp(dot(v,-normalize(light.direction+n*.3)),0.,1.),2.)+.25*clamp(-dot(smoothNormal,light.direction),0.,1.); reflectedLight.directDiffuse+=light.color*mix(vec3(1.45,.83,.71),vec3(1.),dark*.7)*uSkin*through*thinness*.22;
+  vec3 lamp=mix(vec3(dot(light.color,vec3(.2126,.7152,.0722))),light.color,.6);
+  reflectedLight.directDiffuse+=lamp*lit*BRDF_Lambert(material.diffuseContribution);
+  float through=pow(clamp(dot(v,-normalize(light.direction+n*.3)),0.,1.),2.)+.25*clamp(-dot(smoothNormal,light.direction),0.,1.); reflectedLight.directDiffuse+=lamp*mix(vec3(1.45,.83,.71),vec3(1.),dark*.7)*uSkin*through*thinness*.22;
   float bumped=clamp(dot(n,light.direction),0.,1.); PhysicalMaterial oily=material; oily.roughness=max(material.roughness*.55,.16);
-  reflectedLight.directSpecular+=bumped*light.color*mix(BRDF_GGX(light.direction,v,n,material),BRDF_GGX(light.direction,v,n,oily),.28);
+  reflectedLight.directSpecular+=bumped*lamp*mix(BRDF_GGX(light.direction,v,n,material),BRDF_GGX(light.direction,v,n,oily),.28);
 }`;
 
 const READ_HEAD = /* glsl */ `${HERO_READ_LIGHT}
-  vec3 tint=texture(uHead,vec3(vSkin,0.)).rgb*2., finish=texture(uHead,vec3(vSkin,1.)).rgb, bump=texture(uHead,vec3(vSkin,2.)).rgb, form=texture(uHead,vec3(vSkin,3.)).rgb, grain=texture2D(uGrain,vSkin*30.).rgb, aged=texture(uHead,vec3(vSkin,4.)).rgb;
+  vec3 tint=texture(uTone,vec3(vSkin,0.)).rgb*2., finish=texture(uTone,vec3(vSkin,1.)).rgb, bump=texture(uShape,vec3(vSkin,0.)).rgb, form=texture(uShape,vec3(vSkin,1.)).rgb, grain=texture(uTone,vec3(vSkin*30.,3.)).rgb, aged=texture(uTone,vec3(vSkin,2.)).rgb;
   /// У темній шкірі меланін гасить розсіяне червоне світло: без цього тіні на ній ідуть у червону пляму.
   dark=1.-smoothstep(.03,.24,dot(uSkin,vec3(.2126,.7152,.0722)));
   float warm=clamp((tint.r-tint.g)*4.,0.,1.), lined=(1.-aged.b)*uOld; tint=pow(tint,vec3(uDepth)); tint=mix(tint,vec3(dot(tint,vec3(.3,.5,.2))),dark*.45); float cavity=form.r*mix(.75,1.,bump.b)*(1.-lined*.38); bend=clamp(form.g,.02,.98); thinness=form.b;
@@ -71,7 +72,7 @@ const PUT_NORMAL = /* glsl */ ` smoothNormal=normal;
 export function createHeadMaterial(shared: SharedUniforms, textures: HeadTextures, spread: Texture, colors: HeadColors) {
   const linear = (hex: string) => ({ value: new Color(hex) });
   const uniforms = {
-    uHead: textures.maps, uGrain: { value: textures.grain }, uSpread: { value: spread },
+    uShape: textures.shape, uTone: textures.tone, uSpread: { value: spread },
     uSkin: linear(colors.skin), uLips: linear(colors.lips), uHair: linear(colors.hair), uLipShare: { value: colors.lipShare }, uStubble: { value: colors.stubble }, uGloss: { value: colors.gloss },
     uLids: linear(colors.lids), uDepth: { value: colors.depth }, uOld: { value: colors.old },
   };

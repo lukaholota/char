@@ -3,6 +3,7 @@
 import { Dices, PaintBucket } from "lucide-react";
 import { growTerrain, isBiome, listWaters, readGrowthSeed, reseedTerrain, type GrowthChoice, type GrowthMask } from "@/rules/world3d/edit/growth";
 import { CAVE_FLOOR } from "@/rules/world3d/edit/cave";
+import type { CaveGlow } from "@/rules/world3d/edit/cave-lights";
 import { PLANTS } from "@/rules/world3d/edit/scatter";
 import { BIOMES, DENSITY_CODES, GROWTH_SEED_LIMIT, NATURAL_DENSITY, TERRAIN_PAINTS, ZONE_USES, type TerrainNode } from "@/rules/world3d/nodes";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
@@ -51,6 +52,7 @@ export function WaterOptions() {
       <PickField label="Вид" value={water.style} options={listOptions(WATER_NAMES)} onChange={(style) => setWater({ style })} />
       <FeetField label="Глибина" min={100} max={30_000} value={water.depth} onCommit={(depth) => setWater({ depth })} />
       <SwitchField label="Вибрати русло в землі" isChecked={water.isDug} onChange={(isDug) => setWater({ isDug })} />
+      {water.isDug ? <FeetField label="Берег над водою" min={50} max={10_000} value={water.bank} onCommit={(bank) => setWater({ bank })} /> : null}
       <AreaByNumbers />
     </>
   );
@@ -67,6 +69,8 @@ export function CutOptions() {
   );
 }
 
+const GLOW_NAMES: Record<CaveGlow, string> = { crystals: "Кристали", mushrooms: "Гриби", torch: "Смолоскипи", none: "Без світла" };
+
 export function CaveOptions() {
   const [cave, setCave] = useToolOptions("cave");
   const isUnderground = useEditorState((state) => state.document.settings.isUnderground);
@@ -78,6 +82,8 @@ export function CaveOptions() {
       <FeetField label="Висота підлоги" min={CAVE_FLOOR.least} max={CAVE_FLOOR.most} value={cave.floor} onCommit={(floor) => setCave({ floor })} />
       <p className="text-sm text-slate-400">Нижче нуля — глибше. Хід, що торкається наявної печери, сам бере її підлогу. Стеля зʼявляється сама, але поки ви будуєте, її не видно. Щоб побачити, натисніть «Спробувати як гравець».</p>
       <SwatchGrid label="Підлога" value={cave.paint} materials={TERRAIN_PAINTS} onChange={(paint) => setCave({ paint })} />
+      <Segmented isTwoRows label="Світло в новій печері" value={cave.light} options={listOptions(GLOW_NAMES)} onChange={(light) => setCave({ light })} />
+      <p className="text-sm text-slate-400">Слабке світло стає під стінами саме, щоб печера не була чорною. Будь-яке можна вибрати й прибрати: удруге воно не зʼявиться.</p>
       {cave.mode === "hall" ? <AreaByNumbers /> : <LineByNumbers action="Додати ділянку" />}
     </>
   );

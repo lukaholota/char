@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const ORIGIN = "https://char.holota.family";
 const SERVICE_WORKER_PATH = path.join(process.cwd(), "public", "sw.js");
 
-type FakeRequest = { url: string; method: string; mode?: string; headers?: Headers };
+type FakeRequest = { url: string; method: string; mode?: string; headers?: Headers; referrer?: string };
 
 function toCacheKey(request: FakeRequest | string): string {
   return new URL(typeof request === "string" ? request : request.url, ORIGIN).toString();
@@ -370,6 +370,65 @@ describe("ледь живий звʼязок", () => {
     const response = await settleAfter(sendFetch(worker, routerRequest).respondedWith, 4000);
 
     expect((response as Response).status).toBe(504);
+  });
+
+  const refreshRequest: FakeRequest = { ...routerRequest, referrer: `${ORIGIN}/char/42` };
+  const answerAfter = (ms: number) => () => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response("rsc")), ms));
+
+  it("оновлення відкритої сторінки чекає повільну відповідь: 504 перезавантажив би її й викинув гравця з 3D", async () => {
+    const worker = await startWorkerWithCachedSheet(answerAfter(6000));
+    vi.useFakeTimers();
+
+    const response = await settleAfter(sendFetch(worker, refreshRequest).respondedWith, 6000);
+
+    expect((response as Response).status).toBe(200);
+    await expect((response as Response).text()).resolves.toBe("rsc");
+  });
+
+  it.each([
+    ["з іншої сторінки", `${ORIGIN}/char/home`],
+    ["з тієї ж сторінки з іншими параметрами", `${ORIGIN}/char/42?tab=spells`],
+    ["без referrer", ""],
+    ["з referrer, обрізаним до origin", `${ORIGIN}/`],
+  ])("перехід на збережений лист %s здається через 4 с", async (_name, referrer) => {
+    const worker = await startWorkerWithCachedSheet(answerAfter(6000));
+    vi.useFakeTimers();
+
+    const { respondedWith } = sendFetch(worker, { ...routerRequest, referrer });
+
+    expect(await settleAfter(respondedWith, 3999)).toBe("висить");
+    expect(((await settleAfter(respondedWith, 1)) as Response).status).toBe(504);
+  });
+
+  it("обрізаний до origin referrer не робить перехід на збережену головну оновленням", async () => {
+    const worker = await startWorkerWithCachedSheet(hangingNetwork);
+    const pages = await worker.caches.open("char-pages-v1");
+    await pages.put(`${ORIGIN}/`, new Response("головна"));
+    vi.useFakeTimers();
+
+    const toHome = { ...routerRequest, url: `${ORIGIN}/?_rsc=abc`, referrer: `${ORIGIN}/` };
+    const response = await settleAfter(sendFetch(worker, toHome).respondedWith, 4000);
+
+    expect((response as Response).status).toBe(504);
+  });
+
+  it("оновлення не читає й не ставить памʼяті про повільну мережу", async () => {
+    const worker = await startWorkerWithCachedSheet(hangingNetwork);
+    vi.useFakeTimers();
+
+    expect(await settleAfter(sendFetch(worker, refreshRequest).respondedWith, 10_000)).toBe("висить");
+    const { respondedWith } = sendFetch(worker, routerRequest);
+    expect(await settleAfter(respondedWith, 3999)).toBe("висить");
+    expect(((await settleAfter(respondedWith, 1)) as Response).status).toBe(504);
+    expect(await settleAfter(sendFetch(worker, refreshRequest).respondedWith, 5000)).toBe("висить");
+  });
+
+  it("коли мережа впала зовсім, оновлення падає одразу, як і раніше", async () => {
+    const worker = await startWorkerWithCachedSheet(async () => {
+      throw new Error("мережі немає");
+    });
+
+    await expect(sendFetch(worker, refreshRequest).respondedWith).rejects.toThrow("мережі немає");
   });
 
   it("клієнтський перехід зі швидкою мережею бере відповідь сервера", async () => {

@@ -212,9 +212,14 @@ def make_stalactite(kit):
             drip(kit, (x, 0, z), high, wide, tip=0.1, skirt=0.1, sides=15 if high > 1.5 else 11)
 
 
+def find_column_reach(share):
+    """Верх замкнений: коли склепіння сховано, камера згори бачить його, і відкритий край читався порожньою трубою."""
+    return (0.5 + 0.62 * abs(share * 2 - 1.15) ** 2.6) * max(0.04, min(1, (1 - share) / 0.07)) ** 0.5
+
+
 def make_column(kit):
     use_drip(kit)
-    drip(kit, (0, 0, 0), 3.45, 1.15, skirt=0.1, sides=17, profile=lambda share: 0.5 + 0.62 * abs(share * 2 - 1.15) ** 2.6)
+    drip(kit, (0, 0, 0), 3.45, 1.15, skirt=0.1, sides=31, profile=find_column_reach)
     for x, z, high, wide in ((0.42, 0.2, 0.9, 0.55), (-0.4, 0.26, 0.5, 0.5), (-0.1, -0.46, 0.34, 0.5)):
         use_drip(kit, 0.95)
         drip(kit, (x, 0, z), high, wide, tip=0.4, sides=12)

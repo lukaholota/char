@@ -1,4 +1,5 @@
-import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, RGFormat, UnsignedByteType, Vector3 } from "three";
+import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
+import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3 } from "three";
 import { isLightOn, type LightNode, type RoofNode, type TerrainNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { BLOCKS_SIGHT, buildNodeSolids, findHalfX, findTerrainHeight, type Solid } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -6,7 +7,7 @@ import { readShape } from "./draw-vault";
 import { findLampStrength } from "./exposure";
 import { pickWallLayers, WALL_LAYERS, type FindClear } from "./lamp-choice";
 import { LAMP_SPREAD } from "./lamps";
-import { hexTint } from "./mesh-writer";
+import { findGlowTint } from "./exposure";
 
 const CELL = 0.5;
 const SKY_FULL = 255;
@@ -14,24 +15,32 @@ const SKY_STEP = 17;
 const HEADROOM = 5;
 /// Товщина каменя над стелею: два метри не пропустять світла між сусідніми склепіннями різної висоти.
 const VAULT_CELLS = 4;
-
+const FLOOD_STEP = 2048;
 
 export type WorldBounds = { min: Vector3; max: Vector3 };
-/// rgb — відбите світло ліхтарів, a — скільки неба бачить точка. occlusion: r — тінь у кутках, gba — яку частку світла ліхтарів свого шару заступають стіни (лише там, де в ліхтарів немає тіней).
+/// rgb — відбите світло ліхтарів, a — скільки неба бачить точка. occlusion: r — тінь у кутках, gba — яку частку світла ліхтарів свого шару заступають стіни.
 export type LightVolume = { light: Data3DTexture; occlusion: Data3DTexture; min: Vector3; size: Vector3; readSky: (x: number, y: number, z: number) => number; readFlameSky: (flame: Vector3) => number; readGlow: (x: number, y: number, z: number) => number; findClear: FindClear; dispose: () => void };
 
 export type Grid = { nx: number; ny: number; nz: number; min: Vector3; solid: Uint8Array };
 
+type Setting = { isUnderground: boolean; daylight: number };
+
+
+export const buildLightVolume = (nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds, setting: Setting) => finishSteps(buildLightVolumeSteps(nodes, runtime, bounds, setting));
+
 /// Небо й відблиски розтікаються по клітинках, тож у зал заходить світло лише крізь вікна та двері.
-export function buildLightVolume(nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds, { isUnderground, daylight, hasLampShadows }: { isUnderground: boolean; daylight: number; hasLampShadows: boolean }): LightVolume {
-  const grid = buildGrid(nodes, runtime, bounds);
-  const sky = spreadSky(grid, isUnderground);
+export function* buildLightVolumeSteps(nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds, { isUnderground, daylight }: Setting): Steps<LightVolume> {
+  const grid = yield* buildGridSteps(nodes, runtime, bounds);
+  const sky = yield* spreadSky(grid, isUnderground);
   const lights = nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime));
-  const lamps = spreadLamps(grid, lights);
-  for (let index = 0; index < sky.length; index += 1) if (sky[index]) for (let channel = 0; channel < 3; channel += 1) lamps[index * 3 + channel] *= findLampStrength(daylight, sky[index] / SKY_FULL);
-  const light = packLight(grid, sky, lamps);
+  const lamps = yield* spreadLamps(grid, lights);
+  const strengths = Array.from({ length: SKY_FULL + 1 }, (_, open) => (open ? findLampStrength(daylight, open / SKY_FULL) : 1));
+  yield* eachLayer(grid, (from, to) => dimLamps(lamps, sky, strengths, from, to));
+  const light = yield* packLight(grid, sky, lamps);
+  const hidden = yield* findHiddenLightSteps(grid, lights, pickWallLayers(nodes.filter((node) => node.kind === "light")));
+  const occlusion = yield* packOcclusion(grid, hidden);
   const size = new Vector3(grid.nx, grid.ny, grid.nz).multiplyScalar(CELL);
-  const textures = [createTexture(grid, light, RGBAFormat), createTexture(grid, packOcclusion(grid, hasLampShadows ? [] : findHiddenLight(grid, lights, pickWallLayers(nodes.filter((node) => node.kind === "light")))), hasLampShadows ? RGFormat : RGBAFormat)];
+  const textures = [light, occlusion].map((data) => createTexture(grid, data));
   const findCell = (x: number, y: number, z: number) => {
     const [ix, iy, iz] = [Math.floor((x - grid.min.x) / CELL), Math.floor((y - grid.min.y) / CELL), Math.floor((z - grid.min.z) / CELL)];
     return ix < 0 || iy < 0 || iz < 0 || ix >= grid.nx || iy >= grid.ny || iz >= grid.nz ? -1 : (iz * grid.ny + iy) * grid.nx + ix;
@@ -52,16 +61,28 @@ export function buildLightVolume(nodes: readonly WorldNode[], runtime: WorldRunt
   return { light: textures[0], occlusion: textures[1], min: grid.min, size, readSky, readFlameSky, readGlow, findClear: (from, to) => { const start = leaveWall(grid, from); return findClear(grid, start, start.clone().sub(from).add(to)); }, dispose: () => textures.forEach((texture) => texture.dispose()) };
 }
 
-export function buildGrid(nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds): Grid {
+export const buildGrid = (nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds) => finishSteps(buildGridSteps(nodes, runtime, bounds));
+
+function* eachLayer({ nx, ny, nz }: Grid, work: (from: number, to: number) => void): Steps<void> {
+  const layer = nx * ny;
+  for (let z = 0; z < nz; z += 1) {
+    work(z * layer, (z + 1) * layer);
+    yield;
+  }
+}
+
+function* buildGridSteps(nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds): Steps<Grid> {
   const min = new Vector3(Math.floor(bounds.min.x), Math.floor(bounds.min.y) - 1, Math.floor(bounds.min.z));
   const count = (from: number, to: number, spare: number, limit: number) => Math.min(limit, Math.max(2, Math.ceil((to - from + spare) / CELL)));
   const grid: Grid = { nx: count(min.x, bounds.max.x, 1, 400), ny: count(min.y, bounds.max.y, HEADROOM, 120), nz: count(min.z, bounds.max.z, 1, 400), min, solid: new Uint8Array(0) };
   grid.solid = new Uint8Array(grid.nx * grid.ny * grid.nz);
-  fillGround(grid, nodes);
-  for (const node of nodes)
+  yield* fillGround(grid, nodes);
+  for (const node of nodes) {
     if (node.kind === "roof" && node.shape === "vault") fillVault(grid, node);
     // Колесо млина в правилах — суцільна коробка, а світло проходить між лопатями.
     else if (node.kind !== "prop" || node.model !== "millWheel") for (const solid of buildNodeSolids(node, runtime)) if (solid.blocks & BLOCKS_SIGHT) fillSolid(grid, solid);
+    yield;
+  }
   return grid;
 }
 
@@ -81,10 +102,11 @@ export function findClear(grid: Grid, from: Vector3, to: Vector3): number {
   return length;
 }
 
-function fillGround(grid: Grid, nodes: readonly WorldNode[]) {
+function* fillGround(grid: Grid, nodes: readonly WorldNode[]): Steps<void> {
   const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
   const cuts = nodes.filter((node) => node.kind === "cut");
-  for (let z = 0; z < grid.nz; z += 1)
+  for (let z = 0; z < grid.nz; z += 1) {
+    yield;
     for (let x = 0; x < grid.nx; x += 1) {
       const [worldX, worldZ] = [(grid.min.x + (x + 0.5) * CELL) * 1000, (grid.min.z + (z + 0.5) * CELL) * 1000];
       const terrain = terrains.find((node) => findTerrainHeight(node, worldX, worldZ) !== null);
@@ -100,6 +122,7 @@ function fillGround(grid: Grid, nodes: readonly WorldNode[]) {
         grid.solid[(z * grid.ny + y) * grid.nx + x] = 1;
       }
     }
+  }
 }
 
 /// Плити склепіння з правил нижчі за намальовану стелю: вона опинялася б у камені й лишалася чорною.
@@ -139,20 +162,30 @@ function fillSolid(grid: Grid, solid: Solid) {
     }
 }
 
-function spreadSky(grid: Grid, isUnderground: boolean): Uint8Array {
+function* spreadSky(grid: Grid, isUnderground: boolean): Steps<Uint8Array> {
   const { nx, ny, nz, solid } = grid;
   const sky = new Uint8Array(solid.length);
   if (isUnderground) return sky;
-  const queue: number[] = [];
-  for (let z = 0; z < nz; z += 1)
+  /// Нижня відкрита клітинка кожного стовпчика. Далі тече лише той бік, де сусід перекритий вище.
+  const lows = new Uint8Array(nx * nz).fill(ny);
+  for (let z = 0; z < nz; z += 1) {
     for (let x = 0; x < nx; x += 1)
       for (let y = ny - 1; y >= 0; y -= 1) {
         const index = (z * ny + y) * nx + x;
         if (solid[index]) break;
         sky[index] = SKY_FULL;
-        queue.push(index);
+        lows[z * nx + x] = y;
       }
-  flood(grid, queue, (from, to) => {
+    yield;
+  }
+  const queue: number[] = [];
+  for (let z = 0; z < nz; z += 1)
+    for (let x = 0; x < nx; x += 1) {
+      const column = z * nx + x;
+      const top = Math.max(x > 0 ? lows[column - 1] : 0, x < nx - 1 ? lows[column + 1] : 0, z > 0 ? lows[column - nx] : 0, z < nz - 1 ? lows[column + nx] : 0);
+      for (let y = lows[column]; y < top; y += 1) queue.push((z * ny + y) * nx + x);
+    }
+  yield* flood(grid, queue, (from, to) => {
     const next = sky[from] - SKY_STEP;
     if (next <= sky[to]) return false;
     sky[to] = next;
@@ -161,9 +194,16 @@ function spreadSky(grid: Grid, isUnderground: boolean): Uint8Array {
   return sky;
 }
 
-function flood({ nx, ny, nz, solid }: Grid, queue: number[], spread: (from: number, to: number) => boolean) {
+function* flood(grid: Grid, queue: number[], spread: (from: number, to: number) => boolean): Steps<void> {
+  for (let head = 0; head < queue.length; head += FLOOD_STEP) {
+    floodSome(grid, queue, head, spread);
+    yield;
+  }
+}
+
+function floodSome({ nx, ny, nz, solid }: Grid, queue: number[], from: number, spread: (from: number, to: number) => boolean) {
   const layer = nx * ny;
-  for (let head = 0; head < queue.length; head += 1) {
+  for (let head = from; head < Math.min(from + FLOOD_STEP, queue.length); head += 1) {
     const index = queue[head];
     const x = index % nx;
     const y = Math.floor(index / nx) % ny;
@@ -177,32 +217,50 @@ function flood({ nx, ny, nz, solid }: Grid, queue: number[], spread: (from: numb
   }
 }
 
-function spreadLamps(grid: Grid, lights: readonly LightNode[]): Float32Array {
+function* spreadLamps(grid: Grid, lights: readonly LightNode[]): Steps<Float32Array> {
   const lamps = new Float32Array(grid.solid.length * 3);
+  /// 0 — сюди світло ще не дійшло.
+  const distance = new Uint16Array(grid.solid.length);
   for (const light of lights) {
     const flame = findFlameCell(grid, light);
     if (!flame) continue;
     const [x, y, z] = flame;
-    const color = hexTint(light.color);
     const steps = Math.ceil(light.reach / 1000 / CELL);
-    const start = (z * grid.ny + y) * grid.nx + x;
-    const distance = new Map<number, number>([[start, 0]]);
-    const queue = [start];
-    flood(grid, queue, (from, to) => {
-      const next = distance.get(from)! + 1;
-      if (next >= steps || distance.has(to)) return false;
-      distance.set(to, next);
+    const queue = [(z * grid.ny + y) * grid.nx + x];
+    distance[queue[0]] = 1;
+    yield* flood(grid, queue, (from, to) => {
+      const next = distance[from] + 1;
+      if (next > steps || distance[to]) return false;
+      distance[to] = next;
       return true;
     });
-    for (const [index, step] of distance) {
-      const [dx, dy, dz] = [(index % grid.nx) - x, (Math.floor(index / grid.nx) % grid.ny) - y, Math.floor(index / (grid.nx * grid.ny)) - z];
-      /// Обхід за кутом довший за пряму: так сусідня кімната темніша за ту, де стоїть ліхтар.
-      const path = Math.max(Math.hypot(dx, dy, dz), step * 0.72);
-      const power = (light.power / 100) * Math.max(0, 1 - path / steps) ** 2.4;
-      for (let channel = 0; channel < 3; channel += 1) lamps[index * 3 + channel] += color[channel] * power;
+    for (let from = 0; from < queue.length; from += FLOOD_STEP) {
+      addGlow(grid, lamps, { light, flame, steps, distance, cells: queue.slice(from, from + FLOOD_STEP) });
+      yield;
     }
   }
   return lamps;
+}
+
+function addGlow({ nx, ny }: Grid, lamps: Float32Array, { light, flame: [x, y, z], steps, distance, cells }: { light: LightNode; flame: readonly [number, number, number]; steps: number; distance: Uint16Array; cells: readonly number[] }) {
+  const [red, green, blue] = findGlowTint(light);
+  for (const index of cells) {
+    const [dx, dy, dz] = [(index % nx) - x, (Math.floor(index / nx) % ny) - y, Math.floor(index / (nx * ny)) - z];
+    /// Обхід за кутом довший за пряму: так сусідня кімната темніша за ту, де стоїть ліхтар.
+    const path = Math.max(Math.hypot(dx, dy, dz), (distance[index] - 1) * 0.72);
+    const power = (light.power / 100) * Math.max(0, 1 - path / steps) ** 2.4;
+    lamps[index * 3] += red * power;
+    lamps[index * 3 + 1] += green * power;
+    lamps[index * 3 + 2] += blue * power;
+    distance[index] = 0;
+  }
+}
+
+function dimLamps(lamps: Float32Array, sky: Uint8Array, strengths: readonly number[], from: number, to: number) {
+  for (let index = from; index < to; index += 1) {
+    const strength = strengths[sky[index]];
+    for (let channel = index * 3; channel < index * 3 + 3; channel += 1) if (lamps[channel]) lamps[channel] *= strength;
+  }
 }
 
 /// Смолоскип на стіні потрапляє в клітинку самої стіни: світить він з того боку, до якого ближчий.
@@ -228,11 +286,13 @@ function leaveWall(grid: Grid, flame: Vector3): Vector3 {
 const [UNSURE, OPEN, SHUT] = [0, 1, 2];
 
 /// Ліхтар без тіні світив би крізь стіну: для кожної клітинки й шару ламп рахуємо, яку частку вогню довкола від неї заступлено.
-export function findHiddenLight(grid: Grid, lights: readonly LightNode[], layers: ReadonlyMap<string, number>): Float32Array[] {
+export const findHiddenLight = (grid: Grid, lights: readonly LightNode[], layers: ReadonlyMap<string, number>) => finishSteps(findHiddenLightSteps(grid, lights, layers));
+
+function* findHiddenLightSteps(grid: Grid, lights: readonly LightNode[], layers: ReadonlyMap<string, number>): Steps<Float32Array[]> {
   const { nx, ny, nz, solid } = grid;
   const row = nx * ny;
   const shares = Array.from({ length: WALL_LAYERS }, () => ({ hidden: new Float32Array(solid.length), total: new Float32Array(solid.length) }));
-  const [walls, fates] = [findWalls(grid), new Uint8Array(solid.length)];
+  const [walls, fates] = [yield* findWalls(grid), new Uint8Array(solid.length)];
   for (const light of lights) {
     const flame = findFlameCell(grid, light);
     if (!flame) continue;
@@ -240,7 +300,8 @@ export function findHiddenLight(grid: Grid, lights: readonly LightNode[], layers
     const reach = (light.reach / 1000 / CELL) * LAMP_SPREAD;
     const powers = Array.from({ length: Math.ceil(reach * reach) }, (_, square) => light.power * (1 - Math.sqrt(square) / reach) ** 2.4);
     const [xs, ys, zs] = [nx, ny, nz].map((limit, axis) => listOutward(flame[axis], limit, reach));
-    for (const z of zs)
+    for (const z of zs) {
+      yield;
       for (const y of ys)
         for (const x of xs) {
           const [aheadX, aheadY, aheadZ] = [x - flame[0], y - flame[1], z - flame[2]];
@@ -254,18 +315,20 @@ export function findHiddenLight(grid: Grid, lights: readonly LightNode[], layers
           total[index] += power;
           if (fate === SHUT || (fate === UNSURE && isWalledOff(grid, fates, flame, x, y, z))) hidden[index] += power;
         }
+    }
   }
-  return shares.map(({ hidden, total }) => {
-    for (let index = 0; index < hidden.length; index += 1) if (hidden[index]) hidden[index] /= total[index];
-    return hidden;
-  });
+  for (const { hidden, total } of shares) yield* eachLayer(grid, (from, to) => { for (let index = from; index < to; index += 1) if (hidden[index]) hidden[index] /= total[index]; });
+  return shares.map(({ hidden }) => hidden);
 }
 
 /// Стовпчик у клітинках товщий за справжній: під смолоскипом лягала б темна пляма на півтора метра.
-function findWalls({ nx, ny, solid }: Grid): Uint8Array {
-  const row = nx * ny;
+function* findWalls(grid: Grid): Steps<Uint8Array> {
+  const { solid } = grid;
+  const row = grid.nx * grid.ny;
   const sides = [1, -1, row, -row, row + 1, row - 1, 1 - row, -1 - row];
-  return solid.map((isSolid, index) => (isSolid && sides.some((side) => solid[index + side]) ? 1 : 0));
+  const walls = new Uint8Array(solid.length);
+  yield* eachLayer(grid, (from, to) => { for (let index = from; index < to; index += 1) if (solid[index] && sides.some((side) => solid[index + side])) walls[index] = 1; });
+  return walls;
 }
 
 function listOutward(from: number, limit: number, reach: number): number[] {
@@ -296,20 +359,19 @@ function isWalledOff({ nx, ny }: Grid, fates: Uint8Array, [fromX, fromY, fromZ]:
   return false;
 }
 
+function* packLight(grid: Grid, sky: Uint8Array, lamps: Float32Array): Steps<Uint8Array> {
+  const packed = new Uint8Array(grid.solid.length * 4);
+  yield* eachLayer(grid, (from, to) => packLightLayer(grid, sky, lamps, packed, from, to));
+  return packed;
+}
+
 /// У стінах світла немає, але вибірка поруч зі стіною зачіпає її клітинку: беремо туди середнє сусідів.
-function packLight(grid: Grid, sky: Uint8Array, lamps: Float32Array): Uint8Array {
-  const { nx, ny, solid } = grid;
-  const packed = new Uint8Array(solid.length * 4);
-  const around = [-1, 1, -nx, nx, -nx * ny, nx * ny];
-  for (let index = 0; index < solid.length; index += 1) {
-    let [red, green, blue, open] = [lamps[index * 3], lamps[index * 3 + 1], lamps[index * 3 + 2], sky[index]];
-    let count = 1;
-    if (solid[index]) {
-      count = 0;
-      [red, green, blue, open] = [0, 0, 0, 0];
-    }
-    for (const step of around) {
-      const near = index + step;
+function packLightLayer({ nx, ny, solid }: Grid, sky: Uint8Array, lamps: Float32Array, packed: Uint8Array, from: number, to: number) {
+  const around = [0, -1, 1, -nx, nx, -nx * ny, nx * ny];
+  for (let index = from; index < to; index += 1) {
+    let [red, green, blue, open, count] = [0, 0, 0, 0, 0];
+    for (let side = 0; side < around.length; side += 1) {
+      const near = index + around[side];
       if (near < 0 || near >= solid.length || solid[near]) continue;
       red += lamps[near * 3];
       green += lamps[near * 3 + 1];
@@ -318,40 +380,48 @@ function packLight(grid: Grid, sky: Uint8Array, lamps: Float32Array): Uint8Array
       count += 1;
     }
     if (!count) continue;
+    packed[index * 4 + 3] = open / count;
+    if (!red && !green && !blue) continue;
     /// Обрізаний окремо червоний біля вогню робив би світло зеленим, тож зайве знімаємо з усіх трьох разом.
     const full = Math.max(count, red, green, blue);
     packed[index * 4] = Math.sqrt(red / full) * 255;
     packed[index * 4 + 1] = Math.sqrt(green / full) * 255;
     packed[index * 4 + 2] = Math.sqrt(blue / full) * 255;
-    packed[index * 4 + 3] = open / count;
   }
+}
+
+function* packOcclusion(grid: Grid, layers: readonly Float32Array[]): Steps<Uint8Array> {
+  const { nx, ny, solid } = grid;
+  let [source, target] = [Float32Array.from(solid), new Float32Array(solid.length)];
+  for (const [step, line] of [[1, nx], [nx, nx * ny], [nx * ny, solid.length]]) {
+    yield* eachLayer(grid, (from, to) => blurLayer(source, target, { step, line }, from, to));
+    [source, target] = [target, source];
+  }
+  const packed = new Uint8Array(solid.length * 4);
+  yield* eachLayer(grid, (from, to) => { for (let index = from; index < to; index += 1) packed[index * 4] = source[index] * 255; });
+  for (const [layer, hidden] of layers.entries()) yield* eachLayer(grid, (from, to) => packHiddenLayer(grid, { hidden, shade: source, packed, channel: layer + 1 }, from, to));
   return packed;
 }
 
-function packOcclusion({ nx, ny, solid }: Grid, layers: readonly Float32Array[]): Uint8Array {
-  const blurred = Float32Array.from(solid);
-  const scratch = new Float32Array(solid.length);
-  let [source, target] = [blurred, scratch];
-  for (const step of [1, nx, nx * ny]) {
-    for (let index = 0; index < solid.length; index += 1) target[index] = (source[Math.max(0, index - step)] + source[index] + source[Math.min(solid.length - 1, index + step)]) / 3;
-    [source, target] = [target, source];
+/// На краю сітки сусіда немає, тож клітинка бере саму себе: чужа земля з іншого кінця карти затіняла б увесь крайній ряд і далину за ним.
+function blurLayer(source: Float32Array, target: Float32Array, { step, line }: { step: number; line: number }, from: number, to: number) {
+  for (let index = from; index < to; index += 1) {
+    const along = index % line;
+    target[index] = (source[along < step ? index : index - step] + source[index] + source[along + step >= line ? index : index + step]) / 3;
   }
-  const channels = layers.length ? 4 : 2;
-  const packed = new Uint8Array(solid.length * channels);
-  for (let index = 0; index < solid.length; index += 1) packed[index * channels] = source[index] * 255;
+}
+
+function packHiddenLayer({ nx, ny, solid }: Grid, { hidden, shade, packed, channel }: { hidden: Float32Array; shade: Float32Array; packed: Uint8Array; channel: number }, from: number, to: number) {
   const around = [0, -1, 1, -nx, nx, -nx * ny, nx * ny];
-  layers.forEach((hidden, layer) => {
-    for (let index = 0; index < solid.length; index += 1) {
-      /// За муром погребу — сам ґрунт, і до нього не дійшла жодна тінь: без цього зовнішній бік муру світився б наскрізь.
-      if (source[index] > 0.999) packed[index * channels + layer + 1] = 255;
-      if (!hidden[index]) continue;
-      for (const step of around) {
-        const at = (index + step) * channels + layer + 1;
-        if (packed[at] === 0) packed[at] = findOpenMean(solid, hidden, index + step, around) * 255;
-      }
+  for (let index = from; index < to; index += 1) {
+    /// За муром погребу — сам ґрунт, і до нього не дійшла жодна тінь: без цього зовнішній бік муру світився б наскрізь.
+    if (shade[index] > 0.999) packed[index * 4 + channel] = 255;
+    if (!hidden[index]) continue;
+    for (const step of around) {
+      const at = (index + step) * 4 + channel;
+      if (packed[at] === 0) packed[at] = findOpenMean(solid, hidden, index + step, around) * 255;
     }
-  });
-  return packed;
+  }
 }
 
 function findOpenMean(solid: Uint8Array, values: Float32Array, index: number, around: readonly number[]): number {
@@ -365,9 +435,9 @@ function findOpenMean(solid: Uint8Array, values: Float32Array, index: number, ar
   return count ? sum / count : 0;
 }
 
-function createTexture({ nx, ny, nz }: Grid, data: Uint8Array, format: typeof RGBAFormat | typeof RGFormat): Data3DTexture {
+function createTexture({ nx, ny, nz }: Grid, data: Uint8Array): Data3DTexture {
   const texture = new Data3DTexture(data as Uint8Array<ArrayBuffer>, nx, ny, nz);
-  texture.format = format;
+  texture.format = RGBAFormat;
   texture.type = UnsignedByteType;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;

@@ -1,14 +1,21 @@
 import { buildOpeningKey, isHatchOpen, isOpeningPassable, type BlockNode, type HatchNode, type LadderNode, type SlabNode, type StairsNode, type WallNode, type WallOpening, type WorldMaterial, type WorldRuntime } from "@/rules/world3d/nodes";
 import { buildStairParts, splitRectByHoles, splitWallByOpenings } from "@/rules/world3d/solids";
+import { findStepTop, listWallSteps } from "@/rules/world3d/broken-top";
 import { toRadians } from "@/rules/world3d/units";
 import type { DoorSwing, WallSwings } from "./door-swing";
-import { clearFrames, findMoss, findWear, frameOpening, layMasonry, laySill, pickHewn, type Mason } from "./build-masonry";
+import { clearFrames, createRainStains, findMoss, findWear, frameOpening, layMasonry, listClearSpans, laySill, pickHewn, type Mason } from "./build-masonry";
 import { layLogPatch, layLogs } from "./build-logs";
+import { breakWall, drawBrokenPost, drawBrokenBrace } from "./break-wall";
+import { dressRoom } from "./dress-room";
+import { dressWall, FOOT_TOP, isFooting, layFooting } from "./dress-wall";
 import { drawRockArch, isRockArch } from "./draw-rock-arch";
 import { drawIvy } from "./draw-trees";
+import { JOIST, listJoists, listMainBeams, MAIN_BEAM } from "./floor-beams";
+import { drawWornStep } from "./draw-rock-steps";
+import { CLAY } from "./peel-plaster";
 import { createDice, hashText, mixTint, WHITE, type Dice, type Look, type MeshWriter, type Tint } from "./mesh-writer";
 import { isMetal, WOODS, type SurfaceLayer } from "./surface-layers";
-import { isLogWall, type WallSite } from "./wall-site";
+import { isLogWall, listFramePosts, type WallSite } from "./wall-site";
 
 export const M = 0.001;
 export const isWooden = (material: WorldMaterial) => WOODS.includes(material);
@@ -31,11 +38,10 @@ export function drawSlab(writer: MeshWriter, node: SlabNode) {
   for (const hole of node.holes) drawHoleFrame(writer, hole.x * M, hole.z * M, hole.w * M, hole.d * M, thickness, isWooden(node.material) ? "darkwood" : node.material);
   if (!isWooden(node.material)) return;
   writer.use({ layer: "darkwood", tint: varyTint(dice) });
-  const count = Math.max(2, Math.round(depth / 1.15));
-  for (let index = 0; index <= count; index += 1) {
-    const z = -depth / 2 + 0.12 + ((depth - 0.24) * index) / count;
-    for (const span of splitRectByHoles(node.size[0], node.size[2], node.holes).filter((rect) => Math.abs(z / M - rect.z) < rect.d / 2)) writer.box([span.x * M, -thickness - 0.1, z], [span.w * M, 0.22, 0.17], 0.02);
-  }
+  const [joistY, beamY] = [-thickness - (JOIST.high * M) / 2, -thickness - (JOIST.high + MAIN_BEAM.high / 2) * M];
+  for (const z of listJoists(node)) for (const span of rects.filter((rect) => Math.abs(z - rect.z) < rect.d / 2)) writer.box([span.x * M, joistY, z * M], [span.w * M, JOIST.high * M, JOIST.wide * M], 0.02);
+  writer.use({ layer: "darkwood", tint: varyTint(dice) });
+  for (const x of listMainBeams(node)) for (const span of rects.filter((rect) => Math.abs(x - rect.x) < rect.w / 2)) writer.box([x * M, beamY, span.z * M], [MAIN_BEAM.wide * M, MAIN_BEAM.high * M, span.d * M], 0.03);
 }
 
 function drawHoleFrame(writer: MeshWriter, x: number, z: number, w: number, d: number, thickness: number, layer: SurfaceLayer) {
@@ -55,13 +61,16 @@ export function drawWall(writer: MeshWriter, node: WallNode, runtime: WorldRunti
   const [length, height, thickness] = node.size.map((size) => size * M);
   const dice = createDice(hashText(node.id));
   const mason = { writer, node, dice, isGrounded: ivySides.length > 0, openSides };
-  if (isLogWall(node)) layLogs(writer, node, site.ends);
+  if (isLogWall(node)) layLogs(writer, node, site);
   else for (const piece of splitWallByOpenings(clearFrames(node))) drawWallPiece(writer, node, piece.x * M, piece.width * M, piece.bottom * M, piece.top * M, thickness, dice, ivySides.length > 0, openSides);
   if (node.gable && !isLogWall(node)) drawGable(writer, node, length, height, thickness);
-  if (node.trim === "timber") drawTimberFrame(writer, node, length, height, thickness, dice);
+  if (node.trim === "timber") drawTimberFrame(writer, node, thickness, dice, site);
   layMasonry(mason, site);
+  dressWall(mason, site);
+  if (node.top === "broken") breakWall(mason, site);
+  for (const row of site.rooms ?? []) dressRoom(mason, row);
   const ivy = createDice(hashText(`${node.id}:ivy`));
-  if (ivySides.length && ivy.roll() < 0.4) drawIvy(writer, ivy, length, height, thickness, node.openings.map((opening) => [(opening.at - opening.width / 2) * M - 0.5, (opening.at + opening.width / 2) * M + 0.5]), ivySides);
+  if (ivySides.length && ivy.roll() < 0.4) drawIvy(writer, ivy, length, Math.min(...listWallSteps(node).map(({ top }) => top)) * M, thickness, node.openings.map((opening) => [(opening.at - opening.width / 2) * M - 0.5, (opening.at + opening.width / 2) * M + 0.5]), ivySides);
   node.openings.forEach((opening) => {
     /// Власний випадок: сусідні камені не міняються, коли цей проріз відчинено.
     const setter = { ...mason, dice: createDice(hashText(`${node.id}:${opening.id}`)) };
@@ -81,11 +90,13 @@ const ROUGH: readonly SurfaceLayer[] = ["fieldstone", "rock", "salt"];
 /// Груба кладка ледь хвилюється: рівна площина мур не нагадує.
 function drawWallPiece(writer: MeshWriter, node: WallNode, x: number, width: number, bottom: number, top: number, thickness: number, dice: Dice, isGrounded: boolean, openSides: readonly number[]) {
   const isRough = ROUGH.includes(node.material);
-  const isMossy = !isWooden(node.material) && node.material !== "plaster";
+  const isShabby = node.material === "plaster" && node.top === "broken";
+  const isMossy = !isWooden(node.material) && (node.material !== "plaster" || isShabby);
+  const readTint = isShabby ? createRainStains(node) : (_: number, y: number) => findWear(y);
   writer.use({ layer: node.material });
-  const columns = Math.max(1, Math.round(width / (isRough ? 0.55 : 0.8)));
+  const columns = Math.max(1, Math.round(width / (isShabby ? (writer.isLight ? 0.55 : 0.28) : isRough ? 0.55 : 0.8)));
   const layers = Math.max(1, Math.round((top - bottom) / 0.55));
-  const levels = isRough ? Array.from({ length: layers + 1 }, (_, index) => bottom + ((top - bottom) * index) / layers) : [bottom, ...[0.25, 0.8].filter((y) => y > bottom + 0.05 && y < top - 0.05), top];
+  const levels = isRough || isShabby ? Array.from({ length: layers + 1 }, (_, index) => bottom + ((top - bottom) * index) / layers) : [bottom, ...[0.25, 0.8].filter((y) => y > bottom + 0.05 && y < top - 0.05), top];
   const rows = levels.length - 1;
   const swell = Array.from({ length: (columns + 1) * (rows + 1) * 2 }, () => (isRough ? dice.between(-0.012, 0.045) : 0));
   const place = (column: number, row: number, side: number): [number, number, number] => {
@@ -93,21 +104,32 @@ function drawWallPiece(writer: MeshWriter, node: WallNode, x: number, width: num
     return [x - width / 2 + (width * column) / columns, levels[row], side * (thickness / 2 + (isRim ? 0 : swell[(row * (columns + 1) + column) * 2 + (side > 0 ? 1 : 0)]))];
   };
   for (let row = 0; row < rows; row += 1) {
-    const [low, high] = [findWear(levels[row]), findWear(levels[row + 1])];
-    const tints = [low, low, high, high];
     const readMoss = (side: number, column: number, y: number) => (isMossy && openSides.includes(side) ? findMoss(isGrounded, node.size[0] * M / 2 - Math.abs(x - width / 2 + (width * column) / columns), y) : 0);
     for (let column = 0; column < columns; column += 1) {
+      const tints = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([over, up]) => readTint(x - width / 2 + (width * (column + over)) / columns, levels[row + up]));
+      const backTints = [tints[1], tints[0], tints[3], tints[2]];
       writer.quad(place(column, row, 1), place(column + 1, row, 1), place(column + 1, row + 1, 1), place(column, row + 1, 1), { tints, moss: [readMoss(1, column, levels[row]), readMoss(1, column + 1, levels[row]), readMoss(1, column + 1, levels[row + 1]), readMoss(1, column, levels[row + 1])] });
-      writer.quad(place(column + 1, row, -1), place(column, row, -1), place(column, row + 1, -1), place(column + 1, row + 1, -1), { tints, moss: [readMoss(-1, column + 1, levels[row]), readMoss(-1, column, levels[row]), readMoss(-1, column, levels[row + 1]), readMoss(-1, column + 1, levels[row + 1])] });
+      writer.quad(place(column + 1, row, -1), place(column, row, -1), place(column, row + 1, -1), place(column + 1, row + 1, -1), { tints: backTints, moss: [readMoss(-1, column + 1, levels[row]), readMoss(-1, column, levels[row]), readMoss(-1, column, levels[row + 1]), readMoss(-1, column + 1, levels[row + 1])] });
     }
   }
   const [left, right, half] = [x - width / 2, x + width / 2, thickness / 2];
-  writer.lid(x, 0, width, thickness, bottom, top);
+  if (node.material === "plaster") layPlasterLids(writer, x, width, thickness, bottom, top);
+  else writer.lid(x, 0, width, thickness, bottom, top);
   if (node.trim === "stone") pickHewn(writer, node, bottom);
+  if (isShabby) writer.use({ layer: "earth", tint: CLAY });
   writer.quad([right, bottom, half], [right, bottom, -half], [right, top, -half], [right, top, half]);
   writer.quad([left, bottom, -half], [left, bottom, half], [left, top, half], [left, top, -half]);
+  if (node.trim === "timber" && !isShabby) writer.use({ layer: "darkwood" });
   writer.quad([left, top, half], [right, top, half], [right, top, -half], [left, top, -half]);
   writer.quad([left, bottom, -half], [right, bottom, -half], [right, bottom, half], [left, bottom, half]);
+}
+
+/// У розрізі видно, з чого стіна: глина, а тиньк — лише тонка кірка з обох боків.
+function layPlasterLids(writer: MeshWriter, x: number, width: number, thickness: number, bottom: number, top: number) {
+  for (const side of [1, -1]) writer.lid(x, side * (thickness / 2 - 0.02), width, 0.04, bottom, top);
+  writer.use({ layer: "earth" });
+  writer.lid(x, 0, width, thickness - 0.08, bottom, top);
+  writer.use({ layer: "plaster" });
 }
 
 function drawGable(writer: MeshWriter, node: WallNode, length: number, height: number, thickness: number) {
@@ -128,31 +150,32 @@ function drawGable(writer: MeshWriter, node: WallNode, length: number, height: n
   }
 }
 
-function drawTimberFrame(writer: MeshWriter, node: WallNode, length: number, height: number, thickness: number, dice: Dice) {
-  const half = thickness / 2;
-  const posts = new Set<number>([-length / 2 + 0.12, length / 2 - 0.12]);
-  for (const opening of node.openings) for (const side of [-1, 1]) posts.add(opening.at * M + side * (opening.width * M / 2 + 0.1));
-  const sorted = [...posts].sort((a, b) => a - b);
-  for (let index = 1; index < sorted.length; index += 1) {
-    const gap = sorted[index] - sorted[index - 1];
-    const isOpening = node.openings.some((opening) => Math.abs(opening.at * M - (sorted[index] + sorted[index - 1]) / 2) < opening.width * M / 2);
-    if (!isOpening && gap > 2.1) for (let step = 1; step < Math.round(gap / 1.5); step += 1) posts.add(sorted[index - 1] + (gap * step) / Math.round(gap / 1.5));
-  }
-  const spots = [...posts].sort((a, b) => a - b);
+function drawTimberFrame(writer: MeshWriter, node: WallNode, thickness: number, dice: Dice, { facade }: WallSite) {
+  const [length, half, steps] = [node.size[0] * M, thickness / 2, listWallSteps(node)];
+  const isBroken = node.top === "broken";
+  const findTop = (x: number) => findStepTop(steps, x / M) * M;
+  const spots = listFramePosts(node).map((x) => x * M);
+  writer.use({ layer: "darkwood" });
+  for (const x of spots) writer.lid(x, 0, 0.19, thickness + 0.14, 0, findTop(x));
   for (const side of [half + 0.025, -half - 0.025]) {
     for (const x of spots) {
+      if (isBroken) { drawBrokenPost(writer, dice, x, side, findTop(x)); continue; }
       writer.use({ layer: "darkwood", tint: varyTint(dice) });
-      writer.beam([x, 0, side], [x, height, side], 0.19, 0.09, 0.015);
+      writer.beam([x, 0, side], [x, findTop(x), side], 0.19, 0.09, 0.015);
     }
     writer.use({ layer: "darkwood", tint: varyTint(dice) });
-    writer.box([0, 0.11, side * 1.02], [length, 0.22, 0.11], 0.02);
-    writer.box([0, height - 0.1, side * 1.02], [length, 0.2, 0.11], 0.02);
+    const isOnStone = !facade?.isUpper && facade?.rows.some((row) => row.side === Math.sign(side));
+    const spans = listClearSpans(node.openings, -length / 2, length / 2, isOnStone ? FOOT_TOP + 0.22 : 0.22, 0);
+    for (const [from, to] of spans) writer.box([(from + to) / 2, (isOnStone ? FOOT_TOP : 0) + 0.11, side * 1.02], [to - from, 0.22, 0.11], 0.02);
+    if (!isBroken) writer.box([0, node.size[1] * M - 0.1, side * 1.02], [length, 0.2, 0.11], 0.02);
     for (let index = 1; index < spots.length; index += 1) {
       const [left, right] = [spots[index - 1], spots[index]];
       const isFree = !node.openings.some((opening) => opening.at * M + opening.width * M / 2 > left + 0.05 && opening.at * M - opening.width * M / 2 < right - 0.05);
       if (!isFree || right - left < 0.7) continue;
-      writer.use({ layer: "darkwood", tint: varyTint(dice) });
       const rises = index % 2 === 0;
+      if (isBroken) { drawBrokenBrace(writer, dice, steps, { left, right, side, rises }); continue; }
+      writer.use({ layer: "darkwood", tint: varyTint(dice) });
+      const height = findTop(left);
       writer.beam([left, rises ? 0.2 : height - 0.2, side], [right, rises ? height - 0.2 : 0.2, side], 0.075, 0.15, 0.012);
     }
   }
@@ -262,14 +285,17 @@ function drawDoorLeaf(frame: MeshWriter, key: string, w: number, h: number, thic
 export function drawStairs(writer: MeshWriter, node: StairsNode) {
   const { flights, landing } = buildStairParts(node);
   const dice = createDice(hashText(node.id));
+  const isHewn = node.isSolid && node.material === "rock";
   for (const flight of flights) {
     const [width, rise, run] = [flight.width * M, flight.rise * M, flight.run * M];
     const steps = Math.max(2, Math.round(rise / 0.19));
     writer.at(flight.from[0] * M, flight.from[1] * M, flight.from[2] * M, () => {
       for (let step = 0; step < steps; step += 1) {
         const [y, z] = [(rise * (step + 1)) / steps, (run * (step + 0.5)) / steps];
-        writer.use({ layer: node.material, tint: varyTint(dice) });
-        if (node.isSolid) writer.box([0, (y - flight.from[1] * M) / 2, z], [width, y + flight.from[1] * M, run / steps + 0.01], 0.015);
+        const tint = varyTint(dice);
+        writer.use({ layer: node.material, tint });
+        if (isHewn) drawWornStep(writer, { width, base: -flight.from[1] * M, below: (rise * step) / steps, top: y, front: (run * step) / steps, back: (run * (step + 1)) / steps + 0.01, isLast: step === steps - 1 }, tint, dice);
+        else if (node.isSolid) writer.box([0, (y - flight.from[1] * M) / 2, z], [width, y + flight.from[1] * M, run / steps + 0.01], 0.015);
         else writer.box([0, y - 0.03, z], [width - 0.06, 0.06, run / steps + 0.04], 0.012);
       }
       if (!node.isSolid) {
@@ -283,6 +309,7 @@ export function drawStairs(writer: MeshWriter, node: StairsNode) {
   const [x, y, z] = landing.center.map((value) => value * M);
   const side = landing.side * M;
   writer.use({ layer: node.material });
+  if (isHewn) return writer.at(x, 0, z - side / 2, () => drawWornStep(writer, { width: side, base: 0, below: 0, top: y, front: 0, back: side, isLast: true }, varyTint(dice), dice));
   if (node.isSolid) return writer.box([x, y / 2, z], [side, y, side], 0.02);
   writer.box([x, y - 0.04, z], [side, 0.08, side], 0.015);
   writer.use({ layer: "darkwood" });
@@ -324,7 +351,10 @@ export function drawBlock(writer: MeshWriter, node: BlockNode) {
   const [width, height, depth] = node.size.map((size) => size * M);
   const dice = createDice(hashText(node.id));
   writer.use({ layer: node.material, tint: varyTint(dice, 0.06), moss: isWooden(node.material) || isMetal(node.material) ? 0 : 0.35 });
-  if (node.shape === "box") return writer.box([0, height / 2, 0], [width, height, depth], Math.min(0.05, width * 0.08));
+  if (node.shape === "box") {
+    writer.box([0, height / 2, 0], [width, height, depth], Math.min(0.05, width * 0.08));
+    return isFooting(node) ? layFooting(writer, node, dice) : undefined;
+  }
   if (node.shape === "round") return writer.lathe([[0, 0], [width / 2 + 0.02, 0], [width / 2 + 0.02, 0.12], [width / 2, 0.16], [width / 2 - 0.01, height - 0.04], [width / 2 - 0.05, height], [0, height]], 24);
   if (node.shape === "cone") return writer.lathe([[0, 0], [width / 2, 0], [width / 3.1, height * 0.38], [width / 7, height * 0.78], [0.01, height]], 14, { wobble: (angle, y) => 1 + Math.sin(angle * 3 + y * 5) * 0.09 });
   if (node.shape === "rock") return writer.boulder([0, height * 0.42, 0], [width, height * 1.18, depth], dice, 3);

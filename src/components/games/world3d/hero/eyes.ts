@@ -10,22 +10,23 @@ const CORNEA = 0.075;
 
 export type Eyeball = { center: Vector3; radius: number };
 
-/// lidSpots — поверхня навколо ока: від неї рахується тінь під повіками.
-export function buildEyes(balls: readonly Eyeball[], lidSpots: Float32Array, headBone: number): BufferGeometry {
-  const perEye = (RINGS + 1) * (SPOKES + 1);
+/// lidSpots — поверхня навколо ока: від неї рахується тінь під повіками. share — частка повної густоти сітки: здалеку опуклості не видно.
+export function buildEyes(balls: readonly Eyeball[], lidSpots: Float32Array, headBone: number, share = 1): BufferGeometry {
+  const [rings, spokes] = [RINGS * share, SPOKES * share];
+  const perEye = (rings + 1) * (spokes + 1);
   const arrays = { position: new Float32Array(perEye * 6), eyeAt: new Float32Array(perEye * 6), eyeCenter: new Float32Array(perEye * 6), eyeShade: new Float32Array(perEye * 2) };
   const index: number[] = [];
   balls.forEach((ball, eye) => {
     const lids = findSpotsNear(lidSpots, ball);
-    for (let ring = 0; ring <= RINGS; ring += 1) for (let spoke = 0; spoke <= SPOKES; spoke += 1) {
-      const at = eye * perEye + ring * (SPOKES + 1) + spoke;
-      const way = findEyeWay(ring / RINGS, spoke / SPOKES);
+    for (let ring = 0; ring <= rings; ring += 1) for (let spoke = 0; spoke <= spokes; spoke += 1) {
+      const at = eye * perEye + ring * (spokes + 1) + spoke;
+      const way = findEyeWay(ring / rings, spoke / spokes);
       const spot = way.clone().multiplyScalar(ball.radius * (1 + findCornea(Math.hypot(way.x, way.y), way.z))).add(ball.center);
       spot.toArray(arrays.position, at * 3);
       way.toArray(arrays.eyeAt, at * 3);
       ball.center.toArray(arrays.eyeCenter, at * 3);
       arrays.eyeShade[at] = findNearest(lids, spot) / ball.radius;
-      if (ring < RINGS && spoke < SPOKES) index.push(at, at + SPOKES + 1, at + 1, at + 1, at + SPOKES + 1, at + SPOKES + 2);
+      if (ring < rings && spoke < spokes) index.push(at, at + spokes + 1, at + 1, at + 1, at + spokes + 1, at + spokes + 2);
     }
   });
   const geometry = new BufferGeometry();

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, type RefObject } from "react";
 
 const TABBABLE = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]";
-const ABOVE_WORLD = "[role=dialog], [role=alertdialog], [data-radix-popper-content-wrapper], [data-radix-focus-guard], [data-sonner-toaster]";
+const ABOVE_WORLD = "[role=dialog], [role=alertdialog], [data-radix-popper-content-wrapper], [data-radix-focus-guard], [data-sonner-toaster], [data-room-column]";
 
 /// Розгорнутий світ накриває сторінку. Сховати її через inert не можна: замовкли б оголошення ходу й кидків. Тож Tab лише оминає накрите.
 export function useFocusAboveCover(isCovering: boolean, hostRef: RefObject<HTMLElement | null>) {

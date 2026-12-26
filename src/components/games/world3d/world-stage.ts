@@ -1,15 +1,17 @@
-import { InstancedMesh, MathUtils, PCFShadowMap, Scene, Vector3, type Mesh, type WebGLRenderer } from "three";
+import { MathUtils, PCFShadowMap, Scene, Vector3, type WebGLRenderer } from "three";
 import type { WaterNode, WorldDocument, WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
 import type { Vec3Mm } from "@/rules/world3d/units";
+import { finishSteps, runSlice, type Steps } from "@/rules/world3d/movement/steps";
 import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
 import { Atmosphere } from "./atmosphere";
 import { CameraRig } from "./camera-rig";
 import { ContactShadows } from "./contact-shadows";
 import { Cutaway } from "./cutaway";
-import { easeExposure, findDeepFill, findExposure, findFlameStrength, findHeroFill } from "./exposure";
-import { growGrass } from "./foliage";
+import { easeExposure, easeGrade, findDeepFill, findExposure, findClearAir, findFlameStrength, findGrade, findHeroFill } from "./exposure";
+import { growGrassSteps, listGrass, type Meadow } from "./foliage";
+import type { Graphics } from "./graphics-presets";
 import { Lamps, spareFixtures } from "./lamps";
-import { buildLightVolume, type LightVolume } from "./light-volume";
+import { buildLightVolumeSteps, type LightVolume } from "./light-volume";
 import { openRenderer } from "./open-renderer";
 import { PartStates } from "./part-states";
 import { canPaintFrame, PostPipeline } from "./post";
@@ -21,14 +23,10 @@ import { Waters } from "./water";
 import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "./world-material";
 import { WorldMesh } from "./world-mesh";
 
-/// Скільки деталей мають фігури, істоти й ефекти. «Економний» бере легкі й береже решту памʼяті самою сценою.
-export type Quality = "high" | "light";
-export type Profile = Quality | "economy";
-const PRESETS = {
-  high: { texture: 512, sunShadow: 3072, lamps: 6, hasLampShadows: true, grass: 24_000, drops: 6500, hasShade: true, samples: 4, ratio: 2, pixels: 2_600_000 },
-  light: { texture: 256, sunShadow: 1536, lamps: 3, hasLampShadows: false, grass: 6000, drops: 1600, hasShade: false, samples: 2, ratio: 1.6, pixels: 1_400_000 },
-  economy: { texture: 256, sunShadow: 1024, lamps: 3, hasLampShadows: false, grass: 2500, drops: 800, hasShade: false, samples: 2, ratio: 1.25, pixels: 600_000 },
-} as const;
+/// Скільки деталей мають фігури, істоти й ефекти.
+export type Quality = Graphics["quality"];
+/// Половина ділянки з тінню перед очима героя, у метрах.
+const EYE_SHADOW = 24;
 /// Нижче цього рівня під дахом — льох чи крипта.
 const SUNKEN_BELOW = -1;
 /// Чим «Авто» поступається наживо, коли роздільність уже найменша. Жоден крок не збирає шейдерів і не чіпає правил, підписів чи зон.
@@ -51,6 +49,16 @@ export function findRatio({ width, height, ratio, share }: { width: number; heig
 
 /// Довше за проміжок між правками протягом: світло рахуємо раз, коли рука спинилася.
 const LIGHT_DELAY_MS = 90;
+/// Скільки мілісекунд кадру віддаємо новому світлу: більше вже видно як ривок.
+const LIGHT_SLICE_MS = 6;
+/// Поки світу ще не видно, порція більша, але сторінка встигає відповісти на дотик.
+const AHEAD_SLICE_MS = 40;
+/// Не setTimeout: у схованій вкладці браузер розтягнув би кожну паузу до секунди.
+const releaseThread = () => new Promise<void>((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => { port1.close(); resolve(); };
+  port2.postMessage(null);
+});
 
 /// Полотно й усе, що на ньому, крім дійових осіб та інтерфейсу.
 export class WorldStage {
@@ -75,17 +83,17 @@ export class WorldStage {
   readonly quality: Quality;
   /// 0 — нічого не ощадимо.
   thrift: Thrift = 0;
-  private readonly preset;
   private readonly atmosphere: Atmosphere;
   readonly waters: Waters;
   private readonly rain: Precipitation;
   private readonly post: PostPipeline;
   private textures: SurfaceTextures | null = null;
-  private grass: InstancedMesh[] = [];
+  private meadow: Meadow | null = null;
+  private grownNodes: readonly WorldNode[] | null = null;
   private settingsKey = "";
   private sizeKey = "";
-  private groundKey: unknown = null;
   private lateWork: ReturnType<typeof setTimeout> | undefined;
+  private lateLight: Steps<void> | null = null;
   private spin = 0;
   private frameCount = 0;
   private isUnderground = false;
@@ -93,9 +101,8 @@ export class WorldStage {
   private isExposureSet = false;
   private built: { document: WorldDocument; runtime: WorldRuntime } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, profile: Profile) {
-    this.quality = profile === "high" ? "high" : "light";
-    this.preset = PRESETS[profile];
+  constructor(canvas: HTMLCanvasElement, private readonly preset: Graphics) {
+    this.quality = preset.quality;
     this.renderer = openRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: "high-performance", stencil: false });
     if (!canPaintFrame(this.renderer.extensions)) {
       this.renderer.dispose();
@@ -107,13 +114,14 @@ export class WorldStage {
     this.materials = { solid: createWorldMaterial(this.shared, "solid"), terrain: createWorldMaterial(this.shared, "terrain"), shadows: createShadowMaterials(this.shared) };
     spareFixtures(this.materials.shadows.distance);
     this.rock.trim(this.materials.terrain);
+    this.rock.hideLining(this.materials.solid);
     this.cutaway.skipRock = (from, to) => this.rock.skip(from, to, this.world.ground);
     this.cutaway.isFaceless = (node) => this.rock.isCutBehind(node, this.world.ground);
     this.world = new WorldMesh(this.materials, this.quality === "light");
-    this.lamps = new Lamps(this.preset.lamps, this.preset.hasLampShadows);
+    this.lamps = new Lamps(this.preset.lamps, this.preset.hasLampShadows, this.preset.spareFlames, this.shared);
     this.contacts = this.preset.hasLampShadows ? null : new ContactShadows(this.shared.uParts);
     this.atmosphere = new Atmosphere(this.scene, this.shared, this.preset.sunShadow);
-    this.waters = new Waters(this.shared);
+    this.waters = new Waters(this.shared, this.materials, this.quality === "light");
     this.rain = new Precipitation(this.shared, this.preset.drops);
     this.post = new PostPipeline(this.renderer, this.preset.hasShade, this.preset.samples);
     this.shared.uParts.value = this.parts.texture;
@@ -124,7 +132,7 @@ export class WorldStage {
   /// false — вхід скасовано, поки малювалися матеріали.
   /// Відомий наперед світ складаємо, поки їдуть атласи: тоді перший кадр не чекає ні на нього, ні на шейдери.
   async prepare(isCurrent: () => boolean, first?: { document: WorldDocument; runtime: WorldRuntime }): Promise<boolean> {
-    const [textures] = await Promise.all([paintSurfaceTextures(this.renderer, this.preset.texture, isCurrent), first && this.buildAhead(first)]);
+    const [textures] = await Promise.all([paintSurfaceTextures(this.renderer, this.preset.sheets, isCurrent), first && this.buildAhead(first, isCurrent)]);
     if (!textures) return false;
     this.textures = textures;
     this.shared.uSurfaceColor.value = textures.color.texture;
@@ -136,7 +144,12 @@ export class WorldStage {
     const { built } = this;
     this.built = null;
     if (built?.document === document && built.runtime === runtime) return;
-    const { settings, nodes } = document;
+    this.arrange(document, runtime);
+    this.showLight(this.lightWorld(document.nodes, runtime, this.isUnderground));
+  }
+
+  /// Усе, крім світла й трави.
+  private arrange({ settings, nodes }: WorldDocument, runtime: WorldRuntime) {
     this.nodes = nodes;
     this.space = buildWorldSpace(nodes, runtime);
     this.world.show(nodes, runtime);
@@ -153,7 +166,6 @@ export class WorldStage {
     }
     this.lamps.show(nodes, runtime);
     this.waters.show(nodes.filter((node): node is WaterNode => node.kind === "water"), this.world.ground);
-    this.showLightAndGrass(() => this.showLight(nodes, runtime, settings.isUnderground));
   }
 
   /// Приїхали файли моделей.
@@ -163,6 +175,7 @@ export class WorldStage {
     this.contacts?.refresh();
   }
 
+  takeShade: PostPipeline["takeShade"] = (depth, camera) => this.post.takeShade(depth, camera);
   /// Збирає шейдери всього, що вже стоїть у сцені: фігур, ефектів, тіней. Інакше перший кадр чекає кожен з них по черзі.
   settle = () => this.post.compile(this.scene, this.rig.camera);
 
@@ -186,6 +199,7 @@ export class WorldStage {
 
   render(seconds: number) {
     const { sunEvery, shade } = SAVINGS[this.thrift];
+    if (this.lateLight && !this.world.land.isBusy && runSlice(this.lateLight, LIGHT_SLICE_MS)) this.lateLight = null;
     this.time += seconds;
     this.spin += seconds * 0.42;
     this.shared.uTime.value = this.time;
@@ -197,7 +211,7 @@ export class WorldStage {
     this.lamps.update({ camera, findClear: this.findClearInCut, findTopLimit: this.cutaway.findTopLimit }, seconds, this.time, this.findStrength);
     if (isLeafMoving) this.lamps.refreshShadows();
     this.rain.follow(camera.position.clone().lerp(now.target, 0.45));
-    if (this.frameCount++ % sunEvery === 0) this.atmosphere.aimSun(now.target, now.distance * 1.15);
+    if (this.frameCount++ % sunEvery === 0) this.aimSun();
     this.adaptExposure(seconds);
     this.post.shadeShare = Math.abs(this.post.shadeShare - shade) < 0.01 ? shade : MathUtils.damp(this.post.shadeShare, shade, 4, seconds);
     this.waters.mirror.update({ renderer: this.renderer, scene: this.scene, shown: [this.world.root, this.lamps.root], parts: this.shared.uParts, focus: now.target, seconds });
@@ -206,9 +220,9 @@ export class WorldStage {
   }
 
   dispose() {
-    clearTimeout(this.lateWork);
+    this.dropLateLight();
     [this.world, this.lamps, this.contacts, this.atmosphere, this.waters, this.rain, this.post, this.parts, this.textures, this.volume].forEach((part) => part?.dispose());
-    this.clearGrass();
+    this.showMeadow(null);
     this.materials.solid.dispose();
     this.materials.terrain.dispose();
     this.materials.shadows.dispose();
@@ -217,20 +231,44 @@ export class WorldStage {
     this.renderer.forceContextLoss();
   }
 
-  private async buildAhead(first: { document: WorldDocument; runtime: WorldRuntime }) {
-    this.show(first.document, first.runtime);
+  /// Покинуте складання вичерпує lateLight: це роблять і закриття сцени, і показ іншого світу.
+  private async buildAhead(first: { document: WorldDocument; runtime: WorldRuntime }, isCurrent: () => boolean) {
+    const steps = this.assemble(first.document, first.runtime);
+    this.lateLight = steps;
+    do {
+      await releaseThread();
+      if (this.lateLight !== steps || !isCurrent()) return;
+    } while (!runSlice(steps, AHEAD_SLICE_MS));
+    this.lateLight = null;
     this.built = first;
     await this.settle();
+  }
+
+  private *assemble(document: WorldDocument, runtime: WorldRuntime): Steps<void> {
+    this.arrange(document, runtime);
+    yield;
+    yield* this.lightWorld(document.nodes, runtime, this.isUnderground);
+  }
+
+  /// Очима героя тінь потрібна там, куди він дивиться: довкола нього самого вона закінчується за шістнадцять кроків, і далина стоїть без опори.
+  private aimSun() {
+    const { now, camera } = this.rig;
+    if (!this.rig.isInEyes) return this.atmosphere.aimSun(now.target, now.distance * 1.15);
+    const ahead = camera.getWorldDirection(new Vector3()).setY(0).normalize().multiplyScalar(EYE_SHADOW * 0.7);
+    this.atmosphere.aimSun(ahead.add(now.target), EYE_SHADOW);
   }
 
   private adaptExposure(seconds: number) {
     const { sky } = this.atmosphere;
     if (!sky || !this.volume) return;
-    const isInEyes = this.cutaway.isWhole;
+    const { isInEyes } = this.rig;
     const { x, y, z } = isInEyes ? this.rig.camera.position : this.rig.now.target;
     const goal = findExposure({ sky, isUnderground: this.isUnderground, isInEyes, isSunken: y < SUNKEN_BELOW, open: this.volume.readSky(x, y, z), glow: this.volume.readGlow(x, y, z) });
     this.post.exposure = this.isExposureSet ? easeExposure(this.post.exposure, goal, seconds) : goal;
     this.easeDeepFill(findDeepFill(sky, { isUnderground: this.isUnderground, isWhole: isInEyes, daylight: this.shared.uDaylight.value }), seconds);
+    const grade = findGrade(sky, { isUnderground: this.isUnderground, daylight: this.shared.uDaylight.value, open: isInEyes ? this.volume.readSky(x, y, z) : 1 });
+    this.post.grade = this.isExposureSet ? easeGrade(this.post.grade, grade, seconds) : grade;
+    this.shared.uFogClear.value = findClearAir(this.rig.camera.position.y - this.rig.now.target.y, sky.veil);
     const { uHeroFill } = this.shared;
     const heroFill = findHeroFill(this.post.exposure, isInEyes);
     uHeroFill.value = this.isExposureSet ? easeExposure(uHeroFill.value, heroFill, seconds) : heroFill;
@@ -254,24 +292,30 @@ export class WorldStage {
 
   private readonly findStrength = (flame: Vector3) => findFlameStrength(this.shared.uDaylight.value, this.volume?.readFlameSky(flame) ?? 0);
 
-  /// Перший показ чекає на все: погляд героя й перший кадр потребують готового світла. Далі геометрія видна одразу, решта наздоганяє.
-  private showLightAndGrass(showLight: () => void) {
-    clearTimeout(this.lateWork);
-    if (!this.volume) {
-      showLight();
-      this.growGrass();
-      return;
-    }
-    this.lateWork = setTimeout(() => {
-      showLight();
-      this.lateWork = setTimeout(() => this.growGrass());
-    }, LIGHT_DELAY_MS);
+  /// Перший показ чекає на все: погляд героя й перший кадр потребують готового світла. Далі геометрія видна одразу, а світло наздоганяє порціями між кадрами.
+  private showLight(steps: Steps<void>) {
+    this.dropLateLight();
+    if (!this.volume) return finishSteps(steps);
+    this.lateWork = setTimeout(() => { this.lateLight = steps; }, LIGHT_DELAY_MS);
   }
 
-  private showLight(nodes: readonly WorldNode[], runtime: WorldRuntime, isUnderground: boolean) {
-    const next = buildLightVolume(nodes, runtime, findBounds(nodes), { isUnderground, daylight: this.shared.uDaylight.value, hasLampShadows: this.preset.hasLampShadows });
+  private dropLateLight() {
+    clearTimeout(this.lateWork);
+    this.lateLight = null;
+  }
+
+  /// Старе світло лишається на екрані, доки нове не готове цілком.
+  private *lightWorld(nodes: readonly WorldNode[], runtime: WorldRuntime, isUnderground: boolean): Steps<void> {
+    this.takeLight(yield* buildLightVolumeSteps(nodes, runtime, findBounds(nodes), { isUnderground, daylight: this.shared.uDaylight.value }), nodes);
+    yield;
+    yield* this.growMeadow(nodes);
+  }
+
+  private takeLight(next: LightVolume, nodes: readonly WorldNode[]) {
     this.volume?.dispose();
     this.volume = next;
+    /// Доки світла не було, трава й вода чекають готової землі: пізньою вона буває лише далі.
+    this.world.land.isLate = true;
     this.lamps.survey(next.findClear, (from, to) => this.space.findRayHit(toMm(from), toMm(to))?.supportId);
     this.contacts?.showProps(nodes, this.space, this.world.findPart);
     this.shared.uLight.value = next.light;
@@ -281,19 +325,21 @@ export class WorldStage {
     this.waters.mirror.show(nodes.filter((node): node is WaterNode => node.kind === "water"), this.space, next.readSky);
   }
 
-  private growGrass() {
-    if (this.groundKey === this.world.ground) return;
-    this.clearGrass();
-    this.groundKey = this.world.ground;
+  /// Стара трава стоїть, доки не виросла нова. Відчинені двері чи запалена свічка її не чіпають.
+  private *growMeadow(nodes: readonly WorldNode[]): Steps<void> {
+    const { meadow, world: { ground } } = this;
+    if (meadow?.ground === ground && this.grownNodes === nodes) return;
     const isCovered = (x: number, y: number, z: number) => this.volume!.readSky(x, y + 0.7, z) < 0.93 || this.space.listSurfaces(x * 1000, z * 1000).some((surface) => surface.y > y * 1000 + 25 && surface.y < y * 1000 + 700);
-    this.grass = growGrass(this.world.ground, this.materials.solid, this.preset.grass, isCovered);
-    if (this.grass.length) this.scene.add(...this.grass);
+    this.showMeadow(yield* growGrassSteps(ground, this.materials.solid, this.preset.grass, isCovered, meadow ?? undefined));
+    this.grownNodes = nodes;
   }
 
-  private clearGrass() {
-    this.grass.forEach((mesh) => { mesh.removeFromParent(); mesh.dispose(); });
-    (this.grass[0] as Mesh | undefined)?.geometry.dispose();
-    this.grass = [];
+  /// Незачеплена правкою латка в обох та сама.
+  private showMeadow(next: Meadow | null) {
+    const [old, grown] = [this.meadow, next].map((meadow) => new Set(meadow ? listGrass(meadow) : []));
+    for (const mesh of old) if (!grown.has(mesh)) mesh.removeFromParent().dispose();
+    for (const mesh of grown) if (!old.has(mesh)) this.scene.add(mesh);
+    this.meadow = next;
   }
 }
 

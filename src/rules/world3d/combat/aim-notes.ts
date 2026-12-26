@@ -51,7 +51,7 @@ function listModes({ ruleset, line, attacker, target, isFoeAdjacent }: AimAsk, r
     reach === "long" && "далі за звичайну дальність",
     (reach === "ranged" || reach === "long") && isFoeAdjacent && "ворог поруч заважає стріляти",
     isProne && !isClose && "ціль повалена, до неї далеко",
-    (target.includes("invisible") || !line.isSeen) && "цілі не видно",
+    (target.includes("invisible") || (!line.isSeen && !line.isBehindMerlon)) && "цілі не видно",
     ...listNamed(WEAK_ATTACKER, attacker),
     ruleset === "RULES_2024" && attacker.includes("grappled") && "нападника схопили — крім атак по тому, хто тримає",
   ];
@@ -60,11 +60,16 @@ function listModes({ ruleset, line, attacker, target, isFoeAdjacent }: AimAsk, r
 
 function listWarnings({ kind, line, target, attacker }: AimAsk, reach: ReachVerdict): string[] {
   return [
-    line.cover === "total" && "повне укриття — прямо не поцілити",
+    line.cover === "total" && explainTotalCover(line),
     kind !== "attack" && line.cover !== "total" && !line.isSeen && "цілі не видно",
     kind === "attack" && isWithinFeet(line.gapMm, CLOSE_FEET) && reach !== "beyond" && target.some((condition) => HELPLESS.includes(condition)) && "влучання зблизька критичне — подвойте кубики шкоди",
     attacker.includes("charmed") && "нападник причарований — того, хто причарував, бити не можна",
   ].filter(isText);
+}
+
+function explainTotalCover({ isBehindMerlon, isBehindGlass, isSeen }: AimLine): string {
+  if (isBehindMerlon) return "зубець закриває ціль — ступіть до проміжку";
+  return isSeen && isBehindGlass ? "ціль видно, але між вами зачинене вікно чи прозора стіна — прямо не поцілити" : "повне укриття — прямо не поцілити";
 }
 
 const listNamed = (names: Record<string, string>, conditions: readonly string[]) => conditions.flatMap((condition) => names[condition] ?? []);

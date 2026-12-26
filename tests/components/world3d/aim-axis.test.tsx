@@ -8,10 +8,12 @@ import { createWorldHudStore } from "@/components/games/world3d/session/world-hu
 import type { Picked } from "@/components/games/world3d/session/world-picker";
 import type { WorldStage } from "@/components/games/world3d/world-stage";
 import { useAreaCastStore, type AreaCast } from "@/lib/components/game/area-cast";
+import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import type { WorldCue } from "@/rules/world3d/cue";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import { findDirection } from "@/rules/world3d/volumes";
+import type { ZoneView } from "@/rules/world3d/zones";
 
 vi.mock("@/components/games/world3d/aim-volume", () => ({ AimVolume: class { root = new Group(); guides = new Group(); show() {} hide() {} update() {} dispose() {} } }));
 vi.mock("@/components/games/world3d/session/world-navigator", () => ({ findSpotMm: ({ view }: CrewActor) => view.at }));
@@ -26,7 +28,7 @@ const LINE = buildCast("Lightning Bolt", "line", 100);
 const CONE = buildCast("Cone of Cold", "cone", 60);
 /// Сходи від 20 до 40 футів ведуть на 20 футів угору, далі майданчик; за −20 футів — рів під стіною.
 const findFloor = (x: number) => (x < toMm(-20) ? -toMm(15) : Math.min(toMm(20), Math.max(0, x - toMm(20))));
-const space = { isRayClear: () => true, listSurfaces: (x: number) => [{ y: findFloor(x) }], findSurfaceNear: ([x]: Vec3Mm) => ({ y: findFloor(x) }), findLowestFloor: () => 0 };
+const space = { isRayClear: () => true, listSurfaces: (x: number) => [{ y: findFloor(x) }], findSurfaceNear: ([x]: Vec3Mm) => ({ y: findFloor(x) }), findLowestFloor: () => 0, slits: [] };
 const stage = { shared: {}, scene: new Scene(), space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} } } as unknown as WorldStage;
 
 function openAim(cast: AreaCast, others: CrewActor[], { isGm = false, first = feet(0, 13, 3) } = {}) {
@@ -52,6 +54,32 @@ function openAim(cast: AreaCast, others: CrewActor[], { isGm = false, first = fe
 
 beforeEach(() => { useDiceUIStore.getState().close(); });
 afterEach(() => { useAreaCastStore.setState({ cast: null }); useDiceUIStore.getState().close(); });
+
+describe("закритий без кидка приціл у світі повертає витрачене раз", () => {
+  const spending = { giveBack: vi.fn(), keep: vi.fn() };
+  beforeEach(() => vi.clearAllMocks());
+
+  it("Escape закриває зону, а потім вибір цілі", () => {
+    const { hands } = openAim({ ...LINE, spending }, []);
+    hands.press("Escape");
+    hands.press("Escape");
+    expect(spending.giveBack).toHaveBeenCalledTimes(1);
+
+    useMapTargetingStore.setState({ targeting: { sessionId: 1, blessing: { title: "Благословення" }, maxPicks: 3, picks: [], spending } });
+    hands.press("Escape");
+    hands.press("Escape");
+    expect(useMapTargetingStore.getState().targeting).toBeNull();
+    expect(spending.giveBack).toHaveBeenCalledTimes(2);
+  });
+
+  it("рух зони, що вже стоїть, заступає приціл нової", () => {
+    const { aim, hands } = openAim({ ...LINE, spending }, []);
+    hands.startZoneMove({ id: 5, spell: "moonbeam", name: "Місячний промінь", ruleset: "RULES_2014", volume: { shape: "cylinder", origin: feet(80), sizeFeet: 5, heightFeet: 40 }, anchorKey: null, ownerKey: "hero:1" } as unknown as ZoneView, []);
+    expect(spending.giveBack).toHaveBeenCalledTimes(1);
+    expect(useAreaCastStore.getState().cast).toBeNull();
+    expect(aim.cast?.area.name).toBe("Місячний промінь");
+  });
+});
 
 describe("вісь лінії й конуса", () => {
   const row = [buildActor("hero:2", feet(0, 20)), buildActor("hero:3", feet(0, 55))];

@@ -6,7 +6,7 @@ import { raiseHero, type Walker } from "./hero-bench";
 vi.mock("@/components/games/world3d/hero/hero-textures", async (load) => {
   const { Texture } = await import("three");
   const sendTexture = async () => new Texture();
-  return { ...(await load<object>()), loadClothLayers: sendTexture, loadGrain: sendTexture, loadHeadMaps: async () => ({}), loadSkinMaps: async () => ({}) };
+  return { ...(await load<object>()), loadClothLayers: sendTexture, loadGrain: sendTexture, loadHeadShape: async () => ({}), loadHeadTone: async () => ({}), loadSkinMaps: async () => ({}) };
 });
 afterEach(() => vi.unstubAllGlobals());
 

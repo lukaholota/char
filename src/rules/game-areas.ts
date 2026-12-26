@@ -1,8 +1,8 @@
 import { parseTokenPosition, type TokenPosition } from "./game-map";
 import { FEET_PER_CELL, findFeetVector, findViewUnitsPerFoot, moveByFeet, toViewPoint, type MapFrame } from "./game-grid";
+import { AREA_SHAPES, type AreaShape } from "./area-shapes";
 
-export const AREA_SHAPES = ["circle", "cone", "line", "square"] as const;
-export type AreaShape = (typeof AREA_SHAPES)[number];
+export { AREA_SHAPE_LABELS, AREA_SHAPES, type AreaShape } from "./area-shapes";
 export const AREA_LIMITS = { perScene: 30, label: 80, minFeet: 5, maxFeet: 500 } as const;
 export const LINE_WIDTH_FEET = 5;
 
@@ -11,8 +11,6 @@ export const LINE_WIDTH_FEET = 5;
 /// angle — напрямок у градусах на екрані: 0 — праворуч, 90 — вниз.
 export type AreaPlacement = { shape: AreaShape; sizeFeet: number; origin: TokenPosition; angle: number; label: string | null };
 export type SceneAreaView = AreaPlacement & { id: number; userId: number };
-
-export const AREA_SHAPE_LABELS: Record<AreaShape, string> = { circle: "Коло", cone: "Конус", line: "Лінія", square: "Куб" };
 
 export function isAreaShape(value: unknown): value is AreaShape {
   return typeof value === "string" && (AREA_SHAPES as readonly string[]).includes(value);

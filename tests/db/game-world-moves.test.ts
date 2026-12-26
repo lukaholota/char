@@ -11,10 +11,15 @@ vi.mock("@/server/media/media-store", () => ({ isMediaStoreConfigured: () => tru
 import type { WorldSettings } from "@/rules/world3d/nodes";
 import type { WorldActorRef, WorldCommand } from "@/rules/world3d/protocol";
 import { MILL_GALLERY_MM } from "@/rules/world3d/templates/mill";
+import { buildWorldSpace } from "@/rules/world3d/space";
 import { findDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
+import { listZoneReminders } from "@/rules/world3d/zone-reminders";
 import { startCombat } from "@/server/db/game-combat";
+import { addMapCreatures } from "@/server/db/game-map-creatures";
+import { listEventsBefore } from "@/server/db/game-roll-events";
 import { runWorldCommand } from "@/server/db/game-world-commands";
 import { publishWorldDraft, saveWorldDraft } from "@/server/db/game-world-draft";
+import { expectStandable } from "../fixtures/world3d/standing";
 import { addGoblin, buildMove, createMill, GALLERY, look, resetWorlds, send, type Draftless, type Mill } from "./game-world-setup";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -27,12 +32,18 @@ afterAll(disconnectDatabase);
 
 const CELLAR: Vec3Mm = [-4000, -3000, -8000];
 const YARD: Vec3Mm = [-17_000, 0, 5400];
+const HALL: Vec3Mm = [-7500, 0, -1500];
 const heroKey = (mill: Mill) => `hero:${mill.actor.memberId}`;
 
 async function openMill() {
   const mill = await createMill();
   expect(await send(mill, mill.player.id, { kind: "enter" })).toMatchObject({ ok: true });
   return mill;
+}
+
+async function openSpace(mill: Mill) {
+  const { document, runtime } = await look(mill, mill.gm.id);
+  return buildWorldSpace(document!.nodes, runtime);
 }
 
 async function findActorView(mill: Mill, key = heroKey(mill)) {
@@ -131,7 +142,8 @@ describe("перенесення заклинанням", () => {
     await learnMistyStep(mill);
     for (const spell of ["fireball", "no-such-spell"]) expect(await send(mill, mill.player.id, jump(mill.actor, near, spell))).toMatchObject({ reason: "invalid" });
     expect(await send(mill, mill.player.id, jump(mill.actor, [at[0] + 1500, at[1], at[2] + 11_000]))).toMatchObject({ reason: "out_of_range" });
-    expect(await send(mill, mill.player.id, jump(mill.actor, [-8000, 0, -500]))).toMatchObject({ message: "Цього місця не видно" });
+    expectStandable(await openSpace(mill), [HALL]);
+    expect(await send(mill, mill.player.id, jump(mill.actor, HALL))).toMatchObject({ message: "Цього місця не видно" });
     const goblin = await addGoblin(mill, GALLERY);
     expect(await send(mill, mill.player.id, jump(goblin, GALLERY))).toMatchObject({ reason: "forbidden" });
     await openFight(mill, false);
@@ -192,6 +204,20 @@ describe("поштовх", () => {
     expect((await look(mill, mill.gm.id)).turn).toMatchObject({ key: heroKey(mill), spentMm: 0 });
   });
 
+  it("з урвища тіло зʼїжджає схилом до рівного, відповідь називає зʼїзд, руху не витрачено", async () => {
+    const mill = await openMill();
+    const brink: Vec3Mm = [-1000, -70, 9000];
+    const goblin = await addGoblin(mill, brink);
+    await openFight(mill, false);
+    const turn = (await look(mill, mill.gm.id)).turn;
+    const key = `creature:${goblin.creatureId}`;
+    const reply = await expectRepeatChangesNothing(mill, mill.gm.id, push(goblin, [-2500, -70, 9000], 10), key);
+    expect(reply).toMatchObject({ push: { stoppedBy: null, movedMm: 3048, dice: 1 }, message: "Крук зʼїжджає схилом на 16 фт" });
+    const slid = (await look(mill, mill.gm.id)).actors.find((actor) => actor.key === key)!;
+    expect(slid).toMatchObject({ at: [3423, -10_000, 9000], supportId: "river-ravine" });
+    expect((await look(mill, mill.gm.id)).turn).toEqual(turn);
+  });
+
   it("невидимого штовхають так, що гравець про це не дізнається", async () => {
     const mill = await openMill();
     const goblin = await addGoblin(mill, YARD);
@@ -200,6 +226,70 @@ describe("поштовх", () => {
     await prisma.gameMapCreature.update({ where: { id: goblin.creatureId }, data: { conditions: [] } });
     const seen = (await look(mill, mill.player.id)).actors.find(({ key }) => key === `creature:${goblin.creatureId}`)!;
     expect(seen.move).toBeNull();
+  });
+});
+
+describe("поштовх у журналі й зонах", () => {
+  const pushEast = (mill: Mill, actor: WorldActorRef, [x, y, z]: Vec3Mm, feet = 10) => send(mill, mill.gm.id, { kind: "push", actor, from: [x - 1500, y, z], feet });
+  const readJournal = async (mill: Mill, userId: number) => (await listEventsBefore(mill.sessionId, { userId, isGm: userId === mill.gm.id }, null, 20)).events.map(({ label }) => label);
+  const readBoth = async (mill: Mill) => [await readJournal(mill, mill.gm.id), await readJournal(mill, mill.player.id)];
+
+  it("герой: рядок бачать усі, повтор другого не пише", async () => {
+    const mill = await openMill();
+    const { at } = await findActorView(mill);
+    await expectRepeatChangesNothing(mill, mill.gm.id, { kind: "push", actor: mill.actor, from: [at[0] - 1500, at[1], at[2]], feet: 10 }, heroKey(mill));
+    expect(await readBoth(mill)).toEqual([["Арвен: відкинуто на 10 фт"], ["Арвен: відкинуто на 10 фт"]]);
+  });
+
+  it("рядок називає падіння й зʼїзд, а поштовх, що нікого не зрушив, не пишеться", async () => {
+    const mill = await openMill();
+    const goblin = await addGoblin(mill, [-1000, -70, 9000]);
+    expect(await pushEast(mill, goblin, [-1000, -70, 9000])).toMatchObject({ ok: true });
+    expect((await readBoth(mill))[1]).toEqual([expect.stringMatching(/^Крук: відкинуто на 10 фт, падіння на \d+ фт, зʼїзд схилом на 16 фт$/)]);
+    const pair = [await addGoblin(mill, YARD), await addGoblin(mill, [YARD[0] + 760, YARD[1], YARD[2]])];
+    expect(await pushEast(mill, pair[0], YARD)).toMatchObject({ ok: true, push: { stoppedBy: "actor" } });
+    expect((await readBoth(mill))[0]).toHaveLength(1);
+  });
+
+  it("невидимого, того, кого не видно з-за стіни, і сцену без гравців називає лише майстрові", async () => {
+    const mill = await openMill();
+    const goblin = await addGoblin(mill, YARD);
+    const setConditions = (conditions: string[]) => prisma.gameMapCreature.update({ where: { id: goblin.creatureId }, data: { conditions } });
+    await setConditions(["invisible"]);
+    expect(await pushEast(mill, goblin, YARD, 5)).toMatchObject({ ok: true });
+    await setConditions([]);
+    await changeSettings(mill, { sight: "heroes" });
+    const buried = await addGoblin(mill, CELLAR);
+    expect((await look(mill, mill.player.id)).actors.some(({ key }) => key === `creature:${buried.creatureId}`)).toBe(false);
+    expect(await pushEast(mill, buried, CELLAR, 5)).toMatchObject({ ok: true });
+    await changeSettings(mill, { sight: "all" });
+    const pushHero = async () => expect(await pushEast(mill, mill.actor, (await findActorView(mill)).at, 5)).toMatchObject({ ok: true });
+    const setHeroConditions = (conditions: string[]) => prisma.gameSessionMember.update({ where: { id: mill.actor.memberId }, data: { conditions } });
+    await setHeroConditions(["invisible"]);
+    await pushHero();
+    await setHeroConditions([]);
+    await prisma.gameSession.update({ where: { id: mill.sessionId }, data: { activeSceneId: null } });
+    await prisma.gameSessionMember.updateMany({ where: { gameSessionId: mill.sessionId }, data: { openSceneId: null } });
+    await pushHero();
+    const [forGm, forPlayer] = await readBoth(mill);
+    expect(forGm).toHaveLength(4);
+    expect(forPlayer).toEqual([]);
+  });
+
+  it.each(["RULES_2014", "RULES_2024"] as const)("поштовх у зону нагадує про вхід і майстрові, і гравцеві: %s", async (ruleset) => {
+    const mill = await openMill();
+    const goblin = await addGoblin(mill, [YARD[0], YARD[1], YARD[2] + 4000]);
+    await prisma.gameMapCreature.update({ where: { id: goblin.creatureId }, data: { ruleset } });
+    expect(await send(mill, mill.gm.id, { kind: "place", actor: mill.actor, goal: [...YARD] })).toMatchObject({ ok: true });
+    expect(await send(mill, mill.gm.id, { kind: "zone-cast", actor: goblin, spell: "moonbeam", volume: { shape: "cylinder", origin: [YARD[0] + 2000, YARD[1], YARD[2]], sizeFeet: 5, heightFeet: 40 }, rollKey: null })).toMatchObject({ ok: true });
+    const lookAll = () => Promise.all([mill.gm.id, mill.player.id].map((userId) => look(mill, userId)));
+    const before = await lookAll();
+    expect(before[0].zones).toMatchObject([{ ruleset }]);
+    expect(await pushEast(mill, mill.actor, YARD)).toMatchObject({ ok: true });
+    const after = await lookAll();
+    const space = buildWorldSpace(before[0].document!.nodes, before[0].runtime);
+    const toMoment = ({ zones, actors, turn }: (typeof after)[number]) => ({ zones, actors, turnKey: turn?.key ?? null });
+    for (const index of [0, 1]) expect(listZoneReminders(toMoment(before[index]), toMoment(after[index]), space)).toMatchObject([{ actorKey: heroKey(mill), moment: "enter", spell: "moonbeam" }]);
   });
 });
 
@@ -305,8 +395,29 @@ it("герой став ведмедем у тісному кутку: сам н
   await prisma.persWildshape.create({ data: { persId: persId!, creatureKey: "brown-bear", isActive: true } });
   expect(await findActorView(mill)).toMatchObject({ size: "LARGE", at, revision });
   expect(await walk(yard)).toMatchObject({ ok: false, reason: "blocked" });
-  expect(await place([-10_480, 0, 1383])).toMatchObject({ ok: false, reason: "invalid" });
+  const tight: Vec3Mm = [-10_480, 0, 933];
+  expectStandable(await openSpace(mill), [nook, tight, yard]);
+  expect(await place(tight)).toMatchObject({ ok: false, reason: "invalid" });
   expect(await findActorView(mill)).toMatchObject({ at, revision });
   expect(await place(yard)).toMatchObject({ ok: true });
-  expect(await walk([-9500, 0, 4500])).toMatchObject({ ok: true });
+  expect(await walk([-8000, 0, 7000])).toMatchObject({ ok: true });
+});
+
+it("майстер уперше ставить велику істоту: тісне місце їй відмовляють за її розміром, а не за розміром людини", async () => {
+  const mill = await openMill();
+  expect(await addMapCreatures(mill.sessionId, mill.gm.id, { creatureKey: "brown-bear", ruleset: "RULES_2014", count: 1 })).toMatchObject({ ok: true });
+  const { id } = await prisma.gameMapCreature.findFirstOrThrow({ where: { gameSceneId: mill.sceneId }, orderBy: { id: "desc" } });
+  const place = (goal: Vec3Mm) => send(mill, mill.gm.id, { kind: "place", actor: { kind: "creature", creatureId: id }, goal });
+  expect(await place([-10_480, 0, 933])).toMatchObject({ ok: false, reason: "invalid" });
+  expect(await place([-8000, 0, 5000])).toMatchObject({ ok: true });
+});
+
+it("герой уперше стає на поле вже в подобі ведмедя: тісне для ведмедя місце йому відмовляють, без подоби — пускають", async () => {
+  const mill = await createMill();
+  const { persId } = await prisma.gameSessionMember.findUniqueOrThrow({ where: { id: mill.actor.memberId } });
+  const { persWildshapeId } = await prisma.persWildshape.create({ data: { persId: persId!, creatureKey: "brown-bear", isActive: true } });
+  const place = () => send(mill, mill.gm.id, { kind: "place", actor: mill.actor, goal: [-10_480, 0, 933] });
+  expect(await place()).toMatchObject({ ok: false, reason: "invalid" });
+  await prisma.persWildshape.update({ where: { persWildshapeId }, data: { isActive: false } });
+  expect(await place()).toMatchObject({ ok: true });
 });

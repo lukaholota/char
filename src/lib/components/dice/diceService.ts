@@ -95,6 +95,7 @@ class DiceService {
     // немає світу, і `updateConfig`/`roll` падали з `loadTheme is not a function`
     // (Sentry JAVASCRIPT-NEXTJS-V).
     this.box = box;
+    keepClearedDice(box);
     box.onRollComplete = (results: unknown) => this.emitBoxResults(results);
     // Автокидок стартує, щойно статус стане «ready», а resize посеред кидка стирає кубики.
     prepareBox();
@@ -265,6 +266,27 @@ class DiceService {
     this.statusListeners.add(listener);
     return () => this.statusListeners.delete(listener);
   }
+}
+
+type ClearedDice = Record<string, { groupId: string; collectionId: string }>;
+type RollRecords = { rollDiceData: ClearedDice; rollGroupData: object; rollCollectionData: object };
+const CLEARED = "cleared";
+
+/// Кубик, що ще котиться, надсилає результат і після `clear()`, а dice-box шукає його у вже порожніх списках і падає
+/// (Sentry JAVASCRIPT-NEXTJS-10, D-005). Номери груп `clear()` починає з нуля, тож прибрані кубики йдуть в окрему групу
+/// в прототипі: пошук її знаходить, підсумок наступного кидка — ні.
+function keepClearedDice(box: DiceBox): void {
+  const records = box as unknown as RollRecords;
+  const clear = box.clear.bind(box);
+  box.clear = () => {
+    const cleared: ClearedDice = { ...Object.getPrototypeOf(records.rollDiceData), ...records.rollDiceData };
+    const result = clear();
+    Object.values(cleared).forEach((die) => Object.assign(die, { groupId: CLEARED, collectionId: CLEARED }));
+    records.rollDiceData = Object.create(cleared);
+    records.rollGroupData = Object.create({ [CLEARED]: { rolls: cleared } });
+    records.rollCollectionData = Object.create({ [CLEARED]: { rolls: [], completedRolls: 0 } });
+    return result;
+  };
 }
 
 function hasWebGL(): boolean {

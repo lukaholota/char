@@ -1,5 +1,6 @@
 import { Vector3, type PerspectiveCamera } from "three";
-import { findLabelPlaces, FOLDED_SLOT, HIDDEN_SLOT, type LabelPlace, type LabelSpot } from "./label-slots";
+import { LabelLayout } from "./label-layout";
+import { FOLDED_SLOT, HIDDEN_SLOT, SHORT_SLOTS, type LabelPlace, type LabelSpot } from "./label-slots";
 import { LabelSight, type SeenBody, type SeenLevel } from "./label-sight";
 import { LabelWalls } from "./label-walls";
 import type { WorldPerson } from "./people";
@@ -19,9 +20,10 @@ const TOES = 0.5;
 const LEVEL_NOTES = { above: "вище", below: "нижче" } as const;
 
 type Size = { width: number; height: number };
+type LabelSize = Size & { shortWidth: number };
 type Person = { key: string; spot: Vector3; radius: number; figure: { height: number }; person: Pick<WorldPerson, "creatureId"> };
 
-/// Таблички одного світу. Місця їм роздаємо раз на кадр, коли всі вже стали на свої.
+/// Таблички одного світу. Щокадру кожна йде за своєю фігурою, коли всі вже стали на місця, а нове місце біля неї вибираємо рідше.
 class LabelGroup {
   private static readonly groups = new WeakMap<HTMLElement, LabelGroup>();
   private readonly shown = new Map<ActorLabel, { spot: LabelSpot; body: SeenBody }>();
@@ -30,6 +32,7 @@ class LabelGroup {
   private sight: LabelSight | null = null;
   private size: Size = { width: 0, height: 0 };
   private isAsked = false;
+  private readonly layout = new LabelLayout(() => this.ask());
 
   constructor(private readonly overlay: HTMLElement) {}
 
@@ -50,6 +53,7 @@ class LabelGroup {
     if (this.labels.size) return;
     this.walls?.dispose();
     this.walls = null;
+    this.layout.stop();
   }
 
   look(stage: WorldStage | null) {
@@ -80,7 +84,7 @@ class LabelGroup {
       if (isCovered && !spot.rank) return [];
       return [{ ...spot, hasHiddenFeet: this.sight?.hasHiddenFeet(body), ...label.dim(isCovered, isCovered ? this.sight!.findLevel(body) : null) }];
     });
-    const places = findLabelPlaces(spots, { ...this.size, walls: this.walls?.rects ?? [] });
+    const places = this.layout.arrange(spots, { ...this.size, walls: this.walls?.rects ?? [] });
     for (const [label, { spot }] of this.shown) label.settle(places.get(spot.key) ?? { slot: HIDDEN_SLOT, x: spot.x, bottom: spot.y, line: null });
   };
 }
@@ -106,6 +110,8 @@ export class ActorLabel {
   private isDim = false;
   private width = 0;
   private height = 0;
+  private shortWidth = 0;
+  private fullName = "";
 
   constructor(overlay: HTMLElement) {
     this.group = LabelGroup.of(overlay);
@@ -124,8 +130,11 @@ export class ActorLabel {
 
   show({ name, tone, health, isDown }: WorldPerson, isTurn: boolean) {
     this.name.className = `${NAME} ${TONES[tone]} ${isTurn ? "ring-amber-200/70" : ""} ${isDown ? "line-through opacity-80" : ""}`;
-    if (this.name.textContent !== name) this.width = 0;
-    this.name.textContent = name;
+    if (this.fullName !== name) {
+      this.width = 0;
+      this.fullName = name;
+      this.writeName();
+    }
     this.track.style.display = health ? "" : "none";
     if (!health) return;
     this.fill.style.width = `${Math.round(health.share * 100)}%`;
@@ -145,13 +154,14 @@ export class ActorLabel {
     if (!this.width) this.measure();
     const [x, y] = [((this.top.x + 1) / 2) * size.width, ((1 - this.top.y) / 2) * size.height];
     const feet = ((1 - this.foot.y) / 2) * size.height;
-    const perMetre = (camera.projectionMatrix.elements[5] * size.height) / 2 / camera.position.distanceTo(spot);
+    const distance = camera.position.distanceTo(spot);
+    const perMetre = (camera.projectionMatrix.elements[5] * size.height) / 2 / distance;
     const halfWidth = radius * perMetre;
-    const place = { key, x, y, width: this.width, height: this.height, rank, isHero: person.creatureId === null, slot: this.slot, headY: y + HEADROOM * perMetre, body: { left: x - halfWidth, right: x + halfWidth, top: y, bottom: Math.max(feet + halfWidth * TOES, y) } };
+    const place = { key, x, y, width: this.width, shortWidth: this.shortWidth, height: this.height, distance, rank, isHero: person.creatureId === null, slot: this.slot, headY: y + HEADROOM * perMetre, body: { left: x - halfWidth, right: x + halfWidth, top: y, bottom: Math.max(feet + halfWidth * TOES, y) } };
     this.group.put(this, { spot: place, body: { key, spot, radius, height: figure.height } }, size);
   }
 
-  dim(isCovered: boolean, level: SeenLevel): Size {
+  dim(isCovered: boolean, level: SeenLevel): LabelSize {
     const note = level ? LEVEL_NOTES[level] : "";
     this.isDim = isCovered;
     if (this.level.textContent !== note) {
@@ -159,15 +169,15 @@ export class ActorLabel {
       this.level.style.display = note ? "" : "none";
       this.measure();
     }
-    return { width: this.width, height: this.height };
+    return { width: this.width, height: this.height, shortWidth: this.shortWidth };
   }
 
   settle({ slot, x, bottom, line }: LabelPlace) {
     if (this.slot !== slot) {
-      this.name.style.display = slot >= FOLDED_SLOT ? "none" : "";
+      this.slot = slot;
+      this.writeName();
     }
     this.box.style.opacity = slot === HIDDEN_SLOT ? "0" : this.isDim ? "0.75" : "";
-    this.slot = slot;
     this.box.style.transform = `translate(${x}px, ${bottom}px) translate(-50%, -100%)`;
     this.line.style.display = line ? "" : "none";
     if (!line) return;
@@ -182,11 +192,29 @@ export class ActorLabel {
     this.line.remove();
   }
 
+  private writeName() {
+    const isShort = this.slot >= SHORT_SLOTS && this.slot < FOLDED_SLOT;
+    this.name.textContent = isShort ? shortenName(this.fullName) : this.fullName;
+    this.name.style.display = this.slot >= FOLDED_SLOT ? "none" : "";
+  }
+
   /// Міряємо лише після зміни імені: читати розмір щокадру — це зайва розкладка сторінки.
   private measure() {
-    const shown = this.name.style.display;
     this.name.style.display = "";
+    this.name.textContent = shortenName(this.fullName);
+    this.shortWidth = this.box.offsetWidth;
+    this.name.textContent = this.fullName;
     [this.width, this.height] = [this.box.offsetWidth, this.box.offsetHeight];
-    this.name.style.display = shown;
+    this.writeName();
   }
+}
+
+const SHORT_LETTERS = 7;
+
+/// Перше слово, а номер лишаємо: «Гоблін-лучник 2» і «Гоблін-лучник 3» мають різнитися.
+export function shortenName(name: string): string {
+  const [first = "", ...rest] = name.trim().split(/[\s-]+/);
+  const word = first.length > SHORT_LETTERS ? `${first.slice(0, SHORT_LETTERS - 1)}…` : first;
+  const number = rest.at(-1)?.match(/^\d+$/)?.[0];
+  return number ? `${word} ${number}` : word;
 }
