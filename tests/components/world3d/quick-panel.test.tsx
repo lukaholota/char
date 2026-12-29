@@ -132,14 +132,19 @@ it("відмова сервера не обіцяє скасування", async
   expect(screen.queryByRole("button", { name: /Скасувати/ })).toBeNull();
 });
 
-it("«Додати»: хто ще не на сцені — ставлять, істота на сцені веде до себе, а героя зі сцени тут не повторено", async () => {
+it("«Додати»: хто ще не на сцені — ставлять, істота на сцені веде до себе, а героя зі сцени тут не повторено, героя поза сценою — ставлять так само", async () => {
   showPanel(AddPanel, [], [], { people: { creatures: CREATURES, members: [HERO, { ...HERO, heroId: 2, persId: 8, persName: "Торвальд" }] }, placed: ["creature:4", "hero:1"] });
   await tap("Поставити «Гоблін 5»");
-  expect(screen.queryByText("Торвальд")).toBeNull();
-  expect(startPlacing.mock.calls).toEqual([["creature:5"]]);
+  await tap("Поставити «Торвальд»");
+  expect(startPlacing.mock.calls).toEqual([["creature:5"], ["hero:2"]]);
   await tap("Показати «Гоблін 4»");
   expect(onPerson).toHaveBeenCalledWith("creature:4");
   expect(screen.queryByText("Каель")).toBeNull();
-  await tap("Увести героїв від входу");
+  await tap("Поставити всіх героїв на мапу");
   expect(send).toHaveBeenCalledWith({ kind: "enter" });
+});
+
+it("«Додати»: усі стоять — блоку «Ще не на сцені» нема, і гравець без персонажа його не тримає", () => {
+  showPanel(AddPanel, [], [], { people: { creatures: [], members: [HERO, { ...HERO, heroId: 2, persId: null, persName: null }] }, placed: ["hero:1"] });
+  expect(screen.queryByText("Ще не на сцені")).toBeNull();
 });

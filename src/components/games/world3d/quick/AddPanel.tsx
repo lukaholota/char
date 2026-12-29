@@ -67,21 +67,17 @@ export function AddPanel({ view, session, hud, onPerson, onHero, onClose }: Prop
 }
 
 function Waiting({ view, session, hud }: Pick<Props, "view" | "session" | "hud">) {
-  const waiting = useScenePeople(view, hud).filter(({ isPlaced }) => !isPlaced);
+  const waiting = useScenePeople(view, hud).filter(({ isPlaced, persId, creatureId }) => !isPlaced && (persId ?? creatureId) !== null);
   const placingKey = useStore(hud, (state) => state.placingKey);
   const isBusy = useStore(hud, (state) => state.isBusy);
   if (!waiting.length) return null;
-  const creatures = waiting.filter(({ creatureId }) => creatureId !== null);
   return (
     <Section title="Ще не на сцені">
-      {creatures.length < waiting.length ? (
-        <>
-          <Button type="button" variant="outline" className="h-11 w-full" disabled={isBusy} onClick={() => void session.hands.send({ kind: "enter" })}>Увести героїв від входу</Button>
-          <p className="text-xs text-slate-400">Одного героя ставить його портрет над мапою.</p>
-        </>
+      {waiting.some(({ creatureId }) => creatureId === null) ? (
+        <Button type="button" variant="outline" className="h-11 w-full" disabled={isBusy} onClick={() => void session.hands.send({ kind: "enter" })}>Поставити всіх героїв на мапу</Button>
       ) : null}
       <ul>
-        {creatures.map(({ key, name, imageUrl }) => {
+        {waiting.map(({ key, name, imageUrl }) => {
           const isPlacing = placingKey === key;
           return (
             <li key={key} className="flex min-h-12 items-center gap-2.5 text-sm">
