@@ -131,41 +131,27 @@ describe("KR36.1 — один реєстр каталогів", () => {
     }
   });
 
-  /// Власник, 2026-09-18: бестіарій — третя велика картка першого ряду на десктопі, а на
-  /// телефоні лишається малою, але першою в сітці плиток.
-  it("бестіарій — третій герой на десктопі й перша плитка на телефоні в обох редакціях", () => {
+  /// Власник, 2026-12-29: Holota VTT — друга велика картка на десктопі, на телефоні перша плитка;
+  /// далі бестіарій, хоумбрю, RPGbot і маг. предмети.
+  it("перший ряд на десктопі — персонажі, Holota VTT, заклинання, а телефон має кімнати першою плиткою", () => {
     for (const edition of EDITIONS) {
       const { heroes, tiles } = collectHomeCardRows(edition);
 
       expect(heroes.map((hero) => [hero.category.slug, hero.viewport])).toEqual([
         ["characters", "all"],
+        ["games", "desktop"],
         ["spells", "all"],
-        ["bestiary", "desktop"],
       ]);
       expect(heroes.every((hero) => hero.tier === "hero")).toBe(true);
+      expect(heroes[1].noAiImageSrc).toBe("/images/manual/bestiary.webp");
 
-      expect(tiles[0]).toMatchObject({ category: { slug: "bestiary" }, tier: "tile", viewport: "phone" });
-      expect(heroes[2].noAiImageSrc).toBe("/images/manual/bestiary.webp");
+      expect(tiles[0]).toMatchObject({ category: { slug: "games" }, tier: "tile", viewport: "phone" });
       expect(tiles[0].noAiImageSrc, "плитка без ШІ — текстова, як сусідні").toBeUndefined();
-      expect(tiles.slice(1).map((tile) => tile.category.slug)).not.toContain("bestiary");
       expect(tiles.slice(1).every((tile) => tile.viewport === "all")).toBe(true);
-    }
-  });
 
-  /// Власник, 2026-11-08: ігрові кімнати — одразу після бестіарію, перед хоумбрю й маг. предметами.
-  it("ігрові кімнати стоять після бестіарію й перед хоумбрю, в обох редакціях", () => {
-    for (const edition of EDITIONS) {
-      const { tiles } = collectHomeCardRows(edition);
-      expect(tiles.slice(0, 4).map((tile) => tile.category.slug)).toEqual(["bestiary", "games", "homebrew", "magic-items"]);
-    }
-  });
-
-  /// Власник, 2026-10-03: «Аналітика RPGbot» — окрема плитка одразу після «Класів».
-  it("плитка RPGbot стоїть одразу після класів, а зброя — за нею, в обох редакціях", () => {
-    for (const edition of EDITIONS) {
-      const slugs = collectHomeCardRows(edition).tiles.map((tile) => tile.category.slug);
-      const classesIndex = slugs.indexOf("classes");
-      expect(slugs.slice(classesIndex, classesIndex + 3), edition).toEqual(["classes", "rpgbot", "weapons"]);
+      const expected = ["games", "bestiary", "homebrew", "rpgbot", "magic-items", "races", "classes"]
+        .filter((slug) => slug === "games" || CATALOG_REGISTRY.find((entry) => entry.slug === slug)!.editions.includes(edition));
+      expect(tiles.slice(0, expected.length).map((tile) => tile.category.slug), edition).toEqual(expected);
     }
   });
 

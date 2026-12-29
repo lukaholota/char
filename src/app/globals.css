@@ -442,6 +442,111 @@ nav[data-safe-navigation], [data-safe-sheet-tabs].fixed {
   }
 }
 
+/* Лендинг VTT: у кожного блоку свій рух. Перший екран — одразу, решту під екраном притримує RevealOnScroll. Зʼява з 0.01: iOS ковтає дотики по елементу з нуля. */
+@keyframes landing-emerge {
+  from { opacity: 0.01; filter: blur(28px) brightness(1.7); transform: translateY(70px) scale(0.9); }
+  60% { opacity: 1; }
+  to { opacity: 1; filter: none; transform: none; }
+}
+
+@keyframes landing-rise {
+  from { opacity: 0.01; transform: translateY(40px); }
+}
+
+@keyframes landing-from-right {
+  from { opacity: 0.01; transform: perspective(1200px) translateX(110px) rotateY(-18deg); }
+}
+
+@keyframes landing-from-left {
+  from { opacity: 0.01; transform: perspective(1200px) translateX(-110px) rotateY(18deg); }
+}
+
+@keyframes landing-pop {
+  from { opacity: 0.01; transform: translateY(90px) scale(0.55) rotate(var(--reveal-tilt, 0deg)); }
+}
+
+@keyframes landing-deal {
+  from { opacity: 0.01; transform: translate(-90px, 110px) rotate(-9deg) scale(0.9); }
+}
+
+@keyframes landing-burst {
+  from { opacity: 0.01; transform: scale(0.72); filter: brightness(3.2) saturate(1.8); }
+  35% { opacity: 1; }
+}
+
+@keyframes landing-fog {
+  from { opacity: 0.01; clip-path: circle(0% at 50% 55%); }
+  12% { opacity: 1; }
+  to { clip-path: circle(80% at 50% 55%); }
+}
+
+@keyframes landing-unroll {
+  from { opacity: 0.01; clip-path: inset(-10% -10% 110% -10%); }
+  12% { opacity: 1; }
+  to { clip-path: inset(-10% -10% -10% -10%); }
+}
+
+@keyframes landing-float {
+  50% { translate: 0 -14px; }
+}
+
+@keyframes landing-straighten {
+  from { transform: perspective(1400px) rotateX(20deg) scale(0.94); }
+  to { transform: none; }
+}
+
+@keyframes landing-open {
+  from { clip-path: inset(16% 18% round 48px); transform: scale(0.9); }
+  to { clip-path: inset(0% 0% round 16px); transform: none; }
+}
+
+.landing-right { --reveal-motion: landing-from-right; --reveal-duration: 1100ms; }
+.landing-left { --reveal-motion: landing-from-left; --reveal-duration: 1100ms; }
+.landing-pop { --reveal-motion: landing-pop; --reveal-duration: 800ms; --reveal-ease: cubic-bezier(0.34, 1.56, 0.64, 1); }
+.landing-deal { --reveal-motion: landing-deal; --reveal-duration: 850ms; --reveal-ease: cubic-bezier(0.34, 1.35, 0.64, 1); }
+.landing-burst { --reveal-motion: landing-burst; --reveal-duration: 750ms; --reveal-ease: cubic-bezier(0.34, 1.56, 0.64, 1); }
+.landing-fog { --reveal-motion: landing-fog; --reveal-duration: 1900ms; --reveal-ease: cubic-bezier(0.45, 0, 0.2, 1); }
+.landing-unroll { --reveal-motion: landing-unroll; --reveal-duration: 1500ms; --reveal-ease: cubic-bezier(0.55, 0, 0.25, 1); }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .landing-emerge {
+    animation: landing-emerge 1300ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both;
+  }
+
+  .landing-emerge.landing-float {
+    animation: landing-emerge 1300ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both, landing-float 6s ease-in-out 2s infinite;
+  }
+
+  .landing-hero-rise {
+    animation: landing-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both;
+  }
+
+  .landing-reveal[data-reveal="waiting"] {
+    opacity: 0.01;
+  }
+
+  .landing-reveal[data-reveal="shown"] {
+    animation: var(--reveal-motion, landing-rise) var(--reveal-duration, 900ms) var(--reveal-ease, cubic-bezier(0.16, 1, 0.3, 1)) var(--reveal-delay, 0ms) both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .landing-open {
+      animation: landing-open linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+
+    @media (min-width: 1024px) {
+      .landing-straighten {
+        transform-origin: 50% 0;
+        animation: landing-straighten linear both;
+        animation-timeline: scroll(nearest);
+        animation-range: 0 420px;
+      }
+    }
+  }
+}
+
 /* Темрява мапи: лише прозорість — інакше анімація перебила б transform слота токена. Зʼява з 0.01: iOS ковтає дотики по елементу з нуля. */
 @keyframes map-sight-reveal {
   from {

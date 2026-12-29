@@ -46,7 +46,6 @@ type MenuItemsProps = {
   accountEmail?: string | null;
   close: () => void;
   onOpenAuth: () => void;
-  onOpenReport: () => void;
   onInstallInstructions: (path: InstallPath) => void;
   logoutConfirm: {
     ref: RefObject<HTMLButtonElement | null>;
@@ -102,7 +101,6 @@ function NavMenuItems({
   accountEmail,
   close,
   onOpenAuth,
-  onOpenReport,
   onInstallInstructions,
   logoutConfirm,
 }: MenuItemsProps) {
@@ -133,18 +131,6 @@ function NavMenuItems({
           {label}
         </Link>
       ))}
-
-      <button
-        type="button"
-        onClick={() => {
-          close();
-          onOpenReport();
-        }}
-        className={cn(MENU_ITEM, "w-full text-left")}
-      >
-        <MessageSquareWarning className="h-4 w-4 text-amber-400" />
-        Повідомити про проблему
-      </button>
 
       <a
         href="https://www.reddit.com/r/char_holota_family/"
@@ -210,11 +196,22 @@ function NavMenuItems({
   );
 }
 
-function MenuOptionsRow({ showEdition, close }: { showEdition: boolean; close: () => void }) {
+function MenuOptionsRow({ showEdition, close, onOpenReport }: { showEdition: boolean; close: () => void; onOpenReport: () => void }) {
   return (
-    <div className="mb-2 flex items-center justify-center gap-2 border-b border-white/10 pb-2">
+    <div className="mb-2 flex flex-wrap items-center justify-center gap-2 border-b border-white/10 pb-2">
       {showEdition ? <EditionSwitcher /> : null}
       <NoAiSwitcher onSwitched={close} />
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          onOpenReport();
+        }}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/60 px-2.5 py-1 text-xs font-medium text-slate-400 shadow-sm transition-colors hover:text-slate-200"
+      >
+        <MessageSquareWarning className="h-3.5 w-3.5 text-amber-400" />
+        Повідомити про проблему
+      </button>
     </div>
   );
 }
@@ -327,7 +324,7 @@ export function NavExtraMenu({ showHomeLinkInMenu = false, className }: Props) {
               >
                 <div className={MENU_PANEL}>
                   <div className="relative p-2">
-                    <MenuOptionsRow showEdition close={close} />
+                    <MenuOptionsRow showEdition close={close} onOpenReport={() => setReportOpen(true)} />
                     <NavMenuItems
                       is2024={is2024}
                       showHome={showHomeLinkInMenu}
@@ -335,7 +332,6 @@ export function NavExtraMenu({ showHomeLinkInMenu = false, className }: Props) {
                       accountEmail={session?.user?.email}
                       close={close}
                       onOpenAuth={() => setAuthOpen(true)}
-                      onOpenReport={() => setReportOpen(true)}
                       onInstallInstructions={setInstallInstructions}
                       logoutConfirm={logoutConfirmMobile}
                     />
@@ -348,14 +344,14 @@ export function NavExtraMenu({ showHomeLinkInMenu = false, className }: Props) {
                 key="desktop-popover"
                 ref={desktopPanelRef}
                 role="menu"
-                className="absolute left-full ml-2 bottom-0 z-[9001] hidden w-64 md:block max-h-[85dvh] overflow-y-auto"
+                className="absolute left-full ml-2 bottom-0 z-[9001] hidden w-72 md:block max-h-[85dvh] overflow-y-auto"
                 initial={{ x: -6, y: 6, scale: 0.98 }}
                 animate={{ x: 0, y: 0, scale: 1, transition: { duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] } }}
                 exit={{ x: -4, y: 4, scale: 0.98, transition: { duration: reduceMotion ? 0 : 0.14 } }}
               >
-                <div className={cn(MENU_PANEL, "w-64")}>
+                <div className={cn(MENU_PANEL, "w-72")}>
                   <div className="relative p-2">
-                    <MenuOptionsRow showEdition={false} close={close} />
+                    <MenuOptionsRow showEdition={false} close={close} onOpenReport={() => setReportOpen(true)} />
                     <NavMenuItems
                       is2024={is2024}
                       showHome={showHomeLinkInMenu}
@@ -363,7 +359,6 @@ export function NavExtraMenu({ showHomeLinkInMenu = false, className }: Props) {
                       accountEmail={session?.user?.email}
                       close={close}
                       onOpenAuth={() => setAuthOpen(true)}
-                      onOpenReport={() => setReportOpen(true)}
                       onInstallInstructions={setInstallInstructions}
                       logoutConfirm={logoutConfirmDesktop}
                     />

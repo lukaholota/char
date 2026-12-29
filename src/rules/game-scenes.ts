@@ -83,11 +83,11 @@ export function isRoomUploadedMapKey(sessionId: number, key: string): boolean {
   return key.startsWith(`games/${sessionId}/map/`) && !key.includes("..");
 }
 
-export type SceneMapSource = { kind: "none" } | { kind: "upload"; file: unknown; isDetailed?: boolean } | { kind: "library"; slug: string } | { kind: "world"; template: WorldTemplate };
+export type SceneMapSource = { kind: "none" } | { kind: "upload"; file: unknown; isDetailed?: boolean } | { kind: "library"; slug: string } | { kind: "world"; template: WorldTemplate; isPopulated?: boolean; isFighting?: boolean };
 
 export function parseSceneMapSource(form: { get(name: string): unknown }): SceneMapSource {
   const template = form.get("world");
-  if (isWorldTemplate(template)) return { kind: "world", template };
+  if (isWorldTemplate(template)) return { kind: "world", template, isPopulated: form.get("populated") === "1", isFighting: form.get("fight") === "1" };
   const slug = form.get("library");
   if (typeof slug === "string" && slug) return { kind: "library", slug };
   const file = form.get("file");

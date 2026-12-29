@@ -8,6 +8,8 @@ import type { MapTokenMoves } from "@/rules/map-group";
 import type { TokenTransform } from "@/rules/token-transform";
 import type { SceneLayout } from "@/rules/uvtt-import";
 import { toWallColumns } from "@/server/db/game-scene-walls";
+import { startCombat } from "@/server/db/game-combat";
+import { insertDemoCast, planSceneDemoCast } from "@/server/db/game-world-demo";
 import { createSceneWorld } from "@/server/db/game-worlds";
 import { canBuildWorlds } from "@/server/game-sessions/world-access";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
@@ -35,6 +37,9 @@ export async function createGameScene(sessionId: number, userId: number, rawName
   if (source.kind === "world" && !canBuildWorlds(userId)) return fail("no_worlds");
   const resolvedMap = await resolveSceneMap(sessionId, source);
   if (!resolvedMap.ok) return resolvedMap;
+  const world = source.kind === "world" ? buildWorldFromTemplate(source.template) : null;
+  const cast = source.kind === "world" && source.isPopulated && world ? planSceneDemoCast(source.template, world) : [];
+  let fighterIds: number[] = [];
   const created = await prisma.$transaction(async (tx) => {
     await lockSessionScenes(tx, sessionId);
     const sceneCount = await tx.gameScene.count({ where: { sessionId } });
@@ -42,13 +47,18 @@ export async function createGameScene(sessionId: number, userId: number, rawName
     const mapData = buildSceneMapData({ ...resolvedMap.value, grid: layout?.grid ?? resolvedMap.value.grid });
     const scene = await tx.gameScene.create({ data: { sessionId, name, folder: parseSceneFolder(rawFolder), ...mapData, lighting: layout?.lighting }, select: { id: true } });
     if (layout) await createSceneLayout(tx, scene.id, layout);
-    if (source.kind === "world") await createSceneWorld(tx, scene.id, buildWorldFromTemplate(source.template));
+    if (world) {
+      const worldId = await createSceneWorld(tx, scene.id, world);
+      fighterIds = await insertDemoCast(tx, { sessionId, sceneId: scene.id, worldId }, cast);
+    }
     await tx.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { openSceneId: scene.id } });
     if (sceneCount === 0) await tx.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: scene.id } });
     return succeed({ id: scene.id });
   });
   if (!created.ok) await removeSceneMapImage(sessionId, resolvedMap.value.key);
   else await signalGameSession(sessionId, "session");
+  /// Бій, що вже йде в кімнаті, лишається як є: тоді нова сцена просто без бою.
+  if (created.ok && source.kind === "world" && source.isFighting && fighterIds.length) await startCombat(sessionId, userId, { persIds: [], creatureIds: fighterIds });
   return created;
 }
 

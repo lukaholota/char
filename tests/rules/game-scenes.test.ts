@@ -93,6 +93,10 @@ describe("parseSceneMapSource", () => {
     expect(parseSceneMapSource(new Map<string, unknown>([["file", file], ["detailed", "1"]]))).toEqual({ kind: "upload", file, isDetailed: true });
     expect(parseSceneMapSource(new Map<string, unknown>([["library", ""], ["file", "text"]]))).toEqual({ kind: "none" });
   });
+  it("reads the demo switches of a ready 3D world, both off unless ticked", () => {
+    expect(parseSceneMapSource(new Map<string, unknown>([["world", "mill"]]))).toEqual({ kind: "world", template: "mill", isPopulated: false, isFighting: false });
+    expect(parseSceneMapSource(new Map<string, unknown>([["world", "salt"], ["populated", "1"], ["fight", "1"]]))).toEqual({ kind: "world", template: "salt", isPopulated: true, isFighting: true });
+  });
 });
 
 describe("filterLibraryMaps", () => {

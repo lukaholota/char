@@ -87,6 +87,11 @@ export function HomeCategoryCard({ card, priority, className }: HomeCategoryCard
                   className="saturate-[0.75] transition-transform duration-500 ease-out group-hover:scale-[1.04] group-hover:saturate-100"
                 />
                 <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0b0a11] via-[#0b0a11]/45 to-transparent" />
+                {category.note ? (
+                  <p className={cn("absolute inset-x-0 bottom-0 text-center text-[10px] tracking-[0.14em] sm:text-xs", accent.textClassName)}>
+                    {category.note}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 

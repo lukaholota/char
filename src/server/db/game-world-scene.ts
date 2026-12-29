@@ -66,10 +66,14 @@ export async function placeActor(tx: Transaction, { world, sceneId }: Scene, ref
   await projectToken(tx, sceneId, ref, at);
 }
 
+export function buildTokenPlace(at: Vec3Mm) {
+  const token = clampTokenPosition({ x: 0.5 + at[0] / (2 * WORLD_LIMITS.reachMm), y: 0.5 + at[2] / (2 * WORLD_LIMITS.reachMm) });
+  return { tokenX: token.x, tokenY: token.y, elevationFeet: clampElevationFeet(toFeet(at[1])) };
+}
+
 /// Бій, цілі й список істот читають токен: його частки мапи — проєкція місця у світі (Р94).
 export async function projectToken(tx: Transaction, sceneId: number, ref: WorldActorRef, at: Vec3Mm): Promise<void> {
-  const token = clampTokenPosition({ x: 0.5 + at[0] / (2 * WORLD_LIMITS.reachMm), y: 0.5 + at[2] / (2 * WORLD_LIMITS.reachMm) });
-  const data = { tokenX: token.x, tokenY: token.y, elevationFeet: clampElevationFeet(toFeet(at[1])) };
+  const data = buildTokenPlace(at);
   if (ref.kind === "creature") await tx.gameMapCreature.update({ where: { id: ref.creatureId }, data });
   else await tx.gameSceneHeroToken.upsert({ where: { sceneId_memberId: { sceneId, memberId: ref.memberId } }, create: { sceneId, memberId: ref.memberId, ...data }, update: data });
 }

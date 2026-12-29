@@ -29,7 +29,7 @@ export type CatalogSlug =
   | "bastions";
 
 /// «hero» — велика картка першого ряду, «tile» — плитка, «heroOnDesktop» — велика в першому
-/// ряду на десктопі, а на телефоні перша плитка (власник, 2026-09-18: бестіарій).
+/// ряду на десктопі, а на телефоні перша плитка (власник, 2026-12-29: Holota VTT).
 export type HomeCardPlacement = "hero" | "tile" | "heroOnDesktop";
 
 /// Розмір, у якому картка намальована: у «heroOnDesktop» їх два, по одному на ширину екрана.
@@ -64,7 +64,7 @@ const BOTH_EDITIONS = ["2014", "2024"] as const;
 const ONLY_2014 = ["2014"] as const;
 const ONLY_2024 = ["2024"] as const;
 
-/// Порядок записів — порядок плиток головної (KR13.7); акценти — з таблиці
+/// Порядок записів — порядок плиток головної (KR13.7; перші місця — власник, 2026-12-29); акценти — з таблиці
 /// docs/o13-2024-completeness/image-prompts.md, під яку генерувалися обкладинки. У KR13.7 є ще
 /// категорія «Дії» — вона без картки й без каталогу: дії живуть у довіднику правил (власник,
 /// 2026-08-28).
@@ -93,6 +93,17 @@ export const CATALOG_REGISTRY: readonly CatalogEntry[] = [
     isPublic: true,
   },
   {
+    slug: "bestiary",
+    title: "Бестіарій",
+    path: "/bestiary",
+    editions: BOTH_EDITIONS,
+    home: { placement: "tile", accent: "ashenSteel" },
+    menuIcon: Eye,
+    search: "index",
+    searchOrder: 5,
+    isPublic: true,
+  },
+  {
     slug: "homebrew",
     title: "Хоумбрю спільноти",
     homeTitle: "Хоумбрю",
@@ -102,6 +113,21 @@ export const CATALOG_REGISTRY: readonly CatalogEntry[] = [
     menuIcon: FlaskConical,
     search: "server",
     searchOrder: 15,
+    isPublic: false,
+  },
+  /// Власник, 2026-10-03: окрема плитка, хоча адреса — розділ довідника правил. Власник, 2026-10-05: читач 2014 відкритий для всіх; читач 2024 лишається закритим (O49).
+  /// Поза sitemap до приймання; пошук індексує тільки публічний корпус 2014.
+  /// Власник, 2026-10-11: 2024 не готова — у продакшені входи в неї не показуємо.
+  {
+    slug: "rpgbot",
+    title: "Аналітика RPGbot",
+    path: "/rules/optimization",
+    editions: process.env.NODE_ENV === "production" ? ONLY_2014 : BOTH_EDITIONS,
+    home: { placement: "tile", accent: "runicCyan" },
+    menuIcon: ScanSearch,
+    search: "index",
+    indexedEditions: ONLY_2014,
+    searchOrder: 16,
     isPublic: false,
   },
   {
@@ -136,33 +162,6 @@ export const CATALOG_REGISTRY: readonly CatalogEntry[] = [
     menuIcon: Swords,
     search: "index",
     searchOrder: 13,
-    isPublic: true,
-  },
-  /// Власник, 2026-10-03: окрема плитка одразу після «Класів», хоча адреса — розділ довідника
-  /// правил. Власник, 2026-10-05: читач 2014 відкритий для всіх; читач 2024 лишається закритим (O49).
-  /// Поза sitemap до приймання; пошук індексує тільки публічний корпус 2014.
-  /// Власник, 2026-10-11: 2024 не готова — у продакшені входи в неї не показуємо.
-  {
-    slug: "rpgbot",
-    title: "Аналітика RPGbot",
-    path: "/rules/optimization",
-    editions: process.env.NODE_ENV === "production" ? ONLY_2014 : BOTH_EDITIONS,
-    home: { placement: "tile", accent: "runicCyan" },
-    menuIcon: ScanSearch,
-    search: "index",
-    indexedEditions: ONLY_2014,
-    searchOrder: 16,
-    isPublic: false,
-  },
-  {
-    slug: "bestiary",
-    title: "Бестіарій",
-    path: "/bestiary",
-    editions: BOTH_EDITIONS,
-    home: { placement: "heroOnDesktop", accent: "ashenSteel", noAiImageSrc: "/images/manual/bestiary.webp" },
-    menuIcon: Eye,
-    search: "index",
-    searchOrder: 5,
     isPublic: true,
   },
   {

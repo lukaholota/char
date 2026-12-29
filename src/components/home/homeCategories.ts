@@ -18,6 +18,7 @@ export type HomeCategory = {
   accent: HomeAccentName;
   href: string;
   noAiImageSrc?: string;
+  note?: string;
 };
 
 /// «desktop» і «phone» — дві картки однієї категорії, кожна видима лише на своїй ширині екрана.
@@ -40,7 +41,15 @@ export const HOME_EDITION_HEADINGS: Record<Edition, { system: string; homePath: 
 
 /// Кімнати не каталог і однакові в обох редакціях, тож у реєстрі їх немає; адреса лише тримає редакцію сайту.
 function buildGamesHomeCategory(edition: Edition): HomeCategory {
-  return { slug: "games", title: "Holota VTT", placement: "tile", accent: "emberGold", href: getTargetEditionPath("/games", edition) };
+  return {
+    slug: "games",
+    title: "Holota VTT",
+    note: "+ 3D світ",
+    placement: "heroOnDesktop",
+    accent: "emberGold",
+    href: getTargetEditionPath("/games", edition),
+    noAiImageSrc: "/images/manual/bestiary.webp",
+  };
 }
 
 export function collectHomeCategories(edition: Edition): HomeCategory[] {
@@ -49,18 +58,18 @@ export function collectHomeCategories(edition: Edition): HomeCategory[] {
 
 export function collectHomeCardRows(edition: Edition): HomeCardRows {
   const categories = collectHomeCategories(edition);
-  const heroes = categories.filter((category) => category.placement === "hero");
-  const desktopHeroes = categories.filter((category) => category.placement === "heroOnDesktop");
+  const games = buildGamesHomeCategory(edition);
+  const [characters, ...otherHeroes] = categories.filter((category) => category.placement === "hero");
   const tiles = categories.filter((category) => category.placement === "tile");
 
   return {
     heroes: [
-      ...heroes.map((category) => buildHomeCard(category, "hero", "all")),
-      ...desktopHeroes.map((category) => buildHomeCard(category, "hero", "desktop")),
+      buildHomeCard(characters, "hero", "all"),
+      buildHomeCard(games, "hero", "desktop"),
+      ...otherHeroes.map((category) => buildHomeCard(category, "hero", "all")),
     ],
     tiles: [
-      ...desktopHeroes.map((category) => buildHomeCard(category, "tile", "phone")),
-      buildHomeCard(buildGamesHomeCategory(edition), "tile", "all"),
+      buildHomeCard(games, "tile", "phone"),
       ...tiles.map((category) => buildHomeCard(category, "tile", "all")),
     ],
   };
@@ -91,7 +100,8 @@ function buildHomeCard(category: HomeCategory, tier: HomeCardTier, viewport: Hom
 
 function findHomeCoverSrc(slug: string, tier: HomeCardTier): string {
   const directory = tier === "hero" ? "/images/home" : "/images/categories";
-  return `${directory}/${slug}.webp`;
+  const fileName = slug === "games" ? "games-living-map" : slug;
+  return `${directory}/${fileName}.webp`;
 }
 
 function findCatalogHrefOrThrow(entry: CatalogEntry, edition: Edition): string {

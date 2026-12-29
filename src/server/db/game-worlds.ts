@@ -20,10 +20,11 @@ export type StoredMove = Omit<WorldActorMove, "ageMs"> & { at: number; isHidden:
 
 export const WORLD_ROW_SELECT = { id: true, publishedRevision: true, runtimeRevision: true, runtime: true, scene: { select: { mapImageKey: true } } } as const;
 
-export async function createSceneWorld(tx: Transaction, sceneId: number, { settings, nodes }: WorldDocument): Promise<void> {
+export async function createSceneWorld(tx: Transaction, sceneId: number, { settings, nodes }: WorldDocument): Promise<number> {
   const world = await tx.gameWorld.create({ data: { sceneId, settings: toJson(settings), publishedRevision: 1, publishedAt: new Date() }, select: { id: true } });
   await tx.gameWorldNode.createMany({ data: nodes.map((node) => ({ worldId: world.id, nodeId: node.id, doc: toJson(node) })) });
   await tx.gameWorldVersion.create({ data: { worldId: world.id, publishedRevision: 1, settings: toJson(settings), nodes: toJson(nodes) } });
+  return world.id;
 }
 
 /// Гравець дістає лише ту сцену, яку йому показано; майстер — будь-яку сцену своєї кампанії.

@@ -10,7 +10,7 @@ import { redirectKeepingNoAiMode } from "@/lib/no-ai/no-ai-server";
 import { findShownHeroPersId, listSheetPersIds } from "@/rules/game-room-heroes";
 import { getTargetEditionPath, type Edition } from "@/rules/route-helpers";
 import { findCurrentUserId } from "@/server/db/current-user";
-import { findGameSessionView, findInvite, listBindablePers, listGameSessionsForUser } from "@/server/db/game-sessions";
+import { findGameSessionView, findInvite, listBindablePers, listGameSessionsForUser, type GameSessionListItem } from "@/server/db/game-sessions";
 import { RoomHeroSheet, RoomHeroSheetSkeleton } from "./room-hero-sheet";
 
 export const GAME_SESSIONS_METADATA: Metadata = { title: "Holota VTT — ігрові кампанії ДнД українською", robots: { index: false } };
@@ -20,6 +20,10 @@ export const GAME_JOIN_METADATA: Metadata = { title: "Запрошення в к
 export async function buildGameSessionsPage(edition: Edition) {
   const userId = await findCurrentUserId();
   const sessions = userId === null ? null : await listGameSessionsForUser(userId);
+  return buildGameSessionsShell(sessions, edition);
+}
+
+export function buildGameSessionsShell(sessions: GameSessionListItem[] | null, edition: Edition) {
   return (
     <HomebrewPageShell title="Holota VTT" backHref={getTargetEditionPath("/", edition)} backLabel="Головна" isWide>
       <GameRoomsContent sessions={sessions} edition={edition} />

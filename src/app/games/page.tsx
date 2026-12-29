@@ -1,8 +1,8 @@
-import { buildGameSessionsPage, GAME_SESSIONS_METADATA } from "@/app/games/game-route-pages";
+import { buildGameSessionsShell, GAME_SESSIONS_METADATA } from "@/app/games/game-route-pages";
 
 export const metadata = GAME_SESSIONS_METADATA;
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 
 export default function GameSessionsRoute() {
-  return buildGameSessionsPage("2014");
+  return buildGameSessionsShell(null, "2014");
 }
