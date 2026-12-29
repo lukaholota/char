@@ -12,6 +12,8 @@ export const OPENING_PRESETS = {
   arch: { name: "Арка", kind: "arch", width: 1600, height: 2500, sill: 0 },
 } as const satisfies Record<string, { name: string; kind: OpeningKind; width: number; height: number; sill: number }>;
 export type OpeningPreset = keyof typeof OPENING_PRESETS;
+/// Крізь двері, ворота й арку ходять; крізь вікно й бійницю — лише дивляться.
+export const isDoorPreset = (preset: OpeningPreset) => OPENING_PRESETS[preset].sill === 0;
 
 const EDGE_MM = 150;
 const LEAST_MM = 100;
@@ -68,11 +70,12 @@ export function changeOpening(wall: WallNode, openingId: string, patch: Partial<
 export const refitOpenings = (wall: WallNode): WallNode =>
   wall.openings.reduce((known, opening) => (isOpeningInside(known.size, opening) ? known : changeOpening(known, opening.id, {}) ?? known), wall);
 
-/// Замкнене не буває відчиненим, вікно чи арка — потаємними дверима, а штора висить лише на вікні.
-function cleanFlags({ isOpen, isBarred, isSecret, hasCurtain, isCurtained, ...opening }: WallOpening): WallOpening {
+/// Замкнене не буває відчиненим, вікно чи арка — потаємними дверима, штора висить лише на вікні, а петлі й стулки мають лише двері.
+function cleanFlags({ isOpen, isBarred, isSecret, hasCurtain, isCurtained, hinge, swing, leaves, ...opening }: WallOpening): WallOpening {
   const isDoor = opening.kind === "door";
   return {
     ...opening, ...(isOpen && !isBarred && opening.kind !== "arch" && { isOpen }), ...(isBarred && opening.kind !== "arch" && { isBarred }), ...(isSecret && isDoor && { isSecret }),
+    ...(isDoor && { ...(hinge && leaves !== 2 && { hinge }), ...(swing && { swing }), ...(leaves && { leaves }) }),
     ...(hasCurtain && opening.kind === "window" && { hasCurtain, ...(isCurtained && { isCurtained }) }),
   };
 }

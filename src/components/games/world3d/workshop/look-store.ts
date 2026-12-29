@@ -2,6 +2,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import { DEFAULT_APPEARANCE, type HeroRecipe } from "@/rules/world3d/appearance";
 import { isSameLook } from "@/rules/world3d/workshop/look-categories";
 import { endStroke, recordLook, redoLook, startHistory, undoLook, type LookHistory } from "@/rules/world3d/workshop/look-history";
+import type { LookRaces } from "@/rules/world3d/workshop/pick-race";
 import { suggestStart } from "@/rules/world3d/workshop/roll-look";
 import type { CharacterLook } from "@/server/db/character-appearance";
 import { changeLook, LibraryRefusal, readCharacterLook } from "../assets/library-client";
@@ -13,6 +14,8 @@ export type LookState = {
   stage: "loading" | "failed" | "ready";
   failure: string | null;
   server: CharacterLook | null;
+  /// Раси зі створення персонажа: приходять раз, разом із першою відповіддю.
+  races: LookRaces | null;
   /// З чим порівнюємо «до» і куди скидаємо категорії: застосований вигляд або перша пропозиція.
   base: HeroRecipe;
   history: LookHistory<HeroRecipe>;
@@ -40,7 +43,7 @@ const FAILED = "Не вдалося завантажити вигляд. Спр�
 const readReason = (error: unknown) => (error instanceof LibraryRefusal ? error.message : FAILED);
 
 export function createLookStore(userId: UserId, persId: number): LookStore {
-  const store = createStore<LookState>(() => ({ stage: "loading", failure: null, server: null, base: DEFAULT_APPEARANCE, history: startHistory(DEFAULT_APPEARANCE), sync: "saved", isApplying: false }));
+  const store = createStore<LookState>(() => ({ stage: "loading", failure: null, server: null, races: null, base: DEFAULT_APPEARANCE, history: startHistory(DEFAULT_APPEARANCE), sync: "saved", isApplying: false }));
   const { getState, setState } = store;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let isDisposed = false;
@@ -52,13 +55,14 @@ export function createLookStore(userId: UserId, persId: number): LookStore {
     return next;
   };
 
-  const open = (server: CharacterLook) => {
-    const base = server.look ?? suggestStart(server.sheet, persId);
+  const open = ({ races, ...server }: Awaited<ReturnType<typeof readCharacterLook>>) => {
     const unsaved = readUnsavedLook(userId, persId);
+    const started = unsaved?.look ?? server.draft, suggested = suggestStart(server.sheet, persId);
+    const base = server.look ?? (started ? { ...suggested, styling: started.styling } : suggested);
     /// Фігурка нічого не показує в майстерні, тож робота починається з 3D-моделі; на поле вона піде лише після «Застосувати».
-    const now = unsaved?.look ?? server.draft ?? { ...base, model: "bard" as const };
+    const now = started ?? { ...base, model: "bard" as const };
     const isBehind = unsaved !== null && unsaved.draftRevision !== server.draftRevision;
-    setState({ stage: "ready", failure: null, server, base, history: startHistory(now), sync: !unsaved ? "saved" : isBehind ? "conflict" : "local" });
+    setState({ stage: "ready", failure: null, server, races, base, history: startHistory(now), sync: !unsaved ? "saved" : isBehind ? "conflict" : "local" });
     if (unsaved && !isBehind) planSave(0);
   };
 
@@ -134,8 +138,8 @@ export function createLookStore(userId: UserId, persId: number): LookStore {
     },
     keepMine: async () => {
       try {
-        const server = await readCharacterLook(persId);
-        setState({ server, base: server.look ?? getState().base, sync: "local", failure: null });
+        const { races, ...server } = await readCharacterLook(persId);
+        setState({ server, races, base: server.look ?? getState().base, sync: "local", failure: null });
         await save();
       } catch (error) {
         setState({ failure: readReason(error) });

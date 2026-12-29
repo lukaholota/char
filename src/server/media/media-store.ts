@@ -34,6 +34,12 @@ export async function hasMediaObject(key: string): Promise<boolean> {
   return true;
 }
 
+export async function readMediaObject(key: string): Promise<Uint8Array> {
+  const response = await sendMediaRequest(key, { method: "GET" });
+  if (!response.ok) throw new Error(`R2 GET ${key}: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 export async function deleteMediaObject(key: string): Promise<void> {
   const response = await sendMediaRequest(key, { method: "DELETE" });
   if (!response.ok && response.status !== 404) throw new Error(`R2 DELETE ${key}: ${response.status}`);

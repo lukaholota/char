@@ -16,10 +16,22 @@ describe("parseGameRollDraft: ряткидок цілі без шкоди", () =
     expect(parsed).toMatchObject({ draft: { roll: { groups: [], total: 0 }, saves: { effect: { damageType: null, condition: "frightened" }, dc: 12 } } });
   });
 
-  it("кидок без кубиків без такого ряткидка й ряткидок без шкоди з кубиками — відмова", () => {
+  it("ряткидок і шкода без виду — звичайний кидок шкоди: так кидає пастка редактора", () => {
+    const parsed = parseGameRollDraft(buildBody({ label: "Пастка · Шкода", roll: damageRoll }), now);
+    expect(parsed).toMatchObject({ draft: { roll: { groups: damageRoll.groups, total: 4 }, saves: { effect: { damageType: null, condition: "frightened" } } } });
+    expect("draft" in parsed && parsed.draft.roll).not.toHaveProperty("damageType");
+  });
+
+  it("шкода без виду проходить ті самі перевірки, що й з видом", () => {
+    const d20 = { ...damageRoll, d20Mode: "NORMAL", groups: [{ sides: 20, values: [4] }] };
+    expect(parseGameRollDraft(buildBody({ roll: d20 }), now)).toEqual({ problem: "damage cannot be a d20 roll" });
+    expect(parseGameRollDraft(buildBody({ roll: { ...damageRoll, total: 5 } }), now)).toEqual({ problem: "total does not match dice" });
+  });
+
+  it("кидок без кубиків без такого ряткидка чи з числом — відмова", () => {
     expect(parseGameRollDraft(buildBody({ saves: undefined }), now)).toEqual({ problem: "bad dice groups" });
     expect(parseGameRollDraft(buildBody({ saves: { ...gaze, effect: { ...gaze.effect, damageType: "fire" } } }), now)).toEqual({ problem: "bad dice groups" });
-    expect(parseGameRollDraft(buildBody({ roll: damageRoll }), now)).toEqual({ problem: "bad dice groups" });
+    expect(parseGameRollDraft(buildBody({ roll: { ...diceless, bonus: 3, total: 3 } }), now)).toEqual({ problem: "a save without damage has no dice" });
   });
 
   it("ряткидок дії статблоку — лише кидок без листа", () => {

@@ -1,5 +1,5 @@
 import { type MeshStandardMaterial, type IUniform, type WebGLProgramParametersWithUniforms } from "three";
-import { COMMON_PARS, HIDE_LAMPS, type SharedUniforms } from "../world-material";
+import { COMMON_PARS, HIDE_LAMPS, placeLampShadows, type SharedUniforms } from "../world-material";
 
 /// Спільне світло світу для шкіри, очей і волосся: небо, лампи, вологість і туман ті самі, що в стін.
 export const HERO_VERTEX_PARS = /* glsl */ `varying vec3 vWorld; varying vec3 vWorldNormal;`;
@@ -45,6 +45,7 @@ export function patchHeroMaterial(material: MeshStandardMaterial, key: string, s
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, uniforms);
     patch(shader);
+    placeLampShadows(shader);
     if (key === "skin" || key === "head" || key === "eye") shader.fragmentShader = `#define HERO_SKIN\n${shader.fragmentShader}`;
   };
   return material;

@@ -11,9 +11,11 @@ export const BODIES = {
   griffon: { title: "грифон", family: "quadruped", gives: ["head", "tail", "wings"], takes: ["head", "tail", "wings"] },
   drake: { title: "дракон", family: "quadruped", gives: ["head", "tail", "wings"], takes: ["head", "tail", "wings"] },
   spider: { title: "павук", family: "multileg", gives: [], takes: [] },
+  rat: { title: "щур", family: "quadruped", gives: [], takes: [] },
   snake: { title: "змія", family: "serpent", gives: [], takes: [] },
   ooze: { title: "слиз", family: "ooze", gives: [], takes: [] },
   ogre: { title: "огр", family: "biped", gives: [], takes: [] },
+  myconid: { title: "міконід", family: "biped", gives: [], takes: [] },
 } as const satisfies Record<string, BodyFacts>;
 export type BodyName = keyof typeof BODIES;
 

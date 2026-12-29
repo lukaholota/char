@@ -1,13 +1,10 @@
 import { Data3DTexture, LinearFilter, RedFormat, UnsignedByteType, Vector3 } from "three";
-import { EXPLORED_LIMITS, listExploredCells, packExplored, type Explored } from "@/rules/world3d/sight/exploration";
+import { findExploredSize, fitExplored, listExploredCells, packExplored, type Explored, type ExploredBox } from "@/rules/world3d/sight/exploration";
 import type { WorldSpace } from "@/rules/world3d/space";
 import type { WorldSightView } from "@/rules/world3d/sight/sight";
 import type { Vec3Mm } from "@/rules/world3d/units";
+import { toVec3Mm } from "../actors/actor-crew";
 
-const CELL_METERS = 1;
-const FLOOR_METERS = 1.5;
-/// shortcut: до 128 клітинок уздовж сторони, у ширшому світі клітинка памʼяті грубішає; дрібнити кварталами, коли зʼявляться світи понад 130 м.
-const { minSide: MIN_SIDE, maxSide: MAX_SIDE, maxLevels: MAX_LEVELS } = EXPLORED_LIMITS;
 const ABOVE_SURFACE_MM = 100;
 const WALL_REACH_METERS = 2.6;
 const SCAN_MS = 3;
@@ -20,13 +17,14 @@ export class SeenMap {
   readonly texture: Data3DTexture;
   private readonly data: Uint8Array<ArrayBuffer>;
   private readonly side: Vector3;
+  private readonly box: ExploredBox;
   private readonly cell: Vector3;
   private queue: Column[] = [];
   private isChanged = false;
 
   constructor(private readonly min: Vector3, private readonly size: Vector3) {
-    const count = (length: number, cell: number, limit: number) => Math.max(MIN_SIDE, Math.min(limit, Math.ceil(length / cell)));
-    this.side = new Vector3(count(size.x, CELL_METERS, MAX_SIDE), count(size.y, FLOOR_METERS, MAX_LEVELS), count(size.z, CELL_METERS, MAX_SIDE));
+    this.box = { from: toVec3Mm(min), to: toVec3Mm(min.clone().add(size)) };
+    this.side = new Vector3(...findExploredSize(this.box));
     this.cell = size.clone().divide(this.side);
     this.data = new Uint8Array(this.side.x * this.side.y * this.side.z);
     this.texture = new Data3DTexture(this.data, this.side.x, this.side.y, this.side.z);
@@ -61,12 +59,13 @@ export class SeenMap {
     return true;
   }
 
-  pack = (): Explored => packExplored(this.findSize(), this.data);
+  pack = (): Explored => packExplored(this.findSize(), this.data, this.box);
 
-  /// Побачене з іншого пристрою чи минулого разу лише додається; решітка іншого розміру — інший світ.
+  /// Побачене з іншого пристрою чи минулого разу лише додається.
   merge(explored: Explored | null) {
-    if (!explored || explored.size.some((side, axis) => side !== this.findSize()[axis])) return;
-    for (const at of listExploredCells(explored)) this.data[at] = SEEN;
+    const seen = explored && fitExplored(explored, { size: this.findSize(), box: this.box });
+    if (!seen) return;
+    for (const at of listExploredCells(seen)) this.data[at] = SEEN;
     this.texture.needsUpdate = true;
   }
 

@@ -4,14 +4,17 @@ import { smooth } from "../templates/terrain";
 import { digRiver, findFlowAxis, findRiverBanks, type RiverPlan } from "./riverbed";
 import { changeHeights, findGroundHeight } from "./terrain-brush";
 
-/// Річка як її провели: від першої точки до останньої; above — наскільки берег вищий за воду, axis — уздовж чого тече (коли не вздовж довшого боку), hold — рівень води, з якої вона витікає: присілий берег його не знижує.
-export type RiverDraft = { from: readonly [number, number]; to: readonly [number, number]; y: number; above: number; deep: number; axis?: 0 | 1; hold?: number };
+/// Річка як її провели: від першої точки до останньої; above — наскільки берег вищий за воду, axis — уздовж чого тече (коли не вздовж довшого боку), hold — рівень води, з якої вона витікає: присілий берег його не знижує, swing — на скільки русло звивається понад проведену ширину, isUneven — чи міняється ширина вздовж течії.
+export type RiverDraft = { from: readonly [number, number]; to: readonly [number, number]; y: number; above: number; deep: number; axis?: 0 | 1; hold?: number; swing?: number; isUneven?: boolean };
 export type RiverFall = { center: readonly [number, number]; width: number; bottom: number; height: number };
 /// Плеса йдуть за течією, falls[i] — між i та i + 1. Повороти такі, щоб місцева вісь +z дивилась за течією. isCut — частина мазка лишилась без води, бо там довелося б текти вгору.
 export type RiverCourse = { reaches: RiverPlan[]; falls: RiverFall[]; yaw: 0 | 90 | 180 | 270; isCut: boolean };
 
 const STEP_MM = 500;
 const LEAST_REACH_MM = 2000;
+/// Кінець, що не дійшов до краю світу на стільки, дотягуємо: інакше там лишилася б стінка землі.
+const EDGE_REACH_MM = 2000;
+const EDGE_STEP_MM = 50;
 const POOL_MM = 4000;
 /// Річку часто доводять рівно до краю урвища: чаша під ним уже за кінцем мазка.
 const LOOK_BEYOND_MM = 6000;
@@ -33,11 +36,12 @@ type Reach = { from: number; to: number; surface: number };
 
 /// Річка сходить за землею плесами; де землі бракує, між ними стає водоспад.
 export function planRiver(tiles: readonly TerrainNode[], waters: readonly WaterNode[], draft: RiverDraft): RiverCourse {
-  const { from, to, y, above, deep, hold = Infinity } = draft;
+  const { from, to, y, above, deep, hold = Infinity, swing = 0, isUneven } = draft;
   const center: [number, number] = [Math.round((from[0] + to[0]) / 2), Math.round((from[1] + to[1]) / 2)];
   const size: [number, number] = [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])];
   const axis = findFlowAxis({ size, axis: draft.axis });
   const length = size[axis];
+  size[1 - axis] += 2 * swing;
   const drawnWay = to[axis] >= from[axis] ? 1 : -1;
   const [drawn, turned] = ([drawnWay, -drawnWay] as (1 | -1)[]).map((way) => {
     const profile = measureProfile(tiles, waters, axis, { above, hold }, center, size, way);
@@ -48,10 +52,14 @@ export function planRiver(tiles: readonly TerrainNode[], waters: readonly WaterN
   const start = center[axis] - (way * length) / 2;
   const { samples, isFromWater, isIntoWater, isCut } = stretch;
   const steps = samples.length ? layReaches(samples, near, far, isIntoWater) : [{ from: near, to: far, surface: y - above }];
+  const findGap = (at: number, side: 1 | -1) => findEdgeGap(tiles, axis, center, start + way * at, (side * way) as 1 | -1);
+  const [head, tail] = [isFromWater ? null : findGap(steps[0].from, -1), isIntoWater ? null : findGap(steps[steps.length - 1].to, 1)];
+  steps[0].from -= head ?? 0;
+  steps[steps.length - 1].to += tail ?? 0;
   const reaches = steps.map((step, index): RiverPlan => {
     const [middle, long] = [Math.round(start + (way * (step.from + step.to)) / 2), Math.round(step.to - step.from)];
-    const open = [...(index > 0 || isFromWater ? [-1] : []), ...(index === steps.length - 1 && isIntoWater ? [1] : [])];
-    return { center: axis === 0 ? [middle, center[1]] : [center[0], middle], size: axis === 0 ? [long, size[1]] : [size[0], long], surface: Math.round(step.surface), deep, axis, open: open.map((side) => (side * way) as 1 | -1) };
+    const open = [...(index > 0 || isFromWater || head !== null ? [-1] : []), ...(index < steps.length - 1 || isIntoWater || tail !== null ? [1] : [])];
+    return { center: axis === 0 ? [middle, center[1]] : [center[0], middle], size: axis === 0 ? [long, size[1]] : [size[0], long], surface: Math.round(step.surface), deep, axis, open: open.map((side) => (side * way) as 1 | -1), ...(swing && { swing }), ...(isUneven && { isUneven }) };
   });
   const falls = reaches.slice(1).map((lower, index): RiverFall => {
     const lip = steps[index].to;
@@ -60,6 +68,15 @@ export function planRiver(tiles: readonly TerrainNode[], waters: readonly WaterN
     return { center: axis === 0 ? [along, aside] : [aside, along], width: Math.round(right - left), bottom: lower.surface, height: reaches[index].surface - lower.surface };
   });
   return { reaches, falls, yaw, isCut };
+}
+
+/// Скільки від кінця русла до краю світу; null — далі ще земля.
+function findEdgeGap(tiles: readonly TerrainNode[], axis: 0 | 1, center: readonly [number, number], at: number, side: 1 | -1): number | null {
+  const isLand = (away: number) => findGroundHeight(tiles, axis === 0 ? at + side * away : center[0], axis === 0 ? center[1] : at + side * away) !== null;
+  if (!tiles.length || isLand(EDGE_REACH_MM)) return null;
+  let gap = EDGE_STEP_MM;
+  while (isLand(gap)) gap += EDGE_STEP_MM;
+  return gap;
 }
 
 /// Нижні плеса копаємо першими: тоді верхнє знає, де його поріг.

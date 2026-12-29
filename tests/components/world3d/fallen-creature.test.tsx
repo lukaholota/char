@@ -21,7 +21,7 @@ function standCreature(model: string, slope = 0) {
 }
 
 describe("істота, що впала", () => {
-  it.each(["wolf", "griffon", "drake", "ogre"])("лягає на підлогу разом із хвостом і головою: %s", (model) => {
+  it.each(["wolf", "griffon", "drake", "ogre", "myconid"])("лягає на підлогу разом із хвостом і головою: %s", (model) => {
     const { rig, motion, run } = standCreature(model);
     expect(motion.floor).toBeUndefined();
     motion.play("fall");
@@ -99,7 +99,7 @@ describe("істота, збита з ніг", () => {
     expect(Math.min(tip, rig.spots[club].y)).toBeGreaterThan(0.2);
   });
 
-  it.each(["wolf", "griffon", "drake", "spider", "ogre"])("удар, шлях і непритомність не заганяють ноги під землю: %s", (model) => {
+  it.each(["wolf", "griffon", "drake", "spider", "ogre", "myconid"])("удар, шлях і непритомність не заганяють ноги під землю: %s", (model) => {
     const { rig, motion, run } = standCreature(model);
     motion.setProne(true, true);
     let [lowest, way] = [Infinity, 0];

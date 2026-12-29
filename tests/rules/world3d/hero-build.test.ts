@@ -36,6 +36,14 @@ describe("форми тіла з будови", () => {
     expect(readShares({ proportions: 0, bust: 1 })).toMatchObject({ uncommonproportions: 1, maxcup: 1 });
   });
 
+  it("за межами шкали виходи мʼязів і ваги додаються, а не множаться", () => {
+    const at = (muscle: number, weight: number) => readShares({ muscle, weight });
+    for (const name of Object.keys(at(2.5, 2.5)).filter((name) => name.includes("muscle/"))) {
+      const change = (from: Record<string, number>, to: Record<string, number>) => (to[name] ?? 0) - (from[name] ?? 0);
+      expect(change(at(1, 1), at(2.5, 2.5))).toBeCloseTo(change(at(1, 0.5), at(2.5, 0.5)) + change(at(0.5, 1), at(0.5, 2.5)));
+    }
+  });
+
   it("точкові риси: знак іде в назву, дрібне відкидається", () => {
     expect(listTraitMorphs({ nose: -0.4, chin: 0.2, ear: 0.0005 })).toEqual([{ name: "nose-", share: 0.4 }, { name: "chin+", share: 0.2 }]);
   });

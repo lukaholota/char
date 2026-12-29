@@ -1,6 +1,10 @@
-import { DataArrayTexture, Quaternion, Vector3 } from "three";
+import { DataArrayTexture, Matrix4, Quaternion, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Walk } from "@/components/games/world3d/actors/walk";
+import { findGrip } from "@/components/games/world3d/hero/tailored-carry";
+import { ACTS, type ActName } from "@/components/games/world3d/motion/hero-acts";
+import { findArms } from "@/components/games/world3d/motion/weapon-acts";
+import type { HeroGear } from "@/rules/world3d/heroes/items";
 import { FootPlanter } from "@/components/games/world3d/motion/foot-planter";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { DEFAULT_APPEARANCE } from "@/rules/world3d/appearance";
@@ -9,7 +13,7 @@ import { flat, raiseHero, stairs } from "./hero-bench";
 
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
+  return { loadClothLayers: load, readGrain: load, buildGrain: (texture: never) => texture, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
 vi.setConfig({ testTimeout: 60_000 });
 afterEach(() => vi.unstubAllGlobals());
@@ -27,6 +31,19 @@ describe("опорна стопа не ковзає, а поза не стриб
     const walked = (await raiseHero()).go([{ yaw: Math.PI, seconds: 1.5 }, { speed: 3.6, seconds: 1 }, { speed: 3.6, yaw: Math.PI / 2, seconds: 1 }]);
     expect(walked.slip).toBeLessThan(LARGEST_SLIP);
     expect(walked.jump, walked.jumped).toBeLessThan(LARGEST_JUMP);
+  });
+
+  it("після розвороту на 180° біжить уперед, а не боком; на місці й на малих кутах повертається, як раніше", async () => {
+    const findHeading = async (from: number, speed: number, seconds: number) => {
+      const walker = await raiseHero();
+      walker.go([{ yaw: from, seconds: 1.5 }, { speed, yaw: 0, seconds }]);
+      const ahead = new Vector3(0, 0, 1).applyQuaternion(walker.hero.root.quaternion);
+      return Math.abs(Math.atan2(ahead.x, ahead.z) * 180) / Math.PI;
+    };
+    expect(await findHeading(Math.PI, 3.6, 0.2)).toBeGreaterThan(110);
+    expect(await findHeading(Math.PI, 3.6, 0.45)).toBeLessThan(65);
+    expect(await findHeading(Math.PI, 0, 0.45)).toBeGreaterThan(80);
+    expect(await findHeading(Math.PI / 3, 3.6, 0.15)).toBeCloseTo(await findHeading(Math.PI / 3, 0, 0.15), 5);
   });
 
   it("сходить сходами: стопа на сходинці, а не в ній", async () => {
@@ -108,8 +125,129 @@ it("біг, випад на бігу й рідкі кадри не схожі н
   forget.mockRestore();
 });
 
+/// Ціль стоїть за gap метрів перед початковим місцем героя; погляд відпускає її після FACE_SECONDS, як ActorCrew.
+function aimAt(walker: Awaited<ReturnType<typeof raiseHero>>, gap: number, { radius, onFrame }: { radius?: number; onFrame?: () => void } = {}) {
+  const [update, spot] = [walker.hero.update.bind(walker.hero), new Vector3(0, 1.3, gap)];
+  vi.spyOn(walker.hero, "update").mockImplementation((bearing, wind, seconds) => {
+    const updated = update({ ...bearing, lookAt: spot, lookRadius: radius }, wind, seconds);
+    walker.hero.root.updateMatrixWorld(true);
+    onFrame?.();
+    return updated;
+  });
+}
+
+/// Кожна зброя з її рухами й довжиною леза від долоні; без зброї бʼє сама кисть, тож число — її товщина разом зі щитом.
+const STRIKES: [string, HeroGear, ActName, number][] = [
+  ["меч навскіс", { main: "sword", off: null }, "slash", 0.86], ["меч уколом", { main: "sword", off: null }, "cut", 0.86], ["меч зверху", { main: "sword", off: null }, "chop", 0.86],
+  ["рапіра", { main: "rapier", off: null }, "cut", 1], ["кинджал навскіс", { main: "dagger", off: null }, "slash", 0.3], ["кинджал зверху", { main: "dagger", off: null }, "chop", 0.3],
+  ["сокира", { main: "axe", off: null }, "chop", 0.45], ["молот", { main: "hammer", off: null }, "bash", 0.45], ["булава", { main: "mace", off: null }, "bash", 0.49],
+  ["булава зі щитом", { main: "mace", off: "shield" }, "bash", 0.49], ["дворучний меч", { main: "greatsword", off: null }, "slash", 1.16], ["дворучний меч зі щитом", { main: "greatsword", off: "shield" }, "slash", 1.16], ["посох", { main: "staff", off: null }, "bash", 0.62],
+  ["спис", { main: "spear", off: null }, "cut", 1.16], ["два кинджали", { main: "dagger", off: "dagger" }, "slash", 0.3], ["кулак", { main: null, off: null }, "bash", 0.05], ["щит", { main: null, off: "shield" }, "bash", 0.08],
+];
+const [DAGGER, FIST] = [STRIKES[4], STRIKES[15]];
+/// Як близько зброя підходить до осі цілі в мить дотику, наскільки вперед виносить голову й коли удар на піку: зброя летить найшвидше, гола рука винесена найдалі. fall — на скільки метрів за секунду опускається кінчик у мить дотику.
+async function strike([, gear, act, blade]: (typeof STRIKES)[number], { species = "human", gap = 1.5, radius = 0.4 }: { species?: "human" | "halfling" | "dwarf"; gap?: number; radius?: number } = {}) {
+  const walker = await raiseHero(gear, species);
+  const { rig, root } = walker.hero;
+  const length = (blade * readSpecies(species).heightCm.usual) / 180;
+  const struck = { blade: Infinity, head: 0, step: 0, crown: Infinity, contact: Infinity, peakAt: 0, fall: 0 };
+  let [time, most] = [0, 0];
+  let before: Vector3 | null = null;
+  aimAt(walker, gap, { radius, onFrame: () => {
+    time += 1 / 60;
+    if (struck.contact === Infinity) return;
+    struck.head = Math.max(struck.head, walker.find("head").z);
+    struck.step = Math.max(struck.step, root.position.z);
+    struck.crown = Math.min(struck.crown, walker.find("head").y);
+    const grip = rig.readMatrix("hand_r", new Matrix4()).multiply(findGrip(rig, "r"));
+    const fist = root.worldToLocal(walker.find(gear.off ? "hand_l" : "hand_r"));
+    const [hilt, tip] = gear.main ? [new Vector3(), new Vector3(0, length, 0)].map((end) => end.applyMatrix4(grip)) : [fist, fist.clone()];
+    const effort = gear.main ? (before ? tip.distanceTo(before) : 0) : fist.z;
+    if (time < 1 && effort > most) [most, struck.peakAt] = [effort, time];
+    if (before && Math.abs(time - struck.contact) <= 1 / 120) struck.fall = (before.y - tip.y) * 60;
+    before = tip;
+    if (Math.abs(time - struck.contact) > 0.04) return;
+    for (let share = 0; share <= 1; share += 0.1) {
+      const { x, y, z } = root.localToWorld(hilt.clone().lerp(tip, share));
+      struck.blade = Math.min(struck.blade, Math.hypot(x, y - Math.max(0.1, Math.min(1.5, y)), z - gap) - (gear.main ? 0 : length));
+    }
+  } });
+  walker.go([{ pose: "armed", seconds: 1 }]);
+  time = 0;
+  struck.contact = walker.hero.play(act);
+  walker.go([{ seconds: 1.4 }]);
+  return struck;
+}
+
+describe("удар дістає до сусіда, а голова не заходить у нього", () => {
+  const BODY = 0.4 * 0.4 + 0.035;
+  it.each(STRIKES)("%s торкається тулуба на сусідній клітинці", async (...weapon) => {
+    for (const species of ["human", "halfling", "dwarf"] as const) {
+      const { blade, head } = await strike(weapon, { species });
+      expect(blade, `${species}: лезо до осі цілі`).toBeLessThan(BODY);
+      expect(head, `${species}: голова`).toBeLessThan(1.5 - 0.35);
+    }
+  });
+
+  it.each(STRIKES)("%s: дотик припадає на сам удар, а не на повернення в стійку", async (...weapon) => {
+    const { contact, peakAt, fall } = await strike(weapon);
+    expect(Math.abs(contact - peakAt), `дотик ${contact.toFixed(2)}, пік удару ${peakAt.toFixed(2)}`).toBeLessThan(0.16);
+    if (findArms(weapon[1]).acts[weapon[2]]?.clips[0] === "chop") expect(fall, "кінчик рубає вниз").toBeGreaterThan(5);
+  });
+
+  it.each(STRIKES)("%s: захист від удару встигає початися", async (_, gear, act) => {
+    const { hero } = await raiseHero(gear);
+    expect(hero.motion.findContact(act)).toBeGreaterThanOrEqual(hero.motion.findContact("block") - 0.001);
+  });
+
+  it("стопи летять услід за тілом, і таз не сідає між ними", async () => {
+    expect((await strike(FIST)).crown).toBeGreaterThan(1.4);
+    expect((await strike(FIST, { species: "halfling" })).crown).toBeGreaterThan(0.8);
+  });
+
+  it("до товстішого ворога герой ступає менше", async () => {
+    const [human, giant] = [await strike(DAGGER, { gap: 2 }), await strike(DAGGER, { gap: 2, radius: 1.5 })];
+    expect(human.step - giant.step).toBeCloseTo(1.1 * 0.4, 1);
+    expect(giant.blade).toBeLessThan(1.5 * 0.4 + 0.03);
+  });
+});
+
+const CLUBS: [string, HeroGear, string][] = [
+  ["кулак чи рукавиця", { main: null, off: null }, "cross"],
+  ["булава", { main: "mace", off: null }, "chop"],
+  ["молот", { main: "hammer", off: null }, "chop"],
+  ["булава зі щитом", { main: "mace", off: "shield" }, "chop"],
+  ["дві булави", { main: "mace", off: "mace" }, "twinSlash"],
+  ["щит без зброї", { main: null, off: "shield" }, "bash"],
+  ["посох", { main: "staff", off: null }, "staffStrike"],
+  ["спис", { main: "spear", off: null }, "thrust"],
+];
+
+describe("findArms: чим саме бʼє дробильний удар", () => {
+  it.each(CLUBS)("%s", (_, gear, clip) => {
+    const { bash } = findArms(gear).acts;
+    expect(bash?.clips).toEqual([clip]);
+    expect(bash?.armed, "річ у руках, а не за спиною").toBe(true);
+    expect(bash?.reach).toBeGreaterThan(0.5);
+  });
+
+  it("довша зброя дістає далі, тож герой ступає менше", () => {
+    const [fist, dagger, mace, sword] = ([null, "dagger", "mace", "sword"] as const).map((main) => findArms({ main, off: null }).acts.chop?.reach ?? 0);
+    expect(fist).toBeLessThan(dagger);
+    expect(dagger).toBeLessThan(mace);
+    expect(mace).toBeLessThan(sword);
+  });
+
+  it("щит у лівій руці не заважає бити зброєю і лишає захист", () => {
+    const { acts } = findArms({ main: "mace", off: "shield" });
+    expect(acts.block?.clips).toEqual(["shieldBlock"]);
+    expect(acts.slash?.clips).toEqual(ACTS.slash.clips);
+  });
+});
+
 it("другий удар, розпочатий ще у випаді, не відкидає героя назад", async () => {
   const walker = await raiseHero({ main: "sword", off: null });
+  aimAt(walker, 3);
   walker.go([{ pose: "armed", seconds: 1 }, { act: "slash", seconds: 1.4 }]);
   const start = walker.hero.root.position.z;
   let [before, fastest, nearest] = [walker.hero.root.position.clone(), 0, start];
@@ -125,6 +263,7 @@ it("другий удар, розпочатий ще у випаді, не ві�
 
 it.each([["стоїть", 0], ["біжить за ціллю", 3.6]] as const)("%s: після трьох ударів поспіль у різні боки герой там, де його тримає сервер", async (_, speed) => {
   const walker = await raiseHero({ main: "sword", off: null });
+  aimAt(walker, 3);
   walker.go([{ pose: "armed", seconds: 1 }]);
   let farthest = 0;
   for (const yaw of [0, 0.9, 2.2]) {
@@ -254,9 +393,9 @@ describe("друга рука тримає держак", () => {
   });
 });
 
-it("дія повертає мить влучання: лук чекає натягу", async () => {
+it("дія повертає мить влучання: лук чекає натягу, та не довше за терпіння після кубиків", async () => {
   const { hero } = await raiseHero({ main: "bow", off: null });
-  expect(hero.play("shoot")).toBeCloseTo(0.92, 1);
+  expect(hero.play("shoot")).toBeCloseTo(0.38, 2);
 });
 
 it("дійшовши, не завмирає посеред кроку, а за третину секунди стоїть рівно", async () => {
@@ -390,14 +529,17 @@ describe("на схилі, крутішому за межу ходи, герой
       });
       const heel = Math.min(...["l", "r"].map((side) => measureGap(new Vector3(0, 0, -0.2 * hero.rig.leg).applyQuaternion(hero.rig.findTurn(`foot_${side}`)).applyQuaternion(hero.root.quaternion).add(walker.find(`ball_${side}`))))) - sole;
       const body = Math.min(...["calf_l", "calf_r", "hand_l", "hand_r", "pelvis", "spine_03", "head"].map((bone) => measureGap(walker.find(bone))));
-      return { z: spot.z, feet, heel, body, pelvis: walker.find("pelvis").sub(spot), foot: Math.min(...feet.flat().map(measureGap)) - sole, measureGap: (point: Vector3) => Math.abs(measureGap(point) - sole) };
+      const hand = Math.min(...["hand_l", "hand_r"].map((bone) => measureGap(walker.find(bone)))) * Math.cos((degrees * Math.PI) / 180);
+      return { z: spot.z, feet, heel, body, hand, pelvis: walker.find("pelvis").sub(spot), foot: Math.min(...feet.flat().map(measureGap)) - sole, measureGap: (point: Vector3) => Math.abs(measureGap(point) - sole) };
     });
   };
 
   it.each([
     [47, true, "human"], [47, false, "human"], [53, true, "human"], [53, false, "human"], [60, true, "human"], [60, false, "human"], [48, true, "halfling"], [48, false, "halfling"],
-  ] as const)("%s°, вгору — %s, %s: ближча стопа весь час на поверхні й не їде, тіло не в схилі, таз без ривка", async (degrees, isUp, species) => {
+  ] as const)("%s°, вгору — %s, %s: ближча стопа весь час на поверхні й не їде, кисть лягає на камінь, тіло не в схилі, таз без ривка", async (degrees, isUp, species) => {
     const frames = await listClimbFrames(degrees, isUp, species);
+    const run = 4 / findTan(degrees), hands = frames.filter(({ z }) => Math.abs(z - 1.5 - run / 2) < run / 4).map(({ hand }) => hand).sort((a, b) => a - b);
+    expect(hands[hands.length >> 1], "кисть над схилом").toBeLessThan(0.06);
     let support = { point: -1, slip: 0 };
     frames.forEach(({ z, foot, heel, body, pelvis, feet, measureGap }, at) => {
       expect(Math.abs(foot), `стопа, z=${z.toFixed(2)}`).toBeLessThan(0.08);
@@ -492,3 +634,63 @@ describe("угору схилом", () => {
   });
 });
 
+
+describe("опорна стопа на похилому", () => {
+  const listStances = async (species: "human" | "dragonborn" | "halfling", ground: typeof flat, [from, until]: readonly [number, number]) => {
+    const walker = await raiseHero(undefined, species, ground), { rig, motion, root } = walker.hero;
+    const sole = rig.findRest("ball_l").y, { feet } = (motion as never as { planter: { feet: { side: string; lock: unknown }[] } }).planter;
+    const stances: { hover: number; heel: number; isRear: boolean }[] = [];
+    while (walker.spot.z < until) {
+      walker.go([{ speed: 1.4, seconds: 1 / 120 }]);
+      if (walker.spot.z < from) continue;
+      for (const { side, lock } of feet) {
+        if (!lock) continue;
+        const ball = walker.find(`ball_${side}`);
+        const heel = new Vector3(0, 0, -0.2 * rig.leg).applyQuaternion(rig.findTurn(`foot_${side}`)).applyQuaternion(root.quaternion).add(ball);
+        stances.push({ hover: ball.y - sole - ground(ball.x, ball.y, ball.z), heel: heel.y - sole - ground(heel.x, heel.y, heel.z), isRear: ball.z < walker.spot.z - 0.1 });
+      }
+    }
+    return stances;
+  };
+
+  it.each(["human", "dragonborn", "halfling"] as const)("%s сходить схилом 30°: пʼята не тоне в землі", async (species) => {
+    const slope = (_x: number, _y: number, z: number) => (2 - Math.min(9, Math.max(2, z))) * Math.tan(Math.PI / 6);
+    expect(Math.min(...(await listStances(species, slope, [3, 8.5])).map(({ heel }) => heel))).toBeGreaterThan(-0.05);
+  });
+
+  it.each(["human", "dragonborn", "halfling"] as const)("%s іде сходами вгору: задня стопа стоїть на сходинці, а не висить над нею", async (species) => {
+    const long = (_x: number, _y: number, z: number) => Math.min(20, Math.max(0, Math.floor((z - 1) / 0.3) + 1)) * 0.17;
+    const hovers = (await listStances(species, long, [1.6, 6.5])).filter(({ isRear }) => isRear).map(({ hover }) => hover).sort((a, b) => a - b);
+    expect(hovers[hovers.length >> 1]).toBeLessThan(0.035);
+  });
+
+  it.each([["human", 1.4], ["human", 3.6], ["dwarf", 1.4], ["dwarf", 3.6]] as const)("%s, %s м/с сходами вгору: задня стопа не стає сторч", async (species, speed) => {
+    const long = (_x: number, _y: number, z: number) => Math.max(0, Math.floor((z - 1) / 0.3) + 1) * 0.17;
+    const walker = await raiseHero(undefined, species, long), rises: number[] = [];
+    while (walker.spot.z < 6) {
+      walker.go([{ speed, seconds: 1 / 60 }]);
+      for (const side of ["l", "r"]) {
+        const heel = new Vector3(0, 0, -1).applyQuaternion(walker.hero.rig.findTurn(`foot_${side}`));
+        if (walker.spot.z > 2) rises.push((Math.atan2(heel.y, -heel.z) * 180) / Math.PI);
+      }
+    }
+    expect(Math.max(...rises)).toBeLessThan(70);
+  });
+
+  const descend = (_x: number, _y: number, z: number) => -Math.max(0, Math.floor((z - 1) / 0.3) + 1) * 0.17;
+  it.each(["human", "dragonborn", "halfling"] as const)("%s іде сходами вниз: пʼята не заходить у горішню сходинку", async (species) => {
+    const heels = (await listStances(species, descend, [2.2, 6.5])).map(({ heel }) => heel);
+    expect(heels.filter((heel) => heel < -0.05).length / heels.length).toBeLessThan(0.1);
+  });
+
+  it.each(["human", "dragonborn", "halfling"] as const)("%s спиняється на сходах обличчям униз: обидві пʼяти на сходинці", async (species) => {
+    for (const seconds of [2.27, 2.41, 2.55]) {
+      const walker = await raiseHero(undefined, species, descend), { rig, root } = walker.hero;
+      walker.go([{ speed: 1.4, seconds }, { seconds: 2.5 }]);
+      for (const side of ["l", "r"]) {
+        const heel = new Vector3(0, 0, -0.2 * rig.leg).applyQuaternion(rig.findTurn(`foot_${side}`)).applyQuaternion(root.quaternion).add(walker.find(`ball_${side}`));
+        expect(heel.y - rig.findRest("ball_l").y - descend(heel.x, heel.y, heel.z), `${side}, ${seconds} с`).toBeGreaterThan(-0.05);
+      }
+    }
+  });
+});

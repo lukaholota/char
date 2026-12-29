@@ -43,6 +43,18 @@ function drawWellRing(writer: MeshWriter, dice: Dice) {
   lay(9, 1.1, 1, (along, out) => { const reach = along * 2 - 1; return [0.7 + reach * (0.13 + out * 0.5), WELL_ROWS[top] + (Math.abs(reach) === 1 ? 0 : WELL_RIM - WELL_ROWS[top] - 0.08 + out)]; });
 }
 
+function drawCart(writer: MeshWriter, dice: Dice) {
+  boards(writer, dice, [0, 0.72, 0.2], [1.1, 0.05, 2.1], 8, "timber", 1.45);
+  for (const side of [-1, 1]) {
+    for (const y of [0.86, 1.06]) { wood(writer, dice, "timber", 1.45); writer.box([side * 0.56, y, 0.2], [0.04, 0.13, 2.1]); }
+    wood(writer, dice, "darkwood");
+    for (const z of [-0.7, 0.2, 1.1]) writer.beam([side * 0.55, 0.62, z], [side * 0.63, 1.16, z], 0.06, 0.06);
+    writer.beam([side * 0.36, 0.64, 1.1], [side * 0.3, 0.42, -1.5], 0.08, 0.08);
+    writer.at(side * 0.76, 0.56, 0.35, () => drawWheel(writer, dice, 0.56, 10, 0.08));
+  }
+  writer.tube([[-0.8, 0.56, 0.35], [0.8, 0.56, 0.35]], [0.05], 8);
+}
+
 const YARD: Partial<Record<PropModel, Draw>> = {
   firewood(writer, dice) {
     const sides = 12;
@@ -59,16 +71,9 @@ const YARD: Partial<Record<PropModel, Draw>> = {
     wood(writer, dice, "darkwood");
     for (const x of [-0.9, 0.9]) for (const z of [-0.2, 0.2]) writer.box([x, 0.5, z], [0.06, 1.02, 0.06]);
   },
+  emptyCart: drawCart,
   cart(writer, dice) {
-    boards(writer, dice, [0, 0.72, 0.2], [1.1, 0.05, 2.1], 8, "timber", 1.45);
-    for (const side of [-1, 1]) {
-      for (const y of [0.86, 1.06]) { wood(writer, dice, "timber", 1.45); writer.box([side * 0.56, y, 0.2], [0.04, 0.13, 2.1]); }
-      wood(writer, dice, "darkwood");
-      for (const z of [-0.7, 0.2, 1.1]) writer.beam([side * 0.55, 0.62, z], [side * 0.63, 1.16, z], 0.06, 0.06);
-      writer.beam([side * 0.36, 0.64, 1.1], [side * 0.3, 0.42, -1.5], 0.08, 0.08);
-      writer.at(side * 0.76, 0.56, 0.35, () => drawWheel(writer, dice, 0.56, 10, 0.08));
-    }
-    writer.tube([[-0.8, 0.56, 0.35], [0.8, 0.56, 0.35]], [0.05], 8);
+    drawCart(writer, dice);
     writer.use({ layer: "thatch", tint: [1.1, 1, 0.82] });
     writer.at(0, 0.74, 0.35, () => { writer.lathe([[0.5, 0], [0.55, 0.14], [0.5, 0.34], [0.32, 0.52], [0.1, 0.6], [0, 0.61]], 22, { squash: 1.45, wobble: (angle, y) => 1 + Math.sin(angle * 5 + y * 8) * 0.05 }); drawStraws(writer, dice, 90, (angle, share) => [Math.sin(angle) * 0.56 * Math.sqrt(share), 0.62 - 0.45 * share, Math.cos(angle) * 0.8 * Math.sqrt(share)]); });
   },

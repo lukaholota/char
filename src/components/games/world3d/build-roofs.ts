@@ -9,52 +9,99 @@ import { createDice, hashText, mixTint, type Dice, type MeshWriter, type Tint } 
 import type { WallNeighbours } from "./wall-site";
 
 const ROOF_LIFT = 0.02;
-/// Схил у метрах: length — від звису до хребта вздовж площини, findEdges — лівий і правий край на цій відстані, notches — зрізані кути звису (end — бік схилу, wide — уздовж звису, deep — углиб схилу).
+/// Схил у метрах: length — від звису до хребта вздовж площини, half і top — пів ширини на звисі й на хребті, findEdges — лівий і правий край на цій відстані, notches — зрізані кути звису (end — бік схилу, wide — уздовж звису, deep — углиб схилу), start — звідки зрізаний схил має ширину, width — найбільша його ширина, span — між якими розжолобками лежить цей шматок, bottoms — де вони сходяться.
 type Notch = { end: number; wide: number; deep: number };
-type Plane = { length: number; findEdges: (z: number) => readonly [left: number, right: number]; notches: readonly Notch[] };
+type Plane = { length: number; half: number; top: number; width: number; start: number; span: readonly [left: number, right: number]; bottoms: readonly number[]; findEdges: (z: number) => readonly [left: number, right: number]; notches: readonly Notch[] };
 
-/// isOnWalls — склепіння лежить на мурі; seams — торці двосхилого, що ховаються під сусіднім дахом; corners — кути його звису, нижчі за сусідній дах, reach у міліметрах; joints — де хребет тримають хребти крил і щипці внутрішніх стін.
+/// isOnWalls — склепіння лежить на мурі; seams — торці двосхилого, що ховаються під сусіднім дахом; corners — кути звису, нижчі за сусідній дах, reach у міліметрах; valleys — де на схил сідає крило: x уздовж хребта, reach — пів вирізу на звисі; joints — де хребет тримають хребти крил і щипці внутрішніх стін.
 type RoofCorner = { end: number; side: number; reach: number };
-export type RoofSite = { isOnWalls: boolean; seams: readonly number[]; corners: readonly RoofCorner[]; joints: readonly number[]; columns?: readonly VaultColumn[] };
-export const findRoofSite = (node: RoofNode, { covers, walls }: WallNeighbours): RoofSite => ({
-  isOnWalls: node.shape === "vault" && isSeatedOnWalls(node, walls),
-  seams: node.shape === "gable" ? findSeams(node, listGables(node, covers)) : [],
-  corners: node.shape === "gable" ? findLowCorners(node, listGables(node, covers)) : [],
-  joints: node.shape === "gable" ? [...findJoints(node, listGables(node, covers)), ...findProps(node, walls)] : [],
-});
+type RoofValley = { x: number; side: number; reach: number };
+export type RoofSite = { isOnWalls: boolean; seams: readonly number[]; corners: readonly RoofCorner[]; valleys: readonly RoofValley[]; joints: readonly number[]; columns?: readonly VaultColumn[] };
+export const findRoofSite = (node: RoofNode, { covers, walls }: WallNeighbours): RoofSite => {
+  const alike = covers.filter((cover): cover is RoofNode => cover.kind === "roof" && cover.shape === node.shape && cover.id !== node.id);
+  const corners = findLowCorners(node, alike);
+  return {
+    isOnWalls: node.shape === "vault" && isSeatedOnWalls(node, walls),
+    seams: node.shape === "gable" ? findSeams(node, listGables(node, covers)) : [],
+    corners,
+    valleys: findValleys(node, alike, corners),
+    joints: node.shape === "gable" ? [...findJoints(node, listGables(node, covers)), ...findProps(node, walls)] : [],
+  };
+};
 const listGables = (node: RoofNode, covers: WallNeighbours["covers"]) => covers.filter((cover): cover is RoofNode => cover.kind === "roof" && cover.shape === "gable" && cover.id !== node.id);
 
-export function drawRoof(writer: MeshWriter, node: RoofNode, { isOnWalls, seams, corners, joints, columns }: RoofSite = { isOnWalls: false, seams: [], corners: [], joints: [] }) {
+export function drawRoof(writer: MeshWriter, node: RoofNode, { isOnWalls, seams, corners, valleys, joints, columns }: RoofSite = { isOnWalls: false, seams: [], corners: [], valleys: [], joints: [] }) {
   if (node.shape === "vault") return drawVault(writer, node, isOnWalls, columns);
   const dice = createDice(hashText(node.id));
   const slopes = buildRoofSlopes(node);
   const { sag, wave } = createRoofBend(node, joints);
-  for (const slope of slopes) drawSlope(writer, node.material, slope, dice, corners, (isCover, draw) => writer.bend(isCover ? wave : sag, draw));
+  const hidden = [-1, 1].filter((end) => isEndHidden(node, corners, end));
+  for (const slope of slopes) if (!hidden.includes(HIP_ENDS[slope.yaw])) drawSlope(writer, node.material, slope, dice, { corners, valleys }, (isCover, draw) => writer.bend(isCover ? wave : sag, draw));
   if (node.shape === "shed") return;
-  writer.bend(sag, () => drawTop(writer, node, slopes, dice));
+  writer.bend(sag, () => drawTop(writer, node, slopes, { corners, valleys }, dice));
   if (node.shape === "gable") drawGableBeams(writer, node, seams);
 }
 
-function drawTop(writer: MeshWriter, node: RoofNode, slopes: readonly RoofSlope[], dice: Dice) {
+/// Кінець вальмового даху, на який дивиться схил: бічний схил лежить на ньому сам, а довгий починає там своє ребро.
+const HIP_ENDS: Record<number, number> = { 90: -1, [-90]: 1 };
+const RIB_ENDS: Record<number, number> = { ...HIP_ENDS, 0: -1, 180: 1 };
+const HIDDEN_TUCK_MM = 60;
+
+const findEndReach = (corners: readonly RoofCorner[], end: number) => Math.min(...[-1, 1].map((side) => corners.find((corner) => corner.end === end && corner.side === side)?.reach ?? 0));
+/// Вальмове крило заходить за чужий хребет: увесь його бічний схил лежить під сусіднім дахом і висів би в кімнаті.
+const isEndHidden = ({ shape, size }: RoofNode, corners: readonly RoofCorner[], end: number) => shape === "hip" && findEndReach(corners, end) > size[2] * 0.75;
+
+function drawTop(writer: MeshWriter, node: RoofNode, slopes: readonly RoofSlope[], { corners, valleys }: Pick<RoofSite, "corners" | "valleys">, dice: Dice) {
   const top = findTopSlope(slopes);
-  if (top.halfRidge > 0) writer.at(0, top.rise * M, 0, () => drawRidge(writer, node, top.halfRidge * M, dice), toRadians(top.yaw));
-  if (node.shape === "hip") drawHips(writer, node.material, slopes, dice);
+  /// Гребінь спиняється там, де входить під сусідній схил.
+  const [left, right] = [-1, 1].map((end) => Math.min(top.halfRidge, (node.size[0] + node.size[2]) / 2 + HIDDEN_TUCK_MM - findEndReach(corners, end)));
+  if (left + right > 0) writer.at(((right - left) / 2) * M, top.rise * M, 0, () => drawRidge(writer, node, ((left + right) / 2) * M, dice), toRadians(top.yaw));
+  if (node.shape === "hip") drawHips(writer, node.material, slopes.filter((slope) => !isEndHidden(node, corners, RIB_ENDS[slope.yaw])), valleys, dice);
 }
 
-function drawSlope(writer: MeshWriter, material: WorldMaterial, { eave, yaw, run, rise, halfEave, halfRidge }: RoofSlope, dice: Dice, corners: readonly RoofCorner[], bend: (isCover: boolean, draw: () => void) => void) {
-  const length = Math.hypot(rise, run) * M;
-  const turn = yaw === 180 ? -1 : 1;
-  const notches = corners.filter(({ side }) => side === -turn).map(({ end, reach }): Notch => ({ end: end * turn, wide: reach * M, deep: (reach / run) * length }));
-  const findNotch = (edge: number, z: number) => notches.reduce((most, { end, wide, deep }) => (end === edge ? Math.max(most, wide * (1 - z / deep)) : most), 0);
-  const findHalf = (z: number) => Math.max(0, halfEave + ((halfRidge - halfEave) * z) / length) * M;
-  const plane: Plane = { length, notches, findEdges: (z) => [findNotch(-1, z) - findHalf(z), findHalf(z) - findNotch(1, z)] };
+/// Крило врівень із рогом продовжує бічний схил, тож ребро починається аж там, де воно скінчилося: частка його довжини.
+const findRibStart = (slope: RoofSlope, valleys: readonly RoofValley[]) => {
+  const [[x, , z]] = listSlopeCorners(slope);
+  const wing = valleys.find((valley) => valley.side === Math.sign(z) && Math.abs(x - valley.x) < valley.reach + HIDDEN_TUCK_MM + 50);
+  return wing ? wing.reach / slope.run : 0;
+};
+
+function drawSlope(writer: MeshWriter, material: WorldMaterial, slope: RoofSlope, dice: Dice, site: Pick<RoofSite, "corners" | "valleys">, bend: (isCover: boolean, draw: () => void) => void) {
+  const { eave, yaw, run, rise } = slope;
+  const planes = listPlanes(slope, site);
   const lay = (draw: () => void) => writer.at(eave[0] * M, eave[1] * M, eave[2] * M, () => writer.within(new Matrix4().makeRotationX(-Math.atan2(rise, run)), draw), toRadians(yaw));
-  bend(false, () => lay(() => drawRafters(writer, plane, dice)));
-  bend(true, () => lay(() => {
+  bend(false, () => lay(() => planes.forEach((plane) => drawRafters(writer, plane, dice))));
+  bend(true, () => lay(() => planes.forEach((plane) => {
     drawDeck(writer, plane, material === "thatch" ? 0 : EAVE_BOARD);
     if (material === "thatch") drawThatch(writer, plane, dice);
     else drawShingles(writer, material, plane, dice);
-  }));
+  })));
+}
+
+/// Крило сідає на схил клином, і під ним схил вирізано: лишаються шматки ліворуч і праворуч, а над клином вони сходяться.
+function listPlanes({ yaw, run, rise, halfEave, halfRidge }: RoofSlope, { corners, valleys }: Pick<RoofSite, "corners" | "valleys">): Plane[] {
+  const length = Math.hypot(rise, run) * M;
+  const turn = yaw === 180 ? -1 : 1;
+  const [half, top] = [halfEave * M, halfRidge * M];
+  const isOwn = ({ side }: { side: number }) => yaw % 180 === 0 && side === -turn;
+  const cuts = corners.filter(isOwn).map(({ end, reach }): Notch => ({ end: end * turn, wide: reach * M, deep: (reach / run) * length }));
+  const wedges = valleys.filter(isOwn).map(({ x, reach }) => ({ x: x * turn * M, wide: reach * M, deep: (reach / run) * length })).sort((one, other) => one.x - other.x);
+  const findHalf = (z: number) => Math.max(0, halfEave + ((halfRidge - halfEave) * z) / length) * M;
+  return Array.from({ length: wedges.length + 1 }, (_, index) => {
+    const [before, after] = [wedges[index - 1], wedges[index]];
+    const sides = [before && { ...before, end: -1 }, after && { ...after, end: 1 }].filter((side) => !!side);
+    const notches = [...cuts, ...sides.map(({ x, wide, deep, end }): Notch => ({ end, wide: half - end * x + wide, deep: (deep * (half - end * x + wide)) / wide }))];
+    const span = [before?.x ?? -Infinity, after?.x ?? Infinity] as const;
+    const findNotch = (edge: number, z: number) => notches.reduce((most, { end, wide, deep }) => (end === edge ? Math.max(most, wide * (1 - z / deep)) : most), 0);
+    const findEdges = (z: number) => {
+      const [left, right] = [-1, 1].map((end) => { const notch = findNotch(end, z); return Math.min(span[1], Math.max(span[0], end * (notch ? Math.min(findHalf(z), half - notch) : findHalf(z)))); });
+      return left > right ? ([(left + right) / 2, (left + right) / 2] as const) : ([left, right] as const);
+    };
+    const start = Math.max(0, ...notches.map(({ wide, deep }) => deep * (1 - (half * 2) / wide)));
+    const bottoms = sides.map(({ deep }) => deep).filter((deep) => deep > start && deep < length);
+    const width = Math.max(...[0, start, ...bottoms, length].map(findEdges).map(([left, right]) => right - left));
+    return { length, half, top, width, start, span, bottoms, notches, findEdges };
+  }).filter(({ start, width }) => start < length && width > 0.05);
 }
 
 const STEM: Tint = [1.05, 0.92, 0.72];
@@ -107,9 +154,12 @@ function drawPegs(writer: MeshWriter, middle: number, dice: Dice) {
   }
 }
 
-function drawHips(writer: MeshWriter, material: WorldMaterial, slopes: readonly RoofSlope[], dice: Dice) {
+function drawHips(writer: MeshWriter, material: WorldMaterial, slopes: readonly RoofSlope[], valleys: readonly RoofValley[], dice: Dice) {
   for (const slope of slopes) {
-    const [low, , , high] = listSlopeCorners(slope);
+    const start = findRibStart(slope, valleys);
+    if (start > 0.95) continue;
+    const [corner, , , high] = listSlopeCorners(slope);
+    const low = corner.map((value, axis) => value + (high[axis] - value) * start);
     const lift = material === "thatch" ? 0.2 : 0.05;
     const [from, to] = [low, high].map(([x, y, z]) => [x * M, y * M + lift, z * M] as const);
     const count = Math.max(2, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / RIDGE_STEP));
@@ -134,17 +184,38 @@ const findSeams = (node: RoofNode, roofs: readonly RoofNode[]) => [-1, 1].filter
   });
 });
 
-/// Крило спиняється на стіні, а сусідній дах звисає далі: у цьому розі кут крила нижчий за сусіда й стирчав би з-під нього. Дахи однаково круті, тож межа — діагональ.
-const findLowCorners = (node: RoofNode, roofs: readonly RoofNode[]): RoofCorner[] => [-1, 1].flatMap((end) => [-1, 1].flatMap((side) => {
+/// Де крило заходить під сусідній дах, його звис нижчий за сусіда й стирчав би з-під нього надворі чи висів би в кімнаті. Дахи однаково круті, тож межа — діагональ.
+const findLowCorners = (node: RoofNode, roofs: readonly RoofNode[]): RoofCorner[] => (node.shape === "hip" && node.size[0] < node.size[2] ? [] : [-1, 1]).flatMap((end) => [-1, 1].flatMap((side) => {
   const tip = rotateFlat((end * node.size[0]) / 2, (side * node.size[2]) / 2, node.yaw);
   const reach = roofs.reduce((most, other) => {
     const { x, z } = rotateFlat(node.at[0] + tip.x - other.at[0], node.at[2] + tip.z - other.at[2], -other.yaw);
-    const isLevel = Math.abs(node.at[1] - other.at[1]) < 50 && Math.abs(Math.cos(toRadians(node.yaw - other.yaw))) < 0.1;
-    const isUnder = Math.abs(x) <= other.size[0] / 2 + 50 && Math.abs(z) > other.size[2] / 4;
-    return isLevel && isUnder ? Math.max(most, other.size[2] / 2 - Math.abs(z)) : most;
+    /// 1 або −1, коли хребти навхрест: у який бік від хребта сусіда тягнеться крило.
+    const way = -end * Math.sin(toRadians(other.yaw - node.yaw));
+    const [steep, lift] = [findSteep(other), node.at[1] - other.at[1]];
+    const isCorner = Math.abs(lift) < 50 && Math.abs(z) > other.size[2] / 4;
+    const isUnder = Math.abs(way) > 0.99 && Math.abs(x) <= other.size[0] / 2 + 50 && Math.abs(z) < other.size[2] / 2 && lift > -50;
+    const isOutward = z * way > (node.shape === "hip" ? -node.size[2] / 2 : -50);
+    return isUnder && isOutward && (isCorner || Math.abs(findSteep(node) / steep - 1) < 0.03) ? Math.max(most, other.size[2] / 2 - z * way - Math.max(0, lift) / steep) : most;
   }, 0);
   return reach > 20 ? [{ end, side, reach }] : [];
 }));
+/// Крило, що перетинає звис, накриває клин нашого схилу: без вирізу той висів би над входом у крило. Дахи однаково круті, тож межа — діагональ.
+const findValleys = (node: RoofNode, roofs: readonly RoofNode[], corners: readonly RoofCorner[]): RoofValley[] => [-1, 1].flatMap((side) => {
+  const wings = roofs.flatMap((other) => {
+    const { x, z } = rotateFlat(other.at[0] - node.at[0], other.at[2] - node.at[2], -node.yaw);
+    const isAcross = Math.abs(Math.cos(toRadians(node.yaw - other.yaw))) < 0.1 && Math.abs(findSteep(other) / findSteep(node) - 1) < 0.03 && other.at[1] > node.at[1] - 50;
+    /// Далекий кінець вальмового крила спадає сам, тож накриває схил лише від свого хребта.
+    const from = node.size[2] / 2 - side * z - other.size[0] / 2 + (other.shape === "hip" ? other.size[2] / 2 : 0);
+    const isInside = Math.abs(x) < node.size[0] / 2 - 300 && !corners.some((corner) => corner.side === side && node.size[0] / 2 - corner.reach < corner.end * x);
+    return isAcross && isInside ? [{ x, from, to: node.size[2] / 2 - side * z + other.size[0] / 2, half: other.size[2] / 2, top: (other.at[1] + other.size[1] - node.at[1]) / findSteep(node) }] : [];
+  }).sort((one, other) => one.from - other.from);
+  return wings.filter(({ x, from }, at) => from <= 0 && !wings.slice(0, at).some((known) => Math.abs(known.x - x) < 50)).flatMap(({ x }) => {
+    /// Крило з кількох шматків: рахуємо, доки наступний починається не далі, ніж скінчився попередній.
+    const { covered, reach } = wings.filter((wing) => Math.abs(wing.x - x) < 50).reduce((known, wing) => (wing.from > known.covered + 1 ? known : { covered: Math.max(known.covered, wing.to), reach: Math.min(known.reach, wing.top, wing.half + Math.max(0, wing.from)) }), { covered: 0, reach: Infinity });
+    return covered >= reach && reach > 300 ? [{ x, side, reach: reach - HIDDEN_TUCK_MM }] : [];
+  });
+});
+const findSteep = ({ size }: RoofNode) => (size[1] * 2) / size[2];
 
 /// Хребти крил спираються на цей хребет: там він не просідає, інакше чужий гребінь стирчав би над ним.
 const findJoints = (node: RoofNode, roofs: readonly RoofNode[]) => roofs.flatMap((other) => [-1, 1].flatMap((end) => {
@@ -173,32 +244,34 @@ function drawGableBeams(writer: MeshWriter, node: RoofNode, seams: readonly numb
     writer.use({ layer: "darkwood", tint: varyTint(dice) });
     const [x, reach] = [end * (width / 2 + 0.03 + (side > 0 ? 0.075 : 0)), 1 + horn * dice.between(0.8, 1.2)];
     writer.beam([x, -0.1, side * (depth / 2 + 0.03)], [x, (rise - 0.06) * reach, side * (depth / 2) * (1 - reach)], 0.07, 0.3);
+    /// Одна з дощок стоїть далі від торця: проміжок до настилу зашито.
+    if (side > 0) writer.quad([(end * width) / 2, -0.1, depth / 2], [x, -0.1, depth / 2], [x, rise - 0.1, 0], [(end * width) / 2, rise - 0.1, 0]);
   }
 }
 
 /// Дошка вздовж звису: край покрівлі товстий і знизу, й з подвірʼя.
 const EAVE_BOARD = 0.13;
+const BOARD_EDGE = [-0.015, -0.0425] as const;
 const DECK_STEP = 1.1;
 
-function drawRafters(writer: MeshWriter, { length, findEdges, notches }: Plane, dice: Dice) {
-  const deepest = Math.max(0, ...notches.map(({ deep }) => deep));
-  const [half, top] = [findEdges(deepest)[1], findEdges(length)[1]];
+function drawRafters(writer: MeshWriter, { length, half, top, notches, span }: Plane, dice: Dice) {
   const [width, cut] = [half * 2, half - top];
   const rafters = Math.max(2, Math.round(width / 1.1));
   for (let index = 0; index <= rafters; index += 1) {
     writer.use({ layer: "darkwood", tint: varyTint(dice) });
     const x = -half + 0.1 + ((width - 0.2) * index) / rafters;
+    if (x <= span[0] || x > span[1]) continue;
     const reach = cut > 0 ? Math.min(length, (length * (half - Math.abs(x))) / cut) : length;
     const from = Math.max(-0.07, ...notches.map(({ end, wide, deep }) => deep * (1 - (half - end * x) / wide)));
-    writer.box([x, -0.2, (from + reach) / 2], [0.12, 0.18, reach - from], 0.015);
+    if (reach > from) writer.box([x, -0.2, (from + reach) / 2], [0.12, 0.18, reach - from], 0.015);
   }
 }
 
 /// Настил із двох смуг: нижня гнеться разом зі звисом, верхня — з хребтом.
-function drawDeck(writer: MeshWriter, { length, findEdges, notches }: Plane, board: number) {
-  const deepest = Math.max(0, ...notches.map(({ deep }) => deep));
-  const levels = [...new Set([0, deepest, Math.max(deepest, Math.min(0.45, length * 0.5)), length])];
-  const columns = Math.max(2, Math.round((findEdges(deepest)[1] * 2) / DECK_STEP));
+function drawDeck(writer: MeshWriter, { length, width, start, bottoms, findEdges, notches }: Plane, board: number) {
+  const deepest = Math.min(length, Math.max(0, ...notches.map(({ deep }) => deep)));
+  const levels = [...new Set([start, ...bottoms, deepest, Math.max(deepest, Math.min(0.45, length * 0.5)), length])].sort((one, other) => one - other);
+  const columns = Math.max(2, Math.round(width / DECK_STEP));
   const place = (z: number, column: number) => { const [left, right] = findEdges(z); return left + ((right - left) * column) / columns; };
   writer.use({ layer: "darkwood" });
   for (let column = 0; column < columns; column += 1) {
@@ -208,6 +281,7 @@ function drawDeck(writer: MeshWriter, { length, findEdges, notches }: Plane, boa
       writer.quad([lowLeft, -0.115, from], [lowRight, -0.115, from], [topRight, -0.115, to], [topLeft, -0.115, to]);
       writer.quad([lowRight, -0.065, from], [lowLeft, -0.065, from], [topLeft, -0.065, to], [topRight, -0.065, to]);
     });
+    if (start) continue;
     const [left, right] = [place(0, column), place(0, column + 1)];
     if (board) writer.box([(left + right) / 2, -0.015 - board / 2, -0.02], [right - left + 0.004, board, 0.045], 0);
     else writer.quad([right, -0.115, 0], [left, -0.115, 0], [left, -0.065, 0], [right, -0.065, 0]);
@@ -238,6 +312,15 @@ function listGaps({ length: slope, findEdges }: Plane, dice: Dice): Gap[] {
 function drawBareLath(writer: MeshWriter, dice: Dice, x: number, wide: number, z: number, deep: number) {
   writer.use({ layer: "timber", tint: mixTint([1.2, 1.08, 0.92], dice.between(0.72, 0.95)) });
   writer.quad([x + wide, 0.012, z + 0.03], [x, 0.012, z + 0.03], [x, 0.012, z + deep], [x + wide, 0.012, z + deep], { uvs: [[x + wide, z], [x, z], [x, z + deep], [x + wide, z + deep]] });
+}
+
+type TileSide = { x: number; z: number; backX: number };
+
+/// Звис видно знизу: без споду й боків між ґонтинами світилося б небо.
+function closeEaveTile(writer: MeshWriter, [left, right]: readonly [TileSide, TileSide], { low, thick, high, back }: { low: number; thick: number; high: number; back: number }) {
+  writer.quad([left.x, ...BOARD_EDGE], [left.x, low - thick, left.z], [right.x, low - thick, right.z], [right.x, ...BOARD_EDGE]);
+  writer.quad([left.x, ...BOARD_EDGE], [left.backX, high, back], [left.x, low, left.z], [left.x, low - thick, left.z]);
+  writer.quad([right.x, ...BOARD_EDGE], [right.x, low - thick, right.z], [right.x, low, right.z], [right.backX, high, back]);
 }
 
 function drawShingles(writer: MeshWriter, material: WorldMaterial, plane: Plane, dice: Dice) {
@@ -274,6 +357,7 @@ function drawShingles(writer: MeshWriter, material: WorldMaterial, plane: Plane,
       const [zr, zl, thick] = [z0 + skew, z0 - skew, row ? 0.045 : 0.075];
       writer.quad([d0, low, zr], [c0, low, zl], [a1, high, z1], [b1, high, z1], { uvs, moss: ([[d0, 0.3], [c0, 0.3], [a1, 1.7], [b1, 1.7]] as const).map(([at, wet]) => ROOF_MOSS + readMoss(at, z + rowStep / 2) * share * wet) });
       writer.quad([c0, low - thick, zl], [c0, low, zl], [d0, low, zr], [d0, low - thick, zr], { uvs });
+      if (!row) closeEaveTile(writer, [{ x: c0, z: zl, backX: a1 }, { x: d0, z: zr, backX: b1 }], { low, thick, high, back: z1 });
       x += wide;
     }
   }
@@ -304,8 +388,7 @@ const greenStraw = ([red, green, blue]: Tint, moss: number): Tint => {
 };
 
 /// Солома лежить уступами: кожен ряд накриває попередній товстим рваним краєм.
-function drawThatch(writer: MeshWriter, { length: slope, findEdges, notches }: Plane, dice: Dice) {
-  const width = findEdges(slope * (notches.length ? 1 : 0))[1] * 2;
+function drawThatch(writer: MeshWriter, { length: slope, half, top, width, start, findEdges, notches }: Plane, dice: Dice) {
   const rows = Math.max(3, Math.round(slope / COURSE));
   const strips = Math.max(4, Math.round(width / (writer.isLight ? 0.62 : 0.36)));
   const seed = dice.roll() * 9;
@@ -316,6 +399,7 @@ function drawThatch(writer: MeshWriter, { length: slope, findEdges, notches }: P
     const isRidge = row === rows;
     const from = isRidge ? slope - 0.62 : starts[row] - 0.08;
     const to = isRidge ? slope + 0.03 : Math.min(slope, starts[row + 1] + 0.1);
+    if (to <= start) continue;
     const ragged = row ? 0.04 : 0.045;
     const [thick, shift] = [isRidge ? 0.3 : row ? 0.25 * dice.between(0.84, 1.2) : 0.31, dice.between(0, 1.8)];
     const ends = Array.from({ length: strips + 1 }, (_, at) => ({ lift: thick + dice.between(-0.022, 0.022), drop: isRidge ? dice.between(-0.02, 0.02) + Math.abs((at % 4) - 2) * 0.045 : dice.between(-ragged, ragged) + Math.sin(at * 0.3 + row * 2.1 + seed) * 0.05 + Math.sin(at * 0.83 + row * 4.7) * 0.03, out: row ? dice.between(0.02, 0.06) : 0.12 }));
@@ -343,9 +427,9 @@ function drawThatch(writer: MeshWriter, { length: slope, findEdges, notches }: P
       });
     }
   }
-  if (findEdges(slope)[1] < width / 2) return;
+  if (top < half) return;
   for (const side of [-1, 1].filter((edge) => !notches.some(({ end }) => end === edge))) {
     writer.use({ layer: "thatch", tint: STRAW[1] });
-    writer.tube([[side * (width / 2 - 0.02), 0.1, -0.16], [side * (width / 2 + 0.03), 0.13, slope * 0.35], [side * (width / 2 - 0.01), 0.12, slope * 0.7], [side * width / 2, 0.14, slope]], [0.19, 0.2, 0.17, 0.19], 7);
+    writer.tube([[side * (half - 0.02), 0.1, -0.16], [side * (half + 0.03), 0.13, slope * 0.35], [side * (half - 0.01), 0.12, slope * 0.7], [side * half, 0.14, slope]], [0.19, 0.2, 0.17, 0.19], 7);
   }
 }

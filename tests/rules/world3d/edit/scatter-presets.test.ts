@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropToSurface, listDependents } from "@/rules/world3d/edit/dependents";
+import { dropToSurface, listAllDependents, listDependents } from "@/rules/world3d/edit/dependents";
 import { listPresets, packNodes, placeCopy, unpackNodes } from "@/rules/world3d/edit/presets";
 import { listBuildings, listPlantsWithin, PLANT_GROUP, PLANTS, scatterProps, type ScatterPlan } from "@/rules/world3d/edit/scatter";
 import type { PropNode, WorldNode } from "@/rules/world3d/nodes";
@@ -62,9 +62,10 @@ describe("залежні речі", () => {
   it("перед видаленням галереї млина названо меблі, сходи й істот", () => {
     const mill = buildMillWorld();
     const found = listDependents(mill, ["mill-gallery"], [{ name: "Мірка", at: [-9000, 4572, 0] }, { name: "Далекий", at: [30_000, 0, 0] }]);
-    expect(found.nodes.map(({ id }) => id)).toEqual(expect.arrayContaining(["mill-stairs", "gallery-bed", "rail-west"]));
+    expect(listAllDependents(found).map(({ id }) => id)).toEqual(expect.arrayContaining(["mill-stairs", "gallery-bed", "rail-west"]));
     expect(found.creatures).toEqual(["Мірка"]);
-    expect(listDependents(mill, ["mill-table"])).toEqual({ nodes: [], creatures: [] });
+    const table = listDependents(mill, ["mill-table"]);
+    expect([listAllDependents(table), table.creatures]).toEqual([[], []]);
   });
   it("предмет сідає на поверхню під ним, а з-під неї — піднімається", () => {
     const world = buildDocument([buildTestSlab("s", { at: [0, 1000, 0] }), buildCrate("high", [0, 5000, 0]), buildCrate("low", [0, -900, 0]), buildCrate("away", [90_000, 0, 0])]);

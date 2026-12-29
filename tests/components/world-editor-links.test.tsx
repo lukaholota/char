@@ -3,12 +3,17 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
 import { copySelected, pasteCopied, removeSelected } from "@/components/games/world3d/editor/editor-actions";
+import type { EditorInk } from "@/components/games/world3d/editor/editor-ink";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
+import { findNodeBox } from "@/rules/world3d/edit/node-box";
 import { WORLD_LIMITS, type PropNode, type StairsNode, type WallNode, type WorldNode, type ZoneNode } from "@/rules/world3d/nodes";
 import { parseWorldNode } from "@/rules/world3d/parse";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { MM_PER_FOOT, type Vec3Mm } from "@/rules/world3d/units";
 import { DraftServer, prepareEditorBench, press } from "./world-editor-bench";
+
+const preview = vi.hoisted(() => ({ start: vi.fn(), setVolume: vi.fn(), stop: vi.fn() }));
+vi.mock("@/lib/components/game/scene-sounds", async (load) => ({ ...(await load<object>()), startAmbientLayer: preview.start }));
 
 const bench = prepareEditorBench();
 const { openEditor } = bench;
@@ -72,7 +77,7 @@ describe("портал і спуск одним жестом", () => {
     expect(end.target).toBeUndefined();
     expect(start.at[0]).toBeLessThan(0);
     expect(end.at[0]).toBeGreaterThan(0);
-    expect(screen.getByText(/Спершу обведіть, звідки/)).toBeTruthy();
+    expect([...editor.state.selection].sort()).toEqual([start.id, end.id].sort());
     act(() => editor.undo());
     expect(listZones(editor)).toHaveLength(known);
   });
@@ -114,6 +119,19 @@ describe("портал і спуск одним жестом", () => {
     pick("У яку сцену", "Мапа міста");
     drawFrom(editor);
     expect(editor.findNodes(editor.state.placed)).toMatchObject([{ use: "exit", target: { scene: 3 } }]);
+  });
+
+  it("щойно намальована зона одразу вибрана: видно її межі, поля й маркери, а наступну починають з «Зон»", async () => {
+    const editor = await openZones("Вихід у сцену");
+    drawFrom(editor);
+    const [exit] = editor.findNodes(editor.state.placed);
+    expect(editor.state).toMatchObject({ tool: "select", selection: [exit.id] });
+    expect(screen.getByRole("combobox", { name: "У яку сцену" })).toBeTruthy();
+    const ink = { box: vi.fn(), label: vi.fn(), line: vi.fn(), handle: vi.fn(), frame: vi.fn(), dot: vi.fn() };
+    act(() => editor.tool.draw?.(ink as unknown as EditorInk));
+    expect(ink.box.mock.calls.map(([box]) => box)).toContainEqual(findNodeBox(exit));
+    act(() => editor.undo());
+    expect(editor.state.selection).toHaveLength(0);
   });
 });
 
@@ -182,6 +200,66 @@ describe("куди веде зона", () => {
   });
 });
 
+describe("зона звуку", () => {
+  const noise = buildZone("Дзеркало", -6000, { use: "note" });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    preview.start.mockReturnValue({ setVolume: preview.setVolume, stop: preview.stop });
+  });
+
+  it("звук вибирають зі списку, і результат приймає сервер", async () => {
+    const editor = await openWith(noise);
+    pick("Зона", "Звук");
+    expect(screen.getByText("Без звуку зона мовчить.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Прослухати" })).toBeNull();
+    pick("Що звучить", "Таверна");
+    expect(find(editor, noise).sound).toEqual({ key: "tavern", volume: 70, reachMm: 6096 });
+    const volume = screen.getByRole("slider", { name: "Гучність" });
+    fireEvent.change(volume, { target: { value: "40" } });
+    fireEvent.pointerUp(volume);
+    fireEvent.blur(volume);
+    type("Чути за краєм", "10");
+    pick("Що звучить", "Море");
+    expect(find(editor, noise).sound).toEqual({ key: "sea", volume: 40, reachMm: 3048 });
+    expect(parseWorldNode(find(editor, noise))).toEqual(find(editor, noise));
+  });
+
+  it("без вибору чи з іншим призначенням звук зникає", async () => {
+    const editor = await openWith({ ...noise, use: "sound", sound: { key: "sea", volume: 40, reachMm: 0 } });
+    pick("Що звучить", "Не вибрано");
+    expect(find(editor, noise).sound).toBeUndefined();
+    pick("Що звучить", "Море");
+    pick("Зона", "Відлуння");
+    expect(parseWorldNode(find(editor, noise))).toEqual({ ...noise, use: "echo" });
+  });
+
+  it("«Прослухати» грає вибраний запис і змовкає сам: кнопкою, зі зміною звуку й коли зону полишено", async () => {
+    const editor = await openWith({ ...noise, use: "sound", sound: { key: "cave", volume: 80, reachMm: 0 } });
+    const listen = () => fireEvent.click(screen.getByRole("button", { name: "Прослухати" }));
+    listen();
+    expect(preview.start).toHaveBeenLastCalledWith("cave", expect.any(Number));
+    fireEvent.click(screen.getByRole("button", { name: "Зупинити" }));
+    expect(preview.stop).toHaveBeenCalledTimes(1);
+    listen();
+    pick("Що звучить", "Дощ");
+    expect(preview.stop).toHaveBeenCalledTimes(2);
+    listen();
+    expect(preview.start).toHaveBeenLastCalledWith("rain", expect.any(Number));
+    act(() => editor.select([]));
+    expect(preview.stop).toHaveBeenCalledTimes(3);
+  });
+
+  it("«Прослухати» змовкає у прихованій вкладці", async () => {
+    await openWith({ ...noise, use: "sound", sound: { key: "cave", volume: 80, reachMm: 0 } });
+    fireEvent.click(screen.getByRole("button", { name: "Прослухати" }));
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    hidden.mockRestore();
+    expect(preview.stop).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Прослухати" })).toBeTruthy();
+  });
+});
+
 describe("пастка", () => {
   it("ряткидок, шкода й стан складаються в те, що прийме сервер", async () => {
     const zone = buildZone("Плита", 0, { use: "trap" });
@@ -195,18 +273,39 @@ describe("пастка", () => {
     pick("Кубик", "к6");
     type("Додати", "3");
     toggle("Вдалий ряткидок — половина шкоди");
-    const damage = { count: 2, sides: 6, bonus: 3 };
+    const damage = { count: 2, sides: 6, bonus: 3, type: "PIERCING" };
     expect(find(editor, zone).trap).toEqual({ save: "DEX", dc: 15, damage, isHalfOnSave: true });
-    const [, , fire] = readOptions("Вид шкоди");
-    pick("Вид шкоди", fire ?? "");
-    expect(find(editor, zone).trap?.damage?.type).toBeTruthy();
+    pick("Вид шкоди", "Вогняна");
+    expect(find(editor, zone).trap?.damage?.type).toBe("FIRE");
     expect(parseWorldNode(find(editor, zone))).toEqual(find(editor, zone));
     pick("Ряткидок", "Без ряткидка");
-    expect(find(editor, zone).trap).toMatchObject({ damage });
+    expect(find(editor, zone).trap).toMatchObject({ damage: { ...damage, type: "FIRE" } });
     expect(Object.keys(find(editor, zone).trap ?? {})).toEqual(["damage"]);
     type("Додати", "0");
     expect(find(editor, zone).trap?.damage).not.toHaveProperty("bonus");
   });
+
+  it("шкоду з ряткидком стіл приймає лише з видом, тож «Не вказано» є тільки в давно збереженій пастці", async () => {
+    const zone = buildZone("Плита", 0, { use: "trap", trap: { save: "DEX", dc: 14, damage: { count: 3, sides: 8 } } });
+    const editor = await openWith(zone);
+    expect(readOptions("Вид шкоди")).toContain("Не вказано");
+    pick("Вид шкоди", "Колюча");
+    expect(find(editor, zone).trap?.damage).toEqual({ count: 3, sides: 8, type: "PIERCING" });
+    expect(readOptions("Вид шкоди")).not.toContain("Не вказано");
+  });
+});
+
+it("колір питаємо в ліжка, а в бочки ні: її барва незмінна", async () => {
+  const bed: PropNode = { ...lever, id: "bed", model: "bed" };
+  const editor = await openWith(bed, lever);
+  const field = () => screen.queryByRole("radiogroup", { name: "Колір" });
+  expect(field()).not.toBeNull();
+  act(() => editor.select([lever.id]));
+  expect(field()).toBeNull();
+  act(() => { editor.chooseTool("prop"); editor.setOptions("prop", { model: "bed" }); });
+  expect(field()).not.toBeNull();
+  act(() => editor.setOptions("prop", { model: "barrel" }));
+  expect(field()).toBeNull();
 });
 
 describe("важіль", () => {

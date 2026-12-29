@@ -42,7 +42,7 @@ export const ACTOR_SELECT = {
       pers: { select: { name: true, ruleset: true, currentHp: true, exhaustionLevel: true, appearance: { select: { recipe: true, assetId: true } }, race: { select: { size: true } }, wildshapes: { where: { isActive: true }, take: 1, select: { creatureKey: true, ruleset: true } } } },
     },
   },
-  creature: { select: { creatureKey: true, ruleset: true, hpCurrent: true, customName: true, customImageKey: true, tokenSize: true, isAlly: true, conditions: true, exhaustionLevel: true, controllerMemberId: true, controller: { select: { userId: true } } } },
+  creature: { select: { creatureKey: true, ruleset: true, hpCurrent: true, customName: true, customImageKey: true, isCutout: true, tokenSize: true, isAlly: true, conditions: true, exhaustionLevel: true, controllerMemberId: true, controller: { select: { userId: true } } } },
 } as const;
 
 /// Світло й поправка зору — з токена героя в цій сцені або з самої істоти.
@@ -72,7 +72,7 @@ export const listWorldActorRows = (worldId: number) => prisma.$queryRaw<WorldAct
       CASE WHEN p.pers_id IS NOT NULL THEN jsonb_build_object('name', p.name, 'ruleset', p.ruleset, 'currentHp', p.current_hp, 'exhaustionLevel', p.exhaustion_level, 'race', jsonb_build_object('size', r.size),
         'appearance', CASE WHEN worn.pers_id IS NOT NULL THEN jsonb_build_object('recipe', worn.recipe, 'assetId', worn.world_asset_id) END,
         'wildshapes', CASE WHEN form.pers_id IS NULL THEN '[]'::jsonb ELSE jsonb_build_array(jsonb_build_object('creatureKey', form.creature_key, 'ruleset', form.ruleset)) END) END) END AS member,
-    CASE WHEN c.game_map_creature_id IS NOT NULL THEN jsonb_build_object('creatureKey', c.creature_key, 'ruleset', c.ruleset, 'hpCurrent', c.hp_current, 'customName', c.custom_name, 'customImageKey', c.custom_image_key, 'tokenSize', c.token_size,
+    CASE WHEN c.game_map_creature_id IS NOT NULL THEN jsonb_build_object('creatureKey', c.creature_key, 'ruleset', c.ruleset, 'hpCurrent', c.hp_current, 'customName', c.custom_name, 'customImageKey', c.custom_image_key, 'isCutout', c.is_cutout, 'tokenSize', c.token_size,
       'isAlly', c.is_ally, 'conditions', c.conditions, 'exhaustionLevel', c.exhaustion_level, 'controllerMemberId', c.controller_member_id,
       'controller', CASE WHEN keeper.user_id IS NOT NULL THEN jsonb_build_object('userId', keeper.user_id) END) END AS creature,
     jsonb_build_object('lightBrightFeet', COALESCE(t.light_bright_feet, c.light_bright_feet, 0), 'lightDimFeet', COALESCE(t.light_dim_feet, c.light_dim_feet, 0), 'darkvisionFeet', t.darkvision_feet) AS token

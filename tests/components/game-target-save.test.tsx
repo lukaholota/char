@@ -132,6 +132,27 @@ describe("ряткидок цілі зі статблоку", () => {
     release();
   });
 
+  it("площа у світі йде на сервер і без видимих цілей: у ній може стояти прихований", async () => {
+    const { publishGameRoll, publishTargetSave } = await import("@/lib/components/game/game-roll-publisher");
+    enterRoom("GM");
+    const nobody = { creatureIds: [], persIds: [] };
+    const effect = { ability: "WIS" as const, damageType: null, isHalfOnSave: false, condition: "frightened" as const };
+    const worldCue = { sceneId: 5, from: null, spell: null, volume: { shape: "sphere" as const, origin: [0, 0, 0] as [number, number, number], sizeFeet: 20 } };
+    const context = { title: "Виття", actions: [], areaTargets: nobody, rollTarget: { creatureId: null, heroPersId: null } };
+    publishTargetSave({ ...context, worldCue: { ...worldCue, volume: null } }, { effect, dc: 11 });
+    expect(readDrafts()).toEqual([]);
+    publishTargetSave({ ...context, worldCue }, { effect, dc: 11 });
+    expect(readDrafts()[0]).toMatchObject({ saves: { ...nobody, dc: 11 } });
+
+    const roll = { d20Mode: null, modeSources: [], groups: [{ sides: 6 as const, values: [4] }], extra: [], bonus: 0, total: 4, check: null };
+    const target = { sessionId: 1, visibility: "PUBLIC" as const, persId: null, creatureId: null, heroPersId: null };
+    const publication = { label: "Куля", isFromSheet: false, kind: "damage" as const, areaTargets: nobody, save: { spell: null, effect: { ...effect, damageType: "fire" as const }, dc: 15 } };
+    publishGameRoll(target, { ...publication, roll: { ...roll, worldCue } });
+    publishGameRoll(target, { ...publication, roll });
+    expect(readDrafts()[1]).toMatchObject({ saves: { ...nobody, dc: 15 } });
+    expect(readDrafts()[2].saves).toBeUndefined();
+  });
+
   it("промінь: шкода лишається звичайною, ряткидок — окрема кнопка по тій самій цілі", () => {
     enterRoom("GM");
     useGameSessionStore.getState().setHeroTarget(1, 5);
@@ -187,5 +208,16 @@ describe("журнал ряткидка без шкоди", () => {
     expect(text).not.toContain("−0");
     expect(screen.queryByLabelText("Разом 0")).toBeNull();
     expect(screen.getByRole("button", { name: "Скасувати ефект: Варлок" })).toBeTruthy();
+  });
+
+  it("шкода без виду показує число й при повному порятунку, без порожнього виду", () => {
+    const [row] = event.saves!.rows;
+    const spikes = { ...event, label: "Пастка · Шкода", roll: { ...event.roll!, groups: [{ sides: 10, values: [4, 3] }], total: 7 }, total: 7, saves: { ...event.saves!, rows: [{ ...row, damage: 7 }, { ...row, name: "Каель", isSaved: true, condition: null }] } };
+    const { container } = render(<ul><GameRollEntry event={spikes} isMine isNew={false} /></ul>);
+    const [hurt, safe] = [...container.querySelectorAll("ul ul > li")].map((item) => item.textContent);
+    expect(hurt).toContain("→ Варлокпровал−7Наляканий");
+    expect(safe).toContain("→ Каельуспіх−0");
+    expect(container.textContent).not.toMatch(/null|undefined|\(\)/);
+    expect(screen.getByRole("button", { name: "Скасувати шкоду: Варлок" })).toBeTruthy();
   });
 });

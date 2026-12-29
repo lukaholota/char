@@ -1,9 +1,12 @@
 import { DataUtils } from "three";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { BALL_EDGE, CONE_FRONT, JET_FRONT, PALM_NARROW, PALM_PULL, PILLAR_EDGE, SCORCH_COVER, SOFT, ZONE_TEAR } from "@/components/games/world3d/effects/cloud-edge";
+import { BALL_EDGE, CONE_FRONT, JET_FRONT, PALM_NARROW, PALM_PULL, PILLAR_EDGE, SCORCH_COVER, SEE_THROUGH, SOFT, VEIL_SHARE, ZONE_TEAR } from "@/components/games/world3d/effects/cloud-edge";
 import { paintEffectNoise } from "@/components/games/world3d/effects/effect-noise";
-import { findFieldReach, FLOOR_LIFT, ReachMap } from "@/components/games/world3d/spell-field";
+import { EffectClock } from "@/components/games/world3d/effects/effect-clock";
+import { EffectFlash } from "@/components/games/world3d/effects/effect-flash";
+import type { SharedUniforms } from "@/components/games/world3d/world-material";
+import { createFieldUniforms, findFieldReach, FLOOR_LIFT, ReachMap } from "@/components/games/world3d/spell-field";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import type { SpellVolume } from "@/rules/world3d/volumes";
@@ -111,12 +114,28 @@ describe("видимий край ефекту стоїть на межі зон
   });
 });
 
+describe("хмара, крізь яку за правилами видно", () => {
+  const findShare = readShader(VEIL_SHARE, ["held", "most"]);
+  const veils = Array.from({ length: 101 }, (_, step) => (step / 100) * findShare(step / 100, SEE_THROUGH));
+
+  it("не густіша за межу, тонка майже не змінюється, а далі від краю не світлішає", () => {
+    expect(SEE_THROUGH).toBeLessThanOrEqual(0.5);
+    expect(Math.max(...veils)).toBeCloseTo(SEE_THROUGH);
+    expect(veils[20]).toBeGreaterThan(0.175);
+    veils.slice(1).forEach((veil, index) => expect(veil).toBeGreaterThanOrEqual(veils[index]));
+  });
+
+  it("без межі лишається якою була", () => {
+    expect([0, 0.5, 1].map((held) => findShare(held, 1))).toEqual([1, 1, 1]);
+  });
+});
+
 /// Те саме, що читає відеокарта: сусідні комірки карти змішані.
-function readMap({ texture }: ReachMap, [x, y, z]: number[]) {
+function readMap({ texture }: ReachMap, [x, y, z]: number[], channel: 0 | 1 = 0) {
   const { data: cells, width: columns, height: rows } = texture.image as unknown as { data: Uint16Array; width: number; height: number };
   const column = (Math.atan2(z, x) / (Math.PI * 2) + 0.5) * columns - 0.5;
   const row = (Math.acos(y / Math.hypot(x, y, z)) / Math.PI) * rows - 0.5;
-  const read = (atColumn: number, atRow: number) => DataUtils.fromHalfFloat(cells[Math.min(rows - 1, Math.max(0, atRow)) * columns + ((atColumn % columns) + columns) % columns]);
+  const read = (atColumn: number, atRow: number) => DataUtils.fromHalfFloat(cells[(Math.min(rows - 1, Math.max(0, atRow)) * columns + ((atColumn % columns) + columns) % columns) * 2 + channel]);
   const [left, top] = [Math.floor(column), Math.floor(row)];
   return mix(mix(read(left, top), read(left + 1, top), column - left), mix(read(left, top + 1), read(left + 1, top + 1), column - left), row - top);
 }
@@ -125,6 +144,37 @@ const slab = (at: WorldNode["at"], size: [number, number, number]): WorldNode =>
 const FLOOR = slab([0, 0, 0], [60_000, 300, 60_000]);
 const FIREBALL_FEET = 20;
 const findLift = readShader(FLOOR_LIFT, ["far"]);
+
+describe("хмара над водою", () => {
+  const RIVER: WorldNode = { id: "river", kind: "water", style: "river", at: [0, 2000, 0], yaw: 0, size: [60_000, 2000, 60_000] };
+  const listReaches = (nodes: WorldNode[], height: number, slope: number, [columns, rows] = [96, 48]) => {
+    const map = new ReachMap(columns, rows);
+    map.measure(buildWorldSpace(nodes), { shape: "sphere", origin: [0, height, 0], sizeFeet: FIREBALL_FEET });
+    const way = [Math.cos(slope), Math.sin(slope), 0];
+    return [readMap(map, way, 0), readMap(map, way, 1)];
+  };
+
+  it.each([[96, 48], [64, 32]])("лягає на поверхню, а слід дістає до дна (карта %s×%s)", (...size) => {
+    const [ground, cloud] = listReaches([FLOOR, RIVER], 3000, -Math.PI / 2, size);
+    expect(ground).toBeCloseTo(3, 1);
+    expect(cloud).toBeCloseTo(1, 1);
+    const [, slanted] = listReaches([FLOOR, RIVER], 3000, -Math.PI / 6, size);
+    expect(Math.abs(slanted / 2 - 1)).toBeLessThan(0.03);
+  });
+
+  it("угору, над сушею й з-під води сягає так само, як слід", () => {
+    for (const [nodes, height, slope] of [[[FLOOR, RIVER], 3000, 0.6], [[FLOOR], 3000, -1], [[FLOOR, RIVER], 1500, -1]] as const) {
+      const [ground, cloud] = listReaches([...nodes], height, slope);
+      expect(cloud).toBe(ground);
+    }
+  });
+
+  it("обмежує лише хмару, малий спалах без карти нічого не заступає", () => {
+    expect(readFileSync("src/components/games/world3d/effects/effect-clouds.ts", "utf8")).toContain("readReaches(uReach,out3).g");
+    const flash = new EffectFlash(createFieldUniforms() as unknown as SharedUniforms, new EffectClock());
+    expect([...(flash.openReach.image.data as Float32Array)]).toEqual([99, 99]);
+  });
+});
 
 describe("кіптява на рівній підлозі", () => {
   function listScorchEdges(nodes: WorldNode[], heightMm: number, sizeFeet: number, map: ReachMap) {

@@ -15,6 +15,10 @@ const world: WorldNode[] = [...tiles, water, rock];
 const bridge: BridgeNode = { id: "bridge", kind: "bridge", at: [-4000, 4600, 1500], yaw: 0, size: [3000, 300, 6000], style: "planks", rise: 0 };
 const cut: CutNode = { id: "cellar", kind: "cut", at: [5000, -2500, -4000], yaw: 30, size: [4000, 2500, 3000] };
 const vault: RoofNode = { id: "hall", kind: "roof", shape: "vault", at: [-6000, 0, 1000], yaw: 0, size: [8000, 7000, 8000], pitch: 0, material: "stone" };
+const gable: RoofNode = { ...vault, id: "barn", shape: "gable", at: [-12000, 3000, -6000], size: [3000, 1500, 3000] };
+
+/// Гребінь в одну точку завширшки.
+const ridge: WorldNode[] = buildTerrainTiles({ corner: [-8000, 0, -8000], tiles: [1, 1], side: 16, cell: 1000, findHeight: (x, z) => (z !== 0 ? 0 : Math.round(x / 1000) % 2 ? 7500 : 9500), findPaint: () => "rock" });
 
 const createWorld = (isLight = false) => {
   const shared = createSharedUniforms();
@@ -41,6 +45,13 @@ const swapTiles = (nodes: readonly WorldNode[], work: (terrains: TerrainNode[]) 
 };
 const raise = (nodes: readonly WorldNode[], x: number, z: number, strength = 900) => swapTiles(nodes, (terrains) => sculptTerrain(terrains, "raise", { center: [x, 0, z], radius: 2500, hardness: 0.5, strength }));
 
+it("гребінь малює там само, де його тримає правило", () => {
+  const { land } = openWorld(ridge);
+  const [hit] = new Raycaster(new Vector3(2, 50, 0.001), new Vector3(0, -1, 0)).intersectObject(land.root);
+  expect(land.ground.findHeight(2, 0)).toBe(9.5);
+  expect(Math.abs(hit.point.y - 9.5)).toBeLessThan(0.05);
+});
+
 describe("земля після правки така сама, як складена наново", () => {
   const edits: [string, readonly WorldNode[], (nodes: readonly WorldNode[]) => WorldNode[]][] = [
     ["горб посеред плитки", world, (nodes) => raise(nodes, -8000, -3000)],
@@ -54,6 +65,10 @@ describe("земля після правки така сама, як склад�
     ["нове склепіння печери", world, (nodes) => [...nodes, vault]],
     ["горб під склепінням", [...world, vault], (nodes) => raise(nodes, -6000, 1500)],
     ["прибране склепіння", [...world, vault], (nodes) => nodes.filter((node) => node !== vault)],
+    ["горб на гребені", ridge, (nodes) => raise(nodes, 2000, 0, 1500)],
+    ["склепіння біля гребеня", ridge, (nodes) => [...nodes, vault]],
+    ["перший дах: за краєм карти з'являються поля", world, (nodes) => [...nodes, gable]],
+    ["прибраний останній дах", [...world, gable], (nodes) => nodes.filter((node) => node !== gable)],
     ["зсунута вода", world, (nodes) => nodes.map((node) => (node === water ? { ...water, at: [-6000, 300, -1500] } : node))],
     ["прибрана плитка", world, (nodes) => nodes.filter((node) => node !== tiles[1])],
     ["нова плитка", world.filter((node) => node !== tiles[1]), () => world],
@@ -85,6 +100,16 @@ describe("земля після правки така сама, як склад�
     mesh.show(world, EMPTY_RUNTIME);
     finishLand(mesh);
     expectAsFresh(mesh, world);
+  });
+});
+
+describe("земля без печер для лук", () => {
+  it("лишається тим самим обʼєктом, доки землю не змінено", () => {
+    const mesh = openWorld([...world, vault]);
+    const { open } = mesh.land;
+    expect(mesh.land.open).toBe(open);
+    mesh.show(raise([...world, vault], -9000, 5000), EMPTY_RUNTIME);
+    expect(mesh.land.open).not.toBe(open);
   });
 });
 

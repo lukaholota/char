@@ -19,6 +19,17 @@ describe("чиїми очима дивиться екран", () => {
     expect(findSightViewer(buildView("GM", 1), "hero:2")).toMatchObject({ userId: 20, eyeKeys: ["hero:2"], isMasterLooking: true });
   });
 
+  it("власні герої майстра не звужують його огляд, а гравцям додають лише видиме їм", () => {
+    const withMaster = (myRole: string, myUserId: number) => {
+      const view = buildView(myRole, myUserId);
+      return { ...view, members: [{ ...buildMember(9, 1, "GM"), persId: null }, buildMember(4, 1, "GM"), ...view.members] } as unknown as GameSessionView;
+    };
+    expect(findSightViewer(withMaster("GM", 1), null)).toBeNull();
+    expect(findSightViewer(withMaster("GM", 1), "hero:4")).toMatchObject({ userId: 1, eyeKeys: ["hero:4"], isMasterLooking: true });
+    expect(findSightViewer(withMaster("PLAYER", 20), null)?.eyeKeys).toEqual(["hero:2"]);
+    expect(findSightViewer(withMaster("PLAYER", 99), null)?.eyeKeys).toEqual(["hero:4", "hero:1", "hero:2", "hero:3"]);
+  });
+
   it("свої та їхні супутники видні завжди, чужі невидимі — ніколи, решту вирішує зір", () => {
     const view = buildView("PLAYER", 10);
     const viewer = findSightViewer(view, null)!;

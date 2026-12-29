@@ -97,6 +97,11 @@ export function findTurnIndex(orderedIds: readonly number[], currentId: number |
   return savedIndex < orderedIds.length ? savedIndex : 0;
 }
 
+/// Єдина відповідь на «чий хід»: order — уся черга сцени, разом із тими, кого глядач не бачить.
+export function findCurrentCombatantId(order: readonly Pick<CombatantRow, "id">[], { currentCombatantId, turn }: Pick<CombatState, "currentCombatantId" | "turn">): number | null {
+  return order[findTurnIndex(order.map(({ id }) => id), currentCombatantId, turn ?? 0)]?.id ?? null;
+}
+
 export function moveTurn(position: TurnPosition, combatantCount: number, step: 1 | -1): TurnPosition {
   if (combatantCount === 0) return position;
   if (step === 1) return position.index + 1 < combatantCount ? { round: position.round, index: position.index + 1 } : { round: position.round + 1, index: 0 };
@@ -109,21 +114,24 @@ type CombatViewInput = {
   rows: readonly CombatantRow[];
   heroesByPersId: ReadonlyMap<number, CombatHeroView>;
   creatures: readonly MapCreatureView[];
+  placedCreatureIds: ReadonlySet<number>;
 };
 
 /// Істоти беруться з уже відфільтрованих для глядача видів: прихована майстром істота лишається прихованою.
-export function buildCombatView({ state, rows, heroesByPersId, creatures }: CombatViewInput): CombatView | null {
+/// Коли ходить саме вона, currentId — null: глядач знає лише, що хід не його.
+export function buildCombatView({ state, rows, heroesByPersId, creatures, placedCreatureIds }: CombatViewInput): CombatView | null {
   if (state.round === null) return null;
   const creaturesById = new Map(creatures.map((creature) => [creature.id, creature]));
-  const order = findCombatOrder(rows, { persIds: new Set(heroesByPersId.keys()), creatureIds: new Set(creaturesById.keys()) });
-  const currentIndex = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
+  const persIds = new Set(heroesByPersId.keys());
+  const order = findCombatOrder(rows, { persIds, creatureIds: new Set(creaturesById.keys()) });
+  const currentId = findCurrentCombatantId(findCombatOrder(rows, { persIds, creatureIds: placedCreatureIds }), state);
   const combatants = order.map((row) => ({
     id: row.id,
     initiative: row.initiative,
     hero: row.persId === null ? null : (heroesByPersId.get(row.persId) ?? null),
     creature: row.gameMapCreatureId === null ? null : (creaturesById.get(row.gameMapCreatureId) ?? null),
   }));
-  return { round: state.round, currentId: order[currentIndex]?.id ?? null, sceneId: state.sceneId, combatants };
+  return { round: state.round, currentId: order.some((row) => row.id === currentId) ? currentId : null, sceneId: state.sceneId, combatants };
 }
 
 type CombatCandidates = { heroes: readonly { persId: number; name: string }[]; creatures: readonly MapCreatureView[] | null };

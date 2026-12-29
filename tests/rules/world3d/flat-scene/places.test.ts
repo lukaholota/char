@@ -41,6 +41,9 @@ describe("налаштування нового світу", () => {
   it("підземелля не має ні неба, ні погоди", () => {
     expect(buildFlatSettings(buildScene({ weather: "rain", lighting: "dark" }), { place: "dungeon", ground: "cobble" })).toMatchObject({ isUnderground: true, weather: "clear", windPercent: 0, sight: "heroes", ground: "cobble" });
   });
+  it.each(["off", "bright"] as const)("%s: мапа без темряви лишає печеру й підземелля під небом", (lighting) => {
+    for (const place of ["cave", "dungeon"] as const) expect(buildFlatSettings(buildScene({ lighting }), { place, ground: "rock" })).toMatchObject({ isUnderground: false, hour: 14 });
+  });
   it("надворі година й погода беруться зі сцени", () => {
     expect(buildFlatSettings(buildScene({ weather: "storm", lighting: "dark" }), { place: "outdoors", ground: "grass" })).toMatchObject({ hour: 23, weather: "rain", isUnderground: false });
     expect(buildFlatSettings(buildScene({ weather: "embers" }), { place: "outdoors", ground: "grass" })).toMatchObject({ hour: 14, weather: "clear" });

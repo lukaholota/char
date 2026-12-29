@@ -69,7 +69,7 @@ export function buildPrintJpeg(bytes: Uint8Array): Promise<Uint8Array> {
   return runQueued(() => encodePrintJpeg(bytes));
 }
 
-function runQueued<T>(encode: () => Promise<T>): Promise<T> {
+export function runQueued<T>(encode: () => Promise<T>): Promise<T> {
   const job = processingQueue.then(encode);
   processingQueue = job.catch(() => undefined);
   return job;

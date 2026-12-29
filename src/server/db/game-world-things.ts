@@ -3,7 +3,7 @@ import { canTouchThing } from "@/rules/world3d/combat/touch";
 import { findPulledState } from "@/rules/world3d/mechanisms";
 import { buildOpeningKey } from "@/rules/world3d/nodes";
 import { listWorldThings, type WorldThing } from "@/rules/world3d/things";
-import { findDistanceMm } from "@/rules/world3d/units";
+import { rotateFlat } from "@/rules/world3d/units";
 import { digest, readWorldRuntime } from "@/server/db/game-world-documents";
 import { isInTurn, refuse, refuseIdle, type Planned, type Refusal, type Scene } from "@/server/db/game-world-scene";
 import { canCommandActor } from "@/server/db/game-worlds";
@@ -27,8 +27,12 @@ export function planOpening(scene: Scene, key: string, state: "open" | "closed" 
   };
 }
 
-const isDoorwayBusy = ({ actors }: Scene, { at, width, depth }: WorldThing) =>
-  actors.some((actor) => findDistanceMm(actor.at, at) < Math.max(width, depth) / 2 + findActorBody(actor.size).radius / 2);
+/// Займає прохід той, хто стоїть у самій проймі, а не перед широкою брамою.
+const isDoorwayBusy = ({ actors }: Scene, { at, yaw, width, depth }: WorldThing) =>
+  actors.some((actor) => {
+    const flat = rotateFlat(actor.at[0] - at[0], actor.at[2] - at[2], -yaw), edge = findActorBody(actor.size).radius / 2;
+    return Math.abs(flat.x) < width / 2 + edge && Math.abs(flat.z) < depth / 2 + edge && Math.abs(actor.at[1] - at[1]) < Math.max(width, depth) / 2 + edge;
+  });
 
 /// Що саме перемикає важіль, гравцеві не показано: цілі беремо з повного світу. Стан пораховано тут, тож два смикання водночас дають той самий.
 export function planPull(scene: Scene, nodeId: string): Planned {

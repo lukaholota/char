@@ -40,6 +40,7 @@ describe("річ і дах", () => {
 
   it("з Alt ящик лягає просто на схил", async () => {
     const editor = await openByRoof();
+    press("Дахи");
     place(editor, "crate", SLOPE, true);
     expect(findHeight(editor, "crate")).toBeGreaterThan(3500);
   });

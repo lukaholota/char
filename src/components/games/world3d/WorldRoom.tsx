@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Hammer, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
+import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { placeAreaCast, registerReadyMapBoard, useAreaCastStore } from "@/lib/components/game/area-cast";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,15 @@ import { createWorldHudStore, type WorldHudStore } from "./session/world-hud-sto
 import { WorldSession } from "./session/world-session";
 import type { WorldEditor } from "./editor";
 import { watchLabelSight } from "./actors/actor-label";
+import { centreInFreeArea } from "./actors/label-walls";
+import { listWorldPeople } from "./actors/people";
 import { HudVoice } from "./HudVoice";
 import { useFocusAboveCover } from "./keep-focus";
 import { WorldCards } from "./WorldCards";
 import { WorldRail } from "./WorldRail";
+import { useSheetItemActions } from "./loot/use-sheet-item-actions";
+import { usePersonSheet, type PersonSheet } from "./use-person-sheet";
+import type { WorldPortraits } from "../world-portraits";
 import { useModelTrial } from "../hero-workshop/model-trial";
 import { useLowScreen } from "../use-low-screen";
 import { ModelTrialCard } from "./workshop/import/ModelTrialCard";
@@ -31,7 +37,9 @@ import { ModelTrialCard } from "./workshop/import/ModelTrialCard";
 export type WorldRoomProps = {
   view: GameSessionView; world: WorldRef; snapshot: WorldSnapshot; isFullscreen: boolean;
   onFullscreen: (isOpen: boolean) => void; onExit: () => void; onFail: (message: string) => void;
-  onCardOpener: (open: ((creatureId: number) => void) | null) => void;
+  /// Бічна колонка поруч зі світом на весь екран.
+  isBeside: boolean; onBeside: (isBeside: boolean) => void;
+  onPortraits: (portraits: WorldPortraits | null) => void;
 };
 
 type EditorModule = typeof import("./editor");
@@ -42,7 +50,7 @@ type Held = { session: WorldSession | null };
 type Building = { editor: WorldEditor; Panels: EditorModule["EditorPanels"] };
 
 /// React тримає лише рамку й картки; саме полотно живе поза його рендерами, тож розгортання на весь екран його не перестворює.
-export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, onExit, onFail, onCardOpener }: WorldRoomProps) {
+export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, onExit, onFail, isBeside, onBeside, onPortraits }: WorldRoomProps) {
   const [hud] = useState(createWorldHudStore);
   const [held, setHeld] = useState<Held | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -77,11 +85,10 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
   useAreaCasting(held, view.id);
   const isTrying = useModelTrial((state) => state.trial !== null);
   const cardPlace = cn("absolute bottom-2 left-2 right-16 max-w-md [@container(min-width:40rem)]:right-auto [@container(min-width:40rem)]:w-96 [@media(max-height:30rem)]:w-auto [@media(max-height:30rem)]:max-w-[34rem]", isLow ? "!right-[7.25rem]" : "[@media(max-height:30rem)]:!right-16");
-  useEffect(() => {
-    if (!held?.session) return;
-    onCardOpener((creatureId) => hud.setState({ openCardId: creatureId }));
-    return () => onCardOpener(null);
-  }, [held, hud, onCardOpener]);
+  const sheet = usePersonSheet({ view, hud, isFullscreen, isBeside, onBeside });
+  useSheetItemActions(view, building ? null : held?.session ?? null, hud);
+  const goTo = usePersonVisit({ view, held, hud, sheet });
+  usePortraitsAbove({ view, held, hud, goTo, isBuilding: building !== null, onPortraits });
 
   const changeQuality = (quality: WorldQuality) => setChoice((current) => ({ ...current, quality }));
 
@@ -104,8 +111,8 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
       <HudVoice view={view} hud={hud} />
       {building ? <building.Panels editor={building.editor} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onClose={stopBuilding} /> : wasInside ? (
         <>
-          <WorldRail view={view} session={held?.session ?? null} hud={hud} choice={choice} onChoice={setChoice} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onExit={onExit} isTight={isLow} isUnderStrip={isUnderStrip} />
-          {isTrying || !held?.session ? null : <WorldCards view={view} session={held.session} hud={hud} isUnderStrip={isUnderStrip} className={cardPlace} />}
+          <WorldRail view={view} session={held?.session ?? null} hud={hud} choice={choice} onChoice={setChoice} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onExit={onExit} onPerson={goTo} isTight={isLow} isUnderStrip={isUnderStrip} />
+          {isTrying || !held?.session ? null : <WorldCards view={view} session={held.session} hud={hud} sheet={sheet} isUnderStrip={isUnderStrip} className={cardPlace} />}
           {held?.session && !isTrying && view.canBuildWorlds && view.myRole === "GM" && !view.isArchived ? (
             <button data-hud type="button" disabled={isOpening} onClick={() => void startBuilding()} className={cn("absolute left-2 flex h-11 items-center gap-2 rounded-2xl bg-slate-950/85 px-3 text-sm text-slate-200 shadow-xl shadow-black/50 ring-1 ring-white/10 hover:bg-slate-900 hover:text-white", isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)]" : "top-2")}>
               {isOpening ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <Hammer className="h-4 w-4" aria-hidden />}{isOpening ? "Відкриваємо…" : "Будувати"}
@@ -175,6 +182,51 @@ function useWorldEditor(held: Held | null) {
     }
   };
   return { building: building && building.editor.session === held?.session ? building : null, isOpening, startBuilding, stopBuilding: () => setBuilding(null) };
+}
+
+type Visiting = { view: GameSessionView; held: Held | null; hud: WorldHudStore; sheet: PersonSheet };
+
+/// Портрет чи рядок списку веде до учасника: вибирає, підводить камеру, показує картку. Під час прицілювання лише камера: вибір ціль збив би.
+function usePersonVisit({ view, held, hud, sheet }: Visiting): (key: string) => void {
+  const latest = useRef(sheet);
+  latest.current = sheet;
+  useEffect(() => hud.subscribe(({ picked }, previous) => {
+    if (picked && picked !== previous.picked) latest.current.openPicked(picked.key);
+  }), [hud]);
+  return (key) => {
+    const session = held?.session;
+    if (!session) return;
+    const { actors, aim, placingKey } = hud.getState();
+    if (!actors.some((actor) => actor.key === key)) {
+      if (canPlacePeople(view)) session.hands.startPlacing(placingKey === key ? null : key);
+      else toast.info(`«${listWorldPeople(view).get(key)?.name ?? "Учасник"}» зараз не на сцені`);
+      return session.wake();
+    }
+    const isAiming = aim !== null || useMapTargetingStore.getState().targeting !== null;
+    if (!isAiming) session.hands.select(key);
+    session.navigator.goToActor(key);
+    if (!isAiming && sheet.isWide && sheet.canOpen(key)) sheet.open(key);
+    // Картка вибраного зʼявиться лише з наступним кадром: вільне поле міряємо вже з нею.
+    requestAnimationFrame(() => { centreInFreeArea(session.context); session.wake(); });
+    session.wake();
+  };
+}
+
+const canPlacePeople = (view: GameSessionView) => view.myRole === "GM" && !view.isArchived;
+
+type Above = { view: GameSessionView; held: Held | null; hud: WorldHudStore; goTo: (key: string) => void; isBuilding: boolean; onPortraits: WorldRoomProps["onPortraits"] };
+
+/// Портрети над світом ведуть у нього, доки він відкритий; під час будування вибирати нікого.
+function usePortraitsAbove({ view, held, hud, goTo, isBuilding, onPortraits }: Above) {
+  const latest = useRef({ view, goTo });
+  latest.current = { view, goTo };
+  const canPlace = canPlacePeople(view);
+  useEffect(() => {
+    if (!held?.session || isBuilding) return;
+    const findHeroKey = (persId: number) => `hero:${latest.current.view.members.find((member) => member.persId === persId)?.heroId}`;
+    onPortraits({ hud, canPlace, findHeroKey, open: (key) => latest.current.goTo(key) });
+    return () => onPortraits(null);
+  }, [held, hud, canPlace, isBuilding, onPortraits]);
 }
 
 /// Доки світ відкритий, закляття з області ставлять у ньому, а не на пласкій мапі.

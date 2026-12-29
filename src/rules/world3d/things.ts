@@ -1,6 +1,6 @@
 import { buildOpeningKey, isCurtainDrawn, isHatchOpen, isLightOn, type LightNode, type PropNode, type WallNode, type WallOpening, type WorldNode, type WorldRuntime } from "./nodes";
 import { isRevealed } from "./projection";
-import { findPropSpec } from "./props";
+import { findPropSize } from "./prop-size";
 import { findFlatDistanceMm, placeLocal, rotateFlat, type Vec3Mm } from "./units";
 
 export type ThingState = "open" | "closed" | "barred" | "on" | "off" | "ready";
@@ -49,9 +49,8 @@ function describeLight(node: LightNode, runtime: WorldRuntime): WorldThing {
 }
 
 function describeLever(node: PropNode, runtime: WorldRuntime): WorldThing {
-  const spec = findPropSpec(node.model);
   const [x, y, z] = node.at;
-  const [width, height, depth] = (spec?.size ?? [0, 0, 0]).map((side) => side * node.scale);
+  const [width, height, depth] = findPropSize(node);
   const touch = Math.max(LIGHT_TOUCH_MM * 2, Math.min(width, height, depth));
   return { key: node.id, nodeId: node.id, kind: "lever", name: node.name ?? "Важіль", at: [x, y + height / 2, z], yaw: node.yaw, width: touch, height: touch, depth: touch, state: "ready", isSecret: isStillSecret(node, node.id, runtime) };
 }

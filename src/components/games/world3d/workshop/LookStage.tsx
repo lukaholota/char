@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RotateCcw } from "lucide-react";
+import { Lightbulb, Loader2, Moon, RotateCcw, Sun, Sunset, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { PAGE_PART_LOST, REOPEN_LABEL, reopenPage } from "@/lib/offline/offer-reopening";
@@ -9,13 +9,13 @@ import { pickStageQuality, readWorldQuality } from "../../world-client";
 import { ACTIVE } from "../editor/panels/fields";
 import { LookViewer, type LookViews, type OpenStudio, type StudioLight, type ViewerPhase } from "./look-viewer";
 
-const LIGHTS: Record<StudioLight, string> = { studio: "Студія", day: "День", night: "Ніч" };
+const LIGHTS: readonly { light: StudioLight; label: string; icon: LucideIcon }[] = [{ light: "day", label: "День", icon: Sun }, { light: "evening", label: "Вечір", icon: Sunset }, { light: "night", label: "Ніч", icon: Moon }, { light: "studio", label: "Рівне", icon: Lightbulb }];
 const FAILED = "Не вдалося показати модель. Перевірте звʼязок і спробуйте ще раз: ваші зміни на місці.";
 const LOST = `${PAGE_PART_LOST} Збережіть зміни, а тоді відкрийте сторінку наново.`;
 const TURN = Math.PI / 12;
 
 /// views і openStudio мають бути сталими: нова студія — це нове полотно.
-type Props<Look> = { look: Look; name: string; views: LookViews; openStudio: OpenStudio<Look>; isBefore: boolean; /** Немає — порівнювати ще ні з чим. */ onBefore?: (isBefore: boolean) => void; onViewer: (viewer: LookViewer<Look> | null) => void };
+type Props<Look> = { look: Look; name: string; views: LookViews; /** Ракурс для відкритої категорії: зміна повертає камеру, далі людина крутить сама. */ focus?: string; startLight?: StudioLight; openStudio: OpenStudio<Look>; isBefore: boolean; /** Немає — порівнювати ще ні з чим. */ onBefore?: (isBefore: boolean) => void; onViewer: (viewer: LookViewer<Look> | null) => void };
 
 export function LookStage<Look>(props: Props<Look>) {
   const { name: subject, views, isBefore, onBefore } = props;
@@ -33,12 +33,12 @@ export function LookStage<Look>(props: Props<Look>) {
         {phase === "loading" || phase === "dressing" ? <span className="flex items-center gap-2 rounded-xl bg-slate-950/85 px-3 py-2"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />{phase === "loading" ? "Готуємо модель…" : "Змінюємо…"}</span> : isBefore ? <span className="rounded-xl bg-slate-950/85 px-3 py-2">Було</span> : null}
       </p>
       {phase === "failed" ? <StageFailure text={FAILED} label="Спробувати ще раз" onRetry={retry} /> : phase === "lost" ? <StageFailure text={LOST} label={REOPEN_LABEL} onRetry={reopenPage} /> : null}
-      <div className="flex shrink-0 gap-1 overflow-x-auto border-t border-white/10 bg-slate-950/85 p-1 [scrollbar-width:none]">
-        <div role="group" aria-label="Ракурс" className="flex gap-1">
+      <div className="relative flex shrink-0 gap-1 border-t border-white/10 bg-slate-950/85 p-1">
+        <div role="group" aria-label="Ракурс" className="flex min-w-0 flex-1 overflow-x-auto sm:gap-1 [scrollbar-width:none]">
           {Object.entries(views).map(([name, { label }]) => <StageButton key={name} label={label} isOn={name === view} onClick={() => setView(name)} />)}
         </div>
-        <div role="group" aria-label="Світло" className="flex gap-1 border-l border-white/10 pl-1">
-          {(Object.keys(LIGHTS) as StudioLight[]).map((name) => <StageButton key={name} label={LIGHTS[name]} isOn={name === light} onClick={() => setLight(name)} />)}
+        <div role="group" aria-label="Світло" className="absolute bottom-full right-2 mb-2 flex flex-col rounded-xl bg-slate-950/85 sm:static sm:mb-0 sm:shrink-0 sm:flex-row sm:rounded-none sm:border-l sm:border-white/10 sm:bg-transparent sm:pl-1">
+          {LIGHTS.map(({ light: name, label, icon: Icon }) => <button key={name} type="button" aria-pressed={name === light} onClick={() => setLight(name)} className={cn("flex h-11 w-11 flex-col items-center justify-center rounded-xl text-[0.6875rem] leading-tight text-slate-300 hover:bg-white/10 hover:text-white", name === light && ACTIVE)}><Icon className="h-4 w-4" aria-hidden />{label}</button>)}
         </div>
       </div>
       {onBefore ? <button type="button" aria-pressed={isBefore} onClick={() => onBefore(!isBefore)} className={cn("absolute right-2 top-2 h-11 rounded-xl bg-slate-950/85 px-3 text-sm text-slate-200 hover:text-white", isBefore && ACTIVE)}>{isBefore ? "Показати нове" : "Показати, як було"}</button> : null}
@@ -52,14 +52,14 @@ const KEYS: Record<string, (viewer: Pick<LookViewer<unknown>, "turn" | "zoom">) 
 };
 
 /// Полотно живе довше за рядок стану: повтор після збою збирає його наново, з новим контекстом малювання.
-function useLookViewer<Look>({ look, views, openStudio, onViewer }: Props<Look>) {
+function useLookViewer<Look>({ look, views, focus, startLight = "studio", openStudio, onViewer }: Props<Look>) {
   const [firstView] = Object.keys(views);
   const hostRef = useRef<HTMLDivElement>(null);
   const [viewer, setViewer] = useState<LookViewer<Look> | null>(null);
   const [phase, setPhase] = useState<ViewerPhase>("loading");
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<string | null>(firstView);
-  const [light, setLight] = useState<StudioLight>("studio");
+  const [light, setLight] = useState(startLight);
   useEffect(() => {
     let next: LookViewer<Look> | null = null;
     setPhase("loading");
@@ -76,14 +76,17 @@ function useLookViewer<Look>({ look, views, openStudio, onViewer }: Props<Look>)
     };
   }, [attempt, onViewer, openStudio, views, firstView]);
   useEffect(() => viewer?.show(look), [viewer, look]);
+  useEffect(() => void (focus && setView(focus)), [focus]);
   useEffect(() => void (view && viewer?.aim(views[view].shot)), [viewer, view, views]);
   useEffect(() => viewer?.setLight(light), [viewer, light]);
   return { hostRef, viewer, phase, view, setView, light, setLight, retry: () => setAttempt(attempt + 1) };
 }
 
-const StageButton = ({ label, isOn, onClick }: { label: string; isOn: boolean; onClick: () => void }) => (
-  <button type="button" aria-pressed={isOn} onClick={onClick} className={cn("h-11 shrink-0 whitespace-nowrap rounded-xl px-3 text-sm text-slate-300 hover:bg-white/10 hover:text-white", isOn && ACTIVE)}>{label}</button>
-);
+function StageButton({ label, isOn, onClick }: { label: string; isOn: boolean; onClick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => void (isOn && ref.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" })), [isOn]);
+  return <button ref={ref} type="button" aria-pressed={isOn} onClick={onClick} className={cn("h-11 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] text-slate-300 sm:flex-none sm:px-3 sm:text-sm hover:bg-white/10 hover:text-white", isOn && ACTIVE)}>{label}</button>;
+}
 
 function StageFailure({ text, label, onRetry }: { text: string; label: string; onRetry: () => void }) {
   return (

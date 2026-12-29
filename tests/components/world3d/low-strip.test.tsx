@@ -30,7 +30,7 @@ function showCards(state: { targeting?: MapTargeting; aim?: Partial<AimCard>; ta
   const hud = createWorldHudStore();
   hud.setState({ targetCard: state.targetCard ?? null, aim: state.aim ? ({ name: "Вогнекуля", save: "рятунок Спр", isPlaced: false, distanceMm: null, heightMm: 0, canTurn: false, wall: null, obstacle: null, warning: null, moveFeet: null, targets: [], ...state.aim } as AimCard) : null });
   useMapTargetingStore.setState({ targeting: state.targeting ?? null });
-  return render(<WorldCards view={VIEW} session={session} hud={hud} />);
+  return render(<WorldCards view={VIEW} session={session} hud={hud} sheet={{ isWide: false, canOpen: () => false, open: vi.fn(), openPicked: vi.fn() }} />);
 }
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); useMapTargetingStore.setState({ targeting: null }); });

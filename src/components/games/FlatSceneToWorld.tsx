@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,12 @@ import { cn } from "@/lib/utils";
 import { ASPECT, findMapSize, MAP_WIDTH_FEET } from "@/rules/world3d/flat-scene/map-size";
 import { PLACE_GROUNDS, PLACE_LIMITS, PLACE_LOOKS, PLACE_MATERIALS } from "@/rules/world3d/flat-scene/places";
 import { FLAT_PLACES, type FlatChoice, type FlatPlace } from "@/rules/world3d/flat-scene/scene";
-import type { UnderlayAudience } from "@/rules/world3d/nodes";
 import { MM_PER_FOOT, toMm } from "@/rules/world3d/units";
 import type { FlatSceneFacts, FlatSceneWorld } from "@/server/db/game-world-from-scene";
+import { SwitchRow } from "./MapToolbar";
 import { useBusyAction } from "./use-busy-action";
 
 const PLACE_NAMES: Record<FlatPlace, string> = { dungeon: "Підземелля", cave: "Печера", building: "Будівля", outdoors: "Надворі" };
-const AUDIENCE_NAMES: Record<UnderlayAudience, string> = { all: "Бачать усі", gm: "Бачу лише я", none: "Не показувати" };
-const AUDIENCES = ["all", "gm", "none"] as const;
 const MATERIAL_NAMES: Record<(typeof PLACE_MATERIALS)[number], string> = { ashlar: "Тесаний камінь", fieldstone: "Дикий камінь", brick: "Цегла", plaster: "Тиньк", timber: "Брус", rock: "Скеля" };
 const GROUND_NAMES: Record<(typeof PLACE_GROUNDS)[number], string> = { cobble: "Бруківка", earth: "Земля", gravel: "Гравій", sand: "Пісок", grass: "Трава", snow: "Сніг", rock: "Скеля" };
 
@@ -29,7 +27,7 @@ const toFeetRange = ({ min, max }: FeetRange): FeetRange => ({ min: Math.ceil((m
 const HEIGHT_FEET = toFeetRange(PLACE_LIMITS.height);
 const THICKNESS_FEET = toFeetRange(PLACE_LIMITS.thickness);
 
-type FlatSceneToWorldProps = { sessionId: number; sceneId: number; onBack: () => void; onDone: () => void; onCreatingChange?: (isCreating: boolean) => void };
+type FlatSceneToWorldProps = { sessionId: number; sceneId: number; onBack?: () => void; onDone: () => void; onCreatingChange?: (isCreating: boolean) => void };
 type Facts = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; facts: FlatSceneFacts };
 
 const SLOW_MS = 15_000;
@@ -72,7 +70,7 @@ export function FlatSceneToWorld({ sessionId, sceneId, onBack, onDone, onCreatin
     let isStale = false;
     describeFlatSceneAction(sessionId, sceneId)
       .then((result) => !isStale && setState(result.ok ? { status: "ready", facts: result.value } : { status: "error", message: result.error }))
-      .catch(() => !isStale && setState({ status: "error", message: "Не вдалося прочитати сцену — поверніться назад і спробуйте ще раз" }));
+      .catch(() => !isStale && setState({ status: "error", message: "Не вдалося прочитати сцену. Закрийте вікно й спробуйте ще раз" }));
     return () => void (isStale = true);
   }, [sessionId, sceneId]);
 
@@ -100,14 +98,16 @@ export function FlatSceneToWorld({ sessionId, sceneId, onBack, onDone, onCreatin
       onDone();
     });
 
-  if (created) return <CreatedWorld leftovers={created.leftovers} isBusy={isBusy} onOpen={() => void openWorld(created.id)} onClose={onDone} />;
+  if (created && state.status === "ready") return <CreatedWorld {...created} imageUrl={state.facts.imageUrl} isBusy={isBusy} onOpen={() => void openWorld(created.id)} onClose={onDone} />;
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-1 pr-10">
-        <Button type="button" variant="ghost" onClick={onBack} disabled={isBusy} className="-ml-2 h-11 gap-1 px-2 text-slate-300">
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-          Назад
-        </Button>
+        {onBack ? (
+          <Button type="button" variant="ghost" onClick={onBack} disabled={isBusy} className="-ml-2 h-11 gap-1 px-2 text-slate-300">
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+            Назад
+          </Button>
+        ) : null}
         <h3 ref={focusHeading} tabIndex={-1} className="font-rpg-display text-lg text-slate-100 outline-none">3D із цієї сцени</h3>
       </div>
       {state.status === "loading" ? <p role="status" className="text-sm text-slate-400">Читаємо сцену…</p> : null}
@@ -133,7 +133,8 @@ function WorldChoiceForm({ facts, isBusy, isSlow, onCreate }: { facts: FlatScene
   const [look, setLook] = useState(() => pickLook(facts.place));
   const [width, setWidth] = useState("");
   const [depth, setDepth] = useState("");
-  const [shownTo, setShownTo] = useState<UnderlayAudience>(facts.isHidden ? "gm" : "all");
+  const [hasCeiling, setHasCeiling] = useState(!facts.isDaylit);
+  const [hasTorches, setHasTorches] = useState(!facts.isDaylit && !facts.hasLamps);
   const [imageAspect, setImageAspect] = useState<number | null>(null);
   const [isImageBroken, setIsImageBroken] = useState(false);
 
@@ -151,7 +152,7 @@ function WorldChoiceForm({ facts, isBusy, isSlow, onCreate }: { facts: FlatScene
   };
   const submit = () => {
     if (aspect === null || height === null || thickness === null || !size) return;
-    onCreate({ place, height: toMm(height), thickness: toMm(thickness), material: look.material, ground: look.ground, widthFeet: needsWidth ? widthFeet : null, aspect, shownTo });
+    onCreate({ place, height: toMm(height), thickness: toMm(thickness), material: look.material, ground: look.ground, widthFeet: needsWidth ? widthFeet : null, aspect, shownTo: "seen", hasCeiling, hasTorches });
   };
 
   return (
@@ -167,7 +168,7 @@ function WorldChoiceForm({ facts, isBusy, isSlow, onCreate }: { facts: FlatScene
         />
         <p className="min-w-0 text-sm text-slate-300">
           {size ? <span className="block text-slate-100">{describeSize(size)}</span> : null}
-          Стіни, двері, вікна й світло стануть новою 3D-сценою. Ця сцена не зміниться.
+          Стіни, двері, вікна, світло й предмети стануть новою 3D-сценою. Ця сцена не зміниться.
         </p>
       </div>
       {isImageBroken ? <p role="alert" className="text-sm text-rose-200">Мапа не завантажилась. Перевірте звʼязок і відкрийте цей екран ще раз або вкажіть розмір мапи самі.</p> : null}
@@ -175,7 +176,12 @@ function WorldChoiceForm({ facts, isBusy, isSlow, onCreate }: { facts: FlatScene
       {isImageBroken ? <FeetInput label="Глибина мапи, футів" value={depth} range={MAP_WIDTH_FEET} hint="Від верхнього краю картинки до нижнього." onChange={setDepth} /> : null}
       {widthFeet !== null && aspect !== null && !size ? <p role="alert" className="text-sm text-rose-200">{explainUnfit(widthFeet, aspect)}</p> : null}
       <ChoiceButtons legend="Що це за місце" options={FLAT_PLACES} names={PLACE_NAMES} value={place} onChange={choosePlace} className="grid-cols-2 sm:grid-cols-4" />
-      <ChoiceButtons legend="Картинка мапи на землі" options={AUDIENCES} names={AUDIENCE_NAMES} value={shownTo} onChange={setShownTo} hint={facts.isHidden ? "Тут є туман або темрява: картинка показала б гравцям усю мапу." : undefined} className="sm:grid-cols-3" />
+      {place === "outdoors" ? null : (
+        <div>
+          <SwitchRow label="Стеля" isChecked={hasCeiling} onChange={setHasCeiling} />
+          <SwitchRow label="Смолоскипи в кімнатах без світла" isChecked={hasTorches} onChange={setHasTorches} />
+        </div>
+      )}
       <details className="group rounded-xl border border-white/10">
         <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm text-slate-200 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
@@ -193,12 +199,14 @@ function WorldChoiceForm({ facts, isBusy, isSlow, onCreate }: { facts: FlatScene
           <NamedSelect label="Земля" options={PLACE_GROUNDS} names={GROUND_NAMES} value={look.ground} onChange={(ground) => setLook({ ...look, ground })} />
         </div>
       </details>
-      <div role="status">
-        {isSlow ? <p className="text-sm text-slate-200">Ще створюємо: велика мапа потребує більше часу. Сторінку можна закрити, сцена зʼявиться у списку сцен.</p> : null}
-      </div>
-      <Button type="submit" disabled={isBusy || !size || height === null || thickness === null} className="h-12 w-full text-base">
-        {isBusy ? "Створюємо…" : aspect === null && !isImageBroken ? "Завантажуємо мапу…" : "Створити 3D-сцену"}
-      </Button>
+      <FormFooter>
+        <div role="status">
+          {isSlow ? <p className="text-sm text-slate-200">Ще створюємо: велика мапа потребує більше часу. Сторінку можна закрити, сцена зʼявиться у списку сцен.</p> : null}
+        </div>
+        <Button type="submit" disabled={isBusy || !size || height === null || thickness === null} className="h-12 w-full text-base">
+          {isBusy ? "Створюємо…" : aspect === null && !isImageBroken ? "Завантажуємо мапу…" : "Створити 3D-сцену"}
+        </Button>
+      </FormFooter>
     </form>
   );
 }
@@ -222,7 +230,7 @@ function FeetInput({ label, value, range, hint, onChange }: { label: string; val
 
 type NamedChoice<Name extends string> = { options: readonly Name[]; names: Record<Name, string>; value: Name; onChange: (name: Name) => void };
 
-function ChoiceButtons<Name extends string>({ legend, options, names, value, onChange, hint, className }: NamedChoice<Name> & { legend: string; hint?: string; className: string }) {
+function ChoiceButtons<Name extends string>({ legend, options, names, value, onChange, className }: NamedChoice<Name> & { legend: string; className: string }) {
   return (
     <fieldset>
       <legend className="pb-2 text-sm font-semibold text-slate-200">{legend}</legend>
@@ -233,7 +241,6 @@ function ChoiceButtons<Name extends string>({ legend, options, names, value, onC
           </Button>
         ))}
       </div>
-      {hint ? <p className="pt-2 text-sm text-slate-300">{hint}</p> : null}
     </fieldset>
   );
 }
@@ -254,25 +261,65 @@ function NamedSelect<Name extends string>({ label, options, names, value, onChan
   );
 }
 
-function CreatedWorld({ leftovers, isBusy, onOpen, onClose }: { leftovers: string[]; isBusy: boolean; onOpen: () => void; onClose: () => void }) {
+/// Вміст вікна прокручується, а головна дія завжди на видноті. Відʼємні відступи накривають поля самого вікна.
+const FormFooter = ({ children }: { children: ReactNode }) => <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 space-y-2 border-t border-white/10 bg-slate-950 px-6 py-3">{children}</div>;
+
+function SummaryList({ title, rows }: { title: string; rows: string[] }) {
+  const headingId = useId();
+  if (!rows.length) return null;
+  return (
+    <section aria-labelledby={headingId} className="space-y-2 rounded-lg border border-arcane-300/40 bg-arcane-500/10 p-3">
+      <h4 id={headingId} className="text-sm font-semibold text-slate-200">{title}</h4>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-200">
+        {rows.map((text) => <li key={text}>{text}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+/// Номер двору видно одразу на мапі: у редакторі згори всі стелі однакові.
+function CeilingMap({ imageUrl, ceilings }: { imageUrl: string } & Pick<FlatSceneWorld, "ceilings">) {
+  const [isBroken, setIsBroken] = useState(false);
+  if (isBroken) return null;
+  return (
+    <figure className="space-y-1">
+      <div className="relative mx-auto w-fit max-w-full">
+        {/* eslint-disable-next-line @next/next/no-img-element -- та сама картинка, яку вже завантажила форма */}
+        <img src={imageUrl} alt="Мапа з номерами кімнат" onError={() => setIsBroken(true)} className="block max-h-[50dvh] max-w-full rounded-md" />
+        {ceilings.map(({ x, y }, index) => (
+          <span key={index} aria-hidden style={{ left: `${x * 100}%`, top: `${y * 100}%` }} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-950/85 px-1.5 text-xs font-semibold tabular-nums text-slate-50 ring-1 ring-white/50">{index + 1}</span>
+        ))}
+      </div>
+      <figcaption className="text-sm text-slate-300">Номери ті самі, що в назвах стель.</figcaption>
+    </figure>
+  );
+}
+
+/// Порожній рядок — на мапі нічого не стояло.
+function describeThings({ models, volumes, flats }: FlatSceneWorld["things"]): string {
+  const kinds = ([[models, "моделями"], [volumes, "обʼємними картинками"], [flats, "пласкими картинками"]] as const).filter(([count]) => count);
+  return kinds.length ? `Перенесено предметів: ${models + volumes + flats}. Стали ${kinds.map(([count, name]) => `${name} — ${count}`).join(", ")}.` : "";
+}
+
+function CreatedWorld({ ceilings, things, todos, leftovers, imageUrl, isBusy, onOpen, onClose }: Omit<FlatSceneWorld, "id"> & { imageUrl: string; isBusy: boolean; onOpen: () => void; onClose: () => void }) {
+  const movedThings = describeThings(things);
   return (
     <div className="space-y-4">
       <div role="status" className="space-y-1">
         <h3 ref={focusHeading} tabIndex={-1} className="font-rpg-display text-lg text-slate-100 outline-none">3D-сцену створено</h3>
         <p className="text-sm text-slate-300">Гравці її ще не бачать: покажете, коли буде готова.</p>
+        {movedThings ? <p className="text-sm text-slate-300">{movedThings}</p> : null}
+        {ceilings.length ? <p className="text-sm text-slate-300">{`Стеля над ${ceilings.length} ${ceilings.length % 10 === 1 && ceilings.length % 100 !== 11 ? "кімнатою" : "кімнатами"}. Де насправді двір, запамʼятайте номер і приберіть її в редакторі: у списку сцени це «Стеля: кімната …».`}</p> : null}
       </div>
-      {leftovers.length ? (
-        <section aria-labelledby="flat-scene-leftovers" className="space-y-2 rounded-lg border border-arcane-300/40 bg-arcane-500/10 p-3">
-          <h4 id="flat-scene-leftovers" className="text-sm font-semibold text-slate-200">Не перейшло в 3D</h4>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-200">
-            {leftovers.map((text) => <li key={text}>{text}</li>)}
-          </ul>
-        </section>
-      ) : null}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Button type="button" onClick={onOpen} disabled={isBusy} className="h-12 text-base">{isBusy ? "Відкриваємо…" : "Відкрити 3D"}</Button>
-        <Button type="button" variant="ghost" onClick={onClose} disabled={isBusy} className="h-12 text-base text-slate-300">Пізніше</Button>
-      </div>
+      {ceilings.length > 1 ? <CeilingMap imageUrl={imageUrl} ceilings={ceilings} /> : null}
+      <SummaryList title="Варто доробити в редакторі" rows={todos} />
+      <SummaryList title="Не перейшло в 3D" rows={leftovers} />
+      <FormFooter>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button type="button" onClick={onOpen} disabled={isBusy} className="h-12 text-base">{isBusy ? "Відкриваємо…" : "Відкрити 3D"}</Button>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={isBusy} className="h-12 text-base text-slate-300">Пізніше</Button>
+        </div>
+      </FormFooter>
     </div>
   );
 }

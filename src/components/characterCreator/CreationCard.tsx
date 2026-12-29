@@ -81,7 +81,7 @@ export const CreationCard: React.FC<CreationCardProps> = ({
       data-testid={testId}
       onClick={onClick}
       className={clsx(
-        "group relative aspect-[16/10] min-h-[190px] w-full cursor-pointer select-none text-left transition-transform duration-300 sm:aspect-[16/9] sm:min-h-[220px]",
+        "group relative aspect-[16/10] min-h-[190px] w-full min-w-0 cursor-pointer select-none text-left transition-transform duration-300 sm:aspect-[16/9] sm:min-h-[220px]",
         !isSelected && "hover:-translate-y-0.5",
         className
       )}

@@ -19,7 +19,7 @@ import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/hous
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
 import { isTokenInvisible } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
-import { removeDefeatedCombatants } from "@/server/db/game-combat";
+import { removeDefeatedCombatants, removeKeepingTurn } from "@/server/db/game-combat";
 import { HAS_FLAT_MAP } from "@/server/db/game-scenes";
 import { findRoomCreature } from "@/server/db/room-creatures";
 import { signalWithin } from "@/server/db/game-session-signals";
@@ -27,6 +27,7 @@ import { signalGameWorld } from "@/server/db/game-worlds";
 import { linkPersCreature } from "@/server/db/linked-creatures";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { buildCreatureLookFilter, isOwnTokenImage } from "@/server/db/token-images";
+import { signalCreatureWorlds } from "@/server/db/world-wearers";
 
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
 
@@ -75,10 +76,10 @@ export async function addMapCreatures(sessionId: number, userId: number, input: 
 }
 
 /// Гравець кличе істоту заклинанням на сцену, яку бачить: вона стає там, куди він дивиться, і керує нею його герой.
-export async function summonMapCreature(sessionId: number, userId: number, summon: SummonRequest): Promise<GameSessionResult<{ name: string }>> {
+export async function summonMapCreature(sessionId: number, userId: number, summon: SummonRequest, persId?: number): Promise<GameSessionResult<{ name: string }>> {
   const [membership, hero] = await Promise.all([
     findMembership(sessionId, userId),
-    prisma.gameSessionMember.findFirst({ where: { gameSessionId: sessionId, userId, persId: { not: null } }, orderBy: { heroSlot: "asc" }, select: { id: true, pers: { select: { ruleset: true } } } }),
+    prisma.gameSessionMember.findFirst({ where: { gameSessionId: sessionId, userId, persId: persId ?? { not: null } }, orderBy: { heroSlot: "asc" }, select: { id: true, pers: { select: { ruleset: true } } } }),
   ]);
   if (!membership) return fail("not_found");
   if (membership.gameSession.archivedAt) return fail("archived");
@@ -199,7 +200,7 @@ export async function removeMapCreatures(sessionId: number, userId: number, crea
   const sceneId = findGmSceneId(gm.value);
   const target = creatureId !== null ? { id: creatureId } : sceneId !== null ? { gameSceneId: sceneId } : null;
   if (!target) return { ok: true, value: null };
-  const removed = await prisma.gameMapCreature.deleteMany({ where: { gameSessionId: sessionId, ...target } });
+  const removed = await prisma.$transaction((tx) => removeKeepingTurn(tx, sessionId, () => tx.gameMapCreature.deleteMany({ where: { gameSessionId: sessionId, ...target } })));
   if (creatureId !== null && !removed.count) return fail("creature_gone");
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };
@@ -210,6 +211,7 @@ export async function setMapCreatureSize(sessionId: number, userId: number, crea
   if (!gm.ok) return gm;
   const resized = await prisma.gameMapCreature.updateMany({ where: { id: creatureId, gameSessionId: sessionId }, data: { tokenSize: size } });
   if (!resized.count) return fail("creature_gone");
+  await signalCreatureWorlds(prisma, { id: creatureId });
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };
 }
@@ -247,7 +249,9 @@ export async function setMapCreatureCutout(sessionId: number, userId: number, cr
   if (!gm.ok) return gm;
   const creature = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true, customName: true } });
   if (!creature) return fail("creature_gone");
-  await prisma.gameMapCreature.updateMany({ where: buildCreatureLookFilter(sessionId, creature), data: { isCutout } });
+  const alike = buildCreatureLookFilter(sessionId, creature);
+  await prisma.gameMapCreature.updateMany({ where: alike, data: { isCutout } });
+  await signalCreatureWorlds(prisma, alike);
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };
 }

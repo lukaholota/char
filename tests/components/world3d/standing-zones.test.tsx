@@ -6,7 +6,10 @@ import { SceneDepth } from "@/components/games/world3d/effects/scene-depth";
 import { StandingZones } from "@/components/games/world3d/effects/standing-zones";
 import { findZoneBound } from "@/components/games/world3d/spell-field";
 import type { WorldContext } from "@/components/games/world3d/session/world-extension";
-import type { StandingZone } from "@/rules/world3d/spells/zone-looks";
+import { SEE_THROUGH } from "@/components/games/world3d/effects/cloud-edge";
+import { findZoneLook, type StandingZone } from "@/rules/world3d/spells/zone-looks";
+import { listSpellChoices } from "@/rules/world3d/spells/spell-choices";
+import { findZoneRule, listZoneSpells } from "@/rules/world3d/spells/zone-rules";
 
 const OLD = 60_000;
 const zone = (id: number, spell = "fog-cloud", { ageMs = OLD, x = id * 20_000 } = {}): StandingZone => ({ id, spell, ruleset: "RULES_2014", ageMs, volume: { shape: "sphere", origin: [x, 0, 0], sizeFeet: 20 } });
@@ -14,7 +17,7 @@ const castAt = ({ spell, volume }: StandingZone) => ({ spell, volume });
 
 function openLayer(quality: "high" | "light" = "high") {
   const findRayHit = vi.fn(() => null);
-  const space = { findRayHit, listSurfaces: () => [{ y: 0 }] };
+  const space = { findRayHit, findWaterTop: () => null, listSurfaces: () => [{ y: 0 }] };
   const base = { quality, isCalm: false, wake: vi.fn(), crew: { list: () => [] }, stage: { shared: {}, space } };
   const zones = new StandingZones({ base, depth: new SceneDepth(), noise: new Data3DTexture(), findFloor: (point: Vector3) => point.clone().setY(0) } as unknown as EffectStage);
   const listClouds = () => zones.meshes.filter(({ visible, material }) => visible && material.uniforms.uMix);
@@ -94,6 +97,21 @@ describe("зона, що стоїть на місці", () => {
     zones.stand([11, 12, 13, 14].map((id) => zone(id)));
     for (let tick = 0; tick < 20; tick += 1) zones.update(0.1);
     expect(listClouds().map(({ position }) => position.x).sort()).toEqual([220, 240]);
+  });
+
+  it.each(["RULES_2014", "RULES_2024"] as const)("%s: крізь кожну зону, що не спиняє погляду, видно, а решта непрозора", (ruleset) => {
+    const { zones, listClouds } = openLayer();
+    const seen = { through: 0, opaque: 0 };
+    for (const spell of listZoneSpells(ruleset)) for (const choice of [undefined, ...listSpellChoices(ruleset, spell).map(({ key }) => key)]) {
+      if (!findZoneLook(ruleset, spell, choice).cloud) continue;
+      const isOpaque = findZoneRule(ruleset, spell)!.blocks.includes("sight");
+      zones.clear();
+      zones.stand([{ ...zone(1, spell), ruleset, choice }]);
+      expect(listClouds().map(({ material }) => material.uniforms.uMost.value), `${spell} ${choice ?? ""}`).toEqual([isOpaque ? 1 : SEE_THROUGH]);
+      seen[isOpaque ? "opaque" : "through"] += 1;
+    }
+    expect(seen.through).toBeGreaterThan(10);
+    expect(seen.opaque).toBeGreaterThan(8);
   });
 
   it("павутину знімає разом із зоною", () => {

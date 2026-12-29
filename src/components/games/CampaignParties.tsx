@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { activateGamePartyAction, assignHeroToPartyAction, createGamePartyAction, deleteGamePartyAction, renameGamePartyAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { cn } from "@/lib/utils";
 import type { GamePartyView, GameSessionView, PartyHeroView } from "@/server/db/game-sessions";
 
@@ -22,7 +23,8 @@ function usePartyAction() {
   const [isPending, startTransition] = useTransition();
   const run = (action: PartyAction, onDone?: () => void) =>
     startTransition(async () => {
-      const result = await action();
+      const result = await askServer(action());
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       onDone?.();
       router.refresh();
@@ -34,15 +36,16 @@ export function CampaignParties({ view }: { view: GameSessionView }) {
   const [editedParty, setEditedParty] = useState<GamePartyView | "new" | null>(null);
   const { run, isPending } = usePartyAction();
   const isInCombat = view.combat !== null;
+  const hasParties = view.parties.length > 0;
   return (
-    <div className="space-y-2">
-      <div>
-        <p className="text-sm font-semibold text-slate-200">Партії</p>
-        <p className="text-sm text-slate-400">
-          {isInCombat ? "Змінити партію можна після бою." : view.parties.length ? "На екрані лише герої партії, що грає зараз." : "Різні групи гравців на тих самих мапах: на екрані лише герої партії, що грає зараз."}
-        </p>
-      </div>
-      {view.parties.length ? (
+    <div className="space-y-2 border-t border-white/10 pt-3">
+      {hasParties ? (
+        <div>
+          <p className="text-sm font-semibold text-slate-200">Партії</p>
+          <p className="text-sm text-slate-400">{isInCombat ? "Змінити партію можна після бою." : "На екрані лише герої партії, що грає зараз."}</p>
+        </div>
+      ) : null}
+      {hasParties ? (
         <ul className="space-y-1">
           {view.parties.map((party) => (
             <li key={party.id} className={cn("flex items-center rounded border", party.isActive ? "border-arcane-400/50 bg-arcane-500/10" : "border-white/10")}>
@@ -59,9 +62,9 @@ export function CampaignParties({ view }: { view: GameSessionView }) {
       ) : null}
       <button type="button" disabled={isInCombat} onClick={() => setEditedParty("new")} className="flex min-h-11 w-full items-center justify-center gap-2 rounded border border-dashed border-arcane-400/40 px-3 text-sm text-arcane-100 hover:bg-arcane-500/10 disabled:opacity-50">
         <Plus className="h-4 w-4" aria-hidden />
-        Нова партія
+        {hasParties ? "Нова партія" : "Поділити на партії"}
       </button>
-      {view.partyHeroes.length ? <PartyHeroes view={view} /> : null}
+      {hasParties && view.partyHeroes.length ? <PartyHeroes view={view} /> : null}
       <Dialog open={editedParty !== null} onOpenChange={(isOpen) => !isOpen && setEditedParty(null)}>
         <DialogContent aria-describedby={undefined}>
           {editedParty ? <PartyForm view={view} party={editedParty === "new" ? null : editedParty} onDone={() => setEditedParty(null)} /> : null}
@@ -91,6 +94,7 @@ function PartyForm({ view, party, onDone }: { view: GameSessionView; party: Game
         <label htmlFor="game-party-name" className="text-sm font-semibold text-slate-200">Назва партії</label>
         <Input id="game-party-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required className="h-12 text-base" />
       </div>
+      {party || view.parties.length ? null : <p className="text-sm text-slate-300">Партії — це різні групи гравців на тих самих мапах: на екрані лише герої партії, що грає зараз.</p>}
       {party ? null : <p className="text-sm text-slate-300">Нова партія одразу стане активною, і ті, хто приєднається за запрошенням, потраплять у неї.{hasUnsortedPlayers ? " Теперішні гравці лишаться в «Партії 1»." : ""}</p>}
       <Button type="submit" disabled={isPending || !name.trim()} className="h-12 w-full text-base">{party ? "Зберегти" : "Створити"}</Button>
       {party ? (

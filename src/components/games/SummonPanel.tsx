@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { listSummonSpellsAction, type SummonSpellOption } from "@/lib/actions/game-area-spells";
 import { summonMapCreatureAction } from "@/lib/actions/game-sessions";
+import { useOwnSheetPersId } from "@/lib/components/game/own-sheet-hero";
 import { cancelSummonCast, holdSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
 import type { TokenPosition } from "@/rules/game-map";
 import { ToolPanel } from "./MapToolbar";
@@ -14,18 +15,21 @@ import type { MapTool } from "./use-map-tools";
 
 type Creature = SummonSpellOption["creatures"][number];
 /// На пласкій мапі істота одразу стає в findPosition; у 3D-світі onChoose далі питає місце.
-type Props = { sessionId: number; onClose: () => void } & ({ findPosition: () => TokenPosition; onChoose?: undefined } | { onChoose: (creature: Creature) => void; findPosition?: undefined });
+type Props = { sessionId: number; casterPersId?: number; onClose: () => void } & ({ findPosition: () => TokenPosition; onChoose?: undefined } | { onChoose: (creature: Creature) => void; findPosition?: undefined });
 const CHOICE = "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-slate-100 hover:bg-white/10 disabled:opacity-50";
 
 /// Фамільяр, скакун чи дух: гравець обирає заклинання й форму, істота стає посеред видимої частини мапи, далі він тягне її сам.
-export function SummonPanel({ sessionId, onClose, ...place }: Props) {
-  const spells = useSummonSpells(sessionId);
-  const castEngName = useSummonCastStore((state) => (state.cast?.sessionId === sessionId ? state.cast.spellEngName : null));
-  const [picked, setPicked] = useState<SummonSpellOption | null>(null);
-  const chosen = (Array.isArray(spells) && spells.find((spell) => spell.engName === castEngName)) || picked;
+export function SummonPanel({ sessionId, casterPersId, onClose, ...place }: Props) {
+  const cast = useSummonCastStore((state) => (state.cast?.sessionId === sessionId ? state.cast : null));
+  const sheetPersId = useOwnSheetPersId();
+  const persId = casterPersId ?? cast?.sheetPersId ?? sheetPersId;
+  const spells = useSummonSpells(sessionId, persId);
+  const [pickedEngName, setPickedEngName] = useState<string | null>(null);
+  const findSpell = (engName?: string | null) => (Array.isArray(spells) && spells.find((spell) => spell.engName === engName)) || null;
+  const chosen = findSpell(cast?.spellEngName) ?? findSpell(pickedEngName);
   const choose = (spell: SummonSpellOption | null) => {
     cancelSummonCast();
-    setPicked(spell);
+    setPickedEngName(spell?.engName ?? null);
   };
   const close = () => {
     cancelSummonCast();
@@ -36,14 +40,14 @@ export function SummonPanel({ sessionId, onClose, ...place }: Props) {
   const summon = async (spell: SummonSpellOption, creature: Creature) => {
     if (place.onChoose) return place.onChoose(creature);
     setIsSending(true);
-    const cast = holdSummonCast();
-    const result = await summonMapCreatureAction(sessionId, { spellEngName: spell.engName, creatureKey: creature.key, position: place.findPosition() }).catch(() => null);
+    const held = holdSummonCast();
+    const result = await summonMapCreatureAction(sessionId, { spellEngName: spell.engName, creatureKey: creature.key, position: place.findPosition() }, persId).catch(() => null);
     setIsSending(false);
     if (!result?.ok) {
-      cast.release();
+      held.release();
       return void toast.error(result?.error ?? "Не вдалося закликати — спробуйте ще раз");
     }
-    cast.keep();
+    held.keep();
     toast.success(`«${result.value.name}» уже на мапі — тягніть токен на потрібне місце`);
     router.refresh();
     close();
@@ -55,16 +59,16 @@ export function SummonPanel({ sessionId, onClose, ...place }: Props) {
   );
 }
 
-function useSummonSpells(sessionId: number) {
-  const [spells, setSpells] = useState<SummonSpellOption[] | null | "loading">("loading");
+function useSummonSpells(sessionId: number, persId: number | undefined) {
+  const [loaded, setLoaded] = useState<{ persId: number | undefined; spells: SummonSpellOption[] | null } | null>(null);
   useEffect(() => {
     let isCurrent = true;
-    void listSummonSpellsAction(sessionId).then((result) => result.ok ? result.value : null).catch(() => null).then((loaded) => isCurrent && setSpells(loaded));
+    void listSummonSpellsAction(sessionId, persId).then((result) => result.ok ? result.value : null).catch(() => null).then((spells) => isCurrent && setLoaded({ persId, spells }));
     return () => {
       isCurrent = false;
     };
-  }, [sessionId]);
-  return spells;
+  }, [sessionId, persId]);
+  return loaded && loaded.persId === persId ? loaded.spells : "loading";
 }
 
 function SpellChoice({ spells, onPick }: { spells: SummonSpellOption[] | null | "loading"; onPick: (spell: SummonSpellOption) => void }) {

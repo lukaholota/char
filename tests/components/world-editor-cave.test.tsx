@@ -49,7 +49,7 @@ describe("інструмент «Печера»", () => {
     const before = structuredClone(editor.document);
     const listGlow = () => editor.document.nodes.filter(({ group }) => group?.startsWith("Світло печери"));
     tap(editor, [0, 0, 0]);
-    expect(new Set(listGlow().map((node) => (node.kind === "prop" ? node.model : node.kind)))).toEqual(new Set(["crystalCluster", "light"]));
+    expect(new Set(listGlow().map((node) => (node.kind === "prop" ? node.model : node.kind)))).toEqual(new Set(["crystalCluster", "mushrooms", "light"]));
     act(() => void editor.commit("Прибрати", { remove: listGlow().map(({ id }) => id) }));
     tap(editor, [0, 0, 0]);
     expect(listGlow()).toEqual([]);
@@ -64,6 +64,19 @@ describe("інструмент «Печера»", () => {
     tap(editor, [0, 0, 0]);
     expect(countKind(editor, "roof")).toBe(1);
     expect(listGlow()).toEqual([]);
+  });
+
+  it("одне скасування прибирає хід разом із його кристалами", async () => {
+    const editor = await openCave();
+    drag(editor, [-14_000, 0, -10_000], [2000, 0, 10_000]);
+    const hall = structuredClone(editor.document);
+    pick("Хід");
+    drag(editor, [-2000, 0, 0], [20_000, 0, 0]);
+    expect(countKind(editor, "roof")).toBe(2);
+    const known = new Set(hall.nodes.map(({ id }) => id));
+    expect(editor.document.nodes.flatMap((node) => (node.kind === "light" && !known.has(node.id) ? [node.power] : []))).toEqual([40, 40]);
+    press(/^Скасувати/);
+    expect(editor.document).toEqual(hall);
   });
 
   it("дотик прорізає залу зі склепінням, а одне скасування повертає рівне поле", async () => {

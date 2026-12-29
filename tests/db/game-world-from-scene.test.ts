@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { prisma } from "@/lib/prisma";
 import { buildMediaObjectKey } from "@/lib/media-url";
 import { PLACE_LOOKS } from "@/rules/world3d/flat-scene/places";
+import { findFlatChanges, hasFlatChanges } from "@/rules/world3d/flat-scene/pull-changes";
 import type { FlatRequest } from "@/rules/world3d/flat-scene/parse-choice";
 import type { WorldSettings } from "@/rules/world3d/nodes";
 import { disconnectDatabase } from "../user-data";
@@ -27,7 +28,7 @@ vi.mock("@/server/media/media-store", () => ({
 import { copyGameSession, copySceneToCampaign } from "@/server/db/game-campaign-copy";
 import { deleteGameScene, replaceGameSceneMap } from "@/server/db/game-scenes";
 import { createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
-import { createWorldFromFlatScene, describeFlatScene } from "@/server/db/game-world-from-scene";
+import { createWorldFromFlatScene, describeFlatScene, pullFlatScene } from "@/server/db/game-world-from-scene";
 import { findWorldSnapshot } from "@/server/db/game-world-snapshot";
 import { findWorldViewer } from "@/server/db/game-worlds";
 import { bindMemberPers } from "@/server/db/game-sessions";
@@ -68,7 +69,7 @@ type Hall = Awaited<ReturnType<typeof createHall>>;
 
 function buildRequest(patch: Partial<FlatRequest["choice"]> = {}): FlatRequest {
   const { height, thickness, material, ground } = PLACE_LOOKS.building;
-  return { requestId: randomUUID(), choice: { place: "building", height, thickness, material, ground, widthFeet: null, aspect: 2, shownTo: "all", ...patch } };
+  return { requestId: randomUUID(), choice: { place: "building", height, thickness, material, ground, widthFeet: null, aspect: 2, shownTo: "all", hasCeiling: true, hasTorches: true, ...patch } };
 }
 const convert = ({ sessionId, gm, sceneId }: Hall, request = buildRequest()) => createWorldFromFlatScene(sessionId, gm.id, sceneId, request);
 async function convertOrThrow(hall: Hall, request = buildRequest()) {
@@ -97,6 +98,33 @@ describe("3D із плоскої сцени", () => {
     expect(await readScene(hall.sceneId)).toEqual(before);
     expect(await prisma.gameSession.findUniqueOrThrow({ where: { id: hall.sessionId } })).toMatchObject({ activeSceneId: hall.sceneId });
     expect((await findGameSessionView(hall.sessionId, hall.gm.id))!.viewedSceneId).toBe(hall.sceneId);
+  });
+
+  it("предмети мапи переїжджають: бібліотечні з міркою, власні пласкі; захованого гравець не бачить", async () => {
+    const hall = await createHall();
+    const place = { sceneId: hall.sceneId, widthCells: 2 };
+    await prisma.gameSceneObject.createMany({ data: [
+      { ...place, imageKey: "library/objects/pan-metal-gray-food-a1", x: 0.3, y: 0.5, widthCells: 0.5, sortOrder: 2 },
+      { ...place, imageKey: "library/objects/metal-bed-mattress-cloth-dirty-a1", x: 0.4, y: 0.7, appearance: { brightness: 100, contrast: 100, hue: 180, opacity: 100 } },
+      { ...place, imageKey: "library/objects/table-round-wood-ashen-a1", x: 0.3, y: 0.5, sortOrder: 1 },
+      { ...place, imageKey: "library/objects/safe-large-metal-black-a1", x: 0.7, y: 0.4, isHidden: true, name: "Таємний сейф" },
+      { ...place, imageKey: "token-images/7/5b0c1d2e-aa", x: 0.6, y: 0.4, aspect: 2 },
+      { ...place, imageKey: `games/${hall.sessionId}/floors/a`, x: 0.5, y: 0.5 },
+    ] });
+    const { id, things, leftovers } = await convertOrThrow(hall);
+    expect(things).toEqual({ models: 3, volumes: 1, flats: 1 });
+    expect(leftovers).toEqual(["Плани поверхів (1)"]);
+    const nodes = (await look(hall, hall.gm.id, id))!.document!.nodes;
+    const pan = nodes.find((node) => node.kind === "block" && node.picture === "library/objects/pan-metal-gray-food-a1");
+    expect(pan).toMatchObject({ pictureFrame: [expect.any(Number), expect.any(Number), expect.any(Number), expect.any(Number)] });
+    expect(pan!.at[1]).toBeGreaterThan(700);
+    const bed = nodes.find((node) => node.kind === "prop" && node.model === "bed");
+    expect(bed).toMatchObject({ tint: expect.any(Number) });
+    if (bed?.kind === "prop") expect(bed.tint! & 255).toBeGreaterThan(bed.tint! >> 16);
+    await prisma.gameSession.update({ where: { id: hall.sessionId }, data: { activeSceneId: id } });
+    const shown = JSON.stringify(await look(hall, hall.player.id, id));
+    expect(shown).toContain("token-images/7/5b0c1d2e-aa");
+    expect(shown).not.toMatch(/safe|Таємний/);
   });
 
   it("гравцеві, стороннім і майстрові без доступу до 3D — ні, і нічого не лишається", async () => {
@@ -159,7 +187,7 @@ describe("3D із плоскої сцени", () => {
     const { id } = await convertOrThrow(hall, request);
     await prisma.gameScene.createMany({ data: Array.from({ length: LIMIT }, (_, index) => ({ sessionId: hall.sessionId, name: `Сцена ${index}` })) });
     store.isBroken = true;
-    expect(await convert(hall, request)).toEqual({ ok: true, value: { id, leftovers: [] } });
+    expect(await convert(hall, request)).toEqual({ ok: true, value: { id, ceilings: [expect.anything()], things: { models: 0, volumes: 0, flats: 0 }, todos: [], leftovers: [] } });
   });
 
   it.each([{ lighting: "dark" }, { fog: { areas: [] } }])("%j: діалог дізнається, що мапу гравцям показувати не варто", async (hidden) => {
@@ -272,5 +300,72 @@ describe("картинка мапи під новим світом", () => {
     expect(copy.mapImageKey).not.toBe(source.mapImageKey);
     expect(store.objects.get(full(copy.mapImageKey!))).toBe("зал");
     expect((copy.world!.settings as unknown as WorldSettings).underlay).toEqual((source.world!.settings as unknown as WorldSettings).underlay);
+  });
+});
+
+async function pullChanges(sessionId: number, gmId: number, worldSceneId: number) {
+  const pulled = await pullFlatScene(sessionId, gmId, worldSceneId);
+  if (!pulled.ok) throw new Error(pulled.error);
+  const { world } = await readScene(worldSceneId);
+  const { source } = world!.settings as unknown as WorldSettings;
+  const nodes = (await findWorldSnapshot(sessionId, worldSceneId, (await findWorldViewer(sessionId, gmId, worldSceneId))!, null))!.document!.nodes;
+  return { pulled: pulled.value, source: source!, changes: findFlatChanges(nodes, source!, pulled.value) };
+}
+const addPan = (sceneId: number) => prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/pan-metal-gray-food-a1", x: 0.3, y: 0.5, widthCells: 0.5 } });
+
+describe("зміни з 2D", () => {
+  it("прочитаний із бази світ без змін у 2D нічого не пропонує, а нова річ приходить", async () => {
+    const hall = await createHall();
+    await addPan(hall.sceneId);
+    const { id } = await convertOrThrow(hall);
+    const same = await pullChanges(hall.sessionId, hall.gm.id, id);
+    expect(hasFlatChanges(same.changes)).toBe(false);
+    expect(same.pulled.changedPictureUrl).toBeNull();
+    await addPan(hall.sceneId);
+    const mapImageKey = `games/${hall.sessionId}/map/${randomUUID()}`;
+    await prisma.gameScene.update({ where: { id: hall.sceneId }, data: { mapImageKey } });
+    const next = await pullChanges(hall.sessionId, hall.gm.id, id);
+    expect(next.changes).toMatchObject({ added: 1, updated: 0, disputes: [] });
+    expect(next.pulled.changedPictureUrl).toContain(mapImageKey);
+  });
+
+  it("гравцеві й майстрові без 3D — ні; без звʼязку чи без 2D-сцени каже чому", async () => {
+    const hall = await createHall();
+    const { id } = await convertOrThrow(hall);
+    expect((await pullFlatScene(hall.sessionId, hall.player.id, id)).ok).toBe(false);
+    expect(await pullFlatScene(hall.sessionId, hall.gm.id, hall.sceneId)).toEqual({ ok: false, error: "bad_scene" });
+    vi.stubEnv("WORLD_3D_ACCESS", "0");
+    expect(await pullFlatScene(hall.sessionId, hall.gm.id, id)).toEqual({ ok: false, error: "no_worlds" });
+    vi.stubEnv("WORLD_3D_ACCESS", "all");
+    await prisma.gameScene.delete({ where: { id: hall.sceneId } });
+    expect(await pullFlatScene(hall.sessionId, hall.gm.id, id)).toEqual({ ok: false, error: "no_flat_source" });
+  });
+
+  it("копія кампанії тягне зі своєї 2D-сцени й нічого зайвого не бачить", async () => {
+    const hall = await createHall();
+    await addPan(hall.sceneId);
+    await convertOrThrow(hall);
+    const copied = await copyGameSession(hall.sessionId, hall.gm.id);
+    if (!copied.ok) throw new Error(copied.error);
+    const sessionId = copied.value.id;
+    const world = await prisma.gameScene.findFirstOrThrow({ where: { sessionId, world: { isNot: null } }, select: { id: true } });
+    const flat = await prisma.gameScene.findFirstOrThrow({ where: { sessionId, world: null }, select: { id: true } });
+    const { source, pulled, changes } = await pullChanges(sessionId, hall.gm.id, world.id);
+    expect(source.scene).toBe(flat.id);
+    expect(pulled.changedPictureUrl).toBeNull();
+    expect(hasFlatChanges(changes)).toBe(false);
+    await addPan(flat.id);
+    expect((await pullChanges(sessionId, hall.gm.id, world.id)).changes).toMatchObject({ added: 1, disputes: [] });
+  });
+
+  it("сцена, скопійована в іншу кампанію без своєї 2D, губить звʼязок", async () => {
+    const hall = await createHall();
+    const { id } = await convertOrThrow(hall);
+    const other = await createGameSession(hall.gm.id, "Друга");
+    if (!other.ok) throw new Error(other.error);
+    const copied = await copySceneToCampaign(other.value.id, hall.gm.id, id);
+    if (!copied.ok) throw new Error(copied.error);
+    const world = await prisma.gameScene.findFirstOrThrow({ where: { sessionId: other.value.id }, select: { id: true } });
+    expect(await pullFlatScene(other.value.id, hall.gm.id, world.id)).toEqual({ ok: false, error: "no_flat_source" });
   });
 });

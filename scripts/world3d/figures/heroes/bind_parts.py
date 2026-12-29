@@ -249,7 +249,7 @@ def write_head(out, body):
     weights = weights * held + solid * (1 - held)
     eyes = json.loads((LAB / "lab.json").read_text())["eyes"]
     hides = np.flatnonzero((body.spots[:, 1] > 1.44) & (np.abs(body.spots[:, 0]) < 0.16)).astype(np.uint16)
-    for level in range(4):
+    for level in range(2):
         keep, index = read_level("head", level)
         used, spot_of = np.unique(corners[keep], return_inverse=True)
         yield write_pack(
@@ -262,14 +262,22 @@ def write_head(out, body):
         )
 
 
+MAPS = {"tint": 88, "finish": 88, "normal": 90, "form": 88, "age": 88}
+# Телефон чекає ці карти ще до першого кадру, тож вони стиснуті сильніше за повні.
+LIGHT_LOSS = 10
+
+
+def save_map(folder, name, painted, quality):
+    """Два розміри: 1024 — повний, 512 — для телефона й слабкої відеокарти."""
+    for side, tail, loss in ((1024, "", 0), (512, "-512", LIGHT_LOSS)):
+        file = folder / f"{name}{tail}.webp"
+        painted.resize((side, side), Image.LANCZOS).save(file, quality=quality - loss, method=6)
+        yield {"file": file.name, "bytes": file.stat().st_size}
+
+
 def write_maps(out):
-    """Карти голови двох розмірів: повний — для портрета, 512 — для телефона й слабкої відеокарти."""
-    for name, quality in (("tint", 88), ("finish", 88), ("normal", 90), ("form", 88), ("age", 88)):
-        painted = Image.open(LAB / f"lab-{name}.webp").convert("RGB")
-        for side, tail in ((2048, ""), (512, "-512")):
-            file = out / f"head/human-{name}{tail}.webp"
-            painted.resize((side, side), Image.LANCZOS).save(file, quality=quality, method=6)
-            yield {"file": file.name, "bytes": file.stat().st_size}
+    for name, quality in MAPS.items():
+        yield from save_map(out / "head", f"human-{name}", Image.open(LAB / f"lab-{name}.webp").convert("RGB"), quality)
 
 
 def write_author(out):

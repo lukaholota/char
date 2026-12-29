@@ -13,7 +13,7 @@ import type { WorldReply } from "@/rules/world3d/protocol";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { copyGameSession } from "@/server/db/game-campaign-copy";
 import { startCombat } from "@/server/db/game-combat";
-import { addGoblin, createMill, createUser, GALLERY, hearRoom, look, resetWorlds, send, type Mill } from "./game-world-setup";
+import { addGoblin, addMasterHero, createMill, createUser, GALLERY, hearRoom, look, resetWorlds, send, type Mill } from "./game-world-setup";
 import { createTable, FAR, HERE, putNodes } from "./game-world-table";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -100,6 +100,18 @@ describe("прикликання у світі", () => {
     for (const userId of [borin.userId, stranger.id, observer.id]) await expectNothingAdded(mill, await summon(mill, "owl", { userId }), { ok: false, reason: "forbidden" });
     expect(await summon(mill, "owl", { userId: mill.gm.id })).toMatchObject({ ok: true });
     expect(await listCreatures(mill.sceneId)).toMatchObject([{ controllerMemberId: arwen.memberId }]);
+  });
+
+  it("майстер кличе за власного героя: істота належить тому героєві, редакція його ж, а гравець за нього не кличе", async () => {
+    const mill = await openYard();
+    const own = await addMasterHero(mill, "Мірель");
+    await prisma.pers.update({ where: { persId: own.persId }, data: { ruleset: "RULES_2024" } });
+    expect(await send(mill, mill.gm.id, { kind: "place", actor: own.actor, goal: [...FAR] })).toMatchObject({ ok: true });
+    const goal: Vec3Mm = [FAR[0] + 3000, FAR[1], FAR[2]];
+    const asOwn = (userId: number) => summon({ ...mill, actor: own.actor }, "otherworldly-steed", { userId, spell: "Find Steed", goal });
+    await expectNothingAdded(mill, await asOwn(mill.player.id), { ok: false, reason: "forbidden" });
+    expect(await asOwn(mill.gm.id)).toMatchObject({ ok: true });
+    expect(await listCreatures(mill.sceneId)).toMatchObject([{ creatureKey: "otherworldly-steed", ruleset: "RULES_2024", controllerMemberId: own.memberId }]);
   });
 
   it("команда не ставить будь-кого з бестіарію: пару «закляття — істота» звіряє редакція героя", async () => {

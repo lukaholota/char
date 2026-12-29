@@ -10,9 +10,12 @@ vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 
 import { FlatSceneToWorld } from "@/components/games/FlatSceneToWorld";
 import { SceneFormDialog } from "@/components/games/SceneFormDialog";
+import { SceneToWorldButton } from "@/components/games/SceneToWorldButton";
 import { PLACE_LOOKS } from "@/rules/world3d/flat-scene/places";
+import type { GameSessionView } from "@/server/db/game-sessions";
 
-const facts = (patch = {}) => ({ ok: true, value: { imageUrl: "/map.webp", place: "building", gridWidthFeet: 100, isHidden: false, ...patch } });
+const facts = (patch = {}) => ({ ok: true, value: { imageUrl: "/map.webp", place: "building", gridWidthFeet: 100, isHidden: false, isDaylit: false, hasLamps: true, ...patch } });
+const buildSpots = (count: number) => Array.from({ length: count }, (_, index) => ({ x: index / count, y: 0.25 }));
 const onDone = vi.fn();
 const onBack = vi.fn();
 const createButton = () => screen.getByRole("button", { name: /Створити 3D-сцену|Завантажуємо мапу|Створюємо/ });
@@ -28,10 +31,12 @@ async function showForm({ width = 2000, height = 1000 } = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.describeFlat.mockResolvedValue(facts());
-  mocks.create.mockResolvedValue({ ok: true, value: { id: 44, leftovers: ["Предмети й картинки на мапі (3)"] } });
+  mocks.create.mockResolvedValue({ ok: true, value: { id: 44, ceilings: [], things: { models: 2, volumes: 0, flats: 1 }, todos: [], leftovers: ["Плани поверхів (3)"] } });
   mocks.open.mockResolvedValue({ ok: true, value: null });
 });
 afterEach(cleanup);
+
+const NO_THINGS = { models: 0, volumes: 0, flats: 0 };
 
 describe("екран «3D із цієї сцени»", () => {
   it("з типовими значеннями вистачає однієї кнопки, а після неї видно неперенесене й можна відкрити світ", async () => {
@@ -40,32 +45,102 @@ describe("екран «3D із цієї сцени»", () => {
     loadImage();
     expect(screen.getByText("100 × 50 футів")).toBeTruthy();
     fireEvent.click(createButton());
-    expect(await screen.findByText("Предмети й картинки на мапі (3)")).toBeTruthy();
+    expect(await screen.findByText("Плани поверхів (3)")).toBeTruthy();
+    expect(screen.getByText("Перенесено предметів: 3. Стали моделями — 2, пласкими картинками — 1.")).toBeTruthy();
     const { height, thickness, material, ground } = PLACE_LOOKS.building;
-    expect(mocks.create).toHaveBeenCalledWith(7, 3, { requestId: expect.any(String), choice: { place: "building", height, thickness, material, ground, widthFeet: null, aspect: 2, shownTo: "all" } });
+    expect(mocks.create).toHaveBeenCalledWith(7, 3, { requestId: expect.any(String), choice: { place: "building", height, thickness, material, ground, widthFeet: null, aspect: 2, shownTo: "seen", hasCeiling: true, hasTorches: false } });
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Відкрити 3D" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mocks.open).toHaveBeenCalledWith(7, 44);
   });
 
-  it("інше місце дає свої стіни, вибір картинки йде в запит", async () => {
+  it("інше місце дає свої стіни", async () => {
     (await showForm()).loadImage();
     fireEvent.click(screen.getByRole("button", { name: "Печера" }));
-    fireEvent.click(screen.getByRole("button", { name: "Бачу лише я" }));
     fireEvent.click(createButton());
     await screen.findByText("3D-сцену створено");
-    expect(mocks.create.mock.calls[0][2].choice).toMatchObject({ place: "cave", material: "rock", thickness: PLACE_LOOKS.cave.thickness, shownTo: "gm" });
+    expect(mocks.create.mock.calls[0][2].choice).toMatchObject({ place: "cave", material: "rock", thickness: PLACE_LOOKS.cave.thickness, shownTo: "seen" });
   });
 
-  it("мапа з туманом чи темрявою: картинку типово бачить лише майстер, і сказано чому", async () => {
-    mocks.describeFlat.mockResolvedValue(facts({ isHidden: true }));
+  it("стелю й смолоскипи можна зняти; надворі стелі немає, а смолоскипи ввімкнені лише мапі без ламп", async () => {
+    mocks.describeFlat.mockResolvedValue(facts({ hasLamps: false }));
     (await showForm()).loadImage();
-    expect(screen.getByRole("button", { name: "Бачу лише я" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/показала б гравцям усю мапу/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch", { name: "Стеля" }));
+    fireEvent.click(screen.getByRole("switch", { name: /Смолоскипи/ }));
     fireEvent.click(createButton());
     await screen.findByText("3D-сцену створено");
-    expect(mocks.create.mock.calls[0][2].choice.shownTo).toBe("gm");
+    expect(mocks.create.mock.calls[0][2].choice).toMatchObject({ hasCeiling: false, hasTorches: false });
+    cleanup();
+    mocks.describeFlat.mockResolvedValue(facts());
+    await showForm();
+    expect(screen.getByRole("switch", { name: /Смолоскипи/ }).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Надворі" }));
+    expect(screen.queryAllByRole("switch")).toEqual([]);
+  });
+
+  it("мапа без темряви: стеля й смолоскипи вимкнені, бо під небом її видно всю", async () => {
+    mocks.describeFlat.mockResolvedValue(facts({ isDaylit: true, hasLamps: false }));
+    (await showForm()).loadImage();
+    fireEvent.click(createButton());
+    await screen.findByText("3D-сцену створено");
+    expect(mocks.create.mock.calls[0][2].choice).toMatchObject({ hasCeiling: false, hasTorches: false });
+  });
+
+  it.each([[1, "Стеля над 1 кімнатою."], [11, "Стеля над 11 кімнатами."], [23, "Стеля над 23 кімнатами."]])("після створення каже, над скількома кімнатами є стеля: %i", async (count, text) => {
+    mocks.create.mockResolvedValue({ ok: true, value: { id: 44, ceilings: buildSpots(count), things: NO_THINGS, todos: [], leftovers: [] } });
+    (await showForm()).loadImage();
+    fireEvent.click(createButton());
+    expect(await screen.findByText((shown) => shown.startsWith(text))).toBeTruthy();
+  });
+
+  it("номери стель видно на мапі; без картинки чи з однією стелею мапи немає", async () => {
+    const createWith = async (count: number) => {
+      cleanup();
+      mocks.create.mockResolvedValue({ ok: true, value: { id: 44, ceilings: buildSpots(count), things: NO_THINGS, todos: [], leftovers: [] } });
+      (await showForm()).loadImage();
+      fireEvent.click(createButton());
+      await screen.findByText("3D-сцену створено");
+      return screen.queryByRole("img", { name: "Мапа з номерами кімнат" });
+    };
+    const map = (await createWith(4))!;
+    expect(map.getAttribute("src")).toBe("/map.webp");
+    expect([...map.parentElement!.querySelectorAll("span")].map(({ textContent, style }) => [textContent, style.left, style.top])).toEqual([["1", "0%", "25%"], ["2", "25%", "25%"], ["3", "50%", "25%"], ["4", "75%", "25%"]]);
+    fireEvent.error(map);
+    expect(screen.queryByText("Номери ті самі, що в назвах стель.")).toBeNull();
+    expect(await createWith(1)).toBeNull();
+  });
+
+  it("темні кімнати — окремий блок порад, а не втрата; порожніх блоків немає", async () => {
+    const lists = () => screen.queryAllByRole("region").map((region) => [region.querySelector("h4")!.textContent, ...[...region.querySelectorAll("li")].map(({ textContent }) => textContent)]);
+    const create = async (value: object) => {
+      cleanup();
+      mocks.create.mockResolvedValue({ ok: true, value: { id: 44, ceilings: [], things: NO_THINGS, ...value } });
+      (await showForm()).loadImage();
+      fireEvent.click(createButton());
+      await screen.findByText("3D-сцену створено");
+      return lists();
+    };
+    expect(await create({ todos: ["Кімнати без світла: 2."], leftovers: ["Малюнки й написи (4)"] })).toEqual([["Варто доробити в редакторі", "Кімнати без світла: 2."], ["Не перейшло в 3D", "Малюнки й написи (4)"]]);
+    expect(await create({ todos: ["Кімнати без світла: 2."], leftovers: [] })).toEqual([["Варто доробити в редакторі", "Кімнати без світла: 2."]]);
+    expect(await create({ todos: [], leftovers: [] })).toEqual([]);
+  });
+
+  it("головні кнопки приклеєні до низу вікна, а решта прокручується", async () => {
+    (await showForm()).loadImage();
+    const isPinned = (button: HTMLElement) => button.closest(".sticky") !== null;
+    expect([isPinned(createButton()), isPinned(screen.getByLabelText(/Висота стін/))]).toEqual([true, false]);
+    fireEvent.click(createButton());
+    expect(isPinned(await screen.findByRole("button", { name: "Відкрити 3D" }))).toBe(true);
+  });
+
+  it("мапа з туманом чи темрявою: гравці все одно бачать лише побачене героями, вибору немає", async () => {
+    mocks.describeFlat.mockResolvedValue(facts({ isHidden: true }));
+    (await showForm()).loadImage();
+    expect(screen.queryByText("Картинка мапи на землі")).toBeNull();
+    fireEvent.click(createButton());
+    await screen.findByText("3D-сцену створено");
+    expect(mocks.create.mock.calls[0][2].choice.shownTo).toBe("seen");
   });
 
   it("через 15 секунд сказано, що створення триває й сторінку можна закрити", async () => {
@@ -209,7 +284,7 @@ describe("вхід із форми сцени", () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalled());
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(onDone).not.toHaveBeenCalled();
-    finish({ ok: true, value: { id: 44, leftovers: [] } });
+    finish({ ok: true, value: { id: 44, ceilings: [], things: NO_THINGS, todos: [], leftovers: [] } });
     await screen.findByText("3D-сцену створено");
     await waitFor(() => {
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -238,11 +313,39 @@ describe("вхід із форми сцени", () => {
       expect(window.history.state.page).toBeUndefined();
     }
     expect(onDone).not.toHaveBeenCalled();
-    await act(async () => finish({ ok: true, value: { id: 44, ceilings: 0, leftovers: [] } }));
+    await act(async () => finish({ ok: true, value: { id: 44, ceilings: [], things: NO_THINGS, todos: [], leftovers: [] } }));
     await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
     expect(screen.getByText("3D-сцену створено")).toBeTruthy();
     await goBack();
     expect(onDone).toHaveBeenCalledWith(false);
     expect(window.history.state.page).toBe("кімната");
+  });
+});
+
+describe("вхід поруч із назвою сцени", () => {
+  const view = { id: 7, canBuildWorlds: true, viewedSceneId: 3, scenes: [{ id: 3, name: "Зал", folder: "", hasMap: true, isWorld: false, isActive: true }] } as unknown as GameSessionView;
+
+  it("відкриває те саме вікно для відкритої сцени; доки 3D створюється, його не закрити", async () => {
+    let finish = (_: unknown) => {};
+    mocks.create.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    render(<SceneToWorldButton view={view} />);
+    fireEvent.click(screen.getByRole("button", { name: "Створити 3D із цієї сцени" }));
+    await screen.findByText("Що це за місце");
+    expect(mocks.describeFlat).toHaveBeenCalledWith(7, 3);
+    expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
+    const image = document.querySelector("form img")!;
+    Object.defineProperties(image, { naturalWidth: { value: 2000 }, naturalHeight: { value: 1000 } });
+    fireEvent.load(image);
+    fireEvent.click(createButton());
+    await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    pressEscape();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await act(async () => finish({ ok: true, value: { id: 44, ceilings: [], things: NO_THINGS, todos: [], leftovers: [] } }));
+    await screen.findByText("3D-сцену створено");
+    await waitFor(() => {
+      pressEscape();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 });

@@ -1,11 +1,11 @@
-import { Matrix4, ShaderLib, Vector2, WebGLRenderTarget, type Camera, type Material, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { Matrix4, ShaderLib, Sphere, Vector2, WebGLRenderTarget, type Camera, type Material, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
-import { buildStrands, paintStrandSpots, STRAND_BOUNDS, type StrandLook } from "@/components/games/world3d/hero/strand-hair";
+import { buildStrands, paintStrandSpots, type StrandLook } from "@/components/games/world3d/hero/strand-hair";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 
 const LOOK: StrandLook = { root: "#000", tip: "#000", width: 0.0003, taper: 0.4, gloss: 1, spread: 0.3, thins: 2, solid: 2, loose: 0.001 };
 const strands = { spots: paintStrandSpots(new Float32Array(8)), seeds: new Float32Array(2), count: 1, points: 2, whole: 1 };
-const { mesh } = buildStrands(createSharedUniforms(), strands, LOOK, { head: new Matrix4(), chest: new Matrix4() }, STRAND_BOUNDS);
+const { mesh } = buildStrands(createSharedUniforms(), strands, LOOK, { head: new Matrix4(), chest: new Matrix4() }, new Sphere());
 
 function compile(material: Material | undefined, { vertexShader, fragmentShader }: { vertexShader: string; fragmentShader: string }) {
   const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader, fragmentShader };

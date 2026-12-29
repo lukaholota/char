@@ -6,9 +6,10 @@ import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 
 const feet = (x: number, y: number, z: number): Vec3Mm => [toMm(x), toMm(y), toMm(z)];
 const stand = (x: number, y = 0, z = 0, size = "MEDIUM") => ({ at: feet(x, y, z), size });
-const OPEN = { isRayClear: () => true };
+const findThingRise = () => null;
+const OPEN = { isRayClear: () => true, findThingRise };
 /// Стіна, що закриває все нижче за вказану частку тіла цілі.
-const hideBelow = (share: number) => ({ isRayClear: (_: Vec3Mm, to: Vec3Mm) => to[1] > 1800 * share });
+const hideBelow = (share: number) => ({ isRayClear: (_: Vec3Mm, to: Vec3Mm) => to[1] > 1800 * share, findThingRise });
 
 describe("відстань між істотами", () => {
   it("сусіди стоять за 5 футів незалежно від розміру", () => {
@@ -36,7 +37,7 @@ describe("укриття й лінія зору", () => {
     expect(find(hideBelow(0.5)).cover).toBe("half");
     expect(find(hideBelow(0.6)).cover).toBe("half");
     expect(find(hideBelow(0.8)).cover).toBe("threeQuarters");
-    expect(find({ isRayClear: () => false })).toMatchObject({ cover: "total", isSeen: false });
+    expect(find({ isRayClear: () => false, findThingRise })).toMatchObject({ cover: "total", isSeen: false });
   });
 
   /// Очі на 1620 мм за 5 м до стіни, половина зросту — 900 мм. Тінь від краю стіни спадає до 900 мм за 855 мм позаду неї.
@@ -52,9 +53,15 @@ describe("укриття й лінія зору", () => {
     expect(findAimLine(space, { at: [0, 0, -5000], size: "MEDIUM" }, { at: [0, 0, behind], size: "MEDIUM" }, []).cover).toBe(cover);
   });
 
+  /// Огляд низьку річ минає (low-things), а укриття лишається тим самим.
+  it.each([[600, "none"], [800, "none"], [1000, "half"], [1200, "half"], [1500, "threeQuarters"], [2000, "total"]])("ящик заввишки %i мм за крок від цілі дає укриття %s", (height, cover) => {
+    const space = buildWorldSpace([{ id: "crate", kind: "block", at: [0, 0, 0], yaw: 0, size: [3000, height, 900], material: "planks", shape: "box" }]);
+    expect(findAimLine(space, { at: [0, 0, -4000], size: "MEDIUM" }, { at: [0, 0, 900], size: "MEDIUM" }, []).cover).toBe(cover);
+  });
+
   it("скло закриває від удару, але не від очей", () => {
-    expect(find({ isRayClear: (_from, _to, blocks) => blocks === BLOCKS_SIGHT })).toMatchObject({ cover: "total", isSeen: true, isBehindGlass: true });
-    expect(find({ isRayClear: () => false }).isBehindGlass).toBe(false);
+    expect(find({ isRayClear: (_from, _to, blocks) => blocks === BLOCKS_SIGHT, findThingRise })).toMatchObject({ cover: "total", isSeen: true, isBehindGlass: true });
+    expect(find({ isRayClear: () => false, findThingRise }).isBehindGlass).toBe(false);
   });
 
   it("чуже тіло між нападником і ціллю — половинне укриття", () => {

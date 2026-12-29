@@ -27,7 +27,7 @@ export const COVER_SPECIES = {
   reed: grow("thatch", [0, 1], 1, 1, 90, [0.6, 0.92, 0.36], "reeds"),
   sedge: grow("cover", [0, 1], 0.75, 1.1, 80, [0.62, 0.78, 0.45]),
   tussock: grow("cover", [0, 1], 0.82, 1.05, 90, [0.86, 0.92, 0.55], "rosette"),
-  heath: grow("twigs", [1, 1], 0.72, 0.8, 90, [0.19, 0.205, 0.105]),
+  heath: grow("twigs", [1, 1], 0.72, 0.8, 56, [0.19, 0.205, 0.105]),
   stones: grow("rock", [0, 1], 1, 1, 46, [0.92, 0.88, 0.8], "stones"),
   tallFern: grow("ferns", [0, 0], 0.85, 0.95, 95, [0.66, 0.8, 0.44], "rosette"),
   hummock: grow("cover", [0, 1], 1.3, 1.15, 95, [0.6, 0.72, 0.36], "rosette"),
@@ -65,13 +65,15 @@ const MIXES: Record<TerrainPaint, Mix> = {
 export const ROCK_EDGE: Mix = { density: 0.16, plants: { short: 40, dry: 20 } };
 /// Крайні камені бруківки розсипані в траву, інакше площа кінчається рівною лінією.
 export const PAVED_EDGE: Mix = { density: 0.6, plants: { stones: 44, short: 32, clover: 16, dry: 8 } };
+/// Трава на луці, яку намалював майстер: він клав бойову мапу, а не хащу.
+export const MOWN: Mix = { density: 0.86, plants: { short: 52, lush: 16, clover: 13, dandelion: 6, daisy: 3, violet: 3 } };
 const BIOME_MIXES: Record<Biome, Mix> = {
   meadow: { density: 0.92, plants: { lush: 36, awn: 18, short: 26, daisy: 6, dandelion: 5, violet: 5, clover: 6, dry: 10 } },
   forest: { density: 0.46, plants: { tallFern: 20, short: 16, clover: 14, fern: 12, dry: 9, lush: 6, bracken: 3, thicket: 1.6, elder: 0.6, brushwood: 2, stones: 4, violet: 0.6 } },
-  shore: { density: 0.3, plants: { dry: 30, tussock: 9, sedge: 5, stones: 16 } },
+  shore: { density: 0.3, plants: { dry: 24, awn: 8, tussock: 9, sedge: 5, clover: 5, stones: 16 } },
   marsh: { density: 0.72, plants: { hummock: 34, sedge: 22, reed: 14, tussock: 14, lush: 8 } },
   autumn: { density: 0.34, plants: { bracken: 30, dry: 22, rowan: 0.3, hazel: 0.3, thicket: 0.4, brushwood: 1.5, fern: 6, stones: 3 } },
-  rocky: { density: 0.3, plants: { boulder: 0.5, slab: 1.5, rubble: 0.9, stones: 50, dry: 26, sedge: 5, clover: 6 } },
+  rocky: { density: 0.3, plants: { boulder: 0.5, slab: 1.5, rubble: 0.9, stones: 44, dry: 26, sedge: 8, clover: 9 } },
 };
 /// Де біом приживається; решта покриттів родить лише своє.
 const FERTILE: ReadonlySet<TerrainPaint> = new Set(["grass", "meadow", "moss", "autumn", "earth", "mud", "sand", "gravel", "rock"]);
@@ -109,6 +111,8 @@ const SHADED: Tint = [0.5, 0.5, 0.5];
 const SPREAD: Tint = [1.05, 1.05, 1.05];
 const LIT: Tint = [1.1, 1.1, 1.1];
 const SKYWARD = [0, 1, 0] as const;
+/// Стебло й голівка квітки хиляться однаково: різні числа відривали б цвіт від стебла.
+const STEM_SWAY = 0.9;
 
 /// Стебла гнуться назовні: згори видно листя, а не ребра карток. Нормалі дивляться вгору — світло м'яке, як на луці.
 function putBlade(writer: MeshWriter, turn: number, half: number, isMirrored: boolean, bend: readonly (readonly [out: number, up: number])[], root = SHADED, pinch = 1, foot: readonly [number, number] = [0, 0], top = 0.5 - INSET) {
@@ -120,7 +124,7 @@ function putBlade(writer: MeshWriter, turn: number, half: number, isMirrored: bo
     const column = side > 0 !== isMirrored ? 0.5 - INSET : INSET;
     const tint: Tint = [0, 1, 2].map((channel) => root[channel] + (LIT[channel] - root[channel]) * share ** 0.7) as unknown as Tint;
     const reach = half * side * (pinch + (1 - pinch) * share);
-    writer.vertex([foot[0] + sin * out + cos * reach, up, foot[1] + cos * out - sin * reach], [sin * 0.16, 0.98, cos * 0.16], column, INSET + share * (top - INSET), tint, share * share * 0.3 * up);
+    writer.vertex([foot[0] + sin * out + cos * reach, up, foot[1] + cos * out - sin * reach], [sin * 0.16, 0.98, cos * 0.16], column, INSET + share * (top - INSET), tint, share * share * STEM_SWAY * up);
   };
   for (let row = 1; row < path.length; row += 1) { put(row - 1, -1); put(row - 1, 1); put(row, 1); put(row - 1, -1); put(row, 1); put(row, -1); }
 }
@@ -161,7 +165,7 @@ function buildBloom(isLight: boolean) {
     const [turn, out, up, wide] = [head * 2.39996, 0.1 + 0.24 * Math.sqrt(head), dice.between(0.55, 1), [0.04, 0.022, 0.03][head % 3]];
     const [middle, lean] = [[Math.sin(turn) * out, Math.cos(turn) * out], [Math.sin(turn) * 0.35, Math.cos(turn) * 0.35]];
     const put = (x: number, z: number): readonly [number, number, number] => [middle[0] + x * wide, up - (x * lean[0] + z * lean[1]) * wide, middle[1] + z * wide];
-    const sway = 0.3 * up;
+    const sway = STEM_SWAY * up;
     writer.quad(put(-1, 1), put(1, 1), put(1, -1), put(-1, -1), { normals: [SKYWARD, SKYWARD, SKYWARD, SKYWARD], uvs: [[0.004, 0.379], [0.121, 0.379], [0.121, 0.496], [0.004, 0.496]], tints: [LIT, LIT, LIT, LIT], sway: [sway, sway, sway, sway] });
   }
   return writer.build();

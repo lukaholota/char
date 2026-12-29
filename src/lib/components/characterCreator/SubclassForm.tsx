@@ -185,7 +185,7 @@ function SubclassCardOption({ cls, subclass, chosen, onChoose, analysisPlacement
   const visual = { ...getClassVisual(cls.name), imageSrc: getSubclassImagePath(subclass.name) };
 
   return (
-    <div className="relative" data-subclass-id={subclass.subclassId}>
+    <div className="relative min-w-0" data-subclass-id={subclass.subclassId}>
       <CreationCard
         testId={`subclass-${subclass.name}`}
         title={translateSubclassName(subclass.name)}

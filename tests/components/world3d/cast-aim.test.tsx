@@ -21,7 +21,7 @@ import { raiseHero } from "./hero-bench";
 const shelf = vi.hoisted((): { figure: unknown } => ({ figure: null }));
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
+  return { loadClothLayers: load, readGrain: load, buildGrain: (texture: never) => texture, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
 vi.mock("@/components/games/world3d/actors/portrait-figure", () => ({ PortraitFigure: function PortraitFigure() { return shelf.figure; } }));
 vi.mock("@/components/games/world3d/actors/actor-label", () => ({ ActorLabel: class { show() {} place() {} remove() {} } }));
@@ -84,7 +84,7 @@ const findAway = (yaw: number) => {
 /// Справжні постановка, розворот і кістяк; міряємо кадр, у якому закляття зривається.
 function castFrom(facing: number, cast: (typeof DIRECTED)[number], pitch: number) {
   shelf.figure = dressFigure();
-  const stage = { waters: { follow: vi.fn() }, scene: new Scene(), settle: async () => {}, shared: createSharedUniforms(), quality: "high", thrift: 0, cutaway: { isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, findRayHit: () => null } } as unknown as WorldStage;
+  const stage = { waters: { follow: vi.fn() }, scene: new Scene(), settle: async () => {}, shared: createSharedUniforms(), quality: "high", thrift: 0, cutaway: { isWhole: true, isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, findRayHit: () => null } } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: {} as HTMLElement, isCalm: false, wake: vi.fn() });
   const person = { name: "Чаклун", tone: "hero", isDown: false, isFighting: true, health: null, conditions: [] } as unknown as WorldPerson;
   crew.show([{ key: "hero:1", at: [0, 0, 0], facing: (AIM_DEGREES + facing) % 360, revision: 1, size: "MEDIUM", mode: "walk", look: null, move: null } as unknown as WorldActorView], new Map([["hero:1", person]]), null);

@@ -1,14 +1,16 @@
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import type { Steps } from "@/rules/world3d/movement/steps";
 import type { PropNode, WaterNode } from "@/rules/world3d/nodes";
 import { SWIM_DEPTH_MM } from "@/rules/world3d/space";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { rotateFlat } from "@/rules/world3d/units";
 import type { Ground } from "./build-terrain";
+import { BENDS, findRim, placeFar } from "./far-river";
 import type { FallPlan, Jet } from "./water-fall";
+import { bakeHorizon, HORIZON_WAYS } from "./water-horizon";
 import type { Obstacle } from "./water-stones";
 
-const BEYOND = [4, 12, 28, 60, 120, 230];
+const BEYOND = BENDS.map(([far]) => far);
 const MARSH_BEYOND = [4];
 const FINEST = 0.3;
 const MOST_CELLS = 12_000;
@@ -19,6 +21,8 @@ const BEND = 0.5;
 /// Дно, що пішло вниз на стільки проти русла вище за течією, — уже поріг.
 const LIP_DROP = 0.35;
 const AROUND_STONE = 3;
+/// Менший камінь вода обтікає без піни.
+const BREAKS_WATER = 0.2;
 const UPSTREAM = 3;
 /// За скільки метрів до порога вода починає розганятися й на скільки разів пришвидшується.
 const PULL_REACH = 7;
@@ -27,7 +31,7 @@ const SWIM_METERS = SWIM_DEPTH_MM / 1000;
 const SPREAD = 1.6;
 
 export type WaterPlace = { node: WaterNode; ground: Ground; speed: number; falls: readonly FallPlan[]; brinks: readonly FallPlan[]; obstacles: readonly Obstacle[]; isLight?: boolean };
-type Grid = { columns: number; rows: number; x: Float32Array; z: Float32Array; depth: Float32Array; sag: Float32Array; lip: Float32Array };
+type Grid = { columns: number; rows: number; x: Float32Array; z: Float32Array; lines: number[]; depth: Float32Array; sag: Float32Array; lip: Float32Array };
 
 /// Сітка у власних осях води: z — уздовж течії. stream — швидкість, глибина й збурення; bank — метри до берега; lane — смуга течії, секунди шляху нею й розмита глибина для позначки плавання.
 export function* buildWaterSurface(place: WaterPlace): Steps<BufferGeometry> {
@@ -35,6 +39,7 @@ export function* buildWaterSurface(place: WaterPlace): Steps<BufferGeometry> {
   const bank = yield* measureBank(grid);
   const near = place.obstacles.filter((obstacle) => isOver(place.node, obstacle));
   const wayBank = yield* goAround(place.node, grid, bank, near);
+  const wake = place.node.style === "river" ? yield* breakBehind(place.node, grid, bank, near) : null;
   const mark = yield* spreadDepth(grid, place.node);
   cutAtLip(grid, bank);
   const stream = new Float32Array(grid.x.length * 4);
@@ -42,15 +47,18 @@ export function* buildWaterSurface(place: WaterPlace): Steps<BufferGeometry> {
   const races = place.brinks.map(planRace);
   for (let index = 0; index < grid.x.length; index += 1) {
     if (index % grid.columns === 0) yield;
+    const first = index - (index % grid.columns);
+    /// Смуга течії петляє разом із руслом: впоперек рахуємо від його середини, уздовж — за рівними рядами.
+    const [across, along] = [grid.x[index] - (grid.x[first] + grid.x[first + grid.columns - 1]) / 2, grid.lines[first / grid.columns]];
     const spot = findSpot(place.node, grid.x[index], grid.z[index]);
     const { pull, aside, drift } = races.map((race) => followRace(race, spot)).reduce((most, one) => (one.pull > most.pull ? one : most), CALM);
     const speed = place.speed * (1 + RUSH * pull);
     const [flowX, flowZ] = steerFlow(grid, wayBank, index, speed);
-    lane.set([grid.x[index] + aside, (grid.z[index] - PULL_REACH * pull + (PULL_REACH / RUSH) * Math.log(1 + RUSH * pull)) / place.speed, mark[index]], index * 3);
-    stream.set([flowX + drift * speed, flowZ, grid.depth[index], findChurn(place, spot) * Math.min(1, Math.max(0, grid.lip[index] / 1.2 - 0.2))], index * 4);
+    lane.set([across + aside, (along - PULL_REACH * pull + (PULL_REACH / RUSH) * Math.log(1 + RUSH * pull)) / place.speed, mark[index]], index * 3);
+    stream.set([flowX + drift * speed, flowZ, grid.depth[index], Math.max(wake?.[index] ?? 0, findChurn(place, spot)) * Math.min(1, Math.max(0, grid.lip[index] / 1.2 - 0.2))], index * 4);
   }
-  yield;
-  return writeGeometry(grid, stream, bank, lane);
+  const horizon = yield* bakeHorizon({ ...grid, step: place.node.size[0] / 1000 / (grid.columns - 1), findSpot: (index) => findSpot(place.node, grid.x[index], grid.z[index]), isDrawn: (index) => isDrawn(grid.columns, bank, index) }, place.node.at[1] / 1000, place.ground);
+  return writeGeometry(grid, stream, bank, lane, horizon);
 }
 
 /// Біля краю карти вода тягнеться далі, у туман, а болото одразу міліє.
@@ -59,19 +67,26 @@ function* layGrid({ node, ground, brinks, isLight }: WaterPlace): Steps<Grid> {
   const step = Math.max(FINEST, Math.sqrt((width * length) / MOST_CELLS)) * (isLight ? 1.6 : 1);
   const columns = Math.max(2, Math.ceil(width / step)) + 1;
   const steps = Math.max(2, Math.ceil(length / step));
-  const lines = Array.from({ length: steps + 1 }, (_, index) => (index / steps - 0.5) * length);
+  /// Річка могла й сама зайти за край: там вона вже йде долиною далини, а не прямо.
+  const trim = (z: number) => {
+    const { x, z: depth } = findSpot(node, 0, z);
+    return ground.edge ? z - Math.sign(z) * findRim(ground.edge, x, depth).far : z;
+  };
+  const [start, end] = [trim(-length / 2), trim(length / 2)];
+  const lines = Array.from({ length: steps + 1 }, (_, index) => (index / steps - 0.5) * (end - start) + (start + end) / 2);
   const isMarsh = node.style === "marsh";
   const reach = isMarsh ? MARSH_BEYOND : BEYOND;
-  if (isAtEdge(ground, findSpot(node, 0, -length / 2))) lines.unshift(...reach.map((far) => -length / 2 - far).reverse());
-  if (isAtEdge(ground, findSpot(node, 0, length / 2))) lines.push(...reach.map((far) => length / 2 + far));
+  if (isAtEdge(ground, findSpot(node, 0, start))) lines.unshift(...reach.map((far) => start - far).reverse());
+  if (isAtEdge(ground, findSpot(node, 0, end))) lines.push(...reach.map((far) => end + far));
   const count = columns * lines.length;
-  const grid: Grid = { columns, rows: lines.length, x: new Float32Array(count), z: new Float32Array(count), depth: new Float32Array(count), sag: new Float32Array(count), lip: new Float32Array(count) };
+  const grid: Grid = { columns, rows: lines.length, x: new Float32Array(count), z: new Float32Array(count), lines, depth: new Float32Array(count), sag: new Float32Array(count), lip: new Float32Array(count) };
   for (let index = 0; index < count; index += 1) {
     if (index % columns === 0) yield;
-    const [share, z] = [(index % columns) / (columns - 1) - 0.5, lines[Math.floor(index / columns)]];
-    const x = share * width * (1 + Math.max(0, Math.abs(z) - length / 2) / 30);
+    const [share, line] = [(index % columns) / (columns - 1) - 0.5, lines[Math.floor(index / columns)]];
+    const far = Math.max(0, start - line, line - end);
+    const [x, z] = far ? placeBeyond(node, ground, findSpot(node, share * width, line < start ? start : end), far) : [share * width, line];
     const spot = findSpot(node, x, z);
-    const under = ground.findHeight(spot.x, spot.z);
+    const under = far ? null : ground.findHeight(spot.x, spot.z);
     grid.x[index] = x;
     grid.z[index] = z;
     grid.depth[index] = under === null ? (isMarsh ? -0.1 : 1.2 * (1 - Math.abs(share) * 2)) : level - under;
@@ -80,6 +95,14 @@ function* layGrid({ node, ground, brinks, isLight }: WaterPlace): Steps<Grid> {
     if (left < BEND) grid.sag[index] = (BEND - Math.max(-BEND, left)) ** 2 * 1.1;
   }
   return grid;
+}
+
+/// Вода за краєм іде тією самою долиною, що й далина: від крайнього ряду туди ж, куди розходиться земля.
+function placeBeyond(node: WaterNode, ground: Ground, end: Spot, far: number): [number, number] {
+  const rim = findRim(ground.edge!, end.x, end.z);
+  const spot = placeFar(ground.edge!, rim.x, rim.z, far);
+  const local = rotateFlat(spot.x - node.at[0] / 1000, spot.z - node.at[2] / 1000, -node.yaw);
+  return [local.x, local.z];
 }
 
 /// Ставок може йти в глибину сходинкою на одну клітинку. Позначка плавання лежить по глибині, усередненій довкола: межа не різка, а її середина лишається на місці.
@@ -170,6 +193,27 @@ function* goAround(node: WaterNode, { columns, x, z }: Grid, shore: Float32Array
   return bank;
 }
 
+/// Вода ламається об камінь: вузька смужка спереду й клапоть піни позаду, що розходиться й рідшає. Біля берега течія заслабка для піни.
+export function* breakBehind(node: WaterNode, { columns, x, z }: Pick<Grid, "columns" | "x" | "z">, bank: Float32Array, obstacles: readonly Obstacle[]): Steps<Float32Array> {
+  const wake = new Float32Array(bank.length);
+  for (const { x: atX, z: atZ, reach } of obstacles) {
+    if (reach < BREAKS_WATER) continue;
+    const middle = rotateFlat(atX - node.at[0] / 1000, atZ - node.at[2] / 1000, -node.yaw);
+    const tail = reach + 0.8 + 2.2 * reach;
+    for (let index = 0; index < wake.length; index += 1) {
+      const along = z[index] - middle.z;
+      if (along < -reach - 0.5 || along > tail) { index += columns - 1; continue; }
+      const aside = Math.abs(x[index] - middle.x);
+      const spread = reach * 0.85 + Math.max(0, along) * 0.2;
+      if (aside > spread * 2.5) continue;
+      const force = along < 0 ? 0.45 * Math.exp(-((Math.max(0, Math.hypot(aside, along) - reach) / 0.2) ** 2)) : 0.65 * Math.exp(-((aside / spread) ** 2)) * (1 - along / tail);
+      wake[index] = Math.max(wake[index], force * Math.min(1, bank[index] / 0.9));
+    }
+    yield;
+  }
+  return wake;
+}
+
 function isOver({ at, size, yaw }: WaterNode, { x, z }: Obstacle): boolean {
   const local = rotateFlat(x - at[0] / 1000, z - at[2] / 1000, -yaw);
   return Math.abs(local.x) < size[0] / 2000 + 1 && Math.abs(local.z) < size[2] / 2000 + 1;
@@ -182,7 +226,7 @@ function steerFlow({ columns, x, z }: Grid, bank: Float32Array, index: number, s
   const [awayX, awayZ] = [slope(column ? index - 1 : index, column < columns - 1 ? index + 1 : index, x), slope(index - columns, index + columns, z)];
   const far = Math.min(1, bank[index] / 1.6);
   const into = Math.min(0, awayZ * speed) * (1 - far);
-  const slowed = 0.4 + 0.6 * far;
+  const slowed = 0.25 + 0.75 * far;
   return [-awayX * into * slowed, (speed - awayZ * into) * slowed];
 }
 
@@ -253,7 +297,12 @@ function followRace({ fall, half, mouths }: Race, spot: Spot): Ride {
   return { pull, aside: low - x, drift: Math.min(1, Math.max(-1, ((squeeze(low) - low) * 2 * pull) / PULL_REACH)) };
 }
 
-function writeGeometry({ columns, rows, x, z, sag }: Grid, stream: Float32Array, bank: Float32Array, lane: Float32Array): BufferGeometry {
+/// Трикутник малюється, щойно хоч один його кут у воді, тож крайня суха вершина теж потрібна.
+function isDrawn(columns: number, bank: Float32Array, index: number): boolean {
+  return bank[index] > 0 || AROUND.some(([across, along]) => bank[index + along * columns + across] > 0);
+}
+
+function writeGeometry({ columns, rows, x, z, sag }: Grid, stream: Float32Array, bank: Float32Array, lane: Float32Array, horizon: Uint8Array): BufferGeometry {
   const position = new Float32Array(x.length * 3);
   const normal = new Float32Array(x.length * 3);
   for (let at = 0; at < x.length; at += 1) {
@@ -273,6 +322,9 @@ function writeGeometry({ columns, rows, x, z, sag }: Grid, stream: Float32Array,
   geometry.setAttribute("stream", new BufferAttribute(stream, 4));
   geometry.setAttribute("bank", new BufferAttribute(bank, 1));
   geometry.setAttribute("lane", new BufferAttribute(lane, 3));
+  const land = new InterleavedBuffer(horizon, HORIZON_WAYS);
+  geometry.setAttribute("landA", new InterleavedBufferAttribute(land, 4, 0, true));
+  geometry.setAttribute("landB", new InterleavedBufferAttribute(land, 4, 4, true));
   geometry.setIndex(index);
   return geometry;
 }

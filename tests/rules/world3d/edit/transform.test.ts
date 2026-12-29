@@ -117,6 +117,16 @@ describe("коробка вузла", () => {
     expect(findBounds([water("still")])).toMatchObject({ min: [-2000, -2000, -250], max: [2000, 1000, 250] });
     expect(findBounds([water("fall")])).toMatchObject({ min: [-2000, 1000, -250], max: [2000, 4000, 250] });
   });
+  it.each([
+    ["none", [1200, 3000, 4000], 0, [-600, 0], [600, 4000]],
+    ["none", [1200, 3000, 4000], 90, [0, -600], [4000, 600]],
+    ["spiralLeft", [2400, 3000, 2400], 0, [-1200, -1200], [1200, 1200]],
+    ["spiralRight", [2400, 3000, 2400], 90, [-1200, -1200], [1200, 1200]],
+  ] as const)("рамка сходів %s розміром %j під кутом %i збігається з ними самими", (turn, size, yaw, [left, back], [right, front]) => {
+    const bounds = findBounds([{ id: "s", kind: "stairs", at: [5000, 200, 7000], yaw, size, turn, material: "timber" }]);
+    expect(bounds?.min.map(Math.round)).toEqual([5000 + left, 200, 7000 + back]);
+    expect(bounds?.max.map(Math.round)).toEqual([5000 + right, 3200, 7000 + front]);
+  });
   it("межі й центр рахують поворот", () => {
     const bounds = findBounds([buildTestWall("w", { yaw: 90 })])!;
     expect(bounds.max.map(Math.round)).toEqual([200, 3000, 3000]);

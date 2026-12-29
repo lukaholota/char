@@ -15,11 +15,16 @@ const PASSES = 5;
 const BEND = Math.PI / 30;
 /// Яку частку руху плечей тканина переймає одразу: без цього кожен крок бігу підкидає її до пояса.
 const CARRIED = 0.8;
+/// Тканина лежить на підлозі, а не в ній; за один прохід піднімається не вище за HOIST, щоб не підскакувати на сходинці.
+const OVER_FLOOR = 0.015;
+const HOIST = 0.03;
+/// Сходинку тканина минає, лише коли відійшла від її краю.
+const EDGE = 0.1;
 
 /// Скільки перших капсул — тулуб: крізь нього тканина не переходить на інший бік.
 const TRUNK = 2;
 
-type Knot = { now: Vector3; before: Vector3; rest: Vector3; goal: Vector3; pinned: boolean; bend: number; gaps: number[]; sides: Vector3[] };
+type Knot = { now: Vector3; before: Vector3; rest: Vector3; goal: Vector3; pinned: boolean; floor: number; bend: number; gaps: number[]; sides: Vector3[] };
 
 /// Ланцюжки кісток, що звисають з плечей: інерція, вага, вітер і опора на тіло.
 export class CapeCloth {
@@ -45,7 +50,7 @@ export class CapeCloth {
       return rests.map((rest, link) => {
         const gaps = LIMBS.map(([from, to, radius]) => Math.max(0, Math.min(radius, findGap(rest, rig.findRest(from), rig.findRest(to)) - 0.012)));
         const sides = LIMBS.slice(0, TRUNK).map(([from, to]) => findSide(rest, rig.findRest(from), rig.findRest(to)));
-        return { now: rest.clone(), before: rest.clone(), rest, goal: new Vector3(), pinned: link === 0, bend: BEND + (link > 1 ? findBend(rests[link - 2], rests[link - 1], rest) : 0), gaps, sides };
+        return { now: rest.clone(), before: rest.clone(), rest, goal: new Vector3(), pinned: link === 0, floor: -Infinity, bend: BEND + (link > 1 ? findBend(rests[link - 2], rests[link - 1], rest) : 0), gaps, sides };
       });
     });
   }
@@ -56,7 +61,7 @@ export class CapeCloth {
   }
 
   /// lean — наскільки тіло лягло на схил: плащ за ним не лягає, а звисає від плечей.
-  update(place: Matrix4, wind: Vector3, seconds: number, lean = 0) {
+  update(place: Matrix4, wind: Vector3, seconds: number, lean = 0, findFloor?: FindFloor) {
     this.rig.readMatrix("spine_03", this.anchor).premultiply(place);
     this.toWorld.copy(place);
     this.toModel.copy(place).invert();
@@ -64,6 +69,7 @@ export class CapeCloth {
     for (const chain of this.chains) for (const knot of chain) knot.goal.copy(knot.rest).applyMatrix4(this.anchor);
     if (lean) this.hangDown(place, lean);
     this.followJump(place, seconds);
+    if (findFloor) this.readFloor(place, findFloor);
     if (this.isFresh) this.settle(limbs);
     this.spare = Math.min(0.1, this.spare + seconds);
     const span = this.spare;
@@ -83,6 +89,13 @@ export class CapeCloth {
     this.spot.add(shift);
     if (shift.length() <= FASTEST * seconds) return;
     for (const chain of this.chains) for (const knot of chain) { knot.now.add(shift); knot.before.add(shift); }
+  }
+
+  private readFloor(place: Matrix4, findFloor: FindFloor) {
+    for (const chain of this.chains) for (const knot of chain) {
+      way.copy(this.isFresh ? knot.goal : knot.now).applyMatrix4(this.toModel);
+      knot.floor = way.setY(Math.max(findFloor(way.x, way.z), findFloor(way.x, way.z - EDGE))).applyMatrix4(place).y + OVER_FLOOR;
+    }
   }
 
   private settle(limbs: Limbs) {
@@ -116,6 +129,7 @@ export class CapeCloth {
       for (const chain of this.chains) for (let link = 2; link < chain.length; link += 1) keepBend(chain[link - 2], chain[link - 1], chain[link]);
       for (let link = 1; link <= this.links; link += 1) for (let at = 1; at < this.chains.length; at += 1) keepWidth(this.chains[at - 1][link], this.chains[at][link]);
       for (const chain of this.chains) for (const knot of chain) if (!knot.pinned) limbs.forEach(({ from, to, turn }, limb) => pushOut(knot.now, from, to, knot.gaps[limb], knot.sides[limb] && side.copy(knot.sides[limb]).transformDirection(turn)));
+      for (const chain of this.chains) for (const knot of chain) if (!knot.pinned) keepOverFloor(knot);
     }
   }
 
@@ -136,6 +150,7 @@ export class CapeCloth {
   }
 }
 
+type FindFloor = (x: number, z: number) => number;
 type Limbs = readonly { from: Vector3; to: Vector3; turn: Matrix4 }[];
 const STILL = new Vector3();
 const way = new Vector3();
@@ -165,6 +180,12 @@ function pushOut(spot: Vector3, from: Vector3, to: Vector3, radius: number, own?
   const depth = own ? spot.clone().sub(near).dot(own) : 1;
   if (depth <= 0) spot.addScaledVector(own!, Math.sqrt(radius * radius - gap * gap + depth * depth) - depth);
   else if (gap > 1e-5) spot.sub(near).multiplyScalar(radius / gap).add(near);
+}
+
+function keepOverFloor(knot: Knot) {
+  if (knot.now.y >= knot.floor) return;
+  knot.now.y = Math.min(knot.floor, knot.now.y + HOIST);
+  knot.before.y = knot.now.y;
 }
 
 const [upper, lower] = [new Vector3(), new Vector3()];

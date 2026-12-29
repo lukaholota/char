@@ -26,6 +26,7 @@ import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live
 import { findDeathHpThreshold } from "@/rules/house-rules";
 import { HitPointsEditor, type HitPointsEdit } from "@/components/ui/HitPointsEditor";
 import { updateMaxHp } from "@/lib/actions/bonus-actions";
+import { askServer } from "@/lib/offline/ask-server";
 import { commitOptimisticSave } from "@/lib/components/characterSheet/commit-optimistic-save";
 import { createOperationId } from "@/lib/offline/queue";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
@@ -794,13 +795,14 @@ const MainStatsSlide = memo(function MainStatsSlide({ pers, onPersUpdate, isRead
                       setIsDead(false);
 
                       startHpTransition(async () => {
-                        const res = await reviveCharacter({ persId: pers.persId });
-                        if (!res.success) {
+                        const res = await askServer(reviveCharacter({ persId: pers.persId }));
+                        if (!res?.success) {
                           // Rollback on failure
                           setLocalCurrentHp(prev.currentHp);
                           setDeathSuccesses(prev.deathSaveSuccesses);
                           setDeathFailures(prev.deathSaveFailures);
                           setIsDead(prev.isDead);
+                          if (!res) return;
                           toast.error("Не вдалося відродити персонажа", { description: res.error });
                           router.refresh();
                           return;

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
 import { pasteCopied } from "@/components/games/world3d/editor/editor-actions";
+import type { EditorInk } from "@/components/games/world3d/editor/editor-ink";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
 import { findGroundHeight } from "@/rules/world3d/edit/terrain-brush";
 import { readCell } from "@/rules/world3d/edit/trim";
 import type { TerrainNode, WallNode } from "@/rules/world3d/nodes";
 import type { Vec3Mm } from "@/rules/world3d/units";
-import { prepareEditorBench, press } from "./world-editor-bench";
+import { prepareEditorBench, press, coverWithRoof, pickTool } from "./world-editor-bench";
 
 const { openEditor } = prepareEditorBench();
 
@@ -88,6 +89,37 @@ describe("інструменти самі доводять роботу до л�
     expect(Math.min(...bed.map(([x, z]) => findGroundHeight(listLand(editor), x, z) ?? 0))).toBeLessThan(-1900);
     expect(listPaints(editor, bed)).toEqual(new Set(["grass", "gravel", "sand"]));
   });
+
+  it("звивистий струмок показує береги ще до того, як відпустили, і копається там, де їх показав", async () => {
+    const editor = await openEditor();
+    press("Вода");
+    expect(screen.queryByLabelText("Звивистість")).toBeNull();
+    act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 150 }));
+    const field = screen.getByLabelText("Звивистість");
+    fireEvent.change(field, { target: { value: "10" } });
+    fireEvent.blur(field);
+    expect(editor.state.options.water.swing).toBe(3048);
+    const listBanks = () => {
+      const ink = { box: vi.fn(), label: vi.fn(), line: vi.fn(), handle: vi.fn(), frame: vi.fn(), dot: vi.fn(), ring: vi.fn() };
+      editor.tool.draw?.(ink as unknown as EditorInk);
+      return ink.line.mock.calls.map(([points]) => points as Vec3Mm[]).filter((points) => points.length > 8);
+    };
+    const [from, to]: Vec3Mm[] = [[-2000, 0, -7500], [2000, 0, 7500]];
+    act(() => {
+      findPointer(editor).dragStart(toSpot(editor, from));
+      findPointer(editor).dragMove(toSpot(editor, to));
+    });
+    const [left, right] = listBanks();
+    const middles = left.map(([x], index) => (x + right[index][0]) / 2);
+    expect(Math.max(...middles) - Math.min(...middles)).toBeGreaterThan(2500);
+    expectOneStep(editor, () => act(() => findPointer(editor).dragEnd(toSpot(editor, to))));
+    expect(listBanks()).toEqual([]);
+    const inside = left.flatMap(([x, , z], index) => (right[index][0] - x > 2500 ? [findGroundHeight(listLand(editor), (x + right[index][0]) / 2, z) ?? 0] : []));
+    expect(inside.length).toBeGreaterThan(4);
+    for (const height of inside) expect(height).toBeLessThan(-150);
+    act(() => editor.setOptions("water", { isDug: false }));
+    expect(screen.queryByLabelText("Звивистість")).toBeNull();
+  }, 40_000);
 
   it("ставок, початий із підніжжя стіни, лягає на підлогу, а не на рівень першого кута", async () => {
     const editor = await openEditor();
@@ -185,7 +217,7 @@ describe("інструменти самі доводять роботу до л�
     expectOneStep(editor, () => press("Поставити в центрі екрана"));
     expect(listLand(editor).some(({ growth }) => growth)).toBe(true);
     const front = listWalls(editor).reduce((near, wall) => (wall.at[2] > near.at[2] ? wall : near));
-    press("Двері");
+    pickTool("Двері");
     expectOneStep(editor, () => tap(editor, [front.at[0], 1500, front.at[2] + front.size[2] / 2]));
     expect(listWalls(editor).some(({ openings }) => openings.length)).toBe(true);
     expect(readCell(listLand(editor), front.at[0] + 100, front.at[2] + 1300)?.paint).toBe("earth");
@@ -200,7 +232,7 @@ describe("інструменти самі доводять роботу до л�
     };
     const buildRoom = () => { press("Кімната"); press("Поставити в центрі екрана"); };
     const findFront = () => listWalls(editor).reduce((near, wall) => (wall.at[2] > near.at[2] ? wall : near));
-    const cutDoor = () => { press("Двері"); tap(editor, [findFront().at[0], 1500, findFront().at[2] + findFront().size[2] / 2]); };
+    const cutDoor = () => { pickTool("Двері"); tap(editor, [findFront().at[0], 1500, findFront().at[2] + findFront().size[2] / 2]); };
     buildRoom();
     const listRows = () => Array.from({ length: Math.floor((10_500 - findFront().at[2]) / 1000) }, (_, index) => findFront().at[2] + 1000 + index * 1000);
     const columns = Array.from({ length: 13 }, (_, index) => index * 1000 - 6000);
@@ -241,8 +273,7 @@ describe("інструменти самі доводять роботу до л�
     const editor = await openEditor();
     press("Кімната");
     press("Поставити в центрі екрана");
-    press("Будівля");
-    press("Накрити дахом");
+    coverWithRoof();
     const [wall] = listWalls(editor);
     act(() => expect(editor.commit("Верх", { put: [{ ...wall, top: "broken" }] })).toBe(false));
     expect(screen.getByText(/не втримається/)).toBeTruthy();
@@ -302,7 +333,7 @@ describe("інструменти самі доводять роботу до л�
     press("Облаштувати двір");
     expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("потрібні двері"), true);
     const front = listWalls(editor).reduce((near, wall) => (wall.at[2] > near.at[2] ? wall : near));
-    press("Двері");
+    pickTool("Двері");
     tap(editor, [front.at[0], 1500, front.at[2] + front.size[2] / 2]);
     press("Будівля");
     const listYard = () => editor.document.nodes.filter(({ name }) => name === "Двір");

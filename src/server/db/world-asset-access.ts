@@ -5,7 +5,7 @@ import { ASSET_LICENSES } from "@/rules/world3d/assets/asset-details";
 import type { AssetPurpose } from "@/rules/world3d/assets/limits";
 import type { AssetNode, WorldNode } from "@/rules/world3d/nodes";
 import { listWorldActors } from "@/server/db/game-world-actors";
-import { loadPublishedWorld, readWorldNode, readWorldNodes, showWorld } from "@/server/db/game-world-documents";
+import { loadPlayedWorld, readWorldNode, readWorldNodes, showWorld } from "@/server/db/game-world-documents";
 import { findActorModels } from "@/server/db/game-world-actor-models";
 import { findSceneWorld, showScene, type WorldViewer } from "@/server/db/game-worlds";
 import { findMembership } from "@/server/db/game-sessions";
@@ -43,7 +43,7 @@ async function findStoredFile(where: Prisma.WorldAssetVersionWhereInput, file: A
 async function isAssetShown(sessionId: number, sceneId: number, viewer: WorldViewer, asset: AssetVersion): Promise<boolean> {
   const world = await findSceneWorld(sessionId, sceneId);
   if (!world) return false;
-  const published = await loadPublishedWorld(world);
+  const published = await loadPlayedWorld(world);
   if (showWorld(world, published, viewer.isGm).document.nodes.some((node) => isAssetNode(node) && isSameVersion(node, asset))) return true;
   const everyone = await listWorldActors(world.id);
   const models = await findActorModels(everyone);

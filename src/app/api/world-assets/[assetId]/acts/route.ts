@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { parseRowNumber } from "@/rules/world3d/row-number";
-import { parseActs } from "@/rules/world3d/assets/clip-acts";
+import { parseActs } from "@/rules/world3d/assets/parse-acts";
 import { updateAssetActs } from "@/server/db/world-assets";
 import { NO_STORE_HEADERS, respondWithError } from "@/server/game-sessions/game-session-request";
 import { readBoundedJson } from "@/server/game-sessions/world-request";

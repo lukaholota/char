@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type WorldDocument, type WorldNode, type WorldRuntime, type WorldSettings } from "@/rules/world3d/nodes";
+import { splitHidden, type PlayedWorld } from "@/rules/world3d/combat/hidden-groups";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
 
@@ -38,10 +39,15 @@ async function fetchPublishedWorld({ id: worldId, publishedRevision }: Published
   return { settings: readWorldSettings(version.settings), nodes };
 }
 
+/// Єдине місце, де сервер бере світ для гри: сховані майстром групи звідси виходять окремо й ні в які правила не потрапляють.
+export const loadPlayedWorld = async (world: WorldRow): Promise<PlayedWorld> =>
+  splitHidden(await loadPublishedWorld(world), readWorldRuntime(world.runtime));
+
 /// Ключ геометрії рахується з того, що глядачеві дозволено бачити: зміна таємного вузла його не зрушить.
-export function showWorld(world: WorldRow, document: WorldDocument, isGm: boolean): ShownWorld {
+export function showWorld(world: WorldRow, { settings, nodes }: PlayedWorld, isGm: boolean): ShownWorld {
   const runtime = readWorldRuntime(world.runtime);
-  if (isGm) return { document, runtime, geometryKey: remember(projections, `${world.id}:${world.publishedRevision}:gm`, () => ({ document, runtime, geometryKey: digest(document) })).geometryKey };
+  const document = { settings, nodes };
+  if (isGm) return { document, runtime, geometryKey: remember(projections, `${world.id}:${world.publishedRevision}:gm:${digest(runtime.hidden ?? null)}`, () => ({ document, runtime, geometryKey: digest(document) })).geometryKey };
   return remember(projections, `${world.id}:${world.publishedRevision}:${digest(runtime)}`, () => {
     const shown = projectWorldForPlayer(document, runtime);
     return { ...shown, geometryKey: digest(shown.document) };

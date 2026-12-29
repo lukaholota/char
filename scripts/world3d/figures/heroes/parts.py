@@ -63,10 +63,11 @@ def ribbon(surface,line,width,lift=.0022,k=BRAID,side=0,closed=False,step=.003,c
     c=grid(q,uv,k=k); 
     if (c.normals()*np.repeat(np.concatenate([n,n[:1]]) if closed else n,cols,0)).sum()<0: c.f=c.f[:,::-1]
     return c
-def cord(surface,line,r,k=BRASS,closed=False,step=.003,sink=.25,twisted=False,smooth=1.,**more):
+def cord(surface,line,r,k=None,closed=False,step=.003,sink=.25,twisted=False,smooth=1.,**more):
     p,_=spread(line,step,closed)
     if closed: p=p[:-1]
     if smooth: p=soften(p,smooth,closed)
+    if k is None: k=BRAID if twisted else BRASS
     p,n=surface.land(p); p=p+n*r*(1-sink)*1.; return (rope if twisted else sweep)(p,r,closed=closed,k=k,**more)
 def stitches(surface,line,step=.007,long=.0042,r=.00055,k=GUT,closed=False):
     p,t=spread(line,.0008,closed); p,n=surface.land(p); out=[]; m=max(3,int(long/.0008))
@@ -80,6 +81,9 @@ def line_cloth(c,k,gap=.0028,edge=None):
         if len(q)<4: continue
         p,m=c.v[q],n[q]; way=np.roll(p,-1,0)-np.roll(p,1,0) if closed else np.gradient(p,axis=0); o=unit(np.cross(unit(way),m)); a=np.linspace(0,np.pi,6); ring=p[None]-m[None]*(gap/2*(1-np.cos(a)))[:,None,None]+o[None]*(gap*.62*np.sin(a))[:,None,None]; L=np.concatenate([[0],np.linalg.norm(np.diff(p,axis=0),axis=1).cumsum()]); uv=np.stack(np.broadcast_arrays(L[None],a[:,None]*gap/2),-1); rims.append(grid(ring,uv,closed,c.k[0] if edge is None else edge,flip=False))
     return [c,inner]+rims
+def line_border(c,k,gap=.0028,edge=None,wide=.030):
+    """Підкладка лише смугою вздовж краю: глибше її не видно, а у тісній складці вона пробивала б лице."""
+    far=cKDTree(np.concatenate([c.v[l] for l in borders(c.f)])).query(c.v)[0]; outer,lining,*rims=line_cloth(c,k,gap,edge); return [outer,compact(lining,far[lining.f].min(1)<wide)]+rims
 def edge_of(c,at=0): loop=borders(c.f)[at]; return c.v[loop[:-1] if loop[0]==loop[-1] else loop]
 def bend_noise(rng,shape,sigma): x=gaussian_filter(rng.normal(0,1,shape),sigma,mode="nearest"); return x/x.std()
 LEG_FOLDS=((.865,.0040,.0100,.040,-.6,1.3),(.835,.0044,.0095,.050,-.7,1.3),(.800,.0036,.0095,.046,-.8,1.1),(.765,.0026,.0100,.034,-1.0,1.0),(.860,.0032,.0110,.018,3.0,1.2),(.822,.0030,.0110,-.016,2.8,1.3),

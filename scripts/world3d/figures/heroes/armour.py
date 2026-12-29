@@ -10,10 +10,10 @@ bump=lambda x,w: np.exp(-(x/w)**2)
 
 class Shell:
     """Сітка рядки × стовпці: t — частка вздовж, a — кут довкола; relief(t,a) у метрах додає рельєф."""
-    def __init__(s,C,o,R,t,ang,far,wide=.04): s.C,s.o,s.R,s.t,s.ang,s.far,s.wide=C,o,R,t,ang,far,wide; s.T,s.A=np.broadcast_arrays(t[:,None],ang[None])
+    def __init__(s,C,o,R,t,ang,far,wide=.04): s.C,s.o,s.R,s.t,s.ang,s.far,s.wide,s.along=C,o,R,t,ang,far,wide,ang; s.T,s.A=np.broadcast_arrays(t[:,None],ang[None])
     def make(s,room,k,relief=None,field=None,fine=1,closed=True):
         e=room(s.T,s.A) if callable(room) else room; h=relief(s.T,s.A) if relief else 0; p=s.C[:,None]+s.o*(s.R+e+h)[...,None]
-        uv=np.stack(np.broadcast_arrays(s.ang[None]*s.wide,s.far[:,None]),-1); c=grid(p,uv,closed,k=k)
+        uv=np.stack(np.broadcast_arrays(s.along[None]*s.wide,s.far[:,None]),-1); c=grid(p,uv,closed,k=k)
         if (c.normals()*s.o.reshape(-1,3)).sum()<0: c.f=c.f[:,::-1]
         if field is not None: c=trim(c,np.asarray(field(s.T,s.A),float).reshape(-1))
         return split(c,fine) if fine else c
@@ -35,6 +35,11 @@ def dome_shell(surface,center,pole,front,top,rows=56,cols=120,far_=.2,smooth_=(3
     """Полюсна чаша: t=0 на полюсі, t=1 — кут top; a — довкола полюса від front."""
     center,pole=np.array(center,float),unit(np.array(pole,float)); u=unit(np.array(front,float)-pole*(np.array(front,float)@pole)); v=np.cross(pole,u); ph=np.linspace(.02,1,rows)*top; ang=np.linspace(0,TAU,cols,endpoint=False)
     o=np.cos(ph)[:,None,None]*pole+np.sin(ph)[:,None,None]*(np.cos(ang)[:,None]*u+np.sin(ang)[:,None]*v)[None]; C=np.broadcast_to(center,(rows,3)); d=cast(surface.ray,(center+o*far_).reshape(-1,3),-o.reshape(-1,3)).reshape(rows,cols); R=np.where(np.isnan(d)|(far_-d<.01),np.nan,far_-d); R=fill(R,smooth_); return Shell(C,o,R,np.linspace(.02,1,rows),ang,ph*float(R.mean()),float(R.mean())*.7)
+def close_pole(c,cols):
+    """Чаша dome_shell починається за крок від полюса: дірку закрито віялом до середини."""
+    a=np.arange(cols); fan=np.stack([a,np.roll(a,-1),0*a+len(c.v)],1); o=np.concatenate([c.v,c.v[:cols].mean(0)[None]]); tilt=lambda f:np.cross(o[f[:,1]]-o[f[:,0]],o[f[:,2]]-o[f[:,0]]).sum(0)
+    if tilt(fan)@tilt(c.f[:cols*2])<0: fan=fan[:,::-1]
+    return Cloth(o,np.concatenate([c.uv,c.uv[:cols].mean(0)[None]]),np.concatenate([c.f,fan]),c.k[0])
 
 def skirt_shell(b,walls,top,low,cols=300,step=.006,flare=.16,center=.03,extra=None):
     """Поли від пояса: ніде не вужчі за те, що під ними."""
@@ -62,9 +67,9 @@ def outward(c,inside):
     if (c.normals()*(c.v-inside)).sum()<0: c.f=c.f[:,::-1]
     return c
 
-def sleeve_tube(b,room,k,relief=None,upto=.92,cols=112,rows=150,start=.0,rounded=True):
+def sleeve_tube(b,room,k,relief=None,upto=.92,cols=112,rows=150,start=-.10,rounded=True):
     """Рукав одним полотном крізь лікоть: t від плеча до зап'ястя."""
-    A,E,W=[b.joint(n+"_l") for n in ("upperarm","lowerarm","hand")]; axis,far=walk([A+(E-A)*-.10,E+[.004,-.004,-.004],E+(W-E)*upto],.004); f=np.linspace(0,far[-1],rows); axis=np.stack([np.interp(f,far,axis[:,k_]) for k_ in range(3)],1); ring,_=tube(axis,np.ones(rows),cols); o=ring-axis[:,None]; r=cast(b.limb(b.arm["l"],.2),np.repeat(axis,cols,0),o.reshape(-1,3)).reshape(rows,cols); r=np.where(r>.095,np.nan,r); cap=np.interp(f/far[-1],[0,.2,1],[.074,.062,.05]); r=np.minimum(fill(np.where(np.isnan(r),cap[:,None],r)),cap[:,None])
+    A,E,W=[b.joint(n+"_l") for n in ("upperarm","lowerarm","hand")]; axis,far=walk([A+(E-A)*start,E+[.004,-.004,-.004],E+(W-E)*upto],.004); f=np.linspace(0,far[-1],rows); axis=np.stack([np.interp(f,far,axis[:,k_]) for k_ in range(3)],1); ring,_=tube(axis,np.ones(rows),cols); o=ring-axis[:,None]; r=cast(b.limb(b.arm["l"],.2),np.repeat(axis,cols,0),o.reshape(-1,3)).reshape(rows,cols); r=np.where(r>.095,np.nan,r); cap=np.interp(f/far[-1],[0,.2,1],[.074,.062,.05]); r=np.minimum(fill(np.where(np.isnan(r),cap[:,None],r)),cap[:,None])
     s=Shell(axis,o,r,f/far[-1],np.linspace(0,TAU,cols,endpoint=False),f,.045); c=s.make(room,k,relief,fine=0); out=armhole(c.v); c=trim(c,(c.v[:,0]-.165)*1.); return split(c),s
 
 def glove(b,k=LEATHER,gap=.0026,low=.34):
@@ -98,33 +103,37 @@ def hold(cloths,how): return [(c,how) for c in merge_list(cloths)]
 
 def chest(b,room,k,neck,low=WAIST-.03,gap=.004,fine=1,relief=None):
     """Полотно по тулубу від пояса до шиї; neck(v) — до якої висоти сягає."""
-    t=torso_of(b); a=np.searchsorted(t.ys,low); p,uv=t.shell(lambda th,y:(room(th,y) if callable(room) else room)+(relief(th,y) if relief else 0),a); c=grid(p,uv,True,flip=True,k=k); face(b,c); c.v=raise_off(b,c.v,.8*float(np.min(room(t.th,1.45+0*t.th)) if callable(room) else room)); c=trim(c,np.minimum.reduce([neck(c.v)-c.v[:,1],armhole(c.v)+gap,off_neck(b,c.v)])); return split(c,fine) if fine else c
+    t=torso_of(b); a=np.searchsorted(t.ys,low); p,uv=t.shell(lambda th,y:(room(th,y) if callable(room) else room)+(relief(th,y) if relief else 0),a); c=grid(p,uv,True,flip=True,k=k); face(b,c); least=.8*float(np.min(room(t.th,1.45+0*t.th)) if callable(room) else room); c.v=raise_off(b,c.v,least); relax(c,16,.5,ease(1.49,1.45,c.v[:,1])); c.v=raise_off(b,c.v,least); c=trim(c,np.minimum.reduce([neck(c.v)-c.v[:,1],armhole(c.v)+gap,off_neck(b,c.v)])); return split(c,fine) if fine else c
 def raise_off(b,v,least):
     """На схилі плеча горизонтальний запас замалий: дотягує полотно до least по нормалі шкіри."""
     s=once("skin",lambda:Surface(Cloth(b.v,b.v[:,:2],b.f)))
     for _ in range(2): n,q=s.near(v,9); d=((v-q)*n).sum(1); v=v+n*(np.clip(least-d,0,.03)*ease(1.36,1.42,v[:,1])*ease(-.03,-.01,d))[:,None]
-    return v
+    n,far,faced=from_neck(b,v); return v+n*(np.clip(least-far,0,.035)*faced*ease(1.43,1.46,v[:,1]))[:,None]
+def from_neck(b,v):
+    """Напрям від шкіри шиї, відстань до неї і чи точка справді навпроти неї: за краєм шиї знак відстані випадковий."""
+    n,q=once("bust",lambda:Surface(Cloth(b.hv,b.hv[:,:2],b.hf))).near(v); far=((v-q)*n).sum(1); return n,far,(v[:,1]>1.43)&(np.linalg.norm(v-q-n*far[:,None],axis=1)<.008)
 def off_neck(b,v,gap=.0035):
     """Відстань до шкіри шиї: полотно закінчується довкола неї, а не всередині."""
-    n,q=once("bust",lambda:Surface(Cloth(b.hv,b.hv[:,:2],b.hf))).near(v); return np.where(v[:,1]>1.43,((v-q)*n).sum(1)-gap,.05)
+    _,far,faced=from_neck(b,v); return np.where(faced,far-gap,.05)
 def opening(front,back,width=(0,.03,.06,.09,.13),at=.012): return lambda v:np.where(v[:,2]>at,np.interp(np.abs(v[:,0]),width,front),np.interp(np.abs(v[:,0]),[.080,.105,.140],[back,back+.035,1.62]))
 def neck_loop(c): e=max((e for e in list_edges(c) if e[:,1].max()>1.44 and np.abs(e[:,0]).min()<.02),key=lambda e:e[:,1].mean()); return soften(spread(e,.003,True)[0][:-1],3,True)
 def rim(s,e,width,lift=.0016,k=BRAID,cols=9): return max((ribbon(s,e,width,lift,k,side=g,closed=True,cols=cols) for g in (1,-1)),key=lambda r:np.isfinite(cast(s.ray,r.v+s.near(r.v)[0]*.01,-s.near(r.v)[0])).mean())
-def hem_band(cloths,edges,width,k=BRAID,lift=.0013):
-    """Кайма — смуга самого полотна (перше в cloths), а не стрічка поверх нього: не ховається у складках на жодному рівні деталізації."""
-    c,*rest=cloths; loops=[spread(e,.003,True) for e in edges]; pts=np.concatenate([p for p,_ in loops]); along=np.concatenate([t for _,t in loops]); whole=np.concatenate([np.full(len(t),t[-1]) for _,t in loops]); far,at=cKDTree(pts).query(c.v); band=trim(c,width-far); d,i=cKDTree(pts).query(band.v)
-    x=np.clip(d/width,0,1); band.v=band.v+band.normals()*(lift*np.sin(np.pi*x)**.5)[:,None]; band.uv=np.stack([along[i],x],1); band.k[:]=k
-    t=band.uv[band.f,0]; wrap=np.ptp(t,1)>whole[i][band.f[:,0]]*.6; low=(t<whole[i][band.f]*.5)&wrap[:,None]; old=band.f[low]
-    if len(old): new=np.arange(len(old))+len(band.v); f=band.f.copy(); f[low]=new; band=Cloth(np.concatenate([band.v,band.v[old]]),np.concatenate([band.uv,band.uv[old]+np.stack([whole[i][old],0*old],1)]),f,band.k)
-    return [trim(c,far-width),band,*rest]
+def hem_band(cloths,edges,width,k=BRAID,lift=.0013,only=None):
+    """Кайма — смуга самого полотна (перше в cloths). Полотно, кайма й виворіт ділять точки на лінії барви, тож спрощення рухає їх разом і край не рветься зубцями."""
+    c,lining,*rest=cloths; loops=[spread(e,.003,True) for e in edges]; pts=np.concatenate([p for p,_ in loops]); along=np.concatenate([t for _,t in loops]); whole=np.concatenate([np.full(len(t),t[-1]) for _,t in loops]); tree=cKDTree(pts); far=tree.query(c.v)[0]; inside=width-far if only is None else np.minimum(width-far,only(c))
+    c,f=settle_line(c,inside); lining,_=settle_line(lining,inside); mine=is_inside(c,f); plain,band=compact(c,~mine),compact(c,mine); d,i=tree.query(band.v); x=np.clip(d/width,0,1); seam=np.isin(band.ids,plain.ids)
+    band.v=band.v+band.normals()*np.where(seam,0,lift*np.sin(np.pi*x)**.5)[:,None]; band.uv=np.stack([along[i],x],1); t=band.uv[band.f,0]; wrap=np.ptp(t,1)>whole[i][band.f[:,0]]*.6; low=(t<whole[i][band.f]*.5)&wrap[:,None]; ids,back=np.unique(band.f[low],return_inverse=True)
+    pick=np.r_[np.arange(len(band.v)),ids]; faces=band.f.copy(); faces[low]=len(band.v)+back.reshape(-1); uv=band.uv[pick]+np.stack([np.r_[np.zeros(len(band.v)),whole[i][ids]],0*pick],1)
+    join=lambda a,v,u,kind:Cloth(np.concatenate([a.v,v]),np.concatenate([a.uv,u]),np.concatenate([a.f,faces+len(a.v)]),np.r_[a.k,np.full(len(faces),kind)],hemmed=True); turn=lambda a:Cloth(a.v,a.uv,a.f[:,::-1],a.k,hemmed=True)
+    return [join(plain,band.v[pick],uv,k),turn(join(turn(compact(lining,~mine)),compact(lining,mine).v[pick],uv*[1,width],lining.k[0])),*rest]
 def hang(sh,room,k,fold,below,least=.0055):
     """Полотно по плечу: складки йдуть по нормалі, тож лягають і на схил плеча, а не лише назовні від шиї."""
     lie=np.sin(np.arccos(np.clip(sh.o[...,1],-1,1))); soft=lambda x,a,b_: gaussian_filter(x,(a,b_),mode=("nearest","wrap")); cols=sh.R.shape[1]; far=soft(maximum_filter(sh.R,(7,cols//50|1),mode=("nearest","wrap")),4,cols/80); far=np.maximum(far,soft(far,6,cols/40)); far=lerp(far,soft(far,4,cols/22),ease(.42,.28,sh.T)); sh.R=np.maximum.accumulate(far*lie,0)/lie; c=sh.make(room,k,None,None,fine=0); c.v=c.v+c.normals()*np.asarray(fold(sh.T,sh.A)).reshape(-1,1); wall=Surface(*below)
     for _ in range(2): n=c.normals(); top=cast(wall.ray,c.v+n*.05,-n); lack=np.where(np.isnan(top)|(top>.05+least),0,least+.05-top).reshape(sh.R.shape); lack=maximum_filter(lack,(3,3),mode=("nearest","wrap")); c.v=c.v+n*np.maximum(lack,soft(lack,2.5,3)).reshape(-1,1)
     return c
-def arm_cloth(b,room,k,relief=None,upto=.92,fine=1,keep=None,start=.165):
+def arm_cloth(b,room,k,relief=None,upto=.92,fine=1,keep=None,start=.165,root=-.10):
     """Лівий рукав; room(T,A,o) бачить напрямок променя, тож рукав може звисати."""
-    _,s=sleeve_tube(b,.01,k,upto=upto); c=s.make(lambda T,A:room(T,A,s.o) if callable(room) else room,k,relief,None,fine=0); f=c.v[:,0]-start
+    _,s=sleeve_tube(b,.01,k,upto=upto,start=root); c=s.make(lambda T,A:room(T,A,s.o) if callable(room) else room,k,relief,None,fine=0); f=c.v[:,0]-start
     if keep is not None: f=np.minimum(f,np.asarray(keep(s.T,s.A),float).reshape(-1))
     c=trim(c,f); return (split(c,fine) if fine else c),s
 RING=np.array([0,1.36,.012])

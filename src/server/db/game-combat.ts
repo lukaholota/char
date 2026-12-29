@@ -7,6 +7,7 @@ import {
   clampInitiative,
   findCombatOrder,
   findCreatureInitiativeBonus,
+  findCurrentCombatantId,
   findTurnIndex,
   isHeroAtScene,
   moveTurn,
@@ -88,7 +89,7 @@ export async function endOwnCombatTurn(sessionId: number, userId: number, combat
   const ended = await prisma.$transaction(async (tx) => {
     const state = await lockCombatState(tx, sessionId);
     if (state.round === null) return fail("no_combat");
-    if (state.currentCombatantId !== combatantId) return fail("turn_moved");
+    if (findCurrentCombatantId(await readCombatOrder(tx, sessionId, state.sceneId), state) !== combatantId) return fail("turn_moved");
     const current = await tx.gameCombatant.findFirst({ where: { id: combatantId, gameSessionId: sessionId }, select: { persId: true } });
     if (!current?.persId || !(await tx.gameSessionMember.count({ where: { gameSessionId: sessionId, userId, persId: current.persId } }))) return fail("forbidden");
     return moveCombatTurn(tx, sessionId, { ...state, round: state.round }, 1);
@@ -150,10 +151,14 @@ async function removeQueuedCombatants(tx: Transaction, sessionId: number, state:
   const order = await readCombatOrder(tx, sessionId, state.sceneId);
   const deleted = await tx.gameCombatant.deleteMany({ where: { id: { in: ids }, gameSessionId: sessionId } });
   if (!deleted.count) return false;
-  const removed = new Set(ids);
+  await passTurnToRemaining(tx, sessionId, state, order, (id) => !ids.includes(id));
+  return true;
+}
+
+async function passTurnToRemaining(tx: Transaction, sessionId: number, state: CombatState & { round: number }, order: CombatantRow[], isLeft: (id: number) => boolean) {
   const index = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
-  const remaining = order.filter((row) => !removed.has(row.id));
-  const nearest = order.slice(index).find((row) => !removed.has(row.id));
+  const remaining = order.filter((row) => isLeft(row.id));
+  const nearest = order.slice(index).find((row) => isLeft(row.id));
   const next = nearest ?? remaining[0];
   const wraps = !nearest && next !== undefined;
   await tx.gameSession.update({ where: { id: sessionId }, data: {
@@ -161,7 +166,6 @@ async function removeQueuedCombatants(tx: Transaction, sessionId: number, state:
     combatTurn: next ? remaining.findIndex((row) => row.id === next.id) : 0,
     combatCurrentCombatantId: next?.id ?? null,
   } });
-  return true;
 }
 
 export async function addMissingCombatants(sessionId: number, userId: number, pick: CombatPick = null): Promise<GameSessionResult<{ addedCount: number }>> {
@@ -216,6 +220,17 @@ async function keepTurnOnCurrentCombatant(tx: Transaction, sessionId: number, st
   const order = await readCombatOrder(tx, sessionId, state.sceneId);
   const index = findTurnIndex(order.map((row) => row.id), state.currentCombatantId, state.turn ?? 0);
   await tx.gameSession.update({ where: { id: sessionId }, data: { combatTurn: index, combatCurrentCombatantId: order[index]?.id ?? null } });
+}
+
+/// Істота, прибрана з мапи у свій хід, передає його наступному; якщо вона ходила останньою, починається новий раунд.
+export async function removeKeepingTurn<Removed>(tx: Transaction, sessionId: number, remove: () => Promise<Removed>): Promise<Removed> {
+  const state = await lockCombatState(tx, sessionId);
+  if (state.round === null) return remove();
+  const before = await readCombatOrder(tx, sessionId, state.sceneId);
+  const removed = await remove();
+  const left = new Set((await readCombatOrder(tx, sessionId, state.sceneId)).map((row) => row.id));
+  await passTurnToRemaining(tx, sessionId, { ...state, round: state.round }, before, (id) => left.has(id));
+  return removed;
 }
 
 function collectKnownPresence(known: { persId: number | null; gameMapCreatureId: number | null }[]): CombatPresence {

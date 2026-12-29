@@ -17,6 +17,7 @@ import {
   setCombatantInitiativeAction,
   startCombatAction,
 } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { moveTurn as moveTurnPosition, type CombatantView, type CombatPick, type CombatView } from "@/rules/game-combat";
@@ -25,6 +26,7 @@ import { changeRollTarget } from "./RoomRollTarget";
 import { PortraitScaleHandle } from "./PortraitScaleHandle";
 import { CARD_WIDTH, CombatantItem, CombatantPortrait, SpotlightPortraitButton, usePortraitScaleStyle } from "./CombatantItem";
 import { usePortraitSpotlight, type PortraitSpotlightInput } from "./use-token-conditions";
+import { WorldPortraitButton, WorldPortraitsContext } from "./world-portraits";
 import { sendOptimistic, useOptimistic } from "./optimistic-values";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 
@@ -82,7 +84,8 @@ function useCombatCommand() {
   const [isPending, startTransition] = useTransition();
   const run = <T,>(command: () => Promise<CommandResult<T>>, onDone?: (value: T) => void) =>
     startTransition(async () => {
-      const result = await command();
+      const result = await askServer(command());
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       onDone?.(result.value);
       router.refresh();
@@ -139,6 +142,7 @@ export function PartyPortraits({ view, placement }: { view: GameSessionView; pla
   return (
     <div style={portraitScaleStyle} className={cn("min-w-0 [container-type:inline-size]", isCompact && (placement?.isOverMap ? "hidden" : "hidden [@container(min-width:40rem)]:block"))}>
       <div className="group/portraits pointer-events-auto mx-auto flex w-fit max-w-full items-center gap-1">
+        <span aria-hidden className={cn("shrink-0 rounded-md px-1 text-sm text-slate-400", placement?.isOverMap && cn(OVER_MAP, "text-slate-100"))}>Герої</span>
         <ul aria-label="Герої" className="flex min-w-0 gap-3 overflow-x-auto px-2.5 pb-2.5 pt-4">
           {heroes.map((hero) => (
             <li key={hero.heroId} className={cn("shrink-0", CARD_WIDTH)}>
@@ -155,12 +159,11 @@ export function PartyPortraits({ view, placement }: { view: GameSessionView; pla
 
 function PartyHeroPortrait({ hero, spotlight: spotlightInput }: { hero: HeroMember; spotlight: PortraitSpotlightInput }) {
   const spotlight = usePortraitSpotlight(spotlightInput);
+  const worldPortraits = useContext(WorldPortraitsContext);
   const name = hero.persName ?? hero.name;
-  return (
-    <SpotlightPortraitButton control={spotlight.control} name={name}>
-      <CombatantPortrait creature={null} avatarUrl={hero.avatarUrl} name={name} isCurrent={false} isDown={hero.lifeState.kind === "dead"} spotlight={spotlight.style} />
-    </SpotlightPortraitButton>
-  );
+  const portrait = <CombatantPortrait creature={null} avatarUrl={hero.avatarUrl} name={name} isCurrent={false} isDown={hero.lifeState.kind === "dead"} spotlight={spotlight.style} />;
+  if (worldPortraits) return <WorldPortraitButton portraits={worldPortraits} actorKey={`hero:${hero.heroId}`} name={name}>{portrait}</WorldPortraitButton>;
+  return <SpotlightPortraitButton control={spotlight.control} name={name}>{portrait}</SpotlightPortraitButton>;
 }
 
 /// world — над відкритим 3D-світом: один рядок навіть на телефоні, бо кожен зайвий забирає місце в полотна.
@@ -278,14 +281,21 @@ function findTurnAfter(combat: CombatView, step: 1 | -1): TurnShown {
   return { round: next.round, currentId: combat.combatants[next.index]?.id ?? combat.currentId };
 }
 
+/// Між двома своїми ходами гравця могла стати істота, якої він не бачить: до відповіді сервера хід нічий.
+function findTurnAfterOwn(combat: CombatView): TurnShown {
+  const next = findTurnAfter(combat, 1);
+  return next.currentId === combat.currentId ? { ...next, currentId: null } : next;
+}
+
 const owesInitiative = (combat: CombatView, userId: number | null) => userId !== null && combat.combatants.some(({ hero, initiative }) => hero?.userId === userId && initiative === null);
 
 /// Гравцю — скільки ходів до його героя: можна готуватися, поки ходять інші.
 function describeCurrentTurn(combat: CombatView, myUserId: number | null, areRollsHere: boolean): string {
   const currentIndex = combat.combatants.findIndex((combatant) => combatant.id === combat.currentId);
   const current = combat.combatants[currentIndex];
-  if (!current) return "У черзі нікого немає";
+  if (combat.combatants.length === 0) return "У черзі нікого немає";
   if (owesInitiative(combat, myUserId)) return areRollsHere ? "Киньте ініціативу з листа — вона стане в чергу сама" : "Ініціативи не видно: кидки йдуть не сюди";
+  if (!current) return "Хід майстра";
   if (myUserId !== null && current.hero?.userId === myUserId) return "Ваш хід";
   const myIndex = myUserId === null ? -1 : combat.combatants.findIndex((combatant) => combatant.hero?.userId === myUserId);
   const name = current.hero?.name ?? current.creature?.label;
@@ -296,7 +306,7 @@ function describeCurrentTurn(combat: CombatView, myUserId: number | null, areRol
 
 function EndOwnTurnButton({ sessionId, combat, combatantId, className }: { sessionId: number; combat: CombatView; combatantId: number; className: string }) {
   const endTurn = async () => {
-    const result = await sendOptimistic(findTurnKey(sessionId), findTurnAfter(combat, 1), () => endOwnCombatTurnAction(sessionId, combatantId));
+    const result = await sendOptimistic(findTurnKey(sessionId), findTurnAfterOwn(combat), () => endOwnCombatTurnAction(sessionId, combatantId));
     if (result.ok) captureGameEvent("game_combat_turn_advanced", { step: 1 });
   };
   return (

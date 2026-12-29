@@ -3,20 +3,23 @@ import { findItemChargeRules } from "@/rules/magic-item-charge-text";
 import { isStackableMagicItem } from "@/rules/magic-item-quantity";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { canTouchThing } from "@/rules/world3d/combat/touch";
-import { asksGmForLoot, describeDisguise, describeLootName, findLootSpot, isLootAllowed, isLootHolder, isLootLook, LOOT_WORLD_LIMIT, toLootThing, type LootItemRef } from "@/rules/world3d/loot";
+import { asksGmForLoot, describeDisguise, describeLootName, findLootSpot, findLyingAt, isLootAllowed, isLootHolder, isLootLook, LOOT_WORLD_LIMIT, toLootThing, type LootItemRef } from "@/rules/world3d/loot";
+import type { LootSource } from "@/rules/world3d/loot-shapes";
+import type { WorldNode } from "@/rules/world3d/nodes";
 import type { WorldCommand } from "@/rules/world3d/protocol";
+import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { WorldActor } from "@/server/db/game-world-actors";
 import { toJson } from "@/server/db/game-world-documents";
-import { findBagSource, isItemOfPersRuleset, putIntoBag, takeOutOfBag, translateArmor, translateWeapon, type LootState } from "@/server/db/game-world-loot-items";
+import { findBagSource, isItemOfPersRuleset, putIntoBag, takeOutOfBag, toMagicSource, translateArmor, translateWeapon, type LootState } from "@/server/db/game-world-loot-items";
 import { findActor, isInTurn, PlanRefusal, refuse, refuseIdle, toColumns, type Plan, type Planned, type PlanResult, type Refusal, type Scene, type Transaction } from "@/server/db/game-world-scene";
 import { canCommandActor } from "@/server/db/game-worlds";
 
 type LootCommand<Kind extends WorldCommand["kind"]> = Extract<WorldCommand, { kind: Kind }>;
 type Hero = { actor: WorldActor; memberId: number; persId: number };
-type LootSpot = { at: Vec3Mm; nodeId: string | null };
+export type LootSpot = { at: Vec3Mm; nodeId: string | null };
 
-export const LOOT_ROW_INCLUDE = { magicItem: { select: { name: true, ruleset: true, homebrewEntry: { select: { homebrewEntryId: true } } } }, weapon: { select: { name: true } }, armor: { select: { name: true } } } as const;
+export const LOOT_ROW_INCLUDE = { magicItem: { select: { name: true, engName: true, itemType: true, ruleset: true, baseWeapon: { select: { name: true } }, baseArmor: { select: { name: true } }, homebrewEntry: { select: { homebrewEntryId: true } } } }, weapon: { select: { name: true } }, armor: { select: { name: true } } } as const;
 const findLootRow = (db: Transaction | typeof prisma, worldId: number, id: number) => db.gameWorldLoot.findFirst({ where: { id, worldId }, include: LOOT_ROW_INCLUDE });
 export type LootRow = NonNullable<Awaited<ReturnType<typeof findLootRow>>>;
 type LootNames = Pick<LootRow, "id" | "magicItem" | "weapon" | "armor">;
@@ -27,11 +30,15 @@ export async function listLootRows(worldId: number): Promise<LootRow[]> {
     prisma.gameWorldLoot.findMany({ where: { worldId }, orderBy: { id: "asc" } }),
     prisma.$queryRaw<LootNames[]>`
       SELECT l.loot_id AS id,
-        CASE WHEN m.magic_item_id IS NOT NULL THEN jsonb_build_object('name', m.name, 'ruleset', m.ruleset, 'homebrewEntry', CASE WHEN h.homebrew_entry_id IS NOT NULL THEN jsonb_build_object('homebrewEntryId', h.homebrew_entry_id) END) END AS "magicItem",
+        CASE WHEN m.magic_item_id IS NOT NULL THEN jsonb_build_object('name', m.name, 'engName', m.eng_name, 'itemType', m.item_type, 'ruleset', m.ruleset,
+          'baseWeapon', CASE WHEN bw.weapon_id IS NOT NULL THEN jsonb_build_object('name', bw.name) END, 'baseArmor', CASE WHEN ba.armor_id IS NOT NULL THEN jsonb_build_object('name', ba.name) END,
+          'homebrewEntry', CASE WHEN h.homebrew_entry_id IS NOT NULL THEN jsonb_build_object('homebrewEntryId', h.homebrew_entry_id) END) END AS "magicItem",
         CASE WHEN w.weapon_id IS NOT NULL THEN jsonb_build_object('name', w.name) END AS weapon,
         CASE WHEN a.armor_id IS NOT NULL THEN jsonb_build_object('name', a.name) END AS armor
       FROM game_world_loot l
       LEFT JOIN magic_item m USING (magic_item_id)
+      LEFT JOIN weapon bw ON bw.weapon_id = m.base_weapon_id
+      LEFT JOIN armor ba ON ba.armor_id = m.base_armor_id
       LEFT JOIN homebrew_entry h ON h.magic_item_id = m.magic_item_id
       LEFT JOIN weapon w ON w.weapon_id = l.weapon_id
       LEFT JOIN armor a ON a.armor_id = l.armor_id
@@ -53,6 +60,9 @@ export function findLootTrueName({ magicItem, weapon, armor, state }: LootRow): 
   const own = state as LootState | null;
   return magicItem?.name ?? (weapon ? own?.weapon?.overrideName || translateWeapon(weapon.name) : own?.armor?.overrideName || translateArmor(armor?.name ?? "Річ"));
 }
+/// Рядок із назвою каталогу для вигляду речі; у відповідь гравцеві він не йде.
+export const toLootSource = ({ magicItem, weapon, armor }: Pick<LootRow, "magicItem" | "weapon" | "armor">): LootSource =>
+  magicItem ? toMagicSource(magicItem) : weapon ? { kind: "weapon", name: weapon.name } : { kind: "armor", name: armor?.name ?? "" };
 /// Під цією назвою річ знає гравець, поки її не впізнано.
 export const findLootShownName = (row: LootRow) => (row.isUnidentified ? describeDisguise(row.disguiseName, readLootLook(row)) : findLootTrueName(row));
 
@@ -123,19 +133,40 @@ function findHand(scene: Scene, ref: LootCommand<"loot-take">["actor"]): Hero | 
 
 const canReach = ({ space, document }: Pick<Scene, "space" | "document">, { at, size }: WorldActor, spot: LootSpot) => canTouchThing(space, document.nodes, toLootThing("hand", "", spot), at, findActorBody(size));
 
-/// Єдине правило «глядач знає про цю річ»: за ним і показуємо, і відповідаємо. Вміст скрині знає лише той, хто до неї дотягнеться.
-export const isLootSeen = (scene: Pick<Scene, "viewer" | "space" | "document" | "seesAt"> & { actors: readonly WorldActor[] }, { isHidden }: Pick<LootRow, "isHidden">, spot: LootSpot) =>
-  scene.viewer.isGm || (!isHidden && (spot.nodeId === null
-    ? scene.seesAt({ ownerUserId: null, size: "TINY" }, spot.at)
-    : scene.actors.some((actor) => actor.ref.kind === "hero" && actor.ownerUserId === scene.viewer.userId && canReach(scene, actor, spot))));
+export type LootScene = Pick<Scene, "viewer" | "space" | "document" | "whole" | "seesAt"> & { actors: readonly WorldActor[] };
+/// Єдине правило «глядач знає про цю річ і бачить її ось тут»: за ним і показуємо, і відповідаємо. Вміст скрині знає лише той, хто до неї дотягнеться.
+export function createLootSight(scene: LootScene): (row: LootRow) => LootSpot | null {
+  const { viewer, document, space, whole, actors, seesAt } = scene;
+  const everyNode = [...whole.nodes, ...whole.hidden];
+  let unseen: WorldSpace | undefined;
+  const loadUnseen = () => (unseen ??= buildUnseenSpace(everyNode, document.nodes));
+  const settle = (spot: LootSpot): LootSpot | null => {
+    const at = spot.nodeId === null ? findLyingAt(spot.at, space, loadUnseen) : spot.at;
+    return at && { ...spot, at };
+  };
+  const isSeen = ({ at, nodeId }: LootSpot) => (nodeId === null
+    ? seesAt({ ownerUserId: null, size: "TINY" }, at)
+    : actors.some((actor) => actor.ref.kind === "hero" && actor.ownerUserId === viewer.userId && canReach(scene, actor, { at, nodeId })));
+  return (row) => {
+    const placed = findLootSpot({ at: [row.xMm, row.yMm, row.zMm], nodeId: row.nodeId }, everyNode, document.nodes);
+    const spot = placed && settle(placed);
+    if (viewer.isGm) return spot ?? placed;
+    return spot && !row.isHidden && isSeen(spot) ? spot : null;
+  };
+}
+
+function buildUnseenSpace(nodes: readonly WorldNode[], shown: readonly WorldNode[]): WorldSpace {
+  const known = new Set(shown.map(({ id }) => id));
+  return buildWorldSpace(nodes.filter(({ id }) => !known.has(id)));
+}
 
 export async function planTakeLoot(scene: Scene, { actor, lootId, quantity }: LootCommand<"loot-take">): Promise<Planned> {
   const hero = findHand(scene, actor);
   if ("reason" in hero) return hero;
   const row = await findLootRow(prisma, scene.world.id, lootId);
   const { isGm } = scene.viewer;
-  const spot = row && findLootSpot({ at: [row.xMm, row.yMm, row.zMm], nodeId: row.nodeId }, scene.whole.nodes, scene.document.nodes);
-  if (!row || !spot || !isLootSeen(scene, row, spot)) return refuse("gone", TAKEN);
+  const spot = row && createLootSight(scene)(row);
+  if (!row || !spot) return refuse("gone", TAKEN);
   if (!isGm && !isLootAllowed(row, hero.memberId)) return refuse("forbidden", "Майстер лишив це для інших");
   if (!isGm && !canReach(scene, hero.actor, spot)) return refuse("too_far");
   if (!(await isItemOfPersRuleset(hero.persId, readLootItem(row)))) return refuse("invalid", OTHER_EDITION);

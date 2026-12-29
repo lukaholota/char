@@ -2,7 +2,8 @@ import type { DyeName } from "../creatures/creature-dyes";
 import { BODIES, buildModelKey, CREATURE_PARTS, findDonors, type BodyName, type CreaturePart, type CreatureRecipe } from "../creatures/creature-recipe";
 
 export const DYE_TITLES: Record<DyeName, string> = {
-  timber: "Сіро-буре", dire: "Темно-буре", frost: "Снігове", worg: "Чорно-руде", griffon: "Золотисто-буре", python: "Піщане", hunter: "Руде", ogre: "Землисте", viper: "Оливкове", phase: "Синьо-фіолетове",
+  timber: "Сіро-буре", dire: "Темно-буре", frost: "Снігове", worg: "Чорно-руде", griffon: "Золотисто-буре", python: "Піщане", hunter: "Руде", ogre: "Землисте", viper: "Оливкове", phase: "Синьо-фіолетове", rat: "Щуряче",
+  redCap: "Червона шапка", ochreCap: "Вохриста шапка", violetCap: "Фіолетова шапка",
   greySlime: "Попелясте", ochreJelly: "Вохристе", blackPudding: "Смоляне", redScale: "Червоне", blackScale: "Чорне", blueScale: "Синє", greenScale: "Зелене", whiteScale: "Біле",
   brassScale: "Латунне", bronzeScale: "Бронзове", copperScale: "Мідне", goldScale: "Золоте", silverScale: "Срібне",
 };

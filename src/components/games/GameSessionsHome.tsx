@@ -9,6 +9,7 @@ import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { copyGameSessionAction, createGameSessionAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { countWithWordUk } from "@/lib/ukrainian-plural";
 import { cn } from "@/lib/utils";
@@ -80,7 +81,8 @@ function CreateGameSessionCard({ title = "Нова кампанія для па�
     const trimmed = name.trim();
     if (!trimmed) return void setName("");
     startTransition(async () => {
-      const result = await createGameSessionAction(trimmed);
+      const result = await askServer(createGameSessionAction(trimmed));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       activate({ id: result.value.id, name: trimmed });
       router.push(gamesHref(`/games/${result.value.id}`));
@@ -160,7 +162,8 @@ function CopyCampaignButton({ session }: { session: GameSessionListItem }) {
     const isConfirmed = await askToConfirm({ title: `Скопіювати «${session.name}»?`, description: "Нова кампанія отримає всі сцени, істот і правила. Гравці, їхні персонажі та журнал лишаться в цій.", confirmLabel: "Скопіювати" });
     if (!isConfirmed) return;
     startTransition(async () => {
-      const result = await copyGameSessionAction(session.id);
+      const result = await askServer(copyGameSessionAction(session.id));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       toast.success(`Створено «${result.value.name}»`);
       router.refresh();

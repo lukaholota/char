@@ -8,12 +8,14 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { bindGameSessionPersAction, toggleRoomHeroAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { translateValue } from "@/lib/components/characterCreator/infoUtils";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import type { BindablePers, GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
 import { GameAvatar } from "./GameAvatar";
 import { ROOM_CARD } from "./GameRoomSidebar";
+import { changeRollTarget } from "./RoomRollTarget";
 import { useRoomHeroSheetOpener } from "./use-room-hero-sheet";
 import { useGamesHref } from "./use-games-href";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
@@ -135,7 +137,8 @@ function PersPickerDialog({ view, options, isOpen, onOpenChange }: { view: GameS
   const toggle = (persId: number) => {
     setPendingPersId(persId);
     startTransition(async () => {
-      const result = await toggleRoomHeroAction(view.id, persId);
+      const result = await askServer(toggleRoomHeroAction(view.id, persId));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       captureGameEvent("game_pers_bound", { has_pers: true, option_count: options.length });
       router.refresh();
@@ -143,7 +146,8 @@ function PersPickerDialog({ view, options, isOpen, onOpenChange }: { view: GameS
   };
   const playWithoutHero = () => {
     startTransition(async () => {
-      const result = await bindGameSessionPersAction(view.id, null);
+      const result = await askServer(bindGameSessionPersAction(view.id, null));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       captureGameEvent("game_pers_bound", { has_pers: false, option_count: options.length });
       onOpenChange(false);
@@ -180,7 +184,8 @@ function PersPickerDialog({ view, options, isOpen, onOpenChange }: { view: GameS
           <p className="text-sm text-slate-300">
             {options.length ? "Потрібен новий герой?" : "У вас ще немає персонажів."} Готовий герой потрібного рівня займе хвилину; назад у кампанію поверне плашка «Журнал» унизу екрана.
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          {/* Плашка повернення є лише в кімнати, куди йдуть кидки. */}
+          <div className="grid gap-2 sm:grid-cols-2" onClickCapture={() => changeRollTarget(view, true)}>
             <Button asChild variant={options.length ? "outline" : "default"} className="h-12 text-base"><Link href={gamesHref("/char/presets")}>Взяти готового персонажа</Link></Button>
             <Button asChild variant="outline" className="h-12 text-base"><Link href={gamesHref("/char/create")}>Створити свого</Link></Button>
           </div>

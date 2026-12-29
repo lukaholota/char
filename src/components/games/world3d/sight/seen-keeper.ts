@@ -114,7 +114,7 @@ export class SeenKeeper {
   }
 }
 
-const isWorthRetrying = (error: unknown) => !(error instanceof WorldRequestError) || error.status === 429 || error.status >= 500;
+export const isWorthRetrying = (error: unknown) => !(error instanceof WorldRequestError) || error.status === 429 || error.status >= 500;
 
 function readReserve(key: string) {
   try {

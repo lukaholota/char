@@ -8,6 +8,7 @@ import { WorldRoom, type WorldRoomProps } from "@/components/games/world3d/World
 const { open, restore } = vi.hoisted(() => ({ open: vi.fn(), restore: vi.fn() }));
 vi.mock("@/components/games/world3d/session/world-session", () => ({ WorldSession: { open } }));
 vi.mock("@/components/games/world3d/keep-place", () => ({ rememberPlace: () => ({ snapshot: { geometryKey: "останній" } }), restorePlace: restore }));
+vi.mock("@/components/games/use-room-hero-sheet", () => ({ useRoomHeroSheetOpener: () => vi.fn() }));
 vi.mock("@/components/games/world3d/WorldCards", () => ({ WorldCards: () => null }));
 vi.mock("@/components/games/world3d/actors/actor-label", () => ({ watchLabelSight: () => undefined }));
 vi.mock("@/components/games/AddMapCreaturesDialog", () => ({ AddMapCreaturesDialog: () => null }));
@@ -19,7 +20,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const REBUILD_PAUSE_MS = 300;
 let isPhone = false;
 const listOpened = () => open.mock.calls.map(([props]) => props as SessionProps);
-const buildSession = () => ({ dispose: vi.fn(), refresh: vi.fn(), showPeople: vi.fn(), limitFrames: vi.fn(), context: {}, hands: { findMover: () => null } });
+const buildSession = () => ({ dispose: vi.fn(), refresh: vi.fn(), showPeople: vi.fn(), limitFrames: vi.fn(), context: {}, stage: { world: { isUnderground: false } }, hands: { findMover: () => null } });
 
 beforeEach(() => {
   isPhone = false;
@@ -42,7 +43,7 @@ afterEach(() => {
 
 const pass = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 async function openPanel(onExit = vi.fn()) {
-  const props = { view: { id: 1, members: [], creatures: [], combat: null }, world: {}, snapshot: { geometryKey: "перший" }, isFullscreen: false, onFullscreen: vi.fn(), onFail: vi.fn(), onCardOpener: vi.fn(), onExit } as unknown as WorldRoomProps;
+  const props = { view: { id: 1, members: [], creatures: [], combat: null }, world: {}, snapshot: { geometryKey: "перший" }, isFullscreen: false, onPortraits: () => {}, onBeside: () => {}, onFullscreen: vi.fn(), onFail: vi.fn(), onExit } as unknown as WorldRoomProps;
   render(<WorldRoom {...props} />);
   await pass();
   fireEvent.click(screen.getByRole("button", { name: "Вигляд" }));
@@ -74,7 +75,7 @@ it("кілька змін поспіль — одна перебудова", asy
   pickPart("Ефекти", "economy");
   await pass(REBUILD_PAUSE_MS);
   expect(open).toHaveBeenCalledTimes(2);
-  expect(listOpened()[1].graphics).toMatchObject({ profile: "high", hasLampShadows: false, grass: 6000, drops: 800 });
+  expect(listOpened()[1].graphics).toMatchObject({ profile: "high", hasLampShadows: false, grass: 6000, drops: 3200 });
 });
 
 it("вибір, що дає ту саму картинку, і обмеження кадрів світ не чіпають", async () => {

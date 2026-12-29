@@ -1,6 +1,7 @@
 import type { BagItem, LootOffer } from "@/rules/world3d/loot";
 import type { WorldCommand, WorldReply, WorldSnapshot } from "@/rules/world3d/protocol";
 import type { ExplorationReply, ExplorationSave, ExplorationView } from "@/rules/world3d/sight/exploration";
+import type { FloorSide, FloorView } from "@/rules/world3d/sight/floor";
 import { findAllowedProfile, GPU_LOST_KEY, pickWorldProfile, QUALITY_KEY, readStored, readStoredTuning, readWorldQuality, TUNING_KEY, WORLD_PROFILES, writeStored, type WorldProfile, type WorldQuality } from "./world-profile";
 
 export { canEnterAtOnce, canUseUltra, isAutoEntryChosen, listSheetUrls, pickSheetSet, pickWorldProfile, readWorldQuality, saveAutoEntry, SHEET_SETS, WORLD_PROFILES, WORLD_SHEETS, WORLDS_CLOSED, type SheetSet, type WorldProfile, type WorldQuality } from "./world-profile";
@@ -74,6 +75,19 @@ export async function saveExploration(ref: WorldRef, save: ExplorationSave): Pro
   return (await response.json()) as ExplorationReply;
 }
 
+/// Картинка мапи шматками: frame — розмір цілої в пікселях, at — номер шматка вздовж x і z. Де шматка немає, лежить звичайна земля.
+export type FloorPicture = { frame: [number, number]; tiles: { at: [number, number]; url: string }[] };
+
+/// Побачене своїми героями, а майстрові — героєм, у чиї очі він увійшов.
+export async function readFloor(ref: WorldRef, side: FloorSide, heroId: number | null, signal: AbortSignal): Promise<FloorPicture> {
+  const address = `${buildWorldUrl(ref)}/underlay`;
+  const query = `?side=${side}${heroId === null ? "" : `&hero=${heroId}`}`;
+  const response = await fetch(address + query, { cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_LIMIT_MS)]) });
+  if (!response.ok) throw new WorldRequestError(response.status);
+  const { frame, tiles } = (await response.json()) as FloorView;
+  return { frame, tiles: tiles.map(({ id, hash }) => ({ at: id.split("-").map(Number) as [number, number], url: `${address}/${id}${query}&v=${hash}` })) };
+}
+
 /// Спорядження свого героя: що з нього можна покласти чи передати.
 export const readHeroBag = (ref: WorldRef, memberId: number, signal: AbortSignal) => readLoot<BagItem[]>(ref, `memberId=${memberId}`, signal);
 /// Каталог для майстра: чарівні речі, зброя й обладунки редакцій, якими грає кімната.
@@ -86,6 +100,7 @@ async function readLoot<Found>(ref: WorldRef, query: string, signal: AbortSignal
 }
 
 const QUICK_MOVE_KEY = "world3d:quick-move";
+const WHOLE_BUILDINGS_KEY = "world3d:whole-buildings";
 
 export function saveWorldQuality(quality: WorldQuality) {
   writeStored(QUALITY_KEY, quality);
@@ -125,6 +140,9 @@ export function lightenGraphics() {
   saveWorldTuning({ fps: readWorldTuning().fps });
 }
 
-/// Один дотик замість двох: лише поза боєм, де помилка нічого не коштує.
-export const readQuickMove = () => readStored(QUICK_MOVE_KEY) === "on";
+/// Один дотик замість двох: лише поза боєм, де помилка нічого не коштує. Хто вимкнув сам, у того так і лишається.
+export const readQuickMove = () => readStored(QUICK_MOVE_KEY) !== "off";
 export const saveQuickMove = (isOn: boolean) => writeStored(QUICK_MOVE_KEY, isOn ? "on" : "off");
+
+export const readWholeBuildings = () => readStored(WHOLE_BUILDINGS_KEY) === "on";
+export const saveWholeBuildings = (isOn: boolean) => writeStored(WHOLE_BUILDINGS_KEY, isOn ? "on" : "off");

@@ -20,7 +20,7 @@ import { listEventsBefore } from "@/server/db/game-roll-events";
 import { runWorldCommand } from "@/server/db/game-world-commands";
 import { publishWorldDraft, saveWorldDraft } from "@/server/db/game-world-draft";
 import { expectStandable } from "../fixtures/world3d/standing";
-import { addGoblin, buildMove, createMill, GALLERY, look, resetWorlds, send, type Draftless, type Mill } from "./game-world-setup";
+import { addGoblin, addMasterHero, buildMove, createMill, GALLERY, look, resetWorlds, send, type Draftless, type Mill } from "./game-world-setup";
 
 vi.setConfig({ testTimeout: 60_000 });
 beforeEach(async () => {
@@ -32,7 +32,7 @@ afterAll(disconnectDatabase);
 
 const CELLAR: Vec3Mm = [-4000, -3000, -8000];
 const YARD: Vec3Mm = [-17_000, 0, 5400];
-const HALL: Vec3Mm = [-7500, 0, -1500];
+const HALL: Vec3Mm = [-7500, 0, -3500];
 const heroKey = (mill: Mill) => `hero:${mill.actor.memberId}`;
 
 async function openMill() {
@@ -149,6 +149,16 @@ describe("перенесення заклинанням", () => {
     await openFight(mill, false);
     expect(await send(mill, mill.player.id, jump(mill.actor, near))).toMatchObject({ reason: "out_of_turn" });
     expect(await findActorView(mill)).toMatchObject({ at });
+  });
+
+  it("майстер переносить власного героя, а гравець його — ні", async () => {
+    const mill = await openMill();
+    const own = await addMasterHero(mill, "Мірель");
+    expect(await send(mill, mill.gm.id, { kind: "place", actor: own.actor, goal: [...YARD] })).toMatchObject({ ok: true });
+    const goal: Vec3Mm = [YARD[0] + 1500, YARD[1], YARD[2]];
+    expect(await send(mill, mill.player.id, jump(own.actor, goal))).toMatchObject({ reason: "forbidden" });
+    await expectRepeatChangesNothing(mill, mill.gm.id, jump(own.actor, goal), own.key);
+    expect(findDistanceMm((await findActorView(mill, own.key)).at, goal)).toBeLessThan(700);
   });
 
   it("недієздатний не переноситься ні сам, ні рукою майстра, а схоплений — переноситься", async () => {
@@ -400,7 +410,7 @@ it("герой став ведмедем у тісному кутку: сам н
   expect(await place(tight)).toMatchObject({ ok: false, reason: "invalid" });
   expect(await findActorView(mill)).toMatchObject({ at, revision });
   expect(await place(yard)).toMatchObject({ ok: true });
-  expect(await walk([-8000, 0, 7000])).toMatchObject({ ok: true });
+  expect(await walk([-9000, 0, 5500])).toMatchObject({ ok: true });
 });
 
 it("майстер уперше ставить велику істоту: тісне місце їй відмовляють за її розміром, а не за розміром людини", async () => {

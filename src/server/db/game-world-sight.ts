@@ -1,5 +1,6 @@
 import { findActorBody } from "@/rules/world3d/actor-body";
-import type { WorldDocument, WorldNode } from "@/rules/world3d/nodes";
+import type { PlayedWorld } from "@/rules/world3d/combat/hidden-groups";
+import type { WorldNode } from "@/rules/world3d/nodes";
 import type { WorldActorMove } from "@/rules/world3d/protocol";
 import { buildWorldSight, cutHiddenStart, findCarriedLamp, type SightEye, type WorldSightView } from "@/rules/world3d/sight/sight";
 import { findDragMm } from "@/rules/world3d/turn";
@@ -19,29 +20,41 @@ export type PlayerSight = { seesAt: SeesActorAt; seesZone(zone: ZoneShape): bool
 export const OPEN_SIGHT: PlayerSight = { seesAt: () => true, seesZone: () => true };
 
 /// Чого не бачать очі героїв, того немає й у відповіді: інакше позиції за стіною читались би просто з мережі.
-export async function findPlayerSight(userId: number, world: WorldRow, document: WorldDocument, actors: readonly WorldActor[], zones: readonly ZoneShape[] = [], stamps?: SheetStamps): Promise<PlayerSight> {
+export async function findPlayerSight(userId: number, world: WorldRow, document: PlayedWorld, actors: readonly WorldActor[], zones: readonly ZoneShape[] = [], stamps?: SheetStamps): Promise<PlayerSight> {
   const eyes = listEyeActors(actors, userId);
   const isOwn = ({ ownerUserId }: Pick<WorldActor, "ownerUserId">) => ownerUserId === userId;
   if (!eyes.length) return { seesAt: isOwn, seesZone: () => false };
-  const darkvision = await findSheetDarkvisions(eyes.flatMap(({ row }) => row.member?.persId ?? []), stamps);
-  const carried = actors.flatMap((actor) => {
-    const { lightBrightFeet, lightDimFeet } = actor.row.token;
-    return lightBrightFeet + lightDimFeet > 0 ? [findCarriedLamp(findTarget(actor), { brightFeet: lightBrightFeet, dimFeet: lightDimFeet })] : [];
-  });
-  const runtime = readWorldRuntime(world.runtime);
-  const looking = eyes.map((actor): SightEye => ({
-    ...findTarget(actor),
-    /// Поправка майстра на токені переважає зір з листа — як на пласкій мапі.
-    darkvisionFeet: actor.row.token.darkvisionFeet ?? darkvision.get(actor.row.member?.persId ?? 0) ?? 0,
-    isBlinded: actor.conditions.includes("blinded"),
-  }));
-  const murk = listSightWalls(zones).map(({ spell, ruleset, volume }) => ({ spell, ruleset, volume }));
-  const isSeen = rememberSight([world.id, world.publishedRevision, runtime, looking, carried, murk], () => buildWorldSight({ space: loadShownSpace(showWorld(world, document, true)), document, runtime, carried, eyes: looking, zones: murk }));
+  const look = describeLook(world, eyes, actors, zones, await findEyeDarkvisions(eyes, stamps));
+  const isSeen = rememberSight(look, () => buildLookSight(world, document, look));
   return {
     seesAt: (actor, at) => isOwn(actor) || isSeen(`${at}|${actor.size}`, (sight) => sight.isBodySeen({ at, body: findActorBody(actor.size) })),
     seesZone: ({ spell, ruleset, volume }) => isSeen(digest([spell, ruleset, volume]), (sight) => sight.isZoneSeen({ spell, ruleset, volume })),
   };
 }
+
+export const findEyeDarkvisions = (eyes: readonly WorldActor[], stamps?: SheetStamps) => findSheetDarkvisions(eyes.flatMap(({ row }) => row.member?.persId ?? []), stamps);
+
+/// Усе, від чого залежить зір: світ, його стан, очі, світло в руках і зони, що спиняють погляд.
+export type PlayerLook = ReturnType<typeof describeLook>;
+
+export function describeLook(world: WorldRow, eyes: readonly WorldActor[], actors: readonly WorldActor[], zones: readonly ZoneShape[], darkvision: ReadonlyMap<number, number>) {
+  const carried = actors.flatMap((actor) => {
+    const { lightBrightFeet, lightDimFeet } = actor.row.token;
+    return lightBrightFeet + lightDimFeet > 0 ? [findCarriedLamp(findTarget(actor), { brightFeet: lightBrightFeet, dimFeet: lightDimFeet })] : [];
+  });
+  const looking = eyes.map((actor): SightEye => ({
+    ...findTarget(actor),
+    /// Поправка майстра на токені переважає зір з листа — як на пласкій мапі.
+    darkvisionFeet: actor.row.token.darkvisionFeet ?? darkvision.get(actor.row.member?.persId ?? 0) ?? 0,
+    isBlinded: actor.conditions.includes("blinded"),
+    isProne: actor.conditions.includes("prone"),
+  }));
+  const murk = listSightWalls(zones).map(({ spell, ruleset, volume }) => ({ spell, ruleset, volume }));
+  return [world.id, world.publishedRevision, readWorldRuntime(world.runtime), looking, carried, murk] as const;
+}
+
+export const buildLookSight = (world: WorldRow, document: PlayedWorld, [, , runtime, eyes, carried, zones]: PlayerLook): WorldSightView =>
+  buildWorldSight({ space: loadShownSpace(showWorld(world, document, true)), document, runtime, carried, eyes, zones });
 
 /// Ключ — усе, від чого залежить зір, тож двом глядачам відповідь спільна лише тоді, коли вони дивляться тими самими очима на той самий світ.
 function rememberSight(source: readonly unknown[], build: () => WorldSightView): (key: string, look: (sight: WorldSightView) => boolean) => boolean {
@@ -53,7 +66,7 @@ function rememberSight(source: readonly unknown[], build: () => WorldSightView):
 const findTarget = ({ at, size }: WorldActor) => ({ at, body: findActorBody(size) });
 
 /// Гравець без героя у сцені дивиться очима партії; коли немає й партії, чужих не видно.
-function listEyeActors(actors: readonly WorldActor[], userId: number): WorldActor[] {
+export function listEyeActors(actors: readonly WorldActor[], userId: number): WorldActor[] {
   const heroes = actors.filter(({ ref }) => ref.kind === "hero");
   const own = heroes.filter(({ ownerUserId }) => ownerUserId === userId);
   return own.length ? own : heroes;
@@ -72,7 +85,7 @@ export function cutUnseenStart(move: WorldActorMove, isSeen: (at: Vec3Mm) => boo
 
 const measureLength = (points: readonly Vec3Mm[]) => points.slice(1).reduce((sum, point, index) => sum + findDistanceMm(points[index], point), 0);
 
-function splitSteps(points: readonly Vec3Mm[]): Vec3Mm[] {
+export function splitSteps(points: readonly Vec3Mm[]): Vec3Mm[] {
   return points.flatMap((to, index): Vec3Mm[] => {
     const from = points[index - 1];
     if (!from) return [to];

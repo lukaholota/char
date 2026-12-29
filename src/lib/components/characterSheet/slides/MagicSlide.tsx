@@ -12,6 +12,7 @@ import { SPELL_SLOT_PROGRESSION } from "@/lib/refs/static";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { removeSpellFromPers, setSpellPrepared, updateSpellBadgeForPers } from "@/lib/actions/spell-actions";
+import { askServer } from "@/lib/offline/ask-server";
 import type { OfflineOperation } from "@/lib/offline/operations";
 import { createOperationId } from "@/lib/offline/queue";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
@@ -1144,8 +1145,8 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
 
                   const spellId = Number(badgeEditorSpellId);
                   startTransition(async () => {
-                    const res = await removeSpellFromPers({ persId: localPers.persId, spellId });
-                    if (!res.success) return;
+                    const res = await askServer(removeSpellFromPers({ persId: localPers.persId, spellId }));
+                    if (!res?.success) return;
 
                     setLocalPersSpells((prev: any[]) =>
                       prev.filter((item) => Number(item?.spellId ?? item?.spell?.spellId) !== spellId)
@@ -1170,6 +1171,7 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
                     if (!Number.isFinite(badgeEditorSpellId)) return;
                     const spellId = Number(badgeEditorSpellId);
                     const nextText = badgeEditorText.trim().slice(0, 24);
+                    const previousSpells = localPersSpells;
 
                     setLocalPersSpells((prev: any[]) =>
                       prev.map((item) => {
@@ -1186,14 +1188,15 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
                     );
 
                     startTransition(async () => {
-                      const res = await updateSpellBadgeForPers({
+                      const res = await askServer(updateSpellBadgeForPers({
                         persId: localPers.persId,
                         spellId,
                         badgeText: nextText,
                         badgeColor: badgeEditorColor,
                         excludeFromPreparedCount: badgeEditorExcludeFromPreparedCount,
                         excludeFromKnownCount: badgeEditorExcludeFromKnownCount,
-                      });
+                      }));
+                      if (!res) return setLocalPersSpells(previousSpells);
                       if (!res.success) {
                         router.refresh();
                         return;

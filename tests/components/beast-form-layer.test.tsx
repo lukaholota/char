@@ -13,7 +13,7 @@ import SkillsSlide from "@/lib/components/characterSheet/slides/SkillsSlide";
 import MainStatsSlide from "@/lib/components/characterSheet/slides/MainStatsSlide";
 import { BeastHitPointsDialog } from "@/lib/components/characterSheet/BeastHitPointsDialog";
 import { damageBeastForm } from "@/server/db/wildshape-actions";
-import { applyHpChange } from "@/lib/actions/combat-actions";
+import { applyHpChange, reviveCharacter } from "@/lib/actions/combat-actions";
 import { requestHeroDamage } from "@/lib/components/game/hero-damage";
 
 /// KR24.4. Другий шар перевіряється там, де його бачить гравець: змінене значення несе поруч
@@ -291,6 +291,22 @@ describe("BUG-095: кімната змінила хіти, а запит лис�
     vi.mocked(applyHpChange).mockResolvedValueOnce({ success: true, currentHp: 18 } as never);
     await act(async () => hit(`${name}-2`));
     expect(screen.getAllByText("18").length).toBeGreaterThan(0);
+    consoleError.mockRestore();
+  });
+
+  it("відродження зірвалося — лист на місці, персонаж знову мертвий із 0 хітів", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    let failRequest = (_error: Error) => {};
+    vi.mocked(reviveCharacter).mockReturnValueOnce(new Promise((_resolve, reject) => { failRequest = reject; }));
+    render(<ErrorScreen><MainStatsSlide pers={{ ...buildDruid(), currentHp: 0, isDead: true, deathSaveFailures: 3 } as PersWithRelations} /></ErrorScreen>);
+    fireEvent.click(screen.getByText("Персонаж мертвий"));
+    fireEvent.click(screen.getByRole("button", { name: "Відродити (1 HP)" }));
+    expect(screen.queryByText("Персонаж мертвий")).toBeNull();
+
+    await act(async () => failRequest(new Error("An unexpected response was received from the server.")));
+    expect(screen.queryByText("Помилка 500")).toBeNull();
+    expect(screen.getByText("Персонаж мертвий")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Відродити (1 HP)" })).toHaveProperty("disabled", false);
     consoleError.mockRestore();
   });
 });

@@ -1,13 +1,16 @@
-import type { SlabNode, TerrainNode, WaterNode, WorldNode, ZoneNode } from "@/rules/world3d/nodes";
+import type { PropNode, SlabNode, TerrainNode, WaterNode, WorldNode, ZoneNode } from "@/rules/world3d/nodes";
 import { buildRoom } from "@/rules/world3d/edit/building";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { planFall } from "@/rules/world3d/edit/fall-course";
 import { findNodeBox, isPointInBox, type NodeBox } from "@/rules/world3d/edit/node-box";
 import { cutSlab } from "@/rules/world3d/edit/openings";
 import { toFlat, type FlatPoint } from "@/rules/world3d/edit/outline";
-import { digPond, findShoreLevel, listCoveredPonds, measureDeepest, type PondPlan } from "@/rules/world3d/edit/pond";
+import { digPond, findShoreLevel, listCoveredPonds, measureDeepest, strewPondRocks, type PondPlan } from "@/rules/world3d/edit/pond";
 import { digCourse, planRiver, type RiverCourse } from "@/rules/world3d/edit/river-course";
-import { levelTerrain } from "@/rules/world3d/edit/terrain-brush";
+import { fillRiver, findRiverMarks, finishRedig, type Redig } from "@/rules/world3d/edit/river-redig";
+import { dressRiverSource, RIVER_GROUP } from "@/rules/world3d/edit/river-source";
+import { traceRiverBanks } from "@/rules/world3d/edit/riverbed";
+import { findGroundHeight, levelTerrain } from "@/rules/world3d/edit/terrain-brush";
 import { trimBuilding } from "@/rules/world3d/edit/trim";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -17,7 +20,7 @@ import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
 import { drawAim, findAim, findMarks, findScreenCenter, isOnTerrain, isTerrain } from "./aim";
-import { findMiddle, PathDraft } from "./path-draft";
+import { labelAtHand, PathDraft } from "./path-draft";
 
 export type AreaToolId = "room" | "slab" | "water" | "cut" | "zone" | "block";
 
@@ -28,27 +31,35 @@ const MOST_BED_MM = 1500;
 /// Менше за цю частку обраної глибини майстер помітить, тож кажемо йому справжню.
 const HONEST_DEPTH = 0.85;
 const ZONE_BELOW_MM = 300;
+const [LEAST_BANK_MM, MOST_BANK_MM] = [50, 10_000];
 const LABELS: Record<AreaToolId, string> = { room: "Кімната", slab: "Перекриття", water: "Вода", cut: "Виїмка", zone: "Зона", block: "Блок" };
 const RIVER_CUT = "Річка не тече вгору, тож лягла лише там, де земля сходить донизу. Щоб провести її крізь пагорб, спершу прокопайте його пензлем «Опустити».";
 const DRY_FALL = "Водоспаду тут нізвідки або нікуди падати. Проведіть річку через край урвища мазком «Річка», і він зʼявиться сам.";
-const RECT_HINT = "Протягніть від кута до кута або натисніть два кути.";
+const LEFT_BRIDGE = "Міст над старим руслом лишився на місці: він замкнений, стоїть не на берегах, або нове русло його не перетинає.";
+const REDIG_HINT = "Перекопуєте русло: проведіть нову лінію, і вона замінить стару. Передумали — натисніть Escape або візьміть інший інструмент.";
+const RECT_HINT = "Протягніть від кута до кута.";
 
 /// Усе, що малюють прямокутником: кімната, перекриття, вода, виїмка, зона, блок.
 export class AreaTool implements EditorTool {
   private readonly path: PathDraft;
   private corner: Vec3Mm | null = null;
   private warning: string | null = null;
+  /// Береги майбутнього русла: сама вода лежить нижче за ще не вибрану землю, і її не видно.
+  private banks: Vec3Mm[][] = [];
   /// Звідки веде портал чи спуск: чекає, поки обведуть, куди.
   private first: ZoneNode | null = null;
+  /// Старе русло, яке заступить наступний мазок.
+  private old: Redig | null = null;
 
   constructor(private readonly editor: WorldEditor, private readonly id: AreaToolId) {
     this.path = new PathDraft(editor);
   }
 
   get hint() {
-    if (this.isFree) return "Натискайте кути кімнати; натисніть перший кут або «Готово», щоб замкнути стіни.";
+    if (this.isFree) return "Натискайте кути кімнати. Перший кут замкне стіни.";
     if (this.isHole) return `${RECT_HINT} Проріз зʼявиться в перекритті під курсором.`;
     if (this.first) return "Тепер обведіть, куди веде: протягніть або натисніть два кути. Escape — почати спочатку.";
+    if (this.old) return REDIG_HINT;
     return this.isPair ? `${RECT_HINT} Спершу обведіть, звідки, потім — куди.` : RECT_HINT;
   }
 
@@ -97,6 +108,14 @@ export class AreaTool implements EditorTool {
     this.place(from, [from[0] + Math.round(widthMm), from[1], from[2] + Math.round(depthMm)]);
   }
 
+  /// Нова лінія бере глибину й рівень старої: майстер змінює шлях, а не воду.
+  redig(river: WaterNode) {
+    const old = fillRiver(this.editor.document.nodes, river);
+    const ground = findGroundHeight(old.filled, river.at[0], river.at[2]);
+    this.editor.setOptions("water", { style: "river", isDug: true, depth: river.size[1], ...(ground !== null && { bank: Math.min(MOST_BANK_MM, Math.max(LEAST_BANK_MM, Math.round(ground - river.at[1]))) }) });
+    this.old = old;
+  }
+
   finish = () => {
     if (!this.isFree) return;
     const { path, editor } = this;
@@ -109,14 +128,16 @@ export class AreaTool implements EditorTool {
   };
 
   cancel = () => {
-    const had = this.corner ?? this.first;
-    if (!this.corner) this.first = null;
+    const had = this.corner ?? this.first ?? this.old;
+    if (!this.corner) this.first = this.old = null;
     this.dropCorner();
     return this.path.clear() || had !== null;
   };
 
   refresh = () => {
     if (this.first?.use !== this.editor.state.options.zone.use) this.first = null;
+    const { style, isDug } = this.editor.state.options.water;
+    if (style !== "river" || !isDug) this.old = null;
     if (this.isFree) this.editor.showGesture(null);
     else this.show();
   };
@@ -134,10 +155,11 @@ export class AreaTool implements EditorTool {
     if (!corner || !aim) return;
     const corners = listCorners(corner, aim.point).map(([x, z]): Vec3Mm => [x, corner[1], z]);
     ink.line(corners, { isClosed: true, fill: "rgba(196,181,253,0.14)", color: this.isTooSmall(corner, aim.point) ? INK.bad : INK.main });
-    ink.label(findMiddle(corners[0], corners[1]), formatExactFeet(Math.abs(aim.point[0] - corner[0])));
-    ink.label(findMiddle(corners[1], corners[2]), formatExactFeet(Math.abs(aim.point[2] - corner[2])));
+    for (const bank of this.banks) ink.line(bank, { color: INK.bright });
+    labelAtHand(ink, this.editor, aim.point, `${formatExactFeet(Math.abs(aim.point[0] - corner[0]))} × ${formatExactFeet(Math.abs(aim.point[2] - corner[2]))}`);
   };
 
+  get isDrawing() { return this.corner !== null || this.path.points.length > 0; }
   private get isFree() { return this.id === "room" && this.editor.state.options.room.shape === "free"; }
   private get isHole() { return this.id === "slab" && this.editor.state.options.slab.mode === "hole"; }
   private get isPair() { return this.id === "zone" && ["portal", "descent"].includes(this.editor.state.options.zone.use); }
@@ -156,6 +178,7 @@ export class AreaTool implements EditorTool {
   }
 
   private show() {
+    this.banks = [];
     const { corner, path: { aim } } = this;
     this.editor.showGesture(corner && aim && !this.isTooSmall(corner, aim.point) ? this.build(corner, aim.point, false) : this.first && { put: [this.first] });
   }
@@ -166,7 +189,7 @@ export class AreaTool implements EditorTool {
     this.warning = null;
     const edits = this.build(from, to, true);
     const start = this.isPair && !this.first ? edits?.put?.find((node) => node.kind === "zone") : null;
-    const label = this.isHole ? "Проріз" : this.first ? ZONE_NAMES[this.first.use] : LABELS[this.id];
+    const label = this.isHole ? "Проріз" : this.first ? ZONE_NAMES[this.first.use] : this.old ? "Нове русло" : LABELS[this.id];
     this.first = start ?? null;
     this.dropCorner();
     if (start) return;
@@ -177,7 +200,13 @@ export class AreaTool implements EditorTool {
   private commit(edits: NodeEdits, label = LABELS[this.id]) {
     const { editor } = this;
     if (!editor.commit(label, edits)) return;
+    if (this.old) {
+      this.old = null;
+      editor.store.setState({ hint: this.hint });
+    }
     if (this.warning) editor.notify(this.warning);
+    /// Зони без вибору не видно зовсім: у неї немає власної моделі.
+    if (this.id === "zone") return editor.selectPlaced();
     const group = this.id === "room" ? edits.put?.find((node) => node.kind === "zone")?.group : null;
     if (group) editor.setOptions("building", { group });
   }
@@ -243,11 +272,36 @@ export class AreaTool implements EditorTool {
 
   /// Річка тече туди, куди її вели; через урвище вона сама стає водоспадом.
   private buildRiver(from: Vec3Mm, to: Vec3Mm, isFinal: boolean): NodeEdits {
-    const { isDug, depth: deep, bank } = this.editor.state.options.water;
-    const tiles = isDug ? this.listTiles() : [];
-    const course = planRiver(tiles, isDug ? this.listWaters() : [], { from: toFlat(from), to: toFlat(to), y: from[1], above: isDug ? bank : -FLOOR_LIFT_MM, deep });
+    const { isDug, depth: deep, bank, swing } = this.editor.state.options.water;
+    const old = this.findOld();
+    const tiles = old?.filled ?? (isDug ? this.listTiles() : []);
+    const course = planRiver(tiles, old ? old.rest.filter(({ style }) => style !== "fall") : isDug ? this.listWaters() : [], { from: toFlat(from), to: toFlat(to), y: from[1], above: isDug ? bank : -FLOOR_LIFT_MM, deep, ...(isDug && { swing, isUneven: true }) });
+    if (isDug) this.banks = course.reaches.flatMap((reach) => traceRiverBanks(reach).map((bankLine) => bankLine.map(([x, z]): Vec3Mm => [x, reach.surface + bank, z])));
     if (course.isCut) this.warning = RIVER_CUT;
-    return this.layCourse(tiles, course, deep, isFinal);
+    const dug = isFinal && isDug ? digCourse(tiles, course) : null;
+    if (!old) return { put: [...this.layRiver(tiles, dug, course, this.layWaters(course, deep)), ...(dug ?? [])] };
+    const { put, remove, left } = finishRedig(old, course, dug);
+    if (left.length) this.warning = [this.warning, LEFT_BRIDGE].filter(Boolean).join(" ");
+    return { put: [...this.layRiver(tiles, dug, course, this.layWaters(course, deep, findRiverMarks(old.river)), remove), ...put], remove };
+  }
+
+  /// Вода й каміння, під яким вона починається, — одна група: разом вибираються й разом зникають.
+  private layRiver(tiles: readonly TerrainNode[], dug: readonly TerrainNode[] | null, course: RiverCourse, waters: WaterNode[], removed: readonly string[] = []): WorldNode[] {
+    if (!dug) return waters;
+    const { document: { nodes, settings }, makeId } = this.editor;
+    const { group = nameFreeGroup(this.editor)(RIVER_GROUP), level, isSecret } = waters[0];
+    const land = tiles.map((tile) => dug.find(({ id }) => id === tile.id) ?? tile);
+    const source = dressRiverSource(land, nodes.filter(({ id }) => !removed.includes(id)), course, settings.isUnderground, makeId, { group, ...(level && { level }), ...(isSecret && { isSecret }) });
+    return source.length ? [...waters.map((water) => ({ group, ...water })), ...source] : waters;
+  }
+
+  /// Поки проводять лінію, світ могли змінити, а стару річку прибрати.
+  private findOld(): Redig | null {
+    const { nodes } = this.editor.document;
+    if (!this.old || this.old.nodes === nodes) return this.old;
+    const river = nodes.find((node): node is WaterNode => node.kind === "water" && node.id === this.old?.river[0].id);
+    this.old = river ? fillRiver(nodes, river) : null;
+    return this.old;
   }
 
   /// Водоспад сам дотягує річку до урвища; висота в налаштуваннях йому не потрібна.
@@ -259,11 +313,14 @@ export class AreaTool implements EditorTool {
   }
 
   private layCourse(tiles: TerrainNode[], course: RiverCourse, deep: number, isFinal: boolean): NodeEdits {
-    const { falls, yaw } = course;
-    const lay = ([x, z]: FlatPoint, y: number, size: Vec3Mm, style: WaterNode["style"]): WaterNode => ({ id: this.editor.makeId("water"), kind: "water", at: [x, y, z], yaw, size, style, ...findMarks(this.editor, [x, y, z]) });
-    const put = course.reaches.map(({ center, size, surface }) => lay(center, surface, yaw % 180 ? [size[1], deep, size[0]] : [size[0], deep, size[1]], "river"));
+    return { put: [...this.layWaters(course, deep), ...(isFinal ? digCourse(tiles, course) : [])] };
+  }
+
+  private layWaters({ reaches, falls, yaw }: RiverCourse, deep: number, marks?: Partial<WaterNode>): WaterNode[] {
+    const lay = ([x, z]: FlatPoint, y: number, size: Vec3Mm, style: WaterNode["style"]): WaterNode => ({ id: this.editor.makeId("water"), kind: "water", at: [x, y, z], yaw, size, style, ...(marks ?? findMarks(this.editor, [x, y, z])) });
+    const put = reaches.map(({ center, size, surface }) => lay(center, surface, yaw % 180 ? [size[1], deep, size[0]] : [size[0], deep, size[1]], "river"));
     put.push(...falls.map(({ center, bottom, width, height }) => lay(center, bottom, [width, height, FALL_THICK_MM], "fall")));
-    return { put: [...put, ...(isFinal ? digCourse(tiles, course) : [])] };
+    return put;
   }
 
   private buildHole(center: Vec3Mm, width: number, depth: number): NodeEdits | null {
@@ -274,23 +331,24 @@ export class AreaTool implements EditorTool {
   }
 
   /// Береги сходять до дна всередині обведеного, тож вода не висить над схилом. Чаша під водоспадом пряма, решта води лежить нерівно.
-  private digPit(outline: readonly FlatPoint[], y: number, width: number, depth: number) {
+  private digPit(outline: readonly FlatPoint[], y: number, width: number, depth: number): WorldNode[] {
     const { style, depth: deep, bank: above } = this.editor.state.options.water;
     const [left, near] = outline[0];
     const center: FlatPoint = [left + width / 2, near + depth / 2];
     const tiles = this.listTiles();
     if (style !== "fall" && style !== "river") {
-      const plan: PondPlan = { center, size: [width, depth], y, above, deep, style };
+      const plan: PondPlan = { center, size: [width, depth], y, above, deep, style, isInCave: this.editor.document.settings.isUnderground };
       const dug = digPond(tiles, plan);
       const real = measureDeepest(dug, plan);
       if (real < deep * HONEST_DEPTH) this.warning = `Найглибше місце — ${formatExactFeet(Math.max(0, real))}, бо берег пологий. Щоб було глибше, зробіть воду ширшою.`;
-      return dug;
+      return plan.isInCave ? [...dug, ...strewPondRocks(tiles.map((tile) => dug.find(({ id }) => id === tile.id) ?? tile), this.listBoulders(), plan, this.editor.makeId)] : dug;
     }
     const bank = Math.min(width / 3, depth / 3, 1500);
     const bottom = outline.map(([x, z]): FlatPoint => [center[0] + (x - center[0]) * (1 - (bank * 2) / width), center[1] + (z - center[1]) * (1 - (bank * 2) / depth)]);
     return levelTerrain(tiles, bottom, y - above - deep, 0, bank);
   }
 
+  private listBoulders = () => this.editor.document.nodes.filter((node): node is PropNode => node.kind === "prop" && node.model === "boulder");
   private listTiles = () => this.editor.document.nodes.filter(isTerrain);
   private listWaters = () => this.editor.document.nodes.filter((node): node is WaterNode => node.kind === "water" && node.style !== "fall");
 }

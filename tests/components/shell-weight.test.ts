@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 const SHELL_ENTRIES = ["src/app/layout.tsx", "src/app/error.tsx"];
 const GLOBAL_ERROR = "src/app/global-error.tsx";
 const WORLD_ENTRY = "src/components/games/WorldEntry.tsx";
+const WORLD_ROOM = "src/components/games/world3d/WorldRoom.tsx";
 const HERO_LOOK = "src/components/games/hero-workshop/HeroLookDialog.tsx";
 
 const HEAVY_IN_SHELL = [
@@ -40,7 +41,7 @@ const listStaticImports = (file: string) =>
   inputs[file].imports.filter((found) => !found.external && found.kind !== "dynamic-import").map((found) => found.path);
 
 /// Сервер теж читає layout, тож рахуємо лише те, що лежить за межею "use client"; серверні дії в браузер не їдуть.
-function collectClientFiles(entries: string[]): string[] {
+function collectClientFiles(entries: string[], areEntriesClient = false): string[] {
   const visited = new Set<string>();
   const client = new Set<string>();
   const visit = (file: string, isUnderClient: boolean) => {
@@ -52,7 +53,7 @@ function collectClientFiles(entries: string[]): string[] {
     seen.add(file);
     for (const next of listStaticImports(file)) visit(next, isClient);
   };
-  for (const entry of entries) visit(entry, false);
+  for (const entry of entries) visit(entry, areEntriesClient);
   return [...client];
 }
 
@@ -76,6 +77,13 @@ describe("вага оболонки, яку вантажить кожна сто
     const files = collectClientFiles([WORLD_ENTRY]);
     expect(files).toContain("src/components/games/world-profile.ts");
     expect(files.filter((file) => /\/(world3d\/|world-(client|usage|opening)\.)/.test(file))).toEqual([]);
+  });
+
+  /// zod — понад 60 КіБ до першого кадру на телефоні; схеми лежать окремо від сталих, які бере клієнт.
+  it("вхід у 3D не тягне zod: до першого кадру клієнт нічого ним не перевіряє", () => {
+    const files = collectClientFiles([WORLD_ROOM, "src/components/games/world-opening.ts"], true);
+    expect(files).toContain("src/rules/world3d/loot.ts");
+    expect(files.filter((file) => inputs[file].imports.some(({ path: from, kind }) => from === "zod" && kind !== "dynamic-import"))).toEqual([]);
   });
 
   it("аркуш персонажа не несе майстерні, доки її не відкрили", () => {

@@ -28,7 +28,7 @@ export class Precipitation {
       uniforms: { ...shared, uBox: { value: BOX }, uCenter: { value: new Vector3() }, uSpeed: { value: 1 }, uDrift: { value: 1 }, uShape: { value: new Vector3() }, uTone: { value: new Color() }, uRound: { value: 0 } },
       vertexShader: /* glsl */ `${COMMON_PARS} attribute vec4 seed; uniform vec3 uBox,uCenter,uShape; uniform vec2 uWind; uniform float uSpeed,uDrift,uRound; varying vec2 vAt; varying float vFade; varying vec3 vLit;
         void main(){ vec3 fall=vec3(uWind.x*uDrift,-uSpeed*(.8+seed.w*.4),uWind.y*uDrift); vec3 at=seed.xyz*uBox+fall*uTime; if(uRound>.5) at.xz+=vec2(sin(uTime*(.6+seed.w)+seed.x*40.),cos(uTime*(.5+seed.z)+seed.y*40.))*.5;
-          at=mod(at-uCenter+uBox*.5,uBox)-uBox*.5+uCenter; vec4 bounced=readLight(at); vec3 way=normalize(fall); vec3 eye=normalize(cameraPosition-at); vec3 side=normalize(cross(way,eye));
+          at=mod(at-uCenter+uBox*.5,uBox)-uBox*.5+uCenter; vec4 bounced=readLight(at); vec3 way=normalize(fall); vec3 eye=normalize(cameraPosition-at); vec3 side=normalize(cross(eye,way));
           float far=distance(cameraPosition,at); vFade=smoothstep(.72,.95,bounced.a)*smoothstep(1.2,4.,far); vAt=position.xy*2.; vLit=bounced.rgb;
           float width=max(uShape.x,far*.00085); vec3 p=uRound>.5?at+(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*position.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*position.y)*width:at+side*position.x*width-way*position.y*uShape.y*(.6+seed.w*.8);
           vFade*=uShape.x/width; gl_Position=vFade<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); }`,

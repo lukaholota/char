@@ -20,6 +20,12 @@ describe("parseGameRollSaves", () => {
     expect(parseGameRollSaves({ creatureIds: [3], spell: { ...fireball, ruleset: "RULES_2030" }, dc: 15 })).toBeUndefined();
   });
 
+  it("площа у світі може прийти без цілей, та зіпсований запис лишається зіпсованим", () => {
+    expect(parseGameRollSaves({ creatureIds: [], persIds: [], spell: fireball, dc: 15 }, true)).toMatchObject({ creatureIds: [], persIds: [], dc: 15 });
+    expect(parseGameRollSaves({ creatureIds: [0], spell: fireball, dc: 15 }, true)).toBeUndefined();
+    expect(parseGameRollSaves({ creatureIds: Array.from({ length: MAX_SAVE_TARGETS + 1 }, (_, index) => index + 1), spell: fireball, dc: 15 }, true)).toBeUndefined();
+  });
+
   it("дія статблоку без шкоди передає стан, а невідомий стан чи тип шкоди — зіпсований запис", () => {
     const gaze = { ability: "WIS", damageType: null, isHalfOnSave: false, condition: "frightened" };
     expect(parseGameRollSaves({ creatureIds: [3], effect: gaze, dc: 12 })).toEqual({ creatureIds: [3], persIds: [], spell: null, effect: gaze, dc: 12 });

@@ -10,6 +10,8 @@ import type { Vec3Mm } from "./units";
 
 export const WORLD_MOVE_MODES = ["walk", "fly", "climb", "swim", "jump"] as const;
 export type WorldMoveMode = (typeof WORLD_MOVE_MODES)[number];
+export const WAYPOINTS_LIMIT = 12;
+export const GROUP_LIMIT = 12;
 /// Хто стоїть на дорозі: чи пройти крізь нього й за яку ціну, вирішують розмір, ворожість і редакція. Зупинитися не можна в жодному.
 export type Occupant = { at: Vec3Mm; body: Body; isHostile: boolean; isIncapacitated?: boolean };
 /// maxCostMm — межа швидкості режиму, walkLimitMm — межа ходьби, коли в режиму є власна швидкість; витрата на обидві спільна.

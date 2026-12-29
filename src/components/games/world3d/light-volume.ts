@@ -7,6 +7,7 @@ import { rotateFlat } from "@/rules/world3d/units";
 import { readShape } from "./draw-vault";
 import { findLampStrength } from "./exposure";
 import { pickWallLayers, WALL_LAYERS, type FindClear } from "./lamp-choice";
+import { echoLamps } from "./lamp-echo";
 import { LAMP_SPREAD } from "./lamps";
 import { findGlowTint } from "./exposure";
 
@@ -39,6 +40,7 @@ export function* buildLightVolumeSteps(nodes: readonly WorldNode[], runtime: Wor
   const sky = yield* spreadSky(grid, isUnderground);
   const lights = nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime));
   const lamps = yield* spreadLamps(grid, lights);
+  if (isUnderground) yield* echoLamps(grid, lamps);
   const strengths = Array.from({ length: SKY_FULL + 1 }, (_, open) => (open ? findLampStrength(daylight, open / SKY_FULL) : 1));
   yield* eachLayer(grid, (from, to) => dimLamps(lamps, sky, strengths, from, to));
   const light = yield* packLight(grid, sky, lamps);

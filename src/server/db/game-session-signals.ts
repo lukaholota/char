@@ -5,6 +5,7 @@ import { parseTokenPosition, type TokenPosition } from "@/rules/game-map";
 import { isSceneSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
 import { parseLiveTokenDrags, type LiveTokenDrag } from "@/rules/live-token-drag";
 import { parseMapRuler, type MapRuler } from "@/rules/map-ruler";
+import { findEmote, type EmoteId } from "@/rules/world3d/emotes";
 import { isGameRollVisibility, type GameRollVisibility } from "@/rules/game-roll";
 import { GAME_SESSION_SIGNAL_CHANNEL, type GameSessionSignal } from "@/server/db/game-sessions";
 
@@ -16,7 +17,8 @@ export type GameTokenDrag = { draggerUserId: number; sceneId: number; drags: Liv
 export type GameMapRuler = { rulerUserId: number; sceneId: number; ruler: MapRuler | null };
 /// isGmOnly — зміна, якої гравці бачити не мають: її чують лише майстри й власники прихованого героя.
 export type GameWorldWake = { worldSceneId: number; isGmOnly: boolean; ownerUserIds: number[] };
-export type GameSessionWake = GameSessionSignal | "resync" | GameRollStart | GameRollChange | GameMapPing | GameSceneSound | GameTokenDrag | GameMapRuler | GameWorldWake;
+export type GameActorEmote = { actorKey: string; sceneId: number; emote: EmoteId };
+export type GameSessionWake = GameSessionSignal | "resync" | GameRollStart | GameRollChange | GameMapPing | GameSceneSound | GameTokenDrag | GameMapRuler | GameWorldWake | GameActorEmote;
 type ParsedSignal = { sessionId: number; wake: Exclude<GameSessionWake, "resync"> };
 type Listener = (wake: GameSessionWake) => void;
 
@@ -100,7 +102,7 @@ function wakeEverySession(wake: GameSessionWake) {
 
 export function parseSignal(payload: string | undefined): ParsedSignal | null {
   try {
-    const parsed = JSON.parse(payload ?? "") as { s?: unknown; k?: unknown; u?: unknown; v?: unknown; c?: unknown; x?: unknown; y?: unknown; n?: unknown; t?: unknown; r?: unknown; g?: unknown; o?: unknown; q?: unknown };
+    const parsed = JSON.parse(payload ?? "") as { s?: unknown; k?: unknown; u?: unknown; v?: unknown; c?: unknown; x?: unknown; y?: unknown; n?: unknown; t?: unknown; r?: unknown; g?: unknown; o?: unknown; q?: unknown; a?: unknown; e?: unknown };
     if (typeof parsed.s !== "number") return null;
     if (parsed.k === "rolling") return typeof parsed.u === "number" && isGameRollVisibility(parsed.v) ? { sessionId: parsed.s, wake: { rollerUserId: parsed.u, visibility: parsed.v } } : null;
     if (parsed.k === "changed") return typeof parsed.q === "number" ? { sessionId: parsed.s, wake: { changedSeq: parsed.q } } : null;
@@ -113,6 +115,10 @@ export function parseSignal(payload: string | undefined): ParsedSignal | null {
       return typeof parsed.u === "number" && typeof parsed.c === "number" && drags ? { sessionId: parsed.s, wake: { draggerUserId: parsed.u, sceneId: parsed.c, drags } } : null;
     }
     if (parsed.k === "world") return typeof parsed.c === "number" ? { sessionId: parsed.s, wake: { worldSceneId: parsed.c, isGmOnly: parsed.g === 1, ownerUserIds: Array.isArray(parsed.o) ? parsed.o.filter((id) => typeof id === "number") : [] } } : null;
+    if (parsed.k === "emote") {
+      const emote = findEmote(parsed.e);
+      return typeof parsed.c === "number" && typeof parsed.a === "string" && emote ? { sessionId: parsed.s, wake: { actorKey: parsed.a, sceneId: parsed.c, emote: emote.id } } : null;
+    }
     if (parsed.k === "ruler") return typeof parsed.u === "number" && typeof parsed.c === "number" ? { sessionId: parsed.s, wake: { rulerUserId: parsed.u, sceneId: parsed.c, ruler: parseMapRuler(parsed.r) } } : null;
     if (parsed.k === "sound") return typeof parsed.u === "number" && typeof parsed.c === "number" && isSceneSoundKey(parsed.n) ? { sessionId: parsed.s, wake: { soundUserId: parsed.u, sceneId: parsed.c, key: parsed.n } } : null;
     if (!["roll", "members", "session"].includes(parsed.k as string)) return null;

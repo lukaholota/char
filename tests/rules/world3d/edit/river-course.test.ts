@@ -42,6 +42,13 @@ describe("річка через урвище", () => {
     for (const x of [-4000, 4000]) for (let z = -31000; z <= upper.center[1] + upper.size[1] / 2; z += 500) expect(read(land, x, z)).toBeGreaterThan(upper.surface);
   });
 
+  it("до самого порога русло не вужчає, а завіса завширшки як річка", () => {
+    const edge = upper.center[1] + upper.size[1] / 2;
+    const [before, above] = [6000, 0].map((back) => { const [left, right] = findRiverBanks(upper, edge - back); return right - left; });
+    expect(above).toBeGreaterThan(before * 0.7);
+    expect(fall?.width).toBeGreaterThan(4000);
+  });
+
   it("не залежить від того, з якого кінця вели: вода падає донизу", () => {
     expect(planRiver(north, [], draft([4000, 20000], [-4000, -31000]))).toEqual(course);
   });
@@ -143,6 +150,23 @@ describe("де водоспаду не місце", () => {
   it("без землі під собою лишається такою, як намалювали", () => {
     expect(whole([], draft([-4000, -30000], [4000, 30000])).size).toEqual([8000, 60000]);
   });
+  it("не доведена на крок до краю світу дотягується до нього відкритою, а далека від краю замикається", () => {
+    const flat = buildLand(() => 0);
+    const { course: { reaches: [reach] }, land } = run(flat, draft([-2000, -31000], [2000, 20000]));
+    expect(reach.open).toEqual([-1]);
+    expect(reach.center[1] - reach.size[1] / 2).toBeLessThan(-32000);
+    expect(reach.center[1] + reach.size[1] / 2).toBe(20000);
+    expect(Math.min(...Array.from({ length: 9 }, (_, step) => read(land, step * 500 - 2000, -32000)))).toBeLessThan(-600 - 1000);
+    expect(whole(flat, draft([31000, -2000], [-31000, 2000]))).toMatchObject({ axis: 0, open: [1, -1], yaw: 270 });
+    expect(whole(flat, draft([-2000, -29500], [2000, 29500])).open).toEqual([]);
+  });
+  it("звивиста вода ширша на розмах з обох боків, а без розмаху план той самий", () => {
+    const flat = buildLand(() => 0);
+    const straight = draft([-2000, -20000], [2000, 20000]);
+    expect(whole(flat, { ...straight, swing: 3000 })).toMatchObject({ size: [10000, 40000], swing: 3000 });
+    expect(planRiver(flat, [], { ...straight, swing: 0 })).toEqual(planRiver(flat, [], straight));
+    expect(whole(flat, { ...draft([-2000, -3000], [2000, 3000]), swing: 6000 }).axis).toBe(1);
+  });
   it("короткий мазок і мазок поза землею дають справжнє плесо, а не нульове чи нечислове", () => {
     const strokes = [[[0, 0], [600, 500]], [[-500, -15000], [500, -13500]], [[-3000, -14400], [3000, -13600]], [[31900, 0], [33000, 1500]], [[60000, 60000], [60600, 61500]], [[60000, 60000], [64000, 90000]]] as const;
     for (const tiles of [north, buildLand((_, z) => Math.round(z * -0.3)), []]) for (const [from, to] of strokes) {
@@ -174,7 +198,7 @@ describe("річка і вода, що вже є", () => {
   it("рівнинна річка доходить до ставка й спиняється, а витікає з нього на його рівні", () => {
     const flat = pondLand(0);
     const into = planRiver(flat, [pond], draft([-3000, -31000], [3000, 0]));
-    expect(into.reaches[0].open).toEqual([1]);
+    expect(into.reaches[0].open).toEqual([-1, 1]);
     expect(into.reaches[0].center[1] + into.reaches[0].size[1] / 2).toBeLessThan(-10000);
     const out = planRiver(flat, [pond], draft([-3000, 0], [3000, 30000], -2400));
     expect([out.reaches[0].surface, out.reaches[0].open]).toEqual([-800, [-1]]);
@@ -183,5 +207,50 @@ describe("річка і вода, що вже є", () => {
 
   it("річка, намальована цілком по воді, лишається такою, як її вели", () => {
     expect(planRiver(pondLand(0), [pond], draft([-2000, -9000], [2000, 4000])).reaches[0].size).toEqual([4000, 13000]);
+  });
+});
+
+describe("нерівна ширина", () => {
+  it("лише на прохання: без ознаки плеса ті самі, з нею — кожне нерівне", () => {
+    const land = buildTerrainTiles({ corner: [-32000, 0, -32000], tiles: [4, 4], side: 16, cell: 1000, findHeight: () => 0, findPaint: () => "grass" });
+    const draft = { from: [-3000, -20000], to: [3000, 20000], y: 0, above: 300, deep: 1200 } as const;
+    const [plain, uneven] = [planRiver(land, [], draft), planRiver(land, [], { ...draft, isUneven: true })];
+    expect(plain.reaches.some((reach) => "isUneven" in reach)).toBe(false);
+    expect(uneven.reaches).toEqual(plain.reaches.map((reach) => ({ ...reach, isUneven: true })));
+  });
+
+  it("міняється до самого краю мапи: в останніх 10 м плесо не стає рівним каналом", () => {
+    const land = buildLand(() => 0);
+    for (const wide of [4572, 7000, 9144])
+      for (let x = -22_000; x <= 22_000; x += 2286) {
+        const { reaches: [reach] } = planRiver(land, [], { from: [x - wide / 2, -32_000], to: [x + wide / 2, 32_000], y: 0, above: 300, deep: 1200, isUneven: true });
+        for (const start of [-32_000, 22_000]) {
+          const widths = Array.from({ length: 21 }, (_, index) => findRiverBanks(reach, start + index * 500)).map(([left, right]) => right - left);
+          expect(Math.max(...widths) / Math.min(...widths)).toBeGreaterThan(1.2);
+        }
+      }
+  });
+});
+
+describe("край мапи", () => {
+  const EDGE = 32_000;
+  const SIDES = [["північ", 1, -1], ["південь", 1, 1], ["захід", 0, -1], ["схід", 0, 1]] as const;
+  /// Висоти крайнього ряду з цього боку: їх продовжує далина за мапою.
+  const readEdge = (axis: 0 | 1, side: 1 | -1, reach: number) => {
+    const toSpot = (along: number, aside: number): [number, number] => (axis === 1 ? [aside, along] : [along, aside]);
+    const { course, land } = run(buildLand(() => 0), { from: toSpot(-side * 5000, -3000), to: toSpot(side * reach, 3000), y: 0, above: 150, deep: 1200, axis, isUneven: true });
+    return { surface: course.reaches[0].surface, heights: Array.from({ length: 65 }, (_, index) => read(land, ...toSpot(side * EDGE, index * 1000 - EDGE))) };
+  };
+
+  it.each(SIDES)("річка за край на %s прорізає й крайній ряд, хоч її не довели на крок чи провели далі", (_, axis, side) => {
+    for (const reach of [30_500, 31_700, EDGE, 34_000]) {
+      const { surface, heights } = readEdge(axis, side, reach);
+      expect(surface - Math.min(...heights)).toBeGreaterThan(1000);
+      expect(heights.filter((height) => height < surface).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it.each(SIDES)("річка, що кінчається на мапі, край на %s не чіпає", (_, axis, side) => {
+    for (const reach of [15_000, 28_000]) expect(readEdge(axis, side, reach).heights.every((height) => height === 0)).toBe(true);
   });
 });

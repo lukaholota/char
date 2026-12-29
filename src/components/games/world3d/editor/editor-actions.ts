@@ -1,19 +1,20 @@
-import { askToConfirm } from "@/components/ui/confirm-dialog";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
-import { listDependents, dropToSurface } from "@/rules/world3d/edit/dependents";
+import { dropToSurface } from "@/rules/world3d/edit/dependents";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { addOwnLights } from "@/rules/world3d/edit/lights";
 import { findPivot } from "@/rules/world3d/edit/node-box";
 import { removeOpening } from "@/rules/world3d/edit/openings";
 import { listPresets, packNodes, unpackNodes, type ReadNodes } from "@/rules/world3d/edit/presets";
+import { layOnSlope, turnAroundAxis } from "@/rules/world3d/edit/slope";
 import { refitStairs } from "@/rules/world3d/edit/stairs";
-import { alignNodes, duplicateNodes, groupNodes, moveNodes, nameNextGroup, spreadNodes, turnNodes, type AlignPlace } from "@/rules/world3d/edit/transform";
+import { alignNodes, duplicateNodes, groupNodes, moveNodes, nameNextGroup, spreadNodes, type AlignPlace } from "@/rules/world3d/edit/transform";
 import { HALL } from "@/rules/world3d/edit/furnish-hall";
 import { HOMESTEAD } from "@/rules/world3d/edit/homestead";
 import { VIGNETTES, type VignetteId } from "@/rules/world3d/edit/vignette-sets";
-import { countThings, nameNode } from "./editor-names";
-import { findHookMate } from "./tools/mount";
+import { nameNodes as describe } from "./editor-names";
+import { removeNodes } from "./editor-removal";
+import { findTurnAxis } from "./own-axes";
 import type { WorldEditor } from "./world-editor";
 
 const buildClipboardKey = (editor: WorldEditor) => `world3d:clipboard:${editor.session.context.readView().myUserId}`;
@@ -22,7 +23,6 @@ const listFree = (editor: WorldEditor) => editor.listSelected().filter((node) =>
 const listWhole = (editor: WorldEditor, chosen = editor.listSelected()) => addOwnLights(editor.document.nodes, chosen.filter(({ kind }) => kind !== "terrain"));
 /// Вибір знімається, щойно беруть «Заготовки», тож беремо те, що було вибране перед тим.
 export const listForPrefab = (editor: WorldEditor) => listWhole(editor, editor.findNodes(editor.state.selection.length ? editor.state.selection : editor.state.left));
-const describe = (nodes: readonly WorldNode[]) => (nodes.length === 1 ? `«${nameNode(nodes[0])}»` : countThings(nodes.length));
 
 /// Перекриття, яке підняли, веде за собою сходи до себе.
 export function moveWithStairs(editor: WorldEditor, nodes: readonly WorldNode[], shift: Vec3Mm): NodeEdits {
@@ -37,25 +37,11 @@ export function changeNodes(editor: WorldEditor, label: string, nodes: readonly 
   return editor.commit(label, { put: nodes.map(change) });
 }
 
-export async function removeNodes(editor: WorldEditor, nodes: readonly WorldNode[]) {
-  if (!nodes.length) return;
-  const mate = nodes.length === 1 ? findHookMate(editor, nodes[0]) : null;
-  const ids = [...nodes, ...(mate ? [mate] : [])].map(({ id }) => id);
-  const actors = editor.session.sync.snapshot.actors.map(({ key, at }) => ({ name: editor.session.crew.find(key)?.person.name ?? "Учасник", at }));
-  const { nodes: resting, creatures } = listDependents(editor.document, ids, actors);
-  if (resting.length || creatures.length) {
-    const parts = [resting.length ? `${countThings(resting.length)}: ${resting.slice(0, 4).map(nameNode).join(", ")}${resting.length > 4 ? "…" : ""}` : "", creatures.length ? `істоти: ${creatures.join(", ")}` : ""];
-    const isSure = await askToConfirm({ title: `Видалити ${describe(nodes)}?`, description: `Без опори лишаться ${parts.filter(Boolean).join("; ")}. Самі вони не зникнуть.`, confirmLabel: "Видалити", isDestructive: true });
-    if (!isSure) return;
-  }
-  editor.commit(`Видалення: ${describe(nodes)}`, { remove: ids });
-}
-
-export async function removeSelected(editor: WorldEditor) {
+export function removeSelected(editor: WorldEditor) {
   const { openingId } = editor.state;
   const [node] = editor.listSelected();
   if (node?.kind === "wall" && openingId) return void editor.commit("Видалення отвору", { put: [removeOpening(node, openingId)] });
-  await removeNodes(editor, editor.listSelected());
+  removeNodes(editor, editor.listSelected());
 }
 
 export function moveSelected(editor: WorldEditor, shift: Vec3Mm) {
@@ -64,7 +50,13 @@ export function moveSelected(editor: WorldEditor, shift: Vec3Mm) {
 
 export function turnSelected(editor: WorldEditor, direction: number, degrees = editor.state.yawStep) {
   const nodes = listFree(editor);
-  if (nodes.length) editor.commit("Поворот", { put: turnNodes(nodes, nodes.length === 1 ? nodes[0].at : findPivot(nodes), degrees * direction) });
+  if (nodes.length) editor.commit("Поворот", { put: turnAroundAxis(nodes, nodes.length === 1 ? nodes[0].at : findPivot(nodes), findTurnAxis(editor, nodes), degrees * direction) });
+}
+
+export function layAlongSlope(editor: WorldEditor) {
+  const { space } = editor.session.stage;
+  const put = listFree(editor).flatMap((node) => (node.kind === "prop" ? [layOnSlope(space, node)] : []));
+  if (!editor.commit("За нахилом поверхні", { put })) editor.notify("Поверхня тут рівна: нахиляти нічого.");
 }
 
 export function dropSelected(editor: WorldEditor) {

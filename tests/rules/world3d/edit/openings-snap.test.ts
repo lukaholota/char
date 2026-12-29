@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addOpening, changeOpening, cutSlab, findSlabHole, findWallPlace, fitOpening, removeOpening } from "@/rules/world3d/edit/openings";
+import { addOpening, changeOpening, cutSlab, findSlabHole, findWallPlace, fitOpening, isDoorPreset, OPENING_PRESETS, removeOpening, type OpeningPreset } from "@/rules/world3d/edit/openings";
 import { listSnapAnchors, snapDirection, snapPoint, snapToGrid, snapValue } from "@/rules/world3d/edit/snap";
 import { buildCrate, buildTestSlab, buildTestWall, createIds } from "./helpers";
 
 describe("отвори", () => {
+  it("двері від вікна відрізняє поріг: крізь двері, ворота й арку ходять", () => {
+    expect((Object.keys(OPENING_PRESETS) as OpeningPreset[]).filter(isDoorPreset)).toEqual(["door", "gate", "arch"]);
+  });
   it("двері стають у стіну й не лізуть за край", () => {
     const added = addOpening(buildTestWall("w"), "door", 2900, createIds())!;
     expect(added.wall.openings[0]).toMatchObject({ kind: "door", at: 2250, width: 1200, sill: 0 });
@@ -29,6 +32,14 @@ describe("отвори", () => {
     expect("isSecret" in changeOpening(barred, "d", { kind: "arch" })!.openings[0]).toBe(false);
     expect(changeOpening(wall, "нема", {})).toBeNull();
     expect(removeOpening(wall, "d").openings).toEqual([]);
+  });
+  it("петлі й стулки мають лише двері, а дві стулки петель не вибирають", () => {
+    const wall = addOpening(buildTestWall("w"), "door", 0, () => "d")!.wall;
+    const chosen = changeOpening(wall, "d", { hinge: "right", swing: "in", leaves: 1 })!;
+    expect(chosen.openings[0]).toMatchObject({ hinge: "right", swing: "in", leaves: 1 });
+    expect(changeOpening(chosen, "d", { leaves: 2 })!.openings[0]).toEqual({ ...wall.openings[0], swing: "in", leaves: 2 });
+    expect(changeOpening(chosen, "d", { kind: "window" })!.openings[0]).toEqual({ ...wall.openings[0], kind: "window" });
+    expect(changeOpening(chosen, "d", { hinge: undefined, swing: undefined, leaves: undefined })!.openings).toEqual(wall.openings);
   });
   it("місце на стіні рахує поворот", () => expect(findWallPlace(buildTestWall("w", { yaw: 90, at: [1000, 0, 0] }), [1000, 0, -700])).toBe(700));
   it("проріз лишається в межах перекриття", () => {

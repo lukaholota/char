@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { clampTokenPosition } from "@/rules/game-map";
 import { clampElevationFeet } from "@/rules/token-elevation";
 import { findActorBody } from "@/rules/world3d/actor-body";
+import type { PlayedWorld } from "@/rules/world3d/combat/hidden-groups";
 import { WORLD_LIMITS, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
 import type { Occupant } from "@/rules/world3d/path";
 import { buildActorKey, refuseCommand, type WorldActorRef, type WorldRefusal, type WorldReply } from "@/rules/world3d/protocol";
@@ -20,7 +21,7 @@ export type Transaction = Prisma.TransactionClient;
 export type Scene = {
   sessionId: number; sceneId: number; viewer: WorldViewer; world: WorldRow; combat: WorldCombat | null;
   geometryKey: string; document: WorldDocument; runtime: WorldRuntime; space: WorldSpace; actors: WorldActor[];
-  zones: WorldZone[]; seesAt: SeesActorAt; whole: WorldDocument; unseen: WorldActor[]; everyZone: WorldZone[];
+  zones: WorldZone[]; seesAt: SeesActorAt; whole: PlayedWorld; unseen: WorldActor[]; everyZone: WorldZone[];
 };
 export type PlanResult = Pick<Extract<WorldReply, { ok: true }>, "move" | "push" | "message">;
 /// changeRuntime дістає повний стан, прочитаний під замком: проєкція гравця затерла б приховані ключі.

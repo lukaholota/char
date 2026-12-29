@@ -9,15 +9,17 @@ import type { Occupant } from "@/rules/world3d/path";
 import { buildActorKey, refuseCommand, type WorldActorRef, type WorldCommand, type WorldReply } from "@/rules/world3d/protocol";
 import { buildTurnKey } from "@/rules/world3d/turn";
 import { findFlatDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
+import { removeKeepingTurn } from "@/server/db/game-combat";
 import { insertJournalMessage } from "@/server/db/game-roll-events";
 import { signalWithin } from "@/server/db/game-session-signals";
 import { IN_ACTIVE_PARTY } from "@/server/db/game-sessions";
 import { findActorSize, listWorldActors, type WorldActor } from "@/server/db/game-world-actors";
 import { retryWhenBusy } from "@/server/db/game-world-busy";
-import { digest, loadPublishedWorld, loadShownSpace, readWorldRuntime, toJson, type WorldRow } from "@/server/db/game-world-documents";
+import { digest, loadPlayedWorld, loadShownSpace, readWorldRuntime, toJson, type WorldRow } from "@/server/db/game-world-documents";
+import { planHideGroup, planLivePassage, planLivePlace, planLiveRemove } from "@/server/db/game-world-live";
 import { planAnswerLoot, planChangeLoot, planDropLoot, planGiveLoot, planPlaceLoot, planRemoveLoot, planTakeLoot } from "@/server/db/game-world-loot";
 import { findActorMoveStats, planBudget, planGather, planMove, planPush, planTeleport } from "@/server/db/game-world-moves";
-import { bringPlayerAlong, findPlayerScenes } from "@/server/db/game-world-party";
+import { bringPlayerAlong, findPlayerScenes, pickPartyHere } from "@/server/db/game-world-party";
 import { callGm, findSprungTrap, findTrapUnder, planPass, planPassClose, planTrap } from "@/server/db/game-world-passages";
 import { loadRoomCreatures } from "@/server/db/room-creatures";
 import { createQueue } from "@/server/db/game-world-queue";
@@ -63,7 +65,7 @@ async function tryWorldCommand(sessionId: number, userId: number, sceneId: numbe
 }
 
 async function loadScene(sessionId: number, sceneId: number, viewer: WorldViewer, world: WorldRow): Promise<Scene> {
-  const [whole, everyone, zoneReading] = await Promise.all([loadPublishedWorld(world), listWorldActors(world.id), readZones(world.id, () => findWorldCombat(sessionId, sceneId))]);
+  const [whole, everyone, zoneReading] = await Promise.all([loadPlayedWorld(world), listWorldActors(world.id), readZones(world.id, () => findWorldCombat(sessionId, sceneId))]);
   const everyZone = await judgeZones(zoneReading, everyone);
   const { geometryKey, document, runtime, actors, zones, seesAt } = await showScene(viewer, world, whole, everyone, everyZone);
   const space = loadShownSpace({ geometryKey, document, runtime });
@@ -114,7 +116,7 @@ async function dropStaleRequests(tx: Transaction, { world, whole }: Scene, runti
 const isActorLost = (error: unknown) => error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2025" || error.code === "P2003");
 
 /// Штора міняє видиме, пастка — де спиниться крок.
-const pickPlanned = ({ openings, revealed, curtains, traps }: WorldRuntime) => [openings, revealed, curtains, traps];
+const pickPlanned = ({ openings, revealed, curtains, traps, hidden }: WorldRuntime) => [openings, revealed, curtains, traps, hidden];
 
 /// Чужа дія, що не зачепила ні проходів, ні учасників (світло, наприклад), плану не скасовує. Ту саму команду, вже виконану паралельно, видає квитанція.
 async function isPlanStillTrue(tx: Transaction, { world, viewer, actors, unseen, everyZone }: Scene, { commandId }: WorldCommand, runtime: WorldRuntime): Promise<boolean> {
@@ -158,6 +160,10 @@ function planCommand(scene: Scene, command: WorldCommand): Promise<Planned> | Pl
     case "pull": return planPull(scene, command.nodeId);
     case "curtain": return planCurtain(scene, command.key, command.state);
     case "trap": return planTrap(scene, command);
+    case "live-place": return planLivePlace(scene, command);
+    case "live-passage": return planLivePassage(scene, command);
+    case "live-remove": return planLiveRemove(scene, command);
+    case "group-hide": return planHideGroup(scene, command);
     case "loot-place": return planPlaceLoot(scene, command);
     case "loot-change": return planChangeLoot(scene, command);
     case "loot-remove": return planRemoveLoot(scene, command.lootId);
@@ -222,26 +228,26 @@ function planRemove(scene: Scene, ref: WorldActorRef): Planned {
   if (!actor) return refuse("gone");
   return {
     isHidden: actor.isHidden,
+    changesRoom: ref.kind === "creature" && scene.combat !== null,
     apply: async (tx) => {
       await tx.gameWorldActor.delete({ where: { id: actor.id } });
       if (ref.kind === "hero") await tx.gameSceneHeroToken.deleteMany({ where: { sceneId: scene.sceneId, memberId: ref.memberId } });
-      else await tx.gameMapCreature.updateMany({ where: { id: ref.creatureId }, data: { tokenX: null, tokenY: null } });
+      else await removeKeepingTurn(tx, scene.sessionId, () => tx.gameMapCreature.updateMany({ where: { id: ref.creatureId }, data: { tokenX: null, tokenY: null } }));
     },
   };
 }
 
-/// Гравець заводить у світ своїх героїв, майстер — партію, чиї гравці бачать цю сцену: решта грає деінде (Р85).
+/// Гравець заводить у світ своїх героїв, майстер — партію цієї сцени: решта грає деінде (Р85).
 async function planEnter(scene: Scene): Promise<Planned> {
   const { sessionId, viewer, document, space, actors } = scene;
   const present = actors.flatMap((actor) => (actor.ref.kind === "hero" ? [actor.ref.memberId] : []));
   const absent = await prisma.gameSessionMember.findMany({
-    where: { gameSessionId: sessionId, persId: { not: null }, id: { notIn: present }, ...IN_ACTIVE_PARTY, ...(viewer.isGm ? { role: { not: "GM" } } : { userId: viewer.userId }) },
+    where: { gameSessionId: sessionId, persId: { not: null }, id: { notIn: present }, ...IN_ACTIVE_PARTY, ...(viewer.isGm ? {} : { userId: viewer.userId }) },
     orderBy: { id: "asc" },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, role: true, sceneTokens: { select: { sceneId: true } } },
   });
-  const playerScenes = viewer.isGm && absent.length ? await findPlayerScenes(sessionId) : null;
-  const newcomers = absent.filter(({ userId }) => !playerScenes || playerScenes.get(userId) === scene.sceneId);
-  if (absent.length && !newcomers.length) return { apply: async () => ({ message: "Гравці цих героїв на іншій сцені. «Поставити» переведе героя сюди разом із гравцем." }) };
+  const newcomers = viewer.isGm && absent.length ? await pickPartyHere(scene, absent) : absent;
+  if (absent.length && !newcomers.length) return { apply: async () => ({ message: "Ці герої зараз на іншій сцені. Щоб герой зʼявився тут, натисніть «Поставити»: гравець перейде разом із ним." }) };
   /// Прихованого тут не враховано навмисно: зсунуте місце виказало б його.
   const zones = document.nodes.filter((node): node is ZoneNode => node.kind === "zone" && node.use === "entrance");
   const spots = zones.flatMap((zone) => listEntranceSpots(zone, space, newcomers.length, actors.map((actor) => actor.at)));

@@ -1,7 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, GreaterDepth, Group, InstancedMesh, LessEqualDepth, Matrix4, Mesh, RingGeometry, ShaderMaterial, MeshBasicMaterial, Vector3 } from "three";
 import type { PathPlan } from "@/rules/world3d/path-plan";
-import { WAYPOINTS_LIMIT } from "@/rules/world3d/protocol";
-import type { WorldPath } from "@/rules/world3d/path";
+import { WAYPOINTS_LIMIT, type WorldPath } from "@/rules/world3d/path";
 import type { WorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 

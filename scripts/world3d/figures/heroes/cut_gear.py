@@ -2,7 +2,7 @@
 from cut_shells import *
 from scipy.spatial import ConvexHull
 M=np.array([-1,1,1])
-def mirror(c): return [mirror(x) for x in c] if isinstance(c,list) else Cloth(c.v*M,c.uv,c.f[:,::-1],c.k)
+def mirror(c): return [mirror(x) for x in c] if isinstance(c,list) else Cloth(c.v*M,c.uv,c.f[:,::-1],c.k,**c.facts)
 def around(surface,center,u,v,n=160,reach=.35,sigma=2):
     """Замкнена лінія, де площина (u,v) навколо центру торкається поверхні."""
     a=np.linspace(0,2*np.pi,n,endpoint=False); o=np.cos(a)[:,None]*unit(np.asarray(u,float))+np.sin(a)[:,None]*unit(np.asarray(v,float)); d=cast(surface.ray,center+o*reach,-o); r=reach-d; ok=~np.isnan(r)&(r>0); r=np.interp(a,a[ok],r[ok],period=2*np.pi); r=np.maximum(gaussian_filter(r,sigma,mode="wrap"),r-.004); return center+o*r[:,None]
@@ -11,6 +11,12 @@ def convex(pts,c,u,v,ang):
     for a in ang:
         d=np.array([np.cos(a),np.sin(a)]); den=d[0]*e[:,1]-d[1]*e[:,0]; t=(h[:,0]*e[:,1]-h[:,1]*e[:,0])/np.where(np.abs(den)<1e-12,1e-12,den); w=(h[:,0]*d[1]-h[:,1]*d[0])/np.where(np.abs(den)<1e-12,1e-12,den); ok=(t>0)&(w>=-1e-6)&(w<=1+1e-6); out.append(t[ok].max() if ok.any() else np.linalg.norm(h,axis=1).mean())
     return np.array(out)
+def span_hollows(w,cols,center):
+    """Натягнутий пояс іде навпростець над ямкою хребта й розрізом полотна, а не повторює їх заломом."""
+    rows=w.v.reshape(-1,cols,3)
+    for j in range(cols):
+        p=rows[:-1,j]; d=(p-center)[:,[0,2]]; far=np.hypot(*d.T); tight=convex(p,np.asarray(center),np.array([1.,0,0]),np.array([0,0,1.]),np.arctan2(d[:,1],d[:,0])); rows[:-1,j]=p+np.insert(d,1,0,1)*(gaussian_filter(np.maximum(far,tight),6,mode="wrap")/far-1)[:,None]; rows[:-1,j,1]=gaussian_filter(rows[:-1,j,1],20,mode="wrap"); rows[-1,j]=rows[0,j]
+    w.v=rows.reshape(-1,3); return w
 def buckle(p,way,n,wide,high,r=.0021,k=BRASS,prong=True):
     way,n=unit(way),unit(n); b=np.cross(n,way); a=np.linspace(0,2*np.pi,44,endpoint=False); f=lambda x:np.sign(x)*np.abs(x)**.45; loop=p+n*r*1.1+(way*(f(np.cos(a))*high/2)[:,None])+(b*(f(np.sin(a))*wide/2)[:,None]); out=[sweep(loop,r,10,closed=True,k=k),sweep(np.stack([p+n*r*1.1-b*wide/2,p+n*r*1.5,p+n*r*1.1+b*wide/2]),r*.72,8,k=k)]
     if prong: out.append(sweep(curve([p+n*r*1.6,p+n*r*3.0+way*high*.25,p+n*r*2.5+way*high*.54],.001,.002),r*.62,8,k=k))
@@ -27,8 +33,8 @@ def boot(b,cols=150):
         o=np.cos(ang)[:,None]*u+np.sin(ang)[:,None]*v; d=cast(surf.ray,c+o*.17,-o); r=.17-d; ok=~np.isnan(r)&(r>.004); pts=c+o[ok]*r[ok][:,None]; R.append(convex(pts,c,u,v,ang))
     R=np.array(R); R=gaussian_filter(R,(2.2,1.5),mode=("nearest","wrap")); n0=len(R); C=np.array([x[0] for x in rows]); U=np.array([x[1] for x in rows]); W=np.array([x[2] for x in rows]); Y=np.array(marks); add=np.interp(Y,[.03,.05,.14,.30,.505],[.0045,.005,.006,.007,.012]); R=R+add[:,None]
     P=C[:,None]+R[...,None]*(np.cos(ang)[None,:,None]*U[:,None]+np.sin(ang)[None,:,None]*W[:,None]); last,lc=P[-1],C[-1]; tip=[]
-    roof=np.interp(C[:,2],[.120,.130,.150,.170,.195],[.0655,.0655,.063,.058,.050]); tall=P[...,1].max(1); low_=np.where((np.arange(len(P))>len(P)-12),(roof-.004)/(tall-.004),1); P[...,1]=.004+(P[...,1]-.004)*low_[:,None]; last=P[-1]
-    for x in np.linspace(0,1,25)[1:]: g=max(1-x**2.1,0)**.62; q=last.copy(); base=.004; q[:,1]=base+(q[:,1]-base)*max(g,.02)*(1-.05*x); q[:,0]=lc[0]-.006*x+(q[:,0]-lc[0]+.0)*max(g,.02); q[:,2]=lc[2]+x*.080; tip.append(q)
+    roof=np.interp(C[:,2],[.115,.130,.150,.170,.195],[.0655,.0625,.0560,.0490,.0415]); tall=P[...,1].max(1); low_=np.where((np.arange(len(P))>len(P)-12),(roof-.004)/(tall-.004),1); P[...,1]=.004+(P[...,1]-.004)*low_[:,None]; last=P[-1]
+    for x in np.linspace(0,1,25)[1:]: high,wide=max(1-x**2.6,0)**.55*(1-.22*x),max(1-x**1.75,0)**.66; q=last.copy(); base=.004; q[:,1]=base+(q[:,1]-base)*max(high,.02); q[:,0]=lc[0]-.013*x+(q[:,0]-lc[0])*max(wide,.02); q[:,2]=lc[2]+x*.086; tip.append(q)
     P=np.concatenate([P,np.array(tip)]); P[...,1]=np.maximum(P[...,1],.004); far=np.concatenate([[0],np.linalg.norm(np.diff(P,axis=0),axis=2).mean(1).cumsum()]); c=grid(P,np.stack(np.broadcast_arrays(ang[None]*.05,far[:,None]),-1),True,k=DARK,flip=False); c=split(c)
     if (c.normals()*(c.v-np.array([.19,.2,.0])))[c.v[:,1]>.3].sum()<0: c.f=c.f[:,::-1]
     n=c.normals(); x,y,z=c.v.T; a=np.arctan2(x-.196,z-.01); h=np.zeros(len(c.v))
@@ -108,11 +114,11 @@ def belts(b,coat,tass):
     bag,_,_,_=blob(.050,.046,.026); out.append(bag); fl,X,Y_,Z=blob(.0525,.0485,.0290,k=DARK); keep=trim(fl,np.minimum((Y_+.018*np.cos(np.clip(X/.052,-1,1)*np.pi/2)-.002*0).reshape(-1)+.004,(Z.reshape(-1)+.020))); out+=line_cloth(keep,LEATHER,.0025); FS=Surface(keep); lp=max(borders(keep.f),key=len); out+=[cord(FS,keep.v[lp[:-1]],.0016,LEATHER,True)]; front=cen+nrm*.034-np.array([0,.020,0]); q=FS.drop(front[None]+nrm*.05,-nrm)[0]; out+=[lathe([[.0105,-.001],[.0105,.0016],[.0088,.0030],[.0066,.0022],[.0052,.0048],[1e-6,.0062]],q,nrm,22)]
     for dx,r,hh,tl in ((-.016,.0075,.060,.10),(.004,.0065,.075,-.12),(.021,.0055,.055,.2)): base=cen+side*dx+np.array([0,.028,0])-nrm*.006; ax=unit(np.array([0,1.,0])+side*tl); out+=[lathe([[r,0],[r,hh],[r*.82,hh+.0004],[r*.8,hh-.012],[1e-6,hh-.012]],base,ax,20,LINEN),lathe([[r+.0002,hh*.8],[r+.0012,hh*.8+.001],[r+.0012,hh*.8+.004],[r+.0002,hh*.8+.005]],base,ax,20,VELVET)]
     return merge_list(out)
-def strap(b,coat,shirt):
-    """Перев'язь лютні: з-під каптура на правому плечі навскіс до лівого боку, далі ховається під плащем."""
-    under=Surface(coat,shirt); marks=np.array([[-.128,1.500,.02],[-.120,1.470,.12],[-.085,1.405,.20],[-.010,1.300,.22],[.070,1.195,.20],[.135,1.120,.13],[.165,1.085,.03],[.150,1.075,-.06]])
-    line=curve(marks,.004,.04); p,n=under.land(line,reach=.09); p=soften(p,6); w=ribbon(under,p,.034,.0052,LEATHER,cols=13,smooth=3); U=Surface(w); out=[w]+[stitches(U,p+[g*.72,g*.70,0],.0072,.0044,.0006) for g in (.0132,-.0132)]
-    i=int(len(p)*.40); q,m=U.land(p[i:i+1]); out+=buckle(q[0]+m[0]*.001,p[i+2]-p[i-2],m[0],.048,.040,.0028)
+def strap(b,*layers):
+    """Перев'язь лютні: з-під крила коміра справа навскіс до лівого боку, далі ховається під плащем."""
+    under=Surface(*layers); marks=np.array([[-.074,1.488,.09],[-.080,1.446,.15],[-.071,1.400,.20],[-.008,1.300,.22],[.070,1.195,.20],[.135,1.120,.13],[.165,1.085,.03],[.150,1.075,-.06]])
+    line=curve(marks,.004,.04); p,n=under.land(line,reach=.09); p=soften(p,6); w=ribbon(under,p,.034,.0052,LEATHER,cols=13,smooth=3); w.v=w.v-w.normals()*(.003*ease(1.415,1.445,w.v[:,1]))[:,None]; U=Surface(w); out=[w]+[stitches(U,p+[g*.72,g*.70,0],.0072,.0044,.0006) for g in (.0132,-.0132)]
+    i=int(len(p)*.36); q,m=U.land(p[i:i+1]); out+=buckle(q[0]+m[0]*.001,p[i+2]-p[i-2],m[0],.048,.040,.0028)
     return merge_list(out+[stud(U,p[j],.0040,.0028) for j in (i+9,i+15,i+21,i-9,i-15)])
 def brooches(b,cl,coll,coat_,cw):
     out=[]; ends=[]; s=Surface(cl,coll); over=Surface(cl,coll,coat_,kept("shirt"),cw)
@@ -153,6 +159,6 @@ if __name__=="__main__":
     if want("bracers"): x=bracer(b); save("bracers",x+mirror(x))
     if want("trims"): save("trims",coat_trims(b,coat))
     if want("belts"): save("belts",belts(b,coat,load("tassets")))
-    if want("strap"): save("strap",strap(b,coat,kept("shirt")))
+    if want("strap"): save("strap",strap(b,coat,kept("shirt"),*load("yoke")))
     if want("brooches"): save("brooches",brooches(b,load("cloak"),load("collar"),coat,load("cowl")))
     if want("hems"): DUMMY=b; save("hems",hems(load("tassets"),load("cloak"),load("wings"),split(kept("shirt"))))

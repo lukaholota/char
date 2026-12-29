@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildRoom, isRoofEnd } from "@/rules/world3d/edit/building";
 import { applyEdits } from "@/rules/world3d/edit/document";
-import { buildRoofOver, findRoofTrouble, followRoof } from "@/rules/world3d/edit/roofs";
+import { buildRoofOver, findHouseRoof, findRoofTrouble, followRoof } from "@/rules/world3d/edit/roofs";
 import { EMPTY_RUNTIME, type RoofNode, type WallNode, type WorldDocument } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { placeLocal, rotateFlat } from "@/rules/world3d/units";
@@ -17,6 +17,14 @@ const cover = (world: WorldDocument, shape: RoofNode["shape"], rise = 2700) => {
 const listRoofs = (world: WorldDocument) => world.nodes.flatMap((node) => (node.kind === "roof" ? [node] : []));
 const listGables = (world: WorldDocument) => world.nodes.flatMap((node) => (node.kind === "wall" && node.gable ? [node] : []));
 const isUnderRoof = (world: WorldDocument, x: number, z: number) => buildWorldSpace(world.nodes, EMPTY_RUNTIME).listSurfaces(x, z).some(({ y }) => y > 3000);
+
+it("дах дому — головна частина: ні крило, ні навіс, ні сусідній дім", () => {
+  const roofed = cover(buildWalls([[0, 0], [12_000, 0], [12_000, 1000], [16_000, 1000], [16_000, 5000], [12_000, 5000], [12_000, 6000], [0, 6000]]), "hip").nodes;
+  const main = listRoofs({ ...buildDocument(), nodes: roofed }).find(({ name }) => name === "Дах")!;
+  const huge = { ...main, size: [90_000, 2000, 90_000] as [number, number, number] };
+  expect(findHouseRoof([{ ...huge, id: "lean", name: "Навіс" }, { ...huge, id: "far", group: "Хата" }, ...roofed.toReversed()], "Дім")).toEqual(main);
+  expect(findHouseRoof(roofed, "Хата")).toBeNull();
+});
 
 describe("дах над крилами", () => {
   /// Головна частина 12 × 6 м від початку координат, крило 4 × 4 м з кожного з чотирьох боків.

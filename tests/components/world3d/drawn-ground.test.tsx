@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { CanvasTexture, DataArrayTexture, Group, Mesh, MeshBasicMaterial, DoubleSide, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { DataArrayTexture, Group, Mesh, MeshBasicMaterial, DoubleSide, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActorCrew } from "@/components/games/world3d/actors/actor-crew";
 import type { WorldPerson } from "@/components/games/world3d/actors/people";
@@ -22,9 +22,9 @@ import { readFigure } from "./hero-bench";
 
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
+  return { loadClothLayers: load, readGrain: load, buildGrain: (texture: never) => texture, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
-vi.mock("@/components/games/world3d/actors/portrait-image", async (load) => ({ ...(await load<object>()), paintPortrait: async () => new CanvasTexture(document.createElement("canvas")) }));
+vi.mock("@/components/games/world3d/actors/portrait-image", async (load) => ({ ...(await load<object>()), paintPortrait: () => new Promise(() => undefined) }));
 vi.setConfig({ testTimeout: 120_000 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -77,7 +77,7 @@ async function openCrew(view: Partial<WorldActorView>, nodes: WorldNode[], findR
   const stage = {
     lamps: { refreshAround: () => {} },
     waters: { follow: () => {} }, scene: new Group(), settle: async () => {}, shared: {}, quality: "light", thrift: 0, nodes,
-    cutaway: { isPointHidden: () => false }, space: buildWorldSpace(nodes, EMPTY_RUNTIME), world: { findRoofTop },
+    cutaway: { isWhole: true, isPointHidden: () => false }, space: buildWorldSpace(nodes, EMPTY_RUNTIME), world: { findRoofTop },
   } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: document.createElement("div"), isCalm: false, wake: () => {} });
   const actorView = { key: "pers:1", at: [0, 0, 0], facing: 0, supportId: nodes[0].id, revision: 1, size: "MEDIUM", mode: "walk", look: LOOK, move: null, ...view } as unknown as WorldActorView;

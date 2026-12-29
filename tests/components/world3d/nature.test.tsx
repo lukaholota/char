@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { Mesh, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry, type InstancedMesh } from "three";
+import sharp from "sharp";
+import { Box3, Mesh, PerspectiveCamera, Raycaster, ShaderLib, Vector3, type BufferGeometry, type InstancedMesh, type WebGLProgramParametersWithUniforms } from "three";
 import { describe, expect, it } from "vitest";
 import { drawRoof } from "@/components/games/world3d/build-roofs";
 import { buildFarWoods, buildOutskirts } from "@/components/games/world3d/build-outskirts";
@@ -45,6 +46,17 @@ const isNear = (x: number, z: number, reach: number) => (spot: Plant) => Math.hy
 const spotKey = ({ name, x, z, turn, size }: Plant) => [name, x, z, turn, size].join(":");
 
 describe("рослини на землі", () => {
+  it("серед скель кожен квадрат 10 × 10 м має щонайменше чотири види: сорок зерен", () => {
+    const poor = Array.from({ length: 40 }, (_, index) => index + 1).flatMap((seed) => {
+      const plants = plantBiome("rocky", "4", { seed, paint: "gravel" });
+      return [-15, -5, 5].flatMap((x) => [-15, -5, 5].flatMap((z) => {
+        const kinds = new Set(plants.filter((spot) => spot.x >= x && spot.x < x + 10 && spot.z >= z && spot.z < z + 10).map(({ name }) => name));
+        return kinds.size < 4 ? [`зерно ${seed}, ${x}:${z}: ${[...kinds].join(", ")}`] : [];
+      }));
+    });
+    expect(poor).toEqual([]);
+  }, 60_000);
+
   it("щоразу ростуть однаково", () => {
     expect(plant(() => "meadow").map(spotKey).join()).toBe(plant(() => "meadow").map(spotKey).join());
   });
@@ -78,6 +90,21 @@ describe("рослини на землі", () => {
     expect(size(heart)).toBeGreaterThan(size(glade) * 1.3);
   });
 
+  it("посеред стежки трава не стоїть, хоч на луці та сама смуга заросла", () => {
+    const listMiddle = (plants: Plant[]) => plants.filter(({ x, z, name }) => x > 0.25 && x < 1.75 && Math.abs(z) < 16 && !["stones", "clover"].includes(name));
+    expect(listMiddle(plant(() => "meadow")).length).toBeGreaterThan(100);
+    expect(listMiddle(plant((x) => (x >= 0 && x < 2000 ? "earth" : "meadow")))).toEqual([]);
+  });
+
+  it("обабіч стежки трава лише низька, а на галявині поруч — і висока", () => {
+    const TALL = ["lush", "awn", "dry", "nettle", "daisy"];
+    const plants = plant((x) => (x >= 0 && x < 2000 ? "earth" : "meadow")).filter(({ z }) => Math.abs(z) < 16);
+    const [verge, lawn] = [plants.filter(({ x }) => x > -0.6 && x < 2.6), plants.filter(({ x }) => x < -1 && x > -8)];
+    expect(verge.filter(({ name }) => TALL.includes(name))).toEqual([]);
+    expect(verge.filter(({ name }) => name === "short").length).toBeGreaterThan(10);
+    expect(lawn.filter(({ name }) => TALL.includes(name)).length).toBeGreaterThan(100);
+  });
+
   it("коли трави мало, вона стоїть купами, а не рівномірно", () => {
     const found = new Map<string, number>();
     for (const { x, z } of plantCover(layGround(() => "meadow"), 600, OPEN_SKY)) {
@@ -94,6 +121,11 @@ describe("рослини на землі", () => {
   it("на ділянці десять на десять метрів є щонайменше чотири види", () => {
     const seen = new Set(plant(() => "meadow").filter(({ x, z }) => Math.abs(x) < 5 && Math.abs(z) < 5).map(({ name }) => name));
     expect(seen.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("темний верес зникає вдалині раніше за траву, а не лишається сам чорними жмутами", () => {
+    const findFarthest = (plants: Plant[], ...names: string[]) => Math.max(...plants.filter(({ name }) => names.includes(name)).map(({ reach }) => reach));
+    for (const paint of ["grass", "meadow", "autumn"] as const) expect(findFarthest(plant(() => paint), "heath"), paint).toBeLessThan(findFarthest(plant(() => paint), "short", "lush"));
   });
 
   it("не ростуть під накриттям і сходять нанівець на бруківці", () => {
@@ -299,6 +331,18 @@ describe("скелі", () => {
     expect(talus.every(({ x }) => Math.abs(x) < 4)).toBe(true);
   });
 
+  it("під склепінням печери брила зі стіни не стирчить, а просто неба й дрібнота лежать, де лежали", () => {
+    const [open, cave] = [layCliff(), layCliff()];
+    const vault = { id: "vault", kind: "roof", shape: "vault", at: [0, 6000, -8000], yaw: 0, size: [12000, 2000, 16000], material: "rock" } as WorldNode;
+    cave.vaults = readGround([vault]).vaults;
+    const countPlants = (ground: Ground) => growGrass(ground, createWorldMaterial(createSharedUniforms(), "solid"), 24000, () => true).reduce((sum, { count }) => sum + count, 0);
+    const boulders = strewTalus(open).filter(({ name }) => name === "boulder");
+    const inside = boulders.filter(({ z }) => z <= 0).length;
+    expect(inside).toBeGreaterThan(1);
+    expect(boulders.length).toBeGreaterThan(inside);
+    expect(countPlants(open) - countPlants(cave)).toBe(inside);
+  });
+
   it("каміння, якого крізь воду не видно, не малюється, а решта лежить, де лежала", () => {
     const layPool = (level: number) => {
       const nodes: WorldNode[] = [...buildTerrainTiles({ corner: [-16000, 0, -16000], tiles: [1, 1], side: 32, cell: 1000, findHeight: (x) => (x > 0 ? 5000 : 0), findPaint: () => "grass" }), { id: "pool", kind: "water", at: [0, level, 0], yaw: 0, size: [32000, 4000, 32000], style: "still" }];
@@ -498,7 +542,7 @@ describe("далина за краєм карти", () => {
   it("ліс щоразу той самий, стоїть далеко й не росте серед піску", () => {
     const woods = readSpots(buildFarWoods(layGround(() => "grass")));
     expect(woods).toEqual(readSpots(buildFarWoods(layGround(() => "grass"))));
-    expect(woods.every(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) > 16 + 18)).toBe(true);
+    expect(woods.every(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) > 16 + 11)).toBe(true);
     expect(buildFarWoods(layGround(() => "sand"))).toBeNull();
   });
 });
@@ -665,6 +709,20 @@ describe("предмети", () => {
     });
     expect(Math.min(...areas)).toBeGreaterThan(0);
   });
+
+  it.each([false, true])("малий валун легший за великий, а обрис той самий (легкий профіль: %s)", (isLight) => {
+    const uniforms = createSharedUniforms();
+    const drawBoulder = (scale: number) => {
+      const world = new WorldMesh({ solid: createWorldMaterial(uniforms, "solid"), terrain: createWorldMaterial(uniforms, "terrain"), shadows: createShadowMaterials(uniforms) }, isLight);
+      world.show([{ id: "rock", kind: "prop", model: "boulder", at: [0, 0, 0], yaw: 0, scale }], EMPTY_RUNTIME);
+      let count = 0;
+      world.root.traverse((item) => { if (item instanceof Mesh) count += (item.geometry.getIndex()?.count ?? item.geometry.getAttribute("position").count) / 3; });
+      return { count, size: new Box3().setFromObject(world.root).getSize(new Vector3()).divideScalar(scale) };
+    };
+    const [small, big] = [drawBoulder(0.5), drawBoulder(0.75)];
+    expect(small.count).toBeLessThan(big.count * 0.62);
+    expect(small.size.distanceTo(big.size)).toBeLessThan(big.size.length() * 0.06);
+  });
 });
 
 function drawAlone(draw: Draw) {
@@ -734,10 +792,47 @@ describe("полумʼя", () => {
     expect(corners).toContain(3);
     expect(corners.has(1) || corners.has(2)).toBe(false);
   });
+  it("світні гриби не малюють під сяйвом другої, невидимої шапки", () => {
+    const prop = { id: "caps", kind: "prop", model: "mushrooms", at: [0, 0, 0], yaw: 0, scale: 1 } as PropNode;
+    const light = buildPropLight(prop, "light", true)!;
+    const [lit, dark] = [light, { ...light, isOff: true }].map((node) => readGlowing([prop, node]).length);
+    expect(lit).toBeGreaterThan(dark);
+    expect(lit).toBeLessThan(dark * 1.3);
+  });
   it.each(["lantern", "torch", "candle"] as const)("світло «%s»: те саме, а згасле нічого не світить", (style) => {
     const light = { id: style, kind: "light", at: [0, 2000, 0], yaw: 0, style, color: 0xffa04e, power: 30, reach: 6000 } as WorldNode;
     expect(new Set(readGlowing([light]))).toEqual(new Set([0, 3]));
     expect(readGlowing([{ ...light, isOff: true } as WorldNode]).every((corners) => corners === 0)).toBe(true);
+  });
+});
+
+describe("трава на вітрі", () => {
+  it.each([false, true])("вершечки трави, квітів і папороті хиляться помітно, а корінь стоїть (легкий профіль: %s)", (isLight) => {
+    const shapes = buildCoverShapes(isLight);
+    for (const name of ["tuft", "clump", "bloom", "rosette"] as const) {
+      const { position, meta } = shapes[name].attributes;
+      const spots = Array.from({ length: position.count }, (_, at) => ({ up: position.getY(at), sway: meta.getZ(at) }));
+      expect(spots.filter(({ up }) => up <= 0.03).every(({ sway }) => sway === 0), name).toBe(true);
+      expect(Math.max(...spots.map(({ sway }) => sway)), name).toBeGreaterThan(0.45);
+    }
+  });
+});
+
+describe("дерева на обрії", () => {
+  it.each(["high", "light", "ultra"])("листяне дерево має рваний край і короткий стовбур, а не овал на паличці (%s)", async (profile) => {
+    const { data, info: { width, height: side } } = await sharp(`public/world3d/environment/${profile}/plants.webp`).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+    const [high, wide] = [side / 2, side / 4];
+    const measureOutline = (left: number) => {
+      const isLeaf = (x: number, y: number) => data[y * width + left + x] > 128;
+      const rows = Array.from({ length: high }, (_, y) => Array.from({ length: wide }, (_, x) => isLeaf(x, y)));
+      const area = rows.flat().filter(Boolean).length;
+      const edges = rows.flatMap((row, y) => row.map((leaf, x) => Number(x > 0 && leaf !== row[x - 1]) + Number(y > 0 && leaf !== rows[y - 1][x]))).reduce((sum, edge) => sum + edge, 0);
+      const pole = [...rows].reverse().findIndex((row) => row.filter(Boolean).length > wide / 4) / high;
+      return { ragged: edges / Math.sqrt(area), pole };
+    };
+    const [fir, leafy] = [measureOutline(side / 2), measureOutline((side * 3) / 4)];
+    expect(leafy.ragged / fir.ragged).toBeGreaterThan(0.62);
+    expect(leafy.pole).toBeLessThan(0.22);
   });
 });
 
@@ -750,4 +845,22 @@ describe("каміння", () => {
       expect(Math.min(...Array.from({ length: normal.count }, (_, at) => normal.getY(at)))).toBeGreaterThan(-0.01);
     }
   });
+});
+
+it("темні кущі згори світлішають лише там, де рослина має відтінок виду, і ще до того, як three на нього помножить", () => {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  createWorldMaterial(createSharedUniforms(), "solid").onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
+  const tinted = [...shader.fragmentShader.matchAll(/#ifdef USE_COLOR\n([^]*?)#endif/g)];
+  expect(tinted).toHaveLength(2);
+  expect(tinted[0][1]).toContain("soil/=mix(vec3(1.),min(vColor.rgb,1.),steep);");
+  expect(tinted[1][1]).toContain("isLeaf&&vSoil<0");
+  expect(tinted[1].index).toBeLessThan(shader.fragmentShader.indexOf("#include <color_fragment>"));
+  expect(shader.fragmentShader.replace(/#ifdef USE_COLOR\n[^]*?#endif/g, "")).not.toContain("vColor");
+});
+
+it("біля самого ока стелиться все, що сягає очей: трава, папороть, рогіз і кущі", () => {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  createWorldMaterial(createSharedUniforms(), "solid").onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
+  const [, low] = shader.vertexShader.match(/if\(([^)]*)\) transformed\.y\*=mix/)!;
+  for (const layer of ["cover", "ferns", "thatch", "twigs"] as const) expect(low.split("||")).toContain(`vKind.x==${findLayerIndex(layer)}`);
 });

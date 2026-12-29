@@ -1,0 +1,33 @@
+import { SkinnedMesh } from "three";
+import { expect, it, vi } from "vitest";
+import { BONE_MATERIAL } from "@/components/games/world3d/hero/bone-figure";
+import { HeroKit } from "@/components/games/world3d/hero/hero-kit";
+import { buildLookFromRecipe } from "@/components/games/world3d/hero/look-from-recipe";
+import { listParts, TailoredHero } from "@/components/games/world3d/hero/tailored-hero";
+import type { SharedUniforms } from "@/components/games/world3d/world-material";
+import { findCreatureFolk } from "@/rules/world3d/creatures/creature-folk";
+import { flat, readFigure } from "./hero-bench";
+
+it("скелет складається з кісток замість тіла й одягу, стоїть на землі й грає падіння", async () => {
+  vi.stubGlobal("fetch", readFigure);
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 2, height: 4, close: () => undefined }));
+  vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ drawImage: () => undefined, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) }); });
+  const look = buildLookFromRecipe(findCreatureFolk("skeleton", 0)!);
+  const kit = new HeroKit("/world3d/figures", [3], true);
+  const assets = await kit.load(listParts(look));
+  await kit.loadActs();
+  const hero = new TailoredHero({} as SharedUniforms, assets, look, flat);
+  hero.setDetail(3);
+  const skinned: SkinnedMesh[] = [];
+  hero.root.traverse((node) => void (node instanceof SkinnedMesh && node.visible && skinned.push(node)));
+  const bones = skinned.filter(({ material }) => material === BONE_MATERIAL);
+  expect(bones).toHaveLength(1);
+  expect(skinned.filter((mesh) => !bones.includes(mesh) && mesh.name === "face")).toHaveLength(0);
+  bones[0].geometry.computeBoundingBox();
+  const { min, max } = bones[0].geometry.boundingBox!;
+  expect(min.y).toBeGreaterThan(-0.03);
+  expect(min.y).toBeLessThan(0.03);
+  expect(max.y).toBeGreaterThan(1.5);
+  expect(() => hero.play("fall")).not.toThrow();
+  vi.unstubAllGlobals();
+});

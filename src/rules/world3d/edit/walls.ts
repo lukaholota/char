@@ -70,6 +70,14 @@ export function moveJoint(nodes: readonly WorldNode[], point: Vec3Mm, thickness:
   return stretchWalls(nodes, listJoints(nodes, point, thickness), shift);
 }
 
+/// Кут кімнати тягнуть цілим: кінці стін тієї самої групи й поверху. isAlone лишає сусідів на місці.
+export function moveCorner(nodes: readonly WorldNode[], wall: WallNode, end: 0 | 1, to: Vec3Mm, isAlone: boolean): JointMove {
+  const from = findWallEnds(wall)[end];
+  const shift: Vec3Mm = [to[0] - from[0], 0, to[2] - from[2]];
+  if (isAlone) return stretchWalls(nodes, [{ wallId: wall.id, end }], shift);
+  return moveJoint(nodes.filter((node) => node.kind === "wall" && node.group === wall.group && node.level === wall.level), from, wall.size[2], shift);
+}
+
 function stretchWalls(nodes: readonly WorldNode[], joints: readonly WallJoint[], shift: Vec3Mm): JointMove {
   const walls: WallNode[] = [];
   const blocked: string[] = [];

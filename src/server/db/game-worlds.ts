@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { findViewedSceneId } from "@/rules/game-scenes";
+import type { PlayedWorld } from "@/rules/world3d/combat/hidden-groups";
 import type { WorldDocument } from "@/rules/world3d/nodes";
 import { buildActorKey, type WorldActorMove } from "@/rules/world3d/protocol";
 import { buildTurnKey, FRESH_TURN, type TurnSpend } from "@/rules/world3d/turn";
@@ -61,7 +62,7 @@ export const readTurnSpend = (actor: WorldActor, combat: WorldCombat | null): Tu
 export type SceneView = ShownWorld & { actors: WorldActor[]; zones: WorldZone[]; seesAt: SeesActorAt };
 
 /// Одне джерело того, що глядач бачить: і знімок, і сцена його команди (Р100).
-export async function showScene(viewer: WorldViewer, world: WorldRow, document: WorldDocument, actors: readonly WorldActor[], zones: readonly WorldZone[] = [], stamps?: SheetStamps): Promise<SceneView> {
+export async function showScene(viewer: WorldViewer, world: WorldRow, document: PlayedWorld, actors: readonly WorldActor[], zones: readonly WorldZone[] = [], stamps?: SheetStamps): Promise<SceneView> {
   const shownActors = actors.filter((actor) => isActorShown(actor, viewer));
   /// Таємна стіна закриває огляд лише тим, хто про неї знає: інакше її видала б порожнеча за нею.
   const known = zones.filter((zone) => !zone.isHidden || canControlZone(zone, viewer));

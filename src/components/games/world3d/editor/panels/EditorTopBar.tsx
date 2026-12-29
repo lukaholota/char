@@ -1,11 +1,13 @@
 "use client";
 
-import { AlertTriangle, Check, CloudOff, Eye, Layers, Loader2, LogOut, Map as MapIcon, Maximize2, Minimize2, PencilLine, Redo2, Undo2, Upload } from "lucide-react";
+import { AlertTriangle, Check, CloudOff, Eye, House, Layers, Loader2, LogOut, Map as MapIcon, Maximize2, Minimize2, PencilLine, Redo2, Undo2, Upload } from "lucide-react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/utils";
 import { countWords } from "../editor-names";
-import { ACTIVE, IconButton } from "./fields";
+import { isRoofShown } from "../shown-nodes";
+import { ACTIVE, CAPTIONED, IconButton } from "./fields";
 import { useEditor, useEditorState } from "./use-editor";
+import { ViewPick } from "./ViewModes";
 
 const BAR = "pointer-events-auto flex items-center rounded-2xl bg-slate-950/90 p-0.5 shadow-xl shadow-black/50 ring-1 ring-white/10";
 
@@ -26,9 +28,11 @@ export function EditorTopBar({ isFullscreen, onFullscreen, onExit }: { isFullscr
       </div>
       <div role="toolbar" aria-label="Вигляд сцени" className={cn(BAR, "ml-auto")}>
         <LevelPick />
+        <RoofToggle />
+        <ViewPick />
         <TopViewButton />
-        <IconButton icon={Eye} label="Спробувати як гравець" onClick={() => editor.rehearse(true)} />
-        <IconButton icon={isFullscreen ? Minimize2 : Maximize2} label={isFullscreen ? "Згорнути" : "На весь екран"} onClick={() => onFullscreen(!isFullscreen)} />
+        <IconButton hasCaption icon={Eye} label="Як гравець" title="Спробувати як гравець" onClick={() => editor.rehearse(true)} />
+        <IconButton icon={isFullscreen ? Minimize2 : Maximize2} hasCaption label={isFullscreen ? "Згорнути" : "Весь екран"} onClick={() => onFullscreen(!isFullscreen)} />
       </div>
     </div>
   );
@@ -37,7 +41,13 @@ export function EditorTopBar({ isFullscreen, onFullscreen, onExit }: { isFullscr
 function TopViewButton() {
   const { session } = useEditor();
   const isTop = useStore(session.context.hud, (state) => state.cameraMode === "top");
-  return <IconButton icon={MapIcon} label="Огляд зверху" isOn={isTop} onClick={() => { session.navigator.setMode(isTop ? "free" : "top", null); session.wake(); }} />;
+  return <IconButton hasCaption icon={MapIcon} label="Згори" title="Огляд зверху" isOn={isTop} onClick={() => { session.navigator.setMode(isTop ? "free" : "top", null); session.wake(); }} />;
+}
+
+function RoofToggle() {
+  const editor = useEditor();
+  const isShown = useEditorState(isRoofShown);
+  return <IconButton hasCaption icon={House} label="Дахи" isOn={isShown} onClick={() => editor.changeShown({ roofs: !isShown })} />;
 }
 
 /// Обраний поверх — це і зріз будівлі, і підлога, на яку стає нове.
@@ -47,10 +57,11 @@ function LevelPick() {
   const chosen = useEditorState((state) => state.workLevel);
   const value = levels.some(({ id }) => id === chosen) ? chosen : "auto";
   return (
-    <label title="Поверх, на якому будуємо" className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-xl text-sm text-slate-300 focus-within:ring-2 focus-within:ring-arcane-300/60 hover:bg-white/10 [@container(min-width:40rem)]:w-auto [@container(min-width:40rem)]:px-3", value !== "auto" && ACTIVE)}>
+    <label title="Поверх, на якому будуємо" className={cn(CAPTIONED, "relative h-11 shrink-0 rounded-xl text-slate-300 focus-within:ring-2 focus-within:ring-arcane-300/60 hover:bg-white/10 [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:gap-2 [@container(min-width:40rem)]:px-3 [@container(min-width:40rem)]:text-sm", value !== "auto" && ACTIVE)}>
       <Layers className="h-5 w-5 shrink-0" aria-hidden />
+      <span className="[@container(min-width:40rem)]:hidden">Поверх</span>
       <span aria-hidden className="hidden max-w-36 truncate [@container(min-width:40rem)]:block">{levels.find(({ id }) => id === value)?.name ?? "Усі поверхи"}</span>
-      <select aria-label="Поверх, на якому будуємо" value={value} onChange={(event) => editor.chooseLevel(event.target.value)} className="absolute inset-0 cursor-pointer text-base opacity-0">
+      <select aria-label="Поверх" value={value} onChange={(event) => editor.chooseLevel(event.target.value)} className="absolute inset-0 cursor-pointer text-base opacity-0">
         <option value="auto" className="bg-slate-900">Усі поверхи</option>
         {[...levels].reverse().map(({ id, name }) => <option key={id} value={id} className="bg-slate-900">{name}</option>)}
       </select>

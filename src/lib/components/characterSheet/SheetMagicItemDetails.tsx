@@ -20,6 +20,8 @@ import { describePotionDrink } from "@/lib/logic/potion-drink-text";
 import { isDrinkableMagicItem } from "@/rules/potions";
 import { findMagicWeaponTraits } from "@/rules/magic-weapons";
 import { findPersWeaponName } from "@/lib/logic/weapon-name";
+import { ItemHandoff } from "@/lib/components/game/item-handoff";
+import { findMagicItemHandoff } from "@/lib/logic/sheet-item-handoff";
 import { MagicWeaponLinkPanel } from "./MagicWeaponLinkPanel";
 import { buildSpentReturn } from "./shared/build-spent-return";
 import { MagicItemSpellUsePanel } from "./MagicItemSpellUsePanel";
@@ -133,6 +135,7 @@ export function SheetMagicItemDetails({ pers, isReadOnly, selected, open, onClos
               onUpdate={(updates) => updateLink(selected, updates)}
               onChargesChanged={() => router.refresh()}
             />
+            <ItemHandoff handoff={findMagicItemHandoff(selected)} persId={pers.persId} onDone={() => onClose(selected.persMagicItemId)} />
             {!isDrinkable && (
               buildSheetStatus(pers, selected, isReadOnly, isPending, (updates) => updateLink(selected, updates), (use, charges) => castFromItem(selected, use, charges))
             )}

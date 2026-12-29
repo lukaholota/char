@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { joinGameSessionAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { useGamesHref } from "./use-games-href";
 
@@ -17,7 +18,8 @@ export function GameJoinCard({ token, name, isArchived, isFull }: { token: strin
   const blocker = isArchived ? "Кампанію заархівовано — приєднатися вже не можна." : isFull ? "У кампанії вже максимум гравців. Попросіть майстра звільнити місце." : null;
   const join = () =>
     startTransition(async () => {
-      const result = await joinGameSessionAction(token);
+      const result = await askServer(joinGameSessionAction(token));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       activate({ id: result.value.sessionId, name });
       router.push(gamesHref(`/games/${result.value.sessionId}`));

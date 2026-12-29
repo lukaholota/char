@@ -194,6 +194,12 @@ const STANDING = new Set<WorldNode["kind"]>(["prop", "light", "zone", "block", "
 const REST_MM = 30;
 const ZONE_REST_MM = 400;
 
+/// Сітка зсуває точку вздовж схилу, тож земля під нею вже на іншій висоті. Точка на підлозі чи в печері своєї висоти не міняє.
+export function keepOnGround(tiles: readonly TerrainNode[], from: Vec3Mm, [x, y, z]: Vec3Mm): Vec3Mm {
+  const [before, after] = [findGroundHeight(tiles, from[0], from[2]), findGroundHeight(tiles, x, z)];
+  return before === null || after === null || Math.abs(from[1] - before) > REST_MM ? [x, y, z] : [x, Math.round(after), z];
+}
+
 /// Дерева й бочки їдуть разом із землею, а не тонуть у пагорбі; те, що стоїть на підлозі, лишається.
 export function followTerrain(nodes: readonly WorldNode[], before: readonly TerrainNode[], after: readonly TerrainNode[]): WorldNode[] {
   const changed = new Set(after.map(({ id }) => id));

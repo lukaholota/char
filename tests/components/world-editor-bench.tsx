@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PerspectiveCamera, Scene } from "three";
 import { afterEach, beforeEach, vi } from "vitest";
 import { readGround } from "@/components/games/world3d/build-terrain";
@@ -8,6 +8,7 @@ import { createWorldHudStore } from "@/components/games/world3d/session/world-hu
 import type { GameSceneListItem } from "@/rules/game-scenes";
 import { ASSET_QUOTA } from "@/rules/world3d/assets/limits";
 import { EMPTY_RUNTIME, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
+import { SAVE_LIMITS, type SaveCommand, type WorldSave, type WorldSaveList, type WorldSaveReply } from "@/rules/world3d/edit/saves";
 import type { DraftEdit, DraftReply, PublishReply, WorldActorView } from "@/rules/world3d/protocol";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
@@ -22,6 +23,8 @@ const CAMPAIGN_SCENES = [buildScene(1, "Ліс", { isWorld: true }), buildScene(
 export class DraftServer {
   readonly nodes = new Map<string, { revision: number; doc: WorldNode }>();
   readonly prefabs = new Map<number, { id: number; name: string; revision: number; nodeCount: number; updatedAt: string; nodes: WorldNode[] }>();
+  readonly saves: (WorldSave & { document: WorldDocument })[] = [];
+  isSaveTableMissing = false;
   published: WorldDocument;
   settings: WorldDocument["settings"];
   revision = 1;
@@ -37,7 +40,8 @@ export class DraftServer {
     if (url.startsWith("/api/world-prefabs")) return this.answerLibrary(Number(url.split("/")[3]), init?.method, body);
     if (url.endsWith("/world-assets") && url.startsWith("/api/game-sessions/")) return { assets: [] };
     if (url.startsWith("/api/world-assets")) return { assets: [], used: { assets: 0, bytes: 0 }, quota: ASSET_QUOTA, canImport: true };
-    if (url.endsWith("/publish")) return body?.restore ? this.restore() : this.publish(body?.moveActors);
+    if (url.includes("/world/saves")) return this.answerSaves(new URL(url, "http://bench").searchParams, body);
+    if (url.endsWith("/publish")) return body?.restore ? this.restore(this.published) : this.publish(body?.moveActors);
     return body ? this.save(body) : { draftRevision: this.revision, settingsRevision: 1, publishedRevision: 1, settings: this.settings, nodes: [...this.nodes.values()], versions: [] };
   }
 
@@ -77,18 +81,38 @@ export class DraftServer {
     return { ok: true, draftRevision: this.revision, settingsRevision: 1 };
   }
 
-  private restore(): DraftReply {
+  keepSave(label: string): WorldSave {
+    const save = { id: (this.saves[0]?.id ?? 0) + 1, label, createdAt: "2026-12-27T03:00:00.000Z" };
+    this.saves.unshift({ ...save, document: this.readDraft() });
+    return save;
+  }
+
+  private readDraft = (): WorldDocument => ({ settings: this.settings, nodes: [...this.nodes.values()].map(({ doc }) => doc) });
+  private listSaves = (): WorldSave[] => this.saves.map(({ id, label, createdAt }) => ({ id, label, createdAt }));
+
+  private answerSaves(query: URLSearchParams, command: SaveCommand | null): WorldSaveList | WorldSaveReply | DraftReply | WorldDocument | undefined {
+    if (query.has("version")) return this.published;
+    if (query.has("save")) return this.saves.find(({ id }) => id === Number(query.get("save")))?.document;
+    if (!command) return this.isSaveTableMissing ? { saves: [], isUnavailable: true } : { saves: this.listSaves() };
+    if ("restore" in command) return this.restore(this.saves.find(({ id }) => id === command.restore)!.document);
+    if ("remove" in command) this.saves.splice(this.saves.findIndex(({ id }) => id === command.remove), 1);
+    else if (this.saves.length >= SAVE_LIMITS.perWorld) return { ok: false, reason: "invalid", message: "Межа" };
+    else this.keepSave(command.label);
+    return { ok: true, saves: this.listSaves() };
+  }
+
+  private restore({ nodes, settings }: WorldDocument): DraftReply {
     this.revision += 1;
     this.nodes.clear();
-    for (const doc of this.published.nodes) this.nodes.set(doc.id, { revision: this.revision, doc });
-    this.settings = this.published.settings;
+    for (const doc of nodes) this.nodes.set(doc.id, { revision: this.revision, doc });
+    this.settings = settings;
     return { ok: true, draftRevision: this.revision, settingsRevision: 1 };
   }
 
   private publish(isMovingActors: boolean): PublishReply {
     if (this.actors.length && !isMovingActors) return { ok: false, reason: "problems", problems: [] };
     this.actors = [];
-    this.published = { settings: this.settings, nodes: [...this.nodes.values()].map(({ doc }) => doc) };
+    this.published = this.readDraft();
     return { ok: true, publishedRevision: 2, problems: [] };
   }
 }
@@ -124,6 +148,9 @@ function buildStorage() {
 }
 
 export const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/// «Двері», «Вікно» й «Дах» є ще й у смужці біля стіни, тож інструмент шукають серед інструментів.
+export const pickTool = (name: string) => fireEvent.click(within(screen.getByRole("toolbar", { name: "Інструменти" })).getByRole("button", { name }));
+export const coverWithRoof = () => { pickTool("Дах"); press("Накрити дахом"); };
 export const countKind = (editor: WorldEditor, kind: WorldNode["kind"]) => editor.document.nodes.filter((node) => node.kind === kind).length;
 
 /// Справжній редактор над сервером у памʼяті; хуки ставлять свій сервер і сховище на кожен тест.

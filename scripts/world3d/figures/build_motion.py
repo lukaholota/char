@@ -16,6 +16,10 @@ from pose_doll import FINGERS, Doll
 RATE = 20
 # Записана бойова стійка з клинком глибша за ігрову камеру: наполовину випрямлена, вона не читається як присід.
 GUARD_RISE = 0.6
+# Яку частку нахилу вперед забирає кожен кадр замаху: з повним голова заходила в щит цілі раніше за клинок.
+SLASH_STRAIGHTENS = (0, 0.3, 0.6, 0.65, 0.55, 0.1, 0, 0, 0, 0)
+# На скільки градусів у ті самі кадри нижча ліва рука.
+SLASH_DROPS_LEFT = (0, 25, 35, 30, 15, 0, 0, 0, 0, 0)
 TURN_STEP = 1 / 8192
 SPOT_STEP = 0.0005
 LIBRARIES = {"ual1": "ual1/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb", "ual2": "ual2/Universal Animation Library 2 [Standard]/Unreal-Godot/UAL2_Standard.glb"}
@@ -77,6 +81,7 @@ def build_motion(packs: Path, out: Path) -> list:
     parents = [names.index(bone.parent) if bone.parent in names else -1 for bone in bones]
     clip_at = list(layout).index
     raise_stance(turns, moves, clip_at("guard"), clip_at("post"), names, parents)
+    turns[clip_at("slash")] = straighten_slash(turns[clip_at("slash")], names)
     facts = {"rate": RATE, "turnStep": TURN_STEP, "spotStep": SPOT_STEP, "bones": names, "parents": parents}
     assert BASE <= layout.keys(), BASE - layout.keys()
 
@@ -104,8 +109,34 @@ def raise_stance(turns: list, moves: list, low: int, high: int, names: list, par
         bend, other = multiply(flip(was[:, parent]), was[:, at]), multiply(flip(straight[:, parent]), straight[:, at])
         done.append(multiply(done[parent], blend(bend, other, share)))
     raised = np.stack(done, 1)
-    turns[low] = np.where(raised[..., 3:] < 0, -raised, raised)[..., :3].reshape(len(was), -1)
+    turns[low] = pack_turns(raised)
     moves[low] = moves[low] * (1 - GUARD_RISE) + moves[high][:1] * GUARD_RISE
+
+
+def straighten_slash(turns: np.ndarray, names: list) -> np.ndarray:
+    """Спина й голова прямішають, рука з клинком тримає свій напрям і йде тим самим шляхом, ліва проходить під щитом."""
+    spun, shares = to_quaternions(turns), np.array(SLASH_STRAIGHTENS)
+    leans = {name: find_lean(spun[:, names.index(name)]) for name in ("spine_02", "spine_03", "neck_01", "head")}
+    for at, name in enumerate(names):
+        if name in leans or name.startswith("clavicle"):
+            spun[:, at] = tip_forward(spun[:, at], -leans.get(name, leans["spine_03"]) * shares)
+        elif name.endswith("_l") and name.startswith(("upperarm", "lowerarm", "hand", *FINGERS)):
+            spun[:, at] = tip_forward(spun[:, at], np.radians(SLASH_DROPS_LEFT))
+    return pack_turns(spun)
+
+
+def find_lean(turns: np.ndarray) -> np.ndarray:
+    up = to_matrix(turns)[:, :, 1]
+    return np.arctan2(up[:, 2], up[:, 1])
+
+
+def tip_forward(turns: np.ndarray, angles: np.ndarray) -> np.ndarray:
+    zero = 0 * angles
+    return multiply(np.stack([np.sin(angles / 2), zero, zero, np.cos(angles / 2)], 1), turns)
+
+
+def pack_turns(spun: np.ndarray) -> np.ndarray:
+    return np.where(spun[..., 3:] < 0, -spun, spun)[..., :3].reshape(len(spun), -1)
 
 
 def to_quaternions(turns: np.ndarray) -> np.ndarray:

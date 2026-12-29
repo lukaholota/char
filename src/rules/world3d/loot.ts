@@ -1,7 +1,7 @@
-import { z } from "zod";
 import { findPropSpec } from "./props";
+import type { LootShape } from "./loot-shapes";
 import type { PropNode, WorldNode } from "./nodes";
-import { rowNumber } from "./row-number";
+import { STEP_UP_MM, type WorldSpace } from "./space";
 import type { WorldThing } from "./things";
 import type { Vec3Mm } from "./units";
 
@@ -23,29 +23,9 @@ const LYING_RISE_MM = 200;
 const HOLDER_RISE_MM = 500;
 const TOUCH_MM = 640;
 
-const lootItem = z.object({ kind: z.enum(LOOT_KINDS), id: rowNumber });
-const quantity = z.number().int().min(1).max(LOOT_QUANTITY_LIMIT);
-const holderId = z.string().min(1).max(40).nullable();
-const terms = {
-  quantity,
-  disguise: z.string().trim().max(80),
-  isHidden: z.boolean(),
-  isUnidentified: z.boolean(),
-  needsApproval: z.boolean(),
-  allowed: z.array(rowNumber).max(20),
-};
-const looks = Object.keys(LOOT_LOOKS) as [LootLook, ...LootLook[]];
-
-export const lootPlacing = { nodeId: holderId, item: lootItem, look: z.enum(looks), chargesLeft: z.number().int().min(0).max(LOOT_CHARGES_LIMIT).nullable(), ...terms };
-export const lootChange = { lootId: rowNumber, change: z.object({ look: z.enum(looks), ...terms }).partial() };
-export const lootTaking = { lootId: rowNumber, quantity };
-export const lootDropping = { item: lootItem, quantity, nodeId: holderId };
-export const lootGiving = { item: lootItem, quantity, toMemberId: rowNumber };
-export const lootAnswer = { requestId: rowNumber, isAccepted: z.boolean() };
-
 export type LootTerms = { isUnidentified: boolean; needsApproval: boolean; allowedMemberIds: readonly number[] };
 export type LootView = {
-  id: number; at: Vec3Mm; nodeId: string | null; look: LootLook; quantity: number; isUnidentified: boolean;
+  id: number; at: Vec3Mm; nodeId: string | null; look: LootLook; shape: LootShape; quantity: number; isUnidentified: boolean;
   /// Невпізнаний предмет приходить гравцеві під назвою від майстра.
   name: string;
   /// Лише для впізнаного: id — рядок каталогу.
@@ -58,8 +38,8 @@ export type LootView = {
 };
 export type LootRequestView = { id: number; kind: "take" | "give"; name: string; quantity: number; fromName: string | null; toName: string; toMemberId: number; canAccept: boolean };
 export type WorldLootView = { items: LootView[]; requests: LootRequestView[] };
-export type BagItem = { item: LootItemRef; name: string; quantity: number; note: string | null };
-export type LootOffer = { item: LootItemRef; name: string; ruleset: string; look: LootLook; chargesMax: number | null };
+export type BagItem = { item: LootItemRef; name: string; shape: LootShape; quantity: number; note: string | null };
+export type LootOffer = { item: LootItemRef; name: string; ruleset: string; look: LootLook; shape: LootShape; chargesMax: number | null };
 
 /// Важіль на моделі бочки лишається важелем: дотик має його тягнути, а не відкривати бочку.
 export const isLootHolder = (node: WorldNode | undefined): node is PropNode => {
@@ -73,6 +53,17 @@ export function findLootSpot(loot: { at: Vec3Mm; nodeId: string | null }, whole:
   if (!holder) return { at: loot.at, nodeId: null };
   return shown.some((node) => node.id === holder.id) ? { at: holder.at, nodeId: holder.id } : null;
 }
+
+/// Опори, на якій лежала річ, глядач не бачить — не бачить і речі. Опори немає зовсім — річ лежить на тому, що під нею.
+export function findLyingAt(at: Vec3Mm, shown: Ground, loadUnseen: () => Ground): Vec3Mm | null {
+  const support = findSupportY(at, shown);
+  if (Math.abs(support - at[1]) <= LYING_GAP_MM) return at;
+  if (findSupportY(at, loadUnseen()) > support) return null;
+  return support < at[1] - STEP_UP_MM && support > -Infinity ? [at[0], Math.round(support), at[2]] : at;
+}
+type Ground = Pick<WorldSpace, "listSurfaces">;
+const LYING_GAP_MM = 50;
+const findSupportY = ([x, y, z]: Vec3Mm, space: Ground) => Math.max(...space.listSurfaces(x, z).map((surface) => surface.y).filter((top) => top <= y + STEP_UP_MM));
 
 export type LootThing = WorldThing & { isLoot: true };
 export const isLootThing = (thing: WorldThing): thing is LootThing => "isLoot" in thing;

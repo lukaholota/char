@@ -13,6 +13,7 @@ const CRYSTAL: Material = { layer: "crystal", tint: [0.13, 0.27, 0.3] };
 const IRON: Material = { layer: "iron", tint: [0.19, 0.19, 0.18] };
 const BRASS: Material = { layer: "gold", tint: [0.48, 0.4, 0.29] };
 const THATCH: Material = { layer: "thatch", tint: [0.8, 0.7, 0.5] };
+const SACKING: Material = { layer: "cloth", tint: [0.13, 0.12, 0.11] };
 const WAX: Material = { layer: "wax", tint: [1, 0.9, 0.68] };
 
 const CATEGORY_MATERIALS: Partial<Record<PropCategory, Material>> = { temple: STONE, dungeon: ROCK, build: STONE, nature: ROCK, books: DARK_WOOD, light: BRASS };
@@ -67,8 +68,13 @@ const drawFlat = (material: Material, width: number, depth: number): Draw => (wr
   writer.use(material);
   writer.box([0, 0.006, 0], [width, 0.012, depth], 0);
 };
+const drawSack = (high: number): Draw => (writer) => {
+  writer.use(SACKING);
+  writer.box([0, high / 2, 0], [0.68, high, 0.83], 0.14);
+};
 const OWN_STAND_INS: Partial<Record<PropModel, Draw>> = {
   cage: drawCage, wallShelf: drawShelves, floorStraw: () => undefined, wallTrophy: () => undefined, lanternHook: () => undefined, wicketGate: () => undefined, poleFence: drawRails(0.96, [0.3, 0.58, 0.84]), hitchRail: drawRails(1.07, [0.86]), sawBuck: drawSawBuck, beeHives: drawHives,
+  openSack: drawSack(0.61), grainSack: drawSack(0.54), coalSack: drawSack(0.58),
   hide: drawFlat({ layer: "fur", tint: [0.5, 0.42, 0.36] }, 0.85, 1.2), feast: drawFlat({ layer: "cloth", tint: [0.8, 0.74, 0.6] }, 1.4, 0.36),
 };
 

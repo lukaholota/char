@@ -1,10 +1,10 @@
 import { findActorBody, findEyePoint } from "../actor-body";
+import { isBodyInView } from "../sight/low-things";
 import { BLOCKS_EFFECT, BLOCKS_PAST_MERLONS, BLOCKS_SIGHT } from "../solids";
 import type { WorldSpace } from "../space";
 import { findFlatDistanceMm, toFeet, toMm, type Vec3Mm } from "../units";
-import { isBodyInSight } from "../volumes";
 
-export type AimSide = { at: Vec3Mm; size: string };
+export type AimSide = { at: Vec3Mm; size: string; isProne?: boolean };
 export type Cover = "none" | "half" | "threeQuarters" | "total";
 export type AimLine = { gapMm: number; riseMm: number; cover: Cover; isSeen: boolean; isBehindMerlon: boolean; isBehindGlass: boolean };
 
@@ -29,12 +29,13 @@ export function findGapMm(from: AimSide, to: AimSide): number {
 /// Той самий крок у 5 футів, який бачить гравець: «5 фт» на картці завжди означає «дістану».
 export const isWithinFeet = (gapMm: number, feet: number) => Math.round(toFeet(gapMm) / CELL_FEET) * CELL_FEET <= feet;
 
-export function findAimLine(space: Pick<WorldSpace, "isRayClear">, from: AimSide, to: AimSide, others: readonly AimSide[]): AimLine {
-  const eye = findEyePoint(from.at, findActorBody(from.size));
+export function findAimLine(space: Pick<WorldSpace, "isRayClear" | "findThingRise">, from: AimSide, to: AimSide, others: readonly AimSide[]): AimLine {
+  const viewer = { at: from.at, body: findActorBody(from.size), isProne: from.isProne };
+  const eye = findEyePoint(viewer.at, viewer.body);
   const target = { at: to.at, body: findActorBody(to.size) };
   const cover = findCover(space, eye, to, others);
   const isClearOf = (blocks: number) => cover === "total" && listTargetPoints(eye, to).some((point) => space.isRayClear(eye, point, blocks));
-  return { gapMm: findGapMm(from, to), riseMm: to.at[1] - from.at[1], cover, isSeen: isBodyInSight(space, eye, target, BLOCKS_SIGHT), isBehindMerlon: isClearOf(BLOCKS_PAST_MERLONS), isBehindGlass: isClearOf(BLOCKS_SIGHT) };
+  return { gapMm: findGapMm(from, to), riseMm: to.at[1] - from.at[1], cover, isSeen: isBodyInView(space, viewer, target), isBehindMerlon: isClearOf(BLOCKS_PAST_MERLONS), isBehindGlass: isClearOf(BLOCKS_SIGHT) };
 }
 
 function findCover(space: Pick<WorldSpace, "isRayClear">, eye: Vec3Mm, to: AimSide, others: readonly AimSide[]): Cover {

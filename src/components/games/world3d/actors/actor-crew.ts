@@ -8,7 +8,9 @@ import type { Vec3Mm } from "@/rules/world3d/units";
 import { buildAssetKey, type ModelStore } from "../assets/model-loader";
 import type { CreatureYard } from "../creatures/creature-yard";
 import type { HeroKit } from "../hero/hero-kit";
+import { swapCardHair } from "../hero/strand-detail";
 import { insist } from "../insist";
+import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { ActName } from "../motion/hero-motion";
 import type { ContactBody } from "../contact-shadows";
 import { findStairStep, type StairStep } from "../stair-steps";
@@ -16,13 +18,16 @@ import type { WorldStage } from "../world-stage";
 import type { ActorFigure } from "./actor-figure";
 import { ActorLabel } from "./actor-label";
 import { ActorRing } from "./actor-ring";
+import { BuriedShape, isBuried } from "./buried-shape";
 import { findAfloat } from "./afloat";
 import { HeroFigure, prepareHero } from "./hero-figure";
 import { FIRST_LEVEL, ModelFigure, type ActorModel } from "./model-figure";
 import type { WorldPerson } from "./people";
 import { PortraitFigure } from "./portrait-figure";
+import { PortraitYard } from "./portrait-yard";
 import { STANDING, takePosture } from "./posture";
-import { buildStrandSamples } from "./strand-samples";
+import { RingField } from "./ring-field";
+import { buildHeroSamples } from "./hero-samples";
 import { isWalkAlive, Walk } from "./walk";
 
 export type CrewActor = {
@@ -35,14 +40,16 @@ export type CrewActor = {
   supportId: string | null;
   /// Наскільки намальована опора вища за спот і як на ній лежить кільце. null — герой щойно став сюди.
   footing: { raise: number; ring: number; tilt: Quaternion } | null;
-  walk: Walk | null; faces: { spot: Vector3; seconds: number } | null;
+  walk: Walk | null; faces: { spot: Vector3; radius?: number; seconds: number } | null;
   /// Поки > 0, на полі лишаються хіти й стан, що були до удару: новий стан чекає на його мить.
   holdSeconds: number;
   /// Час, який фігура ще не прожила.
   owedSeconds: number;
+  /// Лише в власного героя.
+  shape: BuriedShape | null;
 };
 type Marks = { selectedKey: string | null; hoveredKey: string | null; targetKeys: ReadonlySet<string> };
-type Props = { stage: WorldStage; overlay: HTMLElement; isCalm: boolean; wake: () => void };
+type Props = { stage: WorldStage; overlay: HTMLElement; isCalm: boolean; isEconomy?: boolean; wake: () => void };
 
 const LABEL_REACH = 34;
 const TURN_RATE = 9;
@@ -50,6 +57,8 @@ const TURN_RATE = 9;
 const THRIFTY_BEYOND = 12;
 const THRIFTY_REST_SECONDS = 1 / 15;
 const FACE_SECONDS = 1.6;
+/// Частка кадру від середини: герой на самому краю не має то відкривати, то закривати свою будівлю.
+const FRAME_EDGE = { enter: 0.95, leave: 1.1 };
 const RING_RATE = 10;
 /// На стільки метрів довкола споту шукаємо нахил даху.
 const SLOPE_REACH = 0.3;
@@ -72,6 +81,7 @@ export class ActorCrew {
   private views: readonly WorldActorView[] = [];
   private marks: Marks = { selectedKey: null, hoveredKey: null, targetKeys: new Set() };
   private turnKey: string | null = null;
+  private leadingKeys: ReadonlySet<string> = new Set();
   private lampShadowSeconds = 0;
   private readonly swimmers: CrewActor[] = [];
   private uneven: { nodes: readonly WorldNode[]; byId: ReadonlyMap<string, StairsNode | RoofNode> } = { nodes: [], byId: new Map() };
@@ -82,11 +92,17 @@ export class ActorCrew {
   private readonly warmCreatures = new Set<string>();
   private heroWarmth: "cold" | "warming" | "warm" = "cold";
   private warmHero: HeroFigure | null = null;
-  private warmHair: ReturnType<typeof buildStrandSamples> | null = null;
+  private warmHair: ReturnType<typeof buildHeroSamples> | null = null;
   private readonly leaving = new AbortController();
+  private readonly portraits: PortraitYard;
+  private readonly rings = new RingField();
+  private readonly offHold = watchWorldHold((isHeld, seconds) => (isHeld ? this.releaseAll() : this.catchUp(seconds)));
   hiddenKey: string | null = null;
 
-  constructor(private readonly props: Props) {}
+  constructor(private readonly props: Props) {
+    this.portraits = new PortraitYard(props.stage.shared);
+    props.stage.scene.add(this.portraits, this.rings);
+  }
 
   show(views: readonly WorldActorView[], people: ReadonlyMap<string, WorldPerson>, turnKey: string | null) {
     [this.views, this.people, this.turnKey] = [views, people, turnKey];
@@ -134,13 +150,16 @@ export class ActorCrew {
   find = (key: string | null) => (key ? (this.actors.get(key) ?? null) : null);
   list = () => [...this.actors.values()];
 
-  /// Повертає секунди до дотику, а для пострілу — до миті, коли відпускають тятиву; кого й куди бʼють, обидва повертаються обличчям одне до одного.
-  act(key: string, act: ActName, towards: Vector3 | null): number {
+  /// Повертає секунди до дотику, а для пострілу — до миті, коли відпускають тятиву; кого й куди бʼють, обидва повертаються обличчям одне до одного. radius — радіус того, кого бʼють: за ним герой знає, як близько ступити.
+  act(key: string, act: ActName, towards: Vector3 | null, radius?: number): number {
     const actor = this.actors.get(key);
     if (!actor) return 0;
-    if (towards) actor.faces = { spot: towards.clone(), seconds: FACE_SECONDS };
+    if (towards) actor.faces = { spot: towards.clone(), radius, seconds: FACE_SECONDS };
     return actor.figure.play(act);
   }
+
+  /// Скільки секунд потрібно дії до її дотику; 0 — фігура наперед не знає.
+  findContact = (key: string, act: ActName) => this.actors.get(key)?.figure.findContact?.(act) ?? 0;
 
   /// Удар уже в дорозі: хіти й падіння зміняться лише в мить дотику.
   hold(key: string) {
@@ -187,9 +206,10 @@ export class ActorCrew {
       actor.owedSeconds += seconds;
       const isResting = isSeen && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
       if (!isResting) {
-        actor.figure.update({ spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, camera: camera.position, cameraPitch }, wind, actor.owedSeconds);
+        actor.figure.update({ spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, actor.owedSeconds);
         actor.owedSeconds = 0;
       }
+      if (actor.person.tone === "own") this.showShape(actor, isSeen && isBuried(actor, camera.position, this.props.stage));
       const { selectedKey, hoveredKey, targetKeys } = this.marks;
       const isNamed = camera.position.distanceTo(actor.spot) < LABEL_REACH || actor.key === selectedKey || actor.key === hoveredKey || actor.key === this.turnKey || targetKeys.has(actor.key);
       actor.label.place(spot === actor.spot ? actor : { ...actor, spot }, camera, size, isSeen && isNamed, actor.key === selectedKey ? 3 : actor.key === this.turnKey ? 2 : actor.key === hoveredKey || targetKeys.has(actor.key) ? 1 : 0);
@@ -199,12 +219,54 @@ export class ActorCrew {
     return isMoving;
   }
 
+  /// Обраний, далі свій герой, далі той, чий хід, — лише ті, хто в кадрі.
+  listLeaders(camera: PerspectiveCamera): CrewActor[] {
+    const leaders = this.list().filter((actor) => this.isLeader(actor) && isInFrame(actor, camera, this.leadingKeys.has(actor.key) ? FRAME_EDGE.leave : FRAME_EDGE.enter));
+    this.leadingKeys = new Set(leaders.map(({ key }) => key));
+    const findRank = ({ key, person }: CrewActor) => (key === this.marks.selectedKey ? 0 : person.tone === "own" ? 1 : 2);
+    return leaders.sort((left, right) => findRank(left) - findRank(right));
+  }
+
+  /// Майстрові веде лише його вибір або чийсь хід: своїх героїв на мапі він не водить.
+  private isLeader({ key, person }: CrewActor): boolean {
+    const { isMaster } = this.props.stage;
+    return key === this.turnKey || (key === this.marks.selectedKey ? isMaster || person.isMine : person.tone === "own" && !isMaster);
+  }
+
   dispose() {
     this.leaving.abort();
+    this.offHold();
     for (const actor of [...this.actors.values()]) this.remove(actor);
     this.yard?.dispose();
+    this.portraits.dispose();
+    this.rings.dispose();
     this.warmHero?.dispose();
     this.warmHair?.dispose();
+  }
+
+  /// Поки світ не малювали, хто йшов — ішов далі: дивитися вже пройдене нема чого.
+  /// shortcut: хто рушив посеред паузи, дійде трохи раніше; точний час дасть лише відлік від події сервера.
+  private catchUp(seconds: number) {
+    for (const actor of this.actors.values()) {
+      if (!actor.walk) continue;
+      this.step(actor, seconds);
+      actor.footing = null;
+      actor.figure.jumpTo();
+    }
+  }
+
+  private releaseAll() {
+    for (const { key, holdSeconds } of this.actors.values()) if (holdSeconds > 0) this.release(key);
+  }
+
+  private showShape(actor: CrewActor, isShown: boolean) {
+    if (isShown) actor.shape ??= new BuriedShape(actor.figure.root, this.props.stage.scene);
+    actor.shape?.show(isShown);
+  }
+
+  private dropShape(actor: CrewActor) {
+    actor.shape?.dispose();
+    actor.shape = null;
   }
 
   /// Тінь міняється і там, де фігура була, і там, де стала.
@@ -352,6 +414,7 @@ export class ActorCrew {
     } else if (view.revision === known.view.revision) known.view = { ...view, facing: known.walk ? view.facing : known.view.facing };
     if (known.figureKey !== figureKey) {
       const old = known.figure;
+      this.dropShape(known);
       /// Нова фігура — до прибирання старої: спільна модель істот зникає разом з останнім, хто нею користується.
       this.moveLampShadow(known, known.shadedSpot);
       this.lampShadowSeconds = LAMP_SHADOW_REST_SECONDS;
@@ -362,7 +425,7 @@ export class ActorCrew {
       takePosture(known.figure, STANDING, known.person, true);
     }
     this.fitRing(known);
-    if (known.holdSeconds <= 0 && isHealthChanged(known.person, person)) known.holdSeconds = EVENT_GRACE_SECONDS;
+    if (known.holdSeconds <= 0 && !isWorldHeld() && isHealthChanged(known.person, person)) known.holdSeconds = EVENT_GRACE_SECONDS;
     this.dress(known, known.holdSeconds > 0 ? { ...person, health: known.person.health, isDown: known.person.isDown, conditions: known.person.conditions } : person);
     this.askModel(view);
   }
@@ -372,11 +435,11 @@ export class ActorCrew {
     const radius = findActorBody(actor.view.size).radius / 1000;
     if (radius === actor.radius) return;
     actor.ring.dispose();
-    [actor.radius, actor.ring] = [radius, new ActorRing(actor.place, radius, actor.person.tone)];
+    [actor.radius, actor.ring] = [radius, new ActorRing(actor.place, radius, actor.person.tone, this.rings)];
   }
 
   private dress(actor: CrewActor, person: WorldPerson) {
-    takePosture(actor.figure, actor.person, person, false);
+    takePosture(actor.figure, actor.person, person, isWorldHeld());
     actor.figure.setAlert(person.isFighting);
     actor.person = person;
     actor.label.show(person, actor.key === this.turnKey);
@@ -386,8 +449,8 @@ export class ActorCrew {
     const place = new Group();
     const radius = findActorBody(view.size).radius / 1000;
     const actor: CrewActor = {
-      key: view.key, view, person, figureKey, figure: this.stand(build()), place, radius, ring: new ActorRing(place, radius, person.tone),
-      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
+      key: view.key, view, person, figureKey, figure: this.stand(build()), place, radius, ring: new ActorRing(place, radius, person.tone, this.rings),
+      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, shape: null, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
     };
     this.settleSpot(actor);
     this.props.stage.scene.add(place);
@@ -447,11 +510,12 @@ export class ActorCrew {
 
   /// Від найточнішого вигляду до портрета. Поки новий вигляд того самого роду в дорозі, лишається той, що вже стоїть.
   private chooseFigure(view: WorldActorView, person: WorldPerson, shown: string): { key: string; build: () => ActorFigure } {
-    const { stage, isCalm, wake } = this.props;
-    const { model, creature, look } = view;
+    const { stage, isCalm, isEconomy, wake } = this.props;
+    const { model, creature } = view;
+    const look = isEconomy && view.look ? swapCardHair(view.look) : view.look;
     const { models, assets, findGround } = this;
     const seed = hashKey(view.key);
-    const portrait = { key: `portrait:${view.size}:${person.tone}:${person.name}:${person.imageUrl}`, build: () => new PortraitFigure(stage.shared, person, findActorBody(view.size), isCalm) };
+    const portrait = { key: `portrait:${view.size}:${person.tone}:${person.name}:${person.imageUrl}`, build: () => new PortraitFigure(stage.shared, person, findActorBody(view.size), isCalm, this.portraits) };
     const waitAs = (kind: string) => ({ ...portrait, key: shown.startsWith(kind) ? shown : portrait.key });
     if (model) {
       const loaded = this.readyModels.has(buildAssetKey(model)) && models?.peek(model, FIRST_LEVEL);
@@ -461,7 +525,7 @@ export class ActorCrew {
     }
     if (creature && this.warmCreatures.has(buildModelKey(creature)) && this.yard?.has(creature)) return { key: `creature:${JSON.stringify(creature)}`, build: () => this.yard?.build(creature, findGround, seed / 9973) ?? portrait.build() };
     if (look?.model !== "bard" || !assets) return portrait;
-    const build = () => new HeroFigure(stage.shared, assets, look, findGround, seed, stage.quality);
+    const build = () => new HeroFigure(stage.shared, assets, look, findGround, seed, stage.quality, isCalm);
     if (!prepareHero(assets, look, this.showHeroes)) return waitAs("model:");
     if (this.heroWarmth !== "warm") {
       void this.warmHeroes(build);
@@ -471,18 +535,17 @@ export class ActorCrew {
   }
 
   /// Матеріали в усіх героїв однакові, тож досить зібрати шейдери на першому: інакше кадр з його появою завмер би.
-  /// Останній власник шейдера забирає його із собою, тому перший герой живе поза сценою, доки не закриють світ.
+  /// Останній власник шейдера забирає його із собою, тому перший герой живе схованим, доки не закриють світ. Схованим у сцені: інший набір ламп збирає шейдери лише того, що в ній є.
   private async warmHeroes(build: () => HeroFigure) {
     if (this.heroWarmth !== "cold") return;
     this.heroWarmth = "warming";
     const first = build();
     first.root.visible = false;
-    this.warmHair = buildStrandSamples(this.props.stage.shared);
+    this.warmHair = buildHeroSamples(this.props.stage.shared, first.root, this.props.stage.quality, !this.props.isEconomy);
     first.root.add(this.warmHair.root);
     this.props.stage.scene.add(first.root);
     await this.props.stage.settle().catch(() => undefined);
     if (this.leaving.signal.aborted) return first.dispose();
-    first.root.removeFromParent();
     this.warmHero = first;
     this.heroWarmth = "warm";
     this.showHeroes();
@@ -506,12 +569,18 @@ export class ActorCrew {
 
   private remove(actor: CrewActor) {
     this.moveLampShadow(actor, actor.shadedSpot);
+    this.dropShape(actor);
     actor.figure.dispose();
     actor.ring.dispose();
     actor.label.remove();
     actor.place.removeFromParent();
     this.actors.delete(actor.key);
   }
+}
+
+function isInFrame({ spot, figure }: CrewActor, camera: PerspectiveCamera, edge: number): boolean {
+  const { x, y, z } = new Vector3(spot.x, spot.y + figure.height / 2, spot.z).project(camera);
+  return Math.abs(x) < edge && Math.abs(y) < edge && z < 1;
 }
 
 const isHealthChanged = (before: WorldPerson, after: WorldPerson) => before.isDown !== after.isDown || before.health?.label !== after.health?.label;

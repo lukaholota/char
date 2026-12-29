@@ -2,7 +2,6 @@
 
 import { Crosshair, ScrollText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DialogClose } from "@/components/ui/dialog";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -19,12 +18,23 @@ export function buildCreatureTargetControl(sessionId: number, creatureId: number
     heroName,
     onToggle: () => {
       useGameSessionStore.getState().setRollTarget(sessionId, isTarget ? null : creatureId);
-      if (!isTarget) captureGameEvent("game_roll_target_set", { surface: "statblock" });
+      if (isTarget) return;
+      captureGameEvent("game_roll_target_set", { surface: "statblock" });
+      sendRollsToRoom(sessionId);
     },
   };
 }
 
-export function RollTargetButton({ control }: { control: TargetControl }) {
+/// Ціль без «Кидати сюди» нічого не робить: кидок бачив би лише той, хто кидає.
+function sendRollsToRoom(sessionId: number) {
+  const view = useGameSessionLiveStore.getState().view;
+  const { active, activate } = useGameSessionStore.getState();
+  if (!view || view.id !== sessionId || view.isArchived || active?.id === sessionId) return;
+  activate({ id: view.id, name: view.name });
+  captureGameEvent("game_roll_target_changed", { is_on: true });
+}
+
+export function RollTargetButton({ control, onLeave }: { control: TargetControl; onLeave?: () => void }) {
   return (
     <div className="grid gap-1">
       <div className="flex flex-wrap gap-2">
@@ -33,12 +43,10 @@ export function RollTargetButton({ control }: { control: TargetControl }) {
           {control.isTarget ? "Зняти ціль" : "Обрати ціллю"}
         </Button>
         {control.isTarget ? (
-          <DialogClose asChild>
-            <Button type="button" onClick={() => showRoomTab("hero")} className="h-11 gap-2">
-              <ScrollText className="h-4 w-4" aria-hidden />
-              До листа героя
-            </Button>
-          </DialogClose>
+          <Button type="button" onClick={() => { showRoomTab("hero"); onLeave?.(); }} className="h-11 gap-2">
+            <ScrollText className="h-4 w-4" aria-hidden />
+            До листа героя
+          </Button>
         ) : null}
       </div>
       <p id="roll-target-hint" className="text-sm text-slate-400">

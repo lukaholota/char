@@ -10,8 +10,8 @@ const SHADOWS: Levels<{ sunShadow: number; lamps: number; spareFlames: number; h
 };
 const PLANTS: Levels<{ grass: number }> = { economy: { grass: 2500 }, light: { grass: 6000 }, high: { grass: 24_000 }, ultra: { grass: 60_000 } };
 const EFFECTS: Levels<{ drops: number; hasShade: boolean }> = {
-  economy: { drops: 800, hasShade: false },
-  light: { drops: 1600, hasShade: false },
+  economy: { drops: 3200, hasShade: false },
+  light: { drops: 3200, hasShade: false },
   high: { drops: 6500, hasShade: true },
   ultra: { drops: 9000, hasShade: true },
 };

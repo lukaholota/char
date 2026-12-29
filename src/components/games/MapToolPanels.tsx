@@ -7,7 +7,7 @@ import type { FogChange, SceneFog } from "@/rules/game-fog";
 import { DISTANCE_UNITS, findGridScale, findGridSize, GRID_COLUMN_RANGE, GRID_OPACITY_RANGE, parseGridScale, type DistanceUnit, type SceneGrid } from "@/rules/game-grid";
 import type { CreatureLabelChoice, TokenNameMode } from "@/rules/game-map-creatures";
 import type { MapHistory } from "./map-history";
-import { HistoryButtons, RollSwitchRows, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
+import { HistoryButtons, PanHint, RollSwitchRows, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { useCampaignRollPreferences } from "@/lib/components/dice/useRollPreferences";
 import { TokenNameModePicker } from "./TokenName";
 import { TokenScaleSlider } from "./TokenScaleSlider";
@@ -97,7 +97,7 @@ function FitSteps({ tool }: { tool: GridTool }) {
             canIncrease={tool.cellsAcross < FIT_CELLS_RANGE.max}
           />
         </li>
-        <li>Проведіть пальцем рамку від кута першої клітинки до протилежного кута останньої.</li>
+        <li>Проведіть рамку від кута першої клітинки до протилежного кута останньої.</li>
       </ol>
       <Button type="button" variant="ghost" onClick={() => tool.setMode("shift")} className="h-11 w-full text-slate-400">Скасувати</Button>
     </>
@@ -125,7 +125,7 @@ function ManualGrid({ grid, aspect, onChange, tool }: { grid: SceneGrid; aspect:
         </Stepper>
         <GridScaleRow grid={grid} onChange={onChange} />
         {aspect ? <GridSize grid={grid} aspect={aspect} /> : null}
-        <Hint>Тягніть мапу — лінії зсуваються слідом. Двома пальцями мапа рухається й масштабується.</Hint>
+        <Hint>Тягніть мапу — лінії зсуваються слідом. <PanHint canZoom /></Hint>
       </div>
     </>
   );
@@ -197,7 +197,7 @@ export function FogPanel({ fog, tool, onChange, history, isPreview, onPreviewCha
       </div>
       {tool.shape === "round" ? <Segmented<FogBrushSize> label="Товщина пензля" value={tool.size} onChange={tool.setSize} options={[{ value: "thin", label: "Тонкий" }, { value: "medium", label: "Середній" }, { value: "wide", label: "Широкий" }]} /> : null}
       <Hint>
-        {!fog ? "Туману ще немає — гравці бачать усю мапу. Сховайте все, а тоді відкривайте ділянки." : tool.shape === "round" ? `Водіть пальцем по мапі, щоб ${target}.` : `Обведіть пальцем ділянку, щоб ${target}.`}
+        {!fog ? "Туману ще немає — гравці бачать усю мапу. Сховайте все, а тоді відкривайте ділянки." : tool.shape === "round" ? `Проводьте по мапі, щоб ${target}.` : `Обведіть ділянку, щоб ${target}.`}
       </Hint>
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" onClick={() => onChange({ kind: "cover" })} className="h-11 px-2">Сховати все</Button>

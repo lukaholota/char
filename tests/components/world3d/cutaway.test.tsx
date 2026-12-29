@@ -1,5 +1,7 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, type PointLight, Raycaster, Vector3 } from "three";
+// @vitest-environment jsdom
+import { DoubleSide, Mesh, MeshBasicMaterial, type PointLight, Raycaster, ShaderLib, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { findActorBody } from "@/rules/world3d/actor-body";
 import { DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type BlockNode, type PropNode, type RoofNode, type StairsNode, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
 import { findWorldPath } from "@/rules/world3d/path";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
@@ -11,13 +13,15 @@ import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildSpiral } from "@/rules/world3d/spiral";
 import { findThingOnRay, listWorldThings } from "@/rules/world3d/things";
 import { placeLocal, type Vec3Mm } from "@/rules/world3d/units";
-import type { Ground } from "@/components/games/world3d/build-terrain";
+import { readGround, type Ground } from "@/components/games/world3d/build-terrain";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { Cutaway } from "@/components/games/world3d/cutaway";
+import { TREE_CROWNS } from "@/components/games/world3d/draw-trees";
 import { NATURE_DRAWS } from "@/components/games/world3d/draw-nature";
 import { Lamps } from "@/components/games/world3d/lamps";
 import { createDice, hashText, MeshWriter } from "@/components/games/world3d/mesh-writer";
-import { PartStates } from "@/components/games/world3d/part-states";
+import { GONE, PartStates } from "@/components/games/world3d/part-states";
+import { createShadowMaterials, createSharedUniforms } from "@/components/games/world3d/world-material";
 import { RockCut } from "@/components/games/world3d/rock-cut";
 import { WorldNavigator } from "@/components/games/world3d/session/world-navigator";
 import type { ActorCrew, CrewActor } from "@/components/games/world3d/actors/actor-crew";
@@ -43,14 +47,17 @@ function buildSpiralTower(rise: number, isIndoors: boolean) {
   return { stairs, nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) };
 }
 
-function openView(at: Vec3Mm, yaw: number, distance = 15, { nodes, space } = MILL) {
+type Place = { nodes: readonly WorldNode[]; space: typeof space };
+
+function openView(at: Vec3Mm, yaw: number, distance = 15, { nodes, space }: Place = MILL, size = "MEDIUM") {
   const parts = new Map(nodes.map(({ id }, index) => [id, index]));
   const cutaway = new Cutaway(new PartStates());
   cutaway.show(nodes, (key) => parts.get(key) ?? 4000);
   const rig = new CameraRig();
-  const stage = { rig, cutaway, space, nodes, focus: null } as unknown as WorldStage;
-  const hero = { key: "hero:1", view: { size: "MEDIUM" }, spot: rig.now.target.clone(), yaw: 0, walk: null } as unknown as CrewActor;
-  const crew = { find: (key: string | null) => (key === hero.key ? hero : null), hiddenKey: null } as unknown as ActorCrew;
+  const stage = { rig, cutaway, rock: new RockCut(), space, nodes, focus: null, world: { isUnderground: false, ground: readGround(nodes) } } as unknown as WorldStage;
+  const hero = { key: "hero:1", view: { size }, spot: rig.now.target.clone(), yaw: 0, walk: null } as unknown as CrewActor;
+  const crew = { find: (key: string | null) => (key === hero.key ? hero : null), list: () => [hero], listLeaders: () => leaders, hiddenKey: null } as unknown as ActorCrew;
+  const leaders: CrewActor[] = [];
   const levels: number[] = [];
   const navigator = new WorldNavigator({ stage, crew, storageKey: "test", onMode: () => undefined, onLevel: (level) => levels.push(level) });
   const put = ([x, y, z]: Vec3Mm) => hero.spot.set(x / 1000, y / 1000, z / 1000);
@@ -60,15 +67,17 @@ function openView(at: Vec3Mm, yaw: number, distance = 15, { nodes, space } = MIL
   const step = () => {
     navigator.update(FRAME, { right: 0, back: 0, turn: 0 });
     rig.update(FRAME);
-    cutaway.update({ at: stage.focus!, camera: rig.camera.position, distance: rig.now.distance }, space, FRAME);
+    cutaway.update({ at: stage.focus!, camera: rig.camera.position, distance: rig.now.distance, leaders: stage.leaders, isVacant: stage.isFocusVacant, isOccupied: stage.isBuildingOccupied }, space, FRAME);
   };
-  const isCovered = () => {
-    const { x, y, z } = rig.camera.position;
-    return [1100, 1600].every((height) => space.findRayHit([hero.spot.x * 1000, hero.spot.y * 1000 + height, hero.spot.z * 1000], [x * 1000, y * 1000, z * 1000], cutaway.findTopLimit) !== null);
+  /// Груди й голова того зросту, який учаснику дають правила.
+  const listCovers = () => {
+    const [[x, y, z], eye] = [toMm(hero.spot), toMm(rig.camera.position)];
+    return [0.6, 0.9].map((share) => space.findRayHit([x, y + findActorBody(size).height * share, z], eye, cutaway.findTopLimit)?.supportId ?? null);
   };
+  const isCovered = () => listCovers().every((cover) => cover !== null);
   const settle = (seconds = 1.5) => { for (let time = 0; time < seconds; time += FRAME) step(); };
   settle();
-  return { cutaway, rig, put, step, settle, isCovered, levels, navigator };
+  return { stage, cutaway, rig, put, step, settle, isCovered, listCovers, levels, navigator, leaders, hero };
 }
 
 function findShaftLimit(shape: BlockNode["shape"]): number {
@@ -105,11 +114,15 @@ function drawTree(model: (typeof TREES)[number]): Mesh {
   return tree;
 }
 
-function walk(from: Vec3Mm, to: Vec3Mm): Vec3Mm[] {
-  const found = findWorldPath(space, { from, goal: to, body: { radius: 400, height: 1800 }, mode: "walk", occupants: [] });
+function walk(from: Vec3Mm, to: Vec3Mm, size = "MEDIUM", place = space): Vec3Mm[] {
+  const found = findWorldPath(place, { from, goal: to, body: findActorBody(size), mode: "walk", occupants: [] });
   if (!found.ok) throw new Error(`Немає шляху до ${to}: ${found.reason}`);
   return found.path.points;
 }
+
+const { nodes: saltNodes } = buildLinedSaltWorld();
+const SALT: Place = { nodes: saltNodes, space: buildWorldSpace(saltNodes, EMPTY_RUNTIME) };
+const STORE: Place = { nodes, space: buildWorldSpace(nodes, { ...EMPTY_RUNTIME, openings: { "store-east:gate": "open" } }) };
 
 describe("Герой не губиться", () => {
   const YARD: Vec3Mm = [-7600, 0, 5000];
@@ -128,6 +141,33 @@ describe("Герой не губиться", () => {
     }
     expect(longest.seconds, `закритий біля ${longest.at.map(Math.round)}`).toBeLessThanOrEqual(0.25);
   }, 60_000);
+
+  /// Млин Великого не пускає: двері 1,6 м, сходи й галерея вузькі. Його шлях — ворота комори, погріб і печери.
+  describe.each<[string, Place, Vec3Mm[]]>([
+    ["двір → ворота → комора → двір", STORE, [[-1000, 0, 9000], [-9000, 0, 13_200], [-1000, 0, 9000]]],
+    ["зала → погріб", STORE, [HALL, [-4200, -3000, -7500]]],
+    ["вхід у печеру → арка → зала → сходи", SALT, [[0, 0, 27_000], [500, 0, 17_400], [0, 0, 8000], [8500, 0, 1000], [13_000, 1800, 1000]]],
+  ])("Великий: %s", (_, place, stops) => {
+    const large = stops.slice(1).flatMap((to, index) => walk(stops[index], to, "LARGE", place.space));
+
+    it.each(QUARTERS)("з азимута %f груди й голова закриті не довше 250 мс, а на місці — ніколи", (yaw) => {
+      const view = openView(large[0], yaw, 15, place, "LARGE");
+      const covered = [0, 0];
+      for (const at of listSteps(large, 4500 * FRAME)) {
+        view.put(at);
+        view.step();
+        view.listCovers().forEach((cover, part) => {
+          covered[part] = cover ? covered[part] + FRAME : 0;
+          expect(covered[part], `${cover} закриває біля ${at.map(Math.round)}`).toBeLessThanOrEqual(0.25);
+        });
+      }
+      for (const stop of stops) {
+        view.put(stop);
+        view.settle();
+        expect(view.listCovers(), `${stop}`).toEqual([null, null]);
+      }
+    }, 60_000);
+  });
 
   it.each(QUARTERS)("у погребі край землі не закриває ніг з азимута %f", (yaw) => {
     for (const at of [[-4200, -3000, -7500], [-2400, -3000, -8900]] satisfies Vec3Mm[]) {
@@ -360,15 +400,110 @@ describe("Герой не губиться", () => {
     });
   });
 
-  it("у сусідній відкритій будівлі шафа перед героєм нижчає, а решта меблів ціла", () => {
+  it("у сусідній відкритій будівлі шафа перед героєм зникає, а решта меблів ціла", () => {
     const put = (id: string, at: Vec3Mm) => ({ id, kind: "prop", model: "wardrobe", at, yaw: 0, scale: 1 }) as WorldNode;
     const ground = { id: "yard", kind: "slab", at: [0, 0, 0], yaw: 0, size: [30000, 200, 30000], material: "planks", holes: [] } as WorldNode;
     const house = { id: "house", kind: "zone", use: "interior", at: [0, -100, 3500], yaw: 0, size: [12000, 4000, 6000] } as WorldNode;
     const list = [ground, house, put("covering", [0, 0, 1100]), put("beside", [4500, 0, 1100])];
     const view = openView([0, 0, 0], 0, 16, { nodes: list, space: buildWorldSpace(list, EMPTY_RUNTIME) });
-    expect(view.cutaway.findTopLimit("covering")).toBeLessThan(1200);
+    expect(view.cutaway.findTopLimit("covering")).toBe(-Infinity);
     expect(view.isCovered()).toBe(false);
     expect(view.cutaway.findTopLimit("beside")).toBe(Infinity);
+  });
+
+  describe("предмет із картинкою з 2D-мапи", () => {
+    const picture = "library/objects/table";
+    const put = (id: string, at: Vec3Mm, high: number, extra = {}) => ({ id, kind: "block", shape: "box", at, yaw: 0, size: [1600, high, 1200], material: "planks", picture, ...extra }) as WorldNode;
+    const ground = { id: "yard", kind: "slab", at: [0, 0, 0], yaw: 0, size: [30000, 200, 30000], material: "planks", holes: [] } as WorldNode;
+    const lookAt = (list: WorldNode[], id: string) => {
+      const nodes = [ground, ...list];
+      return openView([0, 0, 0], 0, 16, { nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) }).cutaway.findTopLimit(id);
+    };
+
+    it("надворі перед героєм низький лишається цілим, високий зникає, а мур майстра без картинки нижчає", () => {
+      expect(lookAt([put("table", [0, 0, 700], 850)], "table")).toBe(Infinity);
+      expect(lookAt([put("shelf", [0, 0, 1100], 1900)], "shelf")).toBe(-Infinity);
+      expect(lookAt([put("curb", [0, 0, 700], 850, { picture: undefined })], "curb")).toBe(Infinity);
+      expect(lookAt([put("masonry", [0, 0, 1100], 1900, { picture: undefined })], "masonry")).toBe(350);
+    });
+
+    it("під зрізаною стіною лишається цілим", () => {
+      const wall = { id: "wall", kind: "wall", at: [0, 0, 2200], yaw: 0, size: [9000, 3000, 300], material: "ashlar", openings: [] } as unknown as WorldNode;
+      const hall = { id: "hall", kind: "zone", use: "interior", at: [0, -100, 0], yaw: 0, size: [12000, 4000, 9000] } as WorldNode;
+      const beside = put("table", [3200, 0, 1440], 800);
+      expect(lookAt([wall, hall, beside], "wall")).toBeLessThan(800);
+      expect(lookAt([wall, hall, beside], "table")).toBe(Infinity);
+    });
+  });
+
+  describe("окрема річ", () => {
+    const put = (id: string, model: PropNode["model"], at: Vec3Mm, scale = 1.3): PropNode => ({ id, kind: "prop", model, at, yaw: 0, scale });
+    const buildFloor = (id: string, at: Vec3Mm, size: Vec3Mm): WorldNode => ({ id, kind: "slab", at, yaw: 0, size, material: "planks", holes: [] });
+    const buildRoom = (z: number): WorldNode => ({ id: "room", kind: "zone", use: "interior", at: [0, -100, z], yaw: 0, size: [14_000, 8000, 7000] });
+    const open = (list: WorldNode[], at: Vec3Mm = [0, 0, 0]) => {
+      const nodes = [buildFloor("floor", [0, 0, 0], [30_000, 200, 30_000]), ...list];
+      return openView(at, 0, 16, { nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) });
+    };
+    const lookFreely = (view: ReturnType<typeof openView>, heroAt: Vec3Mm = [12_000, 0, 12_000]) => {
+      view.put(heroAt);
+      view.navigator.setMode("free", null);
+      view.settle();
+      return view.cutaway;
+    };
+
+    it.each([["надворі", null], ["у залі героя", 0], ["у сусідній відкритій залі", 4000]])("перед героєм зникає вся або лишається вся, %s", (_where, z) => {
+      const hide = (model: PropNode["model"], extra: Partial<PropNode> = {}) => {
+        const { cutaway } = open([...(z === null ? [] : [buildRoom(z)]), { ...put("covering", model, [0, 0, 1300], 1), ...extra }]);
+        return [(cutaway as unknown as { byId: Map<string, { visible: number }> }).byId.get("covering")!.visible, cutaway.findTopLimit("covering")];
+      };
+      expect(hide("well")).toEqual([0, -Infinity]);
+      expect(hide("cupboard")).toEqual([0, -Infinity]);
+      expect(hide("statue", { pulls: [] })).toEqual([1, Infinity]);
+      expect(hide("counter", { at: [0, 0, 900] })).toEqual([1, Infinity]);
+    });
+
+    it.each([["у залі героя", 0], ["у сусідній відкритій залі", 4000]])("вища за дальню стіну, лишається цілою, доки не затуляє героя, %s", (_where, z) => {
+      const { cutaway } = open([
+        buildRoom(z), put("covering", "statue", [0, 0, 1100]), put("statue", "statue", [4500, 0, 1100]), put("crystal", "crystalCluster", [-4500, 0, 1100], 3), put("sunken", "statue", [4500, -300, 2900], 1.5),
+        put("pillar", "caveColumn", [2800, 0, 1100]), buildFloor("upper", [-5000, 3500, 2500], [3000, 200, 3000]), put("upstairs", "statue", [-5000, 3500, 2500]),
+      ]);
+      for (const id of ["statue", "crystal", "sunken"]) expect(cutaway.findTopLimit(id), id).toBe(Infinity);
+      expect(cutaway.findTopLimit("covering")).toBeLessThanOrEqual(1100);
+      expect(cutaway.findTopLimit("pillar")).toBe(2900);
+      expect(cutaway.findTopLimit("upstairs")).toBe(-Infinity);
+    });
+
+    it.each([["у залі", buildRoom(0)], ["надворі", buildRoom(20_000)]])("перед вільною камерою ціла, а щойно поруч стане хтось видимий, відступає, %s", (_where, place) => {
+      const list = [place, put("crystal", "crystalCluster", [0, 0, 0], 1.6), put("statue", "statue", [0, 0, 1100])];
+      const readWhole = (cutaway: Cutaway) => new Set(list.filter(({ kind }) => kind === "prop").map(({ id }) => cutaway.findTopLimit(id) === Infinity));
+      const view = open(list);
+      expect(readWhole(lookFreely(view))).toEqual(new Set([true]));
+      expect(readWhole(lookFreely(view, [600, 0, 0]))).toEqual(new Set([false]));
+      view.cutaway.veil = () => true;
+      expect(readWhole(lookFreely(view, [600, 0, 0]))).toEqual(new Set([true]));
+    });
+
+    it("крона дуба над дорогою ховається вся й тоді, коли поруч нікого, а стовбур лишається", () => {
+      const list = [put("oak", "oak", [0, 0, 2500], 1)];
+      const readOak = (cutaway: Cutaway) => cutaway.findTopLimit("oak");
+      const view = open(list);
+      view.rig.look({ pitch: 0.68, distance: 34 }, true);
+      const vacant = readOak(lookFreely(view));
+      expect(vacant).toBeGreaterThan(1000);
+      expect(vacant).toBeLessThan(TREE_CROWNS.oak.from);
+      view.rig.look({ distance: 60 }, true);
+      expect(readOak(lookFreely(view))).toBe(Infinity);
+    });
+
+    it("місток перед героєм зникає, а той, хто на ньому, лишається; перед вільною камерою він цілий", () => {
+      const bridge: WorldNode = { id: "bridge", kind: "bridge", at: [0, 4000, 2500], yaw: 90, size: [1700, 140, 9000], style: "rope", rise: 0 };
+      const view = open([bridge]);
+      view.rig.look({ pitch: 1 });
+      view.settle();
+      expect(view.cutaway.findTopLimit("bridge")).toBe(-Infinity);
+      expect(view.cutaway.isPointHidden([0, 4140, 2500])).toBe(false);
+      expect(lookFreely(view).findTopLimit("bridge")).toBe(Infinity);
+    });
   });
 
   it.each(QUARTERS)("від стовпів до схованого поверху лишається пляма, драбина видна на висоту дальньої стіни, а під ногами все ціле, погляд %s", (yaw) => {
@@ -391,7 +526,76 @@ describe("Герой не губиться", () => {
     expect(cutaway.findTopLimit("curb")).toBe(Infinity);
   });
 
-  it("зачинені двері й віконниці в зблідлій стіні лишаються помітними й ловлять дотик, відчинені й секретні бліднуть разом із нею", () => {
+  it.each([["у залі", HALL], ["на галереї", GALLERY], ["біля сходів", [-10_000, 0, -4000]], ["за млином", [-1500, 0, -6300]], ["перед млином", [-6000, 0, 8000]]] as [string, Vec3Mm][])("марш у млині цілий або схований увесь, без рваного зрізу: герой %s", (_, at) => {
+    const seen = new Set<number>();
+    for (const yaw of [...QUARTERS, 0.35, -0.5]) for (const distance of [9, 15, 24]) {
+      const view = openView(at, yaw, distance);
+      seen.add(view.cutaway.findTopLimit("mill-stairs"));
+      view.put([60_000, 0, 60_000]);
+      view.navigator.setMode("free", null);
+      view.settle();
+      seen.add(view.cutaway.findTopLimit("mill-stairs"));
+    }
+    expect([...seen].filter(Number.isFinite)).toEqual([]);
+  });
+
+  it.each([["у залі", HALL, 0], ["на землю по той бік млина", [2000, 0, -2000], 4.71]] as [string, Vec3Mm, number][])("обраний поверх млина марш теж не ріже: камера дивиться %s", (_, at, yaw) => {
+    const view = openView(HALL, 0);
+    view.put([60_000, 0, 60_000]);
+    view.navigator.setMode("free", null);
+    view.navigator.lookAt(at, { yaw, distance: 15, isInstant: true });
+    const seen = ([1, -1, -1] as const).map((direction) => {
+      view.navigator.stepLevel(direction);
+      view.settle(0.7);
+      return view.cutaway.findTopLimit("mill-stairs");
+    });
+    expect(seen.filter(Number.isFinite)).toEqual([]);
+  });
+
+  it.each([["зникає весь, коли заступає героя", -9, 0], ["стоїть цілий, коли він позаду героя", 9, 1]] as const)("марш надворі %s", (_, cameraX, visible) => {
+    const nodes: WorldNode[] = [{ id: "march", kind: "stairs", at: [0, 0, 0], yaw: 90, size: [2200, 2600, 3250], turn: "none", isSolid: true, material: "rock" }];
+    const states = new PartStates();
+    const cutaway = new Cutaway(states);
+    cutaway.show(nodes, () => 0, EMPTY_RUNTIME);
+    const space = buildWorldSpace(nodes, EMPTY_RUNTIME);
+    for (let time = 0; time < 1.5; time += FRAME) cutaway.update({ at: [4000, 0, 0], camera: new Vector3(cameraX, 5, 0), distance: 10 }, space, FRAME);
+    expect((states.texture.image.data as Float32Array)[0]).toBe(visible);
+    expect(cutaway.findTopLimit("march")).toBe(visible ? Infinity : -Infinity);
+  });
+
+  it("прибрана перед камерою річ забирає з собою тінь, а дерево й дах її лишають", () => {
+    const put = (id: string, model: PropNode["model"], x: number): WorldNode => ({ id, kind: "prop", at: [x, 0, 2500], yaw: 0, model, scale: 1 });
+    const nodes: WorldNode[] = [
+      { ...put("well", "well", 0), at: [0, 0, 1300] }, put("oak", "oak", 0),
+      { id: "roof", kind: "roof", at: [0, 3000, 4000], yaw: 0, size: [6000, 2000, 6000], shape: "gable", material: "thatch" } as WorldNode,
+    ];
+    const [states, keys] = [new PartStates(), nodes.map(({ id }) => id)];
+    const cutaway = new Cutaway(states);
+    cutaway.show(nodes, (key) => keys.indexOf(key), EMPTY_RUNTIME);
+    const space = buildWorldSpace(nodes, EMPTY_RUNTIME);
+    const news: number[][] = [];
+    const look = (camera: Vector3) => {
+      news.length = 0;
+      for (let time = 0; time < 1.5; time += FRAME) { cutaway.update({ at: [0, 0, 0], camera, distance: 15 }, space, FRAME); news.push(...cutaway.shadeNews.map((at) => at.toArray())); }
+      return Object.fromEntries(keys.map((key, part) => [key, (states.texture.image.data as Float32Array)[part * 4]]));
+    };
+    const covered = look(new Vector3(0, 8, 13));
+    expect(covered.well).toBe(GONE);
+    expect(news).toEqual([[0, 0, 1.3]]);
+    expect([covered.oak, covered.roof]).toEqual([1, 0]);
+    expect(look(new Vector3(0, 8, -13)).well).toBe(1);
+    expect(news).toEqual([[0, 0, 1.3]]);
+  });
+
+  it.each(["depth", "distance"] as const)("тінь (%s) не малює того, що зникло зовсім", (kind) => {
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib[kind].vertexShader, fragmentShader: ShaderLib[kind].fragmentShader };
+    const shared = createSharedUniforms();
+    createShadowMaterials(shared)[kind].onBeforeCompile(shader as never, null as never);
+    expect(shader.uniforms.uParts).toBe(shared.uParts);
+    expect(shader.vertexShader).toMatch(/if\(texelFetch\(uParts,[^;]*\)\.x<0\.[^;]*\) transformed=vec3\(0\.\);/);
+  });
+
+  it("двері й вікна нижчають разом зі стіною перед героєм: низ зачинених ловить дотик, а секретні нічим себе не виказують", () => {
     const openings = [["door", -2000], ["window", 2000], ["open", -500], ["secret", 700]].map(([id, at]) => ({ id, kind: id === "window" ? "window" : "door", at, width: 1000, height: 2000, sill: 0, ...(id === "secret" && { isSecret: true }) }));
     const wall = { id: "yard", kind: "wall", at: [0, 0, 2000], yaw: 0, size: [6000, 3500, 300], material: "ashlar", openings } as WallNode;
     const states = new PartStates();
@@ -403,16 +607,19 @@ describe("Герой не губиться", () => {
     const look = (camera: Vector3) => { for (let time = 0; time < 1.5; time += FRAME) cutaway.update({ at: [0, 0, 0], camera, distance: 15 }, yard, FRAME); };
     const listVisible = () => keys.map((_, part) => Math.round((states.texture.image.data as Float32Array)[part * 4] * 100) / 100);
     look(new Vector3(1, 4, 15));
-    expect(listVisible()).toEqual([0.24, 0.6, 0.6, 0.24, 0.24]);
-    expect(keys.map(cutaway.findTopLimit)).toEqual([-Infinity, Infinity, Infinity, -Infinity, -Infinity]);
-    const touch = (x: number, y = 1000, list: WorldNode[] = [wall]) => {
+    expect(listVisible()).toEqual([1, 1, 1, 1, 1]);
+    expect(keys.map(cutaway.findTopLimit)).toEqual([350, 350, 350, 350, 350]);
+    const touch = (x: number, y = 200, list: WorldNode[] = [wall]) => {
       const [from, to]: [Vec3Mm, Vec3Mm] = [[x, y + 1500, 6000], [x, y - 1500, -2000]];
       return { thing: findThingOnRay(listWorldThings(list, runtime), from, to, cutaway.findTopLimit)?.thing.key, wall: yard.findRayHit(from, to, cutaway.findTopLimit) };
     };
-    expect(touch(-2000)).toEqual({ thing: "yard:door", wall: null });
-    expect(touch(2000)).toEqual({ thing: "yard:window", wall: null });
-    for (const [spot, x, y] of [["прохід відчинених", -500, 1000], ["рамка відчинених", -960, 1000], ["мур", 2900, 1000], ["над дверима", -2000, 2600]] as const) expect(touch(x, y), spot).toEqual({ thing: undefined, wall: null });
-    expect(touch(700, 1000, projectWorldForPlayer({ settings: DEFAULT_WORLD_SETTINGS, nodes: [wall] }, runtime).document.nodes)).toEqual(touch(2900));
+    for (const [x, key] of [[-2000, "yard:door"], [2000, "yard:window"]] as const) {
+      const { thing, wall: stop } = touch(x);
+      expect(thing).toBe(key);
+      expect(stop?.supportId).toBe(wall.id);
+    }
+    for (const [spot, x, y] of [["прохід відчинених", -500, 200], ["мур над зрізом", 2900, 1000], ["двері над зрізом", -2000, 1000]] as const) expect(touch(x, y), spot).toEqual({ thing: undefined, wall: null });
+    expect(touch(700, 200, projectWorldForPlayer({ settings: DEFAULT_WORLD_SETTINGS, nodes: [wall] }, runtime).document.nodes).thing).toBeUndefined();
     look(new Vector3(1, 4, -15));
     expect(listVisible()).toEqual([1, 1, 1, 1, 1]);
   });
@@ -435,15 +642,18 @@ describe("Герой не губиться", () => {
     expect(findShaftLimit("rock")).toBe(Infinity);
   });
 
-  it("валун у зріст людини перед героєм лишається цілим, а вищий зрізається", () => {
+  it("валун у зріст людини перед героєм лишається цілим, а вищий за нього чи вищий по схилу зникає без зрізу", () => {
     const ground = { id: "yard", kind: "slab", at: [0, 0, 0], yaw: 0, size: [30000, 200, 30000], material: "planks", holes: [] } as WorldNode;
-    const findBoulderLimit = (highMm: number) => {
-      const boulder = { id: "boulder", kind: "prop", model: "boulder", at: [0, 0, 1400], yaw: 0, scale: highMm / findPropSpec("boulder")!.size[1] } as WorldNode;
+    const lookPast = (highMm: number, baseMm = 0) => {
+      const boulder = { id: "boulder", kind: "prop", model: "boulder", at: [0, baseMm, 1400], yaw: 0, scale: highMm / findPropSpec("boulder")!.size[1] } as WorldNode;
       const list = [ground, boulder];
-      return openView([0, 0, 0], 0, 16, { nodes: list, space: buildWorldSpace(list, EMPTY_RUNTIME) }).cutaway.findTopLimit(boulder.id);
+      const { cutaway } = openView([0, 0, 0], 0, 16, { nodes: list, space: buildWorldSpace(list, EMPTY_RUNTIME) });
+      const { visible, wish } = (cutaway as unknown as { byId: Map<string, { visible: number; wish: { cutMm: number | null } }> }).byId.get(boulder.id)!;
+      return { visible, cutMm: wish.cutMm };
     };
-    expect(findBoulderLimit(1700)).toBe(Infinity);
-    expect(findBoulderLimit(2500)).toBe(900);
+    expect(lookPast(1700)).toEqual({ visible: 1, cutMm: null });
+    expect(lookPast(2500)).toEqual({ visible: 0, cutMm: null });
+    expect(lookPast(1700, 2200)).toEqual({ visible: 0, cutMm: null });
   });
 
   it("пласти ближньої стіни печери ховаються, дальньої лишаються, а від першої особи всі на місці", () => {
@@ -584,3 +794,218 @@ describe("Герой не губиться", () => {
     }
   });
 });
+
+describe("будівля під вільною камерою", () => {
+  const mill = nodes.filter((node) => ["roof", "slab", "hatch", "wall", "stairs"].includes(node.kind));
+  const FAR: Vec3Mm = [60_000, 0, 60_000];
+  const listCut = (cutaway: Cutaway) => mill.filter(({ id }) => cutaway.findTopLimit(id) !== Infinity).map(({ id }) => id);
+  const lookFreely = (yaw: number, distance: number) => {
+    const view = openView(HALL, yaw, distance);
+    view.put(FAR);
+    view.navigator.setMode("free", null);
+    view.settle();
+    return view;
+  };
+
+  it.each([11, 16, 30, 40, 60])("порожня лишається цілою з %f м", (distance) => {
+    for (const yaw of QUARTERS) expect(listCut(lookFreely(yaw, distance).cutaway), `азимут ${yaw}`).toEqual([]);
+  });
+
+  it.each(QUARTERS)("майстрові порожня відкривається зблизька й закривається здалеку: азимут %f", (yaw) => {
+    const view = lookFreely(yaw, 30);
+    view.stage.isMaster = true;
+    const zoomTo = (distance: number) => { view.rig.look({ distance }, true); view.settle(); return view.cutaway.findTopLimit("mill-roof") === -Infinity; };
+    expect([30, 23, 15, 23, 30].map(zoomTo)).toEqual([false, false, true, true, false]);
+    view.stage.isMaster = false;
+    expect(zoomTo(15)).toBe(false);
+  });
+
+  it("майстер обертає камеру в порожній кімнаті: підлогу видно з кожного боку, а відстань і центр ті самі", () => {
+    const view = openView([6000, 0, 6000], 0, 30);
+    view.stage.isMaster = true;
+    view.navigator.setMode("free", "hero:1");
+    view.navigator.lookAt([-3000, 0, 1000], { distance: 30, isInstant: true });
+    for (let step = 0; step < 20; step += 1) view.navigator.zoom(0.95, HALL);
+    view.navigator.zoom(0.5, HALL);
+    view.settle();
+    const { target, distance } = view.rig.want;
+    const center = target.clone();
+    expect(center.y).toBeCloseTo(0.9);
+    for (let turn = 0; turn < 8; turn += 1) {
+      view.navigator.turn(Math.PI / 4, 0);
+      view.settle();
+      expect([view.rig.now.distance, view.rig.now.target.distanceTo(center)].map((value) => Math.round(value * 100))).toEqual([Math.round(distance * 100), 0]);
+      const floor: Vec3Mm = [center.x * 1000, 300, center.z * 1000];
+      expect(space.findRayHit(floor, toMm(view.rig.camera.position), view.cutaway.findTopLimit)?.supportId ?? null, `чверть ${turn}`).toBeNull();
+    }
+  });
+
+  it("обраний герой поруч надворі не тримає розріз на собі, а камера відкриває ту хату, куди її перевели", () => {
+    const [x, , z] = nodes.find(({ id }) => id === "zone-store")!.at;
+    const view = openView([x + 5500, 0, z], 0, 12);
+    view.stage.isMaster = true;
+    view.navigator.setMode("free", "hero:1");
+    const listOpen = () => ["mill", "store"].filter((group) => nodes.some((node) => node.kind === "roof" && node.id.startsWith(group) && view.cutaway.findTopLimit(node.id) === -Infinity));
+    view.navigator["props"].crew.list = () => [];
+    view.rig.look({ target: view.rig.want.target.clone().setX(x / 1000).setZ(z / 1000) }, true);
+    view.settle();
+    expect(listOpen()).toEqual(["store"]);
+    view.rig.look({ target: view.rig.want.target.clone().setX(HALL[0] / 1000).setZ(HALL[2] / 1000) }, true);
+    view.navigator.pan(0, 0, 800);
+    view.settle();
+    expect(listOpen()).toEqual(["mill"]);
+  });
+
+  it("відкривається, щойно всередині є видима фігура, але схованої не виказує", () => {
+    const view = lookFreely(0, 16);
+    view.put([-9500, 0, -8000]);
+    view.cutaway.veil = () => true;
+    view.settle();
+    expect(listCut(view.cutaway)).toEqual([]);
+    view.cutaway.veil = null;
+    view.settle();
+    expect(view.cutaway.findTopLimit("mill-roof")).toBe(-Infinity);
+  });
+
+  it("обраний поверх відкриває й порожню, навіть із «Не прибирати дахи й стіни», а «До героя» закриває знову", () => {
+    const view = lookFreely(0, 16);
+    view.navigator.keepsBuildings = true;
+    view.navigator.stepLevel(1);
+    view.settle();
+    expect(view.cutaway.findTopLimit("mill-roof")).toBe(-Infinity);
+    view.put(HALL);
+    view.navigator.setMode("free", null);
+    view.navigator.goToActor("hero:1");
+    view.settle();
+    expect(listCut(view.cutaway)).toEqual([]);
+    view.navigator.keepsBuildings = false;
+    view.settle();
+    expect(view.cutaway.findTopLimit("mill-roof")).toBe(-Infinity);
+  });
+
+  it("під землею «Не прибирати дахи й стіни» нічого не міняє", () => {
+    const view = openView(HALL, 0);
+    const before = listCut(view.cutaway);
+    view.navigator.keepsBuildings = true;
+    view.stage.world.isUnderground = true;
+    view.settle();
+    expect(before).not.toEqual([]);
+    expect(listCut(view.cutaway)).toEqual(before);
+  });
+});
+
+describe("будівля обраного героя", () => {
+  const YARD: Vec3Mm = [6000, 0, 6000];
+  const isRoofOpen = (view: ReturnType<typeof openView>) => view.cutaway.findTopLimit("mill-roof") === -Infinity;
+  const panAway = (yaw: number, spot = YARD) => {
+    const view = openView(HALL, yaw);
+    view.leaders.push(view.hero);
+    view.settle();
+    view.navigator.setMode("free", null);
+    view.navigator.lookAt(spot, { yaw, distance: 15, isInstant: true });
+    view.settle();
+    return view;
+  };
+
+  it.each(QUARTERS)("лишається відкритою, коли камеру зсунуто надвір: азимут %f", (yaw) => {
+    const view = panAway(yaw);
+    expect(isRoofOpen(view)).toBe(true);
+    expect(view.isCovered()).toBe(false);
+  });
+
+  it("закривається, щойно герой вийшов за край кадру, і відкривається, щойно повернувся", () => {
+    const view = panAway(0);
+    view.leaders.pop();
+    view.settle();
+    expect(isRoofOpen(view)).toBe(false);
+    view.leaders.push(view.hero);
+    view.settle();
+    expect(isRoofOpen(view)).toBe(true);
+  });
+
+  it("поступається «Не прибирати дахи й стіни» й обраному поверху", () => {
+    const view = panAway(0);
+    view.navigator.keepsBuildings = true;
+    view.settle();
+    expect(isRoofOpen(view)).toBe(false);
+    view.navigator.keepsBuildings = false;
+    view.navigator.lookAt(HALL, { isInstant: true });
+    view.navigator.stepLevel(1);
+    view.rig.look({ target: view.rig.want.target.clone().setX(YARD[0] / 1000).setZ(YARD[2] / 1000) }, true);
+    view.settle();
+    expect(view.stage.isBuildingOccupied).toBeUndefined();
+    expect((view.cutaway as unknown as { lead: unknown }).lead).toBeNull();
+  });
+
+  it("не виказує того, кого ховає туман", () => {
+    const view = panAway(0);
+    view.cutaway.veil = () => true;
+    view.settle();
+    expect(isRoofOpen(view)).toBe(false);
+  });
+
+  it("не закриває сусідньої, над якою стоїть камера", () => {
+    const [x, , z] = nodes.find(({ id }) => id === "zone-store")!.at;
+    const view = panAway(0, [x, 0, z]);
+    const guest = { ...view.hero, spot: view.hero.spot.clone().set(x / 1000, 0, z / 1000) } as CrewActor;
+    view.navigator["props"].crew.list = () => [view.hero, guest];
+    view.settle();
+    const isOpen = (group: string) => nodes.some((node) => node.kind === "roof" && node.id.startsWith(group) && view.cutaway.findTopLimit(node.id) === -Infinity);
+    expect([isOpen("mill"), isOpen("store")]).toEqual([true, true]);
+  });
+});
+
+describe("хата з кількох крил", () => {
+  type Wing = { x?: number; level?: number; group?: string };
+  const IN_FIRST: Vec3Mm = [0, 0, 0];
+  const IN_SECOND: Vec3Mm = [-5500, 0, -2000];
+  const IN_CORNER: Vec3Mm = [-6500, 0, 6000];
+  /// Крила стоять буквою «Г»; друге описане власним поворотом на 90°.
+  function openWings(at: Vec3Mm, turn: number, { x = -5500, level = 0, group = "house" }: Wing = {}, isFree = false) {
+    const place = (id: string, local: Vec3Mm, yaw: number, size: Vec3Mm): WorldNode[] => {
+      const spot = placeLocal([0, 0, 0], turn, local);
+      const shared = { at: spot, yaw: (yaw + turn) % 360, ...(group ? { group } : {}) };
+      return [
+        { ...shared, id: `${id}-zone`, kind: "zone", use: "interior", at: [spot[0], spot[1] - 100, spot[2]], size: [size[0], 4000, size[2]] },
+        { ...shared, id: `${id}-roof`, kind: "slab", at: [spot[0], spot[1] + 3200, spot[2]], size: [size[0], 240, size[2]], material: "planks", holes: [] },
+      ];
+    };
+    const ground = { id: "yard", kind: "slab", at: [0, 0, 0], yaw: 0, size: [60_000, 200, 60_000], material: "planks", holes: [] } as WorldNode;
+    const list = [ground, ...place("first", [0, 0, 0], 0, [6000, 0, 6000]), ...place("second", [x, level, -2000], 90, [8000, 0, 5000])];
+    const spot = placeLocal([0, 0, 0], turn, at);
+    const view = openView(isFree ? placeLocal([0, 0, 0], turn, IN_FIRST) : spot, (turn * Math.PI) / 180, 16, { nodes: list, space: buildWorldSpace(list, EMPTY_RUNTIME) });
+    if (isFree) view.put(spot);
+    if (isFree) view.navigator.setMode("free", null);
+    view.settle();
+    return ["first-roof", "second-roof"].map((id) => view.cutaway.findTopLimit(id) !== Infinity);
+  }
+
+  it.each([0, 90, 180, 270])("герой у будь-якому крилі відкриває всю хату, а в куті надворі — жодного: поворот %i°", (turn) => {
+    expect(openWings(IN_FIRST, turn)).toEqual([true, true]);
+    expect(openWings(IN_SECOND, turn)).toEqual([true, true]);
+    expect(openWings(IN_CORNER, turn)).toEqual([false, false]);
+  });
+
+  it.each([0, 90, 180, 270])("окремі хати однієї групи, інший поверх і зони без групи лишаються самі собою: поворот %i°", (turn) => {
+    expect(openWings(IN_FIRST, turn, { x: -9000 })).toEqual([true, false]);
+    expect(openWings(IN_FIRST, turn, { level: 4000 })).toEqual([true, false]);
+    expect(openWings(IN_FIRST, turn, { group: "" })).toEqual([true, false]);
+  });
+
+  it("вільна камера над одним крилом відкриває хату, коли фігура в іншому", () => {
+    expect(openWings(IN_SECOND, 0, {}, true)).toEqual([true, true]);
+    expect(openWings([20_000, 0, 20_000], 0, {}, true)).toEqual([false, false]);
+  });
+});
+
+it("у спокої кожна частина світу або ціла, або схована: напівпрозора читалася б сіткою", () => {
+  const spots: Vec3Mm[] = [HALL, GALLERY, [-7600, 0, 5000], [-6000, 0, -14_000], [-14_000, 0, 4500], [2000, 0, 4000]];
+  for (const at of spots) for (const yaw of QUARTERS) for (const isFree of [false, true]) {
+    const view = openView(at, yaw, 11);
+    if (isFree) view.put([60_000, 0, 60_000]);
+    if (isFree) view.navigator.setMode("free", null);
+    view.settle();
+    const pieces = [...(view.cutaway as unknown as { byId: Map<string, { visible: number }> }).byId];
+    expect(pieces.filter(([, { visible }]) => visible > 0 && visible < 1).map(([id]) => id), `${at}, азимут ${yaw}`).toEqual([]);
+  }
+}, 60_000);

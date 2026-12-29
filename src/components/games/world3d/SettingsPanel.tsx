@@ -5,25 +5,35 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Segmented, SwitchRow, ToolPanel } from "../MapToolbar";
-import { canUseUltra, FPS_LIMITS, pickWorldProfile, readQuickMove, saveQuickMove, saveWorldQuality, saveWorldTuning, TUNED_PARTS, WORLD_PROFILES, type TunedPart, type WorldProfile, type WorldQuality, type WorldTuning } from "../world-client";
+import { canUseUltra, FPS_LIMITS, pickWorldProfile, readQuickMove, readWholeBuildings, saveQuickMove, saveWholeBuildings, saveWorldQuality, saveWorldTuning, TUNED_PARTS, WORLD_PROFILES, type TunedPart, type WorldProfile, type WorldQuality, type WorldTuning } from "../world-client";
+import type { WorldSession } from "./session/world-session";
 
 export type GraphicsChoice = { quality: WorldQuality; tuning: WorldTuning };
-type Props = { choice: GraphicsChoice; onChoice: (choice: GraphicsChoice) => void; isRebuilding: boolean; onClose: () => void };
+type GraphicsProps = { choice: GraphicsChoice; onChoice: (choice: GraphicsChoice) => void; isRebuilding: boolean };
+type Props = Omit<GraphicsProps, "isRebuilding"> & { session: WorldSession | null; onClose: () => void };
 type Option = { value: string; label: string };
 
 const PROFILE_NAMES: Record<WorldProfile, string> = { economy: "Економний", light: "Збалансований", high: "Високий", ultra: "Ultra" };
 const LEVEL_NAMES: Record<WorldProfile, string> = { economy: "Економно", light: "Збалансовано", high: "Високо", ultra: "Ultra" };
 const PART_NAMES: Record<TunedPart, string> = { textures: "Текстури", shadows: "Тіні", plants: "Рослинність", effects: "Ефекти", sharpness: "Роздільність" };
 const FPS_OPTIONS: Option[] = [{ value: "", label: "Без обмеження" }, ...FPS_LIMITS.toReversed().map((fps) => ({ value: String(fps), label: `До ${fps} за секунду` }))];
-const KEYS: [string, string][] = [["Дотик", "вибрати чи показати шлях; ще раз — іти"], ["Shift і дотик до землі, або Пробіл", "закріпити точку й вести шлях далі"], ["Backspace", "прибрати останню точку"], ["Shift і дотик до фігурки", "взяти до загону чи зняти"], ["Права кнопка або довгий дотик", "усе, що під курсором"], ["Затиснута права, Q та E", "повернути камеру"], ["Колесо, + та −", "ближче й далі"], ["Alt і колесо", "наступний варіант під курсором"], ["W A S D", "пересунути погляд"], ["PageUp, PageDown", "поверх вище й нижче; з показаним шляхом літуна — його висота"], ["H, F, T", "до героя, слідувати, зверху"], ["Стрілки, Enter", "ціль на 5 футів, підтвердити"], ["Tab, Shift і Tab", "під час прицілювання: наступна чи попередня ціль"]];
+const KEYS: [string, string][] = [["Дотик", "вибрати учасника чи вести його; у бою перший дотик показує шлях, другий веде"], ["Shift і дотик до землі, або Пробіл", "закріпити точку й вести шлях далі"], ["Backspace", "прибрати останню точку"], ["Shift і дотик до фігурки", "взяти до загону чи зняти"], ["Права кнопка або довгий дотик", "усе, що під курсором"], ["Затиснута права, Q та E", "повернути камеру"], ["Колесо, + та −", "ближче й далі"], ["Alt і колесо", "наступний варіант під курсором"], ["W A S D", "пересунути погляд"], ["PageUp, PageDown", "поверх вище й нижче; з показаним шляхом літуна — його висота"], ["H, F, T", "до героя, слідувати, зверху"], ["Стрілки, Enter", "ціль на 5 футів, підтвердити"], ["Tab, Shift і Tab", "під час прицілювання: наступна чи попередня ціль"]];
 
 const listProfiles = () => WORLD_PROFILES.filter((profile) => profile !== "ultra" || canUseUltra());
 
-export function SettingsPanel({ choice, onChoice, isRebuilding, onClose }: Props) {
+export function SettingsPanel({ choice, onChoice, session, onClose }: Props) {
   const [isQuick, setIsQuick] = useState(readQuickMove);
   const changeQuick = (next: boolean) => {
     saveQuickMove(next);
     setIsQuick(next);
+  };
+  const [areWhole, setAreWhole] = useState(readWholeBuildings);
+  const changeWhole = (next: boolean) => {
+    saveWholeBuildings(next);
+    setAreWhole(next);
+    if (!session) return;
+    session.navigator.keepsBuildings = next;
+    session.wake();
   };
   /// Клавіші карти оминають поля форми, а тут списки — майже вся панель.
   const closeFromList = (event: KeyboardEvent) => {
@@ -34,9 +44,15 @@ export function SettingsPanel({ choice, onChoice, isRebuilding, onClose }: Props
   return (
     <ToolPanel title="Вигляд і керування" onClose={onClose}>
       <div onKeyDown={closeFromList}>
-        <GraphicsSettings choice={choice} onChoice={onChoice} isRebuilding={isRebuilding} />
+        <GraphicsSettings choice={choice} onChoice={onChoice} isRebuilding={!session} />
       </div>
       <SwitchRow label="Іти з одного дотику поза боєм" isChecked={isQuick} onChange={changeQuick} />
+      {session?.stage.world.isUnderground ? null : (
+        <div>
+          <SwitchRow label="Не прибирати дахи й стіни" isChecked={areWhole} onChange={changeWhole} />
+          <p className="text-sm text-slate-400">Будинки лишаються цілими, навіть коли камера чи герой усередині</p>
+        </div>
+      )}
       <dl className="space-y-2 text-sm">
         {KEYS.map(([keys, action]) => (
           <div key={keys}>
@@ -49,7 +65,7 @@ export function SettingsPanel({ choice, onChoice, isRebuilding, onClose }: Props
   );
 }
 
-function GraphicsSettings({ choice: { quality, tuning }, onChoice, isRebuilding }: Omit<Props, "onClose">) {
+function GraphicsSettings({ choice: { quality, tuning }, onChoice, isRebuilding }: GraphicsProps) {
   const changeQuality = (next: WorldQuality) => {
     saveWorldQuality(next);
     onChoice({ quality: next, tuning });

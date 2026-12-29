@@ -1,5 +1,6 @@
 "use client";
 import { capturePostHogEvent } from "@/lib/monitoring/posthog-client";
+import { askServer } from "@/lib/offline/ask-server";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import type { Ruleset } from "@prisma/client";
@@ -110,7 +111,8 @@ export function useWildshapePicking(ruleset: Ruleset): WildshapePicking {
       if (persId === null) return;
 
       startAdding(async () => {
-        const result = await attachWildshapeForm({ persId, creatureKey: entry.key, ruleset });
+        const result = await askServer(attachWildshapeForm({ persId, creatureKey: entry.key, ruleset }));
+        if (!result) return;
         if (result.ok) capturePostHogEvent("wildshape_form_added", { edition: ruleset === "RULES_2024" ? "2024" : "2014" });
         if (!result.ok) {
           toast.error(result.error);

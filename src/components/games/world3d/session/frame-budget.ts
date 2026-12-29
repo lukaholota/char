@@ -9,6 +9,8 @@ const WINDOW_MS = 3000;
 const CALM_MS = 15_000;
 const LONGEST_CALM_MS = 240_000;
 const SPARE_SHARE = 0.85;
+/// Скільки кадр коштує незалежно від роздільності, у частках ціни пікселів повного масштабу. Виміряно на M2: млин і печера, згори й очима.
+const FIXED_COST = 0.7;
 
 /// Якість падає після трьох повільних секунд, а росте після пʼятнадцяти вільних; невдала спроба вгору подвоює наступне чекання, а вдала повертає його до початкового.
 export class FrameBudget {
@@ -31,15 +33,23 @@ export class FrameBudget {
     if (this.spentMs < WINDOW_MS) return null;
     const middle = this.spent.sort((left, right) => left - right)[Math.floor(this.spent.length / 2)];
     const windowMs = this.spentMs;
+    const hasRoom = this.hasRoomAbove();
     this.forget();
     if (middle > this.slowMs) return this.lower();
-    this.calmMs = middle < this.slowMs * SPARE_SHARE ? this.calmMs + windowMs : 0;
+    this.calmMs = hasRoom && middle < this.slowMs * SPARE_SHARE ? this.calmMs + windowMs : 0;
     return this.calmMs >= this.calmGoalMs ? this.raise() : null;
   }
 
   forget() {
     this.spent = [];
     this.spentMs = 0;
+  }
+
+  /// Екран показує кадр 24 мс то за 17, то за 33, і медіана цього не бачить, тож питаємо середнє. Поодинокий затор його не псує.
+  private hasRoomAbove(): boolean {
+    const mean = this.spent.reduce((sum, gapMs) => sum + Math.min(gapMs, this.slowMs * 2), 0) / this.spent.length;
+    const above = this.steps[Math.max(0, this.level - 1)];
+    return predictGap(mean, this.steps[this.level].scale, above.scale) <= this.slowMs;
   }
 
   private lower(): Step | null {
@@ -62,4 +72,8 @@ export class FrameBudget {
     this.level = level;
     return step;
   }
+}
+
+export function predictGap(gapMs: number, from: number, to: number): number {
+  return (gapMs * (FIXED_COST + to ** 2)) / (FIXED_COST + from ** 2);
 }

@@ -16,6 +16,11 @@ export function buildFullSizeMediaUrl(thumbnailUrl: string): string {
   return thumbnailUrl.replace(new RegExp(`${THUMBNAIL_SUFFIX}\\.webp$`), ".webp");
 }
 
+/// Сховище не відповідає коду сторінки напряму (немає CORS), тож fetch бере картинку через сайт. Лише GET: на HEAD сайт дає 400, доки не зменшив файл.
+export function buildSiteImageUrl(url: string, width: number): string {
+  return /^(data|blob):/.test(url) ? url : `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
 export function readMediaBaseUrl(): string {
   return process.env.NEXT_PUBLIC_MEDIA_URL ?? DEFAULT_MEDIA_URL;
 }

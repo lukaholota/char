@@ -1,6 +1,9 @@
+// @vitest-environment jsdom
+import { Vector3 } from "three";
 import { expect, it } from "vitest";
 import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
+import { readGround } from "@/components/games/world3d/build-terrain";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { WorldNavigator } from "@/components/games/world3d/session/world-navigator";
 import type { ActorCrew } from "@/components/games/world3d/actors/actor-crew";
@@ -14,15 +17,15 @@ const besidePit = (floorMm: number) => [block("floor", -10_000, floorMm, 20_000)
 
 function openCamera(nodes: WorldNode[]) {
   const rig = new CameraRig();
-  const stage = { rig, nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME) } as unknown as WorldStage;
-  const crew = { find: () => null, hiddenKey: null } as unknown as ActorCrew;
+  const stage = { rig, nodes, space: buildWorldSpace(nodes, EMPTY_RUNTIME), world: { ground: readGround(nodes) }, cutaway: {} } as unknown as WorldStage;
+  const crew = { find: () => null, list: () => [], listLeaders: () => [], hiddenKey: null } as unknown as ActorCrew;
   const navigator = new WorldNavigator({ stage, crew, storageKey: "test", onMode: () => undefined, onLevel: () => undefined });
   const glideTo = (x: number, z = 0) => {
     rig.look({ target: rig.want.target.clone().setX(x).setZ(z) }, true);
     navigator.pan(0, 0, 800);
     return rig.want.target.y;
   };
-  return { navigator, glideTo };
+  return { navigator, glideTo, rig };
 }
 
 it("погляд, що спустився в урвище, над цілою землею піднімається назад", () => {
@@ -69,4 +72,27 @@ it("порожнеча поза рельєфом висоти погляду н�
   expect(glideTo(-60)).toBeCloseTo(-2.1);
   navigator.lookAt([5000, 0, 0], { isInstant: true });
   expect(glideTo(60)).toBeCloseTo(0.9);
+});
+
+it.each([[1.31, [54_864, 35_273]], [2, [20_000, 40_000]], [0.6, [24_000, 24_000]]] as const)("погляд згори вміщає всю мапу за пропорцій кадру %s, північ угорі", (aspect, [width, depth]) => {
+  const { navigator, rig } = openCamera(besidePit(0));
+  rig.resize(aspect);
+  navigator.lookOver({ center: [3000, -2000], size: [width, depth], y: 0, shownTo: "gm" });
+  rig.update(1);
+  const corners = [-1, 1].flatMap((side) => [-1, 1].map((end) => new Vector3((3000 + (side * width) / 2) / 1000, 0, (-2000 + (end * depth) / 2) / 1000).project(rig.camera)));
+  expect(Math.max(...corners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]))).toBeLessThan(1);
+  expect(Math.max(...corners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]))).toBeGreaterThan(0.7);
+  expect(corners[0].y).toBeGreaterThan(corners[1].y);
+  expect(corners[0].x).toBeLessThan(corners[2].x);
+});
+
+it("майстер, зазирнувши в хату на підклітті, дивиться на її підлогу, а не на землю під нею", () => {
+  const room = { id: "room", kind: "zone", use: "interior", at: [10_000, 1500, 0], yaw: 0, size: [8000, 3000, 8000] } as WorldNode;
+  const { navigator, glideTo, rig } = openCamera([block("ground", 0, 0, 40_000), block("floor", 10_000, 1800, 8000), room]);
+  navigator.lookAt([-5000, 0, 0], { distance: 12, isInstant: true });
+  expect(glideTo(10)).toBeCloseTo(0.9);
+  navigator["props"].stage.isMaster = true;
+  navigator.lookAt([-5000, 0, 0], { isInstant: true });
+  navigator.update(0.016, { right: 0, back: 0, turn: 0 });
+  expect([rig.want.distance, glideTo(10), glideTo(-5)].map((value) => Math.round(value * 10) / 10)).toEqual([12, 2.7, 0.9]);
 });

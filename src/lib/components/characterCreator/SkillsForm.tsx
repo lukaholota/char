@@ -511,7 +511,7 @@ export const SkillsForm = ({
               type="button"
               variant="outline"
               disabled={isDisabled}
-              className={`justify-between ${
+              className={`h-auto min-h-10 whitespace-normal justify-between text-left ${
                 isSelectedByOthers 
                   ? "bg-white/3 text-slate-400 border-white/10 cursor-not-allowed" 
                   : active 
@@ -586,7 +586,7 @@ export const SkillsForm = ({
                       type="button"
                       variant="outline"
                       disabled={isDisabled}
-                      className={`justify-between border-white/15 bg-white/5 text-slate-200 hover:bg-white/7 hover:text-white ${
+                      className={`h-auto min-h-10 whitespace-normal justify-between text-left border-white/15 bg-white/5 text-slate-200 hover:bg-white/7 hover:text-white ${
                         active ? "border-gradient-rpg border-gradient-rpg-active glass-active text-slate-100" : ""
                       } ${isDisabled ? "opacity-60" : ""}`}
                       onClick={() => !isExisting && handleToggleTashaSkill(skill.eng)}
@@ -673,7 +673,7 @@ export const SkillsForm = ({
                             type="button"
                             variant="outline"
                             disabled={isDisabled}
-                            className={`justify-between ${
+                            className={`h-auto min-h-10 whitespace-normal justify-between text-left ${
                               isSelectedByOthers 
                                 ? "bg-white/3 text-slate-400 border-white/10 cursor-not-allowed" 
                                 : active 

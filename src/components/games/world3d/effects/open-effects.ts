@@ -45,7 +45,10 @@ export function openEffects(base: EffectBase): EffectPlayer {
   base.stage.scene.add(...auras.meshes, ...zones.meshes);
   return {
     isReady: () => stage.isWarm,
-    prepare: (cue) => ({ windup: findCuePresentation(cue).windupMs / 1000, sounds: listCueSounds(cue) }),
+    prepare: (cue) => {
+      if (cue.volume) stage.measureAhead(cue.volume);
+      return { windup: findCuePresentation(cue).windupMs / 1000, impact: findImpactSeconds(cue), sounds: listCueSounds(cue) };
+    },
     play: (cue) => {
       const caster = cue.from ? stage.findActor(cue.from) : null;
       const isStanding = caster !== null && auras.has(caster.key, cue.spell);
@@ -207,6 +210,16 @@ function findStrikePoint({ feet, height, outcome }: EffectTarget, from: Vector3,
   const offset = MISS_SIDE * (gap + MISS_BEYOND) / gap;
   const side = new Vector3(-way.z, 0, way.x).multiplyScalar(roll() > 0.5 ? offset : -offset);
   return chest.add(side).addScaledVector(way, MISS_BEYOND).setY(chest.y + 0.25);
+}
+
+/// Політ міряємо від грудей, а не від долоні, і без перельоту промаху, бо замаху ще не було: різниця — соті частки секунди.
+export function findImpactSeconds(event: EffectCue): number {
+  const cue = concealCaster(event);
+  if (!cue) return 0;
+  const presentation = findCuePresentation(cue);
+  const origin = cue.from ?? cue.to;
+  const spots = cue.targets.length && !cue.volume ? repeatShots(presentation, cue.dice, cue.targets).map(({ feet, height }) => feet.clone().setY(feet.y + height * HIT_SHARE)) : [cue.volume ? findVolumeCenter(cue.volume) : cue.to];
+  return scheduleEffect(presentation, spots.map((spot) => origin.distanceTo(spot))).impact / 1000 + findWaveSeconds(cue);
 }
 
 /// Наслідок показуємо, коли хвиля дійшла до найдальшої цілі: раніше число зʼявилося б над тим, кого ще не зачепило.

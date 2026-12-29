@@ -13,6 +13,7 @@ import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/hous
 import { BLESSED_DIE, BLESSED_MARK, isTokenInvisible, type RuleConditionKey } from "@/rules/token-conditions";
 import { CREATURE_HIT_POINT_LIMIT } from "@/rules/creature-hit-points";
 import { parseCreatureHitPoints } from "@/rules/wildshape";
+import type { UnseenTargets } from "@/server/db/game-roll-area";
 import type { RoomHero } from "@/server/db/game-room-heroes";
 import { addHeroCondition } from "@/server/db/game-world-zone-end";
 import type { GameSessionResult } from "@/server/db/game-sessions";
@@ -67,14 +68,15 @@ export function findHiddenCreature(creature: { conditions: string[]; controller:
 }
 
 /// Гравець кидає лише по тому, що бачить: невидима істота для нього — те саме, що неіснуюча.
-async function findSceneCreatures(tx: Prisma.TransactionClient, { sessionId, sceneId, author }: RollScene) {
+async function findSceneCreatures(tx: Prisma.TransactionClient, { sessionId, sceneId, author }: RollScene, unseen?: UnseenTargets) {
   const rows = sceneId === null ? [] : await tx.gameMapCreature.findMany({ where: { gameSessionId: sessionId, gameSceneId: sceneId }, select: CREATURE_ROW_SELECT });
   const findCreature = await loadRoomCreatures(rows);
   const views = new Map(buildMapCreatureViews(rows, findCreature, true).map((view) => [view.id, view]));
   return rows.flatMap((row) => {
     const view = views.get(row.id);
-    const hidden = findHiddenCreature(row);
-    if (!view?.token || !canSeeHiddenCreature(hidden, author)) return [];
+    const caught = unseen?.creatures.get(row.id);
+    const hidden = caught ?? findHiddenCreature(row);
+    if (!view?.token || (!caught && !canSeeHiddenCreature(hidden, author))) return [];
     return [{ row, name: view.playerLabel, statblock: findCreature(row.creatureKey, row.ruleset), hidden }];
   });
 }
@@ -104,10 +106,11 @@ async function isForeignCreature(tx: Prisma.TransactionClient, { sessionId, scen
 /// Кожна істота в зоні кидає свій ряткидок тут, на сервері: гравець не підкрутить чужий к20.
 /// Істоти поза сценою автора кидка чи зняті з мапи пропускаються — зона лишається такою, як її побачили всі.
 /// Герой кидає теж тут, з бонусом свого листа; хіти з листа знімає сам гравець кнопкою в журналі.
-export async function applySaveTargets(tx: Prisma.TransactionClient, scene: RollScene, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>): Promise<StoredSaves | null> {
+/// unseen — ті, кого зачепила площа, хоч автор кидка їх не бачить: його рядки про них мовчать.
+export async function applySaveTargets(tx: Prisma.TransactionClient, scene: RollScene, draft: GameRollSavesDraft, damage: SaveDamageParts, heroes: ReadonlyMap<number, RoomHero>, unseen?: UnseenTargets): Promise<StoredSaves | null> {
   const { effect } = draft;
   const { sessionId } = scene;
-  const creatures = await findSceneCreatures(tx, scene);
+  const creatures = await findSceneCreatures(tx, scene, unseen);
   const saveRows: StoredSaveRow[] = [];
   for (const creatureId of draft.creatureIds) {
     const creature = creatures.find(({ row }) => row.id === creatureId);
@@ -115,7 +118,8 @@ export async function applySaveTargets(tx: Prisma.TransactionClient, scene: Roll
   }
   for (const persId of draft.persIds) {
     const hero = heroes.get(persId);
-    if (hero) saveRows.push(await rollHeroSave(tx, sessionId, hero, effect, draft.dc, damage));
+    const hidden = unseen?.heroes.get(persId);
+    if (hero) saveRows.push({ ...(await rollHeroSave(tx, sessionId, hero, effect, draft.dc, damage)), ...(hidden ? { hidden } : {}) });
   }
   /// Невидимі — в кінці: лист упізнає свою шкоду за номером рядка, а гравець їх не отримує.
   const rows = [...saveRows.filter((row) => !row.hidden), ...saveRows.filter((row) => row.hidden)];

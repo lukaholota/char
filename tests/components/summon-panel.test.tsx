@@ -20,8 +20,10 @@ import { useRoomTabStore } from "@/components/games/room-tabs";
 import type { MapTool } from "@/components/games/use-map-tools";
 import { registerReadyMapBoard } from "@/lib/components/game/area-cast";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { startSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
+import { showSheetPers, useSheetPersStore } from "@/lib/stores/sheetPersStore";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
 const familiar = { engName: "Find Familiar", name: "Пошук фамільяра", isKnown: true, creatures: [{ key: "owl", name: "Сова", isChainOnly: false, size: "TINY" }, { key: "imp", name: "Імп (Бісеня)", isChainOnly: true, size: "TINY" }] };
@@ -33,12 +35,14 @@ afterEach(() => {
   useSummonCastStore.setState({ cast: null });
   useGameSessionStore.setState({ active: null });
   resetLiveSession(null);
+  useSheetPersStore.setState({ pers: null });
+  markOpenWorldScene(null);
 });
 
 function enterRoom(myRole: "PLAYER" | "GM") {
   useGameSessionStore.setState({ active: { id: 7, name: "Кімната" } } as never);
   resetLiveSession(7);
-  useGameSessionLiveStore.setState({ view: { id: 7, myRole, members: [], creatures: [] } as unknown as GameSessionView });
+  useGameSessionLiveStore.setState({ view: { id: 7, myRole, myUserId: 1, members: [{ userId: 1, heroId: 4, persId: 14 }, { userId: 1, heroId: 6, persId: 16 }, { userId: 2, heroId: 5, persId: 15 }], creatures: [] } as unknown as GameSessionView });
 }
 
 function renderPanel() {
@@ -60,7 +64,7 @@ describe("панель виклику істоти", () => {
     fireEvent.click(screen.getByRole("button", { name: "Сова" }));
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(mocks.summonMapCreatureAction).toHaveBeenCalledWith(7, { spellEngName: "Find Familiar", creatureKey: "owl", position: { x: 0.25, y: 0.5 } });
+    expect(mocks.summonMapCreatureAction).toHaveBeenCalledWith(7, { spellEngName: "Find Familiar", creatureKey: "owl", position: { x: 0.25, y: 0.5 } }, undefined);
     expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Сова"));
     expect(mocks.refresh).toHaveBeenCalled();
   });
@@ -121,6 +125,39 @@ describe("панель виклику істоти", () => {
     unregister();
   });
 
+  it("список і виклик ідуть від героя, чий лист відкрито; чужий лист сервер не бачить", async () => {
+    mocks.listSummonSpellsAction.mockImplementation(async (_sessionId, persId) => ({ ok: true, value: persId === 16 ? [{ ...steed, creatures: [{ key: "otherworldly-steed", name: "Потойбічний скакун", isChainOnly: false, size: "LARGE" }] }] : [steed] }));
+    mocks.summonMapCreatureAction.mockResolvedValue({ ok: true, value: { name: "Потойбічний скакун" } });
+    enterRoom("PLAYER");
+    showSheetPers({ persId: 14, name: "Мірель" });
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Пошук скакуна/ }));
+    expect(screen.getByRole("button", { name: "Бойовий кінь" })).toBeTruthy();
+    act(() => showSheetPers({ persId: 16, name: "Ельдара" }));
+    expect(screen.queryByRole("button", { name: "Бойовий кінь" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Потойбічний скакун" }));
+    await vi.waitFor(() => expect(mocks.summonMapCreatureAction).toHaveBeenCalledWith(7, expect.objectContaining({ creatureKey: "otherworldly-steed" }), 16));
+    act(() => showSheetPers({ persId: 15, name: "Каель" }));
+    await vi.waitFor(() => expect(mocks.listSummonSpellsAction.mock.lastCall).toEqual([7, undefined]));
+  });
+
+  it("закляття лишається за героєм, який його накинув, а картка у 3D називає свого", async () => {
+    mocks.listSummonSpellsAction.mockResolvedValue({ ok: true, value: [familiar] });
+    enterRoom("PLAYER");
+    const unregister = registerReadyMapBoard(7, false);
+    showSheetPers({ persId: 16, name: "Ельдара" });
+    expect(startSummonCast("Find Familiar")).toBe(true);
+    showSheetPers({ persId: 14, name: "Мірель" });
+    renderPanel();
+    await screen.findByRole("button", { name: "Сова" });
+    expect(mocks.listSummonSpellsAction.mock.lastCall).toEqual([7, 16]);
+    cleanup();
+    render(<SummonPanel sessionId={7} casterPersId={14} onChoose={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByRole("button", { name: "Сова" });
+    expect(mocks.listSummonSpellsAction.mock.lastCall).toEqual([7, 14]);
+    unregister();
+  });
+
   it("закликана істота лишає витрачене витраченим", async () => {
     mocks.listSummonSpellsAction.mockResolvedValue({ ok: true, value: [familiar] });
     mocks.summonMapCreatureAction.mockResolvedValue({ ok: true, value: { name: "Сова" } });
@@ -147,9 +184,18 @@ describe("панель виклику істоти", () => {
     expect(spending.keep).not.toHaveBeenCalled();
   });
 
-  it("майстрові й поза мапою каст нічого не відкриває", () => {
+  it("майстрові каст відкриває вибір лише у 3D з листа власного героя, поза мапою — нікому", () => {
     enterRoom("GM");
     const unregister = registerReadyMapBoard(7, true);
+    showSheetPers({ persId: 14, name: "Мірель" });
+    expect(startSummonCast("Find Familiar")).toBe(false);
+    markOpenWorldScene(67);
+    expect(startSummonCast("Find Familiar")).toBe(true);
+    expect(useSummonCastStore.getState().cast).toMatchObject({ sessionId: 7, spellEngName: "Find Familiar", casterPersId: 14 });
+    useSummonCastStore.setState({ cast: null });
+    showSheetPers({ persId: 15, name: "Каель" });
+    expect(startSummonCast("Find Familiar")).toBe(false);
+    useSheetPersStore.setState({ pers: null });
     expect(startSummonCast("Find Familiar")).toBe(false);
     unregister();
     enterRoom("PLAYER");

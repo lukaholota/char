@@ -32,8 +32,8 @@ const go = (world: WorldDocument, from: number, goal: number) => {
 };
 
 describe("нова печера не чорна", () => {
-  it.each([["crystals", "crystalCluster"], ["mushrooms", "mushrooms"], ["torch", null]] as const)("%s: світло в залі стоїть у повітрі, а його джерело на підлозі під стіною", (glow, model) => {
-    const world = cut(empty, hall(0, glow));
+  it.each([["crystals", "crystalCluster"], ["mushrooms", "mushrooms"], ["torch", null]] as const)("%s: світло в малій залі стоїть у повітрі, а його джерело на підлозі під стіною", (glow, model) => {
+    const world = cut(empty, hall(0, glow, 3800));
     const lights = listLights(world);
     expect(lights.length).toBeGreaterThan(0);
     for (const node of listGlow(world)) expect(parseWorldNode(node)).toEqual(node);
@@ -44,7 +44,10 @@ describe("нова печера не чорна", () => {
       expect(power).toBeLessThanOrEqual(40);
     }
     const props = listGlow(world).filter((node) => node.kind === "prop");
-    expect(props.map((node) => node.kind === "prop" && node.model)).toEqual(model ? lights.map(() => model) : []);
+    const [main, faint] = [lights.filter(({ power }) => power === 40), lights.filter(({ power }) => power < 40)];
+    expect(main.length).toBeGreaterThan(0);
+    expect(faint.length > 0).toBe(model !== null);
+    expect(props.map((node) => node.kind === "prop" && node.model)).toEqual(model ? [...main.map(() => model), ...faint.map(() => "mushrooms")] : []);
     for (const { at: [x, y, z] } of props) expect(Math.abs(y - readHeight(world, x, z))).toBeLessThan(500);
   });
 
@@ -72,6 +75,47 @@ describe("нова печера не чорна", () => {
   it("світло стоїть на підлозі ходу, а не на уступі його стіни", () => {
     const world = cut(empty, passage(-10000, 10000, "crystals", 2400));
     for (const { at } of listGlow(world)) expect(at[1]).toBeLessThan(2500);
+  });
+});
+
+describe("велика зала", () => {
+  const door: WorldNode = { id: "door", kind: "zone", use: "entrance", at: [0, 0, 8500], yaw: 0, size: [4000, 3000, 4000], name: "Вхід" };
+  const big: CaveCut = { shape: { x: 0, z: 0, rx: 13_000, rz: 9000 }, floor: 0, paint: "rock", light: light("crystals") };
+  const known = applyEdits(empty, { put: [door] });
+  const listMain = (world: WorldDocument) => {
+    const main = listLights(world).filter(({ power }) => power > 40);
+    return { fires: main.filter(({ style }) => style === "torch"), cold: main.filter(({ style }) => style !== "torch") };
+  };
+
+  it("одне тепле джерело при вході, одне-два холодні далеко від нього, решта слабкі", () => {
+    const { fires, cold } = listMain(cut(known, big));
+    expect(fires).toHaveLength(1);
+    expect(findFlatDistanceMm(fires[0].at, door.at)).toBeLessThan(7000);
+    expect(cold.length).toBeGreaterThanOrEqual(1);
+    expect(cold.length).toBeLessThanOrEqual(2);
+    for (const { at } of cold) expect(findFlatDistanceMm(at, fires[0].at)).toBeGreaterThan(9000);
+    for (const node of listGlow(cut(known, big))) expect(parseWorldNode(node)).toEqual(node);
+  });
+
+  it("вогонь майстра рахується, другого не буде, а повтор нічого не додає", () => {
+    const hearth: WorldNode = { id: "hearth", kind: "light", at: [0, 500, 0], yaw: 0, style: "hearth", color: 0xff9a4a, power: 120, reach: 12_000 };
+    expect(listMain(cut(applyEdits(known, { put: [hearth] }), big)).fires).toEqual([]);
+    const lit = cut(known, big);
+    expect(listGlow(cut(lit, big))).toEqual(listGlow(lit));
+    const dark = applyEdits(lit, { remove: listGlow(lit).map(({ id }) => id) });
+    expect(listGlow(cut(dark, big))).toEqual([]);
+  });
+
+  it("хід крізь смолоскип не гасить зали: той переходить до сусідньої стіни й не стоїть у проході", () => {
+    const lit = cut(known, big);
+    const [fire] = listMain(lit).fires;
+    const { at: [x, , z] } = fire;
+    const through = cut(lit, { shape: { points: [[x, z - 2000], [x, z + 12_000]], width: 3000 }, floor: 0, paint: "rock", light: light("none") });
+    const { fires } = listMain(through);
+    expect(fires).toHaveLength(1);
+    expect(fires[0].id).not.toBe(fire.id);
+    expect(findFlatDistanceMm(fires[0].at, fire.at)).toBeLessThan(9000);
+    expect(Math.abs(fires[0].at[0] - x)).toBeGreaterThan(1500);
   });
 });
 

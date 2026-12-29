@@ -136,6 +136,9 @@ SHIELD_BLOCK = [
     (0, SHIELD_LOW), (0.2, SHIELD_UP), (0.3, SHIELD_UP.but(move=(-0.01, -0.12, -0.05), chest=(-30, 10, 0), arm_l=dict(at=(-0.14, 0.18, 0.49)))),
     (0.5, SHIELD_UP), (0.62, SHIELD_UP), (0.95, SHIELD_LOW),
 ]
+"""Щит убік: передпліччя дивиться вперед, лице щита — ліворуч, і груди відкриті."""
+SHIELD_ASIDE = SHIELD_LOW.but(chest=(-8, 7, 0), arm_l=dict(at=(0.46, -0.12, 0.3), along=(0.25, 0.95, 0.1), knuckles=(0.45, 0, 0.9), elbow=(0.8, -0.7, -0.4)))
+SHIELD_OPEN = [(0, SHIELD_LOW), (0.18, SHIELD_ASIDE), (0.34, SHIELD_ASIDE), (0.8, SHIELD_LOW)]
 
 FISTS = Key(pelvis=(-22, 3, 0), move=(0, None, 0), chest=(-20, 9, 0), head=(0, 4, 0), **SIDE_ON, stretch=BENT,
             arm_l=Hold((0.1, -0.02, 0.42), (-0.5, 0.75, 0.1), (0.1, 0.5, 0.85), elbow=(0.5, -1, -0.1)), arm_r=Hold((-0.14, -0.06, 0.26), (0.5, 0.75, 0.1), (0.1, 0.5, 0.85), elbow=(0.6, -1, -0.2)))
@@ -209,7 +212,77 @@ STANCES |= {"glide": [GLIDE, GLIDE.but(pelvis=(4, 50, 3), chest=(-3, 42, -2), fo
     name: [key, key.but(move=(0.02, None, 0.045), chest=(key.chest[0] + 4, key.chest[1] + 1, 1), pelvis=(key.pelvis[0] + 3, key.pelvis[1], 1))]
     for name, key in {"greatReady": GREAT, "spearReady": SPEAR, "staffReady": STAFF, "twinReady": TWIN, "bowReady": BOW, "crossbowReady": CROSSBOW, "fistsReady": FISTS}.items()
 }
-MOVES = {"cleave": CLEAVE, "thrust": THRUST, "staffStrike": STRIKE, "invoke": INVOKE, "twinSlash": TWIN_SLASH, "loose": LOOSE, "snapShot": SNAP, "shieldBlock": SHIELD_BLOCK, "drawHip": DRAW_HIP, "drawBack": DRAW_BACK, "drawBow": DRAW_BOW, "climb": CLIMB, "crawl": CRAWL, "drop": DROP, "getUp": GET_UP, "flinch": FLINCH, "slump": SLUMP}
+"""Емоції. Піднята рука (forth понад 90) відходить від тіла за від'ємного out."""
+LIKE = EASY.but(pelvis=(-10, 2, 5), chest=(-6, 0, -8), head=(6, 0, 9), arm_l=Arm(upper=(78, 30), lower=(122, 34), palm=(0.2, 0, 1), wrist=(0, 0), grip=2, shoulder=(8, 8)))
+THUMBS_UP = [
+    (0, EASY), (0.22, EASY.but(chest=(6, 5, -3), arm_l=Arm(upper=(22, 6), lower=(-6, 96), palm=(1, 0, 0), wrist=(0, 0), grip=1.2))), (0.46, LIKE.but(arm_l=dict(upper=(84, 30), lower=(134, 32)), head=(6, 6, 10))),
+    (0.62, LIKE), (0.84, LIKE.but(head=(6, 8, 10), arm_l=dict(upper=(81, 30), lower=(129, 33)))), (1.04, LIKE), (1.6, LIKE.but(head=(8, -1, 11))), (2.1, EASY),
+]
+MENACE = Key(
+    pelvis=(-14, 10, 0), move=(0.02, -0.1, 0.2), chest=(-26, 20, 0), head=(18, 0, 0), foot_l=Foot((0.15, 0.52), 8), foot_r=Foot((0.15, -0.26), 40, 0, 14),
+    arm_l=Arm(upper=(46, 34), lower=(20, 78), palm=(0.7, 0, -0.7), wrist=(0, 0), grip=1), arm_r=Arm(upper=(104, -8), lower=(168, 14), palm=(0.4, 0, 0.9), wrist=(0, 0), grip=1, shoulder=(12, 0)),
+)
+SHAKEN = MENACE.but(pelvis=(6, 14, 0), move=(0.02, -0.12, 0.24), chest=(16, 32, 0), head=(-6, -14, 0), arm_r=dict(upper=(56, 74), lower=(24, 112)))
+THREATEN = [(0, EASY), (0.4, MENACE), (0.6, SHAKEN), (0.84, MENACE), (1.04, SHAKEN), (1.28, MENACE), (1.48, SHAKEN), (1.85, SHAKEN.but(chest=(12, 28, 0))), (2.4, EASY)]
+
+BOTH_KNEES = dict(foot_l=Foot((0.13, -0.56), 6, 0, -98), foot_r=Foot((0.13, -0.56), 6, 0, -98))
+PLEAD_ARM = Arm(upper=(48, 74), lower=(-34, 142), palm=(0.3, 0.5, -0.6), wrist=(-14, 0), grip=0.3, shoulder=(8, 2))
+PLEAD = Key(pelvis=(0, -4, 0), move=(0, -0.47, -0.06), chest=(0, -16, 0), head=(0, -34, 0), arm_l=PLEAD_ARM, arm_r=PLEAD_ARM, **BOTH_KNEES)
+LIMP_ARM = Arm(upper=(10, 22), lower=(-6, 34), palm=(0.7, 0, -0.7), grip=0.35)
+BROKEN = Key(pelvis=(0, 14, 0), move=(0, -0.56, -0.2), chest=(0, 46, 0), head=(0, 62, 0), arm_l=LIMP_ARM, arm_r=LIMP_ARM, **BOTH_KNEES)
+DESPAIR = [
+    (0, EASY), (0.3, ON_KNEE.but(move=(0, -0.26, -0.06), chest=(-4, 26, 0), head=(0, 18, 0), foot_r=Foot((0.12, -0.45), 6, 0, -60))), (0.58, PLEAD.but(chest=(0, 8, 0), head=(0, 4, 0), arm_l=dict(upper=(30, 30), lower=(-10, 90)), arm_r=dict(upper=(30, 30), lower=(-10, 90)))),
+    (0.95, PLEAD), (1.2, PLEAD.but(chest=(5, -19, 2), head=(6, -37, 3))), (1.45, PLEAD.but(chest=(-5, -18, -2), head=(-6, -36, -3))), (2.0, BROKEN), (2.25, BROKEN.but(chest=(0, 42, 0))), (2.5, BROKEN), (2.75, BROKEN.but(chest=(0, 42, 0))),
+    (3.15, ON_KNEE.but(chest=(-6, 30, 0))), (3.7, EASY),
+]
+
+
+def stomp_key(raised: str, down: str) -> Key:
+    """raised — нога в повітрі; down — рука, що б'є вниз."""
+    side = 1 if raised == "l" else -1
+    high, low = Arm(upper=(58, 62), lower=(-12, 166), palm=(0.8, 0, -0.5), wrist=(0, 0), grip=1), Arm(upper=(26, 10), lower=(8, 58), palm=(0.8, 0, -0.5), wrist=(0, 0), grip=1)
+    lifted, planted = Foot((0.16, 0.12), 14, 0.36, -14), Foot((0.15, -0.02), 18)
+    return Key(pelvis=(10 * side, 4, -6 * side), move=(-0.09 * side, -0.05, 0), chest=(-14 * side, 17, 7 * side), head=(16 * side, 0, -6 * side),
+               **{f"foot_{raised}": lifted, f"foot_{'r' if raised == 'l' else 'l'}": planted, f"arm_{down}": low, f"arm_{'r' if down == 'l' else 'l'}": high})
+
+
+STAMPED = Key(pelvis=(0, 8, 0), move=(0, -0.1, 0), chest=(0, 22, 0), head=(0, 8, 0), arm_l=Arm(upper=(34, 20), lower=(0, 100), palm=(0.8, 0, -0.5), grip=1), arm_r=Arm(upper=(34, 20), lower=(0, 100), palm=(0.8, 0, -0.5), grip=1), foot_l=Foot((0.16, 0.06), 18), foot_r=Foot((0.15, -0.02), 18))
+ROAR_ARM = Arm(upper=(52, -6), lower=(34, 44), palm=(0.7, 0, -0.7), wrist=(8, 0), grip=1)
+ROAR = Key(pelvis=(0, -4, 0), move=(0, -0.05, 0.02), chest=(0, -13, 0), head=(0, -26, 0), arm_l=ROAR_ARM, arm_r=ROAR_ARM, foot_l=Foot((0.16, 0.06), 18), foot_r=Foot((0.15, -0.02), 18))
+RAGE = [
+    (0, EASY), *[(0.24 + 0.36 * at, stomp_key("lr"[at % 2], "rl"[at % 2])) for at in range(4)], *[(0.42 + 0.36 * at, STAMPED) for at in range(4)],
+    (1.85, ROAR), (2.05, ROAR.but(chest=(4, -15, 0), head=(9, -28, 0))), (2.25, ROAR.but(chest=(-4, -14, 0), head=(-9, -27, 0))), (2.75, EASY),
+]
+RAGE.sort(key=lambda step: step[0])
+
+def dance_key(side: str) -> Key:
+    """side — нога, на якій стоять; рука над нею йде вгору, друга нога викидається вбік."""
+    way = 1 if side == "l" else -1
+    other = "r" if side == "l" else "l"
+    up = Arm(upper=(96, 24), lower=(158, 16), palm=(0.3, 0, 0.9), wrist=(-10, 0), grip=0.25, shoulder=(10, 2))
+    low = Arm(upper=(42, 2), lower=(24, 58), palm=(0.2, -0.9, 0.3), wrist=(-22, 0), grip=0.2)
+    return Key(pelvis=(-16 * way, 2, 9 * way), move=(0.13 * way, -0.045, 0), chest=(12 * way, -3, -11 * way), head=(10 * way, -5, 9 * way),
+               **{f"foot_{side}": Foot((0.13, 0), 16), f"foot_{other}": Foot((0.3, 0.2), 28, 0.13, 16), f"arm_{side}": up, f"arm_{other}": low})
+
+
+DIP_ARM = Arm(upper=(34, 34), lower=(6, 104), palm=(0.7, 0, 0.4), grip=0.3)
+DIP = Key(pelvis=(0, 6, 0), move=(0, -0.12, 0), chest=(0, 9, 0), head=(0, 4, 0), arm_l=DIP_ARM, arm_r=DIP_ARM, foot_l=Foot((0.15, 0.02), 16), foot_r=Foot((0.15, 0.02), 16))
+BEAT = 0.5
+DANCE = [(0, EASY)]
+for beat in range(7):
+    DANCE += [(0.2 + BEAT * beat, DIP), (0.2 + BEAT * (beat + 0.5), dance_key("lr"[beat % 2]))]
+DANCE += [(0.2 + BEAT * 7, DIP), (4.1, EASY)]
+
+BOWED = Key(
+    pelvis=(0, 26, 0), move=(0, -0.06, -0.16), chest=(0, 52, 0), head=(0, 58, 0), foot_l=Foot((0.11, 0.2), 10), foot_r=Foot((0.13, -0.16), 34),
+    arm_r=Arm(upper=(8, 62), lower=(-62, 74), palm=(0, 0, -1), wrist=(4, 0), grip=0.15), arm_l=Arm(upper=(58, -8), lower=(48, 6), palm=(0.2, -0.6, 0.6), wrist=(-14, 0), grip=0.2),
+)
+TAKE_BOW = [
+    (0, EASY), (0.4, BOWED.but(pelvis=(0, -2, 0), move=(0, None, -0.04), chest=(0, -4, 0), head=(0, -4, 0), arm_l=dict(upper=(74, 20), lower=(70, 40)))),
+    (0.95, BOWED), (1.55, BOWED.but(chest=(0, 54, 0), head=(0, 61, 0))), (2.3, EASY),
+]
+
+MOVES = {"dance": DANCE, "takeBow": TAKE_BOW, "cleave": CLEAVE, "thrust": THRUST, "staffStrike": STRIKE, "invoke": INVOKE, "twinSlash": TWIN_SLASH, "loose": LOOSE, "snapShot": SNAP, "shieldBlock": SHIELD_BLOCK, "shieldOpen": SHIELD_OPEN, "drawHip": DRAW_HIP, "drawBack": DRAW_BACK, "drawBow": DRAW_BOW, "climb": CLIMB, "crawl": CRAWL, "drop": DROP, "getUp": GET_UP, "flinch": FLINCH, "slump": SLUMP, "thumbsUp": THUMBS_UP, "threaten": THREATEN, "despair": DESPAIR, "rage": RAGE}
 """Рука робить тут майже пів оберта: між ключами рівно йдуть згини суглобів, а не точки, куди тягнуться кулаки."""
 BY_JOINTS = {"drawHip", "drawBack", "drawBow", "loose"}
 """Скільки довжин ноги за секунду долає рух, що повторюється."""

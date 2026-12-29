@@ -7,11 +7,16 @@ import { TABLE_BUSY } from "@/components/games/world3d/session/world-hud-store";
 import { RockCut } from "@/components/games/world3d/rock-cut";
 import { WorldPicker, type Picked } from "@/components/games/world3d/session/world-picker";
 import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
-import { WAYPOINTS_LIMIT, type WorldReply } from "@/rules/world3d/protocol";
+import { WAYPOINTS_LIMIT } from "@/rules/world3d/path";
+import type { WorldReply } from "@/rules/world3d/protocol";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { listWorldThings } from "@/rules/world3d/things";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { FAR, openHands, place, toActor, toGround, UNREACHABLE, YARD } from "./open-hands";
+
+const quick = vi.hoisted(() => ({ isOn: false }));
+vi.mock("@/components/games/world-client", async (load) => ({ ...(await load<object>()), readQuickMove: () => quick.isOn }));
+afterEach(() => { quick.isOn = false; });
 
 const door = { kind: "thing", thing: { key: "door", name: "Двері", at: YARD, yaw: 0 } } as unknown as Picked;
 
@@ -135,7 +140,7 @@ describe("учасника переставили, поки шлях показ�
 
   it("каже, чому шлях зник, і мовчить, щойно людина вкаже нове місце", () => {
     const { hands, hud, putHero, tap } = openRoute();
-    putHero([-6400, 0, 8000]);
+    putHero([-6500, 0, 6000]);
     hands.refresh();
     expect(hud.getState()).toMatchObject({ plan: null, problem: MOVED });
     hands.refresh();
@@ -163,7 +168,7 @@ describe("учасника переставили, поки шлях показ�
   it("шлях, прибраний самою людиною, нічого не пояснює", () => {
     const { hands, hud, putHero } = openRoute();
     hands.press("Escape");
-    putHero([-6400, 0, 8000]);
+    putHero([-6500, 0, 6000]);
     hands.refresh();
     expect(hud.getState()).toMatchObject({ plan: null, problem: null });
   });
@@ -227,12 +232,20 @@ describe("шлях через точки", () => {
   });
 
   it("Shift+дотик закріплює показану ціль і веде далі, Enter надсилає точку", async () => {
-    const next: Vec3Mm = [-6500, 0, 8000];
+    const next: Vec3Mm = [-7000, 0, 6500];
     table.tap(toGround(next), true);
     expect(table.hud.getState().plan).toMatchObject({ pins: 1, isPinned: false });
     table.hands.press("Enter");
     await vi.waitFor(() => expect(table.orders).toHaveLength(1));
     expect(table.orders[0]).toMatchObject({ kind: "move", goal: place(next), via: [place(FAR)] });
+  });
+
+  it("з одним дотиком Shift+дотик лише веде точки й нічого не надсилає", () => {
+    quick.isOn = true;
+    const { hud, orders, tap } = openHands();
+    tap(toGround(FAR), true);
+    tap(toGround([-7000, 0, 6500]), true);
+    expect([orders, hud.getState().plan?.pins]).toEqual([[], 1]);
   });
 
   it("закріплену ціль не дублює, а Backspace знімає останню точку", () => {
@@ -253,14 +266,14 @@ describe("шлях через точки", () => {
 
   it("ведучи шлях, крізь двері бере землю за ними", () => {
     table.hands.press("Space");
-    table.tap([door, toGround([-6500, 0, 8000])]);
+    table.tap([door, toGround([-7000, 0, 6500])]);
     expect(table.hud.getState()).toMatchObject({ thing: null, plan: { pins: 1 } });
   });
 
   it("має межу точок, а Escape прибирає все", () => {
     for (let index = 0; index <= WAYPOINTS_LIMIT; index += 1) {
       table.hands.press("Space");
-      table.tap(toGround([-9000 + (index % 2) * 1500, 0, 7000 + (index % 3) * 500]));
+      table.tap(toGround([-9000 + (index % 2) * 1500, 0, 5500 + (index % 3) * 500]));
     }
     expect(table.hud.getState().plan!.pins).toBe(WAYPOINTS_LIMIT);
     table.hands.press("Space");
@@ -311,7 +324,7 @@ describe("рух загону", () => {
   });
 
   it("у хід невидимого швидкий рух чекає підтвердження, а картка каже те саме, що й у будь-який чужий хід", () => {
-    vi.stubGlobal("localStorage", { getItem: (key: string) => (key.includes("quick") ? "on" : null), setItem: () => {} });
+    quick.isOn = true;
     startFight();
     const { hud, orders, tap } = openHands();
     tap(toGround(FAR));
@@ -337,5 +350,68 @@ describe("рух загону", () => {
     hands.press("Escape");
     hands.press("Escape");
     expect(hud.getState().group).toBeNull();
+  });
+});
+
+describe("перелік відкрито, а світ міняється", () => {
+  const openList = () => {
+    const lamp: WorldNode = { id: "lamp", kind: "light", name: "Ліхтар", at: [YARD[0], 1500, YARD[2]], yaw: 0, style: "lantern", color: 0xffffff, power: 60, reach: 9000 };
+    const nodes = [lamp];
+    const opened = openHands(null, nodes);
+    opened.under.value = [{ kind: "thing", thing: listWorldThings(nodes, EMPTY_RUNTIME)[0], share: 0.5 }, toActor("creature:9"), toGround(FAR)];
+    opened.hands.menu({ x: 0, y: 0, isAdditive: false });
+    const listLabels = () => {
+      opened.hands.refresh();
+      return opened.hud.getState().candidates?.map(({ label }) => label) ?? null;
+    };
+    expect(listLabels()).toEqual(["Ліхтар", "Вовк", "Стати тут"]);
+    return { ...opened, nodes, listLabels };
+  };
+
+  it.each<[string, (opened: ReturnType<typeof openList>) => void]>([
+    ["річ сховано", ({ nodes }) => void nodes.pop()],
+    ["річ перейменовано", ({ nodes }) => void Object.assign(nodes[0], { name: "Свічка" })],
+    ["істоти вже не видно", ({ people }) => void people.pop()],
+  ])("%s — перелік закрито, давньої назви не вибрати", (_, change) => {
+    const opened = openList();
+    change(opened);
+    expect(opened.listLabels()).toBeNull();
+    opened.hands.choose("0");
+    expect(opened.hud.getState().thing).toBeNull();
+  });
+});
+
+describe("миша стоїть, а світ під нею міняється", () => {
+  const spot = { x: 1, y: 1 };
+  const openHovered = () => {
+    const opened = openHands();
+    opened.under.value = [door];
+    opened.hands.hover(spot);
+    opened.hands.update(1);
+    expect(document.body.style.cursor).toBe("pointer");
+    return opened;
+  };
+  const change = ({ hands, under }: ReturnType<typeof openHovered>, now: Picked[]) => {
+    under.value = now;
+    hands.refresh();
+    hands.update(1);
+    return document.body.style.cursor;
+  };
+  afterEach(() => useMapTargetingStore.setState({ targeting: null }));
+
+  it("схована річ забирає з собою вказівник, а показана вертає його", () => {
+    const opened = openHovered();
+    expect(change(opened, [])).toBe("");
+    expect(change(opened, [door])).toBe("pointer");
+    opened.hands.hover(null);
+    expect(change(opened, [door])).toBe("");
+  });
+
+  it("ціль, вибрану з клавіатури, оновлення світу під мишу не перекидає", () => {
+    const opened = openHovered();
+    useMapTargetingStore.setState({ targeting: {} as never });
+    opened.hud.setState({ focusKey: "hero:2" });
+    change(opened, [toActor("creature:9")]);
+    expect(opened.hud.getState().focusKey).toBe("hero:2");
   });
 });

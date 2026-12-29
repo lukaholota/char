@@ -28,6 +28,7 @@ class Arm:
     palm: tuple = (1, 0, -0.35)
     """Згин кисті до долоні та вбік до великого пальця."""
     wrist: tuple = (4, 0)
+    """1 — кулак, 2 — кулак із піднятим великим пальцем."""
     grip: float = 0.4
     """Плече: вгору, вперед."""
     shoulder: tuple = (0, 0)
@@ -262,6 +263,16 @@ class Doll:
         turns[f"hand_{side}"] = hand
         for finger in FINGERS:
             self.bend_finger(finger, side, hand, min(1, grip * GRIP_SHARES.get(finger, 1)) if grip < 0.9 else 1, turns)
+        if grip > 1:
+            self.raise_thumb(side, hand, min(1, grip - 1), turns)
+
+    def raise_thumb(self, side: str, hand: np.ndarray, share: float, turns: dict):
+        up = unit(self.heads[f"index_01_{side}"] - self.heads[f"pinky_01_{side}"])
+        spots = [self.heads[f"thumb_0{number}_{side}"] for number in (1, 2, 3)]
+        ways = [spots[1] - spots[0], spots[2] - spots[1], spots[2] - spots[1]]
+        for number, (way, reach) in enumerate(zip(ways, (0.6, 1, 1)), 1):
+            name = f"thumb_0{number}_{side}"
+            turns[name] = blend_turns(turns[name], hand @ blend_turns(np.eye(3), turn_onto(unit(way), up), reach), share)
 
     def bend_finger(self, finger: str, side: str, hand: np.ndarray, grip: float, turns: dict):
         """Згинає суглоби по одному: у кулаці кінчик повернутий відносно кисті більш ніж на пів оберта, і навпростець він вигнувся б назад."""

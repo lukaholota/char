@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from "three";
 import type { TerrainNode, TerrainPaint } from "@/rules/world3d/nodes";
 import { findBridgeHeight } from "@/rules/world3d/solids";
+import { isSteep } from "@/rules/world3d/space";
 import { findNoise, smooth } from "@/rules/world3d/templates/terrain";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -27,10 +28,16 @@ export type CliffDetail = keyof typeof DETAILS;
 const [LOW_REACH, HIGH_REACH, HEADROOM, OVERHANG_OVER] = [0.75, 1.5, 2.2, 1.6];
 /// Вище над краєм брила вже заступала б хід, метри.
 const RIM_POKE = 0.24;
+/// Брила, що ледь торкається плеса, виглядає скляною плитою: вона або помітно стоїть над водою, або її нема, метри.
+const CLEAR_OF_WATER = 0.35;
+/// Берег, нижчий за це над водою, скелястий лише подекуди; решта — полога мілина.
+const LOW_BANK = 1.1;
+/// Шапка гострої вершини, метри: rise — наскільки камінь може бути вищим за правило, thick — на скільки камінь відступає вбік від крутого схилу, де стояти не можна.
+const CROWN = { wide: [0.8, 1.1], deep: [0.6, 0.85], high: [1, 1.5], rise: 0.04, thick: 0.4, chips: 3 } as const;
 /// Проб на квадратний метр стіни: з них вибираються місця брил.
 const TRIES = 5;
 
-export type Wall = { x: number; y: number; z: number; out: readonly [number, number]; top: number; foot: number; sod: number; rank: number; seed: number };
+export type Wall = { x: number; y: number; z: number; out: readonly [number, number]; top: number; foot: number; sod: number; rank: number; seed: number; water?: number };
 /// Тон каменю, частка дернини й справжня рівність грані.
 type Shade = readonly [tone: number, turf: number, level: number];
 type Sheet = { corners: Corner[]; shades: Shade[]; triangles: number[] };
@@ -48,16 +55,19 @@ export const buildCliffs = (ground: Ground, terrains: readonly TerrainNode[] = g
 /// Брили з before, чиєї землі правка не торкнулась, беруться готовими.
 export function* carveCliffs(ground: Ground, terrains: readonly TerrainNode[], detail: CliffDetail, before?: Cliffs): Steps<Cliffs> {
   const walls: Wall[] = [];
-  for (const node of terrains) yield* probeWalls(ground, node, walls);
+  const crowns: Wall[] = [];
+  for (const node of terrains) yield* probeWalls(ground, node, walls, crowns);
   walls.sort((left, right) => left.rank - right.rank);
   const pieces = new Map<string, Piece>();
   let isSame = before !== undefined && before.blocks.size === before.made;
-  for (const size of DETAILS[detail].sizes)
-    for (const wall of yield* keepApart(walls, size)) {
-      const key = `${size.apart} ${JSON.stringify(wall)}`;
+  const { sizes, split } = DETAILS[detail];
+  for (const size of [...sizes, null])
+    for (const wall of size ? yield* keepApart(walls, size) : crowns) {
+      const key = `${size?.apart ?? "crown"} ${JSON.stringify(wall)}`;
       const known = before?.geometry && before.blocks.get(key);
       isSame &&= known !== undefined;
-      pieces.set(key, known ? readPiece(before!.geometry!, known) : carveBlock(ground, wall, size, Math.min(size.split, DETAILS[detail].split) + (detail === "ultra" ? 1 : 0)));
+      const splits = (size ? Math.min(size.split, split) : 1) + (detail === "ultra" ? 1 : 0);
+      pieces.set(key, known ? readPiece(before!.geometry!, known) : carveBlock(ground, wall, (sheet, watched) => (size ? putBlock(sheet, watched, wall, size, splits) : putCrown(sheet, watched, wall, splits))));
       if (!known) yield;
     }
   return isSame && before!.made === pieces.size ? before! : joinPieces(pieces);
@@ -73,7 +83,7 @@ export function hideCliffs({ geometry, blocks }: Cliffs, isChanged: (seen: Edge)
   }
 }
 
-function carveBlock(ground: Ground, wall: Wall, size: Size, split: number): Piece {
+function carveBlock(ground: Ground, wall: Wall, put: (sheet: Sheet, watched: Ground) => void): Piece {
   const seen: Edge = { minX: wall.x, minZ: wall.z, maxX: wall.x, maxZ: wall.z };
   const watch = <Result>(read: (x: number, z: number) => Result) => (x: number, z: number) => {
     if (x < seen.minX) seen.minX = x;
@@ -82,8 +92,9 @@ function carveBlock(ground: Ground, wall: Wall, size: Size, split: number): Piec
     if (z > seen.maxZ) seen.maxZ = z;
     return read(x, z);
   };
-  const { corners, shades, triangles }: Sheet = { corners: [], shades: [], triangles: [] };
-  putBlock({ corners, shades, triangles }, { ...ground, findHeight: watch(ground.findHeight), findPaint: watch(ground.findPaint) }, wall, size, split);
+  const sheet: Sheet = { corners: [], shades: [], triangles: [] };
+  put(sheet, { ...ground, findHeight: watch(ground.findHeight), findPaint: watch(ground.findPaint) });
+  const { corners, shades, triangles } = sheet;
   const [position, normal, shade] = [new Float32Array(corners.length * 3), new Float32Array(corners.length * 3), new Int8Array(corners.length * 4)];
   corners.forEach(({ x, y, z, normal: [nx, ny, nz] }, corner) => {
     const at = corner * 3;
@@ -132,7 +143,7 @@ const isEarthen = (ground: Ground, x: number, z: number, cell: number, drop: num
   drop < 3 && findFlock(x + cell / 2, z + cell / 2) < EARTHEN_FLOCK && [0.1, 0.9].some((dx) => [0.1, 0.9].some((dz) => (ground.map?.readTraits(x + dx * cell, z + dz * cell).damp ?? 0) > 0.1));
 
 /// Проби кожної крутої клітинки мають власне зерно: правка одного місця не пересаджує решту скелі.
-function* probeWalls(ground: Ground, node: TerrainNode, walls: Wall[]): Steps<void> {
+function* probeWalls(ground: Ground, node: TerrainNode, walls: Wall[], crowns: Wall[]): Steps<void> {
   const cell = node.cell / 1000;
   for (let row = 0; row < node.rows; row += 1) {
     yield;
@@ -147,8 +158,23 @@ function* probeWalls(ground: Ground, node: TerrainNode, walls: Wall[]): Steps<vo
         const wall = probeWall(ground, startX + dice.roll() * cell, startZ + dice.roll() * cell, dice);
         if (wall) walls.push(wall);
       }
+      if (isSharpTop(ground, startX, heights[0], startZ, cell)) crowns.push(...faceCrown(startX, heights[0], startZ, seed));
     }
   }
+}
+
+/// Кут сітки, вищий за всіх сусідів і з кручею щонайменше з трьох боків: до такої верхівки брили стін не дістають. Під верхівкою має бути суцільна скеля, інакше низ шапки стирчав би зі стелі печери.
+function isSharpTop(ground: Ground, x: number, y: number, z: number, cell: number): boolean {
+  const isDug = AROUND.some(([dx, dz]) => [0, 0.7, 1.4, 2.1, 2.8].some((down) => isInCut(ground.cuts, x + dx * CROWN.wide[1], y - down, z + dz * CROWN.wide[1])));
+  if (isDug || findDeck(ground.bridges, x, z, 1) < Infinity) return false;
+  const drops = AROUND.map(([dx, dz]) => ({ isSide: !dx !== !dz, drop: y - (ground.findHeight(x + dx * cell, z + dz * cell) ?? y) }));
+  return drops.every(({ drop }) => drop >= 0) && drops.filter(({ isSide, drop }) => isSide && drop / cell > STEEP).length > 2;
+}
+
+/// Дві брили спинами одна до одної: тилу жодна з них не має.
+function faceCrown(x: number, y: number, z: number, seed: number): Wall[] {
+  const yaw = createDice(seed).between(0, Math.PI);
+  return [0, Math.PI].map((turn, side) => ({ x, y, z, out: [Math.sin(yaw + turn), Math.cos(yaw + turn)], top: y, foot: y - 2 * CROWN.high[1], sod: 0, rank: 0, seed: seed + side }));
 }
 
 function probeWall(ground: Ground, x: number, z: number, dice: Dice): Wall | null {
@@ -165,7 +191,25 @@ function probeWall(ground: Ground, x: number, z: number, dice: Dice): Wall | nul
   if (isInCut(ground.cuts, x, y, z) || isInCut(ground.cuts, x - out[0], y, z - out[1])) return null;
   const top = Math.max(y, ...listAt(-1));
   const sod = [0.7, 1.4].some((far) => SODS.has(ground.findPaint(x - out[0] * far, z - out[1] * far))) ? 1 : 0;
-  return { x, y, z, out, top, foot: Math.min(y, ...listAt(1)), sod, rank, seed };
+  const wall: Wall = { x, y, z, out, top, foot: Math.min(y, ...listAt(1)), sod, rank, seed };
+  const water = findPool(ground.waters, x + out[0] * 0.7, z + out[1] * 0.7);
+  return water !== null && water > wall.foot ? { ...wall, water } : wall;
+}
+
+/// Рівень води в точці. Потік над водоспадом сягає трохи за його край, тож під самою стінкою падіння рахуємо лише нижню воду.
+function findPool(waters: Ground["waters"], x: number, z: number): number | null {
+  const place = ({ at, size, yaw }: Ground["waters"][number]) => {
+    const local = rotateFlat(x - at[0] / 1000, z - at[2] / 1000, -yaw);
+    return { across: Math.abs(local.x) - size[0] / 2000, along: local.z, isInside: Math.abs(local.x) < size[0] / 2000 && Math.abs(local.z) < size[2] / 2000 };
+  };
+  let most = Infinity;
+  for (const water of waters) {
+    if (water.style !== "fall") continue;
+    const { across, along } = place(water);
+    if (across < 2 && along > -1.9 && along < 1) most = water.at[1] + 100;
+  }
+  const levels = waters.filter((water) => water.style !== "fall" && water.at[1] <= most && place(water).isInside).map(({ at }) => at[1] / 1000);
+  return levels.length ? Math.max(...levels) : null;
 }
 
 /// Уздовж стіни порода розколота на стовпи через нерівні 4–10 м: на самому розломі брил немає, і лишається темна щілина на всю висоту.
@@ -239,6 +283,7 @@ function putBlock(sheet: Sheet, ground: Ground, wall: Wall, size: Size, split: n
   const foot = Math.max(wall.y - halfHigh, wall.foot - 0.5);
   const deck = findDeck(ground.bridges, wall.x, wall.z, halfWide);
   const top = Math.min(foot > deck + HEADROOM ? Infinity : deck, wall.y + halfHigh, wall.top + dice.between(-0.3, RIM_POKE) - 1.7 * smooth(0.15, -0.6, bay));
+  if (wall.water !== undefined && (top < wall.water + CLEAR_OF_WATER || isGentleBank(wall))) return;
   const high = (top - foot) / 2;
   if (high < 0.16) return;
   const deep = Math.min(halfWide, 0.9) + 0.25;
@@ -249,8 +294,36 @@ function putBlock(sheet: Sheet, ground: Ground, wall: Wall, size: Size, split: n
     const [across, rise, away] = [x * halfWide, y * high + x * halfWide * dip, z * deep - Math.max(0, y) * high * 0.12];
     return new Vector3(middle.x + cos * across + sin * away, middle.y + rise, middle.z - sin * across + cos * away);
   };
-  for (const facet of chiselBlock(dice, size.chips)) putFacet(sheet, ground, wall, facet, split, place, tone);
+  const settle = (at: Vector3) => holdBack(ground, wall, biteRim(wall, roughen(at)));
+  for (const facet of chiselBlock(dice, size.chips)) putFacet(sheet, ground, wall, facet, split, (at) => settle(place(at)), tone);
 }
+
+/// Камінь облягає вершину: сама вона лишається на висоті з правил, гладкими не лишаються її боки.
+function putCrown(sheet: Sheet, ground: Ground, wall: Wall, split: number) {
+  const dice = createDice(wall.seed);
+  const [wide, deep, high, tone] = [dice.between(...CROWN.wide), dice.between(...CROWN.deep), dice.between(...CROWN.high), dice.between(-0.13, 0.13)];
+  const [sin, cos] = wall.out;
+  const place = ({ x, y, z }: Vector3) => {
+    const [across, away] = [x * wide, z * deep];
+    const at = roughen(new Vector3(wall.x + cos * across + sin * away, wall.top + (y - 0.8) * high, wall.z - sin * across + cos * away));
+    const inner = 1 - Math.min(1, CROWN.thick / (Math.hypot(at.x - wall.x, at.z - wall.z) || 1));
+    const soil = ground.findHeight(wall.x + (at.x - wall.x) * inner, wall.z + (at.z - wall.z) * inner) ?? at.y;
+    return at.setY(Math.min(at.y, wall.top + CROWN.rise, soil));
+  };
+  for (const facet of chiselBlock(dice, CROWN.chips)) putFacet(sheet, ground, wall, facet, split, place, tone);
+  const corners = sheet.corners.map(({ x, y, z }) => new Vector3(x, y, z));
+  const isFree = (triangle: number) => IN_TRIANGLE.every((parts) => {
+    const { x, y, z } = parts.reduce((sum, part, side) => sum.addScaledVector(corners[sheet.triangles[triangle * 3 + side]], part), new Vector3());
+    const read = (dx: number, dz: number) => ground.findHeight(x + dx, z + dz) ?? y;
+    return y < read(0, 0) + CROWN.rise || isSteep({ slope: Math.hypot(read(0.01, 0) - read(0, 0), read(0, 0.01) - read(0, 0)) / 0.01 });
+  });
+  /// Грань над місцем, де можна стати, зникає: під нею лишається земля на висоті з правил.
+  sheet.triangles = sheet.triangles.filter((_, at) => isFree(Math.floor(at / 3)));
+}
+const IN_TRIANGLE = [0, 1, 2, 3, 4, 5].flatMap((a) => [0, 1, 2, 3, 4, 5].flatMap((b) => (a + b < 6 ? [[a / 5, b / 5, (5 - a - b) / 5]] : [])));
+
+/// З одного боку плеса обрив, з іншого полога мілина: низький берег тримає брили лише на окремих відтинках.
+const isGentleBank = ({ x, z, top, water = -Infinity }: Wall) => top - water < LOW_BANK && findNoise(x + 31, z - 17, 4.5) < 0.15;
 
 type Spot = { at: Vector3; inner: number };
 const blend = (a: Spot, b: Spot): Spot => ({ at: new Vector3((a.at.x + b.at.x) * 0.5, (a.at.y + b.at.y) * 0.5, (a.at.z + b.at.z) * 0.5), inner: (a.inner + b.inner) / 2 });
@@ -270,7 +343,7 @@ function putFacet({ corners, shades, triangles }: Sheet, ground: Ground, wall: W
     const key = packSpot(at);
     const known = made.get(key);
     if (known) return known;
-    const spot = holdBack(ground, wall, biteRim(wall, roughen(place(at))));
+    const spot = place(at);
     const soil = ground.findHeight(spot.x, spot.z) ?? spot.y;
     const depth = (spot.x - wall.x) * wall.out[0] + (spot.z - wall.z) * wall.out[1];
     const nearRim = wall.sod * smooth(0.75, 0.3, wall.top - spot.y);
@@ -315,7 +388,13 @@ function holdBack(ground: Ground, { out }: Wall, at: Vector3): Vector3 {
   const soil = ground.findHeight(at.x, at.z);
   if (soil === null || at.y <= soil) return at;
   const most = LOW_REACH + (HIGH_REACH - LOW_REACH) * smooth(HEADROOM, HEADROOM + OVERHANG_OVER, at.y - soil);
-  let away = 0;
-  while (away < 2.4 && (ground.findHeight(at.x - out[0] * away, at.z - out[1] * away) ?? Infinity) < at.y - RIM_POKE) away += 0.15;
+  let [away, crest] = [0, soil];
+  for (; away < 2.4; away += 0.15) {
+    const behind = ground.findHeight(at.x - out[0] * away, at.z - out[1] * away) ?? Infinity;
+    if (behind >= at.y - RIM_POKE) break;
+    if (away <= most) crest = Math.max(crest, behind);
+  }
+  /// За рогом стіни опори немає зовсім: край брили лягає на схил, а не стирчить пластиною в небо.
+  if (away >= 2.4) return at.setY(crest + RIM_POKE);
   return away > most ? at.add(new Vector3(-out[0] * (away - most), 0, -out[1] * (away - most))) : at;
 }

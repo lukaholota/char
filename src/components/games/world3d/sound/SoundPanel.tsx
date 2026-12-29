@@ -1,7 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import { Music } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
-import { SoundUnlockButton } from "../../MapSounds";
+import type { GameSessionView } from "@/server/db/game-sessions";
+import { SoundsPanel, SoundUnlockButton } from "../../MapSounds";
 import { SwitchRow, ToolPanel } from "../../MapToolbar";
 import { useSoundLevels, type SoundLevels } from "./sound-levels";
 
@@ -14,9 +18,11 @@ const LEVELS: { name: keyof SoundLevels; label: string }[] = [
 ];
 
 /// Рівні лише для цього пристрою: решта кімнати чує світ по-своєму.
-export function SoundPanel({ onClose }: { onClose: () => void }) {
+export function SoundPanel({ view, onClose }: { view?: GameSessionView; onClose: () => void }) {
   const { isOn, levels, switchSound, setLevel } = useSoundLevels();
   const { sceneVolume, setSceneVolume, isSoundOn, toggleSound } = useGameSessionStore();
+  const [isDirecting, setDirecting] = useState(false);
+  if (view && isDirecting) return <SoundsPanel view={view} onClose={() => setDirecting(false)} />;
   return (
     <ToolPanel title="Звук" onClose={onClose}>
       <SoundUnlockButton className="h-11 w-full justify-center" />
@@ -27,6 +33,12 @@ export function SoundPanel({ onClose }: { onClose: () => void }) {
       <LevelRow label="Музика й фон" percent={sceneVolume} onChange={setSceneVolume} />
       <SwitchRow label="Звук нового кидка" isChecked={isSoundOn} onChange={toggleSound} />
       <p className="text-sm text-slate-400">Гучність діє лише на цьому пристрої.</p>
+      {view?.myRole === "GM" && !view.isArchived ? (
+        <section aria-label="Для всіх на сцені" className="space-y-1.5 border-t border-white/10 pt-3">
+          <h3 className="text-sm text-slate-400">Для всіх на сцені</h3>
+          <Button type="button" variant="outline" className="h-11 w-full gap-2" onClick={() => setDirecting(true)}><Music className="h-4 w-4" aria-hidden />Музика й ефекти сцени</Button>
+        </section>
+      ) : null}
     </ToolPanel>
   );
 }

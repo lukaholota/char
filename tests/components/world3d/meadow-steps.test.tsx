@@ -6,7 +6,10 @@ import { listGrass, type Meadow } from "@/components/games/world3d/foliage";
 import { findGraphics } from "@/components/games/world3d/graphics-presets";
 import { PostPipeline } from "@/components/games/world3d/post";
 import { WorldStage } from "@/components/games/world3d/world-stage";
-import { EMPTY_RUNTIME, type TerrainPaint, type WorldDocument } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, findBiomeCode, type BlockNode, type PropNode, type TerrainPaint, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
+import { projectWorldForPlayer } from "@/rules/world3d/projection";
+import { findPropSpec } from "@/rules/world3d/props";
+import { isInsideVolume } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
 
@@ -80,20 +83,73 @@ describe("трава порціями", () => {
   }, 120_000);
 
   it("дах над травою прибирає її, хоч земля й та сама, а двері не змушують рости наново", () => {
-    const stage = openStage(WHOLE);
+    const roof = buildWorldFromTemplate("mill").nodes.find((node) => node.kind === "roof")!;
+    /// Перший дах на карті засіває поля й перекладає землю, тож один уже стоїть у кутку.
+    const village = { ...WHOLE, nodes: [...WHOLE.nodes, { ...roof, id: "first-roof", at: [-26_000, 1000, -26_000] as [number, number, number] }] };
+    const stage = openStage(village);
     const [ground, meadow] = [stage.world.ground, readMeadow(stage)];
     const patches = listPatches(stage).length;
-    stage.show({ ...WHOLE }, EMPTY_RUNTIME);
+    stage.show({ ...village }, EMPTY_RUNTIME);
     vi.advanceTimersByTime(100);
     while (isWorking(stage)) stage.render(0.016);
     expect(readMeadow(stage)).toBe(meadow);
 
-    const roof = buildWorldFromTemplate("mill").nodes.find((node) => node.kind === "roof")!;
-    stage.show({ ...WHOLE, nodes: [...WHOLE.nodes, { ...roof, at: [0, 1000, 0] }] }, EMPTY_RUNTIME);
+    stage.show({ ...village, nodes: [...village.nodes, { ...roof, at: [0, 1000, 0] }] }, EMPTY_RUNTIME);
     vi.advanceTimersByTime(100);
     while (isWorking(stage)) stage.render(0.016);
     expect(stage.world.ground).toBe(ground);
     expect(patches).toBeGreaterThan(0);
     expect(describePatches(listPatches(stage))).not.toEqual(describePatches(listGrass(meadow)));
+  }, 120_000);
+
+  it("крізь пласку картинку з 2D-мапи трава не росте, а схований предмет гравцеві себе не видає", () => {
+    const rug: BlockNode = { id: "rug", kind: "block", at: [0, 0, 0], yaw: 45, size: [6000, 20, 6000], material: "cloth", shape: "box", picture: "picture-key" };
+    const lay = (node: BlockNode): WorldDocument => ({ ...WHOLE, nodes: [...WHOLE.nodes, node] });
+    const countOnRug = (world: WorldDocument) => {
+      const stage = openStage(world);
+      const plants = [...readMeadow(stage).patches.values()].flatMap((patch) => patch.plants).filter(({ x, z }) => Math.abs(x) + Math.abs(z) < 4);
+      stage.dispose();
+      return plants.length;
+    };
+    const bare = countOnRug(WHOLE);
+    expect(bare).toBeGreaterThan(20);
+    expect(countOnRug(lay(rug))).toBe(0);
+    expect(countOnRug(projectWorldForPlayer(lay({ ...rug, isSecret: true }), EMPTY_RUNTIME).document)).toBe(bare);
+  }, 120_000);
+
+  it("крізь килим, шкуру й солому не росте нічого, а решта рослин стоїть, де стояла", () => {
+    const lay = (model: string, spot: number, y = 0): PropNode => ({ id: `${model}-${spot}`, kind: "prop", model, scale: 2, yaw: 35, at: [(spot % 6) * 10_000 - 25_000, y, Math.floor(spot / 6) * 10_000 - 25_000] });
+    const spots = Array.from({ length: 36 }, (_, spot) => spot);
+    /// Під соснами росте підлісок, від якого залежить густота всієї трави: відсіяний зарано, він пересадив би решту.
+    const grove: WorldNode[] = [
+      ...WHOLE.nodes.map((node) => (node.kind === "terrain" ? { ...node, growth: { seed: 1, biomes: findBiomeCode("forest").repeat(node.paint.length), density: "5".repeat(node.paint.length) } } : node)),
+      ...spots.map((spot) => ({ ...lay("pine", spot), scale: 1 })),
+    ];
+    const listPlants = (...props: PropNode[]) => {
+      const stage = openStage({ ...WHOLE, nodes: [...grove, ...props] });
+      const plants = [...readMeadow(stage).patches.values()].flatMap((patch) => patch.plants);
+      stage.dispose();
+      return plants.map((plant) => JSON.stringify(plant)).sort();
+    };
+    const isUnder = (plant: string, { at, yaw, model }: PropNode) => {
+      const { x, y, z } = JSON.parse(plant);
+      const [width, height, depth] = findPropSpec(model)!.size.map((side) => side * 2);
+      return isInsideVolume({ at, yaw, size: [width, height, depth] }, [x * 1000, y * 1000, z * 1000]);
+    };
+    const laid = spots.map((spot) => lay(["rug", "hide", "floorStraw"][spot % 3], spot));
+    const bare = listPlants();
+    for (const model of ["rug", "hide", "floorStraw"]) expect(bare.some((plant) => laid.some((node) => node.model === model && isUnder(plant, node))), model).toBe(true);
+    expect(listPlants(...laid)).toEqual(bare.filter((plant) => !laid.some((node) => isUnder(plant, node))));
+    expect(listPlants(lay("chair", 0), lay("stool", 1), lay("plates", 2), lay("rug", 3, 1600))).toEqual(bare);
+    /// Мішок і кошик землі довкола не витоптують: за їхнім боком лука та сама.
+    const sacks = spots.map((spot) => lay(spot % 2 ? "sack" : "basket", spot));
+    for (const model of ["sack", "basket"]) expect(bare.some((plant) => sacks.some((node) => node.model === model && isUnder(plant, node))), model).toBe(true);
+    expect(listPlants(...sacks)).toEqual(bare.filter((plant) => !sacks.some((node) => isUnder(plant, node))));
+    /// Купа мішків, човен і діжка міняють траву й довкола, тож дивимося лише під них.
+    const heavy = spots.map((spot) => lay(["sackPile", "rowboat", "barrel"][spot % 3], spot));
+    expect(listPlants(...heavy).filter((plant) => heavy.some((node) => isUnder(plant, node)))).toEqual([]);
+    /// Спальник і сам витоптує землю довкола, тож із незайманим гаєм його не порівняти.
+    const bedroll = lay("bedroll", 0);
+    expect(listPlants(bedroll).filter((plant) => isUnder(plant, bedroll))).toEqual([]);
   }, 120_000);
 });

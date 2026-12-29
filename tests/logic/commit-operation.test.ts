@@ -4,7 +4,7 @@ import { cleanup, renderHook } from "@testing-library/react";
 
 import type { OfflineOperation } from "@/lib/offline/operations";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), addBreadcrumb: vi.fn() }));
 
 import { toast } from "sonner";
@@ -59,6 +59,7 @@ beforeEach(() => {
   network = vi.fn(applyEverySyncedOperation);
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.info).mockClear();
+  vi.mocked(toast.dismiss).mockClear();
 });
 
 afterEach(cleanup);
@@ -75,7 +76,9 @@ describe("Sentry JAVASCRIPT-NEXTJS-1A — зміна з листа, на які�
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.info).toHaveBeenCalledTimes(1);
     const [guardToast, keptToast] = [vi.mocked(toast.error).mock.calls[0], vi.mocked(toast.info).mock.calls[0]];
-    expect(keptToast[1]).toEqual(guardToast[1]);
+    expect(guardToast[1]?.id).toBeTruthy();
+    expect(toast.dismiss).toHaveBeenCalledWith(guardToast[1]?.id);
+    expect(vi.mocked(toast.dismiss).mock.invocationCallOrder[0]).toBeGreaterThan(vi.mocked(toast.error).mock.invocationCallOrder[0]);
     expect(String(keptToast[0])).toContain("збережено на пристрої");
     expect(String(keptToast[0])).not.toMatch(/спробуйте ще раз/i);
   });
@@ -88,6 +91,30 @@ describe("Sentry JAVASCRIPT-NEXTJS-1A — зміна з листа, на які�
     expect(network).not.toHaveBeenCalled();
     expect(readOfflineQueue().map((operation) => operation.operationId)).toEqual([damage.operationId]);
     expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null])("порожня відповідь (%s) не підтверджує зміну: вона чекає в черзі й іде повторно один раз з тим самим ідентифікатором", async (emptyAnswer) => {
+    const { result } = renderHook(() => useOfflineQueue());
+
+    await expect(result.current.commitOperation(damage, () => Promise.resolve(emptyAnswer))).resolves.toEqual({ queued: true });
+    expect(network).not.toHaveBeenCalled();
+    expect(readOfflineQueue()).toEqual([damage]);
+    expect(toast.info).not.toHaveBeenCalled();
+
+    result.current.flush();
+    await vi.waitFor(() => expect(readOfflineQueue()).toEqual([]));
+    result.current.flush();
+
+    expect(network).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(vi.mocked(network).mock.calls[0][1]?.body))).toEqual({ operations: [damage] });
+  });
+
+  it("рятунки від смерті з порожньою відповіддю в чергу не стають: сервер не впізнав би їхнього повтору", async () => {
+    const { result } = renderHook(() => useOfflineQueue());
+    const deathSaves: OfflineOperation = { kind: "death-saves", successes: 3, failures: 0, operationId: "op-death-saves-1", persId: 42, createdAt: damage.createdAt };
+
+    await expect(result.current.commitOperation(deathSaves, () => Promise.resolve(undefined))).resolves.toEqual({ queued: false, result: undefined });
+    expect(readOfflineQueue()).toEqual([]);
   });
 
   it("пряма відправка отримує ідентифікатор тієї самої операції, що стала б у чергу", async () => {

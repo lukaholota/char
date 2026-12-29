@@ -31,6 +31,7 @@ vi.mock("@/components/games/world3d/session/world-session", () => ({
     },
   },
 }));
+vi.mock("@/components/games/use-room-hero-sheet", () => ({ useRoomHeroSheetOpener: () => vi.fn() }));
 vi.mock("@/components/games/world3d/WorldCards", () => ({ WorldCards: () => null }));
 vi.mock("@/components/games/world3d/actors/actor-label", () => ({ watchLabelSight: () => () => {} }));
 vi.mock("@/components/games/world3d/WorldRail", () => ({
@@ -68,7 +69,7 @@ const countLive = async () => {
   return opened.filter((session) => session.deref()).length;
 };
 
-const props = { view: { id: 1, members: [], creatures: [], combat: null, canBuildWorlds: true, myRole: "GM" }, world: {}, snapshot: {}, isFullscreen: false, onFullscreen: () => {}, onFail: () => {}, onCardOpener: () => {}, onExit: () => {} } as unknown as WorldRoomProps;
+const props = { view: { id: 1, members: [], creatures: [], combat: null, canBuildWorlds: true, myRole: "GM" }, world: {}, snapshot: {}, isFullscreen: false, onPortraits: () => {}, onBeside: () => {}, onFullscreen: () => {}, onFail: () => {}, onExit: () => {} } as unknown as WorldRoomProps;
 
 afterEach(() => {
   cleanup();

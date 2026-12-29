@@ -1,14 +1,18 @@
 import { isLightOn, type LightNode, type PropNode, type WorldNode, type WorldRuntime } from "./nodes";
+import { findPropScale, scaleSides } from "./prop-size";
 import type { PropModel } from "./props";
+import { tiltPoint } from "./tilt";
 import { placeLocal, type Vec3Mm } from "./units";
 
 /// at — основа язика полумʼя в осях предмета, high — його висота.
 export type PropFlame = { at: Vec3Mm; high: number };
 /// near — як далеко від своєї точки світло ще запалює предмет: у вогнищах його відсувають від каменю.
-type PropLight = Pick<LightNode, "style" | "power" | "reach"> & { at: Vec3Mm; near: number; flames: readonly PropFlame[] };
+/// isCaveOnly — слабке світіння, яке просто неба лише дивувало б: гриби в лісі темні.
+type PropLight = Pick<LightNode, "power" | "reach"> & { style: keyof typeof COLORS; color?: number; at: Vec3Mm; near: number; flames: readonly PropFlame[]; isCaveOnly?: boolean };
 
 const CANDLE = 62;
-const COLORS = { candle: 0xffa04e, hearth: 0xff8a3c };
+const COLORS = { candle: 0xffa04e, hearth: 0xff8a3c, bare: 0x7fd8e6 };
+const BRIGHT = 230;
 
 const ring = (count: number, radius: number, shift: number, y: number, highs: readonly number[]): PropFlame[] =>
   highs.slice(0, count).map((high, index) => {
@@ -16,7 +20,7 @@ const ring = (count: number, radius: number, shift: number, y: number, highs: re
     return { at: [Math.round(Math.sin(turn) * radius), y + high, Math.round(Math.cos(turn) * radius)], high: CANDLE };
   });
 
-const PROP_LIGHTS: Partial<Record<PropModel, PropLight & { style: keyof typeof COLORS }>> = {
+const PROP_LIGHTS: Partial<Record<PropModel, PropLight>> = {
   candlestick: { style: "candle", power: 22, reach: 6000, at: [0, 320, 0], near: 120, flames: [{ at: [1, 285, 0], high: CANDLE }] },
   oilLamp: { style: "candle", power: 20, reach: 5500, at: [0, 130, -143], near: 120, flames: [{ at: [0, 94, -143], high: CANDLE }] },
   candelabra: { style: "candle", power: 46, reach: 8000, at: [0, 1720, 0], near: 300, flames: [{ at: [1, 1662, 0], high: CANDLE }, ...ring(4, 250, 0.5, 1367, [130, 155, 110, 145])] },
@@ -26,18 +30,26 @@ const PROP_LIGHTS: Partial<Record<PropModel, PropLight & { style: keyof typeof C
   campfire: { style: "hearth", power: 100, reach: 12_000, at: [0, 500, 0], near: 900, flames: [{ at: [0, 60, 0], high: 550 }] },
   forge: { style: "hearth", power: 120, reach: 11_000, at: [0, 1150, -420], near: 900, flames: [{ at: [15, 900, -112], high: 260 }] },
   hearth: { style: "hearth", power: 110, reach: 11_000, at: [0, 700, -550], near: 900, flames: [{ at: [0, 180, 0], high: 620 }] },
+  crystalCluster: { style: "bare", power: 40, reach: 9000, at: [0, 1900, 0], near: 1000, flames: [], isCaveOnly: true },
+  mushrooms: { style: "bare", color: 0xa9dc8c, power: 26, reach: 5500, at: [0, 550, 0], near: 400, flames: [], isCaveOnly: true },
 };
 
 const findPropLight = (model: string) => PROP_LIGHTS[model as PropModel] ?? null;
 export const listPropFlames = (model: string): readonly PropFlame[] => findPropLight(model)?.flames ?? [];
-const findLightSpot = ({ at, yaw, scale }: PropNode, spot: Vec3Mm) => placeLocal(at, yaw, [spot[0] * scale, spot[1] * scale, spot[2] * scale]).map(Math.round) as unknown as Vec3Mm;
+const findLightSpot = (prop: PropNode, spot: Vec3Mm) => placeLocal(prop.at, prop.yaw, tiltPoint(prop.tilt, scaleSides(spot, findPropScale(prop)))).map(Math.round) as unknown as Vec3Mm;
 
 /// Свічник без вузла світла — лише віск: світло ставлять разом із предметом.
-export function buildPropLight(prop: PropNode, id: string): LightNode | null {
+export function buildPropLight(prop: PropNode, id: string, isUnderground = false): LightNode | null {
   const light = findPropLight(prop.model);
-  if (!light) return null;
+  if (!light || (light.isCaveOnly && !isUnderground)) return null;
   const { style, power, reach, at } = light;
-  return { id, kind: "light", at: findLightSpot(prop, at), yaw: 0, style, color: COLORS[style], power, reach, ...(prop.group && { group: prop.group }), ...(prop.level && { level: prop.level }) };
+  return { id, kind: "light", at: findLightSpot(prop, at), yaw: 0, style, color: prop.tint && style === "bare" ? brighten(prop.tint) : (light.color ?? COLORS[style]), power, reach, ...(prop.group && { group: prop.group }), ...(prop.level && { level: prop.level }) };
+}
+
+/// Темний кристал світить своїм тоном, але не темніше за решту.
+function brighten(tint: number): number {
+  const tones = [tint >> 16, (tint >> 8) & 255, tint & 255];
+  return tones.reduce((color, tone) => color * 256 + Math.round((tone * BRIGHT) / Math.max(...tones)), 0);
 }
 
 /// Світло належить предмету, доки стоїть біля його полумʼя: окремого звʼязку немає, тож копії й заготовки працюють самі.

@@ -101,7 +101,8 @@ def draw_chest_lid(kit, wide, deep, high):
             kit.tube([(math.cos(turn / 10 * math.tau) * 0.014, high - 0.05 + math.sin(turn / 10 * math.tau) * 0.014, -deep / 2 - 0.022) for turn in range(10)], 0.0045, 6, is_loop=True)
 
 
-def barrel(kit):
+def barrel(kit, draw_top=None):
+    """draw_top — що замість кришки: дістає радіус шийки й висоту вінець."""
     high, belly, neck, staves = 0.95, 0.338, 0.272, 20
 
     def reach(share):
@@ -119,7 +120,10 @@ def barrel(kit):
         kit.lathe([(reach(share), share * high) for share in (0, 0.2, 0.5, 0.8, 1)], 26)
     kit.wood("timber", 0.8)
     kit.lathe([(neck - 0.002, high - 0.001), (neck - 0.026, high - 0.001), (neck - 0.028, high - 0.045)], 26)
-    draw_barrel_head(kit, neck - 0.022, high - 0.04)
+    if draw_top:
+        draw_top(kit, neck, high)
+    else:
+        draw_barrel_head(kit, neck - 0.022, high - 0.04)
     for share, wide in ((0.035, 0.042), (0.15, 0.036), (0.3, 0.034), (0.7, 0.034), (0.85, 0.036), (0.965, 0.042)):
         bind_iron(kit)
         low, up = share - wide / high / 2, share + wide / high / 2

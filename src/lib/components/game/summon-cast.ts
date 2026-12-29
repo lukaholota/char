@@ -5,18 +5,21 @@ import type { AimSpending } from "@/lib/stores/diceUIStore";
 import { isSummonSpell } from "@/rules/summon-spells";
 import { findMapRoomId, showMapForPicking } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
+import { findMasterCaster } from "./master-caster";
+import { findOwnSheetPersId } from "./own-sheet-hero";
 
-type SummonCast = { sessionId: number; spellEngName: string; spending?: AimSpending };
+type SummonCast = { sessionId: number; spellEngName: string; casterPersId?: number; sheetPersId?: number; spending?: AimSpending };
 
 export const useSummonCastStore = create<{ cast: SummonCast | null }>(() => ({ cast: null }));
 
-/// Каст фамільяра чи духа з листа гравця одразу відкриває «Виклик» з цим заклинанням: на мапі чи в картці героя у 3D-світі.
+/// Каст фамільяра чи духа з листа одразу відкриває «Виклик» з цим заклинанням: на мапі чи в картці героя у 3D-світі.
 export function startSummonCast(spellEngName: string | null | undefined, spending?: AimSpending): boolean {
   const sessionId = findMapRoomId();
-  const isPlayer = useGameSessionLiveStore.getState().view?.myRole !== "GM";
-  if (!spellEngName || !isSummonSpell(spellEngName) || sessionId === null || !isPlayer) return false;
+  const { view } = useGameSessionLiveStore.getState();
+  const casterPersId = view ? findMasterCaster(view) : undefined;
+  if (!spellEngName || !isSummonSpell(spellEngName) || sessionId === null || casterPersId === null) return false;
   cancelSummonCast();
-  useSummonCastStore.setState({ cast: { sessionId, spellEngName, spending } });
+  useSummonCastStore.setState({ cast: { sessionId, spellEngName, casterPersId, sheetPersId: findOwnSheetPersId(view), spending } });
   showMapForPicking();
   return true;
 }

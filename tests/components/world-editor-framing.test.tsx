@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { expect, it } from "vitest";
-import { fitBetweenPanels } from "@/components/games/world3d/editor/framing";
+import { fitBetweenPanels, placeBar } from "@/components/games/world3d/editor/framing";
 
 const ROOM = { width: 9.144, depth: 7.62, height: 3 };
 
@@ -24,4 +24,25 @@ it.each([
       expect(top).toBeLessThanOrEqual(area.top + area.height);
     }
   }
+});
+
+const AREA = { left: 100, top: 50, width: 800, height: 600 };
+const BAR = { width: 200, height: 60 };
+const span = (top: number, bottom: number) => [{ x: 300, y: top }, { x: 600, y: bottom }];
+
+it.each([
+  ["над стіною", span(300, 400), { x: 450, y: 350 }, { x: 350, y: 214 }],
+  ["під нею, коли згори тісно", span(80, 200), { x: 450, y: 140 }, { x: 350, y: 226 }],
+  ["біля верхнього краю, коли стіна на весь просвіт і вказано низ", span(60, 640), { x: 450, y: 600 }, { x: 350, y: 50 }],
+  ["біля нижнього краю, коли вказано верх", span(60, 640), { x: 450, y: 100 }, { x: 350, y: 590 }],
+  ["не за лівим краєм", span(300, 400), { x: 0, y: 350 }, { x: 100, y: 214 }],
+  ["не за правим краєм", span(300, 400), { x: 2000, y: 350 }, { x: 700, y: 214 }],
+  ["не нижче просвіту, коли стіна під ним", span(900, 950), { x: 450, y: 900 }, { x: 350, y: 590 }],
+])("смужка дій стає %s", (_, outline, anchor, spot) => {
+  expect(placeBar(outline, anchor, BAR, AREA)).toEqual(spot);
+});
+
+it("без точки чи обрису смужка стає знизу посередині", () => {
+  expect(placeBar([], { x: 450, y: 350 }, BAR, AREA)).toEqual({ x: 400, y: 590 });
+  expect(placeBar(span(300, 400), null, BAR, AREA)).toEqual({ x: 400, y: 590 });
 });

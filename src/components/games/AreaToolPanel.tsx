@@ -5,11 +5,12 @@ import { RotateCcw, RotateCw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AreaSpellList } from "@/lib/actions/game-area-spells";
 import { loadAreaSpells } from "@/lib/components/game/area-cast";
+import { useOwnSheetPersId } from "@/lib/components/game/own-sheet-hero";
 import { cn } from "@/lib/utils";
 import { AREA_LIMITS, AREA_SHAPES, AREA_SHAPE_LABELS, findAreaTip, snapAreaAngle, type AreaPlacement, type AreaShape } from "@/rules/game-areas";
 import { FEET_PER_CELL, type MapFrame } from "@/rules/game-grid";
 import { MapHandle, MapLabel } from "./MapOverlay";
-import { Stepper, ToolPanel } from "./MapToolbar";
+import { PanHint, Stepper, ToolPanel } from "./MapToolbar";
 import type { PlacedToken } from "./MapTokenSlot";
 import type { AreaDraft, useAreaTool } from "./use-map-tools";
 
@@ -90,7 +91,7 @@ export function AreaPanel({ sessionId, hasGrid, isGm, draft, targets, savedCount
               </Button>
             </div>
           ) : null}
-          <p className="text-sm text-slate-400">Торкніться місця на мапі або тягніть, щоб посунути область{placement.shape !== "circle" ? "; жовта точка — напрямок" : ""}. Двома пальцями мапа рухається.</p>
+          <p className="text-sm text-slate-400">Торкніться місця на мапі або тягніть, щоб посунути область{placement.shape !== "circle" ? "; жовта точка — напрямок" : ""}. <PanHint /></p>
         </>
       ) : null}
       {cast ? <CastTargets cast={cast} targets={targets} /> : (
@@ -159,13 +160,14 @@ function CastTargets({ cast, targets }: { cast: NonNullable<AreaPanelProps["cast
 function SpellPicker({ sessionId, onPick }: { sessionId: number; onPick: (start: AreaStart) => void }) {
   const [list, setList] = useState<AreaSpellList | null | "loading">("loading");
   const [query, setQuery] = useState("");
+  const persId = useOwnSheetPersId();
   useEffect(() => {
     let isCurrent = true;
-    void loadAreaSpells(sessionId).then((loaded) => isCurrent && setList(loaded));
+    void loadAreaSpells(sessionId, persId).then((loaded) => isCurrent && setList(loaded));
     return () => {
       isCurrent = false;
     };
-  }, [sessionId]);
+  }, [sessionId, persId]);
 
   const needle = query.trim().toLocaleLowerCase("uk");
   const spells = list && list !== "loading" ? list.spells.filter((spell) => !needle || spell.name.toLocaleLowerCase("uk").includes(needle)) : [];

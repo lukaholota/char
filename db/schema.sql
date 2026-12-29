@@ -3386,6 +3386,41 @@ CREATE TABLE public.game_world_receipt (
 
 
 --
+-- Name: game_world_save; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_world_save (
+    save_id integer NOT NULL,
+    world_id integer NOT NULL,
+    label character varying(60) NOT NULL,
+    settings jsonb NOT NULL,
+    nodes jsonb NOT NULL,
+    created_by_user_id integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: game_world_save_save_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_save_save_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_save_save_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_save_save_id_seq OWNED BY public.game_world_save.save_id;
+
+
+--
 -- Name: game_world_version; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5964,6 +5999,13 @@ ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN loot_request_id SET
 
 
 --
+-- Name: game_world_save save_id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN save_id SET DEFAULT nextval('public.game_world_save_save_id_seq'::regclass);
+
+
+--
 -- Name: game_world_zone zone_id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -6947,6 +6989,14 @@ ALTER TABLE ONLY public.game_world
 
 ALTER TABLE ONLY public.game_world_receipt
     ADD CONSTRAINT game_world_receipt_pkey PRIMARY KEY (world_id, user_id, command_id);
+
+
+--
+-- Name: game_world_save game_world_save_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_save
+    ADD CONSTRAINT game_world_save_pkey PRIMARY KEY (save_id);
 
 
 --
@@ -8005,6 +8055,13 @@ CREATE INDEX game_world_loot_world_idx ON public.game_world_loot USING btree (wo
 --
 
 CREATE INDEX game_world_receipt_created_idx ON public.game_world_receipt USING btree (created_at);
+
+
+--
+-- Name: game_world_save_world_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX game_world_save_world_idx ON public.game_world_save USING btree (world_id);
 
 
 --
@@ -9365,6 +9422,22 @@ ALTER TABLE ONLY public.game_world_receipt
 
 ALTER TABLE ONLY public.game_world_receipt
     ADD CONSTRAINT game_world_receipt_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_world_save game_world_save_created_by_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_save
+    ADD CONSTRAINT game_world_save_created_by_user_id_fkey FOREIGN KEY (created_by_user_id) REFERENCES public."user"(user_id) ON DELETE SET NULL;
+
+
+--
+-- Name: game_world_save game_world_save_world_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_world_save
+    ADD CONSTRAINT game_world_save_world_id_fkey FOREIGN KEY (world_id) REFERENCES public.game_world(world_id) ON DELETE CASCADE;
 
 
 --

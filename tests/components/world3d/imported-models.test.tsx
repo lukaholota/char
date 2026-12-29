@@ -8,6 +8,7 @@ import { openPlacedModels } from "@/components/games/world3d/assets/open-placed-
 import { PlacedModels } from "@/components/games/world3d/assets/placed-models";
 import { buildStillPieces } from "@/components/games/world3d/assets/still-pose";
 import { listFieldMoves } from "@/components/games/world3d/workshop/import/field-moves";
+import { findNodeBox } from "@/rules/world3d/edit/node-box";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import { fitScene, ModelStudio } from "@/components/games/world3d/workshop/import/model-studio";
@@ -235,6 +236,15 @@ describe("моделі, розставлені на сцені", () => {
     placed.update();
     const [mesh, ...rest] = listShown();
     expect([rest.length, mesh.count, mesh.instanceMatrix.array[0], mesh.instanceColor!.array[0], mesh.instanceColor!.array[3]]).toEqual([0, 2, 2, 3, 4]);
+  });
+
+  it.each([3, 0.5])("габарит і рамка редактора збігаються, масштаб %s", (scale) => {
+    const node = { ...buildNode("3", 0), scale } as WorldNode;
+    const { placed, listShown } = openStage([node]);
+    placed.update();
+    const drawn = listShown()[0].instanceMatrix.array;
+    expect([drawn[0], drawn[5], drawn[10]]).toEqual(findNodeBox(node).size.map((side) => side / 1000));
+    expect(drawn[0]).toBe(2 * scale);
   });
 
   it("близька модель докладнішає, а не завантажилась — габарит лишається", async () => {

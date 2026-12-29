@@ -24,7 +24,7 @@ type NumberProps = { label: string; value: number | null; onCommit: (value: numb
 export function NumberField({ label, value, onCommit, unit, min = -Infinity, max = Infinity, step = 1, isDisabled, isCompact }: NumberProps) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value?.toLocaleString("uk-UA", { maximumFractionDigits: 2, useGrouping: false }) ?? "";
+  const shown = draft ?? (value === null ? "" : (value || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2, useGrouping: false }));
   const commit = (next: number | null) => {
     setDraft(null);
     if (next === null) return;
@@ -85,11 +85,11 @@ export function SearchField({ label, value, onChange }: { label: string; value: 
   return <input type="search" aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} className={INPUT} />;
 }
 
-export function PickField<Value extends string>({ label, value, options, onChange }: { label: string; value: Value; options: readonly { value: Value; label: string }[]; onChange: (value: Value) => void }) {
+export function PickField<Value extends string>({ label, value, options, onChange, isCompact }: { label: string; value: Value; options: readonly { value: Value; label: string }[]; onChange: (value: Value) => void; isCompact?: boolean }) {
   const id = useId();
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-2">
-      <label htmlFor={id} className="truncate text-sm text-slate-300">{label}</label>
+    <div className={cn("min-w-0", !isCompact && "grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] items-center gap-2")}>
+      <label htmlFor={id} className={cn("block truncate text-slate-300", isCompact ? "pb-1 text-xs" : "text-sm")}>{label}</label>
       <span className="relative block">
         <select id={id} value={value} onChange={(event) => onChange(event.target.value as Value)} className={cn(INPUT, "appearance-none truncate pr-8")}>
           {options.map((option) => <option key={option.value} value={option.value} className="bg-slate-900">{option.label}</option>)}
@@ -173,17 +173,20 @@ export function SwitchField({ label, isChecked, onChange }: { label: string; isC
   );
 }
 
-export function IconButton({ icon: Icon, label, onClick, isOn, isDisabled, className }: { icon: LucideIcon; label: string; onClick: () => void; isOn?: boolean; isDisabled?: boolean; className?: string }) {
+export const CAPTIONED = "flex w-auto min-w-11 flex-col items-center justify-center gap-0.5 px-1 text-[0.625rem] leading-3";
+
+export function IconButton({ icon: Icon, label, onClick, isOn, isDisabled, className, title = label, hasCaption }: { icon: LucideIcon; label: string; onClick: () => void; isOn?: boolean; isDisabled?: boolean; className?: string; title?: string; hasCaption?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={isOn} disabled={isDisabled} onClick={onClick} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-40", isOn && ACTIVE, className)}>
+    <button type="button" aria-label={label} title={title} aria-pressed={isOn} disabled={isDisabled} onClick={onClick} className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-40", hasCaption && CAPTIONED, isOn && ACTIVE, className)}>
       <Icon className="h-5 w-5" aria-hidden />
+      {hasCaption ? <span className="whitespace-nowrap">{label}</span> : null}
     </button>
   );
 }
 
-export function PanelButton({ icon: Icon, children, onClick, isDisabled, tone }: { icon?: LucideIcon; children: ReactNode; onClick: () => void; isDisabled?: boolean; tone?: "main" | "danger" }) {
+export function PanelButton({ icon: Icon, children, onClick, isDisabled, isOn, tone }: { icon?: LucideIcon; children: ReactNode; onClick: () => void; isDisabled?: boolean; isOn?: boolean; tone?: "main" | "danger" }) {
   return (
-    <button type="button" disabled={isDisabled} onClick={onClick} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-sm ring-1 ring-inset ring-white/10 hover:bg-white/10 disabled:opacity-40", tone === "main" ? ACTIVE : tone === "danger" ? "text-rose-200" : "text-slate-200")}>
+    <button type="button" disabled={isDisabled} aria-pressed={isOn} onClick={onClick} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-sm ring-1 ring-inset ring-white/10 hover:bg-white/10 disabled:opacity-40", tone === "main" || isOn ? ACTIVE : tone === "danger" ? "text-rose-200" : "text-slate-200")}>
       {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
       <span className="min-w-0 py-1.5 [overflow-wrap:anywhere]">{children}</span>
     </button>
@@ -196,5 +199,20 @@ export function PanelPart({ title, children }: { title: string; children: ReactN
       <h4 className="font-rpg-display text-sm text-slate-200">{title}</h4>
       {children}
     </section>
+  );
+}
+
+const openFolds = new Set<string>();
+
+/// Те, що міняють зрідка. Розгорнуте лишається розгорнутим і в наступної речі.
+export function FoldPart({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details open={openFolds.has(title)} onToggle={({ currentTarget }) => (currentTarget.open ? openFolds.add(title) : openFolds.delete(title))} className="group/fold border-t border-white/10">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl text-sm text-slate-300 hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 group-open/fold:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-2 pb-1">{children}</div>
+    </details>
   );
 }

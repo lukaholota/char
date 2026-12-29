@@ -17,8 +17,8 @@
   },
   {
    "file": "high/plants.webp",
-   "bytes": 296616,
-   "sha256": "59ef1f236b5abe82e46d3162d1a00b6f6ae174e44df375b3e370ecb20ee19cf5"
+   "bytes": 298790,
+   "sha256": "fb1e4d2785bcaedbba8f42e93f834eb0e825f50d60eb829c6440e996511ee10e"
   },
   {
    "file": "light/ground.webp",
@@ -32,8 +32,8 @@
   },
   {
    "file": "light/plants.webp",
-   "bytes": 116154,
-   "sha256": "bd189e7b19d75a58ba74e27d1159e09168da9eb661d41cd19a3f67eb368c975a"
+   "bytes": 115800,
+   "sha256": "728871efa7bbf5504ab3cb79801c4bf22a086ed1b8548584f9ee42119b0f0b30"
   },
   {
    "file": "ultra/ground.webp",
@@ -47,8 +47,8 @@
   },
   {
    "file": "ultra/plants.webp",
-   "bytes": 872968,
-   "sha256": "a283c2a4b4533f404241f59a6c64b573ee01eb1d9fb2f2cf15bcda021adf68cf"
+   "bytes": 883050,
+   "sha256": "cec1b6897fea8c978fed871616efaa343c3eb601c754b26e2d00d4713a21c1cf"
   }
  ],
  "sources": [

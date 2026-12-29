@@ -16,6 +16,7 @@ vi.mock("@/server/media/media-store", () => ({
 
 import { changeCreatureConditions, changeHeroConditions, clearBlessedMarks, markBlessedTargets } from "@/server/db/game-conditions";
 import { addMapCreatures, changeMapCreatureHitPoints, moveMapCreature, removeMapCreatures, setMapCreatureController, setMapCreatureNameHidden, summonMapCreature } from "@/server/db/game-map-creatures";
+import { parseGameRollDraft } from "@/server/game-sessions/parse-game-roll-draft";
 import { cancelGameRoll, confirmRollDamage, findVisibleEvent, insertGameRollEvent, listEventsAfter, undoRollDamage, type GameRollDraft } from "@/server/db/game-roll-events";
 import { bindMemberPers, createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { createGameScene, moveGameToken, openGameScene } from "@/server/db/game-scenes";
@@ -72,8 +73,8 @@ async function createTable({ isDamageConfirmedByGm = false } = {}) {
   return { gm, player, other, sessionId };
 }
 
-async function placeGoblin(sessionId: number, gmId: number, hp: { max: number; current: number } | null = { max: 10, current: 10 }, creatureKey = "goblin") {
-  await addMapCreatures(sessionId, gmId, { creatureKey, ruleset: "RULES_2014", count: 1, customName: null });
+async function placeGoblin(sessionId: number, gmId: number, hp: { max: number; current: number } | null = { max: 10, current: 10 }, creatureKey = "goblin", ruleset: "RULES_2014" | "RULES_2024" = "RULES_2014") {
+  await addMapCreatures(sessionId, gmId, { creatureKey, ruleset, count: 1, customName: null });
   const [creature] = (await findGameSessionView(sessionId, gmId))!.creatures.slice(-1);
   await moveMapCreature(sessionId, gmId, creature.id, { x: 0.4, y: 0.4 });
   await prisma.gameMapCreature.update({ where: { id: creature.id }, data: { hpMax: hp?.max ?? null, hpCurrent: hp?.current ?? null } });
@@ -559,6 +560,49 @@ describe("ряткидки зони", () => {
     const fromOldButton = await applyPersFieldOperation(other.id, { kind: "hp", mode: "damage", amount: heroRow.damage, operationId: buildHeroDamageOperationId(sessionId, created.value.seq, 1), persId: allyPersId, createdAt: new Date().toISOString() });
     expect(fromOldButton).toEqual({ ok: true, duplicate: true });
     expect((await prisma.pers.findUniqueOrThrow({ where: { persId: allyPersId }, select: { currentHp: true } })).currentHp).toBe(10 - heroRow.damage);
+  });
+});
+
+describe.each(["RULES_2014", "RULES_2024"] as const)("пастка з ряткидком і шкодою без виду, %s", (ruleset) => {
+  const spring = async (dc: number, isHidden = false) => {
+    const { gm, player, sessionId } = await createTable();
+    const specter = await placeGoblin(sessionId, gm.id, { max: 22, current: 22 }, "specter", ruleset);
+    if (isHidden) await changeCreatureConditions(sessionId, gm.id, specter, { kind: "toggle", condition: "invisible", isActive: true });
+    const persId = await findPlayerPersId(sessionId, player.id);
+    const effect = { ability: "DEX", damageType: null, isHalfOnSave: true, condition: "poisoned" };
+    const body = { ...buildDraft({ label: "Пастка · Шкода", roll: buildRoll({ groups: [{ sides: 10, values: [3, 4] }], total: 7 }) }), rolledAt: new Date().toISOString(), saves: { creatureIds: [specter], persIds: [persId], spell: null, effect, dc } };
+    const parsed = parseGameRollDraft(body);
+    if (!("draft" in parsed)) throw new Error(parsed.problem);
+    const created = await insertGameRollEvent(sessionId, gm.id, parsed.draft);
+    if (!created.ok) throw new Error(created.error);
+    const readHero = async () => (await prisma.pers.findUniqueOrThrow({ where: { persId }, select: { currentHp: true } })).currentHp;
+    return { gm, player, sessionId, seq: created.value.seq, readSpecter: async () => (await readStoredHitPoints(specter)).hpCurrent, readHero };
+  };
+
+  it("провал знімає всю шкоду з істоти з опорами й з героя; журнал показує її без виду, а скасування повертає", async () => {
+    const { gm, player, sessionId, seq, readSpecter, readHero } = await spring(40);
+    expect([await readSpecter(), await readHero()]).toEqual([15, 3]);
+    const [seen] = await listEventsAfter(sessionId, { userId: player.id, isGm: false }, seq - 1, 1);
+    expect(seen).toMatchObject({ total: 7, saves: { damageType: null } });
+    expect(seen.saves!.rows.map(({ isSaved, damage, condition, defenses }) => ({ isSaved, damage, condition, defenses }))).toEqual([
+      { isSaved: false, damage: 7, condition: null, defenses: [] },
+      { isSaved: false, damage: 7, condition: "poisoned", defenses: [] },
+    ]);
+    expect(await cancelGameRoll(sessionId, gm.id, seq)).toMatchObject({ ok: true });
+    expect([await readSpecter(), await readHero()]).toEqual([22, 10]);
+  });
+
+  it("прихована істота втрачає хіти, та рядок із числом бачить лише майстер", async () => {
+    const { gm, player, sessionId, seq, readSpecter } = await spring(40, true);
+    expect(await readSpecter()).toBe(15);
+    const readRows = async (viewer: { userId: number; isGm: boolean }) => (await listEventsAfter(sessionId, viewer, seq - 1, 1))[0].saves!.rows.map(({ creatureId, damage }) => [creatureId !== null, damage]);
+    expect(await readRows({ userId: gm.id, isGm: true })).toEqual(expect.arrayContaining([[true, 7], [false, 7]]));
+    expect(await readRows({ userId: player.id, isGm: false })).toEqual([[false, 7]]);
+  });
+
+  it("порятунок лишає половину", async () => {
+    const { readSpecter, readHero } = await spring(1);
+    expect([await readSpecter(), await readHero()]).toEqual([19, 7]);
   });
 });
 

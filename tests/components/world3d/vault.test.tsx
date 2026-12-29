@@ -57,6 +57,8 @@ describe("кут звису крила", () => {
     writer.at(roof.at[0] / 1000, roof.at[1] / 1000, roof.at[2] / 1000, () => drawRoof(writer, roof, findRoofSite(roof, { covers: roofs, walls: [] })), toRadians(roof.yaw));
     return new Mesh(writer.build(), new MeshBasicMaterial({ side: DoubleSide }));
   };
+  /// Кінець крила 1 — той, що під головним дахом; надвірний лишається цілим.
+  const listCuts = (roofs: readonly RoofNode[]) => roofs.map((roof) => findRoofSite(roof, { covers: roofs, walls: [] }).corners.map(({ end, reach }) => [end, reach]));
   const countAbove = (roof: Mesh, x: number, z: number) => new Raycaster(new Vector3(x, 0, z), new Vector3(0, 1, 0)).intersectObject(roof).length;
 
   /// Квадрат за рогом дому: далі від торця, ніж від довгої стіни, — крило там нижче за головний дах, і його бути не має. По другий бік діагоналі крило накриває.
@@ -79,24 +81,24 @@ describe("кут звису крила", () => {
     const walls = buildRoom(buildWorldFromTemplate("empty"), { outline: STEPPED, y: 0, walls: { height: 3000, thickness: 300, material: "plaster" }, floor: null, name: "Дім", group: "Дім" }, createIds()).put!;
     const edits = buildRoofOver(walls, "Дім", { shape: "gable", material: "shingle", rise: 2700, overhang: 600 }, createIds());
     const roofs = edits?.put?.filter((node): node is RoofNode => node.kind === "roof") ?? [];
-    expect(roofs.map((roof) => findRoofSite(roof, { covers: roofs, walls: [] }).corners.map(({ reach }) => reach))).toEqual([[], [600, 600], []]);
+    expect(listCuts(roofs)).toEqual([[], [[1, 600], [1, 600]], [[1, 3350], [1, 3350]]]);
   });
 
   it.each([[-1, -1], [-1, 1], [1, -1], [1, 1]])("зрізає лише названий кут: торець %i, схил %i", (end, side) => {
     const roof: RoofNode = { id: "wing", kind: "roof", at: [0, 3000, 0], yaw: 0, size: [6000, 2700, 6000], shape: "gable", material: "shingle" };
     const writer = new MeshWriter();
-    drawRoof(writer, roof, { isOnWalls: false, seams: [], corners: [{ end, side, reach: 600 }] });
+    drawRoof(writer, roof, { isOnWalls: false, seams: [], corners: [{ end, side, reach: 600 }], valleys: [], joints: [] });
     const drawn = new Mesh(writer.build(), new MeshBasicMaterial({ side: DoubleSide }));
     const bare = [[-1, -1], [-1, 1], [1, -1], [1, 1]].filter(([x, z]) => new Raycaster(new Vector3(x * 2.9, -9, z * 2.8), new Vector3(0, 1, 0)).intersectObject(drawn).length === 0);
     expect(bare).toEqual([[end, side]]);
   });
 
-  it("дах без сусідів і крило посеред довгої стіни лишаються цілими", () => {
+  it("крило посеред довгої стіни зрізане лише там, де заходить під головний дах", () => {
     const outline: Outline = [[0, 0], [14_000, 0], [14_000, 6000], [9500, 6000], [9500, 10_000], [4500, 10_000], [4500, 6000], [0, 6000]];
     const walls = buildRoom(buildWorldFromTemplate("empty"), { outline, y: 0, walls: { height: 3000, thickness: 300, material: "plaster" }, floor: null, name: "Дім", group: "Дім" }, createIds()).put!;
     const roofs = buildRoofOver(walls, "Дім", { shape: "gable", material: "shingle", rise: 2700, overhang: 600 }, createIds())!.put!.filter((node): node is RoofNode => node.kind === "roof");
     expect(roofs).toHaveLength(2);
-    expect(roofs.flatMap((roof) => findRoofSite(roof, { covers: roofs, walls: [] }).corners)).toEqual([]);
+    expect(listCuts(roofs)).toEqual([[], [[1, 3750], [1, 3750]]]);
   });
 });
 

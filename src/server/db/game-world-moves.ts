@@ -1,6 +1,6 @@
 import { buildSpellSlug } from "@/lib/spell-link";
 import { prisma } from "@/lib/prisma";
-import { findActorBody, findEyePoint } from "@/rules/world3d/actor-body";
+import { findActorBody } from "@/rules/world3d/actor-body";
 import { PLAYER_DASHES } from "@/rules/world3d/combat/budget-offers";
 import { addFall, findLostFlight } from "@/rules/world3d/combat/footing";
 import { isLeapProfile } from "@/rules/world3d/combat/leap";
@@ -12,12 +12,11 @@ import { findTrapEntry, samplePath } from "@/rules/world3d/mechanisms";
 import type { ZoneNode } from "@/rules/world3d/nodes";
 import { countPassedPoints, planPath } from "@/rules/world3d/path-plan";
 import { buildActorKey, type WorldActorRef, type WorldCommand } from "@/rules/world3d/protocol";
-import { BLOCKS_SIGHT } from "@/rules/world3d/solids";
+import { isBodyInView } from "@/rules/world3d/sight/low-things";
 import { STEP_UP_MM, type Body } from "@/rules/world3d/space";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { canAct, findDragMm, findFacing, findGroupGapMs, findMoveDurationMs, findSpendAfterChange } from "@/rules/world3d/turn";
 import { findDistanceMm, findFlatDistanceMm, formatFeet, roundVec, toMm, toShownFeet, type Vec3Mm } from "@/rules/world3d/units";
-import { listBodyPoints } from "@/rules/world3d/volumes";
 import { blockRays, buildMoveZones, listSolidZones } from "@/rules/world3d/zone-space";
 import { toAbilityView, type MoveStats, type WorldActor } from "@/server/db/game-world-actors";
 import { toJson } from "@/server/db/game-world-documents";
@@ -206,9 +205,8 @@ export async function knowsSpell({ row }: WorldActor, key: string): Promise<bool
 export async function isPlaceSeen({ viewer, world, whole, actors, unseen, space, zones }: Scene, traveller: WorldActor, goal: Vec3Mm, body = findActorBody(traveller.size)): Promise<boolean> {
   const at: Vec3Mm = [goal[0], space.findSurfaceNear(goal, STEP_UP_MM)?.y ?? goal[1], goal[2]];
   if (whole.settings.sight !== "heroes") {
-    const eye = findEyePoint(traveller.at, findActorBody(traveller.size));
-    const { isRayClear } = blockRays(space, zones);
-    return !traveller.conditions.includes("blinded") && listBodyPoints({ at, body }, eye).some((point) => isRayClear(eye, point, BLOCKS_SIGHT));
+    const viewerBody = { at: traveller.at, body: findActorBody(traveller.size), isProne: traveller.conditions.includes("prone") };
+    return !traveller.conditions.includes("blinded") && isBodyInView(blockRays(space, zones), viewerBody, { at, body });
   }
   /// Хто стоїть за рогом зі смолоскипом, теж освітлює місце, як і в самому знімку.
   const others = [...actors, ...unseen].filter((actor) => isActorShown(actor, viewer)).map((actor) => (actor === traveller ? actor : { ...actor, ownerUserId: null }));
@@ -221,7 +219,7 @@ export async function planPush(scene: Scene, { actor: ref, from, feet }: Command
   const actor = findActor(scene, ref);
   if (!actor) return refuse("gone");
   const away = [actor.at[0] - from[0], actor.at[2] - from[2]] as const;
-  if (Math.hypot(...away) < 1) return refuse("invalid", "Незрозуміло, у який бік штовхати");
+  if (Math.hypot(...away) < 1) return refuse("invalid", "Незрозуміло, у який бік відкидати");
   const findEnd = (distanceMm: number) => findPushEnd(scene.space, actor.at, away, distanceMm, findActorBody(actor.size), listObstacles(scene, actor));
   const pushed = findEnd(toMm(feet));
   const line = pushed ? samplePath([actor.at, pushed.edge]) : [];

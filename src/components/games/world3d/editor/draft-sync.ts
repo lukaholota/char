@@ -4,8 +4,9 @@ import { DRAFT_EDITS_LIMIT, type PublishReply, type WorldDraft } from "@/rules/w
 import { isSameValue } from "@/rules/world3d/edit/document";
 import { acceptSaved, buildDraftBase, claimSent, listDraftEdits, mergeRemoteDraft, resolveConflict, type ConflictChoice, type DraftBase, type NodeConflict } from "@/rules/world3d/edit/draft-edits";
 import { mergeSettings } from "@/rules/world3d/edit/draft-settings";
+import type { WorldSaveReply } from "@/rules/world3d/edit/saves";
 import { WorldRequestError, type WorldRef } from "../../world-client";
-import { publishDraft, readDraft, restoreVersion, saveDraft } from "./draft-client";
+import { createSave, publishDraft, readDraft, restoreSave, restoreVersion, saveDraft, type StoredWorld } from "./draft-client";
 import { dropCopy, TabCopy, type DraftCopy, type SentDraft } from "./draft-copies";
 
 export type SaveState = "saved" | "waiting" | "saving" | "failed" | "closed";
@@ -33,6 +34,7 @@ type Trouble = { cause: string; kept?: string; lost?: string };
 const FULL = "Сховище браузера повне, тож правки є лише в цій вкладці: не закривайте її.";
 const CLOSED: Trouble = { cause: "Чернетка більше не доступна: змінилися права або сцену прибрали.", kept: "Ваші останні правки лишилися в цьому браузері.", lost: "Сховище браузера повне, тож останні правки видно лише в цій вкладці." };
 const OFFLINE: Trouble = { cause: "Немає звʼязку.", kept: "Правки лежать у браузері, зберемо їх, щойно мережа повернеться.", lost: `${FULL} Зберемо їх, щойно мережа повернеться.` };
+const SILENT = "Сервер не відповів. Спробуйте ще раз.";
 
 /// Одна черга на збереження, читання й публікацію: запити цієї вкладки ніколи не змагаються між собою.
 export class DraftSync {
@@ -124,16 +126,28 @@ export class DraftSync {
     }).catch(() => ({ ok: false, reason: "offline", problems: [] }) as const);
   }
 
-  /// null — повернуто; рядок пояснює, чому ні.
-  async restore(revision: number): Promise<string | null> {
-    if (!(await this.flush())) return this.hasConflicts() ? "Спершу розвʼяжіть розбіжності чернетки." : "Не вдалося зберегти поточні правки, тож версію не чіпаємо.";
+  /// null — повернуто; рядок пояснює, чому ні. label — назва кроку в історії скасувань.
+  async restore({ kind, id }: StoredWorld, label: string): Promise<string | null> {
+    if (!(await this.flush())) return this.explainUnsaved("тож версію не чіпаємо");
     return this.enqueue(async () => {
-      const reply = await restoreVersion(this.props.world, this.draftRevision, revision);
+      const reply = await (kind === "save" ? restoreSave : restoreVersion)(this.props.world, this.draftRevision, id);
       if (!reply.ok && reply.reason !== "conflict") return reply.message;
-      await this.pull(reply.ok ? `Версія ${revision}` : undefined);
+      await this.pull(reply.ok ? label : undefined);
       return reply.ok ? null : "Чернетка щойно змінилася. Перегляньте її й спробуйте ще раз.";
-    }).catch(() => "Сервер не відповів. Спробуйте ще раз.");
+    }).catch(() => SILENT);
   }
+
+  /// У збереження йде рівно те, що на екрані: спершу доїжджають незбережені правки.
+  async keepVersion(label: string): Promise<WorldSaveReply | { ok: false; message: string }> {
+    if (!(await this.flush())) return { ok: false, message: this.explainUnsaved("тож версію не створено") };
+    return this.enqueue(async () => {
+      const reply = await createSave(this.props.world, this.draftRevision, label);
+      if (!reply.ok && reply.reason === "conflict") await this.pull();
+      return reply;
+    }).catch(() => ({ ok: false, message: SILENT }));
+  }
+
+  private explainUnsaved = (outcome: string) => (this.hasConflicts() ? "Спершу розвʼяжіть розбіжності чернетки." : `Не вдалося зберегти поточні правки, ${outcome}.`);
 
   /// Правки вкладок, яких уже нема: аварія, закритий браузер, зникла мережа. Копії живих сусідніх вкладок не чіпаємо.
   async recover(): Promise<{ returned: number; broken: number }> {

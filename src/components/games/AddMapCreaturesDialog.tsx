@@ -12,8 +12,10 @@ import { cn } from "@/lib/utils";
 
 export type BestiaryEdition = "2014" | "2024";
 
+export const MAP_PLACING_HINT = "у «Розмістити», перетягніть на мапу";
+
 /// Вибір істоти — це сам бестіарій у iframe (як для Дикої форми), а не друга копія каталогу.
-export function AddMapCreaturesDialog({ sessionId }: { sessionId: number }) {
+export function AddMapCreaturesDialog({ sessionId, placingHint = MAP_PLACING_HINT }: { sessionId: number; placingHint?: string }) {
   const router = useModeRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [edition, setEdition] = useState<BestiaryEdition>("2014");
@@ -24,13 +26,13 @@ export function AddMapCreaturesDialog({ sessionId }: { sessionId: number }) {
       if (event.origin !== window.location.origin || event.data?.type !== MAP_CREATURES_ADDED_MESSAGE) return;
       const { name, count } = event.data as { name: string; count: number };
       setIsOpen(false);
-      toast.success(`${count > 1 ? `${name} × ${count}` : name} — у «Розмістити», перетягніть на мапу`);
+      toast.success(`${count > 1 ? `${name} × ${count}` : name} — ${placingHint}`);
       captureGameEvent("game_creatures_added", { count, edition });
       router.refresh();
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isOpen, edition, router]);
+  }, [isOpen, edition, router, placingHint]);
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>

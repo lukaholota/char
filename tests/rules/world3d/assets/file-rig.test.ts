@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { carryActs, guessActs, parseActs } from "@/rules/world3d/assets/clip-acts";
+import { carryActs, guessActs } from "@/rules/world3d/assets/clip-acts";
+import { parseActs } from "@/rules/world3d/assets/parse-acts";
 import { DEFAULT_FITS, type AssetFit } from "@/rules/world3d/assets/fit-model";
 import { inspectModel } from "@/rules/world3d/assets/inspect-model";
 import { ASSET_LIMITS } from "@/rules/world3d/assets/limits";

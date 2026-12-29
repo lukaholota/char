@@ -8,7 +8,7 @@ import { DialogClose, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { ACTIVE, IconButton } from "../editor/panels/fields";
 
-export type WorkshopTab = { name: string; icon: LucideIcon; /** Чим категорія відрізняється від попереднього вигляду, скидає ця дія; немає — різниці немає. */ reset?: () => void; panel: ReactNode };
+export type WorkshopTab = { name: string; icon: LucideIcon; /** Чим категорія відрізняється від попереднього вигляду, скидає ця дія; немає — різниці немає. */ reset?: () => void; onOpen?: () => void; panel: ReactNode };
 type Steps = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
 type Props = Steps & { title: string; status: string; apply: { label: string; isDisabled: boolean; run: () => void }; notice: ReactNode; stage: ReactNode; tabs: readonly WorkshopTab[] };
 
@@ -33,9 +33,9 @@ export function WorkshopFrame({ title, status, apply, notice, stage, tabs, ...st
         {stage}
         {tabs.length ? (
           <div className="flex min-h-0 shrink-0 flex-col border-white/10 max-md:portrait:max-h-[48dvh] max-md:portrait:border-t md:w-[24rem] md:border-l landscape:w-[min(24rem,48vw)] landscape:border-l">
-            <TabBar tabs={tabs} openName={openName} onOpen={setOpenName} />
+            <TabBar tabs={tabs} openName={openName} onOpen={(tab) => (setOpenName(tab?.name ?? null), tab?.onOpen?.())} />
             {open ? (
-              <section id="look-panel" aria-label={open.name} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4">
+              <section key={open.name} id="look-panel" aria-label={open.name} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4">
                 <div className="flex min-h-11 items-center justify-between gap-2">
                   <h3 className="font-rpg-display text-lg text-slate-100">{open.name}</h3>
                   {open.reset ? <Button type="button" variant="ghost" onClick={open.reset} className="h-11 gap-2"><Undo2 className="h-4 w-4" aria-hidden />Як було</Button> : null}
@@ -69,15 +69,15 @@ export const Notice = ({ text, children }: { text: string; children: ReactNode }
   <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-300/20 bg-amber-300/10 px-3 py-2 text-sm text-amber-100"><p className="min-w-0 flex-1 basis-60">{text}</p>{children}</div>
 );
 
-type TabBarProps = { tabs: readonly WorkshopTab[]; openName: string | null; onOpen: (name: string | null) => void };
+type TabBarProps = { tabs: readonly WorkshopTab[]; openName: string | null; onOpen: (tab: WorkshopTab | null) => void };
 
 /// На телефоні повторний дотик згортає панель, і модель займає весь екран.
 function TabBar({ tabs, openName, onOpen }: TabBarProps) {
   return (
     <nav aria-label="Що змінюємо" className="flex shrink-0 overflow-x-auto p-1 [scrollbar-width:none] md:grid md:grid-cols-4">
-      {tabs.map(({ name, icon: Icon }) => (
-        <button key={name} type="button" aria-label={name} title={name} aria-expanded={name === openName} aria-controls="look-panel" onClick={() => onOpen(name === openName ? null : name)} className={cn("flex h-11 min-w-11 flex-1 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 md:h-14 md:flex-col md:gap-1", name === openName && ACTIVE)}>
-          <Icon className="h-5 w-5" aria-hidden /><span className="text-xs max-md:hidden">{name}</span>
+      {tabs.map((tab) => (
+        <button key={tab.name} type="button" aria-expanded={tab.name === openName} aria-controls="look-panel" onClick={() => onOpen(tab.name === openName ? null : tab)} className={cn("flex h-14 min-w-fit flex-auto flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs text-slate-300 hover:bg-white/10", tab.name === openName && ACTIVE)}>
+          <tab.icon className="h-5 w-5" aria-hidden />{tab.name}
         </button>
       ))}
     </nav>

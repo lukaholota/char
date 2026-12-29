@@ -1,6 +1,7 @@
 import type { LightNode, PropNode, WorldNode } from "../nodes";
 import { findOwnLights } from "../prop-lights";
-import { rotateFlat } from "../units";
+import { tiltPoint, untiltPoint } from "../tilt";
+import { placeLocal, rotateFlat, roundVec, type Vec3Mm } from "../units";
 import type { NodeEdits } from "./document";
 import { cleanYaw, setNodeField } from "./transform";
 
@@ -30,10 +31,18 @@ export function followLights(nodes: readonly WorldNode[], edits: NodeEdits): Nod
   return carried.length || removed.length ? { ...edits, put: [...(edits.put ?? []), ...carried], remove: [...(edits.remove ?? []), ...removed] } : edits;
 }
 
+function carryTilted(at: Vec3Mm, before: PropNode, after: PropNode): Vec3Mm {
+  const { x, z } = rotateFlat(at[0] - before.at[0], at[2] - before.at[2], -before.yaw);
+  const factor = after.scale / before.scale;
+  const [side, up, along] = tiltPoint(after.tilt, untiltPoint(before.tilt, [x, at[1] - before.at[1], z]));
+  return placeLocal(after.at, after.yaw, [side * factor, up * factor, along * factor]);
+}
+
 function carryLight(light: LightNode, before: PropNode, after: PropNode): WorldNode {
   const turn = after.yaw - before.yaw;
   const factor = after.scale / before.scale;
   const { x, z } = rotateFlat((light.at[0] - before.at[0]) * factor, (light.at[2] - before.at[2]) * factor, turn);
-  const moved: WorldNode = { ...light, at: [Math.round(after.at[0] + x), Math.round(after.at[1] + (light.at[1] - before.at[1]) * factor), Math.round(after.at[2] + z)], yaw: cleanYaw(light.yaw + turn) };
+  const at: Vec3Mm = before.tilt || after.tilt ? carryTilted(light.at, before, after) : [after.at[0] + x, after.at[1] + (light.at[1] - before.at[1]) * factor, after.at[2] + z];
+  const moved: WorldNode = { ...light, at: roundVec(at), yaw: cleanYaw(light.yaw + turn) };
   return SHARED_FIELDS.reduce<WorldNode>((node, field) => (before[field] === after[field] ? node : setNodeField(node, field, after[field] ?? "")), moved);
 }

@@ -1,8 +1,10 @@
 import type { WorldNode } from "@/rules/world3d/nodes";
+import { findPropSize } from "@/rules/world3d/prop-size";
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
 import { findBuildingZone } from "@/rules/world3d/edit/building";
 import { findNodeBox } from "@/rules/world3d/edit/node-box";
 import { snapDirection, type Snapped } from "@/rules/world3d/edit/snap";
+import { keepOnGround } from "@/rules/world3d/edit/terrain-brush";
 import type { NodeMarks } from "@/rules/world3d/edit/walls";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -17,6 +19,14 @@ export function findAim(editor: WorldEditor, spot: ScreenSpot, { isShift, isAlt 
   const snapped = snapFlat(editor, raw, isAlt, from);
   return from && isShift ? { kind: "line", point: snapDirection(from, snapped.point, editor.state.yawStep) } : snapped;
 }
+
+/// Те, що ставлять одним дотиком, стоїть на землі саме там, куди його підсунула сітка.
+export function findStand(editor: WorldEditor, spot: ScreenSpot, isFree: boolean, ignored?: ReadonlySet<string>): Vec3Mm | null {
+  const raw = editor.findPlace(spot, ignored);
+  return raw && seatOnGround(editor, raw, snapFlat(editor, raw, isFree).point);
+}
+
+export const seatOnGround = (editor: WorldEditor, from: Vec3Mm, to: Vec3Mm) => keepOnGround(editor.document.nodes.filter(isTerrain), from, to);
 
 const LEAST_FOOTING = 0.9;
 
@@ -50,8 +60,8 @@ const FLAT_TOP_MM = 100;
 
 export function isTableThing(node: WorldNode): boolean {
   if (node.kind === "light") return node.style === "candle" || node.style === "crystal" || node.style === "lantern";
-  const spec = node.kind === "prop" && findPropSpec(node.model);
-  return !!spec && spec.body === "none" && spec.category !== "furniture" && spec.size.every((side) => side * node.scale <= TABLE_THING_MM);
+  const spec = node.kind === "prop" ? findPropSpec(node.model) : null;
+  return node.kind === "prop" && spec?.body === "none" && spec.category !== "furniture" && findPropSize(node).every((side) => side <= TABLE_THING_MM);
 }
 
 /// Стіл не є підлогою для тіл, тож звичайний пошук поверхні провалює глек під нього. Сітка на стільниці завелика: точка лишається під курсором.

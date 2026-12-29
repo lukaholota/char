@@ -17,7 +17,7 @@ import { NOT_UNDERGROUND } from "../tools/cave-tool";
 import { nameGrowth } from "../tools/brush-tool";
 import { ColorField, FeetField, listOptions, NumberField, PanelButton, PickField, RangeField, SwatchGrid, SwitchField, TextField } from "./fields";
 import { ScenePick } from "./LinkFields";
-import { LIGHT_COLORS, LIGHT_LOOKS, PROP_COLORS } from "./palettes";
+import { isPropDyed, LIGHT_COLORS, LIGHT_LOOKS, PROP_COLORS } from "./palettes";
 import { PropLibrary } from "./PropLibrary";
 import { AreaByNumbers, LineByNumbers, TurnRow } from "./StructureOptions";
 import { useEditor, useEditorState, useToolOptions } from "./use-editor";
@@ -54,6 +54,8 @@ export function PaintOptions() {
   );
 }
 
+const MOST_SWING_MM = 9144;
+
 export function WaterOptions() {
   const [water, setWater] = useToolOptions("water");
   return (
@@ -62,6 +64,12 @@ export function WaterOptions() {
       <FeetField label="Глибина" min={100} max={30_000} value={water.depth} onCommit={(depth) => setWater({ depth })} />
       <SwitchField label="Вибрати русло в землі" isChecked={water.isDug} onChange={(isDug) => setWater({ isDug })} />
       {water.isDug ? <FeetField label="Берег над водою" min={50} max={10_000} value={water.bank} onCommit={(bank) => setWater({ bank })} /> : null}
+      {water.isDug && water.style === "river" ? (
+        <>
+          <FeetField label="Звивистість" min={0} max={MOST_SWING_MM} value={water.swing} onCommit={(swing) => setWater({ swing })} />
+          <p className="text-sm text-slate-400">На стільки русло відходить убік від проведеної смуги. Ширина річки лишається тією, яку ви провели, а береги видно ще до того, як відпустите.</p>
+        </>
+      ) : null}
       <AreaByNumbers />
     </>
   );
@@ -113,8 +121,8 @@ export function PlantOptions() {
         <>
           <RangeField label="Густота" value={plants.density} text={`${plants.density} на 100 м²`} min={1} max={60} step={1} onChange={(density) => setPlants({ density })} />
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-            <NumberField isCompact label="Зерно розкладки" min={1} max={99_999} value={plants.seed} onCommit={(seed) => setPlants({ seed: Math.round(seed) })} />
-            <PanelButton icon={Dices} onClick={() => setPlants({ seed: 1 + Math.floor(Math.random() * 99_998) })}>Інакше</PanelButton>
+            <NumberField isCompact label="Варіант розкладки" min={1} max={99_999} value={plants.seed} onCommit={(seed) => setPlants({ seed: Math.round(seed) })} />
+            <PanelButton icon={Dices} onClick={() => setPlants({ seed: 1 + Math.floor(Math.random() * 99_998) })}>Інший варіант</PanelButton>
           </div>
           <PropLibrary models={PLANTS} chosen={plants.models} onChoose={toggle} />
         </>
@@ -147,8 +155,8 @@ function GrowthFields({ growth, onChange }: { growth: ToolOptions["plants"]["gro
       <PickField label="Де саме" value={growth.mask} options={MASK_OPTIONS} onChange={(mask) => onChange({ mask })} />
       <div className="grid"><PanelButton icon={PaintBucket} onClick={fill}>Засіяти всю землю</PanelButton></div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
-        <NumberField isCompact label="Зерно розкладки" min={0} max={GROWTH_SEED_LIMIT} value={seed} onCommit={(next) => reseed(Math.round(next))} />
-        <PanelButton icon={Dices} onClick={() => reseed(1 + Math.floor(Math.random() * GROWTH_SEED_LIMIT))}>Інакше</PanelButton>
+        <NumberField isCompact label="Варіант розкладки" min={0} max={GROWTH_SEED_LIMIT} value={seed} onCommit={(next) => reseed(Math.round(next))} />
+        <PanelButton icon={Dices} onClick={() => reseed(1 + Math.floor(Math.random() * GROWTH_SEED_LIMIT))}>Інший варіант</PanelButton>
       </div>
     </>
   );
@@ -157,12 +165,12 @@ function GrowthFields({ growth, onChange }: { growth: ToolOptions["plants"]["gro
 export function PropOptions() {
   const [prop, setProp] = useToolOptions("prop");
   return (
-    <>
-      <TurnRow>Зараз: <span className="text-slate-100">{WORLD_PROPS[prop.model].name}</span></TurnRow>
+    <div className="flex flex-col gap-3">
+      <div className="order-1 [@container(min-width:40rem)]:order-none"><TurnRow>Зараз: <span className="text-slate-100">{WORLD_PROPS[prop.model].name}</span></TurnRow></div>
       <PropLibrary chosen={[prop.model]} onChoose={(model) => setProp(model === prop.model ? { model } : { model, scale: 1, tint: null })} />
-      <RangeField label="Масштаб" value={prop.scale} text={`${prop.scale.toLocaleString("uk-UA")}×`} min={0.2} max={5} step={0.1} onChange={(scale) => setProp({ scale })} />
-      <ColorField label="Колір" emptyLabel="Свій" value={prop.tint} colors={PROP_COLORS} onChange={(tint) => setProp({ tint })} />
-    </>
+      <div className="order-2 [@container(min-width:40rem)]:order-none"><RangeField label="Масштаб" value={prop.scale} text={`${prop.scale.toLocaleString("uk-UA")}×`} min={0.2} max={5} step={0.1} onChange={(scale) => setProp({ scale })} /></div>
+      {isPropDyed(prop.model) ? <div className="order-2 [@container(min-width:40rem)]:order-none"><ColorField label="Колір" emptyLabel="Свій" value={prop.tint} colors={PROP_COLORS} onChange={(tint) => setProp({ tint })} /></div> : null}
+    </div>
   );
 }
 

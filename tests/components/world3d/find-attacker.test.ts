@@ -24,4 +24,10 @@ describe("хто замахується", () => {
   it("кидок з листа — це герой автора", () => {
     expect(findShown({ source: "CHARACTER", persName: "Каель", authorUserId: 3, label: "Меч" })).toBe("hero:1");
   });
+
+  it("кидок з листа героя, якого веде майстер, — теж його", () => {
+    const master = { role: "GM", userId: 1 };
+    const table = { ...view, members: [{ ...master, persId: null, persName: null, heroId: 8 }, { ...master, persId: 12, persName: "Мірель", heroId: 9 }, ...view.members] } as unknown as GameSessionView;
+    expect(findAttacker(buildEvent({ source: "CHARACTER", persName: "Мірель", authorUserId: 1, label: "Меч" }), table, () => true)?.key).toBe("hero:9");
+  });
 });

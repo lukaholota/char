@@ -21,7 +21,7 @@ import { WorldAim } from "./world-aim";
 import type { PointerTool, WorldBase, WorldContext, WorldExtension } from "./world-extension";
 import { WorldHands } from "./world-hands";
 import type { WorldHudStore } from "./world-hud-store";
-import { findCaster } from "./find-caster";
+import { findCaster, findOwnHeroKey } from "./find-caster";
 import { LateEffects } from "./late-effects";
 import type { Thrift } from "./frame-budget";
 import { WorldInput } from "./world-input";
@@ -129,9 +129,10 @@ export class WorldSession {
   private constructor(private readonly props: SessionProps, private readonly canvas: HTMLCanvasElement, readonly stage: WorldStage) {
     const { host, overlay, view, world, hud } = props;
     this.view = view;
+    stage.isMaster = view.myRole === "GM";
     this.hasAskedEnter = props.isReturning ?? false;
     const isCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.crew = new ActorCrew({ stage, overlay, isCalm, wake: () => this.wake() });
+    this.crew = new ActorCrew({ stage, overlay, isCalm, isEconomy: props.graphics.profile === "economy", wake: () => this.wake() });
     this.sync = new WorldSync({
       ref: world, first: props.snapshot,
       onSnapshot: (snapshot, document) => this.show(snapshot, document),
@@ -141,7 +142,7 @@ export class WorldSession {
     });
     this.navigator = new WorldNavigator({
       stage, crew: this.crew, storageKey: `world3d:look:${view.myUserId}:${world.sceneId}`,
-      onMode: (cameraMode) => hud.setState({ cameraMode }), onLevel: (levelMm) => hud.setState({ levelMm }),
+      onMode: (cameraMode) => hud.setState({ cameraMode }), onLevel: (levelMm) => hud.setState({ levelMm }), onLookIn: (isLookingIn) => hud.setState({ isLookingIn }),
     });
     this.picker = new WorldPicker(stage, this.crew, () => this.things);
     this.aim = new WorldAim({ stage, sceneId: world.sceneId, listActors: this.crew.list, readScene: () => ({ zones: hud.getState().zones, turnKey: this.sync.snapshot.turn?.key ?? null, isGm: this.view.myRole === "GM" }), onCard: (aim) => { hud.setState({ aim }); this.paintTargets(); } });
@@ -196,10 +197,7 @@ export class WorldSession {
     this.wake();
   }
 
-  findOwnKey = (): string | null => {
-    const own = this.view.members.find((member) => member.userId === this.view.myUserId && member.role === "PLAYER");
-    return own && this.crew.find(`hero:${own.heroId}`) ? `hero:${own.heroId}` : null;
-  };
+  findOwnKey = (): string | null => findOwnHeroKey(this.view, (key) => this.crew.find(key) !== null);
 
   dispose() {
     if (this.isDisposed) return;
@@ -210,6 +208,7 @@ export class WorldSession {
     this.resizing.disconnect();
     this.input.dispose();
     this.parts.forEach((part) => part.dispose());
+    this.navigator.dispose();
     this.hands.dispose();
     this.aim.dispose();
     this.crew.dispose();
@@ -241,8 +240,7 @@ export class WorldSession {
 
   private start() {
     this.draw(0.016);
-    this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, onScale: this.adapt, onReturn: this.refresh });
-    void this.stage.showUnderlay(this.sync.snapshot.underlayUrl);
+    this.loop = new WorldLoop({ canSave: this.props.isAuto, fps: this.props.graphics.fps, draw: this.draw, onScale: this.adapt, onReturn: this.comeBack });
     this.props.hud.setState({ phase: "ready" });
     noteWorldShown(this.props.graphics.profile);
     requestAnimationFrame(() => setTimeout(this.bringRest));
@@ -265,7 +263,6 @@ export class WorldSession {
       this.stage.show(shown, snapshot.runtime);
       this.fixtures = listWorldThings(shown.nodes, snapshot.runtime);
     }
-    if (this.loop) void this.stage.showUnderlay(snapshot.underlayUrl);
     this.things = [...listLootThings(shown.nodes, snapshot.loot.items), ...this.fixtures];
     this.crew.show(snapshot.actors, listWorldPeople(this.view), snapshot.turn?.key ?? null);
     hud.setState({ actors: snapshot.actors, turn: snapshot.turn, loot: snapshot.loot, nodes: document.nodes, runtime: snapshot.runtime });
@@ -292,11 +289,13 @@ export class WorldSession {
 
   private lookAround() {
     if (this.navigator.restore()) return;
+    const { underlay } = this.sync.document.settings;
+    if (underlay && this.view.myRole === "GM") return this.navigator.lookOver(underlay);
     const key = this.findOwnKey() ?? this.crew.list()[0]?.key ?? null;
     const actor = this.crew.find(key);
     const entrance = this.stage.space.zones.find((zone) => zone.use === "entrance");
     const at: Vec3Mm = actor ? findSpotMm(actor) : (entrance?.at ?? [0, 0, 0]);
-    this.navigator.lookAt(at, { distance: START_DISTANCE, yaw: this.findFirstYaw(at), isInstant: true });
+    this.navigator.lookFromOpenSide(at, { distance: START_DISTANCE, yaw: this.findFirstYaw(at), isInstant: true });
   }
 
   /// Перший кадр показує, куди йти: найбільша будівля стоїть за героєм, трохи збоку.
@@ -314,6 +313,11 @@ export class WorldSession {
       this.wake();
     }).catch(() => undefined);
   }
+
+  private readonly comeBack = () => {
+    this.stage.refreshShadows();
+    this.refresh();
+  };
 
   private readonly adapt = (scale: number, thrift: Thrift) => {
     this.stage.save(thrift);

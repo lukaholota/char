@@ -63,6 +63,22 @@ const passToRights = async () => {
   fireEvent.change(author, { target: { value: "Я" } });
 };
 
+const BOX_NOTE = /суцільна коробка завбільшки з блакитну рамку.*не пройти й крізь неї не видно.*і для ходи, і для погляду/;
+it("про суцільну коробку сказано і на кроці розміру, і в готовій речі, а для істоти — ні", async () => {
+  openWizard();
+  await pickFile("vezha.glb");
+  await waitFor(() => expect(isDisabled("Далі")).toBe(false));
+  press("Далі");
+  expect(screen.getByText(BOX_NOTE)).toBeTruthy();
+  cleanup();
+  openWizard({ kind: "view", model: TOWER });
+  expect(screen.getByText(BOX_NOTE)).toBeTruthy();
+  cleanup();
+  openWizard({ kind: "view", model: DRAGON });
+  expect(screen.getByText("Що в моделі")).toBeTruthy();
+  expect(screen.queryByText(BOX_NOTE)).toBeNull();
+});
+
 it("без підтвердження прав модель не завантажити, а після завантаження її одразу можна поставити", async () => {
   const { onSaved, onUse } = openWizard();
   expect(isDisabled("Далі")).toBe(true);

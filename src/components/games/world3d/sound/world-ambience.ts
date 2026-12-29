@@ -1,23 +1,29 @@
 import { MathUtils, Vector3 } from "three";
+import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
 import { isLightOn, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
 import { BLOCKS_EFFECT } from "@/rules/world3d/solids";
+import { EAR_MM, findHeardZones, hasEcho } from "@/rules/world3d/sound-zones";
 import type { WorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { isRunningWater } from "./find-step-sound";
 import { LOOPS, type LoopName } from "./sound-catalog";
-import type { SoundMixer } from "./sound-mixer";
+import { findGain } from "./sound-levels";
+import type { AmbienceName, SoundMixer } from "./sound-mixer";
 
 type Source = { loop: LoopName; gain: number; reach: number; at: Vector3; findNearest?: (ear: Vector3) => Vector3 };
 type Wanted = { gain: number; at: Vector3 | null };
 
-const EAR_METERS = 1.5;
+const EAR_METERS = EAR_MM / 1000;
 const SKY_METERS = 40;
 const FLOOR_GAP_MM = 1200;
 /// Крізь перекриття дощ по даху доходить удвічі тихіше на кожен поверх.
 const FLOOR_SHARE = 0.55;
 const WALL_SHARE = 0.4;
 const FIRE_GAINS = { hearth: 0.9, torch: 0.3 } as const;
-const LOOP_NAMES = Object.keys(LOOPS) as LoopName[];
+const INDOOR_ECHO = 0.35;
+/// Зона «Відлуння» — печера: голоси й удари відлунюють удвічі сильніше, ніж у кімнаті.
+const CAVE_ECHO = 0.7;
+const AMBIENCE_NAMES: readonly AmbienceName[] = [...(Object.keys(LOOPS) as LoopName[]), ...AMBIENT_SOUNDS.map((key) => `zone-${key}` as const)];
 
 /// Звуки місця: вода, вогонь і млин стоять там, де вони у світі; дощ і вітер — скрізь, де над головою небо.
 export function listAmbientSources({ nodes }: WorldDocument, runtime: WorldRuntime): Source[] {
@@ -29,16 +35,16 @@ export function listAmbientSources({ nodes }: WorldDocument, runtime: WorldRunti
   });
 }
 
-export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings }: WorldDocument, space: WorldSpace, target: Vector3, hasRoomRain: boolean) {
+export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { settings, nodes }: WorldDocument, space: WorldSpace, target: Vector3, hasRoomRain: boolean) {
   const ear = target.clone().setY(target.y + EAR_METERS);
   const cover = findCover(space, ear);
-  const wanted = findPlaceSounds(space, sources, ear);
+  const wanted = new Map<AmbienceName, Wanted>([...findPlaceSounds(space, sources, ear), ...findZoneSounds(space, nodes, target)]);
   const isRaining = settings.weather === "rain" && !settings.isUnderground && !hasRoomRain;
   if (isRaining) wanted.set("rain", { gain: cover === null ? 0.8 : 0.18 * FLOOR_SHARE ** cover, at: null });
   if (isRaining && cover !== null) wanted.set("roof", { gain: 0.75 * FLOOR_SHARE ** cover, at: null });
   if (!settings.isUnderground) wanted.set("wind", { gain: (settings.windPercent / 100) * (cover === null ? 0.7 : 0.15), at: null });
-  LOOP_NAMES.forEach((name) => mixer.setLoop(name, wanted.get(name) ?? null));
-  mixer.setIndoors(cover !== null || settings.isUnderground);
+  AMBIENCE_NAMES.forEach((name) => mixer.setLoop(name, wanted.get(name) ?? null));
+  mixer.setEcho(hasEcho(nodes, toMm(target)) ? CAVE_ECHO : cover !== null || settings.isUnderground ? INDOOR_ECHO : 0);
 }
 
 /// null — просто неба; інакше скільки перекриттів між вухом і дахом.
@@ -63,6 +69,19 @@ function findPlaceSounds(space: WorldSpace, sources: readonly Source[], ear: Vec
     loudest.set(loop, { gain: heard, at: spot });
   }
   return loudest;
+}
+
+/// shortcut: дві зони з тим самим звуком грають одним голосом із місця гучнішої; окремі голоси — коли майстри почнуть ставити їх поруч.
+function findZoneSounds(space: WorldSpace, nodes: WorldDocument["nodes"], target: Vector3): Map<AmbienceName, Wanted> {
+  const heard = new Map<AmbienceName, Wanted & { loudest: number }>();
+  const ear = toMm(target.clone().setY(target.y + EAR_METERS));
+  for (const { zone: { sound }, share, at } of findHeardZones(nodes, toMm(target))) {
+    const gain = findGain(sound.volume) * share * (at && !space.isRayClear(ear, at, BLOCKS_EFFECT) ? WALL_SHARE : 1);
+    const same = heard.get(`zone-${sound.key}`);
+    const isLoudest = gain > (same?.loudest ?? 0);
+    heard.set(`zone-${sound.key}`, { gain: Math.min(1, gain + (same?.gain ?? 0)), at: isLoudest ? at && toMeters(at) : (same?.at ?? null), loudest: Math.max(gain, same?.loudest ?? 0) });
+  }
+  return heard;
 }
 
 function findNearestInBox({ size, yaw }: { size: Vec3Mm; yaw: number }, at: Vector3, ear: Vector3): Vector3 {

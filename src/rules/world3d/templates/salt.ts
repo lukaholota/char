@@ -92,7 +92,7 @@ export function buildSaltWorld(): WorldDocument {
     nodes: ground,
   };
   const furniture = furnish(ground);
-  const built = applyEdits(empty, joinEdits({ put: [...buildCrossings(), buildRockArch()] }, { put: buildSecretWall(makeId) }, { put: [...furniture, ...crustShore(ground, furniture)] }, { put: [...raiseVaults()] }));
+  const built = applyEdits(empty, joinEdits({ put: [...buildCrossings(), buildRockArch()] }, { put: buildSecretWall(makeId) }, { put: [...furniture, ...strewShore(ground, furniture)] }, { put: [...raiseVaults()] }));
   const grown = applyEdits(built, { put: growSalt(built.nodes, ground, makeId) });
   return applyEdits(grown, { put: strewRubble(ground, grown.nodes) });
 }
@@ -160,9 +160,9 @@ function buildRockArch(): WorldNode {
   return { ...wall, openings: [{ id: "salt-arch-gap", kind: "arch", at: 0, width: 3800, height: 3900, sill: 0 }] };
 }
 
-/// Прохід до схованки замуровано: двері в ньому гравець бачить суцільною стіною.
+/// Прохід до схованки замуровано: двері в ньому гравець бачить суцільною стіною. Її id гравець теж отримує, тож про таємницю там ні слова.
 function buildSecretWall(makeId: MakeId): WorldNode[] {
-  const wall = buildWall("salt-secret-wall", SALT_UPPER_MM - 200, [-12_000, -25_000], [-12_000, -19_000], { height: 5200, thickness: 600, material: "salt" }, { name: "Глуха стіна" });
+  const wall = buildWall("salt-west-wall", SALT_UPPER_MM - 200, [-12_000, -25_000], [-12_000, -19_000], { height: 5200, thickness: 600, material: "salt" }, { name: "Глуха стіна" });
   return [{ ...wall, openings: [{ id: makeId("opening"), kind: "door", at: 0, width: 1100, height: 2100, sill: 200, isSecret: true }] }];
 }
 
@@ -198,7 +198,10 @@ const LAKE_STONES = [[-5100, 3250, 20, 0.9], [-4700, 1700, 140, 0.6], [-7100, 73
 function furnish(ground: readonly TerrainNode[]): WorldNode[] {
   const place = (x: number, z: number, above = 0): Vec3Mm => [x, Math.round(findGroundHeight(ground, x, z) ?? 0) + above, z];
   const altar = prop("altar", "altar", place(0, -25_500), 180, 1.1);
+  /// Між смолоскипом біля входу й озерною залою світла нема: друза при стіні веде очі вперед.
+  const passage = prop("crystals-passage", "crystalCluster", place(-700, 14_800), 60, 0.5);
   return [
+    passage, { ...buildPropLight(passage, "salt-light-crystals-passage", true)!, name: "Друза в проході" },
     zone("entrance", "entrance", [0, -400, 25_500], [6000, 3000, 5000], "Вхід до печер"),
     zone("chasm", "danger", [0, CHASM_MM - 300, -12_500], [24_000, 6500, 6200], "Провалля"),
     zone("lake", "difficult", [LAKE[0], -2350, LAKE[2]], [11_000, 2200, 11_000], "Густа ропа"),
@@ -209,9 +212,9 @@ function furnish(ground: readonly TerrainNode[]): WorldNode[] {
     prop("column-1", "column", place(-6000, -19_500), 20), prop("column-2", "column", place(6000, -19_200), 70, 1.2), prop("bones", "bones", place(4200, -21_500), 40),
     prop("tent", "tent", place(24_300, -1900), 235), prop("campfire", "campfire", place(22_300, 900)), prop("bedroll", "bedroll", place(24_000, 1900), 70),
     prop("sacks", "sackPile", place(20_300, 5700), 10), prop("barrel", "barrel", place(21_500, 5900)), prop("crate", "crate", place(22_400, 5400), 25), prop("barrow", "wheelbarrow", place(18_100, -3100), 65),
-    prop("cart", "cart", place(-2900, 24_800), 160), prop("sign", "signpost", place(2300, 21_800), 180),
+    prop("cart", "cart", place(-2900, 24_800), 160), prop("sign", "signpost", place(2300, 21_800), 308),
     /// На розвилці: стовп між рукавами, вогонь у підніжжі сходів, смолоскип в арці перед мостом.
-    prop("fork-sign", "signpost", place(3300, -700), 20), prop("brazier-stairs", "brazier", place(10_400, -900)),
+    prop("fork-sign", "signpost", place(3300, -700), 329), prop("brazier-stairs", "brazier", place(10_400, -900)),
     light("stairs", "hearth", place(10_400, -900, 1250), 0xffa566, 60, 14_000, "Жаровня біля сходів"),
     prop("chest", "chest", place(-21_600, -22_000), 90, 1, { isSecret: true }), prop("hoard", "sackPile", place(-20_200, -24_000), 0, 0.9, { isSecret: true }),
     /// Колони доростають до стелі: вони ділять залу на плани й мають тіло в правилах.
@@ -228,23 +231,16 @@ function furnish(ground: readonly TerrainNode[]): WorldNode[] {
   ];
 }
 
-/// Модуль завдовжки 1,9 м: сусідні заходять один в одного довгими кінцями, тож вал суцільний.
-const CRUST_STRIDE_MM = 950;
-const CRUST_ABOVE_MM = 60;
-/// Сіль осідає там, куди тягне воду: широка полиця під друзами й менша на мисі, а решта берега гола.
-const CRUST_BANKS: readonly { at: [number, number]; reach: number }[] = [{ at: [-12_000, 4300], reach: 4600 }, { at: [-5000, 1500], reach: 3300 }];
-const CRUST_ROWS = [0, 480, 940] as const;
-const MAX_CRUST_STEPS = 160;
-const SALT_LUMP = 0xc4b5a4;
-/// Типова барва соляних моделей розрахована на сонце, під ліхтарями сіль має бути світлішою.
-const SALT_IN_LAMPLIGHT = 0xd0c4b8;
+/// Каміння лягає двома осипами: під друзами й на мисі. Решта берега гола, і підлога сама сходить у воду.
+const SHORE_BANKS: readonly { at: [number, number]; reach: number }[] = [{ at: [-12_000, 4300], reach: 4600 }, { at: [-4600, 1500], reach: 3400 }];
+const [SHORE_STRIDE_MM, SHORE_ABOVE_MM, MAX_SHORE_STEPS] = [600, 60, 240];
+/// Велика брила, її уламки й дрібнота довкола: однакові камені по краю читалися б бордюром.
+const SHORE_ROCKS = [{ scale: 0.8, grow: 0.3, spread: 800, every: 3 }, { scale: 0.4, grow: 0.18, spread: 1200, every: 1 }, { scale: 0.2, grow: 0.08, spread: 1300, every: 1 }] as const;
+const SHORE_TINT = 0xb4a89a;
 
-const findCrustShare = (x: number, z: number) => Math.min(1, Math.max(...CRUST_BANKS.map(({ at, reach }) => 1 - Math.hypot(x - at[0], z - at[1]) / reach)) * 1.6 + findNoise(x, z, 1500) * 0.35);
-
-/// Сіль наростає гронами там, де вода стоїть: суцільний вал однакової ширини читався б мотузкою довкола озера.
-function crustShore(ground: readonly TerrainNode[], standing: readonly WorldNode[]): PropNode[] {
-  const [roll, crumble] = [createDice(73), createDice(74)];
-  const crust: PropNode[] = [];
+function strewShore(ground: readonly TerrainNode[], standing: readonly WorldNode[]): PropNode[] {
+  const roll = createDice(75);
+  const rocks: PropNode[] = [];
   const read = (x: number, z: number) => findGroundHeight(ground, x, z) ?? 0;
   const findUphill = (x: number, z: number) => {
     const [upX, upZ] = [(read(x + 250, z) - read(x - 250, z)) / 500, (read(x, z + 250) - read(x, z - 250)) / 500];
@@ -253,30 +249,27 @@ function crustShore(ground: readonly TerrainNode[], standing: readonly WorldNode
   };
   const stepToEdge = (x: number, z: number): [number, number] => {
     const uphill = findUphill(x, z);
-    const away = Math.max(-300, Math.min(300, (WATER_MM + CRUST_ABOVE_MM - read(x, z)) / uphill.steep));
+    const away = Math.max(-300, Math.min(300, (WATER_MM + SHORE_ABOVE_MM - read(x, z)) / uphill.steep));
     return [x + uphill.x * away, z + uphill.z * away];
   };
   const findEdge = (x: number, z: number) => Array.from({ length: 12 }).reduce<[number, number]>((spot) => stepToEdge(...spot), [x, z]);
-  const lay = (name: string, model: PropModel, [x, z]: [number, number], sink: number, yaw: number, scale: number, extra: Partial<PropNode> = {}) => {
-    const isFree = standing.every((node) => node.kind !== "prop" || Math.hypot(node.at[0] - x, node.at[2] - z) > scale * 200 + 450 * node.scale);
-    if (isFree) crust.push(prop(`${name}-${crust.length + 1}`, model, [Math.round(x), Math.round(read(x, z) - sink), Math.round(z)], yaw, Math.round(scale * 100) / 100, { group: "Берег озера", ...extra }));
+  const lay = (x: number, z: number, scale: number) => {
+    const isFree = [...standing, ...rocks].every((node) => node.kind !== "prop" || Math.hypot(node.at[0] - x, node.at[2] - z) > (scale + node.scale) * 430);
+    const rock = prop(`shore-rock-${rocks.length + 1}`, "boulder", [Math.round(x), Math.round(read(x, z) - scale * 420), Math.round(z)], Math.floor(roll() * 360), Math.round(scale * 100) / 100, { group: "Берег озера", tint: SHORE_TINT });
+    if (isFree && !isInWalk(rock)) rocks.push(rock);
   };
   const start = findEdge(LAKE[0] + 1500, LAKE[2] + 3500);
   let [x, z] = start;
-  for (let step = 0; step < MAX_CRUST_STEPS && (step < 5 || Math.hypot(x - start[0], z - start[1]) > 500); step += 1) {
+  for (let step = 0; step < MAX_SHORE_STEPS && (step < 5 || Math.hypot(x - start[0], z - start[1]) > 500); step += 1) {
     const uphill = findUphill(x, z);
-    const thick = findCrustShare(x, z);
-    /// Модуль один: різними напливи роблять розмір, поворот і те, як далеко ряд заходить на суходіл.
-    CRUST_ROWS.slice(0, Math.max(0, Math.ceil(thick * CRUST_ROWS.length))).forEach((row, index) => {
-      const scale = (0.6 + thick * 0.5) * (0.75 + roll() * 0.5);
-      const inland = row + (roll() - 0.5) * 300;
-      const yaw = Math.round((Math.atan2(-uphill.x, -uphill.z) * 180) / Math.PI + (roll() - 0.5) * (index ? 240 : 80) + 720) % 360;
-      if (!index || roll() < 0.7) lay("crust", "saltGrowth", [x + uphill.x * inland, z + uphill.z * inland], 60 + roll() * 110, yaw, scale, { tint: SALT_IN_LAMPLIGHT });
-    });
-    if (thick > 0) lay("lump", "rockHeap", [x + uphill.x * (100 + crumble() * 1100), z + uphill.z * (100 + crumble() * 1100)], 30, Math.round(crumble() * 359), 0.2 + crumble() * 0.16, { tint: SALT_LUMP });
-    [x, z] = findEdge(x + uphill.z * CRUST_STRIDE_MM, z - uphill.x * CRUST_STRIDE_MM);
+    if (SHORE_BANKS.some(({ at, reach }) => Math.hypot(x - at[0], z - at[1]) < reach + findNoise(x, z, 1500) * 900))
+      for (const { scale, grow, spread, every } of SHORE_ROCKS) {
+        const [away, along, size] = [(roll() - 0.25) * spread, (roll() - 0.5) * SHORE_STRIDE_MM, scale + roll() * grow];
+        if (step % every === 0) lay(x + uphill.x * away + uphill.z * along, z + uphill.z * away - uphill.x * along, size);
+      }
+    [x, z] = findEdge(x + uphill.z * SHORE_STRIDE_MM, z - uphill.x * SHORE_STRIDE_MM);
   }
-  return crust;
+  return rocks;
 }
 
 const SALT_TINT = 0xcdbba8;

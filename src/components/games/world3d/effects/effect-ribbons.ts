@@ -1,7 +1,7 @@
 import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Color, type Vector3 } from "three";
 import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
-import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
+import { COLOR_PARS, DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 240;
 /// trail — слід снаряда, bolt — розряд, ring — нитка плетива по колу, helix — виток вихору, seam — шов, orb — лише ядро, haze — тремтіння гарячого повітря.
@@ -15,8 +15,8 @@ export type Ribbon = {
 
 /// Стрічки й сяйні ядра снарядів: один набір даних на дві сітки.
 export class EffectRibbons extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "iTime" | "iLook" | "iCore" | "iEdge"> {
-  constructor(clock: EffectClock, depth: SceneDepth, isCalm: boolean, capacity = CAPACITY) {
-    const look = { side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...depth.uniforms, uNow: clock.now, uBeat: { value: isCalm ? 0 : 1 } } } as const;
+  constructor(uDaylight: { value: number }, clock: EffectClock, depth: SceneDepth, isCalm: boolean, capacity = CAPACITY) {
+    const look = { side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...depth.uniforms, uNow: clock.now, uDaylight, uBeat: { value: isCalm ? 0 : 1 } } } as const;
     super(capacity, ["iA", "iB", "iC", "iD", "iTime", "iLook", "iCore", "iEdge"], [
       { ...look, shape: new PlaneGeometry(1, 1, 1, 56), order: 31, vertexShader: STRIP_VERTEX, fragmentShader: STRIP_FRAGMENT },
       { ...look, shape: new PlaneGeometry(1, 1), order: 32, vertexShader: HEAD_VERTEX, fragmentShader: HEAD_FRAGMENT },
@@ -64,11 +64,11 @@ void main(){
   vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.75,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(.55,1.,life));
   vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vMode=float(mode); vSpan=u*distance(iA.xyz,iD.xyz); vAge=age; vec4 seen=viewMatrix*vec4(at+side*position.x*2.*shown,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
-const STRIP_FRAGMENT = /* glsl */ `${DEPTH_PARS} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
+const STRIP_FRAGMENT = /* glsl */ `${DEPTH_PARS} uniform float uDaylight; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
 void main(){ float across=abs(vAt.x); float body=1.-across*across; float vein=smoothstep(.42,.08,across); float flow=.8+.2*sin(vSpan*21.-vAge*15.+vAt.x*2.); float soft=smoothstep(0.,.1,readSceneFar(gl_FragCoord.xy)-vFar+.04);
   float along=vMode<.5?pow(clamp(vAt.y,0.,1.),1.7):1.; float power=body*body*vFade*along*soft; vec3 tone=mix(vEdge,vCore,vein*mix(.4,1.,along))*vLook.w*flow; float shade=vLook.z*smoothstep(.62,.2,across)*vFade*along*soft;
   gl_FragColor=vec4(tone*(power*.55+vein*along*vFade*soft*(1.-vLook.z)*1.5)*(1.-shade),clamp(shade+power*.12,0.,1.));
-  if(vMode>3.5&&vLook.z>.5){ float cover=smoothstep(1.,.7,across)*vFade*soft; gl_FragColor=vec4(mix(vEdge,vCore,body*body*.6*(.7+.3*sin(vSpan*17.)))*vLook.w*cover,cover); } }`;
+  if(vMode>3.5&&vLook.z>.5){ float cover=smoothstep(1.,.7,across)*vFade*soft; gl_FragColor=vec4(mix(vEdge,vCore,body*body*.6*(.7+.3*sin(vSpan*17.)))*vLook.w*cover,cover); } gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;
 
 const HEAD_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed;
 void main(){
@@ -84,6 +84,6 @@ const HAZE_FRAGMENT = /* glsl */ `${DEPTH_PARS}${COLOR_PARS} varying vec2 vAt; v
 void main(){ float soft=(1.-smoothstep(.3,1.,length(vAt)))*vFade; if(soft<.01||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard;
   vec2 sway=vec2(sin(vAt.y*13.-vAge*10.+sin(vAt.x*5.)*1.3)+.5*sin(vAt.y*29.-vAge*17.),.5*sin(vAt.x*9.+vAge*7.-vAt.y*6.))*.02*soft*vMetre*vec2(uSceneLens.z/uSceneLens.w,1.); float cover=min(soft*4.,1.); gl_FragColor=vec4(texture(uSceneColor,clamp(gl_FragCoord.xy*uSceneLens.zw+sway,.002,.998)).rgb*cover,cover); }`;
 
-const HEAD_FRAGMENT = /* glsl */ `${DEPTH_PARS} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed;
+const HEAD_FRAGMENT = /* glsl */ `${DEPTH_PARS} uniform float uDaylight; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed;
 void main(){ float r=length(vAt); if(r>1.) discard; float turn=atan(vAt.y,vAt.x); float lick=.82+.09*sin(turn+vAge*9.+vSeed*20.)+.07*sin(turn*3.-vAge*13.+vSeed*9.)+.05*sin(turn*7.+vAge*17.); float soft=smoothstep(0.,.12,readSceneFar(gl_FragCoord.xy)-vFar+.12);
-  float halo=pow(1.-r,2.6)*.8; float ball=smoothstep(.36*lick,.2*lick,r); float shade=vLook.z*smoothstep(.3,.2,r); vec3 tone=vEdge*halo*vLook.w+vCore*ball*vLook.w*1.3*(1.-shade)+mix(vEdge,vCore,.4)*vLook.z*smoothstep(.13,0.,abs(r-.31*lick))*vLook.w*(.35+.65*lick*lick*step(.4,sin(turn*2.+vAge*11.)*.5+.6)); gl_FragColor=vec4(tone*vFade*soft,clamp(shade+ball*.6,0.,1.)*vFade*soft); }`;
+  float halo=pow(1.-r,2.6)*.8; float ball=smoothstep(.36*lick,.2*lick,r); float shade=vLook.z*smoothstep(.3,.2,r); vec3 tone=vEdge*halo*vLook.w+vCore*ball*vLook.w*1.3*(1.-shade)+mix(vEdge,vCore,.4)*vLook.z*smoothstep(.13,0.,abs(r-.31*lick))*vLook.w*(.35+.65*lick*lick*step(.4,sin(turn*2.+vAge*11.)*.5+.6)); gl_FragColor=vec4(tone*vFade*soft,clamp(shade+ball*.6,0.,1.)*vFade*soft); gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;

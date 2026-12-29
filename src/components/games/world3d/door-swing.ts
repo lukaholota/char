@@ -1,5 +1,6 @@
 import { findNodeBox, listBoxCorners } from "@/rules/world3d/edit/node-box";
 import type { WallNode, WallOpening, WorldNode } from "@/rules/world3d/nodes";
+import { findNodeSize } from "@/rules/world3d/solids";
 import { placeLocal, rotateFlat } from "@/rules/world3d/units";
 
 /// face — з якого боку стіни лягає відчинене полотно, hinges — на яких лутках воно висить.
@@ -26,17 +27,42 @@ export const describeSwings = (swings: WallSwings) => [...swings.values()].map((
 
 function listNear(wall: WallNode, opening: WallOpening, nodes: readonly WorldNode[]): WorldNode[] {
   const [x, , z] = placeLocal(wall.at, wall.yaw, [opening.at, 0, 0]);
-  return nodes.filter((node) => !PASSED_KINDS.includes(node.kind) && Math.hypot(node.at[0] - x, node.at[2] - z) < NEAR_MM + opening.width + ("size" in node ? node.size[0] + node.size[2] : PROP_REACH_MM));
+  const findReach = (node: WorldNode) => { const size = findNodeSize(node); return size ? size[0] + size[2] : PROP_REACH_MM; };
+  return nodes.filter((node) => !PASSED_KINDS.includes(node.kind) && Math.hypot(node.at[0] - x, node.at[2] - z) < NEAR_MM + opening.width + findReach(node));
 }
 
-/// Відчинене полотно лягає на вільну ділянку стіни. Рахується лише з вузлів, тож у всіх глядачів двері однакові.
+const HALVES = [-1, 1] as const;
+
+/// Відчинене полотно лягає на вільну ділянку стіни, а вибір майстра важливіший за вільне місце. Рахується лише з вузлів, тож у всіх глядачів двері однакові.
 /// shortcut: дві пари дверей, що ділять один простінок, одна про одну не знають, доки такої сцени немає.
 export function findDoorSwing(wall: WallNode, opening: WallOpening, nodes: readonly WorldNode[]): DoorSwing {
   const outer = findOuterFace(wall, opening, nodes);
-  const halves = [-1, 1] as const;
-  const hinges: readonly DoorSwing["hinges"][] = opening.width > WIDE_MM ? [halves] : [[-1], [1], halves];
-  const swings = ([outer, -outer] as (1 | -1)[]).flatMap((face) => hinges.map((sides): DoorSwing => ({ face, hinges: sides })));
-  return swings.find((swing) => listOpenLeaves(wall, opening, swing).every((leaf) => isFree(wall, opening, leaf, swing.face, nodes))) ?? { face: outer, hinges: halves };
+  const faces = ([outer, -outer] as (1 | -1)[]).filter((face) => !opening.swing || (face === outer) === (opening.swing === "out"));
+  const hinges = listHinges(opening);
+  const swings = faces.flatMap((face) => hinges.map((sides): DoorSwing => ({ face, hinges: sides })));
+  return swings.find((swing) => !findBlocker(wall, opening, swing, nodes)) ?? { face: faces[0], hinges: hinges[hinges.length - 1] };
+}
+
+/// У що впирається відчинене полотно; сама стіна — коли на ній бракує місця.
+export function findDoorBlocker(wall: WallNode, opening: WallOpening, nodes: readonly WorldNode[]): WorldNode | null {
+  const around = [...nodes.filter((node) => node.kind === "zone"), ...listNear(wall, opening, nodes)];
+  return findBlocker(wall, opening, findDoorSwing(wall, opening, around), around);
+}
+
+function findBlocker(wall: WallNode, opening: WallOpening, swing: DoorSwing, nodes: readonly WorldNode[]): WorldNode | null {
+  for (const leaf of listOpenLeaves(wall, opening, swing)) {
+    if (!isWallFree(wall, opening, leaf, swing.face, nodes)) return wall;
+    const thing = nodes.find((node) => node.id !== wall.id && !PASSED_KINDS.includes(node.kind) && isOverlapping(leaf, findLocalSpan(wall, node)));
+    if (thing) return thing;
+  }
+  return null;
+}
+
+function listHinges({ width, hinge, leaves }: WallOpening): readonly DoorSwing["hinges"][] {
+  if (leaves === 2) return [HALVES];
+  if (hinge) return [[hinge === "left" ? -1 : 1]];
+  if (leaves === 1) return [[-1], [1]];
+  return width > WIDE_MM ? [HALVES] : [[-1], [1], HALVES];
 }
 
 function findOuterFace(wall: WallNode, opening: WallOpening, nodes: readonly WorldNode[]): 1 | -1 {
@@ -60,10 +86,9 @@ function listOpenLeaves(wall: WallNode, opening: WallOpening, { face, hinges }: 
   });
 }
 
-function isFree(wall: WallNode, opening: WallOpening, leaf: Span, face: number, nodes: readonly WorldNode[]): boolean {
+function isWallFree(wall: WallNode, opening: WallOpening, leaf: Span, face: number, nodes: readonly WorldNode[]): boolean {
   if (Math.max(-leaf.x[0], leaf.x[1]) > (wall.size[0] + wall.size[2]) / 2) return false;
-  if (wall.openings.some((other) => other !== opening && isOverlapping(leaf, findOpeningSpan(wall, other, findOuterFace(wall, other, nodes) === face)))) return false;
-  return !nodes.some((node) => node.id !== wall.id && !PASSED_KINDS.includes(node.kind) && isOverlapping(leaf, findLocalSpan(wall, node)));
+  return !wall.openings.some((other) => other !== opening && isOverlapping(leaf, findOpeningSpan(wall, other, findOuterFace(wall, other, nodes) === face)));
 }
 
 function findOpeningSpan(wall: WallNode, { kind, at, width, height, sill }: WallOpening, hasShutters: boolean): Span {

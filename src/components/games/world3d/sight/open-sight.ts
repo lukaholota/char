@@ -15,7 +15,7 @@ import { buildBlockerGeometry } from "./blockers";
 import { BlockerScene, EyeMap } from "./eye-map";
 import { SeenKeeper } from "./seen-keeper";
 import { SeenMap } from "./seen-map";
-import { BLIND, MAX_EYES, SightVeil } from "./sight-veil";
+import { BLIND, listShiningLayers, MAX_EYES, SightVeil, type ShiningLamp } from "./sight-veil";
 import { findActorShowing, findSightViewer, keepSameNodes, type SightViewer } from "./viewer";
 
 const FADE_SECONDS = 0.18;
@@ -35,6 +35,7 @@ class Sight implements WorldExtension {
   private readonly maps: EyeMap[] = [];
   private world: Shown = { document: { settings: { hour: 12 } as WorldDocument["settings"], nodes: [] }, runtime: EMPTY_RUNTIME };
   private shown: Shown = this.world;
+  private shining: { shown: Shown; lamps: readonly ShiningLamp[] } = { shown: this.world, lamps: [] };
   private geometry = "";
   private zones: readonly ZoneView[] = [];
   private murk: { key: string; zones: readonly ZoneView[] } = { key: "", zones: [] };
@@ -94,7 +95,8 @@ class Sight implements WorldExtension {
     if (this.projectedSpace === stage.space) return;
     const { document, runtime } = projectWorldForPlayer(this.world.document, this.world.runtime);
     this.shown = { document: keepSameNodes(document, this.world.document), runtime };
-    const isSame = this.shown.document.nodes.length === this.world.document.nodes.length && this.shown.document.nodes.every((node, index) => node === this.world.document.nodes[index]);
+    const [shown, whole] = [this.shown.document, this.world.document];
+    const isSame = shown.settings.underlay === whole.settings.underlay && shown.nodes.length === whole.nodes.length && shown.nodes.every((node, index) => node === whole.nodes[index]);
     if (!isSame) stage.show(this.shown.document, runtime);
     this.projectedSpace = stage.space;
   }
@@ -103,7 +105,7 @@ class Sight implements WorldExtension {
     const { stage } = this.context;
     if (this.hasNewMurk(viewer) || this.blockedSpace !== stage.space) {
       this.blockedSpace = stage.space;
-      this.blockers.show(buildBlockerGeometry(this.shown.document.nodes, this.shown.runtime, stage.world.ground, this.murk.zones.map(({ volume }) => volume)));
+      this.blockers.show(buildBlockerGeometry(this.shown.document.nodes, this.shown.runtime, stage.world.ground, stage.space.findThingRise, this.murk.zones.map(({ volume }) => volume)));
       this.scannedFrom = [];
       this.lookIn = 0;
     }
@@ -111,14 +113,16 @@ class Sight implements WorldExtension {
     const placed = actors.slice(0, MAX_EYES).map((actor) => ({ actor, eye: this.buildEye(actor) }));
     const views = placed.map(({ actor, eye }, index) => {
       const map = this.findMap(index);
-      const point = findEyePoint(eye.at, eye.body);
+      const point = findEyePoint(eye.at, eye.body, eye.isProne);
       const at = toMeters(point);
-      map.draw(stage.renderer, this.blockers, at);
+      map.draw(stage.renderer, this.blockers, at, at.y - eye.at[1] / 1000);
       return { at, feet: actor.spot.y, darkvision: eye.isBlinded || isInMurk(this.murk.zones, point) ? BLIND : (eye.darkvisionFeet * 304.8) / 1000, map: map.target.texture };
     });
     const carried = this.listCarried();
     this.veil.setEyes(views);
     this.veil.setLight(SKY_SHARE[findSkyLighting(this.shown.document.settings)], carried.map(({ at, dimMm }) => ({ at: toMeters(at), reach: dimMm / 1000 })));
+    if (this.shining.shown !== this.shown) this.shining = { shown: this.shown, lamps: listShiningLayers(this.shown.document, this.shown.runtime) };
+    this.veil.setShining(this.shining.lamps, views[0].at);
     if ((this.lookIn -= seconds) <= 0) {
       this.lookIn = LOOK_SECONDS;
       this.sight = buildWorldSight({ space: stage.space, ...this.shown, eyes: placed.map(({ eye }) => eye), carried, zones: this.murk.zones });
@@ -183,7 +187,7 @@ class Sight implements WorldExtension {
 
   private buildEye({ key, spot, view }: CrewActor): SightEye {
     const member = this.context.readView().members.find(({ heroId }) => `hero:${heroId}` === key);
-    return { at: toVec3Mm(spot), body: findActorBody(view.size), darkvisionFeet: member?.darkvisionFeet ?? 0, isBlinded: member?.conditions.conditions.includes("blinded") };
+    return { at: toVec3Mm(spot), body: findActorBody(view.size), darkvisionFeet: member?.darkvisionFeet ?? 0, isBlinded: member?.conditions.conditions.includes("blinded"), isProne: member?.conditions.conditions.includes("prone") };
   }
 
   private listCarried(): WorldLamp[] {

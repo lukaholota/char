@@ -3,7 +3,8 @@ import type { Obstacle } from "../movement/crowd";
 import { checkTeleport, type StandingPlace } from "../movement/place";
 import type { PathFailure } from "../path";
 import type { WorldActorView } from "../protocol";
-import { BLOCKS_EFFECT, BLOCKS_SIGHT } from "../solids";
+import { isBodyInView } from "../sight/low-things";
+import { BLOCKS_EFFECT } from "../solids";
 import type { Body, WorldSpace } from "../space";
 import type { SpellSpatialProfile } from "../spells/spatial-profile";
 import { toMm, type Vec3Mm } from "../units";
@@ -24,8 +25,8 @@ export function checkSummon(space: WorldSpace, { caster, body, goal, profile, oc
   const check = checkTeleport(space, caster.at, goal, body, toMm(profile.rangeFeet), occupants);
   if (!check.ok) return { ...check, text: check.reason === "out_of_range" ? `Задалеко: дальність ${profile.rangeFeet} фт` : NO_ROOM };
   const rays = blockRays(space, zones);
-  const eye = findEyePoint(caster.at, findActorBody(caster.size));
-  const reaches = (blocks: number) => isBodyInSight(rays, eye, { at: check.place.at, body }, blocks);
-  if (profile.blockedBy.includes("sight") && !reaches(BLOCKS_SIGHT)) return { ok: false, reason: "blocked", text: UNSEEN_PLACE };
-  return reaches(BLOCKS_EFFECT) ? check : { ok: false, reason: "blocked", text: "Між заклиначем і цим місцем суцільна перешкода" };
+  const viewer = { at: caster.at, body: findActorBody(caster.size) };
+  const target = { at: check.place.at, body };
+  if (profile.blockedBy.includes("sight") && !isBodyInView(rays, viewer, target)) return { ok: false, reason: "blocked", text: UNSEEN_PLACE };
+  return isBodyInSight(rays, findEyePoint(viewer.at, viewer.body), target, BLOCKS_EFFECT) ? check : { ok: false, reason: "blocked", text: "Між заклиначем і цим місцем суцільна перешкода" };
 }

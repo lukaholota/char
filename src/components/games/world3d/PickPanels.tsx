@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, MoveRight, RotateCcw, RotateCw, Sparkles } from "lucide-react";
+import { ArrowLeft, MoreHorizontal, MoveRight, RotateCcw, RotateCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cancelLeapCast, keepLeapCast, setLeapPicking, useLeapCastStore, type LeapCast } from "@/lib/components/game/leap-cast";
+import { isCastBy } from "@/lib/components/game/master-caster";
 import { openRollOrRollQuietly } from "@/lib/components/game/quiet-attack-roll";
 import { cancelSummonCast, useSummonCastStore } from "@/lib/components/game/summon-cast";
 import { buildSpellSlug } from "@/lib/spell-link";
@@ -35,7 +37,14 @@ export function PushControl({ person, session, hud }: Props) {
   const push = pushed?.push;
   return (
     <>
-      <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { setPushed(null); setIsOpen(true); }}><MoveRight className="h-4 w-4" aria-hidden />Штовхнути</Button>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="outline" className="h-11 gap-2"><MoreHorizontal className="h-4 w-4" aria-hidden />Ще</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent data-map-control className="!bg-slate-950">
+          <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => { setPushed(null); setIsOpen(true); }}><MoveRight className="h-4 w-4" aria-hidden />Відкинути</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {pushed?.message ? <p role="status" className="basis-full text-sm text-slate-100">{pushed.message}</p> : null}
       {push?.dice ? (
         <div role="status" className="flex basis-full flex-wrap items-center gap-2 text-sm text-gold-200">
@@ -52,8 +61,8 @@ function PushPanel({ person, session, hud, onOpen, onPush }: Props & { onOpen(is
   const { card, pick } = usePick<PushCard, PushPick>(person.key, session, hud, buildPushPick, (reply) => { onPush(reply); onOpen(false); }, () => onOpen(false));
   return (
     <div className="basis-full">
-      <ToolPanel title={`Штовхнути: ${person.name}`} onClose={() => onOpen(false)}>
-        <p className="text-sm text-slate-300">Торкніться місця, куди штовхнути, або того, хто штовхає.</p>
+      <ToolPanel title={`Відкинути: ${person.name}`} onClose={() => onOpen(false)}>
+        <p className="text-sm text-slate-300">Торкніться місця, куди відкинути, або того, хто відкидає.</p>
         {card && pick ? (
           <>
             <Stepper label="Відстань" value={`${card.feet} фт`} canDecrease={card.feet > MIN_PUSH_FEET} canIncrease={card.feet < MAX_PUSH_FEET} onStep={(step) => pick.stretch(step)} />
@@ -61,7 +70,7 @@ function PushPanel({ person, session, hud, onOpen, onPush }: Props & { onOpen(is
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="h-11 w-11 p-0" aria-label="Повернути напрям ліворуч" onClick={() => pick.turn(1)}><RotateCcw className="h-4 w-4" aria-hidden /></Button>
               <Button type="button" variant="outline" className="h-11 w-11 p-0" aria-label="Повернути напрям праворуч" onClick={() => pick.turn(-1)}><RotateCw className="h-4 w-4" aria-hidden /></Button>
-              <Button type="button" className="h-11 flex-1" disabled={isBusy || card.movedMm === null} onClick={() => void pick.confirm()}>Штовхнути</Button>
+              <Button type="button" className="h-11 flex-1" disabled={isBusy || card.movedMm === null} onClick={() => void pick.confirm()}>Відкинути</Button>
             </div>
           </>
         ) : null}
@@ -92,7 +101,7 @@ function rollFallDamage({ name, target }: WorldPerson, dice: number) {
 /// Після вбитої вкладки слот уже не повернути, тож без місця заклинання лишається «в руках» до кінця ходу.
 export function LeapControl({ person, session, hud }: Props) {
   const cast = useLeapCastStore((state) => state.cast);
-  if (!cast) return null;
+  if (!cast || !isCastBy(cast, person.persId)) return null;
   if (cast.isPicking) return <LeapPanel cast={cast} person={person} session={session} hud={hud} />;
   return <Button type="button" className="h-11 gap-2" onClick={() => setLeapPicking(true)}><Sparkles className="h-4 w-4" aria-hidden />{cast.name}: обрати місце</Button>;
 }
@@ -134,14 +143,14 @@ function closeLeap() {
 
 /// Прикликання з листа: спершу істота, тоді місце, де вона зʼявиться.
 export function SummonControl({ sessionId, ...props }: Props & { sessionId: number }) {
-  const spellEngName = useSummonCastStore(({ cast }) => (cast && cast.sessionId === sessionId ? cast.spellEngName : null));
+  const spellEngName = useSummonCastStore(({ cast }) => (cast && cast.sessionId === sessionId && isCastBy(cast, props.person.persId) ? cast.spellEngName : null));
   return spellEngName ? <SummonSteps key={spellEngName} {...props} sessionId={sessionId} spellEngName={spellEngName} /> : null;
 }
 
 function SummonSteps({ sessionId, spellEngName, ...props }: Props & { sessionId: number; spellEngName: string }) {
   const [creature, setCreature] = useState<SummonCreatureOption | null>(null);
   if (creature) return <SummonPlacePanel {...props} spellEngName={spellEngName} creature={creature} onBack={() => setCreature(null)} />;
-  return <div className="basis-full"><SummonPanel sessionId={sessionId} onChoose={setCreature} onClose={cancelSummonCast} /></div>;
+  return <div className="basis-full"><SummonPanel sessionId={sessionId} casterPersId={props.person.persId ?? undefined} onChoose={setCreature} onClose={cancelSummonCast} /></div>;
 }
 
 function SummonPlacePanel({ person, session, hud, spellEngName, creature, onBack }: Props & { spellEngName: string; creature: SummonCreatureOption; onBack(): void }) {

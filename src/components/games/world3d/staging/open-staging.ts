@@ -2,10 +2,11 @@ import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { findBeat, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
+import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
 import { findAttacker } from "./find-attacker";
 import { FloatText } from "./float-text";
-import { StageShow, type Aimed } from "./stage-show";
+import { buildCue, StageShow, type Aimed, type Plan } from "./stage-show";
 
 type Waiting = { beat: Beat; event: GameRollEventView; arrivedAt: number };
 
@@ -26,6 +27,7 @@ export const openStaging = (context: WorldContext): WorldExtension => new Stagin
 class Staging implements WorldExtension {
   private readonly floats: FloatText;
   private readonly offEvents: () => void;
+  private readonly offHold = watchWorldHold((isHeld) => void (isHeld && this.dropAll()));
   private lastSeq: number;
   private queue: Waiting[] = [];
   private show: StageShow | null = null;
@@ -59,6 +61,7 @@ class Staging implements WorldExtension {
   dispose() {
     markOpenWorldScene(null);
     this.offEvents();
+    this.offHold();
     this.show?.letGo();
     this.dropQueue();
     this.floats.clear();
@@ -75,6 +78,10 @@ class Staging implements WorldExtension {
     for (const event of fresh) {
       const beat = findBeat(event);
       if (!beat || (beat.cue && beat.cue.sceneId !== this.context.world.sceneId)) continue;
+      if (isWorldHeld()) {
+        if (fresh.length <= QUEUE_LIMIT) this.playUnseen(beat, event);
+        continue;
+      }
       this.queue.push({ beat, event, arrivedAt: performance.now() });
       this.aim(beat.targets).forEach(({ actor }) => this.context.crew.hold(actor.key));
     }
@@ -94,6 +101,20 @@ class Staging implements WorldExtension {
     this.show = null;
   }
 
+  /// Показу ніхто не побачить, а бій чути; стан фігур міняється без чекання на удар.
+  private playUnseen(beat: Beat, event: GameRollEventView) {
+    const plan = this.buildPlan(beat, event);
+    if (plan && !plan.isFollowUp) this.context.effects.prepare(buildCue(plan)).sounds.forEach((sound) => this.context.sound.play(sound));
+  }
+
+  /// Світ закрили вікном: перервані й чекані покази по його закритті вже минулі.
+  private dropAll() {
+    [...this.past, ...(this.show ? [this.show] : [])].forEach((show) => show.cancel());
+    [this.show, this.past, this.pause] = [null, [], 0];
+    this.dropQueue();
+    this.floats.clear();
+  }
+
   private dropQueue() {
     this.queue.forEach((waiting) => this.letGo(waiting));
     this.queue = [];
@@ -103,17 +124,22 @@ class Staging implements WorldExtension {
     const [next] = this.queue;
     if (!next || this.isStillWalking(next) || this.awaitEffects(next)) return;
     this.queue.shift();
-    const aimed = this.aim(next.beat.targets);
-    const attacker = this.findAttacker(next.event);
-    const isCast = next.beat.kind === "cast";
-    if (performance.now() - Math.max(next.arrivedAt, this.effectsAwaitedAt) > STALE_MS || (isCast ? !attacker : !aimed.length && !next.beat.cue?.volume)) return this.letGo(next);
+    const isStale = performance.now() - Math.max(next.arrivedAt, this.effectsAwaitedAt) > STALE_MS;
+    const plan = isStale ? null : this.buildPlan(next.beat, next.event);
+    if (!plan) return this.letGo(next);
+    this.show = new StageShow(this.context, this.floats, plan);
+  }
+
+  /// null — показувати нема на кому.
+  private buildPlan(beat: Beat, event: GameRollEventView): Plan | null {
+    const aimed = this.aim(beat.targets);
+    const attacker = this.findAttacker(event);
+    const isCast = beat.kind === "cast";
+    if (isCast ? !attacker : !aimed.length && !beat.cue?.volume) return null;
     const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
-    this.show = new StageShow(this.context, this.floats, {
-      beat: next.beat, aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, next.beat),
-      ruleset: next.beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014",
-    });
     /// «Щит» між ударом і його шкодою не робить шкоду другим замахом.
-    if (!isCast) this.previous = { beat: next.beat, at: performance.now() };
+    if (!isCast) this.previous = { beat, at: performance.now() };
+    return { beat, aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
   }
 
   /// Герой спершу доходить, потім бʼє.

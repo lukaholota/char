@@ -1,4 +1,4 @@
-import { BufferGeometry, Mesh, type Camera, type Material, type Scene, type WebGLRenderer } from "three";
+import { type GeometryGroup, BufferGeometry, Mesh, type Camera, type Material, type Scene, type WebGLRenderer } from "three";
 import type { WorldKind, WorldPass } from "./world-material";
 
 /// Листя, трава й солома мають вирізи, а скеля лягає останньою, тож відеокарта рахує світло кілька разів на піксель. Спершу кладемо саму глибину, тоді колір лише там, де вона збіглася.
@@ -19,7 +19,13 @@ export class DepthFirst {
   }
 
   /// У що вдягти меш, щоб зібрати шейдери до першого кадру.
-  readonly looks = (["depth", "seen"] as const).map((pass) => (mesh: Mesh) => this.passes.get(mesh.material as Material)?.[pass]);
+  readonly looks = (["depth", "seen"] as const).map((pass) => ({ material }: Mesh) =>
+    Array.isArray(material) ? material.map((one) => this.passes.get(one)?.[pass] ?? one) : this.passes.get(material)?.[pass]);
+
+  /// Глибина в обох та сама, інший лише колір.
+  pair(like: Material, material: Material, seen: Material) {
+    this.passes.set(material, { depth: this.passes.get(like)!.depth, seen });
+  }
 
   dispose() {
     for (const { depth, seen } of this.passes.values()) [depth, seen].forEach((material) => material.dispose());
@@ -33,7 +39,7 @@ export class DepthFirst {
       const { object, geometry } = item;
       object.onBeforeRender(renderer, scene, camera, geometry!, pass.depth, null!);
       object.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, object.matrixWorld);
-      renderer.renderBufferDirect(camera, scene, geometry!, pass.depth, object, null!);
+      renderer.renderBufferDirect(camera, scene, geometry!, pass.depth, object, item.group as unknown as GeometryGroup);
       if (pass.seen.version < item.material!.version) pass.seen.needsUpdate = true;
       item.material = pass.seen;
     }

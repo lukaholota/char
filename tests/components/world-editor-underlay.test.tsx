@@ -18,11 +18,7 @@ async function openSettings(placed?: WorldUnderlay) {
   const read = () => editor.document.settings.underlay;
   return { editor, read };
 }
-const show = (option: string) => {
-  const field = screen.getByLabelText<HTMLSelectElement>("Показувати");
-  const found = [...field.options].find(({ text }) => text === option);
-  fireEvent.change(field, { target: { value: found?.value } });
-};
+const toggle = () => fireEvent.click(screen.getByRole("switch", { name: "Показувати" }));
 const type = (label: string, text: string) => {
   const field = screen.getByLabelText(label);
   fireEvent.change(field, { target: { value: text } });
@@ -35,23 +31,38 @@ describe("картинка мапи в налаштуваннях світу", (
     expect(screen.queryByText("Картинка мапи")).toBeNull();
   });
 
+  it("зсув на міліметр показано як «0», а не «-0»", async () => {
+    await openSettings({ ...underlay, center: [-1, 0] });
+    expect(screen.getByLabelText<HTMLInputElement>("Зсув на схід").value).toBe("0");
+  });
+
   it("вимикання лишає місце й розмір, а скасування повертає видимість", async () => {
-    const { editor, read } = await openSettings(underlay);
-    show("Лише мені");
-    expect(read()).toEqual({ ...underlay, shownTo: "gm" });
-    show("Нікому");
+    const { editor, read } = await openSettings({ ...underlay, shownTo: "seen" });
+    toggle();
     expect(read()).toEqual({ ...underlay, shownTo: "none" });
     expect(screen.queryByLabelText("Ширина картинки")).toBeNull();
     act(() => void editor.undo());
-    expect(read()?.shownTo).toBe("gm");
+    expect(read()?.shownTo).toBe("seen");
+    toggle();
+    toggle();
+    expect(read()?.shownTo).toBe("seen");
+  });
+
+  it.each([["all", "Гравці бачать усю картинку."], ["gm", "Картинку бачите лише ви."]] as const)("старе «%s» саме не міняється: є рядок стану й кнопка на побачене", async (shownTo, note) => {
+    const { read } = await openSettings({ ...underlay, shownTo });
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(read()?.shownTo).toBe(shownTo);
+    fireEvent.click(screen.getByRole("button", { name: "Показувати побачене героями" }));
+    expect(read()).toEqual({ ...underlay, shownTo: "seen" });
+    expect(screen.queryByRole("button", { name: "Показувати побачене героями" })).toBeNull();
   });
 
   it("нова ширина зберігає пропорцію, а зсув не міняє розміру", async () => {
     const { read } = await openSettings(underlay);
     type("Ширина картинки", "200");
     expect(read()?.size).toEqual([200 * MM_PER_FOOT, 100 * MM_PER_FOOT]);
-    type("Середина: на схід", "-10");
-    type("Середина: на південь", "15");
+    type("Зсув на схід", "-10");
+    type("Зсув на південь", "15");
     type("Рівень", "-5");
     expect(read()).toEqual({ size: [200 * MM_PER_FOOT, 100 * MM_PER_FOOT], center: [-10 * MM_PER_FOOT, 15 * MM_PER_FOOT], y: -5 * MM_PER_FOOT, shownTo: "all" });
   });

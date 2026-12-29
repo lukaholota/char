@@ -23,7 +23,7 @@ import { parseJournalMessage } from "@/rules/game-roll";
 import { tryTakeRollSlot, tryTakeTokenMoveSlot } from "@/server/game-sessions/game-session-limits";
 import { MAX_SAVE_TARGETS } from "@/rules/game-roll-saves";
 import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
-import { createWorldFromFlatScene, describeFlatScene } from "@/server/db/game-world-from-scene";
+import { createWorldFromFlatScene, pullFlatScene, describeFlatScene } from "@/server/db/game-world-from-scene";
 import { parseFlatRequest } from "@/rules/world3d/flat-scene/parse-choice";
 import { activateGameParty, assignHeroToParty, createGameParty, deleteGameParty, renameGameParty } from "@/server/db/game-parties";
 import { addMissingCombatants, advanceCombatTurn, endCombat, endOwnCombatTurn, removeCombatant, setCombatantInitiative, startCombat } from "@/server/db/game-combat";
@@ -135,6 +135,10 @@ export async function createWorldFromFlatSceneAction(sessionId: number, sceneId:
   return runAsUser(async (userId) => (isId(sessionId) && isId(sceneId) && request ? createWorldFromFlatScene(sessionId, userId, sceneId, request) : rejectBadInput));
 }
 
+export async function pullFlatSceneAction(sessionId: number, worldSceneId: number) {
+  return runAsUser(async (userId) => (isId(sessionId) && isId(worldSceneId) ? pullFlatScene(sessionId, userId, worldSceneId) : rejectBadInput));
+}
+
 export async function listMapLibraryAction() {
   return runAsUser(async () => ({ ok: true as const, value: MAP_LIBRARY }));
 }
@@ -224,12 +228,12 @@ export async function editCreatureStatblockAction(sessionId: number, creatureId:
   });
 }
 
-export async function summonMapCreatureAction(sessionId: number, rawSummon: unknown) {
+export async function summonMapCreatureAction(sessionId: number, rawSummon: unknown, persId?: number) {
   const summon = parseSummonRequest(rawSummon);
   return runAsUser(async (userId) => {
-    if (!isId(sessionId) || !summon) return rejectBadInput;
+    if (!isId(sessionId) || !summon || (persId !== undefined && !isId(persId))) return rejectBadInput;
     if (!tryTakeTokenMoveSlot(userId)) return tooFast;
-    return summonMapCreature(sessionId, userId, summon);
+    return summonMapCreature(sessionId, userId, summon, persId);
   });
 }
 

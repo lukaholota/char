@@ -15,6 +15,7 @@ import { playSoundEffect } from "./scene-sounds";
 import { isSceneSoundKey } from "@/rules/game-atmosphere";
 import { parseLiveTokenDrags } from "@/rules/live-token-drag";
 import { parseMapRuler } from "@/rules/map-ruler";
+import { showActorEmote } from "./live-actor-emotes";
 import { showLiveTokenDrags } from "./live-token-drags";
 import { showLiveRuler } from "./live-rulers";
 
@@ -99,6 +100,8 @@ function startConnection(sessionId: number) {
       showLiveRuler(sessionId, userId, parseMapRuler(ruler));
     } else if (message.event === "ping") {
       showMapPing(sessionId, data as MapPing);
+    } else if (message.event === "emote") {
+      showActorEmote(sessionId, data as Record<string, unknown>);
     } else if (message.event === "world") {
       markWorldChanged(sessionId);
     } else if (message.event === "session") {

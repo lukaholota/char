@@ -83,7 +83,7 @@ vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: mocks.l
 import { CombatTurnProvider } from "@/components/games/combat-turn";
 import { HeroTokenSlotContext, MapHintSlotContext, resetRoomTabs, showRoomTab, ToolPanelSlotContext, useRoomTabStore } from "@/components/games/room-tabs";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
-import { GameRoomMap } from "@/components/games/GameRoomMap";
+import { GameRoomMap, SceneSwitch } from "@/components/games/GameRoomMap";
 import { useAreaCastStore } from "@/lib/components/game/area-cast";
 import { openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
@@ -845,6 +845,22 @@ describe("мапа кімнати", () => {
     const statblock = screen.getByRole("dialog", { name: "Гоблін 1" });
     expect(within(statblock).getByText("Повалений")).toBeTruthy();
     expect(within(statblock).queryByRole("region", { name: "Хіти" })).toBeNull();
+  });
+
+  it("«Створити 3D» стоїть поруч із назвою сцени лише в майстра, що будує світи, і лише на відкритій 2D-сцені з мапою", () => {
+    const flat = { id: 1, name: "Льох", folder: "", hasMap: true, isWorld: false, isActive: true };
+    const findEntry = (overrides: Partial<GameSessionView>) => {
+      cleanup();
+      render(<SceneSwitch view={gmView({ canBuildWorlds: true, viewedSceneId: 1, scenes: [flat, { ...flat, id: 2, isWorld: true }], ...overrides })} />);
+      return screen.queryByRole("button", { name: "Створити 3D із цієї сцени" });
+    };
+    expect(findEntry({})).not.toBeNull();
+    expect(findEntry({ canBuildWorlds: false })).toBeNull();
+    expect(findEntry({ myRole: "PLAYER" })).toBeNull();
+    expect(findEntry({ isArchived: true })).toBeNull();
+    expect(findEntry({ viewedSceneId: 2 })).toBeNull();
+    expect(findEntry({ viewedSceneId: null })).toBeNull();
+    expect(findEntry({ scenes: [{ ...flat, hasMap: false }] })).toBeNull();
   });
 });
 

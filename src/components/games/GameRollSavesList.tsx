@@ -16,7 +16,7 @@ import { MyHeroDamage } from "./GameRollHeroTargetLine";
 
 const MODE_LABELS = { ADVANTAGE: "перевага", DISADVANTAGE: "перешкода", NORMAL: null } as const;
 
-export function GameRollSavesList({ saves, seq }: { saves: GameRollSavesView; seq: number }) {
+export function GameRollSavesList({ saves, hasDamage, seq }: { saves: GameRollSavesView; hasDamage: boolean; seq: number }) {
   const sessionId = useGameSessionLiveStore((state) => state.sessionId);
   const myPersIds = useGameSessionLiveStore((state) => state.view?.myPersIds);
   return (
@@ -26,12 +26,12 @@ export function GameRollSavesList({ saves, seq }: { saves: GameRollSavesView; se
           <div className="flex flex-wrap items-center gap-x-2">
             <span className="min-w-0 break-words">→ {row.name}</span>
             <span className={cn("font-semibold", row.isSaved ? "text-emerald-200" : "text-rose-200")}>{row.isSaved ? "успіх" : "провал"}</span>
-            {saves.damageType ? <span className="font-semibold tabular-nums">−{row.damage}</span> : null}
+            {hasDamage ? <span className="font-semibold tabular-nums">−{row.damage}</span> : null}
             {row.condition ? <span className="text-amber-200">{TOKEN_CONDITION_LABELS[row.condition]}</span> : null}
             {row.isUndone ? <span className="rounded-md border border-white/10 px-1.5 text-xs text-slate-300">скасовано</span> : null}
           </div>
           {row.defenses.length ? <p className="text-xs text-amber-100/90">{row.defenses.map(describeDamageDefense).join(" · ")}</p> : null}
-          {row.gm ? <GmSaveDetails gm={row.gm} undoLabel={`Скасувати ${saves.damageType ? "шкоду" : "ефект"}: ${row.name}`} seq={seq} rowIndex={index} /> : null}
+          {row.gm ? <GmSaveDetails gm={row.gm} undoLabel={`Скасувати ${hasDamage ? "шкоду" : "ефект"}: ${row.name}`} seq={seq} rowIndex={index} /> : null}
           {sessionId !== null && row.persId !== null && myPersIds?.includes(row.persId) && row.damage > 0 ? (
             <MyHeroDamage sessionId={sessionId} seq={seq} persId={row.persId} amount={row.damage} saveRowIndex={index} isApplied={row.isAppliedToSheet} />
           ) : null}

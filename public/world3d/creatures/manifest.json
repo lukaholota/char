@@ -59,6 +59,32 @@
    ]
   },
   {
+   "name": "myconid",
+   "triangles": [
+    {
+     "b": 19252
+    },
+    {
+     "b": 6724
+    },
+    {
+     "b": 3144
+    }
+   ],
+   "files": [
+    {
+     "file": "myconid.bin",
+     "bytes": 105004,
+     "sha256": "ac8966b4185608b6cb52cd95ff8e1d56ec85e87d45d6380342d05307eb58fc35"
+    },
+    {
+     "file": "myconid-near.bin",
+     "bytes": 195474,
+     "sha256": "5c79ed37f66241ed3200ac496a5f48419ea4e1b47a4e38c31093448e8ea20ed7"
+    }
+   ]
+  },
+  {
    "name": "ogre",
    "triangles": [
     {
@@ -110,6 +136,35 @@
      "file": "ooze-near.bin",
      "bytes": 234685,
      "sha256": "521d0ea037dcfed2215195080063742d21b180023934d0d72dad10a9be769bc0"
+    }
+   ]
+  },
+  {
+   "name": "rat",
+   "triangles": [
+    {
+     "b": 12400,
+     "c": 13600
+    },
+    {
+     "b": 4960,
+     "c": 4000
+    },
+    {
+     "b": 1900,
+     "c": 840
+    }
+   ],
+   "files": [
+    {
+     "file": "rat.bin",
+     "bytes": 172172,
+     "sha256": "f713efdb0c6ecc711d35c2694ba646f25187ebb063706cae91bf662b77d5af62"
+    },
+    {
+     "file": "rat-near.bin",
+     "bytes": 351601,
+     "sha256": "e56ecf5c1b6db26779dd4914408103d07dcbb82c49bc02c8780794384aee9501"
     }
    ]
   },

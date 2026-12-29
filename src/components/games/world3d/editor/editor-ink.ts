@@ -6,6 +6,8 @@ import type { ScreenSpot } from "../session/world-picker";
 
 export const INK = { main: "#c4b5fd", bright: "#ffffff", warm: "#fcd34d", bad: "#fda4af", good: "#86efac", quiet: "rgba(226,232,240,0.55)", shade: "rgba(2,6,23,0.72)" } as const;
 export type LineStyle = { color?: string; width?: number; dash?: number[]; fill?: string; isClosed?: boolean };
+/// Одна барва на весь набір: тисяча клітинок — один шлях пера, а не тисяча.
+export type InkShapes = { outlines: readonly (readonly Vec3Mm[])[]; color: string; isFilled?: boolean };
 export type HandleIcon = "dot" | "height" | "turn" | "side" | "mark";
 
 const NEAR = 0.12;
@@ -63,6 +65,32 @@ export class EditorInk {
     pen.strokeStyle = color;
     pen.lineWidth = width;
     pen.stroke();
+  }
+
+  /// Заливка пропускає клітинку, частина якої за спиною камери; лінії відрізаємо.
+  shapes({ outlines, color, isFilled }: InkShapes) {
+    const { pen } = this;
+    pen.beginPath();
+    for (const outline of outlines) {
+      const seen = outline.map((point) => this.see(point));
+      if (isFilled && seen.some(({ z }) => z > -NEAR)) continue;
+      seen.forEach((from, index) => {
+        if (!index && seen.length === 2) return;
+        const part = isFilled ? null : cutBehind(from, seen[(index + 1) % seen.length]);
+        const { x, y } = this.flatten(part?.[0] ?? from);
+        if (part || !index) pen.moveTo(x, y);
+        else if (isFilled) pen.lineTo(x, y);
+        if (!part) return;
+        const to = this.flatten(part[1]);
+        pen.lineTo(to.x, to.y);
+      });
+      if (isFilled) pen.closePath();
+    }
+    pen.setLineDash([]);
+    pen.lineWidth = 1.5;
+    pen[isFilled ? "fillStyle" : "strokeStyle"] = color;
+    if (isFilled) pen.fill();
+    else pen.stroke();
   }
 
   box(box: NodeBox, style: LineStyle = {}) {

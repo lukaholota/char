@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { parseHeroAppearance, type HeroRecipe } from "@/rules/world3d/appearance";
+import type { HeroRecipe } from "@/rules/world3d/appearance";
+import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 
 /// Те, що живе лише на цьому пристрої: незбережена робота на час обриву й названі варіанти.
 /// shortcut: варіанти не переходять між пристроями; перенести в базу, коли для них зʼявиться таблиця.

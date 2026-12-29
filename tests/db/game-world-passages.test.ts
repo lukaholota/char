@@ -419,6 +419,23 @@ describe("пастка", () => {
     expect(new Set(actors)).toEqual(new Set([`hero:${arwen.memberId}`, `hero:${borin.memberId}`]));
   });
 
+  it.each(["RULES_2014", "RULES_2024"] as const)("опублікована під фігурами пастка кличе майстра до героя й союзника, а ворог і той, хто вже стояв у ній, її не вмикають (%s)", async (ruleset) => {
+    const { mill, arwen, borin } = await createTable();
+    await prisma.pers.updateMany({ where: { persId: { in: [arwen.persId, borin.persId] } }, data: { ruleset } });
+    const [ally, enemy] = [await addGoblin(mill, [-13_500, 0, 8200]), await addGoblin(mill, [-16_500, 0, 8200])];
+    await prisma.gameMapCreature.updateMany({ where: { id: { in: [ally.creatureId, enemy.creatureId] } }, data: { ruleset } });
+    await prisma.gameMapCreature.update({ where: { id: ally.creatureId }, data: { isAlly: true } });
+    expect(await placeInTrap(mill, arwen.actor)).toMatchObject({ ok: true });
+    await putNodes(mill, [trap]);
+    const { state, actors } = (await listTrapped(mill))!;
+    expect([state, new Set(actors)]).toEqual(["waiting", new Set([`hero:${arwen.memberId}`, `creature:${ally.creatureId}`])]);
+    expect(JSON.stringify(await look(mill, arwen.userId))).not.toMatch(/"trap"|шипи/i);
+    expect(await send(mill, arwen.userId, { ...(await buildMove(mill, arwen.userId, BEYOND)), actor: arwen.actor } as never)).toMatchObject({ ok: false, reason: "blocked" });
+    await answer(mill, "rearm");
+    await putNodes(mill, [lamp]);
+    expect(await listTrapped(mill)).toBeUndefined();
+  });
+
   it("портал, що веде просто в пастку, теж кличе майстра", async () => {
     const { mill, arwen } = await createTrap();
     await putNodes(mill, [buildZone("gate-a", { target: { zone: "gate-b" } }), buildZone("gate-b", { at: trap.at, size: [900, 2500, 900] })]);

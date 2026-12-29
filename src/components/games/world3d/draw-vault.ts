@@ -27,6 +27,10 @@ const TOP_THICK = 2.3;
 /// Верхи стін під одним склепінням різняться менш ніж на 100 мм: поділ ховається в товщі кожної.
 const SEAT_DEPTH = 0.12;
 const [SEAT_LEVEL_MM, SEAT_REACH_MM] = [150, 400];
+/// Згори край сусіднього склепіння лежить просто на породі: рваний, він читався чорним вирізом із зубцями.
+const [BULGE_FADE, OUTLINE_WAVE] = [1.1, 0.4];
+/// Світіння, якого око не бачить: за ним RockCut упізнає верх склепіння й дає йому тон зрізаної породи.
+export const LID_MARK = 0.001;
 const BROW_RISES = [...BROW.map(([, up]) => up), TOP_THICK + 2];
 const DRIPS_PER_M2 = 0.11;
 const [DRIP_SIDES, DRIP_RINGS] = [7, [0, 0.05, 0.13, 0.27, 0.5, 0.78, 1]] as const;
@@ -41,7 +45,9 @@ export function drawVault(writer: MeshWriter, node: RoofNode, isOnWalls = false,
   const dice = createDice(hashText(node.id));
   writer.use({ layer: "rock" });
   const spots = drawUnderside(writer, shape);
+  writer.use({ layer: "rock", glow: LID_MARK });
   drawBrow(writer, shape, spots);
+  writer.use({ layer: "rock" });
   hangDrips(writer, dice, shape);
   for (const column of columns) drawCrown(writer, shape, column);
   drawTop(writer, shape);
@@ -119,14 +125,18 @@ function findDownNormal(spots: Triple[][], column: number, row: number): Triple 
 }
 
 /// Суцільне кільце по краю: на розі воно йде навскоси, інакше там лишається діра.
-function drawBrow(writer: MeshWriter, { findBare, findBulge, findRock }: Shape, spots: Triple[][]) {
+function drawBrow(writer: MeshWriter, { width, depth, findBare, findBulge, findRock }: Shape, spots: Triple[][]) {
   const ring = listRim(spots);
+  const [columns, rows] = [spots[0].length - 1, spots.length - 1];
+  const straight = listRim(listGrid(columns, rows, (column, row): Triple => [(column / columns - 0.5) * width, 0, (row / rows - 0.5) * depth]));
   const size = ring.length;
-  const lines = ring.map(({ spot: [x, y, z], out: [outX, outZ] }) => {
+  const lines = ring.map(({ spot: [x, y, z], out: [outX, outZ] }, index) => {
+    const [calmX, , calmZ] = straight[index].spot;
     const [lidX, lidZ] = [x - outX * LID_REACH, z - outZ * LID_REACH];
     const face = BROW.map(([out, up]): Triple => {
-      const reach = out + findBulge(x, up, z) * Math.min(1, up * 2);
-      return [x + outX * reach, y + up, z + outZ * reach];
+      const calm = Math.min(1, up / BULGE_FADE), wave = 1 - (1 - OUTLINE_WAVE) * calm;
+      const reach = out + findBulge(x, up, z) * Math.min(1, up * 2) * (1 - calm);
+      return [calmX + (x - calmX) * wave + outX * reach, y + up, calmZ + (z - calmZ) * wave + outZ * reach];
     });
     return [...face, [lidX, findBare(lidX, lidZ) + TOP_THICK - LID_SINK, lidZ] satisfies Triple];
   });
@@ -164,7 +174,7 @@ function drawTop(writer: MeshWriter, { width, depth, findBare }: Shape) {
     const [x, z] = [(column / columns - 0.5) * width, (row / rows - 0.5) * depth];
     return [x, findBare(x, z) + TOP_THICK, z];
   });
-  writer.use({ layer: "rock", tint: ROCKS[0] });
+  writer.use({ layer: "rock", tint: ROCKS[0], glow: LID_MARK });
   for (let row = 0; row < rows; row += 1) for (let column = 0; column < columns; column += 1)
     writer.quad(spots[row + 1][column], spots[row + 1][column + 1], spots[row][column + 1], spots[row][column]);
 }

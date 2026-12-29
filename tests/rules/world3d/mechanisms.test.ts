@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { buildTrapRollKey, dropLeftRequests, findPassageAt, findPassagePlace, findPassageTarget, findPulledState, findTrapEntry, findTrapRollKeys, isInSprungTrap, isInWaitingTrap, listArmedTraps, listExitRequests, listTraps, samplePath, tripTrap } from "@/rules/world3d/mechanisms";
+import { buildTrapRollKey, dropLeftRequests, findPassageAt, findPassagePlace, findPassageTarget, findPulledState, findTrapEntry, findTrapRollKeys, isInSprungTrap, isInWaitingTrap, listArmedTraps, listExitRequests, listTraps, samplePath, tripPublishedTraps, tripTrap } from "@/rules/world3d/mechanisms";
 import { EMPTY_RUNTIME, type WallNode, type WorldNode, type WorldRuntime, type ZoneNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
@@ -148,6 +148,21 @@ describe("пастка", () => {
     expect(tripTrap(tripped, "trap", "hero:2", "later").traps).toEqual({ trap: { state: "waiting", actors: ["hero:1", "hero:2"], callId: "call" } });
     expect(tripTrap({ ...EMPTY_RUNTIME, traps: { trap: { state: "waiting" } } }, "trap", "hero:2", "later").traps).toEqual({ trap: { state: "waiting", actors: ["hero:2"], callId: "later" } });
     expect(tripTrap(sprung, "trap", "hero:2", "later")).toBe(sprung);
+  });
+
+  it("публікація кличе майстра до того, хто опинився в пастці без ходу, а не до того, хто вже стояв у ній", () => {
+    const outside: Vec3Mm = [0, 0, 0];
+    const publish = (before: WorldNode[], from: Vec3Mm, to: Vec3Mm, runtime = EMPTY_RUNTIME) => tripPublishedTraps(runtime, before, [trap, floor], [{ key: "hero:1", from, to }], () => "call");
+    const called = { trap: { state: "waiting", actors: ["hero:1"], callId: "call" } };
+    expect(publish([floor], trap.at, trap.at).traps).toEqual(called);
+    expect(publish([{ ...trap, use: "danger" }, floor], trap.at, trap.at).traps).toEqual(called);
+    expect(publish([{ ...trap, at: outside }, floor], trap.at, trap.at).traps).toEqual(called);
+    expect(publish([trap, floor], outside, trap.at).traps).toEqual(called);
+    expect(publish([trap, floor], trap.at, trap.at)).toBe(EMPTY_RUNTIME);
+    expect(publish([floor], outside, outside)).toBe(EMPTY_RUNTIME);
+    expect(publish([floor], trap.at, trap.at, sprung)).toBe(sprung);
+    const both = tripPublishedTraps(EMPTY_RUNTIME, [floor], [trap, floor], ["hero:1", "hero:2"].map((key) => ({ key, from: trap.at, to: trap.at })), () => "call");
+    expect(both.traps).toEqual({ trap: { ...called.trap, actors: ["hero:1", "hero:2"] } });
   });
 
   it("доки майстер вирішує, у пастці стоять; спрацьована вже не тримає", () => {

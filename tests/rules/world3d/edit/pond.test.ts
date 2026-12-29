@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digPond, findPondDepth, findShoreLevel, listCoveredPonds, measureDeepest, shapePond, type PondPlan } from "@/rules/world3d/edit/pond";
+import { digPond, findPondDepth, findShoreLevel, listCoveredPonds, measureDeepest, shapePond, strewPondRocks, type PondPlan } from "@/rules/world3d/edit/pond";
 import { findGroundHeight } from "@/rules/world3d/edit/terrain-brush";
 import { readCell } from "@/rules/world3d/edit/trim";
 import type { TerrainNode, TerrainPaint, WaterNode } from "@/rules/world3d/nodes";
@@ -197,6 +197,51 @@ describe("рівень берега", () => {
     expect(list({ style: "river" })).toEqual([]);
     expect(list({ yaw: 90 })).toEqual([]);
     expect(list({ isLocked: true })).toEqual([]);
+  });
+});
+
+describe("озеро в печері", () => {
+  /// Зала з насипом під стіною: майстер клацнув на насипі, вищому за підлогу на 700.
+  const findHeight = (x: number) => (x < -9000 ? 7600 : x < -7000 ? 700 : 0);
+  const cave = buildLand(findHeight, "rock");
+  const rect = { center: [0, 0] as [number, number], size: [18_000, 12_000] as [number, number], y: 700 };
+
+  it("вода лежить на підлозі, а не столом на висоті насипу, з якого обводили", () => {
+    expect(findShoreLevel(cave, [], { ...rect, above: 150 })).toBe(0);
+    expect(findShoreLevel(buildLand(() => 900), [], { ...rect, above: 150, y: 700 })).toBe(700);
+    const land = run(cave, plan({ ...rect, y: 0, isInCave: true }));
+    for (const [x, z] of [[8000, 5000], [8000, -5000], [12_000, 0]]) expect(Math.abs(read(land, x, z))).toBeLessThan(160);
+  });
+
+  it("край стрімкий лише під стіною: сама стіна стоїть, де стояла", () => {
+    const [steep, gentle] = [true, false].map((isInCave) => run(cave, plan({ ...rect, y: 0, isInCave })));
+    expect(read(steep, -11_000, 0)).toBeGreaterThan(7000);
+    expect(read(gentle, -11_000, 0)).toBeLessThan(4000);
+    for (const [x, z] of [[10_000, 0], [0, 7000], [0, -7000]]) expect(read(steep, x, z)).toBe(read(gentle, x, z));
+  });
+
+  it("валуни трьох розмірів стоять на третині берега, біля самої води, а мілина вільна", () => {
+    const pond = plan({ ...rect, y: 0, isInCave: true });
+    const strew = () => { let next = 0; return strewPondRocks(run(cave, pond), [], pond, (kind) => `${kind}-${next++}`); };
+    const [rocks, shape] = [strew(), shapePond(pond)];
+    expect(strew()).toEqual(rocks);
+    expect(rocks.length).toBeGreaterThan(8);
+    expect(Math.max(...rocks.map(({ scale }) => scale)) / Math.min(...rocks.map(({ scale }) => scale))).toBeGreaterThan(2.5);
+    expect(new Set(rocks.map(({ at }) => Math.floor(((Math.atan2(at[2], at[0]) + Math.PI) / (Math.PI * 2)) * 12))).size).toBeLessThanOrEqual(8);
+    for (const { at: [x, , z] } of rocks) {
+      expect(Math.abs(shape.measure(x, z).inside)).toBeLessThan(1100);
+      expect(shape.measure(x, z).shoal).toBeLessThan(300);
+    }
+  });
+
+  it("озеро обвели вдруге, хай і не точно по старому: другого шару валунів немає", () => {
+    const pond = plan({ ...rect, y: 0, isInCave: true });
+    const land = run(cave, pond);
+    let next = 0;
+    const strew = (standing: ReturnType<typeof strewPondRocks>, change: Partial<PondPlan> = {}) => strewPondRocks(land, standing, { ...pond, ...change }, (kind) => `${kind}-${next++}`);
+    const rocks = strew([]);
+    expect(strew(rocks)).toEqual([]);
+    expect(strew(rocks, { center: [300, -200] }).length).toBeLessThanOrEqual(rocks.length / 10);
   });
 });
 

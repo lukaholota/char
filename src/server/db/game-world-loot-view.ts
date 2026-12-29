@@ -1,15 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { findItemChargeRules } from "@/rules/magic-item-charge-text";
-import { asksGmForLoot, findDefaultLook, findLootSpot, isLootAllowed, type LootOffer, type LootRequestView, type LootView, type WorldLootView } from "@/rules/world3d/loot";
-import type { WorldDocument } from "@/rules/world3d/nodes";
-import type { WorldSpace } from "@/rules/world3d/space";
+import { asksGmForLoot, findDefaultLook, isLootAllowed, type LootOffer, type LootRequestView, type LootView, type WorldLootView } from "@/rules/world3d/loot";
+import { findLootShape, findOwnShape, isRealItem } from "@/rules/world3d/loot-shapes";
 import type { WorldActor } from "@/server/db/game-world-actors";
-import { findLootShownName, findLootTrueName, isLootSeen, listLootRows, readLootItem, readLootLook, type LootRow } from "@/server/db/game-world-loot";
-import type { SeesActorAt } from "@/server/db/game-world-sight";
+import { createLootSight, findLootShownName, findLootTrueName, listLootRows, readLootItem, readLootLook, toLootSource, type LootRow, type LootScene, type LootSpot } from "@/server/db/game-world-loot";
+import { toMagicSource, translateArmor, translateWeapon } from "@/server/db/game-world-loot-items";
 import type { WorldViewer } from "@/server/db/game-worlds";
-import { listHomebrewItemBases } from "@/server/db/homebrew-item-bases";
 
-type LootScene = { whole: WorldDocument; document: WorldDocument; space: WorldSpace; viewer: WorldViewer; actors: readonly WorldActor[]; seesAt: SeesActorAt };
 type OwnHero = WorldActor & { ref: { kind: "hero"; memberId: number } };
 const SEARCH_LIMIT = 30;
 
@@ -36,16 +33,16 @@ export async function readWorldLoot(worldId: number): Promise<WorldLoot> {
 export function buildWorldLootView(scene: LootScene, { rows, requests }: WorldLoot): WorldLootView {
   const { viewer, actors } = scene;
   const heroes = actors.filter((actor): actor is OwnHero => actor.ref.kind === "hero" && actor.ownerUserId === viewer.userId);
-  return { items: rows.flatMap((row) => buildLootView(scene, heroes, row) ?? []), requests: requests.flatMap((request) => buildRequestView(request, rows, viewer) ?? []) };
+  const findSpot = createLootSight(scene);
+  return { items: rows.flatMap((row) => buildLootView(viewer, heroes, row, findSpot(row)) ?? []), requests: requests.flatMap((request) => buildRequestView(request, rows, viewer) ?? []) };
 }
 
-function buildLootView(scene: LootScene, heroes: readonly OwnHero[], row: LootRow): LootView | null {
-  const { whole, document, viewer } = scene;
-  const spot = findLootSpot({ at: [row.xMm, row.yMm, row.zMm], nodeId: row.nodeId }, whole.nodes, document.nodes);
-  if (!spot || !isLootSeen(scene, row, spot)) return null;
+function buildLootView(viewer: WorldViewer, heroes: readonly OwnHero[], row: LootRow, spot: LootSpot | null): LootView | null {
+  if (!spot) return null;
   const isKnown = viewer.isGm || !row.isUnidentified;
+  const look = readLootLook(row);
   return {
-    id: row.id, ...spot, look: readLootLook(row), quantity: row.quantity, isUnidentified: row.isUnidentified,
+    id: row.id, ...spot, look, shape: findLootShape(toLootSource(row), { look, isUnidentified: row.isUnidentified }, viewer.isGm), quantity: row.quantity, isUnidentified: row.isUnidentified,
     name: isKnown ? findLootTrueName(row) : findLootShownName(row),
     item: isKnown ? readLootItem(row) : null,
     page: isKnown ? findCatalogPage(row) : null,
@@ -75,19 +72,22 @@ export async function searchLootCatalog(sessionId: number, query: string): Promi
   const heroes = await prisma.gameSessionMember.findMany({ where: { gameSessionId: sessionId, persId: { not: null } }, select: { pers: { select: { ruleset: true } } } });
   const found = [...new Set(heroes.flatMap(({ pers }) => pers?.ruleset ?? []))];
   const rulesets = found.length ? found : ["RULES_2014" as const];
-  const [magic, bases] = await Promise.all([
+  const [magic, weapons, armors] = await Promise.all([
     prisma.magicItem.findMany({
       where: { name: { contains: query, mode: "insensitive" }, OR: [{ homebrewEntry: null, ruleset: { in: rulesets } }, { homebrewEntry: { deletedAt: null, OR: [{ ruleset: null }, { ruleset: { in: rulesets } }] } }] },
-      orderBy: { name: "asc" }, take: SEARCH_LIMIT, select: { magicItemId: true, name: true, itemType: true, description: true, ruleset: true },
+      orderBy: { name: "asc" }, take: SEARCH_LIMIT, select: { magicItemId: true, name: true, engName: true, itemType: true, description: true, ruleset: true, baseWeapon: { select: { name: true } }, baseArmor: { select: { name: true } } },
     }),
-    listHomebrewItemBases(),
+    prisma.weapon.findMany({ where: { ruleset: { in: rulesets } }, orderBy: { weaponId: "asc" }, select: { weaponId: true, name: true, ruleset: true } }),
+    prisma.armor.findMany({ where: { ruleset: { in: rulesets } }, orderBy: { armorId: "asc" }, select: { armorId: true, name: true, ruleset: true } }),
   ]);
   const wanted = query.toLocaleLowerCase("uk");
-  const isWanted = ({ label, ruleset }: { label: string; ruleset: string }) => rulesets.some((own) => own === ruleset) && label.toLocaleLowerCase("uk").includes(wanted);
+  const isWanted = (label: string) => label.toLocaleLowerCase("uk").includes(wanted);
+  const listOwn = (kind: "weapon" | "armor", rows: readonly { id: number; name: string; ruleset: string }[], translate: (name: string) => string): LootOffer[] =>
+    rows.filter(({ name }) => isRealItem(name) && isWanted(translate(name))).map(({ id, name, ruleset }) => ({ item: { kind, id }, name: translate(name), ruleset, look: findDefaultLook(kind), shape: findOwnShape({ kind, name }) ?? "bag", chargesMax: null }));
   return [
-    ...bases.weapons.filter(isWanted).map(({ id, label, ruleset }) => ({ item: { kind: "weapon" as const, id }, name: label, ruleset, look: findDefaultLook("weapon"), chargesMax: null })),
-    ...bases.armors.filter(isWanted).map(({ id, label, ruleset }) => ({ item: { kind: "armor" as const, id }, name: label, ruleset, look: findDefaultLook("armor"), chargesMax: null })),
-    ...magic.map((item) => ({ item: { kind: "magic" as const, id: item.magicItemId }, name: item.name, ruleset: item.ruleset, look: findDefaultLook("magic", item.itemType), chargesMax: findItemChargeRules(item.description).chargesMax })),
+    ...listOwn("weapon", weapons.map(({ weaponId: id, ...row }) => ({ id, ...row })), translateWeapon),
+    ...listOwn("armor", armors.map(({ armorId: id, ...row }) => ({ id, ...row })), translateArmor),
+    ...magic.map((item) => ({ item: { kind: "magic" as const, id: item.magicItemId }, name: item.name, ruleset: item.ruleset, look: findDefaultLook("magic", item.itemType), shape: findOwnShape(toMagicSource(item)) ?? "bag", chargesMax: findItemChargeRules(item.description).chargesMax })),
   ].slice(0, SEARCH_LIMIT);
 }
 

@@ -1,30 +1,55 @@
-import { MeshStandardMaterial, ShaderChunk, ShaderLib, Texture, type WebGLProgramParametersWithUniforms } from "three";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DataTexture, Matrix4, MeshStandardMaterial, ShaderChunk, ShaderLib, Sphere, Texture, type WebGLProgramParametersWithUniforms } from "three";
 import { describe, expect, it } from "vitest";
+import { createFigureMaterial } from "@/components/games/world3d/actors/portrait-yard";
 import { createModelMaterial } from "@/components/games/world3d/assets/model-material";
 import { createCoatMaterial, createHideMaterial } from "@/components/games/world3d/creatures/creature-material";
 import { createCostumeMaterial } from "@/components/games/world3d/hero/costume-material";
 import { createEyeMaterial, type EyeColors } from "@/components/games/world3d/hero/eyes";
 import { createHeadMaterial, type HeadColors, type HeadTextures } from "@/components/games/world3d/hero/head-material";
+import { buildCards, type CardPack } from "@/components/games/world3d/hero/card-hair";
+import { buildStrands } from "@/components/games/world3d/hero/strand-hair";
 import { createSkinMaterial, type SkinColors, type SkinTextures } from "@/components/games/world3d/hero/skin-material";
+import { buildLookFromRecipe } from "@/components/games/world3d/hero/look-from-recipe";
+import { DEFAULT_APPEARANCE } from "@/rules/world3d/appearance";
+import { finishSteps } from "@/rules/world3d/movement/steps";
 import { createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 
 const shared = createSharedUniforms();
+const STILL_EYES = { gazes: [], blink: { value: 0 }, openings: [], eyeballs: [] };
 const compile = (material: MeshStandardMaterial) => {
   const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
   material.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
   return shader;
 };
+const HAIR_LOOK = { root: "#000", tip: "#000", width: 1, taper: 1, gloss: 1, spread: 1, thins: 1, solid: 1 }, HAIR_PLACE = { head: new Matrix4(), chest: new Matrix4() };
+const createStrandMaterial = (isBlended: boolean) => {
+  const strands = { spots: new DataTexture(), seeds: new Uint8Array(2), count: 1, points: 2, whole: 1 };
+  return buildStrands(shared, strands, HAIR_LOOK, HAIR_PLACE, new Sphere(), { share: 1, isBlended }).mesh.material;
+};
+const createCardMaterial = () => {
+  const pack = { step: 1, map: new Texture(), gain: [1, 1], roots: [0, 1], ragged: 0, read: (part: string) => (part === "index" ? new Uint16Array(3) : new Int8Array(9)) } satisfies CardPack;
+  return finishSteps(buildCards(shared, pack, HAIR_LOOK, HAIR_PLACE, new Sphere(), null, {})).mesh.material;
+};
+const HERO_MATERIALS = [
+  ["завантажена модель", () => createModelMaterial(new MeshStandardMaterial(), shared)],
+  ["шкіра", () => createSkinMaterial(shared, {} as SkinTextures, new Texture(), {} as SkinColors)],
+  ["голова", () => createHeadMaterial(shared, {} as HeadTextures, new Texture(), {} as HeadColors, STILL_EYES)],
+  ["очі", () => createEyeMaterial(shared, {} as EyeColors).material],
+  ["одяг", () => createCostumeMaterial(shared, { value: null as never })],
+  ["шкура істоти", () => createHideMaterial(shared, {})],
+  ["шерсть істоти", () => createCoatMaterial(shared, {})],
+  ["волосся", () => createStrandMaterial(false)],
+  ["волосся впритул", () => createStrandMaterial(true)],
+  ["волосся картками", createCardMaterial],
+  ["портретна фігура", () => createFigureMaterial(shared, "figure-part", {})],
+] as const;
 const countText = (text: string, part: string) => text.split(part).length - 1;
 
 describe("світло ліхтарів за стіною", () => {
   it.each([
-    ["завантажена модель", () => createModelMaterial(new MeshStandardMaterial(), shared)],
-    ["шкіра", () => createSkinMaterial(shared, {} as SkinTextures, {} as SkinColors)],
-    ["голова", () => createHeadMaterial(shared, {} as HeadTextures, new Texture(), {} as HeadColors)],
-    ["очі", () => createEyeMaterial(shared, {} as EyeColors).material],
-    ["одяг", () => createCostumeMaterial(shared, { value: null as never })],
-    ["шкура істоти", () => createHideMaterial(shared, {})],
-    ["шерсть істоти", () => createCoatMaterial(shared, {})],
+    ...HERO_MATERIALS,
     ["стіна", () => createWorldMaterial(shared, "solid")],
   ])("%s бере частку зі свого шару стін", (_, create) => {
     const { fragmentShader } = compile(create());
@@ -33,6 +58,14 @@ describe("світло ліхтарів за стіною", () => {
     expect(countText(fragmentShader, "found.color*=lamp.decay<24.?lampReach[int(lamp.decay*.125)]:1.")).toBe(1);
     expect(readAt).toBeGreaterThan(0);
     expect(fragmentShader.search(/#include <lights_fragment_begin>|getPointLightInfo\( pointLight, /)).toBeGreaterThan(readAt);
+  });
+
+  it("голова зсуває повіку раз і до того, як рахує нормаль: зімкнена лягає гладко", () => {
+    const { vertexShader } = compile(createHeadMaterial(shared, {} as HeadTextures, new Texture(), {} as HeadColors, STILL_EYES));
+    expect(countText(vertexShader, "#include <begin_vertex>")).toBe(1);
+    expect(countText(vertexShader, "#include <morphtarget_vertex>")).toBe(1);
+    expect(vertexShader.indexOf("objectNormal=mix(")).toBeGreaterThan(vertexShader.indexOf("#include <morphtarget_vertex>"));
+    expect(vertexShader.indexOf("objectNormal=mix(")).toBeLessThan(vertexShader.indexOf("#include <defaultnormal_vertex>"));
   });
 
   it("завантажена модель отримує всі свої заміни у спільному світлі героїв", () => {
@@ -44,6 +77,22 @@ describe("світло ліхтарів за стіною", () => {
     expect(countText(fragmentShader, "uHeroFill")).toBe(2);
     expect(uniforms.uHeroFill).toBe(shared.uHeroFill);
     for (const replaced of ["common", "map_fragment", "metalnessmap_fragment", "fog_fragment"]) expect(countText(fragmentShader, `#include <${replaced}>`)).toBe(["common", "map_fragment"].includes(replaced) ? 1 : 0);
+  });
+});
+
+describe("дорожній бруд на одязі", () => {
+  const dress = (torso: "bard-doublet" | "hunter-coat" | "apothecary-coat") => buildLookFromRecipe({ ...DEFAULT_APPEARANCE, parts: { ...DEFAULT_APPEARANCE.parts, torso } }).worn;
+
+  it("вмикається числом у тій самій програмі, а типово вимкнений", () => {
+    const clean = createCostumeMaterial(shared, { value: null as never }), worn = createCostumeMaterial(shared, { value: null as never }, {}, "road"), stained = createCostumeMaterial(shared, { value: null as never }, {}, "workshop");
+    const [cleanShader, ...wornShaders] = [clean, worn, stained].map(compile);
+    expect([cleanShader, ...wornShaders].map(({ uniforms }) => uniforms.uWorn.value)).toEqual([0, 1, 2]);
+    wornShaders.forEach(({ fragmentShader }) => expect(fragmentShader).toBe(cleanShader.fragmentShader));
+    expect(new Set([clean, worn, stained].map((material) => material.customProgramCacheKey())).size).toBe(1);
+  });
+
+  it("іде лише за пальтами, а плями має тільки аптекар", () => {
+    expect([dress("bard-doublet"), dress("hunter-coat"), dress("apothecary-coat")]).toEqual([undefined, "road", "workshop"]);
   });
 });
 
@@ -91,6 +140,41 @@ describe("вогонь, що нічого не дає", () => {
     expect(isCounted(0.05, { r: 0.09, g: 0.05, b: 0.02 })).toBe(true);
     expect(fragmentShader).toContain("#define RE_Direct(light,at,facing,eye,coat,look,sum) if(light.visible) RE_Direct_Physical(");
     expect(ShaderChunk.lights_fragment_begin).toContain("( directLight.visible && receiveShadow ) ? getPointShadow(");
+  });
+});
+
+describe("лампа, що не дістає до героя", () => {
+  const LAMP_STEP = /getPointLightInfo\( pointLight, geometryPosition, directLight \); if \( directLight\.visible \) \{([\s\S]*?)\}/;
+
+  it.each(HERO_MATERIALS)("%s не читає ні її тіні, ні блиску, а місце в тіні рахує в пікселі", (_, create) => {
+    const { vertexShader, fragmentShader } = compile(create());
+    const [, counted] = fragmentShader.match(LAMP_STEP)!;
+    expect(counted).toContain("getPointShadow(");
+    expect(counted).toContain("RE_Direct( directLight, ");
+    for (const text of [vertexShader, fragmentShader]) {
+      expect(text).not.toContain("vPointShadowCoord");
+      expect(text).not.toMatch(/#include <(shadowmap_pars_vertex|shadowmap_vertex|shadowmap_pars_fragment|lights_fragment_begin)>/);
+      expect(text).toMatch(/varying vec3 vWorld; varying vec3 vWorldNormal;/);
+    }
+    expect(vertexShader).toMatch(/\bvWorld\s*=/);
+    expect(vertexShader).toMatch(/\bvWorldNormal\s*=/);
+    expect(fragmentShader).toContain("vec4(vWorld+vWorldNormal*pointLightShadow.shadowNormalBias+pointShadowMatrix[ i ][3].xyz,1.)");
+  });
+
+  it("новий матеріал героя мусить потрапити до переліку вище", () => {
+    const root = "src/components/games/world3d";
+    const callers = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".ts") || path.endsWith(".tsx"))
+      .flatMap((path) => [...readFileSync(join(root, path), "utf8").matchAll(/(?<!function )patchHeroMaterial\(/g)].map(() => path)).sort();
+    expect(callers).toEqual(["actors/portrait-yard.ts", "assets/model-material.ts", "creatures/creature-material.ts", "creatures/creature-material.ts", "hero/card-hair.ts", "hero/costume-material.ts", "hero/eyes.ts", "hero/head-material.ts", "hero/skin-material.ts", "hero/strand-hair.ts"]);
+  });
+
+  it("межа — сам радіус лампи: там її світло вже нуль, тож герой переходить її без стрибка", () => {
+    expect(ShaderChunk.lights_pars_begin).toContain("light.visible = ( light.color != vec3( 0.0 ) );");
+    expect(ShaderChunk.lights_pars_begin).toContain("distanceFalloff *= pow2( saturate( 1.0 - pow4( lightDistance / cutoffDistance ) ) );");
+  });
+
+  it("програма в кожного матеріалу та сама: нових перший кадр не складає", () => {
+    expect(HERO_MATERIALS.map(([, create]) => create().customProgramCacheKey())).toEqual(["hero-model", "hero-skin", "hero-head", "hero-eye", "hero-costume", "hero-creature-hide", "hero-creature-coat", "hero-strand", "hero-blended-strand", "hero-card-hair", "hero-figure-part"]);
   });
 });
 

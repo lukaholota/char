@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { Camera, Scene, WebGLRenderer } from "three";
-import { ContactShadows } from "@/components/games/world3d/contact-shadows";
+import { ContactShadows, findPropStain } from "@/components/games/world3d/contact-shadows";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
 
@@ -44,4 +44,9 @@ it("сліди, що приїхали, проступають плавно; пі
   expect(stayed.readPrinted()).toBe(1);
   const later = openShadows();
   expect([later.countStains(), later.readPrinted()]).toEqual([2, 1]);
+});
+
+it.each([[1, 0.396], [3, 1.188], [0.5, 0.198]])("пляма під власною моделлю росте з її масштабом %s", (scale, half) => {
+  const stain = findPropStain({ ...ownModel, scale } as WorldNode, buildWorldSpace([floor]), () => 0);
+  expect([stain?.halfX, stain?.halfZ]).toEqual([expect.closeTo(half), expect.closeTo(half)]);
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findWallEnds } from "@/rules/world3d/edit/snap";
-import { buildWallChain, listJoints, moveJoint, moveWallEnd, moveWallWithNeighbours } from "@/rules/world3d/edit/walls";
+import { buildWallChain, listJoints, moveCorner, moveJoint, moveWallEnd, moveWallWithNeighbours } from "@/rules/world3d/edit/walls";
 import type { WallNode } from "@/rules/world3d/nodes";
 import { buildCrate, buildTestWall, createIds } from "./helpers";
 
@@ -30,6 +30,13 @@ describe("рух стиків", () => {
     expect(moved).toHaveLength(2);
     expect(listJoints(walls, [6000, 0, 0], 400)).toHaveLength(2);
     expect(findWallEnds(moved.find(({ id }) => id === walls[0].id)!)[1][0]).toBeCloseTo(7200, 0);
+  });
+  it("кут їде цілим лише в межах групи й поверху; Alt лишає свою стіну саму", () => {
+    const walls = room();
+    const others = [{ ...walls[1], id: "чужа", group: "Комора" }, { ...walls[1], id: "горішня", level: "2" }];
+    const pull = (isAlone: boolean) => moveCorner([...walls, ...others], walls[0], 1, [7200, 0, 0], isAlone).walls.map(({ id }) => id);
+    expect(pull(false)).toEqual([walls[0].id, walls[1].id]);
+    expect(pull(true)).toEqual([walls[0].id]);
   });
   it("зсув цілої стіни подовжує сусідів, замкнена лишається", () => {
     const walls = room();

@@ -1,18 +1,20 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { EMPTY_RUNTIME, type PropNode, type RoofNode, type WorldNode } from "@/rules/world3d/nodes";
+import { buildOpeningKey, DEFAULT_WORLD_SETTINGS, EMPTY_RUNTIME, type PropNode, type RoofNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { findPropSpec } from "@/rules/world3d/props";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
-import type { Vec3Mm } from "@/rules/world3d/units";
+import { rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { Cutaway } from "@/components/games/world3d/cutaway";
-import { PartStates } from "@/components/games/world3d/part-states";
+import { PartStates, ROCK_CUT } from "@/components/games/world3d/part-states";
 import { readGround } from "@/components/games/world3d/build-terrain";
 import { findPropDraw } from "@/components/games/world3d/draw-props";
 import { createDice, MeshWriter } from "@/components/games/world3d/mesh-writer";
 import { RockCut } from "@/components/games/world3d/rock-cut";
+import { findLayerIndex } from "@/components/games/world3d/surface-layers";
 import { WorldMesh } from "@/components/games/world3d/world-mesh";
 import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 import { expectStandable } from "../../fixtures/world3d/standing";
@@ -300,6 +302,36 @@ describe("склепіння й камера в залі", () => {
     for (const camera of [[0, 14, 10], [0, 9, 0], [0, 10, 16]]) expect(look(new Vector3(...camera))[0]).toBeLessThanOrEqual(vault.at[1]);
   });
 
+  /// Провалля нижче за обидві зали: сам герой не в жодній, а камера над ним — у товщі сусіднього склепіння.
+  it("героя на дні провалля поза залами не закриває намальована товща сусіднього склепіння", () => {
+    const beside: RoofNode = { ...vault, at: [0, 5000, -15_000], yaw: 0 };
+    const cutaway = new Cutaway(new PartStates());
+    const pit = [beside, { ...hall, at: [0, 0, -15_000] } satisfies WorldNode];
+    cutaway.show(pit, (key) => pit.findIndex(({ id }) => id === key));
+    const drop: Vec3Mm = [0, -4000, -3000];
+    for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at: drop, camera: new Vector3(0, 9, -6), distance: 13.3 }, buildWorldSpace(pit, EMPTY_RUNTIME), 0.5);
+    expect(cutaway.findTopLimit(beside.id)).toBe(-Infinity);
+  });
+
+  it("надворі будівля зі склепінням відступає, лише коли стоїть між камерою й героєм, і втрачає тільки верх", () => {
+    const top: RoofNode = { ...vault, at: [0, 4000, 0], yaw: 0, size: [10_000, 3000, 10_000] };
+    const walls = ([[0, -5000, 0], [0, 5000, 0], [-5000, 0, 90], [5000, 0, 90]] as const).map(([x, z, yaw], at): WorldNode => ({ id: `wall-${at}`, kind: "wall", at: [x, 0, z], yaw, size: [10_000, 4000, 400], material: "rock", openings: [] }));
+    const chapel = [{ ...hall, size: [10_000, 4000, 10_000] } as WorldNode, top, ...walls];
+    const space = buildWorldSpace(chapel, EMPTY_RUNTIME);
+    const lookAt = (z: number, camera: Vector3) => {
+      const cutaway = new Cutaway(new PartStates());
+      cutaway.show(chapel, (key) => chapel.findIndex(({ id }) => id === key));
+      for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at: [0, 0, z], camera, distance: 20 }, space, 0.5);
+      return [top, ...walls].map(({ id }) => cutaway.findTopLimit(id));
+    };
+    for (const [z, camera] of [[-10_000, [0, 14, -26]], [-10_000, [-16, 12, -10]], [-7500, [16, 12, -7.5]]] as const) expect(lookAt(z, new Vector3(...camera))).toEqual(Array(5).fill(Infinity));
+    for (const height of [14, 28]) {
+      const [roofTop, ...wallTops] = lookAt(-10_000, new Vector3(0, height, 12));
+      expect(roofTop).toBe(-Infinity);
+      for (const wallTop of wallTops) expect(wallTop).toBeGreaterThan(0);
+    }
+  });
+
   /// Відкрите склепіння не робить відкритою стіну, що стоїть на дорозі погляду.
   it("стіна між камерою під склепінням і героєм і далі зрізається", () => {
     const wall: WorldNode = { id: "wall", kind: "wall", at: [0, 0, 3000], yaw: 0, size: [8000, 3500, 400], material: "rock", openings: [] };
@@ -327,5 +359,95 @@ describe("склепіння й камера в залі", () => {
       expect(findLimits(new Vector3(0, 1.7, 4))[1], cover.id).toBeLessThan(5000);
       expect(findLimits(new Vector3(0, 14, 10))[0], cover.id).toBe(-Infinity);
     }
+  });
+});
+
+/// Прохід у скелі закриває стіна. Ціла серед зрізаної скелі, вона стояла б плитою й показувала б гравцеві, де таємні двері.
+describe("стіна, що закриває прохід у скелі", () => {
+  const blind = nodes.find((node): node is WallNode => node.id === "salt-west-wall")!;
+  const [secret] = blind.openings;
+  const shown = projectWorldForPlayer({ settings: DEFAULT_WORLD_SETTINGS, nodes }, EMPTY_RUNTIME).document.nodes;
+  const beside = [-1, 1].map((side) => {
+    const end = rotateFlat(side * (blind.size[0] / 2 + 600), 0, blind.yaw);
+    return [(blind.at[0] + end.x) / 1000, (blind.at[2] + end.z) / 1000] as const;
+  });
+  const WHOLE_TOP = blind.at[1] + blind.size[1];
+  const WEST: Vec3Mm = [-20_000, SALT_UPPER_MM, -22_000];
+  const VIEWS = [...SPOTS, CAMP, WEST, [-6000, SALT_UPPER_MM, -22_000] satisfies Vec3Mm].flatMap((at) => QUARTERS.flatMap((yaw) => [16, 48].map((distance) => ({ at, yaw, distance }))));
+
+  function lookAtWall(list: readonly WorldNode[], { at, yaw, distance }: (typeof VIEWS)[number], { runtime = EMPTY_RUNTIME, isWhole = false }: { runtime?: WorldRuntime; isWhole?: boolean } = {}) {
+    const { rig } = aimCamera(at, yaw, distance);
+    const [states, rock] = [new PartStates(), new RockCut()];
+    const cutaway = new Cutaway(states);
+    rock.show(list, true);
+    rock.update(at, rig.camera.position, ground, isWhole);
+    cutaway.isFaceless = (node) => rock.isCutBehind(node, ground);
+    cutaway.findRockAround = (wall) => rock.findRockAround(wall, ground);
+    cutaway.isWhole = isWhole;
+    cutaway.show(list, (key) => list.findIndex(({ id }) => id === key), runtime);
+    for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at, camera: rig.camera.position, distance, isVacant: true }, space, 0.5);
+    const sides = beside.map(([x, z]) => { const height = ground.findHeight(x, z)!; return { height: height * 1000, top: rock.findTop(x, z, height, ground) * 1000 }; });
+    const drawn = (states.texture.image.data as Float32Array)[list.findIndex(({ id }) => id === blind.id) * 4 + 1];
+    return {
+      top: Math.min(WHOLE_TOP, cutaway.findTopLimit(blind.id)),
+      followsRock: drawn === ROCK_CUT,
+      rockTop: Math.min(...sides.map(({ top }) => top)),
+      solidTop: rock.findCutTop(blind.at[0] / 1000, blind.at[2] / 1000) * 1000,
+      isCut: sides.some(({ height, top }) => top < height - 300),
+    };
+  }
+
+  it("гравцеві й майстрові згори стіна скінчується там, де скінчилася б суцільна скеля: ні плити, ні щілини", () => {
+    const views = VIEWS.map((view) => ({ view, player: lookAtWall(shown, view), master: lookAtWall(nodes, view) }));
+    expect(views.filter(({ player }) => player.isCut).length).toBeGreaterThan(20);
+    expect(views.filter(({ player }) => !player.followsRock || Math.abs(player.top - Math.min(WHOLE_TOP, player.solidTop)) > 1)).toEqual([]);
+    expect(views.filter(({ player, master }) => player.top !== master.top || player.followsRock !== master.followsRock)).toEqual([]);
+  }, 60_000);
+
+  it("кожна точка такої стіни зрізана похилою площиною скелі, а зріз пофарбовано каменем", () => {
+    const material = createWorldMaterial(createSharedUniforms(), "solid");
+    new RockCut().hideLining(material);
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+    expect(shader.fragmentShader).toContain("part.y=findCutTop(vWorld)");
+    expect(shader.vertexShader.indexOf("cut=clamp(findCutTop(")).toBeGreaterThan(shader.vertexShader.indexOf("float cut=texelFetch(uParts"));
+    expect(shader.fragmentShader.indexOf("findCutTop(vWorld)")).toBeLessThan(shader.fragmentShader.indexOf("vWorld.y>part.y"));
+    expect(shader.fragmentShader).toContain(`bool isRock=(vKind.x==${findLayerIndex("rock")}||vKind.x==${findLayerIndex("salt")})`);
+  });
+
+  it("на поверхні стіни збираються без зрізу скелі, а під землею він додається один раз і старі програми звільняються", () => {
+    const [rock, walls] = [new RockCut(), createWorldMaterial(createSharedUniforms(), "solid")];
+    let released = 0;
+    walls.addEventListener("dispose", () => { released += 1; });
+    rock.hideLining(walls);
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+    walls.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+    for (const text of [shader.vertexShader, shader.fragmentShader]) expect(text.replace(/#ifdef HAS_ROCK_CUT\n(?:#ifdef[^]*?#endif|(?!#endif)[^])*?\n#endif/g, "")).not.toContain("findCutTop");
+    rock.show([], false);
+    expect([walls.defines, released]).toEqual([{ STANDARD: "" }, 0]);
+    rock.show([], true);
+    rock.show([], false);
+    rock.show([], true);
+    expect([walls.defines, released]).toEqual([{ STANDARD: "", HAS_ROCK_CUT: "" }, 1]);
+    const late = createWorldMaterial(createSharedUniforms(), "solid");
+    rock.hideLining(late);
+    expect(late.defines).toHaveProperty("HAS_ROCK_CUT");
+  });
+
+  it("із відчиненими дверима проріз над цілою скелею має верх, а над зрізаною опускається з нею", () => {
+    const runtime = { ...EMPTY_RUNTIME, openings: { [buildOpeningKey(blind.id, secret.id)]: "open" as const } };
+    const views = VIEWS.map((view) => lookAtWall(nodes, view, { runtime }));
+    expect(views.filter(({ isCut, top, rockTop }) => isCut && top > rockTop + 1)).toEqual([]);
+    expect(views.filter(({ isCut, top }) => !isCut && top === WHOLE_TOP).length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("очима героя скеля ціла, і стіна сягає стелі", () => {
+    expect(lookAtWall(shown, { at: WEST, yaw: 90, distance: 16 }, { isWhole: true }).top).toBe(WHOLE_TOP);
+  });
+
+  it("перегородку посеред рівної зали скеля не опускає", () => {
+    const { rock } = cutFrom([0, 0, 2000], 0, 48);
+    expect(rock.findRockAround({ ...blind, at: [0, 0, 2000], size: [4000, 3000, 300] }, ground)).toBeNull();
+    expect(rock.findRockAround(blind, ground)).not.toBeNull();
   });
 });

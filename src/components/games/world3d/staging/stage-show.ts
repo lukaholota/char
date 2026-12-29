@@ -4,6 +4,7 @@ import { findStrikeAct, type Beat, type BeatTarget } from "@/rules/world3d/comba
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { Ruleset } from "@/rules/types";
 import type { CrewActor } from "../actors/actor-crew";
+import type { ActName } from "../motion/hero-acts";
 import type { EffectCue, EffectPlayer } from "../effects/effect-cue";
 import { findAimSpot, findChest } from "../effects/find-chest";
 import type { WorldContext } from "../session/world-extension";
@@ -13,8 +14,12 @@ export type Aimed = { target: BeatTarget; actor: CrewActor };
 export type Plan = { beat: Beat; attacker: CrewActor | null; aimed: Aimed[]; ruleset: Ruleset; isFollowUp: boolean };
 
 const HEAD_GAP = 0.45;
+/// Один повільний кадр: захист, якому бракує лише його, рушає разом із замахом.
+const GUARD_LEAD_SECONDS = 0.034;
 /// Ближче — удар зброєю в руці, далі — кидок чи постріл.
 const CLOSE_GAP_METERS = 3.2;
+/// Кулак чи власний щит зустрічає щит цілі раніше за тулуб, інакше проходить крізь нього: у бойовій стійці це 0,52 м, у захисті, коли щит виставлено вперед, 0,64. У радіусах, бо крок рахується від них.
+const SHIELD_RADIUS = { stance: 1.3, block: 1.6 };
 const LONGEST_SECONDS = 6;
 
 /// Один показ від замаху до наслідку. Стан цілей тримається до миті дотику.
@@ -22,24 +27,29 @@ export class StageShow {
   private seconds = 0;
   private readonly cue: EffectCue;
   private readonly effectAt: number;
+  private readonly impact: number;
   private readonly sounds: ReturnType<EffectPlayer["prepare"]>["sounds"];
   private strikeAt = LONGEST_SECONDS;
   private hasFlown = false;
+  private readonly defended = new Set<Aimed>();
   private cancels: readonly (() => void)[] = [];
   hasStruck = false;
 
   constructor(private readonly context: WorldContext, private readonly floats: FloatText, readonly plan: Plan) {
-    this.cue = this.buildCue();
+    this.cue = buildCue(plan);
     const contact = this.swing();
-    const { windup, sounds } = context.effects.prepare(this.cue);
+    const { windup, impact, sounds } = context.effects.prepare(this.cue);
     this.effectAt = Math.max(0, contact - windup);
+    this.impact = impact;
     this.sounds = sounds;
+    this.defend();
   }
 
   /// false — наслідок уже показано, черга може йти далі.
   update(seconds: number): boolean {
     this.seconds += seconds;
     if (!this.hasFlown && this.seconds >= this.effectAt) this.release();
+    if (!this.hasStruck) this.defend();
     if (!this.hasStruck && this.seconds >= this.strikeAt) this.strike();
     return !this.hasStruck;
   }
@@ -60,7 +70,7 @@ export class StageShow {
     if (!attacker || isFollowUp) return 0;
     const isClose = aimed.length === 1 && findGap(attacker, aimed[0].actor) <= CLOSE_GAP_METERS;
     const act = findStrikeAct({ isSpell: this.cue.spell !== null || beat.kind === "heal" || this.cue.volume !== null, isShot: !!this.cue.isShot, isClose, damageType: beat.damageType, seq: beat.seq });
-    return this.context.crew.act(attacker.key, act, findAimSpot(this.cue));
+    return this.context.crew.act(attacker.key, act, findAimSpot(this.cue), aimed.length === 1 ? findStepRadius(attacker, aimed[0]) : undefined);
   }
 
   /// Шкода після вже показаного удару — лише здригання й число: другий клинок ударив би нізвідки.
@@ -74,31 +84,55 @@ export class StageShow {
     this.cancels = [run.cancel, ...this.sounds.map((sound) => this.context.sound.play(sound))];
   }
 
-  private strike() {
-    this.letGo();
-    const { attacker, aimed, beat, isFollowUp } = this.plan;
-    for (const { target, actor } of aimed) {
-      const isMelee = !!attacker && !this.cue.spell && !beat.cue?.isShot && findGap(attacker, actor) <= CLOSE_GAP_METERS;
-      const act = target.reaction === "dodge" && isMelee ? "block" : target.reaction;
-      const isSecondFlinch = isFollowUp && beat.kind === "damage" && actor.person.isDown;
-      if (act && !isSecondFlinch) this.context.crew.act(actor.key, act, attacker && attacker !== actor ? attacker.spot : null);
-      this.floats.show(actor.spot.clone().setY(actor.spot.y + actor.figure.height + HEAD_GAP), target.notes, target.tone);
+  /// Закритися чи відскочити треба встигнути: рух починається до дотику на власний час підготовки.
+  private defend() {
+    for (const aim of this.plan.aimed) {
+      if (aim.target.reaction !== "dodge" || this.defended.has(aim)) continue;
+      const act = this.isMelee(aim.actor) ? "block" : "dodge";
+      if (this.seconds < this.findStrikeSeconds() - this.context.crew.findContact(aim.actor.key, act) - GUARD_LEAD_SECONDS) continue;
+      this.defended.add(aim);
+      this.react(aim.actor, act);
     }
   }
 
-  private buildCue(): EffectCue {
-    const { beat, attacker, aimed, ruleset } = this.plan;
-    const volume = beat.cue?.volume ?? null;
-    const reached = beat.kind === "cast" && attacker ? [{ actor: attacker, outcome: null }] : aimed.map(({ target, actor }) => ({ actor, outcome: target.outcome }));
-    const [first] = reached;
-    return {
-      ruleset, volume, spell: beat.cue?.spell ? toEntitySlug(beat.cue.spell) : null, choice: beat.cue?.choice, damageType: beat.damageType, seed: beat.seq, dice: beat.dice, isShot: beat.cue?.isShot,
-      from: attacker ? findChest(attacker) : null,
-      to: volume ? toVector(volume.origin) : first ? findChest(first.actor) : new Vector3(),
-      targets: reached.map(({ actor, outcome }) => ({ key: actor.key, feet: actor.spot.clone(), height: actor.figure.height, outcome })),
-    };
+  private findStrikeSeconds = () => (this.hasFlown ? this.strikeAt : this.effectAt + this.impact);
+
+  private isMelee(actor: CrewActor): boolean {
+    const { attacker, beat } = this.plan;
+    return !!attacker && !this.cue.spell && !beat.cue?.isShot && findGap(attacker, actor) <= CLOSE_GAP_METERS;
+  }
+
+  private react(actor: CrewActor, act: ActName) {
+    const { attacker } = this.plan;
+    this.context.crew.act(actor.key, act, attacker && attacker !== actor ? attacker.spot : null);
+  }
+
+  private strike() {
+    this.letGo();
+    const { aimed, beat, isFollowUp } = this.plan;
+    for (const { target, actor } of aimed) {
+      const isSecondFlinch = isFollowUp && beat.kind === "damage" && actor.person.isDown;
+      if (target.reaction === "hurt" && !isSecondFlinch) this.react(actor, "hurt");
+      this.floats.show(actor.spot.clone().setY(actor.spot.y + actor.figure.height + HEAD_GAP), target.notes, target.tone);
+    }
   }
 }
 
+export function buildCue({ beat, attacker, aimed, ruleset }: Plan): EffectCue {
+  const volume = beat.cue?.volume ?? null;
+  const reached = beat.kind === "cast" && attacker ? [{ actor: attacker, outcome: null }] : aimed.map(({ target, actor }) => ({ actor, outcome: target.outcome }));
+  const [first] = reached;
+  return {
+    ruleset, volume, spell: beat.cue?.spell ? toEntitySlug(beat.cue.spell) : null, choice: beat.cue?.choice, damageType: beat.damageType, seed: beat.seq, dice: beat.dice, isShot: beat.cue?.isShot,
+    from: attacker ? findChest(attacker) : null,
+    to: volume ? toVector(volume.origin) : first ? findChest(first.actor) : new Vector3(),
+    targets: reached.map(({ actor, outcome }) => ({ key: actor.key, feet: actor.spot.clone(), height: actor.figure.height, radius: actor.radius, outcome })),
+  };
+}
+
 const toVector = ([x, y, z]: Vec3Mm) => new Vector3(x, y, z).divideScalar(1000);
+const findStepRadius = (attacker: CrewActor, aim: Aimed) => aim.actor.radius + (attacker.view.look?.slots.main === null ? findShieldRadius(aim) : 0);
+/// Захист почнеться вже після замаху, тож про нього питаємо план, а не позу цілі.
+const findShieldRadius = ({ target, actor: { view, person } }: Aimed) =>
+  view.look?.slots.off !== "shield" || person.isDown ? 0 : target.reaction === "dodge" ? SHIELD_RADIUS.block : person.isFighting ? SHIELD_RADIUS.stance : 0;
 const findGap = (left: CrewActor, right: CrewActor) => left.spot.distanceTo(right.spot) - left.radius - right.radius;

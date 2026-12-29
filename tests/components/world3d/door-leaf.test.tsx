@@ -81,12 +81,40 @@ describe("вибір завіс", () => {
     expect(describeDoor(barrel(-1000), barrel(1000))).toBe("-1/-1");
   });
 
+  it("велика власна модель здалеку теж забирає свій бік", () => {
+    const model = { id: "own", kind: "asset", assetId: 7, version: 1, at: [-10_500, 0, 600], yaw: 0, size: [4000, 2000, 100] } as const;
+    expect([1, 5].map((scale) => describeDoor({ ...model, scale } as unknown as WorldNode))).toEqual(["1/-1", "1/1"]);
+  });
+
   it("коли речі стоять обабіч дверей з обох граней, лягає двома половинками назовні", () => {
     const crowd = [-1000, 1000].flatMap((x) => [barrel(x), barrel(x, -600)]);
     expect(describeDoor(...crowd)).toBe("1/-1,1");
     expect(describeDoor(...crowd.toReversed())).toBe("1/-1,1");
     const opened: Door = { name: "", wall, opening: door, nodes: [wall, ...crowd] };
     expect(Math.min(...listLeafSpots(opened, "open").map(({ x }) => Math.abs(x)))).toBeGreaterThanOrEqual(door.width / 2);
+  });
+
+  const describeChosen = (choice: Partial<WallOpening>, ...nodes: WorldNode[]) => describeSwings(findWallSwings({ ...wall, openings: [{ ...door, ...choice }] }, nodes));
+
+  it("вибір майстра важить більше за вільне місце, а решту двері обирають самі", () => {
+    const crowd = [barrel(-1500), barrel(1500)];
+    expect(describeChosen({ hinge: "left", swing: "out" }, ...crowd)).toBe("1/-1");
+    expect(describeChosen({ hinge: "right" }, barrel(1500))).toBe("-1/1");
+    expect(describeChosen({ swing: "out" }, barrel(-1500))).toBe("1/1");
+    expect(describeChosen({ leaves: 1 }, barrel(-1500))).toBe("1/1");
+    expect(describeChosen({ leaves: 2 })).toBe("1/-1,1");
+    expect(describeChosen({ swing: "in" }, ...[-1000, 1000].map((x) => barrel(x, -600)))).toBe("-1/-1,1");
+  });
+
+  it("широкі двері теж бувають з однією стулкою", () => {
+    expect(describeChosen({ width: 2600 })).toBe("1/-1,1");
+    expect(describeChosen({ width: 2600, leaves: 1 })).toBe("1/-1");
+    expect(describeChosen({ width: 2600, hinge: "right" })).toBe("1/1");
+  });
+
+  it("назовні — від кімнати, з якого боку стіни вона б не була", () => {
+    const room = (z: number): WorldNode => ({ id: "room", kind: "zone", at: [0, 0, z], yaw: 0, size: [8000, 3000, 6000], use: "interior" });
+    expect([describeChosen({ swing: "out" }, room(3000)), describeChosen({ swing: "in" }, room(3000)), describeChosen({ swing: "in" }, room(-3000))]).toEqual(["-1/-1", "1/-1", "-1/-1"]);
   });
 
   it("оминає ріг стіни й перпендикулярну стіну", () => {
@@ -112,6 +140,9 @@ describe("вибір завіс", () => {
     const [free] = show(barrel(3500));
     expect(show(barrel(3400))[0]).toBe(free);
     expect(show(barrel(-1500))[0]).not.toBe(free);
+    const [known] = show();
+    world.show([{ ...wall, openings: [{ ...door, swing: "in" }] }], EMPTY_RUNTIME);
+    expect(findLeafPart()[0]).not.toBe(known);
     world.dispose();
   });
 });

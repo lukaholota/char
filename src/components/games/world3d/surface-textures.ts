@@ -12,26 +12,27 @@ export const SHEET_SIDES: Record<SheetSet, number> = { light: 256, high: 512, ul
 
 export type SurfaceTextures = { color: WebGLArrayRenderTarget; detail: WebGLArrayRenderTarget; dispose: () => void };
 
-const createTarget = (side: number, anisotropy: number) =>
-  new WebGLArrayRenderTarget(side, side, SURFACE_LAYERS.length, {
+const createTarget = (side: number, anisotropy: number, layers: number = SURFACE_LAYERS.length) =>
+  new WebGLArrayRenderTarget(side, side, layers, {
     type: UnsignedByteType, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: false, anisotropy,
   });
+
+export const findStorage = (renderer: WebGLRenderer, target: WebGLArrayRenderTarget) => (renderer.properties.get(target.texture) as { __webglTexture: WebGLTexture }).__webglTexture;
 
 /// three виділяє лише нульовий рівень, а дрібні добудовує згодом: Metal тоді тримає обидві копії. Незмінне сховище одразу має всі рівні.
 function allocateLevels(renderer: WebGLRenderer, target: WebGLArrayRenderTarget) {
   renderer.initRenderTarget(target);
   const gl = renderer.getContext() as WebGL2RenderingContext;
-  const { __webglTexture: texture } = renderer.properties.get(target.texture) as { __webglTexture: WebGLTexture };
-  renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+  renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, findStorage(renderer, target));
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(target.width) + 1, gl.RGBA8, target.width, target.height, target.depth);
   renderer.state.unbindTexture();
 }
 
-export async function paintSurfaceTextures(renderer: WebGLRenderer, sheets: SheetSet, isCurrent: () => boolean): Promise<SurfaceTextures | null> {
+export async function paintSurfaceTextures(renderer: WebGLRenderer, sheets: SheetSet, isCurrent: () => boolean, extraLayers = 0): Promise<SurfaceTextures | null> {
   const side = SHEET_SIDES[sheets];
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const detailSide = side < 512 ? side / 2 : side;
-  const targets = [createTarget(side, anisotropy), createTarget(detailSide, anisotropy)] as const;
+  const targets = [createTarget(side, anisotropy, SURFACE_LAYERS.length + extraLayers), createTarget(detailSide, anisotropy)] as const;
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const plane = new PlaneGeometry(2, 2);
@@ -85,5 +86,26 @@ export async function paintSurfaceTextures(renderer: WebGLRenderer, sheets: Shee
   if (photos) releasePhotos(photos);
   renderer.setRenderTarget(previous);
   release();
-  return { color: targets[0], detail: targets[1], dispose };
+  const textures: SurfaceTextures = { color: targets[0], detail: targets[1], dispose: () => { textures.color.dispose(); textures.detail.dispose(); } };
+  return textures;
+}
+
+/// Сховище набору незмінне, тож більше шарів — це нове сховище з копією готових, без повернення пікселів у памʼять сторінки.
+export function growColorLayers(renderer: WebGLRenderer, textures: SurfaceTextures, layers: number) {
+  const { color } = textures;
+  const next = createTarget(color.width, color.texture.anisotropy, layers);
+  allocateLevels(renderer, next);
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  const frame = gl.createFramebuffer()!;
+  renderer.state.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  renderer.state.bindTexture(gl.TEXTURE_2D_ARRAY, findStorage(renderer, next));
+  for (let level = 0; color.width >> level; level += 1) for (let layer = 0; layer < color.depth; layer += 1) {
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, findStorage(renderer, color), level, layer);
+    gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, level, 0, 0, layer, 0, 0, color.width >> level, color.width >> level);
+  }
+  renderer.state.unbindTexture();
+  renderer.state.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(frame);
+  color.dispose();
+  textures.color = next;
 }

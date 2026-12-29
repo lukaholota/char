@@ -14,9 +14,9 @@ export class TailSway {
   private readonly last = { spot: new Vector3(), yaw: NaN };
   private clock: number;
 
-  constructor(private readonly rig: HeroRig, bones: readonly SwayBone[], seed: number) {
+  constructor(private readonly rig: HeroRig, bones: readonly SwayBone[], seed: number, private readonly base = "pelvis") {
     this.bones = bones.map(({ name }) => rig.findBone(name));
-    this.rests = ["pelvis", ...bones.map(({ name }) => name)].map(rig.findRest);
+    this.rests = [base, ...bones.map(({ name }) => name)].map(rig.findRest);
     this.clock = seed % 7;
   }
 
@@ -24,11 +24,11 @@ export class TailSway {
     if (!seconds) return;
     this.clock += seconds;
     this.follow(place, seconds);
-    const { rig, bones, clock, behind } = this;
-    const [turn, step, spot] = [rig.findTurn("pelvis").clone(), new Quaternion(), new Vector3()];
+    const { rig, bones, base, clock, behind } = this;
+    const [turn, step, spot] = [rig.findTurn(base).clone(), new Quaternion(), new Vector3()];
     bones.forEach((bone, link) => {
       const wave = Math.sin(clock * 0.9 - link * 0.55) * 0.05 * (1 + link * 0.35) + Math.sin(clock * 2.3 - link * 0.8) * 0.012 * link;
-      const parent = link ? bones[link - 1] : rig.findBone("pelvis");
+      const parent = link ? bones[link - 1] : rig.findBone(base);
       spot.copy(this.rests[link + 1]).sub(this.rests[link]).applyQuaternion(rig.turns[parent]).add(rig.spots[parent]);
       turn.multiply(step.setFromAxisAngle(UP, wave + behind.turn + wind.x * 0.01)).multiply(step.setFromAxisAngle(ASIDE, Math.sin(clock * 0.6 - link * 0.4) * 0.025 + behind.lift));
       rig.turns[bone].copy(turn);

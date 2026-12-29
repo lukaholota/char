@@ -43,7 +43,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
         </div>
         {isPlayerView ? <CreaturePortrait creature={creature} /> : null}
         <div className={cn("grid grid-cols-1 content-start gap-4", isSplit && SPLIT_COLUMN)}>
-          {isSplit && target ? <RollTargetButton control={target} /> : null}
+          {isSplit && target ? <RollTargetButton control={target} onLeave={onClose} /> : null}
           {naming && creature ? <CreaturePlayerNameEditor key={`${creature.id}-${naming.value}`} control={naming} realName={realName} /> : null}
           {cutout && creature ? <CreatureImageSection key={creature.id} sessionId={sessionId} creature={creature} cutout={cutout} /> : null}
           {borderColor ? <TokenBorderColorPicker control={borderColor} /> : null}
@@ -62,7 +62,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
         )}
         {target && !isSplit ? (
           <div className="sticky bottom-0 -mx-6 border-t border-white/10 bg-slate-950 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
-            <RollTargetButton control={target} />
+            <RollTargetButton control={target} onLeave={onClose} />
           </div>
         ) : null}
       </DialogContent>
@@ -79,7 +79,7 @@ export function CreatureSheet({ creature, controls }: { creature: MapCreatureVie
       {controls.target ? <RollTargetButton control={controls.target} /> : null}
       {controls.hitPoints ? <MapCreatureHitPoints control={controls.hitPoints} /> : null}
       {controls.controller ? <ControllerPicker control={controls.controller} /> : null}
-      <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
+      {creature.creatureKey === null ? <CreaturePortrait creature={creature} /> : <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />}
       {controls.resources ? <MapCreatureResources key={`resources-${creature.id}`} control={controls.resources} /> : null}
       {controls.conditions ? <TokenConditionToggles control={controls.conditions} /> : null}
     </>

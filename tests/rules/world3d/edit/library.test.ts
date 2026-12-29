@@ -12,6 +12,7 @@ import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 import { listWorldThings } from "@/rules/world3d/things";
+import { rotateFlat } from "@/rules/world3d/units";
 import { createIds } from "./helpers";
 import { findBlockedPassages, findCollisions } from "./passages";
 
@@ -65,6 +66,22 @@ describe("бібліотека збірок", () => {
       const thickness = Math.max(...walls.map((wall) => wall.size[2]));
       for (const [edge, wall] of [[cut.at[axis] - size / 2, Math.min(...across)], [cut.at[axis] + size / 2, Math.max(...across)]]) expect(Math.abs(edge - wall), `край виїмки ${edge}, стіна ${wall}`).toBeLessThan(thickness / 2);
     }
+  });
+
+  it("стільці й крісла поруч зі столом чи вогнищем дивляться на нього, а не спинкою", () => {
+    const seats = LIBRARY_ASSEMBLIES.flatMap(({ name, build }) => {
+      const props = build().filter((node) => node.kind === "prop");
+      const goals = props.filter(({ model }) => ["table", "roundTable", "desk", "hearth"].includes(model));
+      return props.filter(({ model }) => model === "chair" || model === "armchair").map((seat) => {
+        const away = (goal: WorldNode) => Math.hypot(goal.at[0] - seat.at[0], goal.at[2] - seat.at[2]);
+        const goal = goals.filter(({ at }) => Math.abs(at[1] - seat.at[1]) < 500).sort((a, b) => away(a) - away(b))[0];
+        const face = rotateFlat(0, -1, seat.yaw);
+        const turn = (face.x * (goal.at[0] - seat.at[0]) + face.z * (goal.at[2] - seat.at[2])) / away(goal);
+        return { name: `${name}: ${seat.model} ${seat.at} → ${goal.model}`, away: away(goal), turn };
+      });
+    });
+    expect(seats.filter(({ away }) => away < 1700).length).toBeGreaterThanOrEqual(7);
+    expect(seats.filter(({ away, turn }) => away < 1700 && turn < Math.cos(Math.PI / 6)).map(({ name }) => name)).toEqual([]);
   });
 
   it("перевірка бачить бочку у дверях і скриню в стіні", () => {

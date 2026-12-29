@@ -137,6 +137,8 @@ export class WorldInput {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
+    // macOS не надсилає keyup для літери, відпущеної під затиснутим Cmd.
+    if (event.metaKey) this.held.clear();
     if (event.defaultPrevented || this.host.closest('[aria-hidden="true"]') || !this.host.offsetParent && getComputedStyle(this.host).position !== "fixed") return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]')) return;

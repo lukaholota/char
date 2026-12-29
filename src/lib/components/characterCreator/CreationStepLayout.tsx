@@ -39,7 +39,7 @@ export function CreationStepLayout({ header, ruleLink, steps, currentStep, progr
 
       <Card className="border-none bg-transparent shadow-none">
         <CardContent className="grid gap-3 p-0 sm:gap-4 md:grid-cols-[1fr,300px]">
-          <div className="glass-panel border-gradient-rpg space-y-3 rounded-xl p-3 sm:space-y-4 sm:p-4 md:p-5">
+          <div className="glass-panel border-gradient-rpg min-w-0 space-y-3 rounded-xl p-3 sm:space-y-4 sm:p-4 md:p-5">
             {ruleLink}
             <NextStepHintProvider onHintChange={onHintChange}>
               {children}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSpellKey, getAllSpells } from "@/lib/spellsData";
 import type { EffectPresentation } from "@/rules/world3d/spells/effect-steps";
-import { findFrontMs, findStart, SHAFT_FALLS_MS } from "@/rules/world3d/spells/effect-timing";
+import { findFrontMs, findStart, scheduleEffect, SHAFT_FALLS_MS } from "@/rules/world3d/spells/effect-timing";
 import { findPresentation } from "@/rules/world3d/spells/find-presentation";
 import { listSpellChoices } from "@/rules/world3d/spells/spell-choices";
 
@@ -12,6 +12,9 @@ function* listShown(ruleset: "RULES_2014" | "RULES_2024") {
   for (const spell of [null, ...new Set(getAllSpells(ruleset).map(buildSpellKey))]) for (const choice of [null, ...(spell ? listSpellChoices(ruleset, spell).map(({ key }) => key) : [])])
     for (const damageType of DAMAGE) for (const shape of SHAPES) yield { name: [spell, choice, damageType, shape.hasVolume ? "зона" : shape.hasFlight ? "постріл" : "дотик"].join(" "), shown: findPresentation({ ruleset, spell, choice, damageType, isHealing: false, ...shape }) };
 }
+
+/// Замах героя перед закляттям і межа, що лишає запас на старт показу до повної секунди.
+const [SWING_MS, SOON_MS] = [380, 920];
 
 /// Коли крок торкається цілі відносно удару: те, що падає згори, ще має долетіти.
 const listTouches = ({ steps, windupMs }: EffectPresentation) => steps.flatMap((step) => {
@@ -28,5 +31,13 @@ describe.each(["RULES_2014", "RULES_2024"] as const)("число не раніш
       return Math.min(...touches.map(({ at }) => at)) > number || touches.some(({ at, isFalling }) => isFalling && at > number);
     });
     expect(early.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("наслідок видно швидше за секунду після кубиків навіть через усе поле", () => {
+    const late = [...listShown(ruleset)].filter(({ shown }) => {
+      const wait = Math.max(0, SWING_MS - shown.windupMs);
+      return wait + scheduleEffect(shown, [90]).impact + findFrontMs(shown.steps, 0) > SOON_MS;
+    });
+    expect(late.map(({ name }) => name)).toEqual([]);
   });
 });

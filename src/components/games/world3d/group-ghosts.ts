@@ -1,5 +1,5 @@
 import { Group, InstancedMesh, LatheGeometry, Matrix4, MeshBasicMaterial, RingGeometry, Vector2, type BufferGeometry, type Material } from "three";
-import { GROUP_LIMIT } from "@/rules/world3d/protocol";
+import { GROUP_LIMIT } from "@/rules/world3d/path";
 import type { Body } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 

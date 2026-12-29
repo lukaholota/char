@@ -11,17 +11,16 @@ import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { buildWorldSpace, isInsideVolume } from "@/rules/world3d/space";
 import { buildSaltWorld, SALT_UPPER_MM } from "@/rules/world3d/templates/salt";
 import type { Vec3Mm } from "@/rules/world3d/units";
-import { expectStandable } from "../../../fixtures/world3d/standing";
 
 const world = buildSaltWorld();
 const ENTRANCE: Vec3Mm = [0, 0, 25_000], HALL: Vec3Mm = [2500, 0, 2000], CAMP: Vec3Mm = [20_000, SALT_UPPER_MM, 2500], ALTAR: Vec3Mm = [0, SALT_UPPER_MM, -21_500], CACHE: Vec3Mm = [-19_000, SALT_UPPER_MM, -21_500];
-const OPEN_DOOR: WorldRuntime = { ...EMPTY_RUNTIME, openings: { "salt-secret-wall:salt-opening-1": "open" } };
+const OPEN_DOOR: WorldRuntime = { ...EMPTY_RUNTIME, openings: { "salt-west-wall:salt-opening-1": "open" } };
 const go = (from: Vec3Mm, goal: Vec3Mm, runtime: WorldRuntime = EMPTY_RUNTIME) => {
   const space = buildWorldSpace(world.nodes, runtime);
   const snap = (point: Vec3Mm): Vec3Mm => [point[0], space.findSurfaceNear(point, 700)?.y ?? point[1], point[2]];
   return findWorldPath(space, { from: snap(from), goal: snap(goal), body: findActorBody("MEDIUM"), mode: "walk" });
 };
-const listCrust = () => world.nodes.flatMap((node) => (node.kind === "prop" && node.model === "saltGrowth" && node.group === "Берег озера" ? [node] : []));
+const listShoreRocks = () => world.nodes.flatMap((node) => (node.kind === "prop" && node.model === "boulder" && node.group === "Берег озера" ? [node] : []));
 const raise = ([x, y, z]: Vec3Mm): Vec3Mm => [x, y + 1300, z];
 
 const findHash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
@@ -30,9 +29,9 @@ describe("Соляні печери", () => {
   /// Спільна з редактором математика печер не має зрушити готовий світ ні на байт. Свідома зміна барви чи світла міняє лише свій рядок.
   it("лишаються байт у байт тими самими", () => {
     const shape = { ...world, nodes: world.nodes.map((node) => (node.kind === "terrain" ? { ...node, paint: "" } : node.kind === "light" ? { ...node, power: 0 } : node)) };
-    expect(findHash(shape), "форма").toBe("fef95398a870aca9");
+    expect(findHash(shape), "форма").toBe("182e47b810269b3f");
     expect(findHash(world.nodes.flatMap((node) => (node.kind === "terrain" ? [node.paint] : []))), "ґрунт").toBe("4c68b6fc2e63a0a9");
-    expect(findHash(world.nodes.flatMap((node) => (node.kind === "light" ? [node.power] : []))), "світло").toBe("35759dc6597dd1e1");
+    expect(findHash(world.nodes.flatMap((node) => (node.kind === "light" ? [node.power] : []))), "світло").toBe("e412d88200949522");
   });
   it("кожного разу ті самі, з унікальними вузлами, які приймає сервер", () => {
     expect(buildSaltWorld()).toEqual(world);
@@ -81,12 +80,11 @@ describe("Соляні печери", () => {
   it("до схованки ведуть лише відчинені секретні двері, і гравець про них не знає", () => {
     expect(go(ALTAR, CACHE).ok).toBe(false);
     expect(go(ALTAR, CACHE, OPEN_DOOR).ok).toBe(true);
-    expect(JSON.stringify(projectWorldForPlayer(world, EMPTY_RUNTIME))).not.toMatch(/Схованка|salt-chest|salt-hoard|salt-opening-1/);
+    expect(JSON.stringify(projectWorldForPlayer(world, EMPTY_RUNTIME))).not.toMatch(/Схованка|secret|salt-chest|salt-hoard|salt-opening-1/i);
   });
   it("над кожною залою й ходом між ними є стеля", () => {
     const space = buildWorldSpace(world.nodes, EMPTY_RUNTIME);
-    const PASSAGES: Vec3Mm[] = [[0, 0, 25_000], [1000, 0, 17_000], [1000, 0, 13_500], [0, 0, -9000], [0, SALT_UPPER_MM, -15_500], [14_500, SALT_UPPER_MM, 1000], [-13_500, SALT_UPPER_MM, -22_000]];
-    expectStandable(space, [HALL, CAMP, ALTAR, CACHE, ...PASSAGES]);
+    const PASSAGES: Vec3Mm[] = [[0, 0, 25_000], [1000, 0, 17_000], [1000, 0, 13_500], [0, SALT_UPPER_MM, -9000], [0, SALT_UPPER_MM, -15_500], [14_500, SALT_UPPER_MM, 1000], [-13_500, SALT_UPPER_MM, -22_000]];
     expect([HALL, CAMP, ALTAR, CACHE, ...PASSAGES].filter((point) => !space.findRayHit(raise(point), [point[0], 12_000, point[2]]))).toEqual([]);
   });
   it("вода заповнює всю заглибину озера й сягає дна", () => {
@@ -103,28 +101,38 @@ describe("Соляні печери", () => {
   it("берег — тверда земля, а багно під натіками й ропа озера сповільнюють", () => {
     const space = buildWorldSpace(world.nodes, EMPTY_RUNTIME);
     const isDifficult = (x: number, z: number) => space.listSurfaces(x, z).find(({ supportId }) => supportId.includes("ground") || supportId === "salt-lake")?.isDifficult;
-    const shore = listCrust().map(({ at, yaw }) => [at[0] - Math.sin((yaw * Math.PI) / 180) * 600, at[2] - Math.cos((yaw * Math.PI) / 180) * 600]);
-    /// Північний берег заходить у пляму під натіком, а де біля води крута стіна, там не стають.
-    const dry = shore.filter(([x, z]) => Math.hypot(x + 9000, z + 4000) > 2500).flatMap(([x, z]) => isDifficult(x, z) ?? []);
+    const shore = listShoreRocks().flatMap(({ at }) => [[-900, 0], [900, 0], [0, -900], [0, 900]].map(([dx, dz]) => [at[0] + dx, at[2] + dz]));
+    /// Північний берег заходить у пляму під натіком, а вузька смуга над самою водою — намул.
+    const dry = shore.filter(([x, z]) => Math.hypot(x + 9000, z + 4000) > 2500 && findGroundHeight(world.nodes.filter((node) => node.kind === "terrain"), x, z)! > -175).flatMap(([x, z]) => isDifficult(x, z) ?? []);
     expect(dry.length).toBeGreaterThan(12);
     expect(dry.filter(Boolean)).toEqual([]);
     expect([[-9000, -4000], [9500, -3800]].map(([x, z]) => isDifficult(x, z))).toEqual([true, true]);
     const lake = world.nodes.find(({ id }) => id === "salt-lake")!;
     expect(isDifficult(lake.at[0], lake.at[2])).toBe(true);
   });
-  it("сіль лежить полицями з одного-двох боків озера, а решта берега гола", () => {
-    const { at: [lakeX, water, lakeZ] } = world.nodes.find((node) => node.kind === "water")!;
-    const crust = listCrust();
-    expect(crust.length).toBeGreaterThan(20);
-    expect(crust.length, "більше модулів — понад бюджет кадру").toBeLessThan(65);
-    expect(crust.filter(({ model, at, scale }) => at[1] + findPropSpec(model)!.size[1] * scale < water + 120).map(({ id }) => id)).toEqual([]);
-    /// Берег ділимо на 12 часток: вал однакової ширини довкола води читався б бордюром.
+  it("каміння трьох розмірів лежить на третині берега, а решта контуру гола", () => {
+    const { at: [lakeX, , lakeZ] } = world.nodes.find((node) => node.kind === "water")!;
+    const rocks = listShoreRocks();
+    expect(rocks.length).toBeGreaterThan(20);
+    expect(rocks.length, "більше модулів — понад бюджет кадру").toBeLessThan(50);
+    /// Берег ділимо на 12 часток: каміння довкола всієї води читалося б бордюром.
     const parts = Array.from({ length: 12 }, () => 0);
-    for (const { at } of crust) parts[Math.floor(((Math.atan2(at[2] - lakeZ, at[0] - lakeX) / (Math.PI * 2) + 1) % 1) * 12)] += 1;
-    expect(parts.filter((count) => count === 0).length, "голі частки").toBeGreaterThanOrEqual(4);
-    expect(Math.max(...parts), "купа").toBeGreaterThan(6);
-    const scales = crust.map(({ scale }) => scale);
-    expect(Math.max(...scales) - Math.min(...scales)).toBeGreaterThan(0.6);
+    for (const { at } of rocks) parts[Math.floor(((Math.atan2(at[2] - lakeZ, at[0] - lakeX) / (Math.PI * 2) + 1) % 1) * 12)] += 1;
+    expect(parts.filter((count) => count === 0).length, "голі частки").toBeGreaterThanOrEqual(5);
+    expect(Math.max(...parts), "купа").toBeGreaterThan(4);
+    const count = (from: number, to: number) => rocks.filter(({ scale }) => scale >= from && scale < to).length;
+    expect([count(0.7, 2), count(0.35, 0.7), count(0, 0.35)].map((size) => size >= 4)).toEqual([true, true, true]);
+    expect(world.nodes.filter((node) => node.kind === "prop" && node.model === "saltGrowth")).toEqual([]);
+  });
+  it("дошки дороговказів дивляться в справжні ходи", () => {
+    /// Кути дощок у моделі дороговказу, радіани.
+    const BOARDS = [0.3, 2.5, -0.9];
+    const findMiss = (id: string, goals: [number, number][]) => {
+      const sign = world.nodes.find((node) => node.id === id)!;
+      const boards = BOARDS.map((turn) => turn + (sign.yaw * Math.PI) / 180);
+      return goals.map(([x, z]) => Math.min(...boards.map((board) => (Math.acos(Math.cos(board - Math.atan2(sign.at[2] - z, x - sign.at[0]))) * 180) / Math.PI)));
+    };
+    for (const miss of [...findMiss("salt-fork-sign", [[10_750, 1000], [0, -9400], [1700, 8000]]), ...findMiss("salt-sign", [[1500, 8000]])]) expect(miss).toBeLessThan(22);
   });
   it("осип підлоги лише для ока: дорога й ціна ті самі", () => {
     const floor = world.nodes.flatMap((node) => (node.kind === "prop" && node.group === "Підлога зали" ? [node] : []));

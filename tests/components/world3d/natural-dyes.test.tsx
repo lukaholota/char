@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { buildLookFromRecipe } from "@/components/games/world3d/hero/look-from-recipe";
 import { LOOK_PANELS } from "@/components/games/world3d/workshop/LookPanels";
@@ -11,6 +11,7 @@ const undyed = { ...DEFAULT_APPEARANCE, dyes: {} };
 
 it("зразок непофарбованої тканини має колір матеріалу, а не порожній", () => {
   render(<WearPanel look={undyed} change={vi.fn()} settle={vi.fn()} play={vi.fn()} />);
+  fireEvent.click(screen.getByRole("radio", { name: "Кольори" }));
   const samples = within(screen.getByRole("radiogroup", { name: "Що фарбуємо" })).getAllByRole("radio").map((radio) => radio.querySelector("span")!.style.backgroundColor);
   expect(samples).toHaveLength(7);
   expect(samples).not.toContain("");

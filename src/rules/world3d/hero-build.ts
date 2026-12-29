@@ -20,17 +20,21 @@ const KINS = ["african", "asian", "caucasian"] as const;
 
 const splitAround = (value: number) => [Math.max(0, 1 - value * 2), 1 - Math.abs(value * 2 - 1), Math.max(0, value * 2 - 1)] as const;
 
+const clampShare = (value: number) => Math.min(1, Math.max(0, value));
+
 /// Які загальні форми тіла змішати для однієї статі; назви — ключі пакетів body-male й body-female.
+/// Вихід мʼязів і ваги за 0…1 додається від середини кожної осі: добуток двох виходів роздував одяг у кулю.
 export function listBodyMorphs(build: HeroBuild): MorphShare[] {
   const [muscles, weights] = [splitAround(build.muscle), splitAround(build.weight)];
+  const [inMuscles, inWeights] = [splitAround(clampShare(build.muscle)), splitAround(clampShare(build.weight))];
   const oldness = Math.max(0, build.age * 2 - 1);
   const [low, , high] = splitAround(build.tallness);
   const [plain, , ideal] = splitAround(build.proportions);
   const [small, , large] = splitAround(build.bust);
-  const strength = muscles[2];
+  const strength = inMuscles[2];
   const total = KINS.reduce((sum, kin) => sum + build.kin[kin], 0) || 1;
   const morphs: MorphShare[] = [
-    ...MUSCLES.flatMap((muscle, at) => WEIGHTS.map((weight, by) => ({ name: `${muscle}/${weight}`, share: muscles[at] * weights[by] }))),
+    ...MUSCLES.flatMap((muscle, at) => WEIGHTS.map((weight, by) => ({ name: `${muscle}/${weight}`, share: inMuscles[at] * inWeights[by] + (by === 1 ? muscles[at] - inMuscles[at] : 0) + (at === 1 ? weights[by] - inWeights[by] : 0) }))),
     ...KINS.map((kin) => ({ name: kin, share: build.kin[kin] / total - (kin === "caucasian" ? oldness : 0) })),
     { name: "kinOld", share: oldness },
     ...([["minheight", low], ["maxheight", high]] as const).flatMap(([name, share]) => [{ name: `maxmuscle/${name}`, share: share * strength }, { name: `averagemuscle/${name}`, share: share * (1 - strength) }]),

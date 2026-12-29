@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { isChunkLoadError, reloadIfOnline } from "@/lib/offline/chunk-load-error";
+import { holdWorld } from "../world-hold";
 import { useTrialWindow } from "./model-trial";
 
 type LoadWorkshop<Props> = () => Promise<ComponentType<Props>>;
@@ -17,6 +18,7 @@ const FULL_SCREEN = "inset-0 left-0 top-0 flex h-dvh max-h-none w-full max-w-non
 export function WorkshopDialog<Props extends object>({ isOpen, onOpenChange, unsaved = null, ...shell }: DialogProps<Props>) {
   const { isAsking, change } = useCloseGuard(onOpenChange, unsaved);
   useTrialWindow(isOpen, () => onOpenChange(false));
+  useEffect(() => (isOpen ? holdWorld("майстерня") : undefined), [isOpen]);
   return (
     <Dialog open={isOpen} onOpenChange={(next) => void change(next)} enableBackButtonClose={!isAsking} keepUrlOnClose>
       <DialogContent data-safe-dialog={undefined} aria-describedby={undefined} className={FULL_SCREEN} closeLabel="Закрити майстерню" showClose={false}>

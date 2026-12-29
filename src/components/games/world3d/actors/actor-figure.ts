@@ -2,7 +2,7 @@ import type { Group, Vector3 } from "three";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { ActName } from "../motion/hero-motion";
 
-export type FigureBearing = { spot: Vector3; yaw: number; speed: number; way?: WorldActorView["mode"]; stride?: number; lookAt: Vector3 | null; camera: Vector3; cameraPitch: number };
+export type FigureBearing = { spot: Vector3; yaw: number; speed: number; way?: WorldActorView["mode"]; stride?: number; lookAt: Vector3 | null; lookRadius?: number; camera: Vector3; cameraPitch: number };
 
 /// Однакова поведінка для портретної фігурки й повної моделі: гра не знає, що саме стоїть на полі.
 export interface ActorFigure {
@@ -11,6 +11,8 @@ export interface ActorFigure {
   update(bearing: FigureBearing, wind: Vector3, seconds: number): void;
   /// Секунди до дотику: ефект, звук і число шкоди чекають на нього.
   play(act: ActName): number;
+  /// Ті самі секунди, ще до початку дії; немає — фігура їх наперед не знає.
+  findContact?(act: ActName): number;
   /// Де у світі долоня, з якої вилітає стріла чи закляття; питати в мить дотику. null — тіла ще немає.
   findForwardHand?(): Vector3 | null;
   setDown(isDown: boolean, isInstant: boolean): void;

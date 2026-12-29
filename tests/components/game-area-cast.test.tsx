@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { showSheetPers, useSheetPersStore } from "@/lib/stores/sheetPersStore";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
@@ -74,6 +75,27 @@ describe("каст заклинання з областю", () => {
     castOnArea(cast, { creatureIds: [3, 4], persIds: [7] });
     expect(useAreaCastStore.getState().cast).toBeNull();
     expect(useDiceUIStore.getState().rollContext).toMatchObject({ title: "Вогняна куля", areaTargets: { creatureIds: [3, 4], persIds: [7] }, autoRollKey: "damage" });
+    unregister();
+  });
+
+  it("зону бере з книги героя, чий лист відкрито: у сусіднього героя свій розмір і своя памʼять", async () => {
+    enterRoom();
+    useGameSessionStore.setState({ active: { id: 2, name: "Кімната" } });
+    resetLiveSession(2);
+    useGameSessionLiveStore.setState({ view: { id: 2, myRole: "PLAYER", myUserId: 1, members: [{ userId: 1, persId: 14 }, { userId: 1, persId: 16 }, { userId: 2, persId: 15 }], creatures: [] } as unknown as GameSessionView });
+    mocks.listAreaSpellsAction.mockImplementation(async (_sessionId, persId) => ({ ok: true, value: { ruleset: persId === 16 ? "RULES_2024" : "RULES_2014", spells: [{ ...fireballArea, sizeFeet: persId ?? 5 }] } }));
+    const unregister = registerReadyMapBoard(2, true);
+    const findSizeFor = async (persId: number) => {
+      showSheetPers({ persId, name: "Герой" });
+      expect(await startAreaCast({ ...fireball, targetSave: { ...fireball.targetSave!, spell: { engName: "Fireball", level: 3, ruleset: persId === 16 ? "RULES_2024" : "RULES_2014" } } })).toBe(true);
+      return useAreaCastStore.getState().cast!.area.sizeFeet;
+    };
+    expect(await findSizeFor(14)).toBe(14);
+    expect(await findSizeFor(16)).toBe(16);
+    expect(await findSizeFor(14)).toBe(14);
+    expect(await findSizeFor(15)).toBe(5);
+    expect(mocks.listAreaSpellsAction.mock.calls).toEqual([[2, 14], [2, 16], [2, undefined]]);
+    useSheetPersStore.setState({ pers: null });
     unregister();
   });
 

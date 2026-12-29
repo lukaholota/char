@@ -5,7 +5,6 @@ import { buildArc, toFlat } from "@/rules/world3d/edit/outline";
 import { buildWallChain } from "@/rules/world3d/edit/walls";
 import { roundVec, toRadians, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
-import { nameFreeGroup } from "../editor-actions";
 import type { EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
@@ -13,7 +12,7 @@ import { findAim, findMarks, findScreenCenter, isOnBuilt } from "./aim";
 import { PathDraft } from "./path-draft";
 
 const HINTS = {
-  wall: "Натискайте точки кутів: перша точка замикає контур, «Готово» завершує. Enter теж завершує, Backspace прибирає останню точку.",
+  wall: "Протягніть стіну або натискайте кути. Enter — готово, Backspace — прибрати останній кут.",
   bridge: "Натисніть один берег, потім другий — або протягніть між ними.",
 };
 const SHORT_WALL = "Стіна закоротка: відведіть другу точку далі.";
@@ -80,6 +79,8 @@ export class LineTool implements EditorTool {
     else this.editor.showGesture(this.build(this.path.points, false));
   }
 
+  get isDrawing() { return this.path.points.length > 0; }
+
   finish = () => this.place(false);
   cancel = () => {
     this.isDragging = false;
@@ -98,8 +99,6 @@ export class LineTool implements EditorTool {
     const edits = this.build(path.points, isClosed);
     this.cancel();
     if (!edits || !editor.commit(this.id === "wall" ? "Стіни" : "Міст", edits)) return editor.notify(this.id === "wall" ? SHORT_WALL : "Береги надто близько для моста.", true);
-    const group = isClosed && edits.put?.[0]?.group;
-    if (group) editor.setOptions("building", { group });
   }
 
   private build(points: readonly Vec3Mm[], isClosed: boolean): NodeEdits | null {
@@ -112,7 +111,7 @@ export class LineTool implements EditorTool {
     const { bulge, ...style } = options.wall;
     const stops = [...points, ...(isClosed ? [points[0]] : [])].map(toFlat);
     const bent = stops.slice(1).reduce((line, to, index) => [...line, ...buildArc(stops[index], to, bulge).slice(1)], [stops[0]]);
-    const marks = { ...(isClosed && { group: nameFreeGroup(this.editor)("Будівля") }), ...findMarks(this.editor, points[0]) };
+    const marks = findMarks(this.editor, points[0]);
     const base = workLevel === "auto" && !isOnBuilt(this.editor, points[0]) ? findCaveWallBase(this.editor.document.nodes, bent, points[0][1]) : points[0][1];
     const walls = buildWallChain(isClosed ? bent.slice(0, -1) : bent, isClosed, base, style, this.editor.makeId, marks);
     return walls.length ? { put: walls } : null;

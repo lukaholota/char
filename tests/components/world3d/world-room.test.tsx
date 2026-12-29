@@ -7,6 +7,7 @@ import { WorldRoom, type WorldRoomProps } from "@/components/games/world3d/World
 
 const { open } = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock("@/components/games/world3d/session/world-session", () => ({ WorldSession: { open } }));
+vi.mock("@/components/games/use-room-hero-sheet", () => ({ useRoomHeroSheetOpener: () => vi.fn() }));
 vi.mock("@/components/games/world3d/WorldCards", () => ({ WorldCards: () => null }));
 vi.mock("@/components/games/world3d/WorldRail", () => ({ WorldRail: () => null }));
 const screenShape = { isLow: false, turns: new Set<() => void>() };
@@ -26,7 +27,7 @@ it("поки сцена складається, з неї можна вийти,
   let finish: (session: { dispose: () => void }) => void = () => {};
   open.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const onExit = vi.fn();
-  const props = { view: roomView, world: {}, snapshot: {}, isFullscreen: false, onFullscreen: vi.fn(), onFail: vi.fn(), onCardOpener: vi.fn(), onExit } as unknown as WorldRoomProps;
+  const props = { view: roomView, world: {}, snapshot: {}, isFullscreen: false, onPortraits: () => {}, onBeside: () => {}, onFullscreen: vi.fn(), onFail: vi.fn(), onExit } as unknown as WorldRoomProps;
   const room = render(<WorldRoom {...props} />);
   expect(screen.getByText("Збираємо сцену…").getAttribute("role")).toBe("status");
   fireEvent.click(screen.getByRole("button", { name: "Скасувати" }));
@@ -41,7 +42,7 @@ it("поки сцена складається, з неї можна вийти,
 function PhoneRoom({ onFullscreen }: { onFullscreen: (isOpen: boolean) => void }) {
   const [isFullscreen, setFullscreen] = useState(false);
   const change = (isOpen: boolean) => { onFullscreen(isOpen); setFullscreen(isOpen); };
-  return <><WorldRoom {...{ view: roomView, world: {}, snapshot: {}, onFail: vi.fn(), onCardOpener: vi.fn(), onExit: vi.fn() } as unknown as WorldRoomProps} isFullscreen={isFullscreen} onFullscreen={change} /><button onClick={() => change(false)}>Згорнути</button></>;
+  return <><WorldRoom {...{ view: roomView, world: {}, snapshot: {}, onPortraits: () => {}, onBeside: () => {}, onFail: vi.fn(), onExit: vi.fn() } as unknown as WorldRoomProps} isFullscreen={isFullscreen} onFullscreen={change} /><button onClick={() => change(false)}>Згорнути</button></>;
 }
 
 it("голос для читача екрана спрацьовує й у порожній кімнаті", () => {
@@ -72,7 +73,7 @@ it.each([
   const [reload, tell] = [vi.fn(), vi.spyOn(toast, "error").mockReturnValue(1)];
   vi.stubGlobal("location", { ...window.location, reload });
   open.mockResolvedValue({ dispose: vi.fn(), refresh: vi.fn(), showPeople: vi.fn(), limitFrames: vi.fn(), context: {}, stage: { rig: { want: { target: { clone: vi.fn() } } } }, crew: { hiddenKey: "x" }, navigator: { followKey: null }, sync: { snapshot: {} } });
-  const props = { view: { ...roomView, canBuildWorlds: true, myRole: "GM" }, world: {}, snapshot: {}, isFullscreen: false, onFullscreen: vi.fn(), onFail: vi.fn(), onCardOpener: vi.fn(), onExit: vi.fn() } as unknown as WorldRoomProps;
+  const props = { view: { ...roomView, canBuildWorlds: true, myRole: "GM" }, world: {}, snapshot: {}, isFullscreen: false, onPortraits: () => {}, onBeside: () => {}, onFullscreen: vi.fn(), onFail: vi.fn(), onExit: vi.fn() } as unknown as WorldRoomProps;
   render(<WorldRoom {...props} />);
   fireEvent.click(await screen.findByRole("button", { name: "Будувати" }));
   await vi.waitFor(() => expect(tell.mock.calls.map(([text]) => text)).toEqual([shown]));

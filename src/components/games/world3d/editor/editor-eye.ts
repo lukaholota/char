@@ -33,6 +33,13 @@ export class EditorEye {
     return { x: ((seen.x + 1) / 2) * width, y: ((1 - seen.y) / 2) * height, depth };
   }
 
+  /// Чи дивиться майстер на стіну ззаду: тоді її «ліворуч» для нього праворуч.
+  isSeenFromBack({ yaw }: WorldNode): boolean {
+    const [rightX, , rightZ] = this.session.stage.rig.camera.matrixWorld.elements;
+    const along = rotateFlat(1, 0, yaw);
+    return rightX * along.x + rightZ * along.z < 0;
+  }
+
   /// Точка на рівній площині: нею рисують план поверху, де ще нічого не стоїть.
   findOnPlane(spot: ScreenSpot, y: number): Vec3Mm | null {
     const { from, to } = this.aim(spot);

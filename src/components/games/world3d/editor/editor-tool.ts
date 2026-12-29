@@ -7,6 +7,8 @@ export type Grip = { isShift: boolean; isAlt: boolean };
 /// Інструмент знає лише свій жест; спільне — вибір, історію, збереження — тримає WorldEditor.
 export interface EditorTool {
   readonly hint: string;
+  /// Жест уже почато: поруч із ним нічого не показуємо.
+  readonly isDrawing?: boolean;
   tap?(spot: ScreenSpot, grip: Grip): void;
   hover?(spot: ScreenSpot | null, grip: Grip): void;
   /// false — віддати жест камері.

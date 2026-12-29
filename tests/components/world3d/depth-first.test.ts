@@ -43,6 +43,24 @@ describe("глибина наперед", () => {
     expect(listed.map(({ material }) => material)).toEqual([made.get("solid seen"), other, made.get("terrain seen")]);
   });
 
+  it("земля з двох частин: глибина спільна, у кожної свій діапазон і свій колір", () => {
+    const [terrain, near, far] = [createWorldMaterial(shared, "terrain"), new MeshBasicMaterial(), new MeshBasicMaterial()];
+    const depthFirst = new DepthFirst({ solid: createWorldMaterial(shared, "solid"), terrain }, (kind, pass) => createWorldMaterial(shared, kind, pass));
+    depthFirst.pair(terrain, near, far);
+    const [object, geometry] = [new Mesh(new BufferGeometry(), [terrain, near]), new BufferGeometry()];
+    const groups = [{ start: 6, count: 3, materialIndex: 0 }, { start: 0, count: 6, materialIndex: 1 }];
+    const listed = groups.map((group) => ({ object, geometry, group, material: [terrain, near][group.materialIndex] as Material }));
+    const laid: unknown[][] = [];
+    const renderer = { renderBufferDirect: (...[, , , material, , group]: unknown[]) => laid.push([material, group]), renderLists: { get: () => ({ opaque: listed }) } };
+    const { mesh } = depthFirst;
+    mesh.onBeforeRender(renderer as unknown as WebGLRenderer, new Scene(), new PerspectiveCamera(), mesh.geometry, terrain, null as never);
+    const [depth, seen] = depthFirst.looks.map((look) => look(object) as Material[]);
+    expect(laid).toEqual([[depth[0], groups[0]], [depth[0], groups[1]]]);
+    expect(depth[1]).toBe(depth[0]);
+    expect(listed.map(({ material }) => material)).toEqual(seen);
+    expect(seen[1]).toBe(far);
+  });
+
   it("не чіпає кадру, де всіх одягли в один матеріал", () => {
     const { listed, laid, solid, terrain, other } = layOver(new MeshBasicMaterial());
     expect(laid).toEqual([]);

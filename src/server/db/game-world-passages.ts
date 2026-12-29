@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { findPassagePlace, findPassageTarget, findTrapEntry, findTrapRollKeys, isInWaitingTrap, listArmedTraps, listTraps, PASSAGE_USES, tripTrap, type TrapView } from "@/rules/world3d/mechanisms";
+import { findPassagePlace, findPassageTarget, findTrapEntry, findTrapRollKeys, isInWaitingTrap, listArmedTraps, listTraps, PASSAGE_USES, TRAP_STOP, tripTrap, type TrapView } from "@/rules/world3d/mechanisms";
 import type { WorldNode, WorldRuntime, ZoneNode } from "@/rules/world3d/nodes";
 import { isRevealed } from "@/rules/world3d/projection";
-import { buildActorKey, TRAP_STOP, type WorldActorRef, type WorldCommand } from "@/rules/world3d/protocol";
+import { buildActorKey, type WorldActorRef, type WorldCommand } from "@/rules/world3d/protocol";
 import { isInsideVolume } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { listSolidZones } from "@/rules/world3d/zone-space";

@@ -23,11 +23,13 @@ def draw_ring_pull(kit, x, y, side):
     kit.tube(curve(droop, 18), 0.0075, 8)
 
 
-def draw_pool(kit, radius, level, sides, prism=False):
+POOL = ((1, (0.018, 0.027, 0.03)), (0.9, (0.045, 0.064, 0.07)), (0, (0.075, 0.102, 0.108)))
+
+
+def draw_pool(kit, radius, level, sides, prism=False, dyed=False):
     """Стояча вода: посередині відсвічує небом, край під стінкою темний. Той самий ряд — POOL_TINTS у prop-parts.ts."""
-    rings = ((1, (0.018, 0.027, 0.03)), (0.9, (0.045, 0.064, 0.07)), (0, (0.075, 0.102, 0.108)))
-    kit.use("wax", lambda spot: min(rings, key=lambda ring: abs(math.hypot(spot[0], spot[2]) - ring[0] * radius))[1], wear=0)
-    kit.lathe([(share * radius, level) for share, _ in rings], sides, prism=prism)
+    kit.use("wax", lambda spot: min(POOL, key=lambda ring: abs(math.hypot(spot[0], spot[2]) - ring[0] * radius))[1], wear=0, dyed=dyed)
+    kit.lathe([(share * radius, level) for share, _ in POOL], sides, prism=prism)
 
 
 def drive_peg(kit, spot, out, radius=0.008):

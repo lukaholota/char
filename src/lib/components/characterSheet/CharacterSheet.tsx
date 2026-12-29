@@ -3,6 +3,7 @@
 import { SheetPortraitButton } from "@/lib/components/portrait/SheetPortraitButton";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import type { PersWithRelations, CharacterFeaturesGroupedResult } from "@/lib/actions/pers";
+import { askServer } from "@/lib/offline/ask-server";
 import { getCharacterFeaturesGrouped, getCharacterFeaturesGroupedByShareToken, renamePers } from "@/lib/actions/pers";
 import CharacterCarousel, { LAZY_SLIDE_LOADERS } from "./CharacterCarousel";
 import type { SpellSource } from "@/rules/spell-sources";
@@ -133,7 +134,8 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
     if (!token) return;
 
     requireSignIn(() => startCopyTransition(async () => {
-        const result = await copyPersByToken(token);
+        const result = await askServer(copyPersByToken(token));
+        if (!result) return;
         if (result.success && result.persId) {
             toast.success("Персонажа скопійовано до вашого профілю!");
             router.push(`/char/${result.persId}`);
@@ -147,7 +149,8 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
     if (!editShareToken) return;
 
     requireSignIn(() => startAcceptTransition(async () => {
-      const result = await acceptPersEditShareToken(editShareToken);
+      const result = await askServer(acceptPersEditShareToken(editShareToken));
+      if (!result) return;
       if (result.success && result.persId) {
         toast.success("Доступ до редагування надано!");
         router.push(`/char/${result.persId}`);
@@ -165,7 +168,8 @@ export default function CharacterSheet({ pers, spellcastingSources, groupedFeatu
     }
 
     startRenameTransition(async () => {
-      const result = await renamePers(localPers.persId, next);
+      const result = await askServer(renamePers(localPers.persId, next));
+      if (!result) return;
       if (!result.success) {
         toast.error(result.error || "Не вдалося перейменувати");
         return;

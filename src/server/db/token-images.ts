@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { MAP_CREATURE_LIMITS, type MapCreatureRuleset } from "@/rules/game-map-creatures";
 import { findActiveGmSession, signalGameSession, type GameSessionResult } from "@/server/db/game-sessions";
+import { signalCreatureWorlds } from "@/server/db/world-wearers";
 import { deleteStoredImage, storeObjectImage, storeObjectVideo, storeSquareImage, type StoredImageResult } from "@/server/media/image-upload";
 
 export async function findTokenImageKeys(userId: number): Promise<string[]> {
@@ -70,7 +71,9 @@ export async function setMapCreatureImage(sessionId: number, userId: number, cre
   if (imageKey !== null && !(await isOwnTokenImage(userId, imageKey))) return { ok: false, error: "token_image_gone" };
   const creature = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true, customName: true } });
   if (!creature) return { ok: false, error: "creature_gone" };
-  await prisma.gameMapCreature.updateMany({ where: buildCreatureLookFilter(sessionId, creature), data: { customImageKey: imageKey } });
+  const alike = buildCreatureLookFilter(sessionId, creature);
+  await prisma.gameMapCreature.updateMany({ where: alike, data: { customImageKey: imageKey } });
+  await signalCreatureWorlds(prisma, alike);
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };
 }
@@ -78,7 +81,11 @@ export async function setMapCreatureImage(sessionId: number, userId: number, cre
 export async function deleteTokenImage(userId: number, imageKey: string): Promise<GameSessionResult<null>> {
   if (!(await isOwnTokenImage(userId, imageKey))) return { ok: true, value: null };
   const roomsUsingImage = await findRoomsUsingImage(imageKey);
-  await prisma.$transaction([prisma.gameSceneObject.deleteMany({ where: { imageKey } }), prisma.userTokenImage.deleteMany({ where: { userId, imageKey } })]);
+  await prisma.$transaction(async (tx) => {
+    await signalCreatureWorlds(tx, { customImageKey: imageKey });
+    await tx.gameSceneObject.deleteMany({ where: { imageKey } });
+    await tx.userTokenImage.deleteMany({ where: { userId, imageKey } });
+  });
   await Promise.all(roomsUsingImage.map((sessionId) => signalGameSession(sessionId, "session")));
   await deleteStoredImage(imageKey);
   return { ok: true, value: null };

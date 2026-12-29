@@ -39,6 +39,7 @@ import { BestiaryFilterDialog } from "@/components/bestiary/BestiaryFilterDialog
 import { WildshapeFilterSection, WildshapeRowNote } from "@/components/bestiary/BestiaryWildshapePicking";
 import { useWildshapeRatings } from "@/components/bestiary/useWildshapeRatings";
 import { isCommunityCreature, useCreatureMatches, useDeepSearchMatches, useIndexWithCommunityHomebrew, useShuffleSeed } from "@/components/bestiary/useCreatureListing";
+import { MODEL_FILTER_PARAM, useModelledCreatures } from "@/components/bestiary/useModelledCreatures";
 import { useWildshapePicking } from "@/components/bestiary/useWildshapePicking";
 import { BestiarySortMenu } from "@/components/bestiary/BestiarySortMenu";
 import { DEFAULT_CREATURE_SORT, parseCreatureSortMode, sortCreatureListing, type CreatureSortMode } from "@/lib/bestiary-sort";
@@ -66,6 +67,7 @@ type SelectionState = {
   crs: Set<string>;
   source: SourceSelection;
   moves: Set<string>;
+  hasModel: boolean;
   q: string;
   creature: string;
   sort: CreatureSortMode;
@@ -77,10 +79,11 @@ const parseSelection = (params: URLSearchParams): SelectionState => {
   const crs = getParamSet(params, "cr");
   const source = parseSourceSelection(params);
   const moves = getParamSet(params, "move");
+  const hasModel = params.has(MODEL_FILTER_PARAM);
   const q = params.get("q") || "";
   const creature = params.get("creature") || "";
   const sort = parseCreatureSortMode(params.get("sort"));
-  return { types, sizes, crs, source, moves, q, creature, sort };
+  return { types, sizes, crs, source, moves, hasModel, q, creature, sort };
 };
 
 const CREATURE_FORMS = { one: "істота", few: "істоти", many: "істот" };
@@ -108,10 +111,12 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
   const { index, communityCount, findCommunityEntry, homebrewSourceByCreatureId, homebrewSources } = useIndexWithCommunityHomebrew(catalogIndex, ruleset, selection.source.homebrew, homebrewOnly?.sort ?? null);
   const deepMatchKeys = useDeepSearchMatches(selection.q, ruleset);
   const wildshape = useWildshapePicking(ruleset);
+  const { isOffered: canFilterByModel, isOn: hasModelFilter, matches: matchesModelFilter } = useModelledCreatures({ isWanted: selection.hasModel, isCatalog: !homebrewOnly });
   const ratings = useWildshapeRatings(ruleset, wildshape);
 
   const sourceSelection = useMemo(() => (homebrewOnly ? includeHomebrewSource(selection) : selection).source, [selection, homebrewOnly]);
-  const { filtered, hiddenMatches } = useCreatureMatches(index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, wildshape.matches);
+  const matchesExtraFilters = useCallback((entry: CreatureIndexEntry) => wildshape.matches(entry) && matchesModelFilter(entry), [wildshape, matchesModelFilter]);
+  const { filtered, hiddenMatches } = useCreatureMatches(index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, matchesExtraFilters);
 
   const shuffleSeed = useShuffleSeed();
 
@@ -182,10 +187,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
   const clearFilters = () => {
     wildshape.showOnlyEligible(false);
     setParams((next) => {
-      next.delete("type");
-      next.delete("size");
-      next.delete("cr");
-      next.delete("move");
+      for (const name of ["type", "size", "cr", "move", MODEL_FILTER_PARAM]) next.delete(name);
       clearSourceParams(next);
     });
   };
@@ -196,7 +198,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
     selection.crs.size +
     selection.moves.size +
     countSourceFilters(selection.source) +
-    (wildshape.filter.onlyEligible ? 1 : 0);
+    (wildshape.filter.onlyEligible ? 1 : 0) + (hasModelFilter ? 1 : 0);
   const hasActiveFilters = activeFiltersCount > 0;
 
   const availableTypes = useMemo(() => collectCreatureTypes(index), [index]);
@@ -434,6 +436,7 @@ export function BestiaryClient({ ruleset = "RULES_2014", index: catalogIndex, in
           toggleHomebrewSource={(name) => setParams((next) => toggleHomebrewSourceParam(next, name))}
           selectedMoves={selection.moves}
           toggleMove={(move) => toggleParamValue("move", move)}
+          modelFilter={canFilterByModel ? { isOn: hasModelFilter, toggle: () => toggleParamValue(MODEL_FILTER_PARAM, "1") } : null}
           clearFilters={clearFilters}
           extraSection={
             <WildshapeFilterSection

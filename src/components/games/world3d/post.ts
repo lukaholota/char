@@ -30,7 +30,7 @@ vec3 squeeze(vec3 v){ vec3 a=v*(v+.0245786)-.000090537; vec3 b=v*(.983729*v+.432
 vec3 toneMap(vec3 c){ const mat3 inM=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 outM=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); return clamp(outM*squeeze(inM*c),0.,1.); }
 void main(){ vec3 color=texture2D(uFrom,vAt).rgb; vec3 e=texture2D(uFrom,vAt+vec2(uTexel.x,0.)).rgb,w=texture2D(uFrom,vAt-vec2(uTexel.x,0.)).rgb,n=texture2D(uFrom,vAt+vec2(0.,uTexel.y)).rgb,s=texture2D(uFrom,vAt-vec2(0.,uTexel.y)).rgb;
   color=clamp(color+(color-(e+w+n+s)*.25)*.55,min(min(e,w),min(n,s)),max(max(e,w),max(n,s))); if(uShadeShare>0.) color*=readShade(uShade,vAt,uShadeShare);
-  color+=texture2D(uBloom,vAt).rgb*uBloomShare; vec2 off=vAt-.5; color*=1.-dot(off,off)*.55; color*=uExposure; float peak=max(color.r,max(color.g,color.b)); color=toneMap(mix(color,vec3(peak),smoothstep(4.,16.,peak)*0.5));
+  color+=texture2D(uBloom,vAt).rgb*uBloomShare; vec2 off=vAt-.5; color*=1.-dot(off,off)*.55; color*=uExposure; float peak=max(color.r,max(color.g,color.b)); float over=max(peak-0.6,0.), held=min(peak,0.6)+over*(.2+.96/(1.2+over)); color=toneMap(mix(color*(held/max(peak,1e-4)),vec3(held),smoothstep(4.,16.,peak)*0.5));
   color=pow(color,vec3(1./2.2)); color=mix(color,color*color*(3.-2.*color),uGrade.x); float grey=dot(color,vec3(.3,.59,.11)); color=mix(color+vec3(-.012,.002,.016)*uGrade.z*(1.-smoothstep(0.,.45,grey)),color*vec3(1.018,1.,.975),smoothstep(.35,.9,grey)); color=mix(vec3(grey),color,mix(uGrade.y,uGrade.w,smoothstep(.2,.5,grey)));
   color+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.013; gl_FragColor=vec4(color,1.); }`;
 
@@ -147,6 +147,16 @@ export class PostPipeline {
     renderer.setRenderTarget(previous);
     await awaitPrograms(renderer, known, 1, 1);
     for (const object of part) await uploadTextures(renderer, object);
+  }
+
+  /// Один кадр наперед, разом із тим, що зараз поза ним: поворот камери теж не має чекати на нову програму.
+  async warm(scene: Scene, camera: PerspectiveCamera) {
+    const hidden: Object3D[] = [];
+    scene.traverse((object) => void ("geometry" in object && object.frustumCulled && hidden.push(object)));
+    hidden.forEach((object) => { object.frustumCulled = false; });
+    this.render(scene, camera, 0);
+    hidden.forEach((object) => { object.frustumCulled = true; });
+    await awaitPrograms(this.renderer, new Set(this.renderer.info.programs));
   }
 
   render(scene: Scene, camera: PerspectiveCamera, time: number) {

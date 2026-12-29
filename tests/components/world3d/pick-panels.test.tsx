@@ -36,7 +36,7 @@ const space = buildWorldSpace([
   { id: "wall", kind: "wall", at: [-2000, LEDGE_MM, 0], yaw: 0, size: [300, 3000, 6000], material: "fieldstone", openings: [] },
 ], EMPTY_RUNTIME);
 const buildActor = (key: string, at: Vec3Mm, mode = "walk") => ({ key, person: { conditions: [] }, view: { at, size: "MEDIUM", mode, isFoe: false, ability: { budgetsMm: { fly: mode === "fly" ? 9000 : 0 } } } });
-const PERSON = { key: "hero:1", name: "Каель", target: { persId: 5 } };
+const PERSON = { key: "hero:1", name: "Каель", persId: 5, target: { persId: 5 } };
 
 let tool: PointerTool | null = null;
 let ground: Vec3Mm = [0, 0, 0];
@@ -48,7 +48,7 @@ function buildWorld(at: Vec3Mm, { mode = "walk", push = {}, message = undefined 
   const crew = { list: () => actors, find: (key: string) => actors.find((actor) => actor.key === key) ?? null, mark: vi.fn() };
   const context = {
     stage: { scene: new Scene(), space, rig: { want: { yaw: 0 } } }, crew, hud, host: document.createElement("div"), wake: vi.fn(), findOwnKey: () => "hero:1",
-    picker: { listAll: () => [{ kind: "ground", at: ground }] }, readSize: () => ({ width: 1, height: 1 }), sync: { order, refresh: vi.fn(), snapshot: { zones } },
+    picker: { listAll: () => [{ kind: "ground", at: ground }] }, readSize: () => ({ width: 1, height: 1 }), sync: { order, refresh: vi.fn(), snapshot: { zones } }, readView: () => ({ myRole: "PLAYER" }),
   };
   const session = { context, takeTool: (next: PointerTool | null) => { tool = next; } };
   return { hud, order, context, props: { person: PERSON, session, hud } as never };
@@ -56,6 +56,11 @@ function buildWorld(at: Vec3Mm, { mode = "walk", push = {}, message = undefined 
 
 const tapGround = (at: Vec3Mm) => act(() => { ground = at; tool!.tap({ x: 0, y: 0 } as never); });
 const press = (...codes: string[]) => act(async () => codes.forEach((code) => tool!.press(code, {} as KeyboardEvent)));
+
+const openPush = () => {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Ще" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitem", { name: "Відкинути" }));
+};
 
 beforeEach(() => {
   useLeapCastStore.setState({ cast: null });
@@ -69,7 +74,7 @@ afterEach(() => {
 it("поштовх з краю показує падіння наперед, а шкоду лише пропонує кинути", async () => {
   const { order, props } = buildWorld([2500, LEDGE_MM, 0], { push: { movedMm: 1524, stoppedBy: null, fallMm: LEDGE_MM, dice: 2 } });
   render(<PushControl {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  openPush();
   expect(screen.getByText("Зсунеться на 5 фт")).toBeTruthy();
   expect(screen.getByText(/^Впаде на 20 фт: 2к6 шкоди$/)).toBeTruthy();
   expect(order).not.toHaveBeenCalled();
@@ -85,7 +90,7 @@ it("поштовх над крутим схилом каже про зʼїзд �
   const slid = "Каель зʼїжджає схилом на 25 фт";
   const { props } = buildWorld([65_500, 9000, 12_000], { push: { movedMm: 1524, stoppedBy: null, fallMm: 1536, dice: 0 }, message: slid });
   render(<PushControl {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  openPush();
   expect(screen.getByText(/^Далі зʼїжджає схилом на \d+ фт$/)).toBeTruthy();
   await press("Enter");
   expect(screen.getByText(slid).getAttribute("role")).toBe("status");
@@ -94,14 +99,14 @@ it("поштовх над крутим схилом каже про зʼїзд �
 it("стіна спиняє, стрілки міняють відстань і напрям, літун з краю не падає", async () => {
   const { props } = buildWorld([1000, LEDGE_MM, 0]);
   const { unmount } = render(<PushControl {...props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  openPush();
   tapGround([-1800, LEDGE_MM, 0]);
   await press("ArrowUp", "ArrowUp");
   expect(screen.getByText(/далі (стіна|хтось стоїть)/)).toBeTruthy();
   expect(screen.getByText("15 фт")).toBeTruthy();
   unmount();
   render(<PushControl {...buildWorld([2500, LEDGE_MM, 0], { mode: "fly" }).props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  openPush();
   expect(screen.queryByText(/Впаде/)).toBeNull();
 });
 
@@ -207,7 +212,7 @@ it("після перезавантаження в той самий хід ви
 it("тінь поштовху спиняє суцільна зона, як і на сервері", () => {
   const wall: ZoneShape = { spell: "wall-of-force", ruleset: "RULES_2014", volume: { shape: "wall", origin: [1500, 0, 0], sizeFeet: 20, points: [[1500, 0, -3000], [1500, 0, 3000]], heightFeet: 10, widthFeet: 1 / 48 } };
   render(<PushControl {...buildWorld([0, 0, 0], { zones: [wall] }).props} />);
-  fireEvent.click(screen.getByRole("button", { name: "Штовхнути" }));
+  openPush();
   expect(screen.queryByText("Зсунеться на 5 фт")).toBeNull();
 });
 
@@ -221,6 +226,7 @@ async function openSummon(at: Vec3Mm = [0, 0, 8000]) {
   useSummonCastStore.setState({ cast: { sessionId: 119, spellEngName: "Find Steed", spending } });
   render(<SummonControl {...world.props} sessionId={119} />);
   fireEvent.click(await screen.findByRole("button", { name: "Бойовий кінь" }));
+  expect(server.listSummonSpellsAction).toHaveBeenLastCalledWith(119, PERSON.persId);
   return { ...world, spending };
 }
 const findSummonButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Прикликати" });
@@ -283,4 +289,32 @@ it("вихід зі світу повертає слот раз, а без ге�
   expect(toast.info).toHaveBeenCalledWith("Вашого героя ще немає у світі", expect.anything());
   expect(useSummonCastStore.getState().cast).toBeNull();
   lonely.dispose!();
+});
+
+it("закляття майстра показує лише картка того героя, з чийого листа його накинуто", async () => {
+  server.listSummonSpellsAction.mockResolvedValue({ ok: true, value: [STEED] });
+  const { props } = buildWorld([0, 0, 8000]);
+  const showCards = (casterPersId: number) => {
+    useLeapCastStore.setState({ cast: { ...CAST, isPicking: false, casterPersId } });
+    useSummonCastStore.setState({ cast: { sessionId: 119, spellEngName: "Find Steed", casterPersId } });
+    return render(<><LeapControl {...props} /><SummonControl {...props} sessionId={119} /></>);
+  };
+  const other = showCards(6);
+  expect(other.container.childElementCount).toBe(0);
+  other.unmount();
+  showCards(5);
+  expect(screen.getByRole("button", { name: "Туманний крок: обрати місце" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Бойовий кінь" })).toBeTruthy();
+});
+
+it("героя майстра ще немає у світі: перенесення повертає слот, а прикликання радить «Загін»", () => {
+  const { context } = buildWorld([0, 0, 8000]);
+  const absent = { ...context, findOwnKey: () => null, readView: () => ({ myRole: "GM" }) } as never;
+  const watches = [openLeapWatch(absent), openSummonWatch(absent)];
+  const [leap, summon] = [{ giveBack: vi.fn(), keep: vi.fn() }, { giveBack: vi.fn(), keep: vi.fn() }];
+  act(() => useLeapCastStore.setState({ cast: { ...CAST, casterPersId: 5, spending: leap } }));
+  act(() => useSummonCastStore.setState({ cast: { sessionId: 119, spellEngName: "Find Steed", casterPersId: 5, spending: summon } }));
+  expect([leap.giveBack.mock.calls.length, summon.keep.mock.calls.length, summon.giveBack.mock.calls.length]).toEqual([1, 1, 0]);
+  expect(toast.info).toHaveBeenLastCalledWith("Вашого героя ще немає у світі", { description: "Закляття спрацювало, а істоту можна додати із «Загону»." });
+  watches.forEach((watch) => watch.dispose!());
 });

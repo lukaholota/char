@@ -22,6 +22,31 @@ describe("документ світу", () => {
     expect(inspectWorld(mill)).toEqual([]);
   });
 
+  it("короб із картинкою 2D-мапи береже ключ бібліотеки чи власного зображення, чужих адрес не приймає", () => {
+    const crate = { id: "crate", kind: "block", at: [0, 0, 0], yaw: 0, size: [900, 600, 900], material: "timber", shape: "box" };
+    for (const picture of ["library/objects/cart-wood-a1", "token-images/7/5b0c1d2e-aa", "token-images/7/5b0c1d2e-aa.webm"]) {
+      expect(parseWorldNode({ ...crate, picture }), picture).toEqual({ ...crate, picture });
+    }
+    for (const picture of ["https://evil.example/a.webp", "library/objects/../secret", "games/5/floors/a", "token-images/7/a.svg", ""]) {
+      expect(parseWorldNode({ ...crate, picture }), picture).toBeNull();
+    }
+  });
+
+  it("наскрізність брили — лише «так» або нічого", () => {
+    const cage = { id: "cage", kind: "block", at: [0, 0, 0], yaw: 0, size: [900, 2400, 900], material: "timber", shape: "box" };
+    expect(parseWorldNode({ ...cage, isSeeThrough: true })).toEqual({ ...cage, isSeeThrough: true });
+    expect(parseWorldNode({ ...cage, isSeeThrough: "так" })).toBeNull();
+  });
+
+  it("рамка картинки лежить у межах полотна й не буває без картинки", () => {
+    const crate = { id: "crate", kind: "block", at: [0, 0, 0], yaw: 0, size: [900, 600, 900], material: "timber", shape: "box", picture: "library/objects/cart-wood-a1" };
+    for (const pictureFrame of [[0, 0, 1000, 1000], [300, 250, 1, 750]]) expect(parseWorldNode({ ...crate, pictureFrame })).toEqual({ ...crate, pictureFrame });
+    for (const pictureFrame of [[0, 0, 0, 500], [600, 0, 401, 500], [0, 600, 500, 401], [-1, 0, 500, 500], [0.5, 0, 500, 500], [0, 0, 500]]) {
+      expect(parseWorldNode({ ...crate, pictureFrame }), String(pictureFrame)).toBeNull();
+    }
+    expect(parseWorldNode({ ...crate, picture: undefined, pictureFrame: [0, 0, 500, 500] })).toBeNull();
+  });
+
   it("відкидає зайві поля, чужі моделі й зламаний рельєф", () => {
     expect(parseWorldNode({ ...secretWall, script: "x" })).toBeNull();
     expect(parseWorldNode({ ...treasure, model: "constructor" })).toBeNull();
@@ -35,6 +60,34 @@ describe("документ світу", () => {
     expect(parseWorldSettings({ ...DEFAULT_WORLD_SETTINGS, weather: "meteors" })).toBeNull();
     expect(parseWorldPoint([1, 2])).toBeNull();
     expect(parseWorldPoint([1, 2, 3])).toEqual([1, 2, 3]);
+  });
+
+  it("двері пам'ятають петлі, бік і стулки, а старі документи лишаються тими самими", () => {
+    const [door] = secretWall.openings;
+    const chosen = { ...secretWall, openings: [{ ...door, hinge: "left", swing: "in", leaves: 2 }] };
+    expect(parseWorldNode(chosen)).toEqual(chosen);
+    for (const wrong of [{ hinge: "top" }, { swing: "both" }, { leaves: 3 }, { leaves: 0 }, { leaves: "2" }]) expect(parseWorldNode({ ...secretWall, openings: [{ ...door, ...wrong }] }), JSON.stringify(wrong)).toBeNull();
+    const walls = mill.nodes.filter((node) => node.kind === "wall" && node.openings.length);
+    expect(walls.length).toBeGreaterThan(0);
+    for (const wall of walls) expect(JSON.stringify(parseWorldNode(wall))).not.toMatch(/hinge|swing|leaves/);
+  });
+
+  it("петлі потаємних дверей гравцеві не видають, і стіна для нього глуха", () => {
+    const wall: WallNode = { ...secretWall, openings: [{ ...secretWall.openings[0], hinge: "left", swing: "in", leaves: 1 }] };
+    const shown = projectWorldForPlayer({ ...world, nodes: [wall] }, EMPTY_RUNTIME).document.nodes;
+    expect(shown).toMatchObject([{ kind: "wall", openings: [] }]);
+    expect(JSON.stringify(shown)).not.toMatch(/hinge|swing|leaves/);
+  });
+
+  it("зона звуку: лише вбудований запис, гучність до 100 і межа чутності до 30 м", () => {
+    const { name: _name, ...zone } = note;
+    const tavern = { ...zone, use: "sound", sound: { key: "tavern", volume: 70, reachMm: 6000 } } as const;
+    expect(parseWorldNode(tavern)).toEqual(tavern);
+    expect(parseWorldNode({ ...zone, use: "sound" })).toEqual({ ...zone, use: "sound" });
+    expect(parseWorldNode(note)).toEqual(note);
+    for (const wrong of [{ key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab" }, { key: "../secret" }, { volume: 101 }, { volume: -1 }, { volume: 1.5 }, { reachMm: 30_001 }, { reachMm: -1 }, { url: "x" }]) {
+      expect(parseWorldNode({ ...tavern, sound: { ...tavern.sound, ...wrong } }), JSON.stringify(wrong)).toBeNull();
+    }
   });
 
   it("гравець не дізнається про таємне навіть з назв і ключів", () => {

@@ -1,5 +1,5 @@
 import type { Vec3Mm } from "@/rules/world3d/units";
-import { GroupGhosts } from "../group-ghosts";
+import { GroupGhosts, type Standing } from "../group-ghosts";
 import type { PointerTool, WorldContext } from "../session/world-extension";
 import type { ScreenSpot } from "../session/world-picker";
 
@@ -10,15 +10,24 @@ const SIDES: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [
 
 type Kit = Pick<WorldContext, "stage" | "picker" | "readSize" | "wake">;
 
+type ListMarks = (at: Vec3Mm) => readonly Standing[];
+const markPoint: ListMarks = (at) => [{ at, body: MARK }];
+
 /// Місце для речі: дотик або стрілки пересувають кільце, а кладе її кнопка панелі.
 export class LootSpot implements PointerTool {
   private readonly ghosts = new GroupGhosts();
   private at: Vec3Mm | null = null;
 
-  constructor(private readonly kit: Kit, private readonly onSpot: (at: Vec3Mm) => void) {
+  constructor(private readonly kit: Kit, private readonly onSpot: (at: Vec3Mm) => void, private listMarks: ListMarks = markPoint) {
     kit.stage.scene.add(this.ghosts.root);
     const { width, height } = kit.readSize();
     this.tap({ x: width / 2, y: height / 2 });
+  }
+
+  /// Та сама точка, інший обрис: збірку змінили або повернули.
+  outline(listMarks: ListMarks) {
+    this.listMarks = listMarks;
+    if (this.at) this.show(this.at);
   }
 
   tap(spot: ScreenSpot): boolean {
@@ -51,7 +60,7 @@ export class LootSpot implements PointerTool {
 
   private show(at: Vec3Mm) {
     this.at = at;
-    this.ghosts.show([{ at, body: MARK }], []);
+    this.ghosts.show(this.listMarks(at), []);
     this.onSpot(at);
     this.kit.wake();
   }

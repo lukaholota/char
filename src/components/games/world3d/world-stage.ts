@@ -1,17 +1,25 @@
-import { Group, MathUtils, PCFShadowMap, Scene, Vector3, type Object3D, type WebGLRenderer } from "three";
+import { Group, MathUtils, PCFShadowMap, Scene, Vector3, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from "three";
 import type { WaterNode, WorldDocument, WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
+import { findPropSize } from "@/rules/world3d/prop-size";
+import { findPropSpec, type PropModel } from "@/rules/world3d/props";
+import { findNodeSize } from "@/rules/world3d/solids";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { finishSteps, runSlice, type Steps } from "@/rules/world3d/movement/steps";
-import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
+import { buildWorldSpace, isInsideVolume, type WorldSpace } from "@/rules/world3d/space";
+import { findPropReach } from "@/rules/world3d/tilt";
 import { Atmosphere } from "./atmosphere";
 import { CameraRig } from "./camera-rig";
 import { ContactShadows } from "./contact-shadows";
-import { Cutaway } from "./cutaway";
+import { Cutaway, type CutawayFocus } from "./cutaway";
 import { DepthFirst } from "./depth-first";
-import { Underlay } from "./draw-underlay";
+import { BlockPictures } from "./draw-pictures";
+import { Underlay, type PictureSource } from "./draw-underlay";
 import { easeExposure, easeGrade, findDeepFill, findExposure, findClearAir, findFlameStrength, findGrade, findHeroFill } from "./exposure";
 import { growGrassSteps, listGrass, type Meadow } from "./foliage";
+import { findClearing } from "./lawn-clearings";
 import type { Graphics } from "./graphics-presets";
+import type { Ground } from "./build-terrain";
+import { canKeepGround, GroundCache } from "./ground-cache";
 import { LampSwitch } from "./lamp-switch";
 import { Lamps, spareFixtures } from "./lamps";
 import { buildLightVolumeSteps, type LightVolume } from "./light-volume";
@@ -77,14 +85,21 @@ export class WorldStage {
   readonly rock = new RockCut();
   /// Без явної точки розріз іде за тим, на що дивиться камера.
   focus: Vec3Mm | null = null;
+  isFocusVacant = false;
+  isBuildingOccupied: CutawayFocus["isOccupied"];
+  leaders: CutawayFocus["leaders"];
   readonly world: WorldMesh;
   private readonly underlay: Underlay;
+  private readonly pictures: BlockPictures;
+  /// Світ відкрив майстер: згори картинка мапи світить і в темній кімнаті.
+  isMaster = false;
   readonly lamps: Lamps;
   private readonly lampSwitch: LampSwitch;
   /// Лише там, де лампи не кидають справжніх тіней.
   readonly contacts: ContactShadows | null;
   readonly materials;
   private readonly depthFirst: DepthFirst | null;
+  private readonly groundCache: GroundCache | null;
   space: WorldSpace = buildWorldSpace([]);
   nodes: readonly WorldNode[] = [];
   volume: LightVolume | null = null;
@@ -101,10 +116,13 @@ export class WorldStage {
   private meadow: Meadow | null = null;
   private grownNodes: readonly WorldNode[] | null = null;
   private grownCover: Underlay["cover"] = null;
+  private grownGround: Ground | null = null;
+  private grownLawn: Underlay["lawn"] = null;
   private settingsKey = "";
   private sizeKey = "";
   private lateWork: ReturnType<typeof setTimeout> | undefined;
   private lateLight: Steps<void> | null = null;
+  private latePictures: Steps<void> | null = null;
   private spin = 0;
   private frameCount = 0;
   private isUnderground = false;
@@ -123,13 +141,17 @@ export class WorldStage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false;
-    this.underlay = new Underlay(this.renderer, this.quality === "light" ? 1024 : 2048);
+    this.underlay = new Underlay(this.renderer, this.quality === "light" ? 1024 : 2048, preset.profile !== "economy");
+    this.pictures = new BlockPictures(this.renderer, this.shared.uSurfaceColor, this.preset.sheets);
+    const dressTerrain = (material: MeshStandardMaterial) => {
+      this.rock.trim(material);
+      this.underlay.print(material);
+      if (this.preset.profile === "economy") material.defines!.STREWN = "";
+    };
     const makeMaterial = (kind: WorldKind, pass?: WorldPass) => {
       const material = createWorldMaterial(this.shared, kind, pass);
-      if (kind === "terrain") {
-        this.rock.trim(material);
-        this.underlay.print(material);
-      } else this.rock.hideLining(material);
+      if (kind === "terrain") dressTerrain(material);
+      else this.rock.hideLining(material);
       return material;
     };
     this.materials = { solid: makeMaterial("solid"), terrain: makeMaterial("terrain"), shadows: createShadowMaterials(this.shared) };
@@ -138,7 +160,12 @@ export class WorldStage {
     if (this.depthFirst) this.scene.add(this.depthFirst.mesh);
     this.cutaway.skipRock = (from, to) => this.rock.skip(from, to, this.world.ground);
     this.cutaway.isFaceless = (node) => this.rock.isCutBehind(node, this.world.ground);
+    this.cutaway.findRockAround = (wall) => this.rock.findRockAround(wall, this.world.ground);
     this.world = new WorldMesh(this.materials, this.quality === "light");
+    this.world.findPicture = this.pictures.find;
+    this.groundCache = this.depthFirst && canKeepGround(this.preset)
+      ? new GroundCache({ renderer: this.renderer, scene: this.scene, land: this.world.land, terrain: this.materials.terrain, shared: this.shared, depthFirst: this.depthFirst, dress: dressTerrain, settle: this.settlePart })
+      : null;
     const still = this.preset.hasLampShadows ? new StillShadows(this.renderer, [this.world.root, this.grass]) : undefined;
     this.lamps = new Lamps(this.preset.lamps, this.preset.hasLampShadows, this.preset.spareFlames, this.shared, still);
     this.contacts = this.preset.hasLampShadows ? null : new ContactShadows(this.shared.uParts);
@@ -151,6 +178,8 @@ export class WorldStage {
       // Кадри малюються далі, тож порожньої черги не дочекатися: досить, що закінчився один.
       wait: (sliceMs) => awaitPrograms(this.renderer, undefined, sliceMs, 1),
       countLights: () => void this.renderer.compile(new Group(), this.rig.camera, this.scene),
+      compile: this.compileAll,
+      draw: () => this.post.warm(this.scene, this.rig.camera),
     });
     this.shared.uParts.value = this.parts.texture;
     this.scene.add(this.world.root, this.grass, ...(still ? [still.seam] : []), this.world.turning, this.lamps.root, this.waters.root, this.rain.mesh);
@@ -160,9 +189,10 @@ export class WorldStage {
   /// false — вхід скасовано, поки малювалися матеріали.
   /// Відомий наперед світ складаємо, поки їдуть атласи: тоді перший кадр не чекає ні на нього, ні на шейдери.
   async prepare(isCurrent: () => boolean, first?: { document: WorldDocument; runtime: WorldRuntime }): Promise<boolean> {
-    const [textures] = await Promise.all([paintSurfaceTextures(this.renderer, this.preset.sheets, isCurrent), first && this.buildAhead(first, isCurrent)]);
+    this.pictures.show(first?.document.nodes ?? []);
+    const [textures] = await Promise.all([paintSurfaceTextures(this.renderer, this.preset.sheets, isCurrent, this.pictures.layers), first && this.buildAhead(first, isCurrent)]);
     if (!textures) return false;
-    this.textures = textures;
+    this.textures = this.pictures.textures = textures;
     this.shared.uSurfaceColor.value = textures.color.texture;
     this.shared.uSurfaceDetail.value = textures.detail.texture;
     this.lamps.refreshShadows();
@@ -179,8 +209,8 @@ export class WorldStage {
   }
 
   /// Кличуть після першого кадру: картинка мапи не затримує вхід. null — мапи в сцени немає.
-  async showUnderlay(url?: string | null) {
-    if (!await this.underlay.load(url)) return;
+  async showUnderlay(picture?: PictureSource) {
+    if (!await this.underlay.load(picture)) return;
     this.lampSwitch.refresh();
     if (!this.meadow) return;
     const { lateLight } = this;
@@ -203,6 +233,7 @@ export class WorldStage {
     this.nodes = nodes;
     this.underlay.show(settings);
     this.space = buildWorldSpace(nodes, runtime);
+    this.pictures.show(nodes);
     this.world.isUnderground = settings.isUnderground;
     yield* this.world.showSteps(nodes, runtime);
     this.cutaway.show(nodes, this.world.findPart, runtime);
@@ -235,8 +266,9 @@ export class WorldStage {
   /// Збирає шейдери всього, що вже стоїть у сцені: фігур, ефектів, тіней. Інакше перший кадр чекає кожен з них по черзі.
   settle = () => {
     this.lampSwitch.refresh();
-    return this.post.compile(this.scene, this.rig.camera, this.depthFirst?.looks);
+    return this.textures && !this.frameCount ? this.lampSwitch.open() : this.compileAll();
   };
+  private compileAll = () => this.post.compile(this.scene, this.rig.camera, this.depthFirst?.looks);
   settlePart = (part: readonly Object3D[]) => {
     this.lampSwitch.refresh();
     return this.post.compilePart(part, this.scene, this.rig.camera);
@@ -266,29 +298,39 @@ export class WorldStage {
     this.lampSwitch.update(seconds);
     const { sunEvery, shade } = SAVINGS[this.thrift];
     if (this.lateLight && !this.world.land.isBusy && runSlice(this.lateLight, LIGHT_SLICE_MS)) this.lateLight = null;
+    if (!this.lateLight && this.latePictures && runSlice(this.latePictures, LIGHT_SLICE_MS)) this.latePictures = null;
     this.time += seconds;
     this.spin += seconds * 0.42;
     this.shared.uTime.value = this.time;
     const { now, camera } = this.rig;
     const isLeafMoving = this.world.animate(seconds, this.spin, camera.position);
+    this.groundCache?.update({ seconds, eye: camera.position, target: now.target, distance: now.distance, isInEyes: this.rig.isInEyes, isQuiet: !this.lateLight && !this.world.land.isBusy, nodes: this.nodes });
     const at: Vec3Mm = this.focus ?? [now.target.x * 1000, now.target.y * 1000, now.target.z * 1000];
     this.rock.update(at, camera.position, this.world.ground, this.cutaway.isWhole);
-    this.cutaway.update({ at, camera: camera.position, distance: now.distance }, this.space, seconds);
+    this.cutaway.update({ at, camera: camera.position, distance: now.distance, leaders: this.leaders, isVacant: this.isFocusVacant, isOccupied: this.isBuildingOccupied }, this.space, seconds);
     this.lamps.update({ camera, findClear: this.findClearInCut, findTopLimit: this.cutaway.findTopLimit }, seconds, this.time, this.findStrength);
     if (isLeafMoving) this.lamps.refreshShadows();
+    else this.cutaway.shadeNews.forEach((at) => this.lamps.refreshShadows(at));
     for (const wheel of this.world.turning.children) this.lamps.refreshTurning(wheel, wheel.children[0].position.y);
     this.rain.follow(camera.position.clone().lerp(now.target, 0.45));
     if (this.frameCount++ % sunEvery === 0) this.aimSun();
     this.adaptExposure(seconds);
+    this.shared.uMasterGlow.value = this.underlay.glow({ isMaster: this.isMaster, isInEyes: this.rig.isInEyes });
     this.post.shadeShare = Math.abs(this.post.shadeShare - shade) < 0.01 ? shade : MathUtils.damp(this.post.shadeShare, shade, 4, seconds);
     this.waters.mirror.update({ renderer: this.renderer, scene: this.scene, shown: [this.world.root, this.world.turning, this.lamps.root], parts: this.shared.uParts, focus: now.target, seconds });
     this.renderer.info.reset();
     this.post.render(this.scene, camera, this.time);
+    if (!this.latePictures && this.pictures.advance()) this.latePictures = this.showPictures();
+  }
+
+  private *showPictures(): Steps<void> {
+    yield* this.world.catchUp();
+    this.lamps.refreshShadows();
   }
 
   dispose() {
     this.dropLateLight();
-    [this.depthFirst, this.world, this.lamps, this.contacts, this.atmosphere, this.waters, this.rain, this.post, this.parts, this.underlay, this.textures, this.volume].forEach((part) => part?.dispose());
+    [this.groundCache, this.depthFirst, this.world, this.lamps, this.contacts, this.atmosphere, this.waters, this.rain, this.post, this.parts, this.underlay, this.pictures, this.textures, this.volume].forEach((part) => part?.dispose());
     this.showMeadow(null);
     this.materials.solid.dispose();
     this.materials.terrain.dispose();
@@ -326,6 +368,7 @@ export class WorldStage {
     yield* this.arrangeAir(document, runtime);
     yield;
     this.settle().catch(() => undefined);
+    void this.groundCache?.warm();
     yield;
     yield* this.lightWorld(document.nodes, runtime, this.isUnderground);
   }
@@ -336,6 +379,12 @@ export class WorldStage {
     if (!this.rig.isInEyes) return this.atmosphere.aimSun(now.target, now.distance * 1.15);
     const ahead = camera.getWorldDirection(new Vector3()).setY(0).normalize().multiplyScalar(EYE_SHADOW * 0.7);
     this.atmosphere.aimSun(ahead.add(now.target), EYE_SHADOW);
+  }
+
+  /// Після перерви в кадрах: усе, що кидає тінь, могло змінитися.
+  refreshShadows() {
+    this.lamps.refreshShadows();
+    this.aimSun();
   }
 
   private adaptExposure(seconds: number) {
@@ -407,12 +456,21 @@ export class WorldStage {
 
   /// Стара трава стоїть, доки не виросла нова. Відчинені двері чи запалена свічка її не чіпають.
   private *growMeadow(nodes: readonly WorldNode[]): Steps<void> {
-    const { meadow, world: { ground }, underlay: { cover, isCovering } } = this;
-    if (meadow?.ground === ground && this.grownNodes === nodes && this.grownCover === cover) return;
-    const isCovered = (x: number, y: number, z: number) => isCovering(x, y, z) || this.volume!.readSky(x, y + 0.7, z) < 0.93 || this.space.listSurfaces(x * 1000, z * 1000).some((surface) => surface.y > y * 1000 + 25 && surface.y < y * 1000 + 700);
-    this.showMeadow(yield* growGrassSteps(ground, this.materials.solid, this.preset.grass, isCovered, meadow ?? undefined, isCovering));
+    const { world: { land: { open: ground } }, underlay: { cover, lawn, isCovering } } = this;
+    if (this.grownGround === ground && this.grownNodes === nodes && this.grownCover === cover && this.grownLawn === lawn) return;
+    /// Килим чи калюжа з 2D-мапи тонші за запас на нерівності землі.
+    const pictured = new Set(nodes.flatMap((node) => (node.kind === "block" && node.picture ? node.id : [])));
+    const isCovered = (x: number, y: number, z: number) => isCovering(x, y, z) || this.volume!.readSky(x, y + 0.7, z) < 0.93 || this.space.listSurfaces(x * 1000, z * 1000).some((surface) => surface.y > y * 1000 + (pictured.has(surface.supportId) ? 0 : 25) && surface.y < y * 1000 + 700);
+    /// Річ відсіває рослини вже після підрахунку густоти: решта луки стоїть, де стояла.
+    const laid = nodes.flatMap(findBottomVolume);
+    const sown = this.underlay.sow(ground);
+    const clearings = sown.findMown ? nodes.flatMap(findClearing) : [];
+    const isPaved = (x: number, y: number, z: number) => isCovering(x, y, z) || [...laid, ...(sown.findMown?.(x, z) ? clearings : [])].some((volume) => isInsideVolume(volume, [x * 1000, y * 1000, z * 1000]));
+    this.showMeadow(yield* growGrassSteps(sown, this.materials.solid, this.preset.grass, isCovered, (this.grownLawn === lawn && (!lawn || this.grownCover === cover) && this.meadow) || undefined, isPaved));
+    this.grownGround = ground;
     this.grownNodes = nodes;
     this.grownCover = cover;
+    this.grownLawn = lawn;
   }
 
   /// Незачеплена правкою латка в обох та сама.
@@ -423,6 +481,24 @@ export class WorldStage {
     this.lamps.refreshShadows();
     this.meadow = next;
   }
+}
+
+/// Стоять на землі всім дном, але не витоптують її догола, як діжка, скриня чи човен. Під возом, столом чи лавою трава росте й далі.
+const FULL_BOTTOMED: ReadonlySet<string> = new Set<PropModel>([
+  "sack", "openSack", "grainSack", "sackPile", "saltSacks", "arrowBarrel", "jug", "urn", "basket", "bucket", "ropeCoil", "gardenBed",
+]);
+
+/// Таке ж дно в килима, шкури, соломи чи спальника: річ без тіла, що лежить пластом.
+function isFullBottomed(model: string) {
+  const spec = findPropSpec(model);
+  return FULL_BOTTOMED.has(model) || (spec?.body === "none" && spec.size[1] <= Math.min(spec.size[0], spec.size[2]) / 4);
+}
+
+/// Донизу — той самий запас, що й під поверхнями.
+function findBottomVolume(node: WorldNode) {
+  if (node.kind !== "prop" || !isFullBottomed(node.model)) return [];
+  const { x, y, z } = findPropReach(findPropSize(node), node.tilt);
+  return [{ at: [node.at[0], node.at[1] + y[0] - 600, node.at[2]] as Vec3Mm, yaw: node.yaw, size: [x[1] - x[0], y[1] - y[0] + 600, z[1] - z[0]] as Vec3Mm }];
 }
 
 const toMm = ({ x, y, z }: Vector3): Vec3Mm => [x * 1000, y * 1000, z * 1000];
@@ -438,7 +514,7 @@ function findBounds(nodes: readonly WorldNode[]) {
       max.max(new Vector3(at.x + (node.columns * node.cell) / 1000, at.y + Math.max(...node.heights) / 1000, at.z + (node.rows * node.cell) / 1000));
       continue;
     }
-    const height = "size" in node && Array.isArray(node.size) ? node.size[1] / 1000 : 2;
+    const height = (findNodeSize(node)?.[1] ?? 2000) / 1000;
     min.min(at.clone().setY(at.y - (node.kind === "slab" || node.kind === "hatch" ? height : 0)));
     max.max(at.setY(at.y + height));
   }

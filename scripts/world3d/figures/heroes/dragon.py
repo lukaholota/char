@@ -1,4 +1,6 @@
 """Голова драконородженого: об'єми як поле відстаней, далі сітка, повіки, луска й шипи."""
+from scipy import ndimage
+from scipy.interpolate import NearestNDInterpolator,RegularGridInterpolator
 from features import *
 EYES=[{"center":[.0465,.7760,.1225],"radius":.0158},{"center":[-.0465,.7760,.1225],"radius":.0158}]
 STEP=.0017
@@ -30,7 +32,7 @@ def volume(b):
     d=blend(d,ball(m,(.017,.742,.268),(.017,.013,.018)),.010); d=blend(d,cone(m,(0,.795,.135),(0,.760,.235),.016,.009),.020)
     d=blend(d,ball(m,(.052,.738,.105),(.026,.022,.046)),.018); d=blend(d,ball(m,(0,.668,.225),(.018,.012,.018)),.012)
     # шия — людська, ледь товща, щоб коміри сиділи так само
-    near=m[...,1]<.735; q=p[near]; neck=cKDTree(b.hv-SHIFT); far,i=neck.query(q,workers=-1); sign=((q-(b.hv[i]-SHIFT))*b.hn[i]).sum(1); dn=np.full(d.shape,1.,np.float32); dn[near]=np.where(sign<0,-far,far)-.0030; ahead=ease(.66,.72,m[...,1])*.06+np.maximum(m[...,2]-.075,0)*2*ease(.62,.66,m[...,1]); d=blend(d,dn+ahead,.020)
+    near=m[...,1]<.735; q=p[near]; neck=cKDTree(b.raw); far,i=neck.query(q,workers=-1); sign=((q-b.raw[i])*b.hn[i]).sum(1); dn=np.full(d.shape,1.,np.float32); dn[near]=np.where(sign<0,-far,far)-.0030; ahead=ease(.66,.72,m[...,1])*.06+np.maximum(m[...,2]-.075,0)*2*ease(.62,.66,m[...,1]); d=blend(d,dn+ahead,.020)
     # очниця, повіки, надбрів'я
     c,r=np.array(EYES[0]["center"]),EYES[0]["radius"]; w=m-c; l=np.linalg.norm(w,axis=-1); front=unit(np.array([.42,.10,1.])); up=unit(np.array([-.10,1.,0])-front*(np.array([-.10,1.,0])@front)); side=np.cross(up,front); a,h=w@side/np.maximum(l,1e-6),w@up/np.maximum(l,1e-6)
     d=np.maximum(d,-(l-r*1.30)); lids=l-r*1.23; gap=.46*np.sqrt(np.maximum(1-(a/.86)**2,0)); open_=np.maximum(np.maximum(h-(gap*.78+.16*a),-h-gap*.80),-(w@front))*r; d=blend(d,lids,.006); d=np.maximum(d,-np.maximum(open_,-(l-r*.70))); d=np.maximum(d,-(l-r*1.02))
@@ -39,6 +41,17 @@ def volume(b):
     # ніздрі, лінія рота
     d=blend(d,cone(m,(.0205,.752,.262),(.0250,.742,.284),.0062,.0055),.006); d=-blend(-d,cone(m,(.0225,.7440,.272),(.0275,.7400,.292),.0035,.0048),.004)
     mouth=.7020-.0055*np.cos(np.clip((m[...,2]-.10)/.17,0,1)*np.pi)-.010*ease(.110,.070,m[...,2])+.0040*bump(m[...,2]-.262,.018); cut=np.abs(m[...,1]-mouth)-.0011; d=-blend(-d,np.maximum(cut,.078-m[...,2]),.0045); return d,low
+def fill_nape(v):
+    """Зсув назад для западини між потилицею й шиєю: кожен рядок натягнуто між краями щелеп, тож за силует він не виходить."""
+    x,y,z=v.T; back=(z<.05)&(np.abs(x)<.085)&(y>.62)&(y<.80); across,up=np.linspace(-.075,.075,61),np.linspace(.63,.79,65)
+    cell=(np.rint((y[back]-.63)/.0025).astype(int).clip(0,64),np.rint((x[back]+.075)/.0025).astype(int).clip(0,60))
+    rear=np.full((65,61),np.nan); np.fmin.at(rear,cell,z[back]); known=np.isfinite(rear); grid=np.stack(np.meshgrid(up,across,indexing="ij"),-1)
+    rear=ndimage.gaussian_filter(NearestNDInterpolator(grid[known],rear[known])(grid),1); taut=rear.copy()
+    for a in range(60):
+        for b in range(a+2,61): taut[:,a:b+1]=np.minimum(taut[:,a:b+1],lerp(rear[:,[a]],rear[:,[b]],np.linspace(0,1,b-a+1)))
+    taut=ndimage.gaussian_filter(taut,1); hollow=np.maximum(z-RegularGridInterpolator((up,across),taut,bounds_error=False,fill_value=9.)(v[:,[1,0]]),0)
+    return -hollow**2/(hollow+.002)*ease(.05,.04,z)*ease(.058,.046,np.abs(x))*ease(.664,.682,y)*ease(.785,.77,y)
+
 def scales(c,rng):
     """Луска різного кроку: щитки на морді й чолі, дрібна на щоках, широкі пластини на горлі."""
     n=c.normals(); x,y,z=c.v.T; size=.0088-.0030*bump(np.hypot(np.abs(x)-.0465,np.hypot(y-.776,z-.1225)),.032)+.0052*bump(x,.022)*ease(.0,.4,n[:,1])+.0020*ease(.68,.60,y); want=size/size.min(); pick=scatter(c,16000,rng); tree=cKDTree(c.v); local=size[tree.query(pick)[1]]; order=np.arange(len(pick)); kept=[]; near=cKDTree(pick); alive=np.ones(len(pick),bool)
@@ -48,7 +61,7 @@ def scales(c,rng):
     throat=ease(.25,.62,-n[:,1]*.55+n[:,2]*.75*ease(.690,.670,y))*ease(.040,.026,np.abs(x))*ease(.700,.685,y); run=np.hypot(0,0)+(y-z*.75)/.0165; band_=ease(0,.22,run%1)*ease(1,.80,run%1); lift=(tile-.45)*size*.150*calm; return lerp(lift,(band_-.5)*.0032,throat)
 def head(b):
     value,low=volume(b); v,f=surface_nets(value,low,STEP); c=Cloth(v,v[:,:2],f,HIDE); part=trimesh.graph.connected_component_labels(trimesh.Trimesh(v,f,process=False).edges,node_count=len(v)); big=np.bincount(part).argmax(); c=compact(c,(part==big)[f].all(1)); c=outward(c,np.array([0,.74,.05])); relax(c,3,.5); c=split(c); c=trim(c,np.minimum(c.v[:,1]-.5665,.104-np.abs(c.v[:,0]))); soft=c.copy()
-    c.v=c.v+c.normals()*scales(c,np.random.default_rng(4))[:,None]; x,y,z=c.v.T; ang=np.arctan2(x,y-.735); low_=ease(.68,.62,y); c.uv=np.stack([lerp(ang*.085,np.arctan2(x,z-.01)*.075,low_),z*(1-low_)+y*low_],1)
+    c.v=c.v+c.normals()*scales(c,np.random.default_rng(4))[:,None]; c.v[:,2]+=fill_nape(soft.v); x,y,z=c.v.T; ang=np.arctan2(x,y-.735); low_=ease(.68,.62,y); c.uv=np.stack([lerp(ang*.085,np.arctan2(x,z-.01)*.075,low_),z*(1-low_)+y*low_],1)
     s=Surface(soft); out=[c]; spike=lambda at,way,long,r,bend=(0,0,0),k=HORN,flat=.8: sweep(curve_through([np.asarray(at)-unit(np.asarray(way,float))*r*.7,np.asarray(at)+unit(np.asarray(way,float))*long*.5,np.asarray(at)+unit(np.asarray(way,float))*long+np.asarray(bend)],18),r*(1-np.linspace(0,1,18))**.75+.0005,sides=14,k=k,section=np.stack([np.cos(np.linspace(0,TAU,14,endpoint=False))*flat,np.sin(np.linspace(0,TAU,14,endpoint=False))],1))
     n=150; t=np.linspace(0,1,n); saw=lambda q:(1-(q%1))**1.6; path=curve_through([(.040,.822,.040),(.054,.852,.004),(.074,.876,-.062),(.090,.878,-.130),(.096,.900,-.186)],n); out+=left_right(sweep(path,(.0165*(1-t)**.70+.0010)*(1+.10*saw(t*13)*(1-t)**.4),sides=26,k=HORN)); path=curve_through([(.062,.792,.010),(.082,.800,-.026),(.100,.800,-.074),(.106,.812,-.108)],80); u=np.linspace(0,1,80); out+=left_right(sweep(path,(.0105*(1-u)**.72+.0008)*(1+.09*saw(u*8)*(1-u)**.4),sides=20,k=HORN))
     for at,way,long,r in (((.070,.735,.030),(.9,.05,-1),.040,.0085),((.066,.708,.030),(.85,-.25,-1),.034,.0078),((.058,.682,.045),(.7,-.55,-.8),.026,.0068),((.040,.672,.090),(.5,-1,-.35),.016,.0052),((.030,.669,.135),(.35,-1,-.2),.012,.0044)): q=s.land(np.array([at]),reach=.05)[0][0]; out+=left_right(spike(q,way,long,r,(0,.004,-.004)))

@@ -3,7 +3,7 @@ import type { Season } from "./draw-trees";
 import { mixTint, type Dice, type MeshWriter, type Tint } from "./mesh-writer";
 import type { SurfaceLayer } from "./surface-layers";
 
-export type Draw = (writer: MeshWriter, dice: Dice, tint: Tint | null, season: Season) => void;
+export type Draw = (writer: MeshWriter, dice: Dice, tint: Tint | null, season: Season, scale?: number) => void;
 export type Spot = readonly [number, number, number];
 
 export const wood = (writer: MeshWriter, dice: Dice, layer: SurfaceLayer = "timber", by = 1) => { const tone = by * dice.between(0.86, 1.14); writer.use({ layer, tint: [tone, tone * 0.98, tone * 0.95] }); };
@@ -154,10 +154,12 @@ export function drawShelves(writer: MeshWriter, dice: Dice, width: number, high:
 }
 
 export function drawWheel(writer: MeshWriter, dice: Dice, radius: number, spokes: number, thick: number) {
+  /// Економна якість лишає половину граней обода.
+  const faces = writer.isLight ? 36 : 24;
   wood(writer, dice, "timber", 0.8);
-  hoop(writer, ring(0, 0, 0, radius - thick / 2, "x", 24), thick / 2);
+  hoop(writer, ring(0, 0, 0, radius - thick / 2, "x", faces), thick / 2);
   iron(writer);
-  hoop(writer, ring(0, 0, 0, radius, "x", 24), thick * 0.2, 5);
+  hoop(writer, ring(0, 0, 0, radius, "x", faces), thick * 0.2, 5);
   wood(writer, dice, "darkwood");
   writer.tube([[-thick * 1.6, 0, 0], [thick * 1.6, 0, 0]], [thick * 1.15], 10);
   for (let spoke = 0; spoke < spokes; spoke += 1) { const angle = (spoke / spokes) * 6.283; writer.beam([0, 0, 0], [0, Math.sin(angle) * (radius - thick * 0.6), Math.cos(angle) * (radius - thick * 0.6)], thick * 0.55, thick * 0.55); }

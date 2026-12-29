@@ -32,6 +32,8 @@ type Props = {
   toggleHomebrewSource: (name: string) => void;
   selectedMoves: Set<string>;
   toggleMove: (move: CreatureMove) => void;
+  /// null — 3D цьому читачеві не відкрито.
+  modelFilter: { isOn: boolean; toggle: () => void } | null;
   clearFilters: () => void;
   /// Секція Дикої форми приходить слотом: діалог фільтрів не має знати ані про друїдів, ані про
   /// сервер — він лише дає їй місце серед звичайних фільтрів каталогу.
@@ -58,6 +60,7 @@ export function BestiaryFilterDialog({
   toggleHomebrewSource,
   selectedMoves,
   toggleMove,
+  modelFilter,
   clearFilters,
   extraSection,
 }: Props) {
@@ -73,6 +76,12 @@ export function BestiaryFilterDialog({
 
         <div className="mt-4 space-y-5">
           {extraSection}
+
+          {modelFilter && (
+            <FilterGroup title="3D-сцени">
+              <FilterChip is2024={is2024} selected={modelFilter.isOn} onClick={modelFilter.toggle} label="Має 3D-модель" />
+            </FilterGroup>
+          )}
 
           {/* CR (Небезпека) */}
           {availableCRs.length > 0 && (

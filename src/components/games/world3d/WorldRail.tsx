@@ -1,23 +1,25 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Dices, LocateFixed, LogOut, Maximize2, Minimize2, PackagePlus, Settings2, Users, Video, Volume2, type LucideIcon } from "lucide-react";
+import dynamic from "next/dynamic";
+import { ArrowDown, ArrowUp, ChevronDown, CirclePlus, Clapperboard, Dices, LocateFixed, LogOut, Maximize2, Minimize2, Settings2, Smile, Video, Volume2, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { useStore } from "zustand";
-import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { sendActorEmote } from "@/lib/components/game/live-actor-emotes";
+import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { cn } from "@/lib/utils";
+import type { EmoteId } from "@/rules/world3d/emotes";
 import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { AddMapCreaturesDialog } from "../AddMapCreaturesDialog";
 import { ToolPanel } from "../MapToolbar";
-import { QuickNpcDialog } from "../QuickNpcDialog";
-import { listWorldPeople } from "./actors/people";
+import { showRoomTab } from "../room-tabs";
 import { centreInFreeArea } from "./actors/label-walls";
-import { LootPlacing } from "./loot/LootPlacing";
 import { useRovingFocus } from "./roving-focus";
 import { SettingsPanel, type GraphicsChoice } from "./SettingsPanel";
+import { canUseHands, HELPLESS } from "./session/can-lead";
 import { CAMERA_MODES, type CameraMode, type WorldHudStore } from "./session/world-hud-store";
-import { toRef } from "./session/world-hands";
 import type { WorldSession } from "./session/world-session";
 import { SoundPanel } from "./sound/SoundPanel";
 
@@ -25,12 +27,17 @@ type Props = {
   view: GameSessionView; hud: WorldHudStore; choice: GraphicsChoice; onChoice: (choice: GraphicsChoice) => void;
   /// null — світ перебудовують під іншу графіку: рейка й панель лишаються на місці.
   session: WorldSession | null;
+  /// Вибрати учасника, підвести до нього камеру й показати картку.
+  onPerson: (key: string) => void;
   isFullscreen: boolean; onFullscreen: (isOpen: boolean) => void; onExit: () => void;
   /// Телефон боком: стовпець значків довший за світ, тож їх два поруч, під великим пальцем.
   isTight: boolean;
   isUnderStrip: boolean;
 };
-type Panel = "camera" | "party" | "settings" | "sound";
+type Panel = "camera" | "add" | "scene" | "settings" | "sound";
+const AddPanel = dynamic(() => import("./quick/AddPanel").then((module) => module.AddPanel), { ssr: false });
+const ScenePanel = dynamic(() => import("./quick/ScenePanel").then((module) => module.ScenePanel), { ssr: false });
+const EmoteWheel = dynamic(() => import("./emotes/EmoteWheel").then((module) => module.EmoteWheel), { ssr: false });
 
 const RAIL = "absolute right-2 top-2 flex max-h-[calc(100%-1rem)] w-12 flex-col gap-0.5 rounded-2xl bg-slate-950/85 p-0.5 shadow-xl shadow-black/50 ring-1 ring-white/10 [@container(min-width:40rem)]:w-[4.75rem]";
 const RAIL_SCROLL = "flex min-h-0 flex-col gap-0.5 scroll-py-12 overflow-y-auto overscroll-contain [scrollbar-width:none]";
@@ -45,6 +52,8 @@ const ICONS_RAIL = "group/rail !w-12";
 const LABELLED_BUTTON_PX = 50;
 const LABELLED_REST_PX = 50;
 const TIGHT_RAIL = "group/rail absolute right-2 top-2 grid max-h-[calc(100%-1rem)] grid-flow-row-dense grid-cols-2 gap-0.5 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/85 p-0.5 shadow-xl shadow-black/50 ring-1 ring-white/10 [scrollbar-width:none]";
+/// На телефоні список закриває всю мапу, і місця для учасника не торкнутися.
+const HIDDEN_ON_NARROW = "hidden [@container(min-width:40rem)]:block";
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-arcane-300";
 const CAMERA_LABELS: Record<CameraMode, [string, string]> = {
   free: ["Вільно", "Камера стоїть там, де ви її лишили"],
@@ -54,11 +63,21 @@ const CAMERA_LABELS: Record<CameraMode, [string, string]> = {
   eyes: ["Очима героя", "Те, що видно з його місця"],
 };
 
-export function WorldRail({ view, session, hud, choice, onChoice, isFullscreen, onFullscreen, onExit, isTight, isUnderStrip }: Props) {
+export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFullscreen, onFullscreen, onExit, isTight, isUnderStrip }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
+  const isWide = useMediaQuery("lg");
   const [isShort, setIsShort] = useState(false);
+  /// Хто покаже емоцію: вибір фігури під відкритим колом уже нічого не міняє.
+  const [emoterKey, setEmoterKey] = useState<string | null>(null);
   const cameraMode = useStore(hud, (state) => state.cameraMode);
+  const isPlacing = useStore(hud, (state) => state.placingKey !== null);
   const openDice = useDiceUIStore((state) => state.open);
+  const isTargeting = useMapTargetingStore((state) => state.targeting !== null);
+  const hasZone = useStore(hud, (state) => state.aim !== null);
+  const isAiming = isTargeting || hasZone;
+  /// Відкрита панель лежить поверх поля: дотик по цілі влучав би в її кнопки.
+  useEffect(() => { if (isAiming) setPanel(null); }, [isAiming]);
+  const isDirecting = view.myRole === "GM" && !view.isArchived;
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   const goToHero = () => {
     const key = session?.hands.findMover()?.key;
@@ -70,6 +89,22 @@ export function WorldRail({ view, session, hud, choice, onChoice, isFullscreen, 
   const stepLevel = (direction: 1 | -1) => {
     session?.navigator.stepLevel(direction);
     session?.wake();
+  };
+  /// На вузькому екрані панель накривала б того, до кого щойно приїхала камера.
+  const showPerson = (key: string) => {
+    if (!isWide) setPanel(null);
+    onPerson(key);
+  };
+  const openEmotes = () => {
+    const mover = session?.hands.findMover();
+    if (!session) return;
+    if (!mover) return void toast.info("Спершу виберіть, хто покаже емоцію");
+    if (mover.person.isDown || !canUseHands(mover)) return void toast.info(HELPLESS);
+    setPanel(null);
+    setEmoterKey(mover.key);
+  };
+  const showEmote = async (key: string, emote: EmoteId) => {
+    if (!(await sendActorEmote(view.id, key, emote))) toast.error("Не вдалося показати емоцію. Спробуйте ще раз");
   };
   const rail = useRovingFocus();
   /// Хто закрив панель із клавіатури, повертається до її кнопки, а не на початок сторінки.
@@ -88,24 +123,35 @@ export function WorldRail({ view, session, hud, choice, onChoice, isFullscreen, 
           <LevelMark hud={hud} />
           <RailButton icon={ArrowDown} label="Нижче" onClick={() => stepLevel(-1)} />
           {isTight ? null : <span aria-hidden className="mx-2 my-0.5 h-px shrink-0 bg-white/10" />}
+          {view.isArchived ? null : <RailButton icon={Smile} label="Емоції" onClick={openEmotes} />}
           {isFullscreen || isTight ? <RailButton icon={Dices} label="Кубики" onClick={openDice} /> : null}
-          {view.myRole === "GM" ? <RailButton icon={Users} label="Загін" onClick={() => toggle("party")} isOn={panel === "party"} /> : null}
+          {isDirecting ? <RailButton icon={CirclePlus} label="Додати" onClick={() => toggle("add")} isOn={panel === "add"} /> : null}
+          {isDirecting ? <RailButton icon={Clapperboard} label="Сцена" onClick={() => toggle("scene")} isOn={panel === "scene"} /> : null}
           <RailButton icon={Settings2} label="Вигляд" onClick={() => toggle("settings")} isOn={panel === "settings"} />
           <RailButton icon={Volume2} label="Звук" onClick={() => toggle("sound")} isOn={panel === "sound"} />
           <RailButton icon={isFullscreen ? Minimize2 : Maximize2} label={isFullscreen ? "Згорнути" : "Весь екран"} onClick={() => onFullscreen(!isFullscreen)} />
         </RailScroll>
         <RailButton icon={LogOut} label="Вийти" onClick={onExit} />
       </div>
+      {emoterKey ? <EmoteWheel onPick={(emote) => void showEmote(emoterKey, emote)} onClose={() => setEmoterKey(null)} /> : null}
       {panel ? (
-        <div data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[7.25rem]", isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
+        <div data-hud data-rail-panel className={cn("absolute right-16 z-10 w-[min(20rem,calc(100%-4.75rem))] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 [@container(min-width:40rem)]:right-[5.75rem]", isShort && "!right-16", isTight && "!right-[7.25rem]", panel === "add" && isPlacing && HIDDEN_ON_NARROW, isUnderStrip ? "top-[calc(var(--world-strip,0px)+0.5rem)] max-h-[calc(100%-var(--world-strip,0px)-1rem)] [@media(max-height:30rem)]:top-2 [@media(max-height:30rem)]:max-h-[calc(100%-1rem)]" : "top-2 max-h-[calc(100%-1rem)]")}>
           {session && panel === "camera" ? <CameraPanel session={session} hud={hud} mode={cameraMode} onClose={close} /> : null}
-          {session && panel === "party" ? <PartyPanel view={view} session={session} hud={hud} onClose={close} /> : null}
-          {panel === "settings" ? <SettingsPanel choice={choice} onChoice={onChoice} isRebuilding={!session} onClose={close} /> : null}
-          {panel === "sound" ? <SoundPanel onClose={close} /> : null}
+          {session && panel === "add" ? <AddPanel view={view} session={session} hud={hud} onPerson={showPerson} onHero={() => { setPanel(null); onFullscreen(false); showRoomTab("room"); }} onClose={close} /> : null}
+          {session && panel === "scene" ? <ScenePanel session={session} hud={hud} onClose={close} /> : null}
+          {panel === "settings" ? <SettingsPanel choice={choice} onChoice={onChoice} session={session} onClose={close} /> : null}
+          {panel === "sound" ? <SoundPanel view={view} onClose={close} /> : null}
+          <CoveredNotice hud={hud} />
         </div>
       ) : null}
     </>
   );
+}
+
+/// На телефоні відкрита панель закриває картку з причиною відмови; картка й далі озвучує її сама.
+function CoveredNotice({ hud }: { hud: WorldHudStore }) {
+  const notice = useStore(hud, (state) => state.problem ?? state.trouble);
+  return notice ? <p aria-hidden data-covered-notice className="sticky bottom-0 bg-slate-950 px-3 py-2 text-sm text-rose-200 ring-1 ring-rose-300/30 [@container(min-width:40rem)]:hidden">{notice}</p> : null;
 }
 
 /// «Вийти» стоїть під прокруткою й видне завжди; решта на низькому екрані гортається, а край тане й має стрілку там, де є ще кнопки.
@@ -185,34 +231,4 @@ function CameraPanel({ session, hud, mode, onClose }: { session: WorldSession; h
       </div>
     </ToolPanel>
   );
-}
-
-function PartyPanel({ view, session, hud, onClose }: { view: GameSessionView; session: WorldSession; hud: WorldHudStore; onClose: () => void }) {
-  const actors = useStore(hud, (state) => state.actors);
-  const placingKey = useStore(hud, (state) => state.placingKey);
-  const placed = new Set(actors.map(({ key }) => key));
-  const people = [...listWorldPeople(view).values()];
-  const waiting = people.filter(({ key }) => !placed.has(key));
-  const [isPlacingLoot, setPlacingLoot] = useState(false);
-  if (isPlacingLoot) return <LootPlacing view={view} session={session} hud={hud} onClose={() => setPlacingLoot(false)} />;
-  return (
-    <ToolPanel title="Загін та істоти" onClose={onClose}>
-      {waiting.length ? <Button type="button" variant="outline" className="h-11 w-full" onClick={() => void session.hands.send({ kind: "enter" })}>Увести героїв від входу</Button> : null}
-      {view.myRole === "GM" && !view.isArchived ? <div className="flex flex-wrap gap-2"><AddMapCreaturesDialog sessionId={view.id} /><QuickNpcDialog sessionId={view.id} /><Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setPlacingLoot(true)}><PackagePlus className="h-4 w-4" aria-hidden />Покласти здобич</Button></div> : null}
-      <ul className="space-y-1">
-        {people.map((person) => (
-          <li key={person.key} className="flex min-h-11 items-center gap-2 text-sm">
-            <span className="min-w-0 flex-1 truncate text-slate-200">{person.name}</span>
-            {placed.has(person.key) ? <PanelAction label={`Прибрати «${person.name}» зі світу`} onClick={() => void session.hands.send({ kind: "remove", actor: toRef(person.key) })}>Прибрати</PanelAction> : null}
-            <PanelAction label={`Поставити «${person.name}»`} isOn={placingKey === person.key} onClick={() => session.hands.startPlacing(placingKey === person.key ? null : person.key)}>{placed.has(person.key) ? "Переставити" : "Поставити"}</PanelAction>
-          </li>
-        ))}
-      </ul>
-      {people.length ? null : <p className="text-sm text-slate-400">У кімнаті ще нікого немає.</p>}
-    </ToolPanel>
-  );
-}
-
-function PanelAction({ label, isOn, onClick, children }: { label: string; isOn?: boolean; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-label={label} aria-pressed={isOn} onClick={onClick} className={cn("h-11 shrink-0 rounded-xl px-2 text-sm text-slate-300 hover:bg-white/10 hover:text-white", FOCUS, isOn && "bg-arcane-300/20 text-arcane-100 ring-1 ring-inset ring-arcane-300/60")}>{children}</button>;
 }

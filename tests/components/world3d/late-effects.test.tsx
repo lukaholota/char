@@ -32,11 +32,11 @@ beforeEach(() => {
   scene.clear();
   settlePart.mockResolvedValue(undefined);
 });
-afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 it("до приїзду показ іде без ефектів, а зони й аури ставить уже готовий програвач", async () => {
   const effects = open();
-  expect([effects.isReady(), effects.update(0.1), effects.prepare(CUE)]).toEqual([false, false, { windup: 0, sounds: [] }]);
+  expect([effects.isReady(), effects.update(0.1), effects.prepare(CUE)]).toEqual([false, false, { windup: 0, impact: 0, sounds: [] }]);
   expect(effects.play(CUE)).toMatchObject({ impact: 0, end: 0 });
   effects.play(CUE).cancel();
   effects.standZones([]);
@@ -77,7 +77,8 @@ it("обірваний код: гра йде далі без ефектів, г�
   const effects = open();
   await effects.load();
   expect([effects.isReady(), effects.play(CUE).impact, effects.prepare(CUE).windup]).toEqual([true, 0, 0]);
-  expect([complain.mock.calls.length, offerReopeningOnce.mock.calls.length]).toEqual([1, 1]);
+  expect(complain).toHaveBeenCalledOnce();
+  expect(offerReopeningOnce.mock.calls).toEqual([["Закляття спрацьовують, але без видимих ефектів і звуку."]]);
 });
 
 it("вихід, поки ефекти готуються, прибирає їх і нічого не показує", async () => {
@@ -145,4 +146,47 @@ it.each([
   warm = true;
   effects.standZones(now);
   expect(player.standZones.mock.calls).toEqual([[atEntry], [now]]);
+});
+
+/// Мережа обриває файл: insist просить його знову через 5 с і ще через 20 с, тож на шостій секунді ефектів ще немає.
+async function enterWithStuckEffects(standing: StandingZone) {
+  vi.useFakeTimers();
+  code.lost = new Error("Мережа зникла");
+  const effects = open();
+  const entered = vi.fn();
+  effects.standZones([standing]);
+  void effects.loadStanding().then(entered);
+  await vi.advanceTimersByTimeAsync(5_999);
+  expect(entered).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(entered).toHaveBeenCalledOnce();
+  expect([effects.isReady(), effects.play(CUE).impact, offerReopeningOnce.mock.calls.length]).toEqual([false, 0, 0]);
+  return effects;
+}
+
+it("зона стоїть, а ефекти не їдуть: вхід чекає 6 с, далі зона вмикається сама після прогріву й без повідомлення", async () => {
+  const complain = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  let isWarm = false;
+  player.isReady.mockImplementation(() => isWarm);
+  const standing = { id: 4 } as StandingZone;
+  const effects = await enterWithStuckEffects(standing);
+  code.lost = null;
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect([openEffects.mock.calls.length, wake.mock.calls.length]).toEqual([1, 1]);
+  const now = [standing, { id: 5 } as StandingZone];
+  effects.standZones(now);
+  expect(player.standZones).not.toHaveBeenCalled();
+  isWarm = true;
+  effects.standZones(now);
+  expect(player.standZones.mock.calls).toEqual([[[standing]], [now]]);
+  expect([complain.mock.calls.length, offerReopeningOnce.mock.calls.length]).toEqual([0, 0]);
+});
+
+it("ефекти обірвалися вже після входу: повідомлення одне, другого не буде й від повторного запиту", async () => {
+  const complain = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const effects = await enterWithStuckEffects({ id: 4 } as StandingZone);
+  code.lost = LOST;
+  await vi.advanceTimersByTimeAsync(20_000);
+  await effects.load();
+  expect([effects.isReady(), complain.mock.calls.length, offerReopeningOnce.mock.calls.length]).toEqual([true, 1, 1]);
 });

@@ -11,14 +11,14 @@ const EVERY_KIND: { [Kind in WorldNode["kind"]]: Extract<WorldNode, { kind: Kind
   cut: { id: "n-cut", kind: "cut", ...place, size },
   water: { id: "n-water", kind: "water", ...place, size, style: "river" },
   slab: { id: "n-slab", kind: "slab", ...place, size, material: "planks", holes: [], isRound: true },
-  wall: { id: "n-wall", kind: "wall", ...place, size, material: "brick", trim: "stone", top: "crenels", gable: 900, openings: [{ id: "o", kind: "door", at: 0, width: 900, height: 2000, sill: 0, isOpen: true }, { id: "w", kind: "window", at: 0, width: 900, height: 900, sill: 900, hasCurtain: true, isCurtained: true }] },
+  wall: { id: "n-wall", kind: "wall", ...place, size, material: "brick", trim: "stone", top: "crenels", gable: 900, openings: [{ id: "o", kind: "door", at: 0, width: 900, height: 2000, sill: 0, isOpen: true, hinge: "right", swing: "in", leaves: 1 }, { id: "w", kind: "window", at: 0, width: 900, height: 900, sill: 900, hasCurtain: true, isCurtained: true }] },
   stairs: { id: "n-stairs", kind: "stairs", ...place, size, material: "timber", turn: "left", isSolid: true, rail: true },
   ladder: { id: "n-ladder", kind: "ladder", ...place, size, material: "timber" },
   roof: { id: "n-roof", kind: "roof", ...place, size, material: "thatch", shape: "hip" },
   bridge: { id: "n-bridge", kind: "bridge", ...place, size, style: "rope", rise: 100, drop: 20 },
-  block: { id: "n-block", kind: "block", ...place, size, material: "rock", shape: "rock" },
+  block: { id: "n-block", kind: "block", ...place, size, material: "rock", shape: "box", picture: "library/objects/cart-wood-a1", pictureFrame: [100, 200, 500, 600], isSeeThrough: true },
   hatch: { id: "n-hatch", kind: "hatch", ...place, size, material: "timber", isOpen: true },
-  prop: { id: "n-prop", kind: "prop", ...place, model: "chest", scale: 1, tint: 5, pulls: [] },
+  prop: { id: "n-prop", kind: "prop", ...place, model: "chest", scale: 1, stretch: [1.4, 0.7], tint: 5, tilt: { pitch: 90, roll: -12.5 }, pulls: [] },
   light: { id: "n-light", kind: "light", ...place, style: "torch", color: 1, power: 2, reach: 900, isOff: true },
   zone: { id: "n-zone", kind: "zone", ...place, size, use: "entrance" },
   asset: { id: "n-asset", kind: "asset", ...place, assetId: 7, version: 1, size, scale: 1, isPassable: true },
@@ -41,6 +41,14 @@ describe("що гравець бачить у документі", () => {
       ...(node.kind === "wall" ? { openings: node.openings.map((opening) => ({ ...opening, isBarred: true, futureSecret: SECRET })) } : {}),
     } as unknown as WorldNode;
     expect(project([marked]).nodes).toEqual([node]);
+  });
+
+  it("зону звуку гравець отримує цілою, таємну — ні, доки майстер її не відкриє", () => {
+    const zone: WorldNode = { ...EVERY_KIND.zone, id: "tavern-noise", use: "sound", sound: { key: "tavern", volume: 70, reachMm: 6000 } };
+    const secret: WorldNode = { ...zone, id: "crypt-noise", sound: { key: "cave", volume: 40, reachMm: 0 }, isSecret: true };
+    expect(project([zone, secret]).nodes).toEqual([zone]);
+    expect(JSON.stringify(project([zone, secret]))).not.toMatch(/crypt-noise|cave/);
+    expect(projectWorldForPlayer({ settings: DEFAULT_WORLD_SETTINGS, nodes: [secret] }, { ...EMPTY_RUNTIME, revealed: [secret.id] }).document.nodes).toMatchObject([{ id: secret.id, sound: secret.sound }]);
   });
 
   it("з налаштувань зникає невідоме, назви поверхів і поверх, де гравцеві нічого не видно", () => {

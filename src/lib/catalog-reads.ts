@@ -22,6 +22,10 @@ export function fetchCreatureKeysMatchingText(query: string, ruleset: Ruleset): 
   return fetchJson("/api/bestiary/text-matches", { q: query, ruleset });
 }
 
+export function fetchModelledCreatureKeys(): Promise<string[] | null> {
+  return fetchJson("/api/bestiary/models", {});
+}
+
 export function fetchHomebrewEntries({ noAi, ...input }: { kind: HomebrewKind; ruleset: Ruleset; sort: "TOP" | "NEW"; noAi: boolean }): Promise<HomebrewCatalogEntry[]> {
   return fetchJson("/api/homebrew", { ...input, ...buildNoAiParam(noAi) });
 }

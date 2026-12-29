@@ -15,4 +15,6 @@ export const findActorBody = (size: string | null | undefined): Body => BODIES[s
 /// Місце серед шести розмірів: крізь чужий простір пускає різниця у два.
 export const findSizeRank = ({ radius }: Body) => Object.values(BODIES).filter((body) => body.radius < radius).length;
 const EYE_SHARE = 0.9;
-export const findEyePoint = (at: Vec3Mm, body: Body): Vec3Mm => [at[0], Math.round(at[1] + body.height * EYE_SHARE), at[2]];
+/// Лежачи герой піднімає голову на лікоть від землі.
+const PRONE_EYE_SHARE = 0.25;
+export const findEyePoint = (at: Vec3Mm, body: Body, isProne = false): Vec3Mm => [at[0], Math.round(at[1] + body.height * (isProne ? PRONE_EYE_SHARE : EYE_SHARE)), at[2]];

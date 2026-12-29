@@ -26,8 +26,8 @@ export function offerReopening(advice: string) {
 }
 
 /// Моделі кімната просить знову й знову, а закрите людиною повідомлення не має повертатися.
-export function offerReopeningOnce() {
+export function offerReopeningOnce(missing = "Замість деяких моделей — портрети й коробки.") {
   if (isOffered) return;
   isOffered = true;
-  offerReopening("Замість деяких моделей — портрети й коробки. Грати можна далі, а сторінку відкрити наново, коли буде зручно.");
+  offerReopening(`${missing} Грати можна далі, а сторінку відкрити наново, коли буде зручно.`);
 }

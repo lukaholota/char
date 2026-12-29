@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listExploredCells, mergeExplored, packExplored, parseExplorationSave, parseExplored, type Explored } from "@/rules/world3d/sight/exploration";
+import { findExploredSize, fitExplored, listExploredCells, mergeExplored, packExplored, parseExplorationSave, parseExplored, type Explored, type ExploredBox } from "@/rules/world3d/sight/exploration";
 
 const SIZE: Explored["size"] = [5, 3, 4];
 const pack = (cells: number[], size = SIZE) => packExplored(size, Uint8Array.from({ length: size[0] * size[1] * size[2] }, (_, at) => (cells.includes(at) ? 255 : 0)));
@@ -21,6 +21,55 @@ describe("розвідане", () => {
 
   it("іншу решітку не змішує зі старою, навіть коли клітинок стільки ж", () => {
     expect(mergeExplored(pack([1]), pack([2], [3, 5, 4]))).toEqual(pack([2], [3, 5, 4]));
+  });
+
+  describe("край світу зрушився", () => {
+    const WHOLE: ExploredBox = { from: [0, 0, 0], to: [10_000, 6000, 10_000] };
+    const INNER: ExploredBox = { from: [2000, 1500, 0], to: [10_000, 6000, 8000] };
+    const BESIDE: ExploredBox = { from: [8000, 0, 0], to: [14_000, 6000, 10_000] };
+    const see = (box: ExploredBox, places: [number, number, number][]) => {
+      const size = findExploredSize(box);
+      const cells = new Uint8Array(size[0] * size[1] * size[2]);
+      for (const [x, level, z] of places) cells[(z * size[1] + level) * size[0] + x] = 1;
+      return packExplored(size, cells, box);
+    };
+
+    it("менша решітка більшої не затирає, а додає своє на ті самі місця", () => {
+      const both = see(WHOLE, [[9, 3, 9], [1, 0, 1], [2, 1, 3]]);
+      expect(mergeExplored(see(WHOLE, [[9, 3, 9], [1, 0, 1]]), see(INNER, [[0, 0, 3]]))).toEqual(both);
+      expect(mergeExplored(see(INNER, [[0, 0, 3]]), see(WHOLE, [[9, 3, 9], [1, 0, 1]]))).toEqual(both);
+    });
+
+    it("решітки поруч дають спільну, і повтор нічого не міняє", () => {
+      const joined = mergeExplored(see(WHOLE, [[0, 0, 0]]), see(BESIDE, [[5, 0, 2]]));
+      expect(joined).toEqual(see({ from: [0, 0, 0], to: [14_000, 6000, 10_000] }, [[0, 0, 0], [13, 0, 2]]));
+      expect(mergeExplored(joined, see(BESIDE, [[5, 0, 2]]))).toEqual(joined);
+    });
+
+    it("за краєм меншої решітки — нічого зайвого; у грубішій клітинці бачене не губиться й щілин не лишає", () => {
+      expect(listExploredCells(fitExplored(see(WHOLE, [[0, 0, 9]]), see(INNER, []))!)).toEqual([]);
+      const wide: ExploredBox = { from: [0, 0, 0], to: [200_000, 6000, 2000] };
+      const row = Array.from({ length: 20 }, (_, x): [number, number, number] => [x, 0, 0]);
+      const near = see({ from: [0, 0, 0], to: [20_000, 6000, 2000] }, row);
+      expect(listExploredCells(fitExplored(near, see(wide, []))!)).toEqual(Array.from({ length: 13 }, (_, x) => x));
+      expect(listExploredCells(fitExplored(fitExplored(near, see(wide, []))!, near)!)).toEqual(row.map(([x]) => x));
+    });
+
+    it("решітка без місця у світі лишається по-старому: чужу не змішує", () => {
+      expect(fitExplored(pack([1]), see(WHOLE, []))).toBeNull();
+      expect(mergeExplored(pack([1]), see(WHOLE, [[1, 0, 0]]))).toEqual(see(WHOLE, [[1, 0, 0]]));
+    });
+
+    it("рядок, збережений ще без місця, дістає його від першого запису й далі переживає зміну краю", () => {
+      const { box: _box, ...old } = see(WHOLE, [[1, 0, 0]]);
+      const placed = mergeExplored(old, see(WHOLE, []));
+      expect(placed).toEqual(see(WHOLE, [[1, 0, 0]]));
+      expect(mergeExplored(placed, old)).toEqual(placed);
+      expect(listExploredCells(mergeExplored(placed, see(INNER, [])))).toHaveLength(1);
+    });
+
+    it.each([["не місця", { from: "0,0,0", to: [1, 1, 1] }], ["навиворіт", { from: [5, 0, 0], to: [0, 5, 5] }], ["дробові", { from: [0.5, 0, 0], to: [5, 5, 5] }], ["задалеко", { from: [0, 0, 0], to: [1e12, 5, 5] }], ["порожньо", null]])("місце решітки: %s — відхиляє", (_, box) =>
+      expect(parseExplored({ ...pack([1]), box })).toBeNull());
   });
 
   it("найбільша решітка — 98 304 байти", () => {

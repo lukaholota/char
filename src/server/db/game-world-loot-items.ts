@@ -4,6 +4,7 @@ import { armorTranslations, weaponTranslations } from "@/lib/refs/translation";
 import { fillDefaultCharges, findItemChargeRules } from "@/rules/magic-item-charge-text";
 import { isStackableMagicItem } from "@/rules/magic-item-quantity";
 import { findDefaultLook, type BagItem, type LootItemRef, type LootLook } from "@/rules/world3d/loot";
+import { findOwnShape, type LootSource } from "@/rules/world3d/loot-shapes";
 import { PlanRefusal, type Transaction } from "@/server/db/game-world-scene";
 import { signalWithin } from "@/server/db/game-session-signals";
 import { insertPersMagicItem, isMagicItemOfPersRuleset, type MagicItemStock } from "@/server/db/magic-items";
@@ -18,9 +19,13 @@ export type TakenGoods = LootGoods & { name: string; look: LootLook; quantity: n
 export const translateWeapon = (name: string): string => weaponTranslations[name as keyof typeof weaponTranslations] ?? name;
 export const translateArmor = (name: string): string => armorTranslations[name as keyof typeof armorTranslations] ?? name;
 
+type MagicSource = { engName: string; itemType: string; baseWeapon: { name: string } | null; baseArmor: { name: string } | null };
+export const toMagicSource = ({ engName, itemType, baseWeapon, baseArmor }: MagicSource): LootSource => ({ kind: "magic", type: itemType, name: engName, base: (baseWeapon ?? baseArmor)?.name });
+const findShape = (source: LootSource) => findOwnShape(source) ?? "bag";
+
 const MAGIC_SELECT = {
   persMagicItemId: true, magicItemId: true, quantity: true, isAttuned: true, isEquipped: true, chargesMax: true, chargesCurrent: true, persWeaponId: true,
-  magicItem: { select: { name: true, itemType: true, description: true, baseArmorId: true } },
+  magicItem: { select: { name: true, engName: true, itemType: true, description: true, baseArmorId: true, baseWeapon: { select: { name: true } }, baseArmor: { select: { name: true } } } },
   _count: { select: { infusions: true } },
 } satisfies Prisma.PersMagicItemSelect;
 type MagicRow = Prisma.PersMagicItemGetPayload<{ select: typeof MAGIC_SELECT }>;
@@ -41,9 +46,9 @@ export async function listBag(persId: number): Promise<BagItem[]> {
   ]);
   const twins = new Set(magicRows.flatMap((row) => findTwinArmor(row, magicRows, armors)?.persArmorId ?? []));
   return [
-    ...magicRows.map((row) => ({ item: { kind: "magic" as const, id: row.persMagicItemId }, name: row.magicItem.name, quantity: row.quantity, note: describeUse(row) })),
-    ...weapons.map((row) => ({ item: { kind: "weapon" as const, id: row.persWeaponId }, name: row.overrideName || translateWeapon(row.weapon.name), quantity: 1, note: null })),
-    ...armors.filter((row) => !twins.has(row.persArmorId)).map((row) => ({ item: { kind: "armor" as const, id: row.persArmorId }, name: row.overrideName || translateArmor(row.armor.name), quantity: 1, note: row.equipped ? "вдягнено" : null })),
+    ...magicRows.map((row) => ({ item: { kind: "magic" as const, id: row.persMagicItemId }, name: row.magicItem.name, shape: findShape(toMagicSource(row.magicItem)), quantity: row.quantity, note: describeUse(row) })),
+    ...weapons.map((row) => ({ item: { kind: "weapon" as const, id: row.persWeaponId }, name: row.overrideName || translateWeapon(row.weapon.name), shape: findShape({ kind: "weapon", name: row.weapon.name }), quantity: 1, note: null })),
+    ...armors.filter((row) => !twins.has(row.persArmorId)).map((row) => ({ item: { kind: "armor" as const, id: row.persArmorId }, name: row.overrideName || translateArmor(row.armor.name), shape: findShape({ kind: "armor", name: row.armor.name }), quantity: 1, note: row.equipped ? "вдягнено" : null })),
   ];
 }
 

@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import type { WorldDocument } from "@/rules/world3d/nodes";
+import type { HeroRecipe } from "@/rules/world3d/appearance";
+import type { PlayedWorld } from "@/rules/world3d/combat/hidden-groups";
+import { findSuggestedLooks } from "@/server/db/character-sheet-look";
 import { findActorModels, type ActorModel } from "@/server/db/game-world-actor-models";
 import { listWorldActors, type WorldActor } from "@/server/db/game-world-actors";
 import { WorldBusyError } from "@/server/db/game-world-busy";
-import { loadPublishedWorld, type WorldRow } from "@/server/db/game-world-documents";
+import { loadPlayedWorld, type WorldRow } from "@/server/db/game-world-documents";
 import { findSheetStamps, type SheetStamps } from "@/server/db/game-world-hero-sheets";
 import { readWorldLoot, type WorldLoot } from "@/server/db/game-world-loot-view";
 import { judgeZones, readZones, type WorldZone } from "@/server/db/game-world-zones";
@@ -11,8 +13,8 @@ import { findSceneWorld, findWorldCombat, type SceneSeat, type WorldCombat } fro
 
 /// Повний світ для всіх, хто дивиться: його лише читають, а сховане від глядача прибирає showScene.
 export type SceneFacts = {
-  world: WorldRow; whole: WorldDocument; everyone: readonly WorldActor[]; combat: WorldCombat | null; loot: WorldLoot;
-  everyZone: readonly WorldZone[]; models: ReadonlyMap<number, ActorModel>; stamps: SheetStamps; seats: readonly SceneSeat[];
+  world: WorldRow; whole: PlayedWorld; everyone: readonly WorldActor[]; combat: WorldCombat | null; loot: WorldLoot;
+  everyZone: readonly WorldZone[]; models: ReadonlyMap<number, ActorModel>; suggestedLooks: ReadonlyMap<number, HeroRecipe>; stamps: SheetStamps; seats: readonly SceneSeat[];
 };
 type Slot = { running: Promise<unknown>; next: Promise<SceneFacts | null> | null };
 
@@ -47,15 +49,20 @@ async function readInTime(facts: Promise<SceneFacts | null>): Promise<SceneFacts
 async function readSceneFacts(sessionId: number, sceneId: number): Promise<SceneFacts | null> {
   const world = await findSceneWorld(sessionId, sceneId);
   if (!world) return null;
-  const [whole, everyone, zoneReading, loot] = await Promise.all([loadPublishedWorld(world), listWorldActors(world.id), readZones(world.id, () => findWorldCombat(sessionId, sceneId)), readWorldLoot(world.id)]);
-  const [everyZone, models, stamps] = await Promise.all([
+  const [whole, everyone, zoneReading, loot] = await Promise.all([loadPlayedWorld(world), listWorldActors(world.id), readZones(world.id, () => findWorldCombat(sessionId, sceneId)), readWorldLoot(world.id)]);
+  const readStamps = findSheetStamps(everyone.flatMap(({ row }) => row.member?.persId ?? []));
+  const [everyZone, models, suggestedLooks, stamps] = await Promise.all([
     judgeZones(zoneReading, everyone),
     findActorModels(everyone),
-    findSheetStamps(everyone.flatMap(({ row }) => row.member?.persId ?? [])),
+    findSuggestedLooks(everyone.flatMap(listLooklessHero), readStamps),
+    readStamps,
   ]);
   /// Місця за столом — останніми: кого вилучили чи перевели, доки читали світ, той відповіді не дістане.
-  return { world, whole, everyone, combat: zoneReading.combat, loot, everyZone, models, stamps, seats: await listSeats(sessionId) };
+  return { world, whole, everyone, combat: zoneReading.combat, loot, everyZone, models, suggestedLooks, stamps, seats: await listSeats(sessionId) };
 }
+
+/// Власна модель чи збережений вигляд важать більше за типовий.
+const listLooklessHero = ({ row: { member } }: WorldActor) => (member?.persId && !member.pers?.appearance?.recipe && !member.pers?.appearance?.assetId ? [member.persId] : []);
 
 const listSeats = (sessionId: number) => prisma.$queryRaw<SceneSeat[]>`
   SELECT m.user_id AS "userId", m.role, m.open_scene_id AS "openSceneId", s.active_scene_id AS "activeSceneId", s.archived_at IS NOT NULL AS "isArchived"

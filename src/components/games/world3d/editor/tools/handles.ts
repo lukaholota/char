@@ -3,12 +3,14 @@ import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { findBounds, findNodeBox, findPivot } from "@/rules/world3d/edit/node-box";
 import { isSizedNode } from "@/rules/world3d/edit/sizes";
 import { findWallEnds, snapDirection, snapValue } from "@/rules/world3d/edit/snap";
+import { turnAroundAxis, turnShift, type TurnAxis } from "@/rules/world3d/edit/slope";
 import { resizeNode, turnNodes } from "@/rules/world3d/edit/transform";
-import { moveJoint } from "@/rules/world3d/edit/walls";
+import { moveCorner } from "@/rules/world3d/edit/walls";
 import { MM_PER_FOOT, placeLocal, rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { moveWithStairs } from "../editor-actions";
 import { formatExactFeet } from "../editor-names";
+import { findTurnAxis } from "../own-axes";
 import type { HandleIcon } from "../editor-ink";
 import type { Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
@@ -32,9 +34,30 @@ export function listHandles(editor: WorldEditor, nodes: readonly WorldNode[]): H
   const middle: Vec3Mm = [pivot[0], bounds.max[1], pivot[2]];
   return [
     { key: "height", at: [middle[0], middle[1] + LIFT_MM, middle[2]], icon: "height", label: "Висота", start: (spot) => pullHeight(editor, free, middle, spot) },
-    { key: "turn", at: [pivot[0], bounds.min[1], bounds.max[2] + TURN_AWAY_MM], icon: "turn", label: "Поворот", start: () => pullTurn(editor, free, single ? single.at : pivot) },
+    findTurnHandle(editor, free, single ? single.at : pivot),
     ...(single ? listSizeHandles(editor, single) : []),
   ];
+}
+
+function findTurnHandle(editor: WorldEditor, nodes: readonly WorldNode[], pivot: Vec3Mm): Handle {
+  const { min, max } = findBounds(nodes) ?? { min: pivot, max: pivot };
+  const axis = findTurnAxis(editor, nodes);
+  if (axis === "y") return { key: "turn", at: [findPivot(nodes)[0], min[1], max[2] + TURN_AWAY_MM], icon: "turn", label: "Поворот", start: () => pullTurn(editor, nodes, pivot) };
+  const reach = Math.max(max[0] - min[0], max[2] - min[2]) / 2 + TURN_AWAY_MM;
+  const [x, , z] = turnShift(axis === "x" ? [0, 0, reach] : [reach, 0, 0], nodes[0].yaw);
+  const at: Vec3Mm = [pivot[0] + x, min[1], pivot[2] + z];
+  return { key: axis, at, icon: "height", label: "Нахил", start: (spot) => pullTilt(editor, nodes, axis, at, reach, spot) };
+}
+
+/// Важіль: край осі піднімають чи опускають. Підняти на довжину важеля — 45°, на дві — покласти зовсім.
+function pullTilt(editor: WorldEditor, nodes: readonly WorldNode[], axis: TurnAxis, at: Vec3Mm, reach: number, start: ScreenSpot): Pull {
+  const from = editor.eye.findHeight(start, at);
+  return (spot, { isAlt }) => {
+    const angle = ((editor.eye.findHeight(spot, at) - from) / reach) * 45;
+    const turned = isAlt ? Math.round(angle) : snapValue(angle, editor.state.yawStep);
+    const degrees = axis === "x" ? -turned : turned;
+    return { edits: { put: turnAroundAxis(nodes, at, axis, degrees) }, note: `${degrees || 0}°` };
+  };
 }
 
 function pullHeight(editor: WorldEditor, nodes: readonly WorldNode[], base: Vec3Mm, start: ScreenSpot): Pull {
@@ -99,8 +122,8 @@ function pullWallEnd(editor: WorldEditor, wall: Extract<WorldNode, { kind: "wall
     if (!raw) return null;
     const snapped = editor.snap(raw, { from: other, isFree: isAlt, ignored: new Set([wall.id]) }).point;
     const point = isShift ? snapDirection(other, snapped, editor.state.yawStep) : snapped;
-    const { walls, blocked } = moveJoint(editor.document.nodes, from, wall.size[2], [point[0] - from[0], 0, point[2] - from[2]]);
+    const { walls, blocked } = moveCorner(editor.document.nodes, wall, end, [point[0], wall.at[1], point[2]], isAlt);
     const own = walls.find(({ id }) => id === wall.id);
-    return own ? { edits: { put: walls }, note: blocked.length ? "Сусідню стіну замкнено" : formatExactFeet(own.size[0]) } : null;
+    return own ? { edits: { put: walls }, note: blocked.length ? "Сусідня стіна лишається: замок або отвір" : formatExactFeet(own.size[0]) } : null;
   };
 }

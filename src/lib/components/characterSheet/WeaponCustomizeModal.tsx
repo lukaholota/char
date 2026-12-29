@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,10 +23,11 @@ interface WeaponCustomizeModalProps {
   persWeapon: PersWeaponWithWeapon;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  itemActions?: ReactNode;
   customDamageTypes: readonly string[];
 }
 
-export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, customDamageTypes }: WeaponCustomizeModalProps) {
+export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, customDamageTypes, itemActions }: WeaponCustomizeModalProps) {
   const [isPending, startTransition] = useTransition();
   const [formData, setFormData] = useState(() => buildWeaponFormState(persWeapon));
 
@@ -283,6 +284,8 @@ export default function WeaponCustomizeModal({ persWeapon, open, onOpenChange, c
               />
             </div>
           )}
+
+          {itemActions}
 
           <div className="flex gap-2 pt-4">
             <Button 

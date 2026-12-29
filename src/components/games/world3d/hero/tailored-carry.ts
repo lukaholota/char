@@ -5,12 +5,13 @@ import type { HeroRig, Side } from "../motion/hero-rig";
 import { findCalmStance } from "../motion/stances";
 import { findArms, isTwin, usesBothHands } from "../motion/weapon-acts";
 
+export type FindFloor = HandsFacts["findFloor"];
 /// stows — руки гребуть чи лізуть: усе своє герой несе на спині й на поясі.
 type CarryFacts = HandsFacts & { stows?: boolean };
-/// rest — де річ, коли герой спокійний; case — її піхви, mouth — від хвата до їх устя; worn — що лишається на спині; second — де лежить друга рука; low — від хвата до землі.
-type Item = { rest: "sheath" | "loop" | "back" | "hand"; case?: string; mouth?: number; worn?: "quiver"; second?: number; low?: number };
+/// rest — де річ, коли герой спокійний; case — її піхви, mouth — від хвата до їх устя; tip — від устя до їх кінця; worn — що лишається на спині; second — де лежить друга рука; low — від хвата до землі.
+type Item = { rest: "sheath" | "loop" | "back" | "hand"; case?: string; mouth?: number; tip?: number; worn?: "quiver"; second?: number; low?: number };
 const ITEMS: Record<HeroItem, Item> = {
-  rapier: { rest: "sheath", case: "scabbard" }, sword: { rest: "sheath", case: "sword-sheath" }, dagger: { rest: "sheath", case: "dagger-sheath" },
+  rapier: { rest: "sheath", case: "scabbard", tip: 0.94 }, sword: { rest: "sheath", case: "sword-sheath", tip: 0.86 }, dagger: { rest: "sheath", case: "dagger-sheath", tip: 0.31 },
   axe: { rest: "loop" }, hammer: { rest: "loop" }, mace: { rest: "loop" },
   greatsword: { rest: "back", case: "greatsword-sheath", mouth: 0.225, second: -0.17 }, crossbow: { rest: "back", second: 0.24 }, bow: { rest: "back", worn: "quiver" }, shield: { rest: "back" }, lute: { rest: "back" },
   spear: { rest: "hand", low: 1.02 }, staff: { rest: "hand", low: 1.12 },
@@ -26,6 +27,10 @@ const SHIELD_HANDLE = { along: 0.19, behind: 0.097 };
 /// Де на держаку лежить ліва долоня, поки ноги йдуть: мах руки її не зсуває.
 const WALKING_HOLD = { staff: 0.37, spear: 0.5 };
 const SHEATH_MOUTH = 0.07;
+/// Сходинка, що далі за кінець піхов, теж трохи їх піднімає: інакше за її краєм вони падали б ривком.
+const STAIR_REACH = 0.3;
+const STAIR_STEP = 0.04;
+const TIP_GAP = 0.04;
 /// Ложе арбалета лежить вище за його руківʼя, а держак лука — попереду тятиви.
 const STOCK_HEIGHT = 0.045;
 const BOW_GRIP = new Matrix4().makeTranslation(0, 0, -0.012);
@@ -42,7 +47,7 @@ export function findCarry(gear: HeroGear, pose: HeroPose, wear: readonly string[
   if (pose === "armed") return { ...ready, acts };
   const holdsItem = gear.main !== null && ITEMS[gear.main].rest === "hand";
   const stance = isPlaying ? "easy" : findCalmStance({ wear, holdsItem, seed });
-  return { stance, restsOnHilt: canRestOnHilt(gear, stance), holds: { l: isPlaying, r: isPlaying || holdsItem }, plants: holdsItem && !isPlaying, acts };
+  return { stance, restsOnHilt: canRestOnHilt(gear, stance), holds: { l: isPlaying, r: holdsItem && !isPlaying }, plants: holdsItem && !isPlaying, acts };
 }
 
 /// Місце в кулаці в позі спокою: +Y — від мізинця до вказівного, +Z — куди дивляться кісточки пальців.
@@ -60,6 +65,22 @@ function aim(up: Vector3, forward: Vector3, spot: Vector3): Matrix4 {
   const y = up.clone().normalize();
   const z = forward.clone().addScaledVector(y, -forward.dot(y)).normalize();
   return new Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(spot);
+}
+
+/// Піхви повертаються навколо устя, доки їх кінець не вийде над підлогу чи сходинку позаду.
+function liftTip(place: Matrix4, length: number, findFloor: FindFloor): Matrix4 {
+  const [mouth, along] = [new Vector3().setFromMatrixPosition(place), new Vector3().setFromMatrixColumn(place, 1)];
+  const out = along.clone().setY(0).normalize();
+  let rise = -1;
+  for (let far = Math.hypot(along.x, along.z) * length; far <= length + STAIR_REACH; far += STAIR_STEP) {
+    const drop = findFloor(mouth.x + out.x * far, mouth.z + out.z * far) + TIP_GAP - mouth.y;
+    const gap = Math.hypot(far, drop);
+    rise = Math.max(rise, Math.min(0.3, (drop - Math.max(0, gap - length)) / gap));
+  }
+  if (along.y >= rise) return place;
+  const lifted = out.multiplyScalar(Math.sqrt(1 - rise * rise)).setY(rise);
+  const turn = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(along, lifted));
+  return turn.multiply(place).setPosition(mouth);
 }
 
 type BackPlace = [up: Vector3, forward: Vector3, shift: Vector3];
@@ -80,11 +101,11 @@ const OVER_GEAR = new Vector3(0, 0, -0.06);
 /// Плащ відходить від спини донизу: речі поверх нього лежать далі й нахилені так само.
 const OVER_CLOAK = { lean: new Matrix4().makeRotationX(0.15), shift: new Vector3(0, 0, -0.055) };
 
-const LUTE_IN_HANDS = [new Vector3(0.86, 0.42, 0.14), new Vector3(-0.12, 0.12, 1), new Vector3(-0.07, -0.13, 0.315)] as const;
+const LUTE_IN_HANDS = [new Vector3(0.84, 0.4, 0.36), new Vector3(-0.32, 0.16, 1), new Vector3(-0.03, -0.12, 0.27)] as const;
 
 /// Відступи знято з еталонного героя заввишки 1,8 м; інші носять речі свого розміру.
 export class HeroCarry {
-  constructor(private readonly rig: HeroRig, readonly gear: HeroGear, private readonly size: number, private readonly hasCloak = false) {}
+  constructor(private readonly rig: HeroRig, readonly gear: HeroGear, private readonly size: number, private readonly hasCloak = false, private readonly findFloor?: FindFloor, private readonly hasBackCover = false) {}
 
   /// Рухи рук, яких немає в записаних кліпах: гра на лютні, хват двома руками, опора на посох.
   poseHands(pose: HeroPose, clock: number, facts: CarryFacts) {
@@ -94,7 +115,7 @@ export class HeroCarry {
     if (pose === "play") return this.strumLute(clock);
     if (!main) return;
     const { low, second } = ITEMS[main];
-    if (still && canRestOnHilt(this.gear, stance)) this.restOnHilt(main, still);
+    if (still && canRestOnHilt(this.gear, stance)) this.restOnHilt(main, still, this.findFloor ?? facts.findFloor);
     if (low && plants) this.plantShaft(low * size, facts);
     if (facts.grips && usesBothHands(this.gear)) this.gripTwice(main, second, facts);
   }
@@ -130,10 +151,12 @@ export class HeroCarry {
     const { main, off } = this.gear;
     for (const [at, item] of [main, off].entries()) if (item) {
       const facts = ITEMS[item];
-      const isHeld = !stows && (facts.rest === "hand" || (pose === "armed" && (at === 0 || item === "shield" || isTwin(this.gear))) || (pose === "play" && item === "lute"));
-      const rest = facts.rest === "sheath" ? this.placeSheath(at === 1) : facts.rest === "loop" ? this.placeLoop(at === 1) : this.placeOnBack(item);
-      if (facts.case) places.set(facts.case, rest);
-      if (facts.worn) places.set(facts.worn, this.placeOnBack(facts.worn));
+      const isHeld = !stows && ((facts.rest === "hand" && pose !== "play") || (pose === "armed" && (at === 0 || item === "shield" || isTwin(this.gear))) || (pose === "play" && item === "lute"));
+      /// Під складеними крилами на спині місця нема: річ видно лише в руках.
+      if (this.hasBackCover && !isHeld && (facts.rest === "back" || facts.rest === "hand")) continue;
+      const rest = facts.rest === "sheath" ? this.placeSheath(item, at === 1, this.findFloor ?? findFloor) : facts.rest === "loop" ? this.placeLoop(at === 1) : this.placeOnBack(item);
+      if (facts.case && !(this.hasBackCover && facts.rest === "back")) places.set(facts.case, rest);
+      if (facts.worn && !this.hasBackCover) places.set(facts.worn, this.placeOnBack(facts.worn));
       places.set(item, isHeld ? this.dropHeld(this.placeHeld(item, at === 0 ? "r" : "l"), drops, findFloor) : facts.case ? rest.clone().multiply(new Matrix4().makeTranslation(0, -(facts.mouth ?? SHEATH_MOUTH), 0)) : rest);
     }
     places.forEach((place) => place.scale(new Vector3(this.size, this.size, this.size)));
@@ -141,7 +164,7 @@ export class HeroCarry {
   }
 
   /// Зброя лежачого не стирчить із кулака: лягає пласко біля долоні.
-  private dropHeld(held: Matrix4, share: number, findFloor: HandsFacts["findFloor"]): Matrix4 {
+  private dropHeld(held: Matrix4, share: number, findFloor: FindFloor): Matrix4 {
     if (!share) return held;
     const [spot, turn, one] = [new Vector3(), new Quaternion(), new Vector3()];
     held.decompose(spot, turn, one);
@@ -175,10 +198,11 @@ export class HeroCarry {
     return new Vector3().setFromMatrixPosition(this.fromBone("hand_r", findGrip(this.rig, "r"))).applyMatrix4(place.clone().invert());
   }
 
-  private placeSheath(isRight: boolean): Matrix4 {
+  private placeSheath(item: HeroItem, isRight: boolean, findFloor: FindFloor): Matrix4 {
     const hip = this.rig.findRest(isRight ? "thigh_r" : "thigh_l");
     const [aside, { size }] = [isRight ? -1 : 1, this];
-    return this.fromBone("pelvis", aim(new Vector3(0.12 * aside, -0.9, -0.4), new Vector3(0, -0.4, 0.9), new Vector3(hip.x + 0.075 * aside * size, hip.y - 0.005, hip.z + 0.055 * size)));
+    const hung = this.fromBone("pelvis", aim(new Vector3(0.12 * aside, -0.9, -0.4), new Vector3(0, -0.4, 0.9), new Vector3(hip.x + 0.075 * aside * size, hip.y - 0.005, hip.z + 0.055 * size)));
+    return liftTip(hung, (ITEMS[item].tip ?? 0) * size, findFloor);
   }
 
   private placeLoop(isRight: boolean): Matrix4 {
@@ -202,15 +226,15 @@ export class HeroCarry {
   private fromChest = ([x, y, z]: readonly [number, number, number]) => this.shiftChest(new Vector3(x, y, z)).applyMatrix4(this.rig.readMatrix("spine_03", new Matrix4()));
   private turnFromChest = ([x, y, z]: readonly [number, number, number]) => new Vector3(x, y, z).normalize().applyQuaternion(this.rig.findTurn("spine_03"));
 
-  /// Ліва рука тримає гриф, права торкається струн над розеткою.
+  /// Ліва долоня під грифом, пальці обгортають його знизу; права лежить долонею до деки, пальці — впоперек струн над розеткою.
   private strumLute(clock: number) {
     const lute = this.placeHeld("lute");
     const turnLute = new Quaternion().setFromRotationMatrix(lute);
     lute.scale(new Vector3(this.size, this.size, this.size));
     const local = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(lute);
     const point = (x: number, y: number, z: number) => new Vector3(x, y, z).normalize().applyQuaternion(turnLute);
-    this.setHand("l", local(-0.01, 0.36, 0), point(0.75, 0.25, 0.6), point(0, 1, 0));
-    this.setHand("r", local(0.02 + Math.sin(clock * 3.2) * 0.012, 0.0, 0.05), point(-0.35, 0.75, -0.25), point(0.9, 0.35, 0.1));
+    this.setHand("l", local(-0.01, 0.36, 0), point(-0.35, 0, 0.94), point(0, 1, 0));
+    this.setHand("r", local(Math.sin(clock * 3.2) * 0.012, 0.01, 0.05), point(0.7, 0.68, -0.2), point(-0.7, 0.7, 0));
   }
 
   /// Посох чи спис упертий у землю; на ходу його кінець ступає разом із лівою стопою.
@@ -227,9 +251,9 @@ export class HeroCarry {
   }
 
   /// Ліва долоня лежить на руківʼї меча в піхвах.
-  private restOnHilt(item: HeroItem, share: number) {
+  private restOnHilt(item: HeroItem, share: number, findFloor: FindFloor) {
     const { rig, size } = this;
-    const sheath = this.placeSheath(this.gear.main !== item);
+    const sheath = this.placeSheath(item, this.gear.main !== item, findFloor);
     const own = this.fromBone("hand_l", findGrip(rig, "l"));
     const [along, fist] = [sheath, own].map((place) => new Vector3().setFromMatrixColumn(place, 1));
     this.setHand("l", new Vector3(0, -0.13 * size, 0).applyMatrix4(sheath), new Vector3().setFromMatrixColumn(own, 2), along.multiplyScalar(Math.sign(along.dot(fist)) || 1), share);

@@ -7,6 +7,7 @@ import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { leaveGameSessionAction, renameGameSessionAction, setGameSessionArchivedAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ROOM_CARD } from "./GameRoomSidebar";
@@ -15,7 +16,6 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { CampaignHouseRulesEditor, CampaignHouseRulesSummary } from "./CampaignHouseRules";
 import { CampaignCustomContent } from "./CampaignCustomContent";
-import { CampaignParties } from "./CampaignParties";
 import { RollSwitchRows, SwitchRow } from "./MapToolbar";
 import { chooseRollPreference, useRollPreferences } from "@/lib/components/dice/useRollPreferences";
 
@@ -58,7 +58,6 @@ function GmManagement({ view }: { view: GameSessionView }) {
   const [isRenaming, setIsRenaming] = useState(false);
   return (
     <div className="space-y-2">
-      {view.isArchived ? null : <CampaignParties view={view} />}
       {view.isArchived ? null : isRenaming ? (
         <RenameForm view={view} onDone={() => setIsRenaming(false)} />
       ) : (
@@ -84,7 +83,8 @@ function RenameForm({ view, onDone }: { view: GameSessionView; onDone: () => voi
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     startTransition(async () => {
-      const result = await renameGameSessionAction(view.id, name.trim());
+      const result = await askServer(renameGameSessionAction(view.id, name.trim()));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       onDone();
       router.refresh();
@@ -109,7 +109,8 @@ function ArchiveButton({ view }: { view: GameSessionView }) {
   const toggleArchived = async () => {
     if (!view.isArchived && !(await askToConfirm({ title: `Заархівувати «${view.name}»?`, description: "Нові кидки в кампанію більше не прийматимуться, журнал лишиться.", confirmLabel: "Заархівувати" }))) return;
     startTransition(async () => {
-      const result = await setGameSessionArchivedAction(view.id, !view.isArchived);
+      const result = await askServer(setGameSessionArchivedAction(view.id, !view.isArchived));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       captureGameEvent("game_session_archived", { is_archived: !view.isArchived });
       if (!view.isArchived) deactivate(view.id);
@@ -133,7 +134,8 @@ function LeaveButton({ view }: { view: GameSessionView }) {
   const leave = async () => {
     if (!(await askToConfirm({ title: `Вийти з кампанії «${view.name}»?`, description: "Повернутися можна лише за новим запрошенням.", confirmLabel: "Вийти", isDestructive: true }))) return;
     startTransition(async () => {
-      const result = await leaveGameSessionAction(view.id);
+      const result = await askServer(leaveGameSessionAction(view.id));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       captureGameEvent("game_session_left", {});
       deactivate(view.id);

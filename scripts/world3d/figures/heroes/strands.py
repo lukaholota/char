@@ -4,7 +4,7 @@ from sculpt import ease, find_eyes
 from noise import find_clouds
 from scipy.spatial import cKDTree
 rng=np.random.default_rng(7); unit=lambda a: a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-9)
-h=np.load(LAB/"head.npz"); V,N,EAR=h["v"],h["n"],h["ear"]; _,Q,_=load("head2"); T=tris(Q)
+h=np.load(LAB/"head.npz"); V,N,EAR=h["v"],h["n"],h["ear"]; REF,Q,_=load("head2"); T=tris(Q)
 SHIFT=np.array([0,.928,.004]); body=np.fromfile(LAB/"body-spots.bin",np.float32).reshape(-1,3)[:13380]-SHIFT; bodyN=np.fromfile(LAB/"body-normals.bin",np.float32).reshape(-1,3)[:13380]
 near=(body[:,1]>.36)&(body[:,1]<.56)&(np.abs(body[:,0])<.30)
 def list_clothes():
@@ -33,9 +33,9 @@ def wall(p):
     q=p.reshape(-1,3); d,i=TREE.query(q,k=6,workers=-1); w=1/(d+1e-4); w/=w.sum(1,keepdims=True)
     n=unit((WALLN[i]*w[...,None]).sum(1)); at=(WALL[i]*w[...,None]).sum(1); m=(MARGIN[i]*w).sum(1); sd=((q-at)*n).sum(1)-m
     low=q[:,1]<np.where(q[:,2]<.02,.660,.600); sr,nr=reach(q); use=low&(sr<sd); return np.where(use,sr,sd).reshape(p.shape[:-1]), np.where(use[:,None],nr,n).reshape(p.shape)
-HAIRLINE=np.array([[0,.827],[14,.829],[28,.835],[40,.832],[50,.814],[57,.798],[64,.788],[69,.778],[73,.782],[78,.803],[88,.808],[100,.806],[106,.795],[112,.765],[122,.735],[140,.700],[180,.682]])
+HAIRLINE=np.array([[0,.833],[16,.835],[27,.838],[34,.832],[40,.818],[45,.803],[50,.788],[55,.772],[60,.755],[65,.741],[74,.740],[78,.757],[84,.780],[100,.782],[107,.772],[113,.750],[119,.722],[127,.701],[140,.691],[160,.687],[180,.689]])
 def scalp(p,soft=.004):
-    turn=np.degrees(np.arctan2(np.abs(p[...,0]),p[...,2]-.035)); wob=(find_clouds(p.reshape(-1,3),.012,2,19).reshape(p.shape[:-1])-.5)*.008
+    turn=np.degrees(np.arctan2(np.abs(p[...,0]),p[...,2]-.035)); wob=(find_clouds(p.reshape(-1,3),.012,2,19).reshape(p.shape[:-1])-.5)*.007+(find_clouds(p.reshape(-1,3),.004,2,23).reshape(p.shape[:-1])-.5)*.004
     return ease(-soft,soft*1.6,p[...,1]-np.interp(turn,HAIRLINE[:,0],HAIRLINE[:,1])+wob)
 
 def pick_roots(count,mask):
@@ -65,33 +65,47 @@ def occlude(s,cell=.004):
     return (total/np.maximum(weight,1e-3)).reshape(s.shape[:2])
 
 def onface(x,y):
-    d,i=cKDTree(V[:,:2][FRONT]).query(np.stack([x,y],-1),k=4); w=1/(d+1e-5); w/=w.sum(-1,keepdims=True); j=np.flatnonzero(FRONT)[i]; return (V[j]*w[...,None]).sum(-2),unit((N[j]*w[...,None]).sum(-2))
+    d,i=cKDTree(REF[:,:2][FRONT]).query(np.stack([x,y],-1),k=4); w=1/(d+1e-5); w/=w.sum(-1,keepdims=True); j=np.flatnonzero(FRONT)[i]; mean=lambda a:(a[j]*w[...,None]).sum(-2); p=mean(V); p[...,:2]=np.stack([x,y],-1)+mean(V-REF)[...,:2]; return p,unit(mean(N))
 FRONT=(V[:,2]>.06)&(N[:,2]>.05)&(EAR<.2)
-def brows(count=800,points=6,fine=False):
-    out=[]
-    for side,raise_ in ((1,.0),(-1,0)):
-        grid=np.linspace(0,1,400); fat=np.cumsum(np.interp(grid,[0,.12,.45,.75,1],[.0030,.0050,.0044,.0024,.0008])); t=np.interp(rng.random(count),fat/fat[-1],grid); mx=np.interp(t,[0,.35,.68,1],[.0165,.030,.0440,.0560]); my=np.interp(t,[0,.35,.68,1],[.7815,.7850,.7878,.7838])+raise_*np.sin(np.minimum(t*1.4,1)*3.14/2); half=np.interp(t,[0,.12,.45,.75,1],[.0034,.0050,.0046,.0030,.0009])*(.55 if fine else 1); v=np.clip(rng.normal(0,.5,count),-1,1)
-        lean=np.interp(t,[0,.12,.35,.7,1],[76,48,22,2,-18])-v*np.interp(t,[0,.3,1],[8,24,10])+rng.normal(0,7,count); L=np.interp(t,[0,.2,.7,1],[.0065,.0090,.0088,.0058])*(.75+rng.random(count)*.4); r=np.radians(lean); s=np.linspace(0,1,points)[None]
-        bend=np.radians(-22)*s; x=mx[:,None]+np.cos(r[:,None]+bend)*L[:,None]*s; y=(my+v*half)[:,None]+np.sin(r[:,None]+bend)*L[:,None]*s; p,n=onface(x,y); p=p.copy(); n=n.copy()
-        lift=(.0002+.0011*np.sin(s*2.2)*(.4+rng.random((count,1))*.8))[...,None]; q=np.stack([x,y,p[...,2]],-1)+n*lift; q[:,0]-=n[:,0]*.0004
-        q[...,0]*=side; out.append(q)
-    return np.concatenate(out)
+BROW_AT=[0,.28,.58,.80,1]; BROW_X=[.0125,.0246,.0389,.0509,.0600]
+def shade_brows(p):
+    """Мʼяка тінь волосся на шкірі під бровою: без неї кожна волосина читається окремою рискою."""
+    x=np.abs(p[:,0]); t=np.interp(x,BROW_X,BROW_AT); mid=np.interp(t,BROW_AT,[.7893,.7913,.7920,.7885,.7805]); half=np.interp(t,[0,.12,.45,.75,1],[.0034,.0046,.0044,.0032,.0016])
+    return np.exp(-((p[:,1]-mid)/half)**2*1.3)*ease(.0095,.0190,x)*ease(.0620,.0500,x)*(p[:,2]>.06)
+# count — волосин на брову; tall — висота смуги; long — довжина; wild — скільки волосин стирчать; jut — наскільки брова нависає над оком.
+BROWS={"":dict(count=1620,tall=.85,long=1.,wild=.10,jut=0.),"-fine":dict(count=1310,tall=.66,long=.86,wild=.04,jut=0.),"-bushy":dict(count=1870,tall=1.3,long=1.45,wild=.18,jut=.0042),"-sparse":dict(count=540,tall=1.05,long=.66,wild=.20,jut=0.)}
+def brows(kind="",points=5):
+    """Нижня третина густа, догори рідшає; до скроні брова вужчає й кінчається кількома волосинами різної довжини. Коротші світліші волосини (under) закривають шкіру між довгими й розмивають край."""
+    out,thick,tint=[],[],[]; c=BROWS[kind]; count=c["count"]; low=.0022 if c["tall"]>.8 else .0014; even=kind=="-fine"
+    fatness,height,width=([.0014,.0042,.0050,.0044,.0024],[.0030,.0047,.0049,.0041,.0024],[.30,.90,1.,.80]) if even else ([.0010,.0052,.0048,.0028,.0010],[.0036,.0050,.0048,.0034,.0019],[.4,1,.85,.5])  # тонка брова рівна: згустки й хвиля читались як розрив
+    for side in (1,-1):
+        grid=np.linspace(0,1,400); fat=np.cumsum(np.interp(grid,[0,.16,.45,.75,1],fatness)); t=np.interp((np.arange(count)+rng.random(count))/count if even else rng.random(count),fat/fat[-1],grid); under=rng.random(count)<.42; mx=np.interp(t,BROW_AT,BROW_X); my=np.interp(t,[0,.28,.58,.80,1],[.7880,.7905,.7925,.7904 if even else .7902,.7842 if even else .7828])-low
+        half=np.interp(t,[0,.12,.45,.75,1],height)*1.06*c["tall"]; v=-1.05+2.2*rng.beta(1.35,2.5,count)+rng.normal(0,.13+.13*under,count)+(0 if even else .22)*np.sin(t*41+side)*np.sin(t*17+2*side); up=np.clip((v+1)/2,0,1); stray=rng.random(count)<c["wild"]
+        lean=np.interp(t,[0,.12,.35,.7,1],[50,32,14,-2,-20])-v*np.interp(t,[0,.3,1],[6,17,8])+rng.normal(0,np.where(stray,15,5)); L=np.interp(t,[0,.2,.7,1],[.0066,.0098,.0100,.0072])*c["long"]*(.62+rng.random(count)*.62+.30*stray-.25*ease(.80,1,t)*rng.random(count))*(1-.30*up)*np.where(under,.56,1.); r=np.radians(lean); s=np.linspace(0,1,points)[None]
+        bend=np.radians(-22-16*(c["jut"]>0))*s; x=mx[:,None]+np.cos(r[:,None]+bend)*L[:,None]*s; y=(my+v*half)[:,None]+np.sin(r[:,None]+bend)*L[:,None]*s; p,n=onface(x*side,y)
+        lift=(.0004+(.0011+.0008*stray[:,None])*np.sin(s*2.2)*(.4+rng.random((count,1))*.8)+c["jut"]*s*(1.6-.6*s)*(.35+rng.random((count,1))*.75))[...,None]; q=p+n*lift; q[:,0]-=n[:,0]*.0004; out.append(q)
+        thick.append(np.interp(up,[0,.35,1],[.85,1.,.35])*np.interp(t,[0,.2,.8,1],width)*rng.uniform(.6,1.,count)*np.where(under,.8,1.)); tint.append(np.where(under,rng.uniform(.55,1.,count),rng.uniform(.1,.85,count)))
+    return np.concatenate(out),np.concatenate(thick),np.concatenate(tint)
 def lashes(points=7):
-    out=[]
+    """Корені під краєм повіки, прогин донизу й завиток; кінчики сходяться в нерівні пучки, до зовнішнього кутка довші."""
+    out,thick=[],[]
     for e in find_eyes():
         c,r=np.array(e["center"]),e["radius"]; side=np.sign(c[0]); d=np.linalg.norm(V-c,axis=1); m=(d<r*1.22)&(V[:,2]>c[2]); p=V[m]-c; a=np.arctan2(p[:,1],p[:,0]*side); flat=np.hypot(p[:,0],p[:,1]); bins=np.linspace(-np.pi,np.pi,73); rim=[]
         for lo,hi in zip(bins[:-1],bins[1:]):
             k=np.flatnonzero((a>=lo-.05)&(a<hi+.05)); 
             if len(k): j=k[flat[k].argmin()]; rim.append(((lo+hi)/2,p[j,0]*side,p[j,1],p[j,2]))
         rim=np.array(rim); ra,rp=rim[:,0],rim[:,1:]; 
-        rp=np.median(np.stack([np.roll(rp,k,0) for k in range(-3,4)]),0)
+        rp=np.median(np.stack([np.roll(rp,k,0) for k in range(-1,2)]),0)
         for _ in range(3): rp=(np.roll(rp,1,0)+2*rp+np.roll(rp,-1,0))/4
-        for upper,count,length,rows in ((1,120,.0056,.0008),(0,40,.0024,.0005)):
-            u=rng.random(count); clump=np.round(u*(26 if upper else 18))/(26 if upper else 18); ang=np.radians(np.interp(u,[0,1],[172,8] if upper else [-150,-14])); base=np.stack([np.interp(ang,ra,rp[:,k]) for k in range(3)],1); base[:,1]+=(1 if upper else -1)*rng.random(count)*rows; base[:,2]+=.0004
-            fan=np.interp(u,[0,.5,1],[-.38,.08,.95])+(clump-u)*7; L=length*np.interp(u,[0,.25,.75,1],[.45,.85,1.08,.9])*(.75+rng.random(count)*.35); s=np.linspace(0,1,points)[None,:]
-            way0=unit(np.stack([fan*.8,np.full(count,-.22 if upper else -.35),np.full(count,1.)],1)); way1=unit(np.stack([fan,np.full(count,1.15 if upper else -.55),np.full(count,.55)],1)); q=base[:,None]+way0[:,None]*(L[:,None]*(s-s*s*.55))[...,None]+way1[:,None]*(L[:,None]*s*s*.62)[...,None]
-            q=q*[side,1,1]+c; out.append(q)
-    return np.concatenate(out)
+        for upper,count,length,rows,clumps in ((1,150,.0086,.0007,46),(0,58,.0040,.0004,30)):
+            u=(np.arange(count)+rng.random(count))/count; turn=np.radians(np.linspace(*((158,7) if upper else (-140,-14)),200)); walk=np.r_[0,np.hypot(*(np.diff(np.interp(turn,ra,rp[:,k])) for k in (0,1))).cumsum()]; ang=np.interp(u*walk[-1],walk,turn); base=np.stack([np.interp(ang,ra,rp[:,k]) for k in range(3)],1)
+            base[:,1]+=(1 if upper else -1)*rng.random(count)*rows; base[:,2]+=.0001
+            seats=np.sort(rng.random(clumps)); mine=np.abs(u[:,None]-seats[None]).argmin(1); pull=(seats[mine]-u)*walk[-1]*rng.uniform(.35,.85,count)
+            fan=np.interp(u,[0,.5,1],[-.30,.10,.85])+rng.normal(0,.05,count); L=length*np.interp(u,[0,.25,.6,.85,1],[.50,.74,.95,1.08,.86])*rng.uniform(.80,1.08,count); s=np.linspace(0,1,points)[None,:]
+            dip,curl=(-.42,.95) if upper else (-.35,-.30); way0=unit(np.stack([fan*.7,np.full(count,dip),np.full(count,1.)],1)); way1=unit(np.stack([fan,curl+rng.normal(0,.10,count),np.full(count,.62)],1))
+            q=base[:,None]+way0[:,None]*(L[:,None]*(s-s*s*.62))[...,None]+way1[:,None]*(L[:,None]*s*s*.70)[...,None]; q[:,:,0]+=pull[:,None]*s**1.5
+            out.append(q*[side,1,1]+c); thick.append((.62 if upper else .16)*np.interp(u,[0,.2,.7,1],[.45,.8,1.1,1.])*rng.uniform(.75,1.15,count))
+    return np.concatenate(out),np.concatenate(thick)
 
 if __name__=="__main__":
-    corners=np.fromfile(LAB/"lab-corners.bin",np.uint32); (scalp(V,.011)*(EAR<.2)).astype(np.float32)[corners].tofile(LAB/"lab-scalp.bin")
+    corners=np.fromfile(LAB/"lab-corners.bin",np.uint32); np.maximum(scalp(V-[0,.004,0],.012)*(EAR<.2),.52*shade_brows(REF)).astype(np.float32)[corners].tofile(LAB/"lab-scalp.bin")

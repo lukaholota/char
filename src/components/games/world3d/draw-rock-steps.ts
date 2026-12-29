@@ -7,6 +7,8 @@ const COLUMNS = { light: 3, high: 9 } as const;
 const [SAG, RAGGED, CHIP, BLUNT] = [0.035, 0.04, 0.07, 0.03];
 /// Бруд лежить у кутах, а ребро, по якому ходять, світле.
 const TONES = [0.5, 0.86, 1.16, 1.02, 0.55] as const;
+/// Посередині, де ставлять ногу, камінь витертий до світлого; під стінами лишається темним.
+const [TRODDEN, UNTRODDEN] = [1.22, 0.74] as const;
 
 const findSag = (across: number) => SAG * Math.max(0, 1 - (across * 2 - 1) ** 2);
 /// Наскільки сходинку стерто: across — упоперек маршу, depth — від ребра вглиб, обидва від 0 до 1.
@@ -17,6 +19,7 @@ type Step = { width: number; base: number; below: number; top: number; front: nu
 /// Сходинка, витесана в породі: посередині стерта, ребро вищерблене, боки не під лінійку.
 export function drawWornStep(writer: MeshWriter, { width, base, below, top, front, back, isLast }: Step, tint: Tint, dice: Dice) {
   const columns = COLUMNS[writer.isLight ? "light" : "high"];
+  writer.use({ layer: "hewn", tint });
   const seed = dice.between(0, 90_000);
   const [left, right] = [dice.between(0, RAGGED), dice.between(0, RAGGED)];
   const grid = Array.from({ length: columns + 1 }, (_, column) => {
@@ -30,11 +33,12 @@ export function drawWornStep(writer: MeshWriter, { width, base, below, top, fron
   });
   const runs = grid.map((profile) => profile.reduce<number[]>((sums, spot, row) => [...sums, row ? sums[row - 1] + Math.hypot(...subtract(spot, profile[row - 1])) : 0], []));
   const tones = TONES.map((tone) => mixTint(tint, tone));
+  const findTone = (column: number, row: number) => mixTint(tones[row], UNTRODDEN + (TRODDEN - UNTRODDEN) * Math.sin((Math.PI * column) / columns));
   const findFacing = (column: number, row: number) => findCross(subtract(grid[column][Math.min(4, row + 1)], grid[column][Math.max(0, row - 1)]), subtract(grid[Math.min(columns, column + 1)][row], grid[Math.max(0, column - 1)][row]));
   for (let column = 0; column < columns; column += 1) for (let row = 0; row < 4; row += 1) {
     const corners = [[column + 1, row], [column, row], [column, row + 1], [column + 1, row + 1]] as const;
     const read = <T>(find: (column: number, row: number) => T) => corners.map(([at, line]) => find(at, line)) as [T, T, T, T];
-    writer.quad(...read((at, line) => grid[at][line]), { normals: read(findFacing), uvs: read((at, line): [number, number] => [grid[at][line][0], front * 1.7 + runs[at][line]]), tints: read((_, line) => tones[line]) });
+    writer.quad(...read((at, line) => grid[at][line]), { normals: read(findFacing), uvs: read((at, line): [number, number] => [grid[at][line][0], front * 1.7 + runs[at][line]]), tints: read(findTone) });
   }
   for (const [profile, side] of [[grid[0], -1], [grid[columns], 1]] as const) for (let row = 0; row < 4; row += 1) {
     const [near, far] = side > 0 ? [profile[row + 1], profile[row]] : [profile[row], profile[row + 1]];

@@ -31,6 +31,10 @@
 | Сітка hm08, морфи, система ассетів | MakeHuman / Data Collection AB | CC0 1.0 | static.makehumancommunity.org |
 | Набори hair01, skins01–03, faceunits01, hats02, suits02, shoes01, equipment01, bodyparts01/05 тощо | автори спільноти MakeHuman | CC0 1.0 (файл ліцензії в кожному наборі) | files.makehumancommunity.org/asset_packs |
 | Universal Animation Library 1 і 2, Standard | Quaternius | CC0 1.0 | quaternius.com, opengameart.org |
+| ICT-FaceKit: сітка голови, форма й міміка; змінено | USC Institute for Creative Technologies | MIT, Copyright (c) 2020 USC Institute for Creative Technologies; повний текст — `public/world3d/figures/head/ICT-FaceKit-LICENSE.txt` | https://github.com/USC-ICT/ICT-FaceKit |
+| Einar Rig: колір, пори й дрібні зморшки шкіри; змінено й перенесено на нашу розгортку, рис обличчя не брали | Blender Foundation \| studio.blender.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); обовʼязкова згадка: «Einar Rig (CC-BY) Blender Foundation \| studio.blender.org» | https://studio.blender.org/characters/einar/ |
+| human bust sculpt: взято лише складки шкіри 3–40 мм, змінено й перенесено на нашу сітку; пропорцій не брали | Derlich | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/human-bust-sculpt-78b89c5ed16e42c38b732cef7ff1827e |
+| Old man Face sculpt: взято лише складки шкіри 3–40 мм, змінено й перенесено на нашу сітку; пропорцій не брали | Bjørnar Aarset | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/old-man-face-sculpt-c1d3569eb9c54f8f8fc4c1a897c37041 |
 
 Інструменти, що не йдуть у випуск: Blender 5.2.6 LTS, MPFB 2.0.18 (код GPL; згенеровані сітки вільні).
 Не беремо: костюми впізнаваних персонажів і франшиз, ресурси без ясних умов.

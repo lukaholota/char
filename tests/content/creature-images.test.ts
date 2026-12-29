@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import creatures2014 from "@/lib/generated/creatures.json";
 import creatures2024 from "@/lib/generated/creatures2024.json";
 import { CreatureData } from "@/lib/bestiaryData";
@@ -79,6 +80,19 @@ describe("KR12.4 — картинки бестіарію", () => {
           );
         }
       }
+    });
+
+    it("кожна картинка має обрис для фігурки в 3D з тими самими пропорціями", async () => {
+      const pictures = new Set(EDITIONS.flatMap(([, creatures]) => creatures.flatMap(({ imageUrl }) => imageUrl ?? [])));
+      const wrong: string[] = [];
+      for (const picture of pictures) {
+        const mask = findPublicPath(picture.replace("/creatures/", "/creatures-cut/"));
+        if (!fs.existsSync(mask)) { wrong.push(`${picture}: немає обрису`); continue; }
+        const [own, whole] = await Promise.all([sharp(mask).metadata(), sharp(findPublicPath(picture)).metadata()]);
+        const isToken = own.width === 8 && own.height === 8;
+        if (!isToken && Math.abs(own.width / own.height / (whole.width / whole.height) - 1) > 0.03) wrong.push(`${picture}: чужий обрис`);
+      }
+      expect(wrong).toEqual([]);
     });
 
     it("ілюстрації з книг не ховаються в режимі без ШІ", () => {

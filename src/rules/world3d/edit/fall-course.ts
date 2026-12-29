@@ -27,7 +27,7 @@ export function planFall(tiles: readonly TerrainNode[], waters: readonly WaterNo
 const isOpen = ({ samples, source, foot }: Way) => samples.every(({ at, ground }) => at < source.at || at > foot.at || ground < source.level - DAM_MM);
 
 /// Русло мусить починатися з води, що вже є, а струмінь — падати донизу.
-const isFed = ({ reaches: [upper], falls: [fall] }: RiverCourse) => !!fall && fall.height >= LEAST_DROP_MM && (!upper || !!upper.open?.length);
+const isFed = ({ reaches: [upper], falls: [fall], yaw }: RiverCourse) => !!fall && fall.height >= LEAST_DROP_MM && (!upper || !!upper.open?.includes(yaw === 0 || yaw === 90 ? -1 : 1));
 
 function findWay(tiles: readonly TerrainNode[], waters: readonly WaterNode[], { center, size }: FallDraft, axis: 0 | 1, way: 1 | -1): Way | null {
   const most = size[axis] / 2 + REACH_MM;

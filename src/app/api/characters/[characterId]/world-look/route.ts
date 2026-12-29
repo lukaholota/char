@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { parseRowNumber, rowNumber } from "@/rules/world3d/row-number";
 import { z } from "zod";
 import { canEditPers } from "@/lib/actions/pers";
-import { parseHeroAppearance } from "@/rules/world3d/appearance";
+import { findLookRaces } from "@/lib/content/look-races";
+import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 import { parseWeaponLook } from "@/rules/world3d/assets/weapon-look";
 import { changeCharacterLook, findCharacterLook, type LookChange } from "@/server/db/character-appearance";
 import { findCharacterOwnerId } from "@/server/db/character-api";
@@ -34,7 +35,7 @@ export async function GET(_request: NextRequest, { params }: Context) {
   if (target instanceof NextResponse) return target;
   if (!target.isOwner && !(await canEditPers(target.persId, target.userId))) return respondWithError(404, "bad_character");
   const look = await findCharacterLook(target.persId);
-  return NextResponse.json(target.isOwner ? look : { revision: look.revision, model: look.model }, { headers: NO_STORE_HEADERS });
+  return NextResponse.json(target.isOwner ? { ...look, races: findLookRaces() } : { revision: look.revision, model: look.model }, { headers: NO_STORE_HEADERS });
 }
 
 export async function PUT(request: NextRequest, { params }: Context) {

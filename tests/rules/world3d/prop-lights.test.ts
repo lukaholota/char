@@ -26,6 +26,20 @@ describe("світло предметів", () => {
     expect(findOwnLights(prop("table"), [])).toEqual([]);
   });
 
+  it.each(["crystalCluster", "mushrooms"] as const)("%s світить лише в печері, без полумʼя, і впізнає світло поруч як своє", (model) => {
+    expect(buildPropLight(prop(model), "light")).toBeNull();
+    const light = buildPropLight(prop(model), "light", true)!;
+    expect(parseWorldNode(light)).toEqual(light);
+    expect(listPropFlames(model)).toEqual([]);
+    expect(findOwnLights(prop(model), [light])).toEqual([light]);
+    expect(findBurning([prop(model), light], EMPTY_RUNTIME).props.has(model)).toBe(true);
+  });
+
+  it("темний кристал світить своїм тоном, а не чорним", () => {
+    expect(buildPropLight(prop("crystalCluster", { tint: 0x35527d }), "light", true)!.color).toBe(0x6297e6);
+    expect(buildPropLight(prop("crystalCluster", { tint: 0 }), "light", true)!.color).toBe(0x7fd8e6);
+  });
+
   it("поворот і розмір предмета ведуть світло за полумʼям", () => {
     expect(buildPropLight(prop("oilLamp", { yaw: 90, scale: 2 }), "light")!.at).toEqual([714, 320, 2000]);
   });

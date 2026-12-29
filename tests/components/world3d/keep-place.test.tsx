@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Vector3 } from "three";
 import { expect, it, vi } from "vitest";
+import { readGround } from "@/components/games/world3d/build-terrain";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
 import { rememberPlace, restorePlace } from "@/components/games/world3d/keep-place";
 import { createWorldHudStore, type CameraMode, type WorldHudStore } from "@/components/games/world3d/session/world-hud-store";
@@ -12,8 +13,8 @@ const FRIEND = { key: "hero:6", spot: new Vector3(20, 0, 9), yaw: 0 };
 
 /// Камера й навігатор справжні: саме вони мають прийняти збережене.
 function openSession(hud: WorldHudStore, actors = [FRIEND, HERO]) {
-  const crew = { hiddenKey: null as string | null, list: () => [...actors], find: (key: string | null) => actors.find((actor) => actor.key === key) ?? null };
-  const stage = { rig: new CameraRig(), cutaway: { isWhole: false } };
+  const crew = { listLeaders: () => [], hiddenKey: null as string | null, list: () => [...actors], find: (key: string | null) => actors.find((actor) => actor.key === key) ?? null };
+  const stage = { rig: new CameraRig(), cutaway: { isWhole: false }, world: { isUnderground: false, ground: readGround([]) } };
   const navigator = new WorldNavigator({ stage, crew, storageKey: "k", onMode: (cameraMode) => hud.setState({ cameraMode }), onLevel: (levelMm) => hud.setState({ levelMm }) } as unknown as ConstructorParameters<typeof WorldNavigator>[0]);
   const hands = { select: vi.fn((selectedKey: string | null) => hud.setState({ selectedKey })) };
   const sync = { snapshot: { geometryKey: "нова", document: null }, document: { nodes: ["млин"] } };
@@ -43,6 +44,28 @@ it.each(["free", "follow", "level", "top", "eyes"] as const)("режим «%s»:
   expect(hud).toMatchObject({ cameraMode: mode, levelMm: 3000, selectedKey: HERO.key });
   expect(next.crew.hiddenKey).toBe(mode === "eyes" ? HERO.key : null);
   expect(next.wake).toHaveBeenCalled();
+});
+
+it("нова графіка у «Згори» памʼятає нахил, до якого гравець повернеться", () => {
+  const hud = createWorldHudStore();
+  const before = openSession(hud);
+  before.navigator.turn(0, -0.3);
+  before.navigator.setMode("top", null);
+  const next = openSession(createWorldHudStore());
+  restorePlace(rememberPlace(before, hud), next);
+  next.navigator.setMode("free", null);
+  expect(next.stage.rig.want.pitch).toBeCloseTo(0.52);
+});
+
+it("нова графіка в «Очима героя» памʼятає погляд, до якого гравець повернеться", () => {
+  const hud = createWorldHudStore();
+  const before = openSession(hud);
+  before.stage.rig.look({ yaw: 2.2, pitch: 0.5, distance: 9.5 }, true);
+  before.navigator.setMode("eyes", HERO.key);
+  const next = openSession(createWorldHudStore());
+  restorePlace(rememberPlace(before, hud), next);
+  next.navigator.setMode("free", HERO.key);
+  expect(next.stage.rig.want).toMatchObject({ yaw: 2.2, pitch: 0.5, distance: 9.5 });
 });
 
 it("«Слідувати» їде за тим самим героєм, а не за першим у списку", () => {

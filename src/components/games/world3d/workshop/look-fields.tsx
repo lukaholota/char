@@ -1,19 +1,49 @@
 "use client";
 
-import { Check, Pipette } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { Check, ChevronDown, Pipette, type LucideIcon } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { isLightColor } from "@/rules/map-colors";
+import { Segmented } from "../../MapToolbar";
 import { ACTIVE } from "../editor/panels/fields";
 
-export function FieldGroup({ title, note, children }: { title: string; note?: string | null; children: ReactNode }) {
+export function FieldGroup({ title, icon: Icon, note, children }: { title: string; icon?: LucideIcon; note?: string | null; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="space-y-1.5">
-      <h4 id={id} className="text-sm text-slate-300">{title}</h4>
+      <h4 id={id} className="flex items-center gap-2 text-sm text-slate-300">{Icon ? <Icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden /> : null}{title}</h4>
       {children}
       {note ? <p className="text-sm text-slate-400">{note}</p> : null}
     </section>
+  );
+}
+
+/// Рідше потрібне згорнуте в рядок, де видно назву й те, що зараз вибрано.
+export function FoldGroup({ title, icon: Icon, value, children }: { title: string; icon?: LucideIcon; value?: string | null; children: ReactNode }) {
+  return (
+    <details className="group border-t border-white/10">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-sm text-slate-200 hover:text-white [&::-webkit-details-marker]:hidden">
+        {Icon ? <Icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden /> : null}
+        <span className="shrink-0">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-right text-slate-400">{value}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="space-y-2 pb-3 pt-1">{children}</div>
+    </details>
+  );
+}
+
+type Section<Value> = { value: Value; label: string; icon: LucideIcon; content: ReactNode };
+
+/// Довга вкладка ділиться на частини: перемикач лишається під рукою, і жодна не ховається під згином.
+export function Sections<Value extends string>({ label, sections }: { label: string; sections: readonly Section<Value>[] }) {
+  const [picked, setPicked] = useState<Value>(sections[0].value);
+  const open = sections.find(({ value }) => value === picked) ?? sections[0];
+  return (
+    <>
+      <div className="sticky top-0 z-10 bg-slate-950"><Segmented label={label} value={open.value} options={sections} onChange={setPicked} /></div>
+      {open.content}
+    </>
   );
 }
 
@@ -34,14 +64,16 @@ export function LookSlider({ label, value, text = `${Math.round(value * 100)}%`,
   );
 }
 
-type Option<Value> = { value: Value; label: string; isDisabled?: boolean };
+type Option<Value> = { value: Value; label: string; icon?: LucideIcon; color?: string; isDisabled?: boolean };
 
 export function OptionGrid<Value extends string | null>({ label, value, options, onChange }: { label: string; value: Value; options: readonly Option<Value>[]; onChange: (value: Value) => void }) {
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-1.5">
-      {options.map((option) => (
-        <button key={option.value ?? "none"} type="button" role="radio" aria-checked={option.value === value} disabled={option.isDisabled} onClick={() => onChange(option.value)} className={cn("min-h-11 rounded-xl px-3 py-1.5 text-left text-sm text-slate-200 ring-1 ring-inset ring-white/10 hover:bg-white/10 disabled:opacity-40", option.value === value && ACTIVE)}>
-          {option.label}
+      {options.map(({ value: each, label: name, icon: Icon, color, isDisabled }) => (
+        <button key={each ?? "none"} type="button" role="radio" aria-checked={each === value} disabled={isDisabled} onClick={() => onChange(each)} className={cn("flex min-h-11 items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm text-slate-200 ring-1 ring-inset ring-white/10 hover:bg-white/10 disabled:opacity-40", each === value && ACTIVE)}>
+          {Icon ? <Icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden /> : null}
+          {color ? <span aria-hidden className="h-5 w-5 shrink-0 rounded-md ring-1 ring-inset ring-white/25" style={{ backgroundColor: color }} /> : null}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
         </button>
       ))}
     </div>

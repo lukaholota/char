@@ -16,7 +16,9 @@ export const listLastPlaces = (graph: WalkGraph, goals: readonly Place[]) => goa
 /// Обходить усе, звідки й куди можна дійти, і позначає область числом у самих місцях: наступну відмову видно без пошуку, а памʼяті це не коштує. true — жодне місце не isFound, тобто дороги нема. Перепочинок true — обійдено ще REST_EVERY місць, false — посеред обмацування стін.
 export function* exploreRegion(graph: WalkGraph, from: readonly Place[], mover: Mover, isFound: (place: Place) => boolean): Steps<boolean, boolean> {
   const [seen, crowded] = [new Set<Place>(), new Set<Place>()];
-  const add = (place: Place) => void (mover.findCrowd(place) === Infinity ? crowded : seen).add(place);
+  const add = (place: Place) => {
+    if (!seen.has(place) && !crowded.has(place)) (mover.findCrowd(place) === Infinity ? crowded : seen).add(place);
+  };
   from.forEach(add);
   let explored = 0;
   for (const place of seen) {

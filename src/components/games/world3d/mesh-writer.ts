@@ -146,6 +146,13 @@ export class MeshWriter {
     return this;
   }
 
+  /// Шар поза списком матеріалів: картинка предмета, координати вже в частках набору.
+  usePicture(layer: number): this {
+    this.use({ layer: "plaster" });
+    [this.layer, this.tile] = [layer, 1];
+    return this;
+  }
+
   within(place: Matrix4, draw: () => void) {
     this.stack.push(this.matrix);
     this.matrix = this.matrix.clone().multiply(place);

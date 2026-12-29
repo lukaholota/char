@@ -69,7 +69,10 @@ export function useOfflineQueue() {
 
       return trackSending(operation, async () => {
         try {
-          return { queued: false, result: await sendToServer(operation.operationId) };
+          const result = await sendToServer(operation.operationId);
+          /// Рятунки від смерті йдуть без ідентифікатора: пізній повтор стер би лікування, що сталося між ними.
+          if (result == null && operation.kind !== "death-saves") throw new Error("Сервер відповів порожньо");
+          return { queued: false, result };
         } catch (error) {
           queueOfflineOperation(operation);
           if (isOfflineActionError(error)) {

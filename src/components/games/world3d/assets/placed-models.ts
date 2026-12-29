@@ -2,6 +2,7 @@ import { BoxGeometry, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix
 import type { AssetLevel } from "@/rules/world3d/assets/limits";
 import { pickLevel } from "@/rules/world3d/assets/pick-level";
 import type { AssetNode, WorldNode } from "@/rules/world3d/nodes";
+import { findAssetSize } from "@/rules/world3d/solids";
 import type { WorldStage } from "../world-stage";
 import { createModelMaterial } from "./model-material";
 import { buildAssetKey, type ModelStore } from "./model-loader";
@@ -60,7 +61,7 @@ export class PlacedModels {
   }
 
   private place(node: AssetNode): Omit<Placed, "level"> {
-    const [width, height, depth] = node.size.map((side) => (side / 1000) * node.scale);
+    const [width, height, depth] = findAssetSize(node).map((side) => side / 1000);
     const at = new Vector3(...node.at).divideScalar(1000);
     const stand = new Matrix4().makeRotationY(MathUtils.degToRad(node.yaw)).setPosition(at);
     const part = this.stage.world.findPart(node.id);

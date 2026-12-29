@@ -1,11 +1,14 @@
-import type { TerrainNode, TerrainPaint, WaterNode } from "../nodes";
+import type { PropNode, TerrainNode, TerrainPaint, WaterNode } from "../nodes";
 import { findNoise, smooth } from "../templates/terrain";
+import { findFlatDistanceMm } from "../units";
+import type { MakeId } from "./document";
 import type { FlatPoint } from "./outline";
+import { createDice } from "./scatter";
 import { changeHeights, findGroundHeight, levelTerrain, measureOutline } from "./terrain-brush";
 import { dressCells, SOFT_PAINTS } from "./trim";
 
 /// Прямокутник, який обвів майстер; y — рівень землі, above — наскільки берег вищий за воду.
-export type PondPlan = { center: FlatPoint; size: FlatPoint; y: number; above: number; deep: number; style: Exclude<WaterNode["style"], "river" | "fall"> };
+export type PondPlan = { center: FlatPoint; size: FlatPoint; y: number; above: number; deep: number; style: Exclude<WaterNode["style"], "river" | "fall">; isInCave?: boolean };
 
 const BANK_MM = 1500;
 const SHOAL_MM = 3000;
@@ -32,6 +35,14 @@ const SAME_SHORE_MM = 1000;
 const HEARTS = [-0.25, -0.125, 0, 0.125, 0.25];
 /// Найкрутіше місце високого берега — 0,6.
 const SHORE_RUN = 1.5 / 0.6;
+/// Стіну печери вода підмиває стрімко, а не розсуває пологим схилом до самої стелі.
+const [CAVE_WALL_MM, WALL_RUN_MM] = [1200, 900];
+/// Валуни стоять купами на третині берега, біля самої води; мілина лишається вільною, бо нею заходять.
+const [ROCK_STEP, ROCK_SHARE] = [Math.PI / 60, 1 / 3];
+const ROCKS = [{ scale: 0.95, every: 5 }, { scale: 0.5, every: 3 }, { scale: 0.25, every: 2 }] as const;
+const [ROCK_HIGH_MM, ROCK_SPREAD_MM] = [1300, 1700];
+/// Де біля берега вже лежить валун, нової купи не треба: ставок копають удруге.
+const HAS_ROCKS_MM = 2000;
 const BEDS: Record<PondPlan["style"], { shoal: TerrainPaint; bed: TerrainPaint }> = {
   still: { shoal: "sand", bed: "gravel" },
   marsh: { shoal: "mud", bed: "mud" },
@@ -110,9 +121,40 @@ export function listCoveredPonds(waters: readonly WaterNode[], area: PondArea): 
   return waters.filter((water) => !water.isLocked && water.yaw % 180 === 0 && isSamePond(water, area) && [-1, 1].every((side) => isWithin([water.at[0] + (side * water.size[0]) / 2, water.at[2] + (side * water.size[2]) / 2], area.center, roomy))).map(({ id }) => id);
 }
 
+/// Каміння лягає вже на викопаний берег, тож земля й валун торкаються.
+export function strewPondRocks(dug: readonly TerrainNode[], standing: readonly PropNode[], plan: PondPlan, makeId: MakeId): PropNode[] {
+  const { center: [x, z], size: [width, depth] } = plan;
+  const shape = shapePond(plan);
+  const roll = createDice(Math.abs(x * 31 + z * 17 + width) + 1);
+  const findBank = (angle: number, inside: number) => {
+    let [near, far] = [0, 1];
+    for (let turn = 0; turn < 16; turn += 1) {
+      const middle = (near + far) / 2;
+      if (shape.measure(x + Math.cos(angle) * width * middle, z + Math.sin(angle) * depth * middle).inside > inside) near = middle; else far = middle;
+    }
+    return [x + Math.cos(angle) * width * near, z + Math.sin(angle) * depth * near] as const;
+  };
+  const banks = Array.from({ length: Math.round((Math.PI * 2) / ROCK_STEP) }, (_, step) => {
+    const [bx, bz] = findBank(step * ROCK_STEP, 0);
+    return { step, rough: shape.measure(bx, bz).shoal > 0 ? -1 : findNoise(bx, bz, 2600), hasRocks: standing.some(({ at }) => findFlatDistanceMm(at, [bx, 0, bz]) < HAS_ROCKS_MM) };
+  }).sort((a, b) => b.rough - a.rough);
+  const rocks: PropNode[] = [];
+  for (const { step } of banks.slice(0, Math.round(banks.length * ROCK_SHARE)).filter(({ rough, hasRocks }) => rough > -1 && !hasRocks).sort((a, b) => a.step - b.step)) {
+    for (const { scale: size, every } of ROCKS) {
+      const [scale, inside, yaw] = [Math.round(size * (0.85 + roll() * 0.35) * 100) / 100, (roll() - 0.45) * ROCK_SPREAD_MM, Math.floor(roll() * 360)];
+      const [rx, rz] = findBank((step + roll() * 3 - 1.5) * ROCK_STEP, inside);
+      const ground = findGroundHeight(dug, rx, rz);
+      if (step % every || ground === null) continue;
+      const at: PropNode["at"] = [Math.round(rx), Math.round(ground - scale * ROCK_HIGH_MM * 0.32), Math.round(rz)];
+      if (rocks.every((other) => findFlatDistanceMm(other.at, at) > (other.scale + scale) * 520)) rocks.push({ id: makeId("prop"), kind: "prop", model: "boulder", at, yaw, scale, group: "Берег озера" });
+    }
+  }
+  return rocks;
+}
+
 /// Вода прямокутна, а ставок ні: роги ховає берег, тож нижчу землю під ними підсипаємо, а вищу лишаємо.
 export function digPond(tiles: readonly TerrainNode[], plan: PondPlan): TerrainNode[] {
-  const { center: [x, z], size: [width, depth], y, above, style } = plan;
+  const { center: [x, z], size: [width, depth], y, above, style, isInCave } = plan;
   const [left, right, near, far] = [x - width / 2, x + width / 2, z - depth / 2, z + depth / 2];
   const surface = y - above;
   const shape = shapePond(plan);
@@ -123,6 +165,7 @@ export function digPond(tiles: readonly TerrainNode[], plan: PondPlan): TerrainN
     if (inside > 0) return Math.min(height, surface + LIP_MM * Math.max(0, 1 - inside / 1000) - findPondDepth(shape, px, pz));
     const rise = Math.max(0, height - surface - LAWN_MM);
     const lawn = LIP_MM + (LAWN_MM - LIP_MM) * Math.min(1, -inside / LAWN_RUN_MM);
+    if (isInCave && rise > CAVE_WALL_MM) return Math.min(height, surface + lawn + rise * smooth(0, WALL_RUN_MM, -inside));
     return Math.min(height, surface + lawn + rise * smooth(0, Math.max(300, rise * SHORE_RUN), -inside - LAWN_RUN_MM));
   });
   const shaped = raised.map((tile) => dug.find(({ id }) => id === tile.id) ?? tile);

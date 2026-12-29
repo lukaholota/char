@@ -1,7 +1,10 @@
 import { Quaternion, Vector3 } from "three";
+import type { WorldMoveMode } from "@/rules/world3d/path";
 import { turnShortly, type FindGround, type Stand } from "./foot-planter";
 
 const TURN = { rate: 9, limit: 3.6, winding: 8, push: 30 };
+/// На ходу тіло розвертається швидше, коли до напрямку лишається понад from радіан, а з to — найшвидше; повна прудкість — від speed м/с. Інакше після розвороту на 180° герой пів секунди біжить боком.
+const TURN_ON_THE_GO = { from: 0.8, to: 1.8, speed: 3 };
 const HEIGHT_RATE = 14;
 const PROBES = [-0.32, -0.12, 0.12, 0.32];
 /// Під лежачим землю міряють на стільки метрів уздовж і впоперек тіла. Крутіше за most він не лежить; де середина на uneven метрів не на одній лінії з краями, там обрив, а не схил. Міряють раз на every секунд: решту згладжує сам нахил.
@@ -25,9 +28,9 @@ export class Footing {
   }
 
   /// hold — наскільки героя тримає земля: у повітрі висоту задає сам шлях, а відпускає вона поступово, бо на схилі згладжена висота від нього відстає.
-  stand({ spot, yaw, speed, stride }: Stand & { speed: number; stride?: number }, hold: number, seconds: number): Stand {
+  stand({ spot, yaw, speed, stride, way = "walk" }: Stand & { speed: number; stride?: number; way?: WorldMoveMode }, hold: number, seconds: number): Stand {
     if (this.yaw === null) [this.yaw, this.height] = [yaw, spot.y];
-    this.turn(yaw, stride ? TURN.winding : TURN.limit, seconds);
+    this.turn(yaw, stride ? TURN.winding : this.findTurnLimit(yaw, way === "walk" ? speed : 0), seconds);
     const goal = speed > 0.05 && hold === 1 ? this.findSlope(spot, speed / HEIGHT_RATE) : spot.y;
     this.height += (goal - this.height) * (1 - Math.min((1 - (1 - hold) ** 2) ** (seconds * 60), Math.exp(-HEIGHT_RATE * seconds)));
     return { spot: new Vector3(spot.x, this.height, spot.z), yaw: this.yaw };
@@ -53,6 +56,12 @@ export class Footing {
     };
     const normal = new Vector3(-findRise(LYING.aside, 0), 0, -findRise(0, LYING.along)).clampLength(0, LYING.most).setY(1).normalize();
     return new Quaternion().setFromUnitVectors(UP, normal);
+  }
+
+  private findTurnLimit(yaw: number, speed: number) {
+    const { from, to, speed: full } = TURN_ON_THE_GO;
+    const share = (Math.abs(turnShortly(yaw - this.yaw!)) - from) / (to - from);
+    return TURN.limit + (TURN.winding - TURN.limit) * Math.max(0, Math.min(1, share)) * Math.min(1, speed / full);
   }
 
   /// Поворот розганяється й гальмує, тож стопи встигають переступити.

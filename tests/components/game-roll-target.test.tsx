@@ -13,11 +13,17 @@ vi.hoisted(() => {
 });
 const mocks = vi.hoisted(() => ({ undoRollDamageAction: vi.fn() }));
 vi.mock("@/lib/actions/game-sessions", () => ({ undoRollDamageAction: mocks.undoRollDamageAction }));
+vi.mock("@/lib/actions/game-token-images", () => ({}));
+vi.mock("@/lib/actions/game-image-library", () => ({}));
+vi.mock("@/lib/actions/game-creature-border-color", () => ({}));
+vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: vi.fn() }), useNoAiMode: () => ({ enabled: false }) }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
 vi.mock("@/lib/components/game/play-roll-chime", () => ({ playRollChime: vi.fn() }));
 
 import { GameRollEntry } from "@/components/games/GameRollEntry";
 import { GameRollTargetBar } from "@/components/games/GameRollTargetBar";
+import { CreatureSheet, type CreatureControls } from "@/components/games/MapCreatureStatblockDialog";
+import { buildCreatureTargetControl } from "@/components/games/RollTargetControls";
 import { readOutbox } from "@/lib/components/game/game-roll-outbox";
 import { captureGameRollTarget, publishGameRoll } from "@/lib/components/game/game-roll-publisher";
 import { resetLiveSession, setSessionView, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
@@ -63,6 +69,15 @@ describe("ціль кидка на лотку", () => {
     fireEvent.click(screen.getByRole("button", { name: "Зняти ціль" }));
     expect(useGameSessionStore.getState().targetCreatureBySession).toEqual({});
     expect(screen.queryByText(/Ціль:/)).toBeNull();
+  });
+
+  it("обрана ціль вмикає «Кидати сюди», а знята його не вимикає", () => {
+    enterRoom([61]);
+    useGameSessionStore.setState({ active: null });
+    act(() => buildCreatureTargetControl(1, 61, null, "Тарн").onToggle());
+    expect(useGameSessionStore.getState().active).toEqual({ id: 1, name: "Кімната" });
+    act(() => buildCreatureTargetControl(1, 61, 61, "Тарн").onToggle());
+    expect(useGameSessionStore.getState().active?.id).toBe(1);
   });
 
   it("сама скидає ціль, коли істота зникла з кімнати", () => {
@@ -200,5 +215,22 @@ describe("рядок цілі в журналі", () => {
   it("без заданих хітів у істоти майстер бачить, що хіти не змінено", () => {
     render(<ol><GameRollEntry event={{ ...damaged, target: { ...damaged.target!, gm: { ...gmTarget, hitPointsBefore: null, hitPointsAfter: null, canUndo: false } } }} isMine={false} isNew={false} /></ol>);
     expect(screen.getByText("Хіти не змінено: у істоти їх не задано")).toBeTruthy();
+  });
+});
+
+describe("картка цілі в бічній панелі", () => {
+  const controls = { target: { isTarget: true, heroName: "Тарн", onToggle: vi.fn() }, hitPoints: null, controller: null, resources: null, conditions: null, editSessionId: null, startsAtActions: false } as unknown as CreatureControls;
+
+  it("працює поза вікном: кнопка «До листа героя» не валить сторінку", () => {
+    enterRoom([61]);
+    render(<CreatureSheet creature={buildCreature(61) as never} controls={controls} />);
+    fireEvent.click(screen.getByRole("button", { name: "До листа героя" }));
+    expect(screen.getByRole("button", { name: "Зняти ціль" })).toBeTruthy();
+  });
+
+  it("гравцеві, якому статблок не видно, не показує вічне «Завантаження статблоку»", () => {
+    enterRoom([61]);
+    render(<CreatureSheet creature={{ ...buildCreature(61), creatureKey: null } as never} controls={controls} />);
+    expect(screen.queryByText(/Завантаження статблоку/)).toBeNull();
   });
 });

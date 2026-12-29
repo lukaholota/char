@@ -8,10 +8,11 @@ import { isLeapSpell } from "@/rules/world3d/combat/leap";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { findMapRoomId, showMapForPicking } from "./area-cast";
 import { useGameSessionLiveStore } from "./game-session-live-store";
+import { findMasterCaster } from "./master-caster";
 import { isWorldOpen } from "./open-room-roll";
 
 /// Без spending слот уже не повернути, тож вибір місця можна відкласти, доки триває той самий хід.
-export type LeapCast = { roomId: number; spell: string; name: string; turnId: string | null; isPicking: boolean; spending?: AimSpending };
+export type LeapCast = { roomId: number; spell: string; name: string; turnId: string | null; isPicking: boolean; casterPersId?: number; spending?: AimSpending };
 
 /// Перезавантаження закриває вибір і повертає слот. Коли вкладку вбила система чи сервер ще відповідав, лишається збережений вибір.
 export const useLeapCastStore = create<{ cast: LeapCast | null }>()(persist((): { cast: LeapCast | null } => ({ cast: null }), { name: "holota-leap-cast", storage: createJSONStorage(() => sessionStorage), partialize: ({ cast }) => ({ cast: cast && { ...cast, spending: undefined } }) }));
@@ -20,9 +21,11 @@ export const useLeapCastStore = create<{ cast: LeapCast | null }>()(persist((): 
 export function startLeapCast(spellEngName: string | null | undefined, name: string, spending?: AimSpending): boolean {
   const { view } = useGameSessionLiveStore.getState();
   const spell = toEntitySlug(spellEngName ?? "");
-  if (!isLeapSpell(spell) || !view || view.myRole === "GM" || findMapRoomId() === null || !isWorldOpen()) return false;
+  if (!isLeapSpell(spell) || !view || findMapRoomId() === null || !isWorldOpen()) return false;
+  const casterPersId = findMasterCaster(view);
+  if (casterPersId === null) return false;
   cancelLeapCast();
-  useLeapCastStore.setState({ cast: { roomId: view.id, spell, name: name.replace(/\s*\[[^\]]+\]$/u, ""), turnId: findTurnId(view), isPicking: true, spending } });
+  useLeapCastStore.setState({ cast: { roomId: view.id, spell, name: name.replace(/\s*\[[^\]]+\]$/u, ""), turnId: findTurnId(view), isPicking: true, casterPersId, spending } });
   showMapForPicking();
   return true;
 }

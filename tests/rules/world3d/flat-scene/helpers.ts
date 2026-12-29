@@ -11,15 +11,15 @@ export const buildLine = (kind: "door" | "window", from: [number, number], to: [
   ({ kind, isOpen: false, lock: "none", isCurtained: false, points: [at(...from), at(...to)], ...patch });
 export const buildDrawnWall = (...points: [number, number][]) => buildWall(points.map(([x, y]) => at(x, y)));
 export const buildLight = (x: number, y: number, patch: Partial<FlatScene["lights"][number]> = {}): FlatScene["lights"][number] =>
-  ({ at: at(x, y), brightFeet: 20, dimFeet: 20, look: DEFAULT_LIGHT_LOOK, isOn: true, ...patch });
+  ({ id: Math.round(x * 1000) * 10_000 + Math.round(y * 1000), at: at(x, y), brightFeet: 20, dimFeet: 20, look: DEFAULT_LIGHT_LOOK, isOn: true, ...patch });
 
 export const buildScene = (patch: Partial<FlatScene> = {}): FlatScene => ({
   walls: [], terrain: [], lights: [], grid: { columns: 20, offsetX: 0, offsetY: 0, isVisible: true, opacity: 1 },
-  lighting: "off", hasFog: false, weather: "none", heroes: [], objects: 0, creatures: 0, drawings: 0, floors: 0, ...patch,
+  lighting: "off", hasFog: false, weather: "none", heroes: [], objects: [], creatures: [], drawings: 0, floors: 0, ...patch,
 });
 export const buildChoice = (place: FlatPlace = "building", patch: Partial<FlatChoice> = {}): FlatChoice => {
   const { height, thickness, material, ground } = PLACE_LOOKS[place];
-  return { place, height, thickness, material, ground, widthFeet: null, aspect: ASPECT, shownTo: "all", ...patch };
+  return { place, height, thickness, material, ground, widthFeet: null, aspect: ASPECT, shownTo: "all", hasCeiling: true, hasTorches: true, ...patch };
 };
 
 /// Зал із дверима в південній стіні й вікном у північній; кінці намальовані рукою, з розбіжністю на долоню.

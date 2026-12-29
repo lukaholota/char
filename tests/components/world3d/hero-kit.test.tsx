@@ -9,33 +9,43 @@ const answer = vi.hoisted(() => async (name: string) => {
   await new Promise<void>((done) => server.held.set(name, done));
   if (server.broken.has(name)) throw new Error(name);
 });
-const sendTexture = vi.hoisted(() => async (name: string): Promise<Texture> => {
-  await answer(name);
+const buildTexture = vi.hoisted(() => (name: string): Texture => {
   const texture = { name, isDisposed: false, dispose() { this.isDisposed = true; } };
   server.textures.push(texture);
   return texture;
+});
+const sendTexture = vi.hoisted(() => async (name: string): Promise<Texture> => {
+  await answer(name);
+  return buildTexture(name);
 });
 
 vi.mock("@/components/games/world3d/hero/hero-pack", () => ({ loadHeroPack: async (url: string) => { const name = url.replace("/f/", "").replace(".bin", ""); await answer(name); return { name, read: () => [] }; } }));
 vi.mock("@/components/games/world3d/hero/hero-textures", () => ({
   loadClothLayers: (url: string) => sendTexture(url.replace("/f/", "").replace(".webp", "")),
-  loadGrain: () => sendTexture("grain"),
+  readGrain: async (_root: string, size = "") => { await answer(`grain${size}`); return `grain${size}`; },
+  buildGrain: buildTexture,
   loadHeadShape: (_root: string, head: string, size = "", most?: number) => {
     server.reliefSizes[`${head}${size}`] = most;
     return sendTexture(`head/${head}-shape${size}`);
   },
-  loadHeadTone: (_root: string, size = "") => sendTexture(`tone${size}`),
+  loadHeadTone: async (_root: string, size = "", _grain?: unknown, _most?: number, findMarks: () => unknown = () => null) => {
+    const tone = await sendTexture(`tone${size}`);
+    return Object.assign(tone, { userData: { hasMarks: !!findMarks() } });
+  },
+  readMarks: async () => { await answer("head/marks"); return "marks"; },
   loadSkinMaps: (_root: string, size = "") => sendTexture(`skin${size}`),
 }));
+vi.mock("@/components/games/world3d/hero/card-hair", () => ({ loadCardMap: (_root: string, name: string) => sendTexture(`strands/${name}`) }));
 vi.mock("@/components/games/world3d/hero/hero-library", () => ({
   loadHeroLibrary: async () => ({ core: { body: 0 }, author: { spots: [], height: 1.8 }, bodies: {}, traits: {} }),
   loadBody: async (_root: string, figure: string) => { await answer(`body-${figure}`); return { figure }; },
   readMorphs: () => ({}),
 }));
 vi.mock("@/components/games/world3d/motion/motion-clips", () => ({ loadMotionClips: async () => ({}), addActClips: async (_motion: unknown, _root: string, signal?: AbortSignal) => { await answer("motion-acts"); signal?.throwIfAborted(); } }));
+vi.mock("@/rules/world3d/heroes/head-bases", () => ({ findExpressionOwner: (head: string) => head }));
 vi.mock("@/components/games/world3d/hero/cage", () => ({ CageLinks: class {} }));
 
-const PARTS: HeroParts = { head: "human", figures: ["male"], strands: ["hair-crop", "lashes"], wear: ["coat"], props: ["sword"] };
+const PARTS: HeroParts = { head: "human", figures: ["male"], face: null, strands: ["hair-crop", "lashes"], wear: ["coat"], props: ["sword"] };
 const waitForReal = setTimeout;
 const settle = () => new Promise((done) => waitForReal(done));
 
@@ -76,6 +86,21 @@ describe("комора героїв", () => {
     expect(server.asked.some((name) => name.endsWith("-2"))).toBe(false);
   });
 
+  it("зачіска картками має свій файл на кожен рівень, одну текстуру на всі й звільняє її", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const loading = kit.load({ ...PARTS, strands: ["hair-wave"] });
+    await deliver();
+    const hero = await loading;
+    hero.ask(1);
+    await deliver();
+    expect([...hero.grades].map(([detail, { strands }]) => [detail, [...strands.keys()]])).toEqual([[3, ["hair-wave-3"]], [1, ["hair-wave-1"]]]);
+    expect(server.asked.filter((name) => name === "strands/hair-wave")).toHaveLength(1);
+    const map = server.textures.find(({ name }) => name === "strands/hair-wave")!;
+    expect([...hero.grades.values()].flatMap(({ strands }) => [...strands.values()]).every((pack) => "map" in pack && (pack.map as unknown) === map)).toBe(true);
+    kit.dispose();
+    expect(map.isDisposed).toBe(true);
+  });
+
   it.each([
     ["самі героїні", [["female"]], ["body-female"]],
     ["самі герої", [["male"]], ["body-male"]],
@@ -110,6 +135,117 @@ describe("комора героїв", () => {
     expect(server.asked.filter((name) => name === "body-male")).toHaveLength(1);
   });
 
+  it("обличчя вантажить разом із рівнем героя, а міміку — лише для портрета", async () => {
+    const kit = new HeroKit("/f", [0, 3], true);
+    kit.loadActs().catch(() => undefined);
+    const loading = kit.load({ ...PARTS, face: "face-lady" });
+    await deliver();
+    expect(server.asked).toContain("head/human-face-lady-3");
+    expect(server.asked.some((name) => name.includes("expressions"))).toBe(false);
+    (await loading).ask(0);
+    await deliver();
+    expect(server.asked).toEqual(expect.arrayContaining(["head/human-face-lady-0", "head/human-expressions-0"]));
+  });
+
+  it.each([["майстерня", [0], 0], ["сцена, де герой одразу зблизька", [0, 3], 3]] as const)("%s: міміка чекає першого кадру й приходить до того самого рівня", async (_, details, first) => {
+    const kit = new HeroKit("/f", details, false);
+    const listMoods = () => server.asked.filter((name) => name.includes("expressions"));
+    const loading = kit.load(PARTS);
+    await deliver();
+    const hero = await loading;
+    expect([...hero.grades.keys()]).toEqual([first]);
+    hero.ask(0);
+    await deliver();
+    const plain = hero.grades.get(0)!;
+    expect(plain.expressions).toBeNull();
+    expect(listMoods()).toEqual([]);
+
+    void kit.loadActs();
+    hero.ask(0);
+    hero.ask(0);
+    await deliver();
+    expect(listMoods()).toEqual(["head/human-expressions-0"]);
+    expect(hero.grades.get(0)).toEqual({ ...plain, expressions: {} });
+    expect(hero.grades.get(0)!.wear).toBe(plain.wear);
+  });
+
+  it.each([["телефон", [2, 3], true], ["комп'ютер", [1, 2, 3], false]] as const)("%s: до першого кадру крил не просить, потім бере їх до кожного рівня по разу", async (_, details, isLight) => {
+    const kit = new HeroKit("/f", details, isLight);
+    const listWings = () => server.asked.filter((name) => name.includes("wings"));
+    const loading = kit.load({ ...PARTS, wear: ["coat", "bird-wings"] });
+    await deliver();
+    const hero = await loading;
+    hero.ask(3);
+    await deliver();
+    expect(listWings()).toEqual([]);
+    void kit.loadActs();
+    for (const detail of [3, 3, 2] as const) { hero.ask(detail); await deliver(); }
+    hero.ask(2);
+    await deliver();
+    expect(listWings()).toEqual(["wear/bird-wings-3", "wear/bird-wings-2"]);
+    expect(hero.grades.get(3)!.wear).toHaveLength(2);
+  });
+
+  it("у майстерні крила є одразу", async () => {
+    const loading = new HeroKit("/f", [0], false).load({ ...PARTS, wear: ["bird-wings"] });
+    await deliver();
+    expect((await loading).grades.get(0)!.wear).toHaveLength(1);
+  });
+
+  it("обірвані крила не ховають героя", async () => {
+    server.broken.add("wear/bird-wings-3");
+    const kit = new HeroKit("/f", [2, 3], true);
+    const loading = kit.load({ ...PARTS, wear: ["coat", "bird-wings"] });
+    await deliver();
+    const hero = await loading;
+    void kit.loadActs();
+    hero.ask(3);
+    await deliver();
+    expect(hero.grades.get(3)!.wear).toHaveLength(1);
+  });
+
+  const ORC: HeroParts = { ...PARTS, head: "orc" as HeroParts["head"], face: "face-tusker" };
+
+  it("форму голови виду просить до першого кадру, її карти — після, а сітку й повзунки ділить із людською", async () => {
+    const kit = new HeroKit("/f", [0, 3], true);
+    const loading = Promise.all([kit.load(ORC), kit.load(PARTS)]);
+    await deliver();
+    const [orc] = await loading;
+    const heads = () => server.asked.filter((name) => name.startsWith("head/")).sort();
+    expect(heads()).toEqual(["head/human-3", "head/human-morphs-3", "head/human-shape-512", "head/orc-face-tusker-3"]);
+    void kit.loadActs();
+    orc.ask(0);
+    await deliver();
+    expect(heads()).toEqual(expect.arrayContaining(["head/orc-face-tusker-0", "head/orc-expressions-0", "head/orc-shape-512"]));
+  });
+
+  it("без форми своєї голови герой виходить із людською, а не зникає", async () => {
+    server.broken.add("head/orc-face-tusker-3");
+    const kit = new HeroKit("/f", [2, 3], true);
+    const loading = kit.load(ORC);
+    await deliver();
+    const hero = await loading;
+    expect(kit.peek(ORC)).toBe(hero);
+    expect(hero.heads).toBe((await kit.load(PARTS)).heads);
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it("у майстерні без власного рельєфу герой стоїть із людським", async () => {
+    server.broken.add("head/orc-shape-512");
+    const loading = new HeroKit("/f", [0], false).load(ORC);
+    await deliver();
+    expect((await loading).heads.shape.value).toMatchObject({ name: "head/human-shape-512" });
+    expect(server.asked).toContain("head/orc-face-tusker-0");
+  });
+
+  it("без спільних файлів не виходить жоден герой", async () => {
+    server.broken.add("head/human-3");
+    const loading = new HeroKit("/f", [2, 3], true).load(ORC);
+    const failed = expect(loading).rejects.toThrow("head/human-3");
+    await deliver();
+    await failed;
+  });
+
   it("повна карта стає в ту саму комірку, а легка звільняється", async () => {
     const kit = new HeroKit("/f", [1, 2, 3], false);
     const loading = kit.load(PARTS);
@@ -128,7 +264,47 @@ describe("комора героїв", () => {
     await deliver();
     (await loading).ask(2);
     await deliver();
-    expect(server.textures.map(({ name }) => name).sort()).toEqual(["cloth-layers-512", "grain", "head/human-shape-512", "skin-512", "tone-512"]);
+    expect(server.textures.map(({ name }) => name).sort()).toEqual(["cloth-layers-512", "grain-256", "head/human-shape-512", "skin-512", "tone-512"]);
+  });
+
+  it.each([["Економний", [2, 3], true, 2], ["звичайна якість", [1, 2, 3], false, 1]] as const)("%s: зразки міток вантажить лише для поміченого героя й лише після першого кадру", async (_, details, isLight, near) => {
+    const kit = new HeroKit("/f", details, isLight);
+    const loading = kit.load(PARTS);
+    await deliver();
+    const { ask, heads: { tone } } = await loading;
+    ask(near, false, true);
+    await deliver();
+    const plain = tone.value as unknown as Texture, before = [...server.asked];
+    expect(before).not.toContain("head/marks");
+    expect(tone.value.userData.hasMarks).toBe(false);
+
+    void kit.loadActs();
+    ask(near);
+    await deliver();
+    expect(server.asked).not.toContain("head/marks");
+
+    ask(near, false, true);
+    ask(near, false, true);
+    await deliver();
+    expect(server.asked.slice(before.length).filter((name) => !name.includes("expressions"))).toEqual(["motion-acts", "head/marks", plain.name]);
+    expect(tone.value).toMatchObject({ name: plain.name, isDisposed: false, userData: { hasMarks: true } });
+    expect(plain.isDisposed).toBe(true);
+  });
+
+  it("повна карта, що дійшла разом зі зразками, лишається, а зайва легка звільняється", async () => {
+    const kit = new HeroKit("/f", [1, 2, 3], false);
+    const loading = kit.load(PARTS);
+    await deliver();
+    const { ask, heads: { tone } } = await loading;
+    void kit.loadActs();
+    ask(2, false, true);
+    await deliver((name) => name === "head/marks");
+    ask(1, false, true);
+    await deliver((name) => name === "tone");
+    expect(tone.value).toMatchObject({ name: "tone", userData: { hasMarks: true } });
+    await deliver();
+    expect(tone.value).toMatchObject({ name: "tone", isDisposed: false });
+    expect(server.textures.filter(({ name, isDisposed }) => name.startsWith("tone") && !isDisposed)).toHaveLength(1);
   });
 
   it("збій детального рівня лишає героя й пробує ще раз лише після перепочинку", async () => {
@@ -182,7 +358,7 @@ describe("комора героїв", () => {
   it("вихід посеред завантаження звільняє й ті карти, що дійшли пізніше", async () => {
     const early = new HeroKit("/f", [1, 2, 3], false);
     void early.load(PARTS);
-    await deliver((name) => name === "grain");
+    await deliver((name) => name === "grain-256");
     early.dispose();
     await deliver();
     expect(early.peek(PARTS)).toBeNull();
@@ -234,7 +410,7 @@ describe("відеопамʼять повних карт", () => {
     expect([listFull(), isWhole()]).toEqual([FULL, true]);
     await deliver();
     expect(isWhole()).toBe(true);
-    expect(listAlive()).toEqual(["cloth-layers-512", "grain", "head/human-shape-512", "skin-512", "tone-512"]);
+    expect(listAlive()).toEqual(["cloth-layers-512", "grain-256", "head/human-shape-512", "skin-512", "tone-512"]);
 
     await live(1, [hero]);
     expect([listFull(), isWhole()]).toEqual([FULL, true]);

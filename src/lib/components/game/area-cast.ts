@@ -12,25 +12,27 @@ import { findGameRollKind } from "@/rules/game-roll-target";
 import type { RollTargets } from "@/rules/map-target-picks";
 import { showRoomTab } from "@/components/games/room-tabs";
 import { useGameSessionLiveStore } from "./game-session-live-store";
+import { findOwnSheetPersId } from "./own-sheet-hero";
 import { findZoneForm } from "./zone-orders";
 
 export type CastArea = { name: string; shape: AreaShape; sizeFeet: number };
 export type AreaCast = { sessionId: number; roll: DiceRollContext; area: CastArea; isPlaced: boolean; spending?: AimSpending };
 
-const spellLists = new Map<number, Promise<AreaSpellList | null>>();
+const spellLists = new Map<string, Promise<AreaSpellList | null>>();
 const readyMapBoards = new Map<number, number>();
 const griddedMapBoards = new Map<number, number>();
 
 export const useAreaCastStore = create<{ cast: AreaCast | null }>(() => ({ cast: null }));
 
-/// Список заклинань з областю не змінюється посеред гри, тож тягнемо його раз на кімнату.
+/// Список заклинань з областю не змінюється посеред гри, тож тягнемо його раз на героя в кімнаті.
 /// Дію вантажимо ліниво: лист і статблоки імпортують цей модуль, а серверна дія тягне за собою next-auth.
-export function loadAreaSpells(sessionId: number) {
-  const cached = spellLists.get(sessionId);
+export function loadAreaSpells(sessionId: number, persId = findOwnSheetPersId(useGameSessionLiveStore.getState().view)) {
+  const key = `${sessionId}:${persId ?? ""}`;
+  const cached = spellLists.get(key);
   if (cached) return cached;
-  const loading = import("@/lib/actions/game-area-spells").then(({ listAreaSpellsAction }) => listAreaSpellsAction(sessionId)).then((result) => (result.ok ? result.value : null)).catch(() => null);
-  spellLists.set(sessionId, loading);
-  void loading.then((list) => list === null && spellLists.delete(sessionId));
+  const loading = import("@/lib/actions/game-area-spells").then(({ listAreaSpellsAction }) => listAreaSpellsAction(sessionId, persId)).then((result) => (result.ok ? result.value : null)).catch(() => null);
+  spellLists.set(key, loading);
+  void loading.then((list) => list === null && spellLists.delete(key));
   return loading;
 }
 

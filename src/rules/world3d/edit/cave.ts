@@ -1,7 +1,7 @@
 import { findPaintCode, type RoofNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode, type ZoneNode } from "../nodes";
 import { findNoise, smooth } from "../templates/terrain";
 import { formatFeet, MM_PER_FOOT, placeLocal, rotateFlat, type Vec3Mm } from "../units";
-import { lightCave, listStrayLights, type CaveGlow } from "./cave-lights";
+import { lightCave, listStrayLights, moveHallLights, type CaveGlow } from "./cave-lights";
 import { bendPoint, findBend, findGrottoAway, GROTTO_REACH_MM, planGrottoes } from "./cave-shape";
 import { joinEdits, type MakeId, type NodeEdits } from "./document";
 import { findNodeBox, isPointInBox } from "./node-box";
@@ -83,9 +83,10 @@ export function cutCave(nodes: readonly WorldNode[], cut: CaveCut, makeId: MakeI
     return carved ? [paintCave(tile, carved, cut.paint)] : tile === land[index] ? [] : [tile];
   });
   const shaft = { rock, carved: rock.map((tile) => cave.get(tile.id) ?? tile), nodes };
-  const stray = listStrayLights(shaft).map(({ id }) => id);
-  const lights = cut.light ? lightCave({ ...shaft, nodes: nodes.filter(({ id }) => !stray.includes(id)) }, cut.light.glow, cut.light.group, makeId) : [];
-  return joinEdits({ put: [...after, ...followTerrain(nodes, land, after)] }, raiseVaults(nodes, parts, makeId), { put: lights, remove: stray });
+  const stray = listStrayLights(shaft);
+  const moved = moveHallLights(shaft, stray, makeId);
+  const lights = cut.light ? lightCave({ ...shaft, nodes: [...nodes.filter((node) => !stray.includes(node)), ...moved] }, cut.light.glow, cut.light.group, makeId, "rx" in cut.shape ? Math.PI * cut.shape.rx * cut.shape.rz : 0) : [];
+  return joinEdits({ put: [...after, ...followTerrain(nodes, land, after)] }, raiseVaults(nodes, parts, makeId), { put: [...moved, ...lights], remove: stray.map(({ id }) => id) });
 }
 
 const isCaveVault = (node: WorldNode): node is RoofNode => node.kind === "roof" && node.shape === "vault" && !node.group && node.at[1] === VAULT_FOOT_MM;

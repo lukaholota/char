@@ -73,6 +73,14 @@ describe("наповнена зала", () => {
       });
     }
   });
+  it.each([[11900, 8800], [14000, 10000]])("у залі %i × %i однаково накритих столів немає", (width, depth) => {
+    for (const seed of SEEDS.slice(0, 8)) {
+      const groups = new Map<string, PropModel[]>();
+      for (const node of fill(buildRoom(width, depth), { seed })) if (node.kind === "prop" && node.group?.startsWith("Стіл")) groups.set(node.group, [...(groups.get(node.group) ?? []), node.model]);
+      expect(groups.size).toBeGreaterThan(1);
+      expect(new Set([...groups.values()].map((models) => models.filter((model) => model !== "candlestick").sort().join())).size).toBe(groups.size);
+    }
+  });
   it("те саме зерно з будь-якого місця кімнати дає те саме, інше зерно — іншу розстановку", () => {
     expect(fill(HALL_ROOM, { at: [3100, FLOOR, -2050] })).toEqual(fill(HALL_ROOM));
     expect(fill(HALL_ROOM, { seed: 1 })).not.toEqual(fill(HALL_ROOM));

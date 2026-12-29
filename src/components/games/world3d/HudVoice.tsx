@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
+import type { GameRollEventView } from "@/server/db/game-roll-events";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { listWorldPeople } from "./actors/people";
 import { describeHudChange, describeOutcomes } from "./hud-voice";
@@ -14,7 +15,11 @@ const SETTLE_MS = 500;
 export function HudVoice({ view, hud }: { view: GameSessionView; hud: WorldHudStore }) {
   const [text, setText] = useState("");
   const latest = useRef(view);
-  useEffect(() => { latest.current = view; }, [view]);
+  const settle = useRef(() => {});
+  useEffect(() => {
+    latest.current = view;
+    settle.current();
+  }, [view]);
   useEffect(() => {
     let spoken = hud.getState();
     let timer: number | undefined;
@@ -23,12 +28,14 @@ export function HudVoice({ view, hud }: { view: GameSessionView; hud: WorldHudSt
       const now = hud.getState();
       const lines = describeHudChange(spoken, now, nameOf);
       spoken = now;
-      if (lines.length) setText(lines.join(". "));
+      /// Нічого нового — рядок порожніє: інакше він памʼятав би назву речі, яку вже сховано.
+      setText(lines.join(". "));
     };
-    const stop = hud.subscribe(() => {
+    settle.current = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(speak, SETTLE_MS);
-    });
+    };
+    const stop = hud.subscribe(() => settle.current());
     return () => {
       stop();
       window.clearTimeout(timer);
@@ -37,7 +44,7 @@ export function HudVoice({ view, hud }: { view: GameSessionView; hud: WorldHudSt
   return (
     <>
       <p role="status" aria-atomic="true" className="sr-only">{text}</p>
-      <OutcomeVoice myUserId={view.myUserId} latest={latest} />
+      <OutcomeVoice myUserId={view.myUserId} creatures={view.creatures} latest={latest} />
     </>
   );
 }
@@ -47,19 +54,21 @@ function buildNameOf(view: GameSessionView) {
   return (key: string) => people.get(key)?.name ?? null;
 }
 
-function OutcomeVoice({ myUserId, latest }: { myUserId: number; latest: RefObject<GameSessionView> }) {
-  const [spoken, setSpoken] = useState({ seq: 0, text: "" });
+function OutcomeVoice({ myUserId, creatures, latest }: { myUserId: number; creatures: GameSessionView["creatures"]; latest: RefObject<GameSessionView> }) {
+  const [spoken, setSpoken] = useState<{ seq: number; text: string; events: GameRollEventView[] }>({ seq: 0, text: "", events: [] });
   useEffect(() => {
     let lastSeq = useGameSessionLiveStore.getState().events.at(-1)?.seq ?? 0;
     return useGameSessionLiveStore.subscribe(({ events, status }) => {
       const seq = events.at(-1)?.seq ?? 0;
       if (seq <= lastSeq) return;
       /// Історія й пропущене без звʼязку приходять, поки стан не «live»: вони лишаються в журналі.
-      const lines = status === "live" ? describeOutcomes(events, lastSeq, myUserId, latest.current.creatures) : [];
+      const fresh = events.filter((event) => event.seq > lastSeq);
+      const text = status === "live" ? describeOutcomes(fresh, lastSeq, myUserId, latest.current.creatures).join(". ") : "";
       lastSeq = seq;
-      if (lines.length) setSpoken({ seq, text: lines.join(". ") });
+      if (text) setSpoken({ seq, text, events: fresh });
     });
   }, [myUserId, latest]);
+  const isStillTrue = describeOutcomes(spoken.events, 0, myUserId, creatures).join(". ") === spoken.text;
   /// Два однакові промахи поспіль читач почує обидва лише тоді, коли вузол новий.
-  return <p role="status" className="sr-only"><span key={spoken.seq}>{spoken.text}</span></p>;
+  return <p role="status" className="sr-only"><span key={spoken.seq}>{isStillTrue ? spoken.text : ""}</span></p>;
 }

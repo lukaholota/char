@@ -122,6 +122,7 @@ async function drawEverything({ quality, isCalm }) {
     if (!isLinked(program)) errors.add(`${name} не склалась: ${gl.getAttachedShaders(program)?.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join(" ") || gl.getProgramInfoLog(program)}`.slice(0, 500));
     else if (countTextures(program) > 16) errors.add(`${name}: ${countTextures(program)} текстур`);
   }
+  for (const key of ["world-water", "world-terrain"]) if (!renderer.info.programs.some(({ cacheKey }) => cacheKey.includes(key))) errors.add(`${key}: програми немає, тож її не перевірено`);
   if (!projections.length || projections.some((scale) => !(scale > 0))) errors.add("слід намальовано з порожньою projectionMatrix");
   const mostTextures = Math.max(...[...effects].filter(({ program }) => isLinked(program)).map(({ program }) => countTextures(program)));
   const programs = renderer.info.programs.length;

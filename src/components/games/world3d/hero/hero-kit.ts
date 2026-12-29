@@ -1,32 +1,39 @@
 import type { DataArrayTexture, IUniform, Texture } from "three";
+import { findExpressionOwner, type HeadBase } from "@/rules/world3d/heroes/head-bases";
 import { addActClips, loadMotionClips, type MotionClips } from "../motion/motion-clips";
 import { CageLinks } from "./cage";
+import { loadCardMap, type CardPack } from "./card-hair";
 import { CLOTH_LAYERS } from "./costume-material";
 import { paintSkinSpread, type HeadTextures } from "./head-material";
-import { loadBody, loadHeroLibrary, readMorphs, type Figure, type HeroLibrary } from "./hero-library";
+import { loadBody, loadHeroLibrary, readMorphs, type Figure, type HeroLibrary, type MorphPack, type OpenMorphs } from "./hero-library";
 import { loadHeroPack } from "./hero-pack";
-import { loadClothLayers, loadGrain, loadHeadShape, loadHeadTone, loadSkinMaps } from "./hero-textures";
+import { buildGrain, loadClothLayers, loadHeadShape, loadHeadTone, loadSkinMaps, readGrain, readMarks } from "./hero-textures";
 import { FORGET_MS, SharpMap } from "./sharp-map";
 import type { SkinTextures } from "./skin-material";
-import { findStrandFile } from "./strand-detail";
+import { findCardHair, findStrandFile } from "./strand-detail";
 import type { HeadMorphPack, HeadMorphs, HeadPack, PropPack, StrandPack, WearPack } from "./tailored-parts";
 
 export type Detail = 0 | 1 | 2 | 3;
 /// Назви файлів, з яких складається герой; однакове для різних героїв завантажується один раз.
-export type HeroParts = { head: "human"; figures: readonly Figure[]; strands: readonly string[]; wear: readonly string[]; props: readonly string[] };
-export type HeroGrade = { head: HeadPack; morphs: HeadMorphs; wear: readonly WearPack[]; props: ReadonlyMap<string, PropPack>; strands: ReadonlyMap<string, StrandPack> };
+export type HeroParts = { head: HeadBase; figures: readonly Figure[]; face: string | null; strands: readonly string[]; wear: readonly string[]; props: readonly string[] };
+export type HeroGrade = { head: HeadPack; morphs: readonly HeadMorphs[]; expressions: OpenMorphs | null; wear: readonly WearPack[]; props: ReadonlyMap<string, PropPack>; strands: ReadonlyMap<string, StrandPack | CardPack> };
 export type HeroCommon = { library: HeroLibrary; motion: MotionClips; cloth: IUniform<DataArrayTexture>; skin: SkinTextures; spread: Texture; links: CageLinks; meshes: MeshLoad };
 /// Скільки байтів відеопамʼяті займають сітки й пасма всіх героїв разом; понад most запасних рівнів не тримають.
 export type MeshLoad = { bytes: number; readonly most: number };
 /// grades поповнюється на ходу: ask просить рівень, а герой доти стоїть із тим, що вже має.
-export type HeroAssets = HeroCommon & { heads: HeadTextures; grades: ReadonlyMap<Detail, HeroGrade>; ask: (detail: Detail, isClose?: boolean) => void };
+export type HeroAssets = HeroCommon & { heads: HeadTextures; grades: ReadonlyMap<Detail, HeroGrade>; ask: (detail: Detail, isClose?: boolean, isMarked?: boolean) => void };
 
 const LIGHT_SIZE = 512;
 /// Рельєф основ понад clearHeads: у гурті з багатьох видів кожен зайвий вид коштує вчетверо менше.
 const CROWD_SIZE = 256;
+const LIGHT_GRAIN = "-256";
 /// З цієї відстані видно різницю між легкими й повними картами.
 const SHARP_DETAIL = 1;
+/// Міміку видно лише зблизька; її пакет чекає першого кадру.
+const FACE_DETAIL = 1;
 const RETRY_MS = 15_000;
+/// Крила доїздять після першого кадру: доти герой стоїть без них.
+export const isWings = (name: string) => name.endsWith("-wings");
 /// Межі відеопамʼяті за профілем: найбільший бік карт, скільки основ голови водночас мають повні, скільком основам, крім людської, вистачає місця на легкі без зменшення, скільки мс повні чекають без ужитку і скільки байтів геометрії дозволяє запасні рівні. Де бік не більший за легку карту, повної нема.
 /// Набір файлів той самий, що Graphics.quality: «Ultra» бере high, «Економний» — light.
 const LIMITS = {
@@ -47,6 +54,7 @@ export class HeroKit {
   private readonly heads = new Set<string>();
   private readonly limits: (typeof LIMITS)[keyof typeof LIMITS];
   private readonly restUntil = new Map<string, number>();
+  private marks: ImageBitmap | null = null;
   private hasShownFrame = false;
   private isDisposed = false;
 
@@ -99,21 +107,45 @@ export class HeroKit {
   private gather(parts: HeroParts, first: Detail): Promise<HeroAssets> {
     const key = JSON.stringify(parts);
     return this.keep(`hero/${key}`, async () => {
-      const [common, bodies, heads, grade] = await Promise.all([this.loadCommon(), this.loadBodies(parts.figures), this.loadHeads(parts.head), this.loadGrade(parts, first)]);
-      const grades = new Map([[first, grade]]);
-      const assets = { ...common, library: { ...common.library, bodies }, heads, grades, ask: this.buildAsk(parts, grades) };
+      const assets = await this.collect(parts, first).catch((error: unknown) => this.loadHuman(parts, error));
       if (!this.isDisposed) this.ready.set(key, assets);
       return assets;
     });
   }
 
+  private async collect(parts: HeroParts, first: Detail): Promise<HeroAssets> {
+    const [common, bodies, heads, grade] = await Promise.all([this.loadCommon(), this.loadBodies(parts.figures), this.loadHeads(parts.head), this.loadGrade(parts, first)]);
+    const grades = new Map([[first, grade]]);
+    return { ...common, library: { ...common.library, bodies }, heads, grades, ask: this.buildAsk(parts, grades) };
+  }
+
+  /// Без форми своєї голови герой до кінця сцени стоїть із людською.
+  private loadHuman(parts: HeroParts, error: unknown): Promise<HeroAssets> {
+    if (parts.head === "human") throw error;
+    console.error(`Голова «${parts.head}» не завантажилась, лишаємо людську`, error);
+    return this.load({ ...parts, head: "human", face: null });
+  }
+
   /// Прохання щокадру продовжує строк повним картам: без нього вони звільняються.
   private buildAsk(parts: HeroParts, grades: Map<Detail, HeroGrade>) {
     const key = JSON.stringify(parts);
-    return (detail: Detail, isClose = false) => {
+    return (detail: Detail, isClose = false, isMarked = false) => {
       if (detail <= SHARP_DETAIL) this.askSharp(parts.head);
       else if (isClose) this.listSharp(parts.head).forEach((map) => map.hold());
-      if (this.hasShownFrame) this.bring(`Рельєф голови ${parts.head}`, () => this.loadOwnShape(parts.head));
+      if (this.hasShownFrame) {
+        this.bring(`Рельєф голови ${parts.head}`, () => this.loadOwnShape(parts.head));
+        if (isMarked) this.bring("Зразки міток", this.loadMarks);
+        if (detail <= FACE_DETAIL && grades.get(detail)?.expressions === null) this.bring(`Міміка рівня ${detail} героя ${key}`, async () => {
+          const expressions = await this.loadExpressions(parts.head, detail);
+          grades.set(detail, { ...grades.get(detail)!, expressions });
+        });
+      }
+      const wings = parts.wear.filter(isWings);
+      if (this.hasShownFrame && wings.length && grades.get(detail)?.wear.every(({ slot }) => slot !== "wings")) this.bring(`Крила рівня ${detail} героя ${key}`, async () => {
+        const packs = await this.loadWear(wings, detail);
+        const grade = grades.get(detail)!;
+        grades.set(detail, { ...grade, wear: [...grade.wear, ...packs] });
+      });
       if (!grades.has(detail) && this.details.includes(detail)) this.bring(`Рівень ${detail} героя ${key}`, async () => grades.set(detail, await this.loadGrade(parts, detail)));
     };
   }
@@ -129,19 +161,19 @@ export class HeroKit {
   }
 
   private async sharpen(head: HeroParts["head"]) {
-    await Promise.all([this.loadCommon(), this.loadHeads(head), this.loadOwnShape(head)]);
+    await Promise.all([this.loadCommon(), this.loadHeads(head), this.loadOwnShape(head).catch((error: unknown) => console.error(`Рельєф голови ${head} не завантажився`, error))]);
     await Promise.all(this.askSharp(head));
   }
 
   private askSharp = (head: HeroParts["head"]) => (this.isDisposed ? [] : this.listSharp(head).map((map) => map.ask()));
 
-  private listSharp = (head: HeroParts["head"]) => [`head/${head}`, "tone", "cloth", "skin"].flatMap((name) => this.sharp.get(name) ?? []);
+  private listSharp = (head: HeroParts["head"]) => [`head/${head}`, "tone", "cloth", "skin", "grain"].flatMap((name) => this.sharp.get(name) ?? []);
 
   private listSharpHeads = () => [...this.sharp].filter(([name, { isFull }]) => isFull && name.startsWith("head/"));
 
   /// Матеріали тримають спільну комірку uniform, тож карта змінюється в усіх героїв без нової компіляції.
-  private async openMap<Map extends Texture>(name: string, most: number, load: (size: string, most: number) => Promise<Map>): Promise<IUniform<Map>> {
-    const bring = async (isFull: boolean) => this.own(await load(isFull ? "" : `-${LIGHT_SIZE}`, most));
+  private async openMap<Map extends Texture>(name: string, most: number, load: (size: string, most: number) => Promise<Map>, light = `-${LIGHT_SIZE}`): Promise<IUniform<Map>> {
+    const bring = async (isFull: boolean) => this.own(await load(isFull ? "" : light, most));
     const cell = { value: await bring(false) };
     const { limits } = this;
     if (most > LIGHT_SIZE) this.sharp.set(name, new SharpMap(cell, { load: bring, free: this.free, hasRoom: () => !name.startsWith("head/") || this.listSharpHeads().length < limits.sharpHeads, forgetsAfter: limits.forgetsAfter }));
@@ -151,7 +183,10 @@ export class HeroKit {
   /// Одна тканина на всіх: її ж беруть речі в руках моделей із файлу.
   openCloth = () => this.keep("cloth", () => this.openMap("cloth", this.limits.cloth, (size, most) => loadClothLayers(`${this.root}/cloth-layers${size}.webp`, CLOTH_LAYERS, undefined, most)));
 
-  private loadGrain = () => this.keep("grain", async () => this.own(await loadGrain(this.root)));
+  private loadGrain = () => this.keep("grain", () => this.openMap("grain", this.limits.head, async (size) => buildGrain(await this.readGrain(size)), LIGHT_GRAIN));
+
+  /// Те саме зображення йде і в зерно тіла, і в шар голови: файл читається один раз.
+  private readGrain = (size: string) => this.keep(`grain-image${size}`, () => readGrain(this.root, size));
 
   /// Своє в кожної основи — лише рельєф і форма; фарба, шорсткість і зморшки спільні.
   private loadHeads = (head: HeroParts["head"]) => this.keep(`heads/${head}`, async (): Promise<HeadTextures> => {
@@ -172,7 +207,19 @@ export class HeroKit {
     return shape;
   });
 
-  private loadTone = () => this.keep("tone", () => this.openMap("tone", this.limits.head, (size, most) => loadHeadTone(this.root, size, this.loadGrain(), most)));
+  private loadTone = () => this.keep("tone", () => this.openMap("tone", this.limits.head, this.readTone));
+
+  private readTone = (size: string, most: number) => loadHeadTone(this.root, size, this.readGrain(size && LIGHT_GRAIN), most, () => this.marks);
+
+  /// Зразки їдуть у вільній альфі спільної фарби, а пікселів у пам'яті вже нема: карта тієї самої якості читається вдруге. Якщо тим часом стала інша, вона вже зі зразками.
+  private loadMarks = async () => {
+    const tone = await this.loadTone();
+    this.marks ??= await readMarks(this.root);
+    const marked = this.own(await this.readTone(this.sharp.get("tone")?.isFull ? "" : `-${LIGHT_SIZE}`, this.limits.head));
+    const isLate = tone.value.userData.hasMarks;
+    this.free(isLate ? marked : tone.value);
+    if (!isLate) tone.value = marked;
+  };
 
   /// Чужого тіла герой не чекає: сцена з самих героїнь не вантажить чоловічого.
   private async loadBodies(figures: readonly Figure[]): Promise<HeroLibrary["bodies"]> {
@@ -184,16 +231,30 @@ export class HeroKit {
     return { library, motion, cloth, skin: { body, grain }, spread: this.own(paintSkinSpread()), links: new CageLinks(library.author.spots, library.core.body, 0.03, 0.035, 0.02), meshes: { bytes: 0, most: this.limits.meshes } };
   });
 
-  private async loadGrade({ head, wear, props, strands }: HeroParts, detail: Detail): Promise<HeroGrade> {
-    const [headPack, morphs, wears, things, locks] = await Promise.all([
-      this.open<HeadPack>(`head/${head}-${detail}`),
-      this.open<HeadMorphPack>(`head/${head}-morphs-${detail}`).then((pack) => ({ ...readMorphs(pack), eyes: pack.eyes })),
-      Promise.all(wear.map((name) => this.open<WearPack>(`wear/${name}-${detail}`))),
+  private async loadGrade({ head, face, wear, props, strands }: HeroParts, detail: Detail): Promise<HeroGrade> {
+    const [headPack, morphs, expressions, wears, things, locks] = await Promise.all([
+      this.open<HeadPack>(`head/human-${detail}`),
+      Promise.all(["human-morphs", ...(face ? [`${head}-${face}`] : [])].map(async (name) => {
+        const pack = await this.open<HeadMorphPack>(`head/${name}-${detail}`);
+        return { ...readMorphs(pack), eyes: pack.eyes };
+      })),
+      this.hasShownFrame && detail <= FACE_DETAIL ? this.loadExpressions(head, detail) : null,
+      /// Майстерня має один рівень і одного героя, тож крила бере одразу.
+      this.loadWear(this.details.length > 1 ? wear.filter((name) => !isWings(name)) : wear, detail),
       this.loadProps(props, detail),
-      Promise.all(strands.flatMap((name) => findStrandFile(name, detail) ?? []).map(async (file) => [file, await this.open<StrandPack>(`strands/${file}`)] as const)),
+      Promise.all(strands.flatMap((name) => findStrandFile(name, detail) ?? []).map(async (file) => [file, findCardHair(file) ? await this.openCards(file, findCardHair(file)!) : await this.open<StrandPack>(`strands/${file}`)] as const)),
     ]);
-    return { head: headPack, morphs, wear: wears, props: things, strands: new Map(locks) };
+    return { head: headPack, morphs, expressions, wear: wears, props: things, strands: new Map(locks) };
   }
+
+  private loadWear = (names: readonly string[], detail: Detail) => Promise.all(names.map((name) => this.open<WearPack>(`wear/${name}-${detail}`)));
+
+  private loadExpressions = (head: HeroParts["head"], detail: Detail) => this.open<MorphPack>(`head/${findExpressionOwner(head)}-expressions-${detail}`).then(readMorphs);
+
+  private openCards = async (file: string, name: string): Promise<CardPack> => {
+    const [pack, map] = await Promise.all([this.open<CardPack>(`strands/${file}`), this.keep(name, async () => this.own(await loadCardMap(this.root, name)))]);
+    return Object.assign(pack, { map });
+  };
 
   private open = <Pack>(name: string) => this.keep(`${name}.bin`, () => loadHeroPack(`${this.root}/${name}.bin`)) as Promise<Pack>;
 

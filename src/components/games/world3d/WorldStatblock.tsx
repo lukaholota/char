@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { renameMapCreatureAction, setMapCreatureControllerAction, setMapCreatureNameHiddenAction } from "@/lib/actions/game-sessions";
@@ -8,22 +10,40 @@ import type { HitPointChange } from "@/rules/creature-hit-points";
 import type { CreatureBorderColor, CreatureTokenSize, MapCreatureView } from "@/rules/game-map-creatures";
 import type { TokenConditionChange } from "@/rules/token-conditions";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { MapCreatureStatblockDialog, type CreatureControls } from "../MapCreatureStatblockDialog";
+import { CreatureSheet, CreatureTokenSettings, MapCreatureStatblockDialog, type CreatureControls } from "../MapCreatureStatblockDialog";
+import { Segmented, ToolPanel } from "../MapToolbar";
+import { useToolPanelSlot } from "../room-tabs";
 import { buildCreatureTargetControl, useRollTargetCreatureId } from "../RollTargetControls";
 import { useCreatureLooks } from "../use-creature-looks";
 import { useShownConditions, useTokenConditionChanges } from "../use-token-conditions";
 import { toRef } from "./session/world-hands";
 import type { WorldSession } from "./session/world-session";
 
-type Props = { view: GameSessionView; creature: MapCreatureView; session: WorldSession; onClose: () => void };
+type Props = { view: GameSessionView; creature: MapCreatureView; session: WorldSession; isWide: boolean; isAiming: boolean; onClose: () => void };
 
 /// Той самий статблок, що й на пласкій мапі: кидки з нього йдуть від цієї істоти.
-export function WorldStatblock({ view, creature: known, session, onClose }: Props) {
+export function WorldStatblock({ view, creature: known, session, isWide, isAiming, onClose }: Props) {
   const looks = useCreatureLooks(view);
   const creature = looks.applyPendingLook(looks.applyPendingHitPoints(known));
   const controls = useCreatureControls({ view, creature, looks, session, onClose });
-  useOwnCreatureRolls(creature.creatureKey ? creature.id : null, view.myRole === "GM");
+  const slot = useToolPanelSlot(!isWide, onClose);
+  const isShown = !isWide || slot !== null;
+  useOwnCreatureRolls(isShown && creature.creatureKey ? creature.id : null, view.myRole === "GM");
+  if (isWide) return slot && createPortal(<StatblockPanel creature={creature} sessionId={view.id} controls={controls} isAiming={isAiming} onClose={onClose} />, slot);
   return <MapCreatureStatblockDialog creature={creature} onClose={onClose} sessionId={view.id} controls={controls} />;
+}
+
+type PanelProps = { creature: MapCreatureView; sessionId: number; controls: CreatureControls; isAiming: boolean; onClose: () => void };
+
+/// Збоку, а не вікном: з картки кидають, поки ціль вибирають у світі.
+function StatblockPanel({ creature, sessionId, controls, isAiming, onClose }: PanelProps) {
+  const [tab, setTab] = useState<"sheet" | "token">("sheet");
+  return (
+    <ToolPanel title={creature.label} onClose={onClose} keepsOnEscape={isAiming}>
+      {controls.size ? <Segmented label="Розділ" value={tab} options={[{ value: "sheet", label: "Статблок" }, { value: "token", label: "Токен" }]} onChange={setTab} /> : null}
+      {tab === "sheet" ? <CreatureSheet creature={creature} controls={controls} /> : <CreatureTokenSettings creature={creature} sessionId={sessionId} controls={controls} />}
+    </ToolPanel>
+  );
 }
 
 type ControlsInput = { view: GameSessionView; creature: MapCreatureView; looks: ReturnType<typeof useCreatureLooks>; session: WorldSession; onClose: () => void };

@@ -77,6 +77,7 @@ class Kit(Bodies):
         self.is_kept = before
 
     def emit(self, mesh, worn, map_face, place, smooth=34):
+        """worn — стерті грані (сколи з різким краєм) або словник «вершина: частка», щоб стертість переходила плавно."""
         mesh.normal_update()
         turn = self.place @ place
         spin = turn.to_3x3().inverted().transposed()
@@ -91,8 +92,9 @@ class Kit(Bodies):
             normals = [find_corner_normal(corner, face, limit) for corner in face.verts]
             spots = [corner.co for corner in face.verts]
             shine = []
-            for spot in spots:
-                worn_here = self.look["wear"] * (0.55 + 0.9 * noise.noise(spot * 11 + shift)) if face in worn else 0
+            for corner, spot in zip(face.verts, spots):
+                share = worn.get(corner, 0) if isinstance(worn, dict) else face in worn
+                worn_here = share * self.look["wear"] * (0.55 + 0.9 * noise.noise(spot * 11 + shift))
                 shine.append(tuple(part * (1 + max(0, worn_here)) for part in (tint(spot) if callable(tint) else tint)))
             for a, b, c in split_face(spots, face.normal):
                 for index in (a, b, c):

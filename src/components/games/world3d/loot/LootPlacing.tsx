@@ -14,6 +14,7 @@ import type { WorldSession } from "../session/world-session";
 import type { WorldOrder } from "../session/world-sync";
 import { LootSpot } from "../staging/loot-spot";
 import { listLootHeroes } from "./loot-heroes";
+import { LootIcon } from "./LootIcon";
 import { LootTermsFields, startLootTerms, type LootTermsDraft } from "./LootTermsFields";
 import { useLootRead } from "./use-loot-read";
 
@@ -24,7 +25,7 @@ type Props = { view: GameSessionView; holder?: { nodeId: string; name: string };
 export function LootPlacing({ view, holder, session, hud, onClose }: Props) {
   const [offer, setOffer] = useState<LootOffer | null>(null);
   return (
-    <ToolPanel title={holder ? `У «${holder.name}» з каталогу` : "Покласти здобич"} onClose={onClose}>
+    <ToolPanel title={holder ? `У «${holder.name}» з каталогу` : "Покласти лут"} onClose={onClose}>
       {offer ? <PlacingTerms key={`${offer.item.kind}:${offer.item.id}`} offer={offer} view={view} holder={holder} session={session} hud={hud} onBack={() => setOffer(null)} onClose={onClose} />
         : <OfferSearch session={session} onPick={setOffer} />}
     </ToolPanel>
@@ -54,7 +55,9 @@ function OfferSearch({ session, onPick }: { session: WorldSession; onPick(offer:
         {offers?.map((offer) => (
           <li key={`${offer.item.kind}:${offer.item.id}`}>
             <button type="button" onClick={() => onPick(offer)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-slate-100 hover:bg-white/10">
+              <LootIcon shape={offer.shape} />
               <span className="min-w-0 flex-1">{offer.name}</span>
+              {offer.shape === "bag" ? <span className="shrink-0 text-slate-400">торбина</span> : null}
               <span className="shrink-0 text-slate-400">{offer.ruleset === "RULES_2024" ? "2024" : "2014"}</span>
             </button>
           </li>
@@ -77,10 +80,12 @@ function PlacingTerms({ offer, view, holder, session, hud, onBack, onClose }: Pr
   return (
     <>
       <div className="flex items-center gap-2">
+        <LootIcon shape={offer.shape} />
         <p className="min-w-0 flex-1 text-base text-slate-100">{offer.name}</p>
         <Button type="button" variant="outline" className="h-11" onClick={onBack}>Інший предмет</Button>
       </div>
       {charges === null || offer.chargesMax === null ? null : <Stepper label="Зарядів лишилося" value={`${charges} з ${offer.chargesMax}`} canDecrease={charges > 0} canIncrease={charges < offer.chargesMax} onStep={(step) => setCharges(charges + step)} />}
+      {offer.shape === "bag" && !holder ? <p className="text-sm text-slate-300">На землі лежатиме торбиною: власної моделі немає.</p> : null}
       <LootTermsFields terms={terms} heroes={listLootHeroes(view, actors)} onChange={setTerms} />
       {holder ? null : <p className="text-sm text-slate-300">{spot ? "Ляже там, де кільце. Торкніться іншого місця, щоб пересунути." : "Торкніться місця, де лежатиме річ."}</p>}
       <Button type="button" className="h-11 w-full" disabled={isBusy || (!holder && !spot)} onClick={() => void place()}>Покласти</Button>

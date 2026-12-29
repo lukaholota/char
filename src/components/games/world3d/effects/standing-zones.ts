@@ -1,6 +1,7 @@
 import { Color, type Vector3 } from "three";
-import { chooseShownZones, type StandingZone, type ZoneLook } from "@/rules/world3d/spells/zone-looks";
+import { chooseShownZones, isZoneOpaque, type StandingZone, type ZoneLook } from "@/rules/world3d/spells/zone-looks";
 import { ReachMap, toMeters } from "../spell-field";
+import { SEE_THROUGH } from "./cloud-edge";
 import { EffectClock } from "./effect-clock";
 import { EffectClouds } from "./effect-clouds";
 import type { EffectCue, EffectTiming } from "./effect-cue";
@@ -51,7 +52,7 @@ export class StandingZones {
     /// Поки одна зона тане, інша вже стає на її місце.
     this.clouds = new EffectClouds(base.stage.shared, this.clock, depth, noise, { isLight, isCalm: base.isCalm }, this.limits.clouds + 1);
     this.washes = new EffectWashes(base.stage.shared, this.clock, depth, noise, base.isCalm, this.limits.zones + 1);
-    this.ribbons = new EffectRibbons(this.clock, depth, base.isCalm, (this.limits.zones + 1) * STRANDS_EACH);
+    this.ribbons = new EffectRibbons(base.stage.shared.uDaylight, this.clock, depth, base.isCalm, (this.limits.zones + 1) * STRANDS_EACH);
   }
 
   get meshes() {
@@ -147,14 +148,15 @@ export class StandingZones {
 
   /// isGrowing — розходиться від середини; інакше вже розійшлася й лише проступає.
   private open(shown: Shown, startsAt: number, isGrowing: boolean) {
-    const { zone: { volume, look: { palette, cloud, wash, strands } }, reach, at, slot } = shown;
+    const { zone, reach, at, slot } = shown;
+    const { volume, look: { palette, cloud, wash, strands } } = zone;
     shown.startsAt = startsAt;
     this.washes.hide(reach.texture);
     this.clouds.hide(reach.texture);
     const bornAt = startsAt - (isGrowing ? 0 : 10);
     const common = { at, volume, meters: 0, hold: shown.hold, reach: reach.texture, palette, bornAt, lasts: ALWAYS, opens: OPENS_SECONDS, seed: slot + 0.37 };
     if (wash) this.washes.show({ ...common, look: wash });
-    if (cloud) this.clouds.show({ ...common, look: cloud.look, strength: cloud.strength, hold: null, swirl: 0, drift: cloud.drift });
+    if (cloud) this.clouds.show({ ...common, look: cloud.look, strength: cloud.strength, hold: null, swirl: 0, drift: cloud.drift, most: isZoneOpaque(zone) ? 1 : SEE_THROUGH });
     this.clouds.hold(reach.texture, shown.hold);
     if (!strands) return;
     const colors = { core: new Color(palette.core), body: new Color(palette.body), edge: new Color(palette.edge), dark: new Color(palette.dark) };

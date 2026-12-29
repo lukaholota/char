@@ -4,6 +4,7 @@ import { findWallPlace, fitOpening } from "@/rules/world3d/edit/openings";
 import { snapValue } from "@/rules/world3d/edit/snap";
 import { cleanYaw } from "@/rules/world3d/edit/transform";
 import type { NodeMarks } from "@/rules/world3d/edit/walls";
+import { findPropScale, findPropSize } from "@/rules/world3d/prop-size";
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
 import { findDistanceMm, MM_PER_FOOT, placeLocal, rotateFlat, roundVec, toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -35,9 +36,10 @@ export const isWallThing = (node: WorldNode): boolean => !!findWallThing(node);
 
 function findWallThing(node: WorldNode): WallThing | null {
   if (node.kind === "light") return WALL_LIGHTS[node.style] ?? null;
-  const spec = node.kind === "prop" && findPropSpec(node.model);
   const back = node.kind === "prop" && WALL_BACKS[node.model as PropModel];
-  return spec && back ? { back: back * node.scale, wide: spec.size[0] * node.scale, below: 0, above: spec.size[1] * node.scale } : null;
+  if (!back) return null;
+  const [wide, above] = findPropSize(node);
+  return { back: back * findPropScale(node)[2], wide, below: 0, above };
 }
 
 /// Полиця, вивіска чи смолоскип стають до того боку стіни, на який показали, і не затуляють вікон.

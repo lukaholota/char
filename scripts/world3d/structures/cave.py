@@ -48,7 +48,9 @@ def break_off(kit, center, size, bevel=0.03, turn=None, is_seated=False):
         bmesh.ops.dissolve_limit(mesh, angle_limit=math.radians(14), verts=mesh.verts, edges=mesh.edges)
     bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
     worn = bevel_sharp(mesh, min(bevel, min(size) * 0.12) if kit.level == 0 else 0, 24)
-    kit.emit(mesh, worn, map_box(0, grain), Matrix.Translation(center) @ Matrix.Rotation(spin, 4, "Y"), smooth=20)
+    # фаски двох близьких ребер заходять одна за одну вивернутою волосинкою
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=0.01 if kit.level == 0 else 0)
+    kit.emit(mesh, {face for face in worn if face.is_valid}, map_box(0, grain), Matrix.Translation(center) @ Matrix.Rotation(spin, 4, "Y"), smooth=20)
 
 
 def drip(kit, spot, high, wide, tip=0.25, skirt=0.16, lean=(0.0, 0.0), sides=15, profile=None):
@@ -58,7 +60,7 @@ def drip(kit, spot, high, wide, tip=0.25, skirt=0.16, lean=(0.0, 0.0), sides=15,
         return
     rings, sides = max(4, round(high * kit.pick(13, 5, 2.2))), max(5, round(sides * kit.pick(1, 0.6, 0.4)))
     skirt = skirt if kit.level < 2 else 0
-    mesh, rows, worn = bmesh.new(), [], set()
+    mesh, rows = bmesh.new(), []
 
     def find_reach(share, turn):
         round_ = Vector((math.sin(turn), 0, math.cos(turn)))
@@ -79,8 +81,7 @@ def drip(kit, spot, high, wide, tip=0.25, skirt=0.16, lean=(0.0, 0.0), sides=15,
             after = (side + 1) % sides
             face = mesh.faces.new((rows[row][side][0], rows[row][after][0], rows[row + 1][after][0], rows[row + 1][side][0]))
             uvs[face] = [(across / sides * girth + grain[0], up / rings * high + grain[1]) for across, up in ((side, row), (side + 1, row), (side + 1, row + 1), (side, row + 1))]
-            if rows[row][side][1] < 0.3:
-                worn.add(face)
+    worn = {vertex: max(0, 1 - fold / 0.6) for ring in rows for vertex, fold in ring}
     top = mesh.faces.new([vertex for vertex, _ in rows[-1]])
     uvs[top] = [(math.sin(side / sides * math.tau) * 0.1 + grain[0], math.cos(side / sides * math.tau) * 0.1 + grain[1]) for side in range(sides)]
     kit.emit(mesh, worn, lambda face: uvs[face], Matrix.Identity(4), smooth=62)
@@ -335,6 +336,8 @@ def make_crystals(kit):
             grow_prism(kit, spot, way, high, high * kit.between(0.085, 0.135), kit.between(0.82, 1.15))
 
 
+# За цим зсувом шейдер (isSaltPlate) упізнає плиту й малює її, як підлогу, за місцем у світі. Далі 32 м розгортка не вміщується в пакет.
+PLATE_MARK = (30, 30)
 # Уламки плити: (x, z) за годинниковою стрілкою, якщо дивитися згори. Лінія злому — з боку −Z, поміж уламками тріщини 2–4 см.
 PLATE = (
     [(-1.7, -0.62), (-1.34, -0.98), (-0.86, -0.9), (-0.52, -1.3), (-0.3, -0.42), (-0.62, 0.3), (-1.38, 0.52)],
@@ -344,10 +347,22 @@ PLATE = (
 )
 
 
+def find_way_out(spot, sides):
+    """Куди від точки краю назовні: на розі — порівну між обома сторонами. Обрис обходить за годинниковою стрілкою, як дивитися згори."""
+    at, way = Vector((spot.x, spot.z, 0)), Vector()
+    for start, end in sides:
+        near = start.lerp(end, min(1, max(0, geometry.intersect_point_line(at, start, end)[1])))
+        if (at - near).length < 0.002:
+            along = (end - start).normalized()
+            way += Vector((along.y, 0, -along.x))
+    return way.normalized()
+
+
 def make_plate(kit):
-    """Соляна плита: злам із боку −Z вищий на 3–5 см, а далі й на кінцях вона полого тоне в підлозі — сусідні зливаються в один уступ."""
-    kit.dye = SALT_DYE
-    grain, seed = (kit.between(0, 2), kit.between(0, 2)), kit.between(0, 60)
+    """Соляна плита: злам із боку −Z вищий на 3–5 см, а далі й на кінцях вона полого тоне в підлозі — сусідні зливаються в один уступ.
+    Край сходить у підлогу полого, у межах згладжування: крутіша фаска з тіньового боку читалася б чорною рамкою."""
+    kit.dye = (1, 1, 1)
+    seed = kit.between(0, 60)
 
     def find_top(x, z):
         ends = 1 - max(0, (abs(x) - 0.7) / 1.0) ** 1.5
@@ -355,21 +370,18 @@ def make_plate(kit):
 
     def find_tint(spot):
         deep = min(1, max(0, (find_top(spot.x, spot.z) - spot.y - 0.006) / 0.02))
-        at = Vector((spot.x, spot.z, 0))
-        away = min((at - start.lerp(end, min(1, max(0, geometry.intersect_point_line(at, start, end)[1])))).length for start, end in sides)
-        top = blend_salt(SALT_EDGE, [part * tone for part in SALT], min(1, away / 0.03)) if kit.level == 0 else [part * tone for part in SALT]
-        return blend_salt(top, SALT_BREAK, deep)
+        return (1 - 0.15 * deep,) * 3
 
     for outline in PLATE:
         sides = [(Vector((*start, 0)), Vector((*end, 0))) for start, end in zip(outline, outline[1:] + outline[:1])]
-        tone, tilt = kit.between(0.8, 0.94), (kit.between(-0.006, 0.006), kit.between(-0.004, 0.004))
-        kit.use("salt", find_tint, wear=0.2, fine=0.6, dyed=True)
+        tilt = (kit.between(-0.006, 0.006), kit.between(-0.004, 0.004))
+        kit.use("salt", find_tint, wear=0, dyed=True)
         mesh = bmesh.new()
         mesh.faces.new([mesh.verts.new((x, 0, z)) for x, z in outline])
         bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
         if mesh.faces[:][0].normal.y < 0:
             bmesh.ops.reverse_faces(mesh, faces=mesh.faces)
-        step = kit.pick(0.6, 1.1, 9)
+        step = kit.pick(0.6, 1.9, 9)
         for axis in (0, 2):
             for index in range(-4, 5):
                 normal, point = [0, 0, 0], [0, 0, 0]
@@ -386,8 +398,8 @@ def make_plate(kit):
             skirt = bmesh.ops.extrude_edge_only(mesh, edges=[edge for edge in mesh.edges if edge.is_boundary])["geom"]
             for vertex in skirt:
                 if isinstance(vertex, bmesh.types.BMVert):
-                    vertex.co.y -= 0.07
-        kit.emit(mesh, worn, map_box(1, grain), Matrix.Identity(4), smooth=26)
+                    vertex.co += find_way_out(vertex.co, sides) * 0.22 * (1 + kit.pick(0.5, 0, 0) * noise.noise(vertex.co * 6)) - Vector((0, 0.07, 0))
+        kit.emit(mesh, worn, map_box(1, PLATE_MARK), Matrix.Identity(4), smooth=26)
 
 
 MODELS = {

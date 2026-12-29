@@ -1,11 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { carryHidden, dropHidden } from "@/rules/world3d/combat/hidden-groups";
 import { describeHomeless, planActorPlaces, type SettlingActor } from "@/rules/world3d/edit/actor-places";
 import { inspectWorld, type WorldProblem } from "@/rules/world3d/inspect";
-import { WORLD_LIMITS, type WorldDocument, type WorldSettings } from "@/rules/world3d/nodes";
-import type { DraftConflict, DraftEdit, DraftReply, PublishReply, WorldDraft } from "@/rules/world3d/protocol";
+import { tripPublishedTraps } from "@/rules/world3d/mechanisms";
+import { WORLD_LIMITS, type WorldDocument, type WorldNode, type WorldRuntime, type WorldSettings } from "@/rules/world3d/nodes";
+import { buildActorKey, type DraftConflict, type DraftEdit, type DraftReply, type PublishReply, type WorldDraft } from "@/rules/world3d/protocol";
 import { buildWorldSpace, type WorldSpace } from "@/rules/world3d/space";
+import type { Vec3Mm } from "@/rules/world3d/units";
 import { listWorldActors } from "@/server/db/game-world-actors";
 import { retryWhenBusy } from "@/server/db/game-world-busy";
 import { loadPublishedWorld, readWorldNode, readWorldNodes, readWorldRuntime, readWorldSettings, toJson } from "@/server/db/game-world-documents";
@@ -15,15 +19,16 @@ import { canBuildWorlds } from "@/server/game-sessions/world-access";
 
 type Transaction = Prisma.TransactionClient;
 type DraftWorld = NonNullable<Awaited<ReturnType<typeof findDraftWorld>>>;
-type Publication = { document: WorldDocument; published: WorldDocument; space: WorldSpace; problems: WorldProblem[]; actors: (SettlingActor & { id: number })[]; isMovingActors: boolean };
+/// played — чернетка без того, що майстер сховав: на ній стоять фігури й спрацьовують пастки.
+type Publication = { document: WorldDocument; published: WorldDocument; played: WorldDocument; runtime: WorldRuntime; space: WorldSpace; problems: WorldProblem[]; actors: (SettlingActor & { id: number; key: string; isAlly: boolean })[]; isMovingActors: boolean };
 const KEPT_VERSIONS = 10;
 const PUBLISH_ATTEMPTS = 3;
-const LONG_TRANSACTION = { timeout: 20_000 };
+export const LONG_TRANSACTION = { timeout: 20_000 };
 const DRAFT_WORLD_SELECT = { id: true, draftRevision: true, settingsRevision: true, publishedRevision: true, settings: true, runtime: true } as const;
-const FORBIDDEN: DraftReply = { ok: false, reason: "forbidden", message: "Світ може змінювати лише майстер" };
+export const FORBIDDEN = { ok: false, reason: "forbidden", message: "Світ може змінювати лише майстер" } as const;
 
 /// Чернетку бачить і править лише майстер неархівної кампанії, якому відкрито 3D.
-async function findDraftWorld(sessionId: number, userId: number, sceneId: number) {
+export async function findDraftWorld(sessionId: number, userId: number, sceneId: number) {
   const viewer = await findWorldViewer(sessionId, userId, sceneId);
   if (!viewer?.isGm || viewer.isArchived || !canBuildWorlds(userId)) return null;
   return prisma.gameWorld.findFirst({ where: { sceneId, scene: { sessionId } }, select: DRAFT_WORLD_SELECT });
@@ -82,7 +87,7 @@ export async function saveWorldDraft(
 class TooManyNodes extends Error {}
 
 /// Порядок блокувань той самий, що в командах світу. null — кампанію встигли заархівувати або сцену видалили.
-async function lockWorld(tx: Transaction, sessionId: number, worldId: number) {
+export async function lockWorld(tx: Transaction, sessionId: number, worldId: number) {
   const active = await tx.$queryRaw<unknown[]>`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} AND archived_at IS NULL FOR SHARE`;
   if (!active.length) return null;
   const [row] = await tx.$queryRaw<{ draft_revision: number; settings_revision: number; published_revision: number; settings: Prisma.JsonValue; runtime: Prisma.JsonValue }[]>`
@@ -123,8 +128,8 @@ export async function publishWorldDraft(sessionId: number, userId: number, scene
 
 /// Повтор після загубленої відповіді чи порожня публікація не витісняє старих версій.
 const isPublishedAlready = ({ document, published }: Publication) =>
-  isDeepStrictEqual(document.settings, published.settings) && isDeepStrictEqual(indexNodes(document), indexNodes(published));
-const indexNodes = ({ nodes }: WorldDocument) => new Map(nodes.map((node) => [node.id, node]));
+  isDeepStrictEqual(document.settings, published.settings) && isDeepStrictEqual(indexNodes(document.nodes), indexNodes(published.nodes));
+const indexNodes = (nodes: readonly WorldNode[]) => new Map(nodes.map((node) => [node.id, node]));
 
 const hasErrors = (problems: readonly WorldProblem[]) => problems.some((problem) => problem.level === "error");
 
@@ -151,27 +156,34 @@ async function preparePublication(world: DraftWorld, isMovingActors: boolean): P
     listWorldActors(world.id),
   ]);
   const document: WorldDocument = { settings: readWorldSettings(world.settings), nodes: rows.map((row) => readWorldNode(row.doc)) };
-  const runtime = readWorldRuntime(world.runtime);
-  const space = buildWorldSpace(document.nodes, runtime);
-  return { document, published, space, isMovingActors, problems: inspectWorld(document, [], runtime, space), actors: actors.map(({ id, name, at, size, row }) => ({ id, name, at, size, mode: row.moveMode })) };
+  const runtime = carryHidden(readWorldRuntime(world.runtime), published.nodes, document.nodes);
+  const played = dropHidden(document, runtime);
+  const space = buildWorldSpace(played.nodes, runtime);
+  /// Портал до схованої кімнати — не помилка: перевіряємо весь світ.
+  const problems = inspectWorld(document, [], runtime, played === document ? space : undefined);
+  return { document, published, played, runtime, space, isMovingActors, problems, actors: actors.map(({ id, ref, isAlly, name, at, size, row }) => ({ id, key: buildActorKey(ref), isAlly, name, at, size, mode: row.moveMode })) };
 }
 
 function commitPublication(sessionId: number, userId: number, sceneId: number, world: DraftWorld, publication: Publication): Promise<number | null> {
   return retryWhenBusy(() => prisma.$transaction(async (tx) => {
     const locked = await lockWorld(tx, sessionId, world.id);
     if (locked?.draft_revision !== world.draftRevision || locked.published_revision !== world.publishedRevision || !isDeepStrictEqual(locked.runtime, world.runtime)) return null;
-    if (!(await settleActors(tx, world.id, publication))) return null;
+    const settled = await settleActors(tx, world.id, publication);
+    if (!settled) return null;
+    const before = readWorldRuntime(locked.runtime);
+    const runtime = tripPublishedTraps(publication.runtime, dropHidden(publication.published, before).nodes, publication.played.nodes, settled.filter(({ isAlly }) => isAlly), randomUUID);
     const publishedRevision = locked.published_revision + 1;
     await tx.gameWorldVersion.create({ data: { worldId: world.id, publishedRevision, createdByUserId: userId, settings: toJson(publication.document.settings), nodes: toJson(publication.document.nodes) } });
-    await tx.gameWorldVersion.deleteMany({ where: { worldId: world.id, publishedRevision: { lte: publishedRevision - KEPT_VERSIONS } } });
-    await tx.gameWorld.update({ where: { id: world.id }, data: { publishedRevision, publishedAt: new Date(), runtimeRevision: { increment: 1 } } });
+    const [oldest] = await tx.gameWorldVersion.findMany({ where: { worldId: world.id }, orderBy: { publishedRevision: "desc" }, skip: KEPT_VERSIONS, take: 1, select: { publishedRevision: true } });
+    if (oldest) await tx.gameWorldVersion.deleteMany({ where: { worldId: world.id, publishedRevision: { lte: oldest.publishedRevision } } });
+    await tx.gameWorld.update({ where: { id: world.id }, data: { publishedRevision, publishedAt: new Date(), runtimeRevision: { increment: 1 }, ...(!isDeepStrictEqual(runtime, before) && { runtime: toJson(runtime) }) } });
     await signalGameWorld(sessionId, sceneId, false, [], tx);
     return publishedRevision;
   }, LONG_TRANSACTION));
 }
 
-/// Місця рахуємо за свіжими координатами: учасник стає на змінену підлогу або відсувається. false — хтось щойно став там, де місця вже не буде.
-async function settleActors(tx: Transaction, worldId: number, { space, actors: known, isMovingActors }: Publication): Promise<boolean> {
+/// Місця рахуємо за свіжими координатами: учасник стає на змінену підлогу або відсувається. null — хтось щойно став там, де місця вже не буде.
+async function settleActors(tx: Transaction, worldId: number, { space, actors: known, isMovingActors }: Publication): Promise<{ key: string; isAlly: boolean; from: Vec3Mm; to: Vec3Mm }[] | null> {
   const rows = await tx.gameWorldActor.findMany({ where: { worldId }, select: { id: true, xMm: true, yMm: true, zMm: true, supportId: true, moveMode: true } });
   const sizes = new Map(known.map((actor) => [actor.id, actor]));
   const actors = rows.flatMap((row) => {
@@ -179,7 +191,7 @@ async function settleActors(tx: Transaction, worldId: number, { space, actors: k
     return actor ? [{ ...actor, row, at: [row.xMm, row.yMm, row.zMm] as [number, number, number], mode: row.moveMode }] : [];
   });
   const { places, blocked, homeless } = planActorPlaces(space, actors);
-  if (actors.length !== rows.length || homeless.length || (blocked.length && !isMovingActors)) return false;
+  if (actors.length !== rows.length || homeless.length || (blocked.length && !isMovingActors)) return null;
   const moved = new Set(blocked.map(({ id }) => id));
   for (const { id, at, row } of actors) {
     const place = places.get(id);
@@ -188,7 +200,7 @@ async function settleActors(tx: Transaction, worldId: number, { space, actors: k
     /// Старий шлях відсунутого вів би фігуру крізь нову стіну.
     await tx.gameWorldActor.updateMany({ where: { id }, data: { xMm, yMm, zMm, supportId: place.supportId, revision: { increment: 1 }, ...(moved.has(id) && { lastMove: Prisma.DbNull }) } });
   }
-  return true;
+  return actors.map(({ id, key, isAlly, at }) => ({ key, isAlly, from: at, to: places.get(id)?.at ?? at }));
 }
 
 /// Стара версія повертається в чернетку: гравці побачать її лише після публікації.
@@ -197,17 +209,31 @@ export async function restoreWorldVersion(sessionId: number, userId: number, sce
   if (!world) return FORBIDDEN;
   const version = await prisma.gameWorldVersion.findUnique({ where: { worldId_publishedRevision: { worldId: world.id, publishedRevision } }, select: { settings: true, nodes: true } });
   if (!version) return { ok: false, reason: "invalid", message: "Цієї версії вже немає" };
+  return putIntoDraft({ sessionId, userId, sceneId, worldId: world.id }, version, draftRevision);
+}
+
+type DraftPlace = { sessionId: number; userId: number; sceneId: number; worldId: number };
+
+/// Уся чернетка стає збереженою раніше: версією чи власним збереженням майстра.
+export function putIntoDraft({ sessionId, userId, sceneId, worldId }: DraftPlace, stored: { settings: Prisma.JsonValue; nodes: Prisma.JsonValue }, draftRevision: number): Promise<DraftReply> {
   const revision = draftRevision + 1;
-  const nodes = readWorldNodes(version.nodes);
+  const nodes = readWorldNodes(stored.nodes);
   return retryWhenBusy(() => prisma.$transaction(async (tx): Promise<DraftReply> => {
-    const locked = await lockWorld(tx, sessionId, world.id);
+    const locked = await lockWorld(tx, sessionId, worldId);
+    if (locked?.draft_revision === revision && (await isDraftSame(tx, worldId, locked.settings, stored))) return { ok: true, draftRevision: revision, settingsRevision: locked.settings_revision };
     if (locked?.draft_revision !== draftRevision) return { ok: false, reason: "conflict", conflicts: [] };
-    const message = await findRestoreProblem(tx, sessionId, userId, { id: world.id, publishedRevision: locked.published_revision }, nodes);
+    const message = await findRestoreProblem(tx, sessionId, userId, { id: worldId, publishedRevision: locked.published_revision }, nodes);
     if (message) return { ok: false, reason: "invalid", message };
-    await tx.gameWorldNode.deleteMany({ where: { worldId: world.id } });
-    await tx.gameWorldNode.createMany({ data: nodes.map((node) => ({ worldId: world.id, nodeId: node.id, revision, doc: toJson(node) })) });
+    await tx.gameWorldNode.deleteMany({ where: { worldId } });
+    await tx.gameWorldNode.createMany({ data: nodes.map((node) => ({ worldId, nodeId: node.id, revision, doc: toJson(node) })) });
     await signalGameWorld(sessionId, sceneId, true, [], tx);
-    const { settingsRevision } = await tx.gameWorld.update({ where: { id: world.id }, data: { draftRevision: revision, settings: toJson(version.settings), settingsRevision: { increment: 1 } }, select: { settingsRevision: true } });
+    const { settingsRevision } = await tx.gameWorld.update({ where: { id: worldId }, data: { draftRevision: revision, settings: toJson(stored.settings), settingsRevision: { increment: 1 } }, select: { settingsRevision: true } });
     return { ok: true, draftRevision: revision, settingsRevision };
   }, LONG_TRANSACTION));
+}
+
+/// Повтор після загубленої відповіді: чернетка вже стала тією, яку просили.
+async function isDraftSame(tx: Transaction, worldId: number, settings: Prisma.JsonValue, stored: { settings: Prisma.JsonValue; nodes: Prisma.JsonValue }): Promise<boolean> {
+  const rows = await tx.gameWorldNode.findMany({ where: { worldId }, select: { doc: true } });
+  return isDeepStrictEqual(settings, stored.settings) && isDeepStrictEqual(indexNodes(rows.map(({ doc }) => readWorldNode(doc))), indexNodes(readWorldNodes(stored.nodes)));
 }

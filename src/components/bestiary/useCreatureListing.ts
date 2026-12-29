@@ -81,7 +81,7 @@ export function useCreatureMatches(
   sourceSelection: SourceSelection,
   deepMatchKeys: Parameters<typeof matchesCreatureSelection>[2],
   homebrewSourceByCreatureId: ReadonlyMap<number, string | null>,
-  matchesWildshape: (entry: CreatureIndexEntry) => boolean,
+  matchesExtraFilters: (entry: CreatureIndexEntry) => boolean,
 ) {
   return useMemo(() => {
     const anySetting = { ...selection, source: includeAllSources(sourceSelection) };
@@ -89,9 +89,9 @@ export function useCreatureMatches(
     const hidden: CreatureIndexEntry[] = [];
     for (const entry of index) {
       const homebrewSource = homebrewSourceByCreatureId.get(entry.creatureId);
-      if (!matchesCreatureSelection(entry, anySetting, deepMatchKeys, homebrewSource) || !matchesWildshape(entry)) continue;
+      if (!matchesCreatureSelection(entry, anySetting, deepMatchKeys, homebrewSource) || !matchesExtraFilters(entry)) continue;
       (matchesSourceSelection(entry.source, sourceSelection, homebrewSource) ? filtered : hidden).push(entry);
     }
     return { filtered, hiddenMatches: selection.q.trim() || filtered.length === 0 ? hidden : [] };
-  }, [index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, matchesWildshape]);
+  }, [index, selection, sourceSelection, deepMatchKeys, homebrewSourceByCreatureId, matchesExtraFilters]);
 }

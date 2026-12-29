@@ -1,9 +1,8 @@
-import { findActorBody, findEyePoint } from "@/rules/world3d/actor-body";
+import { findActorBody } from "@/rules/world3d/actor-body";
 import { checkTeleport } from "@/rules/world3d/movement/place";
-import { BLOCKS_SIGHT } from "@/rules/world3d/solids";
+import { isBodyInView } from "@/rules/world3d/sight/low-things";
 import type { SpellSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
-import { isBodyInSight } from "@/rules/world3d/volumes";
 import type { CrewActor } from "../actors/actor-crew";
 import { toRef } from "../session/world-hands";
 import type { WorldOrder } from "../session/world-sync";
@@ -23,7 +22,7 @@ export class LeapPick extends SpotPick {
     const body = this.findBody(actor);
     const check = checkTeleport(space, from, asked, body, toMm(this.profile.rangeFeet), this.listObstacles(actor));
     const at = check.ok ? check.place.at : asked;
-    const isHidden = this.profile.blockedBy.includes("sight") && !isBodyInSight(space, findEyePoint(from, body), { at, body }, BLOCKS_SIGHT);
+    const isHidden = this.profile.blockedBy.includes("sight") && !isBodyInView(space, { at: from, body, isProne: actor.person.conditions.includes("prone") }, { at, body });
     return { at, problem: !check.ok ? (check.reason === "out_of_range" ? `Задалеко: дальність ${this.profile.rangeFeet} фт` : "Там не стати") : isHidden ? "Цього місця не видно" : null };
   }
 

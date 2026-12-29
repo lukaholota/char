@@ -37,4 +37,10 @@ describe("parseSignal", () => {
     expect(parseSignal(JSON.stringify({ s: 7, k: "world", c: 12, g: 1, o: [3, "4"] }))).toEqual({ sessionId: 7, wake: { worldSceneId: 12, isGmOnly: true, ownerUserIds: [3] } });
     expect(parseSignal(JSON.stringify({ s: 7, k: "world", g: 1 }))).toBeNull();
   });
+
+  it("читає емоцію фігури, а невідому відкидає", () => {
+    expect(parseSignal(JSON.stringify({ s: 7, k: "emote", c: 12, a: "hero:4", e: "bow" }))).toEqual({ sessionId: 7, wake: { actorKey: "hero:4", sceneId: 12, emote: "bow" } });
+    expect(parseSignal(JSON.stringify({ s: 7, k: "emote", c: 12, a: "hero:4", e: "wink" }))).toBeNull();
+    expect(parseSignal(JSON.stringify({ s: 7, k: "emote", c: 12, e: "bow" }))).toBeNull();
+  });
 });

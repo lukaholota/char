@@ -1,11 +1,13 @@
-import { Vector3 } from "three";
+import { Box3, Mesh, Vector3 } from "three";
 import type { HeroRecipe } from "@/rules/world3d/appearance";
 import type { HeroPose } from "@/rules/world3d/heroes/items";
 import type { ActName } from "../motion/hero-motion";
-import { HeroKit, type HeroParts } from "./hero-kit";
+import { HeroKit, type Detail, type HeroAssets, type HeroParts } from "./hero-kit";
 import { buildLookFromRecipe } from "./look-from-recipe";
+import { findFit, measureAct } from "./studio-reach";
 import { StudioStage, type StudioLight } from "./studio-stage";
-import { listParts, TailoredHero } from "./tailored-hero";
+import { HeroCarry, listGearModels } from "./tailored-carry";
+import { listParts, TailoredHero, type HeroLook } from "./tailored-hero";
 
 export type { StudioLight } from "./studio-stage";
 
@@ -20,6 +22,14 @@ export const STUDIO_SHOTS = {
 const AUTHOR_HEIGHT = 1.8;
 const SETTLE_SECONDS = 1.2;
 const STILL_AIR = new Vector3();
+/// Поки камера спереду, герой дивиться в неї; збоку погляд вільний, інакше профілю не побачити.
+const MEETS_CAMERA = 0.7;
+/// Скільки мілісекунд кадру йде на перезбирання рівня.
+const SLICE_MS = 4;
+/// Ціль, до якої герой ступає найдалі: ближча камера лише вкорочує випад.
+const FAR_FACE = new Vector3(0, 1.6, 9);
+/// Герой уже відступив на своє місце.
+const HOME = 0.05;
 
 /// Майстерня героя без інтерфейсу: показати рецепт, змінити параметр, зняти портрет. Комора пам'ятає файли, тож зміна повзунка не вантажить нічого.
 export class HeroStudio {
@@ -27,14 +37,20 @@ export class HeroStudio {
   private readonly kit: HeroKit;
   private hero: TailoredHero | null = null;
   private recipe: HeroRecipe | null = null;
+  private worn: { look: HeroLook; assets: HeroAssets; pose: HeroPose } | null = null;
+  private acting: ActName | null = null;
+  /// Де бувають тіло й зброя в кожній уже показаній дії цього героя.
+  private readonly reaches = new Map<string, readonly Vector3[]>();
   private head: HeroParts["head"] | null = null;
+  private readonly detail: Detail;
   private asked = 0;
   /// Наскільки поза зсунула голову від рівної постави: кадр обличчя йде за нею.
   private readonly headShift = new Vector3();
 
-  constructor(canvas: HTMLCanvasElement, root: string, private readonly quality: "high" | "light") {
-    this.stage = new StudioStage(canvas);
-    this.kit = new HeroKit(root, [quality === "high" ? 0 : 1], quality === "light");
+  constructor(canvas: HTMLCanvasElement, root: string, quality: "high" | "light") {
+    this.stage = new StudioStage(canvas, quality);
+    this.detail = quality === "high" ? 0 : 1;
+    this.kit = new HeroKit(root, [this.detail], quality === "light");
   }
 
   resize(width: number, height: number, ratio: number) {
@@ -48,11 +64,12 @@ export class HeroStudio {
     this.kit.keepSharp(this.head ? [this.head, look.head] : [look.head]);
     const assets = await this.kit.load(listParts(look));
     if (asked !== this.asked) return false;
-    const hero = new TailoredHero(this.stage.shared, assets, look, () => 0);
-    hero.setDetail(this.quality === "high" ? 0 : 1);
+    const hero = this.buildHero(look, assets);
+    hero.setDetail(this.detail);
     hero.hold(recipe.pose);
     this.hero?.dispose();
-    [this.hero, this.recipe, this.head] = [hero, recipe, look.head];
+    [this.hero, this.recipe, this.head, this.worn, this.acting] = [hero, recipe, look.head, { look, assets, pose: recipe.pose }, null];
+    this.reaches.clear();
     this.kit.keepSharp([look.head]);
     this.stage.scene.add(hero.root);
     for (let passed = 0; passed < SETTLE_SECONDS; passed += 1 / 30) this.move(1 / 30);
@@ -62,31 +79,47 @@ export class HeroStudio {
   }
 
   /// Діє з наступного render(): сцена й герой лишаються ті самі.
-  setLight(light: StudioLight) {
-    this.stage.setLight(light);
+  setLight(light: StudioLight): Promise<void> {
+    return this.stage.setLight(light);
   }
 
   hold(pose: HeroPose) {
     this.hero?.hold(pose);
+    if (this.worn) this.worn.pose = pose;
+    this.reaches.clear();
   }
 
   play(act: ActName) {
     this.hero?.play(act);
+    this.acting = act;
+  }
+
+  /// Поки триває дія, той самий вид із відстані, з якої рух зі зброєю весь у кадрі.
+  widen(shot: StudioShot): StudioShot {
+    const points = this.isActing() ? this.findReach(shot.yaw) : null;
+    if (!points || !this.recipe) return shot;
+    const tall = this.recipe.body.heightCm / 100, size = tall / AUTHOR_HEIGHT;
+    const { whole, distance, rise } = findFit(points, this.findTarget(shot.height), shot, this.stage.camera);
+    if (whole <= shot.distance * size) return shot;
+    return { ...shot, height: shot.height + rise / tall, distance: Math.max(shot.distance, distance / size) };
   }
 
   render({ height, yaw, pitch, distance }: StudioShot, seconds: number) {
     if (!this.recipe) return;
     const tall = this.recipe.body.heightCm / 100;
     this.move(seconds);
-    const target = new Vector3(0, tall * height, 0).addScaledVector(this.headShift, Math.min(1, Math.max(0, (height - 0.5) / 0.4)));
-    this.stage.look(target, yaw, pitch, (distance * tall) / AUTHOR_HEIGHT);
+    this.stage.look(this.findTarget(height), yaw, pitch, (distance * tall) / AUTHOR_HEIGHT);
     this.stage.render(seconds);
   }
 
   /// Полотно не зберігає намальованого, тому кадр знімається одразу після малювання.
   takePortrait(shot: StudioShot = STUDIO_SHOTS.portrait): Promise<Blob | null> {
+    const { light } = this.stage;
+    void this.stage.setLight("studio");
     this.render(shot, 0);
-    return new Promise((done) => this.stage.renderer.domElement.toBlob(done, "image/webp", 0.9));
+    const portrait = new Promise<Blob | null>((done) => this.stage.renderer.domElement.toBlob(done, "image/webp", 0.9));
+    void this.stage.setLight(light);
+    return portrait;
   }
 
   dispose() {
@@ -97,9 +130,52 @@ export class HeroStudio {
     this.stage.dispose();
   }
 
+  private buildHero(look: HeroLook, assets: HeroAssets) {
+    return new TailoredHero(this.stage.shared, assets, look, () => 0, 0, matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  private findTarget(height: number) {
+    const tall = (this.recipe?.body.heightCm ?? 180) / 100;
+    return new Vector3(0, tall * height, 0).addScaledVector(this.headShift, Math.min(1, Math.max(0, (height - 0.5) / 0.4)));
+  }
+
+  private isActing() {
+    if (this.acting && this.hero && (this.hero.motion.isActing || this.hero.root.position.z > HOME)) return true;
+    this.acting = null;
+    return false;
+  }
+
+  private findReach(yaw: number): readonly Vector3[] | null {
+    const { hero, worn, acting } = this;
+    if (!hero || !worn || !acting) return null;
+    const isFacing = hero.root.position.z > HOME || Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) < MEETS_CAMERA;
+    const key = `${acting} ${isFacing}`, known = this.reaches.get(key);
+    if (known) return known;
+    const { look, assets, pose } = worn, ghost = this.buildHero(look, assets);
+    const hasCloak = [...assets.grades.values()][0].wear.some(({ slot, extras }) => slot === "cloak" && !!extras?.length);
+    const carry = new HeroCarry(ghost.rig, look.gear, look.height / AUTHOR_HEIGHT, hasCloak);
+    const points = measureAct({ ghost, carry, boxes: this.measureGear(look), pose, act: acting, lookAt: isFacing ? FAR_FACE : null });
+    ghost.dispose();
+    if (points) this.reaches.set(key, points);
+    return points;
+  }
+
+  private measureGear({ gear }: HeroLook): Map<string, Box3> {
+    return new Map(listGearModels(gear).flatMap((name) => {
+      const model = this.hero?.root.getObjectByName(name);
+      if (!(model instanceof Mesh)) return [];
+      model.geometry.computeBoundingBox();
+      return [[name, model.geometry.boundingBox as Box3] as const];
+    }));
+  }
+
   private move(seconds: number) {
     if (!this.hero) return;
-    this.hero.update({ spot: new Vector3(0, 0, 0), yaw: 0, speed: 0 }, STILL_AIR, seconds);
+    /// Після першого кадру доїздить міміка: рівень перезбирається уривками.
+    this.hero.setDetail(this.detail, SLICE_MS);
+    const { position } = this.stage.camera;
+    const lookAt = Math.abs(Math.atan2(position.x, position.z)) < MEETS_CAMERA ? position.clone() : null;
+    this.hero.update({ spot: new Vector3(0, 0, 0), yaw: 0, speed: 0, lookAt }, STILL_AIR, seconds);
     this.headShift.lerp(findHeadShift(this.hero), 1 - Math.exp(-seconds * 3));
   }
 }

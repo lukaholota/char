@@ -1,4 +1,5 @@
 import { Color, Group, type Vector3 } from "three";
+import { EMOTES } from "@/rules/world3d/emotes";
 import type { CreatureDyes } from "@/rules/world3d/creatures/creature-dyes";
 import type { ActorFigure, FigureBearing } from "../actors/actor-figure";
 import type { FindGround } from "../motion/foot-planter";
@@ -28,6 +29,7 @@ export class CreatureFigure implements ActorFigure {
   private isDown = false;
   private isAlert = false;
   private isShown = false;
+  private isEmoting = false;
 
   constructor(private readonly herd: Herd, private readonly look: CreatureLook, findGround: FindGround, private readonly seed: number, quality: "high" | "light", private readonly onLeave: () => void) {
     const { facts } = herd.mold;
@@ -41,7 +43,8 @@ export class CreatureFigure implements ActorFigure {
     this.writeDyes();
   }
 
-  update({ spot, yaw, lookAt, camera }: FigureBearing, wind: Vector3, seconds: number) {
+  update({ spot, yaw, speed, lookAt, camera }: FigureBearing, wind: Vector3, seconds: number) {
+    if (speed >= 0.05 && this.isEmoting) this.stopEmote();
     this.motion.update({ spot, yaw, lookAt: this.isDown ? null : lookAt, isAlert: this.isAlert && !this.isDown }, seconds);
     this.member.spot.copy(spot);
     this.member.detail = this.pickDetail(camera.distanceTo(spot) / Math.max(1, this.height / 1.4));
@@ -51,12 +54,15 @@ export class CreatureFigure implements ActorFigure {
   }
 
   play(act: ActName) {
-    return this.isDown ? 0 : this.motion.play(act);
+    if (this.isDown) return 0;
+    this.isEmoting = EMOTES.some((emote) => emote.act === act);
+    return this.motion.play(act);
   }
 
   setDown(isDown: boolean, isInstant: boolean) {
     if (isDown === this.isDown) return;
     this.isDown = isDown;
+    this.isEmoting = false;
     this.motion.play(isDown ? "fall" : "rise", isInstant);
   }
 
@@ -76,6 +82,11 @@ export class CreatureFigure implements ActorFigure {
     this.herd.leave(this.member);
     this.root.removeFromParent();
     this.onLeave();
+  }
+
+  private stopEmote() {
+    this.isEmoting = false;
+    this.motion.acts.stop();
   }
 
   private get rowAt() {

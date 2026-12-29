@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { ABILITY_KEYS } from "@/rules/feat-grants";
+import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
 import { TOKEN_CONDITION_LABELS, type RuleConditionKey } from "@/rules/token-conditions";
 import { DAMAGE_TYPE_KEYS } from "@/rules/types";
-import { BIOME_CODES, DENSITY_CODES, GROWTH_SEED_LIMIT, LIGHT_STYLES, PAINT_CODES, STAIR_TURNS, TERRAIN_PAINTS, TRAP_DIE_SIDES, UNDERLAY_AUDIENCES, WATER_STYLES, WEATHERS, WORLD_LIMITS, WORLD_MATERIALS, WORLD_SIGHTS, ZONE_USES, type WallNode, type WallOpening, type WorldNode, type WorldSettings } from "./nodes";
+import { BIOME_CODES, BLOCK_PICTURE, DENSITY_CODES, GROWTH_SEED_LIMIT, LIGHT_STYLES, PAINT_CODES, STAIR_TURNS, TERRAIN_PAINTS, TRAP_DIE_SIDES, UNDERLAY_AUDIENCES, WATER_STYLES, WEATHERS, WORLD_LIMITS, WORLD_MATERIALS, WORLD_SIGHTS, ZONE_SOUND_REACH_MM, ZONE_USES, type WallNode, type WallOpening, type WorldNode, type WorldSettings } from "./nodes";
+import { flatChoice } from "./flat-scene/parse-choice";
 import { isPropModel } from "./props";
+import { TILT_LIMIT } from "./tilt";
 import { rowNumber } from "./row-number";
 import type { Vec3Mm } from "./units";
 
@@ -25,6 +28,7 @@ const base = {
 const opening = z.strictObject({
   id, kind: z.enum(["door", "window", "arch"]), at: reach, width: length(20_000, 100), height: length(20_000, 100), sill: z.number().int().min(0).max(20_000),
   isOpen: flag, isBarred: flag, isSecret: flag, hasCurtain: flag, isCurtained: flag,
+  hinge: z.enum(["left", "right"]).optional(), swing: z.enum(["in", "out"]).optional(), leaves: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 const hole = z.strictObject({ x: reach, z: reach, w: length(128_000), d: length(128_000) });
 
@@ -39,6 +43,15 @@ const trap = z.strictObject({
   condition: z.enum(Object.keys(TOKEN_CONDITION_LABELS) as RuleConditionKey[]).optional(),
   isHalfOnSave: z.literal(true).optional(),
 });
+const sound = z.strictObject({ key: z.enum(AMBIENT_SOUNDS), volume: z.number().int().min(0).max(100), reachMm: length(ZONE_SOUND_REACH_MM, 0) });
+
+const lean = z.number().min(-TILT_LIMIT).max(TILT_LIMIT).refine((degrees) => Number.isInteger(Math.round(degrees * 1e6) / 1e5));
+const stretch = z.number().min(0.6).max(1.6);
+const tilt = z.strictObject({ pitch: lean, roll: lean }).refine(({ pitch, roll }) => pitch !== 0 || roll !== 0);
+
+const frameEdge = z.number().int().min(0).max(1000);
+const frameSide = z.number().int().min(1).max(1000);
+const pictureFrame = z.tuple([frameEdge, frameEdge, frameSide, frameSide]).refine(([left, top, width, height]) => left + width <= 1000 && top + height <= 1000);
 
 const node = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -57,12 +70,13 @@ const node = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("ladder"), size: box(3000, 40_000, 2000), material }),
   z.strictObject({ ...base, kind: z.literal("roof"), size: box(), material, shape: z.enum(["gable", "hip", "shed", "vault"]) }),
   z.strictObject({ ...base, kind: z.literal("bridge"), size: box(20_000, 4000, 128_000), style: z.enum(["stone", "planks", "rope"]), rise: z.number().int().min(-5000).max(10_000), drop: z.number().int().min(-20_000).max(20_000).optional() }),
-  z.strictObject({ ...base, kind: z.literal("block"), size: box(), material, shape: z.enum(["box", "round", "rock", "wedge", "cone"]) }),
+  z.strictObject({ ...base, kind: z.literal("block"), size: box(), material, shape: z.enum(["box", "round", "rock", "wedge", "cone"]), picture: z.string().regex(BLOCK_PICTURE).optional(), pictureFrame: pictureFrame.optional(), isSeeThrough: flag })
+    .refine((block) => !block.pictureFrame || block.picture !== undefined),
   z.strictObject({ ...base, kind: z.literal("hatch"), size: box(6000, 500, 6000), material, isOpen: flag, isBarred: flag }),
-  z.strictObject({ ...base, kind: z.literal("prop"), model: z.string().refine(isPropModel), scale: z.number().min(0.2).max(5), tint: color.optional(), pulls: z.array(thingKey).max(WORLD_LIMITS.pulls).refine((keys) => new Set(keys).size === keys.length).optional() }),
+  z.strictObject({ ...base, kind: z.literal("prop"), model: z.string().refine(isPropModel), scale: z.number().min(0.2).max(5), stretch: z.tuple([stretch, stretch]).optional(), tint: color.optional(), pulls: z.array(thingKey).max(WORLD_LIMITS.pulls).refine((keys) => new Set(keys).size === keys.length).optional(), tilt: tilt.optional() }),
   z.strictObject({ ...base, kind: z.literal("light"), style: z.enum(LIGHT_STYLES), color, power: z.number().min(0).max(1000), reach: length(60_000, 500), isOff: flag }),
-  z.strictObject({ ...base, kind: z.literal("zone"), size: box(), use: z.enum(ZONE_USES), target: target.optional(), trap: trap.optional() }),
-  z.strictObject({ ...base, kind: z.literal("asset"), assetId: rowNumber, version: rowNumber, size: box(60_000, 60_000, 60_000), scale: z.number().min(0.01).max(100), isPassable: flag }),
+  z.strictObject({ ...base, kind: z.literal("zone"), size: box(), use: z.enum(ZONE_USES), target: target.optional(), trap: trap.optional(), sound: sound.optional() }),
+  z.strictObject({ ...base, kind: z.literal("asset"), assetId: rowNumber, version: rowNumber, size: box(60_000, 60_000, 60_000), scale: z.number().min(0.2).max(5), isPassable: flag }),
 ]);
 
 const underlayLimits = WORLD_LIMITS.underlay;
@@ -72,11 +86,19 @@ const underlay = z.strictObject({
   size: z.tuple([underlaySide, underlaySide]), center: z.tuple([underlayPlace, underlayPlace]), y: z.number().int().min(underlayLimits.y.min).max(underlayLimits.y.max), shownTo: z.enum(UNDERLAY_AUDIENCES),
 });
 
+const print = z.string().max(8);
+const source = z.strictObject({
+  scene: rowNumber, choice: flatChoice, picture: z.string().max(200), size: z.tuple([underlaySide, underlaySide]),
+  taken: z.array(z.tuple([id, z.string().max(80), print, print])).max(WORLD_LIMITS.nodes),
+});
+
 const settings = z.strictObject({
   hour: z.number().min(0).max(24), weather: z.enum(WEATHERS), windPercent: z.number().min(0).max(100), isUnderground: z.boolean(), ground: z.enum(TERRAIN_PAINTS),
   levels: z.array(z.strictObject({ id, name: z.string().trim().min(1).max(40), fromMm: level, toMm: level }).refine((item) => item.fromMm < item.toMm)).max(WORLD_LIMITS.levels).refine((levels) => new Set(levels.map((item) => item.id)).size === levels.length),
   sight: z.enum(WORLD_SIGHTS).optional(),
   underlay: underlay.optional(),
+  /// Застарілий звʼязок із 2D губимо сам, а не разом зі світом.
+  source: source.optional().catch(undefined),
 });
 
 export function parseWorldNode(value: unknown): WorldNode | null {

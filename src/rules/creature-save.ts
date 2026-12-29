@@ -8,7 +8,7 @@ import type { AbilityKey } from "./types";
 export type DamageType = "acid" | "bludgeoning" | "cold" | "fire" | "force" | "lightning" | "necrotic" | "piercing" | "poison" | "psychic" | "radiant" | "slashing" | "thunder";
 export type DamageDefense = "immune" | "resistant" | "vulnerable";
 export type SpellSaveDamage = { ability: AbilityKey; damageType: DamageType; isHalfOnSave: boolean; secondDamageType?: DamageType };
-/// Ряткидок без шкоди має damageType null; стан накладається лише при провалі.
+/// damageType null — ряткидок без шкоди або шкода невказаного виду, на яку захисти не діють; стан накладається лише при провалі.
 /// secondDamageType — друга група кубиків того самого кидка (Крижаний шторм): опори рахуються по кожному типу окремо.
 export type SaveEffect = { ability: AbilityKey; damageType: DamageType | null; isHalfOnSave: boolean; condition?: RuleConditionKey; secondDamageType?: DamageType };
 
@@ -252,7 +252,7 @@ export function resolveCreatureSave({ creature, conditions, effect, dc, rolledDa
   const isSaved = !isAutoFail && total >= dc;
   const isConditionImmune = Boolean(effect.condition && hasConditionImmunity(creature?.conditionImmunity ?? "", effect.condition));
   const damageDefense = creature && effect.damageType ? findDamageDefense(creature, effect.damageType) : null;
-  const defense = effect.damageType ? damageDefense : isConditionImmune ? "immune" : null;
+  const defense = effect.damageType || rolledDamage ? damageDefense : isConditionImmune ? "immune" : null;
   const secondDefense = creature && effect.secondDamageType ? findDamageDefense(creature, effect.secondDamageType) : null;
   const damage = findSaveDamage(rolledDamage, isSaved, effect, defense) + findSaveDamage(secondRolledDamage, isSaved, effect, secondDefense);
   return { d20, mode, bonus, total, isSaved, isAutoFail, defense, ...(effect.secondDamageType ? { secondDefense } : {}), damage, ...findFailedCondition(effect, isSaved, isConditionImmune), ...(dice.length ? { dice: [...dice] } : {}) };

@@ -16,13 +16,13 @@ import { DEFAULT_NPC_STATBLOCK } from "@/lib/refs/npc-statblocks";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { MAP_CREATURE_LIMITS, buildCreatureInitials } from "@/rules/game-map-creatures";
 import type { BindablePers } from "@/server/db/game-sessions";
-import { BESTIARY_DIALOG_CLASS, BestiaryFrame, buildBestiaryPickerUrl, type BestiaryEdition } from "./AddMapCreaturesDialog";
+import { BESTIARY_DIALOG_CLASS, BestiaryFrame, MAP_PLACING_HINT, buildBestiaryPickerUrl, type BestiaryEdition } from "./AddMapCreaturesDialog";
 import { TokenImageLibrary } from "./CreatureImageSection";
 
 const DEFAULT_STATBLOCK: PickedStatblock = DEFAULT_NPC_STATBLOCK;
 
 /// Імʼя, бік і портрет в одному вікні; статблок — будь-яка істота бестіарію, зокрема хоумбрю, у тому ж вікні.
-export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
+export function QuickNpcDialog({ sessionId, placingHint = MAP_PLACING_HINT }: { sessionId: number; placingHint?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [statblock, setStatblock] = useState(DEFAULT_STATBLOCK);
   const [pickerEdition, setPickerEdition] = useState<BestiaryEdition | null>(null);
@@ -76,7 +76,7 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
         )}
         {isOpen ? (
           <div hidden={isPicking} className="min-w-0">
-            <NpcForm sessionId={sessionId} statblock={statblock} onStatblockChange={setStatblock} onPickStatblock={() => setPickerEdition(statblock.ruleset === "RULES_2024" ? "2024" : "2014")} onAdded={() => openChange(false)} />
+            <NpcForm sessionId={sessionId} placingHint={placingHint} statblock={statblock} onStatblockChange={setStatblock} onPickStatblock={() => setPickerEdition(statblock.ruleset === "RULES_2024" ? "2024" : "2014")} onAdded={() => openChange(false)} />
           </div>
         ) : null}
       </DialogContent>
@@ -84,9 +84,9 @@ export function QuickNpcDialog({ sessionId }: { sessionId: number }) {
   );
 }
 
-type FormProps = { sessionId: number; statblock: PickedStatblock; onStatblockChange: (statblock: PickedStatblock) => void; onPickStatblock: () => void; onAdded: () => void };
+type FormProps = { sessionId: number; placingHint: string; statblock: PickedStatblock; onStatblockChange: (statblock: PickedStatblock) => void; onPickStatblock: () => void; onAdded: () => void };
 
-function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onAdded }: FormProps) {
+function NpcForm({ sessionId, placingHint, statblock, onStatblockChange, onPickStatblock, onAdded }: FormProps) {
   const router = useModeRouter();
   const [name, setName] = useState("");
   const [imageKey, setImageKey] = useState<string | null>(null);
@@ -98,7 +98,7 @@ function NpcForm({ sessionId, statblock, onStatblockChange, onPickStatblock, onA
     startAdding(async () => {
       const result = await addMapCreaturesAction(sessionId, { creatureKey: statblock.key, ruleset: statblock.ruleset, count: 1, customName: name, imageKey }).catch(() => null);
       if (!result?.ok) return void toast.error(result?.error ?? "Не вдалося звʼязатися із сервером — спробуйте ще раз");
-      toast.success(`${result.value.name} — у «Розмістити», перетягніть на мапу`);
+      toast.success(`${result.value.name} — ${placingHint}`);
       captureGameEvent("game_creatures_added", { count: 1, edition: statblock.ruleset === "RULES_2024" ? "2024" : "2014" });
       router.refresh();
       onAdded();

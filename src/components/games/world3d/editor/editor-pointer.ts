@@ -19,7 +19,7 @@ export class EditorPointer implements PointerTool {
   }
 
   tap = (spot: ScreenSpot) => {
-    this.editor.tool.tap?.(spot, this.grip);
+    this.editor.tool.tap?.(spot, this.editor.state.tool === "select" ? this.grip : this.readGrip());
     return true;
   };
 
@@ -30,18 +30,18 @@ export class EditorPointer implements PointerTool {
   };
 
   hover = (spot: ScreenSpot | null) => {
-    this.editor.tool.hover?.(spot, this.grip);
+    this.editor.tool.hover?.(spot, this.readGrip());
     this.editor.wake();
     return true;
   };
 
-  dragStart = (spot: ScreenSpot) => this.editor.tool.dragStart?.(spot, this.grip) ?? false;
+  dragStart = (spot: ScreenSpot) => this.editor.tool.dragStart?.(spot, this.readGrip()) ?? false;
   dragMove = (spot: ScreenSpot) => {
-    this.editor.tool.dragMove?.(spot, this.grip);
+    this.editor.tool.dragMove?.(spot, this.readGrip());
     this.editor.wake();
   };
   dragEnd = (spot: ScreenSpot | null) => {
-    if (spot) this.editor.tool.dragEnd?.(spot, this.grip);
+    if (spot) this.editor.tool.dragEnd?.(spot, this.readGrip());
     else this.editor.tool.cancel?.();
     this.editor.wake();
   };
@@ -60,6 +60,9 @@ export class EditorPointer implements PointerTool {
     if (code === "KeyI") return this.consume(event, () => editor.startSampling());
     return isGameKey(code);
   };
+
+  /// У «Виборі» Alt із дотиком бере всю групу, тож перемикач «без прилипання» діє там лише на протягування.
+  private readGrip = () => ({ ...this.grip, isAlt: this.grip.isAlt || this.editor.state.isFree });
 
   dispose() {
     this.off.abort();
@@ -80,6 +83,7 @@ export class EditorPointer implements PointerTool {
     if (editor.tool.cancel?.()) return;
     if (editor.state.selection.length) editor.select([]);
     else if (editor.state.tool !== "select" && !editor.state.isRehearsing) editor.chooseTool("select");
+    else if (editor.state.isolation && !editor.state.isRehearsing) editor.changeShown({ isolation: null });
   }
 
   private consume(event: KeyboardEvent, act?: () => void): true {

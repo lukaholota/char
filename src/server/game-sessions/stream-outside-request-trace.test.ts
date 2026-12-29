@@ -18,6 +18,7 @@ vi.mock("pg", () => ({
 }));
 vi.mock("@/server/db/game-sessions", () => db);
 vi.mock("@/server/db/game-roll-events", () => db);
+vi.mock("@/server/db/game-world-emote", () => ({ canSeeActor: vi.fn() }));
 
 import { runOutsideRequestTrace } from "@/lib/monitoring/run-outside-request-trace";
 import { subscribeToGameSession } from "@/server/db/game-session-signals";

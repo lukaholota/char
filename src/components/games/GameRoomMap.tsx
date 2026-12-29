@@ -9,6 +9,7 @@ import { useAimReturnOnLeave } from "@/lib/components/game/useAimReturnOnLeave";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { CombatTracker, PartyPortraits } from "./CombatTracker";
 import { ScenesButton } from "./GameScenesCard";
+import { SceneToWorldButton } from "./SceneToWorldButton";
 import { useTokenMoves } from "./HeroTokens";
 import { MapBoard } from "./MapBoard";
 import { useMapUndoShortcut } from "./map-history";
@@ -106,6 +107,7 @@ export function SceneSwitch({ view }: { view: GameSessionView }) {
   return (
     <>
       <ScenesButton view={view} />
+      <SceneToWorldButton view={view} />
       {audience ? <span className="shrink-0 rounded-lg bg-slate-950/85 px-2 py-1 text-xs text-slate-300">{audience}</span> : null}
     </>
   );

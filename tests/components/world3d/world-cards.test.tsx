@@ -17,6 +17,7 @@ vi.mock("@/components/games/world3d/BudgetButtons", () => ({ BudgetButtons: () =
 
 const session = { hands: { press: vi.fn() }, wake: () => {} } as unknown as WorldSession;
 let isLowScreen = false;
+const SHEET = { isWide: false, canOpen: () => false, open: vi.fn(), openPicked: vi.fn() };
 vi.stubGlobal("matchMedia", () => ({ matches: isLowScreen, addEventListener: () => {}, removeEventListener: () => {} }));
 
 afterEach(() => {
@@ -29,7 +30,7 @@ const PROVOKED = "Спровокує атаку, якщо без «Відсту�
 const showPlan = (change: Partial<PlanCard> = {}) => {
   const hud = createWorldHudStore();
   hud.setState({ plan: { costMm: 4572, riseMm: 0, heightMm: null, slowdowns: [], pins: 0, leftMm: 9144, turns: 1, isBeyond: false, canStop: true, risks: [CLIMB, PROVOKED], ...change } as unknown as PlanCard });
-  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} />);
+  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} sheet={SHEET} />);
 };
 
 it("попередження ходу на звичайному екрані — повним текстом", () => {
@@ -64,7 +65,7 @@ it("літун міняє висоту цілі кнопками й може с�
   const hud = createWorldHudStore();
   const plan: PlanCard = { costMm: 9144, leftMm: null, riseMm: 3048, heightMm: 3048, slowdowns: [], isBeyond: false, canStop: true, turns: 1, flight: "held" };
   hud.setState({ plan });
-  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={{ ...session, hands } as unknown as WorldSession} hud={hud} />);
+  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={{ ...session, hands } as unknown as WorldSession} hud={hud} sheet={SHEET} />);
   fireEvent.click(screen.getByRole("button", { name: "Висота: більше" }));
   fireEvent.click(screen.getByRole("button", { name: "Сісти" }));
   expect(hands.liftGoal).toHaveBeenCalledWith(1);
@@ -80,7 +81,7 @@ it.each([
   const thing = { key: "cellar", nodeId: "cellar", kind, name: "Тайник", at: [0, 0, 0], yaw: 0, width: 900, height: 2000, depth: 100, state, isSecret: true } as const;
   const show = (isSecret: boolean) => hud.setState({ thing: { thing: { ...thing, at: [0, 0, 0], isSecret }, reach: "near" } });
   show(true);
-  render(<WorldCards view={{ myRole: "GM", creatures: [], participants: [] } as unknown as GameSessionView} session={{ ...session, hands: {} } as unknown as WorldSession} hud={hud} />);
+  render(<WorldCards view={{ myRole: "GM", creatures: [], participants: [] } as unknown as GameSessionView} session={{ ...session, hands: {} } as unknown as WorldSession} hud={hud} sheet={SHEET} />);
   expect(screen.getByText(new RegExp(`· ${warning}$`))).toBeTruthy();
   expect(screen.getByRole("button", { name: "Відкрити гравцям" })).toBeTruthy();
   act(() => show(false));
@@ -99,7 +100,7 @@ it("без звʼязку «Повторити» чекає й вертаєть�
   const hud = createWorldHudStore();
   const offline = "Звʼязок зі столом перервався. Відновлюємо";
   hud.setState({ trouble: offline, problem: TABLE_BUSY, retry: vi.fn() });
-  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} />);
+  render(<WorldCards view={{ myRole: "PLAYER", creatures: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} sheet={SHEET} />);
   expect(screen.getByText(offline)).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
   act(() => hud.setState({ trouble: null }));
@@ -111,7 +112,7 @@ it("без звʼязку «Повторити» чекає й вертаєть�
 
 it("вибір цілі закриває відкритий приціл зони: дотик має діставатися цілі", () => {
   const cancel = vi.fn();
-  render(<WorldCards view={{ myRole: "PLAYER", myUserId: 1, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={{ ...session, aim: { cancel } } as unknown as WorldSession} hud={createWorldHudStore()} />);
+  render(<WorldCards view={{ myRole: "PLAYER", myUserId: 1, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={{ ...session, aim: { cancel } } as unknown as WorldSession} hud={createWorldHudStore()} sheet={SHEET} />);
   expect(cancel).not.toHaveBeenCalled();
   act(() => useMapTargetingStore.setState({ targeting: { sessionId: 1, roll: { title: "Вогняна стріла", actions: [] }, isHeal: false, maxPicks: 1, picks: [] } }));
   expect(cancel).toHaveBeenCalledOnce();
@@ -123,7 +124,7 @@ const showThing = (thing: object, myRole = "PLAYER") => {
   const hud = createWorldHudStore();
   const send = vi.fn(async () => true);
   hud.setState({ thing: { thing: { key: "lever", nodeId: "lever", kind: "lever", name: "Важіль", state: "ready", isSecret: false, ...thing }, reach: "near" } as never });
-  render(<WorldCards view={{ myRole, creatures: [], participants: [], scenes: [] } as unknown as GameSessionView} session={{ ...session, hands: { press: vi.fn(), send } } as unknown as WorldSession} hud={hud} />);
+  render(<WorldCards view={{ myRole, creatures: [], participants: [], scenes: [] } as unknown as GameSessionView} session={{ ...session, hands: { press: vi.fn(), send } } as unknown as WorldSession} hud={hud} sheet={SHEET} />);
   return send;
 };
 
@@ -150,7 +151,7 @@ it("вікно зі шторою заслоняють і розслоняють,
 const HOLD = "Стійте: майстер вирішує, що сталося";
 const showHold = (myRole: "PLAYER" | "GM") => {
   const hud = createWorldHudStore();
-  render(<WorldCards view={{ myRole, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} />);
+  render(<WorldCards view={{ myRole, creatures: [], members: [], participants: [] } as unknown as GameSessionView} session={session} hud={hud} sheet={SHEET} />);
   const see = (change: { problem?: string | null; isHeld?: boolean }) => act(() => hud.setState({
     ...("problem" in change ? { problem: change.problem } : {}),
     ...("isHeld" in change ? { actors: [{ key: "hero:1", canMove: true, ...(change.isHeld ? { isHeld: true } : {}) }] as never } : {}),

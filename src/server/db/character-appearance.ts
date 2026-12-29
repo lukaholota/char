@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { parseHeroAppearance, type HeroAppearance } from "@/rules/world3d/appearance";
+import type { HeroAppearance } from "@/rules/world3d/appearance";
+import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 import type { AssetVersion } from "@/rules/world3d/assets/asset-address";
 import type { AssetPurpose } from "@/rules/world3d/assets/limits";
 import { parseWeaponLook, type WeaponLook } from "@/rules/world3d/assets/weapon-look";
 import type { SheetLook } from "@/rules/world3d/heroes/recipe-from-sheet";
+import { findSheetLook } from "@/server/db/character-sheet-look";
 import { toJson } from "@/server/db/game-world-documents";
 import { CREATURE_PURPOSES } from "@/server/db/world-asset-access";
 import { signalHeroWorlds } from "@/server/db/world-wearers";
@@ -37,20 +39,6 @@ export async function findCharacterLook(persId: number): Promise<CharacterLook> 
     revision: row?.revision ?? 1, look: parseHeroAppearance(row?.recipe), draftRevision: row?.draftRevision ?? 1, draft: parseHeroAppearance(row?.draft), model: readModel(row?.asset),
     weapons: weapons.map(({ persWeaponId, revision, look, asset }) => ({ persWeaponId, revision, look: parseWeaponLook(look), model: readModel(asset) })), sheet,
   };
-}
-
-/// З цього майстерня складає першу пропозицію вигляду: раса, клас і вдягнене.
-async function findSheetLook(persId: number): Promise<SheetLook> {
-  const { race, class: heroClass, wearsShield, armors, weapons } = await prisma.pers.findUniqueOrThrow({
-    where: { persId },
-    select: {
-      race: { select: { name: true } }, class: { select: { name: true } }, wearsShield: true,
-      armors: { where: { equipped: true }, orderBy: { persArmorId: "asc" }, select: { armor: { select: { name: true } } } },
-      weapons: { orderBy: { persWeaponId: "asc" }, select: { weapon: { select: { name: true } } } },
-    },
-  });
-  const worn = armors.map(({ armor }) => armor.name);
-  return { seed: persId, race: race.name, className: heroClass.name, armor: worn.find((name) => name !== "SHIELD") ?? null, weapons: weapons.map(({ weapon }) => weapon.name), hasShield: wearsShield || worn.includes("SHIELD") };
 }
 
 /// userId — той, хто змінює: власну модель можна дати лише зі своєї бібліотеки.

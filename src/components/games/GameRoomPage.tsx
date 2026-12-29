@@ -49,8 +49,9 @@ export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPe
       <SceneAmbience view={view} />
       {isLow ? <RoomTitle view={view} className={shown.tab === "room" ? "col-start-2 row-start-2 px-3 pt-2" : "sr-only"} /> : <RoomTabBar {...tabBar} unseen={unseen} className="lg:hidden" />}
       <div
+        data-room-grid
         style={{ [SIDE_PANEL_SIZE.cssVar]: `${sidePanelWidth}px`, [DOCKED_JOURNAL_SIZE.cssVar]: `${dockedJournalHeight}px` } as CSSProperties}
-        className={cn("min-h-0 flex-1", isLow && "col-start-2 row-start-3", "lg:grid lg:grid-rows-[auto_minmax(0,1fr)_auto]", shown.isSideFolded ? "lg:grid-cols-[minmax(0,1fr)_3.75rem]" : "lg:grid-cols-[minmax(0,1fr)_clamp(22rem,var(--side-panel-width),100%_-_30rem)]")}
+        className={cn("min-h-0 flex-1", isLow && "col-start-2 row-start-3", "lg:grid lg:grid-rows-[auto_minmax(0,1fr)_auto]", BESIDE_FULL_WORLD, shown.isSideFolded ? "lg:grid-cols-[minmax(0,1fr)_3.75rem]" : "lg:grid-cols-[minmax(0,1fr)_clamp(22rem,var(--side-panel-width),100%_-_30rem)]")}
       >
         <RoomPanel tab="map" className={cn(shown.tab === "map" ? "flex" : "hidden", "h-full lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:flex")}>
           <CombatTurnProvider combat={combat}>
@@ -94,6 +95,8 @@ export function GameRoomPage({ initialView, bindablePers, heroSheet, shownHeroPe
 /// Телефон боком: назад, кидки й вкладки стоять стовпцем ліворуч, під великим пальцем, тож мапа має всю висоту. Мапа при повороті лишається на своєму місці в дереві, інакше світ відкривався б наново.
 const LOW_ROOM = "group/room grid grid-cols-[4rem_minmax(0,1fr)] grid-rows-[auto_auto_minmax(0,1fr)] md:pb-[var(--safe-bottom)]";
 /// Світ на весь екран накриває меню сайту, а стовпець лишається поруч: вкладки й вихід видно завжди.
+/// На компʼютері поруч зі світом на весь екран може лишатися бічна колонка: тоді сторінку накриває вся сітка, а не сам світ.
+const BESIDE_FULL_WORLD = "lg:has-[[data-full-world=beside]]:fixed lg:has-[[data-full-world=beside]]:inset-0 lg:has-[[data-full-world=beside]]:z-[75] lg:has-[[data-full-world=beside]]:bg-slate-950";
 const ABOVE_FULL_WORLD = "group-has-[[data-full-world]]/room:fixed group-has-[[data-full-world]]/room:inset-y-0 group-has-[[data-full-world]]/room:left-0 group-has-[[data-full-world]]/room:z-[75] group-has-[[data-full-world]]/room:w-[calc(4rem+var(--safe-left))] group-has-[[data-full-world]]/room:pb-[calc(0.125rem+var(--safe-bottom))] group-has-[[data-full-world]]/room:pl-[calc(0.125rem+var(--safe-left))] group-has-[[data-full-world]]/room:pt-[calc(0.125rem+var(--safe-top))]";
 
 function RoomSideColumn({ view, children }: { view: GameSessionView; children: ReactNode }) {

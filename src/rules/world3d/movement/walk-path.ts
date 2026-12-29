@@ -1,7 +1,7 @@
 import type { Leg, PathFailure, WorldPath } from "../path";
 import { findNearestSurface, isSteep, STEP_UP_MM, type Body, type WorldSpace } from "../space";
 import { findDistanceMm, roundVec, type Vec3Mm } from "../units";
-import { findCrowdFactor, isTaken } from "./crowd";
+import { findCrowdFactor, indexCrowd, isTaken } from "./crowd";
 import { dropStraightPoints, listSamples, measureLength } from "./line";
 import { spendMove, WALL, widenLimits, type Footing } from "./pace";
 import { findFreePlace } from "./place";
@@ -51,9 +51,10 @@ export function* findNearestWalk(space: WorldSpace, leg: Leg, ends: readonly Wal
 /// Лежачи не полізеш ні драбиною, ні стіною.
 function buildCosts({ body, occupants, mode, isCrawling, pace, limits }: Leg): Costs {
   const zones = occupants.filter((other) => "isIn" in other);
+  const findCrowd = indexCrowd(body, occupants);
   return {
     pace, limits, canClimb: !isCrawling, canClimbWalls: mode === "climb",
-    findCrowd: (place) => (occupants.length ? findCrowdFactor(place.at, body, occupants) : 1),
+    findCrowd: ({ at }) => findCrowd(at),
     findZoneFactor: zones.length ? (at) => findCrowdFactor(at, body, zones) : null,
   };
 }

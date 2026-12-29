@@ -11,9 +11,12 @@ const ACTION_NOT_FOUND_HEADER = "x-nextjs-action-not-found";
 const STALE_ACTION_TOAST_ID = "stale-action";
 
 export const OFFLINE_ACTION_TOAST_ID = "offline-action";
+/// Окремий id: sonner переносить `duration` на наступне повідомлення з тим самим id.
+export const DROPPED_ACTION_TOAST_ID = "dropped-action";
 export const OFFLINE_ACTION_MESSAGE =
   "Немає мережі — ця дія потребує звʼязку з сервером. Хіти, комірки, ресурси рис, заряди, підготовка, відпочинок і нотатки працюють офлайн і поїдуть самі.";
-const DROPPED_ACTION_MESSAGE = "Звʼязок обірвався — дія не виконана. Спробуйте ще раз, коли мережа повернеться.";
+const DROPPED_ACTION_MESSAGE =
+  "Звʼязок обірвався — невідомо, чи дію виконано. Коли мережа повернеться, оновіть сторінку й перевірте, перш ніж повторювати.";
 const KEPT_ON_DEVICE_MESSAGE = "Звʼязок обірвався — зміну збережено на пристрої, надішлю її автоматично";
 
 /// Серверна дія — це POST із заголовком `next-action`, який Next шле глобальним `fetch`. Без
@@ -96,7 +99,7 @@ function refuseOfflineAction(): OfflineActionError {
 
 function refuseDroppedAction(startedAt: number, cause: unknown): OfflineActionError {
   const error = new OfflineActionError(DROPPED_ACTION_MESSAGE);
-  toast.error(error.message, { id: OFFLINE_ACTION_TOAST_ID });
+  toast.error(error.message, { id: DROPPED_ACTION_TOAST_ID, duration: Infinity });
   reportActionFailure(error, startedAt, cause);
   return error;
 }
@@ -104,6 +107,7 @@ function refuseDroppedAction(startedAt: number, cause: unknown): OfflineActionEr
 /// Зміну листа з обірваного запиту черга надішле з тим самим ідентифікатором, і сервер застосує її
 /// рівно раз — тож тост тієї самої дії замінюється правдою замість «спробуйте ще раз».
 export function showKeptOnDeviceNotice(): void {
+  toast.dismiss(DROPPED_ACTION_TOAST_ID);
   toast.info(KEPT_ON_DEVICE_MESSAGE, { id: OFFLINE_ACTION_TOAST_ID });
 }
 

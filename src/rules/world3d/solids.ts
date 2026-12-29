@@ -1,10 +1,12 @@
 import { listWallSteps } from "./broken-top";
 import { listMerlons, MERLON_HEIGHT_MM, MERLON_WIDTH_MM } from "./merlons";
-import { DIFFICULT_PAINTS, findPaint, isCurtainDrawn, isHatchOpen, isOpeningPassable, type BridgeNode, type HatchNode, type RectHole, type RoofNode, type SlabNode, type StairsNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "./nodes";
+import { DIFFICULT_PAINTS, findPaint, isCurtainDrawn, isHatchOpen, isOpeningPassable, type AssetNode, type BridgeNode, type HatchNode, type RectHole, type RoofNode, type SlabNode, type StairsNode, type TerrainNode, type WallNode, type WorldNode, type WorldRuntime } from "./nodes";
+import { findPropSize } from "./prop-size";
 import { findPropSpec } from "./props";
 import { buildRoofSlopes } from "./roof-shape";
 import { buildSpiral, findWedgeBase, isSpiral, SPIRAL_LANDING_MM, SPIRAL_TREAD_MM } from "./spiral";
-import { placeLocal, type Vec3Mm } from "./units";
+import { findPropReach } from "./tilt";
+import { placeLocal, roundVec, type Vec3Mm } from "./units";
 import { findVaultHeight } from "./vault-shape";
 import { findWallEnd } from "./wall-ends";
 
@@ -58,6 +60,10 @@ const buildSolid = (node: WorldNode, shape: SolidShape, options: Partial<Pick<So
 /// Половина ширини основи на глибині z.
 export const findHalfX = ({ halfX, halfXFront = halfX, halfZ }: Solid, z: number) => halfX + ((halfXFront - halfX) * (z + halfZ)) / (2 * halfZ);
 
+/// Розмір власної моделі на сцені: малюнок, рамка й перешкода беруть його лише звідси.
+export const findAssetSize = ({ size: [width, height, depth], scale }: AssetNode): Vec3Mm => roundVec([width * scale, height * scale, depth * scale]);
+export const findNodeSize = (node: WorldNode): Vec3Mm | null => (node.kind === "asset" ? findAssetSize(node) : "size" in node ? node.size : null);
+
 export function buildNodeSolids(node: WorldNode, runtime: WorldRuntime): Solid[] {
   switch (node.kind) {
     case "slab": return buildSlabSolids(node);
@@ -67,10 +73,15 @@ export function buildNodeSolids(node: WorldNode, runtime: WorldRuntime): Solid[]
     case "bridge": return buildBridgeSolids(node);
     case "hatch": return isHatchOpen(node, runtime) ? [] : [buildHatchSolid(node)];
     case "block": return [buildBlockSolid(node)];
-    case "asset": return node.isPassable ? [] : [buildSolid(node, { center: [0, 0, 0], halfX: node.size[0] / 2, halfZ: node.size[2] / 2, bottom: 0, top: node.size[1] })];
+    case "asset": return node.isPassable ? [] : [buildAssetSolid(node)];
     case "prop": return buildPropSolids(node);
     default: return [];
   }
+}
+
+function buildAssetSolid(node: AssetNode): Solid {
+  const [width, height, depth] = findAssetSize(node);
+  return buildSolid(node, { center: [0, 0, 0], halfX: width / 2, halfZ: depth / 2, bottom: 0, top: height });
 }
 
 /// Усе, що стоїть на сцені: зубці залежать від сусідніх стін, тож їх рахуємо разом.
@@ -275,8 +286,9 @@ function buildBlockSolid(node: Extract<WorldNode, { kind: "block" }>): Solid {
 function buildPropSolids(node: Extract<WorldNode, { kind: "prop" }>): Solid[] {
   const spec = findPropSpec(node.model);
   if (!spec || spec.body === "none") return [];
-  const [width, height, depth] = spec.size.map((size) => size * node.scale);
-  return [buildSolid(node, { center: [0, 0, 0], halfX: width / 2, halfZ: depth / 2, bottom: 0, top: height }, { isRound: width === depth, isWalkable: false, blocks: spec.seeThrough ? BLOCKS_MOVE : BLOCKS_ALL })];
+  const size = findPropSize(node);
+  const { x, y, z } = findPropReach(size, node.tilt);
+  return [buildSolid(node, { center: [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2], halfX: (x[1] - x[0]) / 2, halfZ: (z[1] - z[0]) / 2, bottom: y[0], top: y[1] }, { isRound: spec.size[0] === spec.size[2] && size[0] === size[2] && !node.tilt, isWalkable: false, blocks: spec.seeThrough ? BLOCKS_MOVE : BLOCKS_ALL })];
 }
 
 export const TERRAIN_THICKNESS = 600;

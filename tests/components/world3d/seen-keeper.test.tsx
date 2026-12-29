@@ -24,7 +24,7 @@ const save = vi.mocked(saveExploration);
 
 const SIZE: Explored["size"] = [4, 2, 4];
 const RESERVE = "world3d:seen:user:7:3";
-const pack = (...cells: number[]) => packExplored(SIZE, Uint8Array.from({ length: 32 }, (_, at) => Number(cells.includes(at))));
+const pack = (...cells: number[]) => packExplored(SIZE, Uint8Array.from({ length: 32 }, (_, at) => Number(cells.includes(at))), { from: [0, 0, 0], to: [4000, 3000, 4000] });
 const buildMap = (...cells: number[]) => {
   const map = new SeenMap(new Vector3(0, 0, 0), new Vector3(4, 3, 4));
   map.merge(pack(...cells));

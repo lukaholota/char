@@ -1,39 +1,52 @@
 "use client";
 
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, ArrowDownToLine, ArrowLeft, Copy, CopyPlus, Group, Layers, ListPlus, Pipette, ScanEye, RotateCcw, RotateCw, Trash2, Ungroup } from "lucide-react";
-import { useState } from "react";
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, ArrowDownToLine, ArrowLeft, Copy, CopyPlus, Focus, Group, Layers, ListPlus, Pipette, ScanEye, RotateCcw, RotateCw, SquareDashedMousePointer, SquarePlus, Trash2, TriangleRight, Ungroup } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { findPivot } from "@/rules/world3d/edit/node-box";
 import { scaleNodes, setNodeField } from "@/rules/world3d/edit/transform";
 import type { WorldNode } from "@/rules/world3d/nodes";
-import { alignSelected, changeNodes, copySelected, dropSelected, duplicateSelected, groupSelected, moveSelected, removeSelected, spreadSelected, turnSelected, ungroupSelected } from "../editor-actions";
+import { alignSelected, changeNodes, copySelected, dropSelected, duplicateSelected, groupSelected, layAlongSlope, removeSelected, spreadSelected, turnSelected, ungroupSelected } from "../editor-actions";
 import { countThings, KIND_NAMES, nameNode } from "../editor-names";
+import { showOnly } from "../shown-nodes";
 import { SelectTool } from "../tools/select-tool";
-import { FeetField, IconButton, NumberField, PanelButton, PanelPart, TextField } from "./fields";
-import { FlagRows, KindFields, OpeningFields, PlaceFields, SharedMaterial, SharedSizes, SizeFields } from "./NodeFields";
+import { IconButton, NumberField, PanelButton, PanelPart, TextField } from "./fields";
+import { FlagRows, KindFields, OpeningFields, OwnAxesSwitch, PlaceFields, SharedMaterial, SharedSizes, ShiftFields, SizeFields, SizeInputs, TurnAxisField } from "./NodeFields";
 import { KIND_ICONS } from "./tool-list";
 import { ToolHint } from "./ToolOptionsPanel";
-import { useEditor, useEditorState } from "./use-editor";
+import { useEditor, useEditorState, useToolOptions } from "./use-editor";
 
 export function SelectionPanel() {
   const editor = useEditor();
   const selection = useEditorState((state) => state.selection);
   const nodes = useEditorState((state) => state.document.nodes);
   const isSampling = useEditorState((state) => state.isSampling);
+  const [{ isAdding, isFraming }, setSelect] = useToolOptions("select");
   const wanted = new Set(selection);
   const chosen = nodes.filter(({ id }) => wanted.has(id));
   if (!chosen.length) return null;
   return (
     <div className="space-y-3">
       <SelectionHead nodes={chosen} />
-      <div role="toolbar" aria-label="Дії з вибраним" className="flex flex-wrap gap-0.5">
-        <IconButton icon={CopyPlus} label="Дублювати" onClick={() => duplicateSelected(editor)} />
-        <IconButton icon={Copy} label="Копіювати" onClick={() => copySelected(editor)} />
-        <IconButton icon={RotateCcw} label="Повернути ліворуч" onClick={() => turnSelected(editor, 1)} />
-        <IconButton icon={RotateCw} label="Повернути праворуч" onClick={() => turnSelected(editor, -1)} />
-        <IconButton icon={ArrowDownToLine} label="Опустити на поверхню" onClick={() => dropSelected(editor)} />
-        <IconButton icon={ScanEye} label="Показати ближче" onClick={() => editor.focusOn(chosen)} />
-        <IconButton icon={Pipette} label="Зробити як інше" isOn={isSampling} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())} />
-        <IconButton icon={Trash2} label="Видалити" onClick={() => void removeSelected(editor)} className="text-rose-200" />
+      <div role="toolbar" aria-label="Дії з вибраним">
+        <div className="flex items-start gap-3">
+          <Captioned text="Повернути">
+            <IconButton icon={RotateCcw} label="Повернути ліворуч" onClick={() => turnSelected(editor, 1)} />
+            <IconButton icon={RotateCw} label="Повернути праворуч" onClick={() => turnSelected(editor, -1)} />
+          </Captioned>
+          <Captioned text="Копія"><IconButton icon={CopyPlus} label="Копія" onClick={() => duplicateSelected(editor)} /></Captioned>
+          <Captioned text="Видалити" className="ml-auto text-rose-200"><IconButton icon={Trash2} label="Видалити" onClick={() => void removeSelected(editor)} className="text-rose-200" /></Captioned>
+        </div>
+        <div className="grid grid-cols-4 gap-0.5">
+          <IconButton hasCaption icon={SquarePlus} label="Додавати" title="Додавати до вибраного" isOn={isAdding} onClick={() => setSelect({ isAdding: !isAdding })} />
+          <IconButton hasCaption icon={SquareDashedMousePointer} label="Рамкою" title="Вибирати рамкою" isOn={isFraming} onClick={() => setSelect({ isFraming: !isFraming })} />
+          <IconButton hasCaption icon={Copy} label="Копіювати" onClick={() => copySelected(editor)} />
+          <IconButton hasCaption icon={ArrowDownToLine} label="Опустити" title="Опустити на поверхню" onClick={() => dropSelected(editor)} />
+          {chosen.some(({ kind }) => kind === "prop") ? <IconButton hasCaption icon={TriangleRight} label="За нахилом" title="Покласти за нахилом поверхні" onClick={() => layAlongSlope(editor)} /> : null}
+          <IconButton hasCaption icon={ScanEye} label="Ближче" title="Показати ближче" onClick={() => editor.focusOn(chosen)} />
+          <IconButton hasCaption icon={Focus} label="Лише це" title="Показати лише вибране" onClick={() => showOnly(editor, chosen.length === 1 ? nameNode(chosen[0]) : countThings(chosen.length), chosen)} />
+          <IconButton hasCaption icon={Pipette} label="Як інше" title="Зробити як інше" isOn={isSampling} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())} />
+        </div>
       </div>
       {isSampling ? <div role="status"><ToolHint /></div> : null}
       {chosen.length === 1 ? <SingleFields key={chosen[0].id} node={chosen[0]} /> : <ManyFields nodes={chosen} />}
@@ -41,6 +54,13 @@ export function SelectionPanel() {
     </div>
   );
 }
+
+const Captioned = ({ text, className, children }: { text: string; className?: string; children: ReactNode }) => (
+  <div className={cn("grid justify-items-center text-xs text-slate-300", className)}>
+    <div className="flex">{children}</div>
+    <span aria-hidden className="pointer-events-none -mt-1.5 pb-1">{text}</span>
+  </div>
+);
 
 function SelectionHead({ nodes }: { nodes: readonly WorldNode[] }) {
   const editor = useEditor();
@@ -58,8 +78,8 @@ function SelectionHead({ nodes }: { nodes: readonly WorldNode[] }) {
           {isOne ? <Icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden /> : null}
           <span className="truncate">{isOne ? nameNode(first) : countThings(nodes.length)}</span>
         </h3>
-        <IconButton icon={Layers} label="Що під ним" onClick={pickNext} />
-        {isOne && first.group ? <IconButton icon={ListPlus} label={`Вибрати всю групу «${first.group}»`} onClick={() => editor.tool instanceof SelectTool && editor.tool.selectGroup(first.id)} /> : null}
+        <IconButton hasCaption icon={Layers} label="Що під ним" onClick={pickNext} />
+        {isOne && first.group ? <IconButton hasCaption icon={ListPlus} label="Вся група" title={`Вибрати всю групу «${first.group}»`} onClick={() => editor.tool instanceof SelectTool && editor.tool.selectGroup(first.id)} /> : null}
       </div>
       {isOne ? <TextField isLabelHidden label="Назва обʼєкта" placeholder={KIND_NAMES[first.kind]} value={first.name ?? ""} onCommit={(name) => changeNodes(editor, "Назва", [first], (node) => setNodeField(node, "name", name))} /> : null}
     </div>
@@ -71,10 +91,11 @@ function SingleFields({ node }: { node: WorldNode }) {
     <>
       <fieldset disabled={node.isLocked} className="min-w-0 space-y-3 disabled:opacity-60">
         {node.isLocked ? <p className="text-sm text-gold-200">Обʼєкт замкнено. Зніміть замок унизу, щоб змінити його.</p> : null}
+        {node.kind === "wall" ? <SizeInputs node={node} axes={[0, 1]} /> : null}
+        {node.kind === "wall" && node.openings.length ? <OpeningFields wall={node} /> : null}
         <KindFields node={node} />
         <SizeFields node={node} />
         <PlaceFields node={node} />
-        {node.kind === "wall" ? <OpeningFields wall={node} /> : null}
       </fieldset>
       <GroupField nodes={[node]} />
     </>
@@ -83,18 +104,15 @@ function SingleFields({ node }: { node: WorldNode }) {
 
 function ManyFields({ nodes }: { nodes: readonly WorldNode[] }) {
   const editor = useEditor();
-  const shift = (axis: 0 | 1 | 2, value: number) => moveSelected(editor, [axis === 0 ? value : 0, axis === 1 ? value : 0, axis === 2 ? value : 0]);
   return (
     <>
       <GroupField nodes={nodes} />
       <SharedMaterial nodes={nodes} />
       <SharedSizes nodes={nodes} />
       <PanelPart title="Посунути на">
-        <div className="grid grid-cols-3 gap-2">
-          <FeetField isCompact label="Схід, X" value={0} onCommit={(value) => shift(0, value)} />
-          <FeetField isCompact label="Вгору, Y" value={0} onCommit={(value) => shift(1, value)} />
-          <FeetField isCompact label="Південь, Z" value={0} onCommit={(value) => shift(2, value)} />
-        </div>
+        <ShiftFields nodes={nodes} />
+        <OwnAxesSwitch />
+        <TurnAxisField nodes={nodes} />
         <NumberField label="Повернути на" unit="°" min={-360} max={360} step={5} value={0} onCommit={(degrees) => turnSelected(editor, 1, degrees)} />
         <NumberField label="Масштаб" unit="×" min={0.1} max={10} step={0.1} value={1} onCommit={(factor) => editor.commit("Масштаб", { put: scaleNodes(nodes, findPivot(nodes), factor) })} />
       </PanelPart>

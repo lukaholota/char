@@ -13,7 +13,8 @@ import { SelectTool } from "./select-tool";
 export function openTool(id: ToolId, editor: WorldEditor): EditorTool {
   switch (id) {
     case "select": return new SelectTool(editor);
-    case "building": return new BuildingTool(editor);
+    case "building":
+    case "roof": return new BuildingTool(editor, id);
     case "measure": return new MeasureTool(editor);
     case "cave": return new CaveTool(editor);
     case "wall":

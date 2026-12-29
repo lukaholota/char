@@ -327,7 +327,7 @@ describe("дах за контуром", () => {
 
   it("Т-подібний план теж накривається, а односхилий і заскладний відхиляються з поясненням", () => {
     expect(listRoofs(buildPlan([[0, 0], [12_000, 0], [12_000, 5000], [8000, 5000], [8000, 10_000], [4000, 10_000], [4000, 5000], [0, 5000]]).roofed)).toHaveLength(2);
-    for (const shape of ["shed", "vault"] as const) expect(buildPlan(CORNER, shape)).toMatchObject({ roofed: null, trouble: expect.stringContaining("прямокутний план") });
+    for (const shape of ["shed", "vault"] as const) expect(buildPlan(CORNER, shape)).toMatchObject({ roofed: null, trouble: expect.stringMatching(/прямокутний план.*дві прямокутні будівлі/) });
     expect(buildPlan([[0, 0], [12_000, 0], [0, 12_000]])).toMatchObject({ roofed: null, trouble: expect.stringContaining("заскладний") });
     const tower = Array.from({ length: 8 }, (_, index): [number, number] => [Math.round(Math.cos((index * Math.PI) / 4) * 4000), Math.round(Math.sin((index * Math.PI) / 4) * 4000)]);
     expect(listRoofs(buildPlan(tower, "hip").roofed)).toHaveLength(1);

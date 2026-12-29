@@ -58,6 +58,15 @@ describe("ряткидки цілей", () => {
     expect(splitSaveDamage(result.draft.roll, result.draft.saves.effect)).toEqual(splitSaveDamage(halved, result.draft.saves.effect));
   });
 
+  it("порожні цілі приймає лише від площі у світі", () => {
+    const empty = { ...saves, creatureIds: [] };
+    const worldCue = { sceneId: 5, from: "hero:7", spell: "Fireball", volume: { shape: "sphere", origin: [0, 0, 0], sizeFeet: 20 }, ruleset: "RULES_2014" };
+    expect(parseGameRollDraft(sheetBody({ saves: empty, roll: { ...damage, worldCue } }), NOW)).toMatchObject({ draft: { saves: { creatureIds: [], persIds: [] } } });
+    for (const roll of [damage, { ...damage, worldCue: { ...worldCue, volume: null } }, { ...damage, worldCue: "sphere" }, null]) {
+      expect("problem" in parseGameRollDraft(sheetBody({ saves: empty, roll }), NOW)).toBe(true);
+    }
+  });
+
   it("відмовляє ряткидкам разом з ціллю, з к20 чи з зіпсованим записом; заклинання зі статблоку — як із листа", () => {
     expect(parseGameRollDraft(sheetBody({ saves, target: { creatureId: 3, kind: "damage" } }), NOW)).toEqual({ problem: "a roll has one kind of target" });
     expect(parseGameRollDraft(sheetBody({ saves, source: "FREE", persId: null }), NOW)).toMatchObject({ draft: { source: "FREE", saves: { spell: saves.spell } } });

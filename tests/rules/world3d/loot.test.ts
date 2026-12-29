@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksGmForLoot, describeDisguise, describeLootName, findDefaultLook, findLootSpot, isLootAllowed, isLootHolder, isLootLook, isLootThing, listLootOf, listLootThings, toLootThing, type LootView } from "@/rules/world3d/loot";
+import { asksGmForLoot, describeDisguise, describeLootName, findDefaultLook, findLootSpot, findLyingAt, isLootAllowed, isLootHolder, isLootLook, isLootThing, listLootOf, listLootThings, toLootThing, type LootView } from "@/rules/world3d/loot";
 import type { PropNode } from "@/rules/world3d/nodes";
 import { parseWorldCommand } from "@/rules/world3d/protocol";
 
@@ -19,6 +19,15 @@ describe("де лежить здобич", () => {
   });
   it("річ на підлозі нікого не питає", () => {
     expect(findLootSpot({ ...loot, nodeId: null }, [chest], [])).toEqual({ at: [0, 0, 0], nodeId: null });
+  });
+  it("річ лежить на тому, що бачить глядач: без опори падає, а разом зі схованою опорою зникає", () => {
+    const ground = (...tops: number[]) => ({ listSurfaces: () => tops.map((y) => ({ y, supportId: "floor", isDifficult: false, slope: 0 })) });
+    const find = (y: number, shown: number[], unseen: number[] = []) => findLyingAt([500, y, 700], ground(...shown), () => ground(...unseen));
+    expect(find(3000, [0, 3000])).toEqual([500, 3000, 700]);
+    expect(find(3000, [0], [3000])).toBeNull();
+    expect(find(3000, [0.4, 6000])).toEqual([500, 0, 700]);
+    expect(find(3000, [0, 3000], [-2000])).toEqual([500, 3000, 700]);
+    expect(find(3000, [])).toEqual([500, 3000, 700]);
   });
   it("класти можна в скриню, а не в стіл", () => {
     expect(isLootHolder(chest)).toBe(true);

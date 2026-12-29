@@ -1,6 +1,6 @@
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { runSlice, type Steps } from "@/rules/world3d/movement/steps";
-import { WAYPOINTS_LIMIT } from "@/rules/world3d/protocol";
+import { WAYPOINTS_LIMIT } from "@/rules/world3d/path";
 import type { WorldSpace } from "@/rules/world3d/space";
 import { findDistanceMm, toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";
@@ -24,8 +24,10 @@ type Search = Goal & { actorRev: number; space: WorldSpace; steps: Steps<PlanOut
 /// Дотик ближче за це — те саме місце, а не нова ціль.
 export const SAME_PLACE_MM = 700;
 const LIFT_STEP_MM = toMm(5);
-/// Найдовший крок пошуку — до 4 мс, тож шматок разом із показом шляху лишається коротшим за 10 мс.
-const SLICE_MS = 5;
+/// Перший шматок іде в самому дотику, тож він короткий.
+const FIRST_SLICE_MS = 5;
+/// Між шматками браузер малює цілий кадр: коротші шматки розтягли б довгий пошук утричі.
+const NEXT_SLICE_MS = 15;
 
 /// Показаний шлях одного учасника й точки, через які його веде людина.
 export class WorldRoute {
@@ -121,13 +123,13 @@ export class WorldRoute {
   private seek(mover: CrewActor, goal: Goal, after: AfterSearch[] = []) {
     this.cancelSearch();
     this.search = { hasEdits: false, ...goal, actorRev: mover.view.revision, space: this.kit.stage.space, steps: goal.find(mover), after, isStale: false };
-    this.advance();
+    this.advance(FIRST_SLICE_MS);
   }
 
-  private advance = () => {
+  private advance = (sliceMs = NEXT_SLICE_MS) => {
     const { search } = this;
     if (!search) return;
-    const done = runSlice(search.steps, SLICE_MS);
+    const done = runSlice(search.steps, sliceMs);
     if (!done) {
       this.timer = setTimeout(this.advance, 0);
       return;

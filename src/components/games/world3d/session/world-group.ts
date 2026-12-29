@@ -1,6 +1,6 @@
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { findGroupPlaces, type StandingPlace } from "@/rules/world3d/movement/place";
-import { GROUP_LIMIT } from "@/rules/world3d/protocol";
+import { GROUP_LIMIT } from "@/rules/world3d/path";
 import { findDistanceMm, type Vec3Mm } from "@/rules/world3d/units";
 import { listSolidZones } from "@/rules/world3d/zone-space";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";

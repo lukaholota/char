@@ -41,6 +41,12 @@ describe("моделі бестіарію", () => {
     expect(new Set(listCreatureKeys().map((key) => findCreatureModel(key)!.body)).size).toBeGreaterThanOrEqual(6);
   });
 
+  it("міконіди ростуть від паростка до володаря, а слуга спор лишається з портретом", () => {
+    const scales = ["sprout", "adult", "sovereign"].map((age) => findCreatureModel(`myconid-${age}`)!.scale);
+    expect(scales).toEqual([...scales].sort((one, other) => one - other));
+    expect(findCreatureModel("myconid-spore-servant")).toBeNull();
+  });
+
   it("істота без моделі лишається з портретом", () => {
     for (const key of [null, undefined, "", "hell-hound", "homebrew-17", "constructor"]) expect(findCreatureModel(key)).toBeNull();
   });

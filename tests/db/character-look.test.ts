@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { disconnectDatabase } from "../user-data";
@@ -7,12 +8,16 @@ const signedIn = vi.hoisted(() => ({ userId: null as number | null }));
 vi.mock("@/server/db/current-user", () => ({ findCurrentUserId: async () => signedIn.userId }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: <T>(fn: T) => fn }));
+vi.mock("@/rules/world3d/heroes/sheet-look", { spy: true });
 vi.mock("@/server/media/media-store", () => ({ isMediaStoreConfigured: () => true, putMediaObject: vi.fn(), deleteMediaObject: vi.fn(), copyMediaObject: vi.fn() }));
 
+import { findLookRaces } from "@/lib/content/look-races";
 import * as lookRoute from "@/app/api/characters/[characterId]/world-look/route";
 import * as prefabRoute from "@/app/api/world-prefabs/[prefabId]/route";
 import * as prefabsRoute from "@/app/api/world-prefabs/route";
 import { DEFAULT_APPEARANCE } from "@/rules/world3d/appearance";
+import { suggestHeroRecipe } from "@/rules/world3d/heroes/recipe-from-sheet";
+import * as sheetRules from "@/rules/world3d/heroes/sheet-look";
 import type { AssetPurpose } from "@/rules/world3d/assets/limits";
 import { PREFAB_LIMITS } from "@/server/db/game-world-prefabs";
 import { CHEST, createMill, createUser, look, resetWorlds, send } from "./game-world-setup";
@@ -47,15 +52,59 @@ const tall = changeBody({ heightCm: 200 });
 describe("вигляд персонажа", () => {
   it("чернетку бачить лише власник, інші — тільки застосоване", async () => {
     const mill = await enterWithHero();
-    expect((await callLook(mill.player.id, mill.persId)).body).toEqual({ revision: 1, look: null, draftRevision: 1, draft: null, model: null, weapons: [], sheet: { seed: mill.persId, race: "HUMAN_2014", className: "FIGHTER_2014", armor: null, weapons: [], hasShield: false } });
+    expect((await callLook(mill.player.id, mill.persId)).body).toEqual({ revision: 1, look: null, draftRevision: 1, draft: null, model: null, weapons: [], races: findLookRaces(), sheet: { seed: mill.persId, race: "HUMAN_2014", lineage: null, className: "FIGHTER_2014", armor: null, weapons: [], hasShield: false } });
     expect(await callLook(mill.player.id, mill.persId, { change: "draft", draftRevision: 1, look: tall })).toMatchObject({ status: 200, body: { draft: tall, draftRevision: 2, look: null } });
-    expect((await look(mill, mill.gm.id)).actors[0].look).toBeNull();
+    const [stranger] = (await look(mill, mill.gm.id)).actors;
+    expect(stranger.look).toMatchObject({ body: { species: "human" } });
+    expect(stranger.look).not.toEqual(tall);
     expect((await callLook(mill.gm.id, mill.persId)).body).toEqual({ revision: 1, model: null });
     expect(await callLook(mill.player.id, mill.persId, { change: "apply", revision: 1, draftRevision: 2 })).toMatchObject({ status: 200, body: { draft: null, look: tall, revision: 2, draftRevision: 3 } });
     expect((await look(mill, mill.gm.id)).actors[0].look).toEqual(tall);
     expect(await callLook(mill.player.id, mill.persId, { change: "apply", revision: 2, draftRevision: 3 })).toEqual({ status: 409, body: { error: "no_draft" } });
     await callLook(mill.player.id, mill.persId, { change: "draft", draftRevision: 3, look: DEFAULT_APPEARANCE });
     expect(await callLook(mill.player.id, mill.persId, { change: "drop", draftRevision: 4 })).toMatchObject({ status: 200, body: { draft: null, look: tall } });
+  });
+
+  it("без збереженого вигляду герой у світі постає за расою, класом і вдягненим, а збережений чи власна модель важать більше", async () => {
+    const mill = await enterWithHero();
+    const findShown = async () => (await look(mill, mill.gm.id)).actors[0].look;
+    const setSheet = async (race: string, heroClass: string) => {
+      const [{ raceId }, { classId }] = await Promise.all([prisma.race.findFirstOrThrow({ where: { name: race as never } }), prisma.class.findFirstOrThrow({ where: { name: heroClass as never } })]);
+      await prisma.pers.update({ where: { persId: mill.persId }, data: { raceId, classId } });
+    };
+    await setSheet("DWARF_2014", "WIZARD_2014");
+    const wizard = await findShown();
+    expect(wizard).toEqual(suggestHeroRecipe({ seed: mill.persId, race: "DWARF_2014", className: "WIZARD_2014" }));
+    expect(wizard!.body.species).toBe("dwarf");
+    await setSheet("DWARF_2014", "MONK_2014");
+    expect((await findShown())!.parts).not.toEqual(wizard!.parts);
+    await setSheet("CENTAUR_MPMM", "MONK_2014");
+    expect(await findShown()).toBeNull();
+
+    await setSheet("DWARF_2014", "MONK_2014");
+    await prisma.persAppearance.upsert({ where: { persId: mill.persId }, create: { persId: mill.persId, recipe: tall }, update: { recipe: tall } });
+    expect(await findShown()).toEqual(tall);
+    await prisma.persAppearance.update({ where: { persId: mill.persId }, data: { recipe: Prisma.DbNull, assetId: await createAsset(mill.player.id, "character") } });
+    expect(await findShown()).toBeNull();
+  });
+
+  it("прихованого героя з типовим виглядом чужий гравець не дістає", async () => {
+    const mill = await enterWithHero();
+    const stranger = await createUser("stranger");
+    await prisma.gameSessionMember.create({ data: { gameSessionId: mill.sessionId, userId: stranger.id, role: "PLAYER" } });
+    expect((await look(mill, stranger.id)).actors[0].look).not.toBeNull();
+    await prisma.gameSessionMember.update({ where: { id: mill.actor.memberId }, data: { conditions: ["invisible"] } });
+    expect(JSON.stringify(await look(mill, stranger.id))).not.toMatch(/"look"|"species"/);
+    expect((await look(mill, mill.gm.id)).actors[0].look).not.toBeNull();
+  });
+
+  it("збій типового вигляду не закриває світу: герой постає фігуркою, помилка йде в журнал", async () => {
+    const mill = await enterWithHero();
+    const [log, broken] = [vi.spyOn(console, "error").mockImplementation(() => {}), vi.spyOn(sheetRules, "readSheetLook").mockImplementation(() => { throw new Error("зламаний аркуш"); })];
+    expect((await look(mill, mill.gm.id)).actors[0].look).toBeNull();
+    expect(log).toHaveBeenCalledWith("Error reading suggested looks:", expect.any(Error));
+    broken.mockRestore();
+    log.mockRestore();
   });
 
   it("власникові видно, з чого скласти перший вигляд: лише вдягнена броня, щит окремо, зброя в порядку аркуша", async () => {
@@ -67,12 +116,42 @@ describe("вигляд персонажа", () => {
     for (const name of ["SHIELD", "CHAIN_MAIL"]) await prisma.persArmor.create({ data: { persId, armorId: findArmor(name), equipped: true } });
     for (const name of ["LONGSWORD", "DAGGER"]) await prisma.persWeapon.create({ data: { persId, weaponId: findWeapon(name) } });
     const readSheet = async () => (await callLook(player.id, persId)).body.sheet;
-    expect(await readSheet()).toEqual({ seed: persId, race: "HUMAN_2014", className: "FIGHTER_2014", armor: "CHAIN_MAIL", weapons: ["LONGSWORD", "DAGGER"], hasShield: true });
+    expect(await readSheet()).toEqual({ seed: persId, race: "HUMAN_2014", lineage: null, className: "FIGHTER_2014", armor: "CHAIN_MAIL", weapons: ["LONGSWORD", "DAGGER"], hasShield: true });
     await prisma.persArmor.updateMany({ where: { persId }, data: { equipped: false } });
     expect(await readSheet()).toMatchObject({ armor: null, hasShield: false });
     await prisma.pers.update({ where: { persId }, data: { wearsShield: true } });
     expect(await readSheet()).toMatchObject({ armor: null, hasShield: true });
     expect((await callLook(gm.id, persId)).body).not.toHaveProperty("sheet");
+  });
+
+  it("раси креатора сервер віддає лише власнику: ні майстер, ні інший гравець кімнати їх не дістають", async () => {
+    const { gm, player, persId, sessionId } = await enterWithHero();
+    const [neighbour, stranger] = [await createUser("neighbour"), await createUser("stranger")];
+    await prisma.gameSessionMember.create({ data: { gameSessionId: sessionId, userId: neighbour.id, role: "PLAYER" } });
+    const { races } = (await callLook(player.id, persId)).body;
+    expect([races.RULES_2014.length, races.RULES_2024.length]).toEqual([66, 10]);
+    const seenByMaster = await callLook(gm.id, persId);
+    expect(seenByMaster.status).toBe(200);
+    expect(Object.keys(seenByMaster.body).sort()).toEqual(["model", "revision"]);
+    for (const user of [neighbour, stranger]) expect(await callLook(user.id, persId)).toEqual({ status: 404, body: { error: "bad_character" } });
+    expect((await callLook(null, persId)).status).toBe(401);
+    const saved = await callLook(player.id, persId, { change: "draft", draftRevision: 1, look: tall });
+    expect(saved.body).not.toHaveProperty("races");
+  });
+
+  it("підраса, варіант раси й родовід з аркуша доходять до вигляду: дроу не стає світлошкірим ельфом", async () => {
+    const { player, persId } = await enterWithHero();
+    const readLineage = async () => (await callLook(player.id, persId)).body.sheet.lineage;
+    const race = await prisma.race.findFirstOrThrow({ where: { name: "ELF_2014" }, include: { subraces: true } });
+    await prisma.pers.update({ where: { persId }, data: { raceId: race.raceId, subraceId: race.subraces.find(({ name }) => name === "ELF_DARK_DROW_2014")!.subraceId } });
+    expect(await readLineage()).toBe("ELF_DARK_DROW_2014");
+    const human = await prisma.race.findFirstOrThrow({ where: { name: "HUMAN_2014" }, include: { raceVariants: true } });
+    await prisma.pers.update({ where: { persId }, data: { raceId: human.raceId, subraceId: null, raceVariants: { connect: { raceVariantId: human.raceVariants.find(({ name }) => name === "HUMAN_VARIANT")!.raceVariantId } } } });
+    expect(await readLineage()).toBe("HUMAN_VARIANT");
+    const elf = await prisma.race.findFirstOrThrow({ where: { name: "ELF_2024" }, include: { raceChoiceOptions: true } });
+    const drow = elf.raceChoiceOptions.find(({ optionNameEng }) => optionNameEng === "Drow")!;
+    await prisma.pers.update({ where: { persId }, data: { raceId: elf.raceId, raceVariants: { set: [] }, raceChoiceOptions: { connect: { optionId: drow.optionId } } } });
+    expect(await readLineage()).toBe("DROW");
   });
 
   it("дві вкладки: друга дістає відмову, нічого не затирається", async () => {

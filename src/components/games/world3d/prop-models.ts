@@ -6,8 +6,8 @@ const FOLDERS = ["/world3d/decor", "/world3d/structures"];
 type PackFile = { file: string; sha256: string };
 type Manifest = { packs: Record<string, PackFile & { near: PackFile; models: Record<string, unknown> }> };
 type Pack = { url: string; nearUrl: string; isLate: boolean };
-/// Дрібне начиння кімнат і двору: перший керований кадр на телефоні його не чекає.
-const LATE_PACKS = new Set(["hall", "wall", "yard"]);
+/// Дрібне начиння кімнат і двору, мішки й човен: перший керований кадр на телефоні його не чекає.
+const LATE_PACKS = new Set(["cargo", "hall", "wall", "yard"]);
 const [FIRST_RETRY_MS, LAST_RETRY_MS] = [2000, 60_000];
 
 /// Моделі живуть між входами: друга сцена не вантажить і не розпаковує їх знову.

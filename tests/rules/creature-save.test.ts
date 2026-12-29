@@ -135,6 +135,16 @@ describe("ряткидок без шкоди накладає стан при п
     expect(resolveCreatureSave({ creature: creature({ conditionImmunity: "Окамʼянілий" }), conditions: [], effect: { ...honey, condition: "petrified" }, dc: 17, rolledDamage: 0, d20Pair: [1, 1] })).not.toHaveProperty("condition");
   });
 
+  it("шкода без виду: опори, вразливості й імунітети не діють, несприйнятливість до стану гасить лише стан", () => {
+    const spikes = { ...honey, isHalfOnSave: true };
+    const guarded = creature({ damageImmunity: "вогонь, отрута", damageResistance: "колючі", damageVulnerability: "дробляча", conditionImmunity: "скований" });
+    const failed = resolveCreatureSave({ creature: guarded, conditions: [], effect: spikes, dc: 17, rolledDamage: 13, d20Pair: [1, 1] });
+    expect(failed).toMatchObject({ isSaved: false, defense: null, damage: 13 });
+    expect(failed).not.toHaveProperty("condition");
+    expect(resolveCreatureSave({ creature: guarded, conditions: [], effect: spikes, dc: 5, rolledDamage: 13, d20Pair: [19, 1] })).toMatchObject({ isSaved: true, damage: 6 });
+    expect(resolveCreatureSave({ creature: creature(), conditions: [], effect: spikes, dc: 17, rolledDamage: 13, d20Pair: [1, 1] })).toMatchObject({ damage: 13, condition: "restrained" });
+  });
+
   it("автоматичний провал паралізованого теж накладає стан", () => {
     expect(resolveCreatureSave({ creature: null, conditions: ["paralyzed"], effect: honey, dc: 5, rolledDamage: 0, d20Pair: [20, 20] })).toMatchObject({ isAutoFail: true, condition: "restrained" });
   });

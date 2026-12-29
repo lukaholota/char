@@ -1,6 +1,7 @@
 import { diceService } from "@/lib/components/dice/diceService";
 import { warmDiceBox } from "@/lib/components/dice/start-dice-box";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
+import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import { FrameBudget, STEPS, type Step, type Thrift } from "./frame-budget";
 
 const IDLE_AFTER_SECONDS = 8;
@@ -20,7 +21,7 @@ const SLOW_MS = { desk: 22, phone: 40 };
 /// canSave — «Авто»: крім роздільності, можна поступитися й дрібницями сцени.
 type Props = { canSave?: boolean; fps?: number | null; draw(seconds: number): boolean; onScale(scale: number, thrift: Thrift): void; onReturn(): void };
 
-/// Кадри йдуть лише на видимій вкладці; у тиші рідшають, а на слабкій відеокарті падає якість, не плавність.
+/// Кадри йдуть лише на видимій вкладці, поки світ ніхто не тримає; у тиші рідшають, а на слабкій відеокарті падає якість, не плавність.
 export class WorldLoop {
   private frame = 0;
   private last = 0;
@@ -30,13 +31,15 @@ export class WorldLoop {
   private step: Step = STEPS[0];
   private shown = "1:0";
   private readonly off = new AbortController();
+  private readonly offHold: () => void;
   private budget!: FrameBudget;
   private limitGap = 0;
 
   constructor(private readonly props: Props) {
     this.limitFrames(props.fps ?? null);
-    document.addEventListener("visibilitychange", this.onVisibility, { signal: this.off.signal });
-    this.schedule();
+    document.addEventListener("visibilitychange", this.followScreen, { signal: this.off.signal });
+    this.offHold = watchWorldHold(this.followScreen);
+    if (!isWorldHeld()) this.schedule();
   }
 
   wake() {
@@ -55,6 +58,7 @@ export class WorldLoop {
   stop() {
     this.isStopped = true;
     this.off.abort();
+    this.offHold();
     cancelAnimationFrame(this.frame);
   }
 
@@ -99,9 +103,9 @@ export class WorldLoop {
     this.quietSeconds = quiet;
   }
 
-  private readonly onVisibility = () => {
+  private readonly followScreen = () => {
     cancelAnimationFrame(this.frame);
-    if (document.hidden) return;
+    if (document.hidden || isWorldHeld()) return;
     this.last = performance.now();
     this.budget.forget();
     this.wake();

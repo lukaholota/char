@@ -1,6 +1,7 @@
 import { EMPTY_RUNTIME, type CutNode, type LadderNode, type TerrainNode, type WaterNode, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
 import { listPassages, listSlits, type Passage, type Slit } from "./passages";
 import { BLOCKS_EFFECT, BLOCKS_MOVE, buildSceneSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, TERRAIN_THICKNESS, type Solid } from "./solids";
+import { createRiseSearch, type ThingRise } from "./sight/low-things";
 import { listSpiralLane } from "./spiral";
 import { rotateFlat, toRadians, type Vec3Mm } from "./units";
 
@@ -30,7 +31,9 @@ export type WorldSpace = {
   findLowestFloor: (x: number, z: number) => number;
   isBodyClear: (point: Vec3Mm, body: Body) => boolean;
   /// edgeMm — на скільки тіла менші для променя: він буває з точки просто на підлозі чи стіні. Відʼємне — більші: тоді не прослизнути між тілами, що стоять впритул.
-  isRayClear: (from: Vec3Mm, to: Vec3Mm, blocks: number, edgeMm?: number) => boolean;
+  isRayClear: (from: Vec3Mm, to: Vec3Mm, blocks: number, edgeMm?: number, isPassed?: (supportId: string) => boolean) => boolean;
+  /// Висота речі, понад яку чи крізь яку видно далі; null — стіна, плита чи земля: вони погляд спиняють завжди.
+  findThingRise: (supportId: string) => ThingRise | null;
   /// Перше, у що впирається промінь; findTopLimit ховає від променя зрізані на екрані частини, blocks лишає тільки потрібні перешкоди.
   findRayHit: (from: Vec3Mm, to: Vec3Mm, findTopLimit?: (supportId: string) => number, blocks?: number) => RayHit | null;
   /// Рівень води над точкою, якщо точка у воді.
@@ -265,8 +268,8 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
     return !ground || ground.height <= y + STEP_UP_MM || ground.height - TERRAIN_THICKNESS >= y + body.height;
   };
 
-  const isRayClear: WorldSpace["isRayClear"] = (from, to, blocks, edgeMm) => {
-    for (const solid of listSolidsAlong(from, to)) if (solid.blocks & blocks && findSolidEntry(solid, from, to, { edgeMm }) !== null) return false;
+  const isRayClear: WorldSpace["isRayClear"] = (from, to, blocks, edgeMm, isPassed) => {
+    for (const solid of listSolidsAlong(from, to)) if (solid.blocks & blocks && findSolidEntry(solid, from, to, { edgeMm }) !== null && !isPassed?.(solid.supportId)) return false;
     return findGroundCrossing(from, to, findGround) === null;
   };
 
@@ -286,7 +289,7 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
 
   const findWaterTop = ([x, y, z]: Vec3Mm) => waters.find((water) => isInsideBox(water, x, z) && y < water.at[1] && y > water.at[1] - water.size[1] - 2000)?.at[1] ?? null;
 
-  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), lanes: nodes.flatMap(listSpiralLane), slits: nodes.flatMap(listSlits).filter(([front, back]) => isRayClear(front, back, BLOCKS_EFFECT)), zones };
+  return { listSurfaces, listAllSurfaces, findSurfaceNear, findLowestFloor, isBodyClear, isRayClear, findThingRise: createRiseSearch(nodes, solids, { findRayHit, findWaterTop }), findRayHit, findWaterTop, ladders, passages: nodes.flatMap((node) => listPassages(node, runtime)), lanes: nodes.flatMap(listSpiralLane), slits: nodes.flatMap(listSlits).filter(([front, back]) => isRayClear(front, back, BLOCKS_EFFECT)), zones };
 }
 
 /// Частка відрізка, на якій промінь входить у тіло.

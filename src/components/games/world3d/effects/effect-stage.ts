@@ -52,7 +52,7 @@ export class EffectStage {
   readonly words: EffectWords;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
-  private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(), at: null as Vector3 | null, meters: 0 }));
+  private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
   private nextFlash = 0;
   private readonly veilSample = buildVeilSample();
   private owner = 0;
@@ -71,8 +71,8 @@ export class EffectStage {
     this.flash = new EffectFlash(shared, this.clock);
     this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
-    this.sparks = new EffectSparks(this.clock, this.depth, isLight);
-    this.ribbons = new EffectRibbons(this.clock, this.depth, base.isCalm);
+    this.sparks = new EffectSparks(shared.uDaylight, this.clock, this.depth, isLight);
+    this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.ward = new EffectWard(this.clock);
@@ -91,6 +91,11 @@ export class EffectStage {
     free.until = until;
     free.map.measure(this.base.stage.space, volume);
     return free.map;
+  }
+
+  /// Мірка зони — десятки мілісекунд на слабкому процесорі, тож рахуємо її під замах, а не в кадрі вильоту. Місце лишається вільним, і показ бере його ж.
+  measureAhead(volume: SpellVolume) {
+    this.measureReach(volume, -1);
   }
 
   /// Спалах не світить крізь стіну: у кожного місця своя, грубша мірка на всю дальність світла.

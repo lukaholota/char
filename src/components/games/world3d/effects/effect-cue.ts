@@ -5,7 +5,7 @@ import type { SpellVolume } from "@/rules/world3d/volumes";
 import type { SoundCue } from "../sound/sound-cue";
 
 export type EffectOutcome = "hit" | "miss" | "saved" | "healed" | null;
-export type EffectTarget = { key: string; feet: Vector3; height: number; outcome: EffectOutcome };
+export type EffectTarget = { key: string; feet: Vector3; height: number; radius?: number; outcome: EffectOutcome };
 /// Що сталося, без знання про сервер і кидки: постановка складає подію, програвач показує.
 export type EffectCue = {
   ruleset: Ruleset;
@@ -35,8 +35,8 @@ export type SustainedAura = { key: string; spell: string; ruleset: Ruleset; choi
 export interface EffectPlayer {
   /// false — ефекти ще їдуть або гріються.
   isReady(): boolean;
-  /// Замах у секундах і звуки показу, відомі до його початку.
-  prepare(cue: EffectCue): { windup: number; sounds: readonly SoundCue[] };
+  /// Замах, головний удар (секунди від `play`) і звуки показу, відомі до його початку.
+  prepare(cue: EffectCue): { windup: number; impact: number; sounds: readonly SoundCue[] };
   play(cue: EffectCue): EffectRun;
   /// Повний перелік чинних аур: чого в ньому немає, те згасає.
   sustain(auras: readonly SustainedAura[]): void;

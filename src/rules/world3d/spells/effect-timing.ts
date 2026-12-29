@@ -20,7 +20,9 @@ export function repeatShots<Target>({ steps }: EffectPresentation, dice: number 
   return count === 1 ? targets : targets.flatMap((target) => Array.from({ length: count }, () => target));
 }
 
-export const findFlightMs = ({ metersPerSecond, minMs, maxMs }: FlightStep, meters: number) => Math.min(maxMs, Math.max(minMs, (meters / metersPerSecond) * 1000));
+/// Разом із замахом наслідок видно за секунду після кубиків навіть через усе поле.
+export const LONGEST_FLIGHT_MS = 450;
+export const findFlightMs = ({ metersPerSecond, minMs, maxMs }: FlightStep, meters: number) => Math.min(maxMs, LONGEST_FLIGHT_MS, Math.max(minMs, (meters / metersPerSecond) * 1000));
 
 export const findStart = (from: EffectStep["from"], windupMs: number, impact: number) => (from === "start" ? 0 : from === "flight" ? windupMs : impact);
 

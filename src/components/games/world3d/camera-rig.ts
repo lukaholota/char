@@ -1,10 +1,16 @@
 import { PerspectiveCamera, Vector3 } from "three";
+import { findRiseSpeed, OPEN_VIEW, type ClearView } from "@/rules/world3d/camera-height";
 
 /// 15–85°: нижче камера лягає на землю, вище губиться, де верх кадру.
 const PITCH = { min: 0.262, max: 1.484 };
 const DISTANCE = { min: 3.2, max: 78 };
 const PAN_LIMIT = 90;
 const EASE_RATE = 14;
+/// Рельєф відсуває камеру спокійніше, ніж рука.
+const CLEAR_RATE = 6;
+/// Скелю камера обходить швидше, ніж іде за пагорбом: інакше герой губиться довше за чверть секунди.
+const CLEAR_HURRY = 1.35;
+const ABOVE_GROUND = 0.6;
 
 export type Outlook = { target: Vector3; yaw: number; pitch: number; distance: number };
 
@@ -15,8 +21,14 @@ export class CameraRig {
   readonly want: Outlook = { target: new Vector3(), yaw: 0.6, pitch: 0.82, distance: 24 };
   isCalm = false;
   isMoving = false;
-  /// Найменший нахил, за якого земля не стає між камерою й ціллю; бажаний нахил людини при цьому не псується.
-  clearPitch: number = PITCH.min;
+  /// Рельєф лише піднімає погляд цілком або підводить камеру ближче: нахил і поворот належать гравцеві.
+  clear: ClearView = OPEN_VIEW;
+  /// Найшвидше, що ціль іде за землею, м/с; політ до обраного місця межі не має.
+  riseSpeed = Infinity;
+  /// Нижче за цю висоту над точкою мапи камера не стоїть.
+  findGroundCover: ((x: number, z: number) => number | null) | null = null;
+  private eased: ClearView = OPEN_VIEW;
+  private isPlacedAnew = true;
   /// «Очима героя»: камера стоїть у точці очей і лише повертається.
   private eyes: { at: Vector3; pitch: number } | null = null;
 
@@ -29,10 +41,12 @@ export class CameraRig {
 
   look(outlook: Partial<Outlook>, isInstant = false) {
     if (outlook.target) this.want.target.copy(outlook.target);
+    if (outlook.target) this.riseSpeed = Infinity;
     this.want.yaw = outlook.yaw ?? this.want.yaw;
     this.want.pitch = clamp(outlook.pitch ?? this.want.pitch, PITCH.min, PITCH.max);
     this.want.distance = clamp(outlook.distance ?? this.want.distance, DISTANCE.min, DISTANCE.max);
     if (!isInstant) return;
+    this.isPlacedAnew = true;
     this.now.target.copy(this.want.target);
     Object.assign(this.now, { yaw: this.want.yaw, pitch: this.want.pitch, distance: this.want.distance });
   }
@@ -45,8 +59,15 @@ export class CameraRig {
 
   slide(right: number, back: number) {
     const [sin, cos] = [Math.sin(this.now.yaw), Math.cos(this.now.yaw)];
-    this.want.target.x = clamp(this.want.target.x + right * cos + back * sin, -PAN_LIMIT, PAN_LIMIT);
-    this.want.target.z = clamp(this.want.target.z - right * sin + back * cos, -PAN_LIMIT, PAN_LIMIT);
+    this.moveTarget(right * cos + back * sin, back * cos - right * sin);
+  }
+
+  /// Ціль, що вже за краєм (герой пішов далі), назад не смикається, але й не тікає.
+  private moveTarget(byX: number, byZ: number) {
+    const { target } = this.want;
+    const [reachX, reachZ] = [target.x, target.z].map((side) => Math.max(PAN_LIMIT, Math.abs(side)));
+    target.x = clamp(target.x + byX, -reachX, reachX);
+    target.z = clamp(target.z + byZ, -reachZ, reachZ);
   }
 
   turn(deltaYaw: number, deltaPitch: number) {
@@ -60,8 +81,7 @@ export class CameraRig {
     this.look({ distance: before * factor });
     if (!towards) return;
     const share = 1 - this.want.distance / before;
-    this.want.target.x += (towards.x - this.want.target.x) * share;
-    this.want.target.z += (towards.z - this.want.target.z) * share;
+    this.moveTarget((towards.x - this.want.target.x) * share, (towards.z - this.want.target.z) * share);
   }
 
   resize(aspect: number) {
@@ -78,16 +98,40 @@ export class CameraRig {
   update(seconds: number) {
     const share = this.isCalm ? 1 : 1 - Math.exp(-seconds * EASE_RATE);
     const { now, want } = this;
-    const pitch = Math.max(want.pitch, this.clearPitch);
+    this.easeClear(seconds);
+    const [distance, pitch] = [want.distance * this.eased.share, Math.max(want.pitch, this.clear.pitch)];
+    const { y } = now.target;
     now.target.lerp(want.target, share);
+    if (!this.isCalm && this.riseSpeed < Infinity) now.target.y = clamp(now.target.y, y - this.riseSpeed * seconds, y + this.riseSpeed * seconds);
     now.yaw += (want.yaw - now.yaw) * share;
     now.pitch += (pitch - now.pitch) * share;
-    now.distance += (want.distance - now.distance) * share;
-    this.isMoving = now.target.distanceToSquared(want.target) > 1e-5 || Math.abs(now.yaw - want.yaw) + Math.abs(now.pitch - pitch) > 1e-4 || Math.abs(now.distance - want.distance) > 1e-3;
+    now.distance += (distance - now.distance) * share;
+    const isClearing = Math.abs(this.eased.lift - this.clear.lift) + Math.abs(this.eased.share - this.clear.share) > 1e-3;
+    this.isMoving = isClearing || now.target.distanceToSquared(want.target) > 1e-5 || Math.abs(now.yaw - want.yaw) + Math.abs(now.pitch - pitch) > 1e-4 || Math.abs(now.distance - distance) > 1e-3;
     if (this.eyes) return this.standInEyes(this.eyes);
-    this.camera.position.copy(this.findPosition(now, now.pitch));
-    this.camera.lookAt(now.target);
-    this.camera.updateMatrixWorld();
+    this.place(this.camera, now, this.eased.lift);
+  }
+
+  /// Там, де камера спиниться, а не де вона зараз.
+  placeAhead(camera: PerspectiveCamera) {
+    const { want, clear } = this;
+    this.place(camera, { ...want, distance: want.distance * clear.share, pitch: Math.max(want.pitch, clear.pitch) }, clear.lift);
+  }
+
+  private place(camera: PerspectiveCamera, outlook: Outlook, lift: number) {
+    const { x, y, z } = this.findPosition(outlook, outlook.pitch);
+    const raised = Math.max(lift, (this.findGroundCover?.(x, z) ?? -Infinity) + ABOVE_GROUND - y);
+    camera.position.set(x, y + raised, z);
+    camera.lookAt(outlook.target.x, outlook.target.y + raised, outlook.target.z);
+    camera.updateMatrixWorld();
+  }
+
+  private easeClear(seconds: number) {
+    const share = this.isCalm || this.isPlacedAnew ? 1 : 1 - Math.exp(-seconds * CLEAR_RATE);
+    const most = share === 1 ? Infinity : findRiseSpeed(this.now.distance) * CLEAR_HURRY * seconds;
+    const { eased, clear } = this;
+    this.isPlacedAnew = false;
+    this.eased = { ...clear, lift: eased.lift + clamp((clear.lift - eased.lift) * share, -most, most), share: eased.share + (clear.share - eased.share) * share };
   }
 
   private standInEyes({ at, pitch }: { at: Vector3; pitch: number }) {

@@ -4,6 +4,7 @@ import { buildOpeningKey, isHatchOpen, isLightOn, type TrapState, type WorldNode
 import { isInsideVolume, type Body, type WorldSpace } from "./space";
 import { findDistanceMm, type Vec3Mm } from "./units";
 
+export const TRAP_STOP = "Стійте: майстер вирішує, що сталося";
 export const PASSAGE_USES = ["portal", "descent", "exit"] as const;
 const isPassageUse = (use: ZoneNode["use"]) => PASSAGE_USES.some((known) => known === use);
 
@@ -128,6 +129,17 @@ export function tripTrap(runtime: WorldRuntime, trapId: string, actorKey: string
   const known = runtime.traps?.[trapId];
   if (known && (known.state !== "waiting" || known.actors?.includes(actorKey))) return runtime;
   return { ...runtime, traps: { ...runtime.traps, [trapId]: { callId, ...known, state: "waiting", actors: [...(known?.actors ?? []), actorKey] } } };
+}
+
+/// Публікація ставить пастку під фігуру або фігуру в пастку без ходу. Хто стояв у цій самій пастці й раніше, спершу має вийти.
+export function tripPublishedTraps(runtime: WorldRuntime, before: readonly WorldNode[], after: readonly WorldNode[], allies: readonly { key: string; from: Vec3Mm; to: Vec3Mm }[], makeCallId: () => string): WorldRuntime {
+  const traps = listArmedTraps(after, runtime);
+  const old = new Map(listTraps(before, runtime).map(({ zone }) => [zone.id, zone]));
+  const wasInside = (id: string, at: Vec3Mm) => { const zone = old.get(id); return zone !== undefined && isInsideVolume(zone, at); };
+  return allies.reduce((tripped, { key, from, to }) => {
+    const trap = traps.find((zone) => isInsideVolume(zone, to) && !wasInside(zone.id, from));
+    return trap ? tripTrap(tripped, trap.id, key, makeCallId()) : tripped;
+  }, runtime);
 }
 
 /// Ключ один на картку й учасника: дві вкладки майстра дають той самий, і кімната приймає лише перший кидок.

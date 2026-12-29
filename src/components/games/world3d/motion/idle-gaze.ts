@@ -5,9 +5,9 @@ const FAR = 4;
 const HOLD_SECONDS = [2.6, 7.5] as const;
 /// Від середини: вбік, вище й нижче очей, радіани.
 const ASIDE = [0.22, 0.55] as const;
-const HEIGHT = [-0.16, 0.05] as const;
+const HEIGHT = [-0.05, 0.07] as const;
 
-/// Коли дивитися ні на кого, погляд блукає: то на один бік, то на другий, зрідка просто вперед.
+/// Коли дивитися ні на кого, погляд блукає: то на один бік, то на другий, а найчастіше просто вперед.
 export class IdleGaze {
   private dice: number;
   private aside: number;
@@ -30,7 +30,7 @@ export class IdleGaze {
 
   private pickSpot() {
     this.left = this.roll(HOLD_SECONDS);
-    this.aside = this.roll([0, 1]) < 0.18 ? 0 : -Math.sign(this.aside || 1) * this.roll(ASIDE);
+    this.aside = this.roll([0, 1]) < 0.4 ? 0 : -Math.sign(this.aside || 1) * this.roll(ASIDE);
     this.height = this.roll(HEIGHT);
   }
 

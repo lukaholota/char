@@ -5,7 +5,7 @@ type FieldsByKind = { [Kind in WorldNodeKind]: readonly (keyof NodeOf<Kind>)[] }
 
 const COMMON_FIELDS = ["id", "kind", "at", "yaw"] as const;
 type GmField = "name" | "group" | "level" | "isSecret" | "isLocked" | "isBarred" | "target" | "trap";
-const OPENING_FIELDS = ["id", "kind", "at", "width", "height", "sill", "isOpen", "hasCurtain", "isCurtained"] as const satisfies readonly (keyof WallOpening)[];
+const OPENING_FIELDS = ["id", "kind", "at", "width", "height", "sill", "isOpen", "hasCurtain", "isCurtained", "hinge", "swing", "leaves"] as const satisfies readonly (keyof WallOpening)[];
 
 /// Що гравець дізнається про вузол. Поля поза переліком до нього не доходять, тож нове поле майстра не витече саме.
 const PLAYER_FIELDS = {
@@ -18,11 +18,11 @@ const PLAYER_FIELDS = {
   ladder: ["size", "material"],
   roof: ["size", "material", "shape"],
   bridge: ["size", "style", "rise", "drop"],
-  block: ["size", "material", "shape"],
+  block: ["size", "material", "shape", "picture", "pictureFrame", "isSeeThrough"],
   hatch: ["size", "material", "isOpen"],
-  prop: ["model", "scale", "tint", "pulls"],
+  prop: ["model", "scale", "stretch", "tint", "tilt", "pulls"],
   light: ["style", "color", "power", "reach", "isOff"],
-  zone: ["size", "use"],
+  zone: ["size", "use", "sound"],
   asset: ["assetId", "version", "size", "scale", "isPassable"],
 } as const satisfies FieldsByKind;
 
@@ -64,7 +64,7 @@ const projectOpenings = (node: WallNode, runtime: WorldRuntime): WallNode["openi
     .map((opening) => pickFields(opening, OPENING_FIELDS));
 
 function projectSettings({ hour, weather, windPercent, isUnderground, ground, sight, underlay, levels }: WorldSettings, nodes: readonly WorldNode[]): WorldSettings {
-  return { hour, weather, windPercent, isUnderground, ground, ...(sight ? { sight } : {}), ...(underlay?.shownTo === "all" ? { underlay } : {}), levels: projectLevels(levels, nodes) };
+  return { hour, weather, windPercent, isUnderground, ground, ...(sight ? { sight } : {}), ...(underlay?.shownTo === "all" || underlay?.shownTo === "seen" ? { underlay } : {}), levels: projectLevels(levels, nodes) };
 }
 
 /// Поверх, на якому гравцеві ще нічого не видно, видав би таємний льох; назву поверху майстер писав для себе.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,9 +18,10 @@ interface ArmorCustomizeModalProps {
   persArmor: PersArmorWithArmor;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  itemActions?: ReactNode;
 }
 
-export default function ArmorCustomizeModal({ persArmor, open, onOpenChange }: ArmorCustomizeModalProps) {
+export default function ArmorCustomizeModal({ persArmor, open, onOpenChange, itemActions }: ArmorCustomizeModalProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -270,6 +271,8 @@ export default function ArmorCustomizeModal({ persArmor, open, onOpenChange }: A
               onCheckedChange={(val) => setFormData({ ...formData, isProficient: val })}
             />
           </div>
+
+          {itemActions}
 
           <div className="flex gap-2 pt-4">
             <Button 

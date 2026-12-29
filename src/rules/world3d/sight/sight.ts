@@ -8,8 +8,9 @@ import { findZoneRule } from "../spells/zone-rules";
 import { listBodyPoints, type VolumeTarget } from "../volumes";
 import { blockRays, listZoneSpots, type ZoneShape } from "../zone-space";
 import { buildLightReader, findSkyLighting, listShiningLamps, type PointLight, type WorldLamp } from "./light";
+import { findPassedThings } from "./low-things";
 
-export type SightEye = { at: Vec3Mm; body: Body; darkvisionFeet: number; isBlinded?: boolean };
+export type SightEye = { at: Vec3Mm; body: Body; darkvisionFeet: number; isBlinded?: boolean; isProne?: boolean };
 export type WorldSightInput = { space: WorldSpace; document: WorldDocument; runtime: WorldRuntime; eyes: readonly SightEye[]; carried?: readonly WorldLamp[]; zones?: readonly ZoneShape[] };
 /// Точку на поверхні питають трохи над нею: сама поверхня теж спиняє погляд.
 /// isZoneSeen — сама хмара чи стіна себе не ховає; ту, що світиться, видно й у темряві.
@@ -26,9 +27,12 @@ export const findCarriedLamp = ({ at, body }: VolumeTarget, { brightFeet, dimFee
 export function buildWorldSight({ space, document, runtime, eyes, carried = [], zones = [] }: WorldSightInput): WorldSightView {
   const things = new Set(document.nodes.filter(({ kind }) => kind === "prop" || kind === "asset").map(({ id }) => id));
   const readLight = buildLightReader(space, findSkyLighting(document.settings), [...listShiningLamps(document, runtime), ...carried], (id) => things.has(id));
-  const placed = eyes.map((eye) => ({ ...eye, point: findEyePoint(eye.at, eye.body) }));
+  const placed = eyes.map((eye) => {
+    const point = findEyePoint(eye.at, eye.body, eye.isProne);
+    return { ...eye, point, isPassed: findPassedThings(space, point, eye.at[1]) };
+  });
   const veiled = blockRays(space, zones);
-  const isSeenBy = (eye: (typeof placed)[number], point: Vec3Mm, rays = veiled) => (!eye.isBlinded || isInOwnCell(eye.at, point)) && rays.isRayClear(eye.point, point, BLOCKS_SIGHT);
+  const isSeenBy = (eye: (typeof placed)[number], point: Vec3Mm, rays = veiled) => (!eye.isBlinded || isInOwnCell(eye.at, point)) && rays.isRayClear(eye.point, point, BLOCKS_SIGHT, undefined, eye.isPassed);
 
   function findPointSight(point: Vec3Mm, rays = veiled): PointSight {
     const seeing = placed.filter((eye) => isSeenBy(eye, point, rays));

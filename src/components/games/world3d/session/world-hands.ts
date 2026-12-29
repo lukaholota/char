@@ -43,6 +43,7 @@ export class WorldHands {
   private readonly rollAim: WorldRollAim;
   private choices: Choice[] = [];
   private hoverSpot: ScreenSpot | null = null;
+  private mouseSpot: ScreenSpot | null = null;
   private lastSpot: ScreenSpot | null = null;
   private hoverIn = 0;
   /// Куди стрілки довели ціль, хоч би й шляху туди не було: так вони переступають перешкоду.
@@ -76,7 +77,7 @@ export class WorldHands {
   }
 
   hover(spot: ScreenSpot | null) {
-    this.hoverSpot = spot;
+    this.hoverSpot = this.mouseSpot = spot;
     if (spot) this.lastSpot = spot;
     else this.paintHover(null);
   }
@@ -207,11 +208,11 @@ export class WorldHands {
     if (reply && group.isAt(goal)) group.dropGoal();
   }
 
-  async send(order: WorldOrder, retry = () => void this.send(order)): Promise<WorldMoveResult | true | null> {
+  async send(order: WorldOrder, retry = () => void this.send(order), ownId?: string): Promise<WorldMoveResult | true | null> {
     const { hud, sync } = this.kit;
     if (hud.getState().isBusy) return null;
     hud.setState({ isBusy: true, problem: null });
-    const reply = await sync.order(order);
+    const reply = await sync.order(order, ownId);
     hud.setState(sync.isTableBusy ? { isBusy: false, problem: TABLE_BUSY, retry } : { isBusy: false });
     void sync.refresh();
     if (!reply) return null;
@@ -243,8 +244,11 @@ export class WorldHands {
       const fresh = this.kit.listThings().find(({ key }) => key === thing.thing.key);
       hud.setState({ thing: fresh ? { thing: fresh, reach: this.findReach(fresh) } : null });
     }
+    if (this.choices.some((choice) => this.isStale(choice))) this.closeChoices();
     aim.refresh();
     this.refreshNearby();
+    /// Світ міг змінитися під нерухомою мишею; ціль, яку ведуть клавіші, миша не перебиває.
+    if (!aim.cast && !isTargeting() && !this.choices.length) this.hoverSpot ??= this.mouseSpot;
   }
 
   update(seconds: number) {
@@ -280,14 +284,18 @@ export class WorldHands {
     if (useMapTargetingStore.getState().targeting) return picked.kind === "actor" ? this.rollAim.pick(picked.key) : undefined;
     if (picked.kind === "actor" && (isAdditive || this.group.isActive())) return this.toggleMember(picked.key);
     if (this.group.isActive()) return picked.kind === "ground" ? this.leadGroup(picked.at) : undefined;
-    if (picked.kind === "actor") return this.select(hud.getState().selectedKey === picked.key ? null : picked.key);
+    if (picked.kind === "actor") {
+      const isChosen = hud.getState().selectedKey !== picked.key;
+      this.select(isChosen ? picked.key : null);
+      return hud.setState({ picked: isChosen ? { key: picked.key } : null });
+    }
     if (picked.kind === "thing") return this.inspect(picked.thing);
     if ((isAdditive || this.route.hasQueuedEdits()) && this.route.queueEdit(() => this.act(picked, isAdditive))) return;
     this.closeThing();
     if (isAdditive) this.route.pin();
     if (this.route.isAt(picked.at)) return isAdditive ? undefined : void this.confirmMove();
     const mover = this.findMover();
-    if (!mover) return hud.setState({ problem: "Оберіть, хто йде" });
+    if (!mover) return this.kit.navigator.lookInto(picked.at) ? undefined : hud.setState({ problem: "Оберіть, хто йде" });
     if (hud.getState().selectedKey !== mover.key) this.select(mover.key);
     crew.mark({ selectedKey: mover.key });
     this.cursor = null;
@@ -442,6 +450,12 @@ export class WorldHands {
     if (picked.kind === "thing") return { label: picked.thing.name, note: null };
     const rise = picked.at[1] - fromY;
     return { label: "Стати тут", note: Math.abs(rise) < SAME_LEVEL_MM ? "цей рівень" : `на ${formatFeet(Math.abs(rise))} ${rise > 0 ? "вище" : "нижче"}` };
+  }
+
+  /// Перелік стоїть, доки людина вибирає, а річ із нього майстер може тим часом сховати чи перейменувати.
+  private isStale({ picked, label }: Choice): boolean {
+    if (picked.kind === "actor") return this.kit.crew.find(picked.key)?.person.name !== label;
+    return picked.kind === "thing" && !this.kit.listThings().some(({ key, name }) => key === picked.thing.key && name === label);
   }
 
   private closeChoices() {

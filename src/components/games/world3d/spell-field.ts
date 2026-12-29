@@ -1,4 +1,4 @@
-import { Box3, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping, Vector3, Vector4 } from "three";
+import { Box3, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat, RepeatWrapping, Vector3, Vector4 } from "three";
 import { BLOCKS_EFFECT } from "@/rules/world3d/solids";
 import type { WorldSpace } from "@/rules/world3d/space";
 import type { Vec3Mm } from "@/rules/world3d/units";
@@ -14,13 +14,15 @@ const DEFAULT_WALL_WIDTH_FEET = 1;
 const BENDS = { straight: 0, ring: 1, dome: 2 };
 
 /// Як далеко зона дістає в кожному напрямку: стіна чи перекриття обрізають її так само, як у правилах.
+/// Друге число — для хмар: дим лежить на воді, а сліди й розмітка видні й на дні броду.
 export class ReachMap {
   readonly texture: DataTexture;
   private readonly values: Uint16Array<ArrayBuffer>;
+  private measured: { space: WorldSpace; key: string } | null = null;
 
   constructor(private readonly columns = 96, private readonly rows = 48) {
-    this.values = new Uint16Array(columns * rows);
-    this.texture = new DataTexture(this.values, columns, rows, RedFormat, HalfFloatType);
+    this.values = new Uint16Array(columns * rows * 2);
+    this.texture = new DataTexture(this.values, columns, rows, RGFormat, HalfFloatType);
     this.texture.wrapS = RepeatWrapping;
     this.texture.minFilter = LinearFilter;
     this.texture.magFilter = LinearFilter;
@@ -28,6 +30,9 @@ export class ReachMap {
 
   /// Промінь не довший, ніж сама зона в цьому напрямку: для конуса й лінії більшість напрямків порожні.
   measure(space: WorldSpace, volume: SpellVolume, origin: Vec3Mm = volume.origin) {
+    const key = JSON.stringify([volume, origin]);
+    if (this.measured?.space === space && this.measured.key === key) return;
+    this.measured = { space, key };
     const open = findFieldReach(volume) * OPEN_SHARE;
     const forward = findDirection(volume.yaw, volume.pitch);
     for (let row = 0; row < this.rows; row += 1) {
@@ -37,8 +42,12 @@ export class ReachMap {
         const [x, y, z] = [Math.cos(turn) * Math.sin(slope), Math.cos(slope), Math.sin(turn) * Math.sin(slope)];
         const meters = findRayLength(volume, x * forward[0] + y * forward[1] + z * forward[2]);
         const reach = meters * 1000;
-        const hit = reach > 0 ? space.findRayHit(origin, [origin[0] + x * reach, origin[1] + y * reach, origin[2] + z * reach], undefined, BLOCKS_EFFECT) : null;
-        this.values[row * this.columns + column] = DataUtils.toHalfFloat(hit ? hit.share * meters : open);
+        const end: Vec3Mm = [origin[0] + x * reach, origin[1] + y * reach, origin[2] + z * reach];
+        const hit = reach > 0 ? space.findRayHit(origin, end, undefined, BLOCKS_EFFECT) : null;
+        const solid = hit ? hit.share * meters : open;
+        const cell = (row * this.columns + column) * 2;
+        this.values[cell] = DataUtils.toHalfFloat(solid);
+        this.values[cell + 1] = DataUtils.toHalfFloat(findWaterReach(space, origin, hit?.point ?? end, y) ?? solid);
       }
     }
     this.texture.needsUpdate = true;
@@ -48,12 +57,18 @@ export class ReachMap {
   read([x, y, z]: readonly [number, number, number]) {
     const column = Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 0.5) * this.columns) % this.columns;
     const row = Math.min(this.rows - 1, Math.floor((Math.acos(Math.min(1, Math.max(-1, y / Math.hypot(x, y, z)))) / Math.PI) * this.rows));
-    return DataUtils.fromHalfFloat(this.values[row * this.columns + column]);
+    return DataUtils.fromHalfFloat(this.values[(row * this.columns + column) * 2]);
   }
 
   dispose() {
     this.texture.dispose();
   }
+}
+
+/// Метри до поверхні води, під яку заходить промінь; з-під води зона росте як завжди.
+function findWaterReach(space: WorldSpace, origin: Vec3Mm, end: Vec3Mm, rise: number) {
+  const top = space.findWaterTop(end);
+  return top !== null && origin[1] > top ? (top - origin[1]) / rise / 1000 : null;
 }
 
 /// Нулі явні: `new Vector4()` дає w = 1, і матеріал малює ввімкнену кулю в точці (0, 0, 0).
@@ -132,7 +147,8 @@ function findRayLength(volume: SpellVolume, ahead: number): number {
 export const FLOOR_LIFT = "max(.35,.06*far)";
 
 export const READ_REACH = /* glsl */ `
-float readReach(sampler2D map, vec3 way){ return texture(map,vec2(atan(way.z,way.x)/6.2831853+.5,acos(clamp(way.y,-1.,1.))/3.14159265)).r; }
+vec2 readReaches(sampler2D map, vec3 way){ return texture(map,vec2(atan(way.z,way.x)/6.2831853+.5,acos(clamp(way.y,-1.,1.))/3.14159265)).rg; }
+float readReach(sampler2D map, vec3 way){ return readReaches(map,way).r; }
 float readSurfaceReach(sampler2D map, vec3 o, float far){ return max(readReach(map,o/max(far,.001)),readReach(map,normalize(o+vec3(0.,${FLOOR_LIFT},0.)))); }`;
 
 /// Метри до межі зони зсередини; відʼємне — поза нею. Та сама форма, що й у `volumes.ts`.

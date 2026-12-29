@@ -2,7 +2,7 @@ import type { LightNode, PropNode, WallNode, WorldNode } from "../nodes";
 import { buildPropLight } from "../prop-lights";
 import { findFlatDistanceMm, placeLocal, rotateFlat, roundVec, type Vec3Mm } from "../units";
 import type { MakeId } from "./document";
-import { findGap, findNodeBox, type NodeBox } from "./node-box";
+import { findGap, findNodeBox, isPointInBox, type NodeBox } from "./node-box";
 import { isDoorway } from "./openings";
 import { createDice } from "./scatter";
 import { cleanYaw } from "./transform";
@@ -12,7 +12,8 @@ import { buildVignette } from "./vignettes";
 export const HALL = "hall";
 export type HallTrouble = { short: string; advice: string };
 /// findHook — точка підвісу під балкою чи стелею над цим місцем; назви груп дає редактор, щоб вони не збіглися з наявними.
-export type HallPlan = { at: Vec3Mm; seed: number; level?: string; nameGroup: (name: string) => string; findHook: (at: Vec3Mm) => Vec3Mm | null };
+export type FloorSpot = { at: Vec3Mm; level?: string };
+export type HallPlan = FloorSpot & { seed: number; nameGroup: (name: string) => string; findHook: (at: Vec3Mm) => Vec3Mm | null };
 export type Hall = { nodes: WorldNode[]; covers: (at: Vec3Mm) => boolean };
 
 const NO_ROOM: HallTrouble = { short: "Тут немає кімнати", advice: "Натисніть на підлогу між стінами, що замикаються." };
@@ -38,9 +39,9 @@ const HOOK_TRIES = [[0, 0], [600, 0], [-600, 0], [0, 600], [0, -600]] as const;
 /// Слабший за ліхтар із панелі: головним у залі лишається вогнище, а кути темніші.
 const LAMP = { style: "lantern", color: 0xffb765, power: 26, reach: 5500 } as const;
 
-const put = (model: VignettePart["model"], x: number, z: number, yaw = 180, above = 0): VignettePart => ({ model, at: [x, z], yaw, ...(above && { above }) });
+export const put = (model: VignettePart["model"], x: number, z: number, yaw = 180, above = 0): VignettePart => ({ model, at: [x, z], yaw, ...(above && { above }) });
 const BAR_FROM_M2 = 70;
-const buildCorner = (name: string, parts: readonly VignettePart[]): Vignette => ({ name, place: "indoor", variants: [{ parts }] });
+export const buildCorner = (name: string, parts: readonly VignettePart[]): Vignette => ({ name, place: "indoor", variants: [{ parts }] });
 /// Осі кутка: стіна на z = 0, зала — у бік +z.
 const HEARTH = buildCorner("Вогнище", [put("hearth", 0, 470), put("firewood", 1950, 320), put("rug", 0, 2150), put("armchair", -950, 2350, 335), put("armchair", 950, 2350, 25)]);
 /// Коли з кріслами й килимом другому столові тісно, лишається саме вогнище.
@@ -89,7 +90,10 @@ function arrange(nodes: readonly WorldNode[], room: Room, missing: readonly Vign
 function arrangeWith(nodes: readonly WorldNode[], room: Room, wanted: readonly Vignette[], tables: number, plan: HallPlan): Layout {
   const corners: Corner[] = [];
   const findTaken = (): Room => ({ ...room, taken: [...room.taken, ...corners.flatMap(({ parts }) => parts)] });
-  for (const corner of wanted) corners.push(...(placeCorner(nodes, findTaken(), corner, plan) ?? []));
+  for (const corner of wanted) {
+    const placed = placeCorner(nodes, findTaken(), corner, plan);
+    if (placed) corners.push(placed);
+  }
   const least = Math.min(tables, findLeastTables(room));
   let seats: Seat[] = [];
   for (const gaps of room.areaM2 < TABLE_AREA_M2 ? [WIDE, SNUG] : [WIDE, CLOSE]) {
@@ -100,7 +104,7 @@ function arrangeWith(nodes: readonly WorldNode[], room: Room, wanted: readonly V
 }
 
 /// Заливка підлоги від точки до стін: отвір у стіні теж межа. Клітини прибиті до світу, тож з будь-якого місця кімнати план той самий.
-function findRoom(nodes: readonly WorldNode[], at: Vec3Mm): Room | null {
+export function findRoom(nodes: readonly WorldNode[], at: Vec3Mm): Room | null {
   const floor = at[1];
   const walls = nodes.filter((node): node is WallNode => node.kind === "wall").filter(({ at: [, y], size }) => y < floor + REACH_UP_MM && y + size[1] > floor + REACH_UP_MM);
   const isWalls = walls.map(buildInside);
@@ -122,7 +126,8 @@ function findRoom(nodes: readonly WorldNode[], at: Vec3Mm): Room | null {
   return {
     cells: cells.sort((a, b) => a[0] - b[0] || a[2] - b[2]), walls, wallBoxes: walls.map(findNodeBox),
     has: ([x, , z]) => seen.has(key(Math.round(x / CELL_MM), Math.round(z / CELL_MM))),
-    taken: [...listStanding(nodes, floor), ...listGaps(nodes, floor), ...doors],
+    /// Дрова під навісом за стіною кімнату не займають.
+    taken: [...[...listStanding(nodes, floor), ...listGaps(nodes, floor)].filter((box) => cells.some(([x, , z]) => isPointInBox(box, x, z, CELL_MM / 2))), ...doors],
     areaM2: (cells.length * CELL_MM ** 2) / 1e6,
   };
 }
@@ -148,7 +153,7 @@ const listGaps = (nodes: readonly WorldNode[], floor: number): NodeBox[] => node
 });
 
 /// Вздовж стіни, де за спиною немає отворів; що далі від дверей та іншого кутка, то краще.
-function placeCorner(nodes: readonly WorldNode[], room: Room, corner: Vignette, plan: HallPlan): Corner[] | null {
+export function placeCorner(nodes: readonly WorldNode[], room: Room, corner: Vignette, plan: FloorSpot): Corner | null {
   const build = (at: Vec3Mm, yaw: number) => buildGroup(nodes, corner, 0, at, yaw, plan, "", () => "", true);
   const half = Math.max(...build([0, plan.at[1], 0], 0).parts.map(({ center, size }) => Math.abs(center[0]) + size[0] / 2));
   const marks = room.taken.map(({ center }) => center);
@@ -165,7 +170,7 @@ function placeCorner(nodes: readonly WorldNode[], room: Room, corner: Vignette, 
   const spot = spots.sort((a, b) => findRoomy(b.at) - findRoomy(a.at)).find(({ at, yaw, wall }) =>
     isFree(room, build(at, yaw).parts, room.walls.filter((other) => other !== wall).map(findNodeBox), { passage: PASSAGE_MM, wall: 0 }));
   if (!spot) return null;
-  return [{ corner, at: spot.at, yaw: spot.yaw, parts: build(spot.at, spot.yaw).parts }];
+  return { corner, at: spot.at, yaw: spot.yaw, parts: build(spot.at, spot.yaw).parts };
 }
 
 /// Столи рівно за стінами, кожен зі своїм слабким вогником.
@@ -185,7 +190,7 @@ function seatTables(nodes: readonly WorldNode[], room: Room, count: number, plan
   const roll = createDice(plan.seed * 7919 + 31);
   const choices = listSeats(nodes, room, plan, gaps);
   let best: Seat[] = [];
-  for (let attempt = 0; attempt < ATTEMPTS && best.length < count; attempt += 1) {
+  for (let attempt = 0; attempt < ATTEMPTS && countKinds(best) < count; attempt += 1) {
     const seats: Seat[] = [];
     const findAway = (at: Vec3Mm) => (attempt ? 0 : Math.min(SPREAD_MM, ...seats.map((seat) => findFlatDistanceMm(seat.at, at))));
     for (let order = 0; order < count; order += 1) {
@@ -194,10 +199,12 @@ function seatTables(nodes: readonly WorldNode[], room: Room, count: number, plan
         .find(({ next }) => seats.every((other) => isApart(next.parts, other.parts, gaps.passage)));
       if (seat) seats.push(seat.next);
     }
-    if (seats.length > best.length) best = seats;
+    if (seats.length > best.length || (seats.length === best.length && countKinds(seats) > countKinds(best))) best = seats;
   }
   return best;
 }
+
+const countKinds = (seats: readonly Seat[]) => new Set(seats.map(({ seed }) => seed)).size;
 
 function listSeats(nodes: readonly WorldNode[], room: Room, plan: HallPlan, gaps: Gaps): Seat[] {
   const longest = room.walls.reduce((held, wall) => (wall.size[0] > held.size[0] ? wall : held));
@@ -210,7 +217,7 @@ function listSeats(nodes: readonly WorldNode[], room: Room, plan: HallPlan, gaps
   }));
 }
 
-function buildGroup(nodes: readonly WorldNode[], vignette: Vignette, seed: number, at: Vec3Mm, yaw: number, { level }: HallPlan, group: string, makeId: MakeId, isExact?: true): Group {
+export function buildGroup(nodes: readonly WorldNode[], vignette: Vignette, seed: number, at: Vec3Mm, yaw: number, { level }: FloorSpot, group: string, makeId: MakeId, isExact?: true): Group {
   const built = buildVignette({ vignette, seed, at, yaw, nodes: nodes.filter(({ kind }) => kind === "slab" || kind === "terrain"), marks: { group, ...(level && { level }) }, isExact }, makeId);
   return { nodes: built, parts: listStanding(built, at[1]) };
 }

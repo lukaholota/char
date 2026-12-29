@@ -6,6 +6,8 @@ export const CAVE_LIFE = ["mushrooms", "roots"] as const;
 export type CaveLife = (typeof CAVE_LIFE)[number];
 const CAPS: readonly Tint[] = [[0.62, 0.5, 0.36], [0.46, 0.3, 0.17], [0.7, 0.64, 0.52]];
 const ROOT: Tint = [0.5, 0.4, 0.3];
+/// Де виходить, як далеко повзе, з якої висоти й товщина: один товстий корінь і тонші навколо, рівний крок читався б огорожею.
+const ROOTS = [[-0.52, 0.7, 0.45, 0.026], [-0.1, 2.3, 1.2, 0.075], [0.06, 1.2, 0.8, 0.032], [0.58, 1.6, 0.6, 0.048]] as const;
 
 const DRAWS: Record<CaveLife, (writer: MeshWriter, dice: Dice) => void> = {
   mushrooms(writer, dice) {
@@ -22,12 +24,12 @@ const DRAWS: Record<CaveLife, (writer: MeshWriter, dice: Dice) => void> = {
   /// Корінь виходить зі стіни позаду (−Z), сходить по ній і розповзається підлогою вперед.
   roots(writer, dice) {
     writer.use({ layer: "bark", tint: ROOT });
-    for (let root = 0; root < 6; root += 1) {
-      const [side, spread, long, thick] = [(root - 2.5) * 0.2, (root - 2.5) * dice.between(0.12, 0.34), dice.between(1.1, 2.1), dice.between(0.022, 0.06)];
+    for (const [side, long, high, thick] of ROOTS) {
+      const [spread, turn] = [side * dice.between(0.2, 1.1) + dice.between(-0.2, 0.2), dice.between(0, 6.28)];
       const path = Array.from({ length: 9 }, (_, index): [number, number, number] => {
         const share = index / 8;
-        const wander = Math.sin(share * 9 + root * 2.1) * 0.07 * share;
-        return [side + spread * share * 2 + wander, 1.15 * (1 - Math.min(1, share * 2.6)) ** 2 + (share > 0.85 ? -0.05 : thick * 0.6), -0.55 + long * share];
+        const wander = Math.sin(share * (5 + long * 2) + turn) * 0.16 * share;
+        return [side + spread * share * 2 + wander, high * (1 - Math.min(1, share * 2.6)) ** 2 + (share > 0.85 ? -0.05 : thick * 0.6), -0.55 + long * share];
       });
       writer.tube(path, path.map((_, index) => thick * (1.15 - index * 0.11)), 6, { capStart: false, capEnd: false });
     }

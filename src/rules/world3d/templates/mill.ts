@@ -116,6 +116,9 @@ const STORE = "Комора";
 const TOWER_GROUP = "Вежа";
 const UPPER = { material: "plaster" as const, trim: "timber" as const };
 
+/// Комин надворі, спиною до вогнища, як у «Таверні»: усередині він забрав би прохід галереєю. Верх теж із брил: готовий димар тягне в перше відкриття ще 75 КіБ.
+const stack = (id: string, x: number, y: number, size: Vec3Mm, material: "fieldstone" | "ashlar", z = -2400): WorldNode => ({ id: `mill-stack-${id}`, kind: "block", at: [x, y, z], yaw: 0, size, material, shape: "box", group: MILL });
+
 const HATCH_HOLE: RectHole = { x: -2400 - MID_X, z: -9400 - MID_Z, w: 1300, d: 1300 };
 const STAIR_HOLE: RectHole = { x: -8550 - MID_X, z: -10_500 - MID_Z, w: 3300, d: 1500 };
 const HALL_HOLE: RectHole = { x: -5900 - MID_X, z: -5200 - MID_Z, w: 4800, d: 5600 };
@@ -127,7 +130,7 @@ function buildMill(): WorldNode[] {
     { id: "mill-cut", kind: "cut", at: [-4200, CELLAR_MM - 200, -8000], yaw: 0, size: [7360, -CELLAR_MM + 900, 6960], group: MILL },
     { id: "mill-hall", kind: "slab", at: [MID_X, 0, MID_Z], yaw: 0, size: [width - 100, 260, depth - 100], material: "slate", holes: [HATCH_HOLE], name: "Підлога залу", group: MILL, level: "ground" },
     { id: "mill-gallery", kind: "slab", at: [MID_X, MILL_GALLERY_MM, MID_Z], yaw: 0, size: [width - inner, 240, depth - inner], material: "planks", holes: [STAIR_HOLE, HALL_HOLE], name: "Галерея", group: MILL, level: "upper" },
-    wall("mill-west", [WEST, 0, MID_Z], 90, [depth, MILL_GALLERY_MM, 500], MILL, [opening("w1", "window", -3200, 900, 1300, 1300), opening("w2", "window", 3000, 900, 1300, 1300)]),
+    wall("mill-west", [WEST, 0, MID_Z], 90, [depth, MILL_GALLERY_MM, 500], MILL, [opening("w1", "window", -5200, 900, 1300, 1300), opening("w2", "window", 3000, 900, 1300, 1300)]),
     wall("mill-east", [EAST, 0, MID_Z], 90, [depth, MILL_GALLERY_MM, 500], MILL, [opening("w1", "window", -4400, 800, 1100, 1500)]),
     wall("mill-north", [MID_X, 0, NORTH], 0, [width, MILL_GALLERY_MM, 500], MILL, [opening("w1", "window", 2600, 900, 1300, 1300)]),
     wall("mill-south", [MID_X, 0, SOUTH], 0, [width, MILL_GALLERY_MM, 500], MILL, [
@@ -152,6 +155,9 @@ function buildMill(): WorldNode[] {
     { id: "post-2", kind: "block", at: meters(-3.35, 0, -2.3), yaw: 0, size: [280, 4330, 280], material: "darkwood", shape: "box", group: MILL },
     { id: "post-3", kind: "block", at: meters(-3.35, 0, -8.1), yaw: 0, size: [280, 4330, 280], material: "darkwood", shape: "box", group: MILL },
     prop("mill-wheel", "millWheel", 1, -1.75, -5, 0), prop("mill-gear", "gearShaft", -1.5, 0, -5, 0), prop("mill-stone", "millstone", -3.6, 0, -4.6), prop("mill-hopper", "hopper", -1.5, MILL_GALLERY_MM / 1000, -6.4),
+    stack("base", -12_300, -400, [1000, 3800, 1800], "fieldstone"), stack("shoulder", -12_250, 3340, [900, 240, 1420], "ashlar"), stack("shaft", -12_110, 3580, [760, 5600, 1000], "fieldstone"),
+    stack("cap", -12_110, 9180, [940, 150, 1180], "ashlar"), stack("foot-north", -12_110, 9330, [560, 330, 200], "fieldstone", -2700),
+    stack("foot-south", -12_110, 9330, [560, 330, 200], "fieldstone", -2100), stack("lid", -12_110, 9660, [700, 110, 940], "ashlar"),
     prop("mill-hearth", "hearth", -10.75, 0, -2.4, 270), prop("mill-table", "table", -9, 0, 0, 0), prop("mill-bench", "bench", -9, 0, 0.75), prop("mill-chair", "chair", -9.2, 0, -0.75, 180),
     prop("mill-sacks-1", "sackPile", -1.55, 0, 0.6, 90), prop("mill-sacks-2", "sackPile", -3.5, 0, -10.5), prop("mill-sack-3", "sack", -4.7, 0, -10.6, 35), prop("mill-basket", "basket", -2.9, 0, 0.9, 20),
     prop("gallery-bed", "bed", -10.6, MILL_GALLERY_MM / 1000, 0.1, 180), prop("gallery-chest", "chest", -9.2, MILL_GALLERY_MM / 1000, 0.9, 180), prop("gallery-rug", "rug", -5.8, MILL_GALLERY_MM / 1000, -0.4),
@@ -232,6 +238,12 @@ function buildSurroundings(): WorldNode[] {
     ...[[-0.2, -16], [0.1, -20], [8.6, -9], [9, -14], [-0.4, -26], [0.45, -13], [0.35, -10.4]].map(([x, z], index) => prop(`reeds-${index + 1}`, "reeds", x, Math.max(-1.3, ground(x, z)), z, index * 40)),
     ...[[11.2, 7.5], [-1.4, 21], [12.4, 19.5], [10.6, -3], [-15.8, 2.2], [9.5, 27]].map(([x, z], index) => onGround(`boulder-${index + 1}`, "boulder", x, z, index * 58, 0.75 + (index % 3) * 0.3)),
     onGround("yard-well", "well", -13.8, 6.2), onGround("yard-firewood", "firewood", -9.6, 2.35, 0), onGround("yard-trough", "trough", -3.3, 7.9, 8), onGround("yard-cart", "cart", -17.5, 2.6, 64), onGround("yard-barrel-1", "barrel", -11, 2.5), onGround("yard-barrel-2", "barrel", -2, 2.4, 30), onGround("yard-sign", "signpost", -19.4, 7.6, 100), onGround("yard-stump", "stump", -15.6, 9.2),
+    /// Робота млина, як її видно з дороги: стерті жорна й помел чекають під стінами, дрова рубають біля стосу. Стежка до дверей і середина двору вільні.
+    prop("yard-old-stone", "millstone", -9.1, ground(-9.1, 8.6) + 0.7, 8.58, 0, 0.85, { tilt: { pitch: -76, roll: 0 } }),
+    prop("yard-worn-stone", "millstone", -13.22, ground(-13.6, 9.75) + 0.7, 9.75, 90, 0.85, { tilt: { pitch: -76, roll: 0 } }),
+    onGround("yard-sacks", "sackPile", -7.55, 8.2, 4), onGround("yard-sack", "sack", -6.45, 8.3, 20),
+    onGround("yard-load", "sackPile", -13, 2.1, 12), onGround("yard-load-2", "sack", -14.15, 2.55, 50), onGround("yard-load-3", "sack", -13.2, 3, 200),
+    onGround("yard-block", "stump", -10.2, 3.4, 40, 0.8),
     ...[[-17, 11.4], [-19, 11.6], [-21, 12], [-16.9, -1.2], [-19, -1.6]].map(([x, z], index) => onGround(`fence-${index + 1}`, "fence", x, z, index % 2 ? 6 : -4)),
     { id: "light-yard", kind: "light", at: meters(-5.4, 2.7, 2.15), yaw: 0, style: "lantern", color: 0xffb35c, power: 85, reach: 11_000, name: "Ліхтар над дверима" },
     { id: "bridge-post", kind: "block", at: meters(-1.9, ground(-1.9, 13) - 0.3, 13), yaw: 12, size: [150, Math.round((2.35 - ground(-1.9, 13)) * 1000), 150], material: "timber", shape: "box", name: "Стовп смолоскипа" },

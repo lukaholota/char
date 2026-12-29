@@ -21,9 +21,9 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
   if (!label || label.length > GAME_ROLL_LIMITS.label) return { problem: "bad label" };
   const rolledAt = typeof input.rolledAt === "string" ? new Date(input.rolledAt) : null;
   if (!rolledAt || Number.isNaN(rolledAt.getTime())) return { problem: "bad roll time" };
-  const saves = parseGameRollSaves(input.saves);
+  const saves = parseGameRollSaves(input.saves, hasWorldVolume(input.roll));
   if (saves === undefined) return { problem: "bad saves" };
-  const isSaveOnly = saves?.effect.damageType === null;
+  const isSaveOnly = saves?.effect.damageType === null && !hasDice(input.roll);
   const rollProblem = findGameRollProblem(input.roll, { isDiceless: isSaveOnly || isBareCastInput(input) });
   if (rollProblem) return { problem: rollProblem };
   if (saves?.effect.secondDamageType && (input.roll as GameRoll).groups.length !== 2) return { problem: "damage of two types needs two dice groups" };
@@ -57,6 +57,10 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
 
 const hasForeignChoice = (cue: unknown): boolean =>
   typeof cue === "object" && cue !== null && "choice" in cue && !isCueChoice("ruleset" in cue ? cue.ruleset : null, "spell" in cue ? cue.spell : null, cue.choice);
+
+const hasWorldVolume = (roll: unknown): boolean => typeof roll === "object" && roll !== null && "worldCue" in roll && Boolean(parseWorldCue(roll.worldCue)?.volume);
+
+const hasDice = (roll: unknown): boolean => typeof roll === "object" && roll !== null && "groups" in roll && Array.isArray(roll.groups) && roll.groups.length > 0;
 
 /// Порожній кидок без заклинання так і лишається помилкою.
 function isBareCastInput({ source, roll, target, saves, heroTarget }: Record<string, unknown>): boolean {

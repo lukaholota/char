@@ -17,6 +17,7 @@ import { takeRolledInitiative } from "@/server/db/game-combat";
 import { applyReviewedHeroDamage, buildHeroDamageReview, changeHeroTargetHitPoints, damageHeroSaveRows, revertHeroHitPoints, type RestoredHero } from "@/server/db/game-hero-damage";
 import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
 import { findCreatureCommand } from "@/server/db/game-map-creatures";
+import { addUnseenTargets } from "@/server/db/game-roll-area";
 import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, findHiddenCreature, revertRollDamage, revertSaveDamage } from "@/server/db/game-roll-target";
 import { buildAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, signalRollChanged, type GameSessionResult } from "@/server/db/game-sessions";
 import { countToldRooms, endZones } from "@/server/db/game-world-zone-end";
@@ -105,6 +106,7 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
   const hasValues = canSeeGameRollValues(visibility, viewer);
   const roller = fromCreature?.isHidden ? fromCreature : hiddenRoller;
   const isRollerSeen = canSeeHiddenCreature(roller, viewer);
+  const shownHeroes = (restoredHeroes ?? []).flatMap(({ hidden, ...hero }) => (hasValues && canSeeHiddenCreature(hidden, viewer) ? [hero] : []));
   return {
     seq: Number(row.seq),
     authorUserId: row.authorUserId,
@@ -124,7 +126,7 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
     ...(fromCreature && hasValues && isRollerSeen ? { fromCreatureId: fromCreature.id } : {}),
     ...(isCancelled ? { isCancelled } : {}),
     ...(cancelsSeq ? { cancelsSeq } : {}),
-    ...(hasValues && restoredHeroes?.length ? { restoredHeroes } : {}),
+    ...(shownHeroes.length ? { restoredHeroes: shownHeroes } : {}),
     ...(damageReview ? { damageReview: viewer.isGm ? damageReview : { parts: [], isPending: damageReview.isPending } } : {}),
     ...(confirmsSeq ? { confirmsSeq } : {}),
   };
@@ -188,9 +190,10 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
   const authorViewer = { userId: authorUserId, isGm: author.value.isGm };
   const scene = { sessionId, sceneId: author.value.sceneId, author: authorViewer };
   if (!author.value.isGm && isGmOnlyRoll(draft) && draft.fromCreatureId == null) return { ok: false, error: "forbidden" };
+  const { saves: areaSaves, unseen } = await addUnseenTargets(scene, draft);
   const [heroes] = await Promise.all([
-    findRoomHeroes(sessionId, [...(draft.saves?.persIds ?? []), ...(draft.heroTarget ? [draft.heroTarget.persId] : [])]),
-    refreshRolledCreatures(sessionId, [...(draft.saves?.creatureIds ?? []), ...(draft.target ? [draft.target.creatureId] : [])]),
+    findRoomHeroes(sessionId, [...(areaSaves?.persIds ?? []), ...(draft.heroTarget ? [draft.heroTarget.persId] : [])]),
+    refreshRolledCreatures(sessionId, [...(areaSaves?.creatureIds ?? []), ...(draft.target ? [draft.target.creatureId] : [])]),
   ]);
   return prisma.$transaction(async (tx) => {
     const [session] = await tx.$queryRaw<{ last_event_seq: bigint; archived_at: Date | null; house_rules: unknown }[]>`
@@ -208,7 +211,7 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
     const effect = draft.target ? await applyRollTarget(tx, scene, draft.target, draft.roll, isReviewed) : { ok: true as const, value: null };
     if (!effect.ok) return effect;
     const seq = session.last_event_seq + BigInt(1);
-    const rolledSaves = draft.saves ? await applySaveTargets(tx, scene, draft.saves, splitSaveDamage(draft.roll, draft.saves.effect), heroes) : null;
+    const rolledSaves = areaSaves ? await applySaveTargets(tx, scene, areaSaves, splitSaveDamage(draft.roll, areaSaves.effect), heroes, unseen) : null;
     const saves = await damageHeroSaveRows(tx, sessionId, Number(seq), rolledSaves, heroes);
     const builtHeroTarget = draft.heroTarget ? buildHeroTarget(draft.heroTarget, heroes.get(draft.heroTarget.persId), draft.roll) : null;
     const heroReview = isReviewed && builtHeroTarget?.kind === "damage" ? buildHeroDamageReview(builtHeroTarget, draft.roll, heroes) : null;

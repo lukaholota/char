@@ -104,6 +104,18 @@ describe("контактні плями", () => {
     expect(findPropStain(buildProp("gearShaft"), space, findPart)?.y).toBe(0);
   });
 
+  it("перекинутий стіл темнить під боком, на якому лежить, а ледь нахилений — під ніжками", () => {
+    const space = buildWorldSpace([floor]);
+    const [width, height, depth] = WORLD_PROPS.table.size;
+    const lean = (roll: number, y = 0) => findPropStain({ ...buildProp("table", [0, y, 0]), yaw: 0, tilt: { pitch: 0, roll } } as WorldNode, space, findPart);
+    const lying = lean(90, width / 2);
+    expect(lying).toMatchObject({ x: -height / 2000, y: 0 });
+    expect(lying?.halfX).toBeLessThan(height / 2000);
+    expect(lying?.halfZ).toBeCloseTo((depth / 2000) * 0.88, 5);
+    expect(lying?.print).toBeUndefined();
+    expect(lean(10)?.print).toBeDefined();
+  });
+
   it("стійка фігура не перераховує підлоги щокадру, а зрушена — так", () => {
     const space = buildWorldSpace([floor]);
     const shadows = new ContactShadows({ value: null });

@@ -71,7 +71,7 @@ export class PathDraft {
       if (spot) ink.handle(spot, "dot", index === 0 && this.points.length > 2, index === 0 ? INK.good : INK.main);
     }
     if (aim) drawAim(ink, this.editor, aim);
-    if (last && aim && shown.length > this.points.length) ink.label(findMiddle(last, aim.point), formatExactFeet(findFlatDistanceMm(last, aim.point)));
+    if (last && aim && shown.length > this.points.length) labelAtHand(ink, this.editor, aim.point, formatExactFeet(findFlatDistanceMm(last, aim.point)));
   }
 
   private isAtStart(spot: ScreenSpot): boolean {
@@ -83,6 +83,12 @@ export class PathDraft {
     this.editor.store.setState({ canFinish: this.points.length > 1 });
     this.editor.wake();
   }
+}
+
+/// Розмір — над самим курсором чи пальцем: туди й дивляться, поки тягнуть.
+export function labelAtHand(ink: EditorInk, editor: WorldEditor, point: Vec3Mm, text: string) {
+  const spot = editor.eye.toScreen(point);
+  if (spot) ink.label({ x: spot.x, y: spot.y - 34 }, text);
 }
 
 export const findMiddle = (from: Vec3Mm, to: Vec3Mm): Vec3Mm => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];

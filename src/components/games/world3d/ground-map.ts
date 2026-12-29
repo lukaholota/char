@@ -1,11 +1,13 @@
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType } from "three";
 import type { Biome, PropNode, WaterNode, WorldNode } from "@/rules/world3d/nodes";
+import { findPropScale, findPropSize } from "@/rules/world3d/prop-size";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { rotateFlat, toRadians } from "@/rules/world3d/units";
 import { findBiomeTone } from "./biome-looks";
 import type { Ground } from "./build-terrain";
+import { hasRoof, isPlain } from "./far-fields";
 import { findLayerIndex, SURFACE_LAYERS } from "./surface-layers";
 import type { Edge } from "./yards";
 
@@ -30,7 +32,7 @@ type Wear = { reach: number; strength: number; front?: number };
 const LOADED: Wear = { reach: 0.5, strength: 0.4 };
 const TRODDEN: Partial<Record<string, Wear>> = {
   campfire: { reach: 1.7, strength: 1 }, tent: { reach: 0.9, strength: 1, front: 0.8 }, bedroll: { reach: 0.8, strength: 1 },
-  sackPile: LOADED, saltSacks: LOADED, wheelbarrow: LOADED, mineCart: LOADED,
+  sackPile: LOADED, openSack: LOADED, grainSack: LOADED, coalSack: LOADED, saltSacks: LOADED, wheelbarrow: LOADED, mineCart: LOADED,
   well: { reach: 2, strength: 1 }, cart: { reach: 1.4, strength: 1 }, trough: { reach: 1.6, strength: 1 }, noticeBoard: { reach: 1.5, strength: 1 },
   signpost: { reach: 1.3, strength: 1 }, firewood: { reach: 1.3, strength: 1 }, gatePost: { reach: 1.2, strength: 1 }, anvil: { reach: 1.2, strength: 1 }, grindstone: { reach: 1.2, strength: 1 },
 };
@@ -41,7 +43,7 @@ const TRODDEN_EDGE = 0.3;
 /// damp — волога від води, bare — голе довкола будівель і стежок, trodden — витоптане людьми, hollow — западина (0.5 — рівно),
 /// pool — плесо між купинами, sheltered — смужка під стіною, огорожею чи каменем, куди не дістає коса.
 export type GroundTraits = { damp: number; bare: number; trodden: number; hollow: number; pool: number; sheltered: number };
-export type GroundMap = { texture: DataTexture; beyond: number; beyondTone: [number, number, number]; minX: number; minZ: number; step: number; columns: number; rows: number; readTraits: (x: number, z: number) => GroundTraits };
+export type GroundMap = { texture: DataTexture; beyond: number; isFarmed: boolean; beyondTone: [number, number, number]; minX: number; minZ: number; step: number; columns: number; rows: number; readTraits: (x: number, z: number) => GroundTraits };
 
 export const buildGroundMap = (ground: Ground, nodes: readonly WorldNode[]) => finishSteps(layGroundMap(ground, nodes));
 
@@ -62,8 +64,9 @@ export function* layGroundMap(ground: Ground, nodes: readonly WorldNode[]): Step
   const trodden = new Uint8Array(columns * rows);
   const sheltered = yield* shelterEdges(field, pixels, trodden, heights, nodes);
   yield* paintBiomes(field, pixels, heights, ground);
+  const beyond = findRimLayer(field, layers);
   return {
-    texture: createTexture(field, pixels), beyond: findRimLayer(field, layers), beyondTone: findRimTone(field, pixels), minX, minZ, step, columns, rows,
+    texture: createTexture(field, pixels), beyond, isFarmed: isPlain(beyond) && hasRoof(nodes), beyondTone: findRimTone(field, pixels), minX, minZ, step, columns, rows,
     readTraits: (x, z) => {
       const cell = findCell(field, x, z);
       const at = cell * 4;
@@ -426,12 +429,12 @@ function isOnFloor({ at }: WorldNode, floors: readonly Floor[]): boolean {
 }
 
 function findTrodden(node: PropNode, floors: readonly Floor[]): Footprint | null {
-  const { category, body, size } = WORLD_PROPS[node.model as PropModel];
+  const { category, body } = WORLD_PROPS[node.model as PropModel];
   const isPassedBy = category === "nature" || body === "none" || node.model === "fence" || node.model === "poleFence";
   const wear: Wear | null = TRODDEN[node.model] ?? (isPassedBy ? null : STOOD_BY);
   if (!wear || isOnFloor(node, floors)) return null;
-  const [halfX, , halfZ] = size.map((side) => side * M * node.scale / 2 + TRODDEN_EDGE);
-  const front = rotateFlat(0, -(wear.front ?? 0) * node.scale, node.yaw);
+  const [halfX, , halfZ] = findPropSize(node).map((side) => side * M / 2 + TRODDEN_EDGE);
+  const front = rotateFlat(0, -(wear.front ?? 0) * findPropScale(node)[2], node.yaw);
   return { x: node.at[0] * M + front.x, y: node.at[1] * M, z: node.at[2] * M + front.z, yaw: node.yaw, halfX, halfZ, reach: wear.reach * node.scale, strength: wear.strength, isTrodden: true };
 }
 
@@ -480,8 +483,8 @@ function findEdge(node: WorldNode): Footprint | null {
   const at = { x: node.at[0] * M, y: node.at[1] * M, z: node.at[2] * M, yaw: node.yaw, reach: SHELTER, strength: 1 };
   if (node.kind === "wall") return { ...at, halfX: node.size[0] * M / 2, halfZ: node.size[2] * M / 2 };
   if (node.kind !== "prop" || !SHELTERING.has(node.model)) return null;
-  const [wide, , deep] = WORLD_PROPS[node.model as PropModel].size;
-  return { ...at, halfX: wide * M * node.scale / 2, halfZ: deep * M * node.scale / 2 };
+  const [wide, , deep] = findPropSize(node);
+  return { ...at, halfX: wide * M / 2, halfZ: deep * M / 2 };
 }
 
 function findDoorsteps(node: WorldNode): Footprint[] {

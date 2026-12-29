@@ -84,7 +84,7 @@ function parseOffMapPoint(raw: unknown): TokenPosition | null {
   return isInReach(point.x) && isInReach(point.y) ? parseTokenPosition(point, OFF_MAP_REACH) : null;
 }
 
-function parseObjectAppearance(raw: unknown): ObjectAppearance | null | undefined {
+export function parseObjectAppearance(raw: unknown): ObjectAppearance | null | undefined {
   if (raw == null) return undefined;
   if (typeof raw !== "object") return null;
   const { brightness, contrast, hue, opacity } = raw as Record<string, unknown>;

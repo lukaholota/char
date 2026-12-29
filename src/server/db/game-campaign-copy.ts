@@ -5,7 +5,7 @@ import { buildMediaObjectKey } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
 import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
 import { createGameSession, findActiveGmSession, GAME_SESSION_LIMITS, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
-import { insertWorldCopy, relinkExits, WORLD_CONTENT } from "@/server/db/game-world-copy";
+import { insertWorldCopy, relinkWorlds, WORLD_CONTENT } from "@/server/db/game-world-copy";
 import { copyMediaObject } from "@/server/media/media-store";
 import { deleteStoredImage } from "@/server/media/image-upload";
 
@@ -48,7 +48,7 @@ export async function copySceneToCampaign(sessionId: number, userId: number, sou
       const [session] = await tx.$queryRaw<{ active_scene_id: number | null }[]>`SELECT active_scene_id FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
       if ((await tx.gameScene.count({ where: { sessionId } })) >= GAME_SCENE_LIMITS.perRoom) return fail("scene_limit");
       const id = await insertSceneCopy(tx, source, sessionId, userId, images);
-      if (source.sessionId !== sessionId) await relinkExits(tx, new Map([[source.id, id]]));
+      if (source.sessionId !== sessionId) await relinkWorlds(tx, new Map([[source.id, id]]));
       await openSceneForGm(tx, sessionId, userId, id);
       if (session?.active_scene_id === null) await tx.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: id } });
       return succeed({ id });
@@ -79,7 +79,7 @@ export async function copyGameSession(sessionId: number, userId: number): Promis
     prisma.$transaction(async (tx) => {
       const sceneIds = new Map<number, number>();
       for (const scene of source.scenes) sceneIds.set(scene.id, await insertSceneCopy(tx, scene, id, userId, images));
-      await relinkExits(tx, sceneIds);
+      await relinkWorlds(tx, sceneIds);
       const activeSceneId = source.activeSceneId === null ? null : (sceneIds.get(source.activeSceneId) ?? null);
       await tx.gameSession.update({
         where: { id },

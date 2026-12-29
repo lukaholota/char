@@ -1,25 +1,30 @@
 "use client";
 
-import { Box, Drama, Droplet, Ear, PersonStanding, RotateCcw, Scissors, Shirt, Smile, Sparkles, type LucideIcon } from "lucide-react";
+import { Droplet, PersonStanding, RotateCcw, Scissors, Shirt, Smile, Sparkles, Swords, Users, type LucideIcon } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import type { HeroRecipe } from "@/rules/world3d/appearance";
 import { copyCategory, hasCategoryChanged, LOOK_CATEGORIES, listLookCategories, type LookCategory } from "@/rules/world3d/workshop/look-categories";
+import type { SheetLook } from "@/rules/world3d/heroes/recipe-from-sheet";
+import type { LookRaces } from "@/rules/world3d/workshop/pick-race";
 import { suggestStart } from "@/rules/world3d/workshop/roll-look";
 import { HeroStudio, STUDIO_SHOTS } from "../hero/hero-studio";
 import { LIVING, ModelShelf } from "./import/ModelShelf";
+import { FieldGroup } from "./look-fields";
 import { LOOK_PANELS } from "./LookPanels";
 import { LookStage } from "./LookStage";
 import type { LookViewer, LookViews, OpenStudio } from "./look-viewer";
 import { canApplyLook, createLookStore, type LookState, type LookStore, type LookSync } from "./look-store";
 import type { UserId } from "./look-shelf";
+import { ModelAuthors } from "./ModelAuthors";
 import { PortraitMaker } from "./PortraitMaker";
 import { QuickPanel } from "./QuickPanel";
 import { Notice, showProblem, WorkshopFrame, type WorkshopTab } from "./WorkshopFrame";
 
-const ICONS: Record<LookCategory, LucideIcon> = { anatomy: Ear, figure: PersonStanding, head: Smile, skin: Droplet, hair: Scissors, wear: Shirt, manner: Drama };
+const ICONS: Record<LookCategory, LucideIcon> = { anatomy: Users, figure: PersonStanding, head: Smile, skin: Droplet, hair: Scissors, wear: Shirt, manner: Swords };
+const CLOSE_UPS: ReadonlySet<LookCategory> = new Set(["head", "skin", "hair"]);
 const SYNC_TEXTS: Record<LookSync, string> = { saved: "Чернетку збережено", saving: "Зберігаємо…", local: "Збережено на цьому пристрої", conflict: "Є інша версія" };
 /// field — нахил і розмір, які герой має на полі.
 const VIEWS: LookViews = {
@@ -39,9 +44,10 @@ function Workshop({ userId, persId, name, onPortraitChange }: HeroWorkshopProps 
   const store = useLookStore(userId, persId);
   const state = useStore(store);
   const [isBefore, setIsBefore] = useState(false);
+  const [focus, setFocus] = useState("front");
   const [viewer, setViewer] = useState<LookViewer<HeroRecipe> | null>(null);
   const [portrait, setPortrait] = useState<File | null>(null);
-  const { history, base, stage, server } = state;
+  const { history, base, stage, server, races } = state;
   const { now } = history;
   const change = useCallback((...edit: Parameters<LookStore["change"]>) => (setIsBefore(false), store.change(...edit)), [store]);
   const shoot = async () => {
@@ -49,14 +55,22 @@ function Workshop({ userId, persId, name, onPortraitChange }: HeroWorkshopProps 
     if (shot) setPortrait(new File([shot], "hero.webp", { type: shot.type }));
     else showProblem("Герой ще не готовий. Дочекайтеся, доки він зʼявиться, і повторіть.");
   };
-  const buildTab = (category: LookCategory): WorkshopTab => {
+  const buildTab = (category: LookCategory, sheet: SheetLook, races: LookRaces): WorkshopTab => {
     const Panel = LOOK_PANELS[category];
-    return { name: LOOK_CATEGORIES[category], icon: ICONS[category], ...(hasCategoryChanged(now, base, category) ? { reset: () => store.change(copyCategory(now, base, category)) } : {}), panel: <Panel look={now} change={change} settle={store.endStroke} play={(act) => viewer?.play(act)} /> };
+    return { name: LOOK_CATEGORIES[category], icon: ICONS[category], onOpen: () => setFocus(CLOSE_UPS.has(category) ? "face" : "front"), ...(hasCategoryChanged(now, base, category) ? { reset: () => store.change(copyCategory(now, base, category)) } : {}), panel: <Panel look={now} races={races} sheet={sheet} change={change} settle={store.endStroke} play={(act) => viewer?.play(act)} /> };
   };
-  const listTabs = (sheet: NonNullable<LookState["server"]>["sheet"]): WorkshopTab[] => [
-    { name: "Образи", icon: Sparkles, panel: <QuickPanel userId={userId} persId={persId} look={now} suggested={suggestStart(sheet, persId)} change={change} onPortrait={shoot} /> },
-    ...listLookCategories().map(buildTab),
-    { name: "Модель", icon: Box, panel: <ModelShelf use={{ label: "Показувати на полі", purposes: LIVING, run: (model) => wearModel(store, model.assetId) }} usedId={server?.model?.assetId ?? null} /> },
+  const listTabs = (sheet: SheetLook, races: LookRaces): WorkshopTab[] => [
+    ...listLookCategories().map((category) => buildTab(category, sheet, races)),
+    {
+      name: "Образи", icon: Sparkles, onOpen: () => setFocus("front"),
+      panel: (
+        <>
+          <QuickPanel userId={userId} persId={persId} look={now} suggested={suggestStart(sheet, persId)} change={change} onPortrait={shoot} />
+          <FieldGroup title="Власна модель"><ModelShelf use={{ label: "Показувати на полі", purposes: LIVING, run: (model) => wearModel(store, model.assetId) }} usedId={server?.model?.assetId ?? null} /></FieldGroup>
+          <ModelAuthors />
+        </>
+      ),
+    },
   ];
   return (
     <>
@@ -64,8 +78,8 @@ function Workshop({ userId, persId, name, onPortraitChange }: HeroWorkshopProps 
         key={stage} title={name} status={describeState(state)} canUndo={history.past.length > 0} canRedo={history.future.length > 0} undo={store.undo} redo={store.redo}
         apply={{ label: state.isApplying ? "Застосовуємо…" : "Застосувати", isDisabled: !canApplyLook(state) || state.isApplying || state.sync === "conflict", run: () => applyLook(store) }}
         notice={stage === "ready" ? <Notices state={state} store={store} /> : null}
-        stage={stage === "ready" ? <LookStage look={isBefore ? base : now} name={name} views={VIEWS} openStudio={openHeroStudio} isBefore={isBefore} onBefore={setIsBefore} onViewer={setViewer} /> : <LoadScreen state={state} onRetry={store.load} />}
-        tabs={stage === "ready" && server ? listTabs(server.sheet) : []}
+        stage={stage === "ready" ? <LookStage look={isBefore ? base : now} name={name} views={VIEWS} focus={focus} startLight="day" openStudio={openHeroStudio} isBefore={isBefore} onBefore={setIsBefore} onViewer={setViewer} /> : <LoadScreen state={state} onRetry={store.load} />}
+        tabs={stage === "ready" && server && races ? listTabs(server.sheet, races) : []}
       />
       <PortraitMaker persId={persId} file={portrait} onClose={() => setPortrait(null)} onPortraitChange={onPortraitChange} />
     </>

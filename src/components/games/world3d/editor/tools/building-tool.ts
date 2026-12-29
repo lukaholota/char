@@ -1,34 +1,84 @@
 import { addStorey, buildCellar, joinStoreys, listBuildings, type Building } from "@/rules/world3d/edit/building";
 import { applyEdits, joinEdits, type NodeEdits } from "@/rules/world3d/edit/document";
-import { buildRoofOver, findRoofTrouble } from "@/rules/world3d/edit/roofs";
+import { gatherHouse } from "@/rules/world3d/edit/loose-walls";
+import { buildRoofOver, findHouseRoof, findRoofTrouble, fitRoofShape } from "@/rules/world3d/edit/roofs";
 import { dressYard, YARD_NAME } from "@/rules/world3d/edit/yard";
 import { findBounds, isPointInBox, findNodeBox, type NodeBox } from "@/rules/world3d/edit/node-box";
-import type { WorldDocument } from "@/rules/world3d/nodes";
+import { ARCHITECTURE_KITS, dressBuilding, type ArchitectureKitId } from "@/rules/world3d/edit/kits";
+import type { WallNode, WorldDocument, WorldNode } from "@/rules/world3d/nodes";
 import type { ScreenSpot } from "../../session/world-picker";
+import { nameFreeGroup } from "../editor-actions";
 import { INK, type EditorInk } from "../editor-ink";
+import type { ToolOptions } from "../editor-store";
 import type { EditorTool } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
 
+/// Поки майстер не вибрав іншої форми, «Накрити дахом» береже ту, що вже над домом.
+export function findRoofShape(nodes: readonly WorldNode[], { group, roof, isRoofPicked, roofMaterial }: ToolOptions["building"]) {
+  const standing = findHouseRoof(nodes, group);
+  return standing && !isRoofPicked ? fitRoofShape(standing.shape, roofMaterial) : roof;
+}
+
+type Refusal = string | ((world: WorldDocument, group: string) => string | null);
+type MakeEdits = (world: WorldDocument, group: string) => NodeEdits | null;
+type House = { group: string; edits?: NodeEdits };
+
+const NO_HOUSE = "Спершу виберіть будівлю.";
+const OPEN_WALLS = "Стіни не замкнені. Зʼєднайте їхні кінці, і дах ляже.";
+
+/// Дах над будинком цієї стіни. Окремі стіни, складені в контур, спершу стають будівлею — усе одним кроком.
+export function coverWall(editor: WorldEditor, wall: WallNode) {
+  const house = gatherHouse(editor.document, wall, nameFreeGroup(editor)("Будівля"), editor.makeId);
+  if (!house) return editor.notify(OPEN_WALLS, true);
+  if (findHouseRoof(editor.document.nodes, house.group)) {
+    editor.chooseTool("roof");
+    editor.setOptions("building", { group: house.group });
+    return editor.notify("Дах уже стоїть. Форму й покрівлю міняє панель.");
+  }
+  coverHouse(editor, house);
+}
+
+function coverHouse(editor: WorldEditor, house: House) {
+  const { building } = editor.state.options;
+  const { roofMaterial, rise, overhang } = building;
+  const roof = findRoofShape(editor.document.nodes, { ...building, group: house.group });
+  buildOnHouse(editor, house, "Дах", (world, group) => findRoofTrouble(world.nodes, group, roof), (world, group) => buildRoofOver(world.nodes, group, { shape: roof, material: roofMaterial, rise, overhang }, editor.makeId));
+}
+
+function buildOnHouse(editor: WorldEditor, { group: from, edits: gathered = {} }: House, label: string, refusal: Refusal, make: MakeEdits) {
+  const { group, edits: joined } = joinStoreys(applyEdits(editor.document, gathered), from);
+  const ready = joinEdits(gathered, joined);
+  const world = applyEdits(editor.document, ready);
+  const edits = make(world, group);
+  if (!edits) editor.notify(typeof refusal === "string" ? refusal : refusal(world, group), true);
+  else if (editor.commit(label, joinEdits(ready, edits))) editor.setOptions("building", { group, isRoofPicked: false });
+}
+
 /// Поверх, дах і погріб для цілої будівлі: контур беруть зі стін, що вже стоять.
 export class BuildingTool implements EditorTool {
-  readonly hint = "Натисніть будівлю й додайте їй поверх, дах або погріб.";
+  readonly hint: string;
 
   private yardSeed: number | null = null;
 
-  constructor(private readonly editor: WorldEditor) {
+  constructor(private readonly editor: WorldEditor, private readonly id: "building" | "roof") {
+    this.hint = id === "roof" ? "Натисніть будівлю, яку накрити." : "Натисніть будівлю, а тоді — що їй додати.";
     const group = this.findChosen()?.group ?? this.listGroups()[0]?.group ?? null;
     if (group !== this.options.group) queueMicrotask(() => editor.setOptions("building", { group }));
   }
 
   tap = (spot: ScreenSpot) => {
     const { editor } = this;
-    const picks = editor.eye.listPicks(spot, editor.shownNodes).map(({ id }) => editor.findNode(id)?.group);
+    const nodes = editor.eye.listPicks(spot, editor.shownNodes).map(({ id }) => editor.findNode(id));
+    const [wall] = nodes.filter((node) => node?.kind === "wall");
+    if (this.id === "roof" && wall?.kind === "wall") return coverWall(editor, wall);
+    const picks = nodes.map((node) => node?.group);
     const point = editor.findPlace(spot);
     const inside = point && editor.document.nodes.find((node) => node.kind === "zone" && node.use === "interior" && isPointInBox(findNodeBox(node), point[0], point[2]));
     const known = new Set(this.listGroups().map(({ group }) => group));
     const group = [...picks, inside?.group].find((name) => name && known.has(name));
-    if (group) editor.setOptions("building", { group });
-    else editor.notify("Тут немає будівлі. Намалюйте кімнату або обʼєднайте стіни в групу.");
+    if (!group) return editor.notify("Тут немає будівлі. Намалюйте кімнату або замкніть контур стінами.");
+    editor.setOptions("building", { group });
+    if (this.id === "roof" && !findHouseRoof(editor.document.nodes, group)) this.addRoof();
   };
 
   addStorey() {
@@ -36,12 +86,18 @@ export class BuildingTool implements EditorTool {
   }
 
   addRoof() {
-    const { roof, roofMaterial, rise, overhang } = this.options;
-    this.build("Дах", (world, group) => findRoofTrouble(world.nodes, group, roof), (world, group) => buildRoofOver(world.nodes, group, { shape: roof, material: roofMaterial, rise, overhang }, this.editor.makeId));
+    const chosen = this.findChosen();
+    if (chosen) coverHouse(this.editor, { group: chosen.group });
+    else this.editor.notify(NO_HOUSE, true);
   }
 
   addCellar() {
     this.build("Погріб", "Для погреба потрібна підлога, не вужча за 9 футів.", (world, group) => buildCellar(world, group, { depth: this.options.depth, walls: "fieldstone", floor: "cobble" }, this.editor.makeId));
+  }
+
+  dress(kit: ArchitectureKitId) {
+    this.editor.setOptions("building", { isRoofPicked: false });
+    this.build(`Набір «${ARCHITECTURE_KITS[kit].name}»`, "У будівлі немає стін, які можна змінити.", ({ nodes }, group) => ({ put: dressBuilding(nodes, group, kit) }));
   }
 
   /// Кожен дотик складає двір наново; замкнені речі лишаються.
@@ -71,13 +127,9 @@ export class BuildingTool implements EditorTool {
   private listGroups = (): Building[] => listBuildings(this.editor.document.nodes);
   private findChosen = () => this.listGroups().find(({ group }) => group === this.options.group);
 
-  private build(label: string, refusal: string | ((world: WorldDocument, group: string) => string | null), make: (world: WorldDocument, group: string) => NodeEdits | null) {
+  private build(label: string, refusal: Refusal, make: MakeEdits) {
     const chosen = this.findChosen();
-    if (!chosen) return this.editor.notify("Спершу виберіть будівлю.", true);
-    const { group, edits: joined } = joinStoreys(this.editor.document, chosen.group);
-    const world = applyEdits(this.editor.document, joined);
-    const edits = make(world, group);
-    if (!edits) this.editor.notify(typeof refusal === "string" ? refusal : refusal(world, group), true);
-    else if (this.editor.commit(label, joinEdits(joined, edits))) this.editor.setOptions("building", { group });
+    if (chosen) buildOnHouse(this.editor, { group: chosen.group }, label, refusal, make);
+    else this.editor.notify(NO_HOUSE, true);
   }
 }

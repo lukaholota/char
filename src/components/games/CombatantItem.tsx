@@ -12,6 +12,7 @@ import { buildCreatureInitials, type MapCreatureView } from "@/rules/game-map-cr
 import { GameAvatar } from "./GameAvatar";
 import { CREATURE_BORDER_CLASSES } from "./token-cutout";
 import { DownMark, HitPointBar } from "./MapCreatureHitPoints";
+import { WorldPortraitButton, WorldPortraitsContext } from "./world-portraits";
 import { OpenCreatureCardContext } from "./MapCreatureTokens";
 import type { SpotlightStyle } from "@/rules/token-conditions";
 import { SpotlightFrameAura, hasSpotlightAura } from "./combat-turn";
@@ -35,6 +36,7 @@ export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotli
   const [isEditing, setIsEditing] = useState(false);
   const name = combatant.hero?.name ?? combatant.creature?.label ?? "";
   const openCreatureCard = useContext(OpenCreatureCardContext);
+  const worldPortraits = useContext(WorldPortraitsContext);
   const creatureId = combatant.creature?.id ?? null;
   const spotlight = usePortraitSpotlight(spotlightInput);
   const shown = combatant.initiative ?? "?";
@@ -42,7 +44,9 @@ export function CombatantItem({ combatant, isCurrent, canEdit, spotlight: spotli
   const portrait = <CombatantPortrait creature={combatant.creature} avatarUrl={combatant.hero?.avatarUrl ?? null} name={name} isCurrent={isCurrent} isDown={Boolean(combatant.creature?.isDown)} spotlight={spotlight.style} />;
   return (
     <li aria-current={isCurrent ? "true" : undefined} className={cn("group/combatant relative flex shrink-0 flex-col items-center gap-1", isCurrent ? CURRENT_CARD_WIDTH : CARD_WIDTH)}>
-      {openCreatureCard && creatureId !== null ? (
+      {worldPortraits ? (
+        <WorldPortraitButton portraits={worldPortraits} actorKey={combatant.hero ? worldPortraits.findHeroKey(combatant.hero.persId) : `creature:${creatureId}`} name={name}>{portrait}</WorldPortraitButton>
+      ) : openCreatureCard && creatureId !== null ? (
         <button type="button" onClick={() => openCreatureCard(creatureId)} aria-label={canEdit ? `Статблок «${name}»` : `Картка «${name}»`} className="block w-full rounded-xl text-left">
           {portrait}
         </button>

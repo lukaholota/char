@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/homebrew/HomebrewFormFields";
 import { HouseRulesFields, MAGIC_SYSTEM_LABELS } from "@/components/house-rules/HouseRulesFields";
 import { saveGameSessionHouseRulesAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import { showSavedHouseRules } from "@/lib/components/game/game-session-live-store";
 import { CUSTOM_DAMAGE_TYPES_LIMIT, DEFAULT_DEATH_HP_THRESHOLD, MIN_DEATH_HP_THRESHOLD, parseCustomDamageTypes, type CampaignHouseRules } from "@/rules/house-rules";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -73,7 +74,8 @@ function CampaignHouseRulesForm({ view, onDone }: { view: GameSessionView; onDon
     }
     const saved = { ...rules, deathHpThreshold: rules.deathHpThreshold == null ? null : threshold, damageTypes: parseCustomDamageTypes(damageTypesText.split(",")) };
     startTransition(async () => {
-      const result = await saveGameSessionHouseRulesAction(view.id, saved);
+      const result = await askServer(saveGameSessionHouseRulesAction(view.id, saved));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       showSavedHouseRules(view.id, saved);
       toast.success("Правила кампанії збережено");

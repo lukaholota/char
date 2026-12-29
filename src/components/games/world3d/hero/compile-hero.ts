@@ -48,6 +48,7 @@ export function dropUnusedCorners(geometry: BufferGeometry): BufferGeometry {
     return new BufferAttribute(values, itemSize, normalized);
   };
   for (const [name, attribute] of Object.entries(geometry.attributes)) geometry.setAttribute(name, pick(attribute));
+  for (const list of Object.values(geometry.morphAttributes)) list.forEach((move, at) => { list[at] = pick(move); });
   return geometry.setIndex(Array.from(index, (corner) => places[corner]));
 }
 

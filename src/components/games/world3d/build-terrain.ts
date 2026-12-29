@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
-import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
+import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type RoofNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findTerrainHeight } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -9,26 +9,34 @@ import { listYards, type Edge, type Yard } from "./yards";
 
 export type Growth = { biome: Biome | null; share: number; seed: number };
 const WILD: Growth = { biome: null, share: 1, seed: 0 };
-export type Ground = { map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; bridges: BridgeNode[]; waters: WaterNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
+/// findMown — яскравість намальованої на 2D-мапі луки, 0 — її тут немає: там росте лише низька трава й квіти.
+export type Ground = { findMown?: (x: number, z: number) => number; map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; vaults: RoofNode[]; bridges: BridgeNode[]; waters: WaterNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
 
-export function readGround(nodes: readonly WorldNode[]): Ground {
-  const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
-  const cuts = nodes.filter((node): node is CutNode => node.kind === "cut");
+function createFinder(terrains: readonly TerrainNode[]) {
   const isInside = (node: TerrainNode, x: number, z: number) => x >= node.at[0] && z >= node.at[2] && x <= node.at[0] + node.columns * node.cell && z <= node.at[2] + node.rows * node.cell;
   let recent: TerrainNode | undefined = terrains[0];
-  const findAt = (x: number, z: number) => (recent && isInside(recent, x, z) ? recent : (recent = terrains.find((node) => isInside(node, x, z))));
+  return (x: number, z: number) => (recent && isInside(recent, x, z) ? recent : (recent = terrains.find((node) => isInside(node, x, z))));
+}
+
+const createHeightReader = (findAt: ReturnType<typeof createFinder>): Ground["findHeight"] => (x, z) => {
+  const node = findAt(x * 1000, z * 1000);
+  const height = node ? findTerrainHeight(node, x * 1000, z * 1000) : null;
+  return height === null ? null : height / 1000;
+};
+
+export function readGround(nodes: readonly WorldNode[]): Ground {
+  const vaults = nodes.filter((node): node is RoofNode => node.kind === "roof" && node.shape === "vault");
+  const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
+  const cuts = nodes.filter((node): node is CutNode => node.kind === "cut");
+  const findAt = createFinder(terrains);
   const edge = terrains.length ? {
     minX: Math.min(...terrains.map((node) => node.at[0])) / 1000, minZ: Math.min(...terrains.map((node) => node.at[2])) / 1000,
     maxX: Math.max(...terrains.map((node) => node.at[0] + node.columns * node.cell)) / 1000, maxZ: Math.max(...terrains.map((node) => node.at[2] + node.rows * node.cell)) / 1000,
   } : null;
   return {
-    map: null, terrains, cuts, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), waters: nodes.filter((node): node is WaterNode => node.kind === "water"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
+    map: null, terrains, cuts, vaults, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), waters: nodes.filter((node): node is WaterNode => node.kind === "water"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
     wheels: nodes.filter((node): node is PropNode => node.kind === "prop" && node.model === "millWheel"), edge, yards: edge ? listYards(nodes, edge) : [],
-    findHeight: (x, z) => {
-      const node = findAt(x * 1000, z * 1000);
-      const height = node ? findTerrainHeight(node, x * 1000, z * 1000) : null;
-      return height === null ? null : height / 1000;
-    },
+    findHeight: createHeightReader(findAt),
     findPaint: (x, z) => {
       const node = findAt(x * 1000, z * 1000);
       return node ? findPaint(node.paint[findCell(node, x, z)]) : null;
@@ -49,6 +57,12 @@ export const isInCut = (cuts: readonly CutNode[], x: number, y: number, z: numbe
   cuts.some((cut) => {
     const local = rotateFlat(x * 1000 - cut.at[0], z * 1000 - cut.at[2], -cut.yaw);
     return Math.abs(local.x) <= cut.size[0] / 2 && Math.abs(local.z) <= cut.size[2] / 2 && y * 1000 >= cut.at[1] - 50 && y * 1000 <= cut.at[1] + cut.size[1];
+  });
+
+export const isUnderVault = (vaults: readonly RoofNode[], x: number, y: number, z: number) =>
+  vaults.some(({ at, size, yaw }) => {
+    const local = rotateFlat(x * 1000 - at[0], z * 1000 - at[2], -yaw);
+    return Math.abs(local.x) <= size[0] / 2 && Math.abs(local.z) <= size[2] / 2 && y * 1000 <= at[1] + size[1];
   });
 
 /// Більший крок біля виїмки заходить за стіну погреба завтовшки 400 мм.

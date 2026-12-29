@@ -1,14 +1,16 @@
-import { Color, DataTexture, FloatType, LinearFilter, RedFormat, type Vector3 } from "three";
+import { Color, DataTexture, FloatType, LinearFilter, MathUtils, RGFormat, type Vector3 } from "three";
 import type { SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
 
+/// Уночі відблиск на камені сильніший на стільки, скільки забирає крива кадру.
+const NIGHT_BOOST = 0.5;
 type Flash = { at: Vector3; color: Color; strength: number; meters: number; bornAt: number; lasts: number; reach: DataTexture };
 
 /// Спалах раз розгорається й рівно гасне: жодного мерехтіння.
 /// Одне тимчасове світло на сцену: світить найсильніший спалах цієї миті, без окремої лампи й тіней.
 export class EffectFlash {
   /// Карта «нічого не заступає» — для малих спалахів, яким стіни не важать.
-  readonly openReach = new DataTexture(new Float32Array([99]), 1, 1, RedFormat, FloatType);
+  readonly openReach = new DataTexture(new Float32Array([99, 99]), 1, 1, RGFormat, FloatType);
   owner = 0;
   private flashes: (Flash & { owner: number })[] = [];
 
@@ -43,7 +45,7 @@ export class EffectFlash {
       return;
     }
     this.shared.uFlashAt.value.set(best.at.x, best.at.y, best.at.z, best.meters);
-    this.shared.uFlashColor.value.copy(best.color).multiplyScalar(power);
+    this.shared.uFlashColor.value.copy(best.color).multiplyScalar(power * (1 + NIGHT_BOOST * (1 - MathUtils.smoothstep(this.shared.uDaylight.value, 0, 0.9))));
     this.shared.uFlashReach.value = best.reach;
   }
 

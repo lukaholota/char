@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findDefaultObjectHeight } from "@/lib/refs/object-heights";
 import { buildLibraryObjectKey, OBJECT_LIBRARY_CATEGORIES } from "@/lib/refs/object-library";
 import { OBJECT_LIBRARY } from "@/lib/refs/object-library-catalog";
-import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findObjectHeight, findFrontSortOrder, findObjectWidthShare, OBJECT_LIMITS, parseObjectChanges, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, stretchObject, toObjectPlacement, toObjectTransform, turnObjectWithGroup, type ObjectPlacement } from "@/rules/game-objects";
+import { applyObjectTransform, buildSceneObjectViews, clampObjectAspect, findBackSortOrder, findObjectHeight, findFrontSortOrder, findObjectWidthShare, OBJECT_APPEARANCE_LIMITS, OBJECT_LIMITS, parseObjectAppearance, parseObjectChanges, parseObjectPlacement, placeObjectCopy, scatterObjectPlacement, stretchObject, toObjectPlacement, toObjectTransform, turnObjectWithGroup, type ObjectPlacement } from "@/rules/game-objects";
 
 const placement = { at: { x: 0.5, y: 0.25 }, widthCells: 2, rotation: 90, name: "Скриня", isHidden: false, sortOrder: 0 };
 const row = (id: number, overrides: Partial<{ isHidden: boolean; sortOrder: number; x: number }> = {}) => ({ id, imageKey: `token-images/1/${id}`, name: null, x: 0.1, y: 0.2, widthCells: 1, heightScale: 1, rotation: 0, isHidden: false, sortOrder: 0, floor: null, aspect: 1, ...overrides });
@@ -211,4 +211,21 @@ describe("turnObjectWithGroup", () => {
   it("stops at the edge of the black field", () => {
     expect(turnObjectWithGroup({ ...horse, at: { x: 1.4, y: 0.5 } }, pivot, { degrees: 0, factor: 3 }, 1).at.x).toBe(1.5);
   });
+});
+
+describe("parseObjectAppearance", () => {
+  const look = { brightness: 100, contrast: 100, hue: 0, opacity: 100 };
+
+  it("keeps a valid look, drops unknown fields and treats nothing as no look", () => {
+    expect(parseObjectAppearance({ ...look, hue: -180, url: "x" })).toEqual({ ...look, hue: -180 });
+    expect(parseObjectAppearance(null)).toBeUndefined();
+    expect(parseObjectAppearance(undefined)).toBeUndefined();
+  });
+
+  it.each(["brightness", "contrast", "hue", "opacity"] as const)("rejects %s outside its limits or of a wrong type", (field) => {
+    const { min, max } = OBJECT_APPEARANCE_LIMITS[field];
+    for (const value of [min - 1, max + 1, "50", null, NaN]) expect(parseObjectAppearance({ ...look, [field]: value })).toBeNull();
+  });
+
+  it("rejects text", () => expect(parseObjectAppearance("100")).toBeNull());
 });

@@ -1,11 +1,12 @@
 import type { TerrainNode, WorldNode } from "../nodes";
-import { findPropSpec } from "../props";
-import { buildStairParts, findBridgeHeight } from "../solids";
+import { findPropSize } from "../prop-size";
+import { buildStairParts, findAssetSize, findBridgeHeight } from "../solids";
+import { isSpiral } from "../spiral";
+import { findPropReach, type Reach } from "../tilt";
 import { placeLocal, rotateFlat, type Vec3Mm } from "../units";
 
 /// Повернута коробка вузла: рамка вибору, прилипання й центри рахуються від неї, а не від сітки моделі.
 export type NodeBox = { center: Vec3Mm; size: Vec3Mm; yaw: number };
-type Reach = { x: [number, number]; y: [number, number]; z: [number, number] };
 
 const LIGHT_BOX = 400;
 const centered = (width: number, depth: number, y: [number, number]): Reach => ({ x: [-width / 2, width / 2], y, z: [-depth / 2, depth / 2] });
@@ -28,8 +29,9 @@ function findReach(node: WorldNode): Reach {
       const heights = [-0.5, 0, 0.5].map((share) => findBridgeHeight(node, share * node.size[2]));
       return centered(node.size[0], node.size[2], [Math.min(...heights) - node.size[1], Math.max(...heights)]);
     }
-    case "prop": {
-      const [width, height, depth] = (findPropSpec(node.model)?.size ?? [500, 500, 500]).map((size) => size * node.scale);
+    case "prop": return findPropReach(findPropSize(node), node.tilt);
+    case "asset": {
+      const [width, height, depth] = findAssetSize(node);
       return centered(width, depth, [0, height]);
     }
     case "light": return centered(LIGHT_BOX, LIGHT_BOX, [-LIGHT_BOX / 2, LIGHT_BOX / 2]);
@@ -47,6 +49,7 @@ function findTerrainReach(node: TerrainNode): Reach {
 }
 
 function findStairsReach(node: Extract<WorldNode, { kind: "stairs" }>): Reach {
+  if (isSpiral(node)) return centered(node.size[0], node.size[2], [0, node.size[1]]);
   const corners = buildStairParts(node).flights.flatMap((flight) =>
     [[-1, 0], [1, 0], [-1, 1], [1, 1]].map(([side, along]) => placeLocal(flight.from, flight.yaw, [(side * flight.width) / 2, 0, along * flight.run])),
   );

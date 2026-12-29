@@ -1,34 +1,44 @@
 "use client";
 
-import { Crosshair, X } from "lucide-react";
+import { Crosshair, Square, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { startAmbientLayer, type AmbientLayer } from "@/lib/components/game/scene-sounds";
 import { damageTypeTranslations } from "@/lib/refs/damage-type-labels";
 import { ABILITY_KEYS } from "@/rules/feat-grants";
+import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
 import { TOKEN_CONDITION_LABELS } from "@/rules/token-conditions";
 import { DAMAGE_TYPE_KEYS, type AbilityKey, type DamageTypeKey } from "@/rules/types";
+import { PLANTS } from "@/rules/world3d/edit/scatter";
 import { listIncomingPortals } from "@/rules/world3d/mechanisms";
-import { TRAP_DIE_SIDES, ZONE_USES, type PropNode, type WorldNode, type ZoneNode, type ZoneTrap } from "@/rules/world3d/nodes";
+import { TRAP_DIE_SIDES, ZONE_SOUND_REACH_MM, ZONE_USES, type PropNode, type WorldNode, type ZoneNode, type ZoneSound, type ZoneTrap } from "@/rules/world3d/nodes";
+import { toMm } from "@/rules/world3d/units";
 import { changeNodes } from "../editor-actions";
-import { nameNode, ZONE_NAMES, ZONE_NOTES } from "../editor-names";
+import { findGain } from "../../sound/sound-levels";
+import { AMBIENT_NAMES, nameNode, ZONE_NAMES, ZONE_NOTES } from "../editor-names";
 import { patchNode, type Patch } from "../look";
 import { changeTrap, changeUse, findPulled, listExitScenes } from "../node-links";
-import { IconButton, listOptions, NumberField, PanelButton, PickField, SwitchField } from "./fields";
+import { FeetField, IconButton, listOptions, NumberField, PanelButton, PickField, RangeField, SwitchField } from "./fields";
 import { useEditor, useEditorState } from "./use-editor";
 
 const NONE = "none";
 const ABILITY_NAMES: Record<AbilityKey, string> = { STR: "Сила", DEX: "Спритність", CON: "Статура", INT: "Інтелект", WIS: "Мудрість", CHA: "Харизма" };
 const DAMAGE_NAMES = Object.fromEntries(DAMAGE_TYPE_KEYS.map((key) => [key, damageTypeTranslations[key]])) as Record<DamageTypeKey, string>;
-const FIRST_DAMAGE = { count: 1, sides: 10 } as const;
+const FIRST_DAMAGE = { count: 1, sides: 10, type: "PIERCING" } as const;
+const FIRST_SOUND = { volume: 70, reachMm: toMm(20) };
+/// Проба звучить як посеред зони за звичайних рівнів гравця.
+const PREVIEW_GAIN = 0.55;
 
 export function ZoneFields({ node }: { node: ZoneNode }) {
   const editor = useEditor();
   const patch = (next: Patch<ZoneNode>) => void changeNodes(editor, "Зона", [node], () => patchNode(node, next));
   return (
     <>
-      <PickField label="Зона" value={node.use} options={listOptions(ZONE_NAMES, [...ZONE_USES])} onChange={(use) => patch(changeUse(node, use))} />
+      <PickField label="Зона" value={node.use} options={listOptions(ZONE_NAMES, [...ZONE_USES])} onChange={(use) => patch({ ...changeUse(node, use), sound: use === "sound" ? node.sound : undefined })} />
       <p className="text-sm text-slate-400">{ZONE_NOTES[node.use]}</p>
       {node.use === "portal" || node.use === "descent" ? <TargetZone node={node} onChange={(target) => patch({ target })} /> : null}
       {node.use === "exit" ? <ScenePick value={node.target && "scene" in node.target ? node.target.scene : null} onChange={(scene) => patch({ target: scene === null ? undefined : { scene } })} /> : null}
       {node.use === "trap" ? <TrapFields trap={node.trap ?? {}} onChange={(trap) => patch({ trap })} /> : null}
+      {node.use === "sound" ? <SoundFields key={node.id} sound={node.sound} onChange={(sound) => patch({ sound })} /> : null}
     </>
   );
 }
@@ -91,26 +101,66 @@ type Damage = NonNullable<ZoneTrap["damage"]>;
 
 function DamageFields({ damage, onChange }: { damage: Damage; onChange: (damage: Damage) => void }) {
   const { type, bonus, ...dice } = damage;
-  const change = (next: { count?: number; sides?: Damage["sides"]; bonus?: number; type?: DamageTypeKey | null }) => {
-    const [flat, kind] = [next.bonus ?? bonus, next.type === undefined ? type : next.type];
+  const change = (next: { count?: number; sides?: Damage["sides"]; bonus?: number; type?: DamageTypeKey }) => {
+    const [flat, kind] = [next.bonus ?? bonus, next.type ?? type];
     onChange({ count: Math.round(next.count ?? dice.count), sides: next.sides ?? dice.sides, ...(flat && { bonus: Math.round(flat) }), ...(kind && { type: kind }) });
   };
   return (
     <>
       <div className="grid grid-cols-3 items-end gap-2">
         <NumberField isCompact label="Кубиків" min={1} max={40} value={dice.count} onCommit={(count) => change({ count })} />
-        <PickField label="Кубик" value={String(dice.sides)} options={TRAP_DIE_SIDES.map((sides) => ({ value: String(sides), label: `к${sides}` }))} onChange={(sides) => change({ sides: TRAP_DIE_SIDES.find((known) => String(known) === sides) })} />
+        <PickField isCompact label="Кубик" value={String(dice.sides)} options={TRAP_DIE_SIDES.map((sides) => ({ value: String(sides), label: `к${sides}` }))} onChange={(sides) => change({ sides: TRAP_DIE_SIDES.find((known) => String(known) === sides) })} />
         <NumberField isCompact label="Додати" min={0} max={200} value={bonus ?? 0} onCommit={(flat) => change({ bonus: flat })} />
       </div>
-      <PickField label="Вид шкоди" value={type ?? NONE} options={[{ value: NONE, label: "Не вказано" }, ...listOptions(DAMAGE_NAMES)]} onChange={(kind) => change({ type: kind === NONE ? null : kind })} />
+      <PickField label="Вид шкоди" value={type ?? NONE} options={[...(type ? [] : [{ value: NONE, label: "Не вказано" } as const]), ...listOptions(DAMAGE_NAMES)]} onChange={(kind) => change({ type: kind === NONE ? undefined : kind })} />
     </>
   );
+}
+
+function SoundFields({ sound, onChange }: { sound?: ZoneSound; onChange: (sound: ZoneSound | undefined) => void }) {
+  return (
+    <>
+      <PickField label="Що звучить" value={sound?.key ?? NONE} options={[{ value: NONE, label: "Не вибрано" }, ...listOptions(AMBIENT_NAMES, [...AMBIENT_SOUNDS])]} onChange={(key) => onChange(key === NONE ? undefined : { ...FIRST_SOUND, ...sound, key })} />
+      {sound ? (
+        <>
+          <RangeField label="Гучність" text={`${sound.volume}%`} min={0} max={100} step={5} value={sound.volume} onChange={(volume) => onChange({ ...sound, volume })} />
+          <FeetField label="Чути за краєм" min={0} max={ZONE_SOUND_REACH_MM} value={sound.reachMm} onCommit={(reachMm) => onChange({ ...sound, reachMm })} />
+          <SoundPreview key={sound.key} sound={sound} />
+        </>
+      ) : <p className="text-sm text-slate-400">Без звуку зона мовчить.</p>}
+    </>
+  );
+}
+
+function SoundPreview({ sound: { key, volume } }: { sound: ZoneSound }) {
+  const layer = useRef<AmbientLayer | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const stop = () => {
+    layer.current?.stop();
+    layer.current = null;
+    setIsPlaying(false);
+  };
+  const play = () => {
+    layer.current = startAmbientLayer(key, findGain(volume) * PREVIEW_GAIN);
+    setIsPlaying(layer.current !== null);
+  };
+  useEffect(() => layer.current?.setVolume(findGain(volume) * PREVIEW_GAIN), [volume]);
+  useEffect(() => {
+    const stopHidden = () => document.hidden && stop();
+    document.addEventListener("visibilitychange", stopHidden);
+    return () => {
+      document.removeEventListener("visibilitychange", stopHidden);
+      layer.current?.stop();
+    };
+  }, []);
+  return <div className="grid"><PanelButton icon={isPlaying ? Square : Volume2} tone={isPlaying ? "main" : undefined} onClick={isPlaying ? stop : play}>{isPlaying ? "Зупинити" : "Прослухати"}</PanelButton></div>;
 }
 
 export function LeverFields({ node }: { node: PropNode }) {
   const editor = useEditor();
   const nodes = useEditorState((state) => state.document.nodes);
   const { pulls } = node;
+  if (!pulls && (PLANTS as readonly string[]).includes(node.model)) return null;
   const set = (next: string[] | undefined) => void changeNodes(editor, "Важіль", [node], () => patchNode(node, { pulls: next }));
   return (
     <>

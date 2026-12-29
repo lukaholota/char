@@ -1,6 +1,7 @@
 import type { BlockNode, RoofNode, WallNode, WorldMaterial, WorldNode } from "../nodes";
 import { placeLocal, rotateFlat, roundVec, type Vec3Mm } from "../units";
 import { findTopWalls, growZone, isInterior, isLeanTo, isRoofEnd, listGroup, ROOF_END, topOf, ZONE_BELOW_MM } from "./building";
+import { listChimneyRoofs, moveChimneys, raiseChimneys } from "./chimney";
 import { joinEdits, type MakeId, type NodeEdits } from "./document";
 import { planRoof, type RoofLayout, type RoofPart } from "./roof-plan";
 import { findWallEnds } from "./snap";
@@ -24,8 +25,14 @@ const VAULT_MATERIALS: readonly WorldMaterial[] = ["fieldstone", "ashlar", "cobb
 /// Склепіння буває лише камʼяне: з іншим матеріалом воно стає чотирисхилим дахом.
 export const fitRoofShape = (shape: RoofNode["shape"], material: WorldMaterial): RoofNode["shape"] => (shape === "vault" && !VAULT_MATERIALS.includes(material) ? "hip" : shape);
 
+/// Дах самого дому: навіс при стіні не рахується, а з крил більша головна частина.
+export function findHouseRoof(nodes: readonly WorldNode[], group: string | null): RoofNode | null {
+  const roofs = nodes.filter((node): node is RoofNode => node.kind === "roof" && node.group === group && !isLeanTo(node));
+  return roofs.sort((one, other) => other.size[0] * other.size[2] - one.size[0] * one.size[2])[0] ?? null;
+}
+
 const NEEDS_BOX: readonly RoofNode["shape"][] = ["shed", "vault"];
-const NOT_BOX = "Односхилий дах і склепіння лягають лише на прямокутний план. Для цього дому візьміть двосхилий або чотирисхилий.";
+const NOT_BOX = "Односхилий дах і склепіння лягають лише на прямокутний план. Для цього дому візьміть двосхилий чи чотирисхилий або зробіть замість нього дві прямокутні будівлі поруч.";
 const NOT_CAVE = "Склепіння — камʼяна стеля печери чи підземелля, на деревʼяних і тинькованих стінах воно не тримається. Змініть матеріал стін або візьміть інший дах.";
 
 /// Чому над цією будівлею такого даху не буде; null — можна класти.
@@ -55,9 +62,12 @@ export function buildRoofOver(nodes: readonly WorldNode[], group: string, wish: 
   const longest = walls.reduce((best, wall) => (wall.size[0] > best.size[0] ? wall : best));
   const { ends, blocks } = plan.shape === "gable" ? closeGables(set, walls, roofs, longest, makeId) : { ends: [], blocks: plan.shape === "shed" ? closeShed(set, roofs[0], longest, makeId) : [] };
   const bare = walls.filter((wall) => (wall.gable || !nodes.includes(wall)) && !ends.some(({ id }) => id === wall.id)).map(({ gable: _, ...wall }) => wall);
-  const old = listGroup(nodes, group).filter((node) => (node.kind === "roof" || isRoofEnd(node)) && !isLeanTo(node) && [roofs[0].at[1], set.top].some((y) => Math.abs(node.at[1] - y) < 2000)).map(({ id }) => id);
+  const old = listGroup(nodes, group).filter((node) => (node.kind === "roof" || isRoofEnd(node)) && !isLeanTo(node) && [roofs[0].at[1], set.top].some((y) => Math.abs(node.at[1] - y) < 2000));
   const zones = listGroup(nodes, group).filter(isInterior).map((zone) => growZone(zone, zone.at[1] + ZONE_BELOW_MM, roofs[0].at[1] + plan.rise));
-  return { put: [...roofs, ...inner, ...ends, ...bare, ...blocks, ...zones], remove: old };
+  const [before, after] = [old, [...roofs, ...inner]].map(listChimneyRoofs);
+  /// Димар зʼявляється лише з першим дахом: прибраний майстром не повертається.
+  const chimneys = old.length ? moveChimneys(nodes, before, after) : { put: raiseChimneys(nodes, nodes, after, makeId), remove: [] };
+  return { put: [...roofs, ...inner, ...ends, ...bare, ...blocks, ...zones, ...chimneys.put], remove: [...old.map(({ id }) => id), ...chimneys.remove] };
 }
 
 function buildRoof({ layout, shape, material, overhang, slope, rise, top, drop, group }: RoofSet, part: RoofPart, makeId: MakeId): RoofNode {

@@ -24,6 +24,9 @@ export const M = 0.001;
 export const isWooden = (material: WorldMaterial) => WOODS.includes(material);
 export const varyTint = (dice: Dice, spread = 0.12): Tint => { const tone = dice.between(1 - spread, 1 + spread); return [tone * dice.between(0.98, 1.02), tone, tone * dice.between(0.96, 1.02)]; };
 
+/// На стільки балка заходить у плиту: інакше фаска лишає під стелею темну щілину.
+const JOIST_BEVEL = 0.02;
+
 export function drawSlab(writer: MeshWriter, node: SlabNode) {
   const [width, thickness, depth] = node.size.map((size) => size * M);
   if (node.isRound && !node.holes.length) {
@@ -41,8 +44,8 @@ export function drawSlab(writer: MeshWriter, node: SlabNode) {
   for (const hole of node.holes) drawHoleFrame(writer, hole.x * M, hole.z * M, hole.w * M, hole.d * M, thickness, isWooden(node.material) ? "darkwood" : node.material);
   if (!isWooden(node.material)) return;
   writer.use({ layer: "darkwood", tint: varyTint(dice) });
-  const [joistY, beamY] = [-thickness - (JOIST.high * M) / 2, -thickness - (JOIST.high + MAIN_BEAM.high / 2) * M];
-  for (const z of listJoists(node)) for (const span of rects.filter((rect) => Math.abs(z - rect.z) < rect.d / 2)) writer.box([span.x * M, joistY, z * M], [span.w * M, JOIST.high * M, JOIST.wide * M], 0.02);
+  const [joistY, beamY] = [-thickness - (JOIST.high * M) / 2 + JOIST_BEVEL / 2, -thickness - (JOIST.high + MAIN_BEAM.high / 2) * M];
+  for (const z of listJoists(node)) for (const span of rects.filter((rect) => Math.abs(z - rect.z) < rect.d / 2)) writer.box([span.x * M, joistY, z * M], [span.w * M, JOIST.high * M + JOIST_BEVEL, JOIST.wide * M], JOIST_BEVEL);
   writer.use({ layer: "darkwood", tint: varyTint(dice) });
   for (const x of listMainBeams(node)) for (const span of rects.filter((rect) => Math.abs(x - rect.x) < rect.w / 2)) writer.box([x * M, beamY, span.z * M], [MAIN_BEAM.wide * M, MAIN_BEAM.high * M, span.d * M], 0.03);
 }

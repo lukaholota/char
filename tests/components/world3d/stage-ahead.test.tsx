@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-import { Mesh, ShaderLib, type Data3DTexture, type Material, type Object3D, type WebGLProgramParametersWithUniforms } from "three";
+import { Mesh, ShaderLib, Vector3, type Data3DTexture, type Material, type Object3D, type WebGLProgramParametersWithUniforms } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModelStore } from "@/components/games/world3d/assets/model-loader";
 import { PlacedModels } from "@/components/games/world3d/assets/placed-models";
 import { Atmosphere } from "@/components/games/world3d/atmosphere";
 import { CreatureYard } from "@/components/games/world3d/creatures/creature-yard";
+import type { Underlay } from "@/components/games/world3d/draw-underlay";
 import { EffectStage, type EffectBase } from "@/components/games/world3d/effects/effect-stage";
 import { findGraphics } from "@/components/games/world3d/graphics-presets";
+import { GroundCache } from "@/components/games/world3d/ground-cache";
+import { SURFACE_LAYERS } from "@/components/games/world3d/surface-layers";
+import { createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 import { WorldStage } from "@/components/games/world3d/world-stage";
 import { buildOpeningKey, EMPTY_RUNTIME, type WorldDocument } from "@/rules/world3d/nodes";
 import type { CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
@@ -18,7 +22,7 @@ vi.mock("@/components/games/world3d/open-renderer", () => ({
 }));
 const { paint, awaitPrograms } = vi.hoisted(() => ({ paint: vi.fn(), awaitPrograms: vi.fn() }));
 vi.mock("@/components/games/world3d/warm-programs", async (load) => ({ ...await load<object>(), awaitPrograms }));
-vi.mock("@/components/games/world3d/surface-textures", () => ({ paintSurfaceTextures: paint }));
+vi.mock("@/components/games/world3d/surface-textures", () => ({ paintSurfaceTextures: paint, SHEET_SIDES: { light: 256, high: 512, ultra: 1024 } }));
 
 const MILL = buildWorldFromTemplate("mill");
 const LAMP = MILL.nodes.find(({ kind }) => kind === "light")!;
@@ -192,14 +196,15 @@ describe("глибина окремим проходом", () => {
     const { depthFirst } = stage as unknown as { depthFirst: { mesh: Mesh; passes: Map<Material, { depth: Material; seen: Material }> } | null };
     expect(Boolean(depthFirst)).toBe(graphics.isDepthFirst);
     expect(stage.scene.children.filter(({ renderOrder }) => renderOrder === -1000)).toEqual(depthFirst ? [depthFirst.mesh] : []);
-    const left = vi.fn();
+    const left = new Set<Material>();
     depthFirst?.passes.forEach(({ depth, seen }, whole) => {
       /// Прохід без зрізу скелі закрив би глибиною відкриту печеру.
       for (const pass of [depth, seen]) expect(readVertexShader(pass)).toBe(readVertexShader(whole));
-      seen.addEventListener("dispose", left);
+      seen.addEventListener("dispose", () => left.add(seen));
     });
     stage.dispose();
-    expect(left).toHaveBeenCalledTimes(depthFirst ? 2 : 0);
+    /// Третій — дешева земля кеша, він є лише на High.
+    expect(left.size).toBe(depthFirst ? (quality === "high" ? 3 : 2) : 0);
   });
 });
 
@@ -294,7 +299,20 @@ describe("нерухомі тіні ліхтарів", () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.distance.vertexShader, fragmentShader: ShaderLib.distance.fragmentShader };
     distance.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, null as never);
     expect(shader.vertexShader).toContain("vBeam");
-    expect(shader.vertexShader + shader.fragmentShader).not.toContain("uParts");
+    /// Від розрізу тінь не залежить; лише річ, що зникла зовсім, забирає її з собою.
+    expect((shader.vertexShader + shader.fragmentShader).match(/texelFetch\(uParts,ivec2\([^)]*\),0\)\S{0,5}/g)).toEqual(["texelFetch(uParts,ivec2(ownPart%64,ownPart/64),0).x<0."]);
+    stage.dispose();
+  }, 120_000);
+
+  it("лампа перемальовує світ, коли поруч зникла чи повернулася річ", () => {
+    const stage = openHigh();
+    stage.show(CORNER, EMPTY_RUNTIME);
+    settleDown(stage);
+    const refresh = vi.spyOn(stage.lamps, "refreshShadows");
+    const spot = new Vector3(1, 2, 3);
+    vi.spyOn(stage.cutaway, "update").mockImplementation(() => void stage.cutaway.shadeNews.splice(0, Infinity, spot));
+    stage.render(0.05);
+    expect(refresh.mock.calls).toEqual([[spot]]);
     stage.dispose();
   }, 120_000);
 
@@ -321,11 +339,73 @@ describe("нерухомі тіні ліхтарів", () => {
   }, 120_000);
 });
 
+describe("предмети в темряві", () => {
+  const openGlow = () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("economy"));
+    const { post, underlay } = stage as unknown as { post: { render: () => void }; underlay: Underlay };
+    vi.spyOn(post, "render").mockImplementation(() => {});
+    vi.spyOn(stage.waters.mirror, "update").mockImplementation(() => {});
+    Object.assign(stage.renderer.info, { reset() {} });
+    const findGlow = (isMaster: boolean, isInEyes: boolean) => {
+      stage.isMaster = isMaster;
+      stage.rig.watchFrom(isInEyes ? new Vector3(0, 1.7, 0) : null);
+      stage.render(0.05);
+      return stage.shared.uMasterGlow.value;
+    };
+    const layMap = (shownTo: "all" | "gm" | "none") => underlay.show({ ...MILL.settings, underlay: { center: [0, 0], size: [20_000, 20_000], y: 0, shownTo } });
+    return { underlay, findGlow, layMap };
+  };
+
+  it("світяться майстрові тією ж мірою, що й підкладка, і лише згори", () => {
+    const { underlay, findGlow, layMap } = openGlow();
+    layMap("gm");
+    expect(findGlow(true, false)).toBeGreaterThan(0);
+    expect(findGlow(true, false)).toBe(underlay.uniforms.uPictureSpot.value.w);
+    expect(findGlow(true, true)).toBe(0);
+  });
+
+  it("мапи немає, її вимкнено чи файлу немає — підсвітки немає", async () => {
+    const { underlay, findGlow, layMap } = openGlow();
+    expect(findGlow(true, false)).toBe(0);
+    layMap("none");
+    expect(findGlow(true, false)).toBe(0);
+    layMap("all");
+    expect(findGlow(true, false)).toBeGreaterThan(0);
+    await underlay.load(null);
+    expect(findGlow(true, false)).toBe(0);
+  });
+
+  it("гравець не бачить жодної зміни: ні з мапою, ні без неї, ні очима", () => {
+    const { findGlow, layMap } = openGlow();
+    for (const shownTo of ["none", "gm", "all"] as const) {
+      layMap(shownTo);
+      expect([findGlow(false, false), findGlow(false, true)]).toEqual([0, 0]);
+    }
+  });
+
+  it("світяться картинки й меблі: ні стіни, ні земля, ні шибки від підсвітки не залежать", () => {
+    const read = (kind: "solid" | "terrain") => {
+      const shader = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} };
+      createWorldMaterial(createSharedUniforms(), kind).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as never);
+      return shader.fragmentShader;
+    };
+    expect(read("solid")).toContain(`if(vKind.x>=${SURFACE_LAYERS.length}) totalEmissiveRadiance+=paint.rgb*uMasterGlow; else totalEmissiveRadiance+=diffuseColor.rgb*(part.w*uMasterGlow*.6/sqrt(max(dot(diffuseColor.rgb,vec3(.333)),.001)));`);
+    expect(read("solid").split("part.w")).toHaveLength(2);
+    expect(read("terrain")).not.toContain("uMasterGlow");
+    const { stage } = openStage();
+    stage.show(CORNER, EMPTY_RUNTIME);
+    const { cutaway, parts } = stage as unknown as { cutaway: { pieces: { node: { kind: string }; parts: { index: number }[] }[] }; parts: { texture: { image: { data: Float32Array } } } };
+    const lit = cutaway.pieces.flatMap(({ node, parts: own }) => own.map(({ index }) => [node.kind === "prop", parts.texture.image.data[index * 4 + 3]]));
+    expect(new Set(lit.map(String))).toEqual(new Set(["true,1", "false,0"]));
+  });
+});
+
 describe("світ без запаленої лампи", () => {
   const DARK: WorldDocument = { ...CORNER, nodes: CORNER.nodes.filter(({ kind }) => kind === "terrain") };
   const LIT: WorldDocument = { ...DARK, nodes: [...DARK.nodes, { ...LAMP, style: "torch" } as WorldDocument["nodes"][number]] };
 
   it("відкривається без світел, а запалений смолоскип до готових шейдерів світить запасною плямою", async () => {
+    vi.spyOn(GroundCache.prototype as unknown as { bake: () => void }, "bake").mockImplementation(() => {});
     const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
     const { post } = stage as unknown as { post: { render: () => void; compile: () => Promise<void> } };
     vi.spyOn(post, "render").mockImplementation(() => {});
@@ -343,7 +423,9 @@ describe("світ без запаленої лампи", () => {
     stage.show(DARK, EMPTY_RUNTIME);
     expect(stage.lamps.root.visible).toBe(false);
     for (let frame = 0; frame < 300; frame += 1) stage.render(0.05);
-    expect(compile).not.toHaveBeenCalled();
+    /// Темний світ збирає лише програми кеша землі, і жодної з лампами.
+    expect(new Set(seen)).toEqual(new Set([false]));
+    seen.length = 0;
 
     stage.show(LIT, EMPTY_RUNTIME);
     awaitPrograms.mockClear();
@@ -393,4 +475,50 @@ describe("світ без запаленої лампи", () => {
     expect(refresh).toHaveBeenCalledTimes(3);
     stage.dispose();
   }, 120_000);
+
+  it("набір із лампами малює лише останній settle перед першим кадром: ні складання наперед, ні гра на нього не чекають", async () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
+    const { post } = stage as unknown as { post: { render: () => void; compile: () => Promise<void>; warm: () => Promise<void> } };
+    vi.spyOn(post, "render").mockImplementation(() => {});
+    vi.spyOn(post, "compile").mockResolvedValue(undefined);
+    vi.spyOn(stage.waters.mirror, "update").mockImplementation(() => {});
+    Object.assign(stage.renderer, { compile() {} });
+    Object.assign(stage.renderer.info, { reset() {} });
+    const isLit: boolean[] = [];
+    vi.spyOn(post, "warm").mockImplementation(async () => { isLit.push(stage.lamps.root.visible); });
+    await stage.prepare(() => true, { document: DARK, runtime: EMPTY_RUNTIME });
+    expect(isLit).toEqual([]);
+    await stage.settle();
+    expect(isLit).toEqual([true]);
+    expect(stage.lamps.root.visible).toBe(false);
+    stage.render(0.05);
+    await stage.settle();
+    expect(isLit).toHaveLength(1);
+    stage.dispose();
+  }, 120_000);
+
+  it("наперед малюємо й те, що поза кадром, а відсікання повертаємо лише тим, хто його мав", async () => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics("high"));
+    const { post } = stage as unknown as { post: { render: () => void; warm: (scene: Object3D, camera: unknown) => Promise<void> } };
+    stage.show(DARK, EMPTY_RUNTIME);
+    const listCulled = () => { const culled: boolean[] = []; stage.scene.traverse((part) => { if ("geometry" in part) culled.push(part.frustumCulled); }); return culled; };
+    const before = listCulled();
+    let whileDrawn: boolean[] = [];
+    vi.spyOn(post, "render").mockImplementation(() => { whileDrawn = listCulled(); });
+    await post.warm(stage.scene, stage.rig.camera);
+    expect(new Set(before)).toEqual(new Set([true, false]));
+    expect(new Set(whileDrawn)).toEqual(new Set([false]));
+    expect(listCulled()).toEqual(before);
+    stage.dispose();
+  }, 120_000);
+});
+
+it("листя й камінці малює на землі лише «Економний»", () => {
+  const isStrewn = (["economy", "light", "high", "ultra"] as const).map((quality) => {
+    const stage = new WorldStage(document.createElement("canvas"), findGraphics(quality));
+    const { terrain } = (stage as unknown as { materials: { terrain: Material } }).materials;
+    stage.dispose();
+    return "STREWN" in terrain.defines!;
+  });
+  expect(isStrewn).toEqual([true, false, false, false]);
 });

@@ -3,7 +3,8 @@ import { findVisibleEvent, listEventsBefore, readEventPage, type GameRollViewer 
 import { runOutsideRequestTrace } from "@/lib/monitoring/run-outside-request-trace";
 import { canSeeGameRoll } from "@/rules/game-roll";
 import { listTokenPositions } from "@/rules/live-token-drag";
-import { subscribeToGameSession, type GameSessionWake } from "@/server/db/game-session-signals";
+import { canSeeActor } from "@/server/db/game-world-emote";
+import { subscribeToGameSession, type GameActorEmote, type GameSessionWake } from "@/server/db/game-session-signals";
 
 const FIRST_PAGE_SIZE = 50;
 const CATCH_UP_BATCH = 200;
@@ -100,6 +101,10 @@ function runStream({ sessionId, userId, afterSeq, abortSignal, onClose }: Stream
     if (event) sendEvent("changed", event);
   };
 
+  const sendSeenEmote = async ({ actorKey, sceneId, emote }: GameActorEmote) => {
+    if (sceneId === state.viewedSceneId && (await canSeeActor(sessionId, userId, sceneId, actorKey))) sendEvent("emote", { key: actorKey, emote });
+  };
+
   const runTask = (task: () => Promise<unknown>) => {
     queue = queue.then(async () => {
       if (state.isClosed) return;
@@ -159,6 +164,7 @@ function runStream({ sessionId, userId, afterSeq, abortSignal, onClose }: Stream
       if (signal.sceneId === state.viewedSceneId) sendEvent("ping", { userId: signal.pingerUserId, at: signal.at });
       return;
     }
+    if (typeof signal === "object" && "actorKey" in signal) return runTask(() => sendSeenEmote(signal));
     if (typeof signal === "object" && "changedSeq" in signal) return runTask(() => sendChangedEvent(signal.changedSeq));
     if (typeof signal === "object") {
       if (signal.rollerUserId !== userId && canSeeGameRoll(signal.visibility, { isAuthor: false, isGm: state.viewer.isGm })) sendEvent("rolling", { userId: signal.rollerUserId });

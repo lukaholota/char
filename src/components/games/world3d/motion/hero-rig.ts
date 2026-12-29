@@ -46,6 +46,18 @@ export class HeroRig {
     this.write();
   }
 
+  /// Крила доїздять після першого кадру; до наступного write() їхні кістки нульові, тож крил не видно.
+  grow(extras: readonly ExtraBone[]) {
+    if ((this.rest.length + extras.length) * 4 > TEXTURE_SIDE * TEXTURE_SIDE) throw new Error(`Забагато кісток: ${this.rest.length + extras.length}`);
+    for (const { name, parent, head: [x, y, z] } of extras) {
+      this.at.set(name, this.rest.length);
+      this.parents.push(parent);
+      this.rest.push(new Vector3(x, y, z));
+      this.spots.push(new Vector3(x, y, z));
+      this.turns.push(new Quaternion());
+    }
+  }
+
   findBone(name: string): number {
     const at = this.at.get(name);
     if (at === undefined) throw new Error(`У скелеті немає кістки ${name}`);
@@ -65,10 +77,10 @@ export class HeroRig {
   }
 
   /// Кістки йдуть від батьківських до дочірніх, тож досить одного проходу. Додаткові тримаються за батьківську, поки їх не поверне тканина.
-  placeFrom(first: number) {
+  placeFrom(first: number, keepsTurns = false) {
     for (let at = first; at < this.rest.length; at += 1) {
       const parent = this.parents[at];
-      if (at >= this.own) this.turns[at].copy(this.turns[parent]);
+      if (at >= this.own && !keepsTurns) this.turns[at].copy(this.turns[parent]);
       if (parent < 0) this.spots[at].copy(this.rest[at]);
       else this.spots[at].copy(this.rest[at]).sub(this.rest[parent]).applyQuaternion(this.turns[parent]).add(this.spots[parent]);
     }
@@ -105,7 +117,7 @@ export class HeroRig {
     const turn = new Quaternion();
     this.turns[upper].premultiply(turn.setFromUnitVectors(middle.clone().sub(from).normalize(), bent.clone().sub(from).normalize()));
     this.turns[lower].premultiply(turn.setFromUnitVectors(stop.sub(middle).normalize(), reached.clone().sub(bent).normalize()));
-    this.placeFrom(upper);
+    this.placeFrom(upper, upper >= this.own);
     return Math.max(0, wanted - distance);
   }
 

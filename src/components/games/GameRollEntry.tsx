@@ -40,7 +40,7 @@ export function GameRollEntry({ event, isMine, isNew, canCancel = false }: { eve
           {event.roll?.groups.length ? <RollDetails roll={event.roll} /> : null}
           {event.damageReview ? <GameRollDamageReviewLine event={event} /> : null}
           {event.target && !event.damageReview ? <GameRollTargetLine target={event.target} seq={event.seq} /> : null}
-          {event.saves ? <GameRollSavesList saves={event.saves} seq={event.seq} /> : null}
+          {event.saves ? <GameRollSavesList saves={event.saves} hasDamage={!!event.roll && hasRollResult(event.roll)} seq={event.seq} /> : null}
           {event.heroTarget && !event.damageReview ? <GameRollHeroTargetLine target={event.heroTarget} roll={event.roll} total={event.total} seq={event.seq} /> : null}
         </div>
         <div className="flex shrink-0 flex-col items-end">

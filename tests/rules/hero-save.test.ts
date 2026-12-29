@@ -35,6 +35,12 @@ describe("ряткидок героя без шкоди", () => {
     expect(resolveHeroSave({ ...base, effect: charm, rolledDamage: 0, resistances: ["FIRE"], d20Pair: [2, 2] })).toMatchObject({ isSaved: false, defense: null, damage: 0, condition: "charmed" });
     expect(resolveHeroSave({ ...base, effect: charm, rolledDamage: 0, d20Pair: [19, 2] })).not.toHaveProperty("condition");
   });
+
+  it("шкода без виду минає опори й несприйнятливість героя", () => {
+    const guarded = { ...base, effect: { ...charm, isHalfOnSave: true }, resistances: ["FIRE", "PIERCING"], immunities: ["POISON"], rolledDamage: 13 };
+    expect(resolveHeroSave({ ...guarded, d20Pair: [2, 2] })).toMatchObject({ isSaved: false, defense: null, damage: 13, condition: "charmed" });
+    expect(resolveHeroSave({ ...guarded, d20Pair: [19, 2] })).toMatchObject({ isSaved: true, damage: 6 });
+  });
 });
 
 describe("шкода двох типів", () => {

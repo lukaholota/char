@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findAimLine } from "@/rules/world3d/combat/aim-line";
+import { findAimLine, type AimSide } from "@/rules/world3d/combat/aim-line";
+import { describeAim } from "@/rules/world3d/combat/aim-notes";
 import { listMerlons, MERLON_HEIGHT_MM, MERLON_WIDTH_MM } from "@/rules/world3d/merlons";
 import { EMPTY_RUNTIME, type WallNode } from "@/rules/world3d/nodes";
 import { BLOCKS_EFFECT, BLOCKS_PAST_MERLONS, BLOCKS_SIGHT, buildSceneSolids } from "@/rules/world3d/solids";
@@ -70,6 +71,32 @@ describe("зубці", () => {
     expect(aimAcross(wall, 0)).toMatchObject({ isSeen: true, isBehindMerlon: false });
     expect(aimAcross(wall, 0).cover).not.toBe("total");
     expect(aimAcross(buildRampart({ top: "flat" }), 850).cover).not.toBe("total");
+  });
+
+  /// Настил нижчий за верх муру на drop; боєць — за 0,9 м від осі муру, ворог — у дворі.
+  const aimFromYard = (top: WallNode["top"], drop: number, x: number, enemy: Vec3Mm) => {
+    const space = buildWorldSpace([FLOOR, buildTestSlab("deck", { at: [0, TOP - drop, 2300], size: [8000, 300, 4000] }), buildRampart({ top })]);
+    const [guard, foe]: AimSide[] = [{ at: [x, TOP - drop, 900], size: "MEDIUM" }, { at: enemy, size: "MEDIUM" }];
+    return { atGuard: findAimLine(space, foe, guard, []), atFoe: findAimLine(space, guard, foe, []) };
+  };
+  it.each([
+    ["у проміжку, ворог під муром", 900, 0, [0, 0, -6000], "threeQuarters", 5],
+    ["у проміжку, ворог далі", 900, 0, [0, 0, -12_000], "half", 2],
+    ["скраю зубця, ворог навскіс", 900, 850, [6850, 0, -12_000], "threeQuarters", 5],
+    ["настил урівень із верхом муру, зубець по груди", 0, 850, [850, 0, -30_000], "half", 2],
+  ] as const)("укриття бійця на мурі: %s", (_, drop, x, [ex, ey, ez], cover, bonus) => {
+    const { atGuard } = aimFromYard("crenels", drop, x, [ex, ey, ez]);
+    expect(atGuard).toMatchObject({ cover, isSeen: true });
+    for (const ruleset of ["RULES_2014", "RULES_2024"] as const) {
+      const range = { reachFeet: null, normalFeet: 150, longFeet: 600 };
+      expect(describeAim({ ruleset, kind: "attack", isDexteritySave: false, range, line: atGuard, attacker: [], target: [], isFoeAdjacent: false })).toMatchObject({ reach: "ranged", coverBonus: bonus, disadvantages: [], warnings: [] });
+    }
+  });
+
+  it("навскіс укриття збільшує саме зубець, а з проміжку бійцеві стріляти нічого не заважає", () => {
+    expect(aimFromYard("flat", 900, 850, [6850, 0, -12_000]).atGuard.cover).toBe("half");
+    expect(aimFromYard("flat", 0, 850, [850, 0, -30_000]).atGuard.cover).toBe("none");
+    for (const away of [6000, 12_000, 30_000]) expect(aimFromYard("crenels", 900, 0, [0, 0, -away]).atFoe).toMatchObject({ cover: "none", isSeen: true });
   });
 
   it("за суцільним муром зубець не винен", () => {

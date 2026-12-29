@@ -5,7 +5,7 @@ import { EditorPanels } from "@/components/games/world3d/editor";
 import { duplicateSelected, moveSelected, pasteCopied, removeSelected } from "@/components/games/world3d/editor/editor-actions";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { Vec3Mm } from "@/rules/world3d/units";
-import { countKind, prepareEditorBench, press } from "./world-editor-bench";
+import { countKind, prepareEditorBench, press, coverWithRoof, pickTool } from "./world-editor-bench";
 
 const readKeptCopies = () => Array.from({ length: localStorage.length }, (_, index) => localStorage.getItem(localStorage.key(index) ?? "")).join();
 
@@ -17,7 +17,7 @@ function buildHouse() {
   press("Поставити в центрі екрана");
   press("Будівля");
   press("Додати поверх");
-  press("Накрити дахом");
+  coverWithRoof();
 }
 
 it("будує дім кнопками панелі, а скасування повертає світ точно таким, яким він був", async () => {
@@ -38,7 +38,7 @@ it("кімната, намальована на рівні вище, стає п
   press("Поставити в центрі екрана");
   fireEvent.click(screen.getByRole("radio", { name: "Світ" }));
   press("Додати рівень");
-  fireEvent.change(screen.getByLabelText("Поверх, на якому будуємо"), { target: { value: editor.document.settings.levels.at(-1)?.id } });
+  fireEvent.change(screen.getByLabelText("Поверх"), { target: { value: editor.document.settings.levels.at(-1)?.id } });
   press("Кімната");
   const listGroups = () => new Set(editor.document.nodes.flatMap(({ group }) => (group ? [group] : [])));
   const before = structuredClone(editor.document);
@@ -53,8 +53,7 @@ it("кімната, намальована на рівні вище, стає п
   act(() => editor.commit("Старий світ", { put: editor.document.nodes.filter((node) => node.kind !== "zone" && node.kind !== "terrain" && node.at[1] >= upperFloor).map((node) => ({ ...node, group: "Будівля 2" })) }));
   expect(listGroups().size).toBe(2);
   const split = structuredClone(editor.document);
-  press("Будівля");
-  press("Накрити дахом");
+  coverWithRoof();
   const roof = editor.document.nodes.find(({ kind }) => kind === "roof");
   expect(roof?.at[1]).toBeGreaterThan(Math.max(...wallTops) - 700);
   expect(listGroups().size).toBe(1);
@@ -77,14 +76,14 @@ it("щойно поставлене змінюють однією кнопкою
   press("Готово");
   const wall = editor.document.nodes.find(({ kind }) => kind === "wall");
   if (wall?.kind !== "wall") throw new Error("Стіна не стала");
-  press("Двері");
+  pickTool("Двері");
   tapAt([wall.at[0], wall.at[1] + 1000, wall.at[2]]);
   press("Змінити щойно поставлене");
   const opened = editor.findNode(wall.id);
   expect(opened?.kind === "wall" && opened.openings.map(({ id }) => id)).toEqual([editor.state.openingId]);
   expect(editor.state.selection).toEqual([wall.id]);
   press(/^Скасувати/);
-  press("Двері");
+  pickTool("Двері");
   expect(findButton().disabled).toBe(false);
   press(/^Скасувати/);
   expect(findButton().disabled).toBe(true);
@@ -174,7 +173,8 @@ it("чернетка їде на сервер сама, а гравці бача
 });
 
 it("герой опиняється в новій стіні: до нього ведуть, відсувають його й публікують однією дією", async () => {
-  bench.server.actors = [{ key: "hero:1", at: [0, 0, 0], size: "MEDIUM", mode: "walk" } as WorldActorView];
+  const hero: WorldActorView = { key: "hero:1", at: [0, 0, 0], supportId: null, facing: 0, mode: "walk", revision: 1, size: "MEDIUM", canMove: true, isFoe: false, look: null, move: null };
+  bench.server.actors = [hero];
   const editor = await openEditor();
   act(() => void editor.commit("Стіна", { put: [{ id: "wall", kind: "wall", at: [0, 0, 0], yaw: 0, size: [6000, 3000, 400], material: "fieldstone", openings: [] }] }));
   press(/Публікація/);
@@ -204,7 +204,7 @@ it("повернення версії — ще один крок: його ск�
   buildHouse();
   const house = structuredClone(editor.document);
   const lastStep = editor.state.undo;
-  await act(async () => { expect(await editor.sync.restore(1)).toBeNull(); });
+  await act(async () => { expect(await editor.sync.restore({ kind: "version", id: 1 }, "Версія 1")).toBeNull(); });
   expect(editor.document).toEqual(before);
   expect(editor.state.undo).toBe("Версія 1");
   act(() => editor.undo());
@@ -318,6 +318,61 @@ it("набір архітектури одним вибором міняє ма�
   expect(screen.getByRole("radio", { name: "Камінь" }).getAttribute("aria-checked")).toBe("false");
 });
 
+it("готову будівлю переодягає в інший набір одна кнопка, «Скасувати» повертає все", async () => {
+  const editor = await openEditor();
+  press("Кімната");
+  press("Поставити в центрі екрана");
+  press("Будівля");
+  press("Додати поверх");
+  coverWithRoof();
+  pickTool("Будівля");
+  const before = editor.document;
+  const readLook = () => editor.document.nodes.flatMap((node) => (node.kind === "wall" || node.kind === "roof" ? [node.material] : []));
+  fireEvent.click(screen.getByRole("radio", { name: "Камінь" }));
+  expect(editor.document).toBe(before);
+  press("Переодягнути будівлю");
+  expect(new Set(readLook())).toEqual(new Set(["ashlar", "slate"]));
+  press(/^Скасувати/);
+  expect(editor.document).toEqual(before);
+});
+
+it("поле «Форма» показує справжній дах дому: переодягання його не міняє, а інший вибір підписано", async () => {
+  const editor = await openEditor();
+  buildHouse();
+  const readShown = () => (screen.getByLabelText("Форма") as HTMLSelectElement).value;
+  const readBuilt = () => editor.document.nodes.flatMap((node) => (node.kind === "roof" ? [node.shape] : []));
+  const findNote = () => screen.queryByText(/^Зараз над домом: двосхилий/);
+  const dress = () => { pickTool("Будівля"); press("Переодягнути будівлю"); pickTool("Дах"); };
+  pickTool("Будівля");
+  fireEvent.click(screen.getByRole("radio", { name: "Камінь" }));
+  pickTool("Дах");
+  expect(readShown()).toBe("gable");
+  dress();
+  expect([readShown(), readBuilt(), findNote()]).toEqual(["gable", ["gable"], null]);
+  fireEvent.change(screen.getByLabelText("Форма"), { target: { value: "hip" } });
+  expect([readShown(), readBuilt(), findNote() !== null]).toEqual(["hip", ["gable"], true]);
+  dress();
+  expect([readShown(), findNote()]).toEqual(["gable", null]);
+  fireEvent.change(screen.getByLabelText("Форма"), { target: { value: "hip" } });
+  coverWithRoof();
+  expect([readShown(), readBuilt(), findNote()]).toEqual(["hip", ["hip"], null]);
+  press(/^Скасувати/);
+  expect(readShown()).toBe("gable");
+  coverWithRoof();
+  expect(readBuilt()).toEqual(["gable"]);
+});
+
+it("новий дім без даху бере форму з набору, хоч поруч стоїть дім з іншою", async () => {
+  const editor = await openEditor();
+  buildHouse();
+  act(() => editor.commit("Дім поруч", { put: editor.document.nodes.flatMap((node) => (node.kind === "wall" ? [{ ...node, id: `other-${node.id}`, group: "Хата", at: [node.at[0] + 20_000, node.at[1], node.at[2]] as Vec3Mm }] : [])) }));
+  pickTool("Будівля");
+  fireEvent.click(screen.getByRole("radio", { name: "Камінь" }));
+  fireEvent.change(screen.getByLabelText("Будівля"), { target: { value: "Хата" } });
+  pickTool("Дах");
+  expect((screen.getByLabelText("Форма") as HTMLSelectElement).value).toBe("hip");
+});
+
 it("збірка з бібліотеки одразу береться в руку", async () => {
   const editor = await openEditor();
   press("Заготовки");
@@ -329,7 +384,7 @@ it("збірка з бібліотеки одразу береться в рук
   expect(editor.state.options.stamp?.name).toBe("«Таверна»");
 });
 
-it("стіни, замкнуті від руки, стають будівлею з дахом; незамкнений ланцюг — ні", async () => {
+it("стіни, замкнуті від руки, накриває «Дах» зі смужки; незамкнений ланцюг будівлею не стає", async () => {
   const editor = await openEditor();
   const drawWalls = (corners: readonly (readonly [number, number])[]) => {
     press("Стіна");
@@ -337,11 +392,11 @@ it("стіни, замкнуті від руки, стають будівлею 
   };
   drawWalls([[-9000, -3000], [-6000, -3000]]);
   press("Готово");
-  press("Будівля");
-  expect(screen.queryByLabelText("Форма")).toBeNull();
+  pickTool("Дах");
+  expect(screen.queryByRole("button", { name: "Накрити дахом" })).toBeNull();
   drawWalls([[-3000, -3000], [3000, -3000], [3000, 3000], [-3000, 3000], [-3000, -3000]]);
-  press("Будівля");
-  press("Накрити дахом");
+  expect([countKind(editor, "zone"), countKind(editor, "roof")]).toEqual([1, 0]);
+  fireEvent.click(within(screen.getByRole("toolbar", { name: "Що додати до стіни" })).getByRole("button", { name: "Дах" }));
   expect([countKind(editor, "wall"), countKind(editor, "roof")]).toEqual([5, 1]);
 });
 

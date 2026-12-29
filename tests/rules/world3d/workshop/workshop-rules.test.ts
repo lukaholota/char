@@ -1,7 +1,10 @@
+import { FACE_PAIRS } from "@/rules/world3d/heroes/head-bases";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_APPEARANCE, parseHeroAppearance, type HeroRecipe } from "@/rules/world3d/appearance";
-import { FACE_SLIDERS, listSpecies, type FaceSlider } from "@/rules/world3d/heroes/species";
-import { changeSpecies, copyCategory, FACE_GROUPS, EAR_SLIDERS, hasCategoryChanged, isSameLook, listLookCategories, listWornDyes } from "@/rules/world3d/workshop/look-categories";
+import { DEFAULT_APPEARANCE, type HeroRecipe } from "@/rules/world3d/appearance";
+import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
+import { FACE_SLIDERS, listSpecies, readSpecies, type FaceSlider, type HeroSpecies } from "@/rules/world3d/heroes/species";
+import { WARDROBE } from "@/rules/world3d/heroes/wardrobe";
+import { changeSpecies, copyCategory, FACE_GROUPS, hasCategoryChanged, isSameLook, listLookCategories, listWornDyes, readAgeYears } from "@/rules/world3d/workshop/look-categories";
 import { endStroke, recordLook, redoLook, startHistory, undoLook } from "@/rules/world3d/workshop/look-history";
 import { READY_LOOKS, rollLook, suggestStart } from "@/rules/world3d/workshop/roll-look";
 
@@ -21,8 +24,11 @@ describe("категорії вигляду", () => {
     }
   });
   it("кожен повзунок обличчя має місце в інтерфейсі", () => {
-    const shown = [...FACE_GROUPS.flatMap(({ sliders }) => sliders), ...EAR_SLIDERS, "old"].sort();
+    const shown = [...FACE_GROUPS.flatMap(({ sliders }) => sliders.flatMap((name) => [name, ...(FACE_PAIRS[name] ? [FACE_PAIRS[name].opposite] : [])])), "old"].sort();
     expect(shown).toEqual((Object.keys(FACE_SLIDERS) as FaceSlider[]).sort());
+  });
+  it("вік підписано роками: юнак, сорок посередині, старий", () => {
+    expect([0, 0.5, 1].map(readAgeYears)).toEqual([18, 40, 70]);
   });
   it("порядок ключів із бази не вважається зміною", () => {
     expect(isSameLook(knight, Object.fromEntries(Object.entries(knight).reverse()) as HeroRecipe)).toBe(true);
@@ -33,16 +39,39 @@ describe("категорії вигляду", () => {
     expect(listWornDyes(knight)).not.toContain("cloak");
     expect(listWornDyes(DEFAULT_APPEARANCE)).toContain("cloak");
   });
+  it("підбій пальта й тканину накидки можна перефарбувати й без плаща", () => {
+    const wearOnly = (parts: Partial<HeroRecipe["parts"]>) => listWornDyes({ ...knight, parts: { ...knight.parts, torso: null, shoulders: null, cloak: null, helm: null, ...parts } });
+    expect(wearOnly({ torso: "hunter-coat" })).toContain("cloak");
+    expect(wearOnly({ shoulders: "rogue-mantle" })).toContain("cloak");
+    expect(wearOnly({ torso: "ranger-jerkin" })).not.toContain("cloak");
+  });
+  it("кожна річ гардероба має хоч одну фарбу", () => {
+    const bare = { torso: null, legs: null, feet: null, arms: null, shoulders: null, cloak: null, helm: null };
+    const plain = Object.entries(WARDROBE).filter(([part, { slot }]) => !listWornDyes({ ...knight, parts: { ...knight.parts, ...bare, [slot]: part } }).length);
+    expect(plain.map(([part]) => part)).toEqual([]);
+  });
 });
 
 describe("зміна виду", () => {
-  it("лишає ручне й дає чинний рецепт для кожного виду", () => {
-    const tuned: HeroRecipe = { ...knight, body: { ...knight.body, skin: "#123456" }, morphs: { nose_long: 0.8 } };
+  it("лишає ручні риси й дає чинний рецепт для кожного виду", () => {
+    const tuned: HeroRecipe = { ...knight, morphs: { nose_long: 0.8 } };
     for (const species of listSpecies()) {
       const next = changeSpecies(tuned, species);
-      expect(next).toMatchObject({ body: { species, skin: "#123456" }, morphs: { nose_long: 0.8 }, parts: tuned.parts });
+      expect(next).toMatchObject({ body: { species }, morphs: { nose_long: 0.8 }, parts: tuned.parts });
       expect(parseHeroAppearance(next)).not.toBeNull();
     }
+  });
+  it("ручний колір шкіри лишає людиноподібним, а луска, хутро й метал беруть свій типовий — і навпаки", () => {
+    const paint = (species: HeroSpecies, skin: string): HeroRecipe => ({ ...knight, body: { ...knight.body, species, skin } });
+    const human = paint("human", "#d3a48d");
+    for (const species of ["elf", "dwarf", "fairy", "satyr", "human"] as const) expect(changeSpecies(human, species).body.skin).toBe("#d3a48d");
+    for (const species of ["tortle", "warforged", "autognome", "lizardfolk", "tabaxi", "goblin"] as const) {
+      expect(changeSpecies(human, species).body.skin).toBe(readSpecies(species).skins[0]);
+      expect(changeSpecies(paint(species, "#3f7f35"), "human").body.skin).toBe(readSpecies("human").skins[0]);
+    }
+    expect(changeSpecies(paint("tortle", "#3f7f35"), "tortle").body.skin).toBe("#3f7f35");
+    expect(copyCategory(changeSpecies(human, "tortle"), human, "skin").body.skin).toBe("#d3a48d");
+    expect(undoLook(recordLook(startHistory(human), changeSpecies(human, "tortle"))).now).toEqual(human);
   });
   it("стандартну шкіру міняє на шкіру нового виду, а зріст — на місце в його межах", () => {
     const orc = changeSpecies({ ...knight, body: { ...knight.body, skin: "#d9ab92", heightCm: 205 } }, "halfOrc");
@@ -68,7 +97,7 @@ describe("генератор", () => {
   });
   it("починає з аркуша, а раса без анатомії — з людини того самого класу", () => {
     expect(suggestStart({ seed: 5, race: "DWARF_2014", className: "FIGHTER_2014" }, 5).body.species).toBe("dwarf");
-    expect(suggestStart({ seed: 5, race: "KENKU_MPMM", className: "WIZARD_2014" }, 5)).toMatchObject({ body: { species: "human" }, parts: { torso: "wizard-robe" } });
+    expect(suggestStart({ seed: 5, race: "НЕВІДОМА_РАСА", className: "WIZARD_2014" }, 5)).toMatchObject({ body: { species: "human" }, parts: { torso: "wizard-robe" } });
     expect(suggestStart(null, 5).model).toBe("bard");
   });
 });

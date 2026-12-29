@@ -1,5 +1,6 @@
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { findBounds, findNodeBox, findPivot, type NodeBox } from "@/rules/world3d/edit/node-box";
+import { turnShift, type TurnAxis } from "@/rules/world3d/edit/slope";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import { moveSelected } from "../editor-actions";
@@ -7,10 +8,12 @@ import { isMarked, type NodePick } from "../editor-eye";
 import { nameNode } from "../editor-names";
 import { INK, type EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
+import { drawOwnAxes, findAxisYaw, findTurnAxis } from "../own-axes";
 import { drawLinks, findOpeningBox } from "../node-links";
 import type { WorldEditor } from "../world-editor";
 import { listHandles, type GestureView, type Handle, type Pull } from "./handles";
 import { pullNodes, pullOpening } from "./moves";
+import { drawPlannedOpening, findTouched, planOpening } from "./wall-openings";
 
 type Gesture = { label: string; key: string | null; pull: Pull; view: GestureView; spot: ScreenSpot };
 
@@ -20,12 +23,12 @@ const NUDGES: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: 
 
 /// Вибір і маніпуляції. Невибране не рухається від випадкового протягування: тоді їде камера.
 export class SelectTool implements EditorTool {
-  readonly hint = "Натисніть обʼєкт, щоб вибрати, і протягніть, щоб пересунути. Shift додає до вибору, Alt вибирає всю групу.";
+  readonly hint = "Натисніть обʼєкт, щоб вибрати, і тягніть, щоб пересунути. Shift додає до вибору, Alt бере всю групу.";
   private hovered: NodePick | null = null;
   private gesture: Gesture | null = null;
-  private frame: { from: ScreenSpot; to: ScreenSpot } | null = null;
+  private frame: { from: ScreenSpot; to: ScreenSpot; isAdding: boolean } | null = null;
   private pileAt: ScreenSpot | null = null;
-  private known: { nodes: readonly WorldNode[]; handles: Handle[] } = { nodes: [], handles: [] };
+  private known: { nodes: readonly WorldNode[]; axis: TurnAxis; handles: Handle[] } = { nodes: [], axis: "y", handles: [] };
 
   constructor(private readonly editor: WorldEditor) {}
 
@@ -39,18 +42,23 @@ export class SelectTool implements EditorTool {
     const isAdding = isShift || this.editor.state.options.select.isAdding;
     if (!pick) return isAdding ? undefined : this.editor.select([]);
     if (isAlt) return this.selectGroup(pick.id, isAdding);
-    if (!isAdding) return this.editor.select([pick.id], pick.openingId);
+    if (!isAdding) {
+      this.editor.select([pick.id], pick.openingId);
+      this.editor.store.setState({ touched: { id: pick.id, point: pick.point } });
+      return this.editor.wake();
+    }
     const { selection } = this.editor.state;
     this.editor.select(selection.includes(pick.id) ? selection.filter((id) => id !== pick.id) : [...selection, pick.id]);
   };
 
   dragStart = (spot: ScreenSpot, { isShift }: Grip) => {
-    const handle = this.findHandle(spot);
+    const { isFraming, isAdding } = this.editor.state.options.select;
+    const handle = isFraming ? null : this.findHandle(spot);
     if (handle) return this.begin(spot, handle.label, handle.start(spot), handle.key);
-    const pick = this.pick(spot);
-    if (pick && this.editor.state.selection.includes(pick.id) && !isShift) return this.grab(spot, pick);
-    if (!isShift && !this.editor.state.options.select.isFraming) return false;
-    this.frame = { from: spot, to: spot };
+    const pick = isFraming || isShift ? null : this.pick(spot);
+    if (pick && this.editor.state.selection.includes(pick.id)) return this.grab(spot, pick);
+    if (!isShift && !isFraming) return false;
+    this.frame = { from: spot, to: spot, isAdding: isShift || isAdding };
     return true;
   };
 
@@ -66,7 +74,7 @@ export class SelectTool implements EditorTool {
     this.dragMove(spot, grip);
     const { gesture, frame, editor } = this;
     this.gesture = this.frame = null;
-    if (frame) return this.selectFramed(frame.from, frame.to);
+    if (frame) return this.selectFramed(frame);
     if (gesture?.view) editor.commit(gesture.label, gesture.view.edits);
     else editor.showGesture(null);
   };
@@ -111,7 +119,9 @@ export class SelectTool implements EditorTool {
     if (shown.length <= BOXES_SHOWN) for (const node of shown) ink.box(findNodeBox(node), { color: node.isLocked ? INK.quiet : INK.main });
     else drawBounds(ink, shown);
     this.drawOpening(ink, shown);
+    if (!this.gesture) this.drawNextOpening(ink, shown);
     if (shown.length === 1) drawLinks(ink, this.editor, shown[0]);
+    drawOwnAxes(ink, this.editor, shown);
     this.drawHovered(ink);
     if (this.frame) ink.frame(this.frame.from, this.frame.to);
     if (this.gesture) return this.gesture.view && ink.label({ x: this.gesture.spot.x, y: this.gesture.spot.y - 34 }, this.gesture.view.note);
@@ -151,7 +161,8 @@ export class SelectTool implements EditorTool {
   private listHandles(): Handle[] {
     const nodes = this.editor.listSelected();
     if (this.editor.state.openingId) return [];
-    if (this.known.nodes.length !== nodes.length || this.known.nodes.some((node, index) => node !== nodes[index])) this.known = { nodes, handles: listHandles(this.editor, nodes) };
+    const axis = findTurnAxis(this.editor, nodes);
+    if (this.known.axis !== axis || this.known.nodes.length !== nodes.length || this.known.nodes.some((node, index) => node !== nodes[index])) this.known = { nodes, axis, handles: listHandles(this.editor, nodes) };
     return this.known.handles;
   }
 
@@ -171,16 +182,17 @@ export class SelectTool implements EditorTool {
     return near.sort((a, b) => a.away - b.away)[0]?.handle ?? null;
   }
 
-  private selectFramed(from: ScreenSpot, to: ScreenSpot) {
+  /// Замкнене рамка минає: його вибирають навмисно, дотиком чи з дерева сцени.
+  private selectFramed({ from, to, isAdding }: { from: ScreenSpot; to: ScreenSpot; isAdding: boolean }) {
     const { editor } = this;
     const [left, right, top, bottom] = [Math.min(from.x, to.x), Math.max(from.x, to.x), Math.min(from.y, to.y), Math.max(from.y, to.y)];
     const inside = editor.shownNodes.filter((node) => {
-      if (node.kind === "terrain" || editor.session.stage.cutaway.findTopLimit(node.id) <= node.at[1]) return false;
+      if (node.kind === "terrain" || node.isLocked || editor.session.stage.cutaway.findTopLimit(node.id) <= node.at[1]) return false;
       const spot = editor.eye.toScreen(findNodeBox(node).center);
       return !!spot && spot.x >= left && spot.x <= right && spot.y >= top && spot.y <= bottom;
     });
     editor.setOptions("select", { isFraming: false });
-    editor.select([...new Set([...editor.state.selection, ...inside.map(({ id }) => id)])]);
+    editor.select([...new Set([...(isAdding ? editor.state.selection : []), ...inside.map(({ id }) => id)])]);
   }
 
   private readShown(): WorldNode[] {
@@ -206,6 +218,15 @@ export class SelectTool implements EditorTool {
     ink.box(findOpeningBox(wall, opening), { color: INK.warm, width: 3 });
   }
 
+  /// Де стануть двері, якщо натиснути їх у смужці біля стіни.
+  private drawNextOpening(ink: EditorInk, shown: readonly WorldNode[]) {
+    const [wall] = shown;
+    if (shown.length !== 1 || wall.kind !== "wall" || wall.isLocked || this.editor.state.openingId) return;
+    const point = findTouched(this.editor, wall);
+    const planned = point && planOpening(this.editor, wall, "door", point, this.editor.state.isFree);
+    if (planned) drawPlannedOpening(ink, planned);
+  }
+
   private drawHovered(ink: EditorInk) {
     const node = this.hovered && !this.gesture ? this.editor.findNode(this.hovered.id) : null;
     if (!node || this.editor.state.selection.includes(node.id)) return;
@@ -214,11 +235,13 @@ export class SelectTool implements EditorTool {
     ink.label([box.center[0], box.center[1] + box.size[1] / 2 + 300, box.center[2]], nameNode(node));
   }
 
-  /// Стрілка веде туди, куди показує на екрані, хоч би як стояла камера.
+  /// Стрілка веде вздовж тієї осі, яка на екрані показує туди ж, хоч би як стояла камера.
   private turnToScreen([right, down]: [number, number], step: number): Vec3Mm {
-    const pivot = findPivot(this.editor.listSelected());
+    const nodes = this.editor.listSelected();
+    const pivot = findPivot(nodes);
+    const yaw = findAxisYaw(this.editor, nodes);
     const origin = this.editor.eye.toScreen(pivot);
-    const ways: Vec3Mm[] = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+    const ways = ([[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]] satisfies Vec3Mm[]).map((way) => turnShift(way, yaw));
     const score = ([x, , z]: Vec3Mm) => {
       const spot = this.editor.eye.toScreen([pivot[0] + x * 500, pivot[1], pivot[2] + z * 500]);
       if (!origin || !spot) return 0;

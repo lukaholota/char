@@ -6,6 +6,7 @@ import { buildTerrainGeometry, isTileTouched, layTerrainGeometry, readGround, ty
 import { layFarWoods, layOutskirts } from "./build-outskirts";
 import { layCaveWalls, listCaveBoxes } from "./draw-cave-walls";
 import { carveCliffs, hideCliffs, type CliffDetail, type Cliffs } from "./draw-cliffs";
+import { hasRoof } from "./far-fields";
 import { isSameField, layGroundMap, repaintGroundMap } from "./ground-map";
 import { MeshWriter } from "./mesh-writer";
 import { aimGround, type createShadowMaterials } from "./world-material";
@@ -36,24 +37,34 @@ export class LandMesh {
   private readonly far = new Group();
   private readonly tiles = new Map<string, Tile>();
   private caves: CutNode[] = [];
-  private groundKey: readonly WorldNode[] = [];
+  private groundKey: readonly unknown[] = [];
   private farKey: readonly unknown[] = [];
   private farLand: BufferGeometry | null = null;
-  private farBeyond: number | undefined;
+  private farBeyond = "";
   private isReady = true;
   /// Плитки кинули посеред складання: наступний показ кладе їх заново.
   private isHalfLaid = false;
   private work: Steps<void> | null = null;
+  private opened: { of: Ground; open: Ground } | null = null;
 
   constructor(private readonly materials: WorldMaterials, private readonly isLight: boolean, private readonly cliffs: CliffDetail) {
     this.root.add(this.terrain, this.pits, this.far);
   }
 
+  /// Земля просто неба: під склепінням ні осипу скель, ні трави. Доки земля та сама, обʼєкт теж той самий: за ним трава впізнає, чи рости наново.
+  get open(): Ground {
+    if (this.opened?.of !== this.ground) this.opened = { of: this.ground, open: { ...this.ground, cuts: [...this.ground.cuts, ...this.caves] } };
+    return this.opened.open;
+  }
+
   get isBusy() { return this.work !== null; }
+
+  /// Сама земля, без круч, печер і лісу.
+  get lands(): Mesh[] { return [...[...this.tiles.values()].map(({ land }) => land), ...(this.farLand ? [this.far.children[0] as Mesh] : [])]; }
 
   /// isRough — посеред жесту редактора: наступний показ без нього все доробить.
   *show(nodes: readonly WorldNode[], isRough: boolean): Steps<void> {
-    const groundKey = nodes.filter((node) => GROUND_KINDS.includes(node.kind) || (node.kind === "roof" && node.shape === "vault"));
+    const groundKey = [hasRoof(nodes), ...nodes.filter((node) => GROUND_KINDS.includes(node.kind) || (node.kind === "roof" && node.shape === "vault"))];
     const isSame = isSameList(groundKey, this.groundKey);
     if (isSame && !this.isHalfLaid && (isRough || this.isReady || this.work)) return;
     this.groundKey = groundKey;
@@ -87,6 +98,8 @@ export class LandMesh {
     this.caves = listCaveBoxes(nodes);
     const { terrains } = this.ground;
     const changes = listChanges(before, this.ground, cavesBefore, this.caves);
+    /// Стінки ями, якої вже нема, не чекають далини: гравець бачив би сховане місце ще кілька кадрів.
+    if (this.pits.children.length && listMoved(before.cuts, this.ground.cuts).length) this.layPits();
     const alive = new Set(terrains.map(({ id }) => id));
     this.dropTiles((id) => !alive.has(id));
     for (const terrain of terrains) {
@@ -141,7 +154,7 @@ export class LandMesh {
 
   private *layRest(nodes: readonly WorldNode[]): Steps<void> {
     this.takeMap(yield* layGroundMap(this.ground, nodes));
-    const open = { ...this.ground, cuts: [...this.ground.cuts, ...this.caves] };
+    const { open } = this;
     for (const tile of this.tiles.values()) yield* this.laySkins(tile, open);
     yield* this.layFar(nodes);
     this.isReady = true;
@@ -156,6 +169,11 @@ export class LandMesh {
     tile.isCaveStale = false;
   }
 
+  private layPits() {
+    clearGroup(this.pits);
+    if (this.ground.cuts.length) this.pits.add(createMesh(this.materials, drawPits(this.ground)));
+  }
+
   private swapSkin(before: Mesh | null, geometry: BufferGeometry | null): Mesh | null {
     dropMesh(before);
     if (!geometry) return null;
@@ -166,14 +184,12 @@ export class LandMesh {
 
   /// Стіна міняє лише мапу ґрунту, а вода ще й далину: долина річки йде до обрію. Споруди за краєм світу опускають її під себе.
   private *layFar(nodes: readonly WorldNode[]): Steps<void> {
-    const farKey = [...nodes.filter((node) => FAR_KINDS.includes(node.kind)), JSON.stringify(this.ground.yards)];
+    const farKey = [...nodes.filter((node) => FAR_KINDS.includes(node.kind)), JSON.stringify(this.ground.yards), this.ground.map?.isFarmed];
     if (isSameList(farKey, this.farKey)) return;
     yield;
-    const pits = this.ground.cuts.length ? createMesh(this.materials, drawPits(this.ground)) : null;
-    clearGroup(this.pits);
-    if (pits) this.pits.add(pits);
+    this.layPits();
     const land = yield* layOutskirts(this.ground);
-    const beyond = this.ground.map?.beyond;
+    const beyond = `${this.ground.map?.beyond} ${this.ground.map?.isFarmed}`;
     if (beyond === this.farBeyond && isSamePlace(land, this.farLand)) land?.dispose();
     else {
       const woods = yield* layFarWoods(this.ground);

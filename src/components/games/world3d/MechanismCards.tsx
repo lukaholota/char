@@ -102,7 +102,7 @@ function ExitCall({ request, view, session, hud }: Props & { request: ExitReques
   const { isBusy: isSending } = useStore(hud);
   const people = listWorldPeople(view);
   const names = request.actorKeys.map((key) => people.get(key)?.name ?? "учасник").join(", ");
-  const everyone = view.members.filter(({ role }) => role !== "GM").map(({ persName, name }) => persName ?? name).join(", ");
+  const everyone = view.members.filter(({ role, persId }) => role !== "GM" || persId !== null).map(({ persName, name }) => persName ?? name).join(", ");
   const scene = view.scenes.find(({ id }) => id === request.scene);
   const close = () => session.hands.send({ kind: "pass-close", zoneId: request.zone.id });
   const { isBusy, run } = useBusyAction(() => { captureGameEvent("game_scene_shown", {}); void close(); router.refresh(); });

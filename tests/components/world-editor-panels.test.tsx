@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
-import type { PropNode, SlabNode, TerrainNode, WallNode, WorldDocument, WorldNode } from "@/rules/world3d/nodes";
+import { findActorBody } from "@/rules/world3d/actor-body";
+import type { AssetNode, PropNode, SlabNode, TerrainNode, WallNode, WorldDocument, WorldNode } from "@/rules/world3d/nodes";
+import { buildWorldSpace } from "@/rules/world3d/space";
 import { MM_PER_FOOT, type Vec3Mm } from "@/rules/world3d/units";
 import { prepareEditorBench, press } from "./world-editor-bench";
 
@@ -126,7 +128,7 @@ describe("спробувати як гравець", () => {
     const editor = await openWith(table, { ...barrel, isSecret: true });
     const isShown = ({ id }: WorldNode) => readShown(editor).nodes.some((node) => node.id === id);
     expect([isShown(table), isShown(barrel)]).toEqual([true, true]);
-    press("Спробувати як гравець");
+    press("Як гравець");
     expect([isShown(table), isShown(barrel)]).toEqual([true, false]);
     expect(screen.queryByRole("toolbar", { name: "Інструменти" })).toBeNull();
     const before = editor.document;
@@ -139,7 +141,7 @@ describe("спробувати як гравець", () => {
 
   it("шлях сценою каже, чи дійде гравець", async () => {
     const editor = await openEditor();
-    press("Спробувати як гравець");
+    press("Як гравець");
     tap(editor, [-1524, 0, 0]);
     tap(editor, [1524, 0, 0]);
     expect(screen.getByRole("status").textContent).toMatch(/^Дійде: шлях 10/);
@@ -183,7 +185,7 @@ describe("піпетка", () => {
     const plain = [buildWall("one", -4000, { openings }), buildWall("two", -6000)];
     const editor = await openWith(...plain, buildWall("sample", 0, { material: "ashlar", trim: "stone", size: [6000, 2000, 300] }));
     act(() => { editor.chooseTool("select"); editor.select(["one", "two"]); });
-    press("Зробити як інше");
+    press("Як інше");
     tap(editor, [0, 1000, 150]);
     expect(plain.map((wall) => find(editor, wall))).toEqual(plain.map((wall) => ({ ...wall, material: "ashlar", trim: "stone" })));
     expect(editor.state.selection).toEqual(["one", "two"]);
@@ -194,10 +196,10 @@ describe("піпетка", () => {
   it("каже, коли передати нічого, і коли натиснули повз", async () => {
     const editor = await openWith(table, buildWall("sample", 0));
     act(() => { editor.chooseTool("select"); editor.select(["table"]); });
-    press("Зробити як інше");
+    press("Як інше");
     tap(editor, [0, 2000, 150]);
     expect([editor.state.notice?.text, find(editor, table)]).toEqual([expect.stringContaining("не має чого передати"), table]);
-    press("Зробити як інше");
+    press("Як інше");
     act(() => void findPointer(editor).tap({ x: 450, y: -4000 }));
     expect([editor.state.isSampling, editor.state.notice?.isError]).toEqual([true, true]);
   });
@@ -273,6 +275,51 @@ describe("спільні розміри кількох стін", () => {
     expect([listSizes(editor), readDoor()]).toEqual([walls.map(({ size }) => size), 2100]);
   });
 
+  it("двері: стулки, петлі й бік вибирають у панелі, а «Скасувати» повертає по одному", async () => {
+    const editor = await openWith(walls[0]);
+    act(() => { editor.chooseTool("select"); editor.select(["one"], "door"); });
+    const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const readDoor = () => find(editor, walls[0]).openings[0];
+    pick("Петлі", "right");
+    pick("Відчиняються", "in");
+    expect(readDoor()).toEqual({ ...door, hinge: "right", swing: "in" });
+    pick("Стулки", "2");
+    expect(readDoor()).toEqual({ ...door, swing: "in", leaves: 2 });
+    expect(screen.queryByLabelText("Петлі")).toBeNull();
+    act(() => editor.undo());
+    expect(readDoor()).toEqual({ ...door, hinge: "right", swing: "in" });
+    pick("Петлі", "auto");
+    pick("Відчиняються", "auto");
+    expect(readDoor()).toEqual(door);
+  });
+
+  it("«ліворуч» — те, що ліворуч бачить майстер, а поворот камери на інший бік міняє слова, не двері", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const editor = await openWith({ ...walls[0], openings: [{ ...door, hinge: "left" }] });
+    act(() => { editor.chooseTool("select"); editor.select(["one"], "door"); });
+    const readHinge = () => screen.getByLabelText<HTMLSelectElement>("Петлі").selectedOptions[0].textContent;
+    expect(readHinge()).toBe("Ліворуч від вас");
+    const { camera } = editor.session.stage.rig;
+    camera.position.z *= -1;
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    act(() => void vi.advanceTimersByTime(300));
+    expect(readHinge()).toBe("Праворуч від вас");
+    expect(find(editor, walls[0]).openings[0].hinge).toBe("left");
+    vi.useRealTimers();
+  });
+
+  it("попереджає, у що впреться відчинена стулка, і мовчить, коли місця досить", async () => {
+    const editor = await openWith(walls[0], { ...barrel, at: [-door.width, 0, walls[0].at[2] + 500] });
+    act(() => { editor.chooseTool("select"); editor.select(["one"], "door"); });
+    const pick = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    expect(screen.queryByText(/стулка впреться/)).toBeNull();
+    pick("Петлі", "left"); pick("Відчиняються", "out");
+    expect(screen.getByText("Відчинена стулка впреться: Бочка.")).toBeTruthy();
+    pick("Відчиняються", "in");
+    expect(screen.queryByText(/стулка впреться/)).toBeNull();
+  });
+
   it("оздобу міняє всім, а «Різні» зникає", async () => {
     const editor = await openWalls();
     const trim = screen.getByLabelText<HTMLSelectElement>("Оздоба");
@@ -297,4 +344,22 @@ describe("світло в руках", () => {
     pickSource("bare");
     expect(editor.state.options.light).toEqual({ style: "bare", color: 0xff5a4a, power: 70, reach: 9144 });
   });
+});
+
+it("власній моделі дозволяють прохід, і «Скасувати» його забирає", async () => {
+  const model: AssetNode = { id: "own", kind: "asset", assetId: 7, version: 1, at: [0, 0, 0], yaw: 0, size: [2000, 2000, 1000], scale: 3 };
+  const editor = await openWith(model);
+  act(() => { editor.chooseTool("select"); editor.select(["own"]); });
+  const toggle = screen.getByRole("switch", { name: "Крізь модель можна пройти" });
+  const read = () => [toggle.getAttribute("aria-checked"), find(editor, model).isPassable, buildWorldSpace(editor.document.nodes).isBodyClear([2500, 0, 0], findActorBody("MEDIUM"))];
+  expect(read()).toEqual(["false", undefined, false]);
+  expect(screen.getByText(/^Зараз модель — суцільна коробка/)).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(read()).toEqual(["true", true, true]);
+  expect([screen.queryByText(/суцільна коробка/), !!screen.getByText(/^Перепони немає/)]).toEqual([null, true]);
+  act(() => void editor.undo());
+  expect(read()).toEqual(["false", undefined, false]);
+  fireEvent.click(toggle);
+  fireEvent.click(toggle);
+  expect("isPassable" in find(editor, model)).toBe(false);
 });

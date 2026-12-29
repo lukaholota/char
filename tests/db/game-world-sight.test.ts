@@ -91,6 +91,36 @@ describe("гравець дістає лише тих, кого бачать й�
     expect(shown.turn).toMatchObject({ key: `creature:${creatureId}`, spentMm: 0 });
   });
 
+  it("істота за низьким ящиком приходить, а прихована майстром, за складеними ящиками й таємні вузол із зоною — ні", async () => {
+    const mill = await createMill();
+    await changeSettings(mill, { sight: "heroes" });
+    await send(mill, mill.player.id, { kind: "enter" });
+    const [x, y, z] = ROAD;
+    expect(await send(mill, mill.gm.id, { kind: "place", actor: mill.actor, goal: [x - 4000, y, z] })).toMatchObject({ ok: true });
+    const { creatureId } = await addGoblin(mill, [x + 1000, y, z]);
+    const goblin = `creature:${creatureId}`;
+    const buildCrate = (id: string, bottom: number) => ({ id, kind: "block" as const, shape: "box" as const, at: [x, y + bottom, z] as Vec3Mm, yaw: 0, size: [900, 1300, 4000] as Vec3Mm, material: "planks" as const });
+    const place = { at: [x + 1000, y, z + 800] as Vec3Mm, yaw: 0, isSecret: true as const };
+    const publish = async (nodes: Parameters<typeof edit>[2][]) => {
+      const saved = await saveWorldDraft(mill.sessionId, mill.gm.id, mill.sceneId, nodes.map((node) => edit(node!.id, null, node)), null);
+      if (!saved.ok) throw new Error(saved.reason);
+      expect(await publishWorldDraft(mill.sessionId, mill.gm.id, mill.sceneId, saved.draftRevision)).toMatchObject({ ok: true });
+    };
+    await publish([
+      buildCrate("crate-low", 0),
+      { ...place, id: "secret-hoard", kind: "prop", model: "chest", scale: 1 },
+      { ...place, id: "secret-noise", kind: "zone", use: "sound", size: [1000, 1000, 1000], sound: { key: "cave", volume: 40, reachMm: 0 } },
+    ]);
+    const shown = JSON.stringify(await look(mill, mill.player.id));
+    expect([shown.includes("crate-low"), shown.includes(goblin), shown.includes("secret-")]).toEqual([true, true, false]);
+    await prisma.gameMapCreature.update({ where: { id: creatureId }, data: { conditions: ["invisible"] } });
+    expect(JSON.stringify(await look(mill, mill.player.id))).not.toContain(goblin);
+    await prisma.gameMapCreature.update({ where: { id: creatureId }, data: { conditions: [] } });
+    await publish([buildCrate("crate-high", 1300)]);
+    expect(JSON.stringify(await look(mill, mill.player.id))).not.toContain(goblin);
+    expect(await listKeys(mill, mill.gm.id)).toContain(goblin);
+  });
+
   it("прихований біля входу не зсуває героя: місце входу не каже, що там хтось є", async () => {
     const mill = await createMill();
     await send(mill, mill.player.id, { kind: "enter" });

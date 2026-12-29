@@ -8,8 +8,11 @@ export type LookViews = Record<string, { label: string; shot: StudioShot }>;
 export type Studio<Look> = {
   resize: (width: number, height: number, ratio: number) => void;
   show: (look: Look) => Promise<unknown>;
-  setLight: (light: StudioLight) => void;
+  /// Обіцянка — коли світло змінюється ще раз: довантажилось тло.
+  setLight: (light: StudioLight) => void | Promise<void>;
   play: (act: ActName) => void;
+  /// Той самий вид, відсунутий так, щоб дія, яка триває, була в кадрі вся.
+  widen?: (shot: StudioShot) => StudioShot;
   render: (shot: StudioShot, seconds: number) => void;
   takePortrait?: () => Promise<Blob | null>;
   dispose: () => void;
@@ -25,6 +28,9 @@ const WHOLE_BODY = 5.4;
 const TURN_PER_PIXEL = 0.009;
 const SLOW_CHANGE_MS = 300;
 const STILL_REST_MS = 4000;
+/// Як швидко камера наздоганяє вид: від удару встигає відійти, назад вертається спокійно.
+const GLIDE = { away: 13, home: 5.5 };
+const AT_REST: StudioShot = { height: 0, yaw: 0, pitch: 0, distance: 0 };
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /// Полотно майстерні: власний канвас, жести й одна фігура за раз. Поки вантажиться один вигляд, чекає лише найновіший з наступних.
@@ -34,7 +40,11 @@ export class LookViewer<Look> {
   private readonly observer: ResizeObserver;
   private readonly fingers = new Map<number, { x: number; y: number }>();
   private readonly listeners = new AbortController();
+  /// Вид, який обрала людина, і той, що зараз на екрані.
   private shot: StudioShot;
+  private seen: StudioShot;
+  private speed = AT_REST;
+  private followsAct = false;
   private wanted: Look | null = null;
   private isDressing = false;
   private isShown = false;
@@ -43,7 +53,7 @@ export class LookViewer<Look> {
   private awakeUntil = 0;
 
   constructor(private readonly host: HTMLElement, private readonly options: ViewerOptions<Look>) {
-    this.shot = options.shot;
+    this.shot = this.seen = options.shot;
     this.canvas.className = "block h-full w-full";
     host.append(this.canvas);
     this.studio = options.openStudio(this.canvas, options.quality);
@@ -61,28 +71,34 @@ export class LookViewer<Look> {
 
   aim(shot: StudioShot) {
     this.shot = shot;
+    this.cut();
     this.wake();
   }
 
   setLight(light: StudioLight) {
-    this.studio.setLight(light);
+    void Promise.resolve(this.studio.setLight(light)).then(() => this.wake());
     this.wake();
   }
 
   play(act: ActName) {
     this.studio.play(act);
+    this.followsAct = true;
     this.wake(STILL_REST_MS);
   }
 
   turn(yaw: number, rise = 0) {
-    this.move({ ...this.shot, yaw: this.shot.yaw + yaw, height: this.shot.height + rise });
+    this.move({ ...this.seen, yaw: this.seen.yaw + yaw, height: this.seen.height + rise });
   }
 
   zoom(times: number) {
-    this.move({ ...this.shot, distance: this.shot.distance * times });
+    this.move({ ...this.seen, distance: this.seen.distance * times });
   }
 
-  takePortrait = async () => (await this.studio.takePortrait?.()) ?? null;
+  takePortrait = async () => {
+    const portrait = this.studio.takePortrait?.();
+    this.wake();
+    return (await portrait) ?? null;
+  };
 
   dispose() {
     this.wanted = null;
@@ -114,11 +130,12 @@ export class LookViewer<Look> {
     }
   }
 
-  /// Що далі камера, то ближче погляд до середини тіла: здалеку герой не тікає з кадру.
+  /// Людина взялася за камеру: вид лишається там, де вона його поставила. Що далі камера, то ближче погляд до середини тіла: здалеку герой не тікає з кадру.
   private move({ height, yaw, pitch, distance }: StudioShot) {
     const far = clamp(distance, NEAR, FAR);
     const reach = 0.47 * clamp((WHOLE_BODY - far) / (WHOLE_BODY - NEAR), 0, 1);
-    this.shot = { yaw, pitch, distance: far, height: clamp(height, 0.5 - reach, 0.5 + reach) };
+    this.shot = this.seen = { yaw, pitch, distance: far, height: clamp(height, 0.5 - reach, 0.5 + reach) };
+    [this.speed, this.followsAct] = [AT_REST, false];
     this.wake();
     this.options.onMove();
   }
@@ -139,8 +156,29 @@ export class LookViewer<Look> {
     if (this.options.isStill && now > this.awakeUntil) return;
     const seconds = Math.min(0.05, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
-    this.studio.render(this.shot, seconds);
+    this.glide(seconds);
+    this.studio.render(this.seen, seconds);
   };
+
+  private findGoal = () => (this.followsAct && this.studio.widen?.(this.shot)) || this.shot;
+
+  private cut() {
+    [this.seen, this.speed] = [this.findGoal(), AT_REST];
+  }
+
+  private glide(seconds: number) {
+    if (this.options.isStill || !this.isShown) return this.cut();
+    const goal = this.findGoal();
+    const rate = goal.distance > this.seen.distance ? GLIDE.away : GLIDE.home, fade = Math.exp(-rate * seconds);
+    const [seen, speed] = [{ ...this.seen }, { ...this.speed }];
+    for (const side of ["height", "yaw", "pitch", "distance"] as const) {
+      const gap = this.seen[side] - goal[side], away = side === "yaw" ? Math.atan2(Math.sin(gap), Math.cos(gap)) : gap;
+      const push = this.speed[side] + rate * away;
+      seen[side] = goal[side] + (away + push * seconds) * fade;
+      speed[side] = (this.speed[side] - rate * push * seconds) * fade;
+    }
+    [this.seen, this.speed] = [seen, speed];
+  }
 
   private listen() {
     const { signal } = this.listeners;
@@ -160,6 +198,6 @@ export class LookViewer<Look> {
     const other = [...this.fingers].find(([id]) => id !== pointerId)?.[1];
     this.fingers.set(pointerId, { x, y });
     if (other) return this.zoom(clamp(Math.hypot(before.x - other.x, before.y - other.y) / Math.max(1, Math.hypot(x - other.x, y - other.y)), 0.5, 2));
-    this.turn((before.x - x) * TURN_PER_PIXEL, ((y - before.y) / this.host.clientHeight) * this.shot.distance * 0.25);
+    this.turn((before.x - x) * TURN_PER_PIXEL, ((y - before.y) / this.host.clientHeight) * this.seen.distance * 0.25);
   }
 }

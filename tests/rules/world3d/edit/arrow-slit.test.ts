@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { findAimLine } from "@/rules/world3d/combat/aim-line";
+import { findAimLine, type AimSide } from "@/rules/world3d/combat/aim-line";
+import { describeAim } from "@/rules/world3d/combat/aim-notes";
 import { addOpening, type OpeningPreset } from "@/rules/world3d/edit/openings";
 import type { WallNode, WorldNode } from "@/rules/world3d/nodes";
 import { findWorldPath, WORLD_MOVE_MODES } from "@/rules/world3d/path";
+import { BLOCKS_MOVE } from "@/rules/world3d/solids";
 import { buildWorldSpace } from "@/rules/world3d/space";
 import { buildMillWorld } from "@/rules/world3d/templates/mill";
 
@@ -18,6 +20,35 @@ describe("бійниця", () => {
       const line = findAimLine(yard, { at: [0, 0, side * away], size: "MEDIUM" }, { at: [0, 0, side * -900], size: "MEDIUM" }, []);
       expect(line).toMatchObject({ cover: "threeQuarters", isSeen: true, isBehindGlass: false });
     }
+  });
+
+  const listBonuses = (line: ReturnType<typeof findAimLine>) => (["RULES_2014", "RULES_2024"] as const).map((ruleset) =>
+    describeAim({ ruleset, kind: "attack", isDexteritySave: false, range: { reachFeet: null, normalFeet: 150, longFeet: 600 }, line, attacker: [], target: [], isFoeAdjacent: false }))
+    .map(({ coverBonus, disadvantages, warnings }) => [coverBonus, ...disadvantages, ...warnings]);
+
+  it.each([1500, 3000, 6000, 12_000, 25_000])("стрілець за бійницею поціляє назовні за %i мм без завад, а в нього — +5 до КБ, в обох редакціях", (away) => {
+    const [archer, foe]: AimSide[] = [{ at: [0, 0, 900], size: "MEDIUM" }, { at: [0, 0, -away], size: "MEDIUM" }];
+    const [out, back] = [findAimLine(yard, archer, foe, []), findAimLine(yard, foe, archer, [])];
+    expect([out.cover, out.isSeen, listBonuses(out)]).toEqual(["none", true, [[0], [0]]]);
+    expect([back.cover, back.isSeen, listBonuses(back)]).toEqual(["threeQuarters", true, [[5], [5]]]);
+  });
+
+  it("низька скриня під бійницею не міняє ні огляду, ні укриття", () => {
+    const chest: WorldNode = { id: "chest", kind: "block", at: [0, 0, -700], yaw: 0, size: [1200, 700, 600], material: "planks", shape: "box" };
+    const space = buildWorldSpace([FLOOR, addOpening(WALL, "slit", 0, () => "hole")!.wall, chest]);
+    const [archer, foe]: AimSide[] = [{ at: [0, 0, 900], size: "MEDIUM" }, { at: [0, 0, -6000], size: "MEDIUM" }];
+    expect(findAimLine(space, archer, foe, [])).toMatchObject({ cover: "none", isSeen: true });
+    expect(findAimLine(space, foe, archer, [])).toMatchObject({ cover: "threeQuarters", isSeen: true });
+  });
+
+  it("з вежі млина крізь бійницю дістають до двору, а вежа дає стрільцеві три чверті", () => {
+    const { nodes } = buildMillWorld();
+    const space = buildWorldSpace(nodes);
+    const [x, floor, z] = nodes.find(({ id }) => id === "tower-mid")!.at;
+    const yardAt = [x, space.findRayHit([x, 30_000, z - 20_000], [x, -20_000, z - 20_000], () => 1, BLOCKS_MOVE)!.point[1], z - 20_000] as const;
+    const [archer, foe]: AimSide[] = [{ at: [x, floor, z - 2250], size: "MEDIUM" }, { at: [...yardAt], size: "MEDIUM" }];
+    expect(findAimLine(space, archer, foe, [])).toMatchObject({ cover: "none", isSeen: true });
+    expect(findAimLine(space, foe, archer, [])).toMatchObject({ cover: "threeQuarters", isSeen: true });
   });
 
   it("збоку від бійниці мур закриває повністю", () => {

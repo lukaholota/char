@@ -3,6 +3,7 @@ import type { ZoneView } from "../zones";
 import type { CloudLook, EffectPalette, EffectStep, StrandsStep, WashStep } from "./effect-steps";
 import { findChoiceLook } from "./choice-looks";
 import { findSpellPresentation } from "./spell-presentations";
+import { findZoneRule } from "./zone-rules";
 
 /// Зона, що стоїть на місці, доки її не приберуть: `volume` уже там, де її показують.
 export type StandingZone = Pick<ZoneView, "id" | "spell" | "choice" | "ruleset" | "volume" | "ageMs">;
@@ -33,7 +34,7 @@ const mark = (palette: EffectPalette): ZoneLook => ({ ...BLANK, palette, wash: "
 /// Зони, що стоять інакше, ніж накладалися, або не мають показу накладання: спільна механіка, різниця лише в барві й густині.
 const ZONES: Readonly<Record<string, ZoneLook>> = {
   "stinking-cloud": fill(paint("#f3f3a4", "#c2bb46", "#6f6a20", "#2c2a0e"), "mist", 1.1),
-  "insect-plague": fill(paint("#8d7a52", "#4d3f26", "#2a2113", "#0f0b06"), "murk", 1.3),
+  "insect-plague": fill(paint("#a8925f", "#75633c", "#4b3e23", "#120d06"), "murk", 1.3),
   "sleet-storm": fill(FROST, "mist", 0.9, "frost"),
   "hunger-of-hadar": fill(MURK, "murk", 3.4),
   "maddening-darkness": fill(MURK, "murk", 3.4),
@@ -80,9 +81,14 @@ export function isZoneStep(step: EffectStep): step is ZoneStep {
   return (step.kind === "cloud" || step.kind === "wash") && step.place === "center" && step.meters === null && step.lasts >= LASTING_MS;
 }
 
-/// Хмар пристрій тягне менше, ніж зон: зайва показує саму межу. Першими йдуть ті, що затуляють вид.
+/// Чи спиняє зона погляд за правилами: решта мусить показувати, хто в ній стоїть.
+export const isZoneOpaque = ({ ruleset, spell }: Pick<StandingZone, "ruleset" | "spell">): boolean => findZoneRule(ruleset, spell)?.blocks.includes("sight") === true;
+
+const rankCloud = (zone: Pick<StandingZone, "ruleset" | "spell"> & { look: ZoneLook }): number => (zone.look.cloud ? (isZoneOpaque(zone) ? 2 : 1) : 0);
+
+/// Хмар пристрій тягне менше, ніж зон: зайва показує саму межу. Першими йдуть ті, що спиняють погляд, далі решта хмар.
 export function chooseShownZones<Zone extends Pick<StandingZone, "ruleset" | "spell" | "choice">>(zones: readonly Zone[], { zones: limit, clouds }: { zones: number; clouds: number }): (Zone & { look: ZoneLook })[] {
   const looked = zones.map((zone) => ({ ...zone, look: findZoneLook(zone.ruleset, zone.spell, zone.choice) }));
-  return looked.sort((left, right) => Number(right.look.cloud !== null) - Number(left.look.cloud !== null)).slice(0, limit)
+  return looked.sort((left, right) => rankCloud(right) - rankCloud(left)).slice(0, limit)
     .map((zone, index) => (zone.look.cloud && index >= clouds ? { ...zone, look: { ...zone.look, cloud: null, wash: zone.look.wash ?? "light" } } : zone));
 }

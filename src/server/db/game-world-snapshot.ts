@@ -1,8 +1,10 @@
 import { buildMediaImageUrl } from "@/lib/media-url";
-import { parseHeroAppearance } from "@/rules/world3d/appearance";
+import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
+import { listHiddenGroups } from "@/rules/world3d/combat/hidden-groups";
+import { findCreatureFolk } from "@/rules/world3d/creatures/creature-folk";
 import { checkRecipe, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import { findCreatureModel } from "@/rules/world3d/creatures/creature-registry";
-import type { WorldNode } from "@/rules/world3d/nodes";
+import type { WorldNode, WorldUnderlay } from "@/rules/world3d/nodes";
 import { buildActorKey, type WorldActorMove, type WorldActorView, type WorldSnapshot, type WorldTurnView } from "@/rules/world3d/protocol";
 import { FRESH_TURN } from "@/rules/world3d/turn";
 import type { ActorModel } from "@/server/db/game-world-actor-models";
@@ -27,7 +29,7 @@ export async function findWorldSnapshot(sessionId: number, sceneId: number, { us
   return facts && viewer ? buildSnapshot(facts, viewer, knownGeometryKey) : null;
 }
 
-export async function buildSnapshot({ world, whole, everyone, combat, loot, everyZone, models, stamps }: SceneFacts, viewer: WorldViewer, knownGeometryKey: string | null): Promise<WorldSnapshot> {
+export async function buildSnapshot({ world, whole, everyone, combat, loot, everyZone, models, suggestedLooks, stamps }: SceneFacts, viewer: WorldViewer, knownGeometryKey: string | null): Promise<WorldSnapshot> {
   const { actors: visible, seesAt, zones, ...shown } = await showScene(viewer, world, whole, everyone, everyZone, stamps);
   const commanded = visible.filter((actor) => canCommandActor(actor, viewer));
   const stats = await findKnownMoveStats(commanded, stamps);
@@ -40,18 +42,21 @@ export async function buildSnapshot({ world, whole, everyone, combat, loot, ever
     document: shown.geometryKey === knownGeometryKey ? null : shown.document,
     runtime: shown.runtime,
     /// Поле лишається в документі глядача, лише коли картинка призначена і йому.
-    underlayUrl: world.scene.mapImageKey && shown.document.settings.underlay ? buildMediaImageUrl(world.scene.mapImageKey, "full") : null,
+    underlayUrl: world.scene.mapImageKey && canHaveWholePicture(shown.document.settings.underlay, viewer) ? buildMediaImageUrl(world.scene.mapImageKey, "full") : null,
     actors: visible.map((actor) => ({
-      ...buildActorView(actor, viewer, shownIds, models.get(actor.id), stats.get(actor.id), readTurnSpend(actor, combat).dashes, seesAt, shown.document.nodes),
+      ...buildActorView(actor, viewer, shownIds, suggestedLooks, models.get(actor.id), stats.get(actor.id), readTurnSpend(actor, combat).dashes, seesAt, shown.document.nodes),
       ...(canCommandActor(actor, viewer) && isAwaitingGm(whole.nodes, fullRuntime, actor) ? { isHeld: true as const } : {}),
     })),
     turn: combat && buildTurnView(visible, combat, viewer),
     zones: zones.map((zone) => buildZoneView(zone, viewer, visibleKeys)),
     loot: buildWorldLootView({ whole, document: shown.document, space: loadShownSpace(shown), viewer, actors: visible, seesAt }, loot),
+    ...(viewer.isGm && whole.hidden.length ? { hiddenGroups: listHiddenGroups(whole.hidden) } : {}),
   };
 }
 
-function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: ReadonlySet<string>, model: ActorModel | undefined, stats: MoveStats | undefined, dashes: number, seesAt: SeesActorAt, nodes: readonly WorldNode[]): WorldActorView {
+const canHaveWholePicture = (underlay: WorldUnderlay | null | undefined, { isGm }: WorldViewer) => Boolean(underlay) && (isGm || underlay?.shownTo === "all");
+
+function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: ReadonlySet<string>, suggestedLooks: SceneFacts["suggestedLooks"], model: ActorModel | undefined, stats: MoveStats | undefined, dashes: number, seesAt: SeesActorAt, nodes: readonly WorldNode[]): WorldActorView {
   const canMove = canCommandActor(actor, viewer);
   const move = readLiveMove(actor.row.lastMove as StoredMove | null, canMove);
   const creature = findShownCreature(actor);
@@ -66,7 +71,7 @@ function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: Readon
     size: actor.size,
     canMove,
     isFoe: !actor.isAlly,
-    look: actor.row.member?.pers?.wildshapes.length ? null : parseHeroAppearance(actor.row.member?.pers?.appearance?.recipe),
+    look: findShownLook(actor, suggestedLooks) ?? (model || creature ? null : findFolkLook(actor)),
     ...(model ? { model } : {}),
     ...(creature ? { creature } : {}),
     ...(stats ? { ability: toAbilityView(stats, actor, dashes) } : {}),
@@ -74,11 +79,23 @@ function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: Readon
   };
 }
 
+/// Герой без збереженого вигляду постає за расою, класом і вдягненим; збереженого типовий не перебиває.
+function findShownLook({ row: { member } }: WorldActor, suggestedLooks: SceneFacts["suggestedLooks"]): WorldActorView["look"] {
+  if (!member?.pers || member.pers.wildshapes.length) return null;
+  return parseHeroAppearance(member.pers.appearance?.recipe) ?? suggestedLooks.get(member.persId!) ?? null;
+}
+
 /// Рецепт видає вид істоти, тож діє те саме правило, що й для портрета на пласкій мапі: власна картинка майстра приховує стандартну від усіх.
 function findShownCreature(actor: WorldActor): CreatureRecipe | null {
   if (actor.row.creature?.customImageKey) return null;
   const own = checkRecipe(actor.row.creatureLook);
   return own.isReady ? own.recipe : findCreatureModel(findStatblockRef(actor)?.creatureKey, actor.size);
+}
+
+/// Людиноподібна істота без власної моделі стоїть на полі тілом героя. Картинка й вирізана фігурка майстра лишаються його вибором.
+function findFolkLook({ row, size }: WorldActor): WorldActorView["look"] {
+  if (!row.creature || row.creatureId === null || row.creature.customImageKey || row.creature.isCutout) return null;
+  return findCreatureFolk(row.creature.creatureKey, row.creatureId, size);
 }
 
 /// Шлях, пройдений невидимим, глядачам не дістається навіть після розкриття.

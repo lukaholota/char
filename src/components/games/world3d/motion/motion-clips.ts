@@ -6,7 +6,8 @@ export type ClipName =
   | "throw" | "cross" | "castStart" | "castThrow" | "castEnd" | "hitChest" | "hitHead" | "death" | "standUp" | "drink" | "interact" | "nod" | "cheer"
   | "easy" | "handOnHip" | "post" | "heavy" | "study" | "clasp" | "nimble"
   | "greatReady" | "spearReady" | "staffReady" | "twinReady" | "bowReady" | "crossbowReady" | "fistsReady"
-  | "cleave" | "thrust" | "staffStrike" | "invoke" | "twinSlash" | "loose" | "snapShot" | "shieldBlock" | "drawHip" | "drawBack" | "drawBow" | "climb" | "glide" | "prone" | "onKnee" | "crawl" | "drop" | "getUp" | "flinch" | "slump";
+  | "cleave" | "thrust" | "staffStrike" | "invoke" | "twinSlash" | "loose" | "snapShot" | "shieldBlock" | "shieldOpen" | "drawHip" | "drawBack" | "drawBow" | "climb" | "glide" | "prone" | "onKnee" | "crawl" | "drop" | "getUp" | "flinch" | "slump"
+  | "thumbsUp" | "threaten" | "despair" | "rage" | "dance" | "takeBow";
 /// speed — у довжинах ноги за секунду; at -1 — тривалість відома, а кадри ще завантажуються.
 export type Clip = { at: number; count: number; loops: boolean; speed: number };
 /// parents — номер батьківської кістки; батьківські йдуть першими.

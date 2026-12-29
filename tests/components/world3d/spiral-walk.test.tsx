@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { CanvasTexture, DataArrayTexture, Group, PerspectiveCamera, Vector3, type Mesh } from "three";
+import { DataArrayTexture, Group, PerspectiveCamera, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ActorCrew } from "@/components/games/world3d/actors/actor-crew";
+import type { ActorRing } from "@/components/games/world3d/actors/actor-ring";
 import type { WorldPerson } from "@/components/games/world3d/actors/people";
+import { findRim } from "@/components/games/world3d/actors/ring-field";
 import { HeroKit } from "@/components/games/world3d/hero/hero-kit";
 import { buildLookFromRecipe } from "@/components/games/world3d/hero/look-from-recipe";
 import { listParts, type TailoredHero } from "@/components/games/world3d/hero/tailored-hero";
@@ -21,9 +23,9 @@ import { readFigure } from "./hero-bench";
 
 vi.mock("@/components/games/world3d/hero/hero-textures", () => {
   const load = async () => new DataArrayTexture();
-  return { loadClothLayers: load, loadGrain: load, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
+  return { loadClothLayers: load, readGrain: load, buildGrain: (texture: never) => texture, loadHeadShape: load, loadHeadTone: load, loadSkinMaps: load };
 });
-vi.mock("@/components/games/world3d/actors/portrait-image", async (load) => ({ ...(await load<object>()), paintPortrait: async () => new CanvasTexture(document.createElement("canvas")) }));
+vi.mock("@/components/games/world3d/actors/portrait-image", async (load) => ({ ...(await load<object>()), paintPortrait: () => new Promise(() => undefined) }));
 vi.setConfig({ testTimeout: 60_000 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,7 +53,7 @@ async function openCrew(view: Partial<WorldActorView>, nodes: WorldNode[]) {
   const stage = {
     lamps: { refreshAround: () => {} },
     waters: { follow: () => {} }, scene: new Group(), settle: async () => {}, shared: {}, quality: "light", thrift: 0, nodes,
-    cutaway: { isPointHidden: () => false }, space, world: { findRoofTop: () => 0 },
+    cutaway: { isWhole: true, isPointHidden: () => false }, space, world: { findRoofTop: () => 0 },
   } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: document.createElement("div"), isCalm: false, wake: () => {} });
   const actorView = { key: "pers:1", at: [0, 0, 0], facing: 0, supportId: "stairs", revision: 1, size: "MEDIUM", mode: "walk", look: LOOK, move: null, ...view } as unknown as WorldActorView;
@@ -79,10 +81,9 @@ async function openCrew(view: Partial<WorldActorView>, nodes: WorldNode[]) {
   return { actor, camera, stage, show, find, findSoles, findTop, findYaw };
 }
 
-const listSinks = (actor: { ring: unknown }, findTop: (spot: Vector3) => number) => {
-  const { base } = actor.ring as { base: Mesh };
-  const spots = base.geometry.getAttribute("position");
-  return Array.from({ length: spots.count }, (_, at) => new Vector3().fromBufferAttribute(spots, at).applyMatrix4(base.matrixWorld))
+const listSinks = ({ ring, place }: { ring: ActorRing; place: Group }, findTop: (spot: Vector3) => number) => {
+  const [base] = ring.hoops;
+  return Array.from(base.heights, (height, at) => new Vector3(findRim(base, at).x, 0.035 + height, findRim(base, at).z).applyMatrix4(place.matrixWorld))
     .map((spot) => findTop(spot) - spot.y)
     .filter((sink) => sink < 0.5);
 };

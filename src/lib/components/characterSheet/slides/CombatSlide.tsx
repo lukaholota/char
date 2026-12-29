@@ -1,7 +1,10 @@
 "use client";
 
+import { ItemHandoff } from "@/lib/components/game/item-handoff";
+import { findArmorHandoff, findWeaponHandoff } from "@/lib/logic/sheet-item-handoff";
 import { useState, useEffect, useMemo, useTransition, memo } from "react";
 import { PersWithRelations, PersWeaponWithWeapon, PersArmorWithArmor } from "@/lib/actions/pers";
+import { askServer } from "@/lib/offline/ask-server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatModifier } from "@/lib/logic/utils";
 import { armorTypeTranslations, armorTranslations } from "@/lib/refs/translation";
@@ -243,7 +246,8 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
                       onClick={() => {
                         if (pa.equipped || isReadOnly) return;
                         startTransition(async () => {
-                          const res = await updateArmor(pa.persArmorId, { equipped: true });
+                          const res = await askServer(updateArmor(pa.persArmorId, { equipped: true }));
+                          if (!res) return;
                           if (res.success) {
                             toast.success(`Екіпіровано: ${armorName}`);
                             router.refresh();
@@ -328,6 +332,7 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
           customDamageTypes={findPersHouseRules(pers).damageTypes}
           open={weaponOpen}
           onOpenChange={setWeaponOpen}
+          itemActions={<ItemHandoff handoff={findWeaponHandoff(pers, selectedWeapon)} persId={pers.persId} onDone={() => setWeaponOpen(false)} />}
         />
       )}
       {selectedArmor && (
@@ -335,6 +340,7 @@ const CombatSlide = memo(function CombatSlide({ pers, onPersUpdate: _onPersUpdat
           persArmor={selectedArmor}
           open={armorOpen}
           onOpenChange={setArmorOpen}
+          itemActions={<ItemHandoff handoff={findArmorHandoff(pers, selectedArmor)} persId={pers.persId} onDone={() => setArmorOpen(false)} />}
         />
       )}
     </div>

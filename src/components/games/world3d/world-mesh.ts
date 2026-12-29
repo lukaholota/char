@@ -1,11 +1,14 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, type Mesh, type Vector3 } from "three";
-import { EMPTY_RUNTIME, isCurtainDrawn, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, isCurtainDrawn, type BlockNode, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findBurning } from "@/rules/world3d/prop-lights";
+import { findPropScale } from "@/rules/world3d/prop-size";
 import { isPropModel } from "@/rules/world3d/props";
 import { findNoise } from "@/rules/world3d/templates/terrain";
 import { toRadians } from "@/rules/world3d/units";
 import type { Season } from "./draw-trees";
+import { growMushrooms } from "./draw-nature";
+import { drawPictureBlock, type PictureLook } from "./draw-pictures";
 import { findPropDraw } from "./draw-props";
 import { drawCandles, drawFlame, drawPropFlames } from "./prop-parts";
 import { drawBridge } from "./build-bridges";
@@ -13,6 +16,7 @@ import { createRoofTop } from "./bend-roof";
 import { drawRoof, findRoofSite, type RoofSite } from "./build-roofs";
 import { describeSwings, findWallSwings } from "./door-swing";
 import { drawBlock, drawHatch, drawLadder, drawSlab, drawStairs, drawWall, hasHewnStone } from "./build-structures";
+import { findCrustLean } from "./lean-crust";
 import { dressCaves, isCaveDressing } from "./draw-cave-dressing";
 import { findVaultColumns } from "./draw-vault";
 import type { CliffDetail } from "./draw-cliffs";
@@ -52,6 +56,8 @@ export class WorldMesh {
   /// Квартали, чиї вузли вже змінились, а злитий меш ще старий.
   private readonly stale = new Set<string>();
   isUnderground = false;
+  /// Чим накрити короб із картинкою 2D-мапи: null — її немає, лишається матеріал.
+  findPicture: (block: BlockNode) => PictureLook | "waiting" | null = () => null;
   private burning = findBurning([], EMPTY_RUNTIME);
   private isRough = false;
   private isAssembling = false;
@@ -79,6 +85,14 @@ export class WorldMesh {
 
   /// На скільки метрів намальований дах вищий за правила; точка світу — у міліметрах. Не дах — нуль.
   findRoofTop = (id: string, x: number, z: number): number => this.drawn.get(id)?.findRoofTop?.(x, z) ?? 0;
+
+  /// Скільки трикутників дає кожен вузол зблизька: далекі рівні легші, тож для порівняння беремо найдокладніший.
+  weighNodes(): Map<string, number> {
+    const count = (geometry: BufferGeometry | null) => (geometry ? (geometry.index ?? geometry.getAttribute("position")).count / 3 : 0);
+    return new Map([...this.drawn].map(([id, { geometry, fine, leaves, models }]) => [id, count(geometry) + count(fine)
+      + leaves.reduce((sum, leaf) => sum + count(leaf.geometry), 0)
+      + models.reduce((sum, { model: { levels, pieces } }) => sum + [levels, ...Object.values(pieces).map((piece) => piece.levels)].reduce((own, [near, middle]) => own + count(near ?? middle), 0), 0)]));
+  }
 
   /// isRough — посеред жесту редактора: наступний показ без нього все доробить.
   show(nodes: readonly WorldNode[], runtime: WorldRuntime, isRough = false) {
@@ -110,7 +124,7 @@ export class WorldMesh {
       const site = node.kind === "wall" ? this.findSite(node, neighbours) : null;
       const isSheltered = !site && isUnderCover(node.at, neighbours.covers);
       const roofSite = node.kind === "roof" ? { ...findRoofSite(node, neighbours), columns: findVaultColumns(node, nodes) } : undefined;
-      const stateKey = `${isSheltered} ${roofSite ? JSON.stringify(roofSite) : ""} ${this.findFire(node)} ${findStateKey(node, runtime)}${site ? JSON.stringify(site) : this.findSeason(node)} ${describeSwings(this.findSwings(node))}`;
+      const stateKey = `${isSheltered} ${roofSite ? JSON.stringify(roofSite) : ""} ${this.findFire(node)} ${findStateKey(node, runtime)}${this.findPictureKey(node)}${site ? JSON.stringify(site) : this.findSeason(node)} ${describeSwings(this.findSwings(node))} ${this.findLean(node)}`;
       const before = this.drawn.get(node.id);
       if (before?.node === node && before.stateKey === stateKey) continue;
       const next = yield* this.draw(node, runtime, stateKey, { site, isSheltered, roofSite });
@@ -139,6 +153,15 @@ export class WorldMesh {
   refresh() {
     if (this.isAssembling) this.hasLateModels = true;
     else finishSteps(this.redrawModels());
+  }
+
+  /// Те саме порціями між кадрами: приїхали картинки предметів. Світ тим часом показали наново — він уже з ними.
+  *catchUp(): Steps<void> {
+    const { nodes, runtime } = this.last;
+    for (const _ of this.showSteps(nodes, runtime, this.isRough)) {
+      if (this.last.nodes !== nodes || this.last.runtime !== runtime) return;
+      yield;
+    }
   }
 
   private *redrawModels(): Steps<void> {
@@ -178,6 +201,7 @@ export class WorldMesh {
     if (!this.isLight) writer.fine = new MeshWriter();
     let spin: SpinPart | null = null;
     const place = new Matrix4().makeRotationY(toRadians(node.yaw)).setPosition(node.at[0] * M, node.at[1] * M, node.at[2] * M);
+    if (node.kind === "prop" && node.tilt) place.multiply(new Matrix4().makeRotationX(toRadians(node.tilt.pitch))).multiply(new Matrix4().makeRotationZ(toRadians(node.tilt.roll)));
     if (node.kind === "prop" && node.model === "millWheel") {
       this.drawNode(writer, node, runtime, site);
       spin = { geometry: writer.build(), place, height: 2.6 * node.scale };
@@ -196,12 +220,23 @@ export class WorldMesh {
     if (node.kind === "wall" && site) return drawWall(writer, node, runtime, this.findPart, site, this.findSwings(node));
     const fire = this.findFire(node);
     if (fire === "carried") return;
-    drawNode(writer, node, runtime, this.findSeason(node));
-    if (fire === "burning" && node.kind === "prop") writer.within(new Matrix4().makeScale(node.scale, node.scale, node.scale), () => drawPropFlames(writer, node.model, createDice(hashText(node.id))));
+    const picture = node.kind === "block" && this.findPicture(node);
+    if (picture === "waiting") return;
+    if (picture) return drawPictureBlock(writer, node as BlockNode, picture);
+    const isGlowing = fire === "burning" && node.kind === "prop" && node.model === "mushrooms";
+    if (!isGlowing) writer.within(new Matrix4().makeRotationX(this.findLean(node)), () => drawNode(writer, node, runtime, this.findSeason(node)));
+    if (fire === "burning" && node.kind === "prop") writer.within(new Matrix4().makeScale(...findPropScale(node)), () => (isGlowing ? growMushrooms(writer, createDice(hashText(node.id)), true) : drawPropFlames(writer, node.model, createDice(hashText(node.id)))));
   }
 
   /// Полумʼя свічника малює сам свічник, коли його світло ввімкнене; вузол світла при ньому лише світить.
   private findFire = ({ id }: WorldNode) => (this.burning.props.has(id) ? "burning" : this.burning.carried.has(id) ? "carried" : "");
+
+  private findPictureKey(node: WorldNode): string {
+    const picture = node.kind === "block" && this.findPicture(node);
+    return picture ? (picture === "waiting" ? picture : picture.key) : "";
+  }
+
+  private findLean = (node: WorldNode) => (node.kind === "prop" && node.model === "saltGrowth" && !node.tilt ? findCrustLean(node, this.ground) : 0);
 
   private findSwings = (node: WorldNode) => findWallSwings(node, this.last.nodes);
 
@@ -352,7 +387,7 @@ function drawNode(writer: MeshWriter, node: WorldNode, runtime: WorldRuntime, se
     case "prop": {
       if (!isPropModel(node.model)) return;
       const tint = node.tint === undefined ? null : hexTint(node.tint);
-      return writer.within(new Matrix4().makeScale(node.scale, node.scale, node.scale), () => findPropDraw(node.model as never)(writer, dice, tint, season));
+      return writer.within(new Matrix4().makeScale(...findPropScale(node)), () => findPropDraw(node.model as never)(writer, dice, tint, season, node.scale));
     }
     default: return;
   }

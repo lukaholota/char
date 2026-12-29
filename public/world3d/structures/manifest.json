@@ -899,14 +899,14 @@
   },
   "cave": {
    "file": "cave.bin",
-   "bytes": 102399,
-   "sha256": "639643f9d02f61e4457ffc9965829e52d1a64be1842102f44b315ac5719a6110",
+   "bytes": 89783,
+   "sha256": "b74bacdc776fd71fe3142546f985571d4c8dbfe98ad2c0339984d8e68565b3b8",
    "near": {
     "file": "cave-near.bin",
-    "bytes": 209506,
-    "sha256": "afc380cc0417adbba818bda1c3147645d8693fa3a21616a0a31fe67a98d2ffb7"
+    "bytes": 171416,
+    "sha256": "8df104042937459738547389e3bc694de5080c7f4afbe71f3608d3f220c95bbc"
    },
-   "source": "35b623af0e77a235cf3d4df7dc846364bff0560fd08ea57742b18f96fdf29df7",
+   "source": "4a3b38a24e758f48f47039bbde845e8c28274d6eedbe026a43328cc43a60b2d9",
    "models": {
     "rockStrata": {
      "box": [
@@ -922,7 +922,7 @@
       ]
      ],
      "triangles": [
-      2294,
+      2276,
       552,
       142
      ]
@@ -960,7 +960,7 @@
       ]
      ],
      "triangles": [
-      1600,
+      1231,
       260,
       108
      ]
@@ -1063,19 +1063,19 @@
     "saltPlate": {
      "box": [
       [
-       -1700,
-       -96,
-       -1400
+       -1928,
+       -105,
+       -1651
       ],
       [
-       1700,
+       1900,
        48,
-       1400
+       1598
       ]
      ],
      "triangles": [
       401,
-      161,
+      131,
       21
      ]
     },
@@ -1093,7 +1093,7 @@
       ]
      ],
      "triangles": [
-      1470,
+      1436,
       716,
       312
      ]

@@ -2,7 +2,7 @@ import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, PlaneGeo
 import type { Chip } from "@/rules/world3d/spells/effect-steps";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
-import { DEPTH_PARS, type SceneDepth } from "./scene-depth";
+import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = { high: 1800, light: 800 };
 /// 0 — летить і падає, 1 — кружляє навколо місця, 2 — стягується до місця, 3 — їде на хвилі, 4 — летить разом зі снарядом (way — весь шлях, pull — за скільки секунд).
@@ -12,8 +12,8 @@ export type Spark = { at: Vector3; way: readonly [number, number, number]; bornA
 const CHIPS: readonly Chip[] = ["card", "leaf", "petal", "feather", "blade", "coin", "grain", "shard"];
 
 export class EffectSparks extends InstancedLayer<"iFrom" | "iWay" | "iLook" | "iTint"> {
-  constructor(clock: EffectClock, depth: SceneDepth, isLight: boolean) {
-    super(CAPACITY[isLight ? "light" : "high"], ["iFrom", "iWay", "iLook", "iTint"], [{ shape: new PlaneGeometry(1, 1), order: 33, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...depth.uniforms, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
+  constructor(uDaylight: { value: number }, clock: EffectClock, depth: SceneDepth, isLight: boolean) {
+    super(CAPACITY[isLight ? "light" : "high"], ["iFrom", "iWay", "iLook", "iTint"], [{ shape: new PlaneGeometry(1, 1), order: 33, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...depth.uniforms, uNow: clock.now, uDaylight }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
   }
 
   throw({ at, way, bornAt, lasts, size, pull, limit, seed, move, glow, chip }: Spark, tint: Color) {
@@ -44,7 +44,7 @@ void main(){
     vFade=min(1.,age*18.)*(1.-smoothstep(.72,1.,life)); vec4 seen=viewMatrix*vec4(at+(across*position.x+along*position.y*1.4)*big*2.,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; return; }
   vec3 world=at+side*position.x*width*2.+way*position.y*stretch*2.; vec4 seen=viewMatrix*vec4(world,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
-const FRAGMENT = /* glsl */ `${DEPTH_PARS} varying vec2 vAt; varying vec3 vTint; varying float vFade; varying float vFar; varying float vSnow,vRoll; varying float vChip;
+const FRAGMENT = /* glsl */ `${DEPTH_PARS} uniform float uDaylight; ${GLOW_PARS}varying vec2 vAt; varying vec3 vTint; varying float vFade; varying float vFar; varying float vSnow,vRoll; varying float vChip;
 /// Лице — світле поле з ромбом масті, сорочка — суцільна барва з тонкою рамкою.
 vec4 paintCard(){
   vec2 at=vec2(vAt.x,vAt.y*1.4); vec2 left=vec2(1.,1.4)-abs(at); float crisp=max(fwidth(at.x)+fwidth(at.y),.02); float edge=min(left.x,left.y); vec2 corner=max(.22-left,0.); float shape=smoothstep(0.,crisp,min(edge,.22-length(corner)));
@@ -66,4 +66,4 @@ vec4 drawChip(float chip){
   return vec4(tint,1.)*smoothstep(0.,crisp,left);
 }
 /// Обрис кожної іскри свій: хвіст звужується, голова зсунута, край щерблений — однакові овали читаються як конфеті.
-void main(){ float near=smoothstep(0.,.08,readSceneFar(gl_FragCoord.xy)-vFar+.03); if(vChip>.5){ gl_FragColor=drawChip(floor(vChip+.5))*vFade*near; return; } vec2 at=vAt; if(vSnow<.5){ at.x*=mix(1.,2.3,smoothstep(.35,-1.,vAt.y))*mix(.8,1.35,vRoll); at.x+=sin(vAt.y*4.+vRoll*30.)*.16; at.y=vAt.y*mix(1.,1.5,fract(vRoll*7.))-.18*(fract(vRoll*13.)-.5); } float body=max(1.-dot(at,at),0.); float core=smoothstep(.5,0.,abs(at.x))*smoothstep(.7,0.,abs(at.y)); gl_FragColor=vec4(vTint*mix(body*body+core*1.6,body*body*body*1.5,vSnow)*vFade*near,0.); }`;
+void main(){ float near=smoothstep(0.,.08,readSceneFar(gl_FragCoord.xy)-vFar+.03); if(vChip>.5){ gl_FragColor=drawChip(floor(vChip+.5))*vFade*near; return; } vec2 at=vAt; if(vSnow<.5){ at.x*=mix(1.,2.3,smoothstep(.35,-1.,vAt.y))*mix(.8,1.35,vRoll); at.x+=sin(vAt.y*4.+vRoll*30.)*.16; at.y=vAt.y*mix(1.,1.5,fract(vRoll*7.))-.18*(fract(vRoll*13.)-.5); } float body=max(1.-dot(at,at),0.); float core=smoothstep(.5,0.,abs(at.x))*smoothstep(.7,0.,abs(at.y)); gl_FragColor=vec4(vTint*mix(body*body+core*1.6,body*body*body*1.5,vSnow)*vFade*near,0.); gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;

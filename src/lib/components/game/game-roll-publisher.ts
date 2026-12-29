@@ -77,11 +77,11 @@ export function settleGameRollStart(target: GameRollTarget) {
   stopMeRolling(target.sessionId);
 }
 
-/// Без цілі ряткидка немає: сервер такий запис не прийме, тож кидок навіть не стає в чергу.
+/// Без цілі ряткидка немає: сервер такий запис не прийме, тож кидок навіть не стає в чергу. Площа у світі йде й порожньою: у ній може стояти той, кого гравець не бачить.
 export function publishTargetSave(context: DiceRollContext, targetSave: TargetSaveRequest) {
   const target = captureGameRollTarget("free", context.rollTarget, context.fromCreatureId, context.rollerCreatureId);
   const targets = target && (context.areaTargets ?? listSingleTarget(target));
-  if (!target || !targets || targets.creatureIds.length + targets.persIds.length === 0) return void toast.info(`Оберіть ціль ряткидка ${context.worldCue ? "у світі" : "на мапі або в лотку"}`);
+  if (!target || !targets || (isEmpty(targets) && !context.worldCue?.volume)) return void toast.info(`Оберіть ціль ряткидка ${context.worldCue ? "у світі" : "на мапі або в лотку"}`);
   publishGameRoll(target, buildTargetSaveGameRoll(context, targetSave));
 }
 
@@ -135,13 +135,15 @@ function buildRollTargets(target: GameRollTarget, publication: GameRollPublicati
   const { kind, save, areaTargets } = publication;
   if (save) {
     const targets = areaTargets ?? listSingleTarget(target);
-    return targets.creatureIds.length + targets.persIds.length ? { target: null, saves: { ...targets, ...save } } : { target: null };
+    return !isEmpty(targets) || publication.roll.worldCue?.volume ? { target: null, saves: { ...targets, ...save } } : { target: null };
   }
   if (!kind) return { target: null };
   if (target.heroPersId) return { target: null, heroTarget: { persId: target.heroPersId, kind } };
   if (kind === "heal") return { target: null };
   return { target: target.creatureId !== null ? { creatureId: target.creatureId, kind } : null };
 }
+
+const isEmpty = ({ creatureIds, persIds }: RollTargets) => creatureIds.length + persIds.length === 0;
 
 function listSingleTarget(target: GameRollTarget): RollTargets {
   return { creatureIds: target.creatureId !== null ? [target.creatureId] : [], persIds: target.heroPersId ? [target.heroPersId] : [] };

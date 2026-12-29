@@ -49,14 +49,14 @@ export function splitSaveDamage(roll: Pick<GameRoll, "groups" | "total" | "damag
   return { rolledDamage: Math.max(0, roll.total - secondRolledDamage), secondRolledDamage };
 }
 
-/// undefined — запис зіпсований, null — ряткидків немає.
-export function parseGameRollSaves(raw: unknown): GameRollSavesDraft | null | undefined {
+/// undefined — запис зіпсований, null — ряткидків немає. Площа у світі може прийти без цілей: прихованих додає сервер.
+export function parseGameRollSaves(raw: unknown, isArea = false): GameRollSavesDraft | null | undefined {
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== "object") return undefined;
   const { creatureIds, persIds = [], spell = null, effect, dc } = raw as Record<string, unknown>;
   if (!isIdList(creatureIds) || !isIdList(persIds)) return undefined;
   const targetCount = creatureIds.length + persIds.length;
-  if (targetCount < 1 || targetCount > MAX_SAVE_TARGETS) return undefined;
+  if ((targetCount < 1 && !isArea) || targetCount > MAX_SAVE_TARGETS) return undefined;
   if (!Number.isInteger(dc) || (dc as number) < DC_RANGE.min || (dc as number) > DC_RANGE.max) return undefined;
   const spellRef = spell === null ? null : parseSpellRef(spell);
   if (spell !== null && !spellRef) return undefined;
@@ -65,7 +65,7 @@ export function parseGameRollSaves(raw: unknown): GameRollSavesDraft | null | un
   return { creatureIds: [...new Set(creatureIds)], persIds: [...new Set(persIds)], spell: spellRef, effect: saveEffect, dc: dc as number };
 }
 
-/// damageType null — ряткидок без шкоди; тоді ефект без стану мало що значить, але кидок лишається в журналі.
+/// Без виду шкоди й без стану ефект мало що значить, але кидок лишається в журналі.
 function parseSaveEffect(raw: unknown): SaveEffect | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { ability, damageType, isHalfOnSave, condition } = raw as Record<string, unknown>;

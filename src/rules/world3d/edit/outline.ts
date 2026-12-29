@@ -69,11 +69,14 @@ function findLongestEdge(points: readonly FlatPoint[]): Edge {
 const STRIP_MM = 600;
 const TOUCH_MM = 60;
 
+export const isSlanted = ({ points }: OutlineFrame) => listEdges(points, true).some(([from, to]) => Math.abs(from[0] - to[0]) > TOUCH_MM && Math.abs(from[1] - to[1]) > TOUCH_MM);
+
 /// Підлога довільної форми складається з прямокутників.
 /// shortcut: косий край іде сходинками по 600 мм, перейти на полігональну плиту, коли вона зʼявиться у вузлах.
-export function splitOutline({ points, depth }: OutlineFrame): RectHole[] {
+export function splitOutline(frame: OutlineFrame): RectHole[] {
+  const { points, depth } = frame;
   const edges = listEdges(points, true);
-  const hasSlant = edges.some(([from, to]) => Math.abs(from[0] - to[0]) > TOUCH_MM && Math.abs(from[1] - to[1]) > TOUCH_MM);
+  const hasSlant = isSlanted(frame);
   const breaks = [...new Set(points.map(([, z]) => z))].sort((a, b) => a - b).filter((z, index, all) => index === 0 || z - all[index - 1] > TOUCH_MM);
   const steps = hasSlant ? Math.max(2, Math.ceil(depth / STRIP_MM)) : 0;
   const rows = [...new Set([...breaks, ...Array.from({ length: Math.max(0, steps - 1) }, (_, index) => Math.round(-depth / 2 + (depth * (index + 1)) / steps))])].sort((a, b) => a - b);

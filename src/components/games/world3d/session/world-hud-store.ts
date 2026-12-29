@@ -7,6 +7,7 @@ import type { WorldThing } from "@/rules/world3d/things";
 import type { ZoneReminder } from "@/rules/world3d/zone-reminders";
 import type { ZoneView } from "@/rules/world3d/zones";
 import type { ActiveSide } from "./wall-draft";
+import type { WorldOrder } from "./world-sync";
 
 export const CAMERA_MODES = ["free", "follow", "level", "top", "eyes"] as const;
 export type CameraMode = (typeof CAMERA_MODES)[number];
@@ -24,6 +25,9 @@ export type AimCard = { name: string; targets: { key: string; name: string; tone
 /// sides — для стіни, що палить лише з одного боку. points — скільки точок закріплено; leftMm — скільки стіни ще не простягнуто, null для кола й купола.
 export type WallCard = { forms: { key: string; name: string }[]; formKey: string; isRound: boolean; points: number; leftMm: number | null; sides: { key: ActiveSide; name: string }[]; sideKey: ActiveSide };
 
+/// Остання швидка зміна світу й наказ, що її скасовує.
+export type QuickUndo = { text: string; order: WorldOrder };
+
 export type WorldHudState = {
   phase: "loading" | "ready";
   actors: readonly WorldActorView[];
@@ -37,6 +41,8 @@ export type WorldHudState = {
   zones: readonly ZoneView[];
   reminders: readonly ZoneReminder[];
   selectedKey: string | null;
+  /// Кого щойно вибрали дотиком у світі: новий обʼєкт на кожен дотик. Вибір самої гри сюди не потрапляє.
+  picked: { key: string } | null;
   plan: PlanCard | null;
   group: GroupCard | null;
   problem: string | null;
@@ -55,9 +61,12 @@ export type WorldHudState = {
   openCardId: number | null;
   cameraMode: CameraMode;
   levelMm: number;
+  /// Майстер дивиться зблизька: редактор теж відкриває кімнату.
+  isLookingIn: boolean;
   trouble: string | null;
   isBusy: boolean;
   isSoundOn: boolean;
+  quickUndo: QuickUndo | null;
 };
 export const TABLE_BUSY = "Стіл зайнятий — спробуйте ще раз";
 export const ZONE_UNSENT = "Зону закляття не поставлено: немає звʼязку зі столом";
@@ -66,6 +75,6 @@ export type WorldHudStore = StoreApi<WorldHudState>;
 
 export const createWorldHudStore = (): WorldHudStore =>
   createStore<WorldHudState>(() => ({
-    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
-    cameraMode: "free", levelMm: 0, trouble: null, isBusy: false, isSoundOn: false,
+    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
+    cameraMode: "free", levelMm: 0, isLookingIn: false, trouble: null, isBusy: false, isSoundOn: false, quickUndo: null,
   }));

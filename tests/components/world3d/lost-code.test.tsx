@@ -95,6 +95,15 @@ it("кімната пропонує це один раз", () => {
   expect(tell).toHaveBeenCalledOnce();
 });
 
+it.each([
+  { lost: "моделі", missing: undefined, advice: "Замість деяких моделей — портрети й коробки. Грати можна далі, а сторінку відкрити наново, коли буде зручно." },
+  { lost: "ефекти", missing: "Закляття без ефектів.", advice: "Закляття без ефектів. Грати можна далі, а сторінку відкрити наново, коли буде зручно." },
+])("порада каже, чого бракує: $lost", async ({ missing, advice }) => {
+  vi.resetModules();
+  (await import("@/lib/offline/offer-reopening")).offerReopeningOnce(missing);
+  expect(tell).toHaveBeenCalledExactlyOnceWith("Частина сайту не завантажилася.", expect.objectContaining({ description: advice }));
+});
+
 it("підготовка моделі відрізняє обірваний код від обірваного звʼязку", async () => {
   const pick = () => openUpload([new File(["solid"], "mini.stl")], DEFAULT_MESH_LOOK);
   convertMesh.mockRejectedValueOnce(LOST);

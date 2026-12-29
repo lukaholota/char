@@ -1,8 +1,11 @@
+import { ShaderLib, type WebGLProgramParametersWithUniforms } from "three";
 import { describe, expect, it } from "vitest";
 import { readGround } from "@/components/games/world3d/build-terrain";
 import { buildCaveWalls, findCaveLedge, listCaveBoxes } from "@/components/games/world3d/draw-cave-walls";
 import { buildCliffs } from "@/components/games/world3d/draw-cliffs";
+import { layPicture } from "@/components/games/world3d/draw-underlay";
 import { findBedLevel, readBed, readLedge } from "@/components/games/world3d/rock-beds";
+import { createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 import type { CutNode, RoofNode } from "@/rules/world3d/nodes";
 import { buildSaltWorld } from "@/rules/world3d/templates/salt";
 import { findVaultHeight } from "@/rules/world3d/vault-shape";
@@ -64,8 +67,9 @@ describe("печерні стіни", () => {
     const walls = buildCaveWalls(ground, terrains, caves);
     const shade = walls!.getAttribute("shade");
     const tones = listPoints(walls).map(([, y], at) => ({ y, tone: shade.getX(at) }));
-    expect(Math.min(...tones.map(({ tone }) => tone))).toBeLessThan(-0.3);
-    expect(Math.max(...tones.map(({ tone }) => tone))).toBeGreaterThan(0.1);
+    const [dark, bright] = [Math.min, Math.max].map((pick) => Math.sqrt(1 + pick(...tones.map(({ tone }) => tone))));
+    expect(bright / dark).toBeGreaterThan(1.12);
+    expect(bright / dark, "виступ світлою смугою на всю стіну").toBeLessThan(1.25);
     expect(tones.filter(({ y }) => y < 0.03).every(({ tone }) => Math.abs(tone) < 0.05)).toBe(true);
     expect(shade.getW(0)).toBe(1);
   });
@@ -107,5 +111,66 @@ describe("пласти породи", () => {
       const middles = Array.from({ length: 30 }, (_, at) => findMiddle(from + at * 0.5, from));
       expect(Math.max(...middles) - Math.min(...middles)).toBeGreaterThan(0.25);
     }
+  });
+});
+
+describe("узор каменю на рівному краю провалля", () => {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  createWorldMaterial(createSharedUniforms(), "terrain").onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, null as never);
+  const [, spread] = shader.fragmentShader.match(/vec3 turned=pow\((.+?),vec3\(5\.\)\);/) ?? [];
+  const smoothstep = (from: number, to: number, value: number) => { const share = Math.min(1, Math.max(0, (value - from) / (to - from))); return share * share * (3 - 2 * share); };
+  /// normal — згладжена нормаль вершин, plane — нормаль самої грані.
+  const findShareFromAbove = (normal: number[], plane: number[]) => {
+    const mixed = normal.map((value, axis) => value * 0.35 + plane[axis] * 0.65);
+    const [facing, flat] = [[mixed[0], Math.min(mixed[1], normal[1]), mixed[2]], plane].map(([x, y, z]) => ({ x, y, z }));
+    const turned = new Function("facing", "plane", "vec3", "max", "smoothstep", `return ${spread}`)(facing, flat, (...parts: number[]) => parts, Math.max, smoothstep) as number[] | typeof facing;
+    const weights = (Array.isArray(turned) ? turned : [turned.x, turned.y, turned.z]).map((value) => value ** 5);
+    return weights[1] / weights.reduce((sum, value) => sum + value);
+  };
+  it("лягає згори на рівну й похилу грань зі стінною нормаллю, а на саму стіну — збоку", () => {
+    expect(findShareFromAbove([0, 0.27, 0.96], [0, 1, 0.01])).toBeGreaterThan(0.95);
+    expect(findShareFromAbove([0, 0.7, 0.71], [0, 0.15, 0.99])).toBeLessThan(0.05);
+    expect(findShareFromAbove([0, 0.3, 0.95], [0, 0.82, 0.57])).toBeGreaterThan(0.6);
+  });
+});
+
+describe("холодне заповнення печери", () => {
+  const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+  createWorldMaterial(createSharedUniforms(), "terrain").onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, null as never);
+  const [, pale, dim, most, reached] = shader.fragmentShader.match(/indirectDiffuse\*=mix\(1\.,clamp\(([\d.]+)\/max\(dot\(diffuseColor\.rgb,vec3\([\d.,]+\)\),([\d.]+)\),1\.,([\d.]+)\),under\*smoothstep\(0\.,([\d.]+),dot\(bounced\.rgb,vec3\([\d.,]+\)\)\)\);/)!.map(Number);
+  const findFill = (tone: number, lamps = reached) => {
+    const share = Math.min(1, lamps / reached);
+    return tone * (1 + (Math.min(most, Math.max(1, pale / Math.max(tone, dim))) - 1) * share * share * (3 - 2 * share));
+  };
+
+  it("на темній породі читається майже так само, як на світлій солі, а сіль не змінює", () => {
+    const [rock, salt] = [0.185, 0.509];
+    expect(findFill(salt)).toBeCloseTo(salt);
+    expect(findFill(rock) / findFill(salt)).toBeGreaterThan(0.75);
+  });
+
+  it("без світла ламп темрява лишається темрявою, а найслабше відлуння вже показує камінь", () => {
+    expect(findFill(0.185, 0)).toBe(0.185);
+    expect(reached).toBeLessThanOrEqual(0.015);
+  });
+
+  it("щілину лишає темнішою за камінь довкола", () => {
+    expect(findFill(0.05)).toBeLessThan(findFill(0.185) / 2);
+  });
+});
+
+describe("земля печери під картинкою мапи", () => {
+  it("усе, що світло бере від землі, оголошено й тоді, коли землю загорнуто в блок", () => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+    createWorldMaterial(createSharedUniforms(), "terrain").onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, null as never);
+    const [before, wrapped] = layPicture(shader.fragmentShader).replace(/#define .*/g, "").split("if(printed<1.){");
+    const [ground, lit] = wrapped.split("vec2 at=own_at;");
+    const names = [...new Set([...ground.matchAll(/(?<![\w.])(\w+)=(?!=)/g)].map(([, name]) => name))].filter((name) => !new RegExp(`(\\w+ |, *)${name}=`).test(before));
+    const isUndeclared = (name: string) => {
+      const first = lit.match(new RegExp(`(?:(\\b(?:float|int|bool|vec\\d|mat\\d) (?:\\w+, *)*)|(\\w+ |, *))?(?<![\\w.])${name}\\b(=)?`));
+      return first !== null && !first[1] && !(first[2] && first[3]);
+    };
+    expect(names).toEqual(expect.arrayContaining(["under", "film"]));
+    expect(names.filter(isUndeclared)).toEqual([]);
   });
 });

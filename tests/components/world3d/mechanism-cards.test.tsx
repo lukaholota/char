@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MechanismCards } from "@/components/games/world3d/MechanismCards";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
 import { describeTrap } from "@/components/games/world3d/trap-answer";
+import { parseGameRollDraft } from "@/server/game-sessions/parse-game-roll-draft";
 import type { TrapState, ZoneNode, ZoneTrap } from "@/rules/world3d/nodes";
 
 const calls = vi.hoisted(() => ({ roll: vi.fn(async (_target: object, _roll: object, _key: string) => true), toggle: vi.fn(async () => true), activate: vi.fn(async () => ({ ok: true })), refresh: vi.fn() }));
@@ -27,7 +28,7 @@ function openTable({ trap = SPIKES as ZoneTrap | undefined, state = null as Trap
     actors: [{ key: "hero:1", at: [0, 0, 0] }, { key: "hero:2", at: [0, 0, 0] }] as never,
   });
   const buildMember = (heroId: number, persName: string) => ({ heroId, persId: heroId + 4, userId: heroId, role: "PLAYER", persName, lifeState: { kind: "up" }, heroState: null, conditions: { conditions: ["prone"] } });
-  const view = { id: 9, viewedSceneId: 4, myRole: "GM", myPersIds: [], members: [{ ...buildMember(3, "Майстер"), role: "GM" }, buildMember(1, "Каель"), buildMember(2, "Торвальд")], creatures: [], combat: null, scenes: [{ id: 7, name: "Підземелля" }] };
+  const view = { id: 9, viewedSceneId: 4, myRole: "GM", myPersIds: [], members: [{ ...buildMember(3, "Майстер"), role: "GM", persId: null }, buildMember(1, "Каель"), buildMember(2, "Торвальд"), { ...buildMember(4, "Лінда"), userId: 3, role: "GM" }], creatures: [], combat: null, scenes: [{ id: 7, name: "Підземелля" }] };
   render(<MechanismCards view={view as never} hud={hud} session={{ hands: { send } } as never} />);
   return send;
 }
@@ -54,6 +55,18 @@ it("без ряткидка стан накладається одразу, бе
   press("Застосувати");
   await waitFor(() => expect(calls.toggle).toHaveBeenCalledWith({ kind: "hero", id: 1 }, expect.anything(), { kind: "toggle", condition: "restrained", isActive: true }));
   expect(calls.roll).not.toHaveBeenCalled();
+});
+
+it("шкоду без виду з ряткидком сервер приймає", async () => {
+  openTable({ state: waiting, trap: { save: "DEX", dc: 13, damage: { count: 2, sides: 6 } } });
+  press("Застосувати");
+  await waitFor(() => expect(calls.roll).toHaveBeenCalledTimes(1));
+  const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 422 }));
+  const { sendGameRoll } = await vi.importActual<typeof import("@/lib/components/game/game-roll-publisher")>("@/lib/components/game/game-roll-publisher");
+  await sendGameRoll(...(calls.roll.mock.calls[0] as Parameters<typeof sendGameRoll>));
+  const body: unknown = JSON.parse(String(request.mock.calls[0][1]?.body));
+  request.mockRestore();
+  expect(parseGameRollDraft(body)).toMatchObject({ draft: { roll: { groups: [{ sides: 6 }] }, saves: { persIds: [5], dc: 13, effect: { ability: "DEX", damageType: null, isHalfOnSave: false } } } });
 });
 
 it("ряткидок без шкоди теж іде цілі", async () => {
@@ -122,7 +135,7 @@ it("зі списку пастку показують гравцям або за
 it("прохання перейти — одне на вихід; згода переводить стіл і прибирає його", async () => {
   const send = openTable({ requests: { "hero:1": "exit", "hero:2": "exit" } });
   expect(screen.getByText("Просять перейти до «Підземелля»: Каель, Торвальд")).toBeTruthy();
-  expect(screen.getByText("Підуть усі гравці: Каель, Торвальд")).toBeTruthy();
+  expect(screen.getByText("Підуть усі гравці: Каель, Торвальд, Лінда")).toBeTruthy();
   press("Перевести всіх гравців");
   await waitFor(() => expect(send).toHaveBeenCalledWith({ kind: "pass-close", zoneId: "exit" }));
   expect(calls.activate).toHaveBeenCalledWith(9, 7);

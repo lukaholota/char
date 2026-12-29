@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, CylinderGeometry, SphereGeometry } from "three";
 import type { TerrainNode, WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
+import type { ThingRise } from "@/rules/world3d/sight/low-things";
+import type { WorldSpace } from "@/rules/world3d/space";
 import { BLOCKS_SIGHT, buildSceneSolids, type Solid } from "@/rules/world3d/solids";
 import { placeLocal, toMm } from "@/rules/world3d/units";
 import type { SpellVolume } from "@/rules/world3d/volumes";
@@ -8,16 +10,28 @@ import { buildTerrainGeometry, type Ground } from "../build-terrain";
 
 const ROUND_SIDES = 12;
 const CLOUD_SIDES = 32;
+/// Стіни, рельєф і хмари затуляють завжди.
+const ALWAYS_TALL = { top: 1e6, base: 0 };
 
-/// Те саме, що спиняє погляд у правилах, одним мешем: тінь зору на кадрі збігається з тим, кого гравець бачить.
-export function buildBlockerGeometry(nodes: readonly WorldNode[], runtime: WorldRuntime, ground: Ground, murk: readonly SpellVolume[] = []): BufferGeometry {
+/// Те саме, що спиняє погляд у правилах, одним мешем. rise — верх і висота речі: нижчу за очі погляд минає (LOW_THING).
+export function buildBlockerGeometry(nodes: readonly WorldNode[], runtime: WorldRuntime, ground: Ground, findThingRise: WorldSpace["findThingRise"], murk: readonly SpellVolume[] = []): BufferGeometry {
   const points: number[] = [];
   const faces: number[] = [];
-  for (const solid of buildSceneSolids(nodes, runtime)) if (solid.blocks & BLOCKS_SIGHT) addPrism(points, faces, solid);
+  const heights: number[] = [];
+  const noteRise = ({ top, base }: ThingRise) => {
+    while (heights.length / 2 < points.length / 3) heights.push(top / 1000, (top - base) / 1000);
+  };
+  for (const solid of buildSceneSolids(nodes, runtime)) {
+    if (!(solid.blocks & BLOCKS_SIGHT)) continue;
+    addPrism(points, faces, solid);
+    noteRise(findThingRise(solid.supportId) ?? ALWAYS_TALL);
+  }
   for (const terrain of nodes) if (terrain.kind === "terrain") addGeometry(points, faces, buildTerrainGeometry(terrain satisfies TerrainNode, ground));
   for (const volume of murk) addMurk(points, faces, volume);
+  noteRise(ALWAYS_TALL);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3));
+  geometry.setAttribute("rise", new BufferAttribute(new Float32Array(heights), 2));
   geometry.setIndex(new BufferAttribute(new Uint32Array(faces), 1));
   return geometry;
 }

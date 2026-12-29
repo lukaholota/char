@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /// Які рухи моделі грати, коли істота стоїть, іде, бʼє й чаклує. null — такого руху в неї немає.
 export const CLIP_ACTS = ["idle", "walk", "attack", "cast"] as const;
 export type ClipAct = (typeof CLIP_ACTS)[number];
@@ -27,12 +25,4 @@ export function carryActs({ acts, clips }: Assigned, earlier: Assigned | null): 
   const [chosen, before] = [earlier.acts, guessActs(earlier.clips.map(({ name }) => name))];
   const keep = (act: ClipAct) => (chosen[act] !== before[act] && (chosen[act] === null || clips.some(({ name }) => name === chosen[act])) ? chosen[act] : acts[act]);
   return { idle: keep("idle"), walk: keep("walk"), attack: keep("attack"), cast: keep("cast") };
-}
-
-const name = z.string().min(1).max(100).nullable();
-const schema = z.strictObject({ idle: name, walk: name, attack: name, cast: name });
-
-export function parseActs(raw: unknown): ClipActs | null {
-  const parsed = schema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
 }

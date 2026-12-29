@@ -2,10 +2,20 @@ import json
 """Костюм для браузера: вершини, розбиті шви, матеріал кожного трикутника, затінення складок і потертість."""
 import pickle
 from parts import *
+from cut_shells import above_yoke_line
+from armour import raise_off
 from embreex import rtcore_scene as rs
 from embreex.mesh_construction import TriangleMesh
 import time
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 def fix_uv(c):
+    """Полотно з каймою (hem_band) — дві окремі викрійки в одній сітці, кожна виправляється сама."""
+    if not c.facts.get("hemmed"): return fix_piece_uv(c)
+    n=len(c.v); mine=connected_components(coo_matrix((np.ones(2*len(c.f)),(c.f[:,:2].reshape(-1),c.f[:,1:].reshape(-1))),(n,n)),False)[1][c.f[:,0]]; V,N,U,F=[],[],[],np.empty_like(c.f); at=0
+    for one in np.unique(mine): v,m,uv,f,_=fix_piece_uv(compact(c,mine==one)); V.append(v); N.append(m); U.append(uv); F[mine==one]=f+at; at+=len(v)
+    return np.concatenate(V),np.concatenate(N),np.concatenate(U),F,int(c.k[0])
+def fix_piece_uv(c):
     """Стрічки з часткою впоперек стають метрами (крім тасьми); шов кільця розрізається."""
     uv=c.uv.astype(float).copy(); v,f,n=c.v,c.f,c.normals(); e,e2=v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]; d,d2=uv[f[:,1]]-uv[f[:,0]],uv[f[:,2]]-uv[f[:,0]]; det=d[:,0]*d2[:,1]-d[:,1]*d2[:,0]; ok=np.abs(det)>1e-12
     across=np.median(np.linalg.norm((e2*d[:,:1]-e*d2[:,:1])[ok]/det[ok][:,None],axis=1)) if ok.any() else 1
@@ -45,6 +55,8 @@ def cut_hidden(c,cover,reach=.022,margin=.025,tuck=0):
     n=c.normals(); start=c.v+n*.0005; d=cast(cover.ray,start,n); inner=cast(cover.ray,start,-n); out=(inner<.010)&~(d<=reach); seen=~(d<=reach)&~out; deep=cKDTree(c.v[seen]).query(c.v)[0] if seen.any() else np.full(len(c.v),np.inf); near=deep<margin
     c.v=c.v-n*(np.where(out,inner+.0020,0)+tuck*np.where(seen,0,np.clip(deep/margin*2,0,1)))[:,None]
     return compact(c,near[c.f].any(1))
+def tuck_under_yoke(b,c,lap=.010,deep=.011):
+    over,middle=above_yoke_line(c.v); sunk=ease(-.016,.002,over)*(middle<0); low=c.v-c.normals()*(deep*sunk)[:,None]; side=(ease(.100,.135,np.abs(c.v[:,0]))*(sunk>0))[:,None]; c.v=low+(raise_off(b,low,.0066)-low)*side; return trim(c,np.maximum(lap-over,middle))
 def write(name,V,N,U,F,K,A,W):
     for m,x,t in (("spots",V,"<f4"),("normals",N,"<f4"),("uvs",U,"<f4"),("kinds",K,"u1"),("shades",np.stack([A*255,W*127.5+127.5],1).round(),"u1"),("index",F,"<u4")): np.asarray(x).astype(t).tofile(CUT/f"{name}-{m}.bin")
     print(name,len(V),len(F))
@@ -54,9 +66,9 @@ if __name__=="__main__":
     for p in sorted(CUT.glob("made_*.pkl")):
         if p.stem[5:] in ("tassets","wings","cloak"): continue
         x=merge_list(pickle.load(open(p,"rb")))
-        if p.stem=="made_coat": m=x[0].v[x[0].f]; ax=np.abs(m[:,:,0]).max(1); x=[compact(x[0],~(((m[:,:,1].min(1)>1.462)&(ax<.128))|((m[:,:,2].min(1)>0)&(m[:,:,1].min(1)>1.424+.012*(ax-.05)/.13)&(ax>.045)&(ax<.19))))]
+        if p.stem=="made_coat": x=[tuck_under_yoke(b,x[0])]
         out+=x; names+=[f"{p.stem[5:]}:{i}" for i in range(len(x))]
-    coat=Surface(*[out[i] for i,n in enumerate(names) if n in ("coat:0","yoke:0")]); under=[i for i,n in enumerate(names) if n=="shirt" or (n[:5]=="yoke:" and out[i].k[0]==LINEN)]
+    shirt_front=max((n for i,n in enumerate(names) if n[:5]=="yoke:" and out[i].k[0]==LINEN),key=lambda n:len(out[names.index(n)].f)); coat=Surface(*[out[i] for i,n in enumerate(names) if n in ("coat:0","yoke:0")]); under=[i for i,n in enumerate(names) if n=="shirt" or n==shirt_front]
     for i in under: whole=len(out[i].f); out[i]=cut_hidden(out[i],coat); print(names[i],whole,"→",len(out[i].f))
     V,N,U,F,K=join(out); np.repeat(np.arange(len(out)),[len(fix_uv(c)[0]) for c in out]).astype('<u2').tofile(CUT/'suit-parts.bin'); (CUT/'suit-parts.json').write_text(json.dumps(names)); bv,bf=body_part(b); hv,hf=np.load(LAB/"head.npz")["v"],None
     from lab_write import load,tris

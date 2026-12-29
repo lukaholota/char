@@ -15,6 +15,7 @@ import { LOOT_WORLD_LIMIT } from "@/rules/world3d/loot";
 import { startCombat } from "@/server/db/game-combat";
 import { copyGameSession } from "@/server/db/game-campaign-copy";
 import { publishWorldDraft, saveWorldDraft } from "@/server/db/game-world-draft";
+import { listLootRows, LOOT_ROW_INCLUDE } from "@/server/db/game-world-loot";
 import { listBag } from "@/server/db/game-world-loot-items";
 import { findHeroPersId, searchLootCatalog } from "@/server/db/game-world-loot-view";
 import { insertPersMagicItem } from "@/server/db/magic-items";
@@ -113,6 +114,44 @@ describe("T12: здобич у світі", () => {
     expect(await send(mill, mill.gm.id, { kind: "loot-answer", requestId: request.id, isAccepted: true })).toMatchObject({ ok: true });
     expect(await prisma.persMagicItem.count({ where: { persId: arwen.persId, magicItemId: ring.id } })).toBe(1);
     expect(await see(mill, arwen.userId)).toEqual({ items: [], requests: [] });
+  });
+
+  it.each(["bundle", "potion"] as const)("вигляд «%s» невпізнаної речі не видає гравцеві ні форми, ні англійської назви; майстер бачить справжню", async (disguise) => {
+    const { mill, arwen } = await createTable();
+    const sword = await findMagic({ itemType: "WEAPON", engName: { contains: " Sword" } });
+    const { engName, name } = await prisma.magicItem.findUniqueOrThrow({ where: { magicItemId: sword.id } });
+    await placeLoot(mill, sword, { isUnidentified: true, look: disguise });
+    const shown = await see(mill, arwen.userId);
+    expect(shown.items).toMatchObject([{ shape: "bag", look: disguise }]);
+    for (const secret of [name, engName, "LONGSWORD", "sword", "itemType", "engName"]) expect(JSON.stringify(shown)).not.toContain(secret);
+    const master = await see(mill, mill.gm.id);
+    expect(master.items).toMatchObject([{ shape: "sword", name }]);
+    expect(JSON.stringify(master)).not.toMatch(/"(engName|itemType|baseWeapon|base)":/);
+  });
+
+  it("впізнана річ зі зміненим виглядом лежить так, як вирішив майстер", async () => {
+    const { mill, arwen } = await createTable();
+    const sword = await findWeapon("LONGSWORD");
+    await placeLoot(mill, sword, { look: "weapon" });
+    await placeLoot(mill, sword, { look: "scroll" });
+    expect((await see(mill, arwen.userId)).items.map(({ shape }) => shape)).toEqual(["sword", "scroll"]);
+  });
+
+  it("рядок сцени й рядок однієї речі однакові до поля, а власна річ майстра має загальну форму", async () => {
+    const { mill } = await createTable();
+    const [longsword, plate] = [await findWeapon("LONGSWORD"), await prisma.armor.findFirstOrThrow({ where: { name: "PLATE", ruleset: "RULES_2014" } })];
+    const createItem = async (order: number, itemType: "WEAPON" | "ARMOR", base: object) => {
+      const { magicItemId: id } = await prisma.magicItem.create({ data: { magicItemId: 990_000 + order, name: `Річ майстра ${order}`, engName: `homebrew:${order}`, itemType, rarity: "RARE", description: "Опис", ...base } });
+      return { kind: "magic" as const, id };
+    };
+    const own = await createItem(1, "WEAPON", {});
+    await prisma.homebrewEntry.create({ data: { kind: "ITEM", name: "Річ майстра 1", authorUserId: mill.gm.id, magicItemId: own.id } });
+    const greataxe = await prisma.weapon.findFirstOrThrow({ where: { name: "GREATAXE", ruleset: "RULES_2014" } });
+    const items = [longsword, { kind: "armor" as const, id: plate.armorId }, await createItem(2, "WEAPON", { baseWeaponId: greataxe.weaponId }), await createItem(3, "ARMOR", { baseArmorId: plate.armorId }), own];
+    for (const item of items) await placeLoot(mill, item, { look: item === items[1] || item === items[3] ? "armor" : "weapon" });
+    const single = await prisma.gameWorldLoot.findMany({ include: LOOT_ROW_INCLUDE, orderBy: { id: "asc" } });
+    expect(await listLootRows(single[0].worldId)).toEqual(single);
+    expect((await see(mill, mill.gm.id)).items.map(({ shape }) => shape)).toEqual(["sword", "plate", "greataxe", "plate", "sword"]);
   });
 
   it("приховане, призначене іншому, далеке, чужий хід і чужа редакція — відмова без сліду", async () => {
@@ -268,6 +307,16 @@ describe("T12: майстер", () => {
     expect(await countLoot()).toBe(0);
   });
 
+  it("із пошуку зникли тільки рядки, що речами не є; решту каталогу видно з формою", async () => {
+    const { mill } = await createTable();
+    expect((await searchLootCatalog(mill.sessionId, "беззбройн")).filter(({ item }) => item.kind !== "magic")).toEqual([]);
+    const [hidden] = await prisma.weapon.findMany({ where: { name: "UNARMED_STRIKE", ruleset: "RULES_2014" } });
+    expect(hidden).toBeDefined();
+    const net = await prisma.weapon.findFirstOrThrow({ where: { name: "NET", ruleset: "RULES_2014" } });
+    expect((await searchLootCatalog(mill.sessionId, "сіт")).find(({ item }) => item.kind === "weapon" && item.id === net.weaponId)).toMatchObject({ shape: "bag" });
+    expect((await searchLootCatalog(mill.sessionId, "довгий меч"))[0]).toMatchObject({ shape: "sword" });
+  });
+
   it("чужого спорядження гравець не відкриє", async () => {
     const { mill, arwen, borin } = await createTable();
     expect(await findHeroPersId(mill.sessionId, borin.memberId, { userId: arwen.userId, isGm: false })).toBeNull();
@@ -285,7 +334,7 @@ describe("T12: майстер", () => {
     const { id: _id, worldId: _world, createdAt: _created, ...original } = await prisma.gameWorldLoot.findFirstOrThrow({ where: { isPlaced: true, world: { scene: { sessionId: mill.sessionId } } } });
     expect(await prisma.gameWorldLoot.findMany({ where: { world: { scene: { sessionId: copied.value.id } } } })).toEqual([expect.objectContaining({ ...original, allowedMemberIds: [], needsApproval: true })]);
 
-    const COPIED = ["game_world_actor", "game_world_loot", "game_world_node", "game_world_version"];
+    const COPIED = ["game_world_actor", "game_world_loot", "game_world_node", "game_world_save", "game_world_version"];
     /// Стан гри, а не сцени: game_world_zone — закляття, які хтось тримає просто зараз, а заклиначів у копії немає.
     const PLAY = ["game_world_exploration", "game_world_loot_request", "game_world_receipt", "game_world_zone"];
     const tables = await prisma.$queryRaw<{ table_name: string }[]>`SELECT DISTINCT table_name::text FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'world_id' AND table_name <> 'game_world'`;

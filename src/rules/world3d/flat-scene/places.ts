@@ -40,8 +40,11 @@ export const isMapHidden = ({ lighting, hasFog }: Pick<FlatScene, "lighting" | "
 const HOURS = { off: 14, bright: 14, dim: 19.5, dark: 23 } as const;
 const WEATHERS: Record<string, WorldSettings["weather"]> = { rain: "rain", storm: "rain", snow: "snow", blizzard: "snow", fog: "fog" };
 
+/// Мапу без темряви 3D теж має показати видною: підземелля без неба там було б чорним.
+export const isDaylit = ({ lighting }: Pick<FlatScene, "lighting">) => lighting === "off" || lighting === "bright";
+
 export function buildFlatSettings(scene: FlatScene, { place, ground }: Pick<FlatChoice, "place" | "ground">): WorldSettings {
-  const { isUnderground } = PLACE_LOOKS[place];
+  const isUnderground = PLACE_LOOKS[place].isUnderground && !isDaylit(scene);
   return {
     hour: isUnderground ? 12 : HOURS[scene.lighting], weather: isUnderground ? "clear" : (WEATHERS[scene.weather] ?? "clear"), windPercent: isUnderground ? 0 : 20, isUnderground, levels: [], ground,
     ...(isMapHidden(scene) && { sight: "heroes" as const }),

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Color, Scene, WebGLCoordinateSystem, type Camera, type Mesh, type Object3D, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { Atmosphere } from "@/components/games/world3d/atmosphere";
+import { Atmosphere, findSky } from "@/components/games/world3d/atmosphere";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import { buildWorldFromTemplate } from "@/rules/world3d/templates";
 
@@ -34,6 +34,36 @@ const openSky = () => {
   const scene = new Scene();
   return { scene, sky: new Atmosphere(scene, createSharedUniforms(), 1024) };
 };
+
+const mix = (from: number, to: number, share: number) => from * (1 - share) + to * share;
+const smoothstep = (from: number, to: number, at: number) => { const share = Math.min(1, Math.max(0, (at - from) / (to - from))); return share * share * (3 - 2 * share); };
+
+/// Рядки хмар зі справжнього шейдера: GLSL і JS пишуть їх однаково.
+function findClouds(veil: number, disc: number, body: number) {
+  const { fragmentShader } = openSky().sky.dome.material as ShaderMaterial;
+  const read = (pattern: RegExp) => fragmentShader.match(pattern)![1];
+  const run = new Function("mix", "smoothstep", "uVeil", "uDisc", "body", `const heavy=${read(/float heavy=([^;]+), bare/)}, bare=${read(/bare=([^;]+);/)}; return { cover: ${read(/float cover=([^;]+);/)}, bare };`);
+  return run(mix, smoothstep, veil, disc, body) as { cover: number; bare: number };
+}
+
+describe("хмари в негоду", () => {
+  const BODIES = [0.3, 0.4, 0.48, 0.65, 0.8];
+  const wasCover = (veil: number, body: number) => smoothstep(mix(0.66, 0.22, veil), mix(0.9, 0.72, veil), body);
+
+  it.each(["rain", "snow", "fog", "ash"] as const)("%s затягує все небо, зорі й диск сонця гаснуть", (weather) => {
+    const { veil } = findSky({ ...settings, weather });
+    for (const body of BODIES) expect(findClouds(veil, 1, body).cover).toBeGreaterThan(0.7);
+    expect(findClouds(veil, 1, 0.5).bare).toBe(0);
+  });
+
+  it("ясне небо й запечене світло лишаються як були", () => {
+    const { veil } = findSky({ ...settings, weather: "clear" });
+    for (const body of BODIES) {
+      expect(findClouds(veil, 1, body)).toEqual({ cover: wasCover(veil, body), bare: 1 });
+      expect(findClouds(0.6, 0, body)).toEqual({ cover: wasCover(0.6, body), bare: 1 });
+    }
+  });
+});
 
 describe("небо збирається наперед", () => {
   it("ті самі чотири програми, що й у запіканні, і жодного малювання", () => {

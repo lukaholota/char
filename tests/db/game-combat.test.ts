@@ -277,6 +277,51 @@ describe("гравець завершує свій хід", () => {
     expect((await readCombat(sessionId, gm.id))!.currentId).toBe(ids[nextIndex]);
   });
 
+  it("BUG-117: поки ходить прихована істота, гравець не бачить свого ходу; майстер бачить, хто ходить", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const [creatureId] = await placeCreatures(sessionId, gm.id, 1);
+    await startCombat(sessionId, gm.id);
+    const ordered = await fixOrder(sessionId, gm.id, [30, 20, 10]);
+    const hidden = ordered.combatants.find((combatant) => combatant.creature)!;
+    await prisma.gameMapCreature.update({ where: { id: creatureId }, data: { conditions: ["invisible"] } });
+    while ((await readCombat(sessionId, gm.id))!.currentId !== hidden.id) await advanceCombatTurn(sessionId, gm.id, 1);
+    const seen = (await readCombat(sessionId, player.id))!;
+    expect(seen.currentId).toBeNull();
+    expect(seen.combatants.map((combatant) => combatant.id)).not.toContain(hidden.id);
+    await advanceCombatTurn(sessionId, gm.id, 1);
+    expect((await readCombat(sessionId, player.id))!.currentId).toBe((await readCombat(sessionId, gm.id))!.currentId);
+  });
+
+  it.each(["істоту стерли", "героя прибрали з кімнати"])("BUG-117: %s посеред власного ходу — наступний, кому показано хід, справді може його завершити", async (gone) => {
+    const { gm, player, sessionId } = await createTable();
+    const [creatureId] = await placeCreatures(sessionId, gm.id, 1);
+    await startCombat(sessionId, gm.id);
+    const { combatants } = (await readCombat(sessionId, gm.id))!;
+    const mine = combatants.find((combatant) => combatant.hero?.userId === player.id)!.id;
+    const leaving = combatants.find((combatant) => (gone === "істоту стерли" ? combatant.creature : combatant.hero?.userId === gm.id))!.id;
+    for (const { id } of combatants) await setCombatantInitiative(sessionId, gm.id, id, id === leaving ? 30 : id === mine ? 20 : 10);
+    while ((await readCombat(sessionId, gm.id))!.currentId !== leaving) await advanceCombatTurn(sessionId, gm.id, 1);
+    if (gone === "істоту стерли") await removeMapCreatures(sessionId, gm.id, creatureId);
+    else await prisma.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, userId: gm.id }, data: { persId: null } });
+    expect((await readCombat(sessionId, player.id))!.currentId).toBe(mine);
+    if (gone === "істоту стерли") expect((await prisma.gameSession.findUniqueOrThrow({ where: { id: sessionId } })).combatCurrentCombatantId).toBe(mine);
+    expect(await endOwnCombatTurn(sessionId, player.id, mine)).toEqual({ ok: true, value: null });
+  });
+
+  it("стерли того, хто ходив останнім, — починається новий раунд", async () => {
+    const { gm, sessionId } = await createTable();
+    const [creatureId] = await placeCreatures(sessionId, gm.id, 1);
+    await startCombat(sessionId, gm.id);
+    const { combatants } = (await readCombat(sessionId, gm.id))!;
+    const last = combatants.find((combatant) => combatant.creature)!.id;
+    for (const [index, { id }] of combatants.entries()) await setCombatantInitiative(sessionId, gm.id, id, id === last ? 1 : 30 - index);
+    while ((await readCombat(sessionId, gm.id))!.currentId !== last) await advanceCombatTurn(sessionId, gm.id, 1);
+    const { round } = (await readCombat(sessionId, gm.id))!;
+    await removeMapCreatures(sessionId, gm.id, creatureId);
+    const after = (await readCombat(sessionId, gm.id))!;
+    expect(after).toMatchObject({ round: round + 1, currentId: after.combatants[0].id });
+  });
+
   it("чужого героя чи істоту не завершує, без бою й в архіві — відмова", async () => {
     const { gm, player, sessionId } = await createTable();
     const stranger = await createUser("stranger");

@@ -8,14 +8,14 @@ import { Segmented } from "../../../MapToolbar";
 import { pasteCopied } from "../editor-actions";
 import { countThings } from "../editor-names";
 import type { ToolId } from "../editor-store";
-import { PanelButton, PanelPart, SwitchField } from "./fields";
+import { FoldPart, IconButton, PanelButton, SwitchField } from "./fields";
 import { CaveOptions, CutOptions, LightOptions, MeasureOptions, PaintOptions, PlantOptions, PropOptions, TerrainOptions, WaterOptions, ZoneOptions } from "./LandOptions";
 import { PresetLibrary, PresetList } from "./PresetLibrary";
-import { BlockOptions, BridgeOptions, BuildingOptions, OpeningOptions, RoomOptions, SlabOptions, StairsOptions, TurnRow, WallOptions } from "./StructureOptions";
+import { BlockOptions, BridgeOptions, BuildingOptions, OpeningOptions, RoofOptions, RoomOptions, SlabOptions, StairsOptions, TurnRow, WallOptions } from "./StructureOptions";
 import { useEditor, useEditorState, useToolOptions } from "./use-editor";
 
 const OPTIONS: Record<ToolId, () => ReactNode> = {
-  select: SelectOptions, room: RoomOptions, wall: WallOptions, opening: OpeningOptions, building: BuildingOptions, slab: SlabOptions, stairs: StairsOptions, bridge: BridgeOptions, block: BlockOptions,
+  select: SelectOptions, room: RoomOptions, wall: WallOptions, opening: OpeningOptions, roof: RoofOptions, building: BuildingOptions, slab: SlabOptions, stairs: StairsOptions, bridge: BridgeOptions, block: BlockOptions,
   terrain: TerrainOptions, paint: PaintOptions, water: WaterOptions, cut: CutOptions, cave: CaveOptions, plants: PlantOptions, prop: PropOptions, light: LightOptions, zone: ZoneOptions, stamp: StampOptions, measure: MeasureOptions,
 };
 const UNSNAPPED: readonly ToolId[] = ["terrain", "paint", "plants", "measure"];
@@ -24,19 +24,23 @@ const splitSentences = (text: string) => text.split(/(?<=\.)\s+/);
 /// Латиницею в підказках пишуться лише клавіші, а на дотику їх немає.
 const hasKeyName = (sentence: string) => /[a-z]/i.test(sentence);
 
-export function ToolHint() {
+export function ToolHint({ className }: { className?: string }) {
   const hint = useEditorState((state) => state.hint);
-  return hint ? <p className="text-sm text-slate-300">{splitSentences(hint).map((sentence) => <span key={sentence} className={cn(hasKeyName(sentence) && KEYS_ONLY)}>{sentence} </span>)}</p> : null;
+  return hint ? <p className={cn("text-sm text-slate-300", className)}>{splitSentences(hint).map((sentence) => <span key={sentence} className={cn(hasKeyName(sentence) && KEYS_ONLY)}>{sentence} </span>)}</p> : null;
 }
 
 export function ToolOptionsPanel() {
   const tool = useEditorState((state) => state.tool);
   const Options = OPTIONS[tool];
+  /// На телефоні каталогу речей потрібна висота.
+  const isTight = tool === "prop";
   return (
-    <div className="space-y-3">
-      <ToolHint />
-      {tool === "select" || UNSNAPPED.includes(tool) ? null : <PlacedButton />}
-      {tool === "measure" ? null : <SampleButton />}
+    <div className={cn("space-y-3", isTight && "space-y-2 [@container(min-width:40rem)]:space-y-3")}>
+      <div className="flex items-start gap-1">
+        <div className={cn("min-w-0 flex-1 py-2", isTight && "py-0 [@container(min-width:40rem)]:py-2")}><ToolHint className={isTight ? "line-clamp-2 [@container(min-width:40rem)]:line-clamp-none" : undefined} /></div>
+        {tool === "select" || UNSNAPPED.includes(tool) ? null : <PlacedButton />}
+        {tool === "measure" ? null : <SampleButton />}
+      </div>
       <Options />
       {UNSNAPPED.includes(tool) ? null : <SnapFields />}
     </div>
@@ -47,7 +51,7 @@ export function ToolOptionsPanel() {
 function PlacedButton() {
   const editor = useEditor();
   const isEmpty = useEditorState((state) => state.placed.length === 0);
-  return <div className="grid"><PanelButton icon={Pencil} isDisabled={isEmpty} onClick={() => editor.selectPlaced()}>Змінити щойно поставлене</PanelButton></div>;
+  return <IconButton icon={Pencil} label="Змінити щойно поставлене" isDisabled={isEmpty} onClick={() => editor.selectPlaced()} />;
 }
 
 /// У рельєфі зразок дає висоту, в решті — матеріал, модель і числа.
@@ -55,20 +59,25 @@ function SampleButton() {
   const editor = useEditor();
   const isSampling = useEditorState((state) => state.isSampling);
   const isHeight = useEditorState((state) => state.tool === "terrain");
-  return <div className="grid"><PanelButton icon={Pipette} tone={isSampling ? "main" : undefined} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())}>{isSampling ? "Не брати" : isHeight ? "Взяти висоту з місця" : "Взяти з наявного"}</PanelButton></div>;
+  return <IconButton icon={Pipette} label={isSampling ? "Не брати" : isHeight ? "Взяти висоту з місця" : "Взяти з наявного"} isOn={isSampling} onClick={() => (isSampling ? editor.returnTool() : editor.startSampling())} />;
 }
 
 function SnapFields() {
   const editor = useEditor();
   const stepFeet = useEditorState((state) => state.stepFeet);
   const yawStep = useEditorState((state) => state.yawStep);
+  const isAlongSlope = useEditorState((state) => state.isAlongSlope);
+  const isFree = useEditorState((state) => state.isFree);
+  const hasProps = useEditorState(({ tool }) => tool === "prop" || tool === "select");
   return (
-    <PanelPart title="Крок сітки, фути">
+    <FoldPart title="Сітка й поворот">
+      <p className="text-sm text-slate-300">Крок сітки, фути</p>
       <Segmented label="Крок сітки" value={String(stepFeet)} options={GRID_STEPS.map((step) => ({ value: String(step), label: step.toLocaleString("uk-UA") }))} onChange={(step) => editor.store.setState({ stepFeet: Number(step) })} />
-      <p className="font-rpg-display text-sm text-slate-200">Крок повороту</p>
+      <p className="text-sm text-slate-300">Крок повороту</p>
       <Segmented label="Крок повороту" value={String(yawStep)} options={YAW_STEPS.map((step) => ({ value: String(step), label: `${step}°` }))} onChange={(step) => editor.store.setState({ yawStep: Number(step) })} />
-      <p className={cn("text-xs text-slate-400", KEYS_ONLY)}>З клавішею Alt сітка й прилипання вимикаються.</p>
-    </PanelPart>
+      {hasProps ? <SwitchField label="Предмети за нахилом поверхні" isChecked={isAlongSlope} onChange={(next) => editor.store.setState({ isAlongSlope: next })} /> : null}
+      <SwitchField label="Поки що без прилипання" isChecked={isFree} onChange={(next) => editor.store.setState({ isFree: next })} />
+    </FoldPart>
   );
 }
 

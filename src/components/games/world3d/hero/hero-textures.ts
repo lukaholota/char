@@ -1,4 +1,5 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, Texture, UnsignedByteType } from "three";
+import { findMapOwner, type HeadBase } from "@/rules/world3d/heroes/head-bases";
 
 /// Карти зберігають числа, а не кольори: браузер не має перераховувати їх за профілем.
 async function readImage(url: string, signal?: AbortSignal): Promise<ImageBitmap> {
@@ -42,23 +43,53 @@ function dropPixels(texture: DataArrayTexture) {
   texture.image.data = null;
 }
 
-export const loadClothLayers = async (url: string, layers: number, signal?: AbortSignal, most?: number) => Object.assign(await loadTextureLayers([url], layers, signal, most), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
-
-export async function loadGrain(root: string, signal?: AbortSignal): Promise<Texture<ImageBitmap>> {
-  const texture = new Texture(await readImage(`${root}/skin-grain.webp`, signal));
-  return Object.assign(texture, { flipY: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 8, wrapS: RepeatWrapping, wrapT: RepeatWrapping, needsUpdate: true });
+/// Стиснення змішує крайні рядки сусідніх шарів стрічки: на полотні вони лягали темною ниткою поперек грудей.
+function healLayerEdges(texture: DataArrayTexture): DataArrayTexture {
+  const { data, width, height, depth } = texture.image;
+  if (!data || height < 3) return texture;
+  const row = width * 4;
+  for (let layer = 0; layer < depth; layer += 1) {
+    const from = layer * height * row;
+    data.copyWithin(from, from + row, from + 2 * row);
+    data.copyWithin(from + (height - 1) * row, from + (height - 2) * row, from + (height - 1) * row);
+  }
+  return texture;
 }
+
+export const loadClothLayers = async (url: string, layers: number, signal?: AbortSignal, most?: number) => Object.assign(healLayerEdges(await loadTextureLayers([url], layers, signal, most)), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
+
+export const readGrain = (root: string, size = "") => readImage(`${root}/skin-grain${size}.webp`);
+
+export const buildGrain = (image: ImageBitmap): Texture =>
+  Object.assign(new Texture(image), { flipY: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 8, wrapS: RepeatWrapping, wrapT: RepeatWrapping, needsUpdate: true });
 
 /// Фарба, шорсткість і рельєф шкіри тіла, тоді кистей; size обирає легший набір.
 export const loadSkinMaps = (root: string, size = "", most?: number) => loadTextureLayers(["body", "hand"].flatMap((part) => ["tone", "finish", "normal"].map((name) => `${root}/skin-${part}-${name}${size}.webp`)), 1, undefined, most);
 
 /// Власне в кожної голови: рельєф і форма.
-export const loadHeadShape = (root: string, head: string, size = "", most?: number) => loadTextureLayers(["normal", "form"].map((name) => `${root}/head/${head}-${name}${size}.webp`), 1, undefined, most);
+export const loadHeadShape = (root: string, head: HeadBase, size = "", most?: number) => loadTextureLayers(["normal", "form"].map((name) => `${root}/head/${findMapOwner(head, name)}-${name}${size}.webp`), 1, undefined, most);
 
-/// Спільне для всіх голів: фарба, шорсткість, зморшки й дрібне зерно, що повторюється.
-export async function loadHeadTone(root: string, size: string, grain: Promise<Texture<ImageBitmap>>, most?: number) {
-  const [{ image }, ...images] = await Promise.all([grain, ...["tint", "finish", "age"].map((name) => readImage(`${root}/head/human-${name}${size}.webp`))]);
-  const texture = await stackLayers([...images, image], 1, most);
+/// Альфа спільних карт вільна: у ній їдуть зразки шрамів і узорів, по квадрату стрічки на шар.
+async function putMarks({ image: { data, width, depth } }: DataArrayTexture, marks: ImageBitmap) {
+  const pen = new OffscreenCanvas(width, width).getContext("2d", { willReadFrequently: true });
+  if (!pen || !data) throw new Error("Браузер не дав прочитати текстури");
+  pen.imageSmoothingQuality = "high";
+  for (let layer = 0; layer < depth; layer += 1) {
+    pen.drawImage(marks, 0, layer * marks.width, marks.width, marks.width, 0, 0, width, width);
+    const shades = pen.getImageData(0, 0, width, width).data, start = layer * shades.length;
+    for (let at = 0; at < shades.length; at += 4) data[start + at + 3] = shades[at];
+    await new Promise((next) => setTimeout(next));
+  }
+}
+
+export const readMarks = (root: string) => readImage(`${root}/head/marks.webp`);
+
+/// Спільне для всіх голів: фарба, шорсткість, зморшки й дрібне зерно, що повторюється. Зразки міток питаємо наприкінці: вони могли дійти, поки карта читалась.
+export async function loadHeadTone(root: string, size: string, grain: Promise<ImageBitmap>, most?: number, findMarks: () => ImageBitmap | null = () => null) {
+  const [grainImage, ...images] = await Promise.all([grain, ...["tint", "finish", "age"].map((name) => readImage(`${root}/head/human-${name}${size}.webp`))]);
+  const texture = await stackLayers([...images, grainImage], 1, most);
   images.forEach((each) => each.close());
-  return Object.assign(texture, { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
+  const marks = findMarks();
+  if (marks) await putMarks(texture, marks);
+  return Object.assign(texture, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, userData: { hasMarks: !!marks } });
 }

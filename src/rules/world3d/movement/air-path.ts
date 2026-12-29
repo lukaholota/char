@@ -2,7 +2,7 @@ import type { Leg, PathFailure, PathResult } from "../path";
 import { BLOCKS_MOVE } from "../solids";
 import { STEP_UP_MM, type Body, type WorldSpace } from "../space";
 import { findDistanceMm, roundVec, type Vec3Mm } from "../units";
-import { findCrowdFactor, isTaken } from "./crowd";
+import { indexCrowd, isTaken } from "./crowd";
 import { listSamples, measureLength } from "./line";
 import { AIR, DEEP, spendMove, widenLimits, type Factors, type Footing, type Limits } from "./pace";
 import { StepQueue } from "./step-queue";
@@ -64,7 +64,7 @@ function* findVolumePath(space: WorldSpace, leg: Leg, isClear: Volume["isClear"]
       return space.isRayClear([a[0], a[1] + middle, a[2]], [b[0], b[1] + middle, b[2]], BLOCKS_MOVE);
     },
     slipMm: body.radius,
-    findCrowd: (point) => (occupants.length ? findCrowdFactor(point, body, occupants) : 1),
+    findCrowd: indexCrowd(body, occupants),
     findFactors: (point, crowd) => pace.findFactors(findFooting(point), crowd),
     effort: leg.effort,
   };

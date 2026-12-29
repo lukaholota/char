@@ -2,12 +2,15 @@ import { z } from "zod";
 import type { Ruleset } from "@/rules/spell-buffs";
 import type { CreatureRecipe } from "./creatures/creature-recipe";
 import type { ClipActs } from "./assets/clip-acts";
+import type { HiddenGroup } from "./combat/hidden-groups";
+import { LIVE_BUILDS } from "./combat/live-builds";
 import type { HeroAppearance } from "./appearance";
 import type { WorldProblem } from "./inspect";
-import { lootAnswer, lootChange, lootDropping, lootGiving, lootPlacing, lootTaking, type WorldLootView } from "./loot";
+import type { WorldLootView } from "./loot";
+import { lootAnswer, lootChange, lootDropping, lootGiving, lootPlacing, lootTaking } from "./loot-commands";
 import { WORLD_LIMITS, type WorldDocument, type WorldNode, type WorldRuntime, type WorldSettings } from "./nodes";
 import { parseWorldNode, parseWorldSettings } from "./parse";
-import { WORLD_MOVE_MODES, type PathFailure, type WorldMoveMode } from "./path";
+import { GROUP_LIMIT, WAYPOINTS_LIMIT, WORLD_MOVE_MODES, type PathFailure, type WorldMoveMode } from "./path";
 import { rowNumber } from "./row-number";
 import type { Vec3Mm } from "./units";
 import { zoneCasting, zoneMoving, zoneRemoval, zoneShowing } from "./zone-commands";
@@ -22,8 +25,6 @@ const reach = WORLD_LIMITS.reachMm;
 const point = z.tuple([z.number().int().min(-reach).max(reach), z.number().int().min(-WORLD_LIMITS.heightMm).max(WORLD_LIMITS.heightMm), z.number().int().min(-reach).max(reach)]);
 const hero = z.object({ kind: z.literal("hero"), memberId: id });
 const actor = z.discriminatedUnion("kind", [hero, z.object({ kind: z.literal("creature"), creatureId: id })]);
-export const WAYPOINTS_LIMIT = 12;
-export const GROUP_LIMIT = 12;
 const base = { v: z.literal(1), commandId: z.uuid() };
 
 const command = z.discriminatedUnion("kind", [
@@ -48,6 +49,12 @@ const command = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("pull"), nodeId }),
   z.object({ ...base, kind: z.literal("curtain"), key: z.string().min(1).max(81), state: z.enum(["open", "drawn"]) }),
   z.object({ ...base, kind: z.literal("trap"), zoneId: nodeId, answer: z.enum(["sprung", "missed", "rearm", "show"]) }),
+  /// Правки світу під час гри, лише для майстра. liveId збірки виводиться з commandId команди, що її поставила.
+  z.object({ ...base, kind: z.literal("live-place"), build: z.enum(LIVE_BUILDS), at: point, yaw: z.number().int().min(0).max(359) }),
+  z.object({ ...base, kind: z.literal("live-passage"), at: point, to: z.union([z.object({ scene: id }), z.object({ at: point })]) }),
+  z.object({ ...base, kind: z.literal("live-remove"), liveId: z.string().regex(/^live-[0-9a-f]{12}$/) }),
+  /// group null — вузли без групи, сховані після публікації; їх можна лише повернути.
+  z.object({ ...base, kind: z.literal("group-hide"), group: z.string().min(1).max(40).nullable(), isHidden: z.boolean() }),
   z.object({ ...base, kind: z.literal("loot-place"), at: point, ...lootPlacing }),
   z.object({ ...base, kind: z.literal("loot-change"), ...lootChange }),
   z.object({ ...base, kind: z.literal("loot-remove"), lootId: id }),
@@ -89,7 +96,6 @@ const REFUSAL_MESSAGES: Record<WorldRefusal, string> = {
   gone: "Цього вже немає у світі",
   archived: "Кампанію заархівовано",
 };
-export const TRAP_STOP = "Стійте: майстер вирішує, що сталося";
 export const refuseCommand = (reason: WorldRefusal): WorldReply => ({ ok: false, reason, message: REFUSAL_MESSAGES[reason] });
 
 /// ageMs — давність руху за годинником сервера: старий рух не програється після перепідключення. Відʼємна, коли рух починається після попереднього.
@@ -123,11 +129,14 @@ export type WorldSnapshot = {
   document: WorldDocument | null;
   runtime: WorldRuntime;
   /// Картинка мапи на землі; де вона лежить — settings.underlay.
+  /// При shownTo seen гравець адреси не має: йому сервер ріже побачене шматками.
   underlayUrl: string | null;
   actors: WorldActorView[];
   turn: WorldTurnView | null;
   zones: ZoneView[];
   loot: WorldLootView;
+  /// Лише майстрові: що він сховав під час гри.
+  hiddenGroups?: HiddenGroup[];
 };
 
 export type DraftNode = { revision: number; doc: WorldNode };

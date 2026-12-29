@@ -64,7 +64,7 @@ class TargetGuide implements WorldExtension {
 
   private measure(roll: DiceRollContext, attacker: CrewActor, target: CrewActor, isHeal: boolean, conditions: string[]): Omit<TargetCard, "name"> {
     const others = this.context.crew.list().filter((actor) => actor !== attacker && actor !== target && !actor.person.isDown);
-    const line = findAimLine(this.context.stage.space, toSide(attacker), toSide(target), others.map(toSide));
+    const line = findAimLine(this.context.stage.space, { ...toSide(attacker), isProne: attacker.person.conditions.includes("prone") }, toSide(target), others.map(toSide));
     const { kind, isDexteritySave } = findAimKind(roll);
     const foes = this.context.crew.list().filter((actor) => isOpponent(actor, attacker) && isAlert(actor));
     const notes = describeAim({

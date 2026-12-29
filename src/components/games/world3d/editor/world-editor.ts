@@ -1,4 +1,4 @@
-import { EMPTY_RUNTIME, WORLD_LIMITS, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, WORLD_LIMITS, type WaterNode, type WorldDocument, type WorldNode } from "@/rules/world3d/nodes";
 import { findRuinTrouble } from "@/rules/world3d/edit/wall-load";
 import { isWallWhole, parseWorldNode, parseWorldSettings } from "@/rules/world3d/parse";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
@@ -19,12 +19,16 @@ import { DraftSync } from "./draft-sync";
 import { EditorEye } from "./editor-eye";
 import { EditorInk } from "./editor-ink";
 import { countWords } from "./editor-names";
+import { openSceneView } from "./scene-view";
+import { isRoofShown, leaveShown } from "./shown-nodes";
 import { fitBetweenPanels, type FreeArea } from "./framing";
 import { EditorPointer } from "./editor-pointer";
 import { createEditorStore, type EditorState, type EditorStore, type ToolId, type ToolOptions } from "./editor-store";
 import type { EditorTool } from "./editor-tool";
 import { openTool } from "./tools";
+import { AreaTool } from "./tools/area-tool";
 import { LinkTool } from "./tools/link-tool";
+import { LookTool } from "./tools/look-tool";
 import { SampleTool } from "./tools/sample-tool";
 import { findHookMate } from "./tools/mount";
 
@@ -39,13 +43,14 @@ const WORK_LIGHT = 0.5;
 const CAVE_WORK_LIGHT = { build: 24, lamps: 8 };
 export const LOCKED_NOTICE = "Обʼєкт замкнено. Відімкніть його у властивостях або в дереві сцени.";
 
-const isCaveCeiling = (node: WorldNode) => node.kind === "roof" && node.shape === "vault" && !node.group;
-
 const countOpenings = (node: WorldNode | null | undefined) => (node?.kind === "wall" ? node.openings.length : 0);
 /// Новий отвір — теж нова річ, хоча стіна під ним стара.
 const listPlaced = ({ changes }: WorldStep) => changes.filter(({ before, after }) => after && (!before || countOpenings(after) > countOpenings(before))).map(({ id }) => id);
 
 /// Документ чернетки на екрані: кожна правка — один крок, який видно одразу, можна скасувати й не можна загубити.
+/// Нова сцена з шаблону має лише ґрунт і зону входу.
+const isUntouched = (node: WorldNode) => node.kind === "terrain" || (node.kind === "zone" && node.use === "entrance");
+
 export class WorldEditor {
   readonly store: EditorStore;
   readonly sync: DraftSync;
@@ -87,7 +92,11 @@ export class WorldEditor {
     this.eye = new EditorEye(session);
     this.tool = openTool("select", this);
     this.pointer = new EditorPointer(this);
-    this.ink = new EditorInk(session, (ink) => { if (!this.state.isRehearsing || this.state.tool === "measure") this.tool.draw?.(ink); });
+    const drawView = openSceneView(this);
+    this.ink = new EditorInk(session, (ink) => {
+      if (!this.state.isRehearsing) drawView(ink);
+      if (!this.state.isRehearsing || this.state.tool === "measure") this.tool.draw?.(ink);
+    });
     session.takeTool(this.pointer);
     this.store.setState({ hint: this.tool.hint });
     this.forgetMode = session.context.hud.subscribe(this.followCamera);
@@ -97,7 +106,7 @@ export class WorldEditor {
   get state(): EditorState { return this.store.getState(); }
   get document(): WorldDocument { return this.state.document; }
   /// Приховане лише для майстра не ловить ні клік, ні прилипання.
-  get shownNodes(): readonly WorldNode[] { return this.leaveShown(this.document.nodes); }
+  get shownNodes(): readonly WorldNode[] { return leaveShown(this, this.document.nodes); }
   listSelected = (): WorldNode[] => this.findNodes(this.state.selection);
   findNodes(ids: readonly string[]): WorldNode[] {
     const wanted = new Set(ids);
@@ -142,7 +151,7 @@ export class WorldEditor {
     this.frame ||= requestAnimationFrame(() => {
       this.frame = 0;
       const { stage, sync } = this.session;
-      const nodes = this.gesture ? this.leaveShown(applyEdits(this.document, this.gesture).nodes) : this.shownNodes;
+      const nodes = this.gesture ? leaveShown(this, applyEdits(this.document, this.gesture).nodes) : this.shownNodes;
       stage.world.show(nodes, sync.snapshot.runtime, this.gesture !== null);
       stage.cutaway.show(nodes, stage.world.findPart, sync.snapshot.runtime);
       this.wake();
@@ -169,13 +178,25 @@ export class WorldEditor {
     this.tool.cancel?.();
     this.showGesture(null);
     this.tool = openTool(tool, this);
-    if (tool !== this.state.tool) this.store.setState({ left: this.state.selection });
+    const hadRoofs = isRoofShown(this.state);
+    if (tool !== this.state.tool) this.store.setState({ left: this.state.selection, roofs: null });
     this.store.setState({ tool, panel: this.state.panel && "tool", hint: this.tool.hint, reading: null, canFinish: false, notice: null, ...(tool !== "select" && { selection: [], openingId: null }) });
-    this.applyWorkView();
+    if (isRoofShown(this.state) === hadRoofs) this.applyWorkView();
+    else this.showDocument();
   }
 
   startSampling = () => this.borrow(new SampleTool(this), { isSampling: true });
   startLinking = (sourceId: string) => this.borrow(new LinkTool(this, sourceId), { isLinking: true, canFinish: this.findNode(sourceId)?.kind === "prop" });
+
+  startRedigging = (river: WaterNode) => {
+    this.chooseTool("water");
+    const tool = new AreaTool(this, "water");
+    this.tool = tool;
+    tool.redig(river);
+    this.store.setState({ hint: tool.hint });
+  };
+
+  startLooking = () => this.borrow(new LookTool(this), { isLooking: true });
 
   /// Піпетка й вказування цілі працюють поверх інструмента в руках: він чекає й повертається.
   private borrow(tool: EditorTool, mode: Partial<EditorState>) {
@@ -191,13 +212,15 @@ export class WorldEditor {
     if (!this.waiting) return;
     this.tool = this.waiting;
     this.waiting = null;
-    this.store.setState({ isSampling: false, isLinking: false, canFinish: false, hint: this.tool.hint });
+    this.store.setState({ isSampling: false, isLinking: false, isLooking: false, canFinish: false, hint: this.tool.hint });
     this.wake();
   }
 
   setOptions<Id extends ToolId>(tool: Id, patch: Partial<ToolOptions[Id]>) {
     const { options } = this.state;
+    const hadRoofs = isRoofShown(this.state);
     this.store.setState({ options: { ...options, [tool]: { ...options[tool], ...patch } } });
+    if (isRoofShown(this.state) !== hadRoofs) this.showDocument();
     if (this.state.tool === tool) {
       this.tool.refresh?.();
       this.store.setState({ hint: this.tool.hint });
@@ -205,8 +228,8 @@ export class WorldEditor {
     }
   }
 
-  setHidden(hidden: ReadonlySet<string>) {
-    this.store.setState({ hidden });
+  changeShown(shown: Partial<Pick<EditorState, "hidden" | "isolation" | "roofs">>) {
+    this.store.setState(shown);
     this.showDocument();
   }
 
@@ -216,6 +239,7 @@ export class WorldEditor {
     const { navigator, stage } = this.session;
     const floor = this.findFloor();
     if (navigator.mode !== "top") navigator.setMode(floor === null ? "free" : "level", null);
+    navigator.isLevelChosen = floor !== null;
     const { x, z } = stage.rig.want.target;
     if (floor !== null) navigator.lookAt([Math.round(x * 1000), floor, Math.round(z * 1000)]);
     this.applyWorkView();
@@ -249,12 +273,15 @@ export class WorldEditor {
     this.frameBall([(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2], Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2000);
   }
 
-  /// Панелі щойно стали на місце: показуємо ділянку для роботи там, куди майстер уже дивився.
+  /// Панелі щойно стали на місце: показуємо ділянку для роботи там, куди майстер уже дивився. Хто вже дивиться всередину дому, лишається там: відліт повернув би дах.
   startWork(workArea: HTMLElement) {
+    if (!this.workArea && this.document.nodes.every(isUntouched)) this.chooseTool("room");
     this.workArea = workArea;
     const { navigator, stage } = this.session;
     const [x, z] = [stage.rig.want.target.x * 1000, stage.rig.want.target.z * 1000];
     if (navigator.mode !== "top") navigator.setMode("free", null);
+    const isInsideHall = this.session.context.hud.getState().isLookingIn && !!navigator.findCenteredHall();
+    if (isInsideHall) return this.wake();
     this.frameBall([x, findGroundHeight(this.document.nodes.filter((node) => node.kind === "terrain"), x, z) ?? 0, z], PLOT_RADIUS_M);
   }
 
@@ -300,30 +327,24 @@ export class WorldEditor {
   }
 
   /// Ні гравець, ні герой не мають бачити того, що редактор показує лише для зручності.
-  private isWorking = () => !this.state.isRehearsing && this.session.context.hud.getState().cameraMode !== "eyes";
-
-  /// Склепіння печери закривало б згори все, що під ним прорізали. Дахи будівель лишаються.
-  private leaveShown(nodes: readonly WorldNode[]): readonly WorldNode[] {
-    const { hidden } = this.state;
-    const isOpen = this.document.settings.isUnderground && this.isWorking();
-    return hidden.size || isOpen ? nodes.filter((node) => !hidden.has(node.id) && !(isOpen && isCaveCeiling(node))) : nodes;
-  }
+  isWorking = () => !this.state.isRehearsing && this.session.context.hud.getState().cameraMode !== "eyes";
 
   private followCamera = (now: WorldHudState, before: WorldHudState) => {
     const hasChangedEyes = (now.cameraMode === "eyes") !== (before.cameraMode === "eyes");
-    if (hasChangedEyes && this.document.settings.isUnderground) this.showDocument();
+    if (hasChangedEyes && (this.document.settings.isUnderground || !isRoofShown(this.state))) this.showDocument();
     else this.applyWorkView();
   };
 
-  /// «Усі поверхи» — будівля ціла, обраний поверх — розріз. Під землею навскіс розріз завжди: інакше ближча скеля затуляє печеру.
+  /// «Усі поверхи» — здалеку будівля ціла, зблизька кімната відкривається, як у грі, крім інструментів даху; обраний поверх — розріз. Під землею навскіс розріз завжди: інакше ближча скеля затуляє печеру.
   private applyWorkView = () => {
     const { stage: { shared: { uDeep }, scene, cutaway }, context } = this.session;
-    const { cameraMode } = context.hud.getState();
+    const { cameraMode, isLookingIn } = context.hud.getState();
+    const isOpenedUpClose = isLookingIn && this.state.tool !== "roof" && this.state.tool !== "building";
     const { isUnderground } = this.document.settings;
     if (uDeep.value !== this.shownLight?.deep) this.gameLight.deep = uDeep.value;
     if (scene.environmentIntensity !== this.shownLight?.air) this.gameLight.air = scene.environmentIntensity;
     const isWorking = this.isWorking();
-    cutaway.isWhole = cameraMode === "eyes" || (isWorking && this.findFloor() === null && (!isUnderground || cameraMode === "top"));
+    cutaway.isWhole = cameraMode === "eyes" || (isWorking && this.findFloor() === null && !isOpenedUpClose && (!isUnderground || cameraMode === "top"));
     const { deep, air } = isWorking ? this.findWorkLight(isUnderground) : { deep: 0, air: 1 };
     uDeep.value = Math.max(this.gameLight.deep, deep);
     scene.environmentIntensity = this.gameLight.air * air;

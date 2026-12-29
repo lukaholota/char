@@ -10,7 +10,7 @@ import { startCombat } from "@/server/db/game-combat";
 import { createGameScene, openGameScene } from "@/server/db/game-scenes";
 import { bindMemberPers, findGameSessionView } from "@/server/db/game-sessions";
 import { findWorldViewer } from "@/server/db/game-worlds";
-import { createMill, createPers, createUser, GALLERY, hearRoom, look, resetWorlds, send, type Mill } from "./game-world-setup";
+import { addMasterHero, createMill, createPers, createUser, GALLERY, hearRoom, look, resetWorlds, send, type Mill } from "./game-world-setup";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -43,6 +43,30 @@ describe("T07: партія на двох сценах-світах (Р85)", () 
     expect(await send(cave, cave.gm.id, { kind: "enter" })).toMatchObject({ ok: true, message: expect.stringContaining("Поставити") });
     expect(await listKeys(cave)).toEqual([]);
     expect(await listKeys(mill)).toEqual([keys.arwen, keys.borin].sort());
+  });
+
+  it("власний герой майстра заходить туди, де всі, і гравці його бачать", async () => {
+    const { mill, cave, keys } = await createDividedTable();
+    const own = await addMasterHero(mill, "Мірель");
+    expect(await send(mill, mill.gm.id, { kind: "enter" })).toMatchObject({ ok: true });
+    expect(await listKeys(mill)).toEqual([keys.arwen, keys.borin, own.key].sort());
+    expect((await look(mill, mill.player.id)).actors.map(({ key }) => key)).toContain(own.key);
+    expect(await send(cave, cave.gm.id, { kind: "enter" })).toMatchObject({ ok: true });
+    expect(await listKeys(cave)).toEqual([]);
+  });
+
+  it("героя майстра, який ніде не стоїть, можна ввести й на сцену підготовки, а «Поставити» й «Прибрати» не чіпають гравців", async () => {
+    const { mill, cave, keys } = await createDividedTable();
+    const own = await addMasterHero(mill, "Мірель");
+    expect(await send(cave, cave.gm.id, { kind: "enter" })).toMatchObject({ ok: true });
+    expect(await listKeys(cave)).toEqual([own.key]);
+    const actor = { kind: "hero" as const, memberId: own.memberId };
+    expect(await send(cave, cave.gm.id, { kind: "remove", actor })).toMatchObject({ ok: true });
+    expect(await listKeys(cave)).toEqual([]);
+    expect(await send(mill, mill.player.id, { kind: "place", actor, goal: GALLERY })).toMatchObject({ ok: false });
+    expect(await send(mill, mill.gm.id, { kind: "place", actor, goal: GALLERY })).toMatchObject({ ok: true });
+    expect(await listKeys(mill)).toEqual([keys.arwen, keys.borin, own.key].sort());
+    expect([await canSee(mill, mill.player.id), await canSee(cave, mill.player.id)]).toEqual([true, false]);
   });
 
   it("«Поставити» переводить одного героя з його гравцем, решта грає далі, а бій збирає лише своїх", async () => {

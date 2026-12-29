@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
-import { InstancedMesh, Vector3 } from "three";
+import { Box3, InstancedMesh, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_RUNTIME, type WorldNode } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, type PropNode, type WorldNode } from "@/rules/world3d/nodes";
+import { findPropSize } from "@/rules/world3d/prop-size";
 import type { PropModel } from "@/rules/world3d/props";
+import { buildNodeSolids } from "@/rules/world3d/solids";
 
 const place = (...models: PropModel[]): WorldNode[] => models.map((model, index) => ({ id: `${model}${index}`, kind: "prop", at: [index * 3000, 0, 0], yaw: 0, model, scale: 1 }));
 const isPack = (url: string) => url.endsWith(".bin");
@@ -127,6 +129,36 @@ describe("моделі за потребою", () => {
     expect(room.findPackedModel(model)).toBeNull();
     expect(room.findPackedModel("table")).not.toBeNull();
     broken.clear();
+  });
+
+  it.each(["rowboat", "openSack", "grainSack", "coalSack", "safe"] as const)("%s до приходу пізнього пака видно простою заміною справжнього розміру, а прохід і зір від пака не залежать", async (model) => {
+    const room = await openRoom();
+    const thing: WorldNode[] = [{ id: "thing", kind: "prop", at: [0, 0, 0], yaw: 90, model, scale: 1.2, stretch: [1.3, 0.8] }];
+    const [width, height, depth] = findPropSize(thing[0] as PropNode).map((side) => side / 1000);
+    const readSize = () => {
+      room.world.animate(0, 0, new Vector3(0, 1, 1));
+      room.world.root.updateMatrixWorld(true);
+      return new Box3().setFromObject(room.world.root, true).getSize(new Vector3());
+    };
+    const rules = buildNodeSolids(thing[0], EMPTY_RUNTIME);
+    room.show([...place("table").map((node) => ({ ...node, at: [0, 0, 0] as [number, number, number] })), ...thing]);
+    const extension = room.open();
+    await room.needModels([]);
+    expect(listPacks()).toEqual(["furniture.bin"]);
+    expect(room.findPackedModel(model)).toBeNull();
+    room.show(thing);
+    const early = readSize();
+    expect([early.x / depth, early.y / height, early.z / width]).toEqual([expect.closeTo(1, 1), expect.closeTo(1, 1), expect.closeTo(1, 1)]);
+    room.session.phase = "ready";
+    for (let frame = 0; frame < 2; frame += 1) {
+      extension.update!(0);
+      await room.needModels([]);
+    }
+    expect(listPacks()).toEqual(["furniture.bin", "cargo.bin"]);
+    room.show(thing);
+    const late = readSize();
+    expect([late.x / early.x, late.y / early.y, late.z / early.z]).toEqual([expect.closeTo(1, 1), expect.closeTo(1, 1), expect.closeTo(1, 1)]);
+    expect(buildNodeSolids(thing[0], EMPTY_RUNTIME)).toEqual(rules);
   });
 
   it("пак двору їде лише до сцени з його речами", async () => {

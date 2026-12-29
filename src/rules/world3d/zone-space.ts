@@ -52,7 +52,7 @@ export function blockRays<Space extends Pick<WorldSpace, "isRayClear">>(space: S
     return blocks ? [{ volume: zone.volume, blocks }] : [];
   });
   if (!walls.length) return space;
-  return { ...space, isRayClear: (from, to, blocks, edgeMm) => !walls.some((wall) => wall.blocks & blocks && isZoneCrossed(wall.volume, from, to)) && space.isRayClear(from, to, blocks, edgeMm) };
+  return { ...space, isRayClear: (from, to, blocks, ...rest) => !walls.some((wall) => wall.blocks & blocks && isZoneCrossed(wall.volume, from, to)) && space.isRayClear(from, to, blocks, ...rest) };
 }
 
 function isZoneCrossed(volume: SpellVolume, from: Vec3Mm, to: Vec3Mm): boolean {

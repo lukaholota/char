@@ -102,14 +102,18 @@ def seat(coat_,sleeve):
     e=np.concatenate([c.f[:,[0,1]],c.f[:,[1,2]],c.f[:,[2,0]]]); e=np.concatenate([e,e[:,::-1]]); L=coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(len(c.v),)*2).tocsr(); L.data[:]=1; deg=np.maximum(np.asarray(L.sum(1)),1)
     for _ in range(60): c.v=c.v+(L@c.v/deg-c.v)*w*.6
     return compact(c,(d[c.f].min(1)>-.004)|(S[c.f].min(1)>.10))
+def above_yoke_line(v):
+    """Висота над швом кокетки: ззаду він підіймається до плеча, спереду минає середину грудей."""
+    x,y,z=np.abs(v[:,0]),v[:,1],v[:,2]; back=1.444+.041*ease(.085,.150,x); front=1.408+.012*(x-.05)/.13; return y-lerp(back,front,ease(-.02,.02,z)),np.where(z>0,.045-x,-1)
 def yoke(b):
     """Кокетка: плечі й шия дублета з тасьмою по горловині та сорочка під нею — видно, коли плаща немає."""
     from armour import chest,opening,neck_loop,rim
     top=chest(b,.0085,VELVET,opening([1.37,1.42,1.485,1.540,1.60],1.540),low=1.34,gap=.010); linen=chest(b,.0050,LINEN,opening([1.33,1.43,1.50,1.552,1.56],1.550,(0,.022,.05,.075,.1)),low=1.34)
     def show(c):
-        x,y,z=np.abs(c.v[:,0]),c.v[:,1],c.v[:,2]; under=np.where(z>0,(x>.045)&(x<.185)&(y<1.408+.012*(x-.05)/.13),(x<.125)&(y<1.444)); return compact(c,~under[c.f].all(1))
+        over,middle=above_yoke_line(c.v); return trim(c,np.maximum(over,middle))
     top=show(top); m=top.v[top.f].mean(1); top.k[:]=np.where((m[:,2]>.0)&(np.abs(m[:,0])<.074),JACQUARD,VELVET); s=Surface(top); e=neck_loop(top); seam=[cord(s,s.drop(np.array([[g*x,1.424+.012*(x-.05)/.13,.4] for x in np.linspace(.050,.176,40)]),[0,0,-1.]),.0024,BRAID,twisted=True) for g in (1,-1)]
-    return line_cloth(top,LINEN,.0022)+seam+[linen,rim(s,e,.013,.0018),cord(s,e,.0021,closed=True,twisted=True)]
+    outer,lining,*rims=line_cloth(top,VELVET,.0022,VELVET); far=cKDTree(np.concatenate([top.v[l] for l in borders(top.f)])).query(top.v)[0]; lining=compact(lining,far[lining.f].min(1)<.025)
+    return [outer,lining,*rims]+seam+[linen,rim(s,e,.013,.0018),cord(s,e,.0021,closed=True,twisted=True)]
 flip_x=lambda c: Cloth(c.v*[-1,1,1],c.uv,c.f[:,::-1],c.k)
 if __name__=="__main__":
     b=Dummy(); body=Cloth(b.v,b.v[:,:2],b.f); body=compact(body,(np.maximum(b.arm["l"],b.arm["r"])[b.f].max(1)<.2)); legs=[kept("leg_l"),kept("leg_r")]; save=lambda n,c:(pickle.dump(c,open(CUT/f"made_{n}.pkl","wb")),print(n,sum(len(x.f) for x in merge_list(c)))); want=lambda n:len(sys.argv)<3 or n in sys.argv[1:]
@@ -120,7 +124,7 @@ if __name__=="__main__":
     if want("wings"): save("wings",[wing(coat_,kept("sleeve_l")),flip_x(wing(flip_x(coat_),flip_x(kept("sleeve_r"))))])
     if want("tassets"): save("tassets",tassets(b,[body]+legs))
     T=pickle.load(open(CUT/"made_tassets.pkl","rb"))
-    if want("collar"): save("collar",collar(b,Surface(coat_,kept("shirt"),body,Cloth(b.hv,b.hv[:,:2],b.hf))))
+    if want("collar"): save("collar",collar(b,Surface(coat_,kept("shirt"),body,Cloth(b.hv,b.hv[:,:2],b.hf),*pickle.load(open(CUT/"made_yoke.pkl","rb")))))
     if want("cloak"):
         c=cloak(b); arms=[kept("sleeve_l"),kept("sleeve_r")]; trunk=[compact(x,np.abs(x.v[x.f][:,:,0]).max(1)<.150) for x in arms]; W=pickle.load(open(CUT/"made_wings.pkl","rb")); near=Surface(body,coat_,T,pickle.load(open(CUT/"made_collar.pkl","rb"))); rows=np.arange(300)[:,None]; c=clear(c,near,(300,300),.0085,cap=.05-.047*ease(48,60,rows)*ease(100,86,rows)); save("cloak",c)
 

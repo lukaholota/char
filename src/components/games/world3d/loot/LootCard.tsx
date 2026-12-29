@@ -14,6 +14,7 @@ import type { WorldSession } from "../session/world-session";
 import { BagControl } from "./HeroBag";
 import { HeroChoice } from "./HeroChoice";
 import { listLootHeroes, type LootHero } from "./loot-heroes";
+import { LootIcon } from "./LootIcon";
 import { LootPlacing } from "./LootPlacing";
 import { LootTermsFields, readLootTerms } from "./LootTermsFields";
 
@@ -37,7 +38,7 @@ export function LootCard({ view, thing, reach, session, hud }: Props) {
       <p className="text-base text-slate-100">{thing.name}</p>
       {!canReach && isHolder && reach !== "helpless" ? <p className="text-sm text-slate-300">Підійдіть, щоб зазирнути всередину.</p> : null}
       {canReach && isHolder && !items.length ? <p className="text-sm text-slate-300">Порожньо</p> : null}
-      {items.length && taker && (canReach || !isHolder) ? <HeroChoice label="Хто забирає" heroes={takers} value={taker.memberId} onChange={setChosenId} /> : null}
+      {taker && (items.length ? canReach || !isHolder : isHolder && canReach && takers.length > 1) ? <HeroChoice label={items.length ? "Хто забирає" : "Хто кладе"} heroes={takers} value={taker.memberId} onChange={setChosenId} /> : null}
       {isHolder && items.length ? <p className="text-sm text-slate-400">Усередині: {items.length}</p> : null}
       <ul aria-label={isHolder ? "Усередині" : "Речі"} className="space-y-2">
         {items.map((item) => <LootRow key={item.id} item={item} isNamed={isHolder} taker={canReach ? taker : null} heroes={heroes} session={session} hud={hud} />)}
@@ -71,7 +72,7 @@ function LootRow({ item, isNamed, taker, heroes, session, hud }: { item: LootVie
   return (
     <li className="space-y-2 rounded-xl border border-white/10 p-2">
       <div className="text-sm">
-        {isNamed ? <p className="text-base text-slate-100">{describeLootName(item.name, item.quantity)}</p> : null}
+        {isNamed ? <p className="flex items-center gap-2 text-base text-slate-100"><LootIcon shape={item.shape} />{describeLootName(item.name, item.quantity)}</p> : null}
         <p className="text-slate-400">{describeNotes(item).join(" · ")}</p>
         {item.page ? <a href={item.page} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-arcane-100 underline underline-offset-4">Опис у каталозі</a> : null}
         {item.canTake ? null : <p className="text-gold-200">Майстер лишив це для інших</p>}
@@ -103,8 +104,9 @@ function LootTermsEditor({ item, gm, heroes, session, isBusy, onClose }: { item:
   );
 }
 
-const describeNotes = ({ look, charges, isUnidentified, gm }: LootView) => [
+const describeNotes = ({ look, shape, nodeId, charges, isUnidentified, gm }: LootView) => [
   LOOT_LOOKS[look],
+  shape === "bag" && look !== "bundle" && nodeId === null ? "лежить торбиною" : null,
   charges ? `зарядів ${charges.current} з ${charges.max}` : null,
   isUnidentified ? "не впізнано" : null,
   gm?.isHidden ? "приховано від гравців" : null,

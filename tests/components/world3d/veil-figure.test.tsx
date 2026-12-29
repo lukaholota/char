@@ -1,4 +1,4 @@
-import { BoxGeometry, Camera, Group, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, type Object3D } from "three";
+import { BoxGeometry, Camera, Group, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, Texture, type Object3D } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EffectBase } from "@/components/games/world3d/effects/effect-stage";
 import { openEffects } from "@/components/games/world3d/effects/open-effects";
@@ -47,6 +47,21 @@ describe("пелена невидимості", () => {
 
     veil.dispose();
     expect([isDrawn(shownBody), isDrawn(spareBody)]).toEqual([false, true]);
+  });
+});
+
+describe("пелена вирізаної постаті", () => {
+  it("тримається обрису картинки, а суцільне тіло лишає суцільним", () => {
+    const picture = new Texture();
+    const cutout = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ map: picture, alphaTest: 0.5 }));
+    const solid = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ map: new Texture() }));
+    const root = new Group().add(cutout, solid);
+    const veil = new VeilFigure(root, 0, 1.8, PALETTE);
+    veil.show(1.5, 1);
+    const cuts = root.children.filter((one): one is Mesh<BoxGeometry, ShaderMaterial> => one instanceof Mesh && one.material instanceof ShaderMaterial).map((one) => one.material.uniforms.uCut.value);
+    expect(cuts.filter((cut) => cut === picture)).toHaveLength(1);
+    expect(cuts).toHaveLength(2);
+    veil.dispose();
   });
 });
 

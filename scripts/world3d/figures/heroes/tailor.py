@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 from lab_write import CUT, LAB
-SHIFT=np.array([0,.928,.004])
+SHIFT=np.array([0,.928,.004]); HEAD_SIZE=1.05; HEAD_MOVE=np.array([0,1.503-.575*HEAD_SIZE,.004-.03*(HEAD_SIZE-1)])
 unit=lambda a: a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-12)
 def ease(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def lerp(a,b,t): return a+(b-a)*t
@@ -33,15 +33,24 @@ def grid(points,uv,closed=False,k=0,rest=None,flip=False,**facts):
     if flip: f=f[:,::-1]
     return Cloth(points.reshape(-1,3),uv.reshape(-1,2),f,k,None if rest is None else rest.reshape(-1,3),**facts)
 
-def trim(c,field,keep_uv=True):
-    """Лишити частину, де field ≥ 0; крайні точки стають рівно на лінію."""
+def step_uv(c,a,b):
+    """Різниця викрійки від a до b. Через шов кільця — нуль: середина такого кроку втиснула б увесь візерунок в одну смугу."""
+    d=c.uv[b]-c.uv[a]; return np.where((np.abs(d)>.5*np.ptp(c.uv,axis=0))&(np.abs(d)>6*np.linalg.norm(c.v[b]-c.v[a],axis=1)[:,None]),0,d)
+
+def settle_line(c,field):
+    """Зсуває найближчі точки сітки рівно на лінію field = 0; повертає тканину й поправлене поле."""
     f=np.asarray(field,float).copy(); c=c.copy(); e=np.unique(np.sort(np.concatenate([c.f[:,[0,1]],c.f[:,[1,2]],c.f[:,[2,0]]]),1),axis=0)
-    a,b=e.T; cross=f[a]*f[b]<0; a,b=a[cross],b[cross]; t=f[a]/(f[a]-f[b]); who=np.where(t<.5,a,b); other=np.where(t<.5,b,a); part=np.minimum(t,1-t); order=np.argsort(part); done=set(); V,U,R=c.v.copy(),c.uv.copy(),c.rest.copy()
+    a,b=e.T; cross=f[a]*f[b]<0; a,b=a[cross],b[cross]; t=f[a]/(f[a]-f[b]); who=np.where(t<.5,a,b); other=np.where(t<.5,b,a); part=np.minimum(t,1-t); order=np.argsort(part); way=step_uv(c,who,other); done=set(); V,U,R=c.v.copy(),c.uv.copy(),c.rest.copy()
     for j in order:
         w,o=who[j],other[j]
         if w in done or o in done: continue
-        p=part[j]; V[w]=lerp(c.v[w],c.v[o],p); U[w]=lerp(c.uv[w],c.uv[o],p); R[w]=lerp(c.rest[w],c.rest[o],p); f[w]=0; done.add(w)
-    c.v,c.uv,c.rest=V,U,R; g=f[c.f]; keep=(g.min(1)>=-1e-9)&(g.max(1)>1e-9); return compact(c,keep)
+        p=part[j]; V[w]=lerp(c.v[w],c.v[o],p); U[w]=c.uv[w]+way[j]*p; R[w]=lerp(c.rest[w],c.rest[o],p); f[w]=0; done.add(w)
+    c.v,c.uv,c.rest=V,U,R; return c,f
+
+def is_inside(c,f): g=f[c.f]; return (g.min(1)>=-1e-9)&(g.max(1)>1e-9)
+def trim(c,field,keep_uv=True):
+    """Лишити частину, де field ≥ 0; крайні точки стають рівно на лінію."""
+    c,f=settle_line(c,field); return compact(c,is_inside(c,f))
 
 def compact(c,keep):
     f=c.f[keep]; ids,back=np.unique(f,return_inverse=True); made=Cloth(c.v[ids],c.uv[ids],back.reshape(-1,3),c.k[keep],c.rest[ids],c.pin[ids],**c.facts); made.ids=ids; return made
@@ -82,7 +91,7 @@ def split(c,times=1):
                 beta=np.where(deg==3,3/16,3/(8*np.maximum(deg,1)))[:,None]; new=x*(1-beta*deg[:,None])+s*beta; new[on]=np.where((bd[on]==2)[:,None],x[on]*.75+b[on]*.125,x[on]); x=new
             return np.concatenate([x,mid])
         a,b,d=(inv[k*m:(k+1)*m]+n for k in range(3)); f=np.concatenate([np.stack(t,1) for t in ((c.f[:,0],a,d),(a,c.f[:,1],b),(d,b,c.f[:,2]),(a,b,d))])
-        c=Cloth(spread(c.v,True),spread(c.uv,False),f,np.tile(c.k,4),spread(c.rest,False),spread(c.pin[:,None],False)[:,0],**c.facts)
+        c=Cloth(spread(c.v,True),np.concatenate([c.uv,c.uv[u[:,0]]+step_uv(c,*u.T)/2]),f,np.tile(c.k,4),spread(c.rest,False),spread(c.pin[:,None],False)[:,0],**c.facts)
     return c
 
 class Dummy:
@@ -94,13 +103,17 @@ class Dummy:
         side=lambda roots,e: s.w[:,[i for i,n in enumerate(s.names) if n.startswith(roots) and n.endswith(e)]].sum(1)
         A=("upperarm","lowerarm","hand","thumb","index","middle","ring","pinky"); L=("thigh","calf","foot","ball")
         s.arm={e:side(A,"_"+e) for e in "lr"}; s.leg={e:side(L,"_"+e) for e in "lr"}
-        h=np.load(LAB/"head.npz"); from lab_write import load,tris; s.hv=h["v"]+SHIFT; s.hf=tris(load("head2")[1]); s.hn=h["n"]
+        h=np.load(LAB/"head.npz"); from lab_write import load,tris; s.raw=h["v"]; s.hv=s.raw*HEAD_SIZE+HEAD_MOVE; s.hf=tris(load("head2")[1]); s.hn=h["n"]
         neck=s.v[:,1]>1.505; neck&=np.abs(s.v[:,0])<.16; low=~neck[s.f].any(1); s.wallv=np.concatenate([s.v,s.hv]); s.wallf=np.concatenate([s.f[low],s.hf+len(s.v)]); s.walln=np.concatenate([s.n,s.hn]); s.used=np.unique(s.wallf)
         s.tree=cKDTree(s.wallv[s.used]); s.trunk=s.ray(s.f[low],s.hf)
     def ray(s,f,hf=None):
         v=s.v if hf is None else np.concatenate([s.v,s.hv]); f=f if hf is None else np.concatenate([f,hf+len(s.v)]); return RayMeshIntersector(trimesh.Trimesh(v,f,process=False))
     def limb(s,share,low=.5): return s.ray(s.f[share[s.f].min(1)>low])
     def joint(s,name,end="head"): return np.array(s.facts["bones"][s.names.index(name)][end])
+    def find_below_sleeve(s,share=.42):
+        """Передпліччя нижче за рукав до ліктя: шкіру там ховають наручі, а не торс."""
+        elbow,wrist=s.joint("lowerarm_l"),s.joint("hand_l"); along=wrist-elbow
+        return (np.maximum(s.arm["l"],s.arm["r"])>.5)&((np.abs(s.v*[1,0,0])+s.v*[0,1,1]-elbow)@along>share*(along@along))
     def far(s,p,k=4):
         d,i=s.tree.query(p,k=k,workers=-1); i=s.used[i]; w=1/(d+1e-4)**2; w/=w.sum(1,keepdims=True); n=unit((s.walln[i]*w[...,None]).sum(1)); return (((p-(s.wallv[i]*w[...,None]).sum(1))*n).sum(1)),n
     def push(s,p,gap,times=3):

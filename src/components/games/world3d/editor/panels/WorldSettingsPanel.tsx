@@ -5,6 +5,7 @@ import { extendTerrain, LAND_SIDES, type LandSide } from "@/rules/world3d/edit/t
 import { TERRAIN_PAINTS, WEATHERS, WORLD_LIMITS, type TerrainNode, type WorldLevel, type WorldSettings, type WorldUnderlay } from "@/rules/world3d/nodes";
 import { toMm } from "@/rules/world3d/units";
 import { WEATHER_NAMES } from "../editor-names";
+import { FlatChangesPanel } from "./FlatChangesPanel";
 import { FeetField, IconButton, listOptions, MaterialField, PanelButton, PanelPart, PickField, RangeField, TextField, SwitchField } from "./fields";
 import { useEditor, useEditorState } from "./use-editor";
 
@@ -13,11 +14,11 @@ const SIGHT_NOTES = {
   open: "Гравець роздивляється всю сцену, хоч би де стояв його герой. Таємне лишається таємним.",
   heroes: "Гравець бачить лише те, що видно його героям. Де вони ще не були, темно, а істоти за стіною чи рогом зникають. Діє після публікації.",
 } as const;
-const UNDERLAY_VIEWERS = [{ value: "all", label: "Всім" }, { value: "gm", label: "Лише мені" }, { value: "none", label: "Нікому" }] as const;
 const UNDERLAY_NOTES = {
-  all: "Картинка лежить на землі. Після публікації її бачать і гравці. Перевірте, чи немає на ній таємних кімнат.",
-  gm: "Після публікації картинку бачите тільки ви, гравцям вона не надсилається.",
-  none: "Після публікації картинку не бачить ніхто. Її місце й розмір збережені.",
+  seen: "Гравці бачать лише те, що бачили їхні герої.",
+  all: "Гравці бачать усю картинку.",
+  gm: "Картинку бачите лише ви.",
+  none: null,
 } as const;
 const UNDERLAY = WORLD_LIMITS.underlay;
 const formatHour = (hour: number) => `${Math.floor(hour)}:${String(Math.round((hour % 1) * 60)).padStart(2, "0")}`;
@@ -39,6 +40,7 @@ export function WorldSettingsPanel() {
       <PickField label="Гравці бачать" value={settings.sight ?? "open"} options={[{ value: "open", label: "Усе відкрите" }, { value: "heroes", label: "Те, що бачать герої" }]} onChange={(sight) => change("Видимість", { sight })} />
       <p className="text-sm text-slate-400">{SIGHT_NOTES[settings.sight ?? "open"]}</p>
       {settings.underlay ? <UnderlayFields underlay={settings.underlay} onChange={(label, underlay) => change(label, { underlay })} /> : null}
+      <FlatChangesPanel />
       <LandFields ground={settings.ground} onGround={(ground) => change("Земля довкола", { ground })} />
       <LevelFields levels={settings.levels} onChange={(label, levels) => change(label, { levels })} />
     </div>
@@ -47,16 +49,18 @@ export function WorldSettingsPanel() {
 
 function UnderlayFields({ underlay, onChange }: { underlay: WorldUnderlay; onChange: (label: string, underlay: WorldUnderlay) => void }) {
   const { size: [width, depth], center: [x, z], y, shownTo } = underlay;
+  const show = (next: WorldUnderlay["shownTo"]) => onChange("Картинка мапи", { ...underlay, shownTo: next });
   const move = (center: WorldUnderlay["center"]) => onChange("Зсув картинки", { ...underlay, center });
   return (
     <PanelPart title="Картинка мапи">
-      <PickField label="Показувати" value={shownTo} options={UNDERLAY_VIEWERS} onChange={(next) => onChange("Картинка мапи", { ...underlay, shownTo: next })} />
-      <p className="text-sm text-slate-400">{UNDERLAY_NOTES[shownTo]}</p>
+      <SwitchField label="Показувати" isChecked={shownTo !== "none"} onChange={(isShown) => show(isShown ? "seen" : "none")} />
+      {UNDERLAY_NOTES[shownTo] ? <p className="text-sm text-slate-400">{UNDERLAY_NOTES[shownTo]}</p> : null}
+      {shownTo === "all" || shownTo === "gm" ? <PanelButton onClick={() => show("seen")}>Показувати побачене героями</PanelButton> : null}
       {shownTo === "none" ? null : (
         <>
           <FeetField label="Ширина картинки" min={Math.ceil(UNDERLAY.sideMm.min * Math.max(1, width / depth))} max={Math.floor(UNDERLAY.sideMm.max * Math.min(1, width / depth))} value={width} onCommit={(next) => onChange("Розмір картинки", { ...underlay, size: [next, Math.round((depth * next) / width)] })} />
-          <FeetField label="Середина: на схід" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={x} onCommit={(next) => move([next, z])} />
-          <FeetField label="Середина: на південь" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={z} onCommit={(next) => move([x, next])} />
+          <FeetField label="Зсув на схід" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={x} onCommit={(next) => move([next, z])} />
+          <FeetField label="Зсув на південь" min={-UNDERLAY.reachMm} max={UNDERLAY.reachMm} value={z} onCommit={(next) => move([x, next])} />
           <FeetField label="Рівень" min={UNDERLAY.y.min} max={UNDERLAY.y.max} value={y} onCommit={(next) => onChange("Рівень картинки", { ...underlay, y: next })} />
         </>
       )}

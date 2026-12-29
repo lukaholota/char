@@ -10,7 +10,7 @@ import { easeExposure, findClearAir, findDeepFill, findExposure, findFlameStreng
 import { pickSpread, pickWallLayers, probeLamp, rateProbe, type LampView } from "@/components/games/world3d/lamp-choice";
 import { findTouchedSides, LAMP_SPREAD, Lamps } from "@/components/games/world3d/lamps";
 import { buildGrid, buildLightVolume, findFlameCell, findHiddenLight, type Grid, type LightVolume } from "@/components/games/world3d/light-volume";
-import { FrameBudget } from "@/components/games/world3d/session/frame-budget";
+import { FrameBudget, predictGap } from "@/components/games/world3d/session/frame-budget";
 import { WorldLoop } from "@/components/games/world3d/session/world-loop";
 import { PartStates } from "@/components/games/world3d/part-states";
 import { canPaintFrame, pickFrameFormat } from "@/components/games/world3d/post";
@@ -64,10 +64,12 @@ function walkEveryRay({ nx, ny, solid }: Grid, [fromX, fromY, fromZ]: readonly [
 }
 
 /// Крок одним числом: роздільність мінус рівень ощадності.
-function playFrames(budget: FrameBudget, gapMs: number, seconds: number) {
+const playFrames = (budget: FrameBudget, gapMs: number, seconds: number) => playRow(budget, [gapMs], seconds);
+
+function playRow(budget: FrameBudget, gapsMs: readonly number[], seconds: number) {
   const changes: number[] = [];
-  for (let spent = 0; spent < seconds * 1000; spent += gapMs) {
-    const step = budget.measure(gapMs);
+  for (let spent = 0, index = 0; spent < seconds * 1000; spent += gapsMs[index++ % gapsMs.length]) {
+    const step = budget.measure(gapsMs[index % gapsMs.length]);
     if (step) changes.push(step.scale - step.thrift);
   }
   return changes;
@@ -84,6 +86,31 @@ describe("якість під навантаженням", () => {
     const budget = new FrameBudget(22, true);
     expect(playFrames(budget, 40, 30)).toEqual([0.85, 0.7, 0.55, 0.55 - 1, 0.55 - 2]);
     expect(playFrames(budget, 16.7, 80)).toEqual([0.55 - 1, 0.55, 0.7, 0.85, 1]);
+  });
+
+  /// Вікно 12, млин згори, High на M2: середній кадр за масштабом.
+  it("прогноз кадру на вищому масштабі сходиться з виміряним на млині", () => {
+    expect(Math.abs(predictGap(24.2, 0.7, 0.85) - 29.1)).toBeLessThan(1);
+    expect(Math.abs(predictGap(29.1, 0.85, 1) - 35.5)).toBeLessThan(1);
+  });
+
+  it("чергування 17 і 33 мс не піднімає різкості, щоб за мить не впустити її знову", () => {
+    const budget = new FrameBudget(22, false);
+    playFrames(budget, 40, 6.2);
+    expect(playRow(budget, [17, 33.3, 17, 17, 33.3, 17, 33.3], 120)).toEqual([]);
+    expect(playFrames(budget, 16.7, 20)).toEqual([0.85]);
+  });
+
+  it("телефон із рівними 33 мс вертає різкість, як і досі", () => {
+    const budget = new FrameBudget(40, false);
+    playFrames(budget, 60, 6.2);
+    expect(playFrames(budget, 33.3, 40)).toEqual([0.85, 1]);
+  });
+
+  it("поодинокий затор не заважає повернути різкість", () => {
+    const budget = new FrameBudget(22, false);
+    playFrames(budget, 40, 3.1);
+    expect(playRow(budget, [600, ...Array<number>(170).fill(16.7)], 20)).toEqual([1]);
   });
 
   it("один довгий кадр нічого не змінює", () => {
@@ -928,7 +955,7 @@ describe("світло в точці", () => {
 });
 
 describe("печера під склепінням", () => {
-  it("підлога світла однаково зі стелею й без неї", () => {
+  it("стеля не затемнює підлогу: під нею хіба трохи світліше від відлуння", () => {
     const vault = { id: "vault", kind: "block", at: [0, 5000, 0], yaw: 0, size: [16_000, 1000, 16_000], material: "stone", shape: "box" } as unknown as WorldNode;
     const bounds = { min: new Vector3(-8, 0, -8), max: new Vector3(8, 7, 8) };
     const readRow = (nodes: WorldNode[]) => {
@@ -938,7 +965,12 @@ describe("печера під склепінням", () => {
     const [lamp, sky] = readRow([makeLight("a", 0)]);
     expect(Math.min(...lamp)).toBeGreaterThan(0);
     expect(sky).toEqual([0, 0, 0]);
-    expect(readRow([makeLight("a", 0), vault])).toEqual([lamp, sky]);
+    const [covered, coveredSky] = readRow([makeLight("a", 0), vault]);
+    expect(coveredSky).toEqual(sky);
+    for (const [spot, value] of covered.entries()) {
+      expect(value).toBeGreaterThanOrEqual(lamp[spot]);
+      expect(value - lamp[spot]).toBeLessThan(8);
+    }
   });
 
   const cave = { min: new Vector3(-8, 0, -8), max: new Vector3(8, 9, 8) };

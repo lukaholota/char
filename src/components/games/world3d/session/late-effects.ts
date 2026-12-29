@@ -5,6 +5,8 @@ import { insist } from "../insist";
 import type { WorldBase } from "./world-extension";
 
 const NO_RUN: EffectRun = { impact: 0, end: 0, cancel: () => undefined };
+/// Довше вхід на ефекти не чекає: світ відкривається без них, а зони зʼявляться, коли ефекти доїдуть.
+const STANDING_WAIT_MS = 6_000;
 
 /// Ефекти їдуть окремо від світу. Поки їх немає, показ іде без них: замах, влучання й числа від них не залежать.
 export class LateEffects implements EffectPlayer {
@@ -22,14 +24,13 @@ export class LateEffects implements EffectPlayer {
   /// Зона чи аура вже стоїть при вході: її програми збираємо разом зі світом, поки його не видно. Без неї перший вхід коду ефектів не чекає.
   async loadStanding() {
     if (!this.hasStanding) return;
-    this.isAhead = true;
-    await this.load();
+    this.isAhead = await Promise.race([this.load().then(() => true), new Promise<false>((resolve) => setTimeout(resolve, STANDING_WAIT_MS, false))]);
   }
 
   private async bring() {
     const { signal } = this.leaving;
     try {
-      const openEffects = await insist(async () => (await import("../effects/open-effects")).openEffects, signal, { onCodeLost: offerReopeningOnce });
+      const openEffects = await insist(async () => (await import("../effects/open-effects")).openEffects, signal, { onCodeLost: () => offerReopeningOnce("Закляття спрацьовують, але без видимих ефектів і звуку.") });
       if (signal.aborted) return;
       const { scene, settlePart } = this.base.stage;
       const world = new Set(scene.children);
@@ -46,7 +47,7 @@ export class LateEffects implements EffectPlayer {
   }
 
   isReady = () => this.isLost || (this.player?.isReady() ?? false);
-  prepare = (cue: EffectCue) => this.player?.prepare(cue) ?? { windup: 0, sounds: [] };
+  prepare = (cue: EffectCue) => this.player?.prepare(cue) ?? { windup: 0, impact: 0, sounds: [] };
   play = (cue: EffectCue) => this.player?.play(cue) ?? NO_RUN;
   /// Аури й зони доповнення нагадують щокадру. До кінця прогріву вони зібрали б усі свої програми в одному кадрі.
   sustain = this.holdUntilReady<SustainedAura>((auras) => this.player?.sustain(auras), (aura) => [aura.key, aura.ruleset, aura.spell, aura.choice].join("|"));

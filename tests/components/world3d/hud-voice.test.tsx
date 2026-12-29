@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HudVoice } from "@/components/games/world3d/HudVoice";
 import { createWorldHudStore, type PlanCard } from "@/components/games/world3d/session/world-hud-store";
 import type { WorldActorView } from "@/rules/world3d/protocol";
@@ -18,12 +18,14 @@ const door = { key: "d", name: "Двері", state: "closed" } as WorldThing;
 function openVoice() {
   const hud = createWorldHudStore();
   hud.setState({ phase: "ready", actors: [actor("hero:1", [0, 0, 0]), actor("creature:2", [5000, 0, 0])] });
-  render(<HudVoice view={{ myUserId: 1, creatures: [{ id: 2, label: "Вовк", imageUrl: null }] } as unknown as GameSessionView} hud={hud} />);
+  const buildView = (creatures: unknown[]) => ({ myUserId: 1, creatures }) as unknown as GameSessionView;
+  const { rerender } = render(<HudVoice view={buildView([{ id: 2, label: "Вовк", imageUrl: null }])} hud={hud} />);
+  const loseCreatures = () => act(() => { rerender(<HudVoice view={buildView([])} hud={hud} />); });
   const hear = (change: Parameters<typeof hud.setState>[0]) => {
     act(() => { hud.setState(change); vi.advanceTimersByTime(600); });
     return screen.getAllByRole("status")[0].textContent;
   };
-  return { hud, hear };
+  return { hud, hear, loseCreatures };
 }
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -47,7 +49,51 @@ it("каже, що шлях скасовано, що стало з дверим�
   hear({ problem: null });
   expect(hear({ thing: { thing: door, reach: "near" } })).toBe("Двері: зачинено");
   expect(hear({ thing: { thing: { ...door, state: "open" }, reach: "near" } })).toBe("Двері: відчинено");
-  expect(hear({ turn: { key: "creature:2", spentMm: 0, dashes: 0 } })).toBe("Двері: відчинено");
+  expect(hear({ turn: { key: "creature:2", spentMm: 0, dashes: 0 } })).toBe("");
+});
+
+describe("річ, якої гравець уже не бачить, у рядку не лишається", () => {
+  const opened = () => {
+    const voice = openVoice();
+    expect(voice.hear({ thing: { thing: door, reach: "near" } })).toBe("Двері: зачинено");
+    return voice;
+  };
+
+  it.each([
+    ["майстер сховав її", { thing: null }],
+    ["її сховано разом зі зміною ходу", { thing: null, turn: { key: "creature:2", spentMm: 0, dashes: 0 } }],
+    ["нова публікація прибрала вузол, а поверх змінився", { thing: null, nodes: [], nearby: [] }],
+    ["її перейменовано, а стан той самий", { thing: { thing: { ...door, name: "Стулка" }, reach: "near" as const } }],
+  ])("%s", (_, change) => {
+    expect(opened().hear(change)).toBe("");
+  });
+
+  it("на її місці одразу інша — чути лише нову", () => {
+    expect(opened().hear({ thing: { thing: { ...door, key: "e", name: "Скриня" }, reach: "near" } })).toBe("Скриня: зачинено");
+  });
+
+  it("закритий перелік під курсором забирає назви з собою", () => {
+    const { hear } = openVoice();
+    hear({ candidates: [{ id: "a", label: "Двері", note: null }], candidateId: null });
+    expect(hear({ candidates: null, candidateId: null })).toBe("");
+  });
+
+  it("істота зникла з view пізніше, ніж зі сцени", () => {
+    const { hear, loseCreatures } = openVoice();
+    expect(hear({ actors: [actor("hero:1", [0, 0, 0])] })).toBe("Зникли з поля: Вовк");
+    loseCreatures();
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(screen.getAllByRole("status")[0].textContent).toBe("");
+  });
+
+  it("нападника сховано після удару", () => {
+    useGameSessionLiveStore.setState({ status: "live", events: [] });
+    const { loseCreatures } = openVoice();
+    arrive({ ...attack(1, false), source: "FREE", fromCreatureId: 2 } as unknown as GameRollEventView);
+    expect(outcome().textContent).toBe("Вовк: Промах — Вовк");
+    loseCreatures();
+    expect(outcome().textContent).toBe("");
+  });
 });
 
 it("поки людина веде курсор, мовчить; далі каже лише останній шлях", () => {

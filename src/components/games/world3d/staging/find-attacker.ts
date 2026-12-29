@@ -12,7 +12,7 @@ export function findAttacker(event: GameRollEventView, view: GameSessionView, is
 }
 
 function findHeroKey({ persName, authorUserId }: GameRollEventView, view: GameSessionView): string | null {
-  const heroes = view.members.filter((member) => member.role === "PLAYER" && member.persId !== null);
+  const heroes = view.members.filter((member) => member.persId !== null);
   const hero = heroes.find((member) => member.persName === persName && member.userId === authorUserId) ?? heroes.find((member) => member.persName === persName) ?? heroes.find((member) => member.userId === authorUserId);
   return hero ? `hero:${hero.heroId}` : null;
 }

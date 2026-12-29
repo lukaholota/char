@@ -28,7 +28,7 @@ export function ModelReport({ report, phone, purpose, acts = report.acts }: Repo
   ];
   return (
     <>
-      <FieldGroup title="Що в моделі" note={purpose === "prop" ? "Герої не проходять крізь блакитну рамку. Прохід через неї можна дозволити в редакторі." : null}>
+      <FieldGroup title="Що в моделі" note={purpose === "prop" ? "Для сцени це суцільна коробка завбільшки з блакитну рамку: на схил не зійти, під аркою не пройти й крізь неї не видно, стати можна лише на рівний верх рамки. Перемикач «Крізь модель можна пройти» в редакторі прибирає перепону і для ходи, і для погляду." : null}>
         <Rows rows={rows} />
         {report.notes.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-amber-100">{report.notes.map((note) => <li key={note}>{note}</li>)}</ul> : null}
       </FieldGroup>

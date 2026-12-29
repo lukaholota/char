@@ -12,7 +12,7 @@ const noDelay = () => 0;
 function openAuras({ quality = "high" as EffectBase["quality"], isCalm = false } = {}) {
   const actors = new Map(["hero:1", "hero:2", "hero:3"].map((key, index) => [key, { key, spot: new Vector3(index * 20, 0, 0), figure: { height: 1.8 } }]));
   const findRayHit = vi.fn(() => null);
-  const base = { quality, isCalm, wake: vi.fn(), crew: { find: (key: string) => actors.get(key) ?? null }, stage: { shared: {}, space: { findRayHit } } } as unknown as EffectBase;
+  const base = { quality, isCalm, wake: vi.fn(), crew: { find: (key: string) => actors.get(key) ?? null }, stage: { shared: {}, space: { findRayHit, findWaterTop: () => null } } } as unknown as EffectBase;
   const auras = new SustainedAuras(base, new SceneDepth(), new Data3DTexture());
   const listWashes = () => auras.meshes.filter((mesh) => mesh.visible && mesh.material.uniforms.uHold);
   const readHold = () => listWashes().map((mesh) => mesh.material.uniforms.uHold.value as number);

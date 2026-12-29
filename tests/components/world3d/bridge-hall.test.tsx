@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Scene } from "three";
+import { Scene, Vector3 } from "three";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActorCrew } from "@/components/games/world3d/actors/actor-crew";
 import { CameraRig } from "@/components/games/world3d/camera-rig";
@@ -38,9 +38,9 @@ function openTable(at: Vec3Mm, nodes: readonly WorldNode[] = HALL) {
   const stage = { rig, cutaway, rock, scene, space, nodes, world: { ground: readGround(nodes) }, focus: null } as unknown as WorldStage;
   const budgetsMm = { walk: toMm(120), climb: toMm(60), swim: toMm(60), jump: toMm(60), fly: toMm(120) };
   const [x, y, z] = at.map((value) => value / 1000);
-  const mover = { key: "hero:1", spot: { x, y, z }, person: { name: "Каель", conditions: [] }, view: { at, size: "MEDIUM", mode: "walk", revision: 1, isFoe: false, canMove: true, ability: { strength: 10, ownSpeeds: [], budgetsMm } } };
-  /// Фігур не вибирають: торкаються лише підлог.
-  const crew = { list: () => [], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn(), hiddenKey: null } as unknown as ActorCrew;
+  const mover = { key: "hero:1", spot: new Vector3(x, y, z), person: { name: "Каель", conditions: [] }, view: { at, size: "MEDIUM", mode: "walk", revision: 1, isFoe: false, canMove: true, ability: { strength: 10, ownSpeeds: [], budgetsMm } } };
+  /// Фігур не вибирають: торкаються лише підлог. Млин відкриває герой усередині, тож розріз його бачить.
+  const crew = { list: () => [{ ...mover, place: { visible: false } }], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn(), listLeaders: () => [], hiddenKey: null } as unknown as ActorCrew;
   const [hud, orders] = [createWorldHudStore(), [] as WorldOrder[]];
   const navigator = new WorldNavigator({ stage, crew, storageKey: "bridge-hall", onMode: () => {}, onLevel: () => {} });
   const hands = new WorldHands({
@@ -52,7 +52,7 @@ function openTable(at: Vec3Mm, nodes: readonly WorldNode[] = HALL) {
     for (let frame = 0; frame < 8; frame += 1) {
       navigator.update(0.5, { right: 0, back: 0, turn: 0 });
       rig.update(0.5);
-      cutaway.update({ at: stage.focus!, camera: rig.camera.position, distance: rig.now.distance }, space, 0.5);
+      cutaway.update({ at: stage.focus!, camera: rig.camera.position, distance: rig.now.distance, isVacant: stage.isFocusVacant, isOccupied: stage.isBuildingOccupied }, space, 0.5);
     }
   };
   const tap = (point: Vec3Mm) => {

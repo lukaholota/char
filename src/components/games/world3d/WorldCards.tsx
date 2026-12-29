@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { findTargetName, useMapTargetingStore, type MapTargeting } from "@/lib/components/game/map-targeting";
 import { cn } from "@/lib/utils";
 import { isLootThing } from "@/rules/world3d/loot";
-import { TRAP_STOP } from "@/rules/world3d/protocol";
+import { TRAP_STOP } from "@/rules/world3d/mechanisms";
 import type { WorldThing } from "@/rules/world3d/things";
 import { formatFeet } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -30,11 +30,12 @@ import { HELPLESS } from "./session/can-lead";
 import { isSceneFighting } from "./session/scene-fight";
 import { TABLE_BUSY, ZONE_UNSENT, type AimCard, type GroupCard, type PlanCard, type TargetCard, type ThingReach, type WallCard, type WorldHudStore } from "./session/world-hud-store";
 import type { WorldSession } from "./session/world-session";
+import type { PersonSheet } from "./use-person-sheet";
 
-type Props = { view: GameSessionView; session: WorldSession; hud: WorldHudStore };
+type Props = { view: GameSessionView; session: WorldSession; hud: WorldHudStore; sheet: PersonSheet };
 
 /// Під рукою завжди одна картка: те, що зараз вирішує людина.
-export function WorldCards({ view, session, hud, isUnderStrip, className }: Props & { isUnderStrip?: boolean; className?: string }) {
+export function WorldCards({ view, session, hud, sheet, isUnderStrip, className }: Props & { isUnderStrip?: boolean; className?: string }) {
   const { actors, aim, group, candidates, candidateId, placingKey, plan, thing, selectedKey, problem, retry, trouble, isBusy, nearby, targetCard: pointed, openCardId } = useStore(hud);
   const targeting = useMapTargetingStore((state) => state.targeting);
   const targetCard = warnOwnHero(view, targeting, pointed);
@@ -48,9 +49,11 @@ export function WorldCards({ view, session, hud, isUnderStrip, className }: Prop
   /// Відкрита зона забирала б дотики собі, і ціль було б не обрати.
   useEffect(() => { if (isTargeting) session.aim.cancel(); }, [session, isTargeting]);
   const isAiming = isTargeting || aim !== null;
-  const openCreature = isAiming ? undefined : view.creatures.find(({ id }) => id === openCardId);
-  useEffect(() => { if (isAiming) hud.setState({ openCardId: null }); }, [hud, isAiming]);
-  useFocusReturn(openCreature !== undefined, () => session.context.host);
+  /// Вікно під час прицілювання ховало б ціль; картка збоку цілитися не заважає.
+  const isCovering = isAiming && !sheet.isWide;
+  const openCreature = isCovering ? undefined : view.creatures.find(({ id }) => id === openCardId);
+  useEffect(() => { if (isCovering) hud.setState({ openCardId: null }); }, [hud, isCovering]);
+  useFocusReturn(openCreature !== undefined && !sheet.isWide, () => session.context.host);
   const canLeadGroup = !isSceneFighting() && !view.isArchived && actors.filter(({ canMove }) => canMove).length > 1 && actors.some(({ key, canMove }) => key === selectedKey && canMove) && (view.myRole === "GM" || !listWorldPeople(view).get(selectedKey ?? "")?.isDown);
   const card = targeting ? <LowTargeting view={view} targeting={targeting} card={targetCard} notes={targetCard ? <TargetNotes card={targetCard} /> : null} />
     : aim ? <LowAim aim={aim} session={session} />
@@ -75,7 +78,7 @@ export function WorldCards({ view, session, hud, isUnderStrip, className }: Prop
     : plan ? <PlanRow plan={plan} isBusy={isBusy} session={session}>{selectedKey ? <BudgetButtons view={view} actorKey={selectedKey} session={session} hud={hud} offered={plan.isBeyond ? ["stand", "dash"] : ["stand"]} /> : null}</PlanRow>
     : thing && isLootThing(thing.thing) ? <LootCard key={thing.thing.key} view={view} thing={thing.thing} reach={thing.reach} session={session} hud={hud} />
     : thing ? <ThingRow thing={thing.thing} reach={thing.reach} isMaster={view.myRole === "GM"} isBusy={isBusy} session={session} />
-    : selectedKey ? <Card><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
+    : selectedKey ? <Card className={TWO_COLUMNS_ON_PHONE}><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} sheet={sheet} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
     : null;
   const notice = findNotice(problem, actors.some(({ isHeld }) => isHeld), view.myRole === "GM");
   /// Поки звʼязку немає, повтор не вдасться: на 320×568 рядок із ним не лишав місця картці героя. Повернеться зі звʼязком.
@@ -100,7 +103,7 @@ export function WorldCards({ view, session, hud, isUnderStrip, className }: Prop
       {view.myRole === "GM" && !view.isArchived && !isAiming ? <MechanismCards view={view} session={session} hud={hud} /> : null}
       <ZoneCards view={view} session={session} hud={hud} />
       {card}
-      {openCreature ? <WorldStatblock key={openCreature.id} view={view} creature={openCreature} session={session} onClose={() => hud.setState({ openCardId: null })} /> : null}
+      {openCreature ? <WorldStatblock key={openCreature.id} view={view} creature={openCreature} session={session} isWide={sheet.isWide} isAiming={isAiming} onClose={() => hud.setState({ openCardId: null })} /> : null}
     </div>
   );
 }
@@ -122,7 +125,12 @@ function warnOwnHero(view: GameSessionView, targeting: MapTargeting | null, card
 }
 
 const Solid = ({ children }: { children: ReactNode }) => <div className="min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90">{children}</div>;
-const Card = ({ children }: { children: ReactNode }) => <div className="flex min-h-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 p-3 shadow-xl shadow-black/50 ring-1 ring-white/10 [@media(max-height:30rem)]:[&_button:not([aria-label])>svg]:hidden">{children}</div>;
+/// Поки відкрито панель дії, вузький екран показує лише її: решта картки ховала б місце, якого треба торкнутися.
+const ONLY_OPEN_PANEL = "[@container(max-width:40rem)]:[&:has([data-map-tool-panel])>:not(:has([data-map-tool-panel]))]:hidden";
+/// На телефоні дії героя йдуть у два стовпці: картка в повний зріст ховала б того, до кого щойно поїхала камера.
+const TWO_COLUMNS_ON_PHONE = "max-sm:grid max-sm:grid-cols-2 max-sm:[&>:not(button):not(:first-child)]:col-span-2 max-sm:[&_button:not([aria-label])>svg]:hidden max-sm:[&_button]:px-2";
+
+const Card = ({ className, children }: { className?: string; children: ReactNode }) => <div className={cn("flex min-h-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 p-3 shadow-xl shadow-black/50 ring-1 ring-white/10 [@media(max-height:30rem)]:[&_button:not([aria-label])>svg]:hidden", ONLY_OPEN_PANEL, className)}>{children}</div>;
 const nameOf = (view: GameSessionView, key: string) => listWorldPeople(view).get(key)?.name ?? "учасника";
 
 function PlanRow({ plan, isBusy, session, children }: { plan: PlanCard; isBusy: boolean; session: WorldSession; children: ReactNode }) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extendTerrain, findBrushWeight, findGroundHeight, followTerrain, levelTerrain, paintTerrain, sculptTerrain, slopeTerrain, type SculptMode } from "@/rules/world3d/edit/terrain-brush";
+import { extendTerrain, findBrushWeight, findGroundHeight, followTerrain, keepOnGround, levelTerrain, paintTerrain, sculptTerrain, slopeTerrain, type SculptMode } from "@/rules/world3d/edit/terrain-brush";
 import { findPaintCode, type TerrainNode, type WorldNode } from "@/rules/world3d/nodes";
 import { findTerrainHeight } from "@/rules/world3d/solids";
 import { buildTerrainTiles } from "@/rules/world3d/templates/terrain";
@@ -74,6 +74,14 @@ describe("речі їдуть за землею", () => {
       { ...buildCrate("locked", [-4000, 0, -4000]), isLocked: true as const }, buildTestWall("wall", { at: [-4000, 0, -4000] }), buildCrate("untouched", [-7500, 0, -7500]),
     ];
     expect(followTerrain(nodes, flat, changed).map(({ id, at }) => [id, at[1]])).toEqual([["on-ground", 800], ["danger", 500]]);
+  });
+  it("точка на землі після зсуву стоїть на землі, а на підлозі, в печері й за краєм мапи тримає свою висоту", () => {
+    const land = [...changed, ...flat];
+    expect(keepOnGround(land, [-7500, 0, -4000], [-4000, 0, -4000])).toEqual([-4000, 800, -4000]);
+    expect(keepOnGround(land, [-4000, 800, -4000], [4000, 800, 4000])).toEqual([4000, 0, 4000]);
+    expect(keepOnGround(land, [4000, 3000, 4000], [-4000, 3000, -4000])).toEqual([-4000, 3000, -4000]);
+    expect(keepOnGround(land, [4000, -2000, 4000], [-4000, -2000, -4000])).toEqual([-4000, -2000, -4000]);
+    expect(keepOnGround(land, [4000, 0, 4000], [90_000, 0, 0])).toEqual([90_000, 0, 0]);
   });
   it("поза землею висоти немає", () => {
     expect(findGroundHeight(flat, 90_000, 0)).toBeNull();

@@ -78,11 +78,11 @@ describe("вода", () => {
     expect(to - from).toBeLessThanOrEqual(1.11);
   });
 
-  it("ставок просто неба не має білої крайки: її дає лише течія або печера", () => {
+  it("ставок просто неба не має білої крайки: її дає лише печера", () => {
     const still = collectMeshes(pourAll()).map(({ material }) => material).find((material) => material instanceof MeshStandardMaterial)!;
     const shader = { uniforms: {}, vertexShader: "", fragmentShader: "#include <map_fragment>" };
     still.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, null as never);
-    expect(shader.fragmentShader).toMatch(/float lap=.*mix\([\d.]+\*cave,.*,uRunning\)/);
+    expect(shader.fragmentShader).toMatch(/float lap=[^;]*\*cave[^;]*;/);
     expect(shader.fragmentShader).toContain("float brim=cave*");
   });
 
@@ -247,14 +247,18 @@ describe("водоспад", () => {
     expect(Math.max(...strays.filter(({ z }) => z > -3 && z < -1.5).map(({ by }) => by))).toBeGreaterThan(0.5);
   });
 
-  it("піна в плесі густа під струменями й тане за 6 м від них", () => {
+  it("піна в плесі густа під струменями, а далі 6 м від них лежить лише за камінням", () => {
     const waters = new Waters(createSharedUniforms(), { solid: SOLID });
-    waters.show([pour("river", [0, 0, 8000], [7000, 1000, 24000]), FALL], layCliff());
+    const [river, ground] = [pour("river", [0, 0, 8000], [7000, 1000, 24000]), layCliff()];
+    waters.show([river, FALL], ground);
     const surface = collectMeshes(waters).find(({ geometry }) => geometry.hasAttribute("bank"))!;
     const { position, stream } = surface.geometry.attributes;
-    const churned = Array.from({ length: position.count }, (_, at) => ({ z: position.getZ(at) + surface.position.z, churn: stream.getW(at) })).filter(({ churn }) => churn > 0.03);
+    const churned = Array.from({ length: position.count }, (_, at) => ({ x: position.getX(at) + surface.position.x, z: position.getZ(at) + surface.position.z, churn: stream.getW(at) })).filter(({ churn }) => churn > 0.03);
+    const stones = furnishShore(river, ground, [FALL]).obstacles;
+    const isBehindStone = (spot: { x: number; z: number }) => stones.some(({ x, z, reach }) => reach >= 0.2 && Math.abs(spot.x - x) < 2.6 * reach + 0.5 && spot.z > z - reach - 0.6 && spot.z < z + 3.2 * reach + 0.8);
     expect(Math.max(...churned.map(({ churn }) => churn))).toBeGreaterThan(0.7);
-    expect(Math.max(...churned.map(({ z }) => z))).toBeLessThan(Math.max(...planFall(FALL, layCliff()).jets.map(({ foot }) => foot.z)) + 6);
+    const boilEnd = Math.max(...planFall(FALL, ground).jets.map(({ foot }) => foot.z)) + 6;
+    expect(churned.filter((spot) => spot.z > boilEnd && !isBehindStone(spot))).toEqual([]);
   });
 
   it("серпанок росте з місця, де струмінь торкається води, і вітер не зносить його далі ніж на пів метра", () => {

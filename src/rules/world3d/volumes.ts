@@ -84,6 +84,6 @@ export function isBodyInVolume(volume: SpellVolume, target: VolumeTarget, space:
   return isSpreading && isReachedAround(space, volume.origin, points, toMm(volume.sizeFeet));
 }
 
-export function isBodyInSight(space: Pick<WorldSpace, "isRayClear">, eye: Vec3Mm, target: VolumeTarget, blocks: number): boolean {
-  return listBodyPoints(target, eye).some((point) => space.isRayClear(eye, point, blocks));
+export function isBodyInSight(space: Pick<WorldSpace, "isRayClear">, eye: Vec3Mm, target: VolumeTarget, blocks: number, isPassed?: (supportId: string) => boolean): boolean {
+  return listBodyPoints(target, eye).some((point) => space.isRayClear(eye, point, blocks, undefined, isPassed));
 }

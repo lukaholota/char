@@ -102,9 +102,7 @@ type Rig = Duel["stage"]["rig"];
 /// Там, де камера спиниться, а не де вона зараз.
 function aimCamera(rig: Rig): PerspectiveCamera {
   const camera = rig.camera.clone();
-  camera.position.copy(rig.findPosition(rig.want, Math.max(rig.want.pitch, rig.clearPitch)));
-  camera.lookAt(rig.want.target);
-  camera.updateMatrixWorld();
+  rig.placeAhead(camera);
   return camera;
 }
 

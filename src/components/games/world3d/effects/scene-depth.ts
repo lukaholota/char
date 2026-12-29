@@ -76,6 +76,13 @@ float findSceneWay(vec3 ray,vec2 pixel){ vec3 ahead=-vec3(viewMatrix[0][2],viewM
 float findSceneWay(vec3 ray){ return findSceneWay(ray,gl_FragCoord.xy); }
 `;
 
+/// Крива кадру (post.ts) стискає яскраве; уночі сяйво чарів підіймаємо рівно на стільки, вдень воно лишається як є.
+/// Найслабшу барву не чіпаємо: інакше жовта середина вогню вигоряє в біле чи кремове.
+export const GLOW_PARS = /* glsl */ `
+float findGlowGain(float peak){ float y=max(peak,.6)-.6, b=1.2-y; return 1.+((sqrt(b*b+.96*y)-b)/.4-y)/max(peak,.6); }
+vec3 liftGlow(vec3 light){ vec3 held=min(light,vec3(1.17)); float peak=max(max(held.r,max(held.g,held.b)),1e-4), least=min(held.r,min(held.g,held.b)); return mix(light,max(light,held*(1.+(findGlowGain(peak*1.8)-1.)*smoothstep(0.,.2,(held-least)/peak))),1.-smoothstep(0.,.9,uDaylight)); }
+`;
+
 /// Колір кадру є лише у високому профілі (SHOWN): легкий місця для текстури не займає й малює власний вигляд.
 export const COLOR_PARS = /* glsl */ `
 #ifdef SHOWN

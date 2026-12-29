@@ -4,6 +4,7 @@ import type { AssetFit } from "@/rules/world3d/assets/fit-model";
 import type { AssetPurpose } from "@/rules/world3d/assets/limits";
 import type { CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import type { WorldNode } from "@/rules/world3d/nodes";
+import type { LookRaces } from "@/rules/world3d/workshop/pick-race";
 import type { CharacterLook, LookChange } from "@/server/db/character-appearance";
 import type { Prefab, PrefabSummary } from "@/server/db/game-world-prefabs";
 import type { CampaignAsset } from "@/server/db/world-asset-access";
@@ -87,7 +88,7 @@ export const changeCreatureModel = ({ sessionId, sceneId }: WorldRef, creatureId
 /// Лише майстер. null повертає вигляд із бестіарію; відмова несе пояснення, яка частина не підходить.
 export const changeCreatureLook = ({ sessionId, sceneId }: WorldRef, creatureId: number, recipe: CreatureRecipe | null) => send<{ ok: true }>("PUT", `/api/game-sessions/${sessionId}/scenes/${sceneId}/world/creatures/${creatureId}/look`, { recipe });
 
-export const readCharacterLook = (persId: number) => request<CharacterLook>(`/api/characters/${persId}/world-look`);
+export const readCharacterLook = (persId: number) => request<CharacterLook & { races: LookRaces }>(`/api/characters/${persId}/world-look`);
 export const changeLook = (persId: number, change: LookChange) => send<CharacterLook>("PUT", `/api/characters/${persId}/world-look`, change);
 
 export const readPrefabs = async () => (await request<{ prefabs: PrefabSummary[] }>("/api/world-prefabs")).prefabs;

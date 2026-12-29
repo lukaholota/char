@@ -1,4 +1,5 @@
 import type { Ruleset } from "@prisma/client";
+import { SPECIES_LINEAGE_CHOICE_GROUPS } from "@/lib/logic/species-lineage-groups";
 import { raceTranslations, subraceTranslations, variantTranslations } from "@/lib/refs/translation";
 
 type NamedRow = { name: string } | null | undefined;
@@ -11,14 +12,7 @@ export type PersSpeciesSource = {
   raceChoiceOptions?: readonly { choiceGroupName: string; optionName: string }[] | null;
 };
 
-/** Групи виборів виду 2024, що задають родовід; назви — з prisma/seed/speciesChoices2024.ts. */
-export const SPECIES_LINEAGE_CHOICE_GROUPS: readonly string[] = [
-  "Драконяче походження",
-  "Ельфійський родовід",
-  "Гномський родовід",
-  "Велетенське походження",
-  "Почварна спадщина",
-];
+export { SPECIES_LINEAGE_CHOICE_GROUPS };
 
 export function buildPersSpeciesName(pers: PersSpeciesSource): string {
   const raceName = translateName(raceTranslations, pers.race?.name);

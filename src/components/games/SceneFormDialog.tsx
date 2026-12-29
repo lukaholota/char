@@ -47,7 +47,7 @@ export function SceneFormDialog({ sessionId, scene, folders, canBuildWorlds, ope
   const isCreatingRef = useRef(false);
   return (
     <Dialog open={open} onOpenChange={(next) => (next || !isCreatingRef.current) && onOpenChange(next)}>
-      <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
+      <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] scroll-pb-24 flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
         <DialogTitle className="pr-10 normal-case leading-10 tracking-normal">{scene ? "Сцена" : "Нова сцена"}</DialogTitle>
         {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} library={library} onCreatingChange={(isCreating) => { isCreatingRef.current = isCreating; }} onDone={() => onOpenChange(false)} /> : null}
       </DialogContent>

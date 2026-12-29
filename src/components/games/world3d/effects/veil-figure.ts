@@ -1,4 +1,4 @@
-import { Color, CustomBlending, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, type Object3D } from "three";
+import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, type MeshStandardMaterial, type Object3D } from "three";
 import type { EffectPalette, VeilStep } from "@/rules/world3d/spells/effect-steps";
 
 const HAIR_HIDES_AT = 0.9;
@@ -8,14 +8,23 @@ const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 /// Прозорість самих матеріалів героя не чіпаємо — вони спільні для всіх фігур.
 export class VeilFigure {
   private readonly uniforms;
+  /// Для тіл без вирізу: білий піксель нічого не відкидає, а порожня текстура three прозора.
+  private readonly whole = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   private readonly material: ShaderMaterial;
+  /// Постать із картинки закінчується там, де закінчується малюнок, тож і накладка вирізана ним.
+  private readonly cutouts = new Map<Texture, ShaderMaterial>();
   /// Меш фігури → його накладка; у волосся накладки немає.
   private readonly skins = new Map<Mesh, Mesh | null>();
 
   constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette, coat?: VeilStep["coat"]) {
     this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCoat: { value: coat ? COATS.indexOf(coat) + 1 : 0 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) } };
-    this.material = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+    this.whole.needsUpdate = true;
+    this.material = this.buildMaterial(this.whole);
     this.coverNew();
+  }
+
+  private buildMaterial(cut: Texture): ShaderMaterial {
+    return new ShaderMaterial({ uniforms: { ...this.uniforms, uCut: { value: cut } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   }
 
   /// rise 0–1 — доки піднялася пелена, 1–2 — як вона тане; left — скільки контуру лишається.
@@ -50,18 +59,29 @@ export class VeilFigure {
   dispose() {
     this.lift();
     this.material.dispose();
+    this.cutouts.forEach((material) => material.dispose());
+    this.whole.dispose();
   }
 
   /// Ближче чи далі від камери фігура перевдягається в іншу деталізацію: нові меші теж під пелену.
   private coverNew() {
     this.root.traverse((part) => {
-      if (!(part instanceof Mesh) || part.material === this.material || this.skins.has(part)) return;
+      if (!(part instanceof Mesh) || part.material instanceof ShaderMaterial && "uCut" in part.material.uniforms || this.skins.has(part)) return;
       this.skins.set(part, part.geometry instanceof InstancedBufferGeometry ? null : this.copyBody(part));
     });
   }
 
+  private findMaterial({ material }: Mesh): ShaderMaterial {
+    const { map, alphaTest } = material as MeshStandardMaterial;
+    if (!map || !alphaTest) return this.material;
+    const cutout = this.cutouts.get(map) ?? this.buildMaterial(map);
+    this.cutouts.set(map, cutout);
+    return cutout;
+  }
+
   private copyBody(body: Mesh): Mesh {
-    const copy = body instanceof SkinnedMesh ? new SkinnedMesh(body.geometry, this.material) : new Mesh(body.geometry, this.material);
+    const material = this.findMaterial(body);
+    const copy = body instanceof SkinnedMesh ? new SkinnedMesh(body.geometry, material) : new Mesh(body.geometry, material);
     if (copy instanceof SkinnedMesh && body instanceof SkinnedMesh) {
       copy.bindMode = body.bindMode;
       copy.bind(body.skeleton, body.bindMatrix);
@@ -75,8 +95,8 @@ export class VeilFigure {
 
 const VERTEX = /* glsl */ `#include <common>
 #include <skinning_pars_vertex>
-varying vec3 vWorld,vOut;
-void main(){
+varying vec3 vWorld,vOut; varying vec2 vCut;
+void main(){ vCut=uv;
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
@@ -84,8 +104,8 @@ void main(){
 #include <skinning_vertex>
 vOut=normalize(mat3(modelMatrix)*objectNormal); vec4 world=modelMatrix*vec4(transformed,1.); world.xyz+=vOut*.006; vWorld=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }`;
 
-const FRAGMENT = /* glsl */ `uniform float uFloor,uHeight,uRise,uLeft,uCoat; uniform vec3 uCore,uEdge; varying vec3 vWorld,vOut;
-void main(){
+const FRAGMENT = /* glsl */ `uniform float uFloor,uHeight,uRise,uLeft,uCoat; uniform vec3 uCore,uEdge; uniform sampler2D uCut; varying vec3 vWorld,vOut; varying vec2 vCut;
+void main(){ if(texture2D(uCut,vCut).a<.5) discard;
   if(uCoat>.5){
     float rim=1.-abs(dot(normalize(vOut),normalize(cameraPosition-vWorld))); float away=abs((vWorld.y-uFloor)/uHeight-.62); float spread=1.-smoothstep(uRise*.8-.2,uRise*.8,away);
     vec3 at=vWorld*(uCoat<1.5?17.:31.); float blot=(sin(at.x+sin(at.y*.7)*1.7)+sin(at.y*.8+sin(at.z*.9)*1.9)+sin(at.z+sin(at.x*.6)*1.6))/6.+.5;

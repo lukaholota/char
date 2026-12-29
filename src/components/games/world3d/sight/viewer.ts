@@ -12,7 +12,7 @@ export function findSightViewer(view: Pick<GameSessionView, "members" | "myUserI
     const member = view.members.find((candidate) => buildHeroKey(candidate) === eyesKey);
     return member ? { key: buildHeroKey(member), userId: member.userId, eyeKeys: [buildHeroKey(member)], isMasterLooking: true } : null;
   }
-  const heroes = view.members.filter(({ role, persId }) => role === "PLAYER" && persId !== null);
+  const heroes = view.members.filter(({ persId }) => persId !== null);
   const own = heroes.filter(({ userId }) => userId === view.myUserId);
   return { key: `user:${view.myUserId}`, userId: view.myUserId, eyeKeys: (own.length ? own : heroes).map(buildHeroKey), isMasterLooking: false };
 }

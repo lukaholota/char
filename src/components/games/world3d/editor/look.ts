@@ -71,7 +71,10 @@ function loadTool(editor: WorldEditor, sample: WorldNode, point: Vec3Mm): string
     case "hatch": load("slab", { material: sample.material }); break;
     case "stairs": load("stairs", { kind: "stairs", width: isSpiral(sample) ? Math.round(sample.size[0] / 2) : sample.size[0], turn: sample.turn, material: sample.material, hasRail: !!sample.rail }); break;
     case "ladder": load("stairs", { kind: "ladder", width: sample.size[0], material: sample.material }); break;
-    case "roof": load("building", { roof: sample.shape, roofMaterial: sample.material, rise: sample.size[1] }); break;
+    case "roof":
+      editor.setOptions("building", { roof: sample.shape, isRoofPicked: true, roofMaterial: sample.material, rise: sample.size[1] });
+      if (tool !== "building" && tool !== "roof") editor.chooseTool("roof");
+      break;
     case "bridge": load("bridge", { style: sample.style, width: sample.size[0], rise: sample.rise }); break;
     case "block": load("block", { shape: sample.shape, material: sample.material, height: sample.size[1] }); break;
     case "water": load("water", { style: sample.style, depth: sample.size[1] }); break;

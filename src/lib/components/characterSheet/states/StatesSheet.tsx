@@ -10,6 +10,7 @@ import { listActiveStateParts } from "@/lib/logic/active-states";
 import { describeActivationAction, describeMissingSteps } from "@/lib/logic/magic-item-activation";
 import type { OwnedItemState } from "@/lib/logic/magic-item-sheet-status";
 import { updateMagicItem } from "@/lib/actions/magic-item-actions";
+import { askServer } from "@/lib/offline/ask-server";
 import { Button } from "@/components/ui/button";
 import { describeStatePart, findStateSourceLabel, shortenSpellName } from "@/lib/logic/state-labels";
 import { buildItemStateKey } from "@/rules/magic-item-states";
@@ -200,7 +201,8 @@ function BlockedItemRow({ item }: { item: OwnedItemState }) {
   const linkId = item.persMagicItemId;
   const activate = (persMagicItemId: number) =>
     startTransition(async () => {
-      const res = await updateMagicItem(persMagicItemId, { isEquipped: true, ...(item.missingSteps.includes("ATTUNE") ? { isAttuned: true } : {}) });
+      const res = await askServer(updateMagicItem(persMagicItemId, { isEquipped: true, ...(item.missingSteps.includes("ATTUNE") ? { isAttuned: true } : {}) }));
+      if (!res) return;
       if (!res.success) return void toast.error(res.error);
       router.refresh();
     });

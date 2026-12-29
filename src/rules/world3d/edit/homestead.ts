@@ -2,10 +2,12 @@ import type { BlockNode, LightNode, PropNode, RoofNode, TerrainNode, WallNode, W
 import { findPropSpec } from "../props";
 import { placeLocal, roundVec, type Vec3Mm } from "../units";
 import { buildRoom, isBuildingZone, LEAN_TO } from "./building";
+import { listChimneyRoofs, raiseChimneys } from "./chimney";
 import { applyEdits, joinEdits, type MakeId, type NodeEdits } from "./document";
 import { ARCHITECTURE_KITS, type ArchitectureKitId } from "./kits";
 import { findNodeBox, isPointInBox, type NodeBox } from "./node-box";
 import { addOpening, findWallPlace, type OpeningPreset } from "./openings";
+import { furnishHome } from "./furnish-home";
 import type { FlatPoint } from "./outline";
 import { buildRoofOver } from "./roofs";
 import { createDice, findWallGap, PLANTS } from "./scatter";
@@ -21,7 +23,7 @@ type Side = 1 | -1;
 type Shape = { width: number; depth: number; outline: readonly FlatPoint[]; plinth: number; door: FlatPoint; windows: readonly FlatPoint[]; leanTo?: Side };
 export type HomesteadPlan = { at: Vec3Mm; yaw: number; seed: number; group: string };
 export type SiteTrouble = { short: string; advice: string };
-export type Homestead = HomesteadPlan & { edits: NodeEdits; outline: readonly FlatPoint[]; footprint: readonly FlatPoint[] };
+export type Homestead = HomesteadPlan & { edits: NodeEdits; floor: number; outline: readonly FlatPoint[]; footprint: readonly FlatPoint[] };
 
 const LOOKS: readonly { kit: ArchitectureKitId; roof: WorldMaterial }[] = [{ kit: "timbered", roof: "shingle" }, { kit: "log", roof: "thatch" }, { kit: "timbered", roof: "thatch" }];
 const [ROOF_RISE_MM, OVERHANG_MM] = [2850, 650];
@@ -38,7 +40,7 @@ const listRect = (left: number, right: number, back: number, front: number): Fla
 
 function planShort(jitter: number, side: Side): Shape {
   const [width, depth] = [6400 + jitter, 5000];
-  return { width, depth, outline: listRect(-width / 2, width / 2, -depth / 2, depth / 2), plinth: 300, door: [-800 * side, depth / 2], windows: [[1500 * side, depth / 2], [0, -depth / 2], [(-side * width) / 2, 0]] };
+  return { width, depth, outline: listRect(-width / 2, width / 2, -depth / 2, depth / 2), plinth: 300, door: [-800 * side, depth / 2], windows: [[1500 * side, depth / 2], [-1500, -depth / 2], [1500, -depth / 2]] };
 }
 
 function planLong(jitter: number, side: Side): Shape {
@@ -83,19 +85,21 @@ export function buildHomestead(document: WorldDocument, plan: HomesteadPlan, mak
   const build: Build = { shape, at, yaw, style, marks, makeId };
   const extra = [...layFooting(outline, at[1], build), ...laySteps(build), ...hangLantern(build), ...(shape.leanTo ? leanShed(build, shape.leanTo, look.roof) : [])];
   const edits = joinEdits({ put: opened, settings: room.settings, remove: site.plants }, roof ?? {}, { put: extra });
-  return { ...plan, at, edits, outline, footprint: listCorners(box) };
+  return { ...plan, at, edits, floor: at[1] + shape.plinth + FLOOR_LIFT_MM, outline, footprint: listCorners(box) };
 }
 
-/// Вирівняна земля, бурʼян під стінами, стежка від порога й двір. Рахується раз, коли хату вже ставлять.
-export function dressHomestead(document: WorldDocument, { edits, outline, footprint, at, group, seed }: Homestead, makeId: MakeId): WorldNode[] {
+/// Вирівняна земля, бурʼян під стінами, стежка від порога, двір і речі господаря. Рахується раз, коли хату вже ставлять.
+export function dressHomestead(document: WorldDocument, { edits, floor, outline, footprint, at, group, seed }: Homestead, makeId: MakeId): WorldNode[] {
   const tiles = document.nodes.filter(isTerrain);
-  const level = levelTerrain(tiles, footprint, at[1]);
-  const land = trimBuilding(replaceTiles(tiles, level), outline);
+  const levelled = levelTerrain(tiles, footprint, at[1]);
+  const land = trimBuilding(replaceTiles(tiles, levelled), outline);
   const gone = new Set(edits.remove);
-  const moved = followTerrain(document.nodes.filter(({ id }) => !gone.has(id)), tiles, level);
+  const moved = followTerrain(document.nodes.filter(({ id }) => !gone.has(id)), tiles, levelled);
   const built = applyEdits(document, joinEdits({ put: moved }, edits)).nodes.filter((node) => !isTerrain(node));
   const { trails, yard } = dressYard([...built, ...land], group, seed + Math.floor(seed / 3), makeId);
-  return [...replaceTiles(land, trails).filter((tile, index) => tile !== tiles[index]), ...moved, ...yard];
+  const level = built.find((node) => node.kind === "wall" && node.group === group)?.level;
+  const home = furnishHome(built, { at: [at[0], floor, at[2]], seed, group, ...(level && { level }) }, makeId);
+  return [...replaceTiles(land, trails).filter((tile, index) => tile !== tiles[index]), ...moved, ...yard, ...home, ...raiseChimneys(built, home, listChimneyRoofs(built.filter((node) => node.group === group)), makeId)];
 }
 
 const isTerrain = (node: WorldNode): node is TerrainNode => node.kind === "terrain";

@@ -16,7 +16,7 @@ import { expectStandable } from "../../fixtures/world3d/standing";
 /// Руки гравця над двором млина: Мара й Бран ходять, вовк чужий.
 export const space = buildWorldSpace(buildMillWorld().nodes, EMPTY_RUNTIME);
 export const YARD: Vec3Mm = [-7600, 0, 5000];
-export const FAR: Vec3Mm = [-9000, 0, 8000];
+export const FAR: Vec3Mm = [-9000, 0, 6750];
 const [BRAN, WOLF]: Vec3Mm[] = [[-6400, 0, 5000], [-8300, 0, 2700]];
 expectStandable(space, [YARD, FAR, BRAN, WOLF]);
 export const UNREACHABLE: Vec3Mm = [-7600, 40_000, 5000];

@@ -66,14 +66,15 @@ float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=noise(p)*a; p=mat2(
 void main(){
   vec3 way=normalize(vWay); float up=max(way.y,0.); float toSun=max(dot(way,uSunWay),0.);
   vec3 color=mix(uHorizon,uZenith,pow(up,.52)); float low=exp(-up*5.);
+  float heavy=uDisc*smoothstep(.12,.5,uVeil), bare=1.-heavy;
   color+=uGlow*(pow(toSun,5.)*.34*low+pow(toSun,40.)*.35*(1.-uVeil*.8));
-  color+=uSunTone*uDisc*smoothstep(.99955,.99985,toSun)*(1.-uVeil)*26.;
-  if(uNight>0.){ vec2 cell=way.xz/(way.y+.35)*90.; vec2 home=floor(cell); vec2 shift=vec2(hash(home+7.),hash(home+13.))*.6+.2; float star=pow(hash(home),200.)*(.25+3.*pow(hash(home+3.),5.))*smoothstep(1.5,.4,length((fract(cell)-shift)/fwidth(cell))); color+=mix(vec3(1.,.86,.7),vec3(.7,.85,1.),hash(home+5.))*star*uNight*(1.-uVeil)*2.5; }
+  color+=uSunTone*uDisc*smoothstep(.99955,.99985,toSun)*(1.-uVeil)*26.*bare;
+  if(uNight>0.){ vec2 cell=way.xz/(way.y+.35)*90.; vec2 home=floor(cell); vec2 shift=vec2(hash(home+7.),hash(home+13.))*.6+.2; float star=pow(hash(home),200.)*(.25+3.*pow(hash(home+3.),5.))*smoothstep(1.5,.4,length((fract(cell)-shift)/fwidth(cell))); color+=mix(vec3(1.,.86,.7),vec3(.7,.85,1.),hash(home+5.))*star*uNight*smoothstep(.04,.22,way.y)*(1.-uVeil)*2.5*bare; }
   if(way.y>.01){
-    vec2 at=way.xz/(way.y+.16)*1.25+vec2(uTime*.004,uTime*.0017); float body=fbm(at+fbm(at*.7)*.9); float cover=smoothstep(mix(.66,.22,uVeil),mix(.9,.72,uVeil),body);
+    vec2 at=way.xz/(way.y+.16)*1.25+vec2(uTime*.004,uTime*.0017); float body=fbm(at+fbm(at*.7)*.9); float cover=smoothstep(mix(mix(.66,.22,uVeil),.05,heavy),mix(mix(.9,.72,uVeil),.4,heavy),body);
     float edge=fbm(at+uSunWay.xz*.18+fbm(at*.7)*.9); float lit=clamp(.55+(body-edge)*2.6,0.,1.);
     vec3 cloud=mix(uZenith*.62+uHorizon*.2,uHorizon*.82+uGlow*(.1+.42*pow(toSun,3.)),lit*(1.-uVeil*.38));
-    color=mix(color,cloud,cover*smoothstep(.01,.16,way.y)*.92);
+    color=mix(color,mix(cloud,dot(cloud,vec3(.3,.59,.11))*vec3(.9,1.,1.16),heavy*.6),cover*smoothstep(.01,.16,way.y)*.92);
   }
   if(uDisc<.5) color=mix(uGround,color,smoothstep(-.05,.05,way.y));
   // Упакований кадр тримає 5–6 бітів дробу й відкидає решту: без цього зерна рівне небо йде смугами.

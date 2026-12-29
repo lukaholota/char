@@ -23,6 +23,8 @@ import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from
 import { addMapCreatures } from "@/server/db/game-map-creatures";
 import { createGameScene, deleteGameScene } from "@/server/db/game-scenes";
 import { createGameSession, joinGameSessionByToken } from "@/server/db/game-sessions";
+import { createMill } from "./game-world-setup";
+import { putNodes } from "./game-world-table";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -114,6 +116,25 @@ describe("копіювання кампанії", () => {
     const copied = await copyGameSession(sessionId, gm.id);
     if (!copied.ok) throw new Error(copied.error);
     expect(await prisma.gameSessionAsset.findMany({ where: { sessionId: copied.value.id }, select: { assetId: true, grantedByUserId: true } })).toEqual([{ assetId: own, grantedByUserId: gm.id }]);
+  });
+
+  it("зона звуку, ворота з вибраними стулками й блок із картинкою йдуть у копію 3D-світу й чернеткою, і показаною версією", async () => {
+    vi.stubEnv("WORLD_3D_ACCESS", "all");
+    const mill = await createMill();
+    const zone = { id: "tavern-noise", kind: "zone" as const, use: "sound" as const, at: [0, 0, 0] as [number, number, number], yaw: 0, size: [4000, 3000, 4000] as [number, number, number], sound: { key: "tavern" as const, volume: 70, reachMm: 6096 } };
+    const gate = { id: "yard-gate", kind: "wall" as const, at: [0, 0, 20_000] as [number, number, number], yaw: 0, size: [6000, 3500, 300] as [number, number, number], material: "timber" as const, openings: [{ id: "gate", kind: "door" as const, at: 0, width: 2600, height: 2900, sill: 0, swing: "in" as const, leaves: 2 as const }] };
+    const crate = { id: "yard-crate", kind: "block" as const, at: [3000, 0, 20_000] as [number, number, number], yaw: 0, size: [900, 600, 900] as [number, number, number], material: "planks" as const, shape: "box" as const, picture: "library/objects/crate-wood-ashen-vegetables-a1", pictureFrame: [100, 200, 500, 600] as [number, number, number, number] };
+    await putNodes(mill, [zone, gate, crate]);
+    const copied = await copyGameSession(mill.sessionId, mill.gm.id);
+    if (!copied.ok) throw new Error(copied.error);
+    const world = await prisma.gameWorld.findFirstOrThrow({ where: { scene: { sessionId: copied.value.id } }, include: { nodes: true, versions: true } });
+    expect(world.nodes.find(({ nodeId }) => nodeId === zone.id)?.doc).toEqual(zone);
+    expect(world.versions).toHaveLength(1);
+    expect(world.versions[0].nodes).toContainEqual(zone);
+    expect(world.nodes.find(({ nodeId }) => nodeId === gate.id)?.doc).toEqual(gate);
+    expect(world.versions[0].nodes).toContainEqual(gate);
+    expect(world.nodes.find(({ nodeId }) => nodeId === crate.id)?.doc).toEqual(crate);
+    expect(world.versions[0].nodes).toContainEqual(crate);
   });
 
   it("мапа копії має власний файл і переживає видалення оригіналу", async () => {

@@ -108,9 +108,12 @@ export function FoldSection({ title, children, className, isOpenAtStart = true }
   );
 }
 
-export function ToolPanel({ title, onClose, children, aside }: { title: string; onClose: () => void; children: ReactNode; aside?: ReactNode }) {
+const NO_KEYS: readonly string[] = [];
+
+/// keepsOnEscape — Escape зараз скасовує щось інше, наприклад прицілювання.
+export function ToolPanel({ title, onClose, children, aside, keepsOnEscape }: { title: string; onClose: () => void; children: ReactNode; aside?: ReactNode; keepsOnEscape?: boolean }) {
   const panelRef = useRef<HTMLElement>(null);
-  useMapKey(ESCAPE_KEYS, onClose, panelRef);
+  useMapKey(keepsOnEscape ? NO_KEYS : ESCAPE_KEYS, onClose, panelRef);
   return (
     <section ref={panelRef} aria-label={title} data-map-tool-panel className="w-full space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-3">
       <div className="flex min-h-11 items-center gap-2">
@@ -125,20 +128,21 @@ export function ToolPanel({ title, onClose, children, aside }: { title: string; 
   );
 }
 
-type SegmentedProps<Value extends string> = { label: string; value: Value; options: Array<{ value: Value; label: string }>; onChange: (value: Value) => void; isTwoRows?: boolean };
+type SegmentedProps<Value extends string> = { label: string; value: Value; options: ReadonlyArray<{ value: Value; label: string; icon?: LucideIcon }>; onChange: (value: Value) => void; isTwoRows?: boolean };
 
 export function Segmented<Value extends string>({ label, value, options, onChange, isTwoRows }: SegmentedProps<Value>) {
   return (
     <div role="radiogroup" aria-label={label} className={cn("rounded-xl border border-white/10", isTwoRows ? "grid grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2" : "flex")}>
-      {options.map((option) => (
+      {options.map(({ icon: Icon, ...option }) => (
         <button
           key={option.value}
           type="button"
           role="radio"
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
-          className={cn("h-11 min-w-0 flex-auto truncate rounded-[10px] border-2 border-transparent bg-clip-padding px-1 text-sm", value === option.value ? "bg-white/10 text-slate-100" : "text-slate-400 hover:text-slate-200")}
+          className={cn("h-11 min-w-0 flex-auto truncate rounded-[10px] border-2 border-transparent bg-clip-padding px-1 text-sm", value === option.value ? "bg-white/10 text-slate-100" : "text-slate-400 hover:text-slate-200", Icon && "flex items-center justify-center gap-1.5")}
         >
+          {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden /> : null}
           {option.label}
         </button>
       ))}
@@ -190,3 +194,11 @@ export function RollSwitchRows({ campaign }: { campaign: RollPreferences }) {
     </>
   );
 }
+
+/// Мишею двох пальців немає, а на телефоні — коліщатка.
+export const PanHint = ({ canZoom }: { canZoom?: boolean }) => (
+  <>
+    <span className="hidden [@media(pointer:coarse)]:inline">{`Двома пальцями мапа рухається${canZoom ? " й масштабується" : ""}.`}</span>
+    <span className="[@media(pointer:coarse)]:hidden">{`${canZoom ? "Коліщатко змінює масштаб, а правою" : "Правою"} кнопкою миші мапа рухається.`}</span>
+  </>
+);

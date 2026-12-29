@@ -15,7 +15,7 @@ export function listWorldPeople(view: GameSessionView): Map<string, WorldPerson>
   const current = view.combat?.combatants.find((combatant) => combatant.id === turnId) ?? null;
   const fighters = view.combat?.combatants ?? [];
   const myHeroIds = new Set(view.members.filter(({ userId }) => userId === view.myUserId).map(({ heroId }) => heroId));
-  const heroes = view.members.filter((member) => member.role === "PLAYER").map((member): WorldPerson => ({
+  const heroes = view.members.filter((member) => member.role === "PLAYER" || member.persId !== null).map((member): WorldPerson => ({
     key: `hero:${member.heroId}`,
     name: member.beastForm?.name ?? member.persName ?? member.name,
     imageUrl: member.beastForm?.imageUrl ?? member.avatarUrl,

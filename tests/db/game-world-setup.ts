@@ -57,6 +57,12 @@ export async function createMill() {
   return { gm, player, sessionId, sceneId, actor: { kind: "hero" as const, memberId: hero } };
 }
 export type Mill = Awaited<ReturnType<typeof createMill>>;
+
+/// Власний герой майстра поруч із героями гравців.
+export async function addMasterHero({ sessionId, gm }: Mill, name: string) {
+  const hero = await prisma.gameSessionMember.create({ data: { gameSessionId: sessionId, userId: gm.id, role: "GM", heroSlot: 1, persId: await createPers(gm.id, name) } });
+  return { memberId: hero.id, persId: hero.persId!, key: `hero:${hero.id}`, actor: { kind: "hero" as const, memberId: hero.id } };
+}
 export type Draftless<T> = T extends unknown ? Omit<T, "v" | "commandId"> : never;
 
 export const send = (mill: Mill, userId: number, command: Draftless<WorldCommand>, commandId: string = randomUUID()) =>

@@ -1,6 +1,9 @@
 import { CustomBlending, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, ZeroFactor, type IUniform, type Object3D } from "three";
+import { findNodeBox } from "@/rules/world3d/edit/node-box";
 import type { PropNode, WorldNode } from "@/rules/world3d/nodes";
+import { findPropScale, findPropSize } from "@/rules/world3d/prop-size";
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
+import { findAssetSize } from "@/rules/world3d/solids";
 import type { Surface, WorldSpace } from "@/rules/world3d/space";
 import { toRadians } from "@/rules/world3d/units";
 import { insist } from "./insist";
@@ -22,6 +25,7 @@ const NO_PRINT = -1;
 /// Завантажена модель трохи вужча за свою коробку: тінь починається під самим тілом.
 const BOX_SHARE = 0.88;
 const STILL_METERS = 0.01;
+const LYING_DEGREES = 30;
 const PRINTS_APPEAR_MS = 400;
 /// Сходи в правилах — похила площина, а намальована приступка стоїть над нею на стільки метрів.
 const STAIRS_STAND_OUT_METERS = 0.19;
@@ -130,15 +134,17 @@ export function findFigureStain({ spot: { x, y, z }, radius }: ContactBody, spac
 
 /// Стоїть лише те, під чиїм краєм є підлога: люстра й сталактит плями не мають, рослини й порода зливаються з землею самі.
 export function findPropStain(node: WorldNode, space: WorldSpace, findPart: (id: string) => number): Stain | null {
-  const size = node.kind === "asset" ? node.size : node.kind === "prop" ? findStandingSize(node.model) : null;
-  if (!size || !("scale" in node)) return null;
-  const [width, height, depth] = size.map((side) => side * node.scale);
-  const buried = findBuriedHeight(node, height, space);
+  const size = node.kind === "asset" ? findAssetSize(node) : node.kind === "prop" && isStanding(node.model) ? findPropSize(node) : null;
+  if (!size) return null;
+  const lying = node.kind === "prop" && isLyingDown(node) ? findNodeBox(node) : null;
+  const [width, height, depth] = lying?.size ?? size;
+  const base = lying ? [lying.center[0], lying.center[1] - height / 2, lying.center[2]] : node.at;
+  const buried = findBuriedHeight(base, height, space);
   if (height - buried < LEAST_HEIGHT_MM || Math.min(width, depth) < LEAST_WIDTH_MM) return null;
-  const [x, y, z] = [node.at[0], node.at[1] + buried, node.at[2]].map((side) => side / 1000);
+  const [x, y, z] = [base[0], base[1] + buried, base[2]].map((side) => side / 1000);
   if (isUnderWater(space, x, y, z)) return null;
   const [yaw, fade] = [toRadians(node.yaw), 1 - buried / height];
-  const shape = node.kind === "prop" ? findPrintShape(node, yaw) : { halfX: width / 2000 * BOX_SHARE, halfZ: depth / 2000 * BOX_SHARE, spread: PROP_SPREAD_METERS };
+  const shape = node.kind === "prop" && !lying ? findPrintShape(node, yaw) : { halfX: width / 2000 * BOX_SHARE, halfZ: depth / 2000 * BOX_SHARE, spread: PROP_SPREAD_METERS };
   if (!shape) return null;
   const { dx = 0, dz = 0, spread, ...sole }: PrintShape = shape;
   const stain = { ...sole, x: x + dx, y, z: z + dz, yaw, spread: spread * fade, fade, darkness: DARKNESS.prop, part: findPart(node.id) };
@@ -146,26 +152,30 @@ export function findPropStain(node: WorldNode, space: WorldSpace, findPart: (id:
   return heights.every((rise) => rise === NO_FLOOR) ? null : { ...stain, heights };
 }
 
+/// Ледь нахилене стоїть на тих самих ніжках, а перекинуте лежить уже іншим боком.
+const isLyingDown = ({ tilt }: PropNode) => Math.max(Math.abs(tilt?.pitch ?? 0), Math.abs(tilt?.roll ?? 0)) > LYING_DEGREES;
+
 type PrintShape = { dx?: number; dz?: number; halfX: number; halfZ: number; spread: number; print?: PropPrint };
 
 /// Слід буває не під серединою речі: колеса воза стоять позаду голобель.
-function findPrintShape({ model, scale }: PropNode, yaw: number): PrintShape | null {
-  const print = findPropPrint(model as PropModel);
+function findPrintShape(node: PropNode, yaw: number): PrintShape | null {
+  const print = findPropPrint(node.model as PropModel);
   if (!print) return null;
-  const [x, z, cos, sin] = [print.x * scale, print.z * scale, Math.cos(yaw), Math.sin(yaw)];
-  return { dx: x * cos + z * sin, dz: z * cos - x * sin, halfX: print.halfX * scale, halfZ: print.halfZ * scale, spread: PROP_SPREAD_METERS * scale, print };
+  const [alongX, scale, alongZ] = findPropScale(node);
+  const [x, z, cos, sin] = [print.x * alongX, print.z * alongZ, Math.cos(yaw), Math.sin(yaw)];
+  return { dx: x * cos + z * sin, dz: z * cos - x * sin, halfX: print.halfX * alongX, halfZ: print.halfZ * alongZ, spread: PROP_SPREAD_METERS * scale, print };
 }
 
 /// Опора — поверхня, найближча до основи: стільниця над стільцем і перекриття над колоною нею не стають.
-function findBuriedHeight({ at: [x, base, z] }: WorldNode, height: number, space: WorldSpace): number {
+function findBuriedHeight([x, base, z]: readonly number[], height: number, space: WorldSpace): number {
   const rises = space.listSurfaces(x, z).map((surface) => surface.y - base);
   const nearest = rises.reduce((best, rise) => (Math.abs(rise) < Math.abs(best) ? rise : best), Infinity);
   return nearest > 0 && nearest < height ? nearest : 0;
 }
 
-const findStandingSize = (model: string) => {
+const isStanding = (model: string) => {
   const spec = findPropSpec(model);
-  return spec && (spec.category !== "nature" || spec.body === "solid") && !ROCK_GROWTH.has(model) ? spec.size : null;
+  return !!spec && (spec.category !== "nature" || spec.body === "solid") && !ROCK_GROWTH.has(model);
 };
 
 const isUnderWater = (space: WorldSpace, x: number, y: number, z: number) => space.findWaterTop([x * 1000, y * 1000, z * 1000]) !== null;
@@ -209,7 +219,7 @@ void main(){
   float rise=heights[cell.y][cell.x], c=cos(spot.w), s=sin(spot.w); vec4 state=texelFetch(uParts,ivec2(int(sole.x)%64,int(sole.x)/64),0);
   vec3 world=vec3(spot.x+at.x*c+at.y*s,spot.y+(rise>${NO_FLOOR.toFixed(1)}?rise:0.),spot.z-at.x*s+at.y*c);
   vec4 seen=viewMatrix*vec4(world,1.); float far=length(seen.xyz); seen.xyz*=max(1.-CLOSER/far,.1);
-  vAt=at; vShape=vec4(shape.xyz,sole.z); vPrint=vec3(at/(shape.xy+shape.z/sole.z)*.5+.5,sole.y); vDark=(rise>${NO_FLOOR.toFixed(1)}?1.:0.)*shape.w*state.x*step(spot.y,state.y)*smoothstep(46.,28.,far); gl_Position=projectionMatrix*seen;
+  vAt=at; vShape=vec4(shape.xyz,sole.z); vPrint=vec3(at/(shape.xy+shape.z/sole.z)*.5+.5,sole.y); vDark=(rise>${NO_FLOOR.toFixed(1)}?1.:0.)*shape.w*max(state.x,0.)*step(spot.y,state.y)*smoothstep(46.,28.,far); gl_Position=projectionMatrix*seen;
 }`;
 
 /// Пляма речі йде за її слідом, а фігури — колом. Утоплена річ стирчить менше, тож і пляма її вужча.

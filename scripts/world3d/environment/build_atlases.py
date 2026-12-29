@@ -259,25 +259,18 @@ def grow_fir_branch(width, height, seed):
     return branch.resize((width, height), Image.LANCZOS)
 
 
-def grow_far_tree(boughs, width, height, seed, is_fir):
-    """Дерево на обрії однією карткою: яруси гілок із просвітами, щоб силует не мав рівного краю."""
+def grow_far_fir(boughs, width, height, seed):
+    """Ялина на обрії однією карткою: яруси гілок із просвітами, щоб силует не мав рівного краю."""
     dice = random.Random(seed)
     tree = Image.new("RGBA", (width * 2, height * 2))
     pen = ImageDraw.Draw(tree)
-    pen.line([(width, height * 2), (width, height * (0.24 if is_fir else 0.8))], fill=(38, 33, 28, 255), width=round(width / (30 if is_fir else 13)))
-    count = 96 if is_fir else 150
+    pen.line([(width, height * 2), (width, height * 0.24)], fill=(38, 33, 28, 255), width=round(width / 30))
+    count = 96
     for index in range(count):
-        if is_fir:
-            along = (index + dice.random()) / count
-            long = width * (0.2 + 0.84 * (1 - along) ** 0.85) * dice.uniform(0.62, 1.1)
-            x, y, angle = width, height * 2 * (0.9 - along * 0.84), dice.uniform(-118, 118) * (1 - along ** 3 * 0.8)
-            light = 0.62 + along * 0.4
-        else:
-            turn, far = dice.uniform(0, math.tau), math.sqrt(dice.random())
-            lobe = 0.8 + 0.2 * math.sin(turn * 3 + seed)
-            x, y = width * (1 + math.cos(turn) * far * 0.55 * lobe), height * (0.8 + math.sin(turn) * far * 0.56 * lobe)
-            long, angle = width * dice.uniform(0.42, 0.66), -math.degrees(math.atan2(x - width, height * 1.1 - y)) + dice.uniform(-85, 85)
-            light = 0.95 - (y / height - 0.8) * 0.45
+        along = (index + dice.random()) / count
+        long = width * (0.2 + 0.84 * (1 - along) ** 0.85) * dice.uniform(0.62, 1.1)
+        x, y, angle = width, height * 2 * (0.9 - along * 0.84), dice.uniform(-118, 118) * (1 - along ** 3 * 0.8)
+        light = 0.62 + along * 0.4
         bough = dice.choice(boughs)
         bough = bough.resize((max(2, round(bough.width * long / bough.height)), max(2, round(long))), Image.LANCZOS)
         hinge = Image.new("RGBA", (bough.width, bough.height * 2))
@@ -290,10 +283,42 @@ def grow_far_tree(boughs, width, height, seed, is_fir):
     return tree.resize((width, height), Image.LANCZOS)
 
 
+# Купи листя: (де середина, де середина від верху, півширина, піввисота) у частках картки. Різні, з просвітами між ними: рівний овал на паличці читався льодяником.
+OAK_CLUMPS = ((0.45, 0.12, 0.16, 0.1), (0.65, 0.2, 0.17, 0.11), (0.3, 0.27, 0.17, 0.11), (0.52, 0.36, 0.2, 0.13), (0.78, 0.4, 0.15, 0.1), (0.2, 0.47, 0.13, 0.1), (0.38, 0.56, 0.17, 0.11), (0.66, 0.56, 0.19, 0.12), (0.25, 0.7, 0.13, 0.08), (0.52, 0.74, 0.16, 0.08), (0.83, 0.67, 0.1, 0.07))
+
+
+def grow_far_oak(boughs, width, height, seed):
+    """Листяне дерево: гілля розходиться від короткого стовбура, на кожній гілці своя купа, світла згори й темна знизу."""
+    dice, side = random.Random(seed), (width * 2, height * 2)
+    tree = Image.new("RGBA", side)
+    pen = ImageDraw.Draw(tree)
+    fork = (side[0] * 0.5, side[1] * 0.8)
+    pen.polygon([(side[0] * 0.455, side[1]), (side[0] * 0.545, side[1]), (side[0] * 0.525, fork[1]), (side[0] * 0.475, fork[1])], fill=(38, 33, 28, 255))
+    for x, y, *_ in OAK_CLUMPS:
+        knee = (side[0] * (0.5 + (x - 0.5) * 0.35), side[1] * (0.8 + (y - 0.8) * 0.55))
+        pen.line([fork, knee, (side[0] * (0.5 + (x - 0.5) * 0.8), side[1] * (y + 0.05))], fill=(38, 33, 28, 255), width=round(side[0] / 45), joint="curve")
+    for x, y, wide, high in sorted(OAK_CLUMPS, key=lambda clump: -clump[1]):
+        for _ in range(round(wide * high * 2400)):
+            turn, far = dice.uniform(0, math.tau), dice.random() ** 0.7 * 1.5
+            across, down = math.cos(turn) * far, math.sin(turn) * far
+            light = (0.85 - down * 0.38 - y * 0.1) * dice.uniform(0.84, 1.1)
+            put_bough(tree, dice.choice(boughs), (side[0] * (0.05 + 0.9 * (x + across * wide * 0.85)), side[1] * (0.1 + 0.89 * (y + down * high * 0.85))), side[0] * dice.uniform(0.07, 0.17), math.degrees(math.atan2(-across, -down)) + dice.uniform(-75, 75), light)
+    return tree.resize((width, height), Image.LANCZOS)
+
+
+def put_bough(tree, bough, at, long, angle, light):
+    bough = bough.resize((max(2, round(bough.width * long / bough.height)), max(2, round(long))), Image.LANCZOS)
+    data = np.asarray(bough.rotate(angle, expand=True, resample=Image.BICUBIC), dtype=np.float32).copy()
+    data[..., :3] = np.clip(data[..., :3] * light, 0, 255)
+    spot = Image.new("RGBA", tree.size)
+    spot.paste(Image.fromarray(data.astype(np.uint8), "RGBA"), (round(at[0] - data.shape[1] / 2), round(at[1] - data.shape[0] / 2)))
+    tree.alpha_composite(spot)
+
+
 def grow_far_trees(sprigs, twigs, side):
     pair = Image.new("RGBA", (side, side))
-    for column, (boughs, is_fir) in enumerate(((sprigs, True), (twigs, False))):
-        pair.paste(grow_far_tree(boughs, side // 2, side, 7 + column, is_fir), (column * side // 2, 0))
+    for column, (grow, boughs) in enumerate(((grow_far_fir, sprigs), (grow_far_oak, twigs))):
+        pair.paste(grow(boughs, side // 2, side, 7 + column), (column * side // 2, 0))
     return pair
 
 
@@ -369,7 +394,7 @@ plants = build_plants()
 for profile, scale, height_scale, quality in ((("ultra", 1, 1, 76),) if IS_ULTRA else (("high", 1, 1, 76), ("light", 2, 4, 74))):
     folder = OUT / profile
     folder.mkdir(parents=True, exist_ok=True)
-    for name, image, extra in (("ground", colors, {}), ("height", heights, {}), ("plants", plants, {"exact": True, "alpha_quality": 70})):
+    for name, image, extra in (("ground", colors, {}), ("height", heights, {}), ("plants", plants, {"exact": True, "alpha_quality": 68 if profile == "light" else 70})):
         shrink = height_scale if name == "height" else scale
         image.resize((image.width // shrink, image.height // shrink), Image.LANCZOS if name != "plants" else Image.BOX).save(folder / f"{name}.webp", quality=quality - 14 * (name == "height"), method=6, **extra)
         print(profile, name, (folder / f"{name}.webp").stat().st_size // 1024, "KiB")

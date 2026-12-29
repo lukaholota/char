@@ -2,6 +2,8 @@ type Links = { ids: Uint16Array; shares: Float32Array };
 
 const keyOf = (x: number, y: number, z: number) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
 const NEAR_RINGS = 4;
+/// Скільки точок зсуває один крок: перша поява в новому місці клітки рахує її вузли.
+const STEP_SPOTS = 32;
 const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((corner) => [corner >> 2, (corner >> 1) & 1, corner & 1]);
 
 /// Зв'язки вузлів клітки з точками зразка: однакові для всіх героїв, тож рахуються один раз.
@@ -76,7 +78,7 @@ export class CageLinks {
 export function linkHead(pack: object, plain: ArrayLike<number>) {
   const known = HEAD_LINKS.get(pack);
   if (known) return known;
-  const links = { wide: new CageLinks(plain, plain.length / 3, 0.02, 0.014, 0.012), lids: new CageLinks(plain, plain.length / 3, 0.005, 0.004, 0.002) };
+  const links = { wide: new CageLinks(plain, plain.length / 3, 0.02, 0.014, 0.012), lids: new CageLinks(plain, plain.length / 3, 0.003, 0.0025, 0.001) };
   HEAD_LINKS.set(pack, links);
   return links;
 }
@@ -113,6 +115,13 @@ export class Cage {
       spots[at + 2] += dz;
     }
     return spots;
+  }
+
+  *pushSteps(spots: Float32Array, width = 3): Generator<void, void> {
+    for (let at = 0; at < spots.length; at += STEP_SPOTS * width) {
+      this.push(spots.subarray(at, at + STEP_SPOTS * width), width);
+      yield;
+    }
   }
 
   private findMove(x: number, y: number, z: number): readonly [number, number, number] {

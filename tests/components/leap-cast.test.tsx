@@ -11,13 +11,14 @@ vi.hoisted(() => {
 });
 
 const steps = vi.hoisted((): string[] => []);
+const restoreSpellSlot = vi.hoisted(() => vi.fn(async () => ({ success: true, currentSpellSlots: [4, 2, 0, 0, 0, 0, 0, 0, 0] })));
 const spendSpellSlot = vi.hoisted(() => vi.fn(async () => { steps.push("slot"); return { success: true, currentSpellSlots: [4, 1, 0, 0, 0, 0, 0, 0, 0] }; }));
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/actions/spell-actions", () => ({ removeSpellFromPers: vi.fn(), setSpellPrepared: vi.fn(), updateSpellBadgeForPers: vi.fn() }));
-vi.mock("@/lib/actions/spell-slots", () => ({ spendPactSlot: vi.fn(), spendSpellSlot, restorePactSlot: vi.fn(), restoreSpellSlot: vi.fn() }));
+vi.mock("@/lib/actions/spell-slots", () => ({ spendPactSlot: vi.fn(), spendSpellSlot, restorePactSlot: vi.fn(), restoreSpellSlot }));
 vi.mock("@/lib/actions/feature-uses", () => ({ spendFeatureUse: vi.fn(), restoreFeatureUse: vi.fn(), setFeatureActive: vi.fn() }));
 vi.mock("@/hooks/useOfflineQueue", () => ({
   useOfflineQueue: () => ({ isOnline: true, commitOperation: async (operation: { operationId: string }, send: (operationId: string) => Promise<unknown>) => ({ queued: false, result: await send(operation.operationId) }) }),
@@ -27,9 +28,10 @@ vi.mock("@/lib/components/characterSheet/AddSpellDialog", () => ({ default: () =
 import MagicSlide from "@/lib/components/characterSheet/slides/MagicSlide";
 import { registerReadyMapBoard } from "@/lib/components/game/area-cast";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
-import { useLeapCastStore } from "@/lib/components/game/leap-cast";
+import { cancelLeapCast, useLeapCastStore } from "@/lib/components/game/leap-cast";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
+import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
 
 const ROOM = 119;
 const wizard = {
@@ -42,9 +44,13 @@ const wizard = {
 let releaseBoard = () => undefined as void;
 const stopWatching = useLeapCastStore.subscribe(({ cast }) => { if (cast) steps.push("place"); });
 
-function openRoom(myRole: "PLAYER" | "GM", sceneId: number | null) {
+const MASTER = 1;
+const PLAYER_HERO = { userId: 2, heroId: 1, persId: 7 };
+const MASTER_HEROES = [{ userId: MASTER, heroId: 4, persId: 6 }, { userId: MASTER, heroId: 5, persId: 7 }];
+
+function openRoom(myRole: "PLAYER" | "GM", sceneId: number | null, members: object[] = []) {
   useGameSessionStore.setState({ active: { id: ROOM, name: "Урвище" } } as never);
-  useGameSessionLiveStore.setState({ view: { id: ROOM, myRole, members: [], creatures: [], combat: { round: 2, currentId: 4, combatants: [] } } } as never);
+  useGameSessionLiveStore.setState({ view: { id: ROOM, myRole, myUserId: MASTER, members, creatures: [], combat: { round: 2, currentId: 4, combatants: [] } } } as never);
   markOpenWorldScene(sceneId);
 }
 
@@ -60,6 +66,7 @@ async function castMistyStep() {
 beforeEach(() => {
   steps.length = 0;
   useLeapCastStore.setState({ cast: null });
+  useSheetPersStore.setState({ pers: { persId: 7, name: "Мірель" } });
   releaseBoard = registerReadyMapBoard(ROOM, true);
 });
 afterEach(() => {
@@ -77,8 +84,22 @@ it("«Туманний крок» з аркуша списує комірку й
   stopWatching();
 });
 
-it.each([["без відкритого 3D", "PLAYER", null], ["для майстра", "GM", 67]] as const)("%s комірку списано, а місця не просить", async (_, role, sceneId) => {
-  openRoom(role, sceneId);
+it("майстер чаклує у 3D за власного героя, чий лист відкрито, і скасування повертає комірку", async () => {
+  openRoom("GM", 67, MASTER_HEROES);
+  await castMistyStep();
+  expect(useLeapCastStore.getState().cast).toMatchObject({ spell: "misty-step", casterPersId: 7, isPicking: true });
+  cancelLeapCast();
+  await waitFor(() => expect(restoreSpellSlot).toHaveBeenCalledTimes(1));
+  expect(restoreSpellSlot).toHaveBeenCalledWith(7, 2, expect.any(String));
+});
+
+it.each([
+  ["гравцеві без відкритого 3D", "PLAYER", null, []],
+  ["майстрові без героя", "GM", 67, [{ userId: MASTER, heroId: 9, persId: null }]],
+  ["майстрові з листа гравця", "GM", 67, [MASTER_HEROES[0], PLAYER_HERO]],
+  ["майстрові з героєм на пласкій мапі", "GM", null, MASTER_HEROES],
+] as const)("%s комірку списано, а місця не просить", async (_, role, sceneId, members) => {
+  openRoom(role, sceneId, [...members]);
   await castMistyStep();
   expect(useLeapCastStore.getState().cast).toBeNull();
 });

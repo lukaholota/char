@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readWorldQuality, readWorldTuning } from "@/components/games/world-client";
+import { useMapTargetingStore, type MapTargeting } from "@/lib/components/game/map-targeting";
+import { readQuickMove, readWholeBuildings, readWorldQuality, readWorldTuning } from "@/components/games/world-client";
 import { createWorldHudStore } from "@/components/games/world3d/session/world-hud-store";
 import type { WorldSession } from "@/components/games/world3d/session/world-session";
 import { WorldRail } from "@/components/games/world3d/WorldRail";
@@ -12,15 +13,17 @@ vi.mock("@/components/games/QuickNpcDialog", () => ({ QuickNpcDialog: () => null
 vi.mock("@/components/games/world3d/sound/SoundPanel", () => ({ SoundPanel: () => null }));
 
 const setMode = vi.fn();
-const session = { hands: { findMover: () => null }, navigator: { setMode }, wake: () => {} } as unknown as WorldSession;
-const showRail = (isTight = false) => render(<WorldRail view={{ myRole: "PLAYER" } as GameSessionView} session={session} hud={createWorldHudStore()} choice={{ quality: readWorldQuality(), tuning: readWorldTuning() }} onChoice={vi.fn()} isFullscreen={false} onFullscreen={vi.fn()} onExit={vi.fn()} isTight={isTight} isUnderStrip={isTight} />);
+const navigator = { setMode, keepsBuildings: false };
+const stage = { world: { isUnderground: false } };
+const session = { hands: { findMover: () => null }, navigator, stage, wake: () => {} } as unknown as WorldSession;
+const showRail = (isTight = false) => render(<WorldRail view={{ myRole: "PLAYER" } as GameSessionView} session={session} hud={createWorldHudStore()} choice={{ quality: readWorldQuality(), tuning: readWorldTuning() }} onChoice={vi.fn()} onPerson={vi.fn()} isFullscreen={false} onFullscreen={vi.fn()} onExit={vi.fn()} isTight={isTight} isUnderStrip={isTight} />);
 const listStops = (role: string) => [...screen.getByRole(role).querySelectorAll("button")].filter(({ tabIndex, disabled }) => tabIndex === 0 && !disabled).map(({ textContent }) => textContent);
 const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
 const focused = () => document.activeElement?.textContent;
 
 /// Node має власний localStorage без файла; тестам потрібен звичайний.
 const shelf = new Map<string, string>();
-vi.stubGlobal("matchMedia", () => ({ matches: false }));
+vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 vi.stubGlobal("localStorage", { getItem: (key: string) => shelf.get(key) ?? null, setItem: (key: string, value: string) => void shelf.set(key, value) });
 
 let measure = () => {};
@@ -69,7 +72,7 @@ it("телефон боком: рейка у два стовпці значкі�
   const rail = screen.getByRole("toolbar");
   expect(rail.getAttribute("aria-orientation")).toBe("horizontal");
   expect(rail.className).toMatch(/\bgrid-cols-2\b/);
-  expect([...rail.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["До героя", "Камера", "Вище", "Нижче", "Кубики", "Вигляд", "Звук", "Весь екран", "Вийти"]);
+  expect([...rail.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["До героя", "Камера", "Вище", "Нижче", "Емоції", "Кубики", "Вигляд", "Звук", "Весь екран", "Вийти"]);
   screen.getByRole("button", { name: "До героя" }).focus();
   press("ArrowRight");
   expect(focused()).toBe("Камера");
@@ -130,4 +133,39 @@ it.each([["light", "Збалансований"], ["high", "Високий"]])("
   shelf.set("world3d:quality", stored);
   showRail();
   expect(findChosen()).toEqual([label]);
+});
+
+it("«Додати» й «Сцена» є лише в майстра чинної кампанії", () => {
+  showRail();
+  expect(screen.queryByRole("button", { name: /Додати|Сцена/ })).toBeNull();
+});
+
+it("«Іти з одного дотику» увімкнено, доки його не вимкнули самі", () => {
+  expect(readQuickMove()).toBe(true);
+  shelf.set("world3d:quick-move", "off");
+  expect(readQuickMove()).toBe(false);
+});
+
+it("«Не прибирати дахи й стіни» діє одразу, памʼятається, а під землею його немає", () => {
+  showRail();
+  const openSettings = () => fireEvent.click(screen.getByRole("button", { name: "Вигляд" }));
+  openSettings();
+  fireEvent.click(screen.getByRole("switch", { name: "Не прибирати дахи й стіни" }));
+  expect(navigator.keepsBuildings).toBe(true);
+  expect(readWholeBuildings()).toBe(true);
+  cleanup();
+  stage.world.isUnderground = true;
+  showRail();
+  openSettings();
+  expect(screen.queryByRole("switch", { name: "Не прибирати дахи й стіни" })).toBeNull();
+  stage.world.isUnderground = false;
+});
+
+it("почали цілитися — відкрита панель відходить, щоб не перекривати поле", async () => {
+  showRail();
+  fireEvent.click(screen.getByRole("button", { name: "Вигляд" }));
+  expect(screen.getByRole("button", { name: "Вигляд" }).getAttribute("aria-pressed")).toBe("true");
+  act(() => useMapTargetingStore.setState({ targeting: {} as MapTargeting }));
+  expect(screen.getByRole("button", { name: "Вигляд" }).getAttribute("aria-pressed")).not.toBe("true");
+  act(() => useMapTargetingStore.setState({ targeting: null }));
 });

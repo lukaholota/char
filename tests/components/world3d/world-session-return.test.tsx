@@ -17,7 +17,7 @@ const { sendWorldCommand, buildStub, steps, noteStep, screen } = vi.hoisted(() =
     steps.push(step);
     setTimeout(() => steps.push("сторінка дихає"));
   };
-  return { sendWorldCommand: vi.fn(), buildStub, steps, noteStep, screen: { settle: vi.fn(), isErased: false, zones: [] as StandingZone[], redraw: vi.fn(), showUnderlay: vi.fn(), setQuality: (_scale: number, _thrift: number) => {} } };
+  return { sendWorldCommand: vi.fn(), buildStub, steps, noteStep, screen: { settle: vi.fn(), isErased: false, zones: [] as StandingZone[], redraw: vi.fn(), setQuality: (_scale: number, _thrift: number) => {} } };
 });
 vi.mock("@/components/games/world-client", async (load) => ({ ...(await load<typeof import("@/components/games/world-client")>()), sendWorldCommand, readWorldSnapshot: () => new Promise(() => {}) }));
 vi.mock("@/components/games/world3d/world-stage", () => ({
@@ -28,7 +28,7 @@ vi.mock("@/components/games/world3d/world-stage", () => ({
     scene = { children: [] }; settlePart = async () => {};
     settle = () => screen.settle();
     show = () => noteStep("сцена");
-    resize = () => screen.isErased; render = screen.redraw; showUnderlay = screen.showUnderlay; save() {} dispose() {}
+    resize = () => screen.isErased; render = screen.redraw; save() {} dispose() {}
   },
 }));
 vi.mock("@/components/games/world3d/actors/actor-crew", () => ({ ActorCrew: buildStub(), toVec3Mm: buildStub() }));
@@ -143,14 +143,4 @@ it("зона вже стоїть при вході: ефекти складає�
   screen.redraw.mockReset().mockImplementation(() => void steps.push("кадр"));
   await enterWorld();
   expect(steps.filter((step) => step !== "сторінка дихає")).toEqual(["звук", "доповнення", "сцена", "ефекти", "шейдери", "кадр"]);
-});
-
-it("картинку мапи просить лише після першого кадру", async () => {
-  screen.redraw.mockClear();
-  screen.showUnderlay.mockClear();
-  const props = buildProps();
-  Object.assign(props, { snapshot: { ...HERO_TAKEN_OFF, underlayUrl: "https://media.test/map.webp" } });
-  (await WorldSession.open(props, () => true))!.dispose();
-  expect(screen.showUnderlay.mock.calls).toEqual([["https://media.test/map.webp"]]);
-  expect(screen.redraw.mock.invocationCallOrder[0]).toBeLessThan(screen.showUnderlay.mock.invocationCallOrder[0]);
 });

@@ -1,9 +1,11 @@
 import type { BlockNode, RoofNode, SlabNode, StairsNode, WallNode, WorldDocument, WorldLevel, WorldMaterial, WorldNode, WorldSettings, ZoneNode } from "../nodes";
 import { rotateFlat, roundVec, type Vec3Mm } from "../units";
+import { groupBuildingZones } from "../building-zones";
+import { listChimneyRoofs, listOwnChimneys } from "./chimney";
 import { applyEdits, joinEdits, type MakeId, type NodeEdits } from "./document";
 import { findBounds, findNodeBox, isPointInBox } from "./node-box";
 import { isDoorway } from "./openings";
-import { findOutlineFrame, splitOutline, type FlatPoint, type OutlineFrame } from "./outline";
+import { findOutlineFrame, isSlanted, splitOutline, type FlatPoint, type OutlineFrame } from "./outline";
 import { isEnclosing } from "./roof-plan";
 import { addLadder, openSlabForStairs } from "./stairs";
 import { buildWallChain, type WallStyle } from "./walls";
@@ -21,18 +23,39 @@ export type RoomPlan = { outline: readonly FlatPoint[]; y: number; walls: WallSt
 export function buildRoom(document: WorldDocument, plan: RoomPlan, makeId: MakeId): NodeEdits {
   const frame = findOutlineFrame(plan.outline);
   const { settings, levelId } = ensureLevel(document.settings, plan.y, plan.walls.height, makeId);
-  const home = findBuildingZone(document.nodes, [frame.center[0], plan.y, frame.center[1]]);
+  const wings = listWings(frame);
+  const home = findHome(document.nodes, wings, plan.y);
   const buildWalls = (group: string) => buildWallChain(plan.outline, true, plan.y, plan.walls, makeId, { group, level: levelId });
   const below = home?.group && isOverWholeTop(buildWalls(""), findTopWalls(document.nodes, home.group)) ? home.group : null;
   const group = below ?? plan.group;
   const walls = buildWalls(group);
   const floors = plan.floor ? buildFloor(frame, plan.y + FLOOR_LIFT_MM, plan.floor, makeId, { group, level: levelId, name: "Підлога" }) : [];
   if (below) return { settings, put: [...walls, ...openForStairs(floors, listGroup(document.nodes, below), makeId), ...raiseTop(document.nodes, below, plan.y, plan.walls.height)] };
-  const zone: ZoneNode = home ? growZone(home, plan.y, plan.y + plan.walls.height) : {
-    id: makeId("zone"), kind: "zone", at: [frame.center[0], plan.y - ZONE_BELOW_MM, frame.center[1]], yaw: frame.yaw, size: [frame.width, plan.walls.height + ZONE_BELOW_MM, frame.depth], use: "interior", name: plan.name, group: plan.group,
-  };
-  return { settings, put: [...walls, ...floors, zone] };
+  const zones = home ? findWholeBuilding(document.nodes, home).map((zone) => growZone(zone, plan.y, plan.y + plan.walls.height)) : wings.map((wing) => buildZone(wing, frame.yaw, plan, makeId));
+  return { settings, put: [...walls, ...floors, ...zones] };
 }
+
+type Wing = { center: FlatPoint; width: number; depth: number };
+
+/// Кожне прямокутне крило має свою зону: одна спільна накрила б і двір у куті Г-подібного дому. Косий план лишається з однією.
+function listWings(frame: OutlineFrame): Wing[] {
+  if (isSlanted(frame)) return [frame];
+  return splitOutline(frame).map(({ x, z, w, d }) => {
+    const flat = rotateFlat(x, z, frame.yaw);
+    return { center: [frame.center[0] + flat.x, frame.center[1] + flat.z], width: w, depth: d };
+  });
+}
+
+const buildZone = ({ center: [x, z], width, depth }: Wing, yaw: number, { y, walls, name, group }: RoomPlan, makeId: MakeId): ZoneNode =>
+  ({ id: makeId("zone"), kind: "zone", at: roundVec([x, y - ZONE_BELOW_MM, z]), yaw, size: roundVec([width, walls.height + ZONE_BELOW_MM, depth]), use: "interior", name, group });
+
+/// План стоїть у будівлі, коли в ній усі його крила: центр Г-подібного плану може лежати надворі.
+function findHome(nodes: readonly WorldNode[], wings: readonly Wing[], y: number): ZoneNode | null {
+  const [home, ...rest] = wings.map(({ center: [x, z] }) => findBuildingZone(nodes, [x, y, z]));
+  return home && rest.every((zone) => zone?.group === home.group) ? home : null;
+}
+
+const findWholeBuilding = (nodes: readonly WorldNode[], home: ZoneNode) => groupBuildingZones(nodes.filter(isBuildingZone)).find((zones) => zones.includes(home)) ?? [home];
 
 /// Стіни над усією верхівкою будівлі — її наступний поверх. Менша вежа лишається окремою будівлею й накривається своїм дахом.
 function isOverWholeTop(upper: readonly WallNode[], top: readonly WallNode[]): boolean {
@@ -104,7 +127,7 @@ export function growZone(zone: ZoneNode, from: number, to: number): ZoneNode {
   return bottom === zone.at[1] && top === zone.at[1] + zone.size[1] ? zone : { ...zone, at: [zone.at[0], bottom, zone.at[2]], size: [zone.size[0], top - bottom, zone.size[2]] };
 }
 
-const isWall = (node: WorldNode): node is WallNode => node.kind === "wall" && node.top !== "rail";
+export const isWall = (node: WorldNode): node is WallNode => node.kind === "wall" && node.top !== "rail";
 export const topOf = (wall: WallNode) => wall.at[1] + wall.size[1];
 export const listGroup = (nodes: readonly WorldNode[], group: string) => nodes.filter((node) => node.group === group);
 
@@ -138,7 +161,8 @@ function raiseTop(nodes: readonly WorldNode[], group: string, y: number, height:
   const members = listGroup(nodes, group);
   const roofs = listTopRoofs(members, y).map((roof) => ({ ...roof, at: [roof.at[0], roof.at[1] + height, roof.at[2]] as Vec3Mm }));
   const zones = members.filter(isInterior).map((zone) => growZone(zone, y, y + height + (roofs.length ? zone.at[1] + zone.size[1] - y : 0)));
-  return [...lower, ...roofs, ...zones];
+  const chimneys = listOwnChimneys(nodes, listChimneyRoofs(listTopRoofs(members, y))).map((node) => ({ ...node, at: [node.at[0], node.at[1] + height, node.at[2]] as Vec3Mm }));
+  return [...lower, ...roofs, ...zones, ...chimneys];
 }
 
 /// Навіс при стіні живе сам: поверх його не піднімає, а новий дах не знімає.

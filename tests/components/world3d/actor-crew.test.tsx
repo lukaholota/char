@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { Group, Mesh, PerspectiveCamera, Vector3, type Material } from "three";
+import { BoxGeometry, GreaterDepth, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3, type Material } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { ModelStore } from "@/components/games/world3d/assets/model-loader";
+import { holdWorld } from "@/components/games/world-hold";
 import { listWorldPeople, type WorldPerson } from "@/components/games/world3d/actors/people";
 import type { HeroKit } from "@/components/games/world3d/hero/hero-kit";
 import type { WorldStage } from "@/components/games/world3d/world-stage";
@@ -15,6 +16,16 @@ function buildFigure(kind: string) {
   figures.push(figure);
   return figure;
 }
+const watching = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@/components/games/world-hold", async (load) => {
+  const real = await load<typeof import("@/components/games/world-hold")>();
+  const watchWorldHold: typeof real.watchWorldHold = (listener) => {
+    const off = real.watchWorldHold(listener);
+    watching.count += 1;
+    return () => { watching.count -= 1; off(); };
+  };
+  return { ...real, watchWorldHold };
+});
 const tellError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { error: tellError } }));
 const rings = vi.hoisted((): number[] => []);
@@ -51,7 +62,7 @@ function openCrew(view: WorldActorView, settle = async () => {}, thrift = 0, spa
   const wake = vi.fn();
   const follow = vi.fn();
   const refreshAround = vi.fn();
-  const stage = { waters: { follow }, lamps: { refreshAround }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
+  const stage = { waters: { follow }, lamps: { refreshAround }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isWhole: true, isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: document.createElement("div"), isCalm: false, wake });
   crew.show([view], PEOPLE, null);
   const readFigure = () => crew.find("creature:1")!.figure as unknown as ReturnType<typeof buildFigure>;
@@ -79,6 +90,43 @@ it("тінь від ліхтарів оновлює той, хто йде, — �
   expect(show(0.1)).toEqual([3, 3]);
 });
 
+it("прибрані фігури паузи більше не слухають", () => {
+  const before = watching.count;
+  const { crew } = openCrew(buildView());
+  expect(watching.count).toBe(before + 1);
+  crew.dispose();
+  expect(watching.count).toBe(before);
+});
+
+it("поки світ закрито вікном, стан міняється одразу й без падіння на очах, а хто йшов — уже дійшов", () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+  const health = { current: 9, max: 9 };
+  const standing = { ...person, health } as unknown as WorldPerson;
+  const down = { ...standing, isDown: true, health: { current: 0, max: 9 } } as unknown as WorldPerson;
+  const move = { points: [[0, 0, 0], [6000, 0, 0]], durationMs: 3000, ageMs: 0, mode: "walk" } as unknown as WorldActorMove;
+  const walking = buildView({ at: [6000, 0, 0], move });
+  const { crew, readFigure } = openCrew(walking);
+  const step = () => crew.update(0.1, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  crew.show([walking], new Map([["creature:1", standing]]), null);
+  step();
+  crew.hold("creature:1");
+  crew.show([walking], new Map([["creature:1", down]]), null);
+  expect(readFigure().setDown).not.toHaveBeenCalled();
+  const release = holdWorld("майстерня");
+  expect(readFigure().setDown.mock.calls).toEqual([[true, true]]);
+  crew.show([walking], new Map([["creature:1", standing]]), null);
+  expect(readFigure().setDown.mock.lastCall).toEqual([false, true]);
+  expect(crew.find("creature:1")!.spot.x).toBeLessThan(1);
+  clock.mockReturnValue(2000);
+  release();
+  expect(crew.find("creature:1")!.spot.x).toBeCloseTo(2.2, 1);
+  const again = holdWorld("майстерня");
+  clock.mockReturnValue(9000);
+  again();
+  expect([crew.find("creature:1")!.spot.x, crew.find("creature:1")!.walk]).toEqual([6, null]);
+  clock.mockRestore();
+});
+
 it("фігура, яку прибрали, сховали чи замінили, не лишає тіні від ліхтарів", () => {
   let isHidden = false;
   const { crew, refreshAround, stage } = openCrew(buildView({ at: [3000, 0, 0] }));
@@ -100,6 +148,32 @@ it("фігура, яку прибрали, сховали чи замінили,
   refreshAround.mockImplementation((spot: Vector3) => seen.push(spot.x));
   crew.show([], PEOPLE, null);
   expect(seen).toEqual([3, 3]);
+});
+
+it("крізь землю просвічує лише власний герой: союзника, ворога й нічию істоту обрис не видає", () => {
+  let hit: { supportId: string } | null = { supportId: "land" };
+  const { crew, scene, stage } = openCrew(buildView(), undefined, 0, { findRayHit: () => hit });
+  Object.assign(stage, { nodes: [{ id: "land", kind: "terrain" }] });
+  Object.assign(stage.cutaway, { isWhole: false, skipRock: (from: unknown) => from, findTopLimit: () => Infinity });
+  const countDrawn = () => {
+    let count = 0;
+    scene.traverseVisible((part) => { if (part instanceof Mesh && part.material.depthFunc === GreaterDepth) count += 1; });
+    return count;
+  };
+  const countShapes = (tone: WorldPerson["tone"]) => {
+    crew.show([buildView()], new Map([["creature:1", { ...person, tone }]]), null);
+    const { root } = crew.find("creature:1")!.figure;
+    if (!root.children.length) root.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
+    crew.update(0.1, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+    return countDrawn();
+  };
+  expect((["foe", "neutral", "ally", "own", "foe", "own"] as const).map(countShapes)).toEqual([0, 0, 0, 1, 0, 1]);
+  hit = null;
+  expect(countShapes("own")).toBe(0);
+  hit = { supportId: "land" };
+  expect(countShapes("own")).toBe(1);
+  crew.show([], PEOPLE, null);
+  expect(countDrawn()).toBe(0);
 });
 
 it("розріз ховає чужих на іншому поверсі, а всіх своїх — героїв і керованих істот — ніколи, крім погляду їхніми очима", () => {
@@ -400,30 +474,31 @@ describe("модель героя", () => {
   });
 
   /// Матеріал, що пішов останнім, забирає шейдери: нові герої збирали б їх посеред кадру.
-  it("прогрітий герой живе поза сценою, доки світ відкритий, і зникає разом із ним", async () => {
+  /// Коли запалюють лампи, збирають шейдери лише того, що є в сцені.
+  it("прогрітий герой живе схованим у сцені, доки світ відкритий, і зникає разом із ним", async () => {
     const { crew, scene, readFigure, warmth } = openWarming();
     const first = figures.at(-1)!;
     warmth.resolve();
     await vi.waitFor(() => expect(readFigure().kind).toBe("hero"));
-    expect([first.dispose.mock.calls.length, scene.children.includes(first.root)]).toEqual([0, false]);
+    expect([first.dispose.mock.calls.length, scene.children.includes(first.root), first.root.visible]).toEqual([0, true, false]);
     crew.dispose();
     expect(first.dispose).toHaveBeenCalledOnce();
   });
 
-  it("гріє обидва роди волосся, хоч би яким був перший герой, і прибирає їх разом зі світом", async () => {
+  it("гріє волосся, навіть коли перший герой голений, і прибирає зразок разом зі світом", async () => {
     const { crew, readFigure, warmth } = openWarming();
     const strands: Mesh[] = [];
     figures.at(-1)!.root.traverse((part) => { if (part instanceof Mesh) strands.push(part); });
     const materials = strands.map(({ material }) => material as Material);
-    expect(strands.map(({ castShadow }) => castShadow)).toEqual([true, true]);
-    expect(materials.map(({ alphaToCoverage, transparent }) => [alphaToCoverage, transparent])).toEqual([[false, true], [true, false]]);
+    expect(strands.every(({ castShadow }) => castShadow)).toBe(true);
+    expect(materials.map(({ alphaToCoverage, transparent }) => [alphaToCoverage, transparent])).toEqual([[true, false], [true, false]]);
     const drop = vi.fn();
     materials.forEach((material) => material.addEventListener("dispose", drop));
     warmth.resolve();
     await vi.waitFor(() => expect(readFigure().kind).toBe("hero"));
     expect(drop).not.toHaveBeenCalled();
     crew.dispose();
-    expect(drop).toHaveBeenCalledTimes(2);
+    expect(drop).toHaveBeenCalledTimes(materials.length);
   });
 
   it("питає про опору двічі: де стояти — без крутого схилу, а де лізти — разом із ним", async () => {
@@ -482,6 +557,14 @@ it("хто чекає своєї черги в загоні, стоїть на �
   expect(readBearing().speed).toBeCloseTo(3, 1);
 });
 
+it("фігура знає, наскільки широкий той, кого вона бʼє", () => {
+  const { crew, readFigure } = openCrew(buildView());
+  const target = new Vector3(0, 1, 2);
+  crew.act("creature:1", "slash", target, 1.5);
+  crew.update(0.1, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  expect(readFigure().update.mock.calls.at(-1)?.[0]).toMatchObject({ lookAt: target, lookRadius: 1.5 });
+});
+
 it("постріл повертає мить, коли відпускають тятиву, — нею заміряно рух самої фігури", () => {
   const { crew, readFigure } = openCrew(buildView());
   readFigure().play.mockReturnValue(0.4);
@@ -509,5 +592,40 @@ describe("ощадність «Авто» на далеких фігурах", (
   it("близькі, ті, що йдуть, і всі без ощадності — щокадру", () => {
     const move = { points: [[0, 0, 0], [3000, 0, 0]], durationMs: 4000, ageMs: 0, mode: "walk" } as unknown as WorldActorMove;
     expect([playSecond(1, 6), playSecond(0, 20), playSecond(2, 20, buildView({ at: [3000, 0, 0], move }))].map(({ count }) => count)).toEqual([60, 60, 60]);
+  });
+});
+
+describe("хто тримає свою будівлю відкритою", () => {
+  const [own, ally, foe] = ["hero:1", "hero:2", "creature:3"];
+  const toneOf = (key: string) => (key === own ? "own" : key === ally ? "ally" : "foe");
+  const people = new Map([own, ally, foe].map((key) => [key, { ...PEOPLE.get("creature:1")!, tone: toneOf(key), isMine: key === own } as WorldPerson]));
+  const camera = new PerspectiveCamera(90, 1, 0.1, 100);
+  const openTrio = (isMaster: boolean, turnKey: string | null = null) => {
+    const { crew, stage } = openCrew(buildView());
+    Object.assign(stage, { isMaster });
+    crew.show([own, ally, foe].map((key) => buildView({ key, at: [0, 0, 0] })), people, turnKey);
+    return (selectedKey: string | null = null, x = 0) => {
+      crew.mark({ selectedKey });
+      camera.position.set(x, 0.5, 10);
+      camera.updateMatrixWorld();
+      return crew.listLeaders(camera).map(({ key }) => key);
+    };
+  };
+
+  it("гравцеві — свій герой і той, чий хід, а чужий вибір нічого не міняє", () => {
+    expect(openTrio(false)()).toEqual([own]);
+    expect(openTrio(false)(foe)).toEqual([own]);
+    expect(openTrio(false, foe)()).toEqual([own, foe]);
+  });
+
+  it("майстрові — лише його вибір або чийсь хід", () => {
+    expect(openTrio(true)()).toEqual([]);
+    expect(openTrio(true)(foe)).toEqual([foe]);
+    expect(openTrio(true, ally)(foe)).toEqual([foe, ally]);
+  });
+
+  it("на краю кадру не блимає: вийти треба далі, ніж повернутися", () => {
+    const list = openTrio(false);
+    expect([0, 10.5, 11.5, 10.5, 9].map((x) => list(null, x).length)).toEqual([1, 1, 0, 0, 1]);
   });
 });

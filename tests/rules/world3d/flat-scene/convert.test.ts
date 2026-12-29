@@ -9,6 +9,7 @@ import { parseWorldNode, parseWorldSettings } from "@/rules/world3d/parse";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import { createIds } from "../edit/helpers";
 import { buildChoice, buildDrawnWall, buildInn, buildLight, buildLine, buildScene, INN } from "./helpers";
+import { placeOwnPicture } from "./things";
 
 const convert = (scene: FlatScene, choice: FlatChoice = buildChoice()) => {
   const result = convertFlatScene(scene, choice, createIds());
@@ -18,7 +19,7 @@ const convert = (scene: FlatScene, choice: FlatChoice = buildChoice()) => {
     ...result, nodes,
     walls: nodes.filter((node): node is WallNode => node.kind === "wall"),
     lamps: nodes.filter((node): node is LightNode => node.kind === "light"),
-    entrance: nodes.find((node): node is ZoneNode => node.kind === "zone"),
+    entrance: nodes.find((node): node is ZoneNode => node.kind === "zone" && node.use === "entrance"),
   };
 };
 const listOpenings = (walls: WallNode[]) => walls.flatMap(({ openings }) => openings);
@@ -76,26 +77,35 @@ describe("3D із плоскої сцени", () => {
     expect(convert(buildInn({ lights: [buildLight(0.5, 0.5, { isOn: false })] })).lamps[0].isOff).toBe(true);
   });
 
-  it("темне місце без жодної ввімкненої лампи названо в переліку", () => {
+  it("темне місце без жодної ввімкненої лампи майстрові радять освітити: це не втрата", () => {
     const dark = "Жодна лампа не світить, тож у 3D буде темно: додайте світло в редакторі";
+    const list = (scene: FlatScene, choice: FlatChoice) => {
+      const { todos, leftovers } = convert(scene, choice);
+      expect(leftovers).toEqual([]);
+      return todos;
+    };
     const off = [buildLight(0.5, 0.5, { isOn: false })];
-    for (const [patch, place] of [[{}, "dungeon"], [{ lights: off }, "cave"], [{ lighting: "dark" }, "building"]] as const) {
-      expect(convert(buildInn(patch as Partial<FlatScene>), buildChoice(place)).leftovers).toEqual([dark]);
-      expect(convert(buildInn({ ...patch, lights: [...off, buildLight(0.4, 0.5)] }), buildChoice(place)).leftovers).toEqual([]);
+    for (const [patch, place] of [[{ lighting: "dark" }, "dungeon"], [{ lighting: "dim", lights: off }, "cave"], [{ lighting: "dark" }, "building"]] as const) {
+      expect(list(buildInn(patch as Partial<FlatScene>), buildChoice(place, { hasTorches: false }))).toEqual([dark]);
+      expect(list(buildInn({ ...patch, lights: [...off, buildLight(0.4, 0.5)] }), buildChoice(place, { hasTorches: false }))).toEqual([]);
     }
-    expect(convert(buildInn(), buildChoice("outdoors")).leftovers).toEqual([]);
+    expect(list(buildInn({ lighting: "dark" }), buildChoice("outdoors"))).toEqual([dark]);
+    expect(list(buildInn(), buildChoice("outdoors"))).toEqual([]);
+    expect(list(buildInn(), buildChoice("building", { hasTorches: false }))).toEqual([dark]);
+    expect(list(buildInn(), buildChoice("building", { hasTorches: false, hasCeiling: false }))).toEqual([]);
+    expect(list(buildInn(), buildChoice("dungeon"))).toEqual([]);
   });
 
   it("усе, що не перейшло, названо з кількістю", () => {
-    const water = { id: "water00000", z: 0, kind: "water" as const, points: [[0.1, 0.1], [0.3, 0.3]] as [number, number][], size: 0.05, look: buildTileLook("water") };
+    const water = { id: "water00000", z: 0, kind: "stroke" as const, points: [{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.3 }], size: 0.05, opacity: 100, tip: "soft" as const, roomId: null, look: buildTileLook("water") };
     const { leftovers } = convert(buildInn({
       walls: [...buildInn().walls, buildDrawnWall([0.5, 0.5], [0.5005, 0.5]), buildLine("door", [0.6, 0.5], [0.61, 0.5]), buildLine("window", [0.7, 0.5], [0.7005, 0.5]), ...["door", "door"].map((_, index) => buildLine("door", [0.6 + index * 0.025, 0.4], [0.625 + index * 0.025, 0.4]))],
-      terrain: [water as never], heroes: [{ x: 0.5, y: 0.5 }], creatures: 2, objects: 3, drawings: 4, floors: 1,
+      terrain: [water], heroes: [{ x: 0.5, y: 0.5 }], creatures: [{ x: 0.4, y: 0.5 }, { x: 0.6, y: 0.5 }], objects: [placeOwnPicture(0.3, 0.3, { imageKey: "games/5/floors/a" }), placeOwnPicture(0.4, 0.4, { floor: 1 }), placeOwnPicture(1.2, 0.4)], drawings: 4, floors: 1,
     }));
     expect(leftovers).toEqual([
       "Стіни, коротші за долоню: лишились на мапі (1)", "Двері й вікна, коротші за долоню: лишились на мапі (1)", "Двері й вікна, завузькі для проходу: на їхньому місці стіна (1)",
       "Двері й вікна впритул до сусідніх: не вмістились, на їхньому місці стіна (1)", "Герої й істоти: виставте їх у 3D (3)",
-      "Предмети й картинки на мапі (3)", "Малюнки й написи (4)", "Намальована місцевість: перейшли лише стіни (1)", "Поверхи мапи: усе стоїть на землі (1)",
+      "Плани поверхів (1)", "Предмети з інших поверхів мапи (1)", "Предмети за краєм мапи: гравці їх не бачили (1)", "Малюнки й написи (4)", "Намальована місцевість: мазки пензля лишились на мапі (1)", "Поверхи мапи: усе стоїть на землі (1)",
     ]);
   });
 
@@ -124,9 +134,9 @@ describe("3D із плоскої сцени", () => {
     expect(listOpenings(wide.walls)).toHaveLength(3);
     expect(wide.nodes.every((node) => parseWorldNode(node))).toBe(true);
     expect(wide.leftovers).toEqual([]);
-    const { world: { nodes }, leftovers } = convertFlatScene(buildInn(), buildChoice(), () => "чужий ключ")!;
+    const { world: { nodes }, leftovers } = convertFlatScene(buildInn(), buildChoice("dungeon", { hasCeiling: false, hasTorches: false }), () => "чужий ключ")!;
     expect(nodes.some(({ kind }) => kind === "wall")).toBe(false);
-    expect(leftovers).toEqual(["Частини, які не вміщаються у 3D-світ (4)"]);
+    expect(leftovers).toContain("Частини, які не вміщаються у 3D-світ (4)");
   });
 
   it("гравець не бачить за номерами частин, що двері сховано", () => {

@@ -1,17 +1,28 @@
 // @vitest-environment jsdom
 import { Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { holdWorld } from "@/components/games/world-hold";
 import type { WorldContext } from "@/components/games/world3d/session/world-extension";
 import { openStaging } from "@/components/games/world3d/staging/open-staging";
 import { addGameEvents, resetLiveSession, setConnectionStatus } from "@/lib/components/game/game-session-live-store";
 import { EMPTY_GAME_ROLL } from "@/rules/game-roll";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 
+const watching = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@/components/games/world-hold", async (load) => {
+  const real = await load<typeof import("@/components/games/world-hold")>();
+  const watchWorldHold: typeof real.watchWorldHold = (listener) => {
+    const off = real.watchWorldHold(listener);
+    watching.count += 1;
+    return () => { watching.count -= 1; off(); };
+  };
+  return { ...real, watchWorldHold };
+});
 vi.mock("@/components/games/world3d/staging/float-text", () => ({ FloatText: class { show() {} update = () => false; clear() {} } }));
 
 const SESSION = 7;
-const hero = { key: "hero:1", spot: new Vector3(), radius: 0.4, figure: { height: 1.7 }, person: { isDown: false, persId: 11 }, walk: null };
-const goblin = { key: "creature:9", spot: new Vector3(1.5, 0, 0), radius: 0.4, figure: { height: 1 }, person: { isDown: false, creatureId: 9 }, walk: null };
+const hero = { key: "hero:1", spot: new Vector3(), radius: 0.4, figure: { height: 1.7 }, view: { look: null }, person: { isDown: false, persId: 11 }, walk: null };
+const goblin = { key: "creature:9", spot: new Vector3(1.5, 0, 0), radius: 0.4, figure: { height: 1 }, view: { look: null }, person: { isDown: false, creatureId: 9 }, walk: null };
 const view = { creatures: [{ id: 9, ruleset: "RULES_2014" }], combat: null, members: [{ role: "PLAYER", persId: 11, persName: "Каель", userId: 3, heroId: 1 }] };
 
 const buildCast = (seq: number, spell: string) =>
@@ -23,13 +34,14 @@ const buildGoblinRoll = (seq: number, kind: "attack" | "damage") =>
 function openScene(isReady = () => true) {
   const [cancelEffect, cancelSound] = [vi.fn(), vi.fn()];
   const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, cancel: cancelEffect }));
+  const playSound = vi.fn(() => cancelSound);
   const crew = { act: vi.fn((_key: string, _act: string) => 0), hold: vi.fn(), release: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
-  const staging = openStaging({ world: { sceneId: 1 }, crew, effects: { play, isReady, prepare: () => ({ windup: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: () => cancelSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
+  const staging = openStaging({ world: { sceneId: 1 }, crew, effects: { play, isReady, prepare: () => ({ windup: 0, impact: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: playSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
   const playOut = () => {
     for (let step = 0; step < 200; step += 1) staging.update!(0.1);
     return play.mock.calls.map(([cue]) => cue.spell);
   };
-  return { staging, playOut, play, crew, cancelEffect, cancelSound };
+  return { staging, playOut, play, crew, cancelEffect, cancelSound, playSound };
 }
 
 beforeEach(() => resetLiveSession(SESSION));
@@ -81,6 +93,56 @@ describe("черга показів", () => {
     expect(crew.release).toHaveBeenCalledTimes(releases);
     addGameEvents(SESSION, [{ ...buildCast(12, ""), roll: EMPTY_GAME_ROLL, cancelsSeq: 9 } as GameRollEventView]);
     expect(cancelEffect).toHaveBeenCalledTimes(1);
+    staging.dispose();
+  });
+});
+
+describe("світ закрито майстернею", () => {
+  it("удар під паузою чути, стану він не тримає, а після неї його не показують", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut, crew, playSound } = openScene();
+    const release = holdWorld("майстерня");
+    addGameEvents(SESSION, [buildGoblinRoll(30, "attack"), buildGoblinRoll(31, "damage")]);
+    expect(playSound).toHaveBeenCalledTimes(1);
+    expect(crew.hold).not.toHaveBeenCalled();
+    release();
+    expect(playOut()).toEqual([]);
+    expect(crew.act).not.toHaveBeenCalled();
+    addGameEvents(SESSION, [buildCast(32, "Shield")]);
+    expect(playOut()).toEqual(["shield"]);
+    staging.dispose();
+  });
+
+  it("показ і черга, які застала пауза, минають разом із нею, і цілі відпущено одразу", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut, crew, play, cancelEffect } = openScene();
+    addGameEvents(SESSION, [buildGoblinRoll(33, "attack"), buildCast(34, "Shield")]);
+    staging.update!(0.1);
+    staging.update!(0.05);
+    const release = holdWorld("майстерня");
+    expect(cancelEffect).toHaveBeenCalledTimes(1);
+    expect(crew.release).toHaveBeenCalledTimes(crew.hold.mock.calls.length);
+    release();
+    playOut();
+    expect(play).toHaveBeenCalledTimes(1);
+    staging.dispose();
+  });
+
+  it("закритий показ паузи більше не слухає", () => {
+    const before = watching.count;
+    const { staging } = openScene();
+    expect(watching.count).toBe(before + 1);
+    staging.dispose();
+    expect(watching.count).toBe(before);
+  });
+
+  it("гурт подій після обриву звʼязку не гримить усім гуртом", () => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playSound } = openScene();
+    const release = holdWorld("майстерня");
+    addGameEvents(SESSION, Array.from({ length: 7 }, (_, index) => buildCast(40 + index, "Shield")));
+    expect(playSound).not.toHaveBeenCalled();
+    release();
     staging.dispose();
   });
 });

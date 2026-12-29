@@ -27,7 +27,7 @@ def paint_skin(packs: Path, out: Path) -> list:
     triangles, uv_index = split_triangles(base, "body")
     with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
         body = paint_body(pool, packs, out, spread_on_atlas(spots, np.zeros((len(spots), 1)), triangles, base.uvs, uv_index, BODY_WINDOW), marks)
-        return [paint_grain(out), *body, *paint_hands(pool, packs, out, marks)]
+        return [*paint_grain(out), *body, *paint_hands(pool, packs, out, marks)]
 
 
 def paint_hands(pool: ProcessPoolExecutor, packs: Path, out: Path, marks: dict) -> list:
@@ -66,25 +66,41 @@ def find_lips(base: Mesh, data: Path) -> list:
     return sorted({corner[0] for corner in corners if mask[min(int((1 - base.uvs[corner[1]][1]) * side), side - 1), min(int(base.uvs[corner[1]][0] * side), side - 1)] > 127})
 
 
-def paint_grain(out: Path) -> dict:
+def paint_grain(out: Path) -> list:
     """Безшовна дрібна сітка шкіри: RG — нахил, B — цятки щетини."""
-    side, cells = 512, 34
+    side = 1024
     y, x = np.mgrid[0:side, 0:side] / side
-    height = find_tile_cells(x, y, cells, 5) + 0.6 * find_tile_cells(x, y, cells * 2, 9)
-    slope = [(np.roll(height, -1, axis) - np.roll(height, 1, axis)) * side / cells * 0.16 for axis in (1, 0)]
-    dots = smooth(0.34, 0.12, find_tile_cells(x, y, 26, 13))
+    sway = [sum(np.sin(2 * np.pi * (x * a + y * b) + c) for a, b, c in waves) * 0.0016 for waves in (((3, 5, 0.4), (-7, 4, 2.1)), ((5, -3, 1.3), (4, 8, 4.0)))]
+    x, y = (x + sway[0]) % 1, (y + sway[1]) % 1
+    wide, thin = find_tile_furrows(x, y, 56, 5), find_tile_furrows(x, y, 118, 9)
+    pores = smooth(0.42, 0.08, find_tile_cells(x, y, 30, 21))
+    height = 1.0 * smooth(0, 0.42, wide) + 0.45 * smooth(0, 0.5, thin) - 1.5 * pores
+    slope = [(np.roll(height, -1, axis) - np.roll(height, 1, axis)) * 0.62 for axis in (1, 0)]
+    dots = smooth(0.34, 0.12, find_tile_cells(x, y, 52, 13))
     image = np.stack([0.5 - slope[0], 0.5 + slope[1], dots], -1)
-    return write_image(out / "skin-grain.webp", image, 66)
+    light = image.reshape(side // 4, 4, side // 4, 4, 3).mean((1, 3))
+    return [write_image(out / "skin-grain.webp", image, 66), write_image(out / "skin-grain-256.webp", light, 66)]
 
 
 def find_tile_cells(x: np.ndarray, y: np.ndarray, cells: int, salt: int) -> np.ndarray:
+    return find_tile_pair(x, y, cells, salt)[0]
+
+
+def find_tile_furrows(x: np.ndarray, y: np.ndarray, cells: int, salt: int) -> np.ndarray:
+    """Нуль на межі між двома комірками: так ідуть борозни між острівцями шкіри."""
+    nearest, second = find_tile_pair(x, y, cells, salt)
+    return second - nearest
+
+
+def find_tile_pair(x: np.ndarray, y: np.ndarray, cells: int, salt: int) -> tuple[np.ndarray, np.ndarray]:
     points = np.random.default_rng(salt).random((cells, cells, 2))
-    nearest = np.full(x.shape, 9.0)
+    nearest, second = np.full(x.shape, 9.0), np.full(x.shape, 9.0)
     for across, up in np.ndindex(3, 3):
         cx, cy = np.floor(x * cells) + across - 1, np.floor(y * cells) + up - 1
         point = points[cy.astype(int) % cells, cx.astype(int) % cells]
-        nearest = np.minimum(nearest, np.hypot(x * cells - cx - point[..., 0], y * cells - cy - point[..., 1]))
-    return nearest
+        far = np.hypot(x * cells - cx - point[..., 0], y * cells - cy - point[..., 1])
+        nearest, second = np.minimum(nearest, far), np.minimum(second, np.maximum(nearest, far))
+    return nearest, second
 
 
 def read_mask(path: Path, window: Window) -> np.ndarray:
@@ -129,9 +145,10 @@ def paint_layers(atlas: Atlas, masks: dict, marks: dict) -> dict:
     sides = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], axis=-1)
     zones = find_zones(p, sides, atlas, masks, marks)
     freckles = paint_freckles(p, sides, marks)
-    blotches = find_clouds(p, 0.035, 4, 3)
-    speckle = find_clouds(p, 0.0035, 3, 11)
-    vessels = np.clip(find_clouds(p, 0.012, 3, 23) * 1.8 - 0.6, 0, 1)
+    arm = smooth(0.17, 0.24, sides[..., 0])
+    find_even = lambda size, octaves, salt: find_clouds(p, size, octaves, salt) * (1 - arm) + find_clouds(sides, size, octaves, salt) * arm  # noqa: E731
+    blotches, speckle = find_even(0.035, 4, 3), find_even(0.0035, 3, 11)
+    vessels = np.clip(find_even(0.012, 3, 23) * 1.8 - 0.6, 0, 1)
     height = paint_relief(p, sides, marks)
     light = 1 + (blotches - 0.5) * 0.16 + (speckle - 0.5) * 0.13 - zones["socket"] * 0.13 + zones["brightness"] - zones["nostril"] * 0.55
     light = light * (1 - masks["inside-mouth"] * 0.25) + masks["fingernails"] * 0.10 + masks["toenails"] * 0.08

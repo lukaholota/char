@@ -29,6 +29,8 @@ describe("вигляд тривалої зони", () => {
     expect(shown.map(({ id }) => id)).toEqual([2, 3, 4]);
     expect(shown.map(({ look }) => look.cloud !== null)).toEqual([true, true, false]);
     expect(shown[2].look.wash).toBe("light");
+    const crowded = [zone(1, "insect-plague"), zone(2, "moonbeam"), zone(3, "zone-of-truth"), zone(4, "cloudkill"), zone(5, "fog-cloud")];
+    expect(chooseShownZones(crowded, { zones: 4, clouds: 2 }).map(({ id, look }) => [id, look.cloud !== null])).toEqual([[4, true], [5, true], [1, false], [2, false]]);
     expect(chooseShownZones([zone(1, "create-bonfire")], { zones: 1, clouds: 0 })[0].look).toMatchObject({ cloud: null, wash: "scorch" });
   });
 });

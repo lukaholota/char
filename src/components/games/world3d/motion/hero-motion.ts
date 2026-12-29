@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { EMOTES } from "@/rules/world3d/emotes";
 import type { WorldMoveMode } from "@/rules/world3d/path";
 import { Footing } from "./footing";
 import { ElbowAnchor } from "./elbow-anchor";
@@ -20,13 +21,20 @@ export { ACTS, type ActName } from "./hero-acts";
 /// stance — поза на місці; keepsArms — частка, з якою руки тримають її й на ходу; holds — які долоні стиснуті на речі; acts — рухи саме цієї зброї замість загальних; plants — у спокої права рука впирає держак у землю; restsOnHilt — ліва лежить на руківʼї в піхвах.
 export type Carry = { stance: ClipName; keepsArms?: number; holds: Record<Side, boolean>; plants?: boolean; restsOnHilt?: boolean; acts?: Partial<Record<ActName, Act>> };
 /// way — як сервер веде героя; пішки — якщо не сказано. stride — найдовший крок у метрах, коли сходи не дають ступити ширше.
-export type Bearing = Stand & { speed: number; way?: WorldMoveMode; sneaks?: boolean; stride?: number; lookAt?: Vector3 | null; lungeLimit?: number };
+export type Bearing = Stand & { speed: number; way?: WorldMoveMode; sneaks?: boolean; stride?: number; lookAt?: Vector3 | null; lookRadius?: number };
 /// plants — наскільки держак упертий у землю, drops — наскільки зброя випала з рук на підлогу, still — наскільки герой спокійно стоїть у стійці stance, moving — наскільки він іде;
 /// grips — наскільки ліва рука зараз на держаку, isArmed — чи дія вимагає зброї в руках, string — наскільки пальці тримають тятиву, null — лук спущений.
 export type HandsFacts = { plants: number; drops: number; still: number; moving: number; grips: number; isArmed: boolean; stows?: boolean; string: number | null; stance: ClipName; findFloor: (x: number, z: number) => number };
-type Running = { act: Act; seconds: number; length: number; fade: number; from: number };
+type Running = { act: Act; seconds: number; length: number; fade: number; from: number; room: number };
 
 const FADE = { in: 0.2, out: 0.32 };
+/// Кубики вже впали, тож довгий замах закляття, пострілу й кидка починається з середини. Удар зблизька — цілий: крок до цілі має вміститися.
+const MOST_WINDUP = 0.38;
+const SHORTENED: ReadonlySet<ActName> = new Set(["cast", "shoot", "throw"]);
+/// Крок до цілі під час удару: найбільше most метрів, закінчений до by частки шляху до дотику. Тулуб займає body радіуса ворога, а Середній — той, чий радіус невідомий.
+const LUNGE = { most: 1.25, by: 0.85, body: 0.4, radius: 0.4 };
+/// Емоцію хід перериває, а дію бою — ні: удар на бігу має дійти до цілі.
+const EMOTE_ACTS: ReadonlySet<ActName> = new Set(EMOTES.map(({ act }) => act));
 const STANCE_SECONDS = 0.35;
 const NOCK_SECONDS = 0.1;
 /// Долоня не кидається на держак чи на пояс тієї ж миті, коли змінилася стійка.
@@ -79,6 +87,7 @@ export class HeroMotion {
   /// Наскільки тіло лежить непритомне: стопи його вже чи ще не тримають.
   private fallenShare = 0;
   private wasBusy = false;
+  private isEmoting = false;
   private stows = false;
   /// Якими кінцівки показали минулого кадру: хват, опора й обхід тулуба накладаються вже після обмеження пози.
   private readonly limbs: Record<string, Quaternion[]> = {};
@@ -160,12 +169,31 @@ export class HeroMotion {
 
   /// Повертає секунди до дотику: ефект, звук і число шкоди чекають саме на нього.
   play(name: ActName): number {
-    const own = this.prone.isProne ? (name === "rise" ? RISE_TO_KNEE : PRONE_ACTS[name]) : null;
-    if (own === RISE_TO_KNEE && this.act?.act === PRONE_ACTS.fall) {
+    const act = this.pickAct(name);
+    if (act === RISE_TO_KNEE && this.act?.act === PRONE_ACTS.fall) {
       this.rest();
       return 0;
     }
-    return this.start(own ?? this.carry.acts?.[name] ?? ACTS[name]);
+    const contact = this.start(act, this.findSkip(name, act));
+    this.isEmoting = EMOTE_ACTS.has(name);
+    return contact;
+  }
+
+  /// Ті самі секунди наперед, без руху: захист має початися раніше за чужий дотик.
+  findContact(name: ActName): number {
+    const act = this.pickAct(name);
+    return act.contact * this.findLength(act) - this.findSkip(name, act);
+  }
+
+  private findSkip = (name: ActName, act: Act) => (SHORTENED.has(name) ? Math.max(0, act.contact * this.findLength(act) - MOST_WINDUP) : 0);
+
+  private pickAct(name: ActName): Act {
+    const own = this.prone.isProne ? (name === "rise" ? RISE_TO_KNEE : PRONE_ACTS[name]) : null;
+    return own ?? this.carry.acts?.[name] ?? ACTS[name];
+  }
+
+  private findLength(act: Act): number {
+    return Math.min(act.until ?? Infinity, act.clips.reduce((sum, clip) => sum + findClipSeconds(this.motion, clip), 0)) / (act.rate ?? 1);
   }
 
   /// Збитий з ніг лягає на лікті й повзе, доки не підведеться. isInstant — таким герой уже увійшов у світ.
@@ -177,12 +205,13 @@ export class HeroMotion {
     this.shown = null;
   }
 
-  start(act: Act): number {
-    const length = Math.min(act.until ?? Infinity, act.clips.reduce((sum, clip) => sum + findClipSeconds(this.motion, clip), 0)) / (act.rate ?? 1);
+  start(act: Act, skip = 0): number {
+    this.isEmoting = false;
+    const length = this.findLength(act);
     if (this.act) this.leaving = this.act;
     /// Кадри ще завантажуються: герой лишається у стійці, а звук, число й слід влучання йдуть своїм часом.
-    this.act = hasFrames(this.motion, act.clips) ? { act, seconds: 0, length, fade: 0, from: this.lunge } : null;
-    return act.contact * length;
+    this.act = hasFrames(this.motion, act.clips) ? { act, seconds: skip, length, fade: 0, from: this.lunge, room: 0 } : null;
+    return act.contact * length - skip;
   }
 
   rest() {
@@ -219,6 +248,7 @@ export class HeroMotion {
     this.speed += (bearing.speed / rig.leg - this.speed) * (1 - Math.exp(-seconds * 10));
     if (this.travel.share === 1) this.gait.halt();
     const isGoing = bearing.speed / rig.leg > STANDING;
+    if (isGoing && this.isEmoting) this.rest();
     const moving = this.moving = this.gait.step(this.travel.share ? bearing.speed / rig.leg : this.speed, isGoing, seconds, this.walk, bearing.sneaks, bearing.stride && bearing.stride / rig.leg);
     this.hands.relax(this.walk);
     const stood = bearing.sneaks ? "crouch" : stance;
@@ -235,7 +265,7 @@ export class HeroMotion {
     this.leaving = this.layAct(this.leaving, seconds, moving, false, bearing);
     this.act = this.layAct(this.act, seconds, moving, true, bearing);
     this.easeHands(stood, seconds);
-    this.hands.close(pose, holds);
+    this.hands.close(pose, this.act?.act.freeLeft ? { ...holds, l: false } : holds);
     if (this.carry.restsOnHilt) this.hands.closeLeft(pose, this.ease.still);
     if (this.shown && !(this.act?.act.armed || this.act?.act.fast)) limitTurns(pose, this.shown, (this.travel.share ? 0.6 : 1) * EASY_TURN * seconds, moving === 1 && !this.travel.share ? this.upperBody : this.whole);
     this.shown = copyPose(pose, this.shown ?? createPose(motion));
@@ -315,14 +345,18 @@ export class HeroMotion {
     const clip = act.clips.find((name) => { const whole = findClipSeconds(this.motion, name); if (left <= whole + 1e-4) return true; left -= whole; return false; }) ?? act.clips[act.clips.length - 1];
     sampleClip(this.motion, clip, Math.min(left, findClipSeconds(this.motion, clip)), this.spare);
     const travel = this.spare.move[2];
-    if (Math.abs(travel) > 0.3 && !act.stays) {
-      this.spare.move[2] = Math.sign(travel) * 0.3;
-      const limit = this.prone.share ? 0 : bearing.lungeLimit ?? 0.7;
-      const goal = running.from + (travel - Math.sign(travel) * 0.3) * this.rig.leg;
-      if (isCurrent && !leaves) this.lunge = near(this.lunge, Math.max(-limit, Math.min(limit, goal)), seconds * 4 * this.rig.leg);
-    }
+    if (Math.abs(travel) > 0.3 && !act.stays) this.spare.move[2] = Math.sign(travel) * 0.3;
+    if (act.reach) this.stepToTarget(running, act.reach, bearing, isCurrent && !leaves);
     mixPose(this.pose, this.spare, smooth(running.fade), this.maskLegs(act.onlyArms ? 1 : Math.max(moving, act.isLow ? 0 : this.prone.share, this.travel.floatShare), act.onlyArms ? this.travel.floatShare : 0));
     return running;
+  }
+
+  /// Удар дістає на reach довжин ноги: коротшою зброєю герой ступає ближче. Погляд відпускає ціль раніше, ніж скінчиться удар, тож місце памʼятаємо.
+  private stepToTarget(running: Running, reach: number, { spot, lookAt, lookRadius = LUNGE.radius }: Bearing, isStriking: boolean) {
+    if (lookAt) running.room = Math.max(0, Math.min(LUNGE.most, Math.hypot(lookAt.x - spot.x, lookAt.z - spot.z) - lookRadius * LUNGE.body - reach * this.rig.leg));
+    if (!isStriking || this.prone.share) return;
+    const share = smooth(Math.min(1, running.seconds / (running.act.contact * running.length * LUNGE.by)));
+    this.lunge = running.from + (running.room - running.from) * share;
   }
 
   /// Поки ноги йдуть чи гребуть, дія володіє лише верхом тіла; afloat — а то й самими руками: спину, що лягла на воду, тримає гребок.
@@ -340,7 +374,7 @@ export class HeroMotion {
   /// Після випаду герой відступає на своє місце кроками.
   private moveLunge({ spot, yaw }: Bearing, seconds: number): Stand {
     if (!this.act || this.act.seconds > this.act.length - FADE.out) this.lunge -= Math.sign(this.lunge) * Math.min(Math.abs(this.lunge), seconds * 1.3 * this.rig.leg);
-    return { spot: spot.clone().add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(this.lunge)), yaw };
+    return { spot: spot.clone().add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(this.lunge)), yaw, lunge: this.lunge };
   }
 
   /// Стійки нахиляють голову по-своєму, тож поворот рахується від того, куди вона вже дивиться.

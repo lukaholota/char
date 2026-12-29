@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { CombatView } from "@/rules/game-combat";
@@ -82,7 +83,28 @@ const buildView = (overrides: Partial<GameSessionView> = {}): GameSessionView =>
 const gmView = (overrides: Partial<GameSessionView> = {}) => buildView({ myUserId: 1, myRole: "GM", myPersId: null, myPersIds: [], ...overrides });
 const listItems = () => within(screen.getByRole("list", { name: "Черга ходів" })).getAllByRole("listitem");
 
+class ErrorScreen extends Component<{ children: ReactNode }> {
+  state = { hasFailed: false };
+  static getDerivedStateFromError = () => ({ hasFailed: true });
+  render = () => (this.state.hasFailed ? <p>Помилка 500</p> : this.props.children);
+}
+
 describe("трекер бою", () => {
+  it("BUG-095: зірваний запит — повідомлення, черга на місці, повтор доходить", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.startCombatAction.mockRejectedValueOnce(new Error("An unexpected response was received from the server."));
+    render(<ErrorScreen><CombatTracker view={gmView()} /></ErrorScreen>);
+    fireEvent.click(screen.getByRole("button", { name: "Почати бій" }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Помилка 500")).toBeNull();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Почати бій" })).toHaveProperty("disabled", false));
+    fireEvent.click(screen.getByRole("button", { name: "Почати бій" }));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+    expect(mocks.startCombatAction).toHaveBeenCalledTimes(2);
+    consoleError.mockRestore();
+  });
+
   it("без бою гравець нічого не бачить, а майстер бачить «Почати бій»", async () => {
     const { container } = render(<CombatTracker view={buildView()} />);
     expect(container.firstChild).toBeNull();
@@ -249,6 +271,32 @@ describe("трекер бою", () => {
     fireEvent.click(screen.getByRole("button", { name: "Завершити хід" }));
     await waitFor(() => expect(mocks.endOwnCombatTurnAction).toHaveBeenCalledWith(7, 11));
     expect(screen.getByText("Зараз ходить: Тінь · ваш хід через 2")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Завершити хід" })).toBeNull();
+  });
+
+  it("BUG-117: ходить той, кого гравець не бачить, — «Хід майстра» без кнопки, імені й лічби, у кожному вигляді смуги", () => {
+    const hidden = { ...combat, currentId: null };
+    const build = (isCompact: boolean, isFolded: boolean) => <CompactCombatContext.Provider value={isCompact}><FoldedQueueContext.Provider value={isFolded}><CombatTracker view={buildView({ combat: hidden })} /></FoldedQueueContext.Provider></CompactCombatContext.Provider>;
+    for (const [isCompact, isFolded] of [[false, false], [true, false], [false, true]]) {
+      render(build(isCompact, isFolded));
+      expect(screen.getByText("Хід майстра")).toBeTruthy();
+      expect(screen.queryByText(/ваш хід/i)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Завершити хід" })).toBeNull();
+      cleanup();
+    }
+    const waiting = { ...hidden, combatants: combat.combatants.map((entry) => (entry.id === 11 ? { ...entry, initiative: null } : entry)) };
+    render(<CombatTracker view={buildView({ combat: waiting })} />);
+    expect(screen.queryByText("Хід майстра")).toBeNull();
+    cleanup();
+    render(<CombatTracker view={buildView({ combat: { ...hidden, combatants: [] } })} />);
+    expect(screen.getByText("У черзі нікого немає")).toBeTruthy();
+  });
+
+  it("BUG-117: гравець бачить у черзі лише себе — після «Завершити хід» кнопка не вертається, доки хід не відомий", async () => {
+    render(<CombatTracker view={buildView({ combat: { ...combat, currentId: 11, combatants: combat.combatants.slice(0, 1) } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Завершити хід" }));
+    await waitFor(() => expect(mocks.endOwnCombatTurnAction).toHaveBeenCalledWith(7, 11));
+    expect(screen.getByText("Хід майстра")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Завершити хід" })).toBeNull();
   });
 

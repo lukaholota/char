@@ -14,8 +14,8 @@ const TAPER = 0.45;
 const SWELL_METERS = 2.4;
 const [NICHE, BUTTRESS] = [0.22, 0.34];
 const BUTTRESS_METERS = 0.45;
-/// Відбите світло не знає нормалі: без тіні ніша зливалася б із виступом.
-const [NICHE_SHADE, BUTTRESS_SHADE] = [-0.5, 0.16];
+/// Відбите світло не знає нормалі: без тіні ніша зливалася б із виступом. Різкіший стрибок читався б світлою смугою на всю стіну.
+const [NICHE_SHADE, BUTTRESS_SHADE] = [-0.28, 0.04];
 /// Шкіра трохи над схилом: в одній площині вони блимали б.
 const LIFT = 0.02;
 const FAR_BELOW_MM = 100_000;

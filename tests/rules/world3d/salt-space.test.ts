@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { findAimLine } from "@/rules/world3d/combat/aim-line";
 import { EMPTY_RUNTIME } from "@/rules/world3d/nodes";
 import { findWorldPath, type PathResult } from "@/rules/world3d/path";
 import { findGroundHeight } from "@/rules/world3d/edit/terrain-brush";
@@ -40,7 +39,7 @@ describe("склепіння соляної печери", () => {
     expect(fly([3000, 2000, 2000], [20_000, 4000, 2500]).ok).toBe(true);
   });
   it("до схованки ніхто не залетить повз зачинені таємні двері, а відчинені пускають", () => {
-    const open = buildWorldSpace(buildSaltWorld().nodes, { ...EMPTY_RUNTIME, openings: { "salt-secret-wall:salt-opening-1": "open" } });
+    const open = buildWorldSpace(buildSaltWorld().nodes, { ...EMPTY_RUNTIME, openings: { "salt-west-wall:salt-opening-1": "open" } });
     const secret: Vec3Mm = [-19_000, SALT_UPPER_MM + 1300, -21_500], overAltar: Vec3Mm = [0, SALT_UPPER_MM + 1300, -21_500];
     const find = (from: Vec3Mm, goal: Vec3Mm, size: "TINY" | "MEDIUM", world = space) => findWorldPath(world, { from, goal, body: findActorBody(size), mode: "fly" });
     /// Шукаємо зсередини: пошук обходить усю схованку, тож "blocked" — доказ для будь-якого місця зовні. Ззовні він лише вичерпав би свою межу.
@@ -83,8 +82,7 @@ describe("зони в печері", () => {
 describe("берег озера", () => {
   const { nodes } = buildSaltWorld();
   const lake = nodes.find(({ id }) => id === "salt-lake")!;
-  const crust = nodes.flatMap((node) => (node.kind === "prop" && node.model === "saltGrowth" ? [node] : []));
-  const bare = buildWorldSpace(nodes.filter((node) => !crust.some(({ id }) => id === node.id)), EMPTY_RUNTIME);
+  const rocks = nodes.flatMap((node) => (node.kind === "prop" && node.model === "boulder" && node.group === "Берег озера" ? [node] : []));
   const findStand = (x: number, z: number): Vec3Mm[] => space.listSurfaces(Math.round(x), Math.round(z)).slice(0, 1).map(({ y }) => [Math.round(x), y, Math.round(z)]);
   const step = (from: Vec3Mm, goal: Vec3Mm, size: string) => findWorldPath(space, { from, goal, body: findActorBody(size), mode: "walk" });
 
@@ -98,11 +96,11 @@ describe("берег озера", () => {
     });
     expect(blocked.map(([name]) => name)).toEqual([]);
   });
-  it.each(["MEDIUM", "LARGE"])("%s не застрягає ні у воді, ні на соляній кірці", (size) => {
+  it.each(["MEDIUM", "LARGE"])("%s не застрягає ні у воді, ні між камінням на березі", (size) => {
     const wet = Array.from({ length: 13 * 16 }, (_, index) => findStand(-13_500 + (index % 13) * 1000, -4500 + Math.floor(index / 13) * 1000)).flat().filter(([, y]) => y < lake.at[1]);
-    const onCrust = crust.flatMap(({ at }) => findStand(at[0], at[2]));
-    const starts = [...wet, ...onCrust].filter((at) => space.isBodyClear(at, findActorBody(size)));
-    expect(starts.length).toBeGreaterThan(90);
+    const byRocks = rocks.flatMap(({ at }) => [[-900, 0], [900, 0], [0, -900], [0, 900]].flatMap(([x, z]) => findStand(at[0] + x, at[2] + z)));
+    const starts = [...wet, ...byRocks].filter((at) => space.isBodyClear(at, findActorBody(size)));
+    expect(starts.length).toBeGreaterThan(80);
     expect(starts.filter((at) => !step(at, land(HALL), size).ok)).toEqual([]);
   });
   it("шлях бродом коштує вдвічі дорожче за сушу", () => {
@@ -152,14 +150,5 @@ describe("берег озера", () => {
     const slopes = wet.map(([x, z]) => Math.hypot(findHeight(x + 100, z) - findHeight(x - 100, z), findHeight(x, z + 100) - findHeight(x, z - 100)) / 200);
     expect(wet.length).toBeGreaterThan(1000);
     expect((Math.atan(Math.max(...slopes)) * 180) / Math.PI).toBeLessThan(46);
-  });
-  it("кірка не дає укриття", () => {
-    const aims = crust.flatMap(({ id, at, yaw }) => {
-      const [x, z] = [Math.sin((yaw * Math.PI) / 180) * 1400, Math.cos((yaw * Math.PI) / 180) * 1400];
-      const [from, to] = [findStand(at[0] - x, at[2] - z)[0], findStand(at[0] + x, at[2] + z)[0]];
-      return from && to ? [{ id, from: { at: from, size: "MEDIUM" }, to: { at: to, size: "MEDIUM" } }] : [];
-    });
-    expect(aims.length).toBeGreaterThan(20);
-    expect(aims.filter(({ from, to }) => findAimLine(space, from, to, []).cover !== findAimLine(bare, from, to, []).cover).map(({ id }) => id)).toEqual([]);
   });
 });

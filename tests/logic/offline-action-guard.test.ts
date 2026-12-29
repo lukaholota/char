@@ -38,7 +38,7 @@ describe("Офлайн-аудит 2026-09-18 — серверна дія без 
 
     await expect(window.fetch("/char/42", actionInit())).rejects.toSatisfy(guard.isOfflineActionError);
     expect(originalFetch).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(guard.OFFLINE_ACTION_MESSAGE, expect.anything());
   });
 
   it("звичайні GET-запити й запити черги без мережі проходять до справжнього fetch", async () => {
@@ -87,6 +87,20 @@ describe("Офлайн-аудит 2026-09-18 — серверна дія без 
     setOnline(true);
 
     await expect(window.fetch("/char/42", actionInit())).rejects.toSatisfy(guard.isOfflineActionError);
+  });
+
+  it("сервер записав дію, а відповідь загубилася — сайт не каже, що дію не виконано", async () => {
+    let recorded = 0;
+    window.fetch = vi.fn(async () => {
+      recorded += 1;
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const guard = await loadGuard();
+    guard.installOfflineActionGuard();
+
+    await expect(window.fetch("/char/42", actionInit())).rejects.toThrow("невідомо, чи дію виконано");
+    expect(recorded).toBe(1);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("перш ніж повторювати"), expect.anything());
   });
 });
 

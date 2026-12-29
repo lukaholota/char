@@ -11,11 +11,15 @@ const openSwitch = () => {
   const wait = vi.fn(() => new Promise<void>((resolve, reject) => { finishWait = (error) => (error ? reject(error) : resolve()); }));
   const list = vi.fn(function* () { for (let step = 0; step < PROGRAMS; step += 1) { seen.push(lamps.root.visible); yield; } });
   const counted: boolean[] = [];
-  const lampSwitch = new LampSwitch(lamps, { list, wait, countLights: () => void counted.push(lamps.root.visible) });
+  const [compiled, drawn]: boolean[][] = [[], []];
+  const lampSwitch = new LampSwitch(lamps, {
+    list, wait, countLights: () => void counted.push(lamps.root.visible),
+    compile: async () => void compiled.push(lamps.root.visible), draw: async () => void drawn.push(lamps.root.visible),
+  });
   lampSwitch.setAtOnce();
   const run = (frames: number, seconds = 0.016) => { for (let frame = 0; frame < frames; frame += 1) lampSwitch.update(seconds); };
   const settle = async (error?: Error) => { finishWait(error); await new Promise((resolve) => setImmediate(resolve)); };
-  return { lamps, lampSwitch, counted, seen, wait, list, run, settle };
+  return { lamps, lampSwitch, counted, compiled, drawn, seen, wait, list, run, settle };
 };
 
 /// Кожен погляд на годинник забирає 10 мс: на порцію припадає рівно один крок.
@@ -43,6 +47,7 @@ describe("шейдери без ламп", () => {
 
   it("остання погасла: десять секунд темряви поспіль, перш ніж щось збирати", async () => {
     const { lamps, lampSwitch, list, run, settle } = openSwitch();
+    await lampSwitch.open();
     lamps.hasLit = true;
     lampSwitch.setAtOnce();
     lamps.hasLit = false;
@@ -57,6 +62,27 @@ describe("шейдери без ламп", () => {
     expect(lamps.root.visible).toBe(true);
     await settle();
     expect(lamps.root.visible).toBe(false);
+  });
+
+  it("вхід у темний світ: обидва набори зібрано, а набір із лампами ще й намальовано, і перший кадр знову темний", async () => {
+    const { lamps, lampSwitch, compiled, counted, drawn } = openSwitch();
+    await lampSwitch.open();
+    expect(compiled).toEqual([false, true]);
+    expect(drawn).toEqual([true]);
+    expect(lamps.root.visible).toBe(false);
+    expect(counted).toEqual([false]);
+  });
+
+  it("вхід при світлі: темного набору ніхто не малював, тож згасла лампа його й не вмикає", async () => {
+    const { lamps, lampSwitch, compiled, drawn, list, run } = openSwitch();
+    lamps.hasLit = true;
+    lampSwitch.setAtOnce();
+    await lampSwitch.open();
+    expect([compiled, drawn]).toEqual([[true], []]);
+    lamps.hasLit = false;
+    run(300, 0.1);
+    expect(list).not.toHaveBeenCalled();
+    expect(lamps.root.visible).toBe(true);
   });
 
   it("лампа погасла, поки збиралися програми: світла не вмикаємо", async () => {

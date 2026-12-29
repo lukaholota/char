@@ -5,6 +5,7 @@ import { Check, Minus, Plus, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { addMapCreaturesAction } from "@/lib/actions/game-sessions";
+import { askServer } from "@/lib/offline/ask-server";
 import type { CreatureIndexEntry } from "@/lib/bestiary-index";
 import { MAP_CREATURE_LIMITS, type MapCreatureRuleset } from "@/rules/game-map-creatures";
 
@@ -33,7 +34,8 @@ export function RoomCreatureAddPanel({ creature, ruleset }: { creature: Creature
 
   const add = () =>
     startAdding(async () => {
-      const result = await addMapCreaturesAction(roomId, { creatureKey: creature.key, ruleset, count, customName });
+      const result = await askServer(addMapCreaturesAction(roomId, { creatureKey: creature.key, ruleset, count, customName }));
+      if (!result) return;
       if (!result.ok) return void toast.error(result.error);
       window.parent?.postMessage({ type: MAP_CREATURES_ADDED_MESSAGE, name: result.value.name, count }, window.location.origin);
     });

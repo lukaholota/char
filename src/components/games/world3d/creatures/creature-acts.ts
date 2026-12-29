@@ -35,18 +35,20 @@ const SNIFF: CreatureAct = {
   seconds: 1.7, contact: 0.6,
   keys: { neck: [[0, 0], [0.5, 62], [1.2, 60], [1.7, 0]], head: [[0, 0], [0.5, 10], [0.7, 4], [0.85, 12], [1.0, 4], [1.2, 10], [1.7, 0]], rise: [[0, 0], [0.5, -0.06], [1.2, -0.06], [1.7, 0]], jaw: [[0, 0], [0.6, 0.08], [1.2, 0], [1.7, 0]] },
 };
+const NOD: CreatureAct = { seconds: 0.8, contact: 0.3, keys: { neck: [[0, 0], [0.25, 16], [0.5, -4], [0.8, 0]], ears: [[0, 0], [0.4, 0]] } };
 const SHARED: Record<ActName, CreatureAct> = {
   chop: BITE, slash: CLAW, cut: CLAW, throw: BITE, shoot: BITE, punch: BITE, bash: CLAW, cast: HOWL, cheer: HOWL,
   hurt: FLINCH, hurtHead: { ...FLINCH, keys: { ...FLINCH.keys, neckYaw: [[0, 0], [0.1, 38], [0.62, 0]], headRoll: [[0, 0], [0.1, -28], [0.62, 0]] } },
   block: { seconds: 0.6, contact: 0.12, keys: { rise: [[0, 0], [0.12, -0.18], [0.35, -0.16], [0.6, 0]], ahead: [[0, 0], [0.12, -0.08], [0.6, 0]], neck: [[0, 0], [0.12, 22], [0.35, 18], [0.6, 0]], jaw: [[0, 0], [0.12, 0.45], [0.4, 0.4], [0.6, 0]], ears: [[0, 0], [0.08, 1], [0.6, 0]], bristle: [[0, 0], [0.12, 1], [0.6, 0]], spread: [[0, 0], [0.14, 0.5], [0.6, 0]] } },
   dodge: { seconds: 0.66, contact: 0.14, keys: { side: [[0, 0], [0.2, 0.42], [0.36, 0.42], [0.66, 0]], rise: [[0, 0], [0.08, -0.16], [0.2, 0.02], [0.36, -0.14], [0.66, 0]], roll: [[0, 0], [0.16, -9], [0.66, 0]], neckYaw: [[0, 0], [0.18, -18], [0.66, 0]], ears: [[0, 0], [0.1, 1], [0.66, 0]], tail: [[0, 0], [0.2, 24], [0.66, 0]] } },
+  openShield: { seconds: 0.8, contact: 0.18, keys: {} },
   // Ноги підламуються, тіло завалюється на бік, голова торкається землі останньою.
   fall: { seconds: 1.15, contact: 0.7, stays: true, keys: { rise: [[0, 0], [0.18, 0.02], [0.45, -0.34], [0.72, -1], [0.82, -0.97], [1.15, -1]], roll: [[0, 0], [0.2, 4], [0.45, 26], [0.72, 88], [0.84, 82], [1.15, 86]], side: [[0, 0], [0.45, -0.06], [0.72, -0.22], [1.15, -0.22]], pitch: [[0, 0], [0.4, 7], [0.72, 0]], neck: [[0, 0], [0.15, -22], [0.5, 10], [1.15, 12]], neckYaw: [[0, 0], [0.45, 16], [0.7, 26], [0.86, -20], [0.98, -16], [1.15, -20]], head: [[0, 0], [0.15, -14], [1.15, 6]], jaw: [[0, 0], [0.12, 0.8], [0.7, 0.3], [1.15, 0.42]], limp: [[0, 0], [0.22, 0], [0.66, 1], [1.15, 1]], tail: [[0, 0], [0.2, 26], [0.7, 0], [1.15, -4]], ears: [[0, 0], [0.1, 1], [1.15, 0.5]], arch: [[0, 0], [0.3, -8], [0.72, 6], [1.15, 4]], spread: [[0, 0], [0.3, 0.6], [0.66, 0.4], [1.1, 0]] } },
   rise: { seconds: 1.3, contact: 0.8, keys: { rise: [[0, -1], [0.35, -0.92], [0.75, -0.42], [1.3, 0]], roll: [[0, 86], [0.4, 40], [0.7, 0], [1.3, 0]], side: [[0, -0.22], [0.7, 0]], limp: [[0, 1], [0.3, 1], [0.75, 0]], neckYaw: [[0, -20], [0.3, 0]], neck: [[0, 12], [0.4, -18], [1.3, 0]], jaw: [[0, 0.4], [0.5, 0.1], [1.3, 0]], headRoll: [[0, 0], [0.86, 0], [0.94, 20], [1.02, -20], [1.1, 14], [1.3, 0]] } },
   touch: SNIFF, drink: { ...SNIFF, seconds: 2.2, keys: { ...SNIFF.keys, neck: [[0, 0], [0.5, 66], [1.8, 66], [2.2, 0]], jaw: [[0, 0], [0.6, 0], [0.75, 0.3], [0.9, 0], [1.05, 0.3], [1.2, 0], [1.35, 0.3], [1.5, 0], [2.2, 0]] } },
   jump: { seconds: 0.6, contact: 0.2, keys: { rise: [[0, 0], [0.12, -0.25], [0.26, 0.08], [0.6, 0]], arch: [[0, 0], [0.12, 18], [0.3, -14], [0.6, 0]], pitch: [[0, 0], [0.14, 4], [0.28, -14], [0.6, 6]] } },
   land: { seconds: 0.5, contact: 0.06, keys: { rise: [[0, 0], [0.1, -0.24], [0.5, 0]], pitch: [[0, 6], [0.12, 8], [0.5, 0]], neck: [[0, 0], [0.12, 16], [0.5, 0]] } },
-  nod: { seconds: 0.8, contact: 0.3, keys: { neck: [[0, 0], [0.25, 16], [0.5, -4], [0.8, 0]], ears: [[0, 0], [0.4, 0]] } },
+  nod: NOD, like: NOD, bow: NOD, threat: HOWL, rage: HOWL, dance: HOWL, despair: SNIFF,
 };
 /// Змія: ahead — частка кидка, rise — наскільки вище підвести шию.
 const STRIKE: CreatureAct = {
@@ -56,7 +58,7 @@ const STRIKE: CreatureAct = {
 const HISS: CreatureAct = { seconds: 1.6, contact: 0.6, keys: { rise: [[0, 0], [0.45, 0.55], [1.2, 0.5], [1.6, 0]], jaw: [[0, 0], [0.4, 0.2], [0.6, 0.9], [1.2, 0.8], [1.6, 0]], head: [[0, 0], [0.5, -10], [1.2, -10], [1.6, 0]] } };
 const RECOIL: CreatureAct = { seconds: 0.6, contact: 0.08, keys: { ahead: [[0, 0], [0.12, -0.28], [0.6, 0]], rise: [[0, 0], [0.12, -0.25], [0.6, 0]], headYaw: [[0, 0], [0.1, -46], [0.3, 20], [0.6, 0]], jaw: [[0, 0], [0.08, 0.8], [0.6, 0]] } };
 const SERPENT: Partial<Record<ActName, CreatureAct>> = {
-  chop: STRIKE, slash: STRIKE, cut: STRIKE, throw: STRIKE, shoot: STRIKE, punch: STRIKE, bash: STRIKE, cast: HISS, cheer: HISS, hurt: RECOIL, hurtHead: RECOIL, block: RECOIL, dodge: RECOIL,
+  chop: STRIKE, slash: STRIKE, cut: STRIKE, throw: STRIKE, shoot: STRIKE, punch: STRIKE, bash: STRIKE, cast: HISS, cheer: HISS, threat: HISS, rage: HISS, dance: HISS, hurt: RECOIL, hurtHead: RECOIL, block: RECOIL, dodge: RECOIL,
   fall: { seconds: 1.3, contact: 0.7, stays: true, keys: { limp: [[0, 0], [0.25, 0], [0.8, 1], [1.3, 1]], roll: [[0, 0], [0.3, 0], [0.9, 150], [1.3, 138]], rise: [[0, 0], [0.2, 0.5], [0.8, 0]], jaw: [[0, 0], [0.15, 0.9], [1.3, 0.5]], headYaw: [[0, 0], [0.2, 40], [0.45, -35], [0.8, 0]] } },
   rise: { seconds: 1.2, contact: 0.7, keys: { limp: [[0, 1], [0.4, 0.8], [1, 0]], roll: [[0, 138], [0.7, 0], [1.2, 0]] } },
 };
@@ -68,7 +70,7 @@ const SLAM: CreatureAct = {
 const BOIL: CreatureAct = { seconds: 1.5, contact: 0.6, keys: { bristle: [[0, 0], [0.5, 1], [1, 0.9], [1.5, 0]], rise: [[0, 0], [0.5, 0.8], [0.75, -0.3], [1.5, 0]], neck: [[0, 0], [0.5, -45], [0.8, 10], [1.5, 0]], strike: [[0, 0], [0.5, 0.5], [1.5, 0]], spread: [[0, 0], [0.5, -0.5], [0.8, 1], [1.5, 0]] } };
 const QUIVER: CreatureAct = { seconds: 0.7, contact: 0.08, keys: { rise: [[0, 0], [0.1, -0.8], [0.26, 0.45], [0.42, -0.2], [0.7, 0]], ahead: [[0, 0], [0.12, -0.16], [0.7, 0]], neck: [[0, 0], [0.12, -40], [0.32, 20], [0.7, 0]], neckYaw: [[0, 0], [0.12, 50], [0.7, 0]] } };
 const OOZE: Partial<Record<ActName, CreatureAct>> = {
-  chop: SLAM, slash: SLAM, cut: SLAM, throw: SLAM, shoot: SLAM, punch: SLAM, bash: SLAM, cast: BOIL, cheer: BOIL, hurt: QUIVER, hurtHead: QUIVER, block: QUIVER, dodge: QUIVER,
+  chop: SLAM, slash: SLAM, cut: SLAM, throw: SLAM, shoot: SLAM, punch: SLAM, bash: SLAM, cast: BOIL, cheer: BOIL, threat: BOIL, rage: BOIL, dance: BOIL, hurt: QUIVER, hurtHead: QUIVER, block: QUIVER, dodge: QUIVER,
   fall: { seconds: 1.8, contact: 0.9, stays: true, keys: { rise: [[0, 0], [0.25, 0.9], [0.6, -0.4], [1, 0]], bristle: [[0, 0], [0.25, 0.8], [0.7, 0]], neck: [[0, 0], [0.3, -50], [0.9, 30], [1.8, 30]], limp: [[0, 0], [0.3, 0], [1.2, 0.92], [1.8, 1]] } },
   rise: { seconds: 1.6, contact: 1, keys: { limp: [[0, 1], [1.2, 0]], rise: [[0, 0], [0.9, 0.4], [1.6, 0]] } },
 };
@@ -83,7 +85,7 @@ const RAKE: CreatureAct = {
 };
 const THREAT: CreatureAct = { seconds: 1.7, contact: 0.6, keys: { pitch: [[0, 0], [0.4, -26], [1.25, -24], [1.7, 0]], rise: [[0, 0], [0.4, 0.22], [1.25, 0.2], [1.7, 0]], strike: [[0, 0], [0.4, 0.35], [1.25, 0.33], [1.7, 0]], jaw: [[0, 0], [0.4, 1], [0.7, 0.6], [0.95, 1], [1.25, 0.8], [1.7, 0]], ears: [[0, 0], [0.4, 1], [1.25, 1], [1.7, 0]], roll: [[0, 0], [0.6, 4], [0.85, -4], [1.1, 3], [1.7, 0]] } };
 const MULTILEG: Partial<Record<ActName, CreatureAct>> = {
-  chop: POUNCE, throw: POUNCE, shoot: POUNCE, punch: POUNCE, slash: RAKE, cut: RAKE, bash: RAKE, cast: THREAT, cheer: THREAT,
+  chop: POUNCE, throw: POUNCE, shoot: POUNCE, punch: POUNCE, slash: RAKE, cut: RAKE, bash: RAKE, cast: THREAT, cheer: THREAT, threat: THREAT, rage: THREAT, dance: THREAT,
   // Перекидається на спину, ноги повільно стискаються над черевом.
   fall: { seconds: 1.5, contact: 0.62, stays: true, keys: { rise: [[0, 0], [0.12, -0.2], [0.32, 0.5], [0.62, -0.6], [0.74, -0.52], [0.9, -0.62], [1.5, -0.62]], roll: [[0, 0], [0.12, -8], [0.62, 178], [0.76, 168], [0.92, 174], [1.5, 174]], side: [[0, 0], [0.62, -0.5], [1.5, -0.5]], limp: [[0, 0], [0.16, 0], [0.62, 0.72], [0.95, 0.8], [1.5, 1]], jaw: [[0, 0], [0.15, 1], [1.5, 0.25]], ears: [[0, 0], [0.15, 1], [1.5, 0.3]], tail: [[0, 0], [0.3, 10], [0.7, 4], [1.5, 9]] } },
   rise: { seconds: 1.2, contact: 0.7, keys: { rise: [[0, -0.62], [0.3, -0.5], [0.5, 0.3], [0.78, -0.25], [1.2, 0]], roll: [[0, 174], [0.25, 168], [0.7, 0], [1.2, 0]], side: [[0, -0.5], [0.7, 0]], limp: [[0, 1], [0.25, 0.8], [0.7, 0]], tail: [[0, 9], [0.7, 0]] } },
@@ -105,7 +107,7 @@ const SWEEP: CreatureAct = {
 const ROAR: CreatureAct = { seconds: 1.8, contact: 0.6, keys: { roar: [[0, 0], [0.45, 1], [1.3, 1], [1.8, 0]], arch: [[0, 0], [0.25, 12], [0.6, -16], [1.3, -14], [1.8, 0]], neck: [[0, 0], [0.3, 10], [0.6, -26], [1.3, -24], [1.8, 0]], headRoll: [[0, 0], [0.7, 8], [0.95, -8], [1.2, 6], [1.8, 0]], jaw: [[0, 0], [0.4, 0.3], [0.6, 1], [1.3, 0.95], [1.8, 0]], rise: [[0, 0], [0.25, -0.08], [0.6, 0.02], [1.8, 0]], ears: [[0, 0], [0.5, 1], [1.8, 0]] } };
 const STAGGER: CreatureAct = { seconds: 0.7, contact: 0.07, keys: { ahead: [[0, 0], [0.14, -0.2], [0.7, 0]], arch: [[0, 0], [0.12, 18], [0.7, 0]], yaw: [[0, 0], [0.12, 16], [0.7, 0]], rise: [[0, 0], [0.14, -0.08], [0.7, 0]], neckYaw: [[0, 0], [0.1, -24], [0.7, 0]], headRoll: [[0, 0], [0.1, 14], [0.7, 0]], jaw: [[0, 0], [0.08, 0.8], [0.7, 0]], guard: [[0, 0], [0.14, 0.35], [0.7, 0]] } };
 const BIPED: Partial<Record<ActName, CreatureAct>> = {
-  chop: SMASH, slash: SWEEP, cut: SWEEP, throw: SMASH, shoot: SMASH, punch: SWEEP, bash: SMASH, cast: ROAR, cheer: ROAR, hurt: STAGGER, hurtHead: STAGGER,
+  chop: SMASH, slash: SWEEP, cut: SWEEP, throw: SMASH, shoot: SMASH, punch: SWEEP, bash: SMASH, cast: ROAR, cheer: ROAR, threat: ROAR, rage: ROAR, dance: ROAR, hurt: STAGGER, hurtHead: STAGGER,
   block: { seconds: 0.7, contact: 0.13, keys: { guard: [[0, 0], [0.13, 1], [0.42, 0.95], [0.7, 0]], rise: [[0, 0], [0.13, -0.12], [0.42, -0.1], [0.7, 0]], arch: [[0, 0], [0.13, 12], [0.7, 0]], neck: [[0, 0], [0.13, 12], [0.7, 0]] } },
   // Коліна підламуються, тіло валиться на спину, руки розкидає вдаром об землю.
   fall: { seconds: 1.5, contact: 0.95, stays: true, keys: { rise: [[0, 0], [0.4, -0.2], [0.7, -0.5], [0.95, -1.06], [1.08, -1], [1.25, -1.06], [1.5, -1.06]], pitch: [[0, 0], [0.3, 6], [0.6, -26], [0.95, -90], [1.08, -85], [1.25, -88], [1.5, -88]], ahead: [[0, 0], [0.4, -0.1], [0.95, -0.75], [1.5, -0.75]], arch: [[0, 0], [0.25, 22], [0.7, 16], [0.95, -4], [1.5, 0]], neck: [[0, 0], [0.25, -20], [0.8, 32], [0.97, -56], [1.5, -52]], head: [[0, 0], [0.8, 0], [1.02, 26], [1.5, 44]], neckYaw: [[0, 0], [1, 0], [1.3, 18], [1.5, 20]], headYaw: [[0, 0], [1, 0], [1.35, 24], [1.5, 26]], jaw: [[0, 0], [0.2, 0.9], [0.9, 0.5], [1.5, 0.45]], roar: [[0, 0], [0.4, 0.5], [0.95, 0.4], [1.3, 0]], limp: [[0, 0], [0.45, 0], [0.95, 1], [1.5, 1]], ears: [[0, 0], [0.2, 1], [1.5, 0.4]] } },
@@ -132,15 +134,24 @@ export class ActPlayer {
   private fade = 0;
 
   play(act: CreatureAct, isInstant = false): number {
-    CHANNELS.forEach((channel) => { this.left[channel] = this.read(channel); });
+    this.leave();
     [this.act, this.seconds, this.fade] = [act, isInstant ? act.seconds : 0, isInstant ? 0 : 1];
     return act.contact;
+  }
+
+  stop() {
+    this.leave();
+    [this.act, this.fade] = [null, 1];
   }
 
   step(seconds: number) {
     this.seconds += seconds;
     this.fade = Math.max(0, this.fade - seconds / 0.16);
     if (this.act && !this.act.stays && this.seconds > this.act.seconds) this.act = null;
+  }
+
+  private leave() {
+    CHANNELS.forEach((channel) => { this.left[channel] = this.read(channel); });
   }
 
   read(channel: Channel): number {

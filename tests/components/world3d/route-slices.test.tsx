@@ -67,6 +67,21 @@ describe("довгий пошук шляху", () => {
     expect(read()).toMatchObject({ plan: { canStop: true }, problem: null });
   });
 
+  it("у дотику шукає до 5 мс, а далі шматками по 15", () => {
+    const { tap } = openTable(null, SHORES);
+    lookMs = 1;
+    const measure = (act: () => void) => {
+      const from = now;
+      act();
+      return now - from;
+    };
+    expect(measure(() => tap(toSpot(ISLE)))).toBeLessThanOrEqual(8);
+    const next = measure(() => vi.advanceTimersToNextTimer());
+    expect(vi.getTimerCount()).toBe(1);
+    expect(next).toBeGreaterThanOrEqual(15);
+    expect(next).toBeLessThanOrEqual(18);
+  });
+
   it("лишає на місці попередню лінію, доки не знайшов нову", async () => {
     const { hud, read, tap } = openTable();
     settleNow(() => tap(toGround(NEAR)));

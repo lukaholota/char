@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { preload } from "react-dom";
 import { Box, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,10 @@ import { cn } from "@/lib/utils";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { FoldedQueueContext } from "./CombatTracker";
-import { OpenCreatureCardContext } from "./MapCreatureTokens";
-import { useRoomTabStore } from "./room-tabs";
+import { ToolPanelSlotContext, useRoomTabStore } from "./room-tabs";
 import { useLowScreen } from "./use-low-screen";
 import type { WorldRef } from "./world-client";
+import { WorldPortraitsContext, type WorldPortraits } from "./world-portraits";
 import { canEnterAtOnce, findDevice, isAutoEntryChosen, listSheetUrls, pickSheetSet, saveAutoEntry, WORLDS_CLOSED } from "./world-profile";
 import { takeForcedReload } from "./world-return";
 import type { WorldRoomProps } from "./world3d/WorldRoom";
@@ -24,11 +24,15 @@ type WorldOpening = typeof import("./world-opening");
 /// opening є лише в того, хто вже був у світі: з ним іде й порада взяти легшу графіку.
 type Entry = { phase: "closed" } | { phase: "loading" } | { phase: "open"; opened: Opened } | { phase: "failed"; message: string; opening?: WorldOpening | null };
 /// insideRef живе, доки відкрита кімната: сцена монтує вхід наново, а хто вже був у 3D, не натискає «Увійти» вдруге.
+const AWAY_WHILE_BUILDING = "[@container(max-width:40rem)]:group-has-[[data-world-editor]]/world:hidden";
+
 type Props = { view: GameSessionView; sceneId: number; stageTop: ReactNode; combat: ReactNode; insideRef: RefObject<boolean> };
 
 /// Вище за меню сайту (70) і нижче за перевірку шкоди (80) та діалоги.
 /// Рамка, а не відступ: смуга над світом стоїть абсолютно, і відступ її не зсунув би з-під вирізу.
 const FULLSCREEN = "fixed inset-0 z-[75] border-solid border-slate-950 bg-slate-950 [border-width:var(--safe-top)_var(--safe-right)_var(--safe-bottom)_var(--safe-left)]";
+/// Картка вибраного стоїть поруч зі світом на весь екран: колонка та сама, що й на сторінці.
+const FULLSCREEN_BESIDE = "lg:right-[clamp(22rem,var(--side-panel-width),100%_-_30rem)] lg:![border-right-width:0]";
 const OVER_WORLD = "pointer-events-none absolute inset-x-0 top-0 z-10 pr-16 [@container(min-width:40rem)]:pr-24 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_section]:bg-slate-950/85";
 
 /// Телефон боком: ліворуч лишається стовпець вкладок кімнати, праворуч рейка світу має два стовпці.
@@ -40,42 +44,53 @@ export function WorldEntry({ view, sceneId, stageTop, combat, insideRef }: Props
   const isAllowed = view.world?.isOpen ?? false;
   const { entry, enter, retry, leave, fail } = useWorldLease({ sessionId: view.id, sceneId }, isAllowed, insideRef);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [card, setCard] = useState<{ open: (creatureId: number) => void } | null>(null);
-  const keepCardOpener = useCallback((open: ((creatureId: number) => void) | null) => setCard(open && { open }), []);
+  const [isBesideChosen, setIsBeside] = useState(false);
+  const isSideFolded = useRoomTabStore((state) => state.isSideFolded);
+  const sideSlot = useContext(ToolPanelSlotContext);
+  const isBeside = isFullscreen && isBesideChosen && !isSideFolded;
+  const [portraits, setPortraits] = useState<WorldPortraits | null>(null);
+  const changeFullscreen = useCallback((isFull: boolean) => {
+    setIsFullscreen(isFull);
+    setIsBeside(false);
+  }, []);
   const isOpen = entry.phase === "open";
   const isLow = useLowScreen();
   const isFailed = isAllowed && entry.phase === "failed";
   const { frameRef, stripRef } = useStripHeight();
-  useEffect(() => useRoomTabStore.subscribe((state, previous) => state.tab !== previous.tab && state.tab !== "map" && setIsFullscreen(false)), []);
+  useEffect(() => useRoomTabStore.subscribe((state, previous) => state.tab !== previous.tab && state.tab !== "map" && !window.matchMedia("(min-width: 1024px)").matches && changeFullscreen(false)), [changeFullscreen]);
   useEffect(() => {
     if (!isFullscreen) return;
     /// Панелі й прицілювання слухають Escape пізніше за нас, тож вирішуємо, коли подія вже всіх обійшла.
-    const collapse = (event: KeyboardEvent) => event.key === "Escape" && setTimeout(() => !event.defaultPrevented && setIsFullscreen(false));
+    const collapse = (event: KeyboardEvent) => event.key === "Escape" && setTimeout(() => !event.defaultPrevented && changeFullscreen(false));
     window.addEventListener("keydown", collapse);
     return () => window.removeEventListener("keydown", collapse);
-  }, [isFullscreen]);
+  }, [isFullscreen, changeFullscreen]);
   const close = () => {
-    setIsFullscreen(false);
+    changeFullscreen(false);
     leave();
   };
   return (
-    <div ref={frameRef} data-full-world={(isOpen && isFullscreen) || undefined} className={cn("flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]", isLow && "relative", isOpen && isFullscreen && cn(FULLSCREEN, isLow && FULLSCREEN_LOW))}>
+    <div ref={frameRef} data-full-world={isOpen && isFullscreen ? (isBeside ? "beside" : "whole") : undefined} className={cn("group/world flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]", isLow && "relative", isOpen && isFullscreen && cn(FULLSCREEN, isLow && FULLSCREEN_LOW, isBeside && FULLSCREEN_BESIDE))}>
       {isFailed ? <FailedScreen message={entry.message} opening={entry.opening} onRetry={retry} /> : null}
-      <div ref={stripRef} className={cn("shrink-0", isOpen && (isFullscreen || isLow) && cn(OVER_WORLD, isLow && OVER_WORLD_LOW))}>
+      <div ref={stripRef} className={cn("shrink-0", AWAY_WHILE_BUILDING, isLow && "group-has-[[data-world-editor]]/world:hidden", isOpen && (isFullscreen || isLow) && cn(OVER_WORLD, isLow && OVER_WORLD_LOW))}>
         <div className="flex flex-wrap items-center gap-2 px-2 pt-2 empty:hidden lg:hidden">{stageTop}</div>
-        {combat ? <div className="px-2 pt-2 empty:hidden"><FoldedQueueContext.Provider value={isOpen || isFailed}><OpenCreatureCardContext.Provider value={card?.open ?? null}>{combat}</OpenCreatureCardContext.Provider></FoldedQueueContext.Provider></div> : null}
+        {combat ? <div className="px-2 pt-2 empty:hidden"><FoldedQueueContext.Provider value={isOpen || isFailed}><WorldPortraitsContext.Provider value={portraits}>{combat}</WorldPortraitsContext.Provider></FoldedQueueContext.Provider></div> : null}
       </div>
       {entry.phase === "open" ? (
+        <ToolPanelSlotContext.Provider value={isFullscreen && !isBeside ? null : sideSlot}>
         <entry.opened.Room
           view={view}
           world={{ sessionId: view.id, sceneId }}
           snapshot={entry.opened.snapshot}
           isFullscreen={isFullscreen}
-          onFullscreen={setIsFullscreen}
+          onFullscreen={changeFullscreen}
+          isBeside={isBeside}
+          onBeside={setIsBeside}
           onExit={close}
           onFail={fail}
-          onCardOpener={keepCardOpener}
+          onPortraits={setPortraits}
         />
+        </ToolPanelSlotContext.Provider>
       ) : isFailed ? null : (
         <EntryScreen entry={entry} isAllowed={isAllowed} sceneName={view.scenes.find((scene) => scene.id === sceneId)?.name ?? null} onEnter={enter} onCancel={leave} />
       )}

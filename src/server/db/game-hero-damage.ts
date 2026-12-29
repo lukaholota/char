@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { buildHeroDamageOperationId, type StoredHeroTarget } from "@/rules/game-roll-hero-target";
 import type { StoredSaves } from "@/rules/game-roll-saves";
-import type { GameRoll } from "@/rules/game-roll";
+import type { GameRoll, HiddenCreature } from "@/rules/game-roll";
 import { resolveTypedDamage, type DamageDefenseNote } from "@/rules/damage-parts";
 import { buildDamageReview, type DamageReview } from "@/rules/damage-review";
 import { findHeroDamageDefense } from "@/rules/hero-save";
@@ -50,7 +50,7 @@ function changeHeroHitPoints(tx: Prisma.TransactionClient, sessionId: number, he
   return applyPersFieldOperationIn(tx, hero.userId, { kind: "hp", mode, amount, operationId, persId: hero.persId, createdAt: new Date().toISOString() }, sessionId);
 }
 
-export type RestoredHero = { persId: number; name: string; kind: "damage" | "heal"; amount: number };
+export type RestoredHero = { persId: number; name: string; kind: "damage" | "heal"; amount: number; hidden?: HiddenCreature };
 
 /// Скасований удар лікує героя, скасоване лікування знову ранить; тимчасові хіти, що поглинули удар, не повертаються.
 export async function revertHeroHitPoints(tx: Prisma.TransactionClient, sessionId: number, cancelSeq: number, cancelled: { heroTarget?: StoredHeroTarget; saves?: StoredSaves; total: number }, heroes: Heroes): Promise<RestoredHero[]> {
@@ -60,13 +60,13 @@ export async function revertHeroHitPoints(tx: Prisma.TransactionClient, sessionI
     if (!hero) continue;
     const kind = change.kind === "damage" ? "heal" : "damage";
     await changeHeroHitPoints(tx, sessionId, hero, kind, change.amount, buildHeroDamageOperationId(sessionId, cancelSeq, restored.length));
-    restored.push({ persId: hero.persId, name: hero.name, kind, amount: change.amount });
+    restored.push({ persId: hero.persId, name: hero.name, kind, amount: change.amount, ...(change.hidden ? { hidden: change.hidden } : {}) });
   }
   return restored;
 }
 
-function listSheetChanges({ heroTarget, saves, total }: { heroTarget?: StoredHeroTarget; saves?: StoredSaves; total: number }): { persId: number; kind: "damage" | "heal"; amount: number }[] {
+function listSheetChanges({ heroTarget, saves, total }: { heroTarget?: StoredHeroTarget; saves?: StoredSaves; total: number }): Omit<RestoredHero, "name">[] {
   const fromTarget = heroTarget?.isAppliedToSheet && heroTarget.kind !== "attack" ? [{ persId: heroTarget.persId, kind: heroTarget.kind, amount: heroTarget.amount ?? total }] : [];
-  const fromSaves = (saves?.rows ?? []).flatMap((row) => (row.isAppliedToSheet && row.persId !== undefined && row.damage > 0 ? [{ persId: row.persId, kind: "damage" as const, amount: row.damage }] : []));
+  const fromSaves = (saves?.rows ?? []).flatMap((row) => (row.isAppliedToSheet && row.persId !== undefined && row.damage > 0 ? [{ persId: row.persId, kind: "damage" as const, amount: row.damage, hidden: row.hidden }] : []));
   return [...fromTarget, ...fromSaves];
 }

@@ -7,7 +7,7 @@ def jerkin(b):
     rng=np.random.default_rng(11); crease=lambda th,y:.0016*np.sin((y-.3*np.abs(np.sin(th)))*190+3*np.sin(th*3))*np.exp(-((y-1.09)/.04)**2)
     room=lambda th,y:.0125+.004*ease(1.12,1.04,y)+.003*ease(1.2,1.3,y)*np.cos(th/2)**2
     # розріз спереду вузький унизу, розходиться до ключиць
-    gapw=lambda y:np.interp(y,[1.16,1.20,1.36,1.44],[-.002,.006,.016,.050]); neck=opening([1.60,1.60,1.60,1.60,1.60],1.522); c=chest(b,room,LEATHER,neck,relief=lambda th,y:seam(th,y)+crease(th,y),fine=0); x,y,z=c.v.T; c=split(trim(c,np.where(z>.02,np.maximum(np.minimum(np.abs(x)-gapw(y),np.interp(np.abs(x),[.04,.075,.105,.14],[1.452,1.495,1.535,1.58])-y),-.05),1)))
+    gapw=lambda y:np.interp(y,[1.16,1.20,1.36,1.44],[-.002,.006,.016,.050]); neck=lambda v:lerp(np.interp(np.abs(v[:,0]),[.04,.075,.105,.14],[1.452,1.488,1.530,1.60]),np.interp(np.abs(v[:,0]),[.075,.105,.14],[1.505,1.532,1.60]),ease(.045,-.035,v[:,2])); c=chest(b,room,LEATHER,neck,relief=lambda th,y:seam(th,y)+crease(th,y),fine=0); x,y,z=c.v.T; c=split(trim(c,np.where(z>.02,np.maximum(np.minimum(np.abs(x)-gapw(y),np.interp(np.abs(x),[.04,.075,.105,.14],[1.452,1.495,1.535,1.58])-y),-.05),1)))
     out=line_cloth(c,DARK,.0030,LEATHER); s=Surface(c); e=soften(spread(max(list_edges(c),key=lambda e:e[:,1].max()-9*(np.abs(e[:,0]).min()>.05)),.003,True)[0][:-1],2,True); out+=[rim(s,e,.015,.0018,DARK),stitches(s,e,.0075,.0045,.0006,closed=True)] 
     for sg in (1,-1):
         for q in (.52,1.62):
@@ -34,8 +34,8 @@ def flaps(b,walls):
     return sh,line_cloth(cut_hidden(under,Surface(*hides),reach=.04,margin=.030),LINEN,.0022)+out
 def make_jerkin(b):
     legs=legs_cloth(WOOL); c,out=jerkin(b); sh,skirt=flaps(b,[trunk(b)]+legs); coat=chest(b,.0165,LEATHER,opening([1.2]*5,1.2)); skirt=merge_list(skirt); near=[coat,*[x for x in skirt if x.k[0]==LEATHER]]
-    shirt=chest(b,.0055,LINEN,opening([1.36,1.435,1.490,1.535,1.552],1.546),gap=.010); se=neck_loop(shirt); band_=[rim(Surface(shirt),se,.016,.0022,LINEN)]; bal=strap(b,c,shirt); shirt=cut_hidden(shirt,Surface(c),margin=.014); belt=belts(b,coat,near[1:]); arms=ready("sleeves",LINEN)
-    hides=skin_hidden(b)
+    shirt=chest(b,.0055,LINEN,opening([1.36,1.435,1.490,1.535,1.552],1.546),gap=.040); se=neck_loop(shirt); band_=[rim(Surface(shirt),se,.016,.0022,LINEN)]; bal=strap(b,c,shirt); shirt=cut_hidden(shirt,Surface(c),margin=.014); belt=belts(b,coat,near[1:]); arms=ready("sleeves",LINEN)
+    x,y,z=b.v.T; neckline=(abs(x)<.025)&(y>1.37)&(y<1.435)&(z>.05); hides=skin_hidden(b)&~b.find_below_sleeve()&~neckline
     return Part("torso",hold([shirt]+band_+out,"body")+hold(skirt,"skirt")+hold(belt,"belt")+hold(bal,["loose","spine_01","spine_02","spine_03"])+hold(arms,"body"),hides,[150000,15000,4800,1150],more={"tuck":.74})
 def make_pauldrons(b): return Part("shoulders",both(lame_shoulders(b,ready("sleeves",LINEN)[0])),np.zeros(len(b.v),bool),[40000,4600,1500,380])
 def skin_hidden(b): y,arm,leg,hand=skin_parts(b); return (hand<.5)&(y>.93)&(leg<.7)
