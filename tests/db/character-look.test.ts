@@ -79,7 +79,7 @@ describe("вигляд персонажа", () => {
     await setSheet("DWARF_2014", "MONK_2014");
     expect((await findShown())!.parts).not.toEqual(wizard!.parts);
     await setSheet("CENTAUR_MPMM", "MONK_2014");
-    expect(await findShown()).toBeNull();
+    expect((await findShown())!.body.species).toBe("centaur");
 
     await setSheet("DWARF_2014", "MONK_2014");
     await prisma.persAppearance.upsert({ where: { persId: mill.persId }, create: { persId: mill.persId, recipe: tall }, update: { recipe: tall } });
