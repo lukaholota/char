@@ -158,9 +158,10 @@ function buildOwnBody() {
   return { scene, animations: [] };
 }
 
-/// setTimeout тут підмінено, тож чекаємо обертами циклу подій.
-async function waitUntil(isDone: () => boolean, most = 2000) {
-  for (let turn = 0; turn < most && !isDone(); turn += 1) await new Promise((done) => setImmediate(done));
+/// setTimeout тут підмінено, тож чекаємо обертами циклу подій, а межу тримаємо часом: читання файлу на повільній машині довше.
+async function waitUntil(isDone: () => boolean, mostTurns = Infinity) {
+  const giveUpAt = process.uptime() + 20;
+  for (let turn = 0; turn < mostTurns && !isDone() && process.uptime() < giveUpAt; turn += 1) await new Promise((done) => setImmediate(done));
 }
 
 it("модель із файлу стає на поле без рухів дій, а після збою вони доїжджають у ту саму модель", async () => {
