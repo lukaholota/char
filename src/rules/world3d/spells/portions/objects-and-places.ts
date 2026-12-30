@@ -20,10 +20,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     lightUp("center", 2, 3, 420),
   ], [hear("weave-hum", 0.45), hear("door-close", 0.7, 550)]),
 
-  "catapult": present("projectile", paint("#b9966a", "#8a6c48", "#5e4a32", "#2c2218"), [
+  "catapult": present("projectile", paint("#a58862", "#8a6c48", "#5e4a32", "#2c2218"), [
     gather(0.2, 14),
-    fly("straight", "void", 0.3, 520, 9, { minMs: 500, maxMs: 800, carries: { chip: "grain", size: 0.7 } }),
-    puff("murk", "source", 0.6, 800, 160, { from: "flight", swirl: 1.4, strength: 0.4 }),
+    fly("straight", "shaft", 0.25, 520, 9, { minMs: 500, maxMs: 800, carries: { chip: "grain", size: 0.4 } }),
+    puff("murk", "source", 0.35, 600, 160, { from: "flight", swirl: 1.4, strength: 0.25 }),
     leave("dust", "source", 1.3, 1400, 200),
     { ...puff("murk", "targets", 0.9, 900, 160, { strength: 0.65 }), when: "hit" },
     { ...leave("dust", "targets", 1.4, 1600, 180), when: "hit" },
@@ -59,10 +59,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
 
   "create-food-and-water": stage("zone", paint("#fff6d0", "#e8a040", "#c87420", "#4a2e14"), [
-    circle("sigil", "center", 1.25, 4, 1, 4600),
+    circle("sigil", "center", 0.9, 4, 1, 4600),
     burst("center", "swirl", 60, 0.8, { pull: 0, size: 0.022, lasts: 2400, tint: "core" }),
-    toss("grain", "center", "swirl", 16, 0.12, 0.26, { at: 650, lasts: 6000, pull: 0 }),
-    figure("cup", "center", 0.75, 3800, { at: 700, stands: "overhead" }),
+    figure("bread", "center", 0.75, 3800, { at: 500, stands: "chest" }),
+    figure("jug", "center", 0.65, 3400, { at: 900, stands: "overhead" }),
   ], [hear("arcane-gather", 0.45), hear("heal-breath", 0.5, 700)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [
     puff("glow", "center", 0.5, 5600, 600, { swirl: 0.4, strength: 0.2 }),
@@ -83,8 +83,8 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
 
   "druidcraft": stage("zone", paint("#f4ffd0", "#8fd05a", "#ff8fc0", "#3a4a1c"), [
     toss("grain", "source", "swirl", 5, 3, 0.11, { lasts: 1200, pull: 0, tint: "dark" }),
-    figure("sprout", "source", 0.5, 1100, { motion: "turn" }),
-    figure("flower", "source", 0.65, 2800, { at: 900, motion: "turn" }),
+    figure("sprout", "source", 0.5, 1100),
+    figure("flower", "source", 0.65, 2800, { at: 900 }),
     toss("petal", "source", "swirl", 16, 1.2, 0.14, { at: 1100, lasts: 2400, pull: -0.1, tint: "edge" }),
   ], [say("step-grass", "source", 0.7), say("heal-breath", "source", 0.35, { at: 900 })]),
   "elemental-weapon": stage("touch", paint("#fff4d0", "#ff8a3a", "#3ab8e8", "#1a2030"), [
@@ -94,16 +94,16 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     figure("glint", "center", 0.4, 2200, { at: 800 }),
     lightUp("center", 2.2, 3.5, 700),
   ], [hear("blade-swing", 0.6), hear("spark-hit", 0.45, 500)]),
-  "elementalism": stage("zone", paint("#f2fbff", "#6fc4ff", "#ff8a3a", "#4a3a2a"), [
+  "elementalism": stage("zone", paint("#ffffff", "#3fa9ff", "#ff6a10", "#8a5a22"), [
     figure("hand", "source", 0.7, 3200),
     figure("flame", "source", 0.55, 900, { motion: "swing" }),
-    burst("source", "swirl", 18, 2, { pull: -0.6, size: 0.06, tint: "edge" }),
+    toss("petal", "source", "swirl", 20, 2, 0.14, { lasts: 1100, pull: -0.6, tint: "edge" }),
     figure("drop", "source", 0.55, 900, { at: 700, motion: "drop" }),
-    burst("source", "swirl", 18, 1.4, { at: 700, pull: 1, size: 0.06 }),
+    toss("petal", "source", "swirl", 20, 1.4, 0.12, { at: 700, lasts: 1100, pull: 1 }),
     figure("spiral", "source", 0.55, 900, { at: 1400, motion: "turn" }),
     burst("source", "swirl", 18, 4, { at: 1400, pull: 0, size: 0.05, tint: "core" }),
     figure("mountain", "source", 0.55, 1400, { at: 2100, motion: "drop" }),
-    toss("grain", "source", "swirl", 8, 0.8, 0.13, { at: 2100, lasts: 1200, tint: "dark", pull: 0 }),
+    toss("grain", "source", "swirl", 14, 0.8, 0.16, { at: 2100, lasts: 1200, tint: "dark", pull: 0 }),
   ], [say("fire-gather", "source", 0.35), say("frost-gather", "source", 0.3, { at: 700 }), say("step-stone", "source", 0.5, { at: 2100 })]),
   "fetid-blade": stage("touch", ACID, [
     figure("sword", "center", 0.8, 3800, { stands: "floor" }),
@@ -112,17 +112,18 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     leave("pool", "center", 0.7, 3200, 900),
   ], [hear("acid-hit", 0.55), hear("blade-swing", 0.3)]),
   "flame-arrows": stage("touch", FLAME, [
-    figure("arrow", "center", 0.7, 3800, { stands: "floor" }),
+    figure("arrow", "center", 0.6, 3800, { stands: "floor" }),
+    figure("arrow", "center", 0.5, 3300, { at: 500, stands: "overhead" }),
+    figure("arrow", "center", 0.8, 2800, { at: 1000, stands: "chest" }),
     ...[500, 1000, 1500].flatMap((at) => [
       toss("shard", "center", "swirl", 4, 0.4, 0.2, { at, lasts: 2800, pull: -0.15 }),
       burst("center", "swirl", 22, 1.2, { at, pull: -0.8, lasts: 1400, size: 0.05 }),
       { ...lightUp("center", 2, 3, 260), at },
     ]),
-    figure("flame", "center", 0.4, 2600, { at: 1500, stands: "overhead" }),
   ], [hear("fire-hit", 0.35, 500), hear("fire-hit", 0.45, 1000), hear("fire-hit", 0.55, 1500)]),
   "flaming-sphere": present("zone", FLAME, [
-    gather(0.3, 24),
-    fly("straight", "flame", 0.6, 600, 7, { minMs: 500, maxMs: 900 }),
+    gather(0.16, 14),
+    fly("straight", "flame", 0.42, 600, 7, { minMs: 500, maxMs: 900 }),
     puff("blaze", "center", null, 5200, 350, { swirl: 3, strength: 1 }),
     { kind: "vortex", from: "impact", at: 0, lasts: 4200, place: "center", turn: 1 },
     burst("center", "swirl", 60, 3.2, { pull: 0, size: 0.045, lasts: 4200 }),
@@ -142,10 +143,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 800), hear("heavy-thump", 0.6, 1200)]),
 
   "goodberry": stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
-    puff("glow", "center", 0.55, 3800, 600, { strength: 0.25 }),
+    puff("glow", "center", 0.55, 3800, 600, { strength: 0.6 }),
     toss("leaf", "center", "swirl", 12, 0.25, 0.22, { lasts: 6000, pull: 0, tint: "edge" }),
-    toss("coin", "center", "swirl", 10, 0.3, 0.15, { at: 700, lasts: 6000, pull: -0.04 }),
-    figure("gem", "center", 0.42, 3200, { at: 900, stands: "overhead" }),
+    toss("grain", "center", "swirl", 18, 0.3, 0.2, { at: 700, lasts: 6000, pull: -0.04 }),
+    figure("sprout", "center", 0.45, 3400, { at: 400, stands: "chest" }),
   ], [hear("step-grass", 0.6), hear("heal-breath", 0.45, 700)]),
   "identify": stage("touch", paint("#ffffff", "#8fe0ec", "#3a8aa8", "#142830"), [
     figure("lens", "center", 0.7, 3600, { stands: "floor" }),
@@ -154,8 +155,8 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("missile-note", 0.4, 500), hear("missile-note", 0.45, 1200), hear("missile-note", 0.5, 1900)]),
 
   "illusory-script": stage("touch", paint("#f6ecff", "#b58cff", "#3fc8b8", "#1e1430"), [
-    figure("scroll", "center", 0.7, 2000, { stands: "floor" }),
-    figure("book", "center", 0.7, 2400, { at: 1300, motion: "close", stands: "floor" }),
+    figure("scroll", "center", 0.8, 4200, { stands: "floor", motion: "swing" }),
+    { kind: "syllables", from: "impact", at: 500, lasts: 2800, count: 7 },
     burst("center", "swirl", 30, 1.4, { at: 900, pull: 0, lasts: 1500, size: 0.02, tint: "edge" }),
     rune("palm", "center", 0.6, 3, 2),
   ], [hear("veil-fall", 0.55), hear("weave-hum", 0.35, 1100)]),

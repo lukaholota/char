@@ -40,7 +40,7 @@ export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureSte
       return draw(isCalm ? POSED_SECONDS : seconds).map(({ points, width }) => ({ width, points: points.map((point) => turnAround(spot, point, step.size)) as [Vector3, Vector3, Vector3, Vector3] }));
     };
     const lasts = step.lasts / 1000;
-    const lines = place(0).map(({ points, width }) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow }, colors.core, colors.body));
+    const lines = place(0).map(({ points, width }) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow }, ...(step.tint ? [colors[step.tint], colors[step.tint]] as const : [colors.core, colors.body] as const)));
     stage.follow({ until: when + lasts, step: (now) => place(Math.max(0, now - when)).forEach(({ points }, line) => points.forEach(({ x, y, z }, corner) => stage.ribbons.move(lines[line], CORNERS[corner], x, y, z))) });
   }
 }
@@ -51,12 +51,12 @@ const CLEAR_OF_BODY = 0.5;
 const FACE_REACH = 0.35;
 const ABOVE_FLOOR = 0.08;
 
-function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", size }: FigureStep): Figure {
+function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", shift = [0, 0], size }: FigureStep): Figure {
   const { rig } = stage.base.stage;
   const findLean = () => stands === "ground" ? Math.PI / 2 : rig.now.pitch * GLYPH_LEANS[stands];
   return {
     draw: (seconds) => drawGlyph(name, isCalm ? "rise" : motion, seconds, findLean()),
-    stand: (_stage, _show, point) => ({ at: findGlyphPlace(stage, point, stands, size), yaw: rig.now.yaw }),
+    stand: (_stage, _show, point) => ({ at: shiftAside(findGlyphPlace(stage, point, stands, size), rig.now.yaw, shift), yaw: rig.now.yaw }),
     isBlunt: true,
     travel: motion === "rise" ? 0.6 : 0.15,
   };
@@ -79,6 +79,9 @@ function findGlyphPlace(stage: EffectStage, point: Vector3, stands: NonNullable<
   const centre = actor ? findChest(actor) : stands === "chest" ? point.clone() : stage.findFloor(point).add(new Vector3(0, size * 1.05, 0));
   return centre.addScaledVector(towardsCamera, CLEAR_OF_BODY);
 }
+
+/// side — праворуч на екрані, ahead — від камери вглиб; обидва в метрах.
+const shiftAside = (at: Vector3, yaw: number, [side, ahead]: NonNullable<FigureStep["shift"]>) => at.add(new Vector3(side * Math.cos(yaw) - ahead * Math.sin(yaw), 0, -side * Math.sin(yaw) - ahead * Math.cos(yaw)));
 
 const DAGGERS = 14;
 const CUBE_METERS = 1.5;

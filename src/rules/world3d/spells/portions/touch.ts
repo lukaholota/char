@@ -4,7 +4,7 @@ import { burst, cast, circle, enchant, figure, fly, gather, leave, lightUp, onHi
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
 export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  barkskin: present("ward", paint("#e0a860", "#8a5220", "#6a3c14", "#2a1808"), [
+  barkskin: present("ward", paint("#c49060", "#6c3c14", "#4c2a0c", "#1c1004"), [
     gather(0.14, 12),
     coat(2600, "hot", 150),
     circle("wrap", "targets", 0.42, 6, 4, 2200),
@@ -30,10 +30,10 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     figure("paw", "targets", 0.45, 2200, { stands: "chest" }),
   ], [cast("weave-hum", 0.45), say("mist-in", "source", 0.45, { at: 550 })]),
 
-  "bestow-curse": present("curse", paint("#a84868", "#4a0c28", "#28041a", "#060106"), [
+  "bestow-curse": present("curse", paint("#8c3050", "#22040f", "#14020a", "#040104"), [
     gather(0.16, 14),
     leave("pool", "targets", 1.15, 2800, 300),
-    onHit(figure("coin", "targets", 1.1, 2700, { stands: "ground", motion: "drop" })),
+    onHit(figure("coin", "targets", 0.7, 2700, { stands: "chest", motion: "drop" })),
     onHit(toss("grain", "targets", "ball", 26, 2.4, 0.08, { tint: "edge", at: 330, lasts: 900, pull: 9 })),
     onHit(puff("murk", "targets", 0.8, 1500, 350, { at: 350, swirl: -1.2, strength: 0.55 })),
     { ...figure("coin", "targets", 0.5, 2600, { stands: "chest", motion: "shatter" }), when: "miss" },
@@ -47,7 +47,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
   darkvision: enchant(paint("#ffffff", "#c8d4ee", "#7a8ab8", "#1c2236"), [cast("mist-in", 0.4), say("missile-note", "targets", 0.35, { at: 200 })], [
     figure("eye", "targets", 0.6, 2400),
-    figure("moon", "targets", 0.45, 2500, { at: 300 }),
+    figure("moon", "targets", 0.36, 2500, { at: 300, stands: "face" }),
     lightUp("targets", 0.8, 1.5, 500),
   ]),
 
@@ -66,7 +66,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [cast("mist-out", 0.55), say("mist-in", "targets", 0.4, { at: 1500 })]),
 
   "gentle-repose": enchant(paint("#ffd9a0", "#e89a20", "#c0662c", "#4a2a08"), [cast("weave-hold", 0.4), say("shield-glass", "targets", 0.35)], [
-    toss("coin", "targets", "swirl", 2, 0.25, 0.3, { tint: "edge", pull: 0, lasts: 4200 }),
+    toss("coin", "targets", "swirl", 2, 0.25, 0.18, { tint: "edge", pull: 0, lasts: 4200 }),
     puff("glow", "targets", 1.1, 2800, 500, { swirl: 0, strength: 0.32 }),
     coat(2800, "rime"),
     leave("light", "targets", 0.9, 2800),
@@ -80,13 +80,13 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   heroism: enchant(paint("#ff9066", "#d8201c", "#8a0c10", "#2a0806"), [cast("fire-gather", 0.35), say("radiant-hit", "targets", 0.5, { at: 300 })], [
     leave("pool", "targets", 1.4, 2600, 500),
     circle("wrap", "targets", 0.34, 0, 3, 1400),
-    figure("scroll", "targets", 0.65, 2600, { at: 300 }),
+    figure("banner", "targets", 0.75, 2600, { at: 300 }),
     toss("card", "targets", "rise", 10, 1.1, 0.09, { at: 350, pull: -0.2 }),
   ]),
 
   "inflict-wounds": present("touch", paint("#d8b0e8", "#6a1e7a", "#2a0a34", "#0a030e"), [
     gather(0.15, 14),
-    onHit(figure("hand", "targets", 0.85, 1900)),
+    figure("hand", "source", 0.85, 1900),
     onHit(leave("cracks", "targets", 2, 2600, 500)),
     onHit(coat(2000, "rime", 150)),
     onHit(puff("murk", "targets", 0.7, 1100, 250, { swirl: -1, strength: 0.5 })),
@@ -157,14 +157,14 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("glow", "targets", 0.8, 1800, 600, { strength: 0.3 }),
   ]),
 
-  "remove-curse": enchant(paint("#d8c0f0", "#7a50a8", "#2a1840", "#0c0614"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 950 })], [
+  "remove-curse": enchant(paint("#b898d8", "#2c1444", "#1c0c2c", "#080410"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 950 })], [
     figure("coin", "targets", 0.75, 2700, { stands: "chest", motion: "shatter" }),
     toss("card", "targets", "ball", 10, 4, 0.28, { at: 1000, tint: "edge", pull: 7, lasts: 1500 }),
     { ...leave("light", "targets", 1, 1800), at: 1000 },
     { ...lightUp("targets", 1.4, 3, 500), at: 1000 },
   ]),
 
-  resistance: enchant(paint("#fff8e0", "#f0a848", "#b06818", "#3a2408"), [cast("shield-block", 0.35), say("thunder-hit", "targets", 0.3, { at: 350 })], [
+  resistance: enchant(paint("#f0fff4", "#58d890", "#1c7c4c", "#0a2818"), [cast("shield-block", 0.35), say("thunder-hit", "targets", 0.3, { at: 350 })], [
     figure("shield", "targets", 0.55, 1700, { stands: "chest" }),
     burst("targets", "ball", 26, 5, { at: 450, lasts: 500, pull: 1, size: 0.06, tint: "body" }),
     { ...leave("ring", "targets", 1.7, 900, 450), at: 450 },
@@ -184,8 +184,9 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     gather(0.14, 16),
     onHit({ kind: "beam", from: "impact", at: 0, lasts: 420, path: "jagged", along: "targets", width: 0.07, branches: 3 }),
     onHit({ kind: "beam", from: "impact", at: 260, lasts: 520, path: "jagged", along: "targets", width: 0.05, branches: 4 }),
-    onHit(figure("hand", "targets", 0.5, 1500)),
-    onHit(figure("nerves", "targets", 0.75, 1600, { at: 120 })),
+    figure("hand", "source", 0.6, 1800),
+    onHit(figure("nerves", "targets", 0.75, 2000, { at: 120 })),
+    onHit({ kind: "beam", from: "impact", at: 750, lasts: 700, path: "jagged", along: "targets", width: 0.05, branches: 3 }),
     onHit({ kind: "slash", from: "impact", at: 100, lasts: 1100, form: "arcs", size: 0.8 }),
     onHit(burst("targets", "ball", 36, 4, { tint: "core" })),
     onHit(lightUp("targets", 2.2, 4, 350)),
