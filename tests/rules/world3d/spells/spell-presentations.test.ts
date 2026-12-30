@@ -148,7 +148,8 @@ describe("фронт хвилі", () => {
   });
 
   it("у «Конуса холоду» один на хмару, скалки, кристали й паморозь", () => {
-    const layers = findSpellPresentation("RULES_2014", "cone-of-cold")!.steps.filter(({ kind }) => ["cloud", "sparks", "crystals", "wash"].includes(kind));
+    /// Гроно довкола цілі — кульмінація після фронту, а не його шар.
+    const layers = findSpellPresentation("RULES_2014", "cone-of-cold")!.steps.filter((step) => ["cloud", "sparks", "crystals", "wash"].includes(step.kind) && !(step.kind === "crystals" && step.meters));
     const opened = layers.filter((step) => "opensMs" in step && step.opensMs).map((step) => ({ kind: step.kind, from: step.from, at: step.at, opensMs: "opensMs" in step ? step.opensMs : 0 }));
     expect(new Set(opened.map(({ kind }) => kind))).toEqual(new Set(["cloud", "sparks", "crystals", "wash"]));
     opened.forEach((step) => expect(step).toMatchObject({ from: "impact", at: 0, opensMs: opened[0].opensMs }));
@@ -186,7 +187,10 @@ describe("типовий показ", () => {
   });
 
   it("відоме заклинання має перевагу над типом шкоди", () => {
-    expect(findPresentation({ ...base, spell: "fireball", damageType: "COLD" })).toBe(findSpellPresentation("RULES_2014", "fireball"));
+    const own = findSpellPresentation("RULES_2014", "fireball")!;
+    const shown = findPresentation({ ...base, spell: "fireball", damageType: "COLD" });
+    expect(shown).toMatchObject({ palette: own.palette, sounds: own.sounds });
+    expect(shown.steps.slice(0, own.steps.length)).toEqual(own.steps);
     expect(findPresentation({ ...base, ruleset: "RULES_2024", spell: "counterspell", damageType: null }).windupMs).toBe(460);
   });
 

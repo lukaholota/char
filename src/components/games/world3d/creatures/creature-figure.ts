@@ -6,6 +6,8 @@ import type { FindGround } from "../motion/foot-planter";
 import type { ActName } from "../motion/hero-motion";
 import type { BodyMotion } from "./body-motion";
 import { CreatureMotion } from "./creature-motion";
+import { FloaterMotion } from "./floater-motion";
+import { LemureMotion } from "./lemure-motion";
 import { OozeMotion } from "./ooze-motion";
 import { SerpentMotion } from "./serpent-motion";
 import { CreatureRig, placeCreature } from "./creature-rig";
@@ -17,6 +19,7 @@ export type CreatureLook = { scale: number; dyes: CreatureDyes };
 const SWITCH = { high: [{ upTo: 8, detail: 0 }, { upTo: 22, detail: 1 }], light: [{ upTo: 13, detail: 1 }] } as const;
 const SWITCH_MARGIN = 1.12;
 const NO_FLOOR = -1e4;
+const NO_GLOW = new Color(0);
 
 /// Одна істота в загальному стаді своєї моделі. root порожній: сітку малює стадо, а тут — рух, вигляд і видимість.
 export class CreatureFigure implements ActorFigure {
@@ -34,13 +37,14 @@ export class CreatureFigure implements ActorFigure {
   constructor(private readonly herd: Herd, private readonly look: CreatureLook, findGround: FindGround, private readonly seed: number, quality: "high" | "light", private readonly onLeave: () => void) {
     const { facts } = herd.mold;
     this.rig = new CreatureRig(facts);
-    const Motion = facts.family === "serpent" ? SerpentMotion : facts.family === "ooze" ? OozeMotion : CreatureMotion;
-    this.motion = new Motion(this.rig, look.scale, findGround, seed);
+    const Motion = facts.family === "serpent" ? SerpentMotion : facts.family === "ooze" ? (facts.arms ? LemureMotion : OozeMotion) : CreatureMotion;
+    this.motion = facts.family === "floater" ? new FloaterMotion(this.rig, look.scale, seed) : new Motion(this.rig, look.scale, findGround, seed);
     this.height = facts.height * look.scale;
     this.steps = SWITCH[quality];
     this.member = herd.join(() => this.isShown && this.root.visible);
     this.member.reach = facts.height * look.scale * 2;
     this.writeDyes();
+    this.glow(NO_GLOW);
   }
 
   update({ spot, yaw, speed, lookAt, camera }: FigureBearing, wind: Vector3, seconds: number) {
@@ -74,6 +78,10 @@ export class CreatureFigure implements ActorFigure {
     this.isAlert = isAlert;
   }
 
+  glow({ r, g, b }: Color) {
+    this.herd.rows.set([r, g, b, 0], this.rowAt + this.rig.rest.length * 12 + 32);
+  }
+
   jumpTo() {
     this.motion.forget();
   }
@@ -94,14 +102,14 @@ export class CreatureFigure implements ActorFigure {
   }
 
   private writeDyes() {
-    const { main, pale, dark, warm, eye, leather, horn, glow, gloss } = this.look.dyes;
+    const { main, pale, dark, warm, eye, leather, horn, glow, gloss, rot = 0 } = this.look.dyes;
     const tone = this.seed % 1;
     const at = this.rowAt + this.rig.rest.length * 12;
     const put = (slot: number, dye: string, extra: number, spread = 0) => {
       const { r, g, b } = new Color(dye).multiplyScalar(1 + (tone - 0.5) * spread);
       this.herd.rows.set([r, g, b, extra], at + slot * 4);
     };
-    put(0, main, 0, 0.3);
+    put(0, main, rot, 0.3);
     put(1, pale, 0, 0.16);
     put(2, dark, 0, 0.3);
     put(3, warm, 0, 0.3);

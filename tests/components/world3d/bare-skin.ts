@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BufferGeometry, Matrix4, Ray, Triangle, Vector3 } from "three";
-import { Cage, CageLinks } from "@/components/games/world3d/hero/cage";
+import { Cage, CageLinks, linkChest } from "@/components/games/world3d/hero/cage";
 import { findSmoothNormals, measureTorso } from "@/components/games/world3d/hero/compile-hero";
 import { loadBody, loadHeroLibrary, type Figure, type HeroLibrary } from "@/components/games/world3d/hero/hero-library";
 import { loadHeroPack } from "@/components/games/world3d/hero/hero-pack";
@@ -23,19 +23,22 @@ export async function loadMannequins() {
   const library = await loadHeroLibrary(ROOT);
   library.bodies = { male: await loadBody(ROOT, "male"), female: await loadBody(ROOT, "female") };
   const links = new CageLinks(library.author.spots, library.core.body, 0.03, 0.035, 0.02);
-  return { library, dress: (figure: Figure) => dressMannequin(library, links, figure) };
+  const chestLinks = linkChest(library.author.spots, library.core.body);
+  return { library, dress: (figure: Figure) => dressMannequin(library, links, chestLinks, figure) };
 }
 
-function dressMannequin(library: HeroLibrary, links: CageLinks, figure: Figure) {
+function dressMannequin(library: HeroLibrary, links: CageLinks, chestLinks: CageLinks, figure: Figure) {
   const { core, author } = library;
   const look = buildLookFromRecipe({ ...DEFAULT_APPEARANCE, body: { ...DEFAULT_APPEARANCE.body, femininity: figure === "female" ? 1 : 0 } });
   const body = shapeBody(library, look.build, look.height, look.scales);
   const normals = findSmoothNormals(body.spots, core.corners, core.index);
   const [wide, plain] = [measureTorso(body, core), measureTorso(author, core)];
-  const cage = new Cage(links, body.spots, wide.map((value, axis) => value / plain[axis]));
+  const scales = wide.map((value, axis) => value / plain[axis]);
+  const cage = new Cage(links, body.spots, scales);
+  const chest = look.build.feminine ? new Cage(chestLinks, body.spots, scales) : null;
   return {
     body, normals,
-    findCovered: (pack: WearPack) => findCovered(body.spots, normals, finish(buildWear(core, [pack], { body: cage, head: null }, new Matrix4()))),
+    findCovered: (pack: WearPack) => findCovered(body.spots, normals, finish(buildWear(core, [pack], { body: cage, chest, head: null, feminine: look.build.feminine }, new Matrix4()))),
   };
 }
 

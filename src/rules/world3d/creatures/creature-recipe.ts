@@ -4,16 +4,23 @@ export const CREATURE_PARTS = ["head", "tail", "wings"] as const;
 export type CreaturePart = (typeof CREATURE_PARTS)[number];
 /// Тіло несе скелет і ноги; голову, хвіст і крила можна взяти в іншої моделі.
 export type CreatureRecipe = { body: BodyName; dyes: DyeName; scale: number } & Partial<Record<CreaturePart, BodyName>>;
-type BodyFacts = { title: string; family: "quadruped" | "multileg" | "serpent" | "ooze" | "biped"; gives: readonly CreaturePart[]; takes: readonly CreaturePart[] };
+type BodyFacts = { title: string; family: "quadruped" | "multileg" | "serpent" | "ooze" | "biped" | "floater"; gives: readonly CreaturePart[]; takes: readonly CreaturePart[] };
 
 export const BODIES = {
   wolf: { title: "вовк", family: "quadruped", gives: ["head", "tail"], takes: ["head", "tail", "wings"] },
+  direwolf: { title: "лютий вовк", family: "quadruped", gives: ["head", "tail"], takes: ["head", "tail", "wings"] },
   griffon: { title: "грифон", family: "quadruped", gives: ["head", "tail", "wings"], takes: ["head", "tail", "wings"] },
   drake: { title: "дракон", family: "quadruped", gives: ["head", "tail", "wings"], takes: ["head", "tail", "wings"] },
   spider: { title: "павук", family: "multileg", gives: [], takes: [] },
   rat: { title: "щур", family: "quadruped", gives: [], takes: [] },
   snake: { title: "змія", family: "serpent", gives: [], takes: [] },
   ooze: { title: "слиз", family: "ooze", gives: [], takes: [] },
+  beholder: { title: "бехолдер", family: "floater", gives: [], takes: [] },
+  lemure: { title: "лемур", family: "ooze", gives: [], takes: [] },
+  dretch: { title: "дретч", family: "biped", gives: [], takes: [] },
+  imp: { title: "імп", family: "biped", gives: [], takes: [] },
+  quasit: { title: "квазіт", family: "biped", gives: [], takes: [] },
+  manes: { title: "мана", family: "biped", gives: [], takes: [] },
   ogre: { title: "огр", family: "biped", gives: [], takes: [] },
   myconid: { title: "міконід", family: "biped", gives: [], takes: [] },
 } as const satisfies Record<string, BodyFacts>;

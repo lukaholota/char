@@ -301,13 +301,13 @@
   },
   {
    "file": "body-female.bin",
-   "bytes": 172191,
-   "sha256": "b964914a62f5301c7b2c152c9a320902cb5388042f72b3da791f373660471995"
+   "bytes": 267853,
+   "sha256": "1c8d6b211365a699d7be38e4753b987857b714f389bdf0c6fe5926595025fd3b"
   },
   {
    "file": "body-male.bin",
-   "bytes": 169659,
-   "sha256": "c6c14713576bcc1c0a7e551d39eb8873b611eea177ff0f1af472546e5264605b"
+   "bytes": 268028,
+   "sha256": "596cf96f407935a3a2d466edfeee24f1883f6b849f3cd62a3f0f4cb84970ffe5"
   },
   {
    "file": "cloth-layers-512.webp",
@@ -566,23 +566,23 @@
   },
   {
    "file": "head/human-morphs-0.bin",
-   "bytes": 1032697,
-   "sha256": "f8bf3e37e73f90a58fdcb9cf5b524ca4c4d26e03a3272ffd8acdc321692189f1"
+   "bytes": 1088942,
+   "sha256": "721aae6fe6f4adb6fc582063bf9dd4f223a0aecccefae4821b63e92bb8dbc7d3"
   },
   {
    "file": "head/human-morphs-1.bin",
-   "bytes": 233922,
-   "sha256": "6fd34d49fef0102c65d7f90f3b62ca906ab051c217fe6b97d333b403436cbe9f"
+   "bytes": 248268,
+   "sha256": "4a160a2ea7c4c163971cfe8a94b40ed6452c0a328b4756f216df33e3fd21a946"
   },
   {
    "file": "head/human-morphs-2.bin",
-   "bytes": 97168,
-   "sha256": "9d9a714d0fbf72919478fae39ace815eb5eb48f4c03ddf544a8bf912410543b2"
+   "bytes": 103192,
+   "sha256": "0a37081defe8e04f788918cf2967fee4e65f69379fcf73836f758814cde9073f"
   },
   {
    "file": "head/human-morphs-3.bin",
-   "bytes": 49653,
-   "sha256": "6458f948cdffe4f11f9a8afc75ca84befdf8e1e393a95a9763bbe8dda5774e03"
+   "bytes": 52899,
+   "sha256": "6dc8c1f77f402eeb8090377fe9f2a0ea2cd6aa819dd0edc67145db7c60d06311"
   },
   {
    "file": "head/human-normal-512.webp",
@@ -1026,13 +1026,13 @@
   },
   {
    "file": "skin-body-finish-512.webp",
-   "bytes": 3448,
-   "sha256": "2b614656b9a788b8f39a5d35ae702993ae56a310a92935e96a5c9921d639282b"
+   "bytes": 17060,
+   "sha256": "1fdcccdd98c88236fa271dff1f0180b3b7afc26a70a2c3de16c28e980a09583a"
   },
   {
    "file": "skin-body-finish.webp",
-   "bytes": 12344,
-   "sha256": "abf99c45a33aa9c9be0c7f63d30ae34c7b009cb0905d4cf1d12124bfbc63bf8f"
+   "bytes": 47444,
+   "sha256": "74abd7592dd05a9b744090b9a3592958158dda557f6ce96c6f6d38439f049d9a"
   },
   {
    "file": "skin-body-normal-512.webp",
@@ -2236,23 +2236,143 @@
   },
   {
    "file": "wear/demon-wings-0.bin",
-   "bytes": 261310,
-   "sha256": "ced270a3d969fbd4dca4ced43c81b9a4c615770efc619731a754fda8669cb5ce"
+   "bytes": 250005,
+   "sha256": "129c824008e9f86382375c4e299c8a4a3c6bce6b3971712ecc9f8b947960d3c5"
   },
   {
    "file": "wear/demon-wings-1.bin",
-   "bytes": 107954,
-   "sha256": "40aeaf8525588706260bb7ec56655196fbc9838467579c0db0ae345086f697eb"
+   "bytes": 103044,
+   "sha256": "37e4cd5d2218f1f3e68ccbe6a06d6851f9b73ad7dd8a7a286a9c0684edaba9b7"
   },
   {
    "file": "wear/demon-wings-2.bin",
-   "bytes": 38274,
-   "sha256": "1ba814c9bf42e3eee093972d3f058496f5498522841f1da1d153e24514d0730a"
+   "bytes": 36040,
+   "sha256": "2b21049cf6d325bf71536ed605e19ac44976b6d61b0d4cf5cbd18bbe6e329868"
   },
   {
    "file": "wear/demon-wings-3.bin",
-   "bytes": 12704,
-   "sha256": "203876f9786189b96e738b9e315fd4c311ecf3a6c2864fa7b466f1b7ed65b1f9"
+   "bytes": 10665,
+   "sha256": "29545d6b65fe822cfe8bb019362acdc334d3ee495b7d4724bf2c947745916059"
+  },
+  {
+   "file": "wear/dragon-crest-blades-0.bin",
+   "bytes": 156382,
+   "sha256": "a66be3df043d952820948fbd200b2148144bf5476aa5764b276dcd47a7085250"
+  },
+  {
+   "file": "wear/dragon-crest-blades-1.bin",
+   "bytes": 25167,
+   "sha256": "cf79923867d6ac8156e6aa1f269bf85a05c46a4a2bfcfd7bb4221e271004d05e"
+  },
+  {
+   "file": "wear/dragon-crest-blades-2.bin",
+   "bytes": 9964,
+   "sha256": "c3a0934d2a1fa7ce4256df3c60d6ed6071cb3dbbe131cdf40d57e12cb334194f"
+  },
+  {
+   "file": "wear/dragon-crest-blades-3.bin",
+   "bytes": 3707,
+   "sha256": "584abd1cc1c9cfcedaa9065777c540dfdf47665834c1ccd935ea1c4bc497b707"
+  },
+  {
+   "file": "wear/dragon-crest-frill-0.bin",
+   "bytes": 111862,
+   "sha256": "46f44a2e79ae2ac049fbe5b7e5bb4e9293f40885ba9abfdd9ee97827ed6d671a"
+  },
+  {
+   "file": "wear/dragon-crest-frill-1.bin",
+   "bytes": 28693,
+   "sha256": "2f3733bac119d5f8b21ce79d4c6a4cf68514a7f3ef6f792fa1f49d7e49c83c20"
+  },
+  {
+   "file": "wear/dragon-crest-frill-2.bin",
+   "bytes": 10784,
+   "sha256": "21be086142896340f764b9d86becf6fae30ecb92d706a6297796954dfa3825be"
+  },
+  {
+   "file": "wear/dragon-crest-frill-3.bin",
+   "bytes": 3986,
+   "sha256": "c29ce1484cd9abf7d783de543f6630a4df10d93b27fb77dd756d029e5959c355"
+  },
+  {
+   "file": "wear/dragon-crest-mane-0.bin",
+   "bytes": 115008,
+   "sha256": "b3a9d3289e61ee47501a9964354145b75fae7ff14d35d01817936dcce9837f3a"
+  },
+  {
+   "file": "wear/dragon-crest-mane-1.bin",
+   "bytes": 29124,
+   "sha256": "8df0ff8691ae93830bfb11975052ffde49445ff99da3ba26706bd34f91987549"
+  },
+  {
+   "file": "wear/dragon-crest-mane-2.bin",
+   "bytes": 10888,
+   "sha256": "1abf6da085210d8fa71762b812c1b67f38f23a9a97b652e77def983dd63b43bc"
+  },
+  {
+   "file": "wear/dragon-crest-mane-3.bin",
+   "bytes": 4210,
+   "sha256": "46459b260e26265f0e32210eef8d14604d21c6ce29589b032ea4ee643a606db6"
+  },
+  {
+   "file": "wear/dragon-crest-plates-0.bin",
+   "bytes": 38929,
+   "sha256": "46104ba601be872c43053e3c87239846ae2da11b1196c050edac6cc172fa95e4"
+  },
+  {
+   "file": "wear/dragon-crest-plates-1.bin",
+   "bytes": 26980,
+   "sha256": "d30bce3e1b7243f33dcc3f37f298460639cd17ed6f6fea674599f752cbbcd5cf"
+  },
+  {
+   "file": "wear/dragon-crest-plates-2.bin",
+   "bytes": 9808,
+   "sha256": "c87c5cc8d7a9b51b3a43cdac81c89f29a3d6d3c0c391abc76290c536d0fb00f4"
+  },
+  {
+   "file": "wear/dragon-crest-plates-3.bin",
+   "bytes": 3568,
+   "sha256": "090311e1db5538827f0a6b2670cf26dda266059bd3218af2588f98f01e1496bd"
+  },
+  {
+   "file": "wear/dragon-crest-ram-0.bin",
+   "bytes": 76533,
+   "sha256": "6861cc6d9edfbc990366fe1a333426b4ec3e6030143b19e6cdaa18a1308b3740"
+  },
+  {
+   "file": "wear/dragon-crest-ram-1.bin",
+   "bytes": 25834,
+   "sha256": "2824225dccc05011db58ee1d5110ea6e1c387b6f5bef4f8fdc3d80ca6d26aef5"
+  },
+  {
+   "file": "wear/dragon-crest-ram-2.bin",
+   "bytes": 9455,
+   "sha256": "4564fd010775ecd5b5e65c724a5958e0507340ee92ceabf545c37d8913ece32e"
+  },
+  {
+   "file": "wear/dragon-crest-ram-3.bin",
+   "bytes": 3131,
+   "sha256": "e3cbe4d977fa2abd3066e94412b9dc3fcaa2149fecea43614a14d0b1b2ac3d41"
+  },
+  {
+   "file": "wear/dragon-crest-swept-0.bin",
+   "bytes": 150767,
+   "sha256": "7bdcea8ed1fdef8983c9e561d86db838fa56734c07d6d9223b8981f3f4caab33"
+  },
+  {
+   "file": "wear/dragon-crest-swept-1.bin",
+   "bytes": 24733,
+   "sha256": "1749a7f8a5f0db3ddb2b858bd083f501f77d88149b88b1576ee8beda013fe251"
+  },
+  {
+   "file": "wear/dragon-crest-swept-2.bin",
+   "bytes": 9722,
+   "sha256": "c01fdb665a4c696ceed264f673b73d7514824236e1e23f86e8cb83cd5c8fd6fb"
+  },
+  {
+   "file": "wear/dragon-crest-swept-3.bin",
+   "bytes": 3487,
+   "sha256": "97ed36d298df7070d48676e20d7ee89e8f9c934f11284d62b7359e32bd08e719"
   },
   {
    "file": "wear/dragon-hands-0.bin",
@@ -2276,23 +2396,23 @@
   },
   {
    "file": "wear/dragon-head-0.bin",
-   "bytes": 886464,
-   "sha256": "3fdc12066b454a20e7f8b640e4201f239e78709b9459cc7dcf4bfa90d6598d7a"
+   "bytes": 897594,
+   "sha256": "c9839fcffe65dd5256ab8feb26c8f5f9eb61f22ebcbfdc4cd17db9ccf9b4cc49"
   },
   {
    "file": "wear/dragon-head-1.bin",
-   "bytes": 112802,
-   "sha256": "107f0c1cfac833ce996108b7acc2bba20587ac0fdec036813aeb8abc2e8247d6"
+   "bytes": 119961,
+   "sha256": "62a5a7fcb3ee7a988bc30c6f583251f0ec24e5dc210d35f01668c82d27134d0e"
   },
   {
    "file": "wear/dragon-head-2.bin",
-   "bytes": 37972,
-   "sha256": "51c827684326d0f225fb2c0ef8313f4ec79fe45eb9ed2eeb15426beac88193a4"
+   "bytes": 41364,
+   "sha256": "c6830975606bee2939f76dfadcf1bc922187b946e5d80b86e671426b2b203c3c"
   },
   {
    "file": "wear/dragon-head-3.bin",
-   "bytes": 10631,
-   "sha256": "7df8727de57f181e3511e9f9c9b48ce0ee59b11397a3ccda1f72e9799f12c83a"
+   "bytes": 11761,
+   "sha256": "a716e12e68ffc43846a2b7e6cdb347cde3ff8997015cccb224a69bd3d457dac8"
   },
   {
    "file": "wear/dragon-tail-0.bin",
@@ -2375,6 +2495,66 @@
    "sha256": "3b69837fcc6e4b643703c587dedfe49b5f49e298adb3901152d763d23cc4f932"
   },
   {
+   "file": "wear/fiend-corset-0.bin",
+   "bytes": 1368242,
+   "sha256": "fe463c91263a9bd5af587fa6141a944ec33b285a7cbb0d348309924e8818e9f6"
+  },
+  {
+   "file": "wear/fiend-corset-1.bin",
+   "bytes": 155352,
+   "sha256": "9181e3509bf438bf8defd4fdfc21ae58eceeef9c7a60407fb255a09b7210e51b"
+  },
+  {
+   "file": "wear/fiend-corset-2.bin",
+   "bytes": 66675,
+   "sha256": "6350ce7d9a488fdfc2ab7481dc598f2bcdb04026b80ea76ef398831ef0298b55"
+  },
+  {
+   "file": "wear/fiend-corset-3.bin",
+   "bytes": 24991,
+   "sha256": "d97c69615c456a2e06aaa5423e510922968448b6ca374729c9fe4b785e3a63b4"
+  },
+  {
+   "file": "wear/fiend-cuffs-0.bin",
+   "bytes": 268772,
+   "sha256": "a0d36bb54afb1fd7546dd49e49d2658cb6c25d6ba23df5806c0e90e8debae8b0"
+  },
+  {
+   "file": "wear/fiend-cuffs-1.bin",
+   "bytes": 51347,
+   "sha256": "ffd90cde5ed2a2e99876cdd530f3ec0ec2bcbc77ab5db20a185d06068ce72f23"
+  },
+  {
+   "file": "wear/fiend-cuffs-2.bin",
+   "bytes": 20586,
+   "sha256": "09f2c2c138a170c7a6f20193be0da708a83e683b964e46752d1555793f6d08d3"
+  },
+  {
+   "file": "wear/fiend-cuffs-3.bin",
+   "bytes": 7121,
+   "sha256": "638c6e9916f4d0210ba07668504d2a46a1d51d61c68de052dc374eae0575e30d"
+  },
+  {
+   "file": "wear/fiend-harness-0.bin",
+   "bytes": 673483,
+   "sha256": "c89996649e48ed13755b96268bb67ef258600134958feec1a0e15da2d4ff609f"
+  },
+  {
+   "file": "wear/fiend-harness-1.bin",
+   "bytes": 124960,
+   "sha256": "9647e56b655f3f7f6267fd648d48bd4fbc7e73c798e6ae304c2d471c33fbeba3"
+  },
+  {
+   "file": "wear/fiend-harness-2.bin",
+   "bytes": 48245,
+   "sha256": "b3a23ec99ec7de96214066377cf74776277d2d5dbcf95ff812b26aaec7729d7d"
+  },
+  {
+   "file": "wear/fiend-harness-3.bin",
+   "bytes": 18684,
+   "sha256": "fadd8ff393146e4c72e08af4d350a7e9e7c4ca2c4def75e5ac2468be0d83ed90"
+  },
+  {
    "file": "wear/genasi-stones-0.bin",
    "bytes": 65917,
    "sha256": "cb95ae055dd9858997047f2fa15fcee2e6df132c5a49dd3f9408683c2ea2fdcc"
@@ -2413,6 +2593,26 @@
    "file": "wear/giff-head-3.bin",
    "bytes": 37196,
    "sha256": "5af83f9b210df658418836403f6a4ca40a80deb77a75b27bf84782756b4b12e0"
+  },
+  {
+   "file": "wear/goblin-ears-0.bin",
+   "bytes": 17233,
+   "sha256": "44e060129967d875b4e29d88d7a55edce57e2122030fbaff41523558995c6ab6"
+  },
+  {
+   "file": "wear/goblin-ears-1.bin",
+   "bytes": 8594,
+   "sha256": "84de349f10011c877716c84d1926d371d2578826c83b8e35977eaea41aa581e1"
+  },
+  {
+   "file": "wear/goblin-ears-2.bin",
+   "bytes": 4044,
+   "sha256": "f02b1395731c0a472a0e48bad86dff31cf3ece0473e91c85d658bbd751c56849"
+  },
+  {
+   "file": "wear/goblin-ears-3.bin",
+   "bytes": 2054,
+   "sha256": "58fd74398f5b190e2ab33f633244305f5cfd7ac729527bd628d08eb2497de46b"
   },
   {
    "file": "wear/goblin-teeth-0.bin",
@@ -3055,24 +3255,64 @@
    "sha256": "7bd2c15402392e062efa77d1d9659a697112047c3c0f935117438fd7e2007f81"
   },
   {
+   "file": "wear/kobold-feet-0.bin",
+   "bytes": 201709,
+   "sha256": "e2302b4f8a41e8db97d2202ae4f23e626644614385130529b442f0de4b434299"
+  },
+  {
+   "file": "wear/kobold-feet-1.bin",
+   "bytes": 35780,
+   "sha256": "53271dbae561ba9bd41e3f970ca071f6e05a2d2e05c9cd0ff8f2eb66746bdef6"
+  },
+  {
+   "file": "wear/kobold-feet-2.bin",
+   "bytes": 13453,
+   "sha256": "ca4e593e1b548e9d55908df9f9521571abc5a50f27c83dd4945f66d0cdc49c37"
+  },
+  {
+   "file": "wear/kobold-feet-3.bin",
+   "bytes": 4735,
+   "sha256": "2757090784b01722b714b96c4dd76527c7517eae56092d794a1b4bcd007b9cfd"
+  },
+  {
    "file": "wear/kobold-head-0.bin",
-   "bytes": 913024,
-   "sha256": "465a07feb289341cc919a9a2c1e35fce37069b07b98197cd28a2999eab83d62e"
+   "bytes": 853360,
+   "sha256": "bd39e9c2a7c5de190ea32b067c294a277fa20bbe4b932e5c34bb4128d5218796"
   },
   {
    "file": "wear/kobold-head-1.bin",
-   "bytes": 119606,
-   "sha256": "e251e75a0546de6ee45f29cba6daddd9180db11920051caef8a8a257e1c117d4"
+   "bytes": 112194,
+   "sha256": "e1e4eda152c493824e3168e93e88a45e24d30ca8de98537b4f0be6f86d0b0828"
   },
   {
    "file": "wear/kobold-head-2.bin",
-   "bytes": 41141,
-   "sha256": "96241b281015dec3f5f1065914b24dea22975873f4d447092d65fcaab20ed148"
+   "bytes": 38951,
+   "sha256": "a4442f558387d584ceb884bb299dcac4475c0225359a629de26ce195510d5ec5"
   },
   {
    "file": "wear/kobold-head-3.bin",
-   "bytes": 12213,
-   "sha256": "77ba6cbae59dd321f7b8918480e4293bac0710053d5555a240405e4b98bbf0ea"
+   "bytes": 11690,
+   "sha256": "6091e1be8c3ab346a245d79188793d899720bb64b33fc48ecca1e69dde8a576d"
+  },
+  {
+   "file": "wear/kobold-tail-0.bin",
+   "bytes": 122161,
+   "sha256": "5b9355f4cccee2bcc137214272af1101b9449e77d9979e0c73cbe628780014d0"
+  },
+  {
+   "file": "wear/kobold-tail-1.bin",
+   "bytes": 24168,
+   "sha256": "195096367de2c3880e2264f30215527fe026dabd7c81614c66653185de0cd5c1"
+  },
+  {
+   "file": "wear/kobold-tail-2.bin",
+   "bytes": 9630,
+   "sha256": "0d643671067b3f8e0c6c0141273addf63f0706ba507d5fffecd1bef6786caa5a"
+  },
+  {
+   "file": "wear/kobold-tail-3.bin",
+   "bytes": 3404,
+   "sha256": "3e76e23801fab302e4e55a845b3fa362a9e6387a60d5aac7fc95ca9f413725bd"
   },
   {
    "file": "wear/leonin-feet-0.bin",
@@ -3393,6 +3633,26 @@
    "file": "wear/plasmoid-head-3.bin",
    "bytes": 8482,
    "sha256": "4f84d170dbdc9ffe9e4fcdf4fca4fc10ed0b74f9a8c15afb1aa3686501daa309"
+  },
+  {
+   "file": "wear/rag-loincloth-0.bin",
+   "bytes": 304435,
+   "sha256": "210bc4ed019b575688155890ec299adf44861453bba6c89a52bbd292ff8322af"
+  },
+  {
+   "file": "wear/rag-loincloth-1.bin",
+   "bytes": 45970,
+   "sha256": "e8ef4eda42aa3c47b61312529d07f6c6a1dee2223b5424877b52ff7d8432921b"
+  },
+  {
+   "file": "wear/rag-loincloth-2.bin",
+   "bytes": 20324,
+   "sha256": "90747c7612de8c54e46f81c7cb5f8965a873b1fb1e73cb42e793d9b173472139"
+  },
+  {
+   "file": "wear/rag-loincloth-3.bin",
+   "bytes": 8654,
+   "sha256": "f98431d5914baad4dea553019ec9d29d6d91140417ed801f643dbfdd08c43527"
   },
   {
    "file": "wear/ranger-cloak-0.bin",
@@ -3893,6 +4153,26 @@
    "file": "wear/wizard-robe-3.bin",
    "bytes": 29205,
    "sha256": "49c0499b2631e54eb814fb9ea94061ebef30b3116e6675d3301e9b2e3801d32b"
+  },
+  {
+   "file": "wear/wolf-claws-0.bin",
+   "bytes": 22163,
+   "sha256": "8d8e45c4357ed7eef1ff20732999a5a98fcf015202aa7d63676d4e3891f5ce28"
+  },
+  {
+   "file": "wear/wolf-claws-1.bin",
+   "bytes": 8611,
+   "sha256": "370740c86f7a03634da134ff46e663a574db62126e96d7dd90f20692ff786cb8"
+  },
+  {
+   "file": "wear/wolf-claws-2.bin",
+   "bytes": 3668,
+   "sha256": "79b5f12d43803e78a990d94dfdc5203da094eb6f08b4f6f47d7d0a1c643f8bd4"
+  },
+  {
+   "file": "wear/wolf-claws-3.bin",
+   "bytes": 1849,
+   "sha256": "53d184d1f7219d8c5668d1f4c95804a5f5421db645662a9a8985ee8f8c6c9cbc"
   },
   {
    "file": "wear/wolf-head-0.bin",

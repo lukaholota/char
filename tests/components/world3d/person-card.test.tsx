@@ -7,6 +7,8 @@ import { toMm } from "@/rules/world3d/units";
 
 vi.mock("@/lib/actions/game-area-spells", () => ({ listSummonSpellsAction: vi.fn() }));
 vi.mock("@/lib/actions/game-sessions", () => ({ setRoomHeroCutoutAction: vi.fn(), changeHeroConditionsAction: vi.fn() }));
+vi.mock("@/lib/actions/game-token-images", () => ({ setHeroTokenImagesAction: vi.fn(), uploadTokenImageAction: vi.fn(), deleteTokenImageAction: vi.fn() }));
+vi.mock("@/lib/actions/game-image-library", () => ({ createImageFolderAction: vi.fn(), moveLibraryImageAction: vi.fn() }));
 vi.mock("@/components/no-ai/NoAiModeProvider", async (load) => ({ ...(await load<object>()), useModeRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
 
 afterEach(cleanup);

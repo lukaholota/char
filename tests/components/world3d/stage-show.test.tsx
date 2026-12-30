@@ -12,7 +12,7 @@ import { listCueSounds } from "@/components/games/world3d/effects/cue-sounds";
 import { findCuePresentation, findImpactSeconds } from "@/components/games/world3d/effects/open-effects";
 
 const CUE = { sceneId: 1, from: null, spell: null, volume: null };
-const target = { key: { persId: 1 }, outcome: "hit" as const, reaction: "hurt" as const, notes: ["Влучання"], tone: "harm" as const };
+const target = { key: { persId: 1 }, outcome: "hit" as const, reaction: "hurt" as const, defense: null, notes: ["Влучання"], tone: "harm" as const };
 const makeActor = (key: string, x: number) => ({ key, spot: new Vector3(x, 0, 0), radius: 0.4, figure: { height: 1.7 }, view: { look: null }, person: { isDown: false } });
 
 const prepare = (cue: EffectCue) => ({ windup: findCuePresentation(cue).windupMs / 1000, impact: findImpactSeconds(cue), sounds: listCueSounds(cue) });
@@ -20,10 +20,10 @@ const listSteps = (cue: EffectCue) => findCuePresentation(cue).steps.map(({ kind
 
 function showBeat(beat: Partial<Beat>, isFollowUp = false, aimed: Plan["aimed"] = [{ target, actor: makeActor("hero:1", 1.5) } as never], attacker = makeActor("creature:5", 0)) {
   const act = vi.fn(() => 0.5);
-  const play = vi.fn((_: EffectCue) => ({ impact: 0.1, end: 1, cancel: vi.fn() }));
+  const play = vi.fn((_: EffectCue) => ({ impact: 0.1, end: 1, targetImpacts: {}, cancel: vi.fn() }));
   const playSound = vi.fn((_: { name: string }) => () => undefined);
   const show = vi.fn();
-  const context = { effects: { prepare, play, clear: vi.fn() }, sound: { play: playSound }, crew: { act, release: vi.fn(), findContact: () => 0 } } as unknown as WorldContext;
+  const context = { effects: { prepare, play, clear: vi.fn() }, sound: { play: playSound }, crew: { act, release: vi.fn(), findContact: () => 0, strike: vi.fn(), find: () => null }, stage: {} } as unknown as WorldContext;
   const plan = {
     beat: { seq: 2, kind: "attack", authorUserId: 1, fromCreatureId: 5, cue: CUE, damageType: "PIERCING", isCritical: false, isConfirmation: false, dice: 1, targets: [target], ...beat },
     attacker, aimed, ruleset: "RULES_2014", isFollowUp,
@@ -73,13 +73,13 @@ describe("показ удару", () => {
   it("шкода після показаного удару не замахується вдруге", () => {
     const { acts, cue, sounds, show } = showBeat({ kind: "damage" }, true);
     expect(acts).toEqual([["hero:1", "hurt"]]);
-    expect([cue, sounds]).toEqual([undefined, []]);
+    expect([cue, sounds]).toEqual([undefined, ["wound-thud"]]);
     expect(show).toHaveBeenCalledOnce();
   });
 
   it("число не випереджає удару ефекту, коли показ зірвався посеред довгого кадру", () => {
     const show = vi.fn();
-    const context = { effects: { prepare, play: () => ({ impact: 0.35, end: 1, cancel: vi.fn() }) }, sound: { play: () => () => undefined }, crew: { act: () => 0, release: vi.fn() } } as unknown as WorldContext;
+    const context = { effects: { prepare, play: () => ({ impact: 0.35, end: 1, targetImpacts: {}, cancel: vi.fn() }) }, sound: { play: () => () => undefined }, crew: { act: () => 0, release: vi.fn(), strike: vi.fn(), find: () => null }, stage: {} } as unknown as WorldContext;
     const plan = { beat: { seq: 2, kind: "attack", cue: CUE, damageType: "PIERCING", targets: [target] }, attacker: makeActor("creature:5", 0), aimed: [{ target, actor: makeActor("hero:1", 1.5) }], ruleset: "RULES_2014", isFollowUp: false } as unknown as Plan;
     const stage = new StageShow(context, { show } as unknown as FloatText, plan);
     stage.update(0.1);
@@ -93,7 +93,7 @@ describe("показ удару", () => {
 
   it("скасований показ забирає лише свій слід і свої звуки", () => {
     const [cancelEffect, cancelSound, clear, release] = [vi.fn(), vi.fn(), vi.fn(), vi.fn()];
-    const context = { effects: { prepare, play: () => ({ impact: 0.4, end: 1, cancel: cancelEffect }), clear }, sound: { play: () => cancelSound }, crew: { act: () => 0, release } } as unknown as WorldContext;
+    const context = { effects: { prepare, play: () => ({ impact: 0.4, end: 1, targetImpacts: {}, cancel: cancelEffect }), clear }, sound: { play: () => cancelSound }, crew: { act: () => 0, release } } as unknown as WorldContext;
     const plan = { beat: { seq: 2, kind: "attack", cue: CUE, damageType: "PIERCING", targets: [target] }, attacker: makeActor("creature:5", 0), aimed: [{ target, actor: makeActor("hero:1", 1.5) }], ruleset: "RULES_2014", isFollowUp: false } as unknown as Plan;
     const stage = new StageShow(context, { show: vi.fn() } as unknown as FloatText, plan);
     stage.update(0.1);
@@ -188,8 +188,8 @@ describe("захист від промаху", () => {
     const acts: { key: string; act: ActName; at: number }[] = [];
     const floats: number[] = [];
     const context = {
-      effects: { prepare: () => ({ windup, impact, sounds: [] }), play: () => ({ impact, end: 1, cancel: vi.fn() }) }, sound: { play: vi.fn() },
-      crew: { act: (key: string, act: ActName) => { acts.push({ key, act, at: seconds }); return swing; }, findContact: () => guard, release: vi.fn() },
+      effects: { prepare: () => ({ windup, impact, sounds: [] }), play: () => ({ impact, end: 1, targetImpacts: {}, cancel: vi.fn() }) }, sound: { play: vi.fn() },
+      crew: { act: (key: string, act: ActName) => { acts.push({ key, act, at: seconds }); return swing; }, findContact: () => guard, release: vi.fn(), strike: vi.fn(), find: () => null }, stage: {},
     } as unknown as WorldContext;
     const plan = { beat: { seq: 2, kind: "attack", cue: CUE, damageType: "PIERCING", targets: [missed], ...beat }, attacker: makeActor("creature:5", 0), aimed, ruleset: "RULES_2014", isFollowUp } as unknown as Plan;
     const stage = new StageShow(context, { show: () => floats.push(seconds) } as unknown as FloatText, plan);
@@ -228,6 +228,21 @@ describe("захист від промаху", () => {
     const { reactions, floats } = timeShow({ swing: 0.6, windup: 0.1, impact: 0.1, aimed });
     expect(reactions.map(({ key, act }) => [key, act])).toEqual([["hero:1", "block"], ["hero:2", "hurt"]]);
     expect(reactions[1].at).toBe(floats[1]);
+  });
+
+  it("дальня ціль здригається, коли ефект дійшов саме до неї, а не разом із ближньою", () => {
+    const hurt = (key: string) => ({ target, actor: makeActor(key, 1.5) });
+    const floats: number[] = [];
+    let seconds = 0;
+    const context = {
+      effects: { prepare: () => ({ windup: 0, impact: 0.1, sounds: [] }), play: () => ({ impact: 0.1, end: 1, targetImpacts: { "hero:1": 0.1, "hero:2": 0.5 }, cancel: vi.fn() }) }, sound: { play: vi.fn() },
+      crew: { act: () => 0, release: vi.fn(), findContact: () => 0, strike: vi.fn(), find: () => null }, stage: {},
+    } as unknown as WorldContext;
+    const plan = { beat: { seq: 2, kind: "attack", cue: CUE, damageType: "PIERCING", targets: [target] }, attacker: null, aimed: [hurt("hero:1"), hurt("hero:2")], ruleset: "RULES_2014", isFollowUp: false } as unknown as Plan;
+    const stage = new StageShow(context, { show: () => floats.push(seconds) } as unknown as FloatText, plan);
+    do seconds += FRAME; while (stage.update(FRAME));
+    expect(floats).toHaveLength(2);
+    expect(Math.abs(floats[1] - floats[0] - 0.4)).toBeLessThan(FRAME * 1.5);
   });
 
   it("фігура, що не знає свого часу, захищається в мить дотику", () => {

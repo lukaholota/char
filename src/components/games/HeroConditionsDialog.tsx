@@ -1,21 +1,25 @@
 "use client";
 
-import { ScrollText } from "lucide-react";
+import { useState } from "react";
+import { ImagePlus, ScrollText } from "lucide-react";
 import { ContentImage } from "@/components/no-ai/ContentImage";
 import { ModeLink as Link } from "@/components/no-ai/ModeLink";
 import { useModeRouter } from "@/components/no-ai/NoAiModeProvider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { setRoomHeroCutoutAction } from "@/lib/actions/game-sessions";
+import { setHeroTokenImagesAction } from "@/lib/actions/game-token-images";
 import { isWorldOpen } from "@/lib/components/game/open-room-roll";
 import { isMediaImageUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
+import { NO_TOKEN_IMAGES, type TokenImages } from "@/rules/token-images";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
 import type { GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
 import { rememberUndo } from "./map-history";
 import { sendOptimistic, useOptimistic } from "./optimistic-values";
 import { findHeroCutoutKey, useCutoutImage } from "./token-cutout";
 import { TokenConditionToggles } from "./TokenConditionToggles";
+import { TokenImagesEditor } from "./TokenImagesEditor";
 import { useRoomHeroSheetOpener } from "./use-room-hero-sheet";
 import { useShownConditions, useTokenConditionChanges } from "./use-token-conditions";
 
@@ -78,10 +82,26 @@ export function HeroConditionToggles({ sessionId, sceneId, hero }: HeroPanelProp
   return <TokenConditionToggles control={{ value, onChange: (change) => void changeConditions(token, hero.conditions, change) }} />;
 }
 
-/// Прозорим може бути лише портрет із прозорими краями, тож перемикач зʼявляється після перевірки картинки.
+function HeroImagesSection({ sessionId, hero }: Omit<HeroPanelProps, "sceneId">) {
+  const [isOpen, setOpen] = useState(false);
+  const images = hero.tokenImages ?? NO_TOKEN_IMAGES;
+  const save = (next: TokenImages, wornKey: string | null) => setHeroTokenImagesAction(sessionId, hero.heroId, wornKey ? { ...next, map: [wornKey, ...next.map.filter((key) => key !== wornKey)] } : next);
+  return (
+    <>
+      <Button type="button" variant="outline" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)} className="h-11 w-full gap-2">
+        <ImagePlus className="h-4 w-4" aria-hidden />
+        {isOpen ? "Згорнути" : "Токени й портрет"}
+      </Button>
+      {isOpen ? <TokenImagesEditor owner="hero" images={images} wornKey={images.map[0] ?? null} save={save} /> : null}
+    </>
+  );
+}
+
+/// Прозорим може бути лише картинка з прозорими краями, тож перемикач зʼявляється після її перевірки.
 export function HeroTokenLook({ sessionId, sceneId, hero }: HeroPanelProps) {
   const router = useModeRouter();
-  const portraitSrc = isMediaImageUrl(hero.avatarUrl) ? hero.avatarUrl : null;
+  const mapUrl = hero.tokenArt?.url ?? hero.avatarUrl;
+  const portraitSrc = isMediaImageUrl(mapUrl) ? mapUrl : null;
   const { isCutout: hasTransparentArt, inspectImage } = useCutoutImage(portraitSrc);
   const cutoutKey = findHeroCutoutKey(hero.heroId);
   const isCutout = useOptimistic(cutoutKey, hero.isCutout);
@@ -110,8 +130,9 @@ export function HeroTokenLook({ sessionId, sceneId, hero }: HeroPanelProps) {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-slate-400">Токен стане прозорим, якщо в персонажа портрет на прозорому фоні.</p>
+        <p className="text-sm text-slate-400">Токен стане прозорим, якщо картинка на мапі має прозорий фон.</p>
       )}
+      <HeroImagesSection sessionId={sessionId} hero={hero} />
     </section>
   );
 }

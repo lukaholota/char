@@ -3,14 +3,15 @@
 import { Axe, BowArrow, Brain, Brush, Cat, Columns2, Crosshair, Drama, Ear, Eye, Footprints, Guitar, Hammer, Hand, HardHat, Hourglass, Layers, Meh, Music, Palette, PersonStanding, Ruler, Scissors, Shield, Shirt, Slice, Smile, Sword, Swords, Users, Wand, WandSparkles, Wind, type LucideIcon } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { fitsBoots, fitsHelm, isClashing, listFaceShares, NATURAL_DYES, type HeroDye, type HeroRecipe } from "@/rules/world3d/appearance";
+import { fitsBoots, fitsHelm, isClashing, listFaceShares, HEIGHT_RANGE_CM, NATURAL_DYES, type HeroDye, type HeroRecipe } from "@/rules/world3d/appearance";
 import { HERO_ITEMS, type HeroItem, type HeroPose } from "@/rules/world3d/heroes/items";
 import { CAT_COATS, CAT_EYES, isCat } from "@/rules/world3d/heroes/cats";
 import { findFace, findHeadBase, findOwnHead, listFaceNames, FACE_PAIRS, moveSlider, readHeadName, readRange, readSliderValue, type HeadBase } from "@/rules/world3d/heroes/head-bases";
+import { PLAIN_BUILD, findExtremes } from "@/rules/world3d/hero-build";
 import { listOriginColors } from "@/rules/world3d/heroes/lineages";
 import { findPicture } from "@/rules/world3d/heroes/pictures";
 import type { SheetLook } from "@/rules/world3d/heroes/recipe-from-sheet";
-import { BUILD_RANGES, FACE_SLIDERS, findBackCover, growsHair, hasSteedBody, readSpecies, type FaceSlider as FaceSliderName, type HeroSpecies } from "@/rules/world3d/heroes/species";
+import { BUILD_RANGES, FACE_RANGES, FACE_SLIDERS, findBackCover, growsHair, hasSteedBody, readSpecies, type FaceSlider as FaceSliderName, type HeroSpecies } from "@/rules/world3d/heroes/species";
 import { BEARDS, HAIRSTYLES, HERO_ITEM_NAMES, OUTFITS, readPart, WARDROBE, WEAR_SLOTS, type Beard, type Hairstyle, type Outfit, type WearPart, type WearSlot } from "@/rules/world3d/heroes/wardrobe";
 import { EMOTES, type EmoteId } from "@/rules/world3d/emotes";
 import { FABRICS, FACE_GROUPS, listWornDyes, readAgeYears, setAge, type LookCategory } from "@/rules/world3d/workshop/look-categories";
@@ -21,7 +22,7 @@ import { ACTIVE } from "../editor/panels/fields";
 import type { ActName } from "../motion/hero-motion";
 import { CatFields } from "./cat-fields";
 import { FieldGroup, FoldGroup, LookSlider, nameShades, OptionGrid, Sections, Swatches } from "./look-fields";
-import { HairAgeFields, HornFields, MarkFields, OtherEyeFields } from "./mark-fields";
+import { CrestFields, HairAgeFields, HornFields, MarkFields, OtherEyeFields } from "./mark-fields";
 import { PictureCards, PictureGrid } from "./picture-grid";
 import { RacePicker } from "./race-picker";
 
@@ -32,18 +33,20 @@ export const LOOK_PANELS: Record<LookCategory, (props: TabProps) => ReactNode> =
 
 function AnatomyPanel({ look, races, sheet, change, settle }: TabProps) {
   const { species } = look.body;
-  const ownHead = findOwnHead(species), { hasHair } = readSpecies(species);
+  const ownHead = findOwnHead(species), { hasHair, features } = readSpecies(species);
+  const hasCrest = features.includes("dragon-head");
   const picker = <RacePicker look={look} races={races} sheet={sheet} change={change} />;
-  if (!isCat(species) && !ownHead && !hasHair) return picker;
+  const hasHead = isCat(species) || !!ownHead || hasHair || hasCrest;
   const head = (
     <>
       {isCat(species) ? <CatFields look={look} change={change} settle={settle} /> : null}
       {ownHead ? <HeadBaseFields look={look} bases={[ownHead, "human"]} change={change} /> : null}
       {hasHair ? <HornFields look={look} change={change} settle={settle} /> : null}
+      {hasCrest ? <CrestFields look={look} change={change} /> : null}
     </>
   );
-  const headSection = isCat(species) ? { label: "Порода й морда", icon: Cat } : { label: hasHair ? "Голова й роги" : "Будова голови", icon: Brain };
-  return <Sections label="Частини раси" sections={[{ value: "race", label: "Раса", icon: Users, content: picker }, { value: "head", ...headSection, content: head }]} />;
+  const headSection = isCat(species) ? { label: "Порода й морда", icon: Cat } : { label: hasHair || hasCrest ? "Голова й роги" : "Будова голови", icon: Brain };
+  return <Sections label="Частини раси" sections={[{ value: "race", label: "Раса", icon: Users, content: picker }, ...(hasHead ? [{ value: "head", ...headSection, content: head }] : [])]} />;
 }
 
 function HeadBaseFields({ look, bases, change }: Pick<LookPanelProps, "look" | "change"> & { bases: readonly HeadBase[] }) {
@@ -61,25 +64,27 @@ function FigurePanel({ look, change, settle }: LookPanelProps) {
   const youngest = hasHair ? 0 : 0.5;
   const age = Math.max(youngest, body.build.age);
   const shape = (part: Partial<HeroRecipe["body"]>, tag: string) => change({ ...look, body: { ...body, ...part } }, tag);
-  const slide = (name: "muscle" | "weight" | "proportions") => ({ range: BUILD_RANGES[name], value: body.build[name], onChange: (value: number) => shape({ build: { ...body.build, [name]: value } }, name), onSettle: settle });
+  const slide = (name: "muscle" | "weight" | "proportions" | "bust") => ({ range: BUILD_RANGES[name], usual: PLAIN_BUILD[name], value: body.build[name] ?? PLAIN_BUILD[name], onChange: (value: number) => shape({ build: { ...body.build, [name]: value } }, name), onSettle: settle });
+  const usualHeight = readSpecies(body.species).heightCm.usual;
   return (
     <>
       <LookSlider label="Будова" value={body.femininity} ends={["Чоловіча", "Жіноча"]} onChange={(femininity) => shape({ femininity }, "femininity")} onSettle={settle} />
-      <LookSlider label="Зріст" value={body.heightCm} text={`${body.heightCm} см`} min={90} max={230} step={1} onChange={(heightCm) => shape({ heightCm }, "height")} onSettle={settle} />
+      <SpanSlider label="Зріст" value={body.heightCm} usual={usualHeight} range={[HEIGHT_RANGE_CM.low, HEIGHT_RANGE_CM.high]} text={`${body.heightCm} см`} onChange={(heightCm) => shape({ heightCm: Math.round(heightCm) }, "height")} onSettle={settle} />
       <LookSlider label="Вік" value={age} text={`на вигляд ${readAgeYears(age)}`} min={youngest} ends={["Юність", "Старість"]} onChange={(next) => change(setAge(look, next), "age")} onSettle={settle} />
-      {hasHair ? <LookSlider label="Зморшки" value={Math.max(0, listFaceShares(look).old ?? 0)} onChange={(old) => change({ ...look, morphs: { ...look.morphs, old } }, "old")} onSettle={settle} /> : null}
+      {hasHair ? <SpanSlider label="Зморшки" value={Math.max(0, listFaceShares(look).old ?? 0) + (look.morphs.old === undefined && (look.styling || look.aging) ? findExtremes(body.build).ancient : 0)} usual={1} range={FACE_RANGES.old} onChange={(old) => change({ ...look, morphs: { ...look.morphs, old } }, "old")} onSettle={settle} /> : null}
       <SpanSlider label="Мʼязи" {...slide("muscle")} />
       <SpanSlider label="Вага" {...slide("weight")} />
       <SpanSlider label="Стрункість постави" {...slide("proportions")} />
+      {body.femininity > 0 ? <SpanSlider label="Груди" {...slide("bust")} /> : null}
     </>
   );
 }
 
 function HeadPanel({ look, change, settle }: LookPanelProps) {
   const { body } = look;
-  const { hasHair } = readSpecies(body.species), eyes = look.cat && isCat(body.species) ? CAT_EYES : listOriginColors(look, "eyes");
+  const { hasHair, features } = readSpecies(body.species), eyes = look.cat && isCat(body.species) ? CAT_EYES : listOriginColors(look, "eyes");
   const eyeColor = <FieldGroup title="Колір очей" icon={Eye}><Swatches label="Колір очей" value={body.eyes} colors={nameShades(eyes, "Колір очей")} onChange={(color) => change({ ...look, body: { ...body, eyes: color } }, "eyes")} onSettle={settle} /></FieldGroup>;
-  if (!hasHair) return <>{eyeColor}<p className="text-sm text-slate-400">{isCat(body.species) ? "Морду й вуха вибирають у «Расі → Порода й морда», колір шерсті — у «Шкірі»." : "Голова цієї раси поки одна для всіх. Її колір — у «Шкірі»."}</p></>;
+  if (!hasHair) return <>{eyeColor}<p className="text-sm text-slate-400">{isCat(body.species) ? "Морду й вуха вибирають у «Расі → Порода й морда», колір шерсті — у «Шкірі»." : features.includes("dragon-head") ? "Роги й гребінь вибирають у «Расі → Голова й роги», колір луски — у «Шкірі»." : "Голова цієї раси поки одна для всіх. Її колір — у «Шкірі»."}</p></>;
   const faces = <PictureGrid set="face" look={look} label="Обличчя" value={findFace(look)} options={Object.entries(listFaceNames(findHeadBase(look))).map(([value, label]) => ({ value, label }))} onChange={(face) => change({ ...look, face })} />;
   const eyeFields = (
     <>
@@ -95,7 +100,7 @@ const FACE_ICONS: Readonly<Record<string, LucideIcon>> = { "Щелепа й ви
 
 function FaceSliders({ names, look, change, settle }: Omit<LookPanelProps, "play"> & { names: readonly FaceSliderName[] }) {
   const head = findHeadBase(look);
-  return names.map((name) => <FaceSlider key={`${head}-${name}`} label={FACE_PAIRS[name]?.label ?? FACE_SLIDERS[name]} ends={FACE_PAIRS[name]?.ends} range={readRange(head, name)} value={readSliderValue(look, name)} onChange={(value) => change({ ...look, morphs: moveSlider(look.morphs, name, value) }, name)} onSettle={settle} />);
+  return names.map((name) => <FaceSlider key={`${head}-${name}`} label={FACE_PAIRS[name]?.label ?? FACE_SLIDERS[name]} ends={FACE_PAIRS[name]?.ends} usual={0} range={readRange(head, name)} value={readSliderValue(look, name)} onChange={(value) => change({ ...look, morphs: moveSlider(look.morphs, name, value) }, name)} onSettle={settle} />);
 }
 
 /// Збережене понад межу голови лишається досяжним: шкала розтягується до нього й не стискається під пальцем.
@@ -104,9 +109,11 @@ function FaceSlider({ range: [min, limit], value, ...rest }: ComponentProps<type
   return <SpanSlider {...rest} value={value} range={[min, Math.max(widest, value)]} />;
 }
 
-/// Відсотки — місце на шкалі: 0% і 100% — крайні, майже карикатурні положення.
-function SpanSlider({ range: [min, max], value, ...rest }: Pick<ComponentProps<typeof LookSlider>, "label" | "value" | "ends" | "onChange" | "onSettle"> & { range: readonly [number, number] }) {
-  return <LookSlider {...rest} value={value} min={min} max={max} text={`${Math.round(((value - min) / (max - min)) * 100)}%`} />;
+/// Відсотки — місце на шкалі: звичайне завжди посередині, а 0% і 100% — гротескні крайнощі, хоч які далекі вони від середини.
+function SpanSlider({ range: [min, max], usual, value, text, onChange, ...rest }: Pick<ComponentProps<typeof LookSlider>, "label" | "value" | "text" | "ends" | "onChange" | "onSettle"> & { range: readonly [number, number]; usual: number }) {
+  const at = value < usual ? 0.5 * ((value - min) / (usual - min)) : 0.5 + 0.5 * ((value - usual) / (max - usual || 1));
+  const readValue = (place: number) => (place < 0.5 ? min + (usual - min) * place * 2 : usual + (max - usual) * (place - 0.5) * 2);
+  return <LookSlider {...rest} value={at} step={0.005} text={text ?? `${Math.round(at * 100)}%`} onChange={(place) => onChange(readValue(place))} />;
 }
 
 function SkinPanel({ look, change, settle }: LookPanelProps) {

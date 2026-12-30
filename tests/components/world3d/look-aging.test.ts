@@ -5,7 +5,7 @@ import { DEFAULT_APPEARANCE, type HeroRecipe } from "@/rules/world3d/appearance"
 import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 import { copyCategory, hasCategoryChanged, setAge } from "@/rules/world3d/workshop/look-categories";
 
-const styleHero = (age: number, body: Partial<HeroRecipe["body"]> = {}, rest: Partial<HeroRecipe> = {}): HeroRecipe => ({ ...DEFAULT_APPEARANCE, styling: 2, ...rest, body: { ...DEFAULT_APPEARANCE.body, ...body, build: { ...DEFAULT_APPEARANCE.body.build, age } } });
+const styleHero = (age: number, body: Partial<HeroRecipe["body"]> = {}, rest: Partial<HeroRecipe> = {}): HeroRecipe => ({ ...DEFAULT_APPEARANCE, styling: 2, ...rest, body: { ...DEFAULT_APPEARANCE.body, ...body, build: { ...DEFAULT_APPEARANCE.body.build, ...body.build, age } } });
 const readLight = (color: string) => new Color(color).getHSL({ h: 0, s: 0, l: 0 }, "srgb").l;
 const readSaturation = (color: string) => { const { r, g, b } = new Color(color); return 1 - Math.min(r, g, b) / Math.max(r, g, b); };
 const readDistance = (one: string, other: string) => { const [a, b] = [new Color(one), new Color(other)]; return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b); };
@@ -31,7 +31,7 @@ describe("вік героя", () => {
     expect(young.morphs.cheeks_full ?? 0).toBeGreaterThan((grown.morphs.cheeks_full ?? 0) + 0.3);
     expect([young.skin.folds, old.skin.folds]).toEqual([0, expect.any(Number)]);
     expect(old.skin.folds).toBeGreaterThan(grown.skin.folds ?? 0);
-    expect([young.skin.old, grown.skin.old, old.skin.old]).toEqual([0, expect.any(Number), 1]);
+    expect([young.skin.old, grown.skin.old, old.skin.old]).toEqual([0, expect.any(Number), 2]);
     expect(grown.skin.old).toBeGreaterThan(0.35);
     expect(grown.skin.old).toBeLessThan(0.5);
     expect(old.skin.marks?.moles).toBeGreaterThan(0.3);
@@ -45,7 +45,7 @@ describe("вік героя", () => {
       const readBrowWidth = (look: typeof old) => Object.entries(look.strands).find(([pack]) => pack.startsWith("brows"))![1].width;
       expect(grown.skin.folds).toBeGreaterThan(0.5);
       expect(readLight(young.skin.skin)).toBeGreaterThan(readLight(grown.skin.skin) + 0.02);
-      expect(old.skin.folds).toBe(1);
+      expect(old.skin.folds).toBeGreaterThan(1.5);
       expect(readSaturation(old.skin.skin)).toBeLessThan(readSaturation(grown.skin.skin) - 0.05);
       expect(readDistance(old.skin.lips, old.skin.skin)).toBeLessThan(readDistance(young.skin.lips, young.skin.skin) * 0.75);
       expect(readLight(old.skin.brow)).toBeGreaterThan(readLight(grown.skin.brow) + 0.15);
@@ -57,7 +57,7 @@ describe("вік героя", () => {
   it("збережений герой старіє по-новому лише тоді, коли гравець сам рушив вік", () => {
     const saved = { ...styleHero(0.5), styling: undefined }, moved = setAge(saved, 1);
     expect(buildLookFromRecipe(saved).skin.folds).toBe(0);
-    expect(buildLookFromRecipe(moved).skin.folds).toBe(1);
+    expect(buildLookFromRecipe(moved).skin.folds).toBeGreaterThan(1.5);
     expect(buildLookFromRecipe(moved).eyes.isAwake).toBe(false);
     expect(parseHeroAppearance(moved)).toEqual(expect.objectContaining({ aging: 2 }));
     expect(hasCategoryChanged(copyCategory(moved, saved, "figure"), saved, "figure")).toBe(false);
@@ -94,4 +94,19 @@ it("брови трохи темніші за волосся й сивіють �
   }
   const dark = styleHero(0.5, { hair: "#17110e" });
   expect(readBrow({ ...dark, greying: { hair: 0.9, temples: 1, beard: 1 } })).toBeGreaterThan(readBrow(dark) + 0.25);
+});
+
+describe("рельєф тіла", () => {
+  const readDefinition = (muscle: number, { femininity = 0, weight = 0.42, age = 0.5 } = {}) =>
+    buildLookFromRecipe(styleHero(age, { femininity, build: { ...DEFAULT_APPEARANCE.body.build, muscle, weight } })).skin.muscle;
+
+  it("видно в мʼязистого, а звичайний герой лишається гладким", () => {
+    const strong = readDefinition(0.85);
+    expect(strong).toBeGreaterThan(0.7);
+    expect(readDefinition(0.6)).toBeLessThan(0.1);
+    expect(readDefinition(0.85, { femininity: 1 })).toBeLessThan(strong / 2);
+    expect(readDefinition(0.85, { weight: 1.1 })).toBeLessThan(strong / 2);
+    expect(readDefinition(0.85, { age: 1 })).toBeLessThan(strong / 2);
+    expect(readDefinition(0.85, { age: 0.2 })).toBeGreaterThan(0.7);
+  });
 });

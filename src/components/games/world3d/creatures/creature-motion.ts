@@ -15,6 +15,8 @@ const ease = (rate: number, seconds: number) => 1 - Math.exp(-rate * seconds);
 /// Глибше тіло не присідає: на сходах ззаду лапа відривається раніше, ніж коліно вилізе над спиною.
 const DEEPEST = 0.22;
 const wave = (turns: number) => Math.sin(turns * Math.PI * 2);
+/// Помах літуна: частота, розмах і середнє крил у градусах, гойдання тіла в довжинах ноги; lag — на скільки крило відстає за згладжуванням.
+const WINGBEAT = { rate: 2.6, sweep: 34, raise: 6, bob: 0.07, lag: 0.155, hunch: 16, chase: 14 } as const;
 /// Розмах тіла за крок і мить кроку, коли він настає: двонога вагою лягає на опорну ногу, а плечі крутить проти таза.
 const SWAY = {
   many: { bob: 0.016, bobAt: 0.1, side: 0, roll: 1.6, rollAt: 0.1, yaw: 2.2, yawAt: 0.35, twist: 5, twistAt: 0.1, lower: 1 },
@@ -109,7 +111,9 @@ export class CreatureMotion implements BodyMotion {
     const lunged = this.moveLunge(bearing);
     this.stand = lunged;
     gait.step(lunged, seconds);
-    this.moving += (Number(gait.isMoving) - this.moving) * ease(8, seconds);
+    this.moving += (Number(gait.isMoving && !this.rig.facts.flies) - this.moving) * ease(8, seconds);
+    // Ступні літуна не стоять у світі: інакше після посадки вони лишились би на висоті польоту.
+    if (this.aloft > 0) for (const foot of gait.feet) foot.at.y = lunged.spot.y;
     this.followGround(lunged, seconds);
     rig.clear();
     this.bendBody();
@@ -127,6 +131,11 @@ export class CreatureMotion implements BodyMotion {
   }
 
   private read = (channel: Channel) => this.acts.read(channel);
+
+  /// Частка польоту: літун висить, доки його не збито з ніг.
+  private get aloft() {
+    return this.rig.facts.flies ? 1 - Math.max(this.read("limp"), this.prone) : 0;
+  }
 
   /// Непритомна вже лежить: частка припадання переходить у падіння.
   private get lowered() {
@@ -150,7 +159,7 @@ export class CreatureMotion implements BodyMotion {
     const isFresh = Number.isNaN(jump);
     if (Math.abs(jump) < this.legLength * 0.8) this.body.lift -= jump;
     this.body.spotY = stand.spot.y;
-    const [ahead, behind] = [read(1), read(-1)];
+    const [ahead, behind] = this.aloft > 0.5 ? [0, 0] : [read(1), read(-1)];
     const share = isFresh ? 1 : ease(9, seconds);
     // Двонога стоїть прямо й на схилі: нерівність забирають коліна.
     const steep = (ahead - behind) / (this.reachZ * 2 * this.scale);
@@ -165,11 +174,12 @@ export class CreatureMotion implements BodyMotion {
     const gallop = MathUtils.smoothstep(gait.pace, 1.4, 1.9) * moving;
     const [walk, phase] = [moving - gallop, gait.phase];
     const [breath, shift] = [wave(this.clock * 0.42), wave(this.clock * 0.09 + this.seed)];
-    const bob = walk * wave(phase * 2 + sway.bobAt) * sway.bob + gallop * wave(phase + 0.05) * 0.055 + (1 - moving) * breath * 0.004;
+    const hover = -wave(this.clock * WINGBEAT.rate - WINGBEAT.lag) * WINGBEAT.bob * this.aloft;
+    const bob = walk * wave(phase * 2 + sway.bobAt) * sway.bob + gallop * wave(phase + 0.05) * 0.055 + (1 - moving) * breath * 0.004 + hover;
     const [rear, strike] = [this.read("rear"), this.read("strike")];
     // Прогин стоячого удару загнав би груди лежачої в землю.
     const give = this.arms ? 1 : 1 - lowered * 0.6;
-    const pitch = this.body.pitch * 0.85 + this.read("pitch") * give + gallop * wave(phase + 0.3) * 6 + this.alert * 2.5 * (1 - moving) - rear * 15 + lowered * crouch.pitch * (1 - strike * crouch.push[1]);
+    const pitch = this.body.pitch * 0.85 + this.read("pitch") * give + gallop * wave(phase + 0.3) * 6 + this.alert * 2.5 * (1 - moving) + this.aloft * (WINGBEAT.hunch + Number(gait.isMoving) * WINGBEAT.chase) - rear * 15 + lowered * crouch.pitch * (1 - strike * crouch.push[1]);
     const roll = this.read("roll") + walk * wave(phase + sway.rollAt) * sway.roll + (1 - moving) * shift * 1.2 + MathUtils.clamp(gait.turnRate * gait.speed * 1.6, -9, 9);
     const yaw = this.read("yaw") + walk * wave(phase + sway.yawAt) * sway.yaw;
     const down = 0.035 + this.alert * 0.055 * (1 - moving) + gallop * 0.05;
@@ -244,7 +254,11 @@ export class CreatureMotion implements BodyMotion {
   private moveWings(seconds: number) {
     if (!this.wings) return;
     const ruffle = Math.max(0, wave(this.clock * 0.07 + this.seed * 3) - 0.93) * 3;
-    this.wings.step(this.read("spread") + (this.alert * 0.1 + ruffle) * (1 - this.moving), this.read("flap") + wave(this.gait.phase * 2) * this.moving * 3, seconds);
+    const { aloft } = this;
+    const open = this.read("spread") + (this.alert * 0.1 + ruffle) * (1 - this.moving);
+    const beat = wave(this.clock * WINGBEAT.rate) * WINGBEAT.sweep + WINGBEAT.raise;
+    const flap = this.read("flap") + wave(this.gait.phase * 2) * this.moving * 3 + beat * aloft;
+    this.wings.step(MathUtils.lerp(open, 1, aloft), flap, seconds);
     this.wings.write(this.rig);
   }
 
@@ -267,7 +281,7 @@ export class CreatureMotion implements BodyMotion {
     this.overreach = 0;
     const drop = Math.max(...rig.legs.map((leg, at) => (gait.feet[at].swing < 0 ? rig.findDrop(leg, this.findGoal(at, stand)) : 0)));
     this.sunk = Math.max(Math.min(drop, this.legLength * DEEPEST), this.sunk * (1 - ease(2.5, seconds)));
-    rig.sink(this.sunk * (1 - Math.max(limp, lowered)));
+    rig.sink(this.sunk * (1 - Math.max(limp, lowered, this.aloft)));
     rig.legs.forEach((leg, at) => {
       const foot = gait.feet[at];
       const goal = this.findGoal(at, stand);
@@ -280,6 +294,7 @@ export class CreatureMotion implements BodyMotion {
       if (this.arms) [fold, paw] = [Math.max(0, behind) * 58 + swing * 24, Math.max(0, behind - 0.15) * -20 + swing * 10];
       if (!this.isCrawler) [fold, paw] = [MathUtils.lerp(fold, crouch.fold, lowered), paw * (1 - lowered)];
       goal.z += crouch.ahead[leg.home.z > this.center.z ? 0 : 1] * this.legLength * lowered;
+      if (this.aloft > 0) [fold, paw] = this.dangleLeg(leg, at, goal, fold, paw);
       const isStriking = isPawing && at < (this.isCrawler ? 2 : 1);
       if (isStriking) [fold, paw] = this.isCrawler ? this.raiseFeeler(leg, goal, strike, fold, paw) : this.raisePaw(leg, goal, strike, fold, paw);
       let splay = 0;
@@ -287,8 +302,17 @@ export class CreatureMotion implements BodyMotion {
       else if (limp > 0) [fold, paw] = this.dropLeg(leg, at, goal, limp, fold, paw);
       this.swingGirdle(leg, goal);
       const missed = rig.reach(leg, goal, fold, limp > 0 && this.arms ? fold : paw, limp, splay, lowered > 0 && !isStriking ? goal.y : undefined);
-      if (foot.swing < 0 && !limp && !isStriking) this.overreach = Math.max(this.overreach, missed * this.scale);
+      if (foot.swing < 0 && !limp && !isStriking && !this.aloft) this.overreach = Math.max(this.overreach, missed * this.scale);
     });
+  }
+
+  /// Ноги літуна звисають під тілом і ледь гойдаються в такт крилам.
+  private dangleLeg(leg: LegChain, at: number, goal: Vector3, fold: number, paw: number): [number, number] {
+    const { aloft, legLength } = this;
+    const swing = wave(this.clock * WINGBEAT.rate * 0.5 + at * 0.3) * 0.04;
+    const hung = leg.home.clone().add(this.rig.shift).add(new Vector3(0, legLength * 0.16, legLength * (swing - 0.08)));
+    goal.lerp(hung, aloft);
+    return [MathUtils.lerp(fold, 24, aloft), MathUtils.lerp(paw, 38, aloft)];
   }
 
   /// Удар лапою: замах угору-вбік, далі дуга вперед і вниз.

@@ -1,4 +1,4 @@
-"""python mend_dragon.py <public/world3d/figures> — низ шиї драконородженого на кожному рівні.
+"""python mend_dragon.py <public/world3d/figures> [kobold-head] — низ шиї драконородженого чи кобольда на кожному рівні.
 
 Луска вигладжується донизу й розчиняється у шкірі грудей, а сам край заходить під неї, тож межі не видно.
 """
@@ -6,19 +6,24 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from binary_pack import Steps, quantize, read_pack, write_pack
 from mend_rims import WIDTHS, read_rows
 
 HIDE = 19
+# Голова кобольда тієї ж побудови, але зі шкірою хутрового виду.
+KINDS = {"dragon-head": HIDE, "kobold-head": 21}
 # Людські груди видно до висоти .585 (CHEST_TOP у tailored-parts.ts): луска має зануритися нижче за неї.
 EDGE = ([0.562, 0.572, 0.6, 0.62], [-0.0015, 0.0002, 0.0004, 0.002])
 RELIEF, NEARBY = (0.58, 0.63), 8
 # На грубих рівнях груди власні й до 2 мм інші, тож край сідає на них крутіше: інакше він зринає й тоне вздовж усієї межі.
 COARSE_EDGE, COARSE = ([0.564, 0.572, 0.576, 0.6], [-0.004, -0.0015, 0.001, 0.001]), (0.6, 0.585)
-# Друга складова shades біля нуля прибирає візерунок луски в costume-material.ts; решта вершин тримається вище порога.
-PATTERN, PATTERNED = (0.584, 0.645), 66
+# Друга складова shades біля нуля прибирає візерунок луски в costume-material.ts.
+PATTERN = (0.584, 0.645)
+# Кобольд крадеться: шия нижче цієї смуги гнеться разом із тілом, вище — тримається голови.
+TURN, BONES = (0.63, 0.70), 64
 
 
 def ease(low, high, value):
@@ -88,20 +93,44 @@ def seat_coarse_edge(rows, spots, chest, kind=HIDE):
 def fade_scales(rows, spots):
     hide = rows["kinds"][:, 0] == HIDE
     shades = rows["shades"].copy()
-    shades[hide, 1] = np.round(np.maximum(shades[hide, 1], PATTERNED) * ease(*PATTERN, spots[hide, 1]))
+    shades[hide, 1] = np.round(shades[hide, 1] * ease(*PATTERN, spots[hide, 1]))
     return shades
 
 
-def mend(pack, skin, chest=None):
+def read_weights(path):
+    """Ваги людської шиї: власна гнеться так само, тож у нахиленого її край не відходить від грудей."""
+    facts, read = read_pack(path)
+    return read("rests").reshape(-1, 3) * facts["restStep"], read("boneIds").reshape(-1, 4).astype(int), read("boneShares").reshape(-1, 4) / 255
+
+
+def bend_neck(rows, spots, donor, kind):
+    low = np.flatnonzero((rows["kinds"][:, 0] == kind) & (spots[:, 1] < TURN[1]))
+    near = cKDTree(donor[0]).query(spots[low])[1]
+    turns = ease(*TURN, spots[low, 1])[:, None]
+    weights = np.zeros((len(low), BONES))
+    at = np.arange(len(low))[:, None]
+    np.add.at(weights, (at, rows["boneIds"][low].astype(int)), rows["boneShares"][low] / 255 * turns)
+    np.add.at(weights, (at, donor[1][near]), donor[2][near] * (1 - turns))
+    ids = np.argsort(-weights, axis=1)[:, :4]
+    shares = np.take_along_axis(weights, ids, 1)
+    shares = np.round(shares / shares.sum(1, keepdims=True) * 255)
+    shares[:, 0] += 255 - shares.sum(1)
+    rows["boneIds"], rows["boneShares"] = rows["boneIds"].copy(), rows["boneShares"].copy()
+    rows["boneIds"][low], rows["boneShares"][low] = ids, shares
+
+
+def mend(pack, skin, chest=None, kind=HIDE, donor=None):
     facts, read = pack
     rows, spots, _ = read_rows(pack)
     rows["shades"] = fade_scales(rows, spots)
-    low, moved, turned, shift = smooth_edge(rows, spots, skin)
+    low, moved, turned, shift = smooth_edge(rows, spots, skin, kind)
     rows["rests"], rows["normals"] = rows["rests"].copy(), rows["normals"].copy()
     spots[low], rows["normals"][low] = moved, turned
     if chest is not None:
-        low = np.union1d(low, seat_coarse_edge(rows, spots, chest))
+        low = np.union1d(low, seat_coarse_edge(rows, spots, chest, kind))
     rows["rests"][low] = quantize(spots[low], facts["offsetStep"])
+    if donor is not None:
+        bend_neck(rows, spots, donor, kind)
     print("шия", len(low), "зсув, мм", (shift.min() * 1000).round(1), (shift.max() * 1000).round(1))
     arrays = {name: Steps(rows[name], WIDTHS[name]) if name in ("rests", "uvs") else rows[name].reshape(-1) for name in WIDTHS}
     arrays = {**arrays, "index": read("index"), "hides": Steps(read("hides"))}
@@ -109,9 +138,10 @@ def mend(pack, skin, chest=None):
 
 
 if __name__ == "__main__":
-    figures = Path(sys.argv[1])
+    figures, part = Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "dragon-head"
     skin = read_skin(figures / "head/human-0.bin")
+    donor = read_weights(figures / "head/human-0.bin") if part == "kobold-head" else None
     for level in range(4):
-        path = figures / f"wear/dragon-head-{level}.bin"
+        path = figures / f"wear/{part}-{level}.bin"
         chest = read_chest(figures / f"head/human-{level}.bin") if level else None
-        print(level, write_pack(path, *mend(read_pack(path), skin, chest))["bytes"], "байтів")
+        print(level, write_pack(path, *mend(read_pack(path), skin, chest, KINDS[part], donor))["bytes"], "байтів")

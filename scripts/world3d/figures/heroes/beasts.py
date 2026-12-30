@@ -240,6 +240,14 @@ def make_wolf(b):
     fangs=grow_fangs(sculpted[0])
     return [(c,mask),lay_on_skin((short,(near(short)+shade).clip(0,1)),c),lay_on_skin((ruff,(near(ruff)+tips).clip(0,1)),c),*[(fang,np.full(len(fang.v),.45)) for fang in fangs]]
 
+def grow_claws(b):
+    """Чорні гачки з кінчиків пальців: самі кисті лишаються шкірою."""
+    out=[]; long=np.linspace(0,1,14)
+    for f in ("index","middle","ring","pinky","thumb"):
+        a,end=b.joint(f"{f}_03_l"),b.joint(f"{f}_03_l","tail"); way=unit(end-a); down=unit(np.cross(np.cross(way,unit(a-b.joint(f"{f}_02_l"))+1e-3),way))
+        claw=sweep(curve_through([end-way*.014,end+way*.012+down*.002,end+way*.030+down*.014],14),.0068*(1-long)**.7+.0004,sides=8,k=HORN); out.append((claw,["bone",f"{f}_03_l"]))
+    return Part("hands",both(out),BARE(b),[3000,900,320,120])
+
 def paint_nearest(pieces):
     """Маска кожного шматка переходить на спрощену сітку від найближчої вершини."""
     trees=[(cKDTree(c.v),mask) for c,mask in pieces]
@@ -303,6 +311,6 @@ ROOT=[(0,1.000,-.030),(.002,.955,-.105),(.008,.885,-.175)]
 LONG_TAIL=[*ROOT,(.024,.765,-.215),(.050,.630,-.235),*TAIL[4:]]
 BOB_TAIL=[(0,1.000,-.030),(0,.985,-.105),(0,.985,-.160),(0,1.000,-.200),(0,1.022,-.232)]
 LOW_TAIL=[*ROOT,(.014,.800,-.200),(.032,.680,-.180),(.056,.560,-.196),(.084,.450,-.222),(.112,.365,-.262)]
-PARTS={"tabaxi-tail":grow_tail(LONG_TAIL,lambda t:.0230-.0050*t,.86,belly=1),"leonin-tail":grow_tail(LONG_TAIL,lambda t:.0215*(1-t)**.6+.0085,.86,.085,1),"minotaur-tail":grow_tail(LOW_TAIL,lambda t:.0230*(1-t)**.7+.0080,.80,.100,coat=.76,far_locks=36),"harengon-tail":grow_tail(BOB_TAIL,lambda t:.018+.030*np.sin(np.pi*ease(.25,1.1,t)),0,.034,coat=.10,tone=(.10,.02),count=1400,wide=.0040),"aarakocra-hands":make_talons,
+PARTS={"wolf-claws":grow_claws,"tabaxi-tail":grow_tail(LONG_TAIL,lambda t:.0230-.0050*t,.86,belly=1),"leonin-tail":grow_tail(LONG_TAIL,lambda t:.0215*(1-t)**.6+.0085,.86,.085,1),"minotaur-tail":grow_tail(LOW_TAIL,lambda t:.0230*(1-t)**.7+.0080,.80,.100,coat=.76,far_locks=36),"harengon-tail":grow_tail(BOB_TAIL,lambda t:.018+.030*np.sin(np.pi*ease(.25,1.1,t)),0,.034,coat=.10,tone=(.10,.02),count=1400,wide=.0040),"aarakocra-hands":make_talons,
     "tabaxi-head":build(make_cat,CAT_EYE,[110000,14000,4400,1200],(0,.730,.135),(.050,.045,.050),1,room=(-.010,0,.005)),"minotaur-head":build(make_bull,BULL_EYE,[110000,14000,3800,1000],(0,.715,.165),(.062,.045,.050),coat=.76,own=(2650,[(1,5,610),(2,5,70)],[3,4],500,2.7)),
     "leonin-head":build(make_lion,LION_EYE,[130000,18000,4200,1100],(0,.708,.115),(.050,.045,.045),1,room=(-.013,-.005,.003),own=(3000,[(1,7,270),(2,7,675)],[],600,4.6)),"aarakocra-head":build(make_eagle,EAGLE_EYE,[110000,16000,4200,1200],(0,.745,.170),(.050,.045,.070),coat=.06,shrink=.09,parted=True),"wolf-head":build(make_wolf,WOLF_EYE,[130000,18000,4200,1200],(0,.732,.190),(.045,.042,.048),1,room=(-.010,0,.005)),"wolf-tail":grow_brush(LOW_TAIL,lambda t:.022+.036*np.sin(np.pi*ease(-.12,1.10,t))),"harengon-head":build(make_hare,HARE_EYE,[110000,13000,4200,1200],(0,.715,.165),(.040,.036,.040),1,room=(-.010,0,.005))}

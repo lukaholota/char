@@ -1617,6 +1617,13 @@ CREATE TABLE public.character_appearance (
     draft_revision integer DEFAULT 1 NOT NULL,
     world_asset_id integer
 );
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN pers_id SET (pg_attver=11102863384);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN revision SET (pg_attver=11102863384);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN recipe SET (pg_attver=11102863384);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN updated_at SET (pg_attver=11102863384);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN draft SET (pg_attver=11103163384);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN draft_revision SET (pg_attver=11103164240);
+ALTER TABLE ONLY public.character_appearance ALTER COLUMN world_asset_id SET (pg_attver=11103165520);
 
 
 --
@@ -1630,6 +1637,11 @@ CREATE TABLE public.character_weapon_look (
     world_asset_id integer,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.character_weapon_look ALTER COLUMN pers_weapon_id SET (pg_attver=11103079152);
+ALTER TABLE ONLY public.character_weapon_look ALTER COLUMN revision SET (pg_attver=11103079152);
+ALTER TABLE ONLY public.character_weapon_look ALTER COLUMN look SET (pg_attver=11103079152);
+ALTER TABLE ONLY public.character_weapon_look ALTER COLUMN world_asset_id SET (pg_attver=11103079152);
+ALTER TABLE ONLY public.character_weapon_look ALTER COLUMN updated_at SET (pg_attver=11103079152);
 
 
 --
@@ -2419,6 +2431,24 @@ ALTER TABLE ONLY public.game_creature_statblock ALTER COLUMN created_at SET (pg_
 
 
 --
+-- Name: game_creature_token_images; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.game_creature_token_images (
+    game_session_id integer NOT NULL,
+    creature_key character varying(120) NOT NULL,
+    ruleset public."Ruleset" NOT NULL,
+    custom_name character varying(40) DEFAULT ''::character varying NOT NULL,
+    images jsonb NOT NULL
+);
+ALTER TABLE ONLY public.game_creature_token_images ALTER COLUMN game_session_id SET (pg_attver=11366739976);
+ALTER TABLE ONLY public.game_creature_token_images ALTER COLUMN creature_key SET (pg_attver=11366739976);
+ALTER TABLE ONLY public.game_creature_token_images ALTER COLUMN ruleset SET (pg_attver=11366739976);
+ALTER TABLE ONLY public.game_creature_token_images ALTER COLUMN custom_name SET (pg_attver=11366739976);
+ALTER TABLE ONLY public.game_creature_token_images ALTER COLUMN images SET (pg_attver=11366739976);
+
+
+--
 -- Name: game_map_creature; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3011,6 +3041,11 @@ CREATE TABLE public.game_session (
     CONSTRAINT game_session_creature_name_mode_check CHECK (((creature_name_mode)::text = ANY ((ARRAY['short'::character varying, 'wrap'::character varying, 'full'::character varying])::text[]))),
     CONSTRAINT game_session_darkvision_look_check CHECK (((darkvision_look)::text = ANY ((ARRAY['grey'::character varying, 'dim'::character varying, 'heat'::character varying])::text[])))
 );
+ALTER TABLE ONLY public.game_session ALTER COLUMN darkvision_look SET (pg_attver=9544432664);
+ALTER TABLE ONLY public.game_session ALTER COLUMN house_rules SET (pg_attver=9544450320);
+ALTER TABLE ONLY public.game_session ALTER COLUMN active_party_id SET (pg_attver=9993287136);
+ALTER TABLE ONLY public.game_session ALTER COLUMN combat_scene_id SET (pg_attver=10825625992);
+ALTER TABLE ONLY public.game_session ALTER COLUMN sound_tracks SET (pg_attver=10890872168);
 
 
 --
@@ -3023,11 +3058,10 @@ CREATE TABLE public.game_session_asset (
     granted_by_user_id integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
-ALTER TABLE ONLY public.game_session ALTER COLUMN darkvision_look SET (pg_attver=9544432664);
-ALTER TABLE ONLY public.game_session ALTER COLUMN house_rules SET (pg_attver=9544450320);
-ALTER TABLE ONLY public.game_session ALTER COLUMN active_party_id SET (pg_attver=9993287136);
-ALTER TABLE ONLY public.game_session ALTER COLUMN combat_scene_id SET (pg_attver=10825625992);
-ALTER TABLE ONLY public.game_session ALTER COLUMN sound_tracks SET (pg_attver=10890872168);
+ALTER TABLE ONLY public.game_session_asset ALTER COLUMN game_session_id SET (pg_attver=11103006640);
+ALTER TABLE ONLY public.game_session_asset ALTER COLUMN world_asset_id SET (pg_attver=11103006640);
+ALTER TABLE ONLY public.game_session_asset ALTER COLUMN granted_by_user_id SET (pg_attver=11103006640);
+ALTER TABLE ONLY public.game_session_asset ALTER COLUMN created_at SET (pg_attver=11103006640);
 
 
 --
@@ -3159,11 +3193,13 @@ CREATE TABLE public.game_session_member (
     hero_slot smallint DEFAULT 0 NOT NULL,
     is_cutout boolean DEFAULT false NOT NULL,
     game_party_id integer,
+    token_images jsonb,
     CONSTRAINT game_session_member_exhaustion_check CHECK (((exhaustion_level >= 0) AND (exhaustion_level <= 6))),
     CONSTRAINT game_session_member_hero_slot_check CHECK (((hero_slot >= 0) AND (hero_slot <= 5))),
     CONSTRAINT game_session_member_role_check CHECK (((role)::text = ANY ((ARRAY['GM'::character varying, 'PLAYER'::character varying])::text[])))
 );
 ALTER TABLE ONLY public.game_session_member ALTER COLUMN game_party_id SET (pg_attver=9993291576);
+ALTER TABLE ONLY public.game_session_member ALTER COLUMN token_images SET (pg_attver=11366632936);
 
 
 --
@@ -3203,6 +3239,17 @@ CREATE TABLE public.game_world (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     settings_revision integer DEFAULT 1 NOT NULL
 );
+ALTER TABLE ONLY public.game_world ALTER COLUMN world_id SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN game_scene_id SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN schema_version SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN draft_revision SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN published_revision SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN runtime_revision SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN settings SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN runtime SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN published_at SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN created_at SET (pg_attver=11102534768);
+ALTER TABLE ONLY public.game_world ALTER COLUMN settings_revision SET (pg_attver=11103157032);
 
 
 --
@@ -3232,6 +3279,25 @@ CREATE TABLE public.game_world_actor (
     CONSTRAINT game_world_actor_move_mode_check CHECK (((move_mode)::text = ANY ((ARRAY['walk'::character varying, 'fly'::character varying, 'climb'::character varying, 'swim'::character varying, 'jump'::character varying])::text[]))),
     CONSTRAINT game_world_actor_owner_check CHECK ((num_nonnulls(game_session_member_id, game_map_creature_id) = 1))
 );
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN world_actor_id SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN world_id SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN game_session_member_id SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN game_map_creature_id SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN x_mm SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN y_mm SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN z_mm SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN support_id SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN facing SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN move_mode SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN revision SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN last_move SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN turn_key SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN turn_spent_mm SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN updated_at SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN turn_dashes SET (pg_attver=11102730544);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN world_asset_id SET (pg_attver=11103171800);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN creature_look SET (pg_attver=11103177936);
+ALTER TABLE ONLY public.game_world_actor ALTER COLUMN asset_version SET (pg_attver=11103178384);
 
 
 --
@@ -3266,6 +3332,12 @@ CREATE TABLE public.game_world_exploration (
     seen jsonb NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN world_id SET (pg_attver=11103130104);
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN game_session_member_id SET (pg_attver=11103130104);
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN published_revision SET (pg_attver=11103130104);
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN revision SET (pg_attver=11103130104);
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN seen SET (pg_attver=11103130104);
+ALTER TABLE ONLY public.game_world_exploration ALTER COLUMN updated_at SET (pg_attver=11103130104);
 
 
 --
@@ -3298,6 +3370,27 @@ CREATE TABLE public.game_world_loot (
     CONSTRAINT game_world_loot_look_check CHECK (((look)::text = ANY ((ARRAY['bundle'::character varying, 'weapon'::character varying, 'armor'::character varying, 'potion'::character varying, 'scroll'::character varying, 'jewel'::character varying])::text[]))),
     CONSTRAINT game_world_loot_quantity_check CHECK (((quantity >= 1) AND (quantity <= 99)))
 );
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN loot_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN world_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN x_mm SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN y_mm SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN z_mm SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN node_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN magic_item_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN weapon_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN armor_id SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN quantity SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN charges_max SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN charges_current SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN state SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN look SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN disguise_name SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN is_unidentified SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN is_hidden SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN needs_approval SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN allowed_member_ids SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN is_placed SET (pg_attver=11103280280);
+ALTER TABLE ONLY public.game_world_loot ALTER COLUMN created_at SET (pg_attver=11103280280);
 
 
 --
@@ -3337,6 +3430,16 @@ CREATE TABLE public.game_world_loot_request (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT game_world_loot_request_source_check CHECK (((num_nonnulls(loot_id, from_member_id) = 1) AND (num_nonnulls(from_member_id, item_kind, item_id, item_name) = ANY (ARRAY[0, 4]))))
 );
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN loot_request_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN world_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN loot_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN from_member_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN to_member_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN item_kind SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN item_id SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN item_name SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN quantity SET (pg_attver=11103374824);
+ALTER TABLE ONLY public.game_world_loot_request ALTER COLUMN created_at SET (pg_attver=11103374824);
 
 
 --
@@ -3369,6 +3472,10 @@ CREATE TABLE public.game_world_node (
     revision integer DEFAULT 1 NOT NULL,
     doc jsonb NOT NULL
 );
+ALTER TABLE ONLY public.game_world_node ALTER COLUMN world_id SET (pg_attver=11102672208);
+ALTER TABLE ONLY public.game_world_node ALTER COLUMN node_id SET (pg_attver=11102672208);
+ALTER TABLE ONLY public.game_world_node ALTER COLUMN revision SET (pg_attver=11102672208);
+ALTER TABLE ONLY public.game_world_node ALTER COLUMN doc SET (pg_attver=11102672208);
 
 
 --
@@ -3383,6 +3490,12 @@ CREATE TABLE public.game_world_receipt (
     result jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN world_id SET (pg_attver=11102791112);
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN user_id SET (pg_attver=11102791112);
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN command_id SET (pg_attver=11102791112);
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN payload_digest SET (pg_attver=11102791112);
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN result SET (pg_attver=11102791112);
+ALTER TABLE ONLY public.game_world_receipt ALTER COLUMN created_at SET (pg_attver=11102791112);
 
 
 --
@@ -3398,6 +3511,13 @@ CREATE TABLE public.game_world_save (
     created_by_user_id integer,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN save_id SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN world_id SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN label SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN settings SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN nodes SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN created_by_user_id SET (pg_attver=11103516432);
+ALTER TABLE ONLY public.game_world_save ALTER COLUMN created_at SET (pg_attver=11103516432);
 
 
 --
@@ -3432,6 +3552,32 @@ CREATE TABLE public.game_world_version (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by_user_id integer
 );
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN world_id SET (pg_attver=11102699840);
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN published_revision SET (pg_attver=11102699840);
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN settings SET (pg_attver=11102699840);
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN nodes SET (pg_attver=11102699840);
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN created_at SET (pg_attver=11102699840);
+ALTER TABLE ONLY public.game_world_version ALTER COLUMN created_by_user_id SET (pg_attver=11103158520);
+
+
+--
+-- Name: game_world_world_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.game_world_world_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: game_world_world_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.game_world_world_id_seq OWNED BY public.game_world.world_id;
 
 
 --
@@ -3459,6 +3605,23 @@ CREATE TABLE public.game_world_zone (
     CONSTRAINT game_world_zone_duration_check CHECK ((duration_seconds > 0)),
     CONSTRAINT game_world_zone_owner_check CHECK ((num_nonnulls(owner_member_id, owner_creature_id) <= 1))
 );
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN zone_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN world_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN spell_key SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN spell_name SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN spell_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN ruleset SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN volume SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN anchor_actor_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN owner_member_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN owner_creature_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN roll_key SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN roll_author_id SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN started_round SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN started_at SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN duration_seconds SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN is_concentration SET (pg_attver=11103434672);
+ALTER TABLE ONLY public.game_world_zone ALTER COLUMN is_hidden SET (pg_attver=11103434672);
 
 
 --
@@ -3479,26 +3642,6 @@ CREATE SEQUENCE public.game_world_zone_zone_id_seq
 --
 
 ALTER SEQUENCE public.game_world_zone_zone_id_seq OWNED BY public.game_world_zone.zone_id;
-
-
---
--- Name: game_world_world_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.game_world_world_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: game_world_world_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.game_world_world_id_seq OWNED BY public.game_world.world_id;
 
 
 --
@@ -4067,6 +4210,7 @@ CREATE TABLE public.pers_effect (
     spell_choice character varying(40)
 );
 ALTER TABLE ONLY public.pers_effect ALTER COLUMN magic_item_id SET (pg_attver=9344380008);
+ALTER TABLE ONLY public.pers_effect ALTER COLUMN spell_choice SET (pg_attver=11103482872);
 
 
 --
@@ -5677,6 +5821,17 @@ CREATE TABLE public.world_asset (
     deleted_at timestamp with time zone,
     CONSTRAINT world_asset_purpose_check CHECK (((purpose)::text = ANY ((ARRAY['prop'::character varying, 'gear'::character varying, 'creature'::character varying, 'character'::character varying])::text[])))
 );
+ALTER TABLE ONLY public.world_asset ALTER COLUMN world_asset_id SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN owner_user_id SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN purpose SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN name SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN author SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN source_url SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN license SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN rights_confirmed_at SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN current_version SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN created_at SET (pg_attver=11102940552);
+ALTER TABLE ONLY public.world_asset ALTER COLUMN deleted_at SET (pg_attver=11102940552);
 
 
 --
@@ -5694,6 +5849,15 @@ CREATE TABLE public.world_asset_version (
     report jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN world_asset_id SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN version SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN source_digest SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN source_bytes SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN stored_bytes SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN storage_key SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN files SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN report SET (pg_attver=11102974960);
+ALTER TABLE ONLY public.world_asset_version ALTER COLUMN created_at SET (pg_attver=11102974960);
 
 
 --
@@ -5731,6 +5895,15 @@ CREATE TABLE public.world_prefab (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN world_prefab_id SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN owner_user_id SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN name SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN schema_version SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN revision SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN node_count SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN nodes SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN created_at SET (pg_attver=11103052240);
+ALTER TABLE ONLY public.world_prefab ALTER COLUMN updated_at SET (pg_attver=11103052240);
 
 
 --
@@ -6725,6 +6898,14 @@ ALTER TABLE ONLY public.game_combatant
 
 ALTER TABLE ONLY public.game_creature_statblock
     ADD CONSTRAINT game_creature_statblock_pkey PRIMARY KEY (game_creature_statblock_id);
+
+
+--
+-- Name: game_creature_token_images game_creature_token_images_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_creature_token_images
+    ADD CONSTRAINT game_creature_token_images_pkey PRIMARY KEY (game_session_id, creature_key, ruleset, custom_name);
 
 
 --
@@ -8990,6 +9171,14 @@ ALTER TABLE ONLY public.game_combatant
 
 ALTER TABLE ONLY public.game_combatant
     ADD CONSTRAINT game_combatant_pers_id_fkey FOREIGN KEY (pers_id) REFERENCES public.pers(pers_id) ON DELETE CASCADE;
+
+
+--
+-- Name: game_creature_token_images game_creature_token_images_game_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.game_creature_token_images
+    ADD CONSTRAINT game_creature_token_images_game_session_id_fkey FOREIGN KEY (game_session_id) REFERENCES public.game_session(game_session_id) ON DELETE CASCADE;
 
 
 --

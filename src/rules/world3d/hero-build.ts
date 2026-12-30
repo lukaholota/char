@@ -1,4 +1,4 @@
-/// Будова тіла в частках 0…1, де 0,5 — звичайна людина; traits — точкові зміни −1…1.
+/// Будова тіла, де 0,5 — звичайна людина, а 0 і 1 — межі звичайного; поза ними починається гротеск. traits — точкові зміни −1…1.
 export type HeroBuild = {
   feminine: number;
   age: number;
@@ -21,20 +21,37 @@ const KINS = ["african", "asian", "caucasian"] as const;
 const splitAround = (value: number) => [Math.max(0, 1 - value * 2), 1 - Math.abs(value * 2 - 1), Math.max(0, value * 2 - 1)] as const;
 
 const clampShare = (value: number) => Math.min(1, Math.max(0, value));
+/// Нуль біля from, повна сила біля to; to може бути й меншим за from.
+const ramp = (value: number, from: number, to: number) => clampShare((value - from) / (to - from));
+
+/// Частки карикатурних форм: вони вмикаються лише за межами звичайної шкали 0…1, а старість — після середини віку.
+/// Ті, що тонять, у сумі не більші за одиницю: інакше кістки вилізали б крізь шкіру навиворіт.
+export function findExtremes({ muscle, weight, proportions, age }: Pick<HeroBuild, "muscle" | "weight" | "proportions" | "age">) {
+  const thinning = { stick: ramp(muscle, 0, -1.5), gaunt: ramp(weight, 0, -2), frail: ramp(proportions, 0, -1), ancient: ramp(age, 0.5, 1) ** 2 };
+  const total = Math.max(1, thinning.stick + thinning.gaunt + thinning.frail + thinning.ancient);
+  return {
+    bulk: ramp(muscle, 1, 2.5), obese: ramp(weight, 1, 2.5), glam: ramp(proportions, 1, 2),
+    stick: thinning.stick / total, gaunt: thinning.gaunt / total, frail: thinning.frail / total, ancient: thinning.ancient / total,
+  };
+}
+
+/// Горбаті нижчі за свій зріст: інакше нова постава лише розтяглася б назад угору.
+export function findStature(build: Parameters<typeof findExtremes>[0]) {
+  const { frail, ancient } = findExtremes(build);
+  return 1 - 0.18 * frail - 0.07 * ancient;
+}
 
 /// Які загальні форми тіла змішати для однієї статі; назви — ключі пакетів body-male й body-female.
-/// Вихід мʼязів і ваги за 0…1 додається від середини кожної осі: добуток двох виходів роздував одяг у кулю.
 export function listBodyMorphs(build: HeroBuild): MorphShare[] {
-  const [muscles, weights] = [splitAround(build.muscle), splitAround(build.weight)];
-  const [inMuscles, inWeights] = [splitAround(clampShare(build.muscle)), splitAround(clampShare(build.weight))];
+  const [muscles, weights] = [splitAround(clampShare(build.muscle)), splitAround(clampShare(build.weight))];
   const oldness = Math.max(0, build.age * 2 - 1);
   const [low, , high] = splitAround(build.tallness);
-  const [plain, , ideal] = splitAround(build.proportions);
-  const [small, , large] = splitAround(build.bust);
-  const strength = inMuscles[2];
+  const [plain, , ideal] = splitAround(clampShare(build.proportions));
+  const [small, , large] = splitAround(clampShare(build.bust));
+  const strength = muscles[2];
   const total = KINS.reduce((sum, kin) => sum + build.kin[kin], 0) || 1;
   const morphs: MorphShare[] = [
-    ...MUSCLES.flatMap((muscle, at) => WEIGHTS.map((weight, by) => ({ name: `${muscle}/${weight}`, share: inMuscles[at] * inWeights[by] + (by === 1 ? muscles[at] - inMuscles[at] : 0) + (at === 1 ? weights[by] - inWeights[by] : 0) }))),
+    ...MUSCLES.flatMap((muscle, at) => WEIGHTS.map((weight, by) => ({ name: `${muscle}/${weight}`, share: muscles[at] * weights[by] }))),
     ...KINS.map((kin) => ({ name: kin, share: build.kin[kin] / total - (kin === "caucasian" ? oldness : 0) })),
     { name: "kinOld", share: oldness },
     ...([["minheight", low], ["maxheight", high]] as const).flatMap(([name, share]) => [{ name: `maxmuscle/${name}`, share: share * strength }, { name: `averagemuscle/${name}`, share: share * (1 - strength) }]),
@@ -42,6 +59,8 @@ export function listBodyMorphs(build: HeroBuild): MorphShare[] {
     { name: "idealproportions", share: ideal },
     { name: "mincup", share: small },
     { name: "maxcup", share: large },
+    { name: "hugecup", share: ramp(build.bust, 1, 1.5) },
+    ...Object.entries(findExtremes(build)).map(([name, share]) => ({ name, share })),
   ];
   return morphs.filter(({ share }) => Math.abs(share) > 1e-4);
 }

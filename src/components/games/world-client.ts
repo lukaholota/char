@@ -100,6 +100,7 @@ async function readLoot<Found>(ref: WorldRef, query: string, signal: AbortSignal
 }
 
 const QUICK_MOVE_KEY = "world3d:quick-move";
+const CAMERA_SHAKE_KEY = "world3d:camera-shake";
 const WHOLE_BUILDINGS_KEY = "world3d:whole-buildings";
 
 export function saveWorldQuality(quality: WorldQuality) {
@@ -143,6 +144,10 @@ export function lightenGraphics() {
 /// Один дотик замість двох: лише поза боєм, де помилка нічого не коштує. Хто вимкнув сам, у того так і лишається.
 export const readQuickMove = () => readStored(QUICK_MOVE_KEY) !== "off";
 export const saveQuickMove = (isOn: boolean) => writeStored(QUICK_MOVE_KEY, isOn ? "on" : "off");
+
+/// Кому від поштовхів камери недобре, той вимикає їх, не чіпаючи решти руху.
+export const readCameraShake = () => readStored(CAMERA_SHAKE_KEY) !== "off";
+export const saveCameraShake = (isOn: boolean) => writeStored(CAMERA_SHAKE_KEY, isOn ? "on" : "off");
 
 export const readWholeBuildings = () => readStored(WHOLE_BUILDINGS_KEY) === "on";
 export const saveWholeBuildings = (isOn: boolean) => writeStored(WHOLE_BUILDINGS_KEY, isOn ? "on" : "off");

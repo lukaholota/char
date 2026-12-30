@@ -16,7 +16,7 @@ const MIDDLE: Vector = [1 / 3, 1 / 3, 1 / 3];
 const ROOTED = new Set(["horn", "hide", "wrinkled", "fur", "pelt", "keratin", "plate", "slime"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number])));
 
 /// Шкіра під тканиною опускається нижче за неї; відкрита не змінюється. Повертає вершини, далекі від отворів: їх не видно, тож їхні грані не малюємо. yield — місце для зупинки до наступного кадру.
-export function* tuckSkin(skin: SkinShape, cloth: BufferGeometry, deepest = DEEPEST): Generator<void, Uint8Array> {
+export function* tuckSkin(skin: SkinShape, cloth: BufferGeometry, deepest = DEEPEST, covered?: Uint8Array): Generator<void, Uint8Array> {
   if (!skin.faces.length) return new Uint8Array(skin.spots.length / 3);
   const findCloth = yield* layClothGrid(cloth, skin, deepest);
   const presses: { corners: Vector; shares: Vector; need: number }[] = [];
@@ -28,15 +28,17 @@ export function* tuckSkin(skin: SkinShape, cloth: BufferGeometry, deepest = DEEP
     const [x, y, z] = [mix(skin.normals, corners, shares, 0), mix(skin.normals, corners, shares, 1), mix(skin.normals, corners, shares, 2)];
     const long = Math.sqrt(x * x + y * y + z * z);
     const height = findCloth([mix(skin.spots, corners, shares, 0), mix(skin.spots, corners, shares, 1), mix(skin.spots, corners, shares, 2)], [x / long, y / long, z / long]);
-    if (height === null) return void corners.forEach((corner, at) => { if (shares[at]) depths[corner] = 0; });
+    if (height === null) { corners.forEach((corner, at) => { if (shares[at]) depths[corner] = 0; }); return false; }
     corners.forEach((corner, at) => { if (shares[at]) heights[corner] = Math.max(heights[corner], height); });
     if (height < GAP) presses.push({ corners, shares, need: GAP - height });
+    return true;
   };
   for (let at = 0; at < skin.faces.length; at += 3) {
     if (at % PROBED === 0) yield;
     const corners: Vector = [skin.faces[at], skin.faces[at + 1], skin.faces[at + 2]];
     corners.forEach((corner, by) => {
-      if (!checked[corner]) probe(corners, CORNERS[by]);
+      /// covered — лише про саму точку: у depths точка біля самого краю вже «відкрита».
+      if (!checked[corner] && probe(corners, CORNERS[by]) && covered) covered[corner] = 1;
       checked[corner] = 1;
       // Спільне ребро двох граней перевіряє одна з них.
       if (isLong(corner, corners[(by + 1) % 3]) && corner < corners[(by + 1) % 3]) probe(corners, SIDES[by]);

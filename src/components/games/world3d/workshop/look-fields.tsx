@@ -39,9 +39,10 @@ type Section<Value> = { value: Value; label: string; icon: LucideIcon; content: 
 export function Sections<Value extends string>({ label, sections }: { label: string; sections: readonly Section<Value>[] }) {
   const [picked, setPicked] = useState<Value>(sections[0].value);
   const open = sections.find(({ value }) => value === picked) ?? sections[0];
+  /// Вміст завжди другий: поява перемикача не перезбирає його.
   return (
     <>
-      <div className="sticky top-0 z-10 bg-slate-950"><Segmented label={label} value={open.value} options={sections} onChange={setPicked} /></div>
+      {sections.length > 1 ? <div className="sticky top-0 z-10 bg-slate-950"><Segmented label={label} value={open.value} options={sections} onChange={setPicked} /></div> : null}
       {open.content}
     </>
   );

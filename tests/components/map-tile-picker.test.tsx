@@ -5,7 +5,7 @@ import { TileField } from "@/components/games/TerrainTileFields";
 import { TilePickerContext, useTilePicker } from "@/components/games/use-tile-picker";
 import { buildTileLook, type TileLook } from "@/rules/map-terrain";
 
-vi.mock("@/components/games/CreatureImageSection", () => ({ TokenImageLibrary: () => null }));
+vi.mock("@/components/games/TokenImageLibrary", () => ({ TokenImageLibrary: () => null }));
 
 const grass = buildTileLook("map-tiles/grass");
 const stone = { ...buildTileLook("map-tiles/stone"), hue: 30 };

@@ -7,6 +7,7 @@ import morphs
 from hands import put_on_hands
 from binary_pack import Steps, quantize, write_pack
 from makehuman import BODY_VERTICES, Mesh, read_bones, read_joint_sources, read_obj, read_target, read_weights
+from sculpt_body import sculpt_extremes
 
 SPOT_STEP = 0.0001
 # Півміліметра на вагу морфа не видно під одягом, а файли на третину легші.
@@ -24,15 +25,22 @@ def build_body(packs: Path, out: Path) -> list:
     weights = calm_hand_weights(base, bones, read_weights(rig / "weights.game_engine.json", bones, len(base.spots)))
     used = find_used_vertices(bones, len(base.spots))
     files = [write_core(out, base, bones, weights)]
-    files += [write_morphs(out / f"body-{sex}.bin", moves, used) for sex, moves in read_bodies(data / "targets", len(base.spots)).items()]
+    for sex, moves in read_bodies(data / "targets", len(base.spots)).items():
+        usual = base.spots + moves["averagemuscle/averageweight"] + moves["caucasian"]
+        moves |= sculpt_extremes(usual, bones, weights, sex == "female")
+        files.append(write_morphs(out / f"body-{sex}.bin", moves, used))
     files.append(write_morphs(out / "traits.bin", read_traits(data / "targets", morphs.BODY_TRAITS, len(base.spots)), used))
     return files
+
+
+def find_links(base: Mesh) -> np.ndarray:
+    return np.unique(np.sort([pair for face, group in zip(base.faces, base.groups) if group == "body" for pair in zip([c[0] for c in face], [c[0] for c in face[1:] + face[:1]])], axis=1), axis=0)
 
 
 def calm_hand_weights(base: Mesh, bones: list, weights: np.ndarray) -> np.ndarray:
     """У перетинках пальців сусідні точки трималися різних кісток, і складка рвалася: розмиваємо лише такі місця."""
     fingers = [at for at, bone in enumerate(bones) if bone.name.split("_")[0] in FINGERS]
-    links = np.unique(np.sort([pair for face, group in zip(base.faces, base.groups) if group == "body" for pair in zip([c[0] for c in face], [c[0] for c in face[1:] + face[:1]])], axis=1), axis=0)
+    links = find_links(base)
     links = links[weights[links][:, :, fingers].sum((1, 2)) > 0.02]
     a, b = np.concatenate([links, links[:, ::-1]]).T
     pull = 1 / np.linalg.norm(base.spots[a] - base.spots[b], axis=1)
@@ -101,8 +109,7 @@ def read_bodies(targets: Path, count: int) -> dict:
     for name, path in morphs.list_macros().items():
         sex, key = name.split("/", 1)
         bodies[sex][key] = morphs.read_macro(targets, path, count)
-    for size in ("mincup", "maxcup"):
-        bodies["female"][size] = read_target(targets / f"breast/female-young-averagemuscle-averageweight-{size}-averagefirmness.target.gz", count)
+    bodies["female"]["mincup"] = read_target(targets / "breast/female-young-averagemuscle-averageweight-mincup-averagefirmness.target.gz", count)
     return bodies
 
 

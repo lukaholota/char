@@ -9,18 +9,50 @@ from species.painting import blend_table, fade, mix, wander
 
 PLANS = {1: {"top": 13400, "cards": 1950, "wider": 1.62}}
 HEAD_AT, HEAD_TILT, JAW_AT, JAW_OPEN = np.array([0, 1.040, 0.60]), 13, np.array([0, -0.035, 0.060]), 20
-EYE_AT, EYE_SIZE = np.array([0.0475, 0.0215, 0.1440]), 0.0163
+EYE_AT, EYE_SIZE = np.array([0.0515, 0.0215, 0.1455]), 0.0163
+# Голова більша за ліплені числа, а морда за очима — коротша: інакше вовк виглядає трубкомордим.
+HEAD_SIZE, MUZZLE_FROM, MUZZLE_LENGTH, EAR_SIZE = 1.14, 0.14, 0.77, np.array([1.3, 1.24, 1.3])
 PAWS = ((0.107, 0.322, "forepaw.L", 1.08), (0.111, -0.470, "hindpaw.L", 0.98))
 EAR_AT, EAR_WAY = np.array([0.066, 0.054, -0.006]), turn(HEAD_TILT - 18, 28, -21)
 
 
+def squash_muzzle(z, length=MUZZLE_LENGTH):
+    return np.minimum(z, MUZZLE_FROM) + np.maximum(z - MUZZLE_FROM, 0) * length
+
+
+def shape_head(point):
+    x, y, z = point
+    return np.array([x, y, squash_muzzle(z)]) * HEAD_SIZE
+
+
 def in_head(point):
-    return turn(HEAD_TILT) @ np.asarray(point, float) + HEAD_AT
+    return turn(HEAD_TILT) @ shape_head(point) + HEAD_AT
+
+
+def unshape_head(points):
+    local = (points - HEAD_AT) @ turn(HEAD_TILT) / HEAD_SIZE
+    local[:, 2] = squash_muzzle(local[:, 2], 1 / MUZZLE_LENGTH)
+    return local
+
+
+def in_jaw(point):
+    sized = np.asarray(point, float) * HEAD_SIZE * [1, 1, MUZZLE_LENGTH + 0.04]
+    return turn(HEAD_TILT + JAW_OPEN) @ sized + in_head(JAW_AT)
 
 
 def head_lump(center, radii, frame=None):
     way = turn(HEAD_TILT)
-    return Lump(in_head(center), radii, "head", way if frame is None else way @ frame)
+    return Lump(in_head(center), np.asarray(radii) * HEAD_SIZE, "head", way if frame is None else way @ frame)
+
+
+def head_loft(stations, **looks):
+    shaped = [(*shape_head(row[:3]), *(np.array(row[3:6]) * HEAD_SIZE), row[6]) for row in stations]
+    return Loft(shaped, frame=turn(HEAD_TILT), origin=HEAD_AT, **looks)
+
+
+def jaw_loft(stations, **looks):
+    sized = [(*(np.array(row[:3]) * HEAD_SIZE * [1, 1, MUZZLE_LENGTH + 0.04]), *(np.array(row[3:6]) * HEAD_SIZE), row[6]) for row in stations]
+    return Loft(sized, frame=turn(HEAD_TILT + JAW_OPEN), origin=in_head(JAW_AT), **looks)
 
 
 def sculpt_trunk(s: Sculpt):
@@ -31,7 +63,7 @@ def sculpt_trunk(s: Sculpt):
     s.add(Lump((0, 0.560, 0.24), (0.050, 0.050, 0.16), "chest"), 0.08)
     s.add(Lump((0, 0.925, 0.10), (0.070, 0.066, 0.27), "chest"), 0.10)
     s.add(Lump((0, 0.665, 0.385), (0.078, 0.120, 0.085), "chest", turn(-18)), 0.12)
-    s.add(Loft([(0, 0.820, 0.24, 0.116, 0.175, 0.200, "chest"), (0, 0.890, 0.38, 0.114, 0.158, 0.200, "neck1"), (0, 0.965, 0.49, 0.106, 0.128, 0.160, "neck2"), (0, 1.030, 0.60, 0.100, 0.080, 0.118, "head")], power=2.4), 0.08)
+    s.add(Loft([(0, 0.820, 0.24, 0.116, 0.175, 0.200, "chest"), (0, 0.892, 0.38, 0.126, 0.176, 0.212, "neck1"), (0, 0.965, 0.49, 0.118, 0.142, 0.176, "neck2"), (0, 1.030, 0.60, 0.108, 0.088, 0.128, "head")], power=2.4), 0.08)
 
 
 def sculpt_foreleg(s: Sculpt):
@@ -76,41 +108,45 @@ def sculpt_tail(s: Sculpt):
 
 
 def sculpt_head(s: Sculpt):
-    s.add(Loft([
-        (0, -0.004, -0.05, 0.084, 0.076, 0.095, "head"), (0, 0.006, 0.03, 0.096, 0.086, 0.085, "head"), (0, 0.006, 0.085, 0.090, 0.077, 0.071, "head"), (0, -0.002, 0.130, 0.072, 0.056, 0.060, "head"),
-        (0, -0.010, 0.166, 0.0560, 0.0420, 0.055, "head"), (0, -0.014, 0.200, 0.0495, 0.0390, 0.052, "head"), (0, -0.017, 0.249, 0.0430, 0.0380, 0.049, "head"), (0, -0.019, 0.297, 0.0385, 0.0360, 0.045, "head"), (0, -0.021, 0.330, 0.0310, 0.0320, 0.036, "head"),
-    ], caps=(0.8, 0.7), power=2.2, frame=turn(HEAD_TILT), origin=HEAD_AT), 0.05)
-    s.add(head_lump((0.066, -0.008, 0.094), (0.036, 0.030, 0.056), turn(4, -20)), 0.032)
-    s.add(head_lump((0.064, -0.048, 0.035), (0.044, 0.060, 0.060)), 0.045)
-    s.add(head_lump((0.036, 0.047, 0.118), (0.030, 0.020, 0.037), turn(26, 14, -22)), 0.020)
-    s.cut(head_lump(EYE_AT + [0.004, 0, 0.003], (0.0215, 0.0112, 0.019), turn(0, 40, 30)), 0.010)
-    s.add(head_lump(EYE_AT + [-0.002, 0.0145, 0.000], (0.0245, 0.0066, 0.0190), turn(14, 40, 32)), 0.007)
-    s.add(head_lump(EYE_AT + [0.001, -0.0140, -0.001], (0.0215, 0.0050, 0.0180), turn(-10, 40, 28)), 0.006)
+    s.add(head_loft([
+        (0, -0.004, -0.05, 0.088, 0.076, 0.095, "head"), (0, 0.008, 0.03, 0.104, 0.090, 0.085, "head"), (0, 0.012, 0.085, 0.100, 0.092, 0.071, "head"), (0, 0.004, 0.130, 0.074, 0.074, 0.062, "head"),
+        (0, -0.010, 0.166, 0.0560, 0.0470, 0.060, "head"), (0, -0.014, 0.200, 0.0520, 0.0460, 0.057, "head"), (0, -0.017, 0.249, 0.0500, 0.0470, 0.054, "head"), (0, -0.019, 0.297, 0.0440, 0.0440, 0.050, "head"), (0, -0.021, 0.330, 0.0350, 0.0390, 0.040, "head"),
+    ], caps=(0.8, 0.7), power=2.2), 0.05)
+    s.add(head_lump((0.074, -0.010, 0.086), (0.040, 0.034, 0.060), turn(4, -20)), 0.032)
+    s.add(head_lump((0.068, -0.048, 0.035), (0.046, 0.064, 0.062)), 0.045)
+    s.add(head_lump((0.037, 0.051, 0.119), (0.031, 0.021, 0.038), turn(26, 14, -22)), 0.020)
+    s.cut(head_lump(EYE_AT + [0.004, 0, 0.003], (0.0215, 0.0112, 0.019), turn(0, 30, 26)), 0.010)
+    s.add(head_lump(EYE_AT + [-0.002, 0.0145, 0.000], (0.0245, 0.0066, 0.0190), turn(14, 30, 28)), 0.007)
+    s.add(head_lump(EYE_AT + [0.001, -0.0140, -0.001], (0.0215, 0.0050, 0.0180), turn(-10, 30, 24)), 0.006)
     sculpt_nose(s)
     sculpt_mouth(s)
-    s.add(Loft([(0.0450, -0.050, 0.100, 0.010, 0.016, 0.012, "head"), (0.0430, -0.050, 0.150, 0.0080, 0.020, 0.026, "head"), (0.0390, -0.052, 0.210, 0.0070, 0.020, 0.030, "head"), (0.0345, -0.054, 0.265, 0.0070, 0.020, 0.030, "head"), (0.0280, -0.052, 0.310, 0.0075, 0.018, 0.022, "head"), (0.0150, -0.047, 0.336, 0.0080, 0.014, 0.012, "head")], frame=turn(HEAD_TILT), origin=HEAD_AT), 0.010)
+    s.add(head_loft([(0.0500, -0.073, 0.100, 0.012, 0.016, 0.012, "head"), (0.0470, -0.064, 0.150, 0.0090, 0.022, 0.028, "head"), (0.0440, -0.052, 0.210, 0.0080, 0.020, 0.032, "head"), (0.0390, -0.054, 0.265, 0.0080, 0.020, 0.032, "head"), (0.0310, -0.052, 0.310, 0.0080, 0.018, 0.022, "head"), (0.0165, -0.047, 0.336, 0.0085, 0.014, 0.012, "head")]), 0.010)
     sculpt_ear(s)
 
 
 def sculpt_nose(s: Sculpt):
-    s.add(head_lump((0, -0.0010, 0.3430), (0.0245, 0.0195, 0.0170)), 0.009)
-    s.add(head_lump((0.0155, -0.0055, 0.3440), (0.0125, 0.0135, 0.0135)), 0.005)
-    s.cut(head_lump((0.0142, -0.0040, 0.3585), (0.0055, 0.0068, 0.0090), turn(0, 25, 20)), 0.004)
-    s.cut(head_lump((0.0255, -0.0100, 0.3500), (0.0050, 0.0026, 0.0090), turn(0, 40)), 0.003)
+    s.add(head_lump((0, 0.0005, 0.3430), (0.0300, 0.0235, 0.0200)), 0.009)
+    s.add(head_lump((0.0190, -0.0050, 0.3440), (0.0150, 0.0160, 0.0160)), 0.005)
+    s.cut(head_lump((0.0180, -0.0030, 0.3600), (0.0065, 0.0080, 0.0100), turn(0, 25, 20)), 0.004)
+    s.cut(head_lump((0.0310, -0.0100, 0.3500), (0.0050, 0.0026, 0.0090), turn(0, 40)), 0.003)
     s.cut(head_lump((0, -0.0150, 0.3610), (0.0015, 0.0130, 0.0060)), 0.003)
 
 
 def sculpt_mouth(s: Sculpt):
-    s.cut(Loft([(0, -0.074, 0.11, 0.034, 0.010, 0.020, "head"), (0, -0.077, 0.18, 0.037, 0.020, 0.030, "head"), (0, -0.080, 0.266, 0.039, 0.020, 0.05, "head"), (0, -0.081, 0.38, 0.028, 0.014, 0.06, "head")], frame=turn(HEAD_TILT), origin=HEAD_AT, power=3), 0.012)
-    way, where = turn(HEAD_TILT + JAW_OPEN), in_head(JAW_AT)
-    s.add(Loft([(0, -0.030, -0.01, 0.056, 0.030, 0.054, "jaw"), (0, -0.034, 0.06, 0.047, 0.024, 0.047, "jaw"), (0, -0.036, 0.12, 0.038, 0.020, 0.041, "jaw"), (0, -0.036, 0.179, 0.032, 0.018, 0.036, "jaw"), (0, -0.035, 0.230, 0.025, 0.016, 0.029, "jaw")], frame=way, origin=where, power=2.4), 0.02)
-    s.cut(Loft([(0, -0.014, 0.09, 0.023, 0.012, 0.014, "jaw"), (0, -0.014, 0.170, 0.022, 0.012, 0.014, "jaw"), (0, -0.013, 0.221, 0.016, 0.010, 0.012, "jaw")], frame=way, origin=where), 0.008)
+    s.cut(head_loft([(0, -0.074, 0.11, 0.040, 0.010, 0.020, "head"), (0, -0.077, 0.18, 0.044, 0.020, 0.030, "head"), (0, -0.080, 0.266, 0.046, 0.020, 0.05, "head"), (0, -0.081, 0.38, 0.033, 0.014, 0.06, "head")], power=3), 0.012)
+    s.add(jaw_loft([(0, -0.030, -0.01, 0.062, 0.030, 0.058, "jaw"), (0, -0.034, 0.06, 0.054, 0.024, 0.054, "jaw"), (0, -0.036, 0.12, 0.045, 0.020, 0.048, "jaw"), (0, -0.036, 0.179, 0.038, 0.018, 0.042, "jaw"), (0, -0.035, 0.230, 0.029, 0.016, 0.033, "jaw")], power=2.4), 0.02)
+    s.cut(jaw_loft([(0, -0.014, 0.09, 0.026, 0.012, 0.014, "jaw"), (0, -0.014, 0.170, 0.025, 0.012, 0.014, "jaw"), (0, -0.013, 0.221, 0.018, 0.010, 0.012, "jaw")]), 0.008)
+
+
+def size_ear(stations):
+    wide, tall, deep = EAR_SIZE * HEAD_SIZE
+    return [(x * wide, y * tall, z * deep, across * wide, back * deep, front * deep, bone) for x, y, z, across, back, front, bone in stations]
 
 
 def sculpt_ear(s: Sculpt):
     where = in_head(EAR_AT)
-    s.add(Loft([(0, -0.030, -0.006, 0.050, 0.036, 0.036, "ear.L"), (0, 0.016, -0.002, 0.048, 0.027, 0.025, "ear.L"), (0, 0.048, -0.002, 0.041, 0.0160, 0.0150, "ear.L"), (0, 0.076, -0.001, 0.0265, 0.0095, 0.0090, "ear.L"), (0, 0.098, 0.001, 0.0125, 0.0060, 0.0060, "ear.L"), (0, 0.112, 0.002, 0.0040, 0.0040, 0.0040, "ear.L")], frame=EAR_WAY, origin=where), 0.034)
-    s.cut(Loft([(0, 0.012, 0.027, 0.022, 0.015, 0.015, "ear.L"), (0, 0.040, 0.020, 0.030, 0.0125, 0.0125, "ear.L"), (0, 0.062, 0.0135, 0.024, 0.0085, 0.0085, "ear.L"), (0, 0.079, 0.010, 0.013, 0.0050, 0.0050, "ear.L")], frame=EAR_WAY, origin=where), 0.006)
+    s.add(Loft(size_ear([(0, -0.030, -0.006, 0.050, 0.036, 0.036, "ear.L"), (0, 0.016, -0.002, 0.050, 0.028, 0.026, "ear.L"), (0, 0.048, -0.002, 0.044, 0.0180, 0.0170, "ear.L"), (0, 0.076, -0.001, 0.0310, 0.0110, 0.0105, "ear.L"), (0, 0.098, 0.001, 0.0165, 0.0075, 0.0075, "ear.L"), (0, 0.112, 0.002, 0.0055, 0.0055, 0.0055, "ear.L")]), frame=EAR_WAY, origin=where), 0.034)
+    s.cut(Loft(size_ear([(0, 0.012, 0.027, 0.024, 0.015, 0.015, "ear.L"), (0, 0.040, 0.020, 0.032, 0.0125, 0.0125, "ear.L"), (0, 0.062, 0.0135, 0.027, 0.0085, 0.0085, "ear.L"), (0, 0.079, 0.010, 0.016, 0.0050, 0.0050, "ear.L")]), frame=EAR_WAY, origin=where), 0.006)
 
 
 def sculpt_body() -> Sculpt:
@@ -142,7 +178,7 @@ LONG = {
 def dress(points, normals, shares, bones) -> Coat:
     """Зонарне забарвлення вовка: темний чепрак, світлі черево, щоки й ноги."""
     side, up, ahead = np.abs(points[:, 0]), points[:, 1], points[:, 2]
-    local = (points - HEAD_AT) @ turn(HEAD_TILT)
+    local = unshape_head(points)
     has = lambda *names: sum(shares[:, at] for at, name in enumerate(bones) if name.split(".")[0] in names)
     head, jaw, ear, tail = has("head"), has("jaw"), has("ear"), has("tail1", "tail2", "tail3", "tail4", "tail5")
     legs, trunk = has("forearm", "pastern", "forepaw", "shank", "hock", "hindpaw"), has("hips", "loin", "spine", "chest", "neck1", "neck2", "scapula", "upperarm", "thigh")
@@ -152,33 +188,33 @@ def dress(points, normals, shares, bones) -> Coat:
     under = fade(-facing + patch * 0.25, 0.05, 0.65) * trunk
     throat = fade(-normals[:, 1] * 0.6 + normals[:, 2] * 0.7 + patch * 0.2, 0.35, 0.8) * has("neck1", "neck2", "chest")
     muzzle, nose = fade(local[:, 2], 0.15, 0.20) * (head + jaw), fade(local[:, 2], 0.326, 0.333) * fade(local[:, 1], -0.029, -0.022) * head
-    top = np.interp(local[:, 2], [0.13, 0.166, 0.200, 0.249, 0.297, 0.330], [0.054, 0.032, 0.025, 0.021, 0.017, 0.011])
-    bridge = fade(local[:, 1] - top + speck * 0.003, -0.022, -0.005) * fade(local[:, 2], 0.12, 0.17) * head
+    top = np.interp(local[:, 2], [0.085, 0.13, 0.166, 0.200, 0.249, 0.297, 0.330], [0.104, 0.078, 0.042, 0.034, 0.030, 0.025, 0.018])
+    bridge = fade(local[:, 1] - top + speck * 0.003, -0.022, -0.005) * fade(local[:, 2], 0.14, 0.19) * head
     cheek = fade(-local[:, 1] + patch * 0.01 + speck * 0.004, 0.004, 0.048) * (head * fade(local[:, 2], -0.03, 0.05) + jaw)
-    mask = fade(local[:, 1] + speck * 0.01, 0.028, 0.060) * head * (1 - muzzle * 0.45)
+    mask = fade(local[:, 1] + speck * 0.01, 0.045, 0.095) * head * (1 - muzzle * 0.45)
     spots_brow = np.exp(-(((local - [0, 0.052, 0.165]) * [0, 1, 1] + np.stack([side - 0.036, side * 0, side * 0], 1)) ** 2).sum(1) / 0.015**2) * head
     rims = np.exp(-(((np.stack([side, local[:, 1], local[:, 2]], 1) - EYE_AT) / 0.0235) ** 2).sum(1) ** 2) * head
     corner = np.exp(-(((np.stack([side, local[:, 1], local[:, 2]], 1) - [0.069, 0.030, 0.118]) / [0.013, 0.0085, 0.020]) ** 2).sum(1)) * head + np.exp(-(((np.stack([side, local[:, 1], local[:, 2]], 1) - [0.034, 0.010, 0.166]) / [0.010, 0.0075, 0.014]) ** 2).sum(1)) * head
     inside_ear = ear * fade((np.stack([normals[:, 0] * np.sign(points[:, 0]), normals[:, 1], normals[:, 2]], 1) @ EAR_WAY)[:, 2], 0.1, 0.6)
-    in_shell = (np.stack([side, local[:, 1], local[:, 2]], 1) - EAR_AT) @ (turn(HEAD_TILT).T @ EAR_WAY)
+    in_shell = (np.stack([side, local[:, 1], local[:, 2]], 1) - EAR_AT) @ (turn(HEAD_TILT).T @ EAR_WAY) / EAR_SIZE
     hollow = inside_ear * np.exp(-(((in_shell[:, :2] - [0, 0.036]) / [0.017, 0.030]) ** 2).sum(1))
     tip = has("tail5") + has("tail4") * 0.35
-    lip = fade(-local[:, 1], 0.066, 0.071) * fade(local[:, 2], 0.09, 0.12) * head
+    lip = fade(-local[:, 1], 0.068, 0.072) * fade(local[:, 2], 0.14, 0.19) * head * 0.7
     mouth = fade(-(normals * (points - in_head((0, -0.062, 0.2)))).sum(1), 0.0, 0.012) * fade(local[:, 2], 0.09, 0.13) * fade(0.040 - side, 0, 0.006) * np.clip(head + jaw, 0, 1)
     pads = fade(-facing, 0.75, 0.95) * fade(0.022 - up, 0, 0.012)
     inner = fade(-normals[:, 0] * np.sign(points[:, 0]) + patch * 0.3, -0.2, 0.6)
     stripe = has("forearm", "pastern") * fade(normals[:, 2] + speck * 0.3, 0.35, 0.95) * (1 - inner)
-    pale = np.clip(under * 0.85 + throat * 0.6 + cheek * 0.85 + legs * (0.12 + 0.24 * inner) + spots_brow * 0.60 + inside_ear * 0.45 * (1 - hollow) + muzzle * (0.16 + 0.62 * fade(-local[:, 1] + speck * 0.006, 0.018, 0.052)) * (1 - bridge), 0, 1)
-    dark = np.clip(saddle * 0.82 + mask * 0.74 * (1 - spots_brow * 0.8) + bridge * 0.50 + corner * 0.75 + tip * 0.9 + tail * fade(facing, 0.2, 0.9) * 0.6 + rims * 0.95 + ear * 0.68 * (1 - inside_ear) + stripe * 0.42 + legs * 0.10, 0, 1) * (1 - inside_ear * 0.6) + hollow * 0.7
-    warm = np.clip(ear * 0.28 + legs * 0.20 * (1 - inner) + bridge * 0.45 + muzzle * 0.30 * fade(local[:, 1], -0.050, -0.015) + has("scapula", "neck1", "thigh") * 0.16 * (1 - saddle) + patch * 0.15, 0, 1)
+    pale = np.clip(under * 0.85 + throat * 0.6 + cheek * 0.85 + legs * (0.12 + 0.24 * inner) + spots_brow * 0.14 + inside_ear * 0.45 * (1 - hollow) + muzzle * (0.16 + 0.62 * fade(-local[:, 1] + speck * 0.006, 0.018, 0.052)) * (1 - bridge), 0, 1)
+    dark = np.clip(saddle * 0.82 + mask * 0.52 * (1 - spots_brow * 0.2) + bridge * 0.62 + corner * 0.55 + tip * 0.9 + tail * fade(facing, 0.2, 0.9) * 0.6 + rims * 0.95 + ear * 0.68 * (1 - inside_ear) + stripe * 0.42 + legs * 0.10, 0, 1) * (1 - inside_ear * 0.6) + hollow * 0.7
+    warm = np.clip(ear * 0.28 + legs * 0.20 * (1 - inner) + bridge * 0.20 + muzzle * 0.18 * fade(local[:, 1], -0.050, -0.015) + has("scapula", "neck1", "thigh") * 0.16 * (1 - saddle) + patch * 0.15, 0, 1)
     value = np.clip(0.5 + speck * 0.07 + patch * 0.05, 0, 1)
-    bare = np.clip(nose + lip + mouth + pads + rims * 0.7, 0, 1)
+    bare = np.clip(nose + lip + mouth * 0.6 + pads + rims * 0.7, 0, 1)
     long = blend_table(LONG, shares, bones)
     ruff = has("neck1", "neck2") * fade(side, 0.02, 0.09) + has("chest") * fade(normals[:, 2], 0.2, 0.7)
     breeches = has("thigh", "hips") * fade(-normals[:, 2], 0.3, 0.9)
     belly = has("spine", "loin") * fade(-facing, 0.5, 0.9)
     cheeks = np.clip(head + has("neck2") * 0.7, 0, 1) * np.exp(-(((side - 0.092) / 0.055) ** 2 + ((local[:, 1] + 0.045) / 0.075) ** 2 + ((local[:, 2] + 0.005) / 0.055) ** 2))
-    long = long * (1 + ruff * 0.28 + breeches * 0.35 + belly * 0.15 - has("chest") * fade(-facing, 0.4, 0.9) * 0.45) + cheeks * 0.085
+    long = long * (1 + ruff * 0.55 + breeches * 0.35 + belly * 0.15 - has("chest") * fade(-facing, 0.4, 0.9) * 0.45) + cheeks * 0.085
     face = head * fade(local[:, 2] + np.maximum(0, side - 0.05) * -1.2, 0.01, 0.06)
     feather = has("forearm", "upperarm") * fade(-normals[:, 2], 0.2, 0.8)
     long = mix(long, 0.0135, np.clip(face, 0, 1)) + feather * 0.022
@@ -192,9 +228,9 @@ def dress(points, normals, shares, bones) -> Coat:
 
 def build_pieces():
     way = lambda *point: in_head(point)
-    low = lambda *point: in_head(turn(JAW_OPEN) @ np.array(point) + JAW_AT)
+    low = lambda *point: in_jaw(point)
     paired = [
-        round_eye(in_head(EYE_AT), EYE_SIZE, "head"),
+        round_eye(in_head(EYE_AT), EYE_SIZE * 1.1, "head"),
         bend_cone(way(0.0265, -0.050, 0.306), way(0.0275, -0.0830, 0.302), 0.0072, "head", TOOTH, bow=(0.002, 0, 0.005), sides=7, rings=4),
         bend_cone(low(0.0195, -0.026, 0.219), low(0.0205, 0.0040, 0.226), 0.0062, "jaw", TOOTH, bow=(0.001, 0, 0.004), sides=7, rings=4),
     ]
@@ -206,7 +242,7 @@ def build_pieces():
         for side, ahead in ((-0.033, 0.052), (-0.0118, 0.074), (0.0118, 0.074), (0.033, 0.052)):
             root = np.array([x + side * size, 0.026 * size, z + ahead * size])
             paired.append(bend_cone(root, root + np.array([side * 0.10, -0.0175, 0.019]) * size, 0.0062 * size, bone, HORN, bow=(0, 0.004, 0), sides=6, rings=3))
-    tongue = Sculpt().add(Loft([(0, -0.030, 0.03, 0.020, 0.008, 0.012, "jaw"), (0, -0.022, 0.10, 0.018, 0.0065, 0.008, "jaw"), (0, -0.021, 0.155, 0.0175, 0.0055, 0.007, "jaw"), (0, -0.023, 0.202, 0.0135, 0.0040, 0.005, "jaw")], frame=turn(HEAD_TILT + JAW_OPEN), origin=in_head(JAW_AT)))
+    tongue = Sculpt().add(jaw_loft([(0, -0.030, 0.03, 0.022, 0.008, 0.012, "jaw"), (0, -0.022, 0.10, 0.020, 0.0065, 0.008, "jaw"), (0, -0.021, 0.155, 0.0195, 0.0055, 0.007, "jaw"), (0, -0.023, 0.202, 0.015, 0.0040, 0.005, "jaw")]))
     return [*paired, *(mirror(piece) for piece in paired), carve_piece(tongue, 0.004, 260, "jaw", GUM)]
 
 

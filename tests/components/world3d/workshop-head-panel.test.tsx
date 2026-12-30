@@ -59,16 +59,20 @@ it("виду без власної голови вибору голови не �
 });
 
 it("повзунок зупиняється на межі голови, а сильніше збережене не обрізає", () => {
-  openPanel({ morphs: {} }, "halfOrc");
+  const born = openPanel({ morphs: {} }, "halfOrc");
   openSection("Риси");
-  expect(findJaw().getAttribute("max")).toBe("0.4");
+  const slideJaw = (place: string) => fireEvent.change(findJaw(), { target: { value: place } });
+  slideJaw("1");
+  expect(born.at(-1)?.morphs.jaw_wide).toBeCloseTo(0.4);
   cleanup();
   const seen = openPanel({ morphs: { jaw_wide: 0.9 } }, "halfOrc");
   openSection("Риси");
-  expect(findJaw().getAttribute("max")).toBe("0.9");
+  expect(findJaw().getAttribute("value")).toBe("1");
   expect(seen).toHaveLength(0);
-  fireEvent.change(findJaw(), { target: { value: "0.3" } });
-  expect(findJaw().getAttribute("max")).toBe("0.9");
+  slideJaw("0.75");
+  expect(seen.at(-1)?.morphs.jaw_wide).toBeCloseTo(0.45);
+  slideJaw("1");
+  expect(seen.at(-1)?.morphs.jaw_wide).toBeCloseTo(0.9);
 });
 
 it("вік рухає зморшки, а людське обличчя молодшає до 18 років", () => {
@@ -77,7 +81,8 @@ it("вік рухає зморшки, а людське обличчя моло�
   const readWrinkles = () => screen.getByRole<HTMLInputElement>("slider", { name: "Зморшки" }).value;
   slide("Зморшки", "0.7");
   slide("Вік", "0.8");
-  expect(Number(readWrinkles())).toBeCloseTo(0.6);
+  /// Вік 0,8 — це 0,6 зморшок і ще 0,36 давнини; середина шкали — 1, кінець — 2.
+  expect(Number(readWrinkles())).toBeCloseTo(0.96 / 2, 2);
   expect(seen.at(-1)?.body.build.age).toBe(0.8);
   expect(seen.at(-1)?.aging).toBe(2);
   const readYoungest = () => screen.getByRole("slider", { name: "Вік" }).getAttribute("min");

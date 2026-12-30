@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { findObjectHeight, OBJECT_LIMITS, OBJECT_SCALE_RANGE, toObjectPlacement, toObjectTransform, type SceneObjectView } from "@/rules/game-objects";
 import { findObjectShadow, type ShadowScene } from "@/rules/object-shadow";
-import { TokenImageLibrary } from "./CreatureImageSection";
+import { TokenImageLibrary } from "./TokenImageLibrary";
 import type { MapHistory } from "./map-history";
 import { HistoryButtons, Segmented, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { ObjectShadowImage } from "./MapShadows";

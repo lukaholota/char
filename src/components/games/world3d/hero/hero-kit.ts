@@ -1,7 +1,7 @@
 import type { DataArrayTexture, IUniform, Texture } from "three";
 import { findExpressionOwner, type HeadBase } from "@/rules/world3d/heroes/head-bases";
 import { addActClips, loadMotionClips, type MotionClips } from "../motion/motion-clips";
-import { CageLinks } from "./cage";
+import { CageLinks, linkChest } from "./cage";
 import { loadCardMap, type CardPack } from "./card-hair";
 import { CLOTH_LAYERS } from "./costume-material";
 import { paintSkinSpread, type HeadTextures } from "./head-material";
@@ -17,7 +17,7 @@ export type Detail = 0 | 1 | 2 | 3;
 /// Назви файлів, з яких складається герой; однакове для різних героїв завантажується один раз.
 export type HeroParts = { head: HeadBase; figures: readonly Figure[]; face: string | null; strands: readonly string[]; wear: readonly string[]; props: readonly string[] };
 export type HeroGrade = { head: HeadPack; morphs: readonly HeadMorphs[]; expressions: OpenMorphs | null; wear: readonly WearPack[]; props: ReadonlyMap<string, PropPack>; strands: ReadonlyMap<string, StrandPack | CardPack> };
-export type HeroCommon = { library: HeroLibrary; motion: MotionClips; cloth: IUniform<DataArrayTexture>; skin: SkinTextures; spread: Texture; links: CageLinks; meshes: MeshLoad };
+export type HeroCommon = { library: HeroLibrary; motion: MotionClips; cloth: IUniform<DataArrayTexture>; skin: SkinTextures; spread: Texture; links: CageLinks; chestLinks: CageLinks; meshes: MeshLoad };
 /// Скільки байтів відеопамʼяті займають сітки й пасма всіх героїв разом; понад most запасних рівнів не тримають.
 export type MeshLoad = { bytes: number; readonly most: number };
 /// grades поповнюється на ходу: ask просить рівень, а герой доти стоїть із тим, що вже має.
@@ -228,7 +228,7 @@ export class HeroKit {
 
   private loadCommon = () => this.keep("common", async (): Promise<HeroCommon> => {
     const [library, motion, cloth, body, grain] = await Promise.all([loadHeroLibrary(this.root), loadMotionClips(this.root), this.openCloth(), this.openMap("skin", this.limits.skin, (size, most) => loadSkinMaps(this.root, size, most)), this.loadGrain()]);
-    return { library, motion, cloth, skin: { body, grain }, spread: this.own(paintSkinSpread()), links: new CageLinks(library.author.spots, library.core.body, 0.03, 0.035, 0.02), meshes: { bytes: 0, most: this.limits.meshes } };
+    return { library, motion, cloth, skin: { body, grain }, spread: this.own(paintSkinSpread()), links: new CageLinks(library.author.spots, library.core.body, 0.03, 0.035, 0.02), chestLinks: linkChest(library.author.spots, library.core.body), meshes: { bytes: 0, most: this.limits.meshes } };
   });
 
   private async loadGrade({ head, face, wear, props, strands }: HeroParts, detail: Detail): Promise<HeroGrade> {

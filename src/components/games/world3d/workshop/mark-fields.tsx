@@ -6,7 +6,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { HeroMarks, HeroRecipe } from "@/rules/world3d/appearance";
 import { hasSides, MARK_PATTERNS, MOST_SCARS, SCAR_PLACES, SCAR_SHAPES, type HeroSide, type MarkPattern, type Scar, type ScarPlace, type ScarShape } from "@/rules/world3d/heroes/marks";
-import { HORN_SHAPES, readSpecies } from "@/rules/world3d/heroes/species";
+import { DRAGON_CRESTS, HORN_SHAPES, readSpecies } from "@/rules/world3d/heroes/species";
 import { ACTIVE, SwitchField } from "../editor/panels/fields";
 import type { LookPanelProps } from "./LookPanels";
 import { FieldGroup, FoldGroup, LookSlider, nameShades, OptionGrid, Swatches } from "./look-fields";
@@ -170,6 +170,17 @@ export function HairAgeFields({ look, change, settle }: FieldProps) {
 type HornShape = (typeof HORN_SHAPES)[number];
 const HORN_NAMES: Record<HornShape, string> = { curled: "Закручені", ram: "Баранячі", spear: "Прямі", bull: "Бичачі", short: "Короткі" };
 const HORN_COLORS = nameShades(["#d9caa8", "#8a7558", "#4a3b30", "#1f1a19", "#7d2f27"], "Колір рогів");
+
+type DragonCrest = (typeof DRAGON_CRESTS)[number];
+const CREST_NAMES: Record<DragonCrest, string> = { swept: "Роги назад", ram: "Баранячі роги", blades: "Роги-клинки", frill: "Віяла з шипами", mane: "Грива", plates: "Щитки без рогів" };
+
+export function CrestFields({ look, change }: Pick<FieldProps, "look" | "change">) {
+  return (
+    <FieldGroup title="Роги й гребінь" icon={Crown}>
+      <OptionGrid<DragonCrest> label="Роги й гребінь" value={look.crest ?? "swept"} options={listNamed(CREST_NAMES)} onChange={(crest) => change({ ...look, crest })} />
+    </FieldGroup>
+  );
+}
 
 export function HornFields({ look, change, settle }: FieldProps) {
   const { horns } = look, { features } = readSpecies(look.body.species);

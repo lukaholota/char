@@ -1,10 +1,8 @@
-import { MathUtils, Vector3 } from "three";
-import type { BeamStep, CrystalsStep, FacetStep, SeamStep, SpiritsStep, SyllablesStep, VeilStep, VortexStep, WeaveStep } from "@/rules/world3d/spells/effect-steps";
-import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
+import { Vector3 } from "three";
+import type { BeamStep, FacetStep, SeamStep, SpiritsStep, SyllablesStep, VeilStep, VortexStep, WeaveStep } from "@/rules/world3d/spells/effect-steps";
 import { listWallSegments } from "@/rules/world3d/wall-volume";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach, findZoneBound } from "../spell-field";
-import { RIME_REACH, type Crystal } from "./effect-crystals";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { Ribbon } from "./effect-ribbons";
 import { listSpots } from "./stage-spots";
@@ -17,8 +15,6 @@ const FOOT = 0.3048;
 export const OPEN_AURA_METERS = 15 * FOOT;
 const UP = new Vector3(0, 1, 0);
 const LINE_PIECE_METERS = 7;
-/// У light крига не заломлює сцени й на інеї губиться, тож кілька високих брил спереду гарантовані за будь-якого жереба.
-const LEADING_CRYSTALS = 4;
 const BODY_DEPTH = 0.27;
 const between = (roll: () => number, low: number, high: number) => low + (high - low) * roll();
 
@@ -92,66 +88,6 @@ function strikeAcross(ribbons: EffectStage["ribbons"], colors: EffectShow["color
     const tip = root.clone().add(new Vector3(between(roll, -1, 1), between(roll, -0.4, 0.8), between(roll, -1, 1)));
     draw([root, root.clone().lerp(tip, 1 / 3), root.clone().lerp(tip, 2 / 3), tip], step.width * 0.3, 0.14, step.lasts * 0.5);
   }
-}
-
-/// Лід росте лише там, куди конус справді дістає: біля заклинача густо й високо, далі рідше й нижче.
-export function growCrystals(stage: EffectStage, show: EffectShow, step: CrystalsStep) {
-  if (step.meters) return growAround(stage, show, step, step.meters);
-  const { volume, reach, roll, startAt, schedule } = show;
-  if (!volume || !reach) return;
-  const size = volume.sizeFeet * FOOT;
-  const bodies = stage.base.crew.list().map(({ spot: feet }) => feet);
-  let left = step.amount;
-  let leaders = stage.base.quality === "light" ? LEADING_CRYSTALS : 0;
-  for (let attempt = 0; attempt < step.amount * 5 && left > 0; attempt += 1) {
-    const spot = pickFloor(stage, volume, roll);
-    if (!spot) continue;
-    const offset = spot.clone().sub(show.center);
-    const far = offset.length();
-    if (reach.read(offset.toArray()) < far - 0.25) continue;
-    const near = 1 - far / size;
-    const wait = findFrontTime(far / findFieldReach(volume)) * (step.opensMs / 1000) + roll() * 0.07;
-    const bornAt = startAt + (schedule.impact + step.at) / 1000 + wait;
-    const lasts = (step.lasts / 1000) * between(roll, 0.8, 1) - wait;
-    const lean = offset.setY(0).normalize().multiplyScalar(0.45);
-    const clearance = MathUtils.smoothstep(Math.min(...bodies.map((feet) => feet.distanceTo(spot)), 9), 0.6, 1.9);
-    const isLeading = leaders > 0 && far > 2 && far < 10 && clearance > 0.8;
-    const grandeur = (0.35 + Math.max(roll() ** 3, isLeading ? 0.6 : 0) * 1.9) * (0.28 + 0.72 * clearance);
-    const shards = grandeur > 1 ? 5 : grandeur > 0.5 ? 3 : 2;
-    const cluster = Array.from({ length: shards }, (_, shard): Crystal => {
-      const turn = (shard / shards) * Math.PI * 2 + roll();
-      const spreads = shard === 0 ? 0.1 : 0.62;
-      const way = new Vector3(lean.x + Math.cos(turn) * spreads, 1, lean.z + Math.sin(turn) * spreads);
-      const height = step.size * grandeur * (0.7 + near * 0.7) * (shard === 0 ? 1.25 : between(roll, 0.3, 0.85));
-      const at = shard === 0 ? spot : spot.clone().add(new Vector3(Math.cos(turn), 0, Math.sin(turn)).multiplyScalar(height * 0.16));
-      return { at, way, bornAt: bornAt + shard * 0.035, lasts, width: 0.02 + height * between(roll, 0.1, 0.24), height, seed: roll() };
-    }).filter((crystal) => isRimeInside(volume, crystal));
-    if (!cluster.length) continue;
-    cluster.forEach((crystal) => stage.crystals.grow(crystal));
-    if (isLeading) leaders -= 1;
-    left -= 1;
-  }
-}
-
-/// Кілька брил із землі довкола самої цілі: нерівне коло, нахил назовні.
-function growAround(stage: EffectStage, { marks, roll }: EffectShow, step: CrystalsStep, meters: number) {
-  for (const { point, target, impactAt } of marks) {
-    if (step.when === "hit" && target?.outcome === "miss") continue;
-    for (let index = 0; index < step.amount; index += 1) {
-      const turn = ((index + roll() * 0.7) / step.amount) * Math.PI * 2;
-      const [x, z] = [Math.cos(turn), Math.sin(turn)];
-      const far = meters * between(roll, 0.6, 1);
-      const at = stage.findFloor(new Vector3(point.x + x * far, point.y, point.z + z * far));
-      const height = step.size * between(roll, 0.4, 1);
-      stage.crystals.grow({ at, way: new Vector3(x * 0.45, 1, z * 0.45), bornAt: impactAt + step.at / 1000 + (roll() * step.opensMs) / 1000, lasts: (step.lasts / 1000) * between(roll, 0.8, 1), width: 0.02 + height * between(roll, 0.14, 0.26), height, seed: roll() });
-    }
-  }
-}
-
-/// Паморозь довкола кристала — теж слід закляття, тож за межу зони не заходить.
-function isRimeInside(volume: SpellVolume, { at, width }: Crystal) {
-  return Array.from({ length: 8 }, (_, index) => (index / 8) * Math.PI * 2)
-    .every((turn) => isPointInVolume(volume, [at.x + Math.cos(turn) * width * RIME_REACH, at.y, at.z + Math.sin(turn) * width * RIME_REACH].map((meters) => meters * 1000) as [number, number, number]));
 }
 
 /// Випадкове місце на підлозі всередині зони; null — ця спроба за її межею.

@@ -1,12 +1,13 @@
 "use client";
 
 import type { TokenLightTarget } from "./use-map-lights";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { Flame } from "lucide-react";
 import { useLiveTokenDrags } from "@/lib/components/game/live-token-drags";
+import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { THUMBNAIL_PX } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
-import { snapToGrid, type MapFrame } from "@/rules/game-grid";
+import { findTokenArrowStep, snapToGrid, type MapFrame } from "@/rules/game-grid";
 import { isOnMap, OFF_MAP_REACH, type TokenPosition } from "@/rules/game-map";
 import type { TokenConditions } from "@/rules/token-conditions";
 import type { TokenTransform } from "@/rules/token-transform";
@@ -45,6 +46,25 @@ export const OFF_FLOOR_CLASS = "opacity-40";
 
 export type TokenOnBoard = { screenPx: number; labelWidth: number; isHighlighted: boolean; isOutlined: boolean; rotation: number; shadow?: TokenShadow | null };
 export type TokenDrag = { key: string; from: TokenPosition | null; to: TokenPosition | null; at: TokenPosition | null; cells: number; ghostPx: number; isBlocked?: boolean };
+
+/// Зі службовою клавішею стрілки лишаються браузеру: ⌘ чи Alt зі стрілкою — це «назад».
+export function findArrowKeyStep(event: KeyboardEvent, frame: MapFrame | null, isTurned: boolean) {
+  return event.altKey || event.ctrlKey || event.metaKey ? null : findTokenArrowStep(event.key, frame, isTurned);
+}
+
+/// Перетягування гасить фокус від миші, а без фокуса стрілки не мають кого рухати.
+/// Під час вибору цілей фокус не беремо: Enter має кидати, а не перемикати токен.
+export function focusOnMousePress<T extends { onPointerDown: (event: PointerEvent<Element>) => void }>(binding: T): T {
+  return {
+    ...binding,
+    onPointerDown: (event: PointerEvent<Element>) => {
+      binding.onPointerDown(event);
+      const isMousePress = event.pointerType === "mouse" && event.button === 0 && !useMapTargetingStore.getState().targeting;
+      if (isMousePress && event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true });
+    },
+  };
+}
+
 export type TokenGroupBinding = Pick<MapGroup, "isGrouped" | "moveWith" | "findMembers" | "withGrab">;
 export type GroupTokenLook = { token: TokenRef; conditions: TokenConditions; transform: TokenTransform; showTransform: (transform: TokenTransform) => void; sendTransform: (transform: TokenTransform) => void };
 export type PlacedToken = { key: string; name: string; position: TokenPosition; cells: number; size: string; screenPx: number; elevationFeet: number; creatureId?: number; persId?: number };

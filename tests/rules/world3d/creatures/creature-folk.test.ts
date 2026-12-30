@@ -23,7 +23,8 @@ describe("людиноподібні істоти бестіарію", () => {
       expect(parseHeroAppearance(JSON.parse(JSON.stringify(recipe)))).toEqual(recipe);
       const { hair: _hair, beard: _beard, ...wear } = recipe.parts;
       expect((Object.keys(wear) as (keyof typeof wear)[]).filter((slot) => isClashing(recipe.parts, slot))).toEqual([]);
-      expect(listWear(recipe)).toContain(recipe.parts.torso);
+      if (recipe.parts.torso) expect(listWear(recipe)).toContain(recipe.parts.torso);
+      else expect(recipe.body.femininity).toBeLessThan(0.5);
     }
   });
 
@@ -70,6 +71,12 @@ describe("людиноподібні істоти бестіарію", () => {
     expect(findCreatureFolk("ogre-zombie", 1)).toBeNull();
   });
 
+  it("народ із бестіарію дістає своє тіло, а не людське", () => {
+    for (const [key, species] of [["drow", "drow"], ["duergar", "duergar"], ["lizardfolk", "lizardfolk"], ["minotaur", "minotaur"], ["kenku", "kenku"], ["centaur", "centaur"], ["succubus", "wingedTiefling"]]) expect(read(key, 1).body.species).toBe(species);
+    expect(read("lich", 1).parts.torso).toBe("warlock-robe");
+    expect(read("lich", 1).remains).toBe("corpse");
+  });
+
   it("розмір, який задав майстер, росте разом із тілом у межах рецепта", () => {
     expect(read("orc", 1, "LARGE").body.heightCm).toBeGreaterThan(read("orc", 1).body.heightCm);
     expect(read("goblin", 1, "TINY").body.heightCm).toBe(90);
@@ -77,7 +84,7 @@ describe("людиноподібні істоти бестіарію", () => {
   });
 
   it("решта істот лишається без тіла", () => {
-    for (const key of ["wolf", "mage", "constructor", ""]) expect(findCreatureFolk(key, 1)).toBeNull();
+    for (const key of ["wolf", "beholder", "constructor", ""]) expect(findCreatureFolk(key, 1)).toBeNull();
   });
 
   it("вовкулака — вовча голова, хвіст і лапи замість шолома, чобіт і зачіски", () => {
@@ -90,7 +97,13 @@ describe("людиноподібні істоти бестіарію", () => {
       expect(worn).not.toContain("bard-boots");
       expect(showsHair(recipe)).toBe(false);
     }
-    expect(parseHeroAppearance({ ...read("werewolf", 1), beast: "bear" })!.beast).toBeUndefined();
+    expect(parseHeroAppearance({ ...read("guard", 1), beast: "bear" })!.beast).toBeUndefined();
+  });
+
+  it("голий торс і босі ноги дозволені лише істоті, герой лишається вдягненим", () => {
+    const bare = (key: string) => ({ ...read(key, 1), parts: { ...read(key, 1).parts, torso: null, feet: null } });
+    expect(parseHeroAppearance(bare("minotaur"))).not.toBeNull();
+    expect(parseHeroAppearance(bare("guard"))).toBeNull();
   });
 
   it("скелет — кістки зі зброєю в обох редакціях, решта лишається в тілі", () => {

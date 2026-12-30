@@ -19,6 +19,7 @@ const FIREBALL: EffectPresentation = {
     { kind: "sparks", from: "impact", at: 60, lasts: 1500, place: "center", form: "ball", amount: 170, speed: 19, pull: 6, size: 0.05, tint: "body" },
     { kind: "sparks", from: "impact", at: 420, lasts: 1900, place: "center", form: "rise", amount: 80, speed: 1.8, pull: -0.6, size: 0.032, tint: "body" },
     { kind: "wash", from: "impact", at: 60, lasts: 6500, place: "center", look: "scorch", meters: null },
+    { kind: "crystals", from: "impact", at: 0, lasts: 2400, opensMs: 420, amount: 30, size: 0.26, matter: "molten", breaks: true },
   ],
   sounds: [
     { name: "fire-gather", from: "start", at: 0, gain: 0.5, place: "source" },
@@ -90,9 +91,10 @@ const CONE_OF_COLD: EffectPresentation = {
   palette: { core: "#f6fcff", body: "#b4e2fa", edge: "#5fb0e6", dark: "#5d7c90" },
   steps: [
     { kind: "gather", from: "start", at: 0, lasts: 270, size: 0.17, motes: 24, swirl: 0.8 },
-    { kind: "cloud", ...COLD_FRONT, lasts: 2300, place: "center", look: "frost", meters: null, swirl: 0.1, strength: 0.8 },
-    { kind: "sparks", ...COLD_FRONT, lasts: 1250, place: "center", form: "cone", amount: 260, speed: 24, pull: 1.4, size: 0.034, tint: "core" },
-    { kind: "crystals", ...COLD_FRONT, lasts: 4400, amount: 58, size: 0.42 },
+    { kind: "cloud", ...COLD_FRONT, lasts: 1900, place: "center", look: "frost", meters: null, swirl: 0.1, strength: 0.45 },
+    { kind: "sparks", ...COLD_FRONT, lasts: 1250, place: "center", form: "cone", amount: 180, speed: 24, pull: 1.4, size: 0.034, tint: "core" },
+    { kind: "crystals", ...COLD_FRONT, lasts: 2300, amount: 100, size: 0.5, breaks: true },
+    { kind: "crystals", ...COLD_FRONT, lasts: 2000, at: 260, amount: 7, size: 2, meters: 0.75, breaks: true, when: "hit" },
     { kind: "wash", ...COLD_FRONT, lasts: 5200, place: "center", look: "frost", meters: null },
     { kind: "flash", from: "impact", at: 0, lasts: 500, place: "source", strength: 1.8, meters: 9 },
   ],
@@ -100,6 +102,7 @@ const CONE_OF_COLD: EffectPresentation = {
     { name: "frost-gather", from: "start", at: 0, gain: 0.45, place: "source" },
     { name: "frost-blast", from: "impact", at: 0, gain: 0.9, place: "source" },
     { name: "ice-settle", from: "impact", at: 760, gain: 0.4, place: "center" },
+    { name: "ice-settle", from: "impact", at: 2000, gain: 0.55, place: "center" },
   ],
   lightShare: 0.45,
 };

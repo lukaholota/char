@@ -113,7 +113,7 @@ describe("голови видів", () => {
     expect(moveSlider({ jaw_narrow: 0.5, smile: 0.3 }, "jaw_wide", 0.2)).toEqual({ jaw_narrow: 0, jaw_wide: 0.2, smile: 0.3 });
     expect(moveSlider({ jaw_wide: 0.5 }, "jaw_wide", -1.5)).toEqual({ jaw_wide: 0, jaw_narrow: 1.5 });
     expect(moveSlider({ jaw_narrow: 0.5 }, "smile", -1)).toEqual({ jaw_narrow: 0.5, smile: -1 });
-    expect([readRange("human", "jaw_wide"), readRange(ORC, "jaw_wide")]).toEqual([[-1.25, 2], [-1.25, 0.4]]);
+    expect([readRange("human", "jaw_wide"), readRange(ORC, "jaw_wide")]).toEqual([[-3, 4], [-3, 0.4]]);
   });
 
   it("вроджена форма стоїть на повзунку в тих самих одиницях, що й вибрана", () => {
@@ -124,8 +124,8 @@ describe("голови видів", () => {
 
   it("крайні положення повзунків зберігаються, а за ними — ні", () => {
     const at = (morphs: HeroRecipe["morphs"], muscle = 0.5) => parseHeroAppearance({ ...DEFAULT_APPEARANCE, morphs, body: { ...body, build: { ...body.build, muscle } } });
-    expect(at({ eyes_big: 20, lips_full: -3, jaw_wide: 2 }, 2.5)).not.toBeNull();
-    for (const rejected of [at({ eyes_big: 21 }), at({ jaw_wide: -1 }), at({}, 3)]) expect(rejected).toBeNull();
+    expect(at({ eyes_big: 35, lips_full: -14, jaw_wide: 4 }, 2.5)).not.toBeNull();
+    for (const rejected of [at({ eyes_big: 36 }), at({ jaw_wide: -1 }), at({}, 3)]) expect(rejected).toBeNull();
   });
 
   it("бере в людини все, чого не має сама", () => {

@@ -1,6 +1,5 @@
-"""Голови гіфа, локсодона, ящеролюда, гранга й хадозі з моделей звірів (take_head.py); хобот, бивні, гребінь, бакенбарди й шерсть свої. Кобольд — коротка морда драконородженого з власними ріжками."""
+"""Голови гіфа, локсодона, ящеролюда, гранга й хадозі з моделей звірів (take_head.py); хобот, бивні, гребінь, бакенбарди й шерсть свої."""
 from beasts import *
-import dragon
 
 def fill_neck(m,d,back=-.055,low=.655,wide=.080):
     """Зрізає тулуб звіра й ставить на його місце потилицю та шию."""
@@ -80,17 +79,6 @@ def make_ape(b):
     back=lambda q:np.stack([np.sign(q[:,0])*.35*ease(.0,.03,np.abs(q[:,0])),-.35+1.1*ease(.80,.85,q[:,1]),-.9+0*q[:,0]],1); mane=grow(s,c,rng,5000,lambda p:np.maximum(ease(1.02,1.22,frame_face(fold(p))),ease(.01,-.03,p[:,2]))*ease(.62,.67,p[:,1])*ease(.092,.082,np.abs(p[:,0])),back,.034,.0032,(.85,.56),fall=.45,locks=260,lift=.09,rows=5,curl=.12)
     return [(c,paint_ape(c,made)),mane]
 
-def shorten_snout(v): v=v.copy(); far=.012*np.log1p(np.exp((v[:,2]-.158)/.012)); v[:,2]-=.52*far; v[:,1]+=.10*far; return v
-def make_kobold(b):
-    """Драконячий череп без великих рогів: коротша морда, малі ріжки над бровами й на вилицях."""
-    skin,*spikes=dragon.head(b); kept=[skin,*spikes[4:]]
-    for c in kept: c.v=shorten_snout(c.v)
-    s=Surface(skin)
-    for at,way,long,r in (((.030,.850,.052),(.25,1,-.35),.044,.0088),((.050,.835,.020),(.55,.9,-.55),.052,.0092),((.066,.800,-.012),(.95,.45,-.8),.040,.0080)):
-        q=s.land(np.array([at]),reach=.06)[0][0]; w=unit(np.array(way,float)); t=np.linspace(0,1,24); kept+=left_right(sweep(curve_through([q-w*.008,q+w*long*.55+[0,0,-.003],q+w*long+[0,.010,-.004]],24),r*(1-t)**.7*(1+.08*((1-t*6%1)))+.0004,sides=14,k=HORN))
-    return kept
-def kobold_head(b): return Part("head",[(c,["bone","head"]) for c in make_kobold(b)],BARE(b),[110000,13000,4200,1100],space="head",more={"eyes":dragon.EYES})
-
 BUDGET=[110000,14000,4200,1200]
 def loosen(make):
     """Великі повіки й паща забирали весь запас трикутників L2, і решта голови зникала: там незрушною лишається кожна шоста точка, а на пащі, де такі точки рвуть складку губ, — жодної."""
@@ -98,4 +86,4 @@ def loosen(make):
         part=make(b); hold=part.held; part.held=lambda p:hold(p)&np.where(np.sin(p.round(4)@[911.,2713.,613.])*43758.5453%1<.17,0b111,0b011)&np.where(p[:,2]>.115,0b001,0b111); return part
     return cut
 PARTS={"giff-head":loosen(build(make_giff,GIFF_EYE,BUDGET,(0,.720,.150),(.070,.050,.060))),"loxodon-head":build(make_loxodon,LOX_EYE,[110000,16000,4800,1400],(0,.720,.110),(.060,.050,.060)),"lizardfolk-head":build(make_lizard,LIZARD_EYE,[120000,24000,5200,1400],(0,.735,.170),(.060,.045,.080)),
-    "grung-head":loosen(build(make_frog,FROG_EYE,BUDGET,(0,.780,.120),(.090,.030,.060))),"hadozee-head":build(make_ape,APE_EYE,BUDGET,(0,.735,.110),(.045,.055,.050)),"kobold-head":kobold_head}
+    "grung-head":loosen(build(make_frog,FROG_EYE,BUDGET,(0,.780,.120),(.090,.030,.060))),"hadozee-head":build(make_ape,APE_EYE,BUDGET,(0,.735,.110),(.045,.055,.050))}

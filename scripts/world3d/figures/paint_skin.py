@@ -155,7 +155,8 @@ def paint_layers(atlas: Atlas, masks: dict, marks: dict) -> dict:
     blood = 0.30 + (blotches - 0.5) * 0.30 + zones["blood"] * (0.75 + 0.5 * vessels) + masks["lips"] * 0.4 + masks["inside-mouth"] * 0.8
     rough = 0.56 - zones["oil"] * 0.17 + (speckle - 0.5) * 0.10 - masks["lips"] * 0.14 - masks["fingernails"] * 0.24 - masks["inside-mouth"] * 0.4 - zones["lid"] * 0.08
     lips = np.maximum(masks["lips"], masks["fingernails"])
-    return {"tone": np.stack([light * 0.5, blood, freckles], -1), "finish": np.stack([rough, lips, np.zeros(p.shape[:-1])], -1), "height": height, "cavity": 1 - zones["nostril"]}
+    finish = np.stack([rough, lips, np.zeros(p.shape[:-1]), paint_muscles(p, sides, atlas.normals, marks["joints"])], -1)
+    return {"tone": np.stack([light * 0.5, blood, freckles], -1), "finish": finish, "height": height, "cavity": 1 - zones["nostril"]}
 
 
 def find_zones(p: np.ndarray, sides: np.ndarray, atlas: Atlas, masks: dict, marks: dict) -> dict:
@@ -203,6 +204,88 @@ def paint_relief(p: np.ndarray, sides: np.ndarray, marks: dict) -> np.ndarray:
     veins = smooth(0.80, 0.97, 1 - np.abs(find_clouds(p, 0.028, 2, 51) * 2 - 1))
     height += hands * veins * 0.00035
     return height
+
+
+# Мʼязи лежать в альфі finish: 0,75 — рівна шкіра, темніше — борозна, світліше — черевце. Силу задає сам герой.
+MUSCLE_FLAT, MUSCLE_SPAN = 0.75, 0.012
+GROOVE_SOFTNESS = 1.3
+
+
+def paint_muscles(p: np.ndarray, sides: np.ndarray, normals: np.ndarray, joints: dict) -> np.ndarray:
+    front, back = smooth(0.0, 0.45, normals[..., 2]), smooth(0.0, 0.45, -normals[..., 2])
+    torso = smooth(0.185, 0.155, sides[..., 0]) * smooth(0.09, 0.13, p[..., 1]) * smooth(0.65, 0.62, p[..., 1])
+    flat = sides[..., :2]
+    height = (paint_chest_and_belly(flat) * front + paint_back(flat) * back) * torso + paint_upper_arm(sides, joints)
+    return np.clip(MUSCLE_FLAT + height / MUSCLE_SPAN, 0, 1)
+
+
+def paint_chest_and_belly(flat: np.ndarray) -> np.ndarray:
+    grooves = [
+        ([(0.008, 0.466), (0.05, 0.448), (0.095, 0.453), (0.13, 0.482), (0.155, 0.528)], 0.010, 0.0040),
+        ([(0.0, 0.462), (0.0, 0.578)], 0.007, 0.0024),
+        ([(0.012, 0.586), (0.07, 0.585), (0.125, 0.598)], 0.008, 0.0020),
+        ([(0.135, 0.598), (0.147, 0.555), (0.168, 0.518)], 0.008, 0.0024),
+        ([(0.0, 0.445), (0.0, 0.205)], 0.006, 0.0032),
+        ([(0.070, 0.425), (0.076, 0.360), (0.070, 0.275), (0.055, 0.195), (0.034, 0.140)], 0.008, 0.0028),
+        ([(0.006, 0.400), (0.035, 0.407), (0.066, 0.400)], 0.006, 0.0030),
+        ([(0.006, 0.351), (0.035, 0.356), (0.068, 0.346)], 0.006, 0.0030),
+        ([(0.006, 0.300), (0.035, 0.303), (0.066, 0.294)], 0.006, 0.0028),
+        ([(0.104, 0.437), (0.140, 0.460)], 0.006, 0.0020),
+        ([(0.098, 0.402), (0.134, 0.424)], 0.006, 0.0020),
+        ([(0.092, 0.368), (0.126, 0.390)], 0.006, 0.0018),
+        ([(0.118, 0.215), (0.075, 0.162), (0.034, 0.122)], 0.009, 0.0022),
+    ]
+    bellies = [
+        ((0.070, 0.508), (0.062, 0.044), 0.0028), ((0.033, 0.428), (0.024, 0.019), 0.0022), ((0.035, 0.378), (0.025, 0.019), 0.0024),
+        ((0.035, 0.326), (0.025, 0.019), 0.0022), ((0.030, 0.255), (0.026, 0.034), 0.0014), ((0.085, 0.612), (0.065, 0.008), 0.0017),
+    ]
+    return draw_grooves(flat, grooves) + raise_bellies(flat, bellies)
+
+
+def paint_back(flat: np.ndarray) -> np.ndarray:
+    grooves = [
+        ([(0.0, 0.610), (0.0, 0.180)], 0.010, 0.0040),
+        ([(0.036, 0.505), (0.090, 0.470), (0.138, 0.520)], 0.009, 0.0024),
+        ([(0.006, 0.445), (0.062, 0.545), (0.125, 0.600)], 0.008, 0.0018),
+        ([(0.152, 0.485), (0.095, 0.385), (0.038, 0.275)], 0.011, 0.0022),
+    ]
+    bellies = [((0.030, 0.270), (0.020, 0.085), 0.0024), ((0.085, 0.535), (0.050, 0.035), 0.0022), ((0.035, 0.590), (0.030, 0.040), 0.0016), ((0.095, 0.420), (0.045, 0.060), 0.0014)]
+    return draw_grooves(flat, grooves) + raise_bellies(flat, bellies)
+
+
+def draw_grooves(flat: np.ndarray, grooves: list) -> np.ndarray:
+    deepest = np.zeros(flat.shape[:-1])
+    for points, width, depth in grooves:
+        far = np.full(flat.shape[:-1], 9.0)
+        for start, end in zip(points, points[1:]):
+            step = np.subtract(end, start)
+            along = np.clip(((flat - start) * step).sum(-1) / (step**2).sum(), 0, 1)
+            far = np.minimum(far, np.linalg.norm(flat - start - along[..., None] * step, axis=-1))
+        deepest = np.maximum(deepest, np.exp(-((far / width / GROOVE_SOFTNESS) ** 2)) * depth)
+    return -deepest
+
+
+def raise_bellies(flat: np.ndarray, bellies: list) -> np.ndarray:
+    return sum(find_blob(flat, center, radii) * height for center, radii, height in bellies)
+
+
+def paint_upper_arm(sides: np.ndarray, joints: dict) -> np.ndarray:
+    """t — частка шляху від плеча до ліктя, turn — кут навколо кістки: 0 зовні, 90° спереду."""
+    shoulder, elbow = joints["joint-l-shoulder"], joints["joint-l-elbow"]
+    length = np.linalg.norm(elbow - shoulder)
+    way = (elbow - shoulder) / length
+    outward = np.array([-way[1], way[0], 0]) / np.hypot(way[0], way[1])
+    rel = sides - shoulder
+    t = (rel * way).sum(-1) / length
+    around = rel - t[..., None] * length * way
+    turn = np.arctan2(around[..., 2], (around * outward).sum(-1))
+    on_arm = smooth(0.095, 0.07, np.linalg.norm(around, axis=-1)) * smooth(0.155, 0.185, sides[..., 0]) * smooth(1.08, 0.96, t)
+    tip = 0.44 - 0.19 * np.clip(np.abs(turn) / 1.6, 0, 1.3)
+    deltoid = -0.0034 * np.exp(-(((t - tip) * length / 0.008) ** 2)) * smooth(2.3, 1.8, np.abs(turn))
+    split = -0.0022 * (np.exp(-(((turn - 0.25) / 0.2) ** 2)) + np.exp(-(((np.abs(turn) - 2.85) / 0.22) ** 2))) * smooth(0.36, 0.48, t) * smooth(0.95, 0.8, t)
+    swell = lambda at, angle, long, wide, high: high * np.exp(-(((t - at) / long) ** 2) - (np.angle(np.exp(1j * (turn - angle))) / wide) ** 2)  # noqa: E731
+    bellies = swell(0.14, 0.2, 0.17, 1.3, 0.0026) + swell(0.64, 1.55, 0.18, 0.8, 0.0030) + swell(0.55, -1.55, 0.22, 0.9, 0.0024)
+    return (deltoid + split + bellies) * on_arm
 
 
 def save_layers(out: Path, atlas: Atlas, layers: dict, relief: np.ndarray) -> list:

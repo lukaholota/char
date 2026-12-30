@@ -23,7 +23,7 @@ function throwSparks(volume: SpellVolume, steps: readonly SparksStep[], reach: E
   let seed = 7;
   const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const colors = { core: new Color(), body: new Color(), edge: new Color(), dark: new Color() };
-  const show = { startAt: 0, schedule: { impact: 200, flightAt: 100 }, center: CENTER.clone(), origin: CENTER.clone(), from: CENTER.clone().setX(0), volume, reach, marks: [{ target: null, point: CENTER.clone(), impactAt: 0.2 }], roll, colors, isCalm: false } as unknown as EffectShow;
+  const show = { startAt: 0, schedule: { impact: 200, flightAt: 100 }, center: CENTER.clone(), origin: CENTER.clone(), from: CENTER.clone().setX(0), volume, reach, marks: [{ target: null, point: CENTER.clone(), impactAt: 0.2 }], roll, colors, isCalm: false, cue: {} } as unknown as EffectShow;
   steps.forEach((step) => stageStep({ sparks: { throw: thrown } } as unknown as EffectStage, show, step));
   return thrown.mock.calls.map(([spark]) => spark);
 }

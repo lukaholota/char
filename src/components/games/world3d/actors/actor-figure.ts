@@ -1,4 +1,4 @@
-import type { Group, Vector3 } from "three";
+import type { Color, Group, Vector3 } from "three";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { ActName } from "../motion/hero-motion";
 
@@ -20,6 +20,8 @@ export interface ActorFigure {
   setProne?(isProne: boolean, isInstant: boolean): void;
   /// У бою герой стає в стійку й дістає зброю, поза боєм стоїть вільно.
   setAlert(isAlert: boolean): void;
+  /// Відблиск удару поверх власного кольору; чорний — згас.
+  glow?(tint: Color): void;
   jumpTo(): void;
   dispose(): void;
 }

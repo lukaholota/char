@@ -11,7 +11,7 @@ import { flat, readFigure } from "./hero-bench";
 it("скелет складається з кісток замість тіла й одягу, стоїть на землі й грає падіння", async () => {
   vi.stubGlobal("fetch", readFigure);
   vi.stubGlobal("createImageBitmap", async () => ({ width: 2, height: 4, close: () => undefined }));
-  vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ drawImage: () => undefined, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) }); });
+  vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ clearRect: () => undefined, drawImage: () => undefined, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) }); });
   const look = buildLookFromRecipe(findCreatureFolk("skeleton", 0)!);
   const kit = new HeroKit("/world3d/figures", [3], true);
   const assets = await kit.load(listParts(look));

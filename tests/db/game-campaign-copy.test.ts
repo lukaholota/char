@@ -44,6 +44,9 @@ async function createCampaign(gmId: number, name: string) {
   return created.value.id;
 }
 
+const TOKEN_IMAGES = { map: ["token-images/1/kruk"], portrait: "token-images/1/face", lying: null, fallen: null };
+const readTokenSets = (sessionId: number) => prisma.gameCreatureTokenImages.findMany({ where: { gameSessionId: sessionId }, select: { customName: true, images: true } });
+
 /// Сцена, на якій є по одному рядку кожного виду вмісту.
 async function createFullScene(sessionId: number, gmId: number) {
   const bytes = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#335522" } }).png().toBuffer();
@@ -57,6 +60,7 @@ async function createFullScene(sessionId: number, gmId: number) {
   await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2, heightFeet: 12 } });
   await prisma.gameSceneWall.create({ data: { sceneId, kind: "wall", points: [[0, 0], [1, 0]] } });
   expect(await addMapCreatures(sessionId, gmId, { creatureKey: "goblin", ruleset: "RULES_2014", count: 1, customName: "Крук" })).toMatchObject({ ok: true });
+  await prisma.gameCreatureTokenImages.create({ data: { gameSessionId: sessionId, creatureKey: "goblin", ruleset: "RULES_2014", customName: "Крук", images: TOKEN_IMAGES } });
   await prisma.gameMapCreature.updateMany({ where: { gameSceneId: sceneId }, data: { resources: [{ id: randomUUID(), name: "Стріли", max: 3, remaining: 1 }] } });
   return sceneId;
 }
@@ -100,6 +104,7 @@ describe("копіювання кампанії", () => {
     const original = await readSceneContent(sceneId);
     expect(Object.values(original).every((rows) => !Array.isArray(rows) || rows.length === 1)).toBe(true);
     expect(await readSceneContent(copy.scenes[0].id)).toEqual(original);
+    expect(await readTokenSets(copy.id)).toEqual([{ customName: "Крук", images: TOKEN_IMAGES }]);
   });
 
   it("дозволені 3D-моделі майстра йдуть у копію, моделі гравця й видалені — ні", async () => {
@@ -165,6 +170,7 @@ describe("сцена з іншої кампанії", () => {
     const copied = await copySceneToCampaign(targetId, gm.id, sceneId);
     if (!copied.ok) throw new Error(copied.error);
     expect(await readSceneContent(copied.value.id)).toEqual(await readSceneContent(sceneId));
+    expect(await readTokenSets(targetId)).toEqual([{ customName: "Крук", images: TOKEN_IMAGES }]);
   });
 
   it("гравець не копіює кампанію майстра й не бере з неї сцен", async () => {
@@ -178,7 +184,7 @@ describe("сцена з іншої кампанії", () => {
 
 /// Новий стовпець чи таблиця кампанії впаде тут: додайте їх у game-campaign-copy.ts або сюди, якщо копії вони не потрібні.
 describe("копія нічого не забуває", () => {
-  const COPIED_TABLES = ["game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_asset", "game_session_custom_feature", "game_session_custom_skill", "game_world"];
+  const COPIED_TABLES = ["game_creature_token_images", "game_map_creature", "game_scene", "game_scene_area", "game_scene_drawing", "game_scene_light", "game_scene_object", "game_scene_wall", "game_session_asset", "game_session_custom_feature", "game_session_custom_skill", "game_world"];
   const PLAYERS_AND_PLAY_TABLES = ["game_combatant", "game_party", "game_roll_event", "game_scene_hero_token", "game_scene_token", "game_session", "game_session_member"];
   const COPIED_SETTINGS = ["active_scene_id", "creature_name_mode", "darkvision_look", "house_rules", "name", "sound_tracks"];
   const OWN_SETTINGS = ["active_party_id", "archived_at", "combat_current_combatant_id", "combat_round", "combat_scene_id", "combat_turn", "created_at", "game_session_id", "invite_token", "last_event_seq", "owner_user_id", "updated_at"];

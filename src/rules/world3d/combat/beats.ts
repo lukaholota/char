@@ -1,3 +1,4 @@
+import type { DamageDefense } from "@/rules/creature-save";
 import { toDamageTypeKey } from "@/rules/damage-parts";
 import { findNaturalD20, isBareCast, type GameRoll, type GameRollSource } from "@/rules/game-roll";
 import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
@@ -18,6 +19,8 @@ export type BeatTarget = {
   key: { persId: number } | { creatureId: number };
   outcome: BeatOutcome;
   reaction: "hurt" | "dodge" | null;
+  /// Опір, імунітет чи вразливість, що змінили цю шкоду; журнал показує це всім.
+  defense: DamageDefense | null;
   /// Рядки над ціллю: «−7», «Промах», «Врятувався».
   notes: string[];
   tone: "harm" | "heal" | "calm";
@@ -52,28 +55,37 @@ function listSaveTargets(rows: readonly GameRollSaveRowView[]): BeatTarget[] {
   return rows.flatMap((row): BeatTarget[] => {
     const key = row.persId !== null ? { persId: row.persId } : row.creatureId !== null ? { creatureId: row.creatureId } : null;
     if (!key) return [];
-    const notes = [row.isSaved ? "Врятувався" : null, row.damage ? `−${row.damage}` : null, row.condition ? TOKEN_CONDITION_LABELS[row.condition] : null].filter((note) => note !== null);
-    return [{ key, outcome: row.isSaved ? "saved" : "hit", reaction: row.damage ? "hurt" : row.isSaved ? "dodge" : null, notes: notes.length ? notes : ["Не врятувався"], tone: row.isSaved && !row.damage ? "calm" : "harm" }];
+    const defense = findMainDefense(row.defenses);
+    const notes = [row.isSaved ? "Врятувався" : null, row.damage ? `−${row.damage}` : null, defense ? DEFENSE_NOTES[defense] : null, row.condition ? TOKEN_CONDITION_LABELS[row.condition] : null].filter((note) => note !== null);
+    return [{ key, outcome: row.isSaved ? "saved" : "hit", reaction: row.damage ? "hurt" : row.isSaved ? "dodge" : null, defense, notes: notes.length ? notes : ["Не врятувався"], tone: row.isSaved && !row.damage ? "calm" : "harm" }];
   });
 }
 
 function listRollTargets(event: RolledEvent, roll: GameRoll): BeatTarget[] {
   const { target, heroTarget } = event;
-  if (heroTarget?.kind === "heal") return [{ key: { persId: heroTarget.persId }, outcome: "healed", reaction: null, notes: [`+${heroTarget.healing ?? roll.total}`], tone: "heal" }];
+  if (heroTarget?.kind === "heal") return [{ key: { persId: heroTarget.persId }, outcome: "healed", reaction: null, defense: null, notes: [`+${heroTarget.healing ?? roll.total}`], tone: "heal" }];
   const found = target?.creatureId ? { ...target, key: { creatureId: target.creatureId } } : heroTarget ? { ...heroTarget, key: { persId: heroTarget.persId } } : null;
   if (!found) return [];
   if (found.kind === "attack") return [{ key: found.key, ...describeAttack(roll, found.isHit) }];
-  if (event.damageReview?.isPending) return [{ key: found.key, outcome: "hit", reaction: "hurt", notes: ["Шкода чекає майстра"], tone: "calm" }];
+  if (event.damageReview?.isPending) return [{ key: found.key, outcome: "hit", reaction: "hurt", defense: null, notes: ["Шкода чекає майстра"], tone: "calm" }];
   const damage = found.damage ?? roll.total;
-  return [{ key: found.key, outcome: "hit", reaction: damage ? "hurt" : null, notes: [damage ? `−${damage}` : "Без шкоди"], tone: damage ? "harm" : "calm" }];
+  const defense = findMainDefense(found.damageDefenses);
+  const notes = [damage ? `−${damage}` : "Без шкоди", ...(defense ? [DEFENSE_NOTES[defense]] : [])];
+  return [{ key: found.key, outcome: "hit", reaction: damage ? "hurt" : null, defense, notes, tone: damage ? "harm" : "calm" }];
 }
 
 /// Майстер може ще не знати КЗ: тоді показуємо замах без вироку.
 function describeAttack(roll: GameRoll, isHit: boolean | null): Omit<BeatTarget, "key"> {
-  if (isHit === null) return { outcome: null, reaction: null, notes: [], tone: "calm" };
-  if (!isHit) return { outcome: "miss", reaction: "dodge", notes: ["Промах"], tone: "calm" };
-  return { outcome: "hit", reaction: "hurt", notes: [findNaturalD20(roll) === "NAT_20" ? "Критичне влучання" : "Влучання"], tone: "harm" };
+  if (isHit === null) return { outcome: null, reaction: null, defense: null, notes: [], tone: "calm" };
+  if (!isHit) return { outcome: "miss", reaction: "dodge", defense: null, notes: ["Промах"], tone: "calm" };
+  return { outcome: "hit", reaction: "hurt", defense: null, notes: [findNaturalD20(roll) === "NAT_20" ? "Критичне влучання" : "Влучання"], tone: "harm" };
 }
+
+const DEFENSE_NOTES: Record<DamageDefense, string> = { vulnerable: "Вразливість", immune: "Імунітет", resistant: "Опір" };
+
+/// У мішаній шкоді найпомітніша одна: вразливість, далі імунітет, далі опір.
+const findMainDefense = (notes: readonly { defense: DamageDefense }[]): DamageDefense | null =>
+  (Object.keys(DEFENSE_NOTES) as DamageDefense[]).find((defense) => notes.some((note) => note.defense === defense)) ?? null;
 
 const isSameTarget = (left: BeatTarget["key"], right: BeatTarget["key"]) =>
   "persId" in left ? "persId" in right && left.persId === right.persId : "creatureId" in right && left.creatureId === right.creatureId;

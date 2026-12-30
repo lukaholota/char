@@ -9,8 +9,10 @@ import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 8;
-const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick", "blown", "pool", "maze"];
+const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick", "blown", "pool", "maze", "cracks"];
 const FOOT = 0.3048;
+/// Розломи поза лінією не тягнуться далі: коробка й шейдер рахують лише цю пляму.
+const CRACK_SPAN = 2.6;
 /// На стільки метрів слід виходить за межу; те саме рахує шейдер.
 const findSpill = (look: WashStep["look"], size: number) => (look === "light" ? Math.min(0.5, size * 0.11) : look === "scorch" || look === "frost" ? size * 0.06 : 0);
 /// hold — сила сліду, якою керує сцена: такий стоїть, доки його не сховають.
@@ -58,8 +60,9 @@ export class EffectWashes {
     uniforms.uBody.value.set(shot.palette.body);
     uniforms.uEdge.value.set(shot.palette.edge);
     uniforms.uDark.value.set(shot.palette.dark);
-    mesh.position.copy(center);
-    mesh.scale.setScalar(radius * 1.02 + findSpill(shot.look, size));
+    const isPatch = shot.look === "cracks" && shot.volume?.shape !== "line";
+    mesh.position.copy(isPatch ? shot.at : center);
+    mesh.scale.setScalar(isPatch ? Math.min(size, CRACK_SPAN) * 1.1 : radius * 1.02 + findSpill(shot.look, size));
     Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, reach: shot.reach, owner: this.owner });
     mesh.visible = true;
   }
@@ -134,12 +137,14 @@ vec2 findNeedles(vec3 p,vec3 normal,float blur){
 }
 void main(){
   float age=uNow-uTimes.x; float life=uHold<0.?age/uTimes.y:.5; if(age<0.||life>1.) discard; vec3 ray=normalize(vWorld-cameraPosition); vec3 p=cameraPosition+ray*findSceneWay(ray); vec3 o=p-uPlace.xyz; float far=length(o); float size=uPlace.w;
-  /// Слід конуса міряємо на висоті його осі: там він зачіпає того, хто стоїть, і звужується до ніг заклинача. Далекий іній вертається до самої бруківки.
-  vec3 low=o; bool isCone=abs(uAim.w-3.)<.5; if((uLook<2||uLook==5)&&isCone&&o.y<0.) low.y=mix(max(o.y,min(0.,uAim.y/max(length(uAim.xz),.001)*length(o.xz))),o.y,uLook==1?smoothstep(1.2,3.6,length(o.xz)):0.); float inside=findZoneDepth(low,uAim,uSide,size); float wide=findZoneWidth(uLook==0?length(low):far,uAim,uSide,size); float spill=uLook==2?min(.5,size*.11):uLook<2?.06*wide:0.; if(inside<=-spill||(uAim.w>2.5&&uAim.y<.9&&length(o.xz)<(uLook==1||uLook!=2&&isCone?.22:.7))) discard; bool isLine=abs(uAim.w-5.)<.5; bool isTower=abs(uAim.w-2.)<.5; if(isTower) inside=size-length(o.xz);
+  if(uLook==9&&abs(uAim.w-5.)>.5&&length(o.xz)>min(size,${CRACK_SPAN.toFixed(2)})) discard;
+  /// Слід конуса й лінії міряємо на висоті їхньої осі: вісь іде в груди, і до самої підлоги тонка лінія не дістає зовсім.
+  /// Конус зачіпає того, хто стоїть, і звужується до ніг заклинача. Далекий іній вертається до самої бруківки.
+  vec3 low=o; bool isCone=abs(uAim.w-3.)<.5, isLine=abs(uAim.w-5.)<.5; if((uLook<2||uLook==5||uLook==9)&&(isCone||isLine)&&o.y<0.) low.y=mix(max(o.y,min(0.,uAim.y/max(length(uAim.xz),.001)*length(o.xz))),o.y,uLook==1&&isCone?smoothstep(1.2,3.6,length(o.xz)):0.); float inside=findZoneDepth(low,uAim,uSide,size); float wide=findZoneWidth(uLook==0?length(low):far,uAim,uSide,size); float spill=uLook==2?min(.5,size*.11):uLook<2?.06*wide:0.; if(inside<=-spill||(uAim.w>2.5&&uAim.y<.9&&length(o.xz)<(uLook==1||uLook!=2&&isCone?.22:.7))) discard; bool isTower=abs(uAim.w-2.)<.5; if(isTower) inside=size-length(o.xz);
   float seen=smoothstep(-.6,0.,readSurfaceReach(uReach,o,far)-far); if(uLook==2) seen=mix(.5,1.,seen); if(seen<.01) discard;
-  vec3 normal=cross(dFdx(p),dFdy(p)); float steep=length(normal); normal=steep>1e-9?normal/steep:vec3(0.,1.,0.); vec2 grain=texture(uNoise,p*.31+uTimes.w).rg; vec2 fine=texture(uNoise,p*1.13).rg; float front=findFront(age/uTimes.z); float behind=front*uFar-far+(uLook<2?.8*smoothstep(.85,1.,front):0.); float reached=smoothstep(0.,.5,behind); float worn=uLook<2?findBody(p):0.;
+  vec3 normal=cross(dFdx(p),dFdy(p)); float steep=length(normal); normal=steep>1e-9?normal/steep:vec3(0.,1.,0.); vec2 grain=texture(uNoise,p*.31+uTimes.w).rg; vec2 fine=texture(uNoise,p*1.13).rg; float front=findFront(age/uTimes.z); float behind=front*uFar-far+(uLook<2?.8*smoothstep(.85,1.,front):0.); float reached=smoothstep(0.,.5,behind); float worn=uLook<2||uLook==9?findBody(p):0.;
   vec4 lit=readLight(p+normal*.4); vec3 air=uFogNear*1.3*mix(.3,1.,lit.a)+uFogSun*.2*lit.a+lit.rgb*1.2; vec3 tone=vec3(0.); float cover=0.;
-  if(uLook==0){ float off=1.-inside/wide; float ground=isTower?smoothstep(.2,.7,abs(normal.y)):1.; float core=mix(.4,1.,ground)*(1.-pow(min(off,1.),12.)); float patch3=smoothstep(.3,.78,grain.x*.62+fine.x*.4+core*.42-.2); float ragged=findScorch(off,grain.x*.6+fine.y*.4); float fade=1.-smoothstep(.72,1.,life); float seam=findSeam(distance(cameraPosition,p)); cover=clamp((patch3*.45+.3+seam*.3)*ragged*mix(.66,1.,ground),0.,.88)*fade*reached; float hot=1.-smoothstep(0.,isLine?.3:.8,life); cover*=1.-worn*.65; float ember=(1.-worn)*smoothstep(.52,.95,fine.y*.55+grain.y*.35+core*.12+seam*.2*smoothstep(.5,.75,grain.x))*smoothstep(.35,.85,normal.y); tone=uDark*air*cover*.3+mix(uEdge,uBody,ember*hot)*ember*ragged*hot*hot*(.35+core)*reached*(isTower?.7:1.1); }
+  if(uLook==0){ float off=1.-inside/wide; float ground=isTower?smoothstep(.2,.7,abs(normal.y)):1.; float core=mix(.4,1.,ground)*(1.-pow(min(off,1.),12.)); float patch3=smoothstep(.3,.78,grain.x*.62+fine.x*.4+core*.42-.2); float ragged=findScorch(off,grain.x*.6+fine.y*.4); float fade=1.-smoothstep(.72,1.,life); float seam=findSeam(distance(cameraPosition,p)); cover=clamp((patch3*.45+.3+seam*.3)*ragged*mix(.66,1.,ground),0.,.88)*fade*reached; float hot=1.-smoothstep(0.,isLine?.3:.8,life); cover*=(1.-worn*.65)*(isLine?.6:1.); float ember=(1.-worn)*smoothstep(.52,.95,fine.y*.55+grain.y*.35+core*.12+seam*.2*smoothstep(.5,.75,grain.x))*smoothstep(.35,.85,normal.y); tone=uDark*air*cover*.3+mix(uEdge,uBody,ember*hot)*ember*ragged*hot*hot*(.35+core)*reached*(isTower?.7:1.1); }
   else if(uLook==1){ vec3 needle=vec3(p.x*2.2+p.z*.9,p.y*2.6,p.z*2.2-p.x*.9); vec2 lace=texture(uNoise,needle+grain.x*.5).rg; float ridge=pow(1.-abs(lace.r*2.-1.),3.)*mix(.35,1.,smoothstep(.4,.62,fine.y)); float spike=smoothstep(.45,.9,ridge*.7+lace.g*.55); float seam=isTower?0.:findSeam(distance(cameraPosition,p));
     float upright=smoothstep(.75,.4,abs(normal.y)); vec2 needles=upright>.01&&!isTower?findNeedles(p,normal,distance(cameraPosition,p)*uSceneLens.w/projectionMatrix[1][1]*2.):vec2(0.); float fibre=smoothstep(.3,.7,fine.y*.45+lace.r*.55);
     float heart=smoothstep(0.,min(1.2,wide*.2),inside); float drift=smoothstep(.36,.64,texture(uNoise,p*.085+uTimes.w).r*.75+heart*.2); float open=abs(uAim.w-3.)<.5?smoothstep(.5,3.4,length(o.xz)):1.; float hem=inside-((1.-spike)*(.12+.5*grain.y)*min(1.,wide*.12)+fine.x*min(.18,wide*.045))*mix(.2,1.,open)+.1*wide*open; hem-=(smoothstep(.42,.66,grain.x)*.85+smoothstep(.4,.65,fine.y)*.35)*min(1.,wide*.1)*open; float edge=smoothstep(0.,mix(.16,min(.5,.1*wide+.05),open),hem)*mix(1.,mix(.3+spike,1.,smoothstep(0.,min(1.1,wide*.13),hem)),open); float dust=smoothstep(.25,.75,grain.x*.6+fine.x*.5);
@@ -171,5 +176,15 @@ void main(){
   else if(uLook==7){ /// Світло лежить на камінні плямою без межі: найясніше посередині, нерівне на швах бруківки; постаті й скрині над ним лишаються собою.
     float soft=smoothstep(0.,.85,inside/size+(grain.x-.5)*.22); float fade=smoothstep(0.,.14,life)*(1.-smoothstep(.6,1.,life))*reached; float flat3=mix(.3,1.,smoothstep(.2,.7,abs(normal.y)))*mix(1.,.08,smoothstep(.1,.4,o.y))*fade; float glow=soft*(.7+.45*fine.x)*(.8+.4*grain.y);
     tone=mix(mix(uBody,uCore,.45*soft)*glow*.62,mix(uBody,uCore,.5)*air*glow*.75,uDaylight)*flat3; cover=mix(.12,.62,uDaylight)*soft*flat3; }
+  else if(uLook==9){ /// Розлом від удару: жар у щілинах холоне, темна тріщина лишається.
+    /// Уздовж лінії розлом вилками йде за віссю, в інших місцях — променями від удару.
+    bool forked=isLine; vec2 axis=normalize(uAim.xz+vec2(1e-5,0.)); float aside=o.x*axis.y-o.z*axis.x+(grain.x-.5)*.75+(fine.y-.5)*.3; float along=dot(o.xz,axis);
+    float span=forked?1.4:min(size,${CRACK_SPAN.toFixed(2)}); float across=forked?abs(aside):length(o.xz); float lane=forked?along*1.7+across*.9*sign(aside)+uTimes.w*7.:atan(o.z,o.x)*1.11408+uTimes.w*7.+(grain.x-.5)*.48+(fine.y-.5)*.21; float lot=fract(sin((forked?floor(lane):mod(floor(lane),7.))*12.99+uTimes.w*78.)*43758.5453); float stretch=span*(.5+.5*lot); float within=1.-smoothstep(stretch*.7,stretch,across); float gap=forked?min(abs(fract(lane)-.5)*.5,across*.8):abs(fract(lane)-.5)*.8976*across;
+    float wide=mix(.068,.006,pow(clamp(across/stretch,0.,1.),.7))*(forked?.6:1.); float web=1.-abs(texture(uNoise,p*.62+uTimes.w).r*2.-1.); float line=max((1.-smoothstep(wide*.3,wide,gap))*within,smoothstep(.955,.99,web+fine.x*.03)*(1.-smoothstep(span*.15,span*.5,across))*(forked?0.:.7));
+    /// Надламаний край: з одного боку щілини камінь ловить світло, і вона читається глибиною, а не чорнилом.
+    float lit3=forked?step(0.,aside):step(.5,fract(lane)); float lip=(1.-smoothstep(wide*1.3,wide*2.6+.012,gap))*(1.-line)*within*smoothstep(.34,.62,fine.y+grain.x*.3)*mix(.25,1.,lit3);
+    float heat=1.-smoothstep(0.,.75,life); float power=smoothstep(.55,.9,abs(normal.y))*reached*(1.-smoothstep(.68,1.,life))*(1.-worn);
+    /// Жевріє лише тепле: бліді палітри грому й блискавки світилися б у щілинах, як паморозь.
+    float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat; cover=clamp(line*.74+lip*.42+(1.-smoothstep(0.,span*.45,across))*(forked?.04:.1),0.,.82)*power; tone=uDark*air*cover*.22+vec3(.46,.42,.36)*air*lip*.42*power+mix(uEdge,uBody,heat*heat)*line*ember*power; }
   else { float run=size*(1.-pow(1.-life,2.6)); float gap=run-far; float line=gap<0.?smoothstep(-.18,0.,gap):exp(-gap*3.2); float torn=smoothstep(.25,.7,fine.x*.6+grain.y*.5); tone=mix(uEdge,uCore,line*line)*line*(1.-life)*mix(.12,.6,torn)*mix(.22,1.,smoothstep(.3,.8,abs(normal.y))); }
   seen*=uHold<0.?1.:uHold; gl_FragColor=vec4(tone*seen,cover*seen); }`;

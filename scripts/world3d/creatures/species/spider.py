@@ -15,6 +15,8 @@ JAW_AT, JAW_OPEN = np.array([0, 0.405, 0.330]), 34
 PALP_AT, PALP_WAY = np.array([0.075, 0.375, 0.330]), 13
 EYES = (((0.036, 0.505, 0.392), 0.0245), ((0.082, 0.520, 0.335), 0.0205), ((0.088, 0.488, 0.362), 0.0125), ((0.020, 0.462, 0.415), 0.0120))
 EYE_WAY = (0.35, 0.10, 0.93)
+# У павука око суцільне: райдужка з зіницею читалася мультяшною.
+EYE_BEAD = True
 
 
 def leg_name(at, link):
@@ -53,8 +55,8 @@ def sculpt_body() -> Sculpt:
     for at in range(4):
         sculpt_leg(s, at)
     # Хеліцери: масивні, з іклами на кінцях.
-    s.add(Loft([(0.040, 0.030, 0.020, 0.038, 0.040, 0.036, "fang.L"), (0.043, -0.005, 0.085, 0.044, 0.050, 0.044, "fang.L"), (0.040, -0.085, 0.105, 0.036, 0.040, 0.036, "fang.L"), (0.035, -0.135, 0.090, 0.022, 0.022, 0.022, "fang.L")], origin=JAW_AT), 0.012)
-    s.add(Loft([(0, 0.000, -0.02, 0.026, 0.027, 0.026, "palp.L"), (0, 0.045, 0.085, 0.027, 0.029, 0.027, "palp.L"), (0, 0.030, 0.150, 0.022, 0.023, 0.022, "palptip.L"), (0, -0.090, 0.215, 0.023, 0.024, 0.023, "palptip.L"), (0, -0.210, 0.235, 0.020, 0.020, 0.020, "palptip.L")], frame=turn(0, PALP_WAY), origin=PALP_AT), 0.012)
+    s.add(Loft([(0.050, 0.030, 0.020, 0.048, 0.052, 0.046, "fang.L"), (0.056, -0.005, 0.090, 0.058, 0.068, 0.058, "fang.L"), (0.053, -0.090, 0.112, 0.048, 0.052, 0.048, "fang.L"), (0.043, -0.142, 0.094, 0.028, 0.028, 0.028, "fang.L")], origin=JAW_AT), 0.012)
+    s.add(Loft([(0, 0.000, -0.02, 0.031, 0.033, 0.031, "palp.L"), (0, 0.045, 0.085, 0.034, 0.037, 0.034, "palp.L"), (0, 0.030, 0.150, 0.027, 0.029, 0.027, "palptip.L"), (0, -0.090, 0.215, 0.031, 0.032, 0.031, "palptip.L"), (0, -0.200, 0.232, 0.022, 0.022, 0.022, "palptip.L")], frame=turn(0, PALP_WAY), origin=PALP_AT), 0.012)
     return s
 
 
@@ -68,7 +70,7 @@ BONES = [
 ]
 WAYS = {leg_name(at, link): leg_spot(at, min(link + 1, 3)) - leg_spot(at, min(link, 2)) for at in range(4) for link in range(4)}
 COMB = {"chest": (0, 0.05, -1), "head": (0, 0.2, -1), "fang.L": (0.1, -1, 0.2), "palp.L": (0, 0.2, 1), "palptip.L": (0, -1, 0.3), "abdomen": (0, -0.1, -1), **{name: way / np.linalg.norm(way) for name, way in WAYS.items()}}
-LONG = {"chest": 0.036, "head": 0.034, "fang.L": 0.036, "palp.L": 0.044, "palptip.L": 0.048, "abdomen": 0.066, **{leg_name(at, link): (0.052, 0.054, 0.046, 0.030)[link] for at in range(4) for link in range(4)}}
+LONG = {"chest": 0.036, "head": 0.034, "fang.L": 0.036, "palp.L": 0.070, "palptip.L": 0.076, "abdomen": 0.066, **{leg_name(at, link): (0.052, 0.054, 0.046, 0.030)[link] for at in range(4) for link in range(4)}}
 
 
 def dress(points, normals, shares, bones) -> Coat:
@@ -89,9 +91,9 @@ def dress(points, normals, shares, bones) -> Coat:
     heart = fade(0.040 - side - np.abs(-ahead - 0.38) * 0.12, 0, 0.015) * top * belly * fade(ahead, -0.62, -0.5)
     rays = fade(np.cos(np.arctan2(side, ahead - 0.02) * 9.0), 0.45, 0.9) * fade(np.hypot(side, ahead - 0.02), 0.05, 0.10) * top * chest
     middle = fade(0.030 - side, -0.012, 0.006) * top * (chest + face)
-    pale = np.clip(rings * 0.75 + chevrons * 0.80 + rays * 0.35 + middle * 0.6 + fade(-facing, 0.2, 0.9) * 0.28 * (belly + chest), 0, 1)
-    dark = np.clip(heart * 0.9 + legs * (1 - rings) * (0.30 + 0.30 * fade(far, 0.60, 0.95)) + belly * top * (1 - chevrons) * 0.45 + has("fang") * 0.65 + 0.12 * speck, 0, 1)
-    warm = np.clip(0.35 * belly * (1 - top) + 0.25 * legs * fade(-far, -0.35, -0.05) + patch * 0.15 + 0.6 * has("fang"), 0, 1)
+    pale = np.clip(rings * 0.75 + chevrons * 0.80 + rays * 0.35 + middle * 0.6 + fade(-facing, 0.2, 0.9) * 0.28 * (belly + chest) + has("palp") * fade(-np.abs(up - 0.385), -0.035, -0.012) * 0.7, 0, 1)
+    dark = np.clip(heart * 0.9 + legs * (1 - rings) * (0.30 + 0.30 * fade(far, 0.60, 0.95)) + belly * top * (1 - chevrons) * 0.45 + has("fang") * 0.85 + has("palptip") * fade(0.34 - up, 0, 0.06) * 0.7 + 0.12 * speck, 0, 1)
+    warm = np.clip(0.35 * belly * (1 - top) + 0.25 * legs * fade(-far, -0.35, -0.05) + patch * 0.15 + 0.3 * has("fang"), 0, 1)
     seams = np.clip(ring(0.365, 0.014) + ring(0.712, 0.012), 0, 1) * legs
     bare = np.clip(seams * 0.7 + fade(-np.abs(ahead + 0.195), -0.030, -0.012) * (belly + chest), 0, 1)
     comb = blend_table(COMB, shares, bones)
@@ -104,8 +106,8 @@ def dress(points, normals, shares, bones) -> Coat:
 
 def build_pieces():
     paired = [round_eye(np.array(at), size, "head", detail=0 if size > 0.02 else 1) for at, size in EYES]
-    root = JAW_AT + [0.036, -0.135, 0.088]
-    paired.append(bend_cone(root, root + [-0.010, -0.105, -0.045], 0.0185, "fang.L", HORN, bow=(0, -0.012, 0.030), sides=8, rings=6))
+    root = JAW_AT + [0.046, -0.142, 0.094]
+    paired.append(bend_cone(root, root + [-0.020, -0.130, -0.048], 0.025, "fang.L", HORN, bow=(0, -0.014, 0.042), sides=8, rings=6))
     for at, (_, angle, _) in enumerate(LEGS):
         tip = leg_spot(at, 3)
         for lean in (-16, 16):

@@ -4,6 +4,7 @@ import { findCreatureHitPoints, isCreatureDown, type CreatureHitPoints } from "@
 import type { TokenLight } from "@/rules/game-lighting";
 import { isOnMap, type TokenPosition } from "@/rules/game-map";
 import { isTokenInvisible, normalizeTokenConditions, type TokenConditions } from "@/rules/token-conditions";
+import type { TokenArt, TokenImages } from "@/rules/token-images";
 import { readTokenTransform, type TokenTransform } from "@/rules/token-transform";
 
 export const MAP_CREATURE_LIMITS = { perScene: 100, perAdd: 10, keyLength: 120, customNameLength: 40, imagesPerUser: 60 } as const;
@@ -83,6 +84,8 @@ export type MapCreatureView = {
   imageUrl: string | null;
   isRoundImage: boolean;
   customImageKey: string | null;
+  tokenArt?: TokenArt;
+  tokenImages?: TokenImages;
   tokenSize: CreatureTokenSize;
   isCutout: boolean;
   token: TokenPosition | null;
@@ -156,6 +159,7 @@ export function buildMapCreatureViews(
   findEntry: (key: string, ruleset: MapCreatureRuleset) => MapCreatureCatalogEntry | null,
   isGm: boolean,
   myHeroIds: readonly number[] = [],
+  findImages: (row: MapCreatureRow) => TokenImages | null = () => null,
 ): MapCreatureView[] {
   const copiesByGroup = new Map<string, number>();
   for (const row of rows) copiesByGroup.set(findCreatureGroupKey(row), (copiesByGroup.get(findCreatureGroupKey(row)) ?? 0) + 1);
@@ -184,8 +188,7 @@ export function buildMapCreatureViews(
         customName: isGm ? row.customName : null,
         badge: hasCopies ? row.number : null,
         borderColor: isCreatureBorderColor(row.borderColor) ? row.borderColor : null,
-        imageUrl: row.customImageKey ? buildMediaImageUrl(row.customImageKey, "full") : entry?.imageUrl ?? null,
-        isRoundImage: !row.customImageKey && entry?.imageShape === "round",
+        ...buildCreatureImages(row, entry, findImages(row), isGm),
         customImageKey: isGm ? row.customImageKey : null,
         tokenSize: parseCreatureTokenSize(row.tokenSize) ?? findStatblockTokenSize(entry?.size),
         isCutout: row.isCutout,
@@ -201,6 +204,20 @@ export function buildMapCreatureViews(
         controllerHeroId: canSeeStatblock ? row.controllerMemberId ?? null : null,
       };
     });
+}
+
+/// imageUrl — портрет; коли в істоти є набір, те, що стоїть на мапі, несе tokenArt.
+function buildCreatureImages(row: MapCreatureRow, entry: MapCreatureCatalogEntry | null, images: TokenImages | null, isGm: boolean) {
+  const buildUrl = (key: string | null) => (key ? buildMediaImageUrl(key, "full") : null);
+  const mapUrl = buildUrl(row.customImageKey) ?? entry?.imageUrl ?? null;
+  const isMapRound = !row.customImageKey && entry?.imageShape === "round";
+  if (!images) return { imageUrl: mapUrl, isRoundImage: isMapRound };
+  return {
+    imageUrl: buildUrl(images.portrait) ?? mapUrl,
+    isRoundImage: !images.portrait && isMapRound,
+    tokenArt: { url: mapUrl, isRound: isMapRound, lyingUrl: buildUrl(images.lying), fallenUrl: buildUrl(images.fallen) },
+    ...(isGm ? { tokenImages: images } : {}),
+  };
 }
 
 export function isCreatureLabelShown(creature: Pick<MapCreatureView, "isNamed">, choice: CreatureLabelChoice): boolean {

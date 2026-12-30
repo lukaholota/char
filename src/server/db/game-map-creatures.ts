@@ -14,6 +14,7 @@ import {
   type NewMapCreatures,
   type TokenNameMode,
 } from "@/rules/game-map-creatures";
+import { dealMapTokens, findCreatureLookId } from "@/rules/token-images";
 import { findViewedSceneId } from "@/rules/game-scenes";
 import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
 import { canSummon, type SummonRequest } from "@/rules/summon-spells";
@@ -26,7 +27,7 @@ import { signalWithin } from "@/server/db/game-session-signals";
 import { signalGameWorld } from "@/server/db/game-worlds";
 import { linkPersCreature } from "@/server/db/linked-creatures";
 import { findActiveGmSession, findMembership, findRoomHero, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
-import { buildCreatureLookFilter, isOwnTokenImage } from "@/server/db/token-images";
+import { buildCreatureLookFilter, findCreatureTokenImages, isOwnTokenImage, saveCreatureTokenImages } from "@/server/db/token-images";
 import { signalCreatureWorlds } from "@/server/db/world-wearers";
 
 const fail = (error: GameSessionFailure) => ({ ok: false as const, error });
@@ -116,19 +117,27 @@ async function placeSceneCreatures(sessionId: number, sceneId: number | null, in
 
 /// Лише під замком кімнати чи світу: інакше двоє візьмуть ті самі номери. null — на сцені вже немає місця.
 export async function createSceneCreatures(tx: Prisma.TransactionClient, scene: { id: number; sessionId: number }, input: NewMapCreatures, hp: string, placement: CreaturePlacement): Promise<number[] | null> {
-  const existing = await tx.gameMapCreature.findMany({ where: { gameSceneId: scene.id }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
+  const existing = await tx.gameMapCreature.findMany({ where: { gameSceneId: scene.id }, select: { creatureKey: true, ruleset: true, customName: true, number: true, customImageKey: true } });
   if (existing.length + input.count > MAP_CREATURE_LIMITS.perScene) return null;
   const group = findCreatureGroupKey(input);
   const taken = existing.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
   const look = await tx.gameMapCreature.findFirst({ where: buildCreatureLookFilter(scene.sessionId, input), select: { isCutout: true, customImageKey: true } });
+  const images = input.imageKey ? null : await findCreatureTokenImages(tx, scene.sessionId, input);
+  const dealt = dealMapTokens(images?.map ?? [], findWornTokens(existing, input), input.count);
   const created = await tx.gameMapCreature.createManyAndReturn({
-    data: findFreeCreatureNumbers(taken, input.count).map((number) => {
+    data: findFreeCreatureNumbers(taken, input.count).map((number, at) => {
       const hpMax = rollCreatureMaxHitPoints(hp);
-      return { gameSessionId: scene.sessionId, gameSceneId: scene.id, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? look?.customImageKey ?? null, ...placement };
+      return { gameSessionId: scene.sessionId, gameSceneId: scene.id, creatureKey: input.creatureKey, ruleset: input.ruleset, number, customName: input.customName, hpMax, hpCurrent: hpMax, isCutout: look?.isCutout ?? false, customImageKey: input.imageKey ?? dealt[at] ?? look?.customImageKey ?? null, ...placement };
     }),
     select: { id: true },
   });
   return created.map(({ id }) => id);
+}
+
+type WornLook = { creatureKey: string; ruleset: string; customName: string | null };
+
+function findWornTokens(creatures: (WornLook & { customImageKey: string | null })[], alike: WornLook) {
+  return creatures.filter((creature) => findCreatureLookId(creature) === findCreatureLookId(alike)).map((creature) => creature.customImageKey);
 }
 
 /// Копія на тій самій карті — нова істота: свій номер і хіти, без станів. На іншій карті це той самий НІП, що перейшов: хіти, стани й номер, якщо він вільний, лишаються.
@@ -142,7 +151,7 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     if (!scene || !hasGround(scene)) return fail("no_map");
     const entry = await findRoomCreature(original.creatureKey, original.ruleset);
     if (!entry) return fail("bad_creature");
-    const siblings = await tx.gameMapCreature.findMany({ where: { gameSceneId: sceneId }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
+    const siblings = await tx.gameMapCreature.findMany({ where: { gameSceneId: sceneId }, select: { creatureKey: true, ruleset: true, customName: true, number: true, customImageKey: true } });
     if (siblings.length >= MAP_CREATURE_LIMITS.perScene) return fail("creature_limit");
     const group = findCreatureGroupKey(original);
     const taken = siblings.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number);
@@ -153,7 +162,9 @@ export async function duplicateMapCreature(sessionId: number, userId: number, cr
     const { id: _id, createdAt: _createdAt, groupKey: _groupKey, conditions, exhaustionLevel, resources, ...look } = original;
     const state = isWalking ? { conditions, exhaustionLevel, floor: null } : { hpMax, hpCurrent: hpMax, hpTemp: 0 };
     const copiedResources = readCreatureResources(resources).map((resource) => isWalking ? resource : { ...resource, remaining: resource.max });
-    const copy = await tx.gameMapCreature.create({ data: { ...look, ...state, resources: copiedResources, gameSceneId: sceneId, number, tokenX: at?.x ?? null, tokenY: at?.y ?? null }, select: { id: true } });
+    const images = isWalking ? null : await findCreatureTokenImages(tx, sessionId, original);
+    const [dealt] = dealMapTokens(images?.map ?? [], findWornTokens(siblings, original), 1);
+    const copy = await tx.gameMapCreature.create({ data: { ...look, ...state, customImageKey: dealt ?? original.customImageKey, resources: copiedResources, gameSceneId: sceneId, number, tokenX: at?.x ?? null, tokenY: at?.y ?? null }, select: { id: true } });
     return { ok: true as const, value: copy };
   });
   if (duplicated.ok) await signalGameSession(sessionId, "session");
@@ -173,6 +184,9 @@ export async function renameMapCreature(sessionId: number, userId: number, creat
     const siblings = await tx.gameMapCreature.findMany({ where: { gameSceneId: creature.gameSceneId, id: { not: creatureId } }, select: { creatureKey: true, ruleset: true, customName: true, number: true } });
     const [number] = findFreeCreatureNumbers(siblings.filter((row) => findCreatureGroupKey(row) === group).map((row) => row.number), 1);
     await tx.gameMapCreature.update({ where: { id: creatureId }, data: { customName, number } });
+    const renamedLook = { ...creature, customName };
+    const images = await findCreatureTokenImages(tx, sessionId, creature);
+    if (images && !(await findCreatureTokenImages(tx, sessionId, renamedLook))) await saveCreatureTokenImages(tx, sessionId, renamedLook, images);
     return { ok: true as const, value: true };
   });
   if (!renamed.ok) return renamed;

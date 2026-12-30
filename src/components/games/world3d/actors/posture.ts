@@ -1,7 +1,7 @@
 import type { ActorFigure } from "./actor-figure";
 
 type Posture = { isDown: boolean; conditions: readonly string[] };
-const isProne = ({ conditions }: Posture) => conditions.includes("prone");
+export const isProne = ({ conditions }: Posture) => conditions.includes("prone");
 
 /// Падаючи, герой спершу непритомніє, а вже тоді вважається збитим з ніг; опритомнівши — навпаки, інакше він підводився б двічі.
 export function takePosture(figure: ActorFigure, before: Posture, now: Posture, isInstant: boolean) {

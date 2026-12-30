@@ -6,18 +6,37 @@ type Beast = { size: string; body: BodyName; dyes: DyeName; scale: number };
 const beast = (size: string, body: BodyName, dyes: DyeName, scale: number): Beast => ({ size, body, dyes, scale });
 
 /// Істоти бестіарію обох редакцій, яких модель справді зображає. Схожа, але інша істота сюди не потрапляє: їй лишається фігурка з портретом.
+const CHROMATIC_AND_METALLIC = ["red", "black", "blue", "green", "white", "brass", "bronze", "copper", "gold", "silver"] as const;
+/// Старші дракони — та сама модель, більша: рогів і гребеня з віком вона не нарощує.
+const GROWN_DRAGONS = Object.fromEntries(CHROMATIC_AND_METALLIC.flatMap((colour) => [
+  [`young-${colour}-dragon`, beast("LARGE", "drake", `${colour}Scale`, 1.1)],
+  [`adult-${colour}-dragon`, beast("HUGE", "drake", `${colour}Scale`, 1.75)],
+  [`ancient-${colour}-dragon`, beast("GARGANTUAN", "drake", `${colour}Scale`, 2.5)],
+]));
+
 const BEASTS: Record<string, Beast> = {
+  ...GROWN_DRAGONS,
+  "young-red-dragon-2024": beast("LARGE", "drake", "redScale", 1.1),
+  beholder: beast("LARGE", "beholder", "beholder", 1),
+  "beholder-zombie": beast("LARGE", "beholder", "rottingBeholder", 1),
+  dretch: beast("SMALL", "dretch", "dretch", 1),
+  manes: beast("SMALL", "manes", "manes", 0.95),
+  lemure: beast("MEDIUM", "lemure", "lemure", 1),
+  imp: beast("TINY", "imp", "imp", 1),
+  quasit: beast("TINY", "quasit", "quasit", 1),
+  "half-ogre": beast("LARGE", "ogre", "ogre", 0.82),
+  "ogre-zombie": beast("LARGE", "ogre", "rottingOgre", 1),
   wolf: beast("MEDIUM", "wolf", "timber", 0.72),
-  "dire-wolf": beast("LARGE", "wolf", "dire", 1),
-  "winter-wolf": beast("LARGE", "wolf", "frost", 1.06),
-  worg: beast("LARGE", "wolf", "worg", 1.02),
-  "dire-worg": beast("HUGE", "wolf", "worg", 1.6),
+  "dire-wolf": beast("LARGE", "direwolf", "dire", 1),
+  "winter-wolf": beast("LARGE", "direwolf", "frost", 1.06),
+  worg: beast("LARGE", "direwolf", "worg", 1.02),
+  "dire-worg": beast("HUGE", "direwolf", "worg", 1.6),
   griffon: beast("LARGE", "griffon", "griffon", 1),
   rat: beast("TINY", "rat", "rat", 0.32),
   "giant-rat": beast("SMALL", "rat", "rat", 1.05),
   spider: beast("TINY", "spider", "hunter", 0.16),
   "giant-wolf-spider": beast("MEDIUM", "spider", "hunter", 0.6),
-  "giant-spider": beast("LARGE", "spider", "hunter", 1),
+  "giant-spider": beast("LARGE", "spider", "brood", 1),
   "phase-spider": beast("LARGE", "spider", "phase", 1),
   "constrictor-snake": beast("LARGE", "snake", "python", 1),
   "giant-constrictor-snake": beast("HUGE", "snake", "python", 1.7),

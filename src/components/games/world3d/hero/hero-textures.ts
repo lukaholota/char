@@ -28,6 +28,8 @@ async function stackLayers(images: readonly ImageBitmap[], perFile = 1, most = I
   for (const [at, image] of images.entries()) {
     for (let layer = 0; layer < perFile; layer += 1) {
       const tall = image.height / perFile;
+      // Полотно спільне: без чищення напівпрозорий шар лягав би поверх попереднього й губив альфу.
+      pen.clearRect(0, 0, width, height);
       pen.drawImage(image, 0, layer * tall, image.width, tall, 0, 0, width, height);
       pixels.set(pen.getImageData(0, 0, width, height).data, (at * perFile + layer) * layerSize);
       // Повні карти доходять уже під час гри: між шарами кадр має встигнути намалюватися.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TokenImageLibrary } from "@/components/games/CreatureImageSection";
+import { TokenImageLibrary } from "@/components/games/TokenImageLibrary";
 import { useState, type ComponentProps } from "react";
 
 vi.mock("@/lib/actions/game-token-images", () => ({

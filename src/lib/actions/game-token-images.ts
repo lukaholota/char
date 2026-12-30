@@ -1,7 +1,8 @@
 "use server";
 
+import { parseTokenImages } from "@/rules/token-images";
 import { findCurrentUserId } from "@/server/db/current-user";
-import { addTokenImage, deleteTokenImage, findTokenImageKeys, setMapCreatureImage } from "@/server/db/token-images";
+import { addTokenImage, deleteTokenImage, findTokenImageKeys, setCreatureTokenImages, setHeroTokenImages, setMapCreatureImage } from "@/server/db/token-images";
 import { FAILURE_MESSAGES, isId, rejectBadInput, runAsUser, type ActionResult } from "@/server/game-sessions/game-action";
 
 export async function listTokenImagesAction() {
@@ -19,6 +20,22 @@ export async function setMapCreatureImageAction(sessionId: number, creatureId: n
   return runAsUser(async (userId) => {
     if (!isId(sessionId) || !isId(creatureId) || (imageKey !== null && typeof imageKey !== "string")) return rejectBadInput;
     return setMapCreatureImage(sessionId, userId, creatureId, imageKey);
+  });
+}
+
+export async function setCreatureTokenImagesAction(sessionId: number, creatureId: number, rawImages: unknown, worn: unknown = null) {
+  return runAsUser(async (userId) => {
+    const images = parseTokenImages(rawImages);
+    if (!isId(sessionId) || !isId(creatureId) || !images || (worn !== null && typeof worn !== "string")) return rejectBadInput;
+    return setCreatureTokenImages(sessionId, userId, creatureId, images, worn);
+  });
+}
+
+export async function setHeroTokenImagesAction(sessionId: number, heroId: number, rawImages: unknown) {
+  return runAsUser(async (userId) => {
+    const images = parseTokenImages(rawImages);
+    if (!isId(sessionId) || !isId(heroId) || !images) return rejectBadInput;
+    return setHeroTokenImages(sessionId, userId, heroId, images);
   });
 }
 

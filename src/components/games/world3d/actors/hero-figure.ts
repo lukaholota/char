@@ -1,4 +1,4 @@
-import { Group, type Vector3 } from "three";
+import { Group, type Color, type Vector3 } from "three";
 import type { HeroAppearance } from "@/rules/world3d/appearance";
 import { finishStepsWithRests, type Steps } from "@/rules/world3d/movement/steps";
 import { Cage, linkHead } from "../hero/cage";
@@ -11,6 +11,7 @@ import type { FindGround } from "../motion/foot-planter";
 import type { ActName } from "../motion/hero-motion";
 import type { SharedUniforms } from "../world-material";
 import type { ActorFigure, FigureBearing } from "./actor-figure";
+import { FigureGlow } from "./figure-glow";
 
 const FIGURES_ROOT = "/world3d/figures";
 /// Крок деталізації за відстанню до камери; запас не дає моделі миготіти на межі.
@@ -140,6 +141,7 @@ function* listFitted({ links, grades }: HeroAssets): Generator<[Cage, Float32Arr
 export class HeroFigure implements ActorFigure {
   readonly root = new Group();
   readonly height: number;
+  private readonly glowing = new FigureGlow();
   private hero: TailoredHero | null = null;
   private readonly steps;
   private detail: Detail = 3;
@@ -217,6 +219,10 @@ export class HeroFigure implements ActorFigure {
     this.showPose();
   }
 
+  glow(tint: Color) {
+    this.glowing.paint(this.root, tint);
+  }
+
   jumpTo() {
     this.hero?.motion.jumpTo();
   }
@@ -225,6 +231,7 @@ export class HeroFigure implements ActorFigure {
     this.isDisposed = true;
     if (builder === this) builder = null;
     if (nearest?.figure === this) nearest = null;
+    this.glowing.dispose();
     this.hero?.dispose();
     this.root.removeFromParent();
   }

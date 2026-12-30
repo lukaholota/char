@@ -2,18 +2,23 @@ import { Color, MeshStandardMaterial, type DataArrayTexture, type Texture, type 
 import type { SharedUniforms } from "../world-material";
 import { HERO_FRAGMENT_PARS, HERO_PUT_FOG, HERO_PUT_LIGHT, HERO_READ_LIGHT, HERO_VERTEX_PARS, HERO_VERTEX_WORLD, patchHeroMaterial } from "./hero-shading";
 import { type HeroMetal, listMetalUniforms, METAL_GLSL } from "./metal";
+import { ROT_GLSL } from "./rot";
 import { type HeroSlime, listSlimeUniforms, SLIME_GLSL } from "./slime";
 import { FUR_GLSL, type HeroFur, type HeroPelt, listFurUniforms, listPeltUniforms, PELT_GLSL, PELT_PUT_MATT, PELT_PUT_REST, PELT_VERTEX } from "./pelt";
 
 /// Шари: тон, шорсткість, рельєф тіла й ті самі три для кисті. Ліва половина розгортки — тіло, права — кисті. Голова має власну модель і власний матеріал.
 export type SkinTextures = { body: IUniform<DataArrayTexture>; grain: IUniform<Texture> };
-export type SkinColors = { skin: string; blood: string; freckles: number; relief: number; gloss: number; pelt?: HeroPelt; fur?: HeroFur; metal?: HeroMetal; slime?: HeroSlime };
+export type SkinColors = { skin: string; blood: string; freckles: number; relief: number; muscle: number; gloss: number; pelt?: HeroPelt; fur?: HeroFur; metal?: HeroMetal; slime?: HeroSlime; isRotten?: boolean };
 
-const VERTEX_PARS = /* glsl */ `${HERO_VERTEX_PARS} varying vec2 vSkin; ${PELT_VERTEX}`;
+const VERTEX_PARS = /* glsl */ `${HERO_VERTEX_PARS} varying vec2 vSkin; attribute float contact; varying float vContact; ${PELT_VERTEX}`;
 const FRAGMENT_PARS = /* glsl */ `${HERO_FRAGMENT_PARS}
-varying vec2 vSkin;
-uniform highp sampler2DArray uBody; uniform sampler2D uGrain,uSpread; uniform vec3 uSkin,uBlood; uniform float uFreckles,uRelief,uGloss;
+varying vec2 vSkin; varying float vContact;
+uniform highp sampler2DArray uBody; uniform sampler2D uGrain,uSpread; uniform vec3 uSkin,uBlood; uniform float uFreckles,uRelief,uMuscle,uGloss,uRot;
 #define GRAIN 19.
+/// Крок вибірки по альфі finish і перерахунок її різниці в нахил (1 розгортки ≈ 1,55 м, повна альфа — 12 мм).
+#define BRAWN_STEP .003
+#define BRAWN_SLOPE 3.4
+${ROT_GLSL}
 ${PELT_GLSL}
 ${FUR_GLSL}
 ${METAL_GLSL}
@@ -34,9 +39,10 @@ void RE_Direct_Skin(const in IncidentLight light, const in vec3 p, const in vec3
 }`;
 
 const READ_SKIN = /* glsl */ `${HERO_READ_LIGHT}
-  float hand=step(1.,vSkin.x); vec2 bodyAt=vec2(vSkin.x-hand,1.-vSkin.y); vec3 tone=texture(uBody,vec3(bodyAt,hand*3.)).rgb, finish=texture(uBody,vec3(bodyAt,hand*3.+1.)).rgb, bodyBump=texture(uBody,vec3(bodyAt,hand*3.+2.)).rgb; float cavity=bodyBump.b; bend=mix(.09,.4,hand); dark=max(1.-smoothstep(.03,.24,dot(uSkin,vec3(.2126,.7152,.0722))),1.-smoothstep(.95,1.5,uSkin.r/max(uSkin.g,.001)));
-  vec3 albedo=uSkin*tone.r*2.*pow(uBlood,vec3((tone.g-.3)*.85)); albedo*=mix(vec3(1.),vec3(.6,.42,.33),tone.b*uFreckles); float melanin=1.-smoothstep(.03,.24,dot(uSkin,vec3(.2126,.7152,.0722))), deep=max(dot(albedo,vec3(.2126,.7152,.0722)),.004); albedo*=mix(1.,sqrt(1.+.0012/(deep*deep)),melanin); vec3 grain=texture2D(uGrain,vSkin*GRAIN*mix(1.,.28,hand)).rgb;
-  diffuseColor.rgb=albedo*mix(vec3(1.),vec3(.8,.62,.56),1.-cavity);
+  float hand=step(1.,vSkin.x); vec2 bodyAt=vec2(vSkin.x-hand,1.-vSkin.y); vec3 tone=texture(uBody,vec3(bodyAt,hand*3.)).rgb, bodyBump=texture(uBody,vec3(bodyAt,hand*3.+2.)).rgb; vec4 paint=texture(uBody,vec3(bodyAt,hand*3.+1.)); vec3 finish=paint.rgb; float cavity=bodyBump.b, brawny=uMuscle*(1.-hand); vec2 brawn=vec2(0.); bend=mix(.09,.4,hand); dark=max(1.-smoothstep(.03,.24,dot(uSkin,vec3(.2126,.7152,.0722))),1.-smoothstep(.95,1.5,uSkin.r/max(uSkin.g,.001)));
+  vec3 albedo=uSkin*tone.r*2.*pow(uBlood,vec3((tone.g-.3)*.85)); albedo*=mix(vec3(1.),vec3(.6,.42,.33),tone.b*uFreckles); float melanin=1.-smoothstep(.03,.24,dot(uSkin,vec3(.2126,.7152,.0722))), deep=max(dot(albedo,vec3(.2126,.7152,.0722)),.004); albedo*=mix(1.,sqrt(1.+.0012/(deep*deep)),melanin);
+  if(brawny>0.){ brawn=(paint.a-vec2(texture(uBody,vec3(bodyAt+vec2(BRAWN_STEP,0.),1.)).a,texture(uBody,vec3(bodyAt-vec2(0.,BRAWN_STEP),1.)).a))*BRAWN_SLOPE*brawny; albedo*=mix(vec3(1.),vec3(.68,.55,.52),clamp((.75-paint.a)*3.5,0.,1.)*brawny)*(1.+max(paint.a-.75,0.)*.55*brawny); } vec3 grain=texture2D(uGrain,vSkin*GRAIN*mix(1.,.28,hand)).rgb;
+  diffuseColor.rgb=albedo*mix(vec3(1.),vec3(.8,.62,.56),1.-cavity)*mix(vec3(1.),vec3(.66,.52,.5),vContact); if(uRot>0.) diffuseColor.rgb=rotSkin(diffuseColor.rgb,vSkin);
   if(uPelt.x>0.){ strands=findStrands(); float nail=finish.g*hand; diffuseColor.rgb=mix(dyePelt(uSkin,findCoat(strands))*(1.+strands*mix(.75,1.2,hand))*mix(.55,1.,cavity),vec3(.03,.022,.018),max(nail,finish.b*hand*.5)); finish=vec3(mix(.95,.4,nail),1.,finish.b); dark=1.; bend=.02; }
   if(uFur.a>0.){ strands=findStrands(); fur=findFur(finish.g*hand); diffuseColor.rgb=mix(diffuseColor.rgb,uFur.rgb*(1.+strands*1.4)*mix(.55,1.,cavity),fur); finish.rg=mix(finish.rg,vec2(.95,1.),fur); dark=mix(dark,1.,fur); }
   seam=0.; if(uMetal.a>0.){ seam=findBodySeams(); diffuseColor.rgb=uMetal.rgb*mix(.55,1.05,cavity)*(1.-.88*seam); finish=vec3(mix(.34,.8,seam)+(grain.r-.5)*.16,1.,0.); }
@@ -44,19 +50,19 @@ const READ_SKIN = /* glsl */ `${HERO_READ_LIGHT}
   float wetness=uWet*smoothstep(.62,.95,open);`;
 
 const PUT_NORMAL = /* glsl */ ` smoothNormal=normal;
-  { vec2 slope=(bodyBump.rg*2.-1.)*mix(uRelief,1.,hand)+(grain.rg*2.-1.)*.5*(1.-finish.g*hand*.85); vec3 bump=normalize(vec3(slope,1.)); normal=normalize(findFrame(-vViewPosition,normal,vSkin)*bump); if(uPelt.x>0.) normal=combNormal(-vViewPosition,smoothNormal,strands*.0011); if(uFur.a>0.) normal=normalize(mix(normal,combNormal(-vViewPosition,smoothNormal,strands*.0014),fur)); if(uMetal.a>0.) normal=combNormal(-vViewPosition,smoothNormal,-seam*.0016); if(uSlime.x>0.) normal=smoothNormal; }`;
+  { vec2 slope=(bodyBump.rg*2.-1.)*mix(uRelief,1.,hand)+brawn+(grain.rg*2.-1.)*.5*(1.-finish.g*hand*.85); vec3 bump=normalize(vec3(slope,1.)); normal=normalize(findFrame(-vViewPosition,normal,vSkin)*bump); if(uPelt.x>0.) normal=combNormal(-vViewPosition,smoothNormal,strands*.0011); if(uFur.a>0.) normal=normalize(mix(normal,combNormal(-vViewPosition,smoothNormal,strands*.0014),fur)); if(uMetal.a>0.) normal=combNormal(-vViewPosition,smoothNormal,-seam*.0016); if(uSlime.x>0.) normal=smoothNormal; }`;
 
 export function createSkinMaterial(shared: SharedUniforms, textures: SkinTextures, spread: Texture, colors: SkinColors) {
   const linear = (hex: string) => ({ value: new Color(hex) });
   const uniforms = {
     ...listPeltUniforms(colors.pelt), ...listFurUniforms(colors.fur), ...listMetalUniforms(colors.metal), ...listSlimeUniforms(colors.slime), uBody: textures.body, uGrain: textures.grain, uSpread: { value: spread },
     uSkin: linear(colors.skin), uBlood: linear(colors.blood),
-    uFreckles: { value: colors.freckles }, uRelief: { value: colors.relief }, uGloss: { value: colors.gloss },
+    uFreckles: { value: colors.freckles }, uRelief: { value: colors.relief }, uMuscle: { value: colors.muscle }, uGloss: { value: colors.gloss }, uRot: { value: colors.isRotten ? 1 : 0 },
   };
   return patchHeroMaterial(new MeshStandardMaterial(), "skin", shared, uniforms, (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${VERTEX_PARS}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSkin=vec2(uv.x*2.,uv.y); ${PELT_PUT_REST}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvSkin=vec2(uv.x*2.,uv.y); vContact=contact; ${PELT_PUT_REST}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\n${HERO_VERTEX_WORLD}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform float uWet;\n${FRAGMENT_PARS}`)

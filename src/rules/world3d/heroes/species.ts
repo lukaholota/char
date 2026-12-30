@@ -12,18 +12,19 @@ export type FaceSlider = keyof typeof FACE_SLIDERS;
 
 /// Межі редактора: крайні положення майже карикатурні. Випадковий герой лишається у вужчих.
 export const FACE_RANGES: Readonly<Record<FaceSlider, readonly [number, number]>> = {
-  jaw_wide: [0, 2], jaw_narrow: [0, 1.25], chin_long: [-1, 2], cheeks_full: [-1.25, 3], cheekbones: [-1, 2], brow_heavy: [-1, 2],
-  nose_long: [-0.7, 2.2], nose_wide: [-0.6, 2], nose_hook: [0, 2], nose_up: [0, 1],
-  eyes_big: [-10, 20], eyes_tilt: [-2, 3], lips_full: [-3, 12], mouth_wide: [-1.25, 3], smile: [-1, 2],
-  ears_big: [-0.5, 1.25], ears_long: [-0.5, 2], ears_round: [-1, 2], old: [0, 1],
+  jaw_wide: [0, 4], jaw_narrow: [0, 3], chin_long: [-3, 4], cheeks_full: [-3.5, 5], cheekbones: [-2.5, 3.5], brow_heavy: [-2.5, 3],
+  nose_long: [-1.75, 4], nose_wide: [-1.75, 4], nose_hook: [0, 4.5], nose_up: [0, 2],
+  eyes_big: [-16, 35], eyes_tilt: [-5, 6], lips_full: [-14, 40], mouth_wide: [-5, 6], smile: [-2.5, 3.5],
+  ears_big: [-1, 2], ears_long: [-1, 3], ears_round: [-2, 3], old: [0, 2],
 };
-export const BUILD_RANGES = { muscle: [-1.5, 2.5], weight: [-2, 2.5], proportions: [-0.25, 1.25] } as const;
+export const BUILD_RANGES = { muscle: [-1.5, 2.5], weight: [-2, 2.5], proportions: [-1, 2], bust: [0, 1.5] } as const;
 /// Ці форми на повну силу ламають обличчя, тож одиниця повзунка — лише частка форми.
 export const SLIDER_REACH: Readonly<Partial<Record<string, number>>> = { lips_full: 0.2, eyes_big: 0.15 };
 type Shares = Readonly<Record<string, number>>;
 
 /// Порядок — як у HORN_SHAPES майстра рогів features.py.
 export const HORN_SHAPES = ["curled", "ram", "spear", "bull", "short"] as const;
+export const DRAGON_CRESTS = ["swept", "ram", "blades", "frill", "mane", "plates"] as const;
 
 /// Чим живиться колір обличчя: губи й частка їхньої фарби, відтінок повік, сила природних плям, кровʼяний тон рук, слід щетини на голеному чоловікові, сила пор.
 export type SpeciesFlesh = { lips: string; lipShare: number; lids: string; depth: number; blood: string; stubble: number; relief?: number };
@@ -35,7 +36,7 @@ export type HeroFace = (typeof HERO_FACES)[number];
 export const FACE_YEARS: Partial<Record<HeroFace, number>> = { warrior: 0.33, matron: 0.67 };
 
 /// Чим укрите все тіло: назва для гравця, частка плям, наскільки світле черево; pale — власний світлий колір, як біла голова орлана.
-export type SpeciesPelt = { name: string; spots: number; belly: number; coat?: number; pale?: string; feathers?: boolean };
+export type SpeciesPelt = { name: string; spots: number; belly: number; coat?: number; pale?: string; feathers?: boolean; scales?: boolean };
 
 export type SpeciesFacts = {
   name: string;
@@ -119,13 +120,13 @@ const BODIES = {
   tiefling: {
     ...HUMAN, name: "Тифлінг", heightCm: { low: 150, usual: 178, high: 200 }, build: { muscle: 0.55, weight: 0.38, proportions: 0.92 },
     people: { man: "lean", woman: "lady" }, face: { tiefling: 1, ears_long: 0.6 }, features: ["tiefling-horns", "tiefling-tail"], horn: "#3d2f30",
-    skins: ["#a3564c", "#8d4650", "#b8776a", "#75567c", "#5d5f86"], hairs: ["#1c1518", "#3a1c26", "#2a2238", "#d8cfc8"], eyes: ["#ffc23c", "#ff7a3c", "#e8e4d8", "#e04a4a"], gaze: { glow: 0.6, slit: 0, irisSize: 1 }, flesh: { lips: "#4a1f2a", lipShare: 0.65, lids: "#b893a4", depth: 1.5, blood: "#e08a90", stubble: 0.16 },
+    skins: ["#a3564c", "#8d4650", "#b8776a", "#75567c", "#5d5f86"], hairs: ["#1c1518", "#3a1c26", "#2a2238", "#d8cfc8"], eyes: ["#ffc23c", "#ff7a3c", "#e8e4d8", "#e04a4a"], gaze: { glow: 0.6, slit: 0, irisSize: 1 }, flesh: { lips: "#4a1f2a", lipShare: 0.65, lids: "#e4d4da", depth: 0.7, blood: "#e08a90", stubble: 0.16 },
   },
   dragonborn: {
     ...HUMAN, name: "Драконороджений", heightCm: { low: 175, usual: 198, high: 218 },
     bones: { upperarm: { thick: 1.08 }, lowerarm: { thick: 1.12 }, hand: { long: 1.08, thick: 1.12 }, clavicle: { long: 1.06 }, spine_03: { long: 1, thick: 1.06 }, neck: { long: 1.1, thick: 1.12 }, thigh: { thick: 1.05 } },
     build: { muscle: 0.8, weight: 0.5, proportions: 0.8 }, people: { man: "plain", woman: "plain" }, face: {}, features: ["dragon-head", "dragon-hands", "dragon-tail"], horn: "#54473c",
-    skins: ["#9a7a3c", "#8a4a36", "#7f8a92", "#4a6a52", "#3f5570", "#a8a49a"], hairs: ["#2a1d17"], eyes: ["#ffb23c", "#d8d04a", "#6fd0c0"], gaze: { glow: 0.25, slit: 1, irisSize: 1 }, hasHair: false,
+    skins: ["#9a7a3c", "#8a4a36", "#7f8a92", "#4a6a52", "#3f5570", "#a8a49a"], hairs: ["#2a1d17"], eyes: ["#ffb23c", "#e8321e", "#e6e04a", "#4fe06a", "#4ff0d8", "#5ab4ff", "#b06cff", "#e8eef4"], gaze: { glow: 0.8, slit: 1, irisSize: 1.25 }, hasHair: false,
   },
   tabaxi: {
     ...HUMAN, name: "Табаксі", heightCm: { low: 152, usual: 178, high: 200 },
@@ -359,9 +360,9 @@ const KIN = {
   },
   kobold: {
     ...HUMAN, name: "Кобольд", heightCm: { low: 90, usual: 104, high: 118 },
-    bones: { upperarm: { thick: 0.9 }, lowerarm: { long: 1.08, thick: 0.96 }, hand: { long: 1.16, thick: 1.1 }, clavicle: { long: 0.92 }, thigh: { long: 0.88, thick: 0.98 }, calf: { long: 0.86, thick: 0.96 }, foot: { long: 1.16, thick: 1.08 }, neck: { long: 0.95, thick: 1.05 }, head: { long: 1.26, thick: 1.26 } },
-    build: { muscle: 0.5, weight: 0.2, proportions: 0.6 }, face: {}, features: ["kobold-head", "dragon-hands", "dragon-tail"], horn: "#c2a878",
-    usual: 2, skins: ["#8e2c22", "#a34a2a", "#5c5a34", "#4a5560", "#7a5a34"], hairs: ["#2a1d17"], eyes: ["#ffb02c", "#e8d048", "#e86a28"], gaze: { glow: 0.3, slit: 1, irisSize: 1 }, hasHair: false,
+    bones: { upperarm: { thick: 0.9 }, lowerarm: { long: 1.08, thick: 0.96 }, hand: { long: 1.16, thick: 1.1 }, clavicle: { long: 0.92 }, thigh: { long: 0.88, thick: 0.98 }, calf: { long: 0.86, thick: 0.96 }, foot: { long: 1.16, thick: 1.08 }, neck: { long: 1.08, thick: 1.12 }, head: { long: 1.12, thick: 1.12 } },
+    build: { muscle: 0.8, weight: 0.14, proportions: 0.6 }, face: {}, features: ["kobold-head", "dragon-hands", "kobold-tail", "kobold-feet"], horn: "#4a3628",
+    usual: 2, skins: ["#74362c", "#85482f", "#5c5a34", "#4a5560", "#7a5a34"], hairs: ["#2a1d17"], eyes: ["#ffb02c", "#e8d048", "#e86a28"], gaze: { glow: 0.5, slit: 1, irisSize: 1 }, pelt: { name: "Луска", spots: 0, belly: 1, scales: true }, hasHair: false,
   },
   lizardfolk: {
     ...HUMAN, name: "Ящеролюд", heightCm: { low: 175, usual: 196, high: 215 },

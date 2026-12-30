@@ -2,12 +2,17 @@
 import numpy as np
 
 from fur import Coat
-from pieces import COAT, GUM, HORN, LEATHER, SKIN, TOOTH, UNDERLYING, bend_cone, carve_piece, mirror, round_eye
+from hide import thin_out
+from pieces import COAT, GUM, HORN, LEATHER, SKIN, TOOTH, UNDERLYING, Piece, bend_cone, carve_piece, mirror, round_eye
 from sculpt import Sculpt
 from shapes import Loft, Lump, turn
 from species.painting import fade, mix, wander
 
-HEAD_AT, JAW_AT, JAW_OPEN = np.array([0, 1.500, 0.185]), np.array([0, -0.030, 0.020]), 17
+HEAD_AT, JAW_AT, JAW_OPEN = np.array([0, 1.462, 0.220]), np.array([0, -0.030, 0.020]), 27
+# У спокої паща лишається прочиненою: зімкнений рот робив з огра сонного товстуна.
+REST_GAPE = 11
+# Бородавки: місце й розмір на лівій половині, права дзеркалить.
+WARTS = (((0.170, 1.420, -0.105), 0.022), ((0.085, 1.385, -0.165), 0.016), ((0.245, 1.445, -0.010), 0.018), ((0.405, 1.335, -0.050), 0.019), ((0.425, 1.240, -0.075), 0.013), ((0.150, 1.235, -0.195), 0.020), ((0.060, 1.130, -0.215), 0.014), ((0.230, 1.080, -0.165), 0.017))
 EYE_AT, EYE_SIZE, EYE_WAY = np.array([0.0430, 0.0180, 0.1020]), 0.0140, (0.30, -0.02, 0.95)
 EAR_AT, EAR_WAY = np.array([0.090, 0.012, 0.005]), turn(-16, 34, -66)
 GRIP = np.array([0.500, 0.572, 0.085])
@@ -35,7 +40,10 @@ def sculpt_trunk(s: Sculpt):
     s.add(Lump((0.225, 1.160, -0.075), (0.090, 0.180, 0.095), "chest", turn(0, 0, -10)), 0.08)
     s.add(Lump((0.130, 1.385, -0.030), (0.160, 0.070, 0.095), "chest", turn(0, 0, -16)), 0.09)
     s.add(Lump((0, 1.330, -0.110), (0.200, 0.120, 0.090), "chest"), 0.09)
-    s.add(Loft([(0, 1.340, 0.030, 0.150, 0.120, 0.110, "chest"), (0, 1.430, 0.100, 0.118, 0.100, 0.090, "neck"), (0, 1.490, 0.165, 0.098, 0.090, 0.060, "head")], power=2.2), 0.07)
+    s.add(Loft([(0, 1.340, 0.030, 0.150, 0.120, 0.110, "chest"), (0, 1.400, 0.120, 0.124, 0.104, 0.094, "neck"), (0, 1.452, 0.200, 0.100, 0.092, 0.062, "head")], power=2.2), 0.07)
+    s.add(Lump((0, 1.370, -0.095), (0.185, 0.130, 0.120), "chest", turn(14)), 0.09)
+    for spot, size in WARTS:
+        s.add(Lump((spot[0], spot[1], find_back(s, spot[0], spot[1]) + size * 0.25), (size,) * 3, "chest" if spot[0] < 0.3 else "upperarm.L"), 0.008)
     for x, y, z in trace_folds(s):
         s.cut(Lump((x, y, z + 0.019), (0.030, 0.013, 0.022), "loin"), 0.048)
     s.cut(Lump((0, 0.968, find_front(s, np.zeros(1), np.full(1, 0.968))[0] + 0.004), (0.017, 0.012, 0.026), "loin"), 0.014)
@@ -48,6 +56,15 @@ def find_front(s: Sculpt, x, y):
         middle = (near + far) / 2
         is_inside = s.measure(np.stack([x, y, middle], 1)) < 0
         near, far = np.where(is_inside, middle, near), np.where(is_inside, far, middle)
+    return near
+
+
+def find_back(s: Sculpt, x, y):
+    """Де поверхня тулуба ззаду."""
+    near, far = 0.0, -0.6
+    for _ in range(24):
+        middle = (near + far) / 2
+        near, far = (middle, far) if s.measure(np.array([[x, y, middle]]))[0] < 0 else (near, middle)
     return near
 
 
@@ -172,7 +189,7 @@ def sculpt_body() -> Sculpt:
 
 BONES = [
     ("hips", None, (0, 0.820, -0.010)), ("loin", "hips", (0, 0.930, -0.030)), ("spine", "loin", (0, 1.070, -0.040)), ("chest", "spine", (0, 1.200, -0.040)),
-    ("neck", "chest", (0, 1.390, 0.060)), ("head", "neck", (0, 1.475, 0.140)), ("jaw", "head", in_head(JAW_AT)), ("ear.L", "head", in_head(EAR_AT)),
+    ("neck", "chest", (0, 1.375, 0.075)), ("head", "neck", (0, 1.440, 0.175)), ("jaw", "head", in_head(JAW_AT)), ("ear.L", "head", in_head(EAR_AT)),
     ("upperarm.L", "chest", (0.325, 1.330, 0.000)), ("forearm.L", "upperarm.L", (0.434, 1.022, -0.022)), ("hand.L", "forearm.L", (0.497, 0.692, 0.070)),
     ("thigh.L", "hips", (0.138, 0.790, 0.000)), ("shin.L", "thigh.L", (0.174, 0.440, 0.036)), ("foot.L", "shin.L", (0.191, 0.110, -0.008)), ("toes.L", "foot.L", (0.196, 0.036, 0.115)),
 ]
@@ -227,19 +244,19 @@ def dress(points, normals, shares, bones) -> Coat:
 def build_club() -> list:
     s = Sculpt(is_mirrored=False)
     grip = GRIP * [-1, 1, 1]
-    s.add(Loft([(0, 0, -0.130, 0.034, 0.034, 0.034, "hand.R"), (0, 0, -0.090, 0.027, 0.027, 0.027, "hand.R"), (0, 0, 0.100, 0.029, 0.029, 0.029, "hand.R"), (0.006, 0.008, 0.330, 0.043, 0.043, 0.043, "hand.R"), (-0.004, 0.012, 0.560, 0.074, 0.070, 0.072, "hand.R"), (0.004, 0.004, 0.700, 0.080, 0.078, 0.076, "hand.R"), (0, 0, 0.760, 0.058, 0.056, 0.056, "hand.R")], origin=grip, caps=(0.6, 0.45)), 0)
+    s.add(Loft([(0, 0, -0.130, 0.034, 0.034, 0.034, "hand.R"), (0, 0, -0.090, 0.027, 0.027, 0.027, "hand.R"), (0, 0, 0.100, 0.029, 0.029, 0.029, "hand.R"), (0.006, 0.008, 0.330, 0.043, 0.043, 0.043, "hand.R"), (-0.004, 0.012, 0.560, 0.092, 0.088, 0.090, "hand.R"), (0.004, 0.004, 0.720, 0.104, 0.100, 0.098, "hand.R"), (0, 0, 0.800, 0.072, 0.070, 0.070, "hand.R")], origin=grip, caps=(0.6, 0.45)), 0)
     for x, y, z, size in ((0.052, 0.030, 0.52, 0.030), (-0.056, -0.022, 0.61, 0.034), (0.026, -0.058, 0.68, 0.032), (-0.030, 0.060, 0.45, 0.024), (0.030, 0.020, 0.27, 0.022)):
         s.add(Lump(grip + [x, y, z], (size, size, size * 1.3), "hand.R"), 0.03)
     for angle in range(0, 360, 45):
-        around = turn(0, 0, angle + 11) @ np.array([0.092, 0, 0])
+        around = turn(0, 0, angle + 11) @ np.array([0.115, 0, 0])
         s.cut(Loft([(0, 0, 0.30, 0.006, 0.006, 0.006, "hand.R"), (0, 0, 0.55, 0.010, 0.010, 0.010, "hand.R"), (0, 0, 0.74, 0.007, 0.007, 0.007, "hand.R")], origin=grip + around * 0.92), 0.014)
     wood = carve_piece(s, 0.008, 1500, "hand.R", HORN, detail=1)
     wood.dye = np.tile([1.0, 0, 0, 0.62], (len(wood.spots), 1))
     spikes = []
     for angle, z, long in ((20, 0.60, 0.065), (95, 0.66, 0.060), (165, 0.57, 0.070), (240, 0.68, 0.062), (310, 0.62, 0.066), (55, 0.72, 0.050), (200, 0.73, 0.050)):
         way = turn(0, 0, angle) @ np.array([1.0, 0, 0])
-        root = grip + way * 0.066 + [0, 0, z]
-        spikes.append(bend_cone(root, root + way * long + [0, 0, 0.016], 0.0135, "hand.R", HORN, bow=(0, 0, 0.004), sides=7, rings=3))
+        root = grip + way * 0.084 + [0, 0, z]
+        spikes.append(bend_cone(root, root + way * long * 1.35 + [0, 0, 0.016], 0.0175, "hand.R", TOOTH, bow=(0, 0, 0.004), sides=7, rings=3))
     return [wood, *spikes]
 
 
@@ -251,6 +268,56 @@ def build_cord():
     for at, step in enumerate(np.linspace(0, len(line) - 1, 64)):
         s.add(Lump([np.interp(step, range(len(line)), line[:, axis]) for axis in range(3)] + np.array([0, 0.0022 * (-1) ** at, 0]), (0.0062,) * 3, "chest"), 0.003)
     return carve_piece(s, 0.0025, 700, "chest", LEATHER)
+
+
+def build_skull(center, size, bone):
+    """Трофейний череп на поясі."""
+    at = lambda *point: np.array(center) + np.array(point) * size
+    s = Sculpt(is_mirrored=False)
+    s.add(Lump(at(0, 0.15, 0), (size, size * 0.95, size * 0.95), bone), 0)
+    s.add(Lump(at(0, -0.72, 0.28), (size * 0.56, size * 0.46, size * 0.55), bone), size * 0.25)
+    for side in (-0.38, 0.38):
+        s.cut(Lump(at(side, 0.0, 0.88), (size * 0.29, size * 0.27, size * 0.45), bone), size * 0.08)
+    s.cut(Lump(at(0, -0.40, 0.95), (size * 0.12, size * 0.19, size * 0.30), bone), size * 0.05)
+    for side in (-0.24, 0, 0.24):
+        s.cut(Lump(at(side, -0.88, 0.82), (size * 0.035, size * 0.24, size * 0.2), bone), size * 0.03)
+    return carve_piece(s, size * 0.10, 340, bone, TOOTH, detail=1, shade=0.92)
+
+
+def build_strap(shape: Sculpt, find_depth, half_width, target) -> Piece:
+    """Накладка по поверхні тіла: find_depth каже, як далеко точка від середини смуги і куди її підсунути, щоб край був рівний."""
+    spots, faces = shape.mesh(0.008)
+    spots, faces = thin_out(spots, faces, target, [])
+    off, toward = find_depth(spots)
+    reach = np.abs(off)[faces]
+    picked = faces[(reach < half_width).any(1) & (reach < 5).all(1)]
+    used, renumbered = np.unique(picked, return_inverse=True)
+    normals = shape.normals(spots[used])
+    edged = spots[used] - toward * (off[used] - np.clip(off[used], -half_width, half_width))[:, None]
+    return Piece(edged + normals * 0.007, renumbered.reshape(-1, 3), normals, UNDERLYING, LEATHER, np.full(len(used), 0.9), detail=1)
+
+
+def build_sash():
+    """Перевʼязь від лівого плеча до правого стегна."""
+    trunk = Sculpt()
+    sculpt_trunk(trunk)
+    across = np.array([0.775, -0.632, 0])
+
+    def measure_across(points):
+        is_on_trunk = (points[:, 1] > 0.885) & (points[:, 1] < 1.370) & (np.abs(points[:, 0]) < 0.270)
+        return np.where(is_on_trunk, (points - [0, 1.130, 0]) @ across, 9.0), across
+
+    return build_strap(trunk, measure_across, 0.032, 11000)
+
+
+def build_wraps():
+    """Обмотки на гомілці: три смуги."""
+    leg = Sculpt(is_mirrored=False)
+    sculpt_leg(leg)
+    bands = []
+    for middle in (0.165, 0.235, 0.305):
+        bands.append(build_strap(leg, lambda points, middle=middle: (points[:, 1] - middle, np.array([0, 1.0, 0])), 0.024, 3200))
+    return [*bands, *(mirror(band) for band in bands)]
 
 
 def build_pieces():
@@ -277,7 +344,7 @@ def build_pieces():
         paired.append(bend_cone((x, y, z), tip, 0.0115, "chest", TOOTH, bow=(0, 0, 0.006), sides=7, rings=4))
     palate = Sculpt().add(Loft([(0, -0.052, 0.020, 0.044, 0.006, 0.006, "head"), (0, -0.054, 0.110, 0.042, 0.008, 0.006, "head")], origin=HEAD_AT))
     tongue = Sculpt().add(Loft([(0, -0.032, 0.010, 0.032, 0.010, 0.010, "jaw"), (0, -0.026, 0.070, 0.031, 0.010, 0.010, "jaw"), (0, -0.030, 0.110, 0.022, 0.007, 0.007, "jaw")], frame=way, origin=in_head(JAW_AT)))
-    return [*paired, *(mirror(piece) for piece in paired), *own, carve_piece(palate, 0.006, 200, "head", GUM), carve_piece(tongue, 0.005, 240, "jaw", GUM), build_cord(), *build_club()]
+    return [*paired, *(mirror(piece) for piece in paired), *own, carve_piece(palate, 0.006, 200, "head", GUM), carve_piece(tongue, 0.005, 240, "jaw", GUM), build_cord(), *build_club(), *(build_skull(at, size, "hips") for at, size in (((-0.165, 0.790, 0.215), 0.052), ((-0.070, 0.775, 0.245), 0.040), ((0.215, 0.800, 0.160), 0.044))), build_sash(), *build_wraps()]
 
 
 SCALE, HAS_CARDS, SMOOTH_ROUNDS, KEEPS_KIN = 1.78, True, 18, True
@@ -285,6 +352,6 @@ FOCUSES = [((0, 1.50, 0.26), 0.20, 2.5), ((0.50, 0.55, 0.10), 0.14, 1.5), ((-0.5
 VIEWS = [(90, 0, (0, .82, .0), 2.0), (40, 8, (0, .82, 0), 2.0), (0, 2, (0, .82, 0), 2.0), (160, 15, (0, .82, 0), 2.0)]
 HEAD_VIEWS = [(90, 0, (0, 1.48, .2), .5), (35, 6, (0, 1.48, .2), .5), (0, 0, (0, 1.48, .2), .5), (60, 5, (.5, .62, .08), .5)]
 FACTS = {
-    "family": "biped", "jawOpen": JAW_OPEN, "legs": [{"joints": [f"{name}.{side}" for name in ("thigh", "shin", "foot", "toes")]} for side in "LR"], "arms": [[f"{name}.{side}" for name in ("upperarm", "forearm", "hand")] for side in "LR"],
+    "family": "biped", "jawOpen": JAW_OPEN - REST_GAPE, "legs": [{"joints": [f"{name}.{side}" for name in ("thigh", "shin", "foot", "toes")]} for side in "LR"], "arms": [[f"{name}.{side}" for name in ("upperarm", "forearm", "hand")] for side in "LR"],
     "spine": ["hips", "loin", "spine", "chest"], "neck": ["neck", "head"], "tail": [], "ears": ["ear.L", "ear.R"],
 }

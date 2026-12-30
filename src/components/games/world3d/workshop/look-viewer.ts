@@ -28,6 +28,11 @@ const WHOLE_BODY = 5.4;
 const TURN_PER_PIXEL = 0.009;
 const SLOW_CHANGE_MS = 300;
 const STILL_REST_MS = 4000;
+/// Поки гортають список, кадр стоїть: відеокарта не встигає водночас і за героєм, і за гортанням.
+const SCROLL_REST_MS = 150;
+/// Поки камеру крутять, кадр малюється дрібніше; щойно стала — знову в повній чіткості.
+const MOVING_SHARPNESS = 0.75;
+const MOVE_REST_MS = 200;
 /// Як швидко камера наздоганяє вид: від удару встигає відійти, назад вертається спокійно.
 const GLIDE = { away: 13, home: 5.5 };
 const AT_REST: StudioShot = { height: 0, yaw: 0, pitch: 0, distance: 0 };
@@ -47,10 +52,14 @@ export class LookViewer<Look> {
   private followsAct = false;
   private wanted: Look | null = null;
   private isDressing = false;
+  private dressed: Promise<void> = Promise.resolve();
   private isShown = false;
   private frame = 0;
   private drawnAt = 0;
   private awakeUntil = 0;
+  private scrolledUntil = 0;
+  private movedUntil = 0;
+  private isSoft = false;
 
   constructor(private readonly host: HTMLElement, private readonly options: ViewerOptions<Look>) {
     this.shot = this.seen = options.shot;
@@ -66,7 +75,7 @@ export class LookViewer<Look> {
 
   show(look: Look) {
     this.wanted = look;
-    if (!this.isDressing) void this.dress();
+    if (!this.isDressing) this.dressed = this.dress();
   }
 
   aim(shot: StudioShot) {
@@ -95,6 +104,8 @@ export class LookViewer<Look> {
   }
 
   takePortrait = async () => {
+    await this.dressed;
+    this.soften(false);
     const portrait = this.studio.takePortrait?.();
     this.wake();
     return (await portrait) ?? null;
@@ -136,15 +147,25 @@ export class LookViewer<Look> {
     const reach = 0.47 * clamp((WHOLE_BODY - far) / (WHOLE_BODY - NEAR), 0, 1);
     this.shot = this.seen = { yaw, pitch, distance: far, height: clamp(height, 0.5 - reach, 0.5 + reach) };
     [this.speed, this.followsAct] = [AT_REST, false];
-    this.wake();
+    this.movedUntil = performance.now() + MOVE_REST_MS;
+    this.wake(MOVE_REST_MS + 100);
     this.options.onMove();
   }
 
   private fit() {
     const { clientWidth, clientHeight } = this.host;
     if (!clientWidth || !clientHeight) return;
-    this.studio.resize(clientWidth, clientHeight, Math.min(devicePixelRatio, this.options.quality === "high" ? 2 : 1.5));
+    const full = Math.min(devicePixelRatio, this.options.quality === "high" ? 2 : 1.5);
+    this.studio.resize(clientWidth, clientHeight, this.isSoft ? Math.max(Math.min(1, full), full * MOVING_SHARPNESS) : full);
+    /// Новий розмір стирає полотно, тож чекати кінця гортання не можна.
+    this.scrolledUntil = 0;
     this.wake();
+  }
+
+  private soften(isSoft: boolean) {
+    if (isSoft === this.isSoft) return;
+    this.isSoft = isSoft;
+    this.fit();
   }
 
   private wake(forMs = 100) {
@@ -153,7 +174,8 @@ export class LookViewer<Look> {
 
   private draw = (now: number) => {
     this.frame = requestAnimationFrame(this.draw);
-    if (this.options.isStill && now > this.awakeUntil) return;
+    if (now < this.scrolledUntil || (this.options.isStill && now > this.awakeUntil)) return;
+    this.soften(now < this.movedUntil);
     const seconds = Math.min(0.05, (now - this.drawnAt) / 1000);
     this.drawnAt = now;
     this.glide(seconds);
@@ -182,6 +204,7 @@ export class LookViewer<Look> {
 
   private listen() {
     const { signal } = this.listeners;
+    addEventListener("scroll", () => void (this.scrolledUntil = performance.now() + SCROLL_REST_MS), { signal, capture: true, passive: true });
     this.canvas.addEventListener("webglcontextlost", () => this.options.onPhase("failed"), { signal });
     this.canvas.addEventListener("wheel", (event) => (event.preventDefault(), this.zoom(Math.exp(event.deltaY * 0.0012))), { signal, passive: false });
     this.canvas.addEventListener("pointerdown", (event) => {

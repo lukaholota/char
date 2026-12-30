@@ -6,12 +6,13 @@ import { CORNEA_GLSL, LID_EDGES_GLSL } from "./eyes";
 import { HERO_FRAGMENT_PARS, HERO_PUT_FOG, HERO_PUT_LIGHT, HERO_READ_LIGHT, HERO_VERTEX_PARS, HERO_VERTEX_WORLD, patchHeroMaterial } from "./hero-shading";
 import { type HeroMetal, listMetalUniforms, METAL_GLSL } from "./metal";
 import { type HeroSlime, listSlimeUniforms, SLIME_GLSL } from "./slime";
+import { ROT_GLSL } from "./rot";
 import { FUR_GLSL, type HeroFur, type HeroPelt, listFurUniforms, listPeltUniforms, PELT_GLSL, PELT_PUT_MATT, PELT_PUT_REST, PELT_VERTEX } from "./pelt";
 import { buildMarkUniforms, MARKS_PARS, PUT_MARK_GLOSS, PUT_MARK_SLOPE, PUT_PAINT, PUT_SCARS_AND_TATTOO, READ_SCARS } from "./skin-marks";
 
 /// shape — своє в кожної голови: нахил і заглибини; затінення/кривина/просвічування. tone — спільне: розмальовані зони відносно тону шкіри; шорсткість/губи/щетина; нахил і глибина зморшок; зерно.
 export type HeadTextures = { shape: IUniform<DataArrayTexture>; tone: IUniform<DataArrayTexture> };
-export type HeadColors = SpeciesFlesh & { skin: string; hair: string; cover: number; beard: string; beardCover: readonly [cheeks: number, chin: number, lip: number]; brow: string; browCover: readonly [bold: number, fine: number]; gloss: number; old: number; folds?: number; fair: number; relief: number; rested: number; feminine: number; marks?: HeroMarks; pelt?: HeroPelt; fur?: HeroFur; metal?: HeroMetal; slime?: HeroSlime };
+export type HeadColors = SpeciesFlesh & { isRotten?: boolean; skin: string; hair: string; cover: number; beard: string; beardCover: readonly [cheeks: number, chin: number, lip: number]; brow: string; browCover: readonly [bold: number, fine: number]; gloss: number; old: number; folds?: number; fair: number; relief: number; rested: number; feminine: number; marks?: HeroMarks; pelt?: HeroPelt; fur?: HeroFur; metal?: HeroMetal; slime?: HeroSlime };
 
 /// Наскільки далеко світло кожного кольору розходиться під шкірою (міліметри² і вага), за d'Eon та Luebke.
 const SPREAD: readonly [number, number, number, number][] = [
@@ -54,7 +55,8 @@ const CLEAR_EYES = /* glsl */ `#include <morphtarget_vertex>
 #endif`;
 const FRAGMENT_PARS = /* glsl */ `${HERO_FRAGMENT_PARS}
 varying vec2 vSkin; varying float vScalp,vMouth,vSocket; varying vec4 vLid; uniform float uWet; uniform vec3 uBeard,uBrow; uniform vec3 uBeardCover; uniform vec2 uBrowCover;
-uniform highp sampler2DArray uShape,uTone; uniform sampler2D uSpread; uniform vec3 uSkin,uLips,uHair,uLids; uniform vec3 uBlood; uniform float uCover,uLipShare,uStubble,uGloss,uDepth,uOld,uFolds,uFair,uRelief,uRested,uFeminine;
+uniform highp sampler2DArray uShape,uTone; uniform sampler2D uSpread; uniform vec3 uSkin,uLips,uHair,uLids; uniform vec3 uBlood; uniform float uCover,uLipShare,uStubble,uGloss,uDepth,uOld,uFolds,uFair,uRelief,uRested,uFeminine,uRot;
+${ROT_GLSL}
 ${LID_EDGES_GLSL}
 /// Веснянки на світлій шкірі: нерівні цятки, що зникають, щойно стають дрібнішими за піксель.
 float findFreckles(vec2 at,float share){ at=mat2(.8,.6,-.6,.8)*at; vec2 cell=floor(at); vec3 dice=fract(sin(vec3(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3)),dot(cell,vec2(419.2,371.9))))*43758.5453); float size=.12+.2*dice.z*dice.z; return smoothstep(size,size*.35,distance(fract(at),.3+.4*dice.xy))*step(1.-share,fract(dice.z*7.3))*(.4+.6*dice.x)*smoothstep(.7,.25,fwidth(at.x)+fwidth(at.y)); }
@@ -136,7 +138,7 @@ const READ_HEAD = /* glsl */ `${HERO_READ_LIGHT}
   /// Повіки, брови й губи лишаються темнішими за метал настільки ж, наскільки були темніші за шкіру.
   metal=0.; seam=0.; if(uMetal.a>0.){ vec3 at=findOwnHead(); float neck=findMetalNeck(at), inked=clamp(dot(albedo,vec3(.33))/max(dot(uSkin,vec3(.33)),.01),.12,1.); metal=1.-capped; seam=max(findNeckSeams(at)*neck,findFaceSeams(at)*(1.-neck)*metal); albedo=mix(albedo,uMetal.rgb*mix(.55,1.05,cavity)*mix(inked,1.,neck)*(1.-.88*seam),metal); finish.r=mix(finish.r,mix(.38,.8,seam),metal); bend=mix(bend,.02,metal); thinness*=1.-metal; }
   if(uSlime.x>0.){ vec3 view=normalize(vViewPosition); gelEdge=clamp(dot(normalize(vNormal),view),0.,1.); albedo=dyeSlime(uSkin,gelEdge,view); finish.rg=vec2(.12,0.); cold=0.; bend=.4; dark=1.; thinness=0.; }
-  diffuseColor.rgb=albedo; float wetness=max(uWet*smoothstep(.62,.95,open),rim);`;
+  diffuseColor.rgb=uRot>0.?rotSkin(albedo,vSkin):albedo; float wetness=max(uWet*smoothstep(.62,.95,open),rim);`;
 
 const PUT_NORMAL = /* glsl */ ` smoothNormal=normal;
   { vec3 slope=vec3((bump.rg*2.-1.)*1.7*uRelief+(grain.rg*2.-1.)*mix(.8,.3,cold)*(1.-finish.g)+(coarse.rg*2.-1.)*.32*pitted+(aged.rg*2.-1.)*(uOld*calm+folds),1.);${PUT_MARK_SLOPE} mat3 turn=findFrame(-vViewPosition,normal,vSkin); normal=normalize(turn*normalize(slope)); if(uPelt.x>0.) normal=combNormal(-vViewPosition,smoothNormal,strands*.0011); if(fur>0.) normal=normalize(mix(normal,combNormal(-vViewPosition,smoothNormal,strands*.0014),fur)); if(uSlime.x>0.) normal=smoothNormal; if(metal>0.) normal=normalize(mix(normal,combNormal(-vViewPosition,smoothNormal,-seam*.0016),metal)); halfNormal=normalize(mix(smoothNormal,normal,.45)); }`;
@@ -146,7 +148,7 @@ export function createHeadMaterial(shared: SharedUniforms, textures: HeadTexture
   const uniforms = {
     ...listPeltUniforms(colors.pelt), ...listFurUniforms(colors.fur), ...listMetalUniforms(colors.metal), ...listSlimeUniforms(colors.slime), uShape: textures.shape, uTone: textures.tone, uSpread: { value: spread },
     uSkin: linear(colors.skin), uLips: linear(colors.lips), uHair: linear(colors.hair), uCover: { value: colors.cover }, uLipShare: { value: colors.lipShare }, uStubble: { value: colors.stubble }, uBeard: linear(colors.beard), uBeardCover: { value: colors.beardCover }, uBrow: linear(colors.brow), uBrowCover: { value: colors.browCover }, uGloss: { value: colors.gloss },
-    uLids: linear(colors.lids), uBlood: linear(colors.blood), uDepth: { value: colors.depth }, uOld: { value: colors.old }, uFolds: { value: colors.folds ?? 0 }, uFair: { value: colors.fair }, uRelief: { value: colors.relief }, uFeminine: { value: colors.feminine }, uRested: { value: colors.rested }, uGaze: { value: gazes }, uBlink: blink, uOpenings: { value: openings }, uEyeballs: { value: eyeballs }, ...buildMarkUniforms(colors.marks, textures.tone),
+    uRot: { value: colors.isRotten ? 1 : 0 }, uLids: linear(colors.lids), uBlood: linear(colors.blood), uDepth: { value: colors.depth }, uOld: { value: colors.old }, uFolds: { value: colors.folds ?? 0 }, uFair: { value: colors.fair }, uRelief: { value: colors.relief }, uFeminine: { value: colors.feminine }, uRested: { value: colors.rested }, uGaze: { value: gazes }, uBlink: blink, uOpenings: { value: openings }, uEyeballs: { value: eyeballs }, ...buildMarkUniforms(colors.marks, textures.tone),
   };
   return patchHeroMaterial(new MeshPhysicalMaterial({ sheen: 0.12, sheenRoughness: 0.5, sheenColor: "#ffe9dc" }), "head", shared, uniforms, (shader) => {
     shader.vertexShader = shader.vertexShader

@@ -82,6 +82,15 @@ it.each([0, 1, 2, 3])("потилиця драконородженого, рів
   expect(nape.reduce((sum, { shade }) => sum + shade, 0) / nape.length).toBeGreaterThan(150);
 });
 
+it.each([0, 1, 2, 3])("шия кобольда, рівень %i: низ гнеться з тілом, а не повертається з головою", (level) => {
+  const head = readHead(`kobold-head-${level}`);
+  const [ids, shares, spots] = [head.read("boneIds"), head.read("boneShares"), listSpots(head)];
+  const headBone = ids[spots.reduce((top, [, y], at) => (y > spots[top][1] ? at : top), 0) * 4];
+  const followsHead = spots.flatMap(([, y], at) => (y < 0.6 ? [[0, 1, 2, 3].reduce((sum, slot) => sum + (ids[at * 4 + slot] === headBone ? shares[at * 4 + slot] : 0), 0)] : []));
+  expect(followsHead.length).toBeGreaterThan(0);
+  expect(followsHead.reduce((sum, share) => sum + share, 0) / followsHead.length).toBeLessThan(64);
+});
+
 describe("власна шия нелюда", () => {
   it("низ шиї лягає на тіло, маківка й морда лишаються за головою", () => {
     const spots = dress([pack], body).getAttribute("position");

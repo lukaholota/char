@@ -45,7 +45,9 @@ describe("мить, коли закляття зривається з руки",
     const { effects, move } = openCast(palm);
     palm.set(0, 1.2, 0.5);
     effects.update(WINDUP / 2);
-    expect(move.mock.calls).toEqual(["iA", "iB", "iC", "iD"].map((point) => [5, point, 0, 1.2, 0.5]));
+    const movedToPalm = ["iA", "iB", "iC", "iD"].map((point) => [5, point, 0, 1.2, 0.5]);
+    /// Сяйво замаху й спалах зриву.
+    expect(move.mock.calls).toEqual([...movedToPalm, ...movedToPalm]);
   });
 
   it("скасований показ уже нічого не випускає", () => {

@@ -1,8 +1,8 @@
 import { CAT_EARS, CAT_FACES, CAT_FLUFFS, CAT_PATTERNS } from "./heroes/cat-traits";
 import { z } from "zod";
-import { DEFAULT_APPEARANCE, HERO_DYES, HERO_MODELS, HERO_RIG } from "./appearance";
+import { DEFAULT_APPEARANCE, HEIGHT_RANGE_CM, HERO_DYES, HERO_MODELS, HERO_RIG } from "./appearance";
 import { HEAD_BASES, HEAD_FACES } from "./heroes/head-bases";
-import { BUILD_RANGES, FACE_RANGES, FACE_SLIDERS, HERO_SPECIES, HORN_SHAPES, type FaceSlider } from "./heroes/species";
+import { BUILD_RANGES, DRAGON_CRESTS, FACE_RANGES, FACE_SLIDERS, HERO_SPECIES, HORN_SHAPES, type FaceSlider } from "./heroes/species";
 import { HERO_ITEMS, HERO_POSES } from "./heroes/items";
 import { ACCENT_PLACES, EYE_KINDS, HERO_SIDES, MARK_PATTERNS, MOST_SCARS, PATTERN_SIDES, SCAR_PLACES, SCAR_SHAPES } from "./heroes/marks";
 import { BEARDS, HAIRSTYLES, WARDROBE, WEAR_SLOTS, readPart, type WearSlot } from "./heroes/wardrobe";
@@ -56,8 +56,8 @@ const recipe = z.object({
     species: z.enum(listKeys(HERO_SPECIES)),
     /// 0 — чоловіча будова, 1 — жіноча; між ними все можливе.
     femininity: share,
-    heightCm: z.number().int().min(90).max(230),
-    build: z.object({ muscle: within(BUILD_RANGES.muscle), weight: within(BUILD_RANGES.weight), age: share, proportions: within(BUILD_RANGES.proportions) }),
+    heightCm: z.number().int().min(HEIGHT_RANGE_CM.low).max(HEIGHT_RANGE_CM.high),
+    build: z.object({ muscle: within(BUILD_RANGES.muscle), weight: within(BUILD_RANGES.weight), age: share, proportions: within(BUILD_RANGES.proportions), bust: within(BUILD_RANGES.bust).optional() }),
     skin: color, hair: color, eyes: color,
     stubble: share,
   }),
@@ -69,21 +69,25 @@ const recipe = z.object({
   greying: greying.optional().catch(undefined),
   hairAccent: hairAccent.optional().catch(undefined),
   horns: horns.optional().catch(undefined),
+  wingColor: color.optional().catch(undefined),
+  crest: z.enum(DRAGON_CRESTS).optional().catch(undefined),
   cat: cat.optional().catch(undefined),
   /// Нежить: "bones" — замість тіла й одягу кістки, "corpse" — тіло мерця в рваному.
   remains: z.enum(["bones", "corpse"]).optional().catch(undefined),
   beast: z.enum(["wolf"]).optional().catch(undefined),
+  /// Істота з бестіарію, якій мало рис раси: свої вуха, ширша статура й сутулість; dread — очі світяться, а постава пряма.
+  monster: z.enum(["goblin", "kobold", "brute", "dread", "charm"]).optional().catch(undefined),
   morphs: z.partialRecord(z.enum(listKeys(FACE_SLIDERS)), z.number()).refine((morphs) => Object.entries(morphs).every(isWithinRange)),
   parts: z.object({ hair: z.enum(listKeys(HAIRSTYLES)).nullable(), beard: z.enum(listKeys(BEARDS)).nullable(), ...(Object.fromEntries(WEAR_SLOTS.map((slot) => [slot, wearPart.nullable()])) as Record<WearSlot, z.ZodNullable<typeof wearPart>>) }),
   dyes: z.partialRecord(z.enum(HERO_DYES), color),
   slots: z.object({ main: item, off: item }),
   pose: z.enum(HERO_POSES),
   helmetVisible: z.boolean(),
-}).superRefine(({ parts, slots }, check) => {
+}).superRefine(({ parts, slots, beast, monster, remains }, check) => {
   const refuse = (message: string) => check.addIssue({ code: "custom", message });
   for (const slot of WEAR_SLOTS) if (parts[slot] && readPart(parts[slot]).slot !== slot) refuse("wrong_slot");
-  /// Герой завжди вдягнений.
-  if (!parts.torso || !parts.legs || !parts.feet) refuse("bare_body");
+  /// Герой завжди вдягнений; істоті бестіарію можна голий торс і босі ноги.
+  if (!parts.legs || (!(beast || monster || remains) && !(parts.torso && parts.feet))) refuse("bare_body");
   /// shortcut: дві однакові речі не розрізняються за назвою моделі; зняти разом із парною зброєю.
   if (slots.main && slots.main === slots.off) refuse("same_item");
   if (slots.main === "shield" || slots.main === "lute") refuse("wrong_hand");

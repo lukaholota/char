@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Segmented, SwitchRow, ToolPanel } from "../MapToolbar";
-import { canUseUltra, FPS_LIMITS, pickWorldProfile, readQuickMove, readWholeBuildings, saveQuickMove, saveWholeBuildings, saveWorldQuality, saveWorldTuning, TUNED_PARTS, WORLD_PROFILES, type TunedPart, type WorldProfile, type WorldQuality, type WorldTuning } from "../world-client";
+import { canUseUltra, FPS_LIMITS, pickWorldProfile, readCameraShake, readQuickMove, readWholeBuildings, saveCameraShake, saveQuickMove, saveWholeBuildings, saveWorldQuality, saveWorldTuning, TUNED_PARTS, WORLD_PROFILES, type TunedPart, type WorldProfile, type WorldQuality, type WorldTuning } from "../world-client";
 import type { WorldSession } from "./session/world-session";
 
 export type GraphicsChoice = { quality: WorldQuality; tuning: WorldTuning };
@@ -27,6 +27,11 @@ export function SettingsPanel({ choice, onChoice, session, onClose }: Props) {
     saveQuickMove(next);
     setIsQuick(next);
   };
+  const [isShaking, setIsShaking] = useState(readCameraShake);
+  const changeShaking = (next: boolean) => {
+    saveCameraShake(next);
+    setIsShaking(next);
+  };
   const [areWhole, setAreWhole] = useState(readWholeBuildings);
   const changeWhole = (next: boolean) => {
     saveWholeBuildings(next);
@@ -47,6 +52,7 @@ export function SettingsPanel({ choice, onChoice, session, onClose }: Props) {
         <GraphicsSettings choice={choice} onChoice={onChoice} isRebuilding={!session} />
       </div>
       <SwitchRow label="Іти з одного дотику поза боєм" isChecked={isQuick} onChange={changeQuick} />
+      <SwitchRow label="Тряска камери" isChecked={isShaking} onChange={changeShaking} />
       {session?.stage.world.isUnderground ? null : (
         <div>
           <SwitchRow label="Не прибирати дахи й стіни" isChecked={areWhole} onChange={changeWhole} />

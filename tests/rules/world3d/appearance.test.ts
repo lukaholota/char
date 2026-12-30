@@ -26,7 +26,7 @@ describe("зовнішність героя", () => {
     ["дві однакові речі", change({ slots: { main: "sword", off: "sword" } })],
     ["щит у правій руці", change({ slots: { ...slots, main: "shield" } })],
     ["невідомий повзунок", { ...DEFAULT_APPEARANCE, morphs: { wings: 1 } }],
-    ["повзунок поза межами", change({ morphs: { jaw_wide: 3 } })],
+    ["повзунок поза межами", change({ morphs: { jaw_wide: 4.5 } })],
   ])("зіпсований рецепт не ламає сцену: %s", (_name, recipe) => {
     expect(parseHeroAppearance(recipe)).toBeNull();
   });
@@ -167,6 +167,14 @@ describe("зовнішність героя", () => {
 
   it.each(["human", "dragonborn", "tiefling"] as const)("решта рас узута: %s", (species) => {
     expect(listWear(change({ body: { ...body, species } }))).toContain("bard-boots");
+  });
+
+  it("драконородженому дає вибраний гребінь, а старому рецепту — роги назад", () => {
+    const dragonborn = change({ body: { ...body, species: "dragonborn" } });
+    expect(listWear(dragonborn)).toContain("dragon-crest-swept");
+    expect(listWear(parseHeroAppearance({ ...dragonborn, crest: "ram" })!)).toContain("dragon-crest-ram");
+    expect(listWear(parseHeroAppearance({ ...dragonborn, crest: "antlers" })!)).toContain("dragon-crest-swept");
+    expect(listWear(DEFAULT_APPEARANCE).some((name) => name.startsWith("dragon-crest-"))).toBe(false);
   });
 
   it("мантія закриває штани", () => {

@@ -17,7 +17,7 @@ import { NO_TOKEN_CONDITIONS, type TokenConditionChange, type TokenConditions } 
 import type { HitPointChange } from "@/rules/creature-hit-points";
 import type { FloorId } from "@/rules/game-floors";
 import { OFF_MAP_REACH, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
-import { findTokenArrowStep } from "@/rules/game-grid";
+import { buildPlainTokenArt, pickTokenArt } from "@/rules/token-images";
 import { CREATURE_SIZE_CELLS, CREATURE_TOKEN_SIZE_SCALES, buildCreatureInitials, isCreatureLabelShown, type CreatureBorderColor, type CreatureTokenSize, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { CreatureTray } from "./CreatureTray";
@@ -37,7 +37,7 @@ import { useTokenDrag, type TokenGhost } from "./use-token-drag";
 import { TokenName } from "./TokenName";
 import { TOKEN_SIZE_PX } from "./use-token-scale";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
-import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findArrowKeyStep, focusOnMousePress, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
 import { useShareTokenDrag } from "./use-share-token-drag";
 import { GroupedTokenFrame, TokenTransformHandles, findShownTokenSize, findTokenRotationStyle, type SelectedToken, type TokenSelection } from "./TokenTransformControls";
 
@@ -192,7 +192,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
   const renderToken = (creature: MapCreatureView, size: string | number, shownName: TokenNameMode | null, onBoard: TokenOnBoard | null, handles: ReactNode = null) => {
     const position = moves.findPosition(creature);
     const onKeyDown = (event: KeyboardEvent) => {
-      const step = findTokenArrowStep(event.key, layout.frame);
+      const step = findArrowKeyStep(event, layout.frame, isTurned());
       if (step && position) moves.show(creature.id, shiftTokenPosition(position, step, view.myRole === "GM" ? OFF_MAP_REACH : 0));
       else if ((event.key === "Enter" || event.key === " ") && position) tapCreature(creature.id);
       else if (event.key === "Escape" && handles) selection.select(null);
@@ -205,7 +205,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
       event.preventDefault();
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (findTokenArrowStep(event.key, layout.frame) && position) void moves.send(creature.id, snapTokenPosition(position, layout, findCells(creature)));
+      if (findArrowKeyStep(event, layout.frame, false) && position) void moves.send(creature.id, snapTokenPosition(position, layout, findCells(creature)));
     };
     const status = `${creature.hitPoints ? `, хіти ${creature.hitPoints.current} з ${creature.hitPoints.max}` : ""}${creature.isDown ? ", повалений" : ""}${creature.id === targetId ? ", ціль" : ""}`;
     const isCommanded = canCommand(creature);
@@ -217,7 +217,7 @@ export function useMapCreatureTokens({ view, layout, selection, group, findDropP
           aria-label={`Токен «${creature.label}»${status}. ${hint}`}
           className={cn("absolute inset-0 rounded-full", SMALL_TOKEN_TAP_AREA, isCommanded && "cursor-grab touch-none active:cursor-grabbing")}
           data-token-tap={canEdit && onBoard ? findKey(creature.id) : undefined}
-          {...(isCommanded ? { onKeyDown, onKeyUp, ...(onBoard ? group.withGrab(findKey(creature.id), bindToken(creature.id)) : bindToken(creature.id)) } : { onClick: () => openStatblock(creature.id) })}
+          {...(isCommanded ? { onKeyDown, onKeyUp, ...(onBoard ? focusOnMousePress(group.withGrab(findKey(creature.id), bindToken(creature.id))) : bindToken(creature.id)) } : { onClick: () => openStatblock(creature.id) })}
         />
         {handles}
       </CreatureTokenFace>
@@ -279,13 +279,16 @@ type FaceProps = { creature: MapCreatureView; size?: string | number; nameMode: 
 
 
 export function CreatureTokenFace({ creature, size = TOKEN_SIZE_PX, nameMode, isDimmed, isTarget, onBoard = null, children }: FaceProps) {
-  const isArtHidden = useIsArtHidden(creature.imageUrl, "manual");
-  const src = isArtHidden ? null : creature.imageUrl;
+  const { conditions } = useShownConditions({ kind: "creature", id: creature.id }, creature.conditions);
+  const art = pickTokenArt(creature.tokenArt ?? buildPlainTokenArt(creature.imageUrl, creature.isRoundImage), { isDown: creature.isDown, conditions });
+  const isArtHidden = useIsArtHidden(art.url, "manual");
+  const src = isArtHidden ? null : art.url;
   const isTurn = useIsCreatureTurn(creature.id);
   const spotlight = useSpotlightStyle({ kind: "creature", id: creature.id }, creature.conditions);
   const isInvisible = useIsTokenInvisible({ kind: "creature", id: creature.id }, creature.conditions);
   const { isCutout: isCutoutImage, inspectImage } = useCutoutImage(src);
-  const isCutout = creature.isCutout && isCutoutImage && Boolean(onBoard) && !creature.isRoundImage;
+  const isCutout = creature.isCutout && isCutoutImage && Boolean(onBoard) && !art.isRound;
+  const imageFit = art.isRound || art.isState || isCutout ? "object-contain" : "object-cover object-top";
   const sizes = `${Math.max(128, Math.round(onBoard?.screenPx ?? 0))}px`;
   const border = CREATURE_BORDER_CLASSES[creature.borderColor ?? "default"];
   const labelWidth = onBoard?.labelWidth ?? (typeof size === "number" ? size : TOKEN_SIZE_PX);
@@ -294,10 +297,10 @@ export function CreatureTokenFace({ creature, size = TOKEN_SIZE_PX, nameMode, is
       <div className={cn("relative isolate rounded-full", onBoard?.isHighlighted && HIGHLIGHT_RING_CLASS)} style={buildTokenSizeStyle(size)}>
         <TokenShadowLayer shadow={onBoard?.shadow} cutout={isCutout && src ? { src, sizes } : null} rotation={onBoard?.rotation ?? 0} />
         <SpotlightAura style={spotlight} />
-        <div className={cn("relative h-full w-full rounded-full", isCutout ? findCutoutOutlineClass(creature.borderColor ?? "other", Boolean(onBoard?.isOutlined)) : cn("overflow-hidden border-2 bg-slate-900 shadow-lg shadow-black/50 ring-2 ring-slate-950/80", border.border), creature.isDown && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
+        <div className={cn("relative h-full w-full rounded-full", isCutout ? findCutoutOutlineClass(creature.borderColor ?? "other", Boolean(onBoard?.isOutlined)) : cn("overflow-hidden border-2 bg-slate-900 shadow-lg shadow-black/50 ring-2 ring-slate-950/80", border.border), creature.isDown && !art.isState && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
           {src ? (
-            <LoopingMediaVideo stillUrl={src} className={cn("absolute inset-0 h-full w-full", creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top")}>
-              <ContentImage src={src} alt="" provenance="manual" fill sizes={sizes} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={creature.isRoundImage || isCutout ? "object-contain" : "object-cover object-top"} />
+            <LoopingMediaVideo stillUrl={src} className={cn("absolute inset-0 h-full w-full", imageFit)}>
+              <ContentImage src={src} alt="" provenance="manual" fill sizes={sizes} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={imageFit} />
             </LoopingMediaVideo>
           ) : (
             <span aria-hidden className="grid h-full w-full place-items-center font-rpg-display text-slate-100" style={{ fontSize: typeof size === "number" ? Math.max(12, Math.round(size * 0.34)) : `calc(${size} * 0.34)` }}>

@@ -13,6 +13,7 @@ export const FACE_MOODS = {
   anger: { frown: 1, strain: 0.8 },
   tense: { frown: 0.55, blink: 0.08 },
   pain: { pain: 1, blink: 0.2 },
+  dead: { pain: 0.75, strain: 0.4, uneven: 1 },
 } as const satisfies Record<string, Mood>;
 
 const MOODS: Partial<Record<ActName, Mood>> = {
@@ -58,10 +59,12 @@ export class FaceMotion {
   private untilBlink = Infinity;
   private untilDrift = 0;
 
-  constructor(seed: number, private readonly isCalm = false) {
+  /// fixed — вираз, який не змінюють ні поза, ні дрібні рухи: так дивиться мрець.
+  constructor(seed: number, private readonly isCalm = false, private readonly fixed?: Mood) {
     this.dice = createDice(seed);
     this.uneven = (this.dice.roll() < 0.5 ? -1 : 1) * this.dice.between(0.2, 0.4);
     if (!isCalm) this.untilBlink = this.dice.between(0.5, UNTIL_BLINK[1]);
+    if (fixed) this.rest = fixed;
   }
 
   play(act: ActName | null) {
@@ -69,7 +72,7 @@ export class FaceMotion {
   }
 
   hold(pose: HeroPose) {
-    this.rest = pose === "armed" ? FACE_MOODS.tense : FACE_MOODS.calm;
+    this.rest = this.fixed ?? (pose === "armed" ? FACE_MOODS.tense : FACE_MOODS.calm);
   }
 
   /// actShare — наскільки тілом володіє дія; up — кут погляду вгору в радіанах; glance — розмах стрибка очей, що почався цим кадром.

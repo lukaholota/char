@@ -213,7 +213,7 @@ export function createEyeMaterial(shared: SharedUniforms, colors: EyeColors) {
       .replace("#include <common>", `#include <common>\n${FRAGMENT_PARS}`)
       .replace("#include <map_fragment>", READ_EYE)
       .replace("#include <normal_fragment_maps>", BEND_CORNEA)
-      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=color*isIris*max(uGlow*(1.-clouded),crafted*.55);")
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=color*isIris*max(uGlow*(1.-clouded),crafted*.55)*mix(1.4,.45,smoothstep(-.6,.6,iris.y))+vec3(glint*uGlow*smoothstep(.02,.12,above)*(1.-smoothstep(.35,.7,uBlink)));")
       .replace("#include <lights_fragment_begin>", LIGHT_EYE)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n vec3 mirrored=reflectedLight.indirectSpecular;\n${HERO_PUT_LIGHT} reflectedLight.directDiffuse*=mix(vec3(cavity),vec3(1.),vec3(.12,.02,.0)); reflectedLight.indirectSpecular=mirrored*.55*mix(uDeep,1.,open*open)*ambientReach;
   float lidded=smoothstep(.04,.3,above); reflectedLight.directSpecular*=max(lidded*smoothstep(.0,.12,below),max(tear,corner)*.35); reflectedLight.indirectSpecular*=mix(.2,1.,lidded); ${PUT_GLINT}`)

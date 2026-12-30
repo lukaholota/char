@@ -143,7 +143,8 @@ class Beast:
             for name, share in ({} if piece.bone == UNDERLYING else piece.shares or {piece.bone: 1}).items():
                 held[:, self.bones.index(name)] += share
             eye_way = getattr(self.module, "EYE_WAY", (0.75, 0.12, 0.65)) * np.array([np.sign(piece.spots[0, 0]) or 1, 1, 1])
-            plain = [*(eye_way * 0.5 + 0.5), 1 if getattr(self.module, "EYE_SLIT", False) else 0.5] if piece.matter == EYE else [0, 0, 0, 0.5]
+            kind = 1 if getattr(self.module, "EYE_SLIT", False) else 0 if getattr(self.module, "EYE_BEAD", False) else 0.5
+            plain = [*(eye_way * 0.5 + 0.5), kind] if piece.matter == EYE else [0, 0, 0, 0.5]
             dye = np.tile(plain, (count, 1)) if piece.dye is None else piece.dye
             rows.append((piece.spots, piece.normals, dye, np.ones(count), np.full(count, piece.matter), piece.shade, np.zeros(count, np.uint8), *keep_strongest(held)))
             face_rows.append(piece.faces + start)

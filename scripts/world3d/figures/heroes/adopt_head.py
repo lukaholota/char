@@ -116,7 +116,7 @@ def fold_share(v, plain, faces):
 def find_limits(faces_v, plain, made, faces):
     """Повзунок доходить доти, доки на жодному з облич шкіра не складається."""
     limits = {}
-    for name in [*SLIDERS, *(name for name in made if not name.startswith("face-") and name not in (*SLIDERS, "female", "old", *SPECIES))]:
+    for name in [*SLIDERS, *(name for name in made if not name.startswith("face-") and name not in (*SLIDERS, "female", "old", "ancient", "fat", *SPECIES))]:
         for share in np.arange(1, 0.35, -0.05):
             if all(fold_share(v + made[name][0] * share, plain, faces) <= fold_share(v, plain, faces) + FOLDS for v in faces_v): break
         if share < 1: limits[name] = round(float(share), 2)

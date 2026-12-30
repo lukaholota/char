@@ -245,7 +245,7 @@ const GARMENTS = readdirSync("public/world3d/figures/wear").flatMap((file) => (f
 it("перевіряються всі речі", () => expect(GARMENTS.length).toBeGreaterThan(20));
 
 /// Грива — десятки шарів пасом один над одним: зблизька лишаються всі, здалеку вистачає верхнього, силует той самий.
-const LAYERED = ["leonin-head", "cat-tail-plume"];
+const LAYERED = ["leonin-head", "cat-tail-plume", "dragon-crest-mane"];
 
 it.each(GARMENTS)("полегшений одяг %s не втрачає халяв, рукавів чи інших смуг", (part) => {
   const whole = fillCells(`wear/${part}-0`);

@@ -15,6 +15,7 @@ import { rowNumber } from "./row-number";
 import type { Vec3Mm } from "./units";
 import { zoneCasting, zoneMoving, zoneRemoval, zoneShowing } from "./zone-commands";
 import type { ZoneView } from "./zones";
+import type { CreatureAura } from "./creatures/creature-aura";
 
 export type WorldActorRef = { kind: "hero"; memberId: number } | { kind: "creature"; creatureId: number };
 export const buildActorKey = (actor: WorldActorRef) => (actor.kind === "hero" ? `hero:${actor.memberId}` : `creature:${actor.creatureId}`);
@@ -117,6 +118,10 @@ export type WorldActorView = {
   model?: { assetId: number; version: number; acts?: ClipActs };
   /// Рецепт моделі істоти чи подоби; самого ключа істоти з бестіарію тут немає.
   creature?: CreatureRecipe;
+  /// Літун, що висить над землею й без польоту за наказом.
+  hoverMm?: number;
+  /// Що коїться довкола епічного ворога, поки він на ногах.
+  aura?: CreatureAura;
   /// Лише для тих, ким глядач керує: чужі Сила й швидкості — таємниця.
   /// budgetsMm — межа ходу для режиму зі станами й ривками, до віднімання витраченого; 0 — режим недоступний.
   ability?: { strength: number; ownSpeeds: ("climb" | "swim")[]; budgetsMm: Record<WorldMoveMode, number>; isCrawling?: boolean; ruleset?: Ruleset };

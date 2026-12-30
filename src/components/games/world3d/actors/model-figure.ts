@@ -1,4 +1,4 @@
-import { Group, type Mesh, type Vector3 } from "three";
+import { Group, type Color, type Mesh, type Vector3 } from "three";
 import type { AssetLevel } from "@/rules/world3d/assets/limits";
 import { pickLevel } from "@/rules/world3d/assets/pick-level";
 import type { HeroGear } from "@/rules/world3d/heroes/items";
@@ -9,6 +9,7 @@ import type { ActName } from "../motion/hero-motion";
 import { ImportedBody } from "../motion/imported-body";
 import type { ActorFigure, FigureBearing } from "./actor-figure";
 import { ClipBody } from "./clip-body";
+import { FigureGlow } from "./figure-glow";
 import type { HeldGear } from "./held-gear";
 
 export type ActorModel = NonNullable<WorldActorView["model"]>;
@@ -25,6 +26,7 @@ const FAR = [{ beyond: 34, seconds: 1 / 15 }, { beyond: 17, seconds: 1 / 30 }] a
 export class ModelFigure implements ActorFigure {
   readonly root = new Group();
   readonly height: number;
+  private readonly glowing = new FigureGlow();
   private readonly body: RoomBody | ClipBody;
   private readonly levels = new Map<AssetLevel, readonly Mesh[]>();
   private readonly asked = new Set<AssetLevel>([FIRST_LEVEL]);
@@ -74,6 +76,10 @@ export class ModelFigure implements ActorFigure {
     this.body.setAlert(isAlert);
   }
 
+  glow(tint: Color) {
+    this.glowing.paint(this.root, tint);
+  }
+
   jumpTo() {
     this.body.jumpTo();
   }
@@ -83,6 +89,7 @@ export class ModelFigure implements ActorFigure {
 
   dispose() {
     this.isDisposed = true;
+    this.glowing.dispose();
     this.body.dispose();
     this.root.removeFromParent();
   }

@@ -20,7 +20,7 @@ OUT = ROOT / "public/world3d/sounds"
 CATALOG = ROOT / "src/components/games/world3d/sound/sound-catalog.ts"
 GAP = 0.08
 LAP = 0.1
-QUIET = {"step": -27, "door": -22, "fire-embers": -28, "fire-gather": -25, "arcane-gather": -27, "frost-gather": -27, "spark-gather": -27, "ice-settle": -28, "blade-swing": -25, "heal-breath": -24, "veil-fall": -26, "spell-pass": -24, "fire-burst": -13, "lightning-crack": -14, "thunder-hit": -15, "frost-blast": -16}
+QUIET = {"step": -27, "door": -22, "fire-embers": -28, "fire-gather": -25, "arcane-gather": -27, "frost-gather": -27, "spark-gather": -27, "ice-settle": -28, "blade-swing": -25, "heavy-thump": -16, "wound-thud": -24, "heal-breath": -24, "veil-fall": -26, "spell-pass": -24, "fire-burst": -13, "lightning-crack": -14, "thunder-hit": -15, "frost-blast": -16}
 
 
 def find_loudness(name):

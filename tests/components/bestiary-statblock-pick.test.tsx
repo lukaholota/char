@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({ add: vi.fn() }));
 vi.mock("@/lib/actions/game-sessions", () => ({ addMapCreaturesAction: mocks.add }));
 vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/no-ai/ContentImage", () => ({ ContentImage: () => null }));
-vi.mock("@/components/games/CreatureImageSection", () => ({ TokenImageLibrary: () => null }));
+vi.mock("@/components/games/TokenImageLibrary", () => ({ TokenImageLibrary: () => null }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
 
 const { RoomCreatureAddPanel, STATBLOCK_PICKED_MESSAGE } = await import("@/components/bestiary/RoomCreatureAddPanel");

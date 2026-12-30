@@ -6,8 +6,16 @@ import { toVec3Mm, type CrewActor } from "../../actors/actor-crew";
 import type { EffectCue, EffectOutcome } from "../effect-cue";
 import { findChest } from "../find-chest";
 
-export const GALLERY_OUTCOMES = ["hit", "miss", "saved", "healed"] as const satisfies readonly EffectOutcome[];
+export const GALLERY_OUTCOMES = ["hit", "crit", "down", "miss", "saved", "healed"] as const;
 export type GalleryOutcome = (typeof GALLERY_OUTCOMES)[number];
+const toCueOutcome = (outcome: GalleryOutcome): EffectOutcome => (outcome === "crit" || outcome === "down" ? "hit" : outcome);
+
+/// У грі тип шкоди чарів приносить кидок; стенд кидків не має, а від типу залежить слід на ґрунті.
+const SPELL_DAMAGE: Readonly<Record<string, string>> = {
+  fireball: "FIRE", "fire-bolt": "FIRE", "burning-hands": "FIRE", "flame-strike": "FIRE", "cone-of-cold": "COLD", "ray-of-frost": "COLD", frostbite: "COLD",
+  "ice-knife": "COLD", thunderwave: "THUNDER", shatter: "THUNDER", "witch-bolt": "LIGHTNING", "lightning-lure": "LIGHTNING", "lightning-bolt": "LIGHTNING",
+  "magic-missile": "FORCE", "eldritch-blast": "FORCE",
+};
 export type GalleryEntry = { key: string; spell: string | null; damageType: string | null; isShot?: boolean };
 
 export const GALLERY_ENTRIES: readonly GalleryEntry[] = [
@@ -32,5 +40,5 @@ export function buildGalleryCue({ spell, damageType, isShot }: GalleryEntry, { r
     ? { ...profile.shape, origin: toVec3Mm(center), yaw: (Math.atan2(way.x, way.z) * 180) / Math.PI, pitch: 0 }
     : null;
   const aimed = volume || isSelf || profile?.aims === "point" ? (volume ? targets : []) : profile && profile.picks > 1 ? [first, first, targets[1]] : [first];
-  return { ruleset, spell, damageType, isShot, from: isHidden ? null : from, to, volume, seed, targets: aimed.map(({ key, spot, figure }) => ({ key, feet: spot.clone(), height: figure.height, outcome })) };
+  return { ruleset, spell, damageType: damageType ?? (spell ? SPELL_DAMAGE[spell] ?? null : null), isShot, isCritical: outcome === "crit", from: isHidden ? null : from, to, volume, seed, targets: aimed.map(({ key, spot, figure }) => ({ key, feet: spot.clone(), height: figure.height, outcome: toCueOutcome(outcome) })) };
 }

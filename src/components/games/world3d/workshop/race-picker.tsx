@@ -1,7 +1,8 @@
 "use client";
 
 import { ListPlus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
 import type { HeroRecipe } from "@/rules/world3d/appearance";
 import { findHeadBase } from "@/rules/world3d/heroes/head-bases";
@@ -25,13 +26,14 @@ export function RacePicker({ look, races, sheet, change }: Props) {
   const picked = useMemo(() => findPickedOrigin(look, sheet, races), [look, sheet, races]);
   const [edition, setEdition] = useState<LookEdition>(() => findEdition(races, picked?.race ?? sheet.race) ?? "RULES_2014");
   const [query, setQuery] = useState("");
+  const { rootRef, noteClicked, keepInPlace } = useClickedInPlace(`${edition} ${query}`);
   const pick = (origin: HeroOrigin) => {
     const species = findSpecies(origin.race, origin.lineage);
-    if (species) change(changeSpecies(look, species, origin));
+    if (species) keepInPlace(() => change(changeSpecies(look, species, origin)));
   };
   const shelf = { look, picked, sheet, pick };
   return (
-    <div className="space-y-3">
+    <div ref={rootRef} onClickCapture={noteClicked} className="space-y-3">
       <SheetNote look={look} races={races} sheet={sheet} />
       <SearchField label="Пошук раси чи підраси" value={query} onChange={setQuery} />
       <OptionGrid label="Редакція правил" value={edition} options={(["RULES_2014", "RULES_2024"] as const).map((value) => ({ value, label: YEARS[value] }))} onChange={setEdition} />
@@ -43,6 +45,32 @@ export function RacePicker({ look, races, sheet, change }: Props) {
       )}
     </div>
   );
+}
+
+/// Інша раса має іншу висоту списку підрас, а натиснута кнопка мусить лишитися під пальцем чи курсором.
+function useClickedInPlace(listKey: string) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const clicked = useRef<Element | null>(null);
+  const noteClicked = ({ target }: MouseEvent) => void (clicked.current = (target as Element).closest("button"));
+  useLayoutEffect(() => void dropSpacers(rootRef.current), [listKey]);
+  const keepInPlace = (change: () => void) => {
+    const root = rootRef.current, button = clicked.current, panel = root?.closest("#look-panel");
+    if (!root || !button || !panel) return change();
+    const top = button.getBoundingClientRect().top;
+    flushSync(change);
+    dropSpacers(root);
+    const scroll = panel.scrollTop + button.getBoundingClientRect().top - top;
+    const end = root.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + panel.scrollTop + parseFloat(getComputedStyle(panel).paddingBottom || "0");
+    /// shortcut: бракує прокрутки — порожнє поле живе до наступного вибору, пошуку чи редакції; прибирати під час гортання, якщо заважатиме.
+    root.style.paddingTop = `${Math.max(0, -scroll)}px`;
+    root.style.paddingBottom = `${Math.max(0, scroll + panel.clientHeight - end)}px`;
+    panel.scrollTop = scroll;
+  };
+  return { rootRef, noteClicked, keepInPlace };
+}
+
+function dropSpacers(root: HTMLElement | null) {
+  if (root) root.style.paddingTop = root.style.paddingBottom = "";
 }
 
 type ShelfHit = RaceHit & { family?: readonly LookRace[] };

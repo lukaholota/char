@@ -1,5 +1,6 @@
 import { openPlacedModels } from "../assets/open-placed-models";
 import { openAuras } from "../effects/open-auras";
+import { openCreatureAuras } from "../effects/open-creature-auras";
 import { openZones } from "../effects/open-zones";
 import { openFloor } from "../sight/floor-keeper";
 import { openSight } from "../sight/open-sight";
@@ -18,6 +19,6 @@ import { openWalkWarmUp } from "./walk-warm-up";
 import { openZoneWatch } from "./zone-watch";
 import type { WorldContext, WorldExtension } from "./world-extension";
 
-const FACTORIES: readonly ((context: WorldContext) => WorldExtension)[] = [openSight, openFloor, openStaging, openTargetGuide, openTurnWatch, openLeapWatch, openEmoteWatch, openSummonWatch, openAuras, openZones, openWalkWarmUp, openActsLoading, openPlacedModels, openPropModels, openLootMarks, openPassageMarks, openZoneWatch, openModelTrial];
+const FACTORIES: readonly ((context: WorldContext) => WorldExtension)[] = [openSight, openFloor, openStaging, openTargetGuide, openTurnWatch, openLeapWatch, openEmoteWatch, openSummonWatch, openAuras, openCreatureAuras, openZones, openWalkWarmUp, openActsLoading, openPlacedModels, openPropModels, openLootMarks, openPassageMarks, openZoneWatch, openModelTrial];
 
 export const openExtensions = (context: WorldContext): WorldExtension[] => FACTORIES.map((open) => open(context));

@@ -18,14 +18,14 @@ function laySheet(height: number, width = SIDE) {
   return { spots, faces };
 }
 
-function tuckUnder(kind: CostumeKind, height: number) {
+function tuckUnder(kind: CostumeKind, height: number, covered?: Uint8Array) {
   const { spots, faces } = laySheet(0);
   const sheet = laySheet(height, 13);
   const cloth = new BufferGeometry().setAttribute("position", new BufferAttribute(sheet.spots, 3)).setIndex(sheet.faces);
   cloth.setAttribute("kind", new BufferAttribute(new Float32Array(sheet.spots.length / 3).fill(COSTUME_KINDS.indexOf(kind)), 1));
-  const buried = finishSteps(tuckSkin({ spots, normals: spots.map((_, at) => (at % 3 === 1 ? 127 : 0)), faces }, cloth));
+  const buried = finishSteps(tuckSkin({ spots, normals: spots.map((_, at) => (at % 3 === 1 ? 127 : 0)), faces }, cloth, undefined, covered));
   const across = Array.from({ length: SIDE }, (_, column) => 10 * SIDE + column);
-  return { depths: across.map((spot) => 0 - spots[spot * 3 + 1]), buried: across.map((spot) => buried[spot]) };
+  return { depths: across.map((spot) => 0 - spots[spot * 3 + 1]), buried: across.map((spot) => buried[spot]), under: across.map((spot) => covered?.[spot]) };
 }
 
 /// Тканина вкриває перші 13 із 21 стовпців, тобто 6 см із 10.
@@ -35,6 +35,11 @@ describe("tuckSkin", () => {
     for (const depth of depths.slice(0, 12)) expect(depth).toBeGreaterThan(0.0049);
     expect(Math.max(...depths)).toBeLessThan(0.0065);
     expect(Math.max(...depths.slice(14))).toBe(0);
+  });
+
+  it("counts skin as covered up to the very edge of the cloth", () => {
+    const { under } = tuckUnder("jacquard", 0.01, new Uint8Array(SIDE * SIDE));
+    expect(under).toEqual(Array.from({ length: SIDE }, (_, column) => Number(column <= 12)));
   });
 
   it.each([[0.01, 6], [0.03, 2]])("marks only the skin too far under cloth lying %f m above to be seen from the opening", (height, last) => {

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { buildDefaultLook, buildTilePreviewUrl, MAP_TILES, nameTile, TILE_CATEGORIES, findMapTile, type TileCategory } from "@/lib/refs/map-tiles";
 import { FLOW_RANGES, TERRAIN_LIMITS, TILE_RANGES, WATER_FLOW, type TileFlow, type TileLook } from "@/rules/map-terrain";
-import { TokenImageLibrary } from "./CreatureImageSection";
+import { TokenImageLibrary } from "./TokenImageLibrary";
 import { FoldSection, SwitchRow } from "./MapToolbar";
 import { buildTileFill, loadTiles } from "./terrain-textures";
 import { useTilePickerField } from "./use-tile-picker";

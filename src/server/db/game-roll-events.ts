@@ -19,7 +19,7 @@ import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
 import { findCreatureCommand } from "@/server/db/game-map-creatures";
 import { addUnseenTargets } from "@/server/db/game-roll-area";
 import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, findHiddenCreature, revertRollDamage, revertSaveDamage } from "@/server/db/game-roll-target";
-import { buildAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, signalRollChanged, type GameSessionResult } from "@/server/db/game-sessions";
+import { buildHeroAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, signalRollChanged, type GameSessionResult } from "@/server/db/game-sessions";
 import { countToldRooms, endZones } from "@/server/db/game-world-zone-end";
 import { refreshRolledCreatures } from "@/server/db/linked-creatures";
 import { findRoomCreature } from "@/server/db/room-creatures";
@@ -87,7 +87,8 @@ const EVENT_SELECT = {
   hpBefore: true,
   hpChange: true,
   hpChangeUndone: true,
-  pers: { select: { portraitKey: true } },
+  pers: { select: { portraitKey: true, gameSessionMembers: { select: { gameSessionId: true, tokenImages: true } } } },
+  gameSessionId: true,
   author: { select: { image: true } },
 } satisfies Prisma.GameRollEventSelect;
 
@@ -112,7 +113,7 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
     authorUserId: row.authorUserId,
     authorName: row.authorName,
     persName: row.persName,
-    avatarUrl: buildAvatarUrl(row.pers?.portraitKey, row.author?.image),
+    avatarUrl: buildHeroAvatarUrl(row.pers?.gameSessionMembers.find((member) => member.gameSessionId === row.gameSessionId)?.tokenImages, row.pers?.portraitKey, row.author?.image),
     source: row.source as GameRollSource,
     visibility,
     label: hasValues ? (isRollerSeen ? row.label : hideRollerName(row.label, roller?.name)) : buildSecretRollLabel(roll),

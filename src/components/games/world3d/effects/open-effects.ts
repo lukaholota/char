@@ -116,7 +116,7 @@ const isAuraStep = (step: EffectStep) => step.kind === "spirits" || (step.kind =
 
 function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step: EffectStep) => boolean): EffectRun {
   const known = concealCaster(event);
-  if (!known) return { impact: 0, end: 0, cancel: () => undefined };
+  if (!known) return { impact: 0, end: 0, targetImpacts: {}, cancel: () => undefined };
   const presentation = findCuePresentation(known);
   const cue = { ...known, targets: repeatShots(presentation, known.dice, known.targets) };
   const origin = cue.from ?? cue.to;
@@ -151,8 +151,12 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
   });
   stage.flush();
   stage.base.wake();
-  return { impact: schedule.impact / 1000, end: schedule.end / 1000, cancel: () => stage.cancel(owner) };
+  return { impact: schedule.impact / 1000, end: schedule.end / 1000, targetImpacts: listTargetImpacts(show), cancel: () => stage.cancel(owner) };
 }
+
+/// Кілька снарядів у ту саму ціль: рахуємо перший дотик.
+const listTargetImpacts = ({ marks, startAt }: EffectShow) =>
+  marks.reduceRight<Record<string, number>>((found, { target, impactAt }) => (target ? { ...found, [target.key]: impactAt - startAt } : found), {});
 
 /// Зникнення видно одразу, а поява — там, де герой справді зупинився.
 function awaitArrival(stage: EffectStage, show: EffectShow, steps: readonly EffectStep[]) {

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { buildMediaObjectKey } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
 import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
+import { findCreatureLookId } from "@/rules/token-images";
 import { createGameSession, findActiveGmSession, GAME_SESSION_LIMITS, signalGameSession, type GameSessionFailure, type GameSessionResult } from "@/server/db/game-sessions";
 import { insertWorldCopy, relinkWorlds, WORLD_CONTENT } from "@/server/db/game-world-copy";
 import { copyMediaObject } from "@/server/media/media-store";
@@ -49,6 +50,8 @@ export async function copySceneToCampaign(sessionId: number, userId: number, sou
       if ((await tx.gameScene.count({ where: { sessionId } })) >= GAME_SCENE_LIMITS.perRoom) return fail("scene_limit");
       const id = await insertSceneCopy(tx, source, sessionId, userId, images);
       if (source.sessionId !== sessionId) await relinkWorlds(tx, new Map([[source.id, id]]));
+      const looks = new Set(source.mapCreatures.map(findCreatureLookId));
+      await copyTokenImages(tx, source.sessionId, sessionId, (set) => looks.has(findCreatureLookId(set)));
       await openSceneForGm(tx, sessionId, userId, id);
       if (session?.active_scene_id === null) await tx.gameSession.update({ where: { id: sessionId }, data: { activeSceneId: id } });
       return succeed({ id });
@@ -80,6 +83,7 @@ export async function copyGameSession(sessionId: number, userId: number): Promis
       const sceneIds = new Map<number, number>();
       for (const scene of source.scenes) sceneIds.set(scene.id, await insertSceneCopy(tx, scene, id, userId, images));
       await relinkWorlds(tx, sceneIds);
+      await copyTokenImages(tx, sessionId, id);
       const activeSceneId = source.activeSceneId === null ? null : (sceneIds.get(source.activeSceneId) ?? null);
       await tx.gameSession.update({
         where: { id },
@@ -102,6 +106,14 @@ export async function copyGameSession(sessionId: number, userId: number): Promis
   });
   if (!filled.ok) await prisma.gameSession.delete({ where: { id } });
   return filled;
+}
+
+type TokenImagesRow = Prisma.GameCreatureTokenImagesGetPayload<object>;
+
+/// Набори токенів живуть на рівні кампанії, а не сцени; наявний у цільовій кампанії набір не перезаписується.
+async function copyTokenImages(tx: Transaction, fromSessionId: number, toSessionId: number, isWanted: (set: TokenImagesRow) => boolean = () => true) {
+  const sets = await tx.gameCreatureTokenImages.findMany({ where: { gameSessionId: fromSessionId } });
+  await tx.gameCreatureTokenImages.createMany({ data: sets.filter(isWanted).map((set) => ({ ...set, gameSessionId: toSessionId, images: set.images ?? {} })), skipDuplicates: true });
 }
 
 async function openSceneForGm(tx: Transaction, sessionId: number, userId: number, sceneId: number) {

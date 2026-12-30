@@ -9,7 +9,7 @@ export const POISON = paint("#e6f7ae", "#8fb84a", "#476a2a", "#26331a");
 export const ACID = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 export const RADIANT = paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a");
 export const MOON = paint("#f7fbff", "#b9d4ff", "#6d8fd8", "#28324a");
-export const THUNDER = paint("#f6f3ff", "#c3c8dd", "#7d86ab", "#30344a");
+export const THUNDER = paint("#f6f3ff", "#c3c8dd", "#7d86ab", "#3a3733");
 export const GRAVE = paint("#d9d3e6", "#7b6a96", "#3b2b4d", "#0b0810");
 export const VIOLET = paint("#f0d9ff", "#a35bd6", "#5b2494", "#120819");
 export const LIFE = paint("#fff6d2", "#ffbe48", "#f08a12", "#6b5a32");
@@ -32,6 +32,27 @@ export const lightUp = (place: CloudStep["place"], strength: number, meters: num
 export const puff = (look: CloudLook, place: CloudStep["place"], meters: number | null, lasts: number, opensMs: number, more: Partial<CloudStep> = {}): CloudStep => ({ kind: "cloud", from: "impact", at: 0, lasts, place, look, meters, opensMs, swirl: 0.6, strength: 0.7, ...more });
 export const leave = (look: WashStep["look"], place: WashStep["place"], meters: number | null, lasts: number, opensMs = 450): WashStep => ({ kind: "wash", from: "impact", at: 0, lasts, place, look, meters, opensMs });
 export const circle = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number, lasts: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts, place, form, radius, corners, count });
+
+/// Наслідок удару на землі за видом шкоди: розлом і уламки. Лід має власні скалки, тож без уламків.
+const GROUND_BREAKERS: Readonly<Record<string, { cracks: boolean; debris: number }>> = {
+  FIRE: { cracks: true, debris: 1 }, LIGHTNING: { cracks: true, debris: 0.6 }, THUNDER: { cracks: true, debris: 1.3 },
+  FORCE: { cracks: true, debris: 0.8 }, COLD: { cracks: true, debris: 0 }, BLUDGEONING: { cracks: true, debris: 1 },
+  SLASHING: { cracks: false, debris: 0.5 }, PIERCING: { cracks: false, debris: 0.5 },
+};
+const DAMAGE_RECIPES: readonly EffectRecipe[] = ["projectile", "beam", "cone", "burst", "touch", "strike", "pillar"];
+export type GroundImpactFacts = { damageType: string | null; isSpell: boolean; hasVolume: boolean; isHealing: boolean };
+
+/// Зброя лише кришить: розлом лишають тільки чари.
+export function listImpactLayers(recipe: EffectRecipe, { damageType, isSpell, hasVolume, isHealing }: GroundImpactFacts): EffectStep[] {
+  const breaker = damageType && !isHealing && DAMAGE_RECIPES.includes(recipe) ? GROUND_BREAKERS[damageType] : undefined;
+  if (!breaker) return [];
+  const place = hasVolume ? "center" : "targets";
+  const when = hasVolume ? {} : { when: "hit" as const };
+  return [
+    ...(breaker.cracks && isSpell ? [{ ...leave("cracks", place, hasVolume ? null : 1.3, 3600, 140), ...when }] : []),
+    ...(breaker.debris ? [burst(place, "ball", Math.round(breaker.debris * (hasVolume ? 24 : 10)), hasVolume ? 5 : 3.4, { lasts: 950, pull: 12, size: 0.09, tint: "dark", chip: "grain", ...when })] : []),
+  ];
+}
 
 /// Струмінь із рук: фронт, хмара й іскри йдуть одним відліком і не виходять за межу зони.
 export function buildSpray(palette: EffectPalette, look: "jet" | "frost", sound: string, tints: readonly SparksStep["tint"][], mark?: "scorch"): EffectPresentation {
@@ -94,11 +115,11 @@ export const buildSummon = (palette: EffectPalette, radius: number, corners: num
   lightUp("center", 2, 5, 1400), ...after,
 ], [say(sound, "center", 0.65)]);
 
-export const buildBlast = (palette: EffectPalette, form: "ball" | "cone", place: "center" | "source", sound: string) => present("burst", palette, [
+export const buildBlast = (palette: EffectPalette, form: "ball" | "cone", place: "center" | "source", sound: string, after: readonly EffectStep[] = []) => present("burst", palette, [
   gather(0.2, 16),
   { ...puff("mist", "center", null, 950, 240, { swirl: 0.2, strength: 0.28 }) },
   burst("center", form, 120, 12, { opensMs: 240, lasts: 650, pull: 1, size: 0.028, tint: "core" }),
-  leave("ring", "center", null, 620), lightUp(place, 2.6, 8, 260),
+  leave("ring", "center", null, 620), lightUp(place, 2.6, 8, 260), ...after,
 ], [say(sound, place, 0.95)]);
 
 export const buildHealing = (more: readonly EffectStep[] = []) => present("touch", LIFE, [
@@ -106,6 +127,9 @@ export const buildHealing = (more: readonly EffectStep[] = []) => present("touch
   burst("targets", "rise", 40, 0.9, { lasts: 1400, pull: -0.3, size: 0.034 }),
   puff("glow", "targets", 0.95, 1200, 420, { strength: 0.3 }), leave("light", "targets", 1.05, 1400), lightUp("targets", 1.8, 3, 1000), ...more,
 ], [say("heal-breath", "targets", 0.65)]);
+
+/// Хвиля грому вивертає бруківку по всій зоні.
+export const heaveStones = (amount: number): EffectStep => ({ kind: "crystals", from: "impact", at: 0, lasts: 1600, opensMs: 240, amount, size: 0.26, matter: "stone", breaks: true });
 
 export const drawStrands = (form: "web" | "vines" | "thorns", amount: number, width: number): EffectStep => ({ kind: "strands", from: "impact", at: 0, lasts: 5200, place: "center", form, amount, width });
 

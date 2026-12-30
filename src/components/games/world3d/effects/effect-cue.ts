@@ -22,12 +22,18 @@ export type EffectCue = {
   targets: readonly EffectTarget[];
   /// Скільки кубиків шкоди кинули в кожну ціль.
   dice?: number;
+  /// Вага удару з боку бою: від неї ростуть іскри й спалах на цілі. Без force критичний важить півтора.
+  force?: number;
+  isCritical?: boolean;
+  /// Шар «частинки» вимкнено в стенді.
+  withoutSparks?: boolean;
   seed: number;
 };
 /// Секунди від початку: коли зʼявиться головний удар і коли все згасне.
 export type EffectTiming = { impact: number; end: number };
 /// `cancel` прибирає слід лише цього показу; після кінця нічого не робить.
-export type EffectRun = EffectTiming & { cancel(): void };
+/// `targetImpacts` — коли удар доходить до кожної цілі (секунди від `play`, за ключем фігури).
+export type EffectRun = EffectTiming & { targetImpacts: Readonly<Record<string, number>>; cancel(): void };
 
 /// `key` — ключ фігури, навколо якої аура тримається.
 export type SustainedAura = { key: string; spell: string; ruleset: Ruleset; choice?: string };

@@ -2466,6 +2466,7 @@ describe("клавіші й підказки мапи", () => {
 
     tap(within(placeMap()).getByRole("button", { name: /«Гоблін 5»/ }));
     expect(hints.textContent).toContain("Клік ще раз«Статблок і стани»");
+    expect(hints.textContent).toContain("← ↑ → ↓на клітинку");
     expect(hints.textContent).toContain("Deleteприбрати з мапи");
     expect(hints.textContent).not.toContain("рамка для кількох");
 
@@ -2476,5 +2477,102 @@ describe("клавіші й підказки мапи", () => {
     expect(screen.queryByRole("region", { name: "Лінійка" })).toBeNull();
     expect(hints.textContent).toContain("рамка для кількох");
     hints.remove();
+  });
+
+  describe("стрілки клавіатури", () => {
+    const grid = { columns: 20, offsetX: 0, offsetY: 0, isVisible: false, opacity: 0.35 };
+    const torinView = (overrides: Partial<GameSessionView> = {}) => buildView({ myUserId: 3, myPersId: 30, myPersIds: [30], grid, ...overrides });
+
+    function renderMeasuredMap(view: GameSessionView) {
+      render(<GameRoomMap view={view} />);
+      const image = screen.getByRole("img", { name: "Мапа сцени" });
+      Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 800 }, naturalHeight: { value: 400 } });
+      fireEvent.load(image);
+      return within(placeMap());
+    }
+
+    function clickWithMouse(token: HTMLElement) {
+      fireEvent.pointerDown(token, { button: 0, clientX: 200, clientY: 100, pointerId: 1, pointerType: "mouse" });
+      fireEvent.pointerUp(token, { clientX: 200, clientY: 100, pointerId: 1, pointerType: "mouse" });
+    }
+
+    function pressArrow(token: HTMLElement, key: string) {
+      fireEvent.keyDown(token, { key });
+      fireEvent.keyUp(token, { key });
+    }
+
+    const lastHeroSpot = () => mocks.moveGameTokenAction.mock.lastCall?.[3];
+    const spot = (x: number, y: number) => ({ x: expect.closeTo(x, 5), y: expect.closeTo(y, 5) });
+
+    it("клік мишею віддає токену клавіатуру: одне натискання — одна клітинка схованої сітки, а ⌘ зі стрілкою лишається браузеру", () => {
+      const token = renderMeasuredMap(torinView()).getByRole("button", { name: /Токен «Торин»/ });
+      clickWithMouse(token);
+      expect(document.activeElement).toBe(token);
+
+      pressArrow(token, "ArrowRight");
+      expect(lastHeroSpot()).toEqual(spot(0.55, 0.5));
+
+      mocks.moveGameTokenAction.mockClear();
+      expect(fireEvent.keyDown(token, { key: "ArrowLeft", metaKey: true })).toBe(true);
+      fireEvent.keyUp(token, { key: "ArrowLeft", metaKey: true });
+      expect(mocks.moveGameTokenAction).not.toHaveBeenCalled();
+    });
+
+    it("гравець при світлі не проходить стрілками крізь стіну, а майстер проходить", () => {
+      const walls = [asWall([{ x: 0.525, y: 0.2 }, { x: 0.525, y: 0.8 }])];
+      const playerToken = renderMeasuredMap(torinView({ lighting: "dim", walls })).getByRole("button", { name: /Токен «Торин»/ });
+      pressArrow(playerToken, "ArrowRight");
+      expect(lastHeroSpot()).toEqual(spot(0.5, 0.5));
+      pressArrow(playerToken, "ArrowUp");
+      expect(lastHeroSpot()).toEqual(spot(0.5, 0.4));
+      cleanup();
+      resetOptimisticValues();
+
+      const gmToken = renderMeasuredMap(gmView({ grid, lighting: "dim", walls })).getByRole("button", { name: /Токен «Торин»/ });
+      pressArrow(gmToken, "ArrowRight");
+      expect(lastHeroSpot()).toEqual(spot(0.55, 0.5));
+    });
+
+    it("на повернутій мапі стрілка веде туди, куди дивиться на екрані", () => {
+      window.matchMedia = ((query: string) => ({ matches: query === "(orientation: portrait)" })) as unknown as typeof window.matchMedia;
+      render(<GameRoomMap view={torinView()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Мапа на весь екран" }));
+      const dialog = screen.getByRole("dialog", { name: "Печера" });
+      const image = within(dialog).getByRole("img", { name: "Мапа сцени" });
+      Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 800 }, naturalHeight: { value: 400 } });
+      fireEvent.load(image);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Повернути мапу горизонтально" }));
+
+      pressArrow(within(image.parentElement!).getByRole("button", { name: /Токен «Торин»/ }), "ArrowRight");
+      expect(lastHeroSpot()).toEqual(spot(0.5, 0.4));
+    });
+
+    it("істоту після кліку мишею теж ведуть стрілками, а під час вибору цілей клік фокус не забирає", () => {
+      const renderGoblin = () => renderMeasuredMap(gmView({ grid, creatures: [goblin(65, 5, { x: 0.5, y: 0.5 })] })).getByRole("button", { name: /Токен «Гоблін 5»/ });
+      useMapTargetingStore.setState({ targeting: { sessionId: 99, picks: [] } as never });
+      const aimed = renderGoblin();
+      clickWithMouse(aimed);
+      expect(document.activeElement).not.toBe(aimed);
+      useMapTargetingStore.setState({ targeting: null });
+      cleanup();
+
+      const token = renderGoblin();
+      clickWithMouse(token);
+      expect(document.activeElement).toBe(token);
+      pressArrow(token, "ArrowDown");
+      expect(mocks.moveMapCreatureAction).toHaveBeenLastCalledWith(7, 65, spot(0.5, 0.6), undefined);
+    });
+
+    it("непритомний і той, хто лежить, стоять на мапі своїм токеном стану", () => {
+      const art = (name: string) => ({ url: `/images/${name}.webp`, isRound: false, lyingUrl: `/images/${name}-lying.webp`, fallenUrl: `/images/${name}-fallen.webp` });
+      const torin = { ...member(3, "PLAYER", "Торин", { x: 0.5, y: 0.5 }), tokenArt: art("torin"), lifeState: { kind: "down" as const } };
+      const prone = { ...goblin(65, 5, { x: 0.3, y: 0.5 }), imageUrl: "/images/goblin.webp", tokenArt: art("goblin"), conditions: { conditions: ["prone" as const], exhaustionLevel: 0 } };
+      const map = renderMeasuredMap(gmView({ grid, members: [member(1, "GM", null), torin], creatures: [prone, { ...goblin(66, 6, { x: 0.7, y: 0.5 }), tokenArt: art("goblin") }] }));
+      const shownPicture = (name: RegExp) => map.getByRole("button", { name }).parentElement!.parentElement!.querySelector("img")?.getAttribute("src");
+
+      expect(shownPicture(/Токен «Торин»/)).toContain("torin-fallen");
+      expect(shownPicture(/Токен «Гоблін 5»/)).toContain("goblin-lying");
+      expect(shownPicture(/Токен «Гоблін 6»/)).not.toMatch(/lying|fallen/);
+    });
   });
 });

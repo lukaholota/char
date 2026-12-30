@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { EffectCrystals, RIME_REACH, type Crystal } from "@/components/games/world3d/effects/effect-crystals";
 import { EffectWashes } from "@/components/games/world3d/effects/effect-washes";
 import type { EffectShow, EffectStage } from "@/components/games/world3d/effects/effect-stage";
-import { growCrystals } from "@/components/games/world3d/effects/stage-bodies";
+import { growCrystals } from "@/components/games/world3d/effects/stage-crystals";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import type { CrystalsStep } from "@/rules/world3d/spells/effect-steps";
 import { isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";

@@ -29,13 +29,16 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 async function openViewer(isStill = false) {
   let isActing = false;
   const drawn: StudioShot[] = [];
+  const ratios: number[] = [];
   const studio = {
-    resize: () => undefined, show: async () => undefined, dispose: () => undefined, setLight: () => undefined,
+    resize: (_width: number, _height: number, ratio: number) => void ratios.push(ratio), show: async () => undefined, dispose: () => undefined, setLight: () => undefined,
     play: () => { isActing = true; },
     widen: (shot: StudioShot) => (isActing ? { ...shot, distance: shot.distance + HEADROOM } : shot),
     render: (shot: StudioShot) => void drawn.push(shot),
   };
-  const viewer = new LookViewer<string>(document.createElement("div"), { openStudio: () => studio, shot: FRONT, quality: "high", isStill, onPhase: () => undefined, onMove: () => undefined });
+  const host = document.createElement("div");
+  Object.defineProperties(host, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+  const viewer = new LookViewer<string>(host, { openStudio: () => studio, shot: FRONT, quality: "high", isStill, onPhase: () => undefined, onMove: () => undefined });
   viewer.show("герой");
   await Promise.resolve();
   await Promise.resolve();
@@ -47,7 +50,7 @@ async function openViewer(isStill = false) {
     return drawn.at(-1)!;
   };
   run(0.1);
-  return { viewer, run, finishAct: () => { isActing = false; } };
+  return { viewer, run, drawn, ratios, finishAct: () => { isActing = false; } };
 }
 
 it("на час дії камера плавно відходить, а потім вертається туди, де була", async () => {
@@ -88,6 +91,26 @@ it("без зайвого руху ракурс змінюється одраз�
   expect(run(1 / 60).distance).toBe(5.4 + HEADROOM);
   finishAct();
   expect(run(1 / 60).distance).toBe(5.4);
+});
+
+it.each([false, true])("поки камеру крутять, кадр дрібніший, а нерухомий знову чіткий (без руху: %s)", async (isStill) => {
+  vi.stubGlobal("devicePixelRatio", 2);
+  const { viewer, run, ratios } = await openViewer(isStill);
+  viewer.turn(0.5);
+  run(0.1);
+  expect(ratios.at(-1)).toBe(1.5);
+  run(0.3);
+  expect(ratios.at(-1)).toBe(2);
+});
+
+it("поки гортають список, кадр стоїть, а потім оживає", async () => {
+  const { run, drawn } = await openViewer();
+  document.body.dispatchEvent(new Event("scroll"));
+  const before = drawn.length;
+  run(0.1);
+  expect(drawn.length).toBe(before);
+  run(0.2);
+  expect(drawn.length).toBeGreaterThan(before);
 });
 
 it.each([["greatsword", 1.55], ["spear", 2.1]] as const)("удар: %s весь у кадрі на телефоні й на широкому екрані", async (main, length) => {

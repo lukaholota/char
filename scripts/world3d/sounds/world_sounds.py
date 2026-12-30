@@ -154,6 +154,19 @@ def body_fall():
     return mix((flesh(dice, 1.6), 1), (flesh(dice, 1.2), 0.7, 0.13), (sweep_noise(dice, 0.5, [(0, 900), (1, 420)], 0.9) * shape(0.5, (0, 0), (0.25, 0.4), (1, 0)), 0.5, 0.05), (ring(dice, 0.2, METAL[:3], 0.1), 0.08, 0.15))
 
 
+def heavy_thump():
+    """Низький глухий поштовх під звуком зброї чи чарів у важкому ударі."""
+    dice = Dice("heavy-thump")
+    boom = glide(0.28, (0, 110), (0.25, 62), (1, 44)) * strike(0.28, 0.003, 0.07)
+    return mix((boom, 1), (flesh(dice, 1.7), 0.55), (sweep_noise(dice, 0.09, 230, 1) * strike(0.09, 0.001, 0.02), 0.6))
+
+
+def wound_thud():
+    """Тихий удар усередині: шкода, що дійшла після вже показаного замаху."""
+    dice = Dice("wound-thud")
+    return tone_down(mix((flesh(dice, 1.1), 1), (ring(dice, 0.09, ((130, 1, 0.025),), 0.05), 0.35)), 1800)
+
+
 TAKES = range(3)
 STEP_MATERIALS = ("wood", "stone", "gravel", "grass", "puddle", "metal")
 WORLD_SOUNDS = {
@@ -164,6 +177,7 @@ WORLD_SOUNDS = {
     "necrotic-hit": [necrotic_hit], "radiant-hit": [radiant_hit], "force-hit": [force_hit], "psychic-hit": [psychic_hit], "arcane-hit": [arcane_hit],
     **{f"step-{material}": [lambda material=material, take=take: step(material, take) for take in range(5)] for material in STEP_MATERIALS},
     "door-open": [door_open], "door-close": [door_close], "body-fall": [body_fall],
+    "heavy-thump": [heavy_thump], "wound-thud": [wound_thud],
 }
 
 

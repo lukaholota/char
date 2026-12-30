@@ -12,6 +12,16 @@ def goblin_teeth(b):
     lower = [(.0085, .0060, .0019), (.0160, .0110, .0026), (.0215, .0055, .0018)]
     return [spike((side * x, .6905, .1478 - x * x * 12), (side * .12, 1, .22), long, thick, (0, 0, -.0010)) for side in (1, -1) for x, long, thick in lower]
 
+def goblin_ears(b, rows=30, across=13):
+    """Листок убік і трохи назад, чашею вперед: власні вуха голови вгору не розвернути."""
+    line = curve_through([(.064, .740, .004), (.116, .750, -.012), (.163, .760, -.032), (.212, .792, -.056)], rows); t = np.linspace(0, 1, rows); u = np.linspace(-1, 1, across)
+    wide = np.interp(t, [0, .2, .45, .75, 1], [.024, .036, .028, .013, .0006]); face = line[:, None] + np.stack([0 * u, u, .42 * (u * u - .6)], 1)[None] * wide[:, None, None]
+    uv = np.stack(np.broadcast_arrays((u * .025)[None], (t * .14)[:, None]), -1); pieces = []
+    for turn in (1, -1):
+        sheet = grid(face + [0, 0, turn * .0014], uv, False, HIDE); pieces.append(sheet if sheet.normals()[:, 2].mean() * turn > 0 else Cloth(sheet.v, sheet.uv, sheet.f[:, ::-1], sheet.k))
+    for edge in (0, -1): pieces.append(sweep(face[:, edge], .0032 * (1 - t) ** .5 + .0006, 8, k=HIDE))
+    return [left_right(c) for c in pieces]
+
 def crystal(root, way, long, wide, turn, sides=6):
     """Грані не ділять вершин, інакше камінь виходить обмиленим."""
     way = unit(np.asarray(way, float)); side = unit(np.cross(way, [.31, .2, .93])); up = np.cross(side, way); a = turn + np.linspace(0, TAU, sides + 1)
@@ -75,4 +85,4 @@ def on_skin(pieces, budget):
     """Одним полотном: однакові за будовою камінці експорт вважає копіями першого й викидає."""
     return on_head(lambda b: merge(*merge_list(pieces(b))), budget)
 
-PARTS = {"shifter-fangs": on_skin(shifter_fangs, [900, 300, 120, 40]), "goblin-teeth": on_skin(goblin_teeth, [2200, 600, 220, 72]), "genasi-stones": on_skin(genasi_stones, [4000, 2400, 1000, 320]), "goliath-stones": on_skin(goliath_stones, [5000, 1400, 480, 160]), "triton-fins": on_skin(triton_fins, [14000, 3000, 1000, 320]), "hexblood-crown": on_skin(hexblood_crown, [26000, 5200, 1700, 460])}
+PARTS = {"shifter-fangs": on_skin(shifter_fangs, [900, 300, 120, 40]), "goblin-teeth": on_skin(goblin_teeth, [2200, 600, 220, 72]), "goblin-ears": on_skin(goblin_ears, [1800, 800, 320, 120]), "genasi-stones": on_skin(genasi_stones, [4000, 2400, 1000, 320]), "goliath-stones": on_skin(goliath_stones, [5000, 1400, 480, 160]), "triton-fins": on_skin(triton_fins, [14000, 3000, 1000, 320]), "hexblood-crown": on_skin(hexblood_crown, [26000, 5200, 1700, 460])}

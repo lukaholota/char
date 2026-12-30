@@ -1,10 +1,11 @@
-import { Vector3, Vector4 } from "three";
+import { MathUtils, Vector3, Vector4 } from "three";
 import type { CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, WashStep } from "@/rules/world3d/spells/effect-steps";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
-import { breakSyllables, dropVeil, growCrystals, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
+import { breakSyllables, dropVeil, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
 import { drawCircles, growStrands } from "./stage-circles";
+import { growCrystals } from "./stage-crystals";
 import { drawFigure } from "./stage-figures";
 import { listSpots } from "./stage-spots";
 import { drawSlash } from "./stage-strikes";
@@ -23,17 +24,29 @@ export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show:
 
 const CURVE_POINTS = ["iA", "iB", "iC", "iD"] as const;
 /// Рука ще йде вгору, тож сяйво тримається долоні, а не місця, де вона була.
-function gatherPower(stage: EffectStage, { from, findPalm, startAt, colors, roll }: EffectShow, step: GatherStep) {
+function gatherPower(stage: EffectStage, { from, findPalm, startAt, colors, roll, isCalm }: EffectShow, step: GatherStep) {
   const { sparks, ribbons } = stage;
   const lasts = step.lasts / 1000;
   const bornAt = startAt + step.at / 1000;
   const orb = ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt, travel: 0, lasts, seed: roll(), width: step.size, jag: 0, dark: 0, glow: 2.4 }, colors.core, colors.body);
-  stage.follow({ until: bornAt + lasts, step: () => { const { x, y, z } = findPalm(); CURVE_POINTS.forEach((point) => ribbons.move(orb, point, x, y, z)); } });
+  const release = isCalm ? [] : [releasePower(stage, { from, colors, roll }, step.size, bornAt + lasts)];
+  stage.follow({ until: bornAt + lasts + RELEASE_SECONDS, step: () => { const { x, y, z } = findPalm(); [orb, ...release].forEach((drawn) => CURVE_POINTS.forEach((point) => ribbons.move(drawn, point, x, y, z))); } });
   for (let index = 0; index < step.motes; index += 1) {
     const reach = step.size * (2.2 + roll() * 3.4);
     const way = listBall(roll);
     sparks.throw({ at: from, way: [way[0] * reach, way[1] * reach, way[2] * reach], bornAt: startAt + roll() * lasts * 0.35, lasts: lasts * (0.6 + roll() * 0.4), size: 0.012 + roll() * 0.012, pull: step.swirl * 2.5, limit: 99, seed: roll(), move: 2, glow: 5 }, colors.body);
   }
+}
+
+const RELEASE_SECONDS = 0.14;
+/// Заряд не гасне, а зривається з долоні: спалах сфери й віяло іскор.
+function releasePower({ sparks, ribbons }: EffectStage, { from, colors, roll }: Pick<EffectShow, "from" | "colors" | "roll">, size: number, at: number) {
+  for (let index = 0; index < 14; index += 1) {
+    const [x, y, z] = listBall(roll);
+    const speed = 1.4 + roll() * 2.2;
+    sparks.throw({ at: from, way: [x * speed, y * speed, z * speed], bornAt: at, lasts: 0.22 + roll() * 0.2, size: 0.012 + roll() * 0.014, pull: 3, limit: 99, seed: roll(), move: 0, glow: 6 }, colors.core);
+  }
+  return ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt: at, travel: 0, lasts: RELEASE_SECONDS, seed: roll(), width: size * 2.1, jag: 0, dark: 0, glow: 3 }, colors.core, colors.body);
 }
 
 /// Частка життя шматка, після якої він тане: до влучання летить цілий.
@@ -96,7 +109,7 @@ function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
   }
 }
 
-const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool"];
+const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool", "cracks"];
 function washSurfaces(stage: EffectStage, show: EffectShow, step: WashStep) {
   const volume = step.meters === null ? show.volume : null;
   for (const { at, when } of listSpots(show, step)) {
@@ -107,7 +120,7 @@ function washSurfaces(stage: EffectStage, show: EffectShow, step: WashStep) {
 
 function lightFlash(stage: EffectStage, show: EffectShow, step: FlashStep) {
   for (const { at, when } of listSpots(show, step)) {
-    stage.flash.add({ at: at.clone(), color: show.colors.body.clone().lerp(show.colors.core, 0.4), strength: step.strength, meters: step.meters, bornAt: when, lasts: step.lasts / 1000, reach: stage.measureFlash(at, step.meters) });
+    stage.flash.add({ at: at.clone(), color: show.colors.body.clone().lerp(show.colors.core, 0.4), strength: step.strength * (isBlow(step) ? weighHit(show.cue) : 1), meters: step.meters, bornAt: when, lasts: step.lasts / 1000, reach: stage.measureFlash(at, step.meters) });
   }
 }
 
@@ -120,8 +133,25 @@ const listBall = (roll: () => number): [number, number, number] => {
 /// Іскри від удару в тіло летять нерівно: голки різної довжини, жмут зсунутий, третина осідає на землю.
 const CAP_LEAN = 0.45;
 const CAP_FALL = 9;
+const BLOW_SPREAD = 0.6;
+const weighHit = ({ force, isCritical }: EffectShow["cue"]) => MathUtils.clamp(force ?? (isCritical ? 1.5 : 1), 0.6, 1.8);
+/// Удар у тіло, а не жар чи вихор довкола нього.
+const isBlow = (step: SparksStep | FlashStep) => step.place === "targets" && step.when === "hit";
+/// Іскри влучання летять конусом далі за ударом; нападника не видно чи це зона — навсібіч.
+function aimBlow(show: EffectShow, at: Vector3): Vector3 | null {
+  if (!show.cue.from || show.volume) return null;
+  return at.clone().sub(show.origin).setY(0).normalize();
+}
+function spreadBlow({ x, z }: Vector3, roll: () => number): [number, number, number] {
+  const [dx, dy, dz] = listBall(roll);
+  const way = new Vector3(x + dx * BLOW_SPREAD, dy * BLOW_SPREAD + 0.25, z + dz * BLOW_SPREAD).normalize();
+  return [way.x, way.y, way.z];
+}
 function scatterSparks(stage: EffectStage, show: EffectShow, step: SparksStep) {
+  if (show.cue.withoutSparks) return;
   const { roll } = show;
+  const isHit = isBlow(step) && (step.form === "ball" || step.form === "fan");
+  const power = isHit ? weighHit(show.cue) : 1;
   const reach = step.place === "center" ? show.reach : null;
   const isCap = step.form === "ball" && step.place === "targets" && !step.chip;
   /// Іскри на тілі чи в руці міряються тілом, а не зоною, в якій воно стоїть.
@@ -131,15 +161,16 @@ function scatterSparks(stage: EffectStage, show: EffectShow, step: SparksStep) {
     const away = at.clone().sub(show.from).normalize();
     if (step.opensMs && show.volume) { rideFront(stage, show, step, at, when); continue; }
     const band = findSwirlBand(at, zone);
-    for (let index = 0; index < step.amount; index += 1) {
+    const blow = isHit ? aimBlow(show, at) : null;
+    for (let index = 0; index < Math.ceil(step.amount * power); index += 1) {
       /// Втягування зони йде від самого її краю, а не з аршина довкола середини.
       const isDrawnIn = step.form === "inward" && reach !== null && show.volume !== null;
-      const [x, y, z] = turnInward(zone, aimSpark(isDrawnIn && isFromApex(show.volume!) ? { ...step, form: "cone" } : step, show, away));
-      const way: [number, number, number] = [x + lean[0], y + lean[1], z + lean[2]];
+      const [x, y, z] = blow ? spreadBlow(blow, roll) : turnInward(zone, aimSpark(isDrawnIn && isFromApex(show.volume!) ? { ...step, form: "cone" } : step, show, away));
+      const way: [number, number, number] = blow ? [x, y, z] : [x + lean[0], y + lean[1], z + lean[2]];
       const pull = isCap && index % 3 === 0 ? Math.max(step.pull, CAP_FALL) : step.pull;
       const limit = reach && show.volume ? Math.min(reach.read(way), show.volume.sizeFeet * 0.3048) * 0.98 : 99;
       const spot = step.form === "rise" ? spreadUp(at, zone, roll, limit, way) : step.form === "swirl" ? band.spot : at;
-      const speed = step.speed * (isCap ? 0.2 + 1.1 * roll() ** 1.8 : 0.35 + roll() * 0.65);
+      const speed = step.speed * Math.sqrt(power) * (isCap ? 0.2 + 1.1 * roll() ** 1.8 : 0.35 + roll() * 0.65);
       const move = step.form === "swirl" ? 1 : step.form === "inward" ? 2 : 0;
       const vector: [number, number, number] = move === 1 ? [rollSwirl(zone, roll), band.low + roll() * band.tall, step.speed * (0.7 + roll() * 0.6)] : move === 2 ? scaleWay(way, isDrawnIn ? limit * (0.35 + roll() * 0.65) : 0.9) : [way[0] * speed, way[1] * speed, way[2] * speed];
       const bornAt = when + roll() * (step.form === "rise" || move === 1 ? step.lasts * 0.0004 : 0.05);

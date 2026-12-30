@@ -21,7 +21,7 @@ mend_wear() {
     knight-sabatons) py tint_sabatons.py "$out/wear" ;;
     ranger-jerkin) py mend_jerkin.py "$out/wear" ;;
     bard-doublet) py mend_doublet.py "$out/wear" ;;
-    dragon-head) py mend_dragon.py "$out" ;;
+    dragon-head|kobold-head) py mend_dragon.py "$out" "$1" ;;
     wizard-robe) py mend_robe.py "$out/wear" ;;
   esac
 }

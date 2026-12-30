@@ -1,5 +1,5 @@
 /// Згенеровано scripts/world3d/sounds/build.py: початок і довжина кожного звуку у спільному файлі, с.
-export const CLIPS_FILE = "clips-fe6cf0cf.mp3";
+export const CLIPS_FILE = "clips-e16d0b3f.mp3";
 export const LOOP_LAP = 0.1;
 export const CLIPS = {
   "fire-gather": [[0.08, 0.419]],
@@ -52,6 +52,8 @@ export const CLIPS = {
   "door-open": [[61.648, 1.348]],
   "door-close": [[63.076, 1.155]],
   "body-fall": [[64.311, 0.541]],
+  "heavy-thump": [[64.932, 0.28]],
+  "wound-thud": [[65.292, 0.22]],
 } as const satisfies Readonly<Record<string, readonly (readonly [start: number, seconds: number])[]>>;
 export type ClipName = keyof typeof CLIPS;
 export const LOOPS = {

@@ -6,7 +6,7 @@ import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
 import { findAttacker } from "./find-attacker";
 import { FloatText } from "./float-text";
-import { buildCue, StageShow, type Aimed, type Plan } from "./stage-show";
+import { buildCue, keepWeaponSounds, StageShow, type Aimed, type Plan } from "./stage-show";
 
 type Waiting = { beat: Beat; event: GameRollEventView; arrivedAt: number };
 
@@ -104,7 +104,9 @@ class Staging implements WorldExtension {
   /// Показу ніхто не побачить, а бій чути; стан фігур міняється без чекання на удар.
   private playUnseen(beat: Beat, event: GameRollEventView) {
     const plan = this.buildPlan(beat, event);
-    if (plan && !plan.isFollowUp) this.context.effects.prepare(buildCue(plan)).sounds.forEach((sound) => this.context.sound.play(sound));
+    if (!plan || plan.isFollowUp) return;
+    const cue = buildCue(plan);
+    keepWeaponSounds(plan, cue, this.context.effects.prepare(cue).sounds).forEach((sound) => this.context.sound.play(sound));
   }
 
   /// Світ закрили вікном: перервані й чекані покази по його закритті вже минулі.

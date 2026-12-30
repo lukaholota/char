@@ -39,7 +39,7 @@ export function listSways(packs: readonly WearPack[], cage: Cage): Sway[] {
 }
 
 /// author — місце голови на зразковому тілі: за ним власна шия нелюда лягає на тіло героя.
-type WearCages = { body: Cage; head: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number };
+type WearCages = { body: Cage; head: Cage | null; chest?: Cage | null; author?: Pick<HeadPack, "size" | "move">; feminine?: number };
 
 /// Увесь одяг — одна сітка з одним матеріалом: герой у шести шарах малюється за один виклик. yield — після кожної припасованої речі.
 export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: WearCages, headPlace: Matrix4): Generator<void, BufferGeometry> {
@@ -47,6 +47,7 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
   const count = counts.reduce((sum, value) => sum + value, 0);
   const whole = { spots: new Float32Array(count * 3), normals: new Int8Array(count * 3), uvs: new Float32Array(count * 2), kinds: new Uint8Array(count), shades: new Uint8Array(count * 2), bones: new Uint8Array(count * 4), shares: new Uint8Array(count * 4) };
   const index: number[] = [];
+  const drape: number[] = [];
   const hem = packs.find(({ tuck }) => tuck)?.tuck;
   const waistCut = (packs.find(({ waist }) => waist)?.waist ?? 0) * (cages.feminine ?? 0);
   const isOnSteed = packs.some(({ slot }) => slot === "steed");
@@ -58,11 +59,15 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
     whole.uvs.set(readUvs(pack), from * 2);
     whole.kinds.set(pack.read("kinds"), from);
     whole.shades.set(pack.read("shades"), from * 2);
-    whole.bones.set(Uint8Array.from(pack.read("boneIds"), (bone) => (bone < core.bones.length ? bone : bone + ahead)), from * 4);
+    whole.bones.set(shiftBones(pack.read("boneIds"), core.bones.length, ahead), from * 4);
     whole.shares.set(pack.read("boneShares"), from * 4);
     yield;
     const open = listOpenCloth(pack, isUnderCloak);
-    for (const corner of isOnSteed ? dropSkirt(pack, open) : open) index.push(corner + from);
+    const isDraped = pack.space !== "head" && pack.slot !== "wings";
+    for (const corner of isOnSteed ? dropSkirt(pack, open) : open) {
+      index.push(corner + from);
+      if (isDraped) drape.push(corner + from);
+    }
     from += counts[at];
     ahead += pack.extras?.length ?? 0;
     yield;
@@ -70,6 +75,8 @@ export function* buildWear(core: HeroCore, packs: readonly WearPack[], cages: We
   const geometry = putCloth(new BufferGeometry(), whole).setAttribute("position", new BufferAttribute(whole.spots, 3)).setIndex(new BufferAttribute(Uint32Array.from(index), 1));
   geometry.setAttribute("skinIndex", new BufferAttribute(whole.bones, 4));
   geometry.setAttribute("skinWeight", new BufferAttribute(whole.shares, 4, true));
+  /// Трикутники, на які лягає волосся: без голови й крил.
+  geometry.userData.drape = drape;
   const ownHead = packs.findIndex(({ eyes }) => eyes?.length);
   if (ownHead >= 0 && cages.author) yield* tuckOwnNeck(geometry, packs[ownHead], counts.slice(0, ownHead).reduce((sum, value) => sum + value, 0));
   return geometry;
@@ -139,8 +146,22 @@ function placeWings({ extras = [] }: WearPack, spots: Float32Array, cage: Cage):
   return spots.map((value, at) => (value - [0, y, z][at % 3]) * size + seat[at % 3]);
 }
 
+/// Цикл замість Float32Array.from із функцією: той удесятеро повільніший, а клаптів тут сотні тисяч.
+function scaleValues(values: ArrayLike<number>, step: number): Float32Array {
+  const scaled = new Float32Array(values.length);
+  for (let at = 0; at < scaled.length; at += 1) scaled[at] = values[at]! * step;
+  return scaled;
+}
+
+/// Власні кістки кожної речі стають у загальному скелеті після кісток попередніх.
+function shiftBones(bones: ArrayLike<number>, shared: number, ahead: number): Uint8Array {
+  const shifted = new Uint8Array(bones.length);
+  for (let at = 0; at < shifted.length; at += 1) shifted[at] = bones[at]! < shared ? bones[at]! : bones[at]! + ahead;
+  return shifted;
+}
+
 export function readRests(pack: WearPack, head: Cage | null): Float32Array {
-  const spots = Float32Array.from(pack.read("rests"), (value) => value * pack.offsetStep);
+  const spots = scaleValues(pack.read("rests"), pack.offsetStep);
   if (pack.space === "head" && !pack.eyes) head?.push(spots);
   return spots;
 }
@@ -152,7 +173,9 @@ function* placeWear(pack: WearPack, cages: WearCages, headPlace: Matrix4, hem?: 
   if (waistCut && (pack.slot === "torso" || pack.slot === "legs")) cinchWaist(spots, waistCut);
   if (pack.slot === "wings") return placeWings(pack, spots, cages.body);
   const cage = pack.space !== "head" ? cages.body : pack.eyes ? null : cages.head;
+  const rests = cages.chest && cage === cages.body ? spots.slice() : null;
   if (cage) yield* cage.pushSteps(spots);
+  if (rests) yield* followChest(spots, rests, cages.chest!, cages.feminine ?? 0);
   if (pack.space !== "head") return spots;
   const author = pack.eyes && cages.author;
   const worn = author && spots.map((value, at) => value * author.size + author.move[at % 3]);
@@ -166,6 +189,26 @@ function* placeWear(pack: WearPack, cages: WearCages, headPlace: Matrix4, hem?: 
   }
   return spots;
 }
+
+/// Клітка одягу широка: згладжує груди в бочку. Спереду на грудях тканина йде за жіночим тілом щільнішою кліткою.
+function* followChest(spots: Float32Array, rests: Float32Array, chest: Cage, feminine: number): Generator<void, void> {
+  const near: number[] = [];
+  const shares: number[] = [];
+  for (let at = 0; at < rests.length / 3; at++) {
+    const share = CHEST_FOLLOW * feminine * findChestShare(rests[at * 3]!, rests[at * 3 + 1]!, rests[at * 3 + 2]!);
+    if (share > 0) near.push(at), shares.push(share);
+  }
+  const close = new Float32Array(near.flatMap((at) => [rests[at * 3]!, rests[at * 3 + 1]!, rests[at * 3 + 2]!]));
+  yield* chest.pushSteps(close);
+  near.forEach((at, index) => {
+    for (let axis = 0; axis < 3; axis++) spots[at * 3 + axis] += (close[index * 3 + axis]! - spots[at * 3 + axis]!) * shares[index]!;
+  });
+}
+
+export const findChestShare = (x: number, y: number, z: number) =>
+  MathUtils.smoothstep(y, 1.13, 1.19) * (1 - MathUtils.smoothstep(y, 1.39, 1.45)) * (1 - MathUtils.smoothstep(Math.abs(x), 0.17, 0.21)) * MathUtils.smoothstep(z, -0.02, 0.04);
+
+const CHEST_FOLLOW = 0.85;
 
 /// Низ шиї йде за тілом, під комір; морда попереду — за головою.
 const findNeckShare = (y: number, z: number) => (1 - MathUtils.smoothstep(y, 0.62, 0.68)) * (1 - MathUtils.smoothstep(z, 0.07, 0.1));
@@ -215,7 +258,12 @@ export function buildProp(pack: PropPack): BufferGeometry {
   return geometry.setIndex(new BufferAttribute(Uint32Array.from(pack.read("index")), 1));
 }
 
-const readUvs = ({ uvLow, uvSpan, read }: WearPack | PropPack) => Float32Array.from(read("uvs"), (value, at) => uvLow[at % 2] + (value / 32767) * uvSpan[at % 2]);
+function readUvs({ uvLow, uvSpan, read }: WearPack | PropPack): Float32Array {
+  const packed = read("uvs");
+  const uvs = new Float32Array(packed.length);
+  for (let at = 0; at < uvs.length; at += 1) uvs[at] = uvLow[at % 2]! + (packed[at]! / 32767) * uvSpan[at % 2]!;
+  return uvs;
+}
 
 /// Нормалі взяті з докладної моделі, тож спрощена сітка затінюється так само.
 function putCloth(geometry: BufferGeometry, { normals, uvs, kinds, shades }: { normals: Int8Array; uvs: Float32Array; kinds: Uint8Array; shades: Uint8Array }): BufferGeometry {
@@ -235,7 +283,7 @@ export function placeHead(core: HeroCore, body: HeroBody, { size, joint, long, m
 
 /// Обличчя цього героя у власному просторі голови: риси — суміш виліплених форм.
 export function shapeHead(pack: HeadPack, packs: readonly HeadMorphs[], shares: Readonly<Record<string, number>>): HeadShape {
-  const plain = Float32Array.from(pack.read("rests"), (value) => value * pack.restStep);
+  const plain = scaleValues(pack.read("rests"), pack.restStep);
   const normals = pack.read("normals") as Int8Array;
   const list = Object.entries(shares).filter(([, share]) => share).map(([name, share]) => ({ name, share }));
   if (!list.length) return { rests: plain, plain, normals, eyes: pack.eyes };
@@ -263,9 +311,12 @@ function turnNormals(pack: HeadPack, plain: Float32Array, rests: Float32Array, n
 
 /// Нижче цієї висоти під чужою головою лишаються людські груди: їх видно в розрізі коміра.
 const CHEST_TOP = 0.605;
+/// Чужа шия вужча за людську: трапецію обабіч неї лишаємо, інакше на голих плечах діра.
+const NECK_SIDE = 0.055;
+const SHOULDER_TOP = 0.645;
 const showsBust = (packs: readonly WearPack[]) => {
   const [collar, isFaceless] = [Math.max(0, ...packs.map(({ closed }) => closed ?? 0)), packs.some(({ eyes }) => eyes)];
-  return (height: number) => height >= collar && (!isFaceless || height < CHEST_TOP);
+  return (side: number, height: number) => height >= collar && (!isFaceless || height < CHEST_TOP || (Math.abs(side) > NECK_SIDE && height < SHOULDER_TOP));
 };
 
 /// Обличчя — ціле й не розтягується; шия та груди плавно переходять у тіло.
@@ -283,10 +334,14 @@ export function* buildBust(core: HeroCore, body: HeroBody, bodyNormals: Float32A
   const hidden = isCovered && markCovered(pack.read("rests"), pack.restStep, isCovered, pack.size, pack.move);
   const whole = pack.read("index");
   const index = Uint32Array.from(hidden ? dropCovered(whole, Uint8Array.from(corners, (corner) => hidden[corner])) : whole);
-  let shown = index.filter((_, at) => isShown(rests[corners[index[at - (at % 3)]] * 3 + 1]));
+  let shown = index.filter((_, at) => {
+    const spot = corners[index[at - (at % 3)]] * 3;
+    return isShown(rests[spot], rests[spot + 1]);
+  });
   if (cloth) {
     yield;
-    const buried = yield* tuckSkin({ spots: bound.spots, normals, faces: shown.map((corner) => corners[corner]) }, cloth);
+    const faces = shown.map((corner) => corners[corner]);
+    const buried = yield* tuckSkin({ spots: bound.spots, normals, faces }, cloth);
     shown = Uint32Array.from(dropCovered(shown, Uint8Array.from(corners, (corner) => buried[corner])));
   }
   const spread = <T extends Float32Array | Uint8Array | Uint16Array | Int8Array>(values: ArrayLike<number>, into: T, width: number): T => {
@@ -304,17 +359,69 @@ export function* buildBust(core: HeroCore, body: HeroBody, bodyNormals: Float32A
   return geometry.setIndex(new BufferAttribute(shown, 1));
 }
 
-/// Лишає тільки ту шкіру, якої не закрили одяг і голова.
-export function keepBareSkin(core: HeroCore, hides: readonly ArrayLike<number>[]): Uint32Array {
-  const hidden = new Uint8Array(core.spots.length / 3);
-  for (const ids of hides) for (let at = 0; at < ids.length; at += 1) hidden[ids[at]] = 1;
-  const kept: number[] = [];
-  for (let at = 0; at < core.index.length; at += 3) {
-    const face = [core.index[at], core.index[at + 1], core.index[at + 2]];
-    if (!face.every((corner) => hidden[core.corners[corner]])) kept.push(...face);
+/// Край крою на грудях трохи вдавлює тіло: шкіра над ним ледь здіймається, а під краєм лягає тінь.
+function* pressAlongEdge(spots: Float32Array, rests: ArrayLike<number>, normals: ArrayLike<number>, faces: ArrayLike<number>, covered: Uint8Array): Generator<void, Uint8Array> {
+  const contact = new Uint8Array(covered.length);
+  const shown = [...new Set(Array.from(faces))];
+  const under = shown.filter((spot) => covered[spot]);
+  for (const [order, spot] of shown.entries()) {
+    if (order % 256 === 0) yield;
+    const at = spot * 3;
+    const share = findChestShare(rests[at]!, rests[at + 1]!, rests[at + 2]!);
+    if (!share) continue;
+    /// Під тканиною тінь повна: інакше трикутник на самому краї висвітлює її до нуля.
+    if (covered[spot]) { contact[spot] = Math.round(255 * share); continue; }
+    let nearest = Infinity;
+    for (const other of under) nearest = Math.min(nearest, (spots[other * 3]! - spots[at]!) ** 2 + (spots[other * 3 + 1]! - spots[at + 1]!) ** 2 + (spots[other * 3 + 2]! - spots[at + 2]!) ** 2);
+    const touch = share * (1 - MathUtils.smoothstep(Math.sqrt(nearest), ...EDGE_REACH));
+    const swell = (EDGE_SWELL * touch) / Math.hypot(normals[at]!, normals[at + 1]!, normals[at + 2]!);
+    for (let axis = 0; axis < 3; axis++) spots[at + axis]! += normals[at + axis]! * swell;
+    contact[spot] = Math.round(255 * touch);
   }
-  return Uint32Array.from(kept);
+  return contact;
 }
+
+/// У метрах: де тінь біля краю повна й де вже зникає.
+const EDGE_REACH = [0.012, 0.032] as const;
+const EDGE_SWELL = 0.0032;
+
+const listFaces = (core: HeroCore) => Array.from({ length: core.index.length / 3 }, (_, at) => [core.index[at * 3], core.index[at * 3 + 1], core.index[at * 3 + 2]]);
+
+function markSpots(core: HeroCore, hides: readonly ArrayLike<number>[], hidden = new Uint8Array(core.spots.length / 3)): Uint8Array {
+  for (const ids of hides) for (let at = 0; at < ids.length; at += 1) hidden[ids[at]] = 1;
+  return hidden;
+}
+
+// Погруддя голови накриває трохи менше, ніж ховає: крайнє кільце шкіри лишаємо, інакше на плечах дірки.
+function trimRim(core: HeroCore, faces: number[][], hidden: Uint8Array) {
+  const inner = hidden.slice();
+  for (const face of faces) if (face.some((corner) => !hidden[core.corners[corner]])) for (const corner of face) inner[core.corners[corner]] = 0;
+  return inner;
+}
+
+/// Лишає тільки ту шкіру, якої не закрили одяг і голова.
+export function keepBareSkin(core: HeroCore, head: ArrayLike<number>, wear: readonly ArrayLike<number>[]): Uint32Array {
+  const faces = listFaces(core);
+  const hidden = markSpots(core, wear, trimRim(core, faces, markSpots(core, [head])));
+  return Uint32Array.from(faces.filter((face) => !face.every((corner) => hidden[core.corners[corner]])).flat());
+}
+
+/// Виріз пошитий на чоловічому тілі: на жіночому частина відкритої шкіри зʼїжджає під тканину й стирчить крізь неї.
+export function* tuckChest(core: HeroCore, rests: ArrayLike<number>, spots: Float32Array, normals: Float32Array, index: Uint32Array, cloth: BufferGeometry): Generator<void, { index: Uint32Array; contact: Uint8Array }> {
+  const chest: number[] = [];
+  for (let at = 0; at < index.length; at += 3) {
+    const spot = core.corners[index[at]] * 3;
+    if (findChestShare(rests[spot]!, rests[spot + 1]!, rests[spot + 2]!) > 0) chest.push(core.corners[index[at]], core.corners[index[at + 1]], core.corners[index[at + 2]]);
+  }
+  const covered = new Uint8Array(spots.length / 3);
+  const buried = yield* tuckSkin({ spots, normals, faces: chest }, cloth, CHEST_DEEPEST, covered);
+  const contact = yield* pressAlongEdge(spots, rests, normals, chest, covered);
+  const isChest = new Set(chest);
+  return { index: Uint32Array.from(dropCovered(index, Uint8Array.from(core.corners, (spot) => Number(isChest.has(spot) && buried[spot])))), contact };
+}
+
+/// Наскільки груди можуть виступати крізь крій, у метрах.
+const CHEST_DEEPEST = 0.03;
 
 /// Точки волосин у метрах, по чотири числа на точку. share — яку частку повної зачіски відкрити: решти на цій відстані не видно.
 export function readStrandSpots(pack: StrandPack | CardPack, share: number): Float32Array {

@@ -4,7 +4,7 @@ import type { EffectCue, EffectPlayer, EffectRun, SustainedAura } from "../effec
 import { insist } from "../insist";
 import type { WorldBase } from "./world-extension";
 
-const NO_RUN: EffectRun = { impact: 0, end: 0, cancel: () => undefined };
+const NO_RUN: EffectRun = { impact: 0, end: 0, targetImpacts: {}, cancel: () => undefined };
 /// Довше вхід на ефекти не чекає: світ відкривається без них, а зони зʼявляться, коли ефекти доїдуть.
 const STANDING_WAIT_MS = 6_000;
 

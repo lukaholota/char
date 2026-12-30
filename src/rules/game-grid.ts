@@ -72,8 +72,11 @@ const ARROW_DIRECTIONS: Record<string, TokenPosition> = { ArrowLeft: { x: -1, y:
 const FREE_ARROW_STEP = 0.02;
 
 /// На сітці стрілка зсуває рівно на клітинку: менший крок знап повертав би токен назад.
-export function findTokenArrowStep(key: string, frame: MapFrame | null): TokenPosition | null {
-  const direction = ARROW_DIRECTIONS[key];
+/// Мапу повернуто на чверть за годинниковою стрілкою, а стрілка на клавіатурі має лишатися напрямком на екрані.
+const QUARTER_TURNED_KEYS: Record<string, string> = { ArrowRight: "ArrowUp", ArrowUp: "ArrowLeft", ArrowLeft: "ArrowDown", ArrowDown: "ArrowRight" };
+
+export function findTokenArrowStep(key: string, frame: MapFrame | null, isTurned = false): TokenPosition | null {
+  const direction = ARROW_DIRECTIONS[isTurned ? (QUARTER_TURNED_KEYS[key] ?? key) : key];
   if (!direction) return null;
   const cell = frame ? { x: 1 / frame.grid.columns, y: 1 / findRowsPerColumn(frame) } : { x: FREE_ARROW_STEP, y: FREE_ARROW_STEP };
   return { x: direction.x * cell.x, y: direction.y * cell.y };

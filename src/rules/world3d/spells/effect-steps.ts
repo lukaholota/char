@@ -23,9 +23,12 @@ export type CloudStep = Moment & Condition & Place & { kind: "cloud"; look: Clou
 /// chip — не іскра, а непрозорий шматок речовини, що перевертається в польоті.
 export type Chip = "card" | "leaf" | "petal" | "feather" | "blade" | "coin" | "grain" | "shard";
 export type SparksStep = Moment & Condition & Place & { kind: "sparks"; form: "ball" | "cone" | "rise" | "fan" | "swirl" | "inward"; opensMs?: number; amount: number; speed: number; pull: number; size: number; tint: keyof EffectPalette; chip?: Chip };
-/// meters — кристали виростають колом довкола цілі, а не по всій зоні.
-export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number };
-export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze"; meters: number | null; opensMs?: number };
+/// З чого брили; без назви — лід.
+export type CrystalMatter = "ice" | "stone" | "molten";
+/// meters — гроно довкола цілі, а не по всій зоні; course path — хід по землі від заклинача, що кінчається гроном біля цілі.
+/// breaks — наприкінці брили розлітаються на скалки, а не просто осідають.
+export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number; course?: "path"; matter?: CrystalMatter; breaks?: boolean };
+export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze" | "cracks"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
 /// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником.

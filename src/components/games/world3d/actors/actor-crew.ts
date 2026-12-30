@@ -1,6 +1,7 @@
-import { Group, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { Color, Group, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { offerReopeningOnce } from "@/lib/offline/offer-reopening";
 import { findActorBody } from "@/rules/world3d/actor-body";
+import { readBlow } from "@/rules/world3d/combat/impacts";
 import { buildModelKey, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import type { RoofNode, StairsNode, WorldNode } from "@/rules/world3d/nodes";
 import type { WorldPath } from "@/rules/world3d/path";
@@ -28,7 +29,7 @@ import { FIRST_LEVEL, ModelFigure, type ActorModel } from "./model-figure";
 import type { WorldPerson } from "./people";
 import { PortraitFigure } from "./portrait-figure";
 import { PortraitYard } from "./portrait-yard";
-import { STANDING, takePosture } from "./posture";
+import { isProne, STANDING, takePosture } from "./posture";
 import { RingField } from "./ring-field";
 import { buildHeroSamples } from "./hero-samples";
 import { isWalkAlive, Walk } from "./walk";
@@ -40,6 +41,8 @@ export type CrewActor = {
   shadedSpot: Vector3;
   /// Поверхня води, на якій пливе чи щойно плив герой, і наскільки вище за спот лежить його кільце.
   waterTop: number; lift: number;
+  /// На скільки літун уже піднявся над місцем; null — щойно з'явився й висить одразу.
+  hoverRise: number | null;
   supportId: string | null;
   /// Наскільки намальована опора вища за спот і як на ній лежить кільце. null — герой щойно став сюди.
   footing: { raise: number; ring: number; tilt: Quaternion } | null;
@@ -52,7 +55,11 @@ export type CrewActor = {
   owedSeconds: number;
   /// Лише в власного героя.
   shape: BuriedShape | null;
+  /// Удар, який фігура зараз відчуває: її місце на полі від нього не міняється.
+  blow?: (Blow & { at: number }) | null;
 };
+/// way — одиничний напрямок від удару, tint — спалах у мить дотику.
+export type Blow = { stopSeconds: number; kickMeters: number; way: Vector3; tint: Color };
 type Marks = { selectedKey: string | null; hoveredKey: string | null; targetKeys: ReadonlySet<string> };
 type Props = { stage: WorldStage; overlay: HTMLElement; isCalm: boolean; isEconomy?: boolean; wake: () => void };
 
@@ -65,6 +72,8 @@ const FACE_SECONDS = 1.6;
 /// Частка кадру від середини: герой на самому краю не має то відкривати, то закривати свою будівлю.
 const FRAME_EDGE = { enter: 0.95, leave: 1.1 };
 const RING_RATE = 10;
+/// Від такого підйому фігура летить, а не стоїть; нижче ноги ще дістають землі.
+const [HOVER_RATE, HOVERING_FROM] = [4, 0.25];
 /// На стільки метрів довкола споту шукаємо нахил даху.
 const SLOPE_REACH = 0.3;
 /// Рвані краї соломʼяних рядів стирчать над її середнім рівнем і ховали б шматки кільця.
@@ -74,6 +83,9 @@ const UP = new Vector3(0, 1, 0);
 /// Знімок кімнати може випередити подію журналу; запас на випадок, коли її взагалі не буде.
 const EVENT_GRACE_SECONDS = 0.6;
 const HOLD_LIMIT_SECONDS = 10;
+/// Нуль часу зламав би тканину й пружини: завмерла фігура живе ледь-ледь.
+const FROZEN_SECONDS = 1 / 240;
+const FLASH = new Color();
 
 /// Хто впав чи довантажився на місці, не рухається, тож тіні від ліхтарів час від часу оновлюємо всім.
 const LAMP_SHADOW_REST_SECONDS = 2;
@@ -212,6 +224,11 @@ export class ActorCrew {
     if (person) this.dress(actor, person);
   }
 
+  strike(key: string, blow: Blow) {
+    const actor = this.actors.get(key);
+    if (actor) actor.blow = { ...blow, at: 0 };
+  }
+
   /// true — хтось рухається, і кадр не можна пропускати.
   update(seconds: number, camera: PerspectiveCamera, cameraPitch: number, size: { width: number; height: number }, wind: Vector3): boolean {
     let isMoving = false;
@@ -223,16 +240,19 @@ export class ActorCrew {
     if (isLampShadowDue) this.lampShadowSeconds = 0;
     for (const actor of this.actors.values()) {
       const isWalking = this.step(actor, seconds);
-      if (isWalking || actor.holdSeconds > 0) isMoving = true;
+      if (isWalking || actor.holdSeconds > 0 || actor.blow) isMoving = true;
       if (actor.holdSeconds > 0 && (actor.holdSeconds -= seconds) <= 0) this.release(actor.key);
       /// Своїх героїв та істот гравець бачить завжди, хоч би який поверх розрізала камера.
       const isCut = !actor.person.isMine && this.props.stage.cutaway.isPointHidden([actor.spot.x * 1000, actor.spot.y * 1000 + 100, actor.spot.z * 1000]);
       const isSeen = !isCut && actor.key !== this.hiddenKey;
       actor.place.visible = isSeen;
-      const { y, way, top } = findAfloat(this.props.stage.space, actor.spot, actor.figure.height, actor.view.mode);
+      const afloat = findAfloat(this.props.stage.space, actor.spot, actor.figure.height, actor.view.mode);
+      const { y, top } = afloat;
       const step = y === actor.spot.y ? this.findStepOn(actor.supportId, actor.spot) : null;
       const raise = this.takeFooting(actor, step, top !== undefined, isWalking, seconds);
-      const spot = y + raise === actor.spot.y ? actor.spot : actor.spot.clone().setY(y + raise);
+      const rise = this.takeHover(actor, y + raise, top, seconds);
+      const way = rise > HOVERING_FROM ? "fly" : afloat.way;
+      const spot = y + raise + rise === actor.spot.y ? actor.spot : actor.spot.clone().setY(y + raise + rise);
       if (isLampShadowDue || isSeen !== actor.figure.root.visible || !spot.equals(actor.shadedSpot)) this.moveLampShadow(actor, spot);
       this.floatRing(actor, top, seconds);
       if (isSeen) this.drapeRing(actor, Boolean(step?.stride));
@@ -241,9 +261,10 @@ export class ActorCrew {
       actor.figure.root.visible = isSeen;
       if (isSeen) standing.push(actor);
       actor.owedSeconds += seconds;
-      const isResting = isSeen && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
+      const felt = this.feelBlow(actor, seconds);
+      const isResting = isSeen && !felt && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
       if (!isResting) {
-        actor.figure.update({ spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, actor.owedSeconds);
+        actor.figure.update({ spot: felt ? spot.clone().add(felt.kick) : spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, felt?.isFrozen ? FROZEN_SECONDS : actor.owedSeconds);
         actor.owedSeconds = 0;
       }
       if (actor.person.tone === "own") this.showShape(actor, isSeen && isBuried(actor, camera.position, this.props.stage));
@@ -254,6 +275,16 @@ export class ActorCrew {
     this.props.stage.waters.follow(swimmers);
     this.props.stage.contacts?.follow(standing, this.props.stage.space, this.props.stage.world.findRoofTop);
     return isMoving;
+  }
+
+  private feelBlow(actor: CrewActor, seconds: number): { kick: Vector3; isFrozen: boolean } | null {
+    const { blow } = actor;
+    if (!blow) return null;
+    const { isFrozen, flashShare, kickShare, isOver } = readBlow(blow.at, blow.stopSeconds);
+    actor.figure.glow?.(FLASH.copy(blow.tint).multiplyScalar(flashShare));
+    blow.at += seconds;
+    if (isOver) actor.blow = null;
+    return { kick: blow.way.clone().multiplyScalar(blow.kickMeters * kickShare), isFrozen };
   }
 
   /// Обраний, далі свій герой, далі той, чий хід, — лише ті, хто в кадрі.
@@ -319,6 +350,16 @@ export class ActorCrew {
     actor.lift = Math.abs(wanted - actor.lift) < 0.01 ? wanted : MathUtils.damp(actor.lift, wanted, RING_RATE, seconds);
     actor.place.position.copy(actor.spot).y += actor.lift + (actor.footing?.ring ?? 0);
     actor.ring.float(actor.lift > 0);
+  }
+
+  /// Скільки ще підняти літуна, щоб він висів над землею чи водою; збитий падає, той, хто й так у небі, лишається, де був.
+  private takeHover(actor: CrewActor, y: number, waterTop: number | undefined, seconds: number): number {
+    const { view: { hoverMm }, person, spot } = actor;
+    if (!hoverMm) return 0;
+    const isGrounded = person.isDown || isProne(person);
+    const wanted = isGrounded ? 0 : Math.max(0, (waterTop ?? this.findGround(spot.x, y, spot.z)) + hoverMm / 1000 - y);
+    actor.hoverRise = MathUtils.damp(actor.hoverRise ?? wanted, wanted, HOVER_RATE, seconds);
+    return actor.hoverRise;
   }
 
   /// Скільки додати до рівного схилу правил: хто стоїть — стоїть на сходинці, хто йде — пливе посередині між ними. Кільце лягає на ребра сходинок або на схил, а на воді лишається рівним.
@@ -490,7 +531,7 @@ export class ActorCrew {
     const radius = findActorBody(view.size).radius / 1000;
     const actor: CrewActor = {
       key: view.key, view, person, figureKey, figure: this.stand(build()), place, radius, ring: new ActorRing(place, radius, person.tone, this.rings),
-      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, shape: null, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
+      label: new ActorLabel(this.props.overlay), spot: new Vector3(), shadedSpot: new Vector3(), yaw: MathUtils.degToRad(view.facing), waterTop: 0, lift: 0, hoverRise: null, shape: null, supportId: view.supportId, footing: null, walk: isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null, faces: null, holdSeconds: 0, owedSeconds: THRIFTY_REST_SECONDS,
     };
     this.settleSpot(actor);
     this.props.stage.scene.add(place);

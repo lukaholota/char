@@ -85,6 +85,8 @@ export function linkHead(pack: object, plain: ArrayLike<number>) {
 const HEAD_LINKS = new WeakMap<object, { wide: CageLinks; lids: CageLinks }>();
 
 /// Зсуває точки речі разом із ділянкою тіла поруч: сусідні точки тканини рухаються разом за будь-якої статури.
+export const linkChest = (rests: ArrayLike<number>, count: number) => new CageLinks(rests, count, 0.012, 0.01, 0.008);
+
 export class Cage {
   private readonly moves = new Map<number, readonly [number, number, number]>();
 

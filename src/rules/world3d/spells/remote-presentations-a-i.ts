@@ -71,7 +71,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     toss("coin", "targets", "rise", 22, 3.2, 0.095, { lasts: 1700, pull: 6 }), toss("leaf", "targets", "swirl", 12, 1, 0.1, { lasts: 2400, pull: -0.1, tint: "edge" }), leave("pool", "targets", 0.8, 2000), lightUp("targets", 1.6, 3, 500),
   ]),
   "frostbite": present("curse", FROST, [
-    onHit({ kind: "veil", from: "impact", at: 0, lasts: 3000, coat: "rime" }), { kind: "crystals", from: "impact", at: 0, lasts: 3000, opensMs: 260, amount: 5, size: 0.42, meters: 0.5, when: "hit" },
+    onHit({ kind: "veil", from: "impact", at: 0, lasts: 3000, coat: "rime" }), { kind: "crystals", from: "impact", at: 0, lasts: 3000, opensMs: 260, amount: 6, size: 0.8, meters: 0.5, breaks: true, when: "hit" },
     toss("shard", "targets", "ball", 9, 1.6, 0.07, { lasts: 1300, pull: 7, tint: "core", when: "hit" }), burst("targets", "inward", 20, 1.3, { pull: 0, tint: "core" }), onHit(leave("frost", "targets", 0.95, 3400, 500)),
   ], [say("frost-hit", "targets", 0.65, { when: "hit" }), say("ice-settle", "targets", 0.4, { at: 420, when: "hit" })]),
   "grasping-ghost": buildShot(paint("#eafff4", "#8fd0b8", "#3f7a72", "#101e1e"), [0, 90, 180].map((at) => ({ ...fly("wander", "void", 0.12, 640, 14, { maxMs: 650 }), at })), "spirits-rise", [
@@ -89,9 +89,10 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     leave("scorch", "targets", 1.4, 4200, 200), lightUp("targets", 3.2, 7, 600),
   ], [cast("fire-gather", 0.4), say("fire-burst", "targets", 0.8)]),
   "ice-knife": buildShot(FROST, fly("straight", "shaft", 0.02, 130, 13, { minMs: 300, maxMs: 620, carries: { chip: "shard", size: 0.3 } }), "frost-gather", [
-    onHit({ kind: "slash", from: "impact", at: 0, lasts: 220, form: "thrust", size: 0.6 }), toss("shard", "targets", "ball", 26, 6, 0.09, { at: 90, pull: 7, tint: "core" }),
+    { kind: "crystals", from: "impact", at: 0, lasts: 1500, opensMs: 160, amount: 14, size: 1.3, course: "path", breaks: true },
+    onHit({ kind: "slash", from: "impact", at: 0, lasts: 220, form: "thrust", size: 0.6 }), toss("shard", "targets", "ball", 18, 6, 0.09, { at: 90, pull: 7, tint: "core" }),
     burst("targets", "ball", 22, 6, { at: 90, pull: 6, size: 0.026, tint: "core" }), { ...leave("frost", "targets", 1.6, 3600, 220), at: 90 },
-  ], [say("pierce-hit", "targets", 0.5, { when: "hit" }), say("frost-blast", "targets", 0.6, { at: 90 })]),
+  ], [say("pierce-hit", "targets", 0.5, { when: "hit" }), say("frost-blast", "targets", 0.6, { at: 90 }), say("ice-settle", "targets", 0.5, { at: 1400 })]),
 };
 
 /// 2024: рука холоду торкається впритул, а не летить.

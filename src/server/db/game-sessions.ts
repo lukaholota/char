@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Prisma, Ruleset } from "@prisma/client";
+import { Prisma, Ruleset } from "@prisma/client";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { prisma } from "@/lib/prisma";
 import { findSheetDarkvisions } from "@/server/db/game-world-hero-sheets";
@@ -24,6 +24,7 @@ import { buildSceneLightViews, parseDarkvisionLook, parseSceneLighting, type Dar
 import { isInActiveParty, selectPartyMembers } from "@/rules/game-room-heroes";
 import { buildSceneListItems, findHeroSceneId, findViewedSceneId, type GameSceneListItem } from "@/rules/game-scenes";
 import { buildMapCreatureViews, parseTokenNameMode, type MapCreatureView, type TokenNameMode } from "@/rules/game-map-creatures";
+import { findCreatureLookId, parseTokenImages, type TokenArt, type TokenImages } from "@/rules/token-images";
 import type { MapRuler } from "@/rules/map-ruler";
 import type { LiveTokenDrag } from "@/rules/live-token-drag";
 import { CONCENTRATION_EFFECT_KEY } from "@/rules/concentration";
@@ -61,6 +62,8 @@ export type GameSessionMemberView = {
   token: TokenPosition | null;
   tokenTransform: TokenTransform;
   isCutout: boolean;
+  tokenArt?: TokenArt;
+  tokenImages?: TokenImages;
   conditions: TokenConditions;
   lifeState: HeroLifeState;
   /// Хіти й натхнення для відкритого листа; лише майстру й гравцеві цього героя.
@@ -141,6 +144,10 @@ const succeed = <T,>(value: T) => ({ ok: true as const, value });
 
 export function buildAvatarUrl(portraitKey: string | null | undefined, userImage: string | null | undefined): string | null {
   return portraitKey ? buildMediaImageUrl(portraitKey, "thumbnail") : userImage || null;
+}
+
+export function buildHeroAvatarUrl(tokenImages: unknown, portraitKey: string | null | undefined, userImage: string | null | undefined): string | null {
+  return buildAvatarUrl(parseTokenImages(tokenImages)?.portrait ?? portraitKey, userImage);
 }
 
 export function buildMemberName(user: { id: number; displayName: string | null; name: string | null }): string {
@@ -236,18 +243,25 @@ export async function findGameSessionView(sessionId: number, viewerUserId: numbe
 
 /// Уся кімната для всіх глядачів одразу, зі схованим: назовні вона йде лише через buildSessionView.
 const readRoomFacts = createSharedRead(async (sessionId: number) => {
-  const [session, heroTokens, sceneTools] = await Promise.all([findSessionWithMembers(sessionId), findSceneHeroTokens(sessionId), findShownSceneTools(sessionId)]);
+  const [session, heroTokens, sceneTools, creatureTokenImages] = await Promise.all([findSessionWithMembers(sessionId), findSceneHeroTokens(sessionId), findShownSceneTools(sessionId), prisma.gameCreatureTokenImages.findMany({ where: { gameSessionId: sessionId } })]);
   if (!session) return null;
   const beastForms = session.members.flatMap((member) => member.pers?.wildshapes ?? []);
   const [findCreature, darkvisions] = await Promise.all([
     loadRoomCreatures([...session.mapCreatures, ...beastForms]),
     findSheetDarkvisions(session.members.flatMap((member) => member.persId ?? [])),
   ]);
-  return { session, heroTokens, sceneTools, findCreature, darkvisions };
+  return { session, heroTokens, sceneTools, findCreature, darkvisions, tokenSets: collectTokenSets(creatureTokenImages) };
 });
 type RoomFacts = NonNullable<Awaited<ReturnType<typeof readRoomFacts>>>;
 
-function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkvisions }: RoomFacts, viewerUserId: number): GameSessionView | null {
+function collectTokenSets(rows: { creatureKey: string; ruleset: Ruleset; customName: string; images: unknown }[]): Map<string, TokenImages> {
+  return new Map(rows.flatMap((row) => {
+    const images = parseTokenImages(row.images);
+    return images ? [[findCreatureLookId(row), images] as const] : [];
+  }));
+}
+
+function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkvisions, tokenSets }: RoomFacts, viewerUserId: number): GameSessionView | null {
   const me = session.members.find((member) => member.userId === viewerUserId && member.heroSlot === 0);
   if (!me) return null;
   const members = selectPartyMembers(session.members, session.activePartyId, viewerUserId);
@@ -257,7 +271,7 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkv
   const isGm = me.role === "GM";
   const viewedSceneId = findViewedSceneId({ activeSceneId: session.activeSceneId, openSceneId: me.openSceneId });
   const buildSceneCreatures = (sceneId: number | null) =>
-    buildMapCreatureViews(session.mapCreatures.filter((creature) => creature.gameSceneId === sceneId), findCreature, isGm, myHeroIds);
+    buildMapCreatureViews(session.mapCreatures.filter((creature) => creature.gameSceneId === sceneId), findCreature, isGm, myHeroIds, (creature) => tokenSets.get(findCreatureLookId(creature)) ?? null);
   const creatures = buildSceneCreatures(viewedSceneId);
   const combatSceneId = session.combatSceneId ?? session.activeSceneId;
   /// Бій на сцені, якої гравець не бачить, для нього не існує.
@@ -293,7 +307,8 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkv
       role: member.role as GameSessionRole,
       persId: member.persId,
       persName: member.pers?.name ?? null,
-      avatarUrl: buildAvatarUrl(member.pers?.portraitKey, member.user.image),
+      avatarUrl: buildHeroAvatarUrl(member.tokenImages, member.pers?.portraitKey, member.user.image),
+      ...buildHeroImages(member, isGm || member.userId === viewerUserId),
       isOnline: member.lastSeenAt !== null && now - member.lastSeenAt.getTime() < ONLINE_WINDOW_MS,
       token: member.persId !== null && !isTokenHiddenFromViewer({ userId: viewerUserId, isGm }, member, member.conditions) ? findHeroTokenPosition(tokenByHeroId.get(member.id), isGm) : null,
       tokenTransform: member.persId !== null ? findHeroTokenTransform(tokenByHeroId.get(member.id)) : DEFAULT_TOKEN_TRANSFORM,
@@ -342,6 +357,16 @@ function buildSessionView({ session, heroTokens, sceneTools, findCreature, darkv
 
 type SessionMembers = RoomFacts["session"]["members"];
 
+function buildHeroImages(member: SessionMembers[number], canEdit: boolean) {
+  const images = member.persId === null ? null : parseTokenImages(member.tokenImages);
+  if (!images) return {};
+  const buildUrl = (key: string | null | undefined) => (key ? buildMediaImageUrl(key, "thumbnail") : null);
+  return {
+    tokenArt: { url: buildUrl(images.map[0]) ?? buildAvatarUrl(member.pers?.portraitKey, member.user.image), isRound: false, lyingUrl: buildUrl(images.lying), fallenUrl: buildUrl(images.fallen) },
+    ...(canEdit ? { tokenImages: images } : {}),
+  };
+}
+
 /// Партії ділять персонажів; гравець без жодного героя йде з `name: null`, щоб майстер бачив, хто ще не обрав.
 function buildPartyHeroes(members: SessionMembers): PartyHeroView[] {
   const usersWithHeroes = new Set(members.flatMap((member) => (member.persId === null ? [] : [member.userId])));
@@ -356,7 +381,7 @@ function buildCombatHeroes(members: SessionMembers): Map<number, CombatHeroView>
   const heroes = new Map<number, CombatHeroView>();
   for (const member of members) {
     if (member.persId === null) continue;
-    heroes.set(member.persId, { persId: member.persId, userId: member.userId, name: member.pers?.name ?? buildMemberName(member.user), avatarUrl: buildAvatarUrl(member.pers?.portraitKey, member.user.image) });
+    heroes.set(member.persId, { persId: member.persId, userId: member.userId, name: member.pers?.name ?? buildMemberName(member.user), avatarUrl: buildHeroAvatarUrl(member.tokenImages, member.pers?.portraitKey, member.user.image) });
   }
   return heroes;
 }
@@ -404,6 +429,7 @@ function findSessionWithMembers(sessionId: number) {
           id: true,
           heroSlot: true,
           isCutout: true,
+          tokenImages: true,
           userId: true,
           role: true,
           persId: true,
@@ -614,10 +640,10 @@ export async function bindMemberPers(sessionId: number, userId: number, persId: 
   if (persId === null) {
     await prisma.$transaction([
       prisma.gameSessionMember.deleteMany({ where: { gameSessionId: sessionId, userId, heroSlot: { gt: 0 }, ...IN_ACTIVE_PARTY } }),
-      prisma.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, userId, heroSlot: 0, ...IN_ACTIVE_PARTY }, data: { persId } }),
+      prisma.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, userId, heroSlot: 0, ...IN_ACTIVE_PARTY }, data: { persId, tokenImages: Prisma.DbNull } }),
     ]);
   } else {
-    await prisma.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { persId } });
+    await prisma.gameSessionMember.update({ where: { gameSessionId_userId_heroSlot: { gameSessionId: sessionId, userId, heroSlot: 0 } }, data: { persId, ...(persId === membership.persId ? {} : { tokenImages: Prisma.DbNull }) } });
   }
   await announceHeroesChanged(sessionId);
   return succeed(null);
@@ -660,14 +686,14 @@ async function removeRoomHero(tx: Prisma.TransactionClient, hero: HeroRow) {
     return succeed(null);
   }
   await tx.gameSceneHeroToken.deleteMany({ where: { memberId: hero.id } });
-  await tx.gameSessionMember.update({ where: { id: hero.id }, data: { persId: null, isCutout: false, conditions: [], exhaustionLevel: 0 } });
+  await tx.gameSessionMember.update({ where: { id: hero.id }, data: { persId: null, isCutout: false, conditions: [], exhaustionLevel: 0, tokenImages: Prisma.DbNull } });
   return succeed(null);
 }
 
 async function addRoomHero(tx: Prisma.TransactionClient, mine: HeroRow[], hero: { persId: number; role: string; partyId: number | null }) {
   const firstRow = mine.find((row) => row.heroSlot === 0 && row.persId === null);
   if (firstRow) {
-    await tx.gameSessionMember.update({ where: { id: firstRow.id }, data: { persId: hero.persId, partyId: hero.partyId } });
+    await tx.gameSessionMember.update({ where: { id: firstRow.id }, data: { persId: hero.persId, partyId: hero.partyId, tokenImages: Prisma.DbNull } });
     return succeed(null);
   }
   const usedSlots = new Set(mine.map((row) => row.heroSlot));

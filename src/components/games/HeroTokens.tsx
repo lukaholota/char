@@ -6,7 +6,6 @@ import { moveGameTokenAction, transformHeroTokenAction } from "@/lib/actions/gam
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { cn } from "@/lib/utils";
 import { OFF_MAP_REACH, shiftTokenPosition, type TokenPosition } from "@/rules/game-map";
-import { findTokenArrowStep } from "@/rules/game-grid";
 import type { FloorId } from "@/rules/game-floors";
 import type { TokenNameMode } from "@/rules/game-map-creatures";
 import type { GameSessionMemberView, GameSessionView } from "@/server/db/game-sessions";
@@ -17,11 +16,12 @@ import { findCutoutOutlineClass, findHeroCutoutKey, useCutoutImage } from "./tok
 import { HeroConditionToggles, HeroConditionsDialog, HeroTokenLook } from "./HeroConditionsDialog";
 import { useRoomHeroSheetOpener } from "./use-room-hero-sheet";
 import { listSheetPersIds } from "@/rules/game-room-heroes";
-import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, isAboveThumbnail, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
+import { HIGHLIGHT_RING_CLASS, MapTokenSlot, OFF_FLOOR_CLASS, buildTokenSizeStyle, findArrowKeyStep, focusOnMousePress, isAboveThumbnail, findLabelWidth, hasTokenNames, snapTokenPosition, type GroupTokenLook, type PlacedToken, type TokenDrag, type TokenGroupBinding, type TokenLayout, type TokenOnBoard } from "./MapTokenSlot";
 import { useShareTokenDrag } from "./use-share-token-drag";
 import { SpotlightAura, findSpotlightRingClass, useIsHeroTurn } from "./combat-turn";
 import { TokenConditionMarks } from "./TokenConditionMarks";
-import { useIsTokenInvisible, useSpotlightStyle, useSpotlightControl } from "./use-token-conditions";
+import { useIsTokenInvisible, useShownConditions, useSpotlightStyle, useSpotlightControl } from "./use-token-conditions";
+import { buildPlainTokenArt, pickTokenArt } from "@/rules/token-images";
 import { NO_TOKEN_CONDITIONS, isTokenHiddenFromViewer } from "@/rules/token-conditions";
 import { TokenName } from "./TokenName";
 import { TokenShadowLayer, findPlacedTokenShadow } from "./TokenShadowLayer";
@@ -59,7 +59,6 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
   };
   const [walk, setWalk] = useState<Walk | null>(null);
   /// Гравець не проводить героя крізь стіну: токен лишається в останній точці, куди дійшов.
-  /// shortcut: стрілки на клавіатурі стін не перевіряють, додати, якщо гравці почнуть ними ходити.
   const findAllowedStep = (from: TokenPosition | null, to: TokenPosition | null) => (from && to && blocksMove?.(from, to) ? { at: from, isBlocked: true } : { at: to, isBlocked: false });
   const findWalkStart = (heroId: number, member: GameSessionMemberView) => (walk?.ghost.id === heroId && walk.at ? walk.at : moves.findPosition(member));
   const { ghost, bindToken } = useTokenDrag(
@@ -116,9 +115,12 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
   const renderToken = (member: GameSessionMemberView, size: string | number, onBoard: TokenOnBoard | null, handles: ReactNode = null) => {
     const isPlaced = moves.findPosition(member) !== null;
     const onKeyDown = (event: KeyboardEvent) => {
-      const step = findTokenArrowStep(event.key, layout.frame);
+      const step = findArrowKeyStep(event, layout.frame, isTurned());
       const position = moves.findPosition(member);
-      if (step && position) moves.showPosition(member, shiftTokenPosition(position, step, view.myRole === "GM" ? OFF_MAP_REACH : 0));
+      if (step && position) {
+        const to = shiftTokenPosition(position, step, view.myRole === "GM" ? OFF_MAP_REACH : 0);
+        moves.showPosition(member, findAllowedStep(position, to).at);
+      }
       else if ((event.key === "Enter" || event.key === " ") && !isPlaced) {
         const spot = layout.findFreeSpot();
         void moves.sendPosition(member, spot, findLandingFloor(member, spot));
@@ -131,7 +133,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
     };
     const onKeyUp = (event: KeyboardEvent) => {
       const position = moves.findPosition(member);
-      if (findTokenArrowStep(event.key, layout.frame) && position) void moves.sendPosition(member, snapTokenPosition(position, layout, HERO_CELLS));
+      if (findArrowKeyStep(event, layout.frame, false) && position) void moves.sendPosition(member, snapTokenPosition(position, layout, HERO_CELLS));
     };
     return (
       <TokenFace member={member} isMine={member.userId === view.myUserId} isDimmed={ghost?.id === member.heroId} size={size} nameMode={onBoard && !showsNames ? null : nameMode} onBoard={onBoard}>
@@ -144,7 +146,7 @@ export function useHeroTokens({ view, moves, layout, nameMode, selection, group,
               data-token-tap={onBoard ? findKey(member.heroId) : undefined}
               onKeyDown={onKeyDown}
               onKeyUp={onKeyUp}
-              {...bindToken(member.heroId)}
+              {...(onBoard ? focusOnMousePress(bindToken(member.heroId)) : bindToken(member.heroId))}
             />
             {handles}
           </>
@@ -220,10 +222,10 @@ function TokenFace({ member, isMine, isDimmed, size = TOKEN_SIZE_PX, nameMode = 
   return (
     <div className={cn("flex flex-col items-center", !children && "pointer-events-none", isInvisible && "opacity-50", isDimmed && "opacity-40")} title={name + describeBeastSuffix(member)}>
       <div className={cn("relative isolate rounded-full", onBoard?.isHighlighted && HIGHLIGHT_RING_CLASS)} style={buildTokenSizeStyle(size)}>
-        <TokenShadowLayer shadow={onBoard?.shadow} cutout={image.isCutout && image.cutoutSrc ? { src: image.cutoutSrc, sizes: `${Math.round(screenPx)}px` } : null} rotation={onBoard?.rotation ?? 0} />
+        <TokenShadowLayer shadow={onBoard?.shadow} cutout={image.isCutout && image.pictureSrc ? { src: image.pictureSrc, sizes: `${Math.round(screenPx)}px` } : null} rotation={onBoard?.rotation ?? 0} />
         <SpotlightAura style={spotlight} />
         <div className="h-full w-full" style={findTokenRotationStyle(onBoard?.rotation ?? 0)}>
-          <HeroPortrait image={image} name={name} screenPx={screenPx} frameClass={cn(lifeState.kind === "dead" && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={(lifeState.kind === "dying" || lifeState.kind === "down") ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass((lifeState.kind === "dying" || lifeState.kind === "down") ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
+          <HeroPortrait image={image} name={name} screenPx={screenPx} frameClass={cn(lifeState.kind === "dead" && !image.isStateArt && "opacity-50 grayscale", findSpotlightRingClass(isTurn, spotlight))} borderClass={(lifeState.kind === "dying" || lifeState.kind === "down") ? "border-rose-500" : isMine ? "border-arcane-300" : "border-white/70"} outlineClass={findCutoutOutlineClass((lifeState.kind === "dying" || lifeState.kind === "down") ? "dying" : isMine ? "mine" : "other", Boolean(onBoard?.isOutlined))} />
         </div>
         {lifeState.kind === "dead" ? <DownMark /> : null}
         {children}
@@ -248,19 +250,24 @@ const ROUND_FRAME = "border-2 shadow-lg shadow-black/50 ring-2 ring-slate-950/80
 /// У лотку токен завжди круглий; на мапі й під пальцем прозорий герой лишається прозорим.
 function useHeroImage(member: GameSessionMemberView, isOnBoard: boolean, screenPx: number) {
   const isCutoutChosen = useOptimistic(findHeroCutoutKey(member.heroId), member.isCutout);
+  const { conditions } = useShownConditions({ kind: "hero", id: member.heroId }, member.conditions);
+  const art = pickTokenArt(member.tokenArt ?? buildPlainTokenArt(member.avatarUrl), { isDown: member.lifeState.kind !== "up", conditions });
   const beastImageUrl = member.beastForm?.imageUrl ?? null;
-  const avatarUrl = beastImageUrl ?? (isAboveThumbnail(screenPx) && isMediaImageUrl(member.avatarUrl) ? buildFullSizeMediaUrl(member.avatarUrl) : member.avatarUrl);
-  const cutoutSrc = !beastImageUrl && isCutoutChosen && isOnBoard && isMediaImageUrl(avatarUrl) ? avatarUrl : null;
-  return { avatarUrl, cutoutSrc, ...useCutoutImage(cutoutSrc) };
+  const isStateArt = art.isState && !beastImageUrl;
+  const avatarUrl = beastImageUrl ?? (isAboveThumbnail(screenPx) && isMediaImageUrl(art.url) ? buildFullSizeMediaUrl(art.url) : art.url);
+  const canBeCutout = isCutoutChosen && isOnBoard;
+  const pictureSrc = !beastImageUrl && (canBeCutout || isStateArt) && isMediaImageUrl(avatarUrl) ? avatarUrl : null;
+  const { isCutout, inspectImage } = useCutoutImage(pictureSrc);
+  return { avatarUrl, pictureSrc, isStateArt, isCutout: isCutout && canBeCutout, inspectImage };
 }
 
 type HeroImage = ReturnType<typeof useHeroImage>;
 
-function HeroPortrait({ image: { avatarUrl, cutoutSrc, isCutout, inspectImage }, name, screenPx, frameClass, borderClass, outlineClass }: HeroPortraitProps) {
-  if (!cutoutSrc) return <GameAvatar src={avatarUrl} name={name} className={cn("h-full w-full", ROUND_FRAME, borderClass, frameClass)} />;
+function HeroPortrait({ image: { avatarUrl, pictureSrc, isStateArt, isCutout, inspectImage }, name, screenPx, frameClass, borderClass, outlineClass }: HeroPortraitProps) {
+  if (!pictureSrc) return <GameAvatar src={avatarUrl} name={name} className={cn("h-full w-full", ROUND_FRAME, borderClass, frameClass)} />;
   return (
-    <div className={cn("relative h-full w-full rounded-full", isCutout ? outlineClass : cn("overflow-hidden", ROUND_FRAME, borderClass), frameClass)}>
-      <ContentImage src={cutoutSrc} alt="" provenance="manual" fill sizes={`${Math.round(screenPx)}px`} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={isCutout ? "object-contain" : "object-cover"} />
+    <div className={cn("relative h-full w-full rounded-full", isCutout ? outlineClass : cn("overflow-hidden bg-slate-900", ROUND_FRAME, borderClass), frameClass)}>
+      <ContentImage src={pictureSrc} alt="" provenance="manual" fill sizes={`${Math.round(screenPx)}px`} draggable={false} onLoad={(event) => inspectImage(event.currentTarget)} className={isCutout || isStateArt ? "object-contain" : "object-cover"} />
     </div>
   );
 }

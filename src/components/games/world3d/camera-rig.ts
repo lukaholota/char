@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { findRiseSpeed, OPEN_VIEW, PAN_LIMIT, type ClearView } from "@/rules/world3d/camera-height";
+import { SHAKE_SECONDS } from "@/rules/world3d/combat/impacts";
 
 /// 15–85°: нижче камера лягає на землю, вище губиться, де верх кадру.
 const PITCH = { min: 0.262, max: 1.484 };
@@ -10,6 +11,8 @@ const CLEAR_RATE = 6;
 /// Скелю камера обходить швидше, ніж іде за пагорбом: інакше герой губиться довше за чверть секунди.
 const CLEAR_HURRY = 1.35;
 const ABOVE_GROUND = 0.6;
+/// Найбільший поштовх як частка відстані до цілі погляду: на екрані він однаковий зблизька й здалеку.
+const SHAKE_REACH = 0.008;
 
 export type Outlook = { target: Vector3; yaw: number; pitch: number; distance: number };
 
@@ -36,6 +39,7 @@ export class CameraRig {
   private isPlacedAnew = true;
   /// «Очима героя»: камера стоїть у точці очей і лише повертається.
   private eyes: { at: Vector3; pitch: number } | null = null;
+  private shaking: { strength: number; at: number } | null = null;
 
   get isInEyes() { return this.eyes !== null; }
 
@@ -111,6 +115,13 @@ export class CameraRig {
     return new Vector3(target.x + Math.sin(yaw) * flat, target.y + Math.sin(pitch) * distance, target.z + Math.cos(yaw) * flat);
   }
 
+  shake(strength: number) {
+    if (strength <= 0 || this.isCalm) return;
+    /// Кілька цілей одного удару: лишається найсильніший поштовх.
+    const alongside = this.shaking?.at === 0 ? this.shaking.strength : 0;
+    this.shaking = { strength: Math.max(strength, alongside), at: 0 };
+  }
+
   update(seconds: number) {
     const share = this.isCalm ? 1 : 1 - Math.exp(-seconds * EASE_RATE);
     const { now, want } = this;
@@ -124,8 +135,25 @@ export class CameraRig {
     now.distance += (distance - now.distance) * share;
     const isClearing = Math.abs(this.eased.lift - this.clear.lift) + Math.abs(this.eased.share - this.clear.share) > 1e-3;
     this.isMoving = isClearing || now.target.distanceToSquared(want.target) > 1e-5 || Math.abs(now.yaw - want.yaw) + Math.abs(now.pitch - pitch) > 1e-4 || Math.abs(now.distance - distance) > 1e-3;
-    if (this.eyes) return this.standInEyes(this.eyes);
-    this.place(this.camera, now, this.eased.lift);
+    if (this.eyes) this.standInEyes(this.eyes);
+    else this.place(this.camera, now, this.eased.lift);
+    this.tremble(seconds);
+  }
+
+  /// Зсув лягає поверх щойно поставленої камери, тож сам зникає й нікуди її не відносить.
+  private tremble(seconds: number) {
+    const { shaking } = this;
+    if (!shaking) return;
+    if (shaking.at >= SHAKE_SECONDS) {
+      this.shaking = null;
+      return;
+    }
+    const reach = shaking.strength * SHAKE_REACH * (this.eyes ? 1 : this.now.distance) * (1 - shaking.at / SHAKE_SECONDS);
+    this.camera.translateX(Math.cos(shaking.at * 190) * reach);
+    this.camera.translateY(Math.sin(shaking.at * 150) * reach);
+    this.camera.updateMatrixWorld();
+    shaking.at += seconds;
+    this.isMoving = true;
   }
 
   /// Там, де камера спиниться, а не де вона зараз.

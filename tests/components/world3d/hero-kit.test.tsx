@@ -43,7 +43,7 @@ vi.mock("@/components/games/world3d/hero/hero-library", () => ({
 }));
 vi.mock("@/components/games/world3d/motion/motion-clips", () => ({ loadMotionClips: async () => ({}), addActClips: async (_motion: unknown, _root: string, signal?: AbortSignal) => { await answer("motion-acts"); signal?.throwIfAborted(); } }));
 vi.mock("@/rules/world3d/heroes/head-bases", () => ({ findExpressionOwner: (head: string) => head }));
-vi.mock("@/components/games/world3d/hero/cage", () => ({ CageLinks: class {} }));
+vi.mock("@/components/games/world3d/hero/cage", () => ({ CageLinks: class {}, linkChest: () => ({}) }));
 
 const PARTS: HeroParts = { head: "human", figures: ["male"], face: null, strands: ["hair-crop", "lashes"], wear: ["coat"], props: ["sword"] };
 const waitForReal = setTimeout;

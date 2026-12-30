@@ -16,7 +16,7 @@ const buildKit = (load: () => Promise<unknown>) => ({ peek: () => null, load: vi
 
 const stubImages = () => {
   vi.stubGlobal("createImageBitmap", async () => ({ width: 2, height: 4, close: () => undefined }));
-  vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ drawImage: () => undefined, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) }); });
+  vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ clearRect: () => undefined, drawImage: () => undefined, getImageData: (_x: number, _y: number, width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) }) }); });
 };
 
 describe("поява героя, складники якого ще в дорозі", () => {
@@ -187,7 +187,7 @@ describe("карти героя", () => {
   it("крайні рядки шару тканини, змішані з сусіднім шаром, беруть сусідній рядок", async () => {
     vi.stubGlobal("fetch", async () => new Response(new Blob()));
     vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 8, close: () => undefined }));
-    vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ drawImage: () => undefined, getImageData: () => ({ data: Uint8ClampedArray.from([9, 1, 2, 7].flatMap((value) => Array(4).fill(value))) }) }); });
+    vi.stubGlobal("OffscreenCanvas", class { getContext = () => ({ clearRect: () => undefined, drawImage: () => undefined, getImageData: () => ({ data: Uint8ClampedArray.from([9, 1, 2, 7].flatMap((value) => Array(4).fill(value))) }) }); });
     const { data } = (await loadClothLayers("/cloth.webp", 2)).image;
     expect(Array.from(data!).filter((_, at) => at % 4 === 0)).toEqual([1, 1, 2, 2, 1, 1, 2, 2]);
   });

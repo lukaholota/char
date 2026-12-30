@@ -3,6 +3,8 @@ import { buildMediaImageUrl } from "@/lib/media-url";
 import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 import { listHiddenGroups } from "@/rules/world3d/combat/hidden-groups";
 import { findCreatureFolk } from "@/rules/world3d/creatures/creature-folk";
+import { findCreatureAura } from "@/rules/world3d/creatures/creature-aura";
+import { findHoverMm } from "@/rules/world3d/creatures/creature-hover";
 import { checkRecipe, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import { findCreatureModel } from "@/rules/world3d/creatures/creature-registry";
 import type { WorldNode, WorldUnderlay } from "@/rules/world3d/nodes";
@@ -61,6 +63,10 @@ function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: Readon
   const canMove = canCommandActor(actor, viewer);
   const move = readLiveMove(actor.row.lastMove as StoredMove | null, canMove);
   const creature = findShownCreature(actor);
+  const look = findShownLook(actor, suggestedLooks) ?? (model || creature ? null : findFolkLook(actor));
+  const hoverMm = creature || look ? findHoverMm(findStatblockRef(actor)?.creatureKey) : undefined;
+  /// Аура так само видає вид істоти, тож власна картинка майстра ховає й її.
+  const aura = actor.row.creature?.customImageKey ? undefined : findCreatureAura(findStatblockRef(actor)?.creatureKey);
   return {
     key: buildActorKey(actor.ref),
     at: actor.at,
@@ -72,9 +78,11 @@ function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: Readon
     size: actor.size,
     canMove,
     isFoe: !actor.isAlly,
-    look: findShownLook(actor, suggestedLooks) ?? (model || creature ? null : findFolkLook(actor)),
+    look,
     ...(model ? { model } : {}),
     ...(creature ? { creature } : {}),
+    ...(hoverMm ? { hoverMm } : {}),
+    ...(aura ? { aura } : {}),
     ...(stats ? { ability: toAbilityView(stats, actor, dashes) } : {}),
     move: move && cutUnseenStart(move, (at) => seesAt(actor, at), nodes),
   };

@@ -46,7 +46,7 @@ vec3 dyeCat(vec3 dye,float mask){
   if(catPart==1.) mask=min(mask,.5); float pale=kind<1.5?.08:kind<3.5?.62:kind<4.5?(head.y>.68||catPart>0.?0.:.22):.10; if(isBareCat()) return mix(coat*(1.+.42*min(findCatFolds()+.12,0.)),mask<.5?pink:vec3(.05,.022,.02),abs(mask-.5)*(mask<.5?.5:1.8));
   return mask<.5?mix(mix(coat,vec3(.80,.74,.64),pale),coat,mask*2.):mix(coat,vec3(.020,.013,.011),(mask-.5)*(light>.3?1.7:2.)); }`;
 
-/// uPelt: 1 — шерсть, 2 — пір'я; скільки плям, наскільки світле черево, маска барви тіла. uTall — зріст, метри. Маска: 0 — світле, .5 — барва гравця, 1 — темне.
+/// uPelt: 1 — шерсть, 1.25 — луска, 2 — пір'я; скільки плям, наскільки світле черево, маска барви тіла. uTall — зріст, метри. Маска: 0 — світле, .5 — барва гравця, 1 — темне.
 export const PELT_GLSL = /* glsl */ `varying vec3 vRest,vRestWay; uniform vec4 uPelt; uniform vec4 uPale; uniform float uTall; ${CAT_PARS}
 vec3 rollDice(vec3 cell){ return fract(sin(vec3(dot(cell,vec3(127.1,311.7,74.7)),dot(cell,vec3(269.5,183.3,246.1)),dot(cell,vec3(113.5,271.9,124.6))))*43758.5453); }
 /// На ребрі грані згладжування читає маску поза 0…1: без межі барва там яскравіша за сонце й розпливається плямою.
@@ -76,11 +76,22 @@ vec2 combNape(vec2 wool,vec2 own){ vec3 at=findHeadSpace(); return wool.y>.12&&w
 float layHackles(vec3 at){ vec2 comb=combBack(at); float lane=comb.x, down=comb.y; return layFeathers(vec2(lane/.0121,down/.0165+(findNoise(vec2(lane*95.,down*34.))-.5)*1.1))*1.6+(findNoise(vec2(lane*75.,down*11.))-.5)*.7; }
 /// feather — власна розгортка: окрема пір'їна (y від 2) має темний стрижень, шкіра до потилиці — дрібне пір'я морди, далі — довге.
 float findPlumes(vec2 feather){ if(feather.y>1.5) return -.45*smoothstep(.0020,.0002,abs(feather.x))*smoothstep(.0011,.0004,fwidth(feather.x)); vec3 at=findHeadSpace(); return mix(layFeathers(feather*110.)*smoothstep(.05,.09,feather.y),layHackles(at),max(smoothstep(.062,.036,at.z),smoothstep(.700,.672,at.y))); }
-float findStrands(){ if(isBareCat()) return findCatFolds(); vec3 way=abs(vRestWay); if(uPelt.x>1.5) return layFeathers((abs(vRest.x)>.2?vec2(vRest.y,abs(vRest.x)):vec2(mix(vRest.x,vRest.z,step(way.z,way.x)),-vRest.y))*vec2(95.,46.))*.5; bool isArm=abs(vRest.x)>.2; vec3 at=isArm?vRest.yxz:vRest; way=isArm?way.yxz:way; at.y+=(findNoise((at.xy+at.zz)*vec2(150.,26.))-.5)*.030; vec2 many=vec2(430.,62.), lock=vec2(120.,36.); float side=smoothstep(.4,.6,way.x/(way.x+way.z+.001)), soft=smoothstep(1.1,.35,fwidth(at.x*430.)+fwidth(at.z*430.)); vec2 bend=vec2((findNoise((at.xy+at.zz)*vec2(24.,30.))-.5)*.022,0.);
+bool isScaly(){ return uPelt.x>1.1&&uPelt.x<1.5; }
+vec3 findFullSize(){ return vRest/uTall*1.78; }
+float scalePatch=0.;
+float findScales(){ vec3 at=findFullSize()*52., low=floor(at-.5), seed=vec3(0.); vec2 near=vec2(9.); float tone=0.;
+  for(int by=0;by<8;by++){ vec3 cell=low+vec3(by&1,(by>>1)&1,by>>2), roll=rollDice(cell), spot=cell+.5+(roll-.5)*.7; float far=length(at-spot); if(far<near.x){ near=vec2(far,near.x); tone=roll.x-.5; seed=spot; } else near.y=min(near.y,far); }
+  scalePatch=smoothstep(.57,.60,findNoise3(seed*.30));
+  return (smoothstep(0.,.22,near.y-near.x)*.30-.23+tone*.20)*smoothstep(1.3,.5,fwidth(at.x)+fwidth(at.y)); }
+/// Луска: світлі горло, груди й живіт; темні щитки гуртами на плечах, стегнах і спині.
+float findScaleCoat(){ vec3 at=findFullSize(); float side=abs(at.x), belly=smoothstep(.20,.90,vRestWay.z)*smoothstep(.150,.030,side-.02*smoothstep(1.2,1.4,at.y))*smoothstep(.80,.98,at.y);
+  float shoulders=smoothstep(1.18,1.34,at.y)*smoothstep(.08,.15,side)*smoothstep(.56,.44,side), thighs=smoothstep(.50,.62,at.y)*smoothstep(1.00,.90,at.y)*step(side,.3), back=smoothstep(-.1,-.6,vRestWay.z)*smoothstep(.85,1.0,at.y);
+  return mix(mix(uPelt.w,.20,belly*uPelt.z),.78,scalePatch*max(max(shoulders,thighs),back)*(1.-belly)); }
+float findStrands(){ if(isBareCat()) return findCatFolds(); if(isScaly()) return findScales(); vec3 way=abs(vRestWay); if(uPelt.x>1.5) return layFeathers((abs(vRest.x)>.2?vec2(vRest.y,abs(vRest.x)):vec2(mix(vRest.x,vRest.z,step(way.z,way.x)),-vRest.y))*vec2(95.,46.))*.5; bool isArm=abs(vRest.x)>.2; vec3 at=isArm?vRest.yxz:vRest; way=isArm?way.yxz:way; at.y+=(findNoise((at.xy+at.zz)*vec2(150.,26.))-.5)*.030; vec2 many=vec2(430.,62.), lock=vec2(120.,36.); float side=smoothstep(.4,.6,way.x/(way.x+way.z+.001)), soft=smoothstep(1.1,.35,fwidth(at.x*430.)+fwidth(at.z*430.)); vec2 bend=vec2((findNoise((at.xy+at.zz)*vec2(24.,30.))-.5)*.022,0.);
   float fine=mix(findNoise((at.xy+bend)*many),findNoise((at.zy+bend)*many),side), broad=mix(findNoise((at.xy+bend)*lock),findNoise((at.zy+bend)*lock),side); return (fine-.5)*soft+(broad-.5)*.7; }
 /// Біле пір'я голови й шиї сходить на ключицях рваним краєм; нижче — барва гравця.
 float findPale(float plume){ return smoothstep(.818,.840,(vRest.y+(findNoise(vRest.xy*vec2(70.,22.))+findNoise(vRest.zy*vec2(70.,22.))-1.)*.045+plume*.05)/uTall)*smoothstep(.14,.09,abs(vRest.x)); }
-float findCoat(float plume){ if(uPelt.x>1.5) return mix(uPelt.w,.06,findPale(plume)); float belly=findBelly(); return mix(mix(uPelt.w,.12,belly),.97,findSpots(vRest*28.,1.)*uPelt.y*(1.-belly)); }
+float findCoat(float plume){ if(uPelt.x>1.5) return mix(uPelt.w,.06,findPale(plume)); float belly=findBelly(); if(isScaly()) return findScaleCoat(); return mix(mix(uPelt.w,.12,belly),.97,findSpots(vRest*28.,1.)*uPelt.y*(1.-belly)); }
 /// Рельєф волосків без власної розгортки: нахил беремо з різниці висот сусідніх пікселів.
 vec3 combNormal(vec3 spot,vec3 way,float height){ vec3 along=dFdx(spot), up=dFdy(spot), one=cross(up,way), two=cross(way,along); float area=dot(along,one); return normalize(abs(area)*way-sign(area)*(dFdx(height)*one+dFdy(height)*two)); }`;
 
@@ -104,4 +115,4 @@ const CAT_BELLY: Record<HeroCat["pattern"], number> = { plain: 0.3, striped: 0.8
 export const layCatPelt = (pelt: SpeciesPelt, cat: HeroCat): SpeciesPelt & { cat: HeroCat } => ({ ...pelt, spots: 0, belly: CAT_BELLY[cat.pattern], cat });
 const readCat = ({ pattern, color, fluff }: HeroCat) => { const { r, g, b } = new Color(color); return new Vector4(r, g, b, CAT_PATTERNS.indexOf(pattern) + (fluff === "bare" ? 1.5 : 1)); };
 
-export const listPeltUniforms = (pelt?: HeroPelt) => ({ uCat: { value: pelt?.cat ? readCat(pelt.cat) : new Vector4(0, 0, 0, 0) }, uPelt: { value: pelt ? new Vector4(pelt.feathers ? 2 : 1, pelt.spots, pelt.belly, pelt.coat ?? 0.5) : new Vector4(0, 0, 0, 0) }, uTall: { value: pelt?.height ?? 1 }, uPale: { value: pelt?.pale ? readPale(pelt.pale) : pelt?.feathers ? SAME : CREAM } });
+export const listPeltUniforms = (pelt?: HeroPelt) => ({ uCat: { value: pelt?.cat ? readCat(pelt.cat) : new Vector4(0, 0, 0, 0) }, uPelt: { value: pelt ? new Vector4(pelt.feathers ? 2 : pelt.scales ? 1.25 : 1, pelt.spots, pelt.belly, pelt.coat ?? 0.5) : new Vector4(0, 0, 0, 0) }, uTall: { value: pelt?.height ?? 1 }, uPale: { value: pelt?.pale ? readPale(pelt.pale) : pelt?.feathers ? SAME : CREAM } });

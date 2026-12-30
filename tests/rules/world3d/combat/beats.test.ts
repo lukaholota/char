@@ -45,6 +45,16 @@ describe("findBeat", () => {
     expect(findBeat(event({ roll: damageRoll, target: foe({ kind: "damage", damage: 7 }), damageReview: { isPending: true } }))?.targets[0].notes).toEqual(["Шкода чекає майстра"]);
   });
 
+  it("опір, імунітет і вразливість видно в показі: з мішаної шкоди — найпомітніше", () => {
+    const note = (defense: "immune" | "resistant" | "vulnerable") => ({ damageType: "FIRE" as const, defense, before: 7, after: 3 });
+    const show = (damage: number, ...defenses: ReturnType<typeof note>[]) => findBeat(event({ roll: damageRoll, target: foe({ kind: "damage", damage, damageDefenses: defenses }) }))?.targets[0];
+    expect(show(3, note("resistant"))).toMatchObject({ defense: "resistant", notes: ["−3", "Опір"] });
+    expect(show(0, note("immune"))).toMatchObject({ defense: "immune", reaction: null, notes: ["Без шкоди", "Імунітет"] });
+    expect(show(14, note("immune"), note("vulnerable"))?.defense).toBe("vulnerable");
+    const rows = [saveRow({ damage: 14, defenses: [{ damageType: "FIRE", defense: "resistant" }] })];
+    expect(findBeat(event({ roll: damageRoll, saves: { ability: "DEX", dc: 15, damageType: "fire", rows } }))?.targets[0]).toMatchObject({ defense: "resistant", notes: ["−14", "Опір"] });
+  });
+
   it("лікування й удар по герою", () => {
     expect(findBeat(event({ roll: damageRoll, heroTarget: hero({ kind: "heal", healing: 8 }) }))?.targets[0]).toMatchObject({ key: { persId: 9 }, outcome: "healed", notes: ["+8"], tone: "heal" });
     expect(findBeat(event({ roll: damageRoll, heroTarget: hero({ kind: "heal" }) }))?.targets[0].notes).toEqual(["+7"]);

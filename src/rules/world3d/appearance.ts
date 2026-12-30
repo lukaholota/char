@@ -19,6 +19,8 @@ export type HeroDye = (typeof HERO_DYES)[number];
 /// Назва, під якою рецепт ходить у протоколі світу.
 export type HeroAppearance = HeroRecipe;
 
+export const HEIGHT_RANGE_CM = { low: 60, high: 280 } as const;
+
 export const DEFAULT_APPEARANCE: HeroRecipe = {
   version: 2,
   rig: HERO_RIG,
@@ -48,11 +50,12 @@ export function listFaceShares(recipe: HeroRecipe): Record<string, number> {
   return Object.fromEntries(Object.entries(shares).filter(([, value]) => value !== 0));
 }
 
-const findHelm = ({ parts, helmetVisible, body, horns, beast }: HeroRecipe) => (helmetVisible && parts.helm && fitsHelm({ body, horns, beast }) ? readPart(parts.helm) : null);
+const findHelm = ({ parts, helmetVisible, body, horns, beast, monster }: HeroRecipe) => (helmetVisible && parts.helm && fitsHelm({ body, horns, beast, monster }) ? readPart(parts.helm) : null);
 /// Звіроподоба заміняє голову, хвіст і ступні будь-якої раси.
-const BEAST_FEATURES = { wolf: ["wolf-head", "wolf-tail", "leonin-feet"] } as const;
+const BEAST_FEATURES = { wolf: ["wolf-head", "wolf-tail", "wolf-claws", "leonin-feet"] } as const;
+const MONSTER_FEATURES = { goblin: ["goblin-ears"], kobold: [], brute: [], dread: [] } as const;
 /// Рогам, вінцю, плавцям, камінню й нелюдській голові людські шоломи не налазять.
-export const fitsHelm = (recipe: Pick<HeroRecipe, "body" | "horns" | "beast">) => !recipe.beast && !hasBeastHead(recipe.body.species) && !listFeatures(recipe).some((feature) => /horns|crown|fins|(stones|gears)$/.test(feature));
+export const fitsHelm = (recipe: Pick<HeroRecipe, "body" | "horns" | "crest" | "beast" | "monster">) => !recipe.beast && !hasBeastHead(recipe.body.species) && !listFeatures(recipe).some((feature) => /horns|crown|fins|(stones|gears)$/.test(feature));
 
 /// Лапи, копита й пташині ступні стоять замість взуття.
 export const fitsBoots = (species: HeroSpecies) => !readSpecies(species).features.some((feature) => /-(feet|steed)$/.test(feature));
@@ -60,11 +63,17 @@ export const fitsBoots = (species: HeroSpecies) => !readSpecies(species).feature
 /// Зламаний ріг — той самий пеньок, на який не вдягли кінчика.
 const listHorns = ({ shape, broken }: NonNullable<HeroRecipe["horns"]>) => [`horns-${shape}`, ...HERO_SIDES.filter((side) => side !== broken).map((side) => `horns-${shape}-${side}`)];
 /// Драконяча голова має власні роги, виліплені разом із нею.
-function listFeatures({ body, horns, cat, beast }: Pick<HeroRecipe, "body" | "horns" | "cat" | "beast">): string[] {
+const listSpeciesFeatures = (species: HeroSpecies, crest: HeroRecipe["crest"] = "swept") => {
+  const { features } = readSpecies(species);
+  return features.includes("dragon-head") ? [...features, `dragon-crest-${crest}`] : [...features];
+};
+function listFeatures({ body, horns, crest, cat, beast, monster }: Pick<HeroRecipe, "body" | "horns" | "crest" | "cat" | "beast" | "monster">): string[] {
   if (beast) return [...BEAST_FEATURES[beast]];
-  const { features, hasHair } = readSpecies(body.species);
+  if (monster && monster !== "charm") return [...listSpeciesFeatures(body.species, crest), ...MONSTER_FEATURES[monster]];
+  const { hasHair } = readSpecies(body.species);
+  const features = listSpeciesFeatures(body.species, crest);
   if (cat && isCat(body.species)) return [...listCatParts(cat), ...features.filter((feature) => !/-(head|tail)$/.test(feature))];
-  return horns && hasHair ? [...features.filter((feature) => !/^horns-|^tiefling-horns$/.test(feature)), ...listHorns(horns)] : [...features];
+  return horns && hasHair ? [...features.filter((feature) => !/^horns-|^tiefling-horns$/.test(feature)), ...listHorns(horns)] : features;
 }
 
 export function isClashing(parts: HeroRecipe["parts"], slot: WearSlot): boolean {
@@ -75,7 +84,7 @@ export function isClashing(parts: HeroRecipe["parts"], slot: WearSlot): boolean 
 export function listWear(recipe: HeroRecipe): string[] {
   const { parts, body } = recipe;
   const torso = parts.torso && readPart(parts.torso);
-  const isHidden: Partial<Record<WearSlot, boolean>> = { helm: !findHelm(recipe), legs: Boolean(torso?.closesLegs) || hasSteedBody(body.species), feet: Boolean(recipe.beast) || !fitsBoots(body.species), cloak: hasSteedBody(body.species) || !torso?.takesCloak || (parts.shoulders !== null && !isClashing(parts, "shoulders")) || findBackCover(body.species) !== null };
+  const isHidden: Partial<Record<WearSlot, boolean>> = { helm: !findHelm(recipe), legs: Boolean(torso?.closesLegs) || hasSteedBody(body.species), feet: Boolean(recipe.beast) || !fitsBoots(body.species), cloak: hasSteedBody(body.species) || (recipe.monster !== "dread" && (!torso?.takesCloak || (parts.shoulders !== null && !isClashing(parts, "shoulders")))) || findBackCover(body.species) !== null };
   const worn = WEAR_SLOTS.map((slot) => (isHidden[slot] || isClashing(parts, slot) ? null : parts[slot])).filter((part): part is WearPart => part !== null);
   const isGloved = parts.arms !== null && readPart(parts.arms).closesHands;
   return [...worn, ...listFeatures(recipe).filter((feature) => !(feature.endsWith("-hands") && isGloved))];

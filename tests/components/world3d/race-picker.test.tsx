@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RacePicker } from "@/components/games/world3d/workshop/race-picker";
+import { LOOK_PANELS } from "@/components/games/world3d/workshop/LookPanels";
 import { findLookRaces } from "@/lib/content/look-races";
 import type { HeroRecipe } from "@/rules/world3d/appearance";
 import { suggestHeroRecipe, type SheetLook } from "@/rules/world3d/heroes/recipe-from-sheet";
@@ -23,7 +24,7 @@ function openPicker(sheet: SheetLook = ELF, start: HeroRecipe = suggestHeroRecip
     const [look, setLook] = useState(start);
     return <RacePicker look={look} races={findLookRaces()} sheet={sheet} change={(next) => { seen.push(next); setLook(next); }} />;
   }
-  render(<Workshop />);
+  render(<div id="look-panel"><Workshop /></div>);
   return () => seen.at(-1)!;
 }
 const searchFor = (query: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
@@ -69,4 +70,33 @@ it("дракононароджений з аркуша лишається соб
   const before = readLook();
   fireEvent.click(screen.getByRole("radio", { name: "Дракононароджений" }));
   expect(readLook()).toBe(before);
+});
+
+it.each([[500, 200, "0px"], [100, 0, "200px"]])("список над натиснутою расою коротшає на 300 px: прокрутка %i стає %i, а раса лишається під курсором", (from, to, blank) => {
+  openPicker();
+  const panel = document.getElementById("look-panel")!, card = screen.getByRole("radio", { name: "Людина" });
+  let scrolled = from;
+  Object.defineProperty(panel, "scrollTop", { get: () => scrolled, set: (top: number) => void (scrolled = Math.max(0, top)) });
+  vi.spyOn(card, "getBoundingClientRect").mockReturnValueOnce({ top: 400 } as DOMRect).mockReturnValue({ top: 100 } as DOMRect);
+  fireEvent.click(card);
+  const list = panel.firstElementChild as HTMLElement;
+  expect(panel.scrollTop).toBe(to);
+  expect(list.style.paddingTop).toBe(blank);
+  searchFor("дроу");
+  expect(list.style.paddingTop).toBe("");
+});
+
+it("раса без вкладки голови не перезбирає список рас", () => {
+  const sheet = ELF;
+  function Panel() {
+    const [look, setLook] = useState(() => suggestHeroRecipe(sheet)!);
+    return <LOOK_PANELS.anatomy look={look} races={findLookRaces()} sheet={sheet} change={setLook} settle={() => {}} play={() => {}} />;
+  }
+  render(<Panel />);
+  const search = screen.getByRole("searchbox");
+  for (const name of ["Ведмебай", "Людина"]) {
+    fireEvent.click(screen.getByRole("radio", { name }));
+    expect(screen.getByRole("searchbox")).toBe(search);
+  }
+  expect(screen.getByRole("radio", { name: "Людина" }).getAttribute("aria-checked")).toBe("true");
 });

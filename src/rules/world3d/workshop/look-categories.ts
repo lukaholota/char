@@ -24,7 +24,7 @@ const swapMorphs = (to: HeroRecipe, from: HeroRecipe, isTaken: (name: FaceSlider
 const pickWear = (parts: HeroRecipe["parts"]) => Object.fromEntries(WEAR_SLOTS.map((slot) => [slot, parts[slot]])) as Pick<HeroRecipe["parts"], WearSlot>;
 
 const COPIERS: Record<LookCategory, (to: HeroRecipe, from: HeroRecipe) => HeroRecipe> = {
-  anatomy: (to, from) => ({ ...to, origin: from.origin, head: from.head, horns: from.horns, cat: from.cat, body: { ...to.body, species: from.body.species } }),
+  anatomy: (to, from) => ({ ...to, origin: from.origin, head: from.head, horns: from.horns, crest: from.crest, cat: from.cat, body: { ...to.body, species: from.body.species } }),
   figure: (to, from) => ({ ...to, body: { ...to.body, femininity: from.body.femininity, heightCm: from.body.heightCm, build: from.body.build }, aging: from.aging, morphs: swapMorphs(to, from, (name) => name === "old") }),
   head: (to, from) => ({ ...to, face: from.face, styling: from.styling, otherEye: from.otherEye, body: { ...to.body, eyes: from.body.eyes }, morphs: swapMorphs(to, from, isHeadSlider) }),
   skin: (to, from) => ({ ...to, marks: from.marks, body: { ...to.body, skin: from.body.skin } }),
@@ -87,6 +87,7 @@ const DYES_BY_PART: Record<string, readonly HeroDye[]> = {
   sorcerer: ["jacket", "fur", "lining", "leather", "trim", "cloth"], warlock: ["jacket", "lining", "fur", "leather", "trim", "cloth"], druid: ["jacket", "cloth", "fur", "leather", "trim"],
   monk: ["shirt", "jacket", "cloth", "leather"], paladin: ["shirt", "trim", "metal", "jacket", "leather"],
   hunter: ["leather", "cloak", "cloth", "shirt", "trim"], apothecary: ["leather", "cloth", "shirt", "trim"], artificer: ["shirt", "leather", "trim", "cloth"], workshop: ["leather"], rogue: ["cloak", "cloth"],
+  "fiend-harness": ["leather", "metal"], "fiend-corset": ["jacket", "leather", "satin"], "fiend-cuffs": ["leather", "metal"], "rag-loincloth": ["cloth", "leather"],
   "bard-cloak": ["cloak"], "ranger-cloak": ["cloak", "cloth"], "ranger-hood": ["cloak", "trim"], circlet: ["metal"],
 };
 export const FABRICS = [

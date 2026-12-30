@@ -2,6 +2,7 @@ import type { Ruleset } from "@/rules/types";
 import type { EffectPresentation, EffectRecipe, EffectStep, EffectStepKind } from "./effect-steps";
 import { findCastIntent } from "./cast-intents";
 import { dressPresentation, findChoiceLook } from "./choice-looks";
+import { listImpactLayers, type GroundImpactFacts } from "./presentation-parts";
 import { buildCasting, findSchoolLook, markCaster, type SchoolLook } from "./school-casting";
 import { findSpellPresentation } from "./spell-presentations";
 import { findSpellSchool } from "./spell-schools";
@@ -22,7 +23,13 @@ export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }
   }
   const damageType = facts.damageType && (chosen?.damageType ?? facts.damageType);
   const shown = (known && facts.isHidden ? hideCaster(known, facts.hasVolume) : known) ?? buildStrikePresentation({ ...facts, damageType, school });
-  return chosen ? dressPresentation(shown, chosen, facts.isHidden) : shown;
+  const grounded = addImpactLayers(shown, { ...facts, damageType, isSpell: spell !== null });
+  return chosen ? dressPresentation(grounded, chosen, facts.isHidden) : grounded;
+}
+
+function addImpactLayers(shown: EffectPresentation, facts: GroundImpactFacts): EffectPresentation {
+  const layers = listImpactLayers(shown.recipe, facts);
+  return layers.length ? { ...shown, steps: [...shown.steps, ...layers] } : shown;
 }
 
 const BODY_RECIPES: readonly EffectRecipe[] = ["ward", "step", "touch", "aura", "boon", "body", "summon", "interrupt", "voice"];

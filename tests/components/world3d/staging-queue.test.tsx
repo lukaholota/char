@@ -29,14 +29,14 @@ const buildCast = (seq: number, spell: string) =>
   ({ seq, authorUserId: 3, persName: "Каель", source: "CHARACTER", label: spell, roll: { ...EMPTY_GAME_ROLL, worldCue: { sceneId: 1, from: null, spell, volume: null, ruleset: "RULES_2014" } }, total: 0, kind: null, target: null, saves: null, heroTarget: null }) as unknown as GameRollEventView;
 
 const buildGoblinRoll = (seq: number, kind: "attack" | "damage") =>
-  ({ ...buildCast(seq, ""), authorUserId: 1, source: "CREATURE", fromCreatureId: 9, roll: { ...EMPTY_GAME_ROLL, total: 5 }, heroTarget: { persId: 11, name: "Каель", kind, isHit: true, damage: kind === "damage" ? 5 : null } }) as unknown as GameRollEventView;
+  ({ ...buildCast(seq, ""), authorUserId: 1, source: "CREATURE", fromCreatureId: 9, roll: { ...EMPTY_GAME_ROLL, total: 5 }, heroTarget: { persId: 11, name: "Каель", kind, isHit: true, damage: kind === "damage" ? 5 : null, damageDefenses: [] } }) as unknown as GameRollEventView;
 
 function openScene(isReady = () => true) {
   const [cancelEffect, cancelSound] = [vi.fn(), vi.fn()];
-  const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, cancel: cancelEffect }));
+  const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, targetImpacts: {}, cancel: cancelEffect }));
   const playSound = vi.fn(() => cancelSound);
-  const crew = { act: vi.fn((_key: string, _act: string) => 0), hold: vi.fn(), release: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
-  const staging = openStaging({ world: { sceneId: 1 }, crew, effects: { play, isReady, prepare: () => ({ windup: 0, impact: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: playSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
+  const crew = { act: vi.fn((_key: string, _act: string) => 0), hold: vi.fn(), release: vi.fn(), strike: vi.fn(), list: () => [hero, goblin], find: (key: string | null) => [hero, goblin].find((actor) => actor.key === key) ?? null };
+  const staging = openStaging({ world: { sceneId: 1 }, stage: {}, crew, effects: { play, isReady, prepare: () => ({ windup: 0, impact: 0, sounds: [{ name: "whoosh", delay: 0 }] }) }, sound: { play: playSound }, readView: () => view, wake: vi.fn(), overlay: document.createElement("div") } as unknown as WorldContext);
   const playOut = () => {
     for (let step = 0; step < 200; step += 1) staging.update!(0.1);
     return play.mock.calls.map(([cue]) => cue.spell);

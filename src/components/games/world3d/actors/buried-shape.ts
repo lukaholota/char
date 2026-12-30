@@ -2,6 +2,7 @@ import { Color, GreaterDepth, Group, InstancedBufferGeometry, Material, Mesh, Me
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { WorldStage } from "../world-stage";
 import type { CrewActor } from "./actor-crew";
+import { cloneShaderMaterial } from "./figure-glow";
 
 /// Не золото його кільця: на освітленому камені й осінньому листі воно губиться.
 const TONE = new Color("#a78bfa");
@@ -85,7 +86,5 @@ const toMm = ({ x, y, z }: Vector3, lift = 0): Vec3Mm => [x * 1000, (y + lift) *
 const isSolidBody = (part: Object3D): part is Mesh<Mesh["geometry"], MeshStandardMaterial> =>
   part instanceof Mesh && part.material instanceof MeshStandardMaterial && !part.material.transparent && !(part.geometry instanceof InstancedBufferGeometry);
 
-function copyMaterial(material: MeshStandardMaterial): MeshStandardMaterial {
-  const { onBeforeCompile, customProgramCacheKey } = material;
-  return Object.assign(material.clone(), { onBeforeCompile, customProgramCacheKey, depthFunc: GreaterDepth, depthWrite: false, color: new Color(0), emissive: TONE.clone() });
-}
+const copyMaterial = (material: MeshStandardMaterial): MeshStandardMaterial =>
+  Object.assign(cloneShaderMaterial(material), { depthFunc: GreaterDepth, depthWrite: false, color: new Color(0), emissive: TONE.clone() });

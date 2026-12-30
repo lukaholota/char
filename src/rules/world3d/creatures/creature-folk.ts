@@ -2,28 +2,12 @@ import { findActorBody } from "../actor-body";
 import { DEFAULT_APPEARANCE, type HeroRecipe } from "../appearance";
 import { suggestGreying, suggestHeroRecipe } from "../heroes/recipe-from-sheet";
 import type { OutfitParts } from "../heroes/wardrobe";
-
-type OutfitHair = HeroRecipe["parts"]["hair"];
-type Wear = { parts: Partial<OutfitParts>; dyes: HeroRecipe["dyes"]; main: HeroRecipe["slots"]["main"]; off?: HeroRecipe["slots"]["off"]; hasHelm?: boolean };
-type Folk = {
-  race: string; size: "SMALL" | "MEDIUM"; wears: readonly Wear[];
-  /// Котрі з шести постатей — жінки.
-  women?: readonly number[];
-  ages?: readonly [number, number]; heightCm?: readonly [number, number]; muscle?: number; weight?: number; skins?: readonly string[]; hairs?: readonly string[];
-  morphs?: HeroRecipe["morphs"]; eyes?: string; locks?: readonly OutfitHair[];
-  /// Своя основа обличчя, риси, очі й зачіска кожної з шести постатей.
-  heads?: readonly { face: HeroRecipe["face"]; hair: OutfitHair; eyes: string; morphs: HeroRecipe["morphs"] }[];
-  remains?: HeroRecipe["remains"];
-  beast?: HeroRecipe["beast"];
-};
+import { NPC_FOLK } from "./creature-folk-npcs";
+import { PEOPLE_FOLK } from "./creature-folk-peoples";
+import { FURS, HIDE_SHIELD, ORC_BODY, PLATE, ROAD, TROUSERS, type Folk, type OutfitHair, type Wear } from "./creature-folk-wears";
 
 /// Стільки різних постатей має кожна істота: юрба не з близнюків, а сусідні id завжди різні.
 export const FOLK_VARIANTS = 6;
-
-const TROUSERS = { legs: "bard-trousers", feet: "bard-boots" } as const;
-const ROAD = { ...TROUSERS, arms: "bard-bracers" } as const;
-const PLATE = { torso: "knight-cuirass", shoulders: "knight-pauldrons", arms: "knight-gauntlets", legs: "knight-greaves", feet: "knight-sabatons" } as const;
-const FURS = { torso: "barbarian-harness", arms: "barbarian-wraps", legs: "bard-trousers", feet: "barbarian-boots" } as const;
 
 const wearCommon = (parts: Partial<OutfitParts>, shirt: string, cloth: string, leather: string, main: Wear["main"] = null): Wear => ({ parts: { ...TROUSERS, ...parts }, main, dyes: { shirt, cloth, leather, jacket: leather, lining: cloth, trim: leather } });
 const COMMONERS = [
@@ -46,13 +30,12 @@ const PIRATE: Wear = { parts: { ...ROAD, torso: "hunter-coat", helm: "hunter-hat
 const CAPTAIN: Wear = { parts: { ...ROAD, torso: "hunter-coat" }, main: "sword", off: "dagger", dyes: { leather: "#25395a", cloak: "#7a2420", lining: "#7a2420", shirt: "#c8b592", cloth: "#33291f", trim: "#8f7648" } };
 const SWASHBUCKLER: Wear = { parts: { ...ROAD, torso: "bard-doublet" }, main: "rapier", off: "dagger", dyes: { jacket: "#6e2f22", lining: "#4a2018", shirt: "#e0d6c0", cloth: "#2c2624", leather: "#4a2c1e", trim: "#a08244" } };
 
-/// Щит чудовиськ — дошки під шкірою: без герба й золота.
-const HIDE_SHIELD = { jacket: "#5b452e", trim: "#3a2b1f", satin: "#45331f" } as const;
-const GOBLIN: Wear = { parts: FURS, main: "sword", off: "shield", dyes: { leather: "#33271f", cloth: "#3b3227", fur: "#4a3b2c", metal: "#6f6a62", ...HIDE_SHIELD } };
+const GOBLIN: Wear = { parts: FURS, main: "sword", off: "shield", dyes: { leather: "#33271f", cloth: "#3b3227", shirt: "#4a3a28", fur: "#4a3b2c", metal: "#6f6a62", ...HIDE_SHIELD } };
 const GOBLIN_BOSS: Wear = { parts: { ...FURS, arms: "bard-bracers", torso: "knight-cuirass", shoulders: "barbarian-fur" }, main: "sword", off: "shield", dyes: { metal: "#6a625a", leather: "#33271f", cloth: "#3b3227", fur: "#5a3a26", ...HIDE_SHIELD, lining: "#6a2a1c" } };
 const BUGBEAR: Wear = { parts: { ...FURS, shoulders: "barbarian-fur" }, main: "mace", off: "shield", dyes: { leather: "#2f2620", cloth: "#3a3028", fur: "#4c3524", metal: "#6f6a62", ...HIDE_SHIELD } };
-const ORC: Wear = { parts: { ...FURS, shoulders: "barbarian-fur" }, main: "axe", dyes: { leather: "#4a3222", cloth: "#4a5232", fur: "#5b4028", metal: "#6f6a62" } };
-const KOBOLD: Wear = { parts: { ...FURS, feet: "monk-shins" }, main: "dagger", dyes: { leather: "#4a3626", cloth: "#6b5638", fur: "#5a4630" } };
+const ORC: Wear = { parts: { ...FURS, shoulders: "barbarian-fur" }, main: "axe", dyes: { leather: "#4a3222", cloth: "#453224", fur: "#5c4a34", metal: "#4e4a42" } };
+const ORC_PLATED: Wear = { ...ORC, parts: { ...FURS, shoulders: "knight-pauldrons" } };
+const KOBOLD: Wear = { parts: { legs: "rag-loincloth", arms: "monk-wraps" }, main: "dagger", dyes: { leather: "#35281e", cloth: "#8a6c2c", shirt: "#3b3a38", jacket: "#33302c" } };
 
 const HUMAN = { race: "HUMAN_2014", size: "MEDIUM" } as const;
 const guard: Folk = { ...HUMAN, wears: [GUARD], women: [2, 5] };
@@ -60,26 +43,28 @@ const knight: Folk = { ...HUMAN, wears: [KNIGHT, { ...KNIGHT, hasHelm: true }], 
 const veteran: Folk = { ...HUMAN, wears: [VETERAN], women: [3], ages: [0.55, 0.8], muscle: 0.75 };
 const thug: Folk = { ...HUMAN, wears: [THUG, { ...THUG, off: "crossbow" }], women: [4], heightCm: [186, 200], muscle: 0.85, weight: 0.75 };
 /// Гоблінська міна замість людської; вужча щелепа чи ширший рот ховають ікла в губах.
-const SCOWL = { smile: -1, brow_heavy: 1.1, eyes_tilt: 2.4, mouth_wide: 2.2, lips_full: -2.5, eyes_big: 18, nose_long: 1.6, ears_big: 1.25, ears_long: 2 };
+const SCOWL = { smile: -1, brow_heavy: 1.1, eyes_tilt: 2.4, mouth_wide: 2.2, lips_full: -2.5, eyes_big: 6, nose_long: 1.1, ears_big: -0.5, ears_long: -0.5 };
 const GOBLIN_HEADS: Folk["heads"] = [
-  { face: "lean", hair: "mane", eyes: "#f0c828", morphs: { nose_long: 2.2, nose_hook: 2, nose_wide: 1, jaw_narrow: 1.2, chin_long: 1.6, cheeks_full: -1.2 } },
+  { face: "lean", hair: "tail", eyes: "#f0581c", morphs: { nose_long: 2.2, nose_hook: 2, nose_wide: 1, jaw_narrow: 1.2, chin_long: 1.6, cheeks_full: -1.2 } },
   { face: "dwarf", hair: null, eyes: "#d8381c", morphs: { nose_long: -0.7, nose_wide: 2, nose_up: 1, jaw_wide: 2, chin_long: -0.8, cheeks_full: 2 } },
   { face: "warrior", hair: "crest", eyes: "#e8801c", morphs: { nose_long: 1.8, nose_wide: -0.5, nose_hook: 0.6, jaw_narrow: 1.2, cheekbones: 2, chin_long: 2, cheeks_full: -1.25, eyes_big: -10 } },
-  { face: "orc", hair: "knot", eyes: "#b8d020", morphs: { nose_long: 0.2, nose_wide: 1.6, eyes_big: 20, eyes_tilt: 0, brow_heavy: -0.5, jaw_wide: 1.2, mouth_wide: 3 } },
-  { face: "bard", hair: "tail", eyes: "#e8b020", morphs: { old: 1, nose_hook: 2, nose_long: 1.4, chin_long: 1.5, brow_heavy: 1.8, eyes_big: -6 } },
-  { face: "elf", hair: "undercut", eyes: "#c82a18", morphs: { nose_up: 1, nose_long: -0.3, jaw_narrow: 1, ears_long: 2, ears_big: -0.2, eyes_tilt: 3 } },
+  { face: "orc", hair: "knot", eyes: "#e8601c", morphs: { nose_long: 0.2, nose_wide: 1.6, eyes_big: 20, eyes_tilt: 0, brow_heavy: -0.5, jaw_wide: 1.2, mouth_wide: 3 } },
+  { face: "bard", hair: "crop", eyes: "#d8481c", morphs: { nose_hook: 2, nose_long: 1.4, chin_long: 1.5, brow_heavy: 1.8, eyes_big: -6 } },
+  { face: "elf", hair: "undercut", eyes: "#c82a18", morphs: { nose_up: 1, nose_long: -0.3, jaw_narrow: 1, eyes_tilt: 3 } },
 ];
 const goblin: Folk = {
-  race: "GOBLIN", size: "SMALL", women: [], ages: [0.45, 0.75], morphs: SCOWL, heads: GOBLIN_HEADS,
+  race: "GOBLIN", size: "SMALL", monster: "goblin", women: [], ages: [0.25, 0.4], morphs: SCOWL, heads: GOBLIN_HEADS,
   wears: [GOBLIN, { ...GOBLIN, parts: { ...FURS, shoulders: "warlock-bones" } }, { ...GOBLIN, parts: { ...FURS, torso: "ranger-jerkin", feet: "monk-shins" } }],
-  skins: ["#5f8a2c", "#8a8a28", "#4f6e30", "#a08a2a", "#6f7f45", "#7c6a2a"], hairs: ["#241c14", "#5a3018", "#17120e", "#6a665c", "#2e2216", "#5a3a20"],
+  skins: ["#a2783a", "#946030", "#9a8036", "#7e642e", "#946a2e", "#6e6c2e"], hairs: ["#17120e", "#241c14", "#2e2216", "#3a1c12"],
 };
 /// Мрець: сіра шкіра, каламутні очі, запалі щоки й лахміття.
 const wearRags = (parts: Partial<OutfitParts>, shirt: string, cloth: string): Wear => ({ parts: { legs: "bard-trousers", feet: "monk-shins", ...parts }, main: null, dyes: { shirt, cloth, leather: "#2e2a22", jacket: "#3a372c", lining: cloth, trim: "#2e2a22" } });
-const RAGS = [wearRags({ torso: "monk-gi" }, "#5d5a47", "#39362b"), wearRags({ torso: "monk-gi" }, "#46403a", "#2f3029"), wearRags({ torso: "monk-gi" }, "#4a4f47", "#38302a")];
+const RAGS = [wearRags({ torso: "monk-gi" }, "#5d5a47", "#39362b"), wearRags({ torso: "monk-gi" }, "#46403a", "#2f3029"), wearRags({ torso: "monk-gi" }, "#2f5a57", "#4a4a30")];
+/// Зомбі з арту босий.
+const BAREFOOT_RAGS = RAGS.map((rags): Wear => ({ ...rags, parts: { ...rags.parts, feet: null } }));
 const zombie: Folk = {
-  ...HUMAN, remains: "corpse", wears: RAGS, women: [2, 5], ages: [0.3, 0.45], muscle: 0.3, weight: 0.3, skins: ["#7d8a6a", "#87897a", "#6f7d68", "#8a8570", "#74806f", "#80866b"],
-  morphs: { smile: -1, cheeks_full: -1.25, cheekbones: 1.3, brow_heavy: 0.8, eyes_tilt: -2, lips_full: -3, eyes_big: -6 }, eyes: "#c9cdb8", hairs: ["#3b362b", "#57534a", "#2b261e"], locks: ["crop", "mane"],
+  ...HUMAN, remains: "corpse", wears: BAREFOOT_RAGS, women: [2, 5], ages: [0.3, 0.45], muscle: 0.3, weight: 0.3, skins: ["#7d8a6a", "#87897a", "#6f7d68", "#8a8570", "#74806f", "#80866b"],
+  morphs: { smile: -1, cheeks_full: -1.25, cheekbones: 1.3, brow_heavy: 0.8, eyes_tilt: -2, lips_full: -3, eyes_big: -6 }, eyes: "#c9cdb8", hairs: ["#9a968a", "#57534a", "#7d7a70"], locks: ["long", "mane", null],
 };
 const BONES_DYES = { leather: "#3b2a1c", metal: "#5c4a3c", ...HIDE_SHIELD };
 const bare = { torso: "monk-gi", legs: "bard-trousers", feet: "monk-shins" } as const;
@@ -89,16 +74,16 @@ const skeleton: Folk = {
   wears: [bare, { ...bare, shoulders: "knight-pauldrons" } as const].flatMap((parts) => BONE_ARMS.map((arms) => ({ parts, ...arms, dyes: BONES_DYES }))),
 };
 /// Вовкулака в гібридній подобі: від людського одягу лишилися штани й обмотки.
-const WEREWOLF_LEGS = { legs: "bard-trousers", feet: "barbarian-boots" } as const;
+const WEREWOLF_LEGS = { legs: "bard-trousers" } as const;
 const WEREWOLF_RAGS = { main: null, dyes: { shirt: "#4a4136", cloth: "#2f2a24", leather: "#2e2620", fur: "#3a2f26", jacket: "#2a251f", lining: "#2f2a24", trim: "#2a221c" } } as const;
 const werewolf: Folk = {
   ...HUMAN, beast: "wolf", muscle: 0.95, weight: 0.65, heightCm: [203, 218], eyes: "#ffb21c",
-  wears: [{ ...WEREWOLF_RAGS, parts: { ...WEREWOLF_LEGS, arms: "barbarian-wraps", torso: "barbarian-harness" } }, { ...WEREWOLF_RAGS, parts: { ...WEREWOLF_LEGS, torso: "monk-gi" } }, { ...WEREWOLF_RAGS, parts: { ...WEREWOLF_LEGS, torso: "barbarian-harness" } }],
+  wears: [{ ...WEREWOLF_RAGS, parts: WEREWOLF_LEGS }, { ...WEREWOLF_RAGS, parts: { ...WEREWOLF_LEGS, arms: "barbarian-wraps" } }, { ...WEREWOLF_RAGS, parts: { ...WEREWOLF_LEGS, torso: "monk-gi" } }],
   skins: ["#4a4038", "#6a6660", "#2c2824", "#6b4a32", "#8a8178", "#3a332c"],
 };
 const bugbear: Folk = { race: "BUGBEAR", size: "MEDIUM", wears: [BUGBEAR], women: [4], skins: ["#a9794a", "#96683d", "#b58858"], hairs: ["#a06c3a", "#8c5a30", "#b07f4c"] };
-const orc: Folk = { race: "HALF_ORC", size: "MEDIUM", wears: [ORC], women: [3], muscle: 0.95, heightCm: [193, 208], skins: ["#6d7468", "#747a70", "#666c62"] };
-const kobold: Folk = { race: "KOBOLD", size: "SMALL", wears: [KOBOLD], skins: ["#8e2c22", "#a34a2a", "#7a3420"] };
+const orc: Folk = { ...ORC_BODY, race: "HALF_ORC", size: "MEDIUM", wears: [ORC, ORC_PLATED], women: [3], heightCm: [193, 208] };
+const kobold: Folk = { race: "KOBOLD", size: "SMALL", monster: "kobold", wears: [KOBOLD], skins: ["#74362c", "#85482f", "#5f3227"], muscle: 1.9, weight: 0.3 };
 
 /// Істоти з тілом героя: одяг і зброя — за статблоком і картинкою картки. Решта омонімів лишається фігуркою з портретом.
 const FOLK: Readonly<Record<string, Folk>> = {
@@ -109,6 +94,7 @@ const FOLK: Readonly<Record<string, Folk>> = {
   thug, tough: thug, scout: { ...HUMAN, wears: [SCOUT, { ...SCOUT, parts: { ...SCOUT.parts, helm: "ranger-hood" }, hasHelm: true }], women: [1, 4] },
   "pirate-captain": { ...HUMAN, wears: [PIRATE], women: [2, 5], ages: [0.5, 0.75] }, swashbuckler: { ...HUMAN, wears: [SWASHBUCKLER], women: [1, 4] },
   goblin, "goblin-2024": goblin, "goblin-warrior": goblin, "goblin-minion": { ...goblin, wears: [{ ...GOBLIN, main: "dagger", off: null }] }, "goblin-boss": { ...goblin, wears: [GOBLIN_BOSS], heightCm: [118, 126], muscle: 0.8 },
+  ...NPC_FOLK, ...PEOPLE_FOLK,
   werewolf, bugbear, "bugbear-warrior": { ...bugbear, wears: [{ ...BUGBEAR, off: null }] }, orc, "orc-warrior-2024": orc, kobold, "kobold-warrior": kobold, zombie, "zombie-2024": zombie, skeleton, "skeleton-2024": skeleton,
 };
 
@@ -136,7 +122,7 @@ function shapeBody(recipe: HeroRecipe, folk: Folk, variant: number, size?: strin
   const head = folk.heads?.[variant % folk.heads.length];
   const hair = head ? head.hair : folk.locks ? folk.locks[variant % folk.locks.length] : calmHair(recipe.parts.hair);
   return {
-    ...recipe, ...(head && { face: head.face }), remains: folk.remains, beast: folk.beast, morphs: { ...recipe.morphs, ...folk.morphs, ...head?.morphs }, parts: { ...recipe.parts, hair }, ...(folk.ages && { greying: undefined, ...suggestGreying(age) }),
+    ...recipe, ...(head && { face: head.face }), remains: folk.remains, beast: folk.beast, monster: folk.monster, ...(folk.horns && { horns: folk.horns }), ...(folk.wingColors && { wingColor: folk.wingColors[variant % folk.wingColors.length] }), morphs: { ...recipe.morphs, ...folk.morphs, ...head?.morphs }, parts: { ...recipe.parts, hair, ...(folk.shaven && { beard: null }) }, ...(folk.ages && { greying: undefined, ...suggestGreying(age) }),
     body: {
       ...body, heightCm: Math.round(Math.min(HIGHEST_CM, Math.max(LOWEST_CM, heightCm * growth))), build: { ...body.build, age, muscle: folk.muscle ?? body.build.muscle, weight: folk.weight ?? body.build.weight },
       skin: folk.skins?.[variant % folk.skins.length] ?? body.skin, hair: folk.hairs?.[variant % folk.hairs.length] ?? body.hair, eyes: head?.eyes ?? folk.eyes ?? body.eyes,

@@ -1,6 +1,6 @@
 import type { EffectPresentation } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildSummon, buildZone, burst, circle, drawStrands, FLAME, FOREST, FROST, gather, GRAVE, leave, LIFE, lightUp, MOON, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, VIOLET } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildSummon, buildZone, burst, circle, drawStrands, FLAME, FOREST, FROST, gather, GRAVE, leave, LIFE, lightUp, MOON, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, VIOLET } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
@@ -14,7 +14,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "color-spray": buildSpray(paint("#ffe36e", "#ff5fae", "#4fc3ff", "#3a3350"), "frost", "arcane-hit", ["core", "body", "edge"]),
   "fire-bolt": buildBolt(FIRE_BOLT),
   "scorching-ray": buildBolt({ ...FIRE_BOLT, width: 0.055, tailMs: 380, speed: 64, gapMs: 210 }),
-  "ray-of-frost": buildBolt({ palette: FROST, head: "dart", width: 0.085, tailMs: 460, speed: 46, cloud: "frost", form: "ball", launch: "frost-gather", hit: "frost-hit", after: [{ ...leave("frost", "targets", 1.3, 2600), when: "hit" }] }),
+  "ray-of-frost": buildBolt({ palette: FROST, head: "dart", width: 0.085, tailMs: 460, speed: 46, cloud: "frost", form: "ball", launch: "frost-gather", hit: "frost-hit", after: [{ kind: "crystals", from: "impact", at: 0, lasts: 1400, opensMs: 150, amount: 9, size: 0.95, course: "path", breaks: true, when: "hit" }, { ...leave("frost", "targets", 1.3, 2600), when: "hit" }] }),
   "guiding-bolt": buildBolt({ palette: RADIANT, head: "dart", width: 0.13, tailMs: 420, speed: 44, cloud: "glow", meters: 0.95, form: "swirl", launch: "spell-pass", hit: "radiant-hit", after: [{ ...circle("crown", "targets", 0.36, 0, 2, 2200), when: "hit" }] }),
   "poison-spray": buildBolt({ palette: POISON, head: "shaft", width: 0.16, tailMs: 420, speed: 14, cloud: "mist", meters: 1.15, form: "fan", launch: "mist-out", hit: "acid-hit" }),
   "acid-splash": ACID_SPLASH,
@@ -25,7 +25,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
   "moonbeam": buildPillar(MOON, 4200, 0.95, "radiant-hit", [leave("light", "center", null, 4200, 200)]),
   "web": buildZone(paint("#ffffff", "#d9dde4", "#8d94a3", "#7d828c"), "veil-fall", [drawStrands("web", 96, 0.022)]),
-  "entangle": buildZone({ ...FOREST, core: "#b5cc6a", edge: "#2f5a24" }, "step-grass", [drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800)]),
+  "entangle": buildZone({ ...FOREST, core: "#b5cc6a", edge: "#2f5a24" }, "step-grass", [drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800), burst("center", "ball", 60, 3, { pull: 12, size: 0.06, tint: "edge", chip: "grain", lasts: 900 })]),
   "spike-growth": buildZone(paint("#e0c99a", "#8b7442", "#454520", "#1d2110"), "step-grass", [drawStrands("thorns", 230, 0.11), leave("roots", "center", null, 5600, 800)]),
   "grease": buildZone(paint("#f3e8c4", "#8a7544", "#4a3c1e", "#1a150b"), "acid-hit", [leave("slick", "center", null, 5600, 700)]),
   "fog-cloud": buildHaze(paint("#f3f6f8", "#cfd8df", "#97a5b1", "#5f6b76"), "mist", 1.3, "mist-in"),
@@ -44,8 +44,8 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "find-familiar": buildSummon(ARCANE, 0.9, 3, "arcane-hit"),
   "conjure-animals": buildSummon(FOREST, 1.7, 4, "spirits-rise", [leave("roots", "center", 2.2, 3600, 800)]),
   "spiritual-weapon": buildSummon(RADIANT, 0.62, 4, "radiant-hit"),
-  "thunderwave": buildBlast(THUNDER, "cone", "source", "thunder-hit"),
-  "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#30344a"), "ball", "center", "thunder-hit"),
+  "thunderwave": buildBlast(THUNDER, "cone", "source", "thunder-hit", [heaveStones(30)]),
+  "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26)]),
   "healing-word": buildHealing(),
   "mass-healing-word": buildHealing(),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),

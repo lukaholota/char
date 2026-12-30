@@ -3,7 +3,7 @@ import { createDice } from "../edit/scatter";
 import { CAT_BREED_NAMES, CAT_EARS, CAT_FACES, CAT_FLUFFS, CAT_PATTERNS } from "../heroes/cat-traits";
 import { CAT_COATS, CAT_EYES, CAT_MARKINGS, isCat, wearBreed } from "../heroes/cats";
 import { findSpecies, suggestHeroRecipe, type SheetLook } from "../heroes/recipe-from-sheet";
-import type { HeroSpecies } from "../heroes/species";
+import { DRAGON_CRESTS, readSpecies, type HeroSpecies } from "../heroes/species";
 import { copyCategory, type LookCategory } from "./look-categories";
 
 const RACES: Record<HeroSpecies, string> = { human: "HUMAN", elf: "ELF", halfElf: "HALF_ELF", dwarf: "DWARF", gnome: "GNOME", halfling: "HALFLING", halfOrc: "HALF_ORC", tiefling: "TIEFLING", dragonborn: "DRAGONBORN", tabaxi: "TABAXI", minotaur: "MINOTAUR", leonin: "LEONIN", aarakocra: "AARAKOCRA", harengon: "HARENGON",
@@ -26,8 +26,13 @@ export function suggestStart(sheet: SheetLook | null, seed: number): HeroRecipe 
 export function rollLook(now: HeroRecipe, locked: ReadonlySet<LookCategory>, seed: number): HeroRecipe {
   const { origin, body: { species, femininity } } = now;
   const own = origin && findSpecies(origin.race, origin.lineage) === species ? origin : undefined;
-  const rolled = { ...rollFor(species, CLASSES[seed % CLASSES.length], seed, femininity, own), model: now.model };
+  const rolled = rollCrest({ ...rollFor(species, CLASSES[seed % CLASSES.length], seed, femininity, own), model: now.model }, seed);
   return [...locked].reduce((look, category) => copyCategory(look, now, category), rollCat(rolled, now, locked, seed));
+}
+
+function rollCrest(look: HeroRecipe, seed: number): HeroRecipe {
+  if (!readSpecies(look.body.species).features.includes("dragon-head")) return look;
+  return { ...look, crest: DRAGON_CRESTS[Math.floor(createDice(seed ^ 0xd7a)() * DRAGON_CRESTS.length)] };
 }
 
 /// Кожен другий табаксі з кубиків — домашня кішка; замкнена раса лишає свою, тож шерсть і очі беремо котячі.

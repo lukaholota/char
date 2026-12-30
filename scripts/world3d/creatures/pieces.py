@@ -24,7 +24,7 @@ class Piece:
     shares: dict = None         # частки кісток, коли шматок тримає не одна
 
 
-def bend_cone(root, tip, radius, bone, matter, bow=(0, 0, 0), sides=6, rings=3, flat=1.0, detail=0) -> Piece:
+def bend_cone(root, tip, radius, bone, matter, bow=(0, 0, 0), sides=6, rings=3, flat=1.0, detail=0, ridges=0.0) -> Piece:
     """Кіготь чи ікло: конус, вигнутий на `bow`."""
     root, tip, bow = (np.asarray(v, float) for v in (root, tip, bow))
     way = tip - root
@@ -36,10 +36,11 @@ def bend_cone(root, tip, radius, bone, matter, bow=(0, 0, 0), sides=6, rings=3, 
     spots, shade = [], []
     for ring in range(rings):
         t = ring / rings
-        thick = radius * (1 - t) ** 0.75
+        thick = radius * (1 - t) ** 0.75 * (1 + ridges * (ring % 2))
         center = root + (tip - root) * t + bow * np.sin(t * np.pi)
         spots.append(center + np.cos(turns)[:, None] * side * thick * flat + np.sin(turns)[:, None] * other * thick)
-        shade.append(np.full(sides, 0.45 + 0.55 * min(1, t * 2)))
+        groove = 0.45 if ridges and ring % 2 == 0 else 0
+        shade.append(np.full(sides, (0.45 + 0.55 * min(1, t * 2)) * (1 - groove)))
     spots = np.concatenate([*spots, tip[None]])
     faces = []
     for ring in range(rings - 1):

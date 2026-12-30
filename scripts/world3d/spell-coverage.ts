@@ -49,7 +49,7 @@ const KNOWN_STEPS: Readonly<Record<EffectStepKind, true>> = {
 const HINTS: readonly EffectStepKind[] = ["gather", "flash", "sparks", "vortex"];
 
 const countParticles = (steps: readonly EffectStep[]) => steps.reduce((sum, step) => sum + ("amount" in step ? step.amount : step.kind === "gather" ? step.motes : 0), 0);
-const fillsZone = ({ steps }: EffectPresentation) => steps.some((step) => step.kind === "strands" || (step.kind === "crystals" && step.meters === undefined) || ("meters" in step && step.meters === null));
+const fillsZone = ({ steps }: EffectPresentation) => steps.some((step) => step.kind === "strands" || (step.kind === "crystals" && step.meters === undefined && !step.course) || ("meters" in step && step.meters === null));
 
 const CHECKS: readonly ((shown: EffectPresentation, profile: SpellSpatialProfile | null) => string | null)[] = [
   (_, profile) => (profile ? null : "немає просторового профілю"),

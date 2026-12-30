@@ -3,11 +3,11 @@ import { loadHeroPack, type HeroPack } from "../hero/hero-pack";
 
 export type CreatureLeg = { joints: [string, string, string, string]; girdle?: string };
 /// Градуси, на які кожна кістка крила повертається в його площині, коли крило складене.
-export type CreatureWing = { roll: number; yaw: number; splay?: number; bones: { name: string; fold: number; lift?: number }[] };
-export type CreatureFamily = "quadruped" | "multileg" | "serpent" | "ooze" | "biped";
+export type CreatureWing = { roll: number; yaw: number; splay?: number; drape?: number; bones: { name: string; fold: number; lift?: number }[] };
+export type CreatureFamily = "quadruped" | "multileg" | "serpent" | "ooze" | "biped" | "floater";
 export type CreatureFacts = {
   name: string; step: number; unit: number; height: number; side: number; family: CreatureFamily; bones: { name: string; parent: number; at: [number, number, number] }[];
-  legs: CreatureLeg[]; spine: string[]; neck: string[]; tail: string[]; ears: string[]; wings?: CreatureWing[]; arms?: string[][]; fangs?: string[]; lobes?: string[];
+  legs: CreatureLeg[]; spine: string[]; neck: string[]; tail: string[]; ears: string[]; wings?: CreatureWing[]; arms?: string[][]; stalks?: string[][]; fangs?: string[]; lobes?: string[]; flies?: boolean;
   jawOpen: number; sockets: Partial<Record<"head" | "tail" | "wings", { at: [number, number, number]; girth: number }>>; triangles: Partial<Record<Layer, number[]>>[];
 };
 /// b — тіло з зубами, кігтями й очима; c — пасма шерсті чи пір'я.

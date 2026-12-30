@@ -1,6 +1,8 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MAP_CREATURE_LIMITS, type MapCreatureRuleset } from "@/rules/game-map-creatures";
-import { findActiveGmSession, signalGameSession, type GameSessionResult } from "@/server/db/game-sessions";
+import { dropTokenImage, listTokenImageKeys, NO_TOKEN_IMAGES, parseTokenImages, redealMapTokens, type TokenImages } from "@/rules/token-images";
+import { findActiveGmSession, findMembership, signalGameSession, type GameSessionResult } from "@/server/db/game-sessions";
 import { signalCreatureWorlds } from "@/server/db/world-wearers";
 import { deleteStoredImage, storeObjectImage, storeObjectVideo, storeSquareImage, type StoredImageResult } from "@/server/media/image-upload";
 
@@ -72,23 +74,117 @@ export async function setMapCreatureImage(sessionId: number, userId: number, cre
   const creature = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true, customName: true } });
   if (!creature) return { ok: false, error: "creature_gone" };
   const alike = buildCreatureLookFilter(sessionId, creature);
+  const images = await findCreatureTokenImages(prisma, sessionId, creature);
+  if (images) await saveCreatureTokenImages(prisma, sessionId, creature, { ...images, map: imageKey === null ? [] : [imageKey] });
   await prisma.gameMapCreature.updateMany({ where: alike, data: { customImageKey: imageKey } });
   await signalCreatureWorlds(prisma, alike);
   await signalGameSession(sessionId, "session");
   return { ok: true, value: null };
 }
 
+type CreatureLook = { creatureKey: string; ruleset: MapCreatureRuleset; customName: string | null };
+
+const buildTokenImagesKey = (sessionId: number, { creatureKey, ruleset, customName }: CreatureLook) => ({ gameSessionId: sessionId, creatureKey, ruleset, customName: customName ?? "" });
+
+export async function findCreatureTokenImages(db: Prisma.TransactionClient, sessionId: number, creature: CreatureLook): Promise<TokenImages | null> {
+  const row = await db.gameCreatureTokenImages.findUnique({ where: { gameSessionId_creatureKey_ruleset_customName: buildTokenImagesKey(sessionId, creature) }, select: { images: true } });
+  return row && parseTokenImages(row.images);
+}
+
+export async function saveCreatureTokenImages(db: Prisma.TransactionClient, sessionId: number, creature: CreatureLook, images: TokenImages) {
+  const key = buildTokenImagesKey(sessionId, creature);
+  if (!listTokenImageKeys(images).length) return db.gameCreatureTokenImages.deleteMany({ where: key });
+  return db.gameCreatureTokenImages.upsert({ where: { gameSessionId_creatureKey_ruleset_customName: key }, create: { ...key, images }, update: { images } });
+}
+
+async function redressAlikeCreatures(tx: Prisma.TransactionClient, alike: ReturnType<typeof buildCreatureLookFilter>, keys: string[]) {
+  const creatures = await tx.gameMapCreature.findMany({ where: alike, orderBy: { id: "asc" }, select: { id: true, customImageKey: true } });
+  const dealt = redealMapTokens(keys, creatures.map((creature) => creature.customImageKey));
+  for (const [at, { id, customImageKey }] of creatures.entries()) {
+    if (dealt[at] !== customImageKey) await tx.gameMapCreature.update({ where: { id }, data: { customImageKey: dealt[at] } });
+  }
+}
+
+const hasSameKeys = (left: string[], right: string[]) => left.length === right.length && left.every((key) => right.includes(key));
+
+async function areOwnOrKeptImages(userId: number, images: TokenImages, kept: (string | null)[]): Promise<boolean> {
+  const added = [...new Set(listTokenImageKeys(images))].filter((key) => !kept.includes(key));
+  return (await prisma.userTokenImage.count({ where: { userId, imageKey: { in: added } } })) === added.length;
+}
+
+/// worn — токен саме цієї істоти; решті однакових токени роздаються наново лише коли набір на мапу змінився.
+export async function setCreatureTokenImages(sessionId: number, userId: number, creatureId: number, images: TokenImages, worn: string | null = null): Promise<GameSessionResult<null>> {
+  const gm = await findActiveGmSession(sessionId, userId);
+  if (!gm.ok) return gm;
+  const creature = await prisma.gameMapCreature.findFirst({ where: { id: creatureId, gameSessionId: sessionId }, select: { creatureKey: true, ruleset: true, customName: true, customImageKey: true } });
+  if (!creature) return { ok: false, error: "creature_gone" };
+  const previous = await findCreatureTokenImages(prisma, sessionId, creature);
+  const kept = [...(previous ? listTokenImageKeys(previous) : []), creature.customImageKey];
+  if (!(await areOwnOrKeptImages(userId, images, kept))) return { ok: false, error: "token_image_gone" };
+  const alike = buildCreatureLookFilter(sessionId, creature);
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM game_session WHERE game_session_id = ${sessionId} FOR UPDATE`;
+    await saveCreatureTokenImages(tx, sessionId, creature, images);
+    if (!previous || !hasSameKeys(previous.map, images.map)) await redressAlikeCreatures(tx, alike, images.map);
+    if (worn !== null && images.map.includes(worn)) await tx.gameMapCreature.update({ where: { id: creatureId }, data: { customImageKey: worn } });
+  });
+  await signalCreatureWorlds(prisma, alike);
+  await signalGameSession(sessionId, "session");
+  return { ok: true, value: null };
+}
+
+/// Герой носить перший токен набору: гравець міняє вигляд, переставляючи його наперед.
+export async function setHeroTokenImages(sessionId: number, userId: number, heroId: number, images: TokenImages): Promise<GameSessionResult<null>> {
+  const [membership, hero] = await Promise.all([
+    findMembership(sessionId, userId),
+    prisma.gameSessionMember.findFirst({ where: { id: heroId, gameSessionId: sessionId, persId: { not: null } }, select: { userId: true, tokenImages: true } }),
+  ]);
+  if (!membership) return { ok: false, error: "not_found" };
+  if (membership.gameSession.archivedAt) return { ok: false, error: "archived" };
+  if (!hero) return { ok: false, error: "not_found" };
+  if (membership.role !== "GM" && hero.userId !== userId) return { ok: false, error: "forbidden" };
+  const previous = parseTokenImages(hero.tokenImages);
+  if (!(await areOwnOrKeptImages(userId, images, previous ? listTokenImageKeys(previous) : []))) return { ok: false, error: "token_image_gone" };
+  await prisma.gameSessionMember.update({ where: { id: heroId }, data: { tokenImages: toStoredHeroImages(images) } });
+  await signalGameSession(sessionId, "members");
+  return { ok: true, value: null };
+}
+
+const toStoredHeroImages = (images: TokenImages) => (listTokenImageKeys(images).length ? images : Prisma.DbNull);
+
 export async function deleteTokenImage(userId: number, imageKey: string): Promise<GameSessionResult<null>> {
   if (!(await isOwnTokenImage(userId, imageKey))) return { ok: true, value: null };
-  const roomsUsingImage = await findRoomsUsingImage(imageKey);
+  const [roomsUsingImage, creatureSets, heroes] = await Promise.all([
+    findRoomsUsingImage(imageKey),
+    prisma.gameCreatureTokenImages.findMany({ where: { OR: findSetsWith("images", imageKey) } }),
+    prisma.gameSessionMember.findMany({ where: { OR: findSetsWith("tokenImages", imageKey) }, select: { id: true, gameSessionId: true, tokenImages: true } }),
+  ]);
   await prisma.$transaction(async (tx) => {
     await signalCreatureWorlds(tx, { customImageKey: imageKey });
     await tx.gameSceneObject.deleteMany({ where: { imageKey } });
     await tx.userTokenImage.deleteMany({ where: { userId, imageKey } });
+    for (const { gameSessionId, creatureKey, ruleset, customName, images } of creatureSets) {
+      const creature = { creatureKey, ruleset, customName: customName || null };
+      const left = dropTokenImage(parseTokenImages(images) ?? NO_TOKEN_IMAGES, imageKey);
+      await saveCreatureTokenImages(tx, gameSessionId, creature, left);
+      await redressAlikeCreatures(tx, buildCreatureLookFilter(gameSessionId, creature), left.map);
+    }
+    for (const { id, tokenImages } of heroes) {
+      await tx.gameSessionMember.update({ where: { id }, data: { tokenImages: toStoredHeroImages(dropTokenImage(parseTokenImages(tokenImages) ?? NO_TOKEN_IMAGES, imageKey)) } });
+    }
   });
-  await Promise.all(roomsUsingImage.map((sessionId) => signalGameSession(sessionId, "session")));
+  const rooms = new Set([...roomsUsingImage, ...creatureSets.map((set) => set.gameSessionId), ...heroes.map((hero) => hero.gameSessionId)]);
+  await Promise.all([...rooms].map((sessionId) => signalGameSession(sessionId, "session")));
   await deleteStoredImage(imageKey);
   return { ok: true, value: null };
+}
+
+function findSetsWith<Field extends "images" | "tokenImages">(field: Field, imageKey: string) {
+  const matching = [
+    { path: ["map"], array_contains: [imageKey] },
+    ...["portrait", "lying", "fallen"].map((slot) => ({ path: [slot], equals: imageKey })),
+  ];
+  return matching.map((filter) => ({ [field]: filter }) as Record<Field, typeof filter>);
 }
 
 /// Істота з цим зображенням повертається до стандартного вигляду, а обʼєкт без картинки зникає з мапи.

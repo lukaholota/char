@@ -71,6 +71,7 @@ function listTokenHints(token: SelectedToken, tab: TokenPanelTab, isSide: boolea
   return [
     ...(againAction ? [{ keys: "Клік ще раз", action: againAction }] : []),
     { keys: "Тягни токен", action: "пересунути" },
+    { keys: "← ↑ → ↓", action: "на клітинку" },
     ...(token.remove ? [{ keys: "Delete", action: "прибрати з мапи" }] : []),
     ...(token.lightTarget.kind === "creature" ? [copy] : []),
     { keys: "Esc", action: "зняти вибір" },

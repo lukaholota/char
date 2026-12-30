@@ -76,6 +76,10 @@ export class PortraitFigure implements ActorFigure {
 
   setAlert() {}
 
+  glow(tint: Color) {
+    this.body.material.emissive.copy(tint);
+  }
+
   setDown(isDown: boolean, isInstant: boolean) {
     this.isDown = isDown;
     if (isInstant) this.fall = this.restingFall;

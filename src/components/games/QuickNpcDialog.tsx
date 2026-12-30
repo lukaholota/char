@@ -17,7 +17,7 @@ import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { MAP_CREATURE_LIMITS, buildCreatureInitials } from "@/rules/game-map-creatures";
 import type { BindablePers } from "@/server/db/game-sessions";
 import { BESTIARY_DIALOG_CLASS, BestiaryFrame, MAP_PLACING_HINT, buildBestiaryPickerUrl, type BestiaryEdition } from "./AddMapCreaturesDialog";
-import { TokenImageLibrary } from "./CreatureImageSection";
+import { TokenImageLibrary } from "./TokenImageLibrary";
 
 const DEFAULT_STATBLOCK: PickedStatblock = DEFAULT_NPC_STATBLOCK;
 

@@ -1,19 +1,19 @@
 import type { SchoolLook } from "./school-casting";
-import type { CloudLook, EffectPalette, EffectPresentation, EffectSound, EffectStep, SlashStep, SparksStep } from "./effect-steps";
+import type { CloudLook, CrystalMatter, CrystalsStep, EffectPalette, EffectPresentation, EffectSound, EffectStep, SlashStep, SparksStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Чим шкода відрізняється на вигляд: колір, як летять частинки і що лишається в повітрі.
-export type DamageLook = { palette: EffectPalette; form: SparksStep["form"]; pull: number; speed: number; cloud: CloudLook | null; sound: string; mark?: "scorch" | "frost"; slash?: SlashStep["form"] };
+export type DamageLook = { palette: EffectPalette; form: SparksStep["form"]; pull: number; speed: number; cloud: CloudLook | null; sound: string; mark?: "scorch" | "frost"; slash?: SlashStep["form"]; matter?: CrystalMatter };
 const WEAPON_PALETTE = { core: "#fff1cf", body: "#ffc26b", edge: "#b5532a", dark: "#4a1010" };
 
 export const DAMAGE_LOOKS: Readonly<Record<string, DamageLook>> = {
   SLASHING: { palette: WEAPON_PALETTE, form: "fan", pull: 9, speed: 4.6, cloud: null, sound: "blade-hit", slash: "cut" },
   PIERCING: { palette: WEAPON_PALETTE, form: "fan", pull: 9, speed: 5.4, cloud: null, sound: "pierce-hit", slash: "thrust" },
-  BLUDGEONING: { palette: { ...WEAPON_PALETTE, core: "#f1e3c8", body: "#b79f7c", edge: "#7a654a" }, form: "ball", pull: 9, speed: 3, cloud: "mist", sound: "blunt-hit", slash: "blow" },
-  FIRE: { palette: { core: "#fff0c2", body: "#ff7a1c", edge: "#c22a06", dark: "#1b1512" }, form: "rise", pull: -1, speed: 2.4, cloud: "fire", sound: "fire-hit", mark: "scorch" },
-  COLD: { palette: { core: "#f3fbff", body: "#a8dcf5", edge: "#4f9ccc", dark: "#5d7c90" }, form: "ball", pull: 6, speed: 3, cloud: "frost", sound: "frost-hit", mark: "frost", slash: "blow" },
+  BLUDGEONING: { palette: { ...WEAPON_PALETTE, core: "#f1e3c8", body: "#b79f7c", edge: "#7a654a" }, form: "ball", pull: 9, speed: 3, cloud: "mist", sound: "blunt-hit", slash: "blow", matter: "stone" },
+  FIRE: { palette: { core: "#fff0c2", body: "#ff7a1c", edge: "#c22a06", dark: "#1b1512" }, form: "rise", pull: -1, speed: 2.4, cloud: "fire", sound: "fire-hit", mark: "scorch", matter: "molten" },
+  COLD: { palette: { core: "#f3fbff", body: "#a8dcf5", edge: "#4f9ccc", dark: "#5d7c90" }, form: "ball", pull: 6, speed: 3, cloud: "frost", sound: "frost-hit", mark: "frost", slash: "blow", matter: "ice" },
   LIGHTNING: { palette: { core: "#ffffff", body: "#a9d2ff", edge: "#5a72ff", dark: "#0b1020" }, form: "ball", pull: 4, speed: 6.5, cloud: null, sound: "spark-hit", slash: "arcs" },
-  THUNDER: { palette: { core: "#f6f3ff", body: "#c3c8dd", edge: "#7d86ab", dark: "#30344a" }, form: "ball", pull: 3, speed: 5, cloud: "mist", sound: "thunder-hit", slash: "blow" },
+  THUNDER: { palette: { core: "#f6f3ff", body: "#c3c8dd", edge: "#7d86ab", dark: "#30344a" }, form: "ball", pull: 3, speed: 5, cloud: "mist", sound: "thunder-hit", slash: "blow", matter: "stone" },
   ACID: { palette: { core: "#f4ffc0", body: "#a8d62f", edge: "#54791a", dark: "#2b3a0e" }, form: "fan", pull: 9, speed: 2.6, cloud: "mist", sound: "acid-hit" },
   POISON: { palette: { core: "#d6f0a8", body: "#7fa446", edge: "#3e5a2a", dark: "#26331a" }, form: "rise", pull: -0.2, speed: 0.7, cloud: "mist", sound: "acid-hit" },
   NECROTIC: { palette: { core: "#d9d3e6", body: "#7b6a96", edge: "#3b2b4d", dark: "#0b0810" }, form: "inward", pull: 0, speed: 1.6, cloud: "murk", sound: "necrotic-hit" },
@@ -79,7 +79,11 @@ const listVolumeSteps = (look: DamageLook): EffectStep[] => [
   { kind: "sparks", from: "impact", at: 0, lasts: 1100, place: "center", form: "ball", amount: 80, speed: 8, pull: look.pull / 2, size: 0.026, tint: "body" },
   { kind: "flash", from: "impact", at: 0, lasts: 500, place: "center", strength: 2.5, meters: 9 },
   ...(look.mark ? [{ kind: "wash", from: "impact", at: 60, lasts: 2600, place: "center", look: look.mark, meters: null } as const] : []),
+  ...(look.matter ? [buildEruption(look.matter, { opensMs: 420, amount: 40, size: 0.4 })] : []),
 ];
+
+/// Те, з чого складається шкода, виростає з землі й розлітається.
+const buildEruption = (matter: CrystalMatter, more: Pick<CrystalsStep, "opensMs" | "amount" | "size" | "meters" | "when">): CrystalsStep => ({ kind: "crystals", from: "impact", at: 0, lasts: 1700, matter, breaks: true, ...more });
 
 const listContactSteps = (look: DamageLook, { school, isHealing, hasFlight, isHidden }: StrikeFacts): EffectStep[] => {
   const isSpell = school !== null;
@@ -98,6 +102,8 @@ const listContactSteps = (look: DamageLook, { school, isHealing, hasFlight, isHi
     { kind: "sparks", from: "impact", at: 0, lasts: 560, place: "targets", form: isHidden && look.form === "fan" ? "ball" : look.form, amount: isSpell ? 30 : 26, speed: look.speed, pull: look.pull, size: 0.024, tint: "body", ...(isHealing ? {} : { when: "hit" as const }) },
     ...(slash ? [{ kind: "slash", from: "impact", at: slash === "shaft" ? -SHAFT_FALLS_MS : 0, lasts: slash === "arcs" || slash === "shaft" ? 420 : 230, form: slash, size: 0.62, when: "hit" } as const] : []),
     ...(cloud ? [{ kind: "cloud", from: "impact", at: 0, lasts: 620, place: "targets", look: cloud, meters: isSpell ? 0.6 : look.cloud ? 0.45 : 0.22, opensMs: 120, swirl: 1, strength: 0.65, when: "hit" } as const] : []),
+    /// Камінь і жар здіймають лише чари: зброєю ламається тільки те, з чого вона сама, тобто лід.
+    ...(look.matter && (isSpell || look.matter === "ice") ? [buildEruption(look.matter, { opensMs: 180, amount: 6, size: 0.95, meters: 0.65, when: "hit" })] : []),
     ...(isHealing ? [] : [{ kind: "flash", from: "impact", at: 0, lasts: 240, place: "targets", strength: isSpell || look.cloud ? 1.4 : 0.8, meters: 3, when: "hit" } as const]),
   ];
 };

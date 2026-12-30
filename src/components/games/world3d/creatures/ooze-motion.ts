@@ -18,17 +18,17 @@ export class OozeMotion implements BodyMotion {
   readonly stand: Stand = { spot: new Vector3(), yaw: 0 };
   private readonly lobes: Lobe[];
   private readonly core: number;
-  private readonly top: number;
+  protected readonly top: number;
   private readonly arm: number[];
   private readonly wide: number;
   private readonly slosh = { at: new Vector3(), speed: new Vector3(), last: new Vector3() };
   private lift = 0;
-  private alert = 0;
-  private aim = 0;
+  protected alert = 0;
+  protected aim = 0;
   private isPlaced = false;
-  private clock: number;
+  protected clock: number;
 
-  constructor(private readonly rig: CreatureRig, private readonly scale: number, private readonly findGround: FindGround, private readonly seed: number) {
+  constructor(protected readonly rig: CreatureRig, private readonly scale: number, private readonly findGround: FindGround, protected readonly seed: number) {
     const { facts, rest } = rig;
     [this.core, this.top] = facts.spine.map(rig.find);
     this.arm = facts.neck.map(rig.find);
@@ -127,7 +127,7 @@ export class OozeMotion implements BodyMotion {
   }
 
   /// У спокої відросток дрімає низько; насторожений — підводиться й тягнеться до цілі.
-  private bendArm({ lookAt }: CreatureBearing, seconds: number) {
+  protected bendArm({ lookAt }: CreatureBearing, seconds: number) {
     const { acts, rig, clock, stand, arm } = this;
     const limp = acts.read("limp");
     const way = lookAt?.clone().sub(stand.spot);
@@ -139,7 +139,7 @@ export class OozeMotion implements BodyMotion {
     arm.forEach((bone, at) => { rig.swells[bone] = 1 + acts.read("strike") * (at > 2 ? 0.26 : -0.16) + wave(clock * 0.5 - at * 0.2) * 0.03; });
   }
 
-  private stretchArm() {
+  protected stretchArm() {
     const { acts, rig, arm, core } = this;
     const limp = acts.read("limp");
     const long = 1 + acts.read("strike") * 0.75 - (1 - this.alert) * 0.24 - limp * 0.3;
@@ -151,7 +151,7 @@ export class OozeMotion implements BodyMotion {
     });
   }
 
-  private lowerTop() {
+  protected lowerTop() {
     const { acts, rig, slosh, stand, top } = this;
     const limp = acts.read("limp");
     const swing = slosh.at.clone().applyAxisAngle(UP, -stand.yaw);

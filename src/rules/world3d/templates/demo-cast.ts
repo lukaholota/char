@@ -9,7 +9,7 @@ export type DemoTemplate = Extract<WorldTemplate, "mill" | "salt" | "dragon" | "
 type DemoGroup = { at: Vec3Mm; side?: "ally" | "foe"; creatures: readonly (readonly [key: string, count: number])[] };
 export type DemoCreature = { creatureKey: string; at: Vec3Mm; supportId: string; facing: number; isAlly: boolean; isFighting: boolean };
 
-/// Склади млина й соляних печер показують усі моделі істот, склад гори дракона — лише її мешканців.
+/// Склади млина й соляних печер показують усі звірині моделі, склад гори дракона — лише її мешканців.
 export const hasDemoCast = (template: WorldTemplate): template is DemoTemplate => template in DEMO_CASTS;
 
 /// Перша група — загін: на її першу істоту камера дивиться, коли сцену відкрито вперше.
@@ -25,7 +25,7 @@ export const DEMO_CASTS: Record<DemoTemplate, readonly DemoGroup[]> = {
     { at: [13_000, 1400, 4000], creatures: [["constrictor-snake", 1], ["giant-constrictor-snake", 1], ["poisonous-snake", 1], ["giant-poisonous-snake", 1], ["giant-spider", 1], ["phase-spider", 1]] },
     { at: [13_000, 1400, -7000], creatures: [["myconid-sovereign", 1], ["myconid-adult", 2], ["myconid-sprout", 2], ["ochre-jelly", 1], ["black-pudding", 1], ["psychic-gray-ooze", 1]] },
     { at: [13_000, 1400, 15_000], creatures: [["orc", 2], ["bugbear", 1], ["bugbear-warrior", 1], ["kobold", 3], ["goblin-minion", 2]] },
-    { at: [-25_000, 0, -17_000], creatures: [["skeleton", 3], ["zombie", 3]] },
+    { at: [-25_000, 0, -17_000], creatures: [["beholder", 1], ["beholder-zombie", 1], ["lemure", 3], ["dretch", 2], ["manes", 2], ["imp", 1], ["quasit", 1], ["skeleton", 3], ["zombie", 3], ["ogre-zombie", 1]] },
   ],
   dragon: [
     { at: [800, 0, 22_000], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
@@ -41,7 +41,7 @@ export const DEMO_CASTS: Record<DemoTemplate, readonly DemoGroup[]> = {
     { at: [20_000, 2600, 1000], creatures: [["bandit-captain", 1], ["bandit", 3], ["thug", 2], ["swashbuckler", 1], ["pirate-captain", 1]] },
     { at: [0, 2600, -21_000], creatures: [["red-dragon-wyrmling", 1], ["black-dragon-wyrmling", 1], ["blue-dragon-wyrmling", 1], ["green-dragon-wyrmling", 1], ["white-dragon-wyrmling", 1], ["brass-dragon-wyrmling", 1], ["bronze-dragon-wyrmling", 1], ["copper-dragon-wyrmling", 1], ["gold-dragon-wyrmling", 1], ["silver-dragon-wyrmling", 1]] },
     { at: [-19_000, 2600, -22_000], creatures: [["gray-ooze", 1], ["ochre-jelly", 1], ["black-pudding", 1], ["psychic-gray-ooze", 1]] },
-    { at: [-5000, 0, -4000], creatures: [["giant-spider", 1], ["phase-spider", 1], ["giant-wolf-spider", 2], ["spider", 1], ["rat", 1], ["giant-rat", 3]] },
+    { at: [-5000, 0, -4000], creatures: [["beholder", 1], ["beholder-zombie", 1], ["lemure", 3], ["dretch", 2], ["manes", 2], ["imp", 2], ["quasit", 1], ["giant-spider", 1], ["phase-spider", 1], ["giant-wolf-spider", 2], ["spider", 1], ["rat", 1], ["giant-rat", 3]] },
     { at: [6000, 0, -4000], creatures: [["myconid-sovereign", 1], ["myconid-adult", 2], ["myconid-sprout", 2], ["constrictor-snake", 1], ["giant-constrictor-snake", 1], ["poisonous-snake", 1], ["giant-poisonous-snake", 1]] },
     { at: [8000, 0, 5000], creatures: [["goblin-boss", 1], ["goblin", 3], ["goblin-minion", 1], ["orc", 2], ["bugbear", 1], ["bugbear-warrior", 1], ["kobold", 2]] },
     { at: [21_000, 2600, -2500], creatures: [["winter-wolf", 1], ["worg", 1], ["dire-worg", 1], ["griffon", 1]] },

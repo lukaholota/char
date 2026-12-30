@@ -7,12 +7,15 @@ type IsCovered = (x: number, y: number, z: number) => boolean;
 export function readCover(packs: readonly WearPack[]): IsCovered | null {
   const covers = packs.flatMap(({ cover, read }) => (cover ? [{ ...cover, bits: read("cover") }] : []));
   if (!covers.length) return null;
-  return (...spot) => covers.some(({ low, counts, step, bits }) => {
-    const cell = spot.map((value, axis) => Math.floor((value - low[axis]) / step));
-    if (cell.some((value, axis) => value < 0 || value >= counts[axis])) return false;
-    const at = (cell[0] * counts[1] + cell[1]) * counts[2] + cell[2];
-    return Boolean((bits[at >> 3] >> (at & 7)) & 1);
-  });
+  return (x, y, z) => {
+    for (const { low, counts, step, bits } of covers) {
+      const i = Math.floor((x - low[0]!) / step), j = Math.floor((y - low[1]!) / step), k = Math.floor((z - low[2]!) / step);
+      if (i < 0 || j < 0 || k < 0 || i >= counts[0]! || j >= counts[1]! || k >= counts[2]!) continue;
+      const at = (i * counts[1]! + j) * counts[2]! + k;
+      if ((bits[at >> 3]! >> (at & 7)) & 1) return true;
+    }
+    return false;
+  };
 }
 
 /// Прибирає трикутники, що сховані повністю: край прикритого лишається під річчю.
@@ -23,6 +26,8 @@ export function dropCovered(index: ArrayLike<number>, covered: ArrayLike<number>
 }
 
 export function markCovered(rests: ArrayLike<number>, step: number, isCovered: IsCovered, size = 1, move: readonly number[] = [0, 0, 0]): Uint8Array {
-  const place = (at: number) => rests[at] * step * size + move[at % 3];
-  return Uint8Array.from({ length: rests.length / 3 }, (_, spot) => Number(isCovered(place(spot * 3), place(spot * 3 + 1), place(spot * 3 + 2))));
+  const covered = new Uint8Array(rests.length / 3);
+  const [scale, x, y, z] = [step * size, move[0]!, move[1]!, move[2]!];
+  for (let spot = 0; spot < covered.length; spot += 1) covered[spot] = Number(isCovered(rests[spot * 3]! * scale + x, rests[spot * 3 + 1]! * scale + y, rests[spot * 3 + 2]! * scale + z));
+  return covered;
 }

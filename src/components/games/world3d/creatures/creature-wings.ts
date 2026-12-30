@@ -10,8 +10,11 @@ export class CreatureWings {
   private readonly sides: Side[];
   private open = 0;
   private roll = 0;
+  /// Наскільки крило може опуститися: перетинка осідає розкритою й накриває лежачого, а жорстке перо стирчало б.
+  private readonly drape: number;
 
   constructor(rig: CreatureRig, wings: readonly CreatureWing[]) {
+    this.drape = wings[0]?.drape ?? 12;
     this.sides = wings.map(({ roll, yaw, splay = 0, bones }, at) => {
       const folds = new Map(bones.map(({ name, fold }) => [rig.find(name), fold]));
       const armLength = rig.rest[rig.find(bones[0].name)].distanceTo(rig.rest[rig.find(bones[1].name)]);
@@ -26,8 +29,9 @@ export class CreatureWings {
   /// open — частка розкриття, flap — помах у градусах угору.
   step(open: number, flap: number, seconds: number) {
     const share = 1 - Math.exp(-11 * seconds);
-    this.open += (MathUtils.clamp(open, 0, 1) - this.open) * share;
-    this.roll += (flap - this.roll) * share;
+    const drop = Math.max(flap, -this.drape);
+    this.open += (MathUtils.clamp(Math.max(open, Math.min(0.5, -drop / 250)), 0, 1) - this.open) * share;
+    this.roll += (drop - this.roll) * share;
   }
 
   write(rig: CreatureRig) {

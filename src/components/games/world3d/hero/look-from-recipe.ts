@@ -1,12 +1,13 @@
 import { Color, MathUtils } from "three";
 import { listFaceShares, listWear, growsOwnHair, NATURAL_DYES, showsHair, type HeroDye, type HeroRecipe } from "@/rules/world3d/appearance";
-import { PLAIN_BUILD } from "@/rules/world3d/hero-build";
+import { findExtremes, findStature, PLAIN_BUILD } from "@/rules/world3d/hero-build";
 import { isCat } from "@/rules/world3d/heroes/cats";
 import { findHeadBase } from "@/rules/world3d/heroes/head-bases";
 import { layScarGaps } from "@/rules/world3d/heroes/marks";
 import { growsHair, hasBeastHead, hasSteedBody, readSpecies, type HeroSpecies } from "@/rules/world3d/heroes/species";
 import { readPart } from "@/rules/world3d/heroes/wardrobe";
 import type { CostumeDyes } from "./costume-material";
+import type { BoneScales } from "./shape-body";
 import { layCatPelt } from "./pelt";
 import { findCardHair, GREY_FADE } from "./strand-detail";
 import type { StrandLook } from "./strand-hair";
@@ -81,6 +82,16 @@ const BEAST_LOOKS = {
     bones: { upperarm: { long: 1.1, thick: 1.34 }, lowerarm: { long: 1.14, thick: 1.4 }, hand: { long: 1.3, thick: 1.36 }, clavicle: { long: 1.3, thick: 1.2 }, spine_02: { long: 1, thick: 1.16 }, spine_03: { long: 1, thick: 1.36 }, neck: { long: 0.9, thick: 1.5 }, thigh: { thick: 1.2 }, calf: { thick: 1.16 }, foot: { long: 1.14, thick: 1.2 }, head: { long: 1.14, thick: 1.14 } },
   },
 };
+const BEAST_CLAW = "#2a2420";
+const DREAD_GLOW = 0.7;
+/// Спокусниця: темні винні губи й пишніші груди під корсетом.
+const CHARM_LIPS = "#560d22";
+const CHARM_BUST = 0.9;
+/// У скільки разів громило товщий за людей свого виду.
+const BRUTE_BULK = { spine_01: 1.08, spine_02: 1.16, spine_03: 1.22, neck: 1.2, clavicle: 1.1, upperarm: 1.22, lowerarm: 1.18, hand: 1.1, thigh: 1.14, calf: 1.12 } as const;
+function broadenBones(scales: BoneScales): BoneScales {
+  return { ...scales, ...Object.fromEntries(Object.entries(BRUTE_BULK).map(([bone, bulk]) => [bone, { ...scales[bone as keyof typeof BRUTE_BULK], thick: (scales[bone as keyof typeof BRUTE_BULK]?.thick ?? 1) * bulk }])) };
+}
 
 export function buildLookFromRecipe(recipe: HeroRecipe): HeroLook {
   const { body, dyes, slots } = recipe;
@@ -90,21 +101,24 @@ export function buildLookFromRecipe(recipe: HeroRecipe): HeroLook {
   /// Юнацький румʼянець — лише для людської шкіри: зелену луску й панцир він робить сіро-бежевими.
   const canBlush = !recipe.beast && !hasBeastHead(body.species) && !species.metal;
   const cat = isCat(body.species) ? recipe.cat : undefined;
-  const skin = cat || recipe.beast ? body.skin : ageSkin(calmSkin(body.skin), canBlush ? aging : { ...aging, young: 0 });
+  const skin = cat || recipe.beast || recipe.monster ? body.skin : ageSkin(calmSkin(body.skin), canBlush ? aging : { ...aging, young: 0 });
   const { flesh } = species;
+  const charmLips = recipe.monster === "charm" && body.femininity > 0.5 ? CHARM_LIPS : undefined;
+  const gaze = recipe.monster === "dread" ? { ...species.gaze, glow: DREAD_GLOW } : species.gaze;
   const morphs = ageFace(openEyes(listFaceShares(recipe), recipe), recipe, aging);
   const hair = greyScalp(recipe);
+  const agedBody = ageBody(body.build, aging);
   return {
-    build: { ...PLAIN_BUILD, ...ageBody(body.build, aging), tallness: 0.6, feminine: body.femininity, traits: {} },
-    height: body.heightCm / 100, scales: species.bones, head: findHeadBase(recipe), morphs, gear: slots, isSkeleton: recipe.remains === "bones", isHunched: Boolean(recipe.beast), wear: listWear(recipe), worn: recipe.remains === "corpse" ? "grave" : parts.torso ? readPart(parts.torso).worn : undefined,
+    build: { ...PLAIN_BUILD, ...agedBody, bust: charmLips ? CHARM_BUST : body.build.bust ?? PLAIN_BUILD.bust, tallness: 0.6, feminine: body.femininity, traits: {} },
+    height: (body.heightCm / 100) * findStature(agedBody), scales: recipe.monster === "brute" ? broadenBones(species.bones) : species.bones, head: findHeadBase(recipe), morphs: exaggerateFace(morphs, agedBody), gear: slots, isSkeleton: recipe.remains === "bones", stoop: recipe.beast ? "beast" : recipe.monster === "dread" || recipe.monster === "charm" ? null : recipe.monster, wear: listWear(recipe), worn: recipe.remains === "corpse" ? "grave" : parts.torso ? readPart(parts.torso).worn : undefined,
     skin: {
-      slime: species.isSlime ? { height: body.heightCm / 100 } : undefined, pelt: species.pelt && { ...(cat ? layCatPelt(species.pelt, cat) : species.pelt), height: body.heightCm / 100 }, fur: species.hasFurryLimbs && { color: shade(hair, 0.8), height: body.heightCm / 100, isWhole: species.hasFurryFace }, metal: species.metal && { color: species.metal.color ?? skin, height: body.heightCm / 100 }, skin, lips: shade(mix(mix(tintLips(skin, body.femininity), skin, 0.45 * aging.old), shade(flesh.lips, findLipShade(skin, flesh.lips)), 0.08 + (0.14 + 0.26 * findPaleness(skin)) * body.femininity), 1 - 0.26 * findPaleness(skin) * body.femininity), lipShare: species.hasHair ? Math.min(1, flesh.lipShare * (1.9 - 0.4 * body.femininity)) : 0, lids: flesh.lids, rested: Math.max(0.65 * body.femininity, 0.9 * aging.young) * (1 - 0.7 * aging.old), depth: flesh.depth * (1 - 0.5 * findFairness(body.skin)) * (1 - 0.5 * aging.young - 0.25 * aging.old), blood: flesh.blood, old: Math.min(1, Math.max(0, morphs.old ?? 0)), folds: isAging(recipe) ? Math.min(1, Math.max(0, morphs.old ?? 0)) ** 0.6 : 0, fair: species.hasHair ? findFairness(body.skin) : 0, feminine: body.femininity, relief: (flesh.relief ?? 1) * (1.6 - 0.7 * Math.max(body.femininity, parts.beard ? 0 : findSmoothness(body.skin))) * (1 - 0.2 * findFairness(body.skin)) * (1 - 0.7 * aging.young - 0.35 * aging.old), gloss: 1.18, stubble: Math.max(body.stubble, flesh.stubble * Math.max(0, 1 - 2 * body.femininity)), beard: shade(turnGrey(body.hair, readGrey(recipe).beard * 0.9), 0.9), beardCover: BEARD_COVER[findBeardPack(recipe) ?? ""] ?? NO_BEARD,
+      slime: species.isSlime ? { height: body.heightCm / 100 } : undefined, isRotten: recipe.remains === "corpse", pelt: species.pelt && { ...(cat ? layCatPelt(species.pelt, cat) : species.pelt), height: body.heightCm / 100 }, fur: species.hasFurryLimbs && { color: shade(hair, 0.8), height: body.heightCm / 100, isWhole: species.hasFurryFace }, metal: species.metal && { color: species.metal.color ?? skin, height: body.heightCm / 100 }, skin, lips: charmLips ?? shade(mix(mix(tintLips(skin, body.femininity), skin, 0.45 * aging.old), shade(flesh.lips, findLipShade(skin, flesh.lips)), 0.08 + (0.14 + 0.26 * findPaleness(skin)) * body.femininity), 1 - 0.26 * findPaleness(skin) * body.femininity), lipShare: charmLips ? 0.85 : species.hasHair ? Math.min(1, flesh.lipShare * (1.9 - 0.4 * body.femininity)) : 0, lids: flesh.lids, rested: recipe.monster === "charm" ? 1 : Math.max(0.65 * body.femininity, 0.9 * aging.young) * (1 - 0.7 * aging.old), depth: (recipe.monster === "charm" ? 0.5 : 1) * flesh.depth * (1 - 0.5 * findFairness(body.skin)) * (1 - 0.5 * aging.young - 0.25 * aging.old), blood: flesh.blood, old: Math.max(0, morphs.old ?? 0), folds: findFolds(morphs.old ?? 0, isAging(recipe)), fair: species.hasHair && recipe.monster !== "dread" ? findFairness(body.skin) : 0, feminine: body.femininity, muscle: findDefinition(body.build, aging, body.femininity), relief: (recipe.monster === "charm" ? 0.35 : 1) * (flesh.relief ?? 1) * (1.6 - 0.7 * Math.max(body.femininity, parts.beard ? 0 : findSmoothness(body.skin))) * (1 - 0.2 * findFairness(body.skin)) * (1 - 0.7 * aging.young - 0.35 * aging.old), gloss: 1.18, stubble: recipe.monster === "charm" ? body.stubble : Math.max(body.stubble, flesh.stubble * Math.max(0, 1 - 2 * body.femininity)), beard: shade(turnGrey(body.hair, readGrey(recipe).beard * 0.9), 0.9), beardCover: BEARD_COVER[findBeardPack(recipe) ?? ""] ?? NO_BEARD,
       brow: recipe.styling ? dyeBrows(recipe) : shade(tintBrow(calmHair(greyBrow(recipe)), body.femininity), 0.8), browCover: !growsOwnHair(recipe) ? NO_COVER : body.femininity > 0.5 ? [0, 0.7] : [0.75, 0],
       ...(findCardHair(`hair-${parts.hair}`) ? { hair: lightenParting(shade(calmHair(hair), 0.46), hair, skin), cover: HALF_SHAVEN.has(parts.hair ?? "") ? 0.88 : 2 } : parts.hair && !SHAVEN.has(parts.hair) ? { hair: lightenParting(shade(hair, 0.72), hair, skin), cover: 1 } : { hair: shade(hair, 0.72), cover: 0.11 }), marks: species.hasHair ? addAgeSpots(recipe.marks, aging.old) : undefined,
     },
-    eyes: { isAwake: !!recipe.styling, feminine: body.femininity, iris: species.gaze.glow ? body.eyes : calmIris(body.eyes, body.femininity), ring: "#12100c", sclera: species.pelt ? mix(BEAST_SCLERA, body.eyes, 0.2) : species.gaze.glow ? mix(SCLERA, body.eyes, 0.55) : calmSclera(body.skin, body.femininity), pupil: 0.34, ...species.gaze, ...(cat && CAT_GAZE), other: recipe.otherEye && { side: recipe.otherEye.side, kind: recipe.otherEye.kind, iris: recipe.otherEye.kind === "living" && !species.gaze.glow ? calmIris(recipe.otherEye.color, body.femininity) : recipe.otherEye.color } },
+    eyes: { isAwake: !!recipe.styling, feminine: body.femininity, iris: gaze.glow ? body.eyes : calmIris(body.eyes, body.femininity), ring: "#12100c", sclera: species.pelt ? mix(BEAST_SCLERA, body.eyes, 0.2) : gaze.glow ? mix(SCLERA, body.eyes, 0.3) : calmSclera(body.skin, body.femininity), pupil: 0.34, ...gaze, ...(cat && CAT_GAZE), other: recipe.otherEye && { side: recipe.otherEye.side, kind: recipe.otherEye.kind, iris: recipe.otherEye.kind === "living" && !gaze.glow ? calmIris(recipe.otherEye.color, body.femininity) : recipe.otherEye.color } },
     strands: findStrands(recipe),
-    dyes: { horn: recipe.horns?.color ?? species.horn, keratin: species.horn, plate: species.metal?.color ?? skin, slime: skin, hide: species.features.includes("demon-wings") ? shade(skin, 0.32) : skin, pelt: hasSteedBody(body.species) ? shade(body.hair, 0.8) : species.hasFurryLimbs ? shade(hair, 0.8) : skin, ...Object.fromEntries(Object.entries({ ...NATURAL_DYES, ...dyes }).flatMap(([dye, color]) => DYED[dye as HeroDye].map((kind) => [kind, color]))) },
+    dyes: { horn: recipe.horns?.color ?? (recipe.beast ? BEAST_CLAW : species.horn), keratin: recipe.beast ? BEAST_CLAW : species.horn, plate: species.metal?.color ?? skin, slime: skin, hide: species.features.includes("demon-wings") ? recipe.wingColor ?? shade(skin, 0.32) : skin, pelt: hasSteedBody(body.species) ? shade(body.hair, 0.8) : species.hasFurryLimbs ? shade(hair, 0.8) : skin, ...Object.fromEntries(Object.entries({ ...NATURAL_DYES, ...dyes }).flatMap(([dye, color]) => DYED[dye as HeroDye].map((kind) => [kind, color]))) },
   };
 }
 
@@ -119,14 +133,20 @@ function findAging(recipe: HeroRecipe) {
 }
 type Aging = ReturnType<typeof findAging>;
 
+/// Вік забирає лише набране понад нуль: гротескно худого чи горбатого він не випрямляє.
+const shrink = (value: number, share: number) => Math.min(value, value * share);
 const ageBody = (build: HeroRecipe["body"]["build"], { young, old }: Aging) => ({
-  ...build, muscle: build.muscle * (1 - 0.5 * young - 0.45 * old), weight: build.weight * (1 - 0.4 * young), proportions: build.proportions * (1 - 0.6 * old),
+  ...build, muscle: shrink(build.muscle, 1 - 0.5 * young - 0.45 * old), weight: shrink(build.weight, 1 - 0.4 * young), proportions: shrink(build.proportions, 1 - 0.6 * old),
 });
+
+/// Рельєф видно лише в справді мʼязистих: у звичайного героя шкіра гладка, жир і жіночність його ховають. Юність обʼєм зменшує, а прес — ні.
+const findDefinition = ({ muscle, weight }: HeroRecipe["body"]["build"], { old }: Aging, femininity: number) =>
+  MathUtils.smoothstep(muscle * (1 - 0.45 * old), 0.55, 0.95) * (1 - 0.6 * femininity) * (1 - 0.7 * MathUtils.smoothstep(weight, 0.55, 1.1));
 
 /// Перші зморшки — близько двадцяти п'яти, у сорок їх видно з першого погляду; повзунок «Зморшки» лишається головнішим.
 const FIRST_LINES = 0.15;
 /// Повні щоки й вузька щелепа видають юність раніше за гладку шкіру.
-const YOUTH = { cheeks_full: 0.45, jaw_narrow: 0.45, eyes_big: 0.12 } as const;
+const YOUTH = { cheeks_full: 1, jaw_narrow: 0.8, eyes_big: 0.4, lips_full: 0.3, smile: 0.5 } as const;
 /// Малі очі під важкими бровами здаються сонними, хоч повіки й розкриті.
 const WIDER_EYES: Partial<Record<HeroSpecies, number>> = { dwarf: 0.4, duergar: 0.4, halfOrc: 0.3 };
 function openEyes(shares: Record<string, number>, { styling, body }: HeroRecipe): Record<string, number> {
@@ -138,10 +158,18 @@ function ageFace(shares: Record<string, number>, recipe: HeroRecipe, { young }: 
   const { morphs, body } = recipe;
   if (!isAging(recipe) || morphs.old !== undefined) return shares;
   const lined = shares.old ?? 0, later = (body.build.age - FIRST_LINES) / (1 - FIRST_LINES);
-  if (!readSpecies(body.species).hasHair) return { ...shares, old: Math.max(lined, later, 0) };
+  const ancient = findExtremes(body.build).ancient;
+  if (!readSpecies(body.species).hasHair) return { ...shares, old: Math.max(lined, later, 0) + ancient };
   const softened = Object.fromEntries(Object.entries(YOUTH).map(([name, share]) => [name, Math.min(1, (shares[name] ?? 0) + share * young)]));
-  return { ...shares, ...(young > 0 ? softened : {}), old: later > 0 ? Math.max(lined, later) : lined - 0.25 * young };
+  return { ...shares, ...(young > 0 ? softened : {}), old: later > 0 ? Math.max(lined, later) + ancient : lined - 0.25 * young };
 }
+
+/// Понад одиницю зморшки стають давниною з обвислими щоками; товсте й виснажене тіло мають і відповідне обличчя.
+function exaggerateFace(shares: Record<string, number>, build: HeroRecipe["body"]["build"]): Record<string, number> {
+  const { obese, gaunt, frail } = findExtremes(build), old = shares.old ?? 0;
+  return { ...shares, old: Math.min(1, old), ancient: Math.max(0, old - 1), fat: obese, cheeks_full: (shares.cheeks_full ?? 0) + 1.2 * obese - 1.1 * gaunt - 0.5 * frail };
+}
+const findFolds = (old: number, isAged: boolean) => (isAged ? Math.min(1, Math.max(0, old)) ** 0.6 : 0) + 0.9 * Math.max(0, old - 1);
 
 /// Молода шкіра світліша й рожевіша; від старої кров відходить, і вона блідне й жовкне.
 const ageSkin = (skin: string, { young, old }: Aging) => (old > 0 ? mix(skin, shade("#fff0d8", new Color(skin).g), 0.45 * old) : young > 0 ? mix(skin, shade(mix(skin, "#ffd9cf", 0.22), 1.1), young) : skin);
