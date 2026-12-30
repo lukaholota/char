@@ -81,8 +81,8 @@ function findGlyphPlace(stage: EffectStage, point: Vector3, stands: NonNullable<
   return centre.addScaledVector(towardsCamera, CLEAR_OF_BODY);
 }
 
-/// side — праворуч на екрані, ahead — від камери вглиб; обидва в метрах.
-const shiftAside = (at: Vector3, yaw: number, [side, ahead]: NonNullable<FigureStep["shift"]>) => at.add(new Vector3(side * Math.cos(yaw) - ahead * Math.sin(yaw), 0, -side * Math.sin(yaw) - ahead * Math.cos(yaw)));
+/// side — праворуч на екрані, ahead — від камери вглиб, up — догори; все в метрах.
+const shiftAside = (at: Vector3, yaw: number, [side, ahead, up = 0]: NonNullable<FigureStep["shift"]>) => at.add(new Vector3(side * Math.cos(yaw) - ahead * Math.sin(yaw), up, -side * Math.sin(yaw) - ahead * Math.cos(yaw)));
 
 const DAGGERS = 14;
 const CUBE_METERS = 1.5;
