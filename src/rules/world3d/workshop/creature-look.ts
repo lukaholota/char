@@ -1,5 +1,6 @@
 import type { DyeName } from "../creatures/creature-dyes";
 import { BODIES, buildModelKey, CREATURE_PARTS, findDonors, type BodyName, type CreaturePart, type CreatureRecipe } from "../creatures/creature-recipe";
+import { findCreatureModel, listCreatureKeys } from "../creatures/creature-registry";
 
 export const DYE_TITLES: Record<DyeName, string> = {
   timber: "Сіро-буре", dire: "Темно-буре", frost: "Снігове", worg: "Чорно-руде", griffon: "Золотисто-буре", python: "Піщане", hunter: "Руде", ogre: "Землисте", viper: "Оливкове", phase: "Синьо-фіолетове", rat: "Щуряче",
@@ -8,7 +9,12 @@ export const DYE_TITLES: Record<DyeName, string> = {
   brassScale: "Латунне", bronzeScale: "Бронзове", copperScale: "Мідне", goldScale: "Золоте", silverScale: "Срібне",
 };
 export const PART_NAMES: Record<CreaturePart, string> = { head: "Голова", tail: "Хвіст", wings: "Крила" };
-export const FIRST_CREATURE: CreatureRecipe = { body: "wolf", dyes: "timber", scale: 1 };
+
+/// Забарвлення — як у першої істоти бестіарію з таким тілом.
+export function buildStartingLook(body: BodyName): CreatureRecipe {
+  const { dyes } = listCreatureKeys().map((key) => findCreatureModel(key)!).find((model) => model.body === body)!;
+  return { body, dyes, scale: 1 };
+}
 
 export const isSameCreature = (one: CreatureRecipe | null, other: CreatureRecipe | null) =>
   one === other || (one !== null && other !== null && buildModelKey(one) === buildModelKey(other) && one.dyes === other.dyes && one.scale === other.scale);

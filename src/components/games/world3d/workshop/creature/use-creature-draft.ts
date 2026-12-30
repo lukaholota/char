@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { checkRecipe, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
-import { FIRST_CREATURE, isSameCreature } from "@/rules/world3d/workshop/creature-look";
+import { isSameCreature } from "@/rules/world3d/workshop/creature-look";
 import { endStroke, recordLook, redoLook, startHistory, undoLook, type LookHistory } from "@/rules/world3d/workshop/look-history";
 import { readJson, writeJson, type UserId } from "../look-shelf";
 
@@ -11,16 +11,16 @@ function readDraft(userId: UserId, creatureId: number): CreatureRecipe | null {
   return check.isReady ? check.recipe : null;
 }
 
-/// Чернетка живе на пристрої майстра, доки її не застосують. base — те, що вже на полі або в бестіарії.
+/// Чернетка живе на пристрої майстра, доки її не застосують. base — те, що вже на полі або в бестіарії; немає ні того, ні того — тіло ще не вибране.
 export function useCreatureDraft(userId: UserId, creatureId: number, base: CreatureRecipe | null) {
-  const [history, setHistory] = useState(() => startHistory(readDraft(userId, creatureId) ?? base ?? FIRST_CREATURE));
+  const [history, setHistory] = useState(() => startHistory(readDraft(userId, creatureId) ?? base));
   const baseKey = JSON.stringify(base);
   /// Вигляд змінив інший майстер, а тут ще нічого не чіпали: показуємо новий.
   useEffect(() => {
-    if (base && !readDraft(userId, creatureId)) setHistory((known) => (known.past.length ? known : startHistory(base)));
+    if (!readDraft(userId, creatureId)) setHistory((known) => (known.past.length ? known : startHistory(base)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- base щоразу новий обʼєкт, порівнюємо за вмістом
   }, [baseKey, userId, creatureId]);
-  const move = (next: LookHistory<CreatureRecipe>) => {
+  const move = (next: LookHistory<CreatureRecipe | null>) => {
     setHistory(next);
     if (next.now !== history.now) writeJson(buildDraftKey(userId, creatureId), isSameCreature(next.now, base) ? null : next.now);
   };

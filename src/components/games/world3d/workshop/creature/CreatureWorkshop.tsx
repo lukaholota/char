@@ -1,6 +1,6 @@
 "use client";
 
-import { Bone, Box, Droplet, PawPrint, Play, Ruler, type LucideIcon } from "lucide-react";
+import { Bone, Box, Droplet, PawPrint, Play, Ruler, UserRound, type LucideIcon } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,8 @@ export type CreatureWorkshopProps = {
   size: string;
   /// Рецепт, який зараз видно на полі; null — там фігурка, картинка або файл-модель.
   shown: CreatureRecipe | null;
+  /// На полі людиноподібна постать виду, а не фігурка з портретом.
+  isStandingAsHero: boolean;
   /// Файл-модель, призначена істоті.
   modelId: number | null;
   modelVersion: number | null;
@@ -69,13 +71,15 @@ function Workshop({ userId, ...props }: CreatureWorkshopProps & { userId: UserId
         <BodyPanel look={now} change={edit} onLost={setLost} />
         {lost.length ? <p role="status" className="text-sm text-amber-100">Не пасує до цього тіла й зникло: {lost.map((part) => PART_NAMES[part].toLowerCase()).join(", ")}. Кнопка «Скасувати зміну» поверне все, як було.</p> : null}
         {bestiary && !isSameCreature(now, bestiary) ? <Button type="button" variant="outline" onClick={() => edit(bestiary)} className="h-11 w-full">Як у бестіарії</Button> : null}
-        {!bestiary && shown ? <Button type="button" variant="outline" disabled={isSaving} onClick={() => put(null)} className="h-11 w-full">Повернути на поле фігурку</Button> : null}
+        {!bestiary && shown ? <Button type="button" variant="outline" disabled={isSaving} onClick={() => put(null)} className="h-11 w-full">Прибрати вигляд із майстерні</Button> : null}
       </>
-    ), base && changeBody(now, base.body).recipe),
-    buildTab("Частини", Bone, <PartsPanel look={now} change={edit} />, base?.body === now.body ? { ...copyParts(base), dyes: now.dyes, scale: now.scale } : null),
-    buildTab("Колір", Droplet, <DyePanel look={now} change={edit} />, base && { ...now, dyes: base.dyes }),
-    buildTab("Розмір", Ruler, <SizePanel look={now} change={edit} settle={draft.settle} measure={measure} tokenSize={creature.tokenSize} />, base && { ...now, scale: base.scale }),
-    buildTab("Рух", Play, <MotionPanel play={(act) => viewer?.play(act)} />),
+    ), base && now && changeBody(now, base.body).recipe),
+    ...(now ? [
+      buildTab("Частини", Bone, <PartsPanel look={now} change={edit} />, base?.body === now.body ? { ...copyParts(base), dyes: now.dyes, scale: now.scale } : null),
+      buildTab("Колір", Droplet, <DyePanel look={now} change={edit} />, base && { ...now, dyes: base.dyes }),
+      buildTab("Розмір", Ruler, <SizePanel look={now} change={edit} settle={draft.settle} measure={measure} tokenSize={creature.tokenSize} />, base && { ...now, scale: base.scale }),
+      buildTab("Рух", Play, <MotionPanel play={(act) => viewer?.play(act)} />),
+    ] : []),
     buildTab("Модель", Box, creature.customImageKey === null
       ? <ModelShelf use={{ label: "Дати істоті", purposes: LIVING, run: ({ assetId }) => save(() => changeCreatureModel(props.world, creature.id, assetId)) }} usedId={props.modelId} usedVersion={props.modelVersion} />
       : <p className="text-sm text-slate-400">Поки істота показана вашою картинкою, модель на полі не видно. Приберіть картинку, і її можна буде обрати.</p>),
@@ -83,9 +87,9 @@ function Workshop({ userId, ...props }: CreatureWorkshopProps & { userId: UserId
   return (
     <WorkshopFrame
       title={creature.label} status={describeField(props, isSameCreature(now, shown))} canUndo={draft.canUndo} canRedo={draft.canRedo} undo={draft.undo} redo={draft.redo}
-      apply={{ label: isSaving ? "Застосовуємо…" : "Застосувати", isDisabled: isSaving || isHidden || isSameCreature(now, shown), run: () => put(isSameCreature(now, bestiary) ? null : now) }}
+      apply={{ label: isSaving ? "Застосовуємо…" : "Застосувати", isDisabled: !now || isSaving || isHidden || isSameCreature(now, shown), run: () => put(isSameCreature(now, bestiary) ? null : now) }}
       notice={isHidden ? <Cover {...props} isSaving={isSaving} save={save} /> : null}
-      stage={<LookStage look={isBefore && base ? base : now} name={creature.label} views={VIEWS} openStudio={openStudio} isBefore={isBefore} onBefore={base ? setIsBefore : undefined} onViewer={setViewer} />}
+      stage={now ? <LookStage look={isBefore && base ? base : now} name={creature.label} views={VIEWS} openStudio={openStudio} isBefore={isBefore} onBefore={base ? setIsBefore : undefined} onViewer={setViewer} /> : <BodilessStage {...props} />}
       tabs={tabs}
     />
   );
@@ -93,11 +97,30 @@ function Workshop({ userId, ...props }: CreatureWorkshopProps & { userId: UserId
 
 const copyParts = (recipe: CreatureRecipe): CreatureRecipe => ({ body: recipe.body, dyes: recipe.dyes, scale: recipe.scale, ...Object.fromEntries(CREATURE_PARTS.flatMap((part) => (recipe[part] ? [[part, recipe[part]]] : []))) });
 
-function describeField({ creature, modelId, shown }: CreatureWorkshopProps, isApplied: boolean): string {
+/// Тіло ще не вибране: замість чужої моделі показуємо те, що знаємо про істоту на полі.
+function BodilessStage({ creature, modelId, isStandingAsHero }: CreatureWorkshopProps) {
+  return (
+    <section aria-label={`Перегляд: ${creature.label}`} className="flex min-h-0 min-w-0 flex-1 flex-col items-center gap-3 overflow-y-auto bg-slate-900 p-4 text-center [justify-content:safe_center]">
+      <span className="grid h-32 w-32 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/10 bg-slate-950 sm:h-40 sm:w-40">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {creature.imageUrl ? <img src={creature.imageUrl} alt="" width={160} height={160} className="h-full w-full object-cover" /> : <UserRound className="h-14 w-14 text-slate-500" aria-hidden />}
+      </span>
+      <p className="max-w-xs text-sm text-slate-200">{describeBodiless(creature.customImageKey !== null || modelId !== null, isStandingAsHero)}</p>
+    </section>
+  );
+}
+
+function describeBodiless(isCovered: boolean, isStandingAsHero: boolean): string {
+  if (isCovered) return "Вигляду з майстерні ця істота ще не має. Виберіть тіло, щоб його скласти.";
+  if (isStandingAsHero) return "Зараз на полі людиноподібна постать. Щоб замінити її звіром чи чудовиськом, виберіть тіло й натисніть «Застосувати».";
+  return "Зараз на полі фігурка з портретом: власної 3D-моделі ця істота не має. Щоб поставити замість неї модель, виберіть тіло й натисніть «Застосувати».";
+}
+
+function describeField({ creature, modelId, shown, isStandingAsHero }: CreatureWorkshopProps, isApplied: boolean): string {
   if (creature.customImageKey !== null) return "На полі ваша картинка";
   if (modelId !== null) return "На полі ваша модель";
-  if (isApplied) return "На полі саме такий вигляд";
-  return shown ? "Не застосовано. Чернетка на цьому пристрої" : "На полі фігурка з портретом";
+  if (shown) return isApplied ? "На полі саме такий вигляд" : "Не застосовано. Чернетка на цьому пристрої";
+  return isStandingAsHero ? "На полі людиноподібна постать" : "На полі фігурка з портретом";
 }
 
 type Save = (work: () => Promise<unknown>) => Promise<void>;

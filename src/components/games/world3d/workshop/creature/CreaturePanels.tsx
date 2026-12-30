@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { CREATURE_TOKEN_SIZE_LABELS, type CreatureTokenSize } from "@/rules/game-map-creatures";
 import { DYES, type DyeName } from "@/rules/world3d/creatures/creature-dyes";
 import { BODIES, checkRecipe, CREATURE_PARTS, findDonors, type BodyName, type CreaturePart, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
-import { canTakeParts, changeBody, changePart, DYE_TITLES, listPartHosts, PART_NAMES } from "@/rules/world3d/workshop/creature-look";
+import { buildStartingLook, canTakeParts, changeBody, changePart, DYE_TITLES, listPartHosts, PART_NAMES } from "@/rules/world3d/workshop/creature-look";
 import { ACTIVE } from "../../editor/panels/fields";
 import { FieldGroup, LookSlider, OptionGrid } from "../look-fields";
 import type { ActName } from "../look-viewer";
@@ -18,16 +18,19 @@ const nameBody = (body: BodyName) => BODIES[body].title.replace(/^./u, (letter) 
 const listBodyOptions = (bodies: readonly BodyName[]) => bodies.map((body) => ({ value: body, label: nameBody(body) }));
 const formatLength = (meters: number) => (meters < 1 ? `${Math.max(1, Math.round(meters * 100))} см` : `${meters.toFixed(1).replace(".", ",")} м`);
 
-export function BodyPanel({ look, change, onLost }: PanelProps & { onLost: (parts: CreaturePart[]) => void }) {
+type BodyProps = Omit<PanelProps, "look"> & { look: CreatureRecipe | null; onLost: (parts: CreaturePart[]) => void };
+
+export function BodyPanel({ look, change, onLost }: BodyProps) {
   const pick = (body: BodyName) => {
+    if (!look) return change(buildStartingLook(body));
     if (body === look.body) return;
     const { recipe, lost } = changeBody(look, body);
     change(recipe);
     onLost(lost);
   };
   return (
-    <FieldGroup title="Скелет і хода" note="Тіло визначає, скільки в істоти ніг і як вона рухається. Забарвлення, розмір і сумісні частини лишаються з вами.">
-      <OptionGrid label="Тіло" value={look.body} options={listBodyOptions(Object.keys(BODIES) as BodyName[])} onChange={pick} />
+    <FieldGroup title="Скелет і хода" note={`Тіло визначає, скільки в істоти ніг і як вона рухається. ${look ? "Забарвлення, розмір і сумісні частини лишаються з вами." : "Виберіть тіло — тоді відкриються частини, колір, розмір і рух."}`}>
+      <OptionGrid<BodyName | null> label="Тіло" value={look?.body ?? null} options={listBodyOptions(Object.keys(BODIES) as BodyName[])} onChange={(body) => body && pick(body)} />
     </FieldGroup>
   );
 }

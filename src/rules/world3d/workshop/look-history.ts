@@ -10,11 +10,10 @@ export const recordLook = <Look>(history: LookHistory<Look>, now: Look, tag: str
 export const endStroke = <Look>(history: LookHistory<Look>): LookHistory<Look> => (history.tag === null ? history : { ...history, tag: null });
 
 export function undoLook<Look>({ past, now, future }: LookHistory<Look>): LookHistory<Look> {
-  const last = past.at(-1);
-  return last ? { past: past.slice(0, -1), now: last, future: [now, ...future], tag: null } : { past, now, future, tag: null };
+  return past.length ? { past: past.slice(0, -1), now: past[past.length - 1], future: [now, ...future], tag: null } : { past, now, future, tag: null };
 }
 
 export function redoLook<Look>({ past, now, future }: LookHistory<Look>): LookHistory<Look> {
   const [next, ...rest] = future;
-  return next ? { past: [...past, now], now: next, future: rest, tag: null } : { past, now, future, tag: null };
+  return future.length ? { past: [...past, now], now: next, future: rest, tag: null } : { past, now, future, tag: null };
 }

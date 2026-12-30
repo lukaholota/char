@@ -70,7 +70,7 @@ export function PersonCard({ view, actorKey, session, hud, sheet }: Props) {
       {sheet.canOpen(actorKey) ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => sheet.open(actorKey)}><ScrollText className="h-4 w-4" aria-hidden />{creature?.creatureKey ? "Статблок" : "Картка"}</Button> : null}
       {canMark ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => setMarking(true)}><Activity className="h-4 w-4" aria-hidden />Стани</Button> : null}
       {person.tone === "own" && person.persId !== null ? <HeroLookButton persId={person.persId} name={hero?.persName ?? person.name} portraitUrl={person.imageUrl} /> : null}
-      {canChangeCreature ? <CreatureLookButton world={{ sessionId: view.id, sceneId: view.viewedSceneId! }} creature={creature} size={actor.size} shown={actor.creature ?? null} modelId={actor.model?.assetId ?? null} modelVersion={actor.model?.version ?? null} onSaved={session.refresh} /> : null}
+      {canChangeCreature ? <CreatureLookButton world={{ sessionId: view.id, sceneId: view.viewedSceneId! }} creature={creature} size={actor.size} shown={actor.creature ?? null} isStandingAsHero={Boolean(actor.look)} modelId={actor.model?.assetId ?? null} modelVersion={actor.model?.version ?? null} onSaved={session.refresh} /> : null}
       {canChangeCreature ? <CreatureModelUpdate world={{ sessionId: view.id, sceneId: view.viewedSceneId! }} creatureId={creature.id} model={actor.model ?? null} onSaved={session.refresh} /> : null}
       {canCommand && isMaster ? <PushControl person={person} session={session} hud={hud} /> : null}
       {canUseHands && person.tone === "own" ? <LeapControl person={person} session={session} hud={hud} /> : null}

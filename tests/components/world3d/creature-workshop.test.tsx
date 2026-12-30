@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const open = (more: Partial<CreatureWorkshopProps> = {}, creatureKey: string | null = "wolf", customImageKey: string | null = null) => {
-  const props: CreatureWorkshopProps = { world: { sessionId: 3, sceneId: 9 }, creature: { id: 5, label: "Сірий", creatureKey, tokenSize: "medium", customImageKey, imageUrl: null }, size: "MEDIUM", shown: WOLF, modelId: null, modelVersion: null, onSaved: vi.fn(), onImageChange: vi.fn(), ...more };
+  const props: CreatureWorkshopProps = { world: { sessionId: 3, sceneId: 9 }, creature: { id: 5, label: "Сірий", creatureKey, tokenSize: "medium", customImageKey, imageUrl: null }, size: "MEDIUM", shown: WOLF, isStandingAsHero: false, modelId: null, modelVersion: null, onSaved: vi.fn(), onImageChange: vi.fn(), ...more };
   render(<Dialog open><DialogContent aria-describedby={undefined}><CreatureWorkshop {...props} /></DialogContent></Dialog>);
   return props;
 };
@@ -82,15 +82,36 @@ it("вигляд як у бестіарії записується без вла
   await waitFor(() => expect(sent.map(({ recipe }) => recipe)).toEqual([null]));
 });
 
-it("істоті без моделі можна зібрати вигляд і потім повернути фігурку", async () => {
-  open({ shown: null }, null);
+it("істота без моделі не стає вовком: тіло вибирає майстер, а до того нічого не зберігається", () => {
+  open({ shown: null }, "goblin");
   expect(screen.getByText("На полі фігурка з портретом")).toBeTruthy();
-  expect(isApplyDisabled()).toBe(false);
+  expect(screen.getByText(/власної 3D-моделі ця істота не має/)).toBeTruthy();
+  expect(within(screen.getByRole("radiogroup", { name: "Тіло" })).queryAllByRole("radio", { checked: true })).toEqual([]);
+  expect(screen.queryByRole("button", { name: "Колір" })).toBeNull();
+  expect(isApplyDisabled()).toBe(true);
+  expect(shown).toEqual([]);
+  expect(shelf.size).toBe(0);
+  cleanup();
+  open({ shown: null, isStandingAsHero: true }, "goblin");
+  expect(screen.getByText("На полі людиноподібна постать")).toBeTruthy();
+});
+
+it("вибране тіло видно на превʼю, скасування повертає портрет, а фігурку можна вернути на поле", async () => {
+  const { onSaved } = open({ shown: null }, null);
+  choose("Тіло", "Дракон");
+  const drake = { body: "drake", dyes: "redScale", scale: 1 };
+  expect(shown.at(-1)).toEqual(drake);
   expect(screen.queryByRole("button", { name: "Показати, як було" })).toBeNull();
+  press("Скасувати зміну");
+  expect(isApplyDisabled()).toBe(true);
+  expect(shelf.size).toBe(0);
+  choose("Тіло", "Дракон");
+  press("Застосувати");
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
   cleanup();
   open({}, null);
-  press("Повернути на поле фігурку");
-  await waitFor(() => expect(sent.map(({ recipe }) => recipe)).toEqual([null]));
+  press("Прибрати вигляд із майстерні");
+  await waitFor(() => expect(sent.map(({ recipe }) => recipe)).toEqual([drake, null]));
 });
 
 it("картинка майстра закриває вигляд: про це сказано, і її можна прибрати тут", async () => {
