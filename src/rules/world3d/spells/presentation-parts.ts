@@ -159,4 +159,4 @@ export const rune = (form: CirclesStep["form"], place: CirclesStep["place"], rad
 /// Шматки речовини, а не іскри: непрозорі, тож видні й опівдні.
 export const toss = (chip: Chip, place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, size: number, more: Partial<SparksStep> = {}): SparksStep => burst(place, form, amount, speed, { chip, size, lasts: 1700, pull: 0.6, ...more });
 /// Річ зі світла: size — у метрах.
-export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size });
+export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number, more?: Partial<FigureStep>): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size, ...more });

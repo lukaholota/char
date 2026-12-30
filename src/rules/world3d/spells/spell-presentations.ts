@@ -1,5 +1,6 @@
 import { ARRIVAL_CONE_SPELLS } from "./arrival-cone-presentations";
 import { COMMON_2024, COMMON_SPELLS } from "./common-presentations";
+import { PORTION_SPELLS } from "./portion-presentations";
 import { PRESET_SPELLS_A_F } from "./preset-presentations-a-f";
 import { PRESET_SPELLS_G_W } from "./preset-presentations-g-w";
 import { REMOTE_2024_A_I, REMOTE_SPELLS_A_I } from "./remote-presentations-a-i";
@@ -224,7 +225,7 @@ const SPRAY_OF_CARDS: EffectPresentation = {
 };
 
 const SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  ...COMMON_SPELLS, ...ARRIVAL_CONE_SPELLS, ...ZONE_SPELLS, ...REMOTE_SPELLS_A_I, ...REMOTE_SPELLS_I_W, ...PRESET_SPELLS_A_F, ...PRESET_SPELLS_G_W,
+  ...COMMON_SPELLS, ...ARRIVAL_CONE_SPELLS, ...ZONE_SPELLS, ...REMOTE_SPELLS_A_I, ...REMOTE_SPELLS_I_W, ...PRESET_SPELLS_A_F, ...PRESET_SPELLS_G_W, ...PORTION_SPELLS,
   "fireball": FIREBALL, "magic-missile": MAGIC_MISSILE, "eldritch-blast": ELDRITCH_BLAST, "lightning-bolt": LIGHTNING_BOLT,
   "cone-of-cold": CONE_OF_COLD, "misty-step": MISTY_STEP, "shield": SHIELD, "counterspell": COUNTERSPELL,
   "cure-wounds": CURE_WOUNDS, "spirit-guardians": SPIRIT_GUARDIANS, "invisibility": INVISIBILITY, "vicious-mockery": VICIOUS_MOCKERY,

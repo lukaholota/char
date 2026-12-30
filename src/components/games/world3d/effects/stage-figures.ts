@@ -1,14 +1,13 @@
 import { MathUtils, Vector3 } from "three";
 import type { FigureStep } from "@/rules/world3d/spells/effect-steps";
+import { drawGlyph, isGlyphName, type GlyphName, type Line, type Point } from "@/rules/world3d/spells/glyphs";
 import type { EffectShow, EffectStage } from "./effect-stage";
+import { findChest } from "./find-chest";
 import type { GhostForm } from "./ghost-shapes";
 import { listSpots } from "./stage-spots";
 
-type Point = readonly [side: number, up: number, ahead: number];
-/// Лінія Безьє в мірках самої постаті: 1 — її розмір, товщина теж частка.
-type Line = { points: readonly [Point, Point, Point, Point]; width: number };
 type Stand = { at: Vector3; yaw: number };
-type Figure = { draw: (seconds: number) => Line[]; stand: (stage: EffectStage, show: EffectShow, at: Vector3) => Stand; glow?: number; jag?: number; isBlunt?: boolean };
+type Figure = { draw: (seconds: number) => Line[]; stand: (stage: EffectStage, show: EffectShow, at: Vector3) => Stand; glow?: number; jag?: number; isBlunt?: boolean; travel?: number };
 
 /// Мить, у якій постать уже склалася: її показуємо, коли рух вимкнено.
 const POSED_SECONDS = 1.2;
@@ -17,7 +16,7 @@ const CORNERS = ["iA", "iB", "iC", "iD"] as const;
 const HAND_RISE = 1.25;
 const OWN_REACH = 0.5;
 
-const FIGURES: Record<Exclude<FigureStep["form"], GhostForm>, Figure> = {
+const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure> = {
   cage: { draw: (seconds) => drawCage(seconds, 3), stand: standOnFloor },
   box: { draw: (seconds) => drawCage(seconds, 0), stand: standOnFloor },
   hourglass: { draw: drawHourglass, stand: hoverOverHead },
@@ -33,7 +32,7 @@ const FIGURES: Record<Exclude<FigureStep["form"], GhostForm>, Figure> = {
 export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureStep) {
   const { form } = step;
   if (form === "hand" || form === "barrel" || form === "daggers") return raiseGhosts(stage, show, step, form);
-  const { draw, stand, glow = 1.5, jag = 0, isBlunt = false } = FIGURES[form];
+  const { draw, stand, glow = 1.5, jag = 0, isBlunt = false, travel = 0.3 } = isGlyphName(form) ? buildGlyphFigure(stage, show, form, step) : FIGURES[form];
   const { colors, roll, isCalm } = show;
   for (const { at, when } of listSpots(show, step)) {
     const place = (seconds: number) => {
@@ -41,9 +40,41 @@ export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureSte
       return draw(isCalm ? POSED_SECONDS : seconds).map(({ points, width }) => ({ width, points: points.map((point) => turnAround(spot, point, step.size)) as [Vector3, Vector3, Vector3, Vector3] }));
     };
     const lasts = step.lasts / 1000;
-    const lines = place(0).map(({ points, width }) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : 0.3, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow }, colors.core, colors.body));
+    const lines = place(0).map(({ points, width }) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow }, colors.core, colors.body));
     stage.follow({ until: when + lasts, step: (now) => place(Math.max(0, now - when)).forEach(({ points }, line) => points.forEach(({ x, y, z }, corner) => stage.ribbons.move(lines[line], CORNERS[corner], x, y, z))) });
   }
+}
+
+/// Наскільки площину знаку відхилено назад, у частках нахилу камери: стоячи на підлозі, він лишається майже прямим.
+const GLYPH_LEANS = { overhead: 0.85, chest: 0.85, floor: 0.35 };
+const CLEAR_OF_BODY = 0.5;
+const ABOVE_FLOOR = 0.08;
+
+function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", size }: FigureStep): Figure {
+  const { rig } = stage.base.stage;
+  const findLean = () => stands === "ground" ? Math.PI / 2 : rig.now.pitch * GLYPH_LEANS[stands];
+  return {
+    draw: (seconds) => drawGlyph(name, isCalm ? "rise" : motion, seconds, findLean()),
+    stand: (_stage, _show, point) => ({ at: findGlyphPlace(stage, point, stands, size), yaw: rig.now.yaw }),
+    isBlunt: true,
+    travel: motion === "rise" ? 0.6 : 0.15,
+  };
+}
+
+/// Середина знаку: над головою й перед грудьми рахуємо від тіла, на підлозі — від каменя під ним.
+function findGlyphPlace(stage: EffectStage, point: Vector3, stands: NonNullable<FigureStep["stands"]>, size: number): Vector3 {
+  if (stands === "overhead") {
+    const head = stage.findHead(point);
+    return head.setY(head.y + 0.3 + size * 0.9);
+  }
+  if (stands === "ground") {
+    const floor = stage.findFloor(point);
+    return floor.setY(floor.y + ABOVE_FLOOR);
+  }
+  const actor = stands === "chest" ? stage.findActor(point) : null;
+  const centre = actor ? findChest(actor) : stands === "chest" ? point.clone() : stage.findFloor(point).add(new Vector3(0, size * 1.05, 0));
+  const { yaw } = stage.base.stage.rig.now;
+  return centre.add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(CLEAR_OF_BODY));
 }
 
 const DAGGERS = 14;
