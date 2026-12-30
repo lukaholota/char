@@ -46,8 +46,9 @@ export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureSte
 }
 
 /// Наскільки площину знаку відхилено назад, у частках нахилу камери: стоячи на підлозі, він лишається майже прямим.
-const GLYPH_LEANS = { overhead: 0.85, chest: 0.85, floor: 0.35 };
+const GLYPH_LEANS = { overhead: 0.85, face: 0.85, chest: 0.85, floor: 0.35 };
 const CLEAR_OF_BODY = 0.5;
+const FACE_REACH = 0.35;
 const ABOVE_FLOOR = 0.08;
 
 function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", size }: FigureStep): Figure {
@@ -67,14 +68,16 @@ function findGlyphPlace(stage: EffectStage, point: Vector3, stands: NonNullable<
     const head = stage.findHead(point);
     return head.setY(head.y + 0.3 + size * 0.9);
   }
+  const { yaw } = stage.base.stage.rig.now;
+  const towardsCamera = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  if (stands === "face") return stage.findHead(point).addScaledVector(towardsCamera, FACE_REACH);
   if (stands === "ground") {
     const floor = stage.findFloor(point);
     return floor.setY(floor.y + ABOVE_FLOOR);
   }
   const actor = stands === "chest" ? stage.findActor(point) : null;
   const centre = actor ? findChest(actor) : stands === "chest" ? point.clone() : stage.findFloor(point).add(new Vector3(0, size * 1.05, 0));
-  const { yaw } = stage.base.stage.rig.now;
-  return centre.add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(CLEAR_OF_BODY));
+  return centre.addScaledVector(towardsCamera, CLEAR_OF_BODY);
 }
 
 const DAGGERS = 14;
@@ -117,9 +120,9 @@ function standByPoint(stage: EffectStage, show: EffectShow, point: Vector3): Sta
 function standOnFloor(stage: EffectStage, _show: EffectShow, point: Vector3): Stand {
   return { at: stage.findFloor(point), yaw: 0 };
 }
-function hoverOverHead(stage: EffectStage, show: EffectShow, point: Vector3): Stand {
+function hoverOverHead(stage: EffectStage, _show: EffectShow, point: Vector3): Stand {
   const at = stage.findHead(point);
-  return { at: at.setY(at.y + 0.75), yaw: findYaw(show) };
+  return { at: at.setY(at.y + 0.75), yaw: stage.base.stage.rig.now.yaw };
 }
 function standAtWaist(stage: EffectStage, show: EffectShow, point: Vector3): Stand {
   const at = stage.findFloor(point);

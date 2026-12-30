@@ -1,4 +1,86 @@
 import type { EffectPresentation } from "../effect-steps";
+import { burst, buildFan, buildShot, buildZone, figure, fly, leave, onHit, paint, puff, say, toss } from "../presentation-parts";
+
+const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
+const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
+const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
+const BARRAGE = paint("#ffffff", "#d8c79a", "#8d7a4c", "#2b2517");
+const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
+const PATTERN = paint("#ffe866", "#ff4fc8", "#27d3c2", "#2a1040");
+const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
+const MUSTARD = paint("#f0e27a", "#b59a1e", "#6f5a10", "#2a2306");
+const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
+const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
 export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPresentation>> = {
+  "wall-of-sand": buildZone(SAND, "mist-out", [
+    puff("mist", "center", 1.3, 4600, 600, { strength: 1.2, swirl: 1.2 }),
+    puff("blaze", "center", 0.9, 3800, 700, { strength: 0.5 }),
+    { kind: "vortex", from: "impact", at: 0, lasts: 3800, place: "center", turn: 1 },
+    { kind: "vortex", from: "impact", at: 350, lasts: 3800, place: "center", turn: -1 },
+    toss("grain", "center", "rise", 70, 9, 0.09, { lasts: 2200, pull: 8, tint: "edge" }),
+    toss("grain", "center", "rise", 60, 6, 0.07, { at: 700, lasts: 2200, pull: -0.7, tint: "core" }),
+    toss("grain", "center", "rise", 50, 9, 0.08, { at: 1600, lasts: 2400, pull: 9, tint: "dark" }),
+    leave("blown", "center", 2.2, 4600, 600),
+  ]),
+  "wall-of-water": buildZone(WATER, "step-puddle", [
+    puff("mist", "center", 1.2, 4400, 600, { strength: 0.9, swirl: 0.5 }),
+    figure("wave", "center", 1.4, 4200, { stands: "floor", motion: "close" }),
+    burst("center", "rise", 70, 7, { at: 500, lasts: 1800, pull: 9, size: 0.05, tint: "core" }),
+    leave("slick", "center", 2.2, 4600, 600),
+  ]),
+  "wind-wall": buildZone(GALE, "blade-swing", [
+    puff("mist", "center", 1.3, 4200, 500, { strength: 0.35, swirl: 2.4 }),
+    toss("leaf", "center", "rise", 40, 8, 0.14, { lasts: 2600, pull: -0.5, tint: "edge" }),
+    toss("leaf", "center", "fan", 34, 7, 0.13, { at: 800, lasts: 2400, pull: -0.3, tint: "dark" }),
+    burst("center", "rise", 70, 10, { lasts: 1600, pull: -1.6, size: 0.035, tint: "core" }),
+    burst("center", "rise", 50, 8, { at: 1100, lasts: 1600, pull: -1.6, size: 0.03, tint: "core" }),
+    leave("blown", "center", 2, 4200, 500),
+  ]),
+  "conjure-barrage": buildFan(BARRAGE, [say("arrow-loose", "source", 0.8, { from: "start" }), say("pierce-hit", "center", 0.7, { at: 850 })], [
+    figure("arrow", "hand", 0.7, 2600, { from: "start", stands: "chest", motion: "shatter" }),
+    toss("blade", "center", "cone", 70, 14, 0.3, { at: 800, opensMs: 600, lasts: 1900, tint: "core" }),
+    toss("shard", "center", "cone", 70, 14, 0.2, { at: 950, opensMs: 600, lasts: 1900 }),
+    burst("center", "cone", 50, 14, { at: 800, opensMs: 550, lasts: 1200, size: 0.05, tint: "core" }),
+    leave("blown", "center", null, 2600, 700),
+    onHit({ kind: "slash", from: "impact", at: 1100, lasts: 500, form: "thrust", size: 0.7 }),
+    onHit({ kind: "slash", from: "impact", at: 1350, lasts: 500, form: "thrust", size: 0.55 }),
+  ]),
+  "cloud-of-daggers": buildZone(KNIVES, "blade-swing", [
+    figure("daggers", "center", 0.75, 4600),
+    { kind: "vortex", from: "impact", at: 0, lasts: 3200, place: "center", turn: 1 },
+    burst("center", "swirl", 70, 3.4, { lasts: 4000, pull: 0, size: 0.016, tint: "core" }),
+    onHit({ kind: "slash", from: "impact", at: 300, lasts: 420, form: "cut", size: 0.6 }),
+    onHit({ kind: "slash", from: "impact", at: 750, lasts: 420, form: "cut", size: 0.6 }),
+  ]),
+  "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
+    figure("knot", "center", 1.5, 5200, { stands: "floor", motion: "turn" }),
+    ...(["core", "edge", "body"] as const).map((tint, index) => toss("petal", "center", "rise", 28, 2.4, 0.16, { at: index * 350, lasts: 3600, pull: -0.15, tint })),
+    leave("light", "center", 2.4, 5200, 700),
+  ]),
+  "sleet-storm": buildZone(SLEET, "frost-blast", [
+    puff("pillar", "center", 2.6, 5400, 240, { from: "start", strength: 0.22, swirl: 0 }),
+    toss("shard", "center", "ball", 80, 12, 0.14, { opensMs: 700, lasts: 2400, tint: "core" }),
+    toss("shard", "center", "ball", 60, 12, 0.11, { at: 900, opensMs: 700, lasts: 2400 }),
+    toss("shard", "center", "rise", 50, 8, 0.12, { at: 400, lasts: 3400, pull: 9, tint: "core" }),
+    leave("frost", "center", null, 6400, 1900),
+  ]),
+  "stinking-cloud": buildZone(MUSTARD, "acid-hit", [
+    puff("mist", "center", null, 5800, 900, { strength: 0.6, swirl: 4 }),
+    puff("murk", "center", null, 4800, 1300, { at: 300, strength: 0.3, swirl: -1.8 }),
+    burst("center", "inward", 60, 1, { at: 400, lasts: 3400, pull: 0, size: 0.09, tint: "edge" }),
+  ]),
+  "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
+    onHit(figure("needle", "targets", 0.55, 2400, { stands: "chest", motion: "drop" })),
+    onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "thrust", size: 0.32 }),
+    onHit(puff("murk", "targets", 0.32, 2200, 120, { strength: 1.6, swirl: 0 })),
+    onHit(leave("scorch", "targets", 0.45, 3200, 250)),
+    onHit(burst("targets", "ball", 14, 0.35, { lasts: 2200, pull: 0, size: 0.07, tint: "dark" })),
+  ], [say("pierce-hit", "targets", 0.7, { when: "hit" })]),
+  "starry-wisp": buildShot(WISP, fly("arc", "orb", 0.17, 620, 15, { maxMs: 700 }), "missile-note", [
+    onHit(figure("star", "targets", 0.5, 3600, { motion: "swing" })),
+    onHit(puff("glow", "targets", 0.7, 3000, 220, { strength: 0.45 })),
+    onHit(leave("light", "targets", 1.3, 3400, 200)),
+    onHit(burst("targets", "ball", 30, 3.4, { pull: 1, size: 0.024, tint: "core" })),
+  ], [say("radiant-hit", "targets", 0.7, { when: "hit" })]),
 };

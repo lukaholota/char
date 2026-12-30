@@ -1,4 +1,152 @@
-import type { EffectPresentation } from "../effect-steps";
+import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+
+const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
+const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
+const LIPS = paint("#ffe7ea", "#ff5c7f", "#b02a55", "#2a0d18");
+const PEBBLE = paint("#fff3d6", "#ffa13a", "#a8642a", "#6a5a46");
+const TEMPERED = paint("#ffffff", "#aee0ff", "#4f9bff", "#1c2a44");
+const PAINTED = paint("#ffd94a", "#ff6fae", "#2fc2a8", "#23233a");
+const SOIL = paint("#f0d9a8", "#a5743c", "#6e4a22", "#3a2812");
+const SLATE = paint("#eceae4", "#a3a099", "#6d6a63", "#34322e");
+const MIRAGE = paint("#f6eaff", "#b48cff", "#43c8d8", "#22183a");
+const FURROW = paint("#ffe9b0", "#d08a2e", "#8a5a1e", "#3c2606");
+const ROPE = paint("#fff0cf", "#d9a860", "#7fb6ff", "#4a3418");
+const BARK = paint("#e6ffb8", "#7fb83a", "#8a5a2c", "#3a2a14");
+const SKETCH = paint("#ffffff", "#f08a3c", "#3c7ff0", "#1d2333");
+const SKY = paint("#ffffff", "#cfe6ff", "#86b6ee", "#41597c");
+const FILAMENT = paint("#ffffff", "#d6f4ea", "#8fd3bd", "#24443a");
+const DISK = paint("#f4f8ff", "#86a8ff", "#4a5fe0", "#172048");
+const SURF = paint("#ffffff", "#8fe0dc", "#2e96a8", "#10353c");
+
+const raise = (form: FigureStep["form"], size: number, lasts: number, motion: FigureStep["motion"] = "rise", more: Partial<FigureStep> = {}) =>
+  figure(form, "center", size, lasts, { stands: "floor", motion, ...more });
+const pulse = (place: CirclesStep["place"], at: number, lasts: number): CirclesStep => ({ ...circle("sigil", place, 0.75, 6, 2, lasts), at });
+const hoop = (radius: number, at: number): CirclesStep => ({ ...circle("wrap", "center", radius, 0, 1, 3600), at });
 
 export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
+  "light": present("touch", LAMP, [
+    gather(0.1, 10),
+    figure("glint", "center", 0.26, 3800),
+    puff("glow", "center", 0.75, 3800, 700, { strength: 0.9, swirl: 0.2 }),
+    leave("light", "center", 2.6, 4200, 800),
+    lightUp("center", 3, 8, 2600),
+  ], [say("radiant-hit", "center", 0.45)]),
+  "linked-glyphs": present("touch", LINKED, [
+    gather(0.12, 10),
+    pulse("source", 0, 650),
+    lightUp("source", 1.8, 4, 350),
+    pulse("center", 550, 650),
+    { ...lightUp("center", 1.8, 4, 350), at: 550 },
+    pulse("source", 1150, 1600),
+    pulse("center", 1500, 1600),
+  ], [say("weave-hum", "source", 0.6), say("weave-hold", "center", 0.6, { at: 550 })]),
+  "magic-mouth": present("cast", LIPS, [
+    gather(0.12, 10),
+    raise("lips", 0.75, 3600, "close"),
+    leave("ring", "center", 1.8, 900),
+    { ...leave("ring", "center", 2.4, 900), at: 900 },
+    burst("center", "ball", 24, 2.4, { at: 700, lasts: 900, pull: 0, size: 0.018, tint: "core" }),
+  ], [say("mock-voice", "center", 0.6, { at: 500 }), say("step-stone", "center", 0.5)]),
+  "magic-stone": present("touch", PEBBLE, [
+    gather(0.1, 10),
+    toss("grain", "hand", "rise", 3, 0.8, 0.3, { lasts: 3400, pull: 0, tint: "dark" }),
+    ...[200, 750, 1300].flatMap((at) => [
+      { ...circle("palm", "hand", 0.2, 0, 1, 450), at },
+      burst("hand", "ball", 26, 2.2, { at, lasts: 600, pull: 0, size: 0.09, tint: "core" }),
+      { ...lightUp("hand", 4, 4, 350), at },
+    ]),
+    figure("glint", "hand", 0.3, 3000),
+  ], [200, 750, 1300].map((at) => say("force-hit", "source", 0.3, { at }))),
+  "magic-weapon": present("touch", TEMPERED, [
+    gather(0.12, 12),
+    raise("sword", 0.8, 3600),
+    burst("center", "rise", 34, 1.8, { at: 400, lasts: 1600, pull: -0.4, size: 0.022, tint: "core" }),
+    leave("light", "center", 1.3, 2600),
+  ], [say("blade-swing", "center", 0.5), say("shield-glass", "center", 0.35, { at: 400 })]),
+  "major-image": present("cast", PAINTED, [
+    gather(0.16, 14),
+    raise("bird", 1.15, 4400, "swing"),
+    toss("petal", "center", "swirl", 30, 2.4, 0.15, { lasts: 3800, pull: 0, tint: "core" }),
+    toss("petal", "center", "swirl", 30, 1.8, 0.15, { at: 250, lasts: 3800, pull: 0, tint: "edge" }),
+    puff("glow", "center", 1.2, 3800, 800, { strength: 0.35 }),
+  ], [say("weave-hum", "center", 0.5), say("spirits-rise", "center", 0.35, { at: 300 })]),
+  "maximilians-earthen-grasp": present("cast", SOIL, [
+    gather(0.14, 12),
+    toss("grain", "center", "inward", 90, 1, 0.13, { lasts: 1500, pull: 0 }),
+    raise("fist", 1.05, 3600, "rise", { at: 500 }),
+    toss("grain", "center", "rise", 40, 6, 0.1, { at: 500, lasts: 1400, pull: 12, tint: "dark" }),
+    puff("murk", "center", 1.1, 1800, 400, { strength: 0.6 }),
+    leave("cracks", "center", 1.8, 4200, 500),
+  ], [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.8, { at: 600 })]),
+  "meld-into-stone": present("touch", SLATE, [
+    gather(0.12, 10),
+    { kind: "veil", from: "impact", at: 0, lasts: 2800 },
+    raise("door", 1, 3800, "close"),
+    raise("mask", 0.45, 3200, "rise", { at: 500 }),
+    toss("shard", "center", "rise", 60, 1.6, 0.2, { at: 600, lasts: 2600, pull: 0.2, tint: "core" }),
+    puff("murk", "center", 1, 3200, 800, { at: 700, strength: 1.1, swirl: 0 }),
+    leave("cracks", "center", 1.3, 3800, 500),
+  ], [say("step-stone", "center", 0.8), say("heavy-thump", "center", 0.45, { at: 500 })]),
+  "minor-illusion": present("cast", MIRAGE, [
+    gather(0.1, 8),
+    puff("mist", "center", 0.8, 3600, 500, { strength: 1, swirl: 4 }),
+    raise("flower", 0.6, 3400, "turn", { at: 500 }),
+    burst("center", "swirl", 30, 1.6, { lasts: 2400, pull: -0.2, size: 0.05, tint: "edge" }),
+  ], [say("mist-in", "center", 0.35)]),
+  "mold-earth": present("cast", FURROW, [
+    gather(0.12, 10),
+    figure("ladder", "center", 1.3, 4200, { stands: "ground", motion: "rise" }),
+    toss("grain", "center", "rise", 50, 3, 0.09, { lasts: 1500, pull: 9, tint: "edge" }),
+    leave("blown", "center", 1.7, 4200, 600),
+  ], [say("step-gravel", "center", 0.8), say("step-gravel", "center", 0.6, { at: 500 })]),
+  "rope-trick": present("touch", ROPE, [
+    gather(0.12, 10),
+    circle("crown", "center", 0.7, 2, 1, 3800),
+    { ...circle("crown", "center", 0.5, 2, 1, 3500), at: 300 },
+    raise("ladder", 1, 3800, "rise", { at: 350 }),
+    burst("center", "rise", 24, 2.6, { at: 500, lasts: 1600, pull: -0.8, size: 0.018, tint: "edge" }),
+  ], [say("weave-cut", "center", 0.5), say("step-wood", "center", 0.5, { at: 600 })]),
+  "shillelagh": present("touch", BARK, [
+    gather(0.12, 10),
+    raise("needle", 0.9, 3600),
+    toss("leaf", "center", "rise", 26, 2.6, 0.14, { at: 400, lasts: 2400, pull: -0.2 }),
+    toss("shard", "center", "rise", 16, 2, 0.12, { at: 200, lasts: 1800, pull: 1, tint: "edge" }),
+    leave("roots", "center", 1.4, 3600, 600),
+  ], [say("step-wood", "center", 0.7), say("step-grass", "center", 0.6, { at: 450 })]),
+  "silent-image": present("cast", SKETCH, [
+    gather(0.12, 10),
+    figure("box", "center", 0.6, 4200),
+    toss("card", "center", "inward", 20, 1, 0.26, { at: 600, lasts: 2800, pull: 0 }),
+    toss("card", "center", "inward", 20, 1, 0.26, { at: 1000, lasts: 2800, pull: 0, tint: "edge" }),
+    puff("glow", "center", 0.8, 2800, 900, { at: 1000, strength: 0.4, swirl: 0 }),
+  ], [say("veil-fall", "center", 0.2)]),
+  "skywrite": present("cast", SKY, [
+    { kind: "syllables", from: "start", at: 40, lasts: 2400, count: 9 },
+    puff("mist", "center", 1.8, 4600, 900, { strength: 0.35, swirl: 1.4 }),
+    figure("spiral", "center", 0.55, 4200, { motion: "turn" }),
+    toss("feather", "center", "swirl", 20, 3, 0.09, { lasts: 3600, pull: -0.5, tint: "core" }),
+  ], [say("mist-out", "center", 0.6)]),
+  "snare": present("touch", FILAMENT, [
+    gather(0.1, 10),
+    circle("sigil", "center", 1.2, 0, 1, 600),
+    { ...circle("sigil", "center", 0.6, 0, 1, 600), at: 350 },
+    { ...circle("wrap", "center", 0.4, 0, 2, 500), at: 700 },
+    { ...circle("crown", "center", 0.3, 0, 2, 2200), at: 1050 },
+    burst("center", "rise", 40, 7, { at: 1000, lasts: 800, pull: -1, size: 0.02, tint: "core" }),
+  ], [say("weave-hold", "center", 0.5), say("blade-swing", "center", 0.6, { at: 900 })]),
+  "tensers-floating-disk": present("cast", DISK, [
+    gather(0.12, 12),
+    circle("sigil", "center", 0.9, 0, 1, 3600),
+    hoop(0.95, 500), hoop(0.72, 580), hoop(0.5, 660), hoop(0.28, 740),
+    puff("glow", "center", 0.7, 3200, 900, { at: 500, strength: 0.25 }),
+  ], [say("arcane-hit", "center", 0.45), say("weave-hum", "center", 0.4, { at: 500 })]),
+  "tidal-wave": present("cast", SURF, [
+    gather(0.16, 14),
+    raise("wave", 1.7, 2800, "drop"),
+    puff("mist", "center", 2.2, 2600, 500, { at: 300, strength: 0.6, swirl: 0.4 }),
+    burst("center", "fan", 120, 8, { at: 350, lasts: 1300, pull: 7, size: 0.05, tint: "core" }),
+    toss("shard", "center", "fan", 40, 7, 0.08, { at: 450, lasts: 1500, pull: 9 }),
+    leave("slick", "center", 2.6, 5200, 700),
+  ], [say("step-puddle", "center", 0.9), say("body-fall", "center", 0.6, { at: 350 })]),
 };

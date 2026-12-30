@@ -256,7 +256,7 @@ describe("чаклування без цілі", () => {
   });
 
   it("чари без шкоди на комусь обіймають його фігурою школи, а не спалахом", () => {
-    const shown = findPresentation({ ...cast, isOwnCast: false, ruleset: "RULES_2014", spell: "bane" });
+    const shown = buildStrikePresentation({ damageType: null, school: findSchoolLook("enchantment"), isHealing: false, hasVolume: false, hasFlight: false });
     expect(shown.palette).toEqual(findSchoolLook("enchantment").palette);
     expect(shown.steps.some(({ kind }) => kind === "flash" || kind === "slash")).toBe(false);
   });
@@ -266,7 +266,7 @@ describe("заклинання без власного вигляду", () => {
   it("відрізняються від тих, що його мають", () => {
     for (const ruleset of EDITIONS) {
       expect(PRESENTED_SPELLS.every((key) => findSpellPresentation(ruleset, key) !== null)).toBe(true);
-      expect(findSpellPresentation(ruleset, "bane")).toBeNull();
+      expect(findSpellPresentation(ruleset, "unlisted-spell")).toBeNull();
     }
   });
 });
