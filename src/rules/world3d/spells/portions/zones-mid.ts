@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildPillar, buildZone, burst, circle, figure, fly, leave, lightUp, onHit, paint, puff, say, toss } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#7a48c8", "#221030");
@@ -9,7 +9,7 @@ const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
 const DAYBREAK = paint("#fffdf0", "#ffdf80", "#e89a3c", "#6a542a");
 const TENTACLES = paint("#a890d8", "#2c2239", "#160f20", "#07040b");
 const SEAM = paint("#e6e0ff", "#7f9cff", "#5a3fb0", "#140f30");
-const SWARM = paint("#e8d9a0", "#8c7a48", "#4b3e23", "#120d06");
+const SWARM = paint("#9a8a52", "#46391a", "#2a2210", "#0a0803");
 const SPEARS = paint("#ffffff", "#fff0b0", "#b98cff", "#3a2c60");
 const WHIRLPOOL = paint("#effcff", "#3fb6c8", "#17627a", "#051a26");
 const NERVE = paint("#f8ffc8", "#c4f53a", "#6a9a1a", "#243208");
@@ -40,16 +40,17 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     toss("shard", "center", "swirl", 40, -2.4, 0.09, { lasts: 3000, pull: 0, tint: "edge" }),
   ]),
   "conjure-the-deep-haze": buildZone(HAZE, "mist-out", [
-    leave("cracks", "center", null, 6400, 700),
-    puff("murk", "center", null, 5600, 2000, { at: 500, strength: 0.16, swirl: 0.3 }),
-    puff("mist", "center", null, 5200, 2400, { at: 1100, strength: 0.14, swirl: -0.4 }),
-    burst("center", "rise", 70, 1.1, { at: 300, lasts: 2600, pull: -0.7, size: 0.045, tint: "body" }),
-    burst("center", "rise", 50, 1, { at: 1400, lasts: 2600, pull: -0.6, size: 0.04, tint: "core" }),
+    leave("cracks", "center", null, 6400, 300),
+    leave("cracks", "targets", 2.6, 6400, 300),
+    leave("light", "targets", 1.6, 5600, 600),
+    burst("center", "rise", 70, 1.1, { at: 200, lasts: 2600, pull: -0.7, size: 0.05, tint: "body" }),
+    burst("center", "rise", 50, 1, { at: 1400, lasts: 2600, pull: -0.6, size: 0.045, tint: "core" }),
+    puff("murk", "center", null, 4800, 2000, { at: 500, strength: 0.13, swirl: 0.3 }),
+    puff("mist", "center", null, 4400, 2400, { at: 1100, strength: 0.11, swirl: -0.4 }),
     lightUp("center", 1.2, 6, 1800),
   ]),
   "control-winds": buildZone(CURRENT, "blade-swing", [
-    ...[0, 250, 500, 800].map((at) => fly("wander", "shaft", 0.32, 1600, 7, { at, maxMs: 900 })),
-    ...drawFigures("spiral", [[-2.2, 0.6], [1.9, -0.9], [0.3, 2.4]], 0.75, 3600, { at: 200, stands: "chest", motion: "turn", tint: "core" }, 260),
+    ...drawFigures("wave", [[-2.8, -1.2], [-1.4, -0.4], [0, 0.4], [1.4, 1.2], [2.8, 2]], 0.8, 3400, { stands: "chest", motion: "rise", tint: "core" }, 240),
     circle("sigil", "center", 2.7, 0, 3, 4000),
     toss("petal", "center", "swirl", 110, 1.6, 0.22, { lasts: 4200, pull: -0.1, tint: "body" }),
     toss("grain", "center", "cone", 70, 9, 0.12, { at: 300, opensMs: 1400, lasts: 2600, tint: "core" }),
@@ -59,31 +60,36 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "corrupting-spores": buildZone(SPORES, "mist-out", [
     ...drawFigures("mushroom", [[-1.5, -0.3], [1.5, -0.3], [0, 1.4]], 0.65, 4600, { stands: "floor", motion: "rise", tint: "core" }),
     ...([[[-1.5, -0.3], 600], [[1.5, -0.3], 1200], [[0, 1.4], 1800]] as const).flatMap(([shift, at]): EffectStep[] => [
-      figure("bubble", "center", 0.48, 1700, { at, motion: "rise", shift, tint: "core" }),
-      figure("bubble", "center", 0.3, 1600, { at: at + 180, stands: "chest", motion: "rise", shift: [shift[0] * 1.25, shift[1]], tint: "core" }),
+      figure("spiral", "center", 0.45, 1700, { at, stands: "face", motion: "rise", shift, tint: "core" }),
+      figure("spiral", "center", 0.32, 1600, { at: at + 250, stands: "overhead", motion: "rise", shift: [shift[0] * 1.3, shift[1]], tint: "core" }),
     ]),
     puff("murk", "center", 1.1, 2200, 700, { at: 700, strength: 0.4, swirl: 0.8 }),
     puff("mist", "center", 1.3, 2400, 800, { at: 1700, strength: 0.4, swirl: -0.8 }),
     toss("grain", "center", "rise", 50, 1.4, 0.05, { at: 900, lasts: 2400, pull: -0.3, tint: "core" }),
   ]),
-  dawn: buildPillar(DAYBREAK, 3400, 0.05, "radiant-hit", [
+  dawn: present("pillar", DAYBREAK, [
+    gather(0.18, 16),
+    puff("pillar", "center", 1.1, 3400 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", swirl: 0, strength: 0.7 }),
+    { kind: "slash", from: "start", at: 0, lasts: 3200, form: "shaft", size: 1.6 },
+    burst("center", "rise", 50, 2.2, { lasts: 2400, pull: -0.8 }),
+    lightUp("center", 0.7, 6, 900),
     circle("sigil", "center", 3.2, 8, 2, 3200),
     burst("center", "swirl", 80, 0.5, { lasts: 3200, pull: 1.4, size: 0.04, tint: "core" }),
     figure("rays", "center", 2.6, 2400, { at: 250, tint: "core" }),
     leave("light", "center", null, 3600, 900),
     onHit({ kind: "slash", from: "impact", at: 200, lasts: 1200, form: "sun", size: 0.6 }),
-  ]),
+  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
   "evards-black-tentacles": buildZone(TENTACLES, "necrotic-hit", [
     leave("slick", "center", null, 6200, 500),
     leave("pool", "center", 2.4, 5600, 700),
-    { kind: "strands", from: "impact", at: 250, lasts: 5200, place: "center", form: "vines", amount: 34, width: 0.24 },
-    ...drawFigures("serpent", [[-1.6, 0], [1.6, 0.4], [-0.3, 1.7], [0.4, -1.4]], 0.75, 4400, { at: 350, stands: "floor", motion: "rise", tint: "core" }, 180),
+    { kind: "strands", from: "impact", at: 250, lasts: 5200, place: "center", form: "vines", amount: 46, width: 0.32 },
+    ...drawFigures("bubble", [[-1.4, 0], [1.3, 0.6], [0.2, -1.3], [-0.4, 1.5]], 0.45, 1500, { at: 300, stands: "ground", motion: "rise", tint: "core" }, 650),
     onHit({ kind: "strands", from: "impact", at: 900, lasts: 4000, place: "center", form: "vines", amount: 6, width: 0.3 }),
   ]),
   "gate-seal": buildZone(SEAM, "weave-hold", [
-    figure("ladder", "center", 1.3, 4600, { stands: "floor", motion: "close", tint: "core" }),
+    figure("ladder", "center", 2.2, 4600, { stands: "ground", motion: "close", tint: "core" }),
+    leave("cracks", "center", null, 4600, 250),
     { kind: "beam", from: "impact", at: 0, lasts: 900, path: "jagged", along: "volume", width: 0.07, branches: 0 },
-    ...drawFigures("needle", [[-0.6, -0.2], [0.6, -0.2]], 0.35, 2800, { at: 700, stands: "chest", motion: "close", tint: "body" }, 250),
     figure("lock", "center", 0.45, 3200, { at: 1300, motion: "drop", tint: "core" }),
     circle("sigil", "center", 1.9, 4, 2, 4200),
     burst("center", "inward", 60, 2.2, { at: 200, pull: 0, tint: "body" }),
@@ -91,9 +97,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "insect-plague": buildZone(SWARM, "spirits-rise", [
     puff("murk", "center", null, 5200, 700, { strength: 0.35, swirl: 3 }),
-    toss("petal", "center", "swirl", 80, 3.2, 0.09, { lasts: 4200, pull: 0, tint: "core" }),
-    toss("petal", "center", "swirl", 70, -2.6, 0.08, { at: 300, lasts: 4000, pull: -0.2, tint: "dark" }),
-    toss("grain", "center", "swirl", 80, 4.2, 0.05, { at: 600, lasts: 4000, pull: 0, tint: "dark" }),
+    toss("petal", "center", "swirl", 80, 3.2, 0.17, { lasts: 4200, pull: 0, tint: "core" }),
+    toss("petal", "center", "swirl", 70, -2.6, 0.15, { at: 300, lasts: 4000, pull: -0.2, tint: "dark" }),
+    toss("grain", "center", "swirl", 80, 4.2, 0.08, { at: 600, lasts: 4000, pull: 0, tint: "dark" }),
+    ...([[-1.4, -0.4], [-0.6, 0.9], [0.3, -1.1], [1.1, 0.6], [1.6, -0.5]] as const).map((shift, index) => figure("spider", "center", 0.28, 4000, { at: 300 + index * 130, stands: index % 2 ? "chest" : "face", motion: "swing", shift, tint: "core" })),
     drawVortex("center", 1, 4400),
     drawVortex("targets", -1, 4000, 300),
   ]),
@@ -143,10 +150,11 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit({ kind: "slash", from: "impact", at: 1250, lasts: 800, form: "arcs", size: 0.8 }),
   ]),
   "transmute-rock": buildZone(BEDROCK, "heavy-thump", [
-    { kind: "crystals", from: "impact", at: 0, lasts: 3400, opensMs: 600, amount: 24, size: 1.3, matter: "stone" },
+    { kind: "crystals", from: "impact", at: 0, lasts: 3400, opensMs: 600, amount: 36, size: 1.6, matter: "stone" },
+    ...drawFigures("gem", [[-1.8, 0], [1.8, 0.4], [0, 1.8]], 0.8, 2200, { stands: "floor", motion: "shatter", tint: "body" }),
     leave("slick", "center", null, 6000, 1900),
     puff("murk", "center", 2.6, 3200, 1100, { at: 1300, strength: 0.35, swirl: 0.3 }),
-    figure("wave", "center", 1.1, 3400, { at: 1500, stands: "floor", motion: "close", tint: "body" }),
+    ...drawFigures("wave", [[-1.2, -0.4], [1.2, 0.4]], 0.9, 3000, { at: 1600, stands: "floor", motion: "close", tint: "body" }, 200),
   ]),
   "watery-sphere": buildZone(GLOBE, "weave-hum", [
     figure("bubble", "center", 1, 5000, { stands: "floor", motion: "swing", tint: "core" }),

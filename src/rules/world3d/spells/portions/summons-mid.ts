@@ -7,45 +7,45 @@ const showGlyph = (form: FigureStep["form"], size: number, lasts: number, more: 
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 
 const liftObject = (form: FigureStep["form"], side: number, ahead: number, at: number): EffectStep[] => [
-  showGlyph(form, 0.55, 1500, { at, stands: "floor", shift: [side + 0.25, ahead + 0.3], tint: "edge" }),
-  showGlyph(form, 0.55, 2200, { at: at + 450, stands: "floor", shift: [side, ahead], motion: "swing", tint: "body" }),
+  showGlyph(form, 0.8, 1500, { at, stands: "floor", shift: [side + 0.3, ahead + 0.4], tint: "edge" }),
+  showGlyph(form, 0.8, 2200, { at: at + 450, stands: "floor", shift: [side, ahead], motion: "swing", tint: "core" }),
 ];
 const stampPaw = (side: number, ahead: number, at: number) => showGlyph("paw", 0.55, 2600 - at / 2, { at, stands: "ground", motion: "drop", shift: [side, ahead], tint: "core" });
-const stampHoof = (side: number, ahead: number, at: number) => showGlyph("arch", 0.5, 2200, { at, stands: "ground", motion: "drop", shift: [side, ahead] });
+const stampHoof = (side: number, ahead: number, at: number) => showGlyph("moon", 0.5, 2200, { at, stands: "ground", motion: "drop", shift: [side, ahead] });
 const raiseSkull = (side: number, ahead: number) => showGlyph("skull", 0.5, 2700, { stands: "floor", shift: [side, ahead], tint: "core" });
 const linkShackle = (side: number, ahead: number) => showGlyph("chain", 0.65, 2700, { at: 250, stands: "floor", motion: "shatter", shift: [side, ahead] });
 
 export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "animate-objects": arrive(paint("#fff0d0", "#e2a24c", "#6a3fb0", "#141020"), [["step-wood", 0], ["arcane-gather", 450], ["step-metal", 800]], [
-    ...liftObject("cup", -1.2, -0.2, 0), ...liftObject("hammer", -0.1, -0.9, 250), ...liftObject("book", 1.2, -0.2, 500),
+    ...liftObject("cup", -1.9, 0, 0), ...liftObject("hammer", 0, -1.3, 250), ...liftObject("book", 1.9, 0, 500),
     leave("dust", "center", 1.4, 2600, 500),
   ]),
   "awaken": present("touch", paint("#ffe9a0", "#e0a63a", "#4f7a2c", "#1d2a12"), [
     gather(0.14, 12),
-    ...([[-0.75, 0], [0.75, -0.1], [0, -0.45]] as const).map((shift, index) => figure("star", "targets", 0.55, 2400, { at: index * 180, stands: "chest", shift, tint: "core" })),
-    later(450, figure("eye", "targets", 0.6, 2400)),
+    ...([[-0.7, 0, 0.45], [0.75, 0.2, 0.36], [0.1, 1, 0.3]] as const).map(([side, ahead, size], index) => figure("eye", "targets", size, 2500, { at: index * 350, shift: [side, ahead] })),
+    ...([[-0.9, -0.3], [-0.2, 0.6], [0.8, -0.2], [0.55, 0.9]] as const).map((shift, index) => figure("star", "targets", 0.17, 2600, { at: index * 120, stands: "chest", shift, tint: "core" })),
     leave("roots", "targets", 1.2, 2800, 700), toss("leaf", "targets", "swirl", 24, 1, 0.08, { tint: "edge" }),
   ], [say("step-grass", "targets", 0.65), say("weave-hum", "targets", 0.4, { at: 450 })]),
-  "conjure-elemental": arrive(paint("#ffd9a0", "#ff6a14", "#1f7fe8", "#5a3a18"), [["spirits-rise", 0], ["fire-gather", 200], ["mist-out", 500]], [
+  "conjure-elemental": arrive(paint("#ffb860", "#ff5a0a", "#1f7fe8", "#5a3a18"), [["spirits-rise", 0], ["fire-gather", 200], ["mist-out", 500]], [
     { kind: "vortex", from: "impact", at: 0, lasts: 2400, place: "center", turn: 1 },
-    toss("shard", "center", "swirl", 34, 2.8, 0.14, { tint: "body", lasts: 2400, pull: -0.2 }),
-    toss("petal", "center", "swirl", 34, -2, 0.14, { tint: "edge", lasts: 2400, pull: -0.4 }),
-    toss("grain", "center", "swirl", 30, 2.2, 0.11, { tint: "dark", lasts: 2400, pull: 0 }),
+    toss("shard", "center", "swirl", 34, 2.8, 0.26, { tint: "body", lasts: 2400, pull: -0.2 }),
+    toss("petal", "center", "swirl", 34, -2, 0.26, { tint: "edge", lasts: 2400, pull: -0.4 }),
+    toss("grain", "center", "swirl", 30, 2.2, 0.18, { tint: "dark", lasts: 2400, pull: 0 }),
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
   "conjure-minor-elementals": arrive(paint("#fff0b0", "#ff8a2a", "#3fb0e8", "#7a5a34"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    showGlyph("footprints", 1.4, 2700, { stands: "ground", tint: "core" }),
-    showGlyph("flame", 0.6, 2400, { stands: "floor", shift: [-1, -0.2], motion: "swing", tint: "body" }),
-    showGlyph("drop", 0.55, 2400, { at: 220, stands: "floor", shift: [0.9, -0.4], motion: "drop", tint: "edge" }),
-    showGlyph("gem", 0.55, 2400, { at: 440, stands: "floor", shift: [-0.1, -0.9], motion: "swing", tint: "core" }),
+    ...([[-1.5, -0.9], [-0.5, -0.1], [0.5, -0.7], [1.5, 0.1]] as const).map((shift, index) => showGlyph("footprints", 0.5, 2700 - index * 200, { at: index * 220, stands: "ground", shift, tint: "core" })),
+    showGlyph("flame", 0.65, 2400, { at: 150, stands: "floor", shift: [-1.1, 0.6], motion: "swing", tint: "body" }),
+    showGlyph("drop", 0.6, 2400, { at: 370, stands: "floor", shift: [0, -1.1], motion: "drop", tint: "edge" }),
+    showGlyph("gem", 0.6, 2400, { at: 590, stands: "floor", shift: [1.1, 0.8], motion: "swing", tint: "core" }),
     burst("center", "fan", 40, 2.4, { at: 200, lasts: 1500, pull: 3, size: 0.04 }),
     burst("center", "fan", 30, 1.8, { at: 500, lasts: 1500, pull: 3, size: 0.04, tint: "edge" }),
   ]),
   "conjure-woodland-beings": arrive(paint("#d8f59a", "#6fc04a", "#2f6a2a", "#0e1c10"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     toss("leaf", "center", "swirl", 70, 2.4, 0.11, { tint: "body", lasts: 2600, pull: 0 }),
     toss("leaf", "center", "swirl", 40, -1.6, 0.09, { tint: "edge", lasts: 2600, pull: -0.2 }),
-    showGlyph("horns", 0.7, 2600, { at: 200, stands: "floor", motion: "turn", shift: [-1.2, 0], tint: "core" }),
-    showGlyph("bird", 0.65, 2600, { at: 400, stands: "floor", motion: "turn", shift: [1.2, -0.3], tint: "core" }),
+    showGlyph("horns", 0.7, 2600, { at: 200, stands: "floor", motion: "swing", shift: [-1.2, 0], tint: "core" }),
+    showGlyph("bird", 0.65, 2600, { at: 400, stands: "floor", motion: "swing", shift: [1.2, -0.3], tint: "core" }),
     showGlyph("tree", 0.9, 2600, { stands: "floor", shift: [0, 1.1], tint: "edge" }),
     leave("roots", "center", 1.8, 3200, 800),
   ]),
@@ -56,8 +56,7 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "find-greater-steed": arrive(paint("#ffffff", "#ffe6a8", "#8fb8e8", "#3a3a52"), [["step-stone", 0], ["step-stone", 140], ["step-stone", 280], ["radiant-hit", 500]], [
     stampHoof(-2, -0.8, 0), stampHoof(-1.3, -0.2, 130), stampHoof(-0.8, -0.6, 260), stampHoof(-0.2, 0, 390),
-    later(500, showGlyph("wings", 1.7, 2200)),
-    puff("glow", "center", 1, 1900, 300, { at: 450, swirl: 0.2, strength: 0.5 }),
+    puff("mist", "center", 1.3, 2400, 500, { at: 450, swirl: 1.2, strength: 0.85 }),
     burst("center", "rise", 60, 4, { at: 500, lasts: 1500, pull: -1.6, tint: "core" }),
     leave("dust", "center", 1.6, 2000, 500),
   ]),
@@ -69,8 +68,8 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     later(600, circle("wrap", "center", 0.6, 4, 2, 1700)),
   ]),
   "giant-insect": arrive(paint("#e8f0a0", "#8aa02a", "#4a3a14", "#100c04"), [["step-gravel", 0], ["wound-thud", 900]], [
-    showGlyph("spider", 1.7, 2800, { stands: "ground", tint: "dark" }),
-    later(900, showGlyph("spider", 0.85, 1900, { stands: "floor", tint: "body" })),
+    showGlyph("spider", 2.1, 2800, { stands: "ground", tint: "body" }),
+    later(900, showGlyph("spider", 1.15, 1900, { stands: "floor", motion: "rise", tint: "core" })),
     toss("shard", "center", "inward", 34, 1.8, 0.11, { at: 900, tint: "edge", lasts: 900, pull: 0 }),
     leave("pool", "center", 1.5, 2400, 800),
   ]),
@@ -96,7 +95,7 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "raise-dead": present("touch", paint("#fffdf2", "#bfe8d8", "#e8a0a8", "#2a3a38"), [
     gather(0.14, 14),
-    { kind: "vortex", from: "impact", at: 0, lasts: 2400, place: "targets", turn: -1 },
+    { kind: "beam", from: "impact", at: 0, lasts: 2600, path: "woven", along: "targets", width: 0.045, branches: 0 },
     later(900, figure("heart", "targets", 0.6, 1800, { tint: "edge" })),
     burst("targets", "rise", 30, 1.6, { lasts: 1600, pull: -1, size: 0.022, tint: "core" }),
     puff("glow", "targets", 0.8, 1400, 500, { at: 900, strength: 0.35 }), leave("light", "targets", 1, 2600, 600),

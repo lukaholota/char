@@ -38,19 +38,18 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     onHit(puff("murk", "targets", 0.7, 1300, 160, { strength: 0.8 })),
   ], [say("necrotic-hit", "center", 0.8), say("weave-cut", "source", 0.5)]),
   "aura-of-vitality": present("aura", VITALITY, [
-    figure("heart", "source", 0.34, 2800, { stands: "chest" }),
-    ...[150, 650, 1150].flatMap((at): EffectStep[] => [
-      { kind: "beam", from: "impact", at, lasts: 520, path: "woven", along: "targets", width: 0.09, branches: 0 },
-      { ...circle("wrap", "targets", 0.45, 0, 1, 450), at: at + 200 },
+    figure("heart", "source", 0.6, 2800, { tint: "core" }),
+    ...[150, 750, 1350].flatMap((at): EffectStep[] => [
+      { ...circle("sigil", "source", 1.1, 0, 0, 550), at },
+      { kind: "beam", from: "impact", at, lasts: 420, path: "woven", along: "targets", width: 0.05, branches: 0 },
+      figure("heart", "targets", 0.34, 1000, { at: at + 250, stands: "chest", tint: "body" }),
     ]),
     burst("source", "ball", 30, 3, { at: 150, pull: 0, tint: "core" }),
     leave("light", "center", null, 2600, 700),
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     gather(0.16, 14),
-    ...(["source", "targets"] as const).flatMap((place) => (["face", "chest", "floor"] as const).map((stands, index) =>
-      figure("wave", place, 0.42 + index * 0.08, 3200, { at: index * 120, stands, motion: "swing", shift: [0, 0.5] }))),
-    { kind: "beam", from: "impact", at: 0, lasts: 2200, path: "woven", along: "targets", width: 0.16, branches: 0 },
+    ...(["source", "targets"] as const).map((place, index) => figure("banner", place, 0.75, 3200, { at: index * 250, stands: "chest", motion: "swing", shift: [0.4, 1], tint: "body" })),
     circle("sigil", "center", 2.2, 4, 2, 2600),
     burst("center", "rise", 60, 1.1, { opensMs: 700, lasts: 1900, pull: -0.3, tint: "core" }),
     leave("light", "center", null, 3000, 900),
@@ -59,9 +58,9 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     gather(0.16, 12),
     leave("ring", "center", null, 900, 320),
     { ...leave("ring", "center", null, 900, 320), at: 330 },
-    { kind: "crystals", from: "impact", at: 0, lasts: 1100, opensMs: 380, amount: 26, size: 0.2, matter: "stone" },
-    toss("grain", "center", "rise", 60, 2.6, 0.13, { lasts: 900, pull: 11, tint: "edge" }),
-    toss("grain", "center", "rise", 50, 2.4, 0.11, { at: 330, lasts: 900, pull: 11, tint: "body" }),
+    { kind: "crystals", from: "impact", at: 0, lasts: 1500, opensMs: 300, amount: 30, size: 0.45, matter: "stone" },
+    toss("grain", "center", "rise", 45, 3.4, 0.21, { lasts: 900, pull: 12, tint: "body" }),
+    toss("grain", "center", "rise", 45, 3.2, 0.17, { at: 420, lasts: 900, pull: 12, tint: "body" }),
     leave("cracks", "center", null, 2800, 300),
   ], [say("heavy-thump", "center", 0.85), say("step-gravel", "center", 0.7, { at: 330 })]),
   "leomunds-tiny-hut": present("zone", HUT, [
@@ -126,7 +125,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   "create-or-destroy-water": present("zone", CISTERN, [
     gather(0.16, 14),
     figure("cup", "center", 0.8, 4200, { stands: "floor", motion: "rise", tint: "core" }),
-    ...[150, 450, 750].map((at, index) => figure("drop", "center", 0.24, 1700, { at, motion: "drop", shift: [(index - 1) * 0.3, 0] })),
+    ...[150, 450, 750].map((at, index) => figure("drop", "center", 0.4, 1700, { at, motion: "drop", shift: [(index - 1) * 0.3, 0] })),
     burst("center", "inward", 50, 1.6, { lasts: 1300, pull: 0, size: 0.04 }),
     puff("mist", "center", 1.1, 2200, 800, { at: 1400, strength: 0.5, swirl: 0.8 }),
     toss("grain", "center", "rise", 36, 1.2, 0.07, { at: 1400, lasts: 2000, pull: -1.2, tint: "body" }),
@@ -134,7 +133,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("step-puddle", "center", 0.7, { at: 200 }), say("mist-out", "center", 0.45, { at: 1400 })], 240),
   "erupting-earth": present("burst", UPHEAVAL, [
     gather(0.2, 16),
-    { kind: "crystals", from: "impact", at: 0, lasts: 2800, opensMs: 350, amount: 20, size: 0.8, matter: "stone" },
+    { kind: "crystals", from: "impact", at: 0, lasts: 2800, opensMs: 350, amount: 28, size: 1.25, matter: "stone" },
     toss("grain", "center", "rise", 90, 4.5, 0.14, { at: 150, lasts: 1500, pull: 9, tint: "body" }),
     toss("grain", "center", "rise", 50, 3, 0.1, { at: 650, lasts: 1700, pull: 9, tint: "edge" }),
     puff("murk", "center", 2.4, 2200, 600, { at: 200, strength: 0.25 }),
