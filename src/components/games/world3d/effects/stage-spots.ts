@@ -4,7 +4,7 @@ import type { EffectShow } from "./effect-stage";
 
 type Spot = { at: Vector3; when: number };
 
-const isWanted = ({ target }: EffectShow["marks"][number], when: "hit" | "miss" | undefined) => !when || (when === "miss") === (target?.outcome === "miss");
+export const isWanted = ({ target }: EffectShow["marks"][number], when: "hit" | "miss" | undefined) => !when || (when === "miss") === (target?.outcome === "miss");
 
 /// Де й коли відбувається крок: у руці, в осередку чи окремо на кожній цілі.
 export function listSpots(show: EffectShow, { from, at, ...step }: CirclesStep | CloudStep | FigureStep | SparksStep | WashStep | FlashStep | VortexStep): Spot[] {

@@ -5,7 +5,7 @@ import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3
 import { findFieldReach, findZoneBound } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { Ribbon } from "./effect-ribbons";
-import { listSpots } from "./stage-spots";
+import { listSpots, isWanted } from "./stage-spots";
 import { drawVoid, lashVine } from "./stage-lashes";
 import { SpiritRiders } from "./spirit-riders";
 import { VeilFigure } from "./veil-figure";
@@ -29,7 +29,7 @@ export function findFrame(from: Vector3, to: Vector3) {
 
 export function strikeBeam(stage: EffectStage, show: EffectShow, step: BeamStep) {
   const bornAt = show.startAt + (step.from === "impact" ? show.schedule.impact : 0) / 1000 + step.at / 1000;
-  if (step.along === "targets" || !show.volume) return show.marks.forEach(({ point }) => weaveBeam(stage, show, step, point, bornAt));
+  if (step.along === "targets" || !show.volume) return show.marks.filter((mark) => isWanted(mark, step.when)).forEach(({ point }) => weaveBeam(stage, show, step, point, bornAt));
   const { roll, volume } = show;
   const way = new Vector3(...findDirection(volume.yaw, volume.pitch));
   const reach = Math.min(show.reach?.read(way.toArray()) ?? Infinity, volume.sizeFeet * FOOT);

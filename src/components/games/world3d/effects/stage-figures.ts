@@ -30,13 +30,14 @@ const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure
 
 /// Річ, намальована світлом: рука, клітка, пісковий годинник, око чи крила. Напівпрозора серцевина тримає її видною й опівдні.
 export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureStep) {
-  const { form } = step;
+  const { form, shift } = step;
   if (form === "hand" || form === "barrel" || form === "daggers") return raiseGhosts(stage, show, step, form);
   const { draw, stand, glow = 1.5, jag = 0, isBlunt = false, travel = 0.3 } = isGlyphName(form) ? buildGlyphFigure(stage, show, form, step) : FIGURES[form];
   const { colors, roll, isCalm } = show;
   for (const { at, when } of listSpots(show, step)) {
     const place = (seconds: number) => {
       const spot = stand(stage, show, at);
+      if (shift) shiftAside(spot.at, stage.base.stage.rig.now.yaw, shift);
       return draw(isCalm ? POSED_SECONDS : seconds).map(({ points, width }) => ({ width, points: points.map((point) => turnAround(spot, point, step.size)) as [Vector3, Vector3, Vector3, Vector3] }));
     };
     const lasts = step.lasts / 1000;
@@ -51,12 +52,12 @@ const CLEAR_OF_BODY = 0.5;
 const FACE_REACH = 0.35;
 const ABOVE_FLOOR = 0.08;
 
-function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", shift = [0, 0], size }: FigureStep): Figure {
+function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: GlyphName, { motion = "rise", stands = "overhead", size }: FigureStep): Figure {
   const { rig } = stage.base.stage;
   const findLean = () => stands === "ground" ? Math.PI / 2 : rig.now.pitch * GLYPH_LEANS[stands];
   return {
     draw: (seconds) => drawGlyph(name, isCalm ? "rise" : motion, seconds, findLean()),
-    stand: (_stage, _show, point) => ({ at: shiftAside(findGlyphPlace(stage, point, stands, size), rig.now.yaw, shift), yaw: rig.now.yaw }),
+    stand: (_stage, _show, point) => ({ at: findGlyphPlace(stage, point, stands, size), yaw: rig.now.yaw }),
     isBlunt: true,
     travel: motion === "rise" ? 0.6 : 0.15,
   };
