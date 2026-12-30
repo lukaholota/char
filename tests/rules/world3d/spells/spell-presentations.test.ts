@@ -67,8 +67,8 @@ describe("найуживаніші заклинання", () => {
     if (fillsZone(shown)) expect(findSpatialProfile(ruleset, key)?.shape, "зону малює правило, а не показ").toBeTruthy();
   });
 
-  it("усі є в каталозі 2014", () => {
-    expect(COMMON.filter((key) => !CATALOGS.RULES_2014.has(key))).toEqual([]);
+  it("усі є в каталозі хоч однієї редакції", () => {
+    expect(COMMON.filter((key) => !EDITIONS.some((ruleset) => CATALOGS[ruleset].has(key)))).toEqual([]);
   });
 
   it.each(["chill-touch", "sleep", "sorcerous-burst"])("%s у 2024 має власний показ", (key) => {
