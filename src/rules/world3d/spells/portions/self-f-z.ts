@@ -15,11 +15,9 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(900, figure("spiral", "source", 0.55, 1800, { stands: "face" })),
   ]),
   "green-flame-blade": enchant(paint("#eaffd0", "#4ee83c", "#168a22", "#0a2408"), [say("blade-swing", "source", 0.45), say("fire-launch", "source", 0.5, { at: 500 })], [
-    figure("sword", "source", 0.85, 2400, { stands: "chest" }),
-    after(250, figure("flame", "source", 0.5, 1500, { stands: "chest" })),
-    after(750, burst("targets", "fan", 80, 5, { lasts: 1100, pull: 6, size: 0.07 })),
-    after(850, puff("fire", "source", 0.55, 1100, 260, { strength: 0.55 })),
-    after(950, figure("flame", "source", 0.55, 1700, { motion: "drop" })),
+    figure("sword", "source", 0.75, 2400, { stands: "chest", shift: [-0.8, 0] }),
+    ...([["chest", -0.8, 0.28], ["overhead", 0.15, 0.36], ["chest", 1.15, 0.5]] as const).map(([stands, side, size], index) => figure("flame", "source", size, 1800 - index * 200, { at: 300 + index * 350, stands, shift: [side, 0], tint: "body" })),
+    after(1000, burst("source", "fan", 40, 3, { lasts: 900, pull: 6, size: 0.05 })),
   ]),
   "hail-of-thorns": enchant(paint("#f8ffd8", "#b4d44a", "#8a6a2c", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
     figure("arrow", "source", 0.75, 2000, { stands: "chest" }),
@@ -28,9 +26,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(900, leave("dust", "source", 1.8, 1600)),
   ]),
   "kinetic-jaunt": enchant(paint("#ffffff", "#5ff0e0", "#1c9fc0", "#062a34"), [say("spell-pass", "source", 0.55), say("step-stone", "source", 0.5, { at: 250 }), say("step-stone", "source", 0.4, { at: 550 })], [
-    figure("nerves", "source", 2.4, 2200),
-    after(150, figure("footprints", "source", 1.1, 2400, { stands: "ground" })),
-    after(200, figure("nerves", "source", 1.6, 2000)),
+    figure("nerves", "source", 2.4, 2200), after(150, figure("nerves", "source", 3.2, 2000)), after(300, figure("nerves", "source", 1.6, 2000)),
+    ...[-0.9, 0.9].map((side, index) => figure("footprints", "source", 0.55, 2200, { at: 150 + index * 300, stands: "floor", shift: [side, 0] })),
     burst("source", "fan", 24, 7, { lasts: 500, pull: 0, size: 0.02, tint: "core" }),
   ]),
   "lightning-arrow": enchant(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#0c1640"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.6, { at: 900 })], [
@@ -51,21 +48,25 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "melfs-minute-meteors": enchant(FLAME, [say("fire-gather", "source", 0.5), say("fire-launch", "source", 0.45, { at: 900 }), say("fire-launch", "source", 0.45, { at: 1500 })], [
     circle("wrap", "source", 0.85, 0, 1, 2900),
-    burst("source", "swirl", 18, 2.4, { lasts: 3600, pull: 0, size: 0.16 }),
+    ...([["chest", -1, 0], ["overhead", -0.55, 0.3], ["overhead", 0.55, 0.3], ["chest", 1, 0], ["floor", 0.7, -0.4], ["floor", -0.7, -0.4]] as const).map(([stands, side, ahead], index) => figure("flame", "source", 0.2, 2900 - index * 180, { at: index * 90, stands, shift: [side, ahead], tint: "body" })),
+    burst("source", "swirl", 18, 2.4, { lasts: 3600, pull: 0, size: 0.12 }),
     ...pulse([900, 1000], burst("source", "rise", 3, 6, { lasts: 1100, pull: -1.5, size: 0.18, tint: "core" })),
     after(1500, burst("source", "rise", 2, 6, { lasts: 1100, pull: -1.5, size: 0.2, tint: "core" })),
     ...pulse([2000, 2100], burst("source", "rise", 3, 6, { lasts: 1100, pull: -1.5, size: 0.18, tint: "core" })),
     lightUp("source", 1.4, 3, 2200),
   ]),
   "mirror-image": enchant(paint("#ffffff", "#cfe4f4", "#7f9ac0", "#202a3c"), [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })], [
-    figure("mirror", "source", 0.9, 2800, { stands: "chest", motion: "shatter" }),
-    { kind: "spirits", from: "impact", at: 700, lasts: 2800, count: 3 },
-    after(900, toss("shard", "source", "ball", 24, 2.6, 0.1, { pull: 2, lasts: 1500, tint: "core" })),
-    after(700, leave("ring", "source", 2.6, 1100)),
+    { kind: "veil", from: "start", at: 0, lasts: 2800, coat: "rime" },
+    ...([[-1.05, 0], [1.05, 0], [0, 1.3]] as const).flatMap((shift) => [
+      figure("mirror", "source", 0.55, 900, { stands: "chest", motion: "shatter", shift }),
+      figure("mask", "source", 0.45, 2200, { at: 650, stands: "face", motion: "turn", shift }),
+    ]),
+    after(300, toss("shard", "source", "ball", 24, 2.6, 0.1, { pull: 2, lasts: 1500, tint: "core" })),
+    after(300, leave("ring", "source", 2.6, 1100)),
   ]),
   "primal-savagery": enchant(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 500 })], [
-    figure("fang", "source", 0.66, 2600, { stands: "overhead", motion: "close" }),
-    after(250, figure("claw", "source", 0.8, 2400, { stands: "chest", motion: "drop" })),
+    figure("fang", "source", 0.45, 2600, { stands: "overhead", motion: "close" }),
+    after(250, figure("claw", "source", 0.55, 2400, { stands: "chest", motion: "drop", shift: [0.7, 0] })),
     puff("glow", "source", 0.8, 1400, 300, { strength: 0.25 }),
   ]),
   "produce-flame": present("boon", paint("#fff6d0", "#ffa020", "#e0480a", "#4a2410"), [
@@ -77,27 +78,27 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("hand", 2, 4, 2500),
   ], [say("fire-gather", "source", 0.45), say("fire-launch", "source", 0.25, { at: 1900 })]),
   "searing-smite": enchant(paint("#ffe9b0", "#ff5a1a", "#a81a04", "#2c0a04"), [say("fire-hit", "targets", 0.45), say("fire-embers", "targets", 0.45, { at: 500 })], [
-    figure("flame", "targets", 0.6, 2200, { stands: "chest" }),
+    figure("flame", "targets", 0.5, 2200, { stands: "chest", shift: [0.7, 0], tint: "body" }),
     { kind: "veil", from: "impact", at: 0, lasts: 2600, coat: "hot" },
-    after(300, circle("wrap", "targets", 0.46, 0, 5, 2300)),
-    after(400, burst("targets", "rise", 40, 0.7, { lasts: 1800, pull: -0.5, size: 0.022 })),
-    leave("scorch", "targets", 0.8, 2400),
+    ...[200, 800].map((at): EffectStep => ({ kind: "seam", from: "impact", at, lasts: 1800 })),
+    after(400, burst("targets", "rise", 60, 0.9, { lasts: 1800, pull: -0.5, size: 0.04 })),
+    leave("scorch", "targets", 0.8, 2400), lightUp("targets", 2, 4, 1600),
   ]),
   "see-invisibility": enchant(paint("#ffffff", "#f0d8ff", "#a48ad0", "#2a2040"), [say("radiant-hit", "source", 0.3), say("spirits-rise", "source", 0.4, { at: 500 })], [
     figure("lens", "source", 0.55, 2900, { stands: "face" }),
     { kind: "spirits", from: "impact", at: 450, lasts: 2900, count: 1 },
     circle("crown", "source", 0.3, 0, 1, 2200),
   ]),
-  "shadow-blade": enchant(paint("#d8b8ff", "#4a2a78", "#1c0c34", "#05020a"), [say("veil-fall", "source", 0.45), say("blade-swing", "source", 0.45, { at: 600 })], [
+  "shadow-blade": enchant(paint("#d8b8ff", "#7a44c8", "#1c0c34", "#05020a"), [say("veil-fall", "source", 0.45), say("blade-swing", "source", 0.45, { at: 600 })], [
     leave("pool", "source", 1.1, 3000, 500),
     puff("murk", "source", 0.85, 1500, 500, { swirl: 0.8, strength: 0.6 }),
-    after(350, figure("sword", "source", 1, 2900, { stands: "chest" })),
+    after(350, figure("sword", "source", 0.9, 2900, { stands: "chest", shift: [0.7, 0], tint: "body" })),
     after(200, burst("source", "rise", 30, 1.2, { lasts: 1400, pull: -0.5, size: 0.04, tint: "edge" })),
   ]),
   "shining-smite": enchant(paint("#ffffff", "#fff09a", "#f0b820", "#6a500c"), [say("radiant-hit", "targets", 0.6), say("shield-glass", "targets", 0.25, { at: 300 })], [
     figure("glint", "targets", 0.55, 2600),
-    puff("glow", "targets", 1.1, 2400, 600, { strength: 0.4 }),
-    after(150, circle("wrap", "targets", 0.4, 0, 3, 2400)),
+    { kind: "veil", from: "impact", at: 0, lasts: 2600, coat: "rime" },
+    puff("glow", "targets", 0.6, 2400, 600, { strength: 0.2 }),
     after(300, figure("rays", "targets", 1.5, 1700)),
     lightUp("targets", 2.6, 5, 1800),
   ]),
@@ -107,9 +108,9 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(1000, leave("ring", "source", 2.2, 1200)),
   ]),
   "spirit-shroud": enchant(paint("#f4fffc", "#9fd8d0", "#4f8a92", "#14282e"), [say("spirits-rise", "source", 0.55), say("veil-fall", "source", 0.35, { at: 450 })], [
-    figure("wings", "source", 0.72, 3000),
-    puff("mist", "source", 1.05, 2800, 700, { swirl: 0.5, strength: 0.7 }),
-    after(200, circle("wrap", "source", 0.5, 0, 3, 2600)),
+    figure("wings", "source", 0.85, 3000),
+    { kind: "veil", from: "start", at: 200, lasts: 2700, coat: "rime" },
+    puff("mist", "source", 1.05, 2800, 700, { swirl: 0.5, strength: 0.45 }),
     leave("ring", "source", 1.7, 1400),
   ]),
   "stream-of-consumption": enchant(paint("#efffc8", "#62d838", "#24801c", "#0a2008"), [say("necrotic-hit", "source", 0.4), say("heal-breath", "source", 0.45, { at: 800 })], [
@@ -127,9 +128,10 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "toxic-shield": present("ward", paint("#f2ffc0", "#8ad418", "#3f7a0c", "#142404"), [
     gather(0.15, 12),
-    { kind: "facet", from: "impact", at: 0, lasts: 3000, size: 0.86, isWhole: true },
-    ...pulse([500, 1100, 1700], toss("grain", "source", "ball", 26, 5.4, 0.15, { lasts: 800, pull: 9, tint: "core" })),
-    after(600, leave("pool", "source", 1.3, 2400, 600)),
+    circle("wrap", "source", 0.72, 6, 5, 3000),
+    ...([[500, -0.95], [1100, 0.95], [1700, -0.7]] as const).map(([at, side]) => figure("drop", "source", 0.34, 600, { at, stands: "chest", motion: "shatter", shift: [side, 0], tint: "body" })),
+    ...pulse([500, 1100, 1700], toss("grain", "source", "ball", 26, 5.4, 0.15, { lasts: 800, pull: 9, tint: "body" })),
+    after(600, leave("slick", "source", 1.3, 2400, 600)),
   ], [say("shield-glass", "source", 0.5), say("acid-hit", "source", 0.45, { at: 500 })]),
   "vampiric-touch": present("touch", paint("#ffd0d8", "#e0103c", "#80041c", "#240208"), [
     gather(0.16, 14),
@@ -166,7 +168,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(850, circle("palm", "hand", 0.3, 4, 2, 900)),
   ]),
   "zephyr-strike": enchant(paint("#ffffff", "#c8f8e8", "#58c0a8", "#16322c"), [say("spell-pass", "source", 0.55), say("blade-swing", "source", 0.4, { at: 700 })], [
-    figure("boot", "source", 0.8, 2300, { stands: "floor" }),
+    figure("feather", "source", 0.6, 2300, { stands: "floor", shift: [-0.8, 0] }),
     { kind: "vortex", from: "impact", at: 0, lasts: 1500, place: "source", turn: 1 },
     leave("blown", "source", 2, 1800),
     after(150, circle("wrap", "source", 0.7, 3, 4, 1500)),
