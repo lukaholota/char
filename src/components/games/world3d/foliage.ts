@@ -27,6 +27,8 @@ const findFringe = (far: number) => (1 - far / 26) ** 2.5 * (1 - smooth(4, FRING
 /// Очерет і квіти ростуть гуртами, решта — упереміш.
 const GREGARIOUS: ReadonlySet<CoverName> = new Set(["tussock", "heath", "daisy", "dandelion", "violet", "marigold", "fern", "tallFern", "thicket", "boulder", "slab", "rubble"]);
 const WADING: ReadonlySet<CoverName> = new Set(["reed", "hummock"]);
+/// Під водою росте лише водяне: решта стирчала б крізь гладь. Каміння лежить і на мілині.
+export const isSoaked = (ground: Ground, plant: Plant) => !WADING.has(plant.name) && !ROCKY.has(COVER_SPECIES[plant.name].shape) && COVER_SPECIES[plant.name].shape !== "stones" && isDrowned(ground, { ...plant, size: 0 }, 0.02);
 /// Тінь від карток суцільна: у куща вона й має бути плямою, а траві задорога.
 const SHADY: ReadonlySet<CoverShape> = new Set(["crag", "bush"]);
 /// Похил разом із розкидом висоти: пучки й камені не стоять рівно, наче кеглі.
@@ -177,6 +179,9 @@ const LAWN_EDGE: Mix["plants"] = { short: 52, clover: 13, dandelion: 6, violet: 
 const lowerByLawn = (isAtLawn: boolean, mix: Mix): Mix => (isAtLawn ? { density: mix.density, plants: LAWN_EDGE } : mix);
 const UNDERFOOT: ReadonlySet<CoverName> = new Set(["stones", "clover"]);
 
+/// Без сонця саме лежить лише каміння; зелень у підземеллі є там, де майстер намалював траву чи мох.
+const isStarved = ({ name, soil }: Plant) => !ROCKY.has(COVER_SPECIES[name].shape) && COVER_SPECIES[name].shape !== "stones" && !GREENERY.has(soil);
+
 const isByShore = (ground: Ground, x: number, z: number) => [[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([dx, dz]) => ground.map!.readTraits(x + dx, z + dz).damp < 0.97);
 
 /// Рогіз стоїть поясом на кілька метрів берега, а між поясами води видно край: по три стебла всюди він читався бур'яном.
@@ -208,7 +213,7 @@ export const growGrass = (ground: Ground, material: Material, limit: number, isC
 export const listGrass = ({ patches }: Meadow) => [...patches.values()].map(({ mesh }) => mesh);
 
 /// isPaved — де не лежить і каміння під кручами. З попередньою травою перевирощує лише ділянки, які читали змінену землю, і лишає ті самі латки, де рослини не змінилися. Наслідок той самий, що й з нуля.
-export function* growGrassSteps(ground: Ground, material: Material, limit: number, isCovered: IsCovered, previous?: Meadow, isPaved: IsCovered = () => false): Steps<Meadow> {
+export function* growGrassSteps(ground: Ground, material: Material, limit: number, isCovered: IsCovered, previous?: Meadow, isPaved: IsCovered = () => false, isOnRoof: IsCovered = () => false, isSunless = false): Steps<Meadow> {
   const before = previous?.limit === limit ? previous : undefined;
   const groupShare = Math.min(1, 0.2 + limit / 24_000);
   /// У печері стіну малює скеля зсередини: наполовину втоплена брила стирчить із неї чорною пластиною.
@@ -221,7 +226,7 @@ export function* growGrassSteps(ground: Ground, material: Material, limit: numbe
   const layout = new Map<string, Plant[]>();
   const seen = groups.filter((plant) => !isDrowned(ground, plant) && !ground.findMown?.(plant.x, plant.z));
   for (const { plants } of [...plots.values(), { plants: seen }]) {
-    for (const plant of plants) if (!isPaved(plant.x, plant.y, plant.z) && (plants === seen || !isCovered(plant.x, plant.y, plant.z))) putInPatch(layout, ground, plant);
+    for (const plant of plants) if (!(isSunless && isStarved(plant)) && !isPaved(plant.x, plant.y, plant.z) && !isSoaked(ground, plant) && (plants === seen || !isCovered(plant.x, plant.y, plant.z))) putInPatch(layout, ground, plant, isOnRoof(plant.x, plant.y, plant.z));
     yield;
   }
   const patches = new Map<string, Patch>();
@@ -235,6 +240,7 @@ export function* growGrassSteps(ground: Ground, material: Material, limit: numbe
       const shape = key.split(":")[0] as CoverShape;
       const mesh = buildPatch(shapes, shape, material, [...plants].sort((left, right) => right.reach - left.reach));
       mesh.castShadow = !isLight && SHADY.has(shape);
+      mesh.userData.isOnRoof = key.endsWith(ROOF_PATCH);
       patches.set(key, { plants, mesh });
     }
     yield;
@@ -242,12 +248,15 @@ export function* growGrassSteps(ground: Ground, material: Material, limit: numbe
   return { ground, limit, share, shapes, plots, patches };
 }
 
+/// Трава на склепінні печери росте окремими латками: вона ховається разом із ним.
+const ROOF_PATCH = ":roof";
+
 /// Одна латка однієї форми — один виклик малювання; дальні рослини відкидаються ще до відеокарти.
-function putInPatch(layout: Map<string, Plant[]>, { edge }: Ground, plant: Plant) {
+function putInPatch(layout: Map<string, Plant[]>, { edge }: Ground, plant: Plant, isOnRoof: boolean) {
   const { shape } = COVER_SPECIES[plant.name];
   const size = PATCH * (SPREAD[shape] ?? 1);
   const [middleX, middleZ] = [(edge!.minX + edge!.maxX) / 2, (edge!.minZ + edge!.maxZ) / 2];
-  const key = `${shape}:${Math.round((plant.x - middleX) / size)}:${Math.round((plant.z - middleZ) / size)}`;
+  const key = `${shape}:${Math.round((plant.x - middleX) / size)}:${Math.round((plant.z - middleZ) / size)}${isOnRoof ? ROOF_PATCH : ""}`;
   const patch = layout.get(key);
   if (patch) patch.push(plant);
   else layout.set(key, [plant]);

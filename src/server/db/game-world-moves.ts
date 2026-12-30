@@ -5,7 +5,8 @@ import { PLAYER_DASHES } from "@/rules/world3d/combat/budget-offers";
 import { addFall, findLostFlight } from "@/rules/world3d/combat/footing";
 import { isLeapProfile } from "@/rules/world3d/combat/leap";
 import { isTaken, type Obstacle } from "@/rules/world3d/movement/crowd";
-import { measureLength } from "@/rules/world3d/movement/line";
+import { listClosedDoors, listCrossedDoors, openDoors } from "@/rules/world3d/movement/doors";
+import { isNearLine, measureLength } from "@/rules/world3d/movement/line";
 import { checkTeleport, type Fall, findFreePlace, findGroupPlaces, findPushEnd, type Push, type StandingPlace, stayAtEdge } from "@/rules/world3d/movement/place";
 import type { PathRequest, WorldMoveMode, WorldPath } from "@/rules/world3d/path";
 import { findTrapEntry, samplePath } from "@/rules/world3d/mechanisms";
@@ -19,7 +20,7 @@ import { canAct, findDragMm, findFacing, findGroupGapMs, findMoveDurationMs, fin
 import { findDistanceMm, findFlatDistanceMm, formatFeet, roundVec, toMm, toShownFeet, type Vec3Mm } from "@/rules/world3d/units";
 import { blockRays, buildMoveZones, listSolidZones } from "@/rules/world3d/zone-space";
 import { toAbilityView, type MoveStats, type WorldActor } from "@/server/db/game-world-actors";
-import { toJson } from "@/server/db/game-world-documents";
+import { loadShownSpace, readWorldRuntime, toJson } from "@/server/db/game-world-documents";
 import { findKnownMoveStats } from "@/server/db/game-world-hero-sheets";
 import { findPlayerScenes } from "@/server/db/game-world-party";
 import { addTrap, findSprungTrap, listTrapsFor, refuseHeld } from "@/server/db/game-world-passages";
@@ -33,11 +34,12 @@ import { canCommandActor, isActorShown, readTurnSpend, showScene, type StoredMov
 type CommandOf<Kind extends WorldCommand["kind"]> = Extract<WorldCommand, { kind: Kind }>;
 
 const FREE_WALK_MM = 150_000;
+const DEPARTURE = { reachMm: 400, lateMs: 3000 };
 const NO_MOVE: MoveStats = { speeds: { walk: 0, fly: 0, climb: 0, swim: 0 }, strength: 10 };
 
 export const findActorMoveStats = async (actor: WorldActor): Promise<MoveStats> => (await findKnownMoveStats([actor])).get(actor.id) ?? NO_MOVE;
 
-export async function planMove(scene: Scene, { actor: ref, expect, goal, via = [], mode }: CommandOf<"move">): Promise<Planned> {
+export async function planMove(scene: Scene, { actor: ref, expect, goal, from, via = [], mode }: CommandOf<"move">): Promise<Planned> {
   const { viewer, combat } = scene;
   const actor = findActor(scene, ref);
   if (!actor) return refuse("gone");
@@ -52,21 +54,28 @@ export async function planMove(scene: Scene, { actor: ref, expect, goal, via = [
   const { budgetsMm, ...ability } = toAbilityView(await findActorMoveStats(actor), actor, spend.dashes);
   const budgetMm = isMeasured ? budgetsMm[mode] : FREE_WALK_MM;
   if (!budgetMm) return refuse("blocked");
-  const fall = findLostFlight(scene.space, actor.at, actor.row.moveMode as WorldMoveMode, budgetsMm.fly);
+  const doors = listClosedDoors(scene.whole.nodes, readWorldRuntime(scene.world.runtime));
+  const space = doors.length ? loadShownSpace({ ...scene, runtime: openDoors(scene.runtime, doors) }) : scene.space;
+  if (from && ((combat && isOwnTurn) || !isOnLiveWalk(space, actor, from))) return refuse("stale");
+  const start = from ?? actor.at;
+  const fall = findLostFlight(space, start, actor.row.moveMode as WorldMoveMode, budgetsMm.fly);
   const request: PathRequest = {
-    from: fall?.at ?? actor.at, goal, body: findActorBody(actor.size), mode, occupants: listOccupants(scene, actor, actor.isAlly), zones: buildMoveZones(scene.zones, mode), maxCostMm: isOwnTurn ? budgetMm - spend.spentMm : FREE_WALK_MM,
+    from: fall?.at ?? start, goal, body: findActorBody(actor.size), mode, occupants: listOccupants(scene, actor, actor.isAlly), zones: buildMoveZones(scene.zones, mode), maxCostMm: isOwnTurn ? budgetMm - spend.spentMm : FREE_WALK_MM,
     walkLimitMm: isOwnTurn ? budgetsMm.walk - spend.spentMm : isMeasured && !budgetsMm.walk ? 0 : FREE_WALK_MM, ...ability,
   };
-  const found = await findRouteInSteps(scene.space, request, via);
+  const found = await findRouteInSteps(space, request, via);
   if (!found.ok) return refuse(found.reason);
-  const walked = await stopEarly(scene, request, via, found.path, listTrapsFor(scene, actor));
+  const walked = await stopEarly({ ...scene, space }, request, via, found.path, listTrapsFor(scene, actor));
   if (!walked) return refuse("blocked", CUT_SHORT);
-  const path = addFall(walked.path, actor.at, fall);
+  const path = addFall(walked.path, start, fall);
   const { points, costMm, supportId } = path;
   const walk = buildWalk(scene, actor, path, walked.mode);
   const message = [fall && describeFall(fall), walked.isCut && !walked.trap && CUT_SHORT].filter(Boolean).join(". ");
   const isStanding = points.length < 2;
+  /// Прихований проходить, не видаючи себе дверима.
+  const opened = actor.isHidden ? [] : listCrossedDoors(doors, points);
   const plan: Plan = {
+    ...(opened.length ? { changeRuntime: (runtime) => openDoors(runtime, opened) } : {}),
     isHidden: actor.isHidden,
     outcome: describeOutcome([walked.path]),
     apply: async (tx) => {
@@ -76,6 +85,13 @@ export async function planMove(scene: Scene, { actor: ref, expect, goal, via = [
     },
   };
   return addTrap(plan, walked.trap, actor);
+}
+
+/// Звернути можна лише з шляху, яким щойно йдуть: інакше «місце зараз» було б телепортом.
+function isOnLiveWalk(space: Scene["space"], actor: WorldActor, at: Vec3Mm): boolean {
+  const walk = actor.row.lastMove as StoredMove | null;
+  if (!walk || Date.now() > walk.at + walk.durationMs + DEPARTURE.lateMs) return false;
+  return isNearLine(walk.points, at, DEPARTURE.reachMm) && space.findSurfaceNear(at) !== null && space.isBodyClear(at, findActorBody(actor.size));
 }
 
 /// Те, об що спиняються поштовх, стрибок і телепортація.

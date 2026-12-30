@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OwnSoundsSection } from "@/components/games/OwnSounds";
 import { OWN_SOUND_LIMITS } from "@/rules/game-atmosphere";
@@ -8,7 +7,6 @@ import { OWN_SOUND_LIMITS } from "@/rules/game-atmosphere";
 const mocks = vi.hoisted(() => ({ upload: vi.fn(), compress: vi.fn(), duration: vi.fn(), toast: vi.fn(), toastError: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(mocks.toast, { error: mocks.toastError }) }));
 vi.mock("@/lib/actions/game-user-sounds", () => ({ uploadOwnSoundAction: mocks.upload, listOwnSoundsAction: vi.fn(), deleteOwnSoundAction: vi.fn() }));
-vi.mock("@/components/games/MapToolPanels", () => ({ Hint: ({ children }: { children: ReactNode }) => <p>{children}</p> }));
 vi.mock("@/lib/components/game/compress-sound", () => ({ compressSound: mocks.compress }));
 vi.mock("@/lib/components/game/scene-sounds", () => ({ readAudioDuration: mocks.duration }));
 
@@ -22,7 +20,7 @@ function buildFile(bytes: number, name = "бій.mp3") {
 
 function chooseFile(file: File) {
   const { container } = render(
-    <OwnSoundsSection library={{ sounds: [], hasFailed: false, load: vi.fn(), setSounds: vi.fn() }} playback={new Map()} isAmbienceFull={false} onToggle={vi.fn()} />,
+    <OwnSoundsSection library={{ sounds: [], hasFailed: false, load: vi.fn(), setSounds: vi.fn() }} emptyHint="Порожньо" renderSound={() => null} />,
   );
   const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
   fireEvent.change(input, { target: { files: [file] } });

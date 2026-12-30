@@ -1,3 +1,4 @@
+import { UNCARVED_MM } from "../hollow";
 import type { TerrainNode, WorldNode } from "../nodes";
 import { findPropSize } from "../prop-size";
 import { buildStairParts, findAssetSize, findBridgeHeight } from "../solids";
@@ -20,6 +21,7 @@ export function findNodeBox(node: WorldNode): NodeBox {
 function findReach(node: WorldNode): Reach {
   switch (node.kind) {
     case "terrain": return findTerrainReach(node);
+    case "hollow": return findTerrainReach({ ...node, heights: node.heights.filter((height) => height < UNCARVED_MM) });
     case "slab":
     case "hatch": return centered(node.size[0], node.size[2], [-node.size[1], 0]);
     case "water": return centered(node.size[0], node.size[2], node.style === "fall" ? [0, node.size[1]] : [-node.size[1], 0]);
@@ -39,7 +41,7 @@ function findReach(node: WorldNode): Reach {
   }
 }
 
-function findTerrainReach(node: TerrainNode): Reach {
+function findTerrainReach(node: Pick<TerrainNode, "heights" | "columns" | "rows" | "cell">): Reach {
   let [low, high] = [Infinity, -Infinity];
   for (const height of node.heights) {
     low = Math.min(low, height);

@@ -6,7 +6,7 @@ import { measureTrackDuration } from "@/lib/components/game/scene-sounds";
 import { cn } from "@/lib/utils";
 import { AMBIENCE_LIMITS, isOwnSoundKey, removeTrack, type AmbienceLayer, type OwnSoundKey } from "@/rules/game-atmosphere";
 import { fillTrackDurations, formatTrackTime, moveTrack, pauseTrack, playTrack, seekTrack, setTrackEnd, stopTrack, TRACK_END_MODES, type TrackEndMode, type TrackState } from "@/rules/scene-tracks";
-import { CHIP, CHIP_OFF } from "./OwnSounds";
+import { CHIP, CHIP_OFF } from "./AmbientSoundChips";
 import { previewLayerVolume, useTrackClock } from "./use-scene-ambience";
 
 const ICON_BUTTON = cn(CHIP, CHIP_OFF, "w-11 shrink-0 px-0 disabled:opacity-40");

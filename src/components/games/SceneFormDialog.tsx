@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { saveScene } from "./save-scene";
 import { useBusyAction } from "./use-busy-action";
 import { useFileDrop } from "./use-file-drop";
+import { WORLD_TEMPLATE_NAMES } from "@/rules/world3d/template-names";
 import { WorldFields, type WorldChoice } from "./WorldFields";
 
 type UploadChoice = { kind: "upload"; source: Blob; file: Blob; isDetailed: boolean; label: string; previewUrl: string; layout: SceneLayout | null };
@@ -40,24 +41,25 @@ const UVTT_ERRORS: Record<UvttFailure | "edit_scene", string> = {
   edit_scene: "Мапу зі стінами відкрийте як нову сцену",
 };
 
-type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; open: boolean; onOpenChange: (open: boolean) => void };
+/// onSceneOpened — майстер уже дивиться на іншу сцену: те, що лежить під цим вікном, теж треба закрити.
+type SceneFormDialogProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; isFightRunning: boolean; open: boolean; onOpenChange: (open: boolean) => void; onSceneOpened?: () => void };
 
-export function SceneFormDialog({ sessionId, scene, folders, canBuildWorlds, open, onOpenChange }: SceneFormDialogProps) {
+export function SceneFormDialog({ sessionId, scene, folders, canBuildWorlds, isFightRunning, open, onOpenChange, onSceneOpened }: SceneFormDialogProps) {
   const library = useMapLibrary(open);
   const isCreatingRef = useRef(false);
   return (
     <Dialog open={open} onOpenChange={(next) => (next || !isCreatingRef.current) && onOpenChange(next)}>
       <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] scroll-pb-24 flex-col overflow-y-auto bg-slate-950 sm:max-w-2xl">
         <DialogTitle className="pr-10 normal-case leading-10 tracking-normal">{scene ? "Сцена" : "Нова сцена"}</DialogTitle>
-        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} library={library} onCreatingChange={(isCreating) => { isCreatingRef.current = isCreating; }} onDone={() => onOpenChange(false)} /> : null}
+        {open ? <SceneForm sessionId={sessionId} scene={scene} folders={folders} canBuildWorlds={canBuildWorlds} isFightRunning={isFightRunning} library={library} onCreatingChange={(isCreating) => { isCreatingRef.current = isCreating; }} onDone={() => onOpenChange(false)} onSceneOpened={onSceneOpened} /> : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; library: LibraryState; onCreatingChange: (isCreating: boolean) => void; onDone: () => void };
+type SceneFormProps = { sessionId: number; scene: GameSceneListItem | null; folders: string[]; canBuildWorlds: boolean; isFightRunning: boolean; library: LibraryState; onCreatingChange: (isCreating: boolean) => void; onDone: () => void; onSceneOpened?: () => void };
 
-function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreatingChange, onDone }: SceneFormProps) {
+function SceneForm({ sessionId, scene, folders, canBuildWorlds, isFightRunning, library, onCreatingChange, onDone, onSceneOpened }: SceneFormProps) {
   const router = useModeRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -76,6 +78,11 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
   });
   const [isDetailed, setIsDetailed] = useState(true);
   const [isShrinking, setIsShrinking] = useState(false);
+  const showNewScene = () => {
+    router.refresh();
+    onDone();
+    onSceneOpened?.();
+  };
 
   const shrinkMap = async (source: Blob, detailed: boolean) => {
     setIsShrinking(true);
@@ -108,13 +115,22 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
     if (shrunk) setChoice({ ...upload, file: shrunk, isDetailed: detailed });
   };
 
-  const pickLibraryMap = (map: LibraryMap) => {
-    setChoice({ kind: "library", map });
-    setIsPickingFromLibrary(false);
-    const suggested = findAutoSceneName(name, autoName, map.name);
+  const suggestName = (mapName: string) => {
+    const suggested = findAutoSceneName(name, autoName, mapName);
     if (suggested === null) return;
     setName(suggested);
     setAutoName(suggested);
+  };
+
+  const pickLibraryMap = (map: LibraryMap) => {
+    setChoice({ kind: "library", map });
+    setIsPickingFromLibrary(false);
+    suggestName(map.name);
+  };
+
+  const pickWorld = (world: WorldChoice) => {
+    setChoice(world);
+    suggestName(WORLD_TEMPLATE_NAMES[world.template]);
   };
 
   const save = async () => {
@@ -133,7 +149,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
       if (!scene && choice?.kind === "upload" && choice.layout) captureGameEvent("game_uvtt_imported", countLayout(choice.layout));
       if (scene && choice) captureGameEvent("game_map_changed", { has_map: true });
       return result;
-    });
+    }, scene ? undefined : showNewScene);
   };
 
   const remove = async () => {
@@ -151,7 +167,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
       const result = await copySceneToCampaignAction(sessionId, sourceSceneId);
       if (result.ok) captureGameEvent("game_scene_created", { source: "campaign" });
       return result;
-    });
+    }, showNewScene);
 
   const showsNameError = isNameMissing && !name.trim();
   const isBlankSizeWrong = choice?.kind === "blank" && !parseBlankMapSize(choice.draft);
@@ -163,7 +179,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
     return <CampaignScenePicker sessionId={sessionId} isBusy={isBusy} onBack={() => setIsPickingFromCampaign(false)} onPick={(sceneId) => void copyFromCampaign(sceneId)} />;
   }
   if (scene && isBuildingWorld) {
-    return <FlatSceneToWorld sessionId={sessionId} sceneId={scene.id} onBack={() => setIsBuildingWorld(false)} onDone={onDone} onCreatingChange={onCreatingChange} />;
+    return <FlatSceneToWorld sessionId={sessionId} sceneId={scene.id} onBack={() => setIsBuildingWorld(false)} onDone={onDone} onCreatingChange={onCreatingChange} onSceneOpened={onSceneOpened} />;
   }
   return (
     <form onSubmit={(event) => { event.preventDefault(); save(); }} className="space-y-4">
@@ -201,7 +217,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
                   З кампанії
                 </Button>
                 {canBuildWorlds ? (
-                  <Button type="button" variant="outline" onClick={() => setChoice({ kind: "world", template: "mill", isPopulated: true, isFighting: true })} className="col-span-2 h-12 gap-2 text-base">
+                  <Button type="button" variant="outline" onClick={() => pickWorld({ kind: "world", template: "mill", isPopulated: true, isFighting: true })} className="col-span-2 h-12 gap-2 text-base">
                     <Box className="h-4 w-4" aria-hidden />
                     3D-світ
                   </Button>
@@ -213,7 +229,7 @@ function SceneForm({ sessionId, scene, folders, canBuildWorlds, library, onCreat
           {choice?.kind === "blank" ? (
             <BlankMapFields draft={choice.draft} isWrong={isBlankSizeWrong} onChange={(draft) => setChoice({ kind: "blank", draft })} onClear={() => setChoice(null)} />
           ) : choice?.kind === "world" ? (
-            <WorldFields choice={choice} onChange={setChoice} onClear={() => setChoice(null)} />
+            <WorldFields choice={choice} isFightRunning={isFightRunning} onChange={pickWorld} onClear={() => setChoice(null)} />
           ) : choice ? (
             <ChosenMap choice={choice} onClear={() => setChoice(null)} />
           ) : (

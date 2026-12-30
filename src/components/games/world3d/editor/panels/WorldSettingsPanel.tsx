@@ -32,9 +32,9 @@ export function WorldSettingsPanel() {
       <SwitchField label="Під землею, без неба" isChecked={settings.isUnderground} onChange={(isUnderground) => change("Небо", { isUnderground })} />
       {settings.isUnderground ? null : (
         <>
-          <RangeField label="Час доби" value={settings.hour} text={formatHour(settings.hour)} min={0} max={23.75} step={0.25} onChange={(hour) => change("Час доби", { hour })} />
+          <RangeField label="Час доби" value={settings.hour} format={formatHour} min={0} max={23.75} step={0.25} onChange={(hour) => change("Час доби", { hour })} />
           <PickField label="Погода" value={settings.weather} options={listOptions(WEATHER_NAMES, [...WEATHERS])} onChange={(weather) => change("Погода", { weather })} />
-          <RangeField label="Вітер" value={settings.windPercent} text={`${settings.windPercent} %`} min={0} max={100} step={5} onChange={(windPercent) => change("Вітер", { windPercent })} />
+          <RangeField label="Вітер" value={settings.windPercent} format={(wind) => `${wind} %`} min={0} max={100} step={5} onChange={(windPercent) => change("Вітер", { windPercent })} />
         </>
       )}
       <PickField label="Гравці бачать" value={settings.sight ?? "open"} options={[{ value: "open", label: "Усе відкрите" }, { value: "heroes", label: "Те, що бачать герої" }]} onChange={(sight) => change("Видимість", { sight })} />

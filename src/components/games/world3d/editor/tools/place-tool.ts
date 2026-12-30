@@ -95,6 +95,12 @@ export class PlaceTool implements EditorTool {
     editor.notify(`Поставлено ${countThings(put.length)}.${cleared.length ? ` Ціль не задано: ${cleared.map(nameNode).join(", ")}.` : ""}`);
   };
 
+  /// Ставити тут нікуди, або тицьнули в наявне світло, ставлячи світло.
+  yieldsClick = (spot: ScreenSpot, grip: Grip, node: WorldNode) => {
+    this.hover(spot, grip);
+    return (this.id === "light" && node.kind === "light") || (!this.placing && !this.trouble);
+  };
+
   press = (event: KeyboardEvent) => {
     if (event.code !== "KeyR") return false;
     this.turn(event.shiftKey ? -1 : 1);

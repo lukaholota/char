@@ -1,3 +1,4 @@
+import { findCaveFloorOnRay } from "@/rules/world3d/hollow";
 import { Raycaster, Vector2, Vector3 } from "three";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { findNodeBox, type NodeBox } from "@/rules/world3d/edit/node-box";
@@ -57,7 +58,10 @@ export class EditorEye {
 
   findSurface(spot: ScreenSpot, ignored: ReadonlySet<string> = new Set()): Vec3Mm | null {
     const ray = this.look(spot);
-    const { space } = this.session.stage;
+    const { space, isCaveShown, world } = this.session.stage;
+    /// shortcut: у відкритій печері ставиться лише на підлогу, не на речі в ній; коли забракне — кидати промінь крізь зняту кришку по самих речах.
+    const caveFloor = isCaveShown ? findCaveFloorOnRay(world.land.hollowTiles, ray.from, ray.to) : null;
+    if (caveFloor) return caveFloor;
     const hit = space.findRayHit(ray.from, ray.to, (id) => (ignored.has(id) ? -Infinity : this.findTop(id)));
     if (!hit) return null;
     const [x, y, z] = hit.point;

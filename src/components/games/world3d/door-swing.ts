@@ -14,7 +14,7 @@ const SHUTTER_JAMB_MM = 140;
 const LOW_MM = 80;
 const NEAR_MM = 4500;
 const PROP_REACH_MM = 4000;
-const PASSED_KINDS: readonly WorldNode["kind"][] = ["terrain", "cut", "water", "zone", "light", "roof"];
+const PASSED_KINDS: readonly WorldNode["kind"][] = ["terrain", "hollow", "cut", "water", "zone", "light", "roof"];
 
 /// Вікну потрібен лише бік віконниць, дверям — ще й завіси. Сусідів збираємо раз на стіну й лише поблизу дверей.
 export function findWallSwings(wall: WorldNode, nodes: readonly WorldNode[]): WallSwings {

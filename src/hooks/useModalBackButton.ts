@@ -136,12 +136,15 @@ export function useModalBackButton(isOpen: boolean, onClose: () => void, { keepU
     }
 
     // Close via UI: pop our injected history entry.
-    const currentToken = readHistoryToken();
-    if (currentToken === token) {
+    const popOwnEntry = () => {
+      if (readHistoryToken() !== token) return;
       const modalEntryUrl = window.location.href;
       goBackInHistory();
       if (keepUrlOnCloseRef.current) void waitForPendingHistoryBack().then(() => carryUrlToEntryBelow(modalEntryUrl));
-    }
+    };
+    /// Вкладені діалоги, закриті разом: наш запис стане поточним лише після кроку назад верхнього.
+    if (readHistoryToken() === token) popOwnEntry();
+    else void waitForPendingHistoryBack().then(popOwnEntry);
 
     pushedRef.current = false;
     closedByPopRef.current = false;

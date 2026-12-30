@@ -68,18 +68,28 @@ export class BuildingTool implements EditorTool {
 
   tap = (spot: ScreenSpot) => {
     const { editor } = this;
-    const nodes = editor.eye.listPicks(spot, editor.shownNodes).map(({ id }) => editor.findNode(id));
-    const [wall] = nodes.filter((node) => node?.kind === "wall");
-    if (this.id === "roof" && wall?.kind === "wall") return coverWall(editor, wall);
-    const picks = nodes.map((node) => node?.group);
-    const point = editor.findPlace(spot);
-    const inside = point && editor.document.nodes.find((node) => node.kind === "zone" && node.use === "interior" && isPointInBox(findNodeBox(node), point[0], point[2]));
-    const known = new Set(this.listGroups().map(({ group }) => group));
-    const group = [...picks, inside?.group].find((name) => name && known.has(name));
+    const { wall, group } = this.findAt(spot);
+    if (this.id === "roof" && wall) return coverWall(editor, wall);
     if (!group) return editor.notify("Тут немає будівлі. Намалюйте кімнату або замкніть контур стінами.");
     editor.setOptions("building", { group });
     if (this.id === "roof" && !findHouseRoof(editor.document.nodes, group)) this.addRoof();
   };
+
+  yieldsClick = (spot: ScreenSpot) => {
+    const { wall, group } = this.findAt(spot);
+    return !group && !(this.id === "roof" && wall);
+  };
+
+  private findAt(spot: ScreenSpot) {
+    const { editor } = this;
+    const nodes = editor.eye.listPicks(spot, editor.shownNodes).map(({ id }) => editor.findNode(id));
+    const wall = nodes.find((node) => node?.kind === "wall");
+    const point = editor.findPlace(spot);
+    const inside = point && editor.document.nodes.find((node) => node.kind === "zone" && node.use === "interior" && isPointInBox(findNodeBox(node), point[0], point[2]));
+    const known = new Set(this.listGroups().map(({ group }) => group));
+    const group = [...nodes.map((node) => node?.group), inside?.group].find((name) => name && known.has(name));
+    return { wall: wall?.kind === "wall" ? wall : null, group };
+  }
 
   addStorey() {
     this.build("Новий поверх", "У будівлі немає стін, які можна повторити вище.", (world, group) => addStorey(world, group, this.options.floor, this.editor.makeId));

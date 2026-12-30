@@ -43,8 +43,8 @@ export function NumberField({ label, value, onCommit, unit, min = -Infinity, max
     <div className={cn("min-w-0", isCompact ? "" : "grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-2")}>
       <label htmlFor={id} className={cn("block truncate text-slate-300", isCompact ? "pb-1 text-xs" : "text-sm")}>{label}</label>
       <span className="relative block">
-        <input id={id} type="text" inputMode="decimal" autoComplete="off" disabled={isDisabled} placeholder={value === null ? "Різні" : undefined} value={shown} onFocus={(event) => event.target.select()} onChange={(event) => setDraft(event.target.value)} onBlur={() => draft !== null && commit(parseNumber(draft))} onKeyDown={press} className={cn(INPUT, "tabular-nums", unit && "pr-8")} />
-        {unit ? <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2.5 grid place-items-center text-xs text-slate-400">{unit}</span> : null}
+        <input id={id} type="text" inputMode="decimal" autoComplete="off" disabled={isDisabled} placeholder={value === null ? "Різні" : undefined} value={shown} onFocus={(event) => event.target.select()} onChange={(event) => setDraft(event.target.value)} onBlur={() => draft !== null && commit(parseNumber(draft))} onKeyDown={press} className={cn(INPUT, "tabular-nums", unit && "pr-8", isCompact && "pl-2 pr-6")} />
+        {unit ? <span aria-hidden className="pointer-events-none absolute inset-y-0 right-1.5 grid place-items-center text-xs text-slate-400">{unit}</span> : null}
       </span>
     </div>
   );
@@ -148,7 +148,7 @@ export function ColorField({ label, value, colors, onChange, emptyLabel }: { lab
   );
 }
 
-export function RangeField({ label, value, text, min, max, step, onChange }: { label: string; value: number; text: string; min: number; max: number; step: number; onChange: (value: number) => void }) {
+export function RangeField({ label, value, format, min, max, step, marks, onChange }: { label: string; value: number; format: (value: number) => string; min: number; max: number; step: number; marks?: readonly number[]; onChange: (value: number) => void }) {
   const id = useId();
   const [draft, setDraft] = useState<number | null>(null);
   const settle = () => {
@@ -157,8 +157,18 @@ export function RangeField({ label, value, text, min, max, step, onChange }: { l
   };
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 text-sm text-slate-300"><label htmlFor={id}>{label}</label><output htmlFor={id} className="tabular-nums text-slate-100">{text}</output></div>
+      <div className="flex items-center justify-between gap-2 text-sm text-slate-300"><label htmlFor={id}>{label}</label><output htmlFor={id} className="tabular-nums text-slate-100">{format(draft ?? value)}</output></div>
       <input id={id} type="range" min={min} max={max} step={step} value={draft ?? value} onChange={(event) => setDraft(Number(event.target.value))} onPointerUp={settle} onKeyUp={settle} onBlur={settle} className="h-11 w-full cursor-pointer accent-arcane-300" />
+      {marks ? <ScaleMarks marks={marks} min={min} max={max} format={format} /> : null}
+    </div>
+  );
+}
+
+/// Бігунець не доходить до країв доріжки на половину своєї ширини (8 пікселів), тож і підписи теж.
+function ScaleMarks({ marks, min, max, format }: { marks: readonly number[]; min: number; max: number; format: (value: number) => string }) {
+  return (
+    <div aria-hidden className="relative -mt-2 h-4 text-[0.6875rem] tabular-nums leading-4 text-slate-400">
+      {marks.map((mark) => <span key={mark} className="absolute -translate-x-1/2" style={{ left: `calc(${((mark - min) / (max - min)) * 100}% + ${8 - ((mark - min) / (max - min)) * 16}px)` }}>{format(mark)}</span>)}
     </div>
   );
 }

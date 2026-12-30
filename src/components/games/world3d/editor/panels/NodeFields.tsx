@@ -8,7 +8,7 @@ import { SIZE_TOPS, SMALLEST_MM, isSizedNode } from "@/rules/world3d/edit/sizes"
 import { LEAST_SPIRAL_MM, turnStairs } from "@/rules/world3d/edit/stairs";
 import { tiltOnFloor, turnShift, type TurnAxis } from "@/rules/world3d/edit/slope";
 import { resizeNode, setNodeField } from "@/rules/world3d/edit/transform";
-import { WORLD_MATERIALS, type PropNode, type PropTilt, type WallNode, type WallOpening, type WorldNode, type WorldNodeKind } from "@/rules/world3d/nodes";
+import { isLand, WORLD_MATERIALS, type PropNode, type PropTilt, type WallNode, type WallOpening, type WorldNode, type WorldNodeKind } from "@/rules/world3d/nodes";
 import { PROP_CATEGORIES, WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
 import { isSpiral } from "@/rules/world3d/spiral";
 import { roundVec, type Vec3Mm } from "@/rules/world3d/units";
@@ -83,29 +83,29 @@ export function PlaceFields({ node }: { node: WorldNode }) {
   const change = useNodeChange("Положення", node);
   const setAt = (axis: 0 | 1 | 2, value: number) => change((known) => ({ ...known, at: [axis === 0 ? value : known.at[0], axis === 1 ? value : known.at[1], axis === 2 ? value : known.at[2]] }));
   return (
-    <FoldPart title="Положення й поворот">
-      {isLocal && node.kind !== "terrain" ? <ShiftFields nodes={[node]} /> : (
+    <PanelPart title="Положення й поворот">
+      {isLocal && !isLand(node) ? <ShiftFields nodes={[node]} /> : (
         <div className="grid grid-cols-3 gap-2">
           <FeetField isCompact label="Схід, X" value={node.at[0]} onCommit={(value) => setAt(0, value)} />
           <FeetField isCompact label="Висота, Y" value={node.at[1]} onCommit={(value) => setAt(1, value)} />
           <FeetField isCompact label="Південь, Z" value={node.at[2]} onCommit={(value) => setAt(2, value)} />
         </div>
       )}
-      {node.kind === "terrain" ? null : <OwnAxesSwitch />}
-      {node.kind === "terrain" ? null : <NumberField label="Поворот" unit="°" min={-360} max={360} step={5} value={node.yaw} onCommit={(yaw) => change((known) => ({ ...known, yaw: ((yaw % 360) + 360) % 360 }))} />}
+      {isLand(node) ? null : <OwnAxesSwitch />}
+      {isLand(node) ? null : <NumberField label="Поворот" unit="°" min={-360} max={360} step={5} value={node.yaw} onCommit={(yaw) => change((known) => ({ ...known, yaw: ((yaw % 360) + 360) % 360 }))} />}
       {node.kind === "prop" ? <TiltFields node={node} /> : null}
       <TurnAxisField nodes={[node]} />
-    </FoldPart>
+    </PanelPart>
   );
 }
 
 export function SizeFields({ node }: { node: WorldNode }) {
   const change = useNodeChange("Розмір", node);
-  if (node.kind === "prop" || node.kind === "asset") return <NumberField label="Масштаб" unit="×" min={0.2} max={5} step={0.1} value={node.scale} onCommit={(scale) => change((known) => ({ ...known, scale }) as WorldNode)} />;
+  if (node.kind === "prop" || node.kind === "asset") return <PanelPart title="Розмір"><NumberField label="Масштаб" unit="×" min={0.2} max={5} step={0.1} value={node.scale} onCommit={(scale) => change((known) => ({ ...known, scale }) as WorldNode)} /></PanelPart>;
   if (!isSizedNode(node)) return null;
-  /// Довжина й висота стіни стоять угорі панелі.
+  /// Довжину й висоту стіни міняють часто, тож вони вгорі панелі.
   const axes = node.kind === "wall" ? [2] as const : isSpiralNode(node) ? [0, 1] as const : [0, 1, 2] as const;
-  return <FoldPart title="Розмір"><SizeInputs node={node} axes={axes} /></FoldPart>;
+  return <PanelPart title="Розмір"><SizeInputs node={node} axes={axes} /></PanelPart>;
 }
 
 export function SizeInputs({ node, axes }: { node: WorldNode; axes: readonly (0 | 1 | 2)[] }) {
@@ -219,13 +219,14 @@ export function SharedSizes({ nodes }: { nodes: readonly WorldNode[] }) {
       <div className={cn("grid gap-2", walls.length ? "grid-cols-2" : "grid-cols-3")}>
         {([0, 1, 2] as const).filter((axis) => (axis > 0 || !walls.length) && (axis < 2 || !isRound)).map((axis) => <FeetField key={axis} isCompact label={names[axis]} min={SMALLEST_MM} max={tops[axis]} value={findShared(sized.map(({ size }) => size[axis]))} onCommit={(value) => changeNodes(editor, "Розмір", nodes, (node) => resizeNode(node, axis, value))} />)}
       </div>
-      {walls.length ? <SharedWallLook walls={walls} /> : null}
     </PanelPart>
   );
 }
 
-function SharedWallLook({ walls }: { walls: readonly WallNode[] }) {
+export function SharedWallLook({ nodes }: { nodes: readonly WorldNode[] }) {
   const editor = useEditor();
+  const walls = nodes.filter((node) => node.kind === "wall");
+  if (walls.length < nodes.length) return null;
   const trim = findShared(walls.map((wall) => wall.trim ?? "none")), top = findShared(walls.map((wall) => wall.top ?? "flat"));
   const change = (patch: Patch<WallNode>) => editor.commit("Вигляд", { put: walls.map((wall) => patchNode(wall, patch)) });
   return (

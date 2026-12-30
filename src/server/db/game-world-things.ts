@@ -82,6 +82,11 @@ export function planLight(scene: Scene, nodeId: string, state: "on" | "off"): Pl
   return refusal ?? { changeRuntime: (runtime) => ({ ...runtime, lights: { ...runtime.lights, [nodeId]: state } }) };
 }
 
+export function planHour(scene: Scene, hour: number | null): Planned {
+  if (!scene.viewer.isGm) return refuse("forbidden");
+  return { changeRuntime: ({ hour: _replaced, ...runtime }) => (hour === null ? runtime : { ...runtime, hour }) };
+}
+
 export function planReveal(scene: Scene, key: string, isRevealed: boolean): Planned {
   if (!scene.viewer.isGm) return refuse("forbidden");
   const isKnown = scene.document.nodes.some((node) => node.id === key || (node.kind === "wall" && node.openings.some((opening) => buildOpeningKey(node.id, opening.id) === key)));

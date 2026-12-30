@@ -29,13 +29,13 @@ const buildPerson = (key: string, name: string, at: Vec3Mm, canMove = true) => (
 export function openHands(turn: { key: string; spentMm: number; dashes: number } | null = null, nodes: WorldNode[] | null = null, own: { isDown?: boolean; conditions?: string[] } = {}) {
   const people = [buildPerson("hero:1", "Мара", YARD), buildPerson("hero:2", "Бран", BRAN), buildPerson("creature:9", "Вовк", WOLF, false)];
   for (const { person } of people.slice(0, 2)) Object.assign(person, own);
-  const crew = { list: () => people, find: (key: string | null) => people.find((person) => person.key === key) ?? null, mark: vi.fn(), walkOwn: vi.fn() } as unknown as ActorCrew;
+  const crew = { list: () => people, find: (key: string | null) => people.find((person) => person.key === key) ?? null, mark: vi.fn(), walkOwn: vi.fn(), walkAhead: vi.fn(() => vi.fn()), findStride: () => null } as unknown as ActorCrew;
   const hud = createWorldHudStore();
   const orders: WorldOrder[] = [];
   const reply = { value: { ok: true } as unknown as WorldReply };
   const under: { value: Picked[] } = { value: [] };
   const sync = { document: { nodes }, snapshot: { turn, geometryKey: "g", zones: [] }, refresh: async () => {}, order: async (order: WorldOrder) => (orders.push(order), reply.value) };
-  const stage = { scene: new Scene(), space: nodes ? buildWorldSpace(nodes) : space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} } };
+  const stage = { scene: new Scene(), space: nodes ? buildWorldSpace(nodes) : space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} }, get walkSpace() { return this.space; } };
   const hands = new WorldHands({
     crew, hud, sync, host: document.body, stage,
     picker: { pick: () => under.value[0] ?? null, listAll: () => under.value },
@@ -46,7 +46,7 @@ export function openHands(turn: { key: string; spentMm: number; dashes: number }
     under.value = [picked].flat();
     hands.tap({ x: 0, y: 0, isAdditive });
   };
-  return { hands, hud, orders, people, reply, stage, sync, tap, under };
+  return { crew, hands, hud, orders, people, reply, stage, sync, tap, under };
 }
 export const toGround = (at: Vec3Mm) => ({ kind: "ground", at: place(at) }) as Picked;
 export const toActor = (key: string) => ({ kind: "actor", key }) as Picked;

@@ -1,6 +1,6 @@
 import { OWN_CELL_FEET, type PointSight } from "@/rules/game-lighting";
 import { findEyePoint } from "../actor-body";
-import type { WorldDocument, WorldRuntime } from "../nodes";
+import { findLitSettings, type WorldDocument, type WorldRuntime } from "../nodes";
 import { BLOCKS_SIGHT } from "../solids";
 import type { Body, WorldSpace } from "../space";
 import { findDistanceMm, toMm, type Vec3Mm } from "../units";
@@ -26,7 +26,7 @@ export const findCarriedLamp = ({ at, body }: VolumeTarget, { brightFeet, dimFee
 /// Ті самі правила, що й на пласкій мапі (findPointSight у game-lighting), але очі, стіни, поверхи й світло мають висоту.
 export function buildWorldSight({ space, document, runtime, eyes, carried = [], zones = [] }: WorldSightInput): WorldSightView {
   const things = new Set(document.nodes.filter(({ kind }) => kind === "prop" || kind === "asset").map(({ id }) => id));
-  const readLight = buildLightReader(space, findSkyLighting(document.settings), [...listShiningLamps(document, runtime), ...carried], (id) => things.has(id));
+  const readLight = buildLightReader(space, findSkyLighting(findLitSettings(document.settings, runtime)), [...listShiningLamps(document, runtime), ...carried], (id) => things.has(id));
   const placed = eyes.map((eye) => {
     const point = findEyePoint(eye.at, eye.body, eye.isProne);
     return { ...eye, point, isPassed: findPassedThings(space, point, eye.at[1]) };

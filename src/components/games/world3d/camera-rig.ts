@@ -1,10 +1,9 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { findRiseSpeed, OPEN_VIEW, type ClearView } from "@/rules/world3d/camera-height";
+import { findRiseSpeed, OPEN_VIEW, PAN_LIMIT, type ClearView } from "@/rules/world3d/camera-height";
 
 /// 15–85°: нижче камера лягає на землю, вище губиться, де верх кадру.
 const PITCH = { min: 0.262, max: 1.484 };
 const DISTANCE = { min: 3.2, max: 78 };
-const PAN_LIMIT = 90;
 const EASE_RATE = 14;
 /// Рельєф відсуває камеру спокійніше, ніж рука.
 const CLEAR_RATE = 6;
@@ -27,6 +26,12 @@ export class CameraRig {
   riseSpeed = Infinity;
   /// Нижче за цю висоту над точкою мапи камера не стоїть.
   findGroundCover: ((x: number, z: number) => number | null) | null = null;
+  /// Наскільки далеко від центру мапи ходить погляд, м: росте разом зі світом.
+  reach = PAN_LIMIT;
+  /// У будівнику повідомлення про край каже, як його відсунути.
+  isBuilding = false;
+  onEdge: ((reach: number) => void) | null = null;
+  private isAtEdge = false;
   private eased: ClearView = OPEN_VIEW;
   private isPlacedAnew = true;
   /// «Очима героя»: камера стоїть у точці очей і лише повертається.
@@ -57,6 +62,13 @@ export class CameraRig {
     this.slide(-deltaX * metersPerPixel, (-deltaY * metersPerPixel) / Math.max(0.35, Math.sin(this.now.pitch)));
   }
 
+  /// W веде туди, куди дивляться: камера летить уздовж погляду, а що не влізло в межі відстані, проходить понад землею.
+  fly(right: number, ahead: number) {
+    const before = this.want.distance;
+    this.look({ distance: before - ahead });
+    this.slide(right, before - this.want.distance - ahead);
+  }
+
   slide(right: number, back: number) {
     const [sin, cos] = [Math.sin(this.now.yaw), Math.cos(this.now.yaw)];
     this.moveTarget(right * cos + back * sin, back * cos - right * sin);
@@ -65,9 +77,13 @@ export class CameraRig {
   /// Ціль, що вже за краєм (герой пішов далі), назад не смикається, але й не тікає.
   private moveTarget(byX: number, byZ: number) {
     const { target } = this.want;
-    const [reachX, reachZ] = [target.x, target.z].map((side) => Math.max(PAN_LIMIT, Math.abs(side)));
-    target.x = clamp(target.x + byX, -reachX, reachX);
-    target.z = clamp(target.z + byZ, -reachZ, reachZ);
+    const [reachX, reachZ] = [target.x, target.z].map((side) => Math.max(this.reach, Math.abs(side)));
+    const [x, z] = [target.x + byX, target.z + byZ];
+    target.x = clamp(x, -reachX, reachX);
+    target.z = clamp(z, -reachZ, reachZ);
+    const isStopped = target.x !== x || target.z !== z;
+    if (isStopped && !this.isAtEdge) this.onEdge?.(this.reach);
+    this.isAtEdge = isStopped;
   }
 
   turn(deltaYaw: number, deltaPitch: number) {

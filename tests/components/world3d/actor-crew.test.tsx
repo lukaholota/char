@@ -62,7 +62,7 @@ function openCrew(view: WorldActorView, settle = async () => {}, thrift = 0, spa
   const wake = vi.fn();
   const follow = vi.fn();
   const refreshAround = vi.fn();
-  const stage = { waters: { follow }, lamps: { refreshAround }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isWhole: true, isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
+  const stage = { nodes: [], waters: { follow }, lamps: { refreshAround }, scene, settle, shared: {}, quality: "high", thrift, cutaway: { isWhole: true, isPointHidden: () => false }, space: { listSurfaces: () => [], listAllSurfaces: () => [], findWaterTop: () => null, ...space } } as unknown as WorldStage;
   const crew = new ActorCrew({ stage, overlay: document.createElement("div"), isCalm: false, wake });
   crew.show([view], PEOPLE, null);
   const readFigure = () => crew.find("creature:1")!.figure as unknown as ReturnType<typeof buildFigure>;
@@ -394,6 +394,29 @@ it("дика форма скінчилась посеред проходу: ті
   expect(hero.spot.x).toBeCloseTo(4.5);
   show(1);
   expect(hero.spot.x).toBeCloseTo(6);
+  expect(hero.walk).toBeNull();
+});
+
+it("свій герой рушає до відповіді сервера: відповідь не починає прохід заново, а відмова вертає на місце", () => {
+  const { crew } = openCrew(buildView());
+  const hero = crew.find("creature:1")!;
+  const show = (seconds: number) => crew.update(seconds, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  const path = { points: [[0, 0, 0], [7200, 0, 0]] as [number, number, number][], lengthMm: 7200 };
+  const takeBack = crew.walkAhead("creature:1", path, "walk");
+  show(0.5);
+  const midway = hero.spot.x;
+  expect(midway).toBeGreaterThan(0);
+  takeBack();
+  show(0.5);
+  expect(hero.spot.x).toBeCloseTo(0);
+  expect(hero.walk).toBeNull();
+  crew.walkAhead("creature:1", path, "walk");
+  show(0.5);
+  crew.walkOwn("creature:1", { ...path, costMm: 7200, durationMs: 2000, supportId: null, actorRev: 2 } as unknown as Parameters<ActorCrew["walkOwn"]>[1], "walk");
+  show(0);
+  expect(hero.spot.x).toBeCloseTo(midway, 1);
+  show(3);
+  expect(hero.spot.x).toBeCloseTo(7.2);
   expect(hero.walk).toBeNull();
 });
 

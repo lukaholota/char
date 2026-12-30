@@ -1,11 +1,11 @@
 "use client";
 
 import { Crosshair, Square, Volume2, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { startAmbientLayer, type AmbientLayer } from "@/lib/components/game/scene-sounds";
 import { damageTypeTranslations } from "@/lib/refs/damage-type-labels";
 import { ABILITY_KEYS } from "@/rules/feat-grants";
-import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
 import { TOKEN_CONDITION_LABELS } from "@/rules/token-conditions";
 import { DAMAGE_TYPE_KEYS, type AbilityKey, type DamageTypeKey } from "@/rules/types";
 import { PLANTS } from "@/rules/world3d/edit/scatter";
@@ -14,12 +14,15 @@ import { TRAP_DIE_SIDES, ZONE_SOUND_REACH_MM, ZONE_USES, type PropNode, type Wor
 import { toMm } from "@/rules/world3d/units";
 import { changeNodes } from "../editor-actions";
 import { findGain } from "../../sound/sound-levels";
-import { AMBIENT_NAMES, nameNode, ZONE_NAMES, ZONE_NOTES } from "../editor-names";
+import { AmbientSoundChips } from "../../../AmbientSoundChips";
+import { nameNode, ZONE_NAMES, ZONE_NOTES } from "../editor-names";
 import { patchNode, type Patch } from "../look";
 import { changeTrap, changeUse, findPulled, listExitScenes } from "../node-links";
 import { FeetField, IconButton, listOptions, NumberField, PanelButton, PickField, RangeField, SwitchField } from "./fields";
 import { useEditor, useEditorState } from "./use-editor";
 
+/// Бібліотека з серверними діями приходить лише до зони звуку.
+const ZoneOwnSounds = dynamic(() => import("./ZoneOwnSounds"), { ssr: false, loading: () => <p className="text-sm text-slate-400">Відкриваємо ваші звуки…</p> });
 const NONE = "none";
 const ABILITY_NAMES: Record<AbilityKey, string> = { STR: "Сила", DEX: "Спритність", CON: "Статура", INT: "Інтелект", WIS: "Мудрість", CHA: "Харизма" };
 const DAMAGE_NAMES = Object.fromEntries(DAMAGE_TYPE_KEYS.map((key) => [key, damageTypeTranslations[key]])) as Record<DamageTypeKey, string>;
@@ -117,13 +120,20 @@ function DamageFields({ damage, onChange }: { damage: Damage; onChange: (damage:
   );
 }
 
+/// Та сама бібліотека, що й у «Звуках» столу: вбудовані фони й свої записи майстра.
 function SoundFields({ sound, onChange }: { sound?: ZoneSound; onChange: (sound: ZoneSound | undefined) => void }) {
+  const choose = (key: ZoneSound["key"]) => onChange({ ...FIRST_SOUND, ...sound, key });
+  const toggle = (key: ZoneSound["key"]) => (sound?.key === key ? onChange(undefined) : choose(key));
   return (
     <>
-      <PickField label="Що звучить" value={sound?.key ?? NONE} options={[{ value: NONE, label: "Не вибрано" }, ...listOptions(AMBIENT_NAMES, [...AMBIENT_SOUNDS])]} onChange={(key) => onChange(key === NONE ? undefined : { ...FIRST_SOUND, ...sound, key })} />
+      <div role="group" aria-label="Що звучить" className="space-y-1.5">
+        <p className="text-sm text-slate-300">Що звучить</p>
+        <AmbientSoundChips isChosen={(key) => sound?.key === key} onToggle={toggle} />
+      </div>
+      <ZoneOwnSounds chosen={sound?.key} onChoose={choose} onToggle={toggle} />
       {sound ? (
         <>
-          <RangeField label="Гучність" text={`${sound.volume}%`} min={0} max={100} step={5} value={sound.volume} onChange={(volume) => onChange({ ...sound, volume })} />
+          <RangeField label="Гучність" format={(volume) => `${volume}%`} min={0} max={100} step={5} value={sound.volume} onChange={(volume) => onChange({ ...sound, volume })} />
           <FeetField label="Чути за краєм" min={0} max={ZONE_SOUND_REACH_MM} value={sound.reachMm} onCommit={(reachMm) => onChange({ ...sound, reachMm })} />
           <SoundPreview key={sound.key} sound={sound} />
         </>

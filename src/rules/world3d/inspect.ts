@@ -5,7 +5,7 @@ import { buildStairParts } from "./solids";
 import { buildWorldSpace, type WorldSpace } from "./space";
 import { placeLocal, type Vec3Mm } from "./units";
 
-export type WorldProblem = { level: "error" | "warning"; text: string; nodeId?: string };
+export type WorldProblem = { level: "error" | "warning"; text: string; nodeId?: string; missing?: "entrance" };
 export type PlacedActor = { name: string; at: Vec3Mm };
 
 /// Помилка не дає опублікувати світ; попередження майстер бачить і може лишити навмисно.
@@ -27,7 +27,7 @@ const inspectSize = (nodes: readonly WorldNode[]): WorldProblem[] =>
 
 function inspectEntrance(nodes: readonly WorldNode[], space: WorldSpace): WorldProblem[] {
   const entrances = nodes.filter((node): node is ZoneNode => node.kind === "zone" && node.use === "entrance");
-  if (!entrances.length) return [{ level: "error", text: "Немає місця входу: постав зону «Вхід», щоб героям було де зʼявитися" }];
+  if (!entrances.length) return [{ level: "error", missing: "entrance", text: "Немає місця входу: поставте зону «Вхід», щоб героям було де зʼявитися" }];
   return entrances.filter((zone) => listEntranceSpots(zone, space, 1).length === 0).map((zone) => ({ level: "error", text: "На місці входу ніде стати", nodeId: zone.id }));
 }
 

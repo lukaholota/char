@@ -90,7 +90,7 @@ function loadTool(editor: WorldEditor, sample: WorldNode, point: Vec3Mm): string
 /// Інструмент у руках уже будує своє: з речі іншого виду йому потрібен лише матеріал.
 function loadMaterial(editor: WorldEditor, { kind, material }: Extract<WorldNode, { material: WorldMaterial }>): boolean {
   const { tool, options } = editor.state;
-  const own = tool === "stairs" ? options.stairs.kind : tool;
+  const own = tool !== "stairs" ? tool : options.stairs.kind === "ladder" ? "ladder" : "stairs";
   if (tool === "wall" || tool === "slab" || tool === "stairs" || tool === "block") {
     if (own === kind) return false;
     editor.setOptions(tool, { material });

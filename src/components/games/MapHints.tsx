@@ -15,11 +15,15 @@ const TOOL_DRAGS: Partial<Record<MapTool, string>> = { ruler: "виміряти 
 
 /// Підказки живуть у шапці кімнати: на компʼютері там порожньо, а мапа міняє їх під те, що зараз вибрано.
 export function MapHints({ isFullscreen, ...state }: MapHintsProps) {
+  if (isFullscreen) return null;
+  return <HeaderHints hints={listMapHints(state, /Mac|iPhone|iPad/.test(navigator.userAgent))} />;
+}
+
+export function HeaderHints({ hints }: { hints: MapHint[] }) {
   const slot = useContext(MapHintSlotContext);
-  if (!slot || isFullscreen) return null;
-  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  if (!slot) return null;
   return createPortal(
-    listMapHints(state, isMac).map((hint) => (
+    hints.map((hint) => (
       <span key={hint.keys} className="inline-flex h-5 items-center gap-1 whitespace-nowrap">
         <kbd className="rounded border border-white/15 bg-white/5 px-1.5 font-[inherit] text-[0.7rem] leading-4 text-slate-200">{hint.keys}</kbd>
         {hint.action}

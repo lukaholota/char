@@ -1,13 +1,14 @@
 import { findCrowdFactor, isTaken, rateObstacles } from "./movement/crowd";
 import { findPointAlong } from "./movement/line";
 import { AIR, buildPace, DEEP, findReachMm, spendMove, WALL, widenLimits, type Factors, type Footing, type Limits } from "./movement/pace";
+import type { Hazard } from "./nodes";
 import type { PathRequest, WorldMoveMode, WorldPath } from "./path";
 import type { Body, WorldSpace } from "./space";
 import { findDistanceMm, findFlatDistanceMm, type Vec3Mm } from "./units";
 
 /// factor — у скільки разів дорожчий рух; з повзанням, якщо воно додається до причини.
 export type Slowdown = { reason: "swim" | "climb" | "terrain"; factor: number };
-export type PathStep = { at: Vec3Mm; costMm: number; slowdown: Slowdown | null };
+export type PathStep = { at: Vec3Mm; costMm: number; slowdown: Slowdown | null; hazard?: Hazard };
 /// isOffGround — шлях не тримається поверхонь: дугу стрибка, політ і пірнання показують такими, як вони є.
 export type PathPlan = { steps: PathStep[]; costMm: number; stop: PathStep | null; turns: number; isOffGround: boolean };
 
@@ -16,7 +17,7 @@ type Budget = { leftMm: number; wholeMm: number };
 export type MoveBudget = Budget & { walk?: Budget };
 type MoveTerms = Pick<PathRequest, "ownSpeeds" | "isCrawling" | "occupants" | "zones" | "ruleset">;
 type PlanSpace = Pick<WorldSpace, "findSurfaceNear" | "isBodyClear" | "findWaterTop">;
-type Stride = { at: Vec3Mm; lengthMm: number; factors: Factors; slowdown: Slowdown | null };
+type Stride = { at: Vec3Mm; lengthMm: number; factors: Factors; slowdown: Slowdown | null; hazard?: Hazard };
 
 const STEP_MM = 150;
 const GROUND_REACH_MM = 450;
@@ -39,7 +40,7 @@ export function planPath(space: PlanSpace, path: WorldPath, body: Body, budget: 
   const toLimits = (amount: keyof Budget): Limits => (budget ? (pace.hasOwnSpeed ? { ownMm: budget[amount], footMm: (budget.walk ?? budget)[amount] } : { ownMm: 0, footMm: budget[amount] }) : NO_LIMITS);
   const [left, whole] = [toLimits("leftMm"), toLimits("wholeMm")];
   const { costs, turns } = spendTurns(strides, left, whole);
-  const steps = strides.map(({ at, slowdown }, index) => ({ at, slowdown, costMm: costs[index] }));
+  const steps = strides.map(({ at, slowdown, hazard }, index) => ({ at, slowdown, costMm: costs[index], ...(hazard && { hazard }) }));
   const costMm = costs.at(-1) ?? 0;
   if (turns === 1) return { steps, costMm, stop: null, turns, isOffGround };
   const { fitting } = spendTurns(strides, widenLimits(left, 1, -STOP_MARGIN_MM), whole);
@@ -90,7 +91,10 @@ function listStrides(space: PlanSpace, { points, climbs = [] }: WorldPath, mode:
       const at: Vec3Mm = isOffGround || isClimb || part + 1 === count ? flat : [flat[0], ground?.y ?? flat[1], flat[2]];
       const lengthMm = findDistanceMm(last, at);
       last = at;
-      return { at, lengthMm, ...rate(isClimb ? WALL : findFooting(space, mode, at, ground), at) };
+      /// Стрибок і політ поверхні не торкаються, крім кінця: саме там видно, куди опустилися.
+      const isLanding = index === points.length - 1 && part + 1 === count;
+      const hazard = (isLanding ? (ground ?? space.findSurfaceNear(flat, LANDED_MM)) : ground)?.hazard;
+      return { at, lengthMm, ...rate(isClimb ? WALL : findFooting(space, mode, at, ground), at), ...(hazard && { hazard }) };
     });
   });
 }

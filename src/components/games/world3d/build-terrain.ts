@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from "three";
-import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type RoofNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
+import { findGrowth, findPaint, type Biome, type BridgeNode, type CutNode, type PropNode, type RoofNode, type StairsNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findTerrainHeight } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -10,7 +10,7 @@ import { listYards, type Edge, type Yard } from "./yards";
 export type Growth = { biome: Biome | null; share: number; seed: number };
 const WILD: Growth = { biome: null, share: 1, seed: 0 };
 /// findMown — яскравість намальованої на 2D-мапі луки, 0 — її тут немає: там росте лише низька трава й квіти.
-export type Ground = { findMown?: (x: number, z: number) => number; map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; vaults: RoofNode[]; bridges: BridgeNode[]; waters: WaterNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
+export type Ground = { findMown?: (x: number, z: number) => number; map: GroundMap | null; findHeight: (x: number, z: number) => number | null; findPaint: (x: number, z: number) => TerrainPaint | null; findGrowth: (x: number, z: number) => Growth; terrains: TerrainNode[]; cuts: CutNode[]; vaults: RoofNode[]; bridges: BridgeNode[]; stairs: StairsNode[]; waters: WaterNode[]; trees: PropNode[]; wheels: PropNode[]; edge: Edge | null; yards: Yard[] };
 
 function createFinder(terrains: readonly TerrainNode[]) {
   const isInside = (node: TerrainNode, x: number, z: number) => x >= node.at[0] && z >= node.at[2] && x <= node.at[0] + node.columns * node.cell && z <= node.at[2] + node.rows * node.cell;
@@ -34,7 +34,7 @@ export function readGround(nodes: readonly WorldNode[]): Ground {
     maxX: Math.max(...terrains.map((node) => node.at[0] + node.columns * node.cell)) / 1000, maxZ: Math.max(...terrains.map((node) => node.at[2] + node.rows * node.cell)) / 1000,
   } : null;
   return {
-    map: null, terrains, cuts, vaults, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), waters: nodes.filter((node): node is WaterNode => node.kind === "water"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
+    map: null, terrains, cuts, vaults, bridges: nodes.filter((node): node is BridgeNode => node.kind === "bridge"), stairs: nodes.filter((node): node is StairsNode => node.kind === "stairs"), waters: nodes.filter((node): node is WaterNode => node.kind === "water"), trees: nodes.filter((node): node is PropNode => node.kind === "prop" && isNesting(node)),
     wheels: nodes.filter((node): node is PropNode => node.kind === "prop" && node.model === "millWheel"), edge, yards: edge ? listYards(nodes, edge) : [],
     findHeight: createHeightReader(findAt),
     findPaint: (x, z) => {
@@ -77,7 +77,8 @@ export type Corner = { x: number; y: number; z: number; normal: readonly [number
 /// before — та сама плитка до правки: вершини, далекі від changes, беруться з неї.
 export const buildTerrainGeometry = (...asked: Parameters<typeof layTerrainGeometry>) => finishSteps(layTerrainGeometry(...asked));
 
-export function* layTerrainGeometry(node: TerrainNode, ground: Ground, isLight = false, before?: { geometry: BufferGeometry; changes: readonly Edge[] }): Steps<BufferGeometry> {
+/// keeps — які клітинки сітки малювати: над печерою гору складають із кількох частин.
+export function* layTerrainGeometry(node: Pick<TerrainNode, "at" | "cell" | "columns" | "rows" | "heights">, ground: Ground, isLight = false, before?: { geometry: BufferGeometry; changes: readonly Edge[] }, keeps?: (column: number, row: number) => boolean): Steps<BufferGeometry> {
   const cuts = ground.cuts.filter(({ at, size }) => {
     const reach = Math.hypot(size[0], size[2]) / 2;
     return at[0] + reach >= node.at[0] && at[2] + reach >= node.at[2] && at[0] - reach <= node.at[0] + node.columns * node.cell && at[2] - reach <= node.at[2] + node.rows * node.cell;
@@ -148,6 +149,7 @@ export function* layTerrainGeometry(node: TerrainNode, ground: Ground, isLight =
   for (let row = 0; row < rows; row += split)
     for (let column = 0; column < columns; column += split) {
       const [cellRow, cellColumn] = [row / split, column / split];
+      if (keeps && !keeps(cellColumn, cellRow)) continue;
       if (split > 1 && wholes[cellRow * node.columns + cellColumn]) {
         const [isBack, isRight, isFront, isLeft] = [needsMiddle(cellRow - 1, cellColumn), needsMiddle(cellRow, cellColumn + 1), needsMiddle(cellRow + 1, cellColumn), needsMiddle(cellRow, cellColumn - 1)];
         if (isBack || isRight || isFront || isLeft) coverWhole(triangles, findCorner(row, column), columns + 1, split, isBack, isRight, isFront, isLeft);

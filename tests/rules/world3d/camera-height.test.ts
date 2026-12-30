@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildGroundCover, findClearView, findDeadZone, findPitView, findRiseSpeed, findSmoothHeight, findSmoothRadius, OPEN_VIEW, type Arm, type HeightFinder } from "@/rules/world3d/camera-height";
+import { buildGroundCover, findClearView, findDeadZone, findNextLevel, findPanReach, findSeeingArm, findPitView, findRiseSpeed, findSmoothHeight, findSmoothRadius, OPEN_VIEW, type Arm, type HeightFinder } from "@/rules/world3d/camera-height";
+import { DEFAULT_WORLD_SETTINGS, type WorldNode, type WorldSettings } from "@/rules/world3d/nodes";
 
 const FLAT: HeightFinder = () => 0;
 /// Урвище 8 м: плато на заході, низ на сході.
@@ -132,5 +133,50 @@ describe("ковдра над землею", () => {
   it("дірка в рельєфі позичає висоту сусідів", () => {
     const cover = buildGroundCover(AREA, 1, (x) => (x > 5 ? null : 4));
     expect(cover(10, 0)).toBeCloseTo(1, 4);
+  });
+});
+
+describe("погляд «Ближче»", () => {
+  const arm: Arm = { target: { x: 0, y: 1, z: 0 }, yaw: 0, pitch: 0.6, distance: 12 };
+
+  it("над рівним полем лишає обраний бік і нахил", () => {
+    expect(findSeeingArm(() => 0, arm, 2)).toEqual(arm);
+  });
+
+  it("за кручею спершу дивиться крутіше, а під стрімкою обходить її", () => {
+    const cliff = (height: number): HeightFinder => (_x, z) => (z > 4 ? height : 0);
+    expect(findSeeingArm(cliff(6), arm, 2)).toMatchObject({ yaw: 0, pitch: 1.15 });
+    const around = findSeeingArm(cliff(40), arm, 2);
+    expect(Math.cos(around.yaw)).toBeLessThan(0.71);
+  });
+
+  it("у колодязі дивиться майже прямовисно", () => {
+    const well: HeightFinder = (x, z) => (Math.hypot(x, z) > 2.5 ? 40 : 0);
+    expect(findSeeingArm(well, arm, 1).pitch).toBe(1.4);
+  });
+});
+
+describe("куди веде «вище» й «нижче»", () => {
+  it("на поверхах ходить між опорами", () => {
+    expect([findNextLevel([0, 3000, 6000], 0, 1, 120_000), findNextLevel([0, 3000, 6000], 6000, -1, 120_000)]).toEqual([3000, 3000]);
+    expect(findNextLevel([0, 500], 0, -1, 120_000)).toBeUndefined();
+  });
+
+  it("без опори вище піднімається на 10 футів, доки не впреться в межу світу", () => {
+    expect([findNextLevel([0], 0, 1, 120_000), findNextLevel([0], 119_000, 1, 120_000), findNextLevel([0], 120_000, 1, 120_000)]).toEqual([3048, 120_000, undefined]);
+  });
+
+  it("з повітря спускається на крок, але не крізь опору", () => {
+    expect([findNextLevel([0], 9144, -1, 120_000), findNextLevel([0, 5000], 7000, -1, 120_000), findNextLevel([], 7000, -1, 120_000)]).toEqual([6096, 5000, undefined]);
+  });
+});
+
+describe("як далеко ходить погляд", () => {
+  const reach = (nodes: WorldNode[], settings: Partial<WorldSettings> = {}) => findPanReach({ nodes, settings: { ...DEFAULT_WORLD_SETTINGS, ...settings } });
+  const block = (x: number): WorldNode => ({ id: "b", kind: "block", at: [x, 0, 0], yaw: 0, size: [2000, 1000, 2000], material: "stone", shape: "box" });
+
+  it("у порожньому світі 90 м, а з побудованим — трохи далі за нього й за мапу", () => {
+    expect([reach([]), reach([block(10_000)]), reach([block(-300_000)])]).toEqual([90, 30, 313]);
+    expect(reach([], { underlay: { size: [200_000, 100_000], center: [150_000, 0], y: 0, shownTo: "gm" } })).toBe(262);
   });
 });

@@ -1,5 +1,5 @@
 import { DataTexture, NearestFilter, RGBAFormat, UnsignedByteType } from "three";
-import type { Biome, PropNode, WaterNode, WorldNode } from "@/rules/world3d/nodes";
+import { findHazard, type Biome, type PropNode, type WaterNode, type WorldNode } from "@/rules/world3d/nodes";
 import { findPropScale, findPropSize } from "@/rules/world3d/prop-size";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
@@ -57,7 +57,7 @@ export function* layGroundMap(ground: Ground, nodes: readonly WorldNode[]): Step
   const waters = nodes.filter((node): node is WaterNode => node.kind === "water");
   const falls = waters.filter(({ style }) => style === "fall");
   for (const fall of falls) { yield; soakFall(field, pixels, heights, fall); }
-  for (const node of waters) if (node.style !== "fall" && node.style !== "lava") yield* soakShore(field, pixels, heights, node, falls);
+  for (const node of waters) if (node.style !== "fall" && !findHazard(node.style)) yield* soakShore(field, pixels, heights, node, falls);
   /// Мокра земля під стіною — лише малюнок: осока й схили за краєм питають про справжню воду.
   const soaked = new Uint8Array(columns * rows);
   for (let at = 0; at < soaked.length; at += 1) soaked[at] = pixels[at * 4 + 1];

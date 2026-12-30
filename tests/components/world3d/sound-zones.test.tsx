@@ -140,6 +140,15 @@ it("вимкнений звук і прихована вкладка: загал
   expect(listZoneFiles()).toHaveLength(2);
 });
 
+it("свій запис майстра грає з його бібліотеки й змовкає, щойно зону полишено", async () => {
+  const id = "0b6f3c1e-8a2d-4c4e-9f00-1234567890ab";
+  const { stand } = await standIn([buildZone("own", `own:${id}`, 0)], 0);
+  expect(asked).toContain(`/scene-sounds/${id}`);
+  expect(listLoops()).toHaveLength(1);
+  await stand(40);
+  expect(listLoops()).toEqual([]);
+});
+
 it("20 входів і виходів зі сцени не лишають жодного приєднаного вузла", async () => {
   for (let visit = 0; visit < 20; visit += 1) {
     const { sound } = await standIn([tavern, buildZone("sea", "sea", 1000)], 0);

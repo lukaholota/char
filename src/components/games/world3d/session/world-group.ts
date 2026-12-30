@@ -15,6 +15,7 @@ import type { WorldSync } from "./world-sync";
 type Kit = { stage: WorldStage; crew: ActorCrew; sync: WorldSync; hud: WorldHudStore };
 
 const IN_COMBAT = "Загін ходить разом лише поза боєм";
+const NEARBY_MM = 9000;
 
 /// Кілька учасників, яких ведуть разом: хто йде, куди й де кожен стане. Місця рахує те саме правило, що й на сервері.
 export class WorldGroup {
@@ -36,8 +37,8 @@ export class WorldGroup {
   /// Від героя починають усім загоном: зайвого зняти простіше, ніж збирати по одному.
   start(key: string): boolean {
     if (this.refuseHelpless(key)) return false;
-    const isHero = key.startsWith("hero:");
-    const mates = isHero ? this.kit.crew.list().filter((actor) => canLead(actor) && actor.key.startsWith("hero:") && actor.key !== key).map((actor) => actor.key) : [];
+    const first = this.kit.crew.find(key);
+    const mates = first ? this.kit.crew.list().filter((actor) => isMate(first, actor)).map((actor) => actor.key).sort((a, b) => Number(isHero(b)) - Number(isHero(a))) : [];
     return this.take([key, ...mates].slice(0, GROUP_LIMIT));
   }
 
@@ -126,8 +127,18 @@ export class WorldGroup {
     });
   }
 
-  /// Герої, яких ще можна взяти: на телефоні зняти й повернути в картці легше, ніж влучати у фігурку.
-  private listOthers = () => this.kit.crew.list().filter((actor) => canLead(actor) && actor.key.startsWith("hero:") && !this.keys.includes(actor.key)).map(({ key, person }) => ({ key, name: person.name }));
+  /// Свої, яких ще можна взяти: на телефоні зняти й повернути в картці легше, ніж влучати у фігурку.
+  private listOthers() {
+    const isFoe = this.kit.crew.find(this.keys[0])?.view.isFoe ?? false;
+    return this.kit.crew.list().filter((actor) => canLead(actor) && actor.view.isFoe === isFoe && !this.keys.includes(actor.key)).map(({ key, person }) => ({ key, name: person.name }));
+  }
 }
+
+const isHero = (key: string) => key.startsWith("hero:");
+
+/// Разом ходить одна сторона: герої звідусіль, решта — лише ті, хто стоїть поруч із першим.
+const isMate = (first: CrewActor, other: CrewActor) =>
+  other.key !== first.key && canLead(other) && other.view.isFoe === first.view.isFoe
+  && ((isHero(first.key) && isHero(other.key)) || findDistanceMm(first.view.at, other.view.at) <= NEARBY_MM);
 
 const findBody = (actor: CrewActor) => findActorBody(actor.view.size);

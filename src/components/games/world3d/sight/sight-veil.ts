@@ -1,5 +1,6 @@
 import { CustomBlending, Matrix4, Mesh, OneFactor, PlaneGeometry, ShaderMaterial, SrcAlphaFactor, Vector2, Vector3, Vector4, ZeroFactor, type CubeTexture, type Data3DTexture, type PerspectiveCamera } from "three";
-import { isLightOn, type LightNode, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
+import { isLightOn, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
+import { listLightSources } from "@/rules/world3d/pool-glows";
 import { DEPTH_PARS, SceneDepth } from "../effects/scene-depth";
 import { pickWallLayers } from "../lamp-choice";
 import { LAMP_SPREAD } from "../lamps";
@@ -65,7 +66,7 @@ export const BLIND = -1;
 export type ShiningLamp = { at: Vector3; reach: number; power: number; layer: number };
 
 export function listShiningLayers({ nodes }: Pick<WorldDocument, "nodes">, runtime: WorldRuntime): ShiningLamp[] {
-  const lights = nodes.filter((node): node is LightNode => node.kind === "light");
+  const lights = listLightSources(nodes);
   const layers = pickWallLayers(lights);
   return lights.filter((light) => isLightOn(light, runtime)).map(({ id, at, reach, power }) => ({ at: new Vector3(...at).divideScalar(1000), reach: reach / 1000, power, layer: layers.get(id)! }));
 }

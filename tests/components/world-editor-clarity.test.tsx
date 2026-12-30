@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
+import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { listHandles } from "@/components/games/world3d/editor/tools/handles";
 import { findWallEnds } from "@/rules/world3d/edit/snap";
 import type { WallNode, WorldNode } from "@/rules/world3d/nodes";
@@ -29,6 +30,15 @@ async function openWithSelected(node: WorldNode, others: WorldNode[] = []) {
 }
 
 beforeEach(() => vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} }));
+
+describe("будівля без жодного дому", () => {
+  it("веде одразу до «Кімнати»", async () => {
+    const editor = await openWith([]);
+    pickTool("Будівля");
+    press("Поставити кімнату");
+    expect(editor.state.tool).toBe("room");
+  });
+});
 
 describe("дах не ховає роботу", () => {
   it.each(["Речі", "Світло", "Підлога", "Сходи", "Зони"])("з інструментом «%s» даху немає, а чернетка ціла", async (tool) => {
@@ -141,7 +151,7 @@ describe("підписи", () => {
 
   it("дії з вибраним теж підписані", async () => {
     await openWithSelected(CORNER[0]);
-    for (const name of ["Додавати", "Рамкою", "Копіювати", "Опустити", "Ближче", "Лише це", "Як інше", "Що під ним", "Вся група"]) {
+    for (const name of ["Ще один", "Обвести", "Копіювати", "Опустити", "Ближче", "Лише це", "Як інше", "Що під ним", "Вся група"]) {
       const all = screen.getAllByRole("button", { name });
       expectCaptioned(all[0]);
     }
@@ -168,5 +178,44 @@ describe("публікація й дрібне", () => {
   it.each([["crate", 1], ["bush", 0]] as const)("«Це важіль» для %s: %i", async (model, count) => {
     await openWithSelected({ id: "thing", kind: "prop", model, at: [0, 0, 0], yaw: 0, scale: 1 });
     expect(screen.queryAllByRole("switch", { name: "Це важіль" })).toHaveLength(count);
+  });
+});
+
+describe("неопубліковане", () => {
+  it("видно на «Публікації», і вихід перепитує: можна лишитися й опублікувати", async () => {
+    const onClose = vi.fn();
+    const editor = await openEditor(onClose);
+    render(<ConfirmDialogHost />);
+    act(() => void editor.commit("Дах", { put: [ROOF] }));
+    expect(findButton("Публікація").title).toContain("Неопублікованих змін: 1");
+    press("До гри");
+    fireEvent.click(await screen.findByRole("button", { name: "До публікації" }));
+    await vi.waitFor(() => expect(editor.state.panel).toBe("publish"));
+    expect(onClose).not.toHaveBeenCalled();
+    press("До гри");
+    fireEvent.click(await screen.findByRole("button", { name: "Вийти" }));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("без змін виходить одразу", async () => {
+    const onClose = vi.fn();
+    const editor = await openEditor(onClose);
+    expect(findButton("Публікація").title).toBe("");
+    press("До гри");
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(editor.state.panel).not.toBe("publish");
+  });
+});
+
+describe("публікація без місця входу", () => {
+  it("помилка веде просто в зону «Вхід»", async () => {
+    const editor = await openEditor();
+    const entrances = editor.document.nodes.filter((node) => node.kind === "zone" && node.use === "entrance");
+    act(() => void editor.commit("Без входу", { remove: entrances.map(({ id }) => id) }));
+    act(() => editor.setOptions("zone", { use: "note" }));
+    press("Публікація");
+    fireEvent.click(await screen.findByRole("button", { name: /Позначити вхід/ }));
+    expect(editor.state.tool).toBe("zone");
+    expect(editor.state.options.zone.use).toBe("entrance");
   });
 });

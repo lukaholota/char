@@ -1,24 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
-import { Play, Square, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type ReactNode } from "react";
+import { Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { deleteOwnSoundAction, listOwnSoundsAction, uploadOwnSoundAction } from "@/lib/actions/game-user-sounds";
 import { cn } from "@/lib/utils";
 import { OWN_SOUND_LIMITS, type OwnSoundKey } from "@/rules/game-atmosphere";
-import type { TrackPlayback } from "@/rules/scene-tracks";
 import type { OwnSound } from "@/server/db/user-sounds";
-import { Hint } from "./MapToolPanels";
+import { CHIP, CHIP_OFF } from "./AmbientSoundChips";
 import { prepareOwnSound } from "./prepare-own-sound";
 
-export const CHIP = "flex h-11 min-w-0 items-center justify-center rounded-xl border px-2 text-sm";
-export const CHIP_OFF = "border-white/10 text-slate-300 hover:bg-white/10 hover:text-slate-100";
-export const CHIP_ON = "border-arcane-300/50 bg-arcane-300/15 text-slate-100";
-
+const NOTE = "text-sm leading-snug text-slate-400";
 const CONNECTION_ERROR = "Не вдалося звʼязатися із сервером — спробуйте ще раз";
-const ICON_BUTTON = cn(CHIP, CHIP_OFF, "w-11 shrink-0 px-0 disabled:opacity-40");
+export const ICON_BUTTON = cn(CHIP, CHIP_OFF, "w-11 shrink-0 px-0 disabled:opacity-40");
 
 export type OwnSoundLibrary = ReturnType<typeof useOwnSounds>;
 
@@ -41,12 +37,12 @@ export const findOwnSoundName = (sounds: OwnSound[] | null, key: OwnSoundKey) =>
 
 type Props = {
   library: OwnSoundLibrary;
-  playback: ReadonlyMap<string, TrackPlayback>;
-  isAmbienceFull: boolean;
-  onToggle: (key: OwnSoundKey) => void;
+  emptyHint: string;
+  renderSound: (sound: OwnSound) => ReactNode;
+  onUploaded?: (key: OwnSoundKey) => void;
 };
 
-export function OwnSoundsSection({ library, playback, isAmbienceFull, onToggle }: Props) {
+export function OwnSoundsSection({ library, emptyHint, renderSound, onUploaded }: Props) {
   const { sounds, hasFailed, load, setSounds } = library;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isBusy, startBusy] = useTransition();
@@ -66,6 +62,7 @@ export function OwnSoundsSection({ library, playback, isAmbienceFull, onToggle }
       const uploaded = await uploadOwnSoundAction(formData).catch(() => null);
       if (!uploaded?.ok) return void toast.error(uploaded?.error ?? CONNECTION_ERROR);
       setSounds((current) => [uploaded.value, ...(current ?? [])]);
+      onUploaded?.(uploaded.value.key);
     });
   };
 
@@ -96,22 +93,16 @@ export function OwnSoundsSection({ library, playback, isAmbienceFull, onToggle }
         </div>
       ) : null}
       {sounds === null && !hasFailed ? <div className="h-11 rounded-xl border border-white/10 bg-white/5" aria-hidden /> : null}
-      {sounds?.map((sound) => {
-        const isPlaying = playback.get(sound.key)?.isPlaying ?? false;
-        return (
-          <div key={sound.key} className="flex items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-sm text-slate-200" title={sound.name}>{sound.name}</span>
-            <button type="button" aria-label={`${isPlaying ? "Зупинити" : "Грати"} для всіх: ${sound.name}`} disabled={isAmbienceFull && !playback.has(sound.key)} onClick={() => onToggle(sound.key)} className={cn(ICON_BUTTON, isPlaying && CHIP_ON)}>
-              {isPlaying ? <Square className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
-            </button>
-            <button type="button" aria-label={`Видалити «${sound.name}»`} disabled={isBusy} onClick={() => void deleteSound(sound)} className={ICON_BUTTON}>
-              <Trash2 className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        );
-      })}
-      {sounds?.length === 0 ? <Hint>Завантажте MP3, M4A або WAV — і грайте всім на сцені.</Hint> : null}
-      {isFull ? <Hint>У бібліотеці вже {OWN_SOUND_LIMITS.perUser} звуків — видаліть непотрібний, щоб додати новий.</Hint> : null}
+      {sounds?.map((sound) => (
+        <div key={sound.key} className="flex items-center gap-1.5">
+          {renderSound(sound)}
+          <button type="button" aria-label={`Видалити «${sound.name}»`} disabled={isBusy} onClick={() => void deleteSound(sound)} className={ICON_BUTTON}>
+            <Trash2 className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      ))}
+      {sounds?.length === 0 ? <p className={NOTE}>{emptyHint}</p> : null}
+      {isFull ? <p className={NOTE}>У бібліотеці вже {OWN_SOUND_LIMITS.perUser} звуків — видаліть непотрібний, щоб додати новий.</p> : null}
     </section>
   );
 }

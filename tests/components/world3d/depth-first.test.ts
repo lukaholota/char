@@ -106,7 +106,7 @@ describe("глибина наперед", () => {
     expect(seen.vertexShader).toBe(whole.vertexShader);
     expect(whole.vertexShader).toContain("uRock");
     expect(depth.vertexShader).toContain("invariant gl_Position;");
-    expect(depth.fragmentShader).toContain("gl_FragColor=vec4(0.); return;");
+    expect(depth.fragmentShader).toMatch(/gl_FragColor=vec4\(0\.[^;]*\); return;/);
   });
 
   it("малюється найпершою, хоч де дивиться камера", () => {

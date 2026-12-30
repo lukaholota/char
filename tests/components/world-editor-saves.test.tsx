@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { SAVE_LIMITS } from "@/rules/world3d/edit/saves";
 import type { WorldNode } from "@/rules/world3d/nodes";
@@ -101,6 +101,19 @@ it("без таблиці збережень решта панелі працю�
   bench.server.isSaveTableMissing = false;
   press("Спробувати ще раз");
   expect(await screen.findByLabelText("Назва збереження")).toBeTruthy();
+});
+
+it.each([
+  [2, "Опубліковано. Гравці вже бачать новий світ."],
+  [1, "Опубліковано. Гравці ще не на цій сцені — покажіть її, коли будете готові."],
+])("після публікації каже правду про гравця на сцені %i", async (playerScene, message) => {
+  const editor = await openPublishing();
+  const view = { ...editor.session.context.readView(), members: [{ role: "PLAYER", sceneId: playerScene }] };
+  Object.assign(editor.session.context, { readView: () => view });
+  const notify = vi.spyOn(editor, "notify");
+  act(() => void editor.commit("Брила", { put: [buildBlock("tower", [-9000, 0, 0])] }));
+  await act(async () => { press("Опублікувати"); });
+  await waitFor(() => expect(notify).toHaveBeenCalledWith(message));
 });
 
 it("перед публікацією каже, який шлях зникне, і веде до нього", async () => {

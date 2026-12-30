@@ -12,6 +12,7 @@ export const LOOKS: Record<SurfaceStyle, Look> = {
   still: { deep: 0x0a262a, shallow: 0x2f5a50, speed: 0.12, swell: [0.12, 0.08], rough: 0.07, murk: 1.3, weed: 0 },
   marsh: { deep: 0x11160f, shallow: 0x33301c, speed: 0.04, swell: [0.06, 0.04], rough: 0.05, murk: 5, weed: 1 },
   lava: { deep: 0x1a0502, shallow: 0x2a0a04, speed: 0.12, swell: [0.4, 0.3], rough: 0.7, murk: 30, weed: 0 },
+  acid: { deep: 0x1d3a02, shallow: 0x4a7a08, speed: 0.08, swell: [0.14, 0.12], rough: 0.5, murk: 9, weed: 0 },
 };
 
 export const MOST_SWIMMERS = 4;
@@ -102,16 +103,20 @@ const REFLECT = /* glsl */ `
 
 /// Товща ставка тане до берега, а небо відбивається до самого краю тонкою плівкою.
 const BLEND = /* glsl */ `
-  float cover=max(veil*mix(1.,smoothstep(0.,.24,edge),still*(1.-cave)*(1.-uWeed)),max(foam,weed)); float solid=1.-(1.-cover)*(1.-fresnel); solid=max(solid,min(1.,dot(totalSpecular,vec3(.33))));
-  gl_FragColor=vec4((totalDiffuse*cover+totalSpecular)/max(solid,.02),solid*smoothstep(0.,mix(.03,.05+.14*waterNoise(vWorld.xz*1.9),uRunning),edge));`;
+  float cover=max(veil*mix(1.,smoothstep(0.,.24,edge),still*(1.-cave)*(1.-uWeed)),max(foam,weed)); float solid=1.-(1.-cover)*(1.-fresnel); solid=max(solid,min(1.,dot(totalSpecular,vec3(.33))+2.*dot(totalEmissiveRadiance,vec3(.6))));
+  gl_FragColor=vec4((totalDiffuse*cover+totalSpecular+totalEmissiveRadiance)/max(solid,.02),solid*smoothstep(0.,mix(.03,.05+.14*waterNoise(vWorld.xz*1.9),uRunning),edge));`;
 
-const BURN = /* glsl */ `{ vec2 p=vAt-vec2(0.,uTime*uPace*.12); float crust=waterNoise(p*.9+waterNoise(p*2.4)*1.7); float crack=smoothstep(.2,.02,abs(crust-.5)); totalEmissiveRadiance+=mix(vec3(.5,.035,.005),vec3(5.5,1.5,.18),crack)*(.25+crack)+vec3(.35,.05,.01)*smoothstep(.5,.0,edge); }`;
+const BURN = /* glsl */ `{ vec2 p=vAt-vec2(0.,uTime*uPace*.12); float crust=waterNoise(p*.9+waterNoise(p*2.4)*1.7); float crack=smoothstep(.2,.02,abs(crust-.5)); totalEmissiveRadiance+=mix(vec3(.5,.035,.005),vec3(3.2,.7,.05),crack)*(.25+crack)+vec3(.35,.05,.01)*smoothstep(.5,.0,edge); }`;
+
+/// Кислота світиться сама: їдкі розводи, бульбашки, що надуваються й лопають колом, і яскрава крайка біля каменю.
+const FIZZ = /* glsl */ `{ vec2 p=vAt*1.7+vec2(waterNoise(vAt*1.3),waterNoise(vAt*1.3+5.))*.9; vec2 cell=floor(p); float seed=waterHash(cell); float t=fract(uTime*uPace*(.2+seed*.3)+seed*7.); float size=.08+waterHash(cell+5.)*.2; float d=length(fract(p)-.5-(vec2(waterHash(cell+3.),waterHash(cell+9.))-.5)*(.9-size*2.)); float bubble=step(.5,seed)*(smoothstep(.06,.0,abs(d-size*(.35+t*.65)))+smoothstep(size,0.,d)*.35)*(1.-t*t*t); float swirl=smoothstep(.45,.75,waterNoise(vAt*.9+waterNoise(vAt*2.1+uTime*uPace*.12)*2.2)); totalEmissiveRadiance+=mix(vec3(.025,.085,.001),vec3(.2,.42,.004),swirl)+vec3(.45,.85,.05)*bubble+vec3(.16,.34,.012)*smoothstep(.2,0.,edge); }`;
+const SELF_LIT: Partial<Record<SurfaceStyle, string>> = { lava: BURN, acid: FIZZ };
 
 export function createSurfaceMaterial(style: SurfaceStyle, shared: SharedUniforms, own: Record<string, { value: unknown }>): MeshStandardMaterial {
   const { deep, shallow, swell, rough, murk, weed } = LOOKS[style];
   const isLava = style === "lava";
   const material = new MeshStandardMaterial({ transparent: !isLava, roughness: rough, metalness: 0, side: DoubleSide });
-  material.customProgramCacheKey = () => `world-water-${isLava}`;
+  material.customProgramCacheKey = () => `world-water-${SELF_LIT[style] ? style : "clear"}`;
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, shared, own, { uDeepTone: { value: new Color(deep) }, uShallowTone: { value: new Color(shallow) }, uSwell: { value: swell }, uMurk: { value: murk }, uWeed: { value: weed }, uRunning: { value: style === "river" ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
@@ -122,7 +127,7 @@ export function createSurfaceMaterial(style: SurfaceStyle, shared: SharedUniform
       .replace("#include <map_fragment>", `${READ_WATER}${RAIN}${TINT_WATER}${READ_FOAM}${MARK_DEEP}${RIPPLES}${READ_WEED}\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.55,.54)*(.45+.75*web),foam*.92);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(roughness,.42,smoothstep(.006,.09,grain)*uRunning),.8,max(foam,weed));")
       .replace("#include <normal_fragment_maps>", "vec2 tilt=(vec2(vWay.y,-vWay.x)*lean.x+vWay*lean.y)*mix(1.,.4+.6*smoothstep(.05,.4,eyeWay.y),uRunning); vec3 swell=normalize(vec3(-tilt.x,1.,-tilt.y)); if(eyeWay.y>0.){ vec3 leaving=reflect(-eyeWay,swell); leaving.y=mix(sqrt(leaving.y*leaving.y+.004),.5*(leaving.y+sqrt(leaving.y*leaving.y+.136)),uRunning); swell=normalize(leaving+eyeWay); } normal=normalize((viewMatrix*vec4(swell,0.)).xyz);")
-      .replace("#include <emissivemap_fragment>", isLava ? BURN : "")
+      .replace("#include <emissivemap_fragment>", SELF_LIT[style] ?? "")
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${REFLECT}`)
       .replace("#include <opaque_fragment>", isLava ? "#include <opaque_fragment>" : BLEND)
       .replace("#include <fog_fragment>", "gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vWorld,cameraPosition,open);");

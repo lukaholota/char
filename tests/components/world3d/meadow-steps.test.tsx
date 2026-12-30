@@ -2,7 +2,8 @@
 import { InstancedMesh, type Object3D } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Atmosphere } from "@/components/games/world3d/atmosphere";
-import { listGrass, type Meadow } from "@/components/games/world3d/foliage";
+import { growGrassSteps, listGrass, type Meadow } from "@/components/games/world3d/foliage";
+import { finishSteps } from "@/rules/world3d/movement/steps";
 import { findGraphics } from "@/components/games/world3d/graphics-presets";
 import { PostPipeline } from "@/components/games/world3d/post";
 import { WorldStage } from "@/components/games/world3d/world-stage";
@@ -53,6 +54,16 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("трава порціями", () => {
+  it("рослини на склепінні печери ростуть окремими латками, щоб сховатись разом із ним", () => {
+    const stage = openStage(WHOLE);
+    const { ground } = readMeadow(stage);
+    const meadow = finishSteps(growGrassSteps(ground, stage.materials.solid, 4000, () => false, undefined, () => false, (x) => x > 0));
+    const plants = [...meadow.patches.values()].map(({ plants, mesh }) => ({ isOnRoof: mesh.userData.isOnRoof as boolean, sides: new Set(plants.map(({ x }) => x > 0)) }));
+    expect(plants.some(({ isOnRoof }) => isOnRoof)).toBe(true);
+    expect(plants.every(({ isOnRoof, sides }) => sides.size === 1 && sides.has(isOnRoof))).toBe(true);
+    stage.dispose();
+  }, 120_000);
+
   it("перерваний мазок не лишає по собі ні латок, ні дірок", () => {
     const stage = openStage(WHOLE);
     const before = listPatches(stage);

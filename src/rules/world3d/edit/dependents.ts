@@ -1,4 +1,4 @@
-import type { PropNode, WorldDocument, WorldLevel, WorldNode } from "../nodes";
+import { isLand, type PropNode, type WorldDocument, type WorldLevel, type WorldNode } from "../nodes";
 import { EMPTY_RUNTIME } from "../nodes";
 import type { PropModel } from "../props";
 import type { WorldSpace } from "../space";
@@ -84,7 +84,7 @@ const findTop = ({ center, size }: NodeBox) => center[1] + size[1] / 2;
 /// Земля спільна для всіх поверхів. Поставлене поза будівлею мітки поверху не має, тож його видає висота.
 export function listLevelNodes({ nodes, settings }: WorldDocument, { id, fromMm, toMm }: WorldLevel): WorldNode[] {
   const known = new Set(settings.levels.map((level) => level.id));
-  return nodes.filter(({ kind, level, at }) => kind !== "terrain" && (level && known.has(level) ? level === id : at[1] >= fromMm && at[1] < toMm));
+  return nodes.filter((node) => !isLand(node) && (node.level && known.has(node.level) ? node.level === id : node.at[1] >= fromMm && node.at[1] < toMm));
 }
 
 const doesRest = (space: WorldSpace, [x, y, z]: Vec3Mm) => space.listSurfaces(x, z).some((surface) => Math.abs(surface.y - y) <= TOUCH_MM);
@@ -122,7 +122,7 @@ export function dropToSurface(document: WorldDocument, nodes: readonly WorldNode
   const moving = new Set(nodes.map(({ id }) => id));
   const space = buildWorldSpace(document.nodes.filter(({ id }) => !moving.has(id)), EMPTY_RUNTIME);
   return nodes.flatMap((node): WorldNode[] => {
-    if (node.kind === "terrain") return [];
+    if (isLand(node)) return [];
     const passed = new Set(listPassedRoofs(document.nodes, [node]));
     const heights = space.listSurfaces(node.at[0], node.at[2]).flatMap(({ y, supportId }) => (passed.has(supportId) ? [] : [y])).sort((a, b) => a - b);
     const y = heights.findLast((height) => height <= node.at[1] + 450) ?? heights[0];

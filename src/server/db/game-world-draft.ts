@@ -156,7 +156,9 @@ async function preparePublication(world: DraftWorld, isMovingActors: boolean): P
     listWorldActors(world.id),
   ]);
   const document: WorldDocument = { settings: readWorldSettings(world.settings), nodes: rows.map((row) => readWorldNode(row.doc)) };
-  const runtime = carryHidden(readWorldRuntime(world.runtime), published.nodes, document.nodes);
+  const carried = carryHidden(readWorldRuntime(world.runtime), published.nodes, document.nodes);
+  /// Нова година з редактора новіша за виставлену за столом.
+  const runtime = published.settings.hour === document.settings.hour ? carried : findUnsetHour(carried);
   const played = dropHidden(document, runtime);
   const space = buildWorldSpace(played.nodes, runtime);
   /// Портал до схованої кімнати — не помилка: перевіряємо весь світ.
@@ -236,4 +238,8 @@ export function putIntoDraft({ sessionId, userId, sceneId, worldId }: DraftPlace
 async function isDraftSame(tx: Transaction, worldId: number, settings: Prisma.JsonValue, stored: { settings: Prisma.JsonValue; nodes: Prisma.JsonValue }): Promise<boolean> {
   const rows = await tx.gameWorldNode.findMany({ where: { worldId }, select: { doc: true } });
   return isDeepStrictEqual(settings, stored.settings) && isDeepStrictEqual(indexNodes(rows.map(({ doc }) => readWorldNode(doc))), indexNodes(readWorldNodes(stored.nodes)));
+}
+
+function findUnsetHour({ hour: _replaced, ...runtime }: WorldRuntime): WorldRuntime {
+  return runtime;
 }

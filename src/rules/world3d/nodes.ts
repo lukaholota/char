@@ -1,9 +1,11 @@
 import type { RuleConditionKey } from "@/rules/token-conditions";
-import type { AmbientSoundKey } from "@/rules/game-atmosphere";
+import type { AmbientSoundKey, OwnSoundKey } from "@/rules/game-atmosphere";
 import type { AbilityKey, DamageTypeKey } from "@/rules/types";
 import type { FlatSource } from "./flat-scene/scene";
 import type { Vec3Mm } from "./units";
 
+/// Живе тут, а не в solids: hollow читає її під час завантаження модуля, а через solids виходить коло імпортів.
+export const TERRAIN_THICKNESS = 600;
 export const WORLD_LIMITS = { nodes: 4000, openings: 12, holes: 12, pulls: 12, reachMm: 512_000, heightMm: 120_000, terrainSide: 65, levels: 20, name: 80, actors: 120, underlay: { sideMm: { min: 1_000, max: 512_000 }, reachMm: 512_000, y: { min: -20_000, max: 60_000 } } } as const;
 
 export const WORLD_MATERIALS = [
@@ -28,8 +30,11 @@ type NodeBase = {
 };
 
 /// fall — вертикальна завіса водоспаду: у ній не плавають.
-export const WATER_STYLES = ["river", "still", "marsh", "lava", "fall"] as const;
+export const WATER_STYLES = ["river", "still", "marsh", "lava", "acid", "fall"] as const;
 export type WaterStyle = (typeof WATER_STYLES)[number];
+/// Рідини, що шкодять тому, хто в них ступає.
+export type Hazard = Extract<WaterStyle, "lava" | "acid">;
+export const findHazard = (style: WaterStyle): Hazard | null => (style === "lava" || style === "acid" ? style : null);
 
 export type OpeningKind = "door" | "window" | "arch";
 /// Секретні двері гравець бачить суцільною стіною, доки їх не відчинять.
@@ -42,6 +47,10 @@ export type RectHole = { x: number; z: number; w: number; d: number };
 /// Низова рослинність по клітинках, у тому самому порядку, що paint: код біому («.» — рослини за покриттям) і густота 0–8, де 4 — природна.
 export type TerrainGrowth = { seed: number; biomes: string; density: string };
 export type TerrainNode = NodeBase & { kind: "terrain"; cell: number; columns: number; rows: number; heights: number[]; paint: string; growth?: TerrainGrowth };
+/// Печера під горою: висоти — її підлога й стіни в тій самій сітці, що й земля над нею.
+export type HollowNode = Omit<TerrainNode, "kind" | "growth"> & { kind: "hollow" };
+
+export const isLand = (node: { kind: string }) => node.kind === "terrain" || node.kind === "hollow";
 export type CutNode = NodeBase & { kind: "cut"; size: Vec3Mm };
 export type WaterNode = NodeBase & { kind: "water"; size: Vec3Mm; style: WaterStyle };
 export type SlabNode = NodeBase & { kind: "slab"; size: Vec3Mm; material: WorldMaterial; holes: RectHole[]; isRound?: true };
@@ -82,10 +91,10 @@ export const TRAP_DIE_SIDES = [4, 6, 8, 10, 12, 20, 100] as const;
 export type ZoneTrap = { save?: AbilityKey; dc?: number; damage?: { count: number; sides: (typeof TRAP_DIE_SIDES)[number]; bonus?: number; type?: DamageTypeKey }; condition?: RuleConditionKey; isHalfOnSave?: true };
 export const ZONE_SOUND_REACH_MM = 30_000;
 /// volume — 0–100 посеред зони; reachMm — наскільки далеко за її краєм звук іще чутно.
-export type ZoneSound = { key: AmbientSoundKey; volume: number; reachMm: number };
+export type ZoneSound = { key: AmbientSoundKey | OwnSoundKey; volume: number; reachMm: number };
 
 export type WorldNode =
-  | TerrainNode | CutNode | WaterNode | SlabNode | WallNode | StairsNode | LadderNode | RoofNode | BridgeNode | BlockNode | HatchNode | PropNode | LightNode | ZoneNode | AssetNode;
+  | TerrainNode | HollowNode | CutNode | WaterNode | SlabNode | WallNode | StairsNode | LadderNode | RoofNode | BridgeNode | BlockNode | HatchNode | PropNode | LightNode | ZoneNode | AssetNode;
 export type WorldNodeKind = WorldNode["kind"];
 
 export type WorldLevel = { id: string; name: string; fromMm: number; toMm: number };
@@ -116,8 +125,11 @@ export type WorldRuntime = {
   openings: Record<string, "open" | "closed" | "barred">; lights: Record<string, "on" | "off">; revealed: string[];
   curtains?: Record<string, "open" | "drawn">; traps?: Record<string, TrapState>; requests?: Record<string, string>; barred?: string[];
   hidden?: { groups: string[]; nodes: string[] }; liveSpan?: { from: number; to: number };
+  /// Година, яку майстер виставив за столом; без неї — година світу з редактора.
+  hour?: number;
 };
 export const EMPTY_RUNTIME: WorldRuntime = { openings: {}, lights: {}, revealed: [] };
+export const findLitSettings = (settings: WorldSettings, { hour }: WorldRuntime): WorldSettings => (hour === undefined ? settings : { ...settings, hour });
 
 export const buildOpeningKey = (nodeId: string, openingId: string) => `${nodeId}:${openingId}`;
 

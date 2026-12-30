@@ -1,5 +1,7 @@
 import { Group, MathUtils, PCFShadowMap, Scene, Vector3, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from "three";
-import type { WaterNode, WorldDocument, WorldNode, WorldRuntime } from "@/rules/world3d/nodes";
+import { findPanReach } from "@/rules/world3d/camera-height";
+import { listClosedDoors, openDoors } from "@/rules/world3d/movement/doors";
+import { EMPTY_RUNTIME, findLitSettings, type WaterNode, type WorldDocument, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { findPropSize } from "@/rules/world3d/prop-size";
 import { findPropSpec, type PropModel } from "@/rules/world3d/props";
 import { findNodeSize } from "@/rules/world3d/solids";
@@ -16,7 +18,7 @@ import { BlockPictures } from "./draw-pictures";
 import { Underlay, type PictureSource } from "./draw-underlay";
 import { easeExposure, easeGrade, findDeepFill, findExposure, findClearAir, findFlameStrength, findGrade, findHeroFill } from "./exposure";
 import { growGrassSteps, listGrass, type Meadow } from "./foliage";
-import { findClearing } from "./lawn-clearings";
+import { findClearing, findPitVolume } from "./lawn-clearings";
 import type { Graphics } from "./graphics-presets";
 import type { Ground } from "./build-terrain";
 import { canKeepGround, GroundCache } from "./ground-cache";
@@ -85,6 +87,8 @@ export class WorldStage {
   readonly rock = new RockCut();
   /// Без явної точки розріз іде за тим, на що дивиться камера.
   focus: Vec3Mm | null = null;
+  /// null — за героєм (гра); true чи false вирішив редактор.
+  isCaveShown: boolean | null = null;
   isFocusVacant = false;
   isBuildingOccupied: CutawayFocus["isOccupied"];
   leaders: CutawayFocus["leaders"];
@@ -101,6 +105,8 @@ export class WorldStage {
   private readonly depthFirst: DepthFirst | null;
   private readonly groundCache: GroundCache | null;
   space: WorldSpace = buildWorldSpace([]);
+  private runtime: WorldRuntime = EMPTY_RUNTIME;
+  private walkable: WorldSpace | null = null;
   nodes: readonly WorldNode[] = [];
   volume: LightVolume | null = null;
   time = 0;
@@ -118,6 +124,7 @@ export class WorldStage {
   private grownCover: Underlay["cover"] = null;
   private grownGround: Ground | null = null;
   private grownLawn: Underlay["lawn"] = null;
+  private grownSunless = false;
   private settingsKey = "";
   private sizeKey = "";
   private lateWork: ReturnType<typeof setTimeout> | undefined;
@@ -222,17 +229,27 @@ export class WorldStage {
     yield* this.growMeadow(this.nodes);
   }
 
+  /// Простір, яким ходять: двері без засува відчиняються дорогою, тож маршрут веде крізь них.
+  get walkSpace(): WorldSpace {
+    const doors = this.walkable ? [] : listClosedDoors(this.nodes, this.runtime);
+    return (this.walkable ??= doors.length ? buildWorldSpace(this.nodes, openDoors(this.runtime, doors)) : this.space);
+  }
+
   /// Усе, крім світла й трави.
   private *arrange(document: WorldDocument, runtime: WorldRuntime): Steps<void> {
     yield* this.arrangeGround(document, runtime);
     yield* this.arrangeAir(document, runtime);
   }
 
-  private *arrangeGround({ settings, nodes }: WorldDocument, runtime: WorldRuntime): Steps<void> {
+  private *arrangeGround(document: WorldDocument, runtime: WorldRuntime): Steps<void> {
+    const { settings, nodes } = document;
+    this.rig.reach = findPanReach(document);
     this.seenArrivals = countArrivals();
     this.nodes = nodes;
     this.underlay.show(settings);
     this.space = buildWorldSpace(nodes, runtime);
+    this.runtime = runtime;
+    this.walkable = null;
     this.pictures.show(nodes);
     this.world.isUnderground = settings.isUnderground;
     yield* this.world.showSteps(nodes, runtime);
@@ -241,10 +258,11 @@ export class WorldStage {
   }
 
   private *arrangeAir({ settings, nodes }: WorldDocument, runtime: WorldRuntime): Steps<void> {
-    const settingsKey = JSON.stringify({ ...settings, underlay: null });
+    const litSettings = findLitSettings(settings, runtime);
+    const settingsKey = JSON.stringify({ ...litSettings, underlay: null });
     if (settingsKey !== this.settingsKey) {
       this.settingsKey = settingsKey;
-      this.atmosphere.apply(this.renderer, settings);
+      this.atmosphere.apply(this.renderer, litSettings);
       this.rain.choose(settings.weather, settings.isUnderground);
       this.rain.thin(SAVINGS[this.thrift].drops);
       this.isUnderground = settings.isUnderground;
@@ -306,9 +324,10 @@ export class WorldStage {
     const isLeafMoving = this.world.animate(seconds, this.spin, camera.position);
     this.groundCache?.update({ seconds, eye: camera.position, target: now.target, distance: now.distance, isInEyes: this.rig.isInEyes, isQuiet: !this.lateLight && !this.world.land.isBusy, nodes: this.nodes });
     const at: Vec3Mm = this.focus ?? [now.target.x * 1000, now.target.y * 1000, now.target.z * 1000];
+    this.showCaveInside(at);
     this.rock.update(at, camera.position, this.world.ground, this.cutaway.isWhole);
     this.cutaway.update({ at, camera: camera.position, distance: now.distance, leaders: this.leaders, isVacant: this.isFocusVacant, isOccupied: this.isBuildingOccupied }, this.space, seconds);
-    this.lamps.update({ camera, findClear: this.findClearInCut, findTopLimit: this.cutaway.findTopLimit }, seconds, this.time, this.findStrength);
+    this.lamps.update({ camera, target: now.target, findClear: this.findClearInCut, findTopLimit: this.cutaway.findTopLimit }, seconds, this.time, this.findStrength);
     if (isLeafMoving) this.lamps.refreshShadows();
     else this.cutaway.shadeNews.forEach((at) => this.lamps.refreshShadows(at));
     for (const wheel of this.world.turning.children) this.lamps.refreshTurning(wheel, wheel.children[0].position.y);
@@ -322,6 +341,19 @@ export class WorldStage {
     this.post.render(this.scene, camera, this.time);
     if (!this.latePictures && this.pictures.advance()) this.latePictures = this.showPictures();
   }
+
+  /// Редактор знімає лише верх над залами; за героєм у печері ще й зрізається ближній схил.
+  private showCaveInside(at: Vec3Mm) {
+    this.rock.isInside = this.isCaveShown === null && this.world.land.isUnderHill(at);
+    const isShown = this.isCaveShown ?? this.rock.isInside;
+    this.rock.findHiddenLid = isShown ? this.findLidHeight : null;
+    for (const patch of this.grass.children) patch.visible = !isShown || !patch.userData.isOnRoof;
+    if (this.world.land.showInside(isShown)) this.lamps.refreshShadows();
+  }
+
+  private readonly findLidHeight = (x: number, z: number) => this.world.land.findLidHeight(x, z);
+
+  private readonly isOnCaveRoof = (x: number, y: number, z: number) => y > (this.findLidHeight(x, z) ?? Infinity) - ROOF_SLACK;
 
   private *showPictures(): Steps<void> {
     yield* this.world.catchUp();
@@ -457,20 +489,21 @@ export class WorldStage {
   /// Стара трава стоїть, доки не виросла нова. Відчинені двері чи запалена свічка її не чіпають.
   private *growMeadow(nodes: readonly WorldNode[]): Steps<void> {
     const { world: { land: { open: ground } }, underlay: { cover, lawn, isCovering } } = this;
-    if (this.grownGround === ground && this.grownNodes === nodes && this.grownCover === cover && this.grownLawn === lawn) return;
+    if (this.grownGround === ground && this.grownNodes === nodes && this.grownCover === cover && this.grownLawn === lawn && this.grownSunless === this.isUnderground) return;
     /// Килим чи калюжа з 2D-мапи тонші за запас на нерівності землі.
     const pictured = new Set(nodes.flatMap((node) => (node.kind === "block" && node.picture ? node.id : [])));
     const isCovered = (x: number, y: number, z: number) => isCovering(x, y, z) || this.volume!.readSky(x, y + 0.7, z) < 0.93 || this.space.listSurfaces(x * 1000, z * 1000).some((surface) => surface.y > y * 1000 + (pictured.has(surface.supportId) ? 0 : 25) && surface.y < y * 1000 + 700);
     /// Річ відсіває рослини вже після підрахунку густоти: решта луки стоїть, де стояла.
-    const laid = nodes.flatMap(findBottomVolume);
+    const laid = [...nodes.flatMap(findBottomVolume), ...nodes.flatMap(findPitVolume)];
     const sown = this.underlay.sow(ground);
     const clearings = sown.findMown ? nodes.flatMap(findClearing) : [];
     const isPaved = (x: number, y: number, z: number) => isCovering(x, y, z) || [...laid, ...(sown.findMown?.(x, z) ? clearings : [])].some((volume) => isInsideVolume(volume, [x * 1000, y * 1000, z * 1000]));
-    this.showMeadow(yield* growGrassSteps(sown, this.materials.solid, this.preset.grass, isCovered, (this.grownLawn === lawn && (!lawn || this.grownCover === cover) && this.meadow) || undefined, isPaved));
+    this.showMeadow(yield* growGrassSteps(sown, this.materials.solid, this.preset.grass, isCovered, (this.grownLawn === lawn && (!lawn || this.grownCover === cover) && this.meadow) || undefined, isPaved, this.isOnCaveRoof, this.isUnderground));
     this.grownGround = ground;
     this.grownNodes = nodes;
     this.grownCover = cover;
     this.grownLawn = lawn;
+    this.grownSunless = this.isUnderground;
   }
 
   /// Незачеплена правкою латка в обох та сама.
@@ -482,6 +515,9 @@ export class WorldStage {
     this.meadow = next;
   }
 }
+
+/// Брила чи кущ на склепінні сидять трохи нижче за саму землю.
+const ROOF_SLACK = 0.5;
 
 /// Стоять на землі всім дном, але не витоптують її догола, як діжка, скриня чи човен. Під возом, столом чи лавою трава росте й далі.
 const FULL_BOTTOMED: ReadonlySet<string> = new Set<PropModel>([

@@ -1,6 +1,6 @@
-import type { AmbientSoundKey } from "@/rules/game-atmosphere";
 import type { BlockNode, BridgeNode, LightStyle, RoofNode, StairsNode, TerrainPaint, WallNode, WaterStyle, WorldMaterial, WorldNode, WorldWeather, ZoneUse } from "@/rules/world3d/nodes";
 import { WORLD_PROPS } from "@/rules/world3d/props";
+import { LIGHT_STYLE_NAMES } from "@/rules/world3d/things";
 import type { GrowthChoice, GrowthMask } from "@/rules/world3d/edit/growth";
 import { KIND_NAMES } from "@/rules/world3d/edit/presets";
 import { fitRoofShape } from "@/rules/world3d/edit/roofs";
@@ -13,8 +13,8 @@ export const MATERIAL_NAMES: Record<WorldMaterial, string> = {
   crystal: "Кристал", glass: "Скло", cloth: "Тканина", bone: "Кістка", ash: "Попіл",
 };
 export const PAINT_NAMES = MATERIAL_NAMES as Record<TerrainPaint, string>;
-export const WATER_NAMES: Record<WaterStyle, string> = { river: "Річка", still: "Ставок", marsh: "Болото", lava: "Лава", fall: "Водоспад" };
-export const LIGHT_NAMES: Record<LightStyle, string> = { lantern: "Ліхтар", torch: "Смолоскип", candle: "Свічка", hearth: "Вогнище", crystal: "Кристал", bare: "Лише сяйво" };
+export const WATER_NAMES: Record<WaterStyle, string> = { river: "Річка", still: "Ставок", marsh: "Болото", lava: "Лава", acid: "Кислота", fall: "Водоспад" };
+export const LIGHT_NAMES: Record<LightStyle, string> = { ...LIGHT_STYLE_NAMES, bare: "Лише сяйво" };
 export const ZONE_NAMES: Record<ZoneUse, string> = { entrance: "Вхід", interior: "Усередині", difficult: "Важка місцевість", echo: "Відлуння", danger: "Небезпека", note: "Нотатка", portal: "Портал", descent: "Спуск", exit: "Вихід у сцену", trap: "Пастка", sound: "Звук" };
 export const ZONE_NOTES: Record<ZoneUse, string> = {
   entrance: "Тут стають герої, коли входять у світ. Без входу сцену не опублікувати.",
@@ -27,9 +27,8 @@ export const ZONE_NOTES: Record<ZoneUse, string> = {
   descent: "Веде лише в один бік: звідти сюди не повернутися.",
   exit: "Гравець просить перейти в іншу сцену, а переводите ви.",
   trap: "Гравці її не бачать. Хто ступить, спиниться на межі, а ви вирішите, що сталося.",
-  sound: "Звук наростає від краю до середини зони. Який саме, оберіть у вже поставленій зоні.",
+  sound: "Звук наростає від краю до середини зони.",
 };
-export const AMBIENT_NAMES: Record<AmbientSoundKey, string> = { rain: "Дощ", fire: "Вогнище", tavern: "Таверна", cave: "Печера", sea: "Море", battle: "Битва" };
 export const BLOCK_NAMES: Record<BlockNode["shape"], string> = { box: "Куб", round: "Колона", rock: "Скеля", wedge: "Пандус", cone: "Конус" };
 export const ROOF_NAMES: Record<RoofNode["shape"], string> = { gable: "Двосхилий", hip: "Чотирисхилий", shed: "Односхилий", vault: "Склепіння" };
 export const listRoofShapes = (material: WorldMaterial) => (Object.keys(ROOF_NAMES) as RoofNode["shape"][]).filter((shape) => fitRoofShape(shape, material) === shape).map((value) => ({ value, label: ROOF_NAMES[value] }));
@@ -38,7 +37,7 @@ export const TURN_NAMES: Record<StairsNode["turn"], string> = { none: "Прям�
 export const TRIM_NAMES: Record<NonNullable<WallNode["trim"]>, string> = { none: "Без оздоби", timber: "Фахверк", stone: "Кутовий камінь" };
 export const TOP_NAMES: Record<NonNullable<WallNode["top"]>, string> = { flat: "Рівний верх", crenels: "Зубці", rail: "Поруччя", broken: "Зруйнований" };
 export const WEATHER_NAMES: Record<WorldWeather, string> = { clear: "Ясно", rain: "Дощ", snow: "Сніг", fog: "Туман", ash: "Попіл" };
-export const SCULPT_NAMES: Record<SculptMode | "slope", string> = { raise: "Підняти", lower: "Опустити", smooth: "Згладити", flatten: "Вирівняти", terrace: "Тераси", slope: "Схил" };
+export const SCULPT_NAMES: Record<SculptMode | "slope", string> = { raise: "Підняти", lower: "Опустити", mountain: "Гора", smooth: "Згладити", flatten: "Вирівняти", terrace: "Тераси", slope: "Схил" };
 
 export const GROWTH_NAMES: Record<GrowthChoice, string> = {
   relief: "За рельєфом", paint: "За покриттям", keep: "Не міняти, лише густоту",

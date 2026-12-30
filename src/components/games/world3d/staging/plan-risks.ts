@@ -1,3 +1,4 @@
+import type { Hazard } from "@/rules/world3d/nodes";
 import type { WorldMoveMode } from "@/rules/world3d/path";
 import type { WorldTurnView } from "@/rules/world3d/protocol";
 import { listLeftReactors } from "@/rules/world3d/combat/reactors";
@@ -14,11 +15,18 @@ const MODE_NOTES: Record<WorldMoveMode, string | null> = {
   fly: "Політ",
 };
 
+const HAZARD_NOTES: Record<Hazard, string> = {
+  lava: "Крізь лаву, це небезпечно: шкоду визначає майстер",
+  acid: "Крізь кислоту, це небезпечно: шкоду визначає майстер",
+};
+
+export const listHazardRisks = ({ steps }: PlannedMove["plan"]) => [...new Set(steps.slice(1).flatMap(({ hazard }) => (hazard ? [HAZARD_NOTES[hazard]] : [])))];
+
 /// Чим загрожує показаний шлях. «Відступ» і реакції сайт не рахує, тож це попередження, а не заборона.
 export function listPlanRisks({ key, plan, mode }: Pick<PlannedMove, "key" | "plan" | "mode">, crew: Pick<ActorCrew, "find" | "list">, turn: WorldTurnView | null): string[] {
   const note = MODE_NOTES[mode];
   const crawls = (mode === "walk" || mode === "climb") && crew.find(key)?.person.conditions.includes("prone");
-  return [...(note ? [note] : []), ...(crawls ? ["Лежить: повзе, кожен фут коштує вдвічі"] : []), ...listTurnRisks({ key, plan }, crew, turn)];
+  return [...listHazardRisks(plan), ...(note ? [note] : []), ...(crawls ? ["Лежить: повзе, кожен фут коштує вдвічі"] : []), ...listTurnRisks({ key, plan }, crew, turn)];
 }
 
 function listTurnRisks({ key, plan }: Pick<PlannedMove, "key" | "plan">, crew: Pick<ActorCrew, "find" | "list">, turn: WorldTurnView | null): string[] {

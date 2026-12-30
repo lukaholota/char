@@ -38,6 +38,28 @@ describe("простір світу", () => {
     expect(walk([FLOOR, slab("gallery", [0, 4572, 0], [4000, 200, 4000])], [3000, 0, 0], [0, 4572, 0])).toEqual({ ok: false, reason: "blocked" });
   });
 
+  it("у викопаній ямі стоять на дні, спускаються сходами не дивом, а крізь стінку не видно", () => {
+    const land: TerrainNode = { id: "land", kind: "terrain", at: [-5000, 0, -5000], yaw: 0, cell: 1000, columns: 10, rows: 10, heights: new Array(121).fill(0), paint: new Array(121).fill(0) };
+    const pit: WorldNode = { id: "pit", kind: "cut", at: [0, -3048, 0], yaw: 0, size: [3000, 3348, 3000] };
+    const space = buildWorldSpace([land, pit]);
+    expect(space.listSurfaces(0, 0)).toEqual([{ y: -3048, supportId: "land", isDifficult: false, slope: 0 }]);
+    expect(space.findRayHit([0, 5000, 0], [0, -5000, 0])?.point[1]).toBeCloseTo(-3048, -1);
+    expect(walk([land, pit], [-1000, -3048, 0], [1000, -3048, 0]).ok).toBe(true);
+    expect(walk([land, pit], [3000, 0, 0], [0, -3048, 0]).ok).toBe(false);
+    expect(space.isRayClear([0, -1500, 0], [4000, -1500, 0], BLOCKS_SIGHT)).toBe(false);
+  });
+
+  it("здалеку й згори промінь влучає в ту саму землю, а над горою й повз мапу пролітає", () => {
+    const space = buildWorldSpace([{ id: "land", kind: "terrain", at: [0, 0, 0], cell: 2000, columns: 5, rows: 5, heights: Array.from({ length: 36 }, (_, corner) => (corner === 14 ? 4000 : 0)), paint: Array(36).fill(0) } as never]);
+    const hit = space.findRayHit([-45_000, 30_000, 3000], [15_000, -6000, 3000]);
+    expect(hit?.supportId).toBe("land");
+    expect(hit!.point[0]).toBeGreaterThan(1000);
+    expect(hit!.point[0]).toBeLessThan(5000);
+    expect(space.findRayHit([-80_000, 4500, 4000], [20_000, 4500, 4000])).toBeNull();
+    expect(space.findRayHit([-80_000, 1000, 50_000], [20_000, -1000, 50_000])).toBeNull();
+    expect(space.isRayClear([-20_000, 2000, 4000], [30_000, 2000, 4000])).toBe(false);
+  });
+
   it("під тонкою плитою немає другої підлоги: герой стає на верх, а не в бруківку", () => {
     const space = buildWorldSpace([FLOOR, slab("paving", [0, 50, 0], [4000, 500, 4000])]);
     expect(space.listSurfaces(0, 0).map((surface) => surface.supportId)).toEqual(["paving"]);

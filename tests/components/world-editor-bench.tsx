@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PerspectiveCamera, Scene } from "three";
 import { afterEach, beforeEach, vi } from "vitest";
+import { listHollowTiles } from "@/rules/world3d/hollow";
 import { readGround } from "@/components/games/world3d/build-terrain";
 import { EditorPanels, WorldEditor } from "@/components/games/world3d/editor";
 import { RockCut } from "@/components/games/world3d/rock-cut";
@@ -125,16 +126,17 @@ function openSession(server: DraftServer, myUserId: number) {
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   const stage = {
-    scene: new Scene(), space: buildWorldSpace(server.published.nodes), world: { show: vi.fn(), findPart: vi.fn(), ground: readGround([]) }, rock: new RockCut(),
-    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { yaw: 0, pitch: 0.8, target: { x: 0, y: 0, z: 0 } } },
+    scene: new Scene(), space: buildWorldSpace(server.published.nodes), world: { show: vi.fn(), findPart: vi.fn(), ground: readGround([]), land: { get hollowTiles() { return listHollowTiles(server.published.nodes); } } }, rock: new RockCut(),
+    shared: { uDeep: { value: 0.055 } }, cutaway: { show: vi.fn(), findTopLimit: () => Infinity, isWhole: false }, rig: { camera, now: { distance: 28 }, want: { yaw: 0, pitch: 0.8, target: { x: 0, y: 0, z: 0 } }, look: vi.fn() },
   };
+  Object.defineProperty(stage, "walkSpace", { get: () => stage.space });
   const hud = createWorldHudStore();
   hud.setState({ actors: server.actors });
   stage.scene.environmentIntensity = 0.3;
   const sync = { document: server.published, snapshot: { actors: server.actors, runtime: EMPTY_RUNTIME }, refresh: async () => { sync.document = server.published; hud.setState({ actors: server.actors }); sync.snapshot.actors = server.actors; } };
   return {
-    context: { world: { sessionId: 1, sceneId: 2 }, readView: () => ({ myUserId, scenes: CAMPAIGN_SCENES }), hud, overlay: document.createElement("div"), host: Object.defineProperties(document.createElement("div"), { clientWidth: { value: SCREEN.width }, clientHeight: { value: SCREEN.height } }), readSize: () => SCREEN },
-    stage, sync, crew: { find: () => null }, navigator: { mode: "free", setMode: vi.fn(), lookAt: vi.fn() }, wake: vi.fn(), takeTool: vi.fn(),
+    context: { world: { sessionId: 1, sceneId: 2 }, readView: () => ({ myUserId, scenes: CAMPAIGN_SCENES, members: [], viewedSceneId: 2 }), hud, overlay: document.createElement("div"), host: Object.defineProperties(document.createElement("div"), { clientWidth: { value: SCREEN.width }, clientHeight: { value: SCREEN.height } }), readSize: () => SCREEN },
+    stage, sync, crew: { find: () => null, list: () => [] }, navigator: { mode: "free", setMode: vi.fn(), lookAt: vi.fn() }, wake: vi.fn(), takeTool: vi.fn(),
     showPreview: vi.fn((shown: WorldDocument | null) => { stage.space = buildWorldSpace((shown ?? server.published).nodes); }),
   };
 }

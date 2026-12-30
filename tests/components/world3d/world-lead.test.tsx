@@ -63,7 +63,7 @@ describe("«Що тут є» під довгим дотиком", () => {
     camera.position.set(-7.6, 14, 14);
     camera.lookAt(-7.6, 0, 5);
     camera.updateMatrixWorld();
-    const stage = { space: buildWorldSpace(nodes), rig: { camera }, cutaway: { findTopLimit: (id: string) => (id === "upper" ? -Infinity : Infinity) }, rock: new RockCut(), world: {} };
+    const stage = { nodes, space: buildWorldSpace(nodes), rig: { camera }, cutaway: { findTopLimit: (id: string) => (id === "upper" ? -Infinity : Infinity) }, rock: new RockCut(), world: {} };
     const picker = new WorldPicker(stage as never, { list: () => [] } as never, () => []);
     under.value = picker.listAll({ x: 400, y: 300 }, { width: 800, height: 600 });
     hands.menu({ x: 400, y: 300 });
@@ -107,7 +107,7 @@ describe("вибір цілі кидка", () => {
     camera.lookAt(0, 0.9, 0);
     camera.updateMatrixWorld();
     const list = () => actors.map(({ key, spot: [px, y, z] }) => ({ key, spot: new Vector3(px, y, z), radius: 0.4, place: { visible: true }, figure: { height: 1.8 } }));
-    const stage = { rig: { camera }, cutaway: { findTopLimit: () => Infinity }, space: { findRayHit: () => null }, rock: new RockCut(), world: {} };
+    const stage = { nodes: [], rig: { camera }, cutaway: { findTopLimit: () => Infinity }, space: { ladders: [], findRayHit: () => null }, rock: new RockCut(), world: {} };
     const { tap } = openHands();
     tap(new WorldPicker(stage as never, { list } as never, () => []).listAll({ x, y: 300 }, { width: 800, height: 600 }));
     return useMapTargetingStore.getState().targeting?.picks.map((pick) => (pick as unknown as { key: string }).key);
@@ -125,6 +125,16 @@ describe("вибір цілі кидка", () => {
 
   it("дотик лише в себе вибирає себе", () => {
     expect(pickOnScreen(false, [HERO])).toEqual(["hero:1"]);
+  });
+});
+
+describe("картка героя після переходу", () => {
+  it("перехід вибирає героя тихо, а дотик по ньому відкриває картку", () => {
+    const { tap, hud } = openHands();
+    tap(toGround(FAR));
+    expect(hud.getState()).toMatchObject({ selectedKey: "hero:1", isCardQuiet: true });
+    tap(toActor("hero:1"));
+    expect(hud.getState()).toMatchObject({ selectedKey: "hero:1", isCardQuiet: false });
   });
 });
 
@@ -187,6 +197,35 @@ describe("шлях через точки", () => {
     await vi.waitFor(() => expect(table.hud.getState()).toMatchObject({ isBusy: false, plan: null, problem: "Далі не пройти" }));
     table.hands.refresh();
     expect(table.hud.getState().problem).toBe("Далі не пройти");
+  });
+
+  it("поки хід летить на сервер, картку «Іти» ховає, а після відмови зайнятого столу вертає", async () => {
+    quick.isOn = true;
+    const { hud, sync, tap } = openHands();
+    const pending = Promise.withResolvers<null>();
+    sync.order = () => pending.promise as never;
+    tap(toGround(FAR));
+    expect(hud.getState().isGoing).toBe(true);
+    pending.resolve(null);
+    await vi.waitFor(() => expect(hud.getState().isGoing).toBe(false));
+    expect(hud.getState().plan).not.toBeNull();
+  });
+
+  it("крізь лаву швидкий рух сам не веде: показує небезпеку й чекає «Іти»", async () => {
+    quick.isOn = true;
+    const floor: WorldNode = { id: "floor", kind: "slab", at: [0, 0, 0], yaw: 0, size: [40_000, 300, 40_000], material: "planks", holes: [] };
+    const lava: WorldNode = { id: "lava", kind: "water", style: "lava", at: [0, 100, 5900], yaw: 0, size: [40_000, 300, 800] };
+    const { crew, hands, hud, orders, tap } = openHands(null, [floor, lava]);
+    const findStride = vi.spyOn(crew, "findStride").mockReturnValue({ at: YARD, leftMs: 0 });
+    tap(toGround(FAR));
+    await vi.waitFor(() => expect(hud.getState().plan?.risks).toContain("Крізь лаву, це небезпечно: шкоду визначає майстер"));
+    expect(orders).toHaveLength(0);
+    /// Хода закінчилась: картка перераховується, і «Іти» не шле «з пів дороги», яке сервер уже відхилить.
+    findStride.mockReturnValue(null);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    await hands.confirmMove();
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).not.toHaveProperty("from");
   });
 
   it("зайнятий стіл лишає маршрут, а «Повторити» надсилає той самий рух", async () => {

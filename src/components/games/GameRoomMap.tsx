@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useAimReturnOnLeave } from "@/lib/components/game/useAimReturnOnLeave";
+import { GAME_SCENE_LIMITS } from "@/rules/game-scenes";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { CombatTracker, PartyPortraits } from "./CombatTracker";
-import { ScenesButton } from "./GameScenesCard";
+import { AddSceneButton, ScenesButton } from "./GameScenesCard";
 import { SceneToWorldButton } from "./SceneToWorldButton";
 import { useTokenMoves } from "./HeroTokens";
 import { MapBoard } from "./MapBoard";
@@ -126,7 +127,7 @@ function PickHeroHint({ view }: { view: GameSessionView }) {
   if (view.myRole !== "PLAYER" || view.myPersId !== null || view.isArchived) return null;
   return (
     <div className="m-2 mb-0 flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/60 py-1 pl-3 pr-1">
-      <p className="min-w-0 flex-1 basis-40 text-sm text-slate-300">Оберіть персонажа — і на мапі зʼявиться ваш токен.</p>
+      <p className="min-w-0 flex-1 basis-40 text-sm text-slate-300">Оберіть персонажа — і на мапі зʼявиться ваш герой.</p>
       <Button type="button" variant="outline" onClick={() => showRoomTab("hero")} className="h-11 gap-2 px-3">
         <UserRound className="h-4 w-4" aria-hidden />
         Обрати
@@ -139,9 +140,13 @@ function EmptyMap({ view, canEditMap }: { view: GameSessionView; canEditMap: boo
   const text = canEditMap
     ? view.viewedSceneId === null ? "Відкрийте або додайте сцену, щоб побачити мапу." : "У цій сцені ще немає мапи. Додайте її в налаштуваннях сцени."
     : view.myRole === "GM" ? "Мапи в цій кампанії немає." : "Майстер ще не показав мапу";
+  const canAddScene = canEditMap && view.viewedSceneId === null && view.scenes.length < GAME_SCENE_LIMITS.perRoom;
   return (
     <div className="grid min-h-40 flex-1 place-items-center rounded-2xl border border-dashed border-white/20 p-4">
-      <p className="max-w-sm text-center text-sm text-slate-300">{text}</p>
+      <div className="flex flex-col items-center gap-3">
+        <p className="max-w-sm text-center text-sm text-slate-300">{text}</p>
+        {canAddScene ? <AddSceneButton view={view} /> : null}
+      </div>
     </div>
   );
 }

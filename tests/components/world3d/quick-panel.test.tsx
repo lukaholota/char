@@ -24,6 +24,7 @@ const takeTool = vi.fn();
 const onPerson = vi.fn();
 const startPlacing = vi.fn();
 const onHero = vi.fn();
+const lookAt = vi.fn();
 const lamp: WorldNode = { id: "lamp", at: [0, 0, 0], yaw: 0, kind: "light", style: "lantern", name: "Ліхтар", color: "#ffffff", intensity: 1, range: 5000 } as unknown as WorldNode;
 const block = (id: string, group: string): WorldNode => ({ id, at: [0, 0, 0], yaw: 0, kind: "block", size: [1000, 1000, 1000], material: "planks", shape: "box", group });
 const CREATURES = [4, 5].map((id) => ({ id, label: `Гоблін ${id}`, imageUrl: null, borderColor: null, controllerHeroId: null, isDown: false, conditions: [] }));
@@ -31,7 +32,7 @@ const HERO = { heroId: 1, persId: 7, persName: "Каель", lifeState: { kind: 
 const showPanel = (Panel: typeof AddPanel, nodes: WorldNode[], hiddenGroups: { group: string | null; count: number }[] = [], { people = {}, placed = [] as string[] } = {}) => {
   const hud = createWorldHudStore();
   hud.setState({ nodes, actors: placed.map((key) => ({ key })) as never });
-  const session = { hands: { send, startPlacing }, takeTool, sync: { snapshot: { hiddenGroups } }, context: { world: { sessionId: 1, sceneId: 5 } } } as unknown as WorldSession;
+  const session = { hands: { send, startPlacing }, takeTool, navigator: { lookAt }, sync: { snapshot: { hiddenGroups }, document: { settings: { hour: 18.5, isUnderground: false, levels: [] } } }, context: { world: { sessionId: 1, sceneId: 5 } } } as unknown as WorldSession;
   render(<Panel view={{ members: [], creatures: [], scenes: [{ id: 5, name: "Млин" }, { id: 6, name: "Печера" }], ...people } as unknown as GameSessionView} session={session} hud={hud} onPerson={onPerson} onHero={onHero} onClose={() => {}} />);
   return hud;
 };
@@ -90,7 +91,7 @@ it("друга збірка має номер у рядку, поставлен�
   act(() => hud.setState({ nodes }));
   expect(screen.getByRole("button", { name: /Поставлено: Барикада 2/ })).toBeTruthy();
   cleanup();
-  render(<ScenePanel session={{ hands: { send }, sync: { snapshot: {} } } as unknown as WorldSession} hud={hud} onClose={() => {}} />);
+  render(<ScenePanel session={{ hands: { send }, sync: { snapshot: {}, document: { settings: { hour: 18.5, isUnderground: false, levels: [] } } } } as unknown as WorldSession} hud={hud} onClose={() => {}} />);
   await tap("Прибрати «Барикада 2»");
   expect(screen.getByRole("button", { name: /Прибрано: Барикада 2/ })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Групи обʼєктів" })).toBeNull();
@@ -111,7 +112,7 @@ it("перехід на іншу сцену — без другого місця
 
 it("світло й групи: дія, стан і скасування; сховане стоїть першим і його видно майстрові", async () => {
   showPanel(ScenePanel, [lamp, block("a", "Вежа"), block("b", "Вежа")], [{ group: "Міст", count: 4 }, { group: null, count: 1 }]);
-  await tap("Загасити «Ліхтар»");
+  await tap("Загасити «Ліхтар, Інше»");
   await tap(/Скасувати/);
   await tap("Сховати групу «Вежа»");
   await tap("Показати групу «Міст»");
@@ -125,10 +126,27 @@ it("світло й групи: дія, стан і скасування; схо
   ]);
 });
 
+it("однакові світильники розрізняються за місцем і номером, а дотик по назві веде камеру до них", async () => {
+  const candle = (id: string, group: string, y: number) => ({ id, at: [1000, y, 2000], yaw: 0, kind: "light", style: "candle", color: 1, power: 1, reach: 5000, group }) as WorldNode;
+  showPanel(ScenePanel, [candle("one", "Таверна", 1000), candle("two", "Таверна", 1000), candle("three", "Хата", 1000)]);
+  expect(screen.getByRole("region", { name: "Світло · Таверна" }).textContent).toMatch(/Свічка 1.*Свічка 2/);
+  expect(screen.getByRole("button", { name: "Загасити «Свічка, Хата»" })).toBeTruthy();
+  await tap(/^Свічка 2/);
+  expect(lookAt).toHaveBeenCalledWith([1000, 1000, 2000], { distance: 10 });
+});
+
+it("майстер міняє час доби за столом і повертає попередній", async () => {
+  showPanel(ScenePanel, []);
+  expect(screen.getByRole("radio", { name: "Вечір" }).getAttribute("aria-checked")).toBe("true");
+  await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Ніч" })));
+  await tap(/Скасувати/);
+  expect(send.mock.calls.map(([order]) => order)).toEqual([{ kind: "hour", hour: 23 }, { kind: "hour", hour: null }]);
+});
+
 it("відмова сервера не обіцяє скасування", async () => {
   showPanel(ScenePanel, [lamp]);
   send.mockResolvedValue(null);
-  await tap("Загасити «Ліхтар»");
+  await tap("Загасити «Ліхтар, Інше»");
   expect(screen.queryByRole("button", { name: /Скасувати/ })).toBeNull();
 });
 

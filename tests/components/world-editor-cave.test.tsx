@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorldEditor } from "@/components/games/world3d/editor";
 import type { PointerTool } from "@/components/games/world3d/session/world-extension";
 import { findGroundHeight, sculptTerrain } from "@/rules/world3d/edit/terrain-brush";
@@ -13,6 +13,8 @@ import { countKind, prepareEditorBench, press } from "./world-editor-bench";
 const plain = buildWorldFromTemplate("empty");
 const bench = prepareEditorBench({ ...plain, settings: { ...plain.settings, isUnderground: true } });
 const { openEditor } = bench;
+
+beforeEach(() => vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} }));
 
 const listLand = (editor: WorldEditor) => editor.document.nodes.filter((node): node is TerrainNode => node.kind === "terrain");
 const readFloor = (editor: WorldEditor, x: number, z: number) => findGroundHeight(listLand(editor), x, z) ?? NaN;
@@ -246,13 +248,15 @@ describe("інструмент «Печера»", () => {
     expect(place([-1000, 1000, 4000], [1000, 1000, 4000])).toBe(1000);
   });
 
-  it("просто неба панель пояснює, де ввімкнути підземелля, і землі не чіпає", async () => {
+  it("просто неба печера лягає під землю окремим шаром, а саму землю не чіпає", async () => {
     const editor = await openCave();
     act(() => void editor.commit("Небо", { settings: { ...editor.document.settings, isUnderground: false } }));
-    expect(screen.getByText(/Увімкніть «Під землею, без неба»/)).toBeTruthy();
-    const { nodes } = editor.document;
+    expect(screen.getByText(/Печера під горою/)).toBeTruthy();
+    const land = editor.document.nodes.filter(({ kind }) => kind === "terrain");
     tap(editor, [0, 0, 0]);
-    expect(editor.document.nodes).toBe(nodes);
+    expect(editor.document.nodes.filter(({ kind }) => kind === "terrain")).toEqual(land);
+    expect(editor.document.nodes.some(({ kind }) => kind === "hollow")).toBe(true);
+    expect(editor.state.notice?.text).toMatch(/замало землі/);
   });
 });
 
@@ -312,7 +316,7 @@ describe("вигляд під землею", () => {
     drag(editor, [-10_000, 0, -8000], [10_000, 0, 8000]);
     act(() => void editor.commit("Яма", { put: sculptTerrain(listLand(editor), "lower", { center: [5500, 0, 4000], radius: 2500, hardness: 0.5, strength: 900 }) }));
     expect(readFloor(editor, 5000, 4000)).toBeLessThan(-700);
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style }));
     drag(editor, [-6000, 0, -4500], [6000, 0, 4500]);
     const [water] = editor.document.nodes.filter((node) => node.kind === "water");

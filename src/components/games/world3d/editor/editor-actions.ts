@@ -1,4 +1,4 @@
-import type { WorldNode } from "@/rules/world3d/nodes";
+import { isLand, type WorldNode } from "@/rules/world3d/nodes";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import { dropToSurface } from "@/rules/world3d/edit/dependents";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
@@ -19,8 +19,8 @@ import type { WorldEditor } from "./world-editor";
 
 const buildClipboardKey = (editor: WorldEditor) => `world3d:clipboard:${editor.session.context.readView().myUserId}`;
 
-const listFree = (editor: WorldEditor) => editor.listSelected().filter((node) => !node.isLocked && node.kind !== "terrain");
-const listWhole = (editor: WorldEditor, chosen = editor.listSelected()) => addOwnLights(editor.document.nodes, chosen.filter(({ kind }) => kind !== "terrain"));
+const listFree = (editor: WorldEditor) => editor.listSelected().filter((node) => !node.isLocked && !isLand(node));
+const listWhole = (editor: WorldEditor, chosen = editor.listSelected()) => addOwnLights(editor.document.nodes, chosen.filter((node) => !isLand(node)));
 /// Вибір знімається, щойно беруть «Заготовки», тож беремо те, що було вибране перед тим.
 export const listForPrefab = (editor: WorldEditor) => listWhole(editor, editor.findNodes(editor.state.selection.length ? editor.state.selection : editor.state.left));
 

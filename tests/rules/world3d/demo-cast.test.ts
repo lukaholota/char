@@ -21,9 +21,12 @@ describe.each(Object.keys(DEMO_CASTS) as DemoTemplate[])("демо-склад «
     expect(cast.every(({ at }) => space.isBodyClear(at, { radius: 200, height: 500 }))).toBe(true);
   });
 
-  it("показує всі різні моделі й лишає майстрові місце", () => {
+  it.runIf(template === "mill" || template === "salt")("показує всі різні моделі", () => {
     const shown = new Set(wanted);
     expect(listModelledCreatureKeys().filter((key) => !shown.has(key) && !SAME_LOOK.includes(key))).toEqual([]);
+  });
+
+  it("знає кожну істоту й лишає майстрові місце", () => {
     expect(wanted.filter((key) => !findEntry(key))).toEqual([]);
     expect(cast.length).toBeLessThanOrEqual(MAP_CREATURE_LIMITS.perScene - 10);
   });

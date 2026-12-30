@@ -24,7 +24,7 @@ export function ScenesButton({ view }: { view: GameSessionView }) {
   const opened = view.scenes.find((scene) => scene.id === view.viewedSceneId);
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setIsOpen(true)} aria-haspopup="dialog" className="h-11 min-w-0 max-w-[60%] gap-2 px-3">
+      <Button type="button" variant="outline" onClick={() => setIsOpen(true)} aria-haspopup="dialog" className="h-11 min-w-0 max-w-[min(60vw,18rem)] gap-2 px-3">
         <Layers className="h-4 w-4 shrink-0" aria-hidden />
         <span className="truncate">{opened?.name ?? "Сцени"}</span>
         <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
@@ -35,6 +35,20 @@ export function ScenesButton({ view }: { view: GameSessionView }) {
           <GameScenesCard view={view} onSceneOpened={() => setIsOpen(false)} />
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/// Порожній стіл пропонує дію одразу, а не відсилає до меню сцен.
+export function AddSceneButton({ view }: { view: GameSessionView }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" onClick={() => setIsOpen(true)} aria-haspopup="dialog" className="h-12 gap-2 px-5 text-base">
+        <Plus className="h-4 w-4" aria-hidden />
+        Додати сцену
+      </Button>
+      <SceneFormDialog sessionId={view.id} scene={null} folders={listSceneFolders(view.scenes).filter(Boolean)} canBuildWorlds={view.canBuildWorlds} isFightRunning={view.combat !== null} open={isOpen} onOpenChange={setIsOpen} />
     </>
   );
 }
@@ -56,7 +70,7 @@ export function GameScenesCard({ view, onSceneOpened }: { view: GameSessionView;
       {view.scenes.length === 0 ? <EmptyScenes onAdd={() => setFormTarget({ scene: null })} /> : (
         <SceneFolders view={view} onEdit={(scene) => setFormTarget({ scene })} onOpened={onSceneOpened} />
       )}
-      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} folders={listSceneFolders(view.scenes).filter(Boolean)} canBuildWorlds={view.canBuildWorlds} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} />
+      <SceneFormDialog sessionId={view.id} scene={formTarget?.scene ?? null} folders={listSceneFolders(view.scenes).filter(Boolean)} canBuildWorlds={view.canBuildWorlds} isFightRunning={view.combat !== null} open={formTarget !== null} onOpenChange={(isOpen) => !isOpen && setFormTarget(null)} onSceneOpened={onSceneOpened} />
     </section>
   );
 }

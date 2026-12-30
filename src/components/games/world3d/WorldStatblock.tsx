@@ -40,7 +40,7 @@ function StatblockPanel({ creature, sessionId, controls, isAiming, onClose }: Pa
   const [tab, setTab] = useState<"sheet" | "token">("sheet");
   return (
     <ToolPanel title={creature.label} onClose={onClose} keepsOnEscape={isAiming}>
-      {controls.size ? <Segmented label="Розділ" value={tab} options={[{ value: "sheet", label: "Статблок" }, { value: "token", label: "Токен" }]} onChange={setTab} /> : null}
+      {controls.size ? <Segmented label="Розділ" value={tab} options={[{ value: "sheet", label: "Статблок" }, { value: "token", label: "Фігурка" }]} onChange={setTab} /> : null}
       {tab === "sheet" ? <CreatureSheet creature={creature} controls={controls} /> : <CreatureTokenSettings creature={creature} sessionId={sessionId} controls={controls} />}
     </ToolPanel>
   );

@@ -47,6 +47,7 @@ const BEDS: Record<PondPlan["style"], { shoal: TerrainPaint; bed: TerrainPaint }
   still: { shoal: "sand", bed: "gravel" },
   marsh: { shoal: "mud", bed: "mud" },
   lava: { shoal: "ash", bed: "rock" },
+  acid: { shoal: "ash", bed: "rock" },
 };
 
 const findTurn = (from: number, to: number) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));

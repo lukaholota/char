@@ -20,7 +20,7 @@ const buildPicker = (things: readonly WorldThing[], wallMm: number) => {
   camera.lookAt(0, 1, 0);
   camera.updateMatrixWorld();
   const hit = { share: wallMm / WAY_MM, point: [0, 1000, 8000 - wallMm], supportId: "box" };
-  const space = { findRayHit: (_from: unknown, _to: unknown, findTop: (id: string) => number) => (findTop("box") < 0 ? null : hit), findSurfaceNear: () => ({ supportId: "floor", y: 1000 }), listSurfaces: () => [] };
+  const space = { findRayHit: (_from: unknown, _to: unknown, findTop: (id: string) => number) => (findTop("box") < 0 ? null : hit), findSurfaceNear: () => ({ supportId: "floor", y: 1000 }), listSurfaces: () => [], ladders: [] };
   const stage = { rig: { camera }, cutaway: { findTopLimit: () => Infinity }, space, rock: new RockCut(), world: {} } as unknown as WorldStage;
   return new WorldPicker(stage, { list: () => [] } as unknown as ActorCrew, () => things);
 };

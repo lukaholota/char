@@ -62,6 +62,16 @@ describe("ризики шляху у свій хід", () => {
     expect(describeWalk(field, { ...TURN, key: "creature:9" })).toEqual(["Зараз не ваш хід"]);
   });
 
+  it("попереджає про лаву на шляху, але не тому, хто з неї виходить", () => {
+    const listRisks = (hazards: ("lava" | undefined)[]) => {
+      const steps = hazards.map((hazard, index) => ({ at: [toMm(index * 5), 0, 0] as Vec3Mm, costMm: toMm(index * 5), slowdown: null, hazard }));
+      const crew = { list: () => [], find: () => null };
+      return listPlanRisks({ key: "hero:1", mode: "walk", plan: { steps, costMm: toMm(10), stop: null, turns: 1, isOffGround: false } }, crew as unknown as Parameters<typeof listPlanRisks>[1], null);
+    };
+    expect(listRisks([undefined, "lava", "lava"])).toEqual(["Крізь лаву, це небезпечно: шкоду визначає майстер"]);
+    expect(listRisks(["lava", undefined, undefined])).toEqual([]);
+  });
+
   it("називає спосіб руху, навіть поза боєм", () => {
     const describeWay = (mode: WorldMoveMode) => describeWalk([place("hero:1", 0)], null, mode);
     expect(describeWay("jump")).toEqual(["Стрибок"]);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { isWall } from "@/rules/world3d/edit/building";
 import { findNodeBox, listBoxCorners } from "@/rules/world3d/edit/node-box";
@@ -14,22 +14,19 @@ import { useEditor, useEditorState } from "./use-editor";
 
 const ACTIONS = MAIN_TOOLS.filter(({ id }) => id === "opening" || id === "roof");
 
-/// Двері, вікно й дах біля самої стіни: вибраної або щойно зведеної.
+/// Двері, вікно й дах біля вибраної стіни.
 export function WallBar({ className }: { className: string }) {
   const editor = useEditor();
   const bar = useRef<HTMLDivElement>(null);
   const isIdle = useEditorState((state) => !state.isSampling && !state.isLinking && !state.isLooking);
   const isSelecting = useEditorState((state) => state.tool === "select");
-  const isBuilding = useEditorState((state) => state.tool === "room" || state.tool === "wall");
   const isOpeningChosen = useEditorState((state) => state.openingId !== null);
   const selection = useEditorState((state) => state.selection);
-  const placed = useEditorState((state) => state.placed);
   const nodes = useEditorState((state) => state.document.nodes);
   const wall = useMemo(() => {
-    if (!isIdle || isOpeningChosen) return null;
-    if (isSelecting) return selection.length === 1 ? listOpenWalls(nodes, selection)[0] ?? null : null;
-    return isBuilding ? findNearestWall(editor, listOpenWalls(nodes, placed)) : null;
-  }, [editor, isIdle, isOpeningChosen, isSelecting, isBuilding, selection, placed, nodes]);
+    if (!isIdle || isOpeningChosen || !isSelecting || selection.length !== 1) return null;
+    return findOpenWall(nodes, selection[0]);
+  }, [isIdle, isOpeningChosen, isSelecting, selection, nodes]);
 
   /// Камера рухається повз React, тож місце смужки звіряємо щокадру, поки її видно.
   useEffect(() => {
@@ -39,7 +36,6 @@ export function WallBar({ className }: { className: string }) {
       frame = requestAnimationFrame(follow);
       const plate = bar.current;
       if (!plate) return;
-      plate.style.visibility = editor.tool.isDrawing ? "hidden" : "visible";
       const { x, y } = findBarSpot(editor, wall, plate);
       plate.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     };
@@ -48,19 +44,14 @@ export function WallBar({ className }: { className: string }) {
   }, [editor, wall]);
 
   if (!wall) return null;
-  const act = (preset: "door" | "window" | undefined, { detail }: MouseEvent) => {
+  const act = (preset: "door" | "window" | undefined) => {
     if (!preset) return coverWall(editor, wall);
-    /// Після кімнати стіну ще вказують курсором; з клавіатури навести нема чим, тож отвір стає одразу.
-    if (isBuilding && detail > 0) {
-      editor.setOptions("opening", { preset });
-      return editor.chooseTool("opening");
-    }
     if (cutOpening(editor, wall, preset, findTouched(editor, wall))) editor.store.setState({ touched: null });
   };
   return (
     <div ref={bar} role="toolbar" aria-label="Що додати до стіни" className={cn(className, "absolute left-0 top-0 z-10 flex gap-0.5 p-0.5")}>
       {ACTIONS.map(({ label, icon: Icon, preset }) => (
-        <button key={label} type="button" onClick={(event) => act(preset, event)} className="flex h-[3.25rem] w-16 flex-col items-center justify-center gap-0.5 rounded-xl text-xs text-slate-100 hover:bg-white/10">
+        <button key={label} type="button" onClick={() => act(preset)} className="flex h-[3.25rem] w-16 flex-col items-center justify-center gap-0.5 rounded-xl text-xs text-slate-100 hover:bg-white/10">
           <Icon className="h-6 w-6" aria-hidden />
           {label}
         </button>
@@ -69,15 +60,8 @@ export function WallBar({ className }: { className: string }) {
   );
 }
 
-function listOpenWalls(nodes: EditorState["document"]["nodes"], ids: readonly string[]): WallNode[] {
-  const wanted = new Set(ids);
-  return nodes.filter(isWall).filter(({ id, top, isLocked }) => wanted.has(id) && top !== "rail" && !isLocked);
-}
-
-/// Найближча до майстра — та, що найнижче на екрані.
-function findNearestWall(editor: WorldEditor, walls: readonly WallNode[]): WallNode | null {
-  const measureDrop = ({ at }: WallNode) => editor.eye.toScreen(at)?.y ?? -Infinity;
-  return walls.reduce<WallNode | null>((best, wall) => (best && measureDrop(best) >= measureDrop(wall) ? best : wall), null);
+function findOpenWall(nodes: EditorState["document"]["nodes"], id: string): WallNode | null {
+  return nodes.filter(isWall).find((wall) => wall.id === id && wall.top !== "rail" && !wall.isLocked) ?? null;
 }
 
 function findBarSpot(editor: WorldEditor, wall: WallNode, plate: HTMLElement) {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ABILITY_KEYS } from "@/rules/feat-grants";
-import { AMBIENT_SOUNDS } from "@/rules/game-atmosphere";
+import { AMBIENT_SOUNDS, isOwnSoundKey, type OwnSoundKey } from "@/rules/game-atmosphere";
 import { TOKEN_CONDITION_LABELS, type RuleConditionKey } from "@/rules/token-conditions";
 import { DAMAGE_TYPE_KEYS } from "@/rules/types";
 import { BIOME_CODES, BLOCK_PICTURE, DENSITY_CODES, GROWTH_SEED_LIMIT, LIGHT_STYLES, PAINT_CODES, STAIR_TURNS, TERRAIN_PAINTS, TRAP_DIE_SIDES, UNDERLAY_AUDIENCES, WATER_STYLES, WEATHERS, WORLD_LIMITS, WORLD_MATERIALS, WORLD_SIGHTS, ZONE_SOUND_REACH_MM, ZONE_USES, type WallNode, type WallOpening, type WorldNode, type WorldSettings } from "./nodes";
@@ -43,7 +43,8 @@ const trap = z.strictObject({
   condition: z.enum(Object.keys(TOKEN_CONDITION_LABELS) as RuleConditionKey[]).optional(),
   isHalfOnSave: z.literal(true).optional(),
 });
-const sound = z.strictObject({ key: z.enum(AMBIENT_SOUNDS), volume: z.number().int().min(0).max(100), reachMm: length(ZONE_SOUND_REACH_MM, 0) });
+const soundKey = z.union([z.enum(AMBIENT_SOUNDS), z.custom<OwnSoundKey>(isOwnSoundKey)]);
+const sound = z.strictObject({ key: soundKey, volume: z.number().int().min(0).max(100), reachMm: length(ZONE_SOUND_REACH_MM, 0) });
 
 const lean = z.number().min(-TILT_LIMIT).max(TILT_LIMIT).refine((degrees) => Number.isInteger(Math.round(degrees * 1e6) / 1e5));
 const stretch = z.number().min(0.6).max(1.6);
@@ -53,12 +54,17 @@ const frameEdge = z.number().int().min(0).max(1000);
 const frameSide = z.number().int().min(1).max(1000);
 const pictureFrame = z.tuple([frameEdge, frameEdge, frameSide, frameSide]).refine(([left, top, width, height]) => left + width <= 1000 && top + height <= 1000);
 
+const grid = {
+  cell: length(4000, 250), columns: z.number().int().min(1).max(WORLD_LIMITS.terrainSide - 1), rows: z.number().int().min(1).max(WORLD_LIMITS.terrainSide - 1),
+  heights: z.array(level).max(WORLD_LIMITS.terrainSide ** 2), paint: cellCodes,
+};
+
 const node = z.discriminatedUnion("kind", [
   z.strictObject({
-    ...base, kind: z.literal("terrain"), cell: length(4000, 250), columns: z.number().int().min(1).max(WORLD_LIMITS.terrainSide - 1), rows: z.number().int().min(1).max(WORLD_LIMITS.terrainSide - 1),
-    heights: z.array(level).max(WORLD_LIMITS.terrainSide ** 2), paint: cellCodes,
+    ...base, kind: z.literal("terrain"), ...grid,
     growth: z.strictObject({ seed: z.number().int().min(0).max(GROWTH_SEED_LIMIT), biomes: cellCodes, density: cellCodes }).optional(),
   }),
+  z.strictObject({ ...base, kind: z.literal("hollow"), ...grid }),
   z.strictObject({ ...base, kind: z.literal("cut"), size: box() }),
   z.strictObject({ ...base, kind: z.literal("water"), size: box(512_000, 60_000, 512_000), style: z.enum(WATER_STYLES) }),
   z.strictObject({ ...base, kind: z.literal("slab"), size: box(), material, holes: z.array(hole).max(WORLD_LIMITS.holes), isRound: flag }),
@@ -105,7 +111,7 @@ export function parseWorldNode(value: unknown): WorldNode | null {
   const result = node.safeParse(value);
   if (!result.success) return null;
   const parsed = result.data as WorldNode;
-  if (parsed.kind === "terrain") return isTerrainWhole(parsed) ? parsed : null;
+  if (parsed.kind === "terrain" || parsed.kind === "hollow") return isTerrainWhole(parsed) ? parsed : null;
   return parsed.kind !== "wall" || isWallWhole(parsed) ? parsed : null;
 }
 
@@ -118,7 +124,9 @@ const hidesDoorInRuin = ({ top, openings }: WallNode) => top === "broken" && ope
 export const isWallWhole = (wall: WallNode) => !hidesDoorInRuin(wall) && areOpeningsWhole(wall);
 const areOpeningsWhole = ({ size, openings }: WallNode) => new Set(openings.map(({ id: key }) => key)).size === openings.length && openings.every((opening) => isOpeningInside(size, opening));
 
-function isTerrainWhole({ heights, paint, growth, columns, rows }: Extract<WorldNode, { kind: "terrain" }>): boolean {
+function isTerrainWhole(land: Extract<WorldNode, { kind: "terrain" | "hollow" }>): boolean {
+  const { heights, paint, columns, rows } = land;
+  const growth = land.kind === "terrain" ? land.growth : undefined;
   const isCoded = (cells: string, codes: string) => cells.length === columns * rows && [...cells].every((code) => codes.includes(code));
   return heights.length === (columns + 1) * (rows + 1) && isCoded(paint, PAINT_CODES.slice(0, TERRAIN_PAINTS.length)) && (!growth || (isCoded(growth.biomes, BIOME_CODES) && isCoded(growth.density, DENSITY_CODES)));
 }

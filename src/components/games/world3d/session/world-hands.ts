@@ -1,3 +1,4 @@
+import { findLadderEnd } from "@/rules/world3d/movement/walk-graph";
 import { toast } from "sonner";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { cancelMapTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
@@ -10,6 +11,7 @@ import { formatFeet, rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
 import type { ZoneView } from "@/rules/world3d/zones";
 import { readQuickMove } from "../../world-client";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";
+import { listHazardRisks } from "../staging/plan-risks";
 import type { WorldStage } from "../world-stage";
 import { canUseHands } from "./can-lead";
 import { isSceneFighting } from "./scene-fight";
@@ -48,6 +50,7 @@ export class WorldHands {
   private hoverIn = 0;
   /// Куди стрілки довели ціль, хоч би й шляху туди не було: так вони переступають перешкоду.
   private cursor: Vec3Mm | null = null;
+  private nextTap: Picked | null = null;
 
   constructor(private readonly kit: Kit) {
     this.route = new WorldRoute(kit);
@@ -98,26 +101,30 @@ export class WorldHands {
     if (choice) this.act(choice.picked);
   }
 
+  /// Прицілу міняє висоту зони, шляху — висоту польоту, інакше — поверх, на який дивиться камера.
+  private stepUp(direction: 1 | -1): true {
+    const { aim, navigator } = this.kit;
+    if (aim.cast) aim.lift(direction);
+    else if (!this.route.lift(direction)) navigator.stepLevel(direction);
+    return true;
+  }
+
   press(code: string, event?: KeyboardEvent): boolean {
     const { aim, navigator, stage } = this.kit;
     if (SIDE_KEYS[code]) return this.nudge(SIDE_KEYS[code]);
-    if (code === "PageUp" || code === "PageDown") {
-      const direction = code === "PageUp" ? 1 : -1;
-      if (aim.cast) aim.lift(direction);
-      else if (!this.route.lift(direction)) navigator.stepLevel(direction);
-      return true;
-    }
+    if (code === "PageUp" || code === "PageDown") return this.stepUp(code === "PageUp" ? 1 : -1);
+    if (code === "ShiftLeft" || code === "ShiftRight") return this.stepUp(-1);
     if (code === "Tab") return this.rollAim.focus(event?.shiftKey ? -1 : 1);
     if (aim.wall && (code === "Space" || code === "Backspace")) {
       if (code === "Space") aim.pinPoint();
       else aim.unpinPoint();
       return true;
     }
-    if (code === "Space") return this.rollAim.pickFocused() || this.route.pin();
+    if (code === "Space") return this.rollAim.pickFocused() || this.route.pin() || this.stepUp(1);
     if (code === "Backspace") return this.route.unpin();
     if (code === "Enter") return this.confirm();
     if (code === "Escape") return this.escape();
-    const key = this.findMover()?.key ?? null;
+    const key = this.findFocusKey();
     if (code === "KeyR" && aim.cast) aim.spin(1);
     else if (code === "KeyH" && key) navigator.goToActor(key);
     else if (code === "KeyF" && key) navigator.setMode(navigator.mode === "follow" ? "free" : "follow", key);
@@ -131,7 +138,7 @@ export class WorldHands {
     this.dropPlan();
     this.group.clear();
     this.kit.crew.mark({ selectedKey: key });
-    this.kit.hud.setState({ selectedKey: key, thing: null, problem: null });
+    this.kit.hud.setState({ selectedKey: key, isCardQuiet: false, thing: null, problem: null });
     this.refreshNearby();
   }
 
@@ -194,9 +201,21 @@ export class WorldHands {
     if (!plan?.card.canStop) return;
     const actor = this.kit.crew.find(plan.key);
     if (!actor) return this.dropPlan();
+    const { hud } = this.kit;
+    if (hud.getState().isBusy) return;
+    const stride = this.kit.crew.findStride(plan.key);
+    /// Шлях не з-під ніг (бій, підтвердження, посеред стрибка) — спершу докрокувати.
+    if (stride && !plan.from) return void setTimeout(() => this.route.plan === plan && void this.confirmMove(), stride.leftMs + 30);
     const via = plan.via.length ? { via: plan.via.map((point): [number, number, number] => [...point]) } : {};
-    const reply = await this.send({ kind: "move", actor: toRef(plan.key), expect: { actorRev: plan.actorRev, geometryKey: this.kit.sync.snapshot.geometryKey }, goal: [...plan.goal], ...via, mode: plan.mode }, () => void this.confirmMove());
+    hud.setState({ isGoing: true });
+    const takeBack = this.kit.crew.walkAhead(plan.key, plan.path, plan.mode);
+    const reply = await this.send({ kind: "move", actor: toRef(plan.key), expect: { actorRev: plan.actorRev, geometryKey: this.kit.sync.snapshot.geometryKey }, goal: [...plan.goal], ...(plan.from ? { from: [...plan.from] } : {}), ...via, mode: plan.mode }, () => void this.confirmMove());
+    hud.setState({ isGoing: false });
+    if (!reply || reply === true) takeBack();
     if (reply) this.walk(plan, reply);
+    const next = this.nextTap;
+    this.nextTap = null;
+    if (next) this.act(next);
   }
 
   /// Загін лишається вибраним: далі його ведуть до наступної кімнати.
@@ -271,8 +290,11 @@ export class WorldHands {
   findMover(): CrewActor | null {
     const { crew, hud, findOwnKey } = this.kit;
     const selected = crew.find(hud.getState().selectedKey);
-    return selected?.view.canMove ? selected : crew.find(findOwnKey());
+    return selected?.view.canMove ? selected : crew.find(this.group.listKeys()[0] ?? findOwnKey());
   }
+
+  /// Майстер без свого героя й без вибору: камера йде до першого з загону, а не мовчить.
+  findFocusKey = () => this.findMover()?.key ?? this.kit.crew.list().find((actor) => !actor.view.isFoe)?.key ?? null;
 
   /// Поки ставлять точки чи збирають загін, двері й люди під курсором не перебивають дотик.
   private isLeading = () => this.group.isActive() || this.route.hasPins();
@@ -285,7 +307,7 @@ export class WorldHands {
     if (picked.kind === "actor" && (isAdditive || this.group.isActive())) return this.toggleMember(picked.key);
     if (this.group.isActive()) return picked.kind === "ground" ? this.leadGroup(picked.at) : undefined;
     if (picked.kind === "actor") {
-      const isChosen = hud.getState().selectedKey !== picked.key;
+      const isChosen = hud.getState().selectedKey !== picked.key || hud.getState().isCardQuiet;
       this.select(isChosen ? picked.key : null);
       return hud.setState({ picked: isChosen ? { key: picked.key } : null });
     }
@@ -293,17 +315,31 @@ export class WorldHands {
     if ((isAdditive || this.route.hasQueuedEdits()) && this.route.queueEdit(() => this.act(picked, isAdditive))) return;
     this.closeThing();
     if (isAdditive) this.route.pin();
-    if (this.route.isAt(picked.at)) return isAdditive ? undefined : void this.confirmMove();
     const mover = this.findMover();
+    const at = (mover && picked.ladder && findLadderEnd(this.kit.stage.walkSpace, findActorBody(mover.view.size), picked.ladder, mover.view.at[1])) || picked.at;
+    if (this.route.isAt(at)) return isAdditive ? undefined : void this.confirmMove();
     if (!mover) return this.kit.navigator.lookInto(picked.at) ? undefined : hud.setState({ problem: "Оберіть, хто йде" });
-    if (hud.getState().selectedKey !== mover.key) this.select(mover.key);
+    if (hud.getState().selectedKey !== mover.key) {
+      this.select(mover.key);
+      hud.setState({ isCardQuiet: true });
+    }
     crew.mark({ selectedKey: mover.key });
     this.cursor = null;
-    this.route.go(mover, picked.at);
+    /// Поки сервер не відповів про попередній хід, нову точку лише запамʼятати.
+    if (hud.getState().isGoing) return void (this.nextTap = picked);
+    this.route.go(mover, at);
     if (isAdditive || this.route.hasPins()) return;
-    this.route.whenFound((isFound) => {
-      if (isFound && !this.isChoosingHeight() && !isSceneFighting() && readQuickMove()) void this.confirmMove();
-    });
+    this.route.whenFound((isFound) => isFound && this.moveQuickly());
+  }
+
+  private moveQuickly() {
+    const { plan } = this.route;
+    if (!plan || isSceneFighting() || !readQuickMove()) return;
+    const isAsking = plan.card.isHandClimb || this.isChoosingHeight() || listHazardRisks(plan.plan).length > 0;
+    if (!isAsking) return void this.confirmMove();
+    /// Сервер приймає «з пів дороги», лише поки тіло йде: картка, що чекає, далі рахується з місця, де воно стане.
+    const stride = plan.from && this.kit.crew.findStride(plan.key);
+    if (stride) setTimeout(() => this.route.plan === plan && this.route.refresh(), stride.leftMs + 30);
   }
 
   /// Крилатому швидкий рух не дав би й глянути на висоту; коли її вже обрано, летить одразу.

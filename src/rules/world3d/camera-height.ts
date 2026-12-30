@@ -1,3 +1,6 @@
+import { findBounds } from "./edit/node-box";
+import type { WorldDocument } from "./nodes";
+
 /// Висота камери над рельєфом. Усе в метрах; нахилу й повороту тут ніхто не чіпає.
 export type HeightFinder = (x: number, z: number) => number | null;
 export type Arm = { target: { x: number; y: number; z: number }; yaw: number; pitch: number; distance: number };
@@ -30,6 +33,11 @@ const NEAREST = 3.2;
 /// Полога «ковдра» над рельєфом: камера починає підійматися до того, як під нею виросте скеля.
 const COVER_SLOPE = 0.6;
 const MOST_COVER_SIDE = 256;
+/// Звідси видно навіть те, що стоїть під стрімкою кручею.
+const HIGH_LOOK = 1.15;
+const EIGHTH = Math.PI / 4;
+/// Спершу той бік, з якого вже дивляться.
+const SIDES = [0, 1, -1, 2, -2, 3, -3, 4];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -56,6 +64,21 @@ export function findSmoothHeight(findHeight: HeightFinder, x: number, z: number,
     }
   });
   return Math.max(sum / count, here - SUNK);
+}
+
+/// Погляд, з якого земля не затуляє ціль: спершу обраний, далі крутіший, далі з інших боків. near — розмір самої цілі.
+export function findSeeingArm(findHeight: HeightFinder, arm: Arm, near: number): Arm {
+  const views = SIDES.flatMap((side) => [arm.pitch, Math.max(arm.pitch, HIGH_LOOK)].map((pitch) => ({ ...arm, pitch, yaw: arm.yaw + side * EIGHTH })));
+  return views.find((view) => isArmOpen(findHeight, view, near)) ?? { ...arm, pitch: STEEPEST_LOOK };
+}
+
+function isArmOpen(findHeight: HeightFinder, { target, yaw, pitch, distance }: Arm, near: number): boolean {
+  const [flat, slope] = [Math.cos(pitch) * distance, Math.tan(pitch)];
+  for (let gone = near; gone <= flat; gone += ARM_STEP) {
+    const height = findHeight(target.x + Math.sin(yaw) * gone, target.z + Math.cos(yaw) * gone);
+    if (height !== null && height + RAY_SPARE > target.y + gone * slope) return false;
+  }
+  return true;
 }
 
 /// Кого гравець веде очима, того видно завжди: камера піднімається, а де цього замало — підходить ближче. Над відкритою землею вона лише піднімається.
@@ -134,4 +157,33 @@ export function buildGroundCover({ minX, minZ, maxX, maxZ }: Area, cell: number,
     const read = (right: number, down: number) => tops[(row + down) * columns + column + right];
     return (read(0, 0) * (1 - across) + read(1, 0) * across) * (1 - along) + (read(0, 1) * (1 - across) + read(1, 1) * across) * along;
   };
+}
+
+/// Опори, ближчі за це, — той самий поверх.
+export const LEVEL_GAP_MM = 1200;
+/// 10 футів: на стільки камера піднімається, коли вище опори нема.
+const RISE_STEP_MM = 3048;
+
+/// Куди веде «вище» чи «нижче»: на наступну опору, а в повітрі — на крок. undefined — далі нікуди.
+export function findNextLevel(heights: readonly number[], current: number, direction: 1 | -1, ceiling: number): number | undefined {
+  const next = heights.filter((height) => (height - current) * direction > LEVEL_GAP_MM).sort((left, right) => (left - right) * direction)[0];
+  if (direction > 0) return next ?? (current < ceiling ? Math.min(ceiling, current + RISE_STEP_MM) : undefined);
+  if (heights.some((height) => Math.abs(height - current) < LEVEL_GAP_MM)) return next;
+  const below = heights.filter((height) => height < current);
+  return below.length ? Math.max(current - RISE_STEP_MM, ...below) : undefined;
+}
+
+/// Стільки погляд ходить від центру мапи навіть у порожньому світі, м.
+export const PAN_LIMIT = 90;
+const PAN_LEAST = 30;
+/// Ліс на обрії, за 22 м від краю землі, — пласкі картки: погляд до них не долітає.
+const PAN_SPARE = 12;
+
+/// Погляд дістає всюди, де щось стоїть чи лежить мапа, і трохи далі, м; у порожньому світі — PAN_LIMIT.
+export function findPanReach({ settings: { underlay }, nodes }: WorldDocument): number {
+  const bounds = findBounds(nodes);
+  const built = bounds ? [bounds.min[0], bounds.max[0], bounds.min[2], bounds.max[2]] : [];
+  const mapped = underlay?.center.flatMap((middle, axis) => [middle - underlay.size[axis] / 2, middle + underlay.size[axis] / 2]) ?? [];
+  const sides = [...built, ...mapped];
+  return sides.length ? Math.max(PAN_LEAST, ...sides.map((side) => Math.abs(side) / 1000 + PAN_SPARE)) : PAN_LIMIT;
 }

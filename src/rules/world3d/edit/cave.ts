@@ -1,4 +1,5 @@
-import { findPaintCode, type RoofNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode, type ZoneNode } from "../nodes";
+import { isHollow, isSameGrid, readHollow, UNCARVED_MM } from "../hollow";
+import { findPaintCode, type HollowNode, type RoofNode, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode, type ZoneNode } from "../nodes";
 import { findNoise, smooth } from "../templates/terrain";
 import { formatFeet, MM_PER_FOOT, placeLocal, rotateFlat, type Vec3Mm } from "../units";
 import { lightCave, listStrayLights, moveHallLights, type CaveGlow } from "./cave-lights";
@@ -44,7 +45,7 @@ export function sizeHallVault({ rx, rz }: CaveHall): [number, number] {
 /// Зона ховає стелю, коли на героя дивляться згори.
 export const placeVaultZone = (at: Vec3Mm, size: Vec3Mm, bottom: number): { at: Vec3Mm; size: Vec3Mm } => ({ at: [at[0], bottom, at[2]], size: [size[0], at[1] + size[1] + VAULT_RELIEF_MM - bottom, size[2]] });
 
-export type CaveCut = { shape: CaveHall | { points: readonly FlatPoint[]; width: number }; floor: number; paint: TerrainPaint; light?: { glow: CaveGlow; group: string } };
+export type CaveCut = { shape: CaveHall | { points: readonly FlatPoint[]; width: number }; floor: number; paint: TerrainPaint; light?: { glow: CaveGlow; group: string }; hasSky?: true };
 /// Одна зала або одна ділянка ходу: де її підлога, наскільки далеко край і яке над нею склепіння.
 type CavePart = { findSpot: (x: number, z: number) => { floor: number; away: number }; lowest: number; vault: Omit<RoofNode, "id"> };
 
@@ -61,6 +62,7 @@ const NEAR_MM = 1500;
 /// Дрібні нерівності підлоги не мають опускати хід із кожним повтором.
 const FLOOR_ROUND_MM = 200;
 const STEP_MM = 250;
+const TURN_BLEND_MM = 500;
 const TUCK_MM = 300;
 /// Стільки скелі від краю склепіння вже закриває схил стіни.
 const BURIED_MM = 900;
@@ -71,23 +73,61 @@ const PROBE_SPARE_MM = 300;
 export function cutCave(nodes: readonly WorldNode[], cut: CaveCut, makeId: MakeId): NodeEdits | string {
   const land = nodes.filter((node): node is TerrainNode => node.kind === "terrain" && !node.isLocked);
   if (!land.length) return "Тут немає землі, у якій можна прорізати печеру.";
-  const rock = liftLand(land, nodes.some(isCaveVault));
+  const rock = cut.hasSky ? openLand(land, nodes) : liftLand(land, nodes.some(isCaveVault));
   const parts = "points" in cut.shape ? planPassage(cut.shape, cut.floor, rock, nodes) : [planHall(cut.shape, cut.floor, rock)];
   if (typeof parts === "string") return parts;
   if (parts.some(({ vault }) => Math.max(vault.size[0], vault.size[2]) > MOST_VAULT_MM)) return "Завелика порожнина: поділіть її на кілька менших.";
   const reach = findReach(parts);
   if (!isOnLand(land, parts, reach)) return "Печера виходить за край землі або на замкнену ділянку. Додайте землі з цього боку чи посуньте печеру.";
   const cave = new Map(changeHeights(rock, reach.center, reach.radius, (height, x, z) => Math.min(height, findCut(parts, x, z))).map((tile) => [tile.id, tile]));
-  const after = rock.flatMap((tile, index) => {
+  const painted = rock.map((tile) => {
     const carved = cave.get(tile.id);
-    return carved ? [paintCave(tile, carved, cut.paint)] : tile === land[index] ? [] : [tile];
+    return carved ? paintCave(tile, carved, cut.paint) : tile;
   });
+  const after = painted.filter((tile, index) => tile !== land[index]);
   const shaft = { rock, carved: rock.map((tile) => cave.get(tile.id) ?? tile), nodes };
   const stray = listStrayLights(shaft);
   const moved = moveHallLights(shaft, stray, makeId);
   const lights = cut.light ? lightCave({ ...shaft, nodes: [...nodes.filter((node) => !stray.includes(node)), ...moved] }, cut.light.glow, cut.light.group, makeId, "rx" in cut.shape ? Math.PI * cut.shape.rx * cut.shape.rz : 0) : [];
-  return joinEdits({ put: [...after, ...followTerrain(nodes, land, after)] }, raiseVaults(nodes, parts, makeId), { put: [...moved, ...lights], remove: stray.map(({ id }) => id) });
+  const lamps = { put: [...moved, ...lights], remove: stray.map(({ id }) => id) };
+  if (cut.hasSky) return joinEdits({ put: keepUnderHill(nodes, land, painted, rock, makeId) }, raiseCaveZones(nodes, parts, makeId), lamps);
+  return joinEdits({ put: [...after, ...followTerrain(nodes, land, after)] }, raiseVaults(nodes, parts, makeId), lamps);
 }
+
+/// Просто неба гора лишається цілою. Щоб прорізати далі, дивимося на неї вже з наявною порожниною.
+function openLand(land: readonly TerrainNode[], nodes: readonly WorldNode[]): readonly TerrainNode[] {
+  const hollows = nodes.filter(isHollow);
+  return land.map((tile) => {
+    const hollow = hollows.find((candidate) => isSameGrid(tile, candidate));
+    if (!hollow) return tile;
+    const { open, cover } = readHollow(tile, hollow);
+    const paint = [...tile.paint].map((code, cell) => (cover[cell] ? open.paint[cell] : code)).join("");
+    return { ...tile, heights: open.heights.map((height) => height + open.at[1] - tile.at[1]), paint };
+  });
+}
+
+function keepUnderHill(nodes: readonly WorldNode[], land: readonly TerrainNode[], carved: readonly TerrainNode[], before: readonly TerrainNode[], makeId: MakeId): HollowNode[] {
+  return carved.flatMap((tile, index) => {
+    if (tile === before[index]) return [];
+    const known = nodes.find((node): node is HollowNode => isHollow(node) && isSameGrid(node, tile));
+    const { growth: _, kind: __, name: ___, ...grid } = tile;
+    const heights = tile.heights.map((height, corner) => (height < land[index].heights[corner] ? height : UNCARVED_MM));
+    return [{ ...grid, kind: "hollow", id: known?.id ?? makeId("hollow"), heights }];
+  });
+}
+
+/// Під горою стелею є сама гора, тож замість склепінь лишаються тільки зали: за ними видно, коли герой усередині.
+const HOLLOW_ZONE_MM = 2600;
+function raiseCaveZones(nodes: readonly WorldNode[], parts: readonly CavePart[], makeId: MakeId): NodeEdits {
+  const known = nodes.filter((node): node is ZoneNode => node.kind === "zone" && node.use === "interior");
+  const zones = parts.map(({ vault, lowest }): ZoneNode => {
+    const bottom = Math.floor(lowest) - ZONE_BELOW_MM;
+    return { id: makeId("zone"), kind: "zone", use: "interior", at: [vault.at[0], bottom, vault.at[2]], size: [vault.size[0], ZONE_BELOW_MM + HOLLOW_ZONE_MM, vault.size[2]], yaw: vault.yaw, name: isPassageVault(vault) ? "Печерний хід" : "Печерна зала" };
+  });
+  return { put: zones.filter((zone) => !known.some((other) => isSameList(other.at, zone.at) && isSameList(other.size, zone.size) && other.yaw === zone.yaw)) };
+}
+
+const isSameList = (left: readonly number[], right: readonly number[]) => left.every((value, index) => value === right[index]);
 
 const isCaveVault = (node: WorldNode): node is RoofNode => node.kind === "roof" && node.shape === "vault" && !node.group && node.at[1] === VAULT_FOOT_MM;
 const isPassageVault = ({ size }: Pick<RoofNode, "size">) => size[1] === PASSAGE_RISE_MM;
@@ -161,17 +201,24 @@ function planPassage({ points, width }: { points: readonly FlatPoint[]; width: n
   const findFloor = (gone: number) => start.floor + (end.floor - start.floor) * Math.min(1, Math.max(0, (gone - start.length) / free));
   const reach = Math.max(width / 2, Math.max(...land.map(({ cell }) => cell)) * 0.75);
   const bend = findBend(reach);
-  let gone = 0;
-  return lines.map(({ from, to, length }): CavePart => {
-    const [passage, before] = [{ from, to, reach }, gone];
-    gone += length;
+  const starts = lines.map((_, index) => lines.slice(0, index).reduce((sum, { length }) => sum + length, 0));
+  /// Підлога — суміш найближчих відрізків: найнижчий з них на повороті давав би уступ, яким не пройти.
+  const findSpot = (x: number, z: number) => {
+    const [bentX, bentZ] = bendPoint(x, z, bend);
+    const spots = lines.map(({ from, to, length }, index) => {
+      const { share, away } = findPassageSpot({ from, to, reach }, bentX, bentZ);
+      return { floor: findFloor(starts[index] + share * length), away };
+    });
+    const away = Math.min(...spots.map((spot) => spot.away));
+    const weights = spots.map((spot) => Math.exp((away - spot.away) / TURN_BLEND_MM));
+    return { floor: spots.reduce((sum, spot, index) => sum + spot.floor * weights[index], 0) / weights.reduce((sum, weight) => sum + weight, 0), away };
+  };
+  return lines.map(({ from, to, length }, index): CavePart => {
+    const before = starts[index];
     const side = 2 * Math.round(reach + bend + VAULT_OVERLAP_MM);
     return {
-      findSpot: (x, z) => {
-        const { share, away } = findPassageSpot(passage, ...bendPoint(x, z, bend));
-        return { floor: findFloor(before + share * length), away };
-      },
-      lowest: Math.min(findFloor(before), findFloor(gone)),
+      findSpot,
+      lowest: Math.min(findFloor(before), findFloor(before + length)),
       vault: describeVault([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], findLineYaw(to[0] - from[0], to[1] - from[1]), [Math.round(length) + side, PASSAGE_RISE_MM, side], "Склепіння ходу"),
     };
   });

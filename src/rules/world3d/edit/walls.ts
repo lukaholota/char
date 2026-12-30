@@ -1,9 +1,10 @@
-import type { WallNode, WorldMaterial, WorldNode } from "../nodes";
+import type { TerrainNode, WallNode, WorldMaterial, WorldNode } from "../nodes";
 import { roundVec, type Vec3Mm } from "../units";
 import type { MakeId } from "./document";
 import { fitOpening } from "./openings";
 import type { FlatPoint } from "./outline";
 import { findWallEnds } from "./snap";
+import { findGroundHeight } from "./terrain-brush";
 
 export type WallStyle = { height: number; thickness: number; material: WorldMaterial; trim?: WallNode["trim"]; top?: WallNode["top"] };
 export type NodeMarks = { group?: string; level?: string; name?: string };
@@ -37,6 +38,42 @@ export function buildWallChain(points: readonly FlatPoint[], isClosed: boolean, 
   };
   return Array.from({ length: count }, (_, index) =>
     buildWall(makeId("wall"), y, points[index], points[(index + 1) % points.length], style, marks, findJoint(index)?.leaving ?? 0, findJoint(isClosed ? (index + 1) % points.length : index + 1)?.arriving ?? 0));
+}
+
+const STEP_MM = 3048;
+const SAMPLE_MM = 500;
+const LEVEL_MM = 300;
+
+/// Стіна на схилі йде уступами: кожен кусень стоїть на найнижчій землі під собою й тримає свою висоту над найвищою.
+export function layWallsOnGround(tiles: readonly TerrainNode[], walls: readonly WallNode[], makeId: MakeId): WallNode[] {
+  const heights = walls.flatMap((wall) => listGroundUnder(tiles, wall, 0, 1));
+  if (!heights.length) return [...walls];
+  const low = Math.min(...heights);
+  /// На рівному весь ланцюг стоїть на одній висоті: інакше кути розійшлися б.
+  if (Math.max(...heights) - low < LEVEL_MM) return walls.map((wall) => ({ ...wall, at: roundVec([wall.at[0], low, wall.at[2]]) }));
+  return walls.flatMap((wall) => stepWall(tiles, wall, makeId));
+}
+
+function stepWall(tiles: readonly TerrainNode[], wall: WallNode, makeId: MakeId): WallNode[] {
+  const [from, until] = findWallEnds(wall);
+  const count = Math.max(1, Math.ceil(wall.size[0] / STEP_MM));
+  return Array.from({ length: count }, (_, index) => {
+    const under = listGroundUnder(tiles, wall, index / count, (index + 1) / count);
+    const [low, high] = under.length ? [Math.min(...under), Math.max(...under)] : [wall.at[1], wall.at[1]];
+    const middle = (index + 0.5) / count;
+    return {
+      ...wall, id: index ? makeId("wall") : wall.id,
+      at: roundVec([from[0] + (until[0] - from[0]) * middle, low, from[2] + (until[2] - from[2]) * middle]),
+      size: [Math.round(wall.size[0] / count), Math.round(wall.size[1] + high - low), wall.size[2]],
+    };
+  });
+}
+
+function listGroundUnder(tiles: readonly TerrainNode[], wall: WallNode, start: number, end: number): number[] {
+  const [from, until] = findWallEnds(wall);
+  const samples = Math.max(1, Math.ceil((wall.size[0] * (end - start)) / SAMPLE_MM));
+  return Array.from({ length: samples + 1 }, (_, index) => start + ((end - start) * index) / samples)
+    .flatMap((share) => findGroundHeight(tiles, from[0] + (until[0] - from[0]) * share, from[2] + (until[2] - from[2]) * share) ?? []);
 }
 
 /// Новий кінець стіни. Отвори тримають відстань від кінця, що стоїть; null — отвір більше не вміщується.

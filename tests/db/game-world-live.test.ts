@@ -368,3 +368,22 @@ describe("схована група", () => {
     expect(seen.hiddenGroups).toEqual([{ group: "Засідка", count: 1 }]);
   });
 });
+
+describe("час доби за столом", () => {
+  const night = { kind: "hour" as const, hour: 23 };
+
+  it("годину ставить лише майстер, її бачать усі, а нова година з редактора її замінює", async () => {
+    const { mill } = await createTable();
+    expect(await send(mill, mill.player.id, night)).toMatchObject({ ok: false });
+    expect(await send(mill, mill.gm.id, night)).toMatchObject({ ok: true });
+    expect((await look(mill, mill.player.id)).runtime.hour).toBe(23);
+    expect(await send(mill, mill.gm.id, { kind: "hour", hour: null })).toMatchObject({ ok: true });
+    expect((await look(mill, mill.player.id)).runtime).not.toHaveProperty("hour");
+
+    await send(mill, mill.gm.id, night);
+    const settings = { ...(await look(mill, mill.gm.id)).document!.settings, hour: 9 };
+    const draft = await saveWorldDraft(mill.sessionId, mill.gm.id, mill.sceneId, [], settings, (await readWorld(mill)).settingsRevision);
+    expect(await publishWorldDraft(mill.sessionId, mill.gm.id, mill.sceneId, draft.ok ? draft.draftRevision : -1)).toMatchObject({ ok: true });
+    expect((await readWorld(mill)).runtime).not.toHaveProperty("hour");
+  });
+});

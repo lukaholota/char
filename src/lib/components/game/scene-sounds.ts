@@ -13,7 +13,8 @@ const findOwnSoundUrl = (key: OwnSoundKey) => `/${findOwnSoundFile(key)}`;
 const findEffectUrl = (key: SoundEffectKey | OwnSoundKey) => (isOwnSoundKey(key) ? findOwnSoundUrl(key) : `/sounds/effects/${key}.mp3`);
 
 export const playSoundEffect = (key: SoundEffectKey | OwnSoundKey, volume: number) => playSoundFile(findEffectUrl(key), volume);
-export const startAmbientLayer = (key: AmbientSoundKey, volume: number) => startLoopedSound(`/sounds/ambience/${key}.mp3`, volume);
+export const findAmbientUrl = (key: AmbientSoundKey | OwnSoundKey) => (isOwnSoundKey(key) ? findOwnSoundUrl(key) : `/sounds/ambience/${key}.mp3`);
+export const startAmbientLayer = (key: AmbientSoundKey | OwnSoundKey, volume: number) => (isOwnSoundKey(key) ? startLoopedTrack(key, volume) : startLoopedSound(findAmbientUrl(key), volume));
 
 /// Safari не розкодовує M4A від ffmpeg, доки контейнер позначено «M4A », а не «mp42».
 export function decodeSound(audio: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
@@ -203,6 +204,14 @@ function startLongTrack(key: OwnSoundKey, state: TrackPlayState): SceneTrackPlay
       }, 600);
     },
   };
+}
+
+/// Свій звук буває на кілька хвилин, тож стримиться, а не розкодовується.
+function startLoopedTrack(key: OwnSoundKey, volume: number): AmbientLayer | null {
+  const startedAt = performance.now();
+  const readState = (level: number) => ({ offset: (performance.now() - startedAt) / 1000, isLooped: true, isShort: false, volume: level });
+  const track = startLongTrack(key, readState(volume));
+  return track && { setVolume: (next) => track.sync(readState(next)), stop: track.stop };
 }
 
 const DURATION_TIMEOUT_MS = 15_000;

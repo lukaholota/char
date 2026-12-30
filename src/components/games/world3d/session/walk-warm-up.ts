@@ -22,7 +22,7 @@ export function openWalkWarmUp({ stage }: Pick<WorldBase, "stage">): WorldExtens
       if (stage.space === warmedSpace && keys === warmedKeys) return;
       [warmedSpace, warmedKeys] = [stage.space, keys];
       warming?.return();
-      const steps = warmWalkGraphs(stage.space, movable.map(({ at, size }) => ({ at, body: findActorBody(size) })));
+      const steps = warmWalkGraphs(stage.walkSpace, movable.map(({ at, size }) => ({ at, body: findActorBody(size) })));
       warming = steps;
       void waitForIdle().then(() => finishStepsWithRests(steps, waitForIdle, SLICE_MS));
     },

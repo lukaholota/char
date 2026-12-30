@@ -3,6 +3,8 @@ import type { ScreenSpot } from "../session/world-picker";
 import { copySelected, duplicateSelected, pasteCopied, removeSelected, turnSelected } from "./editor-actions";
 import type { WorldEditor } from "./world-editor";
 
+const BACKGROUND: ReadonlySet<string> = new Set(["terrain", "hollow", "slab", "water"]);
+
 /// Камера й системні клавіші (F5, F12) живуть далі; решту клавіш гри редактор глушить.
 const CAMERA_CODES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"];
 const isGameKey = (code: string) => /^(Key|Digit|Arrow|Space|Enter|Escape|Bracket|Page|Home|Delete|Backspace)/.test(code) && !CAMERA_CODES.includes(code);
@@ -19,6 +21,7 @@ export class EditorPointer implements PointerTool {
   }
 
   tap = (spot: ScreenSpot) => {
+    if (this.isClickUnused(spot)) this.editor.chooseTool("select");
     this.editor.tool.tap?.(spot, this.editor.state.tool === "select" ? this.grip : this.readGrip());
     return true;
   };
@@ -56,10 +59,19 @@ export class EditorPointer implements PointerTool {
     if (code === "Delete" || code === "Backspace") return this.consume(event, () => void removeSelected(editor));
     if (code === "KeyR") return this.consume(event, () => turnSelected(editor, event.shiftKey ? -1 : 1));
     if (code === "KeyF") return this.consume(event, () => editor.focusOn(editor.listSelected()));
-    if (code === "KeyV") return this.consume(event, () => editor.chooseTool("select"));
+    if (code === "KeyH" || code === "KeyV") return this.consume(event, () => editor.chooseTool("select"));
     if (code === "KeyI") return this.consume(event, () => editor.startSampling());
     return isGameKey(code);
   };
+
+  /// Земля, підлога й вода — тло: по них інструмент малює, а не вибирає.
+  private isClickUnused(spot: ScreenSpot) {
+    const { tool, eye, shownNodes } = this.editor;
+    if (!tool.yieldsClick) return false;
+    const pick = eye.pick(spot, shownNodes);
+    const node = pick && this.editor.findNode(pick.id);
+    return !!node && !BACKGROUND.has(node.kind) && tool.yieldsClick(spot, this.readGrip(), node);
+  }
 
   /// У «Виборі» Alt із дотиком бере всю групу, тож перемикач «без прилипання» діє там лише на протягування.
   private readGrip = () => ({ ...this.grip, isAlt: this.grip.isAlt || this.editor.state.isFree });

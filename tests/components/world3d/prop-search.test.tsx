@@ -19,6 +19,10 @@ it.each(Object.keys(PROP_CATEGORIES) as PropCategory[])("розділ «%s» п�
   expect(findProps(PROP_CATEGORIES[category].toLocaleUpperCase("uk"))).toEqual(expect.arrayContaining(own));
 });
 
+it("скриня стоїть і в «Речах», і в підземеллі: знаходиться за обома розділами", () => {
+  for (const category of ["storage", "dungeon"] as const) expect(findProps(PROP_CATEGORIES[category])).toEqual(expect.arrayContaining(["chest", "ironChest", "stoneChest", "strongbox", "treasureChest"]));
+});
+
 it("слова звужують пошук у будь-якому порядку й мовою упереміш, а чужого слова не знаходить", () => {
   expect(findProps("сТіЛ пИсЬмОвИй")).toEqual(["desk"]);
   expect(findProps("  МЕБЛІ   Desk ")).toEqual(["desk"]);

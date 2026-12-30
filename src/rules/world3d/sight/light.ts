@@ -1,4 +1,5 @@
-import { isLightOn, type LightNode, type WorldDocument, type WorldRuntime, type WorldSettings } from "../nodes";
+import { isLightOn, type WorldDocument, type WorldRuntime, type WorldSettings } from "../nodes";
+import { listLightSources } from "../pool-glows";
 import { BLOCKS_SIGHT } from "../solids";
 import type { WorldSpace } from "../space";
 import { findDistanceMm, toRadians, type Vec3Mm } from "../units";
@@ -23,7 +24,7 @@ export function findSkyLighting({ hour, isUnderground }: Pick<WorldSettings, "ho
 }
 
 export const listShiningLamps = ({ nodes }: Pick<WorldDocument, "nodes">, runtime: WorldRuntime): WorldLamp[] =>
-  nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime)).map(({ at, reach }) => ({ at, brightMm: reach / 2, dimMm: reach }));
+  listLightSources(nodes).filter((node) => isLightOn(node, runtime)).map(({ at, reach }) => ({ at, brightMm: reach / 2, dimMm: reach }));
 
 export function buildLightReader(space: Rays, skyLighting: Lighting, lamps: readonly WorldLamp[], isThing: (nodeId: string) => boolean): (point: Vec3Mm) => PointLight {
   const placed = lamps.map((lamp) => ({ ...lamp, holder: findHolder(space, lamp.at, isThing) }));

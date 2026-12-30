@@ -10,6 +10,9 @@ export function listSamples(from: Vec3Mm, to: Vec3Mm, step = SAMPLE_MM): Vec3Mm[
   return Array.from({ length: count }, (_, index) => findPointAlong(from, to, (index + 1) / count));
 }
 
+export const isNearLine = (points: readonly Vec3Mm[], at: Vec3Mm, reachMm: number) =>
+  points.slice(1).some((to, index) => listSamples(points[index], to, reachMm / 2).some((sample) => findDistanceMm(sample, at) <= reachMm));
+
 export const measureLength = (points: readonly Vec3Mm[]) => points.slice(1).reduce((length, point, index) => length + findDistanceMm(points[index], point), 0);
 
 export function dropStraightPoints(points: Vec3Mm[]): Vec3Mm[] {

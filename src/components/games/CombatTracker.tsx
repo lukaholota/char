@@ -61,7 +61,7 @@ export function CombatTracker({ view, placement }: { view: GameSessionView; plac
   const combat = useShownCombat(view);
   const areRollsElsewhere = useGameSessionStore((state) => state.isHydrated && state.active?.id !== view.id);
   const rollHere = areRollsElsewhere && !canControl ? () => changeRollTarget(view, true) : undefined;
-  if (combat) return <ActiveCombat rollHere={rollHere} sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === combat.sceneId} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
+  if (combat) return <ActiveCombat rollHere={rollHere} sessionId={view.id} combat={combat} canControl={canControl} myUserId={view.isArchived ? null : view.myUserId} canAddCreatures={view.viewedSceneId === combat.sceneId} fightSceneName={view.viewedSceneId === combat.sceneId ? undefined : view.scenes.find(({ id }) => id === combat.sceneId)?.name} placement={placement} findSpotlight={(combatant) => findCombatantSpotlight(view, combatant)} />;
   return canControl ? <StartCombatButton view={view} /> : null;
 }
 
@@ -125,7 +125,7 @@ export function collectCombatPick(view: GameSessionView, keys: string[]) {
 }
 
 /// rollHere є лише в гравця, чиї кидки зараз ідуть не в цю кімнату.
-type ActiveCombatProps = { rollHere?: () => void; sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; canAddCreatures: boolean; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
+type ActiveCombatProps = { rollHere?: () => void; sessionId: number; combat: CombatView; canControl: boolean; myUserId: number | null; canAddCreatures: boolean; fightSceneName?: string; placement?: PortraitPlacement; findSpotlight: (combatant: CombatantView) => PortraitSpotlightInput | null };
 
 /// Поки на мапі відкрита панель, вибір цілі чи лоток кубиків, бій стискається в рядок над ними, щоб хід не загубився за краєм екрана.
 export const CompactCombatContext = createContext(false);
@@ -183,7 +183,7 @@ const TURN_PLACE: Record<CombatLook, string> = {
   world: "ml-auto [@container(max-width:30rem)]:[&>:nth-last-child(2)]:hidden",
 };
 
-function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, placement, findSpotlight, rollHere }: ActiveCombatProps) {
+function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures, fightSceneName, placement, findSpotlight, rollHere }: ActiveCombatProps) {
   const isCompact = useContext(CompactCombatContext);
   const { isPending, run } = useCombatCommand();
   const isFoldedAtFirst = useContext(FoldedQueueContext);
@@ -193,7 +193,8 @@ function ActiveCombat({ sessionId, combat, canControl, myUserId, canAddCreatures
   const listRef = useRef<HTMLOListElement>(null);
   const look: CombatLook = isCompact ? "compact" : isQueueShown ? "open" : isFoldedAtFirst ? "world" : "folded";
   const [isOpen, isWorld] = [look === "open", look === "world"];
-  const turnText = describeCurrentTurn(combat, canControl ? null : myUserId, !rollHere);
+  const currentTurnText = describeCurrentTurn(combat, canControl ? null : myUserId, !rollHere);
+  const turnText = fightSceneName ? `${currentTurnText} · бій на сцені «${fightSceneName}»` : currentTurnText;
   const mustRollHere = rollHere && owesInitiative(combat, myUserId);
   const selected = useMapPickStore((state) => canControl ? state.pick : null);
   const newCreatureIds = selected?.creatureIds.filter((id) => !combat.combatants.some((entry) => entry.creature?.id === id)) ?? [];

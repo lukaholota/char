@@ -1,6 +1,8 @@
 import { CAVE_FLOOR, cutCave, LEAST_HALL_MM, type CaveCut, type CaveHall } from "@/rules/world3d/edit/cave";
 import { CAVE_LIGHT_GROUP } from "@/rules/world3d/edit/cave-lights";
 import { toFlat } from "@/rules/world3d/edit/outline";
+import { COVER, listHollowTiles, readHollow } from "@/rules/world3d/hollow";
+import type { WorldNode } from "@/rules/world3d/nodes";
 import { snapDirection } from "@/rules/world3d/edit/snap";
 import { findFlatDistanceMm, roundVec, toRadians, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -19,7 +21,7 @@ const HINTS = {
 const TAPPED_HALL = { rx: 6096, rz: 4572 };
 const FILL = "rgba(196,181,253,0.14)";
 const RIM_POINTS = 40;
-export const NOT_UNDERGROUND = "Печеру прорізають лише під землею. Увімкніть «Під землею, без неба» в налаштуваннях світу; для погреба є «Виїмка».";
+const NO_ROOF = "Над печерою замало землі, тож вийшла відкрита западина. Підніміть тут гору пензлем «Рельєф» — стеля зʼявиться сама.";
 
 /// Зали й ходи в скелі. Під час жесту видно лише обрис: сама земля міняється, коли жест завершено.
 export class CaveTool implements EditorTool {
@@ -94,6 +96,8 @@ export class CaveTool implements EditorTool {
     this.path.add(roundVec([from[0] + Math.cos(angle) * lengthMm, from[1], from[2] - Math.sin(angle) * lengthMm]));
   }
 
+  get isDrawing() { return this.path.points.length > 0; }
+
   /// Хід, якого не можна прорізати, лишається намальованим: досить змінити глибину чи відвести кінець.
   finish = () => {
     const { path } = this;
@@ -138,14 +142,17 @@ export class CaveTool implements EditorTool {
   private cut(shape: CaveCut["shape"]): boolean {
     const { editor, options: { floor, paint, light } } = this;
     const { nodes, settings } = editor.document;
-    const trouble = !settings.isUnderground ? NOT_UNDERGROUND
-      : "rx" in shape && Math.min(shape.rx, shape.rz) * 2 < LEAST_HALL_MM ? `Замало для зали: кожен бік має бути не менший за ${formatExactFeet(LEAST_HALL_MM)}.` : null;
-    const edits = trouble ?? cutCave(nodes, { shape, floor, paint, light: { glow: light, group: nameFreeGroup(editor)(CAVE_LIGHT_GROUP) } }, editor.makeId);
+    const hasSky = !settings.isUnderground;
+    const trouble = "rx" in shape && Math.min(shape.rx, shape.rz) * 2 < LEAST_HALL_MM ? `Замало для зали: кожен бік має бути не менший за ${formatExactFeet(LEAST_HALL_MM)}.` : null;
+    const edits = trouble ?? cutCave(nodes, { shape, floor, paint, light: { glow: light, group: nameFreeGroup(editor)(CAVE_LIGHT_GROUP) }, ...(hasSky && { hasSky }) }, editor.makeId);
     if (typeof edits === "string") {
       editor.notify(edits, true);
       return false;
     }
-    if (editor.commit("Печера", edits)) return true;
+    if (editor.commit("Печера", edits)) {
+      if (hasSky && !hasRoof(editor.document.nodes)) editor.notify(NO_ROOF);
+      return true;
+    }
     if (!editor.state.notice) editor.notify("Тут уже прорізано: нічого не змінилося.");
     return false;
   }
@@ -155,11 +162,11 @@ export class CaveTool implements EditorTool {
     return this.findSpot({ x: left + width / 2, y: top + height / 2 }) ?? [0, 0, 0];
   }
 
-  /// У вже прорізаному — на підлозі під курсором, у цілій скелі — на заданій глибині.
+  /// Під землею: у вже прорізаному — на підлозі під курсором, у цілій скелі — на заданій глибині. Просто неба — там, куди натиснули на горі.
   private findSpot(spot: ScreenSpot): Vec3Mm | null {
     const { document, eye } = this.editor;
     const surface = eye.findSurface(spot, new Set(document.nodes.filter((node) => !isTerrain(node)).map(({ id }) => id)));
-    return surface && surface[1] <= CAVE_FLOOR.most ? surface : eye.findOnPlane(spot, this.options.floor);
+    return surface && (!document.settings.isUnderground || surface[1] <= CAVE_FLOOR.most) ? surface : eye.findOnPlane(spot, this.options.floor);
   }
 
   private findAim(spot: ScreenSpot, { isAlt, isShift }: Grip) {
@@ -170,6 +177,8 @@ export class CaveTool implements EditorTool {
     return last && isShift && this.options.mode === "passage" ? { kind: "line" as const, point: snapDirection(last, snapped.point, editor.state.yawStep) } : snapped;
   }
 }
+
+const hasRoof = (nodes: readonly WorldNode[]) => listHollowTiles(nodes).some(({ terrain, hollow }) => readHollow(terrain, hollow).cover.includes(COVER.roofed));
 
 const findOval = ([ax, , az]: Vec3Mm, [bx, , bz]: Vec3Mm): CaveHall => ({ x: (ax + bx) / 2, z: (az + bz) / 2, rx: Math.abs(bx - ax) / 2, rz: Math.abs(bz - az) / 2 });
 

@@ -31,11 +31,11 @@ export type ToolOptions = {
   roof: Record<never, never>;
   building: { group: string | null; floor: WorldMaterial; roof: RoofNode["shape"]; isRoofPicked: boolean; roofMaterial: WorldMaterial; rise: number; overhang: number; depth: number };
   slab: { mode: "slab" | "round" | "hole"; material: WorldMaterial; thickness: number };
-  stairs: { kind: "stairs" | "ladder"; width: number; turn: StairsNode["turn"]; material: WorldMaterial; hasRail: boolean };
+  stairs: { kind: "stairs" | "slope" | "ladder"; width: number; turn: StairsNode["turn"]; material: WorldMaterial; hasRail: boolean };
   bridge: { style: BridgeNode["style"]; width: number; rise: number };
   block: { shape: BlockNode["shape"]; material: WorldMaterial; height: number };
   /// level — точна висота для «Вирівняти»; null — висота місця, з якого почато мазок.
-  terrain: { mode: SculptMode | "slope"; radius: number; hardness: number; strength: number; level: number | null };
+  terrain: { mode: SculptMode | "slope"; radius: number; hardness: number; strength: number; level: number | null; peak: number };
   paint: { paint: TerrainPaint; radius: number };
   /// swing — на скільки річка відходить убік від проведеної смуги.
   water: { style: WaterNode["style"]; depth: number; isDug: boolean; bank: number; swing: number };
@@ -63,9 +63,9 @@ export const DEFAULT_OPTIONS: ToolOptions = {
   stairs: { kind: "stairs", width: 1219, turn: "none", material: "timber", hasRail: true },
   bridge: { style: "planks", width: 1829, rise: 0 },
   block: { shape: "box", material: "ashlar", height: 1524 },
-  terrain: { mode: "raise", radius: 3048, hardness: 0.35, strength: 0.4, level: null },
+  terrain: { mode: "raise", radius: 3048, hardness: 0.35, strength: 0.4, level: null, peak: 9144 },
   paint: { paint: "earth", radius: 1524 },
-  water: { style: "still", depth: 1524, isDug: true, bank: 150, swing: 0 },
+  water: { style: "still", depth: 1524, isDug: true, bank: 152, swing: 0 },
   cut: { depth: 3048 },
   cave: { mode: "hall", width: 3048, floor: 0, paint: "rock", light: "crystals" },
   plants: { mode: "grow", radius: 4572, growth: { biome: "meadow", density: NATURAL_DENSITY, mask: "all", hasGround: true }, models: ["oak", "birch", "bush"], density: 6, seed: 1 },

@@ -22,3 +22,12 @@ export function findClearing(node: WorldNode): Volume[] {
   const { x, y, z } = findPropReach(size, node.kind === "prop" ? node.tilt : undefined);
   return [{ at: [node.at[0], node.at[1] + y[0] - BELOW, node.at[2]], yaw: node.yaw, size: [x[1] - x[0] + 2 * edge, y[1] - y[0] + BELOW, z[1] - z[0] + 2 * edge] }];
 }
+
+/// Кущ із самого краю ями нависав би над нею.
+const PIT_RIM = 300;
+
+export function findPitVolume(node: WorldNode): Volume[] {
+  if (node.kind !== "cut") return [];
+  const [width, height, depth] = node.size;
+  return [{ at: [node.at[0], node.at[1] - 50, node.at[2]], yaw: node.yaw, size: [width + 2 * PIT_RIM, height + 50, depth + 2 * PIT_RIM] }];
+}

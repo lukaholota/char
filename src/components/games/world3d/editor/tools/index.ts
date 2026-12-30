@@ -5,6 +5,7 @@ import { AreaTool } from "./area-tool";
 import { BrushTool } from "./brush-tool";
 import { BuildingTool } from "./building-tool";
 import { CaveTool } from "./cave-tool";
+import { HillStairsTool } from "./hill-stairs-tool";
 import { LineTool } from "./line-tool";
 import { MeasureTool } from "./measure-tool";
 import { PlaceTool } from "./place-tool";
@@ -17,6 +18,7 @@ export function openTool(id: ToolId, editor: WorldEditor): EditorTool {
     case "roof": return new BuildingTool(editor, id);
     case "measure": return new MeasureTool(editor);
     case "cave": return new CaveTool(editor);
+    case "stairs": return editor.state.options.stairs.kind === "slope" ? new HillStairsTool(editor) : new PlaceTool(editor, id);
     case "wall":
     case "bridge": return new LineTool(editor, id);
     case "room":

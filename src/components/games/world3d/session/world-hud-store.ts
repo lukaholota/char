@@ -13,7 +13,7 @@ export const CAMERA_MODES = ["free", "follow", "level", "top", "eyes"] as const;
 export type CameraMode = (typeof CAMERA_MODES)[number];
 /// leftMm — рух до кінця ходу; null — поза боєм або рахунку не видно. heightMm — висота цілі над опорою; null — без крил.
 /// flight — чи триматиме літун висоту далі (held), чи вже в повітрі, але сідає (landing).
-export type PlanCard = { costMm: number; leftMm: number | null; riseMm: number; heightMm: number | null; slowdowns: readonly Slowdown[]; isBeyond: boolean; canStop: boolean; turns: number; flight?: "held" | "landing" | null; pins?: number; isPinned?: boolean; risks?: readonly string[] };
+export type PlanCard = { costMm: number; leftMm: number | null; riseMm: number; heightMm: number | null; slowdowns: readonly Slowdown[]; isBeyond: boolean; canStop: boolean; turns: number; /** Шлях лізе стіною без власної швидкості лазіння: лише після «Лізти». */ isHandClimb?: true; flight?: "held" | "landing" | null; pins?: number; isPinned?: boolean; risks?: readonly string[] };
 /// waiting — іде бій, а хід не ваш; helpless — герой не може діяти: сервер до речі не пустить, хоч би як близько вона була.
 export type ThingReach = "near" | "far" | "waiting" | "helpless";
 type Member = { key: string; name: string };
@@ -41,6 +41,8 @@ export type WorldHudState = {
   zones: readonly ZoneView[];
   reminders: readonly ZoneReminder[];
   selectedKey: string | null;
+  /// Вибраний самим переходом поза боєм: картка не вискакує, доки не торкнутись героя.
+  isCardQuiet: boolean;
   /// Кого щойно вибрали дотиком у світі: новий обʼєкт на кожен дотик. Вибір самої гри сюди не потрапляє.
   picked: { key: string } | null;
   plan: PlanCard | null;
@@ -65,6 +67,7 @@ export type WorldHudState = {
   isLookingIn: boolean;
   trouble: string | null;
   isBusy: boolean;
+  isGoing: boolean;
   isSoundOn: boolean;
   quickUndo: QuickUndo | null;
 };
@@ -75,6 +78,6 @@ export type WorldHudStore = StoreApi<WorldHudState>;
 
 export const createWorldHudStore = (): WorldHudStore =>
   createStore<WorldHudState>(() => ({
-    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
-    cameraMode: "free", levelMm: 0, isLookingIn: false, trouble: null, isBusy: false, isSoundOn: false, quickUndo: null,
+    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, isCardQuiet: false, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
+    cameraMode: "free", levelMm: 0, isLookingIn: false, trouble: null, isBusy: false, isGoing: false, isSoundOn: false, quickUndo: null,
   }));

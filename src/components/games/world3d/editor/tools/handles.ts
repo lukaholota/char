@@ -1,4 +1,4 @@
-import type { WorldNode } from "@/rules/world3d/nodes";
+import { isLand, type WorldNode } from "@/rules/world3d/nodes";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { findBounds, findNodeBox, findPivot } from "@/rules/world3d/edit/node-box";
 import { isSizedNode } from "@/rules/world3d/edit/sizes";
@@ -26,7 +26,7 @@ const SNAP_HEIGHT_FEET = 0.5;
 
 /// Ручки вибраного: висота й поворот — завжди, розміри — для одного обʼєкта.
 export function listHandles(editor: WorldEditor, nodes: readonly WorldNode[]): Handle[] {
-  const free = nodes.filter((node) => !node.isLocked && node.kind !== "terrain");
+  const free = nodes.filter((node) => !node.isLocked && !isLand(node));
   const bounds = findBounds(free);
   if (!bounds) return [];
   const pivot = findPivot(free);

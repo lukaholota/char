@@ -14,3 +14,5 @@ export function compareWorlds(before: WorldDocument, after: WorldDocument): Worl
     hasSettings: !isSameValue(before.settings, after.settings),
   };
 }
+
+export const countChanges = ({ added, changed, removed, hasSettings }: WorldChanges): number => added.length + changed.length + removed.length + (hasSettings ? 1 : 0);

@@ -9,7 +9,7 @@ import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 const prop = (model: string, extra: Partial<PropNode> = {}): PropNode => ({ id: model, kind: "prop", model, at: [1000, 60, 2000], yaw: 0, scale: 1, ...extra });
 
 describe("світло предметів", () => {
-  it.each(["candlestick", "candelabra", "chandelier", "altar", "oilLamp", "brazier", "campfire", "hearth"] as const)("%s приносить справжнє світло там, де горить", (model) => {
+  it.each(["candlestick", "candelabra", "chandelier", "altar", "oilLamp", "brazier", "campfire", "hearth", "streetLamp"] as const)("%s приносить справжнє світло там, де горить", (model) => {
     const light = buildPropLight(prop(model, { group: "Хата", level: "first" }), "light-1")!;
     expect(parseWorldNode(light)).not.toBeNull();
     expect(light).toMatchObject({ group: "Хата", level: "first" });

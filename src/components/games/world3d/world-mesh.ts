@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Matrix4, type Mesh, type Vector3 } from "three";
-import { EMPTY_RUNTIME, isCurtainDrawn, type BlockNode, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { isLand, EMPTY_RUNTIME, isCurtainDrawn, type BlockNode, type LightNode, type WallNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { findBurning } from "@/rules/world3d/prop-lights";
 import { findPropScale } from "@/rules/world3d/prop-size";
@@ -73,7 +73,7 @@ export class WorldMesh {
     this.root.add(this.land.root, this.models.root);
   }
 
-  get ground() { return this.land.ground; }
+  get ground() { return this.land.seen; }
 
   findPart = (key: string): number => {
     const known = this.parts.get(key);
@@ -119,7 +119,7 @@ export class WorldMesh {
     this.burning = findBurning(nodes, runtime);
     const seen = new Set<string>();
     for (const node of nodes) {
-      if (node.kind === "terrain" || node.kind === "cut" || node.kind === "water" || node.kind === "zone") continue;
+      if (isLand(node) || node.kind === "cut" || node.kind === "water" || node.kind === "zone") continue;
       seen.add(node.id);
       const site = node.kind === "wall" ? this.findSite(node, neighbours) : null;
       const isSheltered = !site && isUnderCover(node.at, neighbours.covers);
@@ -374,7 +374,7 @@ export function pickSeason(x: number, z: number, isAutumn: boolean): Season {
   return isAutumn ? "autumn" : "green";
 }
 
-function drawNode(writer: MeshWriter, node: WorldNode, runtime: WorldRuntime, season: Season) {
+export function drawNode(writer: MeshWriter, node: WorldNode, runtime: WorldRuntime, season: Season) {
   const dice = createDice(hashText(node.id));
   switch (node.kind) {
     case "slab": return drawSlab(writer, node);

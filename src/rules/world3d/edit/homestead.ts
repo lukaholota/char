@@ -34,7 +34,7 @@ const LANTERN = { lift: 2050, hook: 360, away: 350, back: 420 };
 const [KEEP_OFF_MM, WORST_FALL_MM, HOUSE_TALL_MM] = [600, 2500, 6500];
 const NO_LAND: SiteTrouble = { short: "Немає землі під хату", advice: "Ставте її на рельєф, а не на підлогу чи край карти." };
 const TOO_STEEP: SiteTrouble = { short: "Закрутий схил", advice: "Вирівняйте місце пензлем рельєфу або візьміть пологіше." };
-const TAKEN: SiteTrouble = { short: "Місце зайняте", advice: "Хаті заважають стіни, вода або речі. Відсуньте її далі." };
+const TAKEN: SiteTrouble = { short: "Місце зайняте", advice: "Хаті заважають стіни, рідина або речі. Відсуньте її далі." };
 
 const listRect = (left: number, right: number, back: number, front: number): FlatPoint[] => [[left, back], [right, back], [right, front], [left, front]];
 

@@ -260,6 +260,7 @@ describe("спільні розміри кількох стін", () => {
     const [height, thickness] = [screen.getByLabelText("Висота"), screen.getByLabelText("Товщина")] as HTMLInputElement[];
     expect([height.value, height.placeholder, thickness.value]).toEqual(["", "Різні", "0,98"]);
     expect(screen.queryByLabelText("Довжина")).toBeNull();
+    expect(height.closest("details")).toBeNull();
     type("Висота", "15");
     expect(listSizes(editor)).toEqual([[6000, 4572, 300], [3000, 4572, 300]]);
     act(() => editor.undo());

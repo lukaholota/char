@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 import tailwindcssAnimate from "tailwindcss-animate";
 
 import { ARCANE, LYKHOZOR, OBSIDIAN, PRISM } from "./src/styles/palette.ts";
@@ -56,6 +57,7 @@ const config: Config = {
         arcane: ARCANE,
         prism: PRISM,
         lykhozor: LYKHOZOR,
+        gold: colors.amber,
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

@@ -1,6 +1,7 @@
-import { EMPTY_RUNTIME, type CutNode, type LadderNode, type TerrainNode, type WaterNode, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
+import { TERRAIN_THICKNESS, EMPTY_RUNTIME, findHazard, type CutNode, type Hazard, type LadderNode, type TerrainNode, type WaterNode, type WorldNode, type WorldRuntime, type ZoneNode } from "./nodes";
+import { COVER, findHollowSpot, listHollowTiles, type OpenHollow } from "./hollow";
 import { listPassages, listSlits, type Passage, type Slit } from "./passages";
-import { BLOCKS_EFFECT, BLOCKS_MOVE, buildSceneSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, TERRAIN_THICKNESS, type Solid } from "./solids";
+import { BLOCKS_EFFECT, BLOCKS_MOVE, buildSceneSolids, findHalfX, findTerrainHeight, isTerrainDifficult, RAY_EDGE_MM, type Solid } from "./solids";
 import { createRiseSearch, type ThingRise } from "./sight/low-things";
 import { listSpiralLane } from "./spiral";
 import { rotateFlat, toRadians, type Vec3Mm } from "./units";
@@ -18,7 +19,7 @@ export type Body = { radius: number; height: number };
 export const findSlopeAllowance = (flatMm: number, from: Pick<Surface, "slope">, to: Pick<Surface, "slope">) => STEP_UP_MM + flatMm * Math.max(from.slope, to.slope);
 
 /// isDeep — тіло пливе: опори під ногами немає; isWading — води вище колін, але дно під ногами.
-export type Surface = { y: number; supportId: string; isDifficult: boolean; isDeep?: true; isWading?: true; slope: number };
+export type Surface = { y: number; supportId: string; isDifficult: boolean; isDeep?: true; isWading?: true; hazard?: Hazard; slope: number };
 export type RayHit = { supportId: string; point: Vec3Mm; share: number };
 type LocalPoint = { x: number; z: number };
 
@@ -191,17 +192,33 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
   const zones = nodes.filter((node): node is ZoneNode => node.kind === "zone");
   const difficultZones = zones.filter((zone) => zone.use === "difficult");
   const ladders = nodes.filter((node): node is LadderNode => node.kind === "ladder");
-  const findGround = (x: number, z: number): { height: number; terrain: TerrainNode } | null => {
+  const hollows = listHollowTiles(nodes);
+  const groundBox = findGroundBox(terrains);
+  /// y — для променя: під горою земля під ним — підлога печери, а не гора над головою.
+  const findGround = (x: number, z: number, y?: number): { height: number; terrain: TerrainNode | OpenHollow; isPit?: boolean } | null => {
+    const under = hollows.length ? findHollowSpot(hollows, x, z) : null;
+    const land = findLand(x, z);
+    if (under && (under.cover === COVER.open || (y !== undefined && land && y < land.height - TERRAIN_THICKNESS))) return { height: under.height, terrain: under.hollow };
+    return land;
+  };
+  /// Підлога печери там, де гора лишилась над нею: друга земля того самого стовпчика.
+  const findBuried = (x: number, z: number) => {
+    const under = hollows.length ? findHollowSpot(hollows, x, z) : null;
+    return under?.cover === COVER.roofed ? { height: under.height, terrain: under.hollow } : null;
+  };
+  const findLand = (x: number, z: number): { height: number; terrain: TerrainNode; isPit?: boolean } | null => {
     for (const terrain of terrains) {
       const height = findTerrainHeight(terrain, x, z);
       if (height === null) continue;
-      const isCut = cuts.some((cut) => isInsideBox(cut, x, z) && height >= cut.at[1] - 50 && height <= cut.at[1] + cut.size[1]);
-      return isCut ? null : { height, terrain };
+      /// Викопане має дно: на ньому стоять, і крізь стінки ями не видно.
+      let bottom: number | null = null;
+      for (const cut of cuts) if (height >= cut.at[1] - 50 && height <= cut.at[1] + cut.size[1] && isInsideBox(cut, x, z)) bottom = Math.min(bottom ?? height, cut.at[1]);
+      return bottom === null ? { height, terrain } : { height: bottom, terrain, isPit: true };
     }
     return null;
   };
 
-  const findGroundSlope = (terrain: TerrainNode, x: number, z: number, height: number) => {
+  const findGroundSlope = (terrain: TerrainNode | OpenHollow, x: number, z: number, height: number) => {
     const reach = 200;
     const rise = (dx: number, dz: number) => Math.abs((findTerrainHeight(terrain, x + dx, z + dz) ?? height) - height);
     return Math.hypot(Math.max(rise(reach, 0), rise(-reach, 0)), Math.max(rise(0, reach), rise(0, -reach))) / reach;
@@ -209,15 +226,19 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
 
   const isInDifficultZone = (x: number, y: number, z: number) => difficultZones.some((zone) => isInsideVolume(zone, [x, y, z]));
 
-  const listGroundSurfaces = (x: number, z: number): Surface[] => {
-    const ground = findGround(x, z);
+  const findWaterOver = (x: number, y: number, z: number) => waters.find((water) => isInsideBox(water, x, z) && y < water.at[1] && y > water.at[1] - water.size[1] - 2000);
+
+  const listGroundSurfaces = (x: number, z: number): Surface[] => [findGround(x, z), findBuried(x, z)].flatMap((ground) => describeGround(ground, x, z));
+
+  const describeGround = (ground: ReturnType<typeof findGround>, x: number, z: number): Surface[] => {
     if (!ground) return [];
-    const { height, terrain } = ground;
-    const water = waters.find((candidate) => isInsideBox(candidate, x, z) && height < candidate.at[1] && height > candidate.at[1] - candidate.size[1] - 2000);
+    const { height, terrain, isPit } = ground;
+    const water = findWaterOver(x, height, z);
+    const hazard = water && findHazard(water.style);
     const swimHeight = water ? water.at[1] - SWIM_DEPTH_MM : -Infinity;
-    if (water && height < swimHeight) return [{ y: swimHeight, supportId: water.id, isDifficult: true, isDeep: true, slope: 0 }];
+    if (water && height < swimHeight) return [{ y: swimHeight, supportId: water.id, isDifficult: true, isDeep: true, ...(hazard && { hazard }), slope: 0 }];
     const isWading = water !== undefined && water.at[1] - height > 500;
-    return [{ y: height, supportId: terrain.id, isDifficult: isWading || isTerrainDifficult(terrain, x, z) || isInDifficultZone(x, height, z), ...(isWading ? { isWading } : {}), slope: findGroundSlope(terrain, x, z, height) }];
+    return [{ y: height, supportId: terrain.id, isDifficult: isWading || Boolean(hazard) || isTerrainDifficult(terrain, x, z) || isInDifficultZone(x, height, z), ...(isWading ? { isWading } : {}), ...(hazard && { hazard }), slope: isPit ? 0 : findGroundSlope(terrain, x, z, height) }];
   };
 
   const listAllSurfaces = (x: number, z: number): Surface[] => {
@@ -228,7 +249,9 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
       if (!isOverSolid(solid, local)) continue;
       const y = findTop(solid, local.z);
       if (surfaces.some((surface) => surface.supportId === solid.supportId && Math.abs(surface.y - y) <= SEAM_MM)) continue;
-      surfaces.push({ y, supportId: solid.supportId, isDifficult: isInDifficultZone(x, y, z), slope: findSlope(solid) });
+      const water = findWaterOver(x, y, z);
+      const hazard = water && findHazard(water.style);
+      surfaces.push({ y, supportId: solid.supportId, isDifficult: Boolean(hazard) || isInDifficultZone(x, y, z), ...(hazard && { hazard }), slope: findSlope(solid) });
     }
     /// Крута скеля при краю моста підлоги не ховає: на ній самій не стоять.
     const isBuried = ({ y }: Surface) => surfaces.some((other) => other.y > y + (isSteep(other) ? SEAM_MM : 0) && other.y <= y + STEP_UP_MM);
@@ -240,7 +263,7 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
 
   const isWithinWorld = findWorldBounds(solids, terrains);
   const findLowestFloor = (x: number, z: number) => {
-    const grounds = terrains.flatMap((terrain) => findTerrainHeight(terrain, x, z) ?? []);
+    const grounds = [...terrains.flatMap((terrain) => findTerrainHeight(terrain, x, z) ?? []), ...(findBuried(x, z) ? [findBuried(x, z)!.height] : []), ...(findLand(x, z)?.isPit ? [findLand(x, z)!.height] : [])];
     const floors = (buckets.get(buildBucketKey(toBucket(x), toBucket(z))) ?? []).flatMap((solid) => {
       const local = toLocal(solid, x, z);
       return solid.isWalkable && isOverSolid(solid, local) ? findTop(solid, local.z) : [];
@@ -264,13 +287,12 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
     for (let column = toBucket(x - body.radius); column <= toBucket(x + body.radius); column += 1)
       for (let row = toBucket(z - body.radius); row <= toBucket(z + body.radius); row += 1)
         for (const solid of buckets.get(buildBucketKey(column, row)) ?? []) if (isBodyStopped(solid, point, body)) return false;
-    const ground = findGround(x, z);
-    return !ground || ground.height <= y + STEP_UP_MM || ground.height - TERRAIN_THICKNESS >= y + body.height;
+    return [findGround(x, z), findBuried(x, z)].every((ground) => !ground || ground.height <= y + STEP_UP_MM || ground.height - TERRAIN_THICKNESS >= y + body.height);
   };
 
   const isRayClear: WorldSpace["isRayClear"] = (from, to, blocks, edgeMm, isPassed) => {
     for (const solid of listSolidsAlong(from, to)) if (solid.blocks & blocks && findSolidEntry(solid, from, to, { edgeMm }) !== null && !isPassed?.(solid.supportId)) return false;
-    return findGroundCrossing(from, to, findGround) === null;
+    return findGroundCrossing(from, to, findGround, groundBox) === null;
   };
 
   const findRayHit: WorldSpace["findRayHit"] = (from, to, findTopLimit = () => Infinity, blocks) => {
@@ -280,7 +302,7 @@ export function buildWorldSpace(nodes: readonly WorldNode[], runtime: WorldRunti
       const share = findSolidEntry(solid, from, to, { topLimit: findTopLimit(solid.supportId) });
       if (share !== null && (!nearest || share < nearest.share)) nearest = { supportId: solid.supportId, share };
     }
-    const ground = findGroundCrossing(from, to, findGround);
+    const ground = findGroundCrossing(from, to, findGround, groundBox);
     if (ground && (!nearest || ground.share < nearest.share)) nearest = ground;
     if (!nearest) return null;
     const { supportId, share } = nearest;
@@ -359,12 +381,40 @@ function clipByCircle(start: LocalPoint, end: LocalPoint, radius: number): Span 
 
 const GROUND_RAY_STEP_MM = 250;
 
-function findGroundCrossing(from: Vec3Mm, to: Vec3Mm, findGround: (x: number, z: number) => { height: number; terrain: TerrainNode } | null): { supportId: string; share: number } | null {
+type GroundBox = { west: number; east: number; north: number; south: number; top: number };
+
+function findGroundBox(terrains: readonly TerrainNode[]): GroundBox | null {
+  if (!terrains.length) return null;
+  const box = { west: Infinity, east: -Infinity, north: Infinity, south: -Infinity, top: -Infinity };
+  for (const { at, cell, columns, rows, heights } of terrains) {
+    box.west = Math.min(box.west, at[0]);
+    box.east = Math.max(box.east, at[0] + columns * cell);
+    box.north = Math.min(box.north, at[2]);
+    box.south = Math.max(box.south, at[2] + rows * cell);
+    for (const height of heights) box.top = Math.max(box.top, at[1] + height);
+  }
+  return { ...box, top: box.top + 2 * RAY_EDGE_MM };
+}
+
+/// Частка відрізка над місцевістю й не вище найвищої вершини: поза нею в землю не влучити.
+function clipByGround({ west, east, north, south, top }: GroundBox, from: Vec3Mm, to: Vec3Mm): Span | null {
+  let [enter, leave] = [0, 1];
+  for (const span of [clipByLine(from[0] - west, to[0] - west), clipByLine(east - from[0], east - to[0]), clipByLine(from[2] - north, to[2] - north), clipByLine(south - from[2], south - to[2]), clipByLine(top - from[1], top - to[1])]) {
+    if (!span) return null;
+    enter = Math.max(enter, span[0]);
+    leave = Math.min(leave, span[1]);
+  }
+  return enter <= leave ? [enter, leave] : null;
+}
+
+function findGroundCrossing(from: Vec3Mm, to: Vec3Mm, findGround: (x: number, z: number, y: number) => { height: number; terrain: { id: string } } | null, box: GroundBox | null): { supportId: string; share: number } | null {
+  const inside = box && clipByGround(box, from, to);
+  if (!inside) return null;
   const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / GROUND_RAY_STEP_MM));
   let before: { gap: number; share: number } | null = null;
-  for (let step = 0; step <= steps; step += 1) {
+  for (let step = Math.max(0, Math.floor(inside[0] * steps) - 1); step <= Math.min(steps, Math.ceil(inside[1] * steps) + 1); step += 1) {
     const share = step / steps;
-    const ground = findGround(from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share);
+    const ground = findGround(from[0] + (to[0] - from[0]) * share, from[2] + (to[2] - from[2]) * share, from[1] + (to[1] - from[1]) * share);
     if (!ground) { before = null; continue; }
     const gap = from[1] + (to[1] - from[1]) * share - ground.height;
     if (Math.abs(gap) < RAY_EDGE_MM) continue;

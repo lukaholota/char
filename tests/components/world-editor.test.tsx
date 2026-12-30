@@ -6,6 +6,7 @@ import { duplicateSelected, moveSelected, pasteCopied, removeSelected } from "@/
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { countKind, prepareEditorBench, press, coverWithRoof, pickTool } from "./world-editor-bench";
+import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 
 const readKeptCopies = () => Array.from({ length: localStorage.length }, (_, index) => localStorage.getItem(localStorage.key(index) ?? "")).join();
 
@@ -264,8 +265,8 @@ it("група зі сцени лягає до моїх заготовок і с
   await openEditor();
   buildHouse();
   press("Заготовки");
-  await act(async () => press("Зберегти «Будівля» до моїх заготовок"));
-  expect(bench.server.prefabs.get(1)).toMatchObject({ name: "Будівля", nodeCount: 11 + 1 });
+  await act(async () => press("Зберегти «Будинок» до моїх заготовок"));
+  expect(bench.server.prefabs.get(1)).toMatchObject({ name: "Будинок", nodeCount: 11 + 1 });
   cleanup();
   bench.server.nodes.clear();
   localStorage.clear();
@@ -273,8 +274,8 @@ it("група зі сцени лягає до моїх заготовок і с
   const editor = await openEditor();
   press("Заготовки");
   const mine = within(await screen.findByRole("region", { name: "Мої заготовки" }));
-  await act(async () => { fireEvent.click(await mine.findByRole("button", { name: /^Будівля/ })); });
-  expect(editor.state.options.stamp).toMatchObject({ name: "«Будівля»", nodes: { length: 12 } });
+  await act(async () => { fireEvent.click(await mine.findByRole("button", { name: /^Будинок/ })); });
+  expect(editor.state.options.stamp).toMatchObject({ name: "«Будинок»", nodes: { length: 12 } });
 }, 40_000);
 
 it("скопійоване в тому самому браузері вставляє лише той, хто копіював", async () => {
@@ -377,8 +378,9 @@ it("збірка з бібліотеки одразу береться в рук
   const editor = await openEditor();
   press("Заготовки");
   const library = within(screen.getByRole("region", { name: "Бібліотека" }));
-  const names = ["Хата", "Таверна", "Кузня", "Склеп", "Млин", "Комора", "Вежа", "Ґанок", "Табір"];
-  expect(library.getAllByRole("button").map(({ textContent }) => names.find((name) => textContent?.startsWith(name)) ?? textContent)).toEqual(names);
+  const rows = library.getAllByRole("button");
+  expect(rows).toHaveLength(LIBRARY_ASSEMBLIES.length);
+  LIBRARY_ASSEMBLIES.forEach(({ name, note }, order) => expect(rows[order].textContent).toBe(`${name}${note}`));
   await act(async () => { fireEvent.click(library.getByRole("button", { name: /^Таверна/ })); });
   expect(editor.state.tool).toBe("stamp");
   expect(editor.state.options.stamp?.name).toBe("«Таверна»");
@@ -396,7 +398,13 @@ it("стіни, замкнуті від руки, накриває «Дах» з
   expect(screen.queryByRole("button", { name: "Накрити дахом" })).toBeNull();
   drawWalls([[-3000, -3000], [3000, -3000], [3000, 3000], [-3000, 3000], [-3000, -3000]]);
   expect([countKind(editor, "zone"), countKind(editor, "roof")]).toEqual([1, 0]);
-  fireEvent.click(within(screen.getByRole("toolbar", { name: "Що додати до стіни" })).getByRole("button", { name: "Дах" }));
+  const findBar = () => screen.queryByRole("toolbar", { name: "Що додати до стіни" });
+  expect(findBar()).toBeNull();
+  act(() => {
+    editor.chooseTool("select");
+    editor.select([editor.document.nodes.find((node) => node.kind === "wall" && node.at[0] > -5000)!.id]);
+  });
+  fireEvent.click(within(findBar()!).getByRole("button", { name: "Дах" }));
   expect([countKind(editor, "wall"), countKind(editor, "roof")]).toEqual([5, 1]);
 });
 

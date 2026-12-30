@@ -35,7 +35,7 @@ describe("де лежить здобич", () => {
     expect(isLootHolder(undefined)).toBe(false);
   });
   it("здобич тримають і припаси, і меблі з позначкою holds", () => {
-    const held = ["barrel", "crate", "wardrobe", "cupboard", "bookcase", "coffin"];
+    const held = ["barrel", "crate", "wardrobe", "cupboard", "bookcase", "coffin", "ironChest", "stoneChest", "strongbox", "treasureChest"];
     expect([...held, "bed", "oak"].filter((model) => isLootHolder(buildProp("prop-1", model, [0, 0, 0])))).toEqual(held);
   });
   it("кожна скриня — одна річ для дотику, скільки б у ній не лежало; просто неба — кожна своя", () => {

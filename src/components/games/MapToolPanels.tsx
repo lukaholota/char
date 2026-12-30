@@ -235,7 +235,7 @@ export function ViewPanel({ hasGrid, tokenScale, onTokenScaleChange, heroNames, 
       <DevicePreferenceRows />
       <SceneVolumeSlider />
       {weather ? <SwitchRow label="Показувати погоду в мене" isChecked={weather.isOn} onChange={weather.onChange} /> : null}
-      {waterMotion ? <SwitchRow label="Рух води й лави в мене" isChecked={waterMotion.isOn} onChange={waterMotion.onChange} /> : null}
+      {waterMotion ? <SwitchRow label="Рух рідин у мене" isChecked={waterMotion.isOn} onChange={waterMotion.onChange} /> : null}
       <Hint>Щоб показати всім точку на мапі, утримуйте на ній палець або кнопку миші.</Hint>
     </ToolPanel>
   );

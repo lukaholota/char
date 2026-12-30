@@ -7,7 +7,7 @@ export type Probe = { at: Vector3; open: Vector3; worth: number; holder: string 
 /// Скільки метрів від точки до точки вільні від стін.
 export type FindClear = (from: Vector3, to: Vector3) => number;
 /// findClear бачить те, що гравець: зрізаний дах погляду не спиняє.
-export type LampView = { camera: PerspectiveCamera; findClear: FindClear; findTopLimit?: (id: string) => number };
+export type LampView = { camera: PerspectiveCamera; target?: Vector3; findClear: FindClear; findTopLimit?: (id: string) => number };
 export type FindHolder = (from: Vector3, to: Vector3) => string | undefined;
 
 /// Видиме полумʼя без світла довкола — перше, що помічає око.

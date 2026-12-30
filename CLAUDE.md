@@ -80,6 +80,8 @@ Versions and runnable commands: [package.json](package.json).
 - Use [browser procedures](docs/WORKFLOWS.md#ui-and-browser-checks) for gestures, modal history,
   phone performance and UI changes. Preserve the site's chosen serif fonts; do not add motion
   unless requested. For user-facing UI work, load the `ui-craft` skill.
+- A user-facing feature is done only after a story scene was walked through it with the
+  `story-walkthrough` skill: from an idea, through the real UI, to play.
 - Run the checks appropriate to the change. Before an authorized push, run all current CI
   guards from [.github/workflows/deploy.yml](.github/workflows/deploy.yml), using `test:fast`
   for the local full no-DB suite. CI runs `test:no-db` in Node/Vitest. Verify the deployment.

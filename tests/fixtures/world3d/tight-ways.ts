@@ -43,7 +43,7 @@ export const TIGHT_NODES: WorldNode[] = [
   buildGround("parking", [X, 0, 220_000], () => 0),
 ];
 
-export type TightWay = { name: string; from: Vec3Mm; goal: Vec3Mm; size: "MEDIUM" | "LARGE"; mode: WorldMoveMode | null };
+export type TightWay = { name: string; from: Vec3Mm; goal: Vec3Mm; size: "MEDIUM" | "LARGE"; mode: WorldMoveMode | null; modeAtTable?: WorldMoveMode };
 const seam = (z: number, step: number) => ({ from: [X + 4000, 0, z + 4000] as Vec3Mm, goal: [X + 12_000, step, z + 4000] as Vec3Mm, size: "MEDIUM" as const });
 const slope = (z: number, top: number) => ({ from: [X + 1000, 0, z + 4000] as Vec3Mm, goal: [X + 7000, top, z + 4000] as Vec3Mm, size: "MEDIUM" as const });
 const room = (z: number, size: TightWay["size"] = "MEDIUM") => ({ from: [X + 2000, 0, z] as Vec3Mm, goal: [X + 7800, 0, z] as Vec3Mm, size });
@@ -68,7 +68,8 @@ export const TIGHT_WAYS: readonly TightWay[] = [
   { name: "щілина 0,7 м", ...room(144_000), mode: null },
   { name: "двері 1 м", ...room(164_000), mode: "walk" },
   { name: "великий у дверях 1 м", ...room(164_000, "LARGE"), mode: null },
-  { name: "зачинені двері", ...room(184_000), mode: null },
+  /// За столом незамкнені двері відчиняє сам той, хто йде.
+  { name: "зачинені двері", ...room(184_000), mode: null, modeAtTable: "walk" },
   { name: "вікно", ...room(204_000), mode: null },
   { name: "на пласку покрівлю", ...room(204_000), goal: [X + 7800, 3400, 204_000], mode: "climb" },
 ];

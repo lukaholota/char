@@ -1,11 +1,13 @@
 import { Group, Matrix4, Mesh, Vector3, type BufferGeometry, type Material } from "three";
 import { finishSteps, runSlice, type Steps } from "@/rules/world3d/movement/steps";
+import { findHollowSpot, COVER, listHollowTiles, type HollowTile } from "@/rules/world3d/hollow";
 import type { CutNode, TerrainNode, WorldNode } from "@/rules/world3d/nodes";
 import { toRadians } from "@/rules/world3d/units";
 import { buildTerrainGeometry, isTileTouched, layTerrainGeometry, readGround, type Ground } from "./build-terrain";
 import { layFarWoods, layOutskirts } from "./build-outskirts";
 import { layCaveWalls, listCaveBoxes } from "./draw-cave-walls";
-import { carveCliffs, hideCliffs, type CliffDetail, type Cliffs } from "./draw-cliffs";
+import { isGroundCell, isRoofedCell, isCoveredSpot, isUnderHill, layCaveCeiling, layCaveFloor, listCaveCells, readCave, readInsideGround, type Cave } from "./draw-hollow";
+import { buildCliffs, carveCliffs, hideCliffs, type CliffDetail, type Cliffs } from "./draw-cliffs";
 import { hasRoof } from "./far-fields";
 import { isSameField, layGroundMap, repaintGroundMap } from "./ground-map";
 import { MeshWriter } from "./mesh-writer";
@@ -18,12 +20,14 @@ const PIT_LIP = 0.6;
 const PIT_PIECE = 0.5;
 /// Брила слухається мосту трохи ширше за його настил.
 const BRIDGE_REACH = 2.5;
-const GROUND_KINDS: readonly WorldNode["kind"][] = ["terrain", "cut", "water", "wall", "slab", "stairs", "block", "prop", "bridge"];
-const FAR_KINDS: readonly WorldNode["kind"][] = ["terrain", "cut", "water"];
+const GROUND_KINDS: readonly WorldNode["kind"][] = ["terrain", "hollow", "cut", "water", "wall", "slab", "stairs", "block", "prop", "bridge"];
+const FAR_KINDS: readonly WorldNode["kind"][] = ["terrain", "hollow", "cut", "water"];
 const NO_CLIFFS: Cliffs = { geometry: null, blocks: new Map(), made: 0 };
 
 export type WorldMaterials = { solid: Material; terrain: Material; shadows: ReturnType<typeof createShadowMaterials> };
-type Tile = { node: TerrainNode; land: Mesh; cliffs: Cliffs; crust: Mesh | null; cave: Mesh | null; isCaveStale: boolean };
+type Tile = { node: TerrainNode; land: Mesh; cliffs: Cliffs; crust: Mesh | null; cave: Mesh | null; isCaveStale: boolean; hill: Hill | null };
+/// Печера під горою однієї плитки: lid і ceiling ховаються, коли дивляться всередину.
+type Hill = { cave: Cave; meshes: Mesh[]; lid: Mesh[]; isRough: boolean };
 type Changes = { land: Edge[]; paint: Edge[] };
 
 /// Земля світу. Сам рельєф міняється одразу й лише там, де правили; скелі, мапа ґрунту й далина довгі, тож ідуть кроками.
@@ -37,6 +41,10 @@ export class LandMesh {
   private readonly far = new Group();
   private readonly tiles = new Map<string, Tile>();
   private caves: CutNode[] = [];
+  private hills: CutNode[] = [];
+  private hollows: HollowTile[] = [];
+  private inside: Ground | null = null;
+  private isInside = false;
   private groundKey: readonly unknown[] = [];
   private farKey: readonly unknown[] = [];
   private farLand: BufferGeometry | null = null;
@@ -53,11 +61,29 @@ export class LandMesh {
 
   /// Земля просто неба: під склепінням ні осипу скель, ні трави. Доки земля та сама, обʼєкт теж той самий: за ним трава впізнає, чи рости наново.
   get open(): Ground {
-    if (this.opened?.of !== this.ground) this.opened = { of: this.ground, open: { ...this.ground, cuts: [...this.ground.cuts, ...this.caves] } };
+    if (this.opened?.of !== this.ground) this.opened = { of: this.ground, open: { ...this.ground, cuts: [...this.ground.cuts, ...this.caves, ...this.hills] } };
     return this.opened.open;
   }
 
   get isBusy() { return this.work !== null; }
+
+  /// Земля, по якій дивиться камера: ізсередини гори це підлога печери.
+  get seen(): Ground { return this.isInside && this.inside ? this.inside : this.ground; }
+
+  get hollowTiles(): readonly HollowTile[] { return this.hollows; }
+
+  isUnderHill(at: readonly [number, number, number]): boolean { return isUnderHill(this.hollows, at); }
+
+  /// Верх гори над печерою в цій точці (у метрах) або null, де печери під нею нема.
+  findLidHeight(x: number, z: number): number | null { return findHollowSpot(this.hollows, x / M, z / M)?.cover === COVER.roofed ? this.ground.findHeight(x, z) : null; }
+
+  /// true — вигляд змінився.
+  showInside(isInside: boolean): boolean {
+    if (isInside === this.isInside) return false;
+    this.isInside = isInside;
+    for (const { hill } of this.tiles.values()) hill?.lid.forEach((mesh) => { mesh.visible = !isInside; });
+    return true;
+  }
 
   /// Сама земля, без круч, печер і лісу.
   get lands(): Mesh[] { return [...[...this.tiles.values()].map(({ land }) => land), ...(this.farLand ? [this.far.children[0] as Mesh] : [])]; }
@@ -93,36 +119,42 @@ export class LandMesh {
   private *showRelief(nodes: readonly WorldNode[], isRough: boolean): Steps<void> {
     if (this.isHalfLaid) this.dropTiles(() => true);
     this.isHalfLaid = true;
-    const { ground: before, caves: cavesBefore } = this;
+    const { ground: before, caves: cavesBefore, hills: hillsBefore } = this;
     this.ground = { ...readGround(nodes), map: before.map };
     this.caves = listCaveBoxes(nodes);
+    this.hollows = listHollowTiles(nodes);
+    const caves = new Map(this.hollows.map((tile) => [tile.terrain.id, readCave(tile)]));
+    this.hills = [...caves.values()].flatMap((cave) => listCaveCells(cave));
+    this.inside = readInsideGround(this.ground, this.hollows);
     const { terrains } = this.ground;
-    const changes = listChanges(before, this.ground, cavesBefore, this.caves);
+    const changes = listChanges(before, this.ground, [...cavesBefore, ...hillsBefore], [...this.caves, ...this.hills]);
     /// Стінки ями, якої вже нема, не чекають далини: гравець бачив би сховане місце ще кілька кадрів.
     if (this.pits.children.length && listMoved(before.cuts, this.ground.cuts).length) this.layPits();
     const alive = new Set(terrains.map(({ id }) => id));
     this.dropTiles((id) => !alive.has(id));
     for (const terrain of terrains) {
-      if (this.tiles.has(terrain.id)) this.reshapeTile(this.tiles.get(terrain.id)!, terrain, changes);
-      else { yield* this.addTile(terrain); yield; }
+      const cave = caves.get(terrain.id);
+      if (this.tiles.has(terrain.id)) this.reshapeTile(this.tiles.get(terrain.id)!, terrain, changes, cave);
+      else { yield* this.addTile(terrain, cave); yield; }
+      this.showHill(this.tiles.get(terrain.id)!, cave, isRough, listMoved(before.stairs, this.ground.stairs).length > 0);
     }
     this.isHalfLaid = false;
     if (isRough) this.showPaint(nodes, changes.paint);
   }
 
   private dropTiles(isDropped: (id: string) => boolean) {
-    for (const [id, { land, crust, cave }] of this.tiles) if (isDropped(id)) { [land, crust, cave].forEach(dropMesh); this.tiles.delete(id); }
+    for (const [id, { land, crust, cave, hill }] of this.tiles) if (isDropped(id)) { [land, crust, cave, ...(hill?.meshes ?? [])].forEach(dropMesh); this.tiles.delete(id); }
   }
 
-  private *addTile(node: TerrainNode): Steps<void> {
-    const land = createMesh(this.materials, yield* layTerrainGeometry(node, this.ground, this.isLight), true);
+  private *addTile(node: TerrainNode, cave?: Cave): Steps<void> {
+    const land = createMesh(this.materials, yield* layTerrainGeometry(node, this.ground, this.isLight, undefined, keepSolid(cave)), true);
     /// Рівна земля тіні майже не кидає: кручі поруч роблять це самі.
     land.castShadow = !this.isLight;
     this.terrain.add(land);
-    this.tiles.set(node.id, { node, land, cliffs: NO_CLIFFS, crust: null, cave: null, isCaveStale: true });
+    this.tiles.set(node.id, { node, land, cliffs: NO_CLIFFS, crust: null, cave: null, isCaveStale: true, hill: null });
   }
 
-  private reshapeTile(tile: Tile, node: TerrainNode, { land, paint }: Changes) {
+  private reshapeTile(tile: Tile, node: TerrainNode, { land, paint }: Changes, cave?: Cave) {
     const isKept = isSameShape(tile.node, node);
     const [around, cell] = [land.filter((box) => isTileTouched(node, box)), node.cell * M];
     tile.node = node;
@@ -133,10 +165,41 @@ export class LandMesh {
       tile.isCaveStale = true;
       if (tile.cave) hideNear(tile.cave.geometry, land.map((box) => growEdge(box, cell)));
     }
-    if (!around.length && isKept) return;
+    if (!around.length && isKept && tile.hill?.cave.cover === cave?.cover) return;
     const { geometry } = tile.land;
-    tile.land.geometry = buildTerrainGeometry(node, this.ground, this.isLight, isKept ? { geometry, changes: around } : undefined);
+    tile.land.geometry = buildTerrainGeometry(node, this.ground, this.isLight, isKept ? { geometry, changes: around } : undefined, keepSolid(cave));
     geometry.dispose();
+  }
+
+  /// Під час жесту скельну шкіру стін не будуємо: вона найдовша, і пензель почав би відставати.
+  private showHill(tile: Tile, cave: Cave | undefined, isRough: boolean, hasNewStairs: boolean) {
+    const { hill } = tile;
+    if (hill && cave && !hasNewStairs && hill.cave.terrain === cave.terrain && hill.cave.cover === cave.cover && (isRough || !hill.isRough)) return;
+    hill?.meshes.forEach(dropMesh);
+    tile.hill = cave ? this.layHill(cave, isRough) : null;
+  }
+
+  private layHill(cave: Cave, isRough: boolean): Hill {
+    const inside = this.inside!;
+    const { open, terrain } = cave;
+    const lid = createMesh(this.materials, buildTerrainGeometry(terrain, this.ground, this.isLight, undefined, (column, row) => isRoofedCell(cave, column, row)), true);
+    const walls = createMesh(this.materials, buildTerrainGeometry(open, inside, this.isLight, undefined, (column, row) => isGroundCell(cave, column, row)), true);
+    const [floor, ceiling] = [layCaveFloor(cave), layCaveCeiling(cave)].map((geometry) => geometry && createMesh(this.materials, geometry));
+    const skin = isRough ? null : finishSteps(layCaveWalls(inside, [{ ...terrain, at: open.at, heights: open.heights }], listCaveCells(cave), this.isLight));
+    const crags = isRough ? null : this.layCrags(cave, COVER.roofed, this.ground, terrain);
+    const gorge = isRough ? null : this.layCrags(cave, COVER.open, inside, { ...terrain, at: open.at, heights: open.heights });
+    const meshes = [lid, walls, floor, ceiling, crags, gorge, skin && createMesh(this.materials, skin, true)].filter((mesh): mesh is Mesh => mesh !== null);
+    const hidden = [lid, ...(ceiling ? [ceiling] : []), ...(crags ? [crags] : [])];
+    hidden.forEach((mesh) => { mesh.visible = !this.isInside; });
+    this.terrain.add(...meshes);
+    return { cave, meshes, lid: hidden, isRough };
+  }
+
+  /// Брили лише над клітинками одного виду: склепіння ховається разом зі своїми, стіни відкритої виїмки — завжди на місці.
+  private layCrags(cave: Cave, cover: number, ground: Ground, terrain: TerrainNode): Mesh | null {
+    const others = listCaveCells(cave, (found) => found !== cover);
+    const geometry = buildCliffs({ ...ground, cuts: [...this.ground.cuts, ...this.caves, ...others] }, [terrain], this.cliffs, (x, z) => isCoveredSpot(cave, x, z, cover));
+    return geometry && createMesh(this.materials, geometry, true);
   }
 
   private showPaint(nodes: readonly WorldNode[], changed: readonly Edge[]) {
@@ -214,6 +277,7 @@ export const isSameList = (left: readonly unknown[], right: readonly unknown[]) 
 const isSamePlace = (left: BufferGeometry | null, right: BufferGeometry | null) =>
   left === right || (left !== null && right !== null && isSameList(left.getAttribute("position").array as Float32Array as unknown as number[], right.getAttribute("position").array as Float32Array as unknown as number[]));
 const dropMesh = (mesh: Mesh | null) => { mesh?.geometry.dispose(); mesh?.removeFromParent(); };
+const keepSolid = (cave?: Cave) => cave && ((column: number, row: number) => cave.cover[row * cave.terrain.columns + column] === 0);
 const clearGroup = (group: Group) => group.children.slice().forEach((mesh) => dropMesh(mesh as Mesh));
 
 const isSameShape = (left: TerrainNode, right: TerrainNode) => left.cell === right.cell && left.columns === right.columns && left.rows === right.rows && left.at.every((value, axis) => value === right.at[axis]);
@@ -242,6 +306,7 @@ function listChanges(before: Ground, now: Ground, cavesBefore: readonly CutNode[
   }
   changes.land.push(...[...old.values()].map(findTileEdge));
   changes.land.push(...listMoved([...before.cuts, ...cavesBefore], [...now.cuts, ...caves]).map(findSpread));
+  changes.land.push(...listMoved(before.stairs, now.stairs).map((stair) => growEdge(findSpread(stair), stair.size[2] * M)));
   changes.paint.push(...listMoved(before.bridges, now.bridges).map((bridge) => growEdge(findSpread(bridge), BRIDGE_REACH)));
   return changes;
 }

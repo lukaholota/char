@@ -11,6 +11,13 @@ import { useEditor } from "./use-editor";
 
 const NAMES_SHOWN = 30;
 
+/// «Земля, Земля, Земля» нічого не каже: однакові назви рахуються разом.
+function summarizeNames(nodes: readonly WorldNode[]): string {
+  const counts = new Map<string, number>();
+  for (const name of nodes.map(nameNode)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].slice(0, 3).map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(", ");
+}
+
 export function ChangeList({ changes: { added, changed, removed, hasSettings }, sameText, onShow }: { changes: WorldChanges; sameText: string; onShow?: (nodes: readonly WorldNode[]) => void }) {
   const editor = useEditor();
   const parts = [["Додано", added], ["Змінено", changed], ["Прибрано", removed]] as const;
@@ -32,10 +39,9 @@ function ChangedNodes({ label, nodes, onShow }: { label: string; nodes: readonly
   return (
     <li>
       <div className="flex items-center">
-        <button type="button" onClick={() => onShow(nodes)} className="flex min-h-11 min-w-0 flex-1 items-baseline gap-2 rounded-xl px-2 py-2.5 text-left hover:bg-white/10">
-          <span className="shrink-0">{label}</span>
-          <span className="min-w-0 flex-1 truncate text-slate-400">{nodes.slice(0, 3).map(nameNode).join(", ")}</span>
-          {nodes.length > 1 ? <span className="shrink-0 tabular-nums">{countThings(nodes.length)}</span> : null}
+        <button type="button" onClick={() => onShow(nodes)} className="min-h-11 min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left hover:bg-white/10">
+          <span className="block">{label}{nodes.length > 1 ? <span className="tabular-nums">: {countThings(nodes.length)}</span> : null}</span>
+          <span className="block truncate text-slate-400">{summarizeNames(nodes)}</span>
         </button>
         {nodes.length > 1 ? <IconButton icon={ChevronDown} label={`${label}: усі назви`} isOn={isOpen} onClick={() => setIsOpen(!isOpen)} className={cn(isOpen && "[&_svg]:rotate-180")} /> : null}
       </div>

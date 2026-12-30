@@ -14,7 +14,7 @@ const NODES = [
 ];
 const FROM: Vec3Mm = [-3000, 0, -4500];
 const TO: Vec3Mm = [3000, 0, 3000];
-const AMONG_ACTIONS: Record<string, string> = { "Вибирати рамкою": "Рамкою", "Додавати до вибраного": "Додавати" };
+const AMONG_ACTIONS: Record<string, string> = { "Вибирати рамкою": "Обвести", "Додавати до вибраного": "Ще один" };
 /// Поки нічого не вибрано, це перемикач; далі — кнопка серед дій з вибраним.
 const findToggle = (name: string) => screen.queryByRole("switch", { name }) ?? screen.getByRole("button", { name: AMONG_ACTIONS[name] });
 const flip = (name: string) => fireEvent.click(findToggle(name));

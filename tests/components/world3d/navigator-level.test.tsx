@@ -96,3 +96,25 @@ it("майстер, зазирнувши в хату на підклітті, д
   navigator.update(0.016, { right: 0, back: 0, turn: 0 });
   expect([rig.want.distance, glideTo(10), glideTo(-5)].map((value) => Math.round(value * 10) / 10)).toEqual([12, 2.7, 0.9]);
 });
+
+it("на рівному «вище» все одно піднімає камеру на 10 футів, а «нижче» повертає її на землю", () => {
+  const { navigator, rig } = openCamera([block("ground", 0, 0, 40_000)]);
+  navigator.lookAt([0, 0, 0], { isInstant: true });
+  const press = (direction: 1 | -1) => {
+    navigator.stepLevel(direction);
+    return Math.round(rig.want.target.y * 1000);
+  };
+  expect([press(-1), press(1), press(1), press(-1), press(-1)]).toEqual([900, 3948, 6996, 3948, 900]);
+});
+
+it("камера каже про край лише раз, доки її знову не відвели", () => {
+  const { rig } = openCamera([block("ground", 0, 0, 40_000)]);
+  const hits: number[] = [];
+  rig.onEdge = (reach) => hits.push(reach);
+  rig.now.yaw = 0;
+  [200, 5, -10, 200].forEach((meters) => rig.slide(meters, 0));
+  expect([rig.want.target.x, ...hits]).toEqual([90, 90, 90]);
+  rig.reach = 300;
+  [-10, 400].forEach((meters) => rig.slide(meters, 0));
+  expect([rig.want.target.x, ...hits.slice(1)]).toEqual([300, 90, 300]);
+});

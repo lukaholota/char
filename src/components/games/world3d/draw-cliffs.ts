@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from "three";
-import type { TerrainNode, TerrainPaint } from "@/rules/world3d/nodes";
-import { findBridgeHeight } from "@/rules/world3d/solids";
+import { EMPTY_RUNTIME, type TerrainNode, type TerrainPaint } from "@/rules/world3d/nodes";
+import { buildNodeSolids, findBridgeHeight, type Solid } from "@/rules/world3d/solids";
 import { isSteep } from "@/rules/world3d/space";
 import { findNoise, smooth } from "@/rules/world3d/templates/terrain";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
@@ -37,6 +37,9 @@ const CROWN = { wide: [0.8, 1.1], deep: [0.6, 0.85], high: [1, 1.5], rise: 0.04,
 /// Проб на квадратний метр стіни: з них вибираються місця брил.
 const TRIES = 5;
 
+/// Сходи: за скільки метрів брила їх ще може дістати, поле обабіч маршу та висота вільного ходу над ним.
+const [TREAD_REACH, TREAD_SIDE_MM, UNDER_TREAD, WALK_ROOM] = [7, 450, 0.1, 2.4];
+
 export type Wall = { x: number; y: number; z: number; out: readonly [number, number]; top: number; foot: number; sod: number; rank: number; seed: number; water?: number };
 /// Тон каменю, частка дернини й справжня рівність грані.
 type Shade = readonly [tone: number, turf: number, level: number];
@@ -49,25 +52,28 @@ type Piece = { seen: Edge; position: Float32Array; normal: Float32Array; shade: 
 /// made — скільки брил було, коли їх зливали: менше в blocks означає, що частину сховано.
 export type Cliffs = { geometry: BufferGeometry | null; blocks: Map<string, Block>; made: number };
 
-export const buildCliffs = (ground: Ground, terrains: readonly TerrainNode[] = ground.terrains, detail: CliffDetail = "high") => finishSteps(carveCliffs(ground, terrains, detail)).geometry;
+export const buildCliffs = (ground: Ground, terrains: readonly TerrainNode[] = ground.terrains, detail: CliffDetail = "high", isKept?: (x: number, z: number) => boolean) => finishSteps(carveCliffs(ground, terrains, detail, undefined, isKept)).geometry;
 
 /// На крутий ґрунт сідають гранчасті брили однієї породи, а сам він лишається темним тлом у щілинах. Рух, видимість і зіткнення знають лише ґрунт.
 /// Брили з before, чиєї землі правка не торкнулась, беруться готовими.
-export function* carveCliffs(ground: Ground, terrains: readonly TerrainNode[], detail: CliffDetail, before?: Cliffs): Steps<Cliffs> {
+export function* carveCliffs(ground: Ground, terrains: readonly TerrainNode[], detail: CliffDetail, before?: Cliffs, isKept: (x: number, z: number) => boolean = () => true): Steps<Cliffs> {
   const walls: Wall[] = [];
   const crowns: Wall[] = [];
   for (const node of terrains) yield* probeWalls(ground, node, walls, crowns);
   walls.sort((left, right) => left.rank - right.rank);
+  const treads = ground.stairs.flatMap((stair) => buildNodeSolids(stair, EMPTY_RUNTIME));
   const pieces = new Map<string, Piece>();
   let isSame = before !== undefined && before.blocks.size === before.made;
   const { sizes, split } = DETAILS[detail];
   for (const size of [...sizes, null])
     for (const wall of size ? yield* keepApart(walls, size) : crowns) {
-      const key = `${size?.apart ?? "crown"} ${JSON.stringify(wall)}`;
+      if (!isKept(wall.x, wall.z)) continue;
+      const near = treads.filter((tread) => Math.hypot(wall.x - tread.at[0] / 1000, wall.z - tread.at[2] / 1000) < TREAD_REACH);
+      const key = `${size?.apart ?? "crown"} ${JSON.stringify(wall)}${near.length ? JSON.stringify(near.map(({ at, yaw, topBack, topFront }) => [at, yaw, topBack, topFront])) : ""}`;
       const known = before?.geometry && before.blocks.get(key);
       isSame &&= known !== undefined;
       const splits = (size ? Math.min(size.split, split) : 1) + (detail === "ultra" ? 1 : 0);
-      pieces.set(key, known ? readPiece(before!.geometry!, known) : carveBlock(ground, wall, (sheet, watched) => (size ? putBlock(sheet, watched, wall, size, splits) : putCrown(sheet, watched, wall, splits))));
+      pieces.set(key, known ? readPiece(before!.geometry!, known) : carveBlock(ground, wall, (sheet, watched) => (size ? putBlock(sheet, watched, wall, size, splits, near) : putCrown(sheet, watched, wall, splits))));
       if (!known) yield;
     }
   return isSame && before!.made === pieces.size ? before! : joinPieces(pieces);
@@ -271,7 +277,7 @@ function findDeck(bridges: Ground["bridges"], x: number, z: number, near: number
   return Math.min(...decks);
 }
 
-function putBlock(sheet: Sheet, ground: Ground, wall: Wall, size: Size, split: number) {
+function putBlock(sheet: Sheet, ground: Ground, wall: Wall, size: Size, split: number, treads: readonly Solid[]) {
   const dice = createDice(wall.seed + Math.round(size.apart * 100));
   const fault = createDice(findFault(wall.x, wall.z).seed);
   /// Стовп між розломами має спільний нахил пластів, а кожна брила — ще й власний.
@@ -294,8 +300,19 @@ function putBlock(sheet: Sheet, ground: Ground, wall: Wall, size: Size, split: n
     const [across, rise, away] = [x * halfWide, y * high + x * halfWide * dip, z * deep - Math.max(0, y) * high * 0.12];
     return new Vector3(middle.x + cos * across + sin * away, middle.y + rise, middle.z - sin * across + cos * away);
   };
-  const settle = (at: Vector3) => holdBack(ground, wall, biteRim(wall, roughen(at)));
+  const settle = (at: Vector3) => clearTreads(treads, holdBack(ground, wall, biteRim(wall, roughen(at))));
   for (const facet of chiselBlock(dice, size.chips)) putFacet(sheet, ground, wall, facet, split, (at) => settle(place(at)), tone);
+}
+
+/// Брила не лягає на сходи: усе, що зайшло в хід над маршем, сідає під сходинку.
+function clearTreads(treads: readonly Solid[], at: Vector3): Vector3 {
+  for (const { at: [x, , z], yaw, halfX, halfZ, topBack, topFront } of treads) {
+    const local = rotateFlat(at.x * 1000 - x, at.z * 1000 - z, -yaw);
+    if (Math.abs(local.x) > halfX + TREAD_SIDE_MM || Math.abs(local.z) > halfZ + TREAD_SIDE_MM) continue;
+    const top = (topBack + (topFront - topBack) * Math.min(1, Math.max(0, local.z / (2 * halfZ) + 0.5))) / 1000;
+    if (at.y > top - UNDER_TREAD && at.y < top + WALK_ROOM) at.y = top - UNDER_TREAD;
+  }
+  return at;
 }
 
 /// Камінь облягає вершину: сама вона лишається на висоті з правил, гладкими не лишаються її боки.

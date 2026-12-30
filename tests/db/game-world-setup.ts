@@ -3,6 +3,7 @@ import { expect, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import type { ActorCrew, CrewActor } from "@/components/games/world3d/actors/actor-crew";
 import { planMove } from "@/components/games/world3d/session/world-planner";
+import { listClosedDoors, openDoors } from "@/rules/world3d/movement/doors";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import type { WorldCommand } from "@/rules/world3d/protocol";
 import { MILL_GALLERY_MM } from "@/rules/world3d/templates/mill";
@@ -109,7 +110,9 @@ export async function addGoblin(mill: Mill, at: Vec3Mm) {
 export async function planOnClient(mill: Mill, userId: number, goal: Vec3Mm, via: readonly Vec3Mm[] = [], actorKey = `hero:${mill.actor.memberId}`) {
   const { document, runtime, actors, turn, zones } = await look(mill, userId);
   const list = actors.map((view) => ({ key: view.key, view, person: { conditions: [] as string[] } }) as unknown as CrewActor);
-  const shown = planMove(buildWorldSpace(document!.nodes, runtime), { list: () => list } as unknown as ActorCrew, list.find(({ key }) => key === actorKey)!, goal, turn, { via, zones });
+  /// Як `walkSpace` на екрані: незамкнені двері відчиняються дорогою.
+  const space = buildWorldSpace(document!.nodes, openDoors(runtime, listClosedDoors(document!.nodes, runtime)));
+  const shown = planMove(space, { list: () => list } as unknown as ActorCrew, list.find(({ key }) => key === actorKey)!, goal, turn, { via, zones });
   if (!shown.ok) throw new Error(shown.message);
   return shown.move;
 }

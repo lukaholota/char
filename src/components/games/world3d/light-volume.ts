@@ -1,6 +1,8 @@
+import { COVER, findHollowSpot, listHollowTiles } from "@/rules/world3d/hollow";
 import { finishSteps, type Steps } from "@/rules/world3d/movement/steps";
 import { ClampToEdgeWrapping, Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3 } from "three";
 import { isLightOn, type LightNode, type RoofNode, type TerrainNode, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { listLightSources } from "@/rules/world3d/pool-glows";
 import type { PropModel } from "@/rules/world3d/props";
 import { BLOCKS_SIGHT, buildNodeSolids, findHalfX, findTerrainHeight, type Solid } from "@/rules/world3d/solids";
 import { rotateFlat } from "@/rules/world3d/units";
@@ -12,6 +14,8 @@ import { LAMP_SPREAD } from "./lamps";
 import { findGlowTint } from "./exposure";
 
 const CELL = 0.5;
+/// Скільки повітря над підлогою печери під горою, куди доходить світло.
+const CAVE_AIR_MM = 4200;
 const SKY_FULL = 255;
 const SKY_STEP = 17;
 const HEADROOM = 5;
@@ -38,13 +42,14 @@ export const buildLightVolume = (nodes: readonly WorldNode[], runtime: WorldRunt
 export function* buildLightVolumeSteps(nodes: readonly WorldNode[], runtime: WorldRuntime, bounds: WorldBounds, { isUnderground, daylight }: Setting): Steps<LightVolume> {
   const grid = yield* buildGridSteps(nodes, runtime, bounds);
   const sky = yield* spreadSky(grid, isUnderground);
-  const lights = nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime));
+  const sources = listLightSources(nodes);
+  const lights = sources.filter((node) => isLightOn(node, runtime));
   const lamps = yield* spreadLamps(grid, lights);
   if (isUnderground) yield* echoLamps(grid, lamps);
   const strengths = Array.from({ length: SKY_FULL + 1 }, (_, open) => (open ? findLampStrength(daylight, open / SKY_FULL) : 1));
   yield* eachLayer(grid, (from, to) => dimLamps(lamps, sky, strengths, from, to));
   const light = yield* packLight(grid, sky, lamps);
-  const hidden = yield* findHiddenLightSteps(grid, lights, pickWallLayers(nodes.filter((node) => node.kind === "light")));
+  const hidden = yield* findHiddenLightSteps(grid, lights, pickWallLayers(sources));
   const occlusion = yield* packOcclusion(grid, hidden);
   const size = new Vector3(grid.nx, grid.ny, grid.nz).multiplyScalar(CELL);
   const textures = [light, occlusion].map((data) => createTexture(grid, data));
@@ -112,6 +117,7 @@ export function findClear(grid: Grid, from: Vector3, to: Vector3): number {
 function* fillGround(grid: Grid, nodes: readonly WorldNode[]): Steps<void> {
   const terrains = nodes.filter((node): node is TerrainNode => node.kind === "terrain");
   const cuts = nodes.filter((node) => node.kind === "cut");
+  const hollows = listHollowTiles(nodes);
   for (let z = 0; z < grid.nz; z += 1) {
     yield;
     for (let x = 0; x < grid.nx; x += 1) {
@@ -123,8 +129,10 @@ function* fillGround(grid: Grid, nodes: readonly WorldNode[]): Steps<void> {
         const local = rotateFlat(worldX - node.at[0], worldZ - node.at[2], -node.yaw);
         return node.kind === "cut" && Math.abs(local.x) < node.size[0] / 2 && Math.abs(local.z) < node.size[2] / 2;
       });
+      const hollow = findHollowSpot(hollows, worldX, worldZ);
       for (let y = 0; y < top; y += 1) {
         const height = (grid.min.y + (y + 0.5) * CELL) * 1000;
+        if (hollow && height > hollow.height && (hollow.cover === COVER.open || height < hollow.height + CAVE_AIR_MM)) continue;
         if (cut?.kind === "cut" && height > cut.at[1] && height < cut.at[1] + cut.size[1]) continue;
         grid.solid[(z * grid.ny + y) * grid.nx + x] = 1;
       }

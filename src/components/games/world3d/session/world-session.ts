@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import type { AreaCast } from "@/lib/components/game/area-cast";
 import { useMapTargetingStore } from "@/lib/components/game/map-targeting";
+import { listEntranceSpots } from "@/rules/world3d/inspect";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 import type { WorldDocument } from "@/rules/world3d/nodes";
 import { isInsideVolume } from "@/rules/world3d/space";
@@ -38,6 +39,7 @@ export type SessionProps = {
 
 const START_YAW = 0.55;
 const START_ASIDE = 0.35;
+const OFF_MIDDLE_MM = 6000;
 const START_DISTANCE = 17;
 const LIGHT_LOST = "Відеокарта закрила світ — таке буває, коли памʼяті обмаль. Стан сцени збережено, увійдіть знову.";
 const NO_WEBGL = "Цей пристрій або браузер не може показати 3D-світ. Решта кімнати працює як завжди.";
@@ -294,14 +296,17 @@ export class WorldSession {
     const key = this.findOwnKey() ?? this.crew.list()[0]?.key ?? null;
     const actor = this.crew.find(key);
     const entrance = this.stage.space.zones.find((zone) => zone.use === "entrance");
-    const at: Vec3Mm = actor ? findSpotMm(actor) : (entrance?.at ?? [0, 0, 0]);
+    /// Зона входу може починатися під землею; дивитися треба на підлогу, на яку стає загін.
+    const at: Vec3Mm = actor ? findSpotMm(actor) : ((entrance && listEntranceSpots(entrance, this.stage.space, 1)[0]) ?? entrance?.at ?? [0, 0, 0]);
     this.navigator.lookFromOpenSide(at, { distance: START_DISTANCE, yaw: this.findFirstYaw(at), isInstant: true });
   }
 
   /// Перший кадр показує, куди йти: найбільша будівля стоїть за героєм, трохи збоку.
   private findFirstYaw([x, , z]: Vec3Mm): number {
     const [landmark] = this.stage.space.zones.filter((zone) => zone.use === "interior" && !isInsideVolume(zone, [x, zone.at[1] + 1, z])).sort((left, right) => right.size[0] * right.size[2] - left.size[0] * left.size[2]);
-    return landmark ? Math.atan2(x - landmark.at[0], z - landmark.at[2]) + START_ASIDE : START_YAW;
+    /// Без будівлі чи зали загін на краю мапи дивиться в її середину, а не повз.
+    const [aimX, , aimZ] = landmark?.at ?? [0, 0, 0];
+    return landmark || Math.hypot(x, z) > OFF_MIDDLE_MM ? Math.atan2(x - aimX, z - aimZ) + START_ASIDE : START_YAW;
   }
 
   /// Легкі фігурки видно одразу; повна модель тихо приходить на зміну після першого кадру.

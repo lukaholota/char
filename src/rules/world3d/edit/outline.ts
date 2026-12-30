@@ -79,7 +79,9 @@ export function splitOutline(frame: OutlineFrame): RectHole[] {
   const hasSlant = isSlanted(frame);
   const breaks = [...new Set(points.map(([, z]) => z))].sort((a, b) => a - b).filter((z, index, all) => index === 0 || z - all[index - 1] > TOUCH_MM);
   const steps = hasSlant ? Math.max(2, Math.ceil(depth / STRIP_MM)) : 0;
-  const rows = [...new Set([...breaks, ...Array.from({ length: Math.max(0, steps - 1) }, (_, index) => Math.round(-depth / 2 + (depth * (index + 1)) / steps))])].sort((a, b) => a - b);
+  /// Крок біля самого кута лишив би смужку в кілька міліметрів: такої плити світ не приймає, і відмовляв усій кімнаті.
+  const between = Array.from({ length: Math.max(0, steps - 1) }, (_, index) => Math.round(-depth / 2 + (depth * (index + 1)) / steps)).filter((step) => breaks.every((z) => Math.abs(step - z) > TOUCH_MM));
+  const rows = [...breaks, ...between].sort((a, b) => a - b);
   const strips = rows.slice(1).flatMap((to, index) => {
     const z = (rows[index] + to) / 2;
     const cuts = edges

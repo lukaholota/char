@@ -486,6 +486,17 @@ describe("вибір ліхтарів", () => {
     return [...readShares(lamps).keys()].sort();
   };
 
+  it("обертання навколо місця не перераховує всі лампи разом, а стрибок в інше місце — перераховує", () => {
+    const lamps = buildLamps();
+    let asked = 0;
+    const viewFrom = (eye: [number, number, number], aim: [number, number, number]) => ({ camera: makeCamera(eye, aim), target: new Vector3(...aim), findClear: (from: Vector3, to: Vector3) => { asked += 1; return see(from, to); } });
+    const askedAt = (view: LampView) => { asked = 0; lamps.update(view, STEP, 0, () => 1); return asked; };
+    settle(lamps, viewFrom([22, 10, -4], [2, 2, -4]));
+    const orbit = askedAt(viewFrom([2, 10, 16], [2, 2, -4]));
+    const jump = askedAt(viewFrom([42, 10, -40], [22, 2, -40]));
+    expect(orbit).toBeLessThan(jump / 5);
+  });
+
   it("світять ті, чиє світло в кадрі: не ближчий за спиною і не той, що за стіною", () => {
     const lamps = buildLamps();
     expect(settle(lamps, lookAt(0.15))).toEqual(["bridge", "hall", "lake"]);

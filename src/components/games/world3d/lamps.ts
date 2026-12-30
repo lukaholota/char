@@ -1,5 +1,6 @@
 import { Frustum, Group, Plane, PointLight, ShaderChunk, Vector3, type MeshDistanceMaterial, type Object3D, type WebGLCubeRenderTarget } from "three";
 import { isLightOn, type LightNode, type LightStyle, type WorldNode, type WorldRuntime } from "@/rules/world3d/nodes";
+import { listLightSources } from "@/rules/world3d/pool-glows";
 import { findOwnLights } from "@/rules/world3d/prop-lights";
 import { findOwnShare, isCutAway, pickSpread, pickWallLayers, probeLamp, rateProbe, type FindClear, type FindHolder, type LampView, type Probe } from "./lamp-choice";
 import { findGlowTint, isFlame } from "./exposure";
@@ -67,6 +68,7 @@ export class Lamps {
   private beams: Beam[] = [];
   private rated = 0;
   private readonly lastEye = new Vector3(Infinity, 0, 0);
+  private readonly lastAim = new Vector3(Infinity, 0, 0);
   /// Скільком лампам дозволено світити. Світел у сцені стільки ж: їхнє число вшите в шейдери, а погашена майже нічого не коштує.
   limit: number;
 
@@ -94,9 +96,10 @@ export class Lamps {
 
   show(nodes: readonly WorldNode[], runtime: WorldRuntime) {
     this.forgetWalls(null);
-    const lights = nodes.filter((node): node is LightNode => node.kind === "light" && isLightOn(node, runtime));
+    const sources = listLightSources(nodes);
+    const lights = sources.filter((node) => isLightOn(node, runtime));
     const props = mapLampProps(nodes, lights);
-    const layers = pickWallLayers(nodes.filter((node) => node.kind === "light"));
+    const layers = pickWallLayers(sources);
     this.lamps = lights.map((node) => ({
       id: node.id, at: new Vector3(node.at[0] / 1000, node.at[1] / 1000, node.at[2] / 1000), color: findGlowTint(node), power: node.power * POWER_SCALE, reach: (node.reach / 1000) * LAMP_SPREAD, flame: findFlameMeters(node.style, props.get(node.id)), layer: layers.get(node.id)!, style: node.style, softness: WIDE_SOFTNESS[props.get(node.id) ?? ""] ?? (node.style === "hearth" ? HEARTH_SOFTNESS : SHADOW_SOFTNESS), flicker: FLICKERS[node.style], seed: hashText(node.id) % 100,
     }));
@@ -167,8 +170,11 @@ export class Lamps {
 
   update(view: LampView, seconds: number, time: number, findStrength: (at: Vector3) => number) {
     this.still?.startAfresh();
-    const isCut = this.lastEye.distanceTo(view.camera.position) > CUT_METERS;
+    /// Обертання носить око по колу, а погляд з очей героя — точку перед ним. Стрибок в інше місце зсуває обидва.
+    const aim = view.target ?? view.camera.position;
+    const isCut = this.lastEye.distanceTo(view.camera.position) > CUT_METERS && this.lastAim.distanceTo(aim) > CUT_METERS;
     this.lastEye.copy(view.camera.position);
+    this.lastAim.copy(aim);
     if (isCut) this.rated = 0;
     const lit = new Set(this.slots.map(({ lamp }) => lamp?.id));
     const held: typeof lit = isCut ? new Set() : lit;

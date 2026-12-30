@@ -134,6 +134,14 @@ describe("трекер бою", () => {
     expect(mocks.activateGameSceneAction).not.toHaveBeenCalled();
   });
 
+  it("на іншій сцені смуга бою каже, де він триває", () => {
+    const scenes = [{ id: 1, name: "Табір", isActive: true, hasMap: true }, { id: 2, name: "Засідка", isActive: false, hasMap: true }] as GameSessionView["scenes"];
+    const { rerender } = render(<CombatTracker view={gmView({ combat, scenes, viewedSceneId: 2 })} />);
+    expect(screen.getByText(/бій на сцені «Табір»/)).toBeTruthy();
+    rerender(<CombatTracker view={gmView({ combat, scenes, viewedSceneId: 1 })} />);
+    expect(screen.queryByText(/бій на сцені/)).toBeNull();
+  });
+
   it("в архівній кімнаті майстер не бачить кнопок початку й керування", () => {
     render(<CombatTracker view={gmView({ isArchived: true })} />);
     expect(screen.queryByRole("button", { name: "Почати бій" })).toBeNull();

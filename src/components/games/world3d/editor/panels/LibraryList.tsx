@@ -1,3 +1,4 @@
+import { findPreviewUrl } from "@/rules/world3d/preview-url";
 import { LIBRARY_ASSEMBLIES } from "@/rules/world3d/templates/library";
 import { startStamp } from "../editor-actions";
 import { PanelPart } from "./fields";
@@ -9,7 +10,7 @@ export function LibraryList() {
   return (
     <PanelPart title="Бібліотека">
       <ul>
-        {LIBRARY_ASSEMBLIES.map(({ name, note, build }) => <PresetRow key={name} name={name} note={note} onTake={() => startStamp(editor, build(), `«${name}»`)} />)}
+        {LIBRARY_ASSEMBLIES.map(({ id, name, note, build }) => <PresetRow key={id} name={name} note={note} picture={findPreviewUrl("library", id)} onTake={() => startStamp(editor, build(), `«${name}»`)} />)}
       </ul>
     </PanelPart>
   );

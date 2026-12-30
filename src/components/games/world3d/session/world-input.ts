@@ -19,6 +19,8 @@ export class WorldInput {
   private readonly off = new AbortController();
   private hold: ReturnType<typeof setTimeout> | null = null;
   private wasPinch = false;
+  /// Shift діє, лише коли його натиснули й відпустили самого: Shift+дотик і Shift+Tab лишаються собою.
+  private loneShift: string | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly handlers: InputHandlers) {
     const signal = this.off.signal;
@@ -30,8 +32,8 @@ export class WorldInput {
     host.addEventListener("wheel", this.onWheel, { signal, passive: false });
     host.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
     window.addEventListener("keydown", this.onKeyDown, { signal });
-    window.addEventListener("keyup", (event) => this.held.delete(event.code), { signal });
-    window.addEventListener("blur", () => this.held.clear(), { signal });
+    window.addEventListener("keyup", this.onKeyUp, { signal });
+    window.addEventListener("blur", () => { this.held.clear(); this.loneShift = null; }, { signal });
   }
 
   /// Затиснуті WASD і Q/E як напрямок цього кадру.
@@ -51,6 +53,7 @@ export class WorldInput {
   }
 
   private readonly onDown = (event: PointerEvent) => {
+    this.loneShift = null;
     const spot = this.spotOf(event);
     this.host.setPointerCapture(event.pointerId);
     this.host.focus({ preventScroll: true });
@@ -131,6 +134,7 @@ export class WorldInput {
 
   private readonly onWheel = (event: WheelEvent) => {
     event.preventDefault();
+    this.loneShift = null;
     if (event.altKey) return this.handlers.cycle(Math.sign(event.deltaY));
     const pixels = event.deltaMode === 1 ? event.deltaY * 18 : event.deltaY;
     this.handlers.zoom(Math.exp(Math.max(-140, Math.min(140, pixels)) * (event.ctrlKey ? 0.009 : 0.0016)), this.spotOf(event));
@@ -139,16 +143,25 @@ export class WorldInput {
   private readonly onKeyDown = (event: KeyboardEvent) => {
     // macOS не надсилає keyup для літери, відпущеної під затиснутим Cmd.
     if (event.metaKey) this.held.clear();
+    this.loneShift = null;
     if (event.defaultPrevented || this.host.closest('[aria-hidden="true"]') || !this.host.offsetParent && getComputedStyle(this.host).position !== "fixed") return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]')) return;
     if ((event.code === "Enter" || event.code === "Space" || event.code.startsWith("Arrow")) && target !== this.host && target !== document.body) return;
     if (this.handlers.toolKey(event)) return event.preventDefault();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code.startsWith("Shift")) return void (this.loneShift = event.code);
     if (HELD_CODES.includes(event.code)) this.held.add(event.code);
     else if (!event.repeat || event.code.startsWith("Arrow")) {
       if (!this.handlers.press(event.code, event)) return;
     } else return;
     event.preventDefault();
+  };
+
+  private readonly onKeyUp = (event: KeyboardEvent) => {
+    this.held.delete(event.code);
+    if (event.code !== this.loneShift) return;
+    this.loneShift = null;
+    this.handlers.press(event.code, event);
   };
 }

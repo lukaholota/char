@@ -221,6 +221,11 @@ function findLadderExits(space: WorldSpace, body: Body, { at: [x, base, z], size
   });
 }
 
+/// Куди лізти дотиком по драбині: з нижньої половини — нагору, з верхньої — донизу.
+export function findLadderEnd(space: WorldSpace, body: Body, ladder: LadderNode, fromY: number): Vec3Mm | null {
+  return findLadderExits(space, body, ladder, fromY < ladder.at[1] + ladder.size[1] / 2)[0]?.at ?? null;
+}
+
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 const countWallCells = (body: Body) => Math.ceil((body.radius * 2 + WALL_REACH_MM) / GRID_MM);

@@ -1,29 +1,27 @@
-import { DEFAULT_WORLD_SETTINGS, type PropNode, type WallNode, type WallOpening, type WorldDocument, type WorldNode } from "../nodes";
+import { DEFAULT_WORLD_SETTINGS, type WallOpening, type WorldDocument, type WorldNode } from "../nodes";
 import { addStorey, buildCellar, buildRoom } from "../edit/building";
-import { applyEdits, type MakeId, type NodeEdits } from "../edit/document";
+import { applyEdits, type NodeEdits } from "../edit/document";
 import { ARCHITECTURE_KITS, type ArchitectureKitId } from "../edit/kits";
 import { addOpening, changeOpening, type OpeningPreset } from "../edit/openings";
 import { buildRoofOver } from "../edit/roofs";
 import { addStairs, buildStairs, findRise } from "../edit/stairs";
-import { buildPropLight } from "../prop-lights";
 import type { Vec3Mm } from "../units";
+import { buildCathedral } from "./cathedral";
+import { buildDruidTree } from "./druid";
+import { buildBanditLair, buildRuinedTower } from "./ruins";
 import { buildMillWorld } from "./mill";
+import { createNumbers, findSideWall, furnish, hangLantern, type Side } from "./parts";
 import { buildSaltWorld } from "./salt";
 import { CAMP_THINGS, CRYPT_THINGS, HUT_THINGS, MILL_THINGS, SMITHY_THINGS, STORE_THINGS, TAVERN_THINGS, TOWER_THINGS, type Thing } from "./library-things";
 
-export type LibraryAssembly = { name: string; note: string; build: () => WorldNode[] };
+export type LibraryAssembly = { id: string; name: string; note: string; build: () => WorldNode[] };
 
 const FLOOR_MM = 60;
 const STOREY_MM = 3048;
-/// Сторона дому, якщо дивитися згори: north — менші Z.
-type Side = "north" | "east" | "south" | "west";
 type Hole = readonly [side: Side, preset: OpeningPreset, at: number, storey?: number, width?: number];
 type HousePlan = {
   name: string; kit: ArchitectureKitId; width: number; depth: number; storeys?: number; rise: number; cellar?: number; holes: readonly Hole[]; things: readonly Thing[]; lanterns?: readonly Vec3Mm[]; stairs?: { at: readonly [x: number, z: number]; yaw: number };
 };
-
-/// Ліхтар під стелею чи на стіні: решту світла приносять самі речі.
-const hangLantern = (at: Vec3Mm, group: string, makeId: MakeId): WorldNode => ({ id: makeId("light"), kind: "light", at, yaw: 0, style: "lantern", color: 0xffb765, power: 60, reach: 9000, group });
 
 /// Дім із бібліотеки зводять ті самі операції, що й кнопки редактора: у сцені він правиться далі, як свій.
 function buildHouse(plan: HousePlan): WorldNode[] {
@@ -51,25 +49,6 @@ function buildHouse(plan: HousePlan): WorldNode[] {
     ...furnish(name, plan.things, makeId),
     ...(plan.lanterns ?? []).map((at) => hangLantern(at, name, makeId)),
   ];
-}
-
-/// Свічник чи вогнище приносить своє світло так само, як коли його ставить майстер.
-const furnish = (group: string, things: readonly Thing[], makeId: MakeId): WorldNode[] =>
-  things.flatMap(([model, x, z, yaw = 0, y = 0, look]) => {
-    const prop: PropNode = { id: makeId("prop"), kind: "prop", model, at: [x, y, z], yaw, scale: 1, ...look, group };
-    return [prop, buildPropLight(prop, makeId("light")) ?? []].flat();
-  });
-
-const createNumbers = (): MakeId => {
-  let next = 0;
-  return (kind) => `library-${kind}-${(next += 1)}`;
-};
-
-const SIDE_REACH: Record<Side, (wall: WallNode) => number> = { north: ({ at }) => -at[2], south: ({ at }) => at[2], west: ({ at }) => -at[0], east: ({ at }) => at[0] };
-
-function findSideWall(nodes: readonly WorldNode[], side: Side, y: number): WallNode {
-  const walls = nodes.filter((node): node is WallNode => node.kind === "wall" && node.top !== "rail" && Math.abs(node.at[1] - y) < 100);
-  return walls.reduce((best, wall) => (SIDE_REACH[side](wall) > SIDE_REACH[side](best) ? wall : best));
 }
 
 /// Копія стає на землю низом стін. У млині подвірʼя нижче за підлогу, а на рівному вона злилася б із травою.
@@ -177,26 +156,30 @@ const takeCamp = (): WorldNode[] => [
 ];
 
 export const LIBRARY_ASSEMBLIES: readonly LibraryAssembly[] = [
-  { name: "Хата", note: "одна кімната", build: () => buildHouse({
+  { id: "house", name: "Хата", note: "одна кімната", build: () => buildHouse({
     name: "Хата", kit: "log", width: 6096, depth: 4572, rise: 2743, holes: [["south", "door", 0], ["west", "window", -1150], ["north", "window", 0], ["east", "window", 0]],
     things: HUT_THINGS,
   }) },
-  { name: "Таверна", note: "2 поверхи й погріб", build: () => addTavernFront(buildHouse({
+  { id: "tavern", name: "Таверна", note: "2 поверхи й погріб", build: () => addTavernFront(buildHouse({
     name: "Таверна", kit: "timbered", width: 12_192, depth: 9144, storeys: 2, rise: 3658, cellar: 3048, stairs: { at: [5100, 3600], yaw: 180 },
     holes: [["south", "door", 0], ["south", "window", -3500], ["south", "window", 3500], ["west", "window", 1500], ["north", "door", 2600], ["north", "window", -3600], ["south", "window", -3500, 1], ["south", "window", 0, 1], ["south", "window", 3500, 1], ["north", "window", -3600, 1], ["north", "window", 0, 1], ["west", "window", 0, 1], ["east", "window", 2500, 1]],
     things: TAVERN_THINGS, lanterns: [[3453, 2000, -3996], [-1500, STOREY_MM + 2300, 0]],
   })) },
-  { name: "Кузня", note: "горно й майстерня під навісом", build: () => addSmithyAwning(buildHouse({
+  { id: "smithy", name: "Кузня", note: "горно й майстерня під навісом", build: () => addSmithyAwning(buildHouse({
     name: "Кузня", kit: "stone", width: 7620, depth: 6096, rise: 2743, holes: [["south", "arch", -1729, 0, 2300], ["south", "arch", 1271, 0, 2300], ["east", "window", 0], ["west", "window", 1300], ["north", "door", 2300]],
     things: SMITHY_THINGS, lanterns: [[2300, 2400, 300]],
   })) },
-  { name: "Склеп", note: "усипальниця з нижньою залою", build: () => buildHouse({
+  { id: "crypt", name: "Склеп", note: "усипальниця з нижньою залою", build: () => buildHouse({
     name: "Склеп", kit: "stone", width: 7620, depth: 9144, rise: 1829, cellar: 3658, holes: [["south", "arch", 0], ["west", "slit", 0], ["east", "slit", 0]],
     things: CRYPT_THINGS,
   }) },
-  { name: "Млин", note: "галерея, механізм і погріб", build: takeMill },
-  { name: "Комора", note: "з горищем і драбиною", build: takeStore },
-  { name: "Вежа", note: "3 яруси й дозорна вежичка", build: takeTower },
-  { name: "Ґанок", note: "дашок на стовпах над входом", build: () => buildAwning({ ...PORCH, front: -PORCH.reach / 2 }, "Ґанок") },
-  { name: "Табір", note: "намет, багаття й припаси", build: takeCamp },
+  { id: "mill", name: "Млин", note: "галерея, механізм і погріб", build: takeMill },
+  { id: "store", name: "Комора", note: "з горищем і драбиною", build: takeStore },
+  { id: "tower", name: "Вежа", note: "3 яруси й дозорна вежичка", build: takeTower },
+  { id: "porch", name: "Ґанок", note: "дашок на стовпах над входом", build: () => buildAwning({ ...PORCH, front: -PORCH.reach / 2 }, "Ґанок") },
+  { id: "camp", name: "Табір", note: "намет, багаття й припаси", build: takeCamp },
+  { id: "cathedral", name: "Собор", note: "нава з колонами, вівтар і галерея для стрільців", build: buildCathedral },
+  { id: "druid-tree", name: "Дерево друїдів", note: "настил і хатинки на великому дубі, міст і коло каменів", build: buildDruidTree },
+  { id: "ruin", name: "Зруйнована вежа", note: "пролом у мурі, уламки для укриття й уцілілий верх", build: buildRuinedTower },
+  { id: "bandit-lair", name: "Лігво розбійників", note: "частокіл із брамою, дозорний поміст, намети й клітка", build: buildBanditLair },
 ];

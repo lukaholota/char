@@ -59,4 +59,17 @@ describe("useModalBackButton — один діалог закривається,
     expect(onCloseSecond).toHaveBeenCalledTimes(1);
     expect(onCloseFirst).not.toHaveBeenCalled();
   });
+
+  it("два вкладені діалоги, закриті разом, не лишають в історії порожнього кроку", async () => {
+    window.history.replaceState({ page: "стіл" }, "");
+    const { rerender } = renderTwoModals(vi.fn(), vi.fn());
+    await act(waitForHistoryTraversal);
+    act(() => rerender({ first: true, second: true }));
+    await act(waitForHistoryTraversal);
+
+    act(() => rerender({ first: false, second: false }));
+    await act(waitForHistoryTraversal);
+
+    expect(window.history.state).toEqual({ page: "стіл" });
+  });
 });

@@ -311,6 +311,7 @@ describe("мапа кімнати", () => {
     expect(screen.getByText(/У цій сцені ще немає мапи/)).toBeTruthy();
     rerender(<GameRoomMap view={buildView({ mapImageUrl: null, viewedSceneId: null, myUserId: 1, myRole: "GM", myPersId: null, myPersIds: [] })} />);
     expect(screen.getByText(/Відкрийте або додайте сцену/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Додати сцену" })).toBeTruthy();
   });
 
   it("на компʼютері панель інструмента відкривається в бічній колонці, а показ вкладки героя її прибирає", () => {

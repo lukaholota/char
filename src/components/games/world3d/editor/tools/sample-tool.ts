@@ -1,3 +1,4 @@
+import { isLand } from "@/rules/world3d/nodes";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { findNodeBox } from "@/rules/world3d/edit/node-box";
 import type { ScreenSpot } from "../../session/world-picker";
@@ -38,7 +39,7 @@ export class SampleTool implements EditorTool {
     const node = this.aimed && this.editor.findNode(this.aimed.id);
     if (!this.aimed || !node) return;
     const point: Vec3Mm = this.aimed.point;
-    if (node.kind !== "terrain") ink.box(findNodeBox(node));
+    if (!isLand(node)) ink.box(findNodeBox(node));
     ink.label(point, this.editor.state.tool === "terrain" ? formatExactFeet(point[1]) : nameNode(node));
   };
 }

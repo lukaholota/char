@@ -15,6 +15,13 @@ import { DraftServer, prepareEditorBench, press } from "./world-editor-bench";
 const preview = vi.hoisted(() => ({ start: vi.fn(), setVolume: vi.fn(), stop: vi.fn() }));
 vi.mock("@/lib/components/game/scene-sounds", async (load) => ({ ...(await load<object>()), startAmbientLayer: preview.start }));
 
+const OWN_KEY = "own:11111111-2222-3333-4444-555555555555";
+vi.mock("@/lib/actions/game-user-sounds", () => ({
+  listOwnSoundsAction: async () => ({ ok: true, value: [{ key: "own:11111111-2222-3333-4444-555555555555", name: "Дзвони" }] }),
+  uploadOwnSoundAction: vi.fn(),
+  deleteOwnSoundAction: vi.fn(),
+}));
+
 const bench = prepareEditorBench();
 const { openEditor } = bench;
 const IDS: Record<string, string> = { Дзеркало: "mirror", Вівтар: "altar", Скриня: "chest", "Другий бік": "back", Вихід: "exit", Плита: "plate", Лампа: "lamp" };
@@ -41,6 +48,7 @@ const type = (label: string, text: string) => {
   fireEvent.change(field, { target: { value: text } });
   fireEvent.blur(field);
 };
+const choose = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const find = <Node extends WorldNode>(editor: WorldEditor, { id }: Node) => editor.findNode(id) as Node;
 const listZones = (editor: WorldEditor) => editor.document.nodes.filter((node) => node.kind === "zone");
 
@@ -207,28 +215,31 @@ describe("зона звуку", () => {
     preview.start.mockReturnValue({ setVolume: preview.setVolume, stop: preview.stop });
   });
 
-  it("звук вибирають зі списку, і результат приймає сервер", async () => {
+  it("звук вибирають із бібліотеки столу, і результат приймає сервер", async () => {
     const editor = await openWith(noise);
     pick("Зона", "Звук");
     expect(screen.getByText("Без звуку зона мовчить.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Прослухати" })).toBeNull();
-    pick("Що звучить", "Таверна");
+    choose("Таверна");
     expect(find(editor, noise).sound).toEqual({ key: "tavern", volume: 70, reachMm: 6096 });
     const volume = screen.getByRole("slider", { name: "Гучність" });
     fireEvent.change(volume, { target: { value: "40" } });
     fireEvent.pointerUp(volume);
     fireEvent.blur(volume);
     type("Чути за краєм", "10");
-    pick("Що звучить", "Море");
+    choose("Море");
     expect(find(editor, noise).sound).toEqual({ key: "sea", volume: 40, reachMm: 3048 });
+    expect(parseWorldNode(find(editor, noise))).toEqual(find(editor, noise));
+    fireEvent.click(await screen.findByRole("button", { name: "Дзвони" }));
+    expect(find(editor, noise).sound).toEqual({ key: OWN_KEY, volume: 40, reachMm: 3048 });
     expect(parseWorldNode(find(editor, noise))).toEqual(find(editor, noise));
   });
 
-  it("без вибору чи з іншим призначенням звук зникає", async () => {
+  it("повторний натиск чи інше призначення прибирає звук", async () => {
     const editor = await openWith({ ...noise, use: "sound", sound: { key: "sea", volume: 40, reachMm: 0 } });
-    pick("Що звучить", "Не вибрано");
+    choose("Море");
     expect(find(editor, noise).sound).toBeUndefined();
-    pick("Що звучить", "Море");
+    choose("Море");
     pick("Зона", "Відлуння");
     expect(parseWorldNode(find(editor, noise))).toEqual({ ...noise, use: "echo" });
   });
@@ -241,7 +252,7 @@ describe("зона звуку", () => {
     fireEvent.click(screen.getByRole("button", { name: "Зупинити" }));
     expect(preview.stop).toHaveBeenCalledTimes(1);
     listen();
-    pick("Що звучить", "Дощ");
+    choose("Дощ");
     expect(preview.stop).toHaveBeenCalledTimes(2);
     listen();
     expect(preview.start).toHaveBeenLastCalledWith("rain", expect.any(Number));

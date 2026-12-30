@@ -1,10 +1,12 @@
 import { DEFAULT_WORLD_SETTINGS, type WorldDocument } from "../nodes";
 import type { WorldTemplate } from "../template-names";
 import { buildMillWorld } from "./mill";
+import { buildDragonWorld } from "./mountain";
 import { buildSaltWorld } from "./salt";
+import { buildBridgeWorld, buildCathedralWorld, buildDruidWorld } from "./scene-maps";
 import { buildTerrainTiles } from "./terrain";
 
-const TEMPLATE_BUILDERS: Record<WorldTemplate, () => WorldDocument> = { mill: buildMillWorld, salt: buildSaltWorld, empty: buildEmptyWorld };
+const TEMPLATE_BUILDERS: Record<WorldTemplate, () => WorldDocument> = { mill: buildMillWorld, salt: buildSaltWorld, empty: buildEmptyWorld, bridge: buildBridgeWorld, cathedral: buildCathedralWorld, druid: buildDruidWorld, dragon: buildDragonWorld };
 
 export const buildWorldFromTemplate = (template: WorldTemplate): WorldDocument => TEMPLATE_BUILDERS[template]();
 

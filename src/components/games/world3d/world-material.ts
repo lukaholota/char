@@ -275,7 +275,7 @@ ${HIDE_LAMPS}${SKIP_UNLIT}
   float snowed=uSnow*smoothstep(.55,.85,open)*smoothstep(.35,.75,vWorldNormal.y+(paint.a-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.94),snowed);`;
 
 /// Мох починається у швах і западинах, а на виступах лишається тонкою плівкою; де видно небо, вирішує геометрія: світло змінюється від дверей, а стіна ні.
-const GROW_MOSS = `if(vGlow<0.&&!isLeaf){ bool onTiles=vGlow<-.999; bool onStraw=vKind.x==${findLayerIndex("thatch")}; float held=onTiles?-1.-vGlow:-vGlow; vec2 spread=onTiles?vWorld.xz*1.2:vec2(vWorld.x+vWorld.z*.6,vWorld.y+(vWorld.x-vWorld.z)*.4); vec4 patches=mix(readClouds(spread/2.3),readClouds(spread.yx/6.7+.41),.5); float joint=smoothstep(.62,.28,paint.a);
+const GROW_MOSS = `if(vGlow<0.&&!isLeaf&&vKind.x!=${findLayerIndex("glass")}){ bool onTiles=vGlow<-.999; bool onStraw=vKind.x==${findLayerIndex("thatch")}; float held=onTiles?-1.-vGlow:-vGlow; vec2 spread=onTiles?vWorld.xz*1.2:vec2(vWorld.x+vWorld.z*.6,vWorld.y+(vWorld.x-vWorld.z)*.4); vec4 patches=mix(readClouds(spread/2.3),readClouds(spread.yx/6.7+.41),.5); float joint=smoothstep(.62,.28,paint.a);
     vec4 tufts=onTiles?readClouds((onStraw?vSurface:spread)*2.7):vec4(.5); float grown=onTiles?smoothstep(onStraw?.22:.36,onStraw?.95:.74,held*.85+(readClouds((onStraw?vSurface:spread)*.9).x-.5)*.9+(tufts.x-.5)*1.1+(patches.x-.5)*.4+joint*.14+max(0.,-vWorldNormal.z)*.12):smoothstep(.36,.86,vWorldNormal.y*.62+(patches.x-.5)*1.3+(patches.y-.5)*.6+held*.62+joint*.3-.16); grown*=smoothstep(0.,.1,held);
     if(grown>0.){ vec2 lies=spread*.7; float film=grown*(onStraw?.7:1.)*mix(onTiles?.62:.55,onTiles?.94:1.,joint); vec3 pelt=texture(uSurfaceColor,vec3(lies,${findLayerIndex("moss")}.)).rgb; if(onTiles) pelt=mix(pelt,dot(pelt,vec3(.3,.5,.2))*vec3(1.12,1.06,.66),.55)*mix(vec3(1.35,1.2,.85),onStraw?vec3(1.35,1.1,.8):vec3(.82,.9,.76),grown)*(.6+.8*tufts.y); paint.rgb=mix(paint.rgb*(onTiles?1.-.25*grown:1.),pelt,film); detail=mix(detail,texture(uSurfaceDetail,vec3(lies,${findLayerIndex("moss")}.)),film*(onTiles?1.:.6)); } }`;
 
@@ -352,8 +352,11 @@ export function placeLampShadows(shader: WebGLProgramParametersWithUniforms) {
 }
 
 /// "depth" лише вирізає й лишає глибину; "seen" фарбує те, що глибина вже відібрала, тож сам нічого не вирізає.
+/// Скляна стіна пропускає половину зразків: цього вистачає й двом, і порядок малювання не важить. Вікно (vGlow>0) лишається глухим зі своїм свіченням.
+const PANE_ALPHA = `(vKind.x==${findLayerIndex("glass")}&&vGlow<=0.?.5:1.)`;
+
 const PASSES = {
-  solid: { whole: READ_SOLID, depth: `${READ_SOLID} gl_FragColor=vec4(0.); return;`, seen: READ_SOLID.replaceAll("discard;", ";") },
+  solid: { whole: READ_SOLID, depth: `${READ_SOLID} gl_FragColor=vec4(0.,0.,0.,${PANE_ALPHA}); return;`, seen: READ_SOLID.replaceAll("discard;", ";") },
   terrain: { whole: "", depth: "gl_FragColor=vec4(0.); return;", seen: "" },
 };
 export type WorldKind = keyof typeof PASSES;
@@ -361,7 +364,7 @@ export type WorldPass = keyof typeof PASSES[WorldKind];
 
 /// Той самий матеріал для стін, ґрунту й дахів: різниться лише звідки береться малюнок поверхні.
 export function createWorldMaterial(shared: SharedUniforms, kind: WorldKind, pass: WorldPass = "whole"): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ side: DoubleSide, shadowSide: DoubleSide, colorWrite: pass !== "depth", ...(pass === "seen" ? { depthFunc: EqualDepth, depthWrite: false } : {}) });
+  const material = new MeshStandardMaterial({ side: DoubleSide, shadowSide: DoubleSide, alphaToCoverage: kind === "solid", colorWrite: pass !== "depth", ...(pass === "seen" ? { depthFunc: EqualDepth, depthWrite: false } : {}) });
   const isTerrain = kind === "terrain";
   if (isTerrain) material.defines!.IS_BARREN = "true";
   material.customProgramCacheKey = () => `world-${kind}-${PASSES[kind][pass]}`;
@@ -373,7 +376,7 @@ export function createWorldMaterial(shared: SharedUniforms, kind: WorldKind, pas
     placeLampShadows(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${COMMON_PARS}${SURFACE_PARS}${FIELD_PARS}${isTerrain ? ROCK_BEDS + TERRAIN_PARS : SOLID_PARS + BREAK_PARS}`)
-      .replace("#include <map_fragment>", `${PASSES[kind][pass]}${READ_SPACE}${isTerrain ? READ_TERRAIN.replace("STREW_LITTER ", "STREWN" in material.defines! ? STREW_LITTER : "") : ROCK_UNDER}${PUT_SURFACE.replace("GROWTH", isTerrain ? "" : GROW_MOSS)}${isTerrain ? "" : PUT_MEADOW_TONE}`)
+      .replace("#include <map_fragment>", `${PASSES[kind][pass]}${READ_SPACE}${isTerrain ? READ_TERRAIN.replace("STREW_LITTER ", "STREWN" in material.defines! ? STREW_LITTER : "") : ROCK_UNDER}${PUT_SURFACE.replace("GROWTH", isTerrain ? "" : GROW_MOSS)}${isTerrain ? "" : `${PUT_MEADOW_TONE} diffuseColor.a=${PANE_ALPHA};`}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=clamp(surfaceRough,.05,1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor=metal*.92;")
       .replace("#include <normal_fragment_begin>", isTerrain ? "vec3 normal=normalize(vNormal); if(cliff>.003) normal=normalize(mix(normal,normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),cliff*(isBarren?.45:.8))); vec3 nonPerturbedNormal=normal;" : "float faceDirection=gl_FrontFacing?1.:-1.; vec3 normal=normalize(vNormal)*(isLeaf?1.:faceDirection); if(isLeaf&&vSoil>=0) normal=normalize(mix(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),.85*(1.-above))); vec3 nonPerturbedNormal=normal;")

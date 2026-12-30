@@ -3,10 +3,12 @@ import { runSlice, type Steps } from "@/rules/world3d/movement/steps";
 import { WAYPOINTS_LIMIT } from "@/rules/world3d/path";
 import type { WorldSpace } from "@/rules/world3d/space";
 import { findDistanceMm, toMm, type Vec3Mm } from "@/rules/world3d/units";
+import { readQuickMove } from "../../world-client";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";
 import { PathRibbon } from "../path-ribbon";
 import { listPlanRisks } from "../staging/plan-risks";
 import type { WorldStage } from "../world-stage";
+import { isSceneFighting } from "./scene-fight";
 import { TABLE_BUSY, type WorldHudStore } from "./world-hud-store";
 import { isAloft, stepMovePlan, type PlannedMove, type PlanOutcome } from "./world-planner";
 import type { WorldSync } from "./world-sync";
@@ -109,10 +111,17 @@ export class WorldRoute {
     if (mover && floor) this.holdAt(Math.max(floor[1], mover.view.at[1]), floor);
   }
 
+  /// Нова точка під час ходьби без підтверджень: звертати з місця, де тіло зараз.
+  private findDeparture({ key }: CrewActor): Vec3Mm | undefined {
+    const stride = this.pins.length || isSceneFighting() || !readQuickMove() ? null : this.kit.crew.findStride(key);
+    const floor = stride && this.kit.stage.space.findSurfaceNear(stride.at);
+    return floor ? [stride.at[0], floor.y, stride.at[2]] : undefined;
+  }
+
   private stepPlan(mover: CrewActor, asked: Vec3Mm) {
     const { stage, crew, sync } = this.kit;
     const via = isSamePoint(this.pins.at(-1), asked) ? this.pins.slice(0, -1) : this.pins;
-    return stepMovePlan(stage.space, crew, mover, asked, sync.snapshot.turn, { via, zones: sync.snapshot.zones, isMaster: useGameSessionLiveStore.getState().view?.myRole === "GM" });
+    return stepMovePlan(stage.walkSpace, crew, mover, asked, sync.snapshot.turn, { via, from: this.findDeparture(mover), zones: sync.snapshot.zones, isMaster: useGameSessionLiveStore.getState().view?.myRole === "GM" });
   }
 
   private preview(mover: CrewActor, asked: Vec3Mm, onFail: OnFail = this.hasPins() ? "keep" : "drop", extras: Partial<Goal> = {}) {
@@ -122,7 +131,7 @@ export class WorldRoute {
   /// Короткий пошук встигає за перший шматок, і шлях видно одразу; довгий іде далі між кадрами. Новий скасовує попередній.
   private seek(mover: CrewActor, goal: Goal, after: AfterSearch[] = []) {
     this.cancelSearch();
-    this.search = { hasEdits: false, ...goal, actorRev: mover.view.revision, space: this.kit.stage.space, steps: goal.find(mover), after, isStale: false };
+    this.search = { hasEdits: false, ...goal, actorRev: mover.view.revision, space: this.kit.stage.walkSpace, steps: goal.find(mover), after, isStale: false };
     this.advance(FIRST_SLICE_MS);
   }
 
@@ -211,7 +220,7 @@ export class WorldRoute {
     if (actor?.view.revision === actorRev) {
       if (!search) return this.preview(actor, asked, "drop", { isRefresh: true });
       /// Часті оновлення не мають починати довгий пошук знову й знову.
-      if (search.space === stage.space) search.isStale = true;
+      if (search.space === stage.walkSpace) search.isStale = true;
       else this.seek(actor, search, search.after);
       return;
     }

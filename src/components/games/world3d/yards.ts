@@ -5,7 +5,7 @@ export type Edge = { minX: number; minZ: number; maxX: number; maxZ: number };
 /// Пляма споруди, що виходить за край рельєфу; near і away — найменший та найбільший відступ від краю.
 export type Yard = Edge & { floor: number; near: number; away: number };
 
-const GROUNDLESS: ReadonlySet<WorldNode["kind"]> = new Set(["terrain", "cut", "water", "zone", "light", "roof"]);
+const GROUNDLESS: ReadonlySet<WorldNode["kind"]> = new Set(["terrain", "hollow", "cut", "water", "zone", "light", "roof"]);
 const CLEARANCE = 0.3;
 /// Ширша за половину найбільшої клітинки далини, тож і всередині трикутника земля не підіймається над підлогою.
 const APRON = 24;

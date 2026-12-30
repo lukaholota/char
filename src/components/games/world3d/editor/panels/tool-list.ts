@@ -25,7 +25,7 @@ export const OTHER_TOOLS: readonly { id: ToolId; label: string; icon: LucideIcon
   { id: "measure", label: "Лінійка", icon: Ruler },
   { id: "terrain", label: "Рельєф", icon: Mountain, startsGroup: true },
   { id: "paint", label: "Ґрунт", icon: Paintbrush },
-  { id: "water", label: "Вода", icon: Droplets },
+  { id: "water", label: "Рідина", icon: Droplets },
   { id: "cut", label: "Виїмка", icon: Shovel },
   { id: "cave", label: "Печера", icon: Pickaxe },
   { id: "plants", label: "Рослини", icon: Trees },
@@ -36,7 +36,7 @@ export const OTHER_TOOLS: readonly { id: ToolId; label: string; icon: LucideIcon
 ];
 
 export const KIND_ICONS: Record<WorldNodeKind, LucideIcon> = {
-  terrain: Mountain, cut: Shovel, water: Droplets, slab: Layers2, wall: BrickWall, stairs: TrendingUp, ladder: TrendingUp, roof: House, bridge: Waypoints,
+  terrain: Mountain, hollow: Pickaxe, cut: Shovel, water: Droplets, slab: Layers2, wall: BrickWall, stairs: TrendingUp, ladder: TrendingUp, roof: House, bridge: Waypoints,
   block: ToyBrick, hatch: DoorOpen, prop: Package, light: LampFloor, zone: Flag, asset: Boxes,
 };
 export const GROUP_ICON = Box;

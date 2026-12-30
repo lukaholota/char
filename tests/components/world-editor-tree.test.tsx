@@ -62,6 +62,15 @@ it("вибрана група показує дії групи, а не кожн
   expect(findTree().getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Дії: Стелі підземелля"]);
 });
 
+it("землі немає в списку обʼєктів, але пошук її знаходить", async () => {
+  await openTree();
+  const loose = findTree().queryByRole("button", { name: "Розгорнути «Без групи»" });
+  if (loose) fireEvent.click(loose);
+  expect(findTree().queryAllByRole("button", { name: /^Земля/ })).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText("Знайти в сцені"), { target: { value: "земля" } });
+  expect(await findTree().findAllByRole("button", { name: /^Земля/ })).not.toHaveLength(0);
+});
+
 it("«кімната 1» стоїть перед рештою збігів, решта — за назвою", async () => {
   const editor = await openTree();
   act(() => void editor.commit("Балка", { put: [buildTestSlab("beam", { name: "Балка: кімната 10", group: "Стелі підземелля", at: [0, 3000, 0] })] }));

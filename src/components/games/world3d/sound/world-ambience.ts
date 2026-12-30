@@ -43,7 +43,7 @@ export function playAmbience(mixer: SoundMixer, sources: readonly Source[], { se
   if (isRaining) wanted.set("rain", { gain: cover === null ? 0.8 : 0.18 * FLOOR_SHARE ** cover, at: null });
   if (isRaining && cover !== null) wanted.set("roof", { gain: 0.75 * FLOOR_SHARE ** cover, at: null });
   if (!settings.isUnderground) wanted.set("wind", { gain: (settings.windPercent / 100) * (cover === null ? 0.7 : 0.15), at: null });
-  AMBIENCE_NAMES.forEach((name) => mixer.setLoop(name, wanted.get(name) ?? null));
+  new Set([...AMBIENCE_NAMES, ...wanted.keys(), ...mixer.listLoopNames()]).forEach((name) => mixer.setLoop(name, wanted.get(name) ?? null));
   mixer.setEcho(hasEcho(nodes, toMm(target)) ? CAVE_ECHO : cover !== null || settings.isUnderground ? INDOOR_ECHO : 0);
 }
 

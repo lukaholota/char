@@ -11,7 +11,7 @@ export type PropFlame = { at: Vec3Mm; high: number };
 type PropLight = Pick<LightNode, "power" | "reach"> & { style: keyof typeof COLORS; color?: number; at: Vec3Mm; near: number; flames: readonly PropFlame[]; isCaveOnly?: boolean };
 
 const CANDLE = 62;
-const COLORS = { candle: 0xffa04e, hearth: 0xff8a3c, bare: 0x7fd8e6 };
+const COLORS = { candle: 0xffa04e, lantern: 0xffb765, hearth: 0xff8a3c, bare: 0x7fd8e6 };
 const BRIGHT = 230;
 
 const ring = (count: number, radius: number, shift: number, y: number, highs: readonly number[]): PropFlame[] =>
@@ -21,6 +21,7 @@ const ring = (count: number, radius: number, shift: number, y: number, highs: re
   });
 
 const PROP_LIGHTS: Partial<Record<PropModel, PropLight>> = {
+  streetLamp: { style: "lantern", power: 80, reach: 12_000, at: [0, 2780, 0], near: 300, flames: [{ at: [0, 2720, 0], high: 110 }] },
   candlestick: { style: "candle", power: 22, reach: 6000, at: [0, 320, 0], near: 120, flames: [{ at: [1, 285, 0], high: CANDLE }] },
   oilLamp: { style: "candle", power: 20, reach: 5500, at: [0, 130, -143], near: 120, flames: [{ at: [0, 94, -143], high: CANDLE }] },
   candelabra: { style: "candle", power: 46, reach: 8000, at: [0, 1720, 0], near: 300, flames: [{ at: [1, 1662, 0], high: CANDLE }, ...ring(4, 250, 0.5, 1367, [130, 155, 110, 145])] },
@@ -35,6 +36,8 @@ const PROP_LIGHTS: Partial<Record<PropModel, PropLight>> = {
 };
 
 const findPropLight = (model: string) => PROP_LIGHTS[model as PropModel] ?? null;
+/// Світильники, які майстер ставить разом зі світлом: без тих, що світять лише в печері.
+export const LAMP_PROPS: readonly PropModel[] = (Object.keys(PROP_LIGHTS) as PropModel[]).filter((model) => !PROP_LIGHTS[model]!.isCaveOnly);
 export const listPropFlames = (model: string): readonly PropFlame[] => findPropLight(model)?.flames ?? [];
 const findLightSpot = (prop: PropNode, spot: Vec3Mm) => placeLocal(prop.at, prop.yaw, tiltPoint(prop.tilt, scaleSides(spot, findPropScale(prop)))).map(Math.round) as unknown as Vec3Mm;
 

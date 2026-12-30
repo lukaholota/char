@@ -41,7 +41,9 @@ const readWalker = async ({ key, userId }: Walker) => {
 };
 
 describe("екран і сервер про вузькі, низькі й круті місця", () => {
-  it.each(TIGHT_WAYS)("$name: одна відповідь", async ({ from, goal, size, mode }) => {
+  it.each(TIGHT_WAYS)("$name: одна відповідь", async (way) => {
+    const { from, goal, size } = way;
+    const mode = way.modeAtTable ?? way.mode;
     const walker = walkers[size];
     /// Інакше відмову дало б зайняте місце, а не габарит.
     const other = size === "LARGE" ? "MEDIUM" : "LARGE";
@@ -57,5 +59,6 @@ describe("екран і сервер про вузькі, низькі й кру
     if (!shown || shown.mode !== mode || mode === null) return;
     expect(await move(mode as "walk" | "climb", shown.goal)).toMatchObject({ ok: true });
     expect((await readWalker(walker)).at).toEqual(shown.goal);
+    if (way.modeAtTable) expect(Object.values((await look(mill, walker.userId)).runtime.openings ?? {})).toContain("open");
   });
 });

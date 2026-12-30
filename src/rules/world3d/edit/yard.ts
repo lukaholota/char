@@ -102,7 +102,7 @@ function openYard(nodes: readonly WorldNode[], group: string, seed: number, make
 
 /// Під кроною двір можливий, а стовбура не обійти; трава й кущі не заважають.
 function listCovers(node: WorldNode): NodeBox[] {
-  if (["terrain", "water", "light", "cut", "roof", "ladder", "hatch"].includes(node.kind) || (node.kind === "zone" && node.use !== "interior")) return [];
+  if (["terrain", "hollow", "water", "light", "cut", "roof", "ladder", "hatch"].includes(node.kind) || (node.kind === "zone" && node.use !== "interior")) return [];
   const box = findNodeBox(node);
   const spec = node.kind === "prop" ? findPropSpec(node.model) : null;
   if (spec?.category !== "nature") return [box];

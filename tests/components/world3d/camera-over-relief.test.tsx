@@ -43,8 +43,14 @@ function openView([x, z]: readonly [number, number], outlook: { yaw: number; dis
   const navigator = new WorldNavigator({ stage, crew, storageKey: "погляд", onMode: () => {}, onLevel: () => {} } as unknown as ConstructorParameters<typeof WorldNavigator>[0]);
   opened.push(navigator);
   const findStand = (atX: number, atZ: number) => ground.findHeight(atX, atZ)! * 1000;
-  const step = (held: Held = {}): Frame => {
-    navigator.update(FRAME, { turn: 0, right: 0, back: 0, ...held });
+  /// W і S летять уздовж погляду, а понад землею по мапі так само йде жест: пальцем, зі швидкістю клавіші.
+  const drag = (back: number) => {
+    const metersPerPixel = (2 * rig.now.distance * Math.tan((rig.camera.fov * Math.PI) / 360)) / 800;
+    navigator.pan(0, (-back * Math.max(4, rig.now.distance * 0.75) * FRAME * Math.sin(rig.now.pitch)) / metersPerPixel, 800);
+  };
+  const step = ({ back = 0, right = 0 }: Held = {}): Frame => {
+    if (back) drag(back);
+    navigator.update(FRAME, { turn: 0, right, back: 0 });
     rig.update(FRAME);
     const { position } = rig.camera;
     const way = rig.camera.getWorldDirection(new Vector3());
@@ -83,10 +89,10 @@ function expectCalm(frames: readonly Frame[], { yaw, pitch = 0.6, distance }: { 
 
 describe.each([["близько", 8, 5], ["середньо", 24, 3], ["далеко", 60, 0.5]] as const)("млин, камера %s", (_, distance, drop) => {
   it.each([
-    ["W зі скелі вниз", UPSTREAM, Math.PI, { back: -1 }, -1],
-    ["W до скелі знизу", DOWNSTREAM, 0, { back: -1 }, 1],
-    ["S вниз", UPSTREAM, 0, { back: 1 }, -1],
-    ["S угору", DOWNSTREAM, Math.PI, { back: 1 }, 1],
+    ["Уперед зі скелі вниз", UPSTREAM, Math.PI, { back: -1 }, -1],
+    ["Уперед до скелі знизу", DOWNSTREAM, 0, { back: -1 }, 1],
+    ["Назад униз", UPSTREAM, 0, { back: 1 }, -1],
+    ["Назад угору", DOWNSTREAM, Math.PI, { back: 1 }, 1],
     ["D вниз", UPSTREAM, -Math.PI / 2, { right: 1 }, -1],
     ["A угору", DOWNSTREAM, -Math.PI / 2, { right: -1 }, 1],
   ] as const)("%s через водоспад: нахил і поворот сталі, висота йде плавно в один бік", (_name, from, yaw, held, way) => {
@@ -97,7 +103,7 @@ describe.each([["близько", 8, 5], ["середньо", 24, 3], ["дале
     expect(findBacktrack(frames, way)).toBeLessThan(0.1);
   });
 
-  it.each([["W", 0, { back: -1 }], ["S", Math.PI, { back: 1 }], ["A", -Math.PI / 2, { right: -1 }], ["D", Math.PI / 2, { right: 1 }]] as const)("%s уздовж краю урвища не гойдає погляд", (_name, yaw, held) => {
+  it.each([["Уперед", 0, { back: -1 }], ["Назад", Math.PI, { back: 1 }], ["A", -Math.PI / 2, { right: -1 }], ["D", Math.PI / 2, { right: 1 }]] as const)("%s уздовж краю урвища не гойдає погляд", (_name, yaw, held) => {
     const frames = walk(openView(RIM, { yaw, distance }), held, 22);
     expectCalm(frames, { yaw, distance });
     const heights = frames.map(({ target }) => target.y);
@@ -121,6 +127,31 @@ it("горбки в долоню заввишки погляду не гойда
     const heightsSeen = walk(openView([0, 15], { yaw: 0, distance }, field), { back: -1 }, 25).map(({ target }) => target.y);
     expect(Math.max(...heightsSeen) - Math.min(...heightsSeen)).toBeLessThan(0.02);
   }
+});
+
+it("W веде вздовж погляду: дивлячись униз, камера спускається, S повертає нагору", () => {
+  const mill = openView(UPSTREAM, { yaw: Math.PI, distance: 24, pitch: 1.1 });
+  const fly = (seconds: number, back: number) => {
+    for (let at = 0; at < seconds / FRAME; at += 1) {
+      mill.navigator.update(FRAME, { turn: 0, right: 0, back });
+      mill.rig.update(FRAME);
+    }
+  };
+  const start = { height: mill.rig.camera.position.y, target: mill.rig.want.target.clone() };
+  fly(0.5, -1);
+  expect(mill.rig.want.distance).toBeLessThan(18);
+  expect(mill.rig.camera.position.y).toBeLessThan(start.height - 4);
+  expect(mill.rig.want.target.z).toBeCloseTo(start.target.z, 5);
+  fly(3, -1);
+  expect(mill.rig.want.distance).toBeCloseTo(3.2);
+  expect(mill.rig.want.target.z).toBeGreaterThan(start.target.z + 3);
+  fly(1, 1);
+  expect(mill.rig.want.distance).toBeGreaterThan(6);
+  mill.navigator.setMode("top", null);
+  const [distance, z] = [mill.rig.want.distance, mill.rig.want.target.z];
+  fly(0.5, -1);
+  expect(mill.rig.want.distance).toBeCloseTo(distance);
+  expect(mill.rig.want.target.z).toBeGreaterThan(z + 1);
 });
 
 it("жест і колесо над урвищем: нахил і поворот ті самі, камера над землею", () => {
@@ -205,7 +236,7 @@ it("соляна печера: камера стоїть над зрізаною
     const { position } = rig.camera;
     rock.update(at, position, ground, false);
     const height = ground.findHeight(position.x, position.z);
-    if (height !== null && position.y < rock.findTop(position.x, position.z, height, ground) + 0.3) buried.push(`${at} ${turn * 45}° ${distance} м`);
+    if (height !== null && position.y < rock.findTop(position.x, position.z, height) + 0.3) buried.push(`${at} ${turn * 45}° ${distance} м`);
     expect(Math.asin(-rig.camera.getWorldDirection(new Vector3()).y)).toBeCloseTo(0.82, 5);
   }
   expect(spots.length).toBeGreaterThan(12);

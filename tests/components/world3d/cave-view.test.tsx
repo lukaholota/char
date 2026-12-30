@@ -116,7 +116,7 @@ function isCoveredByRock(cell: Vec3Mm, { rock, camera }: ReturnType<typeof cutFr
   const steps = Math.ceil(from.distanceTo(camera) / 0.1);
   return Array.from({ length: steps }, (_, step) => from.clone().lerp(camera, (step + 1) / steps)).some(({ x, y, z }) => {
     const height = ground.findHeight(x, z);
-    return height !== null && y < height && y < rock.findTop(x, z, height, ground);
+    return height !== null && y < height && y < rock.findTop(x, z, height);
   });
 }
 
@@ -141,7 +141,7 @@ describe("ближній схил озерної зали", () => {
       const bare = shown.filter((node) => {
         const [x, z] = [node.at[0] / 1000, node.at[2] / 1000];
         const height = ground.findHeight(x, z)!;
-        return rock.findTop(x, z, height, ground) < Math.min(height, node.at[1] / 1000 + findPropSpec(node.model)!.size[1] * node.scale / 1000) - 0.5;
+        return rock.findTop(x, z, height) < Math.min(height, node.at[1] / 1000 + findPropSpec(node.model)!.size[1] * node.scale / 1000) - 0.5;
       });
       return { at, yaw, bare: bare.map(({ id }) => id), shown: shown.length };
     });
@@ -177,7 +177,7 @@ describe("ближній схил озерної зали", () => {
 
   it("сходить від підлоги сусідньої зали рівно, а не сходинками сітки", () => {
     const { rock, camera } = cutFrom(STAIRS, 90, 16);
-    const readTop = (x: number, z: number) => rock.findTop(x, z, ground.findHeight(x, z)!, ground);
+    const readTop = (x: number, z: number) => rock.findTop(x, z, ground.findHeight(x, z)!);
     const spots = Array.from({ length: 12 * 24 }, (_, index): [number, number] => [15 + (index % 12), Math.floor(index / 12) - 11]).filter(([x, z]) => [[0, 0], [1, 0], [0, 1]].every(([dx, dz]) => ground.findHeight(x + dx, z + dz)! > SALT_UPPER_MM / 1000 - 0.1));
     expect(camera.x).toBeGreaterThan(20);
     expect(spots.length).toBeGreaterThan(100);
@@ -188,7 +188,7 @@ describe("ближній схил озерної зали", () => {
   it("стик зрізів табору й озерної зали плавний", () => {
     const { rock } = cutFrom(STAIRS, 90, 16);
     const step = 0.25;
-    const readTop = (x: number, z: number) => rock.findTop(x, z, 60, ground);
+    const readTop = (x: number, z: number) => rock.findTop(x, z, 60);
     const bends = Array.from({ length: 106 * 128 }, (_, index) => [3.5 + (index % 106) * step, Math.floor(index / 106) * step - 16]).map(([x, z]) =>
       Math.max(readTop(x - step, z) + readTop(x + step, z), readTop(x, z - step) + readTop(x, z + step)) - 2 * readTop(x, z));
     expect(Math.max(...bends) / step).toBeLessThan(0.1);
@@ -213,10 +213,10 @@ describe("ближній схил озерної зали", () => {
     const { rock } = cutFrom([0, 0, 2000], 0, 16);
     const [near, far] = [ground.findHeight(-8, 14)!, ground.findHeight(-9, -8)!];
     expect(near).toBeGreaterThan(6);
-    expect(rock.findTop(-8, 14, near, ground)).toBeCloseTo(0.7, 0);
-    expect(rock.findTop(-9, -8, far, ground)).toBe(far);
+    expect(rock.findTop(-8, 14, near)).toBeCloseTo(0.7, 0);
+    expect(rock.findTop(-9, -8, far)).toBe(far);
     const { rock: whole } = cutFrom([0, 0, 2000], 0, 16, true);
-    expect(whole.findTop(-8, 14, near, ground)).toBe(near);
+    expect(whole.findTop(-8, 14, near)).toBe(near);
   });
 
   it("дотик крізь зрізане влучає в підлогу під курсором", () => {
@@ -243,7 +243,7 @@ describe("ближній схил озерної зали", () => {
     const from = camera.toArray().map((value) => value * 1000) as Vec3Mm;
     const faces = Array.from({ length: 60 }, (_, index): Vec3Mm => [(index % 12) * 2000 - 11_000, 0, 12_500 + Math.floor(index / 12) * 1000]).flatMap(([x, , z]): Vec3Mm[] => {
       const height = ground.findHeight(x / 1000, z / 1000)!;
-      const top = rock.findTop(x / 1000, z / 1000, height, ground);
+      const top = rock.findTop(x / 1000, z / 1000, height);
       return height > top + 1 ? [[x, top * 1000, z]] : [];
     });
     expect(faces.length).toBeGreaterThan(20);
@@ -260,7 +260,7 @@ describe("ближній схил озерної зали", () => {
     const read = () => ({ isClear: space.isRayClear(inside, outside), floor: space.listSurfaces(-8000, 14_000), height: ground.findHeight(-8, 14), nodes: JSON.stringify(nodes) });
     const before = read();
     const { rock } = cutFrom([0, 0, 2000], 0, 16);
-    expect(rock.findTop(-8, 14, ground.findHeight(-8, 14)!, ground)).toBeLessThan(1);
+    expect(rock.findTop(-8, 14, ground.findHeight(-8, 14)!)).toBeLessThan(1);
     expect(before.isClear).toBe(false);
     expect(read()).toEqual(before);
   });
@@ -386,7 +386,7 @@ describe("стіна, що закриває прохід у скелі", () => {
     cutaway.isWhole = isWhole;
     cutaway.show(list, (key) => list.findIndex(({ id }) => id === key), runtime);
     for (let frame = 0; frame < 3; frame += 1) cutaway.update({ at, camera: rig.camera.position, distance, isVacant: true }, space, 0.5);
-    const sides = beside.map(([x, z]) => { const height = ground.findHeight(x, z)!; return { height: height * 1000, top: rock.findTop(x, z, height, ground) * 1000 }; });
+    const sides = beside.map(([x, z]) => { const height = ground.findHeight(x, z)!; return { height: height * 1000, top: rock.findTop(x, z, height) * 1000 }; });
     const drawn = (states.texture.image.data as Float32Array)[list.findIndex(({ id }) => id === blind.id) * 4 + 1];
     return {
       top: Math.min(WHOLE_TOP, cutaway.findTopLimit(blind.id)),

@@ -79,13 +79,15 @@ describe("документ світу", () => {
     expect(JSON.stringify(shown)).not.toMatch(/hinge|swing|leaves/);
   });
 
-  it("зона звуку: лише вбудований запис, гучність до 100 і межа чутності до 30 м", () => {
+  it("зона звуку: вбудований чи свій запис, гучність до 100 і межа чутності до 30 м", () => {
     const { name: _name, ...zone } = note;
     const tavern = { ...zone, use: "sound", sound: { key: "tavern", volume: 70, reachMm: 6000 } } as const;
     expect(parseWorldNode(tavern)).toEqual(tavern);
     expect(parseWorldNode({ ...zone, use: "sound" })).toEqual({ ...zone, use: "sound" });
     expect(parseWorldNode(note)).toEqual(note);
-    for (const wrong of [{ key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab" }, { key: "../secret" }, { volume: 101 }, { volume: -1 }, { volume: 1.5 }, { reachMm: 30_001 }, { reachMm: -1 }, { url: "x" }]) {
+    const own = { ...tavern, sound: { ...tavern.sound, key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab" } } as const;
+    expect(parseWorldNode(own)).toEqual(own);
+    for (const wrong of [{ key: "own:12" }, { key: "own:0b6f3c1e-8a2d-4c4e-9f00-1234567890ab/../x" }, { key: "../secret" }, { volume: 101 }, { volume: -1 }, { volume: 1.5 }, { reachMm: 30_001 }, { reachMm: -1 }, { url: "x" }]) {
       expect(parseWorldNode({ ...tavern, sound: { ...tavern.sound, ...wrong } }), JSON.stringify(wrong)).toBeNull();
     }
   });

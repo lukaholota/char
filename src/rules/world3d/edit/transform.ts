@@ -1,4 +1,4 @@
-import { buildOpeningKey, type RectHole, type WallOpening, type WorldNode } from "../nodes";
+import { isLand, buildOpeningKey, type RectHole, type WallOpening, type WorldNode } from "../nodes";
 import { isSpiral } from "../spiral";
 import { rotateFlat, roundVec, type Vec3Mm } from "../units";
 import type { MakeId } from "./document";
@@ -15,7 +15,7 @@ export const moveNodes = (nodes: readonly WorldNode[], [x, y, z]: Vec3Mm): World
   nodes.map((node) => ({ ...node, at: roundVec([node.at[0] + x, node.at[1] + y, node.at[2] + z]) }));
 
 /// Рельєф тримається світових осей, тож у повороті й масштабі він участі не бере.
-const isTurnable = (node: WorldNode) => node.kind !== "terrain";
+const isTurnable = (node: WorldNode) => !isLand(node);
 
 export function turnNodes(nodes: readonly WorldNode[], pivot: Vec3Mm, degrees: number): WorldNode[] {
   return nodes.filter(isTurnable).map((node) => {

@@ -43,9 +43,11 @@ function describeOpening(wall: WallNode, opening: WallOpening, kind: "door" | "w
   };
 }
 
+export const LIGHT_STYLE_NAMES: Record<LightNode["style"], string> = { lantern: "Ліхтар", torch: "Смолоскип", candle: "Свічка", hearth: "Вогнище", crystal: "Кристал", bare: "Світло" };
+
 function describeLight(node: LightNode, runtime: WorldRuntime): WorldThing {
   const size = (node.style === "hearth" ? HEARTH_TOUCH_MM : LIGHT_TOUCH_MM) * 2;
-  return { key: node.id, nodeId: node.id, kind: "light", name: node.name ?? "Світло", at: node.at, yaw: 0, width: size, height: size, depth: size, state: isLightOn(node, runtime) ? "on" : "off", isSecret: isStillSecret(node, node.id, runtime) };
+  return { key: node.id, nodeId: node.id, kind: "light", name: node.name ?? LIGHT_STYLE_NAMES[node.style], at: node.at, yaw: 0, width: size, height: size, depth: size, state: isLightOn(node, runtime) ? "on" : "off", isSecret: isStillSecret(node, node.id, runtime) };
 }
 
 function describeLever(node: PropNode, runtime: WorldRuntime): WorldThing {

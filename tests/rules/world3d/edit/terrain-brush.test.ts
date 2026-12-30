@@ -19,6 +19,13 @@ describe("ліплення рельєфу", () => {
     }
     expect(next).not.toEqual(hilly);
   });
+  it("гора росте одним дотиком на всю висоту, а повтор її не нагромаджує", () => {
+    const brush = { center: [0, 0, 0] as const, radius: 7000, hardness: 0.3, strength: 6000 };
+    const once = merge(flat, sculptTerrain(flat, "mountain", { ...brush, center: [0, 0, 0] }));
+    expect(findGroundHeight(once, 0, 0)).toBeGreaterThan(5000);
+    expect(findGroundHeight(once, 7000, 7000)).toBe(0);
+    expect(sculptTerrain(once, "mountain", { ...brush, center: [0, 0, 0] })).toEqual([]);
+  });
   it("піднімає під пензлем і не чіпає решти", () => {
     const next = merge(flat, sculptTerrain(flat, "raise", { center: [-4000, 0, -4000], radius: 2500, hardness: 1, strength: 600 }));
     expect(readAll(next, -4000, -4000)).toEqual([600]);

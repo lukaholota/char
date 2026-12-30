@@ -1,3 +1,4 @@
+import { ROOF_MM } from "../hollow";
 import type { LightNode, PropNode, TerrainNode, WorldNode } from "../nodes";
 import { findNoise } from "../templates/terrain";
 import { findFlatDistanceMm, placeLocal, type Vec3Mm } from "../units";
@@ -128,16 +129,16 @@ const listFloor = (land: readonly TerrainNode[], near: Vec3Mm): Vec3Mm[] => land
   return Math.abs(at[1] + TORCH_MM / 2 - near[1]) < TORCH_MM && findFlatDistanceMm(at, near) < GAP_MM ? [at] : [];
 }));
 
-function listOpened(rock: readonly TerrainNode[], carved: readonly TerrainNode[]): Vec3Mm[] {
+function listOpened(rock: readonly TerrainNode[], carved: readonly TerrainNode[], depth = CUT_MM): Vec3Mm[] {
   return carved.flatMap((tile, index) => (tile === rock[index] ? [] : tile.heights.flatMap((height, corner): Vec3Mm[] => {
     const stride = tile.columns + 1;
-    return rock[index].heights[corner] - height < CUT_MM ? [] : [[tile.at[0] + (corner % stride) * tile.cell, tile.at[1] + height, tile.at[2] + Math.floor(corner / stride) * tile.cell]];
+    return rock[index].heights[corner] - height < depth ? [] : [[tile.at[0] + (corner % stride) * tile.cell, tile.at[1] + height, tile.at[2] + Math.floor(corner / stride) * tile.cell]];
   })));
 }
 
-/// Спершу гроти й закутки: там стіна з багатьох боків.
+/// Спершу гроти й закутки: там стіна з багатьох боків. Лише під склепінням: кристал під небом фарбує камінь, наче воду.
 function listNiches({ rock, carved }: Shaft): Niche[] {
-  return listOpened(rock, carved).filter(([, y]) => y < MOST_FLOOR_MM).flatMap((at) => findNiche(carved, at) ?? [])
+  return listOpened(rock, carved, ROOF_MM).filter(([, y]) => y < MOST_FLOOR_MM).flatMap((at) => findNiche(carved, at) ?? [])
     .sort((a, b) => b.walls - a.walls || findNoise(b.at[0], b.at[2], 900) - findNoise(a.at[0], a.at[2], 900));
 }
 

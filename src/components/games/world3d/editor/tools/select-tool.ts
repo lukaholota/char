@@ -1,4 +1,4 @@
-import type { WorldNode } from "@/rules/world3d/nodes";
+import { isLand, type WorldNode } from "@/rules/world3d/nodes";
 import { findBounds, findNodeBox, findPivot, type NodeBox } from "@/rules/world3d/edit/node-box";
 import { turnShift, type TurnAxis } from "@/rules/world3d/edit/slope";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
@@ -136,7 +136,7 @@ export class SelectTool implements EditorTool {
   /// Земля — тло: клік по ній знімає вибір, а сама вона вибирається з дерева сцени.
   private listPile(spot: ScreenSpot): NodePick[] {
     const { eye, shownNodes, document } = this.editor;
-    const terrain = new Set(document.nodes.filter((node) => node.kind === "terrain").map(({ id }) => id));
+    const terrain = new Set(document.nodes.filter(isLand).map(({ id }) => id));
     const picks = [eye.pick(spot, shownNodes), ...eye.listPicks(spot, shownNodes)].filter((pick) => pick !== null);
     const ground = picks.findIndex(({ id }) => terrain.has(id));
     return (ground < 0 ? picks : picks.slice(0, ground)).filter((pick, index, all) => all.findIndex((other) => other.id === pick.id && other.openingId === pick.openingId) === index);
@@ -144,7 +144,7 @@ export class SelectTool implements EditorTool {
 
   private grab(spot: ScreenSpot, pick: NodePick): boolean {
     const { editor } = this;
-    const nodes = editor.listSelected().filter((node) => !node.isLocked && node.kind !== "terrain");
+    const nodes = editor.listSelected().filter((node) => !node.isLocked && !isLand(node));
     const [wall] = nodes;
     const { openingId } = editor.state;
     const pull = openingId && wall?.kind === "wall" ? pullOpening(editor, wall, openingId, spot) : nodes.length ? pullNodes(editor, nodes, pick.point, spot) : null;
@@ -187,7 +187,7 @@ export class SelectTool implements EditorTool {
     const { editor } = this;
     const [left, right, top, bottom] = [Math.min(from.x, to.x), Math.max(from.x, to.x), Math.min(from.y, to.y), Math.max(from.y, to.y)];
     const inside = editor.shownNodes.filter((node) => {
-      if (node.kind === "terrain" || node.isLocked || editor.session.stage.cutaway.findTopLimit(node.id) <= node.at[1]) return false;
+      if (isLand(node) || node.isLocked || editor.session.stage.cutaway.findTopLimit(node.id) <= node.at[1]) return false;
       const spot = editor.eye.toScreen(findNodeBox(node).center);
       return !!spot && spot.x >= left && spot.x <= right && spot.y >= top && spot.y <= bottom;
     });

@@ -27,7 +27,7 @@ const toFeetRange = ({ min, max }: FeetRange): FeetRange => ({ min: Math.ceil((m
 const HEIGHT_FEET = toFeetRange(PLACE_LIMITS.height);
 const THICKNESS_FEET = toFeetRange(PLACE_LIMITS.thickness);
 
-type FlatSceneToWorldProps = { sessionId: number; sceneId: number; onBack?: () => void; onDone: () => void; onCreatingChange?: (isCreating: boolean) => void };
+type FlatSceneToWorldProps = { sessionId: number; sceneId: number; onBack?: () => void; onDone: () => void; onCreatingChange?: (isCreating: boolean) => void; onSceneOpened?: () => void };
 type Facts = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; facts: FlatSceneFacts };
 
 const SLOW_MS = 15_000;
@@ -57,7 +57,7 @@ function useIsSlow(isRunning: boolean): boolean {
 /// Екран змінився — читач з екрана починає з його заголовка.
 const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus();
 
-export function FlatSceneToWorld({ sessionId, sceneId, onBack, onDone, onCreatingChange }: FlatSceneToWorldProps) {
+export function FlatSceneToWorld({ sessionId, sceneId, onBack, onDone, onCreatingChange, onSceneOpened }: FlatSceneToWorldProps) {
   const router = useModeRouter();
   const [state, setState] = useState<Facts>({ status: "loading" });
   const [created, setCreated] = useState<FlatSceneWorld | null>(null);
@@ -96,6 +96,7 @@ export function FlatSceneToWorld({ sessionId, sceneId, onBack, onDone, onCreatin
     run(() => openGameSceneAction(sessionId, worldSceneId), () => {
       router.refresh();
       onDone();
+      onSceneOpened?.();
     });
 
   if (created && state.status === "ready") return <CreatedWorld {...created} imageUrl={state.facts.imageUrl} isBusy={isBusy} onOpen={() => void openWorld(created.id)} onClose={onDone} />;

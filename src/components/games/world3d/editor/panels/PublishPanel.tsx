@@ -4,8 +4,9 @@ import { CircleAlert, CircleCheck, Loader2, TriangleAlert, Upload, UserRoundX } 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/utils";
+import type { GameSessionView } from "@/server/db/game-sessions";
 import { describeHomeless, planActorPlaces, type SettlingActor } from "@/rules/world3d/edit/actor-places";
-import { compareWorlds } from "@/rules/world3d/edit/compare-worlds";
+import { compareWorlds, countChanges } from "@/rules/world3d/edit/compare-worlds";
 import { inspectWorld, type WorldProblem } from "@/rules/world3d/inspect";
 import type { WorldNode } from "@/rules/world3d/nodes";
 import { buildWorldSpace } from "@/rules/world3d/space";
@@ -31,6 +32,22 @@ function inspectDraft({ session, document }: WorldEditor): { problems: WorldProb
   const space = buildWorldSpace(document.nodes, runtime);
   const { blocked, homeless } = planActorPlaces(space, people);
   return { problems: [...inspectWorld(document, [], runtime, space), ...describeHomeless(homeless)], blocked };
+}
+
+export const countUnpublished = ({ session, store }: WorldEditor) => countChanges(compareWorlds(session.sync.document, store.getState().document));
+
+const describePublished = ({ members, viewedSceneId }: GameSessionView) =>
+  members.some(({ role, sceneId }) => role === "PLAYER" && sceneId === viewedSceneId)
+    ? "Опубліковано. Гравці вже бачать новий світ."
+    : "Опубліковано. Гравці ще не на цій сцені — покажіть її, коли будете готові.";
+
+export function useUnpublishedCount(): number {
+  const editor = useEditor();
+  const document = useEditorState((state) => state.document);
+  /// Кожна публікація приносить нових actors: без них значок лишався б зі старим числом.
+  useStore(editor.session.context.hud, (state) => state.actors);
+  const published = editor.session.sync.document;
+  return useMemo(() => countChanges(compareWorlds(published, document)), [published, document]);
 }
 
 export function PublishPanel() {
@@ -59,7 +76,7 @@ export function PublishPanel() {
     const reply = await editor.sync.publish(blocked.length > 0);
     if (reply.ok) {
       await editor.session.sync.refresh();
-      editor.notify("Опубліковано. Гравці вже бачать новий світ.");
+      editor.notify(describePublished(editor.session.context.readView()));
     } else {
       if (reply.problems.length) editor.store.setState({ problems: reply.problems });
       editor.notify(REFUSALS[reply.reason], true);
@@ -105,17 +122,21 @@ function ProblemList({ problems }: { problems: readonly WorldProblem[] }) {
     editor.focusOn(nodes);
     editor.store.setState({ panel: "publish" });
   };
+  const drawEntrance = () => {
+    editor.chooseTool("zone");
+    editor.setOptions("zone", { use: "entrance" });
+  };
   if (!problems.length) return <p role="status" className="flex items-center gap-2 text-sm text-slate-300"><CircleCheck className="h-4 w-4 shrink-0" aria-hidden />Перевірку пройдено, помилок немає.</p>;
   return (
     <PanelPart title={countWords(problems.length, "зауваження", "зауваження", "зауважень")}>
       <ul className="space-y-0.5">
-        {problems.map(({ level, text, nodeId }, index) => {
+        {problems.map(({ level, text, nodeId, missing }, index) => {
           const Icon = level === "error" ? CircleAlert : TriangleAlert;
           return (
             <li key={`${nodeId ?? ""}-${index}`}>
-              <button type="button" disabled={!nodeId} onClick={() => nodeId && show(nodeId)} className="flex min-h-11 w-full items-start gap-2 rounded-xl px-2 py-2.5 text-left text-sm text-slate-200 enabled:hover:bg-white/10">
+              <button type="button" disabled={!nodeId && !missing} onClick={() => (nodeId ? show(nodeId) : drawEntrance())} className="flex min-h-11 w-full items-start gap-2 rounded-xl px-2 py-2.5 text-left text-sm text-slate-200 enabled:hover:bg-white/10">
                 <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", level === "error" ? "text-rose-200" : "text-gold-200")} aria-label={level === "error" ? "Помилка" : "Попередження"} />
-                <span className="min-w-0">{text}</span>
+                <span className="min-w-0">{text}{missing ? <span className="block font-semibold text-gold-200">Позначити вхід</span> : null}</span>
               </button>
             </li>
           );

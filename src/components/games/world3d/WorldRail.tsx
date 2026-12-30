@@ -80,10 +80,11 @@ export function WorldRail({ view, session, hud, choice, onChoice, onPerson, isFu
   const isDirecting = view.myRole === "GM" && !view.isArchived;
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   const goToHero = () => {
-    const key = session?.hands.findMover()?.key;
     if (!session) return;
-    if (key) session.navigator.goToActor(key);
-    if (key) centreInFreeArea(session.context);
+    const key = session.hands.findFocusKey();
+    if (!key) return void toast.info("На цій сцені ще немає героїв");
+    session.navigator.goToActor(key);
+    centreInFreeArea(session.context);
     session.wake();
   };
   const stepLevel = (direction: 1 | -1) => {
@@ -195,8 +196,8 @@ const HALF_FOOT_MM = 152.4;
 /// Висота, на яку дивиться камера: без неї «Вище» й «Нижче» натискають наосліп.
 function LevelMark({ hud }: { hud: WorldHudStore }) {
   const levelMm = useStore(hud, (state) => state.levelMm);
-  const label = `${levelMm < -HALF_FOOT_MM ? "−" : ""}${formatFeet(Math.abs(levelMm))}`;
-  return <p title="Висота поверху" className="col-span-2 shrink-0 text-center text-xs tabular-nums leading-5 text-slate-300"><span className="sr-only">Висота поверху: </span>{label}</p>;
+  const sign = levelMm > HALF_FOOT_MM ? "+" : levelMm < -HALF_FOOT_MM ? "−" : "";
+  return <p title="Висота камери над нульовим рівнем" className="col-span-2 shrink-0 text-center text-xs tabular-nums leading-5 text-slate-300"><span className="sr-only">Висота камери: </span>{sign}{formatFeet(Math.abs(levelMm))}</p>;
 }
 
 export function RailButton({ icon: Icon, label, onClick, isOn }: { icon: LucideIcon; label: string; onClick: () => void; isOn?: boolean }) {

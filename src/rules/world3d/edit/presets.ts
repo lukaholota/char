@@ -7,7 +7,7 @@ import { findPivot } from "./node-box";
 import { duplicateNodes, nameNextGroup } from "./transform";
 
 export const KIND_NAMES: Record<WorldNodeKind, string> = {
-  terrain: "Земля", cut: "Виїмка", water: "Вода", slab: "Перекриття", wall: "Стіна", stairs: "Сходи", ladder: "Драбина", roof: "Дах", bridge: "Міст",
+  terrain: "Земля", hollow: "Порожнина", cut: "Виїмка", water: "Рідина", slab: "Перекриття", wall: "Стіна", stairs: "Сходи", ladder: "Драбина", roof: "Дах", bridge: "Міст",
   block: "Блок", hatch: "Люк", prop: "Предмет", light: "Світло", zone: "Зона", asset: "Власна модель",
 };
 

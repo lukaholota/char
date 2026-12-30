@@ -1,3 +1,4 @@
+import type { WorldNode } from "@/rules/world3d/nodes";
 import type { ScreenSpot } from "../session/world-picker";
 import type { EditorInk } from "./editor-ink";
 
@@ -10,6 +11,8 @@ export interface EditorTool {
   /// Жест уже почато: поруч із ним нічого не показуємо.
   readonly isDrawing?: boolean;
   tap?(spot: ScreenSpot, grip: Grip): void;
+  /// true — звичайний клік по цій речі інструментові ні до чого, тож він її вибирає.
+  yieldsClick?(spot: ScreenSpot, grip: Grip, node: WorldNode): boolean;
   hover?(spot: ScreenSpot | null, grip: Grip): void;
   /// false — віддати жест камері.
   dragStart?(spot: ScreenSpot, grip: Grip): boolean;

@@ -23,7 +23,7 @@ vi.mock("@/components/no-ai/NoAiModeProvider", () => ({ useModeRouter: () => ({ 
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 
-import { GameScenesCard } from "@/components/games/GameScenesCard";
+import { GameScenesCard, ScenesButton } from "@/components/games/GameScenesCard";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
 import { DEFAULT_ATMOSPHERE } from "@/rules/game-atmosphere";
 
@@ -132,6 +132,20 @@ describe("сцени кімнати", () => {
     fireEvent.click(screen.getByRole("button", { name: "Створити" }));
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
     expect(readSavedScene()).toEqual({ url: "/api/game-sessions/7/scenes", sceneId: null, name: "Таверна", folder: "", library: "castle" });
+  });
+
+  it("створена сцена закриває вікно сцен, а збережені налаштування — ні", async () => {
+    mocks.saveRequest.mockImplementation(async () => Response.json({ ok: true, value: null }));
+    render(<ScenesButton view={buildView()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Лісова дорога" }));
+    fireEvent.click(screen.getByRole("button", { name: "Налаштування сцени «Підземелля»" }));
+    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Зберегти" })).toBeNull());
+    expect(screen.getByRole("dialog", { name: "Сцени" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Додати сцену" }));
+    fireEvent.change(screen.getByLabelText("Назва сцени"), { target: { value: "Таверна" } });
+    fireEvent.click(screen.getByRole("button", { name: "Створити" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("швидкий вибір мапи підставляє її назву, поки майстер не ввів свою, і показує обрану мапу", async () => {

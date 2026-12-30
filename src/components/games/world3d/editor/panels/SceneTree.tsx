@@ -34,6 +34,8 @@ export function listBranches(nodes: readonly WorldNode[], wanted: string): { gro
   for (const node of nodes) {
     const name = `${nameNode(node)} ${KIND_NAMES[node.kind]} ${node.group ?? ""}`, text = name.toLocaleLowerCase("uk");
     if (!words.every((word) => text.includes(word))) continue;
+    /// Плитки землі — не обʼєкти: їх міняє «Рельєф», а в списку вони лише однакові «Земля». Пошук їх знаходить.
+    if (!words.length && node.kind === "terrain") continue;
     if (words.length && listTokens(name).includes(phrase)) exact.add(node);
     branches.set(node.group ?? null, [...(branches.get(node.group ?? null) ?? []), node]);
   }

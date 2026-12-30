@@ -4,7 +4,8 @@ export const PROP_CATEGORIES = { furniture: "Меблі", light: "Світло",
 export type PropCategory = keyof typeof PROP_CATEGORIES;
 /// body: solid — тіло не проходить; low — можна вистрілити поверх; none — лише вигляд.
 export type PropBody = "solid" | "none";
-export type PropSpec = { name: string; category: PropCategory; size: Vec3Mm; body: PropBody; seeThrough?: true; holds?: true };
+/// alsoIn — друга полиця каталогу, де предмет теж шукають.
+export type PropSpec = { name: string; category: PropCategory; alsoIn?: PropCategory; size: Vec3Mm; body: PropBody; seeThrough?: true; holds?: true };
 
 const solid = (name: string, category: PropCategory, w: number, h: number, d: number, seeThrough = false): PropSpec => ({ name, category, size: [w, h, d], body: "solid", ...(seeThrough ? { seeThrough } : {}) });
 /// Меблі, у які майстер може покласти здобич; «Припаси» тримають її й без позначки.
@@ -48,10 +49,15 @@ export const WORLD_PROPS = {
   wallShield: decor("Щит на стіні", "furniture", 700, 790, 100),
   wallTrophy: decor("Роги на стіні", "furniture", 760, 820, 440),
   lanternHook: decor("Гак для ліхтаря", "light", 90, 330, 390),
+  streetLamp: solid("Вуличний ліхтар", "light", 460, 3150, 460, true),
   barrel: solid("Бочка", "storage", 700, 950, 700, true),
   openBarrel: solid("Відкрита бочка", "storage", 700, 950, 700, true),
   crate: solid("Скриня з дощок", "storage", 800, 800, 800, true),
-  chest: solid("Скриня", "storage", 900, 620, 560, true),
+  chest: { ...solid("Скриня", "storage", 900, 620, 560, true), alsoIn: "dungeon" },
+  ironChest: { ...holder("Окута скриня", "dungeon", 1040, 660, 640, true), alsoIn: "storage" },
+  stoneChest: { ...holder("Камʼяна скриня", "dungeon", 1300, 930, 800, true), alsoIn: "storage" },
+  strongbox: { ...decor("Замкнена шкатулка", "dungeon", 460, 320, 340), holds: true, alsoIn: "storage" },
+  treasureChest: { ...holder("Скриня зі скарбом", "dungeon", 1000, 1050, 860, true), alsoIn: "storage" },
   sack: decor("Мішок", "storage", 560, 700, 480),
   openSack: decor("Мішок із плодами", "storage", 680, 610, 830),
   grainSack: decor("Мішок зерна", "storage", 680, 540, 830),

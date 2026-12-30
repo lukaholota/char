@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { findActorBody, findEyePoint } from "@/rules/world3d/actor-body";
-import { EMPTY_RUNTIME, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
+import { EMPTY_RUNTIME, findLitSettings, type WorldDocument, type WorldRuntime } from "@/rules/world3d/nodes";
 import { projectWorldForPlayer } from "@/rules/world3d/projection";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 import { findSkyLighting, type WorldLamp } from "@/rules/world3d/sight/light";
@@ -120,7 +120,7 @@ class Sight implements WorldExtension {
     });
     const carried = this.listCarried();
     this.veil.setEyes(views);
-    this.veil.setLight(SKY_SHARE[findSkyLighting(this.shown.document.settings)], carried.map(({ at, dimMm }) => ({ at: toMeters(at), reach: dimMm / 1000 })));
+    this.veil.setLight(SKY_SHARE[findSkyLighting(findLitSettings(this.shown.document.settings, this.shown.runtime))], carried.map(({ at, dimMm }) => ({ at: toMeters(at), reach: dimMm / 1000 })));
     if (this.shining.shown !== this.shown) this.shining = { shown: this.shown, lamps: listShiningLayers(this.shown.document, this.shown.runtime) };
     this.veil.setShining(this.shining.lamps, views[0].at);
     if ((this.lookIn -= seconds) <= 0) {

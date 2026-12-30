@@ -1,4 +1,4 @@
-import { BIOME_CODES, BIOMES, DENSITY_CODES, findBiomeCode, findPaint, findPaintCode, NATURAL_DENSITY, type Biome, type TerrainGrowth, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "../nodes";
+import { BIOME_CODES, BIOMES, DENSITY_CODES, findBiomeCode, findHazard, findPaint, findPaintCode, NATURAL_DENSITY, type Biome, type TerrainGrowth, type TerrainNode, type TerrainPaint, type WaterNode, type WorldNode } from "../nodes";
 import { rotateFlat, type Vec3Mm } from "../units";
 import { findNoise } from "../templates/terrain";
 import { listCellsUnder } from "./terrain-brush";
@@ -33,7 +33,7 @@ const STEEP_SLOPE = 0.55;
 const SHORE_REACH_MM = 3500;
 const SHORE_RISE_MM = 1500;
 
-export const listWaters = (nodes: readonly WorldNode[]) => nodes.filter((node): node is WaterNode => node.kind === "water" && node.style !== "fall" && node.style !== "lava");
+export const listWaters = (nodes: readonly WorldNode[]) => nodes.filter((node): node is WaterNode => node.kind === "water" && node.style !== "fall" && !findHazard(node.style));
 export const readGrowthSeed = (tiles: readonly TerrainNode[]) => tiles.find(({ growth }) => growth)?.growth?.seed ?? 0;
 
 /// Повертає лише змінені плитки. Клітинка памʼятає вибір, а не рослини, тож сусідні ділянки не пересіваються.

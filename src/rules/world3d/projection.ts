@@ -10,6 +10,7 @@ const OPENING_FIELDS = ["id", "kind", "at", "width", "height", "sill", "isOpen",
 /// Що гравець дізнається про вузол. Поля поза переліком до нього не доходять, тож нове поле майстра не витече саме.
 const PLAYER_FIELDS = {
   terrain: ["cell", "columns", "rows", "heights", "paint", "growth"],
+  hollow: ["cell", "columns", "rows", "heights", "paint"],
   cut: ["size"],
   water: ["size", "style"],
   slab: ["size", "material", "holes", "isRound"],
@@ -81,6 +82,7 @@ function projectRuntime(nodes: readonly WorldNode[], runtime: WorldRuntime): Wor
     openings: Object.fromEntries(pickKnown(runtime.openings).map(([key, state]) => [key, state === "barred" ? "closed" : state])),
     lights: Object.fromEntries(pickKnown(runtime.lights)),
     revealed: [],
+    ...(runtime.hour === undefined ? {} : { hour: runtime.hour }),
     ...(runtime.curtains ? { curtains: Object.fromEntries(pickKnown(runtime.curtains)) } : {}),
   };
 }

@@ -23,6 +23,7 @@ type Stroke = { tiles: TerrainNode[]; changed: Map<string, TerrainNode>; planted
 /// Найбільше за один дотик, коли сила повна: пагорб росте помітно, але не стрибком.
 const FULL_RAISE_MM = 900;
 const NO_LAND = "Під пензлем немає землі. Додайте її в панелі «Світ».";
+const OFF_LAND = "Тут мапа вже скінчилась, далі лише краєвид. Землю можна продовжити в панелі «Світ».";
 
 /// Один мазок — один крок скасування, скільки б плиток він не зачепив.
 export class BrushTool implements EditorTool {
@@ -51,7 +52,7 @@ export class BrushTool implements EditorTool {
 
   tap = (spot: ScreenSpot, grip: Grip) => {
     this.hover(spot, grip);
-    if (!this.center) return this.editor.notify(NO_LAND, true);
+    if (!this.center) return this.editor.notify(this.editor.document.nodes.some(isTerrain) ? OFF_LAND : NO_LAND, true);
     if (!this.isSlope) {
       this.start(this.center, grip);
       return this.finishStroke();
@@ -99,7 +100,7 @@ export class BrushTool implements EditorTool {
     if (this.isGrowing) this.stroke?.dabs.forEach((dab) => ink.ring(dab, this.radius, findY, { color: INK.quiet, width: 1 }));
     ink.ring(center, this.radius, findY, { color });
     if (this.id !== "terrain") return;
-    ink.label(center, formatExactFeet(center[1]));
+    ink.label(center, formatExactFeet(findGroundHeight(tiles, center[0], center[2]) ?? center[1]));
     ink.ring(center, this.radius * Math.max(0.05, this.editor.state.options.terrain.hardness), findY, { color: INK.quiet, width: 1 });
   };
 
@@ -139,10 +140,11 @@ export class BrushTool implements EditorTool {
     if (this.isGrowing) take(stroke, growTerrain(stroke.tiles, { ...options.plants.growth, waters: listWaters(this.editor.document.nodes), area: { center, radius: this.radius } }));
     else if (this.id === "plants") this.plant(stroke, center);
     else {
-      const { mode, radius, hardness, strength } = options.terrain;
+      const { mode, radius, hardness, strength, peak } = options.terrain;
       const actual = isShift && mode === "raise" ? "lower" : isShift && mode === "lower" ? "raise" : mode;
-      const isLift = actual === "raise" || actual === "lower";
-      const changed = this.id === "paint" || actual === "slope" ? paintTerrain(stroke.tiles, center, this.radius, options.paint.paint) : sculptTerrain(stroke.tiles, actual, { center, radius, hardness, strength: this.level !== null ? 1000 : strength * (isLift ? FULL_RAISE_MM : 1000) }, stroke.startHeight);
+      const isLift = actual === "raise" || actual === "lower" || actual === "mountain";
+      const force = this.level !== null ? 1000 : actual === "mountain" ? peak : strength * (isLift ? FULL_RAISE_MM : 1000);
+      const changed = this.id === "paint" || actual === "slope" ? paintTerrain(stroke.tiles, center, this.radius, options.paint.paint) : sculptTerrain(stroke.tiles, actual, { center, radius, hardness, strength: force }, stroke.startHeight);
       stroke.isLift ||= this.id === "terrain" && isLift;
       take(stroke, changed);
     }

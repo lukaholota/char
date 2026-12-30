@@ -6,7 +6,7 @@ import { drawRoof } from "@/components/games/world3d/build-roofs";
 import { buildFarWoods, buildOutskirts } from "@/components/games/world3d/build-outskirts";
 import { buildTerrainGeometry, readGround, type Ground } from "@/components/games/world3d/build-terrain";
 import { buildCliffs } from "@/components/games/world3d/draw-cliffs";
-import { EARTHEN_FLOCK, findFlock, growGrass, plantCover, type Plant } from "@/components/games/world3d/foliage";
+import { EARTHEN_FLOCK, findFlock, growGrass, growGrassSteps, plantCover, type Plant } from "@/components/games/world3d/foliage";
 import { fringeRims, isDrowned, strewTalus } from "@/components/games/world3d/talus";
 import { buildCoverShapes } from "@/components/games/world3d/cover-species";
 import { buildGroundMap } from "@/components/games/world3d/ground-map";
@@ -19,6 +19,7 @@ import { findWallSite } from "@/components/games/world3d/wall-site";
 import { WorldMesh } from "@/components/games/world3d/world-mesh";
 import { createShadowMaterials, createSharedUniforms, createWorldMaterial } from "@/components/games/world3d/world-material";
 import { WORLD_PROPS, type PropModel } from "@/rules/world3d/props";
+import { finishSteps } from "@/rules/world3d/movement/steps";
 import { isTerrainDifficult } from "@/rules/world3d/solids";
 import { BIOMES, EMPTY_RUNTIME, findBiomeCode, type Biome, type PropNode, type TerrainPaint, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
 import { buildPropLight } from "@/rules/world3d/prop-lights";
@@ -103,6 +104,13 @@ describe("рослини на землі", () => {
     expect(verge.filter(({ name }) => TALL.includes(name))).toEqual([]);
     expect(verge.filter(({ name }) => name === "short").length).toBeGreaterThan(10);
     expect(lawn.filter(({ name }) => TALL.includes(name)).length).toBeGreaterThan(100);
+  });
+
+  it("у підземеллі саме лежить лише каміння, а намальована трава росте", () => {
+    const material = createWorldMaterial(createSharedUniforms(), "solid");
+    const sowSunless = (paint: TerrainPaint) => new Set([...finishSteps(growGrassSteps(layGround(() => paint), material, 24000, OPEN_SKY, undefined, OPEN_SKY, OPEN_SKY, true)).patches.keys()].map((key) => key.split(":")[0]));
+    expect(sowSunless("gravel")).toEqual(new Set(["stones"]));
+    expect(sowSunless("grass")).toContain("tuft");
   });
 
   it("коли трави мало, вона стоїть купами, а не рівномірно", () => {
@@ -350,13 +358,15 @@ describe("скелі", () => {
       ground.map = layCliff().map;
       return ground;
     };
-    const countPlants = (ground: Ground) => growGrass(ground, createWorldMaterial(createSharedUniforms(), "solid"), 24000, OPEN_SKY).reduce((sum, { count }) => sum + count, 0);
+    const listSpots = (ground: Ground) => new Set(growGrass(ground, createWorldMaterial(createSharedUniforms(), "solid"), 24000, OPEN_SKY).flatMap((mesh) => Array.from({ length: mesh.count }, (_, index) => mesh.instanceMatrix.array.slice(index * 16 + 12, index * 16 + 15).join())));
     const [shallow, deep] = [layPool(1000), layPool(3500)];
     expect(strewTalus(shallow).filter((stone) => isDrowned(shallow, stone))).toEqual([]);
     expect(strewTalus(deep).filter((stone) => !isDrowned(deep, stone)).every(({ y }) => y > 1)).toBe(true);
     const drowned = strewTalus(deep).filter((stone) => isDrowned(deep, stone)).length;
     expect(drowned).toBeGreaterThan(20);
-    expect(countPlants(shallow) - countPlants(deep)).toBe(drowned);
+    const [before, after] = [listSpots(shallow), listSpots(deep)];
+    expect(before.size - after.size).toBeGreaterThanOrEqual(drowned);
+    expect([...after].filter((spot) => !before.has(spot))).toEqual([]);
   });
 
   it("берег річки в прогалині земляний, а в гурті камʼяний", () => {

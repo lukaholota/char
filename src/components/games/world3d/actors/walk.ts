@@ -46,6 +46,18 @@ export class Walk {
     return this.reaches[this.reaches.length - 1];
   }
 
+  get ageMs() {
+    return this.at * 1000;
+  }
+
+  get leftMs() {
+    return Math.max(0, this.move.durationMs - this.ageMs);
+  }
+
+  get start() {
+    return this.move.points[0];
+  }
+
   /// Загін рушає по черзі: сервер дає відʼємну давність тому, хто ще чекає.
   get isWaiting() {
     return this.at < 0;

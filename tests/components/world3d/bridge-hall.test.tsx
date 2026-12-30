@@ -35,12 +35,12 @@ function openTable(at: Vec3Mm, nodes: readonly WorldNode[] = HALL) {
   rock.show(nodes, false);
   rig.isCalm = true;
   rig.resize(SIZE.width / SIZE.height);
-  const stage = { rig, cutaway, rock, scene, space, nodes, world: { ground: readGround(nodes) }, focus: null } as unknown as WorldStage;
+  const stage = { rig, cutaway, rock, scene, space, walkSpace: space, nodes, world: { ground: readGround(nodes) }, focus: null } as unknown as WorldStage;
   const budgetsMm = { walk: toMm(120), climb: toMm(60), swim: toMm(60), jump: toMm(60), fly: toMm(120) };
   const [x, y, z] = at.map((value) => value / 1000);
   const mover = { key: "hero:1", spot: new Vector3(x, y, z), person: { name: "Каель", conditions: [] }, view: { at, size: "MEDIUM", mode: "walk", revision: 1, isFoe: false, canMove: true, ability: { strength: 10, ownSpeeds: [], budgetsMm } } };
   /// Фігур не вибирають: торкаються лише підлог. Млин відкриває герой усередині, тож розріз його бачить.
-  const crew = { list: () => [{ ...mover, place: { visible: false } }], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn(), listLeaders: () => [], hiddenKey: null } as unknown as ActorCrew;
+  const crew = { list: () => [{ ...mover, place: { visible: false } }], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn(), walkAhead: vi.fn(() => vi.fn()), findStride: () => null, listLeaders: () => [], hiddenKey: null } as unknown as ActorCrew;
   const [hud, orders] = [createWorldHudStore(), [] as WorldOrder[]];
   const navigator = new WorldNavigator({ stage, crew, storageKey: "bridge-hall", onMode: () => {}, onLevel: () => {} });
   const hands = new WorldHands({

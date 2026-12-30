@@ -1,13 +1,13 @@
 import { Vector3 } from "three";
 import { findAudioContext } from "@/lib/components/game/play-roll-chime";
-import { decodeSound } from "@/lib/components/game/scene-sounds";
-import type { AmbientSoundKey } from "@/rules/game-atmosphere";
+import { decodeSound, findAmbientUrl } from "@/lib/components/game/scene-sounds";
+import type { AmbientSoundKey, OwnSoundKey } from "@/rules/game-atmosphere";
 import { CLIPS, CLIPS_FILE, LOOP_LAP, LOOPS, type ClipName, type LoopName } from "./sound-catalog";
 import { findGain, SOUND_BUSES, useSoundLevels, type SoundBus } from "./sound-levels";
 
 const FOLDER = "/world3d/sounds/";
 /// Фон зони — запис сцени на хвилину: моно й рідша частота займають 8 МБ замість 20.
-const ZONE_FOLDER = "/sounds/ambience/";
+/// shortcut: свій довгий трек розкодовується цілком (5 хвилин ≈ 40 МБ); стримити через <audio>, якщо телефони почнуть перезавантажувати вкладку.
 const ZONE_RATE = 32_000;
 const NEAR_METERS = 5;
 const FADE_SECONDS = 0.2;
@@ -32,7 +32,7 @@ export type VoiceProps = { bus: SoundBus; at: Vector3 | null; gain: number; dela
 /// Кліпи лишаються між відвідинами: повторний вхід звучить одразу. Петлі довші, їх береже кеш браузера.
 let readyClips: AudioBuffer | null = null;
 /// Одна петля на звук: сусідні зони з тим самим записом не множать голосів.
-export type AmbienceName = LoopName | `zone-${AmbientSoundKey}`;
+export type AmbienceName = LoopName | `zone-${AmbientSoundKey | OwnSoundKey}`;
 type Loop = { source: AudioBufferSourceNode; gain: GainNode; panner: PannerNode };
 
 /// Увесь граф звуку світу: клацання йдуть із одного файлу, петлі — по одній на назву. Нічого не вантажить до першого жесту й до begin().
@@ -105,6 +105,10 @@ export class SoundMixer {
       if (this.voices.has(source) && this.recent.get(name)?.startAt === startAt) this.recent.delete(name);
       cancel();
     };
+  }
+
+  listLoopNames(): AmbienceName[] {
+    return [...this.loops.keys()];
   }
 
   /// gain 0 чи null — петля тихне й зникає.
@@ -233,7 +237,8 @@ export class SoundMixer {
       const { file, seconds } = LOOPS[name as LoopName];
       return { buffer: await this.load(FOLDER + file, (bytes) => decodeSound(this.audio, bytes)), from: LOOP_LAP, seconds };
     }
-    const buffer = await this.load(`${ZONE_FOLDER}${name.slice("zone-".length)}.mp3`, (bytes) => decodeMono(this.audio, bytes));
+    const key = name.slice("zone-".length) as AmbientSoundKey | OwnSoundKey;
+    const buffer = await this.load(findAmbientUrl(key), (bytes) => decodeMono(this.audio, bytes));
     return { buffer, from: 0, seconds: buffer?.duration ?? 0 };
   }
 

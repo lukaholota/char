@@ -79,7 +79,7 @@ describe("інструменти самі доводять роботу до л�
 
   it("річка тече вздовж довшого боку, має мілини й повертається одним кроком", async () => {
     const editor = await openEditor();
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 600 }));
     expectOneStep(editor, () => drag(editor, [-9000, 0, -4000], [9000, 0, 4000]));
     const river = editor.document.nodes.find((node) => node.kind === "water");
@@ -92,7 +92,7 @@ describe("інструменти самі доводять роботу до л�
 
   it("звивистий струмок показує береги ще до того, як відпустили, і копається там, де їх показав", async () => {
     const editor = await openEditor();
-    press("Вода");
+    press("Рідина");
     expect(screen.queryByLabelText("Звивистість")).toBeNull();
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 150 }));
     const field = screen.getByLabelText("Звивистість");
@@ -124,7 +124,7 @@ describe("інструменти самі доводять роботу до л�
   it("ставок, початий із підніжжя стіни, лягає на підлогу, а не на рівень першого кута", async () => {
     const editor = await openEditor();
     act(() => void editor.commit("Підніжжя", { put: listLand(editor).map((tile) => ({ ...tile, heights: tile.heights.map((height, corner) => (tile.at[0] + (corner % (tile.columns + 1)) * tile.cell < -5000 ? 900 : height)) })) }));
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "still", isDug: true, depth: 1500, bank: 150 }));
     expectOneStep(editor, () => drag(editor, [-7000, 900, -5000], [7000, 0, 5000]));
     expect(editor.document.nodes.find((node) => node.kind === "water")?.at[1]).toBe(-150);
@@ -133,7 +133,7 @@ describe("інструменти самі доводять роботу до л�
 
   it("ставок, обведений удруге, не опускає воду й лишається один", async () => {
     const editor = await openEditor();
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "still", isDug: true, depth: 1500, bank: 150 }));
     drag(editor, [-7000, 0, -5000], [7000, 0, 5000]);
     expectOneStep(editor, () => drag(editor, [-7100, 0, -5000], [7000, 0, 5100]));
@@ -144,20 +144,20 @@ describe("інструменти самі доводять роботу до л�
   it("замалий для обраної глибини ставок каже справжню, а просторий мовчить", async () => {
     const editor = await openEditor();
     const notify = vi.spyOn(editor, "notify");
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "still", isDug: true, depth: 1500, bank: 150 }));
     drag(editor, [-7000, 0, -5000], [7000, 0, 5000]);
     expect(notify).not.toHaveBeenCalledWith(expect.stringContaining("Найглибше місце"));
     press(/^Скасувати/);
     drag(editor, [-2000, 0, -2000], [2000, 0, 1500]);
-    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Найглибше місце — \S*[1-9].*ширшою/));
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/Найглибше місце — \S*[1-9].*обведіть ширше/));
   });
 
   it("річка, проведена через урвище, сама стає водоспадом і повертається одним кроком", async () => {
     const editor = await openEditor();
     const before = structuredClone(editor.document);
     act(() => void editor.commit("Плато", { put: listLand(editor).map((tile) => ({ ...tile, heights: tile.heights.map((height, corner) => (tile.at[0] + (corner % (tile.columns + 1)) * tile.cell < -1000 ? 3000 : height)) })) }));
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 600 }));
     expectOneStep(editor, () => drag(editor, [-9000, 3000, -2000], [9000, 0, 2000]));
     const waters = editor.document.nodes.flatMap((node) => (node.kind === "water" ? [[node.style, node.yaw, node.at[1]]] : []));
@@ -167,7 +167,7 @@ describe("інструменти самі доводять роботу до л�
     press("Вибір");
     tap(editor, [fall.at[0], fall.at[1] + 1500, fall.at[2]]);
     expect(editor.state.selection).toEqual([fall.id]);
-    press("Вода");
+    press("Рідина");
     press(/^Скасувати/);
     press(/^Скасувати/);
     expect(editor.document).toEqual(before);
@@ -182,7 +182,7 @@ describe("інструменти самі доводять роботу до л�
     const notify = vi.spyOn(editor, "notify");
     const listWaters = () => editor.document.nodes.flatMap((node) => (node.kind === "water" ? [node] : []));
     act(() => void editor.commit("Плато", { put: listLand(editor).map((tile) => ({ ...tile, heights: tile.heights.map((height, corner) => (tile.at[0] + (corner % (tile.columns + 1)) * tile.cell < 1000 ? 6000 : height)) })) }));
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 600 }));
     drag(editor, [-15000, 6000, -2000], [-5000, 6000, 2000]);
     expect(listWaters().map(({ style }) => style)).toEqual(["river"]);
@@ -200,7 +200,7 @@ describe("інструменти самі доводять роботу до л�
   it("річка через пагорб лягає по один його бік і каже, як провести її наскрізь; рівна — мовчить", async () => {
     const editor = await openEditor();
     const notify = vi.spyOn(editor, "notify");
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1500, bank: 600 }));
     drag(editor, [-9000, 0, -2000], [9000, 0, 2000]);
     expect(notify).not.toHaveBeenCalledWith(expect.stringContaining("не тече вгору"));

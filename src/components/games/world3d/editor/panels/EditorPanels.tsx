@@ -1,22 +1,23 @@
 "use client";
 
-import { ChevronDown, ChevronUp, EyeOff, Focus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, EyeOff, Focus, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { askToConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { Segmented } from "../../../MapToolbar";
+import { formatExactFeet } from "../editor-names";
 import type { EditorPanel } from "../editor-store";
 import type { WorldEditor } from "../world-editor";
 import { ConflictsPanel } from "./ConflictsPanel";
 import { EditorTopBar } from "./EditorTopBar";
 import { IconButton, PanelButton } from "./fields";
-import { PublishPanel } from "./PublishPanel";
+import { countUnpublished, PublishPanel } from "./PublishPanel";
 import { RemovalDialog } from "./RemovalDialog";
 import { SceneTree } from "./SceneTree";
 import { SelectionPanel } from "./SelectionPanel";
 import { ToolButtons } from "./ToolButtons";
 import { ToolHint, ToolOptionsPanel } from "./ToolOptionsPanel";
-import { EditorContext, useEditor, useEditorState } from "./use-editor";
+import { EditorContext, useEditor, useEditorState, useToolOptions } from "./use-editor";
 import { ViewReport } from "./ViewModes";
 import { WallBar } from "./WallBar";
 import { WorldSettingsPanel } from "./WorldSettingsPanel";
@@ -53,12 +54,17 @@ function Panels({ isFullscreen, onFullscreen, onClose }: Omit<Props, "editor">) 
   useEffect(() => {
     if (viewMode && frame.current && isOneColumn(frame.current)) editor.store.setState({ panel: null });
   }, [editor, viewMode]);
-  /// Після миші чи дотику клавіші знову належать полотну: вимкнена кнопка або список інакше ковтають Ctrl+Z.
-  const releaseFocus = ({ target }: { target: EventTarget }) => {
-    if (isPointer.current && target instanceof Element) target.closest<HTMLElement>("button, select")?.blur();
+  /// Після миші чи дотику клавіші знову належать полотну: вимкнена кнопка або список інакше ковтають Ctrl+Z. Список відпускаємо лише після вибору, бо клік по ньому саме його й відкриває.
+  const releaseFocus = ({ target, type }: { target: EventTarget; type: string }) => {
+    if (isPointer.current && target instanceof Element) target.closest<HTMLElement>(type === "change" ? "button, select" : "button")?.blur();
+  };
+  const confirmUnpublished = async () => {
+    if (!countUnpublished(editor) || await askToConfirm({ title: "Гравці ще не бачать ваших змін", description: "Чернетка збережена. Щоб зміни зʼявилися в грі, опублікуйте їх.", confirmLabel: "Вийти", cancelLabel: "До публікації" })) return true;
+    editor.store.setState({ panel: "publish" });
+    return false;
   };
   const exit = async () => {
-    const isSafe = await editor.sync.flush() || await askToConfirm({ title: "Вийти з незбереженими правками?", description: editor.sync.isKept ? "Сервер їх ще не прийняв. Вони лишаться в цьому браузері й повернуться, коли ви знову натиснете «Будувати»." : "Сервер їх ще не прийняв, а сховище браузера повне: якщо вийти, ці правки пропадуть.", confirmLabel: "Вийти" });
+    const isSafe = await editor.sync.flush() ? await confirmUnpublished() : await askToConfirm({ title: "Вийти з незбереженими правками?", description: editor.sync.isKept ? "Сервер їх ще не прийняв. Вони лишаться в цьому браузері й повернуться, коли ви знову натиснете «Будувати»." : "Сервер їх ще не прийняв, а сховище браузера повне: якщо вийти, ці правки пропадуть.", confirmLabel: "Вийти" });
     if (isSafe) onClose();
   };
   if (isRehearsing) return <Rehearsal />;
@@ -111,7 +117,6 @@ function Messages({ workArea }: { workArea: RefObject<HTMLDivElement | null> }) 
   const editor = useEditor();
   const notice = useEditorState((state) => state.notice);
   const reading = useEditorState((state) => state.reading);
-  const canFinish = useEditorState((state) => state.canFinish);
   const trouble = useEditorState((state) => state.saveTrouble);
   const isolation = useEditorState((state) => state.isolation);
   const text = notice?.text ?? trouble;
@@ -131,12 +136,41 @@ function Messages({ workArea }: { workArea: RefObject<HTMLDivElement | null> }) 
         {text ? <p className={cn(PLATE, "max-w-md px-3 py-2 text-center text-sm", notice && !notice.isError ? "text-slate-100" : "text-rose-200")}>{text}</p> : null}
         {reading ? <p className={cn(PLATE, "max-w-md px-3 py-2 text-center text-sm tabular-nums text-slate-100")}>{reading}</p> : null}
       </div>
+      <DrawingBar />
+    </div>
+  );
+}
+
+const HEIGHT_STEP_MM = 1524;
+
+function DrawingBar() {
+  const editor = useEditor();
+  const canFinish = useEditorState((state) => state.canFinish);
+  const hasWalls = useEditorState((state) => state.tool === "wall" || state.tool === "room");
+  if (!canFinish && !hasWalls) return null;
+  return (
+    <div className={cn(PLATE, "flex items-center gap-1 p-1")}>
+      {hasWalls ? <WallHeight /> : null}
       {canFinish ? (
-        <div className={cn(PLATE, "flex gap-1 p-1")}>
+        <>
           <PanelButton tone="main" onClick={() => editor.tool.finish?.()}>Готово</PanelButton>
           <PanelButton onClick={() => { editor.tool.cancel?.(); editor.wake(); }}>Скасувати</PanelButton>
-        </div>
+        </>
       ) : null}
+    </div>
+  );
+}
+
+/// Висота нових стін під рукою: намальований контур одразу показує, якою буде стіна.
+function WallHeight() {
+  const [{ height }, setWall] = useToolOptions("wall");
+  const change = (by: number) => setWall({ height: Math.min(40_000, Math.max(HEIGHT_STEP_MM, height + by)) });
+  return (
+    <div className="flex items-center" role="group" aria-label="Висота нових стін">
+      <span className="pl-2 pr-1 text-sm text-slate-300" aria-hidden>Висота стін</span>
+      <IconButton icon={Minus} label="Нижчі стіни" isDisabled={height <= HEIGHT_STEP_MM} onClick={() => change(-HEIGHT_STEP_MM)} />
+      <output className="min-w-16 text-center text-sm tabular-nums text-slate-100">{formatExactFeet(height)}</output>
+      <IconButton icon={Plus} label="Вищі стіни" isDisabled={height >= 40_000} onClick={() => change(HEIGHT_STEP_MM)} />
     </div>
   );
 }

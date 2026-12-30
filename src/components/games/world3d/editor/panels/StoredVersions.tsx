@@ -113,7 +113,7 @@ function StoredRow({ stored, label, createdAt, isCurrent, isBusy, onRestore, onR
           <ChevronDown className={cn("h-4 w-4 shrink-0", isOpen && "rotate-180")} aria-hidden />
           <span className="min-w-0">
             <span className="block text-slate-200 [overflow-wrap:anywhere]">{label}</span>
-            <span className="block text-xs text-slate-400">{new Date(createdAt).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{isCurrent ? <span className="text-gold-200">, зараз у гравців</span> : null}</span>
+            <span className="block text-xs text-slate-400">{new Date(createdAt).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}{isCurrent ? <span className="text-gold-200">, чинна</span> : null}</span>
           </span>
         </button>
         <PanelButton icon={History} isDisabled={isBusy} onClick={() => void onRestore(stored, label)}>Повернути</PanelButton>

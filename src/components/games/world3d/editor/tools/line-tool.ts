@@ -2,13 +2,13 @@ import { buildBridge } from "@/rules/world3d/edit/bridge";
 import { findCaveWallBase } from "@/rules/world3d/edit/cave";
 import type { NodeEdits } from "@/rules/world3d/edit/document";
 import { buildArc, toFlat } from "@/rules/world3d/edit/outline";
-import { buildWallChain } from "@/rules/world3d/edit/walls";
+import { buildWallChain, layWallsOnGround } from "@/rules/world3d/edit/walls";
 import { roundVec, toRadians, type Vec3Mm } from "@/rules/world3d/units";
 import type { ScreenSpot } from "../../session/world-picker";
 import type { EditorInk } from "../editor-ink";
 import type { EditorTool, Grip } from "../editor-tool";
 import type { WorldEditor } from "../world-editor";
-import { findAim, findMarks, findScreenCenter, isOnBuilt } from "./aim";
+import { findAim, findMarks, findScreenCenter, isOnBuilt, isTerrain } from "./aim";
 import { PathDraft } from "./path-draft";
 
 const HINTS = {
@@ -112,9 +112,13 @@ export class LineTool implements EditorTool {
     const stops = [...points, ...(isClosed ? [points[0]] : [])].map(toFlat);
     const bent = stops.slice(1).reduce((line, to, index) => [...line, ...buildArc(stops[index], to, bulge).slice(1)], [stops[0]]);
     const marks = findMarks(this.editor, points[0]);
-    const base = workLevel === "auto" && !isOnBuilt(this.editor, points[0]) ? findCaveWallBase(this.editor.document.nodes, bent, points[0][1]) : points[0][1];
+    const { nodes, settings } = this.editor.document;
+    const isOnLand = workLevel === "auto" && !isOnBuilt(this.editor, points[0]);
+    /// Під землею довкола зали — скеля, тож стіна тримається підлоги печери, а не лізе по породі.
+    const base = isOnLand && settings.isUnderground ? findCaveWallBase(nodes, bent, points[0][1]) : points[0][1];
     const walls = buildWallChain(isClosed ? bent.slice(0, -1) : bent, isClosed, base, style, this.editor.makeId, marks);
-    return walls.length ? { put: walls } : null;
+    if (!walls.length) return null;
+    return { put: isOnLand && !settings.isUnderground ? layWallsOnGround(nodes.filter(isTerrain), walls, this.editor.makeId) : walls };
   }
 
   /// Береги бувають різної висоти, тож другий кінець моста шукає свою поверхню.

@@ -35,7 +35,7 @@ export function findProps(wanted: string, models: readonly PropModel[] = MODELS)
   const words = wanted.toLocaleLowerCase("uk").split(/\s+/).filter(Boolean);
   return models.filter((model) => {
     const spec = WORLD_PROPS[model];
-    const text = `${spec.name} ${model} ${PROP_CATEGORIES[spec.category]}`.toLocaleLowerCase("uk");
+    const text = `${spec.name} ${model} ${PROP_CATEGORIES[spec.category]} ${spec.alsoIn ? PROP_CATEGORIES[spec.alsoIn] : ""}`.toLocaleLowerCase("uk");
     return words.every((word) => text.includes(word));
   });
 }
@@ -52,7 +52,7 @@ export function PropLibrary({ chosen, onChoose, models = MODELS }: { chosen: rea
     const found = findProps(wanted, models);
     if (wanted || shelf === "all" || !isWhole) return found;
     if (shelf === "favourite" || shelf === "recent") return (shelf === "favourite" ? favourites : recent).filter((model) => models.includes(model));
-    return found.filter((model) => WORLD_PROPS[model].category === shelf);
+    return found.filter((model) => WORLD_PROPS[model].category === shelf || WORLD_PROPS[model].alsoIn === shelf);
   }, [wanted, shelf, models, isWhole, favourites, recent]);
   const choose = (model: PropModel) => {
     const next = [model, ...recent.filter((known) => known !== model)].slice(0, RECENT_LIMIT);

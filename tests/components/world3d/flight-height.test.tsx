@@ -22,13 +22,13 @@ const space = buildWorldSpace([slab("floor", [0, 0, 0], [30_000, 300, 30_000]), 
 function openHands({ at = START, mode = "walk", flyFeet = 60 }: { at?: Vec3Mm; mode?: string; flyFeet?: number } = {}) {
   const budgetsMm = { walk: toMm(30), climb: toMm(15), swim: toMm(15), jump: toMm(15), fly: toMm(flyFeet) };
   const mover = { key: "hero:1", spot: { x: 0, y: 0, z: 0 }, person: { name: "Мара", conditions: [], target: { key: "hero:1" } }, view: { at, size: "MEDIUM", mode, revision: 1, isFoe: false, canMove: true, ability: { strength: 10, ownSpeeds: [], budgetsMm } } };
-  const crew = { list: () => [mover], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn() } as unknown as ActorCrew;
+  const crew = { list: () => [mover], find: (key: string | null) => (key === mover.key ? mover : null), mark: vi.fn(), walkOwn: vi.fn(), walkAhead: vi.fn(() => vi.fn()), findStride: () => null } as unknown as ActorCrew;
   const [hud, orders, stepLevel] = [createWorldHudStore(), [] as WorldOrder[], vi.fn()];
   const under: { value: Picked[] } = { value: [] };
   const hands = new WorldHands({
     crew, hud, host: document.body,
     sync: { document: { nodes: [] }, snapshot: { turn: null, geometryKey: "g", zones: [] }, refresh: async () => {}, order: async (order: WorldOrder) => (orders.push(order), { ok: true }) },
-    stage: { scene: new Scene(), space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} } },
+    stage: { scene: new Scene(), space, walkSpace: space, rig: { want: { yaw: 0 } }, cutaway: { highlight: () => {} } },
     picker: { pick: () => under.value[0] ?? null, listAll: () => under.value },
     navigator: { attend: () => {}, stepLevel }, aim: { cast: null, refresh: () => {} },
     findOwnKey: () => mover.key, listThings: () => [], readSize: () => ({ width: 800, height: 600 }),

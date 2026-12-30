@@ -1,4 +1,5 @@
 import type { PropModel } from "@/rules/world3d/props";
+import { CHEST_DRAWS } from "./draw-chests";
 import { FURNITURE_DRAWS } from "./draw-furniture";
 import { MONUMENT_DRAWS } from "./draw-monuments";
 import { NATURE_DRAWS } from "./draw-nature";
@@ -56,6 +57,23 @@ function drawCart(writer: MeshWriter, dice: Dice) {
 }
 
 const YARD: Partial<Record<PropModel, Draw>> = {
+  streetLamp(writer, dice) {
+    writer.use({ layer: "hewn", tint: pickStoneTint(dice) });
+    writer.lathe([[0.23, 0], [0.22, 0.1], [0.16, 0.13], [0.13, 0.34], [0.09, 0.37]], 8);
+    iron(writer);
+    writer.lathe([[0.085, 0.36], [0.075, 0.42], [0.05, 0.5], [0.04, 2.36], [0.06, 2.4], [0.035, 2.44], [0.035, 2.52]], 10);
+    for (const y of [0.9, 2.05]) writer.lathe([[0.043, y], [0.062, y + 0.025], [0.043, y + 0.05]], 10);
+    for (const side of [-1, 1]) writer.tube([[0, 2.16, 0], [side * 0.14, 2.24, 0], [side * 0.19, 2.38, 0], [side * 0.14, 2.52, 0]], [0.016], 6);
+    writer.box([0, 2.55, 0], [0.3, 0.05, 0.3], 0.012);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) writer.beam([x * 0.12, 2.57, z * 0.12], [x * 0.17, 2.92, z * 0.17], 0.022, 0.022);
+    for (const side of [-1, 1]) {
+      writer.box([0, 2.92, side * 0.17], [0.36, 0.03, 0.024], 0.006);
+      writer.box([side * 0.17, 2.92, 0], [0.024, 0.03, 0.36], 0.006);
+    }
+    writer.at(0, 2.93, 0, () => writer.lathe([[0.29, 0], [0.27, 0.02], [0.09, 0.15], [0.03, 0.17], [0.03, 0.2], [0, 0.22]], 4), Math.PI / 4);
+    writer.use({ layer: "wax", tint: [1.5, 1.35, 1] });
+    writer.lathe([[0.05, 2.57], [0.035, 2.6], [0.033, 2.72], [0, 2.73]], 10);
+  },
   firewood(writer, dice) {
     const sides = 12;
     for (let row = 0; row < 6; row += 1) for (let index = 0; index < 11 - (row % 2); index += 1) {
@@ -256,7 +274,7 @@ const CAMP: Partial<Record<PropModel, Draw>> = {
   },
 };
 
-export const PROP_DRAWS: Partial<Record<PropModel, Draw>> = { ...FURNITURE_DRAWS, ...YARD, ...MILL, ...MONUMENT_DRAWS, ...CAMP, ...NATURE_DRAWS };
+export const PROP_DRAWS: Partial<Record<PropModel, Draw>> = { ...FURNITURE_DRAWS, ...YARD, ...MILL, ...MONUMENT_DRAWS, ...CHEST_DRAWS, ...CAMP, ...NATURE_DRAWS };
 
 /// Їхню тінь дає сама скеля. Власна лишалася б плямою на стіні, коли пласт сховано від камери згори. Осип стоїть на підлозі, тож тінь має. Кристал світиться сам: від лампи над ним лягала б чорна зірка.
 const SUNK_IN_ROCK: ReadonlySet<PropModel> = new Set<PropModel>(["rockStrata", "rockLedge", "crystalCluster"]);

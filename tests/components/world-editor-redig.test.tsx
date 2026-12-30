@@ -31,7 +31,7 @@ const [WEST, EAST] = [[[-6858, 0, -7620], [-3048, 0, 7620]], [[1524, 0, -7620], 
 
 async function openRiver(change?: (river: WaterNode) => WaterNode) {
   const editor = await openEditor();
-  press("Вода");
+  press("Рідина");
   act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1200, bank: 300 }));
   drag(editor, ...WEST);
   press("Міст");
@@ -135,7 +135,7 @@ describe("витік річки", () => {
   it("ставиться разом із новим руслом одним кроком, а поки ведуть лінію, його ще немає", async () => {
     const editor = await openEditor();
     const before = structuredClone(editor.document);
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1200, bank: 300 }));
     const show = vi.spyOn(editor, "showGesture");
     act(() => {
@@ -197,7 +197,7 @@ describe("витік річки", () => {
 
   it("вода без русла витоку не має", async () => {
     const editor = await openEditor();
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: false }));
     drag(editor, ...WEST);
     expect([listRivers(editor).length, listSource(editor)]).toEqual([1, []]);
@@ -205,7 +205,7 @@ describe("витік річки", () => {
 
   it("русло з інструмента нерівне: на довгій смузі є місце вдвічі ширше за інше", async () => {
     const editor = await openEditor();
-    press("Вода");
+    press("Рідина");
     act(() => editor.setOptions("water", { style: "river", isDug: true, depth: 1200, bank: 300 }));
     drag(editor, [-3048, 0, -13716], [3048, 0, 13716]);
     const tiles = editor.document.nodes.filter((node) => node.kind === "terrain");

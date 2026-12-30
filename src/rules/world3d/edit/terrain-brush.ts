@@ -3,9 +3,9 @@ import { findTerrainHeight } from "../solids";
 import { findNoise } from "../templates/terrain";
 import type { Vec3Mm } from "../units";
 
-export const SCULPT_MODES = ["raise", "lower", "smooth", "flatten", "terrace"] as const;
+export const SCULPT_MODES = ["raise", "lower", "mountain", "smooth", "flatten", "terrace"] as const;
 export type SculptMode = (typeof SCULPT_MODES)[number];
-/// strength — міліметри за один дотик пензля; hardness — частка радіуса, де сила ще повна.
+/// strength — міліметри за один дотик пензля, а в «mountain» висота гори; hardness — частка радіуса, де сила ще повна.
 export type TerrainBrush = { center: Vec3Mm; radius: number; hardness: number; strength: number };
 
 export const HEIGHT_LIMIT_MM = 60_000;
@@ -31,6 +31,7 @@ export function sculptTerrain(tiles: readonly TerrainNode[], mode: SculptMode, b
       const lift = brush.strength * findBrushWeight(away + breakEdge(x, z, brush.radius), brush.radius, brush.hardness);
       return mode === "raise" ? height + lift : height - lift;
     }
+    if (mode === "mountain") return Math.max(height, targetMm + findPeakLift(brush, x, z, away));
     const weight = findBrushWeight(away, brush.radius, brush.hardness);
     const wanted = mode === "flatten" ? targetMm : mode === "terrace" ? Math.round(height / TERRACE_MM) * TERRACE_MM : findMeanAround(readHeight, x, z, height);
     return height + (wanted - height) * share * weight;
@@ -39,6 +40,12 @@ export function sculptTerrain(tiles: readonly TerrainNode[], mode: SculptMode, b
 
 /// Край пагорба чи обриву ламається виступами до 2,5 м, але не виходить за коло пензля.
 const breakEdge = (x: number, z: number, radius: number) => (0.5 + findNoise(x, z, 1900) * 0.33 + findNoise(z, x, 780) * 0.17) * Math.min(2500, radius * 0.4);
+
+/// Гора росте від землі, з якої почали, і вдруге на тому самому місці не виростає: протягнутий мазок дає хребет.
+function findPeakLift({ radius, hardness, strength }: TerrainBrush, x: number, z: number, away: number): number {
+  const weight = findBrushWeight(away + breakEdge(x, z, radius), radius, hardness);
+  return Math.round(strength * weight * (1 + findNoise(x, z, 2600) * 0.1));
+}
 
 type VertexChange = (height: number, x: number, z: number, away: number, step: number) => number;
 
@@ -188,6 +195,18 @@ export function findGroundHeight(tiles: readonly TerrainNode[], x: number, z: nu
     if (height !== null) return height;
   }
   return null;
+}
+
+const PROBE_MM = 500;
+
+/// Найвища земля під прямокутником, але не нижче за висоту, з якої його тягнули.
+export function findTopGround(tiles: readonly TerrainNode[], [x, y, z]: Vec3Mm, width: number, depth: number): number {
+  const [columns, rows] = [Math.ceil(width / PROBE_MM), Math.ceil(depth / PROBE_MM)];
+  let top = y;
+  for (let row = 0; row <= rows; row += 1)
+    for (let column = 0; column <= columns; column += 1)
+      top = Math.max(top, findGroundHeight(tiles, x + width * (column / columns - 0.5), z + depth * (row / rows - 0.5)) ?? top);
+  return Math.ceil(top);
 }
 
 const STANDING = new Set<WorldNode["kind"]>(["prop", "light", "zone", "block", "asset"]);

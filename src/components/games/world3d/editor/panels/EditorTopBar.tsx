@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { countWords } from "../editor-names";
 import { isRoofShown } from "../shown-nodes";
 import { ACTIVE, CAPTIONED, IconButton } from "./fields";
+import { useUnpublishedCount } from "./PublishPanel";
 import { useEditor, useEditorState } from "./use-editor";
 import { ViewPick } from "./ViewModes";
 
@@ -15,6 +16,7 @@ export function EditorTopBar({ isFullscreen, onFullscreen, onExit }: { isFullscr
   const editor = useEditor();
   const undo = useEditorState((state) => state.undo), redo = useEditorState((state) => state.redo);
   const isPublishing = useEditorState((state) => state.panel === "publish");
+  const unpublished = useUnpublishedCount();
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div role="toolbar" aria-label="Чернетка" className={cn(BAR, "w-full min-w-0 [@container(min-width:40rem)]:w-auto")}>
@@ -22,8 +24,9 @@ export function EditorTopBar({ isFullscreen, onFullscreen, onExit }: { isFullscr
         <IconButton icon={Undo2} label={undo ? `Скасувати: ${undo}` : "Скасувати"} isDisabled={!undo} onClick={editor.undo} />
         <IconButton icon={Redo2} label={redo ? `Повторити: ${redo}` : "Повторити"} isDisabled={!redo} onClick={editor.redo} />
         <SaveMark />
-        <button type="button" aria-pressed={isPublishing} onClick={() => editor.store.setState({ panel: isPublishing ? "tool" : "publish" })} className={cn("ml-auto flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm", ACTIVE)}>
+        <button type="button" aria-pressed={isPublishing} title={unpublished ? `Неопублікованих змін: ${unpublished} — гравці їх ще не бачать` : undefined} onClick={() => editor.store.setState({ panel: isPublishing ? "tool" : "publish" })} className={cn("ml-auto flex h-11 shrink-0 items-center gap-2 rounded-xl px-3 text-sm", ACTIVE)}>
           <Upload className="h-4 w-4 shrink-0" aria-hidden />Публікація
+          {unpublished ? <span aria-hidden className="min-w-5 rounded-full bg-gold-200 px-1.5 text-xs font-semibold leading-5 text-slate-950">{unpublished}</span> : null}
         </button>
       </div>
       <div role="toolbar" aria-label="Вигляд сцени" className={cn(BAR, "ml-auto")}>

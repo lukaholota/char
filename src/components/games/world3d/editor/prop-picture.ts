@@ -8,31 +8,43 @@ import { SURFACE_LAYERS } from "../surface-layers";
 import { findSheetCell, findTone, SHEET_COLUMNS, SHEET_FOLDER } from "./surface-look";
 
 const SIDE = 144;
+/// yaw — звідки дивимось.
+export type PictureFrame = { width: number; height: number; yaw: number };
 const CARD_COLUMNS = 5;
 /// Меблі дивляться на −Z, тож і знімаємо їх звідти.
 const [YAW, PITCH] = [0.7 + Math.PI, 0.5];
 const SUN = [-0.35, 0.8, -0.48] as const;
+const PANE_TINT = [0.25, 0.3, 0.35];
 
 type Sheet = { pixels: Uint8ClampedArray; width: number; height: number };
 type Sheets = Record<"ground" | "plants", Sheet | null>;
 let sheets: Promise<Sheets> | null = null;
-const pictures = new Map<PropModel, Promise<string>>();
+const pictures = new Map<string, Promise<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 
 /// Мініатюра — та сама модель, що й у світі, намальована тими самими фото без другого 3D-полотна. Черга лишає місце кадрам.
 export function drawPropPicture(model: PropModel): Promise<string> {
-  const known = pictures.get(model);
+  return drawPicture(model, [model], (writer) => {
+    findPropDraw(model)(writer, createDice(hashText(model)), null, "green");
+    drawPropFlames(writer, model, createDice(hashText(model)));
+  }, { width: SIDE, height: SIDE, yaw: YAW });
+}
+
+export function drawPicture(key: string, models: readonly PropModel[], write: (writer: MeshWriter) => void, frame: PictureFrame): Promise<string> {
+  const known = pictures.get(key);
   if (known) return known;
   sheets ??= Promise.all([readSheet("ground"), readSheet("plants")]).then(([ground, plants]) => ({ ground, plants }));
-  const arrival = needModels([model]);
+  /// Пізні пакети їдуть другою пачкою, тож чекаємо двічі.
+  const arrival = needModels(models).then(() => needModels(models));
   const picture = queue.then(async () => {
     const [ready] = await Promise.all([sheets!, arrival]);
-    if (!findPackedModel(model) && !PROP_DRAWS[model]) throw new Error(`Модель «${model}» ще не приїхала`);
+    const missing = models.find((model) => !findPackedModel(model) && !PROP_DRAWS[model]);
+    if (missing) throw new Error(`Модель «${missing}» ще не приїхала`);
     await new Promise((resolve) => setTimeout(resolve));
-    return paintModel(model, ready);
+    return paintPicture(write, ready, frame);
   });
-  queue = picture.catch(() => pictures.delete(model));
-  pictures.set(model, picture);
+  queue = picture.catch(() => pictures.delete(key));
+  pictures.set(key, picture);
   return picture;
 }
 
@@ -55,25 +67,25 @@ function createCanvas(width: number, height: number) {
   return canvas.getContext("2d", { willReadFrequently: true })!;
 }
 
-function paintModel(model: PropModel, ready: Sheets): string {
+function paintPicture(write: (writer: MeshWriter) => void, ready: Sheets, frame: PictureFrame): string {
   const writer = new MeshWriter();
-  findPropDraw(model)(writer, createDice(hashText(model)), null, "green");
-  drawPropFlames(writer, model, createDice(hashText(model)));
+  write(writer);
   writer.bake();
   const geometry = writer.build();
-  const context = createCanvas(SIDE, SIDE);
-  const image = context.createImageData(SIDE, SIDE);
-  fillTriangles(geometry, ready, image.data);
+  const context = createCanvas(frame.width, frame.height);
+  const image = context.createImageData(frame.width, frame.height);
+  fillTriangles(geometry, ready, image.data, frame);
   geometry.dispose();
   context.putImageData(image, 0, 0);
   return context.canvas.toDataURL("image/webp", 0.85);
 }
 
 /// Звичайний растеризатор із буфером глибини: для сорока мініатюр цього досить.
-function fillTriangles(geometry: BufferGeometry, ready: Sheets, out: Uint8ClampedArray) {
+function fillTriangles(geometry: BufferGeometry, ready: Sheets, out: Uint8ClampedArray, frame: PictureFrame) {
   const { position, normal, uv, color, meta } = geometry.attributes;
-  const spots = placeOnPicture(position.array, position.count);
-  const depths = new Float32Array(SIDE * SIDE).fill(-Infinity);
+  const spots = placeOnPicture(position.array, position.count, frame);
+  const { width, height } = frame;
+  const depths = new Float32Array(width * height).fill(-Infinity);
   for (let first = 0; first + 2 < position.count; first += 3) {
     const layer = SURFACE_LAYERS[Math.round(meta.getX(first))];
     const cell = findSheetCell(layer);
@@ -86,15 +98,18 @@ function fillTriangles(geometry: BufferGeometry, ready: Sheets, out: Uint8Clampe
     if (Math.abs(area) < 1e-6) continue;
     const facing = normal.getX(first) * SUN[0] + normal.getY(first) * SUN[1] + normal.getZ(first) * SUN[2];
     const light = isCard ? 0.95 : 0.42 + 0.75 * Math.max(0, facing);
-    const tint = [color.getX(first), color.getY(first), color.getZ(first)].map((value) => value * value * 4);
-    const glow = meta.getW(first);
+    /// Колір шибки — не фарба, а місце на склі, тож малюємо її темним склом.
+    const isPane = layer === "glass" && meta.getW(first) > 0;
+    const tint = isPane ? PANE_TINT : [color.getX(first), color.getY(first), color.getZ(first)].map((value) => value * value * 4);
+    /// Відʼємне значення тут — мох, а не світіння.
+    const glow = isPane ? 0 : Math.max(0, meta.getW(first));
     const cellSide = sheet ? sheet.width / (isCard ? CARD_COLUMNS : SHEET_COLUMNS) : 0;
-    for (let y = Math.max(0, Math.ceil(Math.min(ay, by, cy))); y <= Math.min(SIDE - 1, Math.max(ay, by, cy)); y += 1) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx))); x <= Math.min(SIDE - 1, Math.max(ax, bx, cx)); x += 1) {
+    for (let y = Math.max(0, Math.ceil(Math.min(ay, by, cy))); y <= Math.min(height - 1, Math.max(ay, by, cy)); y += 1) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx))); x <= Math.min(width - 1, Math.max(ax, bx, cx)); x += 1) {
       const toB = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / area;
       const toC = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / area;
       if (toB < 0 || toC < 0 || toB + toC > 1) continue;
       const depth = az + (bz - az) * toB + (cz - az) * toC;
-      const at = y * SIDE + x;
+      const at = y * width + x;
       if (depth <= depths[at]) continue;
       let [red, green, blue] = [(tone >> 16) & 255, (tone >> 8) & 255, tone & 255];
       if (sheet && cell) {
@@ -114,18 +129,18 @@ function fillTriangles(geometry: BufferGeometry, ready: Sheets, out: Uint8Clampe
 
 const shade = (value: number, tint: number, light: number, glow: number) => 255 * Math.min(1, ((value / 255) ** 2.2 * tint * (light * 1.7 + glow * 2)) ** (1 / 2.2));
 
-/// Модель згори й збоку, вписана в квадрат.
-function placeOnPicture(points: ArrayLike<number>, count: number): Float32Array {
+/// Згори й збоку, вписано в рамку.
+function placeOnPicture(points: ArrayLike<number>, count: number, { width, height, yaw }: PictureFrame): Float32Array {
   const spots = new Float32Array(count * 3);
   const [min, max] = [[Infinity, Infinity], [-Infinity, -Infinity]];
   for (let index = 0; index < count; index += 1) {
     const [x, y, z] = [points[index * 3], points[index * 3 + 1], points[index * 3 + 2]];
-    const near = x * Math.sin(YAW) + z * Math.cos(YAW);
-    const seen = [x * Math.cos(YAW) - z * Math.sin(YAW), -(y * Math.cos(PITCH) - near * Math.sin(PITCH)), near * Math.cos(PITCH) + y * Math.sin(PITCH)];
+    const near = x * Math.sin(yaw) + z * Math.cos(yaw);
+    const seen = [x * Math.cos(yaw) - z * Math.sin(yaw), -(y * Math.cos(PITCH) - near * Math.sin(PITCH)), near * Math.cos(PITCH) + y * Math.sin(PITCH)];
     spots.set(seen, index * 3);
     for (const axis of [0, 1]) { min[axis] = Math.min(min[axis], seen[axis]); max[axis] = Math.max(max[axis], seen[axis]); }
   }
-  const scale = (SIDE - 10) / Math.max(max[0] - min[0], max[1] - min[1], 1e-3);
-  for (let index = 0; index < count * 3; index += 3) for (const axis of [0, 1]) spots[index + axis] = SIDE / 2 + (spots[index + axis] - (min[axis] + max[axis]) / 2) * scale;
+  const scale = Math.min((width - 10) / Math.max(max[0] - min[0], 1e-3), (height - 10) / Math.max(max[1] - min[1], 1e-3));
+  for (let index = 0; index < count * 3; index += 3) for (const axis of [0, 1]) spots[index + axis] = (axis ? height : width) / 2 + (spots[index + axis] - (min[axis] + max[axis]) / 2) * scale;
   return spots;
 }

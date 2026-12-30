@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { buildOpeningKey, EMPTY_RUNTIME, isOpeningPassable, type BlockNode, type BridgeNode, type PropNode, type RoofNode, type SlabNode, type WallNode, type WorldNode, type WorldRuntime, type ZoneNode } from "@/rules/world3d/nodes";
+import { isLand, buildOpeningKey, EMPTY_RUNTIME, isOpeningPassable, type BlockNode, type BridgeNode, type PropNode, type RoofNode, type SlabNode, type WallNode, type WorldNode, type WorldRuntime, type ZoneNode } from "@/rules/world3d/nodes";
 import { findPropSize } from "@/rules/world3d/prop-size";
 import { findPropSpec, type PropCategory, type PropModel } from "@/rules/world3d/props";
 import { groupBuildingZones } from "@/rules/world3d/building-zones";
@@ -131,7 +131,7 @@ export class Cutaway {
     const before = this.byId;
     this.buildings = groupBuildingZones(nodes.filter((node): node is ZoneNode => node.kind === "zone" && node.use === "interior")).map((zones) => ({ id: zones[0].id, zones }));
     this.pieces = nodes.flatMap((node): Piece[] => {
-      if (node.kind === "terrain" || node.kind === "zone" || node.kind === "water" || node.kind === "cut") return [];
+      if (isLand(node) || node.kind === "zone" || node.kind === "water" || node.kind === "cut") return [];
       const known = before.get(node.id);
       const { bottom, top } = known?.node === node ? known : findSpan(node);
       const state = known ? { wish: known.wish, next: known.next, waited: known.waited, visible: known.visible, cut: Math.min(top, known.cut) } : { wish: OPEN, next: OPEN, waited: 0, visible: 1, cut: top };

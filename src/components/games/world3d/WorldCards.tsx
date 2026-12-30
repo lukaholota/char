@@ -36,7 +36,7 @@ type Props = { view: GameSessionView; session: WorldSession; hud: WorldHudStore;
 
 /// Під рукою завжди одна картка: те, що зараз вирішує людина.
 export function WorldCards({ view, session, hud, sheet, isUnderStrip, className }: Props & { isUnderStrip?: boolean; className?: string }) {
-  const { actors, aim, group, candidates, candidateId, placingKey, plan, thing, selectedKey, problem, retry, trouble, isBusy, nearby, targetCard: pointed, openCardId } = useStore(hud);
+  const { actors, aim, group, candidates, candidateId, placingKey, plan, thing, selectedKey, isCardQuiet, problem, retry, trouble, isBusy, isGoing, nearby, targetCard: pointed, openCardId } = useStore(hud);
   const targeting = useMapTargetingStore((state) => state.targeting);
   const targetCard = warnOwnHero(view, targeting, pointed);
   const { hands } = session;
@@ -75,10 +75,10 @@ export function WorldCards({ view, session, hud, sheet, isUnderStrip, className 
     )
     : placingKey ? <Card><p className="flex-1 text-sm text-slate-200">Торкніться місця для «{nameOf(view, placingKey)}»</p><Button type="button" variant="outline" className="h-11" onClick={() => hands.startPlacing(null)}>Скасувати</Button></Card>
     : group ? <GroupPanel group={group} isBusy={isBusy} session={session} />
-    : plan ? <PlanRow plan={plan} isBusy={isBusy} session={session}>{selectedKey ? <BudgetButtons view={view} actorKey={selectedKey} session={session} hud={hud} offered={plan.isBeyond ? ["stand", "dash"] : ["stand"]} /> : null}</PlanRow>
+    : plan && !isGoing ? <PlanRow plan={plan} isBusy={isBusy} session={session}>{selectedKey ? <BudgetButtons view={view} actorKey={selectedKey} session={session} hud={hud} offered={plan.isBeyond ? ["stand", "dash"] : ["stand"]} /> : null}</PlanRow>
     : thing && isLootThing(thing.thing) ? <LootCard key={thing.thing.key} view={view} thing={thing.thing} reach={thing.reach} session={session} hud={hud} />
     : thing ? <ThingRow thing={thing.thing} reach={thing.reach} isMaster={view.myRole === "GM"} isBusy={isBusy} session={session} />
-    : selectedKey ? <Card className={TWO_COLUMNS_ON_PHONE}><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} sheet={sheet} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
+    : selectedKey && (!isCardQuiet || isSceneFighting()) ? <Card className={TWO_COLUMNS_ON_PHONE}><PersonCard key={selectedKey} view={view} actorKey={selectedKey} session={session} hud={hud} sheet={sheet} />{canLeadGroup ? <Button type="button" variant="outline" className="h-11 gap-2" onClick={() => { hands.gather(selectedKey); session.wake(); }}><Users className="h-4 w-4" aria-hidden />Вести разом</Button> : null}</Card>
     : null;
   const notice = findNotice(problem, actors.some(({ isHeld }) => isHeld), view.myRole === "GM");
   /// Поки звʼязку немає, повтор не вдасться: на 320×568 рядок із ним не лишав місця картці героя. Повернеться зі звʼязком.
@@ -137,6 +137,7 @@ function PlanRow({ plan, isBusy, session, children }: { plan: PlanCard; isBusy: 
   const { hands } = session;
   const act = (change: () => void) => () => { change(); session.wake(); };
   const notes = [
+    plan.isHandClimb ? "лише вилізши по стіні" : null,
     plan.pins ? `проміжних точок: ${plan.pins}` : null,
     Math.abs(plan.riseMm) >= 300 ? `${plan.riseMm > 0 ? "підйом" : "спуск"} ${formatFeet(Math.abs(plan.riseMm))}` : null,
     ...plan.slowdowns.map(describeSlowdown),
@@ -156,7 +157,7 @@ function PlanRow({ plan, isBusy, session, children }: { plan: PlanCard; isBusy: 
       {plan.pins ? <Button type="button" variant="outline" className="h-11 w-11 px-0" aria-label="Прибрати останню точку" title="Прибрати останню точку" onClick={act(hands.unpinPoint)}><Undo2 className="h-4 w-4" aria-hidden /></Button> : null}
       {plan.isPinned ? null : <Button type="button" variant="outline" className="h-11 gap-2 px-3" onClick={act(hands.pinPoint)}><MapPinPlus className="h-4 w-4" aria-hidden />Далі звідси</Button>}
       <Button type="button" variant="outline" className="h-11" onClick={act(() => hands.dropPlan())}>Ні</Button>
-      <Button type="button" className="h-11 grow px-5" disabled={!plan.canStop || isBusy} onClick={act(() => void hands.confirmMove())}>{plan.isBeyond ? "Іти, скільки є" : "Іти"}</Button>
+      <Button type="button" className="h-11 grow px-5" disabled={!plan.canStop || isBusy} onClick={act(() => void hands.confirmMove())}>{plan.isHandClimb ? "Лізти" : plan.isBeyond ? "Іти, скільки є" : "Іти"}</Button>
     </Card>
   );
 }
@@ -200,7 +201,7 @@ function GroupPanel({ group, isBusy, session }: { group: GroupCard; isBusy: bool
         <p role="status" className="min-w-0 flex-1 text-sm text-slate-200">{hint}</p>
         <Button type="button" variant="ghost" className="h-11 w-11 shrink-0 px-0" aria-label="Не вести разом" title="Не вести разом" onClick={act(() => hands.group.clear())}><X className="h-4 w-4" aria-hidden /></Button>
       </div>
-      <ul aria-label="Хто йде" className="flex max-h-24 w-full flex-wrap gap-1 overflow-y-auto overscroll-contain">
+      <ul aria-label="Хто йде" className="flex max-h-40 w-full flex-wrap gap-1 overflow-y-auto overscroll-contain">
         {[...group.members.map((member) => ({ ...member, isIn: true })), ...group.others.map((member) => ({ ...member, isIn: false }))].map(({ key, name, isIn }) => (
           <li key={key}>
             <button type="button" aria-pressed={isIn} onClick={act(() => hands.group.toggle(key))} className={cn(chip, isIn ? "border-gold-300/40 bg-gold-300/10 text-gold-200 hover:bg-gold-300/20" : "border-white/10 text-slate-400 hover:bg-white/10 hover:text-slate-200")}>

@@ -1,8 +1,9 @@
+import { toast } from "sonner";
 import { MathUtils, Vector3 } from "three";
 import { findActorBody, findEyePoint } from "@/rules/world3d/actor-body";
-import { buildGroundCover, findClearView, findDeadZone, findPitView, findRiseSpeed, findSmoothHeight, findSmoothRadius, OPEN_VIEW } from "@/rules/world3d/camera-height";
+import { buildGroundCover, findClearView, findDeadZone, findNextLevel, findPitView, findRiseSpeed, findSmoothHeight, findSmoothRadius, LEVEL_GAP_MM, OPEN_VIEW } from "@/rules/world3d/camera-height";
 import { isInsideVolume, STEP_UP_MM } from "@/rules/world3d/space";
-import type { WorldNode, WorldUnderlay, ZoneNode } from "@/rules/world3d/nodes";
+import { WORLD_LIMITS, type WorldNode, type WorldUnderlay, type ZoneNode } from "@/rules/world3d/nodes";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { ActorCrew, CrewActor } from "../actors/actor-crew";
 import { isInCut } from "../build-terrain";
@@ -31,7 +32,6 @@ const KNEES = 0.3;
 const HERO_NEAR = 2;
 const COMPANY_MM = 2600;
 const STEP_NOISE_MM = 400;
-const LEVEL_GAP_MM = 1200;
 const LEVEL_RINGS_MM = [0, 1500, 3500];
 const SKY_MM = 100_000;
 const SAVE_GAP_SECONDS = 1.5;
@@ -71,6 +71,8 @@ export class WorldNavigator {
 
   constructor(private readonly props: Props) {
     const { signal } = this.off;
+    const { rig } = props.stage;
+    rig.onEdge = () => toast.info(rig.isBuilding ? "Край мапи. Поставте тут щось — і камера піде далі." : "Край мапи: далі камера не виїжджає.", { id: "world-edge" });
     window.addEventListener("pagehide", this.saveLook, { signal });
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.saveLook(), { signal });
   }
@@ -220,14 +222,17 @@ export class WorldNavigator {
     return true;
   }
 
-  /// Наступна опора над чи під точкою погляду; дах і галерея однаково доступні.
+  /// Наступна опора над чи під точкою погляду; дах і галерея однаково доступні. Без опори вище камера все одно піднімається.
   stepLevel(direction: 1 | -1) {
     const { target } = this.props.stage.rig.want;
     const current = this.levelMm;
     const heights = LEVEL_RINGS_MM.flatMap((ring) => [[ring, 0], [-ring, 0], [0, ring], [0, -ring]]).flatMap(([x, z]) => this.listLevels(target.x * 1000 + x, target.z * 1000 + z));
     this.isEscorting = false;
-    const next = heights.filter((height) => (height - current) * direction > LEVEL_GAP_MM).sort((left, right) => (left - right) * direction)[0];
-    if (next === undefined) return;
+    const next = findNextLevel(heights, current, direction, WORLD_LIMITS.heightMm);
+    if (next === undefined) {
+      if (direction > 0) toast.info(`Вище камера не піднімається: межа світу — ${WORLD_LIMITS.heightMm / 1000} м.`, { id: "world-ceiling" });
+      return;
+    }
     if (this.mode !== "top") this.setMode("level", null);
     this.isLevelChosen = true;
     this.followKey = null;
@@ -243,7 +248,9 @@ export class WorldNavigator {
     if ((held.right || held.back) && this.mode !== "eyes") {
       this.takeOver();
       const speed = Math.max(4, rig.now.distance * 0.75) * seconds;
-      rig.slide(held.right * speed, held.back * speed);
+      /// «Згори» — це мапа: там W гортає на північ, а не пікірує.
+      if (this.mode === "top") rig.slide(held.right * speed, held.back * speed);
+      else rig.fly(held.right * speed, -held.back * speed);
       this.settleHeight();
     }
     const actor = crew.find(this.followKey);
@@ -315,7 +322,7 @@ export class WorldNavigator {
     rock.update(focus ?? [x * 1000, y * 1000, z * 1000], rig.findPosition(rig.want, rig.want.pitch), ground, cutaway.isWhole);
     return (besideX: number, besideZ: number): number | null => {
       const height = ground.findHeight(besideX, besideZ);
-      return height === null ? null : rock.findTop(besideX, besideZ, height, ground);
+      return height === null ? null : rock.findTop(besideX, besideZ, height);
     };
   }
 

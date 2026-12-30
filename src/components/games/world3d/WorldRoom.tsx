@@ -13,6 +13,7 @@ import { offerReopening } from "@/lib/offline/offer-reopening";
 import { cn } from "@/lib/utils";
 import type { WorldSnapshot } from "@/rules/world3d/protocol";
 import type { GameSessionView } from "@/server/db/game-sessions";
+import { HeaderHints } from "../MapHints";
 import { pickWorldProfile, readWorldQuality, readWorldTuning, type WorldQuality, type WorldRef } from "../world-client";
 import { findGraphics, type Graphics } from "./graphics-presets";
 import { rememberPlace, restorePlace, type Place } from "./keep-place";
@@ -45,6 +46,7 @@ export type WorldRoomProps = {
 type EditorModule = typeof import("./editor");
 /// Перебираючи списки, людина міняє кілька частин поспіль: світ складаємо раз, для останнього вибору.
 const REBUILD_PAUSE_MS = 300;
+const LEVEL_HINTS = [{ keys: "Пробіл", action: "камера вище" }, { keys: "Shift", action: "камера нижче" }];
 /// Коробка замість самої сесії: замикання, що пережило свій рендер, після закриття знаходить її порожньою, а не цілий старий світ.
 type Held = { session: WorldSession | null };
 type Building = { editor: WorldEditor; Panels: EditorModule["EditorPanels"] };
@@ -98,7 +100,7 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
         ref={hostRef}
         tabIndex={0}
         role="application"
-        aria-label="3D-світ. Стрілки ведуть ціль, Enter підтверджує, Пробіл закріплює точку шляху, Tab під час прицілювання перебирає цілі, Escape скасовує, W A S D рухають камеру, Q та E повертають, H — до героя."
+        aria-label="3D-світ. Стрілки ведуть ціль, Enter підтверджує, Пробіл закріплює точку шляху, а без шляху піднімає камеру, Shift — опускає, Tab під час прицілювання перебирає цілі, Escape скасовує, W A S D рухають камеру, Q та E повертають, H — до героя."
         className="absolute inset-0 touch-none select-none overflow-hidden outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-arcane-300/60"
       />
       <div ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
@@ -109,6 +111,7 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
         </div>
       ) : null}
       <HudVoice view={view} hud={hud} />
+      {wasInside && !building && !isFullscreen ? <HeaderHints hints={LEVEL_HINTS} /> : null}
       {building ? <building.Panels editor={building.editor} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onClose={stopBuilding} /> : wasInside ? (
         <>
           <WorldRail view={view} session={held?.session ?? null} hud={hud} choice={choice} onChoice={setChoice} isFullscreen={isFullscreen} onFullscreen={onFullscreen} onExit={onExit} onPerson={goTo} isTight={isLow} isUnderStrip={isUnderStrip} />

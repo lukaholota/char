@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Volume2 } from "lucide-react";
+import { Play, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { setSceneAmbienceAction } from "@/lib/actions/game-scene-atmosphere";
 import { findAudioContext } from "@/lib/components/game/play-roll-chime";
@@ -9,12 +9,13 @@ import { measureTrackDuration, playSoundEffect } from "@/lib/components/game/sce
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { cn } from "@/lib/utils";
-import { AMBIENCE_LIMITS, AMBIENT_SOUNDS, isOwnSoundKey, SOUND_EFFECTS, startTrack, toggleAmbienceLayer, type AmbienceLayer, type AmbientSoundKey, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
+import { AMBIENCE_LIMITS, isOwnSoundKey, SOUND_EFFECTS, startTrack, toggleAmbienceLayer, type AmbienceLayer, type OwnSoundKey, type SoundEffectKey } from "@/rules/game-atmosphere";
 import { stopTrack } from "@/rules/scene-tracks";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { ToolPanel } from "./MapToolbar";
 import { Hint } from "./MapToolPanels";
-import { CHIP, CHIP_OFF, CHIP_ON, findOwnSoundName, OwnSoundsSection, useOwnSounds } from "./OwnSounds";
+import { AMBIENT_NAMES, AmbientSoundChips, CHIP, CHIP_OFF, CHIP_ON } from "./AmbientSoundChips";
+import { findOwnSoundName, ICON_BUTTON, OwnSoundsSection, useOwnSounds } from "./OwnSounds";
 import { CommitRange, SceneTracks } from "./SceneTracks";
 import { readOptimistic, sendOptimistic } from "./optimistic-values";
 import { dropVolumePreviews, findAmbienceKey, previewLayerVolume, useAmbienceLayers, useIsAudioLocked, useTrackClock } from "./use-scene-ambience";
@@ -25,14 +26,6 @@ const EFFECT_NAMES: Record<SoundEffectKey, string> = {
   shot: "Постріл",
   horn: "Бойовий ріг",
   fah: "FAHH",
-};
-const AMBIENT_NAMES: Record<AmbientSoundKey, string> = {
-  rain: "Дощ",
-  fire: "Вогнище",
-  tavern: "Таверна",
-  cave: "Печера",
-  sea: "Море",
-  battle: "Битва",
 };
 
 /// Ефект майстер чує одразу, решта — щойно сигнал дійде; втрачений сигнал нічого не ламає, тож без повторів.
@@ -90,23 +83,7 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
       </section>
       <section aria-label="Фон сцени" className="space-y-1.5">
         <p className="text-sm text-slate-300">Фон — грає лише на цій сцені</p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {AMBIENT_SOUNDS.map((key) => {
-            const isOn = layers.some((layer) => layer.key === key);
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={isOn}
-                disabled={!isOn && isFull}
-                onClick={() => changeLayers(toggleAmbienceLayer(layers, key))}
-                className={cn(CHIP, isOn ? CHIP_ON : CHIP_OFF, "disabled:opacity-40")}
-              >
-                <span className="truncate">{AMBIENT_NAMES[key]}</span>
-              </button>
-            );
-          })}
-        </div>
+        <AmbientSoundChips isChosen={(key) => layers.some((layer) => layer.key === key)} isFull={isFull} onToggle={(key) => changeLayers(toggleAmbienceLayer(layers, key))} />
         {layers.filter((layer) => !layer.track).map((layer) => (
           <div key={layer.key} className="flex items-center gap-2">
             <span className="w-20 shrink-0 truncate text-sm text-slate-400">{findLayerName(layer.key)}</span>
@@ -126,7 +103,21 @@ export function SoundsPanel({ view, onClose }: { view: GameSessionView; onClose:
         <SceneTracks layers={layers} findName={(key) => findOwnSoundName(library.sounds, key)} onChange={changeLayers} />
         {isFull ? <Hint>Уже грає {AMBIENCE_LIMITS.layers} фонів і треків — приберіть один, щоб додати інший.</Hint> : null}
       </section>
-      <OwnSoundsSection library={library} playback={playback} isAmbienceFull={isFull} onToggle={(key) => void toggleOwnSound(key)} />
+      <OwnSoundsSection
+        library={library}
+        emptyHint="Завантажте MP3, M4A або WAV — і грайте всім на сцені."
+        renderSound={({ key, name }) => {
+          const isPlaying = playback.get(key)?.isPlaying ?? false;
+          return (
+            <>
+              <span className="min-w-0 flex-1 truncate text-sm text-slate-200" title={name}>{name}</span>
+              <button type="button" aria-label={`${isPlaying ? "Зупинити" : "Грати"} для всіх: ${name}`} disabled={isFull && !playback.has(key)} onClick={() => void toggleOwnSound(key)} className={cn(ICON_BUTTON, isPlaying && CHIP_ON)}>
+                {isPlaying ? <Square className="h-4 w-4" aria-hidden /> : <Play className="h-4 w-4" aria-hidden />}
+              </button>
+            </>
+          );
+        }}
+      />
       <SceneVolumeSlider />
     </ToolPanel>
   );

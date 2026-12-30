@@ -28,7 +28,7 @@ const actor = z.discriminatedUnion("kind", [hero, z.object({ kind: z.literal("cr
 const base = { v: z.literal(1), commandId: z.uuid() };
 
 const command = z.discriminatedUnion("kind", [
-  z.object({ ...base, kind: z.literal("move"), actor, expect: z.object({ actorRev: id, geometryKey: z.string().max(64) }), goal: point, via: z.array(point).max(WAYPOINTS_LIMIT).optional(), mode: z.enum(WORLD_MOVE_MODES) }),
+  z.object({ ...base, kind: z.literal("move"), actor, expect: z.object({ actorRev: id, geometryKey: z.string().max(64) }), goal: point, from: point.optional(), via: z.array(point).max(WAYPOINTS_LIMIT).optional(), mode: z.enum(WORLD_MOVE_MODES) }),
   z.object({ ...base, kind: z.literal("place"), actor, goal: point }),
   z.object({ ...base, kind: z.literal("remove"), actor }),
   z.object({ ...base, kind: z.literal("enter") }),
@@ -54,6 +54,8 @@ const command = z.discriminatedUnion("kind", [
   z.object({ ...base, kind: z.literal("live-passage"), at: point, to: z.union([z.object({ scene: id }), z.object({ at: point })]) }),
   z.object({ ...base, kind: z.literal("live-remove"), liveId: z.string().regex(/^live-[0-9a-f]{12}$/) }),
   /// group null — вузли без групи, сховані після публікації; їх можна лише повернути.
+  /// null — повернути годину світу.
+  z.object({ ...base, kind: z.literal("hour"), hour: z.number().min(0).max(24).nullable() }),
   z.object({ ...base, kind: z.literal("group-hide"), group: z.string().min(1).max(40).nullable(), isHidden: z.boolean() }),
   z.object({ ...base, kind: z.literal("loot-place"), at: point, ...lootPlacing }),
   z.object({ ...base, kind: z.literal("loot-change"), ...lootChange }),

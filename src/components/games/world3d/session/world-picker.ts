@@ -1,15 +1,16 @@
-import { Line3, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, Line3, Ray, Raycaster, Vector2, Vector3 } from "three";
+import type { LadderNode } from "@/rules/world3d/nodes";
 import { findThingOnRay, type WorldThing } from "@/rules/world3d/things";
 import type { RayHit } from "@/rules/world3d/space";
 import { BLOCKS_MOVE } from "@/rules/world3d/solids";
-import type { Vec3Mm } from "@/rules/world3d/units";
+import { rotateFlat, type Vec3Mm } from "@/rules/world3d/units";
 import { toVec3Mm, type ActorCrew, type CrewActor } from "../actors/actor-crew";
 import type { WorldStage } from "../world-stage";
 
 /// isAdditive — Shift, Ctrl чи Cmd: додати до вибраного, а не замінити.
 export type ScreenSpot = { x: number; y: number; isAdditive?: boolean };
 /// gapPx — як далеко від дотику на екрані стоїть вісь фігури.
-export type Picked = { kind: "actor"; key: string; share: number; gapPx: number } | { kind: "thing"; thing: WorldThing; share: number } | { kind: "ground"; at: Vec3Mm; share: number };
+export type Picked = { kind: "actor"; key: string; share: number; gapPx: number } | { kind: "thing"; thing: WorldThing; share: number } | { kind: "ground"; at: Vec3Mm; share: number; ladder?: LadderNode };
 
 const REACH_METERS = 170;
 const GROUND_REACH_MM = 500;
@@ -36,7 +37,7 @@ export class WorldPicker {
     const actors = this.findActors(spot, size, from, to).filter(({ share }) => share <= wall + 0.004);
     /// Скриня впирається у власну стінку, а річ лежить на підлозі: торкаються їх, а не поверхні під ними.
     const things: Picked[] = thing && thing.share <= wall + 0.006 ? [{ kind: "thing", thing: thing.thing, share: Math.min(thing.share, wall) }] : [];
-    return [...actors, ...things, ...this.findGrounds(from, to)].sort((left, right) => left.share - right.share);
+    return [...actors, ...things, ...this.findLadders(from, to, wall), ...this.findGrounds(from, to)].sort((left, right) => left.share - right.share);
   }
 
   findGround(spot: ScreenSpot, size: { width: number; height: number }): Vec3Mm | null {
@@ -66,6 +67,15 @@ export class WorldPicker {
       if (!actor.place.visible) return [];
       const share = findCylinderShare(start, way, actor.spot, actor.radius + ACTOR_MARGIN, actor.figure.height + ACTOR_MARGIN);
       return share === null ? [] : [{ kind: "actor" as const, key: actor.key, share, gapPx: this.findGapPx(spot, size, actor) }];
+    });
+  }
+
+  /// Драбина тонка й не твердь: без цього промінь іде крізь неї в стіну за нею.
+  private findLadders(from: Vec3Mm, to: Vec3Mm, wall: number): Picked[] {
+    return this.stage.space.ladders.flatMap((ladder) => {
+      const share = findLadderShare(ladder, from, to);
+      const isShown = share !== null && share <= wall + 0.006 && from[1] + (to[1] - from[1]) * share <= this.stage.cutaway.findTopLimit(ladder.id);
+      return isShown ? [{ kind: "ground" as const, at: ladder.at, share, ladder }] : [];
     });
   }
 
@@ -103,6 +113,19 @@ export class WorldPicker {
     if (!this.stage.space.isRayClear([x, y, z], [footX, y, footZ], BLOCKS_MOVE)) return null;
     return heights.length ? [footX, Math.max(...heights), footZ] : null;
   }
+}
+
+const LADDER_PAD_MM = 150;
+
+function findLadderShare({ at, yaw, size: [width, height, depth] }: LadderNode, from: Vec3Mm, to: Vec3Mm): number | null {
+  const [start, end] = [from, to].map(([x, y, z]) => {
+    const flat = rotateFlat(x - at[0], z - at[2], -yaw);
+    return new Vector3(flat.x, y - at[1], flat.z);
+  });
+  const [halfWidth, halfDepth] = [width / 2 + LADDER_PAD_MM, depth / 2 + LADDER_PAD_MM];
+  const length = start.distanceTo(end);
+  const hit = new Ray(start, end.clone().sub(start).normalize()).intersectBox(new Box3(new Vector3(-halfWidth, 0, -halfDepth), new Vector3(halfWidth, height, halfDepth)), new Vector3());
+  return hit && start.distanceTo(hit) <= length ? start.distanceTo(hit) / length : null;
 }
 
 /// Частка променя до вертикального циліндра учасника або null, якщо промах.

@@ -3,7 +3,10 @@ import { offerReopeningOnce } from "@/lib/offline/offer-reopening";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { buildModelKey, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import type { RoofNode, StairsNode, WorldNode } from "@/rules/world3d/nodes";
+import type { WorldPath } from "@/rules/world3d/path";
 import type { WorldActorView, WorldMoveResult } from "@/rules/world3d/protocol";
+import { findDragMm, findMoveDurationMs } from "@/rules/world3d/turn";
+import { measureLength } from "@/rules/world3d/movement/line";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { buildAssetKey, type ModelStore } from "../assets/model-loader";
 import type { CreatureYard } from "../creatures/creature-yard";
@@ -41,6 +44,8 @@ export type CrewActor = {
   /// Наскільки намальована опора вища за спот і як на ній лежить кільце. null — герой щойно став сюди.
   footing: { raise: number; ring: number; tilt: Quaternion } | null;
   walk: Walk | null; faces: { spot: Vector3; radius?: number; seconds: number } | null;
+  /// Прохід своєї команди, початий до відповіді сервера.
+  ahead?: Walk | null;
   /// Поки > 0, на полі лишаються хіти й стан, що були до удару: новий стан чекає на його мить.
   holdSeconds: number;
   /// Час, який фігура ще не прожила.
@@ -137,14 +142,46 @@ export class ActorCrew {
     this.paintMarks();
   }
 
+  /// Своя команда рушає з дотику, з тією тривалістю, яку порахує сервер. Повертає, як вернути на місце, коли хід не відбувся.
+  /// Де тіло зараз і скільки йому ще йти; null — стоїть.
+  findStride(key: string): { at: Vec3Mm; leftMs: number } | null {
+    const actor = this.actors.get(key);
+    return actor?.walk ? { at: toVec3Mm(actor.spot), leftMs: actor.walk.leftMs } : null;
+  }
+
+  walkAhead(key: string, { points, lengthMm }: Pick<WorldPath, "points" | "lengthMm">, mode: WorldActorView["mode"]): () => void {
+    const actor = this.actors.get(key);
+    if (!actor || points.length < 2) return () => {};
+    const { nodes } = this.props.stage;
+    const stride = this.findStride(key);
+    if (stride) points = [stride.at, ...points.slice(1)];
+    const durationMs = findMoveDurationMs((stride ? measureLength(points) : lengthMm) + findDragMm({ points, mode }, nodes), mode, actor.person.conditions);
+    const walk = new Walk({ points, durationMs, ageMs: 0, mode }, nodes);
+    const modeBefore = actor.view.mode;
+    actor.view = { ...actor.view, mode };
+    actor.walk = actor.ahead = walk;
+    return () => {
+      if (actor.ahead !== walk) return;
+      actor.ahead = actor.walk = null;
+      actor.view = { ...actor.view, mode: modeBefore };
+      this.settleSpot(actor);
+      actor.footing = null;
+      actor.figure.jumpTo();
+    };
+  }
+
   /// Власна команда не чекає на оновлення кімнати: шлях програється одразу з відповіді сервера.
   walkOwn(key: string, move: WorldMoveResult, mode: WorldActorView["mode"]) {
     const actor = this.actors.get(key);
     const goal = move.points.at(-1);
-    if (!actor || !goal || actor.view.revision >= move.actorRev) return;
+    const [ageMs, from] = [actor?.ahead?.ageMs ?? 0, actor?.ahead?.start];
+    if (!actor || !goal) return;
+    actor.ahead = null;
+    if (actor.view.revision >= move.actorRev) return;
     actor.view = { ...actor.view, at: goal, supportId: move.supportId, mode, revision: move.actorRev };
     this.views = this.views.map((view) => (view.key === key ? actor.view : view));
-    actor.walk = new Walk({ points: move.points, durationMs: move.durationMs, ageMs: 0, mode }, this.props.stage.nodes);
+    const points = from === undefined ? move.points : [from, ...move.points.slice(1)];
+    actor.walk = new Walk({ points, durationMs: move.durationMs, ageMs, mode }, this.props.stage.nodes);
   }
 
   find = (key: string | null) => (key ? (this.actors.get(key) ?? null) : null);
@@ -326,14 +363,14 @@ export class ActorCrew {
 
   private step(actor: CrewActor, seconds: number): boolean {
     const isWalking = actor.walk?.step(seconds, actor.spot, HEADING, this.findStepOn(actor.supportId, actor.spot)?.stride !== undefined) ?? false;
-    if (actor.walk && !isWalking) this.settle(actor);
+    if (actor.walk && !isWalking && actor.walk !== actor.ahead) this.settle(actor);
     if (isWalking) {
       const floor = actor.view.mode === "walk" ? this.findFloor(actor.spot.x, actor.spot.y, actor.spot.z) : null;
       actor.supportId = floor?.supportId ?? null;
       if (floor) actor.spot.y = this.findStepOn(floor.supportId, actor.spot)?.way ?? floor.y;
     }
     if (actor.faces && (actor.faces.seconds -= seconds) <= 0) actor.faces = null;
-    const goal = actor.faces ? Math.atan2(actor.faces.spot.x - actor.spot.x, actor.faces.spot.z - actor.spot.z) : isWalking && Math.hypot(HEADING.x, HEADING.z) > 0.01 ? Math.atan2(HEADING.x, HEADING.z) : isWalking ? actor.yaw : MathUtils.degToRad(actor.view.facing);
+    const goal = actor.faces ? Math.atan2(actor.faces.spot.x - actor.spot.x, actor.faces.spot.z - actor.spot.z) : isWalking && Math.hypot(HEADING.x, HEADING.z) > 0.01 ? Math.atan2(HEADING.x, HEADING.z) : actor.walk ? actor.yaw : MathUtils.degToRad(actor.view.facing);
     const turn = Math.atan2(Math.sin(goal - actor.yaw), Math.cos(goal - actor.yaw));
     actor.yaw += turn * (1 - Math.exp(-seconds * TURN_RATE * (1 + 2 * (actor.walk?.winding ?? 0))));
     return isWalking;
@@ -404,7 +441,10 @@ export class ActorCrew {
     if (!known) return this.add(view, person, figureKey, build);
     const isNewer = view.revision > known.view.revision;
     if (isNewer) {
-      known.walk = isWalkAlive(view.move) ? new Walk(view.move, this.props.stage.nodes) : null;
+      /// Знімок міг обігнати відповідь на команду: хід, уже пройдений наперед, назад не відмотуємо.
+      const move = view.move && known.ahead ? { ...view.move, ageMs: Math.max(view.move.ageMs, known.ahead.ageMs) } : view.move;
+      known.ahead = null;
+      known.walk = isWalkAlive(move) ? new Walk(move, this.props.stage.nodes) : null;
       known.view = view;
       if (!known.walk) {
         this.settleSpot(known);

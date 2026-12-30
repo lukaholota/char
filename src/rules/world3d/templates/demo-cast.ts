@@ -2,13 +2,15 @@ import { findActorBody } from "../actor-body";
 import type { Body, WorldSpace } from "../space";
 import type { WorldTemplate } from "../template-names";
 import { findFacing } from "../turn";
+import { DRAGON_DEPTH_MM } from "./mountain";
 import type { Vec3Mm } from "../units";
 
-export type DemoTemplate = Exclude<WorldTemplate, "empty">;
+export type DemoTemplate = Extract<WorldTemplate, "mill" | "salt" | "dragon" | "bridge" | "cathedral" | "druid">;
 type DemoGroup = { at: Vec3Mm; side?: "ally" | "foe"; creatures: readonly (readonly [key: string, count: number])[] };
 export type DemoCreature = { creatureKey: string; at: Vec3Mm; supportId: string; facing: number; isAlly: boolean; isFighting: boolean };
 
-export const hasDemoCast = (template: WorldTemplate): template is DemoTemplate => template !== "empty";
+/// Склади млина й соляних печер показують усі моделі істот, склад гори дракона — лише її мешканців.
+export const hasDemoCast = (template: WorldTemplate): template is DemoTemplate => template in DEMO_CASTS;
 
 /// Перша група — загін: на її першу істоту камера дивиться, коли сцену відкрито вперше.
 export const DEMO_CASTS: Record<DemoTemplate, readonly DemoGroup[]> = {
@@ -25,6 +27,13 @@ export const DEMO_CASTS: Record<DemoTemplate, readonly DemoGroup[]> = {
     { at: [13_000, 1400, 15_000], creatures: [["orc", 2], ["bugbear", 1], ["bugbear-warrior", 1], ["kobold", 3], ["goblin-minion", 2]] },
     { at: [-25_000, 0, -17_000], creatures: [["skeleton", 3], ["zombie", 3]] },
   ],
+  dragon: [
+    { at: [800, 0, 22_000], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
+    { at: [500, 0, 11_000], side: "foe", creatures: [["kobold", 4]] },
+    { at: [-2500, 0, -11_000], creatures: [["red-dragon-wyrmling", 1], ["kobold", 3]] },
+    { at: [-12_500, DRAGON_DEPTH_MM, -19_000], creatures: [["skeleton", 3]] },
+    { at: [1000, 13_000, -9500], creatures: [["griffon", 1]] },
+  ],
   salt: [
     { at: [1500, 0, 8500], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
     { at: [3000, 0, 1000], side: "foe", creatures: [["ogre", 1], ["skeleton", 3], ["zombie", 3], ["werewolf", 1]] },
@@ -36,6 +45,22 @@ export const DEMO_CASTS: Record<DemoTemplate, readonly DemoGroup[]> = {
     { at: [6000, 0, -4000], creatures: [["myconid-sovereign", 1], ["myconid-adult", 2], ["myconid-sprout", 2], ["constrictor-snake", 1], ["giant-constrictor-snake", 1], ["poisonous-snake", 1], ["giant-poisonous-snake", 1]] },
     { at: [8000, 0, 5000], creatures: [["goblin-boss", 1], ["goblin", 3], ["goblin-minion", 1], ["orc", 2], ["bugbear", 1], ["bugbear-warrior", 1], ["kobold", 2]] },
     { at: [21_000, 2600, -2500], creatures: [["winter-wolf", 1], ["worg", 1], ["dire-worg", 1], ["griffon", 1]] },
+  ],
+  bridge: [
+    { at: [-11_000, 0, 0], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
+    { at: [10_000, 0, 0], side: "foe", creatures: [["bandit-captain", 1], ["bandit", 3], ["thug", 2]] },
+    { at: [17_000, 2600, -13_000], side: "foe", creatures: [["bandit", 3]] },
+  ],
+  cathedral: [
+    { at: [0, 0, 21_000], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
+    { at: [0, 60, -5000], side: "foe", creatures: [["skeleton", 4], ["zombie", 3]] },
+    { at: [0, 660, -13_500], side: "foe", creatures: [["bandit-captain", 1], ["bandit", 2]] },
+    { at: [-15_000, 0, 6000], side: "foe", creatures: [["skeleton", 2], ["zombie", 2]] },
+  ],
+  druid: [
+    { at: [1000, 0, 15_000], side: "ally", creatures: [["knight", 1], ["veteran", 1], ["guard", 2], ["scout", 1]] },
+    { at: [13_000, 0, 8000], side: "foe", creatures: [["goblin-boss", 1], ["goblin", 4], ["worg", 2]] },
+    { at: [-7000, 0, 4000], creatures: [["commoner", 3], ["wolf", 2], ["dire-wolf", 1]] },
   ],
 };
 

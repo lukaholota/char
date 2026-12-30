@@ -1,3 +1,4 @@
+import { listClosedDoors, openDoors } from "@/rules/world3d/movement/doors";
 import { buildMediaImageUrl } from "@/lib/media-url";
 import { parseHeroAppearance } from "@/rules/world3d/parse-appearance";
 import { listHiddenGroups } from "@/rules/world3d/combat/hidden-groups";
@@ -33,7 +34,7 @@ export async function buildSnapshot({ world, whole, everyone, combat, loot, ever
   const { actors: visible, seesAt, zones, ...shown } = await showScene(viewer, world, whole, everyone, everyZone, stamps);
   const commanded = visible.filter((actor) => canCommandActor(actor, viewer));
   const stats = await findKnownMoveStats(commanded, stamps);
-  warmRoutes(loadShownSpace(shown), commanded);
+  warmRoutes(loadShownSpace({ ...shown, runtime: openDoors(shown.runtime, listClosedDoors(shown.document.nodes, shown.runtime)) }), commanded);
   const shownIds = new Set(shown.document.nodes.map((node) => node.id));
   const fullRuntime = readWorldRuntime(world.runtime);
   const visibleKeys = new Set(visible.map((actor) => buildActorKey(actor.ref)));

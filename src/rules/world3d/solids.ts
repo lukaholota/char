@@ -291,10 +291,8 @@ function buildPropSolids(node: Extract<WorldNode, { kind: "prop" }>): Solid[] {
   return [buildSolid(node, { center: [(x[0] + x[1]) / 2, 0, (z[0] + z[1]) / 2], halfX: (x[1] - x[0]) / 2, halfZ: (z[1] - z[0]) / 2, bottom: y[0], top: y[1] }, { isRound: spec.size[0] === spec.size[2] && size[0] === size[2] && !node.tilt, isWalkable: false, blocks: spec.seeThrough ? BLOCKS_MOVE : BLOCKS_ALL })];
 }
 
-export const TERRAIN_THICKNESS = 600;
-
 /// Висота рельєфу — той самий поділ клітинки на два трикутники, що й у моделі, інакше ноги висять над схилом.
-export function findTerrainHeight(node: TerrainNode, x: number, z: number): number | null {
+export function findTerrainHeight(node: Pick<TerrainNode, "at" | "cell" | "columns" | "rows" | "heights">, x: number, z: number): number | null {
   const localX = (x - node.at[0]) / node.cell;
   const localZ = (z - node.at[2]) / node.cell;
   if (localX < 0 || localZ < 0 || localX > node.columns || localZ > node.rows) return null;
@@ -311,7 +309,7 @@ export function findTerrainHeight(node: TerrainNode, x: number, z: number): numb
   return node.at[1] + height;
 }
 
-export function isTerrainDifficult(node: TerrainNode, x: number, z: number): boolean {
+export function isTerrainDifficult(node: Pick<TerrainNode, "at" | "cell" | "columns" | "rows" | "paint">, x: number, z: number): boolean {
   const column = Math.min(node.columns - 1, Math.max(0, Math.floor((x - node.at[0]) / node.cell)));
   const row = Math.min(node.rows - 1, Math.max(0, Math.floor((z - node.at[2]) / node.cell)));
   return DIFFICULT_PAINTS.includes(findPaint(node.paint[row * node.columns + column]));

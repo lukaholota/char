@@ -77,7 +77,7 @@ function WallFields() {
   const [wall, setWall] = useToolOptions("wall");
   return (
     <>
-      <MaterialField label="Стіни" value={wall.material} onChange={(material) => setWall({ material })} />
+      <MaterialField label="Нові стіни" value={wall.material} onChange={(material) => setWall({ material })} />
       <FoldPart title="Висота й оздоба">
         <FeetField label="Висота" min={300} max={40_000} value={wall.height} onCommit={(height) => setWall({ height })} />
         <FeetField label="Товщина" min={50} max={6000} value={wall.thickness} onCommit={(thickness) => setWall({ thickness })} />
@@ -162,7 +162,13 @@ export function BuildingOptions() {
   const [building, setBuilding] = useToolOptions("building");
   const hasHouse = useEditorState((state) => listBuildings(state.document.nodes).length > 0);
   const kit = useEditorState((state) => findKit(state.options));
-  if (!hasHouse) return <p className="text-sm text-slate-400">Поки немає жодної будівлі: спершу поставте кімнату.</p>;
+  if (!hasHouse)
+    return (
+      <>
+        <p className="text-sm text-slate-400">Поки немає жодної будівлі: спершу поставте кімнату.</p>
+        <PanelButton icon={House} onClick={() => editor.chooseTool("room")}>Поставити кімнату</PanelButton>
+      </>
+    );
   return (
     <>
       <HouseField />
@@ -201,18 +207,21 @@ export function SlabOptions() {
 
 export function StairsOptions() {
   const [stairs, setStairs] = useToolOptions("stairs");
+  const isSlope = stairs.kind === "slope";
+  /// По горі кладуть камінь без поруччя: дерев’яні сходи з хати там чужі.
+  const pickKind = (kind: typeof stairs.kind) => setStairs(kind === "slope" ? { kind, material: "fieldstone", hasRail: false } : { kind, ...(isSlope && { material: "timber", hasRail: true }) });
   return (
     <>
-      <Segmented label="Вид" value={stairs.kind} options={[{ value: "stairs", label: "Сходи" }, { value: "ladder", label: "Драбина й люк" }]} onChange={(kind) => setStairs({ kind })} />
-      {stairs.kind === "stairs" ? (
+      <Segmented label="Вид" value={stairs.kind} options={[{ value: "stairs", label: "Сходи" }, { value: "slope", label: "По схилу" }, { value: "ladder", label: "Драбина й люк" }]} onChange={pickKind} />
+      {stairs.kind === "ladder" ? null : (
         <>
-          <PickField label="Поворот" value={stairs.turn} options={listOptions(TURN_NAMES)} onChange={(turn) => setStairs({ turn })} />
-          {isSpiral(stairs) ? <FeetField label="Діаметр" min={LEAST_SPIRAL_MM} max={12_000} value={Math.max(LEAST_SPIRAL_MM, stairs.width * 2)} onCommit={(size) => setStairs({ width: Math.round(size / 2) })} /> : <FeetField label="Ширина" min={600} max={6000} value={stairs.width} onCommit={(width) => setStairs({ width })} />}
+          {isSlope ? null : <PickField label="Поворот" value={stairs.turn} options={listOptions(TURN_NAMES)} onChange={(turn) => setStairs({ turn })} />}
+          {!isSlope && isSpiral(stairs) ? <FeetField label="Діаметр" min={LEAST_SPIRAL_MM} max={12_000} value={Math.max(LEAST_SPIRAL_MM, stairs.width * 2)} onCommit={(size) => setStairs({ width: Math.round(size / 2) })} /> : <FeetField label="Ширина" min={600} max={6000} value={stairs.width} onCommit={(width) => setStairs({ width })} />}
           <MaterialField label="Матеріал" value={stairs.material} onChange={(material) => setStairs({ material })} />
           <SwitchField label="Поруччя" isChecked={stairs.hasRail} onChange={(hasRail) => setStairs({ hasRail })} />
         </>
-      ) : null}
-      <TurnRow>Напрям сходів</TurnRow>
+      )}
+      {isSlope ? null : <TurnRow>Напрям сходів</TurnRow>}
     </>
   );
 }

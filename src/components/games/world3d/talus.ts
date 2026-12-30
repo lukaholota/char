@@ -17,10 +17,10 @@ export const findLowest = (ground: Ground, x: number, y: number, z: number) => M
 
 /// Глибше за це камінь не видно й крізь прозору воду при березі, метри.
 const SEEN_DEPTH = 2;
-export const isDrowned = ({ waters }: Ground, { x, y, z, size }: Pick<Plant, "x" | "y" | "z" | "size">) =>
+export const isDrowned = ({ waters }: Ground, { x, y, z, size }: Pick<Plant, "x" | "y" | "z" | "size">, depth = SEEN_DEPTH) =>
   waters.some(({ at, size: [wide, , long], yaw, style }) => {
     const local = rotateFlat(x - at[0] / 1000, z - at[2] / 1000, -yaw);
-    return style !== "fall" && y + size * 0.3 < at[1] / 1000 - SEEN_DEPTH && Math.abs(local.x) < wide / 2000 && Math.abs(local.z) < long / 2000;
+    return style !== "fall" && y + size * 0.3 < at[1] / 1000 - depth && Math.abs(local.x) < wide / 2000 && Math.abs(local.z) < long / 2000;
   });
 
 const seedAt = (x: number, z: number) => (Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) >>> 0;
