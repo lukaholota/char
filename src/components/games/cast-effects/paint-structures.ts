@@ -8,9 +8,9 @@ import { AIM_KEY, findAnchors, findBodyScale, type Anchor, type StepOf, type Ste
 type StructureStep = StepOf<"structure">;
 type Matter = StructureStep["matter"];
 interface Seat extends Spot { yaw: number; meters: number; tall: number }
-type Mason = StructureBlock & { form?: SolidStyle["form"]; shade?: number };
+type Mason = StructureBlock & { form?: SolidStyle["form"]; shade?: number; isFloor?: boolean };
 /// toss — куди камінь відкотиться, коли споруда впаде.
-interface Stone { block: StructureBlock; style: SolidStyle; seat: Spot; yaw: number; toss: Spot; tumble: number; isHeavy: boolean; clarity: number }
+interface Stone { block: Mason; style: SolidStyle; seat: Spot; yaw: number; toss: Spot; tumble: number; isHeavy: boolean; clarity: number }
 
 const AIM_SCALE = 1.2;
 const FALLS_MS = 850;
@@ -25,18 +25,20 @@ export const paintStructures: StepPainter<"structure"> = (step, show, seed) => f
     paint: (ctx, ms) => {
       const standing = stones.map((stone) => ({ ...stone, risen: findRisen(stone.block, last, step.opensMs, ms), broken: findBroken(stone.block, last, step.lasts, ms) })).filter(({ risen }) => risen > 0);
       const posed = standing.map((stone) => ({ ...stone, pose: poseStone(stone, stone.risen, stone.broken) }));
+      const floor = posed.filter(({ block }) => block.isFloor), built = posed.filter(({ block }) => !block.isFloor);
+      floor.forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
       ctx.save();
       ctx.globalAlpha *= 0.34 * smooth(step.lasts, step.lasts - FALLS_MS, ms);
       ctx.fillStyle = "#000000";
       ctx.beginPath();
-      posed.forEach(({ style, pose }) => traceShadow(ctx, style, pose));
+      built.forEach(({ style, pose }) => traceShadow(ctx, style, pose));
       ctx.fill();
       ctx.restore();
-      posed.forEach((stone) => raiseDust(ctx, stone, palette, step, ms));
+      built.forEach((stone) => raiseDust(ctx, stone, palette, step, ms));
       const fallsBehind = ({ broken, toss }: Standing) => broken > 0 && toss.y < 0;
-      [...posed.filter(fallsBehind), ...posed.filter((stone) => !fallsBehind(stone))].forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
-      posed.filter(({ block }) => block.finish === "lit").forEach(({ pose, block, broken }) => drawGlow(ctx, { x: pose.x, y: pose.y - pose.height * LIFT }, block.size[0] * 3.4, palette.core, 0.7 * (1 - broken)));
-      posed.forEach((stone, index) => index % 2 === 0 && blowDebris(ctx, stone));
+      [...built.filter(fallsBehind), ...built.filter((stone) => !fallsBehind(stone))].forEach(({ style, pose }) => drawSolid(ctx, style, pose, false));
+      built.filter(({ block }) => block.finish === "lit").forEach(({ pose, block, broken }) => drawGlow(ctx, { x: pose.x, y: pose.y - pose.height * LIFT }, block.size[0] * 3.4, palette.core, 0.7 * (1 - broken)));
+      built.forEach((stone, index) => index % 2 === 0 && blowDebris(ctx, stone));
     },
   };
 });
@@ -50,18 +52,22 @@ function findSeat({ meters, tall }: StructureStep, anchor: Anchor, { isWall, fie
 
 const TINTS: Record<Matter, (palette: EffectPalette, tone: number) => string> = {
   stone: ({ body }, tone) => mixColors(mixColors("#93887a", tone > 0.5 ? "#c9bda8" : "#5c5348", Math.abs(tone - 0.5) * 1.3), body, 0.08),
-  marble: ({ body }, tone) => mixColors(mixColors("#d6d1c9", tone > 0.5 ? "#f6f3ee" : "#a9a4a6", Math.abs(tone - 0.5) * 1.3), body, 0.05),
+  marble: ({ body }, tone) => mixColors(mixColors("#cdbfa8", tone > 0.5 ? "#efe3cd" : "#a08f78", Math.abs(tone - 0.5) * 1.3), body, 0.05),
   ice: ({ body, edge }, tone) => mixColors(body, tone > 0.5 ? "#ffffff" : edge, 0.22),
   force: ({ body, core }, tone) => mixColors(body, core, 0.25 + tone * 0.3),
 };
 const SOLID_MATTERS: Record<Matter, SolidStyle["matter"]> = { stone: "stone", marble: "bone", ice: "glass", force: "light" };
 const WOOD = "#5b4029";
+const FLOOR = "#8d7452";
+/// Крізь підлогу видно мапу й сітку.
+const FLOOR_CLARITY = 0.5;
 /// Сила майже невидима: широкі брили просвічують, а тонкі прути тримають обрис.
-const findClarity = ({ size }: StructureBlock, matter: Matter) => matter === "force" && [...size].sort((left, right) => left - right)[1] > 0.3 ? 0.3 : 1;
+const findClarity = ({ size, isFloor }: Mason, matter: Matter) => isFloor ? FLOOR_CLARITY : matter === "force" && [...size].sort((left, right) => left - right)[1] > 0.3 ? 0.3 : 1;
 
 function styleBlock(block: Mason, step: StructureStep, palette: EffectPalette, tone: number): SolidStyle {
   const { finish, round, tint, shade } = block, plain = TINTS[step.matter](palette, tone);
   const form = block.form ?? (round ? round < 0.3 ? "cone" : "drum" : CUT_FORMS.has(step.form) ? "block" : "slab"), colors = { form, trim: palette.edge, core: palette.core };
+  if (block.isFloor) return { ...colors, matter: "stone", tint: mixColors(FLOOR, tone > 0.5 ? "#c4ab84" : "#5e4c38", Math.abs(tone - 0.5) * 1.4) };
   if (finish === "lit") return { ...colors, matter: "light", tint: palette.core };
   if (finish === "wood") return { ...colors, matter: "wood", tint: mixColors(WOOD, palette[tint], 0.15) };
   if (tint !== "body") return { ...colors, matter: SOLID_MATTERS[step.matter], tint: mixColors(palette[tint], "#3c3430", 0.45) };
@@ -82,7 +88,7 @@ function layStones(step: StructureStep, seat: Seat, palette: EffectPalette, seed
 function planStones(form: StructureStep["form"], isIce: boolean, { meters, tall }: Seat, random: () => number): Mason[] {
   if (form === "wall" && !isIce) return layWall(meters, tall, random);
   if (form === "tower") return layTower(meters, tall * TOWER_RISES, random);
-  return planStructure(form, meters, tall, random).flatMap((block) => splitCourses(block, random));
+  return planStructure(form, meters, tall, random).flatMap((block) => form === "temple" && block.at[1] === 0 ? layTiles(block, random) : splitCourses(block, random));
 }
 
 const WALL_COURSE = 0.56;
@@ -144,6 +150,17 @@ function splitCourses(block: StructureBlock, random: () => number): StructureBlo
   })).flat();
 }
 
+const TILE = 0.9;
+const WORN_AWAY = 0.08;
+/// Суцільна плита підлоги ховала мапу: лишаються потерті плитки, де-не-де з прогалинами.
+function layTiles({ at, size: [wide, high, long], delay, rise }: StructureBlock, random: () => number): Mason[] {
+  const [across, ahead] = [Math.round(wide / TILE), Math.round(long / TILE)], [tileWide, tileLong] = [wide / across, long / ahead];
+  return Array.from({ length: across * ahead }, (_, index) => layBlock({
+    at: [at[0] + (index % across - (across - 1) / 2) * tileWide, at[1], at[2] + (Math.floor(index / across) - (ahead - 1) / 2) * tileLong],
+    size: [tileWide * (0.93 - random() * 0.06), high, tileLong * (0.93 - random() * 0.06)], yaw: (random() - 0.5) * 0.05, delay: delay + random() * 0.1, rise, isFloor: true,
+  })).filter(() => random() > WORN_AWAY);
+}
+
 const findRisen = ({ delay }: StructureBlock, last: number, opensMs: number, ms: number) => {
   const starts = delay / last * opensMs * (1 - TRAVEL_SHARE), share = Math.min(1, Math.max(0, (ms - starts) / (opensMs * TRAVEL_SHARE)));
   return 1 - (1 - share) ** 2.4;
@@ -155,6 +172,7 @@ const findBroken = ({ delay }: StructureBlock, last: number, lasts: number, ms: 
 function poseStone({ block, seat, yaw, toss, tumble, isHeavy, clarity }: Stone, risen: number, broken: number): SolidPose {
   const { at: [, low], size } = block, away = block.swing * Math.sin(risen * Math.PI), middle = low + size[1] / 2;
   const pose: SolidPose = { x: seat.x + Math.sin(yaw) * away, y: seat.y + Math.cos(yaw) * away, height: middle - block.rise * (1 - risen), datum: 0, yaw, pitch: -block.lean, roll: 0, size, alpha: clarity, broken: isHeavy ? 0 : broken, isBuried: isHeavy || !broken };
+  if (block.isFloor) return { ...pose, broken: 0, alpha: clarity * risen * (1 - broken) };
   if (!broken || !isHeavy) return pose;
   const fallen = Math.min(1, broken / LANDS_AT), far = fallen * (0.4 + Math.min(1.6, middle * 0.45));
   return { ...pose, x: pose.x + toss.x * far, y: pose.y + toss.y * far, height: mix(middle, Math.min(...size) * 0.45, fallen ** 2), yaw: yaw + tumble * fallen, pitch: pose.pitch + tumble * 0.6 * fallen, alpha: smooth(1, 0.72, broken) };

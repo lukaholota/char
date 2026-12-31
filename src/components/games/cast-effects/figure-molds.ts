@@ -24,25 +24,32 @@ export const carveTentacles = (ctx: Ctx, { stir, open }: BodyPose) => {
 
 /// Кінь у скоку: згори це круп, боки, шия з гривою на один бік і довга голова; з ніг видно самі копита.
 export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
-  const nod = stir * 0.09, crest = (x: number, aside: number): At => [x, nod * x + aside];
+  /// Шия йде вбік дугою, а морда дивиться вперед: пряма товста шия зливалася з тулубом у собаку на боці.
+  const nod = stir * 0.05, neck: readonly At[] = [[0.06, 0.02], [0.27, 0.12 + nod], [0.48, 0.1 + nod]], poll: At = [0.5, 0.09 + nod], nose: At = [0.93, -0.03 + nod * 2];
   for (const side of SIDES) {
     const kick = side * stir * 0.12;
-    carveTube(ctx, [[-0.42, side * 0.16], [-0.6 - kick, side * 0.23], [-0.72 - kick, side * 0.2]], [0.17, 0.09], 0.3);
-    carveTube(ctx, [[0.12, side * 0.14], [0.32 + kick, side * 0.24], [0.45 + kick, side * 0.21]], [0.15, 0.09], 0.3);
+    carveTube(ctx, [[-0.46, side * 0.13], [-0.62 - kick, side * 0.2], [-0.76 - kick, side * 0.18]], [0.15, 0.07], 0.26);
+    carveTube(ctx, [[0.02, side * 0.12], [0.2 + kick, side * 0.24], [0.36 + kick, side * 0.24]], [0.13, 0.07], 0.26);
   }
-  for (const [index, sway] of [-0.05, 0.03, 0.1].entries()) carveTube(ctx, [[-0.56, 0], [-0.76, sway * 0.6 + stir * 0.08], [-0.98 + index * 0.05, sway + stir * 0.2]], [0.16, 0.03], 0.18 + index * 0.07);
-  carveMound(ctx, [-0.12, 0], [0.42, 0.23], 0.7);
-  carveMound(ctx, [-0.36, 0], [0.26, 0.27], 0.78);
-  carveMound(ctx, [0.1, 0], [0.22, 0.235], 0.76);
-  carveTube(ctx, [[0.06, 0], crest(0.32, 0), crest(0.56, 0)], [0.36, 0.15], 0.8);
-  carveMound(ctx, crest(0.63, 0), [0.13, 0.115], 0.94);
-  carveTube(ctx, [crest(0.64, 0), crest(0.8, 0), crest(0.93, 0)], [0.18, 0.12], 0.9);
-  for (const side of SIDES) carveSpike(ctx, crest(0.58, side * 0.07), crest(0.49, side * 0.15), 0.08, 1);
+  for (const [index, sway] of [-0.08, 0.02, 0.12].entries()) carveTube(ctx, [[-0.6, 0], [-0.78, sway * 0.6 + stir * 0.08], [-0.99 + index * 0.05, sway + stir * 0.2]], [0.12, 0.03], 0.18 + index * 0.07);
+  carveMound(ctx, [-0.22, 0], [0.42, 0.205], 0.68);
+  for (const side of SIDES) carveMound(ctx, [-0.43, side * 0.07], [0.22, 0.17], 0.76, side * 0.2);
+  carveMound(ctx, [-0.02, 0], [0.2, 0.225], 0.74);
   pressDark(ctx, () => {
-    for (const side of SIDES) carveMound(ctx, crest(0.955, side * 0.03), [0.022, 0.014], 0.1);
-    carveTube(ctx, [[-0.5, 0], [-0.25, 0.01], [-0.02, 0]], [0.02, 0.035], 0.5);
-    carveTube(ctx, [crest(0.66, 0), crest(0.42, 0.03), crest(0.2, 0.05), [-0.02, 0.02]], [0.07, 0.04], 0.24);
-    for (const [x, long] of [[0.54, 0.1], [0.42, 0.15], [0.3, 0.17], [0.18, 0.15]] as const) carveTube(ctx, [crest(x, 0.03), crest(x - 0.04, long * 0.7), crest(x - 0.12, long + stir * 0.02)], [0.12, 0.04], 0.26 + long * 0.4);
+    carveTube(ctx, [[-0.6, 0], [-0.4, 0.01], [-0.24, 0]], [0.02, 0.02], 0.5);
+    carveTube(ctx, [[0.1, -0.16], [0.17, 0.02], [0.12, 0.19]], [0.05, 0.05], 0.16);
+    carveTube(ctx, neck, [0.26, 0.17], 0.84);
+    carveTube(ctx, [[0.41, 0], [0.43, 0.1 + nod], [0.4, 0.2]], [0.03, 0.03], 0.2);
+    carveTube(ctx, [poll, mixAt(poll, nose, 0.25), mixAt(poll, nose, 0.7), nose], [0.2, 0.1], 0.96);
+    carveMound(ctx, mixAt(poll, nose, 0.95), [0.07, 0.065], 0.7);
+    for (const side of SIDES) carveSpike(ctx, [poll[0] + 0.03, poll[1] + side * 0.07], [poll[0] - 0.08, poll[1] + side * 0.16], 0.08, 0.9);
+    for (const side of SIDES) carveMound(ctx, [nose[0] - 0.01, nose[1] + side * 0.028], [0.02, 0.013], 0.1);
+    /// Грива — окремі пасма різної довжини, що спадають на один бік.
+    for (const [share, long, height] of [[0.02, 0.17, 0.14], [0.2, 0.23, 0.3], [0.38, 0.18, 0.16], [0.56, 0.25, 0.32], [0.74, 0.17, 0.18], [0.92, 0.2, 0.3]] as const) {
+      const root: At = [mix(0.08, 0.5, share), mix(0.07, 0.17, Math.sin(share * Math.PI * 0.7)) + nod];
+      carveTube(ctx, [root, [root[0] - 0.05, root[1] + long * 0.6], [root[0] - 0.15, root[1] + long + stir * 0.04]], [0.09, 0.025], height);
+    }
+    carveTube(ctx, [mixAt(poll, nose, 0.3), poll, [0.42, 0.13 + nod]], [0.03, 0.07], 0.2);
   });
 };
 
@@ -161,6 +168,12 @@ function carveLeaf(ctx: Ctx, root: At, angle: number, long: number, height: numb
 }
 
 /// Дріада: поділ із кількох довгих листків, коси-ліани, руки-гілки й вінець із сучків.
+const CROWN = [
+  [3.1, 0.66, 0.2], [2.2, 0.56, 0.26], [-2.4, 0.6, 0.22], [1.35, 0.52, 0.2], [-1.5, 0.46, 0.26], [0.85, 0.36, 0.24], [-0.95, 0.4, 0.2],
+  [2.7, 0.44, 0.42], [-2.95, 0.48, 0.38], [1.8, 0.4, 0.4], [-1.95, 0.36, 0.44], [1, 0.28, 0.4], [-1.1, 0.26, 0.38],
+  [2.4, 0.26, 0.58], [-2.5, 0.3, 0.54], [-0.5, 0.2, 0.5], [0.4, 0.2, 0.56],
+] as const;
+const WREATH = [[3.05, 0.62, 0.34], [1.5, 0.27, 0.3], [-1.6, 0.25, 0.34], [2.1, 0.32, 0.4], [-2.25, 0.34, 0.36], [3, 0.36, 0.44], [0.95, 0.17, 0.5], [-0.9, 0.18, 0.46], [2.6, 0.2, 0.62], [-2.7, 0.22, 0.56], [0.2, 0.1, 0.6]] as const;
 export const carveDryad = (ctx: Ctx, { stir }: BodyPose) => {
   const face: At = [0.26, stir * 0.03];
   for (const [index, [angle, long]] of ([[-1.2, 0.36], [1.1, 0.44], [-0.75, 0.52], [0.66, 0.5], [-0.27, 0.68], [0.24, 0.6]] as const).entries()) carveLeaf(ctx, [-0.16, angle * 0.1], Math.PI + angle + stir * 0.07, long, 0.3 + index % 3 * 0.06);
@@ -172,10 +185,12 @@ export const carveDryad = (ctx: Ctx, { stir }: BodyPose) => {
   }
   carveMound(ctx, [-0.02, 0], [0.24, 0.31], 0.9);
   carveMound(ctx, face, [0.15, 0.13], 1);
-  /// Згори видно волосся, а обличчя лише визирає з-під нього.
+  /// Крона росте з плечей і маківки: ярус темніший, ярус ясніший, край рваний, обличчя визирає спереду.
   pressDark(ctx, () => {
-    for (const [index, [root, bow, long]] of ([[-0.05, -0.13, 0.6], [0.06, 0.15, 0.44], [0, 0.02, 0.8]] as const).entries()) carveTube(ctx, [[face[0] - 0.04, face[1] + root], [0.02, bow * 0.75], [-long * 0.55, bow + stir * 0.05], [-long, bow * 0.7 + stir * 0.13]], [0.14, 0.03], 0.32 + index * 0.1);
-    carveMound(ctx, [face[0] - 0.06, face[1]], [0.14, 0.15], 0.5);
+    for (const [index, [angle, long, height]] of CROWN.entries()) {
+      const heading = angle + stir * (index % 2 ? 0.06 : -0.04), root: At = [-0.13 + Math.cos(heading) * long * 0.18, Math.sin(heading) * long * 0.2];
+      carveLeaf(ctx, root, heading, long, height);
+    }
+    for (const [angle, long, height] of WREATH) carveLeaf(ctx, [face[0] - 0.05, face[1]], angle + stir * 0.05, long, height);
   });
-  for (const [angle, long] of [[-2.3, 0.3], [-1.4, 0.22], [1.3, 0.24], [2.2, 0.32]] as const) carveTube(ctx, [[face[0] + Math.cos(angle) * 0.09, Math.sin(angle) * 0.09], [face[0] + Math.cos(angle) * long * 0.6, Math.sin(angle) * long * 0.7], [face[0] + 0.05 + Math.cos(angle) * long, Math.sin(angle) * long]], [0.05, 0.015], 0.9);
 };
