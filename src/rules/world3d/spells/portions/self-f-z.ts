@@ -42,14 +42,14 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("blown", "source", 1.8, 2000, 300),
   ]),
   "lightning-arrow": aura(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#a8dcff"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.7, { at: 550 })], [
-    prop("arrow", "wood", "source", "wrist", 1, 900, { from: "start", motion: "open", opensMs: 150, ends: "break", tint: "edge", trim: "core", glow: 0.9 }),
+    prop("arrow", "wood", "source", "wrist", 1, 900, { from: "start", motion: "open", opensMs: 150, tint: "edge", trim: "core", glow: 0.9 }),
     ...[0, 180, 360].map((at) => burst("hand", "ball", 14, 1.6, { from: "start", at, lasts: 220, pull: 0, size: 0.02, tint: "core" })),
     lightUp("hand", 1.8, 3, 600, { from: "start" }),
     fly("straight", "shaft", 0.14, 350, 18),
     { kind: "beam", from: "impact", at: 0, lasts: 450, path: "jagged", along: "targets", width: 0.13, branches: 3 },
-    onHit(prop("arrow", "wood", "targets", "chest", 0.85, 1500, { points: "in", radius: 0.3, opensMs: 60, ends: "break", tint: "edge", trim: "core", glow: 0.9 })),
-    onHit(thread("links", "targets", 3, 0.03, 900, { at: 250, opensMs: 120, sag: -0.25, pulse: 1, glow: 1.5 })),
-    ...[200, 500, 850, 1200].map((at) => onHit(thread("spokes", "targets", 7, 0.018, 240, { at, radius: 0.4, opensMs: 60, glow: 1.6 }))),
+    onHit(prop("arrow", "wood", "targets", "chest", 0.85, 1500, { points: "in", radius: 0.3, opensMs: 60, tint: "edge", trim: "core", glow: 0.9 })),
+    onHit({ kind: "beam", from: "impact", at: 500, lasts: 250, path: "jagged", along: "targets", width: 0.07, branches: 4 }),
+    ...[200, 500, 850, 1200].map((at) => onHit(thread("brow", "targets", 5, 0.016, 240, { at, radius: 0.45, opensMs: 60, glow: 1.6 }))),
     onHit(burst("targets", "ball", 70, 6, { lasts: 500, pull: 2, size: 0.028, tint: "core" })),
     onHit(lightUp("targets", 4.5, 8, 450)),
     after(400, onHit(lightUp("targets", 2.6, 5, 300))),
@@ -112,7 +112,6 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "source", 1.1, 3000, 500),
     double("shadow", "source", "lie", [0.9, 0.6, 0], 1100, { opensMs: 500 }),
     puff("murk", "hand", 0.45, 1100, 400, { at: 100, swirl: 1.6, strength: 0.8 }),
-    toss("grain", "hand", "inward", 30, 1.6, 0.07, { lasts: 800, pull: 0, tint: "dark" }),
     ...([[100, 900], [1650, 1500]] as const).flatMap(([at, lasts]) => [
       holdBlade("light", 1.3, lasts, { at, tint: "body", glow: 1 }),
       holdBlade("shadow", 1.48, lasts, { at, tint: "dark", trim: "edge" }),
@@ -144,7 +143,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[500, 1100, 1700].map((at) => after(at, lightUp("source", 1.2, 4, 350))),
     onHit(thread("hand", "targets", 3, 0.055, 2200, { motion: "pull", sag: 0.3, opensMs: 300, pulse: -1, glow: 1 })),
   ]),
-  "thunderous-smite": aura(paint("#ffffff", "#d8d4cc", "#8a8478", "#4a463e"), [say("blunt-hit", "source", 0.45), say("thunder-hit", "source", 0.7, { at: 450 })], [
+  "thunderous-smite": aura(paint("#f4ecd8", "#a89070", "#6e5a40", "#382c1e"), [say("blunt-hit", "source", 0.45), say("thunder-hit", "source", 0.7, { at: 450 })], [
     ...holdLitBlade(1.2, 900),
     after(300, onHit(wind("front", "targets", 3, 2.6, 0.45, 900, { to: 1.05, opensMs: 550, tint: "body" }))),
     after(350, onHit(leave("blown", "targets", 2.6, 1900, 500))),
@@ -179,13 +178,12 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     drape("cloth", "upright", "source", 1.5, 2.4, 3000, { count: 3, radius: 1.1, bend: 1.3, opacity: 0.3, tint: "body", trim: "core" }),
     after(600, burst("source", "swirl", 50, 1.8, { lasts: 2200, pull: 0, size: 0.026, tint: "body" })),
   ]),
-  "wrathful-smite": aura(paint("#ffb0c8", "#8a1450", "#3c0630", "#0c0208"), [say("blade-hit", "targets", 0.5), say("psychic-hit", "targets", 0.5, { at: 450 })], [
+  "wrathful-smite": aura(paint("#e8a0c4", "#6e1248", "#34062a", "#0c0208"), [say("blade-hit", "targets", 0.5), say("psychic-hit", "targets", 0.5, { at: 450 })], [
     holdBlade("metal", 1.2, 1600, { from: "start", tint: "dark", trim: "edge", glow: 0.3 }),
     holdBlade("shadow", 1.4, 1600, { from: "start", tint: "body", trim: "dark", glow: 0.6 }),
     lick("black", "hand", 14, 0.32, 0.06, 900),
-    ...[0, 1, 2].map((step) => onHit(prop("sword", "shadow", "targets", "body", 1.4 - step * 0.1, 900, { at: step * 70, turn: -1.5, turns: 0.6, radius: 0.5, lift: 0.12 - step * 0.04, points: "out", opensMs: 80, ends: "break", tint: step ? "edge" : "body", glow: 0.6 - step * 0.2 }))),
     after(300, onHit(double("shadow", "targets", "loom", [0.25, -0.75, 0], 2900, { size: 1.65, opensMs: 900, glow: 0.8 }))),
-    after(350, onHit(puff("murk", "targets", 1, 1700, 350, { swirl: -1.6, strength: 0.6 }))),
+    after(350, onHit(puff("murk", "targets", 0.8, 1700, 350, { swirl: -1.6, strength: 0.35 }))),
     after(900, react("shake", 0.7, 1100)),
   ]),
   "wristpocket": aura(paint("#fdf6ff", "#d8b8a0", "#7a5a80", "#2c1030"), [say("mist-in", "source", 0.45), say("veil-fall", "source", 0.35, { at: 1100 })], [

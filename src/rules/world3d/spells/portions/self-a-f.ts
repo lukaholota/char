@@ -8,7 +8,7 @@ export const holdBlade = (matter: PropStep["matter"], size: number, lasts: numbe
 const SWING_LEAD_MS = 500;
 export const holdLitBlade = (size: number, lasts: number, core: PropStep["tint"] = "dark") => [
   holdBlade("metal", size, lasts + SWING_LEAD_MS, { from: "start", tint: core, trim: "edge", glow: 0.35 }),
-  holdBlade("glass", size * 1.15, lasts + SWING_LEAD_MS, { from: "start", tint: "body", trim: "core", glow: 0.6 }),
+  holdBlade("glass", size * 1.15, lasts + SWING_LEAD_MS, { from: "start", tint: "body", trim: "body", glow: 0.6 }),
 ];
 
 export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -49,7 +49,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "blade-ward": stage("aura", paint("#fff0c0", "#b8c0cc", "#7a828e", "#3a4048"), [say("blade-swing", "source", 0.45), say("shield-block", "source", 0.65, { at: 450 })], [
     ...([[0, -0.4], [700, 0.9]] as const).flatMap(([at, turn]) => [
       prop("sword", "metal", "source", "chest", 1.2, 900, { at, turn, turns: 0.35, radius: 0.7, motion: "close", opensMs: 450, points: "in", ends: "break", tint: "dark", trim: "edge" }),
-      later(at + 800, burst("source", "ball", 60, 7, { lasts: 500, pull: 8, size: 0.05, tint: "core" })),
+      later(at + 800, burst("source", "ball", 34, 5, { lasts: 450, pull: 8, size: 0.022, tint: "core" })),
       later(at + 800, lightUp("source", 2.4, 4, 250)),
     ]),
     later(450, overgrow("islands", "body", 0.3, 1700, { place: "source", course: "down", glow: 0.5, opensMs: 250 })),
@@ -58,10 +58,10 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...holdLitBlade(1.15, 1100, "edge"),
     lick("bright", "hand", 12, 0.3, 0.05, 900),
     onHit(prop("sword", "light", "targets", "face", 1.3, 900, { at: 120, turn: -1.3, turns: 0.6, radius: 0.5, points: "out", opensMs: 60, ends: "break", tint: "body", glow: 1 })),
-    onHit(later(300, lick("bright", "targets", 24, 0.36, 0.14, 500, { on: "head" }))),
-    onHit(later(300, lightUp("targets", 4.5, 6, 280))),
-    onHit(prop("orb", "light", "targets", "brow", 0.09, 1050, { at: 300, count: 2, radius: 0.055, turn: Math.PI / 2, opensMs: 80, tint: "core", trim: "core", glow: 1 })),
-    onHit(prop("orb", "stone", "targets", "brow", 0.08, 1300, { at: 1300, count: 2, radius: 0.055, turn: Math.PI / 2, opensMs: 200, tint: "edge" })),
+    onHit(later(300, lick("bright", "targets", 24, 0.3, 0.14, 1400, { on: "head" }))),
+    onHit(later(300, lightUp("targets", 4.5, 6, 900))),
+    onHit(prop("orb", "light", "targets", "brow", 0.14, 1050, { at: 300, count: 2, radius: 0.065, turn: Math.PI / 2, opensMs: 80, tint: "core", trim: "core", glow: 1 })),
+    onHit(prop("orb", "stone", "targets", "brow", 0.12, 1300, { at: 1300, count: 2, radius: 0.065, turn: Math.PI / 2, opensMs: 200, tint: "edge" })),
     react("flinch", 1, 400, { at: 300 }),
   ]),
   "blink": stage("step", paint("#eef2ff", "#7f9cff", "#8a4fd8", "#141030"), [say("mist-out", "source", 0.55), say("mist-in", "source", 0.5, { at: 1100 })], [
@@ -98,7 +98,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "comprehend-languages": stage("aura", paint("#fffaf0", "#2a2238", "#6a5a7a", "#1c1830"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.45, { at: 900 })], [
     prop("page", "paper", "source", "chest", 0.34, 1600, { count: 4, radius: 0.85, tall: 0.5, turns: 0.4, motion: "close", opensMs: 1100, tint: "core", trim: "dark", glow: 0.25 }),
     prop("page", "paper", "hand", "palm", 0.6, 1900, { at: 1300, motion: "open", opensMs: 300, tint: "core", trim: "dark", glow: 0.8 }),
-    thread("brow", "source", 7, 0.022, 1700, { at: 1300, radius: 0.6, opensMs: 600, pulse: 1, glow: 0 }),
+    ...[0.14, 0.24, 0.34, 0.44, 0.54].map((lift, index) => prop("rune", "shadow", "hand", "palm", 0.09, 1600 - index * 140, { at: 1400 + index * 140, turn: index * 2.4, radius: 0.09, lift, motion: "open", opensMs: 220, tint: "dark" })),
   ]),
   "detect-evil-and-good": stage("aura", paint("#fff6c8", "#e8c470", "#6a3a86", "#1c0c28"), [say("radiant-hit", "source", 0.4), say("necrotic-hit", "source", 0.35, { at: 900 })], [
     leave("light", "source", 5, 2000, 1600),
@@ -128,7 +128,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "divine-favor": stage("aura", paint("#fffbe0", "#ffcc30", "#c88a10", "#4a3404"), [say("shield-glass", "source", 0.35), say("radiant-hit", "source", 0.4, { at: 900 })], [
     ...holdLitBlade(1.35, 3000, "edge"),
     lick("bright", "hand", 14, 0.26, 0.05, 2600),
-    ...[0.22, 0.4, 0.58, 0.76, 0.94].map((lift, index) => prop("rune", "light", "hand", "palm", 0.24, 2700 - index * 220, { at: 300 + index * 220, turn: 0, radius: 0.18, lift, motion: "open", opensMs: 200, tint: "core", glow: 1 })),
+    ...[0.22, 0.4, 0.58, 0.76, 0.94].map((lift, index) => prop("rune", "light", "hand", "palm", 0.24, 2700 - index * 220, { at: 300 + index * 220, turn: index * 2.4, radius: 0.34, lift, motion: "open", opensMs: 200, tint: "core", glow: 1 })),
     later(1400, burst("hand", "rise", 36, 1, { lasts: 1500, pull: -0.5, size: 0.028, tint: "core" })),
     later(1400, lightUp("hand", 2.4, 4, 900)),
   ]),
@@ -177,7 +177,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "find-traps": stage("aura", paint("#fff4e0", "#c8b090", "#b0301a", "#3c0c06"), [say("weave-hold", "source", 0.35), say("mock-sting", "source", 0.4, { at: 900 })], [
     leave("blown", "source", 5, 2000, 1400),
     ...([[1.5, 0.6, 650], [2.5, 2.7, 1000], [1.9, 4.4, 850]] as const).map(([radius, turn, at]) =>
-      drape("murk", "dome", "source", 0.8, 0.16, 1700, { at, radius, turn, opacity: 0.95, tint: "edge", trim: "edge" })),
+      drape("murk", "dome", "source", 0.6, 0.12, 1700, { at, radius, turn, opacity: 0.4, tint: "edge", trim: "dark" })),
     later(900, lightUp("source", 0.9, 4, 900)),
   ]),
   "flame-blade": stage("aura", paint("#fff6c8", "#ff8418", "#c83204", "#3c1402"), [say("fire-gather", "source", 0.5), say("blade-swing", "source", 0.45, { at: 500 }), say("fire-embers", "source", 0.5, { at: 800 })], [
