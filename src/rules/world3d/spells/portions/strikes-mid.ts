@@ -1,6 +1,6 @@
 import type { EffectPalette, EffectPresentation, EffectStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { burst, buildShot, cast, enchant, fly, leave, lightUp, onHit, paint, puff, say, STEEL, toss, lick, overgrow, react, pour, thread, flyBack, summon, limb, prop, double, plate } from "../presentation-parts";
+import { burst, buildShot, cast, enchant, fly, leave, lightUp, onHit, paint, puff, say, STEEL, toss, lick, overgrow, react, pour, thread, flyBack, summon, limb, prop, double, plate, fume } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const afflict = (palette: EffectPalette, castSound: string, hitSound: string, steps: readonly EffectStep[]) => enchant(palette, [
@@ -21,12 +21,10 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(leave("dust", "targets", 1.1, 3000, 900)),
   ]),
   "blood-worm": afflict(paint("#b85058", "#66060c", "#3a0307", "#100102"), "arcane-gather", "wound-thud", [
-    onHit(summon("snake", "hide", "targets", 1.5, 3400, { opensMs: 1100, glow: 0.1 })),
-    onHit(thread("coil", "targets", 1, 0.11, 2800, { at: 350, radius: 0.45, pulse: 1, glow: 0.45, opensMs: 700 })),
-    onHit(pour("runs", "targets", 7, 0.035, 2600, { at: 500 })),
-    onHit(overgrow("veins", "body", 0.33, 1950, { at: 500, course: "up", glow: 0.6 })),
-    ...[600, 1300, 2000].map((at) => onHit(react("flinch", 0.6, 300, { at }))),
-    onHit(leave("pool", "targets", 0.8, 2800, 900)),
+    onHit(limb("worm", "hide", "targets", 1.6, 3600, { opensMs: 1100, aside: -0.95, turn: Math.PI / 2, glow: 0.1 })),
+    onHit(pour("runs", "targets", 7, 0.035, 2000, { at: 1500 })),
+    ...[1500, 2000, 2500].map((at) => onHit(react("flinch", 0.8, 300, { at }))),
+    onHit(leave("pool", "targets", 1.1, 3400, 900)),
     thread("hand", "targets", 1, 0.08, 800, { sag: 0.3, when: "miss" }),
   ]),
   "charm-monster": afflict(paint("#fff0c0", "#a8804c", "#5a3c2a", "#1c100c"), "weave-hum", "psychic-hit", [
@@ -51,7 +49,8 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(puff("murk", "targets", 0.5, 1400, 400, { swirl: 1, strength: 0.3 })),
   ]),
   "dream": enchant(paint("#f4f0ff", "#8a90c8", "#343064", "#0a0820"), [cast("veil-fall", 0.45), say("heal-breath", "targets", 0.6, { at: 500 })], [
-    puff("murk", "targets", 0.55, 2600, 900, { swirl: 0.35, strength: 0.4 }),
+    fume("targets", 1.3, 1.9, 3400, { form: "shroud", opensMs: 1100, strength: 0.8 }),
+    onHit(double("ghost", "targets", "split", [-0.3, 1.3, 0], 2900, { at: 500, pose: "still", glow: 0.9, opensMs: 1100 })),
     onHit(thread("rise", "targets", 6, 0.035, 2400, { at: 700, on: "head", sag: 0.4, tall: 1.4, pulse: 1, glow: 1, opensMs: 900 })),
     onHit(burst("targets", "rise", 40, 0.7, { at: 800, lasts: 2400, pull: -0.2, size: 0.018, tint: "core" })),
     onHit(react("freeze", 0.5, 2000, { at: 1000 })),
@@ -154,10 +153,10 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "septic-shock": afflict(paint("#8a2a24", "#3c2630", "#4a1820", "#0a0406"), "necrotic-hit", "acid-hit", [
     ...[150, 620].map((at, beat) => onHit(react("flinch", 0.6 + beat * 0.2, 320, { at }))),
-    onHit(thread("spokes", "targets", 13, 0.036, 2300, { at: 1150, radius: 0.95, opensMs: 110, glow: 0 })),
-    onHit(react("flinch", 1, 500, { at: 1150 })),
-    onHit(pour("runs", "targets", 9, 0.022, 1800, { at: 1400, on: "body", clear: 0, opensMs: 900 })),
-    onHit(react("shake", 1, 900, { at: 1650 })),
+    onHit(thread("spokes", "targets", 13, 0.036, 2400, { at: 750, radius: 0.95, opensMs: 110, glow: 0 })),
+    onHit(react("flinch", 1, 500, { at: 750 })),
+    onHit(pour("runs", "targets", 9, 0.022, 2200, { at: 1000, on: "body", clear: 0, opensMs: 900 })),
+    onHit(react("shake", 1, 900, { at: 1250 })),
   ]),
   "steel-wind-strike": buildShot(STEEL, fly("straight", "dart", 0.05, 420, 60, { gapMs: 210 }), "blade-swing", [
     onHit({ kind: "slash", from: "impact", at: 0, lasts: 1100, form: "cut", size: 1.1 }),
