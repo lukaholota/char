@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, drape, grow, prop, react, thread, wind, summon, pour, lick } from "../presentation-parts";
+import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick } from "../presentation-parts";
 
 const HADAR = paint("#b497e0", "#3a2752", "#1a0f28", "#06030a");
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
@@ -7,11 +7,11 @@ const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
 const TREMOR = paint("#e8dcc4", "#a8906a", "#6b563c", "#2c241a");
 const HUT = paint("#f4fbff", "#bcd6e8", "#6f93b0", "#22303c");
 const TRACKS = paint("#f0ead8", "#bfb89a", "#6f7d5d", "#2a2a1c");
-const LEAVES = paint("#e9ffc2", "#8ccf55", "#3f7d2c", "#1d2a12");
+const LEAVES = paint("#d5e6a8", "#6f9440", "#3f6b2c", "#1d2a12");
 const SWORDS = paint("#ffffff", "#c9d2dc", "#76808c", "#23272d");
 const VANISH = paint("#f3f0ff", "#9d93d8", "#55498f", "#1c1830");
 const CLAP = paint("#ffffff", "#d4dde0", "#8a9aa0", "#2a3236");
-const SNAKES = paint("#eaff9a", "#93c23f", "#4c7324", "#1d2a10");
+const SNAKES = paint("#d6e88a", "#5f7a2c", "#3a4f1c", "#161e0c");
 const WARDING = paint("#f4fbff", "#a9c98a", "#6d8894", "#2a363c");
 const CISTERN = paint("#effbff", "#6cc7f0", "#2f7fc4", "#173049");
 const UPHEAVAL = paint("#f0dcb8", "#b0875a", "#6e5030", "#2a1e12");
@@ -31,7 +31,7 @@ const BLADES = [[0, 0.8, 3, 1.35, 0.1], [80, 0.55, 4, 0.95, -0.3], [160, 1.05, 2
 /// Мить, зсув убік і вперед, поворот і висота кожної змії.
 const SERPENTS = [[0, 2.1, 0.6, 2.6, 0.9], [250, -1.7, 1.5, -2.2, 0.7], [500, -1.2, -1.9, -0.5, 1], [750, 1.4, -1.6, 0.9, 0.6]] as const;
 /// Посуд і їжа перед заклиначем: форма, матерія, розмір, радіус і кут.
-const MEAL = [["jug", "metal", 0.75, 0.75, -1.2], ["jug", "stone", 0.55, 0.65, 0.9], ["orb", "wood", 0.34, 0.4, -0.1], ["orb", "wood", 0.26, 0.85, 0.35]] as const;
+const MEAL = [["jug", "metal", 1.3, 1, -1.2], ["jug", "stone", 1, 1, 0.9], ["orb", "wood", 0.6, 0.5, -0.1], ["orb", "wood", 0.5, 1.2, 0.35]] as const;
 
 export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "arms-of-hadar": present("burst", HADAR, [
@@ -52,7 +52,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     gather(0.16, 14),
-    ...(["source", "targets"] as const).map((place, index) => drape("cloth", "upright", place, 1.1, 1.75, 3200, { at: index * 300, motion: "fall", radius: 0.3, turn: Math.PI, bend: 2.4, rise: 0.12, opacity: 0.7, tint: "body", trim: "core" })),
+    ...(["source", "targets"] as const).map((place, index) => drape("cloth", "upright", place, 1.7, 2.15, 3200, { at: index * 300, motion: "fall", radius: 0.35, turn: Math.PI, bend: 2.4, rise: 0.12, opacity: 1, tint: "edge", trim: "core" })),
     burst("center", "rise", 60, 1.1, { opensMs: 700, lasts: 1900, pull: -0.3, tint: "core" }),
     leave("light", "center", null, 3000, 900),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
@@ -72,20 +72,20 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
-    ...([[-0.55, -0.3], [-1.1, -1], [-1.7, -1.7]] as const).map((shift, index) => figure("footprints", "source", 0.58, 2900 - index * 300, { at: index * 260, stands: "ground", motion: "shatter", shift, tint: "core" })),
-    figure("footprints", "targets", 0.5, 2600, { at: 500, stands: "ground", motion: "shatter", shift: [-0.5, -0.6], tint: "core" }),
+    ...([[-0.55, -0.3], [-1.1, -1], [-1.7, -1.7]] as const).map((shift, index) => figure("footprints", "source", 0.8, 2900 - index * 300, { at: index * 260, stands: "ground", motion: "shatter", shift, tint: "dark" })),
+    figure("footprints", "targets", 0.7, 2600, { at: 500, stands: "ground", motion: "shatter", shift: [-0.5, -0.6], tint: "dark" }),
     wind("front", "source", 2, 3.2, 0.4, 2600, { at: 700, to: 1, tint: "body", opensMs: 900 }),
     puff("murk", "center", 2.4, 2800, 1100, { at: 500, strength: 0.3, swirl: 0.3 }),
     toss("grain", "center", "swirl", 90, 0.4, 0.08, { at: 700, lasts: 2600, pull: 0.5, tint: "body" }),
     leave("blown", "center", 2.6, 3200, 900),
   ], [say("step-gravel", "source", 0.55), say("mist-in", "center", 0.5, { at: 600 })]),
-  "speak-with-plants": speak(LEAVES, 4, [cast("weave-hum", 0.5), say("step-grass", "center", 0.6, { at: 400 })], [
+  "speak-with-plants": present("voice", LEAVES, [
     toss("leaf", "source", "inward", 34, 2.2, 0.15, { lasts: 1800, pull: 0, tint: "body" }),
     toss("leaf", "center", "swirl", 40, 0.5, 0.14, { at: 500, lasts: 2600, pull: -0.1, tint: "edge" }),
-    grow("shoot", "center", 20, 0.65, 2.4, 3400, { at: 300, sown: "patch", opensMs: 1200, glow: 0.35 }),
-    grow("flower", "center", 7, 0.35, 1.5, 2600, { at: 1100, sown: "patch", opensMs: 800 }),
+    grow("shoot", "center", 18, 1.2, 2.4, 3400, { at: 300, sown: "patch", opensMs: 1200, glow: 0.15 }),
+    grow("flower", "center", 7, 0.8, 1.5, 2600, { at: 1100, sown: "patch", opensMs: 800, glow: 0.25 }),
     leave("roots", "center", 3.2, 3200, 900),
-  ]),
+  ], [cast("weave-hum", 0.5), say("step-grass", "center", 0.6, { at: 400 })]),
   "sword-burst": present("burst", SWORDS, [
     gather(0.15, 12),
     ...BLADES.map(([at, size, count, radius, lift]) => prop("sword", "metal", "center", "body", size, 1600, { at, count, radius, lift, points: "out", motion: "spread", turns: 0.3, ends: "break", tint: "body", trim: "core", glow: 0.35, opensMs: 450 })),
@@ -117,7 +117,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("thunder-hit", "source", 0.9)], 520),
   "venomous-aura": present("aura", SNAKES, [
     gather(0.16, 14),
-    ...SERPENTS.map(([at, aside, ahead, turn, tall]) => summon("snake", "smoke", "center", tall, 3800, { at, aside, ahead, turn, opensMs: 900, glow: 0.45 })),
+    ...SERPENTS.map(([at, aside, ahead, turn, tall]) => summon("snake", "hide", "center", tall * 1.6, 3800, { at, aside, ahead, turn, opensMs: 900, glow: 0 })),
     puff("mist", "center", null, 3800, 900, { strength: 0.3, swirl: 2.6 }),
     burst("center", "swirl", 60, 1.6, { lasts: 3000, pull: 0.3, tint: "body" }),
   ], [say("acid-hit", "center", 0.5), say("mist-out", "center", 0.5, { at: 300 })]),
@@ -131,14 +131,15 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("mist-out", "source", 0.55), say("blade-swing", "source", 0.45, { at: 350 })]),
   "create-or-destroy-water": present("zone", CISTERN, [
     gather(0.16, 14),
-    prop("jug", "glass", "center", "ground", 1, 4400, { motion: "open", tint: "body", trim: "core", glow: 0.2, opensMs: 500 }),
+    prop("jug", "metal", "center", "ground", 1.7, 4400, { motion: "open", tint: "core", trim: "edge", opensMs: 500 }),
+    pour("stream", "center", 1, 0.3, 2400, { at: 400, opensMs: 600, clear: 0.25, foam: 0.5, glow: 0.25 }),
     ...[[400, 0.04, 0, 0.2], [750, 0.07, 2.2, 0.14], [1100, 0.03, 4.1, 0.24], [1450, 0.06, 1.1, 0.17]].flatMap(([at, radius, turn, size]): EffectStep[] => [
       prop("orb", "glass", "center", "ground", size, 900, { at, radius, turn, lift: 0.85, motion: "fall", tint: "core", trim: "body", glow: 0.35, opensMs: 600 }),
-      pour("crown", "center", 5, 0.16, 700, { at: at + 600, radius: 0.18 }),
+      pour("crown", "center", 5, 0.32, 800, { at: at + 600, radius: 0.5, clear: 0.3, foam: 0.6 }),
     ]),
     puff("mist", "center", 1.1, 2400, 800, { at: 1900, strength: 0.4, swirl: 0.8 }),
     toss("grain", "center", "rise", 36, 1.2, 0.05, { at: 2200, lasts: 1800, pull: -1.2, tint: "body" }),
-    leave("pool", "center", 1.4, 4200, 900),
+    leave("pool", "center", 2, 4200, 900),
   ], [say("step-puddle", "center", 0.7, { at: 200 }), say("mist-out", "center", 0.45, { at: 1400 })], 240),
   "erupting-earth": present("burst", UPHEAVAL, [
     gather(0.2, 16),
@@ -158,7 +159,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("weave-hum", "center", 0.55), say("step-grass", "center", 0.7, { at: 450 }), say("step-grass", "center", 0.6, { at: 900 })], 240),
   "purify-food-and-drink": present("zone", PURIFY, [
     ...MEAL.map(([form, matter, size, radius, turn]) => prop(form, matter, "center", "ground", size, 4200, { radius, turn, motion: "open", tint: "body", trim: "edge", opensMs: 400 })),
-    puff("murk", "center", 1.1, 1900, 300, { at: 200, strength: 0.6, swirl: 2 }),
+    puff("murk", "center", 1.1, 1900, 300, { at: 200, strength: 0.3, swirl: 2 }),
     toss("grain", "center", "rise", 60, 1.3, 0.09, { at: 500, lasts: 2000, pull: -1.2, tint: "dark" }),
     { ...leave("light", "center", null, 2200, 500), at: 1600 },
     burst("center", "rise", 40, 1.4, { at: 1700, lasts: 1500, pull: -0.6, size: 0.04, tint: "core" }),
@@ -184,10 +185,10 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   "wither-and-bloom": present("burst", CYCLE, [
     gather(0.16, 14),
     leave("cracks", "center", 3, 4200, 600),
-    grow("shoot", "center", 22, 0.6, 2.4, 3800, { sown: "patch", opensMs: 700, glow: 0 }),
-    puff("murk", "center", 2.4, 3000, 900, { at: 700, strength: 0.35, swirl: 0.6 }),
+    grow("shoot", "center", 22, 1, 2.4, 3800, { sown: "patch", opensMs: 700, glow: 0 }),
+    puff("murk", "center", 1.8, 2400, 900, { at: 700, strength: 0.15, swirl: 0.6 }),
     toss("leaf", "center", "swirl", 60, 0.6, 0.12, { at: 800, lasts: 2400, pull: 1.4, tint: "dark" }),
-    onHit(grow("flower", "targets", 14, 0.55, 0.7, 3000, { at: 800, sown: "patch", opensMs: 900, glow: 0.6 })),
+    onHit(grow("flower", "targets", 10, 1.1, 0.8, 3000, { at: 800, sown: "patch", opensMs: 900, glow: 0.35 })),
     onHit(toss("petal", "targets", "rise", 30, 1.2, 0.1, { at: 1200, lasts: 2000, pull: -0.4, tint: "body" })),
   ], [say("heal-breath", "center", 0.55), say("necrotic-hit", "center", 0.45, { at: 900 })]),
 };
