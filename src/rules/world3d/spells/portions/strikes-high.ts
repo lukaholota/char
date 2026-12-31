@@ -1,5 +1,5 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, SlashStep } from "../effect-steps";
-import { burst, cast, circle, enchant, fly, flyBack, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, swarm, pour, limb, inscribe, grow, summon, figure } from "../presentation-parts";
+import { burst, cast, circle, enchant, fly, flyBack, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -251,8 +251,8 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     SPILL_ON_MISS,
   ], [say("lightning-crack", "targets", 0.7, { at: 500 }), say("frost-blast", "targets", 0.45, { at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], 260),
   "teleport": enchant(paint("#ffffff", "#c4dce6", "#6c8aa4", "#0c1820"), [cast("arcane-gather", 0.5), say("mist-out", "center", 0.8, { at: 900 })], [
-    drape("pane", "upright", "center", 1.5, 1.2, 1100, { motion: "rise", count: 6, radius: 1.7, opacity: 0.7 }),
-    drape("pane", "upright", "center", 0.85, 2.2, 800, { at: 900, motion: "close", count: 6, radius: 0.9, turn: 0.5, opacity: 0.9, tint: "core" }),
+    thread("coil", "center", 4, 0.07, 1500, { radius: 1.7, motion: "tighten", glow: 1.2, opensMs: 700 }),
+    thread("coil", "center", 3, 0.05, 1000, { at: 900, radius: 0.8, motion: "tighten", glow: 1.6, opensMs: 300 }),
     double("ghost", "targets", "slice", [0, 1.6, 0], 1300, { at: 800, count: 2 }),
     rift("round", "void", "center", 0.9, 0.9, 900, { at: 1300, rise: 1, opensMs: 250 }),
     burst("center", "inward", 80, 3, { at: 900, lasts: 700, pull: 0, tint: "core" }),
