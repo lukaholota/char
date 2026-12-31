@@ -4,13 +4,14 @@ import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildB
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
-  pour("crown", place, 1, size, 750, { clear: 0.8, foam: 0.2, glow: 0.08 }),
-  pour("pool", place, 1, size * 1.5, 2700, { at: 160, opensMs: 800, clear: 0.85, foam: 0.15, glow: 0.04 }),
+  pour("crown", place, 1, size, 1250, { clear: 0.7, foam: 0.3, glow: 0.1 }),
+  pour("crown", place, 1, size * 0.62, 900, { at: 420, clear: 0.62, foam: 0.3, glow: 0.1 }),
+  pour("pool", place, 1, size * 1.2, 3000, { at: 160, opensMs: 800, clear: 0.85, foam: 0.15, glow: 0.04 }),
 ];
 /// Мутна зелена рідина, а не світло.
 const ACID_WATER = paint("#eef2b0", "#a3b63a", "#6d7f22", "#2b3a0e");
 /// Дві краплі зливаються дорогою, тож летять найдовше, як дозволяє кидок.
-const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.085, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
+const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.105, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
 
 /// Найуживаніші закляття обох редакцій: рядок таблиці міняє лише колір, розмір і ритм.
 export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -24,7 +25,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "guiding-bolt": buildBolt({ palette: RADIANT, head: "dart", width: 0.13, tailMs: 420, speed: 44, cloud: "glow", meters: 0.95, form: "swirl", launch: "spell-pass", hit: "radiant-hit", after: [{ ...circle("crown", "targets", 0.36, 0, 2, 2200), when: "hit" }] }),
   "poison-spray": buildBolt({ palette: POISON, head: "shaft", width: 0.16, tailMs: 420, speed: 14, cloud: "mist", meters: 1.15, form: "fan", launch: "mist-out", hit: "acid-hit" }),
   "acid-splash": present("projectile", ACID_WATER, [
-    gather(0.12, 8), ACID_DROPS, ...splashAcid("targets", 0.4).map(onHit), burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
+    gather(0.12, 8), ACID_DROPS, ...splashAcid("targets", 0.54).map(onHit), burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
   ], [{ name: "spell-pass", from: "flight", at: 0, gain: 0.5, place: "source" }, say("acid-hit", "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 170),
   "sacred-flame": present("pillar", RADIANT, [
     gather(0.14, 12), { kind: "slash", from: "impact", at: -SHAFT_FALLS_MS, lasts: 900 + SHAFT_FALLS_MS, form: "shaft", size: 1.1, when: "hit" },
@@ -69,5 +70,5 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
 /// 2024: кислота бризкає зоною, а не в дві обрані істоти.
 export const COMMON_2024: Readonly<Record<string, EffectPresentation>> = {
-  "acid-splash": buildZone(ACID_WATER, "acid-hit", [ACID_DROPS, ...splashAcid("center", 0.45)]),
+  "acid-splash": buildZone(ACID_WATER, "acid-hit", [ACID_DROPS, ...splashAcid("center", 0.66)]),
 };

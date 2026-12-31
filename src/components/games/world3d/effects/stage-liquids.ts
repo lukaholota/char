@@ -54,7 +54,7 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
     if (show.isCalm) return;
     listAround(stage.base.quality === "light" ? DROPS.light : DROPS.high, (around) => {
       const way = new Vector3(Math.cos(around + roll()), 0, Math.sin(around + roll())).multiplyScalar((1 + roll() * 1.7) * step.size * 4).addScaledVector(axis, (1.2 + roll() * 2) * step.size * 5);
-      stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.4 + roll() * 0.35, opens: 0.1, size: step.size * (0.045 + roll() * 0.075), lift: 0, seed: roll() });
+      stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.55 + roll() * 0.4, opens: 0.1, size: step.size * (0.06 + roll() * 0.08), lift: 0, seed: roll() });
     });
   });
 }

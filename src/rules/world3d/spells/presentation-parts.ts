@@ -172,13 +172,13 @@ export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amoun
 /// Зміна на поверхні: cover 0.3–0.6 для острівців і жилок, 1 для суцільного. Менш як за 1500 мс її не встигають роздивитися.
 export const overgrow = (pattern: SkinStep["pattern"], on: SkinStep["on"], cover: number, lasts: number, more: Partial<SkinStep> = {}): SkinStep => ({ kind: "skin", from: "impact", at: 0, lasts, place: "targets", pattern, course: "spots", on, cover, glow: 0.6, opensMs: Math.round(lasts * 0.5), ...more });
 
-/// width 0.004..0.03, sag 0..0.3, radius 0.1..1.5, count до 8 на ціль, glow 0..1.5.
+/// width 0.004..0.035, sag 0..0.3, radius 0.1..1.5, count до 8 на ціль, glow 0..1.5.
 export const thread = (way: ThreadStep["way"], place: ThreadStep["place"], count: number, width: number, lasts: number, more: Partial<ThreadStep> = {}): ThreadStep => ({ kind: "thread", from: "impact", at: 0, lasts, place, way, count, width, sag: 0.08, radius: 0.35, motion: "grow", opensMs: 400, pulse: 0, glow: 0.4, ...more });
 
 /// count 1..4, shift до 2 м, size 0.5..2.5, glow 0..1.
 export const double = (look: DoubleStep["look"], place: DoubleStep["place"], motion: DoubleStep["motion"], shift: DoubleStep["shift"], lasts: number, more: Partial<DoubleStep> = {}): DoubleStep => ({ kind: "double", from: "impact", at: 0, lasts, place, look, pose: "live", motion, count: 1, shift, size: 1, opensMs: 600, glow: 0.4, ...more });
 
-/// size: корона 0.15..0.5, струмінь 0.02..0.12, патьок 0.008..0.03, бульбашка 0.3..2, калюжа 0.3..3; amount до 12, clear, foam і glow 0..1.
+/// size: корона 0.15..0.7, струмінь 0.02..0.12, патьок 0.008..0.03, бульбашка 0.3..2, калюжа 0.3..3; amount до 12, clear, foam і glow 0..1.
 export const pour = (form: LiquidStep["form"], place: LiquidStep["place"], amount: number, size: number, lasts: number, more: Partial<LiquidStep> = {}): LiquidStep => ({ kind: "liquid", from: "impact", at: 0, lasts, place, form, amount, size, radius: 0, opensMs: 300, clear: 0.5, foam: 0, glow: 0, ...more });
 
 /// meters 0.3..5, drawMs 300..2500, count до 6, glow 0..1.
