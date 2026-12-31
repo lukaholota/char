@@ -1,5 +1,6 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
 import { burst, circle, double, enchant, FLAME, gather, leave, lick, lightUp, onHit, overgrow, paint, present, prop, puff, say, thread, toss, drape, wind, pour, react, summon, fly } from "../presentation-parts";
+import { holdBlade, holdLitBlade } from "./self-a-f";
 
 const after = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const aura = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present("aura", palette, [gather(0.14, 12), ...steps], sounds);
@@ -11,29 +12,26 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(600, lightUp("targets", 2.1, 2, 2200)),
   ]),
   "gift-of-gab": aura(paint("#fff0ea", "#ff8a6a", "#c03f5a", "#3a1420"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.35, { at: 800 })], [
-    ...[0, 320, 640].map((at, index) => after(at, burst("source", "cone", 36, 3.6 + index * 0.6, { lasts: 800, pull: 0.5, size: 0.06, tint: index % 2 ? "core" : "body" }))),
-    overgrow("islands", "body", 0.15, 2600, { place: "source", course: "down", glow: 1.4, opensMs: 500 }),
-    after(1500, toss("grain", "source", "inward", 34, 1.8, 0.07, { lasts: 1300, pull: 0, tint: "core" })),
-    after(2000, lightUp("source", 1.4, 3, 700)),
+    double("ghost", "source", "join", [1.8, 0.1, 0], 2100, { count: 2, pose: "lag", opensMs: 1600, glow: 0.6 }),
+    after(1200, lightUp("source", 1.4, 3, 700)),
+    react("shake", 0.45, 800, { at: 1500 }),
   ]),
   "green-flame-blade": aura(paint("#eaffd0", "#4ee83c", "#168a22", "#0a2408"), [say("blade-swing", "source", 0.45), say("fire-launch", "source", 0.5, { at: 500 })], [
-    prop("sword", "metal", "hand", "palm", 1.5, 2200, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "core", glow: 0.7 }),
-    lick("bright", "hand", 24, 0.42, 0.1, 2100),
+    ...holdLitBlade(1.25, 2200),
+    lick("bright", "hand", 24, 0.46, 0.08, 2100),
     onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "cut", size: 1.1 }),
     onHit(lick("bright", "targets", 24, 0.5, 0.25, 1900, { at: 200 })),
     onHit(thread("links", "targets", 5, 0.05, 1500, { at: 350, opensMs: 350, sag: -0.3, pulse: 1, glow: 1.4 })),
     after(800, burst("targets", "fan", 40, 3, { lasts: 900, pull: 6, size: 0.05 })),
     after(500, lightUp("targets", 2.4, 4, 1100)),
   ]),
-  "hail-of-thorns": aura(paint("#e8dcc0", "#76542a", "#402c12", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
-    prop("arrow", "wood", "hand", "palm", 0.9, 900, { motion: "open", opensMs: 200, ends: "break", trim: "core", glow: 0.2 }),
-    fly("straight", "shaft", 0.12, 250, 20),
-    onHit(prop("arrow", "wood", "targets", "body", 0.8, 1200, { points: "down", motion: "open", opensMs: 60, ends: "break", trim: "core" })),
-    onHit(toss("shard", "targets", "ball", 20, 5.5, 0.11, { pull: 8, lasts: 900, tint: "dark" })),
-    onHit(toss("shard", "targets", "ball", 18, 2.8, 0.32, { pull: 7, lasts: 1500, tint: "body" })),
-    onHit(prop("thorn", "wood", "targets", "body", 0.45, 2200, { count: 7, radius: 0.3, tall: 0.9, points: "in", motion: "open", opensMs: 150, ends: "break", trim: "core", glow: 0.3 })),
+  "hail-of-thorns": aura(paint("#d8b084", "#76542a", "#402c12", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
+    prop("arrow", "wood", "source", "wrist", 0.9, 900, { motion: "open", opensMs: 200, ends: "break", tint: "edge", trim: "dark" }),
+    fly("straight", "shaft", 0.14, 300, 18),
+    onHit(prop("arrow", "wood", "targets", "chest", 0.8, 900, { points: "in", radius: 0.3, opensMs: 60, ends: "break", tint: "edge", trim: "dark" })),
+    onHit(prop("thorn", "wood", "targets", "body", 0.45, 2200, { count: 7, radius: 0.3, tall: 0.9, points: "in", motion: "open", opensMs: 150, ends: "break", tint: "body", trim: "edge", glow: 0.15 })),
     ...([[0.45, 3, 0.85], [0.85, 2, 0.5], [1.3, 3, 0.7], [1.9, 2, 0.55]] as const).map(([radius, count, size], index) =>
-      onHit(prop("thorn", "wood", "targets", "ground", size, 2500 - index * 90, { at: index * 90, radius, count, isCrossed: true, points: "down", motion: "spread", opensMs: 250, ends: "break", trim: "core", glow: 0.15 }))),
+      onHit(prop("thorn", "wood", "targets", "ground", size, 2500 - index * 90, { at: index * 90, radius, count, isCrossed: true, points: "down", motion: "spread", opensMs: 250, ends: "break", tint: "body", trim: "edge", glow: 0.15 }))),
     after(100, onHit(leave("dust", "targets", 1.8, 1600))),
     react("shake", 0.5, 700),
   ]),
@@ -44,11 +42,14 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("blown", "source", 1.8, 2000, 300),
   ]),
   "lightning-arrow": aura(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#a8dcff"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.7, { at: 550 })], [
-    lick("bright", "hand", 16, 0.22, 0.12, 900, { from: "start" }),
-    fly("wander", "dart", 0.1, 450, 18),
+    prop("arrow", "wood", "source", "wrist", 1, 900, { from: "start", motion: "open", opensMs: 150, ends: "break", tint: "edge", trim: "core", glow: 0.9 }),
+    ...[0, 180, 360].map((at) => burst("hand", "ball", 14, 1.6, { from: "start", at, lasts: 220, pull: 0, size: 0.02, tint: "core" })),
+    lightUp("hand", 1.8, 3, 600, { from: "start" }),
+    fly("straight", "shaft", 0.14, 350, 18),
     { kind: "beam", from: "impact", at: 0, lasts: 450, path: "jagged", along: "targets", width: 0.13, branches: 3 },
+    onHit(prop("arrow", "wood", "targets", "chest", 0.85, 1500, { points: "in", radius: 0.3, opensMs: 60, ends: "break", tint: "edge", trim: "core", glow: 0.9 })),
     onHit(thread("links", "targets", 3, 0.03, 900, { at: 250, opensMs: 120, sag: -0.25, pulse: 1, glow: 1.5 })),
-    after(250, onHit({ kind: "slash", from: "impact", at: 0, lasts: 900, form: "arcs", size: 1 })),
+    ...[200, 500, 850, 1200].map((at) => onHit(thread("spokes", "targets", 7, 0.018, 240, { at, radius: 0.4, opensMs: 60, glow: 1.6 }))),
     onHit(burst("targets", "ball", 70, 6, { lasts: 500, pull: 2, size: 0.028, tint: "core" })),
     onHit(lightUp("targets", 4.5, 8, 450)),
     after(400, onHit(lightUp("targets", 2.6, 5, 300))),
@@ -75,12 +76,14 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "mirror-image": present("summon", paint("#ffffff", "#cfe4f4", "#7f9ac0", "#202a3c"), [
     gather(0.05, 6), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
   ], [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })]),
-  "primal-savagery": aura(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 900 })], [
-    prop("thorn", "bone", "hand", "palm", 0.55, 2600, { count: 4, radius: 0.18, turn: 0, points: "up", motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 0.45 }),
-    after(650, onHit(prop("thorn", "bone", "targets", "chest", 0.85, 900, { count: 3, radius: 0.22, points: "down", motion: "fall", opensMs: 300, ends: "melt", tint: "body", trim: "core", glow: 0.5 }))),
-    after(850, onHit({ kind: "slash", from: "impact", at: 0, lasts: 700, form: "cut", size: 1.1 })),
-    after(800, onHit(burst("targets", "fan", 24, 3, { lasts: 700, pull: 8, size: 0.04, tint: "dark" }))),
-    react("flinch", 0.8, 300, { at: 800 }),
+  "primal-savagery": aura(paint("#e8ff9a", "#7ac81e", "#3a6a0a", "#142404"), [say("acid-hit", "source", 0.45), say("blade-hit", "source", 0.45, { at: 900 })], [
+    prop("thorn", "bone", "source", "wrist", 0.55, 2600, { count: 4, radius: 0.05, motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "dark", glow: 0.15 }),
+    after(650, onHit({ kind: "slash", from: "impact", at: 0, lasts: 600, form: "cut", size: 1.2 })),
+    after(750, onHit(pour("runs", "targets", 3, 0.045, 1900, { radius: 0.14, clear: 0.15, glow: 0.4, foam: 0.7 }))),
+    after(850, onHit(puff("murk", "targets", 0.55, 1600, 500, { swirl: 0.4, strength: 0.45 }))),
+    after(850, onHit(toss("grain", "targets", "fan", 24, 2.4, 0.06, { lasts: 900, pull: 9, tint: "body" }))),
+    after(800, onHit(lightUp("targets", 1.8, 3, 900))),
+    react("flinch", 0.8, 300, { at: 750 }),
   ]),
   "produce-flame": present("boon", paint("#fff6d0", "#ffa020", "#e0480a", "#4a2410"), [
     gather(0.15, 14),
@@ -91,6 +94,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("hand", 2, 4, 2500),
   ], [say("fire-gather", "source", 0.45), say("fire-launch", "source", 0.25, { at: 1900 })]),
   "searing-smite": aura(paint("#ffe9b0", "#ff7a1a", "#4a1204", "#2c0a04"), [say("fire-hit", "targets", 0.45), say("fire-embers", "targets", 0.45, { at: 500 })], [
+    ...holdLitBlade(1.15, 900),
+    lick("bright", "hand", 14, 0.32, 0.05, 800),
     burst("targets", "ball", 30, 3, { lasts: 500, size: 0.03, tint: "core" }),
     overgrow("islands", "body", 0.45, 2600, { course: "up", glow: 2, opensMs: 1100 }),
     { kind: "veil", from: "impact", at: 0, lasts: 2600, coat: "hot" },
@@ -100,9 +105,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("scorch", "targets", 0.8, 2400), lightUp("targets", 2, 4, 1600),
   ]),
   "see-invisibility": aura(paint("#ffffff", "#e8e0f4", "#8a84b0", "#2a2040"), [say("radiant-hit", "source", 0.3), say("spirits-rise", "source", 0.4, { at: 900 })], [
-    burst("source", "ball", 120, 4.4, { lasts: 2400, pull: 0.3, size: 0.026, tint: "core" }),
-    after(900, double("ghost", "source", "stand", [1.4, 0.6, 0], 2600, { pose: "still", opensMs: 1100, glow: 1 })),
-    after(500, lightUp("source", 1.6, 4, 900)),
+    after(400, double("ghost", "source", "stand", [1.4, 0.6, 0], 2800, { pose: "still", opensMs: 1100, glow: 1 })),
+    lightUp("source", 1.6, 4, 900),
   ]),
   "shadow-blade": aura(paint("#e8d8ff", "#a664ff", "#4a2a8a", "#08040f"), [say("veil-fall", "source", 0.45), say("blade-swing", "source", 0.5, { at: 900 })], [
     leave("pool", "source", 1.1, 3000, 500),
@@ -110,21 +114,19 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "hand", 0.45, 1100, 400, { at: 100, swirl: 1.6, strength: 0.8 }),
     toss("grain", "hand", "inward", 30, 1.6, 0.07, { lasts: 800, pull: 0, tint: "dark" }),
     ...([[100, 900], [1650, 1500]] as const).flatMap(([at, lasts]) => [
-      prop("sword", "light", "hand", "palm", 1.45, lasts, { at, turn: 0, motion: "open", opensMs: 250, ends: "break", tint: "body", glow: 1 }),
-      prop("sword", "shadow", "hand", "palm", 1.22, lasts, { at, turn: 0, radius: 0.07, lift: 0.12, motion: "open", opensMs: 250, ends: "break", tint: "dark" }),
+      holdBlade("light", 1.3, lasts, { at, tint: "body", glow: 1 }),
+      holdBlade("shadow", 1.48, lasts, { at, tint: "dark", trim: "edge" }),
     ]),
     prop("sword", "light", "hand", "palm", 1.6, 900, { at: 900, turn: -1.4, radius: 0.8, lift: -0.8, turns: 0.6, points: "out", tint: "body", glow: 1, opensMs: 100 }),
     ...[1, 2, 3].map((step) => prop("sword", "shadow", "hand", "palm", 1.6 - step * 0.1, 900, { at: 900 + step * 80, turn: -1.4, radius: 0.8 - step * 0.05, lift: -0.8 + step * 0.05, turns: 0.6, points: "out", tint: step === 1 ? "edge" : "dark", glow: step === 1 ? 0.5 : 0, opensMs: 100 })),
   ]),
   "shining-smite": aura(paint("#ffffff", "#fff09a", "#f0b820", "#6a500c"), [say("radiant-hit", "targets", 0.6), say("shield-glass", "targets", 0.25, { at: 300 })], [
-    prop("sword", "light", "hand", "palm", 1.2, 900, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "edge", glow: 1 }),
-    onHit(burst("targets", "ball", 30, 2.6, { lasts: 500, size: 0.03, tint: "core" })),
-    onHit(overgrow("islands", "body", 0.45, 3200, { course: "spots", glow: 1.6, opensMs: 800 })),
-    after(300, onHit(double("ghost", "targets", "loom", [0, -0.05, 0], 2800, { size: 1.14, opensMs: 500, glow: 1 }))),
-    after(400, onHit(burst("targets", "rise", 60, 0.8, { lasts: 2400, pull: -0.5, size: 0.03, tint: "core" }))),
-    onHit(leave("light", "targets", 1.5, 2800)),
-    onHit(lightUp("targets", 3, 7, 2400)),
-    react("flinch", 0.4),
+    ...holdLitBlade(1.2, 1100, "edge"),
+    lick("bright", "hand", 10, 0.3, 0.05, 900),
+    onHit(overgrow("islands", "body", 0.4, 3200, { course: "spots", glow: 1.6, opensMs: 500 })),
+    after(300, onHit(double("ghost", "targets", "loom", [0, -0.05, 0], 2800, { size: 1.08, opensMs: 600, glow: 1 }))),
+    onHit(lightUp("targets", 3, 7, 2600)),
+    react("flinch", 0.6),
   ]),
   "speak-with-animals": aura(paint("#fff0d0", "#a8743c", "#6a4420", "#222e0c"), [say("mock-voice", "source", 0.3), say("step-grass", "source", 0.4, { at: 400 }), say("weave-hum", "source", 0.45, { at: 900 })], [
     summon("rat", "hide", "source", 0.7, 2800, { aside: -1.2, ahead: 0.3, turn: Math.PI / 2, opensMs: 600, glow: 0.3 }),
@@ -142,14 +144,14 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[500, 1100, 1700].map((at) => after(at, lightUp("source", 1.2, 4, 350))),
     onHit(thread("hand", "targets", 3, 0.055, 2200, { motion: "pull", sag: 0.3, opensMs: 300, pulse: -1, glow: 1 })),
   ]),
-  "thunderous-smite": aura(paint("#ffffff", "#c8d0f4", "#5a68b0", "#5c5866"), [say("blunt-hit", "source", 0.45), say("thunder-hit", "source", 0.7, { at: 450 })], [
-    prop("hammer", "metal", "hand", "palm", 0.95, 900, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "edge", trim: "body", glow: 0.3 }),
-    ...[0, 1, 2].map((step) => onHit(prop("hammer", "light", "targets", "body", 1.5 - step * 0.12, 900, { at: step * 70, turn: -1.5, turns: 0.6, radius: 0.55, lift: 0.3 - step * 0.08, points: "along", opensMs: 80, ends: "break", tint: step ? "edge" : "body", glow: 1 - step * 0.35 }))),
-    after(350, onHit(wind("front", "targets", 3, 2.6, 0.4, 900, { to: 1.05, opensMs: 550, tint: "core" }))),
-    after(350, onHit(toss("shard", "targets", "ball", 40, 6, 0.16, { pull: 11, lasts: 1100, tint: "dark" }))),
-    after(350, onHit(leave("dust", "targets", 2.4, 1800, 300))),
-    after(350, onHit(lightUp("targets", 3.4, 8, 350))),
+  "thunderous-smite": aura(paint("#ffffff", "#d8d4cc", "#8a8478", "#4a463e"), [say("blunt-hit", "source", 0.45), say("thunder-hit", "source", 0.7, { at: 450 })], [
+    ...holdLitBlade(1.2, 900),
+    after(300, onHit(wind("front", "targets", 3, 2.6, 0.45, 900, { to: 1.05, opensMs: 550, tint: "body" }))),
+    after(350, onHit(leave("blown", "targets", 2.6, 1900, 500))),
+    after(350, onHit(puff("murk", "targets", 1.1, 1400, 350, { swirl: 0.2, strength: 0.35 }))),
+    after(350, onHit(lightUp("targets", 3, 8, 250))),
     react("flinch", 1, 400, { at: 350 }),
+    react("shake", 0.7, 700, { at: 760 }),
   ]),
   "toxic-shield": present("aura", paint("#f2ffc0", "#8ad418", "#3f7a0c", "#142404"), [
     gather(0.15, 12),
@@ -168,23 +170,22 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "vanish-to-the-space-between-worlds": present("aura", paint("#f4f0ff", "#a898d8", "#3a7a80", "#0a0620"), [
     gather(0.16, 14),
     { kind: "rift", from: "impact", at: 0, lasts: 3000, place: "source", shape: "slit", inside: "void", width: 1.1, height: 2.4, rise: 0, aside: 0.75, turn: 0.2, opensMs: 600, glow: 1.2 },
-    ...[1, -1].map((side) => drape("pane", "upright", "source", 0.55, 2.2, 2600, { motion: "close", count: 1, radius: 0.6, turn: side * 1.2, opacity: 0.55, tint: "body", trim: "core" })),
     after(500, double("shadow", "source", "split", [0.75, 0, 0], 1700, { opensMs: 900 })),
-    after(900, { kind: "veil", from: "impact", at: 0, lasts: 2000 }),
+    react("vanish", 1, 1900, { place: "source", at: 800, when: undefined }),
     after(900, puff("murk", "source", 0.9, 1800, 500, { swirl: -2, strength: 0.6 })),
-    after(700, toss("shard", "source", "inward", 30, 1.8, 0.09, { lasts: 1400, pull: 0, tint: "dark" })),
   ], [say("mist-out", "source", 0.55), say("veil-fall", "source", 0.5, { at: 700 })]),
   "warp-sense": aura(paint("#f0ffe4", "#90d8c0", "#5a6a9a", "#102018"), [say("weave-hum", "source", 0.45), say("mist-in", "source", 0.35, { at: 400 })], [
-    after(200, overgrow("islands", "body", 0.15, 2600, { place: "source", course: "up", glow: 1.2, opensMs: 700 })),
-    drape("cloth", "upright", "source", 1.5, 2.4, 3000, { count: 3, radius: 1.1, bend: 1.3, opacity: 0.45, tint: "body", trim: "core" }),
+    after(200, overgrow("islands", "body", 0.15, 2600, { place: "source", course: "up", glow: 0.8, opensMs: 700 })),
+    drape("cloth", "upright", "source", 1.5, 2.4, 3000, { count: 3, radius: 1.1, bend: 1.3, opacity: 0.3, tint: "body", trim: "core" }),
     after(600, burst("source", "swirl", 50, 1.8, { lasts: 2200, pull: 0, size: 0.026, tint: "body" })),
   ]),
   "wrathful-smite": aura(paint("#ffb0c8", "#8a1450", "#3c0630", "#0c0208"), [say("blade-hit", "targets", 0.5), say("psychic-hit", "targets", 0.5, { at: 450 })], [
-    prop("sword", "shadow", "hand", "palm", 1.2, 900, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "dark" }),
+    holdBlade("metal", 1.2, 1600, { from: "start", tint: "dark", trim: "edge", glow: 0.3 }),
+    holdBlade("shadow", 1.4, 1600, { from: "start", tint: "body", trim: "dark", glow: 0.6 }),
+    lick("black", "hand", 14, 0.32, 0.06, 900),
     ...[0, 1, 2].map((step) => onHit(prop("sword", "shadow", "targets", "body", 1.4 - step * 0.1, 900, { at: step * 70, turn: -1.5, turns: 0.6, radius: 0.5, lift: 0.12 - step * 0.04, points: "out", opensMs: 80, ends: "break", tint: step ? "edge" : "body", glow: 0.6 - step * 0.2 }))),
     after(300, onHit(double("shadow", "targets", "loom", [0.25, -0.75, 0], 2900, { size: 1.65, opensMs: 900, glow: 0.8 }))),
     after(350, onHit(puff("murk", "targets", 1, 1700, 350, { swirl: -1.6, strength: 0.6 }))),
-    after(500, onHit(leave("pool", "targets", 1.3, 2600, 500))),
     after(900, react("shake", 0.7, 1100)),
   ]),
   "wristpocket": aura(paint("#fdf6ff", "#d8b8a0", "#7a5a80", "#2c1030"), [say("mist-in", "source", 0.45), say("veil-fall", "source", 0.35, { at: 1100 })], [
