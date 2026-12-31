@@ -76,7 +76,7 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]), say("weave-hold", "center", 0.45, { at: 450 })),
   "gate": withSounds(buildZone(paint("#fff4d8", "#a89078", "#f0b45a", "#1c1410"), "door-open", [
     burst("center", "inward", 90, 3.4, { lasts: 1100, pull: 0, tint: "core" }),
-    rift("round", "passage", "center", 2.7, 2.7, 4600, { at: 250, opensMs: 900 }),
+    rift("round", "sky", "center", 2.7, 2.7, 4600, { at: 250, opensMs: 900 }),
     { ...lightUp("center", 3.6, 9, 1600), at: 700 },
     toss("shard", "center", "ball", 22, 3.4, 0.11, { at: 900, lasts: 1500, pull: 9, tint: "body" }),
     burst("center", "rise", 40, 1.2, { at: 1400, lasts: 2600, pull: -0.3, size: 0.02, tint: "edge" }),

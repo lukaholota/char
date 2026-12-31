@@ -286,8 +286,8 @@ export type SignStep = Moment & Condition & {
 export type RiftStep = Moment & Condition & Place & {
   /// slit — вузька рана в повітрі, round — кругла брама, arch — дверний отвір від підлоги.
   kind: "rift"; shape: "slit" | "round" | "arch";
-  /// passage — темний камʼяний хід до світла з того боку, hollow — земляна нора з корінням до теплого світла, void — темна порожнеча з туманом, light — ясне світло.
-  inside: "passage" | "void" | "light" | "hollow";
+  /// passage — розмите каміння того боку, sky — далеке освітлене небо, hollow — лісовий присмерк із листям, void — темна порожнеча з туманом, light — ясне світло з променями.
+  inside: "passage" | "void" | "light" | "hollow" | "sky";
   width: number; height: number;
   /// Низ розрізу над підлогою і зсув убік від місця, у метрах.
   rise: number; aside?: number;

@@ -74,7 +74,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ]), castFrom: "palm" },
   "dream-of-the-blue-veil": enchant(paint("#e8f4ff", "#5a86c8", "#2a3e80", "#081030"), [cast("veil-fall", 0.55), say("mist-in", "center", 0.6, { at: 600 })], [
     drape("cloth", "upright", "center", 3.2, 2.9, 1500, { motion: "rise", bend: 2.4, opacity: 0.85 }),
-    rift("arch", "passage", "center", 1.7, 2.6, 2800, { at: 1000, opensMs: 800 }),
+    rift("arch", "sky", "center", 1.7, 2.6, 2800, { at: 1000, opensMs: 800 }),
     drape("cloth", "upright", "center", 0.8, 2.8, 2200, { at: 1200, motion: "sweep", count: 3, radius: 1.5, bend: 1, opacity: 0.6 }),
     grow("flower", "center", 36, 0.4, 1.8, 2600, { at: 1100, sown: "patch", glow: 0.5 }),
     wind("front", "center", 2, 2.6, 0.3, 1400, { at: 1400, to: 0.9, tint: "body", opensMs: 700 }),
