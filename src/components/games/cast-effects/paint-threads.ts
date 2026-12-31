@@ -13,6 +13,7 @@ const PARTS = 26;
 const THREAD_SCALE = 2.4;
 const THREAD_LEAST_PX = 1.5;
 const SNAPS_SHARE = 0.86;
+const RING_FLAT = 0.6;
 
 /// Нитки з власним тілом: тінь на землі, кручене волокно й відблиск зверху.
 export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
@@ -129,6 +130,14 @@ const layLoops = ({ step, anchor }: Loom, findRadius: (share: number, loop: numb
   }),
 }));
 
+function tiltLoop({ delay, points }: Strand, { x, y }: Spot, angle: number): Strand {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  return { delay, points: points.map((spot) => {
+    const along = spot.x - x, across = (spot.y - y) * RING_FLAT;
+    return { x: x + along * cos - across * sin, y: y + along * sin + across * cos };
+  }) };
+}
+
 const peg = ({ step, anchor, random }: Loom, isRising: boolean): Strand[] => Array.from({ length: step.count }, (_, index) => {
   const angle = (index + random() * 0.6) / step.count * FULL_TURN, body = onRing(anchor, anchor.radius * 0.94, angle), ground = onRing(anchor, anchor.radius + Math.max(0.35, step.radius) * (0.8 + random() * 0.4), angle + (random() - 0.5) * 0.3);
   return { delay: random() * 0.25, points: hangLine(isRising ? ground : body, isRising ? body : ground, step.sag, random() < 0.5 ? -1 : 1) };
@@ -151,7 +160,8 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
   ground: (loom) => peg(loom, false),
   rise: (loom) => peg(loom, true),
   coil: (loom) => layLoops(loom, (share, loop) => loom.anchor.radius * (1.04 + (loop + share) * 0.07)),
-  rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.06 + loop * 0.13)),
+  /// Обручі стоять під різними кутами: рівні кола одне в одному читалися шиною.
+  rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.22 + loop % 2 * 0.16)).map((strand, loop) => tiltLoop(strand, loom.anchor, loop / loom.step.count * Math.PI)),
   spokes: ({ step, anchor, random }) => Array.from({ length: step.count }, (_, index) => {
     const angle = (index + random() * 0.7) / step.count * FULL_TURN, long = Math.max(0.3, step.radius) * (0.5 + random() * 0.7);
     return { delay: random() * 0.2, points: hangLine(onRing(anchor, anchor.radius * (0.6 + random() * 0.35), angle), onRing(anchor, anchor.radius + long, angle + (random() - 0.5) * 0.3), 0.02, 1) };

@@ -3,7 +3,6 @@ import { steerAround } from "@/components/games/cast-effects/paint-body";
 import { listShelteredAllies } from "@/components/games/cast-effects/paint-growth";
 import { measureStrokes } from "@/components/games/cast-effects/paint-signs";
 import { spillFromBodies } from "@/components/games/cast-effects/paint-spill";
-import { isWeapon } from "@/components/games/cast-effects/paint-weapons";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
@@ -61,7 +60,6 @@ describe("малювання кроків постановки на пласкі
     const looks = new Map<string, readonly [string, EffectStep]>();
     const told = RULESETS.flatMap((ruleset) => PRESENTED_SPELLS.flatMap((key) => (findSpellPresentation(ruleset, key)?.steps ?? []).map((step) => [key, step] as const)));
     for (const [key, step] of [...told, ...CHOICE_STEPS.map((step) => ["choice", step] as const)]) {
-      if (step.kind === "figure" && !isWeapon(step.form)) continue;
       const name = LOOK_FIELDS.map((field) => String(Reflect.get(step, field) ?? "")).join(" ");
       if (!looks.has(name)) looks.set(name, [key, step]);
     }

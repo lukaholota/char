@@ -1,12 +1,13 @@
-import type { Spot } from "@/rules/cast-show";
+import type { CastShow, Spot } from "@/rules/cast-show";
 import type { Ctx } from "./carving";
+import { LIFT } from "./draw-solid";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { carveHammer, carveScythe, carveSword } from "./figure-molds";
 import { moldFigure } from "./molded";
-import { easeOut, findAnchors, findBodyScale, type Anchor, type StepOf, type StepPainter } from "./painting";
+import { easeOut, findAnchors, findBodyLayer, findBodyScale, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type FigureForm = StepOf<"figure">["form"];
-/// Лише справжня зброя лягає на мапу річчю; решта figure — пласкі піктограми, які власник відхилив.
+/// Лише справжня зброя лягає на мапу річчю; решта figure — клуби речовини свого кольору, бо пласкі піктограми власник відхилив.
 export const WEAPONS = { sword: carveSword, hammer: carveHammer, scythe: carveScythe } satisfies Partial<Record<FigureForm, (ctx: Ctx) => void>>;
 type WeaponForm = keyof typeof WEAPONS;
 export const isWeapon = (form: FigureForm): form is WeaponForm => Object.hasOwn(WEAPONS, form);
@@ -19,7 +20,7 @@ const APPEARS_MS = 320, FADES_MS = 420, STRIKES_MS = 1400, WISPS = 7;
 /// Прозора зброя з самої магії висить над мапою, замахується й бʼє через ціль.
 export const paintWeapons: StepPainter<"figure"> = (step, show) => {
   const { form } = step;
-  if (!isWeapon(form)) return [];
+  if (!isWeapon(form)) return paintKnots(step, show);
   const { palette } = show.presentation, isSwung = step.motion === "swing", isAimed = step.place === "center";
   return findAnchors(step, show).map((anchor) => {
     const long = Math.max(SHORTEST, step.size * 2.5) * (isAimed ? 1 : findBodyScale(anchor)), grip = findGrip(anchor, show.towards, long, isAimed);
@@ -46,6 +47,33 @@ export const paintWeapons: StepPainter<"figure"> = (step, show) => {
     };
   });
 };
+
+const KNOT_PUFFS = 6;
+const KNOT_HEIGHTS: Record<NonNullable<StepOf<"figure">["stands"]>, number> = { overhead: 1.35, face: 0.3, chest: 0, floor: 0, ground: 0 };
+
+/// Замість знака — живий клуб на його місці: він народжується, клубочиться й тане.
+function paintKnots(step: StepOf<"figure">, show: CastShow): Painting[] {
+  const { palette } = show.presentation, color = palette[step.tint ?? "body"], colors = [color, mixColors(color, palette.dark, 0.35)];
+  const [side, ahead, up = 0] = step.shift ?? [0, 0];
+  return findAnchors(step, show).map((anchor) => {
+    const scale = findBodyScale(anchor), size = step.size * scale * 1.3;
+    const x = anchor.x + side * scale, y = anchor.y + ahead * scale - up * LIFT * scale - KNOT_HEIGHTS[step.stands ?? "chest"] * anchor.radius;
+    return {
+      layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
+      paint: (ctx, ms) => {
+        const formed = easeOut(ms / APPEARS_MS), shown = smooth(0, APPEARS_MS * 0.7, ms) * smooth(step.lasts, step.lasts - FADES_MS, ms);
+        const spot = { x, y: y - (step.motion === "drop" ? (1 - formed) * size * 1.5 : 0) };
+        drawShade(ctx, { x: spot.x, y: spot.y + size * 0.25 }, size * 1.2, "#000000", 0.3 * shown);
+        drawGlow(ctx, spot, size * 1.3, color, 0.4 * shown);
+        for (let puff = 0; puff < KNOT_PUFFS; puff++) {
+          const angle = puff / KNOT_PUFFS * Math.PI * 2 + ms / 620 * (puff % 2 ? 1 : -0.6) + side, far = size * (0.1 + 0.18 * ((puff * 0.618) % 1)) * mix(2, 1, formed);
+          stampSprite(ctx, findSprite("mist", puff, colors), { x: spot.x + Math.cos(angle) * far, y: spot.y + Math.sin(angle) * far * 0.8, size: size * (0.5 + 0.3 * ((puff * 0.382) % 1)), angle: angle * 0.7, alpha: 0.75 * shown });
+        }
+        drawGlow(ctx, spot, size * 0.45, palette.core, 0.55 * shown);
+      },
+    };
+  });
+}
 
 function findGrip({ x, y, radius }: Anchor, towards: number, long: number, isAimed: boolean): Spot {
   const turn = isAimed ? towards + Math.PI : towards + 0.95, far = isAimed ? 0.45 + long * 0.5 : radius * 0.95;
