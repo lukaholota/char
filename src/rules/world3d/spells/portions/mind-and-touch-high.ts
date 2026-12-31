@@ -102,12 +102,12 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     lick("bright", "hand", 9, 0.11, 0.025, 2000, { at: 900 }),
     react("freeze", 1, 2000, { at: 350 }),
   ]), castFrom: "palm" },
-  "telepathy": enchant(paint("#ffffff", "#cfd8e4", "#8e9cb4", "#202838"), [say("weave-hum", "targets", 0.55), say("arcane-hit", "targets", 0.4, { at: 700 })], [
-    thread("hand", "targets", 2, 0.014, 3000, { on: "head", sag: 0.02, opensMs: 500, pulse: 1, glow: 1.4 }),
-    ...(["source", "targets"] as const).map((place) => thread("knot", place, 3, 0.012, 2800, { on: "head", radius: 0.22, glow: 1.3 })),
-    flyBack("straight", "flame", 0.03, 600, 6, 1, { at: 900 }),
-    ...[500, 1700].flatMap((at) => [lick("bright", "targets", 4, 0.1, 0.1, 600, { at, on: "head" }), lightUp("targets", 2, 1.4, 500, { at })]),
-    ...[1100, 2300].flatMap((at) => [lick("bright", "source", 4, 0.1, 0.1, 600, { at, on: "head" }), lightUp("source", 2, 1.4, 500, { at })]),
+  "telepathy": enchant(paint("#ffffff", "#bcd8f4", "#7c98c4", "#1c2840"), [say("weave-hum", "targets", 0.55), say("psychic-hit", "targets", 0.3, { at: 700 })], [
+    ...(["source", "targets"] as const).flatMap((place) => [400, 1300, 2200].flatMap((at) => [
+      prop("orb", "light", place, "face", 0.06, 900, { at, count: 2, radius: 0.1, turn: Math.PI / 2, motion: "open", opensMs: 250, glow: 1, tint: "body", trim: "core" }),
+      lightUp(place, 1.6, 0.7, 450, { at }),
+    ])),
+    ...(["source", "targets"] as const).map((place) => lick("bright", place, 2, 0.06, 0.14, 3200, { on: "head" })),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
     fly("arc", "flame", 0.025, 350, 8, { gapMs: 450, minMs: 250, maxMs: 350 }),
