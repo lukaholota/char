@@ -6,7 +6,7 @@ const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
 
 /// Пальці стискаються на плечі, холодний слід лишається після них.
 const clenchShoulder: readonly EffectStep[] = [
-  onHit(limb("grasp", "spirit", "targets", 1.5, 3500, { opensMs: 420, rise: 0.75, aside: 0.35, ahead: 0.3, glow: 0.9 })), onHit(overgrow("veins", "body", 0.2, 3000, { at: 500, opensMs: 900, glow: 0.3 })),
+  onHit(limb("grasp", "spirit", "targets", 1.5, 3500, { opensMs: 420, rise: 0.75, aside: 0.12, ahead: 0.42, glow: 0.7 })), onHit(overgrow("islands", "body", 0.18, 3000, { at: 500, opensMs: 900, glow: 0.2 })),
   onHit(leave("frost", "targets", 0.8, 3600, 500)), onHit(puff("murk", "targets", 0.6, 900, 200, { swirl: -1.2, strength: 0.4 })), onHit(burst("targets", "inward", 30, 1.6, { pull: 0 })), onHit(puff("frost", "targets", 0.6, 1200, 200, { at: 560, strength: 0.6 })),
 ];
 

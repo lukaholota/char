@@ -41,10 +41,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "fan", 40, 2.4, { at: 200, lasts: 1500, pull: 3, size: 0.04 }),
     burst("center", "fan", 30, 1.8, { at: 500, lasts: 1500, pull: 3, size: 0.04, tint: "edge" }),
   ]),
-  "conjure-woodland-beings": arrive(paint("#e4e6b8", "#87a052", "#4a6a34", "#141c10"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
+  "conjure-woodland-beings": arrive(paint("#e4e6b8", "#87a052", "#7d9a58", "#33472a"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     toss("leaf", "center", "swirl", 90, 2.4, 0.13, { tint: "body", lasts: 2900, pull: 0 }),
     toss("leaf", "center", "swirl", 60, -1.6, 0.11, { tint: "core", lasts: 3200, pull: -0.2 }),
-    double("shadow", "center", "join", [1.7, 0.3, 0], 3600, { at: 250, count: 4, size: 0.8, opensMs: 1500, glow: 0.5 }),
+    double("shadow", "center", "split", [1.6, 0.3, 0], 3900, { at: 350, count: 4, size: 0.8, opensMs: 1300, glow: 0.6 }),
     grow("shoot", "center", 22, 0.75, 1.9, 4300, { sown: "ring", opensMs: 1100, glow: 0.35 }), grow("flower", "center", 10, 0.4, 1.5, 4100, { at: 500, sown: "patch", opensMs: 1000, glow: 0.5 }),
     puff("mist", "center", 1.7, 3200, 700, { swirl: 1.6, strength: 0.4 }), lightUp("center", 1.6, 5, 1600), leave("roots", "center", 2, 4200, 800),
   ]),

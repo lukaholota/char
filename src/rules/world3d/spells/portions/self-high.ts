@@ -92,7 +92,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "shapechange": stage("body", paint("#fff0c8", "#b08a58", "#6a5638", "#1a130c"), [say("spirits-rise", "source", 0.5), say("weave-hum", "source", 0.4, { at: 400 }), say("heavy-thump", "source", 0.8, { at: 2100 })], [
     ...(["wolf", "snake", "beholder"] as const).map((form, index) => summon(form, "smoke", "source", [1.3, 1.5, 1.1][index], 2500, { at: index * 220, opensMs: 700, aside: [-1.5, 1.5, 0][index], ahead: [0.2, 0.2, -1.5][index], rise: index === 2 ? 0.7 : 0, turn: [-1.2, 1.2, 0][index], glow: 0.5 })),
-    puff("mist", "source", 1.6, 3000, 600, { swirl: 3, strength: 0.6 }), { kind: "vortex", from: "impact", at: 300, lasts: 1700, place: "source", turn: 1 },
+    puff("mist", "source", 1.6, 3000, 600, { swirl: 3, strength: 0.6 }), toss("grain", "source", "swirl", 70, 3, 0.05, { at: 300, lasts: 1700, pull: -0.4, tint: "body" }),
     toss("grain", "source", "inward", 80, 2.2, 0.06, { at: 900, lasts: 1100, pull: 0, tint: "body" }),
     summon("ogre", "hide", "source", 2.75, 4300, { at: 1100, opensMs: 1100, glow: 0.1 }),
     ...[later(2100, lightUp("source", 2.4, 6, 700)), later(2100, leave("cracks", "source", 1.9, 3400, 160)), later(2100, leave("dust", "source", 2.2, 3200, 300))], toss("grain", "source", "ball", 50, 4.4, 0.08, { at: 2100, lasts: 900, pull: 10, tint: "dark" }),

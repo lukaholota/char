@@ -13,9 +13,9 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "fear": buildFan(DREAD, [say("necrotic-hit", "source", 0.8)], [
     puff("murk", "center", null, 2400, 900, { swirl: 0.3, strength: 0.6 }), onHit(puff("murk", "targets", 0.7, 2600, 500, { at: 500, swirl: -1.4, strength: 0.3 })), onHit(leave("slick", "targets", 1, 2800, 700)), onHit(burst("targets", "inward", 26, 1.4, { pull: 0, tint: "core" })),
   ]),
-  "find-steed": buildArrival(paint("#fffaf0", "#f3dcae", "#d29a3c", "#5a4424"), "radiant-hit", [
+  "find-steed": buildArrival(paint("#fffaf0", "#e9dfca", "#c79a4e", "#5a4a34"), "radiant-hit", [
     puff("mist", "center", 1.3, 2300, 420, { swirl: 4, strength: 0.6 }), leave("light", "center", 2.1, 5000, 500), lightUp("center", 2.4, 6, 1400),
-    limb("horse", "spirit", "center", 2.3, 4800, { at: 350, opensMs: 1200, turn: 0.5, glow: 0.45 }),
+    limb("horse", "hide", "center", 2.3, 4800, { at: 350, opensMs: 1200, turn: 0.5, glow: 0.3 }),
     ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "swirl", 60, 3, { lasts: 2100, pull: -0.5, tint: "core" }),
     { ...lightUp("center", 1.8, 5, 500), at: 1550 }, { ...leave("dust", "center", 1.6, 3000, 300), at: 1500 },
   ]),

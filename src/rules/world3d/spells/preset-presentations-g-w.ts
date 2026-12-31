@@ -2,7 +2,7 @@ import type { EffectPresentation } from "./effect-steps";
 import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, thread, tie, toss, limb, summon } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
-const WILD = paint("#e9dcc0", "#6e5236", "#5d6b34", "#1f160e");
+const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
 
 /// Заклинання готових героїв, друга половина абетки.
 export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {

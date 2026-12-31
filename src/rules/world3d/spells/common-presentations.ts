@@ -58,7 +58,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("mist", "center", 0.6, 1000, 300, { at: 300, swirl: 2.4, strength: 0.4 }), burst("center", "swirl", 40, 1.6, { lasts: 1700, pull: -0.3, tint: "core" }), leave("light", "center", 1.1, 4200, 700), lightUp("center", 2.6, 4, 1900),
     { ...leave("dust", "center", 0.8, 3000, 300), at: 1300 }, toss("grain", "center", "ball", 26, 1.8, 0.035, { at: 1350, lasts: 700, pull: 6, tint: "edge" }),
   ]),
-  "conjure-animals": buildArrival(paint("#f0efe8", "#a3a7ad", "#a9b35a", "#25262b"), "spirits-rise", [
+  "conjure-animals": buildArrival(paint("#e6e4da", "#7f848c", "#a9b35a", "#25262b"), "spirits-rise", [
     ...[[-1.5, -0.7, 0], [1.5, -0.5, 160], [0, 1, 320]].map(([aside, ahead, at]): EffectStep => summon("wolf", "hide", "center", 1.5 + at / 1000, 4300, { at: 350 + at, opensMs: 900, aside, ahead, turn: aside * -0.45, glow: 0.2 })),
     toss("leaf", "center", "swirl", 60, 3.2, 0.08, { lasts: 2400, pull: -0.2, tint: "edge" }), puff("mist", "center", 1.9, 1100, 400, { swirl: 2.4, strength: 0.5 }), burst("center", "rise", 46, 1.6, { at: 250, lasts: 1700, pull: -0.5, tint: "core" }),
     ...[1250, 1410, 1570].map((at) => toss("grain", "center", "ball", 16, 3, 0.05, { at, lasts: 800, pull: 9, tint: "dark" })), { ...leave("dust", "center", 2.2, 3000, 300), at: 1250 },

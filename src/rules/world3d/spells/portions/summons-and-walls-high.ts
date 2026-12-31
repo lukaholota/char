@@ -7,7 +7,7 @@ const QUICKSILVER = paint("#ffffff", "#cfdcea", "#8aa4bc", "#26323e");
 const UNNAMED = paint("#d6c8f2", "#6a4f92", "#33204c", "#08050e");
 const EMBASSY = paint("#fffbe8", "#b9a0ff", "#e8b84a", "#2a2048");
 const HOARFROST = paint("#ffffff", "#d4f0ff", "#7ec4ee", "#48687c");
-const BRIMSTONE = paint("#ffd2a0", "#e8361c", "#8c1008", "#1c0604");
+const BRIMSTONE = paint("#ffcf9a", "#a8301a", "#64140c", "#1c0604");
 const WHETTED = paint("#f4f7fa", "#aab6c4", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 const BREAKERS = paint("#eafcff", "#2f9ec4", "#14607e", "#06222e");
@@ -97,7 +97,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("frost", "targets", 1.4, 3200, 1400),
   ], [say("frost-gather", "targets", 0.55), say("ice-settle", "targets", 0.5, { at: 900 })]),
   "summon-fiend": buildArrival(BRIMSTONE, "fire-embers", [
-    inscribe("star", "burnt", "center", 1.35, 5200, { drawMs: 700, lightsMs: 300, glow: 0.45 }), leave("scorch", "center", 1.8, 5000, 500),
+    inscribe("star", "burnt", "center", 1.35, 5200, { drawMs: 700, lightsMs: 300, glow: 0.25 }), leave("scorch", "center", 1.8, 5000, 500),
     burst("center", "rise", 60, 1.4, { lasts: 2200, pull: -0.6, size: 0.04, tint: "body" }), { ...puff("murk", "center", 1.2, 3200, 900, { strength: 0.8, swirl: -1.6 }), at: 300 },
     summon("imp", "hide", "center", 2.1, 4500, { at: 700, opensMs: 1300, glow: 0.8 }), puff("fire", "center", 1.1, 1500, 300, { at: 1100, swirl: 1.2, strength: 0.7 }),
     { ...lightUp("center", 2.8, 6, 1600), at: 200 }, { ...lightUp("center", 3, 7, 600), at: 1950 }, burst("center", "rise", 60, 3.6, { at: 1950, lasts: 1400, pull: -1, size: 0.035, tint: "core" }), { ...leave("ring", "center", 2.2, 800, 200), at: 1950 },
