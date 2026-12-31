@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour } from "../presentation-parts";
+import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, circle, figure, whirl } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -161,13 +161,9 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     { ...lightUp("center", 0.9, 8, 1600), at: 500 },
   ]),
   whirlwind: buildZone(CYCLONE, "blade-swing", [
-    swarm("leaf", "center", 1300, 0.12, 5200, { meters: 1.8, height: 3, tint: "dark", trim: "edge", opensMs: 200 }),
-    swarm("leaf", "center", 700, 0.09, 5200, { meters: 1.3, height: 3, tint: "body", trim: "core", opensMs: 250 }),
-    ...([[0.45, 0.1, 0.14], [0.6, 0.5, 0.18], [0.8, 0.9, 0.22], [1.05, 1.3, 0.26], [1.3, 1.7, 0.3]] as const).map(([radius, to, width], level) => wind("rings", "center", 1, radius, width, 4800 - level * 120, { at: level * 120, to, tint: level % 2 ? "body" : "core" })),
-    toss("grain", "center", "swirl", 80, 4.5, 0.08, { lasts: 4600, pull: -1.5, tint: "edge" }),
-    toss("shard", "center", "swirl", 50, 3.6, 0.2, { at: 200, lasts: 4400, pull: -1.5, tint: "dark" }),
-    onHit(double("solid", "targets", "split", [0, 0, 1.5], 4200, { at: 500, glow: 0, opensMs: 1400 })),
-    leave("dust", "center", 1.6, 5000, 900),
+    ...whirl("dust", "center", 1.7, 5.2, 5600),
+    swarm("leaf", "center", 90, 0.13, 5600, { course: "funnel", meters: 1.9, height: 5.2, lean: 5.2 * 0.12, tint: "dark", trim: "edge", opensMs: 900 }),
+    toss("shard", "center", "inward", 40, 2.6, 0.08, { lasts: 900, pull: 0, tint: "dark" }),
     react("shake", 0.6, 2000, { at: 300 }),
   ]),
   "abi-dalzims-horrid-wilting": present("burst", WITHERING, [

@@ -66,6 +66,17 @@ describe("пелена вирізаної постаті", () => {
 });
 
 describe("зміна на поверхні тіла", () => {
+  it("кожен початок росту має свій номер у малюнку", () => {
+    const starts = (["spots", "up", "down", "hand"] as const).map((course) => {
+      const root = new Group().add(buildLevel());
+      new VeilFigure(root, 0, 1.8, PALETTE, undefined, { step: { pattern: "veins", on: "body", course, cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: {} });
+      let start = -1;
+      root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial) start = part.material.uniforms.uShape.value.y; });
+      return start;
+    });
+    expect(starts).toEqual([0, 1, 2, 3]);
+  });
+
   it.each([
     [{ pattern: "islands", on: "metal" }, 0],
     [{ pattern: "veins", on: "body" }, 1],

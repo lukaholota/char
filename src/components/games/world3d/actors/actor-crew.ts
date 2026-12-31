@@ -231,7 +231,7 @@ export class ActorCrew {
     if (actor) actor.blow = { ...blow, at: 0 };
   }
 
-  /// shortcut: стелі не питає, тому постановки підіймають не вище за метр із чвертю; вище — лише з перевіркою даху.
+  /// shortcut: стелі не питає, тому постановки підіймають не вище за метр; вище — лише з перевіркою даху.
   raise(key: string, meters: number, seconds: number) {
     const actor = this.actors.get(key);
     if (actor) actor.raised = { meters, seconds, at: 0 };

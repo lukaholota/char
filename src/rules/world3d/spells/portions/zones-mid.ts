@@ -1,22 +1,21 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, overgrow, rift } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, overgrow, rift, fume, shine, limb } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#241a10");
 const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
 const CURRENT = paint("#fffbe0", "#c9b48a", "#8a7352", "#3a2f22");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
-const DAYBREAK = paint("#fffdf0", "#ffdf80", "#e89a3c", "#6a542a");
-const TENTACLES = paint("#a890d8", "#2c2239", "#160f20", "#07040b");
+const DAYBREAK = paint("#fff4d8", "#ffc878", "#f0903c", "#6a4a2a");
 const SEAM = paint("#e6e0ff", "#8f97c8", "#5a4fb0", "#1a1830");
 const SWARM = paint("#9a8a52", "#46391a", "#2a2210", "#0a0803");
 const SPEARS = paint("#ffffff", "#fff0b0", "#b98cff", "#3a2c60");
 const WHIRLPOOL = paint("#effcff", "#2a8798", "#104a5e", "#051a26");
-const NERVE = paint("#f8ffc8", "#c4f53a", "#6a9a1a", "#243208");
+const NERVE = paint("#d9d4a8", "#9c9860", "#6e6a3a", "#2c2a18");
 const SICKLY = paint("#f1ffc4", "#b7e04a", "#5f8a1c", "#26330c");
 const TEMPEST = paint("#eef4ff", "#a9bcd8", "#5c6f94", "#28324a");
 const BEDROCK = paint("#d9cbb4", "#6e5238", "#4a3421", "#21180f");
-const GLOBE = paint("#e4fbff", "#4f9cf0", "#2458b8", "#0b1c48");
+const GLOBE = paint("#e2f6f6", "#66b4c8", "#236078", "#0a2432");
 const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 
 type Shift = readonly [number, number];
@@ -96,20 +95,14 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   dawn: present("pillar", DAYBREAK, [
     gather(0.18, 16),
-    puff("pillar", "center", 3.2, 3400 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", swirl: 0, strength: 0.2 }),
-    puff("pillar", "center", 0.8, 3400 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", swirl: 0, strength: 0.4 }),
-    ...[200, 1000, 1800].map((at) => wind("rings", "center", 1, 1.3, 0.1, 1600, { at, to: 1.15, tint: "body", opensMs: 700 })),
-    burst("center", "rise", 60, 2.2, { lasts: 2400, pull: -0.8 }),
-    burst("center", "swirl", 80, 0.5, { lasts: 3200, pull: 1.4, size: 0.04, tint: "core" }),
-    lightUp("center", 0.6, 6, 2400),
-    leave("scorch", "center", 1.6, 3600, 900),
-    react("flinch", 0.6, 300, { at: 200 }),
+    ...shine("center", 1.8, 11, 4400, { from: "start", opensMs: PILLAR_FALLS }),
+    burst("center", "rise", 50, 0.5, { lasts: 3600, pull: -0.1, size: 0.018, tint: "core" }),
+    onHit(react("flinch", 0.5)),
   ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
-  "evards-black-tentacles": buildZone(TENTACLES, "necrotic-hit", [
-    leave("slick", "center", null, 6200, 500),
-    leave("pool", "center", 2.4, 5600, 700),
-    { kind: "strands", from: "impact", at: 250, lasts: 5200, place: "center", form: "vines", amount: 46, width: 0.32 },
-    ...drawFigures("bubble", [[-1.4, 0], [1.3, 0.6], [0.2, -1.3], [-0.4, 1.5]], 0.45, 1500, { at: 300, stands: "ground", motion: "rise", tint: "core" }, 650),
+  "evards-black-tentacles": buildZone(paint("#8d93a0", "#23242c", "#3b3d48", "#050507"), "necrotic-hit", [
+    leave("slick", "center", null, 6200, 500), pour("pool", "center", 1, 2.6, 5600, { opensMs: 800, clear: 0.05, foam: 0, glow: 0 }),
+    ...[[0, 0.2, 2.6], [-1.7, -0.6, 2.2], [1.7, -0.4, 2.3], [-0.9, 1.6, 1.9], [1.1, 1.6, 2]].map(([aside, ahead, tall], index) => limb("tentacles", "hide", "center", tall, 5000, { at: 300 + index * 160, opensMs: 1000, aside, ahead, turn: index * 1.3, glow: 0 })),
+    toss("grain", "center", "rise", 60, 3.4, 0.07, { at: 500, lasts: 1200, pull: 9, tint: "dark" }), puff("murk", "center", null, 4600, 900, { swirl: 0.3, strength: 0.35 }),
     onHit({ kind: "strands", from: "impact", at: 900, lasts: 4000, place: "center", form: "vines", amount: 6, width: 0.3 }),
   ]),
   "gate-seal": buildZone(SEAM, "weave-hold", [
@@ -149,16 +142,9 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("shake", 0.45, 1800, { at: 700 }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
-    puff("mist", "center", null, 5400, 800, { strength: 0.4, swirl: 0.5 }),
-    puff("murk", "center", 2.4, 4600, 900, { at: 400, strength: 0.3, swirl: -0.6 }),
-    ...[0, 1100, 2200].map((at) => burst("center", "swirl", 60, 1.1, { at, lasts: 2600, pull: -0.2, size: 0.06, tint: "body" })),
-    ...PULSES.flatMap((at, index): EffectStep[] => [
-      { ...lightUp("center", 2, 6, 160), at },
-      burst("center", "ball", 18, 4, { at, lasts: 260, pull: 0, size: 0.05, tint: "core", chip: "grain" }),
-      onHit(double("ghost", "targets", "split", [index % 2 ? 0.35 : -0.35, 0, 0], 280, { at, glow: 0.6, opensMs: 80 })),
-    ]),
-    ...[500, 1900, 3200].map((at) => react("shake", 0.7, 420, { at })),
-    leave("dust", "center", null, 5000, 900),
+    fume("center", null, 1.9, 5600),
+    burst("center", "rise", 40, 0.35, { at: 900, lasts: 3800, pull: -0.05, size: 0.016, tint: "core" }),
+    react("shake", 0.5, 2000, { at: 900 }),
   ]),
   "sickening-radiance": buildZone(SICKLY, "radiant-hit", [
     puff("glow", "center", null, 5600, 1600, { strength: 0.09, swirl: 0.15 }),
@@ -187,13 +173,13 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("shake", 0.3, 1200, { at: 2200 }),
   ]),
   "watery-sphere": buildZone(GLOBE, "weave-hum", [
-    pour("bubble", "center", 1, 1.7, 5200, { clear: 0.2, foam: 0.4, opensMs: 700 }),
-    onHit(pour("bubble", "targets", 1, 0.95, 4600, { at: 500, clear: 0.35, foam: 0.3, opensMs: 600 })),
-    wind("rings", "center", 3, 1.3, 0.14, 5000, { to: 0.9, tint: "core" }),
-    wind("spiral", "center", 3, 1.1, 0.1, 5000, { turns: 1.2, to: 1.1, tint: "body" }),
-    toss("grain", "center", "swirl", 90, 3, 0.07, { lasts: 4400, pull: 0, tint: "core" }),
-    ...[900, 2200, 3500].map((at) => pour("crown", "center", 9, 0.3, 1000, { at, radius: 1.7, foam: 1, clear: 0.3 })),
-    leave("pool", "center", 2.4, 5200, 700),
+    pour("crown", "center", 1, 0.6, 800, { clear: 0.7, foam: 0.5 }),
+    pour("globe", "center", 1, 1.45, 5400, { lift: 0.2, clear: 0.7, foam: 0.5, glow: 0.12, opensMs: 900 }),
+    pour("pool", "center", 1, 1, 5800, { opensMs: 900, clear: 0.92 }),
+    toss("grain", "center", "inward", 40, 2, 0.03, { lasts: 800, pull: 0, tint: "core" }),
+    ...[1700, 2900, 4000].map((at) => pour("crown", "center", 2, 0.2, 600, { at, radius: 0.7, clear: 0.7, foam: 0.4 })),
+    pour("crown", "center", 3, 0.6, 900, { at: 5150, radius: 0.7, clear: 0.7, foam: 0.6 }),
+    react("shake", 0.3, 2400, { at: 700 }),
   ]),
   "wrath-of-nature": buildZone(WILDS, "heavy-thump", [
     { kind: "crack", from: "impact", at: 0, lasts: 5000, course: "outward", ways: 8, meters: 3.6, width: 0.34, ember: 0 },
