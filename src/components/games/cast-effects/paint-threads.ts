@@ -159,6 +159,11 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
   },
   ground: (loom) => peg(loom, false),
   rise: (loom) => peg(loom, true),
+  vines: (loom) => [...peg(loom, true), ...layLoops(loom, (share, loop) => loom.anchor.radius * (0.92 + (loop + share) * 0.05))],
+  gashes: ({ step, anchor: { x, y, radius } }) => Array.from({ length: step.count }, (_, index) => {
+    const left = x + (index - (step.count - 1) / 2 - 0.5) * radius * 0.3;
+    return { delay: index * 0.08, points: hangLine({ x: left, y: y - radius * 0.3 }, { x: left + radius * 0.4, y: y + radius * 0.65 }, 0.06, 1) };
+  }),
   coil: (loom) => layLoops(loom, (share, loop) => loom.anchor.radius * (1.04 + (loop + share) * 0.07)),
   /// Обручі стоять під різними кутами: рівні кола одне в одному читалися шиною.
   rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.22 + loop % 2 * 0.16)).map((strand, loop) => tiltLoop(strand, loom.anchor, loop / loom.step.count * Math.PI)),

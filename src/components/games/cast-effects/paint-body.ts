@@ -283,6 +283,7 @@ const SUN_LICKS = 11, SUN_PUFFS = 7;
 const SHAFT_LICKS = 11;
 const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, blow: Blow) => void> = {
   cut: (ctx, { anchor, share, size, towards, palette }) => drawCrescent(ctx, onArc(anchor, -size * 0.75, towards), size * 1.15, towards - 1.05, 2.1, share, palette),
+  ripple: (ctx, { anchor, share, size, palette }) => stampSprite(ctx, findSprite("ring", 1, [palette.body, palette.edge]), { ...anchor, size: size * (1 + easeOut(share * 1.3) * 2.4), alpha: 0.4 * smooth(1, 0.2, share) }),
   thrust: (ctx, { anchor, share, size, towards, palette }) => {
     const tip = easeOut(share * 3), tail = easeOut((share - 0.2) * 1.4), at = (along: number) => onArc(anchor, mix(-size * 1.7, size * 0.8, along), towards);
     strokeGlowLine(ctx, [[at(tail), at(tip)]], { width: widenThin(ctx, size * 0.08, 2.4), palette, alpha: smooth(1, 0.5, share) });

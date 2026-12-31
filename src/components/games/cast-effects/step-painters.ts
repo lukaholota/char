@@ -12,6 +12,7 @@ import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paint
 import { paintGrowth } from "./paint-growth";
 import { paintDoubles } from "./paint-doubles";
 import { paintLiquids } from "./paint-liquids";
+import { paintOmens } from "./paint-omens";
 import { paintPlates, paintProps } from "./paint-props";
 import { paintFlinch, paintReactions } from "./paint-reactions";
 import { paintRibbons } from "./paint-ribbons";
@@ -32,14 +33,14 @@ export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
   fireworks: paintFireworks, facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
   thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns, rift: paintRifts, structure: paintStructures, body: paintBodies,
-  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, breath: paintBreaths, figure: paintWeapons,
+  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, breath: paintBreaths, figure: paintWeapons, omen: paintOmens,
 };
 
 const SEED_STRIDE = 613;
 /// Слід лежить на землі, тож малюється під усім іншим, хоч би яким іде в постановці.
 const FLOOR_KINDS: readonly EffectStepKind[] = ["wash", "crack", "surface", "crystals", "sign"];
 /// Самі малюють обличчя фігури, тож просвіт над нею їх не торкається.
-const FACE_KINDS: readonly EffectStepKind[] = ["react", "double", "skin"];
+const FACE_KINDS: readonly EffectStepKind[] = ["react", "double", "skin", "omen"];
 
 /// Вид, якого мапа ще не вміє, просто не малюється: решта закляття від цього не страждає.
 const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP_PAINTERS[kind as keyof typeof STEP_PAINTERS] as StepPainter<EffectStepKind> : null);

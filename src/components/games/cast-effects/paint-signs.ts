@@ -15,7 +15,7 @@ export const paintSigns: StepPainter<"sign"> = (step, show, seed) => findAnchors
   const { palette } = show.presentation, count = step.count ?? 1, random = createRandom(seed + anchor.index);
   return Array.from({ length: count }, (_, index) => {
     const angle = index / count * FULL_TURN - Math.PI / 2, away = step.around ?? 0, seat = { x: anchor.x + Math.cos(angle) * away, y: anchor.y + Math.sin(angle) * away };
-    const strokes = measureStrokes(step, seat), widths = [...new Set(strokes.map(({ width }) => width))], grain = Array.from({ length: 64 }, random);
+    const strokes = evenWidths(measureStrokes(step, seat), step), widths = [...new Set(strokes.map(({ width }) => width))], grain = Array.from({ length: 64 }, random);
     return {
       layer: "ground" as const, startsAt: anchor.startsAt, lasts: step.lasts,
       paint: (ctx: CanvasRenderingContext2D, ms: number) => {
@@ -23,7 +23,7 @@ export const paintSigns: StepPainter<"sign"> = (step, show, seed) => findAnchors
         ctx.save();
         ctx.globalAlpha *= shown;
         drawShade(ctx, seat, step.meters * 2.5, palette.dark, 0.35 * drawn);
-        for (const width of widths) drawMatter(ctx, width, strokes.filter((stroke) => stroke.width === width).map((stroke) => cutStroke(stroke, drawn)), step, palette, grain);
+        drawMatter(ctx, widths.map((width) => ({ meters: width, lines: strokes.filter((stroke) => stroke.width === width).map((stroke) => cutStroke(stroke, drawn)) })), step, palette, grain);
         if (drawn < 1) drawTip(ctx, strokes, drawn, palette);
         if (lit > 0) lightUp(ctx, strokes, widths, lit, ms, step, seat, palette);
         ctx.restore();
@@ -31,6 +31,10 @@ export const paintSigns: StepPainter<"sign"> = (step, show, seed) => findAnchors
     };
   });
 });
+
+const CHISEL_STEP = 0.03;
+/// Різьблений гліф тесаний сотнею ширин: без округлення кожна коштує окремого набору мазків.
+const evenWidths = (strokes: readonly Stroke[], { matter, meters }: SignStep): readonly Stroke[] => (matter === "inlaid" ? strokes.map((stroke) => ({ ...stroke, width: Math.max(1, Math.round(stroke.width / meters / CHISEL_STEP)) * CHISEL_STEP * meters })) : strokes);
 
 /// Кожен штрих знає свою частку спільного шляху руки, тож довгий пишеться довше.
 export function measureStrokes({ form, meters }: Pick<SignStep, "form" | "meters">, { x, y }: Spot): Stroke[] {
@@ -60,21 +64,26 @@ const MATTERS: Record<SignStep["matter"], (palette: EffectPalette) => Pass[]> = 
   burnt: ({ edge }) => [{ width: 3.4, color: "#1a100a", alpha: 0.4 }, { width: 1.7, color: "#0c0705", alpha: 0.9 }, { width: 0.6, color: edge, alpha: 0.75, isRough: true }],
   carved: () => [{ width: 2, color: "#ffffff", alpha: 0.25, shift: 0.55 }, { width: 2, color: "#0b0908", alpha: 0.5, shift: -0.2 }, { width: 1.1, color: "#0b0908", alpha: 0.9 }],
   frost: ({ body, core }) => [{ width: 3.4, color: body, alpha: 0.3, isRough: true }, { width: 1.5, color: body, alpha: 0.85 }, { width: 0.6, color: core, alpha: 1 }],
+  /// Глибока борозна, залита матерією барви закляття.
+  inlaid: ({ body, dark, core }) => [{ width: 2.1, color: "#ffffff", alpha: 0.25, shift: 0.5 }, { width: 1.9, color: "#0b0908", alpha: 0.8, shift: -0.15 }, { width: 1.1, color: mixColors(body, dark, 0.55), alpha: 1 }, { width: 0.75, color: body, alpha: 0.95 }, { width: 0.22, color: core, alpha: 0.85 }],
   wax: ({ body, dark, core }) => [{ width: 2.3, color: dark, alpha: 0.6, shift: 0.45 }, { width: 2, color: mixColors(body, dark, 0.25), alpha: 1 }, { width: 0.5, color: core, alpha: 0.6, shift: -0.4 }],
 };
 
-export function drawMatter(ctx: CanvasRenderingContext2D, meters: number, lines: readonly Spot[][], { matter }: Pick<SignStep, "matter">, palette: EffectPalette, grain: readonly number[]): void {
-  const width = widenThin(ctx, meters, 1.3);
+/// Прохід за проходом по всіх ширинах разом: інакше борозна одного штриха перекриває заливку сусіднього.
+export function drawMatter(ctx: CanvasRenderingContext2D, bands: readonly { meters: number; lines: readonly Spot[][] }[], { matter }: Pick<SignStep, "matter">, palette: EffectPalette, grain: readonly number[]): void {
   ctx.save();
   const base = ctx.globalAlpha;
   for (const { width: scale, color, alpha, shift = 0, isRough } of MATTERS[matter](palette)) {
     ctx.strokeStyle = color;
     ctx.globalAlpha = base * alpha;
-    ctx.lineWidth = width * scale;
-    ctx.setLineDash(isRough ? grain.slice(0, 16).map((size, index) => width * (index % 2 ? 0.7 + size * 1.6 : 1.5 + size * 5)) : []);
-    ctx.beginPath();
-    for (const line of lines) tracePath(ctx, line.map(({ x, y }) => ({ x: x + shift * width, y: y + shift * width })));
-    ctx.stroke();
+    for (const { meters, lines } of bands) {
+      const width = widenThin(ctx, meters, 1.3);
+      ctx.lineWidth = width * scale;
+      ctx.setLineDash(isRough ? grain.slice(0, 16).map((size, index) => width * (index % 2 ? 0.7 + size * 1.6 : 1.5 + size * 5)) : []);
+      ctx.beginPath();
+      for (const line of lines) tracePath(ctx, line.map(({ x, y }) => ({ x: x + shift * width, y: y + shift * width })));
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }

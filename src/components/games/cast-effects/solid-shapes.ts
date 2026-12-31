@@ -58,6 +58,12 @@ const lay = (part: Part): Part => bend(part, ([x, y, z]) => [x, -z, y]);
 const lean = (part: Part, angle: number): Part => bend(part, ([x, y, z]) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), z]);
 const twist = (part: Part, angle: number): Part => bend(part, ([x, y, z]) => [x * Math.cos(angle) + z * Math.sin(angle), y, z * Math.cos(angle) - x * Math.sin(angle)]);
 const ringOf = (count: number, build: (turn: number, at: number) => Part): Part[] => Array.from({ length: count }, (_, at) => build(at / count * TURN, at));
+function stackLogs(): Part[] {
+  return [28, -32].flatMap((turn, layer) => {
+    const settle = (part: Part) => move(twist(part, (turn * Math.PI) / 180), [0, layer * 0.11, 0]), lie = (part: Part) => lean(part, Math.PI / 2);
+    return [settle(lie(rod("main", 1, 0.065, 0.085))), ...[-0.505, 0.505].map((end) => settle(move(lie(rod("trim", 0.012, 0.06)), [end, 0, 0])))];
+  });
+}
 const hash = (seed: number) => { const found = Math.sin(seed * 127.1 + 11.7) * 43758.5453; return found - Math.floor(found); };
 
 function joinRings(rings: readonly (readonly Point[])[], isLooped = false): Point[][] {
@@ -154,6 +160,7 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   hammer: () => [move(rod("grip", 0.78, 0.02, 0.024), [0, 0.39, 0]), ball("trim", 0.034), move(bar("main", 0.3, 0.16, 0.16), [0.02, 0.84, 0]), move(bar("trim", 0.045, 0.2, 0.2), [0.18, 0.84, 0]), move(lean(loft("main", [[0, 0.07, 0.06], [0.2, 0.001, 0.001]], 0), Math.PI / 2), [-0.12, 0.84, 0])],
   scythe: () => [tube("grip", [[0, 0, 0], [0.03, 0.35, 0], [-0.02, 0.7, 0], [0.02, 0.98, 0]], 0.014), move(rod("trim", 0.08, 0.024), [0.02, 0.96, 0]), move(sickle(0.55, [-0.03, 1.2], 0.1), [0.02, 0.41, 0])],
   shield: () => [sheet("main", 8, 8, placeHeater), tube("trim", [[-0.4, 0.5, 0], [-0.4, 0.05, 0], [-0.24, -0.3, 0.05], [0, -0.5, 0.08], [0.24, -0.3, 0.05], [0.4, 0.05, 0], [0.4, 0.5, 0]], 0.028), move(ball("trim", 0.09), [0, 0.06, 0.12])],
+  log: stackLogs,
   shard: () => [splinter("main", [[-0.5, 0.02], [-0.22, 0.13], [0.16, 0.16], [0.5, 0.001]], 5)],
   star: () => [burst("main", 4, 0.5, 0.115, 0.1)],
   thorn: () => [tube("main", [[0, 0, 0], [0.02, 0.35, 0.01], [0.09, 0.72, 0.02], [0.24, 1, 0.03]], 0.085, true), splinter("trim", [[-0.05, 0.13], [0.02, 0.12], [0.09, 0.07]], 7)],
