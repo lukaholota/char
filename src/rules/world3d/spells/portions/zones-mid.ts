@@ -4,7 +4,7 @@ import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint,
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#7a48c8", "#221030");
 const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
-const CURRENT = paint("#fffbe0", "#e6d98a", "#8fb0b8", "#2c3a3e");
+const CURRENT = paint("#fffaf0", "#d9cfb2", "#a89a78", "#3a3428");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
 const DAYBREAK = paint("#fff4d8", "#ffc878", "#f0903c", "#6a4a2a");
 const SEAM = paint("#e6e0ff", "#7f9cff", "#5a3fb0", "#140f30");
@@ -49,12 +49,11 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("center", 1.2, 6, 1800),
   ]),
   "control-winds": buildZone(CURRENT, "blade-swing", [
-    ...drawFigures("wave", [[-2.8, -1.2], [-1.4, -0.4], [0, 0.4], [1.4, 1.2], [2.8, 2]], 0.8, 3400, { stands: "chest", motion: "rise", tint: "core" }, 240),
-    circle("sigil", "center", 2.7, 0, 3, 4000),
-    toss("petal", "center", "swirl", 110, 1.6, 0.22, { lasts: 4200, pull: -0.1, tint: "body" }),
-    toss("grain", "center", "cone", 70, 9, 0.12, { at: 300, opensMs: 1400, lasts: 2600, tint: "core" }),
-    drawVortex("center", 1, 3400),
-    leave("blown", "center", 4.5, 3800, 900),
+    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.42 }),
+    swarm("debris", "center", 260, 0.04, 2600, { at: 300, course: "pass", meters: 3.4, height: 2.2, tint: "body", trim: "edge" }),
+    swarm("leaf", "center", 60, 0.12, 2800, { at: 1700, course: "pass", meters: 3, height: 1.8, tint: "dark", trim: "body" }),
+    leave("blown", "center", 4.5, 4600, 1200),
+    react("flinch", 0.4, 300, { at: 700 }),
   ]),
   "corrupting-spores": buildZone(SPORES, "mist-out", [
     ...drawFigures("mushroom", [[-1.5, -0.3], [1.5, -0.3], [0, 1.4]], 0.65, 4600, { stands: "floor", motion: "rise", tint: "core" }),
@@ -101,13 +100,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[200, 1100, 2000].map((at): EffectStep => ({ ...lightUp("center", 2.2, 6, 220), at })),
   ]),
   maelstrom: buildZone(WHIRLPOOL, "step-puddle", [
-    leave("pool", "center", null, 6400, 900),
-    figure("spiral", "center", 2.6, 5600, { stands: "ground", motion: "turn", tint: "core" }),
-    puff("murk", "center", 1.3, 5200, 700, { strength: 0.8, swirl: -3 }),
-    drawVortex("center", -1, 4800),
-    burst("center", "swirl", 140, 1.7, { lasts: 4600, pull: 0.15, size: 0.05, tint: "core" }),
-    circle("sigil", "center", 1.5, 0, 2, 5000),
-    ...[0, 900].map((at): EffectStep => ({ ...leave("ring", "center", null, 1600, 1400), at })),
+    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.55, foam: 0.9 }),
+    ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
+    burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
+    react("shake", 0.6, 2000, { at: 900 }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
     fume("center", null, 1.9, 5600),

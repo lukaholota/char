@@ -18,6 +18,7 @@ import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
 import { EffectGlobes } from "./effect-globes";
+import { EffectWhirlpools } from "./effect-whirlpools";
 import { EffectGusts } from "./effect-gusts";
 import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
@@ -80,6 +81,7 @@ export class EffectStage {
   readonly threads: EffectThreads;
   readonly liquids: EffectLiquids;
   readonly globes: EffectGlobes;
+  readonly whirlpools: EffectWhirlpools;
   readonly gusts: EffectGusts;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
@@ -134,6 +136,7 @@ export class EffectStage {
     this.threads = new EffectThreads(this.clock, shared, this.depth);
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
     this.globes = new EffectGlobes(this.clock, shared, this.depth, this.noise);
+    this.whirlpools = new EffectWhirlpools(this.clock, shared, this.depth, this.noise);
     this.gusts = new EffectGusts(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
@@ -349,7 +352,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.globes, this.gusts, this.blocks, this.rifts];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.globes, this.whirlpools, this.gusts, this.blocks, this.rifts];
   }
 
   private listMeshes() {
