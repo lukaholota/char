@@ -31,7 +31,7 @@ describe("показ закляття на пласкій мапі", () => {
   });
 
   it("летить від заклинача до цілі, а промах — повз неї", () => {
-    const hit = buildCastShow(castSpell("eldritch-blast", [[1, "hit"]]), SCENE)!;
+    const hit = buildCastShow(castSpell("Eldritch Blast", [[1, "hit"]]), SCENE)!;
     expect(hit.towards).toBe(0);
     expect(hit.marks[0]).toMatchObject({ x: 10, y: 0 });
     expect(hit.schedule.impact).toBeGreaterThan(hit.schedule.flightAt);
@@ -40,7 +40,7 @@ describe("показ закляття на пласкій мапі", () => {
   });
 
   it("кожна кістка магічного дротика — окремий дротик", () => {
-    expect(buildCastShow(castSpell("magic-missile", [[1, "hit"]], { dice: 3 }), SCENE)!.marks).toHaveLength(3);
+    expect(buildCastShow(castSpell("Magic Missile", [[1, "hit"]], { dice: 3 }), SCENE)!.marks).toHaveLength(3);
   });
 
   it("вогнекуля накриває поставлене коло, і дальша ціль спалахує пізніше", () => {
@@ -61,7 +61,7 @@ describe("показ закляття на пласкій мапі", () => {
   });
 
   it("аура стоїть довкола заклинача й ходить разом із ним", () => {
-    expect(buildCastShow(castSpell("spirit-guardians"), SCENE)).toMatchObject({ isCarried: true, field: { shape: "circle", origin: { x: 0, y: 0 } } });
+    expect(buildCastShow(castSpell("Spirit Guardians"), SCENE)).toMatchObject({ isCarried: true, field: { shape: "circle", origin: { x: 0, y: 0 } } });
   });
 
   it("щит повертається до того, хто щойно вдарив", () => {

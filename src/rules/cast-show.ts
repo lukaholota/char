@@ -1,4 +1,5 @@
 import type { AreaPlacement, AreaShape } from "@/rules/game-areas";
+import { toEntitySlug } from "@/lib/slug-utils";
 import { LINE_WIDTH_FEET } from "@/rules/game-areas";
 import type { TokenPosition } from "@/rules/game-map";
 import type { Ruleset } from "@/rules/types";
@@ -35,12 +36,13 @@ export interface CastScene {
 export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, toMeters }: CastScene): CastShow | null {
   const { cue } = beat;
   if (!cue?.spell) return null;
+  const spell = toEntitySlug(cue.spell);
   const targets = beat.targets.flatMap((target) => {
     const token = findToken(target.key);
     return token ? [{ token, outcome: target.outcome }] : [];
   });
-  const placed = cue.area ? placeField(cue.area, toMeters(cue.area.origin)) : openAura(ruleset, cue.spell, source);
-  const isFromCaster = placed !== null && (cue.area ? findCastShape(ruleset, cue.spell, cue.area).isFromCaster : true);
+  const placed = cue.area ? placeField(cue.area, toMeters(cue.area.origin)) : openAura(ruleset, spell, source);
+  const isFromCaster = placed !== null && (cue.area ? findCastShape(ruleset, spell, cue.area).isFromCaster : true);
   const field = source || !isFromCaster ? placed : null;
   const seen = source || field ? targets : targets.slice(0, 1);
   if (!source && !field && !seen.length) return null;
@@ -49,7 +51,7 @@ export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, 
   const faced = source && threat && !field && measure(source, aim) < source.radius ? threat : aim;
   const towards = field && field.shape !== "circle" ? field.angle : source ? Math.atan2(faced.y - source.y, faced.x - source.x) : 0;
   const presentation = findPresentation({
-    ruleset, spell: cue.spell, choice: cue.choice, damageType: beat.damageType, isHidden: source === null, hasVolume: field !== null,
+    ruleset, spell, choice: cue.choice, damageType: beat.damageType, isHidden: source === null, hasVolume: field !== null,
     hasFlight: source !== null && (cue.isShot === true || measure(source, aim) > STANDING_NEAR_METERS),
     isOwnCast: source !== null && !field && measure(source, aim) < source.radius && seen.every(({ outcome }) => outcome === null),
     isHealing: seen.length > 0 && seen.every(({ outcome }) => outcome === "healed"),
