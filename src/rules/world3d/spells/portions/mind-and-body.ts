@@ -9,8 +9,9 @@ const afflict = (palette: EffectPalette, sounds: readonly EffectSound[], steps: 
 
 export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "aid": enchant(paint("#fff8d8", "#e8b83a", "#9a6c10", "#3a2a08"), [say("shield-block", "targets", 0.4), say("heal-breath", "targets", 0.45, { at: 200 })], [
-    figure("shield", "targets", 0.55, 2600, { stands: "chest", motion: "close" }),
-    { ...circle("wrap", "targets", 0.42, 0, 4, 2400), at: 450 }, { ...leave("light", "targets", 0.9, 2000), at: 450 },
+    plate("armour", "metal", "targets", 2600, { opensMs: 1100 }),
+    lightUp("targets", 2, 3, 900),
+    toss("grain", "targets", "ball", 24, 2.2, 0.05, { at: 950, lasts: 900, pull: 5, tint: "core" }),
   ]),
   "air-bubble": enchant(paint("#ffffff", "#c4ecf6", "#6fb6cc", "#17333c"), [say("mist-in", "targets", 0.5), say("shield-glass", "targets", 0.35, { at: 250 })], [
     figure("bubble", "targets", 0.55, 2900, { stands: "face", motion: "swing" }),

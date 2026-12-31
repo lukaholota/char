@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, VeilStep } from "../effect-steps";
-import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape } from "../presentation-parts";
+import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape, prop, react, overgrow, thread } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -59,12 +59,13 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     figure("shield", "targets", 0.55, 2500, { at: 700, stands: "chest", shift: [0, 0, 0.25], motion: "drop", tint: "body" }),
     { ...circle("sigil", "targets", 0.7, 6, 1, 2400), at: 800 },
   ]),
-  "power-word-kill": afflict(paint("#22143c", "#07030f", "#f2f6ff", "#000000"), [say("weave-hum", "targets", 0.45), say("necrotic-hit", "targets", 0.75, { at: 650 }), say("body-fall", "targets", 0.55, { at: 1600 })], [
-    figure("heart", "targets", 0.65, 350, { stands: "chest", motion: "swing", tint: "edge" }),
-    lightUp("targets", 2.2, 3, 700),
-    ...[500, 1000].map((at): EffectStep => ({ kind: "beam", from: "impact", at, lasts: 2600, path: "void", along: "targets", width: 0.38, branches: 0 })),
-    figure("heart", "targets", 0.65, 1900, { at: 350, stands: "chest", motion: "shatter", tint: "edge" }),
-    { ...leave("scorch", "targets", 1, 2200), at: 700 },
+  "power-word-kill": afflict(paint("#ff3a48", "#a80c1c", "#d0202c", "#1c0000"), [say("weave-hum", "targets", 0.45), say("necrotic-hit", "targets", 0.75, { at: 650 }), say("body-fall", "targets", 0.55, { at: 1600 })], [
+    ...[0, 340, 680].map((at) => lightUp("targets", 2.2, 3, 240, { at })),
+    react("flinch", 1, 300, { at: 680 }),
+    thread("hand", "targets", 1, 0.024, 1900, { at: 150, motion: "pull", sag: 0.14, opensMs: 320, pulse: -1, glow: 0.7 }),
+    overgrow("veins", "body", 0.3, 1700, { at: 500, glow: 0.15 }),
+    react("flinch", 0.6, 300, { at: 1600 }),
+    { ...leave("scorch", "targets", 1, 2200), at: 950 },
   ]),
   "power-word-stun": afflict(paint("#fbf7ff", "#b9a6ee", "#6650b0", "#1c1438"), [say("psychic-hit", "targets", 0.7), say("ice-settle", "targets", 0.4, { at: 350 })], [
     { kind: "syllables", from: "start", at: 40, lasts: 2900, count: 5 },
@@ -142,12 +143,11 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     { ...leave("roots", "targets", 1.1, 2400), at: 700 },
   ]),
   "resurrection": touch(paint("#fffef0", "#ffdc6a", "#e89428", "#54380c"), [say("spirits-rise", "targets", 0.6), say("radiant-hit", "targets", 0.65, { at: 800 })], [
-    ...[0, 400].map((at) => toss("shard", "targets", "inward", 22, 3.4, 0.2, { at, lasts: 1200, pull: 0, tint: "body" })),
+    ...([[12, 0.45, 0], [8, 0.3, 300]] as const).map(([count, radius, at]) => prop("shard", "glass", "targets", "body", 0.3, 1400, { at, count, radius, tint: "core", tall: 2.4, lift: 0.15, points: "along", motion: "close", opensMs: 900, glow: 0.8 })),
     burst("targets", "inward", 60, 4, { lasts: 1400, pull: 0, size: 0.04, tint: "core" }),
-    figure("heart", "targets", 0.5, 2200, { at: 1000, stands: "chest", motion: "close", tint: "core" }),
     { ...lightUp("targets", 2.8, 4, 900), at: 1000 },
-    { ...circle("wrap", "targets", 0.48, 0, 2, 1600), at: 850 },
-    { ...leave("light", "targets", 1.2, 2000), at: 800 },
+    overgrow("veins", "body", 0.3, 1700, { at: 950, glow: 1 }),
+    react("shake", 0.5, 500, { at: 1000 }),
   ]),
   "sequester": enchant(paint("#e8ecf2", "#7d8a9c", "#3c4454", "#12161e"), [say("weave-hum", "targets", 0.35), say("veil-fall", "targets", 0.5, { at: 500 })], [
     figure("box", "targets", 0.7, 3600),
@@ -163,17 +163,13 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     puff("murk", "targets", 0.8, 1800, 300, { at: 300, strength: 0.6, swirl: -1.2 }),
     figure("drop", "targets", 0.5, 2400, { at: 400, motion: "rise", tint: "core" }),
   ], [say("necrotic-hit", "targets", 0.5), say("ice-settle", "targets", 0.45, { at: 400 })]),
-  "touch-of-death": present("curse", paint("#f0ffd0", "#4dff3a", "#16a018", "#04180a"), [
-    gather(0.14, 12),
-    ...[
-      figure("wheel", "targets", 0.65, 900, { stands: "chest", tint: "body" }),
-      figure("wheel", "targets", 0.65, 1700, { at: 850, stands: "chest", motion: "shatter", tint: "edge" }),
-      { ...circle("sigil", "targets", 0.9, 5, 2, 2000), breaksAt: 900 },
-      lightUp("targets", 2.2, 3, 800),
-      puff("murk", "targets", 0.9, 1400, 500, { at: 1000, strength: 0.7, swirl: -0.6 }),
-    ].map(onHit),
-    SHRUG,
-  ], [say("necrotic-hit", "targets", 0.75, { when: "hit" }), say("veil-fall", "targets", 0.4, { at: 850, when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
+  "touch-of-death": afflict(paint("#f0ffd0", "#4dff3a", "#16a018", "#04180a"), [say("necrotic-hit", "targets", 0.75), say("veil-fall", "targets", 0.4, { at: 850 })], [
+    lightUp("targets", 2.2, 3, 500),
+    overgrow("veins", "body", 0.35, 2200, { at: 100, course: "up", glow: 0.8 }),
+    react("flinch", 0.8, 300, { at: 150 }),
+    puff("murk", "targets", 0.9, 1400, 500, { at: 1000, strength: 0.5, swirl: -0.6 }),
+    react("shake", 0.4, 900, { at: 900 }),
+  ]),
   "true-resurrection": touch(paint("#ffffff", "#9fc4ff", "#ffd768", "#16224a"), [say("spirits-rise", "targets", 0.65), say("shield-glass", "targets", 0.4, { at: 500 }), say("radiant-hit", "targets", 0.55, { at: 1300 })], [
     ...([[0, 1.55], [-0.75, 0.55], [0.75, 0.55], [-0.42, -0.1], [0.42, -0.1]] as const).map(([side, up], index) => figure("star", "targets", 0.24, 2800 - index * 150, { at: 100 + index * 150, stands: "floor", shift: [side, 0.1, up], tint: "core" })),
     figure("person", "targets", 0.9, 2300, { at: 950, stands: "floor", motion: "rise", tint: "body" }),
