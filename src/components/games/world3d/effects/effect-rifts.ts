@@ -50,7 +50,7 @@ float findShape(vec2 q,vec2 r){
 /// Уздовж краю шум тягнеться нитками всередину: край рветься пасмами, а не зубцями.
 vec3 findRim(vec2 q){ return vLook.x<.5?vec3(q.y+abs(q.x)*(q.x<0.?.55:-.4),q.x<0.?.43:0.,0.):vec3(normalize(q/vGap.xy+1e-4)*min(vGap.x,vGap.y),0.); }
 vec2 findGap(vec2 q){
-  float even=findShape(q,vGap.xy), room=min(1.,vGap.x*1.6); vec3 rim=findRim(q); vec2 bays=texture(uNoise,rim*.42+vLook.w).rg; vec2 strand=texture(uNoise,rim*.62+vec3(0.,0.,vLook.w+.3+even*.09)).rg;
+  float even=findShape(q,vGap.xy), room=min(1.,vGap.x*(vLook.x<.5?1.6:.75)); vec3 rim=findRim(q); vec2 bays=texture(uNoise,rim*.42+vLook.w).rg; vec2 strand=texture(uNoise,rim*.62+vec3(0.,0.,vLook.w+.3+even*.09)).rg;
   if(vLook.x>1.5) even=max(even,.03+.75*(texture(uNoise,vec3(q.x*.55,vLook.w,.2)).r-.34)-q.y-vGap.y);
   even+=(.5-bays.r)*(vLook.x<.5?.5:.34)*room; float deep=smoothstep(.5,.7,strand.r); return vec2(even+(deep*deep*(vLook.x<.5?.3:.42)+smoothstep(.5,.75,strand.g)*.09)*smoothstep(.42,.58,bays.g)*room-.03*room,even); }
 float findLeaves(vec2 p,float far,float own,float blur){
