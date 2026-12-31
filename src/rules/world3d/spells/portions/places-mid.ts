@@ -15,7 +15,7 @@ const HUSH = paint("#c4c8ce", "#6c727c", "#484e58", "#1c2026");
 const MASONRY = paint("#f4eee0", "#b0a48c", "#7a6c58", "#2a241c");
 const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
 const QUIVER = paint("#e8e2d0", "#8a6238", "#b8b2a4", "#241a10");
-const VINE = paint("#e4e6a0", "#a0ac60", "#54702a", "#2a200e");
+const VINE = paint("#e4e6a0", "#709c84", "#54702a", "#2a200e");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
 const FORCE = paint("#f2f6fc", "#a6bfe0", "#7d9cc4", "#2e3038");

@@ -191,7 +191,7 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     build("temple", "center", 5.4, 3.5, 6200, { matter: "marble", opensMs: 2200, glow: 0 }), leave("dust", "center", 3.4, 3200, 700),
     ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 3.4, 0.07, { at, lasts: 1100, pull: 9, tint: "dark" })), { ...lightUp("center", 2.4, 8, 3600), at: 2000 },
   ]), say("heavy-thump", "center", 0.6, { at: 500 }), say("radiant-hit", "center", 0.5, { at: 1900 })),
-  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#9a9a5c", "#38521f", "#10160a"), "step-wood", [
+  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#709c84", "#38521f", "#10160a"), "step-wood", [
     rift("arch", "hollow", "center", 0.9, 1.9, 3400, { at: 800, opensMs: 1200, glow: 0.6 }),
     grow("bramble", "center", 7, 1.4, 0.95, 4400, { at: 200, opensMs: 900, glow: 0 }),
     grow("shoot", "center", 26, 0.42, 1.1, 4400, { opensMs: 900, glow: 0 }),

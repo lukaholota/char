@@ -90,7 +90,7 @@ ${LEAF_PARS}
 void main(){
   vec3 eye=normalize(cameraPosition-vWorld), n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(n,eye)<0.) n=-n; vec4 lit=readLight(vWorld+n*.1); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3; float sun=dot(n,uSunWay);
   vec3 pigment=vTint; vec3 seen=vec3(0.);
-  if(vPart.y>.5){ bool isLeaf=vPart.x>.5; float rib=smoothstep(.12,.02,abs(vPart.z)); pigment=isLeaf?shadeLeaf(mix(vTint,vTrim,gl_FrontFacing?1.:0.),vLeafRoll)*(1.1-.3*rib):vTrim*(.55+.45*vPart.w); seen=pigment*(uFogSun*max(-sun,0.)*lit.a*.7+air*.2);
+  if(vPart.y>.5){ bool isLeaf=vPart.x>.5; float rib=smoothstep(.12,.02,abs(vPart.z)); pigment=isLeaf?shadeLeaf(mix(vTint,vTrim,gl_FrontFacing?1.:0.),vLeafRoll)*(.85-.25*rib):vTrim*(.55+.45*vPart.w); seen=pigment*(uFogSun*max(-sun,0.)*lit.a*.7+air*.2);
     /// Крильце майже прозоре: пропускає половину точок, зате ловить відблиск.
     if(!isLeaf&&ditherNoise(gl_FragCoord.xy)>.62) discard; seen+=isLeaf?vec3(0.):air*.55*pow(max(dot(reflect(-eye,n),normalize(vec3(.3,.9,.2))),0.),10.); }
   vec3 shade=air*(.5+.4*max(n.y,0.)+.25*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(sun,0.)*lit.a; float shell=vPart.y<.5?pow(max(dot(reflect(-eye,n),normalize(vec3(.3,.9,.2))),0.),18.)*.5:0.; gl_FragColor=vec4(pigment*(shade+.015)+seen+air*shell,1.);
