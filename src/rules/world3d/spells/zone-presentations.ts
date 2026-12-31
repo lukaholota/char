@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildZone, burst, FEY, FLAME, leave, lightUp, onHit, paint, PILLAR_FALLS, puff, RADIANT, rune, say, toss, summon, grow } from "./presentation-parts";
+import { buildZone, burst, FEY, FLAME, leave, lightUp, onHit, paint, PILLAR_FALLS, puff, RADIANT, rune, say, toss, summon, grow, whirl, swarm } from "./presentation-parts";
 
 type Shown = EffectPresentation;
 const hear = (shown: Shown, ...sounds: Shown["sounds"]): Shown => ({ ...shown, sounds: [...shown.sounds, ...sounds] });
@@ -24,9 +24,9 @@ export const ZONE_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "daylight": buildZone(paint("#fffef6", "#fff1c2", "#ffd98a", "#7a6a40"), "weave-hum", [
     puff("glow", "center", 0.8, 3000, 500, { swirl: 0, strength: 1 }), leave("light", "center", null, 5200, 900), toss("grain", "center", "ball", 60, 2.4, 0.012, { lasts: 3600, pull: 0.12, tint: "core" }), lightUp("center", 6, 18, 4600),
   ]),
-  "dust-devil": buildZone(paint("#f0dfba", "#b99a66", "#7a6040", "#2e2417"), "mist-out", [
-    puff("mist", "center", null, 5200, 420, { swirl: 5, strength: 2.2 }), toss("leaf", "center", "swirl", 22, 3, 0.09, { lasts: 4200, pull: -0.35, tint: "dark" }),
-    toss("grain", "center", "swirl", 120, 3.4, 0.036, { lasts: 3600, pull: -0.5, tint: "edge" }), leave("ring", "center", 1.4, 1200),
+  "dust-devil": buildZone(paint("#fbecc8", "#cfae76", "#8a6a44", "#33261a"), "mist-out", [
+    ...whirl("sand", "center", 1.05, 3.8, 5200), swarm("leaf", "center", 70, 0.13, 5200, { course: "funnel", meters: 1.3, height: 3.2, lean: 0.4, tint: "dark", trim: "body", opensMs: 900 }),
+    burst("center", "swirl", 26, 1.6, { lasts: 3400, pull: -0.1, size: 0.016, tint: "core" }),
   ]),
   "faerie-fire": buildZone(paint("#e8fff6", "#7fd6ff", "#9a6bff", "#1c2448"), "spirits-rise", [
     puff("glow", "center", null, 1100, 520, { swirl: 0.6, strength: 0.3 }), onHit(puff("glow", "targets", 0.95, 3200, 420, { swirl: 0.3, strength: 0.5 })),
