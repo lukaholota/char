@@ -1,7 +1,7 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildZone, burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread } from "./presentation-parts";
+import { burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread, build, rift, double } from "./presentation-parts";
 
-const EXILE = paint("#eaf0ff", "#7f8fd8", "#3c3f9a", "#0b0c20");
+const EXILE = paint("#f1f3f8", "#98a3b8", "#3d4558", "#080a10");
 
 /// Заклинання готових героїв, перша половина абетки.
 export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
@@ -11,9 +11,11 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     puff("glow", "source", 0.75, 1200, 260, { at: 260, swirl: 2.4, strength: 0.35 }), { ...leave("ring", "source", 1.5, 900), at: 300 }, { ...leave("pool", "source", 0.9, 1600, 200), at: 300 },
   ]),
   /// Істоту засмоктує в морозну щілину між світами.
-  "banishment": enchant(EXILE, [say("mist-out", "targets", 0.6), say("shield-glass", "targets", 0.4, { at: 420 })], [
-    onHit({ kind: "vortex", from: "impact", at: 0, lasts: 1500, place: "targets", turn: -1 }), onHit(toss("shard", "targets", "inward", 26, 1.7, 0.07, { lasts: 1100, pull: 0, tint: "body" })),
-    onHit(puff("murk", "targets", 0.7, 1500, 420, { swirl: -2.6, strength: 0.7 })), onHit(leave("frost", "targets", 1.1, 3000, 420)),
+  "banishment": enchant(EXILE, [say("mist-out", "targets", 0.6), say("shield-glass", "targets", 0.6, { at: 1250 })], [
+    onHit(rift("round", "void", "targets", 2.5, 2.5, 1900, { opensMs: 500, glow: 1 })), onHit(thread("rings", "targets", 4, 0.03, 1700, { at: 250, motion: "tighten", radius: 0.85, opensMs: 950, glow: 0.25 })),
+    onHit(toss("grain", "targets", "swirl", 60, 2.4, 0.04, { lasts: 1500, pull: 0, tint: "core" })), onHit(toss("shard", "targets", "inward", 46, 2, 0.1, { lasts: 1200, pull: 0, tint: "body" })),
+    onHit(double("ghost", "targets", "split", [0, -0.9, 0.1], 1500, { at: 600, size: 0.9, opensMs: 1100, glow: 0.7, spirit: "echo" })), onHit(puff("murk", "targets", 0.8, 1500, 420, { swirl: -2.6, strength: 0.8 })),
+    onHit({ ...lightUp("targets", 2.6, 4, 420), at: 1250 }), onHit(burst("targets", "ball", 44, 3.4, { at: 1250, lasts: 700, pull: 3, tint: "core" })),
   ], "curse"),
   /// Удар зброєю, після якого по тілу лишається густий гул грому.
   "booming-blade": present("strike", paint("#f2f6ff", "#8fa8e8", "#5360b8", "#1a1e3c"), [
@@ -54,10 +56,11 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     toss("grain", "targets", "fan", 28, 3.2, 0.045, { at: 250, lasts: 900, pull: 8, tint: "dark" }),
     leave("blown", "targets", 1.3, 2600, 260),
   ]),
-  /// Клітка впала й стоїть: ґрати 10 футів завширшки.
-  "forcecage": buildZone(paint("#f4f6ff", "#a79bff", "#5b46d8", "#161233"), "shield-block", [
-    figure("cage", "center", 1.52, 5200), { ...leave("blown", "center", 2, 2600, 200), at: 220 }, burst("center", "fan", 24, 4, { at: 220, tint: "core" }), { ...lightUp("center", 2, 6, 500), at: 200 },
-  ]),
+  /// Клітка з чистої сили: видно лише ребра прутів і спалах на кожному стику.
+  "forcecage": present("zone", paint("#f4f8ff", "#c9d6e4", "#8f9bb0", "#2a303c"), [
+    gather(0.16, 14),
+    build("cage", "center", 3.2, 2.9, 5600, { matter: "force", opensMs: 1500, glow: 1 }), { ...lightUp("center", 1.6, 5, 420), at: 1500 },
+  ], [say("arcane-hit", "center", 0.5), say("shield-glass", "center", 0.6, { at: 1300 })], 240),
   /// Око, що дивиться вперед часу.
   "foresight": enchant(paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 })], [
     figure("eye", "targets", 0.75, 3000), toss("shard", "targets", "swirl", 16, 0.7, 0.05, { lasts: 2600, pull: 0, tint: "core" }), leave("light", "targets", 1, 2400, 600),
