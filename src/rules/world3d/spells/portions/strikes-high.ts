@@ -1,5 +1,5 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, SlashStep } from "../effect-steps";
-import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
+import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, plate, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -93,11 +93,12 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     puff("mist", "center", 1.8, 2400, 700, { at: 500, swirl: 0.3, strength: 0.5 }),
   ]),
   "feeblemind": enchant(paint("#ffffff", "#cfe6f6", "#a29e98", "#5c5854"), [...listHitSounds("weave-hum", "psychic-hit"), say("shield-glass", "targets", 0.5, { at: 900, when: "hit" })], [
-    onHit(prop("shard", "light", "targets", "brow", 0.2, 1500, { at: 250, count: 11, radius: 0.95, lift: 0.55, motion: "spread", points: "out", opensMs: 300, ends: "break", tint: "body", trim: "core", glow: 0.9 })),
-    onHit(thread("rise", "targets", 6, 0.02, 1900, { at: 500, on: "head", sag: 0.3, tall: 1.2, pulse: 1, glow: 1.4, opensMs: 500, snaps: true })),
+    ...([[250, 0.55], [950, 0.9]] as const).map(([at, lift]) =>
+      onHit(prop("shard", "light", "targets", "brow", 0.18, 1900, { at, count: 7, radius: 0.55, tall: 1, lift, motion: "spread", points: "out", opensMs: 700, ends: "break", tint: "body", trim: "core", glow: 0.9 }))),
+    onHit(thread("rise", "targets", 6, 0.03, 2400, { at: 500, on: "head", sag: 0.3, tall: 1.2, pulse: 1, glow: 1.4, opensMs: 500, snaps: true })),
     onHit(lightUp("targets", 2, 2.5, 240, { at: 900 })),
     onHit(toss("shard", "targets", "ball", 30, 1.8, 0.13, { at: 950, lasts: 1500, pull: 8, tint: "body" })),
-    onHit(thread("hand", "targets", 5, 0.02, 1500, { on: "head", at: 600, sag: 0.12, pulse: -1, glow: 1.3, opensMs: 300, snaps: true })),
+    onHit(thread("hand", "targets", 2, 0.012, 1900, { on: "head", at: 500, sag: 0.55, pulse: -1, glow: 1, opensMs: 500, snaps: true })),
     onHit(react("flinch", 0.5, 300, { at: 650 })),
     onHit(react("freeze", 0.9, 2000, { at: 1500 })),
     SPILL_ON_MISS,
@@ -117,9 +118,10 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ], [cast("arcane-gather", 0.4), { name: "eldritch-launch", from: "flight", at: 0, gain: 0.55, place: "source" }, say("necrotic-hit", "targets", 0.85, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 460), castFrom: "finger" },
   "fizbans-platinum-shield": enchant(paint("#ffffff", "#d8e2ee", "#8e9cb4", "#343c48"), [cast("shield-glass", 0.55), say("radiant-hit", "targets", 0.45, { at: 300 })], [
     ...[0, 220, 440].map((at) => toss("shard", "targets", "inward", 30, 2.4, 0.1, { at, lasts: 800, pull: 0, tint: "body" })),
-    ...([[300, -0.3, 11, 0.62], [600, 0.05, 11, 0.66], [900, 0.4, 9, 0.56]] as const).map(([at, lift, count, radius], row) =>
-      prop("shield", "metal", "targets", "body", 0.4, 3300 - at, { at, lift, count, radius, turn: row * 0.3, turns: row % 2 ? -0.06 : 0.06, motion: "close", opensMs: 700, tint: "body", trim: "core", glow: 0.15, ends: "break" })),
-    limb("wings", "stone", "targets", 3.2, 2600, { at: 900, rise: 0.45, opensMs: 800, glow: 0.5 }),
+    ...([[300, 14, 0.66, 0], [800, 12, 0.8, 0.25]] as const).map(([at, count, radius, turn]) =>
+      prop("shield", "metal", "targets", "body", 0.21, 3300 - at, { at, count, radius, turn, tall: 1, turns: turn ? -0.05 : 0.05, motion: "close", opensMs: 700, tint: "edge", trim: "core", glow: 0.1, ends: "break" })),
+    plate("armour", "metal", "targets", 2800, { at: 400, tint: "body", trim: "core", glow: 0.25 }),
+    limb("wings", "stone", "targets", 4, 2600, { at: 900, rise: 0.45, opensMs: 800, glow: 0.5 }),
     lightUp("targets", 2.4, 4, 2600),
   ]),
   "flesh-to-stone": afflict(paint("#d8d4c8", "#8c8678", "#5a5248", "#26231e"), "arcane-gather", "heavy-thump", [
@@ -131,8 +133,8 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(toss("grain", "targets", "rise", 30, 1.2, 0.07, { lasts: 1800, pull: 2, tint: "edge" })),
   ]),
   "grievous-wounds": afflict(paint("#ff9a8a", "#b01420", "#6c0a10", "#240204"), "blade-swing", "wound-thud", [
-    ...([["cut", 1.4, 150], ["arcs", 1.2, 700], ["cut", 1.3, 1250], ["arcs", 1.3, 1800]] as const).flatMap(([form, size, at], index) => [
-      onHit(slash(form, size, at, 550)),
+    ...([[0.9, 150], [0.75, 700], [0.85, 1250], [0.8, 1800]] as const).flatMap(([size, at], index) => [
+      onHit(slash("cut", size, at, 380)),
       onHit(pour("crown", "targets", 6, 0.22, 500, { at: at + 80, on: index % 2 ? "shoulders" : "body", clear: 0 })),
       onHit(toss("grain", "targets", "fan", 36, 3, 0.055, { at: at + 80, pull: 9, lasts: 900, tint: "body" })),
       onHit(react("flinch", 1, 300, { at: at + 60 })),
@@ -184,17 +186,19 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(lightUp("targets", 1.8, 3, 2600, { at: 200 })),
   ]),
   "pandemic": afflict(paint("#d0e080", "#6c8028", "#4a2c46", "#0c0a10"), "veil-fall", "necrotic-hit", [
-    ...([[200, 1.5, 3.3], [1100, 2.7, 2.6]] as const).map(([at, meters, lasts]) => onHit(puff("murk", "targets", meters, lasts * 1000 - 300, 900, { at, strength: 0.45, swirl: at > 600 ? -0.5 : 0.5 }))),
-    onHit(thread("ground", "targets", 7, 0.05, 3000, { at: 500, on: "feet", sag: 0.35, radius: 2.2, pulse: 1, opensMs: 1500, glow: 0.35 })),
+    onHit(puff("murk", "targets", 0.8, 2600, 900, { at: 200, strength: 0.45 })),
+    onHit(thread("ground", "targets", 7, 0.1, 3000, { at: 500, on: "feet", sag: 0.35, radius: 2.2, pulse: 1, opensMs: 1500, glow: 0.8 })),
     onHit(toss("grain", "targets", "fan", 90, 1.5, 0.09, { at: 700, lasts: 2600, pull: 2.5, tint: "edge" })),
-    onHit(overgrow("veins", "body", 0.25, 2200, { at: 500, course: "up", glow: 0.5, opensMs: 1100 })),
+    onHit(overgrow("veins", "body", 0.36, 2800, { at: 500, course: "up", glow: 0.5, opensMs: 1100 })),
     onHit(toss("grain", "targets", "swirl", 60, 1.4, 0.045, { at: 500, lasts: 2600, pull: -0.1, tint: "core" })),
     ...[900, 1900].map((at) => onHit(react("flinch", 0.8, 350, { at }))),
   ]),
   "power-word-pain": present("voice", paint("#ffd0c8", "#d80830", "#70041c", "#180004"), [
     burst("source", "cone", 60, 9, { from: "start", at: 60, lasts: 450, pull: 0, size: 0.035, tint: "core" }),
     toss("grain", "source", "cone", 50, 6, 0.04, { from: "start", at: 120, lasts: 800, pull: 3, tint: "dark" }),
-    onHit(thread("net", "targets", 1, 0.024, 2300, { motion: "tighten", opensMs: 700, glow: 0.9 })),
+    ...[120, 800, 1950].map((at) => onHit(thread("hand", "targets", 2, 0.022, 520, { at, sag: 0.6, opensMs: 160, glow: 1, snaps: true }))),
+    onHit(thread("net", "targets", 1, 0.012, 3200, { motion: "tighten", opensMs: 700, glow: 0.9 })),
+    onHit(overgrow("veins", "body", 0.24, 3000, { at: 300, glow: 1, opensMs: 900 })),
     ...[150, 550, 850, 2000, 2350].map((at) => onHit(react("flinch", 1, 260, { at }))),
     onHit(react("shake", 1, 900, { at: 1100 })),
     onHit(burst("targets", "inward", 50, 2.6, { lasts: 700, pull: 0 })),
@@ -240,7 +244,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ...[500, 950, 1500].map((at, index): EffectStep => ({ kind: "beam", from: "impact", at, lasts: 450, path: "jagged", along: "volume", width: 0.09 - index * 0.015, branches: 4 })),
     onHit(overgrow("islands", "body", 0.6, 2400, { at: 700, glow: 0.7 })),
     onHit(react("shake", 0.8, 1200, { at: 500 })),
-    puff("murk", "center", 2.6, 4200, 700, { swirl: 1.6, strength: 0.4 }),
+    puff("murk", "center", 2.2, 4200, 700, { swirl: 1.6, strength: 0.32 }),
     toss("grain", "center", "fan", 90, 5, 0.06, { at: 800, lasts: 2600, pull: 11, tint: "body" }),
     onHit(pour("runs", "targets", 9, 0.035, 2200, { at: 1100, on: "shoulders", clear: 0.2, glow: 0.6 })),
     onHit(pour("crown", "targets", 5, 0.5, 900, { at: 1500, clear: 0.2, glow: 0.5 })),
@@ -277,12 +281,12 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(leave("dust", "targets", 1.2, 2800, 900)),
   ]),
   "true-polymorph": enchant(paint("#ffe8c8", "#c08a68", "#8a5a44", "#1c100c"), [cast("mist-in", 0.5), say("arcane-hit", "targets", 0.65, { when: "hit", at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
-    onHit(overgrow("whole", "body", 0.35, 1600, { course: "up", glow: 0.8, opensMs: 700 })),
+    onHit(overgrow("whole", "body", 0.6, 2400, { course: "up", glow: 0.8, opensMs: 700 })),
     onHit(pour("runs", "targets", 12, 0.03, 1300, { at: 200, on: "shoulders", clear: 0, opensMs: 700 })),
     onHit(pour("pool", "targets", 1, 1.3, 2600, { at: 500, clear: 0, opensMs: 600 })),
-    onHit(pour("jets", "targets", 8, 0.11, 1100, { at: 900, radius: 0.9, clear: 0, opensMs: 300 })),
+    onHit(toss("grain", "targets", "swirl", 120, 1.2, 0.09, { at: 700, lasts: 1600, pull: -0.6, tint: "body" })),
     onHit(burst("targets", "inward", 90, 2, { at: 900, lasts: 1100, pull: 0, size: 0.07, tint: "body" })),
-    onHit(summon("bear", "hide", "targets", 1.9, 2000, { at: 1800, opensMs: 800, glow: 0.4 })),
+    onHit(summon("bear", "hide", "targets", 1.9, 2400, { at: 1400, opensMs: 900, glow: 0.4 })),
     onHit(toss("grain", "targets", "ball", 40, 2.4, 0.07, { at: 2000, pull: 5, tint: "body" })),
     onHit(lightUp("targets", 2.2, 4, 2200, { at: 800 })),
     double("shadow", "targets", "join", [0.9, 0.2, 0], 900, { glow: 0.5, when: "miss" }),
