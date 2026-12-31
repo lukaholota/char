@@ -1,7 +1,7 @@
 import { measure, scatterField, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
-import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
+import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
 import { drawMergingDrops } from "./paint-liquids";
 import { paintStream } from "./paint-stream";
@@ -9,17 +9,19 @@ import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand
 
 const FULL_TURN = Math.PI * 2;
 
-/// Порошинки кругами стягуються до руки, а жар між ними росте.
+const RELEASE_MS = 130;
+/// Порошинки кругами стягуються до руки, а жар між ними росте й різко спалахує, коли сила зривається.
 export const paintGather: StepPainter<"gather"> = (step, show, seed) => findAnchors({ ...step, place: "hand" }, show).map((anchor) => {
   const random = createRandom(seed), size = step.size * findBodyScale(anchor) * 1.25, { palette } = show.presentation;
   const motes = Array.from({ length: Math.min(40, step.motes) }, () => ({ turn: random() * FULL_TURN, reach: 1.6 + random() * 2.2, late: random() * 0.35 }));
   return {
-    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts + 90,
+    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts + RELEASE_MS,
     paint: (ctx, ms) => {
-      const share = Math.min(1, ms / step.lasts), shown = smooth(step.lasts + 90, step.lasts, ms);
+      const share = Math.min(1, ms / step.lasts), shown = smooth(step.lasts + RELEASE_MS, step.lasts, ms);
       drawShade(ctx, anchor, size * 4, palette.dark, 0.4 * share * shown);
       drawGlow(ctx, anchor, size * (2 + share * 3), palette.body, 0.8 * share * shown);
       drawGlow(ctx, anchor, size * (0.8 + share * 1.4), palette.core, shown * share);
+      if (share === 1) drawGlow(ctx, anchor, size * (3 + 5 * (1 - shown)), palette.core, shown);
       for (const { turn, reach, late } of motes) {
         const drawn = smooth(late, 1, share), far = size * reach * (1 - drawn), angle = turn + step.swirl * drawn * 3.4;
         drawGlow(ctx, { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far }, widenThin(ctx, size * 0.5, 5), palette.core, fadeInOut(share, 1.1, 0.2, 0.2));
@@ -29,6 +31,8 @@ export const paintGather: StepPainter<"gather"> = (step, show, seed) => findAnch
 });
 
 const TRAIL_PARTS = 16;
+/// Снаряд зривається з руки малим і дорогою набирає повної ваги.
+const LEAVES_HAND_SHARE = 0.55;
 
 /// Кожен постріл летить своїм шляхом; хвіст тане від початку, коли голова вже влучила.
 export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
@@ -38,11 +42,11 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
   const start = findHand(show, show.source), palette = show.presentation.palette, goals = listGoals(step, show);
   return goals.map((goal, index): Painting => {
     const flightMs = Math.max(60, findFlightMs(step, measure(show.source!, goal))), findPoint = planPath(step, start, goal, index - (goals.length - 1) / 2, seed + index);
-    const width = step.width * 1.45, lasts = flightMs + step.tailMs;
+    const fullWidth = step.width * 1.45, lasts = flightMs + step.tailMs;
     return {
       layer: "air", startsAt: goal.impactAt - flightMs, lasts,
       paint: (ctx, ms) => {
-        const flown = Math.min(1, ms / flightMs), head = findPoint(flown), fading = smooth(lasts, flightMs, ms);
+        const flown = Math.min(1, ms / flightMs), width = fullWidth * mix(LEAVES_HAND_SHARE, 1, flown), head = findPoint(flown), fading = smooth(lasts, flightMs, ms);
         const tailEnd = Math.min(0.995, Math.max(0, (ms / flightMs - step.tailMs / flightMs * 0.75) / (flown < 1 ? 1 : 1 + (lasts - flightMs) / flightMs * 0.25))), trail = Array.from({ length: TRAIL_PARTS + 1 }, (_, part) => findPoint(mix(flown, tailEnd, part / TRAIL_PARTS)));
         const before = findPoint(Math.max(0, flown - 0.04)), angle = Math.atan2(head.y - before.y, head.x - before.x);
         if (look === "drops") {
@@ -253,18 +257,24 @@ function twistLine(start: Spot, goal: Spot, phase: number, spread: number, reach
 
 /// Спалах світить на все довкола, але ніколи не вибілює мапу.
 const BRIGHTEST_FLASH = 0.55;
+/// Сама ціль блимає лише мить, щоб її обличчя й здоровʼя читалися далі.
+const BLINK_MS = 170;
 
-export const paintFlash: StepPainter<"flash"> = (step, show) => findAnchors(step, show).map((anchor) => ({
+export const paintFlash: StepPainter<"flash"> = (step, show) => findAnchors(step, show).flatMap((anchor): Painting[] => [{
   layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
   paint: (ctx, ms) => {
     const alpha = Math.min(BRIGHTEST_FLASH, 0.2 + step.strength * 0.09) * smooth(step.lasts, 0, ms) ** 1.6, across = Math.min(step.meters, 16) * 1.7;
     drawGlow(ctx, anchor, across, show.presentation.palette.body, alpha);
     drawGlow(ctx, anchor, across * 0.4, show.presentation.palette.core, alpha);
   },
-}));
+}, ...(step.place === "targets" ? [{
+  layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: BLINK_MS,
+  paint: (ctx: CanvasRenderingContext2D, ms: number) => drawGlow(ctx, anchor, anchor.radius * 2.6, show.presentation.palette.core, Math.min(BRIGHTEST_FLASH, 0.15 + step.strength * 0.15) * smooth(BLINK_MS, 0, ms)),
+}] : [])]);
 
 const MOST_SPARKS = 230;
 const PLAIN_REACH_METERS = 1.4;
+const findDebrisColors = ({ dark }: EffectPalette): EffectPalette => ({ core: mixColors(dark, "#d8c8ae", 0.7), body: mixColors(dark, "#8a7a64", 0.65), edge: mixColors(dark, "#4c4136", 0.6), dark: "#0c0a08" });
 
 export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation, { field } = show, isBody = step.place !== "center", scale = isBody ? Math.min(2, findBodyScale(anchor)) : 1;
@@ -273,6 +283,8 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   const spread = isWide ? scatterField(field, launched, random, 0.2) : [];
   const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * opensMs * 0.7, life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
   const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? field.meters : reach * 2.4) * 1.12);
+  /// Важкий уламок падає на півдорозі життя й далі лежить; збитий із землі має її барви.
+  const isHeavy = step.chip !== undefined && step.pull >= 5, chipColors = step.tint === "dark" ? findDebrisColors(palette) : palette;
   type Mote = (typeof motes)[number];
   const place = (mote: Mote, share: number): Spot => {
     const out = easeOut(share), far = farthest * mote.push * out;
@@ -300,7 +312,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         return share > 0 && share < 1 ? [{ mote, share }] : [];
       });
       if (step.chip) {
-        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, share), angle: mote.turn + share * 5, size: Math.max(0.13, step.size * 2.4) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, palette);
+        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: mote.turn + (isHeavy ? easeOut(share * 2) : share) * 5, size: Math.max(0.13, step.size * 2.4) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
         return;
       }
       if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);

@@ -144,11 +144,16 @@ function strokeGrown(ctx: CanvasRenderingContext2D, cracks: readonly Crack[], ms
 const MOST_FISSURES = 9;
 /// Удар лишає окремі дрібні тріщини: одна велика зірка сховала б і мапу, і саме закляття.
 const layCracks = (wash: Wash): WashDrawer => {
-  const { palette, field, opensMs, lasts, random } = wash, reach = Math.min(1.1, field.meters * 0.7), count = Math.min(MOST_FISSURES, Math.max(1, Math.round(measureArea(field) / 12)));
+  const { palette, field, opensMs, lasts, random } = wash, count = Math.min(MOST_FISSURES, Math.max(1, Math.round(field.shape === "line" ? field.meters / 5 : measureArea(field) / 12)));
+  /// Єдина тріщина розходиться з-під самої фігури, тож мусить сягати далі за її край.
+  const reach = count === 1 ? field.meters * 1.15 : Math.min(1.5, field.meters * 0.7);
   const cracks = scatterField(field, count, random, reach).flatMap((spot) => spreadCracks({ ...wash, field: placeField({ shape: "circle", sizeFeet: reach / METERS_PER_FOOT, angle: 0 }, spot) }, 4, reach).map((crack) => ({ ...crack, bornAt: crack.bornAt + opensMs * 3 * findFrontTime(spot.share) })));
+  /// Біля осередку розлом ширший і до країв сходить нанівець.
+  const roots = cracks.map(({ points, bornAt }) => ({ points: points.slice(0, Math.ceil(points.length * 0.45)), bornAt }));
   return (ctx, ms) => {
     const kept = smooth(lasts, lasts * 0.5, ms), heat = smooth(lasts * 0.2, 0, ms);
-    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.05, 1.8, 0.16 * kept], ["#120d0b", 0.03, 1, 0.45 * kept], [palette.body, 0.04, 1.2, 0.5 * heat, true]]);
+    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.1, 2.6, 0.24 * kept], ["#120d0b", 0.055, 1.4, 0.6 * kept], [palette.body, 0.05, 1.4, 0.7 * heat, true]]);
+    strokeGrown(ctx, roots, ms, opensMs, [["#120d0b", 0.12, 2.4, 0.65 * kept], [palette.body, 0.06, 1.6, 0.8 * heat, true]]);
   };
 };
 

@@ -101,6 +101,14 @@ describe("малювання кроків постановки на пласкі
     expect(paintShow(mixed)).toHaveLength(paintShow(show).length);
   });
 
+  it("влучання на мить засвічує саму ціль, а не лише землю під нею", () => {
+    const flash = { kind: "flash", place: "targets", from: "impact", at: 0, strength: 3, meters: 5, lasts: 400 } as const;
+    const [ground, blink] = STEP_PAINTERS.flash!(flash, buildShow("RULES_2014", "fire-bolt"), 1);
+    expect([ground.layer, blink.layer]).toEqual(["ground", "top"]);
+    expect(blink.startsAt).toBe(ground.startsAt);
+    expect(blink.lasts).toBeLessThan(ground.lasts);
+  });
+
   it("вартові обходять фігуру на своєму колі, а вільне коло лишають рівним", () => {
     const figures = [{ angle: 0, far: 3, clear: 1 }, { angle: Math.PI, far: 0, clear: 1 }];
     for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
