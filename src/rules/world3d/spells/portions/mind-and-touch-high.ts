@@ -50,7 +50,7 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     wind("front", "center", 1, 5, 0.5, 900, { to: 1, opensMs: 700, tint: "body" }),
     react("vanish", 1, 3000, { at: 300, course: "down" }),
     ...[300, 2800].map((at) => toss("grain", "targets", "ball", 26, 1.4, 0.06, { at, lasts: 700, pull: 3, tint: "edge" })),
-    summon("wolf", "hide", "targets", 1.2, 2100, { at: 750, opensMs: 350, glow: 0 }),
+    summon("wolf", "hide", "targets", 1.2, 2450, { at: 750, opensMs: 350, glow: 0 }),
     leave("dust", "targets", 1.2, 2800, 700),
   ]),
   "power-word-fortify": enchant(paint("#f2fbff", "#63b7ff", "#2668c4", "#0e2444"), [say("radiant-hit", "center", 0.45), say("shield-glass", "targets", 0.55, { at: 750 }), say("shield-block", "targets", 0.45, { at: 900 })], [
@@ -84,12 +84,12 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     lightUp("targets", 2.4, 2, 500, { at: 1100 }),
   ]),
   "scatter": afflict(paint("#e4fffb", "#3fd2c4", "#1c7a8c", "#08242c"), [say("mist-out", "targets", 0.55), say("spell-pass", "targets", 0.45, { at: 450 }), say("mist-in", "targets", 0.45, { at: 1100 })], [
-    react("shake", 0.6, 900),
-    double("shadow", "targets", "split", [1.1, 0, 0], 1600, { at: 100, pose: "lag", count: 3, opensMs: 900, glow: 0.8 }),
-    rift("slit", "passage", "targets", 0.8, 2, 1500, { at: 500, opensMs: 500 }),
-    coverBody(1700, 800),
-    toss("grain", "targets", "fan", 26, 2, 0.045, { at: 1300, lasts: 800, pull: 5, tint: "edge" }),
-    leave("blown", "targets", 1.4, 2200, 300),
+    react("shake", 0.6, 500),
+    react("vanish", 1, 1500, { at: 550 }),
+    burst("targets", "fan", 44, 6.5, { at: 600, lasts: 650, pull: 1.5, size: 0.028, tint: "edge" }),
+    wind("front", "targets", 1, 2.6, 0.35, 700, { at: 600, to: 0.6, opensMs: 500, tint: "core" }),
+    { ...leave("dust", "targets", 1.5, 2000, 400), at: 1900 },
+    react("flinch", 0.7, 350, { at: 2000 }),
   ]),
   "soul-cage": { ...afflict(paint("#f4fbff", "#c3d2e0", "#5fd8c0", "#1b2830"), [say("spirits-rise", "targets", 0.65), say("shield-glass", "targets", 0.5, { at: 450 })], [
     react("flinch", 0.8, 300),
