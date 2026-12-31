@@ -13,7 +13,7 @@ import { parseCampaignHouseRules } from "@/rules/house-rules";
 import { findViewedSceneId } from "@/rules/game-scenes";
 import { toEntitySlug } from "@/lib/slug-utils";
 import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
-import { isVolumeFromCaster } from "@/rules/world3d/spells/spatial-profile";
+import { findCastShape, isVolumeFromCaster } from "@/rules/world3d/spells/spatial-profile";
 import { takeRolledInitiative } from "@/server/db/game-combat";
 import { applyReviewedHeroDamage, buildHeroDamageReview, changeHeroTargetHitPoints, damageHeroSaveRows, revertHeroHitPoints, type RestoredHero } from "@/server/db/game-hero-damage";
 import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
@@ -143,8 +143,10 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
 function concealCaster(roll: GameRoll): GameRoll {
   const cue = roll.worldCue;
   if (!cue) return roll;
-  const pointsAtCaster = cue.volume && isVolumeFromCaster(cue.ruleset ?? "RULES_2014", cue.spell && toEntitySlug(cue.spell), cue.volume.shape);
-  return { ...roll, worldCue: { ...cue, from: null, volume: pointsAtCaster ? null : cue.volume } };
+  const { area, volume, ...shown } = cue;
+  const [ruleset, spell] = [cue.ruleset ?? "RULES_2014", cue.spell && toEntitySlug(cue.spell)];
+  const isAreaShown = area && !findCastShape(ruleset, spell, area).isFromCaster;
+  return { ...roll, worldCue: { ...shown, from: null, volume: volume && !isVolumeFromCaster(ruleset, spell, volume.shape) ? volume : null, ...(isAreaShown ? { area } : {}) } };
 }
 
 /// Має збігатися з canSeeGameRoll у src/rules/game-roll.ts — тест тримає їх разом.

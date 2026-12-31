@@ -8,7 +8,9 @@ import { MAP_VIEW_WIDTH } from "@/rules/game-grid";
 import { buildStrokePath } from "@/rules/map-strokes";
 import { turnToken } from "@/rules/token-transform";
 import type { MapHistory } from "./map-history";
-import { DrawingLookOptions, DrawingSizeSlider, findDrawingTurn } from "./MapDrawings";
+import { EFFECT_NAMES, EffectMovementOptions } from "./DrawingEffectOptions";
+import { DrawingSizeSlider } from "./DrawingSizeSlider";
+import { DrawingLookOptions, findDrawingTurn } from "./MapDrawings";
 import { DrawTextOptions } from "./MapDrawingText";
 import { HistoryButtons, Stepper, SwitchRow, ToolPanel } from "./MapToolbar";
 import { GroupedTokenFrame, ROTATION_STEP, TokenTransformHandles } from "./TokenTransformControls";
@@ -17,7 +19,8 @@ import { buildFillFields, findFill, type DrawingLook } from "./use-map-drawings"
 import { DELETE_KEYS, useMapKey } from "./use-map-key";
 
 const SHAPE_NAMES: Record<DrawingShape, string> = { line: "Лінія", rect: "Прямокутник", circle: "Коло", polygon: "Багатокутник", text: "Текст" };
-const describeDrawing = (drawing: SceneDrawingView) => (drawing.label ? `Текст «${drawing.label.text}»` : SHAPE_NAMES[drawing.shape]);
+const nameDrawing = ({ shape, effect }: SceneDrawingView) => (effect ? EFFECT_NAMES[effect.kind].label : SHAPE_NAMES[shape]);
+const describeDrawing = (drawing: SceneDrawingView) => (drawing.label ? `Текст «${drawing.label.text}»` : nameDrawing(drawing));
 const TOUCH_WIDTH = 2;
 
 /// Прозорі контури поверх малюнків ловлять дотики: саму лінію пальцем не вцілити.
@@ -82,9 +85,10 @@ export function ChosenDrawingPanel({ drawing, editing, isGm, history }: { drawin
   const range = drawing.label ? DRAWING_TEXT_SIZE : DRAWING_SIZE_RANGE;
   const { rotation } = drawing;
   return (
-    <ToolPanel title={SHAPE_NAMES[drawing.shape]} onClose={() => editing.choose(null)} aside={<HistoryButtons history={history} />}>
+    <ToolPanel title={nameDrawing(drawing)} onClose={() => editing.choose(null)} aside={<HistoryButtons history={history} />}>
       {drawing.label ? <ChosenTextOptions label={drawing.label} onSave={(label) => editing.changeChosen({ label })} /> : null}
-      <DrawingLookOptions shape={drawing.shape} look={look} onChange={changeLook} />
+      <DrawingLookOptions shape={drawing.shape} look={look} effect={drawing.effect} onChange={changeLook} />
+      {drawing.effect ? <EffectMovementOptions effect={drawing.effect} onPreview={(effect) => editing.previewChosen({ effect })} onChange={(effect) => editing.changeChosen({ effect })} /> : null}
       <DrawingSizeSlider size={size} min={range.min} max={range.max} onPreview={(scale) => editing.previewTransform({ scale, rotation })} onCommit={(scale) => editing.changeTransform({ scale, rotation })} />
       <Stepper label="Поворот" value={`${rotation}°`} onStep={(direction) => editing.changeChosen({ rotation: turnToken({ scale: size, rotation }, direction * ROTATION_STEP).rotation })} />
       {isGm ? <SwitchRow label="Сховати від гравців" isChecked={drawing.isHidden} onChange={(isHidden) => editing.changeChosen({ isHidden })} /> : null}

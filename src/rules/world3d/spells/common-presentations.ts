@@ -46,11 +46,11 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
   "moonbeam": present("pillar", MOON, [
     gather(0.18, 16),
-    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", tall: 8, lean: 0, strength: 1, swirl: 0 }),
+    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", at: PILLAR_FALLS, tall: 8, lean: 0, strength: 1, swirl: 0 }),
     leave("pool", "center", 1.9, 4200, 200),
     burst("center", "swirl", 40, 0.35, { lasts: 3600, pull: 0.05, size: 0.018, tint: "core" }),
     lightUp("center", 1.3, 4, 3600),
-  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
+  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS * 2),
   "web": buildZone(paint("#ffffff", "#d9dde4", "#8d94a3", "#7d828c"), "veil-fall", [drawStrands("web", 96, 0.022)]),
   "entangle": buildZone(paint("#b89a6a", "#6b4a2a", "#3a2614", "#150d06"), "step-grass", [
     drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800), burst("center", "ball", 60, 3, { pull: 12, size: 0.06, tint: "edge", chip: "grain", lasts: 900 }),
@@ -97,8 +97,8 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
     gather(0.18, 18),
-    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: 0.3, glow: 0.9, tint: "body", trim: "core" }),
-    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: 0.35, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
+    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: -0.1, glow: 0.9, tint: "body", trim: "core" }),
+    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: -0.05, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
     burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
     { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
     react("flinch", 1, 300, { at: 1150 }),

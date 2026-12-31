@@ -29,7 +29,7 @@ vi.mock("@/lib/components/game/game-roll-publisher", async (load) => ({ ...(awai
 
 import { findCuePresentation } from "@/components/games/world3d/effects/open-effects";
 import MagicSlide from "@/lib/components/characterSheet/slides/MagicSlide";
-import { markOpenWorldScene, publishSpellCast } from "@/lib/components/game/open-room-roll";
+import { markOpenMapScene, markOpenWorldScene, publishSpellCast } from "@/lib/components/game/open-room-roll";
 import { toEntitySlug } from "@/lib/slug-utils";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
@@ -81,7 +81,16 @@ describe("чаклування без кидка", () => {
     expect(readPublication()).toMatchObject({ label: "Щит · слот 1-го рівня", isFromSheet: true, roll: { groups: [], worldCue: { sceneId: SCENE, spell: "Shield", ruleset: "RULES_2014" } } });
   });
 
-  it("без відкритого світу запису немає", async () => {
+  it("на пласкій мапі «Щит» теж бачить увесь стіл, а кидок зброї сцени не несе", async () => {
+    markOpenWorldScene(null);
+    const leaveMap = markOpenMapScene(68);
+    await castShield();
+    await waitFor(() => expect(publishGameRoll).toHaveBeenCalledOnce());
+    leaveMap();
+    expect(readPublication().roll.worldCue).toEqual({ sceneId: 68, from: null, spell: "Shield", volume: null, ruleset: "RULES_2014" });
+  });
+
+  it("без відкритого світу й мапи запису немає", async () => {
     markOpenWorldScene(null);
     await castShield();
     expect(publishGameRoll).not.toHaveBeenCalled();

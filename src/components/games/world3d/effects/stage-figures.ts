@@ -5,6 +5,7 @@ import type { EffectShow, EffectStage } from "./effect-stage";
 import { swarmFigure, type FigureLines } from "./figure-motes";
 import { findChest } from "./find-chest";
 import type { GhostForm } from "./ghost-shapes";
+import { USUAL_HEIGHT } from "./stage-props";
 import { listSpots } from "./stage-spots";
 
 type Stand = { at: Vector3; yaw: number };
@@ -21,7 +22,7 @@ const SWAY_SPEED = 1.7;
 /// Більше за стільки постатей за раз лишаються без задньої грані, щоб запас стрічок не переписав сам себе.
 const DEEP_SPOTS = 3;
 
-const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure> = {
+const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName | "eyes">, Figure> = {
   cage: { draw: (seconds) => drawCage(seconds, 3), stand: standOnFloor, isSpirit: true },
   box: { draw: (seconds) => drawCage(seconds, 0), stand: standOnFloor, isSpirit: true },
   hourglass: { draw: drawHourglass, stand: hoverOverHead, isSpirit: true },
@@ -37,6 +38,7 @@ const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure
 export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureStep) {
   const { form, shift } = step;
   if (form === "hand" || form === "barrel" || form === "daggers") return raiseGhosts(stage, show, step, form);
+  if (form === "eyes") return burnEyes(stage, show, step);
   const { draw, stand, glow = 1.5, jag = 0, isBlunt = false, travel = 0.3, isSpirit = false, sway = 0, depth = 0 } = isGlyphName(form) ? buildGlyphFigure(stage, show, form, step) : FIGURES[form];
   const { colors, roll, isCalm } = show;
   const [core, edge] = step.tint ? [colors[step.tint], colors[step.tint]] : [colors.core, colors.body];
@@ -54,6 +56,43 @@ export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureSte
     const lines = build(0).map(({ points, width }, line) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow: line < backs ? glow * 0.55 : glow, isSpirit }, line < backs ? edge : core, line < backs ? colors.dark : edge));
     stage.follow({ until: when + lasts, step: (now) => build(Math.max(0, now - when)).forEach(({ points }, line) => points.forEach(({ x, y, z }, corner) => stage.ribbons.move(lines[line], CORNERS[corner], x, y, z))) });
     if (isSpirit && !isCalm) swarmFigure(stage, show, { place, foot: findFoot(stage, show, step, at), size: step.size, when, lasts, formsIn: Math.min(FORMS_IN, lasts * 0.4), core, body: edge });
+  }
+}
+
+/// Зіниця від суглоба голови: вбік, вгору й уперед, у метрах дорослого.
+const EYE = { aside: 0.036, up: 0.085, ahead: 0.125 };
+const GLARE_REACH = 0.2;
+
+/// Дві гарячі цятки в очах, тонкий відблиск упоперек і мʼяке світіння, що тане.
+function burnEyes(stage: EffectStage, show: EffectShow, step: FigureStep) {
+  const { colors, roll } = show;
+  const lasts = step.lasts / 1000;
+  for (const { at, when } of listSpots(show, step)) {
+    const actor = stage.findActor(at);
+    const findHead = () => actor?.figure.findJoint?.("head");
+    if (!actor || !findHead()) continue;
+    const scale = actor.figure.height / USUAL_HEIGHT;
+    const findEye = (side: number) => {
+      const head = findHead()!;
+      return new Vector3(EYE.aside * side, EYE.up, EYE.ahead).multiplyScalar(scale).applyQuaternion(head.turn).add(head.spot);
+    };
+    const findGlare = (side: number) => {
+      const { yaw } = stage.base.stage.rig.now;
+      const across = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(GLARE_REACH * step.size);
+      const eye = findEye(side);
+      return [-1, -0.3, 0.3, 1].map((share) => eye.clone().addScaledVector(across, share)) as [Vector3, Vector3, Vector3, Vector3];
+    };
+    const light = { bornAt: when, travel: 0, lasts, seed: roll(), dark: 0 };
+    const orb = (eye: Vector3, width: number, glow: number) => stage.ribbons.draw({ ...light, mode: "orb", points: [eye, eye, eye, eye], width: width * step.size, jag: 1, glow }, colors.core, colors.edge);
+    const eyes = [-1, 1].map((side) => ({
+      side, core: orb(findEye(side), 0.028, 5), bloom: orb(findEye(side), 0.1, 0.9),
+      glare: stage.ribbons.draw({ ...light, mode: "seam", points: findGlare(side), width: 0.007 * step.size, jag: 0, dark: 0.16, glow: 3 }, colors.core, colors.edge),
+    }));
+    stage.follow({ until: when + lasts, step: () => eyes.forEach(({ side, core, bloom, glare }) => {
+      const eye = findEye(side);
+      [core, bloom].forEach((index) => stage.ribbons.move(index, "iA", ...eye.toArray()));
+      findGlare(side).forEach(({ x, y, z }, corner) => stage.ribbons.move(glare, CORNERS[corner], x, y, z));
+    }) });
   }
 }
 

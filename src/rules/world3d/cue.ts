@@ -1,5 +1,6 @@
 import { toEntitySlug } from "@/lib/slug-utils";
 import { isDamageTypeKey } from "@/rules/damage-parts";
+import { parseAreaPlacement, type AreaPlacement } from "@/rules/game-areas";
 import type { DamageTypeKey, Ruleset } from "@/rules/types";
 import { isSpellChoice } from "./spells/spell-choices";
 import { VOLUME_SHAPES, type SpellVolume } from "./volumes";
@@ -8,8 +9,8 @@ import type { Vec3Mm } from "./units";
 import { WALL_POINTS_LIMIT } from "./wall-volume";
 
 /// Де саме у світі сталася дія. Записується поруч із кидком у журнал, тож кожен стіл бачить ту саму постановку в тому самому місці.
-/// volume: null — дія по обраних цілях, без зони. damageType — чим бʼє атака: у самому d20 цього немає. isShot — стріляють, навіть упритул. choice — обраний варіант закляття.
-export type WorldCue = { sceneId: number; from: string | null; spell: string | null; volume: SpellVolume | null; ruleset?: Ruleset; damageType?: DamageTypeKey; isShot?: true; choice?: string };
+/// volume: null — дія по обраних цілях, без зони. damageType — чим бʼє атака: у самому d20 цього немає. isShot — стріляють, навіть упритул. choice — обраний варіант закляття. area — та сама зона на пласкій мапі, де метрів світу немає.
+export type WorldCue = { sceneId: number; from: string | null; spell: string | null; volume: SpellVolume | null; ruleset?: Ruleset; damageType?: DamageTypeKey; isShot?: true; choice?: string; area?: AreaPlacement };
 
 const ACTOR_KEY = /^(hero|creature):[1-9]\d{0,9}$/;
 const SPELL_KEY_LIMIT = 80;
@@ -22,7 +23,8 @@ export function parseWorldCue(value: unknown): WorldCue | null {
   if (volume === undefined || !Number.isInteger(sceneId) || (sceneId as number) <= 0) return null;
   if (from !== null && !(typeof from === "string" && ACTOR_KEY.test(from))) return null;
   if (spell !== null && !(typeof spell === "string" && spell.length > 0 && spell.length <= SPELL_KEY_LIMIT)) return null;
-  return { sceneId: sceneId as number, from, spell, volume, ...(ruleset === "RULES_2014" || ruleset === "RULES_2024" ? { ruleset } : {}), ...(isDamageTypeKey(damageType) ? { damageType } : {}), ...(isShot === true ? { isShot } : {}), ...(isCueChoice(ruleset, spell, choice) ? { choice } : {}) };
+  const area = parseAreaPlacement(value.area);
+  return { sceneId: sceneId as number, from, spell, volume, ...(ruleset === "RULES_2014" || ruleset === "RULES_2024" ? { ruleset } : {}), ...(isDamageTypeKey(damageType) ? { damageType } : {}), ...(isShot === true ? { isShot } : {}), ...(isCueChoice(ruleset, spell, choice) ? { choice } : {}), ...(area ? { area } : {}) };
 }
 
 export const isCueChoice = (ruleset: unknown, spell: unknown, choice: unknown): choice is string =>
