@@ -28,7 +28,7 @@ export function raiseStructure(stage: EffectStage, show: EffectShow, step: Struc
   }
 }
 
-function findFrontYaw({ base }: EffectStage, { origin }: EffectShow, floor: Vector3): number {
+export function findFrontYaw({ base }: EffectStage, { origin }: EffectShow, floor: Vector3): number {
   const way = origin.clone().sub(floor).setY(0);
   if (way.length() < 1) way.copy(base.stage.rig.camera.position).sub(floor).setY(0);
   return Math.atan2(way.x, way.z);

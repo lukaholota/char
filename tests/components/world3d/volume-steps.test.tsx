@@ -56,6 +56,7 @@ const STEPS: [string, EffectStep][] = [
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
+  ["прохід у площині стіни", rift("arch", "passage", "targets", 1, 2, LASTS, { onWall: 0.4 })],
   ...BUILDINGS.map((form): [string, EffectStep] => [`споруда ${form}`, build(form, "targets", 3, 2, LASTS)]),
   ...BODIES.map((matter): [string, EffectStep] => [`тіло ${matter}`, limb("eye", matter, "targets", 1, BODY_LASTS)]),
   ...GROWN.map((form): [string, EffectStep] => [`тіло ${form}`, limb(form, "smoke", "targets", 1, BODY_LASTS)]),

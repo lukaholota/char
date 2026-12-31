@@ -200,6 +200,8 @@ export type RiftStep = Moment & Condition & Place & {
   rise: number; aside?: number;
   /// Наскільки повернутий від камери, радіани; типово 0.3.
   turn?: number;
+  /// Прохід у стіні: стоїть у її площині, на стільки метрів ближче до глядача, ніж її вісь.
+  onWall?: number;
   opensMs: number;
   glow: number;
 };
