@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, FigureStep, SlashStep } from "../effect-steps";
-import { ACID, FLAME, FROST, RADIANT, build, buildZone, burst, circle, enchant, figure, fly, gather, grow, leave, lightUp, paint, present, overgrow, puff, say, tie, toss, drape } from "../presentation-parts";
+import { ACID, FLAME, FROST, RADIANT, build, buildZone, burst, circle, enchant, figure, fly, gather, grow, leave, lightUp, paint, present, overgrow, prop, puff, say, tie, toss, drape } from "../presentation-parts";
 
 const PANE = paint("#ffffff", "#cfe8ff", "#7fa8e0", "#1c2a44");
 const SLATE = paint("#efe6d4", "#a89a86", "#6e6254", "#2c261f");
@@ -33,17 +33,16 @@ const strikeAt = (form: SlashStep["form"], at: number, size: number, lasts: numb
 export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "wall-of-fire": present("zone", FLAME, [
     gather(0.16, 14),
-    ...layRow([-2.2, -0.75, 0.75, 2.2], 50, figure("wave", "center", 0.6, 2000, { stands: "ground", tint: "body" })),
-    ...layRow([-2.4, -1.2, 0, 1.2, 2.4], 90, figure("flame", "center", 0.85, 3600, { at: 350, stands: "floor" })),
-    puff("blaze", "center", 1.6, 3400, 500, { at: 450 }),
+    drape("cloth", "upright", "center", 5.4, 2.4, 4200, { at: 350, motion: "rise", radius: -0.25, tint: "edge", trim: "dark", opacity: 0.9 }),
+    drape("cloth", "upright", "center", 5.1, 1.5, 4100, { at: 450, motion: "rise", radius: 0.15, trim: "dark", opacity: 0.85 }),
+    puff("blaze", "center", 1.2, 3400, 500, { at: 450, strength: 0.4 }),
     burst("center", "rise", 80, 4, { at: 450, lasts: 2400, pull: -1, size: 0.045, tint: "core" }),
     leave("scorch", "center", 2.6, 4200, 500),
+    { ...lightUp("center", 2.2, 7, 3600), at: 400 },
   ], [say("fire-burst", "center", 0.6), say("fire-embers", "center", 0.6, { at: 600 })], 240),
   "wall-of-force": buildZone(PANE, "shield-glass", [
-    ...layRow([-1.45, 0, 1.45], 90, figure("pane", "center", 0.85, 3700, { stands: "floor", tint: "body" })),
-    strikeAt("parry", 420, 1.3, 500), strikeAt("parry", 1500, 0.9, 500),
-    burst("center", "swirl", 24, 1, { at: 300, lasts: 2600, pull: 0, size: 0.03, tint: "core" }),
-    puff("glow", "center", 1.8, 3200, 600, { strength: 0.18, swirl: 0.1 }),
+    prop("page", "glass", "center", "ground", 1.9, 4400, { count: 8, radius: 1.5, motion: "close", opensMs: 700, trim: "edge" }),
+    strikeAt("parry", 900, 1.3, 500), strikeAt("parry", 1900, 0.9, 500),
     lightUp("center", 1.6, 5, 600),
   ]),
   "wall-of-light": present("zone", RADIANT, [
