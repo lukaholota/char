@@ -157,13 +157,15 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     react("flinch", 0.35, 250, { at: 350 }),
     burst("targets", "ball", 8, 1.8, { at: 350, lasts: 350, size: 0.02, tint: "core" }),
   ], [say("spark-gather", "source", 0.45, { from: "start" }), say("pierce-hit", "targets", 0.45, { at: 350 })], 170),
-  "vortex-warp": afflict(paint("#e4fff8", "#38d4c0", "#5c48d0", "#0a1428"), [say("mist-out", "targets", 0.6), say("mist-in", "targets", 0.55, { at: 1300 })], [
-    ...whirl("sand", "targets", 0.7, 2.4, 2200),
-    { kind: "vortex", from: "impact", at: 0, lasts: 1200, place: "targets", turn: 1 },
-    react("lift", 0.8, 1000, { at: 200 }),
-    { kind: "veil", from: "impact", at: 600, lasts: 1500 },
-    { kind: "vortex", from: "impact", at: 1200, lasts: 1100, place: "targets", turn: -1 },
-    wind("spiral", "targets", 3, 0.7, 0.14, 1100, { at: 1200, to: 1.1, turns: 0.9, opensMs: 800, tint: "edge" }),
+  "vortex-warp": afflict(paint("#c4d6ff", "#22347e", "#5a80e8", "#05081a"), [say("mist-out", "targets", 0.6), say("mist-in", "targets", 0.55, { at: 1300 })], [
+    ...whirl("ash", "targets", 0.9, 1.7, 1500),
+    wind("spiral", "targets", 3, 0.9, 0.06, 1100, { to: 0.6, turns: 1.2, opensMs: 800, tint: "edge" }),
+    toss("grain", "targets", "inward", 30, 2.2, 0.07, { lasts: 900, pull: 0, tint: "dark" }),
+    react("shake", 0.8, 600, { at: 200 }),
+    react("vanish", 1, 1400, { at: 700, course: "up" }),
+    lightUp("targets", 3.2, 2.4, 160, { at: 1100 }),
+    toss("grain", "targets", "fan", 24, 2.6, 0.06, { at: 1800, lasts: 700, pull: 6, tint: "dark" }),
+    wind("spiral", "targets", 3, 0.6, 0.06, 900, { at: 1700, to: 1.2, turns: 0.9, opensMs: 500, tint: "edge" }),
   ]),
   "water-breathing": enchant(paint("#eefcff", "#a8d4e8", "#c8545c", "#3c0e18"), [say("mist-in", "targets", 0.45), say("mist-out", "targets", 0.4, { at: 900 }), say("mist-in", "targets", 0.35, { at: 1800 })], [
     pour("runs", "targets", 12, 0.018, 3000, { on: "head", clear: 0.6, foam: 0.3 }),
