@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectSound, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape, prop, build, rift } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lick, lightUp, paint, present, puff, say, toss, drape, prop, build, rift } from "../presentation-parts";
 
 type Shift = NonNullable<FigureStep["shift"]>;
 
@@ -62,10 +62,10 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("leaf", "center", "swirl", 34, 1.2, 0.12, { lasts: 2800, pull: -0.1 }),
   ]),
   "fire-storm": withSounds(buildZone(paint("#fff4b0", "#ff2e08", "#b00800", "#2a0800"), "fire-burst", [
-    ...[-1.4, 0, 1.4].flatMap((ahead, row) => (row % 2 ? [-0.75, 0.75] : [-1.5, 0, 1.5]).map((side) => standGlyph("flame", 0.6, row * 420, 2400, [side, ahead], { tint: row % 2 ? "core" : "body" }))),
+    ...([[0.6, 2], [1.1, 1.8], [1.6, 1.5]] as const).map(([spread, size], wave) => lick("bright", "center", 32, size, spread, 2400, { at: wave * 420 })),
+    { kind: "crack", from: "impact", at: 0, lasts: 3800, course: "outward", ways: 9, meters: 3.4, width: 0.12, ember: 1 },
     ...[0, 420, 840].map((at) => burst("center", "fan", 40, 4.2, { at, lasts: 900, pull: 2, size: 0.07, tint: "edge" })),
     ...[0, 420, 840].map((at) => ({ ...lightUp("center", 3.2, 9, 320), at })),
-    puff("blaze", "center", 2.8, 2200, 900, { at: 600, strength: 0.55 }),
     leave("scorch", "center", 3.4, 4400, 1100),
   ]), say("fire-hit", "center", 0.55, { at: 420 }), say("fire-embers", "center", 0.45, { at: 900 })),
   "forbiddance": withSounds(buildZone(paint("#fff8e0", "#e8c040", "#a07010", "#241a04"), "shield-block", [
@@ -137,12 +137,12 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     { ...lightUp("center", 3.2, 8, 1800), at: 1300 },
     leave("light", "center", 2, 4000, 1600),
   ]), say("weave-cut", "center", 0.5, { at: 750 })),
-  "mordenkainens-sword": withSounds(buildZone(paint("#f0f4ff", "#7890ff", "#5830d0", "#0c0830"), "arcane-gather", [
-    ...([[-1.2, 0], [1.2, 0.2], [0.2, 1.1]] as const).map((shift, index) => standGlyph("pane", 0.45, index * 130, 1000, shift, { motion: "close", tint: index % 2 ? "edge" : "body" })),
-    toss("shard", "center", "inward", 40, 2.6, 0.1, { lasts: 900, pull: 0, tint: "core" }),
-    standGlyph("sword", 1.45, 800, 3000, [0, 0], { motion: "rise", tint: "core" }),
-    slash("parry", 1, 1500, 900),
-    circle("sigil", "center", 1, 4, 2, 3600),
+  "mordenkainens-sword": withSounds(buildZone(paint("#f4faff", "#9cc0ee", "#4a72b8", "#141c34"), "arcane-gather", [
+    burst("center", "inward", 90, 1.8, { lasts: 900, pull: -1.4, size: 0.06, tint: "core" }),
+    prop("sword", "metal", "center", "behind", 2, 3200, { at: 650, motion: "swing", points: "down", tint: "edge", trim: "core", glow: 0.7, ends: "break", opensMs: 300 }),
+    slash("parry", 1.3, 1350, 900),
+    toss("shard", "center", "ball", 30, 3, 0.09, { at: 1400, lasts: 1200, pull: 8, tint: "core" }),
+    { ...lightUp("center", 2.8, 6, 500), at: 1400 },
   ]), say("force-hit", "center", 0.6, { at: 1400 })),
   "move-earth": withSounds(buildZone(paint("#e8c890", "#a87838", "#6c4818", "#241604"), "step-gravel", [
     drape("rock", "plate", "center", 7.5, 7.5, 4600, { motion: "roll", bend: 0.6, opacity: 0.9, tint: "edge", trim: "body" }),
@@ -187,11 +187,13 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("dust", "center", 4.5, 5600, 1400),
   ]), ...[0, 1200, 2400].map((at) => say("lightning-crack", "center", 0.75, { at }))),
   "tashas-bubbling-cauldron": withSounds(buildZone(paint("#fbffa8", "#70d840", "#d06818", "#14240a"), "acid-hit", [
-    standGlyph("cauldron", 1.05, 0, 4200, [0, 0], { motion: "rise", tint: "core" }),
-    ...([[-0.9, 0.1], [-0.45, 0.8], [0.45, 0.8], [0.9, 0.1], [0.3, -0.6], [-0.35, -0.6]] as const).map((shift, index) => standGlyph("bubble", 0.22 + (index % 3) * 0.08, 400 + index * 230, 1700, shift, { motion: "rise", tint: "body" })),
-    ...[-0.6, 0.6].map((side) => standGlyph("flame", 0.35, 700, 3200, [side, -0.5], { tint: "edge" })),
+    prop("orb", "metal", "center", "ground", 1.35, 4600, { motion: "open", lift: 0.2, tint: "dark", trim: "dark", opensMs: 500 }),
+    prop("ring", "metal", "center", "ground", 1.05, 4600, { motion: "open", lift: 1.44, tint: "dark", trim: "dark", opensMs: 500 }),
+    lick("bright", "center", 24, 0.55, 0.75, 4000, { at: 450 }),
+    drape("murk", "plate", "center", 0.92, 0.92, 4000, { at: 400, rise: 1.6, opacity: 1, tint: "body", trim: "core" }),
+    ...[0, 1, 2, 3, 4, 5].map((pop) => prop("orb", "metal", "center", "ground", 0.2, 900, { at: 500 + pop * 420, lift: 1.48, count: 2 + (pop % 3), radius: 0.12 + (pop % 3) * 0.08, motion: "open", tint: "body", trim: "core", glow: 0.3 })),
     burst("center", "rise", 46, 1.4, { at: 500, lasts: 2800, pull: -0.3, size: 0.06, tint: "body" }),
-    puff("blaze", "center", 0.8, 2600, 900, { at: 700, strength: 0.6 }),
+    puff("mist", "center", 1, 2600, 900, { at: 900, strength: 0.4 }),
     leave("slick", "center", 1.3, 4400, 1000),
   ]), say("fire-gather", "center", 0.45, { at: 700 })),
   "temple-of-the-gods": withSounds(buildZone(paint("#fffef0", "#ffe890", "#d0a030", "#3c2c08"), "spirits-rise", [
