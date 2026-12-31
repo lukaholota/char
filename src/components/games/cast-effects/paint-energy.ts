@@ -1,0 +1,340 @@
+import { measure, scatterField, type Spot } from "@/rules/cast-show";
+import { createRandom } from "@/rules/map-effects";
+import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
+import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
+import { drawChip, drawLeaf } from "./chips";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+
+const FULL_TURN = Math.PI * 2;
+
+/// Порошинки кругами стягуються до руки, а жар між ними росте.
+export const paintGather: StepPainter<"gather"> = (step, show, seed) => findAnchors({ ...step, place: "hand" }, show).map((anchor) => {
+  const random = createRandom(seed), size = step.size * findBodyScale(anchor) * 1.25, { palette } = show.presentation;
+  const motes = Array.from({ length: Math.min(40, step.motes) }, () => ({ turn: random() * FULL_TURN, reach: 1.6 + random() * 2.2, late: random() * 0.35 }));
+  return {
+    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts + 90,
+    paint: (ctx, ms) => {
+      const share = Math.min(1, ms / step.lasts), shown = smooth(step.lasts + 90, step.lasts, ms);
+      drawShade(ctx, anchor, size * 4, palette.dark, 0.4 * share * shown);
+      drawGlow(ctx, anchor, size * (2 + share * 3), palette.body, 0.8 * share * shown);
+      drawGlow(ctx, anchor, size * (0.8 + share * 1.4), palette.core, shown * share);
+      for (const { turn, reach, late } of motes) {
+        const drawn = smooth(late, 1, share), far = size * reach * (1 - drawn), angle = turn + step.swirl * drawn * 3.4;
+        drawGlow(ctx, { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far }, widenThin(ctx, size * 0.5, 5), palette.core, fadeInOut(share, 1.1, 0.2, 0.2));
+      }
+    },
+  };
+});
+
+const TRAIL_PARTS = 16;
+
+/// Кожен постріл летить своїм шляхом; хвіст тане від початку, коли голова вже влучила.
+export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
+  if (!show.source) return [];
+  const start = findHand(show, show.source), palette = show.presentation.palette;
+  const goals = show.field ? [{ ...(show.field.shape === "circle" ? show.field.centre : show.field.origin), impactAt: show.schedule.impact }] : listMarks(show, step.when);
+  return goals.map((goal, index): Painting => {
+    const flightMs = Math.max(60, findFlightMs(step, measure(show.source!, goal))), findPoint = planPath(step, start, goal, index - (goals.length - 1) / 2, seed + index);
+    const width = step.width * 1.45, lasts = flightMs + step.tailMs;
+    return {
+      layer: "air", startsAt: goal.impactAt - flightMs, lasts,
+      paint: (ctx, ms) => {
+        const flown = Math.min(1, ms / flightMs), head = findPoint(flown), fading = smooth(lasts, flightMs, ms);
+        const tailEnd = Math.min(0.995, Math.max(0, (ms / flightMs - step.tailMs / flightMs * 0.75) / (flown < 1 ? 1 : 1 + (lasts - flightMs) / flightMs * 0.25))), trail = Array.from({ length: TRAIL_PARTS + 1 }, (_, part) => findPoint(mix(flown, tailEnd, part / TRAIL_PARTS)));
+        drawTrail(ctx, trail, widenThin(ctx, width, 2.6) * (0.3 + 0.7 * fading), step.head, palette, fading);
+        if (flown >= 1) return;
+        const before = findPoint(Math.max(0, flown - 0.04)), angle = Math.atan2(head.y - before.y, head.x - before.x);
+        if (step.path === "arc") drawShade(ctx, { x: head.x, y: mix(start.y, goal.y, flown) }, width * 5, "#000000", 0.35);
+        if (step.carries) drawChip(ctx, step.carries.chip, { ...head, angle: angle + ms / 90, size: step.carries.size * 2.2 }, palette);
+        else HEADS[step.head](ctx, head, angle, widenThin(ctx, width, 3), ms, palette);
+      },
+    };
+  });
+};
+
+const ARC_LIFT = 0.16;
+
+function planPath(step: StepOf<"flight">, start: Spot, goal: Spot, side: number, seed: number): (share: number) => Spot {
+  const [dx, dy] = [goal.x - start.x, goal.y - start.y], length = Math.hypot(dx, dy) || 1, sway = createRandom(seed)() - 0.5;
+  const fan = step.path === "wander" ? Math.sign(side || 1) * Math.min(3, 0.8 + length * 0.13) * (0.6 + Math.abs(side) * 0.45) : 0;
+  return (share) => {
+    const t = Math.max(0, share), bow = 3 * t * (1 - t) ** 2 * 1.9 * fan + Math.sin(t * Math.PI * 3) * (step.path === "wander" ? 0.12 * sway * length ** 0.5 : 0);
+    const lift = step.path === "arc" ? Math.sin(t * Math.PI) * Math.min(3, length * ARC_LIFT) : 0;
+    return { x: start.x + dx * t - dy / length * bow, y: start.y + dy * t + dx / length * bow - lift };
+  };
+}
+
+function drawTrail(ctx: CanvasRenderingContext2D, trail: readonly Spot[], width: number, head: StepOf<"flight">["head"], palette: EffectPalette, alpha: number): void {
+  const passes = head === "void" ? [[4.4, palette.edge, 0.3, true], [2.9, palette.edge, 0.5, true], [1.9, palette.body, 0.8, true], [1.15, palette.dark, 0.95, false]] as const
+    : [[3.8, palette.dark, 0.2, false], [4.6, palette.edge, 0.22, true], [3, palette.edge, 0.42, true], [1.7, palette.body, 0.8, true], [0.8, palette.core, 0.95, true]] as const;
+  ctx.save();
+  const base = ctx.globalAlpha * alpha;
+  for (const [scale, color, strength, isGlow] of passes) {
+    ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
+    ctx.fillStyle = color;
+    ctx.globalAlpha = base * strength;
+    ctx.beginPath();
+    tracePath(ctx, taperRibbon(trail, width * scale / 2));
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const NOSE = [0, 0.7, 0.92, 1];
+/// Стрічка, що від голови сходить на вістря.
+function taperRibbon(trail: readonly Spot[], half: number): Spot[] {
+  const sides = trail.map((spot, part) => {
+    const next = trail[Math.min(trail.length - 1, part + 1)], before = trail[Math.max(0, part - 1)], long = measure(before, next) || 1, wide = half * (1 - part / (trail.length - 1)) ** 0.7 * NOSE[Math.min(part, NOSE.length - 1)];
+    return { spot, x: -(next.y - before.y) / long * wide, y: (next.x - before.x) / long * wide };
+  });
+  return [...sides.map(({ spot, x, y }) => ({ x: spot.x + x, y: spot.y + y })), ...sides.reverse().map(({ spot, x, y }) => ({ x: spot.x - x, y: spot.y - y }))];
+}
+
+type HeadDrawer = (ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, palette: EffectPalette) => void;
+const HEADS: Record<StepOf<"flight">["head"], HeadDrawer> = {
+  flame: (ctx, spot, angle, width, ms, palette) => {
+    const hot = listHotColors(palette);
+    drawGlow(ctx, spot, width * 11, palette.edge, 0.7);
+    stampSprite(ctx, findSprite("tongue", ms / 60, hot), { x: spot.x - Math.cos(angle) * width * 2.4, y: spot.y - Math.sin(angle) * width * 2.4, size: width * 8, stretch: 0.7, angle: angle + Math.PI });
+    stampSprite(ctx, findSprite("flame", ms / 50, hot), { ...spot, size: width * 5, angle: ms / 70 });
+    drawGlow(ctx, spot, width * 4.5, palette.core, 1);
+  },
+  dart: (ctx, spot, angle, width, _, palette) => {
+    const back = { x: spot.x - Math.cos(angle) * width * 6, y: spot.y - Math.sin(angle) * width * 6 };
+    drawGlow(ctx, spot, width * 13, palette.body, 0.75);
+    strokeGlowLine(ctx, [[back, spot]], { width: width * 1.5, palette });
+    drawGlow(ctx, spot, width * 5, palette.core, 1);
+  },
+  /// Темний вузол зі світлою крайкою; перед ним стиснуте повітря.
+  void: (ctx, spot, angle, width, ms, palette) => {
+    const pulse = 1 + 0.12 * Math.sin(ms / 28);
+    drawGlow(ctx, spot, width * 9, palette.body, 0.8);
+    stampSprite(ctx, findSprite("flame", ms / 45, [palette.edge, palette.body, palette.core]), { ...spot, size: width * 5.4 * pulse, angle: ms / 60, alpha: 0.9 });
+    ctx.save();
+    ctx.translate(spot.x, spot.y);
+    ctx.rotate(angle);
+    ctx.fillStyle = palette.dark;
+    ctx.strokeStyle = palette.core;
+    ctx.lineWidth = widenThin(ctx, width * 0.28, 1.6);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, width * 1.35 * pulse, width * 1.05 / pulse, 0, 0, FULL_TURN);
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha *= 0.65;
+    ctx.beginPath();
+    ctx.arc(-width * 0.9, 0, width * 3.4, -0.62, 0.62);
+    ctx.stroke();
+    ctx.restore();
+  },
+  shaft: (ctx, spot, angle, width, _, palette) => {
+    const back = { x: spot.x - Math.cos(angle) * 1.5, y: spot.y - Math.sin(angle) * 1.5 };
+    strokeGlowLine(ctx, [[back, spot]], { width, palette });
+    drawGlow(ctx, spot, width * 7, palette.core, 0.9);
+  },
+  orb: (ctx, spot, _, width, ms, palette) => {
+    drawShade(ctx, spot, width * 8, palette.dark, 0.5);
+    drawGlow(ctx, spot, width * 9, palette.edge, 0.7);
+    stampSprite(ctx, findSprite("flame", 1, listHotColors(palette)), { ...spot, size: width * 4.4, angle: ms / 110 });
+    drawGlow(ctx, spot, width * 4, palette.core, 1);
+  },
+};
+
+export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
+  if (!show.source) return [];
+  const { field, presentation: { palette } } = show, hand = findHand(show, show.source);
+  const goals = step.along === "volume" && field && field.shape !== "circle"
+    ? [{ x: field.origin.x + Math.cos(field.angle) * field.meters, y: field.origin.y + Math.sin(field.angle) * field.meters }]
+    : show.marks.length ? findAnchors({ ...step, place: "targets" }, show) : [field?.centre ?? show.aim];
+  const start = step.along === "volume" && field && field.shape !== "circle" ? field.origin : hand;
+  return goals.filter((goal) => measure(start, goal) > 0.2).map((goal, index) => ({
+    layer: "air", startsAt: findAnchors({ ...step, place: "source" }, show)[0].startsAt, lasts: step.lasts + BEAM_AFTERGLOW_MS,
+    paint: (ctx, ms) => BEAMS[step.path](ctx, { start, goal, ms, step, palette, seed: seed + index * 71 }),
+  }));
+};
+
+const BEAM_AFTERGLOW_MS = 420;
+interface BeamShot { start: Spot; goal: Spot; ms: number; step: StepOf<"beam">; palette: EffectPalette; seed: number }
+
+const strokeSoft = (ctx: CanvasRenderingContext2D, line: readonly Spot[], width: number, color: string, alpha: number, isGlow = false) => {
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.globalAlpha *= alpha;
+  ctx.beginPath();
+  tracePath(ctx, line);
+  ctx.stroke();
+  ctx.restore();
+};
+
+const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot: BeamShot) => void> = {
+  jagged: (ctx, { start, goal, ms, step, palette, seed }) => {
+    const width = widenThin(ctx, step.width * 0.9, 2.6), length = measure(start, goal), jump = Math.floor(Math.min(ms, step.lasts * 0.7) / BOLT_JUMP_MS);
+    const bolt = buildChannel(start, goal, seed + jump * 97), after = smooth(step.lasts + BEAM_AFTERGLOW_MS, step.lasts * 0.6, ms);
+    strokeSoft(ctx, bolt, width * 5, palette.edge, 0.4 * after, true);
+    strokeSoft(ctx, bolt, width * 2, palette.edge, 0.85 * after, true);
+    const live = smooth(step.lasts, step.lasts * 0.62, ms) * (0.75 + 0.25 * Math.sin(ms / 17));
+    strokeGlowLine(ctx, buildBoltTwigs(bolt, step.branches, Math.min(2.6, length * 0.2), seed + jump), { width: width * 0.42, palette, alpha: live * 0.9 });
+    strokeGlowLine(ctx, [bolt], { width, palette, alpha: live });
+  },
+  woven: (ctx, { start, goal, ms, step, palette }) => {
+    const alpha = fadeInOut(ms, step.lasts, 70, step.lasts * 0.5);
+    strokeGlowLine(ctx, [0, 1, 2].map((strand) => twistLine(start, goal, strand / 3 * FULL_TURN + ms / 130, 0.16, Math.min(1, ms / 120))), { width: widenThin(ctx, step.width * 0.9, 1.5), palette, alpha });
+  },
+  vine: (ctx, { start, goal, ms, step, palette }) => {
+    const alpha = smooth(step.lasts, step.lasts * 0.7, ms), grown = easeOut(ms / 260), width = widenThin(ctx, step.width * 1.2, 2.4);
+    for (const strand of [0, 1]) {
+      const line = twistLine(start, goal, strand * Math.PI, 0.2, grown);
+      strokeSoft(ctx, line, width * 2, palette.dark, alpha);
+      strokeSoft(ctx, line, width, palette.edge, alpha);
+      strokeSoft(ctx, line, width * 0.4, palette.body, alpha);
+      line.forEach((spot, index) => index % 5 === 2 && drawLeaf(ctx, { ...spot, angle: index * 2.4 + strand }, 0.26, palette, alpha));
+    }
+  },
+  /// Чорне полумʼя: темна серцевина, язики якої лижуть край світлом.
+  void: (ctx, { start, goal, ms, step, palette, seed }) => {
+    const alpha = smooth(step.lasts, step.lasts * 0.55, ms), reach = easeOut(ms / 160), length = measure(start, goal), angle = Math.atan2(goal.y - start.y, goal.x - start.x), width = widenThin(ctx, step.width * 2.2, 5);
+    const end = { x: mix(start.x, goal.x, reach), y: mix(start.y, goal.y, reach) }, line = buildBolt(start, end, seed + Math.floor(ms / 90), 0.03, 4);
+    strokeSoft(ctx, line, width * 4.2, palette.edge, 0.55 * alpha, true);
+    strokeSoft(ctx, line, width * 2, palette.core, 0.6 * alpha, true);
+    const licks = Math.round(Math.min(26, length * 2.4));
+    for (let lick = 0; lick < licks; lick++) {
+      const along = (lick / licks + ms / 900) % 1, side = lick % 2 ? 1 : -1;
+      if (along > reach) continue;
+      const spot = { x: mix(start.x, goal.x, along) - Math.sin(angle) * side * width * 0.6, y: mix(start.y, goal.y, along) + Math.cos(angle) * side * width * 0.6 };
+      const flame = { ...spot, size: width * (6 + (lick % 3) * 1.5), stretch: 0.62, angle: angle + side * (0.28 + 0.16 * Math.sin(ms / 80 + lick)) };
+      stampSprite(ctx, findSprite("tongue", lick, [palette.core, palette.edge]), { ...flame, size: flame.size * 1.2, alpha: 0.75 * alpha, isGlow: true });
+      stampSprite(ctx, findSprite("tongue", lick, [palette.dark, "#000000"]), { ...flame, alpha });
+    }
+    strokeSoft(ctx, line, width * 1.3, palette.dark, alpha);
+  },
+};
+
+const CHANNEL_KINK_METERS = 1.7;
+/// Прямий канал із дрібним різким зламом: здаля пряма, зблизька зигзаг.
+function buildChannel(start: Spot, goal: Spot, seed: number): Spot[] {
+  const random = createRandom(seed), length = measure(start, goal), parts = Math.max(1, Math.round(length / CHANNEL_KINK_METERS)), aside = Math.min(0.42, length * 0.05);
+  const knots = Array.from({ length: parts + 1 }, (_, part) => {
+    const share = part / parts, away = part === 0 || part === parts ? 0 : (random() - 0.5) * 2 * aside;
+    return { x: mix(start.x, goal.x, share) - (goal.y - start.y) / length * away, y: mix(start.y, goal.y, share) + (goal.x - start.x) / length * away };
+  });
+  return knots.slice(1).flatMap((knot, part) => buildBolt(knots[part], knot, seed + part * 7, 0.2, 3).slice(part ? 1 : 0));
+}
+
+function twistLine(start: Spot, goal: Spot, phase: number, spread: number, reach: number): Spot[] {
+  const [dx, dy] = [goal.x - start.x, goal.y - start.y], length = Math.hypot(dx, dy) || 1, parts = 28;
+  return Array.from({ length: parts + 1 }, (_, part) => {
+    const share = part / parts * reach, away = Math.sin(share * length * 2.2 + phase) * spread * Math.sin(Math.PI * Math.min(1, share * 1.02));
+    return { x: start.x + dx * share - dy / length * away, y: start.y + dy * share + dx / length * away };
+  });
+}
+
+/// Спалах світить на все довкола, але ніколи не вибілює мапу.
+const BRIGHTEST_FLASH = 0.55;
+
+export const paintFlash: StepPainter<"flash"> = (step, show) => findAnchors(step, show).map((anchor) => ({
+  layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
+  paint: (ctx, ms) => {
+    const alpha = Math.min(BRIGHTEST_FLASH, 0.2 + step.strength * 0.09) * smooth(step.lasts, 0, ms) ** 1.6, across = Math.min(step.meters, 16) * 1.7;
+    drawGlow(ctx, anchor, across, show.presentation.palette.body, alpha);
+    drawGlow(ctx, anchor, across * 0.4, show.presentation.palette.core, alpha);
+  },
+}));
+
+const MOST_SPARKS = 230;
+const PLAIN_REACH_METERS = 1.4;
+
+export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
+  const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation, { field } = show, isBody = step.place !== "center", scale = isBody ? Math.min(2, findBodyScale(anchor)) : 1;
+  const isWide = step.place === "center" && field !== null, reach = isWide ? (field.shape === "circle" ? field.meters : field.width / 2) : PLAIN_REACH_METERS * scale;
+  const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), launched = Math.min(MOST_SPARKS, step.amount);
+  const spread = isWide ? scatterField(field, launched, random, 0.2) : [];
+  const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * opensMs * 0.7, life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
+  const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? field.meters : reach * 2.4) * 1.12);
+  type Mote = (typeof motes)[number];
+  const place = (mote: Mote, share: number): Spot => {
+    const out = easeOut(share), far = farthest * mote.push * out;
+    if (step.form === "rise") {
+      const seat = mote.seat ?? { x: anchor.x + Math.cos(mote.turn) * reach * mote.push * 0.75, y: anchor.y + Math.sin(mote.turn) * reach * mote.push * 0.75 };
+      return { x: seat.x + Math.sin(share * 5 + mote.turn) * 0.12, y: seat.y - share * Math.min(2.2, step.speed * 0.6 + 0.4) };
+    }
+    if (step.form === "swirl") {
+      const wide = reach * mote.push * (0.65 + 0.5 * out), angle = mote.turn + share * 4.2;
+      return { x: anchor.x + Math.cos(angle) * wide, y: anchor.y + Math.sin(angle) * wide };
+    }
+    if (step.form === "inward") return { x: anchor.x + Math.cos(mote.turn + share) * reach * 1.7 * mote.push * (1 - out), y: anchor.y + Math.sin(mote.turn + share) * reach * 1.7 * mote.push * (1 - out) };
+    if (step.form === "cone" && isWide && field.shape !== "circle") {
+      const lane = field.shape === "cone" ? 0 : mote.side * field.width, angle = field.angle + (field.shape === "cone" ? mote.side * 0.92 : 0);
+      return { x: field.origin.x + Math.cos(angle) * far - Math.sin(field.angle) * lane, y: field.origin.y + Math.sin(angle) * far + Math.cos(field.angle) * lane };
+    }
+    const angle = step.form === "ball" ? mote.turn : show.towards + mote.side * (step.form === "cone" ? 1.1 : 2.2);
+    return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far };
+  };
+  return {
+    layer: isBody ? findBodyLayer(anchor) : "air", startsAt: anchor.startsAt, lasts: step.lasts,
+    paint: (ctx, ms) => {
+      const flying = motes.flatMap((mote) => {
+        const share = (ms - mote.bornAt) / mote.life;
+        return share > 0 && share < 1 ? [{ mote, share }] : [];
+      });
+      if (step.chip) {
+        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, share), angle: mote.turn + share * 5, size: Math.max(0.13, step.size * 2.4) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, palette);
+        return;
+      }
+      drawStreaks(ctx, flying.map(({ mote, share }) => ({ ...shortenStreak(place(mote, Math.max(0, share - (step.form === "rise" ? 0.17 : 0.07))), place(mote, share)), share })), Math.min(0.05, Math.max(0.03, step.size * 1.1)), palette[step.tint], palette);
+    },
+  };
+});
+
+/// Іскри одного віку малюються одним шляхом: сотня іскор коштує як три лінії.
+const LONGEST_STREAK = 0.6;
+function shortenStreak(from: Spot, to: Spot): { from: Spot; to: Spot } {
+  const long = measure(from, to), kept = Math.min(1, LONGEST_STREAK / Math.max(0.001, long));
+  return { from: { x: mix(to.x, from.x, kept), y: mix(to.y, from.y, kept) }, to };
+}
+
+function drawStreaks(ctx: CanvasRenderingContext2D, streaks: readonly { from: Spot; to: Spot; share: number }[], size: number, tint: string, palette: EffectPalette): void {
+  ctx.save();
+  for (const [youngest, oldest, alpha] of [[0, 0.4, 1], [0.4, 0.7, 0.75], [0.7, 1, 0.35]] as const) {
+    const flying = streaks.filter(({ share }) => share >= youngest && share < oldest);
+    for (const [scale, px, color, strength, isGlow] of [[2.6, 4, palette.edge, 0.45, true], [1.5, 2.2, palette.dark, 0.35, false], [1, 1.5, tint, 1, false]] as const) {
+      const half = widenThin(ctx, size * scale, px) / 2;
+      ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
+      ctx.globalAlpha = alpha * strength;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const { from, to } of flying) {
+        const angle = Math.atan2(to.y - from.y, to.x - from.x);
+        ctx.moveTo(from.x, from.y);
+        ctx.arc(to.x, to.y, half, angle - Math.PI / 2, angle + Math.PI / 2);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+const VORTEX_ARMS = 5;
+
+/// Вир: рукави пари закручуються в точку або розкручуються з неї.
+export const paintVortex: StepPainter<"vortex"> = (step, show) => findAnchors(step, show).map((anchor) => {
+  const { palette } = show.presentation, isWide = step.place === "center" && show.field?.shape === "circle";
+  const reach = isWide ? findStepField(null, anchor, show, false).meters : anchor.radius * 2, vapour = [palette.edge, palette.body, palette.core];
+  return {
+    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
+    paint: (ctx, ms) => {
+      const share = ms / step.lasts, shown = fadeInOut(ms, step.lasts, step.lasts * 0.2, step.lasts * 0.4), wide = reach * (step.turn === 1 ? 1.15 - share * 0.8 : 0.35 + share * 0.8);
+      const findArm = (arm: number, along: number) => {
+        const angle = arm / VORTEX_ARMS * FULL_TURN + step.turn * (along * 2.4 + share * 5), far = wide * (0.12 + along * 0.88);
+        return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far, angle };
+      };
+      for (let arm = 0; arm < VORTEX_ARMS; arm++) for (const along of [0.35, 0.6, 0.85]) {
+        const spot = findArm(arm, along);
+        stampSprite(ctx, findSprite("mist", arm, vapour), { ...spot, size: wide * (0.5 + along * 0.55), stretch: 0.42, angle: spot.angle + Math.PI / 2, alpha: 0.72 * shown });
+      }
+      strokeGlowLine(ctx, Array.from({ length: VORTEX_ARMS }, (_, arm) => Array.from({ length: 12 }, (_, part) => findArm(arm + 0.4, part / 11))), { width: widenThin(ctx, 0.03, 1), palette, alpha: 0.55 * shown });
+    },
+  };
+});

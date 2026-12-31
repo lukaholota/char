@@ -1,0 +1,162 @@
+import { scatterField, turnPoint, type CastField, type Spot } from "@/rules/cast-show";
+import { createRandom } from "@/rules/map-effects";
+import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
+import { drawFire, drawGlow, drawShade, findSprite, mix, mixColors, smooth, SPRITE_VARIANTS, stampSprite, type EffectPalette } from "./effect-brushes";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, measureArea, type Painting, type StepOf, type StepPainter } from "./painting";
+
+type CloudStep = StepOf<"cloud">;
+interface Puff extends Spot { share: number; bornAt: number; size: number; turn: number; drift: number; variant: number }
+interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean }
+type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
+
+const MOST_PUFFS = 60;
+/// Хмара на тілі не сміє сховати фігуру.
+const BODY_DENSITY = 0.6;
+
+export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor): Painting[] => {
+  const isBody = step.place !== "center";
+  const field = findStepField(step.meters, anchor, show, isBody);
+  /// Крок крізь туман: пара біля старого місця не розходиться, а змикається.
+  const isClosing = show.presentation.recipe === "step" && step.place === "source";
+  const cloud: Cloud = { isClosing, step, field, puffs: scatterPuffs(step, field, seed + anchor.index * 37).map((puff) => (isBody ? clearFace(puff, anchor) : puff)), palette: show.presentation.palette, density: Math.min(1, 0.55 + step.strength * 0.4) };
+  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }] as const;
+  return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => CLOUDS[step.look](ctx, ms, { ...cloud, density: cloud.density * density }) }));
+});
+
+/// На тілі хмара тримається краю фігури, щоб обличчя лишалося видним.
+function clearFace(puff: Puff, { x, y, radius }: Spot & { radius: number }): Puff {
+  const away = Math.hypot(puff.x - x, puff.y - y) || 0.01, pushed = Math.max(away, radius * 0.8);
+  return { ...puff, x: x + (puff.x - x) / away * pushed, y: y + (puff.y - y) / away * pushed, size: Math.min(puff.size, radius * 1.15) };
+}
+
+function scatterPuffs({ opensMs, look }: CloudStep, field: CastField, seed: number): Puff[] {
+  const random = createRandom(seed), area = measureArea(field), isFine = look === "jet" || look === "frost";
+  const count = Math.round(Math.min(MOST_PUFFS, Math.max(9, area * 0.85)));
+  const size = Math.sqrt(area / count) * (isFine ? 2.3 : 2.7);
+  return scatterField(field, count, random, size * 0.3).map((spot) => ({
+    ...spot, bornAt: opensMs * findFrontTime(spot.share), size: size * (0.75 + random() * 0.55), turn: random() * Math.PI * 2, drift: random() - 0.5, variant: Math.floor(random() * 4),
+  }));
+}
+
+/// Клуб вилітає з початку зони й осідає на своєму місці, а далі повільно крутиться довкола центру.
+function carryPuff({ x, y, bornAt }: Puff, ms: number, { field, step }: Cloud, travelMs = 260): Spot {
+  const share = easeOut((ms - bornAt + travelMs) / travelMs), start = field.origin;
+  const flown = { x: mix(start.x, x, share), y: mix(start.y, y, share) };
+  const spin = step.swirl * ms / 1000 * 0.55;
+  if (!spin || field.shape !== "circle") return flown;
+  const turned = turnPoint(flown.x - start.x, flown.y - start.y, spin);
+  return { x: start.x + turned.x, y: start.y + turned.y };
+}
+
+const drawFireball: CloudDrawer = (ctx, ms, cloud) => {
+  const { step: { lasts, opensMs }, field, puffs, palette, density } = cloud, hot = listHotColors(palette);
+  const cooled = [palette.dark, palette.edge, palette.body], soot = [mixColors(palette.dark, "#000000", 0.35), mixColors(palette.dark, "#cbbfb2", 0.45)];
+  const burnsMs = lasts * 0.52, across = field.shape === "circle" ? field.meters * 2 : field.meters;
+  const opened = easeOut(ms / Math.max(1, opensMs));
+  drawShade(ctx, field.centre, across * 1.25 * opened, palette.dark, 0.35 * smooth(lasts, burnsMs, ms));
+  for (const puff of puffs) {
+    const age = ms - puff.bornAt, coolsAt = burnsMs * (0.55 + (puff.variant + 1) * 0.12);
+    if (age <= 0) continue;
+    const spot = carryPuff(puff, ms, cloud);
+    const smoke = smooth(coolsAt * 0.5, coolsAt * 1.3, age) * smooth(lasts - puff.bornAt, lasts * 0.5, age) * 0.5 * density;
+    stampSprite(ctx, findSprite("smoke", puff.variant, soot), { x: spot.x, y: spot.y - age / 1000 * 0.35, size: puff.size * (1 + age / lasts * 0.7), angle: puff.turn + puff.drift * age / 1200, alpha: smoke });
+  }
+  for (const puff of puffs) {
+    const age = ms - puff.bornAt, coolsAt = burnsMs * (0.55 + (puff.variant + 1) * 0.12);
+    if (age <= 0 || age > coolsAt * 1.5) continue;
+    const spot = carryPuff(puff, ms, cloud), cooling = smooth(coolsAt * 0.62, coolsAt * 1.1, age), size = puff.size * (0.65 + 0.5 * easeOut(age / 300)), angle = puff.turn + puff.drift * age / 300;
+    const alpha = smooth(coolsAt * 1.5, coolsAt * 0.8, age) * density;
+    stampSprite(ctx, findSprite("flame", puff.variant, cooled), { ...spot, size, angle, alpha: alpha * cooling });
+    stampSprite(ctx, findSprite("flame", puff.variant, hot), { ...spot, size, angle, alpha: alpha * (1 - cooling) });
+  }
+  if (field.shape === "circle") {
+    const rim = smooth(opensMs * 2.6, opensMs * 0.8, ms), wide = across / 2 * opened;
+    stampSprite(ctx, findSprite("ring", 1, hot), { ...field.centre, size: across * 1.12 * opened, angle: ms / 900, alpha: rim * 0.45 });
+    for (let index = 0; index < RIM_TONGUES; index++) {
+      const uneven = Math.sin(index * 5.3), angle = (index + uneven * 0.3) / RIM_TONGUES * Math.PI * 2 + ms / 2600, far = wide * (0.9 + uneven * 0.07);
+      stampSprite(ctx, findSprite("tongue", index % SPRITE_VARIANTS, hot), { x: field.centre.x + Math.cos(angle) * far, y: field.centre.y + Math.sin(angle) * far, size: wide * (0.62 + uneven * 0.2), stretch: 0.6, angle: angle + uneven * 0.5, alpha: rim * 0.8, isGlow: index % 2 === 0 });
+    }
+  }
+  drawGlow(ctx, field.centre, across * 1.1 * opened, palette.body, 0.5 * smooth(burnsMs * 1.2, opensMs * 0.4, ms));
+  drawGlow(ctx, field.origin, across * 0.55 * opened, palette.core, 0.85 * smooth(burnsMs * 0.7, 0, ms));
+};
+
+/// Зона горить і далі: ватри займаються одна за одною вслід за хвилею.
+const drawBlaze: CloudDrawer = (ctx, ms, { step: { lasts }, puffs, palette, density }) => {
+  for (const puff of [...puffs].sort((left, right) => left.y - right.y)) {
+    const age = ms - puff.bornAt;
+    if (age > 0) drawFire(ctx, { x: puff.x, y: puff.y, size: puff.size * 0.62, seed: puff.variant + Math.round(puff.turn * 10) }, ms, palette, fadeInOut(age, lasts - puff.bornAt, 200, 500) * density);
+  }
+};
+
+const RIM_TONGUES = 19;
+const JET_CYCLE_MS = 420;
+
+/// Струмінь бʼє з початку зони весь час показу: клуби народжуються в руках і гаснуть біля краю.
+const drawJet: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, puffs, palette, density }) => {
+  const hot = listHotColors(palette), closes = smooth(lasts, lasts - 350, ms);
+  drawGlow(ctx, field.centre, field.meters * 1.5, palette.edge, 0.35 * closes * smooth(0, opensMs, ms));
+  for (const puff of puffs) {
+    const share = (ms / JET_CYCLE_MS + puff.turn) % 1, reach = share * Math.min(1, ms / opensMs * 1.2);
+    const edge = { x: field.origin.x + (puff.x - field.origin.x) / Math.max(0.2, puff.share), y: field.origin.y + (puff.y - field.origin.y) / Math.max(0.2, puff.share) };
+    const spot = { x: mix(field.origin.x, edge.x, reach), y: mix(field.origin.y, edge.y, reach) };
+    const angle = Math.atan2(edge.y - field.origin.y, edge.x - field.origin.x), alpha = fadeInOut(share, 1, 0.12, 0.45) * closes * density;
+    stampSprite(ctx, findSprite("flame", puff.variant, hot), { ...spot, size: puff.size * (0.35 + share), angle: puff.turn + share, alpha });
+    stampSprite(ctx, findSprite("tongue", puff.variant, hot), { ...spot, size: puff.size * (0.6 + share * 1.3), stretch: 0.5, angle, alpha, isGlow: true });
+  }
+};
+
+const pullTo = (goal: Spot, spot: Spot, share: number): Spot => ({ x: mix(spot.x, goal.x, share), y: mix(spot.y, goal.y, share) });
+
+/// Клуби туману, інею й мороку: зʼявляються з хвилею, поволі крутяться й тануть кожен у свій час.
+function drawVapour(ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud, look: "mist" | "smoke", colors: readonly string[], strength: number): void {
+  const { step: { lasts }, field, puffs, density, isClosing } = cloud, closed = isClosing ? smooth(lasts * 0.12, lasts * 0.75, ms) : 0;
+  for (const puff of puffs) {
+    const age = ms - puff.bornAt, life = lasts - puff.bornAt - puff.variant * lasts * 0.06;
+    if (age <= 0) continue;
+    stampSprite(ctx, findSprite(look, puff.variant, colors), {
+      ...pullTo(field.centre, carryPuff(puff, ms, cloud, 420), closed), size: puff.size * (0.7 + 0.5 * easeOut(age / 700)) * (1 - closed * 0.75), angle: puff.turn + puff.drift * ms / 900,
+      alpha: fadeInOut(age, life, Math.min(260, life * 0.2), life * 0.5) * density * strength,
+    });
+  }
+}
+
+const drawMist: CloudDrawer = (ctx, ms, cloud) => drawVapour(ctx, ms, cloud, "mist", [cloud.palette.edge, cloud.palette.body, cloud.palette.core], 0.9);
+const drawMurk: CloudDrawer = (ctx, ms, cloud) => {
+  const { palette, field, step } = cloud;
+  drawShade(ctx, field.centre, field.meters * (field.shape === "circle" ? 2.1 : 1.3), palette.dark, 0.5 * fadeInOut(ms, step.lasts, step.opensMs, step.lasts * 0.4) * cloud.density);
+  drawVapour(ctx, ms, cloud, "smoke", [palette.dark, mixColors(palette.dark, palette.edge, 0.45), mixColors(palette.edge, palette.body, 0.35)], 1);
+};
+const drawFrostBreath: CloudDrawer = (ctx, ms, cloud) => {
+  const { palette, field, step: { opensMs, lasts } } = cloud;
+  drawVapour(ctx, ms, cloud, "mist", [palette.edge, palette.body, palette.core], 0.85);
+  drawGlow(ctx, field.origin, field.meters * 0.5, palette.core, 0.6 * smooth(opensMs, 0, ms) * smooth(lasts, 0, ms));
+};
+
+const drawRadiance: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, puffs, palette, density }) => {
+  const shown = fadeInOut(ms, lasts, Math.min(300, opensMs + 60), lasts * 0.55) * density, across = field.shape === "circle" ? field.meters * 2 : field.meters;
+  drawShade(ctx, field.centre, across * 1.15, palette.dark, 0.3 * shown);
+  drawGlow(ctx, field.centre, across * 1.3, palette.edge, 0.55 * shown);
+  drawGlow(ctx, field.centre, across * 0.75, palette.body, 0.6 * shown);
+  for (const puff of puffs) {
+    const age = ms - puff.bornAt, twinkle = 0.55 + 0.45 * Math.sin(ms / 130 + puff.turn * 9);
+    if (age > 0) drawGlow(ctx, { x: puff.x, y: puff.y - age / 1000 * 0.4 }, puff.size * 0.8, puff.variant % 2 ? palette.body : palette.core, 0.42 * shown * twinkle);
+  }
+};
+
+/// Стовп згори — це колодязь світла: щільний диск, гострий обідок і промені, що звужуються до середини, поки світло падає.
+const drawPillar: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, palette, density }) => {
+  const landed = easeOut(ms / Math.max(1, opensMs)), shown = smooth(0, opensMs * 0.5, ms) * smooth(lasts, lasts * 0.55, ms) * density, across = field.meters * 2;
+  const tight = across * (1.7 - 0.7 * landed);
+  drawShade(ctx, field.centre, tight * 1.5, palette.dark, 0.45 * shown);
+  drawGlow(ctx, field.centre, tight * 1.55, palette.edge, 0.6 * shown);
+  stampSprite(ctx, findSprite("ring", 2, listHotColors(palette)), { ...field.centre, size: tight * 1.1, angle: ms / 1400, alpha: shown });
+  drawGlow(ctx, field.centre, tight * 1.05, palette.body, 0.9 * shown);
+  drawGlow(ctx, field.centre, tight * 0.7, palette.core, 0.9 * shown);
+  for (let ray = 0; ray < 9; ray++) {
+    const angle = ray / 9 * Math.PI * 2 + ms / 2600, reach = tight * (0.42 + 0.1 * Math.sin(ms / 180 + ray * 2.3));
+    stampSprite(ctx, findSprite("tongue", ray, listHotColors(palette)), { x: field.centre.x + Math.cos(angle) * reach, y: field.centre.y + Math.sin(angle) * reach, size: tight * 0.5, stretch: 0.35, angle: angle + Math.PI, alpha: 0.65 * shown, isGlow: true });
+  }
+};
+
+const CLOUDS: Record<CloudStep["look"], CloudDrawer> = { fire: drawFireball, blaze: drawBlaze, jet: drawJet, frost: drawFrostBreath, mist: drawMist, murk: drawMurk, glow: drawRadiance, pillar: drawPillar };

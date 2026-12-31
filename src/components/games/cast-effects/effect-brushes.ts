@@ -95,6 +95,11 @@ function lightFromAbove(noise: (x: number, y: number) => number, size: number): 
 
 const readHex = (hex: string): [number, number, number] => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)) as [number, number, number];
 
+const measureLight = (hex: string): number => {
+  const [red, green, blue] = readHex(hex);
+  return red * 0.3 + green * 0.59 + blue * 0.11;
+};
+
 export function mixColors(from: string, to: string, share: number): string {
   const [first, second] = [readHex(from), readHex(to)];
   return `#${first.map((channel, index) => Math.round(mix(channel, second[index], share)).toString(16).padStart(2, "0")).join("")}`;
@@ -214,12 +219,14 @@ export interface FireSpot extends Spot { size: number; seed: number }
 
 const FLAME_LIFE_MS = 780;
 const FLAMES_PER_SPOT = 8;
+/// Чорне полумʼя має темне тіло й світлу крайку, тому не світить додаванням.
+const BLACK_FIRE_LIGHT = 60;
 
 /// Жива ватра: жар унизу, язики, що здіймаються до верху мапи й тануть. `size` — діаметр підніжжя.
 export function drawFire(ctx: CanvasRenderingContext2D, { x, y, size, seed }: FireSpot, ms: number, palette: EffectPalette, alpha = 1): void {
-  const hot = [palette.edge, palette.body, palette.core], flicker = 0.86 + 0.14 * Math.sin(ms / 63 + seed) * Math.sin(ms / 41 + seed * 2);
+  const isBlack = measureLight(palette.body) < BLACK_FIRE_LIGHT, hot = isBlack ? [mixColors(palette.edge, palette.core, 0.35), palette.edge, palette.body, palette.dark] : [palette.edge, palette.body, palette.core], flicker = 0.86 + 0.14 * Math.sin(ms / 63 + seed) * Math.sin(ms / 41 + seed * 2);
   drawShade(ctx, { x, y }, size * 1.5, palette.dark, 0.25 * alpha);
-  drawGlow(ctx, { x, y }, size * 2.5, palette.edge, 0.4 * alpha * flicker);
+  drawGlow(ctx, { x, y }, size * (isBlack ? 1.9 : 2.5), palette.edge, (isBlack ? 0.75 : 0.4) * alpha * flicker);
   stampSprite(ctx, findSprite("flame", seed, hot), { x, y, size: size * 1.15, angle: seed + Math.sin(ms / 400 + seed) * 0.2, alpha });
   for (let index = 0; index < FLAMES_PER_SPOT; index++) {
     const turn = ms / FLAME_LIFE_MS + index / FLAMES_PER_SPOT + (seed % 7) * 0.13, life = turn % 1, born = Math.floor(turn) * FLAMES_PER_SPOT + index;
@@ -227,8 +234,8 @@ export function drawFire(ctx: CanvasRenderingContext2D, { x, y, size, seed }: Fi
     const rise = size * (0.12 + life * 0.75);
     stampSprite(ctx, findSprite("tongue", born, hot), {
       x: x + side * size * (1 - life * 0.6), y: y - rise, size: tall * (0.75 + life * 0.35), stretch: 0.85 * (1 - life * 0.45),
-      angle: -Math.PI / 2 + lean + Math.sin(ms / 170 + born) * 0.16, alpha: smooth(0, 0.18, life) * smooth(1, 0.45, life) * alpha, isGlow: index % 3 === 0,
+      angle: -Math.PI / 2 + lean + Math.sin(ms / 170 + born) * 0.16, alpha: smooth(0, 0.18, life) * smooth(1, 0.45, life) * alpha, isGlow: !isBlack && index % 3 === 0,
     });
   }
-  drawGlow(ctx, { x, y: y - size * 0.1 }, size * 0.8, palette.core, 0.4 * alpha * flicker);
+  if (!isBlack) drawGlow(ctx, { x, y: y - size * 0.1 }, size * 0.8, palette.core, 0.4 * alpha * flicker);
 }
