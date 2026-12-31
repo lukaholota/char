@@ -12,7 +12,8 @@ const PAINTERS: Record<LastingEffectKind, PaintEffect> = { fire: paintFire, ligh
 const FRAME_MS = 1000 / 16;
 /// Поки мапу рухають, готове полотно їде й масштабується разом із нею, тож перемальовуємо рідше.
 const MOVING_FRAME_MS = 110;
-const SCREEN_FRAME_MS = 1000 / 60;
+/// Пауза кінчається посеред кадру екрана: ціле віднімання малювало б 20 разів на секунду замість 16.
+const HALF_SCREEN_FRAME_MS = 1000 / 120;
 const STILL_MS = 1700;
 const MOST_PIXELS = 1_800_000;
 const SHARPEST = 2;
@@ -115,7 +116,7 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
   const step = (now: number) => {
     frame = 0;
     if (stillness.matches) return void paint(STILL_MS);
-    if (isOutOfSight(viewport) || paint(now)) pause = window.setTimeout(rest, (now - movedAt < MOVING_FRAME_MS ? MOVING_FRAME_MS : FRAME_MS) - SCREEN_FRAME_MS);
+    if (isOutOfSight(viewport) || paint(now)) pause = window.setTimeout(rest, (now - movedAt < MOVING_FRAME_MS ? MOVING_FRAME_MS : FRAME_MS) - HALF_SCREEN_FRAME_MS);
   };
   const wake = () => {
     if (!frame && !pause) frame = requestAnimationFrame(step);
