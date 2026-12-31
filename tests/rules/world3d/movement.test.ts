@@ -3,7 +3,7 @@ import { findActorBody } from "@/rules/world3d/actor-body";
 import { findMoveAbility } from "@/rules/world3d/movement/ability";
 import { findJumpReach, RUN_UP_MM } from "@/rules/world3d/movement/jump";
 import { listSamples } from "@/rules/world3d/movement/line";
-import { checkPlace, checkTeleport, findFall, findFreePlace, findGroupPlaces, findPushEnd } from "@/rules/world3d/movement/place";
+import { checkPlace, checkTeleport, findFall, findFreePlace, findGroupPlaces, findPushEnd, settlePlace } from "@/rules/world3d/movement/place";
 import { finishSteps } from "@/rules/world3d/movement/steps";
 import { StepQueue } from "@/rules/world3d/movement/step-queue";
 import { findPaintCode, type WallNode, type WorldNode } from "@/rules/world3d/nodes";
@@ -262,6 +262,20 @@ describe("місце, штовхання, падіння, загін", () => {
     expect(listShown(9.4, 9.6, 10.4, 19.4, 19.6)).toEqual([["9 фт", 0], ["10 фт", 1], ["10 фт", 1], ["19 фт", 1], ["20 фт", 2]]);
     expect(listShown(199.4, 199.6, 210, 500)).toEqual([["199 фт", 19], ["200 фт", 20], ["210 фт", 20], ["500 фт", 20]]);
     expect(findFall(space, [90_000, 1000, 0])).toBeNull();
+  });
+
+  it("фігура з руки майстра стає поруч, коли влучили в стіну чи в чужу фігуру, а відмова каже чому", () => {
+    expect(settlePlace(space, [0, 0, -5000], HERO)).toMatchObject({ ok: true, place: { at: [0, 0, -5000], supportId: "floor" } });
+    const beside = settlePlace(space, [-3700, 0, 0], HERO);
+    expect(beside.ok && beside.place.at[0]).toBeGreaterThan(-3500);
+    expect(settlePlace(space, [-4000, 0, 0], HERO)).toMatchObject({ ok: true, place: { supportId: "floor" } });
+    const near = settlePlace(space, [0, 0, -5000], HERO, [foe([0, 0, -5000])]);
+    expect(near.ok && findDistanceMm(near.place.at, [0, 0, -5000])).toBeGreaterThanOrEqual(750);
+    expect(settlePlace(space, [0, 9000, 0], HERO)).toEqual({ ok: false, reason: "invalid" });
+    const cupboard = buildWorldSpace([slab("shelf", [0, 0, 0], [900, 300, 900])]);
+    expect(settlePlace(cupboard, [0, 0, 0], HERO, [foe([0, 0, 0])])).toEqual({ ok: false, reason: "occupied" });
+    const cell = buildWorldSpace([FLOOR, slab("ceiling", [0, 1500, 0], [9000, 300, 9000])]);
+    expect(settlePlace(cell, [0, 0, 0], HERO)).toEqual({ ok: false, reason: "blocked" });
   });
 
   it("вільне місце шукає в тій самій кімнаті, загін не стає один на одного", () => {

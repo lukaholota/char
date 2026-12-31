@@ -129,6 +129,8 @@ export type WorldActorView = {
   isHeld?: true;
   move: WorldActorMove | null;
 };
+/// Який вигляд матиме той, кого майстер ще тільки несе на сцену.
+export type WorldNewcomer = Pick<WorldActorView, "size" | "look" | "model" | "creature" | "hoverMm" | "aura">;
 /// spentMm — пройдене за хід, dashes — зроблені ривки; обидва бачить лише той, хто цим учасником керує.
 export type WorldTurnView = { key: string; spentMm: number; dashes: number };
 export type WorldSnapshot = {

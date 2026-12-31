@@ -12,6 +12,7 @@ import { GameAvatar } from "../../GameAvatar";
 import { ToolPanel } from "../../MapToolbar";
 import { QuickNpcDialog } from "../../QuickNpcDialog";
 import { listWorldPeople, type WorldPerson } from "../actors/people";
+import { FormNote } from "../FormNote";
 import { LootPlacing } from "../loot/LootPlacing";
 import type { WorldHudStore } from "../session/world-hud-store";
 import type { WorldSession } from "../session/world-session";
@@ -77,12 +78,12 @@ function Waiting({ view, session, hud }: Pick<Props, "view" | "session" | "hud">
         <Button type="button" variant="outline" className="h-11 w-full" disabled={isBusy} onClick={() => void session.hands.send({ kind: "enter" })}>Поставити всіх героїв на мапу</Button>
       ) : null}
       <ul>
-        {waiting.map(({ key, name, imageUrl }) => {
+        {waiting.map(({ key, name, imageUrl, form }) => {
           const isPlacing = placingKey === key;
           return (
             <li key={key} className="flex min-h-12 items-center gap-2.5 text-sm">
               <GameAvatar src={imageUrl} name={name} className="h-9 w-9" />
-              <span className="min-w-0 flex-1 truncate text-slate-200">{name}</span>
+              <span className="min-w-0 flex-1 text-slate-200"><span className="block truncate">{name}</span><FormNote form={form} /></span>
               <button type="button" aria-label={`Поставити «${name}»`} aria-pressed={isPlacing} onClick={() => session.hands.startPlacing(isPlacing ? null : key)} className={cn("h-11 shrink-0 rounded-xl px-2 text-sm text-arcane-200 hover:bg-white/10", FOCUS, isPlacing && "bg-arcane-300/20 text-arcane-100 ring-1 ring-inset ring-arcane-300/60")}>Поставити</button>
             </li>
           );

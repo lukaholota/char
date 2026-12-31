@@ -39,7 +39,7 @@ function openAim(cast: AreaCast, others: CrewActor[], { isGm = false, first = fe
   aim.start(cast, caster, first);
   const under: { picked: Picked[]; point: Vec3Mm } = { picked: [], point: feet(0) };
   const hands = new WorldHands({
-    aim, stage, hud: createWorldHudStore(), host: document.body, crew: { list: () => people, find: (key: string | null) => people.find((actor) => actor.key === key) ?? null, mark: () => {} } as unknown as ActorCrew,
+    aim, stage, hud: createWorldHudStore(), host: document.body, overlay: document.createElement("div"), crew: { list: () => people, find: (key: string | null) => people.find((actor) => actor.key === key) ?? null, mark: () => {} } as unknown as ActorCrew,
     picker: { listAll: () => under.picked, findPoint: () => under.point }, sync: { document: { nodes: [] }, snapshot: null }, navigator: {},
     findOwnKey: () => "hero:1", listThings: () => [], readSize: () => ({ width: 800, height: 600 }),
   } as unknown as ConstructorParameters<typeof WorldHands>[0]);

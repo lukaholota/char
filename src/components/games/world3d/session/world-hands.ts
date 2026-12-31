@@ -1,8 +1,9 @@
 import { findLadderEnd } from "@/rules/world3d/movement/walk-graph";
 import { toast } from "sonner";
+import type { Vector3 } from "three";
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { cancelMapTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
-import type { WorldActorRef, WorldMoveResult } from "@/rules/world3d/protocol";
+import type { WorldActorRef, WorldMoveResult, WorldNewcomer } from "@/rules/world3d/protocol";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import { canTouchThing } from "@/rules/world3d/combat/touch";
 import { isLootThing, listLootOf } from "@/rules/world3d/loot";
@@ -14,6 +15,7 @@ import type { ActorCrew, CrewActor } from "../actors/actor-crew";
 import { listHazardRisks } from "../staging/plan-risks";
 import type { WorldStage } from "../world-stage";
 import { canUseHands } from "./can-lead";
+import { HeldActor } from "./held-actor";
 import { isSceneFighting } from "./scene-fight";
 import type { WorldAim } from "./world-aim";
 import { WorldGroup } from "./world-group";
@@ -26,8 +28,9 @@ import { WorldRoute } from "./world-route";
 import type { WorldOrder, WorldSync } from "./world-sync";
 
 type Kit = {
-  stage: WorldStage; crew: ActorCrew; picker: WorldPicker; navigator: WorldNavigator; aim: WorldAim; sync: WorldSync; hud: WorldHudStore; host: HTMLElement;
+  stage: WorldStage; crew: ActorCrew; picker: WorldPicker; navigator: WorldNavigator; aim: WorldAim; sync: WorldSync; hud: WorldHudStore; host: HTMLElement; overlay: HTMLElement; isCalm: boolean;
   findOwnKey(): string | null; listThings(): readonly WorldThing[]; readSize(): { width: number; height: number };
+  readNewcomer(key: string, signal: AbortSignal): Promise<WorldNewcomer>; dressHeroes(): void; wake(): void;
 };
 type Choice = { id: string; label: string; note: string | null; picked: Picked };
 
@@ -43,6 +46,7 @@ export class WorldHands {
   private readonly route: WorldRoute;
   readonly group: WorldGroup;
   private readonly rollAim: WorldRollAim;
+  private readonly held: HeldActor;
   private choices: Choice[] = [];
   private hoverSpot: ScreenSpot | null = null;
   private mouseSpot: ScreenSpot | null = null;
@@ -56,12 +60,14 @@ export class WorldHands {
     this.route = new WorldRoute(kit);
     this.group = new WorldGroup(kit);
     this.rollAim = new WorldRollAim(kit);
+    this.held = new HeldActor({ ...kit, sendPlace: (key, goal, retry) => this.send({ kind: "place", actor: toRef(key), goal: [...goal] }, retry) });
   }
 
   tap(spot: ScreenSpot) {
     this.lastSpot = spot;
     this.closeChoices();
     if (this.kit.aim.cast) return this.aimAt(spot);
+    if (this.isPlacing()) return void this.held.drop(spot);
     const under = this.listUnder(spot);
     if (isTargeting()) return under[0] && this.act(under[0]);
     const picked = this.isLeading() ? under.find(({ kind }) => kind === "ground" || (kind === "actor" && this.group.isActive())) : under[0];
@@ -73,6 +79,7 @@ export class WorldHands {
   menu(spot: ScreenSpot) {
     this.lastSpot = spot;
     if (this.kit.aim.cast) return this.aimAt(spot);
+    if (this.isPlacing()) return void this.held.drop(spot);
     const choices = this.listChoices(spot);
     if (choices.length < 2) return choices[0] ? this.act(choices[0].picked) : undefined;
     this.choices = choices;
@@ -81,6 +88,7 @@ export class WorldHands {
 
   hover(spot: ScreenSpot | null) {
     this.hoverSpot = this.mouseSpot = spot;
+    this.held.point(spot);
     if (spot) this.lastSpot = spot;
     else this.paintHover(null);
   }
@@ -192,8 +200,16 @@ export class WorldHands {
   startPlacing(key: string | null) {
     this.dropPlan();
     this.group.clear();
-    this.kit.hud.setState({ placingKey: key, problem: null, thing: null });
+    this.closeChoices();
+    this.paintHover(null);
+    this.kit.hud.setState({ placingKey: key, placingProblem: null, problem: null, thing: null });
+    if (key) this.held.take(key);
+    else this.held.release();
+    this.kit.wake();
   }
+
+  isHolding = () => this.held.isHolding();
+  private isPlacing = () => this.kit.hud.getState().placingKey !== null;
 
   async confirmMove() {
     if (this.route.waitFound((isFound) => isFound && void this.confirmMove())) return;
@@ -227,7 +243,7 @@ export class WorldHands {
     if (reply && group.isAt(goal)) group.dropGoal();
   }
 
-  async send(order: WorldOrder, retry = () => void this.send(order), ownId?: string): Promise<WorldMoveResult | true | null> {
+  async send(order: WorldOrder, retry: () => void = () => void this.send(order), ownId?: string): Promise<WorldMoveResult | true | null> {
     const { hud, sync } = this.kit;
     if (hud.getState().isBusy) return null;
     hud.setState({ isBusy: true, problem: null });
@@ -250,10 +266,10 @@ export class WorldHands {
   /// Світ оновився: показаний шлях чинний, лише доки учасник і стіни ті самі.
   refresh() {
     const { crew, hud, aim } = this.kit;
-    const { selectedKey, thing, placingKey, problem } = hud.getState();
+    const { selectedKey, thing, problem } = hud.getState();
     const [shownPlan, hadGoal] = [this.route.plan !== null, this.route.hasGoal()];
     if (selectedKey && !crew.find(selectedKey)) this.select(null);
-    if (placingKey && crew.find(placingKey)) this.startPlacing(null);
+    this.held.refresh();
     this.route.refresh();
     if (hadGoal && !this.route.hasGoal()) this.cursor = null;
     this.group.refresh();
@@ -270,7 +286,14 @@ export class WorldHands {
     if (!aim.cast && !isTargeting() && !this.choices.length) this.hoverSpot ??= this.mouseSpot;
   }
 
-  update(seconds: number) {
+  update(seconds: number, wind: Vector3) {
+    this.held.update(seconds, wind);
+    const { host } = this.kit;
+    if (this.isPlacing()) {
+      host.style.cursor = "grabbing";
+      return;
+    }
+    if (host.style.cursor === "grabbing") this.paintHover(null);
     this.hoverIn -= seconds;
     if (!this.hoverSpot || this.hoverIn > 0) return;
     this.hoverIn = HOVER_GAP_SECONDS;
@@ -283,6 +306,7 @@ export class WorldHands {
   }
 
   dispose() {
+    this.held.dispose();
     this.route.dispose();
     this.group.dispose();
   }
@@ -301,8 +325,6 @@ export class WorldHands {
 
   private act(picked: Picked, isAdditive = false) {
     const { hud, crew } = this.kit;
-    const { placingKey } = hud.getState();
-    if (placingKey) return picked.kind === "ground" ? void this.send({ kind: "place", actor: toRef(placingKey), goal: [...picked.at] }) : undefined;
     if (useMapTargetingStore.getState().targeting) return picked.kind === "actor" ? this.rollAim.pick(picked.key) : undefined;
     if (picked.kind === "actor" && (isAdditive || this.group.isActive())) return this.toggleMember(picked.key);
     if (this.group.isActive()) return picked.kind === "ground" ? this.leadGroup(picked.at) : undefined;
@@ -379,7 +401,8 @@ export class WorldHands {
     const { candidateId, aim: card } = hud.getState();
     const { targeting } = useMapTargetingStore.getState();
     if (targeting) return this.rollAim.confirm(targeting);
-    if (candidateId) this.choose(candidateId);
+    if (this.isPlacing() && !card) void this.held.drop();
+    else if (candidateId) this.choose(candidateId);
     else if (card && !card.isPlaced) aim.lift(0);
     else if (card) aim.confirm();
     else if (this.group.canGo()) void this.confirmGather();
@@ -411,6 +434,12 @@ export class WorldHands {
     const [dx, dz] = [(right * cos + back * sin) * STEP_MM, (-right * sin + back * cos) * STEP_MM];
     if (aim.cast) {
       aim.shift(dx, dz);
+      return true;
+    }
+    const { placingKey } = this.kit.hud.getState();
+    if (placingKey) {
+      const goal = this.held.nudge(dx, dz, CURSOR_REACH_MM);
+      if (goal) navigator.attend(placingKey, goal);
       return true;
     }
     if (this.route.hasQueuedEdits()) return this.route.queueEdit(() => this.nudge([right, back]));

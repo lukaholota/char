@@ -55,6 +55,26 @@ export function findPlaceAroundSolid(space: WorldSpace, near: Vec3Mm, body: Body
   return null;
 }
 
+/// Скільки майстрові можна промахнутися: фігура стане на найближче вільне місце поруч, а не впаде з руки в нікуди.
+const SETTLE_REACH_MM = 1524;
+const DROP_REACH_MM = 700;
+export type PlaceProblem = "invalid" | "blocked" | "occupied";
+export const PLACE_PROBLEMS: Record<PlaceProblem, string> = {
+  invalid: "Тут немає рівної опори — оберіть підлогу чи землю",
+  blocked: "Тут затісно: заважає стіна чи річ. Оберіть просторіше місце",
+  occupied: "Тут уже хтось стоїть — оберіть вільне місце поруч",
+};
+
+/// Куди стане фігура, яку відпустили над точкою. Сервер і рука майстра рахують однаково.
+export function settlePlace(space: WorldSpace, goal: Vec3Mm, body: Body, occupants: readonly Obstacle[] = []): { ok: true; place: StandingPlace } | { ok: false; reason: PlaceProblem } {
+  const surface = space.findSurfaceNear(goal, DROP_REACH_MM);
+  if (!surface) return { ok: false, reason: "invalid" };
+  const at: Vec3Mm = [goal[0], surface.y, goal[2]];
+  const place = findFreePlace(space, at, body, occupants, SETTLE_REACH_MM) ?? findPlaceAroundSolid(space, at, body, occupants, SETTLE_REACH_MM);
+  if (place) return { ok: true, place };
+  return { ok: false, reason: occupants.length && settlePlace(space, goal, body).ok ? "occupied" : "blocked" };
+}
+
 function* listRingPoints([x, y, z]: Vec3Mm, reachMm: number): Generator<Vec3Mm> {
   for (let ring = RING_MM; ring <= reachMm; ring += RING_MM) {
     const count = Math.ceil((2 * Math.PI * ring) / (RING_MM * 2));

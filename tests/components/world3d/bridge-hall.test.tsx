@@ -44,7 +44,7 @@ function openTable(at: Vec3Mm, nodes: readonly WorldNode[] = HALL) {
   const [hud, orders] = [createWorldHudStore(), [] as WorldOrder[]];
   const navigator = new WorldNavigator({ stage, crew, storageKey: "bridge-hall", onMode: () => {}, onLevel: () => {} });
   const hands = new WorldHands({
-    stage, crew, hud, navigator, picker: new WorldPicker(stage, crew, () => []), host: document.body,
+    stage, crew, hud, navigator, picker: new WorldPicker(stage, crew, () => []), host: document.body, overlay: document.createElement("div"),
     sync: { document: { nodes }, snapshot: { turn: null, geometryKey: "g", zones: [] }, refresh: async () => {}, order: async (order: WorldOrder) => (orders.push(order), { ok: true }) },
     aim: { cast: null, refresh: () => {} }, findOwnKey: () => mover.key, listThings: () => [], readSize: () => SIZE,
   } as unknown as ConstructorParameters<typeof WorldHands>[0]);

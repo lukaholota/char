@@ -9,7 +9,7 @@ import { listLootThings } from "@/rules/world3d/loot";
 import { listWorldThings, type WorldThing } from "@/rules/world3d/things";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { rememberGpuLoss, type WorldRef } from "../../world-client";
+import { readNewcomer, rememberGpuLoss, type WorldRef } from "../../world-client";
 import { noteWorldAction, noteWorldFailure, noteWorldRoute, noteWorldShown } from "../../world-usage";
 import { ActorCrew, toVec3Mm } from "../actors/actor-crew";
 import { forgetHeroAssets, loadHeroAssets } from "../actors/hero-figure";
@@ -149,8 +149,9 @@ export class WorldSession {
     this.picker = new WorldPicker(stage, this.crew, () => this.things);
     this.aim = new WorldAim({ stage, sceneId: world.sceneId, listActors: this.crew.list, readScene: () => ({ zones: hud.getState().zones, turnKey: this.sync.snapshot.turn?.key ?? null, isGm: this.view.myRole === "GM" }), onCard: (aim) => { hud.setState({ aim }); this.paintTargets(); } });
     this.hands = new WorldHands({
-      stage, crew: this.crew, picker: this.picker, navigator: this.navigator, aim: this.aim, sync: this.sync, hud, host,
+      stage, crew: this.crew, picker: this.picker, navigator: this.navigator, aim: this.aim, sync: this.sync, hud, host, overlay, isCalm,
       findOwnKey: this.findOwnKey, listThings: () => this.things, readSize: () => this.size,
+      readNewcomer: (key, signal) => readNewcomer(world, key, signal), dressHeroes: () => this.dressHeroes(), wake: () => this.wake(),
     });
     this.input = new WorldInput(host, this.buildHandlers());
     this.base = {
@@ -334,8 +335,8 @@ export class WorldSession {
     const { stage } = this;
     const isCameraMoving = this.navigator.update(seconds, this.input.readHeld());
     stage.rig.update(seconds);
-    this.hands.update(seconds);
     this.wind.set(stage.shared.uWind.value.x, 0, stage.shared.uWind.value.y);
+    this.hands.update(seconds, this.wind);
     const isCrewMoving = this.crew.update(seconds, stage.rig.camera, stage.rig.now.pitch, this.size, this.wind);
     this.aim.update(seconds);
     const { target, yaw } = stage.rig.now;
@@ -343,7 +344,7 @@ export class WorldSession {
     const isEffectMoving = this.context.effects.update(seconds);
     const isExtraMoving = this.extensions.filter((extension) => extension.update?.(seconds)).length > 0;
     stage.render(seconds);
-    return isCameraMoving || isCrewMoving || isExtraMoving || isEffectMoving || this.aim.cast !== null;
+    return isCameraMoving || isCrewMoving || isExtraMoving || isEffectMoving || this.aim.cast !== null || this.hands.isHolding();
   };
 
   private fit() {

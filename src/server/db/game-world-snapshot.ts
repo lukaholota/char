@@ -8,7 +8,7 @@ import { findHoverMm } from "@/rules/world3d/creatures/creature-hover";
 import { checkRecipe, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import { findCreatureModel } from "@/rules/world3d/creatures/creature-registry";
 import type { WorldNode, WorldUnderlay } from "@/rules/world3d/nodes";
-import { buildActorKey, type WorldActorMove, type WorldActorView, type WorldSnapshot, type WorldTurnView } from "@/rules/world3d/protocol";
+import { buildActorKey, type WorldActorMove, type WorldActorView, type WorldNewcomer, type WorldSnapshot, type WorldTurnView } from "@/rules/world3d/protocol";
 import { FRESH_TURN } from "@/rules/world3d/turn";
 import type { ActorModel } from "@/server/db/game-world-actor-models";
 import { findStatblockRef, toAbilityView, type MoveStats, type WorldActor } from "@/server/db/game-world-actors";
@@ -62,11 +62,6 @@ const canHaveWholePicture = (underlay: WorldUnderlay | null | undefined, { isGm 
 function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: ReadonlySet<string>, suggestedLooks: SceneFacts["suggestedLooks"], model: ActorModel | undefined, stats: MoveStats | undefined, dashes: number, seesAt: SeesActorAt, nodes: readonly WorldNode[]): WorldActorView {
   const canMove = canCommandActor(actor, viewer);
   const move = readLiveMove(actor.row.lastMove as StoredMove | null, canMove);
-  const creature = findShownCreature(actor);
-  const look = findShownLook(actor, suggestedLooks) ?? (model || creature ? null : findFolkLook(actor));
-  const hoverMm = creature || look ? findHoverMm(findStatblockRef(actor)?.creatureKey) : undefined;
-  /// Аура так само видає вид істоти, тож власна картинка майстра ховає й її.
-  const aura = actor.row.creature?.customImageKey ? undefined : findCreatureAura(findStatblockRef(actor)?.creatureKey);
   return {
     key: buildActorKey(actor.ref),
     at: actor.at,
@@ -75,17 +70,21 @@ function buildActorView(actor: WorldActor, viewer: WorldViewer, shownIds: Readon
     facing: actor.row.facing,
     mode: actor.row.moveMode as WorldActorView["mode"],
     revision: actor.row.revision,
-    size: actor.size,
     canMove,
     isFoe: !actor.isAlly,
-    look,
-    ...(model ? { model } : {}),
-    ...(creature ? { creature } : {}),
-    ...(hoverMm ? { hoverMm } : {}),
-    ...(aura ? { aura } : {}),
+    ...describeBody(actor, suggestedLooks, model),
     ...(stats ? { ability: toAbilityView(stats, actor, dashes) } : {}),
     move: move && cutUnseenStart(move, (at) => seesAt(actor, at), nodes),
   };
+}
+
+export function describeBody(actor: WorldActor, suggestedLooks: SceneFacts["suggestedLooks"], model: ActorModel | undefined): WorldNewcomer {
+  const creature = findShownCreature(actor);
+  const look = findShownLook(actor, suggestedLooks) ?? (model || creature ? null : findFolkLook(actor));
+  const hoverMm = creature || look ? findHoverMm(findStatblockRef(actor)?.creatureKey) : undefined;
+  /// Аура так само видає вид істоти, тож власна картинка майстра ховає й її.
+  const aura = actor.row.creature?.customImageKey ? undefined : findCreatureAura(findStatblockRef(actor)?.creatureKey);
+  return { size: actor.size, look, ...(model ? { model } : {}), ...(creature ? { creature } : {}), ...(hoverMm ? { hoverMm } : {}), ...(aura ? { aura } : {}) };
 }
 
 /// Герой без збереженого вигляду постає за расою, класом і вдягненим; збереженого типовий не перебиває.

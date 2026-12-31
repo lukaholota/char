@@ -53,6 +53,8 @@ export type WorldHudState = {
   thing: { thing: WorldThing; reach: ThingReach } | null;
   nearby: readonly WorldThing[];
   placingKey: string | null;
+  /// Чому фігуру не поставлено й що робити далі.
+  placingProblem: string | null;
   candidates: readonly Candidate[] | null;
   candidateId: string | null;
   aim: AimCard | null;
@@ -78,6 +80,6 @@ export type WorldHudStore = StoreApi<WorldHudState>;
 
 export const createWorldHudStore = (): WorldHudStore =>
   createStore<WorldHudState>(() => ({
-    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, isCardQuiet: false, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
+    phase: "loading", actors: [], turn: null, nodes: [], runtime: EMPTY_RUNTIME, loot: { items: [], requests: [] }, bagMoves: 0, zones: [], reminders: [], selectedKey: null, isCardQuiet: false, picked: null, plan: null, group: null, problem: null, retry: null, thing: null, nearby: [], placingKey: null, placingProblem: null, candidates: null, candidateId: null, aim: null, focusKey: null, targetCard: null, openCardId: null,
     cameraMode: "free", levelMm: 0, isLookingIn: false, trouble: null, isBusy: false, isGoing: false, isSoundOn: false, quickUndo: null,
   }));
