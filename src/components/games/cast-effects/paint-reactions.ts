@@ -46,12 +46,12 @@ function paintCringe({ strength, lasts }: ReactStep, show: CastShow, anchor: Anc
 const BRAWL = { every: 620, meters: 0.32 };
 /// Кидається на найближчого з інших уражених; самому битися нема з ким.
 function paintBrawl({ strength, lasts }: ReactStep, show: CastShow, anchor: Anchor): Painting {
-  const [rival] = listMarks(show).filter(({ key }) => key !== anchor.key).sort(byDistance(anchor)), away = rival ? Math.atan2(rival.y - anchor.y, rival.x - anchor.x) : 0, late = anchor.index % 2 ? BRAWL.every / 2 : 0;
+  const [rival] = listMarks(show).filter(({ key }) => key !== anchor.key).sort(byDistance(anchor)), away = rival ? Math.atan2(rival.y - anchor.y, rival.x - anchor.x) : 0, every = Math.min(BRAWL.every, lasts), late = anchor.index % 2 && lasts > every ? every / 2 : 0;
   return {
     layer: "top", startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
-      const swing = Math.floor((ms - late) / BRAWL.every), wave = (ms - late) % BRAWL.every / BRAWL.every;
-      if (!rival || ms < late || (swing + 1) * BRAWL.every + late > lasts) return;
+      const swing = Math.floor((ms - late) / every), wave = (ms - late) % every / every;
+      if (!rival || ms < late || (swing + 1) * every + late > lasts) return;
       const far = (smooth(0.12, 0.3, wave) * smooth(0.8, 0.36, wave) * 1.25 - smooth(0, 0.1, wave) * smooth(0.22, 0.12, wave) * 0.3) * BRAWL.meters * strength * findBodyScale(anchor), turn = away + (swing % 2 ? 0.3 : -0.3);
       drawShifted(ctx, show, anchor, { x: Math.cos(turn) * far, y: Math.sin(turn) * far });
     },
