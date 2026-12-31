@@ -4,7 +4,8 @@ import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
 import { COLOR_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
-const CAPACITY = 72;
+/// Три кислотні корони з бризками займають 57 місць: менший запас затирав краплі ще в польоті.
+const CAPACITY = 128;
 /// Порядок збігається з номерами у VERTEX.
 const BODIES = ["twins", "crown", "drop", "stream", "run", "bubble"] as const;
 /// to: для twins і stream — куди летить, для crown — вісь, для drop — швидкість, для run — нижній кінець. opens — за скільки секунд долітає чи виростає. lift — висота дуги в метрах.

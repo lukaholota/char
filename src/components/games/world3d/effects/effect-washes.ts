@@ -9,7 +9,7 @@ import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 8;
-const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick", "blown", "pool", "maze", "cracks"];
+const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick", "blown", "pool", "maze", "cracks", "dust"];
 const FOOT = 0.3048;
 /// Розломи поза лінією не тягнуться далі: коробка й шейдер рахують лише цю пляму.
 const CRACK_SPAN = 2.6;
@@ -187,6 +187,9 @@ void main(){
     float heat=1.-smoothstep(0.,.75,life); float power=smoothstep(.55,.9,abs(normal.y))*reached*(1.-smoothstep(.68,1.,life))*(1.-worn);
     /// Жевріє лише тепле: бліді палітри грому й блискавки світилися б у щілинах, як паморозь.
     float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat; cover=clamp(line*.9+lip*.5+(1.-smoothstep(0.,span*.45,across))*(forked?.04:.1),0.,.9)*power; tone=uDark*air*cover*.18+vec3(.46,.42,.36)*air*lip*.75*power+mix(uEdge,uBody,heat*heat)*line*ember*power; }
+  else if(uLook==10){ /// Матовий пил осідає рваними клаптями й сам не світиться.
+    float shore=inside-grain.x*.6-fine.x*.25; float clot=smoothstep(.3,.72,grain.x*.5+fine.y*.5); float flat3=smoothstep(.45,.85,normal.y);
+    cover=smoothstep(0.,.7,shore)*(.16+.56*clot)*flat3*reached*(1.-smoothstep(.55,1.,life)); tone=mix(uEdge,uBody,clot)*mix(vec3(dot(air,vec3(.3,.5,.2))),air,.4)*.75*cover; }
   else { /// Саме світло губиться на освітленій бруківці: за гребенем хвилі йде темний пил.
     float thick=clamp(distance(cameraPosition,p)*.075,1.,2.2); float run=size*(1.-pow(1.-life,2.6)); float gap=run-far; float line=gap<0.?smoothstep(-.18*thick,0.,gap):exp(-gap*3.2/thick); float torn=smoothstep(.25,.7,fine.x*.6+grain.y*.5); float flat3=mix(.22,1.,smoothstep(.3,.8,abs(normal.y)))*(1.-life); cover=smoothstep(.05,.16*thick,gap)*smoothstep(.7*thick,.2*thick,gap)*mix(.3,.65,torn)*flat3; tone=mix(uEdge,uCore,line*line)*line*mix(.3,.85,torn)*flat3+uDark*air*cover*.3; }
   seen*=uHold<0.?1.:uHold; gl_FragColor=vec4(tone*seen,cover*seen); }`;

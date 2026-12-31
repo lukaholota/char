@@ -7,7 +7,7 @@ import { listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
 const TURN = Math.PI * 2;
-const DROPS = { high: 11, light: 5 };
+const DROPS = { high: 8, light: 5 };
 const JET_REACH = 0.6;
 /// Фонтан бʼє поштовхами, а не стоїть суцільною дугою.
 const JET_SECONDS = 0.5;
@@ -82,7 +82,7 @@ function runDown(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidS
 
 /// Дві краплі летять поруч, дорогою їх стягує в одну.
 const DROPS_LIFT = 0.07;
-const DROPS_CLEAR = 0.75;
+const DROPS_CLEAR = 0.6;
 export function throwDrops(stage: EffectStage, { from, roll, colors, isCalm }: EffectShow, step: FlightStep, point: Vector3, bornAt: number, impactAt: number) {
   const lasts = impactAt - bornAt;
   stage.liquids.pour({ body: "twins", at: from, to: point, bornAt, lasts, opens: lasts, size: isCalm ? step.width * 1.2 : step.width, lift: from.distanceTo(point) * DROPS_LIFT, seed: roll(), clear: DROPS_CLEAR, foam: 0.1, glow: 0.1, colors });
