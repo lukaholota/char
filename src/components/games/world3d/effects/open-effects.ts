@@ -1,5 +1,5 @@
 import { Color, Vector3 } from "three";
-import type { EffectPalette, EffectStep } from "@/rules/world3d/spells/effect-steps";
+import type { CastPart, EffectPalette, EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { findFrontMs, repeatShots, scheduleEffect } from "@/rules/world3d/spells/effect-timing";
 import { findDirection } from "@/rules/world3d/volumes";
 import { chooseSteps, findPresentation } from "@/rules/world3d/spells/find-presentation";
@@ -111,6 +111,9 @@ export function concealCaster(cue: EffectCue): EffectCue | null {
   return first ? { ...cue, volume: null, to: first.feet.clone().setY(first.feet.y + first.height * HIT_SHARE) } : null;
 }
 
+/// Простягнута долоня опускається після замаху: пізніший крок має зʼявитися там, де вона вже є.
+const isLaterInHand = (step: EffectStep) => step.from === "impact" && step.at > 0 && "place" in step && step.place === "hand";
+
 /// Аура, що вже стоїть, не потребує другої такої самої поверх себе.
 const isAuraStep = (step: EffectStep) => step.kind === "spirits" || (step.kind === "wash" && step.look === "light" && step.meters === null);
 
@@ -122,7 +125,7 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
   const origin = cue.from ?? cue.to;
   const center = cue.volume ? findVolumeCenter(cue.volume) : cue.to;
   const towards = findTowards(stage, origin, cue.volume ? center.clone().add(new Vector3(...findDirection(cue.volume.yaw, cue.volume.pitch)).multiplyScalar(cue.volume.shape === "cone" || cue.volume.shape === "line" ? 1 : 0)) : cue.to);
-  const findPalm = () => (cue.from ? findHand(stage, origin, towards, cue.to) : origin);
+  const findPalm = () => (cue.from ? findHand(stage, origin, towards, cue.to, presentation.castFrom) : origin);
   const from = findPalm();
   const dice = createDice(cue.seed || 1);
   const isThrown = presentation.steps.some(({ kind }) => kind === "flight");
@@ -146,7 +149,10 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
     steps.filter(({ from: moment }) => !isHandRising || moment === "start").forEach((step) => stageStep(stage, show, step));
     if (isHandRising) stage.wait(startAt + schedule.flightAt / 1000, () => {
       const released = { ...show, from: findPalm() };
-      steps.filter(({ from: moment }) => moment !== "start").forEach((step) => stageStep(stage, released, step));
+      steps.filter(({ from: moment }) => moment !== "start").forEach((step) => {
+        if (presentation.castFrom !== "palm" || !isLaterInHand(step)) return stageStep(stage, released, step);
+        stage.wait(startAt + (schedule.impact + step.at) / 1000, () => stageStep(stage, { ...show, from: findPalm() }, step));
+      });
     });
   });
   stage.flush();
@@ -187,10 +193,10 @@ function findTowards(stage: EffectStage, origin: Vector3, goal: Vector3): Vector
 }
 
 /// Справжня долоня, якщо простягнута до цілі. Упритул рука не дотягується за ціль: інакше стріла летіла б назад.
-function findHand(stage: EffectStage, origin: Vector3, towards: Vector3, goal: Vector3): Vector3 {
+function findHand(stage: EffectStage, origin: Vector3, towards: Vector3, goal: Vector3, part?: CastPart): Vector3 {
   const gap = Math.hypot(goal.x - origin.x, goal.z - origin.z);
   const reach = gap > CLOSE_GOAL ? gap / 2 : Infinity;
-  const palm = stage.findActor(origin)?.figure.findForwardHand?.();
+  const palm = stage.findActor(origin)?.figure.findForwardHand?.(part);
   const forward = palm ? palm.clone().sub(origin).dot(towards) : 0;
   if (palm && forward > PALM_FORWARD && forward < Math.min(reach, PALM_LIMIT)) return palm;
   return origin.clone().addScaledVector(towards, Math.min(HAND_REACH, reach));

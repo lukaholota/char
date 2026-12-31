@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, Euler, Group, Matrix4, Mesh, SkinnedMesh, Sphere, Vector3, Vector4, type Material } from "three";
+import { BufferAttribute, BufferGeometry, Euler, Group, MathUtils, Matrix4, Mesh, SkinnedMesh, Sphere, Vector3, Vector4, type Material } from "three";
+import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import { BONE_MATERIAL, buildBones } from "./bone-figure";
 import type { HeroBuild } from "@/rules/world3d/hero-build";
 import type { HeroGear, HeroPose } from "@/rules/world3d/heroes/items";
@@ -8,7 +9,8 @@ import { BowDraw } from "../motion/bow-draw";
 import { CapeCloth } from "../motion/cape-cloth";
 import type { FindGround } from "../motion/foot-planter";
 import { HeroMotion, type ActName, type Bearing } from "../motion/hero-motion";
-import { HeroRig } from "../motion/hero-rig";
+import { findHandSpot } from "../motion/hand-spots";
+import { HeroRig, type Side } from "../motion/hero-rig";
 import { findDraw } from "../motion/weapon-acts";
 import type { SharedUniforms } from "../world-material";
 import { Cage, linkHead } from "./cage";
@@ -54,6 +56,7 @@ const weighGeometry = ({ attributes, index }: BufferGeometry) => Object.values(a
 
 export const listParts = ({ head, morphs, build, strands, wear, gear }: HeroLook): HeroParts => ({ head, figures: listFigures(build.feminine), face: Object.keys(morphs).find((name) => name.startsWith("face-")) ?? null, strands: Object.keys(strands), wear, props: listGearModels(gear) });
 
+const PALM_SECONDS = 0.32;
 /// Герой у власному вбранні: спільний скелет і рухи, виліплена голова, волосся пасмами, плащ із вагою та речі в руках.
 export class TailoredHero {
   readonly root = new Group();
@@ -81,6 +84,9 @@ export class TailoredHero {
   /// Гола шкіра однакова на всіх рівнях, тож сітка одна й живе разом із героєм.
   private bareSkin: BufferGeometry | null = null;
   private clock = 0;
+  private isPalmAsked = false;
+  private palmShare = 0;
+  private palmSide: Side | null = null;
   private detail: Detail | null = null;
   private holdsUntil = 0;
   private pose: HeroPose = "rest";
@@ -164,11 +170,28 @@ export class TailoredHero {
     this.untilDrawn = facts.isArmed ? 0 : Math.max(0, this.untilDrawn - seconds);
     if (!this.untilDrawn) this.carried = facts.isArmed ? "armed" : this.pose;
     this.carry.poseHands(this.pose, this.clock, facts);
+    this.stretchPalm(seconds, facts.stows ?? false);
     this.motion.calmLimbs(seconds);
     for (const sway of this.sways) sway.update(this.root.matrixWorld, wind, seconds, this.motion.slopeLean, this.findFloor, bearing);
     this.rig.write();
     this.placeCarried();
     return stand;
+  }
+
+  /// Просять щокадру; кадр без прохання — і рука плавно вертається до власного руху.
+  offerPalm() {
+    this.isPalmAsked = true;
+  }
+
+  private stretchPalm(seconds: number, isBusy: boolean) {
+    this.palmShare = MathUtils.clamp(this.palmShare + (this.isPalmAsked && !isBusy ? seconds : -seconds) / PALM_SECONDS, 0, 1);
+    this.isPalmAsked = false;
+    this.palmSide = this.palmShare ? this.carry.offerPalm(MathUtils.smoothstep(this.palmShare, 0, 1), this.carried) : null;
+  }
+
+  /// Простягнута долоня має перевагу над рукою, що випадково виявилася попереду.
+  findCastSpot(part?: CastPart): Vector3 {
+    return part === "palm" && this.palmSide ? this.motion.placeInWorld(findHandSpot(this.rig, this.palmSide, "palm")) : this.motion.findForwardHand(part);
   }
 
   dispose() {

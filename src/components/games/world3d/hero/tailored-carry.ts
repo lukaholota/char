@@ -101,6 +101,9 @@ const OVER_GEAR = new Vector3(0, 0, -0.06);
 /// Плащ відходить від спини донизу: речі поверх нього лежать далі й нахилені так само.
 const OVER_CLOAK = { lean: new Matrix4().makeRotationX(0.15), shift: new Vector3(0, 0, -0.055) };
 
+/// Розкрита долоня трохи складена човником, а не пласка дошка.
+const STRAIGHT_SHARE = 0.8;
+
 const LUTE_IN_HANDS = [new Vector3(0.84, 0.4, 0.36), new Vector3(-0.32, 0.16, 1), new Vector3(-0.03, -0.12, 0.27)] as const;
 
 /// Відступи знято з еталонного героя заввишки 1,8 м; інші носять речі свого розміру.
@@ -145,13 +148,17 @@ export class HeroCarry {
     return this.setHand("l", at.addScaledVector(y, side * size * far), new Vector3().setFromMatrixColumn(own, 2), y, share);
   }
 
+  private isHeld(item: HeroItem, at: number, pose: HeroPose): boolean {
+    return (ITEMS[item].rest === "hand" && pose !== "play") || (pose === "armed" && (at === 0 || item === "shield" || isTwin(this.gear))) || (pose === "play" && item === "lute");
+  }
+
   /// drops — наскільки річ із рук випала на підлогу.
   placeModels(pose: HeroPose, { drops, findFloor, stows }: CarryFacts): Map<string, Matrix4> {
     const places = new Map<string, Matrix4>();
     const { main, off } = this.gear;
     for (const [at, item] of [main, off].entries()) if (item) {
       const facts = ITEMS[item];
-      const isHeld = !stows && ((facts.rest === "hand" && pose !== "play") || (pose === "armed" && (at === 0 || item === "shield" || isTwin(this.gear))) || (pose === "play" && item === "lute"));
+      const isHeld = !stows && this.isHeld(item, at, pose);
       /// Під складеними крилами на спині місця нема: річ видно лише в руках.
       if (this.hasBackCover && !isHeld && (facts.rest === "back" || facts.rest === "hand")) continue;
       const rest = facts.rest === "sheath" ? this.placeSheath(item, at === 1, this.findFloor ?? findFloor) : facts.rest === "loop" ? this.placeLoop(at === 1) : this.placeOnBack(item);
@@ -257,6 +264,35 @@ export class HeroCarry {
     const own = this.fromBone("hand_l", findGrip(rig, "l"));
     const [along, fist] = [sheath, own].map((place) => new Vector3().setFromMatrixColumn(place, 1));
     this.setHand("l", new Vector3(0, -0.13 * size, 0).applyMatrix4(sheath), new Vector3().setFromMatrixColumn(own, 2), along.multiplyScalar(Math.sign(along.dot(fist)) || 1), share);
+  }
+
+  /// Долоня догори перед грудьми, у вільній руці; null — обидві зайняті.
+  offerPalm(share: number, pose: HeroPose): Side | null {
+    const { gear: { main, off }, rig, size } = this;
+    const [isMainHeld, isOffHeld] = [main, off].map((item, at) => item !== null && item !== undefined && this.isHeld(item, at, pose));
+    if (isOffHeld && isMainHeld) return null;
+    const side = isOffHeld ? "r" : "l";
+    const aside = side === "l" ? 1 : -1;
+    const goal = rig.findSpot("spine_03").clone().add(new Vector3(0.13 * aside, -0.1, 0.43).multiplyScalar(size));
+    this.setHand(side, goal, new Vector3(-0.25 * aside, 0.12, 1).normalize(), new Vector3(aside, 0, 0.25).normalize(), share);
+    this.openFingers(side, share);
+    return side;
+  }
+
+  /// Перша фаланга — уздовж долоні, решта випростовується за нею; великий палець лишається як є.
+  private openFingers(side: Side, share: number) {
+    const { rig } = this;
+    const ahead = rig.findSpot(`middle_01_${side}`).clone().sub(rig.findSpot(`hand_${side}`)).normalize();
+    for (const finger of ["index", "middle", "ring", "pinky"]) {
+      const [first, second, third] = [1, 2, 3].map((joint) => `${finger}_0${joint}_${side}`);
+      const own = rig.findSpot(second).clone().sub(rig.findSpot(first)).normalize();
+      rig.turnBranch(first, new Quaternion().slerp(new Quaternion().setFromUnitVectors(own, ahead), share));
+      for (const [bent, straight] of [[second, first], [third, second]]) {
+        const turn = rig.findTurn(bent).clone();
+        rig.turnBranch(bent, turn.clone().slerp(rig.findTurn(straight), share * STRAIGHT_SHARE).multiply(turn.invert()));
+      }
+    }
+    rig.write();
   }
 
   /// Ставить хват руки в точку: пальці — за fingers, вісь кулака — за along; share — наскільки, від руху тіла до цієї точки.

@@ -1,4 +1,5 @@
 import type { Color, Group, Vector3 } from "three";
+import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import type { WorldActorView } from "@/rules/world3d/protocol";
 import type { ActName } from "../motion/hero-motion";
 
@@ -14,7 +15,9 @@ export interface ActorFigure {
   /// Ті самі секунди, ще до початку дії; немає — фігура їх наперед не знає.
   findContact?(act: ActName): number;
   /// Де у світі долоня, з якої вилітає стріла чи закляття; питати в мить дотику. null — тіла ще немає.
-  findForwardHand?(): Vector3 | null;
+  findForwardHand?(part?: CastPart): Vector3 | null;
+  /// Простягнути вільну руку долонею догори; діє, поки питають щокадру.
+  offerPalm?(): void;
   setDown(isDown: boolean, isInstant: boolean): void;
   /// Збитий з ніг, але притомний: лежить на ліктях і повзе.
   setProne?(isProne: boolean, isInstant: boolean): void;

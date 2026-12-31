@@ -9,9 +9,11 @@ import { EffectClock } from "./effect-clock";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
+import { EffectFlames } from "./effect-flames";
 import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
+import { EffectPlants } from "./effect-plants";
 import { EffectRibbons } from "./effect-ribbons";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
@@ -19,7 +21,7 @@ import { EffectSurfaces } from "./effect-surfaces";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
-import { VeilFigure } from "./veil-figure";
+import { VeilFigure, type SkinChange } from "./veil-figure";
 import { SceneDepth } from "./scene-depth";
 
 const FLASH_MAPS = 6;
@@ -47,6 +49,8 @@ export class EffectStage {
   readonly ribbons: EffectRibbons;
   readonly washes: EffectWashes;
   readonly crystals: EffectCrystals;
+  readonly flames: EffectFlames;
+  readonly plants: EffectPlants;
   readonly surfaces: EffectSurfaces;
   readonly ward: EffectWard;
   readonly spirits: EffectSpirits;
@@ -56,7 +60,8 @@ export class EffectStage {
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
   private nextFlash = 0;
-  private readonly veilSample = buildVeilSample();
+  readonly skinUniforms: SkinChange["uniforms"];
+  private readonly veilSample: ReturnType<typeof buildVeilSample>;
   private owner = 0;
   private lastOwner = 0;
   private tasks: (EffectTask & { owner: number })[] = [];
@@ -70,6 +75,8 @@ export class EffectStage {
   constructor(readonly base: EffectBase) {
     const { shared, scene } = base.stage;
     const isLight = base.quality === "light";
+    this.skinUniforms = { ...shared, uNoise: { value: this.noise } };
+    this.veilSample = buildVeilSample(this.skinUniforms);
     this.flash = new EffectFlash(shared, this.clock);
     this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
@@ -77,6 +84,8 @@ export class EffectStage {
     this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
+    this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
+    this.plants = new EffectPlants(this.clock, shared, this.depth, this.noise);
     this.surfaces = new EffectSurfaces(this.clock, shared, this.noise, base.isCalm);
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
@@ -282,7 +291,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.surfaces, this.ward, this.spirits, this.ghosts, this.words];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words];
   }
 
   private listMeshes() {
@@ -293,14 +302,16 @@ export class EffectStage {
 export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
 
 /// Пелена одягає і фігурку, і тіло зі скелетом, а це дві програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
-function buildVeilSample() {
+function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const root = new Group();
   const skinned = new SkinnedMesh();
   skinned.bind(new Skeleton([]));
   const bodies = [new Mesh(), skinned];
   root.visible = false;
   root.add(...bodies);
-  const veil = new VeilFigure(root, 0, 1, { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" });
+  const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
+  const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, uniforms: skinUniforms }));
+  const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
   root.remove(...bodies);
-  return { root, dispose: () => { root.removeFromParent(); veil.dispose(); } };
+  return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };
 }

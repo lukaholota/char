@@ -1,4 +1,5 @@
 import { Group, type Color, type Mesh, type Vector3 } from "three";
+import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import type { AssetLevel } from "@/rules/world3d/assets/limits";
 import { pickLevel } from "@/rules/world3d/assets/pick-level";
 import type { HeroGear } from "@/rules/world3d/heroes/items";
@@ -85,7 +86,7 @@ export class ModelFigure implements ActorFigure {
   }
 
   findContact = (act: ActName) => (this.body instanceof RoomBody && !this.isDown ? this.body.findContact(act) : 0);
-  findForwardHand = () => (this.body instanceof RoomBody ? this.body.findForwardHand() : null);
+  findForwardHand = (part?: CastPart) => (this.body instanceof RoomBody ? this.body.findForwardHand(part) : null);
 
   dispose() {
     this.isDisposed = true;
@@ -164,7 +165,7 @@ class RoomBody {
   setProne = (isProne: boolean, isInstant: boolean) => this.body.motion.setProne(isProne, isInstant);
   jumpTo = () => this.body.motion.jumpTo();
   findContact = (act: ActName) => this.body.motion.findContact(act);
-  findForwardHand = () => this.body.motion.findForwardHand();
+  findForwardHand = (part?: CastPart) => this.body.motion.findForwardHand(part);
   dispose = () => { this.held?.dispose(); this.body.dispose(); };
 
   setDown(isDown: boolean, isInstant: boolean) {

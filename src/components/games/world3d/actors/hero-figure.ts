@@ -1,4 +1,5 @@
 import { Group, type Color, type Vector3 } from "three";
+import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import type { HeroAppearance } from "@/rules/world3d/appearance";
 import { finishStepsWithRests, type Steps } from "@/rules/world3d/movement/steps";
 import { Cage, linkHead } from "../hero/cage";
@@ -199,7 +200,8 @@ export class HeroFigure implements ActorFigure {
   }
 
   findContact = (act: ActName) => (this.isDown ? 0 : (this.hero?.motion.findContact(act) ?? 0));
-  findForwardHand = () => this.hero?.motion.findForwardHand() ?? null;
+  findForwardHand = (part?: CastPart) => this.hero?.findCastSpot(part) ?? null;
+  offerPalm = () => { this.hero?.offerPalm(); };
 
   setDown(isDown: boolean, isInstant: boolean) {
     if (isDown === this.isDown) return;

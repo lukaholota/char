@@ -7,6 +7,9 @@ import { breakSyllables, dropVeil, raiseFacet, raiseSpirits, sewSeam, strikeBeam
 import { drawCircles, growStrands } from "./stage-circles";
 import { growCrystals } from "./stage-crystals";
 import { drawFigure } from "./stage-figures";
+import { blowStream, burnTongues } from "./stage-flames";
+import { growPlants } from "./stage-plants";
+import { changeSkin } from "./stage-skins";
 import { listSpots } from "./stage-spots";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
@@ -17,7 +20,7 @@ type Builders = { [Kind in EffectStepKind]: (stage: EffectStage, show: EffectSho
 const BUILDERS: Builders = {
   gather: gatherPower, flight: launchFlight, cloud: openCloud, sparks: scatterSparks, wash: washSurfaces, flash: lightFlash,
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
-  surface: raiseSurface, crack: splitGround, fall: dropRocks,
+  surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -53,10 +56,13 @@ function releasePower({ sparks, ribbons }: EffectStage, { from, colors, roll }: 
 
 /// Частка життя шматка, після якої він тане: до влучання летить цілий.
 const CHIP_STAYS = 0.72;
-function launchFlight({ ribbons, sparks }: EffectStage, { from, startAt, marks, center, schedule, volume, colors, roll }: EffectShow, step: FlightStep) {
+function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
+  const { ribbons, sparks } = stage;
+  const { from, startAt, marks, center, schedule, volume, colors, roll } = show;
   const ends = volume ? [{ point: center, impactAt: startAt + schedule.impact / 1000 }] : marks;
   ends.forEach(({ point, impactAt }, index) => {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
+    if (step.head === "stream") return blowStream(stage, show, step, point, bornAt, impactAt);
     ribbons.draw({
       mode: "trail", points: bendPath(from, point, step.path, roll), bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),
       width: step.width, jag: step.path === "wander" ? 0.12 : 0, dark: step.head === "void" ? 0.95 : step.head === "orb" ? 0.45 : 0, glow: step.head === "orb" ? 1.7 : 3.4, isHeadless: step.head === "shaft",

@@ -62,6 +62,6 @@ export function chooseSteps({ steps, lightShare }: EffectPresentation, isLight: 
   const shrink = (count: number) => Math.ceil(count * (isLight ? lightShare : 1));
   return steps.filter(({ kind }) => !(isCalm && RESTLESS.includes(kind))).map((step) => {
     if (step.kind === "gather") return { ...step, motes: isCalm ? 0 : shrink(step.motes) };
-    return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" ? { ...step, amount: shrink(step.amount) } : step;
+    return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" || step.kind === "tongues" || step.kind === "growth" ? { ...step, amount: shrink(step.amount) } : step;
   });
 }

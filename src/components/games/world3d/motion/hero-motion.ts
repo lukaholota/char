@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import type { CastPart } from "@/rules/world3d/spells/effect-steps";
 import { EMOTES } from "@/rules/world3d/emotes";
 import type { WorldMoveMode } from "@/rules/world3d/path";
 import { Footing } from "./footing";
@@ -6,6 +7,7 @@ import { ElbowAnchor } from "./elbow-anchor";
 import { FootPlanter, turnShortly, type FindGround, type Stand } from "./foot-planter";
 import { Gait, SNEAK_RISE, STANDING } from "./gait";
 import { HandShapes } from "./hand-shapes";
+import { findHandSpot } from "./hand-spots";
 import { ACTS, type Act, type ActName } from "./hero-acts";
 import type { HeroRig, Side } from "./hero-rig";
 import { IdleGaze } from "./idle-gaze";
@@ -231,10 +233,12 @@ export class HeroMotion {
   }
 
   /// Де у світі долоня, простягнута найдалі вперед: звідти летить стріла, закляття й кинуте.
-  findForwardHand(): Vector3 {
-    const [left, right] = [this.rig.findSpot("hand_l"), this.rig.findSpot("hand_r")];
-    return (left.z > right.z ? left : right).clone().applyAxisAngle(UP, this.stand.yaw).add(this.stand.spot);
+  findForwardHand(part: CastPart = "wrist"): Vector3 {
+    const side = this.rig.findSpot("hand_l").z > this.rig.findSpot("hand_r").z ? "l" : "r";
+    return this.placeInWorld(part === "wrist" ? this.rig.findSpot(`hand_${side}`).clone() : findHandSpot(this.rig, side, part));
   }
+
+  placeInWorld = (spot: Vector3) => spot.applyAxisAngle(UP, this.stand.yaw).add(this.stand.spot);
 
   /// Дія вже скінчилася: лежачий після перезавантаження лежить, а не падає знову.
   finish() {
