@@ -1,7 +1,7 @@
 import { Color, Group, MathUtils, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { offerReopeningOnce } from "@/lib/offline/offer-reopening";
 import { findActorBody } from "@/rules/world3d/actor-body";
-import { readBlow } from "@/rules/world3d/combat/impacts";
+import { readBlow, readLift } from "@/rules/world3d/combat/impacts";
 import { buildModelKey, type CreatureRecipe } from "@/rules/world3d/creatures/creature-recipe";
 import type { RoofNode, StairsNode, WorldNode } from "@/rules/world3d/nodes";
 import type { WorldPath } from "@/rules/world3d/path";
@@ -57,6 +57,8 @@ export type CrewActor = {
   shape: BuriedShape | null;
   /// Удар, який фігура зараз відчуває: її місце на полі від нього не міняється.
   blow?: (Blow & { at: number }) | null;
+  /// Чари тримають тіло в повітрі; кільце й місце на полі лишаються внизу.
+  raised?: { meters: number; seconds: number; at: number } | null;
 };
 /// way — одиничний напрямок від удару, tint — спалах у мить дотику.
 export type Blow = { stopSeconds: number; kickMeters: number; way: Vector3; tint: Color };
@@ -229,6 +231,12 @@ export class ActorCrew {
     if (actor) actor.blow = { ...blow, at: 0 };
   }
 
+  /// shortcut: стелі не питає, тому постановки підіймають не вище за метр; вище — лише з перевіркою даху.
+  raise(key: string, meters: number, seconds: number) {
+    const actor = this.actors.get(key);
+    if (actor) actor.raised = { meters, seconds, at: 0 };
+  }
+
   /// true — хтось рухається, і кадр не можна пропускати.
   update(seconds: number, camera: PerspectiveCamera, cameraPitch: number, size: { width: number; height: number }, wind: Vector3): boolean {
     let isMoving = false;
@@ -240,7 +248,7 @@ export class ActorCrew {
     if (isLampShadowDue) this.lampShadowSeconds = 0;
     for (const actor of this.actors.values()) {
       const isWalking = this.step(actor, seconds);
-      if (isWalking || actor.holdSeconds > 0 || actor.blow) isMoving = true;
+      if (isWalking || actor.holdSeconds > 0 || actor.blow || actor.raised) isMoving = true;
       if (actor.holdSeconds > 0 && (actor.holdSeconds -= seconds) <= 0) this.release(actor.key);
       /// Своїх героїв та істот гравець бачить завжди, хоч би який поверх розрізала камера.
       const isCut = !actor.person.isMine && this.props.stage.cutaway.isPointHidden([actor.spot.x * 1000, actor.spot.y * 1000 + 100, actor.spot.z * 1000]);
@@ -250,7 +258,7 @@ export class ActorCrew {
       const { y, top } = afloat;
       const step = y === actor.spot.y ? this.findStepOn(actor.supportId, actor.spot) : null;
       const raise = this.takeFooting(actor, step, top !== undefined, isWalking, seconds);
-      const rise = this.takeHover(actor, y + raise, top, seconds);
+      const rise = this.takeHover(actor, y + raise, top, seconds) + this.feelLift(actor, seconds);
       const way = rise > HOVERING_FROM ? "fly" : afloat.way;
       const spot = y + raise + rise === actor.spot.y ? actor.spot : actor.spot.clone().setY(y + raise + rise);
       if (isLampShadowDue || isSeen !== actor.figure.root.visible || !spot.equals(actor.shadedSpot)) this.moveLampShadow(actor, spot);
@@ -262,7 +270,7 @@ export class ActorCrew {
       if (isSeen) standing.push(actor);
       actor.owedSeconds += seconds;
       const felt = this.feelBlow(actor, seconds);
-      const isResting = isSeen && !felt && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
+      const isResting = isSeen && !felt && !actor.raised && !hasAppeared && !isWalking && this.props.stage.thrift > 0 && camera.position.distanceTo(actor.spot) > THRIFTY_BEYOND && actor.owedSeconds < THRIFTY_REST_SECONDS;
       if (!isResting) {
         actor.figure.update({ spot: felt ? spot.clone().add(felt.kick) : spot, yaw: actor.yaw, speed: isWalking && actor.walk && !actor.walk.isWaiting ? (way === "swim" ? actor.walk.swimSpeed : actor.walk.speed) : 0, way, stride: step?.stride, lookAt: actor.faces?.spot ?? null, lookRadius: actor.faces?.radius, camera: camera.position, cameraPitch }, wind, felt?.isFrozen ? FROZEN_SECONDS : actor.owedSeconds);
         actor.owedSeconds = 0;
@@ -275,6 +283,15 @@ export class ActorCrew {
     this.props.stage.waters.follow(swimmers);
     this.props.stage.contacts?.follow(standing, this.props.stage.space, this.props.stage.world.findRoofTop);
     return isMoving;
+  }
+
+  private feelLift(actor: CrewActor, seconds: number): number {
+    const { raised } = actor;
+    if (!raised) return 0;
+    const { share, isOver } = readLift(raised.at, raised.seconds);
+    raised.at += seconds;
+    if (isOver) actor.raised = null;
+    return share * raised.meters;
   }
 
   private feelBlow(actor: CrewActor, seconds: number): { kick: Vector3; isFrozen: boolean } | null {
