@@ -21,7 +21,7 @@ const SIZE_STEP = 64;
 const FULL_DETAIL_EFFECTS = 16;
 
 type Rect = { left: number; top: number; right: number; bottom: number };
-type DrawnEffect = { prepared: PreparedEffect; box: Rect; aspect: number };
+type DrawnEffect = { drawing: SceneDrawingView; prepared: PreparedEffect; box: Rect; aspect: number };
 
 const overlap = (first: Rect, second: Rect): Rect => ({ left: Math.max(first.left, second.left), top: Math.max(first.top, second.top), right: Math.min(first.right, second.right), bottom: Math.min(first.bottom, second.bottom) });
 const isEmpty = (rect: Rect) => rect.right <= rect.left || rect.bottom <= rect.top;
@@ -31,6 +31,20 @@ const join = (rects: Rect[]): Rect => ({ left: Math.min(...rects.map((rect) => r
 function findEffectBox({ ground: { outline, marks, band } }: PreparedEffect): Rect {
   const [xs, ys, spill] = [outline.map((point) => point.x), outline.map((point) => point.y), Math.max(band, ...marks.map((mark) => mark.size)) * 6];
   return { left: Math.min(...xs) - spill, top: Math.min(...ys) - spill, right: Math.max(...xs) + spill, bottom: Math.max(...ys) + spill };
+}
+
+/// Кожна зміна в кімнаті приносить ті самі малюнки новими обʼєктами; без звірки всі вогні гасли б і займалися наново.
+export function listDrawnEffects(drawings: SceneDrawingView[], aspect: number, shown: DrawnEffect[]): DrawnEffect[] {
+  return drawings.flatMap((drawing) => {
+    if (!drawing.effect) return [];
+    const known = shown.find((each) => each.aspect === aspect && each.drawing.id === drawing.id);
+    if (known && (known.drawing === drawing || JSON.stringify(known.drawing) === JSON.stringify(drawing))) {
+      known.drawing = drawing;
+      return [known];
+    }
+    const prepared = prepareEffect(drawing, drawing.effect, aspect);
+    return [{ drawing, prepared, box: findEffectBox(prepared), aspect }];
+  });
 }
 
 /// Видима частина мапи в її одиницях і скільки пікселів екрана в одній такій одиниці.
@@ -58,7 +72,6 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
   const viewport = board?.parentElement;
   if (!ctx || !board || !viewport) return null;
   const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const drawn = new WeakMap<SceneDrawingView, DrawnEffect>();
   let effects: DrawnEffect[] = [];
   let mapBox: Rect | null = null;
   let [frame, pause, movedAt] = [0, 0, -Infinity];
@@ -123,16 +136,10 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
 
   return {
     show: (drawings: SceneDrawingView[], aspect: number, isClipped: boolean) => {
+      const next = listDrawnEffects(drawings, aspect, effects);
+      if (next.length === effects.length && next.every((effect, index) => effect === effects[index]) && Boolean(mapBox) === isClipped) return;
       mapBox = isClipped ? { left: 0, top: 0, right: MAP_VIEW_WIDTH, bottom: MAP_VIEW_WIDTH / aspect } : null;
-      effects = drawings.flatMap((drawing) => {
-        if (!drawing.effect) return [];
-        const known = drawn.get(drawing);
-        if (known?.aspect === aspect) return [known];
-        const prepared = prepareEffect(drawing, drawing.effect, aspect);
-        const next = { prepared, box: findEffectBox(prepared), aspect };
-        drawn.set(drawing, next);
-        return [next];
-      });
+      effects = next;
       wake();
     },
     stop: () => {
