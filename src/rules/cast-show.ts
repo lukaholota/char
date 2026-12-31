@@ -17,6 +17,8 @@ export type CastMark = ShownToken & { outcome: BeatOutcome; impactAt: number };
 export type CastShow = {
   presentation: EffectPresentation; schedule: EffectSchedule; source: ShownToken | null; aim: Spot; towards: number;
   field: CastField | null; isCarried: boolean; marks: CastMark[]; seed: number;
+  /// Усі фігури, які видно глядачеві: вартові лишають їм просвіти.
+  figures: readonly ShownToken[];
 };
 
 export const METERS_PER_FOOT = 0.3048;
@@ -30,10 +32,11 @@ export interface CastScene {
   /// Звідки щойно вдарили по заклиначу: до нього повернеться щит.
   threat?: Spot | null;
   findToken: (key: BeatTarget["key"]) => ShownToken | null;
+  figures?: readonly ShownToken[];
   toMeters: (point: TokenPosition) => Spot;
 }
 
-export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, toMeters }: CastScene): CastShow | null {
+export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, figures = [], toMeters }: CastScene): CastShow | null {
   const { cue } = beat;
   if (!cue?.spell) return null;
   const spell = toEntitySlug(cue.spell);
@@ -60,7 +63,7 @@ export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, 
   const landings = shots.map(({ token, outcome }, index) => ({ ...token, outcome, ...(outcome === "miss" && source && !field ? findMissSpot(source, token, index) : {}) }));
   const schedule = scheduleEffect(presentation, source ? (field ? [measure(source, field.shape === "circle" ? field.centre : field.origin)] : landings.map((spot) => measure(source, spot))) : []);
   const marks = landings.map((spot, index) => ({ ...spot, impactAt: field ? schedule.impact + findFrontMs(presentation.steps, findFieldShare(field, spot)) : schedule.impacts[index] }));
-  return { presentation, schedule, source, aim: { x: aim.x, y: aim.y }, towards, field, isCarried: isFromCaster && field?.shape === "circle", marks, seed: beat.seq };
+  return { presentation, schedule, source, aim: { x: aim.x, y: aim.y }, towards, field, isCarried: isFromCaster && field?.shape === "circle", marks, seed: beat.seq, figures };
 }
 
 export const measure = (from: Spot, to: Spot) => Math.hypot(to.x - from.x, to.y - from.y);

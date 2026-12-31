@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { steerAround } from "@/components/games/cast-effects/paint-body";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
-import { buildCastShow, type ShownToken } from "@/rules/cast-show";
+import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
@@ -59,5 +60,20 @@ describe("малювання кроків постановки на пласкі
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  it("незнайомий вид кроку нічого не малює й не ламає решту закляття", () => {
+    const show = buildShow("RULES_2014", "fireball"), unknown = { ...show.presentation.steps[0], kind: "not-drawn-yet" } as never;
+    const mixed = { ...show, presentation: { ...show.presentation, steps: [...show.presentation.steps, unknown] } };
+    expect(paintShow(mixed)).toHaveLength(paintShow(show).length);
+  });
+
+  it("вартові обходять фігуру на своєму колі, а вільне коло лишають рівним", () => {
+    const figures = [{ angle: 0, far: 3, clear: 1 }, { angle: Math.PI, far: 0, clear: 1 }];
+    for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
+      const reach = steerAround(3.2, angle, figures);
+      expect(measure({ x: Math.cos(angle) * reach, y: Math.sin(angle) * reach }, { x: 3, y: 0 })).toBeGreaterThanOrEqual(0.999);
+    }
+    expect(steerAround(3.2, Math.PI, figures)).toBe(3.2);
   });
 });

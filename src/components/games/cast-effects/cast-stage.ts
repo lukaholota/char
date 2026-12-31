@@ -71,7 +71,7 @@ export function openCastStage(hosts: StageHosts, readScene: () => StageScene | n
       const show = buildCastShow(beat, {
         ruleset: beat.cue.ruleset ?? attacker?.ruleset ?? "RULES_2014", source: attacker && map.findToken(attacker.key),
         threat: strike && map.findToken(findAttacker(strike.event, scene.view, (key) => map.findToken(key) !== null)?.key ?? null),
-        findToken: (key) => map.findToken(findTargetKey(key, scene)), toMeters: map.toMeters,
+        findToken: (key) => map.findToken(findTargetKey(key, scene)), toMeters: map.toMeters, figures: map.figures,
       });
       if (!show) return;
       const steps = chooseSteps(show.presentation, isMediaOn("(pointer: coarse)"), false), isStep = show.presentation.recipe === "step" && !show.field && show.source !== null;
@@ -129,12 +129,10 @@ function measureMap({ board, aspect, columns, plainTokenPx, tokens }: StageScene
   const { width, height } = board.getBoundingClientRect(), boardPx = Math.sqrt(width * height * aspect);
   const metersWide = columns ? columns * FEET_PER_CELL * METERS_PER_FOOT : boardPx / plainTokenPx * PLAIN_TOKEN_METERS;
   const toMeters = ({ x, y }: TokenPosition): Spot => ({ x: x * metersWide, y: y * metersWide / aspect });
+  const figures = tokens.map((token): ShownToken => ({ key: token.key, ...toMeters(token.position), radius: token.screenPx / 2 * metersWide / boardPx }));
   /// Ключі світу («hero:7») і мапи («hero-7») різняться лише рискою.
-  const findToken = (key: string | null): ShownToken | null => {
-    const token = key === null ? undefined : tokens.find((candidate) => candidate.key === key.replace(":", "-"));
-    return token ? { key: token.key, ...toMeters(token.position), radius: token.screenPx / 2 * metersWide / boardPx } : null;
-  };
-  return { metersWide, toMeters, findToken };
+  const findToken = (key: string | null): ShownToken | null => (key === null ? null : figures.find((figure) => figure.key === key.replace(":", "-")) ?? null);
+  return { metersWide, toMeters, findToken, figures };
 }
 
 function findTargetKey(key: BeatTarget["key"], { tokens }: StageScene): string | null {

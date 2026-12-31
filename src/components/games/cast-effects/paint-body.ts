@@ -1,49 +1,58 @@
-import { measure, turnPoint, type Spot } from "@/rules/cast-show";
+import { measure, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
-import { carveGuardian, carveHand, moldFigure } from "./molded";
+import { carveGuardian, moldFigure } from "./molded";
+import { drawPalm } from "./palm";
 
 const FULL_TURN = Math.PI * 2;
 const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
 const listArc = (centre: Spot, radius: number, from: number, to: number, parts = 18): Spot[] => Array.from({ length: parts + 1 }, (_, part) => onArc(centre, radius, mix(from, to, part / parts)));
 
-const FACET_HALF_TURN = 0.95;
+/// Половина кута, який закриває грань, і мить, на яку вона спалахує.
+const FACET_HALF_TURN = 0.5;
+const FACET_MS = 640;
 
-/// Коротка грань із шестикутних пластин у бік удару; ціла оболонка лише ледь вгадується довкола.
+/// Одна коротка грань скла там, куди прийшов удар: спалахнула й зникла. Лише цілий кокон оточує фігуру — і то тонкою плівкою.
 export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
-  const { palette } = show.presentation, radius = anchor.radius * 1.28 * Math.max(1, step.size), contact = onArc(anchor, radius, show.towards), plate = radius * 0.2;
-  const plates = [-2, -1, 0, 1, 2].flatMap((column) => [0, 1].map((row) => ({ column, row }))).filter(({ column, row }) => !(row && column === 2)).map(({ column, row }) => ({ ...onArc(anchor, radius + (row - 0.2) * plate * 1.5, show.towards + (column + (row ? 0.5 : 0)) * 0.346), angle: show.towards + (column + (row ? 0.5 : 0)) * 0.346, late: Math.abs(column) }));
+  const { palette } = show.presentation, radius = anchor.radius * 1.2 * (step.isWhole ? Math.max(1, step.size) : 1), lasts = step.isWhole ? step.lasts : Math.min(step.lasts, FACET_MS);
   return {
-    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
+    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
-      const opened = easeOut(ms / 170), shown = smooth(step.lasts, step.lasts * 0.45, ms), struck = smooth(420, 0, ms);
-      if (step.isWhole) {
-        ctx.save();
-        ctx.globalAlpha *= 0.4 * shown * opened;
-        strokeGlowLine(ctx, [listArc(anchor, radius, 0, FULL_TURN, 48)], { width: widenThin(ctx, 0.03, 1), palette });
-        ctx.restore();
-      }
-      drawGlow(ctx, contact, radius * (1.1 + struck * 1.4), palette.body, 0.35 * shown + 0.5 * struck);
-      for (const { x, y, angle, late } of plates) {
-        const lit = smooth(late * 55, late * 55 + 140, ms) * shown, corners = Array.from({ length: 7 }, (_, index) => onArc({ x, y }, plate * 0.94, angle + index / 6 * FULL_TURN));
-        ctx.save();
-        ctx.globalAlpha *= lit * (1 - late * 0.2);
-        ctx.beginPath();
-        tracePath(ctx, corners);
-        ctx.fillStyle = palette.edge;
-        ctx.save();
-        ctx.globalAlpha *= 0.42;
-        ctx.fill();
-        ctx.restore();
-        strokeGlowLine(ctx, [corners], { width: widenThin(ctx, 0.022, 1), palette });
-        ctx.restore();
-      }
-      strokeGlowLine(ctx, [listArc(anchor, radius * 0.9, show.towards - FACET_HALF_TURN * opened, show.towards + FACET_HALF_TURN * opened)], { width: widenThin(ctx, 0.04, 1.6), palette, alpha: shown });
-      drawGlow(ctx, contact, radius * 0.7, palette.core, struck);
+      if (!step.isWhole) return drawFacet(ctx, { x: anchor.x, y: anchor.y, radius, angle: show.towards }, ms, palette);
+      const shown = fadeInOut(ms, lasts, 200, lasts * 0.5);
+      stampSprite(ctx, findSprite("ring", 1, [palette.edge, palette.body]), { x: anchor.x, y: anchor.y, size: radius * 2.25, alpha: 0.45 * shown });
+      strokeGlowLine(ctx, [listArc(anchor, radius, 0, FULL_TURN, 48)], { width: widenThin(ctx, 0.03, 1), palette, alpha: 0.7 * shown });
     },
   };
 });
+
+/// Грань нахилена від фігури: ближній край вужчий, дальній ширший і яскравіший, а від точки удару склом біжать тріщинки світла.
+function drawFacet(ctx: CanvasRenderingContext2D, { x, y, radius, angle }: Spot & { radius: number; angle: number }, ms: number, palette: EffectPalette): void {
+  const opened = easeOut(ms / 90), shown = smooth(FACET_MS, FACET_MS * 0.4, ms), struck = smooth(260, 0, ms), wide = radius * Math.sin(FACET_HALF_TURN) * opened, near = radius * 0.84, far = radius * 1.14, middle = { x: (near + far) / 2, y: 0 };
+  const plate = [{ x: near, y: -wide * 0.72 }, { x: far * 0.97, y: -wide }, { x: far * 1.05, y: -wide * 0.3 }, { x: far * 1.05, y: wide * 0.3 }, { x: far * 0.97, y: wide }, { x: near, y: wide * 0.72 }];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  drawShade(ctx, middle, radius * 1.3, palette.dark, 0.5 * shown);
+  drawGlow(ctx, middle, radius * (0.9 + struck), palette.body, 0.35 * shown + 0.6 * struck);
+  const glass = ctx.createLinearGradient(near, -wide, far, wide);
+  for (const [stop, color] of [[0, palette.edge], [0.4, palette.body], [0.5, palette.core], [0.6, palette.body], [1, palette.edge]] as const) glass.addColorStop(stop, color);
+  ctx.beginPath();
+  tracePath(ctx, plate);
+  ctx.closePath();
+  ctx.fillStyle = glass;
+  ctx.globalAlpha *= shown;
+  ctx.save();
+  ctx.globalAlpha *= 0.62;
+  ctx.fill();
+  ctx.restore();
+  strokeGlowLine(ctx, [[...plate, plate[0]]], { width: widenThin(ctx, 0.02, 0.8), palette, alpha: 0.85 });
+  strokeGlowLine(ctx, [plate.slice(1, 5)], { width: widenThin(ctx, 0.045, 1.6), palette });
+  strokeGlowLine(ctx, [-0.8, -0.35, 0.2, 0.7].map((lean) => [middle, { x: middle.x + (lean > 0 ? 1 : -1) * radius * 0.13, y: wide * lean }]), { width: widenThin(ctx, 0.014, 0.7), palette, alpha: struck });
+  drawGlow(ctx, { x: far, y: 0 }, radius * 0.75, palette.core, struck);
+  ctx.restore();
+}
 
 /// Чуже плетіння крутиться біля того, хто чаклує; риска перетинає його — і дві половини розходяться, розпускаючи нитки.
 export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
@@ -89,67 +98,82 @@ export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
   }];
 };
 
-/// Долоня зі світла: рука цілителя, що лежить над швом і йде вздовж нього.
-function drawPalm(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, { dark, edge, body, core }: EffectPalette, alpha: number): void {
-  const hand = moldFigure({ name: "hand", carve: carveHand, colors: [mixColors(edge, dark, 0.7), edge, body, core], heart: 0.72 });
-  drawShade(ctx, { x: x + size * 0.06, y: y + size * 0.1 }, size * 1.5, dark, 0.45 * alpha);
-  stampSprite(ctx, hand, { x: x - Math.cos(angle) * size * 0.2, y: y - Math.sin(angle) * size * 0.2, size: size * 2, angle, alpha });
-}
-
-/// Теплий шов: розхил світла стягується стібок за стібком слідом за долонею.
+/// Рана зі світла: губи тепла стягуються від обох кінців до середини, лишаючи стібки шва. Долоня над нею — лише мʼяка тінь руки.
 export const paintSeam: StepPainter<"seam"> = (step, show) => findAnchors({ ...step, place: "targets" }, show).map((anchor) => {
-  const { palette } = show.presentation, length = anchor.radius * 1.5, tilt = -0.55, stitches = 9;
+  const { palette } = show.presentation, { radius } = anchor, length = radius * 1.62, tilt = -0.5, parts = 36;
+  const findSpine = (along: number): Spot => ({ x: (along - 0.5) * length, y: Math.sin(along * FULL_TURN) * length * 0.05 });
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
-      const closed = smooth(step.lasts * 0.08, step.lasts * 0.7, ms), shown = fadeInOut(ms, step.lasts, 130, step.lasts * 0.25), gape = anchor.radius * 0.17;
-      const openAt = (along: number) => gape * Math.sin(Math.PI * along) * smooth(closed - 0.02, closed + 0.3, along) + 0.012;
-      const findLip = (side: number) => Array.from({ length: 21 }, (_, part) => ({ x: (part / 20 - 0.5) * length, y: Math.sin(part / 20 * Math.PI * 2) * length * 0.045 + side * openAt(part / 20) }));
-      const lips = [findLip(-1), findLip(1)];
+      const wound = easeOut(ms / 160), open = 1 - smooth(step.lasts * 0.16, step.lasts * 0.68, ms), shown = smooth(step.lasts, step.lasts * 0.8, ms), met = smooth(0.12, 0, open);
+      const findGape = (along: number) => radius * 0.17 * wound * Math.max(0, 1 - ((along - 0.5) * 2 / Math.max(0.02, open)) ** 2) * open ** 0.45;
+      const lips = [-1, 1].map((side) => Array.from({ length: parts + 1 }, (_, part) => part / parts).filter((along) => Math.abs(along - 0.5) * 2 <= open).map((along) => ({ ...findSpine(along), y: findSpine(along).y + side * findGape(along) })));
+      const scar = Array.from({ length: parts + 1 }, (_, part) => findSpine(part / parts)), stitches = Array.from({ length: 11 }, (_, index) => (index + 0.5) / 11).filter((along) => Math.abs(along - 0.5) * 2 > open);
       ctx.save();
       ctx.translate(anchor.x, anchor.y);
+      drawPalm(ctx, { x: 0, y: 0, angle: show.towards, size: radius * 0.8 }, palette, 0.2 * shown * smooth(0, 200, ms));
       ctx.rotate(tilt);
-      drawShade(ctx, { x: 0, y: 0 }, length * 1.5, palette.dark, 0.4 * shown);
-      drawGlow(ctx, { x: 0, y: 0 }, length * 1.5, palette.edge, 0.25 * shown);
-      ctx.beginPath();
-      tracePath(ctx, [...lips[0], ...[...lips[1]].reverse()]);
-      ctx.fillStyle = palette.core;
-      ctx.save();
-      ctx.globalAlpha *= 0.6 * shown;
-      ctx.fill();
+      stampSprite(ctx, findSprite("glow", 0, [palette.dark, palette.dark]), { x: 0, y: 0, size: length * 1.3, stretch: 0.62, alpha: 0.75 * shown });
+      stampSprite(ctx, findSprite("glow", 0, [palette.edge, palette.edge]), { x: 0, y: 0, size: length * 1.35, stretch: 0.6, alpha: 0.45 * shown, isGlow: true });
+      strokeGlowLine(ctx, [scar], { width: widenThin(ctx, 0.02, 1.1), palette, alpha: shown * mix(0.75, 1, met) });
+      if (lips[0].length > 2) {
+        ctx.save();
+        ctx.globalAlpha *= shown;
+        ctx.beginPath();
+        tracePath(ctx, [...lips[0], ...lips[1].toReversed()]);
+        ctx.fillStyle = mixColors(palette.edge, palette.dark, 0.72);
+        ctx.fill();
+        ctx.clip();
+        stampSprite(ctx, findSprite("glow", 0, [palette.edge, palette.body]), { x: 0, y: 0, size: length * open * 1.05, stretch: 0.2, alpha: 0.6 });
+        ctx.restore();
+        strokeGlowLine(ctx, lips, { width: widenThin(ctx, 0.022, 1.2), palette, alpha: shown });
+      }
+      strokeGlowLine(ctx, stitches.map((along) => {
+        const { x, y } = findSpine(along), half = length * mix(0.07, 0.04, smooth(0, 0.3, Math.abs(along - 0.5) * 2 - open));
+        return [{ x: x - length * 0.016, y: y - half }, { x: x + length * 0.016, y: y + half }];
+      }), { width: widenThin(ctx, 0.013, 0.8), palette, alpha: 0.85 * shown });
+      if (open > 0.02) for (const end of [0.5 - open / 2, 0.5 + open / 2]) drawGlow(ctx, findSpine(end), length * 0.22, palette.core, shown);
+      drawGlow(ctx, { x: 0, y: 0 }, length * 1.1, palette.body, 0.8 * met * smooth(step.lasts, step.lasts * 0.66, ms));
       ctx.restore();
-      strokeGlowLine(ctx, lips, { width: widenThin(ctx, 0.04, 1.3), palette, alpha: shown });
-      const threads = Array.from({ length: stitches }, (_, index) => (index + 0.7) / (stitches + 0.4)).filter((along) => along < closed + 0.16).map((along) => {
-        const x = (along - 0.5) * length, y = Math.sin(along * Math.PI * 2) * length * 0.045, half = openAt(along) + length * 0.055;
-        return [{ x: x - length * 0.022, y: y - half }, { x: x + length * 0.022, y: y + half }];
-      });
-      strokeGlowLine(ctx, threads, { width: widenThin(ctx, 0.032, 1.2), palette, alpha: shown });
-      const palm = { x: (closed - 0.5) * length, y: Math.sin(closed * FULL_TURN) * length * 0.045 };
-      drawGlow(ctx, palm, length * 0.8, palette.edge, 0.35 * shown);
-      ctx.restore();
-      const turned = turnPoint(palm.x, palm.y, tilt);
-      drawPalm(ctx, { x: anchor.x + turned.x, y: anchor.y + turned.y, angle: show.towards, size: anchor.radius * 0.95 }, palette, shown);
     },
   };
 });
 
 const SPIRIT_TURN_MS = 5600;
 
-/// Вартові згори: каптур, плечі, списи вперед і шати, що тануть позаду. Кожен на своєму колі, між ними лишаються просвіти.
+/// Вартові згори: каптур, плечі, списи вперед і шати, що тануть позаду. Коло кожного обгинає фігури, лишаючи їм просвіт.
 export const paintSpirits: StepPainter<"spirits"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : 3, anchor, show, false), random = createRandom(seed), { palette } = show.presentation;
   const colors = step.isFell ? { ...palette, core: palette.edge, body: palette.dark } : palette, tall = Math.min(2.4, Math.max(1.5, field.meters * 0.43));
-  const guards = Array.from({ length: step.count }, (_, index) => ({ turn: (index + random() * 0.3) / step.count * FULL_TURN, reach: index % 2 ? 0.86 : 0.56, late: index * 90, way: 1, sway: random() * 6 }));
+  const guards = Array.from({ length: step.count }, (_, index) => ({ turn: (index + random() * 0.3) / step.count * FULL_TURN, reach: field.meters * (index % 2 ? 0.86 : 0.56), late: index * 90, sway: random() * 6 }));
+  const figures = show.figures.map(({ x, y, radius }) => ({ angle: Math.atan2(y - field.centre.y, x - field.centre.x), far: measure(field.centre, { x, y }), clear: radius + tall * GUARD_HALF_SHARE }));
+  const findSpot = ({ turn, reach, sway }: (typeof guards)[number], ms: number) => {
+    const angle = turn + ms / SPIRIT_TURN_MS * FULL_TURN / 2;
+    return onArc(field.centre, steerAround(reach + Math.sin(ms / 600 + sway) * 0.12, angle, figures), angle);
+  };
   return {
     layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
-      for (const { turn, reach, late, sway } of guards) {
-        const alpha = fadeInOut(ms - late, step.lasts - late, 420, 700), angle = turn + ms / SPIRIT_TURN_MS * FULL_TURN / 2;
-        if (alpha > 0) drawSpirit(ctx, { ...onArc(field.centre, field.meters * reach + Math.sin(ms / 600 + sway) * 0.12, angle), angle: angle + Math.PI / 2, size: tall }, colors, alpha, ms + sway * 100);
+      for (const guard of guards) {
+        const alpha = fadeInOut(ms - guard.late, step.lasts - guard.late, 420, 700), spot = findSpot(guard, ms), ahead = findSpot(guard, ms + 120);
+        if (alpha > 0) drawSpirit(ctx, { ...spot, angle: Math.atan2(ahead.y - spot.y, ahead.x - spot.x), size: tall }, colors, alpha, ms + guard.sway * 100);
       }
     },
   };
 });
+
+const GUARD_HALF_SHARE = 0.55;
+interface Bypassed { angle: number; far: number; clear: number }
+
+/// Дуга обходить фігуру з того боку, з якого вже летить; усередину — лише коли там є місце.
+export function steerAround(reach: number, angle: number, figures: readonly Bypassed[]): number {
+  return figures.reduce((held, { angle: seat, far, clear }) => {
+    const apart = far * Math.sin(Math.min(Math.PI / 2, Math.abs(Math.atan2(Math.sin(angle - seat), Math.cos(angle - seat)))));
+    if (far && Math.cos(angle - seat) <= 0 || apart >= clear) return held;
+    const middle = far * (far ? Math.cos(angle - seat) : 1), half = Math.sqrt(clear ** 2 - apart ** 2), inner = middle - half, isInside = held <= middle && inner > clear;
+    return isInside ? Math.min(held, inner) : Math.max(held, middle + half);
+  }, reach);
+}
 
 function drawSpirit(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, palette: EffectPalette, alpha: number, ms: number): void {
   const { dark, edge, body, core } = palette, robe = [edge, body, core];
