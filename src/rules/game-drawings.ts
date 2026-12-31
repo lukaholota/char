@@ -31,8 +31,11 @@ export type TextEffect = (typeof TEXT_EFFECTS)[number];
 export const DRAWING_TEXT_SIZE = { min: 10, max: 200, step: 5, initial: 40 } as const;
 export const DRAWING_SIZE_RANGE = { min: 5, max: 1000 } as const;
 export type DrawingLabel = { text: string; font: DrawingFont; effect: TextEffect };
+/// Ефект фігури лежить у колонці text: у самого тексту вона зайнята написом, тож ефектом він не буває.
+export const MAP_EFFECTS = ["fire", "lightning", "fog", "ice", "acid", "darkness", "glow"] as const;
+export type MapEffect = (typeof MAP_EFFECTS)[number];
 /// isHidden — нотатка лише для майстра; widthScale — розтяг кола в еліпс і тексту вшир, решта фігур розтягується самими точками.
-export type DrawingStroke = { shape: DrawingShape; isFilled: boolean; fillOpacity: number; color: string; width: DrawingWidth; points: TokenPosition[]; label: DrawingLabel | null; rotation: number; sortOrder: number; isHidden: boolean; widthScale: number };
+export type DrawingStroke = { shape: DrawingShape; isFilled: boolean; fillOpacity: number; color: string; width: DrawingWidth; points: TokenPosition[]; label: DrawingLabel | null; rotation: number; sortOrder: number; isHidden: boolean; widthScale: number; effect?: MapEffect | null };
 export type SceneDrawingView = DrawingStroke & { id: number; userId: number };
 export type DrawingEdit = { id: number; stroke: DrawingStroke };
 
@@ -70,14 +73,17 @@ function parseDrawingLabel(raw: unknown): DrawingLabel | null {
 
 export function parseDrawingStroke(raw: unknown): DrawingStroke | null {
   if (typeof raw !== "object" || raw === null) return null;
-  const { shape = "line", isFilled = false, fillOpacity = SOLID_FILL, color, width, points, label = null, rotation = 0, sortOrder = 0, isHidden = false, widthScale = 1 } = raw as Record<string, unknown>;
+  const { shape = "line", isFilled = false, fillOpacity = SOLID_FILL, color, width, points, label = null, rotation = 0, sortOrder = 0, isHidden = false, widthScale = 1, effect = null } = raw as Record<string, unknown>;
   const [parsedColor, parsedOpacity, parsedLabel] = [parseDrawingColor(color), parseFillOpacity(fillOpacity), parseDrawingLabel(label)];
   if (!isOneOf(DRAWING_SHAPES, shape) || typeof isFilled !== "boolean" || !parsedColor || parsedOpacity === null || !isDrawingWidth(width)) return null;
   if ((shape === "text") !== (parsedLabel !== null) || !isRotation(rotation) || !isSortOrder(sortOrder)) return null;
   if (typeof isHidden !== "boolean" || !isWidthScale(widthScale)) return null;
+  const parsedEffect = isOneOf(MAP_EFFECTS, effect) ? effect : null;
+  if ((effect !== null && !parsedEffect) || (parsedEffect && shape === "text")) return null;
   const parsed = parseStrokePoints(points, OFF_MAP_REACH);
   if (!parsed || !hasShapePoints(shape, parsed)) return null;
-  return { shape, isFilled: shape !== "line" && shape !== "text" && isFilled, fillOpacity: parsedOpacity, color: parsedColor, width, points: parsed, label: parsedLabel, rotation, sortOrder, isHidden, widthScale: hasWidthScale(shape) ? Math.round(widthScale * 100) / 100 : 1 };
+  const isArea = shape !== "line" && shape !== "text";
+  return { shape, isFilled: isArea && (isFilled || parsedEffect !== null), fillOpacity: parsedOpacity, color: parsedColor, width, points: parsed, label: parsedLabel, rotation, sortOrder, isHidden, widthScale: hasWidthScale(shape) ? Math.round(widthScale * 100) / 100 : 1, ...(parsedEffect ? { effect: parsedEffect } : {}) };
 }
 
 export function parseDrawingStrokes(raw: unknown): DrawingStroke[] | null {
@@ -97,8 +103,9 @@ export function parseDrawingEdits(raw: unknown): DrawingEdit[] | null {
 type DrawingRow = { id: number; userId: number; shape: string; isFilled: boolean; fillOpacity: number; color: string; width: string; points: unknown; text: string | null; font: string | null; textEffect: string | null; rotation: number; sortOrder: number; isHidden: boolean; widthScale: number };
 
 export function buildDrawingView(row: DrawingRow): SceneDrawingView[] {
-  const label = row.text === null ? null : { text: row.text, font: row.font, effect: row.textEffect };
-  const stroke = parseDrawingStroke({ shape: row.shape, isFilled: row.isFilled, fillOpacity: row.fillOpacity, color: row.color, width: row.width, points: fromStoredPoints(row.points), label, rotation: row.rotation, sortOrder: row.sortOrder, isHidden: row.isHidden, widthScale: row.widthScale });
+  const label = row.text === null || row.shape !== "text" ? null : { text: row.text, font: row.font, effect: row.textEffect };
+  const effect = row.shape !== "text" && isOneOf(MAP_EFFECTS, row.text) ? row.text : null;
+  const stroke = parseDrawingStroke({ shape: row.shape, isFilled: row.isFilled, fillOpacity: row.fillOpacity, color: row.color, width: row.width, points: fromStoredPoints(row.points), label, rotation: row.rotation, sortOrder: row.sortOrder, isHidden: row.isHidden, widthScale: row.widthScale, effect });
   return stroke ? [{ ...stroke, id: row.id, userId: row.userId }] : [];
 }
 
@@ -114,7 +121,7 @@ function isDrawingOnMap(drawing: DrawingStroke): boolean {
   return from.x <= 1 && to.x >= 0 && from.y <= 1 && to.y >= 0;
 }
 
-export const toDrawingColumns = ({ label, points, ...stroke }: DrawingStroke) => ({ ...stroke, points: toStoredPoints(points), text: label?.text ?? null, font: label?.font ?? null, textEffect: label?.effect ?? null });
+export const toDrawingColumns = ({ label, points, effect, ...stroke }: DrawingStroke) => ({ ...stroke, points: toStoredPoints(points), text: label?.text ?? effect ?? null, font: label?.font ?? null, textEffect: label?.effect ?? null });
 
 /// Кожен стирає й рухає свої лінії; майстер — будь-які.
 export const canEditDrawing = (drawing: { userId: number }, userId: number, isGm: boolean) => isGm || drawing.userId === userId;
