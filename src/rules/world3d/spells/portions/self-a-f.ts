@@ -31,7 +31,6 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "ashardalons-stride": stage("aura", paint("#fff2c0", "#ff7418", "#c22a06", "#3a1a0a"), [say("fire-launch", "source", 0.5), say("step-stone", "source", 0.45, { at: 300 }), say("fire-embers", "source", 0.45, { at: 600 })], [
     lick("bright", "source", 24, 0.62, 0.36, 2600, { on: "feet" }),
     ...[200, 700, 1200].map((at) => lick("bright", "source", 14, 0.5, 0.7, 600, { at, on: "feet" })),
-    ...[0, 420, 840].map((at) => toss("grain", "source", "fan", 22, 3.4, 0.08, { at, lasts: 900, pull: 6, tint: "body" })),
     burst("source", "rise", 46, 1.1, { at: 300, lasts: 2000, pull: -0.7, size: 0.035, tint: "core" }),
     lightUp("source", 2, 4, 1800),
     leave("scorch", "source", 1.3, 3000, 300),
@@ -55,7 +54,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...swingAt("light", 150),
     onHit(later(400, lick("bright", "targets", 24, 0.4, 0.12, 400, { on: "head" }))),
     onHit(later(400, lightUp("targets", 4.5, 6, 280))),
-    onHit(later(800, lick("bright", "targets", 12, 0.16, 0.07, 1800, { on: "head" }))),
+    onHit(later(800, lick("bright", "targets", 24, 0.28, 0.12, 1800, { on: "head" }))),
     onHit(later(800, lightUp("targets", 1.4, 2, 1800))),
   ]),
   "blink": stage("step", paint("#eef2ff", "#7f9cff", "#8a4fd8", "#141030"), [say("mist-out", "source", 0.55), say("mist-in", "source", 0.5, { at: 1100 })], [
@@ -67,7 +66,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("mist", "source", 0.85, 2400, 500, { swirl: 3, strength: 0.65 }), circle("wrap", "source", 0.34, 0, 4, 2200),
   ]),
   "borrowed-knowledge": stage("aura", paint("#fffdf0", "#e8c878", "#8a6a2a", "#10302c"), [say("veil-fall", "source", 0.4), say("arcane-hit", "source", 0.45, { at: 900 })], [
-    double("ghost", "source", "join", [0, -1, 0], 2400, { opensMs: 1600, glow: 0.8, spirit: "ancestor" }),
+    double("ghost", "source", "join", [0.7, -1.7, 0], 2800, { size: 1.15, opensMs: 2100, glow: 1.7, spirit: "ancestor" }),
     later(1150, lightUp("hand", 1.6, 3, 700)),
   ]),
   "branding-smite": stage("aura", paint("#fff4cc", "#ffc828", "#d04c08", "#3c1c04"), [say("blade-hit", "source", 0.55), say("fire-hit", "source", 0.5, { at: 420 }), say("fire-embers", "source", 0.4, { at: 700 })], [
@@ -91,17 +90,17 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "comprehend-languages": stage("aura", paint("#fffaf0", "#f0d890", "#a8864a", "#24243c"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.45, { at: 900 })], [
     ...[0, 350, 700].map((at) => later(at, toss("grain", "source", "inward", 34, 2.2, 0.07, { lasts: 700, pull: 0, tint: "body" }))),
     prop("page", "paper", "source", "chest", 0.34, 1600, { at: 200, count: 4, radius: 0.85, tall: 0.5, turns: 0.4, motion: "close", opensMs: 1100, tint: "core", trim: "dark", glow: 0.25 }),
-    prop("rune", "light", "source", "face", 0.3, 2000, { at: 1100, count: 6, radius: 0.55, turns: 0.2, motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 1 }),
+    prop("page", "paper", "hand", "palm", 0.6, 1800, { at: 1300, motion: "open", opensMs: 300, tint: "core", trim: "dark", glow: 0.8 }),
     later(1400, lightUp("source", 1.3, 3, 900)),
   ]),
   "detect-evil-and-good": stage("aura", paint("#fff6c8", "#ffd040", "#6a3a86", "#1c0c28"), [say("radiant-hit", "source", 0.4), say("necrotic-hit", "source", 0.35, { at: 450 })], [
-    overgrow("veins", "body", 0.15, 2600, { place: "source", course: "up", glow: 1.4, opensMs: 600 }),
     ...([[0, 0.7], [240, 1.4], [480, 2.1], [720, 2.7]] as const).flatMap(([at, reach]) => [
       drape("cloth", "upright", "source", reach * 2, 0.5, 800, { at, bend: 2, rise: 0.25, opacity: 0.6, tint: "body", trim: "core" }),
       drape("cloth", "upright", "source", reach * 2, 0.5, 800, { at: at + 450, bend: 2, rise: 0.25, turn: Math.PI, opacity: 0.85, tint: "edge", trim: "edge" }),
     ]),
     burst("source", "ball", 30, 4.4, { lasts: 1800, pull: 1, size: 0.04, tint: "body" }),
     burst("source", "ball", 30, 4.4, { at: 450, lasts: 1800, pull: 1, size: 0.04, tint: "edge" }),
+    overgrow("islands", "body", 0.15, 2200, { place: "source", course: "up", glow: 1.2, opensMs: 600 }),
     lightUp("source", 1.4, 4, 700),
   ]),
   "detect-poison-and-disease": stage("aura", paint("#f6ffd8", "#b4c832", "#6a5a1c", "#242008"), [say("ice-settle", "source", 0.45), say("acid-hit", "source", 0.3, { at: 700 })], [
@@ -131,7 +130,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "divine-smite": present("aura", paint("#ffffff", "#ffe46a", "#f0a818", "#c8901a"), [
     gather(0.14, 12),
-    prop("sword", "light", "hand", "palm", 1.3, 1500, { from: "start", lift: -0.25, motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "edge", glow: 1 }),
+    prop("sword", "light", "hand", "palm", 1.3, 1500, { from: "start", lift: -0.25, motion: "open", opensMs: 200, ends: "melt", tint: "body", trim: "edge", glow: 1 }),
     lick("bright", "hand", 10, 0.32, 0.06, 900, { from: "start" }),
     lightUp("hand", 3, 5, 700, { from: "start" }),
     { kind: "slash", from: "impact", at: -SHAFT_FALLS_MS, lasts: 900 + SHAFT_FALLS_MS, form: "shaft", size: 1.2, when: "hit" },
@@ -142,22 +141,20 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit(burst("targets", "rise", 30, 1.2, { at: 600, lasts: 1500, pull: -0.5, size: 0.03, tint: "core" })),
   ], [say("lightning-crack", "source", 0.6), say("blade-hit", "source", 0.5, { at: 120 }), say("radiant-hit", "source", 0.55, { at: 200 })], 650),
   "encode-thoughts": stage("aura", paint("#f2faff", "#a8dcea", "#5a7ea0", "#142438"), [say("weave-cut", "source", 0.35), say("psychic-hit", "source", 0.35, { at: 1200 })], [
-    overgrow("veins", "body", 0.3, 2800, { place: "source", course: "down", glow: 1.6, opensMs: 600 }),
-    later(200, pour("runs", "hand", 6, 0.03, 2800, { radius: 0.08, clear: 0.6, glow: 0.8 })),
+    thread("hand", "source", 3, 0.05, 2800, { on: "head", sag: -0.4, opensMs: 700, pulse: 1, glow: 1.4 }),
     burst("source", "swirl", 30, 1, { at: 200, lasts: 1500, pull: 0.5, size: 0.02, tint: "body" }),
     later(1300, prop("shard", "glass", "hand", "palm", 0.3, 2000, { motion: "close", opensMs: 400, tint: "body", trim: "core", glow: 0.9 })),
     later(1300, toss("grain", "hand", "inward", 26, 1.4, 0.04, { lasts: 700, pull: 0, tint: "core" })),
     later(1500, lightUp("hand", 1.8, 3, 900)),
   ]),
-  "ensnaring-strike": stage("aura", paint("#e4d0a8", "#5c4020", "#38260f", "#16200a"), [say("pierce-hit", "source", 0.55), say("step-grass", "source", 0.6, { at: 180 })], [
+  "ensnaring-strike": stage("aura", paint("#f0dcb0", "#9a7038", "#76542a", "#3a2a14"), [say("pierce-hit", "source", 0.55), say("step-grass", "source", 0.6, { at: 180 })], [
     prop("thorn", "wood", "hand", "palm", 0.14, 1000, { count: 6, radius: 0.1, points: "out", motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "core" }),
     onHit(leave("roots", "targets", 1.3, 3000, 200)),
     onHit(toss("grain", "targets", "ball", 30, 3, 0.07, { lasts: 900, pull: 10, tint: "dark" })),
     onHit(thread("rise", "targets", 4, 0.035, 2900, { radius: 0.7, sag: 0.12, opensMs: 500, glow: 0.1 })),
-    onHit(thread("coil", "targets", 3, 0.035, 2700, { at: 250, radius: 0.42, motion: "tighten", opensMs: 900, sag: 0.04, glow: 0.1 })),
-    onHit(prop("thorn", "wood", "targets", "ground", 0.38, 3000, { count: 12, radius: 0.6, points: "up", motion: "open", opensMs: 450, ends: "break", trim: "core", glow: 0.15 })),
-    onHit(prop("thorn", "wood", "targets", "body", 0.22, 2400, { at: 600, count: 16, radius: 0.36, tall: 1.2, points: "out", motion: "close", ends: "break", trim: "core", glow: 0.2 })),
-    onHit(prop("thorn", "wood", "targets", "ground", 0.2, 3000, { count: 14, radius: 0.95, points: "out", motion: "open", opensMs: 350, ends: "break", tint: "edge", trim: "core" })),
+    onHit(thread("coil", "targets", 1, 0.028, 2700, { at: 250, radius: 0.34, motion: "tighten", opensMs: 900, sag: 0.12, glow: 0.25 })),
+    onHit(prop("thorn", "wood", "targets", "ground", 0.38, 3000, { count: 9, radius: 0.6, points: "up", motion: "open", opensMs: 450, ends: "break", trim: "body", glow: 0.15 })),
+    onHit(prop("thorn", "wood", "targets", "body", 0.22, 2400, { at: 600, count: 16, radius: 0.36, tall: 1.2, points: "out", motion: "close", ends: "break", trim: "body", glow: 0.2 })),
     react("shake", 0.5, 900, { at: 700 }),
   ]),
   "expeditious-retreat": stage("aura", paint("#f4ffff", "#9ae0d8", "#d8c060", "#0c2c30"), [say("step-stone", "source", 0.5), say("step-stone", "source", 0.45, { at: 260 }), say("spell-pass", "source", 0.5, { at: 520 })], [
@@ -165,27 +162,26 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[0, 260, 520].map((at) => toss("shard", "source", "fan", 10, 3.8, 0.11, { at, lasts: 700, pull: 8, tint: "dark" })),
     leave("dust", "source", 2.2, 1900, 250),
     ...[0, 260, 520].map((at) => toss("grain", "source", "fan", 14, 3.4, 0.08, { at, lasts: 700, pull: 7, tint: "dark" })),
-    overgrow("veins", "body", 0.55, 2400, { place: "source", course: "up", glow: 1.8, opensMs: 600 }),
+    double("ghost", "source", "split", [0, -1.2, 0], 2200, { at: 300, count: 3, pose: "lag", spirit: "echo", opensMs: 700, glow: 0.7 }),
     burst("source", "fan", 26, 4.6, { at: 700, lasts: 800, size: 0.022, tint: "core" }),
   ]),
   "false-life": stage("aura", paint("#eafff8", "#7fc8c0", "#3f7a98", "#0e2428"), [say("heal-breath", "source", 0.45), say("ice-settle", "source", 0.45, { at: 900 })], [
     double("ghost", "source", "join", [0.9, 0.3, 0], 1700, { opensMs: 1200, glow: 0.8 }),
     burst("source", "inward", 44, 1.6, { lasts: 1100, pull: 0, size: 0.03, tint: "core" }),
-    later(1100, overgrow("veins", "body", 0.7, 2400, { place: "source", glow: 1.3, opensMs: 900 })),
-    later(1100, puff("glow", "source", 0.6, 2000, 600, { swirl: 0.3, strength: 0.4 })),
+    later(1100, lightUp("source", 1.4, 2, 1800)),
+    later(1100, puff("glow", "source", 0.32, 2000, 600, { swirl: 0.3, strength: 0.45 })),
     later(1400, leave("frost", "source", 0.9, 2000, 500)),
   ]),
   "find-traps": stage("aura", paint("#fff4e0", "#ff8c3a", "#a8301c", "#2c0c08"), [say("weave-hold", "source", 0.35), say("mock-sting", "source", 0.4, { at: 900 })], [
-    overgrow("veins", "body", 0.35, 2600, { place: "source", course: "down", glow: 1.5, opensMs: 600 }),
     ...[0, 420].map((at) => later(at, leave("ring", "source", 6, 1400, 900))),
     later(500, prop("shard", "stone", "source", "ground", 0.18, 2500, { count: 16, radius: 2.4, points: "up", motion: "tremble", opensMs: 300, ends: "break", tint: "body", trim: "edge", glow: 0.6 })),
     later(500, toss("grain", "source", "rise", 40, 1.2, 0.05, { lasts: 1800, pull: -0.3, tint: "core" })),
     later(700, lightUp("source", 1.6, 5, 700)),
   ]),
   "flame-blade": stage("aura", paint("#fff6c8", "#ff8418", "#c83204", "#3c1402"), [say("fire-gather", "source", 0.5), say("blade-swing", "source", 0.45, { at: 500 }), say("fire-embers", "source", 0.5, { at: 800 })], [
-    prop("sword", "metal", "hand", "palm", 1.25, 3200, { turn: 0, motion: "open", opensMs: 250, tint: "dark", trim: "edge", glow: 0.35 }),
-    later(350, lick("bright", "hand", 24, 0.5, 0.14, 2800)),
-    later(350, lick("bright", "hand", 24, 0.24, 0.26, 2800)),
+    prop("sword", "metal", "hand", "palm", 1.15, 3200, { turn: 0, motion: "open", opensMs: 250, tint: "body", trim: "core", glow: 0.9 }),
+    later(350, lick("bright", "hand", 24, 0.46, 0.13, 2800)),
+    later(350, lick("bright", "hand", 18, 0.24, 0.24, 2800)),
     later(800, burst("hand", "rise", 40, 1.3, { lasts: 1600, pull: -0.8, size: 0.028, tint: "core" })),
     later(350, lightUp("hand", 2.4, 5, 2400)),
     ...swingAt("light", 900),
