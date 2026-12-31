@@ -90,7 +90,7 @@ void main(){
     if(isStrand){ float a=part*7.5+iC.w; vec3 lead=normalize(cross(way,vec3(.3,.9,.2))); at=mix(at,middle+(at-middle)*.45+(lead*cos(a)+cross(way,lead)*sin(a))*.055*(1.-.5*part),smoothstep(0.,.22,fall)); }
     at=middle+spin*(at-middle)+(out1*(isStrand?.35:1.5)*(.4+id/pieces)+dice*(isStrand?.5:1.2)+vec3(0.,.35,0.))*fall-vec3(0.,isStrand?1.7:4.9,0.)*fall*fall; way=spin*way;
     shown=step(t,last)*(isStrand?(1.-.55*smoothstep(0.,.5,t/max(last,.01))+5.5*smoothstep(.5,1.,t/max(last,.01)))*smoothstep(0.,.06,last-t):pow(max(1.-t/max(last,.01),0.),.8)*(1.+.22*sin(t*19.+iC.w*4.)));
-    shown=max(shown*mix(1.,smoothstep(0.,.22,part)*smoothstep(0.,isStrand?.3:.5,1.-part),broken),0.)*(1.-smoothstep(.86,1.,life)); vTorn=vec2(isStrand?1.:2.,isStrand?max(smoothstep(.5,.95,t/max(last,.01)),smoothstep(0.,.3,fall)*.75):t); gap=0.;
+    shown=max(shown*mix(1.,smoothstep(0.,.22,part)*smoothstep(0.,isStrand?.3:.5,1.-part),broken),0.)*(1.-smoothstep(.86,1.,life)); vTorn=vec2(isStrand?1.:iBend.z>.5?2.:3.,isStrand?max(smoothstep(.5,.95,t/max(last,.01)),smoothstep(0.,.3,fall)*.75):t); gap=0.;
   }
   at.y-=gap*gap*(1.-torn)*.35*distance(iA.xyz,iD.xyz); at+=vec3(sin(torn*14.+iC.w),0.,cos(torn*12.+iC.w))*gap*(1.-torn)*.08;
   float run=fract(age*.75+iC.w*.159); run=iBend.y<0.?1.-run:run; float knot=abs(iBend.y)*exp(-pow((t-run)*16.,2.));
@@ -109,11 +109,12 @@ void main(){
   vec3 n=normalize(vNormalWay), eye=normalize(cameraPosition-vWorld); vec4 lit=readLight(vWorld+vec3(0.,.1,0.)); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3;
   /// Дві звиті пасма: темна борозна між ними біжить гвинтом. Здалеку вона дрібніша за піксель, тож згасає.
   float ply=vFacts.x*2.+vFacts.y*.11, groove=abs(fract(ply)-.5)*2., fine=smoothstep(.8,.2,fwidth(ply)); float strand=mix(.8,.35+.65*smoothstep(0.,.55,groove),fine);
-  if(vTorn.x>1.5){ n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); n*=sign(dot(n,eye)); strand=.75+.25*sin(vTorn.y*47.+vFacts.x*9.)*sin(vTorn.y*21.); }
+  if(vTorn.x>1.5&&vTorn.x<2.5){ n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); n*=sign(dot(n,eye)); strand=.75+.25*sin(vTorn.y*47.+vFacts.x*9.)*sin(vTorn.y*21.); }
+  if(vTorn.x>2.5) strand=1.;
   /// Кінець пасма розходиться димом, а відірвані завитки тануть цілком.
   float seen=1.; if(vTorn.x>.5&&vTorn.x<1.5){ float wisp=.5+.5*sin(vWorld.x*61.+vWorld.y*47.+sin(vWorld.z*53.+vWorld.y*29.)*2.); seen=mix(1.,.45*(.35+.65*wisp)*pow(max(dot(n,eye),0.),1.6),vTorn.y); if(seen<.03) discard; }
   vec3 pigment=vBody*(.2+.6*dot(vBody,vec3(.3,.6,.1)))*strand; vec3 shade=air*(.4+.45*max(n.y,0.)+.2*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*.9*lit.a;
   if(vTorn.x>.5) pigment=mix(vBody,vCore,vTorn.x>1.5?.75*smoothstep(.4,.05,vTorn.y):0.)*.8*strand;
-  float gloss=pow(max(dot(reflect(-eye,n),normalize(vec3(.2,.95,.15))),0.),18.)*(vTorn.x>.5?.08:.35); float heart=pow(max(dot(n,eye),0.),2.);
+  float gloss=pow(max(dot(reflect(-eye,n),normalize(vec3(.2,.95,.15))),0.),18.)*(vTorn.x>2.5?1.2:vTorn.x>.5?.08:.35); float heart=pow(max(dot(n,eye),0.),2.);
   vec3 glow=liftGlow(mix(vBody,vCore,heart*.55+.3*min(vFacts.w,1.))*(vFacts.z*(.35+.65*heart)*strand+vFacts.w*(.12+vFacts.z)*.8)); gl_FragColor=vec4(liftShade(pigment*(shade+.03)+air*gloss*strand+glow),seen);
 }`;

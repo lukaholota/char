@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine, breath } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -95,10 +95,15 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[1250, 1410, 1570].map((at) => toss("grain", "center", "ball", 16, 3, 0.05, { at, lasts: 800, pull: 9, tint: "dark" })), { ...leave("dust", "center", 2.2, 3000, 300), at: 1250 },
     lightUp("center", 2, 6, 1400), leave("roots", "center", 2.2, 4200, 800),
   ]),
-  "spiritual-weapon": present("summon", paint("#eafffb", "#39d9c0", "#12806f", "#06201c"), [
-    gather(0.18, 18), circle("sigil", "center", 0.62, 4, 2, 2600), figure("sword", "center", 0.75, 2400, { motion: "swing", stands: "chest" }),
-    { kind: "slash", from: "impact", at: 700, lasts: 700, form: "cut", size: 1, when: "hit" }, lightUp("center", 2, 5, 1400),
-  ], [say("radiant-hit", "center", 0.65)]),
+  "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
+    gather(0.18, 18),
+    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: 0.3, glow: 0.9, tint: "body", trim: "core" }),
+    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: 0.35, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
+    burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
+    { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
+    react("flinch", 1, 300, { at: 1150 }),
+    lightUp("targets", 2.6, 4, 600, { at: 1150, when: "hit" }),
+  ], [say("radiant-hit", "center", 0.5), say("blunt-hit", "targets", 0.6, { at: 1150, when: "hit" })]),
   "thunderwave": present("burst", THUNDER, [
     gather(0.2, 16),
     { ...wind("front", "source", 2, 4.6, 0.4, 1150, { opensMs: 700, to: 1.15 }), tint: "body" },
@@ -109,7 +114,14 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
-  "mass-healing-word": buildHealing(),
+  /// Слово на видиху: пасма подиху тягнуться від губ заклинача до губ кожного, той вдихає на повні груди, струшується, і засохла кров та бруд лущаться з тіла додолу.
+  "mass-healing-word": present("voice", paint("#fff6ea", "#f0dcb8", "#4a2018", "#1e0d0a"), [
+    gather(0.12, 10), breath("source", "across", 0.5, 1050, { from: "start", at: 120 }),
+    onHit(overgrow("islands", "body", 0.5, 1500, { opensMs: 60, glow: 0 })), onHit(breath("targets", "in", 0.5, 800)), react("shake", 0.3, 650, { at: 600 }),
+    ...[620, 860, 1120].map((at) => onHit(toss("shard", "targets", "ball", 16, 0.9, 0.06, { at, lasts: 1100, pull: 6, tint: "edge" }))),
+    onHit(toss("grain", "targets", "ball", 40, 0.8, 0.032, { at: 700, lasts: 1300, pull: 5, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.7, 1700, 300), at: 1050 }),
+    onHit(breath("targets", "out", 0.4, 900, { at: 1500 })), onHit(lightUp("targets", 1.1, 2.4, 1100, { at: 350 })),
+  ], [say("heal-breath", "source", 0.5, { from: "start", at: 60 }), say("heal-breath", "targets", 0.6)], 650),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };
 

@@ -133,7 +133,7 @@ function playEffect(stage: EffectStage, event: EffectCue, isShownAlready: (step:
   const schedule = scheduleEffect(presentation, points.map((point) => from.distanceTo(point)));
   const startAt = stage.clock.now.value;
   const show: EffectShow = {
-    cue, schedule, startAt, from, findPalm, origin: origin.clone(), towards, center: center.clone(), volume: cue.volume, reach: cue.volume ? stage.measureReach(cue.volume, startAt + schedule.end / 1000) : null,
+    cue, schedule, startAt, from, findPalm, findNearby: () => stage.listNearby(origin), origin: origin.clone(), towards, center: center.clone(), volume: cue.volume, reach: cue.volume ? stage.measureReach(cue.volume, startAt + schedule.end / 1000) : null,
     marks: cue.volume ? listVolumeMarks(cue, startAt + schedule.impact / 1000) : points.map((point, index) => ({ target: cue.targets[index] ?? null, point, impactAt: startAt + schedule.impacts[index] / 1000 })),
     palette: presentation.palette, colors: readColors(presentation.palette), roll: dice.roll, isCalm: stage.base.isCalm,
   };

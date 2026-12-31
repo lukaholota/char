@@ -238,6 +238,13 @@ describe("прихований нападник", () => {
 
 describe("чаклування без цілі", () => {
   const cast = { damageType: null, isHealing: false, hasVolume: false, hasFlight: false, isOwnCast: true };
+
+  it.each(EDITIONS)("не обводять колами заклинача, що зник і став кимось іншим: %s", (ruleset) => {
+    const kinds = findPresentation({ ...cast, ruleset, spell: "shapechange" }).steps.map(({ kind }) => kind);
+    expect(kinds).toEqual(expect.arrayContaining(["react", "body"]));
+    expect(kinds).not.toContain("circles");
+  });
+
   const STRIKES = ["flight", "beam", "slash", "crystals"];
   const everySpell = EDITIONS.flatMap((ruleset) => [...PRESENTED_SPELLS, "unlisted-spell"].map((spell) => ({ ruleset, spell })));
 

@@ -10,14 +10,15 @@ import type { StructureForm } from "./structure-plans";
 type Moment = { from: "start" | "flight" | "impact"; at: number; lasts: number };
 type Place = { place: "hand" | "source" | "center" | "targets" };
 /// Крок лише для влучання, лише для промаху або для обох.
-type Condition = { when?: "hit" | "miss" };
+/// isNearby: «цілі» — це всі, хто стоїть довкола заклинача, а не ті, по кому кидали.
+type Condition = { when?: "hit" | "miss"; isNearby?: boolean };
 
 export type GatherStep = Moment & Condition & { kind: "gather"; size: number; motes: number; swirl: number };
 /// З чого полумʼя: bright світиться барвами палітри (core у серці, body довкола); black — непрозоре тіло кольору dark, а світиться лише рваний край барвою body.
 export type FlameMatter = "bright" | "black";
 export type FlightStep = Condition & {
   kind: "flight"; from: "flight"; at: number;
-  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb" | "stream" | "drops"; width: number; tailMs: number;
+  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb" | "stream" | "drops" | "snowballs"; width: number; tailMs: number;
   metersPerSecond: number; minMs: number; maxMs: number; gapMs: number;
   /// Кожен кубик кидка — окремий снаряд у ту саму ціль.
   isPerDie?: boolean;
@@ -27,11 +28,14 @@ export type FlightStep = Condition & {
   /// head "drops" — дві краплі рідини, що дорогою зливаються в одну; width — радіус краплі в метрах.
   /// Лише для head "stream": суцільний обʼємний струмінь від руки до цілі, width — його товщина в метрах, tailMs — скільки горить після дотику. Типово bright.
   burns?: FlameMatter;
+  /// Лише для head "snowballs": скільки грудок летить урозсип у тіла й у землю зони; width — поперечник грудки, tailMs — скільки сніг тримається на одязі й землі.
+  balls?: number;
   /// Річ, що летить: уламок, лист чи ніж.
   carries?: { chip: Chip; size: number };
 };
-export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets"; width: number; branches: number };
-export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
+export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets" | "links"; width: number; branches: number };
+/// chill — морозний подих із самих пальців: густий біля руки, далі стелиться по землі й рветься.
+export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze" | "chill";
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
 /// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; seethe — густа маса, що поволі здіймається куполами; steam — цівки зі щілин у землі, що вгорі зливаються в серпанок;
@@ -72,7 +76,7 @@ export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: bo
 /// coat — тіло лишається видним: на ньому жар розпеченого заліза або іній.
 export type VeilStep = Moment & Condition & { kind: "veil"; coat?: "hot" | "rime" };
 /// Слід дотику: розтин, наскрізний укол, поштовх навсібіч, іскра на підставленому залізі, розряди по тілу, стовп світла згори, промені сонця над головою.
-export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
+export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "rake" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
 /// wrap — кола обіймають тіло, crown — вінець над головою, sigil — печать на землі. corners 0 — коло.
 export type CirclesStep = Moment & Condition & Place & { kind: "circles"; form: "wrap" | "crown" | "sigil" | "palm"; radius: number; corners: number; count: number; isRune?: boolean; breaksAt?: number };
 /// Павутина, лози чи колючки в межах зони.
@@ -80,7 +84,9 @@ export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "we
 /// Річ, намальована світлом: рука над місцем, клітка чи коробка навколо нього, годинник і око над головою, крила за спиною. size — у метрах.
 /// Форма з glyphs.ts — плаский знак лицем до камери; лише для нього діють motion (типово rise) і stands (типово overhead; ground — горілиць на підлозі). shift зсуває намальоване лініями, але не руку, бочку й кинджали.
 export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
-export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number };
+/// Подих із губ постаті: out — видих на meters уперед, in — вдих звідти, across — видих заклинача тягнеться до губ кожної цілі. Кілька подихів ідуть один за одним через gapMs.
+export type BreathStep = Moment & Condition & { kind: "breath"; place: "source" | "targets"; course: "out" | "in" | "across"; meters: number; breaths: number; gapMs: number };
+export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" };
 
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
 /// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
@@ -106,6 +112,10 @@ export type TonguesStep = Moment & Condition & Place & {
   on?: BodyPart;
   /// Лише bright у center: замість окремих язиків один вогонь на землі — смуга впоперек камери чи кільце. size — висота, spread — половина товщі, meters — довжина смуги або радіус кільця; закляття-стіна в грі горить по своїй лінії й на свою висоту. Остання секунда lasts — лише дим.
   row?: { shape: "line" | "ring"; meters: number };
+  /// Язики сидять по лезу меча такого розміру в руці заклинача; isRunning — біжать від руків’я до вістря й скрапують.
+  blade?: number; isRunning?: boolean;
+  /// Полумʼя перескакує дугою з першої цілі на кожну наступну.
+  leaps?: boolean;
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
 export type GrowthStep = Moment & Condition & Place & {
@@ -206,8 +216,9 @@ export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" |
 export type ThreadStep = Moment & Condition & Place & {
   kind: "thread";
   /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
-  /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці.
-  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow";
+  /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці, lean — рвані пасма, що тягнуться в бік заклинача.
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow" | "lean" | "claws" | "script";
+  /// claws — темні мокрі кігті ростуть із пальців руки, radius — їхня довжина; script — чорнильні штрихи відриваються від сторінки перед грудьми, сплутуються й лягають рівними рядками, radius — довжина рядка.
   /// spokes — матові гострі вістря вистрілюють із тулуба й ламаються на скалки, brow — пасма тягнуться з чола, рвуться й скручуються; radius — їхня довжина, motion і snaps не діють.
   /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.
   count: number; width: number;
@@ -254,6 +265,8 @@ export type DoubleStep = Moment & Condition & {
 export type LiquidStep = Moment & Condition & Place & {
   /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині; whirlpool — вир на землі: вода по пояс, лійка до підлоги посередині; breaker — стояча хвиля, гребінь якої загинається на себе (йде основою стіни, якщо вона є); roller — важкі вали котяться від заклинача й перекидаються; mire — камінь тріскає й розтає в густу багнюку.
   kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool" | "breaker" | "roller" | "mire";
+  /// Лише для stream: back — тече з цілі в долоню.
+  course?: "back";
   /// Скільки корон, струменів, патьоків чи калюж на місці; для roller — скільки гребенів; для bubble і breaker — 1.
   amount: number;
   /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку, висота хвилі.
@@ -289,8 +302,8 @@ export type SignStep = Moment & Condition & {
 export type RiftStep = Moment & Condition & Place & {
   /// slit — вузька рана в повітрі, round — кругла брама, arch — дверний отвір від підлоги.
   kind: "rift"; shape: "slit" | "round" | "arch";
-  /// passage — камʼяний хід до світла з того боку, void — темна порожнеча з туманом, light — ясне світло.
-  inside: "passage" | "void" | "light";
+  /// passage — розмите каміння того боку, sky — далеке освітлене небо, hollow — лісовий присмерк із листям, void — темна порожнеча з туманом, light — ясне світло з променями.
+  inside: "passage" | "void" | "light" | "hollow" | "sky";
   width: number; height: number;
   /// Низ розрізу над підлогою і зсув убік від місця, у метрах.
   rise: number; aside?: number;
@@ -314,14 +327,16 @@ export type StructureStep = Moment & Condition & Place & {
   glow: number;
 };
 
-/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, claw — висохла кістлява рука, що густішає з туману й хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
 export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
-export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
+export type LimbForm = "palm" | "fist" | "grasp" | "claw" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
 /// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
 export type BodyStep = Moment & Condition & Place & {
-  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї.
-  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil";
+  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї, wisp — напівпрозорий дух, що світиться зсередини, без твердого обрису.
+  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil" | "wisp";
   tall: number;
+  /// Різні істоти на різних місцях: перша ціль стає першою з них, далі по колу. Заступає form і tall.
+  herd?: readonly { form: BeastForm; tall: number }[];
   /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
   rise: number; aside?: number; ahead?: number; turn?: number;
   opensMs: number; glow: number;
@@ -329,7 +344,7 @@ export type BodyStep = Moment & Condition & Place & {
   palette?: EffectPalette;
 };
 
-export type EffectStep = PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+export type EffectStep = BreathStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };
