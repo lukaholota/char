@@ -15,7 +15,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     react("flinch", 0.6, 300, { at: 600 }),
   ]),
   commune: stage("aura", paint("#fffaf0", "#f6d46a", "#b0862a", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
-    puff("pillar", "source", 0.7, 3600, 180, { from: "start", strength: 0.14, swirl: 0 }),
+    puff("pillar", "source", 0.35, 3600, 180, { from: "start", strength: 0.06, swirl: 0 }),
+    leave("light", "source", 0.8, 3400),
     ...[350, 900, 1450].flatMap((at) => [
       later(at, burst("source", "rise", 26, 1.4, { lasts: 900, pull: -0.4, size: 0.035, tint: "core" })),
       lightUp("source", 1.4, 3, 260, { at }),
