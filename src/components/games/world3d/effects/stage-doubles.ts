@@ -1,0 +1,108 @@
+import { Matrix4, Vector3 } from "three";
+import type { DoubleStep } from "@/rules/world3d/spells/effect-steps";
+import type { CrewActor } from "../actors/actor-crew";
+import { DoubleFigure } from "./double-figure";
+import type { EffectShow, EffectStage } from "./effect-stage";
+import { listSpots } from "./stage-spots";
+
+const UP = new Vector3(0, 1, 0);
+const CLOSES_SHARE = 0.18;
+const APPEARS_SECONDS = 0.35;
+/// Пласка скибка й тінь на землі: зовсім нульова товщина зіпсувала б нормалі.
+const FLAT = 0.02;
+const LOOM_LEAN = 0.2;
+/// Скільки метрів двійник проходить від дзеркала і скільки часу зрізу дзеркало ще стоїть.
+const STEP_OUT = 0.45;
+const PANE_SHARE = 1.5;
+const LIGHT_COUNT = 2;
+type Frame = { side: Vector3; ahead: Vector3; up: Vector3; offset: Vector3 };
+
+export function raiseDoubles(stage: EffectStage, show: EffectShow, step: DoubleStep) {
+  const spots = step.place === "center" ? listSpots(show, { ...step, place: "source" }).map(({ when }) => ({ at: show.origin, when })) : listSpots(show, step);
+  const count = stage.base.quality === "light" ? Math.min(LIGHT_COUNT, step.count) : step.count;
+  for (const { at, when } of spots) {
+    const actor = stage.findActor(at);
+    if (!actor) continue;
+    for (let index = 0; index < count; index += 1) raiseDouble(stage, show, step, actor, when, turnShift(step.shift, index, count));
+  }
+}
+
+function raiseDouble(stage: EffectStage, show: EffectShow, step: DoubleStep, actor: CrewActor, when: number, shift: DoubleStep["shift"]) {
+  const [lasts, seed] = [step.lasts / 1000, show.roll()];
+  if (step.motion === "slice") raisePane(stage, show, step, actor, when, shift);
+  let double: DoubleFigure | null = null;
+  stage.follow({
+    until: when + lasts,
+    step: (now) => {
+      const age = now - when;
+      if (age < 0) return;
+      if (!double) stage.base.stage.scene.add((double = new DoubleFigure(actor.figure.root, step, show.palette, seed, stage.doubleUniforms)).root);
+      const { grown, shown } = findProgress(step, age, lasts, show.isCalm);
+      const far = step.place === "center" ? stage.findFloor(show.center).sub(actor.spot) : new Vector3();
+      const frame = buildFrame(step, actor.yaw, shift, grown);
+      const offset = frame.offset.add(far);
+      double.show(placeFrame(frame, findBasis(step, actor.yaw, shift), actor.spot), [actor.spot.x + offset.x, actor.spot.y + offset.y, actor.spot.z + offset.z], actor.figure.height * step.size, shown, now);
+    },
+    stop: () => double?.dispose(),
+  });
+}
+
+/// Дзеркало спалахує там, звідки двійник ступить уперед.
+function raisePane(stage: EffectStage, { colors, roll }: EffectShow, step: DoubleStep, { figure, spot, yaw }: CrewActor, bornAt: number, shift: DoubleStep["shift"]) {
+  const { offset } = buildFrame(step, yaw, shift, 0);
+  stage.surfaces.lay({ look: "pane", form: "upright", motion: "fade", at: spot.clone().add(offset), yaw, width: figure.height * step.size * 0.62, height: figure.height * step.size * 1.12, bend: 0, bornAt, lasts: (step.opensMs / 1000) * PANE_SHARE, seed: roll(), body: colors.body, edge: colors.core, opacity: 0.55 });
+}
+
+/// Справжній одяг не тане, тож суцільний двійник зникає тим самим рухом назад.
+function findProgress({ look, opensMs, motion }: DoubleStep, age: number, lasts: number, isCalm: boolean) {
+  const closing = Math.min(1, (1 - age / lasts) / CLOSES_SHARE);
+  if (look === "solid" && motion !== "join") return { grown: ease(isCalm ? 1 : Math.min(age / (opensMs / 1000), closing)), shown: 1 };
+  return { grown: isCalm ? 1 : ease(age / (opensMs / 1000)), shown: Math.min(1, age / APPEARS_SECONDS) * ease(closing) };
+}
+
+const ease = (share: number) => { const held = Math.min(1, Math.max(0, share)); return held * held * (3 - 2 * held); };
+
+/// Решта двійників стають дугою за спиною, останній — навпроти першого.
+function turnShift([side, ahead, up]: DoubleStep["shift"], index: number, count: number): DoubleStep["shift"] {
+  if (!index) return [side, ahead, up];
+  const [reach, first] = [Math.hypot(side, ahead), Math.atan2(ahead, side)];
+  const turn = first + ((-Math.PI - 2 * first) * index) / (count - 1);
+  return [Math.cos(turn) * reach, Math.sin(turn) * reach, up];
+}
+
+const isLaid = ({ motion }: Pick<DoubleStep, "motion">) => motion === "stand" || motion === "lie";
+const pointAhead = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+const pointAside = (yaw: number) => new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+/// Тінь на землі сплющується вздовж свого напрямку, а не вздовж погляду тіла.
+function findBasis(step: DoubleStep, yaw: number, [side, ahead]: DoubleStep["shift"]) {
+  const facing = isLaid(step) ? yaw + (side || ahead ? Math.atan2(side, ahead) : Math.PI) : yaw;
+  return { side: pointAside(facing), ahead: pointAhead(facing) };
+}
+
+function buildFrame(step: DoubleStep, yaw: number, shift: DoubleStep["shift"], grown: number): Frame {
+  const { side, ahead } = findBasis(step, yaw, shift);
+  const away = pointAside(yaw).multiplyScalar(shift[0]).addScaledVector(pointAhead(yaw), shift[1]).addScaledVector(UP, shift[2]);
+  const { size } = step;
+  const put = (wide: number, deep: number, tall: number, offset: Vector3): Frame => ({ side: side.clone().multiplyScalar(wide), ahead: ahead.clone().multiplyScalar(deep), up: UP.clone().multiplyScalar(tall), offset });
+  if (step.motion === "split" || step.motion === "join") return put(size, size, size, away.multiplyScalar(step.motion === "split" ? grown : 1 - grown));
+  if (step.motion === "slice") return put(size * Math.min(1, grown * 4), size * Math.max(FLAT, (grown - 0.3) / 0.7), size, away.addScaledVector(pointAhead(yaw), (Math.max(0, grown - 0.3) / 0.7 - 1) * STEP_OUT));
+  if (step.motion === "loom") {
+    const now = 0.75 + (size - 0.75) * grown;
+    const frame = put(now, now * 0.6, now * (0.7 + 0.3 * grown), away.multiplyScalar(grown));
+    return { ...frame, up: frame.up.addScaledVector(ahead, LOOM_LEAN * grown * now) };
+  }
+  const rise = step.motion === "stand" ? grown * (Math.PI / 2) : 0;
+  const long = size * (step.motion === "lie" ? grown : 1);
+  const deep = size * (step.motion === "stand" ? Math.max(FLAT, (grown - 0.6) / 0.4) : FLAT);
+  return {
+    side: side.clone().multiplyScalar(size), up: ahead.clone().multiplyScalar(Math.cos(rise)).addScaledVector(UP, Math.sin(rise)).multiplyScalar(long),
+    ahead: UP.clone().multiplyScalar(Math.cos(rise)).addScaledVector(ahead, -Math.sin(rise)).multiplyScalar(deep), offset: UP.clone().multiplyScalar(0.03).addScaledVector(away, step.motion === "stand" ? grown : 0),
+  };
+}
+
+/// Місця тіла міряються від його стоп у старих осях і відкладаються в нових.
+function placeFrame({ side, ahead, up, offset }: Frame, from: { side: Vector3; ahead: Vector3 }, spot: Vector3): Matrix4 {
+  const measure = new Matrix4().makeBasis(from.side, UP, from.ahead).transpose();
+  return new Matrix4().makeTranslation(spot.x + offset.x, spot.y + offset.y, spot.z + offset.z).multiply(new Matrix4().makeBasis(side, up, ahead)).multiply(measure).multiply(new Matrix4().makeTranslation(-spot.x, -spot.y, -spot.z));
+}

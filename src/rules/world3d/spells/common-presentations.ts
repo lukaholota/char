@@ -1,10 +1,16 @@
-import type { EffectPresentation } from "./effect-steps";
+import type { EffectPresentation, EffectStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drape, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, speak, spray, THUNDER, toss, VIOLET } from "./presentation-parts";
+import { ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildShot, buildSpray, buildSummon, buildZone, burst, circle, drape, drawStrands, figure, FLAME, fly, FOREST, FROST, gather, GRAVE, grow, heaveStones, leave, lick, LIFE, lightUp, MOON, onHit, paint, POISON, pour, present, puff, RADIANT, say, speak, spray, THUNDER, toss, VIOLET } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
-const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
-const ACID_SPLASH = buildBolt({ palette: ACID, head: "dart", width: 0.09, tailMs: 200, speed: 26, gapMs: 40, cloud: "mist", meters: 0.6, form: "fan", launch: "spell-pass", hit: "acid-hit", after: [SLICK_SPLASH] });
+const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
+  pour("crown", place, 1, size, 750, { clear: 0.8, foam: 0.2, glow: 0.08 }),
+  pour("pool", place, 1, size * 2, 2700, { at: 160, opensMs: 800, clear: 0.85, foam: 0.4, glow: 0.06 }),
+];
+/// Мутна зелена рідина, а не світло.
+const ACID_WATER = paint("#eef2b0", "#a3b63a", "#6d7f22", "#2b3a0e");
+/// Дві краплі зливаються дорогою, тож летять найдовше, як дозволяє кидок.
+const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.075, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
 
 const FLAME_STRIKE_FALLS_MS = 460;
 const clearPlate = (turn: number, rise: number) => drape("pane", "upright", "targets", 0.3, 0.24, 2200, { turn, rise, radius: 0.25, motion: "close", opacity: 0.5, tint: "core", trim: "body" });
@@ -32,7 +38,9 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "hand", 0.35, 650, 140, { from: "flight", swirl: 1.5, strength: 1 }),
     onHit(puff("mist", "targets", 0.9, 800, 160, { strength: 1 })), onHit(burst("targets", "fan", 34, 4.6)),
   ], [say("acid-hit", "targets", 0.75, { when: "hit" })]),
-  "acid-splash": ACID_SPLASH,
+  "acid-splash": present("projectile", ACID_WATER, [
+    gather(0.12, 8), ACID_DROPS, ...splashAcid("targets", 0.24).map(onHit), burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
+  ], [{ name: "spell-pass", from: "flight", at: 0, gain: 0.5, place: "source" }, say("acid-hit", "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 170),
   "sacred-flame": present("pillar", RADIANT, [
     gather(0.14, 12), { kind: "slash", from: "impact", at: -SHAFT_FALLS_MS, lasts: 900 + SHAFT_FALLS_MS, form: "shaft", size: 1.1, when: "hit" },
     burst("targets", "rise", 40, 2.4, { lasts: 1000, pull: -1.2, when: "hit" }), puff("glow", "targets", 0.8, 800, 160, { strength: 0.5, when: "hit" }), leave("light", "targets", 1, 1100, 160), lightUp("targets", 2.4, 4, 700),
@@ -91,5 +99,5 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
 /// 2024: кислота бризкає зоною, а не в дві обрані істоти.
 export const COMMON_2024: Readonly<Record<string, EffectPresentation>> = {
-  "acid-splash": buildZone(ACID, "acid-hit", [burst("center", "ball", 70, 5, { pull: 8 }), puff("mist", "center", null, 900, 180, { strength: 0.5 }), leave("slick", "center", null, 2600, 200)]),
+  "acid-splash": buildZone(ACID_WATER, "acid-hit", [ACID_DROPS, ...splashAcid("center", 0.45)]),
 };

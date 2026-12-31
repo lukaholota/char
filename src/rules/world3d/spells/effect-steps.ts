@@ -1,5 +1,6 @@
 import type { GlyphMotion, GlyphName } from "./glyphs";
 import type { PlantForm } from "./plant-forms";
+import type { SignForm } from "./sign-forms";
 
 /// Складники показу: з них збирається кожне заклинання, тож нове описують даними, а не кодом.
 /// Час у мс. start — замах, flight — зліт снаряда, impact — дотик; за кілька цілей дотик у кожної свій.
@@ -13,10 +14,11 @@ export type GatherStep = Moment & Condition & { kind: "gather"; size: number; mo
 export type FlameMatter = "bright" | "black";
 export type FlightStep = Condition & {
   kind: "flight"; from: "flight"; at: number;
-  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb" | "stream"; width: number; tailMs: number;
+  path: "straight" | "arc" | "wander"; head: "flame" | "dart" | "void" | "shaft" | "orb" | "stream" | "drops"; width: number; tailMs: number;
   metersPerSecond: number; minMs: number; maxMs: number; gapMs: number;
   /// Кожен кубик кидка — окремий снаряд у ту саму ціль.
   isPerDie?: boolean;
+  /// head "drops" — дві краплі рідини, що дорогою зливаються в одну; width — радіус краплі в метрах.
   /// Лише для head "stream": суцільний обʼємний струмінь від руки до цілі, width — його товщина в метрах, tailMs — скільки горить після дотику. Типово bright.
   burns?: FlameMatter;
   /// Річ, що летить: уламок, лист чи ніж.
@@ -108,7 +110,83 @@ export type SkinStep = Moment & Condition & {
   opensMs: number;
 };
 
-export type EffectStep = SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
+export type ThreadStep = Moment & Condition & Place & {
+  kind: "thread";
+  /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
+  /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці.
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot";
+  /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.
+  count: number; width: number;
+  /// Провисання посередині, частка довжини: 0 — натягнута.
+  sag: number;
+  /// До якої частини тіла кріпиться; типово body.
+  on?: BodyPart;
+  /// Розкид кілків на землі, радіус звою чи вузла, у метрах.
+  radius: number;
+  /// grow — тягнеться від початку до кінця; pull — виходить із цілі й утягується в долоню за весь lasts; tighten — широкий звій стискається до тіла.
+  motion: "grow" | "pull" | "tighten";
+  opensMs: number;
+  /// Потовщення зі світлом, що біжить ниткою: 1 — від початку, -1 — до початку, 0 — без нього.
+  pulse: 0 | 1 | -1;
+  /// Наприкінці лопається посередині, а не тане.
+  snaps?: boolean;
+  glow: number;
+};
+
+/// Копія самої постаті в її позі: тінь, двійник, привид.
+export type DoubleStep = Moment & Condition & {
+  /// center — двійник заклинача стоїть в осередку зони.
+  kind: "double"; place: "targets" | "source" | "center";
+  /// solid — у власному одязі, shadow — темна димна матерія барви dark з краєм body, ghost — прозорий, з яскравим обрисом.
+  look: "solid" | "shadow" | "ghost";
+  /// live — рухається разом із тілом, still — завмер у позі першої миті, lag — повторює її із запізненням.
+  pose: "live" | "still" | "lag";
+  /// split — виходить із тіла, join — вертається в нього; slice — виступає з пласкої скибки; loom — виростає зі спини; stand — тінь на землі підводиться, lie — лишається лежати.
+  motion: "split" | "join" | "slice" | "loom" | "stand" | "lie";
+  count: number;
+  /// Куди зсунуто першого відносно погляду тіла, у метрах; решта стають дугою за спиною на іншому боці.
+  shift: readonly [side: number, ahead: number, up: number];
+  /// Частка зросту тіла.
+  size: number;
+  opensMs: number;
+  glow: number;
+};
+
+/// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
+export type LiquidStep = Moment & Condition & Place & {
+  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі.
+  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool";
+  /// Скільки корон, струменів чи патьоків на місці; для pool і bubble — 1.
+  amount: number;
+  /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку.
+  size: number;
+  /// Розкид довкола місця в метрах.
+  radius: number;
+  on?: BodyPart;
+  opensMs: number;
+  /// 0 — непрозора, як кров чи чорнило; 1 — прозора, як вода.
+  clear: number;
+  /// Піна й пухирі, 0..1.
+  foam: number;
+  glow: number;
+};
+
+/// Знак на самій землі: лягає за її рельєфом і зʼявляється штрих за штрихом.
+export type SignStep = Moment & Condition & {
+  kind: "sign"; place: "source" | "center" | "targets"; form: SignForm;
+  matter: "chalk" | "burnt" | "carved" | "frost" | "wax";
+  /// Радіус одного знака.
+  meters: number;
+  drawMs: number;
+  /// Після останнього штриха знак засвічується в тому самому порядку, за стільки мс; без поля — не засвічується.
+  lightsMs?: number;
+  /// Кілька знаків по колу радіуса around.
+  count?: number; around?: number;
+  glow: number;
+};
+
+export type EffectStep = ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

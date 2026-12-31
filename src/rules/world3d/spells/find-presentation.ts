@@ -47,10 +47,13 @@ function keepOwnCast(shown: EffectPresentation, look: SchoolLook): EffectPresent
 
 const CASTER_STEPS: readonly EffectStepKind[] = ["gather", "flight", "beam", "facet", "spirits", "syllables", "slash"];
 
+/// Нитка й струмінь тягнуться від долоні, а двійник в осередку — сам заклинач.
+const pointsAtCaster = (step: EffectStep) => (step.kind === "thread" && step.way === "hand") || (step.kind === "liquid" && step.form === "stream") || (step.kind === "double" && step.place === "center");
+
 /// Лишає тільки те, що стається на цілях чи в зоні далеко від заклинача. null — без нього показувати нічого.
 function hideCaster(shown: EffectPresentation, hasVolume: boolean): EffectPresentation | null {
   const isOpen = (item: object) => !("place" in item) || item.place === "targets" || (hasVolume && item.place === "center");
-  const steps = shown.steps.filter((step) => !CASTER_STEPS.includes(step.kind) && (hasVolume || step.kind !== "crystals") && isOpen(step));
+  const steps = shown.steps.filter((step) => !CASTER_STEPS.includes(step.kind) && !pointsAtCaster(step) && (hasVolume || step.kind !== "crystals") && isOpen(step));
   return steps.length ? { ...shown, steps, sounds: shown.sounds.filter(isOpen) } : null;
 }
 
@@ -62,6 +65,8 @@ export function chooseSteps({ steps, lightShare }: EffectPresentation, isLight: 
   const shrink = (count: number) => Math.ceil(count * (isLight ? lightShare : 1));
   return steps.filter(({ kind }) => !(isCalm && RESTLESS.includes(kind))).map((step) => {
     if (step.kind === "gather") return { ...step, motes: isCalm ? 0 : shrink(step.motes) };
+    if (step.kind === "thread") return { ...step, count: shrink(step.count) };
+    if (step.kind === "liquid") return { ...step, amount: shrink(step.amount) };
     return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" || step.kind === "tongues" || step.kind === "growth" ? { ...step, amount: shrink(step.amount) } : step;
   });
 }

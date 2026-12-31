@@ -1,4 +1,4 @@
-import { Color, Group, InstancedBufferGeometry, Mesh, Skeleton, SkinnedMesh, Vector3, type DataTexture } from "three";
+import { BoxGeometry, Color, Group, InstancedBufferGeometry, Mesh, Skeleton, SkinnedMesh, Vector3, type DataTexture, type IUniform } from "three";
 import type { EffectPalette } from "@/rules/world3d/spells/effect-steps";
 import type { EffectSchedule } from "@/rules/world3d/spells/effect-timing";
 import type { SpellVolume } from "@/rules/world3d/volumes";
@@ -13,14 +13,19 @@ import { EffectFlames } from "./effect-flames";
 import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
+import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
+import { EffectPools } from "./effect-pools";
 import { EffectRibbons } from "./effect-ribbons";
+import { EffectSigns } from "./effect-signs";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
 import { EffectSurfaces } from "./effect-surfaces";
+import { EffectThreads } from "./effect-threads";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
+import { DoubleFigure } from "./double-figure";
 import { VeilFigure, type SkinChange } from "./veil-figure";
 import { SceneDepth } from "./scene-depth";
 
@@ -56,12 +61,18 @@ export class EffectStage {
   readonly spirits: EffectSpirits;
   readonly ghosts: EffectGhosts;
   readonly words: EffectWords;
+  readonly threads: EffectThreads;
+  readonly liquids: EffectLiquids;
+  readonly pools: EffectPools;
+  readonly signs: EffectSigns;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
   private nextFlash = 0;
   readonly skinUniforms: SkinChange["uniforms"];
+  readonly doubleUniforms: Record<string, IUniform>;
   private readonly veilSample: ReturnType<typeof buildVeilSample>;
+  private readonly doubleSample: ReturnType<typeof buildDoubleSample>;
   private owner = 0;
   private lastOwner = 0;
   private tasks: (EffectTask & { owner: number })[] = [];
@@ -91,9 +102,16 @@ export class EffectStage {
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
     this.words = new EffectWords(this.clock);
+    const tools = { shared, clock: this.clock, depth: this.depth, noise: this.noise };
+    this.threads = new EffectThreads(this.clock, shared, this.depth);
+    this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
+    this.pools = new EffectPools(tools);
+    this.signs = new EffectSigns(tools);
+    this.doubleUniforms = { uNoise: { value: this.noise }, uNow: this.clock.now, uFlow: { value: base.isCalm ? 0 : 1 }, uDaylight: shared.uDaylight };
+    this.doubleSample = buildDoubleSample(this.doubleUniforms);
     this.depth.mesh.visible = false;
-    this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.washes.meshes], [...this.clouds.meshes]];
-    scene.add(...this.listMeshes(), this.veilSample.root);
+    this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [...this.clouds.meshes]];
+    scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root);
   }
 
   /// Та сама міра, що й у правил: промені від початку зони до першої суцільної перешкоди.
@@ -151,9 +169,9 @@ export class EffectStage {
     if (!this.clock.isBusy) { this.clear(); return false; }
     this.releaseWaiting();
     this.drawOwnCold();
-    [this.flash, this.clouds, this.washes].forEach((layer) => layer.update());
+    [this.flash, this.clouds, this.washes, this.pools, this.signs].forEach((layer) => layer.update());
     this.runTasks();
-    [this.washes, this.clouds].forEach((layer) => layer.coat(this.base.crew.list()));
+    [this.washes, this.pools, this.signs, this.clouds].forEach((layer) => layer.coat(this.base.crew.list()));
     return true;
   }
 
@@ -186,6 +204,7 @@ export class EffectStage {
   dispose() {
     this.clear();
     this.veilSample.dispose();
+    this.doubleSample.dispose();
     this.flashReaches.forEach(({ map }) => map.dispose());
     this.listMeshes().forEach((mesh) => mesh.removeFromParent());
     [this.depth, this.noise, ...this.listOwned(), ...this.reaches.map(({ map }) => map)].forEach((layer) => layer.dispose());
@@ -287,15 +306,15 @@ export class EffectStage {
   }
 
   private listOwned() {
-    return [this.flash, this.clouds, this.washes, ...this.listPools()];
+    return [this.flash, this.clouds, this.washes, this.pools, this.signs, ...this.listPools()];
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.threads, this.liquids];
   }
 
   private listMeshes() {
-    return [this.depth.mesh, ...this.clouds.meshes, ...this.washes.meshes, ...this.listPools().flatMap((pool) => pool.meshes)];
+    return [this.depth.mesh, ...this.clouds.meshes, ...this.washes.meshes, ...this.pools.meshes, ...this.signs.meshes, ...this.listPools().flatMap((pool) => pool.meshes)];
   }
 }
 
@@ -314,4 +333,19 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
   root.remove(...bodies);
   return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };
+}
+
+/// Те саме для тіні й привида: фарба двійника теж має бути зібрана наперед для тіл зі скелетом і без.
+function buildDoubleSample(uniforms: Record<string, IUniform>) {
+  const figure = new Group();
+  const skinned = new SkinnedMesh();
+  skinned.bind(new Skeleton([]));
+  /// Без нормалей у зразку зібралася б інша програма, ніж потрібна справжнім тілам.
+  const shape = new BoxGeometry();
+  skinned.geometry = shape;
+  figure.add(new Mesh(shape), skinned);
+  const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
+  const double = new DoubleFigure(figure, { look: "shadow", pose: "live", glow: 0 }, white, 0, uniforms);
+  double.root.visible = false;
+  return double;
 }

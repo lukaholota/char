@@ -1,0 +1,86 @@
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Vector3, type InstancedBufferGeometry } from "three";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
+import { stageStep } from "@/components/games/world3d/effects/stage-steps";
+import { createSharedUniforms } from "@/components/games/world3d/world-material";
+import type { DoubleStep, EffectStep, LiquidStep, SignStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
+import { double, inscribe, pour, thread } from "@/rules/world3d/spells/presentation-parts";
+
+const FRAME = 0.05;
+const LASTS = 1000;
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool"];
+const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
+const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
+const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
+
+beforeEach(() => {
+  const pen = new Proxy({}, { get: () => () => undefined, set: () => true });
+  vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function openShow(isCalm: boolean, hasSkeleton: boolean) {
+  const scene = new Scene();
+  const actors = [0, 3, 5].map((x, index) => {
+    const root = new Group();
+    root.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
+    const spot = new Vector3(x, 0, 0);
+    const findJoint = () => spot.clone().setY(1);
+    return { key: `hero:${index}`, yaw: 0, spot, figure: { height: 1.8, root, offerPalm: vi.fn(), findForwardHand: () => null, ...(hasSkeleton && { findJoint }) } };
+  });
+  const base = { quality: "high", isCalm, wake: vi.fn(), crew: { list: () => actors }, stage: { shared: createSharedUniforms(), scene, space: { listSurfaces: () => [{ y: 0 }] }, rig: { now: { yaw: 0, pitch: 0.7 } } } } as unknown as EffectBase;
+  const stage = new EffectStage(base);
+  const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
+  const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
+  const show = { startAt: 0, from: origin, findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
+  return { stage, show, scene, actors };
+}
+
+/// Скільки показано й чи всі записані місця — справжні числа.
+function readShown({ scene }: ReturnType<typeof openShow>) {
+  const shown: Mesh[] = [];
+  scene.traverseVisible((mesh) => { if (mesh instanceof Mesh) shown.push(mesh); });
+  const isFinite = shown.every(({ geometry }) => Object.entries((geometry as InstancedBufferGeometry).attributes).filter(([name]) => name.startsWith("i")).every(([, { array }]) => array.every(Number.isFinite)));
+  return { count: shown.length, isFinite };
+}
+
+const STEPS: [string, EffectStep][] = [
+  ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
+  ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
+  ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
+  ...MATTERS.map((matter): [string, EffectStep] => [`знак ${matter}`, inscribe("rune", matter, "targets", 1, LASTS, { lightsMs: 200 })]),
+];
+
+const NET_ON_TOKEN: [string, EffectStep] = ["нитка net на фігурці без скелета", thread("net", "targets", 3, 0.01, LASTS)];
+
+for (const isCalm of [false, true]) {
+  it.each([...STEPS, NET_ON_TOKEN])(`%s видно в розпалі й нічого не лишається після; спокійно: ${isCalm}`, (_, step) => {
+    const open = openShow(isCalm, step !== NET_ON_TOKEN[1]);
+    const { stage, show, scene } = open;
+    const before = scene.children.length;
+    const idle = readShown(open).count;
+    const run = (seconds: number) => { for (let passed = 0; passed < seconds && stage.clock.isBusy; passed += FRAME) stage.update(FRAME); };
+    stage.clock.keepUntil(1.3);
+    stage.stageShow(() => { stageStep(stage, show, step); stage.flush(); });
+    stage.depth.mesh.visible = false;
+    run(0.6);
+    stage.depth.mesh.visible = false;
+    const shown = readShown(open);
+    expect(shown.count).toBeGreaterThan(idle);
+    expect(shown.isFinite).toBe(true);
+    run(1.5);
+    expect(readShown(open).count).toBe(idle);
+    expect(scene.children).toHaveLength(before);
+    stage.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+}
+
+it("рука тримає долоню, поки до неї тягнуться нитки", () => {
+  const { stage, show, actors } = openShow(false, true);
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, thread("hand", "targets", 2, 0.01, LASTS)));
+  stage.update(FRAME);
+  expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});

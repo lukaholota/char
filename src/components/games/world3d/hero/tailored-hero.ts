@@ -194,6 +194,10 @@ export class TailoredHero {
     return part === "palm" && this.palmSide ? this.motion.placeInWorld(findHandSpot(this.rig, this.palmSide, "palm")) : this.motion.findForwardHand(part);
   }
 
+  findJoint(name: string): Vector3 {
+    return this.motion.placeInWorld(this.rig.findSpot(name).clone());
+  }
+
   dispose() {
     this.root.removeFromParent();
     clearTimeout(this.forgetting);
