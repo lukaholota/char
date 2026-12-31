@@ -243,12 +243,12 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(fume("targets", 0.6, 1.3, 2600, { at: 500, opensMs: 700, swirl: 1 })),
     onHit(leave("dust", "targets", 1.2, 2800, 900)),
   ]),
-  "true-polymorph": enchant(paint("#f4e4c8", "#b88058", "#c49464", "#6e2a22"), [cast("mist-in", 0.5), say("arcane-hit", "targets", 0.65, { when: "hit", at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
+  "true-polymorph": enchant(paint("#e6d8c0", "#8a5f38", "#5c2420", "#241c17"), [cast("mist-in", 0.5), say("arcane-hit", "targets", 0.65, { when: "hit", at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
     onHit(react("vanish", 1, 3900, { at: 400, course: "up" })),
-    onHit(pour("runs", "targets", 12, 0.03, 1300, { at: 200, on: "shoulders", clear: 0, opensMs: 700 })),
-    onHit(pour("mire", "targets", 1, 1, 2200, { at: 350, lift: 0.18, opensMs: 300 })),
+    onHit(pour("runs", "targets", 12, 0.03, 650, { at: 200, on: "shoulders", clear: 0, opensMs: 450 })),
+    onHit(pour("pool", "targets", 1, 0.95, 2400, { at: 300, opensMs: 900, clear: 0.45, isMarbled: true })),
     onHit(burst("targets", "inward", 90, 2, { at: 900, lasts: 1100, pull: 0, size: 0.025, tint: "body" })),
-    onHit(summon("bear", "hide", "targets", 1.9, 2900, { at: 1200, opensMs: 900, glow: 0.4 })),
+    onHit(summon("bear", "hide", "targets", 1.9, 2900, { at: 1200, opensMs: 900, glow: 0.4, palette: paint("#d8c4a8", "#7a5638", "#94704c", "#2a1a12") })),
     onHit(toss("grain", "targets", "ball", 40, 2.4, 0.07, { at: 2000, pull: 5, tint: "body" })),
     onHit(lightUp("targets", 2.2, 4, 2200, { at: 800 })),
     double("shadow", "targets", "join", [0.9, 0.2, 0], 900, { glow: 0.5, when: "miss" }),

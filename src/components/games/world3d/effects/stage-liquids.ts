@@ -66,11 +66,11 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
 
 /// Перша калюжа під самим місцем, решта менші й проступають одна за одною довкола.
 const POOL_GAP = 0.25;
-function spillPools(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+function spillPools(stage: EffectStage, { roll, isCalm, colors }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
   const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.02 : step.opensMs / 1000];
   for (let index = 0; index < step.amount; index += 1) {
     const [turn, out, late] = [index * 2.4 + roll() * 0.8, index ? step.radius * (0.65 + roll() * 0.5) : 0, isCalm ? 0 : index * POOL_GAP];
-    stage.pools.spill({ ...look, at: stage.findFloor(at.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out))), meters: step.size * (index ? 0.5 + roll() * 0.35 : 1), bornAt: when + late, lasts: lasts - late, opens, seed: roll() });
+    stage.pools.spill({ ...look, colors, isMarbled: step.isMarbled, at: stage.findFloor(at.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out))), meters: step.size * (index ? 0.5 + roll() * 0.35 : 1), bornAt: when + late, lasts: lasts - late, opens, seed: roll() });
   }
 }
 
