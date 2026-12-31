@@ -2,11 +2,11 @@ import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from "three"
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
+import { growHorse, growSkeleton, growSword, growTentacles, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
 
 /// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
 export type BodyMold = { facts: CreatureFacts; shape: BufferGeometry };
 type Quality = "high" | "light";
-type Corner = { spot: Vector3; normal: Vector3; dye: readonly number[]; bones: readonly number[]; weights: readonly number[] };
 
 const PIECES_ALONG = 8;
 /// Довге й низьке, як змія, міряють за довжиною: інакше метровий зріст дає сімнадцять метрів тіла.
@@ -40,7 +40,11 @@ export class BodyShapes {
   }
 }
 
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton };
+
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
+  const grown = GROWN[form]?.();
+  if (grown) return { facts: describeLimb(form, grown.bones), shape: cutIntoPieces(grown.corners, 1) };
   if (form === "eye") return buildEye();
   if (form === "palm" || form === "fist" || form === "grasp") return buildHand(await loadHeroCore("/world3d/figures", signal));
   if (form === "wings") return keepWings(await loadBeast("drake", quality, signal));
@@ -116,17 +120,6 @@ function buildHand(core: HeroCore): BodyMold {
     bones: [0, 1, 2, 3].map((slot) => slots.get(core.boneIds[vertex * 4 + slot]) ?? 0), weights: [0, 1, 2, 3].map((slot) => core.boneShares[vertex * 4 + slot] / 255),
   }));
   return { facts: describeLimb("hand", bones), shape: cutIntoPieces(corners, 1) };
-}
-
-function sumNormals(faces: number[][], read: (vertex: number) => Vector3): Map<number, Vector3> {
-  const sums = new Map<number, Vector3>();
-  for (const face of faces) {
-    const [a, b, c] = face.map(read);
-    const way = b.sub(a).cross(c.sub(a));
-    face.forEach((vertex) => sums.set(vertex, (sums.get(vertex) ?? new Vector3()).add(way)));
-  }
-  sums.forEach((sum) => sum.normalize());
-  return sums;
 }
 
 /// Куля ока й дві важкі повіки, що сходяться посередині. Барва 4 у dye.w впізнає саме око.

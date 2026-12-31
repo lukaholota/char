@@ -13,9 +13,10 @@ const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubbl
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
 const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["round", "passage"], ["arch", "light"]];
-const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door"];
+const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple"];
 /// Око ліпиться в коді, тож тіло перевіряється без моделей із мережі.
 const BODIES: BodyStep["matter"][] = ["hide", "stone", "smoke", "spirit"];
+const GROWN = ["tentacles", "horse", "sword", "skeleton"] as const;
 const BODY_LASTS = 2400;
 const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
 
@@ -57,6 +58,7 @@ const STEPS: [string, EffectStep][] = [
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
   ...BUILDINGS.map((form): [string, EffectStep] => [`споруда ${form}`, build(form, "targets", 3, 2, LASTS)]),
   ...BODIES.map((matter): [string, EffectStep] => [`тіло ${matter}`, limb("eye", matter, "targets", 1, BODY_LASTS)]),
+  ...GROWN.map((form): [string, EffectStep] => [`тіло ${form}`, limb(form, "smoke", "targets", 1, BODY_LASTS)]),
   ...MATTERS.map((matter): [string, EffectStep] => [`знак ${matter}`, inscribe("rune", matter, "targets", 1, LASTS, { lightsMs: 200 })]),
 ];
 
