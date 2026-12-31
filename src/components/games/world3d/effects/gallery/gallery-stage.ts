@@ -169,7 +169,7 @@ export class GalleryStage {
     if (!actor || !caster || !this.sound) return;
     const { entry, outcome, layers = ALL_IMPACT_LAYERS } = this.show!;
     const cue = this.buildCue();
-    const isHurt = outcome !== "miss" && outcome !== "healed";
+    const isHurt = outcome !== "miss" && outcome !== "healed" && (!entry.spell || cue.damageType !== null);
     const impact = findImpact({
       targetKey: key, attackerKey: caster.key, outcome: cue.targets.find((target) => target.key === key)?.outcome ?? null, isHurt, defense: null,
       damageType: cue.damageType, isCritical: outcome === "crit", isFollowUp: false, isDowning: outcome === "down", isMelee: !entry.spell && !entry.isShot, isOwn: true, attackerRank: null, targetRank: 0,
