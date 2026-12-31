@@ -36,7 +36,8 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     { ...lightUp("targets", 1.4, 6, 3200), at: 700 },
   ], [say("fire-burst", "center", 0.6), say("fire-embers", "center", 0.6, { at: 600 })], 240),
   "wall-of-force": buildZone(PANE, "shield-glass", [
-    prop("page", "glass", "center", "ground", 1.9, 4400, { count: 8, radius: 1.5, motion: "close", opensMs: 700, trim: "edge" }),
+    drape("weave", "upright", "center", 3.3, 2.4, 4400, { count: 4, radius: 1.6, turn: 0.5, motion: "close", opacity: 0.14, trim: "dark" }),
+    ...[0, 2.3].map((rise) => drape("weave", "upright", "center", 3.3, 0.1, 4400, { count: 4, radius: 1.6, turn: 0.5, rise, motion: "close", opacity: 1, tint: "core", trim: "core" })),
     strikeAt("parry", 900, 1.3, 500), strikeAt("parry", 1900, 0.9, 500),
     lightUp("center", 1.6, 5, 600),
   ]),
@@ -111,7 +112,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
   "yolandes-regal-presence": radiate(REGAL, "psychic-hit", [
     prop("crown", "metal", "source", "brow", 0.46, 4200, { motion: "open", opensMs: 700, tint: "body", trim: "core", glow: 0.6 }),
     ...[400, 1300, 2200].flatMap((at): EffectStep[] => [
-      wind("front", "source", 1, 4, 0.45, 1100, { at, to: 0.6, opensMs: 800, tint: "body" }),
+      wind("front", "source", 1, 4, 0.5, 1100, { at, to: 0.6, opensMs: 800, tint: "core" }),
       react("flinch", 0.6, 400, { at: at + 500 }),
     ]),
     toss("grain", "targets", "ball", 30, 2.2, 0.07, { at: 900, lasts: 1400, pull: 8, tint: "body" }),
@@ -212,7 +213,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
   ], "curse"),
   telekinesis: enchant(PHANTOM, [say("weave-hold", "targets", 0.7), say("force-hit", "targets", 0.4, { at: 300 })], [
     react("lift", 1, 3600),
-    limb("grasp", "spirit", "targets", 1.7, 3400, { opensMs: 800, rise: 0.35, glow: 0.3 }),
+    limb("grasp", "spirit", "targets", 2.1, 3400, { opensMs: 800, rise: 0.8, glow: 0.2 }),
     toss("grain", "targets", "rise", 70, 1.1, 0.06, { lasts: 2800, pull: -0.3, tint: "body" }),
     toss("shard", "targets", "rise", 14, 1.1, 0.16, { at: 300, lasts: 2400, pull: -0.3, tint: "edge" }),
     leave("dust", "targets", 1.3, 3200),
