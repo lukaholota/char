@@ -59,12 +59,21 @@ describe("solid things put up by spells", () => {
   });
 
   it("stands still at once when motion is reduced", () => {
-    (["hang", "fall", "open", "close", "spin", "swing", "spread", "tremble"] satisfies PropMotion[]).forEach((motion) => {
+    (["hang", "fall", "open", "close", "spin", "swing", "spread", "tremble", "sprout"] satisfies PropMotion[]).forEach((motion) => {
       const [early, late] = [0, 1.7].map((age) => pose({ motion, radius: 1, turns: 1 }, age, true, { ...ALONE, seed: 0.3 }));
       expect(late).toEqual(early);
       expect(early.scale).toBe(1);
       expect(early.up).toBeCloseTo(0, 1);
     });
+  });
+
+  it("grows from a root that stays put and bows its tip to the middle of the ring", () => {
+    const base = (age: number) => { const { up, scale } = pose({ motion: "sprout", size: 1 }, age); return up - scale / 2; };
+    expect(pose({ motion: "sprout" }, 0).scale).toBeLessThan(0.1);
+    expect(base(0.1)).toBeCloseTo(base(0.5));
+    const { yaw, roll, ahead } = pose({ motion: "sprout", radius: 1 }, 0.5);
+    expect(Math.sign(-Math.sin(yaw) * ahead)).toBe(-1);
+    expect(roll).toBeLessThan(0);
   });
 
   it("points the tip where the data says", () => {

@@ -49,6 +49,7 @@ export type CloudStep = Moment & Condition & Place & {
   form?: GasForm | LightForm;
   /// Власне світло речовини: 0 — пил, 1 — вогонь.
   glow?: number;
+  palette?: EffectPalette;
 };
 /// opensMs — частинки їдуть на хребті хвилі, що за цей час доходить до межі зони.
 /// chip — не іскра, а непрозорий шматок речовини, що перевертається в польоті.
@@ -133,6 +134,7 @@ export type SkinStep = Moment & Condition & {
   on: "body" | "metal" | "weapon";
   /// Яку частку поверхні зрештою вкриє, 0..1 (для whole зі skin — наскільки щільний шар; stone, bark і metal завжди щільні), і як світиться край, 0..1.
   cover: number; glow: number;
+  palette?: EffectPalette;
   /// За скільки розростається; решту lasts тримається, а в кінці тане.
   opensMs: number;
 };
@@ -153,7 +155,7 @@ export type PropStep = Moment & Condition & Place & {
   turn?: number;
   /// Куди дивиться вістря: вгору, вниз, назовні, до середини чи вздовж руху.
   points: PropAim;
-  /// hang — ледь пливе, fall — падає згори, open — розкривається з нічого, close — стискається до місця, spin — крутиться й спиняється ребром, swing — гойдається на верхівці, spread — розлітається з осередку, tremble — дрижить.
+  /// hang — ледь пливе, fall — падає згори, open — розкривається з нічого, close — стискається до місця, spin — крутиться й спиняється ребром, swing — гойдається на верхівці, spread — розлітається з осередку, tremble — дрижить, sprout — виростає з землі й гнеться до середини.
   motion: PropMotion;
   /// melt — тане, break — розлітається на шматки.
   ends: "melt" | "break";
@@ -188,8 +190,8 @@ export type SwarmStep = Moment & Condition & Place & {
 /// Стрічки повітря довкола тіла: заломлюють те, що за ними, і ловлять світло.
 export type RibbonStep = Moment & Condition & {
   kind: "ribbon"; place: "source" | "targets" | "center";
-  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина.
-  course: "rings" | "spiral" | "front";
+  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо.
+  course: "rings" | "spiral" | "front" | "silk";
   count: number; radius: number; width: number;
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
@@ -322,6 +324,8 @@ export type BodyStep = Moment & Condition & Place & {
   /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
   rise: number; aside?: number; ahead?: number; turn?: number;
   opensMs: number; glow: number;
+  /// Власні барви постаті замість барв показу.
+  palette?: EffectPalette;
 };
 
 export type EffectStep = PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
