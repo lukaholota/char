@@ -19,3 +19,13 @@ export function listStrikeSpots(count: number, meters: number, roll: Roll) {
     return { x: Math.sin(turn) * far, z: Math.cos(turn) * far };
   });
 }
+
+/// Розломи від осередку до місця (x, z — його зсув від осередку в метрах): кожен лягає посередині шляху.
+export function listReachingCracks(x: number, z: number, ways: number, roll: Roll) {
+  return Array.from({ length: ways }, (_, index) => {
+    const aside = (index - (ways - 1) / 2) * 0.22 + (roll() - 0.5) * 0.12;
+    const long = Math.hypot(x, z) || 1;
+    const [endX, endZ] = [x + (z / long) * aside, z - (x / long) * aside];
+    return { x: endX / 2, z: endZ / 2, yaw: Math.atan2(endX, endZ), meters: Math.hypot(endX, endZ) };
+  });
+}

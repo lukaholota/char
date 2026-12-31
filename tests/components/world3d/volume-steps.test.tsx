@@ -8,11 +8,11 @@ import { createSharedUniforms } from "@/components/games/world3d/world-material"
 import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
 import { findSpellPresentation } from "@/rules/world3d/spells/spell-presentations";
-import { build, creep, double, fume, inscribe, limb, pour, puff, react, rift, summon, thread, wind } from "@/rules/world3d/spells/presentation-parts";
+import { build, creep, double, fume, inscribe, lick, limb, pour, puff, react, rift, summon, thread, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
-const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow", "lean", "claws", "script"];
 const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller", "mire"];
 const GASES = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"] as const;
 const LIGHTS = ["beam", "storm", "triad", "well", "ray"] as const;
@@ -47,7 +47,7 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
   const stage = new EffectStage(base);
   const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
   const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
-  const show = { cue: {}, startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
+  const show = { cue: {}, startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), findNearby: () => points, origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
   return { stage, show, scene, actors };
 }
 
@@ -72,6 +72,12 @@ const STEPS: [string, EffectStep][] = [
   ...BODIES.map((matter): [string, EffectStep] => [`тіло ${matter}`, limb("eye", matter, "targets", 1, BODY_LASTS)]),
   ...GROWN.map((form): [string, EffectStep] => [`тіло ${form}`, limb(form, "smoke", "targets", 1, BODY_LASTS)]),
   ...MATTERS.map((matter): [string, EffectStep] => [`знак ${matter}`, inscribe("rune", matter, "targets", 1, LASTS, { lightsMs: 200 })]),
+  ["язики по лезу", lick("bright", "hand", 12, 0.2, 0.1, LASTS, { blade: 1.15 })],
+  ["золото біжить по лезу", lick("bright", "hand", 12, 0.2, 0.1, LASTS, { blade: 1.15, isRunning: true })],
+  ["вогонь перестрибує між цілями", lick("bright", "targets", 12, 0.3, 0.2, LASTS, { leaps: true })],
+  ["розряд ланцюгом у землю", { kind: "beam", from: "impact", at: 0, lasts: LASTS, path: "jagged", along: "links", width: 0.08, branches: 2 }],
+  ...(["breath"] as const).map((course): [string, EffectStep] => [`слова ${course}`, { kind: "syllables", from: "impact", at: 0, lasts: LASTS, count: 4, course }]),
+  ["нитки в тих, хто поруч", thread("lean", "targets", 3, 0.01, LASTS, { isNearby: true })],
 ];
 
 const NET_ON_TOKEN: [string, EffectStep] = ["нитка net на фігурці без скелета", thread("net", "targets", 3, 0.01, LASTS)];

@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlashStep, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep, BeastForm, BodyStep, DoubleStep, LimbForm, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep, VolumeLook } from "./effect-steps";
+import type { BreathStep, Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlashStep, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep, BeastForm, BodyStep, DoubleStep, LimbForm, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep, VolumeLook } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -213,6 +213,8 @@ export const shine = (place: CloudStep["place"], meters: number, tall: number, l
 ];
 /// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000), shake (400–2000) і vanish (600–4000: разом із розсипанням і поверненням).
 export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
+/// Видимий подих: meters 0.3–1 (для across — висота дуги), lasts 500–1200 на один.
+export const breath = (place: BreathStep["place"], course: BreathStep["course"], meters: number, lasts: number, more: Partial<BreathStep> = {}): BreathStep => ({ kind: "breath", from: "impact", at: 0, lasts, place, course, meters, breaths: 1, gapMs: 0, ...more });
 /// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
 export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });
 
