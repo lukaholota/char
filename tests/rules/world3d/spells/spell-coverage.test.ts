@@ -27,6 +27,8 @@ const rewrite = (shown: EffectPresentation, from: string, to: string): EffectPre
 describe("повнота заклинань", () => {
   it("кожен запис обох каталогів має просторовий профіль", () => expect(coverage.summary.withoutProfile).toEqual([]));
 
+  it("кожне заклинання має власну постановку", () => expect(coverage.summary.withoutOwn).toBe(0));
+
   it("кожна власна постановка проходить автоматичні перевірки", () => {
     expect(coverage.spells.filter(({ review }) => review === "реалізовано").map((row) => `${nameRow(row)}: ${row.tests}`)).toEqual([]);
   });

@@ -93,7 +93,7 @@ export const buildPillar = (palette: EffectPalette, lasts: number, strength: num
 
 /// Те, що лягає на місце й тримається.
 export const buildZone = (palette: EffectPalette, sound: string, steps: readonly EffectStep[]) => present("zone", palette, [gather(0.16, 14), ...steps], [say(sound, "center", 0.6)], 240);
-export const buildHaze = (palette: EffectPalette, look: CloudLook, strength: number, sound: string) => buildZone(palette, sound, [puff(look, "center", null, 6200, 1300, { swirl: 0.12, strength })]);
+export const buildHaze = (palette: EffectPalette, look: CloudLook, strength: number, sound: string, more: readonly EffectStep[] = []) => buildZone(palette, sound, [puff(look, "center", null, 6200, 1300, { swirl: 0.12, strength }), ...more]);
 
 /// Чари на тілі: кола обіймають героя, корона лишається над головою.
 export const buildBoon = (palette: EffectPalette, circles: readonly CirclesStep[], more: readonly EffectStep[] = [], sound = "arcane-hit", recipe: "boon" | "curse" = "boon") => present(recipe, palette, [

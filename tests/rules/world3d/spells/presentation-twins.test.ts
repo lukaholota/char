@@ -21,9 +21,7 @@ const KIN = [
   ["fire-bolt", "scorching-ray"],
   ["cure-wounds", "healing-word", "mass-healing-word", "mass-cure-wounds"],
 ];
-/// Схожі зі старого набору; їхні нові покази чекають наступних порцій. Списку не поповнювати.
-const AWAITING = [["toll-the-dead", "hex"], ["sacred-flame", "spiritual-weapon"], ["thunderwave", "shatter"], ["fog-cloud", "cloudkill"]];
-const isKin = (left: string, right: string) => [...KIN, ...AWAITING].some((kin) => kin.includes(left) && kin.includes(right));
+const isKin = (left: string, right: string) => KIN.some((kin) => kin.includes(left) && kin.includes(right));
 
 type Traits = { shape: Set<string>; motion: Set<string>; ground: Set<string>; sound: Set<string>; body: string };
 const collect = (steps: readonly EffectStep[], name: (step: EffectStep) => string | null) => new Set(steps.flatMap((step) => name(step) ?? []));
