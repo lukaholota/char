@@ -82,8 +82,16 @@ vec3 findPlace(vec2 q,vec2 m,vec3 air,vec3 far){
   float above=share.y+.35; vec3 sky=mix(vEdge,vCore,exp(-max(above,0.)*1.2))*vLook.z*(.16+.75*exp(-abs(above)*1.7));
   for(int i=0;i<2;i++){ float z=5.-float(i)*2.2; vec2 p=q+m*z; float n=texture(uNoise,vec3(p*vec2(.13,.3)+vec2(t*.012*float(i+1),0.),vLook.w+float(i)*.37)).r, up=texture(uNoise,vec3((p+vec2(0.,.16))*vec2(.13,.3)+vec2(t*.012*float(i+1),0.),vLook.w+float(i)*.37)).r; float bank=smoothstep(.4,.6,n-.1*above); sky=mix(sky,mix(vDark,vBody,.5)*.35+sky*(.35+2.5*max(n-up,0.)),bank*.75); }
   return sky; }
-/// Порожнеча: шари туману на різній глибині й далекі жарини.
-vec3 lookIntoVoid(vec2 q,vec2 m){ vec3 tone=vDark*.35; for(int i=4;i>=0;i--){ float z=.35+float(i)*float(i)*.42; vec2 p=q+m*z; float t=uNow*uFlow*.12; float mist=texture(uNoise,vec3(p*(.42/(1.+.18*z))+vec2(float(i)*.37,-t*.6),vLook.w+float(i)*.21+t*.3)).r; mist=smoothstep(.42,.8,mist); tone=mix(tone,mix(vDark,mix(vBody,vEdge,mist),.25+.5*mist)*(.35+.1*float(i)),mist*.75); vec3 far=texture(uNoise,vec3(p*1.9,float(i)*.31+vLook.w)).rgr; tone+=vCore*smoothstep(.83,.93,far.x)*(.4+.25*float(i))*vLook.z; } return tone; }
+/// Чорна порожнеча: тонкі напнуті запони на різній глибині поволі пливуть, а за ними далекі зорі-цятки.
+vec3 lookIntoVoid(vec2 q,vec2 m){
+  float t=uNow*uFlow; vec3 tone=vDark*.05;
+  for(int i=3;i>=0;i--){
+    float layer=float(i), z=.4+layer*layer*.45, own=vLook.w+layer*.37; vec2 p=q+m*z, grid=p*(5.5-layer*.6)+own*9., cell=floor(grid); vec3 h=fract(sin(vec3(dot(cell,vec2(12.9,78.2)),dot(cell,vec2(39.3,11.1)),dot(cell,vec2(73.1,52.2)))+own*40.)*43758.5);
+    float px=max(length(vec2(dFdx(grid.x),dFdy(grid.x))),1e-4), wide=max(.018+.03*h.y*h.y,px*.9), dot2=length(fract(grid)-.2-h.xy*.6);
+    tone+=mix(vCore,vec3(1.),.4)*smoothstep(wide,0.,dot2)*step(.45,h.z)*(.35+1.5*h.x*h.x)*(.75+.25*sin(t*1.3+h.y*40.))*vLook.z;
+    vec2 bent=p*vec2(.34,.15)/(1.+.12*z)+vec2(t*.006*(layer+1.),-t*.004); float fold=texture(uNoise,vec3(bent,own+t*.006)).r, crowd=smoothstep(.45,.68,texture(uNoise,vec3(bent*.8+.4,own*1.7)).g), away=abs(fold-.5);
+    tone=mix(tone,mix(vDark,mix(vBody,vEdge,.5),.55)*.5,(exp(-away*70.)*.55+exp(-away*13.)*.16)*crowd); }
+  return tone; }
 /// Чотири пласти туману поволі йдуть углиб і зсуваються один щодо одного, коли рухається камера. Стінок немає: ближче до краю просто темнішає.
 vec3 lookPast(vec2 q,vec2 m,float gap,float bays,vec3 air){
   float t=uNow*uFlow*.1, run=fract(t), first=floor(t), left=1., size=min(vGap.x,vGap.y); vec3 far=mix(vEdge,vCore,.5)*vLook.z, tone=vec3(0.);

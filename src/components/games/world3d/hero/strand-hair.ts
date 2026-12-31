@@ -116,6 +116,9 @@ const READ_STRAND = /* glsl */ `${HERO_READ_LIGHT}
   float cavity=strandShade; diffuseColor.rgb=hue; float wetness=uWet*smoothstep(.62,.95,open);`;
 
 export const buildDyeUniforms = (dyes: StrandDyes | undefined) => ({ uDyed: { value: !!dyes }, uGreyDye: { value: new Color(dyes?.grey) }, uGreys: { value: new Vector2(dyes?.share, dyes?.temples) }, uAccent: { value: new Color(dyes?.accent?.color) }, uStreak: { value: dyes?.accent?.streak ?? NO_STREAK } });
+/// Барви цього волосся: now малюється, own — рідна, щоб після зміни вернути саме її.
+export type HairTone = { now: Color; own: Color };
+export const listHairTones = (uniforms: Record<"uRoot" | "uTip" | "uGreyDye" | "uAccent", { value: Color }>): HairTone[] => [uniforms.uRoot, uniforms.uTip, uniforms.uGreyDye, uniforms.uAccent].map(({ value }) => ({ now: value, own: value.clone() }));
 const buildGapUniforms = (gaps: readonly number[][]) => ({ uGapCount: { value: gaps.length }, uGaps: { value: Array.from({ length: MOST_SCARS }, (_, at) => (gaps[at] ? new Matrix4(...(gaps[at] as Matrix4Tuple)) : new Matrix4())) } });
 
 /// У тіні видно лише силует: досить частини волосин, відповідно ширших.
@@ -135,6 +138,7 @@ export function buildStrands(shared: SharedUniforms, strands: Strands, look: Str
   const layer = isBlended ? { transparent: true, depthWrite: false, forceSinglePass: true } : { alphaToCoverage: true };
   const material = patchHeroMaterial(new MeshStandardMaterial({ ...layer, side: 2, roughness: 0.6 }), isBlended ? "blended-strand" : "strand", shared, uniforms, patchStrand);
   const mesh = new Mesh(geometry, material);
+  mesh.userData.tones = listHairTones(uniforms);
   const shadowScreen = new Vector2(1, 1);
   const shadows = [new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: 2 }), new MeshDistanceMaterial({ side: 2 })].map((shadow) => patchShadow(shadow, { ...uniforms, uScreen: { value: shadowScreen }, uWidth: { value: uniforms.uWidth.value * SHADOW_BULK * (look.lock ? 0.5 : 1) } }));
   [mesh.customDepthMaterial, mesh.customDistanceMaterial] = shadows;

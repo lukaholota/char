@@ -6,10 +6,10 @@ import { InstancedLayer } from "./instanced-layer";
 import { COLOR_PARS, DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 240;
-/// trail — слід снаряда, bolt — розряд, ring — нитка плетива по колу, helix — виток вихору, seam — шов, orb — лише ядро, haze — тремтіння гарячого повітря.
-const MODES = { trail: 0, bolt: 1, ring: 2, helix: 3, seam: 4, orb: 5, haze: 6 } as const;
+/// trail — слід снаряда, bolt — розряд, ring — нитка плетива по колу, helix — виток вихору, seam — шов, orb — лише ядро, haze — тремтіння гарячого повітря, mist — клуб пари, що пливе кривою.
+const MODES = { trail: 0, bolt: 1, ring: 2, helix: 3, seam: 4, orb: 5, haze: 6, mist: 7 } as const;
 export type RibbonMode = keyof typeof MODES;
-/// points — крива Безьє; для helix: центр, вісь-права, вісь-вгору, (радіус, висота, оберти); ends — товщина розряду на початку й у кінці, відʼємна: там його продовжує сусідній; для ring останнє — (радіус, напрям обертання, кути; 0 — коло), а isHeadless кладе його пласко у власну площину. jag шва: понад 0 — хвиля, менше 0 — шипи; jag 1 для orb — вибух назовні замість заряду, що росте.
+/// points — крива Безьє; для helix: центр, вісь-права, вісь-вгору, (радіус, висота, оберти); ends — товщина розряду на початку й у кінці, відʼємна: там його продовжує сусідній; для mist — частка ширини на вдиху й на видиху: менша в кінці — пару втягує; для ring останнє — (радіус, напрям обертання, кути; 0 — коло), а isHeadless кладе його пласко у власну площину. jag шва: понад 0 — хвиля, менше 0 — шипи; jag 1 для orb — вибух назовні замість заряду, що росте.
 export type Ribbon = {
   mode: RibbonMode; points: readonly [Vector3, Vector3, Vector3, Vector3]; bornAt: number; travel: number; lasts: number; seed: number;
   width: number; jag: number; dark: number; glow: number; cutAt?: number; isHeadless?: boolean; ends?: readonly [number, number]; isSpirit?: boolean;
@@ -22,12 +22,13 @@ export class EffectRibbons extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "i
     super(capacity, ["iA", "iB", "iC", "iD", "iTime", "iLook", "iCore", "iEdge"], [
       { ...look, shape: new PlaneGeometry(1, 1, 1, 56), order: 31, vertexShader: STRIP_VERTEX, fragmentShader: STRIP_FRAGMENT },
       { ...look, shape: new PlaneGeometry(1, 1), order: 32, vertexShader: HEAD_VERTEX, fragmentShader: HEAD_FRAGMENT },
+      { ...look, shape: new PlaneGeometry(1, 1), order: 30.5, vertexShader: MIST_VERTEX, fragmentShader: MIST_FRAGMENT },
       ...(depth.hasColor ? [{ ...look, shape: new PlaneGeometry(1, 1), order: 4.5, defines: { SHOWN: 1 }, vertexShader: HAZE_VERTEX, fragmentShader: HAZE_FRAGMENT }] : []),
     ]);
   }
 
   draw({ mode, points: [a, b, c, d], bornAt, travel, lasts, seed, width, jag, dark, glow, cutAt = 0, isHeadless = false, ends = [1, 0.35], isSpirit = false }: Ribbon, core: Color, edge: Color, index?: number): number {
-    const [first, last] = mode === "bolt" ? ends : [cutAt, isHeadless ? 1 : 0];
+    const [first, last] = mode === "bolt" || mode === "mist" ? ends : [cutAt, isHeadless ? 1 : 0];
     return this.add({
       iA: [a.x, a.y, a.z, MODES[mode]], iB: [b.x, b.y, b.z, first], iC: [c.x, c.y, c.z, last], iD: [d.x, d.y, d.z, isSpirit ? 1 : 0],
       iTime: [bornAt, travel, lasts, seed], iLook: [width, jag, dark, glow], iCore: [core.r, core.g, core.b, 0], iEdge: [edge.r, edge.g, edge.b, 0],
@@ -113,6 +114,18 @@ void main(){ float age=uNow-iTime.x; if(int(iA.w+.5)!=6||age<0.||age>=iTime.z){ 
 const HAZE_FRAGMENT = /* glsl */ `${DEPTH_PARS}${COLOR_PARS} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre;
 void main(){ float soft=(1.-smoothstep(.3,1.,length(vAt)))*vFade; if(soft<.01||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard;
   vec2 sway=vec2(sin(vAt.y*13.-vAge*10.+sin(vAt.x*5.)*1.3)+.5*sin(vAt.y*29.-vAge*17.),.5*sin(vAt.x*9.+vAge*7.-vAt.y*6.))*.02*soft*vMetre*vec2(uSceneLens.z/uSceneLens.w,1.); float cover=min(soft*4.,1.); gl_FragColor=vec4(texture(uSceneColor,clamp(gl_FragCoord.xy*uSceneLens.zw+sway,.002,.998)).rgb*cover,cover); }`;
+
+/// Клуби одного подиху вирізає спільний шум простору, тож вони зливаються в одну хмарку, а не лежать кружалами; тепле світло — лише всередині.
+const MIST_VERTEX = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge,vAir,vWorld; varying vec2 vLight; varying float vFar;
+void main(){ float age=uNow-iTime.x; if(int(iA.w+.5)!=7||age<0.||age>=iTime.z){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  float life=age/iTime.z, run=clamp(age/max(iTime.y,.001),0.,1.), opens=iC.w-iB.w; run=abs(opens)<.05?mix(run,smoothstep(0.,1.,run),.6):opens>0.?run*(2.-run):run*run;
+  float size=iLook.x*(mix(iB.w,iC.w,run)+(1.-min(abs(opens),1.))*sin(3.14159*run)); vec3 at=findCurve(run)+vec3(sin(iTime.w*40.+age*2.1),.6*sin(iTime.w*71.+age*1.7),cos(iTime.w*53.+age*1.9))*size*iLook.y*uBeat;
+  vAt=position.xy*2.; vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), above=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vWorld=at+(right*vAt.x+above*vAt.y)*size;
+  vCore=iCore.rgb; vEdge=iEdge.rgb; vAir=readAir(at); vLight=vec2(mix(.45,1.,hash(iTime.w*57.))*smoothstep(0.,.16,life)*(1.-smoothstep(.55,1.,life))*(opens>.05?mix(1.,.55,run):1.),iLook.w); vec4 seen=viewMatrix*vec4(vWorld,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
+const MIST_FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${DEPTH_PARS} uniform float uDaylight,uNow,uBeat; uniform sampler3D uNoise; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge,vAir,vWorld; varying vec2 vLight; varying float vFar;
+void main(){ float fall=max(1.-dot(vAt,vAt),0.); if(fall<=0.) discard; float drift=uNow*uBeat; vec2 broad=texture(uNoise,vWorld*1.3-vec3(0.,drift*.11,0.)).rg; float fine=texture(uNoise,vWorld*3.7+vec3(broad.y*.3,-drift*.24,0.)).g;
+  float body=smoothstep(.2,1.3,fall*1.15+(broad.x-.45)*2.6+(fine-.45)*1.5)*smoothstep(0.,.5,fall), soft=smoothstep(0.,.22,readSceneFar(gl_FragCoord.xy)-vFar+.04)*vLight.x, cover=body*soft*.24;
+  gl_FragColor=vec4(liftGlow(vCore*vAir*(.62+.22*vAt.y+.35*broad.y)*cover+mix(vEdge,vCore,.25)*vLight.y*fall*fall*(.2+body)*soft*.3),cover); }`;
 
 /// Ядро має перед і хвіст: щільне чоло, а назад його здирає шумом. Заряд у долоні — той самий клапоть, лише без хвоста.
 const HEAD_FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${DEPTH_PARS} uniform float uDaylight; uniform sampler3D uNoise; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge,vAir; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed,vOrb;
