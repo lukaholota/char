@@ -3,7 +3,7 @@ import { DESTROYED_WATER, DRUID_SIGNS, ENRICHED_LAND, GUSTS, HARDENED_MUD, MOVED
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightStep } from "./effect-steps";
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
-import { overgrow, plate, prop, puff, swarm, thread } from "./presentation-parts";
+import { overgrow, prop, puff, swarm, thread } from "./presentation-parts";
 import { DAMAGE_LOOKS } from "./strike-presentations";
 import type { ZoneLook } from "./zone-looks";
 
@@ -111,7 +111,7 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
     beast: show("blood", "out", "blunt-hit", { palette: paint("#ffd428", "#8a5a2c", "#cdbb94", "#281608"), adds: [
       ...[-0.45, 0.45].map((turn) => prop("star", "light", "source", "brow", 0.07, 2600, { at: 500, radius: 0.12, turn, lift: -0.07, opensMs: 300, tint: "core", glow: 1 })),
       prop("thorn", "bone", "source", "brow", 0.46, 2900, { at: 300, count: 2, radius: 0.16, turn: 1.57, lift: 0.1, points: "up", motion: "open", opensMs: 1500, tint: "edge", trim: "body" }),
-      plate("collar", "cloth", "source", 2900, { at: 300, tint: "body", trim: "dark", opensMs: 900 }),
+      overgrow("islands", "body", 0.55, 2900, { place: "source", at: 300, course: "down", opensMs: 900, glow: 0, palette: paint("#ffd428", "#5a3a1c", "#6a4420", "#1c0e04") }),
       prop("thorn", "bone", "source", "wrist", 0.3, 2800, { count: 3, radius: 0.1, points: "down", opensMs: 500, tint: "edge", trim: "body" }),
       ...[900, 1900].map((at) => puff("mist", "source", 0.6, 800, 200, { at, strength: 1 })),
     ] }),
