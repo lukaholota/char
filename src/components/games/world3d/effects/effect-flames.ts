@@ -111,7 +111,7 @@ vec4 burnBody(vec3 p, vec3 d, float reach, float dust, float age){
       crest=smoothstep(.34,.6,texture(uNoise,vec3(q.yz*.4+seed,flow*.07+q.x*.05)).r);
       float rise=q.x/(vShape.x*unit), veil=smokes*smoothstep(.2*grown,.45*grown,rise)*(1.-smoothstep(.55,1.,rise));
       if(veil>.01){ vec2 curl=texture(uNoise,vec3(q.yz*.42+seed*1.3,q.x*.3-flow*.28)).rg; float puff=smoothstep(.0,.3,curl.r*.7+curl.g*.45-.44-max(far,0.)*.8-.22*(1.-veil)+.06*crest), fog=1.-exp(-min(stride*(.4+float(i)*.05),.2)*puff*6.);
-        light+=clear*fog*(soot*(.25+1.5*smoothstep(.3,.7,curl.g))+vBody*swell*.2*(1.-smoothstep(.25,.6,rise))); clear*=1.-fog; } } if(far<-.2-girth*.6*min(up,1.)||far>edge) continue;
+        light+=clear*fog*(soot*(.25+1.5*smoothstep(.3,.7,curl.g))+vBody*swell*.2*(1.-smoothstep(.1,.34,rise))); clear*=1.-fog; } } if(far<-.2-girth*.6*min(up,1.)||far>edge) continue;
     /// Кожен язик має свій зріст, хилиться у свій бік і рветься вгорі; боки дихають хвилями, що біжать угору.
     float climb=q.x-max(far,0.)*1.3; vec2 bend=texture(uNoise,vec3(q.yz*mix(1.1,.55,isWall),climb*.3-flow*.45+seed)).rg-.5; float peak=smoothstep(-.06,.12,bend.r), above=up/(mix(mix(.4,.55,isWall),room/high,peak)*mix(1.,.42+.58*crest,isWall)); if(above>1.) continue;
     float away=far+girth*.55*above*above-(bend.g+.03)*(.25+.6*high)*mix(1.,.55,isWall)*smoothstep(0.,.35,q.x), off=max(away,0.); vec2 side=q.yz+bend*(.08+.3*above)+seed;
