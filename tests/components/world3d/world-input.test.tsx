@@ -199,10 +199,10 @@ describe("колесо", () => {
   });
 });
 
-it.each([["мишею — камера", false, 1], ["клавіатурою — сама кнопка", true, 0]])("Пробіл на кнопці, вибраній %s", (_, isVisible, rise) => {
+it.each([["мишею — камера", true, 1], ["клавіатурою — сама кнопка", false, 0]])("Пробіл на кнопці, вибраній %s", (_, isPointed, rise) => {
   const button = document.body.appendChild(document.createElement("button"));
-  const matches = button.matches.bind(button);
-  button.matches = (selector: string) => (selector === ":focus-visible" ? isVisible : matches(selector));
-  expect(send("keydown", button, "Space", " ").defaultPrevented).toBe(!isVisible);
+  send("keydown", host, "Tab", "Tab");
+  if (isPointed) button.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  expect(send("keydown", button, "Space", " ").defaultPrevented).toBe(isPointed);
   expect(input.readHeld().rise).toBe(rise);
 });

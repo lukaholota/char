@@ -39,6 +39,8 @@ const SAME_LEVEL_MM = 300;
 const CURSOR_REACH_MM = 2600;
 /// Стіл приймає 30 команд за 10 секунд: частіші дотики зливаються в останній.
 const ORDER_GAP_MS = 340;
+/// Між двома дотиками поспіль, доки людина веде героя, а не вибирає когось.
+const LEADING_MS = 1000;
 /// Посеред стрибка чи драбини не звернути: так часто питаємо, чи герой уже на ногах.
 const FOOTING_CHECK_MS = 100;
 const SIDE_KEYS: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
@@ -59,6 +61,7 @@ export class WorldHands {
   private nextTap: Picked | null = null;
   private nextTimer: ReturnType<typeof setTimeout> | undefined;
   private orderedAt = -Infinity;
+  private pointedAt = -Infinity;
   /// Наказ відхилено, бо світ устиг змінитися: повторити раз, щойно прийде свіжий світ.
   private renewal: "none" | "waiting" | "used" = "none";
   private takeBack: (() => void) | undefined;
@@ -76,14 +79,15 @@ export class WorldHands {
     const under = this.listUnder(spot);
     if (isTargeting()) return under[0] && this.act(under[0]);
     const picked = this.isLeading() ? under.find(({ kind }) => kind === "ground" || (kind === "actor" && this.group.isActive())) : this.lookPastWalker(under);
+    if (picked?.kind === "ground") this.pointedAt = Date.now();
     if (picked) this.act(picked, spot.isAdditive);
     else if (!this.isLeading()) this.dropPlan();
   }
 
-  /// Герой, що йде, сам забігає під курсор: дотик крізь нього — це нове місце, а не вибір.
+  /// Герой, якого ведуть, сам забігає під курсор: дотик крізь нього — це нове місце, а не вибір.
   private lookPastWalker(under: Picked[]): Picked | undefined {
     const [first] = under;
-    const isWalker = first?.kind === "actor" && first.key === this.findMover()?.key && this.kit.crew.findStride(first.key) !== null;
+    const isWalker = first?.kind === "actor" && first.key === this.findMover()?.key && (this.kit.crew.findStride(first.key) !== null || Date.now() < this.pointedAt + LEADING_MS);
     return (isWalker && under.find(({ kind }) => kind === "ground")) || first;
   }
 

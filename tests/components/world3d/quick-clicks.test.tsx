@@ -235,6 +235,24 @@ describe("швидкі дотики поспіль", () => {
     await table.pass(8000);
     expect(findDistanceMm(table.readSpot(), table.lift(SPOTS[1]))).toBeLessThan(100);
   });
+
+  it("посеред швидких дотиків герой встиг дійти під курсор: вибір лишається; згодом дотик по ньому знімає", async () => {
+    const table = openTable();
+    const near: Vec3Mm = [600, 0, 0];
+    const tapHero = () => table.tapAll([{ kind: "actor", key: KEY }, { kind: "ground", at: table.lift(near) }] as Picked[]);
+    table.tapAll([{ kind: "actor", key: KEY }] as Picked[]);
+    table.clickGround(near);
+    await table.pass(900);
+    expect(table.crew.findStride(KEY)).toBeNull();
+    tapHero();
+    await table.pass(150);
+    expect(table.hud.getState().selectedKey).toBe(KEY);
+    table.clickGround(SPOTS[1]);
+    await table.pass(8000);
+    expect(findDistanceMm(table.readSpot(), table.lift(SPOTS[1]))).toBeLessThan(100);
+    tapHero();
+    expect(table.hud.getState().selectedKey).toBeNull();
+  });
 });
 
 it("Пробіл і Shift — камері, доки їх не просить приціл чи показаний шлях", async () => {

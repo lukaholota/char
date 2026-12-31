@@ -27,6 +27,8 @@ export class WorldInput {
   private hold: ReturnType<typeof setTimeout> | null = null;
   private wasPinch = false;
   private wheelRun = NO_RUN;
+  /// Клавіша сама вмикає :focus-visible, тож він не скаже, чи до кнопки дійшли клавіатурою.
+  private hasTabbed = false;
   private waiting: { code: string; claim: LiftClaim; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(private readonly host: HTMLElement, private readonly handlers: InputHandlers) {
@@ -40,6 +42,8 @@ export class WorldInput {
     host.addEventListener("mousedown", (event) => event.button === 1 && event.preventDefault(), { signal });
     host.addEventListener("wheel", this.onWheel, { signal, passive: false });
     host.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
+    window.addEventListener("pointerdown", () => { this.hasTabbed = false; }, { signal, capture: true });
+    window.addEventListener("keydown", (event) => { this.hasTabbed ||= event.code === "Tab"; }, { signal, capture: true });
     window.addEventListener("keydown", this.onKeyDown, { signal });
     window.addEventListener("keyup", this.onKeyUp, { signal });
     window.addEventListener("blur", () => this.dropKeys(), { signal });
@@ -162,7 +166,7 @@ export class WorldInput {
     const isElsewhere = target !== this.host && target !== document.body;
     if (isElsewhere && (event.code === "Enter" || event.code.startsWith("Arrow"))) return;
     /// Після клацання кнопка лишається у фокусі, та Пробіл її вже не стосується: він її лише, коли до неї дійшли клавіатурою.
-    if (isElsewhere && event.code === "Space" && target?.matches(":focus-visible")) return;
+    if (isElsewhere && event.code === "Space" && this.hasTabbed) return;
     if (this.handlers.toolKey(event)) return event.preventDefault();
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (LIFT_CODES.includes(event.code)) {
