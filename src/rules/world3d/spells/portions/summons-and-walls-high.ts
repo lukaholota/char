@@ -12,7 +12,7 @@ const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 // Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
 const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
-const BREAKERS = paint("#dfe6dc", "#6a7a64", "#3a4638", "#10150f");
+const BREAKERS = paint("#dcefeb", "#1f6b78", "#134651", "#07191f");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
 const BRAMBLE = paint("#b0b860", "#6a7030", "#5a3c1e", "#1c140a");
 const BELLADONNA = paint("#d8a8f0", "#6c2a86", "#3a1250", "#12061a");
@@ -104,9 +104,8 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 3, 4200, 900),
   ]),
   tsunami: buildZone(BREAKERS, "step-puddle", [
-    pour("roller", "center", 1, 3.2, 4200, { radius: 4.2, opensMs: 800, clear: 0.1, foam: 0.9 }),
-    leave("slick", "center", 4.5, 5600, 2200),
-    react("shake", 0.6, 900, { at: 2600 }),
+    pour("roller", "center", 1, 3.2, 4600, { radius: 8.8, opensMs: 800, clear: 0.1, foam: 0.9 }),
+    react("shake", 0.6, 900, { at: 3300 }),
   ]),
   "wall-of-ice": buildZone(RIME, "frost-blast", [
     build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0 }),
