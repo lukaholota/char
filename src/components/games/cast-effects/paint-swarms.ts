@@ -3,13 +3,15 @@ import { createRandom } from "@/rules/map-effects";
 import { drawLeaf } from "./chips";
 import { LIFT } from "./draw-solid";
 import { findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
-import { fadeInOut, findAnchors, widenThin, type StepPainter } from "./painting";
+import { seatOnFunnel } from "./paint-volumes";
+import { easeOut, fadeInOut, findAnchors, widenThin, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 const TOUCH_METERS = 0.9;
 /// Тіла йдуть одним шляхом на кожен колір, тож їх може бути багато; листок має власні грані.
-const MOST_BODIES = { insect: 460, leaf: 110 };
-const SCREEN_LEAST = { insect: 3.4, leaf: 9 };
+const MOST_BODIES: Record<StepOf<"swarm">["form"], number> = { insect: 460, leaf: 110, debris: 190 };
+const SCREEN_LEAST: Record<StepOf<"swarm">["form"], number> = { insect: 3.4, leaf: 9, debris: 2.6 };
+const DEBRIS_SIZES = [0.6, 1, 1.7];
 const CLOTS_PER_WHIRL = 9;
 
 interface Body extends Spot { height: number; angle: number }
@@ -24,6 +26,11 @@ export const paintSwarms: StepPainter<"swarm"> = (step, show, seed) => findAncho
   };
   const placeBody = ({ whirl, isLoose, turn, far, level, speed, late, sway }: (typeof bodies)[number], ms: number): Body => {
     const height = 0.25 + level * step.height + Math.sin(ms / 210 + sway) * 0.12;
+    if (step.course === "funnel") {
+      const share = Math.min(1, level * 0.92 + 0.08), thrown = smooth(step.lasts * 0.72, step.lasts, ms), risen = easeOut(ms / step.opensMs);
+      const { x, y, angle } = seatOnFunnel({ centre: anchor, reach: reach * mix(0.4, 1, risen) * (0.82 + far * 0.4 + thrown * 0.7), tall: step.height * risen, lean: step.lean ?? 0 }, share, turn + sway, ms * (0.85 + speed * 0.15));
+      return { x, y, height: 0.3 + share * 0.6, angle: angle + Math.PI / 2 };
+    }
     if (step.course === "pass") {
       const share = smooth(0, 1, (ms / step.lasts - late * 0.45) / 0.55), along = mix(-1.5, 1.7, share) * reach, aside = (far * 2 - 1) * reach + Math.sin(share * 5 + sway) * reach * 0.35, [cos, sin] = [Math.cos(show.towards), Math.sin(show.towards)];
       return { x: anchor.x + cos * along - sin * aside, y: anchor.y + sin * along + cos * aside, height, angle: show.towards + Math.cos(share * 5 + sway) * 0.6 };
@@ -45,6 +52,7 @@ export const paintSwarms: StepPainter<"swarm"> = (step, show, seed) => findAncho
       }
       strokeBodies(ctx, placed.map(({ x, y, height, angle }) => ({ x: x + height * 0.42, y: y + height * 0.3, height: 0, angle })), long, long * 0.5, "#000000", 0.22);
       if (step.form === "leaf") placed.forEach((body, index) => drawLeaf(ctx, { x: body.x, y: body.y - body.height * LIFT * 0.5, angle: body.angle + ms / 260 + index }, long * mix(0.55, 1, Math.abs(Math.sin(ms / 190 + index))), { core: trim, body: trim, edge: tint, dark: palette.dark }, 1));
+      else if (step.form === "debris") drawDebris(ctx, placed, long, ms, tint, trim);
       else {
         strokeBodies(ctx, placed, long * 1.25, long * 0.62, mixColors(tint, "#050302", 0.72), 1);
         strokeBodies(ctx, placed, long * 0.75, long * 0.3, tint, 0.9);
@@ -55,6 +63,17 @@ export const paintSwarms: StepPainter<"swarm"> = (step, show, seed) => findAncho
     },
   };
 });
+
+/// Уламки й пил різного розміру перекидаються в польоті: ребром тонкі, пласом широкі.
+function drawDebris(ctx: CanvasRenderingContext2D, placed: readonly Body[], long: number, ms: number, tint: string, trim: string): void {
+  const tumbled = placed.map((body, index) => ({ ...body, angle: body.angle + Math.sin(ms / 160 + index * 1.7) * 1.2 }));
+  DEBRIS_SIZES.forEach((size, kind) => {
+    const sized = tumbled.filter((_, index) => (index % 7 < 4 ? 0 : index % 7 < 6 ? 1 : 2) === kind), wide = long * size * (0.42 + kind * 0.08);
+    strokeBodies(ctx, sized, long * size, wide * 1.5, mixColors(tint, "#050302", 0.7), 0.9);
+    strokeBodies(ctx, sized, long * size * 0.8, wide, tint, 1);
+    strokeBodies(ctx, sized.filter((_, index) => Math.sin(ms / 110 + index * 2.3) > 0), long * size * 0.5, wide * 0.5, trim, 0.9);
+  });
+}
 
 function strokeBodies(ctx: CanvasRenderingContext2D, bodies: readonly Body[], long: number, wide: number, color: string, alpha: number, turn = 0): void {
   ctx.save();

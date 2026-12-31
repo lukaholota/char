@@ -3,12 +3,13 @@ import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { drawBeam, drawSheet } from "./light-shapes";
 import { drawFire, drawGlow, drawShade, findSprite, mix, mixColors, smooth, SPRITE_VARIANTS, stampSprite, type EffectPalette } from "./effect-brushes";
+import { drawFunnel, drawGas, drawShaft } from "./paint-volumes";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type CloudStep = StepOf<"cloud">;
 interface Puff extends Spot { share: number; bornAt: number; size: number; turn: number; drift: number; variant: number }
-interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean }
-type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
+export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean }
+export type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
 
 const MOST_PUFFS = 96;
 /// Хмара на тілі не сміє сховати фігуру.
@@ -25,10 +26,14 @@ export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchor
   /// Вогонь на самому заклиначі — щит довкола фігури, а не спалах на обличчі.
   const isAround = step.place === "source" && step.look === "fire" && field !== show.field;
   const puffs = scatterPuffs(step, field, seed + anchor.index * 37).map((puff, index, all) => (isAround ? seatAround(puff, anchor, index / all.length) : isBody ? clearFace(puff, anchor) : puff));
-  const cloud: Cloud = { isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
-  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }] as const;
-  return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => (isPocketed ? drawPockets : CLOUDS[step.look])(ctx, ms, { ...cloud, density: cloud.density * density }) }));
+  const cloud: Cloud = { isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
+  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }, ...listVolumeTop(step.look)] as const;
+  return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => (isPocketed ? drawPockets : CLOUDS[step.look])(ctx, ms, { ...cloud, density: cloud.density * density, isOver: layer !== "ground" }) }));
 });
+
+/// Обʼємне тіло стоїть і над тими, хто в ньому: верхній шар прозоріший, щоб жетони лишалися видні.
+const VOLUME_TOPS: Partial<Record<CloudStep["look"], number>> = { funnel: 0.55, gas: 0.35, shaft: 0.5 };
+const listVolumeTop = (look: CloudStep["look"]) => (VOLUME_TOPS[look] ? [{ layer: "air" as const, density: VOLUME_TOPS[look] }] : []);
 
 /// `strength` — густина на метр глибини: слабкий серпанок над широкою зоною має лишатися прозорим.
 const findDensity = (strength: number) => Math.min(1, 0.12 + 0.86 * Math.sqrt(strength));
@@ -215,4 +220,4 @@ const drawCurtain: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, pu
   }
 };
 
-const CLOUDS: Record<CloudStep["look"], CloudDrawer> = { fire: drawFireball, blaze: drawBlaze, jet: drawJet, frost: drawFrostBreath, mist: drawMist, murk: drawMurk, glow: drawRadiance, pillar: drawPillar };
+const CLOUDS: Record<CloudStep["look"], CloudDrawer> = { fire: drawFireball, blaze: drawBlaze, jet: drawJet, frost: drawFrostBreath, mist: drawMist, murk: drawMurk, glow: drawRadiance, pillar: drawPillar, funnel: drawFunnel, gas: drawGas, shaft: drawShaft };

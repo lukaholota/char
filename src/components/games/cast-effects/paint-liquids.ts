@@ -1,6 +1,7 @@
 import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
-import { buildNoise, drawGlow, drawShade, mix, mixColors, smooth, type EffectPalette } from "./effect-brushes";
+import { buildNoise, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
+import { LIFT } from "./draw-solid";
 import { easeOut, findAnchors, findBodyLayer, findBodyScale, findHand, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
 
 type LiquidStep = StepOf<"liquid">;
@@ -144,8 +145,48 @@ function planBubble({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
 
 const FORMS: Record<LiquidStep["form"], { layer?: PaintLayer; plan: (pour: Pour) => LiquidDrawer }> = {
   pool: { layer: "ground", plan: planPool }, crown: { plan: planCrown }, stream: { layer: "air", plan: planStream },
-  jets: { layer: "air", plan: planJets }, runs: { plan: planRuns }, bubble: { plan: planBubble },
+  jets: { layer: "air", plan: planJets }, runs: { plan: planRuns }, bubble: { plan: planBubble }, globe: { layer: "air", plan: planGlobe },
 };
+
+/// Велика куля води згори: темний заломлений край, просвічена середина, світляна пляма на землі навпроти блику.
+function planGlobe({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
+  const radius = Math.max(step.size * scale, anchor.radius * 1.3), gap = (step.lift ?? 0) * LIFT, random = createRandom(seed);
+  const bubbles = Array.from({ length: Math.round(6 + step.foam * 26) }, () => ({ turn: random() * FULL_TURN, far: random() * 0.62, size: 0.02 + random() * 0.035, late: random() }));
+  return (ctx, ms) => {
+    const grown = easeOut(ms / step.opensMs), bursts = smooth(step.lasts - 380, step.lasts, ms), shown = smooth(0, 180, ms) * (1 - bursts), reach = radius * mix(0.35, 1, grown) * (1 + bursts * 0.25), slack = 0.02 + 0.07 * (1 - grown) + bursts * 0.08;
+    const { palette } = matter(1, 1), at = { x: anchor.x, y: anchor.y - gap - radius * 0.1 };
+    const ring = (size: number) => traceRing(72, (turn) => reach * size * (1 + slack * Math.sin(turn * 3 + ms / 230 + seed) + slack * 0.7 * Math.sin(turn * 5 - ms / 310) + slack * 0.4 * Math.sin(turn * 2 + ms / 470))).map(({ x, y }) => ({ x: at.x + x, y: at.y + y }));
+    drawShade(ctx, { x: anchor.x + radius * 0.24 + gap * 0.5, y: anchor.y + radius * 0.24 }, reach * 2.7, "#02060c", 0.55 * shown);
+    drawGlow(ctx, { x: anchor.x + radius * 0.52 + gap * 0.5, y: anchor.y + radius * 0.6 }, reach * 1.15, palette.core, 0.4 * shown);
+    drawFilm(ctx, [ring(1)], radius * 0.1, { ...matter(shown, 1.1), clear: Math.max(step.clear, 0.86) });
+    ctx.save();
+    ctx.globalAlpha *= shown;
+    const depth = ctx.createRadialGradient(at.x - reach * 0.12, at.y - reach * 0.12, reach * 0.45, at.x, at.y, reach);
+    for (const [stop, color] of [[0, `${palette.edge}00`], [0.5, `${palette.edge}30`], [0.84, `${palette.dark}d0`], [0.94, `${palette.dark}f0`], [0.975, `${palette.body}ff`], [1, `${palette.dark}c0`]] as const) depth.addColorStop(stop, color);
+    ctx.fillStyle = depth;
+    ctx.beginPath();
+    ring(0.985).forEach(({ x, y }) => ctx.lineTo(x, y));
+    ctx.fill();
+    ctx.lineCap = "round";
+    /// Світло пройшло крізь воду й зібралося навпроти блику: серп, ширший посередині.
+    for (const [far, wide, alpha] of [[0.8, 0.13, 0.4], [0.84, 0.05, 0.85]] as const) {
+      const sway = Math.sin(ms / 620) * 0.12;
+      ctx.globalAlpha = shown * alpha;
+      ctx.strokeStyle = palette.core;
+      ctx.lineWidth = widenThin(ctx, radius * wide, 1);
+      ctx.beginPath();
+      ctx.arc(at.x, at.y, reach * far, 0.35 + sway, 1.3 + sway * 0.6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    for (const { turn, far, size, late } of bubbles) {
+      const life = (ms / 1900 + late) % 1, out = far + life * 0.28;
+      drawBubble(ctx, { x: at.x + Math.cos(turn + life) * reach * out, y: at.y + Math.sin(turn + life) * reach * out }, widenThin(ctx, radius * size, 1.4), palette, shown * grown * Math.sin(life * Math.PI) * 0.8);
+    }
+    stampSprite(ctx, findSprite("glow", 0, ["#ffffff", "#ffffff"]), { x: at.x - reach * 0.44, y: at.y - reach * 0.5, size: reach * 0.62, stretch: 0.5, angle: -0.75, alpha: 0.9 * shown });
+    drawShade(ctx, { x: at.x - reach * 0.1, y: at.y - reach * 0.7 }, reach * 0.14, "#ffffff", 0.9 * shown);
+  };
+}
 
 /// Дві краплі летять поруч, тягнуться одна до одної й далі летять однією пружною.
 export function drawMergingDrops(ctx: CanvasRenderingContext2D, { x, y }: Spot, angle: number, radius: number, flown: number, ms: number, palette: EffectPalette): void {

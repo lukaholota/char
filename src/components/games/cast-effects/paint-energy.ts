@@ -5,7 +5,7 @@ import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprit
 import { drawChip, drawLeaf } from "./chips";
 import { drawMergingDrops } from "./paint-liquids";
 import { paintStream } from "./paint-stream";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listGoals, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, hasCloud, listGoals, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 
@@ -291,7 +291,8 @@ const BLINK_MS = 170;
 export const paintFlash: StepPainter<"flash"> = (step, show) => findAnchors(step, show).flatMap((anchor): Painting[] => [{
   layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
   paint: (ctx, ms) => {
-    const alpha = Math.min(BRIGHTEST_FLASH, 0.2 + step.strength * 0.09) * smooth(step.lasts, 0, ms) ** 1.6, across = Math.min(step.meters, 16) * 1.7;
+    /// Підлогу під стовпом світла вже освітлює він сам.
+    const alpha = (hasCloud(show, "shaft") ? 0.15 : 1) * Math.min(BRIGHTEST_FLASH, 0.2 + step.strength * 0.09) * smooth(step.lasts, 0, ms) ** 1.6, across = Math.min(step.meters, 16) * 1.7;
     drawGlow(ctx, anchor, across, show.presentation.palette.body, alpha);
     drawGlow(ctx, anchor, across * 0.4, show.presentation.palette.core, alpha);
   },

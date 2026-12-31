@@ -6,10 +6,10 @@ import { drawSolid } from "./draw-solid";
 import { drawLeaf } from "./chips";
 import { drawSheet } from "./light-shapes";
 import { drawShard, SHARD_PALETTES } from "./shards";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, hasCloud, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
-interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean }
+interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean; isSwirled: boolean }
 /// Далі за цю площу (м²) суцільний шар сховав би мапу.
 const BROAD_AREA = 80;
 /// У такій калюжі великі плями вже зливаються в прямокутник.
@@ -20,11 +20,14 @@ const PLAIN_OPENS_MS = 420;
 /// Слід на землі ховається під фігурою, тож має визирати з-під неї.
 const PEEKS_OUT = 1.5;
 
-export const paintWash: StepPainter<"wash"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
+/// Підлогу під стовпом світла освітлює він сам: калюжа під ним читалася б розпеченою головою комети.
+const isLitByShaft = ({ look }: WashStep, show: CastShow) => look === "pool" && hasCloud(show, "shaft");
+
+export const paintWash: StepPainter<"wash"> = (step, show, seed) => (isLitByShaft(step, show) ? [] : findAnchors(step, show)).map((anchor) => {
   const isBody = step.place !== "center";
   const field = findStepField(isBody && step.meters !== null ? Math.max(step.meters, anchor.radius * PEEKS_OUT / 1.5) : step.meters, anchor, show, isBody);
   const lasts = isSettlingDust(step, show) ? Math.min(step.lasts, SETTLES_MS) : step.lasts;
-  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall };
+  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall, isSwirled: hasCloud(show, "funnel") };
   return { layer: "ground", startsAt: anchor.startsAt, lasts, paint: isPetalLight(step, show) ? layPetalLight(wash) : WASHES[step.look](wash) };
 });
 
@@ -258,6 +261,8 @@ const CONE_HALF_TURN = 0.46;
 /// Здмухнуте: смуги пилу, що розлітаються від середини або мчать у бік зони.
 const layBlown = (wash: Wash): WashDrawer => {
   const { palette, lasts, field, random } = wash, dust = layDust(wash);
+  /// Під вихором пил закручений ним самим: прямі смуги врізнобіч читалися б вибухом.
+  if (wash.isSwirled) return dust;
   const hub = findHub(field), isStraight = field.shape === "line" || field.shape === "square";
   const streaks = Array.from({ length: 46 }, (_, index) => (index + random()) / 46).map((place) => ({ angle: field.shape === "circle" ? place * Math.PI * 2 : field.angle + (isStraight ? 0 : (place * 2 - 1) * CONE_HALF_TURN), lane: isStraight ? (place - 0.5) * field.width : 0, from: 0.15 + random() * 0.3, length: 0.25 + random() * 0.4 }));
   return (ctx, ms) => {
@@ -477,7 +482,7 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
 const FISSURE_METERS = 0.1;
 export const paintCrack: StepPainter<"crack"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : step.meters, anchor, show, false), growsMs = Math.min(900, step.lasts * 0.35);
-  const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts, isWall: false }, step.ways, field.meters);
+  const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts, isWall: false, isSwirled: false }, step.ways, field.meters);
   const shown = step.course === "converge" ? cracks.map(({ points }) => ({ points: [...points].reverse(), bornAt: 0 })) : cracks;
   const { body, core } = show.presentation.palette, wide = step.width * FISSURE_METERS, roots = cracks.map(({ points }) => ({ points: points.slice(0, Math.ceil(points.length * 0.5)), bornAt: 0 }));
   return {

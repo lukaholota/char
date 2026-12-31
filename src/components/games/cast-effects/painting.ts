@@ -79,6 +79,7 @@ export function listLobes({ shape, meters, width, origin, centre, angle }: CastF
 
 export const measureArea = ({ shape, meters, width }: CastField) => (shape === "circle" ? Math.PI * meters ** 2 : shape === "cone" ? meters ** 2 / 2 : meters * width);
 
+export const hasCloud = ({ presentation }: CastShow, look: StepOf<"cloud">["look"]) => presentation.steps.some((step) => step.kind === "cloud" && step.look === look);
 export const fadeInOut = (ms: number, lasts: number, inMs: number, outMs: number) => smooth(0, inMs, ms) * smooth(lasts, lasts - outMs, ms);
 export const easeOut = (share: number) => 1 - (1 - Math.min(1, Math.max(0, share))) ** 3;
 
