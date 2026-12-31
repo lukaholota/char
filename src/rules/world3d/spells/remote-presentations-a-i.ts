@@ -4,9 +4,9 @@ import { buildShot, burst, cast, enchant, fly, flyBack, FROST, leave, lightUp, o
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
 
-/// Пальці стискаються на плечі, холодний слід лишається після них.
+/// Пальці стискаються на плечі, холодний слід лишається після них; промах хапає повітря поруч.
 const clenchShoulder: readonly EffectStep[] = [
-  onHit(limb("grasp", "veil", "targets", 1.3, 3500, { opensMs: 420, rise: 0.75, aside: 0.12, ahead: 0.42, glow: 0.5 })), onHit(overgrow("islands", "body", 0.18, 3000, { at: 500, opensMs: 900, glow: 0.2 })),
+  onHit(limb("claw", "spirit", "targets", 0.85, 3500, { opensMs: 420, rise: 0.92, aside: 0.17, ahead: -0.2, glow: 0.35 })), { ...limb("claw", "spirit", "targets", 0.85, 1900, { opensMs: 420, rise: 0.92, aside: 0.75, glow: 0.35 }), when: "miss" }, onHit(overgrow("islands", "body", 0.18, 3000, { at: 500, opensMs: 900, glow: 0.2 })),
   onHit(puff("murk", "targets", 0.6, 900, 200, { swirl: -1.2, strength: 0.4 })), onHit(burst("targets", "inward", 30, 1.6, { pull: 0 })), onHit(puff("frost", "targets", 0.6, 1200, 200, { at: 560, strength: 0.6 })),
 ];
 
@@ -34,7 +34,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "charm-person": enchant(ROSE, [say("weave-hum", "targets", 0.45)], [
     toss("petal", "targets", "swirl", 30, 0.9, 0.105, { lasts: 3000, pull: -0.12 }), leave("pool", "targets", 0.8, 2400, 600), puff("glow", "targets", 0.7, 1500, 600, { strength: 0.25 }),
   ]),
-  "chill-touch": buildShot(paint("#eef4f2", "#a3b5b2", "#3f4a58", "#0a0e14"), fly("arc", "void", 0.16, 520, 24), "spirits-rise", clenchShoulder, [say("necrotic-hit", "targets", 0.65, { when: "hit" })]),
+  "chill-touch": enchant(paint("#eef4f2", "#a3b5b2", "#3f4a58", "#0a0e14"), [cast("spirits-rise", 0.5), say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], clenchShoulder, "curse"),
   "chromatic-orb": buildShot(paint("#ffffff", "#c9cdf2", "#8c93b8", "#2c3044"), fly("arc", "orb", 0.2, 190, 10, { minMs: 420, maxMs: 760 }), "arcane-gather", [
     onHit(toss("shard", "targets", "ball", 22, 5, 0.07, { tint: "body" })), onHit(burst("targets", "ball", 34, 5)), onHit(leave("pool", "targets", 1.1, 900, 160)), onHit(lightUp("targets", 2.4, 5)),
   ], [say("arcane-hit", "targets", 0.8, { when: "hit" })]),

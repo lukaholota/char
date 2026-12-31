@@ -34,15 +34,17 @@ function addImpactLayers(shown: EffectPresentation, facts: GroundImpactFacts): E
 
 const BODY_RECIPES: readonly EffectRecipe[] = ["ward", "step", "touch", "aura", "boon", "body", "summon", "interrupt", "voice"];
 
-/// Кокон і вихор самі показують, хто чаклує.
+/// Кокон і вихор самі показують, хто чаклує; так само й тіло, що стало кимось іншим.
 const SELF_MARKED: readonly EffectRecipe[] = ["ward", "step", "aura", "summon"];
+
+const hidesCaster = (step: EffectStep) => step.kind === "react" && step.motion === "vanish" && step.place === "source";
 
 /// Чари, що й так живуть на тілі, лишають свій вигляд, крім польоту до цілі й відповіді на влучання. null — без цілі показувати нічого.
 function keepOwnCast(shown: EffectPresentation, look: SchoolLook): EffectPresentation | null {
   if (!BODY_RECIPES.includes(shown.recipe)) return null;
   const isKept = (item: object) => !("when" in item);
   const steps = shown.steps.filter((step) => step.kind !== "beam" && step.kind !== "flight" && isKept(step));
-  return { ...shown, steps: SELF_MARKED.includes(shown.recipe) ? steps : [markCaster(look), ...steps], sounds: shown.sounds.filter(isKept) };
+  return { ...shown, steps: SELF_MARKED.includes(shown.recipe) || steps.some(hidesCaster) ? steps : [markCaster(look), ...steps], sounds: shown.sounds.filter(isKept) };
 }
 
 const CASTER_STEPS: readonly EffectStepKind[] = ["gather", "flight", "beam", "facet", "spirits", "syllables", "slash"];

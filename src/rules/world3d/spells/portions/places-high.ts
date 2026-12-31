@@ -19,9 +19,9 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "blade-of-disaster": withSounds(buildZone(paint("#d9dbe6", "#2b2c36", "#6c6f80", "#020203"), "blade-swing", [
     puff("murk", "center", 0.8, 3600, 300, { strength: 0.6, swirl: -2 }), toss("grain", "center", "inward", 70, 2, 0.04, { lasts: 1000, pull: 0, tint: "dark" }),
-    limb("sword", "smoke", "center", 2.4, 4200, { opensMs: 700, rise: 0.35, glow: 0.6 }), slash("cut", 1.5, 1000, 1100), slash("cut", 1.2, 1700, 1100),
+    limb("sword", "smoke", "center", 2.4, 4200, { opensMs: 700, rise: 0.35, glow: 0.6 }), { kind: "crack", from: "impact", at: 1000, lasts: 4000, course: "outward", ways: 2, meters: 1.7, width: 0.55, ember: 0 }, { kind: "crack", from: "impact", at: 1700, lasts: 3300, course: "outward", ways: 2, meters: 1.1, width: 0.35, ember: 0 },
     rift("slit", "void", "center", 0.45, 2.3, 3600, { at: 1050, opensMs: 300, aside: -0.75, turn: 0.35, glow: 1.2 }), rift("slit", "void", "center", 0.35, 1.7, 2900, { at: 1750, opensMs: 300, aside: 0.8, turn: -0.4, glow: 1.2 }),
-    { ...lightUp("center", 1.8, 5, 260), at: 1000 }, { ...leave("cracks", "center", 1.8, 4000, 200), at: 1000 }, toss("shard", "center", "ball", 30, 4, 0.1, { at: 1000, lasts: 1000, pull: 9, tint: "edge" }),
+    { ...lightUp("center", 1.8, 5, 260), at: 1000 }, toss("shard", "center", "ball", 30, 4, 0.1, { at: 1000, lasts: 1000, pull: 9, tint: "edge" }),
   ]), say("weave-cut", "center", 0.6, { at: 1000 })),
   "bones-of-the-earth": withSounds(buildZone(paint("#e0d4bc", "#9a8666", "#665440", "#2c2218"), "body-fall", [
     { kind: "crystals", from: "impact", at: 0, lasts: 4200, opensMs: 500, amount: 9, size: 3.4, meters: 2.6, matter: "stone" },
