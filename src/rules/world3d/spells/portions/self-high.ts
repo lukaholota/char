@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate, double, overgrow, pour, prop, drape, limb, wind } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate, double, overgrow, pour, prop, drape, limb, wind, thread, inscribe } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const freezeInAir = (form: "shard" | "orb", size: number, count: number, radius: number, tall: number, turn: number) =>
@@ -71,11 +71,11 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("light", "source", 0.9, 3200),
     later(600, lightUp("source", 2, 5, 2600)),
   ]),
-  glibness: speak(paint("#ffffff", "#e0e8f4", "#96a8c4", "#283040"), 8, [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
-    circle("crown", "source", 0.7, 0, 1, 3200),
-    sign("lips", "face", 0.3, 2800, { shift: [0.65, 0], tint: "core" }),
-    later(400, circle("wrap", "source", 0.85, 0, 1, 2800)),
-    later(700, circle("sigil", "source", 1.5, 0, 1, 2400)),
+  "glibness": speak(paint("#ffffff", "#e0e8f4", "#96a8c4", "#283040"), 5, [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
+    thread("ground", "source", 1, 0.014, 3400, { on: "head", radius: 1.5, sag: 0.04, opensMs: 1100, pulse: 1, glow: 1 }),
+    thread("ground", "source", 1, 0.008, 3000, { at: 500, on: "head", radius: 1.3, sag: 0.06, opensMs: 1100, pulse: 1, glow: 0.8 }),
+    later(300, lightUp("source", 1.4, 3, 2400)),
+    burst("source", "rise", 20, 0.3, { at: 900, lasts: 2200, pull: -0.1, size: 0.014, tint: "core" }),
   ]),
   "investiture-of-stone": stage("ward", paint("#ece4d2", "#96928a", "#625c52", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45), say("heavy-thump", "source", 0.5, { at: 1300 })], [
     leave("cracks", "source", 1.5, 4200, 260), toss("shard", "source", "rise", 16, 2.6, 0.13, { lasts: 1000, pull: 5, tint: "edge" }),
@@ -84,25 +84,26 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[450, 900, 1350].map((at) => later(at, toss("grain", "source", "ball", 20, 2.4, 0.06, { pull: 10, lasts: 900, tint: "edge" }))),
     later(300, leave("dust", "source", 1.8, 3400, 600)), later(1300, lightUp("source", 2.6, 4, 700)),
   ]),
-  invulnerability: stage("ward", paint("#ffffff", "#c4f0f8", "#60b4d4", "#0c2630"), [say("shield-glass", "source", 0.5), say("shield-block", "source", 0.55, { at: 1050 }), say("shield-block", "source", 0.55, { at: 2250 })], [
-    { kind: "facet", from: "impact", at: 0, lasts: 3600, size: 1.35, isWhole: true },
-    sign("box", undefined, 0.75, 3600, { tint: "body" }),
-    later(700, sign("hammer", "overhead", 0.5, 1000, { motion: "drop", tint: "edge" })),
-    later(1900, sign("sword", "overhead", 0.5, 1100, { motion: "drop", tint: "edge" })),
-    later(1050, lightUp("source", 2.4, 3, 160)),
-    later(2250, lightUp("source", 2.4, 3, 160)),
+  "invulnerability": stage("ward", paint("#ffffff", "#c4f0f8", "#60b4d4", "#0c2630"), [say("shield-glass", "source", 0.5), say("shield-block", "source", 0.55, { at: 1300 }), say("shield-block", "source", 0.55, { at: 2500 })], [
+    { kind: "facet", from: "impact", at: 0, lasts: 4000, size: 1.35, isWhole: true },
+    burst("source", "inward", 40, 1.6, { lasts: 700, pull: 0, size: 0.03, tint: "core" }),
+    ...[1300, 2500].flatMap((at): EffectStep[] => [
+      toss("shard", "source", "ball", 26, 3.6, 0.07, { at, lasts: 700, pull: 9, tint: "edge" }),
+      later(at, lightUp("source", 2.6, 4, 180)),
+    ]),
   ]),
-  "magic-jar": stage("aura", paint("#eafff6", "#6cdcac", "#4c3c94", "#0a1816"), [say("spirits-rise", "source", 0.5), say("shield-glass", "source", 0.35, { at: 1100 })], [
-    sign("jug", "chest", 1.1, 3600, { shift: [-1.15, 0], tint: "body" }),
-    later(900, sign("mask", "chest", 0.38, 2600, { shift: [-1.15, 0, -0.12], motion: "swing", tint: "core" })),
-    later(900, lightUp("source", 1.2, 3, 1800)),
-  ]),
+  "magic-jar": { ...stage("aura", paint("#eafff6", "#6cdcac", "#4c3c94", "#0a1816"), [say("spirits-rise", "source", 0.5), say("shield-glass", "source", 0.35, { at: 1100 })], [
+    prop("jug", "glass", "hand", "palm", 0.34, 4400, { motion: "open", opensMs: 500, tint: "body", trim: "edge" }),
+    prop("mask", "light", "hand", "palm", 0.15, 3200, { at: 1100, lift: 0.07, motion: "open", opensMs: 1400, tint: "core", trim: "body", glow: 0.9 }),
+    burst("hand", "inward", 30, 0.9, { at: 300, lasts: 1200, pull: 0, size: 0.022, tint: "body" }),
+    later(1100, lightUp("hand", 1.4, 3, 2600)),
+  ]), castFrom: "palm" },
   "primordial-ward": stage("ward", paint("#f4f8ff", "#ff7c28", "#48b0ff", "#3c7c34"), [say("fire-gather", "source", 0.4), say("frost-gather", "source", 0.4, { at: 300 }), say("weave-hold", "source", 0.55, { at: 1200 })], [
-    ...([["flame", "body", -1.15, 0], ["snowflake", "edge", 1.15, 0], ["drop", "core", -0.6, 1], ["mountain", "dark", 0.6, 1]] as const).map(([form, tint, side, ahead], index) =>
-      later(index * 200, sign(form, "chest", 0.34, 2600, { tint, shift: [side, ahead] }))),
-    later(1100, circle("wrap", "source", 0.65, 6, 4, 2300)),
-    later(1100, { kind: "facet", from: "impact", at: 0, lasts: 2300, size: 1.1, isWhole: true }),
-    later(1100, leave("ring", "source", 1.5, 1600)),
+    ...(["body", "edge", "dark", "core"] as const).map((tint, index) =>
+      drape("weave", "upright", "source", 1.8, 0.3, 2600 - index * 200, { at: index * 200, motion: "close", bend: 2.4, turn: index * Math.PI / 2, rise: 0.2 + index * 0.4, tint, trim: tint, opacity: 0.85 })),
+    later(1400, { kind: "facet", from: "impact", at: 0, lasts: 2200, size: 1.15, isWhole: true }),
+    later(1400, lightUp("source", 2.4, 5, 500)),
+    later(1400, leave("ring", "source", 1.5, 1600)),
   ]),
   shapechange: stage("body", paint("#f4ffea", "#74d4a4", "#c464d4", "#121a1e"), [say("weave-hum", "source", 0.5), say("heavy-thump", "source", 0.5, { at: 1600 })], [
     ...(["bird", "serpent", "paw", "fish"] as const).flatMap((form, index) => {
@@ -118,18 +119,17 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1400, leave("ring", "source", 1.6, 1500)),
   ]),
   "tashas-otherworldly-guise": stage("body", paint("#fff6ff", "#ff94d0", "#9c4ce4", "#1a0830"), [say("spirits-rise", "source", 0.45), say("radiant-hit", "source", 0.45, { at: 600 })], [
-    ...[-1, 1].flatMap((side) => (["floor", "chest", "face"] as const).map((stands, index) =>
-      later(index * 220, sign("feather", stands, 0.3, 2600 - index * 200, { shift: [side * (0.55 + index * 0.25), 0], motion: "turn", tint: side < 0 ? "body" : "edge" })))),
-    later(700, sign("wings", undefined, 1.15, 2700, { tint: "core" })),
-    later(700, { kind: "veil", from: "impact", at: 0, lasts: 2400 }),
-    later(700, sign("halo", "overhead", 0.4, 2500)),
+    { kind: "veil", from: "impact", at: 0, lasts: 3400 },
+    limb("wings", "spirit", "source", 2.4, 3400, { at: 500, rise: 0.45, ahead: -0.35, opensMs: 1300, glow: 0.7 }),
+    toss("feather", "source", "fan", 28, 1.8, 0.11, { at: 1500, lasts: 2000, pull: 0.8, tint: "core" }),
+    later(500, lightUp("source", 2.2, 5, 2600)),
   ]),
   "tensers-transformation": stage("body", paint("#f2f6ff", "#94acff", "#c43c30", "#0e1630"), [say("blade-swing", "source", 0.5), say("shield-block", "source", 0.45, { at: 700 })], [
     { kind: "veil", from: "impact", at: 0, lasts: 3200, coat: "hot" },
-    later(300, sign("sword", "chest", 0.62, 2700, { motion: "swing", shift: [0.75, 0], tint: "core" })),
-    later(600, sign("shield", "chest", 0.55, 2400, { shift: [-0.75, 0], tint: "body" })),
-    later(900, sign("fist", "overhead", 0.36, 2100, { tint: "edge" })),
-    circle("sigil", "source", 1.1, 4, 2, 3000),
+    overgrow("veins", "body", 0.35, 3600, { place: "source", course: "up", glow: 1, opensMs: 900 }),
+    ...[900, 1600].map((at) => later(at, lightUp("source", 2.6, 4, 220))),
+    later(900, toss("grain", "source", "ball", 26, 2.6, 0.04, { lasts: 700, pull: 8, tint: "dark" })),
+    later(900, leave("blown", "source", 1.8, 2200)),
   ]),
   "time-stop": stage("aura", paint("#e8eef4", "#a4a8ac", "#6a6660", "#1c1a18"), [say("weave-cut", "source", 0.55), say("ice-settle", "source", 0.45, { at: 700 })], [
     freezeInAir("shard", 0.11, 11, 1.1, 1.7, 0.3),
@@ -140,14 +140,14 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("dust", "source", 2.8, 4400, 650),
     lightUp("source", 2.2, 7, 4200),
   ]),
-  wish: stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#120e3c"), [say("radiant-hit", "source", 0.55, { at: 800 }), say("arcane-hit", "source", 0.55, { at: 1700 })], [
-    leave("maze", "source", 2.6, 1500, 300),
-    sign("star", "overhead", 0.75, 2600, { motion: "drop", tint: "core" }),
-    later(800, toss("card", "source", "ball", 30, 3.2, 0.14, { lasts: 1100, pull: 1, tint: "body" })),
-    later(800, lightUp("source", 3.4, 9, 600)),
+  "wish": stage("aura", paint("#ffffff", "#ffd4f6", "#6cdcfc", "#120e3c"), [say("radiant-hit", "source", 0.55, { at: 900 }), say("arcane-hit", "source", 0.55, { at: 1700 })], [
+    inscribe("circle", "chalk", "source", 2.4, 1100, { drawMs: 300, glow: 0.2 }),
+    prop("star", "light", "source", "ground", 0.7, 2600, { motion: "fall", opensMs: 900, tint: "core", trim: "edge", glow: 1 }),
+    later(900, toss("grain", "source", "ball", 70, 4.2, 0.04, { lasts: 1000, pull: 3, tint: "body" })),
+    later(900, lightUp("source", 3.4, 9, 600)),
     later(900, leave("blown", "source", 2.8, 1200, 300)),
-    later(1600, { kind: "weave", from: "impact", at: 0, lasts: 2000 }),
-    later(1600, circle("sigil", "source", 2.6, 8, 3, 2200)),
-    later(1600, burst("source", "swirl", 50, 1.8, { lasts: 1800, pull: -0.2, tint: "edge" })),
+    inscribe("seal", "carved", "source", 2.6, 2600, { at: 1700, drawMs: 1300, glow: 1 }),
+    later(1700, { kind: "weave", from: "impact", at: 0, lasts: 2000 }),
+    later(1700, burst("source", "swirl", 50, 1.8, { lasts: 1800, pull: -0.2, tint: "edge" })),
   ]),
 };

@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop, overgrow, react, lick, wind } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -24,7 +24,12 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
   ];
 };
 const stampPaw = (side: number, ahead: number, at: number) => showGlyph("paw", 0.55, 2600 - at / 2, { at, stands: "ground", motion: "drop", shift: [side, ahead], tint: "core" });
-const stampHoof = (side: number, ahead: number, at: number) => showGlyph("moon", 0.5, 2200, { at, stands: "ground", motion: "drop", shift: [side, ahead] });
+const MINOR_LIGHTS = [
+  { tint: "body", turn: 0, radius: 0.55, turns: 0.5, lift: 0.05 },
+  { tint: "edge", turn: 1.7, radius: 0.85, turns: -0.4, lift: 0.22 },
+  { tint: "dark", turn: 3.3, radius: 0.65, turns: 0.35, lift: 0.02 },
+  { tint: "core", turn: 4.8, radius: 0.95, turns: -0.3, lift: 0.3 },
+] as const;
 const CORPSE_PLACES = [[-1.7, -0.2], [-0.9, 1], [0.1, -1], [1, 0.9], [1.7, -0.3]] as const;
 const linkShackle = (side: number, ahead: number) => showGlyph("chain", 0.65, 2700, { at: 250, stands: "floor", motion: "shatter", shift: [side, ahead] });
 
@@ -39,10 +44,15 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     ...WAKING_OBJECTS.flatMap(wakeObject),
     leave("dust", "center", 2.2, 3400, 700),
   ]),
-  "awaken": present("touch", paint("#ffe9a0", "#e0a63a", "#4f7a2c", "#1d2a12"), [
+  // waits for eyes that open on the body
+  "awaken": present("touch", paint("#fff6c0", "#ffd24a", "#4f7a2c", "#1d2a12"), [
     gather(0.14, 12),
-    ...([[-0.7, 0, 0.45], [0.75, 0.2, 0.36], [0.1, 1, 0.3]] as const).map(([side, ahead, size], index) => figure("eye", "targets", size, 2500, { at: index * 350, shift: [side, ahead] })),
-    ...([[-0.9, -0.3], [-0.2, 0.6], [0.8, -0.2], [0.55, 0.9]] as const).map((shift, index) => figure("star", "targets", 0.17, 2600, { at: index * 120, stands: "chest", shift, tint: "core" })),
+    overgrow("islands", "body", 0.2, 4200, { glow: 1, opensMs: 1400 }),
+    ...[900, 1500, 2100].flatMap((at) => [
+      burst("targets", "ball", 14, 0.5, { at, lasts: 700, pull: 0, size: 0.035, tint: "core" }),
+      later(at, lightUp("targets", 1.4, 3, 240)),
+    ]),
+    react("flinch", 0.4, 300, { at: 2300 }),
     leave("roots", "targets", 1.2, 2800, 700), toss("leaf", "targets", "swirl", 24, 1, 0.08, { tint: "edge" }),
   ], [say("step-grass", "targets", 0.65), say("weave-hum", "targets", 0.4, { at: 450 })]),
   "conjure-elemental": arrive(paint("#ffb860", "#ff5a0a", "#1f7fe8", "#5a3a18"), [["spirits-rise", 0], ["fire-gather", 200], ["mist-out", 500]], [
@@ -53,12 +63,11 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
   "conjure-minor-elementals": arrive(paint("#fff0b0", "#ff8a2a", "#3fb0e8", "#7a5a34"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    ...([[-1.5, -0.9], [-0.5, -0.1], [0.5, -0.7], [1.5, 0.1]] as const).map((shift, index) => showGlyph("footprints", 0.5, 2700 - index * 200, { at: index * 220, stands: "ground", shift, tint: "core" })),
-    showGlyph("flame", 0.65, 2400, { at: 150, stands: "floor", shift: [-1.1, 0.6], motion: "swing", tint: "body" }),
-    showGlyph("drop", 0.6, 2400, { at: 370, stands: "floor", shift: [0, -1.1], motion: "drop", tint: "edge" }),
-    showGlyph("gem", 0.6, 2400, { at: 590, stands: "floor", shift: [1.1, 0.8], motion: "swing", tint: "core" }),
-    burst("center", "fan", 40, 2.4, { at: 200, lasts: 1500, pull: 3, size: 0.04 }),
-    burst("center", "fan", 30, 1.8, { at: 500, lasts: 1500, pull: 3, size: 0.04, tint: "edge" }),
+    lick("bright", "source", 20, 0.24, 0.75, 3600, { on: "feet" }),
+    ...MINOR_LIGHTS.map(({ tint, turn, radius, turns, lift }, index) =>
+      prop("shard", "light", "source", "ground", 0.2, 3600 - index * 150, { at: index * 150, turn, radius, turns, lift, motion: "tremble", tint, trim: "core", glow: 1 })),
+    toss("grain", "source", "swirl", 40, 1.2, 0.04, { lasts: 2600, pull: 2, tint: "dark" }),
+    later(200, lightUp("source", 1.8, 4, 3000)),
   ]),
   "conjure-woodland-beings": arrive(paint("#d8f59a", "#6fc04a", "#2f6a2a", "#0e1c10"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     toss("leaf", "center", "swirl", 70, 2.4, 0.11, { tint: "body", lasts: 2600, pull: 0 }),
@@ -74,11 +83,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     ...[1500, 2100, 2700].map((at) => later(at, lightUp("center", 2.6, 6, 260))),
     puff("murk", "center", 2.4, 4000, 500, { swirl: 0.3, strength: 0.4 }), leave("pool", "center", 2.4, 4600, 600),
   ]),
-  "find-greater-steed": arrive(paint("#ffffff", "#ffe6a8", "#8fb8e8", "#3a3a52"), [["step-stone", 0], ["step-stone", 140], ["step-stone", 280], ["radiant-hit", 500]], [
-    stampHoof(-2, -0.8, 0), stampHoof(-1.3, -0.2, 130), stampHoof(-0.8, -0.6, 260), stampHoof(-0.2, 0, 390),
-    puff("mist", "center", 1.3, 2400, 500, { at: 450, swirl: 1.2, strength: 0.85 }),
-    burst("center", "rise", 60, 4, { at: 500, lasts: 1500, pull: -1.6, tint: "core" }),
-    leave("dust", "center", 1.6, 2000, 500),
+  "find-greater-steed": arrive(paint("#ffffff", "#ffe6a8", "#8fb8e8", "#3a3a52"), [["step-stone", 0], ["step-stone", 140], ["step-stone", 280], ["radiant-hit", 900]], [
+    wind("front", "source", 2, 2.5, 0.3, 1100, { tint: "core", to: 1.1, opensMs: 800 }),
+    burst("source", "fan", 60, 6, { lasts: 900, pull: 0, size: 0.05, tint: "body" }),
+    ...[0, 160, 320, 480].map((at) => later(at, toss("grain", "center", "ball", 14, 2.4, 0.06, { lasts: 600, pull: 9, tint: "dark" }))),
+    puff("mist", "center", 1.4, 2000, 500, { at: 500, swirl: 1.2, strength: 0.7 }),
+    summon("wolf", "spirit", "center", 1.7, 3400, { at: 700, opensMs: 900, glow: 0.7 }),
+    later(900, lightUp("center", 2.6, 6, 1200)),
+    leave("dust", "center", 1.6, 2600, 500),
   ]),
   "galders-speedy-courier": arrive(paint("#fff2d8", "#c99a5a", "#7a4fd0", "#241638"), [["weave-hum", 0], ["door-close", 500]], [
     showGlyph("box", 0.6, 2700, { tint: "core" }),
