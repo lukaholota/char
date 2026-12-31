@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, wind } from "../presentation-parts";
+import type { EffectPresentation, EffectStep, FigureStep, SurfaceStep } from "../effect-steps";
+import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, wind, lick, prop, react } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -10,23 +10,33 @@ const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
 const VITRIOL = paint("#eeffb0", "#b4d820", "#6a8010", "#222c04");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
-const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a9ab8", "#2e2a24");
+const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a8070", "#3a342c");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
 const WEIGHTLESS = paint("#e8fff4", "#70d8b0", "#8a7a60", "#1e3028");
 const TERROR = paint("#e8e0f0", "#7a5a86", "#8a1830", "#0a0408");
 const CYCLONE = paint("#fbfdff", "#c8ccc4", "#988a68", "#3c362a");
 const WITHERING = paint("#d8f2ff", "#5ab0e8", "#b88a50", "#4a2c14");
-const OSSUARY = paint("#ece4c8", "#4c3a62", "#1e1430", "#040208");
+const OSSUARY = paint("#e6dcc0", "#6a6258", "#262224", "#050406");
 const CATACLYSM = paint("#ffe8b0", "#ff5a10", "#b01c04", "#2c1008");
 const PERMAFROST = paint("#ffffff", "#c0ecff", "#50a8f0", "#14385c");
 const CORONA = paint("#ffffff", "#fff2a8", "#ffb428", "#705010");
 
 type Shift = readonly [number, number];
-const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const drawFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
   shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
 const flashAt = (times: readonly number[], strength: number, meters: number): EffectStep[] =>
   times.map((at) => ({ ...lightUp("center", strength, meters, 280), at }));
+const raiseShell = (radius: number, height: number, lasts: number, more: Partial<SurfaceStep>) =>
+  drape("murk", "upright", "center", radius * 2 * Math.PI, height, lasts, { bend: 2 * Math.PI, motion: "rise", ...more });
+/// Момент, радіус і висота кожної наступної стіни хвилі.
+const DEATH_WAVE = [[600, 2.1, 1.7], [820, 3.6, 2.2], [1040, 5.4, 2.1], [1260, 7.4, 1.7]] as const;
+/// Момент, радіус, висота й відрив від землі: знизу вгору воронка ширшає.
+const FUNNEL = [[0, 0.45, 1.1, 0], [150, 0.8, 1.1, 0.7], [300, 1.2, 1.1, 1.4], [450, 1.7, 1.1, 2.1]] as const;
+/// Мить, брила, кількість, радіус і висота: пізніші камені вже вище.
+const LIFTED = [[150, 0.6, 5, 1.2, 0.3], [700, 0.45, 8, 2.1, 1.2], [1300, 0.35, 10, 2.5, 2.2]] as const;
+/// Ширина кожного наступного купола світла, що розходиться від білого ядра.
+const SUN_SHELLS = [3.5, 7, 11];
+const BEAD_SWELLS = [[0, 0.4, 1200, "melt"], [900, 0.65, 1000, "melt"], [1800, 1.25, 900, "break"]] as const;
 
 const IMPACTS: readonly Shift[] = [[-2.3, 0.4], [1.9, 1.6], [0.4, -1.9], [2.5, -0.8]];
 const listFalls = (form: FigureStep["form"], size: number, tint: FigureStep["tint"]): EffectStep[] =>
@@ -44,16 +54,17 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ]),
   "delayed-blast-fireball": present("burst", EMBERBEAD, [
     gather(0.2, 18),
-    figure("bubble", "center", 0.3, 800, { stands: "overhead", tint: "body" }),
-    figure("bubble", "center", 0.55, 900, { at: 500, stands: "overhead", tint: "body" }),
-    figure("bubble", "center", 0.9, 1300, { at: 1100, stands: "overhead", motion: "swing", tint: "edge" }),
-    { ...puff("glow", "center", 0.9, 2400, 1900, { strength: 0.9, swirl: 1.5 }), from: "impact" },
-    figure("nerves", "center", 1.3, 1900, { at: 500, tint: "core" }),
+    { kind: "flight", from: "flight", at: 0, path: "arc", head: "flame", width: 0.05, tailMs: 260, metersPerSecond: 30, minMs: 220, maxMs: 420, gapMs: 0 },
+    ...BEAD_SWELLS.map(([at, size, lasts, ends]) => prop("orb", "stone", "center", "body", size, lasts, { at, ends, tint: "dark", trim: "body", glow: 0.7, opensMs: 300 })),
+    prop("spear", "light", "center", "body", 0.9, 900, { at: 1700, count: 11, radius: 0.55, points: "out", motion: "spread", turns: 0.2, tint: "core", trim: "body", glow: 1, opensMs: 600 }),
+    burst("center", "inward", 90, 1.6, { at: 200, lasts: 2100, pull: 0, tint: "body" }),
+    lick("bright", "center", 24, 0.55, 0.45, 1200, { at: 1200 }),
     ...flashAt([700, 1300, 1800], 1.2, 3),
     burst("center", "ball", 130, 11, { at: 2350, lasts: 900, pull: 2, size: 0.045, tint: "body" }),
     { ...puff("blaze", "center", 6, 1000, 300, { strength: 0.35 }), at: 2300 },
     { ...lightUp("center", 4, 12, 600), at: 2350 },
     { ...leave("scorch", "center", null, 3000, 300), at: 2400 },
+    { ...leave("cracks", "center", 5, 3000, 250), at: 2400 },
     onHit(burst("targets", "fan", 22, 3.5, { at: 2400, tint: "core" })),
   ], [say("fire-gather", "center", 0.55), say("fire-burst", "center", 0.95, { at: 2350 })]),
   "delerium-meteor-swarm": present("burst", DELERIUM, [
@@ -116,11 +127,13 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     puff("murk", "center", 1.2, 5200, 900, { strength: 1, swirl: -4 }),
   ]),
   "reverse-gravity": buildZone(LEVITY, "weave-hum", [
-    ...[0, 700, 1400, 2100].map((at, index) => toss("grain", "center", "rise", 26, 0.15, 0.22, { at, lasts: 2400, pull: -4, tint: index % 2 ? "core" : "body" })),
-    ...[200, 900, 1600, 2300].map((at) => toss("grain", "targets", "rise", 14, 0.15, 0.2, { at, lasts: 2200, pull: -4, tint: "core" })),
-    ...[300, 1300, 2300].map((at) => toss("shard", "center", "rise", 16, 0.1, 0.55, { at, lasts: 2600, pull: -3, tint: "edge" })),
-    ...drawFigures("person", [[-2.2, 0.4], [1.8, 1.4], [0.2, -1.9]], 0.6, 3600, { at: 300, stands: "overhead", motion: "rise", tint: "core" }, 500),
-    { ...circle("sigil", "center", 2, 4, 1, 4600), from: "start" },
+    leave("cracks", "center", 6, 4600, 500),
+    ...LIFTED.map(([at, size, count, radius, lift]) => prop("orb", "stone", "center", "ground", size, 4400 - at, { at, count, radius, tall: 0.9, lift, turns: 0.04, tint: "edge", trim: "dark", opensMs: 700 })),
+    drape("rock", "plate", "center", 0.8, 0.8, 3600, { at: 500, count: 6, radius: 1.9, rise: 0.9, turn: 0.5, tint: "edge", trim: "dark", opacity: 1 }),
+    prop("orb", "stone", "targets", "ground", 0.22, 3600, { at: 500, count: 6, radius: 0.7, tall: 1.6, lift: 1, turns: 0.1, tint: "edge", opensMs: 600, when: "hit" }),
+    ...[0, 600, 1200, 1800, 2400].map((at) => burst("center", "rise", 24, 1.2, { at, lasts: 1500, pull: -7, size: 0.07, tint: "core" })),
+    ...[0, 700, 1400, 2100].map((at, index) => toss("grain", "center", "rise", 28, 0.15, 0.3, { at, lasts: 2400, pull: -4, tint: index % 2 ? "edge" : "dark" })),
+    ...[200, 900, 1600, 2300].map((at) => toss("grain", "targets", "rise", 12, 0.15, 0.2, { at, lasts: 2200, pull: -4, tint: "dark" })),
     leave("dust", "center", null, 4400, 900),
   ]),
   symbol: present("touch", GLYPHWORK, [
@@ -156,14 +169,15 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     { ...lightUp("center", 0.9, 8, 1600), at: 500 },
   ]),
   whirlwind: buildZone(CYCLONE, "blade-swing", [
-    puff("mist", "center", null, 5600, 900, { strength: 0.7, swirl: 5 }),
-    figure("spiral", "center", 1.9, 4800, { stands: "ground", motion: "turn", tint: "edge" }),
-    { ...circle("wrap", "center", 0.8, 0, 3, 4400) },
-    { ...circle("wrap", "center", 1.5, 0, 4, 4200), at: 250 },
+    puff("mist", "center", null, 5600, 900, { strength: 0.15, swirl: 5 }),
+    ...FUNNEL.map(([at, radius, height, rise]) => raiseShell(radius, height, 5000 - at, { at, rise, tint: "edge", trim: "body", opacity: 1 })),
+    wind("spiral", "center", 3, 1.3, 0.18, 4600, { turns: 1.1, to: 1.7, tint: "body" }),
     { kind: "vortex", from: "impact", at: 0, lasts: 5000, place: "center", turn: 1 },
-    toss("grain", "center", "swirl", 100, 4.5, 0.12, { lasts: 4600, pull: -0.8, tint: "body" }),
+    toss("grain", "center", "swirl", 120, 4.5, 0.14, { lasts: 4600, pull: -1.5, tint: "edge" }),
+    toss("shard", "center", "swirl", 45, 4, 0.22, { at: 200, lasts: 4400, pull: -1.5, tint: "dark" }),
     toss("leaf", "center", "swirl", 40, 3.2, 0.17, { at: 500, lasts: 4200, pull: -1.2, tint: "edge" }),
     leave("blown", "center", 4, 5000, 900),
+    react("shake", 0.5, 1600, { at: 300 }),
   ]),
   "abi-dalzims-horrid-wilting": present("burst", WITHERING, [
     gather(0.2, 18),
@@ -178,15 +192,14 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.75), say("mist-in", "center", 0.5, { at: 300 })]),
   "circle-of-death": present("burst", OSSUARY, [
     gather(0.22, 20),
-    circle("sigil", "center", 1.3, 0, 2, 2600),
+    prop("bone", "bone", "center", "ground", 0.75, 2800, { count: 15, radius: 2, points: "along", tint: "core", trim: "body", opensMs: 400 }),
     toss("grain", "center", "swirl", 90, 1.8, 0.1, { lasts: 1600, pull: 0, tint: "core" }),
-    ...drawFigures("skull", [[-1.1, 0], [1.1, 0], [0, 1.1]], 0.35, 1600, { stands: "floor", tint: "core" }, 120),
+    ...DEATH_WAVE.map(([at, radius, height]) => raiseShell(radius, height, 1100, { at, tint: "dark", trim: "core", opacity: 0.95 })),
     { ...puff("murk", "center", null, 2800, 1400, { strength: 0.18, swirl: 0.4 }), at: 400 },
     toss("shard", "center", "ball", 130, 12, 0.3, { at: 800, opensMs: 900, lasts: 1800, tint: "dark" }),
-    ...[3, 5, 7].map((radius, index) => later(800 + index * 220, circle("sigil", "center", radius, 0, 1, 1600))),
-    { ...leave("ring", "center", null, 1800, 900), at: 800 },
     { ...leave("slick", "center", null, 3000, 900), at: 900 },
     onHit(puff("murk", "targets", 0.8, 1200, 300, { at: 1400, strength: 0.6 })),
+    react("flinch", 0.7, 400, { at: 1200 }),
   ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 800 })]),
   "meteor-swarm": present("burst", CATACLYSM, [
     gather(0.26, 24, 520),
@@ -212,11 +225,13 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   sunburst: present("burst", CORONA, [
     gather(0.3, 26, 320),
     puff("glow", "center", 1.3, 1600, 200, { strength: 1, swirl: 0 }),
-    figure("rays", "center", 5.5, 1600, { at: 150, tint: "core" }),
-    figure("rays", "center", 3.6, 1800, { at: 500, tint: "body" }),
-    figure("rays", "center", 5, 1800, { at: 900, tint: "edge" }),
-    figure("halo", "center", 1.3, 2600, { stands: "floor", tint: "core" }),
-    burst("center", "ball", 130, 14, { at: 150, opensMs: 500, lasts: 1100, pull: 0, size: 0.05, tint: "body" }),
+    prop("orb", "light", "center", "body", 1.3, 2500, { at: 100, lift: 1.5, tint: "core", trim: "core", glow: 0.9, opensMs: 300 }),
+    ...SUN_SHELLS.map((width, index) => drape("murk", "dome", "center", width, width * 0.4, 500, { at: 150 + index * 170, tint: "core", trim: "body", opacity: 0.45 })),
+    prop("spear", "light", "center", "body", 2, 2100, { at: 250, count: 16, radius: 2.3, lift: 1.6, points: "out", motion: "spread", turns: 0.05, tint: "body", trim: "edge", glow: 1, opensMs: 500 }),
+    prop("spear", "light", "center", "body", 2, 1700, { at: 450, count: 12, radius: 1.5, lift: 2.3, points: "out", motion: "spread", turns: -0.08, tint: "core", trim: "body", glow: 0.8, opensMs: 450 }),
+    burst("center", "ball", 130, 14, { at: 150, opensMs: 500, lasts: 1100, pull: 0, size: 0.06, tint: "body" }),
+    burst("center", "ball", 90, 20, { at: 500, lasts: 700, pull: 0, size: 0.05, tint: "core" }),
+    burst("center", "ball", 70, 11, { at: 950, lasts: 900, pull: 0, size: 0.05, tint: "edge" }),
     leave("light", "center", null, 3600, 600),
     lightUp("center", 4, 18, 900),
     onHit({ kind: "slash", from: "impact", at: 500, lasts: 1100, form: "sun", size: 0.9 }),

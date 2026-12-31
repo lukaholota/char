@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss } from "../presentation-parts";
+import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, drape, grow, prop, react } from "../presentation-parts";
 
 const HADAR = paint("#b497e0", "#3a2752", "#1a0f28", "#06030a");
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
@@ -10,12 +10,12 @@ const TRACKS = paint("#f0ead8", "#bfb89a", "#6f7d5d", "#2a2a1c");
 const LEAVES = paint("#e9ffc2", "#8ccf55", "#3f7d2c", "#1d2a12");
 const SWORDS = paint("#ffffff", "#c9d2dc", "#76808c", "#23272d");
 const VANISH = paint("#f3f0ff", "#9d93d8", "#55498f", "#1c1830");
-const CLAP = paint("#ffffff", "#8fdccb", "#4f9aa6", "#1f3438");
+const CLAP = paint("#ffffff", "#d4dde0", "#8a9aa0", "#2a3236");
 const SNAKES = paint("#eaff9a", "#93c23f", "#4c7324", "#1d2a10");
 const WARDING = paint("#f4fbff", "#a9c98a", "#6d8894", "#2a363c");
 const CISTERN = paint("#effbff", "#6cc7f0", "#2f7fc4", "#173049");
 const UPHEAVAL = paint("#f0dcb8", "#b0875a", "#6e5030", "#2a1e12");
-const GROWTH = paint("#f0ffc8", "#6fbf3f", "#2f6a22", "#14240c");
+const GROWTH = paint("#f6ffd0", "#a8d84a", "#4f8a2a", "#14240c");
 const PURIFY = paint("#fff6d2", "#b9a35a", "#8a7a30", "#3a3318");
 const FIREWORKS = paint("#fff0c2", "#ff8f2a", "#e0348a", "#6a5a52");
 const SNOW = paint("#ffffff", "#dcefff", "#8fbfe8", "#5d7c90");
@@ -26,6 +26,10 @@ const listRingShifts = (count: number, radius: number, start = 0): readonly Shif
   const turn = start + (index / count) * Math.PI * 2;
   return [Math.cos(turn) * radius, Math.sin(turn) * radius];
 });
+/// Ширина кожної наступної оболонки стиснутого повітря, що розривається від долонь.
+const SHOCK_SHELLS = [2, 3.6, 5.2];
+/// Момент, кількість, зріст і радіус кожного кільця пагонів.
+const GROWTH_RINGS = [[0, 10, 1.8, 1.3], [450, 16, 2.3, 2.9], [900, 24, 2.8, 4.8]] as const;
 const drawRingOfFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>): EffectStep[] =>
   shifts.map((shift) => figure(form, "center", size, lasts, { ...more, shift }));
 
@@ -99,14 +103,18 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     lightUp("center", 3, 8, 300),
   ], [say("mist-out", "center", 0.5), say("thunder-hit", "center", 0.9, { at: 60 }), say("heavy-thump", "center", 0.6, { at: 90 })]),
   thunderclap: present("burst", CLAP, [
-    gather(0.3, 22, 320),
-    figure("bubble", "source", 0.8, 700, { stands: "chest", motion: "close", tint: "core" }),
-    { ...circle("palm", "hand", 0.3, 0, 3, 500), from: "start" },
-    figure("rays", "source", 1.9, 900, { at: 420, tint: "body" }),
-    { ...leave("ring", "center", null, 800, 260), at: 420 },
-    burst("center", "ball", 90, 10, { at: 420, lasts: 550, pull: 0, size: 0.032, tint: "core" }),
-    puff("mist", "center", null, 700, 200, { at: 420, strength: 0.35, swirl: 0 }),
-  ], [say("thunder-hit", "source", 0.9, { at: 420 })]),
+    gather(0.3, 22, 500),
+    prop("orb", "glass", "hand", "palm", 0.34, 900, { from: "start", motion: "close", opensMs: 500, ends: "break", tint: "core" }),
+    { ...circle("palm", "hand", 0.3, 0, 3, 700), from: "start" },
+    ...SHOCK_SHELLS.map((width, index) => drape("murk", "dome", "source", width, width * 0.25, 300, { at: index * 110, tint: "body", trim: "core", opacity: 0.35 })),
+    leave("cracks", "source", 2.8, 1800, 200),
+    burst("center", "ball", 90, 10, { lasts: 550, pull: 0, size: 0.032, tint: "core" }),
+    toss("shard", "source", "ball", 45, 8, 0.18, { lasts: 700, pull: 3, tint: "core" }),
+    toss("grain", "source", "fan", 50, 4, 0.1, { at: 30, lasts: 1100, pull: 9, tint: "edge" }),
+    puff("mist", "center", null, 700, 200, { strength: 0.35, swirl: 0 }),
+    lightUp("source", 3, 7, 260),
+    react("flinch", 0.8, 300, { at: 30 }),
+  ], [say("thunder-hit", "source", 0.9)], 520),
   "venomous-aura": present("aura", SNAKES, [
     gather(0.16, 14),
     ...drawRingOfFigures("serpent", listRingShifts(5, 2.3, 0.6), 0.55, 4200, { stands: "floor", motion: "swing", tint: "core" }),
@@ -141,11 +149,9 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heavy-thump", "center", 0.9), say("blunt-hit", "center", 0.7, { at: 450 })]),
   "plant-growth": present("zone", GROWTH, [
     gather(0.16, 14),
-    figure("spiral", "center", 1.6, 4600, { stands: "ground", motion: "turn" }),
-    ...drawRingOfFigures("sprout", listRingShifts(3, 1.3, 0.5), 0.55, 4200, { stands: "floor", motion: "rise" }),
-    ...drawRingOfFigures("sprout", listRingShifts(5, 3, 1.2), 0.65, 3800, { at: 450, stands: "floor", motion: "rise" }),
-    ...drawRingOfFigures("sprout", listRingShifts(7, 4.8), 0.7, 3400, { at: 900, stands: "floor", motion: "rise" }),
-    { kind: "strands", from: "impact", at: 200, lasts: 5200, place: "center", form: "vines", amount: 70, width: 0.09 },
+    ...GROWTH_RINGS.map(([at, amount, size, radius]) => grow("shoot", "center", amount, size, radius, 5200 - at, { at, opensMs: 800, glow: 0.35 })),
+    ...GROWTH_RINGS.map(([at, , , radius]) => toss("grain", "center", "rise", 26, radius, 0.09, { at, lasts: 900, pull: 9, tint: "dark" })),
+    { kind: "strands", from: "impact", at: 200, lasts: 5200, place: "center", form: "vines", amount: 18, width: 0.06 },
     toss("leaf", "center", "swirl", 70, 1.4, 0.17, { at: 300, lasts: 3400, pull: -0.2, tint: "body" }),
     leave("roots", "center", null, 5200, 1400),
   ], [say("weave-hum", "center", 0.55), say("step-grass", "center", 0.7, { at: 450 }), say("step-grass", "center", 0.6, { at: 900 })], 240),

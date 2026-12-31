@@ -1,8 +1,8 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss, swarm } from "../presentation-parts";
+import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
-const BEWILDER = paint("#fff2a8", "#e0913c", "#7a48c8", "#221030");
+const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#241a10");
 const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
 const CURRENT = paint("#fffbe0", "#e6d98a", "#8fb0b8", "#2c3a3e");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
@@ -22,22 +22,35 @@ const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 type Shift = readonly [number, number];
 const drawFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
   shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
+/// Момент і радіус кожного кільця крапель: врозкид, щоб читалося як дощ, а не як хвиля від середини.
+const ACID_WAVES = [[0, 2], [350, 0.9], [700, 2.5], [1150, 1.4], [1600, 2.3], [2100, 0.6]] as const;
+const FALL_MS = 520;
+/// Однаковий поворот у крапель і кілець пари — кожна крапля влучає у своє кільце.
+const rainDrops = ([at, radius]: readonly [number, number], index: number): EffectStep[] => {
+  const spread = { count: 5, radius, turn: index * 1.3 };
+  return [
+    prop("shard", "glass", "center", "ground", 0.6, FALL_MS + 380, { ...spread, at, points: "down", motion: "fall", ends: "break", tint: "body", trim: "core", glow: 0.7, opensMs: FALL_MS }),
+    drape("murk", "upright", "center", 1.8, 0.2, 350, { ...spread, at: at + FALL_MS, bend: 2 * Math.PI, tint: "body", trim: "core", opacity: 0.9 }),
+    drape("murk", "upright", "center", 3.4, 0.45, 900, { ...spread, at: at + FALL_MS + 150, motion: "rise", bend: 2 * Math.PI, tint: "core", trim: "core", opacity: 0.45 }),
+  ];
+};
 const drawVortex = (place: "center" | "targets", turn: 1 | -1, lasts: number, at = 0): EffectStep => ({ kind: "vortex", from: "impact", at, lasts, place, turn });
 
 export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "acid-rain": buildZone(DOWNPOUR, "acid-hit", [
-    ...[0, 700, 1400, 2100].map((at) => burst("center", "swirl", 55, 0.35, { at, lasts: 1500, pull: 4.5, size: 0.045, tint: "body" })),
-    ...drawFigures("drop", [[-1.6, 0.4], [1.2, -1], [0.3, 1.6], [-0.6, -1.8], [2, 0.9]], 0.55, 1500, { stands: "floor", motion: "drop", tint: "core" }, 230),
-    ...drawFigures("bubble", [[-1.6, 0.4], [1.2, -1], [0.3, 1.6], [-0.6, -1.8], [2, 0.9]], 0.55, 2600, { at: 500, stands: "ground", tint: "core" }, 230),
+    ...ACID_WAVES.flatMap(rainDrops),
+    ...[0, 900, 1800].map((at, index) => prop("spear", "glass", "center", "ground", 0.9, 900, { at: at + 200, count: 14, radius: 2.5 - index * 0.4, tall: 1.6, turns: 0.3, points: "down", motion: "fall", ends: "break", tint: "body", trim: "core", glow: 1, opensMs: FALL_MS })),
+    ...[500, 1200, 2100].map((at) => burst("center", "swirl", 55, 0.35, { at, lasts: 1500, pull: -1.2, size: 0.04, tint: "body" })),
     puff("mist", "center", 2.2, 3200, 1200, { at: 700, strength: 0.25, swirl: 0.2 }),
     leave("slick", "center", null, 5200, 900),
+    react("flinch", 0.5, 300, { at: 900 }),
   ]),
   confusion: buildZone(BEWILDER, "psychic-hit", [
-    ...drawFigures("arrow", [[-1.6, -0.6], [1.5, -0.9], [0.1, 1.6], [-0.9, 1], [1.2, 0.9]], 0.85, 4200, { stands: "chest", motion: "turn", tint: "body" }, 370),
-    ...drawFigures("arrow", [[-0.9, 0], [0.9, 0], [0, -0.8]], 0.65, 2800, { motion: "shatter", tint: "core" }, 500),
-    drawVortex("center", 1, 2600),
-    drawVortex("targets", -1, 2600, 250),
+    prop("chevron", "metal", "targets", "overhead", 0.75, 3800, { count: 3, radius: 0.6, points: "out", motion: "spread", turns: 0.55, isCrossed: true, ends: "break", tint: "body", trim: "edge", glow: 0.2, when: "hit" }),
+    prop("shard", "wood", "targets", "overhead", 0.7, 3800, { at: 150, count: 3, radius: 1, points: "along", turns: -0.8, isCrossed: true, ends: "break", tint: "edge", when: "hit" }),
+    prop("chevron", "metal", "center", "overhead", 1.3, 3600, { at: 200, count: 5, radius: 2, points: "out", motion: "spread", turns: -0.35, isCrossed: true, ends: "break", tint: "body", trim: "edge", glow: 0.2 }),
     toss("shard", "center", "swirl", 40, -2.4, 0.09, { lasts: 3000, pull: 0, tint: "edge" }),
+    react("shake", 0.35, 1800, { at: 300 }),
   ]),
   "conjure-the-deep-haze": buildZone(HAZE, "mist-out", [
     leave("cracks", "center", null, 6400, 300),
