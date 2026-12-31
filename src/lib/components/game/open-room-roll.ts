@@ -54,14 +54,14 @@ export function openRoomRoll(input: DiceRollContext) {
 }
 
 /// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.
-/// persId — чий це запис, коли лист могли вже закрити; без нього автор той, чий лист відкрито.
-export function publishSpellCast({ engName, name, ruleset, slotLabel, isSlotSpent, persId, choice, targets }: { engName: string; name: string; ruleset: Ruleset; slotLabel: string | null; isSlotSpent?: true; persId?: number; choice?: string; targets?: RollTargetRef[] }) {
+/// persId — чий це запис, коли лист могли вже закрити; без нього автор той, чий лист відкрито. creature — чаклує істота зі статблока.
+export function publishSpellCast({ engName, name, ruleset, slotLabel, isSlotSpent, persId, choice, targets, creature }: { engName: string; name: string; ruleset: Ruleset; slotLabel: string | null; isSlotSpent?: true; persId?: number; choice?: string; targets?: RollTargetRef[]; creature?: { id: number; name: string } }) {
   const sceneId = readOpenWorldScene();
-  const target = sceneId === null ? null : findCastAuthor(persId);
+  const target = sceneId === null ? null : creature ? captureGameRollTarget("free", null, creature.id) : findCastAuthor(persId);
   if (sceneId === null || !target) return;
-  const label = [shortenSpellName(name), slotLabel?.toLocaleLowerCase("uk")].filter(Boolean).join(" · ").slice(0, GAME_ROLL_LIMITS.label);
+  const label = [creature?.name, shortenSpellName(name), slotLabel?.toLocaleLowerCase("uk")].filter(Boolean).join(" · ").slice(0, GAME_ROLL_LIMITS.label);
   const roll = { ...EMPTY_GAME_ROLL, worldCue: { sceneId, from: null, spell: engName, volume: null, ruleset, ...(choice ? { choice } : {}) }, ...(isSlotSpent ? { isSlotSpent } : {}) };
-  publishGameRoll(target, { label, roll, isFromSheet: true, kind: null, ...(targets?.length ? { castTargets: splitRollTargets(targets) } : {}) });
+  publishGameRoll(target, { label, roll, isFromSheet: !creature, kind: null, ...(targets?.length ? { castTargets: splitRollTargets(targets) } : {}) });
 }
 
 function findCastAuthor(persId?: number) {

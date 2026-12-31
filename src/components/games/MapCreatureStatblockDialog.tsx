@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { CreatureStatblockCard } from "@/components/bestiary/CreatureStatblockCard";
+import type { StatblockCaster } from "@/lib/components/game/creature-cast";
 import { ContentImage, useIsArtHidden } from "@/components/no-ai/ContentImage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -22,11 +23,11 @@ type BorderColorControl = { value: CreatureBorderColor; onChange: (color: Creatu
 type CopyToSceneControl = { scenes: Array<{ id: number; name: string }>; onCopy: (sceneId: number) => void };
 type ControllerControl = { value: number | null; heroes: Array<{ id: number; name: string }>; onChange: (heroId: number | null) => void };
 export type CreatureControls = { onRemove: (() => void) | null; copyToScene: CopyToSceneControl | null; controller: ControllerControl | null; size: SizeControl | null; cutout: CutoutControl | null; hitPoints: HitPointsControl | null; conditions: ConditionsControl | null; target: TargetControl | null; naming: NameControl | null; borderColor: BorderColorControl | null; startsAtActions: boolean; resources?: CreatureResourcesControl | null; editSessionId: number | null };
-type Props = { creature: MapCreatureView | null; onClose: () => void; sessionId: number; controls: CreatureControls };
+type Props = { creature: MapCreatureView | null; onClose: () => void; sessionId: number; controls: CreatureControls; onCast?: () => void };
 const BORDER_COLORS = [{ value: "default", label: "Звичайна" }, { value: "green", label: "Зелена" }, { value: "red", label: "Червона" }] as const;
 
 /// Майстер править істоту в правій колонці поруч зі статблоком. Гравець статблока не отримує: бачить картинку, стани й ціль унизу.
-export function MapCreatureStatblockDialog({ creature, onClose, sessionId, controls }: Props) {
+export function MapCreatureStatblockDialog({ creature, onClose, sessionId, controls, onCast }: Props) {
   const { onRemove, copyToScene, controller, size, cutout, hitPoints, conditions, target, naming, borderColor } = controls;
   const { creature: statblock, loreGroup } = useCreatureStatblock(creature?.creatureKey ?? null, creature?.ruleset ?? "RULES_2014", null);
   const isSplit = size !== null;
@@ -57,7 +58,7 @@ export function MapCreatureStatblockDialog({ creature, onClose, sessionId, contr
         </div>
         {isPlayerView ? null : (
           <div data-map-statblock-scroll className={cn(isSplit && cn(SPLIT_COLUMN, "lg:col-start-1 lg:row-start-2"))}>
-            <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />
+            <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} caster={findStatblockCaster(creature, controls, () => { onClose(); onCast?.(); })} />
           </div>
         )}
         {target && !isSplit ? (
@@ -79,7 +80,7 @@ export function CreatureSheet({ creature, controls }: { creature: MapCreatureVie
       {controls.target ? <RollTargetButton control={controls.target} /> : null}
       {controls.hitPoints ? <MapCreatureHitPoints control={controls.hitPoints} /> : null}
       {controls.controller ? <ControllerPicker control={controls.controller} /> : null}
-      {creature.creatureKey === null ? <CreaturePortrait creature={creature} /> : <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} />}
+      {creature.creatureKey === null ? <CreaturePortrait creature={creature} /> : <StatblockBody creature={creature} statblock={statblock} loreDescription={loreGroup?.description ?? null} startsAtActions={controls.startsAtActions} editSessionId={controls.editSessionId} caster={findStatblockCaster(creature, controls)} />}
       {controls.resources ? <MapCreatureResources key={`resources-${creature.id}`} control={controls.resources} /> : null}
       {controls.conditions ? <TokenConditionToggles control={controls.conditions} /> : null}
     </>
@@ -150,7 +151,12 @@ const SPLIT_COLUMN = "lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-
 
 type Statblock = ReturnType<typeof useCreatureStatblock>["creature"];
 
-function StatblockBody({ creature, statblock, loreDescription, startsAtActions, editSessionId }: { creature: MapCreatureView | null; statblock: Statblock; loreDescription: string | null; startsAtActions: boolean; editSessionId: number | null }) {
+/// Ресурси істоти має лише той, хто нею керує; правити статблок — лише майстер.
+function findStatblockCaster(creature: MapCreatureView | null, { resources, editSessionId }: CreatureControls, onCast?: () => void): StatblockCaster | undefined {
+  return creature && resources ? { creatureId: creature.id, isMaster: editSessionId !== null, onCast } : undefined;
+}
+
+function StatblockBody({ creature, statblock, loreDescription, startsAtActions, editSessionId, caster }: { creature: MapCreatureView | null; statblock: Statblock; loreDescription: string | null; startsAtActions: boolean; editSessionId: number | null; caster?: StatblockCaster }) {
   if (!statblock || !creature) return <p className="py-10 text-center text-sm text-slate-400">Завантаження статблоку…</p>;
   return (
     <div className="grid grid-cols-1 gap-2">
@@ -160,7 +166,7 @@ function StatblockBody({ creature, statblock, loreDescription, startsAtActions, 
           <CreaturePortraitButton key={creature.id} sessionId={editSessionId} creature={creature} />
         </div>
       )}
-      <CreatureStatblockCard creature={creature.imageUrl && creature.imageUrl !== statblock.imageUrl ? { ...statblock, imageUrl: creature.imageUrl, imageShape: creature.isRoundImage ? "round" : undefined, imageWidth: undefined, imageHeight: undefined } : statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} />
+      <CreatureStatblockCard creature={creature.imageUrl && creature.imageUrl !== statblock.imageUrl ? { ...statblock, imageUrl: creature.imageUrl, imageShape: creature.isRoundImage ? "round" : undefined, imageWidth: undefined, imageHeight: undefined } : statblock} is2024={creature.ruleset === "RULES_2024"} loreGroupDescription={loreDescription} rollName={creature.playerLabel} startsAtActions={startsAtActions} caster={caster} />
     </div>
   );
 }

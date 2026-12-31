@@ -30,7 +30,8 @@ export function WorldStatblock({ view, creature: known, session, isWide, isAimin
   const isShown = !isWide || slot !== null;
   useOwnCreatureRolls(isShown && creature.creatureKey ? creature.id : null, view.myRole === "GM");
   if (isWide) return slot && createPortal(<StatblockPanel creature={creature} sessionId={view.id} controls={controls} isAiming={isAiming} onClose={onClose} />, slot);
-  return <MapCreatureStatblockDialog creature={creature} onClose={onClose} sessionId={view.id} controls={controls} />;
+  /// На телефоні картка вибраної фігурки закрила б ціль саме тоді, коли закляття летить.
+  return <MapCreatureStatblockDialog creature={creature} onClose={onClose} onCast={() => session.hands.select(null)} sessionId={view.id} controls={controls} />;
 }
 
 type PanelProps = { creature: MapCreatureView; sessionId: number; controls: CreatureControls; isAiming: boolean; onClose: () => void };

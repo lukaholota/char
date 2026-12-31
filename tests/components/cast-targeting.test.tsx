@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
@@ -15,10 +16,12 @@ vi.mock("@/components/games/room-tabs", () => ({ showRoomTab: vi.fn() }));
 vi.mock("@/lib/components/game/game-roll-publisher", async (load) => ({ ...(await load<object>()), publishGameRoll }));
 
 import { registerReadyMapBoard } from "@/lib/components/game/area-cast";
+import { openCreatureCast } from "@/lib/components/game/creature-cast";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { cancelMapTargeting, confirmMapTargets, pickMapTarget, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
 import { openCantripCast, openSpellCast } from "@/lib/components/game/open-spell-cast";
+import { CreatureSpellsSection } from "@/components/bestiary/CreatureSpellsSection";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
 
@@ -39,6 +42,7 @@ beforeEach(() => {
   markOpenWorldScene(5);
 });
 afterEach(() => {
+  cleanup();
   leaveMap();
   markOpenWorldScene(null);
   useMapTargetingStore.setState({ targeting: null });
@@ -100,5 +104,45 @@ describe("закляття без кидка питає «на кого»", () =
     cast("Hold Person");
     expect(readTargeting()).toBeNull();
     expect(keep).toHaveBeenCalledOnce();
+  });
+});
+
+describe("закляття зі статблока істоти", () => {
+  const lich = { creatureName: "Ліч", ruleset: "RULES_2014" } as const;
+  const readCasts = () => publishGameRoll.mock.calls.map(([target, publication]) => ({ from: target.fromCreatureId, isFromSheet: publication.isFromSheet, label: publication.label, castTargets: publication.castTargets }));
+  const spellcasting = {
+    attackBonus: 12, saveDc: 20, ruleset: "RULES_2014" as const,
+    spells: [
+      { spellId: 1, level: 3, name: "Утримання особи", engName: "Hold Person", plan: null },
+      { spellId: 2, level: 0, name: "Промінь холоду", engName: "Ray of Frost", plan: { attack: "ranged" as const, rolls: [] } },
+    ],
+  };
+  const show = (caster?: { creatureId: number; isMaster: boolean }) => render(<CreatureSpellsSection spellcasting={spellcasting as never} creatureName="Ліч" titleClassName="" caster={caster} />);
+
+  it("майстер обирає ціль, і подія йде від істоти", () => {
+    openCreatureCast({ ...lich, engName: "Hold Person", name: "Утримання особи", caster: { creatureId: 9, isMaster: true } });
+    expect(readTargeting()).toMatchObject({ maxPicks: 1, roll: { rollerCreatureId: 9 } });
+    pickMapTarget({ creatureId: 3 });
+    confirmMapTargets(view);
+    expect(readCasts()).toEqual([{ from: 9, isFromSheet: false, label: "Ліч · Утримання особи", castTargets: { creatureIds: [3], persIds: [] } }]);
+  });
+
+  it("закляття на себе накладається одразу; гравець називає свою істоту нападником", () => {
+    openCreatureCast({ ...lich, engName: "Shield", name: "Щит", caster: { creatureId: 9, isMaster: false } });
+    expect(readTargeting()).toBeNull();
+    expect(readCasts()).toEqual([{ from: 9, isFromSheet: false, label: "Ліч · Щит", castTargets: undefined }]);
+  });
+
+  it("«Накласти» є лише там, де нема кидків, і лише в того, хто керує істотою, у відкритому 3D", () => {
+    show({ creatureId: 9, isMaster: true });
+    expect(screen.getAllByRole("button", { name: /^Накласти:/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Накласти: Утримання особи" }));
+    expect(readTargeting()).toMatchObject({ roll: { title: "Утримання особи" } });
+    act(() => markOpenWorldScene(null));
+    expect(screen.queryByRole("button", { name: /^Накласти:/ })).toBeNull();
+    cleanup();
+    act(() => markOpenWorldScene(5));
+    show();
+    expect(screen.queryByRole("button", { name: /^Накласти:/ })).toBeNull();
   });
 });

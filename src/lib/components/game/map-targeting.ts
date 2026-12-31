@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { readHeroTargetPersId, readRollTargetCreatureId } from "@/lib/stores/gameSessionStore";
 import type { AimSpending, DiceRollAction, DiceRollContext } from "@/lib/stores/diceUIStore";
+import { shortenSpellName } from "@/lib/logic/spell-name";
 import { countCastPicks } from "@/rules/world3d/combat/cast-target";
 import { parseSpellRange } from "@/rules/roll-range";
 import type { Ruleset } from "@/rules/types";
@@ -50,7 +51,7 @@ export function startCastTargeting({ engName, name, ruleset, rangeText, roller, 
   const maxPicks = countCastPicks(ruleset, engName);
   if (sessionId === null || !maxPicks) return false;
   const range = parseSpellRange(rangeText);
-  const roll: DiceRollContext = { title: name, actions: [], spell: { engName, level: 0, ruleset }, ...(range ? { range } : {}), ...roller };
+  const roll: DiceRollContext = { title: shortenSpellName(name), actions: [], spell: { engName, level: 0, ruleset }, ...(range ? { range } : {}), ...roller };
   openTargeting({ sessionId, roll, isHeal: false, maxPicks, picks: [], spending, cast: { send } });
   return true;
 }

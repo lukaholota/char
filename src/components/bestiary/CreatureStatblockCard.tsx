@@ -18,6 +18,7 @@ import { useDiceUIStore } from "@/lib/stores/diceUIStore";
 import { attributesUkrFull } from "@/lib/refs/translation";
 import { findSaveBonus, readAbilityModifier, readSignedNumber } from "@/rules/creature-rolls";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
+import type { StatblockCaster } from "@/lib/components/game/creature-cast";
 
 export function CreatureStatblockCard({
   creature,
@@ -25,6 +26,7 @@ export function CreatureStatblockCard({
   loreGroupDescription = null,
   rollName = creature.name,
   startsAtActions = false,
+  caster,
 }: {
   creature: CreatureData;
   is2024?: boolean;
@@ -33,6 +35,8 @@ export function CreatureStatblockCard({
   rollName?: string;
   /// В бою майстер відкриває істоту, щоб атакувати: картка одразу гортається до «Дій».
   startsAtActions?: boolean;
+  /// Лише в кімнаті, коли цією істотою керує той, хто дивиться.
+  caster?: StatblockCaster;
 }) {
   const sourceLabel = findSourceLabel(creature.source);
   const actionTone = findAccentVariant(is2024, { prism: "text-prism-400", arcane: "text-arcane-400" });
@@ -256,7 +260,7 @@ export function CreatureStatblockCard({
         rollsForCreature={rollName}
         titleClassName="text-purple-300"
       />
-      {creature.spellcasting ? <CreatureSpellsSection spellcasting={creature.spellcasting} creatureName={rollName} titleClassName={actionTone} /> : null}
+      {creature.spellcasting ? <CreatureSpellsSection spellcasting={creature.spellcasting} creatureName={rollName} titleClassName={actionTone} caster={caster} /> : null}
       <ProseSection title="Лігво" content={creature.lairInfo} titleClassName="text-purple-300" />
       <ProseSection
         title="Дії Лігва"

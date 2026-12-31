@@ -1,11 +1,12 @@
 "use client";
 
-import { Dice6 } from "lucide-react";
+import { Dice6, Sparkles } from "lucide-react";
 import { SpellAnchor } from "@/components/ui/SpellAnchor";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { ABILITY_GENITIVE, describeActionDice, describeTargetSave } from "@/lib/components/dice/roll-contexts";
 import { buildCreatureSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
-import { openRoomRoll } from "@/lib/components/game/open-room-roll";
+import { openCreatureCast, type StatblockCaster } from "@/lib/components/game/creature-cast";
+import { openRoomRoll, useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { formatModifier } from "@/lib/logic/utils";
 import { buildSpellSlug } from "@/lib/spell-link";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,10 @@ import { describeCreatureSpellLevel, type CreatureSpell, type CreatureSpellcasti
 
 const SPELL_ATTACK_KEY = "spell-attack";
 
-export function CreatureSpellsSection({ spellcasting, creatureName, titleClassName }: { spellcasting: CreatureSpellcasting; creatureName: string; titleClassName: string }) {
+type SectionProps = { spellcasting: CreatureSpellcasting; creatureName: string; titleClassName: string; caster?: StatblockCaster };
+
+export function CreatureSpellsSection({ spellcasting, creatureName, titleClassName, caster }: SectionProps) {
+  const isWorldOpen = useIsWorldOpen();
   return (
     <div className="mt-4 space-y-1.5">
       <div className={cn("text-xs font-semibold uppercase tracking-wider", titleClassName)}>Заклинання</div>
@@ -27,7 +31,7 @@ export function CreatureSpellsSection({ spellcasting, creatureName, titleClassNa
             <h4 className="font-semibold text-slate-400">{describeCreatureSpellLevel(level)}</h4>
             <ul className="divide-y divide-white/5">
               {spells.map((spell) => (
-                <CreatureSpellRow key={spell.spellId} spell={spell} spellcasting={spellcasting} creatureName={creatureName} />
+                <CreatureSpellRow key={spell.spellId} spell={spell} spellcasting={spellcasting} creatureName={creatureName} caster={isWorldOpen ? caster : undefined} />
               ))}
             </ul>
           </section>
@@ -37,7 +41,7 @@ export function CreatureSpellsSection({ spellcasting, creatureName, titleClassNa
   );
 }
 
-function CreatureSpellRow({ spell, spellcasting, creatureName }: { spell: CreatureSpell; spellcasting: CreatureSpellcasting; creatureName: string }) {
+function CreatureSpellRow({ spell, spellcasting, creatureName, caster }: { spell: CreatureSpell; spellcasting: CreatureSpellcasting; creatureName: string; caster?: StatblockCaster }) {
   const { plan } = spell;
   const openRoll = (pressedKey: string) => {
     if (!plan) return;
@@ -54,6 +58,11 @@ function CreatureSpellRow({ spell, spellcasting, creatureName }: { spell: Creatu
     );
   };
   const damageRolls = plan?.rolls.filter((roll) => roll.count > 0) ?? [];
+  const hasRollChips = Boolean(plan?.attack) || damageRolls.length > 0;
+  const cast = (by: StatblockCaster) => {
+    openCreatureCast({ engName: spell.engName, name: spell.name, ruleset: spellcasting.ruleset, creatureName, caster: by });
+    by.onCast?.();
+  };
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
       <span className="min-w-0">
@@ -62,28 +71,32 @@ function CreatureSpellRow({ spell, spellcasting, creatureName }: { spell: Creatu
       </span>
       <span className="flex flex-wrap gap-1">
         {plan?.attack ? (
-          <SpellRollChip isD20 label={`Атака: ${spell.name}`} onRoll={() => openRoll(SPELL_ATTACK_KEY)}>
+          <SpellChip icon={D20Icon} label={`Атака: ${spell.name}`} onPress={() => openRoll(SPELL_ATTACK_KEY)}>
             Атака {formatModifier(spellcasting.attackBonus)}
-          </SpellRollChip>
+          </SpellChip>
         ) : null}
         {damageRolls.map((roll) => (
-          <SpellRollChip key={roll.key} label={`${roll.label} ${describeActionDice(roll)}: ${spell.name}`} onRoll={() => openRoll(roll.key)}>
+          <SpellChip icon={Dice6} key={roll.key} label={`${roll.label} ${describeActionDice(roll)}: ${spell.name}`} onPress={() => openRoll(roll.key)}>
             {roll.label} {describeActionDice(roll)}
             {roll.bonus ? ` ${roll.bonus > 0 ? "+" : "−"} ${Math.abs(roll.bonus)}` : ""}
-          </SpellRollChip>
+          </SpellChip>
         ))}
+        {caster && !hasRollChips ? (
+          <SpellChip icon={Sparkles} label={`Накласти: ${spell.name}`} onPress={() => cast(caster)}>
+            Накласти
+          </SpellChip>
+        ) : null}
       </span>
     </li>
   );
 }
 
-function SpellRollChip({ isD20 = false, label, onRoll, children }: { isD20?: boolean; label: string; onRoll: () => void; children: React.ReactNode }) {
-  const Icon = isD20 ? D20Icon : Dice6;
+function SpellChip({ icon: Icon, label, onPress, children }: { icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; label: string; onPress: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
-      onClick={onRoll}
+      onClick={onPress}
       className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 font-semibold text-amber-100 hover:border-amber-300/60 hover:bg-amber-500/20"
     >
       <Icon className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden />
