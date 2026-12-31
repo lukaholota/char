@@ -190,46 +190,33 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
 
 const NET_LINES = 7;
 const NET_WIDE = 1.75;
+const NET_TIGHT = 1.32;
+/// Шнури лежать навскоси один до одного: рівна ґратка з вузлами читалася шестернею.
+const NET_SKEW = 0.24;
 
 /// Скільки сітки сходить з голови: далі вона тримає руки й ноги, а обличчя видно.
-const NET_HOLE = 0.4;
+const NET_HOLE = 0.55;
 
-/// Сітка лягає куполом, а стягуючись, сповзає з голови на кінцівки: подол і горловину тримають шнури.
+/// Сітка лягає куполом, а стягуючись, сповзає з голови на кінцівки; кінці шнурів звисають торочками.
 function drawNet(ctx: CanvasRenderingContext2D, anchor: Anchor, ms: number, step: ThreadStep, palette: EffectPalette): void {
   const { opensMs, lasts, width, glow } = step, tight = easeOut(ms / opensMs), shiver = Math.sin(ms / 45) * 0.02 * smooth(opensMs * 1.8, opensMs, ms) * tight;
-  const reach = anchor.radius * (step.motion === "tighten" ? mix(NET_WIDE, 1.03, tight) + shiver : 1.03), turn = 0.7 - tight * 0.35, shown = smooth(0, 110, ms) * smooth(lasts, lasts * 0.84, ms);
+  const reach = anchor.radius * (step.motion === "tighten" ? mix(NET_WIDE, NET_TIGHT, tight) + shiver : NET_TIGHT), turn = 0.7 - tight * 0.35, shown = smooth(0, 110, ms) * smooth(lasts, lasts * 0.84, ms);
   const drape = (u: number, v: number): Spot => {
-    const far = Math.hypot(u, v) || 0.001, swell = Math.sin(Math.min(1, far) * Math.PI / 2) / far * reach, [x, y] = [u * swell, v * swell];
+    const far = Math.hypot(u, v) || 0.001, swell = (Math.sin(Math.min(1, far) * Math.PI / 2) + Math.max(0, far - 1) * 1.4) / far * reach, [x, y] = [u * swell, v * swell];
     return { x: anchor.x + x * Math.cos(turn) - y * Math.sin(turn), y: anchor.y + x * Math.sin(turn) + y * Math.cos(turn) };
   };
   const hole = NET_HOLE * smooth(0.7, 1, tight), rows = Array.from({ length: NET_LINES }, (_, index) => (index + 0.5 + Math.sin(index * 5.3) * 0.16) / NET_LINES * 2 - 1), cords = rows.flatMap((row, index) => {
     const half = Math.sqrt(1 - row * row), gap = Math.abs(row) < hole ? Math.sqrt(hole * hole - row * row) : 0, sag = Math.sin(index * 3.1) * 0.09;
-    const spans = gap ? [[-half, -gap, 1], [-gap, gap, 0.45], [gap, half, 1]] : [[-half, half, 1]];
+    const [head, tail] = [index, index + 3].map((seed) => half + 0.04 + 0.2 * Math.abs(Math.sin(seed * 7.7)));
+    const spans = gap ? [[-head, -gap, 1], [-gap, gap, 0.2], [gap, tail, 1]] : [[-head, tail, 1]];
     return spans.flatMap(([from, to, seen]) => {
       const line = Array.from({ length: PARTS / 2 + 1 }, (_, part) => mix(from, to, part / (PARTS / 2)));
-      return [line.map((along) => drape(row + sag * (1 - along * along), along)), line.map((along) => drape(along, row - sag * (1 - along * along)))].map((spots) => ({ spots, seen }));
+      return [1, -1].map((way) => ({ seen, spots: line.map((along) => {
+        const across = row + way * (sag * (1 - along * along) + Math.sin(index * 8.9 + way) * NET_SKEW * along);
+        return way > 0 ? drape(across, along) : drape(along, across);
+      }) }));
     });
   });
   drawShade(ctx, anchor, reach * 2.7, "#000000", 0.4 * shown * smooth(0.2, 1, tight));
   for (const { spots, seen } of cords) drawStrand(ctx, spots, width * 0.85, palette, shown * seen, glow * 0.6);
-  const knot = widenThin(ctx, width * 1.6, 1.2);
-  ctx.save();
-  ctx.globalAlpha *= shown;
-  for (const row of rows) for (const column of rows) {
-    if (Math.hypot(row, column) > 0.98 || Math.hypot(row, column) < hole) continue;
-    const { x, y } = drape(row, column);
-    for (const [size, color] of [[1.35, palette.dark], [1, palette.body], [0.45, palette.core]] as const) {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(x, y, knot * size, 0, FULL_TURN);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-  drawStrand(ctx, Array.from({ length: PARTS * 2 + 1 }, (_, part) => onRing(anchor, reach * (1 + Math.sin(part / PARTS * Math.PI * 7) * 0.03), part / PARTS / 2 * FULL_TURN)), width * 1.15, palette, shown, glow);
-  /// Кінці шнура тягнуться від подолу до землі.
-  for (let tail = 0; tail < 6; tail++) {
-    const angle = tail / 6 * FULL_TURN + turn;
-    drawStrand(ctx, hangLine(onRing(anchor, reach, angle), onRing(anchor, reach + anchor.radius * 0.3, angle + 0.22), 0.25, tail % 2 ? 1 : -1), width * 1.3, palette, shown, 0);
-  }
 }

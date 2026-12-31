@@ -77,6 +77,10 @@ function drawTear(ctx: CanvasRenderingContext2D, { long, drawn, closed }: { long
   strokeGlowLine(ctx, [below], { width: widenThin(ctx, 0.025, 0.9), palette, alpha: alpha * 0.7 });
 }
 
+/// Петлі сплющені й з різним числом хвиль: рівний візерунок по колу читався неоновим обручем.
+const WEAVE_WAVES = [3, 5, 4, 2];
+const WEAVE_FLAT = 0.74;
+
 /// Чуже плетіння крутиться біля того, хто чаклує; риска перетинає його — і дві половини розходяться, розпускаючи нитки.
 export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
   const target = show.marks[0], spot = target ?? { ...show.aim, radius: 0.75, key: AIM_KEY, impactAt: show.schedule.impact };
@@ -85,10 +89,11 @@ export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
   const foreign: EffectPalette = { core: palette.core, body: mixColors(palette.edge, "#58c8ff", 0.65), edge: mixColors(palette.edge, "#2f6bd8", 0.6), dark: palette.dark };
   const drawLoops = (ctx: CanvasRenderingContext2D, ms: number, alpha: number, grown: number) => {
     const loops = [0, 1, 2, 3].map((loop) => Array.from({ length: 61 }, (_, part) => {
-      const angle = part / 60 * FULL_TURN * grown, reach = size * (0.74 + 0.2 * Math.cos(angle * 6 + loop * Math.PI / 2 + ms / 700));
-      return onArc({ x: 0, y: 0 }, reach, angle + loop * 0.7 + ms / 1100);
+      const angle = part / 60 * FULL_TURN * grown, reach = size * (0.78 + 0.22 * Math.cos(angle * WEAVE_WAVES[loop] + loop + ms / 700)), tilt = loop * 0.8 + ms / 1100;
+      const { x, y } = onArc({ x: 0, y: 0 }, reach, angle), flat = y * WEAVE_FLAT;
+      return { x: x * Math.cos(tilt) - flat * Math.sin(tilt), y: x * Math.sin(tilt) + flat * Math.cos(tilt) };
     }));
-    strokeGlowLine(ctx, [...loops, listArc({ x: 0, y: 0 }, size, 0, FULL_TURN * grown, 40)], { width: widenThin(ctx, 0.026, 1), palette: foreign, alpha });
+    strokeGlowLine(ctx, loops, { width: widenThin(ctx, 0.026, 1), palette: foreign, alpha });
   };
   return [{
     layer: findBodyLayer(spot), startsAt: anchor.startsAt, lasts: step.lasts + 250,

@@ -116,9 +116,9 @@ const LIGHT = "#fff1d6";
 const GRIM: readonly BodyStep["form"][] = ["tentacles", "shade"];
 /// Тіло дріади деревне, а листя й волосся — барви закляття.
 const BARK = "#c79f74";
-const listCreatureColors = (form: BodyStep["form"], matter: BodyMatter, { dark, edge, body }: EffectPalette): string[] => {
+const listCreatureColors = (form: BodyStep["form"], matter: BodyMatter, { core, dark, edge, body }: EffectPalette): string[] => {
   const deepest = mixColors(dark, "#050308", 0.6);
-  if (GRIM.includes(form)) return [deepest, mixColors(dark, edge, 0.3), mixColors(dark, edge, 0.75), mixColors(edge, body, 0.45)];
+  if (GRIM.includes(form)) return [deepest, mixColors(dark, edge, 0.5), mixColors(edge, body, 0.55), mixColors(body, core, 0.45)];
   if ((form === "dryad" || form === "fey") && matter === "hide") return [deepest, mixColors(dark, edge, 0.5), liftTo(edge, 0.36), mixColors(liftTo(body, 0.5), BARK, 0.8), mixColors(liftTo(body, 0.8), BARK, 0.4)];
   return matter === "smoke" ? [deepest, edge, liftTo(body, 0.62), liftTo(body, 0.82)] : [deepest, mixColors(dark, edge, 0.7), liftTo(edge, 0.4), liftTo(body, 0.58), liftTo(body, 0.76)];
 };
@@ -128,8 +128,8 @@ function liftTo(color: string, light: number): string {
 }
 const CREATURE_HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 1, spirit: 0.7, wisp: 0.6, veil: 0.5 };
 const HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire: 1, smoke: 0.86, spirit: 0.55, wisp: 0.48, veil: 0.45 };
-const STIRS = 4;
-const OPENS = 6;
+const STIRS = 2;
+const OPENS = 4;
 
 /// Поза міняється східцями: кожна сходинка — готовий зліпок, тож кадр лише його ставить. `lean` довертає готовий зліпок: чотири руки з різних боків ділять один.
 function moldBody({ step: { form, matter }, isCreature, palette, heading, lean }: Body, pose: BodyPose): HTMLCanvasElement {

@@ -276,8 +276,8 @@ export function drawFilm(ctx: CanvasRenderingContext2D, contours: readonly Conto
   for (const wide of [2.6, 1.7, 0.9, 0.4]) paint(mixColors(edge, dark, 0.55), 0.2, -thick * 0.12, thick * wide);
   for (const wide of [1.5, 0.8]) paint(body, 0.32, thick * 0.55, thick * wide);
   ctx.setLineDash(GLEAMS.map((part) => part * thick));
-  paint(mixColors(core, body, 0.3), 0.4 * shine, thick * 0.6, thick * 0.42);
-  paint(core, 0.85 * shine, thick * 0.55, thick * 0.17);
+  paint(mixColors(core, body, 0.3), 0.3 * shine, thick * 0.6, thick * 0.3);
+  paint(core, 0.6 * shine, thick * 0.55, thick * 0.1);
   ctx.setLineDash([]);
   ctx.restore();
 }
