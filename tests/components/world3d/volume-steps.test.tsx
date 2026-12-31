@@ -1,10 +1,10 @@
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternion, Vector3, type InstancedBufferGeometry } from "three";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, rift, thread } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, inscribe, limb, pour, react, rift, thread } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
@@ -98,4 +98,41 @@ it("рука тримає долоню, поки до неї тягнуться 
   stage.stageShow(() => stageStep(stage, show, thread("hand", "targets", 2, 0.01, LASTS)));
   stage.update(FRAME);
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});
+
+describe("зникнення справжньої постаті", () => {
+  const vanish = (isCalm: boolean) => {
+    const { stage, show, actors } = openShow(isCalm, true);
+    const body = actors[1].figure.root.children[0];
+    const run = (seconds: number) => { for (let passed = 0; passed < seconds && stage.clock.isBusy; passed += FRAME) stage.update(FRAME); };
+    stage.clock.keepUntil(LASTS / 1000 + 0.3);
+    const owner = stage.stageShow(() => stageStep(stage, show, react("vanish", 1, LASTS)));
+    run(0.6);
+    expect(body.layers.mask).toBe(0);
+    const expectWhole = () => {
+      expect([body.layers.mask, body.renderOrder]).toEqual([1, 0]);
+      expect(actors[1].figure.root.children).toEqual([body]);
+    };
+    return { stage, owner, run, expectWhole };
+  };
+
+  it.each([false, true])("минає саме; спокійно: %s", (isCalm) => {
+    const { stage, run, expectWhole } = vanish(isCalm);
+    run(0.55);
+    expect(stage.clock.isBusy).toBe(true);
+    expectWhole();
+    stage.dispose();
+  });
+
+  it.each([false, true])("вертається, коли показ скасували чи прибрали сцену; спокійно: %s", (isCalm) => {
+    const canceled = vanish(isCalm);
+    canceled.stage.cancel(canceled.owner);
+    canceled.expectWhole();
+    const cleared = vanish(isCalm);
+    cleared.stage.clear();
+    cleared.expectWhole();
+    const closed = vanish(isCalm);
+    closed.stage.dispose();
+    closed.expectWhole();
+  });
 });
