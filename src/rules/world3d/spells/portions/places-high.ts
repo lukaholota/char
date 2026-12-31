@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectSound, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape, prop } from "../presentation-parts";
 
 type Shift = NonNullable<FigureStep["shift"]>;
 
@@ -12,14 +12,10 @@ const slash = (form: SlashStep["form"], size: number, at: number, lasts: number)
 const withSounds = (shown: EffectPresentation, ...sounds: readonly EffectSound[]): EffectPresentation => ({ ...shown, sounds: [...shown.sounds, ...sounds] });
 
 export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "arcane-gate": buildZone(paint("#e8fbff", "#30b8ff", "#8040e0", "#08102c"), "weave-hold", [
-    ...([-1.5, 1.5] as const).flatMap((side) => [
-      standGlyph("bubble", 1.15, 0, 3600, [side, 0], { tint: "body" }),
-      standGlyph("bubble", 0.95, 350, 3200, [side, 0.15], { motion: "turn", tint: "edge" }),
-      standGlyph("spiral", 0.65, 700, 2800, [side, 0], { motion: "turn", tint: "core" }),
-    ]),
-    burst("center", "swirl", 50, 2.6, { at: 500, lasts: 2200, pull: -0.2, tint: "core" }),
-    leave("ring", "center", 2.4, 3600),
+  "arcane-gate": buildZone(paint("#e8fbff", "#4aa8ec", "#4a34a8", "#08102c"), "weave-hold", [
+    prop("lens", "glass", "center", "body", 2, 4200, { at: 250, count: 2, radius: 1.5, turn: 0.35, motion: "open", opensMs: 700, tint: "body", trim: "edge", glow: 1, ends: "break" }),
+    burst("center", "inward", 60, 3, { lasts: 900, pull: 0, tint: "core" }), burst("center", "swirl", 50, 2.6, { at: 700, lasts: 2600, pull: -0.2, tint: "core" }),
+    puff("glow", "center", 2, 1500, 500, { at: 400, swirl: 1.6, strength: 0.3 }), leave("light", "center", 2.4, 4000, 700), lightUp("center", 3, 7, 1400, { at: 500 }),
   ]),
   "blade-of-disaster": buildZone(paint("#f0e0ff", "#2a1040", "#9030d0", "#000000"), "blade-swing", [
     standGlyph("sword", 1.3, 0, 3000, [0, 0], { motion: "swing", tint: "dark" }),

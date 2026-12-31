@@ -1,6 +1,6 @@
 import type { EffectPresentation } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, prop, react, wind } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
@@ -49,7 +49,9 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "bless": buildBoon(RADIANT, [circle("wrap", "targets", 0.5, 0, 2, 1500), circle("crown", "targets", 0.27, 0, 1, 2200)], [leave("light", "targets", 0.9, 1500)], "radiant-hit"),
   "guidance": buildBoon(LIFE, [circle("crown", "targets", 0.25, 0, 2, 1800)]),
   "shield-of-faith": buildBoon(RADIANT, [circle("wrap", "targets", 0.62, 0, 4, 1900)], [puff("glow", "targets", 1.05, 1300, 260, { strength: 0.3 })], "shield-glass"),
-  "mage-armor": buildBoon(ARCANE, [circle("wrap", "targets", 0.52, 6, 4, 1900)], [puff("glow", "targets", 0.95, 1200, 260, { strength: 0.25 })]),
+  "mage-armor": buildBoon(ARCANE, [], [
+    plate("armour", "glass", "targets", 2600, { opensMs: 800, trim: "core", glow: 1 }), puff("glow", "targets", 0.95, 1500, 400, { strength: 0.35 }), lightUp("targets", 2, 4, 900, { at: 500 }),
+  ]),
   "haste": buildBoon(paint("#fffbe0", "#ffd24f", "#3fc7d8", "#2b3a3c"), [circle("wrap", "targets", 0.55, 0, 3, 1100)], [
     { kind: "vortex", from: "impact", at: 0, lasts: 700, place: "targets", turn: -1 }, lightUp("targets", 1.5, 3),
   ]),
