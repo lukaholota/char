@@ -20,7 +20,7 @@ const APPEARS_MS = 320, FADES_MS = 420, STRIKES_MS = 1400, WISPS = 7;
 /// Прозора зброя з самої магії висить над мапою, замахується й бʼє через ціль.
 export const paintWeapons: StepPainter<"figure"> = (step, show) => {
   const { form } = step;
-  if (!isWeapon(form)) return paintKnots(step, show);
+  if (!isWeapon(form)) return form === "footprints" ? paintFootprints(step, show) : paintKnots(step, show);
   const { palette } = show.presentation, isSwung = step.motion === "swing", isAimed = step.place === "center";
   return findAnchors(step, show).map((anchor) => {
     const long = Math.max(SHORTEST, step.size * 2.5) * (isAimed ? 1 : findBodyScale(anchor)), grip = findGrip(anchor, show.towards, long, isAimed);
@@ -90,4 +90,40 @@ function measureSwing(ms: number): number {
 function stampWeapon(ctx: Ctx, form: WeaponForm, { x, y }: Spot, turn: number, size: number, { core, body, edge, dark }: EffectPalette, alpha: number): void {
   const mold = moldFigure({ name: `weapon-${form}`, carve: (canvas) => WEAPONS[form](canvas), colors: [mixColors(dark, edge, 0.35), edge, body, core], heart: 0.72 });
   stampSprite(ctx, mold, { x: x + Math.cos(turn) * GRIP * size, y: y + Math.sin(turn) * GRIP * size, size, angle: turn, alpha });
+}
+
+const PRINTS = 7, PRINT_EVERY_MS = 130;
+
+/// Ланцюжок слідів на землі, що підходить до постаті ззаду: кожен відбиток проступає за попереднім і тьмяніє.
+function paintFootprints(step: StepOf<"figure">, show: CastShow): Painting[] {
+  const { palette } = show.presentation, color = palette[step.tint ?? "body"];
+  return findAnchors(step, show).map((anchor) => {
+    const scale = findBodyScale(anchor), size = step.size * scale * 0.13;
+    return {
+      layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
+      paint: (ctx, ms) => {
+        const gone = smooth(step.lasts, step.lasts - FADES_MS, ms);
+        for (let print = 0; print < PRINTS; print++) {
+          const since = ms - print * PRINT_EVERY_MS;
+          if (since <= 0) break;
+          const back = PRINTS - 1 - print, side = print % 2 ? 1 : -1, turn = show.towards + back * 0.14, away = anchor.radius * 1.2 + back * size * 2.3;
+          const x = anchor.x - Math.cos(turn) * away - Math.sin(turn) * side * size * 0.75, y = anchor.y - Math.sin(turn) * away + Math.cos(turn) * side * size * 0.75;
+          const shown = smooth(0, 90, since) * gone * (1 - back / PRINTS * 0.5);
+          drawGlow(ctx, { x, y }, size * 3.6, color, (0.2 + 0.7 * smooth(420, 0, since)) * shown);
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(turn + side * 0.12);
+          ctx.globalAlpha *= shown * (0.55 + 0.4 * smooth(600, 0, since));
+          for (const [fill, grow] of [[palette.dark, 1.2], [mixColors(color, palette.dark, 0.3 * smooth(0, 600, since)), 0.85]] as const) {
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            ctx.ellipse(size * 0.28, 0, size * 0.52 * grow, size * 0.34 * grow, 0, 0, Math.PI * 2);
+            ctx.ellipse(-size * 0.55, 0, size * 0.25 * grow, size * 0.24 * grow, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      },
+    };
+  });
 }

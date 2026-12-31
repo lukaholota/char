@@ -628,6 +628,34 @@ function wrapBody(ctx: CanvasRenderingContext2D, anchor: Anchor, { look, tint, t
   }
 }
 
+const DRAPE_STEPS = 16;
+const DRAPE_FOLDS = 8;
+/// Завіса згори — хвиляста смуга складок, що сходить нанівець: рівний прямокутник читався дошкою.
+function drawDrape(ctx: CanvasRenderingContext2D, { width, depth, lift }: { width: number; depth: number; lift: number }, { tint, trim, palette }: { tint: string; trim: string; palette: EffectPalette }, ms: number, variant: number): void {
+  const spine = (share: number) => Math.sin(share * 9 + variant * 1.7 + ms / 420) * depth * 0.4;
+  const half = (share: number) => Math.sin(share * Math.PI) ** 0.6 * depth * (0.3 + Math.sin(share * 17 + variant) * 0.09);
+  const trace = (shift: number) => {
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+      for (let step = 0; step <= DRAPE_STEPS; step++) {
+        const share = side < 0 ? step / DRAPE_STEPS : 1 - step / DRAPE_STEPS;
+        ctx.lineTo(share * width + shift, spine(share) + half(share) * side + shift);
+      }
+    }
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.globalAlpha *= 0.3;
+  trace(lift);
+  ctx.fill();
+  ctx.restore();
+  const folds = ctx.createLinearGradient(0, 0, width, 0);
+  for (let fold = 0; fold <= DRAPE_FOLDS; fold++) folds.addColorStop(fold / DRAPE_FOLDS, mixColors(tint, fold % 2 ? trim : palette.dark, 0.55));
+  ctx.fillStyle = folds;
+  trace(0);
+  ctx.fill();
+}
+
 const RIM_HEIGHT = 0.12;
 function drawWallStrip(ctx: CanvasRenderingContext2D, start: Spot, step: SurfaceStep, angle: number, palette: EffectPalette, alpha: number, ms: number, variant: number, depth = 0.34 + step.height * 0.08): void {
   const { width, height, look } = step, tint = palette[step.tint], trim = palette[step.trim], isMatter = look === "rock" || look === "cloth", isLoose = look === "weave" || look === "murk", clear = look !== "pane" || step.place === "center" ? 1 : height ? 0.45 : 0.15;
@@ -639,6 +667,10 @@ function drawWallStrip(ctx: CanvasRenderingContext2D, start: Spot, step: Surface
   ctx.rotate(angle);
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = "#000000";
+  if (look === "cloth" && height > 0) {
+    drawDrape(ctx, { width, depth, lift: height * 0.11 }, { tint, trim, palette }, ms, variant);
+    return ctx.restore();
+  }
   /// Світло й морок не мають рівного краю: прямокутник під ними читався дошкою.
   if (!isLoose) {
     ctx.save();

@@ -23,12 +23,35 @@ export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ..
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
       if (!isCocoon) return drawFacet(ctx, { x: anchor.x, y: anchor.y, radius, angle: show.towards }, ms, palette);
-      const shown = fadeInOut(ms, lasts, 200, lasts * 0.5);
-      stampSprite(ctx, findSprite("ring", 1, [palette.edge, palette.body]), { x: anchor.x, y: anchor.y, size: radius * 2.25, alpha: 0.45 * shown });
-      strokeGlowLine(ctx, [listArc(anchor, radius, 0, FULL_TURN, 48)], { width: widenThin(ctx, 0.03, 1), palette, alpha: 0.7 * shown });
+      drawCocoon(ctx, { x: anchor.x, y: anchor.y, radius }, ms, palette, fadeInOut(ms, lasts, 200, lasts * 0.5));
     },
   };
 });
+
+const LIGHT_FROM = -Math.PI * 0.75;
+/// Кокон — це окремі грані кришталю з відблиском лише з боку світла: суцільне сяйне коло читалося неоновим обручем.
+function drawCocoon(ctx: CanvasRenderingContext2D, { x, y, radius }: Spot & { radius: number }, ms: number, palette: EffectPalette, shown: number): void {
+  const panes = Math.max(9, Math.round(radius * 6)), film = ctx.createRadialGradient(x, y, radius * 0.72, x, y, radius * 1.04);
+  for (const [stop, color] of [[0, `${palette.body}00`], [0.7, `${palette.edge}59`], [1, `${palette.body}00`]] as const) film.addColorStop(stop, color);
+  ctx.save();
+  ctx.globalAlpha *= shown;
+  ctx.fillStyle = film;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 1.04, 0, FULL_TURN);
+  ctx.fill();
+  for (let pane = 0; pane < panes; pane++) {
+    const roll = (at: number) => (pane + 1) * at % 1, from = (pane + (roll(0.618) - 0.5) * 0.4) / panes * FULL_TURN + ms / 5200, to = from + FULL_TURN / panes * (0.72 + roll(0.382) * 0.3);
+    const far = radius * (0.96 + roll(0.27) * 0.1), near = far - radius * (0.12 + roll(0.73) * 0.12), lit = Math.max(0, Math.cos((from + to) / 2 - LIGHT_FROM)) ** 2;
+    const rim = [onArc({ x, y }, far, from), onArc({ x, y }, far * 1.03, (from + to) / 2), onArc({ x, y }, far, to)];
+    ctx.fillStyle = `${pane % 2 ? palette.body : palette.edge}${pane % 3 ? "66" : "40"}`;
+    ctx.beginPath();
+    tracePath(ctx, [...rim, onArc({ x, y }, near, mix(from, to, 0.8)), onArc({ x, y }, near * 0.97, mix(from, to, 0.3))]);
+    ctx.fill();
+    const glint = Math.max(lit, smooth(0.82, 1, Math.sin(ms / 340 - pane * 0.9)));
+    if (glint > 0.1) strokeGlowLine(ctx, [rim], { width: widenThin(ctx, 0.022, 1), palette, alpha: glint * shown });
+  }
+  ctx.restore();
+}
 
 /// Скло найтовще там, куди прийшов удар, і сходить нанівець обабіч; спалах біжить від точки удару до країв, а слідом заслона тане.
 function drawFacet(ctx: CanvasRenderingContext2D, { x, y, radius, angle }: Spot & { radius: number; angle: number }, ms: number, palette: EffectPalette): void {
