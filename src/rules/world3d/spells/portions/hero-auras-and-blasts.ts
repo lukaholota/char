@@ -19,7 +19,7 @@ const GROWTH = paint("#dce8b0", "#64802f", "#34501f", "#101c0a");
 const PURIFY = paint("#fff6d2", "#b9a35a", "#8a7a30", "#3a3318");
 const FIREWORKS = paint("#fff0c2", "#ff8f2a", "#e0348a", "#6a5a52");
 const SNOW = paint("#ffffff", "#dcefff", "#8fbfe8", "#5d7c90");
-const CYCLE = paint("#d8ffb0", "#e47fb0", "#a8702a", "#4a3426");
+const CYCLE = paint("#d8ffb0", "#77803c", "#a8702a", "#4a3426");
 
 /// Ширина кожної наступної оболонки стиснутого повітря, що розривається від долонь.
 const SHOCK_SHELLS = [2, 3.6, 5.2];
@@ -31,7 +31,7 @@ const BLADES = [[0, 0.8, 3, 1.35, 0.1], [80, 0.55, 4, 0.95, -0.3], [160, 1.05, 2
 /// Мить, зсув убік і вперед, поворот і висота кожної змії.
 const SERPENTS = [[0, 2.1, 0.6, 2.6, 0.9], [250, -1.7, 1.5, -2.2, 0.7], [500, -1.2, -1.9, -0.5, 1], [750, 1.4, -1.6, 0.9, 0.6]] as const;
 /// Посуд і їжа перед заклиначем: форма, матерія, розмір, радіус і кут.
-const MEAL = [["jug", "metal", 1.3, 1, -1.2], ["jug", "stone", 1, 1, 0.9], ["jug", "wood", 0.85, 0.7, 0.15]] as const;
+const MEAL = [["jug", "metal", 0.7, 1, -1.2], ["jug", "stone", 0.55, 1, 0.9], ["jug", "wood", 0.45, 0.7, 0.15]] as const;
 
 export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "arms-of-hadar": present("burst", HADAR, [
@@ -190,6 +190,6 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     grow("shoot", "center", 22, 1, 2.4, 3800, { sown: "patch", opensMs: 700, glow: 0 }),
     puff("murk", "center", 1.8, 2400, 900, { at: 700, strength: 0.15, swirl: 0.6 }),
     toss("leaf", "center", "swirl", 60, 0.6, 0.12, { at: 800, lasts: 2400, pull: 1.4, tint: "dark" }),
-    onHit(grow("flower", "targets", 10, 1.1, 0.8, 3000, { at: 800, sown: "patch", opensMs: 900, glow: 0.35 })),
+    onHit(grow("flower", "targets", 10, 0.7, 0.8, 3000, { at: 800, sown: "patch", opensMs: 900, glow: 0.35 })),
   ], [say("heal-breath", "center", 0.55), say("necrotic-hit", "center", 0.45, { at: 900 })]),
 };
