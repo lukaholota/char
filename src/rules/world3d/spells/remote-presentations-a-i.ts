@@ -22,12 +22,16 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   /// Образа долітає: тіло сіпається, кров приливає до голови й шиї, ніздрі пирхають парою, а нога гупає об землю.
-  "antagonize": present("voice", paint("#fff0e8", "#8e3a2a", "#b02a18", "#4a3a30"), [
-    breath("source", "out", 0.45, 700, { from: "start", at: 60 }), react("flinch", 0.45, 200),
-    onHit(overgrow("veins", "body", 0.8, 2400, { course: "down", glow: 0.6, opensMs: 350 })), react("shake", 0.7, 900, { at: 260 }),
-    onHit(breath("targets", "out", 0.55, 520, { at: 340, breaths: 3, gapMs: 460 })),
-    ...[620, 1080].map((at) => onHit(toss("grain", "targets", "fan", 60, 2, 0.045, { at, lasts: 800, pull: 5, tint: "dark" }))),
-    ...[620, 1080].map((at) => onHit({ ...leave("blown", "targets", 1.3, 1300, 160), at })),
+  "antagonize": present("voice", paint("#fff0e8", "#9a5a44", "#b02a18", "#4a3a30"), [
+    breath("source", "out", 0.6, 800, { from: "start", at: 40 }), react("flinch", 0.45, 200),
+    onHit(overgrow("whole", "body", 0.6, 2600, { course: "down", glow: 0.08, opensMs: 500, matter: "flush", palette: paint("#ff8a5a", "#b81a10", "#7a120c", "#2a0a08") })),
+    onHit(overgrow("veins", "body", 0.9, 2400, { course: "down", glow: 0.6, opensMs: 350 })), react("shake", 0.95, 950, { at: 260 }),
+    onHit(breath("targets", "snort", 0.75, 620, { at: 340, breaths: 3, gapMs: 480 })),
+    ...[620, 1080].flatMap((at) => [
+      onHit(toss("grain", "targets", "fan", 80, 2.6, 0.06, { at, lasts: 900, pull: 5, tint: "dark" })), onHit(toss("shard", "targets", "fan", 10, 2.2, 0.08, { at, lasts: 900, pull: 6, tint: "dark" })),
+      onHit({ ...leave("dust", "targets", 1.5, 1500, 160), at }),
+    ]),
+    onHit({ ...leave("cracks", "targets", 0.9, 2300, 90), at: 620 }),
   ], [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" }), say("wound-thud", "targets", 0.35, { at: 620, when: "hit" })]),
   "bacterial-barrage": buildShot(paint("#f0e6a8", "#a88f3c", "#5a5a20", "#1a1a0a"), fly("wander", "void", 0.12, 700, 16, { maxMs: 650 }), "mist-out", [
     onHit(puff("murk", "targets", 0.85, 2200, 700, { swirl: 0.8, strength: 1.2 })), onHit(toss("grain", "targets", "swirl", 80, 1.2, 0.029, { lasts: 2400, pull: 0 })), onHit(leave("slick", "targets", 0.6, 2400, 900)),
