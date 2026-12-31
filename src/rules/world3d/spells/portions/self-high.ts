@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, plate } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -60,15 +60,9 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(400, circle("wrap", "source", 0.85, 0, 1, 2800)),
     later(700, circle("sigil", "source", 1.5, 0, 1, 2400)),
   ]),
-  "investiture-of-stone": stage("body", paint("#ece4d2", "#ac9c7a", "#6c5c42", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
-    ...[-1, 1].flatMap((side) => [
-      sign("bricks", "face", 0.3, 550, { shift: [side * 1.4, 0], tint: "body" }),
-      later(400, sign("bricks", "chest", 0.28, 2900, { shift: [side * 0.42, 0, 0.3], tint: "core" })),
-    ]),
-    later(300, toss("grain", "source", "inward", 40, 1, 0.17, { lasts: 3000, pull: 0, tint: "body" })),
-    later(400, toss("grain", "source", "ball", 44, 2.6, 0.09, { pull: 9, lasts: 1200, tint: "dark" })),
-    later(400, leave("cracks", "source", 1.6, 3000, 200)),
-    { kind: "veil", from: "impact", at: 500, lasts: 2800, coat: "rime" },
+  "investiture-of-stone": stage("ward", paint("#ece4d2", "#c6bfb2", "#5c5342", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
+    plate("slabs", "stone", "source", 4200, { opensMs: 1400, ends: "break" }),
+    later(500, toss("grain", "source", "ball", 44, 2, 0.06, { pull: 9, lasts: 1200, tint: "edge" })), later(400, leave("dust", "source", 1.4, 3000, 600)), later(700, lightUp("source", 1.6, 4, 700)),
   ]),
   invulnerability: stage("ward", paint("#ffffff", "#c4f0f8", "#60b4d4", "#0c2630"), [say("shield-glass", "source", 0.5), say("shield-block", "source", 0.55, { at: 1050 }), say("shield-block", "source", 0.55, { at: 2250 })], [
     { kind: "facet", from: "impact", at: 0, lasts: 3600, size: 1.35, isWhole: true },

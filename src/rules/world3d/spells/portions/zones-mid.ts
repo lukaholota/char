@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss } from "../presentation-parts";
+import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss, swarm } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#7a48c8", "#221030");
@@ -96,10 +96,8 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("light", "center", 2, 3800, 700),
   ]),
   "insect-plague": buildZone(SWARM, "spirits-rise", [
-    puff("murk", "center", null, 5200, 700, { strength: 0.35, swirl: 3 }),
-    ...([[0, 3.2, "dark"], [200, -2.6, "core"], [500, 4.2, "dark"], [900, -3.4, "dark"]] as const).map(([at, speed, tint]) => toss("feather", "center", "swirl", 74, speed, 0.12, { at, lasts: 4200 - at, pull: -0.15, tint })),
-    ...([[-1.4, -0.4], [-0.6, 0.9], [0.3, -1.1], [1.1, 0.6], [1.6, -0.5]] as const).map((shift, index) => figure("locust", "center", 0.32, 4000, { at: 300 + index * 130, stands: index % 2 ? "chest" : "face", motion: "swing", shift, tint: "core" })),
-    drape("murk", "upright", "center", 17, 2.8, 4800, { at: 200, motion: "rise", bend: 6.28, opacity: 0.55, tint: "edge" }),
+    puff("murk", "center", null, 5200, 700, { strength: 0.32, swirl: 3 }),
+    swarm("insect", "center", 2000, 0.1, 5200, { whirls: 3, height: 2.6, tint: "dark", trim: "core", opensMs: 900 }),
   ]),
   "jallarzis-storm-of-radiance": buildZone(SPEARS, "radiant-hit", [
     puff("pillar", "targets", 0.45, 3800, 240, { from: "start", strength: 0.75, swirl: 0 }),

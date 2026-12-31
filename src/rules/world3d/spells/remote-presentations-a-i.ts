@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildShot, burst, cast, enchant, fly, FOREST, FROST, gather, GRAVE, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss } from "./presentation-parts";
+import { buildShot, burst, cast, enchant, fly, flyBack, FOREST, FROST, gather, GRAVE, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss } from "./presentation-parts";
 
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
@@ -9,8 +9,9 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "acrid-orb": buildShot(paint("#fff6c0", "#e2b52c", "#7a5a12", "#2c200a"), fly("arc", "dart", 0.2, 150, 16, { maxMs: 700 }), "spell-pass", [
     puff("mist", "targets", 1.4, 1000, 150, { strength: 0.6 }), burst("targets", "ball", 56, 5, { pull: 8, size: 0.036 }), leave("slick", "targets", 1.5, 3400, 160),
   ], [say("acid-hit", "targets", 0.8)]),
-  "animal-friendship": enchant(FOREST, [say("step-grass", "targets", 0.5), say("heal-breath", "targets", 0.4, { at: 250 })], [
-    rune("wrap", "targets", 0.55, 4, 1), leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2 }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
+  "animal-friendship": enchant(paint("#fff0c4", "#ffb04a", "#7cc24a", "#2a2410"), [say("step-grass", "targets", 0.5), say("heal-breath", "targets", 0.4, { at: 250 })], [
+    fly("arc", "dart", 0.08, 320, 9, { minMs: 350 }), flyBack("arc", "dart", 0.08, 320, 7, 3, { at: 220, gapMs: 260, minMs: 600 }),
+    leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   "antagonize": speak(paint("#ffe0d0", "#e2452e", "#7e1414", "#220808"), 4, [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" })], [
     onHit(leave("pool", "targets", 0.9, 1800, 160)), onHit(burst("targets", "rise", 30, 2.4, { pull: -0.5 })), onHit(puff("fire", "targets", 0.5, 600, 140, { strength: 0.35 })),

@@ -1,6 +1,6 @@
 import type { EffectPresentation } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, prop, react, wind } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
@@ -56,8 +56,11 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "hex": buildCurse(VIOLET, 3, "necrotic-hit"),
   "hunters-mark": buildCurse(paint("#fff0c4", "#e07b2c", "#7e2d12", "#1c0d07"), 4, "arcane-hit"),
   "toll-the-dead": present("curse", GRAVE, [
-    gather(0.14, 12), figure("bell", "targets", 0.55, 2000, { motion: "swing" }), puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.5 }),
-    leave("ring", "targets", 1.5, 900), burst("targets", "inward", 26, 1.4, { pull: 0 }),
+    gather(0.14, 12),
+    prop("bell", "shadow", "targets", "behind", 1.5, 2800, { motion: "swing", opensMs: 450, tint: "edge", trim: "edge", ends: "break" }),
+    ...[60, 700, 1350].map((at, index) => ({ ...leave("ring", "targets", 2.4 - index * 0.5, 620, 500), at })),
+    puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.35 }),
+    react("flinch", 0.6, 300, { at: 60 }),
   ], [say("necrotic-hit", "targets", 0.55)]),
   "find-familiar": buildSummon(ARCANE, 0.9, 3, "arcane-hit"),
   "conjure-animals": buildSummon(FOREST, 1.7, 4, "spirits-rise", [leave("roots", "center", 2.2, 3600, 800)]),
@@ -65,7 +68,14 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     gather(0.18, 18), circle("sigil", "center", 0.62, 4, 2, 2600), figure("sword", "center", 0.75, 2400, { motion: "swing", stands: "chest" }),
     { kind: "slash", from: "impact", at: 700, lasts: 700, form: "cut", size: 1, when: "hit" }, lightUp("center", 2, 5, 1400),
   ], [say("radiant-hit", "center", 0.65)]),
-  "thunderwave": buildBlast(THUNDER, "cone", "source", "thunder-hit", [heaveStones(30), leave("dust", "center", null, 3200, 500)]),
+  "thunderwave": present("burst", THUNDER, [
+    gather(0.2, 16),
+    { ...wind("front", "source", 2, 4.6, 0.4, 1150, { opensMs: 700, to: 1.15 }), tint: "body" },
+    puff("mist", "center", null, 1700, 700, { swirl: 0.2, strength: 0.16 }),
+    burst("center", "cone", 80, 9, { opensMs: 700, lasts: 1100, pull: 1, size: 0.018, tint: "body" }),
+    { kind: "crystals", from: "impact", at: 0, lasts: 2400, opensMs: 700, amount: 30, size: 0.26, matter: "stone", breaks: true },
+    leave("dust", "center", null, 3200, 700), lightUp("source", 2.6, 8, 260), react("flinch", 1),
+  ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
   "mass-healing-word": buildHealing(),
