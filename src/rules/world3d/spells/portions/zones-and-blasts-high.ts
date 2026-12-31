@@ -1,14 +1,14 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, whirl } from "../presentation-parts";
+import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, whirl, fume } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
 const DELERIUM = paint("#f8e4ff", "#c46cf0", "#7a28b8", "#240a38");
 const FAULT = paint("#f0dcb8", "#b08858", "#6e4a2a", "#1e1208");
-const SMOULDER = paint("#ffd890", "#8a2c0a", "#2a1c18", "#0c0908");
+const SMOULDER = paint("#ffd890", "#b8420e", "#2a1c18", "#0c0908");
 const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
-const VITRIOL = paint("#eeffb0", "#7f961c", "#4c5a12", "#222c04");
+const VITRIOL = paint("#dbe8c2", "#7a9668", "#40573a", "#141f12");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a8070", "#3a342c");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
@@ -38,7 +38,6 @@ const STRIKES = [[2, -1.4, 0], [2.1, 1.1, 320], [1.9, 2.8, 640], [1.4, 0.1, 960]
 /// Зсув по радіусу й куту та висота скалки: три нерівні скалки складаються у вінець.
 const CROWN = [[0, 0, 2], [0.4, 0.14, 1.3], [-0.4, -0.18, 0.9]] as const;
 /// Мить, радіус, кут, висота й розмір: обличчя в темряві дивляться на того, хто спереду.
-const FACES = [[500, 1.6, -0.9, 1.9, 1.5], [900, 2.5, 0.75, 0.5, 1], [1300, 1.2, 0.2, 2.6, 1.9], [1800, 2.5, -0.35, 1.1, 0.9], [2300, 1.9, 1.1, 1.5, 1.3]] as const;
 /// Радіус, кут, висота й розмір завислих уламків.
 const HOVERING = [[1.2, -0.6, 1.2, 0.6], [2.4, 1.4, 0.6, 0.35], [1.8, 2.7, 2.1, 0.5], [0.6, 0.9, 2.6, 0.3], [2.2, -2.2, 1.6, 0.75]] as const;
 
@@ -73,6 +72,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     ...flashAt([420, 740, 1060, 1380], 3, 6),
     ...[420, 740, 1060, 1380].map((at) => toss("shard", "center", "ball", 28, 6, 0.18, { at, lasts: 900, pull: 7, tint: "edge" })),
     { kind: "crystals", from: "impact", at: 1200, lasts: 2400, opensMs: 500, amount: 20, size: 0.55, meters: 3, breaks: true },
+    leave("scorch", "center", 4, 3600, 500),
     leave("cracks", "center", 5, 3200, 800),
     onHit(burst("targets", "ball", 20, 3.4, { at: 700, tint: "core" })),
   ], [say("arcane-gather", "center", 0.5), say("force-hit", "center", 0.85, { at: 300 }), say("thunder-hit", "center", 0.6, { at: 940 })]),
@@ -84,13 +84,11 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     puff("mist", "center", null, 4400, 1600, { at: 500, strength: 0.15, swirl: 0.2 }),
   ], [say("heavy-thump", "center", 0.7), say("thunder-hit", "center", 0.5, { at: 500 }), say("body-fall", "center", 0.45, { at: 1500 })], 240),
   "incendiary-cloud": buildZone(SMOULDER, "fire-embers", [
-    puff("murk", "center", null, 5800, 1100, { strength: 0.25, swirl: 1.8 }),
-    lick("bright", "center", 20, 0.9, 1.1, 4200, { at: 900 }),
-    ...[[500, 0.5, 1.6], [1800, 0.8, 2.2], [3100, 0.6, 1.8]].map(([at, size, spread]) => lick("bright", "center", 16, size, spread, 1600, { at })),
-    burst("center", "swirl", 110, 1.5, { lasts: 4600, pull: -0.1, size: 0.07, tint: "body" }),
-    burst("center", "swirl", 40, -1.2, { at: 800, lasts: 3800, pull: -0.2, size: 0.05, tint: "core" }),
-    ...flashAt([700, 1600, 2500, 3400], 1.5, 4),
-    leave("scorch", "center", null, 5400, 2000),
+    fume("center", null, 3, 5800, { form: "boil", opensMs: 1500, strength: 1.2 }),
+    burst("center", "swirl", 90, 1.2, { at: 500, lasts: 3800, pull: -0.35, size: 0.02, tint: "core" }),
+    leave("scorch", "center", null, 5600, 2000),
+    lightUp("center", 1.6, 5, 4200, { at: 700 }),
+    react("shake", 0.6, 1600, { at: 1000 }),
   ]),
   "investiture-of-wind": present("boon", UPDRAFT, [
     gather(0.16, 16),
@@ -99,17 +97,14 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     leave("blown", "source", 1.3, 3200, 600),
   ], [say("blade-swing", "source", 0.55), say("mist-in", "source", 0.55, { at: 300 })]),
   "maddening-darkness": buildZone(MADNESS, "veil-fall", [
-    puff("murk", "center", null, 6200, 900, { strength: 0.18, swirl: -0.4 }),
-    puff("murk", "center", 3, 6000, 900, { strength: 0.35, swirl: -0.8 }),
-    ...FACES.map(([at, radius, turn, lift, size]) => prop("mask", "bone", "center", "ground", size, 3000, { at, radius, turn, lift, motion: "tremble", opensMs: 900, tint: "body", trim: "core", glow: 0.25 })),
-    { ...lightUp("center", 0.7, 6, 1500), at: 900 },
+    fume("center", 5, 3.4, 6200, { form: "shroud", opensMs: 1500, strength: 1.1 }),
+    leave("slick", "center", null, 6200, 1100),
+    react("shake", 0.7, 2000, { at: 1400 }),
   ]),
   "mephitic-vapors": buildZone(VITRIOL, "acid-hit", [
-    puff("murk", "center", 2.6, 5000, 1500, { at: 400, strength: 0.3, swirl: 1 }),
-    { kind: "crystals", from: "impact", at: 0, lasts: 5400, opensMs: 500, amount: 18, size: 0.45, meters: 4, matter: "stone" },
-    ...[[900, 0.9], [1900, 2], [2900, 1.4], [3900, 2.4]].map(([at, radius]) => pour("crown", "center", 5, 0.2, 900, { at, radius })),
-    puff("mist", "center", null, 5200, 2600, { at: 500, strength: 0.18, swirl: -1 }),
-    ...[600, 1800, 3000].map((at) => toss("grain", "center", "rise", 34, 0.7, 0.07, { at, lasts: 1700, pull: -0.35, tint: "core" })),
+    fume("center", null, 2.8, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.4 }),
+    pour("pool", "center", 4, 1, 5600, { radius: 2.4, opensMs: 1500, clear: 0.72, foam: 0.05, glow: 0 }),
+    react("shake", 0.35, 1400, { at: 1200 }),
   ]),
   "ravenous-void": buildZone(ABYSS, "force-hit", [
     prop("orb", "shadow", "center", "ground", 1.1, 5600, { lift: 0.35, opensMs: 900, tint: "dark", trim: "dark" }),
@@ -130,8 +125,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 900, { at: 3050, radius, turn, lift: lift - 2.4, points, motion: "fall", tint: "body", trim: "edge", opensMs: 640 })),
     onHit(puff("mist", "targets", 0.9, 1100, 250, { at: 3450, strength: 0.55, swirl: 0.2 })),
     onHit(burst("targets", "fan", 22, 1.8, { at: 3480, lasts: 600, pull: 7, size: 0.06, tint: "dark", chip: "grain" })),
-    { ...leave("ring", "center", 6, 1100, 420), at: 3550 },
-    burst("center", "fan", 90, 4.5, { at: 3550, lasts: 800, pull: 6, size: 0.08, tint: "body", chip: "grain" }),
+    onHit({ ...leave("ring", "targets", 1.8, 1100, 420), at: 3550 }),
   ]),
   symbol: present("touch", GLYPHWORK, [
     gather(0.16, 16),
@@ -145,14 +139,12 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   "unbind-gravity": buildZone(WEIGHTLESS, "spell-pass", [
     ...HOVERING.map(([radius, turn, lift, size]) => prop("shard", "stone", "center", "ground", size, 3000, { radius, turn, lift, turns: 0.12, ends: "break", tint: "edge", trim: "dark", opensMs: 700 })),
     toss("grain", "center", "rise", 50, 1.4, 0.1, { lasts: 1400, pull: -5, tint: "edge" }),
-    toss("shard", "center", "cone", 40, 6, 0.34, { at: 1300, lasts: 1100, pull: 0, tint: "dark" }),
-    toss("shard", "center", "cone", 40, -6, 0.34, { at: 2400, lasts: 1100, pull: 0, tint: "edge" }),
-    burst("center", "ball", 40, 3, { at: 3300, lasts: 700, pull: 9, size: 0.1, tint: "dark", chip: "grain" }),
+    burst("center", "ball", 40, 3, { at: 3300, lasts: 700, pull: 9, size: 0.1, tint: "edge", chip: "grain" }),
     react("lift", 0.7, 1800, { at: 300 }),
     react("lift", 1, 1800, { at: 2100 }),
     toss("blade", "center", "rise", 22, 1.1, 0.13, { lasts: 2600, pull: -0.6, tint: "body" }),
-    { ...leave("ring", "center", 4, 1100, 420), at: 3850 },
-    burst("center", "fan", 70, 3.6, { at: 3850, lasts: 800, pull: 6, size: 0.08, tint: "edge", chip: "grain" }),
+    onHit({ ...leave("ring", "targets", 1.8, 1100, 420), at: 3850 }),
+    onHit(burst("targets", "fan", 26, 1.8, { at: 3850, lasts: 600, pull: 7, size: 0.06, tint: "edge", chip: "grain" })),
   ]),
   weird: buildZone(TERROR, "psychic-hit", [
     puff("murk", "targets", 1, 4600, 900, { strength: 0.3, swirl: -1.8 }),

@@ -4,7 +4,7 @@ import { buildZone, burst, circle, gather, leave, lightUp, onHit, paint, PILLAR_
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#6b584a");
 const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
-const CURRENT = paint("#fffbe0", "#c9b48a", "#8a7352", "#3a2f22");
+const CURRENT = paint("#fffaf0", "#d9cfb2", "#a89a78", "#3a3428");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
 const DAYBREAK = paint("#fff4d8", "#ffc878", "#f0903c", "#6a4a2a");
 const SEAM = paint("#e6e0ff", "#8f97c8", "#5a4fb0", "#1a1830");
@@ -69,15 +69,11 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("center", 1.2, 6, 1800),
   ]),
   "control-winds": buildZone(CURRENT, "blade-swing", [
-    swarm("leaf", "center", 1000, 0.14, 4800, { course: "pass", height: 2.6, tint: "body", trim: "edge", opensMs: 700 }),
-    ...[0, 900, 1800, 2700].map((at, index) => wind("front", "center", 3, 3.4 + (index % 2), 0.5, 2100, { at, to: index % 2 ? 0.7 : 1.1, tint: "core", opensMs: 800 })),
-    wind("spiral", "center", 4, 1.3, 0.24, 4600, { turns: 1.2, to: 1.3, tint: "core" }),
-    toss("shard", "center", "cone", 46, 9, 0.17, { opensMs: 1400, lasts: 2600, tint: "edge" }),
-    toss("leaf", "center", "fan", 60, 8, 0.2, { at: 1300, opensMs: 1400, lasts: 2600, tint: "body" }),
-    toss("grain", "center", "cone", 70, 8, 0.07, { at: 2200, opensMs: 1200, lasts: 2400, tint: "edge" }),
-    drawVortex("center", 1, 3400),
-    leave("blown", "center", 4.5, 3800, 900),
-    react("shake", 0.5, 1600, { at: 900 }),
+    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.42 }),
+    swarm("debris", "center", 260, 0.04, 2600, { at: 300, course: "pass", meters: 3.4, height: 2.2, tint: "body", trim: "edge" }),
+    swarm("leaf", "center", 60, 0.12, 2800, { at: 1700, course: "pass", meters: 3, height: 1.8, tint: "dark", trim: "body" }),
+    leave("blown", "center", 4.5, 4600, 1200),
+    react("flinch", 0.4, 300, { at: 700 }),
   ]),
   "corrupting-spores": buildZone(SPORES, "mist-out", [
     ...MUSHROOMS.flatMap(([turn, radius, height, cap, at]): EffectStep[] => [
@@ -128,15 +124,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("shake", 0.45, 1200, { at: 1900 }),
   ]),
   maelstrom: buildZone(WHIRLPOOL, "step-puddle", [
-    pour("pool", "center", 1, 2.3, 6200, { foam: 0.35, clear: 0.15, opensMs: 900 }),
-    swarm("leaf", "center", 1300, 0.08, 5600, { meters: 2.6, height: 0.8, whirls: 2, tint: "core", trim: "body", opensMs: 900 }),
-    wind("spiral", "center", 4, 1.3, 0.2, 5400, { turns: 1.2, to: 0.35, tint: "core" }),
-    wind("rings", "center", 2, 1.3, 0.26, 5400, { to: 0.45, tint: "body" }),
-    wind("rings", "center", 2, 0.75, 0.18, 5400, { to: 0.2, tint: "core" }),
-    drawVortex("center", -1, 5400),
-    ...([[600, 9, 1.5], [1700, 7, 2.2], [2800, 9, 1.7], [3900, 7, 2.1]] as const).map(([at, count, radius]) => pour("crown", "center", count, 0.45, 1400, { at, radius, foam: 1, clear: 0.3 })),
-    toss("grain", "center", "swirl", 90, 1.7, 0.07, { lasts: 4600, pull: 0.15, tint: "core" }),
-    react("shake", 0.45, 1800, { at: 700 }),
+    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.55, foam: 0.9 }),
+    ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
+    burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
+    react("shake", 0.6, 2000, { at: 900 }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
     fume("center", null, 1.9, 5600),

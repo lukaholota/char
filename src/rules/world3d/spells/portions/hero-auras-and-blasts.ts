@@ -50,11 +50,11 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", null, 2600, 700),
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
-    wind("front", "source", 3, 3.2, 0.3, 1100, { to: 1, tint: "edge", opensMs: 500 }),
+    wind("front", "source", 3, 5.5, 0.35, 1300, { to: 1, tint: "edge", opensMs: 800 }),
+    drape("cloth", "upright", "targets", 1.3, 1.9, 1200, { at: 600, motion: "sweep", bend: 3.4, opacity: 0.6, tint: "body", trim: "edge" }),
     ...(["source", "targets"] as const).map((place, index): EffectStep =>
       overgrow("whole", "weapon", 1, 3000 - index * 300, { at: 250 + index * 300, place, course: "up", glow: 1, opensMs: 900, matter: "metal" })),
-    ...([[-0.4, 550, 400, 0.16], [-0.2, 750, 400, 0.18], [0, 950, 2100, 0.24]] as const).map(([up, at, lasts, size]): EffectStep =>
-      figure("glint", "targets", size, lasts, { at, shift: [0.27, 0.22, up], tint: "body" })),
+    figure("glint", "targets", 0.46, 1900, { at: 800, shift: [0.27, 0.22, -0.05], tint: "body" }),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
   "earth-tremor": present("burst", TREMOR, [
     gather(0.16, 12),
@@ -72,6 +72,10 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
+    drape("cloth", "upright", "targets", 1.5, 2.1, 2400, { at: 500, motion: "sweep", bend: 3.4, opacity: 0.5, tint: "edge", trim: "dark" }),
+    onHit(puff("mist", "targets", 1.6, 2600, 700, { at: 400, strength: 0.6, swirl: 0.4 })),
+    onHit(puff("murk", "targets", 1.2, 2300, 600, { at: 700, strength: 0.35, swirl: -0.4 })),
+    onHit(toss("leaf", "targets", "swirl", 16, 0.7, 0.14, { at: 600, lasts: 2100, pull: 0.2, tint: "dark" })),
     overgrow("whole", "body", 0.9, 3300, { place: "source", course: "up", glow: 0, opensMs: 8000, matter: "skin" }),
     onHit(overgrow("whole", "body", 0.9, 2800, { at: 500, course: "up", glow: 0, opensMs: 7000, matter: "skin" })),
     ...([[0.2, -0.55, 3400], [0.45, -1.1, 2600], [0.7, -1.65, 1800]] as const).flatMap(([side, ahead, lasts]): EffectStep[] => [

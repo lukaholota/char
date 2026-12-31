@@ -83,6 +83,14 @@ describe("найуживаніші заклинання", () => {
     expect(findSpellPresentation("RULES_2024", "acid-splash")!.recipe).toBe("zone");
   });
 
+  it("стіна вогню горить ясно, стоїть на місці й має час вирости та згаснути", () => {
+    const rows = PRESENTED_SPELLS.flatMap((key) => EDITIONS.flatMap((ruleset) => findSpellPresentation(ruleset, key)?.steps ?? [])).flatMap((step) => (step.kind === "tongues" && step.row ? [step] : []));
+    rows.forEach((step) => {
+      expect(step).toMatchObject({ burns: "bright", place: "center" });
+      expect(step.lasts).toBeGreaterThanOrEqual(2000);
+    });
+  });
+
   it("слабкий пристрій натягує менше ниток", () => {
     const count = (isLight: boolean) => chooseSteps(COMMON_SPELLS.web, isLight, false).flatMap((step) => (step.kind === "strands" ? [step.amount] : []))[0];
     expect(count(true)).toBe(count(false) / 2);

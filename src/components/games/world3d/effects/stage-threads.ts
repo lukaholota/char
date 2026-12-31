@@ -3,10 +3,12 @@ import type { ThreadStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
-import type { ThreadPath, ThreadShape } from "./effect-threads";
+import type { ThreadMotion, ThreadPath, ThreadShape } from "./effect-threads";
 import { isWanted, listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
+/// Та сама частка життя, на якій у VERTEX ламаються burst і draw.
+const TORN_AT = 0.62;
 const TURN = Math.PI * 2;
 /// Нитки розходяться по тілу, а не сходяться в одну точку.
 const BODY_SPREAD = 0.11;
@@ -24,14 +26,15 @@ export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadSt
   if (step.way === "links") return linkTargets(stage, show, step);
   for (const { at, when } of listSpots(show, step)) {
     if (step.way === "net") holdLimbs(stage, show, step, at, when);
+    else if (step.way === "spokes" || step.way === "brow") tearOut(stage, show, step, at, when);
     else listShapes(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when));
   }
 }
 
-function spin(stage: EffectStage, { colors, isCalm }: EffectShow, step: ThreadStep, shape: ThreadShape, bornAt: number): number {
+function spin(stage: EffectStage, { colors, isCalm }: EffectShow, step: ThreadStep, shape: ThreadShape, bornAt: number, motion: ThreadMotion = step.motion): number {
   return stage.threads.spin({
-    ...shape, colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && step.motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
-    motion: isCalm && step.motion === "pull" ? "grow" : step.motion, pulse: isCalm ? 0 : step.pulse, snaps: Boolean(step.snaps) && !isCalm, glow: step.glow,
+    ...shape, colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
+    motion: isCalm && motion === "pull" ? "grow" : motion, pulse: isCalm ? 0 : step.pulse, snaps: Boolean(step.snaps) && !isCalm, glow: step.glow,
   });
 }
 
@@ -91,6 +94,31 @@ function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, 
     const knot = body.clone().add(new Vector3(Math.cos(turn), (roll() - 0.5) * 2, Math.sin(turn)).multiplyScalar(BODY_SPREAD));
     const [from, to] = step.way === "ground" ? [knot, peg] : [peg, knot];
     return { path: hang(from, to, step.sag, (roll() - 0.5) * 0.2), coil: { ...STRAIGHT, phase: roll() * TURN } };
+  });
+}
+
+/// spokes — вістря з осі тулуба на всі боки, brow — пасма з чола вгору й убік; тримаються тіла, доки не зламаються.
+function tearOut(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vector3, when: number) {
+  const isBrow = step.way === "brow";
+  stage.wait(when, () => {
+    const actor = stage.findActor(at);
+    const findHeart = () => actor?.figure.findJoint?.(isBrow ? "head" : "spine_03")?.spot.clone() ?? findBodySpot(stage, at, isBrow ? "head" : "body");
+    const heart = findHeart();
+    const torn = Array.from({ length: step.count }, (_, index) => {
+      const turn = ((index + show.roll() * 0.7) / step.count) * TURN;
+      const rise = isBrow ? 0.35 + show.roll() * 0.9 : ((index * 0.618) % 1) * 1.5 - 0.55;
+      const way = new Vector3(Math.cos(turn), rise, Math.sin(turn)).normalize();
+      const from = heart.clone().addScaledVector(way, isBrow ? 0.07 : 0.02).addScaledVector(UP, isBrow ? 0.1 : way.y * 0.22);
+      const to = from.clone().addScaledVector(way, step.radius * (0.6 + show.roll() * 0.5));
+      const coil = { radius: isBrow ? step.radius * 0.2 : 0, turns: isBrow ? 1.6 : 0, phase: show.roll() * TURN };
+      const path = hang(from, to, isBrow ? -0.12 : 0.02, (show.roll() - 0.5) * (isBrow ? 0.3 : 0.08));
+      return { path, index: spin(stage, show, { ...step, snaps: true, width: step.width * (0.7 + show.roll() * 0.6) }, { path, coil }, when, isBrow ? "draw" : "burst") };
+    });
+    stage.follow({ until: when + (step.lasts / 1000) * TORN_AT, step: () => {
+      const moved = findHeart().sub(heart);
+      const carry = (spot: Vector3) => spot.clone().add(moved);
+      torn.forEach(({ path: [from, near, far, to], index }) => stage.threads.bend(index, [carry(from), carry(near), carry(far), carry(to)]));
+    } });
   });
 }
 
