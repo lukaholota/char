@@ -16,7 +16,7 @@ const ABYSS = paint("#d7ccff", "#6a58c8", "#2e2468", "#0a0718");
 const THRALL = paint("#ffe0f6", "#c848e0", "#7a2a90", "#24082a");
 const VITRIOL = paint("#f4ffc0", "#5c8212", "#2c400c", "#141e06");
 const SEAL = paint("#fff1c2", "#ffb040", "#6a7bff", "#141a38");
-const BOND = paint("#ffffff", "#d6dee8", "#9aa8bc", "#2a3240");
+const BOND = paint("#ffffff", "#8fb4f4", "#5a7cc4", "#2a3240");
 const GLAMOUR = paint("#fff2d8", "#2f6a7a", "#c9a25a", "#142830");
 const CLOCK = paint("#fbf6e6", "#dcd2b4", "#a6a49c", "#5e5c56");
 const PHANTOM = paint("#f6eedc", "#b8a888", "#8a7c66", "#2c2620");
@@ -85,7 +85,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
   ]),
   "circle-of-power": radiate(RAMPART, "shield-block", [
     prop("shield", "metal", "center", "ground", 1, 3800, { count: 16, radius: 2.3, turn: 0, motion: "close", opensMs: 900, tint: "body", trim: "edge" }),
-    ...[0.3, 0.19, 0.12].map((size, tail) => prop("orb", "light", "center", "ground", size, 2900, { at: 900, radius: 2.45, turn: -tail * 0.13, turns: 0.5, lift: 0.75, opensMs: 300, tint: "core", trim: "edge", glow: 1 })),
+    ...Array.from({ length: 16 }, (_, index) => prop("shield", "light", "center", "ground", 1.07, 900, { at: 1000 + index * 120, radius: 2.3, turn: (index / 16) * Math.PI * 2, opensMs: 300, tint: "core", trim: "edge", glow: 1 })),
     leave("light", "center", 2.6, 3000, 700),
     lightUp("center", 1.8, 7, 2600, { at: 900 }),
   ]),
@@ -116,8 +116,8 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     ...[500, 1400, 2300].flatMap((at): EffectStep[] => [
       { ...leave("ring", "source", 4.5, 1000, 850), at },
       toss("grain", "source", "ball", 60, 4, 0.07, { at, lasts: 900, pull: 9, tint: "edge" }),
-      react("flinch", 1, 700, { at: at + 450 }),
     ]),
+    react("bend", 1, 1900, { at: 950 }),
     react("shake", 1, 1900, { at: 950 }),
     toss("grain", "targets", "ball", 45, 3, 0.07, { at: 950, lasts: 900, pull: 6, tint: "core" }),
     lightUp("targets", 1.8, 4, 500, { at: 950 }),
@@ -175,7 +175,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     pour("crown", "center", 1, 1.4, 1100, { at: 340, opensMs: 200, clear: 0.7, glow: 0.35 }),
     burst("center", "ball", 140, 9, { at: 340, lasts: 1200, pull: 7, size: 0.07, tint: "body" }),
     { ...leave("scorch", "center", 2.6, 3200, 500), at: 500 },
-    pour("pool", "center", 4, 1, 2800, { at: 600, radius: 0.35, opensMs: 600, clear: 0.55, foam: 0.35, glow: 0.2 }),
+    pour("pool", "center", 4, 1, 2800, { at: 600, radius: 0.35, opensMs: 600, clear: 0.25, foam: 0.6, glow: 0.2 }),
     ...[0, 1, 2, 3].map((index) => pour("crown", "center", 3, 0.09, 600, { at: 1250 + index * 420, radius: 0.35 + ((index * 3) % 4) * 0.35, opensMs: 100, clear: 0.6, glow: 0.15 })),
     ...[900, 1600, 2300].map((at) => toss("grain", "center", "rise", 24, 0.9, 0.09, { at, lasts: 800, pull: -0.3, tint: "body" })),
     puff("mist", "center", 3, 2300, 550, { at: 700, strength: 0.08 }),
@@ -194,8 +194,8 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     lightUp("targets", 2, 4, 500, { at: 1800 }),
   ], "curse"),
   "rarys-telepathic-bond": { ...enchant(BOND, [say("weave-hum", "targets", 0.6), say("missile-note", "targets", 0.4, { at: 300 })], [
-    thread("hand", "targets", 2, 0.035, 2900, { on: "head", sag: 0.05, opensMs: 600, glow: 1.5, pulse: 1 }),
-    thread("links", "targets", 2, 0.035, 2300, { at: 600, on: "head", sag: 0.05, opensMs: 500, glow: 1.5, pulse: 1 }),
+    thread("hand", "targets", 1, 0.018, 2900, { on: "head", sag: 0.05, opensMs: 600, glow: 1.2, pulse: 1 }),
+    thread("links", "targets", 1, 0.028, 2300, { at: 600, on: "head", sag: 0.05, opensMs: 500, glow: 1.5, pulse: 1 }),
   ]), castFrom: "palm" },
   seeming: enchant(GLAMOUR, [say("veil-fall", "targets", 0.7), say("mist-in", "targets", 0.4)], [
     double("solid", "targets", "join", [0.9, 0, 0], 1500, { size: 1.12, opensMs: 1100, glow: 0 }),
