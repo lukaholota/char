@@ -56,7 +56,7 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   ], "curse"),
   /// Сплеск думки на всю сферу, а по головах довго бігають розряди.
   "synaptic-static": present("burst", paint("#e8c6ff", "#8a3f9c", "#4a1c68", "#140a1e"), [
-    gather(0.2, 18), puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }),
+    puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }),
     burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.022 }),
     ...[120, 620].map((at) => onHit({ kind: "beam", from: "impact", at, lasts: 450, path: "jagged", along: "targets", width: 0.022, branches: 3 })),
     onHit(lick("black", "targets", 9, 0.11, 0.1, 1700, { at: 250, on: "head" })),
@@ -69,7 +69,6 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   ]),
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
-    gather(0.16, 14),
     lightUp("source", 4, 5, 600),
     lick("bright", "source", 12, 0.2, 0.12, 700, { on: "shoulders" }),
     wind("front", "source", 1, 2.4, 0.4, 800, { to: 1.1, opensMs: 500, tint: "body" }),

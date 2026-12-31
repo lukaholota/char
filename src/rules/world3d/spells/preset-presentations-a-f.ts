@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread, build, rift, double } from "./presentation-parts";
+import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, thread, build, rift, double, whirl } from "./presentation-parts";
 
 const EXILE = paint("#f1f3f8", "#98a3b8", "#3d4558", "#080a10");
 
@@ -24,12 +24,12 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" }),
   ], [say("blade-swing", "source", 0.5, { from: "start", at: 60 }), say("blade-hit", "targets", 0.6, { when: "hit" }), say("thunder-hit", "targets", 0.7, { at: 140, when: "hit" })]),
   /// Пісковий годинник: закляття чекає свого часу.
-  "contingency": enchant(paint("#fff3c8", "#e0b04a", "#4a3f9a", "#1a1430"), [say("weave-hold", "source", 0.45), say("ice-settle", "source", 0.3, { at: 500 })], [
+  "contingency": present("boon", paint("#fff3c8", "#e0b04a", "#4a3f9a", "#1a1430"), [
     thread("knot", "source", 3, 0.012, 2300, { radius: 0.17, glow: 1.2, opensMs: 600, motion: "tighten" }),
     burst("source", "ball", 14, 0.3, { at: 700, lasts: 1500, pull: 0, size: 0.018, tint: "core" }),
     lightUp("source", 1.8, 1.8, 400, { at: 1900 }),
     react("flinch", 0.3, 250, { at: 2000 }),
-  ]),
+  ], [say("weave-hold", "source", 0.45), say("ice-settle", "source", 0.3, { at: 500 })]),
   /// Хвиля пізнання розходиться підлогою, а порошинки зависають там, де є магія.
   "detect-magic": enchant(paint("#f0fbff", "#79c9d8", "#8a6ad8", "#16283a"), [say("weave-hum", "source", 0.45), say("arcane-gather", "source", 0.35, { at: 200 })], [
     leave("ring", "source", 9.1, 1500), { ...leave("ring", "source", 9.1, 1500), at: 450 }, burst("source", "ball", 54, 4.4, { lasts: 2600, pull: 3, size: 0.03, tint: "edge" }), burst("source", "rise", 26, 0.5, { at: 400, lasts: 2200, pull: 0.1, size: 0.04 }),
@@ -50,23 +50,22 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     ...[0, 260, 520].map((at) => ({ ...leave("ring", "targets", 1.4, 700), at })), toss("grain", "targets", "rise", 90, 2.1, 0.06, { lasts: 1900, pull: 0.4, tint: "body" }), puff("glow", "targets", 0.8, 1900, 700, { swirl: 0.8, strength: 0.7 }),
     burst("targets", "inward", 40, 1.5, { lasts: 900, pull: 0, tint: "core" }), lightUp("targets", 1.6, 5, 1200),
   ]),
-  "fly": enchant(paint("#ffffff", "#c4ddf6", "#6f9fd4", "#22334a"), [say("mist-out", "targets", 0.5), say("step-grass", "targets", 0.3, { at: 200 })], [
-    wind("spiral", "targets", 3, 0.6, 0.11, 2900, { to: 1.1, turns: 1, opensMs: 800, tint: "body" }),
+  "fly": present("boon", paint("#ffffff", "#c4ddf6", "#6f9fd4", "#22334a"), [
+    ...whirl("leaves", "targets", 0.7, 1.6, 2800),
     react("lift", 0.85, 2700, { at: 300 }),
     toss("grain", "targets", "fan", 28, 3.2, 0.045, { at: 250, lasts: 900, pull: 8, tint: "dark" }),
-    leave("blown", "targets", 1.3, 2600, 260),
-  ]),
+  ], [say("mist-out", "targets", 0.5), say("step-grass", "targets", 0.3, { at: 200 })]),
   /// Клітка з чистої сили: видно лише ребра прутів і спалах на кожному стику.
   "forcecage": present("zone", paint("#f4f8ff", "#c9d6e4", "#8f9bb0", "#2a303c"), [
     gather(0.16, 14),
     build("cage", "center", 3.2, 2.9, 5600, { matter: "force", opensMs: 1500, glow: 1 }), { ...lightUp("center", 1.6, 5, 420), at: 1500 },
   ], [say("arcane-hit", "center", 0.5), say("shield-glass", "center", 0.6, { at: 1300 })], 240),
   /// Око, що дивиться вперед часу.
-  "foresight": enchant(paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 }), say("spell-pass", "targets", 0.45, { at: 1000 })], [
-    lightUp("targets", 1.4, 1.8, 500),
-    double("ghost", "targets", "split", [-0.85, 0.2, 0], 2800, { at: 100, spirit: "echo", count: 2, opensMs: 500, glow: 0.8 }),
-    react("flinch", 0.9, 350, { at: 900 }),
-    burst("targets", "fan", 10, 1.6, { at: 1300, lasts: 600, pull: 3, size: 0.018, tint: "core" }),
-    double("ghost", "targets", "join", [-0.85, 0.2, 0], 900, { at: 1900, spirit: "echo", opensMs: 700, glow: 0.8 }),
-  ]),
+  "foresight": present("boon", paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [
+    double("ghost", "targets", "split", [0.8, 0.1, 0], 2100, { spirit: "ancestor", opensMs: 350, glow: 1 }),
+    burst("targets", "fan", 14, 2.4, { at: 550, lasts: 450, pull: 2, size: 0.022, tint: "dark" }),
+    react("flinch", 0.9, 350, { at: 600 }),
+    double("ghost", "targets", "join", [0.8, 0.1, 0], 900, { at: 1900, spirit: "ancestor", opensMs: 700, glow: 1 }),
+    lightUp("targets", 1.4, 1.8, 500, { at: 2500 }),
+  ], [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 }), say("spell-pass", "targets", 0.45, { at: 550 })]),
 };
