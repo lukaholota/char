@@ -1,10 +1,16 @@
-import type { EffectPresentation } from "./effect-steps";
+import type { EffectPresentation, EffectStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
-const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
-const ACID_SPLASH = buildBolt({ palette: ACID, head: "dart", width: 0.09, tailMs: 200, speed: 26, gapMs: 40, cloud: "mist", meters: 0.6, form: "fan", launch: "spell-pass", hit: "acid-hit", after: [SLICK_SPLASH] });
+const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
+  pour("crown", place, 1, size, 1250, { clear: 0.7, foam: 0.3, glow: 0.1 }),
+  pour("crown", place, 1, size * 0.62, 900, { at: 420, clear: 0.62, foam: 0.3, glow: 0.1 }),
+  pour("pool", place, 1, size * 1.2, 3000, { at: 160, opensMs: 800, clear: 0.85, foam: 0.15, glow: 0.04 }),
+];
+/// Мутна зелена рідина, а не світло.
+/// Дві краплі зливаються дорогою, тож летять найдовше, як дозволяє кидок.
+const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.135, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
 
 /// Найуживаніші закляття обох редакцій: рядок таблиці міняє лише колір, розмір і ритм.
 export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -27,7 +33,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "hand", 0.35, 650, 140, { from: "flight", swirl: 1.5, strength: 1 }),
     onHit(puff("mist", "targets", 0.9, 800, 160, { strength: 1 })), onHit(burst("targets", "fan", 34, 4.6)),
   ], [say("acid-hit", "targets", 0.75, { when: "hit" })]),
-  "acid-splash": ACID_SPLASH,
+  "acid-splash": buildBolt({ palette: ACID, head: "dart", width: 0.09, tailMs: 200, speed: 26, gapMs: 40, cloud: "mist", meters: 0.6, form: "fan", launch: "spell-pass", hit: "acid-hit", after: [ACID_DROPS, onHit(leave("slick", "targets", 1, 3000, 160)), ...splashAcid("targets", 0.62).map(onHit)] }),
   "sacred-flame": present("pillar", RADIANT, [
     gather(0.14, 12), { kind: "slash", from: "impact", at: -SHAFT_FALLS_MS, lasts: 900 + SHAFT_FALLS_MS, form: "shaft", size: 1.1, when: "hit" },
     burst("targets", "rise", 40, 2.4, { lasts: 1000, pull: -1.2, when: "hit" }), puff("glow", "targets", 0.8, 800, 160, { strength: 0.5, when: "hit" }), leave("light", "targets", 1, 1100, 160), lightUp("targets", 2.4, 4, 700),
@@ -64,8 +70,18 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.35 }),
     react("flinch", 0.6, 300, { at: 60 }),
   ], [say("necrotic-hit", "targets", 0.55)]),
-  "find-familiar": buildSummon(ARCANE, 0.9, 3, "arcane-hit"),
-  "conjure-animals": buildSummon(FOREST, 1.7, 4, "spirits-rise", [leave("roots", "center", 2.2, 3600, 800)]),
+  "find-familiar": buildArrival(paint("#fff1cf", "#a98a66", "#d9ae62", "#3a2a1c"), "arcane-hit", [
+    inscribe("paw", "chalk", "center", 0.34, 3200, { count: 5, around: 0.95, drawMs: 700, glow: 0.7 }),
+    summon("rat", "hide", "center", 0.8, 4200, { at: 700, opensMs: 800, turn: 0.9, glow: 0.25 }),
+    puff("mist", "center", 0.6, 1000, 300, { at: 300, swirl: 2.4, strength: 0.4 }), burst("center", "swirl", 40, 1.6, { lasts: 1700, pull: -0.3, tint: "core" }), leave("light", "center", 1.1, 4200, 700), lightUp("center", 2.6, 4, 1900),
+    { ...leave("dust", "center", 0.8, 3000, 300), at: 1300 }, toss("grain", "center", "ball", 26, 1.8, 0.035, { at: 1350, lasts: 700, pull: 6, tint: "edge" }),
+  ]),
+  "conjure-animals": buildArrival(paint("#e6e4da", "#7f848c", "#a9b35a", "#25262b"), "spirits-rise", [
+    ...[[-1.5, -0.7, 0], [1.5, -0.5, 160], [0, 1, 320]].map(([aside, ahead, at]): EffectStep => summon("wolf", "hide", "center", 1.5 + at / 1000, 4300, { at: 350 + at, opensMs: 900, aside, ahead, turn: aside * -0.45, glow: 0.2 })),
+    toss("leaf", "center", "swirl", 60, 3.2, 0.08, { lasts: 2400, pull: -0.2, tint: "edge" }), puff("mist", "center", 1.9, 1100, 400, { swirl: 2.4, strength: 0.5 }), burst("center", "rise", 46, 1.6, { at: 250, lasts: 1700, pull: -0.5, tint: "core" }),
+    ...[1250, 1410, 1570].map((at) => toss("grain", "center", "ball", 16, 3, 0.05, { at, lasts: 800, pull: 9, tint: "dark" })), { ...leave("dust", "center", 2.2, 3000, 300), at: 1250 },
+    lightUp("center", 2, 6, 1400), leave("roots", "center", 2.2, 4200, 800),
+  ]),
   "spiritual-weapon": present("summon", paint("#eafffb", "#39d9c0", "#12806f", "#06201c"), [
     gather(0.18, 18), circle("sigil", "center", 0.62, 4, 2, 2600), figure("sword", "center", 0.75, 2400, { motion: "swing", stands: "chest" }),
     { kind: "slash", from: "impact", at: 700, lasts: 700, form: "cut", size: 1, when: "hit" }, lightUp("center", 2, 5, 1400),
@@ -86,5 +102,5 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
 /// 2024: кислота бризкає зоною, а не в дві обрані істоти.
 export const COMMON_2024: Readonly<Record<string, EffectPresentation>> = {
-  "acid-splash": buildZone(ACID, "acid-hit", [burst("center", "ball", 70, 5, { pull: 8 }), puff("mist", "center", null, 900, 180, { strength: 0.5 }), leave("slick", "center", null, 2600, 200)]),
+  "acid-splash": buildZone(ACID, "acid-hit", [ACID_DROPS, burst("center", "ball", 70, 5, { pull: 8 }), puff("mist", "center", null, 900, 180, { strength: 0.5 }), leave("slick", "center", null, 3000, 200), ...splashAcid("center", 0.7)]),
 };

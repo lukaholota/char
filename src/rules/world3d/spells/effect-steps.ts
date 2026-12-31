@@ -86,11 +86,11 @@ export type BodyPart = "body" | "feet" | "shoulders" | "head";
 /// Обʼємні язики полумʼя, що спалахують один за одним, поки триває крок: у руці, на тілі цілі чи в осередку.
 export type TonguesStep = Moment & Condition & Place & {
   kind: "tongues"; burns: FlameMatter;
-  /// Скільки язиків за весь крок і висота одного в метрах.
+  /// Скільки язиків за весь крок (на тілі — наскільки густий вогонь) і висота одного в метрах.
   amount: number; size: number;
   /// Як далеко від місця вони спалахують, у метрах: 0.03 — на пальці, 0.25 — по тілу.
   spread: number;
-  /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї.
+  /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї, а bright тоді горить суцільно від ступень.
   on?: BodyPart;
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
@@ -113,11 +113,13 @@ export type SkinStep = Moment & Condition & {
   kind: "skin"; place: "targets" | "source";
   /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно.
   pattern: "islands" | "veins" | "whole";
+  /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск.
+  matter?: "skin" | "stone" | "bark" | "metal";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови.
   course: "spots" | "up" | "down";
   /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках.
   on: "body" | "metal" | "weapon";
-  /// Яку частку поверхні зрештою вкриє, 0..1, і як світиться край, 0..1.
+  /// Яку частку поверхні зрештою вкриє, 0..1 (для whole зі skin — наскільки щільний шар; stone, bark і metal завжди щільні), і як світиться край, 0..1.
   cover: number; glow: number;
   /// За скільки розростається; решту lasts тримається, а в кінці тане.
   opensMs: number;
@@ -180,8 +182,9 @@ export type RibbonStep = Moment & Condition & {
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
 };
-/// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом.
-export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake"; strength: number };
+/// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
+/// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts.
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake" | "lift"; strength: number };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
 export type ThreadStep = Moment & Condition & Place & {
@@ -213,7 +216,7 @@ export type ThreadStep = Moment & Condition & Place & {
 export type DoubleStep = Moment & Condition & {
   /// center — двійник заклинача стоїть в осередку зони.
   kind: "double"; place: "targets" | "source" | "center";
-  /// solid — у власному одязі, shadow — темна димна матерія барви dark з краєм body, ghost — прозорий, з яскравим обрисом.
+  /// solid — у власному одязі, shadow — темна димна матерія барви dark з краєм body, ghost — привид із диму, світиться лише край обрису.
   look: "solid" | "shadow" | "ghost";
   /// live — рухається разом із тілом, still — завмер у позі першої миті, lag — повторює її із запізненням.
   pose: "live" | "still" | "lag";
@@ -226,6 +229,8 @@ export type DoubleStep = Moment & Condition & {
   size: number;
   opensMs: number;
   glow: number;
+  /// Лише для ghost: soul — бліда душа у важкому димі, echo — змазаний слід кількох копій уздовж руху, ancestor — теплий предок за плечима. Типово ancestor для loom, інакше soul.
+  spirit?: "soul" | "echo" | "ancestor";
 };
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
@@ -274,13 +279,17 @@ export type RiftStep = Moment & Condition & Place & {
   rise: number; aside?: number;
   /// Наскільки повернутий від камери, радіани; типово 0.3.
   turn?: number;
+  /// Прохід у стіні: стоїть у її площині, на стільки метрів ближче до глядача, ніж її вісь.
+  onWall?: number;
   opensMs: number;
   glow: number;
 };
 
 /// Споруда з важких брил, що виходять із землі одна за одною, а в кінці розсипаються.
 export type StructureStep = Moment & Condition & Place & {
-  kind: "structure"; form: StructureForm; matter: "stone" | "ice";
+  kind: "structure"; form: StructureForm;
+  /// force — майже невидима сила, що блищить лише ребрами й стиками.
+  matter: "stone" | "ice" | "marble" | "force";
   /// Довжина стіни, ширина башти, сторона фортеці, діаметр купола чи отвір дверей, у метрах; tall — висота.
   meters: number; tall: number;
   opensMs: number;
@@ -288,13 +297,13 @@ export type StructureStep = Moment & Condition & Place & {
   glow: number;
 };
 
-/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується.
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг.
 export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
-export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye";
+export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad";
 /// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
 export type BodyStep = Moment & Condition & Place & {
-  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія.
-  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "smoke" | "spirit";
+  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї.
+  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil";
   tall: number;
   /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
   rise: number; aside?: number; ahead?: number; turn?: number;

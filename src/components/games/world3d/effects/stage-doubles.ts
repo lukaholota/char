@@ -2,12 +2,19 @@ import { Matrix4, Vector3 } from "three";
 import type { DoubleStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import { DoubleFigure } from "./double-figure";
+import { GhostFigure } from "./ghost-figure";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
 const CLOSES_SHARE = 0.18;
 const APPEARS_SECONDS = 0.35;
+/// Привид довше збирається з диму й довше розходиться ним.
+const GATHERS_SHARE = 0.85;
+const SCATTERS_SHARE = 0.32;
+const LONGEST_TRAIL = 1.2;
+/// Світло на землі під привидом: слабке, без кола.
+const GROUND_LIGHT = { strength: 0.5, meters: 2.2 };
 /// Пласка скибка й тінь на землі: зовсім нульова товщина зіпсувала б нормалі.
 const FLAT = 0.02;
 const LOOM_LEAN = 0.2;
@@ -30,21 +37,37 @@ export function raiseDoubles(stage: EffectStage, show: EffectShow, step: DoubleS
 function raiseDouble(stage: EffectStage, show: EffectShow, step: DoubleStep, actor: CrewActor, when: number, shift: DoubleStep["shift"]) {
   const [lasts, seed] = [step.lasts / 1000, show.roll()];
   if (step.motion === "slice") raisePane(stage, show, step, actor, when, shift);
-  let double: DoubleFigure | null = null;
+  let double: DoubleFigure | GhostFigure | null = null;
+  if (step.look === "ghost") lightGround(stage, show, step, actor, when, shift);
   stage.follow({
     until: when + lasts,
     step: (now) => {
       const age = now - when;
       if (age < 0) return;
-      if (!double) stage.base.stage.scene.add((double = new DoubleFigure(actor.figure.root, step, show.palette, seed, stage.doubleUniforms)).root);
+      if (!double) stage.base.stage.scene.add((double = createDouble(stage, show, step, actor, seed)).root);
       const { grown, shown } = findProgress(step, age, lasts, show.isCalm);
       const far = step.place === "center" ? stage.findFloor(show.center).sub(actor.spot) : new Vector3();
       const frame = buildFrame(step, actor.yaw, shift, grown);
       const offset = frame.offset.add(far);
-      double.show(placeFrame(frame, findBasis(step, actor.yaw, shift), actor.spot), [actor.spot.x + offset.x, actor.spot.y + offset.y, actor.spot.z + offset.z], actor.figure.height * step.size, shown, now);
+      const [placed, foot, height] = [placeFrame(frame, findBasis(step, actor.yaw, shift), actor.spot), actor.spot.clone().add(offset), actor.figure.height * step.size];
+      if (double instanceof GhostFigure) double.show(placed, { foot, height, along: frame.up.clone().normalize(), trail: findTrail(step, offset.clone().sub(far)) }, shown, now);
+      else double.show(placed, [foot.x, foot.y, foot.z], height, shown, now);
     },
     stop: () => double?.dispose(),
   });
+}
+
+function createDouble({ base, doubleUniforms }: EffectStage, { palette }: EffectShow, step: DoubleStep, { figure }: CrewActor, seed: number) {
+  if (step.look !== "ghost") return new DoubleFigure(figure.root, step, palette, seed, doubleUniforms);
+  return new GhostFigure(figure.root, step, palette, seed, doubleUniforms, { renderer: base.stage.renderer, camera: base.stage.rig.camera, isLight: base.quality === "light" });
+}
+
+/// Слід тягнеться туди, звідки привид прийшов.
+const findTrail = ({ motion }: DoubleStep, away: Vector3) => away.multiplyScalar(motion === "join" ? 1 : -1).clampLength(0, LONGEST_TRAIL);
+
+function lightGround(stage: EffectStage, { colors }: EffectShow, step: DoubleStep, { spot, yaw }: CrewActor, bornAt: number, shift: DoubleStep["shift"]) {
+  const at = spot.clone().add(buildFrame(step, yaw, shift, 1).offset).setY(spot.y + 0.7);
+  stage.flash.add({ ...GROUND_LIGHT, at, color: colors.body.clone().lerp(colors.core, 0.3), strength: GROUND_LIGHT.strength * (0.4 + step.glow), bornAt, lasts: step.lasts / 1000, reach: stage.flash.openReach });
 }
 
 /// Дзеркало спалахує там, звідки двійник ступить уперед.
@@ -57,7 +80,10 @@ function raisePane(stage: EffectStage, { colors, roll }: EffectShow, step: Doubl
 function findProgress({ look, opensMs, motion }: DoubleStep, age: number, lasts: number, isCalm: boolean) {
   const closing = Math.min(1, (1 - age / lasts) / CLOSES_SHARE);
   if (look === "solid" && motion !== "join") return { grown: ease(isCalm ? 1 : Math.min(age / (opensMs / 1000), closing)), shown: 1 };
-  return { grown: isCalm ? 1 : ease(age / (opensMs / 1000)), shown: Math.min(1, age / APPEARS_SECONDS) * ease(closing) };
+  const grown = isCalm ? 1 : ease(age / (opensMs / 1000));
+  if (look !== "ghost") return { grown, shown: Math.min(1, age / APPEARS_SECONDS) * ease(closing) };
+  const gathers = Math.min(lasts * SCATTERS_SHARE, Math.max(APPEARS_SECONDS, (opensMs / 1000) * GATHERS_SHARE));
+  return { grown, shown: ease(age / gathers) * ease((1 - age / lasts) / SCATTERS_SHARE) };
 }
 
 const ease = (share: number) => { const held = Math.min(1, Math.max(0, share)); return held * held * (3 - 2 * held); };
