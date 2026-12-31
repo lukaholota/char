@@ -11,10 +11,10 @@ const STRIDE = paint("#f2ffff", "#8fe0d0", "#8a9cb0", "#142628");
 const HALLOWED = paint("#fffdf0", "#ffd870", "#d8922a", "#4a3a18");
 const MIRAGE = paint("#fff2d0", "#6c9c48", "#5cc0a0", "#2c2418");
 const STRONGBOX = paint("#fff0b0", "#d8a038", "#8a5a20", "#140c04");
-const VELVET = paint("#d8b8ff", "#6a3aa8", "#3a1c60", "#08030e");
+const HUSH = paint("#e8eaee", "#a6acb6", "#767d88", "#2e323a");
 const MASONRY = paint("#f4eee0", "#b0a48c", "#7a6c58", "#2a241c");
 const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
-const QUIVER = paint("#f8ffd8", "#c8e060", "#8a9c30", "#242a0c");
+const QUIVER = paint("#e8e2d0", "#8a6238", "#b8b2a4", "#241a10");
 const VINE = paint("#d8e89a", "#86a838", "#5a4420", "#1d2a12");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
@@ -84,6 +84,7 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "far-step": conjure(STRIDE, [say("step-stone", "source", 0.7), say("spell-pass", "center", 0.7, { at: 380 })], [
     rift("slit", "light", "source", 0.9, 2.2, 1100, { from: "start", opensMs: 300 }),
     rift("slit", "void", "center", 1.1, 2.4, 1900, { opensMs: 350 }),
+    react("vanish", 1, 1200, { from: "start", at: 150, place: "source" }),
     ...(["source", "center"] as const).flatMap((place, index): EffectStep[] => {
       const moment = { from: index ? "impact" : "start" } as const;
       return [
@@ -127,10 +128,8 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     { ...lightUp("center", 2, 4, 600), at: 2300 },
     leave("pool", "center", 1.4, 3400, 700),
   ], "touch"),
-  "mordenkainens-private-sanctum": conjure(VELVET, [say("veil-fall", "center", 0.75), say("weave-hold", "center", 0.5, { at: 600 })], [
-    drape("murk", "dome", "center", 5.6, 2.8, 4600, { motion: "rise", opacity: 0.9, tint: "body", trim: "dark" }),
-    puff("murk", "center", 2.6, 4400, 900, { strength: 0.45, swirl: 0.2 }),
-    leave("pool", "center", 2.8, 4400, 900),
+  "mordenkainens-private-sanctum": conjure(HUSH, [say("veil-fall", "center", 0.75), say("weave-hold", "center", 0.5, { at: 600 })], [
+    fume("center", 2.8, 2.4, 5200, { form: "bank", opensMs: 2000, strength: 1.3 }),
   ]),
   "passwall": conjure(MASONRY, [say("step-gravel", "center", 0.7), say("heavy-thump", "center", 0.6, { at: 600 }), say("heavy-thump", "center", 0.8, { at: 1700 })], [
     build("wall", "center", 3.4, 2.6, 5600, { opensMs: 1000, glow: 0 }), rift("arch", "passage", "center", 1.5, 2.1, 4000, { at: 1300, onWall: 0.42, opensMs: 900, glow: 0.7 }),
@@ -145,17 +144,15 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.8, 4200, 900),
   ], "summon"),
   "stone-shape": conjure(MASONRY, [say("step-stone", "center", 0.8), say("blunt-hit", "center", 0.6, { at: 700 })], [
-    drape("rock", "dome", "center", 1.4, 0.9, 1900, { motion: "fade", opacity: 1, tint: "body", trim: "dark" }),
-    ...([-1, 1] as const).map((side) => limb("grasp", "spirit", "center", 1.2, 2400, { at: 150, aside: side * 0.75, turn: side * -0.9, rise: 0.25, opensMs: 800, glow: 0.7 })),
-    build("wall", "center", 1.6, 1.2, 3600, { at: 1600, opensMs: 1100, glow: 0.5 }),
-    toss("grain", "center", "inward", 50, 1, 0.1, { at: 700, lasts: 1400, pull: 3, tint: "body" }),
-    toss("grain", "center", "rise", 34, 3, 0.1, { at: 1600, lasts: 1000, pull: 9, tint: "core" }),
-    leave("cracks", "center", 1.4, 4200, 800),
+    drape("rock", "plate", "center", 2.6, 1.8, 2800, { motion: "roll", bend: 0.25, opacity: 1, tint: "body", trim: "dark" }),
+    build("wall", "center", 1.9, 1.2, 4200, { at: 600, opensMs: 2200, glow: 0 }),
+    ...[800, 1900].map((at) => toss("grain", "center", "rise", 34, 1.6, 0.08, { at, lasts: 1300, pull: 6, tint: "body" })),
+    puff("mist", "center", 1.3, 2400, 600, { at: 1400, strength: 0.5, swirl: 0.2 }),
+    leave("dust", "center", 1.6, 4200, 800),
   ], "touch"),
-  "swift-quiver": conjure(QUIVER, [say("arrow-loose", "center", 0.7), say("arrow-loose", "center", 0.6, { at: 350 }), say("arrow-loose", "center", 0.5, { at: 700 })], [
-    prop("arrow", "wood", "source", "behind", 0.9, 3600, { count: 9, radius: 0.22, motion: "open", opensMs: 700, tint: "edge", trim: "core" }),
-    ...[0, 1, 2].map((index) => prop("arrow", "light", "source", "chest", 0.9, 2900 - index * 350, { at: index * 350 + 300, lift: index * 0.22, points: "along", motion: "close", tint: "core", trim: "body", glow: 0.9, ends: "break" })),
-    ...[0, 1, 2].map((index) => toss("feather", "source", "fan", 9, 2.6, 0.12, { at: index * 350, lasts: 900, tint: "core" })),
+  "swift-quiver": conjure(QUIVER, [400, 1300, 2200].map((at) => say("arrow-loose", "center", 0.6, { at })), [
+    ...([[0.6, 0.08], [0.53, 0.18], [0.46, 0.12]] as const).map(([radius, lift]) => prop("arrow", "wood", "source", "behind", 0.75, 4200, { radius, lift, points: "down", motion: "open", tint: "body", trim: "core" })),
+    ...[400, 1300, 2200, 3100].map((at) => prop("arrow", "wood", "source", "behind", 0.75, 900, { at, radius: 0.85, lift: 0.3, motion: "spread", opensMs: 650, tint: "body", trim: "core" })),
   ], "touch"),
   "teleportation-circle": conjure(CHALK, [say("step-gravel", "center", 0.6), say("weave-hum", "center", 0.5, { at: 1500 }), say("arcane-hit", "center", 0.8, { at: 2300 })], [
     inscribe("circle", "chalk", "center", 2.3, 4400, { drawMs: 1500, lightsMs: 900, glow: 0.8 }),
