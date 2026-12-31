@@ -9,27 +9,6 @@ import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand
 
 const FULL_TURN = Math.PI * 2;
 
-const RELEASE_MS = 130;
-/// Порошинки кругами стягуються до руки, а жар між ними росте й різко спалахує, коли сила зривається.
-export const paintGather: StepPainter<"gather"> = (step, show, seed) => findAnchors({ ...step, place: "hand" }, show).map((anchor) => {
-  const random = createRandom(seed), size = step.size * findBodyScale(anchor) * 1.25, { palette } = show.presentation;
-  const motes = Array.from({ length: Math.min(40, step.motes) }, () => ({ turn: random() * FULL_TURN, reach: 1.6 + random() * 2.2, late: random() * 0.35 }));
-  return {
-    layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts + RELEASE_MS,
-    paint: (ctx, ms) => {
-      const share = Math.min(1, ms / step.lasts), shown = smooth(step.lasts + RELEASE_MS, step.lasts, ms);
-      drawShade(ctx, anchor, size * 4, palette.dark, 0.4 * share * shown);
-      drawGlow(ctx, anchor, size * (2 + share * 3), palette.body, 0.8 * share * shown);
-      drawGlow(ctx, anchor, size * (0.8 + share * 1.4), palette.core, shown * share);
-      if (share === 1) drawGlow(ctx, anchor, size * (3 + 5 * (1 - shown)), palette.core, shown);
-      for (const { turn, reach, late } of motes) {
-        const drawn = smooth(late, 1, share), far = size * reach * (1 - drawn), angle = turn + step.swirl * drawn * 3.4;
-        drawGlow(ctx, { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far }, widenThin(ctx, size * 0.5, 5), palette.core, fadeInOut(share, 1.1, 0.2, 0.2));
-      }
-    },
-  };
-});
-
 const TRAIL_PARTS = 16;
 /// Снаряд зривається з руки малим і дорогою набирає повної ваги.
 const LEAVES_HAND_SHARE = 0.55;
