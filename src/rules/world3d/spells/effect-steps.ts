@@ -66,7 +66,8 @@ export type SparksStep = Moment & Condition & Place & { kind: "sparks"; form: "b
 export type CrystalMatter = "ice" | "stone" | "molten";
 /// meters — гроно довкола цілі, а не по всій зоні; course path — хід по землі від заклинача, що кінчається гроном біля цілі.
 /// breaks — наприкінці брили розлітаються на скалки, а не просто осідають.
-export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number; course?: "path"; matter?: CrystalMatter; breaks?: boolean };
+/// course wall і pillar — стіна завдовжки meters або стовп із радіусом meters, заввишки size, з навалених брил у осередку.
+export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: number; amount: number; size: number; meters?: number; course?: "path" | "wall" | "pillar"; matter?: CrystalMatter; breaks?: boolean };
 export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze" | "cracks"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
@@ -208,8 +209,9 @@ export type SwarmStep = Moment & Condition & Place & {
 /// Стрічки повітря довкола тіла: заломлюють те, що за ними, і ловлять світло.
 export type RibbonStep = Moment & Condition & {
   kind: "ribbon"; place: "source" | "targets" | "center";
-  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо.
-  course: "rings" | "spiral" | "front" | "silk";
+  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо;
+  /// ripple — хвилі повітря: сторчові кільця, що розходяться з однієї точки до radius і пролітають turns метрів уперед.
+  course: "rings" | "spiral" | "front" | "silk" | "ripple";
   count: number; radius: number; width: number;
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
@@ -294,6 +296,8 @@ export type LiquidStep = Moment & Condition & Place & {
   /// Піна й пухирі, 0..1.
   foam: number;
   glow: number;
+  /// Барвник, що розходиться по калюжі від середини.
+  dye?: string;
 };
 
 /// Знак на самій землі: лягає за її рельєфом і зʼявляється штрих за штрихом.
@@ -357,7 +361,10 @@ export type BodyStep = Moment & Condition & Place & {
   palette?: EffectPalette;
 };
 
-export type EffectStep = BreathStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | FireworksStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Дрібне диво на самій сцені: flare — спалахують справжні вогні довкола, eyes — світяться очі заклинача, shed — бруд злітає з тіла,
+/// gust — порив бʼє в стіни й двері, steam — пара з долоні, shower — дощик іскор згори. meters — як далеко сягає.
+export type OmenStep = Moment & Condition & Place & { kind: "omen"; form: "flare" | "eyes" | "shed" | "gust" | "steam" | "shower"; meters: number };
+export type EffectStep = OmenStep | BreathStep | PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | FireworksStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 import type { FlightStep, LiquidStep } from "@/rules/world3d/spells/effect-steps";
 import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -17,11 +17,11 @@ const CROWN_LIFT = 0.75;
 /// Половина ширини й глибини одягненого тіла в частках зросту.
 const BODY_WIDE = 0.14;
 const BODY_DEEP = 0.095;
-type Look = Pick<Liquid, "clear" | "foam" | "glow" | "colors">;
+type Look = Pick<Liquid, "clear" | "foam" | "glow" | "colors"> & { dye?: Color };
 type Place = { at: Vector3; when: number };
 
 export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidStep) {
-  const look: Look = { clear: step.clear, foam: step.foam, glow: step.glow, colors: show.colors };
+  const look: Look = { clear: step.clear, foam: step.foam, glow: step.glow, colors: show.colors, dye: step.dye ? new Color(step.dye) : undefined };
   const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
   const base = { ...look, lasts, opens, size: step.size, lift: 0 };
   const bursts = show.isCalm ? 1 : Math.min(JET_BURSTS, Math.ceil(lasts / JET_SECONDS));

@@ -13,6 +13,8 @@ const AROUND = 8;
 export const FRONT_LOOPS = -1;
 /// Шовк: щільна стрічка на похиленому колі; climb — нахил (метри), знак turns — куди біжить.
 export const SILK_LOOPS = -2;
+/// Хвиля: сторчове кільце, що росте; turns — куди дивиться (кут), climb — скільки пролітає вперед, rise — висота середини.
+export const RIPPLE_LOOPS = -3;
 export type Band = { at: Vector3; bornAt: number; lasts: number; opens: number; radius: number; width: number; rise: number; climb: number; turns: number; loops: number; seed: number; tint: Color };
 
 /// Стрічка повітря має переріз лінзи, тож з ребра не зникає; сама майже прозора й лише гне світло за собою.
@@ -45,7 +47,13 @@ function shapeBand(): BufferGeometry {
 
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iLook,iPath,iTint; varying vec3 vWorld,vNormalWay,vTint; varying vec4 vFacts; varying float vPress;
 void main(){
-  vPress=iPath.w<-1.5?2.:iPath.w<0.?1.:0.; float age=uNow-iFrom.w, life=age/iLook.z; if(age<0.||life>=1.||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  vPress=iPath.w<-2.5?1.:iPath.w<-1.5?2.:iPath.w<0.?1.:0.; float age=uNow-iFrom.w, life=age/iLook.z; if(age<0.||life>=1.||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  if(iPath.w<-2.5){
+    float grown=1.-pow(1.-clamp(age/iLook.w,0.,1.),2.), s=position.x*6.2832, a=position.y*6.2832; vec3 way=vec3(sin(iPath.z),0.,cos(iPath.z)), across=vec3(way.z,0.,-way.x), out3=across*cos(s)+vec3(0.,sin(s),0.);
+    float radius=iLook.x*max(grown,.08)*(1.+.035*sin(s*5.+iTint.w*9.+age*6.));
+    vWorld=iFrom.xyz+way*iPath.y*grown+vec3(0.,iPath.x,0.)+out3*(radius+sin(a)*iLook.y*.5)+way*cos(a)*iLook.y*.12;
+    vNormalWay=normalize(way*cos(a)+out3*sin(a)*.6); vTint=iTint.rgb; vFacts=vec4(position.x*6.2832*radius,sin(a),1.,smoothstep(0.,.12,life)*(1.-smoothstep(.45,1.,life))); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); return;
+  }
   if(iPath.w<-1.5){
     float grown=clamp(age/iLook.w,0.,1.), s=position.x, a=position.y*6.2832, phase=iTint.w*11.+age*.25, turn=iTint.w*6.2832+s*sign(iPath.z)*5.+age*iPath.z*6.2832, ends=smoothstep(0.,.2,s)*smoothstep(0.,.2,1.-s);
     float radius=iLook.x*(1.+.5*pow(1.-grown,2.))*(1.+.07*sin(turn*3.+age*1.4+iTint.w*9.)), wide=iLook.y*(.2+.8*ends), twist=.9*sin(s*7.-age*1.6+iTint.w*13.), ripple=sin(a)*3.+s*15.-age*2.6;

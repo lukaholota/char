@@ -25,7 +25,7 @@ const RUNES: readonly (readonly (readonly SignPoint[])[])[] = [
 const BUILDERS: Record<SignForm, () => SignStroke[]> = {
   circle: drawTravelCircle, rune: () => placeRune(0, 0, 0, 1.6, 0, 0.075), seal: drawSeal, star: drawStar, band: drawBand, script: drawScript, paw: drawPaw,
   death: () => carveGlyph(drawSkull), discord: () => carveGlyph(drawClashingBolts), fear: () => carveGlyph(drawStaringEye), hopelessness: () => carveGlyph(drawTears),
-  insanity: () => carveGlyph(drawBrokenSpiral), pain: () => carveGlyph(drawBarbedThorns), sleep: () => carveGlyph(drawShutEyeUnderMoon), stunning: () => carveGlyph(drawWedges),
+  insanity: () => carveGlyph(drawBrokenSpiral), pain: () => carveGlyph(drawBarbedThorns), sleep: () => carveGlyph(drawShutEyeUnderMoon), stunning: () => carveGlyph(drawImpactCracks),
 };
 
 export const listSignStrokes = (form: SignForm): SignStroke[] => BUILDERS[form]();
@@ -129,12 +129,11 @@ function carveGlyph(drawHeart: () => SignStroke[]): SignStroke[] {
 }
 
 function drawSkull(): SignStroke[] {
-  const eye: SignPoint[] = [[-0.3, -0.2], [-0.11, -0.07]];
-  const jaw: SignPoint[] = [[-0.45, 0.08], [-0.27, 0.27], [-0.25, 0.6], [0.25, 0.6], [0.27, 0.27], [0.45, 0.08]];
+  const bone: SignPoint[] = [[-0.24, 0.62], [-0.26, 0.34], [-0.5, 0.2], ...traceArc(0, -0.12, 0.54, -1.57, 1.57), [0.5, 0.2], [0.26, 0.34], [0.24, 0.62], [-0.24, 0.62]];
+  const socket: SignPoint[] = [[-0.25, -0.1], [-0.19, -0.06]];
   return [
-    ...chisel(traceArc(0, -0.16, 0.5, 2.6, 6.82), [0.08, 0.08, 0.1]), ...chisel(jaw, [0.08, 0.08, 0.06]),
-    ...chisel(eye, [0.21, 0.13, 0.04]), ...chisel(mirror(eye), [0.21, 0.13, 0.04]), ...chisel([[0, 0.06], [0, 0.2]], [0.03, 0.13, 0]),
-    ...[-0.09, 0.09].flatMap((x) => chisel([[x, 0.42], [x, 0.6]], [0.07, 0.05, 0])),
+    ...chisel(bone, [0.09, 0.09, 0.03]), ...chisel(socket, [0.25, 0.23, 0]), ...chisel(mirror(socket), [0.25, 0.23, 0]),
+    ...chisel([[0, 0.08], [0, 0.22]], [0.02, 0.14, 0]), ...[-0.08, 0.08].flatMap((x) => chisel([[x, 0.42], [x, 0.6]], [0.06, 0.05, 0])),
   ];
 }
 
@@ -184,11 +183,11 @@ function drawShutEyeUnderMoon(): SignStroke[] {
   ];
 }
 
-function drawWedges(): SignStroke[] {
-  const lozenge: SignPoint[] = [[0, -0.26], [0.2, 0], [0, 0.26], [-0.2, 0], [0, -0.26]];
-  return [
-    ...[0.25, 0.75, 1.25, 1.75].flatMap((half) => chisel([findPoint(0.74, half * Math.PI), findPoint(0.34, half * Math.PI)], [0.28, 0.012, 0])),
-    ...chisel(lozenge, [0.1, 0.1, 0.05]),
-    ...[[0, -1], [1, 0], [0, 1], [-1, 0]].flatMap(([x, z]) => chisel([[x * 0.4, z * 0.4], [x * 0.7, z * 0.7]], [0.03, 0.14, 0])),
+function drawImpactCracks(): SignStroke[] {
+  const hit: SignPoint = [-0.14, 0.1];
+  const cracks: SignPoint[][] = [
+    [[-0.3, -0.3], [-0.16, -0.42], [-0.34, -0.68]], [[0.14, -0.1], [0.18, -0.34], [0.46, -0.52]], [[0.3, 0.2], [0.44, 0.1], [0.72, 0.22]],
+    [[0.04, 0.34], [0.24, 0.44], [0.26, 0.68]], [[-0.34, 0.34], [-0.3, 0.52], [-0.48, 0.62]], [[-0.44, 0.02], [-0.56, 0.14], [-0.74, 0.04]],
   ];
+  return cracks.flatMap((crack, index) => chisel([hit, ...crack], [0.2 - (index % 3) * 0.035, 0.012, 0]));
 }

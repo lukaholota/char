@@ -30,7 +30,7 @@ const PAINTS = {
   steel: paint("#ffffff", "#c9d4df", "#7c8a9a", "#262d36"), blood: paint("#ffd9d2", "#c23b3b", "#6e1414", "#260707"),
   thicket: paint("#dce8b0", "#64802f", "#34501f", "#101c0a"), tilth: paint("#fff3b8", "#6da838", "#f2b632", "#1c3a0c"),
   force: paint("#f4f6ff", "#a79bff", "#5b46d8", "#161233"), sick: paint("#f0f6b8", "#a9b03e", "#5d641c", "#23260c"),
-  dream: paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40"), pearl: paint("#ffffff", "#ece6da", "#b0a48c", "#3a352b"),
+  dream: paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40"), gall: paint("#ffc8b8", "#5c1020", "#45081a", "#17030a"), pearl: paint("#ffffff", "#ece6da", "#b0a48c", "#3a352b"),
 } as const;
 const MOTIONS = {
   rise: { form: "rise", pull: -1, speed: 2.4 }, drift: { form: "rise", pull: -0.2, speed: 0.7 }, fall: { form: "ball", pull: 9, speed: 1.6 },
@@ -65,7 +65,7 @@ const ELEMENTS: Record<string, ChoiceLook> = {
 };
 const SYMBOL_LOOKS: Record<string, ChoiceLook> = {
   death: show("smoke", "pull", "necrotic-hit", { cloud: "murk" }), discord: show("blood", "swirl", "psychic-hit"), fear: show("shade", "rise", "necrotic-hit", { cloud: "murk" }),
-  hopelessness: show("dream", "fall", "veil-fall", { cloud: "murk" }), insanity: show("shade", "swirl", "psychic-hit"), pain: show("blood", "pull", "blade-hit"),
+  hopelessness: show("dream", "fall", "veil-fall", { cloud: "murk" }), insanity: show("shade", "swirl", "psychic-hit"), pain: show("gall", "pull", "blade-hit"),
   sleep: show("dream", "drift", "heal-breath", { cloud: "mist" }), stunning: show("stone", "out", "heavy-thump"),
 };
 const SYMBOLS = Object.fromEntries(Object.entries(SYMBOL_LOOKS).map(([choice, look]) => [choice, { ...look, staging: TRIGGERED_SYMBOLS[choice] }]));
@@ -87,10 +87,10 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "control-winds": { gusts: show("air", "fan", "mist-out"), downdraft: show("steel", "fall", "blunt-hit"), updraft: show("pearl", "rise", "mist-in") },
   "gust": stageEach({ creature: show("air", "fan", "blunt-hit"), object: show("stone", "out", "blunt-hit"), harmless: show("leaf", "swirl", "mist-out") }, GUSTS),
   "control-flames": { spread: show("flame", "out", "fire-hit"), douse: show("smoke", "drift", "mist-out", { cloud: "murk" }), recolor: show("violet", "rise", "weave-hum"), images: show("amber", "swirl", "weave-hum") },
-  "shape-water": stageEach({ flow: show("water", "fan", "mist-out"), forms: show("blue", "swirl", "weave-hum"), recolor: show("violet", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) }, SHAPED_WATER),
+  "shape-water": stageEach({ flow: show("water", "fan", "mist-out"), forms: show("blue", "swirl", "weave-hum"), recolor: show("water", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) }, SHAPED_WATER),
   "mold-earth": { move: show("soil", "out", "blunt-hit"), pattern: show("soil", "swirl", "weave-hum"), terrain: show("stone", "fall", "blunt-hit") },
   "druidcraft": stageEach({ weather: show("air", "swirl", "mist-out"), bloom: show("bloom", "drift", "heal-breath"), nature: show("leaf", "fall", "step-grass"), fire: show("flame", "rise", "fire-hit") }, DRUID_SIGNS),
-  "prestidigitation": stageEach({ sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("water", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("blue", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") }, SMALL_WONDERS),
+  "prestidigitation": stageEach({ sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("soil", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("blue", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") }, SMALL_WONDERS),
   "thaumaturgy": stageEach({ voice: show("gold", "out", "thunder-hit"), fire: show("flame", "rise", "fire-hit"), tremor: show("stone", "fall", "blunt-hit"), sound: show("dream", "swirl", "thunder-hit"), doors: show("soil", "fan", "blunt-hit"), eyes: show("red", "pull", "psychic-hit") }, WONDERS),
   "create-or-destroy-water": { create: show("water", "fall", "mist-in"), destroy: show("water", "drift", "mist-out", { staging: DESTROYED_WATER }) },
   "transmute-rock": { mud: show("soil", "drift", "mist-in", { zone: { wash: "slick" } }), rock: show("stone", "fall", "blunt-hit", { staging: HARDENED_MUD }) },
