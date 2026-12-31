@@ -3,7 +3,7 @@ import { GLOW_PARS } from "./scene-depth";
 
 /// Речовина росте в просторі спокою, тож лежить на поверхні й рухається разом із нею, а не пливе по тілу.
 export const SKIN_FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform float uDaylight; ${GLOW_PARS}
-uniform float uFloor,uHeight,uRise,uLeft; uniform vec3 uCore,uEdge,uDark,uBase; uniform vec4 uShape,uSkin; uniform sampler2D uCut; uniform sampler3D uNoise; varying vec3 vWorld,vOut,vRest; varying vec2 vCut; varying float vMetal;
+uniform float uFloor,uHeight,uRise,uLeft; uniform vec3 uCore,uEdge,uDark,uBase; uniform vec4 uShape,uSkin; uniform vec3 uEyes; uniform sampler2D uCut; uniform sampler3D uNoise; varying vec3 vWorld,vOut,vRest; varying vec2 vCut; varying float vMetal;
 vec3 rollCell(vec3 p){ p=fract((p+uSkin.z*17.)*vec3(.1031,.103,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 const float CELL=.13;
 /// Коли сюди дійде: врізнобій, від ступень чи від голови.
@@ -85,7 +85,19 @@ void paintWhole(vec3 at, float up, float pixel){
   if(uShape.x>2.5) shade*=.5+.85*smoothstep(-.35,.9,dot(n,normalize(vec3(.45,.75,.35)))); if(uShape.x>4.5) tone*=mix(.35,1.35,smoothstep(-.35,.75,reflect(-eye,n).y)); else if(uShape.x<2.5) tone*=1.+.35*rim*rim;
   lay(tone*(shade+.015)+lamp*gloss*mix(uEdge,vec3(1.),.4)*(1.-groove),cover*dense,brink*brink,.45);
 }
+/// Густе чорнило: натікає на очі повʼязкою довкола голови, а з її краю повзуть патьоки.
+void paintBlindfold(vec3 at, float pixel){
+  vec2 p=vec2(atan(at.x,at.z-uEyes.y+.08*uEyes.z)*.09,(at.y-uEyes.x)/uEyes.z), broad=texture(uNoise,at*3.1+uSkin.z).rg; if(p.y>.08||p.y<-.34||length(at.xz-vec2(0.,uEyes.y-.08*uEyes.z))>(p.y>-.13?.16:.21)*uEyes.z) discard;
+  float high=.044+(broad.r-.5)*.036, deep=min(high-p.y,p.y-mix(high,-.034+(broad.g-.5)*.03,smoothstep(0.,.3,uRise)));
+  for(int i=-1;i<2;i++){ float column=floor(p.x/.034)+float(i); vec3 dice=rollCell(vec3(column,3.,7.)); float ran=smoothstep(.12+.3*dice.z,1.,uRise), tip=-.02-(.03+.26*dice.y*dice.y)*ran, wide=(.0065+.0065*dice.x)*smoothstep(0.,.2,ran)*(1.+.45*smoothstep(tip+.03,tip,p.y));
+    float run=wide-length(p-vec2((column+.5+(dice.x-.5)*.6)*.034+sin(p.y*70.+dice.z*6.)*.0014,clamp(p.y,tip,0.))), near=max(.012-abs(deep-run),0.)/.012; deep=max(deep,run)+near*near*.003; }
+  float thick=clamp(deep/.009,0.,1.), swell=(sqrt(1.-(1.-thick)*(1.-thick))+.35*texture(uNoise,vec3(p.x*5.,p.y*2.2+uTime*.05*uSkin.w,uSkin.z)).g)*.0045, cover=smoothstep(-.4,.6,deep/max(pixel,1e-4));
+  vec3 n=faceEye(), right=dFdx(vWorld), above=dFdy(vWorld), across=cross(above,n), along=cross(n,right); float area=dot(right,across); n=normalize(abs(area)*n-sign(area)*(dFdx(swell)*across+dFdy(swell)*along)); if(cover<.01) discard;
+  vec3 eye=normalize(cameraPosition-vWorld), shade=readShade(n); vec4 lit=readLight(vWorld+n*.2); float skim=pow(1.-max(dot(n,eye),0.),3.);
+  vec3 shine=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),110.)*lit.a+(lit.rgb+uFogNear)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),60.);
+  lay(uDark*.5*shade+shine*.45+uBase*shade*skim*.6,cover,0.,0.);
+}
 void main(){
   vec3 at=vRest*uSkin.y; float up=clamp((vWorld.y-uFloor)/uHeight,0.,1.), pixel=length(fwidth(at)); if(texture2D(uCut,vCut).a<.5||(uSkin.x>.5&&vMetal<.5)) discard;
-  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
+  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>6.5) paintBlindfold(at,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
 }`;

@@ -3,23 +3,44 @@ import type { ReactStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
+import { VanishFigure } from "./vanish-figure";
 
 /// Гра вже штовхає тіло в мить удару; здриг від чар іде слідом, інакше один з'їв би другий.
 const AFTER_BLOW = 0.06;
 const FLINCH = { stop: 0.07, kick: 0.16, bendsFrom: 0.5 };
 const SHAKE = { every: 0.19, stop: 0.05, kick: 0.055 };
+/// Частка життя, але не довше за повільне розсипання: коротке зникнення не з'їдає саму відсутність.
+const VANISH = { share: 0.3, longest: 0.45 };
 const BLACK = new Color(0, 0, 0);
 
 export function startleBody(stage: EffectStage, show: EffectShow, step: ReactStep) {
   for (const { at, when } of listSpots(show, step)) {
     const actor = stage.findActor(at);
     if (!actor) continue;
-    if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
+    if (step.motion === "vanish") hideBody(stage, show, step, actor, when);
+    else if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
     else if (step.motion === "lift") {
       if (!show.isCalm) stage.wait(when, () => lift(stage, actor, step));
     } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
     else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
   }
+}
+
+/// Зміни лежать у самій постаті, тож повернення живе в stop: його кличуть і кінець показу, і скасування, і прибирання сцени.
+function hideBody(stage: EffectStage, show: EffectShow, step: ReactStep, { figure, spot }: CrewActor, when: number) {
+  const lasts = step.lasts / 1000;
+  const turn = show.isCalm ? 0.001 : Math.min(VANISH.longest, lasts * VANISH.share);
+  let body: VanishFigure | null = null;
+  stage.follow({
+    until: when + lasts,
+    step: (now) => {
+      const age = now - when;
+      if (age < 0) return;
+      body ??= new VanishFigure(figure.root, { floor: spot.y, height: figure.height, edge: show.palette.edge, isFromTop: step.course === "down", uniforms: stage.skinUniforms });
+      body.hide(Math.min(1, age / turn, (lasts - age) / turn));
+    },
+    stop: () => body?.dispose(),
+  });
 }
 
 function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {

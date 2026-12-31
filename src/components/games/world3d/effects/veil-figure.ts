@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
+import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, MathUtils, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
 import type { EffectPalette, SkinStep, VeilStep } from "@/rules/world3d/spells/effect-steps";
 import { COSTUME_KINDS } from "../hero/costume-material";
 import { SKIN_FRAGMENT } from "./skin-paint";
@@ -6,7 +6,7 @@ import { SKIN_FRAGMENT } from "./skin-paint";
 const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
 /// Порядок збігається з номерами у skin-paint.ts.
-const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores"] as const;
+const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold"] as const;
 const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down", "hand"];
 export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
@@ -15,8 +15,7 @@ const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 /// Прозорість самих матеріалів героя не чіпаємо — вони спільні для всіх фігур.
 export class VeilFigure {
   private readonly uniforms;
-  /// Для тіл без вирізу: білий піксель нічого не відкидає, а порожня текстура three прозора.
-  private readonly whole = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  private readonly whole = paintWhitePixel();
   private readonly material: ShaderMaterial;
   /// Постать із картинки закінчується там, де закінчується малюнок, тож і накладка вирізана ним.
   private readonly cutouts = new Map<Texture, ShaderMaterial>();
@@ -25,7 +24,6 @@ export class VeilFigure {
 
   constructor(private readonly root: Object3D, floor: number, height: number, palette: EffectPalette, coat?: VeilStep["coat"], private readonly change?: SkinChange) {
     this.uniforms = { uFloor: { value: floor }, uHeight: { value: height }, uRise: { value: 0 }, uLeft: { value: 1 }, uCoat: { value: coat ? COATS.indexOf(coat) + 1 : 0 }, uCore: { value: new Color(palette.core) }, uEdge: { value: new Color(palette.body) }, ...(change ? this.listSkinUniforms(change, height, palette) : {}) };
-    this.whole.needsUpdate = true;
     this.material = this.buildMaterial(this.whole);
     this.coverNew();
   }
@@ -35,15 +33,16 @@ export class VeilFigure {
     this.root.traverse((part) => { if (part instanceof Mesh && part.visible) bodies.push(part); });
     const isMetal = step.on === "metal" && bodies.some(hasMetal);
     const tallest = Math.max(...bodies.filter((body) => body instanceof SkinnedMesh).map(measureHeight), 0);
+    const scale = step.on === "weapon" || !tallest ? 1 : height / tallest;
     return {
-      ...uniforms, uShape: { value: new Vector4(PAINTS.indexOf(findPaint(step)), COURSES.indexOf(step.course), step.cover, step.glow) },
+      ...uniforms, uEyes: { value: findEyes(bodies, height, scale) }, uShape: { value: new Vector4(PAINTS.indexOf(findPaint(step)), COURSES.indexOf(step.course), step.cover, step.glow) },
       /// Моделі бестіарію виліплені не в метрах: візерунок міряється зростом постаті.
-      uSkin: { value: new Vector4(isMetal ? 1 : 0, step.on === "weapon" || !tallest ? 1 : height / tallest, seed, isCalm ? 0 : 1) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
+      uSkin: { value: new Vector4(isMetal ? 1 : 0, scale, seed, isCalm ? 0 : 1) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
     };
   }
 
   private buildMaterial(cut: Texture): ShaderMaterial {
-    return new ShaderMaterial({ uniforms: { ...this.uniforms, uCut: { value: cut } }, vertexShader: VERTEX, fragmentShader: this.change ? SKIN_FRAGMENT : FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+    return new ShaderMaterial({ uniforms: { ...this.uniforms, uCut: { value: cut } }, vertexShader: VEIL_VERTEX, fragmentShader: this.change ? SKIN_FRAGMENT : FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   }
 
   /// rise 0–1 — доки піднялася пелена, 1–2 — як вона тане; left — скільки контуру лишається.
@@ -85,8 +84,8 @@ export class VeilFigure {
   /// Ближче чи далі від камери фігура перевдягається в іншу деталізацію: нові меші теж під пелену.
   private coverNew() {
     this.root.traverse((part) => {
-      if (!(part instanceof Mesh) || part.material instanceof ShaderMaterial && "uCut" in part.material.uniforms || this.skins.has(part)) return;
-      this.skins.set(part, part.geometry instanceof InstancedBufferGeometry || !this.isChanged(part) ? null : this.copyBody(part));
+      if (!(part instanceof Mesh) || isOverlay(part) || this.skins.has(part)) return;
+      this.skins.set(part, part.geometry instanceof InstancedBufferGeometry || !this.isChanged(part) ? null : copyBody(part, this.findMaterial(part), 7));
     });
   }
 
@@ -109,32 +108,44 @@ export class VeilFigure {
     this.cutouts.set(map, cutout);
     return cutout;
   }
-
-  private copyBody(body: Mesh): Mesh {
-    const material = this.findMaterial(body);
-    const copy = body instanceof SkinnedMesh ? new SkinnedMesh(body.geometry, material) : new Mesh(body.geometry, material);
-    if (copy instanceof SkinnedMesh && body instanceof SkinnedMesh) {
-      copy.bindMode = body.bindMode;
-      copy.bind(body.skeleton, body.bindMatrix);
-      copy.boundingSphere = body.boundingSphere;
-    }
-    Object.assign(copy, { matrixWorld: body.matrixWorld, matrixWorldAutoUpdate: false, matrixAutoUpdate: false, frustumCulled: false, renderOrder: 7 });
-    body.parent!.add(copy);
-    return copy;
-  }
 }
 
-const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" ? "veins" : on === "body" ? "sores" : "rust";
+export const isOverlay = ({ material }: Mesh) => material instanceof ShaderMaterial && "uCut" in material.uniforms;
+
+/// Накладка ділить із тілом форму, скелет і місце; відрізняється лише фарбою.
+export function copyBody(body: Mesh, material: ShaderMaterial, renderOrder: number): Mesh {
+  const copy = body instanceof SkinnedMesh ? new SkinnedMesh(body.geometry, material) : new Mesh(body.geometry, material);
+  if (copy instanceof SkinnedMesh && body instanceof SkinnedMesh) {
+    copy.bindMode = body.bindMode;
+    copy.bind(body.skeleton, body.bindMatrix);
+    copy.boundingSphere = body.boundingSphere;
+  }
+  Object.assign(copy, { matrixWorld: body.matrixWorld, matrixWorldAutoUpdate: false, matrixAutoUpdate: false, frustumCulled: false, renderOrder });
+  body.parent!.add(copy);
+  return copy;
+}
+
+/// Для тіл без вирізу: білий піксель нічого не відкидає, а порожня текстура three прозора.
+export const paintWhitePixel = () => Object.assign(new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { needsUpdate: true });
+
+const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" ? pattern : on === "body" ? "sores" : "rust";
 const hasMetal = ({ geometry }: Mesh) => {
   const kinds = geometry.getAttribute("kind");
   return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));
 };
+const USUAL_EYES = { high: 0.93, ahead: 0.09, apart: 0.032 };
+/// Висота очей, їхній винос уперед і розмір голови проти людської, у метрах спокою.
+function findEyes(bodies: readonly Mesh[], height: number, scale: number): Vector3 {
+  const center = bodies.map(({ geometry }) => geometry.getAttribute("eyeCenter")).find(Boolean);
+  if (!center) return new Vector3(height * USUAL_EYES.high, USUAL_EYES.ahead, 1);
+  return new Vector3(center.getY(0) * scale, center.getZ(0) * scale, MathUtils.clamp((Math.abs(center.getX(0)) * scale) / USUAL_EYES.apart, 0.8, 1.6));
+}
 function measureHeight({ geometry }: Mesh): number {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   return geometry.boundingBox!.max.y - geometry.boundingBox!.min.y;
 }
 
-const VERTEX = /* glsl */ `#include <common>
+export const VEIL_VERTEX = /* glsl */ `#include <common>
 #include <skinning_pars_vertex>
 attribute float kind; varying vec3 vWorld,vOut,vRest; varying vec2 vCut; varying float vMetal;
 void main(){ vCut=uv; vRest=position; vMetal=${METALS.map((kind) => `(abs(kind-${kind}.)<.5)`).join("||")}?1.:0.;

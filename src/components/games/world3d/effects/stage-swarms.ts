@@ -44,8 +44,8 @@ export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonSt
 
 const WALL_METERS = 1.8;
 function pushFront(stage: EffectStage, show: EffectShow, step: RibbonStep) {
-  const { roll, colors, volume, towards, isCalm } = show;
-  const turn = volume ? (volume.yaw ?? 0) * (Math.PI / 180) : Math.atan2(towards.x, towards.z);
+  const { roll, colors, towards, isCalm } = show;
+  const turn = Math.atan2(towards.x, towards.z);
   for (const { at, when } of listSpots(show, step)) for (let index = 0; index < step.count; index += 1) {
     const late = isCalm ? 0 : index * 0.09;
     stage.bands.wind({

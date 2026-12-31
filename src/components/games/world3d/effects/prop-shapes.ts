@@ -56,6 +56,8 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   rune: () => [["main", bar(0.09, 1, 0.09)], ["main", bar(0.085, 0.42, 0.085).rotateZ(-0.85).translate(0.16, 0.3, 0)], ["main", bar(0.085, 0.42, 0.085).rotateZ(-0.85).translate(0.16, 0.02, 0)]],
   chevron: () => [["main", cutPlate([[-0.11, 0], [-0.11, 0.52], [-0.28, 0.52], [0, 1], [0.28, 0.52], [0.11, 0.52], [0.11, 0]], 0.07)]],
   bone: () => [["main", turnProfile([[0, -0.4], [0.06, -0.38], [0.045, -0.25], [0.036, 0], [0.045, 0.25], [0.06, 0.38], [0, 0.4]], 14)], ...[0.42, -0.42].flatMap((up) => [0.05, -0.05].map((side): Part => ["main", ball(0.072).translate(side, up, 0)]))],
+  /// Половина обруча: дві такі, зійшовшись із боків, замикаються застібками.
+  band: () => [["main", bendHalf([-0.06, 0.06], 0.482, 0.03)], ...[-0.067, 0.052].map((low): Part => ["trim", bendHalf([low, low + 0.015], 0.5, 0.05)]), ...[-1, 1].map((side): Part => ["trim", bar(0.055, 0.16, 0.07).translate(side * 0.475, 0, 0.035)])],
 
   plate: () => [["main", shell(16, 14, (u, v) => placeBreast(u, v, 1), 0.07)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(16, 2, (u, v) => raise(placeBreast(u, 0.9 + v * 0.1, 1.04), 0.03), 0.06)], ["trim", shell(2, 14, (u, v) => raise(placeBreast(0.47 + u * 0.06, v, 1), 0.035), 0.05)]],
   slab: () => [["main", hewBlock(1, 0.8, 1)], ["main", hewBlock(0.62, 0.5, 0.7).rotateY(0.4).translate(-0.1, 0.42, 0.05)]],
@@ -87,6 +89,11 @@ function wrapGrip(length: number, radius: number): BufferGeometry {
   const rows = 9;
   return turnProfile(Array.from({ length: rows * 2 + 1 }, (_, at) => [radius * (at % 2 ? 1 : 0.86), (at / (rows * 2) - 0.5) * length] as const), 14);
 }
+
+const bendHalf = ([low, high]: readonly [number, number], reach: number, thick: number) => shell(40, 2, (u, v) => {
+  const turn = (u - 0.5) * Math.PI;
+  return [Math.sin(turn) * reach, low + v * (high - low), Math.cos(turn) * reach * 0.86];
+}, thick);
 
 /// Лезо: ромб у перерізі, з ребром посередині. Рівень — [висота, півширина, півтовщина].
 function loft(rings: readonly (readonly [number, number, number])[], from: number): BufferGeometry {
