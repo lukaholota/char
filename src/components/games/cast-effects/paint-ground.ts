@@ -467,8 +467,8 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
   const stems = vines.map(({ points, bornAt }) => ({ points: points.slice(0, 6), bornAt }));
   return (ctx, ms) => {
     const kept = smooth(step.lasts, step.lasts - 700, ms);
-    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 2.2, 4, 0.26 * kept], [palette.dark, step.width * 1.1, 2.4, kept], [palette.edge, step.width * 0.7, 1.4, kept]]);
-    strokeGrown(ctx, stems, ms, 650, [[palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [palette.body, step.width * 0.45, 0.9, 0.8 * kept]]);
+    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 2.2, 4, 0.26 * kept], [palette.dark, step.width * 1.1, 2.4, kept], [mixColors(palette.edge, palette.body, 0.5), step.width * 0.7, 1.4, kept]]);
+    strokeGrown(ctx, stems, ms, 650, [[palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [mixColors(palette.body, palette.core, 0.6), step.width * 0.45, 0.9, 0.9 * kept]]);
     for (const { buds, bornAt } of vines) for (const bud of buds) {
       const grown = easeOut((ms - bornAt - bud.bornAt) / 260);
       if (grown <= 0) continue;
@@ -553,7 +553,7 @@ type SurfaceStep = StepOf<"surface">;
 /// Стіна згори — це товста смуга з тінню від висоти, купол — круг із бліком, плита лежить пласко.
 export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => {
   const isBody = step.place !== "center", palette = show.presentation.palette, random = createRandom(seed + anchor.index);
-  const field = step.form === "upright" && !isBody && show.field?.shape === "line" ? show.field : null, scale = isBody ? anchor.radius / 0.5 : 1;
+  const line = !isBody && show.field?.shape === "line" ? show.field : null, field = step.form === "upright" ? line : null, scale = isBody ? anchor.radius / 0.5 : 1;
   const parts = Array.from({ length: step.count }, (_, index) => ({ turn: step.turn + index / step.count * Math.PI * 2, variant: Math.floor(random() * 4), shift: random() }));
   const paint = (ctx: CanvasRenderingContext2D, ms: number) => {
     const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * Math.min(1, step.opacity + 0.25);
@@ -564,7 +564,8 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
       const away = step.radius * scale * (step.motion === "close" ? mix(2, 1, opened) : 1), angle = turn + (step.motion === "sweep" || step.motion === "roll" ? opened * 1.6 : 0);
       const middle = { x: anchor.x + Math.cos(angle) * away, y: anchor.y + Math.sin(angle) * away };
       const width = step.width * scale * opened, along = angle + Math.PI / 2, start = { x: middle.x - Math.cos(along) * width / 2, y: middle.y - Math.sin(along) * width / 2 };
-      if (step.form === "plate" && step.look === "rock") { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: along }, palette, shown); continue; }
+      if (step.form === "plate" && step.look === "rock") { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: line?.angle ?? along }, palette, shown); continue; }
+      if (step.form === "plate" && line) { drawWallStrip(ctx, line.origin, { ...step, width: line.meters * opened, height: 0 }, line.angle, palette, shown, ms, variant, step.height * scale); continue; }
       drawWallStrip(ctx, start, { ...step, width, height: step.form === "plate" ? 0 : step.height * scale }, along, palette, shown, ms, variant, step.form === "plate" ? step.height * scale : undefined);
     }
   };

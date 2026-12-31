@@ -50,7 +50,7 @@ function scatterPuffs({ opensMs, look }: CloudStep, field: CastField, seed: numb
   const random = createRandom(seed), area = measureArea(field), isFine = look === "jet" || look === "frost";
   /// Вузька смуга лишається смугою: клуби не товщі за неї.
   const grain = field.shape === "line" ? field.width * 0.55 : 0;
-  const count = Math.round(Math.min(MOST_PUFFS, Math.max(9, grain ? area / grain ** 2 : area * 0.85)));
+  const count = Math.round(Math.min(MOST_PUFFS, Math.max(isFine ? 22 : 9, grain ? area / grain ** 2 : area * 0.85)));
   const size = (grain || Math.sqrt(area / count)) * (isFine ? 2.3 : 2.7);
   return scatterField(field, count, random, size * 0.3).map((spot) => ({
     ...spot, bornAt: opensMs * findFrontTime(spot.share), size: size * (0.75 + random() * 0.55), turn: random() * Math.PI * 2, drift: random() - 0.5, variant: Math.floor(random() * 4),

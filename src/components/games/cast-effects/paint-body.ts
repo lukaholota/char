@@ -54,6 +54,23 @@ function drawFacet(ctx: CanvasRenderingContext2D, { x, y, radius, angle }: Spot 
   ctx.restore();
 }
 
+/// Розтин — рвана щілина з гострими кінцями й темним нутром: рівна риска читалася паличкою.
+const TEAR = [[-1, 0, 0], [-0.74, 0.05, 0.03], [-0.52, 0.03, 0.09], [-0.3, 0.13, 0.04], [-0.08, 0.08, 0.14], [0.14, 0.17, 0.07], [0.33, 0.06, 0.12], [0.55, 0.09, 0.02], [0.78, 0.02, 0.05], [1, 0, 0]];
+function drawTear(ctx: CanvasRenderingContext2D, { long, drawn, closed }: { long: number; drawn: number; closed: number }, palette: EffectPalette, alpha: number): void {
+  const reached = mix(-1, 1, drawn), wide = long * (1 - closed * 0.85), bend = (along: number) => long * 0.07 * Math.sin(along * 2.6);
+  const parts = TEAR.map(([along, over, under]) => ({ along: Math.min(along, reached), over, under }));
+  const above = parts.map(({ along, over }) => ({ x: along * long, y: bend(along) - over * wide })), below = parts.map(({ along, under }) => ({ x: along * long, y: bend(along) + under * wide }));
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = palette.dark;
+  ctx.beginPath();
+  tracePath(ctx, [...above, ...below.reverse()]);
+  ctx.fill();
+  ctx.restore();
+  strokeGlowLine(ctx, [above], { width: widenThin(ctx, 0.05, 1.5), palette, alpha });
+  strokeGlowLine(ctx, [below], { width: widenThin(ctx, 0.025, 0.9), palette, alpha: alpha * 0.7 });
+}
+
 /// Чуже плетіння крутиться біля того, хто чаклує; риска перетинає його — і дві половини розходяться, розпускаючи нитки.
 export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
   const target = show.marks[0], spot = target ?? { ...show.aim, radius: 0.75, key: AIM_KEY, impactAt: show.schedule.impact };
@@ -90,8 +107,7 @@ export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
       if (since >= 0) {
         ctx.rotate(cut);
         strokeGlowLine(ctx, loose.map(({ along, side, bend }) => [{ x: along * size, y: side * apart * size * 0.42 }, { x: (along + bend * 0.2) * size, y: side * size * (apart * 0.2 + 0.08) }, { x: (along + bend * 0.5) * size, y: side * apart * size * 0.02 }]), { width: widenThin(ctx, 0.025, 0.9), palette: foreign, alpha: alpha * 0.8 });
-        const drawn = easeOut(since / 90), length = size * 1.55;
-        strokeGlowLine(ctx, [[{ x: -length, y: 0 }, { x: mix(-length, length, drawn), y: 0 }]], { width: widenThin(ctx, 0.11, 3), palette, alpha: smooth(620, 140, since) });
+        drawTear(ctx, { long: size * 1.5, drawn: easeOut(since / 90), closed: smooth(140, 560, since) }, palette, smooth(620, 200, since));
       }
       ctx.restore();
     },

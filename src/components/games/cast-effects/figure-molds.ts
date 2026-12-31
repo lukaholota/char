@@ -29,9 +29,9 @@ export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
   for (const side of SIDES) {
     const kick = side * stir * 0.12;
     carveTube(ctx, [[-0.46, side * 0.13], [-0.62 - kick, side * 0.2], [-0.76 - kick, side * 0.18]], [0.15, 0.07], 0.26);
-    carveTube(ctx, [[0.02, side * 0.12], [0.2 + kick, side * 0.24], [0.36 + kick, side * 0.24]], [0.13, 0.07], 0.26);
+    carveTube(ctx, [[0, side * 0.12], [0.13 + kick, side * 0.19], [0.25 + kick, side * 0.17]], [0.13, 0.08], 0.26);
   }
-  for (const [index, sway] of [-0.08, 0.02, 0.12].entries()) carveTube(ctx, [[-0.6, 0], [-0.78, sway * 0.6 + stir * 0.08], [-0.99 + index * 0.05, sway + stir * 0.2]], [0.12, 0.03], 0.18 + index * 0.07);
+  for (const [index, sway] of [-0.08, 0.02, 0.12].entries()) carveTube(ctx, [[-0.6, 0], [-0.78, sway * 0.6 + stir * 0.08], [-0.99 + index * 0.05, sway + stir * 0.2]], [0.13, 0.03], 0.1 + index * 0.05);
   carveMound(ctx, [-0.22, 0], [0.42, 0.205], 0.68);
   for (const side of SIDES) carveMound(ctx, [-0.43, side * 0.07], [0.22, 0.17], 0.76, side * 0.2);
   carveMound(ctx, [-0.02, 0], [0.2, 0.225], 0.74);
@@ -45,12 +45,12 @@ export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
     carveMound(ctx, mixAt(poll, nose, 0.98), [0.055, 0.07], 0.62);
     for (const side of SIDES) carveSpike(ctx, [poll[0] + 0.03, poll[1] + side * 0.07], [poll[0] - 0.08, poll[1] + side * 0.16], 0.08, 0.9);
     for (const side of SIDES) carveMound(ctx, [nose[0] - 0.01, nose[1] + side * 0.028], [0.02, 0.013], 0.1);
-    /// Грива — густі пасма впереміш, що спадають на один бік.
-    for (const [share, long, height] of [[0, 0.12, 0.12], [0.13, 0.17, 0.3], [0.27, 0.13, 0.16], [0.4, 0.2, 0.34], [0.53, 0.15, 0.18], [0.66, 0.19, 0.32], [0.79, 0.12, 0.16], [0.92, 0.15, 0.3]] as const) {
-      const root: At = [mix(0.06, 0.52, share), mix(0.08, 0.17, Math.sin(share * Math.PI * 0.7)) + nod];
+    /// Грива темна й суцільна вздовж хребта шиї, рваний лише її край: ясні пасма читалися смугами.
+    for (const [share, long, height] of [[0, 0.07, 0.14], [0.13, 0.12, 0.25], [0.27, 0.08, 0.16], [0.4, 0.14, 0.27], [0.53, 0.09, 0.15], [0.66, 0.13, 0.25], [0.79, 0.07, 0.14], [0.92, 0.1, 0.22]] as const) {
+      const root: At = [mix(0.02, 0.52, share), mix(0.03, 0.12, Math.sin(share * Math.PI * 0.7)) + nod];
       carveTube(ctx, [root, [root[0] - 0.04, root[1] + long * 0.6], [root[0] - 0.12, root[1] + long + stir * 0.03]], [0.13, 0.05], height);
     }
-    carveTube(ctx, [mixAt(poll, nose, 0.3), poll, [0.42, 0.13 + nod]], [0.03, 0.07], 0.2);
+    carveTube(ctx, [mixAt(poll, nose, 0.3), poll, [0.42, 0.11 + nod]], [0.03, 0.08], 0.12);
   });
 };
 
