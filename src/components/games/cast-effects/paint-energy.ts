@@ -19,7 +19,7 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
   if (look === "stream") return paintStream(step, show, seed);
   if (!show.source) return [];
   const { palette } = show.presentation;
-  return (step.course === "back" ? listReturns(step, show, show.source) : listShots(step, show, show.source)).map(({ start, goal, flightMs, side, startsAt }, index): Painting => {
+  const shots = (step.course === "back" ? listReturns(step, show, show.source) : listShots(step, show, show.source)).map(({ start, goal, flightMs, side, startsAt }, index): Painting => {
     const findPoint = planPath(step, start, goal, side, seed + index);
     const fullWidth = step.width * 1.45, lasts = flightMs + step.tailMs;
     return {
@@ -40,7 +40,33 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
       },
     };
   });
+  return [...shots, ...markHits(step, show, seed)];
 };
+
+/// Скільки слідів лишає заряд на самій цілі та який завширшки кожен проти фігури.
+const HIT_TRACES: Partial<Record<StepOf<"flight">["head"], { count: number; size: number }>> = { dart: { count: 3, size: 0.42 }, void: { count: 1, size: 0.8 } };
+const TRACE_MS = 1300;
+/// Ледь видна підпалина з боку удару: край ще жевріє, а тоді все згасає.
+function markHits({ head }: StepOf<"flight">, { marks, towards, presentation: { palette } }: CastShow, seed: number): Painting[] {
+  const trace = HIT_TRACES[head];
+  if (!trace) return [];
+  return marks.filter(({ isHurt }) => isHurt).map((mark, index): Painting => {
+    const random = createRandom(seed + index * 7), spots = Array.from({ length: trace.count }, (_, spot) => ({ turn: towards + Math.PI + (trace.count > 1 ? (spot - 1) * 0.95 : 0) + (random() - 0.5) * 0.5, far: mark.radius * (0.35 + random() * 0.25), angle: random() * 6, size: mark.radius * trace.size * (0.85 + random() * 0.4) }));
+    return {
+      layer: "top", startsAt: mark.impactAt, lasts: TRACE_MS,
+      paint: (ctx, ms) => {
+        const left = smooth(0, 60, ms) * smooth(TRACE_MS, 350, ms), heat = smooth(TRACE_MS * 0.6, 80, ms);
+        for (const [spot, { turn, far, angle, size }] of spots.entries()) {
+          const at = { x: mark.x + Math.cos(turn) * far, y: mark.y + Math.sin(turn) * far };
+          drawGlow(ctx, at, size * 1.9, palette.edge, 0.55 * heat);
+          stampSprite(ctx, findSprite("blot", spot + seed, [palette.dark, palette.dark]), { ...at, size: size * 1.15, angle, stretch: 0.75, alpha: 0.6 * left });
+          stampSprite(ctx, findSprite("mist", spot, [palette.body, palette.core]), { ...at, size: size * 0.7, angle, stretch: 0.6, alpha: 0.8 * heat });
+        }
+      },
+    };
+  });
+}
+
 
 interface Shot { start: Spot; goal: Spot; flightMs: number; side: number; startsAt: number }
 

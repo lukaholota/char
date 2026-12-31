@@ -61,7 +61,7 @@ describe("малювання кроків постановки на пласкі
       const name = LOOK_FIELDS.map((field) => String(Reflect.get(step, field) ?? "")).join(" ");
       if (!looks.has(name)) looks.set(name, [key, step]);
     }
-    const fireball = buildShow("RULES_2014", "fireball"), unseen: string[] = [];
+    const single = buildShow("RULES_2014", "fireball"), fireball = { ...single, marks: [...single.marks, { ...single.marks[0], key: "creature-2", x: 9 }] }, unseen: string[] = [];
     for (const [name, [key, step]] of looks) {
       let strokes = 0;
       const ctx = new Proxy(createCheckedContext(), { get: (own, call: string) => { if (["drawImage", "fill", "stroke", "fillRect", "putImageData"].includes(call)) strokes++; return Reflect.get(own, call); } });
@@ -77,7 +77,7 @@ describe("малювання кроків постановки на пласкі
   }, 60_000);
 
   it("струмінь згори падає на саму ціль, а не летить від руки", () => {
-    const show = buildShow("RULES_2014", "fireball"), xs: number[] = [];
+    const show = buildShow("RULES_2014", "fire-bolt"), xs: number[] = [];
     const ctx = new Proxy(createCheckedContext(), { get: (own, call: string) => (["translate", "lineTo", "moveTo"].includes(call) ? (x: number) => xs.push(x) : Reflect.get(own, call)) });
     for (const { paint, lasts } of paintShow({ ...show, presentation: { ...show.presentation, steps: [FALLING_STREAM] } })) for (const share of [0.1, 0.5, 0.9]) paint(ctx, lasts * share);
     expect(xs.some((x) => Math.abs(x - TARGET.x) < 1)).toBe(true);

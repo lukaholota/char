@@ -1,6 +1,6 @@
 import { type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
-import { drawGlow, drawShade, findSprite, mix, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
+import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawTrail } from "./paint-energy";
 import { drawMatter } from "./paint-signs";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, listHotColors, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
@@ -26,26 +26,44 @@ const findBodyCircles = ({ form, corners, place }: CirclesStep): DrawCircles => 
   return form === "wrap" && place !== "center" ? climbBody : circleWisps;
 };
 
-const THORN_PARTS = 9;
-/// Прокляття стискається довкола жертви терням із рівно стількома вістрями, скільки в корони кутів: трикутник і квадрат різні й без кольору.
+const THORN_PARTS = 10;
+/// Прокляття вганяє в жертву стільки шипів, скільки в корони кутів. Три гнуться гаками довкола тіла, чотири стають прямим хрестом: різні й без кольору.
 const closeThorns: DrawCircles = (step, anchor, palette, random) => {
-  const { corners } = step, tilt = -Math.PI / 2, hot = listHotColors(palette), bend = corners === 3 ? 0.62 : 0.8, wild = Array.from({ length: corners }, () => 0.92 + random() * 0.16);
-  const reach = anchor.radius * (corners === 3 ? 1.95 : 1.62);
+  const { corners } = step, isHooked = corners === 3, hot = listHotColors(palette), soot = [palette.dark, palette.dark, palette.edge] as const;
+  const thorns = Array.from({ length: corners }, (_, corner) => ({ turn: -Math.PI / 2 + (corner + (isHooked ? 0 : 0.5) + (random() - 0.5) * 0.14) / corners * FULL_TURN, long: 0.88 + random() * 0.24, late: corner * 70 + random() * 40 }));
   return (ctx, ms) => {
-    const closed = easeOut(ms / 420), shown = fadeInOut(ms, step.lasts, 140, step.lasts * 0.35), far = reach * mix(1.7, 1, closed) * (1 + 0.025 * Math.sin(ms / 210)), turn = tilt + (1 - closed) * 0.9;
-    const tips = wild.map((share, corner) => onArc(anchor, far * share, turn + corner / corners * FULL_TURN)), waists = wild.map((_, corner) => onArc(anchor, far * bend, turn + (corner + 0.5) / corners * FULL_TURN));
-    for (const [corner, tip] of tips.entries()) for (const waist of [waists[corner], waists[(corner + corners - 1) % corners]]) {
-      const side = Array.from({ length: THORN_PARTS + 1 }, (_, part) => {
-        const share = part / THORN_PARTS, line = { x: mix(waist.x, tip.x, share), y: mix(waist.y, tip.y, share) }, sway = Math.sin(share * 9 + ms / 190 + corner * 2) * 0.03 * far * (1 - share);
-        return { x: line.x + sway, y: line.y - sway };
+    const shown = fadeInOut(ms, step.lasts, 140, step.lasts * 0.35);
+    for (const [corner, { turn, long, late }] of thorns.entries()) {
+      const drives = easeOut((ms - late) / 260), tip = anchor.radius * mix(1.75, 0.72, drives) + 0.02 * Math.sin(ms / 230 + corner), root = tip + anchor.radius * 1.25 * long, hook = isHooked ? 1.15 : 0.1;
+      const spine = Array.from({ length: THORN_PARTS + 1 }, (_, part) => {
+        const share = part / THORN_PARTS;
+        return onArc(anchor, mix(tip, root, share), turn + hook * share ** 1.4 + Math.sin(share * 7 + ms / 260 + corner) * 0.03 * share);
       });
-      for (let part = 0; part <= THORN_PARTS; part += 2) stampSprite(ctx, findSprite("smoke", part + corner, [palette.dark, palette.dark, palette.edge]), { ...side[part], size: far * mix(0.5, 0.2, part / THORN_PARTS), angle: part + ms / 1400, alpha: 0.6 * shown });
-      stampSprite(ctx, findSprite("mist", corner, hot), { ...side[THORN_PARTS - 2], size: far * 0.42, angle: corner + ms / 900, alpha: 0.5 * shown });
-      drawTrail(ctx, side.toReversed(), widenThin(ctx, 0.1 * anchor.radius, 2), "orb", palette, 0.75 * shown);
+      for (let part = 3; part <= THORN_PARTS; part++) stampSprite(ctx, findSprite("smoke", part + corner, [...soot]), { ...spine[part], size: anchor.radius * mix(0.3, 1.05, part / THORN_PARTS), angle: part + ms / 1400, alpha: 0.5 * shown });
+      fillThorn(ctx, spine, anchor.radius * 0.24, 0, mixColors(palette.dark, "#000000", 0.45), 0.95 * shown);
+      fillThorn(ctx, spine, anchor.radius * 0.24, 0.5, palette.edge, 0.55 * shown);
+      stampSprite(ctx, findSprite("mist", corner, hot), { ...spine[1], size: anchor.radius * 0.55, angle: corner + ms / 900, alpha: 0.6 * shown });
+      drawGlow(ctx, spine[0], widenThin(ctx, anchor.radius * 0.42, 8), palette.core, mix(1, 0.6, drives) * shown);
     }
-    for (const tip of tips) drawGlow(ctx, tip, widenThin(ctx, far * 0.3, 9), palette.core, 0.7 * shown);
   };
 };
+
+/// `lit` звужує шип до освітленого боку: 0 — усе тіло, ближче до 1 — тонша смуга світла вздовж краю.
+function fillThorn(ctx: CanvasRenderingContext2D, spine: Spot[], wide: number, lit: number, color: string, alpha: number): void {
+  const sides = spine.map((spot, index) => {
+    const before = spine[Math.max(0, index - 1)], after = spine[Math.min(spine.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, share = index / (spine.length - 1);
+    const half = wide * Math.sin(Math.min(1, share * 1.35) * Math.PI * 0.62), across = { x: (before.y - after.y) / long * half, y: (after.x - before.x) / long * half };
+    return [{ x: spot.x + across.x, y: spot.y + across.y }, { x: spot.x + across.x * (2 * lit - 1), y: spot.y + across.y * (2 * lit - 1) }];
+  });
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  tracePath(ctx, [...sides.map(([near]) => near), ...sides.map(([, far]) => far).toReversed()]);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
 
 const HALO_PARTS = 22;
 /// Німб висить над головою: згори його видно вище обличчя сплющеним колом, що мерехтить і сіє світло вниз.
@@ -69,7 +87,7 @@ const floatHalo: DrawCircles = (step, anchor, palette, random) => {
 const CLIMB_PARTS = 20, CLIMB_MS = 820;
 /// Чари обвивають тіло знизу вгору: пасмо виходить з-під ніг, огинає фігуру й тане над головою.
 const climbBody: DrawCircles = (step, anchor, palette, random) => {
-  const reach = anchor.radius * 1.22, hot = listHotColors(palette), streams = Array.from({ length: step.count + 1 }, (_, index) => ({ turn: index / (step.count + 1) * FULL_TURN + random() * 0.8, late: index * 170 + random() * 90, wide: 0.92 + random() * 0.2 }));
+  const reach = anchor.radius * 1.22, hot = listHotColors(palette), streams = Array.from({ length: step.count + 3 }, (_, index) => ({ turn: index / (step.count + 3) * FULL_TURN + random() * 0.8, late: index * 85 + random() * 60, wide: 0.92 + random() * 0.2 }));
   return (ctx, ms) => {
     const ends = smooth(step.lasts, step.lasts * 0.72, ms);
     for (const { turn, late, wide } of streams) {
@@ -79,10 +97,10 @@ const climbBody: DrawCircles = (step, anchor, palette, random) => {
         const up = Math.min(1.25, Math.max(0, share)), slim = mix(1.18, 0.5, up) * wide;
         return { x: anchor.x + Math.cos(turn + up * 5.2) * reach * slim, y: anchor.y + Math.sin(turn + up * 5.2) * reach * slim * 0.72 + anchor.radius * mix(0.62, -1.15, up) };
       };
-      const stream = Array.from({ length: CLIMB_PARTS + 1 }, (_, part) => at(head - part / CLIMB_PARTS * 0.72)), left = ends * smooth(2, 1.25, head);
+      const stream = Array.from({ length: CLIMB_PARTS + 1 }, (_, part) => at(head - part / CLIMB_PARTS * 0.72)), left = ends * smooth(2, 1.25, head), behind = smooth(0.1, -0.5, Math.sin(turn + Math.min(1.25, head) * 5.2));
       for (let part = 1; part <= CLIMB_PARTS; part += 3) stampSprite(ctx, findSprite("mist", part, hot), { ...stream[part], size: anchor.radius * (0.36 + part / CLIMB_PARTS * 0.5), angle: part + turn, alpha: 0.5 * left * (1 - part / CLIMB_PARTS) });
-      drawTrail(ctx, stream, widenThin(ctx, anchor.radius * 0.13, 2.4), "orb", palette, 0.9 * left);
-      if (head < 1.25) drawGlow(ctx, stream[0], widenThin(ctx, anchor.radius * 0.5, 9), palette.core, 0.8 * left);
+      drawTrail(ctx, stream, widenThin(ctx, anchor.radius * 0.06, 1.5), "orb", palette, 0.8 * left * mix(1, 0.3, behind));
+      if (head < 1.25) drawGlow(ctx, stream[0], widenThin(ctx, anchor.radius * 0.36, 7), palette.core, 0.8 * left * mix(1, 0.3, behind));
     }
   };
 };
