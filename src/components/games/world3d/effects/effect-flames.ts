@@ -32,7 +32,7 @@ export class EffectFlames extends InstancedLayer<"iFrom" | "iTo" | "iLook" | "iC
 
   wrap({ from, bornAt, lasts, girth, tall, reach, fullness, seed, isCalm }: BodyFire, { core, body }: FlameColors): number {
     return this.add({
-      iFrom: [from.x, from.y, from.z, bornAt], iTo: [from.x, from.y + tall + reach, from.z, 0], iLook: [girth, lasts, seed, isCalm ? 3 : 2],
+      iFrom: [from.x, from.y, from.z, bornAt], iTo: [from.x, from.y + tall + reach + Math.min(reach * PEAK_SHARE, PEAK_METERS), from.z, 0], iLook: [girth, lasts, seed, isCalm ? 3 : 2],
       iCore: [core.r, core.g, core.b, tall], iBody: [body.r, body.g, body.b, fullness],
     });
   }
@@ -43,11 +43,16 @@ export class EffectFlames extends InstancedLayer<"iFrom" | "iTo" | "iLook" | "iC
   }
 }
 
-const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iTo,iLook,iCore,iBody; varying vec3 vWorld; flat varying vec3 vFrom,vAxis,vSide,vCore,vBody; flat varying vec4 vShape,vTime; flat varying vec2 vFire;
+/// Кілька язиків на тілі вищі за решту: стільки місця над звичайним полумʼям лишає їм обʼєм, і стільки ж віднімає шейдер.
+const PEAK_SHARE = 1.2;
+const PEAK_METERS = 0.35;
+const FIND_LICK = `float findLick(float room){ return max(room/${1 + PEAK_SHARE},room-${PEAK_METERS}); }`;
+
+const VERTEX = /* glsl */ `${FIND_LICK} uniform float uNow; attribute vec4 iFrom,iTo,iLook,iCore,iBody; varying vec3 vWorld; flat varying vec3 vFrom,vAxis,vSide,vCore,vBody; flat varying vec4 vShape,vTime; flat varying vec2 vFire;
 void main(){
   float age=uNow-iFrom.w; vec3 way=iTo.xyz-iFrom.xyz; float len=length(way); if(age<0.||age>=iTo.w+iLook.y||iLook.x<=0.||len<.001){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vAxis=way/len; vSide=normalize(cross(vAxis,abs(vAxis.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))); vec3 front=cross(vAxis,vSide);
-  float isStream=step(.0001,iTo.w), around=iLook.w>1.5?iLook.x+(len-iCore.w)*.42:iLook.x*mix(1.7,3.1,isStream), lid=iLook.w>1.5?.08:around; vFire=vec2(iCore.w,iBody.w); vFrom=iFrom.xyz; vCore=iCore.rgb; vBody=iBody.rgb; vShape=vec4(len,iLook.x,around,iLook.w); vTime=vec4(age,iTo.w,iLook.y,iLook.z);
+  float isStream=step(.0001,iTo.w), around=iLook.w>1.5?iLook.x+findLick(len-iCore.w)*.48:iLook.x*mix(1.7,3.1,isStream), lid=iLook.w>1.5?.08:around; vFire=vec2(iCore.w,iBody.w); vFrom=iFrom.xyz; vCore=iCore.rgb; vBody=iBody.rgb; vShape=vec4(len,iLook.x,around,iLook.w); vTime=vec4(age,iTo.w,iLook.y,iLook.z);
   /// Десятикутник описаний довкола кола, тож ніде не зрізає полумʼя.
   vWorld=iFrom.xyz+vAxis*((position.y+.5)*(len+lid*2.)-lid)+(front*position.x+vSide*position.z)*around*1.06; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
@@ -68,15 +73,19 @@ float shapeTongue(float s, float age, out float jag){
   float life=clamp(age/vTime.z,0.,1.), rise=smoothstep(0.,.35,life), lift=smoothstep(.55,1.,life), at=(s/vShape.x-lift*.35)/max(rise*(1.-lift*.35),.05);
   jag=.45+.8*lift; if(at<=-.08||at>=1.) return 0.; return vShape.y*pow(smoothstep(-.08,.2,at),.7)*pow(1.-max(at,0.),.75)*(1.-lift*.5);
 }
+${FIND_LICK}
 /// Вогонь на тілі: язики зростаються внизу, вище рідшають і рвуться; що далі від тіла, то вище відносить полумʼя.
 vec4 burnBody(vec3 p, vec3 d, float reach, float dust, float age){
-  float tall=vFire.x, high=vShape.x-tall, girth=vShape.y, flow=age*(vShape.w>2.5?.35:1.), seed=vTime.w*9., swell=smoothstep(0.,.45,age)*(1.-smoothstep(vTime.z-.55,vTime.z,age));
-  float stride=max(reach/float(STEPS),.02), at=stride*dust, clear=1.; vec3 light=vec3(0.), deep=vBody*vBody*.6;
+  float tall=vFire.x, high=findLick(vShape.x-tall), girth=vShape.y, flow=age*(vShape.w>2.5?.35:1.), seed=vTime.w*9., swell=smoothstep(0.,.45,age)*(1.-smoothstep(vTime.z-.55,vTime.z,age));
+  vec2 lean=(texture(uNoise,vec3(seed,flow*.3,.5)).rg-.5)*4.; float stride=max(reach/float(STEPS),.02), at=stride*dust, clear=1.; vec3 light=vec3(0.), deep=vBody*vBody*.6;
   for(int i=0;i<STEPS;i++){
-    if(at>reach||clear<.04) break; vec3 q=p+d*at; at+=stride; float above=clamp((q.x-tall)/high,0.,1.), away=length(q.yz)-girth*mix(1.,.45,above*above); if(away<-.17||away>high*.42) continue;
-    float off=max(away,0.), climb=q.x-off*1.3; vec2 bend=texture(uNoise,vec3(q.yz*.55,climb*.4-flow*.55+seed)).rg-.5, side=q.yz+bend*(.08+.24*above)+seed;
-    vec2 lick=texture(uNoise,vec3(side*1.35,climb*.46-flow*.8)).rg; float torn=texture(uNoise,vec3(side*2.6,climb*1.2-flow*1.9)).g, low=1.-smoothstep(-.06,.04+min(tall*.4,.3)*lick.r,q.x);
-    float body=lick.r*.74+lick.g*.26+torn*.36-.66-above*.62-off/high*1.15-.5*(1.-swell)+.16*(vFire.y-.7)-.35*low; if(body<=0.) continue;
+    if(at>reach||clear<.04) break; vec3 q=p+d*at; at+=stride; float up=max(q.x-tall,0.)/high; q.yz-=lean*(up*up*.12+q.x*q.x*.03); float far=length(q.yz)-girth; if(far<-.2-girth*.6*min(up,1.)||far>high*.48) continue;
+    /// Кожен язик має свій зріст, хилиться у свій бік і рветься вгорі; боки дихають хвилями, що біжать угору.
+    float climb=q.x-max(far,0.)*1.3; vec2 bend=texture(uNoise,vec3(q.yz*1.1,climb*.3-flow*.45+seed)).rg-.5; float peak=smoothstep(-.06,.12,bend.r), above=up/mix(.4,(vShape.x-tall)/high,peak); if(above>1.) continue;
+    float away=far+girth*.55*above*above-(bend.g+.03)*(.25+.6*high)*smoothstep(0.,.35,q.x), off=max(away,0.); vec2 side=q.yz+bend*(.08+.3*above)+seed;
+    vec2 lick=texture(uNoise,vec3(side*1.35,climb*.46-flow*.8)).rg; float low=1.-smoothstep(-.06,.04+min(tall*.4,.3)*lick.r,q.x);
+    float body=lick.r*.74+lick.g*.26-.66-above*mix(.62,.46,peak)+peak*.1*smoothstep(0.,.3,up)-off/high*mix(1.5,.75,peak)-.5*(1.-swell)+.16*(vFire.y-.7)-.35*low; if(body<=-.3) continue;
+    float torn=texture(uNoise,vec3(side*2.6,climb*1.2-flow*1.9)).g; body+=torn*.36; if(body<=0.) continue;
     float heart=smoothstep(.14,.46,body)*(1.-above*.75); vec3 glow=mix(mix(deep,vBody*1.4,smoothstep(.02,.24,body)),vCore*2.2,heart); float dense=1.-exp(-stride*smoothstep(0.,.14,body)*(5.+15.*heart));
     light+=clear*liftGlow(glow)*(.45+.9*torn)*dense; clear*=1.-dense*.8;
   }
