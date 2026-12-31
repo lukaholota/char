@@ -207,7 +207,7 @@ export const shine = (place: CloudStep["place"], meters: number, tall: number, l
   { ...leave("pool", place, meters * 1.25, lasts, 420), at: more.at ?? 0 },
   lightUp(place, 1.1, meters * 1.8, lasts, { at: more.at ?? 0 }),
 ];
-/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000) і shake (400–2000).
+/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000), shake (400–2000) і vanish (600–4000: разом із розсипанням і поверненням).
 export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
 /// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
 export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });

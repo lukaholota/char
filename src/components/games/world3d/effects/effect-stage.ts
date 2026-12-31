@@ -37,6 +37,7 @@ import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
 import { DoubleFigure } from "./double-figure";
 import { createGhostSample } from "./ghost-figure";
+import { VanishFigure } from "./vanish-figure";
 import { VeilFigure, type SkinChange } from "./veil-figure";
 import { SceneDepth } from "./scene-depth";
 
@@ -358,7 +359,7 @@ export class EffectStage {
 
 export const findVolumeCenter = (volume: SpellVolume) => toMeters(volume.origin);
 
-/// Пелена одягає і фігурку, і тіло зі скелетом, а це дві програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
+/// Пелена й зникнення одягають і фігурку, і тіло зі скелетом, а це різні програми. Схований зразок збирають разом зі сценою, а не посеред кадру.
 function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const root = new Group();
   const skinned = new SkinnedMesh();
@@ -372,8 +373,10 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
   const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: skinUniforms }));
   const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
+  const vanish = new VanishFigure(root, { floor: 0, height: 1, edge: white.edge, isFromTop: false, uniforms: skinUniforms });
+  vanish.hide(0.5);
   root.remove(...bodies);
-  return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };
+  return { root, dispose: () => { root.removeFromParent(); [...veils, vanish].forEach((veil) => veil.dispose()); } };
 }
 
 /// Те саме для тіні й привида: фарба двійника теж має бути зібрана наперед для тіл зі скелетом і без.
