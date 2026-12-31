@@ -36,7 +36,7 @@ export const ZONE_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     rune("sigil", "center", 1.6, 6, 2), leave("scorch", "center", 1.6, 4600, 700), burst("center", "inward", 40, 1.2, { lasts: 1300, pull: 0, tint: "core" }), burst("center", "rise", 60, 1.4, { at: 500, lasts: 2600, pull: -0.5, size: 0.03, tint: "edge" }), leave("ring", "center", 1.6, 900, 700),
   ]), say("shield-glass", "center", 0.35, { at: 900 })),
   "healing-spirit": hear(buildZone(paint("#fff8e6", "#e6d3a0", "#7fae52", "#3a3420"), "spirits-rise", [
-    puff("mist", "center", null, 5200, 900, { swirl: 0.5, strength: 0.4 }), summon("bear", "wisp", "center", 1.05, 5000, { at: 250, opensMs: 1200, aside: 1.05, turn: -0.5, glow: 0.6 }),
+    puff("mist", "center", null, 5200, 900, { swirl: 0.5, strength: 0.4 }), summon("bear", "wisp", "center", 1.05, 5000, { at: 250, opensMs: 1200, aside: 1.05, turn: -0.5, glow: 0.6, palette: paint("#fff4d6", "#f2e2b4", "#a8c07c", "#3a3420") }),
     toss("petal", "center", "swirl", 34, 1.2, 0.07, { lasts: 4000, pull: -0.2, tint: "core" }), ...[900, 2300].map((at) => burst("center", "rise", 30, 0.8, { at, lasts: 2000, pull: -0.3, size: 0.034, tint: "core" })), ...[900, 2300].map((at) => ({ ...lightUp("center", 1.6, 4, 900), at })),
     grow("flower", "center", 9, 0.26, 0.7, 5200, { sown: "patch", opensMs: 1400, glow: 0.5 }), leave("roots", "center", null, 5200, 900),
   ]), say("heal-breath", "center", 0.45, { at: 900 })),
