@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Line3, MathUtils, SphereGeometry, Vector3 } from "three";
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
@@ -43,13 +43,13 @@ export class BodyShapes {
   }
 }
 
-const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, worm: growWorm, wings: growWings };
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, fey: () => growDryad(true), worm: growWorm, wings: growWings };
 
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
   const grown = GROWN[form]?.();
   if (grown) return { facts: describeLimb(form, grown.bones), shape: cutIntoPieces(grown.corners, 1) };
   if (form === "eye") return buildEye();
-  if (form === "palm" || form === "fist" || form === "grasp") return buildHand(await loadHeroCore("/world3d/figures", signal));
+  if (form === "palm" || form === "fist" || form === "grasp" || form === "claw") return buildHand(await loadHeroCore("/world3d/figures", signal), form === "claw");
   if (form === "jaw") return keepJaw(await loadBeast("wolf", quality, signal));
   const { facts, corners } = await loadBeast(form, quality, signal);
   const along = corners.map(({ spot }) => spot.z);
@@ -92,7 +92,7 @@ const findMiddle = ({ bones }: CreatureFacts, start: string) => {
 const keepJaw = (beast: Loose) => keepBones(beast, (name) => /^(head|jaw|ear|neck2)/.test(name), "head", 0.42);
 
 /// Кисть героя: пальці вгору, долоня вздовж +Z, зап'ясток над початком, уся висота — одиниця.
-function buildHand(core: HeroCore): BodyMold {
+function buildHand(core: HeroCore, isBony: boolean): BodyMold {
   const names = core.bones.map(({ name }) => name);
   const readSpot = (at: number) => new Vector3(core.spots[at * 3], core.spots[at * 3 + 1], core.spots[at * 3 + 2]);
   const findJoint = (name: string, end: "head" | "tail" = "head") => { const ring = core.bones[names.indexOf(name)][end]; return ring.reduce((sum, at) => sum.add(readSpot(at)), new Vector3()).divideScalar(ring.length); };
@@ -112,12 +112,39 @@ function buildHand(core: HeroCore): BodyMold {
   const arm = names.indexOf("lowerarm_r");
   const isNear = (vertex: number) => [0, 1, 2, 3].reduce((sum, slot) => { const bone = core.boneIds[vertex * 4 + slot]; return sum + (slots.has(bone) || bone === arm ? core.boneShares[vertex * 4 + slot] : 0); }, 0) > 127;
   const used = Array.from({ length: core.index.length / 3 }, (_, at) => [0, 1, 2].map((corner) => core.corners[core.index[at * 3 + corner]])).filter((face) => face.every((vertex) => isNear(vertex) && place(readSpot(vertex)).y > -0.02));
-  const normals = sumNormals(used, (vertex) => place(readSpot(vertex)));
-  const corners = used.flat().map((vertex): Corner => ({
-    spot: place(readSpot(vertex)), normal: normals.get(vertex)!, dye: [0, 0, 0, 0.6],
-    bones: [0, 1, 2, 3].map((slot) => slots.get(core.boneIds[vertex * 4 + slot]) ?? 0), weights: [0, 1, 2, 3].map((slot) => core.boneShares[vertex * 4 + slot] / 255),
-  }));
+  const tails = own.map((name, at) => (at % 3 || !at ? bones[at + 1]?.at : place(findJoint(name, "tail")).toArray()));
+  const shafts = bones.map(({ at }, bone) => new Line3(new Vector3(...at), new Vector3(...(tails[bone] ?? at))));
+  const flesh = (vertex: number) => {
+    const spot = place(readSpot(vertex));
+    if (!isBony) return { spot, bared: 0, tone: 0.6 };
+    const shares = [0, 1, 2, 3].map((slot) => core.boneShares[vertex * 4 + slot]);
+    return bareBone(spot, slots.get(core.boneIds[vertex * 4 + shares.indexOf(Math.max(...shares))]) ?? 0, shafts);
+  };
+  const normals = sumNormals(used, (vertex) => flesh(vertex).spot);
+  const corners = used.flat().map((vertex): Corner => {
+    const { spot, bared, tone } = flesh(vertex);
+    return {
+      spot, normal: normals.get(vertex)!, dye: [bared, 0, 0, tone],
+      bones: [0, 1, 2, 3].map((slot) => slots.get(core.boneIds[vertex * 4 + slot]) ?? 0), weights: [0, 1, 2, 3].map((slot) => core.boneShares[vertex * 4 + slot] / 255),
+    };
+  });
   return { facts: describeLimb("hand", bones), shape: cutIntoPieces(corners, 1) };
+}
+
+/// Висохла рука: пальці тоншають між суглобами, а долоня западає між пʼястковими кістками.
+export function bareBone(spot: Vector3, bone: number, shafts: readonly Line3[]) {
+  const near = new Vector3();
+  if (bone) {
+    const along = shafts[bone].closestPointToPointParameter(spot, true);
+    const waist = Math.sin(Math.PI * along);
+    shafts[bone].at(along, near);
+    return { spot: near.lerp(spot, 0.92 - 0.42 * waist), bared: 0.9 - 0.6 * waist, tone: 0.95 - 0.4 * waist };
+  }
+  const wrist = shafts[0].start;
+  const spans = [1, 4, 7, 10, 13].map((joint) => new Line3(wrist, shafts[joint].start).closestPointToPoint(spot, true, new Vector3()));
+  const nearest = spans.reduce((best, span) => (Math.abs(span.x - spot.x) < Math.abs(best.x - spot.x) ? span : best));
+  const hollow = MathUtils.smoothstep(Math.abs(nearest.x - spot.x), 0.006, 0.03);
+  return { spot: new Vector3(spot.x, spot.y, nearest.z + (spot.z - nearest.z) * (0.8 - 0.5 * hollow)), bared: 0.8 * (1 - hollow), tone: 0.95 - 0.7 * hollow };
 }
 
 /// Куля ока й дві важкі повіки, що сходяться посередині. Барва 4 у dye.w впізнає саме око.

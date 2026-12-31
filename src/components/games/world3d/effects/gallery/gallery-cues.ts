@@ -17,6 +17,8 @@ const SPELL_DAMAGE: Readonly<Record<string, string>> = {
   fireball: "FIRE", "fire-bolt": "FIRE", "burning-hands": "FIRE", "flame-strike": "FIRE", "cone-of-cold": "COLD", "ray-of-frost": "COLD", frostbite: "COLD",
   "ice-knife": "COLD", thunderwave: "THUNDER", shatter: "THUNDER", "witch-bolt": "LIGHTNING", "lightning-lure": "LIGHTNING", "lightning-bolt": "LIGHTNING",
   "magic-missile": "FORCE", "eldritch-blast": "FORCE", "vampiric-touch": "NECROTIC", "divine-smite": "RADIANT",
+  "blinding-smite": "RADIANT", "branding-smite": "RADIANT", "shining-smite": "RADIANT", "searing-smite": "FIRE", "green-flame-blade": "FIRE", "thunderous-smite": "THUNDER",
+  "wrathful-smite": "PSYCHIC", "lightning-arrow": "LIGHTNING", "hail-of-thorns": "PIERCING", "ensnaring-strike": "PIERCING", "primal-savagery": "ACID",
 };
 export type GalleryEntry = { key: string; spell: string | null; damageType: string | null; isShot?: boolean; choice?: string };
 

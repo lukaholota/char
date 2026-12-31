@@ -71,10 +71,8 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
     bendHand(rig, (finger) => 0.18 + 0.82 * settle((age - opens * 0.7 - finger * FINGER_LAG) / 0.45));
     rig.bend(0, -12 + 22 * settle((age - opens * 0.8) / 0.4), 0, Math.sin(age * 1.5) * 1.5);
   },
-  grasp: () => (rig, { age, opens }) => {
-    bendHand(rig, (finger) => 0.1 + 0.75 * settle((age - opens - 0.12 - finger * FINGER_LAG) / 0.3));
-    rig.bend(0, -16 + 30 * settle((age - opens - 0.1) / 0.32), 0, Math.sin(age * 9) * 0.8);
-  },
+  grasp: () => clutch,
+  claw: () => clutch,
   jaw: ({ facts, find }) => {
     const jaw = find("jaw");
     return (rig, { age, opens }) => {
@@ -95,6 +93,11 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
     };
   },
 };
+
+function clutch(rig: CreatureRig, { age, opens }: BodyMoment) {
+  bendHand(rig, (finger) => 0.1 + 0.75 * settle((age - opens - 0.12 - finger * FINGER_LAG) / 0.3));
+  rig.bend(0, -16 + 30 * settle((age - opens - 0.1) / 0.32), 0, Math.sin(age * 9) * 0.8);
+}
 
 /// closed(finger) — наскільки палець стиснутий: 0 — розкрита долоня, 1 — кулак.
 function bendHand(rig: CreatureRig, closed: (finger: number) => number) {
