@@ -161,10 +161,12 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ]),
     after(900, leave("slick", "source", 1.3, 2600, 600)),
   ], [say("shield-glass", "source", 0.5), say("acid-hit", "source", 0.45, { at: 900 })]),
+  /// Долоня лягає на груди: під нею проступає кривавий відбиток, від нього чорніють жили; кров двома цівками тече в долоню, а тоді жили чарівника наливаються.
   "vampiric-touch": { ...present("touch", paint("#ff5a48", "#8e0c16", "#5c060e", "#1c0204"), [
     gather(0.12, 10),
-    onHit(thread("hand", "targets", 7, 0.014, 1900, { motion: "pull", sag: 0.2, opensMs: 260, pulse: -1, glow: 0.5 })),
-    onHit(burst("hand", "inward", 14, 0.5, { at: 900, lasts: 700, pull: 0, size: 0.03 })),
+    onHit(overgrow("veins", "body", 0.8, 2700, { course: "hand", glow: 0.1, opensMs: 700 })), react("shake", 0.5, 700),
+    onHit(pour("stream", "targets", 2, 0.03, 1900, { course: "back", at: 250, radius: 0.06, clear: 0, opensMs: 450 })),
+    onHit(overgrow("veins", "body", 0.8, 1700, { place: "source", at: 900, glow: 0.45, opensMs: 600 })),
   ], [say("necrotic-hit", "source", 0.55), say("heal-breath", "source", 0.3, { at: 700 })]), castFrom: "palm" },
   "vanish-to-the-space-between-worlds": present("aura", paint("#f4f0ff", "#a898d8", "#3a7a80", "#0a0620"), [
     gather(0.16, 14),

@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { buildShot, burst, cast, enchant, fly, flyBack, FROST, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss, limb, overgrow, thread, double, react, gather } from "./presentation-parts";
+import { buildShot, burst, cast, enchant, fly, flyBack, FROST, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss, limb, overgrow, thread, double, react, gather, breath } from "./presentation-parts";
 
 const WHISPER = paint("#7d7590", "#2b2634", "#2a2046", "#0a0812");
 const RIME = paint("#ffffff", "#d6ecf8", "#b8d8ea", "#7fa6be");
@@ -21,9 +21,14 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     fly("arc", "dart", 0.08, 320, 9, { minMs: 350 }), flyBack("arc", "dart", 0.08, 320, 7, 3, { at: 220, gapMs: 260, minMs: 600 }),
     leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
-  "antagonize": speak(paint("#ffe0d0", "#e2452e", "#7e1414", "#220808"), 4, [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" })], [
-    onHit(leave("pool", "targets", 0.9, 1800, 160)), onHit(burst("targets", "rise", 30, 2.4, { pull: -0.5 })), onHit(puff("fire", "targets", 0.5, 600, 140, { strength: 0.35 })),
-  ]),
+  /// Образа долітає: тіло сіпається, кров приливає до голови й шиї, ніздрі пирхають парою, а нога гупає об землю.
+  "antagonize": present("voice", paint("#fff0e8", "#8e3a2a", "#b02a18", "#4a3a30"), [
+    breath("source", "out", 0.45, 700, { from: "start", at: 60 }), react("flinch", 0.45, 200),
+    onHit(overgrow("veins", "body", 0.8, 2400, { course: "down", glow: 0.6, opensMs: 350 })), react("shake", 0.7, 900, { at: 260 }),
+    onHit(breath("targets", "out", 0.55, 520, { at: 340, breaths: 3, gapMs: 460 })),
+    ...[620, 1080].map((at) => onHit(toss("grain", "targets", "fan", 60, 2, 0.045, { at, lasts: 800, pull: 5, tint: "dark" }))),
+    ...[620, 1080].map((at) => onHit({ ...leave("blown", "targets", 1.3, 1300, 160), at })),
+  ], [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" }), say("wound-thud", "targets", 0.35, { at: 620, when: "hit" })]),
   "bacterial-barrage": buildShot(paint("#f0e6a8", "#a88f3c", "#5a5a20", "#1a1a0a"), fly("wander", "void", 0.12, 700, 16, { maxMs: 650 }), "mist-out", [
     onHit(puff("murk", "targets", 0.85, 2200, 700, { swirl: 0.8, strength: 1.2 })), onHit(toss("grain", "targets", "swirl", 80, 1.2, 0.029, { lasts: 2400, pull: 0 })), onHit(leave("slick", "targets", 0.6, 2400, 900)),
   ], [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("acid-hit", "targets", 0.3, { at: 300, when: "hit" })]),
@@ -74,8 +79,11 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "fast-friends": enchant(paint("#fff6e0", "#ffb58a", "#e0608a", "#3c1c22"), [say("heal-breath", "targets", 0.5), say("heal-breath", "source", 0.3)], [
     tie(0.022, 1100), toss("petal", "targets", "rise", 22, 1, 0.1, { lasts: 2400, pull: 0.1 }), leave("pool", "targets", 0.8, 1800),
   ]),
-  "feather-fall": enchant(paint("#ffffff", "#c9d6e4", "#7f95ab", "#2f3946"), [say("mist-in", "targets", 0.45)], [
-    toss("feather", "targets", "swirl", 30, 0.4, 0.15, { lasts: 4200, pull: 0.5 }), puff("mist", "targets", 0.6, 1800, 500, { swirl: 0.4, strength: 0.25 }),
+  /// Падіння спиняється: повітря бʼє з-під ніг і тримає тіло над землею, кілька великих пір'їн осідають разом із ним, і ступні мʼяко стають у пил.
+  "feather-fall": enchant(paint("#ffffff", "#c9d6e4", "#7f95ab", "#4a4238"), [say("mist-in", "targets", 0.45), say("ice-settle", "targets", 0.2, { at: 2500 })], [
+    toss("grain", "targets", "rise", 70, 2.4, 0.04, { lasts: 1000, pull: 2, tint: "edge" }), leave("blown", "targets", 1.1, 2500, 300), react("lift", 0.34, 2600, { at: 100 }),
+    puff("mist", "targets", 0.55, 2500, 420, { swirl: 0.3, strength: 0.3 }), toss("feather", "targets", "ball", 14, 1.7, 0.13, { at: 160, lasts: 3400, pull: 0.32, tint: "body" }),
+    { ...leave("dust", "targets", 1, 1700, 260), at: 2500 }, toss("grain", "targets", "fan", 50, 1.3, 0.04, { at: 2500, lasts: 800, pull: 4, tint: "edge" }),
   ]),
   "fortunes-favor": enchant(paint("#fffbe0", "#e8c24a", "#3f9a5e", "#22301a"), [say("shield-glass", "targets", 0.5)], [
     toss("coin", "targets", "rise", 22, 3.2, 0.095, { lasts: 1700, pull: 6 }), toss("leaf", "targets", "swirl", 12, 1, 0.1, { lasts: 2400, pull: -0.1, tint: "edge" }), leave("pool", "targets", 0.8, 2000), lightUp("targets", 1.6, 3, 500),
