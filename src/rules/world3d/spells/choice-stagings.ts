@@ -24,14 +24,14 @@ export const DESTROYED_WATER: ChoiceStaging = {
 };
 
 /// Форма, кількість, висота, радіус, мить.
-const THICKET = [["bramble", 12, 1.7, 2.8, 0], ["bramble", 22, 0.9, 5, 250], ["grass", 44, 0.95, 3.2, 150], ["grass", 46, 0.42, 5.2, 350]] as const;
+const THICKET = [["bramble", 18, 1.5, 2.8, 0], ["bramble", 24, 0.85, 5, 250], ["grass", 50, 0.6, 3.2, 150], ["grass", 70, 0.4, 5.2, 350]] as const;
 export const OVERGROWN_PLANTS: ChoiceStaging = {
   steps: [
     gather(0.16, 14),
     ...THICKET.map(([form, amount, size, radius, at]) => grow(form, "center", amount, size, radius, 5600 - at, { at, petal: "#7ea23c", sown: "patch", opensMs: 900, glow: 0 })),
-    grow("grass", "targets", 7, 0.8, 0.7, 5200, { at: 400, sown: "patch", opensMs: 900, glow: 0 }),
+    grow("grass", "targets", 7, 0.3, 0.7, 5200, { at: 400, sown: "patch", opensMs: 900, glow: 0 }),
     grow("bramble", "targets", 3, 1.2, 0.75, 5100, { at: 500, petal: "#7ea23c", sown: "patch", opensMs: 1000, glow: 0 }),
-    { kind: "strands", from: "impact", at: 350, lasts: 5300, place: "center", form: "vines", amount: 90, width: 0.11, within: 5, climbs: true },
+    { kind: "strands", from: "impact", at: 350, lasts: 5300, place: "center", form: "vines", amount: 90, width: 0.11, within: 4.5, climbs: true },
     overgrow("veins", "body", 0.6, 4600, { at: 800, matter: "bark", course: "up", glow: 0, opensMs: 1800 }),
     toss("leaf", "center", "swirl", 90, 1.8, 0.14, { at: 200, lasts: 2600, pull: 0.4, tint: "body" }),
     leave("roots", "center", null, 5600, 700),
@@ -135,8 +135,8 @@ export const GUSTS: Readonly<Record<string, ChoiceStaging>> = {
       GUST_FLIGHT,
       wind("front", "source", 3, 4.5, 0.45, 900, { from: "flight", to: 1.1, opensMs: 500, tint: "core" }),
       toss("grain", "targets", "fan", 90, 6, 0.05, { lasts: 1400, pull: 1.2, tint: "edge" }),
-      toss("leaf", "targets", "fan", 18, 5, 0.1, { lasts: 2200, pull: 0.8, tint: "dark" }),
-      swarm("leaf", "targets", 90, 0.13, 1800, { course: "pass", meters: 1.2, height: 1.8, tint: "dark", trim: "edge", opensMs: 100 }),
+      toss("leaf", "targets", "fan", 18, 5, 0.1, { lasts: 2200, pull: 0.8, tint: "body" }),
+      swarm("leaf", "targets", 90, 0.13, 1800, { course: "pass", meters: 1.2, height: 1.8, tint: "body", trim: "edge", opensMs: 100 }),
       puff("mist", "targets", 0.9, 800, 160, { swirl: 0.4, strength: 0.35 }),
       leave("blown", "targets", 1.8, 3200, 250),
       react("flinch", 2.4, 700),
@@ -147,8 +147,8 @@ export const GUSTS: Readonly<Record<string, ChoiceStaging>> = {
   object: {
     steps: [
       GUST_FLIGHT,
-      swarm("debris", "center", 90, 0.24, 2600, { course: "pass", meters: 1.8, height: 1, tint: "body", trim: "edge" }),
-      toss("shard", "center", "fan", 16, 4, 0.34, { lasts: 2200, pull: 9, tint: "dark" }),
+      swarm("debris", "center", 110, 0.24, 2600, { course: "pass", meters: 1.8, height: 0.45, tint: "body", trim: "edge" }),
+      toss("shard", "center", "fan", 36, 4.5, 0.2, { lasts: 2200, pull: 11, tint: "body" }),
       puff("mist", "center", 1.3, 1500, 200, { swirl: 0.3, strength: 0.6 }),
       leave("blown", "center", 2.6, 4200, 250),
       leave("dust", "center", 2, 3800, 700),
@@ -157,8 +157,8 @@ export const GUSTS: Readonly<Record<string, ChoiceStaging>> = {
   },
   harmless: {
     steps: [
-      swarm("leaf", "center", 110, 0.11, 3600, { course: "whirl", meters: 1.6, height: 1.4, tint: "body", trim: "edge", opensMs: 900 }),
-      toss("leaf", "center", "swirl", 40, 1.4, 0.11, { at: 400, lasts: 2600, pull: 0.3, tint: "dark" }),
+      swarm("leaf", "center", 180, 0.17, 3600, { course: "whirl", meters: 1.8, height: 1.8, tint: "body", trim: "edge", opensMs: 900 }),
+      toss("leaf", "center", "swirl", 50, 1.6, 0.16, { at: 400, lasts: 2600, pull: 0.3, tint: "body" }),
       leave("blown", "center", 1.6, 3600, 900),
     ],
     sounds: [say("step-grass", "center", 0.6), say("mist-in", "center", 0.45, { at: 300 })],
@@ -233,8 +233,8 @@ export const MOVED_EARTH: Readonly<Record<string, ChoiceStaging>> = {
   },
   trench: {
     steps: [
-      { kind: "crack", from: "impact", at: 0, lasts: 5600, course: "reach", ways: 1, meters: 4, width: 0.7, ember: 0 },
-      { ...ROCKS(56, 0.6, 1.2, 300, 700), course: "path" },
+      { kind: "crack", from: "impact", at: 0, lasts: 5600, course: "outward", ways: 2, meters: 3.4, width: 1.1, ember: 0 },
+      ROCKS(60, 0.55, 1.5, 250, 1100),
       ...[0, 350, 700].map((at) => toss("shard", "center", "fan", 30, 4, 0.15, { at, lasts: 1100, pull: 10, tint: "dark" })),
       puff("mist", "center", 2.4, 2400, 600, { strength: 0.3, swirl: 0.3 }),
     ],
@@ -252,7 +252,7 @@ export const MOVED_EARTH: Readonly<Record<string, ChoiceStaging>> = {
   pillar: {
     steps: [
       leave("cracks", "center", 2.2, 5600, 500),
-      ROCKS(7, 3.2, 0.35, 200, 700),
+      build("tower", "center", 1, 3.6, 5400, { at: 200, opensMs: 1800, glow: 0 }),
       ROCKS(26, 0.4, 1.1, 0, 500),
       CRUMBS("center", 200),
       puff("mist", "center", 1.6, 1800, 500, { at: 200, strength: 0.3, swirl: 0.3 }),
@@ -274,7 +274,7 @@ export const DRUID_SIGNS: Readonly<Record<string, ChoiceStaging>> = {
   bloom: {
     steps: [
       grow("flower", "hand", 1, 0.2, 0, 5000, { opensMs: 2200, glow: 0.12 }),
-      grow("flower", "center", 11, 0.34, 0.9, 4800, { at: 500, sown: "patch", opensMs: 2200, glow: 0.05 }),
+      grow("flower", "center", 20, 0.62, 1, 4800, { at: 500, sown: "patch", opensMs: 2200, glow: 0.05 }),
       toss("petal", "hand", "swirl", 14, 0.5, 0.035, { at: 2100, lasts: 2400, pull: 0.5, tint: "edge" }),
       lightUp("hand", 1.8, 3, 3000, { at: 1500 }),
     ],
@@ -290,7 +290,7 @@ export const DRUID_SIGNS: Readonly<Record<string, ChoiceStaging>> = {
   },
   fire: {
     steps: [
-      lick("bright", "center", 11, 0.55, 0.24, 2800),
+      lick("bright", "center", 14, 0.85, 0.3, 2800),
       lightUp("center", 3, 6, 2600, { at: 200 }),
       puff("murk", "center", 0.45, 2200, 700, { at: 2600, strength: 0.6, swirl: 0.8 }),
     ],
@@ -301,42 +301,42 @@ export const DRUID_SIGNS: Readonly<Record<string, ChoiceStaging>> = {
 export const SMALL_WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   sensory: {
     steps: [
-      burst("center", "fan", 70, 3, { lasts: 1400, pull: 3, size: 0.022, tint: "core" }),
-      ...[600, 1300, 2000].map((at) => burst("center", "ball", 26, 1.6, { at, lasts: 900, pull: 1, size: 0.018, tint: "edge" })),
-      toss("grain", "center", "swirl", 60, 0.8, 0.02, { at: 200, lasts: 2400, pull: -0.3, tint: "body" }),
+      burst("center", "fan", 160, 4.5, { lasts: 1600, pull: 4, size: 0.07, tint: "core" }),
+      ...[600, 1300, 2000].map((at) => burst("center", "ball", 60, 2.6, { at, lasts: 1000, pull: 1, size: 0.055, tint: "edge" })),
+      toss("grain", "center", "swirl", 90, 1.2, 0.06, { at: 200, lasts: 2600, pull: -0.5, tint: "body" }),
       lightUp("center", 1.6, 4, 2400),
     ],
     sounds: [say("spark-gather", "center", 0.6), say("weave-hum", "center", 0.4, { at: 700 })],
   },
   fire: {
     steps: [
-      lick("bright", "center", 4, 0.22, 0.06, 2400),
-      lightUp("center", 1.6, 3.5, 2300),
+      lick("bright", "center", 14, 0.9, 0.4, 2600),
+      lightUp("center", 2.6, 5, 2300),
       puff("murk", "center", 0.35, 2200, 800, { at: 2400, strength: 0.65, swirl: 0.7 }),
     ],
     sounds: [say("fire-embers", "center", 0.5)],
   },
   clean: {
     steps: [
-      toss("grain", "targets", "fan", 70, 2.2, 0.05, { lasts: 1500, pull: 6, tint: "dark" }),
+      toss("grain", "targets", "fan", 160, 3.4, 0.14, { lasts: 1500, pull: 6, tint: "dark" }),
       puff("murk", "targets", 0.6, 1400, 200, { strength: 0.55, swirl: 1 }),
-      toss("grain", "targets", "swirl", 80, 1, 0.018, { at: 400, lasts: 1800, pull: -0.4, tint: "core" }),
-      burst("targets", "rise", 40, 0.9, { at: 1500, lasts: 1600, pull: -0.2, size: 0.014, tint: "core" }),
+      toss("grain", "targets", "swirl", 110, 1.4, 0.045, { at: 400, lasts: 1800, pull: -0.5, tint: "core" }),
+      burst("targets", "rise", 70, 1.5, { at: 1500, lasts: 1600, pull: -0.2, size: 0.045, tint: "core" }),
       lightUp("targets", 1.8, 3, 700, { at: 1600 }),
     ],
     sounds: [say("mist-in", "targets", 0.55), say("spark-gather", "targets", 0.4, { at: 1500 })],
   },
   flavor: {
     steps: [
-      fume("targets", 0.55, 1.7, 4200, { form: "steam" }),
-      toss("grain", "targets", "rise", 30, 0.7, 0.03, { at: 500, lasts: 2600, pull: -0.4, tint: "core" }),
-      { ...leave("frost", "targets", 0.9, 3000, 900), at: 1800 },
+      puff("mist", "targets", 0.7, 4400, 900, { strength: 0.85, swirl: 1.4 }),
+      toss("grain", "targets", "rise", 70, 1.1, 0.07, { at: 500, lasts: 2600, pull: -0.4, tint: "core" }),
+      lightUp("targets", 1.2, 2, 3400, { at: 300 }),
     ],
-    sounds: [say("fire-embers", "targets", 0.4), say("frost-hit", "targets", 0.3, { at: 1800 })],
+    sounds: [say("fire-embers", "targets", 0.4), say("mist-in", "targets", 0.3, { at: 1800 })],
   },
   mark: {
     steps: [
-      { kind: "sign", from: "impact", at: 0, lasts: 5600, place: "center", form: "rune", matter: "burnt", meters: 0.6, drawMs: 1800, glow: 0.9 },
+      { kind: "sign", from: "impact", at: 0, lasts: 5600, place: "center", form: "rune", matter: "burnt", meters: 1.1, drawMs: 1800, glow: 0.9 },
       puff("murk", "center", 0.3, 2200, 700, { at: 500, strength: 0.4, swirl: 0.8 }),
       toss("grain", "center", "rise", 24, 0.9, 0.025, { at: 300, lasts: 1900, opensMs: 1600, pull: 1, tint: "core" }),
     ],
@@ -344,10 +344,10 @@ export const SMALL_WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   },
   trinket: {
     steps: [
-      puff("glow", "hand", 0.22, 1200, 250, { strength: 0.6, swirl: 1.2 }),
-      prop("shard", "glass", "hand", "palm", 0.14, 4800, { at: 500, opensMs: 700, glow: 0.35 }),
-      burst("hand", "ball", 18, 0.35, { at: 500, lasts: 1400, pull: 0.2, size: 0.01, tint: "core" }),
-      lightUp("hand", 1, 2, 3800, { at: 500 }),
+      puff("glow", "center", 0.9, 1400, 300, { strength: 0.6, swirl: 1.2 }),
+      prop("crown", "metal", "center", "ground", 0.55, 4800, { at: 500, opensMs: 700, motion: "open", glow: 0.6 }),
+      burst("center", "ball", 60, 1.4, { at: 500, lasts: 1400, pull: 0.2, size: 0.045, tint: "core" }),
+      lightUp("center", 1.6, 3, 3800, { at: 500 }),
     ],
     sounds: [say("shield-glass", "source", 0.3, { at: 500 })],
   },
@@ -357,10 +357,11 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   voice: {
     steps: [
       { kind: "syllables", from: "start", at: 40, lasts: 900, count: 7 },
-      ...[0, 350, 700].map((at) => wind("front", "source", 2, 4, 0.3, 800, { at, to: 1.2, opensMs: 500, tint: "core" })),
-      toss("grain", "source", "fan", 120, 5, 0.045, { lasts: 1300, pull: 3, tint: "edge" }),
-      leave("blown", "source", 3, 2800, 300),
-      react("flinch", 0.6, 300, { when: undefined }),
+      ...[0, 350, 700].map((at) => toss("grain", "source", "fan", 90, 7, 0.06, { at, lasts: 1100, pull: 3, tint: "dark" })),
+      ...[0, 350, 700].map((at) => toss("shard", "center", "rise", 30, 2.6, 0.1, { at, lasts: 800, pull: 12, tint: "dark" })),
+      leave("dust", "center", 3, 2800, 300),
+      react("flinch", 0.9, 500, { when: undefined }),
+      react("shake", 0.6, 1400, { at: 200, when: undefined }),
     ],
     sounds: [say("thunder-hit", "source", 0.9), say("thunder-hit", "source", 0.5, { at: 500 })],
   },
@@ -376,9 +377,9 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   },
   tremor: {
     steps: [
-      { kind: "crack", from: "impact", at: 0, lasts: 4200, course: "outward", ways: 5, meters: 2.4, width: 0.1, ember: 0 },
+      leave("cracks", "center", 2.8, 4200, 600),
       ...[0, 500, 1000, 1500, 2000].map((at) => toss("shard", "center", "rise", 34, 2.2, 0.1, { at, lasts: 700, pull: 12, tint: "dark" })),
-      puff("mist", "center", 3, 3000, 600, { strength: 0.35, swirl: 0.2 }),
+      puff("mist", "center", 3, 3000, 600, { strength: 0.18, swirl: 0.2 }),
       leave("dust", "center", 3, 4000, 900),
       react("shake", 0.8, 2600, { when: undefined }),
     ],
@@ -386,20 +387,23 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   },
   sound: {
     steps: [
-      ...[0, 500, 1000].map((at) => wind("front", "center", 3, 1.6, 0.2, 700, { at, to: 1.2, opensMs: 400, tint: "core" })),
-      toss("grain", "center", "ball", 90, 4, 0.04, { lasts: 900, pull: 2, tint: "edge" }),
-      leave("ring", "center", 2.4, 2600, 700),
-      react("flinch", 0.45, 300, { at: 200, when: undefined }),
+      ...[0, 500, 1000].flatMap((at) => [
+        toss("shard", "center", "ball", 46, 4.5, 0.11, { at, lasts: 800, pull: 7, tint: "dark" }),
+        puff("mist", "center", 1.3, 600, 120, { at, strength: 0.4, swirl: 0.2 }),
+      ]),
+      leave("dust", "center", 2.6, 3200, 400),
+      react("flinch", 0.9, 500, { at: 100, when: undefined }),
     ],
     sounds: [say("thunder-hit", "center", 0.8), say("mock-voice", "center", 0.4, { at: 500 })],
   },
   doors: {
     steps: [
-      wind("front", "source", 3, 6, 0.5, 900, { to: 1.2, opensMs: 600, tint: "edge" }),
-      toss("grain", "source", "fan", 110, 6, 0.06, { lasts: 1500, pull: 3, tint: "body" }),
-      toss("leaf", "source", "fan", 20, 5, 0.1, { lasts: 2200, pull: 1.4, tint: "dark" }),
-      leave("blown", "source", 3.4, 3400, 300),
-      puff("mist", "source", 1.8, 1400, 250, { strength: 0.5, swirl: 0.4 }),
+      toss("shard", "center", "fan", 60, 6, 0.18, { lasts: 1600, pull: 9, tint: "dark" }),
+      toss("grain", "center", "fan", 120, 5, 0.06, { lasts: 1500, pull: 3, tint: "body" }),
+      puff("mist", "center", 2, 1600, 200, { strength: 0.4, swirl: 0.4 }),
+      leave("blown", "center", 2.8, 3400, 300),
+      react("flinch", 1.2, 500, { when: undefined }),
+      react("shake", 0.7, 900, { at: 150, when: undefined }),
     ],
     sounds: [say("door-open", "source", 0.9), say("blunt-hit", "source", 0.7, { at: 500 })],
   },
@@ -407,7 +411,7 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
     steps: [
       overgrow("blindfold", "body", 1, 4600, { place: "source", glow: 1, opensMs: 700 }),
       lightUp("source", 1.4, 2.5, 4200, { at: 300 }),
-      puff("murk", "source", 0.8, 4200, 900, { at: 200, strength: 0.35, swirl: 0.8 }),
+      puff("murk", "source", 0.5, 4200, 900, { at: 200, strength: 0.18, swirl: 0.8 }),
     ],
     sounds: [say("psychic-hit", "source", 0.45), say("weave-hum", "source", 0.4, { at: 300 })],
   },
@@ -428,12 +432,13 @@ export const RESIZED: Readonly<Record<string, ChoiceStaging>> = { enlarge: resiz
 
 export const HARDENED_MUD: ChoiceStaging = {
   steps: [
-    pour("mire", "center", 1, 5.4, 2600, { lift: 0.18, opensMs: 500 }),
+    pour("mire", "center", 1, 5.4, 5600, { lift: 0.18, opensMs: 500 }),
     react("sink", 0.3, 4000, { at: 200, when: undefined }),
-    ROCKS(42, 0.34, 2.8, 1500, 600),
-    ROCKS(9, 0.6, 0.45, 1800, 500),
+    ROCKS(48, 1.2, 2.8, 1500, 600),
+    ROCKS(12, 0.6, 0.35, 1700, 500),
+    overgrow("whole", "body", 1, 3600, { at: 1800, matter: "stone", course: "up", glow: 0, opensMs: 2600 }),
     { ...leave("cracks", "center", 3.2, 3900, 500), at: 1800 },
-    puff("mist", "center", 3, 2000, 500, { at: 1700, strength: 0.4, swirl: 0.2 }),
+    puff("mist", "center", 3, 1600, 500, { at: 1700, strength: 0.18, swirl: 0.2 }),
     toss("shard", "targets", "rise", 24, 1.4, 0.12, { at: 2100, lasts: 900, pull: 10, tint: "dark" }),
     react("freeze", 1, 2400, { at: 2000, when: undefined }),
   ],
