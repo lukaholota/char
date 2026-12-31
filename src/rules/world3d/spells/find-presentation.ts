@@ -28,7 +28,9 @@ export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }
 }
 
 function addImpactLayers(shown: EffectPresentation, facts: GroundImpactFacts): EffectPresentation {
-  const layers = listImpactLayers(shown.recipe, facts);
+  /// Кіптява під вибраним холодом сама стає інеєм, тож другий шар інею не потрібен.
+  const isMarked = shown.steps.some((step) => step.kind === "wash" && (step.look === "frost" || step.look === "scorch"));
+  const layers = listImpactLayers(shown.recipe, facts).filter((layer) => !(isMarked && layer.kind === "wash" && layer.look === "frost"));
   return layers.length ? { ...shown, steps: [...shown.steps, ...layers] } : shown;
 }
 

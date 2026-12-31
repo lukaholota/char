@@ -24,15 +24,19 @@ const SINKS_METERS = 0.12;
 const SHED_METERS = 0.24;
 const MOST_SHED = 28;
 const EMBERS_PER_METER = 6;
+/// Звідки над ціллю починає падати струмінь: трохи з боку камери, щоб удар у голову було видно. shortcut: про стелю сцена не знає — у низькій кімнаті початок сховає стеля; потрібна висота кімнати під ціллю.
+const FALLS_FROM = new Vector3(0.3, 3.4, 0.7);
 
 export function blowStream(stage: EffectStage, show: EffectShow, step: FlightStep, point: Vector3, bornAt: number, impactAt: number) {
-  const { from, findPalm, roll, colors } = show;
+  const { findPalm, roll, colors } = show;
+  const from = step.course === "fall" ? point.clone().add(FALLS_FROM.clone().applyAxisAngle(UP, stage.base.stage.rig.now.yaw)) : show.from;
   const way = point.clone().sub(from);
   const reach = way.length();
   const to = point.clone().addScaledVector(way.normalize(), SINKS_METERS);
   const lasts = step.tailMs / 1000;
   const flame = stage.flames.light({ from, to, bornAt, travel: impactAt - bornAt, lasts, width: step.width, seed: roll(), burns: step.burns ?? "bright" }, colors);
   if (!show.isCalm) shedTongues(stage, show, step, from, to, bornAt, impactAt);
+  if (step.course === "fall") return;
   const until = impactAt + lasts * 0.4;
   const held = from.clone();
   stage.follow({ until, step: () => {
