@@ -13,9 +13,10 @@ export function releaseSwarm(stage: EffectStage, show: EffectShow, step: SwarmSt
   const radius = step.meters ?? (volume ? findFieldReach(volume) : TOUCH_METERS);
   for (const { at, when } of listSpots(show, step)) {
     const floor = stage.findFloor(at);
+    const lean = step.course === "funnel" ? (step.lean ?? 0) : null;
     const gust = step.course === "pass" ? new Vector3(towards.x, 0, towards.z).normalize() : null;
     for (let index = 0; index < step.amount; index += 1) stage.swarms.release({
-      at: floor, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.01 : step.opensMs / 1000, form: step.form, size: step.size, seed: roll(), radius, height: step.height, whirl: index % step.whirls, whirls: step.whirls, gust, tint: colors[step.tint], trim: colors[step.trim],
+      at: floor, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.01 : step.opensMs / 1000, form: step.form, size: step.size, seed: roll(), radius, height: step.height, whirl: index % step.whirls, whirls: step.whirls, gust, lean, tint: colors[step.tint], trim: colors[step.trim],
     });
   }
 }

@@ -1,6 +1,6 @@
 import type { Ruleset } from "@/rules/types";
 import type { ZoneView } from "../zones";
-import type { CloudLook, EffectPalette, EffectStep, StrandsStep, WashStep } from "./effect-steps";
+import type { CloudLook, CloudStep, EffectPalette, EffectStep, StrandsStep, WashStep } from "./effect-steps";
 import { findChoiceLook } from "./choice-looks";
 import { findSpellPresentation } from "./spell-presentations";
 import { findZoneRule } from "./zone-rules";
@@ -58,6 +58,10 @@ const ZONES: Readonly<Record<string, ZoneLook>> = {
   "silence": fill(paint("#ffffff", "#d3dcf0", "#7d86a0", "#20242f"), "mist", 0.06, "light"),
 };
 
+/// Зона, що стоїть, ще не вміє важких тіл: доки так, тримає їхню найближчу хмару.
+const STANDS_AS: { [Look in CloudStep["look"]]?: CloudLook } = { funnel: "mist", gas: "mist", shaft: "pillar" };
+const settleCloud = ({ look, strength }: CloudStep): NonNullable<ZoneLook["cloud"]> => ({ look: STANDS_AS[look] ?? (look as CloudLook), strength });
+
 /// Незнайома зона теж має видиму межу: гравець мусить знати, куди не ставати.
 export function findZoneLook(ruleset: Ruleset, spell: string, choice?: string | null): ZoneLook {
   const look = findPlainZoneLook(ruleset, spell);
@@ -70,7 +74,7 @@ function findPlainZoneLook(ruleset: Ruleset, spell: string): ZoneLook {
   const shown = findSpellPresentation(ruleset, spell);
   const lasting = shown?.steps.filter(isZoneStep) ?? [];
   if (!shown || !lasting.length) return mark(shown?.palette ?? ARCANE);
-  return lasting.reduce<ZoneLook>((look, step) => ({ ...look, [step.kind]: step.kind === "wash" ? step.look : step }), { ...BLANK, palette: shown.palette });
+  return lasting.reduce<ZoneLook>((look, step) => ({ ...look, [step.kind]: step.kind === "wash" ? step.look : step.kind === "cloud" ? settleCloud(step) : step }), { ...BLANK, palette: shown.palette });
 }
 
 type ZoneStep = Extract<EffectStep, { kind: "cloud" | "wash" | "strands" }>;

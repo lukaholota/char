@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
+import { limb, burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -7,7 +7,7 @@ const LIPS = paint("#ffe7ea", "#ff5c7f", "#b02a55", "#2a0d18");
 const PEBBLE = paint("#fff3d6", "#ffa13a", "#a8642a", "#6a5a46");
 const TEMPERED = paint("#ffffff", "#aee0ff", "#4f9bff", "#1c2a44");
 const PAINTED = paint("#ffd94a", "#ff6fae", "#2fc2a8", "#23233a");
-const SOIL = paint("#eef0ee", "#bcbdb8", "#6b6258", "#26211c");
+const WET_EARTH = paint("#c9a578", "#94704a", "#664a30", "#2a1d12");
 const SLATE = paint("#eceae4", "#a3a099", "#6d6a63", "#34322e");
 const MIRAGE = paint("#f6eaff", "#b48cff", "#43c8d8", "#22183a");
 const FURROW = paint("#ffe9b0", "#d08a2e", "#8a5a1e", "#3c2606");
@@ -72,15 +72,15 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
     toss("petal", "center", "swirl", 30, 1.8, 0.15, { at: 250, lasts: 3800, pull: 0, tint: "edge" }),
     puff("glow", "center", 1.2, 3800, 800, { strength: 0.35 }),
   ], [say("weave-hum", "center", 0.5), say("spirits-rise", "center", 0.35, { at: 300 })]),
-  "maximilians-earthen-grasp": present("cast", SOIL, [
-    gather(0.14, 12),
-    toss("grain", "center", "inward", 90, 1, 0.13, { lasts: 1500, pull: 0 }),
-    raise("fist", 1.05, 3600, "rise", { at: 500 }),
-    { kind: "crystals", from: "impact", at: 500, lasts: 3000, opensMs: 300, amount: 8, size: 1.2, meters: 0.75, matter: "stone" },
-    toss("grain", "center", "rise", 40, 6, 0.1, { at: 500, lasts: 1400, pull: 12, tint: "dark" }),
-    puff("murk", "center", 1.1, 1800, 400, { strength: 0.6 }),
-    leave("cracks", "center", 1.8, 4200, 500),
-  ], [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.8, { at: 600 })]),
+  "maximilians-earthen-grasp": present("cast", WET_EARTH, [
+    gather(0.14, 12), toss("grain", "center", "inward", 70, 1, 0.13, { lasts: 800, pull: 0, tint: "dark" }),
+    leave("cracks", "center", 2.4, 5400, 260), { kind: "crystals", from: "impact", at: 0, lasts: 1600, opensMs: 240, amount: 30, size: 0.26, meters: 1.4, matter: "stone", breaks: true }, leave("dust", "center", 2.2, 5000, 600),
+    limb("grasp", "stone", "center", 3, 4800, { at: 200, opensMs: 900, glow: 0 }),
+    ...[250, 600].map((at) => toss("grain", "center", "rise", 50, 5.4, 0.14, { at, lasts: 1400, pull: 12, tint: "dark" })),
+    toss("shard", "center", "ball", 36, 5, 0.17, { at: 1450, lasts: 1300, pull: 12, tint: "edge" }), toss("grain", "center", "ball", 50, 5, 0.1, { at: 1450, lasts: 1300, pull: 12, tint: "dark" }),
+    puff("mist", "center", 1.7, 1500, 200, { at: 1430, swirl: 0.2, strength: 1.1 }),
+    toss("grain", "center", "ball", 40, 1.6, 0.1, { at: 2500, lasts: 1500, pull: 9, tint: "dark" }),
+  ], [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.6, { at: 300 }), say("heavy-thump", "center", 0.95, { at: 1430 }), say("step-stone", "center", 0.7, { at: 1600 })]),
   "meld-into-stone": present("touch", SLATE, [
     gather(0.12, 10),
     { kind: "veil", from: "impact", at: 0, lasts: 2800 },

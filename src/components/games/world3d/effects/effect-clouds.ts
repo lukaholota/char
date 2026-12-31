@@ -225,6 +225,8 @@ void main(){
   bool isLine=abs(uAim.w-5.)<.5; bool isWall=uAim.w>5.5; if(isLine||abs(uAim.w-2.)<.5){ vec3 axis=isLine?uAim.xyz:vec3(0.,1.,0.); float tube=(isLine?uSide.w:uZone)*${EDGE_SPILL}+length(uHold.xyz); vec3 across=ray-axis*dot(ray,axis); vec3 off=cameraPosition-uPlace.xyz; off-=axis*dot(off,axis); float qa=max(dot(across,across),1e-5); float qb=dot(off,across); float cut=qb*qb-qa*(dot(off,off)-tube*tube); if(cut<=0.) discard; cut=sqrt(cut); near=max(near,(-qb-cut)/qa); limit=min(limit,(-qb+cut)/qa); finest=tube*2.4/uSteps; }
   if(limit<=near) discard; stride=isWall?max(uSide.w*.5,.07):max(finest,(limit-near)/uSteps); float way=near+stride*ditherNoise(gl_FragCoord.xy+5.588238*mod(floor(uNow*60.),64.)); vec3 color=vec3(0.); float clear=1.;
   vec3 air=uFogNear*1.35*mix(.35,1.,vLit.a)+uFogSun*.22*vLit.a+vLit.rgb*1.1; float lum=dot(air,vec3(.3,.5,.2)); vec3 smoke=uDark*air*min(1.,mix(.28,1.,uDaylight)/max(lum,1e-3)); float thick=(uLook==0?2.9:uLook==1?1.35:uLook==4?2.6:uLook==5||uLook==7?2.4:uLook==6?1.:1.9)*uMix.w*uMix.y*(uLook==0?1.-.72*smoothstep(.36,.95,life):1.);
+  /// Слабкий спалах без зони, вигорівши, лишає пасма диму, а не чорну кулю за постаттю.
+  if(uLook==0&&uAim.w<.5) thick*=1.-.97*(1.-smoothstep(.45,.9,uMix.y))*smoothstep(.26,.52,life);
   /// Біля ока крок дрібний: зблизька видно язики, а не розмите тло. Полумʼя впритул до камери прозоре.
   bool isBurning=uLook==0||uLook==5||uLook==7; float widest=stride; float sceneWay=fullWay; bool isBody=sceneWay<-b+h; float shape=isBurning&&isBody?findBody(cameraPosition+ray*sceneWay)*(1.-smoothstep(.3,.65,life)):0.;
   /// Порожнє поза зоною перестрибуємо одразу: інакше кроки скінчаться раніше, ніж промінь дійде до хмари над самою землею.

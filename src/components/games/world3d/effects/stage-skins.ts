@@ -18,7 +18,7 @@ export function changeSkin(stage: EffectStage, show: EffectShow, step: SkinStep)
       step: (now) => {
         const age = now - when;
         if (age < 0) return;
-        skin ??= new VeilFigure(actor.figure.root, actor.spot.y, actor.figure.height, show.palette, undefined, { step, seed, uniforms: stage.skinUniforms });
+        skin ??= new VeilFigure(actor.figure.root, actor.spot.y, actor.figure.height, show.palette, undefined, { step, seed, isCalm: show.isCalm, uniforms: stage.skinUniforms });
         skin.wear(Math.min(1, age / opens), Math.min(1, (1 - age / lasts) / FADE_SHARE));
       },
       stop: () => skin?.dispose(),
