@@ -33,6 +33,8 @@ class DiceService {
   private fallbackTable: FallbackDie[] = [];
   private fallbackNextRollId = 1;
   private isAnimationOff = false;
+  private isInFlight = false;
+  private isAside = false;
 
   async init(containerSelector: string, prepareBox: () => void = () => {}): Promise<void> {
     this.initPromise ??= this.waitOrFallBack(this.warmUp(containerSelector, prepareBox));
@@ -112,7 +114,7 @@ class DiceService {
 
   private setStatus(status: DiceStatus) {
     this.status = status;
-    for (const listener of this.statusListeners) listener();
+    this.notify();
   }
 
   private emitBoxResults(results: unknown) {
@@ -132,6 +134,7 @@ class DiceService {
   }
 
   private emitRolls(rolls: RollResult["rolls"]) {
+    this.isInFlight = false;
     this.onRollCompleteCallback?.({
       notation: "",
       total: rolls.reduce((sum, roll) => sum + roll.value, 0),
@@ -149,6 +152,7 @@ class DiceService {
 
   async roll(count: number, sides: number, options?: { append?: boolean }): Promise<void> {
     const notation = `${count}d${sides}`;
+    this.bringBack();
 
     if (this.isRolledPlain()) {
       this.rollFallback([notation], Boolean(options?.append));
@@ -178,6 +182,7 @@ class DiceService {
       .filter((n) => /^\d+d\d+$/i.test(n));
 
     if (!clean.length) return;
+    this.bringBack();
 
     if (this.isRolledPlain()) {
       this.rollFallback(clean, false);
@@ -228,7 +233,30 @@ class DiceService {
     this.onRollCompleteCallback = callback;
   }
 
+  /// Кубики, що вже лягли, поступаються показу на сцені; результат лишається на панелі.
+  stepAside(): void {
+    if (this.isInFlight || this.isAside) return;
+    this.isAside = true;
+    this.notify();
+  }
+
+  isSteppedAside(): boolean {
+    return this.isAside;
+  }
+
+  private bringBack(): void {
+    this.isInFlight = true;
+    if (!this.isAside) return;
+    this.isAside = false;
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const listener of this.statusListeners) listener();
+  }
+
   clear(): void {
+    this.isInFlight = false;
     this.fallbackTable = [];
     if (this.box) {
       this.box.clear();
@@ -239,7 +267,7 @@ class DiceService {
     if (this.isAnimationOff === !isAnimated) return;
     this.clear();
     this.isAnimationOff = !isAnimated;
-    for (const listener of this.statusListeners) listener();
+    this.notify();
   }
 
   isInitialized(): boolean {

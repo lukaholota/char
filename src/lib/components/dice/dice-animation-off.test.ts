@@ -28,6 +28,13 @@ describe("анімацію кубиків вимкнено", () => {
     expect(onRollComplete).toHaveBeenCalledWith(expect.objectContaining({ rolls: [expect.objectContaining({ sides: 6 }), expect.objectContaining({ sides: 6 })] }));
     expect(diceBoxStarted).not.toHaveBeenCalled();
 
+    diceService.stepAside();
+    expect(diceService.isSteppedAside()).toBe(true);
+    void diceService.roll(1, 8);
+    expect(diceService.isSteppedAside()).toBe(false);
+    diceService.stepAside();
+    expect(diceService.isSteppedAside()).toBe(false);
+
     diceService.setAnimated(true);
     expect(diceService.getStatus()).toBe("loading");
     expect(diceService.isInitialized()).toBe(false);

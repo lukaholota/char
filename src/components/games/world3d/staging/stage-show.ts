@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { toEntitySlug } from "@/lib/slug-utils";
+import { diceService } from "@/lib/components/dice/diceService";
 import { findStrikeAct, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
 import { toMm, type Vec3Mm } from "@/rules/world3d/units";
 import type { Ruleset } from "@/rules/types";
@@ -84,6 +85,7 @@ export class StageShow {
     this.hasFlown = true;
     /// Відлік від кадру, де ефект справді почався: на довгому кадрі число інакше випередить удар.
     this.strikeAt = this.seconds;
+    diceService.stepAside();
     if (this.plan.isFollowUp) return;
     const run = this.context.effects.play(this.cue);
     this.strikeAt += run.impact;

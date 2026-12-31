@@ -41,6 +41,7 @@ export function DiceOverlay() {
   }, []);
 
   const status = useSyncExternalStore(diceService.subscribeStatus.bind(diceService), () => diceService.getStatus(), () => "loading" as const);
+  const isSteppedAside = useSyncExternalStore(diceService.subscribeStatus.bind(diceService), () => diceService.isSteppedAside(), () => false);
 
   return (
     <div
@@ -48,7 +49,7 @@ export function DiceOverlay() {
       className="pointer-events-none fixed inset-x-0 top-safe px-safe"
       style={{ zIndex: DICE_OVERLAY_Z_INDEX, bottom: isOpen ? `var(${DICE_TRAY_HEIGHT_VAR}, 0px)` : 0, right: isOpen ? `var(${DICE_TRAY_WIDTH_VAR}, 0px)` : 0 }}
     >
-      <div id="dice-box" className={cn("pointer-events-none h-full w-full", isSecretRoll && "invisible")} />
+      <div id="dice-box" className={cn("pointer-events-none h-full w-full", isSecretRoll && "invisible", isSteppedAside && "opacity-0 transition-opacity delay-150 duration-300")} />
       {isOpen && status === "fallback" && (
         <div
           data-dice-fallback
