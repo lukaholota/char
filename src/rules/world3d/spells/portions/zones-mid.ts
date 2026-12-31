@@ -115,7 +115,7 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     rift("slit", "void", "center", 1, 2.5, 3600, { aside: GATE_ASIDE, opensMs: 500, glow: 1 }),
     ...CHAINS.flatMap(([starts, slope]) => Array.from({ length: LINKS }, (_, index): EffectStep => {
       const along = index / (LINKS - 1) - 0.5, at = starts + index * 60;
-      return prop("ring", "metal", "center", "ground", 0.3, 3500 - at, { at, radius: GATE_ASIDE + along * 1.3, turn: Math.PI / 2, lift: 1.15 + along * slope * 1.5 - 0.1 * Math.cos(along * Math.PI), points: index % 2 ? "out" : "up", tint: "edge", trim: "core", glow: 0.15, ends: "break", opensMs: 150 });
+      return prop("ring", "metal", "center", "ground", 0.55, 3500 - at, { at, radius: GATE_ASIDE + along * 1.3, turn: Math.PI / 2, lift: 1.15 + along * slope * 1.5 - 0.1 * Math.cos(along * Math.PI), points: index % 2 ? "out" : "up", tint: "core", trim: "edge", glow: 0.55, ends: "break", opensMs: 150 });
     })),
     { ...lightUp("center", 2.6, 6, 320), at: 3400 },
     rift("slit", "light", "center", 0.3, 2.1, 2200, { at: 3500, aside: GATE_ASIDE, opensMs: 300, glow: 0.6 }),

@@ -206,8 +206,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   "otilukes-freezing-sphere": present("burst", PERMAFROST, [
     gather(0.12, 14),
     fly("arc", "dart", 0.06, 260, 32, { minMs: 180, maxMs: 300 }),
-    toss("shard", "center", "ball", 80, 10, 0.22, { at: 600, opensMs: 800, lasts: 2400, tint: "core" }),
-    toss("shard", "center", "ball", 40, 10, 0.3, { at: 800, opensMs: 900, lasts: 2400, tint: "body" }),
+    toss("shard", "center", "ball", 80, 10, 0.12, { at: 600, opensMs: 800, lasts: 2400, tint: "core" }),
+    toss("shard", "center", "ball", 40, 10, 0.16, { at: 800, opensMs: 900, lasts: 2400, tint: "body" }),
     { kind: "crystals", from: "impact", at: 700, lasts: 3200, opensMs: 500, amount: 26, size: 0.6, meters: 4, breaks: true },
     { ...puff("frost", "center", null, 2400, 500, { strength: 0.12 }), at: 150 },
     { ...leave("frost", "center", null, 4000, 800), at: 550 },
