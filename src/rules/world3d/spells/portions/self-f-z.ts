@@ -1,16 +1,14 @@
-import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, SparksStep } from "../effect-steps";
-import { burst, circle, double, enchant, figure, FLAME, gather, leave, lick, lightUp, onHit, overgrow, paint, present, prop, puff, say, thread, toss, drape, wind, limb, pour, react, summon } from "../presentation-parts";
+import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
+import { burst, circle, double, enchant, FLAME, gather, leave, lick, lightUp, onHit, overgrow, paint, present, prop, puff, say, thread, toss, drape, wind, pour, react, summon, fly } from "../presentation-parts";
 
 const after = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const aura = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present("aura", palette, [gather(0.14, 12), ...steps], sounds);
-const pulse = (moments: readonly number[], step: SparksStep) => moments.map((at) => after(at, step));
 
 export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "friends": aura(paint("#fffdf2", "#ffd35a", "#c9861c", "#4a3410"), [say("shield-glass", "source", 0.3), say("heal-breath", "source", 0.35, { at: 800 })], [
-    overgrow("veins", "body", 0.2, 2800, { place: "source", course: "down", glow: 0.8, opensMs: 900 }),
-    after(400, toss("leaf", "source", "swirl", 30, 1.2, 0.09, { lasts: 2400, pull: -0.2, tint: "body" })),
-    ...[600, 1700].map((at) => after(at, burst("source", "ball", 14, 1, { lasts: 500, size: 0.025, tint: "core" }))),
-    after(600, lightUp("source", 1.5, 3, 1600)),
+  "friends": aura(paint("#fff6e0", "#ffc870", "#f0a050", "#c87830"), [say("shield-glass", "source", 0.3), say("heal-breath", "source", 0.35, { at: 800 })], [
+    overgrow("islands", "body", 0.16, 2800, { course: "down", glow: 1.3, opensMs: 800 }),
+    puff("glow", "targets", 0.55, 2400, 800, { at: 300, swirl: 0.1, strength: 0.45 }),
+    after(600, lightUp("targets", 1.8, 2.5, 2200)),
   ]),
   "gift-of-gab": aura(paint("#fff0ea", "#ff8a6a", "#c03f5a", "#3a1420"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.35, { at: 800 })], [
     ...[0, 320, 640].map((at, index) => after(at, burst("source", "cone", 36, 3.6 + index * 0.6, { lasts: 800, pull: 0.5, size: 0.06, tint: index % 2 ? "core" : "body" }))),
@@ -21,19 +19,23 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "green-flame-blade": aura(paint("#eaffd0", "#4ee83c", "#168a22", "#0a2408"), [say("blade-swing", "source", 0.45), say("fire-launch", "source", 0.5, { at: 500 })], [
     prop("sword", "metal", "hand", "palm", 1.5, 2200, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "core", glow: 0.7 }),
     lick("bright", "hand", 24, 0.42, 0.1, 2100),
-    after(500, lick("bright", "targets", 24, 0.5, 0.25, 1500)),
-    ...[800, 1100].map((at, index) => after(at, prop("crescent", "light", "targets", "body", 0.8 - index * 0.2, 900, { turn: Math.PI / 2, radius: 1 + index * 0.5, points: "along", motion: "spread", opensMs: 500, ends: "break", tint: "body", glow: 1 }))),
-    { kind: "flight", from: "flight", at: 0, path: "arc", head: "flame", width: 0.1, tailMs: 400, metersPerSecond: 14, minMs: 160, maxMs: 420, gapMs: 80 },
+    onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "cut", size: 1.1 }),
+    onHit(lick("bright", "targets", 24, 0.5, 0.25, 1900, { at: 200 })),
+    onHit(thread("links", "targets", 5, 0.05, 1500, { at: 350, opensMs: 350, sag: -0.3, pulse: 1, glow: 1.4 })),
     after(800, burst("targets", "fan", 40, 3, { lasts: 900, pull: 6, size: 0.05 })),
     after(500, lightUp("targets", 2.4, 4, 1100)),
   ]),
-  "hail-of-thorns": aura(paint("#f8ffd8", "#b4d44a", "#8a6a2c", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
-    prop("arrow", "wood", "targets", "overhead", 0.8, 900, { motion: "fall", opensMs: 500, points: "down", ends: "break", trim: "core", glow: 0.2 }),
-    after(500, prop("thorn", "wood", "targets", "overhead", 0.55, 1500, { count: 14, radius: 1.1, points: "out", motion: "spread", opensMs: 350, ends: "break", tint: "body", trim: "core", glow: 0.25 })),
-    after(850, prop("thorn", "bone", "targets", "ground", 0.6, 2200, { count: 16, radius: 1.25, points: "down", motion: "fall", opensMs: 400, ends: "break", tint: "core", glow: 0.15 })),
-    after(550, toss("shard", "targets", "ball", 46, 4, 0.14, { pull: 7, lasts: 1300, tint: "body" })),
-    after(900, leave("dust", "targets", 1.8, 1600)),
-    after(900, react("shake", 0.5, 700)),
+  "hail-of-thorns": aura(paint("#e8dcc0", "#76542a", "#402c12", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
+    prop("arrow", "wood", "hand", "palm", 0.9, 900, { motion: "open", opensMs: 200, ends: "break", trim: "core", glow: 0.2 }),
+    fly("straight", "shaft", 0.09, 200, 20),
+    onHit(prop("arrow", "wood", "targets", "body", 0.8, 1200, { points: "down", motion: "open", opensMs: 60, ends: "break", trim: "core" })),
+    onHit(toss("shard", "targets", "ball", 20, 5.5, 0.11, { pull: 8, lasts: 900, tint: "dark" })),
+    onHit(toss("shard", "targets", "ball", 14, 2.6, 0.2, { pull: 7, lasts: 1300, tint: "body" })),
+    onHit(prop("thorn", "wood", "targets", "body", 0.22, 2200, { count: 7, radius: 0.24, tall: 0.9, points: "in", motion: "open", opensMs: 150, ends: "break", trim: "core" })),
+    ...([[0.45, 3, 0.42], [0.85, 2, 0.24], [1.3, 3, 0.34], [1.9, 2, 0.28]] as const).map(([radius, count, size], index) =>
+      onHit(prop("thorn", "wood", "targets", "ground", size, 2500 - index * 90, { at: index * 90, radius, count, isCrossed: true, points: "down", motion: "spread", opensMs: 250, ends: "break", trim: "core", glow: 0.15 }))),
+    after(100, onHit(leave("dust", "targets", 1.8, 1600))),
+    react("shake", 0.5, 700),
   ]),
   "kinetic-jaunt": aura(paint("#ffffff", "#bfe8e4", "#4a9aa8", "#062a34"), [say("spell-pass", "source", 0.55), say("step-stone", "source", 0.5, { at: 250 }), say("step-stone", "source", 0.4, { at: 550 })], [
     double("ghost", "source", "split", [1.6, 0, 0], 2600, { count: 3, pose: "lag", opensMs: 800, glow: 0.6 }),
@@ -43,13 +45,15 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("blown", "source", 1.8, 2000, 300),
   ]),
   "lightning-arrow": aura(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#a8dcff"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.7, { at: 550 })], [
-    prop("arrow", "metal", "targets", "body", 1.6, 1200, { motion: "fall", opensMs: 450, points: "down", ends: "break", tint: "core", trim: "body", glow: 1 }),
-    ...[500, 850].map((at, index) => after(at, prop("shard", "light", "targets", "body", 0.45 - index * 0.1, 900, { count: 16, radius: 0.55 + index * 0.45, tall: 1.4, points: "out", motion: "spread", opensMs: 200, ends: "break", tint: "body", glow: 1 }))),
-    after(500, { kind: "crack", from: "impact", at: 0, lasts: 2400, course: "outward", ways: 7, meters: 1.8, width: 0.07, ember: 1 }),
-    after(500, burst("targets", "ball", 70, 6, { lasts: 500, pull: 2, size: 0.028, tint: "core" })),
-    after(500, lightUp("targets", 4.5, 8, 450)),
-    after(900, lightUp("targets", 2.6, 5, 300)),
-    after(500, react("shake", 0.8, 1000)),
+    prop("arrow", "metal", "hand", "palm", 0.95, 900, { motion: "open", opensMs: 150, ends: "break", tint: "core", trim: "body", glow: 1 }),
+    fly("wander", "dart", 0.1, 450, 18),
+    { kind: "beam", from: "impact", at: 0, lasts: 450, path: "jagged", along: "targets", width: 0.13, branches: 3 },
+    onHit(thread("links", "targets", 3, 0.03, 900, { at: 250, opensMs: 120, sag: -0.25, pulse: 1, glow: 1.5 })),
+    after(250, onHit({ kind: "slash", from: "impact", at: 0, lasts: 900, form: "arcs", size: 1 })),
+    onHit(burst("targets", "ball", 70, 6, { lasts: 500, pull: 2, size: 0.028, tint: "core" })),
+    onHit(lightUp("targets", 4.5, 8, 450)),
+    after(400, onHit(lightUp("targets", 2.6, 5, 300))),
+    react("shake", 0.8, 1000),
   ]),
   "locate-animals-or-plants": aura(paint("#f4ffd8", "#8fd05a", "#3f7d2c", "#14240c"), [say("weave-hum", "source", 0.45), say("step-grass", "source", 0.5, { at: 500 })], [
     { kind: "growth", from: "impact", at: 0, lasts: 3300, place: "source", form: "shoot", amount: 14, size: 0.6, radius: 0.85, opensMs: 900, glow: 0.2 },
@@ -58,8 +62,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "locate-object": aura(paint("#ffffff", "#d8c8ac", "#7a6a8c", "#221238"), [say("arcane-gather", "source", 0.4), say("shield-glass", "source", 0.3, { at: 1800 })], [
     overgrow("veins", "body", 0.45, 2800, { place: "source", course: "up", glow: 1.6, opensMs: 700 }),
-    toss("shard", "source", "cone", 24, 3.4, 0.17, { at: 700, lasts: 1600, pull: 0, tint: "body" }),
-    ...[700, 1200, 1700].map((at) => after(at, burst("source", "cone", 90, 4.2, { lasts: 1100, pull: 0, size: 0.09, tint: "core" }))),
+    thread("ground", "source", 1, 0.014, 2600, { at: 500, radius: 3.2, sag: 0, opensMs: 800, pulse: 1, glow: 1.3 }),
+    ...[900, 1400].map((at) => after(at, burst("source", "cone", 18, 3.6, { lasts: 900, pull: 0, size: 0.03, tint: "core" }))),
     after(1900, lightUp("hand", 1.8, 3, 600)),
   ]),
   "melfs-minute-meteors": aura(FLAME, [say("fire-gather", "source", 0.5), say("fire-launch", "source", 0.45, { at: 900 }), say("fire-launch", "source", 0.45, { at: 1500 })], [
@@ -73,10 +77,12 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     gather(0.05, 6), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
   ], [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })]),
   "primal-savagery": aura(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 900 })], [
-    after(400, prop("thorn", "bone", "source", "wrist", 0.95, 2400, { count: 8, radius: 0.17, tall: 0.1, points: "down", motion: "open", opensMs: 800, ends: "break", tint: "body", trim: "core", glow: 0.55 })),
-    overgrow("veins", "body", 0.2, 2800, { place: "source", course: "down", glow: 0.9, opensMs: 900 }),
-    after(1100, toss("shard", "source", "fan", 18, 2.6, 0.07, { lasts: 700, pull: 6, tint: "core" })),
-    after(1100, lightUp("source", 1.6, 3, 500)),
+    prop("thorn", "bone", "hand", "palm", 0.3, 2600, { count: 4, radius: 0.07, lift: -0.24, turn: 0, points: "down", motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 0.45 }),
+    ...[-0.22, -0.07, 0.08, 0.23].map((lift) => onHit(prop("thorn", "bone", "targets", "body", 0.34, 900, { at: 600, lift, radius: 0.4, turn: -1.3, turns: 0.6, points: "along", opensMs: 80, ends: "break", tint: "core", glow: 0.5 }))),
+    after(800, onHit({ kind: "slash", from: "impact", at: 0, lasts: 600, form: "cut", size: 1.1 })),
+    after(950, onHit({ kind: "slash", from: "impact", at: 0, lasts: 600, form: "cut", size: 0.8 })),
+    after(800, onHit(burst("targets", "fan", 24, 3, { lasts: 700, pull: 8, size: 0.04, tint: "dark" }))),
+    react("flinch", 0.8, 300, { at: 800 }),
   ]),
   "produce-flame": present("boon", paint("#fff6d0", "#ffa020", "#e0480a", "#4a2410"), [
     gather(0.15, 14),
@@ -121,11 +127,10 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("targets", 3, 7, 2400),
     react("flinch", 0.4),
   ]),
-  "speak-with-animals": aura(paint("#fbffe6", "#ecc450", "#6f9a2a", "#222e0c"), [say("mock-voice", "source", 0.3), say("step-grass", "source", 0.4, { at: 400 }), say("weave-hum", "source", 0.45, { at: 900 })], [
-    ...[0, 380].map((at) => after(at, burst("source", "cone", 36, 3.8, { lasts: 800, pull: 0.5, size: 0.055, tint: "core" }))),
-    overgrow("islands", "body", 0.18, 2600, { place: "source", course: "spots", glow: 1.2, opensMs: 600 }),
-    ...[900, 1280].map((at) => after(at, toss("leaf", "source", "inward", 18, 2, 0.13, { lasts: 900, pull: 0, tint: "body" }))),
-    after(400, toss("leaf", "source", "swirl", 26, 1.6, 0.11, { lasts: 2200, pull: -0.2, tint: "body" })),
+  "speak-with-animals": aura(paint("#fff0d0", "#a8743c", "#6a4420", "#222e0c"), [say("mock-voice", "source", 0.3), say("step-grass", "source", 0.4, { at: 400 }), say("weave-hum", "source", 0.45, { at: 900 })], [
+    summon("rat", "hide", "source", 0.42, 2800, { ahead: 0.5, aside: 0.85, turn: -2.1, opensMs: 600, glow: 0.15 }),
+    puff("mist", "source", 0.45, 1500, 500, { at: 500, swirl: 0.2, strength: 0.3 }),
+    after(900, lightUp("source", 1.3, 3, 900)),
   ]),
   "spirit-shroud": enchant(paint("#f4fffc", "#9fd8d0", "#4f8a92", "#14282e"), [say("spirits-rise", "source", 0.55), say("veil-fall", "source", 0.35, { at: 450 })], [
     drape("cloth", "upright", "source", 2.4, 1.05, 3000, { motion: "fall", bend: 4.6, rise: 0.75, opacity: 0.5, trim: "core" }),
