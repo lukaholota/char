@@ -150,9 +150,9 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     react("flinch", 0.9, 300, { at: 1300 }),
     { ...lightUp("center", 2, 4, 500), at: 1300 },
   ]),
-  "programmed-illusion": withSounds(buildZone(paint("#e8e4d0", "#7d8a68", "#5a5238", "#1e2016"), "weave-hold", [
+  "programmed-illusion": withSounds(buildZone(paint("#ead9b4", "#94825a", "#b8c8cc", "#342616"), "weave-hold", [
     burst("center", "rise", 60, 1.1, { lasts: 1800, pull: -0.3, size: 0.025, tint: "core" }),
-    summon("ogre", "veil", "center", 2.6, 4200, { at: 600, opensMs: 1800, glow: 0.1 }),
+    summon("ogre", "spirit", "center", 2.6, 4200, { at: 600, opensMs: 1800, glow: 0.25 }),
     burst("center", "rise", 24, 1.2, { at: 2600, lasts: 1600, pull: -0.3, size: 0.02, tint: "core" }),
   ]), say("missile-note", "center", 0.7, { at: 850 })),
   "project-image": withSounds(buildZone(paint("#eef6f6", "#b4c8cc", "#6c8488", "#142024"), "spell-pass", [
@@ -186,11 +186,10 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     build("temple", "center", 5.4, 3.5, 6200, { matter: "marble", opensMs: 2200, glow: 0 }), leave("dust", "center", 3.4, 3200, 700),
     ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 3.4, 0.07, { at, lasts: 1100, pull: 9, tint: "dark" })), { ...lightUp("center", 2.4, 8, 3600), at: 2000 },
   ]), say("heavy-thump", "center", 0.6, { at: 500 }), say("radiant-hit", "center", 0.5, { at: 1900 })),
-  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#2e3c1c", "#54401e", "#0c0e06"), "step-wood", [
-    ...([[2, 0, 0.13], [1.7, 1.1, 0.08]] as const).map(([size, lift, radius]) => prop("thorn", "wood", "center", "ground", size, 4800, { count: 7, radius, lift, motion: "open", opensMs: 900, tint: "edge", trim: "edge" })),
-    rift("arch", "passage", "center", 0.75, 1.75, 3200, { at: 1000, onWall: 0.5, opensMs: 1400, glow: 0.2 }),
-    grow("shoot", "center", 18, 0.8, 1.1, 4400, { at: 300, opensMs: 900 }),
-    toss("leaf", "center", "swirl", 44, 2.4, 0.13, { at: 400, lasts: 3600, pull: -0.1, tint: "body" }),
+  "transport-via-plants": withSounds(buildZone(paint("#e8dca0", "#8a6a3a", "#4e722c", "#10160a"), "step-wood", [
+    rift("arch", "hollow", "center", 0.9, 1.9, 3400, { at: 800, opensMs: 1200, glow: 0.9 }),
+    grow("shoot", "center", 18, 0.8, 1.1, 4400, { opensMs: 900 }),
+    toss("leaf", "center", "swirl", 44, 2.4, 0.13, { at: 400, lasts: 3600, pull: -0.1, tint: "edge" }),
     react("vanish", 1, 1800, { at: 2200, place: "source" }),
   ]), say("mist-in", "center", 0.5, { at: 1100 })),
 };

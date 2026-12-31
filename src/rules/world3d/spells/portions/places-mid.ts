@@ -15,7 +15,7 @@ const HUSH = paint("#c4c8ce", "#6c727c", "#484e58", "#1c2026");
 const MASONRY = paint("#f4eee0", "#b0a48c", "#7a6c58", "#2a241c");
 const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
 const QUIVER = paint("#e8e2d0", "#8a6238", "#b8b2a4", "#241a10");
-const VINE = paint("#b8b078", "#5e5030", "#3c4a22", "#1a140a");
+const VINE = paint("#d8d49a", "#a89058", "#5c6a30", "#2a200e");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
 const FORCE = paint("#f2f6fc", "#a6bfe0", "#7d9cc4", "#2e3038");
@@ -133,7 +133,7 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("dust", "center", 2.8, 5200, 1200),
   ]),
   "passwall": conjure(MASONRY, [say("step-gravel", "center", 0.7), say("heavy-thump", "center", 0.6, { at: 600 }), say("heavy-thump", "center", 0.8, { at: 1700 })], [
-    build("wall", "center", 3.4, 2.6, 5600, { opensMs: 1000, glow: 0 }), rift("arch", "passage", "center", 1.5, 2.1, 4000, { at: 1300, onWall: 0.42, opensMs: 900, glow: 0.7 }),
+    build("wall", "center", 3.4, 2.6, 5600, { opensMs: 1000, glow: 0 }), rift("arch", "light", "center", 1.5, 2.1, 4000, { at: 1300, onWall: 0.42, opensMs: 900, glow: 0.7 }),
     ...[1200, 1500, 1800].map((at, index) => toss("shard", "center", "ball", 26, 2.6 + index, 0.2 - index * 0.03, { at, lasts: 1300, pull: 11, tint: index === 1 ? "edge" : "body" })),
     ...[0, 1200, 1700].map((at) => toss("grain", "center", "ball", 40, 2.4, 0.07, { at, lasts: 1100, pull: 8, tint: "edge" })), puff("mist", "center", 1.8, 1800, 300, { at: 1300, swirl: 0.2, strength: 0.9 }), leave("dust", "center", 2.4, 5000, 700),
   ]),
@@ -145,7 +145,7 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.8, 4200, 900),
   ], "summon"),
   "stone-shape": conjure(MASONRY, [say("step-stone", "center", 0.8), say("blunt-hit", "center", 0.6, { at: 700 })], [
-    pour("pool", "center", 1, 2.2, 3200, { opensMs: 900, clear: 0, foam: 0, glow: 0 }),
+    pour("pool", "center", 1, 0.9, 3200, { opensMs: 900, clear: 0, foam: 0, glow: 0 }),
     build("wall", "center", 1.9, 1.2, 4400, { at: 400, opensMs: 2400, glow: 0 }),
     ...[800, 1900].map((at) => toss("grain", "center", "rise", 34, 1.6, 0.08, { at, lasts: 1300, pull: 6, tint: "body" })),
     puff("mist", "center", 1.3, 2400, 600, { at: 1400, strength: 0.5, swirl: 0.2 }),
