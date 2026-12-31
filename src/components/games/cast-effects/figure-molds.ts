@@ -77,23 +77,10 @@ export const carveScythe = (ctx: Ctx) => {
   carveMound(ctx, [0.6, 0.02], [0.11, 0.11], 0.85);
 };
 
-const WORM_RINGS = 11, WORM_TEETH = 11;
-/// Кільчастий хробак вигинається з нори: тулуб товщає до голови, а вона — кругла паща з зубами по колу.
-export const carveWorm = (ctx: Ctx, { stir, open }: BodyPose) => {
-  const long = mix(0.3, 1.08, open), at = (share: number): At => [-0.72 + long * share, Math.sin(share * 3.4) * 0.17 + stir * 0.1 * share];
-  pressDark(ctx, () => carveMound(ctx, [-0.74, 0], [0.24, 0.3], 0.05));
-  for (let ring = 0; ring < WORM_RINGS; ring++) {
-    const share = ring / WORM_RINGS, wide = mix(0.2, 0.3, share);
-    pressDark(ctx, () => carveMound(ctx, at(share + 0.045), [0.075, wide * 1.02], 0.12));
-    carveMound(ctx, at(share), [0.085, wide], mix(0.5, 0.92, share));
-  }
-  const [x, y] = at(1), jaws = mix(0.12, 0.27, open);
-  carveMound(ctx, [x, y], [0.32, 0.35], 0.98);
-  pressDark(ctx, () => carveDisc(ctx, [x + 0.05, y], [jaws, jaws * 1.05], 0.03));
-  for (let tooth = 0; tooth < WORM_TEETH; tooth++) {
-    const turn = tooth / WORM_TEETH * Math.PI * 2, reach = (far: number): At => [x + 0.05 + Math.cos(turn) * jaws * far, y + Math.sin(turn) * jaws * 1.05 * far];
-    carveSpike(ctx, reach(1.08), reach(tooth % 2 ? 0.42 : 0.56), 0.075, 1);
-  }
+/// Одне мокре кільце: з них на мапі щокадру складається живе тіло.
+export const carveWorm = (ctx: Ctx) => {
+  carveMound(ctx, [0, 0], [0.93, 0.93], 0.86);
+  carveMound(ctx, [-0.12, -0.12], [0.6, 0.6], 1);
 };
 
 export const carveSword = (ctx: Ctx) => {

@@ -1,10 +1,9 @@
-import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import type { LightForm } from "@/rules/world3d/spells/effect-steps";
 import { LIFT } from "./draw-solid";
-import { drawGlow, drawShade, findSprite, mix, smooth, stampSprite, tracePath } from "./effect-brushes";
+import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
 import { drawBeam } from "./light-shapes";
-import type { Cloud, CloudDrawer } from "./paint-clouds";
+import type { CloudDrawer } from "./paint-clouds";
 import { drawSunbeam } from "./paint-volumes";
 import { easeOut, fadeInOut, listHotColors, widenThin } from "./painting";
 
@@ -49,46 +48,26 @@ const drawWell: CloudDrawer = (ctx, ms, { step: { lasts, opensMs, tall = 2 }, an
   }
 };
 
-const SHEETS = 5, SHEET_CLOTS = 9;
-const DROPS = 46, DROP_MS = 620;
-/// Полотнища світла крутяться довкола темнішого ока, крізь них навскіс сиплеться сяйний дощ.
+const GRAINS = Array.from({ length: 170 }, (_, index) => ({ arm: index % 3, far: Math.sqrt((index + 0.5) / 170), loose: (random() - 0.5) * (0.5 + random()), late: random(), big: 0.6 + random() * 0.8 }));
+const STORM_PUFFS = 22;
+/// Буря зі світляних зерен: вони кружляють рукавами, швидше до середини, крізь повільну імлу, і гаснуть біля мʼякого краю.
 const drawStorm: CloudDrawer = (ctx, ms, { step: { lasts, opensMs }, field, palette, density, isOver }) => {
-  const { centre } = field, reach = field.meters / (field.shape === "circle" ? 1 : 2), opened = easeOut(ms / opensMs), shown = Math.min(1, density * 1.25) * smooth(0, opensMs * 0.6, ms) * smooth(lasts, lasts * 0.72, ms), hot = listHotColors(palette), veil = [palette.dark, palette.edge, palette.body];
+  const { centre } = field, reach = field.meters / (field.shape === "circle" ? 1 : 2), opened = easeOut(ms / opensMs), shown = Math.min(1, density * 1.25) * smooth(0, opensMs * 0.6, ms) * smooth(lasts, lasts * 0.72, ms), haze = mixColors(palette.edge, palette.body, 0.55);
   if (!isOver) {
-    drawShade(ctx, centre, reach * 2.5, palette.dark, 0.62 * shown);
-    drawGlow(ctx, centre, reach * 2.3 * opened, palette.edge, 0.4 * shown);
-  }
-  for (let sheet = 0; sheet < SHEETS; sheet++) {
-    const { late, big } = SEATS[sheet + 30], ring = mix(0.34, 0.92, (sheet + late * 0.5) / SHEETS), start = sheet * 2.4 + ms / 1000 * mix(1.9, 0.95, ring), long = mix(2.1, 1.1, ring) * big;
-    for (let clot = 0; clot < SHEET_CLOTS; clot++) {
-      if (isOver && (clot + sheet) % 3) continue;
-      const share = (clot + 0.5) / SHEET_CLOTS, turn = start - share * long, far = reach * opened * (ring + share * 0.1), tapers = Math.sin(Math.PI * share ** 0.7), flicker = 0.7 + 0.3 * Math.sin(ms / 170 + sheet * 2 + clot);
-      const spot = { x: centre.x + Math.cos(turn) * far, y: centre.y + Math.sin(turn) * far, angle: turn + Math.PI / 2 + 0.18 };
-      stampSprite(ctx, findSprite("mist", clot + sheet, veil), { ...spot, size: reach * 0.62 * (0.6 + tapers * 0.5), stretch: 0.5, alpha: 0.6 * tapers * shown });
-      stampSprite(ctx, findSprite("tongue", clot + sheet, hot), { ...spot, size: reach * 0.5 * (0.6 + tapers * 0.6), stretch: 0.42, alpha: 0.75 * tapers * flicker * shown, isGlow: true });
+    drawShade(ctx, centre, reach * 2.4, palette.dark, 0.5 * shown);
+    for (let puff = 0; puff < STORM_PUFFS; puff++) {
+      const { turn, far, big, late } = SEATS[puff + 20], around = turn + ms / 1000 * mix(1.1, 0.35, far);
+      stampSprite(ctx, findSprite("mist", puff, [mixColors(palette.dark, haze, 0.45), haze, palette.body]), { x: centre.x + Math.cos(around) * far * reach * 0.72 * opened, y: centre.y + Math.sin(around) * far * reach * 0.72 * opened, size: reach * big * 0.95, stretch: 0.62, angle: around + Math.PI / 2, alpha: (0.3 + 0.12 * Math.sin(ms / 400 + late * 9)) * shown });
     }
   }
-  drawRain(ctx, ms, { centre, reach: reach * opened }, palette, shown * (isOver ? 1 : 0.7), isOver);
-};
-
-function drawRain(ctx: CanvasRenderingContext2D, ms: number, { centre, reach }: { centre: Spot; reach: number }, palette: Cloud["palette"], shown: number, isOver: boolean): void {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.lineCap = "round";
-  for (let drop = 0; drop < DROPS; drop++) {
-    const { turn, far, late, big } = SEATS[drop], beat = ms / DROP_MS / big + late, fall = beat % 1, moved = turn + Math.floor(beat) * 2.1;
-    const foot = { x: centre.x + Math.cos(moved) * far * reach * 0.94, y: centre.y + Math.sin(moved) * far * reach * 0.94 }, up = (1 - Math.min(1, fall / 0.72)) * 2.1, tail = up + 0.45 * big;
-    if (fall < 0.72 && isOver) {
-      ctx.globalAlpha = 0.85 * shown * smooth(0, 0.2, fall);
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = widenThin(ctx, 0.035, 1.3);
-      ctx.beginPath();
-      tracePath(ctx, [{ x: foot.x + up * 0.24, y: foot.y - up }, { x: foot.x + tail * 0.24, y: foot.y - tail }]);
-      ctx.stroke();
-    } else if (fall >= 0.72 && !isOver) drawGlow(ctx, foot, 0.5 * big, palette.core, 0.8 * smooth(1, 0.72, fall) * shown);
+  for (const [index, { arm, far, loose, late, big }] of GRAINS.entries()) {
+    if (isOver && index % 3) continue;
+    const turn = arm / 3 * FULL_TURN + far * 2.6 + loose + ms / 1000 * mix(3.4, 1.5, far), up = ((ms / 1500 * big + late) % 1) * 0.5, spot = { x: centre.x + Math.cos(turn) * far * reach * opened, y: centre.y + Math.sin(turn) * far * reach * opened - up };
+    const flicker = 0.45 + 0.55 * Math.abs(Math.sin(ms / 260 * big + late * 20)), size = widenThin(ctx, 0.24 * big, 4.5), alpha = shown * flicker * smooth(1.02, 0.7, far) * Math.sin(Math.PI * mix(0.12, 0.95, up * 2));
+    stampSprite(ctx, findSprite("glow", 0, [palette.body, palette.body]), { ...spot, size: size * 2.3, stretch: 0.42, angle: turn + Math.PI / 2, alpha: alpha * 0.6, isGlow: true });
+    drawGlow(ctx, spot, size, palette.core, alpha);
   }
-  ctx.restore();
-}
+};
 
 /// Смуга світла з долоні лишає жетони під собою видними, тож над ними вона прозоріша.
 const drawRayFromPalm: CloudDrawer = (ctx, ms, { step: { opensMs, lasts, tall = 18 }, anchor, field, palette, density, isOver, towards }) => {

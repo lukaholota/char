@@ -322,6 +322,8 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * (isLight ? lives * 0.4 : opensMs * 0.7), life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
   /// Уздовж стіни кожна тріска злітає зі свого місця: з однієї точки вона читалася б вибухом.
   const findHub = ({ seat }: { seat?: Spot }) => (show.isWall && seat ? seat : anchor);
+  /// Від фігури розлітається з її краю: кинуте з середини летіло б просто крізь обличчя.
+  const leaves = isBody && !isWide ? anchor.radius * 0.85 : 0;
   const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? (show.isWall ? field.width : field.meters) : reach * 2.4) * 1.12);
   /// Важкий уламок падає на півдорозі життя й далі лежить; збитий із землі має її барви.
   const isHeavy = step.chip !== undefined && step.pull >= 5, isSand = step.chip === "grain" && !isHeavy, chipColors = step.tint === "dark" ? findDebrisColors(palette) : tintChips(palette, step.tint);
@@ -329,7 +331,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   const isPointed = !isHeavy && (step.chip === "blade" || step.chip === "shard");
   type Mote = (typeof motes)[number];
   const place = (mote: Mote, share: number): Spot => {
-    const out = easeOut(share), far = farthest * mote.push * out, hub = findHub(mote);
+    const out = easeOut(share), far = leaves + farthest * mote.push * out, hub = findHub(mote);
     if (step.form === "rise") {
       const seat = mote.seat ?? { x: anchor.x + Math.cos(mote.turn) * reach * mote.push * 0.75, y: anchor.y + Math.sin(mote.turn) * reach * mote.push * 0.75 };
       return { x: seat.x + Math.sin(share * 5 + mote.turn) * 0.12, y: seat.y - share * Math.min(2.2, step.speed * 0.6 + 0.4) };

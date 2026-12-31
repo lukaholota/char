@@ -47,8 +47,8 @@ const findDensity = (strength: number) => Math.min(1, 0.12 + 0.86 * Math.sqrt(st
 
 /// На тілі хмара тримається краю фігури, щоб обличчя лишалося видним.
 function clearFace(puff: Puff, { x, y, radius }: Spot & { radius: number }): Puff {
-  const away = Math.hypot(puff.x - x, puff.y - y) || 0.01, pushed = Math.max(away, radius * 0.8);
-  return { ...puff, x: x + (puff.x - x) / away * pushed, y: y + (puff.y - y) / away * pushed, size: Math.min(puff.size, radius * 1.15) };
+  const away = Math.hypot(puff.x - x, puff.y - y) || 0.01, pushed = Math.max(away, radius * 1.05);
+  return { ...puff, x: x + (puff.x - x) / away * pushed, y: y + (puff.y - y) / away * pushed, size: Math.min(puff.size, radius) };
 }
 
 const seatAround = (puff: Puff, { x, y, radius }: Spot & { radius: number }, share: number): Puff => ({ ...puff, x: x + Math.cos(share * Math.PI * 2) * radius * 1.3, y: y + Math.sin(share * Math.PI * 2) * radius * 1.3, size: radius * (1 + puff.drift * 0.4), bornAt: share * 260 });

@@ -6,11 +6,12 @@ import { LIFT } from "./draw-solid";
 import { drawFire, drawGlow, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { moldFigure, thinMold } from "./molded";
 import { AIM_KEY, findAnchors, findBodyScale, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
+import { drawWorm } from "./paint-worm";
 import { drawShard, SHARD_PALETTES } from "./shards";
 
 type BodyStep = StepOf<"body">;
 type BodyMatter = BodyStep["matter"];
-interface Body { step: BodyStep; isCreature: boolean; palette: EffectPalette; spot: Spot; size: number; heading: number; layer: PaintLayer; height: number; pieces: Piece[]; seed: number }
+interface Body { step: BodyStep; isCreature: boolean; palette: EffectPalette; spot: Spot; size: number; heading: number; lean: number; layer: PaintLayer; height: number; pieces: Piece[]; seed: number }
 
 /// Мапа дивиться згори на ціле тіло, тож постать стоїть трохи більшою, ніж міряна з ока глядача.
 const AIM_SCALE = 1.2;
@@ -21,6 +22,7 @@ const FADES_SHARE = 0.3;
 /// Істота чи частина тіла, видима згори: збирається зі своєї речовини, живе й тане нею ж; на шматки колеться лише камʼяне.
 export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const body = placeBody(step, anchor, show, seed + anchor.index * 31), closesAt = step.lasts - Math.min(FADES_MS, step.lasts * FADES_SHARE), isBreaking = isStony(step.matter);
+  if (step.form === "worm") return { layer: body.layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawWorm(ctx, { ...body, anchor, opensMs: step.opensMs, lasts: step.lasts, colors: listMatterColors(step.matter, body.palette), carve: (mold) => BODY_SHAPES.worm.carve(mold, { stir: 0, open: 1 }) }, ms) };
   return {
     layer: body.layer, startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
@@ -29,9 +31,9 @@ export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchor
       castShadow(ctx, mold, { ...spot, size }, body, 1 - loose);
       if (step.glow) drawGlow(ctx, spot, size * 1.25, body.palette.body, 0.42 * step.glow * (1 - loose * 0.4));
       drawMatter(ctx, body, spot, ms, loose, smooth(0, step.opensMs * 0.3, ms) * smooth(step.lasts, mix(step.lasts, closesAt, 0.45), ms));
-      if (body.isCreature) drawContour(ctx, mold, { ...spot, size }, CONTOURS[step.matter] * (GRIM.includes(step.form) ? 0.45 : 1) * smooth(isBreaking ? 0.5 : 0.3, 0, loose));
+      if (body.isCreature) drawContour(ctx, mold, { ...spot, size, angle: body.lean }, CONTOURS[step.matter] * (GRIM.includes(step.form) ? 0.45 : 1) * smooth(isBreaking ? 0.5 : 0.3, 0, loose));
       if (step.matter === "plates") heatJoints(ctx, body, spot, size, ms, 1 - loose);
-      drawPieces(ctx, mold, body.pieces, { ...spot, size }, isBreaking ? smooth(step.opensMs, step.opensMs * 0.5, ms) * loose + smooth(closesAt, step.lasts, ms) : 0);
+      drawPieces(ctx, mold, body.pieces, { ...spot, size, angle: body.lean }, isBreaking ? smooth(step.opensMs, step.opensMs * 0.5, ms) * loose + smooth(closesAt, step.lasts, ms) : 0);
       if (step.matter === "fire") burnBody(ctx, body, spot, size, ms, 1 - loose);
       if (step.form === "eye") drawEyeball(ctx, body, spot, size, pose.open, ms, 1 - loose);
       else lightEyes(ctx, body, spot, size, 1 - loose);
@@ -56,7 +58,7 @@ function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, 
   const spot = isAround ? { x: anchor.x, y: anchor.y } : { x: anchor.x + aside * spread * scale, y: anchor.y + ahead * spread * scale - (isAimed ? rise * LIFT * scale : rise * RISE_ON_BODY * anchor.radius) };
   const isBeside = !isAimed && Math.hypot(spot.x - anchor.x, spot.y - anchor.y) > 0.2;
   const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : form === "sword" ? Math.PI / 2 : form === "tentacles" ? (Math.round(turn) % 2) * Math.PI * 0.8 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
-  return { step, isCreature, palette, spot, heading, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
+  return { step, isCreature, palette, spot, heading, lean: form === "grasp" ? heading : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
 }
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
@@ -89,16 +91,10 @@ function findPose({ form, opensMs, lasts }: BodyStep, ms: number): BodyPose {
 
 const bump = (from: number, long: number, now: number) => smooth(from, from + long * 0.4, now) * smooth(from + long, from + long * 0.5, now);
 
-/// Хробак спершу здіймається й цілиться, а тоді раз кидається на ціль.
-const WORM_BITES_AFTER_S = 1.25, WORM_LUNGE_SHARE = 0.3;
 const LUNGE_SHARE = 0.13;
 const LUNGING = ["fist", "bear", "wolf", "rat", "spider", "snake", "drake", "imp", "ogre", "skeleton", "golem", "flame", "shade"] as const;
 function lunge({ step: { form, opensMs }, spot, heading, size }: Body, ms: number): Spot {
   if (form === "sword") return { x: spot.x, y: spot.y - size * (BLADE_REACH + FALLS_FROM * (1 - Math.min(1, ms / opensMs) ** 2.6)) };
-  if (form === "worm") {
-    const bites = opensMs / 1000 + WORM_BITES_AFTER_S, far = size * (WORM_LUNGE_SHARE * bump(bites, 0.8, ms / 1000) - 0.1 * bump(bites - 0.5, 0.6, ms / 1000));
-    return { x: spot.x + Math.cos(heading) * far, y: spot.y + Math.sin(heading) * far };
-  }
   if (!LUNGING.some((known) => known === form)) return spot;
   const far = size * LUNGE_SHARE * (bump(opensMs / 1000 + 0.2, 0.75, ms / 1000) - 0.35 * bump(opensMs / 1000 - 0.05, 0.4, ms / 1000));
   return { x: spot.x + Math.cos(heading) * far, y: spot.y + Math.sin(heading) * far };
@@ -131,13 +127,13 @@ const HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, plates: 1, fire:
 const STIRS = 4;
 const OPENS = 6;
 
-/// Поза міняється східцями: кожна сходинка — готовий зліпок, тож кадр лише його ставить.
-function moldBody({ step: { form, matter }, isCreature, palette, heading }: Body, pose: BodyPose): HTMLCanvasElement {
+/// Поза міняється східцями: кожна сходинка — готовий зліпок, тож кадр лише його ставить. `lean` довертає готовий зліпок: чотири руки з різних боків ділять один.
+function moldBody({ step: { form, matter }, isCreature, palette, heading, lean }: Body, pose: BodyPose): HTMLCanvasElement {
   const shape = BODY_SHAPES[form], stir = Math.round(pose.stir * STIRS) / STIRS, open = Math.round(Math.min(1, Math.max(0, pose.open)) * OPENS) / OPENS;
   return moldFigure({
-    name: `${form}${matter}${heading.toFixed(2)}:${stir}:${open}`, colors: isCreature && (matter === "hide" || matter === "smoke") ? listCreatureColors(form, matter, palette) : listMatterColors(matter, palette), heart: (isCreature ? CREATURE_HEARTS : HEARTS)[matter],
+    name: `${form}${matter}${(heading - lean).toFixed(2)}:${stir}:${open}`, colors: isCreature && (matter === "hide" || matter === "smoke") ? listCreatureColors(form, matter, palette) : listMatterColors(matter, palette), heart: (isCreature ? CREATURE_HEARTS : HEARTS)[matter],
     carve: (ctx) => {
-      ctx.rotate(heading);
+      ctx.rotate(heading - lean);
       ctx.globalCompositeOperation = "lighten";
       shape.carve(ctx, { stir, open });
       if (shape.isFurry || isStony(matter)) roughen(ctx, isStony(matter));
@@ -158,8 +154,8 @@ function cutPieces(seed: number): Piece[] {
   });
 }
 
-function drawPieces(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, pieces: Piece[], { x, y, size }: Spot & { size: number }, loose: number): void {
-  if (loose <= 0.01) return ctx.drawImage(mold, x - size / 2, y - size / 2, size, size);
+function drawPieces(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, pieces: Piece[], { x, y, size, angle }: Spot & { size: number; angle: number }, loose: number): void {
+  if (loose <= 0.01) return stampSprite(ctx, mold, { x, y, size, angle });
   for (const { corners, tossX, tossY, spin, late } of pieces) {
     const away = smooth(late * 0.6, 1, loose), alpha = smooth(1, 0.35 + late, loose), middle = { x: (corners[0][0] + corners[2][0]) / 2 * size, y: (corners[0][1] + corners[2][1]) / 2 * size };
     if (alpha <= 0.02) continue;
@@ -208,22 +204,18 @@ function findContour(mold: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-function drawContour(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x, y, size }: Spot & { size: number }, alpha: number): void {
-  if (alpha <= 0.02) return;
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-  ctx.drawImage(findContour(mold), x - size / 2, y - size / 2, size, size);
-  ctx.restore();
+function drawContour(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, at: Spot & { size: number; angle: number }, alpha: number): void {
+  if (alpha > 0.02) stampSprite(ctx, findContour(mold), { ...at, alpha });
 }
 
 function castShadow(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x, y, size }: Spot & { size: number }, body: Body, alpha: number): void {
   if (alpha <= 0.02) return;
   const shadow = findShadow(mold);
   if (body.step.form === "sword") return shadeBlade(ctx, shadow, { x, y, size }, body, alpha);
-  const { height, isCreature } = body;
+  const { height, isCreature, lean } = body;
   ctx.save();
   ctx.globalAlpha *= (isCreature ? 0.34 : 0.2) * alpha;
-  for (const grown of [1, 1.07]) ctx.drawImage(shadow, x + height * 0.5 - size * grown / 2, y + height * 0.42 - size * grown / 2, size * grown, size * grown);
+  for (const grown of [1, 1.07]) stampSprite(ctx, shadow, { x: x + height * 0.5, y: y + height * 0.42, size: size * grown, angle: lean });
   ctx.restore();
 }
 

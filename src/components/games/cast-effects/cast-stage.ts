@@ -18,7 +18,8 @@ export interface StageScene {
   view: GameSessionView; aspect: number; columns: number | null; plainTokenPx: number; tokens: readonly PlacedToken[];
   board: HTMLElement; viewport: HTMLElement; toShare: (point: { clientX: number; clientY: number }) => TokenPosition | null;
 }
-interface Playing { seq: number; startedAt: number; endsAt: number; metersWide: number; paintings: Painting[]; carrier: ShownToken | null; shift: Spot }
+interface Rehearsed { painting: Painting; ms: number }
+interface Playing { seq: number; startedAt: number; endsAt: number; metersWide: number; paintings: Painting[]; ahead: Rehearsed[]; carrier: ShownToken | null; shift: Spot }
 /// Крок крізь простір: друга половина чекає, поки фігуру переставлять.
 interface Arrival { seq: number; show: CastShow; from: ShownToken; metersWide: number; until: number }
 
@@ -26,20 +27,36 @@ const PLAIN_TOKEN_METERS = 1.5;
 const FOLLOW_UP_MS = 90_000;
 const ARRIVAL_WAIT_MS = 15_000;
 const CARRY_EASE = 0.2;
+const WARM_UP_MS = 2;
+const REHEARSED_MS = [0, 60, 130, 220, 340, 480, 650, 850, 1100, 1400];
 
 const isMediaOn = (query: string) => window.matchMedia(query).matches;
 
 /// Грає закляття поверх мапи. Поки грати нічого, не працює жоден кадр і не існує жодне полотно.
 export function openCastStage(hosts: StageHosts, readScene: () => StageScene | null) {
   const canvases = createStageCanvases(hosts);
+  let rehearsal: CanvasRenderingContext2D | null = null;
   let playing: Playing[] = [], arrivals: Arrival[] = [], frame = 0;
+
+  /// Поки триває замах, майбутні спрайти ліпляться потроху на сторонньому полотні: інакше все влучання будувалося б за один кадр.
+  const warmUp = (now: number) => {
+    const until = performance.now() + WARM_UP_MS;
+    for (const show of playing) {
+      show.ahead = show.ahead.filter(({ painting, ms }) => painting.startsAt + ms > now - show.startedAt);
+      rehearsal ??= show.ahead.length ? document.createElement("canvas").getContext("2d") : null;
+      while (rehearsal && show.ahead.length && performance.now() < until) {
+        const { painting, ms } = show.ahead.shift()!;
+        paintOnce({ ctx: rehearsal, setMeters: () => {} }, show, painting, show.startedAt + painting.startsAt + ms);
+      }
+    }
+  };
 
   const start = (show: CastShow, metersWide: number) => {
     const isCalm = isMediaOn("(prefers-reduced-motion: reduce)");
     const paintings = isCalm ? paintCalmShow(show) : paintShow(show);
     if (!paintings.length) return;
     const startedAt = performance.now();
-    playing.push({ seq: show.seed, startedAt, endsAt: startedAt + Math.max(...paintings.map((painting) => painting.startsAt + painting.lasts)), metersWide, paintings, carrier: show.isCarried ? show.source : null, shift: { x: 0, y: 0 } });
+    playing.push({ seq: show.seed, startedAt, endsAt: startedAt + Math.max(...paintings.map((painting) => painting.startsAt + painting.lasts)), metersWide, paintings, ahead: planRehearsal(paintings), carrier: show.isCarried ? show.source : null, shift: { x: 0, y: 0 } });
     if (!frame) frame = requestAnimationFrame(draw);
   };
 
@@ -58,6 +75,7 @@ export function openCastStage(hosts: StageHosts, readScene: () => StageScene | n
       if (!canvas) canvases.drop(layer);
       else due.forEach(({ show, painting }) => paintOnce(canvas, show, painting, now));
     }
+    warmUp(now);
     frame = requestAnimationFrame(draw);
   };
 
@@ -106,6 +124,8 @@ export function openCastStage(hosts: StageHosts, readScene: () => StageScene | n
 }
 
 export type CastStage = ReturnType<typeof openCastStage>;
+
+const planRehearsal = (paintings: readonly Painting[]): Rehearsed[] => paintings.flatMap((painting) => (painting.startsAt ? REHEARSED_MS.filter((ms) => ms < painting.lasts).map((ms) => ({ painting, ms })) : [])).sort((one, two) => one.painting.startsAt + one.ms - two.painting.startsAt - two.ms);
 
 const isDue = ({ startsAt, lasts }: Painting, ms: number) => ms >= startsAt && ms < startsAt + lasts;
 

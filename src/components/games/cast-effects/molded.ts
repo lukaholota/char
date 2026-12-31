@@ -41,15 +41,22 @@ function shadeMold(ctx: CanvasRenderingContext2D, colors: readonly string[], hea
     cover[index] = carved[index * 4 + 3] / 255;
     height[index] = cover[index] * carved[index * 4] / 255;
   }
-  const near = blur(height, 2), far = blur(height, 7), rim = blur(cover, 6), edge = blur(cover, 1), noise = buildNoise(4021), ramp = buildRamp(colors);
-  const image = ctx.createImageData(PX, PX), read = (field: Float32Array, index: number) => field[Math.min(field.length - 1, Math.max(0, index))];
+  const near = blur(height, 2), far = blur(height, 7), rim = blur(cover, 6), edge = blur(cover, 1), swirls = findSwirls(), ramp = buildRamp(colors);
+  const image = ctx.createImageData(PX, PX), pixels = image.data, read = (field: Float32Array, index: number) => field[Math.min(field.length - 1, Math.max(0, index))];
   for (let index = 0; index < cover.length; index++) {
-    const slope = read(near, index + 2 * PX + 2) - read(near, index - 2 * PX - 2), swirl = noise(index % PX / 22, Math.floor(index / PX) / 22);
+    const slope = read(near, index + 2 * PX + 2) - read(near, index - 2 * PX - 2), swirl = swirls[index];
     const tone = Math.min(1, Math.max(0, 0.04 + near[index] * 0.66 + (near[index] - far[index]) * 1.5 + slope * 1.1 + (swirl - 0.5) * 0.4));
     const step = Math.round(tone * 255) * 3, lit = heart + (1 - heart) * smooth(0.95, 0.45, rim[index]);
-    image.data.set([ramp[step], ramp[step + 1], ramp[step + 2], 255 * edge[index] * (heart === 1 ? 1 : lit * (0.72 + swirl * 0.5))], index * 4);
+    for (let channel = 0; channel < 3; channel++) pixels[index * 4 + channel] = ramp[step + channel];
+    pixels[index * 4 + 3] = 255 * edge[index] * (heart === 1 ? 1 : lit * (0.72 + swirl * 0.5));
   }
   ctx.putImageData(image, 0, 0);
+}
+
+let swirls: Float32Array | null = null;
+function findSwirls(): Float32Array {
+  const noise = buildNoise(4021);
+  return (swirls ??= Float32Array.from({ length: PX * PX }, (_, index) => noise(index % PX / 22, Math.floor(index / PX) / 22)));
 }
 
 const THIN_STEPS = 12;

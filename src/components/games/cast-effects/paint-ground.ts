@@ -299,12 +299,12 @@ const layLiquid = (isClear: boolean) => (wash: Wash): WashDrawer => {
     const kept = smooth(lasts, lasts * 0.65, ms) * smooth(opensMs * 0.5, opensMs, ms);
     ctx.save();
     ctx.strokeStyle = palette.core;
-    ctx.lineWidth = widenThin(ctx, 0.035, 1.1);
+    ctx.lineWidth = widenThin(ctx, 0.05, 1.1);
     for (const { x, y, phase, size } of ripples) {
       const turn = (ms / 1500 + phase) % 1;
-      ctx.globalAlpha = 0.65 * kept * fadeInOut(turn, 1, 0.15, 0.7);
+      ctx.globalAlpha = 0.42 * kept * fadeInOut(turn, 1, 0.15, 0.7);
       ctx.beginPath();
-      ctx.arc(x, y, size * (0.15 + turn), phase * 6, phase * 6 + (isClear ? 6.28 : 2.2));
+      ctx.arc(x, y, size * (0.15 + turn), phase * 6, phase * 6 + (isClear ? 2.9 : 2.2));
       ctx.stroke();
     }
     ctx.restore();

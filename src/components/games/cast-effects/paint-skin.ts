@@ -3,9 +3,9 @@ import type { SkinStep } from "@/rules/world3d/spells/effect-steps";
 import { buildNoise, drawGlow, drawShade, mix, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { findAnchors, findBodyLayer, findHand, type StepPainter } from "./painting";
 
-const PX = 144;
+const PX = 128;
 /// Ріст — кілька станів однієї речовини, між якими полотно плавно переходить.
-const STAGES = 9;
+const STAGES = 5;
 const MOST_COATS = 60;
 const FADE_SHARE = 0.18;
 const VARIANTS = 3;
@@ -60,7 +60,7 @@ const SURFACES: Record<Matter, (x: number, y: number, noise: ReturnType<typeof b
   metal: (x, y, noise) => 0.62 + 1.1 * smooth(0.3, 0, Math.abs(x + y + 0.62 + (noise(x * 2, y * 2) - 0.5) * 0.25)) + 0.55 * smooth(0.16, 0, Math.abs(x + y - 0.75)) + (noise(x * 22, y * 3) - 0.5) * 0.12,
 };
 /// Тверда речовина лежить на половині фігури від краю: обличчя лишається своїм.
-const MIDDLE_COVER: Record<Matter, readonly [least: number, from: number, to: number]> = { skin: [0.5, 0.25, 0.6], stone: [0, 0.42, 0.72], bark: [0, 0.42, 0.72], metal: [0, 0.42, 0.72] };
+const MIDDLE_COVER: Record<Matter, readonly [least: number, from: number, to: number]> = { skin: [0.12, 0.45, 0.78], stone: [0, 0.42, 0.72], bark: [0, 0.42, 0.72], metal: [0, 0.42, 0.72] };
 
 const readHex = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
 

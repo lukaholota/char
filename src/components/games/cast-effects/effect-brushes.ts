@@ -22,13 +22,22 @@ export const smooth = (from: number, to: number, value: number) => {
 };
 export const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
-export function buildNoise(seed: number): (x: number, y: number) => number {
+type Noise = (x: number, y: number) => number;
+const noises = new Map<number, Noise>();
+export function buildNoise(seed: number): Noise {
+  const noise = noises.get(seed) ?? weaveNoise(seed);
+  noises.set(seed, noise);
+  return noise;
+}
+
+const easeCell = (share: number) => share * share * (3 - 2 * share);
+function weaveNoise(seed: number): Noise {
   const random = createRandom(seed);
   const lattice = Float32Array.from({ length: 4096 }, random);
   const at = (x: number, y: number) => lattice[((y & 63) << 6) | (x & 63)];
   const readOctave = (x: number, y: number) => {
     const left = Math.floor(x), top = Math.floor(y);
-    const across = smooth(0, 1, x - left), down = smooth(0, 1, y - top);
+    const across = easeCell(x - left), down = easeCell(y - top);
     return mix(mix(at(left, top), at(left + 1, top), across), mix(at(left, top + 1), at(left + 1, top + 1), across), down);
   };
   return (x, y) => readOctave(x + 64, y + 64) * 0.53 + readOctave(x * 2 + 80, y * 2 + 91) * 0.27 + readOctave(x * 4 + 97, y * 4 + 71) * 0.13 + readOctave(x * 8 + 70, y * 8 + 66) * 0.07;
@@ -128,11 +137,12 @@ export function findSprite(look: SpriteLook, variant: number, colors: readonly s
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const image = ctx.createImageData(size, size);
+    const image = ctx.createImageData(size, size), pixels = image.data;
     const ramp = buildRamp(colors), isSolid = SOLID.includes(look);
     for (let index = 0; index < density.length; index++) {
       const tone = Math.round((light ? light[index] : density[index]) * 255) * 3;
-      image.data.set([ramp[tone], ramp[tone + 1], ramp[tone + 2], (isSolid ? smooth(0.04, 0.5, density[index]) : density[index]) * 255], index * 4);
+      for (let channel = 0; channel < 3; channel++) pixels[index * 4 + channel] = ramp[tone + channel];
+      pixels[index * 4 + 3] = (isSolid ? smooth(0.04, 0.5, density[index]) : density[index]) * 255;
     }
     ctx.putImageData(image, 0, 0);
   }

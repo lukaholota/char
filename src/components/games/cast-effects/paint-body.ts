@@ -9,15 +9,15 @@ const FULL_TURN = Math.PI * 2;
 const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
 const listArc = (centre: Spot, radius: number, from: number, to: number, parts = 18): Spot[] => Array.from({ length: parts + 1 }, (_, part) => onArc(centre, radius, mix(from, to, part / parts)));
 
-/// Половина кута, який закриває грань, і мить, на яку вона спалахує.
-const FACET_HALF_TURN = 0.5;
+/// Половина кута, який закриває скляна заслона, і мить, на яку вона спалахує.
+const FACET_HALF_TURN = 1.5;
 const FACET_MS = 900;
 /// Реакція не має замаху: удар уже летить, тож згори видно лише той бік, куди він прийшов.
 const REACTION_MS = 100;
 
-/// Одна коротка грань скла там, куди прийшов удар: спалахнула й зникла. Лише цілий кокон оточує фігуру — і то тонкою плівкою.
+/// Вигнута скляна заслона з боку удару: спалахнула й зникла. Лише цілий кокон оточує фігуру — і то тонкою плівкою.
 export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
-  const { palette } = show.presentation, isCocoon = step.isWhole && show.presentation.windupMs > REACTION_MS, radius = anchor.radius * (isCocoon ? 1.2 * Math.max(1, step.size) : 1.5), lasts = isCocoon ? step.lasts : Math.min(step.lasts, FACET_MS);
+  const { palette } = show.presentation, isCocoon = step.isWhole && show.presentation.windupMs > REACTION_MS, radius = anchor.radius * (isCocoon ? 1.2 * Math.max(1, step.size) : 1.42), lasts = isCocoon ? step.lasts : Math.min(step.lasts, FACET_MS);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
@@ -29,30 +29,33 @@ export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ..
   };
 });
 
-/// Грань нахилена від фігури: ближній край вужчий, дальній ширший і яскравіший, а від точки удару склом біжать тріщинки світла.
+/// Скло найтовще там, куди прийшов удар, і сходить нанівець обабіч; спалах біжить від точки удару до країв, а слідом заслона тане.
 function drawFacet(ctx: CanvasRenderingContext2D, { x, y, radius, angle }: Spot & { radius: number; angle: number }, ms: number, palette: EffectPalette): void {
-  const opened = easeOut(ms / 90), shown = smooth(FACET_MS, FACET_MS * 0.4, ms), struck = smooth(260, 0, ms), wide = radius * Math.sin(FACET_HALF_TURN) * opened, near = radius * 0.84, far = radius * 1.14, middle = { x: (near + far) / 2, y: 0 };
-  const plate = [{ x: near, y: -wide * 0.72 }, { x: far * 0.97, y: -wide }, { x: far * 1.05, y: -wide * 0.3 }, { x: far * 1.05, y: wide * 0.3 }, { x: far * 0.97, y: wide }, { x: near, y: wide * 0.72 }];
+  const opened = mix(0.25, 1, easeOut(ms / 110)) * FACET_HALF_TURN, shown = smooth(FACET_MS, FACET_MS * 0.4, ms), struck = smooth(300, 0, ms), wave = easeOut(ms / 420) * FACET_HALF_TURN, centre = { x: 0, y: 0 }, met = { x: radius, y: 0 };
+  const listRim = (thick: number, from = -opened, to = opened) => Array.from({ length: 33 }, (_, part) => { const turn = mix(from, to, part / 32); return onArc(centre, radius - radius * thick * Math.cos(Math.min(1, Math.abs(turn) / opened) * Math.PI / 2) ** 0.6, turn); });
+  const outer = listRim(0), inner = listRim(0.3), glass = ctx.createRadialGradient(0, 0, radius * 0.68, 0, 0, radius);
+  for (const [stop, color] of [[0, `${palette.body}26`], [0.55, `${palette.edge}73`], [0.9, `${palette.body}bf`], [1, palette.core]] as const) glass.addColorStop(stop, color);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  drawShade(ctx, middle, radius * 1.3, palette.dark, 0.5 * shown);
-  drawGlow(ctx, middle, radius * (0.9 + struck), palette.body, 0.35 * shown + 0.6 * struck);
-  const glass = ctx.createLinearGradient(near, -wide, far, wide);
-  for (const [stop, color] of [[0, palette.edge], [0.4, palette.body], [0.5, palette.core], [0.6, palette.body], [1, palette.edge]] as const) glass.addColorStop(stop, color);
-  ctx.beginPath();
-  tracePath(ctx, plate);
-  ctx.closePath();
-  ctx.fillStyle = glass;
   ctx.globalAlpha *= shown;
-  ctx.save();
-  ctx.globalAlpha *= 0.62;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = `${palette.dark}59`;
+  ctx.lineWidth = radius * 0.16;
+  ctx.beginPath();
+  tracePath(ctx, listRim(-0.05));
+  ctx.stroke();
+  ctx.fillStyle = glass;
+  ctx.beginPath();
+  tracePath(ctx, [...outer, ...inner.toReversed()]);
   ctx.fill();
-  ctx.restore();
-  strokeGlowLine(ctx, [[...plate, plate[0]]], { width: widenThin(ctx, 0.02, 0.8), palette, alpha: 0.85 });
-  strokeGlowLine(ctx, [plate.slice(1, 5)], { width: widenThin(ctx, 0.045, 1.6), palette });
-  strokeGlowLine(ctx, [-0.8, -0.35, 0.2, 0.7].map((lean) => [middle, { x: middle.x + (lean > 0 ? 1 : -1) * radius * 0.13, y: wide * lean }]), { width: widenThin(ctx, 0.014, 0.7), palette, alpha: struck });
-  drawGlow(ctx, { x: far, y: 0 }, radius * 0.75, palette.core, struck);
+  strokeGlowLine(ctx, [outer], { width: widenThin(ctx, 0.03, 1.3), palette });
+  /// Косі відблиски на увігнутому боці: з них видно, що це скло, а не дуга світла.
+  strokeGlowLine(ctx, [[-0.72, -0.4], [-0.32, -0.24], [0.5, 0.86]].map(([from, to]) => listRim(0.17, from * opened, to * opened)), { width: widenThin(ctx, 0.035, 1.2), palette, alpha: 0.6 });
+  for (const side of [-1, 1]) drawGlow(ctx, onArc(centre, radius * 0.93, side * wave), radius * 0.6, palette.core, 0.7 * smooth(420, 120, ms));
+  strokeGlowLine(ctx, [-1.25, -0.6, 0.15, 0.7, 1.3].map((lean, crack) => [met, onArc(met, radius * 0.22, Math.PI + lean), onArc(met, radius * (0.36 + crack % 2 * 0.16), Math.PI + lean * 1.25)]), { width: widenThin(ctx, 0.016, 0.8), palette, alpha: struck });
+  drawGlow(ctx, met, radius * (0.9 + struck * 0.6), palette.core, struck);
+  drawGlow(ctx, met, radius * 1.9, palette.body, 0.7 * struck);
   ctx.restore();
 }
 
@@ -270,7 +273,7 @@ const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, b
   arcs: (ctx, { anchor, ms, share, size, towards, palette }) => [0, 1, 2].forEach((arc) => {
     const own = Math.min(1, Math.max(0, share * 1.5 - arc * 0.22));
     if (own <= 0 || own >= 1) return;
-    const jump = Math.floor(ms / BOLT_JUMP_MS), from = towards - 1.2 + arc * 2.1 + jump * 0.35, reach = size * (0.92 + arc * 0.08), bolt = buildBolt(onArc(anchor, reach, from), onArc(anchor, reach, from + 1.5), jump * 31 + arc, 0.24, 4);
+    const jump = Math.floor(ms / BOLT_JUMP_MS), from = towards - 1.2 + arc * 2.1 + jump * 0.35, reach = anchor.radius * (1.02 + arc * 0.09), bolt = buildBolt(onArc(anchor, reach, from), onArc(anchor, reach, from + 1.5), jump * 31 + arc, 0.24, 4);
     strokeGlowLine(ctx, [bolt, ...buildBoltTwigs(bolt, 2, size * 0.55, jump + arc)], { width: widenThin(ctx, size * 0.035, 1.3), palette, alpha: smooth(1, 0.6, own) });
   }),
   /// Світло падає згори стовпом і розходиться від фігури язиками ясного полумʼя, без жодного обруча.
