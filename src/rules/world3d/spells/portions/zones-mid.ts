@@ -176,10 +176,9 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit({ kind: "slash", from: "impact", at: 1250, lasts: 800, form: "arcs", size: 0.8 }),
   ]),
   "transmute-rock": buildZone(BEDROCK, "heavy-thump", [
-    { kind: "crystals", from: "impact", at: 0, lasts: 2300, opensMs: 500, amount: 30, size: 1.2, matter: "stone" },
+    { kind: "crystals", from: "impact", at: 0, lasts: 2300, opensMs: 500, amount: 44, size: 0.65, matter: "stone" },
     leave("dust", "center", null, 5000, 1200),
     pour("pool", "center", 1, 2.3, 4600, { at: 1500, foam: 0.3, clear: 0.05, opensMs: 1100 }),
-    ...([[1900, 5, 1.1], [2500, 3, 1.9], [3100, 6, 0.6], [3800, 4, 1.6]] as const).map(([at, count, radius]) => pour("crown", "center", count, 0.6, 1000, { at, radius, clear: 0.05 })),
     react("shake", 0.4, 900, { at: 300 }),
     react("shake", 0.3, 1200, { at: 2200 }),
   ]),

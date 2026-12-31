@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick } from "../presentation-parts";
+import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow } from "../presentation-parts";
 
 const HADAR = paint("#b497e0", "#3a2752", "#1a0f28", "#06030a");
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
@@ -31,7 +31,7 @@ const BLADES = [[0, 0.8, 3, 1.35, 0.1], [80, 0.55, 4, 0.95, -0.3], [160, 1.05, 2
 /// Мить, зсув убік і вперед, поворот і висота кожної змії.
 const SERPENTS = [[0, 2.1, 0.6, 2.6, 0.9], [250, -1.7, 1.5, -2.2, 0.7], [500, -1.2, -1.9, -0.5, 1], [750, 1.4, -1.6, 0.9, 0.6]] as const;
 /// Посуд і їжа перед заклиначем: форма, матерія, розмір, радіус і кут.
-const MEAL = [["jug", "metal", 1.3, 1, -1.2], ["jug", "stone", 1, 1, 0.9], ["orb", "wood", 0.6, 0.5, -0.1], ["orb", "wood", 0.5, 1.2, 0.35]] as const;
+const MEAL = [["jug", "metal", 1.3, 1, -1.2], ["jug", "stone", 1, 1, 0.9], ["jug", "wood", 0.85, 0.7, 0.15]] as const;
 
 export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "arms-of-hadar": present("burst", HADAR, [
@@ -43,9 +43,9 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.8), say("weave-cut", "source", 0.5)]),
   "aura-of-vitality": present("aura", VITALITY, [
     ...[150, 850, 1550].flatMap((at): EffectStep[] => [
-      prop("orb", "light", "source", "chest", 0.3, 900, { at, motion: "open", tint: "core", trim: "body", glow: 0.9, opensMs: 250 }),
+      overgrow("veins", "body", 0.5, 900, { at, place: "source", glow: 0.9, opensMs: 300 }),
       thread("hand", "targets", 1, 0.035, 750, { at: at + 150, sag: 0.16, opensMs: 450, pulse: 1, glow: 1.3 }),
-      prop("orb", "light", "targets", "chest", 0.34, 900, { at: at + 600, motion: "open", tint: "body", trim: "edge", glow: 0.8, opensMs: 300 }),
+      onHit(overgrow("veins", "body", 0.6, 900, { at: at + 600, glow: 0.9, opensMs: 300 })),
     ]),
     toss("leaf", "source", "swirl", 26, 0.7, 0.09, { lasts: 2600, pull: -0.5, tint: "body" }),
     leave("light", "center", null, 2600, 700),
@@ -72,10 +72,11 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
-    ...([[-0.55, -0.3], [-1.1, -1], [-1.7, -1.7]] as const).map((shift, index) => figure("footprints", "source", 0.8, 2900 - index * 300, { at: index * 260, stands: "ground", motion: "shatter", shift, tint: "dark" })),
-    figure("footprints", "targets", 0.7, 2600, { at: 500, stands: "ground", motion: "shatter", shift: [-0.5, -0.6], tint: "dark" }),
+    overgrow("whole", "body", 0.35, 2800, { place: "source", at: 200, glow: 0, opensMs: 900 }),
+    onHit(overgrow("whole", "body", 0.35, 2600, { at: 600, glow: 0, opensMs: 900 })),
+    puff("murk", "source", 1.3, 2600, 900, { strength: 0.35, swirl: 0.6 }),
+    onHit(puff("murk", "targets", 1.1, 2400, 900, { strength: 0.3, swirl: -0.6 })),
     wind("front", "source", 2, 3.2, 0.4, 2600, { at: 700, to: 1, tint: "body", opensMs: 900 }),
-    puff("murk", "center", 2.4, 2800, 1100, { at: 500, strength: 0.3, swirl: 0.3 }),
     toss("grain", "center", "swirl", 90, 0.4, 0.08, { at: 700, lasts: 2600, pull: 0.5, tint: "body" }),
     leave("blown", "center", 2.6, 3200, 900),
   ], [say("step-gravel", "source", 0.55), say("mist-in", "center", 0.5, { at: 600 })]),
@@ -133,10 +134,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     gather(0.16, 14),
     prop("jug", "metal", "center", "ground", 1.7, 4400, { motion: "open", tint: "core", trim: "edge", opensMs: 500 }),
     pour("stream", "center", 1, 0.3, 2400, { at: 400, opensMs: 600, clear: 0.25, foam: 0.5, glow: 0.25 }),
-    ...[[400, 0.04, 0, 0.2], [750, 0.07, 2.2, 0.14], [1100, 0.03, 4.1, 0.24], [1450, 0.06, 1.1, 0.17]].flatMap(([at, radius, turn, size]): EffectStep[] => [
-      prop("orb", "glass", "center", "ground", size, 900, { at, radius, turn, lift: 0.85, motion: "fall", tint: "core", trim: "body", glow: 0.35, opensMs: 600 }),
-      pour("crown", "center", 5, 0.32, 800, { at: at + 600, radius: 0.5, clear: 0.3, foam: 0.6 }),
-    ]),
+    ...[1000, 1450, 1900].map((at) => pour("crown", "center", 5, 0.32, 800, { at, radius: 0.5, clear: 0.3, foam: 0.6 })),
     puff("mist", "center", 1.1, 2400, 800, { at: 1900, strength: 0.4, swirl: 0.8 }),
     toss("grain", "center", "rise", 36, 1.2, 0.05, { at: 2200, lasts: 1800, pull: -1.2, tint: "body" }),
     leave("pool", "center", 2, 4200, 900),
@@ -189,6 +187,5 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     puff("murk", "center", 1.8, 2400, 900, { at: 700, strength: 0.15, swirl: 0.6 }),
     toss("leaf", "center", "swirl", 60, 0.6, 0.12, { at: 800, lasts: 2400, pull: 1.4, tint: "dark" }),
     onHit(grow("flower", "targets", 10, 1.1, 0.8, 3000, { at: 800, sown: "patch", opensMs: 900, glow: 0.35 })),
-    onHit(toss("petal", "targets", "rise", 30, 1.2, 0.1, { at: 1200, lasts: 2000, pull: -0.4, tint: "body" })),
   ], [say("heal-breath", "center", 0.55), say("necrotic-hit", "center", 0.45, { at: 900 })]),
 };
