@@ -1,5 +1,5 @@
 import type { EffectPresentation, VeilStep } from "../effect-steps";
-import { burst, cast, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, double, lick, limb, overgrow, prop, react, thread } from "../presentation-parts";
+import { burst, cast, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, double, lick, limb, overgrow, prop, react, thread, fly, pour, plate, summon } from "../presentation-parts";
 
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
@@ -12,18 +12,20 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     toss("shard", "targets", "swirl", 16, 0.35, 0.18, { tint: "edge", pull: -0.15, at: 400, lasts: 2400 }),
   ], [cast("step-wood", 0.5), say("shield-block", "targets", 0.45, { at: 300 })]),
 
-  "beast-bond": present("touch", paint("#e8d8c0", "#8a4a34", "#5a3020", "#2a1208"), [
+  "beast-bond": present("touch", paint("#fff0d0", "#d89850", "#8a5a28", "#2a1208"), [
     gather(0.12, 10),
-    thread("hand", "targets", 2, 0.007, 2200, { sag: 0.32, opensMs: 700, glow: 0.1 }),
-    ...(["source", "targets"] as const).map((place) => overgrow("veins", "body", 0.25, 1500, { place, at: 1200, opensMs: 600, glow: 0.35 })),
+    summon("wolf", "spirit", "targets", 1.05, 2800, { aside: 0.6, turn: -1.4, opensMs: 900, glow: 0.9 }),
+    burst("targets", "inward", 24, 0.9, { at: 1200, lasts: 900, pull: 0, size: 0.022, tint: "core" }),
+    lightUp("targets", 1.4, 3, 400, { at: 1300 }),
   ], [cast("heavy-thump", 0.35), say("heavy-thump", "targets", 0.3, { at: 450 }), say("spirits-rise", "targets", 0.35)]),
+
 
   "beast-sense": present("touch", paint("#eef2ea", "#f0a818", "#8a6410", "#120c02"), [
     gather(0.12, 10),
-    thread("hand", "targets", 2, 0.008, 2600, { sag: 0.2, opensMs: 500, pulse: -1 }),
-    overgrow("whole", "body", 0.3, 1300, { at: 200, opensMs: 500, glow: 0.4 }),
-    overgrow("whole", "body", 0.3, 1500, { place: "source", at: 1100, course: "up", opensMs: 500, glow: 0.4 }),
+    summon("snake", "spirit", "targets", 1.6, 2800, { rise: 0, aside: 0.5, turn: -1.4, opensMs: 900, glow: 0.45 }),
+    lightUp("targets", 1.4, 3, 400, { at: 1100 }),
   ], [cast("weave-hum", 0.45), say("mist-in", "source", 0.45, { at: 850 })]),
+
 
   "bestow-curse": present("curse", paint("#c06070", "#60081c", "#260610", "#0a0206"), [
     gather(0.16, 14),
@@ -41,9 +43,10 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("targets", 1.1, 3, 900, { at: 600 }),
   ]),
 
-  darkvision: enchant(paint("#d8fff0", "#2a3052", "#4a5578", "#080a14"), [cast("mist-in", 0.4), say("missile-note", "targets", 0.35, { at: 1000 })], [
-    burst("targets", "inward", 120, 1.6, { lasts: 1300, pull: -0.3, size: 0.045, tint: "body" }),
-    overgrow("whole", "body", 0.3, 2300, { at: 900, course: "down", opensMs: 900, glow: 0.35 }),
+  darkvision: enchant(paint("#c8f0dc", "#1c1a38", "#2e3050", "#05050c"), [cast("mist-in", 0.4), say("missile-note", "targets", 0.35, { at: 1400 })], [
+    pour("pool", "targets", 1, 0.8, 2200, { opensMs: 400, clear: 0.1 }),
+    puff("murk", "targets", 0.7, 1800, 700, { at: 200, strength: 1.4, swirl: 1.2 }),
+    ...[-0.45, 0.45].map((turn) => prop("star", "light", "targets", "brow", 0.06, 1700, { at: 1300, radius: 0.12, turn, lift: -0.07, opensMs: 500, tint: "core", glow: 0.6 })),
   ]),
 
   "feign-death": enchant(paint("#fff8e4", "#e4d8b4", "#d8cca8", "#968c70"), [cast("mist-out", 0.45), say("ice-settle", "targets", 0.35, { at: 500 })], [
@@ -69,13 +72,14 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
 
   "gift-of-alacrity": enchant(paint("#fff6d8", "#f0b838", "#8a6418", "#2a1e08"), [cast("arrow-loose", 0.35), say("missile-note", "targets", 0.45)], [
-    double("ghost", "targets", "split", [0, 0.8, 0], 2600, { opensMs: 350, glow: 0.7 }),
+    double("ghost", "targets", "split", [0, 0.8, 0], 2600, { opensMs: 350, glow: 0.7, spirit: "echo" }),
   ]),
 
   heroism: enchant(paint("#fff2cc", "#ffb640", "#d07a18", "#3a2208"), [cast("fire-gather", 0.35), say("radiant-hit", "targets", 0.5, { at: 300 })], [
     double("ghost", "targets", "loom", [0, -0.5, 0], 3000, { size: 1.4, opensMs: 1000, glow: 0.45 }),
     ...[500, 1400].map((at) => burst("targets", "rise", 44, 0.9, { at, lasts: 1500, pull: -0.35, size: 0.06, tint: "body" })),
     lightUp("targets", 1.4, 3, 1800),
+    react("lift", 0.3, 1100, { at: 700 }),
   ]),
 
   "inflict-wounds": present("touch", paint("#e0b0a8", "#8a1424", "#4e1c28", "#10060a"), [
@@ -109,7 +113,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [cast("weave-cut", 0.4), say("heal-breath", "targets", 0.55, { at: 1900 })]),
 
   longstrider: present("step", paint("#fff4c8", "#ffb830", "#b86c10", "#3a2606"), [
-    ...[0, 450].map((at, index) => double("ghost", "targets", "split", [0, 0.8 + index * 0.6, 0], 1500, { at, opensMs: 450, glow: 0.5 })),
+    ...[0, 450].map((at, index) => double("ghost", "targets", "split", [0, 0.8 + index * 0.6, 0], 1500, { at, opensMs: 450, glow: 0.5, spirit: "echo" })),
     toss("grain", "targets", "ball", 22, 1.6, 0.07, { at: 250, lasts: 800, pull: 8, tint: "edge" }),
     leave("dust", "targets", 1.2, 2400, 300),
   ], [cast("step-gravel", 0.45), say("step-stone", "targets", 0.45, { at: 450 })]),
@@ -120,22 +124,25 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     toss("grain", "targets", "fan", 16, 0.8, 0.06, { at: 1300, pull: 6, lasts: 1300, tint: "core" }),
   ]),
 
-  "nystuls-magic-aura": enchant(paint("#f0fff8", "#58d0b8", "#e8a030", "#182430"), [cast("arcane-gather", 0.4), say("arcane-hit", "targets", 0.45)], [
-    overgrow("whole", "body", 0.25, 2800, { course: "down", opensMs: 1600, glow: 0.6 }),
+  "nystuls-magic-aura": enchant(paint("#f0fff8", "#58d0b8", "#e8a030", "#182430"), [cast("arcane-gather", 0.4), say("arcane-hit", "targets", 0.45, { at: 1600 })], [
+    prop("dagger", "metal", "targets", "chest", 0.6, 3000, { opensMs: 300 }),
+    prop("dagger", "glass", "targets", "chest", 0.64, 2000, { at: 900, opensMs: 1200, tint: "core", trim: "body", glow: 0.8 }),
+    burst("targets", "inward", 20, 0.7, { at: 1800, lasts: 800, pull: 0, size: 0.018, tint: "core" }),
   ]),
 
   "protection-from-energy": present("ward", paint("#ffffff", "#c8e860", "#6a8c20", "#1c240a"), [
     gather(0.15, 14),
-    overgrow("veins", "body", 0.3, 2600, { course: "up", opensMs: 700, glow: 0.9 }),
-    burst("targets", "fan", 18, 2.4, { at: 1200, lasts: 500, pull: 3, size: 0.03, tint: "body" }),
-    react("flinch", 0.3, 300, { at: 1200 }),
-    lightUp("targets", 1.8, 3, 350, { at: 1200 }),
-  ], [cast("weave-hum", 0.45), say("shield-glass", "targets", 0.55, { at: 1200 })]),
+    prop("shield", "glass", "targets", "chest", 0.65, 1500, { from: "flight", opensMs: 200, tint: "core", glow: 0.5 }),
+    fly("arc", "dart", 0.11, 420, 9, { minMs: 600, maxMs: 800 }),
+    burst("targets", "fan", 40, 2.6, { lasts: 700, pull: 3, size: 0.035, tint: "body" }),
+    lightUp("targets", 1.8, 3, 350),
+  ], [cast("weave-hum", 0.45), say("shield-glass", "targets", 0.55)]),
 
-  "protection-from-poison": enchant(paint("#f4ffff", "#3c6a14", "#4f9a1c", "#0c3038"), [cast("heal-breath", 0.45), say("acid-hit", "targets", 0.25, { at: 900 })], [
-    overgrow("veins", "body", 0.4, 2600, { opensMs: 500, glow: 0.4 }),
-    toss("grain", "targets", "fan", 36, 0.9, 0.045, { at: 900, lasts: 1300, pull: -0.5, tint: "body" }),
-    toss("grain", "targets", "rise", 24, 0.8, 0.04, { at: 1500, lasts: 1300, pull: -0.4, tint: "body" }),
+  "protection-from-poison": enchant(paint("#f4ffff", "#2a4c0e", "#35640f", "#0c2408"), [cast("heal-breath", 0.45), say("acid-hit", "targets", 0.25, { at: 900 })], [
+    overgrow("veins", "body", 0.34, 2400, { course: "down", opensMs: 900, glow: 0.3 }),
+    pour("runs", "targets", 10, 0.032, 2200, { at: 900, opensMs: 900, clear: 0.1 }),
+    pour("pool", "targets", 1, 0.45, 1800, { at: 1500, opensMs: 900, clear: 0.1 }),
+    toss("grain", "targets", "fan", 26, 0.7, 0.045, { at: 1700, lasts: 1200, pull: 5, tint: "body" }),
   ]),
 
   "purge-contamination": enchant(paint("#ffffff", "#d8f0ff", "#c040b0", "#2a0c28"), [cast("frost-gather", 0.35), say("ice-settle", "targets", 0.55, { at: 400 })], [
@@ -145,28 +152,29 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("glow", "targets", 0.8, 1800, 600, { strength: 0.3 }),
   ]),
 
-  "remove-curse": enchant(paint("#fff2c8", "#2a1a22", "#4a3038", "#0a0408"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 950 })], [
-    overgrow("veins", "body", 0.6, 1500, { opensMs: 400, glow: 0.15 }),
-    overgrow("veins", "body", 0.45, 1100, { at: 700, opensMs: 400, glow: 1 }),
-    lightUp("targets", 1.8, 3, 700, { at: 900 }),
-    toss("grain", "targets", "rise", 60, 0.9, 0.04, { at: 1200, lasts: 1400, pull: -0.4, tint: "dark" }),
-    burst("targets", "rise", 14, 0.8, { at: 1500, lasts: 1100, pull: -0.3, tint: "core" }),
+  "remove-curse": enchant(paint("#fff2c8", "#2a1a22", "#4a3038", "#0a0408"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 1700 })], [
+    ...(["clamps", "collar"] as const).map((set) => plate(set, "metal", "targets", 1800, { opensMs: 500, tint: "dark", trim: "edge", ends: "break" })),
+    overgrow("islands", "body", 0.35, 1800, { opensMs: 500, glow: 0.1 }),
+    toss("grain", "targets", "fan", 80, 0.9, 0.05, { at: 1750, lasts: 1300, pull: 7, tint: "dark" }),
+    lightUp("targets", 1.8, 3, 600, { at: 1800 }),
   ]),
 
-  resistance: enchant(paint("#f0fff4", "#8cc8a0", "#3c7c58", "#0a2818"), [cast("shield-block", 0.35), say("thunder-hit", "targets", 0.3, { at: 350 })], [
-    burst("targets", "inward", 40, 2, { lasts: 500, pull: 0, size: 0.03, tint: "body" }),
-    overgrow("veins", "body", 1, 1500, { at: 200, opensMs: 250, glow: 1 }),
-    lightUp("targets", 1.8, 3, 400, { at: 350 }),
+  resistance: enchant(paint("#f0fff4", "#8cc8a0", "#3c7c58", "#0a2818"), [cast("shield-block", 0.35), say("thunder-hit", "targets", 0.3)], [
+    plate("armour", "glass", "targets", 2200, { from: "flight", opensMs: 500, tint: "body", trim: "core", glow: 0.5 }),
+    fly("arc", "dart", 0.07, 300, 8, { minMs: 600, maxMs: 800 }),
+    burst("targets", "fan", 36, 2.4, { lasts: 900, pull: 7, size: 0.032, tint: "core" }),
+    lightUp("targets", 1.6, 2.5, 300),
   ]),
 
   revivify: present("touch", paint("#fffdf0", "#ffd070", "#e8602c", "#4a1810"), [
     gather(0.1, 8, 500),
-    thread("hand", "targets", 1, 0.012, 1100, { sag: 0.05, opensMs: 500, pulse: 1, glow: 1 }),
-    overgrow("veins", "body", 0.55, 2200, { at: 500, opensMs: 900, glow: 1 }),
-    lightUp("targets", 1.8, 4, 450, { at: 900 }),
-    react("lift", 0.3, 800, { at: 900 }),
-    burst("targets", "rise", 20, 1.2, { at: 900, lasts: 900, pull: -0.3, size: 0.025, tint: "body" }),
-  ], [cast("heal-breath", 0.35), say("heavy-thump", "targets", 0.6, { at: 800 }), say("radiant-hit", "targets", 0.65, { at: 800 })]),
+    prop("shard", "glass", "targets", "chest", 0.45, 1000, { opensMs: 250, ends: "break", tint: "core", trim: "body", glow: 0.8 }),
+    burst("targets", "inward", 50, 1.6, { at: 1000, lasts: 900, pull: 0, size: 0.018, tint: "core" }),
+    lightUp("targets", 1.8, 4, 450, { at: 1500 }),
+    react("flinch", 1, 400, { at: 1600 }),
+    puff("mist", "targets", 0.55, 1100, 250, { at: 1800, strength: 0.8, swirl: 0.2 }),
+    burst("targets", "rise", 24, 0.7, { at: 1800, lasts: 1000, pull: -0.3, size: 0.026, tint: "body" }),
+  ], [cast("heal-breath", 0.35), say("radiant-hit", "targets", 0.65, { at: 1000 }), say("heavy-thump", "targets", 0.6, { at: 1600 })]),
 
   "shocking-grasp": present("touch", paint("#f0fbff", "#18b0ff", "#1060c8", "#061a30"), [
     gather(0.14, 16),
@@ -181,13 +189,13 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     { ...burst("targets", "fan", 12, 2.6, { lasts: 350, tint: "core" }), when: "miss" },
   ], [cast("arcane-gather", 0.3), say("lightning-crack", "targets", 0.6, { when: "hit" }), say("spark-hit", "targets", 0.6, { at: 500, when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
 
-  "spare-the-dying": present("touch", paint("#f0fff4", "#58e0a0", "#1c8860", "#06281c"), [
-    gather(0.1, 8),
-    thread("hand", "targets", 1, 0.009, 2600, { sag: 0.1, opensMs: 350, pulse: 1, glow: 0.5 }),
-    ...[400, 1500].map((at) => puff("glow", "targets", 0.25, 750, 150, { at, strength: 0.4, swirl: 0 })),
-    ...[700, 1500].map((at) => lightUp("targets", 1, 2.5, 250, { at })),
-    overgrow("veins", "body", 0.25, 2000, { at: 1000, opensMs: 900, glow: 0.5 }),
-  ], [cast("wound-thud", 0.3), say("heal-breath", "targets", 0.45, { at: 1100 })]),
+  "spare-the-dying": present("touch", paint("#fff6dc", "#7c1018", "#d8a868", "#1c0204"), [
+    gather(0.07, 6),
+    pour("pool", "targets", 1, 0.55, 2400, { opensMs: 200, clear: 0.1 }),
+    burst("targets", "inward", 26, 1, { at: 800, lasts: 1100, pull: -0.2, size: 0.032, tint: "body" }),
+    lightUp("targets", 2.2, 3, 500, { at: 1800 }),
+    puff("glow", "targets", 0.55, 900, 250, { at: 1800, strength: 0.9, swirl: 0 }),
+  ], [cast("wound-thud", 0.3), say("heal-breath", "targets", 0.45, { at: 1800 })]),
 
   "spider-climb": present("step", paint("#ffffff", "#d8d4c8", "#8a8478", "#1e1a18"), [
     thread("hand", "targets", 6, 0.016, 1400, { sag: 0.05, opensMs: 350, glow: 0.8 }),
@@ -196,8 +204,8 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [cast("step-puddle", 0.45), say("weave-hold", "targets", 0.4, { at: 500 })]),
 
   tongues: present("voice", paint("#fff4d8", "#ffa860", "#60b8c8", "#20282c"), [
-    thread("hand", "targets", 5, 0.006, 2400, { on: "head", sag: 0.25, opensMs: 600, pulse: 1, glow: 0.6 }),
-    overgrow("veins", "body", 0.25, 1700, { at: 900, course: "down", opensMs: 700, glow: 1 }),
+    thread("hand", "targets", 4, 0.008, 2400, { on: "head", sag: 0.25, opensMs: 600, pulse: 1, glow: 0.6 }),
+    thread("hand", "targets", 4, 0.008, 2200, { at: 300, on: "head", sag: 0.04, opensMs: 600, pulse: -1, glow: 0.6 }),
     burst("targets", "inward", 30, 1.2, { at: 500, lasts: 1500, pull: 0, size: 0.02, tint: "edge" }),
     ...[900, 1350, 1800].map((at) => lightUp("targets", 1.1, 2.5, 220, { at })),
   ], [cast("mock-voice", 0.35), say("missile-note", "targets", 0.4, { at: 300 })]),

@@ -76,6 +76,14 @@ describe("вигляд за вибором гравця", () => {
     expect(breathe("LIGHTNING").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["glow", "cracks"]);
   });
 
+  it("«Страж природи»: звір і дерево мають свої кроки, прихований заклинач — жодного з них", () => {
+    const stand = (choice: string | undefined, isHidden = false) => findPresentation({ ruleset: "RULES_2024", spell: "guardian-of-nature", choice, ...FACTS, hasFlight: false, isOwnCast: !isHidden, isHidden }).steps;
+    const listForms = (choice: string) => stand(choice).flatMap((step) => ("form" in step ? [step.form] : "matter" in step ? [step.matter] : []));
+    expect(listForms("beast")).toContain("thorn");
+    expect(listForms("tree")).toContain("bark");
+    expect(stand("tree", true)).toHaveLength(stand(undefined, true).length);
+  });
+
   it("зона мовчазних символів і туман беруть вибране", () => {
     expect(findZoneLook("RULES_2014", "hallow", "darkness").cloud).toEqual({ look: "murk", strength: 3.4 });
     expect(findZoneLook("RULES_2014", "druid-grove", "undergrowth")).toMatchObject({ wash: "roots", strands: { form: "vines" } });

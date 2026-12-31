@@ -2,6 +2,7 @@ import type { Ruleset } from "@/rules/types";
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightStep } from "./effect-steps";
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
+import { overgrow, plate, prop, puff, swarm, thread } from "./presentation-parts";
 import { DAMAGE_LOOKS } from "./strike-presentations";
 import type { ZoneLook } from "./zone-looks";
 
@@ -13,6 +14,8 @@ export type ChoiceLook = Partial<SchoolLook> & {
   /// Духи темного бога: рогаті біси й женці.
   isFell?: boolean;
   figure?: FigureStep["form"];
+  /// Кроки, які має лише цей вибір.
+  adds?: readonly EffectStep[];
 };
 
 const paint = (core: string, body: string, edge: string, dark: string): EffectPalette => ({ core, body, edge, dark });
@@ -97,7 +100,21 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "antipathy-sympathy": { antipathy: show("red", "out", "psychic-hit"), sympathy: show("bloom", "pull", "heal-breath") },
   "hallow": { darkness: show("shade", "pull", "necrotic-hit", { zone: { cloud: { look: "murk", strength: 3.4 } } }), daylight: show("pearl", "rise", "radiant-hit", { zone: { wash: "light" } }) },
   "imprisonment": { burial: show("soil", "fall", "blunt-hit"), chaining: show("steel", "swirl", "shield-block"), hedged: show("leaf", "drift", "weave-hum"), minimus: show("gold", "pull", "shield-glass"), slumber: show("dream", "drift", "heal-breath") },
-  "guardian-of-nature": { beast: show("blood", "out", "blunt-hit"), tree: show("leaf", "rise", "step-grass") },
+  "guardian-of-nature": {
+    beast: show("blood", "out", "blunt-hit", { palette: paint("#ffd428", "#8a5a2c", "#cdbb94", "#281608"), adds: [
+      ...[-0.45, 0.45].map((turn) => prop("star", "light", "source", "brow", 0.07, 2600, { at: 500, radius: 0.12, turn, lift: -0.07, opensMs: 300, tint: "core", glow: 1 })),
+      prop("thorn", "bone", "source", "brow", 0.46, 2900, { at: 300, count: 2, radius: 0.16, turn: 1.57, lift: 0.1, points: "up", motion: "open", opensMs: 1500, tint: "edge", trim: "body" }),
+      plate("collar", "cloth", "source", 2900, { at: 300, tint: "body", trim: "dark", opensMs: 900 }),
+      prop("thorn", "bone", "source", "wrist", 0.3, 2800, { count: 3, radius: 0.1, points: "down", opensMs: 500, tint: "edge", trim: "body" }),
+      ...[900, 1900].map((at) => puff("mist", "source", 0.6, 800, 200, { at, strength: 1 })),
+    ] }),
+    tree: show("leaf", "rise", "step-grass", { palette: paint("#9cc84a", "#6a4c28", "#8a6a40", "#2a1c0e"), adds: [
+      puff("mist", "source", 1, 2900, 600, { strength: 0.3, swirl: 1.5 }),
+      overgrow("whole", "body", 1, 3200, { place: "source", matter: "bark", course: "up", opensMs: 1300, glow: 0 }),
+      thread("ground", "source", 9, 0.035, 3200, { radius: 0.9, opensMs: 1100, on: "feet", glow: 0 }),
+      swarm("leaf", "source", 28, 0.09, 3000, { at: 600, height: 1.7, meters: 0.45, tint: "core", trim: "core" }),
+    ] }),
+  },
   "tashas-otherworldly-guise": { lower: show("flame", "rise", "fire-hit", { cloud: "murk" }), upper: show("gold", "drift", "radiant-hit", { cloud: "glow" }) },
   "alter-self": { aquatic: show("water", "swirl", "mist-in"), appearance: show("dream", "drift", "veil-fall"), weapons: show("blood", "fan", "blade-hit") },
   "forcecage": { cage: show("steel", "fall", "shield-block"), box: show("force", "out", "shield-glass", { figure: "box", zone: { cloud: { look: "glow", strength: 0.35 } } }) },
@@ -121,9 +138,10 @@ export function findChoiceLook(ruleset: Ruleset, spell: string | null, choice?: 
 
 /// Власний показ закляття у вбранні вибору.
 export function dressPresentation(shown: EffectPresentation, chosen: ChoiceLook, isHidden = false): EffectPresentation {
+  const added = isHidden ? [] : chosen.adds ?? [];
   return {
     ...shown, palette: chosen.palette ?? shown.palette,
-    steps: shown.steps.flatMap((step) => dressStep(step, chosen, isHidden) ?? []),
+    steps: [...shown.steps.flatMap((step) => dressStep(step, chosen, isHidden) ?? []), ...added],
     sounds: shown.sounds.map((sound) => (chosen.sound && sound.from === "impact" && sound.when !== "miss" ? { ...sound, name: chosen.sound } : sound)),
   };
 }
