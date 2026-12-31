@@ -21,7 +21,7 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     leave("blown", "center", 2.2, 4600, 600),
   ]),
   "wall-of-water": buildZone(WATER, "step-puddle", [
-    ...([[0, "body", 1.9, 0.65], [Math.PI, "edge", 1.7, 0.5]] as const).map(([turn, tint, height, opacity], index) => drape("murk", "upright", "center", 4.8, height, 4400 - index * 120, { at: index * 120, motion: "fall", radius: 0.14, turn, tint, trim: "core", opacity })),
+    ...([[0, "body", 1.9, 0.65], [Math.PI, "edge", 1.7, 0.5]] as const).map(([turn, tint, height, opacity], index) => drape("cloth", "upright", "center", 4.8, height, 4400 - index * 120, { at: index * 120, motion: "fall", radius: 0.14, turn, tint, trim: tint, opacity })),
     toss("grain", "center", "rise", 70, 3.5, 0.04, { at: 1600, lasts: 2400, pull: 9, tint: "core" }),
     puff("mist", "center", 1.6, 4400, 600, { strength: 0.4, swirl: 0.5 }),
     burst("center", "rise", 60, 6, { at: 200, lasts: 1600, pull: 9, size: 0.05, tint: "core" }),

@@ -58,7 +58,7 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   "dream": enchant(paint("#f4f0ff", "#8a90c8", "#343064", "#0a0820"), [cast("veil-fall", 0.45), say("heal-breath", "targets", 0.6, { at: 500 })], [
     puff("murk", "targets", 0.55, 2600, 900, { swirl: 0.35, strength: 0.4 }),
     onHit(thread("rise", "targets", 6, 0.035, 2400, { at: 700, on: "head", sag: 0.4, tall: 1.4, pulse: 1, glow: 1, opensMs: 900 })),
-    onHit(toss("grain", "targets", "swirl", 80, 0.6, 0.065, { at: 800, tint: "core", pull: 0.1, lasts: 2400 })),
+    onHit(burst("targets", "rise", 40, 0.7, { at: 800, lasts: 2400, pull: -0.2, size: 0.018, tint: "core" })),
     onHit(react("freeze", 0.5, 2000, { at: 1000 })),
   ]),
   "elemental-bane": afflict(paint("#fff0c8", "#e8721c", "#8a2a08", "#20100a"), "arcane-gather", "shield-glass", [
@@ -161,7 +161,7 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(overgrow("veins", "body", 0.45, 3000, { course: "up", glow: 1.3, opensMs: 900 })),
     ...[150, 620, 1400].flatMap((at, beat) => [
       onHit(lightUp("targets", 2.2 + beat * 0.5, 3, 220, { at })),
-      onHit(pour("crown", "targets", 5 + beat * 2, 0.16 + beat * 0.05, 560, { at, on: beat === 1 ? "shoulders" : "body", clear: 0 })),
+      onHit(burst("targets", "fan", 20 + beat * 10, 2 + beat, { at, lasts: 450, pull: 4, size: 0.022, tint: beat === 1 ? "edge" : "body" })),
       onHit(react("flinch", 0.6 + beat * 0.2, 320, { at })),
     ]),
     onHit(toss("grain", "targets", "ball", 50, 1.6, 0.06, { at: 1400, lasts: 1200, pull: 6, tint: "edge" })),
