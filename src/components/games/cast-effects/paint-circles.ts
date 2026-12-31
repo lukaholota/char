@@ -165,7 +165,7 @@ function burnSigil(step: CirclesStep, anchor: Anchor, palette: EffectPalette, ra
     ctx.save();
     ctx.globalAlpha *= shown;
     drawShade(ctx, anchor, radius * 2.7, palette.dark, 0.38);
-    drawMatter(ctx, width, drawn, { matter: "burnt" }, palette, grain);
+    drawMatter(ctx, [{ meters: width, lines: drawn }], { matter: "burnt" }, palette, grain);
     ctx.restore();
     drawGlow(ctx, anchor, radius * 2.7, palette.edge, 0.42 * heat);
     runHeat(ctx, drawn, width, palette, heat, ms);
