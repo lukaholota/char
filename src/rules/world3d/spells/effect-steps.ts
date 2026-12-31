@@ -192,7 +192,8 @@ export type ThreadStep = Moment & Condition & Place & {
   kind: "thread";
   /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
   /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці.
-  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot";
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow";
+  /// spokes — матові гострі вістря вистрілюють із тулуба й ламаються на скалки, brow — пасма тягнуться з чола, рвуться й скручуються; radius — їхня довжина, motion і snaps не діють.
   /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.
   count: number; width: number;
   /// Провисання посередині, частка довжини: 0 — натягнута.
