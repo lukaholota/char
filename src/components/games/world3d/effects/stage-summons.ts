@@ -1,18 +1,20 @@
 import { Vector3 } from "three";
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
-import { BodyFigure } from "./body-figure";
+import { BodyFigure, type Gathering } from "./body-figure";
 import { buildPose } from "./body-poses";
 import type { BodyMold } from "./body-shapes";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
-const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp"]);
+const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "claw"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
 const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "worm"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
 const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "worm", "wings"]);
+/// Живий кінь і кістлява рука густішають з туману: уламки на них читаються як папір.
+const CONDENSES = new Set<BodyStep["form"]>(["horse", "claw"]);
 /// Нижче цієї частки зросту тіло розходиться димом.
 const HEMS: Partial<Record<BodyStep["form"], number>> = { shade: 0.46 };
 const BEAST_TURN = 0.8;
@@ -27,11 +29,12 @@ const LEAST_SECONDS = 1.6;
 
 /// Модель завантажується один раз; поки її немає, показ іде далі без постаті.
 export function raiseBody(stage: EffectStage, show: EffectShow, step: BodyStep) {
-  for (const { at, when } of listSpots(show, step)) {
+  listSpots(show, step).forEach(({ at, when }, index) => {
+    const own = step.herd ? { ...step, ...step.herd[index % step.herd.length] } : step;
     let mold: BodyMold | null = null;
-    stage.bodies.load(step.form).then((loaded) => { mold = loaded; }, () => undefined);
-    followBody(stage, show, step, at, when, () => mold);
-  }
+    stage.bodies.load(own.form).then((loaded) => { mold = loaded; }, () => undefined);
+    followBody(stage, show, own, at, when, () => mold);
+  });
 }
 
 function followBody(stage: EffectStage, show: EffectShow, step: BodyStep, at: Vector3, when: number, readMold: () => BodyMold | null) {
@@ -63,8 +66,10 @@ function buildFigure(stage: EffectStage, { palette, isCalm }: EffectShow, step: 
   const scale = step.tall / facts.height;
   const findGround = (x: number, y: number, z: number) => stage.findFloor(new Vector3(x, y, z)).y + step.rise;
   const pose = buildPose(step.form, facts, scale, findGround, seed);
-  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette: step.palette ?? palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, emerges: EMERGES.has(step.form), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
+  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette: step.palette ?? palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, gathers: findGathering(step), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
 }
+
+const findGathering = ({ form, matter }: BodyStep): Gathering => (EMERGES.has(form) ? "whole" : CONDENSES.has(form) || matter === "wisp" ? "mist" : "pieces");
 
 /// Усе дивиться на глядача, а звір — трохи боком: так видно і морду, і спину.
 function findStand(stage: EffectStage, step: BodyStep, at: Vector3) {
