@@ -7,7 +7,7 @@ const BACKGROUND: ReadonlySet<string> = new Set(["terrain", "hollow", "slab", "w
 
 /// Камера й системні клавіші (F5, F12) живуть далі; решту клавіш гри редактор глушить.
 const CAMERA_CODES = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"];
-const isGameKey = (code: string) => /^(Key|Digit|Arrow|Space|Enter|Escape|Bracket|Page|Home|Delete|Backspace)/.test(code) && !CAMERA_CODES.includes(code);
+const isGameKey = (code: string) => /^(Key|Digit|Arrow|Enter|Escape|Bracket|Page|Home|Delete|Backspace)/.test(code) && !CAMERA_CODES.includes(code);
 
 /// Доки редактор відкритий, жодна подія не доходить до гри: рух фігур пішов би в опублікований світ.
 export class EditorPointer implements PointerTool {

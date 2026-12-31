@@ -22,7 +22,6 @@ import { createWorldHudStore, type WorldHudStore } from "./session/world-hud-sto
 import { WorldSession } from "./session/world-session";
 import type { WorldEditor } from "./editor";
 import { watchLabelSight } from "./actors/actor-label";
-import { centreInFreeArea } from "./actors/label-walls";
 import { listWorldPeople } from "./actors/people";
 import { HudVoice } from "./HudVoice";
 import { useFocusAboveCover } from "./keep-focus";
@@ -209,8 +208,6 @@ function usePersonVisit({ view, held, hud, sheet }: Visiting): (key: string) => 
     if (!isAiming) session.hands.select(key);
     session.navigator.goToActor(key);
     if (!isAiming && sheet.isWide && sheet.canOpen(key)) sheet.open(key);
-    // Картка вибраного зʼявиться лише з наступним кадром: вільне поле міряємо вже з нею.
-    requestAnimationFrame(() => { centreInFreeArea(session.context); session.wake(); });
     session.wake();
   };
 }

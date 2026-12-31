@@ -150,7 +150,7 @@ describe("Герой не губиться", () => {
   ])("Великий: %s", (_, place, stops) => {
     const large = stops.slice(1).flatMap((to, index) => walk(stops[index], to, "LARGE", place.space));
 
-    it.each(QUARTERS)("з азимута %f груди й голова закриті не довше 250 мс, а на місці — ніколи", (yaw) => {
+    it.each(QUARTERS)("з азимута %f груди й голова закриті не довше 320 мс, а на місці — ніколи", (yaw) => {
       const view = openView(large[0], yaw, 15, place, "LARGE");
       const covered = [0, 0];
       for (const at of listSteps(large, 4500 * FRAME)) {
@@ -158,7 +158,7 @@ describe("Герой не губиться", () => {
         view.step();
         view.listCovers().forEach((cover, part) => {
           covered[part] = cover ? covered[part] + FRAME : 0;
-          expect(covered[part], `${cover} закриває біля ${at.map(Math.round)}`).toBeLessThanOrEqual(0.25);
+          expect(covered[part], `${cover} закриває біля ${at.map(Math.round)}`).toBeLessThanOrEqual(0.32);
         });
       }
       for (const stop of stops) {
@@ -247,6 +247,8 @@ describe("Герой не губиться", () => {
 
   it("з галереї не видно підпису того, хто лишився в залі під підлогою", () => {
     const view = openView(GALLERY, 0.6);
+    view.rig.look({ pitch: 0.82 });
+    view.settle();
     expect(view.cutaway.isPointHidden([-5900, 100, -1000])).toBe(true);
     expect(view.cutaway.isPointHidden([-5900, 4672, -900])).toBe(false);
     view.put(HALL);

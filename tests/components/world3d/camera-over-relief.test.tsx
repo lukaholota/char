@@ -38,19 +38,13 @@ function openView([x, z]: readonly [number, number], outlook: { yaw: number; dis
   const rig = new CameraRig();
   rig.resize(1.6);
   const hero = { key: "hero:5", spot: new Vector3(), yaw: 1, walk: null as object | null, view: { size: "MEDIUM" }, person: { conditions: [] } };
-  const stage = { rig, nodes, space, world: { ground: counted, isUnderground: false }, cutaway: { isWhole: false } };
+  const stage = { rig, nodes, space, world: { ground: counted, isUnderground: false }, cutaway: { isWhole: false, findHallAt: () => null } };
   const crew = { listLeaders: () => [], hiddenKey: null, list: () => [hero], find: (key: string | null) => (key === hero.key ? hero : null) };
   const navigator = new WorldNavigator({ stage, crew, storageKey: "погляд", onMode: () => {}, onLevel: () => {} } as unknown as ConstructorParameters<typeof WorldNavigator>[0]);
   opened.push(navigator);
   const findStand = (atX: number, atZ: number) => ground.findHeight(atX, atZ)! * 1000;
-  /// W і S летять уздовж погляду, а понад землею по мапі так само йде жест: пальцем, зі швидкістю клавіші.
-  const drag = (back: number) => {
-    const metersPerPixel = (2 * rig.now.distance * Math.tan((rig.camera.fov * Math.PI) / 360)) / 800;
-    navigator.pan(0, (-back * Math.max(4, rig.now.distance * 0.75) * FRAME * Math.sin(rig.now.pitch)) / metersPerPixel, 800);
-  };
   const step = ({ back = 0, right = 0 }: Held = {}): Frame => {
-    if (back) drag(back);
-    navigator.update(FRAME, { turn: 0, right, back: 0 });
+    navigator.update(FRAME, { turn: 0, right, back });
     rig.update(FRAME);
     const { position } = rig.camera;
     const way = rig.camera.getWorldDirection(new Vector3());
@@ -129,32 +123,91 @@ it("горбки в долоню заввишки погляду не гойда
   }
 });
 
-it("W веде вздовж погляду: дивлячись униз, камера спускається, S повертає нагору", () => {
-  const mill = openView(UPSTREAM, { yaw: Math.PI, distance: 24, pitch: 1.1 });
-  const fly = (seconds: number, back: number) => {
-    for (let at = 0; at < seconds / FRAME; at += 1) {
-      mill.navigator.update(FRAME, { turn: 0, right: 0, back });
-      mill.rig.update(FRAME);
-    }
-  };
-  const start = { height: mill.rig.camera.position.y, target: mill.rig.want.target.clone() };
-  fly(0.5, -1);
-  expect(mill.rig.want.distance).toBeLessThan(18);
-  expect(mill.rig.camera.position.y).toBeLessThan(start.height - 4);
-  expect(mill.rig.want.target.z).toBeCloseTo(start.target.z, 5);
-  fly(3, -1);
-  expect(mill.rig.want.distance).toBeCloseTo(3.2);
-  expect(mill.rig.want.target.z).toBeGreaterThan(start.target.z + 3);
-  fly(1, 1);
-  expect(mill.rig.want.distance).toBeGreaterThan(6);
-  mill.navigator.setMode("top", null);
-  const [distance, z] = [mill.rig.want.distance, mill.rig.want.target.z];
-  fly(0.5, -1);
-  expect(mill.rig.want.distance).toBeCloseTo(distance);
-  expect(mill.rig.want.target.z).toBeGreaterThan(z + 1);
+const fly = (place: ReturnType<typeof openView>, seconds: number, held: Partial<{ right: number; back: number; rise: number }>) => {
+  for (let at = 0; at < seconds / FRAME; at += 1) {
+    place.navigator.update(FRAME, { turn: 0, right: 0, back: 0, ...held });
+    place.rig.update(FRAME);
+  }
+};
+const FLAT = buildPlace([{ id: "ground", kind: "terrain", name: "", at: [-60_000, 0, -60_000], yaw: 0, columns: 60, rows: 60, cell: 2000, heights: Array.from({ length: 61 ** 2 }, () => 0), paint: "g".repeat(3600) } as unknown as TerrainNode]);
+
+it.each([0.3, 0.6, 1.1, 1.484])("W за нахилу %f веде камеру вперед над землею й не міняє ні висоти, ні відстані", (pitch) => {
+  const field = openView([0, 0], { yaw: 0, distance: 24, pitch }, FLAT);
+  const { height, ...start } = { height: field.rig.camera.position.y, target: field.rig.want.target.clone() };
+  for (let at = 0; at < 40; at += 1) {
+    fly(field, FRAME, { back: -1 });
+    expect(field.rig.camera.position.y).toBeCloseTo(height, 3);
+  }
+  expect(field.rig.want).toMatchObject({ distance: 24, pitch });
+  expect(start.target.z - field.rig.want.target.z).toBeGreaterThan(40 * FRAME * 25);
+  fly(field, 40 * FRAME, { back: 1 });
+  expect(field.rig.want.target.z).toBeCloseTo(start.target.z, 5);
 });
 
-it("жест і колесо над урвищем: нахил і поворот ті самі, камера над землею", () => {
+it("удалині W швидший, а навскоси — не швидший, ніж прямо", () => {
+  const measure = (distance: number, held: { right?: number; back: number }) => {
+    const field = openView([0, 0], { yaw: 0, distance }, FLAT);
+    fly(field, 0.5, held);
+    return Math.hypot(field.rig.want.target.x, field.rig.want.target.z) / 0.5;
+  };
+  const speeds = [3.2, 15, 24, 60].map((distance) => measure(distance, { back: -1 }));
+  expect(speeds).toEqual([...speeds].sort((left, right) => left - right));
+  expect(speeds[1]).toBeGreaterThan(18);
+  expect(measure(15, { right: 1, back: -1 })).toBeCloseTo(speeds[1], 0);
+});
+
+it("гравець підняв погляд понад обрій — W веде вперед і вгору, S повертає вниз", () => {
+  const field = openView([0, 0], { yaw: 0, distance: 15, pitch: 0.6 }, FLAT);
+  field.navigator.turn(0, -1.2);
+  fly(field, 1, {});
+  expect(field.rig.camera.getWorldDirection(new Vector3()).y).toBeGreaterThan(0.5);
+  const start = field.rig.camera.position.clone();
+  fly(field, 1, { back: -1 });
+  expect(field.rig.camera.position.y).toBeGreaterThan(start.y + 5);
+  expect(field.rig.camera.position.z).toBeLessThan(start.z - 10);
+  fly(field, 2, { back: 1 });
+  expect(field.rig.camera.position.y).toBeCloseTo(start.y, 0);
+});
+
+it("Пробіл веде камеру вгору рівно й весь час, Shift — униз аж до підлоги, а далі сідає сама камера", () => {
+  const field = openView([0, 0], { yaw: 0, distance: 15, pitch: 0.7 }, FLAT);
+  const heights: number[] = [];
+  for (let at = 0; at < 50; at += 1) {
+    fly(field, FRAME, { rise: 1 });
+    heights.push(field.rig.camera.position.y);
+  }
+  const steps = heights.slice(1).map((height, at) => height - heights[at]);
+  expect(Math.min(...steps)).toBeGreaterThan(0);
+  expect(Math.max(...steps)).toBeLessThan(FRAME * 7);
+  const [start, spot] = [field.rig.camera.position.y, field.rig.camera.position.clone()];
+  fly(field, 1, { rise: -1 });
+  expect(field.rig.camera.position.y).toBeLessThan(start - 4);
+  fly(field, 6, { rise: -1 });
+  const { position } = field.rig.camera;
+  expect(position.y).toBeLessThan(3);
+  expect(position.y).toBeGreaterThan(0.5);
+  expect(Math.hypot(position.x - spot.x, position.z - spot.z)).toBeLessThan(4);
+  expect(field.navigator.mode).toBe("free");
+});
+
+it("колесо назад — далі, вище й крутіше; вперед — нижче й пологіше, а власний нахил гравця лишається", () => {
+  const field = openView([0, 0], { yaw: 0, distance: 15, pitch: 0.7 }, FLAT);
+  const readPitch = () => field.rig.want.pitch;
+  const roll = (count: number, factor: number) => { for (let at = 0; at < count; at += 1) field.navigator.zoom(factor, null); };
+  roll(10, 1.08);
+  const far = readPitch();
+  expect(far).toBeGreaterThan(0.79);
+  roll(10, 1 / 1.08);
+  expect(readPitch()).toBeCloseTo(0.7, 6);
+  field.navigator.turn(0, 0.3);
+  roll(1, 1.08);
+  roll(1, 1 / 1.08);
+  expect(readPitch()).toBeCloseTo(1, 6);
+  roll(20, 0.9);
+  expect(readPitch()).toBeLessThan(0.8);
+});
+
+it("жест і колесо над урвищем: поворот той самий, нахил веде лише колесо, камера над землею", () => {
   const mill = openView([4.6, 0], { yaw: Math.PI, distance: 24 });
   const frames: Frame[] = [];
   for (let at = 0; at < 90; at += 1) {
@@ -162,7 +215,11 @@ it("жест і колесо над урвищем: нахил і поворот
     if (at % 5 === 0) mill.navigator.zoom(at < 45 ? 0.96 : 1.04, [4600, 0, 12_000]);
     frames.push(mill.step());
   }
-  for (const { yaw, pitch } of frames) expect([Math.cos(yaw - Math.PI), pitch]).toEqual([expect.closeTo(1, 8), expect.closeTo(0.6, 5)]);
+  for (const { yaw, pitch } of frames) {
+    expect(Math.cos(yaw - Math.PI)).toBeCloseTo(1, 8);
+    expect(Math.abs(pitch - 0.6)).toBeLessThan(0.12);
+  }
+  expect(frames.at(-1)!.pitch).toBeCloseTo(0.6, 1);
   expect(Math.min(...frames.map(({ gap }) => gap))).toBeGreaterThan(0.5);
 });
 
@@ -237,7 +294,7 @@ it("соляна печера: камера стоїть над зрізаною
     rock.update(at, position, ground, false);
     const height = ground.findHeight(position.x, position.z);
     if (height !== null && position.y < rock.findTop(position.x, position.z, height) + 0.3) buried.push(`${at} ${turn * 45}° ${distance} м`);
-    expect(Math.asin(-rig.camera.getWorldDirection(new Vector3()).y)).toBeCloseTo(0.82, 5);
+    expect(Math.asin(-rig.camera.getWorldDirection(new Vector3()).y)).toBeCloseTo(rig.want.pitch, 5);
   }
   expect(spots.length).toBeGreaterThan(12);
   expect(buried).toEqual([]);

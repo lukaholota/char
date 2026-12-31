@@ -143,7 +143,7 @@ export class WorldSession {
       onClosed: (message) => { noteWorldFailure("closed"); props.onFail(message); },
     });
     this.navigator = new WorldNavigator({
-      stage, crew: this.crew, storageKey: `world3d:look:${view.myUserId}:${world.sceneId}`,
+      stage, crew: this.crew, overlay, storageKey: `world3d:look:${view.myUserId}:${world.sceneId}`,
       onMode: (cameraMode) => hud.setState({ cameraMode }), onLevel: (levelMm) => hud.setState({ levelMm }), onLookIn: (isLookingIn) => hud.setState({ isLookingIn }),
     });
     this.picker = new WorldPicker(stage, this.crew, () => this.things);
@@ -389,6 +389,8 @@ export class WorldSession {
       turn: waking((deltaX: number, deltaY: number) => { noteWorldAction(); navigator.turn(deltaX, deltaY); }),
       zoom: waking((factor: number, spot: { x: number; y: number }) => navigator.zoom(factor, picker.findGround(spot, this.size))),
       cycle: waking((step: number) => hands.cycle(step)),
+      findClaim: waking((code: string) => (this.tool ? null : hands.findClaim(code))),
+      wake: this.wake,
       press: waking((code: string, event: KeyboardEvent) => { noteWorldAction(); return hands.press(code, event); }),
     };
   }

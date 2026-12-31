@@ -19,6 +19,7 @@ import type { WorldAim } from "./world-aim";
 import { WorldGroup } from "./world-group";
 import { TABLE_BUSY, type ThingReach, type WorldHudStore } from "./world-hud-store";
 import { findSpotMm, type WorldNavigator } from "./world-navigator";
+import type { LiftClaim } from "./world-input";
 import type { Picked, ScreenSpot, WorldPicker } from "./world-picker";
 import type { PlannedMove } from "./world-planner";
 import { isTargeting, WorldRollAim } from "./world-roll-aim";
@@ -126,6 +127,14 @@ export class WorldHands {
     return true;
   }
 
+  /// Прицілу й точкам шляху Shift потрібен затиснутим, а показаному шляху й обраній цілі вистачає дотику.
+  findClaim(code: string): LiftClaim {
+    const { aim, hud } = this.kit;
+    if (aim.cast || this.route.hasPins()) return code === "Space" ? "tap" : "alone";
+    const hasTarget = hud.getState().focusKey !== null && useMapTargetingStore.getState().targeting !== null;
+    return this.route.hasPlan() || (code === "Space" && hasTarget) ? "tap" : null;
+  }
+
   press(code: string, event?: KeyboardEvent): boolean {
     const { aim, navigator, stage } = this.kit;
     if (SIDE_KEYS[code]) return this.nudge(SIDE_KEYS[code]);
@@ -146,7 +155,7 @@ export class WorldHands {
     else if (code === "KeyH" && key) navigator.goToActor(key);
     else if (code === "KeyF" && key) navigator.setMode(navigator.mode === "follow" ? "free" : "follow", key);
     else if (code === "KeyT") navigator.setMode(navigator.mode === "top" ? "free" : "top", key);
-    else if (code === "Equal" || code === "Minus") stage.rig.zoom(code === "Equal" ? 0.8 : 1.25);
+    else if (code === "Equal" || code === "Minus") navigator.zoom(code === "Equal" ? 0.8 : 1.25, null);
     else return false;
     return true;
   }
@@ -260,7 +269,7 @@ export class WorldHands {
   private renew(plan: PlannedMove): boolean {
     if (this.renewal !== "none" || plan.via.length || isSceneFighting() || !readQuickMove()) return false;
     this.renewal = "waiting";
-    this.nextTap ??= { kind: "ground", at: plan.asked };
+    this.nextTap ??= { kind: "ground", at: plan.asked, share: 0 };
     return true;
   }
 

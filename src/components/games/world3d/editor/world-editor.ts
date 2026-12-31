@@ -308,7 +308,7 @@ export class WorldEditor {
     const { rig, world } = this.session.stage;
     if (world.isUnderground) return;
     const target = { x: x / 1000, y: y / 1000, z: z / 1000 };
-    const { yaw, pitch } = findSeeingArm(world.ground.findHeight, { target, yaw: rig.want.yaw, pitch: rig.want.pitch, distance: Math.max(9, radius * 4) }, radius);
+    const { yaw, pitch } = findSeeingArm(world.ground.findHeight, { target, yaw: rig.want.yaw, pitch: rig.arm.pitch, distance: Math.max(9, radius * 4) }, radius);
     rig.look({ yaw, pitch });
   }
 

@@ -52,11 +52,11 @@ describe("наближення", () => {
     }
   });
 
-  it("нахил тримається меж 15–85°, відстань — своїх", () => {
+  it("нахил сягає від погляду вгору на 69° до 85° згори, відстань — своїх меж", () => {
     const { navigator, rig } = openCamera();
     const toDegrees = () => (rig.want.pitch * 180) / Math.PI;
     navigator.turn(0, -9);
-    expect(toDegrees()).toBeCloseTo(15, 1);
+    expect(toDegrees()).toBeCloseTo(-68.75, 1);
     navigator.turn(0, 9);
     expect(toDegrees()).toBeCloseTo(85, 1);
     navigator.zoom(0.001, null);

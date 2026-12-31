@@ -46,6 +46,7 @@ export class WorldRoute {
   }
 
   hasPins = () => this.pins.length > 0;
+  hasPlan = () => this.search !== null || this.plan !== null;
   hasGoal = () => (this.search ?? this.plan) !== null;
 
   isAt(at: Vec3Mm): boolean {

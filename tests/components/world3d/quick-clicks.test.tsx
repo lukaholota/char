@@ -75,7 +75,6 @@ function openTable({ latencyMs = 150, readMs = 80, staleOrders = 0 } = {}) {
   const show = () => crew.show([{ key: KEY, at: server.at, facing: 0, revision: server.revision, size: "MEDIUM", mode: "walk", look: null, move: null, canMove: true, isFoe: false } as unknown as WorldActorView], new Map([[KEY, person]]), KEY);
   show();
   const hud = createWorldHudStore();
-  let hands: WorldHands;
   const sync = {
     document: { nodes: [floor, wall] }, snapshot: { turn: null, geometryKey: "g", zones: [] }, isTableBusy: false,
     refresh: async () => {
@@ -94,8 +93,9 @@ function openTable({ latencyMs = 150, readMs = 80, staleOrders = 0 } = {}) {
     },
   };
   let under: Picked[] = [];
-  hands = new WorldHands({
-    crew, hud, sync, stage, host: document.body, picker: { pick: () => under[0], listAll: () => under }, navigator: { attend: () => {} }, aim: { cast: null, refresh: () => {} },
+  const aim = { cast: null as object | null, refresh: () => {} };
+  const hands: WorldHands = new WorldHands({
+    crew, hud, sync, stage, host: document.body, picker: { pick: () => under[0], listAll: () => under }, navigator: { attend: () => {} }, aim,
     findOwnKey: () => KEY, listThings: () => [], readSize: () => ({ width: 800, height: 600 }),
   } as unknown as ConstructorParameters<typeof WorldHands>[0]);
   const camera = new PerspectiveCamera();
@@ -105,15 +105,15 @@ function openTable({ latencyMs = 150, readMs = 80, staleOrders = 0 } = {}) {
       crew.update(FRAME_MS / 1000, camera, 0.8, { width: 800, height: 600 }, new Vector3());
     }
   };
-  const tapAll = (picked: Picked[]) => {
+  const tapAll = (picked: Picked[], isAdditive = false) => {
     under = picked;
-    hands.tap({ x: 0, y: 0, isAdditive: false });
+    hands.tap({ x: 0, y: 0, isAdditive });
   };
   const readSpot = (): Vec3Mm => {
     const { x, y, z } = crew.find(KEY)!.spot;
     return [Math.round(x * 1000), Math.round(y * 1000), Math.round(z * 1000)];
   };
-  return { crew, hud, pass, stage: stage as { space: typeof space; walkSpace: typeof space }, readSpot, server, tapAll, clickGround: (at: Vec3Mm) => tapAll([{ kind: "ground", at: lift(at) } as Picked]), lift };
+  return { crew, hud, hands, aim, pass, stage: stage as { space: typeof space; walkSpace: typeof space }, readSpot, server, tapAll, clickGround: (at: Vec3Mm) => tapAll([{ kind: "ground", at: lift(at) } as Picked]), lift };
 }
 
 /// Скільки мс герой іде не туди після останнього дотику.
@@ -235,4 +235,16 @@ describe("швидкі дотики поспіль", () => {
     await table.pass(8000);
     expect(findDistanceMm(table.readSpot(), table.lift(SPOTS[1]))).toBeLessThan(100);
   });
+});
+
+it("Пробіл і Shift — камері, доки їх не просить приціл чи показаний шлях", async () => {
+  const table = openTable();
+  const readClaims = () => ["Space", "ShiftLeft"].map((code) => table.hands.findClaim(code));
+  expect(readClaims()).toEqual([null, null]);
+  table.aim.cast = {};
+  expect(readClaims()).toEqual(["tap", "alone"]);
+  table.aim.cast = null;
+  table.tapAll([{ kind: "ground", at: table.lift(SPOTS[0]) } as Picked], true);
+  await table.pass(100);
+  expect(readClaims()).toEqual(["tap", "tap"]);
 });
