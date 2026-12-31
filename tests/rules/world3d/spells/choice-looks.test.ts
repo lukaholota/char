@@ -49,6 +49,13 @@ describe("вигляд за вибором гравця", () => {
     expect(countLooks(flights)).toBe(flights.length);
   });
 
+  it("вибір без власних кроків грає спільні, вибір із власними — свої", () => {
+    const listKinds = (spell: string, choice?: string) => findPresentation({ ruleset: "RULES_2014", spell, choice, ...FACTS, hasVolume: true }).steps.map(({ kind }) => kind);
+    expect(listKinds("create-or-destroy-water", "create")).toEqual(listKinds("create-or-destroy-water"));
+    expect(listKinds("transmute-rock", "mud")).toEqual(listKinds("transmute-rock"));
+    expect(listKinds("create-or-destroy-water", "destroy")).not.toEqual(listKinds("create-or-destroy-water"));
+  });
+
   it("варіант чужого закляття нічого не міняє", () => {
     expect(findChoiceLook("RULES_2014", "fireball", "COLD")).toBeNull();
     expect(findChoiceLook("RULES_2014", null, "COLD")).toBeNull();
@@ -72,7 +79,7 @@ describe("вигляд за вибором гравця", () => {
   it("подих дракона холодом не лишає кіптяви, а вогнем лишається собою", () => {
     const breathe = (choice?: string) => findPresentation({ ruleset: "RULES_2014", spell: "dragons-breath", choice, ...FACTS, damageType: "FIRE", hasVolume: true });
     expect(breathe("FIRE")).toEqual(breathe());
-    expect(breathe("COLD").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["frost", "frost", "cracks"]);
+    expect(breathe("COLD").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["frost", "frost"]);
     expect(breathe("LIGHTNING").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["glow", "cracks"]);
   });
 

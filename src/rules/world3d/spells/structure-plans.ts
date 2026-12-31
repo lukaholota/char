@@ -143,15 +143,21 @@ function planKeep(meters: number, tall: number, roll: Roll): StructureBlock[] {
       return pile({ at: place(turn + spread(roll, 0.03), reach + spread(roll, 0.025), course * high), size: [long * (1.13 + roll() * 0.12), high * (1.03 + roll() * 0.08), thick], yaw: turn + spread(roll, 0.05), delay: ((course + index / KEEP_ROUND) / courses) * 0.74, rise: (course + 1.2) * high });
     });
   }).flat();
-  const face = radius * 0.98;
-  const windows = [[-0.5, 0.62], [0.42, 0.78]].flatMap(([turn, level]) => [
-    pile({ at: place(turn, face - 0.03, body * level), size: [0.24, 0.42, 0.1], yaw: turn, delay: 0.8, finish: "lit", rise: body * level + 0.5 }),
-    pile({ at: place(turn, face, body * level - 0.08), size: [0.4, 0.09, 0.16], yaw: turn, delay: 0.78, rise: body * level + 0.5 }), pile({ at: place(turn, face, body * level + 0.41), size: [0.42, 0.11, 0.16], yaw: turn, delay: 0.79, rise: body * level + 0.6 }),
-  ]);
+  /// Рами й двері стоять перед кладкою: нерівне каміння інакше ріже їх на скалки.
+  const faceAt = (level: number) => radius * (1.06 - 0.14 * level) + 0.06;
+  const windows = [[-0.5, 0.62], [0.42, 0.78]].flatMap(([turn, level]) => {
+    const [face, sill] = [faceAt(level), body * level];
+    return [
+      pile({ at: place(turn, face, sill), size: [0.3, 0.5, 0.1], yaw: turn, delay: 0.8, finish: "lit", rise: sill + 0.5 }),
+      pile({ at: place(turn, face + 0.02, sill - 0.1), size: [0.56, 0.11, 0.22], yaw: turn, delay: 0.78, rise: sill + 0.5 }), pile({ at: place(turn, face + 0.02, sill + 0.49), size: [0.58, 0.13, 0.22], yaw: turn, delay: 0.79, rise: sill + 0.6 }),
+      ...[-0.21, 0.21].map((side) => pile({ at: [Math.sin(turn) * face + Math.cos(turn) * side, sill, Math.cos(turn) * face - Math.sin(turn) * side], size: [0.12, 0.5, 0.18], yaw: turn, delay: 0.78, rise: sill + 0.5 })),
+    ];
+  });
+  const porch = faceAt(0);
   return [
     ...stones, ...windows,
-    pile({ at: place(0, radius * 1.02, 0), size: [0.62, 1.15, 0.12], delay: 0.3, finish: "wood", tint: "dark" }), pile({ at: place(0, radius * 1.04, 1.13), size: [0.98, 0.2, 0.22], delay: 0.34, rise: 1.4 }), pile({ at: place(0, radius * 1.16, 0), size: [0.95, 0.13, 0.4], delay: 0.26 }),
-    ...[-1, 1].map((side) => pile({ at: [side * 0.4, 0, radius * 1.03], size: [0.17, 1.16, 0.2], delay: 0.28 })),
+    pile({ at: place(0, porch, 0), size: [0.8, 1.5, 0.14], delay: 0.3, finish: "wood", tint: "dark" }), pile({ at: place(0, porch + 0.03, 1.48), size: [1.26, 0.24, 0.3], delay: 0.34, rise: 1.8 }), pile({ at: place(0, porch + 0.2, 0), size: [1.2, 0.13, 0.44], delay: 0.26 }),
+    ...[-1, 1].map((side) => pile({ at: [side * 0.5, 0, porch + 0.02], size: [0.21, 1.5, 0.26], delay: 0.28 })),
     pile({ at: [0, body - 0.03, 0], size: [meters * 1.14, 0.13, meters * 1.14], round: 0.96, delay: 0.84, rise: body + 0.2, tint: "dark", finish: "wood" }),
     pile({ at: [0, body + 0.08, 0], size: [meters * 1.22, tall - body, meters * 1.22], round: 0.02, delay: 0.9, rise: tall * 1.1, tint: "edge" }),
   ];

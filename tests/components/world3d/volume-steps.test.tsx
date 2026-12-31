@@ -1,25 +1,28 @@
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternion, Vector3, type InstancedBufferGeometry } from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternion, Line3, Vector3, type InstancedBufferGeometry } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bareBone } from "@/components/games/world3d/effects/body-shapes";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
+import { growWorm } from "@/components/games/world3d/effects/worm-body";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, react, rift, thread, fume, wind } from "@/rules/world3d/spells/presentation-parts";
+import { build, creep, double, fume, inscribe, limb, pour, puff, react, rift, summon, thread, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
 const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"];
-const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller", "mire"];
+const GASES = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"] as const;
+const LIGHTS = ["beam", "storm", "triad", "well", "ray"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
-const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["round", "passage"], ["arch", "light"]];
+const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["round", "passage"], ["arch", "light"], ["slit", "hollow"]];
 const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"];
 /// Око ліпиться в коді, тож тіло перевіряється без моделей із мережі.
-const BODIES: BodyStep["matter"][] = ["hide", "stone", "plates", "fire", "smoke", "spirit", "veil"];
-const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad"] as const;
+const BODIES: BodyStep["matter"][] = ["hide", "stone", "plates", "fire", "smoke", "spirit", "veil", "wisp"];
+const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad", "worm"] as const;
 const BODY_LASTS = 2400;
 const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
 
@@ -59,6 +62,7 @@ const STEPS: [string, EffectStep][] = [
   ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
   ...GASES.map((form): [string, EffectStep] => [`хмара ${form}`, fume("center", 3, 2, LASTS, { form })]),
+  ...LIGHTS.map((form): [string, EffectStep] => [`світло ${form}`, puff("shaft", form === "ray" ? "hand" : "center", 1, LASTS, 200, { form, tall: 6 })]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
   ...SPIRITS.flatMap((spirit) => MOTIONS.map((motion): [string, EffectStep] => [`привид ${spirit} ${motion}`, double("ghost", "targets", motion, [0.5, 0, 0], LASTS, { spirit })])),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
@@ -103,6 +107,42 @@ it("рука тримає долоню, поки до неї тягнуться 
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
 });
 
+it("смуга сонця йде за долонею, поки рука простягнута", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const palm = new Vector3(0, 1.2, 0);
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, { ...show, findPalm: () => palm }, puff("shaft", "hand", 0.7, LASTS, 200, { form: "ray", tall: 6 })));
+  palm.setY(1.5);
+  stage.update(FRAME);
+  const ray = stage.volumes.meshes.find(({ visible }) => visible)!;
+  expect(ray.position.toArray()).toEqual([3, 1.5, 0]);
+  expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});
+
+it("петлі стягуються по ширині рук, а спереду сплюснуті до грудей", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const joints: Record<string, [number, number, number]> = { spine_03: [0, 1.3, 0], upperarm: [0.2, 1.4, 0], lowerarm: [0.24, 1.1, 0], hand: [0.24, 0.85, 0.05] };
+  const { spot, figure } = actors[1];
+  const findJoint = (name: string) => { const [x, y, z] = joints[name.replace(/_[lr]$/, "")] ?? [0, 1, 0]; return { spot: spot.clone().add(new Vector3(name.endsWith("_r") ? -x : x, y, z)), turn: new Quaternion() }; };
+  Object.assign(figure, { findJoint });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, { ...thread("rings", "targets", 1, 0.03, LASTS, { radius: 0.9 }), place: "targets" }));
+  stage.update(0.12);
+  stage.update(FRAME);
+  const read = (name: string) => [...stage.threads.meshes[0].geometry.getAttribute(name).array.slice(0, 4)];
+  expect(read("iLook")[1]).toBeGreaterThan(0.24);
+  expect(read("iLook")[1]).toBeLessThan(0.33);
+  expect(read("iCore")[3]).toBeGreaterThan(0.25);
+  stage.dispose();
+});
+
+it("пащу хробака не затягує перетинка", () => {
+  const { corners } = growWorm();
+  const faces = Array.from({ length: corners.length / 3 }, (_, at) => corners.slice(at * 3, at * 3 + 3).map(({ spot }) => spot)).filter((face) => face.every(({ y }) => y > 0.9));
+  const longest = Math.max(...faces.flatMap(([a, b, c]) => [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)]));
+  expect(longest).toBeLessThan(0.09);
+});
+
 it("здриг від чар не запалює спалах удару вдруге", () => {
   const { stage, show, actors } = openShow(false, true);
   const strike = vi.fn();
@@ -113,6 +153,24 @@ it("здриг від чар не запалює спалах удару вдр�
   stage.update(0.2);
   expect(strike.mock.calls[0][1].tint.r).toBeCloseTo(0.1);
   stage.dispose();
+});
+
+it.each([["sink", -0.3], ["lift", 0.3]] as const)("тіло від %s зсувається на %s м", (motion, meters) => {
+  const { stage, show, actors } = openShow(false, true);
+  const raise = vi.fn();
+  Object.assign(stage.base.crew, { raise });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, react(motion, 0.3, LASTS)));
+  stage.update(0.2);
+  expect(raise.mock.calls).toEqual([1, 2].map((index) => [actors[index].key, meters, LASTS / 1000]));
+  stage.dispose();
+});
+
+it("мряка повзе від тіла до тіла, а не стоїть на кожному", () => {
+  const { stage, show } = openShow(false, true);
+  const cover = vi.spyOn(stage.volumes, "show");
+  stageStep(stage, show, creep("source", 0.5, 0.5, 3000));
+  expect(cover.mock.calls.map(([{ at, way }]) => [at.x, way.x])).toEqual([[0, 3], [3, 2]]);
 });
 
 describe("зникнення справжньої постаті", () => {
@@ -150,6 +208,33 @@ describe("зникнення справжньої постаті", () => {
     closed.stage.dispose();
     closed.expectWhole();
   });
+});
+
+it("ховає не більше постатей, ніж показ може поставити тіл", () => {
+  const { stage, show, actors } = openShow(true, true);
+  const crowd = Array.from({ length: 9 }, (_, index) => ({ ...actors[1], key: `crowd:${index}`, spot: new Vector3(3 + index, 0, 0), figure: { ...actors[1].figure, root: new Group().add(new Mesh(new BoxGeometry(), new MeshStandardMaterial())) } }));
+  Object.assign(stage.base.crew, { list: () => crowd });
+  const marks = crowd.map(({ spot }) => ({ target: null, point: spot.clone().setY(1.2), impactAt: 0.1 }));
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, { ...show, marks } as EffectShow, react("vanish", 1, LASTS)));
+  for (let passed = 0; passed < 0.6; passed += FRAME) stage.update(FRAME);
+  expect(crowd.filter(({ figure }) => figure.root.children[0].layers.mask === 0)).toHaveLength(6);
+  stage.dispose();
+});
+
+it("кожна ціль стає своїм звіром зі зграї", () => {
+  const { stage, show } = openShow(false, true);
+  const load = vi.spyOn(stage.bodies, "load").mockReturnValue(new Promise(() => undefined));
+  stageStep(stage, show, summon("wolf", "hide", "targets", 1, BODY_LASTS, { herd: [{ form: "bear", tall: 1.6 }, { form: "snake", tall: 1.3 }] }));
+  expect(load.mock.calls.map(([form]) => form)).toEqual(["bear", "snake"]);
+  stage.dispose();
+});
+
+it("висохлий палець тонший посередині кістки, ніж біля суглобів", () => {
+  const shafts = Array.from({ length: 16 }, (_, bone) => new Line3(new Vector3(bone * 0.1, 0.5, 0), new Vector3(bone * 0.1, 1, 0)));
+  const measure = (y: number) => Math.abs(bareBone(new Vector3(0.35, y, 0), 3, shafts).spot.x - 0.3);
+  expect(measure(0.75)).toBeLessThan(measure(0.5) * 0.7);
+  expect(measure(1)).toBeCloseTo(measure(0.5));
 });
 
 it("хвиля вітру від аури котиться туди, куди дивиться заклинач", () => {

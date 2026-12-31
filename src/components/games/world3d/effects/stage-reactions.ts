@@ -12,16 +12,19 @@ const FLINCH = { stop: 0.07, kick: 0.16, bendsFrom: 0.5 };
 const SHAKE = { every: 0.19, stop: 0.05, kick: 0.055 };
 /// Частка життя, але не довше за повільне розсипання: коротке зникнення не з'їдає саму відсутність.
 const VANISH = { share: 0.3, longest: 0.45 };
+/// Стільки постатей ховають одразу: рівно стільки ж тіл показ може поставити на їхні місця.
+const HIDDEN_AT_ONCE = 6;
 const BLACK = new Color(0, 0, 0);
 
 export function startleBody(stage: EffectStage, show: EffectShow, step: ReactStep) {
-  for (const { at, when } of listSpots(show, step)) {
+  const spots = listSpots(show, step);
+  for (const { at, when } of step.motion === "vanish" ? spots.slice(0, HIDDEN_AT_ONCE) : spots) {
     const actor = stage.findActor(at);
     if (!actor) continue;
     if (step.motion === "vanish") hideBody(stage, show, step, actor, when);
     else if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
-    else if (step.motion === "lift") {
-      if (!show.isCalm) stage.wait(when, () => lift(stage, actor, step));
+    else if (step.motion === "lift" || step.motion === "sink") {
+      if (!show.isCalm) stage.wait(when, () => shiftBody(stage, actor, step));
     } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
     else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
   }
@@ -44,13 +47,13 @@ function hideBody(stage: EffectStage, show: EffectShow, step: ReactStep, { figur
   });
 }
 
-function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
+export function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
   if (strength >= FLINCH.bendsFrom) stage.base.crew.act(actor.key, "hurt", show.origin);
   strike(stage, actor, FLINCH.stop, FLINCH.kick * strength, findWay(show, actor));
 }
 
-function lift({ base }: EffectStage, { key }: CrewActor, { strength, lasts }: ReactStep) {
-  base.crew.raise(key, strength, lasts / 1000);
+function shiftBody({ base }: EffectStage, { key }: CrewActor, { motion, strength, lasts }: ReactStep) {
+  base.crew.raise(key, motion === "sink" ? -strength : strength, lasts / 1000);
   base.wake();
 }
 
