@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb } from "../presentation-parts";
+import { burst, cast, circle, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb, fume } from "../presentation-parts";
 
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
 const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
@@ -136,13 +136,12 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("mist-out", "source", 0.55), say("blade-swing", "source", 0.45, { at: 350 })]),
   "create-or-destroy-water": present("zone", CISTERN, [
     gather(0.16, 14),
-    prop("jug", "metal", "center", "ground", 1.7, 4400, { motion: "open", tint: "core", trim: "edge", opensMs: 500 }),
-    pour("stream", "center", 1, 0.3, 2400, { at: 400, opensMs: 600, clear: 0.25, foam: 0.5, glow: 0.25 }),
-    ...[1000, 1450, 1900].map((at) => pour("crown", "center", 5, 0.32, 800, { at, radius: 0.5, clear: 0.3, foam: 0.6 })),
-    puff("mist", "center", 1.1, 2400, 800, { at: 1900, strength: 0.4, swirl: 0.8 }),
-    toss("grain", "center", "rise", 36, 1.2, 0.05, { at: 2200, lasts: 1800, pull: -1.2, tint: "body" }),
-    leave("pool", "center", 2, 4200, 900),
-  ], [say("step-puddle", "center", 0.7, { at: 200 }), say("mist-out", "center", 0.45, { at: 1400 })], 240),
+    fume("center", 1.8, 3, 1600, { strength: 0.3, opensMs: 300, swirl: 1.4 }),
+    pour("globe", "center", 1, 0.8, 2100, { at: 200, opensMs: 1400, lift: 1.3, clear: 0.55, foam: 0.3, glow: 0.05, breaks: true }),
+    pour("pool", "center", 6, 1.2, 4200, { at: 2350, radius: 1.5, clear: 0.6, foam: 0.2, opensMs: 700 }),
+    { ...leave("slick", "center", 3.4, 4400, 900), at: 2300 },
+    puff("mist", "center", 2, 2200, 500, { at: 2550, strength: 0.4, swirl: 0.8 }),
+  ], [say("mist-out", "center", 0.45, { at: 200 }), say("heavy-thump", "center", 0.35, { at: 2350 }), say("step-puddle", "center", 0.9, { at: 2350 }), say("fire-embers", "center", 0.35, { at: 2650 })], 240),
   "erupting-earth": present("burst", UPHEAVAL, [
     gather(0.2, 16),
     { kind: "crystals", from: "impact", at: 0, lasts: 2800, opensMs: 350, amount: 28, size: 1.25, matter: "stone" },
@@ -168,22 +167,15 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("mist-out", "center", 0.5, { at: 300 }), say("heal-breath", "center", 0.55, { at: 1600 })], 240),
   pyrotechnics: present("burst", FIREWORKS, [
     gather(0.2, 16),
-    lick("bright", "center", 20, 0.75, 0.7, 900),
-    puff("blaze", "center", 1, 900, 140, { strength: 0.9 }),
-    burst("center", "rise", 70, 11, { lasts: 1500, pull: 9, size: 0.05, tint: "core" }),
-    burst("center", "ball", 70, 8, { at: 200, lasts: 1100, pull: 4, size: 0.045, tint: "edge" }),
-    burst("center", "rise", 60, 8, { at: 550, lasts: 1500, pull: 8, size: 0.045, tint: "body" }),
-    puff("murk", "center", 2, 2800, 700, { at: 800, strength: 0.7, swirl: 1 }),
-    lightUp("center", 3, 7, 500),
-  ], [say("fire-burst", "center", 0.8), say("fire-embers", "center", 0.6, { at: 350 })]),
-  "snillocs-snowball-swarm": present("burst", SNOW, [
-    gather(0.2, 16),
-    toss("grain", "center", "inward", 45, 5, 0.22, { lasts: 900, pull: 0, tint: "core" }),
-    toss("grain", "center", "inward", 35, 5, 0.18, { at: 280, lasts: 900, pull: 0, tint: "body" }),
-    puff("frost", "center", 1.3, 1200, 160, { at: 720, strength: 0.6 }),
-    burst("center", "ball", 60, 6, { at: 720, pull: 5, size: 0.04, tint: "core" }),
-    { ...leave("frost", "center", null, 2800, 350), at: 720 },
-  ], [say("ice-settle", "center", 0.5), say("frost-blast", "center", 0.85, { at: 720 })]),
+    lick("bright", "center", 14, 0.6, 0.6, 700),
+    { kind: "fireworks", from: "impact", at: 0, lasts: 3800, shells: 6, height: 2.6, meters: 2.2, size: 1.7, gapMs: 380 },
+    puff("murk", "center", 2, 2800, 700, { at: 1200, strength: 0.5, swirl: 1 }),
+  ], [say("fire-burst", "center", 0.8, { at: 450 }), say("fire-burst", "center", 0.55, { at: 1200 }), say("fire-burst", "center", 0.6, { at: 1950 }), say("fire-embers", "center", 0.5, { at: 1500 })]),
+  "snillocs-snowball-swarm": present("projectile", SNOW, [
+    gather(0.14, 12),
+    toss("grain", "hand", "inward", 26, 1.1, 0.05, { lasts: 520, pull: 0, tint: "core" }),
+    fly("arc", "snowballs", 0.2, 3400, 10, { maxMs: 450, balls: 24 }), { ...leave("frost", "center", null, 3500, 1500), at: 120 },
+  ], [say("ice-settle", "source", 0.5), say("frost-blast", "center", 0.6), say("wound-thud", "center", 0.4, { at: 380 }), say("ice-settle", "center", 0.35, { at: 900 })], 260),
   "wither-and-bloom": present("burst", CYCLE, [
     gather(0.16, 14),
     leave("cracks", "center", 3, 4200, 600),

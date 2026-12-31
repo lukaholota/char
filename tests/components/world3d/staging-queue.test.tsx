@@ -31,6 +31,11 @@ const buildCast = (seq: number, spell: string) =>
 const buildGoblinRoll = (seq: number, kind: "attack" | "damage") =>
   ({ ...buildCast(seq, ""), authorUserId: 1, source: "CREATURE", fromCreatureId: 9, roll: { ...EMPTY_GAME_ROLL, total: 5 }, heroTarget: { persId: 11, name: "Каель", kind, isHit: true, damage: kind === "damage" ? 5 : null, damageDefenses: [] } }) as unknown as GameRollEventView;
 
+const buildSmite = (seq: number) => {
+  const roll = buildGoblinRoll(seq, "damage");
+  return { ...roll, roll: { ...roll.roll!, worldCue: buildCast(seq, "Searing Smite").roll!.worldCue } } as GameRollEventView;
+};
+
 function openScene(isReady = () => true) {
   const [cancelEffect, cancelSound] = [vi.fn(), vi.fn()];
   const play = vi.fn((_: { spell: string | null }) => ({ impact: 0.1, end: 7, targetImpacts: {}, cancel: cancelEffect }));
@@ -76,6 +81,16 @@ describe("черга показів", () => {
     expect(crew.act.mock.calls.map(([key, act]) => `${key} ${act}`)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 cast", "hero:1 hurt"]);
     expect(crew.release).toHaveBeenCalledTimes(crew.hold.mock.calls.length);
     expect(staging.update!(0.1)).toBe(false);
+    staging.dispose();
+  });
+
+  it.each([["кара до шкоди зброї", [false, true]], ["кара після шкоди зброї", [true, false]]])("%s грає свої чари, а замах лишається один", (_, order) => {
+    setConnectionStatus(SESSION, "live");
+    const { staging, playOut, crew } = openScene();
+    const rolls = order.map((isWeapon, index) => (isWeapon ? buildGoblinRoll(22 + index, "damage") : buildSmite(22 + index)));
+    addGameEvents(SESSION, [buildGoblinRoll(20, "attack"), ...rolls]);
+    expect(playOut()).toEqual([null, "searing-smite"]);
+    expect(crew.act.mock.calls.map(([key, act]) => `${key} ${act}`)).toEqual(["creature:9 chop", "hero:1 hurt", "hero:1 hurt", "hero:1 hurt"]);
     staging.dispose();
   });
 

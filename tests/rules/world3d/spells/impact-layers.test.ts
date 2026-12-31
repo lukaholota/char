@@ -22,6 +22,7 @@ describe("слід удару по світу", () => {
     expect(list({ damageType: "COLD" })).toMatchObject([{ kind: "wash", look: "frost", when: "hit" }]);
     const listMarks = (spell: string) => findPresentation({ ruleset: "RULES_2014", spell, damageType: "COLD", isHealing: false, hasFlight: true, hasVolume: false }).steps.flatMap((step) => (step.kind === "wash" ? [step.look] : []));
     expect(listMarks("ray-of-frost")).toEqual(["frost"]);
+    expect(listMarks("snillocs-snowball-swarm")).toEqual(["frost"]);
     expect(listMarks("unlisted-spell")).toEqual(["frost"]);
   });
 

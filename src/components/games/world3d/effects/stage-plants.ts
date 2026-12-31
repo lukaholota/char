@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 import type { GrowthStep } from "@/rules/world3d/spells/effect-steps";
 import { listPlantSpots } from "@/rules/world3d/spells/plant-forms";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -11,7 +11,7 @@ const STEP_METERS = 0.7;
 
 export function growPlants(stage: EffectStage, show: EffectShow, step: GrowthStep) {
   const { roll, colors, isCalm } = show;
-  const tints = { core: colors.core, body: colors.body, petal: colors.edge };
+  const tints = { core: colors.core, body: colors.body, petal: step.petal ? new Color(step.petal) : colors.edge };
   for (const { at, when } of listSpots(show, step)) {
     const ground = step.radius ? stage.findFloor(at) : at;
     for (const { x, z, height, wait } of listPlantSpots(step.amount, step.radius, roll, step.sown)) {

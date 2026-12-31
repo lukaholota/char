@@ -1,7 +1,7 @@
 /// Суцільні речі, яких прямо просить атлас. Вістря чи верх дивиться вгору, лице — вперед.
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
-  "shard", "star", "thorn", "orb",
+  "shard", "star", "thorn", "orb", "snowball",
   "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
@@ -10,7 +10,7 @@ export const PLATE_SHAPES = ["plate", "slab", "bark", "collar", "clamp"] as cons
 export type PlateShape = (typeof PLATE_SHAPES)[number];
 
 /// shadow — тіло з темного диму кольору tint: видно обриси й обʼєм, крізь краї просвічує сцена. light — обʼємне тіло зі світла.
-export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow"] as const;
+export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
 
 export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout";

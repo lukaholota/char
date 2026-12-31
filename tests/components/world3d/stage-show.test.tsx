@@ -18,7 +18,7 @@ const makeActor = (key: string, x: number) => ({ key, spot: new Vector3(x, 0, 0)
 const prepare = (cue: EffectCue) => ({ windup: findCuePresentation(cue).windupMs / 1000, impact: findImpactSeconds(cue), sounds: listCueSounds(cue) });
 const listSteps = (cue: EffectCue) => findCuePresentation(cue).steps.map(({ kind }) => kind);
 
-function showBeat(beat: Partial<Beat>, isFollowUp = false, aimed: Plan["aimed"] = [{ target, actor: makeActor("hero:1", 1.5) } as never], attacker = makeActor("creature:5", 0)) {
+function showBeat(beat: Partial<Beat>, isFollowUp = false, aimed: Plan["aimed"] = [{ target, actor: makeActor("hero:1", 1.5) } as never], attacker = makeActor("creature:5", 0), isAddedStrike = false) {
   const act = vi.fn(() => 0.5);
   const play = vi.fn((_: EffectCue) => ({ impact: 0.1, end: 1, targetImpacts: {}, cancel: vi.fn() }));
   const playSound = vi.fn((_: { name: string }) => () => undefined);
@@ -26,7 +26,7 @@ function showBeat(beat: Partial<Beat>, isFollowUp = false, aimed: Plan["aimed"] 
   const context = { effects: { prepare, play, clear: vi.fn() }, sound: { play: playSound }, crew: { act, release: vi.fn(), findContact: () => 0, strike: vi.fn(), find: () => null }, stage: {} } as unknown as WorldContext;
   const plan = {
     beat: { seq: 2, kind: "attack", authorUserId: 1, fromCreatureId: 5, cue: CUE, damageType: "PIERCING", isCritical: false, isConfirmation: false, dice: 1, targets: [target], ...beat },
-    attacker, aimed, ruleset: "RULES_2014", isFollowUp,
+    attacker, aimed, ruleset: "RULES_2014", isFollowUp, isAddedStrike,
   } as unknown as Plan;
   const stage = new StageShow(context, { show } as unknown as FloatText, plan);
   while (stage.update(0.1));
@@ -75,6 +75,13 @@ describe("показ удару", () => {
     expect(acts).toEqual([["hero:1", "hurt"]]);
     expect([cue, sounds]).toEqual([undefined, ["wound-thud"]]);
     expect(show).toHaveBeenCalledOnce();
+  });
+
+  it("кара понад удар зброєю грає свій ефект, а вдруге не замахується", () => {
+    const { acts, cue, sounds } = showBeat({ kind: "damage", cue: { ...CUE, spell: "Searing Smite" } }, false, undefined, undefined, true);
+    expect(acts).toEqual([["hero:1", "hurt"]]);
+    expect(cue?.spell).toBe("searing-smite");
+    expect(sounds).not.toContain("wound-thud");
   });
 
   it("число не випереджає удару ефекту, коли показ зірвався посеред довгого кадру", () => {
