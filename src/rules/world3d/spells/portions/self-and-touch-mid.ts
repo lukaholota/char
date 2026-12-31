@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, lick, overgrow, react } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -49,13 +49,12 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(700, sign("mask", "face", 0.55, 1900, { shift: [0.85, 0.2], tint: "core" })),
     later(700, puff("mist", "source", 1.1, 1700, 300, { strength: 0.3 })),
   ]),
-  "fire-shield": stage("ward", paint("#fff2c8", "#ff7a1c", "#54b8ff", "#2a1408"), [say("fire-gather", "source", 0.5), say("frost-gather", "source", 0.4, { at: 300 })], [
-    ...([["body", -1], ["edge", 1]] as const).flatMap(([tint, side]) => [
-      sign("flame", "face", 0.34, 650, { shift: [side * 1.3, 0], tint }),
-      later(450, sign("flame", "chest", 0.42, 2500, { shift: [side * 0.55, 0], tint })),
-    ]),
-    later(450, puff("fire", "source", 0.75, 2200, 300, { strength: 0.35 })),
-    later(450, { ...circle("wrap", "source", 0.55, 0, 2, 2200) }),
+  "fire-shield": stage("ward", paint("#ffa830", "#ff4c00", "#54b8ff", "#2a1408"), [say("fire-gather", "source", 0.5), say("frost-gather", "source", 0.4, { at: 300 })], [
+    burst("source", "inward", 40, 2, { lasts: 600, pull: 0, size: 0.05 }),
+    later(450, lick("bright", "source", 16, 0.8, 0.32, 2600, { on: "shoulders" })),
+    later(650, lick("bright", "source", 24, 0.7, 0.55, 2300, { on: "body" })),
+    later(450, puff("fire", "source", 0.75, 900, 300, { strength: 0.25 })),
+    later(500, lightUp("source", 1.4, 4, 1800)),
   ]),
   "fount-of-moonlight": stage("aura", paint("#f8fcff", "#bcdcff", "#5c8ce0", "#1c2848"), [say("mist-out", "source", 0.45), say("step-puddle", "source", 0.5, { at: 500 })], [
     leave("pool", "source", 1.5, 3400),
@@ -120,10 +119,10 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     ...[-0.75, 0, 0.75].map((side, index) => later(400 + index * 350, sign("footprints", "ground", 0.34, 1800, { shift: [side, 0.3], tint: "core" }))),
     later(1500, toss("leaf", "source", "ball", 30, 2.2, 0.12, { lasts: 1500 })),
   ]),
-  contagion: stage("curse", paint("#eeffa0", "#8cb42c", "#6a3a78", "#161e08"), [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
-    ...([["chest", -0.55, 0.22], ["face", 0.42, 0.17], ["chest", 0.62, 0.28], ["floor", -0.45, 0.2], ["overhead", -0.15, 0.18]] as const).map(([stands, side, size], index) =>
-      onHit(later(index * 220, mark("star", stands, size, 2800 - index * 200, { shift: [side, 0], tint: "core" })))),
-    onHit(later(900, { kind: "weave", from: "impact", at: 0, lasts: 1900 })),
+  contagion: stage("curse", paint("#e8f0a0", "#8cb42c", "#76782e", "#342e10"), [say("necrotic-hit", "targets", 0.65, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
+    onHit(overgrow("islands", "body", 0.6, 3400, { opensMs: 1500, glow: 0.8 })),
+    onHit(overgrow("veins", "body", 0.35, 2600, { at: 800, opensMs: 1100, glow: 0.7 })),
+    onHit(react("flinch", 0.5)),
     onHit(puff("murk", "targets", 0.6, 2600, 500, { strength: 0.3 })),
     onHit(leave("slick", "targets", 0.9, 2600)),
     burst("targets", "fan", 12, 2.4, { lasts: 400, tint: "edge", when: "miss" }),
@@ -180,9 +179,11 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(900, mark("gear", "chest", 0.36, 2100, { motion: "turn", shift: [0.65, 0], tint: "core" })),
     later(900, burst("targets", "ball", 26, 2.4, { lasts: 700, tint: "core" })),
   ]),
-  stoneskin: stage("boon", paint("#fbfbf2", "#aaaa9a", "#6c6c5c", "#28281e"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
-    drape("rock", "upright", "targets", 0.7, 1.55, 3200, { motion: "close", count: 5, radius: 0.5, opacity: 0.88, trim: "core" }),
-    ...([["chest", -0.35], ["face", 0.25], ["floor", 0.4], ["overhead", -0.2]] as const).map(([stands, side], index) => later(500 + index * 350, mark("glint", stands, 0.3, 900, { shift: [side, 0], tint: "core" }))),
+  stoneskin: stage("boon", paint("#ffffff", "#cbd4d8", "#b4bec2", "#6c767c"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
+    overgrow("veins", "body", 0.6, 3200, { course: "up", opensMs: 800, glow: 1 }),
+    overgrow("whole", "body", 0.55, 2600, { at: 600, course: "up", opensMs: 1200, glow: 0.7 }),
+    toss("shard", "targets", "swirl", 22, 0.7, 0.12, { tint: "dark", pull: 0.3, lasts: 2400 }),
+    leave("dust", "targets", 1, 2600),
     burst("targets", "rise", 30, 0.6, { at: 600, lasts: 2000, pull: -0.2, size: 0.022, tint: "core" }),
   ]),
 };
