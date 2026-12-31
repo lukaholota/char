@@ -161,7 +161,7 @@ export async function confirmBlessing(view: GameSessionView): Promise<void> {
     return void toast.error(result?.error ?? "Не вдалося накласти благословення — перевірте звʼязок і спробуйте ще раз");
   }
   if (open) useMapTargetingStore.setState({ targeting: null });
-  spending?.keep?.();
+  spending?.keep?.(targeting.picks);
   const names = targeting.picks.map((target) => findTargetName(view, target)).join(", ");
   toast.success(`«${targeting.blessing.title}»: ${names}`, { description: "+к4 до атак і ряткидків, поки триває концентрація" });
 }

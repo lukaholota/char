@@ -191,7 +191,8 @@ describe("«Благословення» на мапі", () => {
   it("«Благословити» вимкнене без цілей, далі кладе позначку на обраних і закриває вибір", async () => {
     const unregister = enterRoom();
     mocks.blessRoomTargetsAction.mockResolvedValue({ ok: true, value: null });
-    startBlessTargeting("Благословення", 1);
+    const spending = { keep: vi.fn(), giveBack: vi.fn() };
+    startBlessTargeting("Благословення", 1, spending);
     render(<MapTargetingPanel view={view} targeting={useMapTargetingStore.getState().targeting!} />);
     expect((screen.getByRole("button", { name: "Благословити" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Без цілі" })).toBeNull();
@@ -201,6 +202,7 @@ describe("«Благословення» на мапі", () => {
     pickMapTarget({ creatureId: 4 });
     await confirmBlessing(view);
     expect(mocks.blessRoomTargetsAction).toHaveBeenCalledWith(1, { creatureIds: [4], persIds: [5] });
+    expect(spending.keep).toHaveBeenCalledWith([{ persId: 5 }, { creatureId: 4 }]);
     expect(useMapTargetingStore.getState().targeting).toBeNull();
     expect(useDiceUIStore.getState().isOpen).toBe(false);
     unregister();
