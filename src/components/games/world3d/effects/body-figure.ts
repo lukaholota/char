@@ -95,7 +95,7 @@ void main(){
 const READ_BODY = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform sampler3D uNoise; uniform float uDaylight,uNow; uniform vec4 uFoot,uAge,uTrait,uRest; uniform vec3 uCore,uBody,uEdge,uDark; varying vec3 vWorld,vOut,vRest,vField; varying vec4 vDye; varying float vFresh,vGone,vUp,vPiece,vThin; ${GLOW_PARS}
 float findSmoke(float detail){ return texture(uNoise,vRest*detail+vec3(uTrait.z,-uNow*uTrait.w*.1,uTrait.z*.7)).r; }
 /// Повітряне тіло тане клаптями, а не рівною прозорістю.
-float findCover(){ float melts=max(vGone,uTrait.w>.5&&uRest.z<.5?0.:vFresh), low=uRest.w>0.?smoothstep(uRest.w,.02,vRest.y):0., whole=1.-melts*1.5-low*1.15+(findSmoke(1.3)-.5)*(.9*step(.001,melts)+1.5*low); if(whole<=0.) discard; return smoothstep(0.,.25,whole); }`;
+float findCover(){ float melts=max(vGone,uTrait.w>.5&&uRest.z<.5?0.:vFresh), low=uRest.w>0.?smoothstep(uRest.w,.02,vRest.y):0., whole=1.-melts*1.5-low*1.15+(findSmoke(1.3)-.5)*(.9*step(.001,melts)+1.5*low); if(whole<=0.) discard; return smoothstep(0.,uTrait.w>.5&&uRest.z>1.5?.6:.25,whole); }`;
 const DEPTH_ONLY = `${READ_BODY} void main(){ findCover(); gl_FragColor=vec4(0.); }`;
 
 const PAINT_EYE = /* glsl */ `
@@ -104,8 +104,8 @@ vec3 paintEye(vec3 at){ vec3 way=normalize(at-vec3(0.,.5,0.)); float away=acos(c
 
 const SOLID = /* glsl */ `${READ_BODY}${PAINT_EYE}
 void main(){
-  float melts=0.; if(uTrait.w<.5||uRest.z>1.5){ float whole=findCover(); if(whole<.5) discard; melts=1.-smoothstep(.5,1.,whole); }
-  bool isStone=uTrait.x==1., isPlates=uTrait.x==2., isFire=uTrait.x==3., isBall=vDye.w>3.5, isEye=!isBall&&vDye.w>2.01, isWet=!isBall&&!isEye&&vDye.w>1.01; float toned=isWet?vDye.w-1.:min(vDye.w,1.); vec3 eye=normalize(cameraPosition-vWorld), hard=normalize(cross(dFdx(vWorld),dFdy(vWorld))), n=normalize(vOut); if(dot(hard,eye)<0.) hard=-hard; if(dot(n,eye)<0.) n=-n;
+  float melts=0.; if(uTrait.w<.5||uRest.z>1.5){ float whole=findCover(); float grain=uRest.z>1.5?fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.0058)))):.5; if(whole<max(grain,.02)) discard; melts=1.-smoothstep(.5,1.,whole); }
+  bool isStone=uTrait.x==1., isPlates=uTrait.x==2., isFire=uTrait.x==3., isBall=vDye.w>3.5, isEye=!isBall&&vDye.w>2.01, isWet=!isBall&&!isEye&&vDye.w>1.01; float toned=isWet?vDye.w-1.:min(vDye.w,1.); vec3 eye=normalize(cameraPosition-vWorld), hard=normalize(cross(dFdx(vWorld),dFdy(vWorld))), n=normalize(vOut); bool isInner=dot(n,eye)<0.; if(dot(hard,eye)<0.) hard=-hard; if(isInner) n=-n;
   float scale=clamp(uFoot.w,.6,2.4); vec3 spot=vRest*scale*1.3+uTrait.z; vec2 grain=texture(uNoise,spot).rg, fine=texture(uNoise,spot*4.1).rg; vec3 pigment; float gleam=0., shine=0.;
   if(isStone){ n=normalize(mix(n,hard,.55)+(vec3(grain.x,fine.x,fine.y)-.45)*.6); float bed=texture(uNoise,spot*vec3(.5,2.6,.5)).r, crack=1.-smoothstep(.0,.045,abs(texture(uNoise,spot*.9+.31).r-.48)); pigment=mix(uDark,uBody,.5+.5*smoothstep(.3,.7,grain.x*.6+fine.x*.4))*(.85+.3*smoothstep(.35,.65,bed))*(1.-.6*crack)*(.78+.44*vPiece); pigment=mix(pigment,uEdge*.8,smoothstep(.55,.75,fine.y)*.3*max(n.y,0.)); gleam=crack*uTrait.y*(.25+1.5*vFresh); }
   else if(isPlates){
@@ -116,11 +116,13 @@ void main(){
     if(isFrame){ pigment=uDark*.35; gleam=uTrait.y*(.1+.26*smoothstep(.35,.65,texture(uNoise,spot*.8+vec3(0.,uNow*uTrait.w*.05,0.)).r))*(1.+.7*vFresh)*(1.-vGone); }
   }
   else if(isFire){ float seam=texture(uNoise,spot*.75+vec3(0.,-uNow*uTrait.w*.03,.31)).r, crack=1.-smoothstep(.01,.075,abs(seam-.49)), ember=smoothstep(.55,.75,fine.y*.5+grain.x*.5); n=normalize(n+(vec3(grain.x,fine.x,fine.y)-.45)*.9); pigment=mix(uDark*.18,uDark*.55,fine.x); gleam=(crack*.9+ember*.35)*(.6+.4*sin(uNow*uTrait.w*3.+seam*20.))*(1.-.8*vGone); }
-  else { float fur=texture(uNoise,spot*vec3(7.,2.2,3.)).g, clump=smoothstep(.3,.7,texture(uNoise,spot*vec3(1.9,.8,1.5)+fur*.05).r); n=normalize(n+(vec3(fine.x,fur,fine.y)-.45)*.5+(vec3(grain.x,clump,grain.y)-.45)*.5); vec3 coat=mix(uBody,uEdge,vDye.z*.8); coat=mix(coat,uDark,vDye.y*.9); coat=mix(coat,uCore*.85,vDye.x*.75); if(isWet) n=normalize(normalize(vOut)*sign(dot(vOut,eye))+(vec3(fine.x,grain.y,fine.y)-.45)*.22); pigment=coat*(.5+.85*toned)*(isWet?.7+.5*grain.x:.4+.75*fur+.45*clump)*(.72+.28*smoothstep(-.5,.5,n.y)); }
+  else { float fur=texture(uNoise,spot*vec3(7.,2.2,3.)).g, clump=smoothstep(.3,.7,texture(uNoise,spot*vec3(1.9,.8,1.5)+fur*.05).r); n=normalize(n+(vec3(fine.x,fur,fine.y)-.45)*.5+(vec3(grain.x,clump,grain.y)-.45)*.5); vec3 coat=mix(uBody,uEdge,vDye.z*.8); coat=mix(coat,uDark,vDye.y*.9); coat=mix(coat,uCore*.85,vDye.x*.75); if(isWet) n=normalize(normalize(vOut)*sign(dot(vOut,eye))+(vec3(fine.x,grain.y,fine.y)-.45)*.22); pigment=coat*(.5+.85*toned)*(isWet?.7+.5*grain.x:.68+.45*fur+.18*clump)*(.72+.28*smoothstep(-.5,.5,n.y)); }
   if(isBall) pigment=paintEye(vRest);
   vec4 lit=readLight(vWorld+n*.3); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a; float shaded=mix(.55,1.,smoothstep(0.,.3*scale,vUp+max(n.y,0.)*.2)); vec3 shade=air*(.42+.4*max(n.y,0.)+.3*max(dot(n,normalize(vec3(.55,.62,.45))),0.))+lit.rgb*(.5+.8*max(n.y*.4+.5,0.))+uFogSun*max(dot(n,uSunWay),0.)*lit.a; if(isStone) shade*=.55+1.15*smoothstep(-.15,.85,dot(normalize(mix(normalize(vOut),n,.4)),normalize(vec3(.5,.7,.35)))); vec3 seen=pigment*shade*shaded;
   float rim=pow(1.-clamp(dot(n,eye),0.,1.),3.); seen+=pigment*(air+lit.rgb)*rim*.5; if(isBall||isWet) seen+=(uFogSun*lit.a+lit.rgb+air)*pow(max(dot(reflect(-eye,n),normalize(vec3(.3,.8,.5))),0.),isWet?14.:50.)*(isWet?.55:.9);
   if(shine>0.){ float hit=max(dot(reflect(-eye,n),normalize(vec3(.3,.8,.5))),0.); seen+=(uFogSun*lit.a+lit.rgb+air)*vec3(.95,.97,1.)*(.12*hit*hit+.75*pow(hit,14.)+.3*rim); }
+  /// Поки тіло густішає, крізь зріз видно туман у ньому, а не порожню оболонку.
+  if(isInner&&uRest.z>1.5&&max(vFresh,vGone)>.01) seen=mix(uBody,uCore,.4)*(air*.5+uTrait.y*uTrait.w*.25);
   seen+=mix(uBody,uCore,.6)*melts*uTrait.y*uTrait.w; if(isEye) seen=uCore*(.5+uTrait.y); if(isFire) seen+=liftGlow(mix(uEdge,uBody,.6)*gleam*1.5); else seen+=liftGlow(uCore*gleam+mix(uEdge,uCore,.5)*(isStone||isPlates?0.:vFresh*vFresh*uTrait.y*.8));
   gl_FragColor=vec4(applyFog(seen,vWorld,cameraPosition,lit.a),1.); }`;
 

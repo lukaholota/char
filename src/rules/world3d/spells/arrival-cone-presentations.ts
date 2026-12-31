@@ -16,7 +16,7 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "find-steed": buildArrival(paint("#fffaf0", "#e9dfca", "#c79a4e", "#5a4a34"), "radiant-hit", [
     puff("mist", "center", 1.3, 2300, 420, { swirl: 4, strength: 0.6 }), lightUp("center", 2.4, 6, 1400),
     limb("horse", "hide", "center", 2.3, 4800, { at: 250, opensMs: 1300, turn: 0.5, glow: 0.7 }),
-    ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "rise", 60, 1.3, { lasts: 2000, pull: -0.4, size: 0.04, tint: "core" }), puff("mist", "center", 0.8, 2000, 300, { swirl: 1.2, strength: 0.7 }),
+    ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "rise", 60, 1.3, { lasts: 2000, pull: -0.4, size: 0.02, tint: "core" }), puff("mist", "center", 0.8, 2000, 300, { swirl: 1.2, strength: 0.7 }),
     { ...lightUp("center", 1.8, 5, 500), at: 1550 }, { ...leave("dust", "center", 1.6, 3000, 300), at: 1500 },
   ]),
   "flock-of-familiars": buildArrival(paint("#fffaf0", "#b8987a", "#5d6a80", "#2b2420"), "spirits-rise", [
