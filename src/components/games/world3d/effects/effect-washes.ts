@@ -135,6 +135,21 @@ vec2 findNeedles(vec3 p,vec3 normal,float blur){
     float left=reach-(near+away)*.5; float full=smoothstep(0.,.022+blur*1.5,left); float root=1.-(near+away)*.5/reach; grown=max(grown,vec2(full*(.5+.3*root+.2*thin),full*smoothstep(.4,.7,thin*.75+root*.25))); }
   return grown;
 }
+/// Ламана тріщина від from уздовж way: best — відстань до краю щілини, її півширина й бік світу, на якому край стоїть.
+float findKink(float seed,float knot){ return knot<.5?0.:fract(sin(knot*12.99+seed*78.23)*43758.5453)-.5; }
+void carve(vec2 o,vec2 from,vec2 way,float seed,float reach,float thick,inout vec4 best){
+  vec2 q=o-from; float along=dot(q,way); vec2 side=vec2(-way.y,way.x); float beside=dot(q,side); if(along<0.||along>reach||abs(beside)>.7) return; float run=along/reach, knot=floor(along/.27), begin=findKink(seed,knot), slope=(findKink(seed,knot+1.)-begin)*.8;
+  float off=beside-begin*.216-slope*(along-knot*.27); vec2 across=normalize(side-way*slope); float gap=off*dot(across,side); float wide=thick*(1.-run)*(1.+.7*run)*(.75+findKink(seed+3.,knot+1.)*.7); float edge=abs(gap)-wide; if(edge<best.x) best=vec4(edge,wide,across*(gap<0.?-1.:1.)); }
+vec2 turn(vec2 way,float angle){ return mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*way; }
+vec4 findBreak(vec2 o,float span,float thick){
+  vec4 best=vec4(9.,.001,1.,0.); float seed=uTimes.w*7.;
+  if(abs(uAim.w-5.)<.5){ vec2 way=normalize(uAim.xz+vec2(1e-5,0.)); carve(o,vec2(0.),way,seed,uFar,thick,best); float cell=floor(dot(o,way)/.8);
+    for(int i=0;i<2;i++){ float id=cell-float(i), lot=findKink(seed+5.,id+1.); if(id>=0.) carve(o,way*(id+.5+lot*.6)*.8,turn(way,(mod(id,2.)*2.-1.)*(.75+lot*.6)),seed+id,span*(.75+lot),thick*.6,best); }
+    return best; }
+  for(int i=0;i<6;i++){ float id=float(i), lot=findKink(seed,id+20.), more=findKink(seed,id+40.); float reach=span*(i%2==0?.82+lot*.34:.42+lot*.3); vec2 way=turn(vec2(1.,0.),seed+id*1.0472+more*.7); if(dot(o,way)<-.1) continue; carve(o,vec2(0.),way,seed+id*1.7,reach,thick*(i%2==0?1.:.65),best);
+    float knot=floor(reach*(.3+.3*abs(more))/.27)+1.; if(dot(o,way)>knot*.27) carve(o,way*knot*.27+vec2(-way.y,way.x)*findKink(seed+id*1.7,knot)*.216,turn(way,(lot>0.?1.:-1.)*(.65+abs(more))),seed+id*2.3,reach*.42,thick*.4,best); }
+  return best;
+}
 void main(){
   float age=uNow-uTimes.x; float life=uHold<0.?age/uTimes.y:.5; if(age<0.||life>1.) discard; vec3 ray=normalize(vWorld-cameraPosition); vec3 p=cameraPosition+ray*findSceneWay(ray); vec3 o=p-uPlace.xyz; float far=length(o); float size=uPlace.w;
   if(uLook==9&&abs(uAim.w-5.)>.5&&length(o.xz)>min(size,${CRACK_SPAN.toFixed(2)})) discard;
@@ -176,17 +191,21 @@ void main(){
   else if(uLook==7){ /// Світло лежить на камінні плямою без межі: найясніше посередині, нерівне на швах бруківки; постаті й скрині над ним лишаються собою.
     float soft=smoothstep(0.,.85,inside/size+(grain.x-.5)*.22); float fade=smoothstep(0.,.14,life)*(1.-smoothstep(.6,1.,life))*reached; float flat3=mix(.3,1.,smoothstep(.2,.7,abs(normal.y)))*mix(1.,.08,smoothstep(.1,.4,o.y))*fade; float glow=soft*(.7+.45*fine.x)*(.8+.4*grain.y);
     tone=mix(mix(uBody,uCore,.45*soft)*glow*.62,mix(uBody,uCore,.5)*air*glow*.75,uDaylight)*flat3; cover=mix(.12,.62,uDaylight)*soft*flat3; }
-  else if(uLook==9){ /// Розлом від удару: жар у щілинах холоне, темна тріщина лишається.
-    /// Уздовж лінії розлом вилками йде за віссю, в інших місцях — променями від удару.
-    bool forked=isLine; vec2 axis=normalize(uAim.xz+vec2(1e-5,0.)); float aside=o.x*axis.y-o.z*axis.x+(grain.x-.5)*.75+(fine.y-.5)*.3; float along=dot(o.xz,axis);
-    float span=forked?1.4:min(size,${CRACK_SPAN.toFixed(2)}); float across=forked?abs(aside):length(o.xz); float lane=forked?along*1.7+across*.9*sign(aside)+uTimes.w*7.:atan(o.z,o.x)*1.11408+uTimes.w*7.+(grain.x-.5)*1.1+(fine.y-.5)*.4; float lot=fract(sin((forked?floor(lane):mod(floor(lane),7.))*12.99+uTimes.w*78.)*43758.5453); float stretch=span*(forked?.5+.5*lot:.12+.88*lot*lot); float within=1.-smoothstep(stretch*.7,stretch,across); float gap=forked?min(abs(fract(lane)-.5)*.5,across*.8):abs(fract(lane)-.5)*.8976*across;
+  else if(uLook==9){ /// Злам самої землі: темна щілина, один край ловить світло, другий у тіні. Уздовж лінії йде за віссю з відгалуженнями, в інших місцях — променями від удару.
+    float away=distance(cameraPosition,p); float blur=away*uSceneLens.w/projectionMatrix[1][1]; float chip=texture(uNoise,p*4.7).r-.5; float span=isLine?1.3:min(size,${CRACK_SPAN.toFixed(2)});
     /// Здаля щілина ширшає, як і риска кола: волосину з тактичної висоти не видно.
-    float wide=mix(.068,.006,pow(clamp(across/stretch,0.,1.),.7))*(forked?.6:1.)*clamp(distance(cameraPosition,p)*.075,1.,2.2); float web=1.-abs(texture(uNoise,p*.62+uTimes.w).r*2.-1.); float line=max((1.-smoothstep(wide*.3,wide,gap))*within,smoothstep(.955,.99,web+fine.x*.03)*(1.-smoothstep(span*.15,span*.5,across))*(forked?0.:.7));
-    /// Надламаний край: з одного боку щілини камінь ловить світло, і вона читається глибиною, а не чорнилом.
-    float lit3=forked?step(0.,aside):step(.5,fract(lane)); float lip=(1.-smoothstep(wide*1.3,wide*2.6+.012,gap))*(1.-line)*within*smoothstep(.34,.62,fine.y+grain.x*.3)*mix(.25,1.,lit3);
-    float heat=1.-smoothstep(0.,.75,life); float power=smoothstep(.55,.9,abs(normal.y))*reached*(1.-smoothstep(.68,1.,life))*(1.-worn);
+    vec4 torn=findBreak(o.xz+vec2(fine.x-.5,fine.y-.5)*.07,span,mix(.032,.046,smoothstep(1.,2.6,span))*clamp(away*.075,1.,2.2)*smoothstep(0.,.6,behind)); float edge=torn.x+chip*.03*smoothstep(0.,.02,torn.y); float gap=smoothstep(blur,-blur,edge)*smoothstep(0.,blur*.8,torn.y); if(edge>.6) discard;
+    vec3 stone=air*vec3(.3,.27,.23);
+#ifdef SHOWN
+    stone=texture(uSceneColor,gl_FragCoord.xy*uSceneLens.zw).rgb;
+#endif
+    /// Дальню від ока стінку щілини видно, ближня її ховає: звідси глибина.
+    float inner=clamp(1.+edge/max(torn.y,.001),0.,1.), wall=smoothstep(.25,1.,inner)*smoothstep(-.1,.7,dot(torn.zw,normalize(ray.xz+1e-5))); float turned=dot(-torn.zw,normalize(uSunWay.xz+vec2(1e-4,0.))); float rim=max(edge,0.), fat=.35+.65*smoothstep(.004,.02,torn.y);
+    float lip=exp(-rim/(.011+blur))*(1.-gap)*fat; float slab=exp(-rim/.07)*(1.-gap)*fat; float loose=(rim<.35?findSeam(away):0.)*exp(-rim/.13)*(1.-smoothstep(span*.3,span*.8,length(o.xz)*(isLine?0.:1.))); float dust=exp(-rim/.13)*(1.-gap)*smoothstep(.42,.72,fine.y*.6+chip*.5+grain.x*.35);
+    float power=smoothstep(.55,.9,abs(normal.y))*(1.-smoothstep(.68,1.,life))*(1.-worn);
     /// Жевріє лише тепле: бліді палітри грому й блискавки світилися б у щілинах, як паморозь.
-    float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat; cover=clamp(line*.9+lip*.5+(1.-smoothstep(0.,span*.45,across))*(forked?.04:.1),0.,.9)*power; tone=uDark*air*cover*.18+vec3(.46,.42,.36)*air*lip*.75*power+mix(uEdge,uBody,heat*heat)*line*ember*power; }
+    float heat=1.-smoothstep(0.,.75,life); float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat;
+    float shade=smoothstep(.1,-.6,turned); cover=max(gap*.97,clamp(lip*shade*.7+slab*shade*.4+loose*.6+dust*.22,0.,.8)); tone=stone*(gap*wall*.3+(lip*1.6+slab*.34)*smoothstep(-.1,.6,turned)*(1.-gap))+vec3(.46,.42,.36)*air*dust*.2*(1.-gap)+mix(uEdge,uBody,heat*heat*(1.-inner*.8))*(gap*mix(1.15,.12,inner*inner)*(.55+.9*grain.y)+slab*.13)*ember; cover*=power; tone*=power; }
   else if(uLook==10){ /// Матовий пил осідає рваними клаптями: густіше в заглибинах, рідше на гребенях, і сам не світиться.
     vec3 drift=vec3(p.xz*.42,uTimes.w*3.); vec2 heap=texture(uNoise,drift).rg; float lee=heap.r-texture(uNoise,drift+vec3(.045,.045,0.)).r; float haze=smoothstep(.34,.72,heap.r*.62+fine.x*.24+grain.x*.2)*smoothstep(0.,.5,inside-heap.g*.35);
     cover=haze*.62*smoothstep(.45,.9,normal.y)*reached*(1.-smoothstep(.5,1.,life)); tone=mix(vec3(.46,.42,.36),uBody,.4)*air*(.8+lee*2.4)*cover; }

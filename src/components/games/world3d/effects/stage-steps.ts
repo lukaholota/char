@@ -1,5 +1,5 @@
 import { CubicBezierCurve3, MathUtils, Vector3, Vector4 } from "three";
-import type { CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, WashStep } from "@/rules/world3d/spells/effect-steps";
+import type { CloudLook, CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, VolumeLook, WashStep } from "@/rules/world3d/spells/effect-steps";
 import { findCrossingMs } from "@/rules/world3d/spells/effect-timing";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
@@ -164,14 +164,36 @@ function gripPalm(stage: EffectStage, show: EffectShow, volume: SpellVolume) {
   return hold;
 }
 
+const VOLUMES: readonly string[] = ["funnel", "gas", "shaft"] satisfies VolumeLook[];
+const isVolumeLook = (look: CloudLook | VolumeLook): look is VolumeLook => VOLUMES.includes(look);
+/// Низька важка хмара нижча за свою зону; стовп світла вгорі вужчий.
+const GAS_TALL = 2;
+const SHAFT_NARROWS = 0.55;
+function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look: VolumeLook) {
+  const { towards, isCalm, palette, colors, roll } = show;
+  const volume = step.meters === null ? show.volume : null;
+  const radius = step.meters ?? (volume ? volume.sizeFeet * 0.3048 : OPEN_AURA_METERS);
+  const tall = step.tall ?? (look === "gas" ? Math.min(radius, GAS_TALL) : radius * 2);
+  const lean = step.lean ?? 0;
+  const axis = new Vector3(0, tall, 0);
+  if (look === "shaft") axis.addScaledVector(new Vector3(-towards.z, 0, towards.x).normalize(), lean);
+  for (const { at, when } of listSpots(show, step)) {
+    const shape = { at: stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
+    stage.volumes.show({ ...shape, look, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
+    if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
+  }
+}
+
 function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
+  const { look } = step;
+  if (isVolumeLook(look)) return raiseVolume(stage, show, step, look);
   const volume = step.meters === null ? show.volume : null;
   const isColumn = step.look === "mist" && step.meters !== null && step.place !== "targets";
   const hold = volume && isFromApex(volume) ? gripPalm(stage, show, volume) : null;
   for (const { at: spot, when } of listSpots(show, step)) {
     const floor = isColumn ? stage.findFloor(spot) : null;
     const at = floor ? floor.setY(floor.y + step.meters! * 0.62) : spot;
-    stage.clouds.show({ look: step.look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
+    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
   }
 }
 
