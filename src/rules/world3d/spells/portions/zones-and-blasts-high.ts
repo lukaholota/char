@@ -145,7 +145,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     { ...lightUp("center", 3.2, 9, 900), at: 800 },
   ], [say("weave-hold", "center", 0.55), say("arcane-hit", "center", 0.8, { at: 850 })]),
   "unbind-gravity": buildZone(WEIGHTLESS, "spell-pass", [
-    ...HOVERING.map(([radius, turn, lift, size]) => prop("shard", "stone", "center", "ground", size * 1.5, 3000, { radius, turn, lift, turns: 0.12, ends: "break", tint: "body", trim: "edge", opensMs: 700 })),
+    ...HOVERING.map(([radius, turn, lift, size]) => prop("shard", "stone", "center", "ground", size, 3000, { radius, turn, lift, turns: 0.12, ends: "break", tint: "edge", trim: "dark", opensMs: 700 })),
     toss("grain", "center", "rise", 50, 1.4, 0.1, { lasts: 1400, pull: -5, tint: "edge" }),
     toss("shard", "center", "cone", 40, 6, 0.34, { at: 1300, lasts: 1100, pull: 0, tint: "dark" }),
     toss("shard", "center", "cone", 40, -6, 0.34, { at: 2400, lasts: 1100, pull: 0, tint: "edge" }),
@@ -189,7 +189,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     gather(0.22, 20),
     toss("grain", "center", "swirl", 60, 1.8, 0.07, { lasts: 1000, pull: 0, tint: "core" }),
     leave("scorch", "center", null, 3400, 1500),
-    puff("murk", "center", null, 3000, 1500, { strength: 0.55, swirl: 0.3 }),
+    puff("murk", "center", 3, 3000, 1500, { at: 600, strength: 0.14, swirl: 0.3 }),
     burst("center", "ball", 120, 12, { chip: "grain", tint: "dark", size: 0.07, opensMs: 1500, lasts: 2100, pull: 0 }),
     onHit(overgrow("veins", "body", 0.7, 2200, { at: 1500, glow: 0.25, opensMs: 700 })),
     onHit(burst("targets", "rise", 30, 0.8, { at: 1900, lasts: 1600, pull: -1.4, size: 0.04, tint: "core" })),

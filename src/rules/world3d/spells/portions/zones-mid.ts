@@ -38,7 +38,7 @@ const PULSES = [500, 950, 1900, 2250, 3200, 3600] as const;
 const FALL_MS = 420;
 /// Момент, кількість, радіус і довжина крапель кожного заряду дощу.
 const DROP_MS = 900;
-const DROPS = Array.from({ length: 32 }, (_, index) => ({ at: index * 100, radius: 0.2 + 2.3 * Math.sqrt((index * 0.618) % 1), size: 0.22 + 0.16 * ((index * 0.414) % 1) }));
+const DROPS = Array.from({ length: 32 }, (_, index) => ({ at: index * 100, radius: 0.2 + 2.3 * Math.sqrt((index * 0.618) % 1), size: 0.3 + 0.2 * ((index * 0.414) % 1) }));
 const SPLASHES = [600, 1400, 2200, 3000] as const;
 /// Момент, кількість і радіус сплесків там, де краплі дістали землі.
 const drawVortex = (place: "center" | "targets", turn: 1 | -1, lasts: number, at = 0): EffectStep => ({ kind: "vortex", from: "impact", at, lasts, place, turn });
@@ -51,7 +51,6 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit(puff("mist", "targets", 0.9, 3200, 900, { at: 600, strength: 0.28, swirl: 0.2 })),
     puff("mist", "center", 2.6, 3200, 1200, { at: 900, strength: 0.14, swirl: 0.2 }),
     onHit(overgrow("islands", "body", 0.35, 2800, { at: 900, glow: 0.5, opensMs: 1100 })),
-    leave("slick", "center", 3, 5000, 1800),
     leave("scorch", "center", 2.4, 4600, 2400),
     react("flinch", 0.5, 300, { at: 900 }),
   ]),
