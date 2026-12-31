@@ -19,7 +19,7 @@ export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchor
   /// Крок крізь туман: пара біля старого місця не розходиться, а змикається.
   const isClosing = show.presentation.recipe === "step" && step.place === "source";
   const cloud: Cloud = { isClosing, step, field, puffs: scatterPuffs(step, field, seed + anchor.index * 37).map((puff) => (isBody ? clearFace(puff, anchor) : puff)), palette: show.presentation.palette, density: Math.min(1, 0.55 + step.strength * 0.4) };
-  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }] as const;
+  const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }] as const;
   return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => CLOUDS[step.look](ctx, ms, { ...cloud, density: cloud.density * density }) }));
 });
 

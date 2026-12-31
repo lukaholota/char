@@ -8,8 +8,8 @@ import type { AreaShape } from "@/rules/game-areas";
 
 const RULESETS = ["RULES_2014", "RULES_2024"] as const;
 const FLAT_SHAPES: Record<string, AreaShape> = { sphere: "circle", cylinder: "circle", cone: "cone", line: "line", cube: "square" };
-const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75, isHero: true };
-const TARGET: ShownToken = { key: "creature-1", x: 6, y: 2, radius: 0.75, isHero: false };
+const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75 };
+const TARGET: ShownToken = { key: "creature-1", x: 6, y: 2, radius: 0.75 };
 
 /// Полотно, що не малює, а перевіряє: жодна координата не сміє бути NaN.
 function createCheckedContext(): CanvasRenderingContext2D {

@@ -40,7 +40,7 @@ import { MapObjectsLayer, ObjectsPanel } from "./MapObjects";
 import { FloorsPanel, MapFloorSwitch } from "./MapFloors";
 import { useMapFloors } from "./use-map-floors";
 import { AtmospherePanel, MapTint, MapWeather, useSceneAtmosphere } from "./MapAtmosphere";
-import { useWeatherShown } from "./use-token-scale";
+import { TOKEN_SIZE_PX, useWeatherShown } from "./use-token-scale";
 import { SoundsPanel, SoundUnlockButton } from "./MapSounds";
 import { SummonPanel, useSummonCastTool } from "./SummonPanel";
 import { MapPings, pingMap } from "./MapPings";
@@ -65,6 +65,7 @@ import { findHiddenPreviewHeroes, useCharacterView, usePartySight, useWallSight 
 import { useMapWalls } from "./use-map-walls";
 import { clampShare, findShownFog, isToolWorkingOnMap, useAreaTool, useFogTool, useGridTool, type MapTool } from "./use-map-tools";
 import { findBoardHeight, useRulerGesture } from "./use-map-ruler";
+import { CastEffectsLayer } from "./cast-effects/CastEffectsLayer";
 import { useMapViewport } from "./use-map-viewport";
 import { useGridDraft, useSceneTools } from "./use-scene-tools";
 import { useTokenSelection } from "./TokenTransformControls";
@@ -357,6 +358,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
                     <MapDrawingsLayer drawings={drawings.preview ? [...drawingEditing.shown, drawings.preview] : drawingEditing.shown} aspect={aspect} isClipped={view.myRole !== "GM"} />
                     <MapDrawingEditingLayer editing={drawingEditing} aspect={aspect} isGrouped={(id) => group.isGrouped(`drawing-${id}`)} />
                     {isEditingTerrain ? null : <MapTint atmosphere={atmosphere} />}
+                    <CastEffectsLayer key={view.viewedSceneId} view={view} aspect={aspect} columns={grid?.columns ?? null} plainTokenPx={TOKEN_SIZE_PX * tokenScale} tokens={[...visibleHeroes, ...creatures.placed.filter(({ position, cells }) => !creatureLayout.isHidden(position, cells))]} boardRef={boardRef} viewportRef={viewport.viewportRef} toShare={toShare} />
                     {fog && !hidesForMe && !isEditingTerrain ? <MapFogLayer fog={fog} aspect={aspect} isVeil /> : null}
                     {sight && !sightHidesForMe && !isEditingTerrain ? <MapSight sight={sight} fading={fadingSight} isVeil darkvisionLook={lights.darkvisionLook} /> : null}
                     {isEditingWalls ? <MapWallsLayer walls={walls} terrainLines={terrain.lines} aspect={aspect} /> : null}

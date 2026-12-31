@@ -10,7 +10,7 @@ import { findCastShape, findSpatialProfile } from "@/rules/world3d/spells/spatia
 
 /// Показ закляття на пласкій мапі. Усі довжини в метрах, вісь y іде вниз, як на екрані.
 export type Spot = { x: number; y: number };
-export type ShownToken = Spot & { key: string; radius: number; isHero: boolean };
+export type ShownToken = Spot & { key: string; radius: number };
 export type CastField = { shape: AreaShape; meters: number; width: number; origin: Spot; centre: Spot; angle: number };
 export type CastMark = ShownToken & { outcome: BeatOutcome; impactAt: number };
 export type CastShow = {

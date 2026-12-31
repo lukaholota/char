@@ -5,10 +5,10 @@ import { createRandom } from "@/rules/map-effects";
 import type { Beat, BeatOutcome } from "@/rules/world3d/combat/beats";
 
 const TOKENS: Record<number, ShownToken> = {
-  1: { key: "creature-1", x: 10, y: 0, radius: 0.75, isHero: false },
-  2: { key: "creature-2", x: 0, y: 6, radius: 0.75, isHero: false },
+  1: { key: "creature-1", x: 10, y: 0, radius: 0.75 },
+  2: { key: "creature-2", x: 0, y: 6, radius: 0.75 },
 };
-const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75, isHero: true };
+const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75 };
 const SCENE: CastScene = {
   ruleset: "RULES_2014", source: CASTER, toMeters: ({ x, y }) => ({ x: x * 100, y: y * 100 }),
   findToken: (key) => ("creatureId" in key ? (TOKENS[key.creatureId] ?? null) : CASTER),

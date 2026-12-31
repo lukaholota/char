@@ -3,7 +3,7 @@ import type { EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-s
 import { findStart } from "@/rules/world3d/spells/effect-timing";
 import { smooth, type EffectPalette } from "./effect-brushes";
 
-/// ground — під фігурами істот, air — над ними, але під туманом гравців, top — на героях, яких туман не ховає.
+/// ground — під фігурами, air — над істотами, але під туманом гравців, top — на самій фігурі: її глядач і так бачить.
 export type PaintLayer = "ground" | "air" | "top";
 export const PAINT_LAYERS: readonly PaintLayer[] = ["ground", "air", "top"];
 
@@ -25,12 +25,13 @@ export function findAnchors({ place, from, at, when }: PlacedStep, show: CastSho
   const { windupMs } = show.presentation, startsAt = findStart(from, windupMs, show.schedule.impact) + at;
   if (place === "targets") return listMarks(show, when).map((mark, index) => ({ ...mark, index, startsAt: findStart(from, windupMs, mark.impactAt) + at }));
   if (when && show.marks.length && !listMarks(show, when).length) return [];
-  if (place === "center") return [{ key: "aim", ...(show.field?.centre ?? show.aim), radius: AIM_RADIUS, isHero: false, index: 0, startsAt }];
+  if (place === "center") return [{ key: AIM_KEY, ...(show.field?.centre ?? show.aim), radius: AIM_RADIUS, index: 0, startsAt }];
   if (!show.source) return [];
   return [{ ...show.source, ...(place === "hand" ? findHand(show, show.source) : {}), index: 0, startsAt }];
 }
 
 const AIM_RADIUS = 0.75;
+export const AIM_KEY = "aim";
 const HAND_SHARE = 0.92;
 
 /// Рука заклинача — край його фігури в бік цілі.
@@ -42,7 +43,7 @@ export function findHand({ towards }: CastShow, source: ShownToken): Spot {
 const BODY_RADIUS = 0.5;
 export const findBodyScale = ({ radius }: { radius: number }) => Math.min(4, Math.max(1, radius / BODY_RADIUS));
 
-export const findBodyLayer = ({ isHero }: { isHero: boolean }): PaintLayer => (isHero ? "top" : "air");
+export const findBodyLayer = ({ key }: { key: string }): PaintLayer => (key === AIM_KEY ? "air" : "top");
 
 const PLAIN_FIELD_METERS = 1.5;
 

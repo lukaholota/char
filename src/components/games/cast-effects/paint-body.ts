@@ -1,7 +1,7 @@
 import { measure, turnPoint, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
+import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
@@ -46,7 +46,7 @@ export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ..
 
 /// Чуже плетіння крутиться біля того, хто чаклує; риска перетинає його — і дві половини розходяться, розпускаючи нитки.
 export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
-  const target = show.marks[0], spot = target ?? { ...show.aim, radius: 0.75, isHero: false, impactAt: show.schedule.impact };
+  const target = show.marks[0], spot = target ?? { ...show.aim, radius: 0.75, key: AIM_KEY, impactAt: show.schedule.impact };
   const [anchor] = findAnchors({ ...step, place: "center", when: undefined }, show), { palette } = show.presentation, random = createRandom(seed);
   const size = spot.radius * 1.75, cutAt = show.schedule.impact - anchor.startsAt, cut = show.towards + Math.PI / 2 + 0.35, loose = Array.from({ length: 9 }, () => ({ along: random() * 1.6 - 0.8, side: random() < 0.5 ? -1 : 1, bend: random() - 0.5 }));
   const foreign: EffectPalette = { core: palette.core, body: mixColors(palette.edge, "#58c8ff", 0.65), edge: mixColors(palette.edge, "#2f6bd8", 0.6), dark: palette.dark };
