@@ -1,4 +1,5 @@
 import { Color, Vector3 } from "three";
+import { readBlow } from "@/rules/world3d/combat/impacts";
 import type { ReactStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -55,8 +56,13 @@ function lift({ base }: EffectStage, { key }: CrewActor, { strength, lasts }: Re
 
 /// Спалах від удару гри лишається: чари додають рух, а не кольоровий відблиск.
 function strike({ base }: EffectStage, actor: CrewActor, stopSeconds: number, kickMeters: number, way: Vector3) {
-  base.crew.strike(actor.key, { stopSeconds, kickMeters, way, tint: actor.blow?.tint ?? BLACK });
+  base.crew.strike(actor.key, { stopSeconds, kickMeters, way, tint: findFadingTint(actor) });
   base.wake();
+}
+
+/// Новий поштовх починає відлік спалаху спочатку, тож далі передаємо лише те, що від нього лишилося.
+function findFadingTint({ blow }: CrewActor) {
+  return blow ? blow.tint.clone().multiplyScalar(readBlow(blow.at, blow.stopSeconds).flashShare) : BLACK;
 }
 
 function findWay({ origin }: EffectShow, { spot }: CrewActor) {

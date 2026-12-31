@@ -97,7 +97,30 @@ void paintBlindfold(vec3 at, float pixel){
   vec3 shine=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),110.)*lit.a+(lit.rgb+uFogNear)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),60.);
   lay(uDark*.5*shade+shine*.45+uBase*shade*skim*.6,cover,0.,0.);
 }
+/// Луска дракона: кожен ряд виїжджає з-під верхнього й лягає внахлист, від ключиць до пояса й ліктів.
+const vec2 SCALE=vec2(.0838,.118); const float ROW=.066;
+void paintScales(vec3 at, float pixel){
+  /// Міряємо від очей: окремий одяг вкорочує тіло, тож зріст меша обманює.
+  float tall=uEyes.x/1.68, close=1.-smoothstep(.004,.014,pixel), side=at.x<0.?-1.:1.; at/=tall; vec2 arm=vec2(abs(at.x)-.17,at.y-1.44), slope=vec2(.636,-.772); float along=dot(arm,slope), off=dot(arm,vec2(.772,.636));
+  bool isArm=along>.02&&off>-.07&&abs(at.x)>.19; vec2 p=isArm?vec2(atan(at.z,off)*.0533*side,1.44-along):vec2(atan(at.x,at.z)*.16,at.y); if(!isArm&&length(at.xz)>.3) discard;
+  float low=isArm?1.44-.36*uShape.z:1.44-.5*uShape.z, columns=isArm?4.:12., shadow=1., cover=0., deep=-1., grown=0.; vec2 spot=vec2(0.); vec3 dice=vec3(0.); float first=floor((1.5-p.y)/ROW);
+  for(int i=-3;i<2;i++){ float row=first+float(i), shift=mod(row,2.)*.5, root=1.5-row*ROW; if(row<0.) continue;
+    float column=floor(p.x/SCALE.x-shift+.5), middle=(column+shift)*SCALE.x; vec3 roll=rollCell(vec3(mod(column,columns)+(isArm?40.*side:0.),row,5.)); if(root-SCALE.y<low+(roll.x-.5)*.1) continue;
+    float came=smoothstep(0.,.32,uRise-(row*.075+roll.y*.1)), down=(root+(1.-came)*.1-p.y)/SCALE.y; if(came<=0.) continue;
+    float wide=SCALE.x*.54*(1.-pow(max(down-.4,0.)/.6,1.8))*smoothstep(-.02,.25,down), inside=min((wide-abs(p.x-middle))*.8,down*SCALE.y)*mix(.6,1.,came);
+    if(inside>0.){ if(deep<0.){ deep=inside; grown=came; spot=vec2((p.x-middle)/(SCALE.x*.5),down); dice=roll; }
+      cover+=(1.-cover)*smoothstep(0.,max(pixel,.0012),inside)*smoothstep(0.,.12,came); if(cover>.98) break; }
+    else if(deep<0.) shadow=min(shadow,smoothstep(-.002,.022,-inside));
+  }
+  if(cover<.01) discard;
+  vec3 n=faceEye(), eye=normalize(cameraPosition-vWorld), right=normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4,0.,0.)), above=cross(n,right); float ridge=smoothstep(.16,0.,abs(spot.x)), bevel=1.-smoothstep(.002,.009,deep);
+  n=normalize(n+right*(spot.x*.75+sign(spot.x)*ridge*.35)+above*(.3-.75*spot.y-bevel*.5*close)+(dice-.5)*.22*close);
+  vec3 shade=readShade(n); vec4 lit=readLight(vWorld+n*.2); float worn=texture(uNoise,at*7.+uSkin.z).g, rim=1.-max(dot(n,eye),0.);
+  shade*=.55+.75*smoothstep(-.35,.9,dot(n,normalize(vec3(.45,.75,.35)))); vec3 tone=mix(uBase,uEdge,.45+.4*dice.z*close)*(.88+.45*worn)*mix(.6,1.25,smoothstep(-.4,.8,reflect(-eye,n).y)); tone=mix(uDark*.35,tone,mix(mix(.5,.2,close),1.,shadow));
+  vec3 lamp=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),16.)*lit.a+(lit.rgb+uFogNear*.6)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),12.);
+  lay(tone*(shade+.02)+lamp*mix(uEdge,uCore,.5)*.42*shadow+uEdge*shade*(bevel*.35+rim*rim*.2)*shadow,cover,(1.-smoothstep(.3,1.,grown))*.3,.5);
+}
 void main(){
   vec3 at=vRest*uSkin.y; float up=clamp((vWorld.y-uFloor)/uHeight,0.,1.), pixel=length(fwidth(at)); if(texture2D(uCut,vCut).a<.5||(uSkin.x>.5&&vMetal<.5)) discard;
-  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>6.5) paintBlindfold(at,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
+  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>7.5) paintScales(at,pixel); else if(uShape.x>6.5) paintBlindfold(at,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
 }`;
