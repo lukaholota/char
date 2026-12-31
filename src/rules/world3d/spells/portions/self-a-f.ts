@@ -93,8 +93,9 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[300, 650, 1000].map((at) => toss("blade", "hand", "rise", 14, 1.7, 0.1, { at, lasts: 1100, pull: -0.4, tint: "body" })), later(250, figure("glint", "source", 0.4, 1800)),
     later(200, circle("palm", "hand", 0.26, 4, 2, 2000)),
   ]),
-  "divine-smite": present("body", paint("#ffffff", "#ffe46a", "#6aa8ff", "#2c2c50"), [
-    onHit(puff("shaft", "targets", 0.5, 1700, 120, { tall: 9, strength: 3, swirl: 0 })),
+  "divine-smite": present("body", paint("#fffaf0", "#ffcf5c", "#e8a040", "#3a2a18"), [
+    lightUp("hand", 1.4, 3, 420, { from: "start" }),
+    onHit(puff("shaft", "targets", 0.55, 1700, 120, { tall: 9, strength: 3, swirl: 0, glow: 1 })),
     later(200, onHit(burst("targets", "fan", 60, 5, { lasts: 800, pull: 7, size: 0.03, tint: "core" }))),
     later(200, onHit(lightUp("targets", 3.8, 8, 420))), later(200, onHit(leave("cracks", "targets", 0.9, 1800, 160))),
     react("flinch", 0.9, 300, { at: 200 }),

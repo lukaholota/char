@@ -174,7 +174,7 @@ void main(){
   if(held<.004) discard;
 #ifdef SHAFT
   /// Світло додається, а не застилає: стеля яскравості не дає сцені вибілитися.
-  color*=.6; held*=.12;
+  color*=.6*(sceneWay<-b+h?mix(1.,.6,findBody(cameraPosition+ray*sceneWay)):1.); held*=.12;
 #else
   if(sceneWay<-b+h){ float most=mix(1.,MOST_ON_BODY,findBody(cameraPosition+ray*sceneWay)); if(held>most){ color*=most/held; held=most; } }
 #endif

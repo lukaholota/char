@@ -24,7 +24,7 @@ float findStorm(vec3 off, float along){
 float findTriad(vec3 off, float along){
   float dense=0., near=9.; streak=heart=brim=0.;
   for(int i=0;i<3;i++){
-    float turn=atan(-uWay.z,-uWay.x)+float(i)*2.0944, late=age-float(i)*.6; float lit=mix(1.,smoothstep(0.,.26,late),FLOW); vec2 part=off.xz-vec2(cos(turn),sin(turn))*uPlace.w*.66; float wide=uPlace.w*.3*mix(1.,.5,along/uShape.x), r=length(part)/wide;
+    float turn=atan(-uWay.z,-uWay.x)+float(i)*2.0944, late=age-float(i)*.6; float lit=mix(1.,smoothstep(0.,.26,late),FLOW); vec2 part=off.xz-vec2(cos(turn),sin(turn))*uPlace.w*.76; float wide=uPlace.w*.24*mix(1.,.5,along/uShape.x), r=length(part)/wide;
     near=min(near,(r-1.)*wide); if(r>1.||along<uShape.x*(1.-lit)) continue; vec2 grain=readNoise(vec3(part/wide*.34,along*.03-flow*.03+float(i)*.37));
     float ray=smoothstep(.4,.62,grain.x), ring=1.+2.4*exp(-max(late,0.)*3.6)*FLOW; streak=max(streak,ray); heart=max(heart,exp(-r*r*4.)*min(ring,2.)); brim=max(brim,smoothstep(.7,.95,r)); dense+=(.12+.85*ray*ray+.5*exp(-r*r*4.))*ring*smoothstep(1.,.82,r)*(1.+1.3*exp(-along*3.));
   }
@@ -41,7 +41,7 @@ float findRay(vec3 o, vec3 off, float along){
   float stop=min(uShape.x,readReaches(uReach,uAxis.xyz).g+.3); if(along>stop*open) return -.2; float wide=uPlace.w*mix(.34,1.,smoothstep(0.,3.2,along)), r=length(off)/wide; if(r>1.) return -max((r-1.)*wide,.04); vec3 q=off/wide*uPlace.w;
   vec2 broad=readNoise(q*.45+uAxis.xyz*(along*.05-flow*.3)+uTimes.w), fine=readNoise(q*1.5+uAxis.xyz*(along*.028-flow*.2)), dust=readNoise(o*.42-uAxis.xyz*flow*.24);
   streak=smoothstep(.43,.64,broad.x*.45+fine.x*.55); heart=exp(-r*r*6.); brim=smoothstep(.6,.95,r);
-  return (.05+1.5*streak*streak+.7*heart)*(.45+1.1*smoothstep(.36,.66,dust.x))*smoothstep(1.,.5,r)*(1.+1.5*exp(-along*1.1))*(1.-smoothstep(stop-.6,stop,along));
+  return (.05+1.5*streak*streak+1.8*heart)*(.45+1.1*smoothstep(.36,.66,dust.x))*smoothstep(1.,.5,r)*(1.+1.5*exp(-along*1.1))*(1.-smoothstep(stop-.6,stop,along));
 }
 float findLight(vec3 o){
   float along=dot(o,uAxis.xyz); if(along<-.1||along>uShape.x) return -.3; vec3 off=o-uAxis.xyz*along;
@@ -50,5 +50,6 @@ float sampleBody(vec3 o){ float dense=findLight(o); return dense<=0.?dense:dense
 vec3 paintBody(vec3 o, float dense){
   if(uForm==1) return mix(mix(uEdge,uBody,heart*.6+streak*.4)*mix(1.,.8,brim),uCore,clamp(streak*.35+bolt*3.,0.,1.));
   if(uForm==4) return mix(mix(uEdge*1.1,uBody,.25+.6*streak),uCore,clamp(heart*.75+streak*streak*.25,0.,.85));
-  return mix(mix(uEdge,uBody,.35+.5*streak),uCore,clamp(streak*streak*.5+heart*.35,0.,.75)); }
+  /// Удар з неба спалахує сліпуче й осідає; золото й сині краї лишаються барвою, а не білиною.
+  float white=clamp(streak*streak*.5+heart*.35,0.,.75)*(uForm==2?.35:1.-.6*uGlow); return mix(mix(uEdge,uBody,.35+.5*streak+.4*uGlow*(1.-brim)),uCore,white)*(1.+uGlow*(.5+2.5*exp(-age*4.)*FLOW)); }
 const float THICK=.3, MOST_ON_BODY=1.;`;

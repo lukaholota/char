@@ -165,7 +165,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.75), say("mist-in", "center", 0.5, { at: 300 })]),
   "circle-of-death": present("burst", OSSUARY, [
     gather(0.22, 20),
-    fume("center", null, 2, 7400, { form: "surge", opensMs: 5000, strength: 1.5 }),
+    fume("center", null, 2.5, 7400, { form: "surge", opensMs: 5000, strength: 1.5 }),
     react("shake", 0.5, 900, { at: 700 }),
   ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 800 })]),
   "meteor-swarm": present("burst", CATACLYSM, [

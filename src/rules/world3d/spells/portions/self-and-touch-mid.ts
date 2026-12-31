@@ -14,8 +14,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     ...([[0.7, 0.2, 500], [0.48, 0.95, 850], [0.28, 1.7, 1200]] as const).map(([size, side, at]) => later(at, sign("person", "chest", size, size < 0.3 ? 1000 : 450, { shift: [side, 0], tint: "core" }))),
     burst("targets", "inward", 40, 2, { at: 1200, lasts: 1200, pull: 0, size: 0.03, tint: "core" }),
   ]),
-  commune: stage("aura", paint("#fffaf0", "#f6d46a", "#b0862a", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
-    puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 2.6, swirl: 0 }),
+  commune: stage("aura", paint("#fffaf0", "#ffd878", "#e0a03c", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
+    puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 3.6, swirl: 0 }),
     ...[100, 700, 1300].map((at) => later(at, lightUp("source", 1.6, 4, 520))),
   ]),
   "commune-with-nature": stage("aura", paint("#efffc8", "#9cc44c", "#7a5a26", "#241c0c"), [say("step-grass", "source", 0.6), say("weave-hold", "source", 0.4, { at: 600 })], [

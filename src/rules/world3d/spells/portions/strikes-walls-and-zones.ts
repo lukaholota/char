@@ -8,7 +8,7 @@ const BARRAGE = paint("#ffffff", "#d8c79a", "#8d7a4c", "#2b2517");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
 const PATTERN = paint("#ffe866", "#ff4fc8", "#27d3c2", "#2a1040");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
-const MUSTARD = paint("#c9c6a6", "#8b8968", "#5e5b42", "#2e2b20");
+const MUSTARD = paint("#c9c6a6", "#868a60", "#5a5c3e", "#2e2b20");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
 const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
