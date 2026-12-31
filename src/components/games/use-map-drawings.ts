@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { buildTextPoints, canEditDrawing, DRAWING_LIMITS, DRAWING_TEXT_SIZE, findDrawingPointGap, parseDrawingStroke, SEE_THROUGH_FILL, SOLID_FILL, type DrawingLabel, type DrawingShape, type DrawingStroke, type DrawingWidth } from "@/rules/game-drawings";
 import { snapToHalfCell, type MapFrame } from "@/rules/game-grid";
 import { isOnMap, OFF_MAP_REACH, type TokenPosition } from "@/rules/game-map";
+import { createLastingEffect, type LastingEffect, type LastingEffectKind } from "@/rules/lasting-effects";
 import { appendStrokePoint, isPointNearStroke } from "@/rules/map-strokes";
 import type { GameSessionView } from "@/server/db/game-sessions";
 import { useDraftUndo } from "./map-history";
@@ -15,6 +16,14 @@ type ToShare = (point: Point) => TokenPosition | null;
 export type DrawingFill = "outline" | "solid" | "see-through";
 export type DrawingLook = { fill: DrawingFill; color: string; width: DrawingWidth };
 export type DrawnShape = Exclude<DrawingShape, "text">;
+export type DrawnLookKey = "plain" | LastingEffectKind;
+
+const START_LOOKS: Record<DrawnLookKey, DrawingLook> = {
+  plain: { fill: "outline", color: "#ef4444", width: "thin" },
+  fire: { fill: "solid", color: "#f97316", width: "bold" },
+  lightning: { fill: "solid", color: "#38bdf8", width: "bold" },
+};
+const START_EFFECTS: Record<LastingEffectKind, LastingEffect> = { fire: createLastingEffect("fire"), lightning: createLastingEffect("lightning") };
 
 export const buildFillFields = (fill: DrawingFill) => ({ isFilled: fill !== "outline", fillOpacity: fill === "see-through" ? SEE_THROUGH_FILL : SOLID_FILL });
 export const findFill = ({ isFilled, fillOpacity }: DrawingStroke): DrawingFill => (!isFilled ? "outline" : fillOpacity < SOLID_FILL ? "see-through" : "solid");
@@ -26,7 +35,10 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
   const reach = isGm ? OFF_MAP_REACH : 0;
   const clampShare = (at: TokenPosition) => ({ x: Math.min(1 + reach, Math.max(-reach, at.x)), y: Math.min(1 + reach, Math.max(-reach, at.y)) });
   const [isTextHidden, setIsTextHidden] = useState(false);
-  const [look, setLook] = useState<DrawingLook>({ fill: "outline", color: "#ef4444", width: "thin" });
+  const [looks, setLooks] = useState(START_LOOKS);
+  const [effects, setEffects] = useState(START_EFFECTS);
+  const [lookKey, setLookKey] = useState<DrawnLookKey>("plain");
+  const [look, effect] = [looks[lookKey], lookKey === "plain" ? null : effects[lookKey]];
   const [shape, setShapeState] = useState<DrawnShape>("line");
   const [label, setLabel] = useState<DrawingLabel>({ text: "", font: "plain", effect: "outline" });
   const [textSize, setTextSize] = useState<number>(DRAWING_TEXT_SIZE.initial);
@@ -40,7 +52,8 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
 
   /// Нове лягає поверх намальованого раніше, навіть якщо щось підняли кнопкою «Наперед».
   const draw = (stroke: DrawingStroke) => store.draw([{ ...stroke, sortOrder: Math.max(0, ...store.saved.map((drawing) => drawing.sortOrder)) }]);
-  const buildStroke = (points: TokenPosition[], strokeShape: DrawingShape = shape): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(look.fill), color: look.color, width: look.width, points, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1 });
+  const buildPlainStroke = (points: TokenPosition[], strokeShape: DrawingShape, { fill, color, width }: DrawingLook): DrawingStroke => ({ shape: strokeShape, ...buildFillFields(fill), color, width, points, label: null, rotation: 0, sortOrder: 0, isHidden: false, widthScale: 1 });
+  const buildStroke = (points: TokenPosition[], strokeShape: DrawnShape = shape): DrawingStroke => ({ ...buildPlainStroke(points, strokeShape, look), ...(effect ? { effect } : {}) });
   const snap = (at: TokenPosition) => (frame && !isSnapOff && isOnMap(at) ? snapToHalfCell(at, frame) : clampShare(at));
   const isNear = (at: TokenPosition, point: TokenPosition | undefined) => Boolean(point && aspect && isPointNearStroke(at, [point], DRAWING_LIMITS.eraserReach, aspect));
   const drawIfValid = (stroke: DrawingStroke) => {
@@ -96,7 +109,7 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     cancel: () => showLine(null),
   });
   const polygonGesture = buildDragGesture(toShare, { start: () => {}, move: () => {}, end: (_from, at) => addCorner(snap(at)), cancel: () => {} });
-  const buildText = (at: TokenPosition, text: string) => (aspect ? parseDrawingStroke({ ...buildStroke(buildTextPoints(at, textSize, aspect, reach), "text"), label: { ...label, text }, isHidden: isGm && isTextHidden }) : null);
+  const buildText = (at: TokenPosition, text: string) => (aspect ? parseDrawingStroke({ ...buildPlainStroke(buildTextPoints(at, textSize, aspect, reach), "text", looks.plain), label: { ...label, text }, isHidden: isGm && isTextHidden }) : null);
   const placeText = (at: TokenPosition | null) => {
     const stroke = at && label.text.trim() ? buildText(at, label.text) : null;
     if (!stroke) return false;
@@ -119,7 +132,7 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
     setTextSpot(null);
   };
 
-  const preview = line ?? (corners.length ? buildStroke(corners, "line") : textSpot && buildText(textSpot, label.text.trim() || "Текст"));
+  const preview = line ?? (corners.length ? buildPlainStroke(corners, "line", effect ? { ...look, width: "thin" } : look) : textSpot && buildText(textSpot, label.text.trim() || "Текст"));
   const drawGesture = shape === "line" ? penGesture : shape === "polygon" ? polygonGesture : shapeGesture;
   const canDraw = sceneId !== null && aspect !== null && !view.isArchived;
   return {
@@ -130,8 +143,17 @@ export function useMapDrawings(view: GameSessionView, toShare: ToShare, aspect: 
       reset();
       setShapeState(next);
     },
+    lookKey,
+    setLookKey: (next: DrawnLookKey) => {
+      reset();
+      setLookKey(next);
+    },
     look,
-    changeLook: (next: Partial<DrawingLook>) => setLook({ ...look, ...next }),
+    changeLook: (next: Partial<DrawingLook>) => setLooks({ ...looks, [lookKey]: { ...look, ...next } }),
+    effect,
+    changeEffect: (next: LastingEffect) => setEffects({ ...effects, [next.kind]: next }),
+    textLook: looks.plain,
+    changeTextLook: (next: Partial<DrawingLook>) => setLooks({ ...looks, plain: { ...looks.plain, ...next } }),
     label,
     changeLabel: (next: Partial<DrawingLabel>) => setLabel({ ...label, ...next }),
     textSize,
