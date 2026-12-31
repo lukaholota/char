@@ -59,9 +59,9 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("ring", "center", null, 900, 320),
     { ...leave("ring", "center", null, 900, 320), at: 330 },
     { kind: "crystals", from: "impact", at: 0, lasts: 1500, opensMs: 300, amount: 30, size: 0.45, matter: "stone" },
-    toss("grain", "center", "rise", 45, 3.4, 0.21, { lasts: 900, pull: 12, tint: "body" }),
-    toss("grain", "center", "rise", 45, 3.2, 0.17, { at: 420, lasts: 900, pull: 12, tint: "body" }),
-    leave("cracks", "center", null, 2800, 300),
+    toss("grain", "center", "rise", 45, 3.4, 0.21, { lasts: 900, pull: 12, tint: "edge" }),
+    toss("grain", "center", "rise", 45, 3.2, 0.17, { at: 420, lasts: 900, pull: 12, tint: "edge" }),
+    { kind: "crack", from: "impact", at: 0, lasts: 2800, course: "outward", ways: 5, meters: 2.6, width: 0.9, ember: 0 },
   ], [say("heavy-thump", "center", 0.85), say("step-gravel", "center", 0.7, { at: 330 })]),
   "leomunds-tiny-hut": present("zone", HUT, [
     gather(0.16, 14),
