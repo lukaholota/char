@@ -44,7 +44,7 @@ function hideBody(stage: EffectStage, show: EffectShow, step: ReactStep, { figur
   });
 }
 
-function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
+export function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
   if (strength >= FLINCH.bendsFrom) stage.base.crew.act(actor.key, "hurt", show.origin);
   strike(stage, actor, FLINCH.stop, FLINCH.kick * strength, findWay(show, actor));
 }

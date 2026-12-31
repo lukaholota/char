@@ -22,6 +22,8 @@ import { changeSkin } from "./stage-skins";
 import { isWanted, listSpots } from "./stage-spots";
 import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
+import { breathe } from "./stage-breaths";
+import { throwSnowballs } from "./stage-snowballs";
 import { drawSlash } from "./stage-strikes";
 import { raiseStructure } from "./stage-structures";
 import { raiseBody } from "./stage-summons";
@@ -36,7 +38,7 @@ const BUILDERS: Builders = {
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
-  rift: tearRift, structure: raiseStructure, body: raiseBody,
+  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -89,6 +91,7 @@ function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
     if (step.head === "stream") return blowStream(stage, show, step, point, bornAt, impactAt);
     if (step.head === "drops") return throwDrops(stage, show, step, point, bornAt, impactAt);
+    if (step.head === "snowballs") return throwSnowballs(stage, show, step, bornAt, impactAt);
     const path = bendPath(from, point, step.path, roll);
     ribbons.draw({
       mode: "trail", points: path, bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),

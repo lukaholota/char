@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb } from "../presentation-parts";
+import { burst, cast, circle, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb } from "../presentation-parts";
 
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
 const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
@@ -176,14 +176,11 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     puff("murk", "center", 2, 2800, 700, { at: 800, strength: 0.7, swirl: 1 }),
     lightUp("center", 3, 7, 500),
   ], [say("fire-burst", "center", 0.8), say("fire-embers", "center", 0.6, { at: 350 })]),
-  "snillocs-snowball-swarm": present("burst", SNOW, [
-    gather(0.2, 16),
-    toss("grain", "center", "inward", 45, 5, 0.22, { lasts: 900, pull: 0, tint: "core" }),
-    toss("grain", "center", "inward", 35, 5, 0.18, { at: 280, lasts: 900, pull: 0, tint: "body" }),
-    puff("frost", "center", 1.3, 1200, 160, { at: 720, strength: 0.6 }),
-    burst("center", "ball", 60, 6, { at: 720, pull: 5, size: 0.04, tint: "core" }),
-    { ...leave("frost", "center", null, 2800, 350), at: 720 },
-  ], [say("ice-settle", "center", 0.5), say("frost-blast", "center", 0.85, { at: 720 })]),
+  "snillocs-snowball-swarm": present("projectile", SNOW, [
+    gather(0.14, 12),
+    toss("grain", "hand", "inward", 26, 1.1, 0.05, { lasts: 520, pull: 0, tint: "core" }),
+    fly("arc", "snowballs", 0.2, 3400, 10, { maxMs: 450, balls: 24 }), { ...leave("frost", "center", null, 3500, 1500), at: 120 },
+  ], [say("ice-settle", "source", 0.5), say("frost-blast", "center", 0.6), say("wound-thud", "center", 0.4, { at: 380 }), say("ice-settle", "center", 0.35, { at: 900 })], 260),
   "wither-and-bloom": present("burst", CYCLE, [
     gather(0.16, 14),
     leave("cracks", "center", 3, 4200, 600),
