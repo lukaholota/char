@@ -45,7 +45,7 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   "demiplane": buildZone(paint("#dcdce4", "#6c6a78", "#38363f", "#050406"), "door-open", [
     build("door", "center", 1.4, 2.3, 5200, { at: 350, opensMs: 1000, glow: 0.2 }), rift("arch", "void", "center", 1, 1.95, 4200, { at: 1300, opensMs: 700, glow: 0.8 }),
     ...[0, 1300, 2000].map((at) => toss("shard", "center", "inward", 26, 2.2, 0.17, { at, lasts: 1300, pull: 0, tint: "body" })), toss("grain", "center", "inward", 50, 2, 0.06, { at: 1400, lasts: 2000, pull: 0, tint: "dark" }),
-    puff("murk", "center", 1.2, 4200, 900, { at: 1300, swirl: 0.1, strength: 0.6 }), leave("slick", "center", 1.7, 5000, 700),
+    puff("murk", "center", 1.2, 4200, 900, { at: 1300, swirl: 0.1, strength: 0.6 }), leave("dust", "center", 1.7, 5000, 700),
   ]),
   "drawmijs-instant-summons": buildZone(paint("#e0ecff", "#2860f0", "#1830a0", "#060c30"), "shield-glass", [
     standGlyph("gem", 0.65, 0, 800, [0, 0], { motion: "drop", tint: "body" }),
@@ -103,8 +103,8 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("light", "center", 2.6, 4200, 1200),
   ], [say("spirits-rise", "center", 0.5), say("shield-glass", "center", 0.35, { at: 380 })], 240),
   "illusory-dragon": withSounds(buildZone(paint("#cfe4f6", "#a3a8b4", "#6b707c", "#16181f"), "mist-in", [
-    puff("murk", "center", 1.7, 1700, 600, { swirl: 2.4, strength: 0.6 }), toss("grain", "center", "inward", 60, 2.6, 0.03, { lasts: 1100, pull: 0, tint: "dark" }),
-    summon("drake", "veil", "center", 1.5, 5200, { at: 200, opensMs: 1500, rise: 0.25, turn: 0.35, glow: 0.9 }), puff("mist", "center", 1.5, 4200, 900, { at: 900, swirl: 0.25, strength: 0.35 }),
+    puff("murk", "center", 1.2, 1100, 400, { swirl: 2.4, strength: 0.4 }), toss("grain", "center", "inward", 60, 2.6, 0.03, { lasts: 1100, pull: 0, tint: "dark" }),
+    summon("drake", "veil", "center", 1.75, 5200, { at: 200, opensMs: 1500, rise: 0.25, turn: 0.35, glow: 0.9 }),
   ]), say("mock-voice", "center", 0.55, { at: 2100 })),
   "miasma": withSounds(buildZone(paint("#f0ff90", "#a8c020", "#687808", "#222804"), "necrotic-hit", [
     puff("murk", "center", 3, 5600, 1200, { swirl: 0.5, strength: 0.85 }),

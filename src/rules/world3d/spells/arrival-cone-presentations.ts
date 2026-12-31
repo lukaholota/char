@@ -41,7 +41,7 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
     burst("center", "rise", 60, 3.4, { at: 120, lasts: 1500, pull: -1 }), toss("grain", "center", "ball", 50, 5, 0.03, { lasts: 1300, pull: 7, tint: "dark" }), leave("scorch", "center", 2.3, 4200, 300), lightUp("center", 3, 8, 1000),
   ]),
   "summon-shadowspawn": buildArrival(paint("#cfe2ff", "#2b2e39", "#16171e", "#040406"), "spirits-rise", [
-    leave("slick", "center", 1.8, 5200, 700), puff("murk", "center", 1.3, 4200, 700, { swirl: 1.2, strength: 1.2 }), toss("grain", "center", "inward", 60, 2, 0.05, { lasts: 1000, pull: 0, tint: "dark" }),
+    puff("murk", "center", 1, 2000, 500, { swirl: 1.6, strength: 0.5 }), toss("grain", "center", "inward", 60, 2, 0.05, { lasts: 1000, pull: 0, tint: "dark" }),
     limb("shade", "smoke", "center", 2.6, 4600, { at: 300, opensMs: 1300, turn: 0.2, glow: 0.9 }), toss("grain", "center", "rise", 50, 1.1, 0.03, { at: 900, lasts: 2600, pull: 0, tint: "dark" }),
   ]),
   "summon-undead": buildArrival(paint("#eef6ea", "#a9c4b0", "#5d7a72", "#16201d"), "spirits-rise", [

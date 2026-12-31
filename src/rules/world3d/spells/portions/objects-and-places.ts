@@ -137,7 +137,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
 
   "galders-tower": stage("zone", paint("#ffc870", "#a89d89", "#4a5561", "#4a3524"), [
     build("keep", "center", 2.1, 4.9, 6000, { opensMs: 2600, glow: 0 }),
-    ...[900, 1400, 1900, 2400].map((at) => toss("grain", "center", "ball", 34, 3.4, 0.08, { at, lasts: 900, pull: 9, tint: "body" })), leave("dust", "center", 2.4, 4400, 500), leave("cracks", "center", 2.2, 5000, 300),
+    ...[900, 1400, 1900, 2400].map((at) => toss("grain", "center", "ball", 34, 3.4, 0.08, { at, lasts: 900, pull: 9, tint: "body" })), leave("dust", "center", 2.4, 4400, 500),
     { ...lightUp("center", 1.8, 5, 1600), at: 2700 },
   ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 900), hear("heavy-thump", 0.5, 1700), hear("heavy-thump", 0.65, 2500)]),
 

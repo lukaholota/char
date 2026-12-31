@@ -54,7 +54,7 @@ export function growShade(): GrownBody {
   const gloom: Dye = [0, 0.2, 0, 0.7];
   const body = loft(stretch(find, [
     ["root", [0, 0, 0], 0.36, 0.3], ["root", [0.02, 0.35, 0], 0.25, 0.2], ["waist", [-0.01, 0.8, 0], 0.13, 0.1], ["waist", [0, 1.05, -0.01], 0.095, 0.075], ["chest", [0, 1.36, 0], 0.165, 0.11], ["chest", [0, 1.64, 0], 0.22, 0.12], ["chest", [0, 1.79, 0.01], 0.17, 0.09], ["chest", [0, 1.87, 0.04], 0.05],
-    ["head", [0, 1.95, 0.09], 0.055, 0.075], ["head", [0, 2.08, 0.12], 0.085, 0.115], ["head", [0, 2.24, 0.08], 0.085, 0.12], ["head", [0, 2.4, -0.02], 0.04, 0.06], ["head", [0, 2.5, -0.12], 0.004],
+    ["head", [0, 1.95, 0.09], 0.055, 0.075], ["head", [0, 2.08, 0.12], 0.085, 0.115], ["head", [0, 2.2, 0.08], 0.095, 0.125], ["head", [0, 2.29, 0.02], 0.075, 0.095], ["head", [0, 2.33, -0.05], 0.004],
   ], 3), { dye: gloom, sides: 14 });
   const arms = SIDES.flatMap(([name, side]) => [
     ...loft(stretch(find, [[`arm${name}`, flip([0.14, 1.78, 0], side), 0.06], [`arm${name}`, flip([0.24, 1.75, 0], side), 0.075], [`arm${name}`, flip([0.36, 1.46, -0.03], side), 0.042], [`fore${name}`, flip([0.42, 1.28, -0.05], side), 0.05], [`fore${name}`, flip([0.47, 1.0, 0.03], side), 0.036], [`hand${name}`, flip([0.5, 0.8, 0.1], side), 0.032], [`hand${name}`, flip([0.51, 0.7, 0.13], side), 0.03, 0.055], [`hand${name}`, flip([0.51, 0.65, 0.14], side), 0.01]], 3), { dye: gloom, sides: 8 }),
@@ -63,7 +63,7 @@ export function growShade(): GrownBody {
   /// Дрантя з плечей і рук тягнеться назад.
   const rags = SIDES.flatMap(([name, side]) => ([[0.18, 1.74, "chest", 0.8], [0.34, 1.5, `arm${name}`, 0.55], [0.08, 1.6, "chest", 1]] as const).flatMap(([x, y, bone, long]) =>
     loft(stretch(find, [[bone, flip([x, y, -0.08], side), 0.09, 0.02], [bone, flip([x * 1.25, y - 0.35 * long, -0.24], side), 0.075, 0.015], ["waist", flip([x * 1.5, y - 0.85 * long, -0.36], side), 0.004]], 3), { dye: gloom, sides: 6 })));
-  return finish(seeds, [...body, ...arms, ...rags, ...growEyes(find("head"), 0.042, 2.14, 0.222, 0.027)], SHADE_TALL);
+  return finish(seeds, [...body, ...arms, ...rags, ...growEyes(find("head"), 0.04, 2.13, 0.226, 0.015)], SHADE_TALL);
 }
 
 const DRYAD_TALL = 2.3;

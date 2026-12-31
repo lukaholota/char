@@ -42,8 +42,8 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "fan", 30, 1.8, { at: 500, lasts: 1500, pull: 3, size: 0.04, tint: "edge" }),
   ]),
   "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
-    ...([[0, 0.5, 1.75, 0], [-1.45, -0.1, 1.35, 300], [1.45, 0, 1.45, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
-    toss("leaf", "center", "swirl", 80, 2.4, 0.12, { tint: "edge", lasts: 2900, pull: 0 }),
+    ...([[0, 0.6, 2.05, 0], [-1.15, -0.5, 1.6, 300], [1.35, -0.2, 1.75, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
+    toss("leaf", "center", "swirl", 60, 2.4, 0.06, { tint: "edge", lasts: 1900, pull: 0 }),
     grow("shoot", "center", 22, 0.75, 1.9, 4300, { sown: "ring", opensMs: 1100, glow: 0.35 }), grow("flower", "center", 10, 0.4, 1.5, 4100, { at: 500, sown: "patch", opensMs: 1000, glow: 0.5 }),
     lightUp("center", 1.6, 5, 1600), leave("roots", "center", 2, 4200, 800),
   ]),

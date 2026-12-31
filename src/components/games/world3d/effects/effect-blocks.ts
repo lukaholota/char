@@ -129,7 +129,7 @@ const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform s
 void main(){
   if(vUp<-.5) discard;
   vec3 eye=normalize(cameraPosition-vWorld), hard=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(hard,eye)<0.) hard=-hard; float kind=floor((vLook.y+.1)/4.), finish=floor(mod(vLook.y+.1,4.)); bool isIce=kind==1., isMarble=kind==2., isBrick=finish==1.;
-  vec2 grain=texture(uNoise,vLocal*.7).rg, fine=texture(uNoise,vLocal*2.9).rg; float bed=texture(uNoise,vLocal*vec3(.35,2.3,.35)).r, seamed=texture(uNoise,vLocal*vec3(.9,.55,.9)+.31).r;
+  vec2 grain=texture(uNoise,vLocal*.7).rg, fine=texture(uNoise,vLocal*2.9).rg; float bed=texture(uNoise,vLocal*vec3(.42,1.27,.42)+vec3(0.,.3*texture(uNoise,vLocal*.23).r,0.)).r, seamed=texture(uNoise,vLocal*vec3(.9,.55,.9)+.31).r;
   /// Відстань до найближчого ребра в метрах: там камінь збитий і світліший.
   vec3 rest=(.5-abs(vSpot))*vSize+abs(vFace)*9.;
 #ifdef ROUND
@@ -140,11 +140,11 @@ void main(){
   float pit=smoothstep(.3,.7,grain.x*.6+fine.x*.4); vec3 pigment=vBody*mix(.5,1.02,pit)*(.8+.4*smoothstep(.35,.65,bed))*tone; pigment=mix(pigment,pigment*1.5+.03,worn*.6); pigment*=1.-.72*joint-.6*split*(1.-joint);
   if(isMarble){ float vein=1.-smoothstep(0.,.03,abs(texture(uNoise,vLocal*.55+grain.xyx*.12).r-.5)); pigment=vBody*(.9+.14*pit)*(1.-.28*vein*grain.y*1.6); pigment=mix(pigment,vBody*1.12,worn*.4); }
   if(finish==2.){ float board=vLocal.x*7., fiber=texture(uNoise,vLocal*vec3(5.,.5,5.)).r; pigment=vBody*(.55+.7*fiber)*(.8+.35*fract(floor(board)*.37))*(1.-.7*smoothstep(.08,.0,abs(fract(board)-.5)-.42+.04)); }
-  vec3 n=normalize(hard+(vec3(grain.x,fine.x,fine.y)-.45)*(isIce?.3:isMarble?.12:.6)); vec4 lit=readLight(vWorld+hard*.12); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a;
+  vec3 n=normalize(hard+(vec3(grain.x,fine.x,fine.y)-.45)*(isIce?.1:isMarble?.12:.6)); vec4 lit=readLight(vWorld+hard*.12); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a;
   /// Земля біля підніжжя: свіжий ґрунт на камені й тінь під ним.
   float low=smoothstep(.5,.0,vUp+(grain.y-.5)*.5); if(!isIce) pigment=mix(pigment,vec3(.085,.062,.042),low*(isMarble?.15:.6)); float shaded=mix(1.,.55,smoothstep(.3,0.,vUp)*(1.-max(hard.y,0.)));
-  vec3 lamp=lit.rgb*(.5+.8*max(n.y*.4+.5,0.)); vec3 shade=air*(.38+.4*max(n.y,0.)+.32*max(dot(n,normalize(vec3(.55,.62,.45))),0.))+lamp+uFogSun*max(dot(n,uSunWay),0.)*lit.a; vec3 seen=pigment*shade*shaded;
-  if(isIce){ float skim=pow(1.-clamp(dot(n,eye),0.,1.),3.); vec3 bounce=reflect(-eye,n); float milk=smoothstep(.4,.75,texture(uNoise,vLocal*1.1-eye*.35).r); seen=mix(mix(vec3(.15,.18,.19),vBody*vBody*.4,.4),vec3(.78,.85,.88),milk*.14+worn*.5+split*.12)*(air*.85+lamp+uFogSun*lit.a*.35)+(uFogNear*lit.a+uAmbient+lit.rgb)*skim*.55+(uFogSun*lit.a+lit.rgb)*pow(max(dot(bounce,uSunWay),0.),40.)*1.4; }
+  vec3 lamp=lit.rgb*(.5+.8*max(n.y*.4+.5,0.)); vec3 shade=air*(.38+.4*max(n.y,0.)+.32*max(dot(n,normalize(vec3(.85,.6,.12))),0.))+lamp+uFogSun*max(dot(n,uSunWay),0.)*lit.a; vec3 seen=pigment*shade*shaded;
+  if(isIce){ float skim=pow(1.-clamp(dot(n,eye),0.,1.),3.); vec3 bounce=reflect(-eye,n); float milk=smoothstep(.4,.75,texture(uNoise,vLocal*1.1-eye*.35).r); seen=mix(mix(vec3(.15,.18,.19),vBody*vBody*.4,.4),vec3(.78,.85,.88),milk*.1+worn*.2*fine.x)*(air*.85+lamp+uFogSun*lit.a*.35)+(uFogNear*lit.a+uAmbient+lit.rgb)*skim*.55+(uFogSun*lit.a+lit.rgb)*pow(max(dot(bounce,uSunWay),0.),40.)*.5; }
   if(finish==3.) seen=liftGlow(mix(vBody,vCore,.35+.5*pit)*1.3);
   float vein=isIce?0.:split*(1.-worn)+smoothstep(.25,0.,vUp)*.5*fine.x; seen+=liftGlow(mix(vBody,vCore,.4)*vein*vLook.x*1.1);
   gl_FragColor=vec4(applyFog(seen,vWorld,cameraPosition,lit.a),1.); }`;
@@ -157,5 +157,5 @@ void main(){
   vec3 eye=normalize(cameraPosition-vWorld), n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(n,eye)<0.) n=-n; vec4 lit=readLight(vWorld); vec3 air=uAmbient+uFogNear*.7*lit.a+lit.rgb+uFogSun*lit.a*.4;
   vec3 rest=(.5-abs(vSpot))*vSize+abs(vFace)*9.; float edge=min(rest.x,min(rest.y,rest.z)), rim=1.-smoothstep(.0,.011+fwidth(edge),edge), skim=pow(1.-clamp(dot(n,eye),0.,1.),2.5);
   float up=vSpot.y+.5, joint=vSize.y>1.?exp(-min(abs(up-.04),min(abs(up-.5),abs(up-.96)))*vSize.y*13.):0.; float drift=.6+.4*texture(uNoise,vWorld*1.4+vec3(0.,uNow*.15,0.)).r, flash=vLook.x;
-  float glint=pow(max(dot(reflect(-eye,n),uSunWay),0.),30.)*lit.a, cover=.05+.1*skim+.5*rim*drift+.3*joint; vec3 seen=vBody*air*(.05+.25*skim+.75*rim*drift)+liftGlow(vCore*(joint*.55*(.35+rim)+flash*(.35+1.1*rim+joint)))+(uFogSun*lit.a+lit.rgb*.5)*glint*.6;
+  float glint=pow(max(dot(reflect(-eye,n),uSunWay),0.),30.)*lit.a, cover=.03+.08*skim+.24*rim*drift+.2*joint; vec3 seen=vBody*air*(.03+.2*skim+.34*rim*drift)+liftGlow(vCore*(joint*.5*(.2+rim)+flash*(.05+.8*rim+.9*joint)))+(uFogSun*lit.a+lit.rgb*.5)*glint*.6;
   gl_FragColor=vec4(seen,cover); }`;
