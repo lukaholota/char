@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, wind } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, react, swarm, whirl, wind } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -156,14 +156,10 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     { ...lightUp("center", 0.9, 8, 1600), at: 500 },
   ]),
   whirlwind: buildZone(CYCLONE, "blade-swing", [
-    puff("mist", "center", null, 5600, 900, { strength: 0.7, swirl: 5 }),
-    figure("spiral", "center", 1.9, 4800, { stands: "ground", motion: "turn", tint: "edge" }),
-    { ...circle("wrap", "center", 0.8, 0, 3, 4400) },
-    { ...circle("wrap", "center", 1.5, 0, 4, 4200), at: 250 },
-    { kind: "vortex", from: "impact", at: 0, lasts: 5000, place: "center", turn: 1 },
-    toss("grain", "center", "swirl", 100, 4.5, 0.12, { lasts: 4600, pull: -0.8, tint: "body" }),
-    toss("leaf", "center", "swirl", 40, 3.2, 0.17, { at: 500, lasts: 4200, pull: -1.2, tint: "edge" }),
-    leave("blown", "center", 4, 5000, 900),
+    ...whirl("dust", "center", 1.7, 5.2, 5600),
+    swarm("leaf", "center", 90, 0.13, 5600, { course: "funnel", meters: 1.9, height: 5.2, lean: 5.2 * 0.12, tint: "dark", trim: "edge", opensMs: 900 }),
+    toss("shard", "center", "inward", 40, 2.6, 0.08, { lasts: 900, pull: 0, tint: "dark" }),
+    react("shake", 0.6, 2000, { at: 300 }),
   ]),
   "abi-dalzims-horrid-wilting": present("burst", WITHERING, [
     gather(0.2, 18),
