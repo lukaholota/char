@@ -1,6 +1,6 @@
 import type { Spot } from "@/rules/cast-show";
 import type { Chip } from "@/rules/world3d/spells/effect-steps";
-import type { EffectPalette } from "./effect-brushes";
+import { mixColors, type EffectPalette } from "./effect-brushes";
 import { drawShard } from "./shards";
 
 interface Tossed extends Spot { angle: number; size: number; alpha?: number }
@@ -16,6 +16,11 @@ export function drawChip(ctx: CanvasRenderingContext2D, chip: Chip, { x, y, angl
   ctx.rotate(angle);
   if (chip === "grain") {
     fillStone(ctx, size, { core, body, edge, dark });
+    ctx.restore();
+    return;
+  }
+  if (chip === "leaf" || chip === "petal" || chip === "feather") {
+    fillBlade(ctx, size * 1.35, BLADE_WIDTHS[chip], angle, { core, body, edge, dark });
     ctx.restore();
     return;
   }
@@ -49,17 +54,28 @@ function fillStone(ctx: CanvasRenderingContext2D, size: number, { body, edge, da
 const STONE = [[-0.58, 0.02], [-0.3, -0.3], [0.2, -0.34], [0.55, -0.06], [0.3, 0.27], [-0.22, 0.3]] as const;
 const STONE_LIT_FACE = [[-0.5, 0], [-0.28, -0.26], [0.17, -0.3], [0.05, -0.02]] as const;
 
-const traceLeaf = (wide: number) => (ctx: CanvasRenderingContext2D, size: number) => {
-  ctx.moveTo(-size * 0.6, 0);
-  ctx.quadraticCurveTo(0, -size * wide, size * 0.7, 0);
-  ctx.quadraticCurveTo(0, size * wide, -size * 0.6, 0);
-};
+const BLADE_WIDTHS = { leaf: 0.5, petal: 0.72, feather: 0.26 } as const;
+/// Пелюстка тонка: перевертається в польоті, один бік світліший за інший, під нею мʼяка тінь. Білі крапки з темним обводом читалися конфеті.
+function fillBlade(ctx: CanvasRenderingContext2D, size: number, wide: number, angle: number, { body, edge, dark }: EffectPalette): void {
+  const flip = Math.cos(angle * 1.7), open = wide * (0.25 + 0.75 * Math.abs(flip)), curl = size * 0.22 * Math.sin(angle * 1.3), alpha = ctx.globalAlpha;
+  const fillHalf = (side: number, color: string, scale = 1) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.6 * scale, 0);
+    ctx.quadraticCurveTo(-size * 0.1, side * size * open * scale + curl, size * 0.7 * scale, curl);
+    ctx.quadraticCurveTo(0, curl * 0.7, -size * 0.6 * scale, 0);
+    ctx.fill();
+  };
+  ctx.globalAlpha = alpha * 0.28;
+  fillHalf(1, dark, 1.3);
+  fillHalf(-1, dark, 1.3);
+  ctx.globalAlpha = alpha;
+  fillHalf(1, mixColors(edge, dark, 0.18));
+  fillHalf(-1, mixColors(edge, body, flip > 0 ? 0.85 : 0.45));
+}
 
-const CHIP_SHAPES: Record<Exclude<Chip, "shard" | "blade" | "grain">, (ctx: CanvasRenderingContext2D, size: number) => void> = {
+const CHIP_SHAPES: Record<Exclude<Chip, "shard" | "blade" | "grain" | "leaf" | "petal" | "feather">, (ctx: CanvasRenderingContext2D, size: number) => void> = {
   card: (ctx, size) => ctx.rect(-size * 0.5, -size * 0.34, size, size * 0.68),
-  leaf: traceLeaf(0.62),
-  petal: traceLeaf(0.85),
-  feather: traceLeaf(0.3),
   coin: (ctx, size) => ctx.ellipse(0, 0, size * 0.45, size * 0.38, 0, 0, Math.PI * 2),
 };
 

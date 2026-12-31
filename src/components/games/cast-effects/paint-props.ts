@@ -12,7 +12,7 @@ type Fading = Pick<PropStep, "ends" | "opensMs" | "lasts">;
 /// Де річ видно на фігурі (у радіусах фігури вгору мапою) і як високо вона насправді: від цього залежить, куди падає тінь.
 const STANDS: Record<PropStep["stands"], { shown: number; height: number }> = {
   ground: { shown: 0, height: 0.05 }, body: { shown: 0, height: 0.9 }, chest: { shown: 0.05, height: 1.2 }, palm: { shown: 0, height: 1.1 }, wrist: { shown: 0, height: 1 },
-  face: { shown: 0.25, height: 1.55 }, brow: { shown: 0.72, height: 1.7 }, overhead: { shown: 1.35, height: 2.3 }, behind: { shown: 1.5, height: 1.1 },
+  face: { shown: 0.25, height: 1.55 }, brow: { shown: 0.72, height: 1.7 }, overhead: { shown: 1.35, height: 2.3 }, behind: { shown: 1.9, height: 1.1 },
 };
 const HOOP_SHARE = 2.3;
 const HOOP_LIFT = 0.35;
@@ -21,7 +21,7 @@ const MELTS_MS = 450;
 
 /// Річ за спиною лежить під фігурою, щоб не закрити її.
 export const paintProps: StepPainter<"prop"> = (step, show, seed) => findAnchors(step.stands === "palm" || step.stands === "wrist" ? { ...step, place: step.place === "source" ? "hand" : step.place } : step, show).map((anchor) => {
-  const { palette } = show.presentation, scale = anchor.key === AIM_KEY ? 1.2 : findBodyScale(anchor), stand = STANDS[step.stands], pieces = listPropPieces(step.count, step.isCrossed ?? false, createRandom(seed + anchor.index * 17));
+  const { palette } = show.presentation, scale = anchor.key === AIM_KEY ? 1.2 : findBodyScale(anchor), stand = STANDS[step.stands], pieces = turnRing(listPropPieces(step.count, step.isCrossed ?? false, createRandom(seed + anchor.index * 17)), step.turn);
   /// Обруч на тілі згори обіймає фігуру, а не лежить на її обличчі.
   const isHoop = step.form === "ring" && step.stands === "body" && step.radius === 0 && anchor.key !== AIM_KEY, fit = isHoop ? Math.max(1, anchor.radius * HOOP_SHARE / (step.size * scale)) : 1;
   const course = { motion: step.motion, points: step.points, radius: step.radius, tall: step.tall, size: step.size, turns: step.turns, opens: step.opensMs / 1000, lasts: step.lasts / 1000 };
@@ -41,6 +41,9 @@ export const paintProps: StepPainter<"prop"> = (step, show, seed) => findAnchors
   };
 });
 
+/// Глядач мапи стоїть на півдні, тож кут від нього — це й кут на мапі.
+const turnRing = (pieces: ReturnType<typeof listPropPieces>, turn: number | undefined) => (turn === undefined ? pieces : pieces.map((piece) => ({ ...piece, angle: piece.angle + turn - pieces[0].angle })));
+
 function findPresence({ ends, opensMs, lasts }: Fading, ms: number): { alpha: number; broken: number } {
   const shown = smooth(0, Math.max(90, Math.min(260, opensMs * 0.5)), ms);
   return ends === "break" ? { alpha: shown, broken: Math.min(1, Math.max(0, (ms - lasts + BREAKS_MS) / BREAKS_MS)) } : { alpha: shown * smooth(lasts, lasts - MELTS_MS, ms), broken: 0 };
@@ -54,7 +57,7 @@ const FLIES_FROM_METERS = 0.85;
 
 /// Накладки злітаються ззовні й одна за одною стають довкола фігури, лишаючи обличчя відкритим.
 export const paintPlates: StepPainter<"plates"> = (step, show) => findAnchors(step, show).map((anchor) => {
-  const { palette } = show.presentation, scale = anchor.radius * 1.75, plates = listPlates(step.set).map((piece, index, { length }) => ({ ...piece, ...(length > 1 ? seatOnRim(piece, index / length) : { seat: seatPlate(piece) }) })).sort((left, right) => left.seat[1] * LIFT + left.seat[2] - right.seat[1] * LIFT - right.seat[2]);
+  const { palette } = show.presentation, scale = anchor.radius * 1.75, plates = listPlates(step.set).map((piece, index, { length }) => ({ ...piece, ...(length > 1 ? seatOnRim(piece, index, length, step.matter === "stone") : { seat: seatPlate(piece) }) })).sort((left, right) => left.seat[1] * LIFT + left.seat[2] - right.seat[1] * LIFT - right.seat[2]);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
@@ -78,10 +81,11 @@ function seatPlate({ bone, spare, at }: ReturnType<typeof listPlates>[number]): 
 
 const RIM_SHARE = 0.6;
 const RIM_PLATE = 0.34;
-/// Набір стає по краю портрета, кожна накладка лицем назовні. Усе в частках росту фігури.
-function seatOnRim({ size }: ReturnType<typeof listPlates>[number], share: number): { seat: readonly [number, number, number]; turn: readonly [number, number, number]; size: readonly [number, number, number] } {
-  const angle = share * Math.PI * 2 - Math.PI / 2, grown = RIM_PLATE / Math.max(...size);
-  return { seat: [Math.cos(angle) * RIM_SHARE, PORTRAIT_HEIGHT, Math.sin(angle) * RIM_SHARE], turn: [Math.atan2(Math.cos(angle), Math.sin(angle)), 0, 0], size: [size[0] * grown, size[1] * grown, size[2] * grown] };
+/// Набір стає по краю портрета, кожна накладка лицем назовні. Усе в частках росту фігури. Дике каміння стає нерівно, кований обладунок — рівно.
+function seatOnRim({ size }: ReturnType<typeof listPlates>[number], index: number, length: number, isRough: boolean): { seat: readonly [number, number, number]; turn: readonly [number, number, number]; size: readonly [number, number, number] } {
+  const roll = (at: number) => (isRough ? ((index + 1) * at) % 1 - 0.5 : 0);
+  const angle = (index + roll(0.618) * 0.9) / length * Math.PI * 2 - Math.PI / 2, grown = RIM_PLATE / Math.max(...size) * (1 + roll(0.382) * 0.9), far = RIM_SHARE * (1 + roll(0.27) * 0.22);
+  return { seat: [Math.cos(angle) * far, PORTRAIT_HEIGHT, Math.sin(angle) * far], turn: [Math.atan2(Math.cos(angle), Math.sin(angle)) + roll(0.71) * 0.9, roll(0.43) * 0.7, roll(0.83) * 1.1], size: [size[0] * grown, size[1] * grown, size[2] * grown] };
 }
 
 function drawPlateGlow(ctx: CanvasRenderingContext2D, spot: Spot & Pick<ShownToken, "radius">, { glow, tint, set }: StepOf<"plates">, palette: EffectPalette, alpha: number): void {

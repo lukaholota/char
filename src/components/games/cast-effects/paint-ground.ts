@@ -2,12 +2,14 @@ import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, typ
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { buildBolt, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
+import { drawSolid } from "./draw-solid";
 import { drawLeaf } from "./chips";
+import { drawSheet } from "./light-shapes";
 import { drawShard, SHARD_PALETTES } from "./shards";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
-interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number }
+interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean }
 /// Далі за цю площу (м²) суцільний шар сховав би мапу.
 const BROAD_AREA = 80;
 /// У такій калюжі великі плями вже зливаються в прямокутник.
@@ -21,7 +23,7 @@ const PEEKS_OUT = 1.5;
 export const paintWash: StepPainter<"wash"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const isBody = step.place !== "center";
   const field = findStepField(isBody && step.meters !== null ? Math.max(step.meters, anchor.radius * PEEKS_OUT / 1.5) : step.meters, anchor, show, isBody);
-  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts: step.lasts, random: createRandom(seed + anchor.index * 53) };
+  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts: step.lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall };
   return { layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint: WASHES[step.look](wash) };
 });
 
@@ -100,11 +102,13 @@ const layFrost = (wash: Wash): WashDrawer => {
 };
 
 const LIGHT_TUFTS = 9;
-const layLight = ({ field, palette, opensMs, lasts }: Wash): WashDrawer => (ctx, ms) => {
-  const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4);
+const layLight = ({ field, palette, opensMs, lasts, isWall }: Wash): WashDrawer => (ctx, ms) => {
+  if (isWall) return drawSheet(ctx, ms, field, { opensMs, lasts }, palette, 0.85);
+  const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4), isBroad = field.shape === "circle" && field.meters > 2;
   for (const { across, share, ...spot } of listLobes(field)) {
     drawGlow(ctx, spot, across * grown * 1.25, palette.edge, 0.4 * share * shown);
-    drawGlow(ctx, spot, across * grown * 0.85, palette.body, 0.35 * share * shown);
+    /// Посередині широкого кола друга пляма робить лампу.
+    if (!isBroad) drawGlow(ctx, spot, across * grown * 0.85, palette.body, 0.35 * share * shown);
   }
   if (field.shape !== "circle") return;
   /// Край світла рваний і нерівний: рівний обруч читається намальованим значком.
@@ -451,7 +455,7 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
 const FISSURE_METERS = 0.1;
 export const paintCrack: StepPainter<"crack"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : step.meters, anchor, show, false), growsMs = Math.min(900, step.lasts * 0.35);
-  const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts }, step.ways, field.meters);
+  const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts, isWall: false }, step.ways, field.meters);
   const shown = step.course === "converge" ? cracks.map(({ points }) => ({ points: [...points].reverse(), bornAt: 0 })) : cracks;
   const { body, core } = show.presentation.palette, wide = step.width * FISSURE_METERS, roots = cracks.map(({ points }) => ({ points: points.slice(0, Math.ceil(points.length * 0.5)), bornAt: 0 }));
   return {
@@ -527,7 +531,7 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
   const paint = (ctx: CanvasRenderingContext2D, ms: number) => {
     const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * Math.min(1, step.opacity + 0.25);
     if (step.form === "dome") return drawDome(ctx, anchor, step.radius * scale * mix(0.4, 1, opened), step, palette, shown, ms);
-    if (isBody && step.form === "upright" && step.radius * scale < anchor.radius) return wrapBody(ctx, anchor, step, palette, shown, opened, ms);
+    if (isBody && step.form === "upright" && (step.look === "rock" || step.radius * scale < anchor.radius)) return wrapBody(ctx, anchor, step, palette, shown, opened, ms);
     if (field) return drawWallStrip(ctx, field.origin, { ...step, width: field.meters * opened }, field.angle, palette, shown, ms, 0);
     for (const { turn, variant } of parts) {
       const away = step.radius * scale * (step.motion === "close" ? mix(2, 1, opened) : 1), angle = turn + (step.motion === "sweep" || step.motion === "roll" ? opened * 1.6 : 0);
@@ -552,9 +556,23 @@ function drawTornSoil(ctx: CanvasRenderingContext2D, middle: Spot, { across, dee
 
 const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", pane: "glow" } as const;
 
+const CRUSTS = 17;
+/// Камʼяна шкіра наростає брилками різного розміру по краю фігури, з просвітами: рівне коло тулило б вінок, а не камінь.
+function crustBody(ctx: CanvasRenderingContext2D, { x, y, radius }: Anchor, palette: EffectPalette, alpha: number, opened: number): void {
+  for (let crust = 0; crust < CRUSTS; crust++) {
+    const roll = (at: number) => (crust + 1) * at % 1, isOuter = crust % 3 > 0, share = smooth(roll(0.73) * 0.6, roll(0.73) * 0.6 + 0.4, opened);
+    if (!share) continue;
+    const angle = (crust + (roll(0.618) - 0.5) * 1.5) / CRUSTS * Math.PI * 2, far = radius * ((isOuter ? 1.08 : 0.9) + roll(0.27) * 0.12) * mix(1.5, 1, share), size = radius * (isOuter ? 0.3 + roll(0.382) * 0.34 : 0.2 + roll(0.382) * 0.16);
+    drawSolid(ctx, { form: "slab", matter: "stone", tint: mixColors(palette.body, palette.dark, 0.15 + roll(0.51) * 0.3), trim: palette.edge, core: palette.core }, {
+      x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far, height: 0.1, datum: 0.1, yaw: roll(0.51) * 6.28, pitch: (roll(0.43) - 0.5) * 0.6, roll: (roll(0.83) - 0.5) * 0.6, size: [size, size * 0.6, size * 0.8], alpha: alpha * smooth(0, 0.4, share), broken: 0,
+    });
+  }
+}
+
 const WRAP_TUFTS = 12;
 /// Тканина чи морок довкола самої постаті згори — це складки, що обвивають край фігури, а не стінка поперек обличчя.
 function wrapBody(ctx: CanvasRenderingContext2D, anchor: Anchor, { look, tint, trim, turn }: SurfaceStep, palette: EffectPalette, alpha: number, opened: number, ms: number): void {
+  if (look === "rock") return crustBody(ctx, anchor, palette, alpha, opened);
   const colors = [palette.dark, palette[tint], palette[trim]];
   for (let tuft = 0; tuft < WRAP_TUFTS; tuft++) {
     const uneven = tuft * 0.618 % 1, angle = turn + tuft / WRAP_TUFTS * Math.PI * 2 * opened + ms / 1600, far = anchor.radius * mix(1.7, 1.02 + uneven * 0.3, opened);

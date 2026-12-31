@@ -309,9 +309,9 @@ const tintChips = (palette: EffectPalette, tint: keyof EffectPalette): EffectPal
 export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation, { field } = show, isBody = step.place !== "center", scale = isBody ? Math.min(2, findBodyScale(anchor)) : 1;
   const isWide = step.place === "center" && field !== null, reach = isWide ? (field.shape === "circle" ? field.meters : field.width / 2) : PLAIN_REACH_METERS * scale;
-  const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), launched = Math.min(MOST_SPARKS, step.amount);
+  const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), isLight = step.chip === "petal" || step.chip === "leaf" || step.chip === "feather", launched = Math.ceil(Math.min(MOST_SPARKS, step.amount) * (isLight ? LIGHT_SHARE : 1));
   const spread = isWide ? scatterField(field, launched, random, 0.2) : [];
-  const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * opensMs * 0.7, life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
+  const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * (isLight ? lives * 0.4 : opensMs * 0.7), life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
   /// Уздовж стіни кожна тріска злітає зі свого місця: з однієї точки вона читалася б вибухом.
   const findHub = ({ seat }: { seat?: Spot }) => (show.isWall && seat ? seat : anchor);
   const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? (show.isWall ? field.width : field.meters) : reach * 2.4) * 1.12);
@@ -355,6 +355,8 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   };
 });
 
+/// Пелюсток менше й злітають вони поодинці: згори густа розсипка читається конфеті.
+const LIGHT_SHARE = 0.4;
 /// Більша за це тріска вже читається окремою річчю.
 const LARGEST_CHIP = 0.42;
 const LONGEST_BLADE = 0.85;
