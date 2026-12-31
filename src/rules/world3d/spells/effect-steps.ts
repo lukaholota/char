@@ -79,7 +79,8 @@ export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: num
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
 /// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
 export type SurfaceStep = Moment & Condition & Place & {
-  kind: "surface"; look: "weave" | "cloth" | "murk" | "rock" | "pane"; form: "upright" | "dome" | "plate"; motion: "fade" | "rise" | "fall" | "close" | "roll" | "sweep";
+  /// glass — гладке скло без рами: tint — його барва, trim — світло крайки (dark — крайки не видно); по ньому ковзає відблиск і розходяться кола від дотиків.
+  kind: "surface"; look: "weave" | "cloth" | "murk" | "rock" | "pane" | "glass"; form: "upright" | "dome" | "plate"; motion: "fade" | "rise" | "fall" | "close" | "roll" | "sweep";
   width: number; height: number; count: number; radius: number; rise: number; turn: number; bend: number; opacity: number; tint: keyof EffectPalette; trim: keyof EffectPalette;
 };
 /// Довгі рвані розломи по землі: назустріч одне одному чи від осередку. meters — довжина кожного, ember — жар у глибині.

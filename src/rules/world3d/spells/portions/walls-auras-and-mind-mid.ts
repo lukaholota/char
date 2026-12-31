@@ -1,45 +1,47 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { ACID, FLAME, FROST, RADIANT, build, buildZone, burst, circle, enchant, fly, gather, grow, leave, lightUp, paint, present, overgrow, prop, puff, say, tie, toss, drape, inscribe, limb, pour, react, thread, wind, flyBack, double } from "../presentation-parts";
+import { rift, FLAME, FROST, RADIANT, build, buildZone, burst, circle, enchant, fly, gather, grow, leave, lightUp, paint, present, overgrow, prop, puff, say, tie, toss, drape, inscribe, limb, pour, plate, lick, react, thread, wind, flyBack, double } from "../presentation-parts";
 
 const PANE = paint("#ffffff", "#cfe8ff", "#7fa8e0", "#1c2a44");
 const SLATE = paint("#efe6d4", "#a89a86", "#6e6254", "#2c261f");
 const SHELL = paint("#d8f5d0", "#6fa86e", "#365c40", "#15241a");
 const DEW = paint("#ffffff", "#bfeaff", "#6fb0d8", "#10202a");
-const BULWARK = paint("#fff4c8", "#e8b84a", "#4a78d8", "#1a2038");
+const BULWARK = paint("#f4f7fa", "#9aa6b8", "#566478", "#1c222c");
 const GREYED = paint("#ff86e0", "#a3a3b4", "#5fe0ff", "#4a4a56");
 const MIASMA = paint("#e6f7ae", "#8fb84a", "#476a2a", "#26331a");
-const REGAL = paint("#fff0b8", "#c9a2ff", "#7a44c8", "#1c0f30");
+const REGAL = paint("#fff0b8", "#e0b04a", "#9a7420", "#2e2208");
 const STEELRAIN = paint("#ffffff", "#c9d8ea", "#6f86a8", "#232c3c");
 const BONE = paint("#fbf4e0", "#cdbf9f", "#4a3c38", "#14100e");
 const DELERIUM = paint("#f6e8ff", "#d05bff", "#4fd878", "#1c0a2a");
 const ABYSS = paint("#d7ccff", "#6a58c8", "#2e2468", "#0a0718");
 const THRALL = paint("#ffe0f6", "#c848e0", "#7a2a90", "#24082a");
+const VITRIOL = paint("#f4ffc0", "#5c8212", "#2c400c", "#141e06");
 const SEAL = paint("#fff1c2", "#ffb040", "#6a7bff", "#141a38");
-const BOND = paint("#ffffff", "#9fd0ff", "#5a78e8", "#121a3a");
-const GLAMOUR = paint("#ffffff", "#f0c4ee", "#a9b8d8", "#2a2438");
-const CLOCK = paint("#fff6d0", "#f0b43c", "#5a58b8", "#16142c");
+const BOND = paint("#ffffff", "#d6dee8", "#9aa8bc", "#2a3240");
+const GLAMOUR = paint("#fff2d8", "#2f6a7a", "#c9a25a", "#142830");
+const CLOCK = paint("#fbf6e6", "#dcd2b4", "#c6c2b6", "#8a887e");
 const PHANTOM = paint("#f6eedc", "#b8a888", "#8a7c66", "#2c2620");
 const SLIP = paint("#eaffff", "#54e0e0", "#7a8aa0", "#14242c");
 
 const radiate = (palette: EffectPalette, sound: string, steps: readonly EffectStep[]) => present("aura", palette, [gather(0.16, 14), ...steps], [say(sound, "center", 0.65)]);
 const erupt = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present("burst", palette, [gather(0.18, 16), ...steps], sounds);
+/// Ланка через одну лежить пласко й стоїть: так ряд кілець читається ланцюгом.
+const linkChain = (turn: number, at: number): EffectStep[] => Array.from({ length: 11 }, (_, link) =>
+  prop("ring", "metal", "targets", "ground", 0.34, 3600 - at - link * 45, { at: at + link * 45, radius: 1.6 - link * 0.12, lift: link * link * 0.009, turn, points: link % 2 ? "up" : "along", motion: "open", opensMs: 200, tint: "core", trim: "body", glow: 0.3 }));
 const strikeAt = (form: SlashStep["form"], at: number, size: number, lasts: number): SlashStep => ({ kind: "slash", from: "impact", at, lasts, form, size });
 
 export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "wall-of-fire": present("zone", FLAME, [
     gather(0.16, 14),
-    drape("rock", "plate", "center", 6, 0.8, 4200, { tint: "dark", trim: "dark", opacity: 0.9 }),
-    drape("murk", "plate", "center", 5.6, 0.35, 4000, { at: 500, tint: "edge", trim: "body", opacity: 0.8 }),
-    puff("murk", "center", 1.4, 3400, 900, { at: 700, strength: 0.3 }),
+    leave("scorch", "center", 2.6, 5400, 500),
+    lick("bright", "center", 24, 2.4, 0.25, 5200, { at: 300, row: { shape: "line", meters: 6 } }),
     burst("center", "rise", 80, 4, { at: 450, lasts: 2400, pull: -1, size: 0.045, tint: "core" }),
     { ...lightUp("center", 2.2, 7, 3600), at: 400 },
     { ...lightUp("targets", 1.4, 6, 3200), at: 700 },
   ], [say("fire-burst", "center", 0.6), say("fire-embers", "center", 0.6, { at: 600 })], 240),
   "wall-of-force": buildZone(PANE, "shield-glass", [
-    drape("weave", "upright", "center", 3.3, 2.4, 4400, { count: 4, radius: 1.6, turn: 0.5, motion: "close", opacity: 0.14, trim: "dark" }),
-    ...[0, 2.3].map((rise) => drape("weave", "upright", "center", 3.3, 0.1, 4400, { count: 4, radius: 1.6, turn: 0.5, rise, motion: "close", opacity: 1, tint: "core", trim: "core" })),
-    strikeAt("parry", 900, 1.3, 500), strikeAt("parry", 1900, 0.9, 500),
-    lightUp("center", 1.6, 5, 600),
+    drape("glass", "upright", "center", 5, 2.6, 4600, { turn: 0.45, opacity: 0.05, tint: "core", trim: "dark" }),
+    puff("mist", "center", 1.4, 4400, 900, { strength: 0.06, swirl: 0 }),
+    lightUp("center", 1.2, 5, 600),
   ]),
   "wall-of-light": present("zone", RADIANT, [
     gather(0.16, 14),
@@ -82,8 +84,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     leave("light", "center", null, 3600, 900),
   ]),
   "circle-of-power": radiate(BULWARK, "shield-block", [
-    prop("shield", "glass", "center", "ground", 1.3, 3800, { count: 16, radius: 2.5, turn: 0, motion: "close", opensMs: 900, tint: "body", trim: "edge", glow: 0.25 }),
-    { kind: "facet", from: "impact", at: 250, lasts: 2400, size: 1, isWhole: true },
+    prop("shield", "metal", "center", "ground", 1, 3800, { count: 16, radius: 2.3, turn: 0, motion: "close", opensMs: 900, tint: "edge", trim: "body" }),
     leave("light", "center", 2.6, 2600, 700),
     lightUp("center", 2.2, 7, 700, { at: 900 }),
   ]),
@@ -110,14 +111,13 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     leave("ring", "center", null, 2200, 1300),
   ]),
   "yolandes-regal-presence": radiate(REGAL, "psychic-hit", [
-    prop("crown", "metal", "source", "brow", 0.46, 4200, { motion: "open", opensMs: 700, tint: "body", trim: "core", glow: 0.6 }),
-    ...[400, 1300, 2200].flatMap((at): EffectStep[] => [
-      wind("front", "source", 1, 4, 0.5, 1100, { at, to: 0.6, opensMs: 800, tint: "core" }),
-      react("flinch", 0.6, 400, { at: at + 500 }),
+    prop("crown", "metal", "source", "brow", 0.46, 4200, { motion: "open", opensMs: 700, tint: "body", trim: "core", glow: 0.1 }),
+    ...[500, 1400, 2300].flatMap((at): EffectStep[] => [
+      { ...leave("ring", "source", 4.5, 1000, 850), at },
+      toss("grain", "source", "ball", 60, 4, 0.07, { at, lasts: 900, pull: 9, tint: "edge" }),
+      react("flinch", 0.8, 500, { at: at + 450 }),
     ]),
-    toss("grain", "targets", "ball", 30, 2.2, 0.07, { at: 900, lasts: 1400, pull: 8, tint: "body" }),
-    puff("glow", "source", 0.8, 3400, 500, { strength: 0.08 }),
-    lightUp("source", 2.2, 6, 900),
+    lightUp("source", 1.4, 6, 900),
   ]),
   "conjure-volley": present("zone", STEELRAIN, [
     gather(0.18, 16),
@@ -164,14 +164,19 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     { kind: "crystals", from: "impact", at: 300, lasts: 1500, opensMs: 900, amount: 16, size: 0.4, breaks: true },
     leave("frost", "center", null, 4400, 1000),
   ], [say("frost-blast", "center", 0.75), say("blunt-hit", "center", 0.6, { at: 600 })]),
-  "vitriolic-sphere": erupt(ACID, [say("shield-glass", "center", 0.85, { at: 300 }), say("acid-hit", "center", 0.9, { at: 380 })], [
+  "vitriolic-sphere": erupt(VITRIOL, [say("shield-glass", "center", 0.85, { at: 300 }), say("acid-hit", "center", 0.9, { at: 380 })], [
     fly("arc", "orb", 0.2, 240, 16),
     pour("bubble", "center", 1, 0.45, 420, { opensMs: 120, clear: 0.9, glow: 0.5 }),
     toss("shard", "center", "ball", 45, 9, 0.22, { at: 340, lasts: 900, pull: 9, tint: "core" }),
     pour("crown", "center", 1, 1.4, 1100, { at: 340, opensMs: 200, clear: 0.7, glow: 0.35 }),
     pour("jets", "center", 10, 0.12, 1100, { at: 340, opensMs: 220, radius: 0.3, clear: 0.4, glow: 0.3 }),
     burst("center", "ball", 140, 9, { at: 340, lasts: 1200, pull: 7, size: 0.07, tint: "body" }),
-    pour("pool", "center", 1, 2.4, 2800, { at: 600, opensMs: 600, clear: 0.55, foam: 0.6, glow: 0.2 }),
+    { ...leave("scorch", "center", 2.6, 3200, 500), at: 500 },
+    pour("pool", "center", 1, 1.4, 2800, { at: 600, opensMs: 600, clear: 0.6, foam: 0, glow: 0 }),
+    pour("pool", "center", 9, 0.7, 2700, { at: 680, radius: 1.3, opensMs: 700, clear: 0.5, foam: 0, glow: 0 }),
+    pour("pool", "center", 5, 0.45, 2600, { at: 750, radius: 1.8, opensMs: 700, clear: 0.55, foam: 0, glow: 0 }),
+    ...([[0.1, 4, 0.55, 1200], [0.17, 3, 1.25, 1700]] as const).map(([size, count, radius, at]) => prop("orb", "glass", "center", "ground", size, 1700, { at, count, radius, tall: 0.04, motion: "open", opensMs: 500, tint: "body", trim: "core", ends: "break" })),
+    ...[0, 1, 2, 3].map((index) => pour("crown", "center", 3, 0.09, 600, { at: 1250 + index * 420, radius: 0.35 + ((index * 3) % 4) * 0.35, opensMs: 100, clear: 0.6, glow: 0.15 })),
     puff("mist", "center", 3, 2300, 550, { at: 700, strength: 0.08 }),
     { ...lightUp("center", 2.8, 8, 300), at: 340 },
   ]),
@@ -182,46 +187,41 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     leave("dust", "targets", 1.3, 3000),
   ], "curse"), castFrom: "palm" },
   "planar-binding": enchant(SEAL, [say("weave-hold", "targets", 0.7), say("shield-block", "targets", 0.5, { at: 800 })], [
-    inscribe("circle", "carved", "targets", 1.4, 3800, { drawMs: 900, glow: 0.7 }),
-    thread("ground", "targets", 6, 0.03, 3600, { at: 250, radius: 1.3, sag: 0, opensMs: 600, glow: 0.6, pulse: -1 }),
-    { ...thread("coil", "targets", 3, 0.03, 3000, { radius: 0.55, motion: "tighten", opensMs: 1000, glow: 0.5 }), at: 700 },
+    ...[0.7, 2.8, 4.9].flatMap((turn, chain) => [...linkChain(turn, chain * 500), prop("ring", "metal", "targets", "body", 0.26, 3300 - chain * 500, { at: 750 + chain * 500, count: 9, radius: 0.34, lift: (chain - 1) * 0.3, points: "along", motion: "close", opensMs: 350, tint: "core", trim: "body", glow: 0.3 })]),
     toss("grain", "targets", "rise", 24, 0.6, 0.05, { at: 500, lasts: 2400, pull: -0.4, tint: "core" }),
-    react("freeze", 0.6, 2600, { at: 1400 }),
-    lightUp("targets", 2, 4, 500, { at: 1500 }),
+    react("freeze", 0.6, 2200, { at: 1800 }),
+    lightUp("targets", 2, 4, 500, { at: 1800 }),
   ], "curse"),
   "rarys-telepathic-bond": { ...enchant(BOND, [say("weave-hum", "targets", 0.6), say("missile-note", "targets", 0.4, { at: 300 })], [
-    tie(0.025, 2000),
-    thread("hand", "targets", 1, 0.008, 2400, { on: "head", sag: 0, opensMs: 500, glow: 1, pulse: 1 }),
-    ...(["targets", "source"] as const).flatMap((place): EffectStep[] => [-0.14, 0.14].map((side, index) =>
-      prop("star", "light", place, "brow", 0.09, 2400, { at: index * 200, lift: side, motion: "open", tint: "core", trim: "core", glow: 1 }))),
-    burst("targets", "ball", 30, 1.2, { at: 500, lasts: 900, pull: 0, size: 0.02, tint: "core" }),
+    thread("hand", "targets", 1, 0.014, 2600, { on: "head", sag: 0.22, opensMs: 700, glow: 0.8, pulse: 1 }),
+    thread("links", "targets", 1, 0.014, 1900, { at: 800, on: "head", sag: 0.26, opensMs: 600, glow: 0.8, pulse: 1 }),
   ]), castFrom: "palm" },
   seeming: enchant(GLAMOUR, [say("veil-fall", "targets", 0.7), say("mist-in", "targets", 0.4)], [
-    drape("cloth", "upright", "targets", 1.8, 2.3, 1600, { motion: "sweep", opacity: 0.55, tint: "body", trim: "core" }),
-    { kind: "veil", from: "impact", at: 500, lasts: 2600 },
-    prop("mask", "paper", "targets", "face", 0.36, 2800, { at: 700, motion: "close", opensMs: 500, tint: "core", trim: "edge", ends: "break" }),
-    toss("grain", "targets", "swirl", 40, 2, 0.03, { at: 400, lasts: 1800, pull: -0.2, tint: "core" }),
+    double("solid", "targets", "join", [0.9, 0, 0], 1500, { size: 1.12, opensMs: 1100, glow: 0 }),
+    plate("armour", "cloth", "targets", 3200, { at: 1100, opensMs: 700 }),
+    plate("collar", "cloth", "targets", 3000, { at: 1300, opensMs: 700, tint: "edge", trim: "body" }),
+    toss("grain", "targets", "swirl", 40, 2, 0.03, { at: 900, lasts: 1400, pull: -0.2, tint: "edge" }),
   ]),
   "siphon-time": enchant(CLOCK, [say("weave-cut", "targets", 0.7), say("arcane-hit", "source", 0.6, { at: 1500 })], [
-    react("freeze", 1, 2700),
-    { kind: "veil", from: "impact", at: 300, lasts: 2400, coat: "rime" },
-    toss("grain", "targets", "fan", 90, -2.4, 0.06, { at: 500, lasts: 1500, pull: -0.6, tint: "body" }),
-    flyBack("arc", "void", 0.14, 700, 6, 3),
-    toss("grain", "source", "inward", 80, 1.4, 0.06, { at: 1500, lasts: 1400, pull: 0, tint: "body" }),
+    react("freeze", 1, 2900),
+    overgrow("whole", "body", 1, 3000, { at: 200, matter: "stone", opensMs: 1200, glow: 0 }),
+    ...[0, 600, 1200].map((at) => toss("grain", "targets", "fan", 55, -2.4, 0.04, { at, lasts: 1200, pull: -0.3, tint: "body" })),
+    toss("grain", "source", "inward", 90, 1.6, 0.045, { at: 1300, lasts: 1600, pull: 0, tint: "body" }),
     wind("spiral", "source", 2, 0.6, 0.12, 2000, { at: 1500, tint: "body", turns: 1, opensMs: 500 }),
-    lightUp("source", 2, 4, 600, { at: 1700 }),
+    lightUp("source", 1.2, 4, 600, { at: 1700 }),
   ], "curse"),
   telekinesis: enchant(PHANTOM, [say("weave-hold", "targets", 0.7), say("force-hit", "targets", 0.4, { at: 300 })], [
     react("lift", 1, 3600),
-    limb("grasp", "spirit", "targets", 2.1, 3400, { opensMs: 800, rise: 0.8, glow: 0.2 }),
-    toss("grain", "targets", "rise", 70, 1.1, 0.06, { lasts: 2800, pull: -0.3, tint: "body" }),
-    toss("shard", "targets", "rise", 14, 1.1, 0.16, { at: 300, lasts: 2400, pull: -0.3, tint: "edge" }),
-    leave("dust", "targets", 1.3, 3200),
+    wind("spiral", "targets", 2, 0.46, 0.06, 3200, { turns: 1.1, tint: "edge" }),
+    prop("shard", "stone", "targets", "ground", 0.24, 3200, { at: 300, count: 9, radius: 0.75, tall: 0.9, lift: 0.3, motion: "open", opensMs: 900, tint: "edge", trim: "dark" }),
+    toss("grain", "targets", "rise", 90, 1.1, 0.07, { lasts: 2800, pull: -0.3, tint: "edge" }),
+    toss("shard", "targets", "rise", 14, 1.1, 0.14, { at: 300, lasts: 2400, pull: -0.3, tint: "edge" }),
   ]),
   "temporal-shunt": enchant(SLIP, [say("weave-cut", "targets", 0.7), say("spell-pass", "targets", 0.6, { at: 450 })], [
-    double("ghost", "targets", "split", [0.9, 0, 0], 1100, { opensMs: 300 }),
-    double("ghost", "targets", "join", [0.9, 0, 0], 1100, { at: 1100, opensMs: 600 }),
-    { kind: "veil", from: "impact", at: 300, lasts: 1500 },
+    rift("slit", "void", "targets", 0.8, 2.5, 3000, { aside: 0.9, opensMs: 400 }),
+    double("ghost", "targets", "split", [0.9, 0, 0], 900, { at: 300, opensMs: 600 }),
+    react("vanish", 1, 2400, { at: 450, course: "up" }),
+    double("ghost", "targets", "join", [0.9, 0, 0], 900, { at: 2300, opensMs: 600 }),
   ], "curse"),
   "vitriol-ichor": enchant(paint("#f4ffc0", "#a8d62f", "#96561f", "#1c1209"), [say("acid-hit", "targets", 0.7), say("weave-hold", "targets", 0.4, { at: 600 })], [
     overgrow("islands", "metal", 0.6, 4400, { opensMs: 2400 }),
