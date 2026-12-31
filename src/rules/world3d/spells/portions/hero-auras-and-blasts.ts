@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow } from "../presentation-parts";
+import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow } from "../presentation-parts";
 
 const HADAR = paint("#b497e0", "#3a2752", "#1a0f28", "#06030a");
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");

@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, overgrow, rift, summon } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, overgrow, rift } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#241a10");
@@ -27,8 +27,11 @@ const GATE_ASIDE = 1.2;
 const ROOTS = [[200, 1.1, 0.9, 1.7], [350, 2.3, -1.4, 2], [500, 1.8, 2.6, 1.3], [800, 2.4, 1.9, 1.8], [1100, 1.3, -2.5, 1.5], [1400, 2.1, -0.2, 1.1], [1900, 1.5, -1.7, 2]] as const;
 const CHAINS = [[700, 1], [1300, -1]] as const;
 const LINKS = 8;
-/// Гриби: коли виростає, де стоїть (убік і вперед) і який заввишки.
-const MUSHROOMS = [[0, -2.3, 0.5, 0.7, 3], [500, 2.1, -1.3, -1.3, 2], [1000, 1.1, 2.2, 2.4, 2.5]] as const;
+const FUNGI = [[0, 7, 0.75, 2.4], [500, 9, 0.45, 2], [900, 6, 1, 1.6], [1300, 12, 0.25, 2.5]] as const;
+const MUD_RIM = [
+  [0.2, 2.35, 0.42, "out"], [0.9, 2.2, 0.22, "up"], [1.35, 2.5, 0.3, "along"], [2.4, 2.3, 0.55, "along"], [3.1, 2.45, 0.2, "up"],
+  [3.6, 2.25, 0.36, "out"], [4.5, 2.4, 0.48, "along"], [5, 2.3, 0.18, "out"], [5.8, 2.5, 0.32, "up"],
+] as const;
 /// Заряди світляних списів: коли, скільки, як далеко від середини й завдовжки.
 const SPEARFALL = [[0, 3, 1.1, 2], [450, 3, 2.4, 1.8], [900, 1, 0, 2], [1500, 4, 2.1, 1.9], [2200, 2, 1.6, 2], [2900, 3, 2.5, 1.8]] as const;
 const PULSES = [500, 950, 1900, 2250, 3200, 3600] as const;
@@ -83,14 +86,13 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("shake", 0.5, 1600, { at: 900 }),
   ]),
   "corrupting-spores": buildZone(SPORES, "mist-out", [
-    ...MUSHROOMS.flatMap(([at, aside, ahead, turn, tall], index): EffectStep[] => [
-      summon("myconid", "hide", "center", tall, 2900 + index * 600 - at, { at, aside, ahead, turn, opensMs: 800, glow: 0.2 }),
-      toss("grain", "center", "inward", 45, 1.2, 0.1, { at: at + 1200, lasts: 1500, pull: 0, tint: "core" }),
-    ]),
-    puff("murk", "center", 1.7, 2400, 800, { at: 1600, strength: 0.25, swirl: 0.8 }),
-    puff("mist", "center", 3.2, 2600, 1000, { at: 2200, strength: 0.25, swirl: -0.8 }),
+    ...FUNGI.map(([at, amount, size, radius]) => grow("flower", "center", amount, size, radius, 5200 - at, { at, sown: "patch", opensMs: 700, glow: 0 })),
+    onHit(grow("flower", "targets", 9, 0.35, 0.5, 3400, { at: 1200, sown: "patch", opensMs: 900, glow: 0 })),
+    ...[1400, 2000, 2600].map((at) => toss("grain", "center", "inward", 45, 1.2, 0.1, { at, lasts: 1500, pull: 0, tint: "core" })),
+    puff("murk", "center", 2.8, 3600, 800, { at: 900, strength: 0.4, swirl: 0.5 }),
+    puff("mist", "center", 3.2, 3000, 1000, { at: 2000, strength: 0.3, swirl: -0.6 }),
     burst("center", "swirl", 90, 0.8, { at: 1300, lasts: 3200, pull: 0, size: 0.04, tint: "core" }),
-    onHit(overgrow("islands", "body", 0.4, 3000, { at: 1700, glow: 0.3 })),
+    onHit(overgrow("islands", "body", 0.5, 3000, { at: 1500, glow: 0.3 })),
     react("shake", 0.35, 900, { at: 1900 }),
   ]),
   dawn: present("pillar", DAYBREAK, [
@@ -180,7 +182,8 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "transmute-rock": buildZone(BEDROCK, "heavy-thump", [
     { kind: "crystals", from: "impact", at: 0, lasts: 2300, opensMs: 500, amount: 44, size: 0.65, matter: "stone" },
     leave("dust", "center", null, 5000, 1200),
-    pour("pool", "center", 1, 2.3, 4600, { at: 1500, foam: 0.3, clear: 0.05, opensMs: 1100 }),
+    pour("pool", "center", 1, 2.3, 4600, { at: 1500, foam: 0.75, clear: 0, opensMs: 1100 }),
+    ...MUD_RIM.map(([turn, radius, size, points]) => prop("shard", "stone", "center", "ground", size, 4300, { at: 1700, turn, radius, points, tint: "body", trim: "edge", opensMs: 800 })),
     react("shake", 0.4, 900, { at: 300 }),
     react("shake", 0.3, 1200, { at: 2200 }),
   ]),
