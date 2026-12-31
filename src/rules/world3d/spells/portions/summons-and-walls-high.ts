@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildArrival, buildFan, buildZone, burst, circle, double, drape, pour, prop, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, thread, toss, limb, rift, summon, overgrow, react, lick, plate } from "../presentation-parts";
+import { buildArrival, buildFan, buildZone, burst, circle, double, drape, pour, prop, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, overgrow, react, lick, plate } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffd45c", "#d99a18", "#5c4410");
 const TOADSTOOL = paint("#ffe9fb", "#ff86d0", "#4fd6b0", "#1c2a24");
@@ -11,6 +11,11 @@ const HOARFROST = paint("#ffffff", "#d4f0ff", "#7ec4ee", "#48687c");
 const BRIMSTONE = paint("#ffd2a0", "#e8361c", "#8c1008", "#1c0604");
 const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
+// Two thorns per step stand left and right of the middle and lean the same way; the mirrored turn leans them back across.
+const growHedgeRow = (lift: number, nearest: number, size: number): EffectStep[] => [0, 1, 2, 3, 4, 5].flatMap((spot) => [1, -1].map((side) =>
+  prop("thorn", "wood", "center", "ground", size, 4400, { at: 40 * spot, count: 2, radius: nearest + spot * 0.35, lift, turn: side * (Math.PI / 2 + ((spot % 3) - 1) * 0.12), isCrossed: true, motion: "open", opensMs: 650, tint: "body", trim: "core" })));
+// Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
+const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
 const BREAKERS = paint("#eafcff", "#2f9ec4", "#14607e", "#06222e");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
 const BRAMBLE = paint("#e8dcc0", "#8a7866", "#6a6a3c", "#1e1610");
@@ -103,15 +108,15 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     { ...lightUp("center", 2.8, 6, 1600), at: 200 },
   ]),
   "blade-barrier": buildZone(WHETTED, "blade-swing", [
-    prop("sword", "metal", "center", "body", 0.95, 4400, { count: 16, radius: 1.8, tall: 0.9, turns: 0.35, isCrossed: true, points: "along", tint: "body", trim: "dark" }),
-    prop("sword", "metal", "center", "body", 0.8, 4200, { at: 200, count: 16, radius: 1.3, tall: 1.2, turns: 0.55, isCrossed: true, lift: 0.2, points: "along", tint: "body", trim: "dark" }),
+    ...[-0.35, 0.25, 0.85].map((lift, row) => prop("sword", "metal", "center", "body", 1, 4400, { at: row * 100, count: 16, radius: 1.7, tall: 0.25, turns: 0.4, isCrossed: true, lift, points: "along", tint: "body", trim: "core", glow: 0.25 })),
+    ...[-0.05, 0.55].map((lift, row) => prop("dagger", "metal", "center", "body", 0.9, 4200, { at: 150 + row * 100, count: 16, radius: 1.55, tall: 0.25, turns: 0.6, isCrossed: true, lift, points: "along", tint: "body", trim: "core", glow: 0.25 })),
     burst("center", "swirl", 140, 9, { lasts: 3800, pull: 0, size: 0.02, tint: "core" }),
     ...[500, 1200, 1900].map((at) => toss("grain", "center", "ball", 30, 5, 0.04, { at, lasts: 600, pull: 6, tint: "core" })),
     ...[500, 1200, 1900].map((at): EffectStep => ({ kind: "slash", from: "impact", at, lasts: 500, form: "cut", size: 1.3 })),
   ]),
   "prismatic-wall": buildZone(SPECTRUM, "shield-glass", [
-    ...(["body", "core", "dark", "edge"] as const).flatMap((tint, layer): EffectStep[] =>
-      drawRow("pane", [[(layer - 1.5) * 1.15, 0], [(layer - 1.5) * 1.15, 0.05]], 1.25, 4600 - layer * 500, { at: layer * 500, stands: "floor", tint })),
+    ...PRISM_SHEETS.flatMap((tints, band) => tints.map((tint, mix): EffectStep =>
+      drape("cloth", "upright", "center", 4.6, 2.9 - band * 0.22, 4800 - band * 250, { at: band * 250, radius: (band - 3) * 0.25 + mix * 0.03, motion: "rise", opacity: 0.4 / tints.length, tint, trim: tint }))),
     ...(["body", "core", "dark", "edge"] as const).map((tint, layer) => burst("center", "rise", 26, 1.6, { at: layer * 500, lasts: 2000, pull: -0.5, size: 0.05, tint })),
     ...[0, 1000].map((at): EffectStep => ({ ...lightUp("center", 2.4, 7, 500), at })),
     leave("light", "center", 3, 4200, 900),
@@ -132,13 +137,11 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("frost", "center", 2.8, 4400, 900),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
-    thread("rise", "center", 14, 0.034, 4600, { radius: 1.7, tall: 1.5, sag: -0.5, opensMs: 900, glow: 0 }),
-    thread("rise", "center", 12, 0.028, 4500, { at: 150, radius: 1.1, tall: 1.9, sag: -0.35, opensMs: 900, glow: 0 }),
-    thread("ground", "center", 14, 0.028, 4500, { at: 250, radius: 1.9, tall: 0.9, sag: -0.6, opensMs: 900, glow: 0 }),
-    thread("rise", "center", 10, 0.022, 4300, { at: 350, radius: 2.1, tall: 0.6, sag: -0.3, opensMs: 800, glow: 0 }),
-    ...[0.6, 1.1, 1.5].map((radius, depth) => prop("thorn", "bone", "center", "body", 0.36, 4200, { at: 500 + depth * 120, count: 16, radius, tall: 1.3, points: "out", motion: "open", opensMs: 700, tint: "core", trim: "core" })),
+    ...growHedgeRow(0, 0.2, 0.95),
+    ...growHedgeRow(0.55, 0.37, 0.8),
+    ...[-0.3, 0.1].map((radius) => drape("murk", "upright", "center", 4.4, 1.5, 4500, { at: 300, radius, opacity: 0.55, tint: "dark", trim: "dark" })),
+    drape("rock", "plate", "center", 4.4, 0.8, 4600, { opacity: 0.9, tint: "dark", trim: "dark" }),
     toss("leaf", "center", "ball", 40, 2, 0.12, { at: 300, lasts: 2200, pull: 3, tint: "edge" }),
-    leave("cracks", "center", 2.8, 4600, 900),
   ]),
   "breath-of-nightshade": buildFan(BELLADONNA, [say("mist-out", "source", 0.7)], [
     puff("murk", "center", null, 2600, 900, { strength: 0.3, swirl: 2 }),
