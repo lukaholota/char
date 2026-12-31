@@ -7,8 +7,8 @@ const aura = (palette: EffectPalette, sounds: readonly EffectSound[], steps: rea
 export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "friends": aura(paint("#fff6e0", "#ffc870", "#f0a050", "#c87830"), [say("shield-glass", "source", 0.3), say("heal-breath", "source", 0.35, { at: 800 })], [
     overgrow("islands", "body", 0.16, 2800, { course: "down", glow: 1.3, opensMs: 800 }),
-    puff("glow", "targets", 0.55, 2400, 800, { at: 300, swirl: 0.1, strength: 0.45 }),
-    after(600, lightUp("targets", 1.8, 2.5, 2200)),
+    puff("glow", "targets", 0.7, 2400, 800, { at: 300, swirl: 0.1, strength: 0.65 }),
+    after(600, lightUp("targets", 2.6, 2.5, 2200)),
   ]),
   "gift-of-gab": aura(paint("#fff0ea", "#ff8a6a", "#c03f5a", "#3a1420"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.35, { at: 800 })], [
     ...[0, 320, 640].map((at, index) => after(at, burst("source", "cone", 36, 3.6 + index * 0.6, { lasts: 800, pull: 0.5, size: 0.06, tint: index % 2 ? "core" : "body" }))),
@@ -27,12 +27,12 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "hail-of-thorns": aura(paint("#e8dcc0", "#76542a", "#402c12", "#1d180a"), [say("arrow-loose", "source", 0.5), say("pierce-hit", "source", 0.45, { at: 550 })], [
     prop("arrow", "wood", "hand", "palm", 0.9, 900, { motion: "open", opensMs: 200, ends: "break", trim: "core", glow: 0.2 }),
-    fly("straight", "shaft", 0.09, 200, 20),
+    fly("straight", "shaft", 0.12, 250, 20),
     onHit(prop("arrow", "wood", "targets", "body", 0.8, 1200, { points: "down", motion: "open", opensMs: 60, ends: "break", trim: "core" })),
     onHit(toss("shard", "targets", "ball", 20, 5.5, 0.11, { pull: 8, lasts: 900, tint: "dark" })),
-    onHit(toss("shard", "targets", "ball", 14, 2.6, 0.2, { pull: 7, lasts: 1300, tint: "body" })),
-    onHit(prop("thorn", "wood", "targets", "body", 0.22, 2200, { count: 7, radius: 0.24, tall: 0.9, points: "in", motion: "open", opensMs: 150, ends: "break", trim: "core" })),
-    ...([[0.45, 3, 0.42], [0.85, 2, 0.24], [1.3, 3, 0.34], [1.9, 2, 0.28]] as const).map(([radius, count, size], index) =>
+    onHit(toss("shard", "targets", "ball", 18, 2.8, 0.32, { pull: 7, lasts: 1500, tint: "body" })),
+    onHit(prop("thorn", "wood", "targets", "body", 0.45, 2200, { count: 7, radius: 0.3, tall: 0.9, points: "in", motion: "open", opensMs: 150, ends: "break", trim: "core", glow: 0.3 })),
+    ...([[0.45, 3, 0.85], [0.85, 2, 0.5], [1.3, 3, 0.7], [1.9, 2, 0.55]] as const).map(([radius, count, size], index) =>
       onHit(prop("thorn", "wood", "targets", "ground", size, 2500 - index * 90, { at: index * 90, radius, count, isCrossed: true, points: "down", motion: "spread", opensMs: 250, ends: "break", trim: "core", glow: 0.15 }))),
     after(100, onHit(leave("dust", "targets", 1.8, 1600))),
     react("shake", 0.5, 700),
@@ -45,7 +45,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("blown", "source", 1.8, 2000, 300),
   ]),
   "lightning-arrow": aura(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#a8dcff"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.7, { at: 550 })], [
-    prop("arrow", "metal", "hand", "palm", 0.95, 900, { motion: "open", opensMs: 150, ends: "break", tint: "core", trim: "body", glow: 1 }),
+    thread("coil", "source", 3, 0.02, 900, { radius: 0.4, motion: "tighten", opensMs: 200, pulse: 1, glow: 1.5 }),
     fly("wander", "dart", 0.1, 450, 18),
     { kind: "beam", from: "impact", at: 0, lasts: 450, path: "jagged", along: "targets", width: 0.13, branches: 3 },
     onHit(thread("links", "targets", 3, 0.03, 900, { at: 250, opensMs: 120, sag: -0.25, pulse: 1, glow: 1.5 })),
@@ -77,10 +77,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     gather(0.05, 6), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
   ], [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })]),
   "primal-savagery": aura(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 900 })], [
-    prop("thorn", "bone", "hand", "palm", 0.3, 2600, { count: 4, radius: 0.07, lift: -0.24, turn: 0, points: "down", motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 0.45 }),
-    ...[-0.22, -0.07, 0.08, 0.23].map((lift) => onHit(prop("thorn", "bone", "targets", "body", 0.34, 900, { at: 600, lift, radius: 0.4, turn: -1.3, turns: 0.6, points: "along", opensMs: 80, ends: "break", tint: "core", glow: 0.5 }))),
-    after(800, onHit({ kind: "slash", from: "impact", at: 0, lasts: 600, form: "cut", size: 1.1 })),
-    after(950, onHit({ kind: "slash", from: "impact", at: 0, lasts: 600, form: "cut", size: 0.8 })),
+    prop("thorn", "bone", "hand", "palm", 0.5, 2600, { count: 4, radius: 0.1, lift: -0.3, turn: 0, points: "down", motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 0.45 }),
+    ...[1.4, 1.1, 0.85].map((size, index) => after(700 + index * 120, onHit({ kind: "slash", from: "impact", at: 0, lasts: 700, form: "cut", size }))),
     after(800, onHit(burst("targets", "fan", 24, 3, { lasts: 700, pull: 8, size: 0.04, tint: "dark" }))),
     react("flinch", 0.8, 300, { at: 800 }),
   ]),
@@ -128,8 +126,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("flinch", 0.4),
   ]),
   "speak-with-animals": aura(paint("#fff0d0", "#a8743c", "#6a4420", "#222e0c"), [say("mock-voice", "source", 0.3), say("step-grass", "source", 0.4, { at: 400 }), say("weave-hum", "source", 0.45, { at: 900 })], [
-    summon("rat", "hide", "source", 0.42, 2800, { ahead: 0.5, aside: 0.85, turn: -2.1, opensMs: 600, glow: 0.15 }),
-    puff("mist", "source", 0.45, 1500, 500, { at: 500, swirl: 0.2, strength: 0.3 }),
+    summon("rat", "hide", "source", 0.7, 2800, { ahead: 1.3, turn: Math.PI, opensMs: 600, glow: 0.3 }),
+    puff("mist", "source", 0.7, 1700, 500, { at: 500, swirl: 0.2, strength: 0.55 }),
     after(900, lightUp("source", 1.3, 3, 900)),
   ]),
   "spirit-shroud": enchant(paint("#f4fffc", "#9fd8d0", "#4f8a92", "#14282e"), [say("spirits-rise", "source", 0.55), say("veil-fall", "source", 0.35, { at: 450 })], [
