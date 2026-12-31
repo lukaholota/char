@@ -7,11 +7,11 @@ import { COLOR_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 /// Три кислотні корони з бризками займають 57 місць: менший запас затирав краплі ще в польоті.
 const CAPACITY = 128;
 /// Порядок збігається з номерами у VERTEX.
-const BODIES = ["twins", "crown", "drop", "stream", "run", "bubble"] as const;
-/// to: для twins і stream — куди летить, для crown — вісь, для drop — швидкість, для run — нижній кінець. opens — за скільки секунд долітає чи виростає. lift — висота дуги в метрах.
+const BODIES = ["twins", "crown", "drop", "stream", "run", "bubble", "beads"] as const;
+/// to: для twins і stream — куди летить, для crown — вісь, для drop — швидкість, для run — нижній кінець. opens — за скільки секунд долітає чи виростає. lift — висота дуги в метрах. tears — на якій частці шляху струмінь рветься на краплі; beads — самі ці краплі, по пʼять на місце.
 export type Liquid = {
   body: (typeof BODIES)[number]; at: Vector3; to: Vector3; bornAt: number; lasts: number; opens: number; size: number; lift: number; seed: number;
-  clear: number; foam: number; glow: number; colors: { core: Color; body: Color };
+  clear: number; foam: number; glow: number; tears?: number; colors: { core: Color; body: Color };
 };
 
 /// Обʼємна рідина: одна сітка, яку вершинний шейдер ліпить у краплі, корону, струмінь чи бульбашку.
@@ -23,16 +23,16 @@ export class EffectLiquids extends InstancedLayer<"iFrom" | "iTo" | "iLook" | "i
     }]);
   }
 
-  pour({ body, at, to, bornAt, lasts, opens, size, lift, seed, clear, foam, glow, colors }: Liquid): number {
+  pour({ body, at, to, bornAt, lasts, opens, size, lift, seed, clear, foam, glow, tears = 1, colors }: Liquid): number {
     return this.add({
       iFrom: [at.x, at.y, at.z, bornAt], iTo: [to.x, to.y, to.z, lasts], iLook: [BODIES.indexOf(body), size, opens, seed], iMatter: [clear, foam, glow, lift],
-      iCore: [colors.core.r, colors.core.g, colors.core.b, 0], iBody: [colors.body.r, colors.body.g, colors.body.b, 0],
+      iCore: [colors.core.r, colors.core.g, colors.core.b, 0], iBody: [colors.body.r, colors.body.g, colors.body.b, tears],
     });
   }
 }
 
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iTo,iLook,iMatter,iCore,iBody; varying vec3 vWorld,vOut,vCore,vBody; varying vec4 vMatter; varying vec3 vSkin;
-float age,life,seed;
+float age,life,seed,bead;
 vec3 across(vec3 way){ return normalize(cross(way,abs(way.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))); }
 vec3 findArc(float t){ return mix(iFrom.xyz,iTo.xyz,t)+vec3(0.,4.*t*(1.-t)*iMatter.w,0.); }
 /// Дві краплі з одним полем притягання: шийка між ними виростає й зникає сама.
@@ -48,17 +48,24 @@ vec3 shapeCrown(float u,float v){
   float bead=sqrt(max(1.-pow((up1-.93)/.07,2.),0.)); ring+=(inner?-1.:1.)*wall*(up1>.93?bead:1.); return iFrom.xyz+(side*cos(th)+ahead*sin(th))*ring+up*(tall*up1-r*.06)-vec3(0.,1.6*r*pow(max(g-.45,0.),2.),0.); }
 vec3 shapeDrop(float u,float v){ vec3 speed=iTo.xyz-vec3(0.,9.8*age,0.); vec3 way=normalize(speed+1e-5), side=across(way), over=cross(side,way); float th=u*6.2832, ph=v*3.14159, stretched=1.+min(length(speed)*.12,.7); vec3 at=iFrom.xyz+iTo.xyz*age-vec3(0.,4.9*age*age,0.); float r=iLook.y*(1.-.75*life); float tail=1.-.45*step(.5,v)*(v*2.-1.); return at+(way*cos(ph)*stretched+(side*cos(th)+over*sin(th))*sin(ph)*tail)*r; }
 vec3 shapeStream(float u,float v){
-  bool isRun=iLook.x>3.5; float head=clamp(age/iLook.z,0.,1.), tail=isRun?0.:smoothstep(iTo.w-iLook.z,iTo.w,age); if(isRun) head=1.-pow(1.-head,1.7); float t=mix(tail,head,v); vec3 at=findArc(t), way=normalize(findArc(t+.01)-findArc(t-.01)+vec3(0.,1e-5,0.)), side=across(way), over=cross(side,way); float th=u*6.2832; float r=iLook.y;
+  bool isRun=iLook.x>3.5; float head=clamp(age/iLook.z,0.,1.), tail=isRun?0.:smoothstep(iTo.w-iLook.z,iTo.w,age); if(isRun) head=1.-pow(1.-head,1.7); float torn=isRun?1.:iBody.w+(iBody.w<1.?.05*sin(age*19.+seed*40.):0.); float t=mix(tail,max(tail,min(head,torn)),v); vec3 at=findArc(t), way=normalize(findArc(t+.01)-findArc(t-.01)+vec3(0.,1e-5,0.)), side=across(way), over=cross(side,way); float th=u*6.2832; float r=iLook.y;
   if(isRun){ at+=side*sin(t*11.+seed*30.)*.018+over*sin(t*7.+seed*50.)*.008; float bead=exp(-pow((head-t)*distance(iFrom.xyz,iTo.xyz)/(r*2.2),2.)); r*=(.45+.95*bead)*smoothstep(0.,.05,t)*(1.-.8*smoothstep(.8,1.,life)); }
-  else { r*=(.72+.22*sin(t*17.-age*15.+seed*9.)+.16*sin(t*23.-age*17.+th))*(1.+.7*t); at+=(side*sin(t*8.-age*9.)+over*cos(t*7.-age*8.))*iLook.y*.5*t; }
+  /// Потовщення пливуть разом із рідиною; ближче до розриву шийки між ними тоншають.
+  else { float far=distance(iFrom.xyz,iTo.xyz), along=(t-age/iLook.z)*far, near=smoothstep(0.,torn,t); float lump=.55+.25*sin(along*7.+seed*31.)+.2*sin(along*12.7+seed*77.)+.12*sin(along*4.+th+seed*9.); r*=mix(1.,.62,near)*mix(.8+.4*lump,.12+1.15*lump*lump,near); r*=mix(.42+.2*sin(along*16.+seed*23.+th),1.,smoothstep(0.,.6,t*far)); r=max(r,iLook.y*.07)*(1.-.75*smoothstep(.9,1.,near)); at+=(side*sin(along*3.1+seed*17.)+over*cos(along*2.6+seed*29.))*(.35*iLook.y+.045*near); }
   r*=smoothstep(0.,.03,v)*sqrt(max(1.-pow(max(v-.94,0.)/.06,2.),0.)); return at+(side*cos(th)+over*sin(th))*r; }
 vec3 shapeBubble(float u,float v){ float th=u*6.2832, ph=v*3.14159; vec3 n=vec3(sin(ph)*cos(th),-cos(ph),sin(ph)*sin(th)); float open=1.-pow(1.-clamp(age/iLook.z,0.,1.),3.); float burst=smoothstep(.95,1.,life); return iFrom.xyz+n*iLook.y*open*(1.+.18*burst)*(1.+.022*sin(n.y*6.+age*3.1)+.018*sin(n.x*7.-age*2.6+n.z*4.)); }
-vec3 shape(float u,float v){ float f=iLook.x; return f<.5?shapeTwins(u,v):f<1.5?shapeCrown(u,v):f<2.5?shapeDrop(u,v):f<4.5?shapeStream(u,v):shapeBubble(u,v); }
+/// Краплі, на які розірвався струмінь: видовжені в мить відриву, далі округлі й важкі.
+vec3 shapeBeads(float u,float v){
+  float leaves=iBody.w*.82, flight=iLook.z*(1.-leaves), turn=(age-iLook.z*leaves)/flight-bead*.2-seed; float phase=fract(turn), born=age-phase*flight; if(born<iLook.z*leaves||born>iTo.w-flight) return iFrom.xyz;
+  vec4 luck=fract(sin(vec4(1.,2.,3.,4.)*(floor(turn)*7.31+bead*13.7+seed*91.))*43758.5); float t=mix(leaves,1.,phase); vec3 at=findArc(t), way=normalize(findArc(t+.02)-findArc(t-.02)+1e-5), side=across(way), over=cross(side,way);
+  at+=(side*(luck.x-.5)+over*(luck.y-.5))*(.05+.3*phase); at.y-=.35*phase*phase*luck.z; float r=iLook.y*(.22+.75*luck.w*luck.w*luck.w)*(1.-smoothstep(.93,1.,phase))*smoothstep(0.,.06,phase), pull=1.+(1.2+2.6*luck.z)*(1.-phase)+.18*sin(age*31.+luck.x*20.);
+  float th=u*6.2832, ph=v*3.14159, fat=mix(1.,.28,smoothstep(0.,1.,v)*min(pull-1.,1.)); return at-way*cos(ph)*r*pull*.8+(side*cos(th)+over*sin(th))*sin(ph)*r*fat*(1.+.12*sin(age*27.+th*2.)); }
+vec3 shape(float u,float v){ float f=iLook.x; return f<.5?shapeTwins(u,v):f<1.5?shapeCrown(u,v):f<2.5?shapeDrop(u,v):f<4.5?shapeStream(u,v):f<5.5?shapeBubble(u,v):shapeBeads(u,v); }
 void main(){
   age=uNow-iFrom.w; life=age/iTo.w; seed=iLook.w; if(age<0.||life>=1.||iLook.y<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
   /// Довгим тілам потрібно більше рядів уздовж, ніж довкола.
-  vec2 net=iLook.x>2.5&&iLook.x<4.5?uv.yx:uv; float u=net.x, v=clamp(net.y,.004,.996); vWorld=shape(u,v); vec3 du=shape(u+.006,v)-shape(u-.006,v), dv=shape(u,v+.003)-shape(u,v-.003); vec3 n=cross(dv,du); vOut=length(n)>1e-12?normalize(n):vec3(0.,1.,0.);
-  vCore=iCore.rgb; vBody=iBody.rgb; vMatter=vec4(iMatter.xyz,iLook.x>4.5?1.-smoothstep(.96,1.,life):1.); vSkin=vec3(iLook.x,age,iLook.x>.5&&iLook.x<1.5?smoothstep(.4,.95,life):0.); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
+  bool isBeads=iLook.x>5.5; vec2 net=iLook.x>2.5&&iLook.x<4.5||isBeads?uv.yx:uv; if(isBeads){ float row=floor(net.y*40.+.5); bead=min(floor(row/8.),4.); net.y=min((row-bead*8.)/7.,1.); } float u=net.x, v=clamp(net.y,.004,.996); vWorld=shape(u,v); vec3 du=shape(u+.006,v)-shape(u-.006,v), dv=shape(u,v+.003)-shape(u,v-.003); vec3 n=cross(dv,du); vOut=length(n)>1e-12?normalize(n):vec3(0.,1.,0.);
+  vCore=iCore.rgb; vBody=iBody.rgb; vMatter=vec4(iMatter.xyz,iLook.x>4.5&&!isBeads?1.-smoothstep(.96,1.,life):1.); vSkin=vec3(isBeads?2.:iLook.x,age,iLook.x>.5&&iLook.x<1.5?smoothstep(.4,.95,life):0.); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
 const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform vec4 uSceneLens; uniform sampler3D uNoise; ${COLOR_PARS} uniform float uDaylight,uNow; ${GLOW_PARS} varying vec3 vWorld,vOut,vCore,vBody; varying vec4 vMatter; varying vec3 vSkin;
 void main(){
