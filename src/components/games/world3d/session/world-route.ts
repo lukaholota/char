@@ -118,6 +118,9 @@ export class WorldRoute {
     return floor ? [stride.at[0], floor.y, stride.at[2]] : undefined;
   }
 
+  /// false — тіло ще в повітрі чи на драбині, або звертати на ходу зараз не можна.
+  canTurn = (mover: CrewActor) => this.findDeparture(mover) !== undefined;
+
   private stepPlan(mover: CrewActor, asked: Vec3Mm) {
     const { stage, crew, sync } = this.kit;
     const via = isSamePoint(this.pins.at(-1), asked) ? this.pins.slice(0, -1) : this.pins;
