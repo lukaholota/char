@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread, build, rift, double } from "./presentation-parts";
+import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread, build, rift, double } from "./presentation-parts";
 
 const EXILE = paint("#f1f3f8", "#98a3b8", "#3d4558", "#080a10");
 
@@ -62,7 +62,11 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     build("cage", "center", 3.2, 2.9, 5600, { matter: "force", opensMs: 1500, glow: 1 }), { ...lightUp("center", 1.6, 5, 420), at: 1500 },
   ], [say("arcane-hit", "center", 0.5), say("shield-glass", "center", 0.6, { at: 1300 })], 240),
   /// Око, що дивиться вперед часу.
-  "foresight": enchant(paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 })], [
-    figure("eye", "targets", 0.75, 3000), toss("shard", "targets", "swirl", 16, 0.7, 0.05, { lasts: 2600, pull: 0, tint: "core" }), leave("light", "targets", 1, 2400, 600),
+  "foresight": enchant(paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 }), say("spell-pass", "targets", 0.45, { at: 1000 })], [
+    lightUp("targets", 1.4, 1.8, 500),
+    double("ghost", "targets", "split", [-0.85, 0.2, 0], 2800, { at: 100, spirit: "echo", count: 2, opensMs: 500, glow: 0.8 }),
+    react("flinch", 0.9, 350, { at: 900 }),
+    burst("targets", "fan", 10, 1.6, { at: 1300, lasts: 600, pull: 3, size: 0.018, tint: "core" }),
+    double("ghost", "targets", "join", [-0.85, 0.2, 0], 900, { at: 1900, spirit: "echo", opensMs: 700, glow: 0.8 }),
   ]),
 };

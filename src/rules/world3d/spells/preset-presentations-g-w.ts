@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, wind, react, lick } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
@@ -56,14 +56,28 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   ], "curse"),
   /// Сплеск думки на всю сферу, а по головах довго бігають розряди.
   "synaptic-static": present("burst", paint("#e8c6ff", "#8a3f9c", "#4a1c68", "#140a1e"), [
-    gather(0.2, 18), puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }), figure("nerves", "center", 5.8, 1500), burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.03 }), onHit({ kind: "slash", from: "impact", at: 120, lasts: 1500, form: "arcs", size: 0.8 }), leave("ring", "center", null, 760), lightUp("center", 1.6, 9, 420),
-  ], [say("psychic-hit", "center", 0.85), say("spark-hit", "center", 0.5, { at: 120 })]),
+    gather(0.2, 18), puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }),
+    burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.022 }),
+    ...[120, 620].map((at) => onHit({ kind: "beam", from: "impact", at, lasts: 450, path: "jagged", along: "targets", width: 0.022, branches: 3 })),
+    onHit(lick("black", "targets", 9, 0.11, 0.1, 1700, { at: 250, on: "head" })),
+    onHit(react("shake", 1, 1500, { at: 200 })),
+    lightUp("center", 1.6, 9, 420),
+  ], [say("psychic-hit", "center", 0.85), say("spark-hit", "center", 0.5, { at: 120 }), say("spark-hit", "center", 0.4, { at: 620 })]),
   /// Голос гримить, пил стрибає з каміння, двері грюкають.
   "thaumaturgy": speak(TOLD, 7, [say("thunder-hit", "source", 0.6), say("door-open", "source", 0.5, { at: 350 })], [
     ...[0, 260, 520].map((at) => toss("grain", "source", "fan", 30, 2.4, 0.04, { at, lasts: 700, pull: 9, tint: "edge" })), leave("dust", "source", 1.7, 2600, 300), lightUp("source", 2.4, 7, 900), burst("source", "rise", 24, 1.8, { lasts: 1100, pull: -0.4 }),
   ]),
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
-    gather(0.16, 14), figure("rays", "source", 1.52, 1100), burst("center", "ball", 50, 5, { opensMs: 260, lasts: 700, pull: 0, size: 0.03 }), leave("light", "center", null, 1700, 260), onHit(burst("targets", "rise", 26, 1.6, { lasts: 1100, pull: -0.4, tint: "core" })), lightUp("center", 1.6, 5, 500),
+    gather(0.16, 14),
+    { kind: "syllables", from: "start", at: 40, lasts: 500, count: 1 },
+    lightUp("source", 4, 5, 600),
+    lick("bright", "source", 12, 0.2, 0.12, 700, { on: "shoulders" }),
+    wind("front", "source", 1, 2.4, 0.4, 800, { to: 1.1, opensMs: 500, tint: "body" }),
+    burst("center", "ball", 50, 5, { opensMs: 260, lasts: 700, pull: 0, size: 0.03 }),
+    onHit(lick("bright", "targets", 16, 0.26, 0.18, 1100, { at: 200 })),
+    onHit(react("flinch", 0.7, 300, { at: 220 })),
+    onHit(puff("murk", "targets", 0.5, 1100, 400, { at: 600, swirl: 0.4, strength: 0.4 })),
+    onHit({ ...leave("scorch", "targets", 0.9, 1800, 250), at: 200 }),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };
