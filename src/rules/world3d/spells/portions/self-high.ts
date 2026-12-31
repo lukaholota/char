@@ -57,7 +57,6 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
   eyebite: stage("aura", paint("#8a6a9c", "#3a1a4e", "#24082e", "#040008"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
-    pour("runs", "source", 11, 0.04, 4200, { on: "head", clear: 0 }),
     puff("murk", "source", 0.45, 4200, 500, { strength: 0.45 }),
     overgrow("veins", "body", 0.25, 3400, { at: 300, place: "source", course: "down", glow: 0.5 }),
     burst("source", "rise", 40, 0.5, { at: 200, lasts: 3800, pull: -0.3, size: 0.035, tint: "body" }),
