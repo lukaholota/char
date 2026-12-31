@@ -142,7 +142,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(react("freeze", 0.7, 2200, { at: 700 })),
   ], [cast("mock-voice", 0.55), say("weave-hold", "targets", 0.6)]),
   "mental-prison": afflict(paint("#d8f4ec", "#3c685e", "#1c3430", "#04100e"), "arcane-gather", "weave-hold", [
-    onHit(leave("cracks", "targets", 1.3, 3200, 500, { at: 100 })),
+    onHit({ ...leave("cracks", "targets", 1.3, 3200, 500), at: 100 }),
     ...([[1, 0.35], [-1, 0.3], [0.6, -0.75], [-0.65, -0.7]] as const).map(([aside, ahead], index) =>
       onHit(limb("grasp", "hide", "targets", 1.55, 2900 - index * 110, { at: 300 + index * 110, aside, ahead, turn: Math.atan2(-aside, -ahead), rise: 0, opensMs: 750, glow: 0.15 }))),
     onHit(prop("thorn", "shadow", "targets", "body", 0.65, 2400, { at: 900, count: 11, radius: 0.66, tall: 1.1, points: "in", motion: "close", opensMs: 900, ends: "melt", tint: "edge", trim: "body", glow: 0.25 })),
