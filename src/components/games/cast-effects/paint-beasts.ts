@@ -165,7 +165,7 @@ function findShadow(mold: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 const contours = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-const CONTOUR_SHARE = 0.026;
+const CONTOUR_SHARE = 0.018;
 /// Дух лишається світлом, тож контур у нього ледь помітний.
 const CONTOURS: Record<BodyMatter, number> = { hide: 0.9, stone: 0.9, smoke: 0.85, spirit: 0.5 };
 
