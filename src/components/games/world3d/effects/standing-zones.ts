@@ -52,7 +52,7 @@ export class StandingZones {
     /// Поки одна зона тане, інша вже стає на її місце.
     this.clouds = new EffectClouds(base.stage.shared, this.clock, depth, noise, { isLight, isCalm: base.isCalm }, this.limits.clouds + 1);
     this.washes = new EffectWashes(base.stage.shared, this.clock, depth, noise, base.isCalm, this.limits.zones + 1);
-    this.ribbons = new EffectRibbons(base.stage.shared.uDaylight, this.clock, depth, base.isCalm, (this.limits.zones + 1) * STRANDS_EACH);
+    this.ribbons = new EffectRibbons(base.stage.shared, this.clock, depth, noise, base.isCalm, (this.limits.zones + 1) * STRANDS_EACH);
   }
 
   get meshes() {

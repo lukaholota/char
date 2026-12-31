@@ -207,7 +207,7 @@ export function breakSyllables(stage: EffectStage, show: EffectShow, step: Sylla
   const count = Math.min(step.count, MOST_SYLLABLES);
   const say = (at: Vector3, index: number, delay: number, isBroken: boolean, share = 1) => {
     const drift: [number, number, number] = isCalm ? [0, 0, 0] : [way.x * 1.1 + between(roll, -0.4, 0.4), between(roll, 0.1, 0.6), way.z * 1.1 + between(roll, -0.4, 0.4)];
-    stage.words.say({ at, way: drift, bornAt: startAt + delay, lasts: (step.lasts / 1000) * share * between(roll, 0.75, 1), size: between(roll, 0.42, 0.56), tilt: between(roll, 0.12, 0.4) * (index % 2 ? -1 : 1), syllable: first + index * 3, breaksAt: isBroken ? 0.3 : 1 }, colors.core, colors.edge);
+    stage.words.say({ at, way: drift, bornAt: startAt + delay, lasts: (step.lasts / 1000) * share * between(roll, 0.75, 1), size: between(roll, 0.2, 0.28), tilt: between(roll, 0.12, 0.4) * (index % 2 ? -1 : 1), syllable: first + index * 3, breaksAt: isBroken ? 0.3 : 1 }, colors.core, colors.body);
   };
   for (let index = 0; index < 3; index += 1) say(mouth.clone().addScaledVector(way, 0.35 + index * 0.4).addScaledVector(side, (index - 1) * 0.12).setY(mouth.y + 0.05 + (index % 2) * 0.26), index, step.at / 1000 + index * 0.09, false);
   heads.forEach(({ at, isHit }) => {

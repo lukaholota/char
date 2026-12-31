@@ -80,8 +80,8 @@ export class EffectStage {
     this.flash = new EffectFlash(shared, this.clock);
     this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
-    this.sparks = new EffectSparks(shared.uDaylight, this.clock, this.depth, isLight);
-    this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
+    this.sparks = new EffectSparks(shared, this.clock, this.depth, this.noise, isLight);
+    this.ribbons = new EffectRibbons(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
@@ -90,7 +90,7 @@ export class EffectStage {
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
-    this.words = new EffectWords(this.clock);
+    this.words = new EffectWords(this.clock, this.noise);
     this.depth.mesh.visible = false;
     this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.washes.meshes], [...this.clouds.meshes]];
     scene.add(...this.listMeshes(), this.veilSample.root);
