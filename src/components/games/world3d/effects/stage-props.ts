@@ -8,6 +8,7 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 /// Зріст, під який підібрано розміри; для нижчих і вищих речі на тілі змінюються разом із ним.
 export const USUAL_HEIGHT = 1.8;
+const SWORD_GRIP_FROM_MIDDLE = 0.376;
 /// Скроні над суглобом голови й відстань перед лицем, грудьми і за спиною.
 const BROW: readonly [number, number, number] = [0, 0.165, 0.005];
 const [FACE_AWAY, CHEST_AWAY, BEHIND_AWAY, OVERHEAD] = [0.46, 0.52, 0.8, 0.22];
@@ -21,7 +22,8 @@ export function placeProps(stage: EffectStage, show: EffectShow, step: PropStep)
     const actor = step.place === "center" ? null : stage.findActor(at);
     const isWorn = step.stands === "brow" || step.stands === "wrist";
     const size = step.size * (isWorn && actor ? actor.figure.height / USUAL_HEIGHT : 1);
-    const course: PropCourse = { motion: step.motion, points: step.points, radius: step.radius, tall: step.tall, size, turns: step.turns, opens, lasts };
+    const radius = step.stands === "wrist" && step.form === "sword" ? -size * SWORD_GRIP_FROM_MIDDLE : step.radius;
+    const course: PropCourse = { motion: step.motion, points: step.points, radius, tall: step.tall, size, turns: step.turns, opens, lasts };
     const pieces = listPropPieces(step.count, Boolean(step.isCrossed), roll).map((piece) => ({
       piece, placed: stage.props.place({ form: step.form, matter: step.matter, at, turn: new Quaternion(), bornAt: when, lasts, opens, seed: piece.seed, size: [size, size, size], tint: colors[step.tint], trim: colors[step.trim], glow: step.glow, isBreaking: step.ends === "break" && !isCalm }),
     }));

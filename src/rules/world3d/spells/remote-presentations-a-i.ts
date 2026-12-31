@@ -1,7 +1,7 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
 import { buildShot, burst, cast, enchant, fly, flyBack, FROST, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss, limb, overgrow, thread, double, react, gather } from "./presentation-parts";
 
-const WHISPER = paint("#b9aee0", "#4b3a78", "#2a2046", "#0a0812");
+const WHISPER = paint("#7d7590", "#2b2634", "#2a2046", "#0a0812");
 const RIME = paint("#ffffff", "#d6ecf8", "#b8d8ea", "#7fa6be");
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
@@ -55,8 +55,8 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     onHit(burst("targets", "ball", 50, 6, { lasts: 420, pull: 0 })), onHit(burst("targets", "inward", 46, 2.4, { at: 340, lasts: 520, pull: 0, tint: "edge" })), onHit(puff("murk", "targets", 0.7, 620, 120, { swirl: -3 })), onHit(leave("ring", "targets", 1.2, 700)),
   ], [say("eldritch-hit", "targets", 0.75, { when: "hit" }), say("weave-cut", "targets", 0.4, { at: 340, when: "hit" })]),
   "dissonant-whispers": present("voice", WHISPER, [
-    gather(0.14, 12), thread("hand", "targets", 5, 0.011, 1300, { on: "head", sag: 0.16, opensMs: 320, glow: 0.12, pulse: 1, snaps: true, when: "hit" }), onHit(thread("brow", "targets", 6, 0.009, 1700, { radius: 0.3, glow: 0.1, at: 260 })),
-    react("flinch", 1), onHit(double("shadow", "targets", "split", [0.3, -0.85, 0], 1900, { at: 380, opensMs: 700, glow: 0.35 })),
+    gather(0.14, 12), ...[0, 90].map((at) => ({ ...fly("wander", "void", 0.05, 620, 14, { maxMs: 420 }), at })),
+    react("flinch", 1), onHit(double("shadow", "targets", "split", [0.3, -0.42, 0], 2100, { at: 250, opensMs: 600, glow: 0.45 })),
   ], [say("spirits-rise", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" })]),
   "enemies-abound": enchant(paint("#ffd8e4", "#c02a5e", "#4a1a70", "#14061c"), [say("psychic-hit", "targets", 0.65)], [
     puff("murk", "targets", 0.75, 1800, 400, { swirl: 2.6, strength: 0.6 }), leave("slick", "targets", 1.1, 2600, 500), burst("targets", "swirl", 40, 2.8, { lasts: 1500, pull: 0 }),
@@ -81,8 +81,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     toss("coin", "targets", "rise", 22, 3.2, 0.095, { lasts: 1700, pull: 6 }), toss("leaf", "targets", "swirl", 12, 1, 0.1, { lasts: 2400, pull: -0.1, tint: "edge" }), leave("pool", "targets", 0.8, 2000), lightUp("targets", 1.6, 3, 500),
   ]),
   "frostbite": present("curse", RIME, [
-    gather(0.14, 12), onHit(overgrow("islands", "body", 0.6, 3600, { opensMs: 1200, glow: 0.25 })), onHit(thread("spokes", "targets", 8, 0.02, 2800, { radius: 0.2, glow: 0, at: 250, opensMs: 800 })),
-    { kind: "crystals", from: "impact", at: 150, lasts: 3100, opensMs: 700, amount: 18, size: 0.24, meters: 0.5, breaks: true, when: "hit" },
+    gather(0.14, 12), onHit(overgrow("islands", "body", 0.6, 3600, { opensMs: 1200, glow: 0.25 })), onHit(overgrow("whole", "weapon", 1, 3400, { opensMs: 900, glow: 0.2 })), toss("shard", "targets", "ball", 10, 1.1, 0.035, { at: 3100, lasts: 900, pull: 7, tint: "edge", when: "hit" }),
     onHit(puff("mist", "targets", 0.55, 1900, 500, { at: 300, swirl: 0.4, strength: 0.5 })), onHit(leave("frost", "targets", 0.95, 3400, 900)), react("shake", 0.35, 1600, { at: 350 }),
   ], [say("frost-hit", "targets", 0.65, { when: "hit" }), say("ice-settle", "targets", 0.4, { at: 420, when: "hit" })]),
   "grasping-ghost": buildShot(paint("#eafff4", "#8fd0b8", "#3f7a72", "#101e1e"), [0, 90, 180].map((at) => ({ ...fly("wander", "void", 0.12, 640, 14, { maxMs: 650 }), at })), "spirits-rise", [
@@ -91,9 +90,9 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "gust": buildShot(AIR, fly("straight", "shaft", 0.22, 280, 18), "mist-out", [
     puff("mist", "targets", 0.8, 620, 140, { swirl: 0, strength: 0.4 }), toss("grain", "targets", "fan", 40, 4.4, 0.032, { lasts: 1200, pull: 1.4, tint: "edge" }), toss("leaf", "targets", "fan", 9, 3.8, 0.088, { lasts: 1900, pull: 0.8, tint: "dark" }), leave("ring", "targets", 1, 520),
   ], [say("mist-in", "targets", 0.4)]),
-  "heat-metal": present("curse", paint("#ff9a3a", "#c8400e", "#74200e", "#260c07"), [
-    gather(0.14, 12), onHit(overgrow("whole", "metal", 1, 4200, { matter: "metal", opensMs: 1300, glow: 0.9 })), onHit(overgrow("whole", "weapon", 1, 4000, { matter: "metal", course: "up", opensMs: 1200, glow: 0.9 })),
-    onHit({ kind: "veil", from: "impact", at: 700, lasts: 3200, coat: "hot" }), onHit(puff("murk", "targets", 0.6, 2800, 700, { at: 500, swirl: 0.3, strength: 0.6 })),
+  "heat-metal": present("curse", paint("#ff9a3a", "#b83a0c", "#6a1c0c", "#260c07"), [
+    gather(0.14, 12), onHit(overgrow("whole", "metal", 1, 4200, { matter: "metal", opensMs: 1000, glow: 0.9 })), onHit(overgrow("whole", "weapon", 1, 4000, { matter: "metal", course: "up", opensMs: 1200, glow: 0.9 })),
+    onHit({ kind: "veil", from: "impact", at: 550, lasts: 3300, coat: "hot" }), onHit(puff("murk", "targets", 0.5, 2800, 900, { at: 700, swirl: 0.3, strength: 0.28 })),
     react("flinch", 0.6), react("shake", 0.6, 1500, { at: 600 }), onHit(lightUp("targets", 0.8, 1.6, 3200, { at: 500 })),
   ], [say("acid-hit", "targets", 0.35), say("fire-embers", "targets", 0.4, { at: 500 })]),
   "hellish-rebuke": present("burst", paint("#ffe6a6", "#ff5a14", "#a01408", "#2c1a16"), [

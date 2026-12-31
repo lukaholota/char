@@ -250,8 +250,13 @@ describe("чаклування без цілі", () => {
   it.each(everySpell)("$spell у $ruleset видно без польоту, удару й відповіді на влучання (денне сяйво — не удар)", ({ ruleset, spell }) => {
     const shown = findPresentation({ ...cast, ruleset, spell });
     expectComplete(shown);
-    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || "when" in step)).toEqual([]);
-    expect(shown.sounds.filter((sound) => "when" in sound)).toEqual([]);
+    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || ("when" in step && step.when !== undefined))).toEqual([]);
+    expect(shown.sounds.filter((sound) => "when" in sound && sound.when !== undefined)).toEqual([]);
+  });
+
+  it("крок із when: undefined стається завжди, тож лишається: заклинач справді зникає", () => {
+    const shown = findPresentation({ ...cast, ruleset: "RULES_2014", spell: "vanish-to-the-space-between-worlds" });
+    expect(shown.steps.filter((step) => step.kind === "react" && step.motion === "vanish")).toHaveLength(1);
   });
 
   it.each(["shield", "invisibility", "misty-step", "counterspell"])("%s без спалаху", (spell) => {

@@ -66,7 +66,7 @@ function buildFigure(stage: EffectStage, { palette, isCalm }: EffectShow, step: 
   const scale = step.tall / facts.height;
   const findGround = (x: number, y: number, z: number) => stage.findFloor(new Vector3(x, y, z)).y + step.rise;
   const pose = buildPose(step.form, facts, scale, findGround, seed);
-  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, gathers: findGathering(step), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
+  return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette: step.palette ?? palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, gathers: findGathering(step), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
 }
 
 const findGathering = ({ form, matter }: BodyStep): Gathering => (EMERGES.has(form) ? "whole" : CONDENSES.has(form) || matter === "wisp" ? "mist" : "pieces");
