@@ -376,7 +376,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * (isDrifting ? 1.4 : 5), size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, isSand ? Math.max(0.06, step.size * 1.25) : Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
         return;
       }
-      if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
+      if (step.form === "rise" || step.form === "swirl") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
       drawStreaks(ctx, flying.map(({ mote, share }) => ({ ...shortenStreak(place(mote, Math.max(0, share - 0.07)), place(mote, share)), share })), Math.min(0.05, Math.max(0.03, step.size * 1.1)), palette[step.tint], palette);
     },
   };

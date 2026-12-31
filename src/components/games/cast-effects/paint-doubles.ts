@@ -56,12 +56,12 @@ const roam = ({ roams = 0, count }: DoubleStep, index: number, ms: number) => ro
 function drawResized(ctx: CanvasRenderingContext2D, drawCopy: ReturnType<typeof copyToken>, { x, y, radius }: ShownToken, { size }: DoubleStep, grown: number, palette: EffectPalette): void {
   const reach = radius * mix(1, size, grown);
   if (size < 1) {
+    const hollow = ctx.createRadialGradient(x, y, 0, x, y, radius * 1.35), hides = smooth(0, 0.25, grown);
+    for (const [at, alpha] of [[0, 1], [0.7, 1], [0.8, 0.75], [1, 0]]) hollow.addColorStop(at, `rgba(24, 21, 15, ${alpha})`);
     ctx.save();
-    ctx.globalAlpha *= smooth(0, 0.25, grown);
-    ctx.fillStyle = "#14110d";
-    ctx.beginPath();
-    ctx.arc(x, y, radius * 1.05, 0, FULL_TURN);
-    ctx.fill();
+    ctx.globalAlpha *= hides;
+    ctx.fillStyle = hollow;
+    ctx.fillRect(x - radius * 1.4, y - radius * 1.4, radius * 2.8, radius * 2.8);
     ctx.restore();
   }
   drawShade(ctx, { x: x + reach * 0.16, y: y + reach * 0.2 }, reach * 2.5, "#000000", 0.5 * grown);

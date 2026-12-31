@@ -41,7 +41,7 @@ function shadeMold(ctx: CanvasRenderingContext2D, colors: readonly string[], hea
     cover[index] = carved[index * 4 + 3] / 255;
     height[index] = cover[index] * carved[index * 4] / 255;
   }
-  const near = blur(height, 2), far = blur(height, 7), rim = blur(cover, 6), edge = blur(cover, 1), swirls = findSwirls(), ramp = buildRamp(colors);
+  const near = blur(height, 2), far = blurWide(height, 7), rim = blurWide(cover, 6), edge = blur(cover, 1), swirls = findSwirls(), ramp = buildRamp(colors);
   const image = ctx.createImageData(PX, PX), pixels = image.data, read = (field: Float32Array, index: number) => field[Math.min(field.length - 1, Math.max(0, index))];
   for (let index = 0; index < cover.length; index++) {
     const slope = read(near, index + 2 * PX + 2) - read(near, index - 2 * PX - 2), swirl = swirls[index];
@@ -85,7 +85,7 @@ export function thinMold(mold: HTMLCanvasElement, share: number): HTMLCanvasElem
 
 function measureDepth(pixels: Uint8ClampedArray): Float32Array {
   const cover = Float32Array.from({ length: PX * PX }, (_, index) => pixels[index * 4 + 3] / 255), tufts = findWisps();
-  return blur(cover, 9).map((value, index) => smooth(0.3, 1, value) * 0.65 + tufts[index] * 0.35);
+  return blurWide(cover, 9).map((value, index) => smooth(0.3, 1, value) * 0.65 + tufts[index] * 0.35);
 }
 
 let wisps: Float32Array | null = null;
@@ -96,21 +96,35 @@ function findWisps(): Float32Array {
 }
 
 function blur(field: Float32Array, radius: number): Float32Array {
-  const spread = (source: Float32Array, stride: number, lineStride: number) => {
-    const out = new Float32Array(source.length);
-    for (let line = 0; line < PX; line++) {
-      const read = (at: number) => source[line * lineStride + Math.min(PX - 1, Math.max(0, at)) * stride];
-      let sum = 0;
-      for (let at = -radius; at <= radius; at++) sum += read(at);
-      for (let at = 0; at < PX; at++) {
-        out[line * lineStride + at * stride] = sum / (radius * 2 + 1);
-        sum += read(at + radius + 1) - read(at - radius);
-      }
+  const first = new Float32Array(field.length), second = new Float32Array(field.length), side = Math.sqrt(field.length);
+  spread(field, first, side, radius);
+  spread(first, second, side, radius);
+  spread(second, first, side, radius);
+  spread(first, second, side, radius);
+  return second;
+}
+
+/// Один прохід кладе рядки стовпцями: два проходи розмивають в обидва боки. Зліпок рахується просто в кадрі, тож цикл без замикань.
+function spread(from: Float32Array, into: Float32Array, side: number, radius: number): void {
+  const share = 1 / (radius * 2 + 1);
+  for (let line = 0; line < side; line++) {
+    const row = line * side, last = side - 1;
+    let sum = from[row] * (radius + 1);
+    for (let at = 1; at <= radius; at++) sum += from[row + at];
+    for (let at = 0; at < side; at++) {
+      into[at * side + line] = sum * share;
+      sum += from[row + Math.min(last, at + radius + 1)] - from[row + Math.max(0, at - radius)];
     }
-    return out;
-  };
-  const once = (source: Float32Array) => spread(spread(source, 1, PX), PX, 1);
-  return once(once(field));
+  }
+}
+
+/// Широке розмиття дрібниць не має, тож рахується на сітці вдвічі рідшій: учетверо дешевше.
+function blurWide(field: Float32Array, radius: number): Float32Array {
+  const half = PX / 2, coarse = Float32Array.from({ length: half * half }, (_, index) => {
+    const at = (index % half) * 2 + Math.floor(index / half) * 2 * PX;
+    return (field[at] + field[at + 1] + field[at + PX] + field[at + PX + 1]) / 4;
+  }), soft = blur(coarse, Math.round(radius / 2));
+  return Float32Array.from(field, (_, index) => soft[(index % PX >> 1) + (Math.floor(index / PX) >> 1) * half]);
 }
 
 export const grey = (height: number, alpha = 1) => `rgba(${height * 255},${height * 255},${height * 255},${alpha})`;

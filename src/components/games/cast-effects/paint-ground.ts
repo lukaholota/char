@@ -265,24 +265,16 @@ const layBlown = (wash: Wash): WashDrawer => {
   /// Під вихором пил закручений ним самим: прямі смуги врізнобіч читалися б вибухом.
   if (wash.isSwirled) return dust;
   const hub = findHub(field), isStraight = field.shape === "line" || field.shape === "square";
-  const streaks = Array.from({ length: 46 }, (_, index) => (index + random()) / 46).map((place) => ({ angle: field.shape === "circle" ? place * Math.PI * 2 : field.angle + (isStraight ? 0 : (place * 2 - 1) * CONE_HALF_TURN), lane: isStraight ? (place - 0.5) * field.width : 0, from: 0.15 + random() * 0.3, length: 0.25 + random() * 0.4 }));
+  /// Порив — рваний пил, що стелиться від осередку: рівні риски читалися спицями.
+  const gusts = Array.from({ length: 30 }, (_, index) => (index + random()) / 30).map((place, variant) => ({ angle: field.shape === "circle" ? place * Math.PI * 2 : field.angle + (isStraight ? 0 : (place * 2 - 1) * CONE_HALF_TURN), lane: isStraight ? (place - 0.5) * field.width : 0, from: 0.1 + random() * 0.45, long: 0.3 + random() * 0.45, wide: 0.12 + random() * 0.16, bend: (random() - 0.5) * 0.5, late: random() * 0.25, variant }));
   return (ctx, ms) => {
     dust(ctx, ms);
-    const out = easeOut(ms / lasts);
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    for (const { angle, lane, from, length } of streaks) {
-      const x = hub.x - Math.sin(angle) * lane, y = hub.y + Math.cos(angle) * lane;
-      const near = field.meters * mix(from, 0.75, out), far = near + field.meters * length * (1 - out * 0.7);
-      ctx.moveTo(x + Math.cos(angle) * near, y + Math.sin(angle) * near);
-      ctx.lineTo(x + Math.cos(angle) * far, y + Math.sin(angle) * far);
+    for (const { angle, lane, from, long, wide, bend, late, variant } of gusts) {
+      const life = (ms / lasts - late) / (1 - late);
+      if (life <= 0 || life >= 1) continue;
+      const out = easeOut(life), away = angle + bend * out, far = field.meters * mix(from, 0.72 + from * 0.5, out), size = field.meters * long * (0.6 + out);
+      stampSprite(ctx, findSprite(variant % 3 ? "mist" : "smoke", variant, [palette.edge, palette.body, palette.core]), { x: hub.x - Math.sin(angle) * lane + Math.cos(away) * far, y: hub.y + Math.cos(angle) * lane + Math.sin(away) * far, size, angle: away, stretch: wide * (1 + out), alpha: 0.6 * smooth(0, 0.12, life) * smooth(1, 0.3, life) });
     }
-    ctx.strokeStyle = palette.core;
-    ctx.globalAlpha = 0.6 * smooth(lasts, lasts * 0.2, ms);
-    ctx.lineWidth = widenThin(ctx, 0.05, 1.4);
-    ctx.stroke();
-    ctx.restore();
   };
 };
 
@@ -372,6 +364,7 @@ export const paintCrystals: StepPainter<"crystals"> = (step, show, seed) => {
           if (age < (isFlying ? -220 : 0)) continue;
           const broken = step.breaks ? Math.max(0, ms - spot.breaksAt) / BREAK_MS : 0, alpha = (step.breaks ? smooth(1, 0.3, broken) : smooth(step.lasts, step.lasts - 500, ms));
           const place = { x: mix(field.origin.x, spot.x, flown), y: mix(field.origin.y, spot.y, flown) }, length = widenThin(ctx, spot.length, isFlying ? 13 : 6) * (isFlying ? 1 : easeOut(age / 260));
+          if (matter === "stone") { raiseSpike(ctx, { ...spot, length }, show.presentation.palette, alpha, broken); continue; }
           if (!broken) { drawShard(ctx, { ...place, angle: spot.angle, length, slim: spot.slim, alpha }, SHARD_PALETTES[matter](show.presentation.palette)); continue; }
           for (const side of [-1, 0, 1]) {
             const turn = spot.angle + side * 1.9, away = length * broken * 0.6;
@@ -382,6 +375,15 @@ export const paintCrystals: StepPainter<"crystals"> = (step, show, seed) => {
     };
   });
 };
+
+const TALLEST_SPIKE = 1.9;
+/// Камʼяний шпиль росте з землі: лежачий плаский ромб читався б папером.
+function raiseSpike(ctx: CanvasRenderingContext2D, { x, y, angle, slim, length }: Spot & { angle: number; slim: number; length: number }, palette: EffectPalette, alpha: number, broken: number): void {
+  const tall = Math.min(TALLEST_SPIKE, length), wide = tall * (0.9 + slim * 3.4);
+  drawSolid(ctx, { form: "shard", matter: "stone", tint: mixColors("#b3a591", palette.dark, slim), trim: palette.edge, core: palette.core }, {
+    x, y, height: tall * 0.32, datum: 0, yaw: angle * 3, pitch: Math.sin(angle * 5) * 0.32, roll: Math.cos(angle * 7) * 0.32, size: [wide, tall, wide], alpha, broken: Math.min(1, broken), isBuried: true,
+  });
+}
 
 export const paintStrands: StepPainter<"strands"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const field = findStepField(null, anchor, show, false), random = createRandom(seed), palette = show.presentation.palette;

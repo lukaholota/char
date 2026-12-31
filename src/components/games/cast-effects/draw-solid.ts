@@ -69,13 +69,14 @@ export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose
   faces.forEach(({ flat }) => traceFace(ctx, flat));
   ctx.stroke();
   ctx.globalAlpha = base * alpha;
-  ctx.lineWidth = widenThin(ctx, 0.002, 0.7);
+  /// Підкладка середнього тону ховає шви між гранями: обводити кожну грань удвічі дорожче.
+  if (faces.length) ctx.fillStyle = faces[faces.length >> 1].color;
+  ctx.fill();
   for (const { flat, color } of faces) {
-    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.fillStyle = color;
     ctx.beginPath();
     traceFace(ctx, flat);
     ctx.fill();
-    ctx.stroke();
   }
   ctx.restore();
 }

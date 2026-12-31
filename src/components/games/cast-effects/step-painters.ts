@@ -24,6 +24,7 @@ import { paintSwarms } from "./paint-swarms";
 import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
 import { paintWeapons } from "./paint-weapons";
+import { openPortraits } from "./paint-window";
 import type { Painting, StepPainter } from "./painting";
 
 export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
@@ -37,6 +38,8 @@ export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
 const SEED_STRIDE = 613;
 /// Слід лежить на землі, тож малюється під усім іншим, хоч би яким іде в постановці.
 const FLOOR_KINDS: readonly EffectStepKind[] = ["wash", "crack", "surface", "crystals", "sign"];
+/// Самі малюють обличчя фігури, тож просвіт над нею їх не торкається.
+const FACE_KINDS: readonly EffectStepKind[] = ["react", "double", "skin"];
 
 /// Вид, якого мапа ще не вміє, просто не малюється: решта закляття від цього не страждає.
 const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP_PAINTERS[kind as keyof typeof STEP_PAINTERS] as StepPainter<EffectStepKind> : null);
@@ -45,8 +48,9 @@ const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP
 const dressShow = (show: CastShow, step: EffectStep): CastShow => ("palette" in step && step.palette ? { ...show, presentation: { ...show.presentation, palette: step.palette } } : show);
 
 export function paintShow(show: CastShow): Painting[] {
-  const paintSteps = (isFloor: boolean) => show.presentation.steps.flatMap((step, index) => (FLOOR_KINDS.includes(step.kind) === isFloor ? findPainter(step.kind)?.(step, dressShow(show, step), show.seed * SEED_STRIDE + index) ?? [] : []));
-  return [...spillFromBodies(show), ...paintSteps(true), ...paintSteps(false), ...joltHurt(show)];
+  const paintSteps = (isDue: (kind: EffectStepKind) => boolean) => show.presentation.steps.flatMap((step, index) => (isDue(step.kind) ? findPainter(step.kind)?.(step, dressShow(show, step), show.seed * SEED_STRIDE + index) ?? [] : []));
+  const covering = [...paintSteps((kind) => FLOOR_KINDS.includes(kind)), ...paintSteps((kind) => !FLOOR_KINDS.includes(kind) && !FACE_KINDS.includes(kind))];
+  return [...spillFromBodies(show), ...covering, ...openPortraits(show, covering), ...paintSteps((kind) => FACE_KINDS.includes(kind)), ...joltHurt(show)];
 }
 
 const SAVED_JOLT = 0.5;

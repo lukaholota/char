@@ -237,13 +237,15 @@ function drawDrop(ctx: CanvasRenderingContext2D, { x, y, radius, angle, stretch 
   drawGlow(ctx, { x: x - radius * 0.32, y: y - radius * 0.34 }, radius * 1.1, matter.palette.core, matter.alpha);
 }
 
-/// Спільне тіло рідини: тінь під нею, прозора товща, темніший дальній край і біла смуга світла з ближнього.
+const GLEAMS = [2.6, 2.1, 0.7, 4.3, 1.5, 3.2];
+/// Спільне тіло рідини: мʼяка тінь під нею, прозора товща, що темнішає до країв, і рвані відблиски на ближньому гребені. Суцільний обвід робив воду наліпкою.
 export function drawFilm(ctx: CanvasRenderingContext2D, contours: readonly Contour[], rim: number, { palette: { core, body, edge, dark }, clear, alpha, shine }: Matter): void {
   if (alpha <= 0.01) return;
   const path = new Path2D(), thick = widenThin(ctx, rim, 2.2);
   for (const contour of contours) traceSmooth(path, contour);
   ctx.save();
   ctx.globalAlpha *= alpha;
+  ctx.lineCap = "round";
   const base = ctx.globalAlpha, paint = (color: string, strength: number, shift: number, width = 0) => {
     ctx.save();
     ctx.translate(shift, shift);
@@ -258,13 +260,16 @@ export function drawFilm(ctx: CanvasRenderingContext2D, contours: readonly Conto
     }
     ctx.restore();
   };
-  paint("#000000", 0.32, thick * 0.55);
-  paint(mixColors(body, edge, 0.15), 0.9 - clear * 0.42, 0);
-  paint(mixColors(edge, dark, 0.6), 0.85, 0, thick * 0.34);
+  paint("#000000", 0.14, thick * 0.35, thick * 0.9);
+  paint("#000000", 0.2, thick * 0.6);
+  paint(mixColors(body, edge, 0.4), 0.82 - clear * 0.45, 0);
   ctx.clip(path, "evenodd");
-  paint(dark, 0.5, -thick * 0.42, thick * 0.9);
-  paint(body, 0.75, thick * 0.3, thick * 0.75);
-  paint(core, 0.7 * shine, thick * 0.42, thick * 0.32);
+  for (const wide of [2.6, 1.7, 0.9, 0.4]) paint(mixColors(edge, dark, 0.55), 0.2, -thick * 0.12, thick * wide);
+  for (const wide of [1.5, 0.8]) paint(body, 0.32, thick * 0.55, thick * wide);
+  ctx.setLineDash(GLEAMS.map((part) => part * thick));
+  paint(mixColors(core, body, 0.3), 0.4 * shine, thick * 0.6, thick * 0.42);
+  paint(core, 0.85 * shine, thick * 0.55, thick * 0.17);
+  ctx.setLineDash([]);
   ctx.restore();
 }
 

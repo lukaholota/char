@@ -16,6 +16,8 @@ export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnc
 
 const COURSES: Record<RibbonStep["course"], (step: RibbonStep, show: CastShow, anchor: Anchor, seed: number) => Painting[]> = { rings: paintCoils, spiral: paintCoils, front: paintFront, silk: paintSilk };
 
+/// Крізь вихор видно землю й речі в ньому: щільні смуги виглядали б залізними обручами.
+const SPIRAL_SHEER = 0.5;
 function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
   const random = createRandom(seed + anchor.index), { palette } = show.presentation, tint = palette[step.tint], scale = findBodyScale(anchor), isRings = step.course === "rings", reach = step.to * BODY_METERS * 0.62;
   const bands = Array.from({ length: step.count }, (_, index) => ({ share: (index + 1) / step.count, turn: (index + random() * 0.4) / step.count * FULL_TURN, speed: step.turns * (0.85 + random() * 0.3), wide: step.width * (0.8 + random() * 0.4) }));
@@ -33,7 +35,7 @@ function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numb
         const along = part / PARTS, angle = from + along * loops * FULL_TURN, up = (isRings ? share * grown : along * grown) * reach * scale, girth = radius * (1 + Math.sin(angle * 3 + index) * 0.035) * (isRings ? 1 : 0.8 + along * 0.3);
         return { x: anchor.x + Math.cos(angle) * girth, y: anchor.y + Math.sin(angle) * girth - (up - reach * scale * 0.4) * LIFT, isNear: Math.sin(angle) > -0.25 };
       });
-      for (const run of splitRuns(points, isNear)) drawBand(ctx, { points: run, wide: wide * scale * 0.8, tint, alpha }, palette);
+      for (const run of splitRuns(points, isNear)) drawBand(ctx, { points: run, wide: wide * scale * 0.8, tint, alpha: alpha * (isRings ? 1 : SPIRAL_SHEER) }, palette);
     });
   };
   const moment = { startsAt: anchor.startsAt, lasts: step.lasts };

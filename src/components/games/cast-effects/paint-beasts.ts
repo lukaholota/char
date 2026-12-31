@@ -50,6 +50,8 @@ const isStony = (matter: BodyMatter) => matter === "stone" || matter === "plates
 const LEAST_RADII = { grasp: 3.7, claw: 3.5, jaw: 3.5, wings: 4.6 } as const;
 /// Дріада згори — ціла крона: з відстанями тривимірної сцени кілька зливалися б в один кущ.
 const CROWN_SPREAD = 2;
+/// Зграя ділить зліпки: кожна звірина довертає спільний зліпок щонайбільше на пів цього кута.
+const HERD_TURN = Math.PI / 4;
 /// Як високо над серединою фігури лежить те, що зависло над головою, — у радіусах фігури на метр висоти.
 const RISE_ON_BODY = 0.78;
 
@@ -59,7 +61,7 @@ function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, 
   const spot = isAround ? { x: anchor.x, y: anchor.y } : { x: anchor.x + aside * spread * scale, y: anchor.y + ahead * spread * scale - (isAimed ? rise * LIFT * scale : rise * RISE_ON_BODY * anchor.radius) };
   const isBeside = !isAimed && Math.hypot(spot.x - anchor.x, spot.y - anchor.y) > 0.2;
   const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : form === "sword" || form === "claw" ? Math.PI / 2 : form === "tentacles" ? (Math.round(turn) % 2) * Math.PI * 0.8 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
-  return { step, isCreature, palette, spot, heading, lean: form === "grasp" || form === "claw" ? heading : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
+  return { step, isCreature, palette, spot, heading, lean: form === "grasp" || form === "claw" ? heading : isCreature ? heading - Math.round(heading / HERD_TURN) * HERD_TURN : 0, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
 }
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
@@ -87,7 +89,7 @@ function findPose({ form, opensMs, lasts }: BodyStep, ms: number): BodyPose {
   if (form === "eye") return { stir: sway, open: smooth(opens * 0.75, opens * 1.05, now) * (1 - bump(opens + 1, 0.24, now)) * smooth(lasts / 1000, lasts / 1000 - 0.5, now) };
   /// Зібране з кісток чи плит стоїть цілим: дихання знову розсувало б частини.
   if (form === "skeleton" || form === "golem") return { stir: sway, open: smooth(opens * 0.2, opens * 0.85, now) };
-  return { stir: sway, open: smooth(opens * 0.4, opens * 1.05, now) * (0.94 + 0.06 * sway) };
+  return { stir: sway, open: smooth(opens * 0.4, opens * 1.05, now) };
 }
 
 const bump = (from: number, long: number, now: number) => smooth(from, from + long * 0.4, now) * smooth(from + long, from + long * 0.5, now);

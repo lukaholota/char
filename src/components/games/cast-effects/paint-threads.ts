@@ -202,14 +202,17 @@ function drawNet(ctx: CanvasRenderingContext2D, anchor: Anchor, ms: number, step
     const far = Math.hypot(u, v) || 0.001, swell = Math.sin(Math.min(1, far) * Math.PI / 2) / far * reach, [x, y] = [u * swell, v * swell];
     return { x: anchor.x + x * Math.cos(turn) - y * Math.sin(turn), y: anchor.y + x * Math.sin(turn) + y * Math.cos(turn) };
   };
-  const hole = NET_HOLE * smooth(0.7, 1, tight), rows = Array.from({ length: NET_LINES }, (_, index) => (index + 0.5) / NET_LINES * 2 - 1), cords = rows.flatMap((row) => {
-    const half = Math.sqrt(1 - row * row), gap = Math.abs(row) < hole ? Math.sqrt(hole * hole - row * row) : 0;
-    const spans = (gap ? [[-half, -gap], [gap, half]] : [[-half, half]]).map(([from, to]) => Array.from({ length: PARTS / 2 + 1 }, (_, part) => mix(from, to, part / (PARTS / 2))));
-    return spans.flatMap((line) => [line.map((along) => drape(row, along)), line.map((along) => drape(along, row))]);
+  const hole = NET_HOLE * smooth(0.7, 1, tight), rows = Array.from({ length: NET_LINES }, (_, index) => (index + 0.5 + Math.sin(index * 5.3) * 0.16) / NET_LINES * 2 - 1), cords = rows.flatMap((row, index) => {
+    const half = Math.sqrt(1 - row * row), gap = Math.abs(row) < hole ? Math.sqrt(hole * hole - row * row) : 0, sag = Math.sin(index * 3.1) * 0.09;
+    const spans = gap ? [[-half, -gap, 1], [-gap, gap, 0.45], [gap, half, 1]] : [[-half, half, 1]];
+    return spans.flatMap(([from, to, seen]) => {
+      const line = Array.from({ length: PARTS / 2 + 1 }, (_, part) => mix(from, to, part / (PARTS / 2)));
+      return [line.map((along) => drape(row + sag * (1 - along * along), along)), line.map((along) => drape(along, row - sag * (1 - along * along)))].map((spots) => ({ spots, seen }));
+    });
   });
   drawShade(ctx, anchor, reach * 2.7, "#000000", 0.4 * shown * smooth(0.2, 1, tight));
-  for (const cord of cords) drawStrand(ctx, cord, width, palette, shown, glow * 0.6);
-  const knot = widenThin(ctx, width * 3, 1.5);
+  for (const { spots, seen } of cords) drawStrand(ctx, spots, width * 0.85, palette, shown * seen, glow * 0.6);
+  const knot = widenThin(ctx, width * 1.6, 1.2);
   ctx.save();
   ctx.globalAlpha *= shown;
   for (const row of rows) for (const column of rows) {
@@ -223,7 +226,7 @@ function drawNet(ctx: CanvasRenderingContext2D, anchor: Anchor, ms: number, step
     }
   }
   ctx.restore();
-  for (const [far, thick] of [[1, 1.9], ...(hole > 0.08 ? [[Math.sin(hole * Math.PI / 2), 1.4]] : [])]) drawStrand(ctx, Array.from({ length: PARTS * 2 + 1 }, (_, part) => onRing(anchor, reach * far * (1 + Math.sin(part * 1.7) * 0.012), part / PARTS / 2 * FULL_TURN)), width * thick, palette, shown, glow);
+  drawStrand(ctx, Array.from({ length: PARTS * 2 + 1 }, (_, part) => onRing(anchor, reach * (1 + Math.sin(part / PARTS * Math.PI * 7) * 0.03), part / PARTS / 2 * FULL_TURN)), width * 1.15, palette, shown, glow);
   /// Кінці шнура тягнуться від подолу до землі.
   for (let tail = 0; tail < 6; tail++) {
     const angle = tail / 6 * FULL_TURN + turn;
