@@ -2,7 +2,7 @@ import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, pain
 import type { EffectPresentation } from "../effect-steps";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
-const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
+const WATER = paint("#e4f3f6", "#2b7f9f", "#17566f", "#0b2836");
 const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
 const BARRAGE = paint("#dce2ea", "#7c8898", "#4c5666", "#1a212c");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
@@ -21,11 +21,11 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     leave("blown", "center", 2.2, 4600, 600),
   ]),
   "wall-of-water": buildZone(WATER, "step-puddle", [
-    pour("breaker", "center", 1, 2.2, 4400, { radius: 2.4, opensMs: 700, clear: 0.45, foam: 0.7 }),
+    pour("breaker", "center", 1, 2.4, 5000, { radius: 3.1, opensMs: 700, clear: 0.45, foam: 0.7 }),
     toss("grain", "center", "rise", 70, 3.5, 0.04, { at: 1600, lasts: 2400, pull: 9, tint: "core" }),
-    puff("mist", "center", 1.6, 4400, 600, { strength: 0.4, swirl: 0.5 }),
+    puff("mist", "center", 1.6, 4400, 600, { strength: 0.15, swirl: 0.5 }),
     burst("center", "rise", 60, 6, { at: 200, lasts: 1600, pull: 9, size: 0.05, tint: "core" }),
-    leave("slick", "center", 2.6, 4600, 600),
+    { ...leave("slick", "center", 2.6, 2600, 500), at: 3900 },
   ]),
   "wind-wall": buildZone(GALE, "blade-swing", [
     puff("mist", "center", 1.6, 4200, 500, { strength: 0.9, swirl: 2.4 }),

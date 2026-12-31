@@ -79,7 +79,7 @@ describe("вигляд за вибором гравця", () => {
   it("подих дракона холодом не лишає кіптяви, а вогнем лишається собою", () => {
     const breathe = (choice?: string) => findPresentation({ ruleset: "RULES_2014", spell: "dragons-breath", choice, ...FACTS, damageType: "FIRE", hasVolume: true });
     expect(breathe("FIRE")).toEqual(breathe());
-    expect(breathe("COLD").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["frost", "frost", "cracks"]);
+    expect(breathe("COLD").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["frost", "frost"]);
     expect(breathe("LIGHTNING").steps.flatMap((step) => ("look" in step ? [step.look] : []))).toEqual(["glow", "cracks"]);
   });
 

@@ -28,7 +28,7 @@ function openStage({ isCalm = false, quality = "high" } = {}) {
   new Group().add(root);
   const caster = { key: "hero:1", yaw: 0, spot, figure: { height: 1.8, root, findForwardHand: () => null } };
   const scene = new Scene();
-  const base = { quality, isCalm, wake: vi.fn(), crew: { list: () => [caster], find: () => caster }, stage: { shared: createSharedUniforms(), scene, space: { findRayHit: () => null, findWaterTop: () => null, listSurfaces: () => [] }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
+  const base = { quality, isCalm, wake: vi.fn(), crew: { list: () => [caster], find: () => caster }, stage: { renderer: { compileAsync: async () => undefined }, shared: createSharedUniforms(), scene, space: { findRayHit: () => null, findWaterTop: () => null, listSurfaces: () => [] }, rig: { now: { yaw: 0, pitch: 0.7 }, camera: { position: new Vector3(0, 8, 12) } } } } as unknown as EffectBase;
   const effects = openEffects(base);
   const cast = (spell: string, ruleset: (typeof EDITIONS)[number] = "RULES_2014", to = chestOf(spot)) =>
     effects.play({ ruleset, spell, damageType: null, from: chestOf(spot), to, volume: null, seed: 3, targets: [{ key: caster.key, feet: spot.clone(), height: 1.8, outcome: null }] });
