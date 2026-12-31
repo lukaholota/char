@@ -39,7 +39,7 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
       if (step.kind === "sparks") return step.chip ? `chip ${step.chip}` : null;
       if (step.kind === "growth") return `growth ${step.form}`;
       if (step.kind === "skin") return `skin ${step.pattern} ${step.on}`;
-      if (step.kind === "tongues") return `tongues ${step.burns}`;
+      if (step.kind === "tongues") return step.row ? `fire ${step.row.shape}` : `tongues ${step.burns}`;
       if (step.kind === "prop" || step.kind === "swarm") return `${step.kind} ${step.form}`;
       if (step.kind === "plates") return `plates ${step.set}`;
       if (step.kind === "ribbon") return `ribbon ${step.course}`;

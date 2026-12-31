@@ -92,6 +92,8 @@ export type TonguesStep = Moment & Condition & Place & {
   spread: number;
   /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї, а bright тоді горить суцільно від ступень.
   on?: BodyPart;
+  /// Лише bright у center: замість окремих язиків один вогонь на землі — смуга впоперек камери чи кільце. size — висота, spread — половина товщі, meters — довжина смуги або радіус кільця; закляття-стіна в грі горить по своїй лінії й на свою висоту. Остання секунда lasts — лише дим.
+  row?: { shape: "line" | "ring"; meters: number };
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
 export type GrowthStep = Moment & Condition & Place & {
