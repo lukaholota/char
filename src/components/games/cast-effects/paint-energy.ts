@@ -3,6 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
 import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
+import { drawMergingDrops } from "./paint-liquids";
 import { paintStream } from "./paint-stream";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listGoals, listHotColors, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
@@ -43,9 +44,13 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
       paint: (ctx, ms) => {
         const flown = Math.min(1, ms / flightMs), head = findPoint(flown), fading = smooth(lasts, flightMs, ms);
         const tailEnd = Math.min(0.995, Math.max(0, (ms / flightMs - step.tailMs / flightMs * 0.75) / (flown < 1 ? 1 : 1 + (lasts - flightMs) / flightMs * 0.25))), trail = Array.from({ length: TRAIL_PARTS + 1 }, (_, part) => findPoint(mix(flown, tailEnd, part / TRAIL_PARTS)));
+        const before = findPoint(Math.max(0, flown - 0.04)), angle = Math.atan2(head.y - before.y, head.x - before.x);
+        if (look === "drops") {
+          if (flown < 1) drawMergingDrops(ctx, head, angle, widenThin(ctx, step.width * DROP_SCALE, 6.5), flown, ms, palette);
+          return;
+        }
         drawTrail(ctx, trail, widenThin(ctx, width, 2.6) * (0.3 + 0.7 * fading), step.head, palette, fading);
         if (flown >= 1) return;
-        const before = findPoint(Math.max(0, flown - 0.04)), angle = Math.atan2(head.y - before.y, head.x - before.x);
         if (step.path === "arc") drawShade(ctx, { x: head.x, y: mix(start.y, goal.y, flown) }, width * 5, "#000000", 0.35);
         if (step.carries) drawChip(ctx, step.carries.chip, { ...head, angle: angle + ms / 90, size: step.carries.size * 2.2 }, palette);
         else HEADS[look](ctx, head, angle, widenThin(ctx, width, 3), ms, palette);
@@ -54,6 +59,8 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
   });
 };
 
+/// Крапля завбільшки з кулак згори губиться в траві.
+const DROP_SCALE = 3.4;
 const ARC_LIFT = 0.16;
 
 function planPath(step: StepOf<"flight">, start: Spot, goal: Spot, side: number, seed: number): (share: number) => Spot {
@@ -103,7 +110,7 @@ function drawBlackTip(ctx: CanvasRenderingContext2D, spot: Spot, angle: number, 
 }
 
 type HeadDrawer = (ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, palette: EffectPalette) => void;
-const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream">, HeadDrawer> = {
+const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream" | "drops">, HeadDrawer> = {
   flame: (ctx, spot, angle, width, ms, palette) => {
     const hot = listHotColors(palette);
     drawGlow(ctx, spot, width * 11, palette.edge, 0.7);
@@ -158,7 +165,7 @@ export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
   const goals = step.along === "volume" && field && field.shape !== "circle"
     ? [{ x: field.origin.x + Math.cos(field.angle) * field.meters, y: field.origin.y + Math.sin(field.angle) * field.meters }]
     : show.marks.length ? findAnchors({ ...step, place: "targets" }, show) : [field?.centre ?? show.aim];
-  const start = step.along === "volume" && field && field.shape !== "circle" ? field.origin : hand;
+  const start = step.along === "volume" && field && field.shape !== "circle" && measure(show.source, field.origin) > show.source.radius ? field.origin : hand;
   return goals.filter((goal) => measure(start, goal) > 0.2).map((goal, index) => ({
     layer: "air", startsAt: findAnchors({ ...step, place: "source" }, show)[0].startsAt, lasts: step.lasts + BEAM_AFTERGLOW_MS,
     paint: (ctx, ms) => BEAMS[step.path](ctx, { start, goal, ms, step, palette, seed: seed + index * 71 }),
@@ -183,12 +190,13 @@ const strokeSoft = (ctx: CanvasRenderingContext2D, line: readonly Spot[], width:
 
 const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot: BeamShot) => void> = {
   jagged: (ctx, { start, goal, ms, step, palette, seed }) => {
-    const width = widenThin(ctx, step.width * 0.9, 2.6), length = measure(start, goal), jump = Math.floor(Math.min(ms, step.lasts * 0.7) / BOLT_JUMP_MS);
-    const bolt = buildChannel(start, goal, seed + jump * 97), after = smooth(step.lasts + BEAM_AFTERGLOW_MS, step.lasts * 0.6, ms);
+    const isStraight = step.along === "volume", width = widenThin(ctx, step.width * (isStraight ? 0.55 : 0.9), 2.2), length = measure(start, goal), jump = Math.floor(Math.min(ms, step.lasts * 0.7) / BOLT_JUMP_MS);
+    const bolt = buildChannel(start, goal, seed + jump * 97, isStraight ? 0.06 : 0.2), after = smooth(step.lasts + BEAM_AFTERGLOW_MS, step.lasts * 0.6, ms);
     strokeSoft(ctx, bolt, width * 5, palette.edge, 0.4 * after, true);
     strokeSoft(ctx, bolt, width * 2, palette.edge, 0.85 * after, true);
     const live = smooth(step.lasts, step.lasts * 0.62, ms) * (0.75 + 0.25 * Math.sin(ms / 17));
     strokeGlowLine(ctx, buildBoltTwigs(bolt, step.branches, Math.min(2.6, length * 0.2), seed + jump), { width: width * 0.42, palette, alpha: live * 0.9 });
+    if (isStraight) strokeGlowLine(ctx, [buildChannel(start, goal, seed + jump * 97 + 41, 0.4)], { width: width * 0.3, palette, alpha: live * 0.8 });
     strokeGlowLine(ctx, [bolt], { width, palette, alpha: live });
   },
   woven: (ctx, { start, goal, ms, step, palette }) => {
@@ -226,13 +234,13 @@ const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot
 
 const CHANNEL_KINK_METERS = 1.7;
 /// Прямий канал із дрібним різким зламом: здаля пряма, зблизька зигзаг.
-function buildChannel(start: Spot, goal: Spot, seed: number): Spot[] {
-  const random = createRandom(seed), length = measure(start, goal), parts = Math.max(1, Math.round(length / CHANNEL_KINK_METERS)), aside = Math.min(0.2, length * 0.03);
+function buildChannel(start: Spot, goal: Spot, seed: number, sway: number): Spot[] {
+  const random = createRandom(seed), length = measure(start, goal), parts = Math.max(1, Math.round(length / CHANNEL_KINK_METERS)), aside = Math.min(sway, length * 0.03);
   const knots = Array.from({ length: parts + 1 }, (_, part) => {
     const share = part / parts, away = part === 0 || part === parts ? 0 : (random() - 0.5) * 2 * aside;
     return { x: mix(start.x, goal.x, share) - (goal.y - start.y) / length * away, y: mix(start.y, goal.y, share) + (goal.x - start.x) / length * away };
   });
-  return knots.slice(1).flatMap((knot, part) => buildBolt(knots[part], knot, seed + part * 7, 0.13, 3).slice(part ? 1 : 0));
+  return knots.slice(1).flatMap((knot, part) => buildBolt(knots[part], knot, seed + part * 7, Math.min(0.13, sway * 0.75), 3).slice(part ? 1 : 0));
 }
 
 function twistLine(start: Spot, goal: Spot, phase: number, spread: number, reach: number): Spot[] {

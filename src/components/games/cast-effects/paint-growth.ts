@@ -1,26 +1,28 @@
-import type { Spot } from "@/rules/cast-show";
+import { measure, type CastShow, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { listBlades, listPlantSpots, type PlantBlade, type PlantForm, type PlantPart } from "@/rules/world3d/spells/plant-forms";
 import { drawGlow, drawShade, mix, mixColors, smooth, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawPalm } from "./palm";
-import { easeOut, findAnchors, findBodyLayer, findBodyScale, widenThin, type Anchor, type StepPainter } from "./painting";
+import { easeOut, findAnchors, findBodyLayer, findBodyScale, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 
 /// Згори стебла не видно, тож висота трохи зсуває рослину до верхнього краю мапи — туди ж, куди здіймається полумʼя.
 const LIFT = 0.42;
 const BENDS = 7;
 const WAIT_SHARE = 0.4;
 /// Квітка на долоні справжнього розміру на мапі була б цяткою.
-const HELD_SCALE = 3;
-const HELD_LEAST_PX = 34;
+const HELD_SCALE = 3.6;
+const HELD_LEAST_PX = 46;
+/// Долоню винесено за край фігури, щоб під нею не просвічував обідок.
+const HELD_BEYOND = 0.4;
 /// «Розкручується»: доки квітка росте, вона обертається на стільки радіан.
 const UNWINDS = 3.2;
 /// Насінину видно на долоні ще до першого листка.
-const SEED_SCALE = 1.6;
+const SEED_SCALE = 2;
 
 interface Plant extends Spot { turn: number; height: number; form: PlantForm; opened: number; glow: number }
 interface Bone { x: number; z: number; up: number }
 
-export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
+export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => [...findAnchors(step, show), ...listShelteredAllies(step, show)].map((anchor) => {
   const random = createRandom(seed + anchor.index * 53), { palette, castFrom } = show.presentation, isHeld = step.radius === 0, scale = step.place === "center" ? 1 : findBodyScale(anchor), size = step.size * scale * (isHeld ? HELD_SCALE : 1.15);
   const plants = listPlantSpots(step.amount, step.radius, random, step.sown).map((spot) => ({ ...seatPlant(spot, step.radius, step.sown === "patch" || step.place === "center" ? null : anchor), height: spot.height, wait: isHeld ? 0 : spot.wait * WAIT_SHARE, turn: isHeld ? 0 : Math.atan2(spot.z, spot.x) }))
     .map((plant) => ({ ...plant, x: plant.x + anchor.x, y: plant.y + anchor.y })).toSorted((first, second) => first.y - second.y);
@@ -28,8 +30,9 @@ export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => findAnch
     layer: isHeld ? findBodyLayer(anchor) : "ground", startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
       const shown = smooth(step.lasts, step.lasts * 0.84, ms) * smooth(0, 120, ms), tall = isHeld ? widenThin(ctx, size, HELD_LEAST_PX) : size;
-      if (isHeld && castFrom === "palm") drawPalm(ctx, { x: anchor.x, y: anchor.y, angle: show.towards, size: tall * 0.75 }, PALM, 0.95 * shown);
       ctx.save();
+      if (isHeld) ctx.translate(Math.cos(show.towards) * tall * HELD_BEYOND, Math.sin(show.towards) * tall * HELD_BEYOND);
+      if (isHeld && castFrom === "palm") drawPalm(ctx, { x: anchor.x, y: anchor.y, angle: show.towards, size: tall * 0.75 }, PALM, shown, 1);
       ctx.globalAlpha *= shown;
       for (const { wait, height, ...plant } of plants) {
         const opened = Math.min(1, ms / step.opensMs * (1 + wait) - wait);
@@ -40,8 +43,18 @@ export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => findAnch
   };
 });
 
+/// Аура без названих цілей проростає й довкола союзників заклинача, що стоять у ній: «навколо живих силуетів».
+export function listShelteredAllies({ place, from, at }: Pick<StepOf<"growth">, "place" | "from" | "at">, show: CastShow): Anchor[] {
+  const { source, field, isCarried, marks, figures } = show;
+  if (place !== "targets" || !isCarried || !field || !source || marks.length) return [];
+  const side = findSide(source.key), [{ startsAt }] = findAnchors({ place: "source", from, at }, show);
+  return figures.filter((figure) => figure.key !== source.key && findSide(figure.key) === side && measure(source, figure) <= field.meters).map((figure, index) => ({ ...figure, index: index + 1, startsAt }));
+}
+
+const findSide = (key: string) => key.slice(0, key.indexOf("-"));
+
 /// Жива шкіра, а не світло: інакше долоня знову стає значком.
-const PALM: EffectPalette = { core: "#f0cba6", body: "#cf9c74", edge: "#94623f", dark: "#2a1a10" };
+const PALM: EffectPalette = { core: "#ffe6cb", body: "#e6b48c", edge: "#b57b54", dark: "#2a1a10" };
 
 /// Кільце сходів стоїть довкола фігури, а не під нею, хоч яка вона завбільшки.
 function seatPlant({ x, z }: { x: number; z: number }, radius: number, body: Anchor | null): Spot {

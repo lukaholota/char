@@ -141,7 +141,7 @@ export const paintSeam: StepPainter<"seam"> = (step, show) => findAnchors({ ...s
 
 const SPIRIT_TURN_MS = 5600;
 
-/// Вартові згори: каптур, плечі, списи вперед і шати, що тануть позаду. Коло кожного обгинає фігури, лишаючи їм просвіт.
+/// Вартові в каптурах зі щитом і списом пливуть колом. Шлях кожного обгинає фігури, лишаючи їм просвіт.
 export const paintSpirits: StepPainter<"spirits"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : 3, anchor, show, false), random = createRandom(seed), { palette } = show.presentation;
   const colors = step.isFell ? { ...palette, core: palette.edge, body: palette.dark } : palette, tall = Math.min(2.4, Math.max(1.5, field.meters * 0.43));
@@ -175,20 +175,19 @@ export function steerAround(reach: number, angle: number, figures: readonly Bypa
   }, reach);
 }
 
+/// Вартовий завжди стоїть догори, як і портрети фігур: повернутий «зверху» він читався жуком. Рух видно з нахилу й шат, що відстають.
 function drawSpirit(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, palette: EffectPalette, alpha: number, ms: number): void {
-  const { dark, edge, body, core } = palette, robe = [edge, body, core];
-  const guardian = moldFigure({ name: "guardian", carve: carveGuardian, colors: [dark, edge, body, core], heart: 0.85 });
+  const { dark, edge, body, core } = palette, robe = [edge, body, core], lean = Math.cos(angle) * 0.13;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle);
   ctx.globalAlpha *= alpha;
-  drawShade(ctx, { x: -size * 0.12, y: size * 0.06 }, size * 1.5, mixColors(dark, "#000000", 0.5), 0.6);
-  drawGlow(ctx, { x: 0, y: 0 }, size * 1.7, edge, 0.4);
-  for (const [back, wide, turn] of [[0.55, 0.8, 0.12], [0.42, 0.95, -0.1]] as const) {
-    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -size * back, y: Math.sin(ms / 260 + back * 5) * size * 0.07, size: size * 0.95, stretch: wide, angle: Math.PI + turn + Math.sin(ms / 340 + back * 9) * 0.08, alpha: 0.3 });
+  drawShade(ctx, { x: 0, y: size * 0.42 }, size * 0.95, mixColors(dark, "#000000", 0.5), 0.6);
+  drawGlow(ctx, { x: 0, y: 0 }, size * 1.5, edge, 0.4);
+  for (const [back, side] of [[0.5, -0.16], [0.4, 0.14], [0.6, 0.02]] as const) {
+    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -Math.cos(angle) * size * back * 0.75 + side * size, y: size * 0.24 - Math.sin(angle) * size * back * 0.5, size: size * 0.8, stretch: 0.6, angle: angle + Math.PI + Math.sin(ms / 340 + back * 9) * 0.1, alpha: 0.28 });
   }
-  stampSprite(ctx, guardian, { x: 0, y: 0, size: size * 1.35, alpha: 0.92 + Math.sin(ms / 210) * 0.08 });
-  strokeGlowLine(ctx, [[{ x: -size * 0.28, y: size * 0.28 }, { x: size * 0.6, y: size * 0.22 }]], { width: widenThin(ctx, 0.018, 0.8), palette, alpha: 0.75 });
+  ctx.rotate(lean);
+  stampSprite(ctx, moldFigure({ name: "guardian", carve: carveGuardian, colors: [dark, edge, body, core], heart: 0.78 }), { x: 0, y: Math.sin(ms / 420) * size * 0.02, size: size * 1.15, alpha: 0.92 + Math.sin(ms / 210) * 0.08 });
   ctx.restore();
 }
 

@@ -22,7 +22,8 @@ export const paintWash: StepPainter<"wash"> = (step, show, seed) => findAnchors(
 });
 
 const spreadBlots = ({ field, random }: Wash, scale = 2.6) => {
-  const area = measureArea(field), count = Math.round(Math.min(56, Math.max(6, area * 0.8))), size = Math.sqrt(area / count) * scale;
+  /// Далекий край клина широкий: рідкі плями там розпадаються на острівці.
+  const area = measureArea(field), isCone = field.shape === "cone", count = Math.round(Math.min(64, Math.max(6, area * (isCone ? 1.5 : 0.8)))), size = Math.sqrt(area / count) * scale * (isCone ? 1.15 : 1);
   return scatterField(field, count, random, size * 0.36).map((spot) => ({ ...spot, size: size * (0.7 + random() * 0.6), turn: random() * Math.PI * 2, variant: Math.floor(random() * 4) }));
 };
 
@@ -193,8 +194,10 @@ const layBlown = (wash: Wash): WashDrawer => {
 };
 
 const layLiquid = (isClear: boolean) => (wash: Wash): WashDrawer => {
-  const { palette, lasts, opensMs, field, random } = wash;
-  const film = layBlots(wash, isClear ? [palette.edge, palette.body] : [palette.dark, mixColors(palette.dark, palette.edge, 0.7)], isClear ? 0.62 : 0.85, 3);
+  /// Рівна смуга — слід розряду чи променя, а не вода: тонша, прозоріша й без кіл.
+  const { palette, lasts, opensMs, field, random } = wash, isTrace = isClear && field.shape === "line";
+  const film = layBlots(wash, isClear ? [palette.edge, palette.body] : [palette.dark, mixColors(palette.dark, palette.edge, 0.7)], isTrace ? 0.3 : isClear ? 0.62 : 0.85, isTrace ? 1.7 : 3);
+  if (isTrace) return film;
   const ripples = scatterField(field, Math.round(Math.min(14, 3 + field.meters)), random, 0.3).map((spot) => ({ ...spot, phase: random(), size: Math.min(1, field.meters * 0.35) * (0.5 + random() * 0.8) }));
   return (ctx, ms) => {
     film(ctx, ms);

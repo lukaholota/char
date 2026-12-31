@@ -10,13 +10,13 @@ export interface Mold {
   carve: (ctx: CanvasRenderingContext2D) => void;
   /// Від тіні до світла.
   colors: readonly string[];
-  /// Щільність середини: край завжди світиться сильніше.
+  /// Щільність середини: край завжди світиться сильніше; 1 — непрозора річ, а не світло.
   heart: number;
 }
 
 /// Ліпить фігуру зі світла: обʼєм від висоти частин, прозора середина, яскравий край і клубочіння всередині.
 export function moldFigure({ name, carve, colors, heart }: Mold): HTMLCanvasElement {
-  const key = `${name}${colors.join("")}`, known = molds.get(key);
+  const key = `${name}${heart}${colors.join("")}`, known = molds.get(key);
   if (known) return known;
   if (molds.size >= MOST_MOLDS) molds.clear();
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -46,7 +46,7 @@ function shadeMold(ctx: CanvasRenderingContext2D, colors: readonly string[], hea
     const slope = read(near, index + 2 * PX + 2) - read(near, index - 2 * PX - 2), swirl = noise(index % PX / 22, Math.floor(index / PX) / 22);
     const tone = Math.min(1, Math.max(0, 0.04 + near[index] * 0.66 + (near[index] - far[index]) * 1.5 + slope * 1.1 + (swirl - 0.5) * 0.4));
     const step = Math.round(tone * 255) * 3, lit = heart + (1 - heart) * smooth(0.95, 0.45, rim[index]);
-    image.data.set([ramp[step], ramp[step + 1], ramp[step + 2], 255 * edge[index] * lit * (0.72 + swirl * 0.5)], index * 4);
+    image.data.set([ramp[step], ramp[step + 1], ramp[step + 2], 255 * edge[index] * (heart === 1 ? 1 : lit * (0.72 + swirl * 0.5))], index * 4);
   }
   ctx.putImageData(image, 0, 0);
 }
@@ -73,7 +73,7 @@ const grey = (height: number, alpha = 1) => `rgba(${height * 255},${height * 255
 
 /// Кінцівка, що тоншає від кореня до кінчика.
 function carveLimb(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], [wide, thin]: readonly [number, number], height: number): void {
-  const steps = 14, [from, bend, to] = points;
+  const [from, bend, to] = points, steps = Math.max(14, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / Math.max(wide, thin) * 4));
   ctx.fillStyle = grey(height);
   for (let part = 0; part <= steps; part++) {
     const share = part / steps, back = 1 - share, at = (axis: 0 | 1) => back * back * from[axis] + 2 * back * share * bend[axis] + share * share * to[axis];
@@ -105,31 +105,83 @@ export function carveHand(ctx: CanvasRenderingContext2D): void {
   carveLimb(ctx, [[-0.3, -0.27], [-0.05, -0.55], [0.2, -0.46]], [0.28, 0.16], 0.9);
 }
 
-const CLOAK_TAILS = [[-0.27, -0.33, 0.7], [-0.16, -0.19, 0.88], [-0.05, -0.04, 0.98], [0.06, 0.1, 0.92], [0.17, 0.22, 0.82], [0.27, 0.35, 0.66]] as const;
+/// Складки плаща зліва направо: корінь на плечах, кінчик біля землі, висота.
+const CLOAK_FOLDS = [[-0.26, -0.52, 0.3], [-0.17, -0.31, 0.62], [-0.07, -0.12, 0.36], [0.05, 0.08, 0.58], [0.16, 0.28, 0.34], [0.25, 0.47, 0.6]] as const;
 
-/// Вартовий згори, обличчям до +x: каптур, наплічники, щит, спис і плащ, що рветься на пасма й тане.
+/// Вартовий на повен зріст: каптур із тінню замість обличчя, наплічники, щит, спис і плащ, що до землі тане пасмами.
 export function carveGuardian(ctx: CanvasRenderingContext2D): void {
-  for (const [root, tip, long] of CLOAK_TAILS) {
-    const cloth = ctx.createLinearGradient(0, 0, -long, 0);
-    cloth.addColorStop(0, grey(0.5, 0.95));
-    cloth.addColorStop(0.6, grey(0.3, 0.8));
-    cloth.addColorStop(1, grey(0.3, 0));
+  for (const [root, tip, height] of CLOAK_FOLDS) {
+    const long = 0.94 - Math.abs(tip) * 0.35, cloth = ctx.createLinearGradient(0, -0.4, 0, long);
+    cloth.addColorStop(0, grey(height + 0.12));
+    cloth.addColorStop(0.6, grey(height, 0.85));
+    cloth.addColorStop(1, grey(height, 0));
     ctx.fillStyle = cloth;
     ctx.beginPath();
-    ctx.moveTo(0.02, root - 0.11);
-    ctx.quadraticCurveTo(-long * 0.5, (root + tip) / 2 - 0.13, -long, tip);
-    ctx.quadraticCurveTo(-long * 0.5, (root + tip) / 2 + 0.13, 0.02, root + 0.11);
+    ctx.moveTo(root - 0.1, -0.42);
+    ctx.quadraticCurveTo(tip - 0.16, 0.1, tip - 0.07, long);
+    ctx.lineTo(tip + 0.03, long - 0.14);
+    ctx.lineTo(tip + 0.11, long - 0.03);
+    ctx.quadraticCurveTo(tip + 0.16, 0.1, root + 0.1, -0.42);
     ctx.fill();
   }
+  carveLimb(ctx, [[0.02, -0.4], [0, -0.1], [0, 0.12]], [0.36, 0.22], 0.7);
+  carveLimb(ctx, [[-0.17, 0.12], [0, 0.17], [0.17, 0.12]], [0.07, 0.07], 0.95);
+  carveLimb(ctx, [[0.58, -0.7], [0.57, 0], [0.56, 0.86]], [0.06, 0.06], 1);
   ctx.fillStyle = grey(1);
   ctx.beginPath();
-  ctx.moveTo(0.82, 0.325);
-  ctx.quadraticCurveTo(0.88, 0.25, 1, 0.315);
-  ctx.quadraticCurveTo(0.88, 0.4, 0.82, 0.325);
+  ctx.moveTo(0.58, -0.99);
+  ctx.quadraticCurveTo(0.7, -0.79, 0.58, -0.67);
+  ctx.quadraticCurveTo(0.46, -0.79, 0.58, -0.99);
   ctx.fill();
-  carveLimb(ctx, [[-0.02, 0.3], [0.12, 0.42], [0.24, 0.38]], [0.15, 0.09], 0.6);
-  carveLimb(ctx, [[-0.02, -0.3], [0.12, -0.4], [0.22, -0.28]], [0.15, 0.09], 0.6);
-  carveLimb(ctx, [[0.14, -0.46], [0.36, -0.26], [0.27, -0.02]], [0.08, 0.08], 0.85);
-  carveLimb(ctx, [[-0.03, -0.28], [0.05, 0], [-0.03, 0.28]], [0.28, 0.28], 0.68);
-  carveLimb(ctx, [[-0.16, 0], [-0.02, 0], [0.1, 0]], [0.16, 0.25], 1);
+  carveLimb(ctx, [[0.29, -0.36], [0.44, -0.14], [0.56, -0.1]], [0.18, 0.12], 0.66);
+  carveDisc(ctx, [0.57, -0.1], [0.085, 0.075], 0.98);
+  for (const side of [-1, 1]) {
+    carveDisc(ctx, [side * 0.29, -0.4], [0.17, 0.13], 0.22, side * 0.4);
+    carveDisc(ctx, [side * 0.29, -0.42], [0.14, 0.1], 0.95, side * 0.4);
+  }
+  carveDisc(ctx, [-0.36, 0.02], [0.29, 0.33], 0.12);
+  carveDisc(ctx, [-0.36, 0.01], [0.26, 0.3], 1);
+  carveDisc(ctx, [-0.36, 0.01], [0.2, 0.24], 0.5);
+  carveDisc(ctx, [-0.36, 0.01], [0.07, 0.08], 1);
+  carveDisc(ctx, [0, -0.62], [0.24, 0.27], 0.1);
+  ctx.fillStyle = grey(0.9);
+  ctx.beginPath();
+  ctx.moveTo(0.03, -0.98);
+  ctx.quadraticCurveTo(0.27, -0.82, 0.21, -0.4);
+  ctx.quadraticCurveTo(0, -0.3, -0.21, -0.4);
+  ctx.quadraticCurveTo(-0.27, -0.82, 0.03, -0.98);
+  ctx.fill();
+  carveDisc(ctx, [0, -0.59], [0.13, 0.18], 0.02);
+  for (const side of [-1, 1]) carveDisc(ctx, [side * 0.05, -0.61], [0.026, 0.02], 1);
+}
+
+function carveDisc(ctx: CanvasRenderingContext2D, [x, y]: readonly [number, number], [long, wide]: readonly [number, number], height: number, turn = 0): void {
+  ctx.fillStyle = grey(height);
+  ctx.beginPath();
+  ctx.ellipse(x, y, long, wide, turn, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/// Перебільшена тінь людини: голова вросла в плечі, руки здійняті над тим, хто її кидає, пальці витягнуті в пазурі; до ніг вона звужується.
+export function carveShade(ctx: CanvasRenderingContext2D): void {
+  const cloth = ctx.createLinearGradient(0, -0.5, 0, 0.98);
+  cloth.addColorStop(0, grey(0.34));
+  cloth.addColorStop(0.7, grey(0.24, 0.95));
+  cloth.addColorStop(1, grey(0.2, 0.2));
+  ctx.fillStyle = cloth;
+  ctx.beginPath();
+  ctx.moveTo(-0.44, -0.34);
+  ctx.bezierCurveTo(-0.2, -0.6, 0.2, -0.6, 0.44, -0.34);
+  ctx.bezierCurveTo(0.42, 0.1, 0.26, 0.5, 0.2, 0.98);
+  ctx.lineTo(-0.2, 0.98);
+  ctx.bezierCurveTo(-0.26, 0.5, -0.42, 0.1, -0.44, -0.34);
+  ctx.fill();
+  carveDisc(ctx, [0, -0.6], [0.17, 0.21], 0.4);
+  for (const side of [-1, 1]) {
+    carveLimb(ctx, [[side * 0.38, -0.32], [side * 0.86, -0.2], [side * 0.74, -0.58]], [0.24, 0.13], 0.36);
+    for (const [spread, long] of [[-0.55, 0.3], [-0.2, 0.36], [0.15, 0.35], [0.5, 0.28]] as const) {
+      const lean = side * 0.12 + spread, tip = [side * 0.74 + Math.sin(lean) * long, -0.6 - Math.cos(lean) * long] as const;
+      carveLimb(ctx, [[side * 0.74, -0.58], [side * 0.74 + Math.sin(lean * 1.6) * long * 0.6, -0.6 - Math.cos(lean) * long * 0.5], tip], [0.09, 0.015], 0.42);
+    }
+  }
 }

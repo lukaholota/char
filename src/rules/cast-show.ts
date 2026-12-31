@@ -11,7 +11,9 @@ import { findCastShape, findSpatialProfile } from "@/rules/world3d/spells/spatia
 
 /// Показ закляття на пласкій мапі. Усі довжини в метрах, вісь y іде вниз, як на екрані.
 export type Spot = { x: number; y: number };
-export type ShownToken = Spot & { key: string; radius: number };
+/// Як фігура виглядає на мапі: її двійник мусить мати те саме обличчя.
+export type TokenFace = { picture: HTMLImageElement | null; isRound: boolean; name: string };
+export type ShownToken = Spot & { key: string; radius: number; findFace?: () => TokenFace };
 export type CastField = { shape: AreaShape; meters: number; width: number; origin: Spot; centre: Spot; angle: number };
 export type CastMark = ShownToken & { outcome: BeatOutcome; impactAt: number };
 export type CastShow = {
@@ -103,7 +105,7 @@ export function scatterField(field: CastField, count: number, random: () => numb
   return Array.from({ length: count }, (_, index) => {
     const even = (index + 0.5) / count, side = (index * 0.618 + (random() - 0.5) * 0.25 + 1) % 1;
     const point = field.shape === "circle" ? turnPoint(Math.sqrt(even) * reach, 0, index * golden + (random() - 0.5) * 0.5)
-      : field.shape === "cone" ? spreadInCone(Math.sqrt(even) * reach, side)
+      : field.shape === "cone" ? spreadInCone(Math.sqrt(even) * reach, side, rim)
       : { x: even * reach + rim / 2, y: (side - 0.5) * 2 * half };
     const turned = field.shape === "circle" ? point : turnPoint(point.x, point.y, field.angle);
     const spot = { x: field.origin.x + turned.x, y: field.origin.y + turned.y };
@@ -111,7 +113,7 @@ export function scatterField(field: CastField, count: number, random: () => numb
   });
 }
 
-const spreadInCone = (along: number, side: number): Spot => ({ x: along, y: (side - 0.5) * along * 0.94 });
+const spreadInCone = (along: number, side: number, rim: number): Spot => ({ x: along, y: (side - 0.5) * 2 * Math.max(along * 0.2, along * 0.47 - rim * 0.6) });
 export const turnPoint = (x: number, y: number, angle: number): Spot => ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) });
 
 /// Межа зони ламаною; коло — рівним багатокутником.
