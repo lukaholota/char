@@ -1,12 +1,12 @@
-import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind, drape, overgrow, fume, pour } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind, overgrow, fume, pour } from "../presentation-parts";
 import type { EffectPresentation } from "../effect-steps";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
-const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
+const WATER = paint("#e4f3f6", "#2b7f9f", "#17566f", "#0b2836");
 const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
 const BARRAGE = paint("#dce2ea", "#7c8898", "#4c5666", "#1a212c");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
-const PATTERN = paint("#e0a020", "#b01458", "#0c7482", "#342498");
+const PATTERN = paint("#c0902c", "#96264e", "#1a6e74", "#43347e");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
 const MUSTARD = paint("#c9c6a6", "#868a60", "#5a5c3e", "#2e2b20");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
@@ -21,11 +21,11 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     leave("blown", "center", 2.2, 4600, 600),
   ]),
   "wall-of-water": buildZone(WATER, "step-puddle", [
-    pour("breaker", "center", 1, 2.2, 4400, { radius: 2.4, opensMs: 700, clear: 0.45, foam: 0.7 }),
+    pour("breaker", "center", 1, 2.4, 5000, { radius: 3.1, opensMs: 700, clear: 0.45, foam: 0.7 }),
     toss("grain", "center", "rise", 70, 3.5, 0.04, { at: 1600, lasts: 2400, pull: 9, tint: "core" }),
-    puff("mist", "center", 1.6, 4400, 600, { strength: 0.4, swirl: 0.5 }),
+    puff("mist", "center", 1.6, 4400, 600, { strength: 0.15, swirl: 0.5 }),
     burst("center", "rise", 60, 6, { at: 200, lasts: 1600, pull: 9, size: 0.05, tint: "core" }),
-    leave("slick", "center", 2.6, 4600, 600),
+    { ...leave("slick", "center", 2.6, 2600, 500), at: 3900 },
   ]),
   "wind-wall": buildZone(GALE, "blade-swing", [
     puff("mist", "center", 1.6, 4200, 500, { strength: 0.9, swirl: 2.4 }),
@@ -55,11 +55,10 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     react("flinch", 0.5, 300, { at: 500 }),
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
-    ...(["body", "edge", "dark"] as const).flatMap((tint, index) => [0, 260].map((late) =>
-      wind("rings", "center", 4, 1.3 - index * 0.15, 0.3, 3200 - late, { at: index * 120 + late, to: 0.4 + index * 0.25, turns: 0.2 + index * 0.05, tint, opensMs: 500 }))),
-    ...([["body", 0.25, 1.55], ["edge", 0.75, 1.45], ["dark", 1.25, 1.35]] as const).map(([tint, rise, around], index) =>
-      drape("cloth", "upright", "center", around * 1.7, 0.36, 3200 - index * 150, { at: index * 150, count: 3, bend: 1.7, rise, turn: index * 1.05, opacity: 0.95, tint, trim: "core" })),
-    react("freeze", 1, 3000, { at: 500 }),
+    wind("silk", "targets", 4, 0.9, 0.3, 4200, { to: 0.8, turns: 0.22, tint: "body", opensMs: 900 }),
+    wind("silk", "targets", 2, 1.15, 0.24, 4000, { at: 200, to: 0.6, turns: 0.2, tint: "edge", opensMs: 900 }),
+    wind("silk", "center", 3, 1.3, 0.3, 4200, { to: 0.7, turns: 0.2, tint: "core", opensMs: 900 }),
+    react("freeze", 1, 3200, { at: 800 }),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [
     puff("pillar", "center", 1.8, 5400, 240, { from: "start", strength: 0.12, swirl: 0 }),
@@ -74,7 +73,6 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     onHit(prop("thorn", "metal", "targets", "chest", 1.1, 2400, { radius: 0.3, points: "in", opensMs: 120, ends: "break", tint: "core", trim: "edge", glow: 0.35 })),
     onHit({ kind: "slash", from: "impact", at: 0, lasts: 500, form: "thrust", size: 0.32 }),
     onHit(puff("murk", "targets", 0.22, 1400, 300, { at: 500, strength: 0.8, swirl: 0 })),
-    onHit(overgrow("veins", "body", 0.22, 1950, { at: 250, course: "spots", glow: 0.5 })),
     onHit(toss("grain", "targets", "ball", 3, 0.7, 0.22, { lasts: 3400, pull: 0, tint: "dark" })),
     onHit(react("flinch", 0.6, 300)),
   ], [say("pierce-hit", "targets", 0.7, { when: "hit" })]),

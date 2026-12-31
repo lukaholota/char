@@ -1,12 +1,14 @@
 import type { Ruleset } from "@/rules/types";
+import { DESTROYED_WATER, ENRICHED_LAND, OVERGROWN_PLANTS, SMOKE_OUT, TRIGGERED_SYMBOLS, type ChoiceStaging } from "./choice-stagings";
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep, FlightStep } from "./effect-steps";
 import type { SchoolLook } from "./school-casting";
 import { isSpellChoice } from "./spell-choices";
 import { DAMAGE_LOOKS } from "./strike-presentations";
 import type { ZoneLook } from "./zone-looks";
 
-/// Що саме вибір змінює у вигляді; усе не назване лишається від самого закляття.
+/// Що саме вибір змінює у вигляді; усе не назване лишається від самого закляття. staging — власні кроки замість спільних: тоді зі вбрання на них лягає лише palette.
 export type ChoiceLook = Partial<SchoolLook> & {
+  staging?: ChoiceStaging;
   damageType?: string;
   flight?: Partial<Omit<FlightStep, "kind" | "from" | "at" | "when">>;
   zone?: Partial<Pick<ZoneLook, "cloud" | "wash" | "strands">>;
@@ -26,6 +28,7 @@ const PAINTS = {
   smoke: paint("#b9b4b0", "#6a6562", "#37332f", "#12100f"), flame: paint("#fff0c2", "#ff7a1c", "#c22a06", "#1b1512"),
   gold: paint("#fffdf0", "#ffe08a", "#e0a63a", "#6a542a"), shade: paint("#cbbfe0", "#5c4a7c", "#2a1c40", "#0a0612"),
   steel: paint("#ffffff", "#c9d4df", "#7c8a9a", "#262d36"), blood: paint("#ffd9d2", "#c23b3b", "#6e1414", "#260707"),
+  thicket: paint("#dce8b0", "#64802f", "#34501f", "#101c0a"), tilth: paint("#fff3b8", "#7c7a2e", "#f2b632", "#2a1a0a"),
   force: paint("#f4f6ff", "#a79bff", "#5b46d8", "#161233"), sick: paint("#f0f6b8", "#a9b03e", "#5d641c", "#23260c"),
   dream: paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40"), pearl: paint("#ffffff", "#ece6da", "#b0a48c", "#3a352b"),
 } as const;
@@ -60,11 +63,12 @@ const ELEMENTS: Record<string, ChoiceLook> = {
   air: show("air", "swirl", "mist-out", { cloud: "mist" }), earth: show("soil", "fall", "blunt-hit", { cloud: "mist" }),
   fire: show("flame", "rise", "fire-hit", { cloud: "fire" }), water: show("water", "fan", "mist-in", { cloud: "mist" }),
 };
-const SYMBOLS: Record<string, ChoiceLook> = {
+const SYMBOL_LOOKS: Record<string, ChoiceLook> = {
   death: show("smoke", "pull", "necrotic-hit", { cloud: "murk" }), discord: show("red", "swirl", "psychic-hit"), fear: show("shade", "rise", "necrotic-hit", { cloud: "murk" }),
   hopelessness: show("dream", "fall", "veil-fall", { cloud: "murk" }), insanity: show("violet", "swirl", "psychic-hit"), pain: show("blood", "pull", "blade-hit"),
   sleep: show("dream", "drift", "heal-breath", { cloud: "mist" }), stunning: show("gold", "out", "spark-hit"),
 };
+const SYMBOLS = Object.fromEntries(Object.entries(SYMBOL_LOOKS).map(([choice, look]) => [choice, { ...look, staging: TRIGGERED_SYMBOLS[choice] }]));
 
 const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   /// Звичні «Духи захисники» й «Подих дракона» і так сяйні та вогняні.
@@ -85,11 +89,11 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "druidcraft": { weather: show("air", "swirl", "mist-out"), bloom: show("bloom", "drift", "heal-breath"), nature: show("leaf", "fall", "step-grass"), fire: show("flame", "rise", "fire-hit") },
   "prestidigitation": { sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("water", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("blue", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") },
   "thaumaturgy": { voice: show("gold", "out", "thunder-hit"), fire: show("flame", "rise", "fire-hit"), tremor: show("stone", "fall", "blunt-hit"), sound: show("dream", "swirl", "thunder-hit"), doors: show("soil", "fan", "blunt-hit"), eyes: show("red", "pull", "psychic-hit") },
-  "create-or-destroy-water": { create: show("water", "fall", "mist-in"), destroy: show("air", "drift", "mist-out", { cloud: "mist" }) },
+  "create-or-destroy-water": { create: show("water", "fall", "mist-in"), destroy: show("water", "drift", "mist-out", { staging: DESTROYED_WATER }) },
   "transmute-rock": { mud: show("soil", "drift", "mist-in", { zone: { wash: "slick" } }), rock: show("stone", "fall", "blunt-hit") },
   "move-earth": { raise: show("soil", "rise", "blunt-hit"), lower: show("soil", "pull", "blunt-hit"), trench: show("soil", "fan", "blunt-hit"), wall: show("stone", "out", "blunt-hit"), pillar: show("stone", "rise", "blunt-hit") },
-  "plant-growth": { overgrowth: show("green", "rise", "step-grass", { zone: VINES }), enrich: show("bloom", "drift", "heal-breath") },
-  "pyrotechnics": { fireworks: show("gold", "out", "fire-hit"), smoke: show("smoke", "drift", "mist-out", { cloud: "murk", zone: { cloud: { look: "murk", strength: 1.6 } } }) },
+  "plant-growth": { overgrowth: show("thicket", "rise", "step-grass", { zone: VINES, staging: OVERGROWN_PLANTS }), enrich: show("tilth", "drift", "heal-breath", { staging: ENRICHED_LAND }) },
+  "pyrotechnics": { fireworks: {}, smoke: show("smoke", "drift", "mist-out", { zone: { cloud: { look: "murk", strength: 1.6 } }, staging: SMOKE_OUT }) },
   "bigbys-hand": { fist: show("force", "out", "blunt-hit", { slash: "blow" }), forceful: show("blue", "fan", "force-hit"), grasping: show("violet", "pull", "force-hit"), interposing: show("steel", "drift", "shield-glass") },
   "contaminated-hands": { strike: show("sick", "out", "blunt-hit", { slash: "blow" }), throw: show("sick", "fan", "blunt-hit"), grasp: show("green", "swirl", "acid-hit"), crush: show("shade", "pull", "blunt-hit") },
   "eyebite": { asleep: show("dream", "drift", "heal-breath"), panicked: show("shade", "rise", "necrotic-hit"), sickened: show("sick", "swirl", "acid-hit") },

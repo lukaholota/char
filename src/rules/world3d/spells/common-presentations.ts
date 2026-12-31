@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, shine } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -10,6 +10,7 @@ const splashAcid = (place: "targets" | "center", size: number): readonly EffectS
 /// Мутна зелена рідина, а не світло.
 /// Дві краплі зливаються дорогою, тож летять найдовше, як дозволяє кидок.
 const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.135, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
+const FROST_PACE = { minMs: 240, maxMs: 380 };
 
 /// Найуживаніші закляття обох редакцій: рядок таблиці міняє лише колір, розмір і ритм.
 export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -26,10 +27,10 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "color-spray": buildSpray(paint("#ffe36e", "#ff5fae", "#4fc3ff", "#3a3350"), "frost", "arcane-hit", ["core", "body", "edge"]),
   "fire-bolt": buildBolt({ ...FIRE_BOLT, width: 0.09, tailMs: 260, form: "fan", after: [25, 55, 85].map((at) => ({ ...fly("wander", "dart", 0.022, 160, 52), at })) }),
   "scorching-ray": buildBolt({ ...FIRE_BOLT, width: 0.055, tailMs: 380, speed: 64, gapMs: 210 }),
-  "ray-of-frost": present("projectile", FROST, [
-    gather(0.17, 14), ...[0, 45, 100, 150].map((at, index) => ({ ...fly(index % 2 ? "straight" : "wander", "shaft", [0.045, 0.028, 0.036, 0.02][index], 420, 26, { minMs: 240, maxMs: 480 }), at })),
-    toss("shard", "targets", "ball", 9, 1.8, 0.05, { lasts: 1300, pull: 7, tint: "body", when: "hit", at: 60 }), onHit(puff("frost", "targets", 0.5, 1000, 160, { strength: 0.55 })),
-    onHit(overgrow("islands", "body", 0.42, 2800, { opensMs: 500, glow: 0.3 })), { kind: "crystals", from: "impact", at: 0, lasts: 2200, opensMs: 220, amount: 9, size: 0.5, course: "path", breaks: true, when: "hit" }, onHit(leave("frost", "targets", 1.2, 3000, 500)),
+  "ray-of-frost": present("projectile", paint("#eaf7ff", "#8cc6e6", "#6fa9c8", "#5d7c90"), [
+    gather(0.1, 12), stream("bright", 0.06, 650, 30, FROST_PACE), fly("straight", "shaft", 0.2, 650, 30, FROST_PACE), { ...fly("wander", "shaft", 0.1, 650, 30, FROST_PACE), at: 40 },
+    onHit(puff("mist", "targets", 1, 900, 110, { strength: 1 })), onHit(burst("targets", "fan", 40, 4.6)), toss("grain", "targets", "ball", 60, 5, 0.05, { lasts: 900, pull: 7, tint: "core", when: "hit" }),
+    onHit(overgrow("islands", "body", 0.85, 2300, { opensMs: 160, glow: 0.3 })), onHit(puff("mist", "targets", 0.55, 1600, 300, { at: 350, swirl: 0.2, strength: 0.5 })), react("flinch", 0.7),
   ], [{ name: "frost-gather", from: "flight", at: 0, gain: 0.5, place: "source" }, say("frost-hit", "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 170),
   "guiding-bolt": buildBolt({ palette: RADIANT, head: "dart", width: 0.13, tailMs: 420, speed: 44, cloud: "glow", meters: 0.95, form: "swirl", launch: "spell-pass", hit: "radiant-hit", after: [{ ...circle("crown", "targets", 0.36, 0, 2, 2200), when: "hit" }] }),
   "poison-spray": buildShot(POISON, [0, 40, 80].map((at) => ({ ...fly("wander", "shaft", 0.2, 320, 14), at })), "mist-out", [
@@ -37,9 +38,10 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit(puff("mist", "targets", 0.9, 800, 160, { strength: 1 })), onHit(burst("targets", "fan", 34, 4.6)),
   ], [say("acid-hit", "targets", 0.75, { when: "hit" })]),
   "acid-splash": buildBolt({ palette: ACID, head: "dart", width: 0.09, tailMs: 200, speed: 26, gapMs: 40, cloud: "mist", meters: 0.6, form: "fan", launch: "spell-pass", hit: "acid-hit", after: [ACID_DROPS, onHit(leave("slick", "targets", 1, 3000, 160)), ...splashAcid("targets", 0.62).map(onHit)] }),
-  "sacred-flame": present("pillar", paint("#fffbe6", "#ffe39a", "#e0a94a", "#6a4a1e"), [
-    gather(0.14, 12), ...shine("targets", 0.5, 8, 2100, { strength: 2.2 }).map(onHit), onHit(lick("bright", "targets", 16, 0.7, 0.28, 1700, { at: 120, on: "feet" })),
-    onHit(burst("targets", "rise", 22, 1.1, { at: 200, lasts: 1500, pull: -0.5, size: 0.022, tint: "core" })), react("flinch", 0.5),
+  "sacred-flame": present("pillar", paint("#ffe2c8", "#ff9a3c", "#d96a1e", "#6a4a1e"), [
+    gather(0.14, 12), stream("bright", 0.12, 900, 26, { course: "fall", minMs: 300, maxMs: 300 }), onHit(lick("bright", "targets", 18, 0.45, 0.3, 1100, { at: 60, on: "shoulders" })),
+    onHit(lick("bright", "targets", 14, 0.35, 0.22, 1500, { at: 380 })), onHit(lick("bright", "targets", 16, 0.4, 0.5, 1500, { at: 1000, on: "feet" })),
+    onHit(burst("targets", "rise", 26, 0.9, { at: 1500, lasts: 1600, pull: -0.4, size: 0.02 })), onHit(lightUp("targets", 1.4, 2.6, 2600)), react("flinch", 0.5),
   ], [say("radiant-hit", "targets", 0.7, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
   "moonbeam": present("pillar", MOON, [
