@@ -1,5 +1,5 @@
 import type { EffectPresentation, VeilStep } from "../effect-steps";
-import { burst, cast, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, double, lick, limb, overgrow, prop, react, thread, fly, pour, plate, summon } from "../presentation-parts";
+import { burst, cast, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, double, lick, limb, overgrow, prop, react, thread, fly, pour, plate, summon, grow } from "../presentation-parts";
 
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
@@ -35,12 +35,11 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     { ...burst("targets", "fan", 14, 2.2, { tint: "edge", lasts: 500 }), when: "miss" },
   ], [cast("mock-voice", 0.4), say("heavy-thump", "targets", 0.55, { at: 900, when: "hit" }), say("necrotic-hit", "targets", 0.55, { at: 900, when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
 
-  ceremony: enchant(paint("#fffdf0", "#ffc848", "#5f8c34", "#3a3410"), [cast("weave-hum", 0.45), say("heal-breath", "targets", 0.4)], [
-    ...(["source", "targets"] as const).flatMap((place) => [
-      puff("pillar", place, 0.35, 3400, 180, { from: "start", strength: 0.06, swirl: 0 }),
-      leave("light", place, 0.8, 3200),
-    ]),
-    lightUp("targets", 1.1, 3, 900, { at: 600 }),
+  ceremony: enchant(paint("#fffdf0", "#ffe08a", "#e8a860", "#3a3410"), [cast("weave-hum", 0.45), say("heal-breath", "targets", 0.4)], [
+    puff("shaft", "targets", 0.9, 4400, 900, { tall: 6, lean: 0.8, strength: 1.4, swirl: 0 }),
+    grow("shoot", "targets", 16, 0.45, 0.8, 4400, { opensMs: 1300, glow: 0.25 }),
+    grow("flower", "targets", 9, 0.46, 0.75, 4000, { at: 400, opensMs: 1500, glow: 0.4 }),
+    lightUp("targets", 0.9, 2.5, 3600),
   ]),
 
   darkvision: enchant(paint("#c8f0dc", "#1c1a38", "#2e3050", "#05050c"), [cast("mist-in", 0.4), say("missile-note", "targets", 0.35, { at: 1400 })], [

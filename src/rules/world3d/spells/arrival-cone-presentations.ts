@@ -15,8 +15,8 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ]),
   "find-steed": buildArrival(paint("#fffaf0", "#e9dfca", "#c79a4e", "#5a4a34"), "radiant-hit", [
     puff("mist", "center", 1.3, 2300, 420, { swirl: 4, strength: 0.6 }), lightUp("center", 2.4, 6, 1400),
-    limb("horse", "hide", "center", 2.3, 4800, { at: 350, opensMs: 1200, turn: 0.5, glow: 0.3 }),
-    ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "swirl", 60, 3, { lasts: 2100, pull: -0.5, tint: "core" }),
+    limb("horse", "hide", "center", 2.3, 4800, { at: 250, opensMs: 1300, turn: 0.5, glow: 0.5, palette: paint("#fffaf0", "#b3aea6", "#c4a06a", "#2b2826") }),
+    ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), ...[0, 900].map((at) => burst("center", "rise", 34, 0.9, { at, lasts: 1900, pull: -0.35, size: 0.045, tint: "body" })), puff("mist", "center", 0.9, 2400, 400, { at: 500, swirl: 1.2, strength: 0.6 }),
     { ...lightUp("center", 1.8, 5, 500), at: 1550 }, { ...leave("dust", "center", 1.6, 3000, 300), at: 1500 },
   ]),
   "flock-of-familiars": buildArrival(paint("#fffaf0", "#b8987a", "#5d6a80", "#2b2420"), "spirits-rise", [
@@ -65,8 +65,9 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
     puff("jet", "center", null, 620, 420, { strength: 0.12 }), spray(120, 420, { pull: 8, size: 0.04 }), leave("slick", "center", null, 3600, 520),
     ...[500, 1100, 1700].map((at) => onHit(toss("grain", "targets", "rise", 12, 0.7, 0.022, { at, lasts: 1200, pull: 0.2 }))),
   ]),
-  "frost-fingers": buildFan(FROST, [say("frost-gather", "source", 0.75)], [
-    spray(170, 260, { tint: "core", size: 0.022 }), puff("frost", "center", null, 900, 280, { strength: 0.6 }), leave("frost", "center", null, 2600, 320),
+  "frost-fingers": buildFan(paint("#f6f8fa", "#d2dae0", "#93a2ae", "#4f5f6c"), [say("frost-gather", "source", 0.75)], [
+    puff("chill", "center", null, 1700, 420, { strength: 0.85 }), spray(90, 420, { tint: "core", size: 0.016, pull: 2.5 }), leave("frost", "center", null, 4200, 900),
+    onHit(toss("grain", "targets", "fan", 16, 1.4, 0.03, { at: 260, lasts: 900, pull: 4, tint: "core" })),
   ]),
   "rimes-binding-ice": buildFan(paint("#eaf6ff", "#8fc4f0", "#3f7fc4", "#3a5a78"), [say("frost-gather", "source", 0.85), say("ice-settle", "center", 0.45, { at: 480 }), say("weave-hold", "targets", 0.4, { at: 480, when: "hit" })], [
     puff("frost", "center", null, 1300, 480, { strength: 0.4 }), { kind: "crystals", from: "impact", at: 0, lasts: 3600, opensMs: 480, amount: 60, size: 0.16 },

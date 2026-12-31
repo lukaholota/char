@@ -36,9 +36,9 @@ export const ZONE_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     rune("sigil", "center", 1.6, 6, 2), leave("scorch", "center", 1.6, 4600, 700), burst("center", "inward", 40, 1.2, { lasts: 1300, pull: 0, tint: "core" }), burst("center", "rise", 60, 1.4, { at: 500, lasts: 2600, pull: -0.5, size: 0.03, tint: "edge" }), leave("ring", "center", 1.6, 900, 700),
   ]), say("shield-glass", "center", 0.35, { at: 900 })),
   "healing-spirit": hear(buildZone(paint("#fff8e6", "#e6d3a0", "#7fae52", "#3a3420"), "spirits-rise", [
-    puff("mist", "center", null, 5200, 900, { swirl: 0.5, strength: 0.4 }), summon("bear", "spirit", "center", 1.05, 5000, { at: 250, opensMs: 1000, aside: 1.05, turn: -0.5, glow: 0.5 }),
-    toss("petal", "center", "swirl", 34, 1.2, 0.07, { lasts: 4000, pull: -0.2, tint: "core" }), ...[900, 2300].map((at) => burst("center", "rise", 30, 0.8, { at, lasts: 2000, pull: -0.3, size: 0.034, tint: "core" })), ...[900, 2300].map((at) => ({ ...lightUp("center", 1.6, 4, 900), at })),
-    grow("flower", "center", 9, 0.26, 0.7, 5200, { sown: "patch", opensMs: 1400, glow: 0.5 }), leave("roots", "center", null, 5200, 900),
+    puff("mist", "center", null, 5200, 900, { swirl: 0.5, strength: 0.4 }), summon("bear", "wisp", "center", 1.05, 5000, { at: 250, opensMs: 1200, aside: 1.05, turn: -0.5, glow: 0.6, palette: paint("#fff4d6", "#f2e2b4", "#a8c07c", "#3a3420") }),
+    ...[900, 2300].map((at) => burst("center", "rise", 30, 0.8, { at, lasts: 2000, pull: -0.3, size: 0.02, tint: "core" })), ...[900, 2300].map((at) => ({ ...lightUp("center", 1.6, 4, 900), at })),
+    leave("roots", "center", null, 5200, 900),
   ]), say("heal-breath", "center", 0.45, { at: 900 })),
   "hunger-of-hadar": hear(buildZone(paint("#3b3150", "#171024", "#0c0814", "#020103"), "mock-voice", [
     puff("murk", "center", null, 6200, 3200, { swirl: -0.5, strength: 1.4 }), toss("grain", "center", "inward", 70, 1.4, 0.026, { lasts: 1800, pull: 0, tint: "core" }), leave("frost", "center", null, 3800, 1500),

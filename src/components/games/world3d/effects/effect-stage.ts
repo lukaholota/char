@@ -20,6 +20,7 @@ import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
 import { EffectGlobes } from "./effect-globes";
 import { EffectWhirlpools } from "./effect-whirlpools";
+import { EffectMires } from "./effect-mires";
 import { EffectGusts } from "./effect-gusts";
 import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
@@ -46,11 +47,12 @@ import { SceneDepth } from "./scene-depth";
 const FLASH_MAPS = 6;
 const SAME_FLASH_PLACE = 0.4;
 const OWN_REACH = 1.1;
+const NEARBY_METERS = 6;
 const FOOT = 0.3048;
 /// Один показ на сцені: коли почався, звідки, куди й на що перетворено подію.
 export type EffectBase = Pick<WorldBase, "stage" | "crew" | "quality" | "isCalm" | "wake">;
 export type EffectShow = {
-  cue: EffectCue; schedule: EffectSchedule; startAt: number; from: Vector3; findPalm: () => Vector3; origin: Vector3; towards: Vector3; center: Vector3; volume: SpellVolume | null; reach: ReachMap | null;
+  cue: EffectCue; schedule: EffectSchedule; startAt: number; from: Vector3; findPalm: () => Vector3; findNearby: () => Vector3[]; origin: Vector3; towards: Vector3; center: Vector3; volume: SpellVolume | null; reach: ReachMap | null;
   marks: readonly { target: EffectTarget | null; point: Vector3; impactAt: number }[];
   palette: EffectPalette; colors: Record<keyof EffectPalette, Color>; roll: () => number; isCalm: boolean;
 };
@@ -84,6 +86,7 @@ export class EffectStage {
   readonly breakers: EffectBreakers;
   readonly globes: EffectGlobes;
   readonly whirlpools: EffectWhirlpools;
+  readonly mires: EffectMires;
   readonly gusts: EffectGusts;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
@@ -126,7 +129,7 @@ export class EffectStage {
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
     this.plants = new EffectPlants(this.clock, shared, this.depth, this.noise);
-    this.surfaces = new EffectSurfaces(this.clock, shared, this.noise, base.isCalm);
+    this.surfaces = new EffectSurfaces(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
@@ -140,6 +143,7 @@ export class EffectStage {
     this.breakers = new EffectBreakers(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.globes = new EffectGlobes(this.clock, shared, this.depth, this.noise);
     this.whirlpools = new EffectWhirlpools(this.clock, shared, this.depth, this.noise);
+    this.mires = new EffectMires(this.clock, shared, this.depth, this.noise);
     this.gusts = new EffectGusts(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
@@ -268,6 +272,14 @@ export class EffectStage {
     return this.base.crew.list().filter((actor) => near(actor) < OWN_REACH).sort((left, right) => near(left) - near(right))[0] ?? null;
   }
 
+  /// Груди всіх, хто стоїть поруч із тим, хто в цій точці, крім нього самого.
+  listNearby(point: Vector3): Vector3[] {
+    const own = this.findActor(point);
+    return this.base.crew.list()
+      .filter((actor) => actor !== own && Math.hypot(actor.spot.x - point.x, actor.spot.z - point.z) < NEARBY_METERS)
+      .map(({ spot, figure }) => spot.clone().setY(spot.y + figure.height * 0.65));
+  }
+
   findHead(point: Vector3): Vector3 {
     const actor = this.findActor(point);
     return actor ? actor.spot.clone().setY(actor.spot.y + actor.figure.height * 0.9) : point.clone().setY(point.y + 0.3);
@@ -355,7 +367,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.breakers, this.globes, this.whirlpools, this.gusts, this.blocks, this.rifts];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.breakers, this.globes, this.whirlpools, this.mires, this.gusts, this.blocks, this.rifts];
   }
 
   private listMeshes() {

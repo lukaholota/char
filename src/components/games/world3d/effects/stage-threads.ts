@@ -1,12 +1,16 @@
-import { Vector3 } from "three";
+import { MathUtils, Vector3 } from "three";
 import type { ThreadStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { ThreadMotion, ThreadPath, ThreadShape } from "./effect-threads";
+import { findChestFront } from "./stage-props";
 import { isWanted, listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
+/// Наскільки штрихи відступають від сторінки в бік читача.
+const PAGE_SKIN = -0.035;
+const smoothstep = (value: number, from: number, to: number) => MathUtils.smoothstep(value, from, to);
 /// Та сама частка життя, на якій у VERTEX ламаються burst і draw.
 const TORN_AT = 0.62;
 const TURN = Math.PI * 2;
@@ -20,20 +24,29 @@ const LIMBS = [["upperarm", "lowerarm", "hand"], ["thigh", "calf", "foot"]] as c
 const LIMB_REACH = [0.075, 0.105];
 const GROWN_METERS = 1.8;
 const LIMB_TURNS = [3, 3.5];
+const LOOP_GAP = 0.13;
+/// Рука з рукавом і груди з одягом, від осі, у метрах дорослого.
+const ARM_THICK = 0.065;
+const CHEST_DEEP = 0.2;
+/// Груди випинаються вперед від лінії плечей.
+const CHEST_AHEAD = 0.05;
 
 export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadStep) {
   if (step.way === "hand") return reachFromHand(stage, show, step);
   if (step.way === "links") return linkTargets(stage, show, step);
   for (const { at, when } of listSpots(show, step)) {
-    if (step.way === "net") holdLimbs(stage, show, step, at, when);
+    if (step.way === "claws") growClaws(stage, show, step, at, when);
+    else if (step.way === "script") writeScript(stage, show, step, at, when);
+    else if (step.way === "net") holdLimbs(stage, show, step, at, when);
     else if (step.way === "spokes" || step.way === "brow") tearOut(stage, show, step, at, when);
+    else if (step.way === "rings") stage.wait(when, () => listLoops(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when)));
     else listShapes(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when));
   }
 }
 
 function spin(stage: EffectStage, { colors, isCalm }: EffectShow, step: ThreadStep, shape: ThreadShape, bornAt: number, motion: ThreadMotion = step.motion): number {
   return stage.threads.spin({
-    ...shape, colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
+    ...shape, colors: step.way === "claws" ? { core: colors.edge, body: colors.dark } : step.way === "script" ? { core: colors.body, body: colors.body } : colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
     motion: isCalm && motion === "pull" ? "grow" : motion, pulse: isCalm ? 0 : step.pulse, snaps: Boolean(step.snaps) && !isCalm, glow: step.glow,
   });
 }
@@ -77,17 +90,17 @@ function linkTargets(stage: EffectStage, show: EffectShow, step: ThreadStep) {
   });
 }
 
-function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, at: Vector3): ThreadShape[] {
+function listShapes(stage: EffectStage, { roll, origin }: EffectShow, step: ThreadStep, at: Vector3): ThreadShape[] {
   const floor = stage.findFloor(at);
   const body = step.tall === undefined ? findBodySpot(stage, at, step.on) : floor.clone().addScaledVector(UP, step.tall);
   const list = (build: (index: number) => ThreadShape) => Array.from({ length: step.count }, (_, index) => build(index));
   if (step.way === "knot") return list((index) => ({ path: [body, body, body, body], coil: { radius: step.radius, turns: 0, phase: (index / step.count) * TURN }, isKnot: true }));
-  if (step.way === "coil") return list((index) => ({ path: hang(floor.clone().setY(floor.y + 0.06), body, 0, 0), coil: { radius: step.radius, turns: step.tall === undefined ? COIL_TURNS : step.tall / ROPE_PITCH, phase: (index / step.count) * TURN } }));
-  if (step.way === "rings") return list((index) => {
-    const lean = new Vector3(roll() - 0.5, 4, roll() - 0.5).normalize().multiplyScalar(0.012);
-    const middle = body.clone().addScaledVector(UP, (index - (step.count - 1) / 2) * 0.13);
-    return { path: hang(middle, middle.clone().add(lean), 0, 0), coil: { radius: step.radius, turns: 1.02, phase: roll() * TURN } };
+  if (step.way === "lean") return list(() => {
+    const from = body.clone().add(scatter(roll, BODY_SPREAD * 3));
+    const to = from.clone().add(new Vector3(origin.x - from.x, 0, origin.z - from.z).setLength(step.radius * (0.6 + roll() * 0.8)));
+    return { path: hang(from, to, step.sag * (roll() - 0.3), (roll() - 0.5) * 0.4), coil: { ...STRAIGHT, phase: roll() * TURN } };
   });
+  if (step.way === "coil") return list((index) => ({ path: hang(floor.clone().setY(floor.y + 0.06), body, 0, 0), coil: { radius: step.radius, turns: step.tall === undefined ? COIL_TURNS : step.tall / ROPE_PITCH, phase: (index / step.count) * TURN } }));
   return list((index) => {
     const turn = (index / step.count) * TURN + roll() * 0.5;
     const peg = stage.findFloor(new Vector3(floor.x + Math.cos(turn) * step.radius, at.y, floor.z + Math.sin(turn) * step.radius));
@@ -95,6 +108,40 @@ function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, 
     const [from, to] = step.way === "ground" ? [knot, peg] : [peg, knot];
     return { path: hang(from, to, step.sag, (roll() - 0.5) * 0.2), coil: { ...STRAIGHT, phase: roll() * TURN } };
   });
+}
+
+/// Петлі лягають на тіло: кожна міряє ширину рук і тулуба на своїй висоті. Без людського скелета — коло step.radius.
+function listLoops(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, at: Vector3): ThreadShape[] {
+  const figure = stage.findActor(at)?.figure;
+  const body = findBodySpot(stage, at, step.on);
+  return Array.from({ length: step.count }, (_, index) => {
+    const lean = new Vector3(roll() - 0.5, 2.4, roll() - 0.5).normalize().multiplyScalar(0.012);
+    const level = body.clone().addScaledVector(UP, (index - (step.count - 1) / 2) * LOOP_GAP);
+    const fit = figure ? fitLoop(figure, level) : null;
+    const middle = fit?.middle ?? level;
+    return { path: hang(middle, middle.clone().add(lean), 0, 0), coil: { radius: fit?.radius ?? step.radius, turns: 1.02, phase: roll() * TURN, flat: fit?.flat } };
+  });
+}
+
+function fitLoop({ findJoint, height }: CrewActor["figure"], level: Vector3) {
+  const [chest, ...arms] = ["spine_03", ...["l", "r"].flatMap((side) => LIMBS[0].map((name) => `${name}_${side}`))].map((name) => findJoint?.(name)?.spot);
+  if (!chest || arms.some((spot) => !spot)) return null;
+  const spots = arms as Vector3[], scale = height / GROWN_METERS;
+  const [left, right] = [spots.slice(0, 3), spots.slice(3)].map((chain) => findAtHeight(chain, level.y));
+  const across = right.clone().sub(left).setY(0);
+  const ahead = new Vector3(-across.z, 0, across.x).normalize();
+  const middle = left.clone().lerp(right, 0.5).lerp(chest, 0.5).setY(level.y).addScaledVector(ahead, CHEST_AHEAD * scale);
+  const reach = Math.max(...[left, right].map((spot) => Math.abs(spot.clone().sub(middle).dot(ahead))));
+  const radius = across.length() / 2 + ARM_THICK * scale;
+  const deep = Math.min(radius, Math.max(CHEST_DEEP * scale, reach + ARM_THICK * scale));
+  return { middle, radius, flat: { yaw: Math.atan2(ahead.x, ahead.z), share: 1 - deep / radius } };
+}
+
+/// Місце руки на цій висоті; вище плеча — плече, нижче кисті — кисть.
+function findAtHeight([shoulder, elbow, hand]: Vector3[], y: number): Vector3 {
+  const [from, to] = y > elbow.y ? [shoulder, elbow] : [elbow, hand];
+  const drop = from.y - to.y;
+  return from.clone().lerp(to, drop > 0.01 ? Math.min(1, Math.max(0, (from.y - y) / drop)) : 0);
 }
 
 /// spokes — вістря з осі тулуба на всі боки, brow — пасма з чола вгору й убік; тримаються тіла, доки не зламаються.
@@ -109,15 +156,63 @@ function tearOut(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vec
       const rise = isBrow ? 0.35 + show.roll() * 0.9 : ((index * 0.618) % 1) * 1.5 - 0.55;
       const way = new Vector3(Math.cos(turn), rise, Math.sin(turn)).normalize();
       const from = heart.clone().addScaledVector(way, isBrow ? 0.07 : 0.02).addScaledVector(UP, isBrow ? 0.1 : way.y * 0.22);
-      const to = from.clone().addScaledVector(way, step.radius * (0.6 + show.roll() * 0.5));
+      const to = from.clone().addScaledVector(way, step.radius * (isBrow ? 0.35 + show.roll() * 0.65 : 0.6 + show.roll() * 0.5));
       const coil = { radius: isBrow ? step.radius * 0.2 : 0, turns: isBrow ? 1.6 : 0, phase: show.roll() * TURN };
       const path = hang(from, to, isBrow ? -0.12 : 0.02, (show.roll() - 0.5) * (isBrow ? 0.3 : 0.08));
-      return { path, index: spin(stage, show, { ...step, snaps: true, width: step.width * (0.7 + show.roll() * 0.6) }, { path, coil }, when, isBrow ? "draw" : "burst") };
+      return { path, index: spin(stage, show, { ...step, snaps: true, width: step.width * (isBrow ? 0.3 + show.roll() * 0.35 : 0.7 + show.roll() * 0.6) }, { path, coil }, when, isBrow ? "draw" : "burst") };
     });
     stage.follow({ until: when + (step.lasts / 1000) * TORN_AT, step: () => {
       const moved = findHeart().sub(heart);
       const carry = (spot: Vector3) => spot.clone().add(moved);
       torn.forEach(({ path: [from, near, far, to], index }) => stage.threads.bend(index, [carry(from), carry(near), carry(far), carry(to)]));
+    } });
+  });
+}
+
+const FINGERS = ["thumb", "index", "middle", "ring", "pinky"];
+/// Від останнього суглоба до нігтя, частка попередньої фаланги.
+const NAIL_SHARE = 0.8;
+
+/// Кігті тримаються пальців тієї руки, що простягнута вперед.
+function growClaws(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vector3, when: number) {
+  stage.wait(when, () => {
+    const figure = stage.findActor(at)?.figure;
+    if (!figure?.findJoint) return;
+    const find = (bone: string) => figure.findJoint!(bone)!.spot;
+    const side = find("hand_l").sub(at).dot(show.towards) > find("hand_r").sub(at).dot(show.towards) ? "l" : "r";
+    const findClaws = () => FINGERS.map((finger): ThreadPath => {
+      const knuckle = find(`${finger}_03_${side}`);
+      const along = knuckle.clone().sub(find(`${finger}_02_${side}`));
+      const tip = knuckle.clone().addScaledVector(along, NAIL_SHARE);
+      const way = along.normalize();
+      const reach = (share: number, drop: number) => tip.clone().addScaledVector(way, step.radius * share).addScaledVector(UP, -step.radius * drop);
+      return [knuckle, reach(0.3, -0.12), reach(0.75, 0.05), reach(1, 0.45)];
+    });
+    const claws = findClaws().map((path) => spin(stage, show, step, { path, coil: { ...STRAIGHT, phase: show.roll() * TURN } }, when, "burst"));
+    stage.follow({ until: when + step.lasts / 1000, step: () => findClaws().forEach((path, index) => stage.threads.bend(claws[index], path)) });
+  });
+}
+
+/// Штрихи пишуться на сторінці, здіймаються й плутаються над нею, а тоді лягають назад рівними рядками.
+function writeScript(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vector3, when: number) {
+  stage.wait(when, () => {
+    const actor = stage.findActor(at);
+    if (!actor) return;
+    const page = findChestFront(actor);
+    const { roll } = show;
+    const place = (spot: Vector3) => spot.clone().applyQuaternion(page.turn).add(page.spot);
+    const strokes = Array.from({ length: step.count }, (_, row) => {
+      const height = (0.5 - (row + 0.5) / step.count) * step.radius * 1.2;
+      const line = [0, 1, 2, 3].map((part) => new Vector3((part / 3 - 0.5) * step.radius, height, PAGE_SKIN));
+      const tangle = line.map(() => new Vector3((roll() - 0.5) * step.radius * 1.3, (roll() * 1.7 - 0.2) * step.radius, PAGE_SKIN - roll() * 0.08));
+      const findPath = (lifted: number) => line.map((home, part) => place(home.clone().lerp(tangle[part], lifted))) as unknown as ThreadPath;
+      return { findPath, index: spin(stage, show, step, { path: findPath(0), coil: { ...STRAIGHT, phase: roll() * TURN } }, when) };
+    });
+    if (show.isCalm) return;
+    stage.follow({ until: when + step.lasts / 1000, step: (now) => {
+      const share = (now - when) / (step.lasts / 1000);
+      const lifted = smoothstep(share, 0.12, 0.38) - smoothstep(share, 0.58, 0.82);
+      strokes.forEach(({ findPath, index }) => stage.threads.bend(index, findPath(lifted)));
     } });
   });
 }

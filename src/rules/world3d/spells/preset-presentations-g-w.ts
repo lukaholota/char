@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, react, lick, figure } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
@@ -32,7 +32,7 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   /// Тіло кипить листям, пірʼям і шерстю, доки не стане іншим.
   "polymorph": present("body", WILD, [
     gather(0.16, 14), onHit(toss("leaf", "targets", "swirl", 60, 2.6, 0.13, { lasts: 1900, pull: 0, tint: "edge" })), onHit(puff("mist", "targets", 1.3, 1900, 380, { swirl: 3, strength: 0.8 })),
-    onHit(summon("bear", "hide", "targets", 2.15, 4000, { at: 300, opensMs: 1000, glow: 0.1 })), onHit(toss("grain", "targets", "inward", 60, 2, 0.05, { lasts: 900, pull: 0, tint: "dark" })),
+    onHit(summon("bear", "hide", "targets", 2.15, 4000, { at: 300, opensMs: 1000, glow: 0.1 })), onHit(react("vanish", 1, 3300, { at: 500 })), onHit(toss("grain", "targets", "inward", 60, 2, 0.05, { lasts: 900, pull: 0, tint: "dark" })),
     onHit({ ...leave("dust", "targets", 1.8, 3000, 300), at: 1250 }), onHit(toss("feather", "targets", "ball", 24, 2.2, 0.13, { at: 1300, lasts: 2300, pull: 1.6 })),
   ], [say("spirits-rise", "targets", 0.5), say("veil-fall", "targets", 0.45, { at: 420 }), say("heavy-thump", "targets", 0.6, { at: 1250, when: "hit" })]),
   "prestidigitation": present("touch", paint("#fff4fb", "#f0a0d0", "#6ac0e0", "#2c1c34"), [
@@ -56,14 +56,32 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   ], "curse"),
   /// Сплеск думки на всю сферу, а по головах довго бігають розряди.
   "synaptic-static": present("burst", paint("#e8c6ff", "#8a3f9c", "#4a1c68", "#140a1e"), [
-    gather(0.2, 18), puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }), figure("nerves", "center", 5.8, 1500), burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.03 }), onHit({ kind: "slash", from: "impact", at: 120, lasts: 1500, form: "arcs", size: 0.8 }), leave("ring", "center", null, 760), lightUp("center", 1.6, 9, 420),
-  ], [say("psychic-hit", "center", 0.85), say("spark-hit", "center", 0.5, { at: 120 })]),
+    gather(0.2, 18),
+    puff("murk", "center", null, 1500, 260, { swirl: 1.4, strength: 0.14 }),
+    burst("center", "ball", 90, 12, { opensMs: 260, lasts: 760, pull: 0, size: 0.022 }),
+    ...[120, 620, 1150, 1650, 2150].map((at) => onHit({ kind: "beam", from: "impact", at, lasts: 450, path: "jagged", along: "targets", width: 0.022, branches: 3 })),
+    onHit(lick("bright", "targets", 7, 0.09, 0.07, 2300, { at: 250, on: "head" })),
+    onHit(thread("knot", "targets", 5, 0.015, 2000, { at: 500, on: "head", radius: 0.25, glow: 1.5, opensMs: 200, pulse: 1 })),
+    onHit(react("flinch", 0.8, 350, { at: 1500 })),
+    onHit(react("shake", 1, 1500, { at: 200 })),
+    lightUp("center", 1.6, 9, 420),
+  ], [say("psychic-hit", "center", 0.85), say("spark-hit", "center", 0.5, { at: 120 }), say("spark-hit", "center", 0.4, { at: 620 })]),
   /// Голос гримить, пил стрибає з каміння, двері грюкають.
   "thaumaturgy": speak(TOLD, 7, [say("thunder-hit", "source", 0.6), say("door-open", "source", 0.5, { at: 350 })], [
     ...[0, 260, 520].map((at) => toss("grain", "source", "fan", 30, 2.4, 0.04, { at, lasts: 700, pull: 9, tint: "edge" })), leave("dust", "source", 1.7, 2600, 300), lightUp("source", 2.4, 7, 900), burst("source", "rise", 24, 1.8, { lasts: 1100, pull: -0.4 }),
   ]),
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
-    gather(0.16, 14), figure("rays", "source", 1.52, 1100), burst("center", "ball", 50, 5, { opensMs: 260, lasts: 700, pull: 0, size: 0.03 }), leave("light", "center", null, 1700, 260), onHit(burst("targets", "rise", 26, 1.6, { lasts: 1100, pull: -0.4, tint: "core" })), lightUp("center", 1.6, 5, 500),
+    gather(0.16, 14),
+    figure("rays", "source", 1.52, 1100),
+    lightUp("source", 4.5, 5, 600),
+    burst("source", "ball", 70, 3.2, { lasts: 520, pull: 0, size: 0.04, tint: "body" }),
+    leave("ring", "source", 1.6, 900),
+    leave("light", "source", 1.5, 800),
+    onHit(figure("rays", "targets", 0.8, 800, { at: 300 })),
+    onHit(lick("bright", "targets", 14, 0.28, 0.18, 800, { at: 300 })),
+    onHit(lightUp("targets", 3.4, 2.4, 500, { at: 300 })),
+    onHit(react("flinch", 0.9, 350, { at: 320 })),
+    onHit({ ...leave("scorch", "targets", 1, 1900, 250), at: 700 }),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };

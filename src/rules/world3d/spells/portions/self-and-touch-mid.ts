@@ -12,13 +12,9 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     burst("targets", "inward", 40, 2, { at: 800, lasts: 1200, pull: 0, size: 0.035, tint: "core" }),
     react("flinch", 0.6, 300, { at: 600 }),
   ]),
-  commune: stage("aura", paint("#fffaf0", "#f6d46a", "#b0862a", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
-    puff("pillar", "source", 0.35, 3600, 180, { from: "start", strength: 0.06, swirl: 0 }),
-    leave("light", "source", 0.8, 3400),
-    ...[350, 900, 1450].flatMap((at) => [
-      later(at, burst("source", "rise", 26, 1.4, { lasts: 900, pull: -0.4, size: 0.035, tint: "core" })),
-      lightUp("source", 1.4, 3, 260, { at }),
-    ]),
+  commune: stage("aura", paint("#fffaf0", "#ffd878", "#e0a03c", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
+    puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 3.6, swirl: 0 }),
+    ...[100, 700, 1300].map((at) => later(at, lightUp("source", 1.6, 4, 520))),
   ]),
   "commune-with-nature": stage("aura", paint("#d8e0a8", "#5c7434", "#4a3a1c", "#1c1408"), [say("step-grass", "source", 0.6), say("weave-hold", "source", 0.4, { at: 600 })], [
     leave("roots", "source", 3.4, 4400, 900),
@@ -62,11 +58,10 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(500, lightUp("source", 1.4, 4, 1800)),
   ]),
   "fount-of-moonlight": stage("aura", paint("#f8fcff", "#bcdcff", "#5c8ce0", "#1c2848"), [say("mist-out", "source", 0.45), say("step-puddle", "source", 0.5, { at: 500 })], [
-    leave("pool", "source", 1.5, 3600),
-    overgrow("whole", "body", 0.2, 3200, { place: "source", at: 200, course: "up", opensMs: 800, glow: 1 }),
-    burst("source", "rise", 40, 2, { at: 300, lasts: 2600, pull: 1.6, size: 0.025, tint: "body" }),
-    puff("glow", "source", 0.5, 2800, 400, { swirl: 0.8, strength: 0.3 }),
-    lightUp("source", 1.8, 5, 2600),
+    puff("shaft", "source", 0.5, 4200, 900, { form: "well", tall: 2.2, strength: 9, swirl: 0 }),
+    leave("pool", "source", 1.3, 4200, 900), lightUp("source", 0.35, 2.6, 3600),
+    burst("hand", "inward", 40, 0.5, { at: 700, lasts: 900, pull: 0, size: 0.012, tint: "body" }),
+    puff("shaft", "hand", 0.15, 3300, 500, { at: 900, form: "well", tall: 0.55, strength: 20, glow: 0.4, swirl: 0 }), lightUp("hand", 1.1, 1.8, 3300, { at: 900 }),
   ]),
   "guardian-of-nature": stage("aura", paint("#f4ffc8", "#b8a03c", "#5c8a2c", "#241c0c"), [say("heavy-thump", "source", 0.5, { at: 300 }), say("spirits-rise", "source", 0.4)], [
     puff("mist", "source", 1, 2900, 600, { strength: 0.12, swirl: 1.5 }),

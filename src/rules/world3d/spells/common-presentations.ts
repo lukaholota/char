@@ -1,6 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, PILLAR_FALLS, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume, overgrow, stream, shine, breath } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -11,6 +10,7 @@ const splashAcid = (place: "targets" | "center", size: number): readonly EffectS
 /// Мутна зелена рідина, а не світло.
 /// Дві краплі зливаються дорогою, тож летять найдовше, як дозволяє кидок.
 const ACID_DROPS: EffectStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "drops", width: 0.135, tailMs: 60, metersPerSecond: 9, minMs: 420, maxMs: 450, gapMs: 60 };
+const FROST_PACE = { minMs: 240, maxMs: 380 };
 
 /// Найуживаніші закляття обох редакцій: рядок таблиці міняє лише колір, розмір і ритм.
 export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -27,26 +27,39 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "color-spray": buildSpray(paint("#ffe36e", "#ff5fae", "#4fc3ff", "#3a3350"), "frost", "arcane-hit", ["core", "body", "edge"]),
   "fire-bolt": buildBolt({ ...FIRE_BOLT, width: 0.09, tailMs: 260, form: "fan", after: [25, 55, 85].map((at) => ({ ...fly("wander", "dart", 0.022, 160, 52), at })) }),
   "scorching-ray": buildBolt({ ...FIRE_BOLT, width: 0.055, tailMs: 380, speed: 64, gapMs: 210 }),
-  "ray-of-frost": buildBolt({ palette: FROST, head: "dart", width: 0.085, tailMs: 460, speed: 46, cloud: "frost", form: "ball", launch: "frost-gather", hit: "frost-hit", after: [{ kind: "crystals", from: "impact", at: 0, lasts: 1400, opensMs: 150, amount: 9, size: 0.95, course: "path", breaks: true, when: "hit" }, { ...leave("frost", "targets", 1.3, 2600), when: "hit" }] }),
+  "ray-of-frost": present("projectile", paint("#eaf7ff", "#8cc6e6", "#6fa9c8", "#5d7c90"), [
+    gather(0.1, 12), stream("bright", 0.06, 650, 30, FROST_PACE), fly("straight", "shaft", 0.2, 650, 30, FROST_PACE), { ...fly("wander", "shaft", 0.1, 650, 30, FROST_PACE), at: 40 },
+    onHit(puff("mist", "targets", 1, 900, 110, { strength: 1 })), onHit(burst("targets", "fan", 40, 4.6)), toss("grain", "targets", "ball", 60, 5, 0.05, { lasts: 900, pull: 7, tint: "core", when: "hit" }),
+    onHit(overgrow("islands", "body", 0.85, 2300, { opensMs: 160, glow: 0.3 })), onHit(puff("mist", "targets", 0.55, 1600, 300, { at: 350, swirl: 0.2, strength: 0.5 })), react("flinch", 0.7),
+  ], [{ name: "frost-gather", from: "flight", at: 0, gain: 0.5, place: "source" }, say("frost-hit", "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 170),
   "guiding-bolt": buildBolt({ palette: RADIANT, head: "dart", width: 0.13, tailMs: 420, speed: 44, cloud: "glow", meters: 0.95, form: "swirl", launch: "spell-pass", hit: "radiant-hit", after: [{ ...circle("crown", "targets", 0.36, 0, 2, 2200), when: "hit" }] }),
   "poison-spray": buildShot(POISON, [0, 40, 80].map((at) => ({ ...fly("wander", "shaft", 0.2, 320, 14), at })), "mist-out", [
     puff("murk", "hand", 0.35, 650, 140, { from: "flight", swirl: 1.5, strength: 1 }),
     onHit(puff("mist", "targets", 0.9, 800, 160, { strength: 1 })), onHit(burst("targets", "fan", 34, 4.6)),
   ], [say("acid-hit", "targets", 0.75, { when: "hit" })]),
   "acid-splash": buildBolt({ palette: ACID, head: "dart", width: 0.09, tailMs: 200, speed: 26, gapMs: 40, cloud: "mist", meters: 0.6, form: "fan", launch: "spell-pass", hit: "acid-hit", after: [ACID_DROPS, onHit(leave("slick", "targets", 1, 3000, 160)), ...splashAcid("targets", 0.62).map(onHit)] }),
-  "sacred-flame": present("pillar", RADIANT, [
-    gather(0.14, 12), { kind: "slash", from: "impact", at: -SHAFT_FALLS_MS, lasts: 900 + SHAFT_FALLS_MS, form: "shaft", size: 1.1, when: "hit" },
-    burst("targets", "rise", 40, 2.4, { lasts: 1000, pull: -1.2, when: "hit" }), puff("glow", "targets", 0.8, 800, 160, { strength: 0.5, when: "hit" }), leave("light", "targets", 1, 1100, 160), lightUp("targets", 2.4, 4, 700),
+  "sacred-flame": present("pillar", paint("#ffe2c8", "#ff9a3c", "#d96a1e", "#6a4a1e"), [
+    gather(0.14, 12), stream("bright", 0.12, 900, 26, { course: "fall", minMs: 300, maxMs: 300 }), onHit(lick("bright", "targets", 18, 0.45, 0.3, 1100, { at: 60, on: "shoulders" })),
+    onHit(lick("bright", "targets", 14, 0.35, 0.22, 1500, { at: 380 })), onHit(lick("bright", "targets", 16, 0.4, 0.5, 1500, { at: 1000, on: "feet" })),
+    onHit(burst("targets", "rise", 26, 0.9, { at: 1500, lasts: 1600, pull: -0.4, size: 0.02 })), onHit(lightUp("targets", 1.4, 2.6, 2600)), react("flinch", 0.5),
   ], [say("radiant-hit", "targets", 0.7, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
-  "moonbeam": buildPillar(MOON, 4200, 0.95, "radiant-hit", [leave("light", "center", null, 4200, 200)]),
+  "moonbeam": present("pillar", MOON, [
+    gather(0.18, 16),
+    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", tall: 8, lean: 0, strength: 1, swirl: 0 }),
+    leave("pool", "center", 1.9, 4200, 200),
+    burst("center", "swirl", 40, 0.35, { lasts: 3600, pull: 0.05, size: 0.018, tint: "core" }),
+    lightUp("center", 1.3, 4, 3600),
+  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
   "web": buildZone(paint("#ffffff", "#d9dde4", "#8d94a3", "#7d828c"), "veil-fall", [drawStrands("web", 96, 0.022)]),
   "entangle": buildZone(paint("#b89a6a", "#6b4a2a", "#3a2614", "#150d06"), "step-grass", [
     drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800), burst("center", "ball", 60, 3, { pull: 12, size: 0.06, tint: "edge", chip: "grain", lasts: 900 }),
     onHit(grow("shoot", "targets", 14, 0.4, 0.35, 4800, { glow: 0, opensMs: 700 })),
   ]),
   "spike-growth": buildZone(paint("#e0c99a", "#8b7442", "#454520", "#1d2110"), "step-grass", [drawStrands("thorns", 230, 0.11), leave("roots", "center", null, 5600, 800)]),
-  "grease": buildZone(paint("#f3e8c4", "#8a7544", "#4a3c1e", "#1a150b"), "acid-hit", [leave("slick", "center", null, 5600, 700)]),
+  "grease": present("zone", paint("#f3e8c4", "#5a4520", "#4a3c1e", "#120d06"), [
+    gather(0.14, 12), leave("slick", "center", null, 5600, 900), pour("pool", "center", 1, 1.3, 5400, { opensMs: 1500, clear: 0.3 }), pour("crown", "center", 3, 0.2, 700, { radius: 0.7, clear: 0.1 }), react("flinch", 0.7, 300, { at: 500 }),
+  ], [say("acid-hit", "center", 0.6)], 240),
   "fog-cloud": buildHaze(paint("#f3f6f8", "#cfd8df", "#97a5b1", "#5f6b76"), "mist", 1.3, "mist-in"),
   "cloudkill": buildZone(paint("#cfd09a", "#74804a", "#38442a", "#12170d"), "mist-in", [
     fume("center", null, 1.7, 6200, { form: "bank", opensMs: 3600, strength: 1.25 }), react("shake", 0.6, 1800, { at: 1300 }),
@@ -82,10 +95,15 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[1250, 1410, 1570].map((at) => toss("grain", "center", "ball", 16, 3, 0.05, { at, lasts: 800, pull: 9, tint: "dark" })), { ...leave("dust", "center", 2.2, 3000, 300), at: 1250 },
     lightUp("center", 2, 6, 1400), leave("roots", "center", 2.2, 4200, 800),
   ]),
-  "spiritual-weapon": present("summon", paint("#eafffb", "#39d9c0", "#12806f", "#06201c"), [
-    gather(0.18, 18), circle("sigil", "center", 0.62, 4, 2, 2600), figure("sword", "center", 0.75, 2400, { motion: "swing", stands: "chest" }),
-    { kind: "slash", from: "impact", at: 700, lasts: 700, form: "cut", size: 1, when: "hit" }, lightUp("center", 2, 5, 1400),
-  ], [say("radiant-hit", "center", 0.65)]),
+  "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
+    gather(0.18, 18),
+    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: 0.3, glow: 0.9, tint: "body", trim: "core" }),
+    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: 0.35, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
+    burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
+    { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
+    react("flinch", 1, 300, { at: 1150 }),
+    lightUp("targets", 2.6, 4, 600, { at: 1150, when: "hit" }),
+  ], [say("radiant-hit", "center", 0.5), say("blunt-hit", "targets", 0.6, { at: 1150, when: "hit" })]),
   "thunderwave": present("burst", THUNDER, [
     gather(0.2, 16),
     { ...wind("front", "source", 2, 4.6, 0.4, 1150, { opensMs: 700, to: 1.15 }), tint: "body" },
@@ -96,7 +114,14 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
-  "mass-healing-word": buildHealing(),
+  /// Слово на видиху: пасма подиху тягнуться від губ заклинача до губ кожного, той вдихає на повні груди, струшується, і засохла кров та бруд лущаться з тіла додолу.
+  "mass-healing-word": present("voice", paint("#fff6ea", "#f0dcb8", "#4a2018", "#1e0d0a"), [
+    gather(0.12, 10), breath("source", "across", 0.5, 1050, { from: "start", at: 120 }),
+    onHit(overgrow("islands", "body", 0.5, 1500, { opensMs: 60, glow: 0 })), onHit(breath("targets", "in", 0.5, 800)), react("shake", 0.3, 650, { at: 600 }),
+    ...[620, 860, 1120].map((at) => onHit(toss("shard", "targets", "ball", 16, 0.9, 0.06, { at, lasts: 1100, pull: 6, tint: "edge" }))),
+    onHit(toss("grain", "targets", "ball", 40, 0.8, 0.032, { at: 700, lasts: 1300, pull: 5, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.7, 1700, 300), at: 1050 }),
+    onHit(breath("targets", "out", 0.4, 900, { at: 1500 })), onHit(lightUp("targets", 1.1, 2.4, 1100, { at: 350 })),
+  ], [say("heal-breath", "source", 0.5, { from: "start", at: 60 }), say("heal-breath", "targets", 0.6)], 650),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };
 
