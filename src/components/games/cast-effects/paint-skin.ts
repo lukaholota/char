@@ -58,21 +58,27 @@ const SURFACES: Record<Matter, (x: number, y: number, noise: ReturnType<typeof b
     return mix(0.4, 1.4, smooth(0.34, 0.68, ridge)) * (0.85 + noise(x * 12, y * 12) * 0.3);
   },
   metal: (x, y, noise) => 0.62 + 1.1 * smooth(0.3, 0, Math.abs(x + y + 0.62 + (noise(x * 2, y * 2) - 0.5) * 0.25)) + 0.55 * smooth(0.16, 0, Math.abs(x + y - 0.75)) + (noise(x * 22, y * 3) - 0.5) * 0.12,
+  /// Суха шкіра: бляклі плями, посічені дрібними тріщинами.
+  aged: (x, y, noise) => {
+    const crack = Math.min(Math.abs(noise(x * 4.5 + 11, y * 4.5) - 0.5), Math.abs(noise(x * 6.5 + 31, y * 6.5 + 2) - 0.5));
+    return (1.05 + (noise(x * 3, y * 3 + 50) - 0.5) * 0.7) * mix(0.3, 1, smooth(0.006, 0.04, crack));
+  },
+  flush: (x, y, noise) => 1 + (noise(x * 4 + 25, y * 4) - 0.5) * 0.6,
 };
-/// Тверда речовина лежить на половині фігури від краю: обличчя лишається своїм.
-const MIDDLE_COVER: Record<Matter, readonly [least: number, from: number, to: number]> = { skin: [0.12, 0.45, 0.78], stone: [0, 0.42, 0.72], bark: [0, 0.42, 0.72], metal: [0, 0.42, 0.72] };
+/// Тверда речовина лежить на половині фігури від краю: обличчя лишається своїм. Вік і кров видно й на обличчі, тож вони лише прозорі.
+const MIDDLE_COVER: Record<Matter, readonly [least: number, from: number, to: number, most: number]> = { skin: [0.12, 0.45, 0.78, 0.96], stone: [0, 0.42, 0.72, 0.96], bark: [0, 0.42, 0.72, 0.96], metal: [0, 0.42, 0.72, 0.96], aged: [0.34, 0.4, 0.85, 0.8], flush: [0.4, 0.2, 0.9, 0.55] };
 
 const readHex = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
 
 /// Від краю до середини острівця: світний свіжий край, руда кірка, темна виїдена яма.
 function growCoat(image: ImageData, { glow, on, matter: kind = "skin", ...coat }: SkinStep, palette: EffectPalette, rise: number, variant: number): ImageData {
-  const noise = buildNoise(variant * 97 + 11), findDepth = PATTERNS[coat.pattern]({ ...coat, on }, noise, variant), [fresh, crust, pit, steel] = [palette.body, palette.edge, palette.dark, "#9aa3ad"].map(readHex), isWeapon = on === "weapon", isHard = kind !== "skin", [leastCover, coverFrom, coverTo] = MIDDLE_COVER[kind], alive = glow * mix(1, 0.25, smooth(0.7, 1, rise));
+  const noise = buildNoise(variant * 97 + 11), findDepth = PATTERNS[coat.pattern]({ ...coat, on }, noise, variant), isFlush = kind === "flush", [fresh, crust, pit, steel] = [palette.body, isFlush ? palette.body : palette.edge, palette.dark, "#9aa3ad"].map(readHex), isWeapon = on === "weapon", isHard = kind !== "skin", [leastCover, coverFrom, coverTo, mostCover] = MIDDLE_COVER[kind], alive = glow * mix(1, 0.25, smooth(0.7, 1, rise));
   for (let index = 0; index < PX * PX; index++) {
     const x = (index % PX + 0.5) / PX * 2 - 1, y = (Math.floor(index / PX) + 0.5) / PX * 2 - 1, far = Math.hypot(x, y), body = isWeapon ? measureBlade(x, y) : smooth(1, 0.965, far);
     if (body <= 0) continue;
     const depth = findDepth(x, y, rise), cover = smooth(0, 0.05, depth), brink = smooth(-0.045, 0.01, depth) * smooth(0.075, 0.015, depth) * alive;
-    const eaten = isHard ? 0.25 : smooth(0.05, 0.42, depth + (noise(x * 13, y * 13) - 0.5) * 0.45), light = SURFACES[kind](x, y, noise) + smooth(0.07, 0, depth) * 0.25;
-    const matter = isWeapon ? Math.max(cover, 0.9) : Math.max(cover * mix(leastCover, 0.96, smooth(coverFrom, coverTo, far + (isHard ? (noise(x * 4 + 60, y * 4) - 0.5) * 0.5 : 0))), brink), bare = isWeapon ? 1 - cover : 0;
+    const eaten = isFlush ? 0 : isHard ? 0.25 : smooth(0.05, 0.42, depth + (noise(x * 13, y * 13) - 0.5) * 0.45), light = SURFACES[kind](x, y, noise) + smooth(0.07, 0, depth) * 0.25;
+    const matter = isWeapon ? Math.max(cover, 0.9) : Math.max(cover * mix(leastCover, mostCover, smooth(coverFrom, coverTo, far + (isHard ? (noise(x * 4 + 60, y * 4) - 0.5) * 0.5 : 0))), brink), bare = isWeapon ? 1 - cover : 0;
     for (let channel = 0; channel < 3; channel++) {
       const shade = mix(mix(crust[channel], pit[channel], eaten * 0.82), steel[channel] * (y < 0 ? 1.12 : 0.7), bare) * light;
       image.data[index * 4 + channel] = Math.min(255, mix(shade, fresh[channel], brink));

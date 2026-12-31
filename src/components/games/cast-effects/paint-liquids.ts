@@ -34,11 +34,20 @@ function planPool({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
     const grown = easeOut(ms / step.opensMs), dries = smooth(step.lasts * 0.7, step.lasts, ms), reach = radius * mix(0.25, 1, grown) * (1 - dries * 0.12), { palette } = matter(1, 1);
     drawFilm(ctx, [rim.map(({ x, y }) => ({ x: anchor.x + x * reach, y: anchor.y + y * reach }))], radius * 0.1, matter(1 - dries, 1));
     if (step.glow) drawGlow(ctx, anchor, reach * 2.4, palette.body, step.glow * (1 - dries));
+    if (step.isMarbled) drawMarble(ctx, anchor, reach, ms, palette, grown * (1 - dries));
     for (const { turn, reach: far, size, late } of bubbles) {
       const life = (ms / 900 + late) % 1;
       drawBubble(ctx, { x: anchor.x + Math.cos(turn) * reach * far, y: anchor.y + Math.sin(turn) * reach * far }, widenThin(ctx, radius * size * (0.4 + life * 0.8), 1.6), palette, smooth(1, 0.85, life) * grown * (1 - dries));
     }
   };
+}
+
+/// Розводи решти барв палітри повільно крутяться в калюжі.
+function drawMarble(ctx: CanvasRenderingContext2D, { x, y }: Spot, reach: number, ms: number, { core, edge, dark }: EffectPalette, alpha: number): void {
+  for (let swirl = 0; swirl < 6; swirl++) {
+    const turn = swirl * 2.4 + ms / 2600, far = reach * (0.2 + (swirl % 3) * 0.2), color = [core, edge, dark][swirl % 3];
+    stampSprite(ctx, findSprite("mist", swirl, [color, color]), { x: x + Math.cos(turn) * far, y: y + Math.sin(turn) * far, size: reach * 1.2, angle: turn + Math.PI / 2, stretch: 0.28, alpha: 0.75 * alpha });
+  }
 }
 
 const LOBES = 11;

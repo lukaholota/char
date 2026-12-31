@@ -7,6 +7,8 @@ interface Breath { from: Spot; to: Spot; size: number; bow: number; seed: number
 
 const WISPS = 7;
 const LIPS_SHARE = 0.72;
+/// Два струмені з ніздрів розходяться, щоб читалися саме двома.
+const SNORT_SPREAD = 0.55;
 /// Подих на зріст людини згори був би за палець завширшки.
 const BREATH_SCALE = 1.7;
 
@@ -14,8 +16,8 @@ const stepAlong = ({ x, y }: Spot, angle: number, far: number): Spot => ({ x: x 
 const aimAt = (from: Spot, to: Spot) => Math.atan2(to.y - from.y, to.x - from.x);
 
 /// Пара, як узимку: вузька біля губ, далі ширшає, рветься на пасма й тане.
-function drawBreath(ctx: CanvasRenderingContext2D, { from, to, size, bow, seed }: Breath, share: number, { edge, body, core }: EffectPalette, isGathering = false): void {
-  const random = createRandom(seed), angle = aimAt(from, to), colors = [mixColors(edge, body, 0.6), mixColors(body, "#eef3f6", 0.55), mixColors(core, "#ffffff", 0.5)];
+function drawBreath(ctx: CanvasRenderingContext2D, { from, to, size, bow, seed }: Breath, share: number, { edge, body, core }: EffectPalette, isGathering = false, glow = 0): void {
+  const random = createRandom(seed), angle = aimAt(from, to), white = 1 - glow, colors = [mixColors(edge, body, 0.6), mixColors(body, "#eef3f6", 0.55 * white), mixColors(core, "#ffffff", 0.5 * white)];
   for (let wisp = 0; wisp < WISPS; wisp++) {
     const [late, reach, aside, spin] = [random() * 0.32, 0.5 + random() * 0.5, random() - 0.5, random()], life = (share - late) / 0.68;
     if (life <= 0 || life >= 1) continue;
@@ -31,7 +33,7 @@ export const paintBreaths: StepPainter<"breath"> = (step, show, seed) => {
   const { palette } = show.presentation;
   return findAnchors(step, show).flatMap((anchor) => Array.from({ length: step.breaths }, (_, index) => ({
     layer: step.course === "across" ? "air" as const : findBodyLayer(anchor), startsAt: anchor.startsAt + index * step.gapMs, lasts: step.lasts,
-    paint: (ctx: CanvasRenderingContext2D, ms: number) => listBreaths(step, show, anchor).forEach((breath, part) => drawBreath(ctx, { ...breath, seed: seed + anchor.index * 31 + index * 7 + part }, ms / step.lasts, palette, step.course === "in")),
+    paint: (ctx: CanvasRenderingContext2D, ms: number) => listBreaths(step, show, anchor).forEach((breath, part) => drawBreath(ctx, { ...breath, seed: seed + anchor.index * 31 + index * 7 + part }, ms / step.lasts, palette, step.course === "in", step.glow)),
   })));
 };
 
@@ -40,6 +42,10 @@ function listBreaths({ course, meters, when }: Parameters<typeof paintBreaths>[0
   if (course === "across") return listMarks(show, when).filter(({ key }) => key !== anchor.key).map((mark) => {
     const angle = aimAt(anchor, mark);
     return { from: stepAlong(anchor, angle, anchor.radius * LIPS_SHARE), to: stepAlong(mark, angle + Math.PI, mark.radius * LIPS_SHARE), size, bow: 0.35 };
+  });
+  if (course === "snort") return [-1, 1].map((side) => {
+    const angle = (anchor.key === show.source?.key || !show.source ? show.towards : aimAt(anchor, show.source)) + side * SNORT_SPREAD, from = stepAlong(anchor, angle, anchor.radius * LIPS_SHARE);
+    return { from, to: stepAlong(from, angle, meters * BREATH_SCALE * findBodyScale(anchor) + anchor.radius * 0.6), size: size * 0.75, bow: side * 0.18 };
   });
   const isSource = anchor.key === show.source?.key, angle = isSource ? show.towards : show.source ? aimAt(anchor, show.source) : -Math.PI / 2, from = stepAlong(anchor, angle, anchor.radius * LIPS_SHARE);
   return [{ from, to: stepAlong(from, angle, meters * BREATH_SCALE * findBodyScale(anchor) + anchor.radius * 0.4), size, bow: 0.12 }];

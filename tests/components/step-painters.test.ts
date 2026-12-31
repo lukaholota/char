@@ -11,7 +11,7 @@ import * as choiceStagings from "@/rules/world3d/spells/choice-stagings";
 import type { ChoiceStaging } from "@/rules/world3d/spells/choice-stagings";
 import type { EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
-import { build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
+import { breath, build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
 import { PROP_FORMS, PROP_MATTERS } from "@/rules/world3d/spells/prop-forms";
 import { SIGN_FORMS } from "@/rules/world3d/spells/sign-forms";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
@@ -127,7 +127,8 @@ describe("малювання кроків постановки на пласкі
       FALLING_STREAM,
       ...(["upright", "dome"] as const).flatMap((form) => (["center", "source"] as const).map((place) => ({ kind: "surface", from: "impact", at: 0, lasts: 1500, look: "glass", form, motion: "fade", place, width: 3, height: 2, count: 1, radius: 0, rise: 0, turn: 0, bend: 0, opacity: 0.05, tint: "core", trim: "dark" } as const))),
       ...(["soul", "echo", "ancestor"] as const).flatMap((spirit) => (["split", "loom"] as const).map((motion) => double("ghost", "source", motion, [0.8, 0.2, 0], 1500, { spirit }))),
-      ...(["skin", "stone", "bark", "metal"] as const).map((matter) => overgrow("whole", "body", 0.8, 1500, { matter, course: "up" })), overgrow("veins", "body", 0.4, 1500, { course: "hand" }),
+      ...(["skin", "stone", "bark", "metal", "aged", "flush"] as const).map((matter) => overgrow("whole", "body", 0.8, 1500, { matter, course: "up" })), overgrow("veins", "body", 0.4, 1500, { course: "hand" }),
+      breath("targets", "snort", 0.75, 620, { glow: 0.4 }), pour("pool", "targets", 1, 0.95, 2400, { isMarbled: true }),
       rift("arch", "passage", "center", 1.4, 2.4, 2400, { onWall: 0.3 }),
       ...(["slit", "round", "arch"] as const).flatMap((shape) => (["passage", "void", "light"] as const).map((inside) => rift(shape, inside, "center", 1.4, 2.4, 2400, { turn: 0.6 }))),
       ...(["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"] as const).flatMap((form) => (["stone", "ice", "marble", "force"] as const).map((matter) => build(form, "center", 4, 2.4, 2600, { matter }))),
