@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { RADIANT, VIOLET, burst, circle, double, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, prop, puff, rift, say, thread, toss, drape, build } from "../presentation-parts";
+import { RADIANT, VIOLET, burst, double, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, prop, puff, rift, say, thread, toss, drape, build } from "../presentation-parts";
 
 const AIRGLASS = paint("#ffffff", "#bfe6ff", "#6fa0d0", "#16263a");
 const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
@@ -136,9 +136,9 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.4, 3400, 700),
   ], "touch"),
   "mordenkainens-private-sanctum": conjure(VELVET, [say("veil-fall", "center", 0.75), say("weave-hold", "center", 0.5, { at: 600 })], [
-    ...([[-2.2, 0], [0, 2.2], [2.2, 0], [0, -2.2]] as const).map((shift, index) => figure("banner", "center", 1, 4400, { at: index * 180, stands: "floor", motion: "drop", shift, tint: "body" })),
-    circle("sigil", "center", 2.6, 4, 1, 4600),
-    puff("murk", "center", 2.6, 4400, 900, { strength: 0.75, swirl: 0.2 }),
+    drape("cloth", "upright", "center", 2.3, 2.4, 4600, { count: 8, radius: 2.8, motion: "rise", opacity: 1, tint: "body", trim: "dark" }),
+    drape("cloth", "upright", "center", 2.3, 2.2, 3700, { at: 900, count: 8, radius: 3, turn: Math.PI / 8, motion: "rise", opacity: 1, tint: "edge", trim: "core" }),
+    puff("murk", "center", 2.6, 4400, 900, { strength: 0.45, swirl: 0.2 }),
     leave("pool", "center", 2.8, 4400, 900),
   ]),
   passwall: conjure(MASONRY, [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.6, { at: 600 })], [
@@ -155,19 +155,19 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.8, 4200, 900),
   ], "summon"),
   "stone-shape": conjure(MASONRY, [say("step-stone", "center", 0.8), say("blunt-hit", "center", 0.6, { at: 700 })], [
-    figure("hand", "center", 1.25, 2200),
-    ...[-0.75, -0.25, 0.25, 0.75].map((side, index) => figure("spiral", "center", 0.2, 3200, { at: 350 + index * 120, stands: "ground", shift: [side, -0.85], tint: "core" })),
-    figure("bricks", "center", 0.7, 1600, { at: 200, stands: "floor", tint: "body" }),
-    figure("arch", "center", 0.9, 2200, { at: 1700, stands: "floor", tint: "core" }),
-    toss("grain", "center", "inward", 50, 1, 0.1, { lasts: 1400, pull: 3, tint: "body" }),
-    toss("grain", "center", "rise", 34, 3, 0.1, { at: 700, lasts: 1000, pull: 9, tint: "core" }),
-    leave("cracks", "center", 1.4, 3600, 800),
+    drape("rock", "dome", "center", 1.4, 0.9, 1900, { motion: "fade", opacity: 1, tint: "body", trim: "dark" }),
+    ...([-1, 1] as const).map((side) => limb("grasp", "spirit", "center", 1.2, 2400, { at: 150, aside: side * 0.75, turn: side * -0.9, rise: 0.25, opensMs: 800, glow: 0.7 })),
+    build("wall", "center", 1.6, 1.2, 3600, { at: 1600, opensMs: 1100, glow: 0.5 }),
+    toss("grain", "center", "inward", 50, 1, 0.1, { at: 700, lasts: 1400, pull: 3, tint: "body" }),
+    toss("grain", "center", "rise", 34, 3, 0.1, { at: 1600, lasts: 1000, pull: 9, tint: "core" }),
+    leave("cracks", "center", 1.4, 4200, 800),
   ], "touch"),
   "swift-quiver": conjure(QUIVER, [say("arrow-loose", "center", 0.7), say("arrow-loose", "center", 0.6, { at: 350 }), say("arrow-loose", "center", 0.5, { at: 700 })], [
-    figure("bow", "center", 0.55, 3200, { stands: "chest", shift: [-0.75, 0], tint: "body" }),
-    ...[0, 1, 2].map((index) => figure("arrow", "center", 0.42, 2900 - index * 250, { at: index * 350, stands: "chest", shift: [0.4 + index * 0.42, index * 0.2], tint: "core" })),
+    ...[0, 1, 2].flatMap((index) => [
+      prop("arrow", "wood", "center", "chest", 0.9, 3400 - index * 350, { at: index * 350, lift: index * 0.28, points: "along", motion: "open", tint: "edge", trim: "core", ends: "break" }),
+      prop("arrow", "light", "center", "chest", 0.9, 2900 - index * 350, { at: index * 350 + 300, lift: index * 0.28 + 0.1, points: "along", motion: "close", tint: "core", trim: "body", glow: 0.9 }),
+    ]),
     ...[0, 1, 2].map((index) => toss("feather", "center", "fan", 9, 2.6, 0.12, { at: index * 350, lasts: 900, tint: "core" })),
-    circle("wrap", "center", 0.45, 0, 2, 1400),
   ], "touch"),
   "teleportation-circle": conjure(CHALK, [say("step-gravel", "center", 0.6), say("weave-hum", "center", 0.5, { at: 1500 }), say("arcane-hit", "center", 0.8, { at: 2300 })], [
     inscribe("circle", "chalk", "center", 2.3, 4400, { drawMs: 1500, lightsMs: 900, glow: 0.8 }),

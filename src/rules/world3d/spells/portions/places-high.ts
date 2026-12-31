@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectSound, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildZone, burst, circle, figure, gather, leave, lick, lightUp, paint, present, puff, say, toss, drape, prop, build, rift, double, pour, grow, thread } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lick, lightUp, paint, present, puff, say, toss, drape, prop, build, rift, double, pour, grow, thread, inscribe, summon } from "../presentation-parts";
 
 type Shift = NonNullable<FigureStep["shift"]>;
 
@@ -128,13 +128,13 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("light", "center", 3.6, 4600, 1500),
   ]), say("weave-hum", "center", 0.45, { at: 400 })),
   "mordenkainens-magnificent-mansion": withSounds(buildZone(paint("#fff8d8", "#ffcc60", "#b07820", "#201404"), "door-open", [
-    standGlyph("lock", 0.6, 0, 900, [0, 0], { tint: "core" }),
-    standGlyph("lock", 0.65, 750, 900, [0, 0], { motion: "shatter", tint: "body" }),
-    standGlyph("arch", 1.6, 900, 3400, [0, 0], { motion: "rise", tint: "body" }),
-    standGlyph("door", 1.05, 1300, 3000, [0, 0.2], { motion: "rise", tint: "core" }),
-    puff("glow", "center", 1.4, 3000, 700, { at: 1400, swirl: 0.2, strength: 0.75 }),
-    { ...lightUp("center", 3.2, 8, 1800), at: 1300 },
-    leave("light", "center", 2, 4000, 1600),
+    rift("round", "light", "center", 0.42, 0.6, 1300, { rise: 1.2, opensMs: 300 }),
+    rift("slit", "light", "center", 0.3, 0.65, 1300, { rise: 0.72, opensMs: 300 }),
+    rift("arch", "light", "center", 1.5, 2.4, 3200, { at: 1000, opensMs: 1200 }),
+    build("door", "center", 1.8, 2.6, 3700, { at: 1100, opensMs: 1300, glow: 1 }),
+    puff("glow", "center", 1.6, 3000, 700, { at: 1600, swirl: 0.2, strength: 0.3 }),
+    { ...lightUp("center", 3.2, 8, 1800), at: 1600 },
+    leave("light", "center", 2.2, 4200, 1600),
   ]), say("weave-cut", "center", 0.5, { at: 750 })),
   "mordenkainens-sword": withSounds(buildZone(paint("#f4faff", "#9cc0ee", "#4a72b8", "#141c34"), "arcane-gather", [
     burst("center", "inward", 90, 1.8, { lasts: 900, pull: -1.4, size: 0.06, tint: "core" }),
@@ -149,28 +149,26 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("dust", "center", 4.2, 4600, 1600),
   ]), say("heavy-thump", "center", 0.55, { at: 450 })),
   "octarine-sword": buildZone(paint("#f4ffd0", "#c0ff50", "#d030ff", "#1a0428"), "blade-hit", [
-    standGlyph("sword", 1.3, 0, 3000, [-0.18, 0], { motion: "swing", tint: "edge" }),
-    standGlyph("sword", 1.3, 0, 3000, [0.18, 0], { motion: "swing", tint: "body" }),
-    slash("cut", 1.5, 650, 1000),
-    ...[-0.9, 0.9].map((side) => standGlyph("pane", 0.75, 850, 1900, [side, 0.3], { motion: "shatter", tint: side < 0 ? "body" : "edge" })),
-    toss("shard", "center", "swirl", 36, 2, 0.08, { at: 700, lasts: 2000, pull: -0.1, tint: "body" }),
-    { ...lightUp("center", 2.6, 6, 700), at: 600 },
-    leave("ring", "center", 1.3, 3000, 700),
+    prop("sword", "glass", "center", "chest", 1.3, 1500, { motion: "swing", tint: "body", trim: "edge", glow: 0.9, ends: "break" }),
+    slash("cut", 1.5, 550, 900),
+    rift("slit", "passage", "center", 0.8, 2.3, 2600, { at: 800, opensMs: 350, rise: 0.2, glow: 1.6 }),
+    toss("shard", "center", "swirl", 36, 2, 0.08, { at: 900, lasts: 2000, pull: -0.1, tint: "edge" }),
+    { ...lightUp("center", 2.6, 6, 700), at: 800 },
+    leave("cracks", "center", 1.3, 3400, 800),
   ]),
   "programmed-illusion": withSounds(buildZone(paint("#fff0fa", "#f088d0", "#8858c0", "#241028"), "weave-hold", [
-    figure("hourglass", "center", 0.6, 1400),
-    standGlyph("bell", 0.6, 800, 1300, [1.1, 0], { motion: "swing", tint: "core" }),
-    puff("glow", "center", 1.1, 2400, 500, { at: 1500, strength: 0.65 }),
-    standGlyph("mask", 1, 1600, 2600, [0, 0], { motion: "rise", tint: "body" }),
-    standGlyph("bird", 0.45, 1900, 2300, [-1.2, 0], { motion: "rise", tint: "core" }),
-    circle("sigil", "center", 1.2, 3, 1, 4200),
+    inscribe("rune", "chalk", "center", 2.2, 4300, { drawMs: 700, lightsMs: 850, glow: 0.8 }),
+    { ...lightUp("center", 3, 7, 420), at: 850 },
+    puff("glow", "center", 1.4, 1400, 500, { at: 900, strength: 0.45 }),
+    summon("ogre", "spirit", "center", 2.6, 3400, { at: 1000, opensMs: 1300, glow: 0.7 }),
+    burst("center", "rise", 50, 1.4, { at: 1000, lasts: 1800, pull: -0.3, size: 0.035, tint: "core" }),
+    leave("light", "center", 1.6, 4000, 1200),
   ]), say("missile-note", "center", 0.7, { at: 850 })),
   "project-image": withSounds(buildZone(paint("#f0ffff", "#80e0e8", "#3888b0", "#082030"), "spell-pass", [
-    ...([[-1.8, 0], [1.8, 0], [0, 1.8], [0, -1.4]] as const).map((shift, index) => standGlyph("arrow", 0.4, index * 120, 1100, shift, { motion: "close", tint: "body" })),
+    thread("rise", "center", 8, 0.012, 2400, { radius: 1.5, sag: 0.15, tall: 1.1, opensMs: 800, glow: 0.8 }),
     burst("center", "inward", 110, 3.2, { lasts: 1400, pull: 0, tint: "core" }),
-    { ...circle("wrap", "center", 0.6, 0, 2, 2800), at: 900 },
-    standGlyph("person", 0.85, 1100, 2600, [0, 0], { motion: "rise", tint: "core" }),
-    puff("mist", "center", 0.7, 2600, 700, { at: 900, swirl: 0.3, strength: 0.5 }),
+    double("ghost", "center", "join", [1.2, 0, 0], 3200, { at: 900, opensMs: 1200, glow: 0.6 }),
+    puff("mist", "center", 0.7, 2600, 700, { at: 900, swirl: 0.3, strength: 0.4 }),
     leave("light", "center", 1.3, 3400, 900),
   ]), say("veil-fall", "center", 0.55, { at: 900 })),
   "storm-of-vengeance": withSounds(buildZone(paint("#f0f4ff", "#5868a0", "#303860", "#080a18"), "thunder-hit", [
@@ -204,11 +202,10 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("light", "center", 3.2, 5200, 1500),
   ]), say("radiant-hit", "center", 0.5, { at: 1500 })),
   "transport-via-plants": withSounds(buildZone(paint("#f0ffc8", "#88c048", "#7a5028", "#14200a"), "step-wood", [
-    standGlyph("tree", 1.6, 0, 3600, [0, 0.3], { motion: "rise", tint: "edge" }),
-    ...[-0.75, 0.75].map((side) => standGlyph("pane", 0.95, 800, 1600, [side, 0], { motion: "shatter", tint: "edge" })),
-    standGlyph("arch", 1.25, 1200, 2800, [0, 0], { tint: "body" }),
-    standGlyph("tree", 0.85, 1500, 2500, [0, -0.1], { motion: "rise", tint: "core" }),
-    toss("leaf", "center", "ball", 50, 2.2, 0.13, { at: 1100, lasts: 2200, pull: 1.2, tint: "body" }),
+    prop("thorn", "wood", "center", "ground", 2, 4400, { count: 5, radius: 0.55, motion: "open", opensMs: 700, tint: "edge", trim: "dark" }),
+    rift("arch", "passage", "center", 0.9, 1.8, 3200, { at: 900, opensMs: 1100 }),
+    grow("shoot", "center", 18, 1.3, 1.1, 3400, { at: 1400, opensMs: 900 }),
+    toss("leaf", "center", "ball", 60, 2.2, 0.13, { at: 1100, lasts: 2200, pull: 1.2, tint: "body" }),
     leave("roots", "center", 2, 3800, 900),
   ]), say("mist-in", "center", 0.5, { at: 1100 })),
 };
