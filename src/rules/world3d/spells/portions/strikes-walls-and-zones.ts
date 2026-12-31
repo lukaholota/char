@@ -6,7 +6,7 @@ const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
 const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
 const BARRAGE = paint("#dce2ea", "#7c8898", "#4c5666", "#1a212c");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
-const PATTERN = paint("#ffd978", "#e27aa8", "#48c4ae", "#6c84e4");
+const PATTERN = paint("#e0a020", "#b01458", "#0c7482", "#342498");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
 const MUSTARD = paint("#e6d68c", "#a28a34", "#63531c", "#26200c");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
@@ -55,13 +55,9 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     react("flinch", 0.5, 300, { at: 500 }),
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
-    ...Array.from({ length: 9 }, (_, index) => {
-      const tint = (["core", "edge", "dark", "core", "edge", "dark", "body", "edge", "body"] as const)[index];
-      return drape("cloth", "upright", "center", 1.8 + (index % 3) * 0.6, 0.18 + (index % 2) * 0.1, 1800, { at: index * 380, turn: index * 1.7, bend: 2.8, rise: 0.2 + (index % 4) * 0.45, tint, trim: tint, opacity: 0.7 });
-    }),
-    lightUp("targets", 1.8, 2.5, 4600),
-    puff("glow", "center", 2.4, 5000, 900, { strength: 0.12, swirl: 1.2 }),
-    react("freeze", 1, 4000, { at: 700 }),
+    ...(["body", "edge", "dark"] as const).flatMap((tint, index) => [0, 260].map((late) =>
+      wind("rings", "center", 4, 1.3 - index * 0.15, 0.3, 3200 - late, { at: index * 120 + late, to: 0.4 + index * 0.25, turns: 0.2 + index * 0.05, tint, opensMs: 500 }))),
+    react("freeze", 1, 3000, { at: 500 }),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [
     puff("pillar", "center", 1.8, 5400, 240, { from: "start", strength: 0.12, swirl: 0 }),
