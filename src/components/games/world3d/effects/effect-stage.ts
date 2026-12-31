@@ -5,6 +5,9 @@ import type { SpellVolume } from "@/rules/world3d/volumes";
 import type { WorldBase } from "../session/world-extension";
 import type { CrewActor } from "../actors/actor-crew";
 import { ReachMap, toMeters } from "../spell-field";
+import { buildBodySamples } from "./body-figure";
+import { BodyShapes } from "./body-shapes";
+import { EffectBlocks } from "./effect-blocks";
 import { EffectClock } from "./effect-clock";
 import { EffectBands } from "./effect-bands";
 import { EffectClouds } from "./effect-clouds";
@@ -16,15 +19,16 @@ import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
 import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
-import { EffectPools } from "./effect-pools";
 import { EffectProps } from "./effect-props";
+import { EffectPools } from "./effect-pools";
 import { EffectRibbons } from "./effect-ribbons";
+import { EffectRifts } from "./effect-rifts";
 import { EffectSigns } from "./effect-signs";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
 import { EffectSurfaces } from "./effect-surfaces";
-import { EffectThreads } from "./effect-threads";
 import { EffectSwarms } from "./effect-swarms";
+import { EffectThreads } from "./effect-threads";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
@@ -64,13 +68,18 @@ export class EffectStage {
   readonly spirits: EffectSpirits;
   readonly ghosts: EffectGhosts;
   readonly words: EffectWords;
+  readonly props: EffectProps;
+  readonly swarms: EffectSwarms;
+  readonly bands: EffectBands;
   readonly threads: EffectThreads;
   readonly liquids: EffectLiquids;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
-  readonly props: EffectProps;
-  readonly swarms: EffectSwarms;
-  readonly bands: EffectBands;
+  readonly blocks: EffectBlocks;
+  readonly rifts: EffectRifts;
+  readonly bodies: BodyShapes;
+  readonly bodyUniforms: Record<string, IUniform>;
+  private readonly bodySamples: ReturnType<typeof buildBodySamples>;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
@@ -97,8 +106,8 @@ export class EffectStage {
     this.flash = new EffectFlash(shared, this.clock);
     this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
-    this.sparks = new EffectSparks(shared.uDaylight, this.clock, this.depth, isLight);
-    this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
+    this.sparks = new EffectSparks(shared, this.clock, this.depth, this.noise, isLight);
+    this.ribbons = new EffectRibbons(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
@@ -107,20 +116,25 @@ export class EffectStage {
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
-    this.words = new EffectWords(this.clock);
+    this.words = new EffectWords(this.clock, this.noise);
+    this.props = new EffectProps(this.clock, shared, this.depth, this.noise);
+    this.swarms = new EffectSwarms(this.clock, shared, this.depth, this.noise);
+    this.bands = new EffectBands(this.clock, shared, this.depth, this.noise);
     const tools = { shared, clock: this.clock, depth: this.depth, noise: this.noise };
     this.threads = new EffectThreads(this.clock, shared, this.depth);
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
+    this.blocks = new EffectBlocks(this.clock, shared, this.noise, base.isCalm);
+    this.rifts = new EffectRifts(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.doubleUniforms = { uNoise: { value: this.noise }, uNow: this.clock.now, uFlow: { value: base.isCalm ? 0 : 1 }, uDaylight: shared.uDaylight };
     this.doubleSample = buildDoubleSample(this.doubleUniforms);
-    this.props = new EffectProps(this.clock, shared, this.depth, this.noise);
-    this.swarms = new EffectSwarms(this.clock, shared, this.depth, this.noise);
-    this.bands = new EffectBands(this.clock, shared, this.depth, this.noise);
+    this.bodies = new BodyShapes(base.quality);
+    this.bodyUniforms = { ...shared, ...this.doubleUniforms };
+    this.bodySamples = buildBodySamples(this.bodyUniforms);
     this.depth.mesh.visible = false;
     this.cold = [...this.listPools().flatMap((pool) => ("groups" in pool ? pool.groups : pool.meshes.map((mesh): Mesh[] => [mesh]))), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [...this.clouds.meshes]];
-    scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root);
+    scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root, this.bodySamples.root);
   }
 
   /// Та сама міра, що й у правил: промені від початку зони до першої суцільної перешкоди.
@@ -214,6 +228,8 @@ export class EffectStage {
     this.clear();
     this.veilSample.dispose();
     this.doubleSample.dispose();
+    this.bodySamples.dispose();
+    this.bodies.dispose();
     this.flashReaches.forEach(({ map }) => map.dispose());
     this.listMeshes().forEach((mesh) => mesh.removeFromParent());
     [this.depth, this.noise, ...this.listOwned(), ...this.reaches.map(({ map }) => map)].forEach((layer) => layer.dispose());
@@ -319,7 +335,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.threads, this.liquids, this.props, this.swarms, this.bands];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.blocks, this.rifts];
   }
 
   private listMeshes() {

@@ -7,7 +7,7 @@ import { listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
 const TURN = Math.PI * 2;
-const DROPS = { high: 11, light: 5 };
+const DROPS = { high: 8, light: 5 };
 const JET_REACH = 0.6;
 /// Фонтан бʼє поштовхами, а не стоїть суцільною дугою.
 const JET_SECONDS = 0.5;
@@ -54,7 +54,7 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
     if (show.isCalm) return;
     listAround(stage.base.quality === "light" ? DROPS.light : DROPS.high, (around) => {
       const way = new Vector3(Math.cos(around + roll()), 0, Math.sin(around + roll())).multiplyScalar((1 + roll() * 1.7) * step.size * 4).addScaledVector(axis, (1.2 + roll() * 2) * step.size * 5);
-      stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.4 + roll() * 0.35, opens: 0.1, size: step.size * (0.045 + roll() * 0.075), lift: 0, seed: roll() });
+      stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.55 + roll() * 0.4, opens: 0.1, size: step.size * (0.06 + roll() * 0.08), lift: 0, seed: roll() });
     });
   });
 }
@@ -82,7 +82,7 @@ function runDown(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidS
 
 /// Дві краплі летять поруч, дорогою їх стягує в одну.
 const DROPS_LIFT = 0.07;
-const DROPS_CLEAR = 0.75;
+const DROPS_CLEAR = 0.6;
 export function throwDrops(stage: EffectStage, { from, roll, colors, isCalm }: EffectShow, step: FlightStep, point: Vector3, bornAt: number, impactAt: number) {
   const lasts = impactAt - bornAt;
   stage.liquids.pour({ body: "twins", at: from, to: point, bornAt, lasts, opens: lasts, size: isCalm ? step.width * 1.2 : step.width, lift: from.distanceTo(point) * DROPS_LIFT, seed: roll(), clear: DROPS_CLEAR, foam: 0.1, glow: 0.1, colors });

@@ -55,11 +55,12 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     { ...leave("cracks", "targets", 1.4, 2600, 900), at: 800 },
     burst("targets", "fan", 18, 1.6, { at: 800, lasts: 1400, pull: 4, size: 0.05, tint: "edge" }),
   ], "curse"),
-  "crown-of-madness": afflict(paint("#ffd8f4", "#b8407f", "#4a1440", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
-    prop("crown", "metal", "targets", "brow", 0.36, 3000, { motion: "close", opensMs: 900, tint: "edge", trim: "body", glow: 0.3, ends: "break" }),
-    toss("shard", "targets", "inward", 22, 1.5, 0.07, { lasts: 850, pull: 0, tint: "edge" }), puff("murk", "targets", 0.6, 1500, 500, { at: 750, swirl: 2.4, strength: 0.35 }),
-    burst("targets", "inward", 14, 0.8, { at: 900, lasts: 700, pull: 0, tint: "core", size: 0.014 }),
-    lightUp("targets", 2, 3, 700, { at: 850 }), react("flinch", 0.4, 300, { at: 1000 }),
+  "crown-of-madness": afflict(paint("#ffd8f4", "#d0409a", "#8c2470", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
+    tie(0.045, 1000), toss("shard", "targets", "inward", 26, 1.6, 0.08, { lasts: 850, pull: 0, tint: "edge" }),
+    prop("crown", "metal", "targets", "brow", 0.46, 3000, { motion: "close", opensMs: 900, tint: "edge", trim: "core", glow: 0.25, ends: "break" }),
+    puff("glow", "targets", 0.8, 1500, 350, { at: 650, strength: 0.45 }), puff("murk", "targets", 0.75, 2000, 500, { at: 750, swirl: 2.4, strength: 0.6 }),
+    burst("targets", "inward", 26, 1.1, { at: 800, lasts: 800, pull: 0, tint: "core", size: 0.022 }),
+    lightUp("targets", 3, 4, 900, { at: 850 }), react("flinch", 0.5, 300, { at: 900 }),
   ]),
   "earthbind": afflict(paint("#fff2b8", "#e6a520", "#86590c", "#2c1c04"), [say("shield-block", "targets", 0.45), say("blunt-hit", "targets", 0.5, { at: 550 })], [
     figure("wings", "targets", 0.85, 1900),
@@ -68,7 +69,8 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
   ]),
   "hold-person": afflict(paint("#fffbe0", "#cf8f22", "#a87408", "#33240a"), [say("shield-block", "targets", 0.5), say("weave-hold", "targets", 0.55, { at: 420 })], [
     plate("clamps", "metal", "targets", 3000, { opensMs: 700, trim: "edge", ends: "break" }),
-    ...[0.35, -0.05, -0.5].map((lift, index) => prop("ring", "metal", "targets", "body", 0.95, 3000 - index * 120, { at: index * 120, lift, motion: "close", opensMs: 480, tint: "body", trim: "edge", ends: "break" })),
+    ...([[-0.45, 0.62, 0], [-0.02, 0.8, 260], [0.36, 0.74, 430]] as const).map(([lift, size, at]) => prop("ring", "metal", "targets", "body", size, 3000 - at, { at, lift, motion: "close", opensMs: 420, tint: "dark", trim: "edge", glow: 0.25, isCrossed: at === 260, ends: "break" })),
+    ...[380, 640, 810].map((at) => toss("grain", "targets", "fan", 9, 2.4, 0.05, { at, lasts: 700, pull: 10, tint: "edge" })),
     toss("grain", "targets", "ball", 16, 2.2, 0.04, { at: 700, lasts: 800, pull: 10, tint: "edge" }),
     react("freeze", 1, 2600, { at: 700 }), lightUp("targets", 2, 3, 600, { at: 450 }),
     burst("targets", "ball", 14, 1.6, { at: 250, lasts: 350, size: 0.014, tint: "core" }),

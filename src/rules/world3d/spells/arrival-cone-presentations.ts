@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { ACID, BREW, buildArrival, buildFan, burst, DREAD, FEY, figure, FOREST, FROST, gather, leave, lightUp, onHit, paint, present, puff, PULSE, RADIANT, RIFT, rune, say, spray, toss } from "./presentation-parts";
+import { ACID, BREW, buildArrival, buildFan, burst, DREAD, FEY, figure, FROST, gather, inscribe, leave, lightUp, onHit, paint, present, puff, PULSE, RADIANT, RIFT, rune, say, spray, summon, toss } from "./presentation-parts";
 
 /// Рівні 0–3: прикликані, стіни, конуси й лінії.
 export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -22,8 +22,9 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "phantom-steed": buildArrival(paint("#eceaf6", "#9a94b8", "#56507a", "#1c1930"), "veil-fall", [
     puff("mist", "center", 1.6, 2300, 500, { swirl: 5, strength: 1 }), toss("grain", "center", "swirl", 90, 3.2, 0.018, { lasts: 2200, pull: -0.5 }), leave("ring", "center", 2.3, 900), leave("slick", "center", 1.4, 2600, 600),
   ]),
-  "summon-beast": buildArrival(FOREST, "step-grass", [
-    rune("sigil", "center", 1.2, 4, 1), leave("roots", "center", 1.7, 3400, 700), toss("leaf", "center", "swirl", 60, 2.8, 0.06, { lasts: 2400, pull: -0.4 }), toss("grain", "center", "rise", 50, 1.9, 0.024, { lasts: 1500, pull: 5, tint: "edge" }),
+  "summon-beast": buildArrival(paint("#cdb894", "#5f4630", "#6f6238", "#1d130b"), "step-grass", [
+    inscribe("paw", "carved", "center", 0.85, 5000, { drawMs: 420, lightsMs: 260, glow: 0.35 }), { ...leave("roots", "center", 1.7, 3900, 900), at: 700 }, summon("bear", "hide", "center", 1.7, 4400, { at: 420 }), toss("leaf", "center", "swirl", 60, 2.8, 0.06, { lasts: 2400, pull: -0.4, tint: "edge" }), toss("grain", "center", "rise", 50, 1.9, 0.024, { lasts: 1500, pull: 5, tint: "dark" }),
+    toss("grain", "center", "ball", 40, 3.2, 0.06, { at: 1520, lasts: 900, pull: 8, tint: "dark" }), { ...leave("dust", "center", 1.5, 3400, 300), at: 1470 },
   ]),
   "summon-fey": buildArrival(FEY, "spirits-rise", [
     rune("sigil", "center", 1, 5, 1), toss("petal", "center", "swirl", 54, 1.8, 0.09, { lasts: 2600, pull: -0.3 }), burst("center", "rise", 40, 1, { lasts: 1900, pull: -0.3, tint: "core" }),

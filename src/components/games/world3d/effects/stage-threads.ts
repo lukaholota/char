@@ -12,6 +12,8 @@ const TURN = Math.PI * 2;
 const BODY_SPREAD = 0.11;
 const FINGER_SPREAD = 0.03;
 const COIL_TURNS = 3;
+/// Один оберт пасма звитої мотузки, у метрах.
+const ROPE_PITCH = 0.3;
 const LIMBS = [["upperarm", "lowerarm", "hand"], ["thigh", "calf", "foot"]] as const;
 const LIMB_REACH = [0.075, 0.105];
 const GROWN_METERS = 1.8;
@@ -73,11 +75,11 @@ function linkTargets(stage: EffectStage, show: EffectShow, step: ThreadStep) {
 }
 
 function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, at: Vector3): ThreadShape[] {
-  const body = findBodySpot(stage, at, step.on);
   const floor = stage.findFloor(at);
+  const body = step.tall === undefined ? findBodySpot(stage, at, step.on) : floor.clone().addScaledVector(UP, step.tall);
   const list = (build: (index: number) => ThreadShape) => Array.from({ length: step.count }, (_, index) => build(index));
   if (step.way === "knot") return list((index) => ({ path: [body, body, body, body], coil: { radius: step.radius, turns: 0, phase: (index / step.count) * TURN }, isKnot: true }));
-  if (step.way === "coil") return list((index) => ({ path: hang(floor.clone().setY(floor.y + 0.06), body, 0, 0), coil: { radius: step.radius, turns: COIL_TURNS, phase: (index / step.count) * TURN } }));
+  if (step.way === "coil") return list((index) => ({ path: hang(floor.clone().setY(floor.y + 0.06), body, 0, 0), coil: { radius: step.radius, turns: step.tall === undefined ? COIL_TURNS : step.tall / ROPE_PITCH, phase: (index / step.count) * TURN } }));
   if (step.way === "rings") return list((index) => {
     const lean = new Vector3(roll() - 0.5, 4, roll() - 0.5).normalize().multiplyScalar(0.012);
     const middle = body.clone().addScaledVector(UP, (index - (step.count - 1) / 2) * 0.13);

@@ -34,8 +34,10 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "chromatic-orb": buildShot(paint("#ffffff", "#c9cdf2", "#8c93b8", "#2c3044"), fly("arc", "orb", 0.2, 190, 10, { minMs: 420, maxMs: 760 }), "arcane-gather", [
     onHit(toss("shard", "targets", "ball", 22, 5, 0.07, { tint: "body" })), onHit(burst("targets", "ball", 34, 5)), onHit(leave("pool", "targets", 1.1, 900, 160)), onHit(lightUp("targets", 2.4, 5)),
   ], [say("arcane-hit", "targets", 0.8, { when: "hit" })]),
-  "comet-shards": buildShot(paint("#ffffff", "#bcd6ff", "#5f86c8", "#1a2238"), [0, 130, 260].map((at) => ({ ...fly("arc", "flame", 0.1, 900, 30, { gapMs: 180, carries: { chip: "shard", size: 0.18 } }), at })), "missile-note", [
-    onHit({ kind: "slash", from: "impact", at: 0, lasts: 300, form: "blow", size: 1 }), ...[0, 130, 260].map((at) => onHit(toss("shard", "targets", "ball", 12, 4.6, 0.054, { at, lasts: 1100, pull: 8, tint: "body" }))), onHit(lightUp("targets", 2.2, 5)),
+  "comet-shards": buildShot(paint("#ffffff", "#bcd6ff", "#5f86c8", "#1a2238"), [0, 130, 260].map((at) => ({ ...fly("arc", "flame", 0.12, 640, 34, { gapMs: 180, carries: { chip: "shard", size: 0.18 } }), at })), "missile-note", [
+    onHit(puff("mist", "targets", 0.9, 900, 160, { swirl: 0.8, strength: 0.9 })), onHit(burst("targets", "fan", 40, 6, { pull: 5, tint: "core", size: 0.03 })), onHit(leave("ring", "targets", 1.4, 560)),
+    ...[0, 130, 260].map((at) => onHit(toss("shard", "targets", "ball", 16, 4.8, 0.13, { at, lasts: 1200, pull: 8, tint: "body" }))),
+    ...[0, 130, 260].map((at) => onHit(lightUp("targets", 2.4, 5, 260, { at }))),
   ], [say("force-hit", "targets", 0.8, { when: "hit" })]),
   "compelled-duel": present("curse", RADIANT, [
     tie(0.03, 1500), rune("crown", "targets", 0.32, 4, 1), onHit(leave("pool", "targets", 1, 3000)), leave("pool", "source", 1, 3000), burst("targets", "rise", 24, 1, { lasts: 1800, pull: -0.3, tint: "core" }), lightUp("targets", 1.8, 4),

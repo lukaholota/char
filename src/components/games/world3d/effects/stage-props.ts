@@ -25,6 +25,10 @@ export function placeProps(stage: EffectStage, show: EffectShow, step: PropStep)
     const pieces = listPropPieces(step.count, Boolean(step.isCrossed), roll).map((piece) => ({
       piece, placed: stage.props.place({ form: step.form, matter: step.matter, at, turn: new Quaternion(), bornAt: when, lasts, opens, seed: piece.seed, size: [size, size, size], tint: colors[step.tint], trim: colors[step.trim], glow: step.glow, isBreaking: step.ends === "break" && !isCalm }),
     }));
+    if (step.turn !== undefined) {
+      const offset = stage.base.stage.rig.now.yaw + step.turn - findAnchorYaw(show, actor) - pieces[0].piece.angle;
+      pieces.forEach(({ piece }) => { piece.angle += offset; });
+    }
     stage.follow({ until: when + lasts, step: (now) => {
       if (now < when && step.stands !== "palm") return;
       const anchor = findAnchor(stage, show, step, at, actor, size);
@@ -36,9 +40,11 @@ export function placeProps(stage: EffectStage, show: EffectShow, step: PropStep)
   }
 }
 
+const findAnchorYaw = ({ towards }: EffectShow, actor: CrewActor | null) => actor?.yaw ?? Math.atan2(towards.x, towards.z);
+
 /// Місце речі щокадру: ціль іде, хитається й падає, а річ іде з нею.
 function findAnchor(stage: EffectStage, show: EffectShow, { stands, form, points, lift = 0 }: PropStep, at: Vector3, actor: CrewActor | null, size: number): Anchor {
-  const yaw = actor?.yaw ?? Math.atan2(show.towards.x, show.towards.z);
+  const yaw = findAnchorYaw(show, actor);
   const turn = new Quaternion().setFromAxisAngle(UP, yaw);
   if (stands === "palm") {
     actor?.figure.offerPalm?.();

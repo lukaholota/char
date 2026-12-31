@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, SparksStep, SkinStep, TonguesStep, WashStep, SurfaceStep, ThreadStep, DoubleStep, LiquidStep, SignStep, FlashStep, PlatesStep, PropStep, ReactStep, RibbonStep, SwarmStep } from "./effect-steps";
+import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlashStep, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep, BeastForm, BodyStep, DoubleStep, LimbForm, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -171,19 +171,6 @@ export const lick = (burns: FlameMatter, place: TonguesStep["place"], amount: nu
 export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amount: number, size: number, radius: number, lasts: number, more: Partial<GrowthStep> = {}): GrowthStep => ({ kind: "growth", from: "impact", at: 0, lasts, place, form, amount, size, radius, opensMs: Math.round(lasts * 0.35), glow: 0.4, ...more });
 /// Зміна на поверхні: cover 0.3–0.6 для острівців і жилок, 1 для суцільного. Менш як за 1500 мс її не встигають роздивитися.
 export const overgrow = (pattern: SkinStep["pattern"], on: SkinStep["on"], cover: number, lasts: number, more: Partial<SkinStep> = {}): SkinStep => ({ kind: "skin", from: "impact", at: 0, lasts, place: "targets", pattern, course: "spots", on, cover, glow: 0.6, opensMs: Math.round(lasts * 0.5), ...more });
-
-/// width 0.004..0.03, sag 0..0.3, radius 0.1..1.5, count до 8 на ціль, glow 0..1.5.
-export const thread = (way: ThreadStep["way"], place: ThreadStep["place"], count: number, width: number, lasts: number, more: Partial<ThreadStep> = {}): ThreadStep => ({ kind: "thread", from: "impact", at: 0, lasts, place, way, count, width, sag: 0.08, radius: 0.35, motion: "grow", opensMs: 400, pulse: 0, glow: 0.4, ...more });
-
-/// count 1..4, shift до 2 м, size 0.5..2.5, glow 0..1.
-export const double = (look: DoubleStep["look"], place: DoubleStep["place"], motion: DoubleStep["motion"], shift: DoubleStep["shift"], lasts: number, more: Partial<DoubleStep> = {}): DoubleStep => ({ kind: "double", from: "impact", at: 0, lasts, place, look, pose: "live", motion, count: 1, shift, size: 1, opensMs: 600, glow: 0.4, ...more });
-
-/// size: корона 0.15..0.5, струмінь 0.02..0.12, патьок 0.008..0.03, бульбашка 0.3..2, калюжа 0.3..3; amount до 12, clear, foam і glow 0..1.
-export const pour = (form: LiquidStep["form"], place: LiquidStep["place"], amount: number, size: number, lasts: number, more: Partial<LiquidStep> = {}): LiquidStep => ({ kind: "liquid", from: "impact", at: 0, lasts, place, form, amount, size, radius: 0, opensMs: 300, clear: 0.5, foam: 0, glow: 0, ...more });
-
-/// meters 0.3..5, drawMs 300..2500, count до 6, glow 0..1.
-export const inscribe = (form: SignStep["form"], matter: SignStep["matter"], place: SignStep["place"], meters: number, lasts: number, more: Partial<SignStep> = {}): SignStep => ({ kind: "sign", from: "impact", at: 0, lasts, place, form, matter, meters, drawMs: 900, glow: 0.3, ...more });
-
 /// Річ із матерії. size: на долоні 0.06–0.2, на голові 0.24–0.34, перед тілом чи над ним 0.3–0.9, за спиною до 2. Кільце — more { count 3–16, radius 0.5–2.5 }. Менш як за 900 мс річ не роздивитися.
 export const prop = (form: PropStep["form"], matter: PropStep["matter"], place: PropStep["place"], stands: PropStep["stands"], size: number, lasts: number, more: Partial<PropStep> = {}): PropStep =>
   ({ kind: "prop", from: "impact", at: 0, lasts, place, form, matter, stands, size, count: 1, radius: 0, tall: 0, turns: 0, points: "up", motion: "hang", ends: "melt", tint: "body", trim: "edge", glow: 0, opensMs: 350, ...more });
@@ -197,3 +184,26 @@ export const wind = (course: RibbonStep["course"], place: RibbonStep["place"], c
 export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
 /// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
 export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });
+
+/// width 0.004..0.035, sag 0..0.3, radius 0.1..1.5, count до 8 на ціль, glow 0..1.5.
+export const thread = (way: ThreadStep["way"], place: ThreadStep["place"], count: number, width: number, lasts: number, more: Partial<ThreadStep> = {}): ThreadStep => ({ kind: "thread", from: "impact", at: 0, lasts, place, way, count, width, sag: 0.08, radius: 0.35, motion: "grow", opensMs: 400, pulse: 0, glow: 0.4, ...more });
+
+/// count 1..4, shift до 2 м, size 0.5..2.5, glow 0..1.
+export const double = (look: DoubleStep["look"], place: DoubleStep["place"], motion: DoubleStep["motion"], shift: DoubleStep["shift"], lasts: number, more: Partial<DoubleStep> = {}): DoubleStep => ({ kind: "double", from: "impact", at: 0, lasts, place, look, pose: "live", motion, count: 1, shift, size: 1, opensMs: 600, glow: 0.4, ...more });
+
+/// size: корона 0.15..0.7, струмінь 0.02..0.12, патьок 0.008..0.03, бульбашка 0.3..2, калюжа 0.3..3; amount до 12, clear, foam і glow 0..1.
+export const pour = (form: LiquidStep["form"], place: LiquidStep["place"], amount: number, size: number, lasts: number, more: Partial<LiquidStep> = {}): LiquidStep => ({ kind: "liquid", from: "impact", at: 0, lasts, place, form, amount, size, radius: 0, opensMs: 300, clear: 0.5, foam: 0, glow: 0, ...more });
+
+/// width 0.3..3, height 0.6..3.5, rise 0..3, opensMs 300..1200, glow 0.5..1.6; разом до 12.
+export const rift = (shape: RiftStep["shape"], inside: RiftStep["inside"], place: RiftStep["place"], width: number, height: number, lasts: number, more: Partial<RiftStep> = {}): RiftStep => ({ kind: "rift", from: "impact", at: 0, lasts, place, shape, inside, width, height, rise: shape === "arch" ? 0 : 0.15, opensMs: 700, glow: 1, ...more });
+
+/// wall: meters 1.5..8, tall 0.8..3; tower: 0.6..1.5 на 1.5..4; fort: 3..6 на 1.2..3; dome: 2..6 на 1..3; door: 0.8..1.8 на 1.6..2.6. opensMs 600..2200, lasts від opensMs + 2000.
+export const build = (form: StructureStep["form"], place: StructureStep["place"], meters: number, tall: number, lasts: number, more: Partial<StructureStep> = {}): StructureStep => ({ kind: "structure", from: "impact", at: 0, lasts, place, form, matter: "stone", meters, tall, opensMs: 1200, glow: 0.4, ...more });
+
+/// Істота на місці: tall 0.4..3, opensMs 700..1800, lasts від opensMs + 1800, rise 0..1.5, glow 0..1; разом до 6.
+export const summon = (form: BeastForm, matter: BodyStep["matter"], place: BodyStep["place"], tall: number, lasts: number, more: Partial<BodyStep> = {}): BodyStep => ({ kind: "body", from: "impact", at: 0, lasts, place, form, matter, tall, rise: 0, opensMs: 1100, glow: 0.3, ...more });
+/// Частина тіла: рука 0.3..3, крила 1..5 на розмах, паща й око 0.4..2; opensMs 400..1400, lasts від opensMs + 1300.
+export const limb = (form: LimbForm, matter: BodyStep["matter"], place: BodyStep["place"], tall: number, lasts: number, more: Partial<BodyStep> = {}): BodyStep => ({ kind: "body", from: "impact", at: 0, lasts, place, form, matter, tall, rise: 0, opensMs: 800, glow: 0.3, ...more });
+
+/// meters 0.3..5, drawMs 300..2500, count до 6, glow 0..1.
+export const inscribe = (form: SignStep["form"], matter: SignStep["matter"], place: SignStep["place"], meters: number, lasts: number, more: Partial<SignStep> = {}): SignStep => ({ kind: "sign", from: "impact", at: 0, lasts, place, form, matter, meters, drawMs: 900, glow: 0.3, ...more });

@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectSound, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape, prop, build, rift } from "../presentation-parts";
 
 type Shift = NonNullable<FigureStep["shift"]>;
 
@@ -12,14 +12,10 @@ const slash = (form: SlashStep["form"], size: number, at: number, lasts: number)
 const withSounds = (shown: EffectPresentation, ...sounds: readonly EffectSound[]): EffectPresentation => ({ ...shown, sounds: [...shown.sounds, ...sounds] });
 
 export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "arcane-gate": buildZone(paint("#e8fbff", "#30b8ff", "#8040e0", "#08102c"), "weave-hold", [
-    ...([-1.5, 1.5] as const).flatMap((side) => [
-      standGlyph("bubble", 1.15, 0, 3600, [side, 0], { tint: "body" }),
-      standGlyph("bubble", 0.95, 350, 3200, [side, 0.15], { motion: "turn", tint: "edge" }),
-      standGlyph("spiral", 0.65, 700, 2800, [side, 0], { motion: "turn", tint: "core" }),
-    ]),
-    burst("center", "swirl", 50, 2.6, { at: 500, lasts: 2200, pull: -0.2, tint: "core" }),
-    leave("ring", "center", 2.4, 3600),
+  "arcane-gate": buildZone(paint("#e8fbff", "#4aa8ec", "#4a34a8", "#08102c"), "weave-hold", [
+    prop("lens", "glass", "center", "body", 2, 4200, { at: 250, count: 2, radius: 1.5, turn: 0.35, motion: "open", opensMs: 700, tint: "body", trim: "edge", glow: 1, ends: "break" }),
+    burst("center", "inward", 60, 3, { lasts: 900, pull: 0, tint: "core" }), burst("center", "swirl", 50, 2.6, { at: 700, lasts: 2600, pull: -0.2, tint: "core" }),
+    puff("glow", "center", 2, 1500, 500, { at: 400, swirl: 1.6, strength: 0.3 }), leave("light", "center", 2.4, 4000, 700), lightUp("center", 3, 7, 1400, { at: 500 }),
   ]),
   "blade-of-disaster": buildZone(paint("#f0e0ff", "#2a1040", "#9030d0", "#000000"), "blade-swing", [
     standGlyph("sword", 1.3, 0, 3000, [0, 0], { motion: "swing", tint: "dark" }),
@@ -81,16 +77,15 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     }),
     ...[0, 450, 900].map((at, index) => standGlyph("shield", 0.45, at + 700, 2200, [(index - 1) * 1.1, 0.3], { tint: "body" })),
   ]), say("weave-hold", "center", 0.45, { at: 450 })),
-  "gate": withSounds(buildZone(paint("#ffffff", "#f0b838", "#7030c0", "#0c0420"), "door-open", [
-    standGlyph("bubble", 1.6, 0, 4200, [0, 0], { tint: "body" }),
-    standGlyph("bubble", 1.2, 200, 3900, [0, 0.55], { tint: "core" }),
-    standGlyph("bubble", 0.85, 400, 3600, [0, 1.1], { tint: "body" }),
-    standGlyph("bubble", 0.52, 600, 3300, [0, 1.65], { tint: "edge" }),
-    standGlyph("spiral", 0.6, 800, 3000, [0, 1.4], { motion: "turn", tint: "edge" }),
-    burst("center", "inward", 90, 3.4, { at: 700, lasts: 1600, pull: 0, tint: "core" }),
-    { ...lightUp("center", 3.6, 9, 1600), at: 500 },
+  "gate": withSounds(buildZone(paint("#fff4d8", "#a89078", "#f0b45a", "#1c1410"), "door-open", [
+    burst("center", "inward", 90, 3.4, { lasts: 1100, pull: 0, tint: "core" }),
+    rift("round", "passage", "center", 2.7, 2.7, 4600, { at: 250, opensMs: 900 }),
+    { ...lightUp("center", 3.6, 9, 1600), at: 700 },
+    toss("shard", "center", "ball", 22, 3.4, 0.11, { at: 900, lasts: 1500, pull: 9, tint: "body" }),
+    burst("center", "rise", 40, 1.2, { at: 1400, lasts: 2600, pull: -0.3, size: 0.02, tint: "edge" }),
     leave("light", "center", 2.2, 3800, 800),
-  ]), say("arcane-gather", "center", 0.55, { at: 500 })),
+    { ...leave("dust", "center", 2.4, 2600, 500), at: 3900 },
+  ]), say("arcane-gather", "center", 0.55, { at: 500 }), say("heavy-thump", "center", 0.6, { at: 950 })),
   "guards-and-wards": withSounds(buildZone(paint("#e8f0f8", "#8898b0", "#4a5870", "#161c28"), "door-close", [
     puff("mist", "center", 2.6, 5200, 1400, { swirl: 0.2, strength: 0.35 }),
     standGlyph("ladder", 1.1, 0, 3400, [-0.2, 0.7], { motion: "rise", tint: "core" }),
@@ -118,12 +113,13 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "rise", 70, 1.4, { at: 300, lasts: 3200, pull: -0.5, size: 0.07, tint: "body" }),
     leave("slick", "center", 3, 5400, 1600),
   ]), say("mist-out", "center", 0.5, { at: 300 })),
-  "mighty-fortress": withSounds(buildZone(paint("#f8ecd0", "#c0a070", "#806440", "#2a2014"), "shield-block", [
-    ...([[-2, -0.9], [2, -0.9], [-2, 1.6], [2, 1.6]] as const).map((shift, index) => standGlyph("tower", 0.95, index * 260, 4400 - index * 200, shift, { motion: "rise", tint: "core" })),
-    ...([[0, 1.7], [-2, 0.35], [2, 0.35], [0, -1]] as const).map((shift, index) => standGlyph("bricks", 0.55, 1100 + index * 180, 3200, shift, { motion: "rise", tint: "body" })),
-    toss("grain", "center", "ball", 50, 4, 0.1, { pull: 11, lasts: 1200, tint: "edge" }),
-    leave("cracks", "center", 3.6, 4400, 500),
-  ]), say("step-stone", "center", 0.7, { at: 520 }), say("door-close", "center", 0.6, { at: 1100 })),
+  "mighty-fortress": withSounds(buildZone(paint("#efe2c8", "#b39c78", "#806a4c", "#2a2014"), "shield-block", [
+    build("fort", "center", 4.4, 2.1, 5600, { opensMs: 1900 }),
+    ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 4, 0.1, { at, pull: 11, lasts: 1200, tint: "dark" })),
+    toss("shard", "center", "ball", 24, 4.4, 0.13, { at: 1000, pull: 11, lasts: 1300, tint: "body" }),
+    leave("cracks", "center", 3.6, 5600, 500),
+    leave("dust", "center", 4, 5000, 900),
+  ]), say("step-stone", "center", 0.7, { at: 520 }), say("door-close", "center", 0.6, { at: 1100 }), say("heavy-thump", "center", 0.6, { at: 1800 })),
   "mirage-arcane": withSounds(buildZone(paint("#fff0ff", "#50d8d0", "#e070d0", "#10283a"), "mist-in", [
     standGlyph("mountain", 1.3, 0, 4200, [0, 2.2], { motion: "rise", tint: "edge" }),
     ...[-1.6, 1.6].map((side) => standGlyph("wave", 0.8, 350, 3800, [side, 1], { motion: "swing", tint: "body" })),

@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, thread, tie, toss } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#f2e6c0", "#a98a52", "#5f7a3a", "#2a2414");
@@ -10,9 +10,8 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   "greater-invisibility": present("body", paint("#f6f0ff", "#b9a8e6", "#6a56b0", "#1c1636"), [
     gather(0.14, 12), { kind: "veil", from: "impact", at: 0, lasts: 3200 }, toss("shard", "targets", "ball", 22, 1.4, 0.055, { at: 200, lasts: 1700, pull: 2.4, tint: "core" }), leave("ring", "targets", 1.4, 900), puff("glow", "targets", 0.7, 900, 300, { strength: 0.3 }),
   ], [say("shield-glass", "targets", 0.5), say("mist-in", "targets", 0.35, { at: 180 })]),
-  "hold-monster": enchant(paint("#fff0d8", "#d8b078", "#8a6038", "#2a1c10"), [say("shield-block", "targets", 0.55), say("weave-hold", "targets", 0.45, { at: 160 })], [
-    onHit(thread("net", "targets", 4, 0.014, 3000, { motion: "tighten", opensMs: 700, glow: 0.45 })),
-    onHit(toss("grain", "targets", "ball", 18, 0.4, 0.03, { at: 500, lasts: 2300, pull: 0 })),
+  "hold-monster": enchant(paint("#fff0d8", "#e8a860", "#a04a2a", "#2a1410"), [say("shield-block", "targets", 0.55), say("weave-hold", "targets", 0.45, { at: 160 })], [
+    onHit(circle("wrap", "targets", 0.62, 4, 3, 2800)), onHit(toss("grain", "targets", "ball", 60, 0.5, 0.055, { lasts: 2800, pull: 0 })), onHit(leave("roots", "targets", 0.9, 2800, 260)),
   ], "curse"),
   "mage-hand": buildArrival(paint("#dcebf6", "#6fa8d0", "#3a6a9c", "#16283a"), "weave-hum", [
     figure("hand", "center", 0.72, 3000), burst("center", "inward", 30, 1.6, { lasts: 520, pull: 0, tint: "core" }), toss("grain", "center", "ball", 18, 0.5, 0.022, { at: 300, lasts: 2200, pull: 0.5, tint: "body" }), leave("ring", "center", 0.6, 900),

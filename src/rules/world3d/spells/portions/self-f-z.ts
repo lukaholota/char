@@ -129,7 +129,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("shield-glass", "source", 0.5), say("acid-hit", "source", 0.45, { at: 500 })]),
   "vampiric-touch": { ...present("touch", paint("#ff5a48", "#8e0c16", "#5c060e", "#1c0204"), [
     gather(0.12, 10),
-    onHit(thread("hand", "targets", 7, 0.009, 1900, { motion: "pull", sag: 0.2, opensMs: 260, pulse: -1, glow: 0.2 })),
+    onHit(thread("hand", "targets", 7, 0.014, 1900, { motion: "pull", sag: 0.2, opensMs: 260, pulse: -1, glow: 0.5 })),
     onHit(burst("hand", "inward", 14, 0.5, { at: 900, lasts: 700, pull: 0, size: 0.03 })),
   ], [say("necrotic-hit", "source", 0.55), say("heal-breath", "source", 0.3, { at: 700 })]), castFrom: "palm" },
   "vanish-to-the-space-between-worlds": present("aura", paint("#f4f0ff", "#7a5cf0", "#20b0b8", "#0a0620"), [

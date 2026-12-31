@@ -20,7 +20,7 @@ import { paintTongues } from "./paint-tongues";
 import type { Painting, StepPainter } from "./painting";
 
 /// Пласкі піктограми власник відхилив: на мапі їх немає, доки постановка не дасть справжніх речей.
-type SkippedKind = "figure";
+type SkippedKind = "figure" | "rift" | "structure" | "body";
 
 export const STEP_PAINTERS: { [Kind in Exclude<EffectStepKind, SkippedKind>]: StepPainter<Kind> } = {
   gather: paintGather, flight: paintFlight, beam: paintBeam, cloud: paintCloud, sparks: paintSparks, crystals: paintCrystals, wash: paintWash, flash: paintFlash, vortex: paintVortex,

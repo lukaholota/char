@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { ARCANE, FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, inscribe, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, inscribe, leave, lightUp, limb, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const AIRGLASS = paint("#ffffff", "#bfe6ff", "#6fa0d0", "#16263a");
 const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
@@ -17,6 +17,7 @@ const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
 const QUIVER = paint("#f8ffd8", "#c8e060", "#8a9c30", "#242a0c");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
+const FORCE = paint("#f2f6fc", "#a6bfe0", "#7d9cc4", "#2e3038");
 const conjure = (palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[], recipe: EffectRecipe = "zone") => present(recipe, palette, [gather(0.15, 12), ...steps], sounds);
 const findRingShift = (index: number, count: number, radius: number): readonly [number, number] => {
   const turn = (index / count) * Math.PI * 2 + Math.PI / 2;
@@ -32,12 +33,12 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     burst("center", "inward", 40, 1, { at: 2000, lasts: 900, pull: 0, size: 0.05, tint: "core" }),
     { ...leave("ring", "center", 1.6, 900, 700), at: 2100 },
   ]),
-  "bigbys-hand": conjure(ARCANE, [say("arcane-gather", "source", 0.5, { from: "start" }), say("force-hit", "center", 0.8, { at: 850 })], [
-    figure("fist", "center", 0.85, 1500, { stands: "chest", tint: "core" }),
-    figure("hand", "center", 1.9, 3600, { at: 800 }),
-    { ...lightUp("center", 2.2, 6, 600), at: 800 },
-    { ...leave("dust", "center", 2, 3000, 500), at: 900 },
-    { ...burst("center", "rise", 40, 2.4, { lasts: 1400, pull: -0.4, size: 0.05 }), at: 800 },
+  "bigbys-hand": conjure(FORCE, [say("arcane-gather", "source", 0.5, { from: "start" }), say("force-hit", "center", 0.8, { at: 1100 })], [
+    limb("palm", "spirit", "center", 2.6, 4600, { opensMs: 1200, glow: 0.5 }),
+    { ...lightUp("center", 2.2, 6, 600), at: 1050 },
+    { ...toss("grain", "center", "ball", 40, 4, 0.05, { lasts: 900, pull: 7, tint: "dark" }), at: 1100 },
+    { ...leave("dust", "center", 2, 3600, 500), at: 900 },
+    { ...burst("center", "rise", 40, 2.4, { lasts: 1400, pull: -0.4, size: 0.03 }), at: 1050 },
   ]),
   "contaminated-hands": conjure(SHARDFLESH, [say("frost-gather", "center", 0.6), say("shield-glass", "center", 0.7, { at: 700 })], [
     { kind: "crystals", from: "impact", at: 0, lasts: 3600, opensMs: 700, amount: 14, size: 0.6, meters: 1.6 },

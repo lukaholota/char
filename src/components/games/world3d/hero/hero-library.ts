@@ -15,11 +15,13 @@ export type HeroLibrary = { core: HeroCore; author: { spots: Float32Array; heigh
 /// Спільне для всіх героїв: завантажується один раз на вхід у 3D. Тіла за статтю додає комора, коли їх просить герой.
 export async function loadHeroLibrary(root: string, signal?: AbortSignal): Promise<HeroLibrary> {
   const [core, author, traits] = await Promise.all([
-    loadHeroPack<CoreFacts>(`${root}/core.bin`, signal).then(openCore),
+    loadHeroCore(root, signal),
     loadHeroPack<AuthorFacts>(`${root}/author.bin`, signal), loadHeroPack<MorphFacts>(`${root}/traits.bin`, signal).then(readMorphs),
   ]);
   return { core, author: { spots: moveSpots(core.spots, author), height: author.height }, bodies: {}, traits };
 }
+
+export const loadHeroCore = async (root: string, signal?: AbortSignal) => openCore(await loadHeroPack<CoreFacts>(`${root}/core.bin`, signal));
 
 export const loadBody = async (root: string, figure: Figure, signal?: AbortSignal) => readMorphs(await loadHeroPack<MorphFacts>(`${root}/body-${figure}.bin`, signal));
 

@@ -60,9 +60,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(400, circle("wrap", "source", 0.85, 0, 1, 2800)),
     later(700, circle("sigil", "source", 1.5, 0, 1, 2400)),
   ]),
-  "investiture-of-stone": stage("ward", paint("#ece4d2", "#c6bfb2", "#5c5342", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
+  "investiture-of-stone": stage("ward", paint("#ece4d2", "#96928a", "#625c52", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45), say("heavy-thump", "source", 0.5, { at: 1300 })], [
+    leave("cracks", "source", 1.5, 4200, 260), toss("shard", "source", "rise", 16, 2.6, 0.13, { lasts: 1000, pull: 5, tint: "edge" }),
     plate("slabs", "stone", "source", 4200, { opensMs: 1400, ends: "break" }),
-    later(500, toss("grain", "source", "ball", 44, 2, 0.06, { pull: 9, lasts: 1200, tint: "edge" })), later(400, leave("dust", "source", 1.4, 3000, 600)), later(700, lightUp("source", 1.6, 4, 700)),
+    later(200, puff("mist", "source", 1.1, 1800, 500, { swirl: 0.8, strength: 0.4 })),
+    ...[450, 900, 1350].map((at) => later(at, toss("grain", "source", "ball", 20, 2.4, 0.06, { pull: 10, lasts: 900, tint: "edge" }))),
+    later(300, leave("dust", "source", 1.8, 3400, 600)), later(1300, lightUp("source", 2.6, 4, 700)),
   ]),
   invulnerability: stage("ward", paint("#ffffff", "#c4f0f8", "#60b4d4", "#0c2630"), [say("shield-glass", "source", 0.5), say("shield-block", "source", 0.55, { at: 1050 }), say("shield-block", "source", 0.55, { at: 2250 })], [
     { kind: "facet", from: "impact", at: 0, lasts: 3600, size: 1.35, isWhole: true },
