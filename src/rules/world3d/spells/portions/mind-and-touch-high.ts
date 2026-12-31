@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, VeilStep } from "../effect-steps";
-import { burst, circle, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, react, overgrow, lick, flyBack, prop, wind, thread, rift, double, build, summon, limb, shine, gather, enchant } from "../presentation-parts";
+import { burst, circle, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, react, overgrow, lick, flyBack, prop, wind, thread, rift, double, build, summon, limb, shine, gather, enchant, figure, drape } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -129,7 +129,7 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
   "plane-shift": enchant(paint("#fbf6e4", "#8b8c9c", "#4b4c5e", "#0c0d14"), [say("spark-gather", "targets", 0.5), say("mist-out", "targets", 0.55, { at: 1100 })], [
     puff("murk", "targets", 0.8, 1400, 500, { swirl: 3, strength: 0.4 }), toss("grain", "targets", "swirl", 60, 1.8, 0.025, { lasts: 2000, pull: -0.2, tint: "dark" }),
     rift("slit", "void", "targets", 1, 2.7, 3000, { at: 700, opensMs: 700, glow: 0.9 }), { ...lightUp("targets", 2.2, 6, 600), at: 900 }, toss("grain", "targets", "inward", 60, 2, 0.045, { at: 1300, lasts: 1500, pull: 0, tint: "dark" }),
-    double("ghost", "targets", "split", [0, -1, 0.15], 1900, { at: 1300, size: 0.9, opensMs: 1300, glow: 0.7, spirit: "echo" }),
+    double("ghost", "targets", "split", [0, -1, 0.15], 1900, { at: 1300, size: 0.9, opensMs: 1300, glow: 0.7, spirit: "echo" }), react("vanish", 1, 2200, { at: 1400 }),
   ]),
   "power-word-heal": touch(paint("#fffdf4", "#ff8fa8", "#d87860", "#3c1014"), [say("weave-hum", "source", 0.45, { from: "start" }), say("heal-breath", "targets", 0.7, { at: 250 })], [
     fly("straight", "flame", 0.06, 500, 9),

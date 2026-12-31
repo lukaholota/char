@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from "three";
 import type { DoubleStep } from "@/rules/world3d/spells/effect-steps";
 import type { CrewActor } from "../actors/actor-crew";
 import { DoubleFigure } from "./double-figure";
-import { GhostFigure } from "./ghost-figure";
+import { findSpirit, GhostFigure } from "./ghost-figure";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
@@ -13,6 +13,8 @@ const APPEARS_SECONDS = 0.35;
 const GATHERS_SHARE = 0.85;
 const SCATTERS_SHARE = 0.32;
 const LONGEST_TRAIL = 1.2;
+/// На такій частці шляху від тіла відлуння вже має повну густину: на самому тілі його не видно.
+const PARTS_SHARE = 0.3;
 /// Світло на землі під привидом: слабке, без кола.
 const GROUND_LIGHT = { strength: 0.5, meters: 2.2 };
 /// Пласка скибка й тінь на землі: зовсім нульова товщина зіпсувала б нормалі.
@@ -30,7 +32,7 @@ export function raiseDoubles(stage: EffectStage, show: EffectShow, step: DoubleS
   for (const { at, when } of spots) {
     const actor = stage.findActor(at);
     if (!actor) continue;
-    for (let index = 0; index < count; index += 1) raiseDouble(stage, show, step, actor, when, turnShift(step.shift, index, count));
+    for (let index = 0; index < count; index += 1) raiseDouble(stage, show, step, actor, when, isEcho(step) ? trailShift(step.shift, index, count) : turnShift(step.shift, index, count));
   }
 }
 
@@ -38,7 +40,8 @@ function raiseDouble(stage: EffectStage, show: EffectShow, step: DoubleStep, act
   const [lasts, seed] = [step.lasts / 1000, show.roll()];
   if (step.motion === "slice") raisePane(stage, show, step, actor, when, shift);
   let double: DoubleFigure | GhostFigure | null = null;
-  if (step.look === "ghost") lightGround(stage, show, step, actor, when, shift);
+  /// Світло відлуння стояло б упритул до тіла й вибілювало його.
+  if (step.look === "ghost" && !isEcho(step)) lightGround(stage, show, step, actor, when, shift);
   stage.follow({
     until: when + lasts,
     step: (now) => {
@@ -77,13 +80,15 @@ function raisePane(stage: EffectStage, { colors, roll }: EffectShow, step: Doubl
 }
 
 /// Справжній одяг не тане, тож суцільний двійник зникає тим самим рухом назад.
-function findProgress({ look, opensMs, motion }: DoubleStep, age: number, lasts: number, isCalm: boolean) {
+function findProgress({ look, opensMs, motion, spirit }: DoubleStep, age: number, lasts: number, isCalm: boolean) {
   const closing = Math.min(1, (1 - age / lasts) / CLOSES_SHARE);
   if (look === "solid" && motion !== "join") return { grown: ease(isCalm ? 1 : Math.min(age / (opensMs / 1000), closing)), shown: 1 };
-  const grown = isCalm ? 1 : ease(age / (opensMs / 1000));
+  /// У спокої привид, що вертається, стоїть там, звідки прийшов: на тілі його не видно.
+  const grown = isCalm ? Number(look !== "ghost" || motion !== "join") : ease(age / (opensMs / 1000));
   if (look !== "ghost") return { grown, shown: Math.min(1, age / APPEARS_SECONDS) * ease(closing) };
   const gathers = Math.min(lasts * SCATTERS_SHARE, Math.max(APPEARS_SECONDS, (opensMs / 1000) * GATHERS_SHARE));
-  return { grown, shown: ease(age / gathers) * ease((1 - age / lasts) / SCATTERS_SHARE) };
+  const parted = !isCalm && isEcho({ look, motion, spirit }) ? ease((motion === "join" ? 1 - grown : grown) / PARTS_SHARE) : 1;
+  return { grown, shown: ease(age / gathers) * ease((1 - age / lasts) / SCATTERS_SHARE) * parted };
 }
 
 const ease = (share: number) => { const held = Math.min(1, Math.max(0, share)); return held * held * (3 - 2 * held); };
@@ -95,6 +100,14 @@ function turnShift([side, ahead, up]: DoubleStep["shift"], index: number, count:
   const turn = first + ((-Math.PI - 2 * first) * index) / (count - 1);
   return [Math.cos(turn) * reach, Math.sin(turn) * reach, up];
 }
+
+const isEcho = ({ look, ...step }: Pick<DoubleStep, "look" | "motion" | "spirit">) => look === "ghost" && findSpirit(step) === "echo";
+
+/// Відлуння стають одне за одним на тому самому шляху.
+const trailShift = ([side, ahead, up]: DoubleStep["shift"], index: number, count: number): DoubleStep["shift"] => {
+  const share = (index + 1) / count;
+  return [side * share, ahead * share, up * share];
+};
 
 const isLaid = ({ motion }: Pick<DoubleStep, "motion">) => motion === "stand" || motion === "lie";
 const pointAhead = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -116,7 +129,7 @@ function buildFrame(step: DoubleStep, yaw: number, shift: DoubleStep["shift"], g
   if (step.motion === "loom") {
     const now = 0.75 + (size - 0.75) * grown;
     const frame = put(now, now * 0.6, now * (0.7 + 0.3 * grown), away.multiplyScalar(grown));
-    return { ...frame, up: frame.up.addScaledVector(ahead, LOOM_LEAN * grown * now) };
+    return step.look === "ghost" ? frame : { ...frame, up: frame.up.addScaledVector(ahead, LOOM_LEAN * grown * now) };
   }
   const rise = step.motion === "stand" ? grown * (Math.PI / 2) : 0;
   const long = size * (step.motion === "lie" ? grown : 1);
