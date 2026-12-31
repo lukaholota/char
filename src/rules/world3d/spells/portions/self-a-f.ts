@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, PropStep } from "../effect-steps";
-import { burst, circle, gather, leave, lightUp, overgrow, paint, plate, present, prop, puff, react, say, thread, toss, drape, lick, limb, pour, double, onHit, shine } from "../presentation-parts";
+import { burst, circle, gather, leave, lightUp, overgrow, paint, plate, present, prop, puff, react, say, thread, toss, drape, lick, limb, pour, double, onHit } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -132,15 +132,15 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1400, burst("hand", "rise", 36, 1, { lasts: 1500, pull: -0.5, size: 0.028, tint: "core" })),
     later(1400, lightUp("hand", 2.4, 4, 900)),
   ]),
-  "divine-smite": present("aura", paint("#ffffff", "#ffe46a", "#f0a818", "#c8901a"), [
+  "divine-smite": present("aura", paint("#fffaf0", "#ffcf5c", "#e8a040", "#3a2a18"), [
     gather(0.14, 12),
     ...holdLitBlade(1.25, 1500, "edge"),
     lick("bright", "hand", 10, 0.32, 0.06, 900, { from: "start" }),
-    lightUp("hand", 3, 5, 700, { from: "start" }),
-    ...shine("targets", 0.6, 2.6, 1000, { at: -200 }).map(onHit),
-    onHit(puff("shaft", "targets", 0.3, 1000, 250, { at: -200, tall: 2.6, lean: 0.4, strength: 1, swirl: 0 })),
-    onHit(lightUp("targets", 3, 7, 400)),
-    react("flinch", 0.9, 400),
+    lightUp("hand", 1.4, 3, 420, { from: "start" }),
+    onHit(puff("shaft", "targets", 0.55, 1700, 120, { tall: 9, strength: 3, swirl: 0, glow: 1 })),
+    later(200, onHit(burst("targets", "fan", 60, 5, { lasts: 800, pull: 7, size: 0.03, tint: "core" }))),
+    later(200, onHit(lightUp("targets", 3.8, 8, 420))), later(200, onHit(leave("cracks", "targets", 0.9, 1800, 160))),
+    react("flinch", 0.9, 300, { at: 200 }),
   ], [say("lightning-crack", "source", 0.6), say("blade-hit", "source", 0.5, { at: 120 }), say("radiant-hit", "source", 0.55, { at: 200 })], 650),
   "encode-thoughts": stage("aura", paint("#f2faff", "#a8dcea", "#5a7ea0", "#142438"), [say("weave-cut", "source", 0.35), say("psychic-hit", "source", 0.35, { at: 1200 })], [
     thread("hand", "source", 3, 0.05, 2800, { on: "head", sag: -0.4, opensMs: 700, pulse: 1, glow: 1.4 }),
