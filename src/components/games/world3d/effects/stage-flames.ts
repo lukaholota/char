@@ -11,6 +11,10 @@ const TONGUE_GIRTH = 0.17;
 const STILL_AIMED = 0.8;
 /// Частка зросту, з якої починають горіти язики, і розкид довкола неї.
 const BODY_PARTS: Record<BodyPart, { at: number; tall: number }> = { body: { at: 0.52, tall: 0.5 }, feet: { at: 0.02, tall: 0.05 }, shoulders: { at: 0.8, tall: 0.06 }, head: { at: 0.95, tall: 0.06 } };
+/// Звідки й доки горить саме тіло і яке воно там завширшки — у частках зросту.
+const FIRE_PARTS: Record<BodyPart, { from: number; to: number; girth: number }> = { body: { from: 0, to: 0.79, girth: 0.145 }, feet: { from: 0, to: 0.06, girth: 0.12 }, shoulders: { from: 0.74, to: 0.83, girth: 0.14 }, head: { from: 0.9, to: 0.98, girth: 0.07 } };
+/// Стільки язиків у кроці вже вкривають тіло суцільним вогнем.
+const FULL_FIRE = 24;
 /// Полумʼя входить у тіло, а не зупиняється перед ним.
 const SINKS_METERS = 0.12;
 const SHED_METERS = 0.24;
@@ -55,6 +59,10 @@ export function burnTongues(stage: EffectStage, show: EffectShow, step: TonguesS
   const burnsFor = isCalm ? lasts : Math.min(TONGUE_SECONDS, lasts);
   for (const { at, when } of listSpots(show, step)) {
     const body = step.place === "targets" || step.place === "source" ? stage.findActor(at) : null;
+    if (body && step.burns === "bright") {
+      wrapInFire(stage, show, step, body, when);
+      continue;
+    }
     const { at: share, tall } = BODY_PARTS[step.on ?? "body"];
     const flames = Array.from({ length: step.amount }, (_, index) => {
       const turn = ((index * 0.618) % 1) * Math.PI * 2;
@@ -72,5 +80,21 @@ export function burnTongues(stage: EffectStage, show: EffectShow, step: TonguesS
       const palm = findPalm();
       flames.forEach(({ root, tip, index }) => stage.flames.hold(index, palm.clone().add(root), palm.clone().add(tip)));
     } });
+  }
+}
+
+function wrapInFire(stage: EffectStage, { roll, colors, isCalm }: EffectShow, step: TonguesStep, { spot, figure }: { spot: Vector3; figure: { height: number } }, bornAt: number) {
+  const { from: low, to: high, girth } = FIRE_PARTS[step.on ?? "body"];
+  const tall = figure.height * (high - low);
+  const lasts = step.lasts / 1000;
+  const from = new Vector3(spot.x, spot.y + figure.height * low, spot.z);
+  const wide = Math.max(figure.height * girth, step.spread * 0.5);
+  stage.flames.wrap({ from, bornAt, lasts, girth: wide, tall, reach: step.size, fullness: Math.min(1, step.amount / FULL_FIRE), seed: roll(), isCalm }, colors);
+  if (isCalm) return;
+  for (let index = 0; index < step.amount; index += 1) {
+    const turn = roll() * Math.PI * 2;
+    const [x, z] = [Math.cos(turn), Math.sin(turn)];
+    const root = new Vector3(from.x + x * wide, from.y + roll() * tall, from.z + z * wide);
+    stage.sparks.throw({ at: root, way: [x * roll() * 0.5, 0.8 + roll() * 1.3, z * roll() * 0.5], bornAt: bornAt + 0.15 + roll() * lasts * 0.8, lasts: 0.5 + roll() * 0.6, size: 0.01 + roll() * 0.014, pull: -0.7, limit: 99, seed: roll(), move: 0, glow: 4 }, index % 3 ? colors.body : colors.core);
   }
 }
