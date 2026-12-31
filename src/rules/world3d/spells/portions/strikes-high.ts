@@ -1,5 +1,5 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, SlashStep } from "../effect-steps";
-import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, plate, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
+import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -117,7 +117,6 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ], [cast("arcane-gather", 0.4), { name: "eldritch-launch", from: "flight", at: 0, gain: 0.55, place: "source" }, say("necrotic-hit", "targets", 0.85, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 460), castFrom: "finger" },
   "fizbans-platinum-shield": enchant(paint("#ffffff", "#d8e2ee", "#8e9cb4", "#343c48"), [cast("shield-glass", 0.55), say("radiant-hit", "targets", 0.45, { at: 300 })], [
     ...[0, 220, 440].map((at) => toss("shard", "targets", "inward", 30, 2.4, 0.1, { at, lasts: 800, pull: 0, tint: "body" })),
-    plate("armour", "metal", "targets", 2800, { at: 400, tint: "edge", trim: "core", glow: 0.25 }),
     limb("wings", "stone", "targets", 4, 2600, { at: 900, rise: 0.45, opensMs: 800, glow: 0.5 }),
     lightUp("targets", 2.4, 4, 2600),
   ]),
@@ -186,6 +185,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(puff("murk", "targets", 0.8, 2600, 900, { at: 200, strength: 0.45 })),
     onHit(thread("ground", "targets", 7, 0.1, 3000, { at: 500, on: "feet", sag: 0.35, radius: 2.2, pulse: 1, opensMs: 1500, glow: 0.8 })),
     ...[700, 1500, 2300].map((at) => onHit(burst("targets", "fan", 24, 1.2, { at, lasts: 900, pull: 2, size: 0.02, tint: "edge" }))),
+    onHit(overgrow("islands", "body", 0.45, 2800, { at: 900, course: "up", glow: 0.3, opensMs: 1400 })),
     onHit(overgrow("veins", "body", 0.36, 2800, { at: 500, course: "up", glow: 0.5, opensMs: 1100 })),
     ...[900, 1900].map((at) => onHit(react("flinch", 0.8, 350, { at }))),
   ]),
