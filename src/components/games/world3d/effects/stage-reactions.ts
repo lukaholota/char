@@ -15,7 +15,9 @@ export function startleBody(stage: EffectStage, show: EffectShow, step: ReactSte
     const actor = stage.findActor(at);
     if (!actor) continue;
     if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
-    else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
+    else if (step.motion === "lift") {
+      if (!show.isCalm) stage.wait(when, () => lift(stage, actor, step));
+    } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
     else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
   }
 }
@@ -23,6 +25,11 @@ export function startleBody(stage: EffectStage, show: EffectShow, step: ReactSte
 function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
   if (strength >= FLINCH.bendsFrom) stage.base.crew.act(actor.key, "hurt", show.origin);
   strike(stage, actor, FLINCH.stop, FLINCH.kick * strength, findWay(show, actor));
+}
+
+function lift({ base }: EffectStage, { key }: CrewActor, { strength, lasts }: ReactStep) {
+  base.crew.raise(key, strength, lasts / 1000);
+  base.wake();
 }
 
 /// Спалах від удару гри лишається: чари додають рух, а не кольоровий відблиск.
