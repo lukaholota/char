@@ -182,6 +182,7 @@ const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   cone: () => [turnProfile("main", [[0.5, -0.5], [0.26, 0], [0.01, 0.5]], 14)],
   slab: () => [hewBlock(1, 0.8, 1), move(twist(hewBlock(0.62, 0.5, 0.7), 0.4), [-0.1, 0.42, 0.05])],
   bark: () => [sheet("main", 10, 8, placeBark)],
+  band: () => [["main", 0.12, 0.482], ["trim", 0.03, 0.5]].map(([role, high, reach]) => sheet(role as SolidRole, 20, 1, (u, v) => { const turn = (u - 0.5) * Math.PI; return [Math.sin(turn) * (reach as number), (v - 0.5) * (high as number), Math.cos(turn) * (reach as number) * 0.86]; })),
   collar: () => [turnProfile("main", [[0.5, -0.38], [0.46, -0.2], [0.36, 0], [0.34, 0.3], [0.38, 0.48], [0.35, 0.5], [0.31, 0.3], [0.43, -0.22]], 20), move(lay(hoop("trim", 0.485, 0.028)), [0, -0.38, 0]), move(lay(hoop("trim", 0.365, 0.024)), [0, 0.49, 0])],
   clamp: () => [sheet("main", 20, 1, (u, v) => { const turn = 0.32 + u * (TURN - 0.64); return [Math.sin(turn) * 0.46, v - 0.5, Math.cos(turn) * 0.46]; }), ...[0.36, -0.36].map((turn) => twist(move(bar("trim", 0.13, 1.15, 0.2), [0, 0, 0.44]), turn)), move(ball("heart", 0.08, [3, 6]), [0, 0, 0.5])],
 };

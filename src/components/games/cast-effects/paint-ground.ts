@@ -607,8 +607,11 @@ function wrapBody(ctx: CanvasRenderingContext2D, anchor: Anchor, { look, tint, t
   }
 }
 
+const RIM_HEIGHT = 0.12;
 function drawWallStrip(ctx: CanvasRenderingContext2D, start: Spot, step: SurfaceStep, angle: number, palette: EffectPalette, alpha: number, ms: number, variant: number, depth = 0.34 + step.height * 0.08): void {
   const { width, height, look } = step, tint = palette[step.tint], trim = palette[step.trim], isMatter = look === "rock" || look === "cloth", isLoose = look === "weave" || look === "murk", clear = look !== "pane" || step.place === "center" ? 1 : height ? 0.45 : 0.15;
+  /// Низенька завіса — це вінець прозорого полотна: згори від нього лишається сама ясна лінія.
+  if (height > 0 && height <= RIM_HEIGHT) return strokeGlowLine(ctx, [[start, { x: start.x + Math.cos(angle) * width, y: start.y + Math.sin(angle) * width }]], { width: widenThin(ctx, 0.05, 1.4), palette: { ...palette, core: trim }, alpha });
   ctx.save();
   ctx.translate(start.x, start.y);
   ctx.rotate(angle);

@@ -19,8 +19,10 @@ export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
   const anchors = findAnchors(step, show);
   return anchors.flatMap((anchor) => {
     const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation;
-    const layer = step.way === "links" || step.way === "hand" ? "air" as const : findBodyLayer(anchor);
+    const layer = step.way === "links" || step.way === "hand" || step.way === "spokes" ? "air" as const : findBodyLayer(anchor);
     if (step.way === "net") return [{ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx: CanvasRenderingContext2D, ms: number) => drawNet(ctx, anchor, ms, step, palette) }];
+    /// Те, що виривається з тіла, росте само й ламається під кінець.
+    const isTorn = step.way === "spokes" || step.way === "brow";
     const strands = WAYS[step.way]({ step, show, anchor, random, anchors });
     if (!strands.length) return [];
     return [{
@@ -28,11 +30,11 @@ export const paintThreads: StepPainter<"thread"> = (step, show, seed) => {
       paint: (ctx: CanvasRenderingContext2D, ms: number) => {
         const shown = step.motion === "pull" ? 1 : smooth(step.lasts, step.lasts * 0.84, ms), squeeze = step.motion === "tighten" ? mix(1.7, 1, easeOut(ms / step.opensMs)) : 1;
         strands.forEach((strand, index) => {
-          const [from, to] = findSpan(step, ms - strand.delay * step.opensMs);
+          const [from, to] = isTorn ? [0, easeOut((ms - strand.delay * step.opensMs) / (step.way === "spokes" ? 130 : step.opensMs))] : findSpan(step, ms - strand.delay * step.opensMs);
           if (to - from < 0.01) return;
           const swayed = cutLine(strand.points, from, to).map((spot, part) => swayPoint(squeeze === 1 ? spot : { x: mix(anchor.x, spot.x, squeeze), y: mix(anchor.y, spot.y, squeeze) }, part, ms, index));
-          const rest = step.snaps ? smooth(step.lasts * SNAPS_SHARE, step.lasts, ms) : 0;
-          for (const line of rest > 0 ? snapLine(swayed, rest) : [swayed]) drawStrand(ctx, line, step.width, palette, shown, step.glow);
+          const rest = step.snaps || isTorn ? smooth(step.lasts * SNAPS_SHARE, step.lasts, ms) : 0;
+          for (const line of rest > 0 ? snapLine(swayed, rest) : [swayed]) (step.way === "spokes" ? drawBarb : drawStrand)(ctx, line, step.width, palette, shown, step.glow);
           if (step.pulse) drawPulse(ctx, strand.points, [from, to], ms, index, step, palette, shown);
         });
       },
@@ -77,6 +79,22 @@ function drawStrand(ctx: CanvasRenderingContext2D, line: readonly Spot[], meters
     ctx.beginPath();
     tracePath(ctx, line.map(({ x, y }) => ({ x: x + shift * width, y: y + shift * width })));
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/// Матове вістря: товсте при тілі, гостре на кінці, з ясним лівим боком.
+function drawBarb(ctx: CanvasRenderingContext2D, line: readonly Spot[], meters: number, { body, edge, dark }: EffectPalette, alpha: number): void {
+  const [root, tip] = [line[0], line[line.length - 1]], long = Math.hypot(tip.x - root.x, tip.y - root.y) || 1, half = widenThin(ctx, meters * THREAD_SCALE * 3, 3) / 2, aside = { x: -(tip.y - root.y) / long * half, y: (tip.x - root.x) / long * half };
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  for (const [color, from, to, shift] of [["#000000", -1, 1, half * 0.9], [dark, -1.25, 1.25, 0], [edge, -0.85, 0.85, 0], [body, -0.85, 0, 0]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(root.x + aside.x * from + shift, root.y + aside.y * from + shift);
+    ctx.lineTo(tip.x + shift, tip.y + shift);
+    ctx.lineTo(root.x + aside.x * to + shift, root.y + aside.y * to + shift);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -134,6 +152,17 @@ const WAYS: Record<Exclude<ThreadStep["way"], "net">, (loom: Loom) => Strand[]> 
   rise: (loom) => peg(loom, true),
   coil: (loom) => layLoops(loom, (share, loop) => loom.anchor.radius * (1.04 + (loop + share) * 0.07)),
   rings: (loom) => layLoops(loom, (_, loop) => loom.anchor.radius * (1.06 + loop * 0.13)),
+  spokes: ({ step, anchor, random }) => Array.from({ length: step.count }, (_, index) => {
+    const angle = (index + random() * 0.7) / step.count * FULL_TURN, long = Math.max(0.3, step.radius) * (0.5 + random() * 0.7);
+    return { delay: random() * 0.2, points: hangLine(onRing(anchor, anchor.radius * (0.6 + random() * 0.35), angle), onRing(anchor, anchor.radius + long, angle + (random() - 0.5) * 0.3), 0.02, 1) };
+  }),
+  brow: ({ step, anchor, random }) => Array.from({ length: step.count }, (_, index) => {
+    const angle = -Math.PI / 2 + ((index + random() * 0.7) / step.count - 0.5) * 3.6, root = onRing(anchor, anchor.radius * 0.5, angle), long = anchor.radius * 0.6 + Math.max(0.25, step.radius) * (0.6 + random() * 0.5), phase = random() * FULL_TURN;
+    return { delay: random() * 0.4, points: Array.from({ length: PARTS + 1 }, (__, part) => {
+      const share = part / PARTS, spot = onRing(root, long * share, angle), curl = Math.max(0.1, step.radius * 0.24) * share;
+      return { x: spot.x + Math.cos(phase + share * 10) * curl, y: spot.y + Math.sin(phase + share * 10) * curl };
+    }) };
+  }),
   knot: ({ step, anchor }) => Array.from({ length: step.count }, (_, index) => ({
     delay: index * 0.1, points: Array.from({ length: PARTS * 2 + 1 }, (_, part) => {
       const turn = part / PARTS / 2 * FULL_TURN, reach = Math.max(0.12, step.radius) * (0.62 + index * 0.06) * (1 + 0.55 * Math.cos(turn * 3));

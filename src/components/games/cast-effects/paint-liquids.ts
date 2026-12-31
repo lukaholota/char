@@ -1,13 +1,14 @@
-import type { Spot } from "@/rules/cast-show";
+import type { CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { buildNoise, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { LIFT } from "./draw-solid";
+import { planBreaker, planRollers, planWhirlpool } from "./paint-waves";
 import { easeOut, findAnchors, findBodyLayer, findBodyScale, findHand, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
 
 type LiquidStep = StepOf<"liquid">;
 type Contour = readonly Spot[];
-interface Matter { palette: EffectPalette; clear: number; alpha: number; shine: number }
-interface Pour { step: LiquidStep; anchor: Anchor; scale: number; seed: number; hand: Spot | null; matter: (alpha: number, shine: number) => Matter }
+export interface Matter { palette: EffectPalette; clear: number; alpha: number; shine: number }
+export interface Pour { show: CastShow; step: LiquidStep; anchor: Anchor; scale: number; seed: number; hand: Spot | null; matter: (alpha: number, shine: number) => Matter }
 
 const FULL_TURN = Math.PI * 2;
 /// Корона з висоти пташиного польоту має обійти жетон, а не накрити обличчя.
@@ -16,14 +17,14 @@ const CROWN_SCALE = 2.3;
 /// Рідина з товстим краєм: крізь прозору видно мапу, а блік завжди ліворуч угорі, як у решти дощок.
 export const paintLiquids: StepPainter<"liquid"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const pour: Pour = {
-    step, anchor, scale: findBodyScale(anchor), seed: seed + anchor.index * 53, hand: show.source && findHand(show, show.source),
+    show, step, anchor, scale: findBodyScale(anchor), seed: seed + anchor.index * 53, hand: show.source && findHand(show, show.source),
     matter: (alpha, shine) => ({ palette: show.presentation.palette, clear: step.clear, alpha, shine }),
   };
   const { layer, plan } = FORMS[step.form], draw = plan(pour);
   return { layer: layer ?? findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts, paint: draw };
 });
 
-type LiquidDrawer = (ctx: CanvasRenderingContext2D, ms: number) => void;
+export type LiquidDrawer = (ctx: CanvasRenderingContext2D, ms: number) => void;
 
 function planPool({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
   const radius = Math.max(step.size * scale * 1.15, anchor.radius * 1.65), rim = planRim(seed, 72, 0.55), random = createRandom(seed);
@@ -146,6 +147,7 @@ function planBubble({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
 const FORMS: Record<LiquidStep["form"], { layer?: PaintLayer; plan: (pour: Pour) => LiquidDrawer }> = {
   pool: { layer: "ground", plan: planPool }, crown: { plan: planCrown }, stream: { layer: "air", plan: planStream },
   jets: { layer: "air", plan: planJets }, runs: { plan: planRuns }, bubble: { plan: planBubble }, globe: { layer: "air", plan: planGlobe },
+  whirlpool: { layer: "ground", plan: planWhirlpool }, breaker: { layer: "air", plan: planBreaker }, roller: { layer: "air", plan: planRollers },
 };
 
 /// Велика куля води згори: темний заломлений край, просвічена середина, світляна пляма на землі навпроти блику.
@@ -215,7 +217,7 @@ function drawDrop(ctx: CanvasRenderingContext2D, { x, y, radius, angle, stretch 
 }
 
 /// Спільне тіло рідини: тінь під нею, прозора товща, темніший дальній край і біла смуга світла з ближнього.
-function drawFilm(ctx: CanvasRenderingContext2D, contours: readonly Contour[], rim: number, { palette: { core, body, edge, dark }, clear, alpha, shine }: Matter): void {
+export function drawFilm(ctx: CanvasRenderingContext2D, contours: readonly Contour[], rim: number, { palette: { core, body, edge, dark }, clear, alpha, shine }: Matter): void {
   if (alpha <= 0.01) return;
   const path = new Path2D(), thick = widenThin(ctx, rim, 2.2);
   for (const contour of contours) traceSmooth(path, contour);
@@ -270,7 +272,7 @@ function traceSmooth(path: Path2D, points: Contour): void {
   path.closePath();
 }
 
-const traceRing = (parts: number, measureReach: (turn: number) => number): Spot[] => Array.from({ length: parts }, (_, part) => {
+export const traceRing = (parts: number, measureReach: (turn: number) => number): Spot[] => Array.from({ length: parts }, (_, part) => {
   const turn = part / parts * FULL_TURN, reach = measureReach(turn);
   return { x: Math.cos(turn) * reach, y: Math.sin(turn) * reach };
 });

@@ -82,6 +82,8 @@ function growCoat(image: ImageData, { glow, on, matter: kind = "skin", ...coat }
   return image;
 }
 
+const wrapLane = (value: number) => value - Math.floor(value);
+
 /// Клинок уздовж +x: руківʼя, рівні леза й вістря.
 const measureBlade = (x: number, y: number) => smooth(0, 0.03, (x < -0.62 ? BLADE_HALF * 0.5 : BLADE_HALF * smooth(1, 0.7, x)) - Math.abs(y)) * smooth(-0.98, -0.94, x) + (Math.abs(x + 0.62) < 0.035 && Math.abs(y) < 0.27 ? 1 : 0);
 
@@ -104,6 +106,7 @@ function measureHandprint(x: number, y: number): number {
   return Math.max(0.56 - Math.hypot(px, py * 0.92), ...fingers) * PRINT.size;
 }
 
+const SCALE_ROWS = 9;
 const PATTERNS: Record<SkinStep["pattern"], (coat: Coat, noise: ReturnType<typeof buildNoise>, variant: number) => DepthReader> = {
   islands: ({ course, cover, on }, noise, variant) => {
     const random = createRandom(variant * 211 + 5), count = Math.round(12 + cover * 26);
@@ -123,6 +126,19 @@ const PATTERNS: Record<SkinStep["pattern"], (coat: Coat, noise: ReturnType<typeo
     const grown = smooth(0, 0.4, rise - findWait(course, x, y, noise(x * 2 + 30, y * 2))), broad = Math.abs(noise(x * 2.6 + 7, y * 2.6 + 2) - 0.5), fine = Math.abs(noise(x * 5.5 + 17, y * 5.5 + 9) - 0.5) * 1.7;
     const vein = grown ? grown * (0.012 + 0.05 * cover) - Math.min(broad, fine) - 0.02 * (1 - grown) : -1;
     return course === "hand" ? Math.max(vein, measureHandprint(x, y) - 0.12 * smooth(0.12, 0, rise) - (noise(x * 14, y * 14) - 0.4) * 0.05) : vein;
+  },
+  /// Повʼязка натікає на очі з обох скронь, а нижче повзе патьоками.
+  blindfold: (_, noise) => (x, y, rise) => {
+    const poured = smooth(0, 0.45, rise) * 1.05 - (1 - Math.abs(x)), band = Math.min(poured, 0.2 - Math.abs(y + 0.12 + x * 0.06) + (noise(x * 6, y * 6) - 0.5) * 0.1);
+    const lane = Math.abs(wrapLane(x * 2.6 + 0.3) - 0.5) / 2.6, long = noise(Math.floor(x * 2.6 + 0.3) * 3.7 + 2, 5) * 1.3 * smooth(0.35, 1, rise), drip = y > -0.12 ? Math.min(0.075 - lane, long - (y + 0.05)) : -1;
+    return Math.max(band * 2.2, drip * 3);
+  },
+  /// Луска лягає рядами внапуск від країв плечей; обличчя посередині лишається своїм.
+  scales: ({ cover }, noise) => (x, y, rise) => {
+    const far = Math.hypot(x, y), row = (1 - far) * SCALE_ROWS, line = Math.floor(row), wait = line / SCALE_ROWS + noise(x * 3 + 8, y * 3) * 0.12, grown = smooth(wait, wait + 0.2, rise * mix(0.5, 0.85, cover));
+    if (!grown || far < 0.42) return -1;
+    const across = wrapLane(Math.atan2(y, x) / Math.PI * (SCALE_ROWS + 3) + line % 2 * 0.5) - 0.5, down = row - line;
+    return (0.44 - Math.hypot(across, (1 - down) * 0.55)) * grown * 0.7 - 0.03;
   },
   whole: ({ course, cover }, noise) => (x, y, rise) => {
     const wait = findWait(course, x, y, noise(x * 2.2 + 30, y * 2.2 + 4));

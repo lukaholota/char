@@ -1,4 +1,5 @@
 import type { CastMark, CastShow, Spot } from "@/rules/cast-show";
+import { createRandom } from "@/rules/map-effects";
 import { drawShade, smooth } from "./effect-brushes";
 import { LIFT } from "./draw-solid";
 import { copyToken } from "./paint-doubles";
@@ -11,6 +12,7 @@ const SHAKE = { every: 190, meters: 0.075, turns: [1.2, -1.9] };
 /// Саму фігуру показ не рухає: її вигляд здригається зверху, а жетон під ним лишається на своєму місці.
 export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(step, show).map((anchor): Painting => {
   if (step.motion === "freeze") return { layer: "top", startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawStillness(ctx, anchor, smooth(0, 140, ms) * smooth(step.lasts, step.lasts - 400, ms)) };
+  if (step.motion === "vanish") return paintVanish(show, anchor, step.course ?? "up", step.lasts);
   if (step.motion === "lift") return paintLift(show, anchor, step.strength, step.lasts);
   const kick = SHAKE.meters * step.strength * findBodyScale(anchor), away = findWay(show, anchor);
   return step.motion === "flinch" ? paintFlinch(show, anchor, anchor.startsAt, step.strength) : {
@@ -21,6 +23,49 @@ export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(
     },
   };
 });
+
+const BITS = 7;
+const CRUMBLES_MS = 700;
+const RETURNS_MS = 420;
+
+/// Жетон розсипається шматками від одного краю, його місце лишається темним, а під кінець шматки сходяться назад.
+function paintVanish(show: CastShow, anchor: ReturnType<typeof findAnchors>[number], course: "up" | "down", lasts: number): Painting {
+  const { x, y, radius } = anchor, drawToken = copyToken(anchor), random = createRandom(Math.round(x * 97 + y * 31)), side = radius * 2.1 / BITS;
+  const bits = Array.from({ length: BITS * BITS }, (_, index) => {
+    const [across, down] = [index % BITS - (BITS - 1) / 2, Math.floor(index / BITS) - (BITS - 1) / 2], turn = Math.atan2(down, across) + (random() - 0.5) * 1.6;
+    return { x: across * side, y: down * side, late: (course === "up" ? 0.5 - down / BITS : 0.5 + down / BITS) * 0.6 + random() * 0.12, far: radius * (0.5 + random() * 1.1), turn, spin: (random() - 0.5) * 3 };
+  });
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
+    paint: (ctx, ms) => {
+      const gone = Math.min(ms / CRUMBLES_MS, (lasts - ms) / RETURNS_MS), hidden = smooth(0, 0.1, gone);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#05070a";
+      ctx.save();
+      ctx.globalAlpha *= 0.6 * hidden;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.03, 0, FULL_TURN);
+      ctx.fill();
+      ctx.restore();
+      for (const bit of bits) {
+        const left = smooth(bit.late, bit.late + 0.28, gone);
+        if (left >= 1) continue;
+        ctx.save();
+        ctx.globalAlpha *= hidden * (1 - left);
+        ctx.translate(bit.x + Math.cos(bit.turn) * bit.far * left, bit.y + Math.sin(bit.turn) * bit.far * left - left * radius * 0.4);
+        ctx.rotate(bit.spin * left);
+        ctx.beginPath();
+        ctx.rect(-side / 2, -side / 2, side * 1.02, side * 1.02);
+        ctx.clip();
+        ctx.translate(-bit.x, -bit.y);
+        drawToken(ctx, radius, show.presentation.palette);
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+  };
+}
 
 const LIFT_LANDS_MS = 220;
 

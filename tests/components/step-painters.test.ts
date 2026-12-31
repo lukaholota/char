@@ -7,7 +7,7 @@ import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-p
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
-import { build, double, fly, flyBack, fume, inscribe, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
 import { PROP_FORMS, PROP_MATTERS } from "@/rules/world3d/spells/prop-forms";
 import { SIGN_FORMS } from "@/rules/world3d/spells/sign-forms";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
@@ -73,9 +73,13 @@ describe("малювання кроків постановки на пласкі
   it("кожна форма ниток, двійників, рідин, знаків, речей, роїв, вітру, розломів, споруд і тіл малюється від початку до кінця", () => {
     const fireball = buildShow("RULES_2014", "fireball"), ctx = createCheckedContext(), show = { ...fireball, marks: [...fireball.marks, { ...fireball.marks[0], key: "creature-2", x: 9 }] };
     const steps = [
-      ...(["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"] as const).flatMap((way) => (["grow", "pull", "tighten"] as const).map((motion) => thread(way, "targets", 3, 0.01, 1500, { motion, pulse: 1, snaps: true }))),
+      ...(["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"] as const).flatMap((way) => (["grow", "pull", "tighten"] as const).map((motion) => thread(way, "targets", 3, 0.01, 1500, { motion, pulse: 1, snaps: true }))),
       ...(["split", "join", "slice", "loom", "stand", "lie"] as const).flatMap((motion) => (["solid", "shadow", "ghost"] as const).map((look) => double(look, "source", motion, [0.8, 0.2, 0], 1500, { count: 3 }))),
-      ...(["crown", "stream", "jets", "runs", "bubble", "pool", "globe"] as const).map((form) => pour(form, "targets", 3, 0.3, 1500, { foam: 0.5 })),
+      ...(["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"] as const).map((form) => pour(form, "targets", 3, 0.3, 2600, { foam: 0.5, radius: 2 })),
+      ...(["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const).map((form) => fume("center", 3, 1.9, 1500, { form })),
+      ...(["line", "ring"] as const).map((shape) => lick("bright", "center", 20, 1.5, 0.3, 2600, { row: { shape, meters: 6 } })),
+      ...(["blindfold", "scales"] as const).map((pattern) => overgrow(pattern, "body", 0.6, 1500)),
+      ...(["up", "down"] as const).map((course) => react("vanish", 1, 2400, { course })),
       ...SIGN_FORMS.map((form) => inscribe(form, "burnt", "center", 2, 3000, { lightsMs: 600 })),
       fly("straight", "drops", 0.07, 100, 12),
       ...PROP_FORMS.map((form, index) => prop(form, PROP_MATTERS[index % PROP_MATTERS.length], "targets", "overhead", 0.6, 1500, { count: 1 + index % 3, radius: 0.4, ends: index % 2 ? "break" : "melt", glow: 0.4 })),

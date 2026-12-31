@@ -2,6 +2,7 @@ import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { LIFT } from "./draw-solid";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
+import { drawFaces, drawHeat, GAS_NATURES } from "./gas-forms";
 import type { Cloud, CloudDrawer } from "./paint-clouds";
 import { easeOut, fadeInOut, listHotColors, listLobes, widenThin } from "./painting";
 
@@ -91,8 +92,9 @@ const GAS_LAYERS = [
 ];
 
 /// Випари лежать шарами: нижній важкий і темний, верхні пасма світліші й повзуть кожне у свій бік.
-export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette, density, isOver }) => {
-  const { lasts, opensMs, tall = 1.5, glow = 0, swirl } = step, { centre } = field, late = ms / 1000;
+export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette: bright, density, isOver, towards }) => {
+  const { lasts, opensMs, tall = 1.5, glow = 0, swirl } = step, { centre } = field, late = ms / 1000, nature = GAS_NATURES[step.form ?? "heap"], sinks = nature.darkens ?? 0, reach = (field.meters ?? 1) / (field.shape === "circle" ? 1 : 2);
+  const palette = sinks ? { ...bright, core: mixColors(bright.edge, bright.dark, sinks * 0.5), body: mixColors(bright.edge, bright.dark, sinks), edge: mixColors(bright.edge, bright.dark, 0.5 + sinks * 0.5) } : bright, opened = easeOut(ms / opensMs), shownAll = fadeInOut(ms, lasts, opensMs, lasts * 0.35) * density;
   const layers = [[mixColors(palette.dark, "#000000", 0.2), palette.dark, mixColors(palette.dark, palette.edge, 0.6)], [mixColors(palette.dark, palette.edge, 0.5), palette.edge, palette.body], [palette.edge, mixColors(palette.body, palette.core, 0.3), palette.core]];
   if (!isOver) for (const lobe of listLobes(field)) drawShade(ctx, lobe, lobe.across * 1.1, palette.dark, 0.32 * lobe.share * fadeInOut(ms, lasts, opensMs, lasts * 0.35) * density);
   GAS_LAYERS.forEach(({ speed, up, size, alpha, stretch }, layer) => {
@@ -102,15 +104,18 @@ export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette, den
       const age = ms - puff.bornAt * (0.8 + layer * 0.25);
       if (age <= 0) continue;
       /// Край рветься: одні клуби виповзають за межу, інші не доходять до неї.
-      const ragged = 1 + 0.16 * Math.sin(puff.turn * 3 + layer) * puff.share, turn = swirl * late * 0.16 * speed, [cos, sin] = [Math.cos(turn), Math.sin(turn)], [dx, dy] = [(puff.x - centre.x) * ragged, (puff.y - centre.y) * ragged], isRound = field.shape === "circle";
+      const ragged = 1 + 0.16 * Math.sin(puff.turn * 3 + layer) * puff.share, [dx, dy] = [(puff.x - centre.x) * ragged, (puff.y - centre.y) * ragged];
+      const moved = nature.move({ x: dx, y: dy, far: Math.min(1, Math.hypot(dx, dy) / reach), reach, turn: Math.atan2(dy, dx), late: late * swirl * 2, speed: field.shape === "circle" ? speed : 0, chance: puff.drift, towards, opened });
       const drift = { x: Math.sin(late * 0.5 * speed + puff.turn) * puff.size * 0.24, y: Math.cos(late * 0.4 * speed + puff.turn * 2) * puff.size * 0.14 };
       stampSprite(ctx, findSprite(layer ? "mist" : "smoke", puff.variant + layer, layers[layer]), {
-        x: centre.x + (isRound ? dx * cos - dy * sin : dx) + drift.x, y: centre.y + (isRound ? dx * sin + dy * cos : dy) + drift.y - up * tall * LIFT,
-        size: puff.size * size * (0.55 + 0.5 * easeOut(age / 900)), stretch, angle: puff.drift * 1.4 + Math.sin(late * 0.4 + puff.turn) * 0.3,
-        alpha: alpha * density * fadeInOut(age, lasts - puff.bornAt - puff.variant * lasts * 0.05, 420, lasts * 0.35) * (0.8 + 0.2 * Math.sin(late * 1.3 + puff.turn * 4)),
+        x: centre.x + moved.x + drift.x, y: centre.y + moved.y + drift.y - up * tall * LIFT,
+        size: puff.size * size * (0.55 + 0.5 * easeOut(age / 900)) * (moved.size ?? 1), stretch: stretch * (moved.stretch ?? 1), angle: moved.angle,
+        alpha: alpha * density * (moved.alpha ?? 1) * fadeInOut(age, lasts - puff.bornAt - puff.variant * lasts * 0.05, 420, lasts * 0.35) * (0.8 + 0.2 * Math.sin(late * 1.3 + puff.turn * 4)),
       });
     }
   });
+  if (nature.heat && !isOver) drawHeat(ctx, puffs.filter((_, index) => index % 2 === 0), ms, bright, nature.heat * shownAll);
+  if (nature.hasFaces && !isOver) drawFaces(ctx, centre, reach, ms, bright, shownAll);
   if (glow > 0.05 && !isOver) for (const { x, y, size, turn } of puffs.slice(0, 7)) drawGlow(ctx, { x, y }, size * 1.3, palette.body, glow * 0.5 * smooth(0.1, 0.9, 0.5 + 0.5 * Math.sin(ms / 500 + turn * 4)) * fadeInOut(ms, lasts, opensMs, lasts * 0.4) * density);
 };
 

@@ -8,7 +8,7 @@ import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotC
 
 type CloudStep = StepOf<"cloud">;
 interface Puff extends Spot { share: number; bornAt: number; size: number; turn: number; drift: number; variant: number }
-export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean }
+export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean; towards: number }
 export type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
 
 const MOST_PUFFS = 96;
@@ -26,7 +26,7 @@ export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchor
   /// Вогонь на самому заклиначі — щит довкола фігури, а не спалах на обличчі.
   const isAround = step.place === "source" && step.look === "fire" && field !== show.field;
   const puffs = scatterPuffs(step, field, seed + anchor.index * 37).map((puff, index, all) => (isAround ? seatAround(puff, anchor, index / all.length) : isBody ? clearFace(puff, anchor) : puff));
-  const cloud: Cloud = { isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
+  const cloud: Cloud = { towards: show.towards, isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
   const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }, ...listVolumeTop(step.look)] as const;
   return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => (isPocketed ? drawPockets : CLOUDS[step.look])(ctx, ms, { ...cloud, density: cloud.density * density, isOver: layer !== "ground" }) }));
 });
