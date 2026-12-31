@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape, onHit, react } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -93,11 +93,12 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[300, 650, 1000].map((at) => toss("blade", "hand", "rise", 14, 1.7, 0.1, { at, lasts: 1100, pull: -0.4, tint: "body" })), later(250, figure("glint", "source", 0.4, 1800)),
     later(200, circle("palm", "hand", 0.26, 4, 2, 2000)),
   ]),
-  "divine-smite": stage("body", paint("#ffffff", "#ffe46a", "#6aa8ff", "#2c2c50"), [say("lightning-crack", "source", 0.6), say("blade-hit", "source", 0.5, { at: 120 }), say("radiant-hit", "source", 0.55, { at: 200 })], [
-    sign("sword", 0.75, 2200, "overhead", "drop"), { kind: "cloud", look: "pillar", from: "start", at: 40, lasts: 1100, place: "source", meters: 0.45, opensMs: 160, swirl: 0, strength: 0.9 },
-    later(200, figure("nerves", "source", 2.2, 1200)),
-    later(220, lightUp("source", 3.8, 8, 420)), later(220, leave("ring", "source", 1.9, 800, 250)),
-  ]),
+  "divine-smite": present("body", paint("#ffffff", "#ffe46a", "#6aa8ff", "#2c2c50"), [
+    onHit(puff("shaft", "targets", 0.5, 1700, 120, { tall: 9, strength: 3, swirl: 0 })),
+    later(200, onHit(burst("targets", "fan", 60, 5, { lasts: 800, pull: 7, size: 0.03, tint: "core" }))),
+    later(200, onHit(lightUp("targets", 3.8, 8, 420))), later(200, onHit(leave("cracks", "targets", 0.9, 1800, 160))),
+    react("flinch", 0.9, 300, { at: 200 }),
+  ], [say("lightning-crack", "source", 0.6), say("blade-hit", "source", 0.5, { at: 120 }), say("radiant-hit", "source", 0.55, { at: 200 })]),
   "encode-thoughts": stage("body", paint("#f2faff", "#8ad8f0", "#b07ae8", "#142438"), [say("weave-cut", "source", 0.35), say("psychic-hit", "source", 0.35, { at: 350 })], [
     sign("spiral", 0.45, 2600, "face"),
     { kind: "syllables", from: "start", at: 200, lasts: 1900, count: 3 },

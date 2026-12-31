@@ -1,5 +1,5 @@
 import type { EffectPresentation, VeilStep } from "../effect-steps";
-import { burst, cast, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, tie } from "../presentation-parts";
+import { burst, cast, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, tie, grow } from "../presentation-parts";
 
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
@@ -39,10 +39,11 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     { ...figure("coin", "targets", 0.5, 2600, { stands: "chest", motion: "shatter" }), when: "miss" },
   ], [cast("mock-voice", 0.4), say("heavy-thump", "targets", 0.55, { at: 320, when: "hit" }), say("necrotic-hit", "targets", 0.55, { at: 320, when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })]),
 
-  ceremony: enchant(paint("#fffdf0", "#ffe08a", "#8ccf55", "#3a3410"), [cast("weave-hum", 0.45), say("heal-breath", "targets", 0.4)], [
-    figure("star", "targets", 0.4, 2800, { motion: "turn" }),
-    circle("crown", "targets", 0.7, 9, 3, 2800),
-    toss("leaf", "targets", "swirl", 24, 1, 0.09, { tint: "edge", lasts: 2600, pull: -0.15 }),
+  ceremony: enchant(paint("#fffdf0", "#ffe08a", "#e8a860", "#3a3410"), [cast("weave-hum", 0.45), say("heal-breath", "targets", 0.4)], [
+    puff("shaft", "targets", 0.9, 4400, 900, { tall: 6, lean: 0.8, strength: 1.4, swirl: 0 }),
+    grow("shoot", "targets", 16, 0.45, 0.8, 4400, { opensMs: 1300, glow: 0.25 }),
+    grow("flower", "targets", 9, 0.46, 0.75, 4000, { at: 400, opensMs: 1500, glow: 0.4 }),
+    lightUp("targets", 0.9, 2.5, 3600),
   ]),
 
   darkvision: enchant(paint("#ffffff", "#c8d4ee", "#7a8ab8", "#1c2236"), [cast("mist-in", 0.4), say("missile-note", "targets", 0.35, { at: 200 })], [

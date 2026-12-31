@@ -178,10 +178,16 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
   const axis = new Vector3(0, tall, 0);
   const way = new Vector3(towards.x, 0, towards.z).normalize();
   if (look === "shaft") axis.addScaledVector(new Vector3(-way.z, 0, way.x), lean);
+  const isRay = step.form === "ray";
+  if (isRay) axis.copy(volume ? new Vector3(...findDirection(volume.yaw, volume.pitch)) : towards);
   for (const { at, when } of listSpots(show, step)) {
-    const shape = { at: stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
-    stage.volumes.show({ ...shape, look, form: step.form ?? "heap", way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
+    const shape = { at: isRay ? at : stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
+    const moveTo = stage.volumes.show({ ...shape, look, form: step.form, way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
     if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
+    if (isRay) stage.follow({ until: when + shape.lasts, step: () => {
+      stage.findActor(show.origin)?.figure.offerPalm?.();
+      moveTo(show.findPalm());
+    } });
   }
 }
 

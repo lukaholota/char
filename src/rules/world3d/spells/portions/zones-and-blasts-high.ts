@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, react, swarm, whirl, wind, fume, pour } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, swarm, whirl, wind, fume } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -8,7 +8,7 @@ const FAULT = paint("#f0dcb8", "#b08858", "#6e4a2a", "#1e1208");
 const SMOULDER = paint("#ffd890", "#b8420e", "#2a1c18", "#0c0908");
 const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
-const VITRIOL = paint("#dbe8c2", "#7a9668", "#40573a", "#141f12");
+const VITRIOL = paint("#b7c68c", "#6f8a55", "#3a5030", "#141f12");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a9ab8", "#2e2a24");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
@@ -22,7 +22,6 @@ const PERMAFROST = paint("#ffffff", "#c0ecff", "#50a8f0", "#14385c");
 const CORONA = paint("#ffffff", "#fff2a8", "#ffb428", "#705010");
 
 type Shift = readonly [number, number];
-const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const drawFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
   shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
 const flashAt = (times: readonly number[], strength: number, meters: number): EffectStep[] =>
@@ -93,8 +92,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     react("shake", 0.7, 2000, { at: 1400 }),
   ]),
   "mephitic-vapors": buildZone(VITRIOL, "acid-hit", [
-    fume("center", null, 2.8, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.4 }),
-    pour("pool", "center", 4, 1, 5600, { radius: 2.4, opensMs: 1500, clear: 0.72, foam: 0.05, glow: 0 }),
+    fume("center", null, 3, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.5 }),
+    leave("cracks", "center", null, 5600, 500),
     react("shake", 0.35, 1400, { at: 1200 }),
   ]),
   "ravenous-void": buildZone(ABYSS, "force-hit", [
@@ -166,15 +165,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.75), say("mist-in", "center", 0.5, { at: 300 })]),
   "circle-of-death": present("burst", OSSUARY, [
     gather(0.22, 20),
-    circle("sigil", "center", 1.3, 0, 2, 2600),
-    toss("grain", "center", "swirl", 90, 1.8, 0.1, { lasts: 1600, pull: 0, tint: "core" }),
-    ...drawFigures("skull", [[-1.1, 0], [1.1, 0], [0, 1.1]], 0.35, 1600, { stands: "floor", tint: "core" }, 120),
-    { ...puff("murk", "center", null, 2800, 1400, { strength: 0.18, swirl: 0.4 }), at: 400 },
-    toss("shard", "center", "ball", 130, 12, 0.3, { at: 800, opensMs: 900, lasts: 1800, tint: "dark" }),
-    ...[3, 5, 7].map((radius, index) => later(800 + index * 220, circle("sigil", "center", radius, 0, 1, 1600))),
-    { ...leave("ring", "center", null, 1800, 900), at: 800 },
-    { ...leave("slick", "center", null, 3000, 900), at: 900 },
-    onHit(puff("murk", "targets", 0.8, 1200, 300, { at: 1400, strength: 0.6 })),
+    fume("center", null, 2, 7400, { form: "surge", opensMs: 5000, strength: 1.5 }),
+    react("shake", 0.5, 900, { at: 700 }),
   ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 800 })]),
   "meteor-swarm": present("burst", CATACLYSM, [
     gather(0.26, 24, 520),

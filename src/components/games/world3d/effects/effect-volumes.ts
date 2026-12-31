@@ -1,23 +1,27 @@
 import { AddEquation, BackSide, Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Data3DTexture, type DataTexture } from "three";
-import type { EffectPalette, GasForm, VolumeLook } from "@/rules/world3d/spells/effect-steps";
+import type { EffectPalette, GasForm, LightForm, VolumeLook } from "@/rules/world3d/spells/effect-steps";
 import { READ_REACH } from "../spell-field";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { LAYER_PARS } from "./cloud-layer";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { READ_FUNNEL } from "./funnel-path";
 import { GAS } from "./gas-forms";
+import { LIGHT } from "./light-forms";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly VolumeLook[] = ["funnel", "gas", "shaft"];
 const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 3, gas: 3, shaft: 4 };
-const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"];
+/// Порядок збігається з номерами норовів у шейдерах gas-forms.ts і light-forms.ts.
+const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge"];
+const LIGHT_FORMS: readonly LightForm[] = ["beam", "storm", "triad", "well", "ray"];
+const FORMS: Readonly<Record<VolumeLook, readonly string[]>> = { funnel: [], gas: GAS_FORMS, shaft: LIGHT_FORMS };
 const STEPS: Readonly<Record<VolumeLook, { high: number; light: number }>> = { funnel: { high: 44, light: 26 }, gas: { high: 64, light: 30 }, shaft: { high: 26, light: 18 } };
 /// Наскільки тіло виходить за свій радіус: пил біля ступні лійки, рваний край газу.
 const SPILL: Readonly<Record<VolumeLook, number>> = { funnel: 1.35, gas: 1.12, shaft: 1.04 };
 
 /// at — місце на підлозі; axis — куди від нього тягнеться тіло; way — куди дме вздовж землі; narrows — частка радіуса вгорі стовпа світла.
-export type VolumeShot = { look: VolumeLook; form: GasForm; way: Vector3; at: Vector3; axis: Vector3; radius: number; tall: number; lean: number; narrows: number; swirl: number; strength: number; glow: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; seed: number };
+export type VolumeShot = { look: VolumeLook; form?: GasForm | LightForm; way: Vector3; at: Vector3; axis: Vector3; radius: number; tall: number; lean: number; narrows: number; swirl: number; strength: number; glow: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; seed: number };
 
 /// Вітер, важкий газ і стовп світла: кожне тіло має власну програму, а малює їх той самий шар, що й хмари.
 export class EffectVolumes {
@@ -48,7 +52,8 @@ export class EffectVolumes {
     depth.layer.add(this.meshes);
   }
 
-  show(shot: VolumeShot) {
+  /// Повертає, чим пересунути тіло слідом за рукою; коли місце вже зайняв інший показ, рух його не чіпає.
+  show(shot: VolumeShot): (at: Vector3) => void {
     const places = this.meshes.filter(({ name }) => name === shot.look);
     const mesh = places.find(({ visible }) => !visible) ?? places.reduce((oldest, other) => (other.userData.until < oldest.userData.until ? other : oldest));
     const { uniforms } = mesh.material;
@@ -63,11 +68,19 @@ export class EffectVolumes {
     uniforms.uBound.value.set(...mesh.position.toArray(), bound);
     uniforms.uReach.value = shot.reach;
     uniforms.uGlow.value = shot.glow;
-    uniforms.uForm.value = GAS_FORMS.indexOf(shot.form);
+    uniforms.uForm.value = Math.max(0, FORMS[shot.look].indexOf(shot.form ?? ""));
     uniforms.uWay.value.copy(shot.way);
     ([["uCore", "core"], ["uBody", "body"], ["uEdge", "edge"], ["uDark", "dark"]] as const).forEach(([name, tone]) => uniforms[name].value.set(shot.palette[tone]));
     Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, owner: this.owner });
     mesh.visible = true;
+    const shown = (mesh.userData.shown ?? 0) + 1;
+    mesh.userData.shown = shown;
+    return (at) => {
+      if (mesh.userData.shown !== shown) return;
+      mesh.position.copy(at).addScaledVector(shot.axis, shot.tall / 2);
+      uniforms.uPlace.value.set(...at.toArray(), shot.radius);
+      uniforms.uBound.value.set(...mesh.position.toArray(), bound);
+    };
   }
 
   coat(figures: Parameters<typeof writeBodies>[2]) {
@@ -97,7 +110,7 @@ const VERTEX = /* glsl */ `${COMMON_PARS} uniform vec4 uPlace,uAxis,uShape; vary
 void main(){ vWorld=(modelMatrix*vec4(position,1.)).xyz; vLit=readLight(uPlace.xyz+uAxis.xyz*min(uShape.x*.4,1.2)); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
 const PARS = /* glsl */ `${COMMON_PARS}${DEPTH_PARS}${LAYER_PARS}${READ_REACH}${READ_FRONT}${READ_BODIES}${READ_FUNNEL}
-uniform float uNow,uDaylight,uGlow; uniform highp sampler3D uNoise; uniform vec4 uTimes,uPlace,uAxis,uShape,uBound; uniform highp sampler2D uReach; uniform vec3 uCore,uBody,uEdge,uDark;
+uniform float uNow,uDaylight,uGlow; uniform highp sampler3D uNoise; uniform vec4 uTimes,uPlace,uAxis,uShape,uBound; uniform highp sampler2D uReach; uniform int uForm; uniform vec3 uWay,uCore,uBody,uEdge,uDark;
 varying vec3 vWorld; varying vec4 vLit; ${GLOW_PARS}
 float age, flow, life, open, gone, stride; vec3 sky, beam, key;
 vec2 readNoise(vec3 p){ return texture(uNoise,p).rg; }
@@ -129,17 +142,7 @@ vec3 paintBody(vec3 o, float dense){
   vec3 seen=tone*(sky*mix(.45,1.05,lit)+beam*lit*lit); if(uGlow<=0.) return seen; float heat=grain*1.1+(1.-share)*.5-high*.35; return mix(seen,mix(mix(uEdge*.8,uBody*1.5,smoothstep(.15,.6,heat)),uCore*2.2,smoothstep(.7,1.15,heat)),uGlow); }
 const float THICK=2.2, MOST_ON_BODY=.55;`,
   gas: GAS,
-  shaft: /* glsl */ `
-float ray2, core2, edge2;
-float sampleBody(vec3 o){
-  float along=dot(o,uAxis.xyz); if(along<-.1||along>uShape.x) return -.3; float fall=uShape.x*(1.-open); if(along<fall) return -max(fall-along,.1); vec3 off=o-uAxis.xyz*along; float wide=uPlace.w*mix(1.,uShape.y,along/uShape.x); float r=length(off)/wide; if(r>1.03) return -max((r-1.03)*wide,.05);
-  /// Промені сходяться вгорі, тож шум береться в частках радіуса, а вздовж осі майже не міняється.
-  vec3 q=off/wide*uPlace.w; vec2 broad=readNoise(q*.3+uAxis.xyz*(along*.02+flow*.012)+uTimes.w); vec2 fine=readNoise(q*.95+uAxis.xyz*(along*.035-flow*.025)+uTimes.w*2.);
-  ray2=smoothstep(.41,.66,broad.x*.5+fine.x*.5); edge2=smoothstep(.84,.98,r); core2=exp(-r*r*3.); float dust=smoothstep(.45,.8,readNoise(o*.55+vec3(flow*.02,flow*.05,0.)).x);
-  return (.02+1.9*ray2*ray2+.4*edge2*(.3+ray2)+.16*core2)*(1.+.9*dust)*smoothstep(1.03,.95,r)*(1.-smoothstep(.55,1.,along/uShape.x))*(1.+1.6*exp(-along*3.))*(1.-gone);
-}
-vec3 paintBody(vec3 o, float dense){ return mix(mix(uEdge,uBody,.35+.5*ray2),uCore,clamp(ray2*ray2*.5+core2*.35,0.,.75)); }
-const float THICK=.3, MOST_ON_BODY=1.;`,
+  shaft: LIGHT,
 };
 
 const MARCH = /* glsl */ `
@@ -152,7 +155,7 @@ void main(){
   float rise=abs(ray.y)<1e-4?1e-4:ray.y; vec2 slab=(uPlace.y+vec2(-.4,uShape.x*1.7)-cameraPosition.y)/rise; near=max(near,min(slab.x,slab.y)); limit=min(limit,max(slab.x,slab.y));
 #endif
   if(limit<=near) discard;
-  stride=max((limit-near)/float(STEPS),.05); float way=near+stride*ditherNoise(gl_FragCoord.xy+5.588238*mod(floor(uNow*60.),64.)); vec3 color=vec3(0.); float clear=1.;
+  stride=max((limit-near)/float(STEPS),.05); float way=near+stride*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+mod(floor(uNow*60.),64.))*43758.5453); vec3 color=vec3(0.); float clear=1.;
   key=normalize(uSunWay+vec3(0.,.55,0.)); sky=uFogNear*1.2*mix(.35,1.,vLit.a)+vLit.rgb*.95; beam=uFogSun*.55*vLit.a+uFogNear*.3*vLit.a+vLit.rgb*.45;
   for(int i=0;i<STEPS;i++){
     if(way>limit||clear<.02) break; vec3 o=cameraPosition+ray*way-uPlace.xyz; float dense=sampleBody(o);
@@ -163,7 +166,12 @@ void main(){
     dense*=mix(.35,1.,smoothstep(0.,.35,limit-way+.05))*smoothstep(.4,2.,way)*uShape.w; float cover=1.-exp(-dense*THICK*stride); if(cover>.002){ color+=clear*cover*paintBody(o,dense); clear*=1.-cover; }
     way+=stride;
   }
-  float held=1.-clear; if(held<.004) discard;
+  float held=1.-clear;
+#ifdef GAS
+  /// У темряві й постаті темні: тінь лягає на саме тіло, хоч довкола нього й просвіт.
+  if(uForm==5&&sceneWay<-b+h){ vec3 seen=cameraPosition+ray*sceneWay; held=max(held,MOST_ON_BODY*findBody(seen)*smoothstep(1.,.75,length(seen-uPlace.xyz)/(uPlace.w*mix(.3,1.,open)))*(1.-gone)); }
+#endif
+  if(held<.004) discard;
 #ifdef SHAFT
   /// Світло додається, а не застилає: стеля яскравості не дає сцені вибілитися.
   color*=.6; held*=.12;

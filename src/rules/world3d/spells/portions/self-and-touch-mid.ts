@@ -15,11 +15,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     burst("targets", "inward", 40, 2, { at: 1200, lasts: 1200, pull: 0, size: 0.03, tint: "core" }),
   ]),
   commune: stage("aura", paint("#fffaf0", "#f6d46a", "#b0862a", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
-    sign("bricks", "floor", 0.42, 3400, { shift: [0, 0.8], tint: "edge" }),
-    ...[0, 1, 2].flatMap((index) => [
-      later(350 + index * 550, sign("arch", "floor", 0.65 + index * 0.3, 2300 - index * 250, { shift: [0, 1.1], tint: index === 2 ? "core" : "body" })),
-      later(350 + index * 550, lightUp("source", 1.4, 3, 260)),
-    ]),
+    puff("shaft", "source", 1.4, 4400, 300, { form: "triad", tall: 7, strength: 2.6, swirl: 0 }),
+    ...[100, 700, 1300].map((at) => later(at, lightUp("source", 1.6, 4, 520))),
   ]),
   "commune-with-nature": stage("aura", paint("#efffc8", "#9cc44c", "#7a5a26", "#241c0c"), [say("step-grass", "source", 0.6), say("weave-hold", "source", 0.4, { at: 600 })], [
     leave("roots", "source", 3.4, 4400, 900),
@@ -58,11 +55,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(450, { ...circle("wrap", "source", 0.55, 0, 2, 2200) }),
   ]),
   "fount-of-moonlight": stage("aura", paint("#f8fcff", "#bcdcff", "#5c8ce0", "#1c2848"), [say("mist-out", "source", 0.45), say("step-puddle", "source", 0.5, { at: 500 })], [
-    leave("pool", "source", 1.5, 3400),
-    ...[0, 700, 1400].map((at) => later(at, burst("source", "rise", 45, 3.6, { lasts: 1300, pull: 3.5, size: 0.06, tint: "core" }))),
-    puff("glow", "source", 0.6, 2800, 400, { swirl: 0, strength: 0.6 }),
-    later(300, sign("moon", "overhead", 0.45, 2700)),
-    lightUp("source", 1.8, 5, 2200),
+    puff("shaft", "source", 0.7, 4200, 700, { form: "well", tall: 3.2, strength: 3, swirl: 0 }),
+    lightUp("source", 1.4, 4, 3600),
   ]),
   "guardian-of-nature": stage("body", paint("#f4ffc8", "#b8a03c", "#5c8a2c", "#241c0c"), [say("heavy-thump", "source", 0.5, { at: 300 }), say("spirits-rise", "source", 0.4)], [
     leave("roots", "source", 1.6, 3200),

@@ -8,7 +8,7 @@ const BARRAGE = paint("#ffffff", "#d8c79a", "#8d7a4c", "#2b2517");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
 const PATTERN = paint("#ffe866", "#ff4fc8", "#27d3c2", "#2a1040");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
-const MUSTARD = paint("#e6d68c", "#a28a34", "#63531c", "#26200c");
+const MUSTARD = paint("#c9c6a6", "#8b8968", "#5e5b42", "#2e2b20");
 const VENOM = paint("#e4ffb0", "#4fd62c", "#1f7a1a", "#061004");
 const WISP = paint("#ffffff", "#ffeea0", "#7fa6ff", "#1c2448");
 
@@ -63,7 +63,7 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     leave("frost", "center", null, 6400, 1900),
   ]),
   "stinking-cloud": buildZone(MUSTARD, "acid-hit", [
-    fume("center", null, 2.5, 5800, { form: "curl", opensMs: 1300, strength: 1.1 }),
+    fume("center", null, 2.1, 5800, { form: "seethe", opensMs: 1500, strength: 1.1 }),
     react("shake", 0.35, 1200, { at: 1500 }),
   ]),
   "poison-needle": buildShot(VENOM, fly("straight", "shaft", 0.04, 280, 30), "arrow-loose", [
