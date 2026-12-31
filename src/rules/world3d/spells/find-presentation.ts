@@ -13,18 +13,21 @@ export type ShownFacts = Omit<StrikeFacts, "school"> & { ruleset: Ruleset; spell
 
 export function findPresentation({ ruleset, spell, choice, isOwnCast, ...facts }: ShownFacts): EffectPresentation {
   const chosen = findChoiceLook(ruleset, spell, choice);
-  const known = spell ? findSpellPresentation(ruleset, spell) : null;
+  const usual = spell ? findSpellPresentation(ruleset, spell) : null;
+  const staging = usual ? chosen?.staging : undefined;
+  const known = usual && { ...usual, ...staging };
+  const dress = staging ? { palette: chosen?.palette } : chosen;
   const plain = spell === null ? null : findSchoolLook(findSpellSchool(ruleset, spell));
   const school = plain && chosen ? { ...plain, ...chosen } : plain;
   if (spell && school && isOwnCast) {
     const kept = known && keepOwnCast(known, school);
-    if (kept) return chosen ? dressPresentation(kept, chosen) : kept;
+    if (kept) return dress ? dressPresentation(kept, dress) : kept;
     return buildCasting({ look: school, intent: findCastIntent(ruleset, spell), recipe: known?.recipe, palette: chosen?.palette ?? known?.palette });
   }
   const damageType = facts.damageType && (chosen?.damageType ?? facts.damageType);
   const shown = (known && facts.isHidden ? hideCaster(known, facts.hasVolume) : known) ?? buildStrikePresentation({ ...facts, damageType, school });
   const grounded = addImpactLayers(shown, { ...facts, damageType, isSpell: spell !== null });
-  return chosen ? dressPresentation(grounded, chosen, facts.isHidden) : grounded;
+  return dress ? dressPresentation(grounded, dress, facts.isHidden) : grounded;
 }
 
 function addImpactLayers(shown: EffectPresentation, facts: GroundImpactFacts): EffectPresentation {

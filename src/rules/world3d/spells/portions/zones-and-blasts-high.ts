@@ -44,6 +44,15 @@ const CROWN = [[0, 0, 2], [0.4, 0.14, 1.3], [-0.4, -0.18, 0.9]] as const;
 /// Радіус, кут, висота й розмір завислих уламків.
 const HOVERING = [[1.2, -0.6, 1.2, 0.6], [2.4, 1.4, 0.6, 0.35], [1.8, 2.7, 2.1, 0.5], [0.6, 0.9, 2.6, 0.3], [2.2, -2.2, 1.6, 0.75]] as const;
 
+/// Складний знак, що розгортається від осередку, доки не спрацює.
+export const SYMBOL_UNFOLDS: readonly EffectStep[] = [
+  gather(0.16, 16),
+  inscribe("rune", "carved", "center", 1.6, 4600, { drawMs: 700, lightsMs: 400, glow: 0.8 }),
+  inscribe("band", "carved", "center", 2.7, 3900, { at: 700, drawMs: 1100, lightsMs: 400, glow: 0.7 }),
+  inscribe("rune", "carved", "center", 1.6, 2000, { at: 2300, drawMs: 300, lightsMs: 300, glow: 1 }),
+  inscribe("band", "carved", "center", 2.7, 2000, { at: 2300, drawMs: 300, lightsMs: 300, glow: 1 }),
+];
+
 export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "dark-star": present("zone", BLACKSTAR, [
     gather(0.16, 14),
@@ -135,11 +144,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     onHit({ ...leave("ring", "targets", 1.8, 1100, 420), at: 3550 }),
   ]),
   symbol: present("touch", GLYPHWORK, [
-    gather(0.16, 16),
-    inscribe("rune", "carved", "center", 1.6, 4600, { drawMs: 700, lightsMs: 400, glow: 0.8 }),
-    inscribe("band", "carved", "center", 2.7, 3900, { at: 700, drawMs: 1100, lightsMs: 400, glow: 0.7 }),
-    inscribe("rune", "carved", "center", 1.6, 2000, { at: 2300, drawMs: 300, lightsMs: 300, glow: 1 }),
-    inscribe("band", "carved", "center", 2.7, 2000, { at: 2300, drawMs: 300, lightsMs: 300, glow: 1 }),
+    ...SYMBOL_UNFOLDS,
     burst("center", "ball", 90, 7, { at: 2400, lasts: 1100, pull: 0.5, tint: "core" }),
     { ...lightUp("center", 3.2, 9, 900), at: 2300 },
   ], [say("weave-hold", "center", 0.55), say("arcane-hit", "center", 0.8, { at: 2300 })]),

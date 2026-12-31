@@ -49,6 +49,13 @@ describe("вигляд за вибором гравця", () => {
     expect(countLooks(flights)).toBe(flights.length);
   });
 
+  it("вибір без власних кроків грає спільні, вибір із власними — свої", () => {
+    const listKinds = (spell: string, choice?: string) => findPresentation({ ruleset: "RULES_2014", spell, choice, ...FACTS, hasVolume: true }).steps.map(({ kind }) => kind);
+    expect(listKinds("create-or-destroy-water", "create")).toEqual(listKinds("create-or-destroy-water"));
+    expect(listKinds("transmute-rock", "mud")).toEqual(listKinds("transmute-rock"));
+    expect(listKinds("create-or-destroy-water", "destroy")).not.toEqual(listKinds("create-or-destroy-water"));
+  });
+
   it("варіант чужого закляття нічого не міняє", () => {
     expect(findChoiceLook("RULES_2014", "fireball", "COLD")).toBeNull();
     expect(findChoiceLook("RULES_2014", null, "COLD")).toBeNull();
