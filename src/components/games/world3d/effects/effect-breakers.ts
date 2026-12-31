@@ -77,7 +77,7 @@ void main(){
 #endif
   vec3 tone=mix(under,inner,deep); vec3 bounce=reflect(-eye,n), mirror=uFogNear*(.5+.7*max(bounce.y,0.))*lit.a+lit.rgb*.6+uAmbient*.5; tone=mix(tone,mirror,min(skim,.7)*mix(.55,.3,big)); tone+=uFogSun*lit.a*pow(max(dot(bounce,uSunWay),0.),60.)*mix(2.2,.35,big);
   float streak=smoothstep(.52,.74,strand*.55+thread*.45+.06*s)*(.3+.35*broad)*mix(1.,.2,big), crest=smoothstep(mix(.62,.8,big),1.,s+(lace-.5)*.45)*smoothstep(.34,.6,lace*.55+strand*.35+thread*.2+.18*smoothstep(.86,1.,s)), foot=smoothstep(.55*smoothstep(.34,.66,lump*.7+broad*.3)+.06,0.,high+(lace-.5)*.3)*smoothstep(.4,.62,lace*.45+bubble*.25+strand*.3+.06);
-  /// Мармурові прожилки піни, що тягнуться спиною валу за гребенем.
-  float vein=1.-abs(texture(uNoise,vWorld*vec3(.8,.5,.8)+vec3(heave.y,-time*.22,heave.x)*.8).r-.47)*11.; streak+=big*smoothstep(.15,.95,vein+(bubble-.5)*.7)*smoothstep(.28,.62,lump+s*.25)*.75;
+  /// Збита піна клаптями тягнеться за гребенем і рідшає донизу спини.
+  streak+=big*smoothstep(.5,.74,texture(uNoise,vWorld*.8+vec3(heave.y,-time*.22,heave.x)*.5).r*.55+lace*.3+bubble*.15+.16*s-.06)*.5*smoothstep(.3,.8,s);
   float tear=broad*.5+strand*.2+lace*.22+bubble*.08; float froth=clamp((streak+crest+foot)*(.35+.9*vMatter.y)+gone*1.2*smoothstep(.66-.4*gone,.78-.3*gone,tear),0.,1.); vec3 white=mix(vec3(.80,.86,.84),vec3(.95,.97,.95),bubble)*(air*(.62+.35*max(n.y,0.)+.3*(bubble-.4))+uFogSun*lit.a*(.25+.6*sun)); tone=mix(tone,white,froth*.92);
   if(gone>.55&&tear<(gone-.55)*1.7) discard; gl_FragColor=vec4(applyFog(liftShade(tone),vWorld,cameraPosition,lit.a),1.)*cover; }`;
