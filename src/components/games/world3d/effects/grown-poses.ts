@@ -5,10 +5,23 @@ import { findTentacleTurn, TENTACLE_JOINTS, TENTACLES } from "./grown-bodies";
 
 const ease = (share: number) => MathUtils.smoothstep(share, 0, 1);
 const settle = (share: number) => (share <= 0 ? 0 : 1 - Math.exp(-5 * share) * Math.cos(share * 7));
+const BEAT_SECONDS = 2.4;
 /// Удар щупальця: замах усередину, хльосткий випад назовні й повернення.
 const findLash = (time: number) => (time <= 0 ? 0 : time < 0.28 ? -0.45 * ease(time / 0.28) : -0.45 + 1.45 * ease((time - 0.28) / 0.13) - 0.75 * ease((time - 0.55) / 0.6));
 
-export const GROWN_BENDS: Record<"tentacles" | "horse" | "sword" | "skeleton", (rig: CreatureRig) => Bend> = {
+export const GROWN_BENDS: Record<"tentacles" | "horse" | "sword" | "skeleton" | "wings", (rig: CreatureRig) => Bend> = {
+  /// Розгортаються з-за спини й повільно махають: лікоть і кисть доганяють плече.
+  wings: (own) => {
+    const sides = ([["L", 1], ["R", -1]] as const).map(([name, side]) => ({ side, joints: ["arm", "fore", "hand"].map((part) => own.find(`${part}${name}`)) }));
+    return (rig, { age, opens }) => {
+      const [shut, beat] = [1 - settle(age / opens), (Math.max(0, age - opens * 0.6) / BEAT_SECONDS) * Math.PI * 2];
+      sides.forEach(({ side, joints: [arm, fore, hand] }) => {
+        rig.bend(arm, 0, side * 55 * shut, side * (16 * Math.sin(beat) + 30 * shut));
+        rig.bend(fore, 0, side * 20 * shut, side * (12 * Math.sin(beat - 1) - 100 * shut));
+        rig.bend(hand, 0, 0, side * (18 * Math.sin(beat - 2) - 40 * shut));
+      });
+    };
+  },
   tentacles: (own) => {
     const arms = Array.from({ length: TENTACLES }, (_, at) => Array.from({ length: TENTACLE_JOINTS }, (_, joint) => own.find(`arm${at}.${joint}`)));
     return (rig, { age, opens, left }) => arms.forEach((joints, at) => {
