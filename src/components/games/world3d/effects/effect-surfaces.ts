@@ -2,11 +2,12 @@ import { CustomBlending, DoubleSide, OneFactor, OneMinusSrcAlphaFactor, PlaneGeo
 import type { SurfaceStep } from "@/rules/world3d/spells/effect-steps";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
+import { COLOR_PARS, type SceneDepth } from "./scene-depth";
 import { InstancedLayer } from "./instanced-layer";
 
 const CAPACITY = 64;
 /// Порядок збігається з номерами у шейдерах.
-const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater", "mirror"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater" | "mirror")[];
+const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater", "mirror", "glass"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater" | "mirror")[];
 const FORMS: readonly SurfaceStep["form"][] = ["upright", "dome", "plate"];
 const MOTIONS: readonly SurfaceStep["motion"][] = ["fade", "rise", "fall", "close", "roll", "sweep"];
 export type Surface = {
@@ -16,8 +17,8 @@ export type Surface = {
 
 /// Заповнені напівпрозорі полотна, плити й розломи однією програмою: малюнок тче шум, а не текстура.
 export class EffectSurfaces extends InstancedLayer<"iFrom" | "iSpan" | "iForm" | "iBody" | "iEdge"> {
-  constructor(clock: EffectClock, shared: SharedUniforms, noise: Data3DTexture, isCalm: boolean) {
-    super(CAPACITY, ["iFrom", "iSpan", "iForm", "iBody", "iEdge"], [{ shape: new PlaneGeometry(1, 1, 32, 24), order: 6, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, defines: { FLOW: isCalm ? "0." : "1." }, uniforms: { ...shared, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
+  constructor(clock: EffectClock, shared: SharedUniforms, depth: SceneDepth, noise: Data3DTexture, isCalm: boolean) {
+    super(CAPACITY, ["iFrom", "iSpan", "iForm", "iBody", "iEdge"], [{ shape: new PlaneGeometry(1, 1, 32, 24), order: 6, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, defines: { FLOW: isCalm ? "0." : "1.", ...(depth.hasColor ? { SHOWN: 1 } : {}) }, uniforms: { ...shared, ...depth.uniforms, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
   }
 
   lay({ look, form, motion, at, yaw, width, height, bend, bornAt, lasts, seed, body, edge, opacity }: Surface) {
@@ -36,7 +37,7 @@ void main(){
   float c=cos(iSpan.z), s=sin(iSpan.z); vWorld=iFrom.xyz+vec3(c*local.x+s*local.z,local.y,c*local.z-s*local.x);
   vUv=uv; vSpan=vec3(iSpan.xy,age); vForm=iForm; vBody=iBody; vEdge=iEdge; vLife=life; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
-const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform float uNow; uniform sampler3D uNoise; varying vec3 vWorld,vSpan; varying vec2 vUv; varying vec4 vForm,vBody,vEdge; varying float vLife,vOpen,vLift;
+const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform float uNow; uniform sampler3D uNoise; uniform vec4 uSceneLens; ${COLOR_PARS} varying vec3 vWorld,vSpan; varying vec2 vUv; varying vec4 vForm,vBody,vEdge; varying float vLife,vOpen,vLift;
 float dice(float n){ return fract(sin(n*91.7+vForm.w*417.3)*43758.5453); }
 float zig(float s){ return mix(dice(floor(s)),dice(floor(s)+1.),fract(s))-.5; }
 vec3 findAir(vec3 n){ vec4 lit=readLight(vWorld+n*.25); vec3 air=uAmbient*.9*mix(.25,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3; return air*(.3+.9*max(dot(n,uSunWay),0.)*lit.a+.6*max(n.y,0.)); }
@@ -77,11 +78,24 @@ void main(){
     vec2 p=(vUv-.5)*2.; float r=length(p); vec2 grain=texture(uNoise,vWorld*.9+vForm.w).rg; float spoke=smoothstep(.09,0.,abs(fract(atan(p.y,p.x)*1.43+zig(r*7.)*.6+vForm.w)-.5))*smoothstep(1.,.45,r)*step(.2,r);
     float wave=FLOW>0.?min(1.,age*2.2):.9; float ring=smoothstep(.1,0.,abs(r-wave+(grain.y-.5)*.12))*(1.-smoothstep(.2,.9,age)); float rim=smoothstep(.09,.01,abs(r-.68+(grain.y-.5)*.22)); float pit=smoothstep(.7,.3,r+(grain.x-.5)*.55);
     float hot=smoothstep(2.4,.2,age); cover=max(pit*.85,max(spoke*.75,rim*.85)); color=vec3(.012,.009,.006)*cover+vBody.rgb*rim*.5*findAir(vec3(0.,1.,0.))+vEdge.rgb*(ring*2.6+(spoke+rim*.7+pit*smoothstep(.55,.75,grain.y))*vEdge.w*hot);
-  } else {
+  } else if(look<7.5){
     /// Скол дзеркала: косі краї, фаска зі своїм нахилом і відбите подвірʼя замість власного світла.
     vec2 q=m-size*.5; vec4 gaps=vec4(size.x*.5-abs(q.x)-.07*(1.+sin(q.y*(1.3+vForm.w))),size.y*.5-q.y-q.x*.34-.17*size.x,q.y+size.y*.5,size.x*.5+q.x-(q.y+size.y*.5-.8*size.y)*.5); float gap=min(min(gaps.x,gaps.y),min(gaps.z,gaps.w)); if(gap<0.) discard;
     vec3 eye=normalize(cameraPosition-vWorld), face=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(face,eye)<0.) face=-face; float bevel=smoothstep(.05,.04,gap); vec3 lean=normalize(face+vec3((n.x-.5)*.05,(n.y-.5)*.05+bevel*(gap==gaps.y?.5:-.12),0.)+bevel*.35*(gap==gaps.x?sign(q.x):0.)*vec3(cos(1.57+vForm.w),0.,sin(1.57+vForm.w)));
     vec3 way=reflect(-eye,lean); vec4 lit=readLight(vWorld+way*1.6); float sky=smoothstep(-.08,.12,way.y+(texture(uNoise,way*1.4+vForm.w).r-.5)*.5); vec3 seen=mix(uAmbient*.35+lit.rgb*.55,uFogNear*1.5+uFogSun*pow(max(dot(way,uSunWay),0.),12.)*lit.a,sky)+lit.rgb*.35;
     float gleam=smoothstep(.12,0.,abs(vUv.x*.6+vUv.y-age*2.6+.2))*FLOW; color=vBody.rgb*seen*(.75+.5*bevel)+vEdge.rgb*gleam*.35*(uFogNear+lit.rgb); cover=mix(.8,.96,bevel); color*=cover;
+  } else {
+    /// Гладке скло: крізь нього видно все, а видає його відблиск, що пливе, і кола від дотиків, які гнуть те, що за ним.
+    bool isDome=vForm.y>.5; vec2 area=isDome?size*vec2(3.1416,1.57):size, q=vUv*area; vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb*1.2;
+    float beat=age/1.1+vForm.w, k=floor(beat), r=fract(beat); vec2 spot=vec2(.2+.6*dice(k+1.),isDome?.15+.45*dice(k+5.):.2+.55*dice(k+5.))*area; float away=length(q-spot)-r*1.3; float ripple=(exp(-away*away*90.)+.5*exp(-(away+.22)*(away+.22)*140.))*(1.-r)*FLOW;
+    float band=fract((q.x*.45+q.y*.6)*.3-t*.3+vForm.w)-.5; float sheen=exp(-band*band*70.)*(.7+.6*n.x);
+    float lip=smoothstep(.06,0.,isDome?q.y:min(min(q.x,area.x-q.x),min(q.y,area.y-q.y)))+lead;
+    float bend=clamp(ripple+sheen*.7,0.,1.); cover=clamp(vBody.a+bend*.6,0.,.95);
+#ifdef SHOWN
+    vec3 behind=texture(uSceneColor,(gl_FragCoord.xy+vec2(14.,9.)*(ripple+sheen*.4)+(n-.5)*6.*bend)*uSceneLens.zw).rgb;
+#else
+    vec3 behind=air*.5;
+#endif
+    color=behind*(cover-vBody.a)+vBody.rgb*vBody.a*(air*.7+.25)+air*(sheen*.16+ripple*.45)+vEdge.rgb*lip*(.5+.5*air);
   }
   cover*=fade; color*=fade; if(cover<.006&&max(color.r,max(color.g,color.b))<.006) discard; gl_FragColor=vec4(color,cover); }`;

@@ -8,7 +8,7 @@ const CAPACITY = 3;
 /// at — середина на підлозі, deep — глибина води в метрах.
 export type Whirlpool = { at: Vector3; bornAt: number; radius: number; deep: number; lasts: number; opens: number; seed: number; clear: number; foam: number; isCalm: boolean; colors: { core: Color; body: Color; edge: Color; dark: Color } };
 
-/// Вир: піднята вода з лійкою до самої підлоги. Візерунок — логарифмічна спіраль, тож простий оберт уже тягне піну всередину.
+/// Вир: піднята вода з лійкою, на дні якої ще по коліно. Візерунок — логарифмічна спіраль, тож простий оберт уже тягне піну всередину.
 /// shortcut: вода лежить рівно від підлоги під серединою, на сходах край висітиме; брати висоту під кожною точкою, коли вир ставитимуть на схилі.
 export class EffectWhirlpools extends InstancedLayer<"iFrom" | "iLook" | "iMatter" | "iCore" | "iBody" | "iDark"> {
   constructor(clock: EffectClock, shared: SharedUniforms, depth: SceneDepth, noise: Data3DTexture) {
@@ -32,7 +32,7 @@ float age, open, still;
 float findHeight(vec2 d){
   float r=length(d), a=atan(d.y,d.x), s=iLook.w*30., spin=age*2.6; float shore=1.-smoothstep(.74,1.,r+.05*sin(a*5.+s-spin*.4)+.03*sin(a*11.-s)); float throat=exp(-pow(r/mix(.1,.27,open),2.));
   float swell=sin(a*2.+log(r+.03)*4.6+spin+s)*.16+sin(a*5.+log(r+.03)*7.+spin*1.7)*.055*smoothstep(.1,.4,r)+sin(a*9.-spin*1.2+r*22.)*.025; float brim=.3*exp(-pow((r-.55)/.2,2.));
-  return iMatter.z*mix(.1,1.,open)*(1.-still)*shore*(1.+brim+swell*open)*(1.-.985*throat*open); }
+  return iMatter.z*mix(.1,1.,open)*(1.-still)*shore*(1.+brim+swell*open)*(1.-.52*throat*open); }
 void main(){
   age=uNow-iFrom.w; if(age<0.||age>=iLook.y||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } still=smoothstep(.8,1.,age/iLook.y); vTime=vec4(age,age/iLook.y,iLook.w,1.-still); if(iMatter.w<.5) age=iLook.z; open=smoothstep(0.,1.,age/iLook.z); vTime.x=age;
   float size=iLook.x*mix(.35,1.,sqrt(open)); vec2 d=position.xy; float e=.012; float here=findHeight(d); vec3 sideX=vec3(e*size,findHeight(d+vec2(e,0.))-here,0.), sideZ=vec3(0.,findHeight(d+vec2(0.,e))-here,e*size);
@@ -56,6 +56,6 @@ void main(){
 #endif
   vec3 bounce=reflect(-eye,n); vec3 mirror=mix(uFogNear*.6,uFogNear*1.5+uFogSun*.3,smoothstep(-.1,.8,bounce.y))*lit.a+lit.rgb*.9+uAmbient*.5; tone=mix(tone,mirror,min(.03+.75*pow(rim,5.),.35)); tone+=(uFogSun*lit.a+air*.5)*pow(max(dot(bounce,key),0.),150.)*1.6+air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),70.)*.55;
   /// Піна: довгі пасма вздовж спіралі, мереживо на гребені й біла облямівка біля берега.
-  float crest=smoothstep(.62,.5,abs(r-.55)*2.4); float strand=smoothstep(.54,.66,streak.x*.7+fine.x*.3)*smoothstep(.38,.58,lace.x*.6+lace.y*.4); float shore=smoothstep(.2,.02,vPlace.w/vMatter.z)*smoothstep(.55,.8,r)*smoothstep(.36,.54,lace.y); float ring=exp(-pow((r-.17)/.05,2.))*smoothstep(.35,.6,streak.y);
-  float froth=clamp(vMatter.y*(strand*mix(.45,1.15,crest)+shore*1.1+ring*.8),0.,.92); tone=mix(tone,mix(vCore,vec3(1.),.35)*(air*(.55+.5*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)),froth); cover=max(cover,froth*smoothstep(0.,.02,vPlace.w));
+  float crest=smoothstep(.62,.5,abs(r-.55)*2.4); vec2 clumps=readNoise(vec3(vPlace.xy*vPlace.z*.34,age*.05+vTime.z)), holes=readNoise(vec3(vPlace.xy*vPlace.z*1.9+q.xy*.4,age*.12)); float bare=mix(.17,-.05,smoothstep(.36,.62,clumps.x)); vec2 torn=readNoise(vec3(fast.xy*1.1+(lace-.46)*.55,fast.z*.3+vTime.z*2.+(holes.y-.46)*.3)); float strand=smoothstep(.44+bare,.74+bare,torn.x*.5+holes.y*.25+lace.x*.25)*smoothstep(.34,.66,holes.x+(fine.y-.45)*.4); float shore=smoothstep(.2,.02,vPlace.w/vMatter.z)*smoothstep(.55,.8,r)*smoothstep(.36,.54,lace.y); float ring=exp(-pow((r-.17)/.05,2.))*smoothstep(.35,.6,streak.y);
+  float froth=clamp(vMatter.y*(strand*mix(.45,1.15,crest)+shore*1.1+ring*.8),0.,.92); tone=mix(tone,vCore*(air*(.55+.5*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)),froth); cover=max(cover,froth*smoothstep(0.,.02,vPlace.w));
   float shown=smoothstep(0.,.03,vTime.y)*(1.-smoothstep(.9,1.,vTime.y)); if(cover*shown<.01) discard; gl_FragColor=vec4(liftShade(tone),1.)*cover*shown; }`;
