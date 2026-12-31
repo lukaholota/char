@@ -56,7 +56,6 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "blinding-smite": stage("aura", paint("#ffffff", "#fff6d0", "#ffd878", "#6a6450"), [say("blade-hit", "source", 0.55), say("radiant-hit", "source", 0.65, { at: 160 })], [
     ...holdLitBlade(1.15, 1100, "edge"),
-    lick("bright", "hand", 12, 0.3, 0.05, 900),
     onHit(figure("rays", "targets", 0.9, 600, { at: 150, tint: "body" })),
     onHit(burst("targets", "ball", 30, 4, { at: 150, lasts: 350, pull: 0, size: 0.018, tint: "core" })),
     onHit(leave("light", "targets", 2.6, 2800, 250)),
@@ -151,7 +150,7 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1300, toss("grain", "hand", "inward", 26, 1.4, 0.04, { lasts: 700, pull: 0, tint: "core" })),
     later(1500, lightUp("hand", 1.8, 3, 900)),
   ]),
-  "ensnaring-strike": stage("aura", paint("#a8bc68", "#4a662a", "#543a1c", "#1c240e"), [say("pierce-hit", "source", 0.55), say("step-grass", "source", 0.6, { at: 180 })], [
+  "ensnaring-strike": stage("aura", paint("#a8bc68", "#4a662a", "#b08550", "#1c240e"), [say("pierce-hit", "source", 0.55), say("step-grass", "source", 0.6, { at: 180 })], [
     prop("thorn", "wood", "hand", "palm", 0.14, 1000, { count: 6, radius: 0.1, points: "out", motion: "open", opensMs: 200, ends: "break", tint: "body", trim: "core" }),
     onHit(leave("roots", "targets", 1.3, 3000, 200)),
     onHit(thread("vines", "targets", 1, 0.032, 3000, { opensMs: 750, glow: 0 })),

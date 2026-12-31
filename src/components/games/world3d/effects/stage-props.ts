@@ -67,15 +67,15 @@ function scatterVolley(stage: EffectStage, show: EffectShow, step: PropStep, at:
     const turn = new Quaternion().setFromUnitVectors(UP, way);
     const size = step.size * (0.75 + roll() * 0.5);
     const placed = stage.props.place({ form: step.form, matter: step.matter, at, turn, bornAt: when, lasts, opens: 0.01, seed: roll(), size: [size, size, size], tint: colors[step.tint], trim: colors[step.trim], glow: step.glow, isBreaking: step.ends === "break" });
-    return { placed, end, turn, size, pace: 0.8 + roll() * 0.4 };
+    return { placed, end, turn, pace: 0.8 + roll() * 0.4 };
   });
   stage.follow({ until: when + lasts, step: (now) => {
     if (now < when) return;
-    for (const { placed, end, turn, size, pace } of thorns) {
+    for (const { placed, end, turn, pace } of thorns) {
       const share = Math.min(1, (now - when) / (flies * pace));
       const spot = at.clone().lerp(end, share);
       spot.y += Math.sin(share * Math.PI) * VOLLEY.arc;
-      placed.move(spot, turn, size);
+      placed.move(spot, turn, 1);
     }
   } });
   if (!isCalm) stage.wait(when + flies, () => neighbours.forEach((spot) => {

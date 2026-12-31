@@ -48,7 +48,7 @@ export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadSt
 
 function spin(stage: EffectStage, { colors, isCalm }: EffectShow, step: ThreadStep, shape: ThreadShape, bornAt: number, motion: ThreadMotion = step.motion): number {
   return stage.threads.spin({
-    ...shape, colors: step.way === "claws" ? { core: colors.edge, body: colors.dark } : step.way === "script" ? { core: colors.body, body: colors.body } : step.way === "vines" ? { core: colors.body, body: colors.edge } : colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
+    ...shape, colors: step.way === "script" || step.way === "gashes" ? { core: colors.body, body: colors.body } : colors, bornAt, lasts: step.lasts / 1000, opens: isCalm && motion !== "pull" ? 0.01 : step.opensMs / 1000, width: step.width,
     motion: isCalm && motion === "pull" ? "grow" : motion, pulse: isCalm ? 0 : step.pulse, snaps: Boolean(step.snaps) && !isCalm, glow: step.glow,
   });
 }
@@ -220,12 +220,12 @@ function writeScript(stage: EffectStage, show: EffectShow, step: ThreadStep, at:
 }
 
 type VineCoil = { radius: number; turns: number; phase: number; flat?: { yaw: number; share: number } };
-type Vine = { findPath: () => ThreadPath; coil: VineCoil; width: number };
+type Vine = { findPath: () => ThreadPath; coil: VineCoil; width: number; tone: "core" | "edge" };
 
 const VINE_LEG = 0.095;
 const VINE_TORSO = 0.19;
-const THORNS_PER_VINE = 6;
-const THORN = 0.085;
+const THORNS_PER_VINE = 8;
+const THORN = 0.11;
 
 /// Лози з колючками ростуть із землі й обвивають ноги й тулуб упритул до тіла.
 function bindWithVines(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vector3, when: number) {
@@ -244,26 +244,28 @@ function listVines(stage: EffectStage, { figure, yaw }: CrewActor, step: ThreadS
       const foot = find(`foot_${side}`);
       return bendThrough(stage.findFloor(foot).setX(foot.x).setZ(foot.z), find(`calf_${side}`), find(`thigh_${side}`));
     },
-    coil: { radius: VINE_LEG * scale, turns: 2.6 * way, phase: (leg + (way > 0 ? 0 : 0.5)) * Math.PI },
+    coil: { radius: VINE_LEG * scale, turns: (way > 0 ? 1.7 : 2.9) * way, phase: (leg + (way > 0 ? 0 : 0.5)) * Math.PI },
     width: step.width * (way > 0 ? 1 : 0.55),
+    tone: way > 0 ? "core" : "edge",
   })));
   const torso = [1, -1].map((way): Vine => ({
     findPath: () => hang(find("pelvis").clone().addScaledVector(UP, -0.08 * scale), find("spine_03").clone().addScaledVector(UP, 0.14 * scale), 0, 0),
     coil: { radius: VINE_TORSO * scale, turns: 1.9 * way, phase: way > 0 ? 0 : Math.PI, flat: { yaw, share: 0.35 } },
     width: step.width * (way > 0 ? 0.85 : 0.5),
+    tone: way > 0 ? "core" : "edge",
   }));
   return [...legs, ...torso];
 }
 
-function growVine(stage: EffectStage, show: EffectShow, step: ThreadStep, { findPath, coil, width }: Vine, when: number) {
+function growVine(stage: EffectStage, show: EffectShow, step: ThreadStep, { findPath, coil, width, tone }: Vine, when: number) {
   const { roll, colors, isCalm } = show;
   const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.01 : step.opensMs / 1000];
-  const index = spin(stage, show, { ...step, width }, { path: findPath(), coil }, when, "grow");
+  const index = spin(stage, { ...show, colors: { ...colors, body: colors[tone] } }, { ...step, width }, { path: findPath(), coil }, when, "grow");
   const thorns = Array.from({ length: THORNS_PER_VINE }, (_, thorn) => {
     const share = (thorn + 0.3 + roll() * 0.5) / THORNS_PER_VINE;
     const size = THORN * (0.7 + roll() * 0.6);
     const sprouts = when + opens * (1 - (1 - share) ** (1 / 3));
-    const placed = stage.props.place({ form: "thorn", matter: "wood", at: findCoilSpot(findPath(), coil, share).spot, turn: new Quaternion(), bornAt: sprouts, lasts: when + lasts - sprouts, opens: 0.15, seed: roll(), size: [size, size, size], tint: colors.dark, trim: colors.edge, glow: 0, isBreaking: false });
+    const placed = stage.props.place({ form: "thorn", matter: "wood", at: findCoilSpot(findPath(), coil, share).spot, turn: new Quaternion(), bornAt: sprouts, lasts: when + lasts - sprouts, opens: 0.15, seed: roll(), size: [size, size, size], tint: colors.edge, trim: colors.core, glow: 0, isBreaking: false });
     return { placed, share, size };
   });
   const place = () => {
@@ -272,7 +274,7 @@ function growVine(stage: EffectStage, show: EffectShow, step: ThreadStep, { find
     for (const { placed, share, size } of thorns) {
       const { spot, out } = findCoilSpot(path, coil, share);
       const way = out.addScaledVector(UP, 0.35).normalize();
-      placed.move(spot.addScaledVector(way, size * 0.45), new Quaternion().setFromUnitVectors(UP, way), size);
+      placed.move(spot.addScaledVector(way, size * 0.2), new Quaternion().setFromUnitVectors(UP, way), 1);
     }
   };
   place();
@@ -297,8 +299,8 @@ function findCoilSpot([a, b, c, d]: ThreadPath, { radius, turns, phase, flat }: 
 }
 
 /// Косий розтин по грудях: вбік, вгору, вперед від spine_03, у метрах дорослого.
-const GASH = [[-0.2, 0.2, 0.09], [-0.07, 0.09, 0.2], [0.07, -0.02, 0.2], [0.2, -0.13, 0.09]] as const;
-const GASH_APART = 0.085;
+const GASH = [[-0.25, 0.26, 0.11], [-0.09, 0.12, 0.23], [0.09, -0.03, 0.23], [0.25, -0.18, 0.11]] as const;
+const GASH_APART = 0.11;
 const BUBBLES = 16;
 const DRIPS = 9;
 
@@ -327,16 +329,16 @@ function openGashes(stage: EffectStage, show: EffectShow, step: ThreadStep, at: 
       const path = gashes[Math.floor(roll() * gashes.length)];
       return findCoilSpot(place(path, heart), { radius: 0, turns: 0, phase: 0 }, 0.15 + roll() * 0.7).spot;
     };
-    const flat = { jag: 0, dark: 0, glow: 0.5 };
+    const flat = { jag: 0, dark: 0, glow: 0.12 };
     for (let bubble = 0; bubble < BUBBLES; bubble += 1) {
       const spot = findOnGash().addScaledVector(ahead, 0.02);
-      stage.ribbons.draw({ ...flat, mode: "orb", jag: 1, points: [spot, spot, spot, spot], bornAt: when + 0.15 + (bubble / BUBBLES) * 1.3, travel: 0, lasts: 0.35, seed: roll(), width: 0.014 + roll() * 0.016 }, colors.core, colors.body);
+      stage.ribbons.draw({ ...flat, mode: "orb", jag: 1, points: [spot, spot, spot, spot], bornAt: when + 0.15 + (bubble / BUBBLES) * 1.3, travel: 0, lasts: 0.35, seed: roll(), width: 0.014 + roll() * 0.016 }, colors.body, colors.edge);
     }
     const floor = stage.findFloor(at).y;
     for (let drip = 0; drip < DRIPS; drip += 1) {
       const from = findOnGash();
       const to = from.clone().setY(floor + 0.02);
-      stage.ribbons.draw({ ...flat, mode: "trail", points: [from, from.clone().lerp(to, 0.3), from.clone().lerp(to, 0.65), to], bornAt: when + 0.3 + (drip / DRIPS) * 1.2, travel: 0.45, lasts: 0.7, seed: roll(), width: 0.011 }, colors.core, colors.body);
+      stage.ribbons.draw({ ...flat, mode: "trail", points: [from, from.clone().lerp(to, 0.3), from.clone().lerp(to, 0.65), to], bornAt: when + 0.3 + (drip / DRIPS) * 1.2, travel: 0.45, lasts: 0.7, seed: roll(), width: 0.009 }, colors.body, colors.edge);
     }
   });
 }
