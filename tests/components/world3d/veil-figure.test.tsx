@@ -65,6 +65,24 @@ describe("пелена вирізаної постаті", () => {
   });
 });
 
+describe("зміна на поверхні тіла", () => {
+  it.each([
+    [{ pattern: "islands", on: "metal" }, 0],
+    [{ pattern: "veins", on: "body" }, 1],
+    [{ pattern: "whole", on: "body" }, 2],
+    [{ pattern: "whole", on: "body", matter: "stone" }, 3],
+    [{ pattern: "islands", on: "body" }, 6],
+  ] as const)("%o малюється своїм малюнком", (look, paint) => {
+    const root = new Group().add(buildLevel());
+    const skin = new VeilFigure(root, 0, 1.8, PALETTE, undefined, { step: { course: "spots", cover: 1, glow: 0, ...look }, seed: 0, isCalm: false, uniforms: {} });
+    skin.wear(1, 1);
+    const paints: number[] = [];
+    root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial) paints.push(part.material.uniforms.uShape.value.x); });
+    expect(paints).toEqual([paint]);
+    skin.dispose();
+  });
+});
+
 describe("програма пелени", () => {
   afterEach(() => void vi.unstubAllGlobals());
 

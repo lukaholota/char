@@ -357,7 +357,7 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   root.visible = false;
   root.add(...bodies);
   const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
-  const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, uniforms: skinUniforms }));
+  const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: skinUniforms }));
   const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
   root.remove(...bodies);
   return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };

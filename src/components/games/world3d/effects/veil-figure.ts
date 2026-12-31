@@ -5,9 +5,10 @@ import { SKIN_FRAGMENT } from "./skin-paint";
 
 const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
-const PATTERNS: readonly SkinStep["pattern"][] = ["islands", "veins", "whole"];
+/// Порядок збігається з номерами у skin-paint.ts.
+const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores"] as const;
 const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down"];
-export type SkinChange = { step: Pick<SkinStep, "pattern" | "course" | "on" | "cover" | "glow">; seed: number; uniforms: Record<string, IUniform> };
+export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 
 /// Друга шкіра поверх фігури: пелена проходить знизу вгору, тіло під нею зникає, лишається тонкий контур.
@@ -29,15 +30,15 @@ export class VeilFigure {
     this.coverNew();
   }
 
-  private listSkinUniforms({ step, seed, uniforms }: SkinChange, height: number, palette: EffectPalette) {
+  private listSkinUniforms({ step, seed, isCalm, uniforms }: SkinChange, height: number, palette: EffectPalette) {
     const bodies: Mesh[] = [];
     this.root.traverse((part) => { if (part instanceof Mesh && part.visible) bodies.push(part); });
     const isMetal = step.on === "metal" && bodies.some(hasMetal);
     const tallest = Math.max(...bodies.filter((body) => body instanceof SkinnedMesh).map(measureHeight), 0);
     return {
-      ...uniforms, uShape: { value: new Vector4(PATTERNS.indexOf(step.pattern), COURSES.indexOf(step.course), step.cover, step.glow) },
+      ...uniforms, uShape: { value: new Vector4(PAINTS.indexOf(findPaint(step)), COURSES.indexOf(step.course), step.cover, step.glow) },
       /// Моделі бестіарію виліплені не в метрах: візерунок міряється зростом постаті.
-      uSkin: { value: new Vector4(isMetal ? 1 : 0, step.on === "weapon" || !tallest ? 1 : height / tallest, seed, 0) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
+      uSkin: { value: new Vector4(isMetal ? 1 : 0, step.on === "weapon" || !tallest ? 1 : height / tallest, seed, isCalm ? 0 : 1) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
     };
   }
 
@@ -123,6 +124,7 @@ export class VeilFigure {
   }
 }
 
+const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" ? "veins" : on === "body" ? "sores" : "rust";
 const hasMetal = ({ geometry }: Mesh) => {
   const kinds = geometry.getAttribute("kind");
   return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));
