@@ -217,6 +217,15 @@ describe("швидкі дотики поспіль", () => {
     expect(findDistanceMm(table.readSpot(), table.lift(SPOTS[1]))).toBeLessThan(100);
   });
 
+  it("на нерівній землі поворот на ходу лишається в цілих міліметрах: дробових сервер не приймає", async () => {
+    const table = openTable();
+    const { space } = table.stage;
+    table.stage.space = { ...space, findSurfaceNear: (...args) => { const surface = space.findSurfaceNear(...args); return surface && { ...surface, y: surface.y + 0.014 }; } };
+    await goTo(table, [SPOTS[0], SPOTS[1]], 500);
+    const [, turned] = table.server.orders;
+    expect(turned.from?.every(Number.isInteger)).toBe(true);
+  });
+
   it("дотик, поки надсилають іншу дію, чекає її кінця", async () => {
     const table = openTable();
     table.hud.setState({ isBusy: true });

@@ -89,6 +89,16 @@ describe("черга відеокарти", () => {
     await busy;
   });
 
+  it("чергу, зайняту іншою вкладкою, не чекає без кінця", async () => {
+    const [programs, gl] = [[buildProgram(0), buildProgram(0)], buildContext(Infinity)];
+    for (const program of programs) program.getUniforms.mockImplementation(() => vi.advanceTimersByTime(50));
+    void waitFor(programs, gl);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(programs[0].getUniforms).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(programs.map(({ getAttributes }) => getAttributes.mock.calls.length)).toEqual([1, 1]);
+  });
+
   it("втрачений контекст прогріву не тримає", async () => {
     const lost = buildContext();
     const waits = [waitFor([], { ...lost, fenceSync: () => null }), waitFor([], { ...lost, getSyncParameter: () => null })];

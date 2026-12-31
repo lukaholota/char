@@ -189,5 +189,9 @@ it("картка постановки каже, хто в руці, чому с�
   expect(screen.getByText("«Панас»")).toBeTruthy();
   expect(screen.getByText("у подобі: Мавпа")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe("Тут затісно");
+  expect(screen.queryByText(/фігурка з портретом/)).toBeNull();
+  act(() => hud.setState({ isPlacingBodiless: true, isPlacingDropped: true }));
+  expect(screen.getByText(/стане фігурка з портретом/)).toBeTruthy();
+  expect(screen.getByText(/Ставимо/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
 });

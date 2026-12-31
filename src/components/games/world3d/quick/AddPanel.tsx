@@ -44,6 +44,7 @@ export function AddPanel({ view, session, hud, onPerson, onHero, onClose }: Prop
         <Button type="button" variant="outline" className="h-11 gap-1.5 px-3" onClick={onHero}><UserRound className="h-4 w-4" aria-hidden />Героя на стіл</Button>
       </div>
       <Waiting view={view} session={session} hud={hud} />
+      <PlacedHeroes view={view} hud={hud} onPerson={onPerson} />
       <Section title="Укриття">
         <div className="grid grid-cols-3 gap-1.5">
           {LIVE_BUILDS.map((build) => (
@@ -93,7 +94,19 @@ function Waiting({ view, session, hud }: Pick<Props, "view" | "session" | "hud">
   );
 }
 
-/// Героїв тут немає: вони вже стоять портретами над світом.
+/// Рядком, а не списком: герої вже стоять портретами над світом, тут лиш відповідь «де він».
+function PlacedHeroes({ view, hud, onPerson }: Pick<Props, "view" | "hud" | "onPerson">) {
+  const heroes = useScenePeople(view, hud).filter(({ isPlaced, persId }) => isPlaced && persId !== null);
+  if (!heroes.length) return null;
+  return (
+    <Section title="Герої вже на сцені">
+      <div className="flex flex-wrap gap-1.5">
+        {heroes.map(({ key, name }) => <button key={key} type="button" aria-label={`Показати «${name}»`} onClick={() => onPerson(key)} className={cn("h-11 max-w-full truncate rounded-xl border border-white/10 px-3 text-sm text-slate-200 hover:bg-white/10", FOCUS)}>{name}</button>)}
+      </div>
+    </Section>
+  );
+}
+
 function PlacedCreatures({ view, hud, onPerson }: Pick<Props, "view" | "hud" | "onPerson">) {
   const creatures = useScenePeople(view, hud).filter(({ isPlaced, creatureId }) => isPlaced && creatureId !== null);
   const selectedKey = useStore(hud, (state) => state.selectedKey);

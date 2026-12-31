@@ -34,6 +34,8 @@ export function openHands(turn: { key: string; spentMm: number; dashes: number }
   const carry = (view: Carried["view"] | null) => void (carried = view && ({ view, person: { name: "Новенький" }, figure: { root: new Group(), height: 1.8, update: vi.fn() } } as unknown as Carried));
   const crew = { carry, findCarried: () => carried, list: () => people, find: (key: string | null) => people.find((person) => person.key === key) ?? null, mark: vi.fn(), walkOwn: vi.fn(), walkAhead: vi.fn(() => vi.fn()), findStride: () => null } as unknown as ActorCrew;
   const hud = createWorldHudStore();
+  const host = document.createElement("div");
+  const overlay = document.createElement("div");
   const orders: WorldOrder[] = [];
   const reply = { value: { ok: true } as unknown as WorldReply };
   const under: { value: Picked[] } = { value: [] };
@@ -41,7 +43,7 @@ export function openHands(turn: { key: string; spentMm: number; dashes: number }
   const stage = { scene: new Scene(), space: nodes ? buildWorldSpace(nodes) : space, rig: { want: { yaw: 0, target: new Vector3() }, now: { pitch: 0.8 }, camera: new PerspectiveCamera() }, cutaway: { highlight: () => {} }, get walkSpace() { return this.space; } };
   const readNewcomer = vi.fn(async (): Promise<WorldNewcomer> => ({ size: "MEDIUM", look: null }));
   const hands = new WorldHands({
-    overlay: document.createElement("div"), isCalm: false, readNewcomer, dressHeroes: () => {}, wake: () => {}, crew, hud, sync, host: document.body, stage,
+    overlay, isCalm: false, readNewcomer, dressHeroes: () => {}, wake: () => {}, crew, hud, sync, host, stage,
     picker: { pick: () => under.value[0] ?? null, listAll: () => under.value, findGround: () => under.value.find((picked) => picked.kind === "ground")?.at ?? null },
     navigator: { attend: () => {} }, aim: { cast: null, refresh: () => {} },
     findOwnKey: () => "hero:1", listThings: () => listWorldThings(nodes ?? [], EMPTY_RUNTIME), readSize: () => ({ width: 800, height: 600 }),
@@ -50,7 +52,7 @@ export function openHands(turn: { key: string; spentMm: number; dashes: number }
     under.value = [picked].flat();
     hands.tap({ x: 0, y: 0, isAdditive });
   };
-  return { crew, readNewcomer, hands, hud, orders, people, reply, stage, sync, tap, under };
+  return { crew, readNewcomer, hands, host, hud, orders, overlay, people, reply, stage, sync, tap, under };
 }
 export const toGround = (at: Vec3Mm) => ({ kind: "ground", at: place(at) }) as Picked;
 export const toActor = (key: string) => ({ kind: "actor", key }) as Picked;

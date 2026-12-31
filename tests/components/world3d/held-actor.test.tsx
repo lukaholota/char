@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import { describe, expect, it, vi } from "vitest";
 import { PLACE_PROBLEMS } from "@/rules/world3d/movement/place";
 import type { WorldReply } from "@/rules/world3d/protocol";
 import type { Vec3Mm } from "@/rules/world3d/units";
 import { FAR, openHands, place, toActor, toGround, UNREACHABLE, YARD } from "./open-hands";
+
+vi.mock("sonner", () => ({ toast: { info: vi.fn() } }));
 
 const CALM_AIR = new Vector3();
 const NEWCOMER = "creature:4";
@@ -30,12 +33,41 @@ describe("фігура в руці майстра", () => {
   });
 
   it("одягає справжній вигляд, щойно його прочитано", async () => {
-    const { crew, readNewcomer, hands } = openHands();
+    const { crew, readNewcomer, hands, hud } = openHands();
     readNewcomer.mockResolvedValue({ size: "LARGE", look: null });
     hands.startPlacing(NEWCOMER);
     expect(crew.findCarried()!.view.size).toBe("MEDIUM");
     await settle();
     expect(crew.findCarried()!.view.size).toBe("LARGE");
+    expect(hud.getState().isPlacingBodiless).toBe(true);
+    readNewcomer.mockResolvedValue({ size: "LARGE", look: { model: "bard" } });
+    hands.startPlacing("hero:9");
+    expect(hud.getState().isPlacingBodiless).toBe(false);
+  });
+
+  it("клавіші одразу ведуть фігуру: фокус переходить із кнопки на стіл", () => {
+    const { hands, host } = openHands();
+    host.tabIndex = 0;
+    document.body.append(host);
+    hands.startPlacing(NEWCOMER);
+    expect(document.activeElement).toBe(host);
+  });
+
+  it("слова над велетнем не виходять за край екрана й не ховаються під стрічку портретів", () => {
+    const { hands, overlay } = takeNewcomer();
+    hands.update(0.05, CALM_AIR);
+    const { transform } = (overlay.lastElementChild as HTMLElement).style;
+    expect(transform).toContain("calc(792px - 100%)");
+    expect(transform).toContain("calc(592px - 100%)");
+    expect(transform).toContain("var(--world-strip, 0px)");
+  });
+
+  it("поставив хтось інший — каже, що фігура вже на сцені", () => {
+    const { people, hands, hud } = takeNewcomer();
+    people.push({ ...people[2], key: NEWCOMER });
+    hands.refresh();
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("уже на сцені"));
+    expect(hud.getState().placingKey).toBeNull();
   });
 
   it("падає туди, де відпустили, і лишає руку, коли стала на сцену", async () => {

@@ -223,6 +223,7 @@ export class WorldHands {
   startZoneMove(zone: ZoneView, others: readonly ZoneView[]) {
     this.dropPlan();
     this.group.clear();
+    this.kit.host.focus({ preventScroll: true });
     this.kit.aim.cancel();
     this.kit.aim.startMove({ zone, others, onMove: (goal) => void this.send({ kind: "zone-move", zoneId: zone.id, goal: [...goal] }) }, this.kit.crew.find(zone.ownerKey));
   }
@@ -232,9 +233,11 @@ export class WorldHands {
     this.group.clear();
     this.closeChoices();
     this.paintHover(null);
-    this.kit.hud.setState({ placingKey: key, placingProblem: null, problem: null, thing: null });
-    if (key) this.held.take(key);
-    else this.held.release();
+    this.kit.hud.setState({ placingKey: key, placingProblem: null, isPlacingBodiless: false, isPlacingDropped: false, problem: null, thing: null });
+    if (key) {
+      this.kit.host.focus({ preventScroll: true });
+      this.held.take(key);
+    } else this.held.release();
     this.kit.wake();
   }
 

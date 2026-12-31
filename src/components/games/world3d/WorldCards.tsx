@@ -38,7 +38,7 @@ type Props = { view: GameSessionView; session: WorldSession; hud: WorldHudStore;
 
 /// Під рукою завжди одна картка: те, що зараз вирішує людина.
 export function WorldCards({ view, session, hud, sheet, isUnderStrip, className }: Props & { isUnderStrip?: boolean; className?: string }) {
-  const { actors, aim, group, candidates, candidateId, placingKey, placingProblem, plan, thing, selectedKey, isCardQuiet, problem, retry, trouble, isBusy, isGoing, nearby, targetCard: pointed, openCardId } = useStore(hud);
+  const { actors, aim, group, candidates, candidateId, placingKey, placingProblem, isPlacingBodiless, isPlacingDropped, plan, thing, selectedKey, isCardQuiet, problem, retry, trouble, isBusy, isGoing, nearby, targetCard: pointed, openCardId } = useStore(hud);
   const targeting = useMapTargetingStore((state) => state.targeting);
   const targetCard = warnOwnHero(view, targeting, pointed);
   const { hands } = session;
@@ -75,7 +75,7 @@ export function WorldCards({ view, session, hud, sheet, isUnderStrip, className 
         </ToolPanel>
       </Solid>
     )
-    : placingKey ? <PlacingCard person={listWorldPeople(view).get(placingKey)} problem={placingProblem} onCancel={() => hands.startPlacing(null)} />
+    : placingKey ? <PlacingCard person={listWorldPeople(view).get(placingKey)} problem={placingProblem} isBodiless={isPlacingBodiless} isDropped={isPlacingDropped} onCancel={() => hands.startPlacing(null)} />
     : group ? <GroupPanel group={group} isBusy={isBusy} session={session} />
     : plan && !isGoing ? <PlanRow plan={plan} isBusy={isBusy} session={session}>{selectedKey ? <BudgetButtons view={view} actorKey={selectedKey} session={session} hud={hud} offered={plan.isBeyond ? ["stand", "dash"] : ["stand"]} /> : null}</PlanRow>
     : thing && isLootThing(thing.thing) ? <LootCard key={thing.thing.key} view={view} thing={thing.thing} reach={thing.reach} session={session} hud={hud} />
@@ -133,12 +133,13 @@ const ONLY_OPEN_PANEL = "[@container(max-width:40rem)]:[&:has([data-map-tool-pan
 const TWO_COLUMNS_ON_PHONE = "max-sm:grid max-sm:grid-cols-2 max-sm:[&>:not(button):not(:first-child)]:col-span-2 max-sm:[&_button:not([aria-label])>svg]:hidden max-sm:[&_button]:px-2";
 
 const Card = ({ className, children }: { className?: string; children: ReactNode }) => <div className={cn("flex min-h-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/90 p-3 shadow-xl shadow-black/50 ring-1 ring-white/10 [@media(max-height:30rem)]:[&_button:not([aria-label])>svg]:hidden", ONLY_OPEN_PANEL, className)}>{children}</div>;
-const PlacingCard = ({ person, problem, onCancel }: { person: WorldPerson | undefined; problem: string | null; onCancel(): void }) => (
+const PlacingCard = ({ person, problem, isBodiless, isDropped, onCancel }: { person: WorldPerson | undefined; problem: string | null; isBodiless: boolean; isDropped: boolean; onCancel(): void }) => (
   <Card>
     {person ? <GameAvatar src={person.imageUrl} name={person.name} className="h-9 w-9" /> : null}
     <div className="min-w-0 flex-1 text-sm text-slate-200">
-      <p>{person ? <>У руці <span className="text-slate-100">«{person.name}»</span>: натисніть там, де поставити</> : "Натисніть там, де поставити"}</p>
+      <p>{person ? <>{isDropped ? "Ставимо" : "У руці"} <span className="text-slate-100">«{person.name}»</span>{isDropped ? "…" : ": натисніть там, де поставити"}</> : "Натисніть там, де поставити"}</p>
       <FormNote form={person?.form ?? null} />
+      {isBodiless ? <p className="text-xs text-slate-400">Власної 3D-моделі ще нема: стане фігурка з портретом</p> : null}
       <p role="status" className="text-rose-200 empty:hidden">{problem}</p>
     </div>
     <Button type="button" variant="outline" className="h-11" onClick={onCancel}>Скасувати</Button>

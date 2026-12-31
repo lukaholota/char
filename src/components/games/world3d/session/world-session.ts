@@ -196,6 +196,7 @@ export class WorldSession {
   startCast(cast: AreaCast) {
     const caster = findCaster(cast.roll, this.crew, () => this.crew.find(this.findOwnKey()) ?? this.hands.findMover());
     this.hands.dropPlan();
+    this.base.host.focus({ preventScroll: true });
     this.aim.start(cast, caster, this.findFirstPoint(cast, caster ? findSpotMm(caster) : null, caster?.yaw ?? 0));
     this.wake();
   }

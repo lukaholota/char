@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { Group, MathUtils, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, Vector3 } from "three";
 import { findActorBody } from "@/rules/world3d/actor-body";
 import type { Occupant } from "@/rules/world3d/path";
@@ -38,6 +39,7 @@ const RING_COLORS = { free: "#ffe2a0", refused: "#fb7185" } as const;
 const HINT = "pointer-events-none absolute left-0 top-0 max-w-56 rounded-md bg-slate-950/85 px-2 py-1 text-center text-xs leading-tight ring-1";
 const HINT_TONES = { free: "text-slate-100 ring-white/10", refused: "text-rose-200 ring-rose-300/40" } as const;
 
+const hasOwnBody = ({ look, model, creature }: WorldNewcomer) => Boolean(model || creature || look?.model === "bard");
 const toMeters = ([x, y, z]: Vec3Mm) => new Vector3(x / 1000, y / 1000, z / 1000);
 const buildNewcomer = (key: string, at: Vec3Mm): WorldActorView => ({ key, at, supportId: null, facing: 0, mode: "walk", revision: 0, size: "MEDIUM", canMove: true, isFoe: false, look: null, move: null });
 
@@ -88,6 +90,7 @@ export class HeldActor {
     const view = this.kit.crew.findCarried()?.view;
     if (!look || !view || this.held !== held) return;
     this.kit.crew.carry({ ...view, ...look });
+    this.kit.hud.setState({ isPlacingBodiless: !hasOwnBody(look) });
     this.kit.dressHeroes();
     if (!held.fall) this.settle();
   }
@@ -138,12 +141,14 @@ export class HeldActor {
   private startFall(held: Held, to: Vector3) {
     const seconds = this.kit.isCalm ? 0 : Math.min(FALL_SECONDS + this.feet.distanceTo(to) * FALL_SECONDS_PER_METER, FALL_LIMIT_SECONDS);
     held.fall = { from: this.feet.clone(), to, tilt: { x: this.swing.x, z: this.swing.z }, seconds, passed: 0 };
+    this.kit.hud.setState({ isPlacingDropped: true });
   }
 
   /// Стіл відмовив — фігура знову в руці, а причина стоїть на картці.
   private takeBack(held: Held) {
     held.fall = null;
     const { hud } = this.kit;
+    hud.setState({ isPlacingDropped: false });
     const { problem } = hud.getState();
     if (problem === TABLE_BUSY) return;
     hud.setState({ problem: null });
@@ -162,12 +167,14 @@ export class HeldActor {
     const actor = this.kit.crew.find(held.key);
     const hasMoved = actor != null && (held.revision === null || actor.view.revision > held.revision);
     if (held.fall) held.hasArrived ||= hasMoved;
-    else if (!this.kit.crew.findCarried() || (held.revision === null) === (actor != null)) this.letGo();
+    else if (held.revision === null && actor) this.letGo(`«${actor.person.name}» уже на сцені`);
+    else if (!this.kit.crew.findCarried() || (held.revision !== null && !actor)) this.letGo("Цієї фігури вже нема на сцені");
     else this.settle();
     if (held.hasArrived && this.kit.hud.getState().placingKey === held.key) this.kit.hud.setState({ placingKey: null });
   }
 
-  private letGo() {
+  private letGo(reason: string) {
+    toast.info(reason);
     this.release();
     this.kit.hud.setState({ placingKey: null, placingProblem: null });
   }
@@ -282,7 +289,10 @@ export class HeldActor {
     this.hint.className = `${HINT} ${HINT_TONES[refusal ? "refused" : "free"]}`;
     const { width, height } = this.kit.readSize();
     const { x, y } = this.feet.clone().setY(this.feet.y + carried.figure.height + 0.25).project(this.kit.stage.rig.camera);
-    this.hint.style.transform = `translate(${(((x + 1) / 2) * width).toFixed(1)}px, ${(((1 - y) / 2) * height).toFixed(1)}px) translate(-50%, -100%)`;
+    /// Голова велетня буває за краєм екрана, а слова мають лишатися на ньому, нижче стрічки з портретами.
+    const left = `clamp(8px, calc(${(((x + 1) / 2) * width).toFixed(1)}px - 50%), calc(${width - 8}px - 100%))`;
+    const top = `clamp(calc(var(--world-strip, 0px) + 8px), calc(${(((1 - y) / 2) * height).toFixed(1)}px - 100%), calc(${height - 8}px - 100%))`;
+    this.hint.style.transform = `translate(${left}, ${top})`;
   }
 
   dispose() {
