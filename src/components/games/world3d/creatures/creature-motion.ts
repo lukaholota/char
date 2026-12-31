@@ -91,6 +91,11 @@ export class CreatureMotion implements BodyMotion {
     if (isInstant) this.prone = Number(isProne);
   }
 
+  takeFootfalls(): number {
+    const footfalls = this.gait.takeFootfalls();
+    return this.aloft > 0 ? 0 : footfalls;
+  }
+
   get floor(): number | undefined {
     const isFlat = Math.abs(this.gait.slope) < 0.05;
     return this.read("limp") > 0 && isFlat ? this.stand.spot.y + this.body.lift * this.scale + 0.004 : undefined;

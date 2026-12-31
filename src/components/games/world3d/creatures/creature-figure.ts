@@ -57,6 +57,8 @@ export class CreatureFigure implements ActorFigure {
     this.isShown = true;
   }
 
+  takeFootfalls = () => this.motion.takeFootfalls?.();
+
   play(act: ActName) {
     if (this.isDown) return 0;
     this.isEmoting = EMOTES.some((emote) => emote.act === act);

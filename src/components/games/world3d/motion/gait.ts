@@ -17,6 +17,7 @@ const STRIDE_RATE = 8;
 export class Gait {
   private phase = 0;
   private moving = 0;
+  private footfalls = 0;
   /// Яку частку записаного кроку робить нога: решту планувальник стоп бере з розмаху.
   stride = 1;
   private style = 1;
@@ -32,14 +33,25 @@ export class Gait {
     this.moving = 0;
   }
 
+  /// Скільки разів стопа стала на землю від минулого запиту.
+  takeFootfalls(): number {
+    const { footfalls } = this;
+    this.footfalls = 0;
+    return footfalls;
+  }
+
   /// speed — у довжинах ноги за секунду; isGoing каже про зупинку відразу, бо згладжена швидкість ще третину секунди тримала б героя завмерлим посеред кроку. Повертає, наскільки герой іде, а не стоїть.
   step(speed: number, isGoing: boolean, seconds: number, into: Pose, sneaks = false, longest = Infinity): number {
     const shown = sneaks ? speed : this.shorten(speed, longest, seconds);
     const { low, high, share, marks, step: whole } = findBeat(sneaks ? this.sneaking : this.plain, shown);
     const step = (sneaks ? whole + (this.plain[0].step - whole) * SNEAK_RISE : whole) * this.stride;
     if (!this.moving) this.phase = (marks[2] + marks[3]) / 2;
-    this.phase = (this.phase + ((Math.max(speed, 0) * marks[1]) / step) * seconds) % 1;
+    const wasMoving = this.moving > 0;
+    const ahead = this.phase + ((Math.max(speed, 0) * marks[1]) / step) * seconds;
+    this.footfalls += countLandings(ahead, marks[2]) - countLandings(this.phase, marks[2]);
+    this.phase = ahead % 1;
     this.moving += Math.max(-seconds / STOP_SECONDS, Math.min(seconds / START_SECONDS, Number(isGoing) - this.moving));
+    if (wasMoving && !this.moving && !isBothPlanted(this.phase, marks)) this.footfalls += 1;
     this.read(low, marks, into);
     if (sneaks) mixPose(into, this.read(this.plain[0], marks, this.spare), SNEAK_RISE);
     if (share) mixPose(into, this.read(high, marks, this.spare), share);
@@ -70,6 +82,10 @@ export class Gait {
     return sampleClip(this.motion, clip, ((start + place) * (count - 1)) / this.motion.rate, into);
   }
 }
+
+/// Ліва стає на початку кола, права — на позначці right.
+const countLandings = (phase: number, right: number) => Math.floor(phase) + Math.floor(phase + 1 - right);
+const isBothPlanted = (phase: number, [, leftUp, right, rightUp]: readonly number[]) => phase <= leftUp && phase >= right && phase <= rightUp;
 
 function findBeat(beats: readonly Beat[], speed: number) {
   const after = beats.findIndex((beat) => beat.speed > speed);

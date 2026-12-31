@@ -15,6 +15,8 @@ export interface BodyMotion {
   update(bearing: CreatureBearing, seconds: number): void;
   /// Збита з ніг, але притомна: припадає до землі й повзе. Немає — істота й так лежить на череві.
   setProne?(isProne: boolean, isInstant: boolean): void;
+  /// Скільки лап стало на землю від минулого запиту. Немає — тіло без кроків: змія, слиз.
+  takeFootfalls?(): number;
   /// Істоту перенесли: шлях, яким вона йшла, вже не має значення.
   forget(): void;
 }
