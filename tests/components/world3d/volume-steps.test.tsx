@@ -7,13 +7,14 @@ import { growWorm } from "@/components/games/world3d/effects/worm-body";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, react, rift, summon, thread, fume, wind } from "@/rules/world3d/spells/presentation-parts";
+import { build, creep, double, fume, inscribe, limb, pour, puff, react, rift, summon, thread, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
 const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"];
-const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller", "mire"];
+const GASES = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"] as const;
+const LIGHTS = ["beam", "storm", "triad", "well", "ray"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
@@ -61,6 +62,7 @@ const STEPS: [string, EffectStep][] = [
   ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
   ...GASES.map((form): [string, EffectStep] => [`хмара ${form}`, fume("center", 3, 2, LASTS, { form })]),
+  ...LIGHTS.map((form): [string, EffectStep] => [`світло ${form}`, puff("shaft", form === "ray" ? "hand" : "center", 1, LASTS, 200, { form, tall: 6 })]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
   ...SPIRITS.flatMap((spirit) => MOTIONS.map((motion): [string, EffectStep] => [`привид ${spirit} ${motion}`, double("ghost", "targets", motion, [0.5, 0, 0], LASTS, { spirit })])),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),
@@ -105,6 +107,18 @@ it("рука тримає долоню, поки до неї тягнуться 
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
 });
 
+it("смуга сонця йде за долонею, поки рука простягнута", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const palm = new Vector3(0, 1.2, 0);
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, { ...show, findPalm: () => palm }, puff("shaft", "hand", 0.7, LASTS, 200, { form: "ray", tall: 6 })));
+  palm.setY(1.5);
+  stage.update(FRAME);
+  const ray = stage.volumes.meshes.find(({ visible }) => visible)!;
+  expect(ray.position.toArray()).toEqual([3, 1.5, 0]);
+  expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});
+
 it("петлі стягуються по ширині рук, а спереду сплюснуті до грудей", () => {
   const { stage, show, actors } = openShow(false, true);
   const joints: Record<string, [number, number, number]> = { spine_03: [0, 1.3, 0], upperarm: [0.2, 1.4, 0], lowerarm: [0.24, 1.1, 0], hand: [0.24, 0.85, 0.05] };
@@ -139,6 +153,24 @@ it("здриг від чар не запалює спалах удару вдр�
   stage.update(0.2);
   expect(strike.mock.calls[0][1].tint.r).toBeCloseTo(0.1);
   stage.dispose();
+});
+
+it.each([["sink", -0.3], ["lift", 0.3]] as const)("тіло від %s зсувається на %s м", (motion, meters) => {
+  const { stage, show, actors } = openShow(false, true);
+  const raise = vi.fn();
+  Object.assign(stage.base.crew, { raise });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, react(motion, 0.3, LASTS)));
+  stage.update(0.2);
+  expect(raise.mock.calls).toEqual([1, 2].map((index) => [actors[index].key, meters, LASTS / 1000]));
+  stage.dispose();
+});
+
+it("мряка повзе від тіла до тіла, а не стоїть на кожному", () => {
+  const { stage, show } = openShow(false, true);
+  const cover = vi.spyOn(stage.volumes, "show");
+  stageStep(stage, show, creep("source", 0.5, 0.5, 3000));
+  expect(cover.mock.calls.map(([{ at, way }]) => [at.x, way.x])).toEqual([[0, 3], [3, 2]]);
 });
 
 describe("зникнення справжньої постаті", () => {

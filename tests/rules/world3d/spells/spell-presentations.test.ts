@@ -144,7 +144,7 @@ describe("фронт хвилі", () => {
 
   it.each(["flame-strike", "moonbeam"])("стовп %s торкається землі разом із числом, а не після нього", (spell) => {
     const { steps, windupMs } = findSpellPresentation("RULES_2014", spell)!;
-    const column = steps.find((step) => step.kind === "cloud" && step.look === "pillar")!;
+    const column = steps.find((step) => step.kind === "cloud" && (step.look === "pillar" || step.look === "shaft"))!;
     expect(column).toMatchObject({ from: "start", at: 0, opensMs: windupMs });
     expect(findFrontMs(steps, 1)).toBe(0);
   });
