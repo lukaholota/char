@@ -10,9 +10,9 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "claw"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
-const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "worm"]);
+const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "fey", "worm"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
-const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "worm", "wings"]);
+const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "fey", "worm", "wings"]);
 /// Живий кінь і кістлява рука густішають з туману: уламки на них читаються як папір.
 const CONDENSES = new Set<BodyStep["form"]>(["horse", "claw"]);
 /// Нижче цієї частки зросту тіло розходиться димом.
