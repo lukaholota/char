@@ -135,14 +135,18 @@ export function carveGuardian(ctx: CanvasRenderingContext2D): void {
   ctx.fill();
   carveLimb(ctx, [[0.29, -0.36], [0.44, -0.14], [0.56, -0.1]], [0.18, 0.12], 0.66);
   carveDisc(ctx, [0.57, -0.1], [0.085, 0.075], 0.98);
-  for (const side of [-1, 1]) {
-    carveDisc(ctx, [side * 0.29, -0.4], [0.17, 0.13], 0.22, side * 0.4);
-    carveDisc(ctx, [side * 0.29, -0.42], [0.14, 0.1], 0.95, side * 0.4);
+  carveLimb(ctx, [[-0.32, -0.34], [0, -0.44], [0.32, -0.34]], [0.2, 0.2], 0.8);
+  /// Щит краплею: круглий диск читався ґудзиком.
+  for (const [scale, height] of [[1, 0.4], [0.86, 0.78]] as const) {
+    ctx.fillStyle = grey(height);
+    ctx.beginPath();
+    ctx.moveTo(-0.36, -0.26 * scale + 0.02);
+    ctx.quadraticCurveTo(-0.36 + 0.26 * scale, -0.24 * scale, -0.36 + 0.2 * scale, 0.1);
+    ctx.quadraticCurveTo(-0.36 + 0.12 * scale, 0.3 * scale, -0.36, 0.46 * scale);
+    ctx.quadraticCurveTo(-0.36 - 0.12 * scale, 0.3 * scale, -0.36 - 0.2 * scale, 0.1);
+    ctx.quadraticCurveTo(-0.36 - 0.26 * scale, -0.24 * scale, -0.36, -0.26 * scale + 0.02);
+    ctx.fill();
   }
-  carveDisc(ctx, [-0.36, 0.02], [0.29, 0.33], 0.12);
-  carveDisc(ctx, [-0.36, 0.01], [0.26, 0.3], 1);
-  carveDisc(ctx, [-0.36, 0.01], [0.2, 0.24], 0.5);
-  carveDisc(ctx, [-0.36, 0.01], [0.07, 0.08], 1);
   carveDisc(ctx, [0, -0.62], [0.24, 0.27], 0.1);
   ctx.fillStyle = grey(0.9);
   ctx.beginPath();

@@ -53,12 +53,28 @@ export const findBodyScale = ({ radius }: { radius: number }) => Math.min(4, Mat
 export const findBodyLayer = ({ key }: { key: string }): PaintLayer => (key === AIM_KEY ? "air" : "top");
 
 const PLAIN_FIELD_METERS = 1.5;
+/// Те, що на тілі людини видно збоку, згори мусить виступити з-під фігури.
+const BODY_SPREAD = 2;
 
-/// Поле кроку: названий радіус довкола місця, інакше сама зона закляття.
+/// Поле кроку: названий радіус довкола місця, інакше сама зона закляття. Стіна заповнює всю свою довжину.
 export function findStepField(meters: number | null, anchor: Anchor, show: CastShow, isBody: boolean): CastField {
-  if (meters === null && show.field) return show.field;
-  const reach = (meters ?? PLAIN_FIELD_METERS) + (isBody ? Math.max(0, anchor.radius - BODY_RADIUS) : 0);
+  if (show.field && (meters === null || (show.isWall && anchor.key === AIM_KEY))) return show.field;
+  const reach = (meters ?? PLAIN_FIELD_METERS) + (isBody ? Math.max(0, anchor.radius - BODY_RADIUS) * BODY_SPREAD : 0);
   return placeField({ shape: "circle", sizeFeet: reach / METERS_PER_FOOT, angle: 0 }, anchor);
+}
+
+type Lobe = readonly [along: number, across: number];
+/// Плями лінії лягають внапуск, щоб зливалися в суцільну смугу, тож кожна з них слабша.
+const LINE_LOBE_SHARE = 0.42;
+const CONE_LOBES: readonly Lobe[] = [[0.3, 0.5], [0.58, 0.75], [0.85, 0.95]];
+
+/// Світло й тінь зони лягають за її обрисом: коло — одна пляма, лінія — низка, клин — плями, що ширшають.
+export function listLobes({ shape, meters, width, origin, centre, angle }: CastField): (Spot & { across: number; share: number })[] {
+  if (shape === "circle") return [{ ...centre, across: meters * 2, share: 1 }];
+  if (shape === "square") return [{ ...centre, across: meters, share: 1 }];
+  const count = Math.max(2, Math.ceil(meters / (width * 0.6)));
+  const lobes = shape === "cone" ? CONE_LOBES : Array.from({ length: count }, (_, index): Lobe => [(index + 0.5) / count, width * 1.7 / meters]);
+  return lobes.map(([along, across]) => ({ x: origin.x + Math.cos(angle) * meters * along, y: origin.y + Math.sin(angle) * meters * along, across: across * meters, share: shape === "line" ? LINE_LOBE_SHARE : 1 }));
 }
 
 export const measureArea = ({ shape, meters, width }: CastField) => (shape === "circle" ? Math.PI * meters ** 2 : shape === "cone" ? meters ** 2 / 2 : meters * width);

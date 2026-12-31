@@ -1,7 +1,7 @@
 import { measure, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
-import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
-import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
+import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
+import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type StepOf, type StepPainter } from "./painting";
 import { carveGuardian, moldFigure } from "./molded";
 import { drawPalm } from "./palm";
 
@@ -15,11 +15,11 @@ const FACET_MS = 640;
 
 /// Одна коротка грань скла там, куди прийшов удар: спалахнула й зникла. Лише цілий кокон оточує фігуру — і то тонкою плівкою.
 export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
-  const { palette } = show.presentation, radius = anchor.radius * 1.2 * (step.isWhole ? Math.max(1, step.size) : 1), lasts = step.isWhole ? step.lasts : Math.min(step.lasts, FACET_MS);
+  const { palette } = show.presentation, isCocoon = step.isWhole && !step.isStruckSide, radius = anchor.radius * 1.2 * (isCocoon ? Math.max(1, step.size) : 1), lasts = isCocoon ? step.lasts : Math.min(step.lasts, FACET_MS);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
-      if (!step.isWhole) return drawFacet(ctx, { x: anchor.x, y: anchor.y, radius, angle: show.towards }, ms, palette);
+      if (!isCocoon) return drawFacet(ctx, { x: anchor.x, y: anchor.y, radius, angle: show.towards }, ms, palette);
       const shown = fadeInOut(ms, lasts, 200, lasts * 0.5);
       stampSprite(ctx, findSprite("ring", 1, [palette.edge, palette.body]), { x: anchor.x, y: anchor.y, size: radius * 2.25, alpha: 0.45 * shown });
       strokeGlowLine(ctx, [listArc(anchor, radius, 0, FULL_TURN, 48)], { width: widenThin(ctx, 0.03, 1), palette, alpha: 0.7 * shown });
@@ -177,17 +177,17 @@ export function steerAround(reach: number, angle: number, figures: readonly Bypa
 
 /// Вартовий завжди стоїть догори, як і портрети фігур: повернутий «зверху» він читався жуком. Рух видно з нахилу й шат, що відстають.
 function drawSpirit(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, palette: EffectPalette, alpha: number, ms: number): void {
-  const { dark, edge, body, core } = palette, robe = [edge, body, core], lean = Math.cos(angle) * 0.13;
+  const { edge, body, core } = palette, dark = mixColors(palette.dark, "#000000", 0.35), robe = [edge, body, core], lean = Math.cos(angle) * 0.13;
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha *= alpha;
-  drawShade(ctx, { x: 0, y: size * 0.42 }, size * 0.95, mixColors(dark, "#000000", 0.5), 0.6);
-  drawGlow(ctx, { x: 0, y: 0 }, size * 1.5, edge, 0.4);
-  for (const [back, side] of [[0.5, -0.16], [0.4, 0.14], [0.6, 0.02]] as const) {
-    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -Math.cos(angle) * size * back * 0.75 + side * size, y: size * 0.24 - Math.sin(angle) * size * back * 0.5, size: size * 0.8, stretch: 0.6, angle: angle + Math.PI + Math.sin(ms / 340 + back * 9) * 0.1, alpha: 0.28 });
+  drawShade(ctx, { x: size * 0.12, y: size * 0.46 }, size * 1.05, "#000000", 0.6);
+  drawGlow(ctx, { x: 0, y: 0 }, size * 1.6, edge, 0.3);
+  for (const [back, side] of [[0.5, -0.16], [0.4, 0.14], [0.6, 0.02], [0.85, -0.08], [1.05, 0.1]] as const) {
+    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -Math.cos(angle) * size * back * 0.75 + side * size, y: size * 0.24 - Math.sin(angle) * size * back * 0.5, size: size * 0.8, stretch: 0.6, angle: angle + Math.PI + Math.sin(ms / 340 + back * 9) * 0.1, alpha: 0.5 });
   }
   ctx.rotate(lean);
-  stampSprite(ctx, moldFigure({ name: "guardian", carve: carveGuardian, colors: [dark, edge, body, core], heart: 0.78 }), { x: 0, y: Math.sin(ms / 420) * size * 0.02, size: size * 1.15, alpha: 0.92 + Math.sin(ms / 210) * 0.08 });
+  stampSprite(ctx, moldFigure({ name: "guardian", carve: carveGuardian, colors: [dark, mixColors(dark, edge, 0.55), edge, body, core], heart: 0.55 }), { x: 0, y: Math.sin(ms / 420) * size * 0.02, size: size * 1.15, alpha: 0.88 + Math.sin(ms / 210) * 0.08 });
   ctx.restore();
 }
 
@@ -202,7 +202,7 @@ export const paintVeil: StepPainter<"veil"> = (step, show, seed) => findAnchors(
       drawGlow(ctx, anchor, radius * 3.1, palette.edge, 0.4 * shown);
       for (const { angle, variant, size } of tufts) stampSprite(ctx, findSprite(look, variant, colors), { ...onArc(anchor, radius * 0.95, angle + ms / 5000), size, angle: angle * 2 + ms / 900, alpha: 0.72 * shown });
       stampSprite(ctx, findSprite("ring", 0, colors), { ...anchor, size: radius * 2.5, alpha: 0.8 * shown });
-      stampSprite(ctx, findSprite("mist", 1, colors), { ...anchor, size: radius * 2.4, alpha: 0.28 * shown });
+      stampSprite(ctx, findSprite("mist", 1, colors), { ...anchor, size: radius * 2.4, alpha: 0.14 * shown });
     },
   };
 });
@@ -213,7 +213,7 @@ interface Blow { anchor: Anchor; ms: number; share: number; size: number; toward
 function drawCrescent(ctx: CanvasRenderingContext2D, centre: Spot, radius: number, from: number, sweep: number, share: number, palette: EffectPalette): void {
   const tip = easeOut(share * 2.2), tail = Math.max(0, easeOut((share - 0.25) * 1.5)), start = from + sweep * tail, end = from + sweep * tip;
   if (tip - tail < 0.02) return;
-  const outer = listArc(centre, radius, start, end), inner = outer.map((_, index) => onArc(centre, radius * (1 - 0.24 * Math.sin(Math.PI * index / 18)), mix(start, end, index / 18)));
+  const outer = listArc(centre, radius, start, end), inner = outer.map((_, index) => onArc(centre, radius * (1 - 0.13 * Math.sin(Math.PI * index / 18)), mix(start, end, index / 18)));
   const fill = (color: string, alpha: number, isGlow: boolean) => {
     ctx.save();
     ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
@@ -225,10 +225,12 @@ function drawCrescent(ctx: CanvasRenderingContext2D, centre: Spot, radius: numbe
     ctx.restore();
   };
   strokeGlowLine(ctx, [outer], { width: widenThin(ctx, 0.05, 1.6), palette, alpha: smooth(1, 0.5, share) });
-  fill(palette.body, 0.75 * smooth(1, 0.5, share), false);
+  fill(palette.body, 0.6 * smooth(1, 0.5, share), false);
   fill(palette.core, 0.6 * smooth(1, 0.5, share), true);
 }
 
+const SUN_LICKS = 11, SUN_PUFFS = 7;
+const SHAFT_LICKS = 11;
 const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, blow: Blow) => void> = {
   cut: (ctx, { anchor, share, size, towards, palette }) => drawCrescent(ctx, onArc(anchor, -size * 0.75, towards), size * 1.15, towards - 1.05, 2.1, share, palette),
   thrust: (ctx, { anchor, share, size, towards, palette }) => {
@@ -247,24 +249,39 @@ const SLASHES: Record<StepOf<"slash">["form"], (ctx: CanvasRenderingContext2D, b
     strokeGlowLine(ctx, [0.62, -0.62].map((turn) => [onArc(met, -size * grown, towards + Math.PI / 2 + turn), onArc(met, size * grown, towards + Math.PI / 2 + turn)]), { width: widenThin(ctx, size * 0.07, 2.2), palette, alpha: shown });
     drawGlow(ctx, met, size * 1.7, palette.core, smooth(0.5, 0.05, share));
   },
-  arcs: (ctx, { anchor, share, size, towards, palette }) => [0, 1, 2].forEach((arc) => {
+  arcs: (ctx, { anchor, ms, share, size, towards, palette }) => [0, 1, 2].forEach((arc) => {
     const own = Math.min(1, Math.max(0, share * 1.5 - arc * 0.22));
-    if (own > 0 && own < 1) drawCrescent(ctx, anchor, size * (1.15 + arc * 0.22), towards - 1.2 + arc * 2.1, arc % 2 ? -2.3 : 2.3, own, palette);
+    if (own <= 0 || own >= 1) return;
+    const jump = Math.floor(ms / BOLT_JUMP_MS), from = towards - 1.2 + arc * 2.1 + jump * 0.35, reach = size * (0.92 + arc * 0.08), bolt = buildBolt(onArc(anchor, reach, from), onArc(anchor, reach, from + 1.5), jump * 31 + arc, 0.24, 4);
+    strokeGlowLine(ctx, [bolt, ...buildBoltTwigs(bolt, 2, size * 0.55, jump + arc)], { width: widenThin(ctx, size * 0.035, 1.3), palette, alpha: smooth(1, 0.6, own) });
   }),
-  /// Промінь згори: стиснутий круг світла впав і розтікся.
-  shaft: (ctx, { anchor, share, size, palette }) => {
+  /// Світло падає згори стовпом і розходиться від фігури язиками ясного полумʼя, без жодного обруча.
+  shaft: (ctx, { anchor, ms, share, size, palette }) => {
     const landed = easeOut(share * 6), shown = smooth(1, 0.35, share), across = size * mix(4.2, 2, landed);
     drawShade(ctx, anchor, across * 1.5, palette.dark, 0.4 * shown);
     drawGlow(ctx, anchor, across * 1.6, palette.edge, 0.6 * shown);
-    stampSprite(ctx, findSprite("ring", 1, listHotColors(palette)), { ...anchor, size: across * 1.15, alpha: shown });
-    drawGlow(ctx, anchor, across, palette.body, 0.75 * shown);
+    for (const column of [-0.42, 0.05, 0.46]) stampSprite(ctx, findSprite("tongue", column * 9, listHotColors(palette)), { x: anchor.x + column * size, y: anchor.y - size * (0.95 + (1 - landed) * 1.6), size: size * 3.1, stretch: 0.3, angle: Math.PI / 2, alpha: 0.6 * smooth(0.62, 0.12, share), isGlow: true });
+    for (let lick = 0; lick < SHAFT_LICKS; lick++) {
+      const angle = lick / SHAFT_LICKS * FULL_TURN + Math.sin(lick * 4.1) * 0.3, high = 0.75 + 0.35 * Math.sin(ms / 90 + lick * 2.3);
+      stampSprite(ctx, findSprite("tongue", lick, listHotColors(palette)), { ...onArc(anchor, size * (0.75 + landed * 0.2), angle), size: size * 0.95 * high, stretch: 0.55, angle: mix(angle, -Math.PI / 2, 0.35 * Math.abs(Math.cos(angle))), alpha: 0.85 * shown, isGlow: lick % 2 === 0 });
+    }
+    drawGlow(ctx, anchor, across, palette.body, 0.55 * shown);
     drawGlow(ctx, anchor, across * 0.55, palette.core, 0.8 * smooth(0.6, 0, share));
   },
+  /// Світло проривається з-під фігури нерівними язиками: рівне коло променів читалося б значком сонця.
   sun: (ctx, { anchor, ms, share, size, palette }) => {
-    const out = easeOut(share * 2), shown = smooth(1, 0.4, share);
-    drawGlow(ctx, anchor, size * 3.6 * out, palette.edge, 0.55 * shown);
-    for (let ray = 0; ray < 14; ray++) stampSprite(ctx, findSprite("tongue", ray, listHotColors(palette)), { ...onArc(anchor, size * (0.75 + out * 0.55), ray / 14 * FULL_TURN + ms / 2600), size: size * (ray % 2 ? 1.5 : 1.05), stretch: 0.32, angle: ray / 14 * FULL_TURN + ms / 2600, alpha: shown, isGlow: true });
-    stampSprite(ctx, findSprite("ring", 3, listHotColors(palette)), { ...anchor, size: size * 2.1 * out, alpha: shown });
+    const out = easeOut(share * 2), shown = smooth(1, 0.4, share), colors = listHotColors(palette);
+    drawShade(ctx, anchor, size * 2.4 * out, palette.dark, 0.35 * shown);
+    drawGlow(ctx, anchor, size * 3.6 * out, palette.edge, 0.6 * shown);
+    for (let lick = 0; lick < SUN_LICKS; lick++) {
+      const angle = (lick + 0.45 * Math.sin(lick * 4.7)) / SUN_LICKS * FULL_TURN, breath = 0.5 + 0.5 * Math.sin(ms / (170 + lick * 23) + lick * 2.3);
+      const long = size * (0.9 + 0.8 * Math.abs(Math.sin(lick * 2.9))) * (0.75 + 0.35 * breath) * out;
+      stampSprite(ctx, findSprite("tongue", lick, colors), { ...onArc(anchor, size * 0.62 + long * 0.3, angle), size: long, stretch: 0.62, angle: angle + 0.3 * Math.sin(ms / 420 + lick), alpha: (0.4 + 0.4 * breath) * shown, isGlow: true });
+    }
+    for (let puff = 0; puff < SUN_PUFFS; puff++) {
+      const angle = puff / SUN_PUFFS * FULL_TURN + Math.sin(puff * 3.3) * 0.5 + ms / 5200;
+      stampSprite(ctx, findSprite("mist", puff, colors), { ...onArc(anchor, size * (0.75 + 0.4 * share), angle), size: size * 1.25, angle: puff * 1.9 + ms / 3000, alpha: 0.55 * shown, isGlow: puff % 2 === 0 });
+    }
     drawGlow(ctx, anchor, size * 1.5, palette.core, 0.7 * smooth(0.7, 0, share));
   },
 };
@@ -274,57 +291,48 @@ export const paintSlash: StepPainter<"slash"> = (step, show) => findAnchors({ ..
   return { layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => SLASHES[step.form](ctx, { anchor, ms, share: ms / step.lasts, size, towards: show.towards, palette: show.presentation.palette }) };
 });
 
-const BREAK_MS = 380;
-
-export const paintCircles: StepPainter<"circles"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
-  const { palette } = show.presentation, random = createRandom(seed), scale = step.place === "center" ? 1 : findBodyScale(anchor);
-  const isGround = step.form === "sigil", isCrown = step.form === "crown", layer: PaintLayer = isGround ? "ground" : findBodyLayer(anchor);
-  const radius = Math.max(step.radius * scale, step.form === "wrap" ? anchor.radius * 1.12 : isGround && step.place !== "center" ? anchor.radius * 1.35 : 0);
-  /// Вінець висить над головою: згори це кільце біля верхнього краю фігури.
-  const centre = { x: anchor.x, y: anchor.y - (isCrown ? anchor.radius * 0.95 : 0) }, lastMs = step.breaksAt === undefined ? step.lasts : Math.min(step.lasts, step.breaksAt + BREAK_MS);
-  const rings = Array.from({ length: step.count }, (_, index) => ({ radius: radius * (isCrown ? 1 + index * 0.24 : 1 - index * (isGround ? 0.17 : 0.11)), way: index % 2 ? -1 : 1, turn: random() * 6, late: index * 110 }));
-  return {
-    layer, startsAt: anchor.startsAt, lasts: lastMs,
-    paint: (ctx, ms) => {
-      const broken = step.breaksAt === undefined ? 0 : Math.max(0, (ms - step.breaksAt) / BREAK_MS), shown = broken ? 1 - broken : fadeInOut(ms, step.lasts, 180, Math.min(600, step.lasts * 0.35));
-      if (isGround) drawShade(ctx, centre, radius * 2.5, palette.dark, 0.4 * shown);
-      drawGlow(ctx, centre, radius * 2.6, palette.edge, 0.3 * shown);
-      const lines = rings.flatMap(({ radius: reach, way, turn, late }) => {
-        const grown = easeOut((ms - late) / 420), spin = turn + way * ms / 2200;
-        if (grown <= 0) return [];
-        const arcs = broken ? Array.from({ length: 6 }, (_, part) => listArc(onArc(centre, broken * reach * 0.5, spin + (part + 0.5) * FULL_TURN / 6), reach, spin + part * FULL_TURN / 6, spin + (part + 0.7) * FULL_TURN / 6, 6)) : [listArc(centre, reach, spin, spin + FULL_TURN * grown, 40)];
-        const figure = step.corners >= 3 && !broken ? [Array.from({ length: step.corners + 1 }, (_, corner) => onArc(centre, reach * 0.97, spin + corner * (step.corners >= 5 ? Math.floor((step.corners - 1) / 2) : 1) / step.corners * FULL_TURN))] : [];
-        return grown < 1 ? arcs : [...arcs, ...figure];
-      });
-      strokeGlowLine(ctx, lines, { width: widenThin(ctx, 0.035, 1.3), palette, alpha: shown });
-      if (step.isRune && !broken) strokeGlowLine(ctx, listRunes(centre, radius * 0.88, radius * 0.16, ms / 3200), { width: widenThin(ctx, 0.025, 1), palette, alpha: shown * smooth(300, 600, ms) });
-    },
+const VOICE_PARTS = 26;
+/// Хвиля голосу стискає повітря: гребінь товщає на кожному складі й тоншає між ними, а за ним тягнеться подих.
+const VOICE_PUFFS = 9;
+function drawVoice(ctx: CanvasRenderingContext2D, mouth: Spot, reach: number, { from, to, word, alpha }: { from: number; to: number; word: number; alpha: number }, palette: EffectPalette): void {
+  const swell = (share: number) => Math.sin(Math.PI * share) * (0.45 + 0.55 * Math.abs(Math.sin(share * Math.PI * (2 + word % 3) + word)));
+  const bow = (back: number, wide: number) => {
+    const parts = Array.from({ length: VOICE_PARTS + 1 }, (_, part) => part / VOICE_PARTS), at = (share: number, side: number) => onArc(mouth, reach - back + side * wide * swell(share), mix(from, to, share));
+    ctx.beginPath();
+    tracePath(ctx, [...parts.map((share) => at(share, 1)), ...parts.reverse().map((share) => at(share, -1))]);
+    ctx.fill();
   };
-});
+  const thick = widenThin(ctx, 0.09, 2.6);
+  for (let puff = 0; puff < VOICE_PUFFS; puff++) {
+    const share = (puff + 0.5) / VOICE_PUFFS;
+    stampSprite(ctx, findSprite("mist", puff + word, listHotColors(palette)), { ...onArc(mouth, reach - 0.3, mix(from, to, share)), size: 0.55 + reach * (to - from) * 0.22, angle: puff + reach, alpha: 0.6 * alpha });
+  }
+  ctx.save();
+  const base = ctx.globalAlpha * alpha;
+  for (const [back, wide, color, strength, isGlow] of [[0.1, 2.6, palette.dark, 0.28, false], [0.02, 1.9, palette.edge, 0.4, true], [0, 1, palette.body, 0.32, true], [-0.01, 0.4, palette.core, 0.25, false]] as const) {
+    ctx.globalCompositeOperation = isGlow ? "lighter" : "source-over";
+    ctx.globalAlpha = base * strength;
+    ctx.fillStyle = color;
+    bow(back, thick * wide);
+  }
+  ctx.restore();
+}
 
-const RUNE_STROKES: [number, number][][] = [[[-0.4, -1], [-0.4, 1]], [[-0.4, -0.6], [0.5, 0]], [[0.4, -1], [0.4, 0.8]], [[-0.4, 0.2], [0.4, -0.5]], [[-0.4, 0.4], [0.5, 1]]];
-const listRunes = (centre: Spot, radius: number, size: number, spin: number): Spot[][] => Array.from({ length: 10 }, (_, index) => index).flatMap((index) => {
-  const angle = spin + index / 10 * FULL_TURN, middle = onArc(centre, radius, angle), across = angle + Math.PI / 2;
-  return [0, 1, 2].map((stroke) => RUNE_STROKES[(index * 2 + stroke * (index % 3 + 1)) % RUNE_STROKES.length].map(([side, up]) => onArc(onArc(middle, side * size, across), up * size * 0.6, angle)));
-});
-
-/// Слово видно дугами голосу, що розходяться від уст, і рисками складів на них.
+const LOOSE_WAVES = [[0, 1.5, 1], [2, 0.9, 1.16], [3.5, 1.7, 0.94]] as const;
+/// Слово видно хвилями голосу, що розходяться від уст.
 export const paintSyllables: StepPainter<"syllables"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
-  const { palette } = show.presentation, far = Math.max(anchor.radius * 2.4, Math.min(7, measure(anchor, show.aim))), isAimed = far > anchor.radius * 2.4 || show.marks.length > 0;
+  const { palette } = show.presentation, far = Math.max(anchor.radius * 2.4, Math.min(7, measure(anchor, show.aim))), isAimed = far > anchor.radius * 2.4 || show.marks.some(({ key }) => key !== anchor.key);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
-      const flightMs = step.lasts * 0.62, gap = (step.lasts - flightMs) / Math.max(1, step.count), half = isAimed ? 0.5 : Math.PI;
+      const flightMs = step.lasts * 0.62, gap = (step.lasts - flightMs) / Math.max(1, step.count);
       for (let word = 0; word < step.count; word++) {
         const share = (ms - word * gap) / flightMs;
         if (share <= 0 || share >= 1) continue;
-        const reach = mix(anchor.radius, far, easeOut(share)), open = half * (isAimed ? 1 - share * 0.35 : 1), alpha = fadeInOut(share, 1, 0.15, 0.45);
-        strokeGlowLine(ctx, [listArc(anchor, reach, show.towards - open, show.towards + open, 24)], { width: widenThin(ctx, 0.05, 1.5), palette, alpha });
-        const strokes = [-1, 0, 1].flatMap((column) => [0, 1].map((stroke) => {
-          const angle = show.towards + column * open * 0.55, middle = onArc(anchor, reach + 0.28, angle);
-          return RUNE_STROKES[(word * 2 + stroke + column + 1) % RUNE_STROKES.length].map(([side, up]) => onArc(onArc(middle, side * 0.17, angle + Math.PI / 2), up * 0.17, angle));
-        }));
-        strokeGlowLine(ctx, strokes, { width: widenThin(ctx, 0.035, 1.2), palette, alpha });
+        const reach = mix(anchor.radius, far, easeOut(share)), alpha = fadeInOut(share, 1, 0.15, 0.45), open = 0.5 * (1 - share * 0.35);
+        if (isAimed) drawVoice(ctx, anchor, reach, { from: show.towards - open, to: show.towards + open, word, alpha }, palette);
+        /// Голос навсібіч — рвані хвилі різної довжини: замкнені кола читалися б мішенню.
+        else for (const [turn, long, ahead] of LOOSE_WAVES) drawVoice(ctx, anchor, reach * ahead, { from: turn + word * 2.1, to: turn + word * 2.1 + long, word, alpha: alpha * 0.85 }, palette);
       }
     },
   };

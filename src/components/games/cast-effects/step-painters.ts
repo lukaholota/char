@@ -1,6 +1,7 @@
 import type { CastShow } from "@/rules/cast-show";
 import type { EffectStepKind } from "@/rules/world3d/spells/effect-steps";
-import { paintCircles, paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintVeil, paintWeave } from "./paint-body";
+import { paintCircles } from "./paint-circles";
+import { paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintVeil, paintWeave } from "./paint-body";
 import { paintCloud } from "./paint-clouds";
 import { paintBeam, paintFlash, paintFlight, paintGather, paintSparks, paintVortex } from "./paint-energy";
 import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paintWash } from "./paint-ground";
@@ -8,10 +9,11 @@ import { paintGrowth } from "./paint-growth";
 import { paintDoubles } from "./paint-doubles";
 import { paintLiquids } from "./paint-liquids";
 import { paintPlates, paintProps } from "./paint-props";
-import { paintReactions } from "./paint-reactions";
+import { paintFlinch, paintReactions } from "./paint-reactions";
 import { paintRibbons } from "./paint-ribbons";
 import { paintSigns } from "./paint-signs";
 import { paintSkin } from "./paint-skin";
+import { spillFromBodies } from "./paint-spill";
 import { paintSwarms } from "./paint-swarms";
 import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
@@ -37,5 +39,9 @@ const findPainter = (kind: string) => (Object.hasOwn(STEP_PAINTERS, kind) ? STEP
 
 export function paintShow(show: CastShow): Painting[] {
   const paintSteps = (isFloor: boolean) => show.presentation.steps.flatMap((step, index) => (FLOOR_KINDS.includes(step.kind) === isFloor ? findPainter(step.kind)?.(step, show, show.seed * SEED_STRIDE + index) ?? [] : []));
-  return [...paintSteps(true), ...paintSteps(false)];
+  return [...spillFromBodies(show), ...paintSteps(true), ...paintSteps(false), ...joltHurt(show)];
 }
+
+const SAVED_JOLT = 0.5;
+/// Кожна шкода струшує ціль, навіть коли постановка про це мовчить; власна реакція закляття має перевагу.
+const joltHurt = (show: CastShow): Painting[] => (show.presentation.steps.some(({ kind }) => kind === "react") ? [] : show.marks.filter(({ isHurt }) => isHurt).map((mark) => paintFlinch(show, mark, mark.impactAt, mark.outcome === "saved" ? SAVED_JOLT : 1)));

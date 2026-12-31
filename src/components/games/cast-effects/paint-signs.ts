@@ -63,7 +63,7 @@ const MATTERS: Record<SignStep["matter"], (palette: EffectPalette) => Pass[]> = 
   wax: ({ body, dark, core }) => [{ width: 2.3, color: dark, alpha: 0.6, shift: 0.45 }, { width: 2, color: mixColors(body, dark, 0.25), alpha: 1 }, { width: 0.5, color: core, alpha: 0.6, shift: -0.4 }],
 };
 
-function drawMatter(ctx: CanvasRenderingContext2D, meters: number, lines: readonly Spot[][], { matter }: SignStep, palette: EffectPalette, grain: readonly number[]): void {
+export function drawMatter(ctx: CanvasRenderingContext2D, meters: number, lines: readonly Spot[][], { matter }: Pick<SignStep, "matter">, palette: EffectPalette, grain: readonly number[]): void {
   const width = widenThin(ctx, meters, 1.3);
   ctx.save();
   const base = ctx.globalAlpha;

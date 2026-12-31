@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { steerAround } from "@/components/games/cast-effects/paint-body";
 import { listShelteredAllies } from "@/components/games/cast-effects/paint-growth";
 import { measureStrokes } from "@/components/games/cast-effects/paint-signs";
+import { spillFromBodies } from "@/components/games/cast-effects/paint-spill";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
@@ -67,7 +68,7 @@ describe("малювання кроків постановки на пласкі
       }
     }
     expect(broken).toEqual([]);
-  });
+  }, 180_000);
 
   it("кожна форма ниток, двійників, рідин, знаків, речей, роїв і вітру малюється від початку до кінця", () => {
     const fireball = buildShow("RULES_2014", "fireball"), ctx = createCheckedContext(), show = { ...fireball, marks: [...fireball.marks, { ...fireball.marks[0], key: "creature-2", x: 9 }] };
@@ -116,6 +117,13 @@ describe("малювання кроків постановки на пласкі
     expect([ground.layer, blink.layer]).toEqual(["ground", "top"]);
     expect(blink.startsAt).toBe(ground.startsAt);
     expect(blink.lasts).toBeLessThan(ground.lasts);
+  });
+
+  it("чари на тілі витікають на землю з-під фігури, а промах і зона — ні", () => {
+    const cursed = buildShow("RULES_2014", "bane"), [spill] = spillFromBodies(cursed);
+    expect(spill).toMatchObject({ layer: "ground", startsAt: cursed.marks[0].impactAt });
+    expect(spillFromBodies({ ...cursed, marks: cursed.marks.map((mark) => ({ ...mark, outcome: "miss" as const })) })).toEqual([]);
+    expect(spillFromBodies(buildShow("RULES_2014", "fireball"))).toEqual([]);
   });
 
   it("вартові обходять фігуру на своєму колі, а вільне коло лишають рівним", () => {

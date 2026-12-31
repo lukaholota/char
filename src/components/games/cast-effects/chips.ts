@@ -8,6 +8,8 @@ interface Tossed extends Spot { angle: number; size: number; alpha?: number }
 /// Дрібна річ у польоті: темний обвід, світле тіло й блік, щоб читалася на будь-якій мапі.
 export function drawChip(ctx: CanvasRenderingContext2D, chip: Chip, { x, y, angle, size, alpha = 1 }: Tossed, { core, body, edge, dark }: EffectPalette): void {
   if (chip === "shard") return drawShard(ctx, { x, y, angle, length: size * 1.4, slim: 0.32, alpha }, { light: core, mid: body, shade: edge });
+  /// Лезо чарів — скляна скалка: брусок із темним обводом читався олівцем.
+  if (chip === "blade") return drawShard(ctx, { x, y, angle, length: size * 1.25, slim: 0.13, alpha: alpha * 0.9 }, { light: core, mid: body, shade: edge });
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
@@ -53,12 +55,11 @@ const traceLeaf = (wide: number) => (ctx: CanvasRenderingContext2D, size: number
   ctx.quadraticCurveTo(0, size * wide, -size * 0.6, 0);
 };
 
-const CHIP_SHAPES: Record<Exclude<Chip, "shard" | "grain">, (ctx: CanvasRenderingContext2D, size: number) => void> = {
+const CHIP_SHAPES: Record<Exclude<Chip, "shard" | "blade" | "grain">, (ctx: CanvasRenderingContext2D, size: number) => void> = {
   card: (ctx, size) => ctx.rect(-size * 0.5, -size * 0.34, size, size * 0.68),
   leaf: traceLeaf(0.62),
   petal: traceLeaf(0.85),
   feather: traceLeaf(0.3),
-  blade: (ctx, size) => [[-0.7, -0.1], [0.5, -0.13], [0.95, 0], [0.5, 0.13], [-0.7, 0.1]].forEach(([along, across]) => ctx.lineTo(along * size, across * size)),
   coin: (ctx, size) => ctx.ellipse(0, 0, size * 0.45, size * 0.38, 0, 0, Math.PI * 2),
 };
 

@@ -1,6 +1,6 @@
 import { outlineField, type CastShow, type Spot } from "@/rules/cast-show";
 import { drawGlow, tracePath } from "./effect-brushes";
-import { fadeInOut, findBodyLayer, widenThin, type Painting } from "./painting";
+import { fadeInOut, findBodyLayer, listLobes, widenThin, type Painting } from "./painting";
 
 const CALM_MS = 1500;
 const MISS_DASH_METERS = 0.25;
@@ -23,7 +23,7 @@ export function paintCalmShow(show: CastShow): Painting[] {
   const rings = marks.length ? marks : !field && source ? [{ ...source, outcome: null }] : [];
   return [
     ...(field ? [{ layer: "air" as const, startsAt, lasts, paint: (ctx: CanvasRenderingContext2D, ms: number) => {
-      drawGlow(ctx, field.centre, field.meters * 1.6, palette.body, 0.3 * fadeInOut(ms, lasts, 250, 600));
+      for (const lobe of listLobes(field)) drawGlow(ctx, lobe, lobe.across * 0.9, palette.body, 0.3 * fadeInOut(ms, lasts, 250, 600));
       strokeCalm(ctx, outlineField(field), ms);
     } }] : []),
     ...rings.map((ring) => ({ layer: findBodyLayer(ring), startsAt, lasts, paint: (ctx: CanvasRenderingContext2D, ms: number) => strokeCalm(ctx, listRing(ring), ms, ring.outcome === "miss") })),

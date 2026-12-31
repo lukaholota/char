@@ -21,7 +21,7 @@ export interface SolidPose extends Spot { height: number; datum: number; yaw: nu
 const MATTERS: Record<PropMatter, { dim: number; gloss: number; sharp: number; rim: number; alpha: number }> = {
   metal: { dim: 0.12, gloss: 0.85, sharp: 14, rim: 0.12, alpha: 1 }, wood: { dim: 0.22, gloss: 0.08, sharp: 6, rim: 0, alpha: 1 }, stone: { dim: 0.16, gloss: 0.05, sharp: 4, rim: 0, alpha: 1 },
   glass: { dim: 0.3, gloss: 0.9, sharp: 22, rim: 0.35, alpha: 0.62 }, bone: { dim: 0.3, gloss: 0.2, sharp: 8, rim: 0, alpha: 1 }, paper: { dim: 0.42, gloss: 0, sharp: 1, rim: 0, alpha: 1 },
-  cloth: { dim: 0.26, gloss: 0, sharp: 1, rim: 0.05, alpha: 1 }, light: { dim: 0.45, gloss: 0.3, sharp: 5, rim: 0.4, alpha: 0.82 }, shadow: { dim: 0, gloss: 0.12, sharp: 6, rim: 0.62, alpha: 0.88 },
+  cloth: { dim: 0.26, gloss: 0, sharp: 1, rim: 0.05, alpha: 1 }, light: { dim: 0.45, gloss: 0.3, sharp: 5, rim: 0.4, alpha: 0.82 }, shadow: { dim: 0.06, gloss: 0.2, sharp: 6, rim: 0.62, alpha: 0.88 },
 };
 const ROLE_COLORS: Record<SolidRole, (style: SolidStyle) => string> = {
   main: ({ tint }) => tint, trim: ({ trim }) => trim, heart: ({ core }) => core, grip: ({ tint }) => mixColors(tint, "#2a1a10", 0.72), pane: ({ core }) => mixColors(core, "#10131c", 0.55),
@@ -31,7 +31,7 @@ const ramps = new Map<string, readonly string[]>();
 function findTones(color: string, isShadow: boolean): readonly string[] {
   const key = `${color}${isShadow}`, known = ramps.get(key);
   if (known) return known;
-  const colors = isShadow ? [mixColors(color, "#050308", 0.88), mixColors(color, "#050308", 0.6), color, mixColors(color, "#ffffff", 0.3)] : [mixColors(color, "#0a0810", 0.78), mixColors(color, "#0a0810", 0.34), color, mixColors(color, "#ffffff", 0.45), mixColors(color, "#ffffff", 0.92)];
+  const colors = isShadow ? [mixColors(color, "#050308", 0.72), mixColors(color, "#050308", 0.35), color, mixColors(color, "#ffffff", 0.68)] : [mixColors(color, "#0a0810", 0.78), mixColors(color, "#0a0810", 0.34), color, mixColors(color, "#ffffff", 0.45), mixColors(color, "#ffffff", 0.92)];
   const ramp = buildRamp(colors), tones = Array.from({ length: TONES }, (_, tone) => { const at = Math.round(tone / (TONES - 1) * 255) * 3; return `rgb(${ramp[at]},${ramp[at + 1]},${ramp[at + 2]})`; });
   if (ramps.size > 80) ramps.clear();
   ramps.set(key, tones);
@@ -54,7 +54,8 @@ export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose
   faces.forEach(({ ground }) => traceFace(ctx, ground));
   ctx.fill();
   ctx.globalAlpha = base * alpha * 0.75;
-  ctx.strokeStyle = mixColors(style.tint, "#050308", 0.86);
+  /// Темна річ на темній мапі тримається світлим краєм.
+  ctx.strokeStyle = style.matter === "shadow" ? mixColors(style.tint, "#ffffff", 0.72) : mixColors(style.tint, "#050308", 0.86);
   ctx.lineWidth = widenThin(ctx, 0.03, 2.2);
   ctx.beginPath();
   faces.forEach(({ flat }) => traceFace(ctx, flat));
@@ -78,7 +79,7 @@ function projectFaces(solid: readonly SolidFace[], style: SolidStyle, pose: Soli
     const [nx, ny, nz] = spin([normal[0] / pose.size[0], normal[1] / pose.size[1], normal[2] / pose.size[2]]), long = Math.hypot(nx, ny, nz) || 1, away: Point = [nx / long, ny / long, nz / long], facing = dot(away, TO_EYE);
     if (facing <= 0 && !isSheet && !pose.broken) continue;
     const side = facing < 0 ? -1 : 1, lit = Math.max(0, side * dot(away, TO_LIGHT)), shine = Math.max(0, side * dot(away, HALF_WAY)) ** matter.sharp * matter.gloss, edge = (1 - Math.abs(facing)) ** 2 * matter.rim;
-    const tone = Math.min(1, matter.dim + lit * (isShadow ? 0.2 : 0.55) + shine + edge + (role === "heart" ? 0.35 : 0)), toss = pose.broken ? tossFace(middle, pose, spin) : null;
+    const tone = Math.min(1, matter.dim + lit * (isShadow ? 0.38 : 0.55) + shine + edge + (role === "heart" ? 0.35 : 0)), toss = pose.broken ? tossFace(middle, pose, spin) : null;
     const placed = spots.map((spot) => {
       const [x, y, z] = spin([spot[0] * pose.size[0], spot[1] * pose.size[1], spot[2] * pose.size[2]]);
       return toss ? [x + toss[0], Math.max(-pose.height, y + toss[1]), z + toss[2]] as const : [x, y, z] as const;

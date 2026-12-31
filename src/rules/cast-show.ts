@@ -4,10 +4,13 @@ import { LINE_WIDTH_FEET } from "@/rules/game-areas";
 import type { TokenPosition } from "@/rules/game-map";
 import type { Ruleset } from "@/rules/types";
 import type { Beat, BeatOutcome, BeatTarget } from "@/rules/world3d/combat/beats";
-import type { EffectPresentation } from "@/rules/world3d/spells/effect-steps";
+import type { VolumeShape } from "@/rules/world3d/volumes";
+import type { EffectPresentation, EffectRecipe } from "@/rules/world3d/spells/effect-steps";
 import { findFrontMs, repeatShots, scheduleEffect, type EffectSchedule } from "@/rules/world3d/spells/effect-timing";
 import { findPresentation } from "@/rules/world3d/spells/find-presentation";
+import { findSpellPresentation } from "@/rules/world3d/spells/spell-presentations";
 import { findCastShape, findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
+import { findWall } from "@/rules/world3d/spells/wall-forms";
 
 /// Показ закляття на пласкій мапі. Усі довжини в метрах, вісь y іде вниз, як на екрані.
 export type Spot = { x: number; y: number };
@@ -15,10 +18,10 @@ export type Spot = { x: number; y: number };
 export type TokenFace = { picture: HTMLImageElement | null; isRound: boolean; name: string };
 export type ShownToken = Spot & { key: string; radius: number; findFace?: () => TokenFace };
 export type CastField = { shape: AreaShape; meters: number; width: number; origin: Spot; centre: Spot; angle: number };
-export type CastMark = ShownToken & { outcome: BeatOutcome; impactAt: number };
+export type CastMark = ShownToken & { outcome: BeatOutcome; isHurt: boolean; impactAt: number };
 export type CastShow = {
   presentation: EffectPresentation; schedule: EffectSchedule; source: ShownToken | null; aim: Spot; towards: number;
-  field: CastField | null; isCarried: boolean; marks: CastMark[]; seed: number;
+  field: CastField | null; isCarried: boolean; isWall: boolean; marks: CastMark[]; seed: number;
   /// Усі фігури, які видно глядачеві: вартові лишають їм просвіти.
   figures: readonly ShownToken[];
 };
@@ -42,33 +45,67 @@ export function buildCastShow(beat: Beat, { ruleset, source, threat, findToken, 
   const { cue } = beat;
   if (!cue?.spell) return null;
   const spell = toEntitySlug(cue.spell);
-  const targets = beat.targets.flatMap((target) => {
+  const targets = beat.targets.flatMap((target): { token: ShownToken; outcome: BeatOutcome; isHurt: boolean }[] => {
     const token = findToken(target.key);
-    return token ? [{ token, outcome: target.outcome }] : [];
+    return token ? [{ token, outcome: target.outcome, isHurt: target.reaction === "hurt" }] : [];
   });
-  const placed = cue.area ? placeField(cue.area, toMeters(cue.area.origin)) : openAura(ruleset, spell, source);
-  const isFromCaster = placed !== null && (cue.area ? findCastShape(ruleset, spell, cue.area).isFromCaster : true);
+  const shape = cue.area && findCastShape(ruleset, spell, cue.area);
+  const placed = cue.area ? placeField({ ...cue.area, widthFeet: shape?.widthFeet }, toMeters(cue.area.origin)) : openOwnField(ruleset, spell, source, targets[0]?.token) ?? raiseWall(ruleset, spell, source, targets[0]?.token, figures);
+  const isWall = findWall(ruleset, spell) !== null && placed?.shape === "line";
+  const isFromCaster = placed !== null && !isWall && (shape ? shape.isFromCaster : true);
   const field = source || !isFromCaster ? placed : null;
   const seen = source || field ? targets : targets.slice(0, 1);
   if (!source && !field && !seen.length) return null;
 
-  const aim = field?.centre ?? seen[0]?.token ?? source!;
+  const isAlone = source !== null && !field && seen.every(({ token, outcome }) => outcome === null && measure(source, token) < source.radius);
+  const place = isAlone ? findPlaceAhead(ruleset, spell, source, figures) : null;
+  /// Чари без цілі лягають на самого заклинача, як і на 3D-столі.
+  if (isAlone && !place && beat.kind === "cast" && !beat.targets.length) seen.push({ token: source, outcome: null, isHurt: false });
+  const aim = field?.centre ?? place ?? seen[0]?.token ?? source!;
   const faced = source && threat && !field && measure(source, aim) < source.radius ? threat : aim;
   const towards = field && field.shape !== "circle" ? field.angle : source ? Math.atan2(faced.y - source.y, faced.x - source.x) : 0;
   const presentation = findPresentation({
     ruleset, spell, choice: cue.choice, damageType: beat.damageType, isHidden: source === null, hasVolume: field !== null,
     hasFlight: source !== null && (cue.isShot === true || measure(source, aim) > STANDING_NEAR_METERS),
-    isOwnCast: source !== null && !field && measure(source, aim) < source.radius && seen.every(({ outcome }) => outcome === null),
+    isOwnCast: isAlone && (place === null || isSummon(ruleset, spell)),
     isHealing: seen.length > 0 && seen.every(({ outcome }) => outcome === "healed"),
   });
   const shots = field ? seen : [...repeatShots(presentation, beat.dice, seen)];
-  const landings = shots.map(({ token, outcome }, index) => ({ ...token, outcome, ...(outcome === "miss" && source && !field ? findMissSpot(source, token, index) : {}) }));
+  const landings = shots.map(({ token, outcome, isHurt }, index) => ({ ...token, outcome, isHurt, ...(outcome === "miss" && source && !field ? findMissSpot(source, token, index) : {}) }));
   const schedule = scheduleEffect(presentation, source ? (field ? [measure(source, field.shape === "circle" ? field.centre : field.origin)] : landings.map((spot) => measure(source, spot))) : []);
   const marks = landings.map((spot, index) => ({ ...spot, impactAt: field ? schedule.impact + findFrontMs(presentation.steps, findFieldShare(field, spot)) : schedule.impacts[index] }));
-  return { presentation, schedule, source, aim: { x: aim.x, y: aim.y }, towards, field, isCarried: isFromCaster && field?.shape === "circle", marks, seed: beat.seq, figures };
+  return { presentation, schedule, source, aim: { x: aim.x, y: aim.y }, towards, field, isCarried: isFromCaster && field?.shape === "circle", isWall, marks, seed: beat.seq, figures };
 }
 
 export const measure = (from: Spot, to: Spot) => Math.hypot(to.x - from.x, to.y - from.y);
+
+const PLACED_RECIPES: readonly (EffectRecipe | undefined)[] = ["zone", "cast", "projectile", "summon"];
+const AHEAD_METERS = 3;
+const TURNS_AROUND = 8;
+const findRecipe = (ruleset: Ruleset, spell: string) => findSpellPresentation(ruleset, spell)?.recipe;
+const isSummon = (ruleset: Ruleset, spell: string) => findRecipe(ruleset, spell) === "summon";
+
+/// Закляття на місце, якого ніхто не позначив, показує своє явище поруч із заклиначем, з найвільнішого боку, а не на ньому самому.
+function findPlaceAhead(ruleset: Ruleset, spell: string, source: ShownToken, figures: readonly ShownToken[]): Spot | null {
+  const profile = findSpatialProfile(ruleset, spell);
+  if (profile?.aims !== "point" || profile.shape || !PLACED_RECIPES.includes(findRecipe(ruleset, spell))) return null;
+  const far = source.radius + Math.min(AHEAD_METERS, profile.rangeFeet * METERS_PER_FOOT), others = figures.filter(({ key }) => key !== source.key);
+  const spots = Array.from({ length: TURNS_AROUND }, (_, turn) => turn / TURNS_AROUND * Math.PI * 2).map((angle) => ({ x: source.x + Math.cos(angle) * far, y: source.y + Math.sin(angle) * far }));
+  const findRoom = (spot: Spot) => Math.min(far * 1.5, ...others.map((other) => measure(other, spot) - other.radius));
+  return spots.reduce((best, spot) => (findRoom(spot) > findRoom(best) + 0.01 ? spot : best));
+}
+
+/// shortcut: стіна без поставленої області має одну довжину, бо справжні 60-300 футів закрили б усю мапу; довшу майстер ставить сам.
+const WALL_FEET = 25;
+
+/// Стіна, якої ніхто не позначив, стає впоперек погляду заклинача, а не купою в одній точці.
+function raiseWall(ruleset: Ruleset, spell: string, source: ShownToken | null, target: ShownToken | undefined, figures: readonly ShownToken[]): CastField | null {
+  if (!source || !findWall(ruleset, spell)) return null;
+  const centre = target && measure(source, target) > source.radius ? target : findPlaceAhead(ruleset, spell, source, figures);
+  if (!centre) return null;
+  const across = Math.atan2(centre.y - source.y, centre.x - source.x) + Math.PI / 2, half = WALL_FEET * METERS_PER_FOOT / 2;
+  return placeField({ shape: "line", sizeFeet: WALL_FEET, angle: across * 180 / Math.PI }, { x: centre.x - Math.cos(across) * half, y: centre.y - Math.sin(across) * half });
+}
 
 /// Промах летить повз: трохи далі й убік, щоб його не сплутали з влучанням.
 function findMissSpot(source: Spot, target: ShownToken, index: number): Spot {
@@ -77,19 +114,28 @@ function findMissSpot(source: Spot, target: ShownToken, index: number): Spot {
   return { x: target.x + Math.cos(angle) * beyond - Math.sin(angle) * aside * side, y: target.y + Math.sin(angle) * beyond + Math.cos(angle) * aside * side };
 }
 
-export function placeField({ shape, sizeFeet, angle }: Pick<AreaPlacement, "shape" | "sizeFeet" | "angle">, origin: Spot): CastField {
+export function placeField({ shape, sizeFeet, angle, widthFeet = LINE_WIDTH_FEET }: Pick<AreaPlacement, "shape" | "sizeFeet" | "angle"> & { widthFeet?: number }, origin: Spot): CastField {
   const meters = sizeFeet * METERS_PER_FOOT, turn = angle * Math.PI / 180;
   const middle = shape === "circle" ? 0 : shape === "cone" ? meters * 0.62 : meters / 2;
   return {
-    shape, meters, origin, angle: turn, width: shape === "line" ? LINE_WIDTH_FEET * METERS_PER_FOOT : meters,
+    shape, meters, origin, angle: turn, width: shape === "line" ? widthFeet * METERS_PER_FOOT : meters,
     centre: { x: origin.x + Math.cos(turn) * middle, y: origin.y + Math.sin(turn) * middle },
   };
 }
 
-/// Аура, якій не обирають місця, стоїть довкола заклинача.
-function openAura(ruleset: Ruleset, spell: string, source: ShownToken | null): CastField | null {
-  const profile = findSpatialProfile(ruleset, spell);
-  return source && profile?.shape && profile.aims === "nothing" ? placeField({ shape: "circle", sizeFeet: profile.shape.sizeFeet, angle: 0 }, { x: source.x, y: source.y }) : null;
+const FLAT_SHAPES: Partial<Record<VolumeShape, AreaShape>> = { cone: "cone", line: "line", cube: "square" };
+const SQUARE_TURN = 90;
+
+/// Зона, що починається від заклинача, стоїть там навіть без поставленої області: аура — довкола, решта — в бік цілі.
+function openOwnField(ruleset: Ruleset, spell: string, source: ShownToken | null, target?: Spot): CastField | null {
+  const profile = findSpatialProfile(ruleset, spell), origin = source && { x: source.x, y: source.y };
+  if (!origin || !profile?.shape) return null;
+  if (profile.aims !== "nothing" && profile.center !== "caster") return null;
+  const { sizeFeet, widthFeet } = profile.shape, shape = profile.aims === "nothing" ? undefined : FLAT_SHAPES[profile.shape.shape];
+  if (!shape) return placeField({ shape: "circle", sizeFeet, angle: 0 }, origin);
+  if (!target) return null;
+  const angle = Math.atan2(target.y - origin.y, target.x - origin.x) * 180 / Math.PI;
+  return placeField({ shape, sizeFeet, widthFeet, angle: shape === "square" ? Math.round(angle / SQUARE_TURN) * SQUARE_TURN : angle }, origin);
 }
 
 /// Яку частку шляху від початку зони до її краю пройдено в цій точці: 0 — початок, 1 — край.

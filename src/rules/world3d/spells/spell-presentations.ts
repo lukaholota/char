@@ -131,7 +131,7 @@ const SHIELD: EffectPresentation = {
   recipe: "ward", windupMs: 60,
   palette: { core: "#ffffff", body: "#9cc8ff", edge: "#5f7dff", dark: "#1a2348" },
   steps: [
-    { kind: "facet", from: "start", at: 0, lasts: 2000, size: 0.86, isWhole: true },
+    { kind: "facet", from: "start", at: 0, lasts: 2000, size: 0.86, isWhole: true, isStruckSide: true },
     { kind: "wash", from: "start", at: 60, lasts: 900, place: "source", look: "ring", meters: 1.7 },
   ],
   sounds: [{ name: "shield-glass", from: "impact", at: 0, gain: 0.8, place: "source" }],

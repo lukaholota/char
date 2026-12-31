@@ -44,8 +44,8 @@ export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: num
 export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze" | "cracks"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
-/// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником.
-export type FacetStep = Moment & { kind: "facet"; size: number; isWhole?: boolean };
+/// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником. isStruckSide — згори видно лише той бік кокона, куди прийшов удар.
+export type FacetStep = Moment & { kind: "facet"; size: number; isWhole?: boolean; isStruckSide?: boolean };
 export type WeaveStep = Moment & { kind: "weave" };
 export type SeamStep = Moment & { kind: "seam" };
 export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: boolean };

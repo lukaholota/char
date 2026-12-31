@@ -1,13 +1,17 @@
-import { METERS_PER_FOOT, placeField, scatterField, type CastField, type Spot } from "@/rules/cast-show";
+import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { buildBolt, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawLeaf } from "./chips";
 import { drawShard, SHARD_PALETTES } from "./shards";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
 interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number }
+/// Далі за цю площу (м²) суцільний шар сховав би мапу.
+const BROAD_AREA = 80;
+/// У такій калюжі великі плями вже зливаються в прямокутник.
+const POND_AREA = 20;
 type WashDrawer = (ctx: CanvasRenderingContext2D, ms: number) => void;
 
 const PLAIN_OPENS_MS = 420;
@@ -23,7 +27,7 @@ export const paintWash: StepPainter<"wash"> = (step, show, seed) => findAnchors(
 
 const spreadBlots = ({ field, random }: Wash, scale = 2.6) => {
   /// Далекий край клина широкий: рідкі плями там розпадаються на острівці.
-  const area = measureArea(field), isCone = field.shape === "cone", count = Math.round(Math.min(64, Math.max(6, area * (isCone ? 1.5 : 0.8)))), size = Math.sqrt(area / count) * scale * (isCone ? 1.15 : 1);
+  const area = measureArea(field), isCone = field.shape === "cone", count = Math.round(Math.min(64, Math.max(10, area * (isCone ? 1.5 : 0.8)))), size = Math.sqrt(area / count) * scale * (isCone ? 1.15 : 1);
   return scatterField(field, count, random, size * 0.36).map((spot) => ({ ...spot, size: size * (0.7 + random() * 0.6), turn: random() * Math.PI * 2, variant: Math.floor(random() * 4) }));
 };
 
@@ -95,17 +99,53 @@ const layFrost = (wash: Wash): WashDrawer => {
   };
 };
 
+const LIGHT_TUFTS = 9;
 const layLight = ({ field, palette, opensMs, lasts }: Wash): WashDrawer => (ctx, ms) => {
-  const grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4), across = (field.shape === "circle" ? field.meters * 2 : field.meters) * grown;
-  drawGlow(ctx, field.centre, across * 1.25, palette.edge, 0.4 * shown);
-  drawGlow(ctx, field.centre, across * 0.85, palette.body, 0.35 * shown);
-  if (field.shape === "circle") stampSprite(ctx, findSprite("ring", 3, listHotColors(palette)), { ...field.centre, size: across * 1.12, angle: ms / 3000, alpha: 0.42 * shown });
+  const hot = listHotColors(palette), grown = easeOut(ms / opensMs), shown = fadeInOut(ms, lasts, opensMs * 0.6, lasts * 0.4);
+  for (const { across, share, ...spot } of listLobes(field)) {
+    drawGlow(ctx, spot, across * grown * 1.25, palette.edge, 0.4 * share * shown);
+    drawGlow(ctx, spot, across * grown * 0.85, palette.body, 0.35 * share * shown);
+  }
+  if (field.shape !== "circle") return;
+  /// Край світла рваний і нерівний: рівний обруч читається намальованим значком.
+  for (let tuft = 0; tuft < LIGHT_TUFTS; tuft++) {
+    const angle = tuft * 2.4 + ms / 5200, far = field.meters * grown * (0.72 + (tuft * 0.618 % 1) * 0.24);
+    stampSprite(ctx, findSprite("mist", tuft, hot), { x: field.centre.x + Math.cos(angle) * far, y: field.centre.y + Math.sin(angle) * far, size: field.meters * (0.55 + (tuft * 0.38 % 1) * 0.5), stretch: 0.62, angle: angle + Math.PI / 2, alpha: 0.5 * shown });
+  }
 };
 
-const layRing = ({ field, palette, lasts }: Wash): WashDrawer => (ctx, ms) => {
-  const grown = easeOut(ms / lasts), size = field.meters * 2.2 * (0.12 + 0.88 * grown), shown = smooth(lasts, lasts * 0.35, ms);
-  stampSprite(ctx, findSprite("ring", 0, [palette.dark, palette.dark]), { ...field.centre, size: size * 1.05, alpha: 0.4 * shown });
-  stampSprite(ctx, findSprite("ring", 0, listHotColors(palette)), { ...field.centre, size, alpha: shown });
+/// Вал розпластується об край квадрата; те, що пішло назад за його початок, не малюється.
+function pressIntoSquare({ origin, angle, meters, width }: CastField, spot: Spot): Spot | null {
+  const { x: along, y: aside } = turnPoint(spot.x - origin.x, spot.y - origin.y, -angle);
+  if (along < 0) return null;
+  const pressed = turnPoint(Math.min(meters, along), Math.max(-width / 2, Math.min(width / 2, aside)), angle);
+  return { x: origin.x + pressed.x, y: origin.y + pressed.y };
+}
+
+const FRONT_PUFF_METERS = 0.75;
+const MOST_FRONT_PUFFS = 64;
+/// Хвиля — це вал збитого повітря й пилу з рваним краєм, а не обруч. Від кола вона йде з середини, від кожної іншої зони — з її початку й лише в її межах.
+const layRing = ({ field, palette, lasts, random }: Wash): WashDrawer => {
+  const isRound = field.shape === "circle", isSquare = field.shape === "square", hub = findHub(field), widest = field.meters * (isRound ? 1 : 1.15), count = Math.round(Math.min(MOST_FRONT_PUFFS, Math.max(14, widest * Math.PI * 2 / FRONT_PUFF_METERS))), hot = listHotColors(palette);
+  const puffs = Array.from({ length: count }, (_, index) => ({ angle: (index + random() * 2.4) / count * Math.PI * 2, reach: 0.74 + random() * 0.3, variant: Math.floor(random() * 4), turn: random() * 6.28, size: 0.6 + random() * 1.1, keeps: 0.6 + random() * 0.4, lean: (random() - 0.5) * 2.2, isLicking: random() < 0.2 }));
+  return (ctx, ms) => {
+    const grown = easeOut(ms / lasts), far = widest * (0.12 + 0.88 * grown), arc = far * Math.PI * 2 / count;
+    ctx.save();
+    if (!isRound && !isSquare) {
+      ctx.beginPath();
+      tracePath(ctx, outlineField(field));
+      ctx.clip();
+    }
+    drawShade(ctx, hub, far * 2.5, palette.dark, 0.22 * smooth(lasts, lasts * 0.3, ms));
+    for (const { angle, reach, variant, turn, size, keeps, lean, isLicking } of puffs) {
+      const shown = smooth(lasts * keeps, lasts * keeps * 0.3, ms), wide = Math.max(arc * 2.2, Math.min(0.9, widest * 0.4)) * size, place = { x: hub.x + Math.cos(angle) * far * reach, y: hub.y + Math.sin(angle) * far * reach }, spot = isSquare ? pressIntoSquare(field, place) : place;
+      if (!spot) continue;
+      stampSprite(ctx, findSprite("mist", variant, hot), { ...spot, size: wide * 1.8, angle: turn + grown, alpha: 0.6 * shown });
+      /// Вал рветься як попало: лише подекуди язик вихоплюється вперед.
+      if (isLicking) stampSprite(ctx, findSprite("tongue", variant, hot), { ...spot, size: wide * 1.3, stretch: 0.7, angle: angle + lean, alpha: 0.42 * shown, isGlow: true });
+    }
+    ctx.restore();
+  };
 };
 
 interface Crack { points: Spot[]; bornAt: number }
@@ -114,7 +154,7 @@ interface Crack { points: Spot[]; bornAt: number }
 function spreadCracks({ field, random, opensMs }: Wash, ways: number, reach: number): Crack[] {
   const { centre } = field;
   return Array.from({ length: ways }, (_, way) => {
-    const angle = field.shape === "circle" ? (way + random() * 0.7) / ways * Math.PI * 2 : field.angle + (random() - 0.5) * 0.9;
+    const angle = field.shape === "circle" ? (way + random() * 0.85) / ways * Math.PI * 2 : field.angle + (random() - 0.5) * 0.9;
     const start = field.shape === "circle" ? centre : field.origin, length = reach * (0.65 + random() * 0.35);
     const points = buildBolt(start, { x: start.x + Math.cos(angle) * length, y: start.y + Math.sin(angle) * length }, Math.floor(random() * 1e6), 0.13, 4);
     const forkAt = 5 + Math.floor(random() * 6), fork = points[forkAt], turn = angle + (random() < 0.5 ? -0.7 : 0.7);
@@ -144,51 +184,67 @@ function strokeGrown(ctx: CanvasRenderingContext2D, cracks: readonly Crack[], ms
 const MOST_FISSURES = 9;
 /// Удар лишає окремі дрібні тріщини: одна велика зірка сховала б і мапу, і саме закляття.
 const layCracks = (wash: Wash): WashDrawer => {
-  const { palette, field, opensMs, lasts, random } = wash, count = Math.min(MOST_FISSURES, Math.max(1, Math.round(field.shape === "line" ? field.meters / 5 : measureArea(field) / 12)));
+  const { palette, field, opensMs, lasts, random } = wash, count = Math.min(MOST_FISSURES, Math.max(1, Math.round(field.shape === "line" ? field.meters / 6 : measureArea(field) / 20)));
   /// Єдина тріщина розходиться з-під самої фігури, тож мусить сягати далі за її край.
-  const reach = count === 1 ? field.meters * 1.15 : Math.min(1.5, field.meters * 0.7);
-  const cracks = scatterField(field, count, random, reach).flatMap((spot) => spreadCracks({ ...wash, field: placeField({ shape: "circle", sizeFeet: reach / METERS_PER_FOOT, angle: 0 }, spot) }, 4, reach).map((crack) => ({ ...crack, bornAt: crack.bornAt + opensMs * 3 * findFrontTime(spot.share) })));
+  const reach = count === 1 ? field.meters * 1.15 : Math.min(2, field.meters * 0.7);
+  const cracks = scatterField(field, count, random, reach).flatMap((spot) => spreadCracks({ ...wash, field: aimCracks(field, spot, reach) }, field.shape === "circle" ? 3 + Math.floor(random() * 2) : 2 + Math.floor(random() * 2), reach * (0.6 + random() * 0.4)).map((crack) => ({ ...crack, bornAt: crack.bornAt + opensMs * 3 * findFrontTime(spot.share) })));
   /// Біля осередку розлом ширший і до країв сходить нанівець.
   const roots = cracks.map(({ points, bornAt }) => ({ points: points.slice(0, Math.ceil(points.length * 0.45)), bornAt }));
   return (ctx, ms) => {
     const kept = smooth(lasts, lasts * 0.5, ms), heat = smooth(lasts * 0.2, 0, ms);
-    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.1, 2.6, 0.24 * kept], ["#120d0b", 0.055, 1.4, 0.6 * kept], [palette.body, 0.05, 1.4, 0.7 * heat, true]]);
-    strokeGrown(ctx, roots, ms, opensMs, [["#120d0b", 0.12, 2.4, 0.65 * kept], [palette.body, 0.06, 1.6, 0.8 * heat, true]]);
+    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.1, 2.6, 0.2 * kept], ["#120d0b", 0.05, 1.3, 0.5 * kept], [palette.body, 0.05, 1.4, 0.7 * heat, true]]);
+    strokeGrown(ctx, roots, ms, opensMs, [["#120d0b", 0.11, 2.2, 0.5 * kept], [palette.body, 0.06, 1.6, 0.8 * heat, true]]);
   };
 };
 
+/// У спрямованій зоні ґрунт колеться вперед, а не назад на заклинача.
+const aimCracks = (field: CastField, spot: Spot, reach: number): CastField => field.shape === "circle" ? placeField({ shape: "circle", sizeFeet: reach / METERS_PER_FOOT, angle: 0 }, spot)
+  : { ...field, shape: "cone", origin: spot, angle: Math.hypot(spot.x - field.origin.x, spot.y - field.origin.y) > 0.3 && field.shape === "cone" ? Math.atan2(spot.y - field.origin.y, spot.x - field.origin.x) : field.angle };
+
+const ROOT_CLUMP_METERS = 2.6;
+const MOST_CLUMPS = 18;
 const layRoots = (wash: Wash): WashDrawer => {
-  const { palette, field, opensMs, lasts, random } = wash, roots = spreadCracks(wash, Math.round(Math.min(18, 7 + field.meters)), field.meters * 0.95);
+  const { palette, field, opensMs, lasts, random } = wash, isStrip = field.shape === "line", isWide = isStrip || field.meters > ROOT_CLUMP_METERS * 2, clumpMeters = isStrip ? field.width * 0.8 : ROOT_CLUMP_METERS;
+  /// Велика зона заростає окремими кущами: один пучок на всю галявину виглядав би променями.
+  const clumps = isWide ? scatterField(field, Math.min(MOST_CLUMPS, Math.round(isStrip ? field.meters / clumpMeters * 1.6 : measureArea(field) / 24)), random, 0.5).map((spot) => aimCracks({ ...field, shape: "circle" }, spot, clumpMeters)) : [field];
+  const roots = clumps.flatMap((clump) => spreadCracks({ ...wash, field: clump }, isWide ? 5 : Math.round(Math.min(18, 7 + field.meters)), isWide ? clumpMeters * (0.6 + random() * 0.6) : field.meters * 0.95));
   const leaves = roots.flatMap(({ points, bornAt }) => points.filter((_, index) => index % 4 === 3).map((spot, index) => ({ ...spot, bornAt: bornAt + opensMs * (index + 1) * 0.3, angle: random() * 7, size: 0.16 + random() * 0.16 })));
   return (ctx, ms) => {
     const kept = smooth(lasts, lasts * 0.7, ms);
-    strokeGrown(ctx, roots, ms, opensMs, [["#0c0a06", 0.22, 5, 0.35 * kept], [palette.dark, 0.13, 3.4, kept], [palette.edge, 0.08, 2, kept], [palette.body, 0.025, 0.8, 0.6 * kept]]);
+    strokeGrown(ctx, roots, ms, opensMs, [["#0c0a06", 0.2, 3.6, 0.3 * kept], [palette.dark, 0.12, 2.2, 0.9 * kept], [palette.edge, 0.07, 1.2, 0.8 * kept], [palette.body, 0.025, 0.8, 0.6 * kept]]);
     for (const leaf of leaves) drawLeaf(ctx, leaf, leaf.size * easeOut((ms - leaf.bornAt) / 300), palette, kept);
   };
 };
 
+/// Звідки зону розносить: із середини кола або з рук заклинача.
+const findHub = ({ shape, centre, origin }: CastField) => (shape === "circle" ? centre : origin);
+
 const layDust = (wash: Wash): WashDrawer => {
-  const { palette, lasts, field } = wash, puffs = spreadBlots(wash, 2.9), colors = [mixColors(palette.dark, "#6b6156", 0.5), mixColors(palette.body, "#d8ccb8", 0.6)];
+  const { palette, lasts, field } = wash, hub = findHub(field), isBroad = measureArea(field) > BROAD_AREA, puffs = spreadBlots(wash, isBroad ? 2.1 : 2.9), colors = [mixColors(palette.dark, "#6b6156", 0.5), mixColors(palette.body, "#d8ccb8", 0.6)];
   return (ctx, ms) => {
     const out = easeOut(ms / lasts);
-    for (const puff of puffs) stampSprite(ctx, findSprite("smoke", puff.variant, colors), { x: mix(field.centre.x, puff.x, 0.35 + out * 0.8), y: mix(field.centre.y, puff.y, 0.35 + out * 0.8), size: puff.size * (0.6 + out * 0.7), angle: puff.turn + out, alpha: 0.55 * fadeInOut(ms, lasts, 160, lasts * 0.7) });
+    for (const puff of puffs) stampSprite(ctx, findSprite("smoke", puff.variant, colors), { x: mix(hub.x, puff.x, 0.35 + out * 0.8), y: mix(hub.y, puff.y, 0.35 + out * 0.8), size: puff.size * (0.6 + out * 0.7), angle: puff.turn + out, alpha: (isBroad ? 0.3 : 0.55) * fadeInOut(ms, lasts, 160, lasts * 0.7) });
   };
 };
 
-/// Здмухнуте: смуги пилу, що розлітаються від середини.
+const CONE_HALF_TURN = 0.46;
+
+/// Здмухнуте: смуги пилу, що розлітаються від середини або мчать у бік зони.
 const layBlown = (wash: Wash): WashDrawer => {
   const { palette, lasts, field, random } = wash, dust = layDust(wash);
-  const streaks = Array.from({ length: 46 }, (_, index) => ({ angle: (index + random()) / 46 * Math.PI * 2, from: 0.15 + random() * 0.3, length: 0.25 + random() * 0.4 }));
+  const hub = findHub(field), isStraight = field.shape === "line" || field.shape === "square";
+  const streaks = Array.from({ length: 46 }, (_, index) => (index + random()) / 46).map((place) => ({ angle: field.shape === "circle" ? place * Math.PI * 2 : field.angle + (isStraight ? 0 : (place * 2 - 1) * CONE_HALF_TURN), lane: isStraight ? (place - 0.5) * field.width : 0, from: 0.15 + random() * 0.3, length: 0.25 + random() * 0.4 }));
   return (ctx, ms) => {
     dust(ctx, ms);
     const out = easeOut(ms / lasts);
     ctx.save();
     ctx.lineCap = "round";
     ctx.beginPath();
-    for (const { angle, from, length } of streaks) {
+    for (const { angle, lane, from, length } of streaks) {
+      const x = hub.x - Math.sin(angle) * lane, y = hub.y + Math.cos(angle) * lane;
       const near = field.meters * mix(from, 0.75, out), far = near + field.meters * length * (1 - out * 0.7);
-      ctx.moveTo(field.centre.x + Math.cos(angle) * near, field.centre.y + Math.sin(angle) * near);
-      ctx.lineTo(field.centre.x + Math.cos(angle) * far, field.centre.y + Math.sin(angle) * far);
+      ctx.moveTo(x + Math.cos(angle) * near, y + Math.sin(angle) * near);
+      ctx.lineTo(x + Math.cos(angle) * far, y + Math.sin(angle) * far);
     }
     ctx.strokeStyle = palette.core;
     ctx.globalAlpha = 0.6 * smooth(lasts, lasts * 0.2, ms);
@@ -201,7 +257,9 @@ const layBlown = (wash: Wash): WashDrawer => {
 const layLiquid = (isClear: boolean) => (wash: Wash): WashDrawer => {
   /// Рівна смуга — слід розряду чи променя, а не вода: тонша, прозоріша й без кіл.
   const { palette, lasts, opensMs, field, random } = wash, isTrace = isClear && field.shape === "line";
-  const film = layBlots(wash, isClear ? [palette.edge, palette.body] : [palette.dark, mixColors(palette.dark, palette.edge, 0.7)], isTrace ? 0.3 : isClear ? 0.62 : 0.85, isTrace ? 1.7 : 3);
+  /// Широка зона вкривається калюжами, між якими видно мапу.
+  const isBroad = measureArea(field) > BROAD_AREA;
+  const film = layBlots(wash, isClear ? [palette.edge, palette.body] : [palette.dark, mixColors(palette.dark, palette.edge, 0.7)], isTrace ? 0.3 : isClear ? 0.62 : 0.6, isTrace ? 1.7 : isBroad ? 1.75 : measureArea(field) > POND_AREA ? 2.1 : 3);
   if (isTrace) return film;
   const ripples = scatterField(field, Math.round(Math.min(14, 3 + field.meters)), random, 0.3).map((spot) => ({ ...spot, phase: random(), size: Math.min(1, field.meters * 0.35) * (0.5 + random() * 0.8) }));
   return (ctx, ms) => {
@@ -235,8 +293,23 @@ const layMaze = ({ field, palette, lasts, opensMs, random }: Wash): WashDrawer =
         return [arc, [end, { x: before.x + (end.x - before.x) * inner, y: before.y + (end.y - before.y) * inner }]];
       });
     });
-    drawShade(ctx, field.centre, field.meters * 2.3, palette.dark, 0.5 * shown);
-    strokeGlowLine(ctx, lines, { width: widenThin(ctx, 0.05, 1.4), palette, alpha: shown });
+    drawShade(ctx, field.centre, field.meters * 2.3, palette.dark, 0.6 * shown);
+    /// Низькі муровані стіни: тінь, темний бік і освітлений верх.
+    const wide = widenThin(ctx, 0.16, 3.4), stone = mixColors(palette.body, "#8d8478", 0.45);
+    ctx.save();
+    ctx.lineJoin = "round";
+    for (const [shift, width, color, alpha] of [[0.9, 1.15, "#000000", 0.5], [0.3, 1, mixColors(palette.dark, stone, 0.3), 1], [-0.2, 0.72, stone, 1], [-0.42, 0.2, palette.core, 0.7]] as const) {
+      ctx.save();
+      ctx.translate(shift * wide * 0.6, shift * wide);
+      ctx.globalAlpha *= alpha * shown;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide * width;
+      ctx.beginPath();
+      for (const line of lines) tracePath(ctx, line);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
   };
 };
 
@@ -245,15 +318,17 @@ const WASHES: Record<WashStep["look"], (wash: Wash) => WashDrawer> = {
 };
 
 const BREAK_MS = 420;
+/// Рідше за це стіна розпадається на окремі камені.
+const WALL_CRYSTALS_PER_METER = 5;
 
 /// Кристали беруть зону закляття; з `meters` вони ростуть купою біля кожної цілі.
 export const paintCrystals: StepPainter<"crystals"> = (step, show, seed) => {
-  const isPile = step.meters !== undefined, matter = step.matter ?? "ice";
+  const isPile = step.meters !== undefined && !show.isWall, matter = step.matter ?? "ice";
   return findAnchors({ ...step, place: isPile && show.marks.length ? "targets" : "center" }, show).map((anchor) => {
     const field = findStepField(step.meters ?? null, anchor, show, isPile), random = createRandom(seed + anchor.index * 29);
     /// Скалки конуса пролітають над полем і лише тоді влучають у землю.
-    const isFlying = !isPile && matter !== "stone" && (field.shape === "cone" || field.shape === "line");
-    const spots = scatterField(field, step.amount, random, step.size * 0.4).map((spot) => {
+    const isFlying = !isPile && !show.isWall && matter !== "stone" && (field.shape === "cone" || field.shape === "line");
+    const spots = scatterField(field, show.isWall ? Math.max(step.amount, Math.round(field.meters * WALL_CRYSTALS_PER_METER)) : step.amount, random, step.size * 0.4).map((spot) => {
       const away = Math.atan2(spot.y - field.origin.y, spot.x - field.origin.x);
       return { ...spot, angle: isFlying ? away + (random() - 0.5) * 0.3 : isPile ? away : random() * 6.28, length: step.size * (0.55 + random() * 0.75) * (isPile ? 0.75 : 1), slim: 0.15 + random() * 0.13, breaksAt: step.lasts - BREAK_MS * (1 + random() * 0.6), bornAt: step.opensMs * findFrontTime(spot.share) };
     }).sort((left, right) => left.y - right.y);
@@ -318,7 +393,9 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
     ctx.stroke();
   };
   return (ctx, ms) => {
-    const kept = smooth(step.lasts, step.lasts - 700, ms), filled = (ms - WEB_ANCHORS_MS * 0.8) / WEB_FILLS_MS * rounds * spokes;
+    const kept = smooth(step.lasts, step.lasts - 700, ms), thrown = easeOut(ms / WEB_ANCHORS_MS), filled = (ms - WEB_ANCHORS_MS * 0.8) / WEB_FILLS_MS * rounds * spokes;
+    /// Кинутий жмут шовку розгортається з осередку ще до того, як натягнуться нитки.
+    for (const spot of veil) stampSprite(ctx, findSprite("mist", spot.variant, [palette.edge, palette.core]), { x: mix(hub.x, spot.x, thrown), y: mix(hub.y, spot.y, thrown), size: reach * (0.35 + thrown * 0.35), angle: spot.turn + thrown, alpha: 0.55 * smooth(0, 60, ms) * smooth(WEB_ANCHORS_MS * 1.7, WEB_ANCHORS_MS * 0.5, ms) });
     for (const spot of veil) stampSprite(ctx, findSprite("mist", spot.variant, [palette.edge, palette.core]), { ...spot, size: field.width * 0.36, angle: spot.turn, alpha: 0.5 * kept * smooth(WEB_ANCHORS_MS + spot.share * WEB_FILLS_MS, WEB_ANCHORS_MS + 500 + spot.share * WEB_FILLS_MS, ms) });
     ctx.save();
     ctx.lineCap = "round";
@@ -328,7 +405,7 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
       if (grown <= 0) return;
       tracePath(ctx, Array.from({ length: 9 }, (_, part) => at(spoke, part / 8 * grown)));
     });
-    strokeThread(ctx, step.width * 1.2, 1.1, kept * 0.95);
+    strokeThread(ctx, step.width * 1.4, 1.6, kept);
     ctx.beginPath();
     for (let index = 0; index < Math.min(filled, sags.length); index++) {
       if (skips[index]) continue;
@@ -355,9 +432,12 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
     }
     return { points, bornAt: 700 * findFrontTime(spot.share) + random() * 200, buds: [2, 4, 6, 8].map((at) => ({ ...points[at], angle: random() * 6.3, size: isThorny ? 0.2 : 0.17 + random() * 0.15, bornAt: at * 55 })) };
   });
+  /// До кінчика пагін тоншає.
+  const stems = vines.map(({ points, bornAt }) => ({ points: points.slice(0, 6), bornAt }));
   return (ctx, ms) => {
     const kept = smooth(step.lasts, step.lasts - 700, ms);
-    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 3, 5, 0.32 * kept], [palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [palette.body, step.width * 0.45, 0.9, 0.8 * kept]]);
+    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 2.2, 4, 0.26 * kept], [palette.dark, step.width * 1.1, 2.4, kept], [palette.edge, step.width * 0.7, 1.4, kept]]);
+    strokeGrown(ctx, stems, ms, 650, [[palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [palette.body, step.width * 0.45, 0.9, 0.8 * kept]]);
     for (const { buds, bornAt } of vines) for (const bud of buds) {
       const grown = easeOut((ms - bornAt - bud.bornAt) / 260);
       if (grown <= 0) continue;
@@ -367,16 +447,20 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
   };
 }
 
+/// `width` розлому — частка від звичайного, а не метри.
+const FISSURE_METERS = 0.1;
 export const paintCrack: StepPainter<"crack"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : step.meters, anchor, show, false), growsMs = Math.min(900, step.lasts * 0.35);
   const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts }, step.ways, field.meters);
   const shown = step.course === "converge" ? cracks.map(({ points }) => ({ points: [...points].reverse(), bornAt: 0 })) : cracks;
-  const { body, core } = show.presentation.palette;
+  const { body, core } = show.presentation.palette, wide = step.width * FISSURE_METERS, roots = cracks.map(({ points }) => ({ points: points.slice(0, Math.ceil(points.length * 0.5)), bornAt: 0 }));
   return {
     layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
       const kept = smooth(step.lasts, step.lasts * 0.75, ms), ember = step.ember * kept * (0.8 + 0.2 * Math.sin(ms / 160));
-      strokeGrown(ctx, shown, ms, growsMs, [["#c8b8a0", step.width * 3.4, 7, 0.3 * kept], ["#070504", step.width * 2.2, 5, 0.9 * kept], [body, step.width * 1.2, 2.4, 0.8 * ember, true], [core, step.width * 0.4, 1, ember, true]]);
+      strokeGrown(ctx, shown, ms, growsMs, [["#c8b8a0", wide * 2.2, 4, 0.22 * kept], ["#070504", wide * 0.8, 2, 0.75 * kept], [body, wide * 0.6, 2, 0.8 * ember, true]]);
+      /// Біля осередку розлом розкритий ширше й до країв сходить нанівець.
+      strokeGrown(ctx, roots, ms, growsMs, [["#070504", wide * 1.4, 2.8, 0.8 * kept], [body, wide, 2, 0.8 * ember, true], [core, wide * 0.35, 1, ember, true]]);
     },
   };
 });
@@ -420,17 +504,21 @@ function drawRock(ctx: CanvasRenderingContext2D, { x, y, size, turn }: Spot & { 
   ctx.translate(x, y);
   corners.forEach((corner, index) => {
     const next = corners[(index + 1) % corners.length], lit = 0.5 - (corner.x + corner.y + next.x + next.y) / size * 0.5;
-    ctx.fillStyle = mixColors(isMolten ? "#1c0f0a" : "#38322c", isMolten ? palette.edge : "#b9ae9e", Math.min(1, Math.max(0, lit)));
+    ctx.fillStyle = mixColors(isMolten ? "#140a07" : "#38322c", isMolten ? mixColors(palette.edge, "#3a1a10", 0.55) : "#b9ae9e", Math.min(1, Math.max(0, lit)));
     ctx.beginPath();
     tracePath(ctx, [corner, next, { x: -size * 0.06, y: -size * 0.08 }]);
     ctx.fill();
   });
   ctx.restore();
-  if (isMolten) drawGlow(ctx, { x, y }, size * 1.5, palette.body, 0.5 * alpha);
+  if (!isMolten) return;
+  /// Крізь темну кірку проступає жар.
+  stampSprite(ctx, findSprite("flame", turn, listHotColors(palette)), { x, y, size: size * 0.95, angle: turn, alpha: 0.7 * alpha, isGlow: true });
+  drawGlow(ctx, { x, y }, size * 1.7, palette.body, 0.5 * alpha);
 }
 
 type SurfaceStep = StepOf<"surface">;
 
+/// Скло навколо фігури лишає її видимою: читаються самі краї.
 /// Стіна згори — це товста смуга з тінню від висоти, купол — круг із бліком, плита лежить пласко.
 export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => {
   const isBody = step.place !== "center", palette = show.presentation.palette, random = createRandom(seed + anchor.index);
@@ -439,47 +527,74 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
   const paint = (ctx: CanvasRenderingContext2D, ms: number) => {
     const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * Math.min(1, step.opacity + 0.25);
     if (step.form === "dome") return drawDome(ctx, anchor, step.radius * scale * mix(0.4, 1, opened), step, palette, shown, ms);
+    if (isBody && step.form === "upright" && step.radius * scale < anchor.radius) return wrapBody(ctx, anchor, step, palette, shown, opened, ms);
     if (field) return drawWallStrip(ctx, field.origin, { ...step, width: field.meters * opened }, field.angle, palette, shown, ms, 0);
     for (const { turn, variant } of parts) {
       const away = step.radius * scale * (step.motion === "close" ? mix(2, 1, opened) : 1), angle = turn + (step.motion === "sweep" || step.motion === "roll" ? opened * 1.6 : 0);
       const middle = { x: anchor.x + Math.cos(angle) * away, y: anchor.y + Math.sin(angle) * away };
       const width = step.width * scale * opened, along = angle + Math.PI / 2, start = { x: middle.x - Math.cos(along) * width / 2, y: middle.y - Math.sin(along) * width / 2 };
+      if (step.form === "plate" && step.look === "rock") { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: along }, palette, shown); continue; }
       drawWallStrip(ctx, start, { ...step, width, height: step.form === "plate" ? 0 : step.height * scale }, along, palette, shown, ms, variant, step.form === "plate" ? step.height * scale : undefined);
     }
   };
   return [{ layer: isBody ? findBodyLayer(anchor) : "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint }];
 });
 
+const SOIL_CLODS = 34;
+/// Зрушений ґрунт має рваний край і грудки: рівна плита читалася килимом.
+function drawTornSoil(ctx: CanvasRenderingContext2D, middle: Spot, { across, deep, turn }: { across: number; deep: number; turn: number }, palette: EffectPalette, alpha: number): void {
+  const colors = [mixColors(palette.dark, "#201a16", 0.4), mixColors(palette.dark, palette.edge, 0.5), mixColors(palette.edge, "#6b6156", 0.35)];
+  for (let clod = 0; clod < SOIL_CLODS; clod++) {
+    const far = Math.sqrt((clod + 0.5) / SOIL_CLODS) * 0.42, seat = turnPoint(Math.cos(clod * 2.4) * far * across, Math.sin(clod * 2.4) * far * deep, turn), size = across * (0.2 + (clod * 0.618 % 1) * 0.16);
+    stampSprite(ctx, findSprite("blot", clod, colors), { x: middle.x + seat.x, y: middle.y + seat.y, size, angle: clod * 1.9, alpha: 0.75 * alpha });
+  }
+}
+
 const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", pane: "glow" } as const;
 
+const WRAP_TUFTS = 12;
+/// Тканина чи морок довкола самої постаті згори — це складки, що обвивають край фігури, а не стінка поперек обличчя.
+function wrapBody(ctx: CanvasRenderingContext2D, anchor: Anchor, { look, tint, trim, turn }: SurfaceStep, palette: EffectPalette, alpha: number, opened: number, ms: number): void {
+  const colors = [palette.dark, palette[tint], palette[trim]];
+  for (let tuft = 0; tuft < WRAP_TUFTS; tuft++) {
+    const uneven = tuft * 0.618 % 1, angle = turn + tuft / WRAP_TUFTS * Math.PI * 2 * opened + ms / 1600, far = anchor.radius * mix(1.7, 1.02 + uneven * 0.3, opened);
+    stampSprite(ctx, findSprite(SURFACE_SPRITES[look], tuft, colors), { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far, size: anchor.radius * (0.95 + uneven * 0.6), stretch: 0.6, angle: angle + Math.PI / 2 + 0.35, alpha: 0.85 * alpha });
+  }
+}
+
 function drawWallStrip(ctx: CanvasRenderingContext2D, start: Spot, step: SurfaceStep, angle: number, palette: EffectPalette, alpha: number, ms: number, variant: number, depth = 0.34 + step.height * 0.08): void {
-  const { width, height, look } = step, tint = palette[step.tint], trim = palette[step.trim], isMatter = look === "rock" || look === "cloth";
+  const { width, height, look } = step, tint = palette[step.tint], trim = palette[step.trim], isMatter = look === "rock" || look === "cloth", isLoose = look === "weave" || look === "murk", clear = look !== "pane" || step.place === "center" ? 1 : height ? 0.45 : 0.15;
   ctx.save();
   ctx.translate(start.x, start.y);
   ctx.rotate(angle);
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = "#000000";
-  ctx.save();
-  ctx.globalAlpha *= 0.3;
-  ctx.fillRect(height * 0.1, height * 0.12, width, depth);
-  ctx.restore();
-  ctx.save();
-  ctx.globalAlpha *= isMatter ? 1 : 0.6;
-  ctx.fillStyle = isMatter ? mixColors(tint, "#201a16", 0.25) : tint;
-  ctx.fillRect(0, -depth / 2, width, depth);
-  ctx.restore();
-  const tiles = Math.max(2, Math.round(width / Math.max(0.4, depth)));
-  ctx.beginPath();
-  ctx.rect(-depth * 0.2, -depth * 0.75, width + depth * 0.4, depth * 1.5);
-  ctx.clip();
+  /// Світло й морок не мають рівного краю: прямокутник під ними читався дошкою.
+  if (!isLoose) {
+    ctx.save();
+    ctx.globalAlpha *= 0.3;
+    ctx.fillRect(height * 0.1, height * 0.12, width, depth);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha *= (isMatter ? 1 : 0.6) * clear;
+    ctx.fillStyle = isMatter ? mixColors(tint, "#201a16", 0.25) : tint;
+    ctx.fillRect(0, -depth / 2, width, depth);
+    ctx.restore();
+  }
+  const tiles = Math.max(2, Math.round(width / Math.max(0.4, depth)) * (isLoose ? 2 : 1));
+  if (!isLoose) {
+    ctx.beginPath();
+    ctx.rect(-depth * 0.2, -depth * 0.75, width + depth * 0.4, depth * 1.5);
+    ctx.clip();
+  }
   for (let tile = 0; tile <= tiles; tile++) {
     const sway = look === "murk" || look === "weave" ? Math.sin(ms / 400 + tile * 1.7) * depth * 0.18 : 0;
-    stampSprite(ctx, findSprite(SURFACE_SPRITES[look], tile + variant, [palette.dark, tint, trim]), { x: tile / tiles * width, y: sway, size: depth * 2.3, angle: tile * 1.9, alpha: 0.75, isGlow: look === "pane" });
+    stampSprite(ctx, findSprite(SURFACE_SPRITES[look], tile + variant, [palette.dark, tint, trim]), { x: tile / tiles * width, y: sway, size: depth * 2.3, angle: tile * 1.9, alpha: 0.75 * clear, isGlow: look === "pane" });
   }
   ctx.restore();
   const across = { x: -Math.sin(angle) * depth / 2, y: Math.cos(angle) * depth / 2 }, end = { x: start.x + Math.cos(angle) * width, y: start.y + Math.sin(angle) * width };
   const edges = [-1, 1].map((side) => [{ x: start.x + across.x * side, y: start.y + across.y * side }, { x: end.x + across.x * side, y: end.y + across.y * side }]);
-  if (isMatter) return;
+  if (isMatter || isLoose) return;
   strokeGlowLine(ctx, edges, { width: widenThin(ctx, 0.035, 1), palette: { ...palette, core: trim }, alpha: alpha * 0.8 });
 }
 

@@ -98,7 +98,7 @@ function planPath(step: StepOf<"flight">, start: Spot, goal: Spot, side: number,
   };
 }
 
-function drawTrail(ctx: CanvasRenderingContext2D, trail: readonly Spot[], width: number, head: StepOf<"flight">["head"], palette: EffectPalette, alpha: number): void {
+export function drawTrail(ctx: CanvasRenderingContext2D, trail: readonly Spot[], width: number, head: StepOf<"flight">["head"], palette: EffectPalette, alpha: number): void {
   const passes = head === "void" ? [[4.4, palette.edge, 0.3, true], [2.9, palette.edge, 0.5, true], [1.9, palette.body, 0.8, true], [1.15, palette.dark, 0.95, false]] as const
     : [[3.8, palette.dark, 0.2, false], [4.6, palette.edge, 0.22, true], [3, palette.edge, 0.42, true], [1.7, palette.body, 0.8, true], [0.8, palette.core, 0.95, true]] as const;
   ctx.save();
@@ -184,8 +184,18 @@ const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream" | "drops">, HeadD
   },
 };
 
+/// Чорний промінь — той самий рваний струмінь чорного полумʼя: тіло темне, світиться лише край.
+const paintVoidBeam: StepPainter<"beam"> = (step, show, seed) => {
+  const { presentation } = show, { palette } = presentation;
+  const stream: StepOf<"flight"> = { kind: "flight", from: "flight", at: 0, path: "straight", head: "stream", width: step.width * VOID_SHARE, tailMs: step.lasts, metersPerSecond: 60, minMs: 120, maxMs: 240, gapMs: 0, burns: "black", when: step.when };
+  return paintStream(stream, { ...show, presentation: { ...presentation, palette: { ...palette, body: mixColors(palette.edge, palette.core, 0.45) } } }, seed).map((painting) => ({ ...painting, startsAt: painting.startsAt + step.at }));
+};
+const VOID_SHARE = 0.55;
+
 export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
   if (!show.source) return [];
+  const { path } = step;
+  if (path === "void") return paintVoidBeam(step, show, seed);
   const { field, presentation: { palette } } = show, hand = findHand(show, show.source);
   const goals = step.along === "volume" && field && field.shape !== "circle"
     ? [{ x: field.origin.x + Math.cos(field.angle) * field.meters, y: field.origin.y + Math.sin(field.angle) * field.meters }]
@@ -193,7 +203,7 @@ export const paintBeam: StepPainter<"beam"> = (step, show, seed) => {
   const start = step.along === "volume" && field && field.shape !== "circle" && measure(show.source, field.origin) > show.source.radius ? field.origin : hand;
   return goals.filter((goal) => measure(start, goal) > 0.2).map((goal, index) => ({
     layer: "air", startsAt: findAnchors({ ...step, place: "source" }, show)[0].startsAt, lasts: step.lasts + BEAM_AFTERGLOW_MS,
-    paint: (ctx, ms) => BEAMS[step.path](ctx, { start, goal, ms, step, palette, seed: seed + index * 71 }),
+    paint: (ctx, ms) => BEAMS[path](ctx, { start, goal, ms, step, palette, seed: seed + index * 71 }),
   }));
 };
 
@@ -213,7 +223,7 @@ const strokeSoft = (ctx: CanvasRenderingContext2D, line: readonly Spot[], width:
   ctx.restore();
 };
 
-const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot: BeamShot) => void> = {
+const BEAMS: Record<Exclude<StepOf<"beam">["path"], "void">, (ctx: CanvasRenderingContext2D, shot: BeamShot) => void> = {
   jagged: (ctx, { start, goal, ms, step, palette, seed }) => {
     const isStraight = step.along === "volume", width = widenThin(ctx, step.width * (isStraight ? 0.55 : 0.9), 2.2), length = measure(start, goal), jump = Math.floor(Math.min(ms, step.lasts * 0.7) / BOLT_JUMP_MS);
     const bolt = buildChannel(start, goal, seed + jump * 97, isStraight ? 0.06 : 0.2), after = smooth(step.lasts + BEAM_AFTERGLOW_MS, step.lasts * 0.6, ms);
@@ -225,8 +235,22 @@ const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot
     strokeGlowLine(ctx, [bolt], { width, palette, alpha: live });
   },
   woven: (ctx, { start, goal, ms, step, palette }) => {
-    const alpha = fadeInOut(ms, step.lasts, 70, step.lasts * 0.5);
-    strokeGlowLine(ctx, [0, 1, 2].map((strand) => twistLine(start, goal, strand / 3 * FULL_TURN + ms / 130, 0.16, Math.min(1, ms / 120))), { width: widenThin(ctx, step.width * 0.9, 1.5), palette, alpha });
+    const alpha = fadeInOut(ms, step.lasts, 70, step.lasts * 0.5), reach = easeOut(ms / 160), length = measure(start, goal), angle = Math.atan2(goal.y - start.y, goal.x - start.x), wide = widenThin(ctx, step.width * 3.4, 9);
+    const at = (share: number): Spot => ({ x: mix(start.x, goal.x, share), y: mix(start.y, goal.y, share) });
+    strokeSoft(ctx, [start, at(reach)], wide * 1.5, palette.dark, 0.22 * alpha);
+    for (const phase of [0, Math.PI]) {
+      const strand = twistLine(start, goal, phase + ms / 130, wide * 0.42, reach);
+      strokeSoft(ctx, strand, wide * 0.6, palette.edge, 0.3 * alpha, true);
+      strokeSoft(ctx, strand, wide * 0.2, palette.body, 0.6 * alpha, true);
+    }
+    /// Сила тече до цілі згустками, а не лежить рівною смугою.
+    const clots = Math.max(5, Math.round(length * 1.7));
+    for (let clot = 0; clot < clots; clot++) {
+      const along = (clot / clots + ms / 620) % 1;
+      if (along > reach) continue;
+      stampSprite(ctx, findSprite("tongue", clot, listHotColors(palette)), { ...at(along), size: wide * (3.2 + clot % 3), stretch: 0.34 + clot % 2 * 0.1, angle: angle + Math.sin(ms / 120 + clot * 2) * 0.1, alpha: alpha * smooth(0, 0.08, along) * (clot % 2 ? 0.55 : 0.85), isGlow: clot % 3 > 0 });
+    }
+    drawGlow(ctx, at(reach), wide * 4, palette.body, 0.6 * alpha);
   },
   vine: (ctx, { start, goal, ms, step, palette }) => {
     const alpha = smooth(step.lasts, step.lasts * 0.7, ms), grown = easeOut(ms / 260), width = widenThin(ctx, step.width * 1.2, 2.4);
@@ -237,23 +261,6 @@ const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot
       strokeSoft(ctx, line, width * 0.4, palette.body, alpha);
       line.forEach((spot, index) => index % 5 === 2 && drawLeaf(ctx, { ...spot, angle: index * 2.4 + strand }, 0.26, palette, alpha));
     }
-  },
-  /// Чорне полумʼя: темна серцевина, язики якої лижуть край світлом.
-  void: (ctx, { start, goal, ms, step, palette, seed }) => {
-    const alpha = smooth(step.lasts, step.lasts * 0.55, ms), reach = easeOut(ms / 160), length = measure(start, goal), angle = Math.atan2(goal.y - start.y, goal.x - start.x), width = widenThin(ctx, step.width * 2.2, 5);
-    const end = { x: mix(start.x, goal.x, reach), y: mix(start.y, goal.y, reach) }, line = buildBolt(start, end, seed + Math.floor(ms / 90), 0.03, 4);
-    strokeSoft(ctx, line, width * 4.2, palette.edge, 0.55 * alpha, true);
-    strokeSoft(ctx, line, width * 2, palette.core, 0.6 * alpha, true);
-    const licks = Math.round(Math.min(26, length * 2.4));
-    for (let lick = 0; lick < licks; lick++) {
-      const along = (lick / licks + ms / 900) % 1, side = lick % 2 ? 1 : -1;
-      if (along > reach) continue;
-      const spot = { x: mix(start.x, goal.x, along) - Math.sin(angle) * side * width * 0.6, y: mix(start.y, goal.y, along) + Math.cos(angle) * side * width * 0.6 };
-      const flame = { ...spot, size: width * (6 + (lick % 3) * 1.5), stretch: 0.62, angle: angle + side * (0.28 + 0.16 * Math.sin(ms / 80 + lick)) };
-      stampSprite(ctx, findSprite("tongue", lick, [palette.core, palette.edge]), { ...flame, size: flame.size * 1.2, alpha: 0.75 * alpha, isGlow: true });
-      stampSprite(ctx, findSprite("tongue", lick, [palette.dark, "#000000"]), { ...flame, alpha });
-    }
-    strokeSoft(ctx, line, width * 1.3, palette.dark, alpha);
   },
 };
 
@@ -296,6 +303,8 @@ export const paintFlash: StepPainter<"flash"> = (step, show) => findAnchors(step
 const MOST_SPARKS = 230;
 const PLAIN_REACH_METERS = 1.4;
 const findDebrisColors = ({ dark }: EffectPalette): EffectPalette => ({ core: mixColors(dark, "#d8c8ae", 0.7), body: mixColors(dark, "#8a7a64", 0.65), edge: mixColors(dark, "#4c4136", 0.6), dark: "#0c0a08" });
+/// Уламок має барву свого кроку, а не всієї палітри: інакше сім кольорів призми зливаються в один.
+const tintChips = (palette: EffectPalette, tint: keyof EffectPalette): EffectPalette => ({ core: mixColors(palette[tint], "#ffffff", 0.55), body: palette[tint], edge: mixColors(palette[tint], "#000000", 0.35), dark: mixColors(palette[tint], "#000000", 0.8) });
 
 export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation, { field } = show, isBody = step.place !== "center", scale = isBody ? Math.min(2, findBodyScale(anchor)) : 1;
@@ -303,27 +312,31 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), launched = Math.min(MOST_SPARKS, step.amount);
   const spread = isWide ? scatterField(field, launched, random, 0.2) : [];
   const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * opensMs * 0.7, life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
-  const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? field.meters : reach * 2.4) * 1.12);
+  /// Уздовж стіни кожна тріска злітає зі свого місця: з однієї точки вона читалася б вибухом.
+  const findHub = ({ seat }: { seat?: Spot }) => (show.isWall && seat ? seat : anchor);
+  const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? (show.isWall ? field.width : field.meters) : reach * 2.4) * 1.12);
   /// Важкий уламок падає на півдорозі життя й далі лежить; збитий із землі має її барви.
-  const isHeavy = step.chip !== undefined && step.pull >= 5, chipColors = step.tint === "dark" ? findDebrisColors(palette) : palette;
+  const isHeavy = step.chip !== undefined && step.pull >= 5, chipColors = step.tint === "dark" ? findDebrisColors(palette) : tintChips(palette, step.tint);
+  /// Гостре летить вістрям уперед: навскіс кинуті леза читалися розсипаними олівцями.
+  const isPointed = !isHeavy && (step.chip === "blade" || step.chip === "shard");
   type Mote = (typeof motes)[number];
   const place = (mote: Mote, share: number): Spot => {
-    const out = easeOut(share), far = farthest * mote.push * out;
+    const out = easeOut(share), far = farthest * mote.push * out, hub = findHub(mote);
     if (step.form === "rise") {
       const seat = mote.seat ?? { x: anchor.x + Math.cos(mote.turn) * reach * mote.push * 0.75, y: anchor.y + Math.sin(mote.turn) * reach * mote.push * 0.75 };
       return { x: seat.x + Math.sin(share * 5 + mote.turn) * 0.12, y: seat.y - share * Math.min(2.2, step.speed * 0.6 + 0.4) };
     }
     if (step.form === "swirl") {
       const wide = reach * mote.push * (0.65 + 0.5 * out), angle = mote.turn + share * 4.2;
-      return { x: anchor.x + Math.cos(angle) * wide, y: anchor.y + Math.sin(angle) * wide };
+      return { x: hub.x + Math.cos(angle) * wide, y: hub.y + Math.sin(angle) * wide };
     }
-    if (step.form === "inward") return { x: anchor.x + Math.cos(mote.turn + share) * reach * 1.7 * mote.push * (1 - out), y: anchor.y + Math.sin(mote.turn + share) * reach * 1.7 * mote.push * (1 - out) };
+    if (step.form === "inward") return { x: hub.x + Math.cos(mote.turn + share) * reach * 1.7 * mote.push * (1 - out), y: hub.y + Math.sin(mote.turn + share) * reach * 1.7 * mote.push * (1 - out) };
     if (step.form === "cone" && isWide && field.shape !== "circle") {
       const lane = field.shape === "cone" ? 0 : mote.side * field.width, angle = field.angle + (field.shape === "cone" ? mote.side * 0.92 : 0);
       return { x: field.origin.x + Math.cos(angle) * far - Math.sin(field.angle) * lane, y: field.origin.y + Math.sin(angle) * far + Math.cos(field.angle) * lane };
     }
     const angle = step.form === "ball" ? mote.turn : show.towards + mote.side * (step.form === "cone" ? 1.1 : 2.2);
-    return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far };
+    return { x: hub.x + Math.cos(angle) * far, y: hub.y + Math.sin(angle) * far };
   };
   return {
     layer: isBody ? findBodyLayer(anchor) : "air", startsAt: anchor.startsAt, lasts: step.lasts,
@@ -333,7 +346,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         return share > 0 && share < 1 ? [{ mote, share }] : [];
       });
       if (step.chip) {
-        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: mote.turn + (isHeavy ? easeOut(share * 2) : share) * 5, size: Math.max(0.13, step.size * 2.4) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
+        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * 5, size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
         return;
       }
       if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
@@ -341,6 +354,11 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
     },
   };
 });
+
+/// Більша за це тріска вже читається окремою річчю.
+const LARGEST_CHIP = 0.42;
+const LONGEST_BLADE = 0.85;
+const findHeading = (from: Spot, to: Spot) => Math.atan2(to.y - from.y, to.x - from.x);
 
 /// Те, що повільно здіймається, світиться м’якою цяткою, а не рискою.
 function drawMotes(ctx: CanvasRenderingContext2D, motes: readonly (Spot & { share: number; size: number })[], size: number, tint: string, palette: EffectPalette): void {
