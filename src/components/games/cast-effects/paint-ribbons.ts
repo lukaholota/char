@@ -40,7 +40,7 @@ function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numb
   return [{ ...moment, layer: "ground", paint: paintHalf(false) }, { ...moment, layer: findBodyLayer(anchor), paint: paintHalf(true) }];
 }
 
-const SILK_TILTS = [0.24, -0.42, 0.34, -0.2, 0.46, -0.3], SILK_LOOPS = 5 / FULL_TURN, SILK_PARTS = 110;
+const SILK_TILTS = [0.24, -0.42, 0.34, -0.2, 0.46, -0.3], SILK_LOOPS = 5 / FULL_TURN, SILK_PARTS = 80;
 
 /// Шовк щільний: кожна стрічка на своїй висоті й нахилі, перекручується та ловить світло складками, а сусідня біжить назустріч.
 function paintSilk(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
@@ -64,20 +64,18 @@ function paintSilk(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numbe
 /// Клаптик за клаптиком: де тканина стає ребром, вона вужча й темніша, де розгортається — ширша й світла.
 function drawCloth(ctx: CanvasRenderingContext2D, points: readonly (Spot & { along: number })[], { wide, alpha, twist }: { wide: number; alpha: number; twist: number }, [shade, tint, light]: readonly [string, string, string]): void {
   const findHalf = (along: number) => wide * (0.32 + 0.3 * Math.sin(along * 7 + twist)) * smooth(0, 0.2, along) * smooth(1, 0.8, along) + widenThin(ctx, 0, 0.6);
-  const rim = (index: number, side: number, share = 1): Spot => {
-    const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, away = side * share * findHalf(points[index].along) / long;
+  const rim = (index: number, side: number): Spot => {
+    const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, away = side * findHalf(points[index].along) / long;
     return { x: points[index].x - (after.y - before.y) * away, y: points[index].y + (after.x - before.x) * away };
   };
   ctx.save();
   ctx.globalAlpha *= alpha * 0.92;
-  ctx.lineWidth = widenThin(ctx, 0.01, 0.8);
   for (let index = 0; index < points.length - 1; index++) {
-    const fold = 0.52 + 0.34 * Math.sin(points[index].along * 21 + twist * 1.7);
-    ctx.fillStyle = ctx.strokeStyle = fold < 0.5 ? mixColors(shade, tint, fold * 2) : mixColors(tint, light, fold * 2 - 1);
+    const next = Math.min(index + 2, points.length - 1), fold = 0.52 + 0.34 * Math.sin(points[index].along * 21 + twist * 1.7);
+    ctx.fillStyle = fold < 0.5 ? mixColors(shade, tint, fold * 2) : mixColors(tint, light, fold * 2 - 1);
     ctx.beginPath();
-    tracePath(ctx, [rim(index, 1), rim(index + 1, 1), rim(index + 1, -1), rim(index, -1)]);
+    tracePath(ctx, [rim(index, 1), rim(index + 1, 1), rim(next, 1), rim(next, -1), rim(index + 1, -1), rim(index, -1)]);
     ctx.fill();
-    ctx.stroke();
   }
   ctx.restore();
 }

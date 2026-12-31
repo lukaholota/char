@@ -324,7 +324,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
   const findHub = ({ seat }: { seat?: Spot }) => (show.isWall && seat ? seat : anchor);
   const farthest = Math.min(step.speed * lives / 1000 * 0.45 * scale, (isWide ? (show.isWall ? field.width : field.meters) : reach * 2.4) * 1.12);
   /// Важкий уламок падає на півдорозі життя й далі лежить; збитий із землі має її барви.
-  const isHeavy = step.chip !== undefined && step.pull >= 5, chipColors = step.tint === "dark" ? findDebrisColors(palette) : tintChips(palette, step.tint);
+  const isHeavy = step.chip !== undefined && step.pull >= 5, isSand = step.chip === "grain" && !isHeavy, chipColors = step.tint === "dark" ? findDebrisColors(palette) : tintChips(palette, step.tint);
   /// Гостре летить вістрям уперед: навскіс кинуті леза читалися розсипаними олівцями.
   const isPointed = !isHeavy && (step.chip === "blade" || step.chip === "shard");
   type Mote = (typeof motes)[number];
@@ -354,7 +354,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         return share > 0 && share < 1 ? [{ mote, share }] : [];
       });
       if (step.chip) {
-        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * (isDrifting ? 1.4 : 5), size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
+        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * (isDrifting ? 1.4 : 5), size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, isSand ? Math.max(0.06, step.size * 1.25) : Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
         return;
       }
       if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
