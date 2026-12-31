@@ -64,7 +64,7 @@ vec4 drawChip(float chip){
   else if(chip<4.5){ float barb=.42*pow(max(1.-up*up*up*up,0.),.7)*smoothstep(-.95,-.45,up)-side-.12*step(.97,sin(up*13.+at.x*6.+vRoll*9.)); left=max(barb,.035-side); tint*=1.+.3*smoothstep(.06,.02,side)-.18*abs(sin((up-side)*26.)); }
   else if(chip<5.5){ float edge=min(.19*min((1.-up)/.7,1.),up+.42)-side; float guard=min(.44-side,.07-abs(up+.44)); float grip=min(.085-side,min(-.44-up,up+.9)); float knob=.13-length(vec2(at.x,(up+.88)*1.4)); left=max(max(edge,guard),max(grip,knob)); bool isSteel=up>-.36; tint*=isSteel?mix(.7,1.,step(0.,at.x))+.3*smoothstep(.04,.012,abs(at.x-.03))*smoothstep(.75,.2,up):.8; if(!isSteel&&guard<0.) tint*=vec3(.78,.6,.46); }
   else if(chip<6.5){ float far=length(at); left=.78-far; tint*=1.+.45*smoothstep(.09,.03,abs(far-.62))-.3*smoothstep(.34,.28,far); }
-  else if(chip<7.5){ float turn=atan(at.y,at.x); left=.62+.16*sin(turn*3.+vRoll*20.)-length(at); }
+  else if(chip<7.5){ float turn=atan(at.y,at.x); left=.62+.09*sin(turn*3.+vRoll*20.)+.1*sin(turn*5.+vRoll*50.)-length(at); }
   else { float ridge=at.x+up*.07; left=.3*min((up+1.)/.55,(1.-up)/1.45)-side; tint*=mix(.5,1.05,step(0.,ridge)); tint+=.5*smoothstep(.05,.01,abs(ridge)); return vec4(tint,.9)*smoothstep(0.,crisp,left); }
   return vec4(tint,1.)*smoothstep(0.,crisp,left);
 }
