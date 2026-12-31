@@ -37,7 +37,7 @@ export function findBeat(event: RolledEvent): Beat | null {
   if (!roll || event.isCancelled || event.cancelsSeq || event.source === "MESSAGE") return null;
   const isCast = isBareCast(event);
   const targets = isCast ? listCastTargets(event.castTargets) : event.saves ? listSaveTargets(event.saves.rows) : listRollTargets(event, roll);
-  if (!targets.length && !roll.worldCue?.volume && !isCast) return null;
+  if (!targets.length && !roll.worldCue?.volume && !roll.worldCue?.area && !isCast) return null;
   return {
     seq: event.seq,
     kind: isCast ? "cast" : event.saves ? "save" : (event.target?.kind ?? event.heroTarget?.kind ?? "damage"),

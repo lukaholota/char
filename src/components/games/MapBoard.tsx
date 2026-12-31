@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cancelAreaCast, castOnArea, placeAreaCast, registerReadyMapBoard, useAreaCastStore } from "@/lib/components/game/area-cast";
+import { markOpenMapScene } from "@/lib/components/game/open-room-roll";
 import { describeTargetSave, findPressedTargetSave } from "@/lib/components/dice/roll-contexts";
 import { cancelMapTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
 import { captureGameEvent } from "@/lib/monitoring/game-analytics";
@@ -225,6 +226,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
   const cast = castState?.isPlaced && castState.sessionId === view.id && tool === "area" && area.draft?.id === null ? castState : null;
   const [hasFrame, hasImage] = [frame !== null, aspect !== null];
   useEffect(() => (hasImage ? registerReadyMapBoard(view.id, hasFrame) : undefined), [hasImage, hasFrame, view.id]);
+  useEffect(() => (hasImage && view.viewedSceneId ? markOpenMapScene(view.viewedSceneId) : undefined), [hasImage, view.viewedSceneId]);
   useEffect(() => {
     const placed = hasFrame && castState && !castState.isPlaced ? placeAreaCast(view.id) : null;
     if (!placed) return;
@@ -256,7 +258,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
     if (replacedAreaId.current !== null) void scene.removeAreas(replacedAreaId.current);
     replacedAreaId.current = null;
     void area.share();
-    castOnArea(cast, castTargets);
+    castOnArea(cast, castTargets, area.draft?.placement);
     setTool(null);
     area.close();
   };
@@ -287,7 +289,7 @@ export function MapBoard({ view, moves, tokenScale, onTokenScaleChange, heroName
         onRemove={removeArea}
         onDone={() => changeTool(null)}
         onClose={() => changeTool(null)}
-        cast={castSave ? { save: describeTargetSave(castSave), skippedKeys, onToggle: toggleCastTarget, onCast: castSpell } : undefined}
+        cast={castSave || cast?.show ? { save: castSave ? describeTargetSave(castSave) : null, skippedKeys, onToggle: toggleCastTarget, onCast: castSpell } : undefined}
       />
     )
     : isEditingWalls ? <WallsPanel walls={walls} history={history} onClose={() => changeTool(null)} />
