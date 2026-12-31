@@ -173,7 +173,8 @@ const SHAFT_NARROWS = 0.55;
 /// Частка висоти нічної хмари, на якій голова; те саме число в findWindow.
 const HEAD_IN_WINDOW = 0.56;
 function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look: VolumeLook) {
-  const { towards, isCalm, palette, colors, roll } = show;
+  const { towards, isCalm, colors, roll } = show;
+  const palette = step.palette ?? show.palette;
   const volume = step.meters === null ? show.volume : null;
   const radius = step.meters ?? (volume ? volume.sizeFeet * 0.3048 : OPEN_AURA_METERS);
   const tall = step.tall ?? (look === "gas" ? Math.min(radius, GAS_TALL) : radius * 2);
@@ -204,7 +205,7 @@ function creepAlong(stage: EffectStage, show: EffectShow, step: CloudStep, { rad
   const stops = (step.place === "source" ? [...listSpots(show, step), ...listSpots(show, { ...step, place: "targets" })] : listSpots(show, step)).map(({ at, when }) => ({ at: stage.findFloor(at), when }));
   const [first] = stops;
   const hops = stops.length > 1 ? stops.slice(1, CREEP_HOPS + 1).map(({ at }, index) => ({ from: stops[index].at, way: at.clone().sub(stops[index].at).setY(0) })) : stops.map(({ at }) => ({ from: at, way: new Vector3() }));
-  hops.forEach(({ from, way }, index) => stage.volumes.show({ look: "gas", form: "creep", at: from, axis: new Vector3(0, 1, 0), way, radius: radius + way.length(), tall, lean: 0, narrows: 1, swirl: step.swirl, strength: step.strength, glow: 0, reach: stage.flash.openReach, palette: show.palette, bornAt: first.when + index * opens, lasts: lasts - index * opens, opens, seed: show.roll() }));
+  hops.forEach(({ from, way }, index) => stage.volumes.show({ look: "gas", form: "creep", at: from, axis: new Vector3(0, 1, 0), way, radius: radius + way.length(), tall, lean: 0, narrows: 1, swirl: step.swirl, strength: step.strength, glow: 0, reach: stage.flash.openReach, palette: step.palette ?? show.palette, bornAt: first.when + index * opens, lasts: lasts - index * opens, opens, seed: show.roll() }));
 }
 
 function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
@@ -216,7 +217,7 @@ function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
   for (const { at: spot, when } of listSpots(show, step)) {
     const floor = isColumn ? stage.findFloor(spot) : null;
     const at = floor ? floor.setY(floor.y + step.meters! * 0.62) : spot;
-    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
+    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: step.palette ?? show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
   }
 }
 
