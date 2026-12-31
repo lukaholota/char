@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, VeilStep } from "../effect-steps";
-import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape, react, overgrow, lick } from "../presentation-parts";
+import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape, react, overgrow, lick, flyBack } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -92,11 +92,11 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     puff("glow", "targets", 0.55, 1400, 500, { strength: 0.35 }),
     burst("targets", "rise", 20, 1.4, { lasts: 1000, pull: -0.5, tint: "edge" }),
   ]),
-  "telepathy": enchant(paint("#fff0fb", "#ee78c8", "#5c7cf0", "#24123c"), [say("weave-hum", "targets", 0.55), say("arcane-hit", "targets", 0.4, { at: 850 })], [
-    ...[-1, 1].map((side) => figure("wave", "targets", 0.42, 1300, { motion: "swing", shift: [side * 0.95, 0], tint: side < 0 ? "body" : "edge" })),
-    figure("knot", "targets", 0.6, 2200, { at: 850, motion: "close" }),
-    tie(0.12, 2200),
-    leave("ring", "source", 2, 900), leave("ring", "targets", 2, 900),
+  "telepathy": enchant(paint("#fff0fb", "#e08ac8", "#6c6ce0", "#201438"), [say("weave-hum", "targets", 0.55), say("arcane-hit", "targets", 0.4, { at: 700 })], [
+    ...[0, 160].map((at) => fly("wander", "flame", 0.035, 750, 5, { at, minMs: 600, maxMs: 800 })),
+    ...[0, 160].map((at) => flyBack("wander", "flame", 0.035, 750, 5, 1, { at, minMs: 600, maxMs: 800 })),
+    lightUp("source", 1.8, 2, 700, { at: 500 }), lightUp("targets", 1.8, 2, 900),
+    react("freeze", 1, 1500),
   ]),
   "word-of-recall": enchant(paint("#fff5dc", "#f2a748", "#a8541c", "#38200c"), [say("door-open", "center", 0.45), say("weave-hold", "center", 0.45, { at: 500 }), say("door-close", "center", 0.6, { at: 1400 })], [
     figure("house", "center", 1.5, 3200, { stands: "ground", motion: "close" }),
