@@ -7,6 +7,7 @@ import type { EffectPresentation, EffectStep } from "@/rules/world3d/spells/effe
 import { COMMON_SPELLS } from "@/rules/world3d/spells/common-presentations";
 import { findFrontMs, findFrontTime, scheduleEffect } from "@/rules/world3d/spells/effect-timing";
 import { chooseSteps, findPresentation, type ShownFacts } from "@/rules/world3d/spells/find-presentation";
+import { PILLAR_FALLS } from "@/rules/world3d/spells/presentation-parts";
 import { buildCasting, findSchoolLook } from "@/rules/world3d/spells/school-casting";
 import { SPELL_SCHOOLS } from "@/rules/world3d/spells/spell-schools";
 import { findSpatialProfile, PROFILED_SPELLS } from "@/rules/world3d/spells/spatial-profile";
@@ -145,7 +146,7 @@ describe("фронт хвилі", () => {
   it.each(["flame-strike", "moonbeam"])("стовп %s торкається землі разом із числом, а не після нього", (spell) => {
     const { steps, windupMs } = findSpellPresentation("RULES_2014", spell)!;
     const column = steps.find((step) => step.kind === "cloud" && (step.look === "pillar" || step.look === "shaft"))!;
-    expect(column).toMatchObject({ from: "start", at: 0, opensMs: windupMs });
+    expect(column).toMatchObject({ from: "start", at: windupMs - PILLAR_FALLS, opensMs: PILLAR_FALLS });
     expect(findFrontMs(steps, 1)).toBe(0);
   });
 

@@ -22,7 +22,8 @@ export type FlightStep = Condition & {
   /// Кожен кубик кидка — окремий снаряд у ту саму ціль.
   isPerDie?: boolean;
   /// back — у зворотний бік: після дотику іскра летить від цілі в долоню. crossings — скільки разів перелетить (1 — лише назад, 3 — назад, знову туди й назад); на час дотику не впливає.
-  course?: "back"; crossings?: number;
+  /// fall — лише для head "stream": полумʼя падає на ціль згори, а не летить з руки. Час падіння міряє відстань до заклинача, тож став minMs і maxMs однаковими.
+  course?: "back" | "fall"; crossings?: number;
   /// head "drops" — дві краплі рідини, що дорогою зливаються в одну; width — радіус краплі в метрах.
   /// Лише для head "stream": суцільний обʼємний струмінь від руки до цілі, width — його товщина в метрах, tailMs — скільки горить після дотику. Типово bright.
   burns?: FlameMatter;
@@ -62,8 +63,8 @@ export type CrystalsStep = Moment & Condition & { kind: "crystals"; opensMs: num
 export type WashStep = Moment & Condition & Place & { kind: "wash"; look: "scorch" | "frost" | "light" | "ring" | "roots" | "slick" | "dust" | "blown" | "pool" | "maze" | "cracks"; meters: number | null; opensMs?: number };
 export type FlashStep = Moment & Condition & Place & { kind: "flash"; strength: number; meters: number };
 export type VortexStep = Moment & Condition & { kind: "vortex"; place: "source" | "center" | "targets"; turn: 1 | -1 };
-/// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником. isStruckSide — згори видно лише той бік кокона, куди прийшов удар.
-export type FacetStep = Moment & { kind: "facet"; size: number; isWhole?: boolean; isStruckSide?: boolean };
+/// isWhole — цілий кокон навколо тіла, інакше грань між заклиначем і нападником.
+export type FacetStep = Moment & { kind: "facet"; size: number; isWhole?: boolean };
 export type WeaveStep = Moment & { kind: "weave" };
 export type SeamStep = Moment & { kind: "seam" };
 export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: boolean };

@@ -12,13 +12,16 @@ const JET_SCALE = 1.5;
 /// Струмінь входить у фігуру, але не закриває обличчя.
 const SINKS_SHARE = 0.72;
 
-/// Суцільний струмінь полумʼя від руки до цілі: рветься вперед, тримається, а тоді розпадається на клапті.
+/// Скільки метрів над ціллю видно, як падає полумʼя згори.
+const FALLS_FROM = { x: 0.7, y: -3.6 };
+
+/// Суцільний струмінь полумʼя від руки до цілі, а з course "fall" — згори просто на неї: рветься вперед, тримається, а тоді розпадається на клапті.
 export const paintStream: StepPainter<"flight"> = (step, show, seed) => {
   const { source, presentation: { palette } } = show, burns = step.burns ?? "bright", noise = buildNoise(seed);
   if (!source) return [];
-  const start = findHand(show, source);
+  const hand = findHand(show, source), isFalling = step.course === "fall";
   return listGoals(step, show).map((goal, index): Painting => {
-    const whole = measure(start, goal) || 1, length = Math.max(whole * 0.3, whole - (goal.radius ?? 0) * SINKS_SHARE), way = { x: (goal.x - start.x) / whole, y: (goal.y - start.y) / whole }, angle = Math.atan2(way.y, way.x);
+    const start = isFalling ? { x: goal.x + FALLS_FROM.x, y: goal.y + FALLS_FROM.y } : hand, whole = measure(start, goal) || 1, length = Math.max(whole * 0.3, whole - (goal.radius ?? 0) * SINKS_SHARE), way = { x: (goal.x - start.x) / whole, y: (goal.y - start.y) / whole }, angle = Math.atan2(way.y, way.x);
     const flightMs = Math.max(60, findFlightMs(step, measure(source, goal))), lasts = flightMs + step.tailMs, random = createRandom(seed + index);
     const licks = Array.from({ length: Math.min(34, Math.round(length * 3.2)) }, () => ({ along: random(), side: random() < 0.5 ? -1 : 1, lean: 0.2 + random() * 0.55, size: 3.4 + random() * 3.4, late: random() * LICK_MS }));
     const findSpine = (along: number, ms: number) => (noise(along * 0.75 - ms / 230, index * 5 + 3) - 0.5) * 0.36 * smooth(0, 0.9, along) * smooth(length + 0.2, length - 0.9, along);
@@ -54,7 +57,7 @@ export const paintStream: StepPainter<"flight"> = (step, show, seed) => {
           drawTongue(ctx, { ...place(root + age * 0.3, findSpine(root, ms) + side * width * 0.2), angle: angle + side * lean * (0.6 + age * 0.6), size: width * size * (0.7 + age * 0.5), variant: Math.round(along * 90) + Math.floor(age * 3), alpha: smooth(0, 0.2, age) * smooth(1, 0.5, age) }, burns, palette);
         }
         if (ms < flightMs) drawTongue(ctx, { ...place(reach - width * 3, findSpine(reach, ms)), angle, size: width * 8, variant: Math.floor(ms / 60), alpha: 1 }, burns, palette);
-        drawGlow(ctx, start, mix(0.9, 0.5, burnt), palette.body, 0.45 * (1 - burnt));
+        drawGlow(ctx, isFalling ? goal : start, mix(0.9, 0.5, burnt) * (isFalling ? 2.4 * smooth(flightMs * 0.7, flightMs, ms) : 1), palette.body, 0.45 * (1 - burnt));
       },
     };
   });

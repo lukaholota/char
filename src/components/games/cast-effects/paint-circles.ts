@@ -16,9 +16,76 @@ const listArc = (centre: Spot, radius: number, from: number, to: number, parts: 
 /// Накреслене коло — випалений слід, крізь який пробивається жар. Коло довкола фігури чи аури — живі пасма, що облітають її, а не обруч.
 export const paintCircles: StepPainter<"circles"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const { palette, recipe } = show.presentation, isGround = step.form === "sigil", isBurntIn = isGround && step.place !== "source" && recipe !== "aura" && (step.isRune || step.corners > 2), lasts = step.breaksAt === undefined ? step.lasts : Math.min(step.lasts, step.breaksAt + BREAK_MS);
-  const paint = isBurntIn ? burnSigil(step, anchor, palette, createRandom(seed)) : circleWisps(step, anchor, palette, createRandom(seed));
+  const paint = isBurntIn ? burnSigil(step, anchor, palette, createRandom(seed)) : findBodyCircles(step)(step, anchor, palette, createRandom(seed));
   return { layer: isGround ? "ground" : findBodyLayer(anchor), startsAt: anchor.startsAt, lasts, paint };
 });
+
+type DrawCircles = (step: CirclesStep, anchor: Anchor, palette: EffectPalette, random: () => number) => CirclesPaint;
+const findBodyCircles = ({ form, corners, place }: CirclesStep): DrawCircles => {
+  if (form === "crown") return corners > 2 ? closeThorns : floatHalo;
+  return form === "wrap" && place !== "center" ? climbBody : circleWisps;
+};
+
+const THORN_PARTS = 9;
+/// Прокляття стискається довкола жертви терням із рівно стількома вістрями, скільки в корони кутів: трикутник і квадрат різні й без кольору.
+const closeThorns: DrawCircles = (step, anchor, palette, random) => {
+  const { corners } = step, tilt = -Math.PI / 2, hot = listHotColors(palette), bend = corners === 3 ? 0.62 : 0.8, wild = Array.from({ length: corners }, () => 0.92 + random() * 0.16);
+  const reach = anchor.radius * (corners === 3 ? 1.95 : 1.62);
+  return (ctx, ms) => {
+    const closed = easeOut(ms / 420), shown = fadeInOut(ms, step.lasts, 140, step.lasts * 0.35), far = reach * mix(1.7, 1, closed) * (1 + 0.025 * Math.sin(ms / 210)), turn = tilt + (1 - closed) * 0.9;
+    const tips = wild.map((share, corner) => onArc(anchor, far * share, turn + corner / corners * FULL_TURN)), waists = wild.map((_, corner) => onArc(anchor, far * bend, turn + (corner + 0.5) / corners * FULL_TURN));
+    for (const [corner, tip] of tips.entries()) for (const waist of [waists[corner], waists[(corner + corners - 1) % corners]]) {
+      const side = Array.from({ length: THORN_PARTS + 1 }, (_, part) => {
+        const share = part / THORN_PARTS, line = { x: mix(waist.x, tip.x, share), y: mix(waist.y, tip.y, share) }, sway = Math.sin(share * 9 + ms / 190 + corner * 2) * 0.03 * far * (1 - share);
+        return { x: line.x + sway, y: line.y - sway };
+      });
+      for (let part = 0; part <= THORN_PARTS; part += 2) stampSprite(ctx, findSprite("smoke", part + corner, [palette.dark, palette.dark, palette.edge]), { ...side[part], size: far * mix(0.5, 0.2, part / THORN_PARTS), angle: part + ms / 1400, alpha: 0.6 * shown });
+      stampSprite(ctx, findSprite("mist", corner, hot), { ...side[THORN_PARTS - 2], size: far * 0.42, angle: corner + ms / 900, alpha: 0.5 * shown });
+      drawTrail(ctx, side.toReversed(), widenThin(ctx, 0.1 * anchor.radius, 2), "orb", palette, 0.75 * shown);
+    }
+    for (const tip of tips) drawGlow(ctx, tip, widenThin(ctx, far * 0.3, 9), palette.core, 0.7 * shown);
+  };
+};
+
+const HALO_PARTS = 22;
+/// Німб висить над головою: згори його видно вище обличчя сплющеним колом, що мерехтить і сіє світло вниз.
+const floatHalo: DrawCircles = (step, anchor, palette, random) => {
+  const wide = Math.max(anchor.radius * 0.62, step.radius * findBodyScale(anchor)), parts = Array.from({ length: HALO_PARTS }, random), hot = listHotColors(palette);
+  return (ctx, ms) => {
+    const shown = fadeInOut(ms, step.lasts, 260, step.lasts * 0.3), lands = easeOut(ms / 520), middle = { x: anchor.x, y: anchor.y - anchor.radius * mix(2, 1.18, lands) + Math.sin(ms / 460) * 0.03 };
+    const at = (turn: number): Spot => ({ x: middle.x + Math.cos(turn) * wide, y: middle.y + Math.sin(turn) * wide * 0.36 });
+    stampSprite(ctx, findSprite("glow", 0, [palette.edge, palette.edge]), { ...middle, size: wide * 3.4, stretch: 0.6, alpha: 0.5 * shown, isGlow: true });
+    for (const [part, roll] of parts.entries()) {
+      const turn = (part + roll * 0.7) / HALO_PARTS * FULL_TURN + ms / 2600, glint = 0.55 + 0.45 * Math.sin(ms / 140 + roll * 20);
+      stampSprite(ctx, findSprite("mist", part, hot), { ...at(turn), size: wide * (0.34 + roll * 0.26), stretch: 0.6, angle: turn + Math.PI / 2, alpha: 0.65 * glint * shown });
+    }
+    for (let arc = 0; arc < 5; arc++) {
+      const from = arc / 5 * FULL_TURN + ms / 1100 + parts[arc], long = 0.7 + parts[arc + 5] * 0.6;
+      drawTrail(ctx, Array.from({ length: 9 }, (_, part) => at(from - part / 8 * long)), widenThin(ctx, wide * 0.15, 2.2), "orb", palette, 0.85 * shown);
+    }
+  };
+};
+
+const CLIMB_PARTS = 20, CLIMB_MS = 820;
+/// Чари обвивають тіло знизу вгору: пасмо виходить з-під ніг, огинає фігуру й тане над головою.
+const climbBody: DrawCircles = (step, anchor, palette, random) => {
+  const reach = anchor.radius * 1.22, hot = listHotColors(palette), streams = Array.from({ length: step.count + 1 }, (_, index) => ({ turn: index / (step.count + 1) * FULL_TURN + random() * 0.8, late: index * 170 + random() * 90, wide: 0.92 + random() * 0.2 }));
+  return (ctx, ms) => {
+    const ends = smooth(step.lasts, step.lasts * 0.72, ms);
+    for (const { turn, late, wide } of streams) {
+      const age = ms - late, head = age / CLIMB_MS;
+      if (age <= 0) continue;
+      const at = (share: number): Spot => {
+        const up = Math.min(1.25, Math.max(0, share)), slim = mix(1.18, 0.5, up) * wide;
+        return { x: anchor.x + Math.cos(turn + up * 5.2) * reach * slim, y: anchor.y + Math.sin(turn + up * 5.2) * reach * slim * 0.72 + anchor.radius * mix(0.62, -1.15, up) };
+      };
+      const stream = Array.from({ length: CLIMB_PARTS + 1 }, (_, part) => at(head - part / CLIMB_PARTS * 0.72)), left = ends * smooth(2, 1.25, head);
+      for (let part = 1; part <= CLIMB_PARTS; part += 3) stampSprite(ctx, findSprite("mist", part, hot), { ...stream[part], size: anchor.radius * (0.36 + part / CLIMB_PARTS * 0.5), angle: part + turn, alpha: 0.5 * left * (1 - part / CLIMB_PARTS) });
+      drawTrail(ctx, stream, widenThin(ctx, anchor.radius * 0.13, 2.4), "orb", palette, 0.9 * left);
+      if (head < 1.25) drawGlow(ctx, stream[0], widenThin(ctx, anchor.radius * 0.5, 9), palette.core, 0.8 * left);
+    }
+  };
+};
 
 const WISP_PARTS = 18;
 const MOST_WISP_METERS = 0.2;

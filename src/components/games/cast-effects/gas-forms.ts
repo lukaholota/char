@@ -8,13 +8,18 @@ const FULL_TURN = Math.PI * 2;
 /// Клуб від середини хмари: де він, як далеко до краю (0…1), яким боком і скільки секунд живе.
 interface Seat extends Spot { far: number; reach: number; turn: number; late: number; speed: number; chance: number; towards: number; opened: number }
 interface Drift extends Spot { angle: number; size?: number; stretch?: number; alpha?: number }
-interface GasNature { darkens?: number; heat?: number; hasFaces?: boolean; move: (seat: Seat) => Drift }
+/// isWhole — вся маса рушає разом, а не народжується слідом за хвилею.
+interface GasNature { isWhole?: boolean; darkens?: number; heat?: number; hasFaces?: boolean; move: (seat: Seat) => Drift }
 
 const rotate = ({ x, y }: Spot, turn: number): Spot => ({ x: x * Math.cos(turn) - y * Math.sin(turn), y: x * Math.sin(turn) + y * Math.cos(turn) });
 const wrap = (share: number) => share - Math.floor(share);
 
-/// Норови ті самі, що й у просторі: вал котиться краєм, сувої загортаються, пара дихає зі щілин, протяг біжить смугами.
-export const GAS_NATURES: Record<GasForm, GasNature> = {
+/// Мряка, що йде від тіла до тіла, і вікно в нічне небо — не клуби над зоною: у них власні живописці.
+export type LoneGas = "creep" | "window";
+export type HeapedGas = Exclude<GasForm, LoneGas>;
+
+/// Норови ті самі, що й у просторі: вал котиться краєм, маса здіймається куполами, пара дихає зі щілин, протяг біжить смугами.
+export const GAS_NATURES: Record<HeapedGas, GasNature> = {
   heap: { move: ({ x, y, late, speed, turn, chance }) => ({ ...rotate({ x, y }, late * 0.08 * speed), angle: chance * 1.4 + Math.sin(late * 0.4 + turn) * 0.3 }) },
   bank: {
     move: ({ x, y, far, turn, late, speed, opened }) => {
@@ -22,10 +27,17 @@ export const GAS_NATURES: Record<GasForm, GasNature> = {
       return { x: x * out, y: y * out, angle: turn + Math.PI / 2 + Math.sin(late * 0.7 + turn * 3) * 0.2, size: mix(0.7, 1.25, far ** 2), stretch: 0.62, alpha: mix(0.5, 1.15, far ** 2) };
     },
   },
-  curl: {
-    move: ({ x, y, far, late, chance }) => {
-      const spot = rotate({ x, y }, late * 0.5 * (1.25 - far) + (1 - far) * 1.8), arm = 0.5 + 0.5 * Math.cos(Math.atan2(spot.y, spot.x) * 2 + Math.log(Math.max(far, 0.12)) * 3.4 - late * 0.6);
-      return { ...spot, angle: Math.atan2(spot.y, spot.x) + Math.PI / 2 - 0.35, size: mix(0.75, 1.1, far) * (0.9 + chance * 0.2), stretch: 0.46, alpha: mix(0.35, 1.3, arm) };
+  seethe: {
+    move: ({ x, y, late, speed, turn, chance }) => {
+      const dome = Math.sin(Math.PI * wrap(late * 0.11 * (1 + chance * 0.5) + turn * 1.7 + chance * 3)) ** 0.7;
+      return { ...rotate({ x, y: y - dome * LIFT * 0.55 }, late * 0.03 * speed), angle: chance * 1.6 + late * 0.06 * speed, size: mix(0.72, 1.3, dome), alpha: mix(0.75, 1.3, dome) };
+    },
+  },
+  surge: {
+    darkens: 0.85, isWhole: true,
+    move: ({ far, turn, late, reach, chance, opened }) => {
+      const isRoll = chance > -0.28, out = reach * opened * (isRoll ? mix(0.8, 1.06, far) : far * 0.8), heave = 0.5 + 0.5 * Math.sin(late * 2.4 + turn * 5 + chance * 6);
+      return { x: Math.cos(turn) * out, y: Math.sin(turn) * out - (isRoll ? heave * LIFT * 0.5 : 0), angle: turn + Math.PI / 2 + late * 0.5, size: (isRoll ? mix(0.8, 1.2, heave) : 0.9) * mix(0.5, 1, opened), stretch: 0.8, alpha: isRoll ? 1.25 : 0.4 };
     },
   },
   steam: {

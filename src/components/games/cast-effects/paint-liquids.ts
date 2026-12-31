@@ -2,6 +2,7 @@ import type { CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { buildNoise, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, type EffectPalette } from "./effect-brushes";
 import { LIFT } from "./draw-solid";
+import { planMire } from "./paint-mire";
 import { planBreaker, planRollers, planWhirlpool } from "./paint-waves";
 import { easeOut, findAnchors, findBodyLayer, findBodyScale, findHand, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
 
@@ -147,7 +148,7 @@ function planBubble({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
 const FORMS: Record<LiquidStep["form"], { layer?: PaintLayer; plan: (pour: Pour) => LiquidDrawer }> = {
   pool: { layer: "ground", plan: planPool }, crown: { plan: planCrown }, stream: { layer: "air", plan: planStream },
   jets: { layer: "air", plan: planJets }, runs: { plan: planRuns }, bubble: { plan: planBubble }, globe: { layer: "air", plan: planGlobe },
-  whirlpool: { layer: "ground", plan: planWhirlpool }, breaker: { layer: "air", plan: planBreaker }, roller: { layer: "air", plan: planRollers },
+  whirlpool: { layer: "ground", plan: planWhirlpool }, breaker: { layer: "air", plan: planBreaker }, roller: { layer: "air", plan: planRollers }, mire: { layer: "ground", plan: planMire },
 };
 
 /// Велика куля води згори: темний заломлений край, просвічена середина, світляна пляма на землі навпроти блику.

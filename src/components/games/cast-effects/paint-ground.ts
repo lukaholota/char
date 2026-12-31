@@ -6,6 +6,7 @@ import { drawSolid } from "./draw-solid";
 import { drawLeaf } from "./chips";
 import { drawSheet } from "./light-shapes";
 import { drawShard, SHARD_PALETTES } from "./shards";
+import { drawGlassDome, drawGlassStrip } from "./paint-glass";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, hasCloud, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
@@ -547,7 +548,7 @@ function drawRock(ctx: CanvasRenderingContext2D, { x, y, size, turn }: Spot & { 
   drawGlow(ctx, { x, y }, size * 1.7, palette.body, 0.5 * alpha);
 }
 
-type SurfaceStep = StepOf<"surface">;
+export type SurfaceStep = StepOf<"surface">;
 
 /// Скло навколо фігури лишає її видимою: читаються самі краї.
 /// Стіна згори — це товста смуга з тінню від висоти, купол — круг із бліком, плита лежить пласко.
@@ -556,8 +557,8 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
   const line = !isBody && show.field?.shape === "line" ? show.field : null, field = step.form === "upright" ? line : null, scale = isBody ? anchor.radius / 0.5 : 1;
   const parts = Array.from({ length: step.count }, (_, index) => ({ turn: step.turn + index / step.count * Math.PI * 2, variant: Math.floor(random() * 4), shift: random() }));
   const paint = (ctx: CanvasRenderingContext2D, ms: number) => {
-    const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * Math.min(1, step.opacity + 0.25);
-    if (step.form === "dome") return drawDome(ctx, anchor, step.radius * scale * mix(0.4, 1, opened), step, palette, shown, ms);
+    const opened = easeOut(ms / Math.min(600, step.lasts * 0.35)), shown = fadeInOut(ms, step.lasts, 200, Math.min(700, step.lasts * 0.35)) * (step.look === "glass" ? 1 : Math.min(1, step.opacity + 0.25));
+    if (step.form === "dome") return (step.look === "glass" ? drawGlassDome : drawDome)(ctx, anchor, (step.radius || step.width / 2) * scale * mix(0.4, 1, opened), step, palette, shown, ms);
     if (isBody && step.form === "upright" && (step.look === "rock" || step.radius * scale < anchor.radius)) return wrapBody(ctx, anchor, step, palette, shown, opened, ms);
     if (field) return drawWallStrip(ctx, field.origin, { ...step, width: field.meters * opened }, field.angle, palette, shown, ms, 0);
     for (const { turn, variant } of parts) {
@@ -582,7 +583,7 @@ function drawTornSoil(ctx: CanvasRenderingContext2D, middle: Spot, { across, dee
   }
 }
 
-const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", pane: "glow" } as const;
+const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", pane: "glow", glass: "glow" } as const;
 
 const CRUSTS = 17;
 /// Камʼяна шкіра наростає брилками різного розміру по краю фігури, з просвітами: рівне коло тулило б вінок, а не камінь.
@@ -611,6 +612,7 @@ function wrapBody(ctx: CanvasRenderingContext2D, anchor: Anchor, { look, tint, t
 const RIM_HEIGHT = 0.12;
 function drawWallStrip(ctx: CanvasRenderingContext2D, start: Spot, step: SurfaceStep, angle: number, palette: EffectPalette, alpha: number, ms: number, variant: number, depth = 0.34 + step.height * 0.08): void {
   const { width, height, look } = step, tint = palette[step.tint], trim = palette[step.trim], isMatter = look === "rock" || look === "cloth", isLoose = look === "weave" || look === "murk", clear = look !== "pane" || step.place === "center" ? 1 : height ? 0.45 : 0.15;
+  if (look === "glass") return drawGlassStrip(ctx, start, { width, tall: height }, angle, { tint, trim, palette }, alpha, ms, variant);
   /// Низенька завіса — це вінець прозорого полотна: згори від нього лишається сама ясна лінія.
   if (height > 0 && height <= RIM_HEIGHT) return strokeGlowLine(ctx, [[start, { x: start.x + Math.cos(angle) * width, y: start.y + Math.sin(angle) * width }]], { width: widenThin(ctx, 0.05, 1.4), palette: { ...palette, core: trim }, alpha });
   ctx.save();

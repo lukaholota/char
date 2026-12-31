@@ -55,6 +55,47 @@ export const carveHorse = (ctx: Ctx, { stir }: BodyPose) => {
 };
 
 /// Клинок вістрям уздовж +x: дві грані, діл, гарда й руківʼя.
+const carveShaft = (ctx: Ctx) => {
+  carveTube(ctx, [[-0.86, 0], [-0.1, 0.01], [0.62, 0]], [0.09, 0.075], 0.5);
+  pressDark(ctx, () => { for (let wrap = 0; wrap < 6; wrap++) carveTube(ctx, [[-0.5 - wrap * 0.06, -0.045], [-0.525 - wrap * 0.06, 0.045]], [0.016, 0.016], 0.2); });
+  carveMound(ctx, [-0.87, 0], [0.08, 0.08], 0.95);
+};
+
+/// Молот: важка голова впоперек держака, з темними пасками окуття.
+export const carveHammer = (ctx: Ctx) => {
+  carveShaft(ctx);
+  carveTube(ctx, [[0.66, -0.4], [0.66, 0], [0.66, 0.4]], [0.36, 0.36], 0.8);
+  for (const side of SIDES) carveTube(ctx, [[0.48, side * 0.42], [0.84, side * 0.42]], [0.12, 0.12], 1);
+  pressDark(ctx, () => { for (const side of SIDES) carveTube(ctx, [[0.5, side * 0.26], [0.82, side * 0.26]], [0.03, 0.03], 0.25); });
+  carveMound(ctx, [0.66, 0], [0.12, 0.12], 1);
+};
+
+export const carveScythe = (ctx: Ctx) => {
+  carveShaft(ctx);
+  carveTube(ctx, [[0.6, 0.06], [0.74, -0.2], [0.66, -0.55], [0.36, -0.86]], [0.22, 0.012], 0.95);
+  pressDark(ctx, () => carveTube(ctx, [[0.62, -0.04], [0.68, -0.26], [0.58, -0.54]], [0.03, 0.01], 0.4));
+  carveMound(ctx, [0.6, 0.02], [0.11, 0.11], 0.85);
+};
+
+const WORM_RINGS = 11, WORM_TEETH = 11;
+/// Кільчастий хробак вигинається з нори: тулуб товщає до голови, а вона — кругла паща з зубами по колу.
+export const carveWorm = (ctx: Ctx, { stir, open }: BodyPose) => {
+  const long = mix(0.3, 1.08, open), at = (share: number): At => [-0.72 + long * share, Math.sin(share * 3.4) * 0.17 + stir * 0.1 * share];
+  pressDark(ctx, () => carveMound(ctx, [-0.74, 0], [0.24, 0.3], 0.05));
+  for (let ring = 0; ring < WORM_RINGS; ring++) {
+    const share = ring / WORM_RINGS, wide = mix(0.2, 0.3, share);
+    pressDark(ctx, () => carveMound(ctx, at(share + 0.045), [0.075, wide * 1.02], 0.12));
+    carveMound(ctx, at(share), [0.085, wide], mix(0.5, 0.92, share));
+  }
+  const [x, y] = at(1), jaws = mix(0.12, 0.27, open);
+  carveMound(ctx, [x, y], [0.32, 0.35], 0.98);
+  pressDark(ctx, () => carveDisc(ctx, [x + 0.05, y], [jaws, jaws * 1.05], 0.03));
+  for (let tooth = 0; tooth < WORM_TEETH; tooth++) {
+    const turn = tooth / WORM_TEETH * Math.PI * 2, reach = (far: number): At => [x + 0.05 + Math.cos(turn) * jaws * far, y + Math.sin(turn) * jaws * 1.05 * far];
+    carveSpike(ctx, reach(1.08), reach(tooth % 2 ? 0.42 : 0.56), 0.075, 1);
+  }
+};
+
 export const carveSword = (ctx: Ctx) => {
   const blade: readonly At[] = [[-0.3, 0.085], [0.62, 0.07], [0.96, 0]];
   for (const [side, height] of [[-1, 0.98], [1, 0.56]] as const) {

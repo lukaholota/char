@@ -2,7 +2,7 @@ import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { LIFT } from "./draw-solid";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
-import { drawFaces, drawHeat, GAS_NATURES } from "./gas-forms";
+import { drawFaces, drawHeat, GAS_NATURES, type HeapedGas } from "./gas-forms";
 import type { Cloud, CloudDrawer } from "./paint-clouds";
 import { easeOut, fadeInOut, listHotColors, listLobes, widenThin } from "./painting";
 
@@ -93,7 +93,7 @@ const GAS_LAYERS = [
 
 /// Випари лежать шарами: нижній важкий і темний, верхні пасма світліші й повзуть кожне у свій бік.
 export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette: bright, density, isOver, towards }) => {
-  const { lasts, opensMs, tall = 1.5, glow = 0, swirl } = step, { centre } = field, late = ms / 1000, nature = GAS_NATURES[step.form ?? "heap"], sinks = nature.darkens ?? 0, reach = (field.meters ?? 1) / (field.shape === "circle" ? 1 : 2);
+  const { lasts, opensMs, tall = 1.5, glow = 0, swirl } = step, { centre } = field, late = ms / 1000, nature = GAS_NATURES[(step.form ?? "heap") as HeapedGas], sinks = nature.darkens ?? 0, reach = (field.meters ?? 1) / (field.shape === "circle" ? 1 : 2);
   const palette = sinks ? { ...bright, core: mixColors(bright.edge, bright.dark, sinks * 0.5), body: mixColors(bright.edge, bright.dark, sinks), edge: mixColors(bright.edge, bright.dark, 0.5 + sinks * 0.5) } : bright, opened = easeOut(ms / opensMs), shownAll = fadeInOut(ms, lasts, opensMs, lasts * 0.35) * density;
   const layers = [[mixColors(palette.dark, "#000000", 0.2), palette.dark, mixColors(palette.dark, palette.edge, 0.6)], [mixColors(palette.dark, palette.edge, 0.5), palette.edge, palette.body], [palette.edge, mixColors(palette.body, palette.core, 0.3), palette.core]];
   if (!isOver) for (const lobe of listLobes(field)) drawShade(ctx, lobe, lobe.across * 1.1, palette.dark, 0.32 * lobe.share * fadeInOut(ms, lasts, opensMs, lasts * 0.35) * density);
@@ -101,7 +101,7 @@ export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette: bri
     if (isOver && layer === 0) return;
     for (const [index, puff] of puffs.entries()) {
       if (layer === 2 && index % 2) continue;
-      const age = ms - puff.bornAt * (0.8 + layer * 0.25);
+      const bornAt = nature.isWhole ? 0 : puff.bornAt, age = ms - bornAt * (0.8 + layer * 0.25);
       if (age <= 0) continue;
       /// Край рветься: одні клуби виповзають за межу, інші не доходять до неї.
       const ragged = 1 + 0.16 * Math.sin(puff.turn * 3 + layer) * puff.share, [dx, dy] = [(puff.x - centre.x) * ragged, (puff.y - centre.y) * ragged];
@@ -110,7 +110,7 @@ export const drawGas: CloudDrawer = (ctx, ms, { step, field, puffs, palette: bri
       stampSprite(ctx, findSprite(layer ? "mist" : "smoke", puff.variant + layer, layers[layer]), {
         x: centre.x + moved.x + drift.x, y: centre.y + moved.y + drift.y - up * tall * LIFT,
         size: puff.size * size * (0.55 + 0.5 * easeOut(age / 900)) * (moved.size ?? 1), stretch: stretch * (moved.stretch ?? 1), angle: moved.angle,
-        alpha: alpha * density * (moved.alpha ?? 1) * fadeInOut(age, lasts - puff.bornAt - puff.variant * lasts * 0.05, 420, lasts * 0.35) * (0.8 + 0.2 * Math.sin(late * 1.3 + puff.turn * 4)),
+        alpha: alpha * density * (moved.alpha ?? 1) * fadeInOut(age, lasts - bornAt - puff.variant * lasts * 0.05, 420, lasts * 0.35) * (0.8 + 0.2 * Math.sin(late * 1.3 + puff.turn * 4)),
       });
     }
   });
@@ -125,7 +125,7 @@ const RAY_SOFTNESS = 7;
 const MOTES = 22;
 
 /// Світло падає навскоси: мʼякі промені стоять над освітленою плямою, у них висить порох.
-export const drawShaft: CloudDrawer = (ctx, ms, { step, field, puffs, palette, density, isOver }) => {
+export const drawSunbeam: CloudDrawer = (ctx, ms, { step, field, puffs, palette, density, isOver }) => {
   const { lasts, opensMs, tall = 6, lean = 0 } = step, { centre } = field, reach = field.meters ?? 1, shown = density * smooth(0, opensMs, ms) * smooth(lasts, lasts * 0.6, ms), landed = easeOut(ms / opensMs);
   const long = Math.min(tall * LIFT * 0.75, reach * 4.4), top = { x: centre.x + Math.max(lean, reach * 0.5) * 1.4, y: centre.y - long };
   if (!isOver) {

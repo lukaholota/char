@@ -1,28 +1,38 @@
 import type { CastMark, CastShow, Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
-import { drawShade, smooth } from "./effect-brushes";
+import { drawShade, findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
 import { LIFT } from "./draw-solid";
 import { copyToken } from "./paint-doubles";
-import { findAnchors, findBodyScale, type Painting, type StepPainter } from "./painting";
+import { findAnchors, findBodyScale, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+
+type ReactStep = StepOf<"react">;
 
 const FULL_TURN = Math.PI * 2;
 const FLINCH = { after: 60, lasts: 330, meters: 0.17 };
 const SHAKE = { every: 190, meters: 0.075, turns: [1.2, -1.9] };
 
 /// Саму фігуру показ не рухає: її вигляд здригається зверху, а жетон під ним лишається на своєму місці.
-export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(step, show).map((anchor): Painting => {
-  if (step.motion === "freeze") return { layer: "top", startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawStillness(ctx, anchor, smooth(0, 140, ms) * smooth(step.lasts, step.lasts - 400, ms)) };
-  if (step.motion === "vanish") return paintVanish(show, anchor, step.course ?? "up", step.lasts);
-  if (step.motion === "lift") return paintLift(show, anchor, step.strength, step.lasts);
-  const kick = SHAKE.meters * step.strength * findBodyScale(anchor), away = findWay(show, anchor);
-  return step.motion === "flinch" ? paintFlinch(show, anchor, anchor.startsAt, step.strength) : {
-    layer: "top", startsAt: anchor.startsAt, lasts: step.lasts,
+export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(step, show).map((anchor) => REACTIONS[step.motion](step, show, anchor));
+
+const REACTIONS: Record<ReactStep["motion"], (step: ReactStep, show: CastShow, anchor: Anchor) => Painting> = {
+  freeze: ({ lasts }, _show, anchor) => ({ layer: "top", startsAt: anchor.startsAt, lasts, paint: (ctx, ms) => drawStillness(ctx, anchor, smooth(0, 140, ms) * smooth(lasts, lasts - 400, ms)) }),
+  vanish: ({ course, lasts }, show, anchor) => paintVanish(show, anchor, course ?? "up", lasts),
+  lift: ({ strength, lasts }, show, anchor) => paintLift(show, anchor, strength, lasts),
+  sink: ({ strength, lasts }, show, anchor) => paintSink(show, anchor, strength, lasts),
+  flinch: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength),
+  shake: paintShake,
+};
+
+function paintShake({ strength, lasts }: ReactStep, show: CastShow, anchor: Anchor): Painting {
+  const kick = SHAKE.meters * strength * findBodyScale(anchor), away = findWay(show, anchor);
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {
-      const beat = Math.floor(ms / SHAKE.every), far = kick * (1 - smooth(0.35, 1, ms % SHAKE.every / SHAKE.every)) * smooth(step.lasts, step.lasts * 0.5, ms), turn = away + SHAKE.turns[beat % 2];
+      const beat = Math.floor(ms / SHAKE.every), far = kick * (1 - smooth(0.35, 1, ms % SHAKE.every / SHAKE.every)) * smooth(lasts, lasts * 0.5, ms), turn = away + SHAKE.turns[beat % 2];
       drawShifted(ctx, show, anchor, { x: Math.cos(turn) * far, y: Math.sin(turn) * far });
     },
   };
-});
+}
 
 const BITS = 7;
 const CRUMBLES_MS = 700;
@@ -90,6 +100,39 @@ function paintLift(show: CastShow, anchor: ReturnType<typeof findAnchors>[number
       ctx.translate(x + sway, y - up * LIFT * 0.6);
       ctx.rotate(sway * 0.8);
       drawToken(ctx, radius * (1 + up * 0.22), show.presentation.palette);
+      ctx.restore();
+    },
+  };
+}
+
+const SINKS_MS = 900;
+/// Затягнутий у воду чи багно: жетон меншає й темніє, край поринає в речовину, а під кінець фігура виринає.
+function paintSink(show: CastShow, anchor: Anchor, meters: number, lasts: number): Painting {
+  const { x, y, radius } = anchor, drawToken = copyToken(anchor), { palette } = show.presentation, most = Math.min(1, meters * 1.6);
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
+    paint: (ctx, ms) => {
+      const down = most * smooth(0, SINKS_MS, ms) * smooth(lasts, lasts - SINKS_MS * 0.7, ms), sway = Math.sin(ms / 380) * 0.05 * down;
+      if (down < 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.04, 0, FULL_TURN);
+      ctx.fillStyle = mixColors(palette.dark, palette.edge, 0.3);
+      ctx.globalAlpha *= smooth(0, 0.2, down);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(sway, down * radius * 0.12);
+      ctx.rotate(sway);
+      drawToken(ctx, radius * (1 - down * 0.24), palette);
+      ctx.restore();
+      drawShade(ctx, { x: 0, y: radius * 0.75 }, radius * 2.1, palette.dark, 0.75 * down);
+      for (let ripple = 0; ripple < 3; ripple++) {
+        const life = (ms / 1500 + ripple / 3) % 1;
+        stampSprite(ctx, findSprite("ring", ripple, [palette.edge, palette.body]), { x: 0, y: 0, size: radius * mix(1.9, 3.1, life), angle: ripple * 2, alpha: 0.5 * down * Math.sin(Math.PI * life) });
+      }
       ctx.restore();
     },
   };

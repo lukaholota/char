@@ -1,7 +1,7 @@
 import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { LIFT } from "./draw-solid";
-import { buildNoise, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, tracePath } from "./effect-brushes";
+import { buildNoise, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawFilm, traceRing, type LiquidDrawer, type Pour } from "./paint-liquids";
 import { easeOut, widenThin } from "./painting";
 
@@ -61,6 +61,26 @@ export function planRollers(pour: Pour): LiquidDrawer {
   }));
 }
 
+const listCrestLayers = ({ dark, edge, body, core }: EffectPalette) => [
+  { deep: 0.16, size: 0.75, colors: [dark, dark, edge], alpha: 0.6 }, { deep: 0.45, size: 0.65, colors: [edge, body], alpha: 0.5 }, { deep: 0.72, size: 0.5, colors: [body, core], alpha: 0.5 },
+];
+/// Вода здіймається по спині хвилі до гребеня: короткі уривчасті пасма, а не лінії вздовж усього валу.
+function drawFlow(ctx: CanvasRenderingContext2D, lip: readonly { share: number; front: number; back: number }[], place: (share: number, deep: number) => Spot, color: string, width: number, alpha: number, beat: number): void {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  const base = ctx.globalAlpha * alpha;
+  for (const [part, { share, front, back }] of lip.entries()) {
+    const life = (beat * (0.8 + part * 0.37 % 0.5) + part * 0.618) % 1, from = mix(back, front, life * 0.8), to = mix(back, front, Math.min(1, life * 0.8 + 0.24));
+    ctx.globalAlpha = base * Math.sin(Math.PI * life);
+    ctx.beginPath();
+    tracePath(ctx, [place(share, from), place(share + 0.01, (from + to) / 2), place(share, to)]);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 const CREST_PARTS = 34;
 const FALLS_MS = 700;
 /// Згори хвиля — темна спина, ясний гребінь і піна, що падає вперед себе.
@@ -77,21 +97,15 @@ function drawCrests({ step, seed, matter }: Pour, crests: readonly Crest[]): Liq
       return { share, front: thick * (0.5 + wave * 0.7) * slim, back: -thick * (0.75 + wave * 0.3) * slim };
     });
     drawShade(ctx, place(0, thick), half * 1.2, "#000000", 0.25 * shown);
-    drawFilm(ctx, [[...lip.map(({ share, front }) => place(share * half, front)), ...lip.toReversed().map(({ share, back }) => place(share * half, back))]], tall * 0.07, matter(shown, 1));
-    ctx.save();
-    ctx.lineCap = ctx.lineJoin = "round";
-    for (const [deep, wide, color, alpha] of [[0.35, 0.2, palette.dark, 0.55], [0.62, 0.1, palette.body, 0.8], [0.86, 0.075, palette.core, 0.95]] as const) {
-      ctx.globalAlpha = shown * alpha;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = widenThin(ctx, thick * wide, 1.4);
-      ctx.beginPath();
-      tracePath(ctx, lip.slice(1, -1).map(({ share, front, back }) => place(share * half, mix(back, front, deep))));
-      ctx.stroke();
+    drawFilm(ctx, [[...lip.map(({ share, front }) => place(share * half, front)), ...lip.toReversed().map(({ share, back }) => place(share * half, back))]], tall * 0.05, matter(0.55 * shown, 0.3));
+    for (const { deep, size, colors, alpha } of listCrestLayers(palette)) for (const [part, { share, front, back }] of lip.entries()) {
+      const rough = noise(part * 1.9 + deep * 7, ms / 800 + index);
+      stampSprite(ctx, findSprite("mist", part, colors), { ...place(share * half, mix(back, front, deep + (rough - 0.5) * 0.25)), size: thick * size * (0.7 + rough * 0.6), stretch: 0.6, angle: ahead + Math.PI / 2 + (rough - 0.5), alpha: alpha * shown });
     }
-    ctx.restore();
-    for (const [part, { share, front }] of lip.entries()) {
-      const splash = noise(part * 2.7, ms / 260 + index);
-      stampSprite(ctx, findSprite("mist", part + index, [palette.body, palette.core]), { ...place(share * half, front + thick * (0.1 + splash * 0.35)), size: thick * (0.5 + splash + falls * 1.6), angle: part * 2.1 + ms / 900, alpha: step.foam * shown * smooth(0.25, 0.7, splash + falls * 0.5) * 0.85 });
+    drawFlow(ctx, lip, (share, deep) => place(share * half, deep), palette.core, widenThin(ctx, tall * 0.012, 0.8), shown * 0.4, ms / 520 + index);
+    for (const [part, { share, front }] of lip.entries()) for (const row of [0, 1]) {
+      const splash = noise(part * 2.7 + row * 31, ms / 260 + index);
+      stampSprite(ctx, findSprite("mist", part + row, row ? [palette.body, palette.core] : [palette.core, "#ffffff"]), { ...place(share * half, front + thick * (row ? 0.12 + splash * 0.35 : splash * 0.14 - 0.1)), size: thick * ((row ? 0.4 : 0.3) + splash * 0.7 + falls * 1.4), angle: part * 2.1 + row + ms / 900, alpha: step.foam * shown * smooth(row ? 0.3 : 0.12, 0.65, splash + falls * 0.5) });
     }
   });
 }

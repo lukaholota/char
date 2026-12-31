@@ -40,7 +40,7 @@ export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchor
 });
 
 /// Руки, крила, око й меч — частини закляття; решта — цілі істоти, яких мапа не сміє сховати.
-const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "jaw", "eye", "wings", "sword"];
+const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "jaw", "eye", "wings", "sword", "worm"];
 const isStony = (matter: BodyMatter) => matter === "stone" || matter === "plates";
 
 /// Що обіймає фігуру, мусить виступати з-під неї: ширина в її радіусах.
@@ -61,7 +61,7 @@ function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, 
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
 function findLayer({ form }: BodyStep, isAimed: boolean): PaintLayer {
-  if (form === "grasp" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword") return isAimed ? "air" : "top";
+  if (form === "grasp" || form === "jaw" || form === "eye" || form === "palm" || form === "fist" || form === "sword" || form === "worm") return isAimed ? "air" : "top";
   return "ground";
 }
 
@@ -89,10 +89,16 @@ function findPose({ form, opensMs, lasts }: BodyStep, ms: number): BodyPose {
 
 const bump = (from: number, long: number, now: number) => smooth(from, from + long * 0.4, now) * smooth(from + long, from + long * 0.5, now);
 
+/// Хробак спершу здіймається й цілиться, а тоді раз кидається на ціль.
+const WORM_BITES_AFTER_S = 1.25, WORM_LUNGE_SHARE = 0.3;
 const LUNGE_SHARE = 0.13;
 const LUNGING = ["fist", "bear", "wolf", "rat", "spider", "snake", "drake", "imp", "ogre", "skeleton", "golem", "flame", "shade"] as const;
 function lunge({ step: { form, opensMs }, spot, heading, size }: Body, ms: number): Spot {
   if (form === "sword") return { x: spot.x, y: spot.y - size * (BLADE_REACH + FALLS_FROM * (1 - Math.min(1, ms / opensMs) ** 2.6)) };
+  if (form === "worm") {
+    const bites = opensMs / 1000 + WORM_BITES_AFTER_S, far = size * (WORM_LUNGE_SHARE * bump(bites, 0.8, ms / 1000) - 0.1 * bump(bites - 0.5, 0.6, ms / 1000));
+    return { x: spot.x + Math.cos(heading) * far, y: spot.y + Math.sin(heading) * far };
+  }
   if (!LUNGING.some((known) => known === form)) return spot;
   const far = size * LUNGE_SHARE * (bump(opensMs / 1000 + 0.2, 0.75, ms / 1000) - 0.35 * bump(opensMs / 1000 - 0.05, 0.4, ms / 1000));
   return { x: spot.x + Math.cos(heading) * far, y: spot.y + Math.sin(heading) * far };

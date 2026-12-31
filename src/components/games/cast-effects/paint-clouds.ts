@@ -2,13 +2,16 @@ import { scatterField, turnPoint, type CastField, type Spot } from "@/rules/cast
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { drawBeam, drawSheet } from "./light-shapes";
+import type { LoneGas } from "./gas-forms";
 import { drawFire, drawGlow, drawShade, findSprite, mix, mixColors, smooth, SPRITE_VARIANTS, stampSprite, type EffectPalette } from "./effect-brushes";
-import { drawFunnel, drawGas, drawShaft } from "./paint-volumes";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, type Painting, type StepOf, type StepPainter } from "./painting";
+import { LONE_GASES } from "./paint-lone-gases";
+import { drawShaft } from "./paint-shafts";
+import { drawFunnel, drawGas } from "./paint-volumes";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, listHotColors, listLobes, measureArea, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type CloudStep = StepOf<"cloud">;
 interface Puff extends Spot { share: number; bornAt: number; size: number; turn: number; drift: number; variant: number }
-export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean; towards: number }
+export interface Cloud { step: CloudStep; field: CastField; puffs: Puff[]; palette: EffectPalette; density: number; isClosing: boolean; isAround: boolean; isWall: boolean; isOver: boolean; towards: number; anchor: Anchor }
 export type CloudDrawer = (ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud) => void;
 
 const MOST_PUFFS = 96;
@@ -17,7 +20,11 @@ const BODY_DENSITY = 0.6;
 /// Коротший вогонь — це вибух, довший — жар усередині хмари.
 const SMOULDERS_MS = 2500;
 
-export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor): Painting[] => {
+const isLoneGas = (form: CloudStep["form"]): form is LoneGas => form !== undefined && Object.hasOwn(LONE_GASES, form);
+
+export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => (isLoneGas(step.form) ? LONE_GASES[step.form] : paintZone)(step, show, seed);
+
+const paintZone: StepPainter<"cloud"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor): Painting[] => {
   const isBody = step.place !== "center";
   const isPocketed = !isBody && step.look === "fire" && step.meters !== null && step.lasts > SMOULDERS_MS && show.field?.shape === "circle" && step.meters < show.field.meters / 2;
   const field = findStepField(isPocketed ? null : step.meters, anchor, show, isBody);
@@ -26,7 +33,7 @@ export const paintCloud: StepPainter<"cloud"> = (step, show, seed) => findAnchor
   /// Вогонь на самому заклиначі — щит довкола фігури, а не спалах на обличчі.
   const isAround = step.place === "source" && step.look === "fire" && field !== show.field;
   const puffs = scatterPuffs(step, field, seed + anchor.index * 37).map((puff, index, all) => (isAround ? seatAround(puff, anchor, index / all.length) : isBody ? clearFace(puff, anchor) : puff));
-  const cloud: Cloud = { towards: show.towards, isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
+  const cloud: Cloud = { anchor, towards: show.towards, isOver: false, isClosing, isAround, isWall: show.isWall, step, field, puffs, palette: show.presentation.palette, density: findDensity(step.strength) };
   const layers = isBody ? [{ layer: "ground", density: 1 }, { layer: field === show.field ? "air" : findBodyLayer(anchor), density: BODY_DENSITY }] as const : [{ layer: "ground", density: 1 }, ...listVolumeTop(step.look)] as const;
   return layers.map(({ layer, density }) => ({ layer, startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => (isPocketed ? drawPockets : CLOUDS[step.look])(ctx, ms, { ...cloud, density: cloud.density * density, isOver: layer !== "ground" }) }));
 });

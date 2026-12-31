@@ -3,9 +3,11 @@ import { steerAround } from "@/components/games/cast-effects/paint-body";
 import { listShelteredAllies } from "@/components/games/cast-effects/paint-growth";
 import { measureStrokes } from "@/components/games/cast-effects/paint-signs";
 import { spillFromBodies } from "@/components/games/cast-effects/paint-spill";
+import { isWeapon } from "@/components/games/cast-effects/paint-weapons";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
+import type { EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
 import { build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
 import { PROP_FORMS, PROP_MATTERS } from "@/rules/world3d/spells/prop-forms";
@@ -14,6 +16,8 @@ import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/
 import { findSpatialProfile } from "@/rules/world3d/spells/spatial-profile";
 import type { AreaShape } from "@/rules/game-areas";
 
+const LOOK_FIELDS = ["kind", "look", "form", "head", "path", "motion", "course", "matter", "pattern", "way", "inside"];
+const FALLING_STREAM = { kind: "flight", from: "flight", at: 0, path: "straight", head: "stream", course: "fall", width: 0.4, tailMs: 300, metersPerSecond: 12, minMs: 300, maxMs: 900 } as const;
 const RULESETS = ["RULES_2014", "RULES_2024"] as const;
 const FLAT_SHAPES: Record<string, AreaShape> = { sphere: "circle", cylinder: "circle", cone: "cone", line: "line", cube: "square" };
 const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75 };
@@ -49,10 +53,35 @@ describe("малювання кроків постановки на пласкі
   });
   afterAll(() => { vi.unstubAllGlobals(); });
 
-  it("кожен вид кроку, крім піктограм, має свій малюнок", () => {
-    const kinds = new Set(RULESETS.flatMap((ruleset) => PRESENTED_SPELLS.flatMap((key) => findSpellPresentation(ruleset, key)?.steps.map(({ kind }) => kind) ?? [])));
-    kinds.delete("figure");
-    expect([...kinds].filter((kind) => !Object.hasOwn(STEP_PAINTERS, kind))).toEqual([]);
+  /// Кожне поєднання виду, вигляду й форми з даних заклять малюється саме по собі, тож пропущений вигляд не сховається за іншими кроками.
+  it("кожен вигляд і форма кроку, що є в закляттях, лишає щось на мапі", () => {
+    const looks = new Map<string, readonly [string, EffectStep]>();
+    for (const ruleset of RULESETS) for (const key of PRESENTED_SPELLS) for (const step of findSpellPresentation(ruleset, key)?.steps ?? []) {
+      if (step.kind === "figure" && !isWeapon(step.form)) continue;
+      const name = LOOK_FIELDS.map((field) => String(Reflect.get(step, field) ?? "")).join(" ");
+      if (!looks.has(name)) looks.set(name, [key, step]);
+    }
+    const fireball = buildShow("RULES_2014", "fireball"), unseen: string[] = [];
+    for (const [name, [key, step]] of looks) {
+      let strokes = 0;
+      const ctx = new Proxy(createCheckedContext(), { get: (own, call: string) => { if (["drawImage", "fill", "stroke", "fillRect", "putImageData"].includes(call)) strokes++; return Reflect.get(own, call); } });
+      try {
+        for (const { paint, lasts } of paintShow({ ...fireball, presentation: { ...fireball.presentation, steps: [{ ...step, when: undefined } as EffectStep] } })) for (const share of [0.25, 0.5, 0.8]) paint(ctx, lasts * share);
+      } catch (error) {
+        unseen.push(`${key}: ${name} — ${String(error)}`);
+      }
+      if (!strokes) unseen.push(`${key}: ${name}`);
+    }
+    expect(looks.size).toBeGreaterThan(100);
+    expect(unseen).toEqual([]);
+  }, 60_000);
+
+  it("струмінь згори падає на саму ціль, а не летить від руки", () => {
+    const show = buildShow("RULES_2014", "fireball"), xs: number[] = [];
+    const ctx = new Proxy(createCheckedContext(), { get: (own, call: string) => (["translate", "lineTo", "moveTo"].includes(call) ? (x: number) => xs.push(x) : Reflect.get(own, call)) });
+    for (const { paint, lasts } of paintShow({ ...show, presentation: { ...show.presentation, steps: [FALLING_STREAM] } })) for (const share of [0.1, 0.5, 0.9]) paint(ctx, lasts * share);
+    expect(xs.some((x) => Math.abs(x - TARGET.x) < 1)).toBe(true);
+    expect(xs.filter((x) => x > 1.5 && x < TARGET.x - 3)).toEqual([]);
   });
 
   it.each(RULESETS)("усі закляття %s малюються від початку до кінця без хибних координат", (ruleset) => {
@@ -75,8 +104,8 @@ describe("малювання кроків постановки на пласкі
     const steps = [
       ...(["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"] as const).flatMap((way) => (["grow", "pull", "tighten"] as const).map((motion) => thread(way, "targets", 3, 0.01, 1500, { motion, pulse: 1, snaps: true }))),
       ...(["split", "join", "slice", "loom", "stand", "lie"] as const).flatMap((motion) => (["solid", "shadow", "ghost"] as const).map((look) => double(look, "source", motion, [0.8, 0.2, 0], 1500, { count: 3 }))),
-      ...(["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"] as const).map((form) => pour(form, "targets", 3, 0.3, 2600, { foam: 0.5, radius: 2 })),
-      ...(["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const).map((form) => fume("center", 3, 1.9, 1500, { form })),
+      ...(["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller", "mire"] as const).map((form) => pour(form, "targets", 3, 0.3, 2600, { foam: 0.5, radius: 2 })),
+      ...(["heap", "bank", "seethe", "surge", "creep", "window", "steam", "boil", "shroud", "draft"] as const).map((form) => fume("center", 3, 1.9, 1500, { form })),
       ...(["line", "ring"] as const).map((shape) => lick("bright", "center", 20, 1.5, 0.3, 2600, { row: { shape, meters: 6 } })),
       ...(["blindfold", "scales"] as const).map((pattern) => overgrow(pattern, "body", 0.6, 1500)),
       ...(["up", "down"] as const).map((course) => react("vanish", 1, 2400, { course })),
@@ -87,17 +116,19 @@ describe("малювання кроків постановки на пласкі
       ...PLATE_SETS.map((set) => plate(set, "stone", "source", 1800)),
       ...(["insect", "leaf", "debris"] as const).flatMap((form) => (["whirl", "pass", "funnel"] as const).map((course) => swarm(form, "center", 80, 0.1, 1500, { course, whirls: 2 }))),
       ...(["rings", "spiral", "front"] as const).map((course) => wind(course, "source", 2, 0.8, 0.2, 1500)),
-      ...(["flinch", "freeze", "shake", "lift"] as const).map((motion) => react(motion, 1, 900)),
+      ...(["flinch", "freeze", "shake", "lift", "sink"] as const).map((motion) => react(motion, 1, 900)),
       flyBack("arc", "dart", 0.08, 300, 7, 3),
       ...(["dust", "fire"] as const).flatMap((matter) => (["center", "targets"] as const).flatMap((place) => whirl(matter, place, 1.7, 5, 1500))),
-      ...(["center", "targets"] as const).flatMap((place) => [fume(place, null, 1.9, 1500, { glow: 0.4 }), ...shine(place, 1.8, 11, 1500)]),
+      ...(["center", "targets"] as const).flatMap((place) => [fume(place, null, 1.9, 1500, { glow: 0.4 }), ...shine(place, 1.8, 11, 1500), ...(["ray", "triad", "well", "storm"] as const).flatMap((form) => shine(place, 1.8, 11, 1500, { form }))]),
+      FALLING_STREAM,
+      ...(["upright", "dome"] as const).flatMap((form) => (["center", "source"] as const).map((place) => ({ kind: "surface", from: "impact", at: 0, lasts: 1500, look: "glass", form, motion: "fade", place, width: 3, height: 2, count: 1, radius: 0, rise: 0, turn: 0, bend: 0, opacity: 0.05, tint: "core", trim: "dark" } as const))),
       ...(["soul", "echo", "ancestor"] as const).flatMap((spirit) => (["split", "loom"] as const).map((motion) => double("ghost", "source", motion, [0.8, 0.2, 0], 1500, { spirit }))),
       ...(["skin", "stone", "bark", "metal"] as const).map((matter) => overgrow("whole", "body", 0.8, 1500, { matter, course: "up" })), overgrow("veins", "body", 0.4, 1500, { course: "hand" }),
       rift("arch", "passage", "center", 1.4, 2.4, 2400, { onWall: 0.3 }),
       ...(["slit", "round", "arch"] as const).flatMap((shape) => (["passage", "void", "light"] as const).map((inside) => rift(shape, inside, "center", 1.4, 2.4, 2400, { turn: 0.6 }))),
       ...(["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"] as const).flatMap((form) => (["stone", "ice", "marble", "force"] as const).map((matter) => build(form, "center", 4, 2.4, 2600, { matter }))),
       ...(["bear", "wolf", "rat", "spider", "snake", "ooze", "drake", "imp", "ogre", "myconid", "beholder"] as const).flatMap((form) => (["hide", "smoke"] as const).map((matter) => summon(form, matter, "center", 1.6, 2600))),
-      ...(["palm", "fist", "grasp", "wings", "jaw", "eye", "tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad"] as const).flatMap((form) => (["stone", "spirit", "plates", "fire", "veil"] as const).flatMap((matter) => (["center", "targets", "source"] as const).map((place) => limb(form, matter, place, 1.6, 2400)))),
+      ...(["palm", "fist", "grasp", "wings", "jaw", "eye", "tentacles", "horse", "sword", "worm", "skeleton", "golem", "flame", "shade", "dryad"] as const).flatMap((form) => (["stone", "spirit", "plates", "fire", "veil"] as const).flatMap((matter) => (["center", "targets", "source"] as const).map((place) => limb(form, matter, place, 1.6, 2400)))),
     ];
     for (const step of steps) {
       const paintings = paintShow({ ...show, presentation: { ...show.presentation, steps: [step] } });

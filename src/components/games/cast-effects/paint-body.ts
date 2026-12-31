@@ -12,10 +12,12 @@ const listArc = (centre: Spot, radius: number, from: number, to: number, parts =
 /// Половина кута, який закриває грань, і мить, на яку вона спалахує.
 const FACET_HALF_TURN = 0.5;
 const FACET_MS = 900;
+/// Реакція не має замаху: удар уже летить, тож згори видно лише той бік, куди він прийшов.
+const REACTION_MS = 100;
 
 /// Одна коротка грань скла там, куди прийшов удар: спалахнула й зникла. Лише цілий кокон оточує фігуру — і то тонкою плівкою.
 export const paintFacet: StepPainter<"facet"> = (step, show) => findAnchors({ ...step, place: "source" }, show).map((anchor) => {
-  const { palette } = show.presentation, isCocoon = step.isWhole && !step.isStruckSide, radius = anchor.radius * (isCocoon ? 1.2 * Math.max(1, step.size) : 1.5), lasts = isCocoon ? step.lasts : Math.min(step.lasts, FACET_MS);
+  const { palette } = show.presentation, isCocoon = step.isWhole && show.presentation.windupMs > REACTION_MS, radius = anchor.radius * (isCocoon ? 1.2 * Math.max(1, step.size) : 1.5), lasts = isCocoon ? step.lasts : Math.min(step.lasts, FACET_MS);
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts,
     paint: (ctx, ms) => {

@@ -21,17 +21,15 @@ import { paintStructures } from "./paint-structures";
 import { paintSwarms } from "./paint-swarms";
 import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
+import { paintWeapons } from "./paint-weapons";
 import type { Painting, StepPainter } from "./painting";
 
-/// Пласкі піктограми власник відхилив: на мапі їх немає, доки постановка не дасть справжніх речей.
-type SkippedKind = "figure";
-
-export const STEP_PAINTERS: { [Kind in Exclude<EffectStepKind, SkippedKind>]: StepPainter<Kind> } = {
+export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
   gather: paintGather, flight: paintFlight, beam: paintBeam, cloud: paintCloud, sparks: paintSparks, crystals: paintCrystals, wash: paintWash, flash: paintFlash, vortex: paintVortex,
   facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
   thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns, rift: paintRifts, structure: paintStructures, body: paintBodies,
-  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions,
+  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, figure: paintWeapons,
 };
 
 const SEED_STRIDE = 613;

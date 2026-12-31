@@ -44,11 +44,11 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
   "moonbeam": present("pillar", MOON, [
     gather(0.18, 16),
-    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", tall: 8, lean: 0, strength: 1, swirl: 0 }),
+    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", at: PILLAR_FALLS, tall: 8, lean: 0, strength: 1, swirl: 0 }),
     leave("pool", "center", 1.9, 4200, 200),
     burst("center", "swirl", 40, 0.35, { lasts: 3600, pull: 0.05, size: 0.018, tint: "core" }),
     lightUp("center", 1.3, 4, 3600),
-  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
+  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS * 2),
   "web": buildZone(paint("#ffffff", "#d9dde4", "#8d94a3", "#7d828c"), "veil-fall", [drawStrands("web", 96, 0.022)]),
   "entangle": buildZone(paint("#b89a6a", "#6b4a2a", "#3a2614", "#150d06"), "step-grass", [
     drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800), burst("center", "ball", 60, 3, { pull: 12, size: 0.06, tint: "edge", chip: "grain", lasts: 900 }),
