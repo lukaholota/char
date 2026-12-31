@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import type { BeamStep, FacetStep, SeamStep, SpiritsStep, SyllablesStep, VeilStep, VortexStep, WeaveStep } from "@/rules/world3d/spells/effect-steps";
 import { listWallSegments } from "@/rules/world3d/wall-volume";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
-import { findFieldReach, findZoneBound } from "../spell-field";
+import { findZoneBound } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { Ribbon } from "./effect-ribbons";
 import { listSpots, isWanted } from "./stage-spots";

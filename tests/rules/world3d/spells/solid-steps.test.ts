@@ -13,7 +13,8 @@ const LIMITS: { [Kind in EffectStepKind]?: Record<string, readonly [number, numb
 };
 const FRONT_LIMITS = { count: [1, 3], radius: [1.5, 9], width: [0.2, 0.5], to: [0.6, 1.2], opensMs: [400, 900] } as const;
 const BACK_LIMITS = { crossings: [1, 5], metersPerSecond: [4, 30], maxMs: [130, 1000] } as const;
-const findLimits = (step: EffectStep): Record<string, readonly [number, number]> => (step.kind === "ribbon" && step.course === "front" ? FRONT_LIMITS : step.kind === "flight" && step.course === "back" ? BACK_LIMITS : LIMITS[step.kind] ?? {});
+const FUNNEL_LIMITS = { ...LIMITS.swarm!, height: [1.5, 7], meters: [0.5, 4] } as const;
+const findLimits = (step: EffectStep): Record<string, readonly [number, number]> => (step.kind === "ribbon" && step.course === "front" ? FRONT_LIMITS : step.kind === "flight" && step.course === "back" ? BACK_LIMITS : step.kind === "swarm" && step.course === "funnel" ? FUNNEL_LIMITS : LIMITS[step.kind] ?? {});
 const findBreaks = (step: EffectStep) => Object.entries(findLimits(step)).flatMap(([field, [low, high]]) => {
   const value = (step as unknown as Record<string, number>)[field];
   return value < low || value > high ? [`${step.kind}.${field} = ${value}, allowed ${low}–${high}`] : [];

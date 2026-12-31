@@ -42,15 +42,27 @@ float findSeam(vec3 place, vec3 scale, vec3 face, out float chance, out vec3 own
 float drawLine(float away, float wide, float pixel){ float thick=max(wide,pixel*.7); return (1.-smoothstep(thick*.35,thick+pixel*.45,away))*min(1.,wide/thick); }
 /// Плавний зсув: лінії вигинаються, але ніде не складаються петлями.
 vec3 swayLines(vec3 at, float far){ return at+vec3(sin(at.y*21.+at.z*13.)+.5*sin(at.y*47.+at.x*31.),.6*sin(at.x*17.+at.z*23.),sin(at.y*19.-at.x*16.)+.5*sin(at.y*41.+at.z*37.))*far; }
+float findStroke(vec2 at, vec2 from, vec2 to, float thick, float thin){ vec2 way=to-from; float along=clamp(dot(at-from,way)/dot(way,way),0.,1.); return length(at-from-way*along)-mix(thick,thin,along); }
+/// Відстань до відбитка розчепіреної долоні на грудях; менше нуля — під долонею.
+float findHand(vec3 at){
+  vec2 p=at.xy-vec2(.015,.74*uHeight); p=mat2(.94,.34,-.34,.94)*p/1.6;
+  float palm=length(max(abs(p-vec2(0.,-.006))-vec2(.026,.026),0.))-.02, fingers=min(min(findStroke(p,vec2(-.036,.03),vec2(-.054,.088),.0125,.0105),findStroke(p,vec2(-.012,.04),vec2(-.018,.112),.0135,.0115)),min(findStroke(p,vec2(.013,.04),vec2(.02,.104),.013,.011),findStroke(p,vec2(.036,.028),vec2(.056,.076),.0115,.0095)));
+  return min(min(palm,fingers),findStroke(p,vec2(-.03,-.018),vec2(-.086,.022),.0165,.012))*1.6+(1.-smoothstep(-.03,.03,at.z))*.3;
+}
 /// Жилки тягнуться вздовж тіла: стовбури тоншають від початку, гілочки відходять від них і сходять нанівець; решта тіла лишається видною.
 void paintVeins(vec3 at, float up, float pixel){
-  vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; float course=uShape.y<1.5?up:1.-up, grown=smoothstep(0.,.4,uRise-findWait(up,broad.r)); if(grown<=0.) discard;
+  vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; bool isPrint=uShape.y>2.5; float hand=isPrint?findHand(at):1., course=isPrint?clamp(hand/.62,0.,1.):uShape.y<1.5?up:1.-up, grown=smoothstep(0.,.4,uRise-(isPrint?course*.6+.06:findWait(up,broad.r)));
+  float print=isPrint?smoothstep(.004,-.005,hand+(broad.g-.5)*.006)*smoothstep(0.,.12,uRise):0.; if(max(grown,print)<=0.) discard;
   vec3 along=swayLines(at+uSkin.z,.011), face=findRestFace(), dice; float kin, twigKin, trunk=findSeam(along,vec3(6.2,2.6,6.2),face,kin,dice), twig=findSeam(along+.3,vec3(17.,9.5,17.),face,twigKin,dice);
-  float calm=mix(1.,.6,smoothstep(.84,.9,up)), taper=(uShape.y<.5?.45+1.1*broad.g:mix(1.35,.4,course))*calm, isTrunk=smoothstep(0.,.1,mix(.5,1.,uShape.z)-kin), thick=.0085*taper*(.5+.8*kin)*grown*isTrunk;
+  float calm=mix(1.,.6,smoothstep(.84,.9,up)), taper=(uShape.y<.5?.45+1.1*broad.g:mix(1.35,.4,course))*calm, isTrunk=smoothstep(0.,.1,mix(.5,1.,uShape.z)-kin)*(isPrint?smoothstep(.02,.07,hand):1.), thick=.0085*taper*(.5+.8*kin)*grown*isTrunk;
   float beside=smoothstep(.055,.004,trunk)*isTrunk, line=max(drawLine(trunk,thick,pixel),drawLine(twig,.004*beside*taper*smoothstep(.45,1.,grown)*step(twigKin,.55),pixel)*.85);
   float halo=exp(-trunk*trunk/.00035)*isTrunk*grown*.4*calm; vec3 n=faceEye(), shade=readShade(n);
   float wave=.5+.5*sin((uShape.y<.5?broad.r*1.6+up:course*1.6)*6.-uTime*2.6*uSkin.w), pulse=mix(.22,1.,wave*wave*wave), fresh=1.-smoothstep(.55,1.,grown);
-  vec3 blood=mix(uDark,uEdge,.38), bruise=mix(uBase,uEdge,.3); float cover=clamp(line*.86+halo*(1.-line),0.,1.); if(cover<.01) discard;
+  vec3 blood=mix(uDark,uEdge,isPrint?mix(.85,.12,smoothstep(0.,.45,course)):.38), bruise=mix(uBase,uEdge,.3); float cover=clamp(line*.86+halo*(1.-line),0.,1.);
+  /// Під долонею кров густа, до країв відбитка темніє й переходить у жилки.
+  if(isPrint){ float bruised=exp(-max(hand,0.)*26.)*grown*.32; cover=max(cover,bruised*(.6+.8*broad.g)); }
+  if(print>0.){ float deep=smoothstep(0.,-.02,hand); blood=mix(blood,mix(uEdge*.22,uEdge*.75,deep*(.5+.6*broad.g)),print); cover=max(cover,print*.94); line=mix(line,.12,print); }
+  if(cover<.01) discard;
   float left=smoothstep(0.,1.,uLeft); vec3 light=liftGlow(mix(uEdge,uCore,line*line*.45))*uShape.w*(line*(pulse*.75+fresh*.6)+halo*pulse*.16);
   gl_FragColor=vec4((mix(bruise,blood,line)*(shade+.02)*cover+light)*left,cover*left);
 }
