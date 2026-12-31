@@ -227,7 +227,7 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
     const damageReview = effect.value?.review ?? heroReview;
     const fromCreature = draft.fromCreatureId ? await findRollerCreature(tx, sessionId, draft.fromCreatureId) : null;
     const castTargets = draft.castTargets ? await findCastTargets(tx, scene, draft.castTargets) : [];
-    const isPreparation = author.value.isScenePrivate && (effect.value !== null || castTargets.some((target) => "creatureId" in target) || (saves !== null && saves.rows.every((row) => row.creatureId !== undefined)));
+    const isPreparation = author.value.isScenePrivate && (effect.value !== null || castTargets.some((target) => "creatureId" in target) || (fromCreature !== null && isBareCast(draft)) || (saves !== null && saves.rows.every((row) => row.creatureId !== undefined)));
     await tx.gameSession.update({ where: { id: sessionId }, data: { lastEventSeq: seq, updatedAt: new Date() } });
     const created = await tx.gameRollEvent.create({
       data: {

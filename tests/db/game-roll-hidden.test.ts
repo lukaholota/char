@@ -361,6 +361,8 @@ describe("чари без кидка з ціллю", () => {
     const event = await insertEvent(sessionId, gm.id, await buildCast(table, { castTargets: { creatureIds: [lurker], persIds: [] } }));
 
     expect(event.visibility).toBe("GM");
+    const onSelf = await insertEvent(sessionId, gm.id, await buildCast(table, { fromCreatureId: lurker }));
+    expect(onSelf.visibility).toBe("GM");
     expect(await readCasts(table, "player")).toEqual([]);
   });
 });
