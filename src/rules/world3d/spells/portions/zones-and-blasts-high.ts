@@ -24,7 +24,13 @@ const CORONA = paint("#ffffff", "#fff2a8", "#ffb428", "#705010");
 const flashAt = (times: readonly number[], strength: number, meters: number): EffectStep[] =>
   times.map((at) => ({ ...lightUp("center", strength, meters, 280), at }));
 /// Мить, річ, матерія, розмір, кількість, радіус і висота: зірване з землі висить на різних ярусах.
-const TORN = [[300, "shard", "stone", 0.75, 3, 1.3, 1], [500, "jug", "wood", 0.5, 1, 0, 1.9], [600, "shard", "stone", 0.45, 7, 2.4, 1.8], [800, "hammer", "metal", 0.8, 2, 1.9, 1.4]] as const;
+const LOOSE = [
+  ["targets", 0.6, 0.6, 1.1, "shard", "stone", 0.2, "out"], ["targets", 2.5, 0.85, 0.5, "jug", "wood", 0.32, "up"],
+  ["targets", 3.7, 0.7, 1.55, "shard", "stone", 0.13, "along"], ["targets", 5.2, 0.95, 0.85, "hammer", "metal", 0.45, "out"],
+  ["center", 0.2, 1.7, 0.7, "shard", "stone", 0.34, "along"], ["center", 1.5, 2.4, 1.4, "shard", "stone", 0.22, "out"],
+  ["center", 2.9, 1.5, 1.8, "shard", "stone", 0.14, "up"], ["center", 4.1, 2.1, 0.45, "jug", "wood", 0.34, "along"],
+  ["center", 5.6, 2.45, 1.05, "shard", "stone", 0.27, "out"],
+] as const;
 const BEAD_SWELLS = [[0, 0.4, 1200, "melt"], [900, 0.65, 1000, "melt"], [1800, 1.25, 900, "break"]] as const;
 
 /// Радіус, кут і мить кожного з чотирьох ударів.
@@ -121,14 +127,14 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ]),
   "reverse-gravity": buildZone(LEVITY, "weave-hum", [
     leave("cracks", "center", 6, 4600, 500),
-    { kind: "crystals", from: "impact", at: 0, lasts: 1100, opensMs: 300, amount: 30, size: 0.3, meters: 4, matter: "stone", breaks: true },
-    toss("shard", "center", "rise", 46, 0.3, 0.36, { at: 200, lasts: 3200, pull: -2.4, tint: "dark" }),
-    toss("shard", "center", "rise", 18, 0.2, 0.7, { at: 500, lasts: 3200, pull: -1.5, tint: "edge" }),
-    toss("grain", "center", "rise", 70, 0.4, 0.07, { at: 100, lasts: 3000, pull: -2.6, tint: "dark" }),
-    ...TORN.map(([at, form, matter, size, count, radius, lift]) => prop(form, matter, "center", "ground", size, 2900 - at, { at, count, radius, tall: 1.1, lift, turns: 0.05, isCrossed: true, ends: "break", tint: "body", trim: "edge", opensMs: 800 })),
-    onHit(double("solid", "targets", "split", [0, 0, 1.6], 3200, { at: 300, glow: 0, opensMs: 1100 })),
-    ...([[2800, 5, 1.2, 0.7], [2950, 7, 2.4, 0.45]] as const).map(([at, count, radius, size]) => prop("shard", "stone", "center", "ground", size, 1500, { at, count, radius, tall: 0.5, isCrossed: true, motion: "fall", points: "down", ends: "break", tint: "body", trim: "edge", opensMs: 450 })),
-    burst("center", "ball", 40, 3, { at: 3350, lasts: 700, pull: 9, size: 0.09, tint: "dark", chip: "grain" }),
+    react("lift", 1, 3200, { at: 300 }),
+    toss("grain", "center", "rise", 90, 2.2, 0.11, { at: 300, lasts: 2900, pull: 0, tint: "dark" }),
+    onHit(toss("grain", "targets", "rise", 30, 2, 0.08, { at: 300, lasts: 2900, pull: -0.2, tint: "edge" })),
+    ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 2450, { at: 900, radius, turn, lift, points, tint: "body", trim: "edge", opensMs: 500 })),
+    ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 900, { at: 3050, radius, turn, lift: lift - 2.4, points, motion: "fall", tint: "body", trim: "edge", opensMs: 640 })),
+    onHit(puff("mist", "targets", 0.9, 1100, 250, { at: 3450, strength: 0.55, swirl: 0.2 })),
+    onHit(burst("targets", "fan", 22, 1.8, { at: 3480, lasts: 600, pull: 7, size: 0.06, tint: "dark", chip: "grain" })),
+    { ...leave("dust", "center", 6, 1600, 300), at: 3450 },
   ]),
   symbol: present("touch", GLYPHWORK, [
     gather(0.16, 16),
@@ -144,8 +150,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     toss("shard", "center", "cone", 40, 6, 0.34, { at: 1300, lasts: 1100, pull: 0, tint: "dark" }),
     toss("shard", "center", "cone", 40, -6, 0.34, { at: 2400, lasts: 1100, pull: 0, tint: "edge" }),
     burst("center", "ball", 40, 3, { at: 3300, lasts: 700, pull: 9, size: 0.1, tint: "dark", chip: "grain" }),
-    onHit(double("solid", "targets", "split", [0, 0, 1.2], 1800, { at: 300, glow: 0, opensMs: 900 })),
-    onHit(double("solid", "targets", "split", [1.6, 0, 0.3], 1800, { at: 2100, glow: 0, opensMs: 500 })),
+    react("lift", 0.7, 1800, { at: 300 }),
+    react("lift", 1, 1800, { at: 2100 }),
     leave("cracks", "center", 4, 3600, 500),
   ]),
   weird: buildZone(TERROR, "psychic-hit", [

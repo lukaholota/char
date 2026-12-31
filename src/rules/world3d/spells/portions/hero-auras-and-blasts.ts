@@ -52,9 +52,13 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     gather(0.16, 14),
-    ...(["source", "targets"] as const).map((place, index) => drape("cloth", "upright", place, 1.7, 2.15, 3200, { at: index * 300, motion: "fall", radius: 0.35, turn: Math.PI, bend: 2.4, rise: 0.12, opacity: 1, tint: "edge", trim: "core" })),
+    leave("light", "center", null, 3200, 1200),
+    lightUp("source", 1.6, 6, 1800, { at: 200 }),
+    ...(["source", "targets"] as const).flatMap((place, index): EffectStep[] => [
+      overgrow("whole", "weapon", 1, 3000, { at: 250 + index * 550, place, glow: 1, opensMs: 500, matter: "metal" }),
+      overgrow("veins", "body", 0.35, 2800, { at: 450 + index * 550, place, course: "up", glow: 0.9, opensMs: 900 }),
+    ]),
     burst("center", "rise", 60, 1.1, { opensMs: 700, lasts: 1900, pull: -0.3, tint: "core" }),
-    leave("light", "center", null, 3000, 900),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
   "earth-tremor": present("burst", TREMOR, [
     gather(0.16, 12),
