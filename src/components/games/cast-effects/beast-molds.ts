@@ -1,76 +1,10 @@
 import type { Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import type { BeastForm, LimbForm } from "@/rules/world3d/spells/effect-steps";
+import { bendPath, carveMound, carveSpike, carveTube, mixAt, pressDark, SIDES, type At, type BodyPose, type BodyShape, type Ctx } from "./carving";
 import { mix } from "./effect-brushes";
+import { carveDryad, carveFlame, carveGolem, carveHorse, carveShade, carveSkeleton, carveSword, carveTentacles } from "./figure-molds";
 import { carveDisc, grey } from "./molded";
-
-type Ctx = CanvasRenderingContext2D;
-type At = readonly [along: number, aside: number];
-/// stir — крок, помах чи звивина, −1…1; open — 0…1: розправлені крила, стиснуті пальці, розтулена паща чи повіки.
-export interface BodyPose { stir: number; open: number }
-/// span — ширина квадрата, у який вписано постать, у частках її зросту; eyes — де світяться очі; isFurry — чи має шерсть.
-export interface BodyShape { span: number; eyes: readonly At[]; isFurry?: boolean; carve: (ctx: Ctx, pose: BodyPose) => void }
-
-const SIDES = [-1, 1] as const;
-
-/// Опуклість: посередині висока, до країв сходить.
-function carveMound(ctx: Ctx, [x, y]: At, [long, wide]: At, height: number, turn = 0): void {
-  const slope = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  for (const [stop, share] of [[0, 1], [0.55, 0.88], [0.85, 0.62], [1, 0.36]] as const) slope.addColorStop(stop, grey(height * share));
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(turn);
-  ctx.scale(long, wide);
-  ctx.fillStyle = slope;
-  ctx.beginPath();
-  ctx.arc(0, 0, 1, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-const TUBE_PROFILE = [[1, 0.42], [0.74, 0.74], [0.42, 1]] as const;
-
-/// Кругла в перерізі кінцівка вздовж плавної лінії, що тоншає до кінчика.
-function carveTube(ctx: Ctx, path: readonly At[], [thick, thin]: At, height: number): void {
-  const line = bendPath(path);
-  for (const [scale, share] of TUBE_PROFILE) {
-    ctx.fillStyle = grey(height * share);
-    line.forEach(([x, y], index) => {
-      ctx.beginPath();
-      ctx.arc(x, y, mix(thick, thin, index / (line.length - 1)) * scale / 2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  }
-}
-
-const BENDS = 9;
-/// Плавна лінія через усі задані точки.
-function bendPath(path: readonly At[]): At[] {
-  const at = (index: number) => path[Math.min(path.length - 1, Math.max(0, index))];
-  return path.slice(1).flatMap((_, index) => Array.from({ length: BENDS }, (__, part): At => {
-    const share = (part + (index ? 1 : 0)) / (index ? BENDS : BENDS - 1), [before, from, to, after] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
-    const run = (axis: 0 | 1) => 0.5 * (2 * from[axis] + (to[axis] - before[axis]) * share + (2 * before[axis] - 5 * from[axis] + 4 * to[axis] - after[axis]) * share ** 2 + (3 * from[axis] - before[axis] - 3 * to[axis] + after[axis]) * share ** 3);
-    return [run(0), run(1)];
-  }));
-}
-
-function carveSpike(ctx: Ctx, [x, y]: At, [tipX, tipY]: At, wide: number, height: number): void {
-  const long = Math.hypot(tipX - x, tipY - y) || 1, side = { x: -(tipY - y) / long * wide / 2, y: (tipX - x) / long * wide / 2 };
-  ctx.fillStyle = grey(height);
-  ctx.beginPath();
-  ctx.moveTo(x + side.x, y + side.y);
-  ctx.lineTo(tipX, tipY);
-  ctx.lineTo(x - side.x, y - side.y);
-  ctx.fill();
-}
-
-/// Темне поверх усього: ніс, зіниці, западини.
-function pressDark(ctx: Ctx, press: () => void): void {
-  ctx.save();
-  ctx.globalCompositeOperation = "source-over";
-  press();
-  ctx.restore();
-}
 
 /// Лапа з кігтями, що виступає з-під тулуба.
 function carvePaw(ctx: Ctx, root: At, foot: At, wide: number, claws: number): void {
@@ -307,7 +241,6 @@ const carveOpenHand = (ctx: Ctx, { stir, open }: BodyPose) => {
   const thumb: At[] = [[-0.26, -0.27], mixAt([0.16, -0.42], [0.02, -0.56], open), mixAt([0.36, -0.16], [0.26, -0.66], open)];
   carveTube(ctx, thumb, [0.27, 0.15], 0.86);
 };
-const mixAt = (from: At, to: At, share: number): At => [mix(from[0], to[0], share), mix(from[1], to[1], share)];
 
 /// Рука хапає збоку: долоня позаду, пальці й великий палець обіймають середину й лишають її вільною.
 const carveGrasp = (ctx: Ctx, { open }: BodyPose) => {
@@ -370,6 +303,9 @@ export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   snake: { span: 1.8, eyes: [[0.79, -0.08], [0.79, 0.08]], carve: carveSnake }, ooze: { span: 1.9, eyes: [], carve: carveOoze }, drake: { span: 2.6, eyes: [[0.79, -0.06], [0.79, 0.06]], carve: carveDrake },
   imp: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp }, ogre: { span: 1.05, eyes: [[0.3, -0.05], [0.3, 0.05]], carve: carveOgre }, myconid: { span: 1.2, eyes: [], carve: carveMyconid }, beholder: { span: 1.5, eyes: [], carve: carveBeholder },
   palm: { span: 1.15, eyes: [], carve: carveOpenHand }, fist: { span: 1.25, eyes: [], carve: carveOpenHand }, grasp: { span: 1.5, eyes: [], carve: carveGrasp }, wings: { span: 1.15, eyes: [], carve: carveWings }, jaw: { span: 1.3, eyes: [], carve: carveJaws }, eye: { span: 1.5, eyes: [], carve: carveLids },
+  tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, dryad: { span: 1.25, eyes: [], carve: carveDryad },
+  horse: { span: 1.7, eyes: [[0.68, -0.07], [0.68, 0.07]], carve: carveHorse }, skeleton: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton },
+  golem: { span: 1.25, eyes: [[0.41, -0.05], [0.41, 0.05]], carve: carveGolem }, flame: { span: 1.35, eyes: [[0.34, -0.06], [0.34, 0.06]], carve: carveFlame }, shade: { span: 1.35, eyes: [[0.36, -0.05], [0.36, 0.05]], carve: carveShade },
 };
 
 const HAIRS = 420;

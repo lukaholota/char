@@ -2,7 +2,7 @@ import { buildNoise, buildRamp, smooth } from "./effect-brushes";
 
 const PX = 176;
 /// Жива постать міняє позу, тож тримає з десяток зліпків одразу.
-const MOST_MOLDS = 72;
+const MOST_MOLDS = 120;
 const molds = new Map<string, HTMLCanvasElement>();
 
 export interface Mold {
