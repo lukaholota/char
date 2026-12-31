@@ -1,5 +1,5 @@
 import type { EffectPresentation, VeilStep } from "../effect-steps";
-import { burst, cast, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, double, lick, limb, overgrow, prop, react, thread } from "../presentation-parts";
+import { burst, cast, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, double, lick, limb, overgrow, prop, react, thread } from "../presentation-parts";
 
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
@@ -195,13 +195,12 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     thread("ground", "targets", 14, 0.024, 2500, { at: 700, on: "feet", radius: 1, sag: 0.02, opensMs: 500, snaps: true, glow: 0.8 }),
   ], [cast("step-puddle", 0.45), say("weave-hold", "targets", 0.4, { at: 500 })]),
 
-  tongues: speak(paint("#fff4d8", "#ffa860", "#60b8c8", "#20282c"), 5, [cast("mock-voice", 0.35), say("missile-note", "targets", 0.4, { at: 300 })], [
-    figure("lips", "targets", 0.55, 2600),
-    circle("crown", "targets", 0.45, 0, 1, 600),
-    { ...circle("crown", "targets", 0.6, 0, 1, 600), at: 450 },
-    { ...circle("crown", "targets", 0.75, 0, 1, 900), at: 900 },
-    toss("card", "targets", "swirl", 14, 1.1, 0.1, { tint: "edge", lasts: 2200, pull: -0.1 }),
-  ]),
+  tongues: present("voice", paint("#fff4d8", "#ffa860", "#60b8c8", "#20282c"), [
+    thread("hand", "targets", 5, 0.006, 2400, { on: "head", sag: 0.25, opensMs: 600, pulse: 1, glow: 0.6 }),
+    overgrow("veins", "body", 0.25, 1700, { at: 900, course: "down", opensMs: 700, glow: 1 }),
+    burst("targets", "inward", 30, 1.2, { at: 500, lasts: 1500, pull: 0, size: 0.02, tint: "edge" }),
+    ...[900, 1350, 1800].map((at) => lightUp("targets", 1.1, 2.5, 220, { at })),
+  ], [cast("mock-voice", 0.35), say("missile-note", "targets", 0.4, { at: 300 })]),
 
   "warding-bond": present("ward", paint("#ffffff", "#d0dcea", "#8898b0", "#202830"), [
     circle("wrap", "source", 0.6, 0, 1, 2800),
