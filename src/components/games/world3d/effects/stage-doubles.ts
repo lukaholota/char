@@ -49,10 +49,11 @@ function raiseDouble(stage: EffectStage, show: EffectShow, step: DoubleStep, act
       if (age < 0) return;
       if (!double) stage.base.stage.scene.add((double = createDouble(stage, show, step, actor, seed)).root);
       const { grown, shown } = findProgress(step, age, lasts, show.isCalm);
+      const aimed = step.roams && !show.isCalm ? swingShift(shift, step.roams * (Math.sin(age * 2.1 + seed * 7) + 0.45 * Math.sin(age * 6.7 + seed * 13))) : shift;
       const far = step.place === "center" ? stage.findFloor(show.center).sub(actor.spot) : new Vector3();
-      const frame = buildFrame(step, actor.yaw, shift, grown);
+      const frame = buildFrame(step, actor.yaw, aimed, grown);
       const offset = frame.offset.add(far);
-      const [placed, foot, height] = [placeFrame(frame, findBasis(step, actor.yaw, shift), actor.spot), actor.spot.clone().add(offset), actor.figure.height * step.size];
+      const [placed, foot, height] = [placeFrame(frame, findBasis(step, actor.yaw, aimed), actor.spot), actor.spot.clone().add(offset), actor.figure.height * step.size];
       if (double instanceof GhostFigure) double.show(placed, { foot, height, along: frame.up.clone().normalize(), trail: findTrail(step, offset.clone().sub(far)) }, shown, now);
       else double.show(placed, [foot.x, foot.y, foot.z], height, shown, now);
     },
@@ -101,6 +102,8 @@ function turnShift([side, ahead, up]: DoubleStep["shift"], index: number, count:
   return [Math.cos(turn) * reach, Math.sin(turn) * reach, up];
 }
 
+const swingShift = ([side, ahead, up]: DoubleStep["shift"], turn: number): DoubleStep["shift"] => [side * Math.cos(turn) - ahead * Math.sin(turn), side * Math.sin(turn) + ahead * Math.cos(turn), up];
+
 const isEcho = ({ look, ...step }: Pick<DoubleStep, "look" | "motion" | "spirit">) => look === "ghost" && findSpirit(step) === "echo";
 
 /// Відлуння стають одне за одним на тому самому шляху.
@@ -125,6 +128,10 @@ function buildFrame(step: DoubleStep, yaw: number, shift: DoubleStep["shift"], g
   const { size } = step;
   const put = (wide: number, deep: number, tall: number, offset: Vector3): Frame => ({ side: side.clone().multiplyScalar(wide), ahead: ahead.clone().multiplyScalar(deep), up: UP.clone().multiplyScalar(tall), offset });
   if (step.motion === "split" || step.motion === "join") return put(size, size, size, away.multiplyScalar(step.motion === "split" ? grown : 1 - grown));
+  if (step.motion === "resize") {
+    const now = 1 + (size - 1) * grown;
+    return put(now, now, now, away);
+  }
   if (step.motion === "slice") return put(size * Math.min(1, grown * 4), size * Math.max(FLAT, (grown - 0.3) / 0.7), size, away.addScaledVector(pointAhead(yaw), (Math.max(0, grown - 0.3) / 0.7 - 1) * STEP_OUT));
   if (step.motion === "loom") {
     const now = 0.75 + (size - 0.75) * grown;

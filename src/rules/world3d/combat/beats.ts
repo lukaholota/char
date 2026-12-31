@@ -94,13 +94,20 @@ const findMainDefense = (notes: readonly { defense: DamageDefense }[]): DamageDe
 const isSameTarget = (left: BeatTarget["key"], right: BeatTarget["key"]) =>
   "persId" in left ? "persId" in right && left.persId === right.persId : "creatureId" in right && left.creatureId === right.creatureId;
 
-/// Шкода після атаки того самого автора по тій самій цілі — це завершення одного удару, а не другий замах.
-export function isFollowUp(previous: Beat | null, beat: Beat): boolean {
-  if (beat.isConfirmation) return true;
+/// Шкода після атаки того самого автора по тій самій цілі: замах за неї вже показано.
+export function isAfterAttack(previous: Beat | null, beat: Beat): previous is Beat {
   if (!previous || previous.kind !== "attack" || beat.kind !== "damage" || previous.authorUserId !== beat.authorUserId || previous.fromCreatureId !== beat.fromCreatureId) return false;
   const [before, after] = [previous.targets[0], beat.targets[0]];
   return !!before && !!after && isSameTarget(before.key, after.key);
 }
+
+const namesOtherSpell = (attack: Beat, damage: Beat) => !!damage.cue?.spell && damage.cue.spell !== attack.cue?.spell;
+
+/// Кара чи шипи понад удар зброєю: чари грають самі, без другого замаху.
+export const isAddedStrike = (previous: Beat | null, beat: Beat): boolean => !beat.isConfirmation && isAfterAttack(previous, beat) && namesOtherSpell(previous, beat);
+
+/// Завершення того самого удару: лише здригання й число.
+export const isFollowUp = (previous: Beat | null, beat: Beat): boolean => beat.isConfirmation || (isAfterAttack(previous, beat) && !namesOtherSpell(previous, beat));
 
 export type StrikeAct = "cast" | "shoot" | "throw" | "slash" | "cut" | "chop" | "bash";
 export type StrikeFacts = { isSpell: boolean; isShot: boolean; isClose: boolean; damageType: string | null; seq: number };

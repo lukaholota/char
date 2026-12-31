@@ -251,7 +251,7 @@ describe("нерухомі тіні ліхтарів", () => {
     const before = new Set(stage.scene.children);
     const wake = vi.fn();
     const models = new PlacedModels(stage, {} as ModelStore, wake);
-    const pen = { fillText: () => undefined, fillRect: () => undefined };
+    const pen = new Proxy({}, { get: () => () => undefined, set: () => true });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
     const effects = new EffectStage({ stage, quality: "high", isCalm: true } as unknown as EffectBase);
     const herd = new Mesh();

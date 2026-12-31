@@ -36,8 +36,8 @@ function buildPlants(): BufferGeometry {
   const index: number[] = [];
   PLANT_FORMS.forEach((form, at) => {
     const blades = listBlades(form);
-    const stem = blades.find(({ part }) => part === "stem")!;
-    blades.forEach((blade) => addBlade(lists, index, blade, stem, at));
+    const stems = blades.filter(({ part }) => part === "stem");
+    blades.forEach((blade) => addBlade(lists, index, blade, blade.part === "stem" ? blade : stems[blade.on ?? 0], at));
   });
   const shape = new BufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array(lists.position), 3));
@@ -68,6 +68,7 @@ vec2 bendArc(float along, float tilt, float curl){ return abs(curl)<.01?vec2(sin
 void main(){
   float age=uNow-iFrom.w, life=age/iLook.y; if(age<0.||life>=1.||iLook.x<=0.||abs(iPetal.w-aPose.w)>.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float grown=age/iLook.z, open=smoothstep(0.,1.,(grown-aTime.x)/aTime.y), part=aPose.z; vLeft=1.-smoothstep(.82,1.,life);
+  bool onCane=abs(aPose.w-${PLANT_FORMS.indexOf("bramble")}.)<.5;
   float stemOpen=part<.5?open:smoothstep(0.,1.,(grown-aTime.x+.18)/.36); float across=position.x, along=position.y, round=across*6.2832; vec3 p,n; float wide=1.;
   float sway=sin(uNow*1.7+iLook.w*3.)*.035*smoothstep(.6,1.2,grown), stemTilt=(part<.5?aPose.x:position.z)+sway;
   if(part<.5){ vec2 arc=bendArc(along,stemTilt,aTime.w)*aRoot.z*open; float a=stemTilt+aTime.w*along, girth=aRoot.w*(1.15-.6*along)*smoothstep(0.,.25,open); vec3 side=vec3(cos(a),-sin(a),0.); n=side*cos(round)+vec3(0.,0.,1.)*sin(round); p=vec3(arc.x,arc.y,0.)+n*girth; }
@@ -79,11 +80,12 @@ void main(){
       wide=part>1.5?pow(sin(3.1416*min(pow(along,.72)*.93+.045,1.)),.62):pow(sin(3.1416*(along*.94+.03)),.85); float off=(across-.5)*2.; float cup=part>1.5?.16:.34; vec3 up=vec3(-cos(a),sin(a),0.);
       p=vec3(arc.x+aRoot.w*.12,arc.y,0.)+vec3(0.,0.,1.)*off*wide*aRoot.w*.5*mix(.45,1.,open)+up*(off*off*cup*wide*aRoot.w*.5+(part>1.5?sin(along*9.+off*2.)*.012*open:0.)); n=normalize(up-vec3(0.,0.,1.)*off*cup*1.4); }
     /// Поки бутон стулений, пелюстки закручені довкола стебла й розкручуються разом із ним.
-    mat2 spin=turnBy(aRoot.x+(1.-open)*2.4); p.xz=spin*p.xz; n.xz=spin*n.xz; p.xy+=root;
+    if(onCane) p.xy+=root; else { mat2 spin=turnBy(aRoot.x+(1.-open)*2.4); p.xz=spin*p.xz; n.xz=spin*n.xz; p.xy+=root; }
   }
+  if(onCane){ mat2 spin=turnBy(aRoot.x); p.xz=spin*p.xz; n.xz=spin*n.xz; }
   /// Насінина крутиться дзиґою, і що далі росте, то повільніше.
   float unwind=max(1.-grown,0.); mat2 whirl=turnBy(iLook.w+unwind*unwind*(iPetal.w<.5?22.:3.)); p.xz=whirl*p.xz; n.xz=whirl*n.xz; vWorld=iFrom.xyz+p*iLook.x*mix(.55,1.,vLeft); vNormalWay=n;
-  float tip=clamp(p.y,0.,1.); vTint=part<1.5?mix(iBody.rgb,iPetal.rgb,min(1.,iCore.w)*tip*tip):part<2.5?iPetal.rgb:part<3.5?iCore.rgb:iBody.rgb*vec3(1.5,.75,.6); vFacts=vec4(part,along,across-.5,iCore.w); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
+  float tip=clamp(p.y,0.,1.); vTint=part<1.5?mix(iBody.rgb,iPetal.rgb,min(1.,iCore.w)*tip*tip):part<2.5?iPetal.rgb:part<3.5?iCore.rgb:iBody.rgb*vec3(1.5,.75,.6); if(onCane&&part<1.5) vTint=iBody.rgb*vec3(1.5,.7,.5); vFacts=vec4(part,along,across-.5,iCore.w); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.);
 }`;
 
 const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}

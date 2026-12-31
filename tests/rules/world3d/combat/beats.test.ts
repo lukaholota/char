@@ -3,7 +3,7 @@ import { EMPTY_GAME_ROLL, type GameRoll } from "@/rules/game-roll";
 import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
 import type { GameRollSaveRowView } from "@/rules/game-roll-saves";
 import type { GameRollTargetView } from "@/rules/game-roll-target";
-import { findBeat, findStrikeAct, isFollowUp, type RolledEvent } from "@/rules/world3d/combat/beats";
+import { findBeat, findStrikeAct, isAddedStrike, isFollowUp, type RolledEvent } from "@/rules/world3d/combat/beats";
 
 const attackRoll = (value: number): GameRoll => ({ ...EMPTY_GAME_ROLL, d20Mode: "NORMAL", groups: [{ sides: 20, values: [value] }], total: value });
 const damageRoll: GameRoll = { ...EMPTY_GAME_ROLL, groups: [{ sides: 8, values: [7] }], total: 7, damageType: "SLASHING" };
@@ -100,6 +100,17 @@ describe("isFollowUp", () => {
     expect(isFollowUp(null, damage({ confirmsSeq: 1 }))).toBe(true);
     const onHero = findBeat(event({ heroTarget: hero({}) }));
     expect(isFollowUp(onHero, damage({ target: null, heroTarget: hero({ kind: "damage", damage: 7 }) }))).toBe(true);
+  });
+
+  const naming = (roll: GameRoll, spell: string): GameRoll => ({ ...roll, worldCue: { sceneId: 1, from: null, spell, volume: null } });
+
+  it("шкода чарів, яких атака не називала, — свій удар без другого замаху", () => {
+    const smite = damage({ roll: naming(damageRoll, "Searing Smite") });
+    expect([isFollowUp(attack, smite), isAddedStrike(attack, smite)]).toEqual([false, true]);
+    const bolt = findBeat(event({ roll: naming(attackRoll(15), "Fire Bolt"), target: foe({}) }));
+    for (const own of [damage({ roll: naming(damageRoll, "Fire Bolt") }), damage({})]) expect([isFollowUp(bolt, own), isAddedStrike(bolt, own)]).toEqual([true, false]);
+    expect(isAddedStrike(null, smite)).toBe(false);
+    expect(isFollowUp(attack, damage({ roll: naming(damageRoll, "Searing Smite"), confirmsSeq: 1 }))).toBe(true);
   });
 
   it("інша ціль, інший автор чи інша дія — новий удар", () => {

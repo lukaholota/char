@@ -88,10 +88,10 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1100, leave("ring", "source", 1.5, 1600)),
   ]),
   "shapechange": stage("body", paint("#fff0c8", "#b08a58", "#6a5638", "#1a130c"), [say("spirits-rise", "source", 0.5), say("weave-hum", "source", 0.4, { at: 400 }), say("heavy-thump", "source", 0.8, { at: 2100 })], [
-    { kind: "react", from: "impact", at: 200, lasts: 4000, place: "source", motion: "vanish", strength: 1 }, summon("wolf", "hide", "source", 1.35, 2500, { at: 100, opensMs: 650, glow: 0.15 }),
+    { kind: "react", from: "impact", at: 350, lasts: 4000, place: "source", motion: "vanish", strength: 1 }, summon("wolf", "hide", "source", 1.35, 2500, { at: 100, opensMs: 650, glow: 0.15 }),
     puff("mist", "source", 1.6, 3000, 600, { swirl: 3, strength: 0.6 }), toss("grain", "source", "swirl", 70, 3, 0.05, { at: 300, lasts: 1700, pull: -0.4, tint: "body" }),
     toss("grain", "source", "inward", 80, 2.2, 0.06, { at: 900, lasts: 1100, pull: 0, tint: "body" }),
-    summon("drake", "hide", "source", 2, 3700, { at: 1450, opensMs: 850, glow: 0.1 }),
+    summon("drake", "hide", "source", 2, 3200, { at: 1450, opensMs: 850, glow: 0.1 }),
     ...[later(2100, lightUp("source", 2.4, 6, 700)), later(2100, leave("cracks", "source", 1.9, 3400, 160)), later(2100, leave("dust", "source", 2.2, 3200, 300))], toss("grain", "source", "ball", 50, 4.4, 0.05, { at: 2100, lasts: 900, pull: 10, tint: "edge" }),
   ]),
   "tashas-otherworldly-guise": stage("body", paint("#fff6ff", "#ff94d0", "#9c4ce4", "#1a0830"), [say("spirits-rise", "source", 0.45), say("radiant-hit", "source", 0.45, { at: 600 })], [

@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import type { CrackStep, FallStep, SurfaceStep } from "@/rules/world3d/spells/effect-steps";
-import { listCrackCourses, listStrikeSpots } from "@/rules/world3d/spells/ground-courses";
+import { listCrackCourses, listReachingCracks, listStrikeSpots } from "@/rules/world3d/spells/ground-courses";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
@@ -29,8 +29,11 @@ export function raiseSurface(stage: EffectStage, show: EffectShow, step: Surface
 
 export function splitGround(stage: EffectStage, show: EffectShow, step: CrackStep) {
   const bornAt = findMoment(show, step);
-  for (const { x, z, yaw } of listCrackCourses(step.course, step.ways, step.meters, show.roll)) {
-    stage.surfaces.lay({ look: "fissure", form: "plate", motion: "fade", at: findGround(stage, show.center, x, z), yaw, width: step.width, height: step.meters, bend: step.ember, bornAt: bornAt + show.roll() * 0.12, lasts: step.lasts / 1000, seed: show.roll(), body: show.colors.dark, edge: show.colors.edge, opacity: 1 });
+  const courses = step.course === "reach"
+    ? show.marks.flatMap(({ point }) => listReachingCracks(point.x - show.center.x, point.z - show.center.z, step.ways, show.roll))
+    : listCrackCourses(step.course, step.ways, step.meters, show.roll).map((course) => ({ ...course, meters: step.meters }));
+  for (const { x, z, yaw, meters } of courses) {
+    stage.surfaces.lay({ look: "fissure", form: "plate", motion: "fade", at: findGround(stage, show.center, x, z), yaw, width: step.width, height: meters, bend: step.ember, bornAt: bornAt + show.roll() * 0.12, lasts: step.lasts / 1000, seed: show.roll(), body: show.colors.dark, edge: show.colors.edge, opacity: 1 });
   }
 }
 

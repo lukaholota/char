@@ -10,11 +10,11 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "claw"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
-const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "worm"]);
+const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "fey", "worm"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
-const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "worm", "wings"]);
-/// Живий кінь і кістлява рука густішають з туману: уламки на них читаються як папір.
-const CONDENSES = new Set<BodyStep["form"]>(["horse", "claw"]);
+const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "fey", "worm", "wings"]);
+/// Живе тіло й кістлява рука густішають з туману: уламки шкури читаються як папір. Кістяк і решта рук складаються зі шматків.
+const PIECED = new Set<BodyStep["form"]>(["palm", "fist", "grasp", "skeleton"]);
 /// Нижче цієї частки зросту тіло розходиться димом.
 const HEMS: Partial<Record<BodyStep["form"], number>> = { shade: 0.46 };
 const BEAST_TURN = 0.8;
@@ -69,7 +69,7 @@ function buildFigure(stage: EffectStage, { palette, isCalm }: EffectShow, step: 
   return new BodyFigure(shape, pose, { matter: step.matter, glow: step.glow, palette: step.palette ?? palette, seed, tall: step.tall, height: facts.height, startsAt: HANDS.has(step.form) ? KNUCKLES : 0, gathers: findGathering(step), hem: HEMS[step.form] ?? 0, isCalm }, stage.bodyUniforms);
 }
 
-const findGathering = ({ form, matter }: BodyStep): Gathering => (EMERGES.has(form) ? "whole" : CONDENSES.has(form) || matter === "wisp" ? "mist" : "pieces");
+const findGathering = ({ form, matter }: BodyStep): Gathering => (EMERGES.has(form) ? "whole" : matter === "wisp" || form === "horse" || (matter === "hide" && !PIECED.has(form)) ? "mist" : "pieces");
 
 /// Усе дивиться на глядача, а звір — трохи боком: так видно і морду, і спину.
 function findStand(stage: EffectStage, step: BodyStep, at: Vector3) {
