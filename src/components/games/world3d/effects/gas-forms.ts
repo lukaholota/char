@@ -68,7 +68,7 @@ float findCreep(vec3 o){
   float len=length(uWay.xz), wide=uPlace.w-len; vec2 along=len>.01?uWay.xz/len:vec2(1.,0.); float went=dot(o.xz,along), aside=dot(o.xz,vec2(-along.y,along.x)); float share=clamp(went/max(len,.01),0.,1.); float bend=len>.01?(sin(went*1.5+uTimes.w*20.)*.34+sin(went*3.1-flow*.25)*.09)*sin(share*3.14159):0.;
   vec2 broad=readNoise(vec3(o.x*.24-along.x*flow*.03,uTimes.w,o.z*.24-along.y*flow*.03)), hill=readNoise(vec3(o.x*.62-along.x*flow*.07,uTimes.w*2.+flow*.03,o.z*.62-along.y*flow*.07)); float head=len>.01?len*min(open*1.25,1.):0.; float pooled=len>.01?smoothstep(.78,1.,open):open; float apart=length(vec2(went-clamp(went,0.,head),aside-bend));
   float girth=wide*mix(.7,len>.01?1.25:1.,max(smoothstep(.55,1.,share)*pooled,len>.01?0.:open))*(.62+.85*(broad.x-.2)+.5*(hill.y-.45)); float inside=girth-apart; if(inside<-.3) return inside*.7; float deep=clamp(inside/(girth*.75),0.,1.); float top=uShape.x*(.3+.7*sqrt(deep))*(.5+1.1*hill.x); high=max(o.y,0.)/top; if(high>1.25||o.y<-.3) return -max((high-1.25)*top*.6,.05);
-  vec3 q=vec3(o.x-along.x*flow*.22,o.y*2.2-flow*.08,o.z-along.y*flow*.22); float bed=(.1+.6*smoothstep(.3,.62,broad.y*.6+hill.x*.4))*smoothstep(0.,.5,deep)*(1.-smoothstep(0.,1.,high)); return max(knead(q*.9,.82*smoothstep(-.1,.45,deep)*(1.-smoothstep(0.,1.15,high))*(1.-gone*.8))*(1.-.75*min(high,1.)),bed)*.95*(1.-gone);
+  vec3 q=vec3(o.x-along.x*flow*.22,o.y*2.2-flow*.08,o.z-along.y*flow*.22); float bed=(.2+.85*smoothstep(.3,.62,broad.y*.6+hill.x*.4))*smoothstep(0.,.5,deep)*(1.-smoothstep(0.,1.,high)); return max(knead(q*.9,.95*smoothstep(-.1,.45,deep)*(1.-smoothstep(0.,1.15,high))*(1.-gone*.8))*(1.-.65*min(high,1.)),bed)*1.35*(1.-gone);
 }
 /// Нічна хмара сідає на голову вінцем, лягає на плечі й стікає спиною. Вінець розходиться, і за головою видно небо зі сну.
 /// shortcut: спина — це бік, протилежний заклиначеві; брати справжній поворот постаті, коли хмара ходитиме за нею.
@@ -95,7 +95,7 @@ vec3 paintBody(vec3 o, float dense){
   float here=high, hot=heat, seen=face; vec2 here2=pane; bool isThin=uForm==3||uForm==5||uForm==6; float ahead=isThin?.25*dense:max(findGas(o+key*.34),0.); pane=here2; float shade=exp(-ahead*1.7-(1.-clamp(here,0.,1.))*.7); if(uForm==2) shade=mix(shade,.6,.45); float low=smoothstep(0.,.8,here);
   vec3 tone=mix(uDark,mix(uEdge,uBody,smoothstep(.25,.8,shade)),mix(.6,1.,shade)*mix(.75,1.,low)); tone=mix(tone,uCore,smoothstep(.6,.98,shade)*.45);
   if(uForm==3) tone=mix(uEdge*1.7,mix(uBody,uCore,.5)*.8,smoothstep(.35,1.,shade)*.6); if(uForm==4) tone=mix(uDark,uEdge*1.9,smoothstep(.12,.85,shade)); if(uForm==5) tone=mix(uDark*.6,uEdge*2.1,shade*shade*here); if(uForm==7) tone=mix(uDark,mix(uEdge,uBody,.4)*.9,min(shade*shade*here*1.2,1.));
-  if(uForm>=8) tone=mix(tone,vec3(dot(tone,vec3(.3,.59,.11))),uForm==8?.45:.4);
+  if(uForm>=8) tone=mix(tone,vec3(dot(tone,vec3(.3,.59,.11))),uForm==8?.3:.4);
   vec3 air=sky*mix(.62,1.,low)*mix(.75,1.08,shade)+beam*shade; vec3 lit=tone*air+uBody*uGlow*shade*.5;
   if(uForm==4) lit+=mix(uBody*2.6,uCore*2.4,hot*hot*.75)*hot; if(uForm==7) lit=mix(lit,uCore*air*.8,clamp(hot*1.6,0.,.9)); if(uForm==9) lit=mix(lit,paintNight(o,air),hot); if(seen>0.) lit=mix(lit,mix(uBody,uCore,seen*.45)*(air*.6+.1),seen*.65); return lit; }
 const float THICK=4.2;
