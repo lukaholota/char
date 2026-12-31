@@ -101,9 +101,7 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     grow("bramble", "center", 6, 1.15, 0.6, 3900, { at: 250, opensMs: 800, glow: 0 }),
     grow("shoot", "center", 8, 0.35, 0.7, 3800, { opensMs: 450, glow: 0.1 }),
     toss("leaf", "center", "swirl", 24, 0.8, 0.07, { at: 700, lasts: 2400, pull: 0.3, tint: "edge" }),
-    react("flinch", -2.5, 300, { at: 900 }),
     react("shake", 0.7, 800, { at: 1300 }),
-    react("flinch", -3, 300, { at: 2200 }),
   ]),
   hallow: conjure(HALLOWED, [say("heal-breath", "center", 0.7), say("weave-hold", "center", 0.6, { at: 500 })], [
     ...shine("center", 2.4, 9, 5200),
