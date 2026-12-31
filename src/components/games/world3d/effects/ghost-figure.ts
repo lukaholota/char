@@ -109,12 +109,13 @@ ${GLOW_PARS}
 float tall,upward,time,loose;
 vec4 look(vec2 at,float level){ vec2 off=abs(at-.5); return max(off.x,off.y)>.498?vec4(0.):textureLod(uPicture,at,level); }
 float findSmoke(vec2 at){ vec2 p=(at-vec2(.5,uSpan.x))/tall; return texture(uNoise,vec3(p*vec2(1.1,.8)-vec2(0.,time*.11),uSeed+time*.03)).r*.62+texture(uNoise,vec3(p*vec2(3.1,2.1)-vec2(0.,time*.2),uSeed*2.+.4)).g*.38; }
-/// Світло живе на краю обрису й спадає всередину: вузька смуга й широкий відсвіт за нею.
-float findEdge(vec2 at,float level){
-  float whole=look(at,level).a; if(whole<.01) return 0.;
-  float near=0., wide=0.;
-  for(int k=0;k<6;k++){ float turn=float(k)*1.0472+.4; vec2 way=vec2(cos(turn),sin(turn))*tall; near+=look(at+way*.018,level+1.).a; wide+=look(at+way*.06,level+2.5).a; }
-  return whole*(.72*clamp(2.*(1.-near/6.),0.,1.)+.5*clamp(1.7*(1.-wide/6.),0.,1.));
+/// Світло живе на краю обрису й спадає всередину: x — яскравість, y — чи край дивиться вгору до світла. Затінений край тонший, тож обрис не читається контуром.
+vec2 findEdge(vec2 at,float level){
+  float whole=look(at,level).a; if(whole<.01) return vec2(0.);
+  float near=0., wide=0.; vec2 inward=vec2(0.);
+  for(int k=0;k<6;k++){ float turn=float(k)*1.0472+.4; vec2 way=vec2(cos(turn),sin(turn)); near+=look(at+way*tall*.013,level+.7).a; float far=look(at+way*tall*.065,level+2.5).a; wide+=far; inward+=way*far; }
+  float lit=smoothstep(-.75,.8,dot(-inward/max(length(inward),.05),vec2(-.5,.866)));
+  return vec2(whole*(.62*pow(clamp(2.*(1.-near/6.),0.,1.),1.4)*mix(.25,1.15,lit)+.38*clamp(1.6*(1.-wide/6.),0.,1.)*mix(.5,1.,lit)),lit);
 }
 void main(){
   vec4 seen=uSeen*vec4(vSpot,1.); vec2 at=seen.xy/seen.w*.5+.5; tall=max(uSpan.y-uSpan.x,.05); upward=(at.y-uSpan.x)/tall; time=uNow*uFlow+uSeed*7.;
@@ -122,26 +123,26 @@ void main(){
   float legs=smoothstep(.48,.0,upward)*mix(.85,.6,uSpirit.y);
   loose=clamp(legs+gone*1.2,0.,1.4);
   /// Що слабше тримається, то далі дим відносить від обрису.
-  vec2 bend=(vec2(smoke,fine)-.5)*tall*(.035+.3*loose), spot=at+bend-vec2(0.,gone*.12*tall);
-  float level=.6+1.6*loose+uSpirit.z*.5;
-  float edge=findEdge(spot,level); vec4 inside=look(spot,level+.6);
-  float hint=inside.a*(.05+.16*inside.g+.22*pow(clamp(1.-inside.r/max(inside.a,.05),0.,1.),2.))*mix(1.,.7,uSpirit.y)*(1.+.5*uSpirit.z);
+  vec2 bend=(vec2(smoke,fine)-.5)*tall*(.012+.24*loose), spot=at+bend-vec2(0.,gone*.12*tall);
+  float level=.3+2.2*loose+uSpirit.z*.4;
+  vec2 rim=findEdge(spot,level); float edge=rim.x*(1.-.65*smoothstep(.1,.8,loose)); vec4 inside=look(spot,level+.4);
+  float hint=inside.a*(.04+smoothstep(.35,.8,upward)*(.34*inside.g*inside.g+.3*pow(clamp(1.-inside.r/max(inside.a,.05),0.,1.),2.)))*mix(1.,.7,uSpirit.y)*(1.+.5*uSpirit.z);
   float wisps=0.;
-  for(int k=1;k<=5;k++){ float far=float(k); vec2 sway=vec2((smoke-.5)*.1*far+sin(upward*7.-time*.9+far*1.7)*.012*far,-.05*far)*tall; wisps+=look(at+sway,2.+far*.35).a*(1.-far/6.5); }
+  for(int k=1;k<=5;k++){ float far=float(k); vec2 sway=vec2((smoke-.5)*.1*far+sin(upward*7.-time*.9+far*1.7)*.012*far,-.05*far)*tall; wisps+=look(at+sway,2.+far*.35).a*(1.-far/6.5); wisps+=look(at+vec2(sway.x*1.6,.065*far*tall),2.4+far*.4).a*(1.-far/6.5)*legs*1.3; }
   float strands=smoothstep(.46,.72,smoke*.55+fine*.5);
   wisps*=.26*strands*(1.-.75*inside.a)*(uSpirit.x*1.25+uSpirit.y*.25+uSpirit.z*.8);
   float echo=0.;
   if(uSpirit.y>.5&&length(uTrail)>.004){
-    for(int k=1;k<=3;k++){ float far=float(k)/3.; echo+=findEdge(at-uTrail*far+bend*(1.+far),level+.7+far)*(.62-.42*far); }
+    for(int k=1;k<=3;k++){ float far=float(k)/3.; echo+=findEdge(at-uTrail*far+bend*(1.+far),level+.5+far).x*(.8-.5*far); }
     float smear=0.; for(int k=0;k<9;k++){ float far=(float(k)+.5)/9.; smear+=look(at-uTrail*far*1.15+bend,2.6).a*(1.-far); }
-    echo+=smear/9.*.6*smoothstep(.3,.75,smoke*.6+fine*.4);
+    echo+=smear/9.*.42*smoothstep(.3,.75,smoke*.6+fine*.4);
     echo*=1.-.7*inside.a;
   }
-  float held=smoothstep(loose-.32,loose+.12,smoke*.75+fine*.25+.12), breath=mix(.62,1.12,smoothstep(.3,.7,smoke));
+  float hold=loose+.3*(1.-rim.y), held=smoothstep(hold-.42,hold+.16,smoke*.75+fine*.25+.12), breath=mix(.62,1.12,smoothstep(.3,.7,smoke));
   float matter=(edge+hint)*held*breath+(wisps+echo*mix(1.,held,.6))*smoothstep(1.25,.5,gone+legs*.4);
   matter*=smoothstep(0.,.12,uShown)*smoothstep(-.06,.05,upward);
   if(matter<.004) discard;
-  vec3 pale=mix(uBody,uCore,clamp(edge*1.1+.15,0.,1.)); pale=mix(vec3(dot(pale,vec3(.3,.59,.11))),pale,mix(.75,.6,uSpirit.x));
+  vec3 pale=mix(uBody,uCore,clamp(edge*.75,0.,1.)); pale=mix(vec3(dot(pale,vec3(.3,.59,.11))),pale,mix(.85,.6,uSpirit.x));
   float cover=clamp(matter*mix(.5,.72,uSpirit.x),0.,.85);
   gl_FragColor=vec4(liftGlow(pale*matter*(.42+.7*uGlow)*(1.+.35*uDaylight)),cover);
 }`;

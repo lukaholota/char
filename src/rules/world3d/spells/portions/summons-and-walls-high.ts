@@ -131,7 +131,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     toss("shard", "center", "inward", 70, 2.4, 0.13, { at: 200, lasts: 1500, pull: 0, tint: "core" }),
     { kind: "crystals", from: "impact", at: 700, lasts: 4300, opensMs: 700, amount: 26, size: 0.9, meters: 2.4, matter: "ice" },
     toss("shard", "center", "ball", 40, 4, 0.12, { at: 1450, lasts: 1100, pull: 10, tint: "body" }), { ...lightUp("center", 2.2, 7, 600), at: 1450 },
-    puff("frost", "center", 2.6, 3400, 900, { at: 500, strength: 0.45, swirl: 0.3 }),
+    puff("frost", "center", 2.4, 3400, 900, { at: 500, strength: 0.16, swirl: 0.3 }),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
     { kind: "crystals", from: "impact", at: 200, lasts: 4400, opensMs: 800, amount: 26, size: 0.75, meters: 2.2, matter: "stone" },

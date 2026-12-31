@@ -84,8 +84,8 @@ function planDome(meters: number, tall: number, roll: Roll): StructureBlock[] {
 
 /// Прути вистрілюють із землі по колу квадрата, тоді поперечини замикають їх унизу, посередині й угорі, а решітка лягає дахом.
 function planCage(meters: number, tall: number): StructureBlock[] {
-  const [half, thick] = [meters / 2, 0.085];
-  const each = Math.max(3, Math.round(meters / 0.42));
+  const [half, thick] = [meters / 2, 0.075];
+  const each = Math.max(3, Math.round(meters / 0.62));
   const sides = [0, 1, 2, 3].map((side) => {
     const turn = (side * TURN) / 4;
     return { turn, side, place: (along: number, y: number): StructureBlock["at"] => [Math.cos(turn) * along + Math.sin(turn) * half, y, Math.cos(turn) * half - Math.sin(turn) * along] };
@@ -152,8 +152,8 @@ function planKeep(meters: number, tall: number, roll: Roll): StructureBlock[] {
     ...stones, ...windows,
     pile({ at: place(0, radius * 1.02, 0), size: [0.62, 1.15, 0.12], delay: 0.3, finish: "wood", tint: "dark" }), pile({ at: place(0, radius * 1.04, 1.13), size: [0.98, 0.2, 0.22], delay: 0.34, rise: 1.4 }), pile({ at: place(0, radius * 1.16, 0), size: [0.95, 0.13, 0.4], delay: 0.26 }),
     ...[-1, 1].map((side) => pile({ at: [side * 0.4, 0, radius * 1.03], size: [0.17, 1.16, 0.2], delay: 0.28 })),
-    pile({ at: [0, body - 0.03, 0], size: [meters * 1.24, 0.13, meters * 1.24], round: 0.96, delay: 0.84, rise: body + 0.2, tint: "dark", finish: "wood" }),
-    pile({ at: [0, body + 0.08, 0], size: [meters * 1.36, tall - body, meters * 1.36], round: 0.02, delay: 0.9, rise: tall * 1.1, tint: "edge" }),
+    pile({ at: [0, body - 0.03, 0], size: [meters * 1.14, 0.13, meters * 1.14], round: 0.96, delay: 0.84, rise: body + 0.2, tint: "dark", finish: "wood" }),
+    pile({ at: [0, body + 0.08, 0], size: [meters * 1.22, tall - body, meters * 1.22], round: 0.02, delay: 0.9, rise: tall * 1.1, tint: "edge" }),
   ];
 }
 
