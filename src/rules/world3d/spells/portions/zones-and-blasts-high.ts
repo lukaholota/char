@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, wind } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, wind } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");

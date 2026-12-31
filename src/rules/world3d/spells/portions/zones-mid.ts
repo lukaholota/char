@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, drape, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss, swarm } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, puff, say, toss, swarm, limb, pour } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
 const BEWILDER = paint("#fff2a8", "#e0913c", "#7a48c8", "#221030");
@@ -7,7 +7,6 @@ const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
 const CURRENT = paint("#fffbe0", "#e6d98a", "#8fb0b8", "#2c3a3e");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
 const DAYBREAK = paint("#fffdf0", "#ffdf80", "#e89a3c", "#6a542a");
-const TENTACLES = paint("#a890d8", "#2c2239", "#160f20", "#07040b");
 const SEAM = paint("#e6e0ff", "#7f9cff", "#5a3fb0", "#140f30");
 const SWARM = paint("#9a8a52", "#46391a", "#2a2210", "#0a0803");
 const SPEARS = paint("#ffffff", "#fff0b0", "#b98cff", "#3a2c60");
@@ -79,11 +78,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("light", "center", null, 3600, 900),
     onHit({ kind: "slash", from: "impact", at: 200, lasts: 1200, form: "sun", size: 0.6 }),
   ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
-  "evards-black-tentacles": buildZone(TENTACLES, "necrotic-hit", [
-    leave("slick", "center", null, 6200, 500),
-    leave("pool", "center", 2.4, 5600, 700),
-    { kind: "strands", from: "impact", at: 250, lasts: 5200, place: "center", form: "vines", amount: 46, width: 0.32 },
-    ...drawFigures("bubble", [[-1.4, 0], [1.3, 0.6], [0.2, -1.3], [-0.4, 1.5]], 0.45, 1500, { at: 300, stands: "ground", motion: "rise", tint: "core" }, 650),
+  "evards-black-tentacles": buildZone(paint("#8d93a0", "#23242c", "#3b3d48", "#050507"), "necrotic-hit", [
+    leave("slick", "center", null, 6200, 500), pour("pool", "center", 1, 2.6, 5600, { opensMs: 800, clear: 0.05, foam: 0, glow: 0 }),
+    ...[[0, 0.2, 2.6], [-1.7, -0.6, 2.2], [1.7, -0.4, 2.3], [-0.9, 1.6, 1.9], [1.1, 1.6, 2]].map(([aside, ahead, tall], index) => limb("tentacles", "hide", "center", tall, 5000, { at: 300 + index * 160, opensMs: 1000, aside, ahead, turn: index * 1.3, glow: 0 })),
+    toss("grain", "center", "rise", 60, 3.4, 0.07, { at: 500, lasts: 1200, pull: 9, tint: "dark" }), puff("murk", "center", null, 4600, 900, { swirl: 0.3, strength: 0.35 }),
     onHit({ kind: "strands", from: "impact", at: 900, lasts: 4000, place: "center", form: "vines", amount: 6, width: 0.3 }),
   ]),
   "gate-seal": buildZone(SEAM, "weave-hold", [
