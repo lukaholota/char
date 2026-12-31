@@ -252,9 +252,9 @@ export type LiquidStep = Moment & Condition & Place & {
   kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool" | "breaker" | "roller";
   /// Скільки корон, струменів, патьоків чи калюж на місці; для roller — скільки гребенів; для bubble і breaker — 1.
   amount: number;
-  /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку.
+  /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку, висота хвилі.
   size: number;
-  /// Розкид довкола місця в метрах.
+  /// Розкид довкола місця в метрах; для хвилі — половина її довжини.
   radius: number;
   /// Для globe — просвіт між кулею й підлогою, для whirlpool — глибина води; метри.
   lift?: number;
@@ -310,9 +310,9 @@ export type StructureStep = Moment & Condition & Place & {
   glow: number;
 };
 
-/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг.
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
 export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
-export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad";
+export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
 /// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
 export type BodyStep = Moment & Condition & Place & {
   /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї.

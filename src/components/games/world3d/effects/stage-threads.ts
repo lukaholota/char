@@ -20,6 +20,12 @@ const LIMBS = [["upperarm", "lowerarm", "hand"], ["thigh", "calf", "foot"]] as c
 const LIMB_REACH = [0.075, 0.105];
 const GROWN_METERS = 1.8;
 const LIMB_TURNS = [3, 3.5];
+const LOOP_GAP = 0.13;
+/// Рука з рукавом і груди з одягом, від осі, у метрах дорослого.
+const ARM_THICK = 0.065;
+const CHEST_DEEP = 0.2;
+/// Груди випинаються вперед від лінії плечей.
+const CHEST_AHEAD = 0.05;
 
 export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadStep) {
   if (step.way === "hand") return reachFromHand(stage, show, step);
@@ -27,6 +33,7 @@ export function spinThreads(stage: EffectStage, show: EffectShow, step: ThreadSt
   for (const { at, when } of listSpots(show, step)) {
     if (step.way === "net") holdLimbs(stage, show, step, at, when);
     else if (step.way === "spokes" || step.way === "brow") tearOut(stage, show, step, at, when);
+    else if (step.way === "rings") stage.wait(when, () => listLoops(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when)));
     else listShapes(stage, show, step, at).forEach((shape) => spin(stage, show, step, shape, when));
   }
 }
@@ -83,11 +90,6 @@ function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, 
   const list = (build: (index: number) => ThreadShape) => Array.from({ length: step.count }, (_, index) => build(index));
   if (step.way === "knot") return list((index) => ({ path: [body, body, body, body], coil: { radius: step.radius, turns: 0, phase: (index / step.count) * TURN }, isKnot: true }));
   if (step.way === "coil") return list((index) => ({ path: hang(floor.clone().setY(floor.y + 0.06), body, 0, 0), coil: { radius: step.radius, turns: step.tall === undefined ? COIL_TURNS : step.tall / ROPE_PITCH, phase: (index / step.count) * TURN } }));
-  if (step.way === "rings") return list((index) => {
-    const lean = new Vector3(roll() - 0.5, 4, roll() - 0.5).normalize().multiplyScalar(0.012);
-    const middle = body.clone().addScaledVector(UP, (index - (step.count - 1) / 2) * 0.13);
-    return { path: hang(middle, middle.clone().add(lean), 0, 0), coil: { radius: step.radius, turns: 1.02, phase: roll() * TURN } };
-  });
   return list((index) => {
     const turn = (index / step.count) * TURN + roll() * 0.5;
     const peg = stage.findFloor(new Vector3(floor.x + Math.cos(turn) * step.radius, at.y, floor.z + Math.sin(turn) * step.radius));
@@ -95,6 +97,40 @@ function listShapes(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, 
     const [from, to] = step.way === "ground" ? [knot, peg] : [peg, knot];
     return { path: hang(from, to, step.sag, (roll() - 0.5) * 0.2), coil: { ...STRAIGHT, phase: roll() * TURN } };
   });
+}
+
+/// Петлі лягають на тіло: кожна міряє ширину рук і тулуба на своїй висоті. Без людського скелета — коло step.radius.
+function listLoops(stage: EffectStage, { roll }: EffectShow, step: ThreadStep, at: Vector3): ThreadShape[] {
+  const figure = stage.findActor(at)?.figure;
+  const body = findBodySpot(stage, at, step.on);
+  return Array.from({ length: step.count }, (_, index) => {
+    const lean = new Vector3(roll() - 0.5, 2.4, roll() - 0.5).normalize().multiplyScalar(0.012);
+    const level = body.clone().addScaledVector(UP, (index - (step.count - 1) / 2) * LOOP_GAP);
+    const fit = figure ? fitLoop(figure, level) : null;
+    const middle = fit?.middle ?? level;
+    return { path: hang(middle, middle.clone().add(lean), 0, 0), coil: { radius: fit?.radius ?? step.radius, turns: 1.02, phase: roll() * TURN, flat: fit?.flat } };
+  });
+}
+
+function fitLoop({ findJoint, height }: CrewActor["figure"], level: Vector3) {
+  const [chest, ...arms] = ["spine_03", ...["l", "r"].flatMap((side) => LIMBS[0].map((name) => `${name}_${side}`))].map((name) => findJoint?.(name)?.spot);
+  if (!chest || arms.some((spot) => !spot)) return null;
+  const spots = arms as Vector3[], scale = height / GROWN_METERS;
+  const [left, right] = [spots.slice(0, 3), spots.slice(3)].map((chain) => findAtHeight(chain, level.y));
+  const across = right.clone().sub(left).setY(0);
+  const ahead = new Vector3(-across.z, 0, across.x).normalize();
+  const middle = left.clone().lerp(right, 0.5).lerp(chest, 0.5).setY(level.y).addScaledVector(ahead, CHEST_AHEAD * scale);
+  const reach = Math.max(...[left, right].map((spot) => Math.abs(spot.clone().sub(middle).dot(ahead))));
+  const radius = across.length() / 2 + ARM_THICK * scale;
+  const deep = Math.min(radius, Math.max(CHEST_DEEP * scale, reach + ARM_THICK * scale));
+  return { middle, radius, flat: { yaw: Math.atan2(ahead.x, ahead.z), share: 1 - deep / radius } };
+}
+
+/// Місце руки на цій висоті; вище плеча — плече, нижче кисті — кисть.
+function findAtHeight([shoulder, elbow, hand]: Vector3[], y: number): Vector3 {
+  const [from, to] = y > elbow.y ? [shoulder, elbow] : [elbow, hand];
+  const drop = from.y - to.y;
+  return from.clone().lerp(to, drop > 0.01 ? Math.min(1, Math.max(0, (from.y - y) / drop)) : 0);
 }
 
 /// spokes — вістря з осі тулуба на всі боки, brow — пасма з чола вгору й убік; тримаються тіла, доки не зламаються.
@@ -109,10 +145,10 @@ function tearOut(stage: EffectStage, show: EffectShow, step: ThreadStep, at: Vec
       const rise = isBrow ? 0.35 + show.roll() * 0.9 : ((index * 0.618) % 1) * 1.5 - 0.55;
       const way = new Vector3(Math.cos(turn), rise, Math.sin(turn)).normalize();
       const from = heart.clone().addScaledVector(way, isBrow ? 0.07 : 0.02).addScaledVector(UP, isBrow ? 0.1 : way.y * 0.22);
-      const to = from.clone().addScaledVector(way, step.radius * (0.6 + show.roll() * 0.5));
+      const to = from.clone().addScaledVector(way, step.radius * (isBrow ? 0.35 + show.roll() * 0.65 : 0.6 + show.roll() * 0.5));
       const coil = { radius: isBrow ? step.radius * 0.2 : 0, turns: isBrow ? 1.6 : 0, phase: show.roll() * TURN };
       const path = hang(from, to, isBrow ? -0.12 : 0.02, (show.roll() - 0.5) * (isBrow ? 0.3 : 0.08));
-      return { path, index: spin(stage, show, { ...step, snaps: true, width: step.width * (0.7 + show.roll() * 0.6) }, { path, coil }, when, isBrow ? "draw" : "burst") };
+      return { path, index: spin(stage, show, { ...step, snaps: true, width: step.width * (isBrow ? 0.3 + show.roll() * 0.35 : 0.7 + show.roll() * 0.6) }, { path, coil }, when, isBrow ? "draw" : "burst") };
     });
     stage.follow({ until: when + (step.lasts / 1000) * TORN_AT, step: () => {
       const moved = findHeart().sub(heart);
