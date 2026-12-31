@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb, fume } from "../presentation-parts";
+import { burst, cast, circle, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, grow, prop, react, thread, wind, summon, pour, lick, overgrow, figure, limb } from "../presentation-parts";
 
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
 const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
@@ -51,15 +51,10 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     wind("front", "source", 3, 3.2, 0.3, 1100, { to: 1, tint: "edge", opensMs: 500 }),
-    ...(["source", "targets"] as const).flatMap((place, index): EffectStep[] => {
-      const at = 250 + index * 700;
-      return [
-        prop("sword", "light", place, "body", 0.95, 2900 - at, { at, radius: 0.42, turn: 1.4, lift: 0.1, opensMs: 300, tint: "core", trim: "body", glow: 1 }),
-        overgrow("whole", "weapon", 1, 3000 - at, { at, place, glow: 1, opensMs: 300, matter: "metal" }),
-        burst(place, "rise", 16, 0.9, { at, lasts: 900, pull: -0.6, size: 0.035, tint: "body" }),
-        lightUp(place, 1.1, 1.8, 600, { at }),
-      ];
-    }),
+    ...(["source", "targets"] as const).map((place, index): EffectStep =>
+      overgrow("whole", "weapon", 1, 3000 - index * 300, { at: 250 + index * 300, place, course: "up", glow: 1, opensMs: 900, matter: "metal" })),
+    ...([[-0.4, 550, 400, 0.16], [-0.2, 750, 400, 0.18], [0, 950, 2100, 0.24]] as const).map(([up, at, lasts, size]): EffectStep =>
+      figure("glint", "targets", size, lasts, { at, shift: [0.27, 0.22, up], tint: "body" })),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
   "earth-tremor": present("burst", TREMOR, [
     gather(0.16, 12),
@@ -77,11 +72,11 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
-    fume("source", 1.1, 0.7, 3300, { opensMs: 600, swirl: 0.3 }),
-    onHit(fume("targets", 1.1, 0.7, 2800, { at: 500, opensMs: 600, swirl: 0.3 })),
-    ...([[0.45, -0.45, 3400], [0.8, -1.15, 2700], [1.05, -1.9, 2000]] as const).flatMap(([side, ahead, lasts]): EffectStep[] => [
-      figure("footprints", "source", 0.55, lasts, { at: 200, stands: "ground", shift: [side, ahead], tint: "dark" }),
-      onHit(figure("footprints", "targets", 0.55, lasts, { at: 500, stands: "ground", shift: [side, -ahead], tint: "dark" })),
+    overgrow("whole", "body", 0.9, 3300, { place: "source", course: "up", glow: 0, opensMs: 8000, matter: "skin" }),
+    onHit(overgrow("whole", "body", 0.9, 2800, { at: 500, course: "up", glow: 0, opensMs: 7000, matter: "skin" })),
+    ...([[0.2, -0.55, 3400], [0.45, -1.1, 2600], [0.7, -1.65, 1800]] as const).flatMap(([side, ahead, lasts]): EffectStep[] => [
+      figure("footprints", "source", 0.28, lasts, { at: 200, stands: "ground", shift: [side, ahead], tint: "dark" }),
+      onHit(figure("footprints", "targets", 0.28, lasts, { at: 500, stands: "ground", shift: [side, -ahead], tint: "dark" })),
     ]),
     wind("front", "source", 2, 3.2, 0.4, 2600, { at: 700, to: 1, tint: "body", opensMs: 900 }),
   ], [say("step-gravel", "source", 0.55), say("mist-in", "center", 0.5, { at: 600 })]),

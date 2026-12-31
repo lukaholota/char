@@ -12,7 +12,7 @@ const VITRIOL = paint("#eeffb0", "#7f961c", "#4c5a12", "#222c04");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a8070", "#3a342c");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
-const WEIGHTLESS = paint("#e8fff4", "#70d8b0", "#8a7a60", "#1e3028");
+const WEIGHTLESS = paint("#e8fff4", "#b8aa8c", "#8a7a60", "#1e3028");
 const TERROR = paint("#e8e0f0", "#7a5a86", "#8a1830", "#0a0408");
 const CYCLONE = paint("#fbfdff", "#c8ccc4", "#988a68", "#3c362a");
 const WITHERING = paint("#d8f2ff", "#5ab0e8", "#b88a50", "#4a2c14");
@@ -130,7 +130,6 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 900, { at: 3050, radius, turn, lift: lift - 2.4, points, motion: "fall", tint: "body", trim: "edge", opensMs: 640 })),
     onHit(puff("mist", "targets", 0.9, 1100, 250, { at: 3450, strength: 0.55, swirl: 0.2 })),
     onHit(burst("targets", "fan", 22, 1.8, { at: 3480, lasts: 600, pull: 7, size: 0.06, tint: "dark", chip: "grain" })),
-    { ...leave("dust", "center", 6, 1600, 300), at: 3450 },
     { ...leave("ring", "center", 6, 1100, 420), at: 3550 },
     burst("center", "fan", 90, 4.5, { at: 3550, lasts: 800, pull: 6, size: 0.08, tint: "body", chip: "grain" }),
   ]),
@@ -152,7 +151,6 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     react("lift", 0.7, 1800, { at: 300 }),
     react("lift", 1, 1800, { at: 2100 }),
     toss("blade", "center", "rise", 22, 1.1, 0.13, { lasts: 2600, pull: -0.6, tint: "body" }),
-    { ...leave("dust", "center", 4, 1500, 300), at: 3800 },
     { ...leave("ring", "center", 4, 1100, 420), at: 3850 },
     burst("center", "fan", 70, 3.6, { at: 3850, lasts: 800, pull: 6, size: 0.08, tint: "edge", chip: "grain" }),
   ]),
