@@ -14,7 +14,7 @@ const BODY_METERS = 1.8;
 /// Повітря саме прозоре: його видно з тонкого світлого краю, мʼякої тіні під ним і пилу, який воно несе.
 export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => COURSES[step.course](step, show, anchor, seed));
 
-const COURSES: Record<RibbonStep["course"], (step: RibbonStep, show: CastShow, anchor: Anchor, seed: number) => Painting[]> = { rings: paintCoils, spiral: paintCoils, front: paintFront, silk: paintSilk };
+const COURSES: Record<RibbonStep["course"], (step: RibbonStep, show: CastShow, anchor: Anchor, seed: number) => Painting[]> = { rings: paintCoils, spiral: paintCoils, front: paintFront, silk: paintSilk, ripple: paintRipples };
 
 /// «rings» на мапі — розірвані пориви на різній відстані, «spiral» — лійка, що ширшає догори: кола стосом читалися обручами.
 /// Крізь вихор видно землю й речі в ньому: щільні смуги виглядали б залізними обручами.
@@ -141,6 +141,27 @@ function paintFront(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numb
         const points = Array.from({ length: PARTS + 1 }, (_, part) => { const side = part / PARTS * 2 - 1; return place(front - bow * side * side, side * wide / 2); });
         if (!index) for (const { side, late: lag, size, turn } of puffs) stampSprite(ctx, findSprite("smoke", Math.round(turn * 9), listDust(palette)), { ...place(Math.max(0, front - bow * side * side - path * (0.05 + lag)), side * wide / 2), size: step.width * 3.4 * size * mix(0.5, 1.2, gone), angle: turn + ms / 700, alpha: alpha * 0.6 });
         drawBand(ctx, { points, wide: step.width * (index ? 1.6 : 2.6), tint: palette[step.tint], alpha }, palette);
+      },
+    };
+  });
+}
+
+/// Хвилі голосу: уперед летять дугами-півмісяцями, на місці розходяться рваними уривками, щоб не складатися в кільця.
+function paintRipples(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
+  const random = createRandom(seed + anchor.index), { palette } = show.presentation, gap = (step.lasts - step.opensMs) / Math.max(1, step.count - 1), isAimed = step.turns > 0;
+  return Array.from({ length: step.count }, (_, index): Painting => {
+    const arcs = isAimed ? [{ middle: show.towards + (random() - 0.5) * 0.2, sweep: 2, far: 1 }] : Array.from({ length: 3 }, (_, part) => ({ middle: (part + random() * 0.6) / 3 * FULL_TURN, sweep: 0.9 + random() * 0.6, far: 0.8 + random() * 0.35 }));
+    return {
+      layer: "air", startsAt: anchor.startsAt + index * gap, lasts: step.opensMs,
+      paint: (ctx, ms) => {
+        const share = ms / step.opensMs, grown = 1 - (1 - share) ** 2, radius = step.radius * (1 - index * 0.06) * Math.max(grown, 0.08), flown = step.turns * grown, alpha = smooth(0, 0.12, share) * smooth(1, 0.45, share);
+        for (const { middle, sweep, far } of arcs) {
+          const points = Array.from({ length: PARTS + 1 }, (_, part) => {
+            const angle = middle + (part / PARTS - 0.5) * sweep, away = radius * far * (1 + Math.sin(angle * 5 + index) * 0.04);
+            return { x: anchor.x + Math.cos(show.towards) * flown + Math.cos(angle) * away, y: anchor.y + Math.sin(show.towards) * flown + Math.sin(angle) * away };
+          });
+          drawBand(ctx, { points, wide: step.width * (1 + grown * 1.6), tint: palette[step.tint], alpha }, palette);
+        }
       },
     };
   });

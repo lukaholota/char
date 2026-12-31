@@ -85,7 +85,7 @@ describe("показ закляття на пласкій мапі", () => {
   it("закляття на непозначене місце показує власне явище на вільному боці біля заклинача", () => {
     const beside: ShownToken = { key: "hero-2", x: 3.5, y: 0, radius: 0.75 };
     const show = buildCastShow(castSpell("fire-storm"), { ...SCENE, figures: [CASTER, beside] })!;
-    expect(show.presentation.steps.some((step) => step.kind === "cloud" && step.look === "blaze")).toBe(true);
+    expect(show.presentation.steps.some((step) => step.kind === "tongues")).toBe(true);
     expect(measure(show.aim, CASTER)).toBeGreaterThan(CASTER.radius);
     expect(measure(show.aim, beside)).toBeGreaterThan(3);
     expect(buildCastShow(castSpell("find-familiar"), SCENE)!.aim).toMatchObject({ y: 0 });
