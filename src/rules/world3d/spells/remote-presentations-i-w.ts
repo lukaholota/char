@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildShot, buildZone, burst, cast, enchant, fly, FOREST, gather, leave, lightUp, onHit, paint, POISON, present, puff, rune, say, speak, tie, toss } from "./presentation-parts";
+import { buildShot, buildZone, burst, cast, enchant, fly, FOREST, leave, lightUp, onHit, paint, POISON, present, puff, rune, say, speak, tie, toss } from "./presentation-parts";
 
 const DREAM = paint("#f0eaff", "#9aa6f0", "#4e56b0", "#1a1c40");
 const MIND = paint("#ffe6ff", "#d46aff", "#6a1fb0", "#1a0828");

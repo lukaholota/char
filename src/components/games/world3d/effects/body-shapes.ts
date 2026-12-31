@@ -2,17 +2,19 @@ import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from "three"
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
 import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack";
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
+import { growHorse, growSkeleton, growSword, growTentacles, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
+import { growDryad, growFlame, growGolem, growShade } from "./risen-bodies";
 
 /// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
 export type BodyMold = { facts: CreatureFacts; shape: BufferGeometry };
 type Quality = "high" | "light";
-type Corner = { spot: Vector3; normal: Vector3; dye: readonly number[]; bones: readonly number[]; weights: readonly number[] };
 
 const PIECES_ALONG = 8;
 /// Довге й низьке, як змія, міряють за довжиною: інакше метровий зріст дає сімнадцять метрів тіла.
 const LONGEST = 4;
 /// Барви матерій із creature-material, які не читаються з dye: ріг, зуб, ясна й око. 3 у dye.w впізнає око істоти.
 const MATTER_DYES: Readonly<Record<number, readonly number[]>> = { 2: [1, 0, 0, 0.4], 3: [1, 0, 0, 0.7], 4: [0, 1, 0, 0.2], 5: [0, 0, 0, 3] };
+const MEMBRANE = 6;
 const FINGERS = ["index", "middle", "ring", "pinky"] as const;
 /// Скільки передпліччя лишається під долонею, у довжинах кисті.
 const FOREARM_SHARE = 0.55;
@@ -40,7 +42,11 @@ export class BodyShapes {
   }
 }
 
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad };
+
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
+  const grown = GROWN[form]?.();
+  if (grown) return { facts: describeLimb(form, grown.bones), shape: cutIntoPieces(grown.corners, 1) };
   if (form === "eye") return buildEye();
   if (form === "palm" || form === "fist" || form === "grasp") return buildHand(await loadHeroCore("/world3d/figures", signal));
   if (form === "wings") return keepWings(await loadBeast("drake", quality, signal));
@@ -61,7 +67,7 @@ async function loadBeast(name: string, quality: Quality, signal: AbortSignal): P
   const { position, normal, dye, bones, weights, facts: traits } = shape.attributes;
   const four = (from: typeof bones, at: number) => [from.getX(at), from.getY(at), from.getZ(at), from.getW(at)];
   const corners = Array.from(shape.index!.array, (at): Corner => ({
-    spot: new Vector3().fromBufferAttribute(position, at).multiplyScalar(facts.step), normal: new Vector3().fromBufferAttribute(normal, at), dye: MATTER_DYES[traits.getZ(at)] ?? four(dye, at), bones: four(bones, at), weights: four(weights, at),
+    spot: new Vector3().fromBufferAttribute(position, at).multiplyScalar(facts.step), normal: new Vector3().fromBufferAttribute(normal, at), dye: MATTER_DYES[traits.getZ(at)] ?? four(dye, at), bones: four(bones, at), weights: four(weights, at), thin: Number(traits.getZ(at) === MEMBRANE),
   }));
   shape.dispose();
   return { facts, corners };
@@ -118,17 +124,6 @@ function buildHand(core: HeroCore): BodyMold {
   return { facts: describeLimb("hand", bones), shape: cutIntoPieces(corners, 1) };
 }
 
-function sumNormals(faces: number[][], read: (vertex: number) => Vector3): Map<number, Vector3> {
-  const sums = new Map<number, Vector3>();
-  for (const face of faces) {
-    const [a, b, c] = face.map(read);
-    const way = b.sub(a).cross(c.sub(a));
-    face.forEach((vertex) => sums.set(vertex, (sums.get(vertex) ?? new Vector3()).add(way)));
-  }
-  sums.forEach((sum) => sum.normalize());
-  return sums;
-}
-
 /// Куля ока й дві важкі повіки, що сходяться посередині. Барва 4 у dye.w впізнає саме око.
 export function buildEye(): BodyMold {
   const ball = readSphere(new SphereGeometry(0.44, 40, 28), 0, 4);
@@ -154,7 +149,8 @@ export function cutIntoPieces(corners: readonly Corner[], height: number): Buffe
   const owners = Array.from({ length: corners.length / 3 }, (_, face) => {
     middle.set(0, 0, 0);
     for (let corner = 0; corner < 3; corner += 1) middle.addScaledVector(corners[face * 3 + corner].spot, 1 / 3);
-    const { key, chance } = findCell(middle);
+    const { piece: own } = corners[face * 3];
+    const { key, chance } = own === undefined ? findCell(middle) : { key: own, chance: rollCell(own, 1, 2, 3) };
     const piece = pieces.get(key) ?? { heart: new Vector3(), count: 0, chance };
     piece.heart.add(middle);
     piece.count += 1;
@@ -173,6 +169,7 @@ export function cutIntoPieces(corners: readonly Corner[], height: number): Buffe
   put("dye", 4, ({ dye }) => dye);
   put("bones", 4, ({ bones }) => bones);
   put("weights", 4, ({ weights }) => weights);
+  put("aThin", 1, ({ thin = 0 }) => [thin]);
   put("aPiece", 4, (_, at) => { const { heart, chance } = owners[Math.floor(at / 3)]; return [heart.x, heart.y, heart.z, chance]; });
   return shape;
 }
