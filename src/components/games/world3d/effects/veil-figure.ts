@@ -101,7 +101,17 @@ export class VeilFigure {
   /// Зброя — окремі суцільні меші, а тіло й одяг тримає скелет. Фігурка без скелета — теж тіло.
   private isChanged(part: Mesh): boolean {
     if (!this.change) return true;
-    return this.change.step.on === "weapon" ? !(part instanceof SkinnedMesh) : part instanceof SkinnedMesh || !this.hasSkeleton();
+    const { on } = this.change.step;
+    if (on === "weapon") return !(part instanceof SkinnedMesh);
+    if (on === "skin" || on === "clothes") return this.isBare(part) === (on === "skin") && (part instanceof SkinnedMesh || !this.hasSkeleton());
+    return part instanceof SkinnedMesh || !this.hasSkeleton();
+  }
+
+  /// Одяг героя знає, з чого кожен його клапоть (`kind`), а голова, очі й руки — окремі меші без цього. Де голої шкіри окремо немає, нею вважаємо все тіло.
+  private isBare(part: Mesh): boolean {
+    let hasBareParts = false;
+    this.root.traverse((one) => { hasBareParts ||= one instanceof SkinnedMesh && !isOverlay(one) && !one.geometry.getAttribute("kind"); });
+    return !hasBareParts || !part.geometry.getAttribute("kind");
   }
 
   private hasSkeleton(): boolean {

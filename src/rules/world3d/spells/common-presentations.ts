@@ -114,14 +114,14 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
-  /// Слово на видиху: тепла хмарка подиху пливе від губ заклинача й дорогою ділиться до губ кожного, той вдихає на повні груди, струшується, і засохла кров та бруд лущаться з тіла додолу.
-  "mass-healing-word": present("voice", paint("#fff2e0", "#f4b46a", "#5e2a1c", "#1e0d0a"), [
-    gather(0.12, 10), breath("source", "across", 0.5, 1500, { from: "start", at: 60 }),
-    onHit(breath("targets", "in", 0.45, 750)), onHit(overgrow("whole", "body", 0.24, 2300, { at: 180, opensMs: 1100, glow: 0.12, matter: "flush", palette: paint("#ffd6a0", "#cf7a58", "#7a2a1c", "#2a0f0a") })),
-    onHit(overgrow("islands", "body", 0.6, 1500, { opensMs: 60, glow: 0 })), react("shake", 0.45, 750, { at: 600 }),
-    ...[620, 820, 1060].map((at) => onHit(toss("grain", "targets", "rise", 26, 2.2, 0.075, { at, lasts: 1500, pull: 5, tint: "edge" }))),
-    onHit(toss("grain", "targets", "rise", 60, 1.8, 0.032, { at: 680, lasts: 1500, pull: 5, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.7, 1700, 300), at: 1050 }),
-    onHit(breath("targets", "out", 0.4, 900, { at: 1500 })), onHit(lightUp("targets", 0.7, 2.4, 1100, { at: 350 })),
+  /// Слово на видиху: тепла хмарка подиху пливе від губ заклинача й дорогою ділиться, кожен вбирає її губами й грудьми, шкіра рожевіє, а бруд і засохла кров осипаються з одягу додолу.
+  "mass-healing-word": present("voice", paint("#fff2e0", "#f4b46a", "#54402f", "#1c140e"), [
+    gather(0.12, 10), breath("source", "across", 0.5, 950, { from: "start", at: 60 }),
+    onHit(overgrow("whole", "skin", 0.2, 2300, { at: 120, opensMs: 900, glow: 0.06, matter: "flush", palette: paint("#ffe0bc", "#d99a78", "#a85a44", "#2a0f0a") })),
+    onHit(overgrow("islands", "clothes", 0.5, 1100, { opensMs: 60, glow: 0 })), react("shake", 0.45, 750, { at: 450 }),
+    ...[450, 620, 820].map((at) => onHit(toss("grain", "targets", "ball", 13, 1.1, 0.06, { at, lasts: 1300, pull: 6, tint: "edge" }))),
+    onHit(toss("grain", "targets", "ball", 30, 1, 0.03, { at: 500, lasts: 1300, pull: 6, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.5, 1300, 300), at: 950 }),
+    onHit(lightUp("targets", 0.45, 2.4, 900, { at: 200 })),
   ], [say("heal-breath", "source", 0.5, { from: "start", at: 40 }), say("heal-breath", "targets", 0.6)], 850),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };

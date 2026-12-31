@@ -82,15 +82,16 @@ function snort(stage: EffectStage, show: EffectShow, step: BreathStep, actor: Cr
   }
 }
 
-/// З губ виходить одна хмарка, стелиться низько й дорогою ділиться до кожних уст.
+/// З губ виходить одна хмарка, стелиться низько й дорогою ділиться: частина входить у кожні уста, частина — у груди.
 function sendAcross(stage: EffectStage, show: EffectShow, step: BreathStep, actor: CrewActor, bornAt: number) {
   const { roll, marks } = show;
   const from = findLips(actor);
   const lasts = step.lasts / 1000;
-  const mouths = marks.flatMap(({ point }) => { const breather = stage.findActor(point); return breather ? [findLips(breather)] : []; });
-  const shared = mouths.reduce((sum, mouth) => sum.add(mouth), new Vector3()).divideScalar(Math.max(mouths.length, 1)).sub(from);
+  const mouths = marks.flatMap(({ point }) => { const breather = stage.findActor(point); return breather ? [{ lips: findLips(breather), chest: point }] : []; });
+  const shared = mouths.reduce((sum, { lips }) => sum.add(lips), new Vector3()).divideScalar(Math.max(mouths.length, 1)).sub(from);
   const count = countPuffs(stage, PUFFS.across);
-  for (const to of mouths) for (let index = 0; index < count; index += 1) {
+  for (const { lips, chest } of mouths) for (let index = 0; index < count; index += 1) {
+    const to = index % 2 ? chest : lips;
     const way = to.clone().sub(from);
     const stray = (wide: number) => new Vector3(roll() - 0.5, (roll() - 0.5) * 0.6, roll() - 0.5).multiplyScalar(wide);
     const near = from.clone().addScaledVector(shared, 0.4).addScaledVector(UP, -step.meters * 0.7).add(stray(0.55));

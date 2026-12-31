@@ -148,8 +148,8 @@ export type SkinStep = Moment & Condition & {
   matter?: "skin" | "stone" | "bark" | "metal" | "aged" | "flush";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови; hand — від кривавого відбитка долоні на грудях (лише для veins).
   course: "spots" | "up" | "down" | "hand";
-  /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках.
-  on: "body" | "metal" | "weapon";
+  /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках; skin — лише відкрита шкіра людиноподібного (обличчя, шия, руки), clothes — усе, крім неї.
+  on: "body" | "metal" | "weapon" | "skin" | "clothes";
   /// Яку частку поверхні зрештою вкриє, 0..1 (для whole зі skin — наскільки щільний шар; stone, bark і metal завжди щільні), і як світиться край, 0..1.
   cover: number; glow: number;
   palette?: EffectPalette;
