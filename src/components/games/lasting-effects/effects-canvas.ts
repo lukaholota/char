@@ -3,18 +3,22 @@ import { MAP_VIEW_WIDTH } from "@/rules/game-grid";
 import type { LastingEffectKind } from "@/rules/lasting-effects";
 import { MAP_VIEW_CHANGE_EVENT } from "../map-viewport-paint";
 import { prepareEffect, type PaintEffect, type PreparedEffect } from "./effect-look";
-import { paintFire } from "./paint-fire";
+import { paintFire, putOutFire } from "./paint-fire";
 import { paintLightning } from "./paint-lightning";
 
 /// Новий вид ефекту — назва в `lasting-effects.ts` і його функція малювання тут.
 const PAINTERS: Record<LastingEffectKind, PaintEffect> = { fire: paintFire, lightning: paintLightning };
 
-const FRAME_MS = 1000 / 30;
+const FRAME_MS = 1000 / 16;
+/// Поки мапу рухають, готове полотно їде й масштабується разом із нею, тож перемальовуємо рідше.
+const MOVING_FRAME_MS = 110;
+const SCREEN_FRAME_MS = 1000 / 60;
 const STILL_MS = 1700;
 const MOST_PIXELS = 1_800_000;
 const SHARPEST = 2;
 const SIZE_STEP = 64;
-const FULL_DETAIL_MARKS = 260;
+/// Стільки ефектів малюємо на повну; далі вони ділять ту саму роботу й памʼять, тож усі вогні разом не важать понад 16 МБ.
+const FULL_DETAIL_EFFECTS = 16;
 
 type Rect = { left: number; top: number; right: number; bottom: number };
 type DrawnEffect = { prepared: PreparedEffect; box: Rect; aspect: number };
@@ -44,6 +48,9 @@ function isOutOfSight(viewport: HTMLElement): boolean {
   return viewport.closest('[aria-hidden="true"]') !== null || bottom <= 0 || right <= 0 || top >= window.innerHeight || left >= window.innerWidth;
 }
 
+/// Половинними кроками, щоб поява ще одного ефекту не перераховувала решту.
+const findDetail = (count: number) => 1 / 2 ** Math.ceil(Math.log2(Math.max(1, count / FULL_DETAIL_EFFECTS)));
+
 /// Одне полотно й один цикл на всі ефекти мапи. Полотно накриває лише видиме місце, де щось діється, а без видимих ефектів цикл стоїть.
 export function runEffectsCanvas(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
@@ -54,7 +61,7 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
   const drawn = new WeakMap<SceneDrawingView, DrawnEffect>();
   let effects: DrawnEffect[] = [];
   let mapBox: Rect | null = null;
-  let [frame, last] = [0, 0];
+  let [frame, pause, movedAt] = [0, 0, -Infinity];
 
   const placeCanvas = (area: Rect, unitPx: number, zoom: number): number => {
     const [width, height] = [(area.right - area.left) * unitPx, (area.bottom - area.top) * unitPx];
@@ -80,11 +87,13 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const scale = view.unitPx * density;
     ctx.setTransform(scale, 0, 0, scale, -area.left * scale, -area.top * scale);
-    const markCount = visible.reduce((sum, { prepared }) => sum + prepared.ground.marks.length, 0);
-    const detail = Math.max(0.35, Math.min(1, FULL_DETAIL_MARKS / markCount));
+    const detail = findDetail(visible.length);
+    if (effects.length > FULL_DETAIL_EFFECTS) effects.filter((effect) => !visible.includes(effect)).forEach(({ prepared }) => putOutFire(prepared));
+    let mayPrepare = true;
     for (const { prepared } of visible) {
       ctx.globalAlpha = prepared.alpha;
-      PAINTERS[prepared.effect.kind](ctx, prepared, ms + prepared.seed * 137, detail);
+      const hasPrepared = PAINTERS[prepared.effect.kind](ctx, prepared, ms + prepared.seed * 137, detail, mayPrepare || stillness.matches);
+      if (hasPrepared) mayPrepare = false;
     }
     ctx.globalAlpha = 1;
     return true;
@@ -92,18 +101,24 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
 
   const step = (now: number) => {
     frame = 0;
-    if (now - last < FRAME_MS - 4) return void (frame = requestAnimationFrame(step));
-    last = now;
     if (stillness.matches) return void paint(STILL_MS);
-    if (isOutOfSight(viewport) || paint(now)) frame = requestAnimationFrame(step);
+    if (isOutOfSight(viewport) || paint(now)) pause = window.setTimeout(rest, (now - movedAt < MOVING_FRAME_MS ? MOVING_FRAME_MS : FRAME_MS) - SCREEN_FRAME_MS);
   };
   const wake = () => {
-    if (!frame) frame = requestAnimationFrame(step);
+    if (!frame && !pause) frame = requestAnimationFrame(step);
+  };
+  const rest = () => {
+    pause = 0;
+    wake();
+  };
+  const followMap = () => {
+    movedAt = performance.now();
+    wake();
   };
   const resizing = new ResizeObserver(wake);
   resizing.observe(viewport);
   resizing.observe(board);
-  board.addEventListener(MAP_VIEW_CHANGE_EVENT, wake);
+  board.addEventListener(MAP_VIEW_CHANGE_EVENT, followMap);
   stillness.addEventListener("change", wake);
 
   return {
@@ -122,9 +137,10 @@ export function runEffectsCanvas(canvas: HTMLCanvasElement) {
     },
     stop: () => {
       cancelAnimationFrame(frame);
-      frame = 0;
+      clearTimeout(pause);
+      effects.forEach(({ prepared }) => putOutFire(prepared));
       resizing.disconnect();
-      board.removeEventListener(MAP_VIEW_CHANGE_EVENT, wake);
+      board.removeEventListener(MAP_VIEW_CHANGE_EVENT, followMap);
       stillness.removeEventListener("change", wake);
     },
   };

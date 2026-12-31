@@ -1,6 +1,6 @@
 import { createRandom, walkPolyline, type EffectMark } from "@/rules/map-effects";
 import { buildBoltTwigs, drawGlow, findSprite, mix, smooth, stampSprite, strokeGlowLine, type EffectPalette, type Spot } from "../cast-effects/effect-brushes";
-import { pickByLevel, type PaintEffect } from "./effect-look";
+import { pickByLevel, type PaintEffect, type PreparedEffect } from "./effect-look";
 
 const SOOT = ["#15161c", "#050508"];
 /// Між сильними спалахами щонайменше стільки: не більше трьох за секунду за будь-якої швидкості.
@@ -39,6 +39,7 @@ function bendArc({ route, band, seed, ms, speed, strike, swing }: Arc): Spot[] {
   });
 }
 
+type PaintLook = (ctx: CanvasRenderingContext2D, prepared: PreparedEffect, ms: number, detail: number) => void;
 type ArcLook = { palette: EffectPalette; alpha: number; flare: number; twigs: number; width: number };
 
 function strokeArc(ctx: CanvasRenderingContext2D, arc: Arc, { palette, alpha, flare, twigs, width }: ArcLook) {
@@ -81,10 +82,24 @@ function paintFoot(ctx: CanvasRenderingContext2D, spot: Spot, band: number, seed
 const paintGroundLight = (ctx: CanvasRenderingContext2D, spots: readonly Spot[], size: number, color: string, alpha: number) => spots.forEach((spot) => drawGlow(ctx, spot, size, color, alpha));
 const scorch = (ctx: CanvasRenderingContext2D, spot: Spot, size: number, seed: number) => stampSprite(ctx, findSprite("blot", seed, SOOT), { ...spot, size, angle: seed, alpha: 0.5 });
 
-const paintAlongLine: PaintEffect = (ctx, { effect, ground, palette, seed }, ms, detail) => {
+/// Замкнений контур — дві дуги між протилежними точками, інакше обидва кінці збігаються в одну пляму.
+export function splitRoute(outline: Spot[]): Spot[][] {
+  const [from, to] = [outline[0], outline[outline.length - 1]];
+  if (outline.length < 4 || Math.hypot(to.x - from.x, to.y - from.y) > 0.01) return [outline];
+  const middle = Math.floor(outline.length / 2);
+  return [outline.slice(0, middle + 1), outline.slice(middle)];
+}
+
+const paintAlongLine: PaintLook = (ctx, prepared, ms, detail) => {
+  const routes = splitRoute(prepared.ground.outline);
+  const lastStrike = findLastStrike(ms, prepared.seed, prepared.effect.speed);
+  routes.forEach((outline, index) => paintArc(ctx, { ...prepared, seed: prepared.seed + index * 53, ground: { ...prepared.ground, outline } }, ms, detail, lastStrike, routes.length > 1));
+};
+
+function paintArc(ctx: CanvasRenderingContext2D, { effect, ground, palette, seed }: PreparedEffect, ms: number, detail: number, { index: strike, age }: { index: number; age: number }, isClosed: boolean) {
   const { outline, band } = ground;
   const [from, to] = [outline[0], outline[outline.length - 1]];
-  const { index: strike, age } = findLastStrike(ms, seed, effect.speed);
+  const looseness = isClosed ? 0.45 : 1;
   const flare = Math.exp(-age / 130);
   const width = band * 0.085 * pickByLevel(effect.power, [0.7, 0.85, 1, 1.15, 1.3]);
   const strands = pickByLevel(effect.power, [1, 1, 2, 2, 3]);
@@ -94,13 +109,13 @@ const paintAlongLine: PaintEffect = (ctx, { effect, ground, palette, seed }, ms,
   paintGroundLight(ctx, walkPolyline(outline, band * 1.5), band * 6.5, palette.edge, pickByLevel(effect.power, [0.1, 0.13, 0.16, 0.19, 0.22]) * (1 + 0.12 * flare));
   for (let strand = strands - 1; strand >= 0; strand -= 1) {
     const isMain = strand === 0;
-    const arc = { route: outline, band, seed: seed + strand * 977, ms: ms + strand * 311, speed: effect.speed, strike: strike + strand, swing: isMain ? 0.62 : 1.05 };
+    const arc = { route: outline, band, seed: seed + strand * 977, ms: ms + strand * 311, speed: effect.speed, strike: strike + strand, swing: (isMain ? 0.62 : 1.05) * looseness };
     const twigs = isMain ? Math.round(Math.min(9, 1 + outline.length / 40 + ground.marks.length / 6) * detail * pickByLevel(effect.power, [0.5, 0.8, 1, 1.3, 1.6])) : 0;
     strokeArc(ctx, arc, { palette, alpha: isMain ? 1 : 0.5 + 0.2 * sway(seed + strand, ms / 210), flare: isMain ? flare : 0, twigs, width: isMain ? width : width * 0.5 });
   }
   paintFoot(ctx, from, band, seed, ms, palette, detail);
-  paintFoot(ctx, to, band, seed + 1, ms, palette, detail);
-};
+  if (!isClosed) paintFoot(ctx, to, band, seed + 1, ms, palette, detail);
+}
 
 function chooseEnds(marks: EffectMark[], reach: number, random: () => number): [EffectMark, EffectMark] {
   const from = marks[Math.floor(random() * marks.length)];
@@ -110,7 +125,7 @@ function chooseEnds(marks: EffectMark[], reach: number, random: () => number): [
 }
 
 /// Над площею розряди перестрибують з місця на місце: кожен живе свій строк, тож майданчик ніколи не спалахує весь разом.
-const paintOverArea: PaintEffect = (ctx, { effect, ground, palette, seed }, ms, detail) => {
+const paintOverArea: PaintLook = (ctx, { effect, ground, palette, seed }, ms, detail) => {
   const { marks, band } = ground;
   const size = marks[0].size;
   const arcs = Math.max(2, Math.round(Math.min(9, 1.5 + marks.length / 9) * detail * pickByLevel(effect.power, [0.4, 0.7, 1, 1.35, 1.7])));
@@ -137,4 +152,7 @@ const paintOverArea: PaintEffect = (ctx, { effect, ground, palette, seed }, ms, 
   }
 };
 
-export const paintLightning: PaintEffect = (ctx, prepared, ms, detail) => (prepared.ground.isStrip ? paintAlongLine : paintOverArea)(ctx, prepared, ms, detail);
+export const paintLightning: PaintEffect = (ctx, prepared, ms, detail) => {
+  (prepared.ground.isStrip ? paintAlongLine : paintOverArea)(ctx, prepared, ms, detail);
+  return false;
+};
