@@ -2,7 +2,7 @@ import type { EffectPresentation, EffectStep } from "../effect-steps";
 import { buildZone, burst, circle, gather, leave, lightUp, onHit, paint, PILLAR_FALLS, present, prop, puff, react, say, toss, swarm, double, pour, wind, grow, drape, overgrow, rift, fume, shine, limb } from "../presentation-parts";
 
 const DOWNPOUR = paint("#f4ffc0", "#a8d62f", "#54791a", "#2b3a0e");
-const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#241a10");
+const BEWILDER = paint("#fff2a8", "#e0913c", "#8a5a24", "#6b584a");
 const HAZE = paint("#e4c8ff", "#8a4fc8", "#4a2480", "#150a26");
 const CURRENT = paint("#fffbe0", "#c9b48a", "#8a7352", "#3a2f22");
 const SPORES = paint("#f3e2c0", "#b98a5a", "#6e6a2a", "#241f12");
@@ -81,11 +81,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "corrupting-spores": buildZone(SPORES, "mist-out", [
     ...MUSHROOMS.flatMap(([turn, radius, height, cap, at]): EffectStep[] => [
-      drape("rock", "upright", "center", cap * 0.9, height, 5400 - at, { at, motion: "rise", bend: 6.28, radius, turn, opacity: 1, tint: "core", trim: "body" }),
-      drape("rock", "dome", "center", cap, cap * 0.55, 5400 - at, { at, motion: "rise", radius, turn, rise: height * 0.9, opacity: 1, trim: "core" }),
-      ...[900, 2200].map((later) => drape("murk", "dome", "center", cap * 1.2, cap * 0.7, 1500, { at: at + later, motion: "rise", radius, turn, rise: height + cap * 0.6, opacity: 0.8, tint: "edge", trim: "core" })),
+      drape("rock", "upright", "center", cap * 0.45, height, 5400 - at, { at, motion: "rise", bend: 6.28, radius, turn, opacity: 1, tint: "core", trim: "core" }),
+      drape("rock", "dome", "center", cap, cap * 0.6, 5400 - at, { at, motion: "rise", radius, turn, rise: height * 0.85, opacity: 1, trim: "body" }),
     ]),
-    ...([[0.7, 1.35, 0.26], [-0.9, 0.95, 0.22], [0.2, 0.45, 0.18]] as const).map(([turn, rise, cap], index) => onHit(drape("rock", "dome", "targets", cap, cap * 0.6, 3400, { at: 1200 + index * 300, motion: "rise", radius: 0.2, turn, rise, opacity: 1, trim: "core" }))),
+    ...([[0.7, 1.35, 0.26], [-0.9, 0.95, 0.22], [0.2, 0.45, 0.18]] as const).map(([turn, rise, cap], index) => onHit(drape("rock", "dome", "targets", cap, cap * 0.6, 3400, { at: 1200 + index * 300, motion: "rise", radius: 0.2, turn, rise, opacity: 1, trim: "body" }))),
     fume("center", 1.8, 1.5, 4200, { at: 900 }),
     burst("center", "rise", 90, 1.1, { at: 1300, lasts: 3200, pull: -0.3, size: 0.04, tint: "core" }),
     onHit(overgrow("islands", "body", 0.5, 3000, { at: 1500, glow: 0.3 })),
