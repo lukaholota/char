@@ -7,7 +7,7 @@ import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-p
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
-import { double, fly, flyBack, inscribe, plate, pour, prop, react, swarm, thread, wind } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, fly, flyBack, inscribe, limb, plate, pour, prop, react, rift, summon, swarm, thread, wind } from "@/rules/world3d/spells/presentation-parts";
 import { PROP_FORMS, PROP_MATTERS } from "@/rules/world3d/spells/prop-forms";
 import { SIGN_FORMS } from "@/rules/world3d/spells/sign-forms";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
@@ -70,7 +70,7 @@ describe("малювання кроків постановки на пласкі
     expect(broken).toEqual([]);
   }, 180_000);
 
-  it("кожна форма ниток, двійників, рідин, знаків, речей, роїв і вітру малюється від початку до кінця", () => {
+  it("кожна форма ниток, двійників, рідин, знаків, речей, роїв, вітру, розломів, споруд і тіл малюється від початку до кінця", () => {
     const fireball = buildShow("RULES_2014", "fireball"), ctx = createCheckedContext(), show = { ...fireball, marks: [...fireball.marks, { ...fireball.marks[0], key: "creature-2", x: 9 }] };
     const steps = [
       ...(["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"] as const).flatMap((way) => (["grow", "pull", "tighten"] as const).map((motion) => thread(way, "targets", 3, 0.01, 1500, { motion, pulse: 1, snaps: true }))),
@@ -85,12 +85,25 @@ describe("малювання кроків постановки на пласкі
       ...(["rings", "spiral", "front"] as const).map((course) => wind(course, "source", 2, 0.8, 0.2, 1500)),
       ...(["flinch", "freeze", "shake"] as const).map((motion) => react(motion, 1, 900)),
       flyBack("arc", "dart", 0.08, 300, 7, 3),
+      ...(["slit", "round", "arch"] as const).flatMap((shape) => (["passage", "void", "light"] as const).map((inside) => rift(shape, inside, "center", 1.4, 2.4, 2400, { turn: 0.6 }))),
+      ...(["wall", "tower", "fort", "dome", "door"] as const).flatMap((form) => (["stone", "ice"] as const).map((matter) => build(form, "center", 4, 2.4, 2600, { matter }))),
+      ...(["bear", "wolf", "rat", "spider", "snake", "ooze", "drake", "imp", "ogre", "myconid", "beholder"] as const).flatMap((form) => (["hide", "smoke"] as const).map((matter) => summon(form, matter, "center", 1.6, 2600))),
+      ...(["palm", "fist", "grasp", "wings", "jaw", "eye"] as const).flatMap((form) => (["stone", "spirit"] as const).flatMap((matter) => (["center", "targets", "source"] as const).map((place) => limb(form, matter, place, 1.6, 2400)))),
     ];
     for (const step of steps) {
       const paintings = paintShow({ ...show, presentation: { ...show.presentation, steps: [step] } });
       expect(paintings.length, JSON.stringify(step)).toBeGreaterThan(0);
       for (const { paint, lasts } of paintings) for (const share of [0, 0.02, 0.1, 0.3, 0.5, 0.7, 0.95, 1]) paint(ctx, lasts * share);
     }
+  }, 120_000);
+
+  it.each(["prismatic-wall", "wall-of-force"])("стіна %s світиться вздовж усієї своєї лінії й з обох кінців", (spell) => {
+    const show = buildShow("RULES_2014", spell), xs: number[] = [], ctx = new Proxy(createCheckedContext(), {
+      get: (own, key: string) => (key === "lineTo" ? (x: number) => xs.push(x) : Reflect.get(own, key)),
+    });
+    const field = { shape: "line", meters: 12, width: 0.03, origin: { x: 0, y: 0 }, centre: { x: 6, y: 0 }, angle: 0 } as const;
+    for (const { paint, lasts } of paintShow({ ...show, field, isWall: true })) paint(ctx, lasts * 0.5);
+    expect(xs).toContain(12);
   });
 
   it("знак пишеться штрих за штрихом без пропусків у часі", () => {

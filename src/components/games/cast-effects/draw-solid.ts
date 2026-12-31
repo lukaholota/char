@@ -14,17 +14,17 @@ const SHADOW_SLOPE = { x: 0.42, y: 0.3 };
 const TONES = 48;
 
 export interface SolidStyle { form: PropForm | PlateShape; matter: PropMatter; tint: string; trim: string; core: string }
-/// Середина речі на мапі, її висота над землею в метрах і висота місця, над яким вона показана.
-export interface SolidPose extends Spot { height: number; datum: number; yaw: number; pitch: number; roll: number; size: readonly [number, number, number]; alpha: number; broken: number }
+/// Середина речі на мапі, її висота над землею в метрах і висота місця, над яким вона показана. isBuried — що нижче землі, того не видно.
+export interface SolidPose extends Spot { height: number; datum: number; yaw: number; pitch: number; roll: number; size: readonly [number, number, number]; alpha: number; broken: number; isBuried?: boolean }
 
 /// dim — найтемніша тінь, gloss — сила блиску, sharp — його різкість, rim — світло від краю замість світла згори.
 const MATTERS: Record<PropMatter, { dim: number; gloss: number; sharp: number; rim: number; alpha: number }> = {
   metal: { dim: 0.12, gloss: 0.85, sharp: 14, rim: 0.12, alpha: 1 }, wood: { dim: 0.22, gloss: 0.08, sharp: 6, rim: 0, alpha: 1 }, stone: { dim: 0.16, gloss: 0.05, sharp: 4, rim: 0, alpha: 1 },
   glass: { dim: 0.3, gloss: 0.9, sharp: 22, rim: 0.35, alpha: 0.62 }, bone: { dim: 0.3, gloss: 0.2, sharp: 8, rim: 0, alpha: 1 }, paper: { dim: 0.42, gloss: 0, sharp: 1, rim: 0, alpha: 1 },
-  cloth: { dim: 0.26, gloss: 0, sharp: 1, rim: 0.05, alpha: 1 }, light: { dim: 0.45, gloss: 0.3, sharp: 5, rim: 0.4, alpha: 0.82 }, shadow: { dim: 0.06, gloss: 0.2, sharp: 6, rim: 0.62, alpha: 0.88 },
+  cloth: { dim: 0.26, gloss: 0, sharp: 1, rim: 0.05, alpha: 1 }, light: { dim: 0.45, gloss: 0.3, sharp: 5, rim: 0.4, alpha: 0.82 }, shadow: { dim: 0.1, gloss: 0.5, sharp: 9, rim: 0.62, alpha: 0.92 },
 };
 const ROLE_COLORS: Record<SolidRole, (style: SolidStyle) => string> = {
-  main: ({ tint }) => tint, trim: ({ trim }) => trim, heart: ({ core }) => core, grip: ({ tint }) => mixColors(tint, "#2a1a10", 0.72), pane: ({ core }) => mixColors(core, "#10131c", 0.55),
+  main: ({ tint }) => tint, trim: ({ tint, trim }) => (trim === tint ? mixColors(trim, "#ffffff", 0.45) : trim), heart: ({ core }) => core, grip: ({ tint }) => mixColors(tint, "#2a1a10", 0.72), pane: ({ core }) => mixColors(core, "#10131c", 0.55),
 };
 
 const ramps = new Map<string, readonly string[]>();
@@ -38,21 +38,28 @@ function findTones(color: string, isShadow: boolean): readonly string[] {
   return tones;
 }
 
+/// Кладе тінь речі в поточний контур: багато брил кидають одну спільну тінь, а не стос темніших.
+export function traceShadow(ctx: CanvasRenderingContext2D, style: SolidStyle, pose: SolidPose): void {
+  projectFaces(findSolid(style.form), style, pose).forEach(({ ground }) => traceFace(ctx, ground));
+}
+
 interface Drawn { flat: Spot[]; ground: Spot[]; depth: number; color: string }
 
 /// Малює справжню обʼємну річ на пласкому полотні: грані повернуті, освітлені й кидають тінь на землю.
-export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose: SolidPose): void {
+export function drawSolid(ctx: CanvasRenderingContext2D, style: SolidStyle, pose: SolidPose, hasShadow = true): void {
   const matter = MATTERS[style.matter], alpha = pose.alpha * matter.alpha * smooth(1, 0.45, pose.broken);
   if (alpha <= 0.01 || pose.size[0] <= 0) return;
   const faces = projectFaces(findSolid(style.form), style, pose);
   ctx.save();
   ctx.lineJoin = "round";
   const base = ctx.globalAlpha;
-  ctx.globalAlpha = base * 0.3 * alpha;
-  ctx.fillStyle = "#000000";
-  ctx.beginPath();
-  faces.forEach(({ ground }) => traceFace(ctx, ground));
-  ctx.fill();
+  if (hasShadow) {
+    ctx.globalAlpha = base * 0.3 * alpha;
+    ctx.fillStyle = "#000000";
+    ctx.beginPath();
+    faces.forEach(({ ground }) => traceFace(ctx, ground));
+    ctx.fill();
+  }
   ctx.globalAlpha = base * alpha * 0.75;
   /// Темна річ на темній мапі тримається світлим краєм.
   ctx.strokeStyle = style.matter === "shadow" ? mixColors(style.tint, "#ffffff", 0.72) : mixColors(style.tint, "#050308", 0.86);
@@ -79,10 +86,10 @@ function projectFaces(solid: readonly SolidFace[], style: SolidStyle, pose: Soli
     const [nx, ny, nz] = spin([normal[0] / pose.size[0], normal[1] / pose.size[1], normal[2] / pose.size[2]]), long = Math.hypot(nx, ny, nz) || 1, away: Point = [nx / long, ny / long, nz / long], facing = dot(away, TO_EYE);
     if (facing <= 0 && !isSheet && !pose.broken) continue;
     const side = facing < 0 ? -1 : 1, lit = Math.max(0, side * dot(away, TO_LIGHT)), shine = Math.max(0, side * dot(away, HALF_WAY)) ** matter.sharp * matter.gloss, edge = (1 - Math.abs(facing)) ** 2 * matter.rim;
-    const tone = Math.min(1, matter.dim + lit * (isShadow ? 0.38 : 0.55) + shine + edge + (role === "heart" ? 0.35 : 0)), toss = pose.broken ? tossFace(middle, pose, spin) : null;
+    const tone = Math.min(1, matter.dim + lit * (isShadow ? 0.52 : 0.55) + shine + edge + (role === "heart" ? 0.35 : 0)), toss = pose.broken ? tossFace(middle, pose, spin) : null;
     const placed = spots.map((spot) => {
       const [x, y, z] = spin([spot[0] * pose.size[0], spot[1] * pose.size[1], spot[2] * pose.size[2]]);
-      return toss ? [x + toss[0], Math.max(-pose.height, y + toss[1]), z + toss[2]] as const : [x, y, z] as const;
+      return toss ? [x + toss[0], Math.max(-pose.height, y + toss[1]), z + toss[2]] as const : [x, pose.isBuried ? Math.max(-pose.height, y) : y, z] as const;
     });
     faces.push({
       flat: placed.map(([x, y, z]) => ({ x: pose.x + x, y: pose.y + z - (y + pose.height - pose.datum) * LIFT })),

@@ -1,7 +1,8 @@
 import { buildNoise, buildRamp, smooth } from "./effect-brushes";
 
 const PX = 176;
-const MOST_MOLDS = 24;
+/// Жива постать міняє позу, тож тримає з десяток зліпків одразу.
+const MOST_MOLDS = 72;
 const molds = new Map<string, HTMLCanvasElement>();
 
 export interface Mold {
@@ -69,10 +70,10 @@ function blur(field: Float32Array, radius: number): Float32Array {
   return once(once(field));
 }
 
-const grey = (height: number, alpha = 1) => `rgba(${height * 255},${height * 255},${height * 255},${alpha})`;
+export const grey = (height: number, alpha = 1) => `rgba(${height * 255},${height * 255},${height * 255},${alpha})`;
 
 /// Кінцівка, що тоншає від кореня до кінчика.
-function carveLimb(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], [wide, thin]: readonly [number, number], height: number): void {
+export function carveLimb(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], [wide, thin]: readonly [number, number], height: number): void {
   const [from, bend, to] = points, steps = Math.max(14, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / Math.max(wide, thin) * 4));
   ctx.fillStyle = grey(height);
   for (let part = 0; part <= steps; part++) {
@@ -159,7 +160,7 @@ export function carveGuardian(ctx: CanvasRenderingContext2D): void {
   for (const side of [-1, 1]) carveDisc(ctx, [side * 0.05, -0.61], [0.026, 0.02], 1);
 }
 
-function carveDisc(ctx: CanvasRenderingContext2D, [x, y]: readonly [number, number], [long, wide]: readonly [number, number], height: number, turn = 0): void {
+export function carveDisc(ctx: CanvasRenderingContext2D, [x, y]: readonly [number, number], [long, wide]: readonly [number, number], height: number, turn = 0): void {
   ctx.fillStyle = grey(height);
   ctx.beginPath();
   ctx.ellipse(x, y, long, wide, turn, 0, Math.PI * 2);

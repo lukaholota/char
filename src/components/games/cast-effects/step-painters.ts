@@ -1,5 +1,6 @@
 import type { CastShow } from "@/rules/cast-show";
 import type { EffectStepKind } from "@/rules/world3d/spells/effect-steps";
+import { paintBodies } from "./paint-beasts";
 import { paintCircles } from "./paint-circles";
 import { paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintVeil, paintWeave } from "./paint-body";
 import { paintCloud } from "./paint-clouds";
@@ -11,22 +12,24 @@ import { paintLiquids } from "./paint-liquids";
 import { paintPlates, paintProps } from "./paint-props";
 import { paintFlinch, paintReactions } from "./paint-reactions";
 import { paintRibbons } from "./paint-ribbons";
+import { paintRifts } from "./paint-rifts";
 import { paintSigns } from "./paint-signs";
 import { paintSkin } from "./paint-skin";
 import { spillFromBodies } from "./paint-spill";
+import { paintStructures } from "./paint-structures";
 import { paintSwarms } from "./paint-swarms";
 import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
 import type { Painting, StepPainter } from "./painting";
 
 /// Пласкі піктограми власник відхилив: на мапі їх немає, доки постановка не дасть справжніх речей.
-type SkippedKind = "figure" | "rift" | "structure" | "body";
+type SkippedKind = "figure";
 
 export const STEP_PAINTERS: { [Kind in Exclude<EffectStepKind, SkippedKind>]: StepPainter<Kind> } = {
   gather: paintGather, flight: paintFlight, beam: paintBeam, cloud: paintCloud, sparks: paintSparks, crystals: paintCrystals, wash: paintWash, flash: paintFlash, vortex: paintVortex,
   facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
-  thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns,
+  thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns, rift: paintRifts, structure: paintStructures, body: paintBodies,
   prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions,
 };
 
