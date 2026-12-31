@@ -117,7 +117,7 @@ function findNotice(problem: string | null, isHeld: boolean, isGm: boolean): str
 
 /// Вдарити себе гра дозволяє, але не мовчки: палець міг промахнутися.
 function warnOwnHero(view: GameSessionView, targeting: MapTargeting | null, card: TargetCard | null): TargetCard | null {
-  if (!targeting || !("roll" in targeting) || targeting.isHeal || targeting.roll.rollerCreatureId !== undefined) return card;
+  if (!targeting || !("roll" in targeting) || targeting.isHeal || targeting.cast || targeting.roll.rollerCreatureId !== undefined) return card;
   const own = targeting.picks.find((pick) => "persId" in pick && view.myPersIds.includes(pick.persId));
   if (!own) return card;
   const { warnings, ...rest } = card ?? { name: findTargetName(view, own), facts: [], advantages: [], disadvantages: [], warnings: [] };

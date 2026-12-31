@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cancelMapTargeting, confirmBlessing, confirmMapTargets, findTargetName, type MapTargeting } from "@/lib/components/game/map-targeting";
 import { cn } from "@/lib/utils";
 import type { GameSessionView } from "@/server/db/game-sessions";
-import { isBlessing, PickedTargets, useRollOnEnter } from "../MapTargeting";
+import { canConfirmPicks, isBlessing, PickedTargets, useRollOnEnter } from "../MapTargeting";
 import { ESCAPE_KEYS, useMapKey } from "../use-map-key";
 import type { TargetCard } from "./session/world-hud-store";
 
@@ -48,7 +48,8 @@ export function LowTargeting({ view, targeting, card, notes }: LowTargetingProps
   const isFriendly = isBless || targeting.isHeal;
   const title = isBless ? targeting.blessing.title : targeting.roll.title;
   const left = maxPicks - picks.length;
-  const canRoll = !isBless && picks.length > 0 && left === 0;
+  const canRoll = !isBless && canConfirmPicks(targeting);
+  const isCast = !isBless && targeting.cast !== undefined;
   useRollOnEnter(canRoll, view);
   const names = [...new Set(picks.map((pick) => findTargetName(view, pick)))].join(", ");
   const task = maxPicks > 1 ? `Обрано ${picks.length} з ${maxPicks}` : `Торкніться ${isFriendly ? "героя" : "цілі"}`;
@@ -69,7 +70,7 @@ export function LowTargeting({ view, targeting, card, notes }: LowTargetingProps
       ) : (
         <>
           <Button type="button" variant="outline" onClick={() => confirmMapTargets(view, [])} className="h-11 shrink-0 px-3">Без цілі</Button>
-          <Button type="button" disabled={!canRoll} onClick={() => confirmMapTargets(view)} aria-keyshortcuts="Enter" className="h-11 shrink-0 px-4">{canRoll || !picks.length ? "Кинути" : `Ще ${left}`}</Button>
+          <Button type="button" disabled={!canRoll} onClick={() => confirmMapTargets(view)} aria-keyshortcuts="Enter" className="h-11 shrink-0 px-4">{isCast ? "Накласти" : canRoll || !picks.length ? "Кинути" : `Ще ${left}`}</Button>
         </>
       )}
     </LowStrip>

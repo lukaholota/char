@@ -118,6 +118,7 @@ function buildQueuedRoll(target: GameRollTarget, publication: GameRollPublicatio
       roll: addRollMood(publication.roll),
       rolledAt: new Date().toISOString(),
       ...(publication.isInitiative ? { isInitiative: true } : {}),
+      ...(publication.castTargets ? { castTargets: publication.castTargets } : {}),
       ...(!publication.isFromSheet && target.fromCreatureId ? { fromCreatureId: target.fromCreatureId } : {}),
       ...buildRollTargets(target, publication),
     },

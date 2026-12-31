@@ -75,24 +75,27 @@ export function MapTargetingPanel({ view, targeting }: { view: GameSessionView; 
 }
 
 function RollTargetingPanel({ view, targeting }: { view: GameSessionView; targeting: RollTargeting }) {
-  const { roll, maxPicks, picks, isHeal } = targeting;
+  const { roll, maxPicks, picks, isHeal, cast } = targeting;
   const left = maxPicks - picks.length;
-  const canRoll = picks.length > 0 && left === 0;
+  const canRoll = canConfirmPicks(targeting);
   useRollOnEnter(canRoll, view);
   return (
     <ToolPanel title={`${isHeal ? "Кого лікуєте" : "Ціль"}: ${roll.title}`} onClose={cancelMapTargeting}>
-      <p className="text-sm text-slate-300">{describeRollPicking(maxPicks, isHeal)}</p>
+      <p className="text-sm text-slate-300">{cast ? describeCastPicking(maxPicks) : describeRollPicking(maxPicks, isHeal)}</p>
       <PickedTargets view={view} picks={picks} tone={isHeal ? "friendly" : "hostile"} removeLabel={(name) => (isHeal ? `Прибрати «${name}»` : `Прибрати один заряд з «${name}»`)} />
       <p className="text-sm text-slate-400">{maxPicks > 1 ? `Обрано ${picks.length} з ${maxPicks}` : picks.length ? null : isHeal ? "Героя ще не обрано" : "Ціль ще не обрана"}</p>
       <PanelActions>
         <Button type="button" variant="outline" onClick={() => confirmMapTargets(view, [])} className="h-11 px-3">Без цілі</Button>
         <Button type="button" disabled={!canRoll} onClick={() => confirmMapTargets(view)} aria-keyshortcuts="Enter" className="h-11 flex-1">
-          {canRoll || !picks.length ? "Кинути" : `Ще ${left}`}
+          {cast ? "Накласти" : canRoll || !picks.length ? "Кинути" : `Ще ${left}`}
         </Button>
       </PanelActions>
     </ToolPanel>
   );
 }
+
+/// Кидок чекає на всі заряди, а закляття дозволяє взяти менше істот, ніж може.
+export const canConfirmPicks = ({ picks, maxPicks, cast }: RollTargeting) => picks.length > 0 && (cast !== undefined || picks.length === maxPicks);
 
 /// Enter на клавіатурі — те саме, що «Кинути»; кнопки панелі й поля вводу лишають Enter собі.
 export function useRollOnEnter(canRoll: boolean, view: GameSessionView) {
@@ -113,6 +116,11 @@ function describeRollPicking(maxPicks: number, isHeal: boolean): string {
   const isWorld = isWorldOpen();
   if (isHeal) return `Торкніться героя ${isWorld ? "у світі" : "на мапі"} — лікування одразу додасть хіти на його лист.`;
   return maxPicks > 1 ? `Оберіть ${maxPicks} цілі: кожен дотик по ${isWorld ? "фігурі" : "токену"} — ще один заряд, в одну ціль можна кілька.` : `Торкніться ${isWorld ? "фігури" : "токена"}, у кого летить кидок.`;
+}
+
+function describeCastPicking(maxPicks: number): string {
+  const figure = isWorldOpen() ? "фігури" : "токена";
+  return maxPicks > 1 ? `Оберіть цілі, не більше ${maxPicks}: дотик додає, ще один — прибирає.` : `Торкніться ${figure} того, на кого накладаєте.`;
 }
 
 function BlessTargetingPanel({ view, targeting }: { view: GameSessionView; targeting: BlessTargeting }) {
@@ -184,6 +192,7 @@ export function describeMapTask(targeting: MapTargeting | null, cast: AreaCast |
     const { roll, picks, maxPicks } = targeting;
     const label = roll.isCreatureRoll && roll.subtitle ? `${roll.title} · ${roll.subtitle}` : roll.title;
     const left = maxPicks - picks.length;
+    if (targeting.cast) return { tone: "hostile", label, task: picks.length ? `натисніть «Накласти» або ${maxPicks > 1 ? "додайте ціль" : "оберіть іншу ціль"}` : "торкніться цілі на мапі" };
     if (targeting.isHeal) return { tone: "friendly", label, task: picks.length ? "натисніть «Кинути» або оберіть іншого героя" : "торкніться героя, якого лікуєте" };
     if (maxPicks > 1) return { tone: "hostile", label, task: left ? `торкніться цілі на мапі — ще ${left} з ${maxPicks}` : "усі цілі обрано — натисніть «Кинути»" };
     return { tone: "hostile", label, task: picks.length ? "натисніть «Кинути» або оберіть іншу ціль" : "торкніться цілі на мапі" };

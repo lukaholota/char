@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import type { GameRoll } from "@/rules/game-roll";
+import { EMPTY_GAME_ROLL, type GameRoll } from "@/rules/game-roll";
 import { disconnectDatabase, resetUserData } from "../user-data";
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
@@ -279,5 +279,88 @@ describe("гравець називає нападника сам", () => {
     expect(await readRoller(player.id, `hero:${otherHero}`)).toEqual([null, null, LABEL]);
     expect(await readRoller(gm.id, `creature:${wolf}`, wolf)).toEqual([wolf, `creature:${wolf}`, LABEL]);
     expect(await readRoller(gm.id, `hero:${otherHero}`)).toEqual([null, `hero:${otherHero}`, LABEL]);
+  });
+});
+
+describe("чари без кидка з ціллю", () => {
+  const readSceneId = async ({ sessionId, gm }: Table) => (await findGameSessionView(sessionId, gm.id))!.activeSceneId!;
+
+  async function buildCast(table: Table, overrides: Partial<GameRollDraft> = {}) {
+    const worldCue = { sceneId: await readSceneId(table), from: null, spell: "Hold Person", volume: null };
+    return buildDraft({ label: `${NAME} · Hold Person`, roll: { ...EMPTY_GAME_ROLL, worldCue }, ...overrides });
+  }
+
+  async function readCasts({ sessionId, viewers }: Table, viewer: keyof Table["viewers"]) {
+    const events = await listEventsAfter(sessionId, viewers[viewer], 0, 50);
+    return events.map(({ label, castTargets, fromCreatureId }) => ({ label, targets: castTargets ?? [], from: fromCreatureId ?? null }));
+  }
+
+  it("видимі істота й герой доходять усім; зниклий, чужий і невидимий авторові — не записуються", async () => {
+    const table = await createTable();
+    const { sessionId, player, other, persId } = table;
+    const wolf = await placeCreature(table, NAME);
+    const ghost = await placeCreature(table, "Привид");
+    await toggleInvisible(table, ghost);
+    const otherPersId = (await prisma.gameSessionMember.findFirstOrThrow({ where: { gameSessionId: sessionId, userId: other.id } })).persId!;
+
+    const event = await insertEvent(sessionId, player.id, await buildCast(table, { source: "CHARACTER", persId, castTargets: { creatureIds: [wolf, ghost, 999_999], persIds: [otherPersId, 999_999] } }));
+
+    expect(event.castTargets).toEqual([{ creatureId: wolf }, { persId: otherPersId }]);
+    expect(await readCasts(table, "gm")).toEqual(await readCasts(table, "player"));
+    const stored = await prisma.gameRollEvent.findFirstOrThrow({ where: { gameSessionId: sessionId }, select: { roll: true } });
+    expect(JSON.stringify(stored.roll)).not.toContain(`"creatureId":${ghost}`);
+  });
+
+  it("невидимі ціль і нападника гравець не отримує ні номером, ні назвою — і після появи теж", async () => {
+    const table = await createTable();
+    const { sessionId, gm, persId } = table;
+    const wolf = await placeCreature(table, NAME);
+    const goblin = await placeCreature(table, "Гоблін");
+    await toggleInvisible(table, wolf);
+
+    await insertEvent(sessionId, gm.id, await buildCast(table, { label: "Чари", castTargets: { creatureIds: [wolf, goblin], persIds: [] } }));
+    await insertEvent(sessionId, gm.id, await buildCast(table, { fromCreatureId: wolf, castTargets: { creatureIds: [], persIds: [persId] } }));
+    await toggleInvisible(table, wolf, false);
+
+    expect(await readCasts(table, "player")).toEqual([
+      { label: "Чари", targets: [{ creatureId: goblin }], from: null },
+      { label: "Hold Person", targets: [{ persId }], from: null },
+    ]);
+    expect(JSON.stringify(await listEventsAfter(sessionId, table.viewers.player, 0, 50))).not.toMatch(new RegExp(`${NAME}|creature:${wolf}|"creatureId":${wolf}\\b`));
+    expect(await readCasts(table, "gm")).toEqual([
+      { label: "Чари", targets: [{ creatureId: wolf }, { creatureId: goblin }], from: null },
+      { label: `${NAME} · Hold Person`, targets: [{ persId }], from: wolf },
+    ]);
+  });
+
+  it("за істоту зі статблоку чаклує майстер і той, кому її передали; за чужу й неіснуючу — відмова", async () => {
+    const table = await createTable();
+    const { sessionId, gm, player } = table;
+    const familiar = await placeCreature(table, "Сова");
+    const wolf = await placeCreature(table, NAME);
+    const ownHero = (await prisma.gameSessionMember.findFirstOrThrow({ where: { gameSessionId: sessionId, userId: player.id } })).id;
+    expect(await setMapCreatureController(sessionId, gm.id, familiar, ownHero)).toEqual({ ok: true, value: null });
+
+    for (const fromCreatureId of [wolf, 999_999]) {
+      expect(await insertGameRollEvent(sessionId, player.id, await buildCast(table, { fromCreatureId }))).toEqual({ ok: false, error: "forbidden" });
+    }
+    const event = await insertEvent(sessionId, player.id, await buildCast(table, { fromCreatureId: familiar, castTargets: { creatureIds: [wolf], persIds: [] } }));
+    expect(event).toMatchObject({ fromCreatureId: familiar, castTargets: [{ creatureId: wolf }] });
+  });
+
+  it("чари по істоті сцени, яку бачить лише майстер, гравцям не видно", async () => {
+    const table = await createTable();
+    const { sessionId, gm } = table;
+    const map = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#335522" } }).png().toBuffer();
+    const closed = await createGameScene(sessionId, gm.id, "Засідка", { kind: "upload", file: new Blob([new Uint8Array(map)], { type: "image/png" }) });
+    if (!closed.ok) throw new Error(closed.error);
+    const lurker = await placeCreature(table, "Засідник");
+    await prisma.gameMapCreature.update({ where: { id: lurker }, data: { scene: { connect: { id: closed.value.id } } } });
+    await prisma.gameSessionMember.updateMany({ where: { gameSessionId: sessionId, userId: gm.id }, data: { openSceneId: closed.value.id } });
+
+    const event = await insertEvent(sessionId, gm.id, await buildCast(table, { castTargets: { creatureIds: [lurker], persIds: [] } }));
+
+    expect(event.visibility).toBe("GM");
+    expect(await readCasts(table, "player")).toEqual([]);
   });
 });

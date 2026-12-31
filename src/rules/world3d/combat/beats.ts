@@ -4,6 +4,7 @@ import { findNaturalD20, isBareCast, type GameRoll, type GameRollSource } from "
 import type { GameRollHeroTargetView } from "@/rules/game-roll-hero-target";
 import type { GameRollSaveRowView, GameRollSavesView } from "@/rules/game-roll-saves";
 import type { GameRollTargetView } from "@/rules/game-roll-target";
+import type { RollTargetRef } from "@/rules/map-target-picks";
 import { TOKEN_CONDITION_LABELS } from "@/rules/token-conditions";
 import type { WorldCue } from "../cue";
 
@@ -11,7 +12,7 @@ import type { WorldCue } from "../cue";
 export type RolledEvent = {
   seq: number; authorUserId: number | null; label: string; source: GameRollSource; roll: GameRoll | null;
   target: GameRollTargetView | null; saves: GameRollSavesView | null; heroTarget: GameRollHeroTargetView | null;
-  fromCreatureId?: number; isCancelled?: true; cancelsSeq?: number; confirmsSeq?: number; damageReview?: { isPending: boolean };
+  fromCreatureId?: number; castTargets?: RollTargetRef[]; isCancelled?: true; cancelsSeq?: number; confirmsSeq?: number; damageReview?: { isPending: boolean };
 };
 
 export type BeatOutcome = "hit" | "miss" | "saved" | "healed" | null;
@@ -34,8 +35,8 @@ export type Beat = {
 export function findBeat(event: RolledEvent): Beat | null {
   const { roll } = event;
   if (!roll || event.isCancelled || event.cancelsSeq || event.source === "MESSAGE") return null;
-  const targets = event.saves ? listSaveTargets(event.saves.rows) : listRollTargets(event, roll);
   const isCast = isBareCast(event);
+  const targets = isCast ? listCastTargets(event.castTargets) : event.saves ? listSaveTargets(event.saves.rows) : listRollTargets(event, roll);
   if (!targets.length && !roll.worldCue?.volume && !isCast) return null;
   return {
     seq: event.seq,
@@ -50,6 +51,9 @@ export function findBeat(event: RolledEvent): Beat | null {
     targets,
   };
 }
+
+/// Чари без кидка вдаються: ціль отримує їх як влучання без хітів і приміток.
+const listCastTargets = (targets: readonly RollTargetRef[] = []): BeatTarget[] => targets.map((key) => ({ key, outcome: "hit", reaction: null, defense: null, notes: [], tone: "calm" }));
 
 function listSaveTargets(rows: readonly GameRollSaveRowView[]): BeatTarget[] {
   return rows.flatMap((row): BeatTarget[] => {

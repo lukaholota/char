@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createSharedRead } from "@/server/db/shared-read";
-import { buildSecretRollLabel, canSeeGameRoll, canSeeGameRollValues, canSeeHiddenCreature, EMPTY_GAME_ROLL, hideRollerName, type GameRoll, type GameRollSource, type GameRollVisibility, type HiddenCreature } from "@/rules/game-roll";
+import { buildSecretRollLabel, canSeeGameRoll, canSeeGameRollValues, canSeeHiddenCreature, EMPTY_GAME_ROLL, hideRollerName, isBareCast, type GameRoll, type GameRollSource, type GameRollVisibility, type HiddenCreature } from "@/rules/game-roll";
 import { buildGameRollHeroTargetView, type GameRollHeroTargetDraft, type GameRollHeroTargetView, type StoredHeroTarget } from "@/rules/game-roll-hero-target";
 import { buildGameRollSavesView, splitSaveDamage, type GameRollSavesDraft, type GameRollSavesView, type StoredSaves } from "@/rules/game-roll-saves";
 import { buildGameRollTargetView, type GameRollTargetDraft, type GameRollTargetView } from "@/rules/game-roll-target";
@@ -12,13 +12,14 @@ import { applyDamageReviewChoices, parseDamageReviewChoices, resolveReviewedDama
 import { parseCampaignHouseRules } from "@/rules/house-rules";
 import { findViewedSceneId } from "@/rules/game-scenes";
 import { toEntitySlug } from "@/lib/slug-utils";
+import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
 import { isVolumeFromCaster } from "@/rules/world3d/spells/spatial-profile";
 import { takeRolledInitiative } from "@/server/db/game-combat";
 import { applyReviewedHeroDamage, buildHeroDamageReview, changeHeroTargetHitPoints, damageHeroSaveRows, revertHeroHitPoints, type RestoredHero } from "@/server/db/game-hero-damage";
 import { findRoomHeroes, type RoomHero } from "@/server/db/game-room-heroes";
 import { findCreatureCommand } from "@/server/db/game-map-creatures";
 import { addUnseenTargets } from "@/server/db/game-roll-area";
-import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, findHiddenCreature, revertRollDamage, revertSaveDamage } from "@/server/db/game-roll-target";
+import { applyReviewedCreatureDamage, applyRollTarget, applySaveTargets, findCastTargets, findHiddenCreature, revertRollDamage, revertSaveDamage, type StoredCastTarget } from "@/server/db/game-roll-target";
 import { buildHeroAvatarUrl, buildMemberName, findActiveGmSession, GAME_SESSION_SIGNAL_CHANNEL, isBindablePers, signalGameSession, signalRollChanged, type GameSessionResult } from "@/server/db/game-sessions";
 import { countToldRooms, endZones } from "@/server/db/game-world-zone-end";
 import { refreshRolledCreatures } from "@/server/db/linked-creatures";
@@ -42,6 +43,8 @@ export type GameRollEventView = {
   heroTarget: GameRollHeroTargetView | null;
   /// Істота, що кинула; невидиму гравцям не називаємо.
   fromCreatureId?: number;
+  /// На кого чари без кидка; невидимих глядачеві тут немає.
+  castTargets?: RollTargetRef[];
   isCancelled?: true;
   cancelsSeq?: number;
   restoredHeroes?: RestoredHero[];
@@ -63,6 +66,7 @@ export type GameRollDraft = {
   heroTarget?: GameRollHeroTargetDraft | null;
   isInitiative?: boolean;
   fromCreatureId?: number | null;
+  castTargets?: RollTargets;
 };
 
 export type GameRollViewer = { userId: number; isGm: boolean };
@@ -99,15 +103,16 @@ type EventRow = Prisma.GameRollEventGetPayload<{ select: typeof EVENT_SELECT }>;
 /// damageReview — шкода гравця чекала майстра; confirmsSeq — у події, якою майстер її наніс.
 /// name — назва істоти на мить кидка: за нею підпис очищають для гравців.
 type HiddenRoller = HiddenCreature & { name?: string };
-type StoredRoll = GameRoll & { saves?: StoredSaves; heroTarget?: StoredHeroTarget; targetDamage?: { damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number }; isCancelled?: true; cancelsSeq?: number; restoredHeroes?: RestoredHero[]; damageReview?: DamageReview; confirmsSeq?: number; fromCreature?: { id: number; isHidden: boolean } & HiddenRoller; hiddenTarget?: HiddenCreature; hiddenRoller?: HiddenRoller };
+type StoredRoll = GameRoll & { saves?: StoredSaves; heroTarget?: StoredHeroTarget; targetDamage?: { damage: number; damageDefenses: DamageDefenseNote[]; tempHpChange?: number }; isCancelled?: true; cancelsSeq?: number; restoredHeroes?: RestoredHero[]; damageReview?: DamageReview; confirmsSeq?: number; fromCreature?: { id: number; isHidden: boolean } & HiddenRoller; hiddenTarget?: HiddenCreature; hiddenRoller?: HiddenRoller; castTargets?: StoredCastTarget[] };
 
 function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
   const visibility = row.visibility as GameRollVisibility;
-  const { saves, heroTarget, targetDamage, isCancelled, cancelsSeq, restoredHeroes, damageReview, confirmsSeq, fromCreature, hiddenTarget, hiddenRoller, ...roll } = row.roll as unknown as StoredRoll;
+  const { saves, heroTarget, targetDamage, isCancelled, cancelsSeq, restoredHeroes, damageReview, confirmsSeq, fromCreature, hiddenTarget, hiddenRoller, castTargets, ...roll } = row.roll as unknown as StoredRoll;
   const hasValues = canSeeGameRollValues(visibility, viewer);
   const roller = fromCreature?.isHidden ? fromCreature : hiddenRoller;
   const isRollerSeen = canSeeHiddenCreature(roller, viewer);
   const shownHeroes = (restoredHeroes ?? []).flatMap(({ hidden, ...hero }) => (hasValues && canSeeHiddenCreature(hidden, viewer) ? [hero] : []));
+  const shownTargets = (castTargets ?? []).flatMap(({ hidden, ...target }) => (hasValues && canSeeHiddenCreature(hidden, viewer) ? [target] : []));
   return {
     seq: Number(row.seq),
     authorUserId: row.authorUserId,
@@ -125,6 +130,7 @@ function toEventView(row: EventRow, viewer: GameRollViewer): GameRollEventView {
     saves: hasValues ? buildGameRollSavesView(saves, viewer) : null,
     heroTarget: hasValues ? buildGameRollHeroTargetView(heroTarget, row.total, viewer) : null,
     ...(fromCreature && hasValues && isRollerSeen ? { fromCreatureId: fromCreature.id } : {}),
+    ...(shownTargets.length ? { castTargets: shownTargets } : {}),
     ...(isCancelled ? { isCancelled } : {}),
     ...(cancelsSeq ? { cancelsSeq } : {}),
     ...(shownHeroes.length ? { restoredHeroes: shownHeroes } : {}),
@@ -220,7 +226,8 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
     const targetDamage = effect.value?.damageDefenses.length || effect.value?.tempHpChange ? buildTargetDamage(effect.value.damage, effect.value.damageDefenses, effect.value.tempHpChange) : null;
     const damageReview = effect.value?.review ?? heroReview;
     const fromCreature = draft.fromCreatureId ? await findRollerCreature(tx, sessionId, draft.fromCreatureId) : null;
-    const isPreparation = author.value.isScenePrivate && (effect.value !== null || (saves !== null && saves.rows.every((row) => row.creatureId !== undefined)));
+    const castTargets = draft.castTargets ? await findCastTargets(tx, scene, draft.castTargets) : [];
+    const isPreparation = author.value.isScenePrivate && (effect.value !== null || castTargets.some((target) => "creatureId" in target) || (saves !== null && saves.rows.every((row) => row.creatureId !== undefined)));
     await tx.gameSession.update({ where: { id: sessionId }, data: { lastEventSeq: seq, updatedAt: new Date() } });
     const created = await tx.gameRollEvent.create({
       data: {
@@ -234,7 +241,7 @@ export async function insertGameRollEvent(sessionId: number, authorUserId: numbe
         authorName: author.value.authorName,
         persName: author.value.persName,
         label: draft.label,
-        roll: { ...draft.roll, ...(saves ? { saves } : {}), ...(heroTarget ? { heroTarget } : {}), ...(targetDamage ? { targetDamage } : {}), ...(damageReview ? { damageReview } : {}), ...(fromCreature ? { fromCreature } : {}), ...(effect.value?.hidden ? { hiddenTarget: effect.value.hidden } : {}) } as unknown as Prisma.InputJsonValue,
+        roll: { ...draft.roll, ...(saves ? { saves } : {}), ...(heroTarget ? { heroTarget } : {}), ...(targetDamage ? { targetDamage } : {}), ...(damageReview ? { damageReview } : {}), ...(fromCreature ? { fromCreature } : {}), ...(effect.value?.hidden ? { hiddenTarget: effect.value.hidden } : {}), ...(castTargets.length ? { castTargets } : {}) } as unknown as Prisma.InputJsonValue,
         total: draft.roll.total,
         rolledAt: draft.rolledAt,
         ...effect.value?.columns,
@@ -434,9 +441,9 @@ async function findRollAuthor(sessionId: number, userId: number, draft: Pick<Gam
   return { ok: true, value: { ...author, persId, persName: pers?.name ?? null } };
 }
 
-/// Кидки зі статблоку (без листа) по істоті, герою чи зоні — справа майстра; гравець бʼє своїм персонажем або істотою, якою керує.
+/// Кидки й чари зі статблоку (без листа) по істоті, герою чи зоні — справа майстра; гравець бʼє своїм персонажем або істотою, якою керує.
 function isGmOnlyRoll(draft: GameRollDraft): boolean {
-  return draft.source === "FREE" && Boolean(draft.target || draft.heroTarget || draft.saves);
+  return draft.source === "FREE" && Boolean(draft.target || draft.heroTarget || draft.saves || isBareCast(draft));
 }
 
 /// Гравець називає нападником лише свого героя чи істоту, якою керує. Чужий номер відпадає до запису й мовчки: інакше відповідь видає, чи є така істота.

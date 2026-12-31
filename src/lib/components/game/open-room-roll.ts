@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { shortenSpellName } from "@/lib/logic/spell-name";
 import { EMPTY_GAME_ROLL, GAME_ROLL_LIMITS } from "@/rules/game-roll";
+import { splitRollTargets, type RollTargetRef } from "@/rules/map-target-picks";
 import type { Ruleset } from "@/rules/types";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -54,12 +55,13 @@ export function openRoomRoll(input: DiceRollContext) {
 
 /// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.
 /// persId — чий це запис, коли лист могли вже закрити; без нього автор той, чий лист відкрито.
-export function publishSpellCast({ engName, name, ruleset, slotLabel, isSlotSpent, persId, choice }: { engName: string; name: string; ruleset: Ruleset; slotLabel: string | null; isSlotSpent?: true; persId?: number; choice?: string }) {
+export function publishSpellCast({ engName, name, ruleset, slotLabel, isSlotSpent, persId, choice, targets }: { engName: string; name: string; ruleset: Ruleset; slotLabel: string | null; isSlotSpent?: true; persId?: number; choice?: string; targets?: RollTargetRef[] }) {
   const sceneId = readOpenWorldScene();
   const target = sceneId === null ? null : findCastAuthor(persId);
   if (sceneId === null || !target) return;
   const label = [shortenSpellName(name), slotLabel?.toLocaleLowerCase("uk")].filter(Boolean).join(" · ").slice(0, GAME_ROLL_LIMITS.label);
-  publishGameRoll(target, { label, roll: { ...EMPTY_GAME_ROLL, worldCue: { sceneId, from: null, spell: engName, volume: null, ruleset, ...(choice ? { choice } : {}) }, ...(isSlotSpent ? { isSlotSpent } : {}) }, isFromSheet: true, kind: null });
+  const roll = { ...EMPTY_GAME_ROLL, worldCue: { sceneId, from: null, spell: engName, volume: null, ruleset, ...(choice ? { choice } : {}) }, ...(isSlotSpent ? { isSlotSpent } : {}) };
+  publishGameRoll(target, { label, roll, isFromSheet: true, kind: null, ...(targets?.length ? { castTargets: splitRollTargets(targets) } : {}) });
 }
 
 function findCastAuthor(persId?: number) {

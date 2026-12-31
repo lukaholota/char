@@ -154,3 +154,24 @@ describe("місце дії у 3D-світі", () => {
     expect(spoiled).not.toHaveProperty("worldCue");
   });
 });
+
+describe("чари без кидка з ціллю", () => {
+  const roll = { groups: [], d20Mode: null, modeSources: [], extra: [], bonus: 0, total: 0, check: null, worldCue: { sceneId: 5, from: null, spell: "Hold Person", volume: null } };
+  const castBody = (extra: Record<string, unknown>) => ({ ...draftBody({ rolledAt: new Date(NOW).toISOString() }), source: "CHARACTER", persId: 5, label: "Hold Person", roll, ...extra });
+  const castTargets = { creatureIds: [3], persIds: [] };
+
+  it("бере ціль від героя й від істоти зі статблоку, а без неї поля не додає", () => {
+    expect(parseGameRollDraft(castBody({ castTargets }), NOW)).toMatchObject({ draft: { castTargets } });
+    expect(parseGameRollDraft(castBody({ source: "FREE", persId: null, fromCreatureId: 9, castTargets }), NOW)).toMatchObject({ draft: { fromCreatureId: 9, castTargets } });
+    const plain = parseGameRollDraft(castBody({}), NOW);
+    expect("draft" in plain && "castTargets" in plain.draft).toBe(false);
+  });
+
+  it("відмовляє цілі в кидку з кубиками, завеликому чи зіпсованому списку й чарам без того, хто чаклує", () => {
+    const dice = { ...roll, groups: [{ sides: 6, values: [3] }], total: 3 };
+    for (const extra of [{ roll: dice, castTargets }, { castTargets: { creatureIds: Array.from({ length: 13 }, (_, index) => index + 1), persIds: [] } }, { castTargets: { creatureIds: [2 ** 40], persIds: [] } }, { castTargets: { creatureIds: ["3"], persIds: [] } }, { castTargets: null }]) {
+      expect(parseGameRollDraft(castBody(extra), NOW)).toEqual({ problem: "bad cast target" });
+    }
+    expect("problem" in parseGameRollDraft(castBody({ source: "FREE", persId: null }), NOW)).toBe(true);
+  });
+});

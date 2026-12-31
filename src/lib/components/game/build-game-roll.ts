@@ -11,7 +11,7 @@ import { describeTargetSave, type DiceRollOutcome } from "@/lib/components/dice/
 
 /// save — шкода з ряткидком (заклинання з листа чи дія статблоку): кімната кидає ряткидки цілей (зони або обраної) замість повної шкоди.
 export type PublishedSave = { spell: SaveSpellRef; dc: number } | { spell: null; effect: SaveEffect; dc: number };
-export type GameRollPublication = { label: string; roll: GameRoll; isFromSheet: boolean; kind: HeroRollKind | null; save?: PublishedSave; areaTargets?: RollTargets; isInitiative?: boolean };
+export type GameRollPublication = { label: string; roll: GameRoll; isFromSheet: boolean; kind: HeroRollKind | null; save?: PublishedSave; areaTargets?: RollTargets; castTargets?: RollTargets; isInitiative?: boolean };
 
 type ActionRequest = { context: DiceRollContext; action: DiceRollAction; d20Mode: D20Mode };
 

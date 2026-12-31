@@ -9,6 +9,7 @@ import type { GameRollSavesDraft, SaveDamageParts, StoredSaveRow, StoredSaves } 
 import { buildMapCreatureViews } from "@/rules/game-map-creatures";
 import { findAttackHit, parseArmorClass, type GameRollTargetDraft } from "@/rules/game-roll-target";
 import { canSeeHiddenCreature, type GameRoll, type HiddenCreature } from "@/rules/game-roll";
+import type { RollTargetRef, RollTargets } from "@/rules/map-target-picks";
 import { findCreatureHitPointFloor, parseCampaignHouseRules } from "@/rules/house-rules";
 import { BLESSED_DIE, BLESSED_MARK, isTokenInvisible, type RuleConditionKey } from "@/rules/token-conditions";
 import { CREATURE_HIT_POINT_LIMIT } from "@/rules/creature-hit-points";
@@ -79,6 +80,18 @@ async function findSceneCreatures(tx: Prisma.TransactionClient, { sessionId, sce
     if (!view?.token || (!caught && !canSeeHiddenCreature(hidden, author))) return [];
     return [{ row, name: view.playerLabel, statblock: findCreature(row.creatureKey, row.ruleset), hidden }];
   });
+}
+
+export type StoredCastTarget = RollTargetRef & { hidden?: HiddenCreature };
+
+/// Чари без кидка лише показують, на кого: чужа, зникла чи невидима авторові ціль мовчки відпадає.
+export async function findCastTargets(tx: Prisma.TransactionClient, scene: RollScene, { creatureIds, persIds }: RollTargets): Promise<StoredCastTarget[]> {
+  const creatures = creatureIds.length ? await findSceneCreatures(tx, scene) : [];
+  const members = persIds.length ? await tx.gameSessionMember.findMany({ where: { gameSessionId: scene.sessionId, persId: { in: persIds } }, select: { persId: true } }) : [];
+  return [
+    ...creatures.flatMap(({ row, hidden }) => (creatureIds.includes(row.id) ? [{ creatureId: row.id, ...(hidden ? { hidden } : {}) }] : [])),
+    ...persIds.filter((persId) => members.some((member) => member.persId === persId)).map((persId) => ({ persId })),
+  ];
 }
 
 export async function applyRollTarget(tx: Prisma.TransactionClient, scene: RollScene, target: GameRollTargetDraft, roll: GameRoll, isReviewed = false): Promise<GameSessionResult<RolledTarget | null>> {

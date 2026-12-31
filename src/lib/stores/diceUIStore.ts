@@ -45,7 +45,7 @@ export interface DiceRollAction {
 
 /// Витрачене на дію, що чекає на приціл. Приціл забирає обʼєкт собі й кличе одне з двох раз:
 /// giveBack — його закрили без кидка, keep — дія відбулася, тож починається й те, що від неї залежить: концентрація, запис для столу.
-export type AimSpending = { giveBack: () => void; keep?: () => void };
+export type AimSpending = { giveBack: () => void; keep?: (targets?: RollTargetRef[]) => void };
 
 export interface DiceRollContext {
   title: string;

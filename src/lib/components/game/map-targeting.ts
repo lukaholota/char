@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import { readHeroTargetPersId, readRollTargetCreatureId } from "@/lib/stores/gameSessionStore";
 import type { AimSpending, DiceRollAction, DiceRollContext } from "@/lib/stores/diceUIStore";
+import { countCastPicks } from "@/rules/world3d/combat/cast-target";
+import { parseSpellRange } from "@/rules/roll-range";
+import type { Ruleset } from "@/rules/types";
 import { findGameRollKind } from "@/rules/game-roll-target";
 import { addTargetPick, groupTargetPicks, removeTargetPick, splitRollTargets, toggleUniqueTargetPick, type RollTargetRef, type TargetPickGroup } from "@/rules/map-target-picks";
 import type { GameSessionView } from "@/server/db/game-sessions";
@@ -16,7 +19,8 @@ import { openRollOrRollQuietly } from "./quiet-attack-roll";
 
 type TargetPicking = { sessionId: number; maxPicks: number; picks: RollTargetRef[]; spending?: AimSpending };
 /// isHeal — лікування: на мапі обирають лише героїв.
-export type RollTargeting = TargetPicking & { roll: DiceRollContext; isHeal: boolean };
+/// cast — закляття без кидка: обрані цілі йдуть у подію кімнати, а не в кубики.
+export type RollTargeting = TargetPicking & { roll: DiceRollContext; isHeal: boolean; cast?: { send: (targets: RollTargetRef[]) => void } };
 /// «Благословення» нічого не кидає: обрані цілі отримують позначку на токені.
 export type BlessTargeting = TargetPicking & { blessing: { title: string } };
 export type MapTargeting = RollTargeting | BlessTargeting;
@@ -35,6 +39,19 @@ export function startMapTargeting({ spending, ...roll }: DiceRollContext): boole
   const sticky = isHeal ? null : readStickyTarget(sessionId, roll);
   if (maxPicks === 1 && sticky) return false;
   openTargeting({ sessionId, roll, isHeal, maxPicks, picks: sticky ? [sticky] : [], spending });
+  return true;
+}
+
+type CastAim = { engName: string; name: string; ruleset: Ruleset; rangeText?: string | null; roller?: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId">; spending?: AimSpending; send: (targets: RollTargetRef[]) => void };
+
+/// Закляття без кидка на інших спершу питає «на кого»; false — питати нема про що.
+export function startCastTargeting({ engName, name, ruleset, rangeText, roller, spending, send }: CastAim): boolean {
+  const sessionId = findMapRoomId();
+  const maxPicks = countCastPicks(ruleset, engName);
+  if (sessionId === null || !maxPicks) return false;
+  const range = parseSpellRange(rangeText);
+  const roll: DiceRollContext = { title: name, actions: [], spell: { engName, level: 0, ruleset }, ...(range ? { range } : {}), ...roller };
+  openTargeting({ sessionId, roll, isHeal: false, maxPicks, picks: [], spending, cast: { send } });
   return true;
 }
 
@@ -63,7 +80,7 @@ function readStickyTarget(sessionId: number, roll: DiceRollContext): RollTargetR
 export function pickMapTarget(target: RollTargetRef) {
   const { targeting } = useMapTargetingStore.getState();
   if (!targeting) return;
-  const picks = "blessing" in targeting ? toggleUniqueTargetPick(targeting.picks, target, targeting.maxPicks) : addTargetPick(targeting.picks, target, targeting.maxPicks);
+  const picks = "blessing" in targeting || targeting.cast ? toggleUniqueTargetPick(targeting.picks, target, targeting.maxPicks) : addTargetPick(targeting.picks, target, targeting.maxPicks);
   useMapTargetingStore.setState({ targeting: { ...targeting, picks } });
 }
 
@@ -84,8 +101,10 @@ export function confirmMapTargets(view: GameSessionView, picks?: RollTargetRef[]
   const { targeting } = useMapTargetingStore.getState();
   if (!targeting || !("roll" in targeting)) return;
   useMapTargetingStore.setState({ targeting: null });
-  const [first] = buildTargetRolls({ ...targeting, picks: picks ?? targeting.picks }, (target) => findTargetName(view, target));
-  targeting.spending?.keep?.();
+  const chosen = picks ?? targeting.picks;
+  targeting.spending?.keep?.(targeting.cast && chosen);
+  if (targeting.cast) return targeting.cast.send(chosen);
+  const [first] = buildTargetRolls({ ...targeting, picks: chosen }, (target) => findTargetName(view, target));
   openRollOrRollQuietly(first);
 }
 

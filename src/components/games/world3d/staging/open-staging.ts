@@ -137,11 +137,14 @@ class Staging implements WorldExtension {
     const aimed = this.aim(beat.targets);
     const attacker = this.findAttacker(event);
     const isCast = beat.kind === "cast";
-    if (isCast ? !attacker : !aimed.length && !beat.cue?.volume) return null;
+    /// Лише себе в цілях — те саме, що чари без цілі: летіти нікуди.
+    const isOwnCast = isCast && aimed.every(({ actor }) => actor === attacker?.actor);
+    if (isOwnCast) aimed.forEach(({ actor }) => this.context.crew.release(actor.key));
+    if (isCast ? !attacker && !aimed.length : !aimed.length && !beat.cue?.volume) return null;
     const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
     /// «Щит» між ударом і його шкодою не робить шкоду другим замахом.
     if (!isCast) this.previous = { beat, at: performance.now() };
-    return { beat, aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
+    return { beat, aimed: isOwnCast ? [] : aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
   }
 
   /// Герой спершу доходить, потім бʼє.

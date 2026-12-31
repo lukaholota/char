@@ -84,6 +84,11 @@ describe("чаклування без кидка", () => {
     expect(findBeat(event({ roll: null }))).toBeNull();
     expect(findBeat(event({ roll: cast, isCancelled: true }))).toBeNull();
   });
+
+  it("названі цілі отримують закляття як влучання без приміток", () => {
+    const beat = findBeat(event({ roll: cast, castTargets: [{ creatureId: 3 }, { persId: 7 }] }));
+    expect(beat).toMatchObject({ kind: "cast", targets: [{ key: { creatureId: 3 }, outcome: "hit", reaction: null, notes: [] }, { key: { persId: 7 }, outcome: "hit" }] });
+  });
 });
 
 describe("isFollowUp", () => {

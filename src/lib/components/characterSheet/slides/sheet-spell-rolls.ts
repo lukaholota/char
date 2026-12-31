@@ -66,7 +66,7 @@ export function buildSheetSpellCast(pers: Pick<PersWithRelations, "ruleset">, pe
   const { spell } = persSpell;
   const spellId = getPersSpellId(persSpell);
   const isHomebrew = spellId === null || isHomebrewCatalogId(spellId);
-  return { engName: (!isHomebrew && String(spell?.engName ?? "")) || "homebrew", name: String(spell?.name ?? "Заклинання"), ruleset: findSheetSpellRuleset(pers, spell ?? {}) };
+  return { engName: (!isHomebrew && String(spell?.engName ?? "")) || "homebrew", name: String(spell?.name ?? "Заклинання"), ruleset: findSheetSpellRuleset(pers, spell ?? {}), ...(typeof spell?.range === "string" ? { rangeText: spell.range } : {}) };
 }
 
 /// Вид шкоди гравець обирає завжди, а дію, форму й колір показує лише 3D-світ. «Стріла хаосу» визначає вид шкоди кубиком.

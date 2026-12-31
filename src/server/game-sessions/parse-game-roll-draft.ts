@@ -1,4 +1,6 @@
+import { parseRollTargets, type RollTargets } from "@/rules/map-target-picks";
 import { isCueChoice, parseWorldCue } from "@/rules/world3d/cue";
+import { MOST_CAST_PICKS } from "@/rules/world3d/combat/cast-target";
 import { findGameRollProblem, GAME_ROLL_LIMITS, isBareCast, isGameRollVisibility, isRowId, type GameRoll } from "@/rules/game-roll";
 import { parseGameRollHeroTarget } from "@/rules/game-roll-hero-target";
 import { parseGameRollSaves } from "@/rules/game-roll-saves";
@@ -34,6 +36,8 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
   if (heroTarget === undefined) return { problem: "bad hero target" };
   if ([target, saves, heroTarget].filter(Boolean).length > 1) return { problem: "a roll has one kind of target" };
   if (saves && !saves.spell && input.source !== "FREE") return { problem: "action saves come from a statblock" };
+  const castTargets = input.castTargets === undefined ? undefined : parseCastTargets(input);
+  if (castTargets === null) return { problem: "bad cast target" };
   const kind = target?.kind ?? heroTarget?.kind ?? (saves && !isSaveOnly ? "damage" : null);
   const targetProblem = kind ? findGameRollTargetProblem(input.roll as GameRoll, kind) : null;
   if (targetProblem) return { problem: targetProblem };
@@ -51,6 +55,7 @@ export function parseGameRollDraft(body: unknown, now = Date.now()): { draft: Ga
       heroTarget,
       fromCreatureId: input.fromCreatureId ?? null,
       isInitiative: input.isInitiative === true && input.source === "CHARACTER" && !target && !saves && !heroTarget,
+      ...(castTargets ? { castTargets } : {}),
     },
   };
 }
@@ -62,11 +67,18 @@ const hasWorldVolume = (roll: unknown): boolean => typeof roll === "object" && r
 
 const hasDice = (roll: unknown): boolean => typeof roll === "object" && roll !== null && "groups" in roll && Array.isArray(roll.groups) && roll.groups.length > 0;
 
-/// Порожній кидок без заклинання так і лишається помилкою.
-function isBareCastInput({ source, roll, target, saves, heroTarget }: Record<string, unknown>): boolean {
-  if (source !== "CHARACTER" || typeof roll !== "object" || roll === null) return false;
+/// Порожній кидок без заклинання так і лишається помилкою. Чаклує герой або названа істота зі статблоку.
+function isBareCastInput({ source, fromCreatureId, roll, target, saves, heroTarget }: Record<string, unknown>): boolean {
+  const isCaster = source === "CHARACTER" || (source === "FREE" && isRowId(fromCreatureId));
+  if (!isCaster || typeof roll !== "object" || roll === null) return false;
   const { groups, bonus, worldCue } = roll as Record<string, unknown>;
   return Array.isArray(groups) && bonus === 0 && isBareCast({ roll: { groups, bonus, worldCue: parseWorldCue(worldCue) ?? undefined }, target, saves, heroTarget });
+}
+
+/// Ціль без кидка буває лише в чарах без кубиків: кидок називає свою через target.
+function parseCastTargets(input: Record<string, unknown>): RollTargets | null {
+  const targets = isBareCastInput(input) ? parseRollTargets(input.castTargets, MOST_CAST_PICKS) : null;
+  return targets && [...targets.creatureIds, ...targets.persIds].every(isRowId) ? targets : null;
 }
 
 function readClientTime(value: unknown): number | null {

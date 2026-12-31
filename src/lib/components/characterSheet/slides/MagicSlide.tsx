@@ -33,6 +33,7 @@ import { describeTargetSave } from "@/lib/components/dice/roll-contexts";
 import { useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { startBlessTargeting } from "@/lib/components/game/map-targeting";
 import { openCantripCast, openSpellCast } from "@/lib/components/game/open-spell-cast";
+import type { RollTargetRef } from "@/rules/map-target-picks";
 import { isBlessSpell } from "@/lib/components/game/room-blessing";
 import { preloadSpellCardsWhenIdle } from "@/lib/spell-cards";
 import { buildHomebrewSheetSpellRows, isHomebrewCatalogId } from "@/lib/logic/homebrew-view";
@@ -528,9 +529,10 @@ const MagicSlide = memo(function MagicSlide({ pers, spellcastingSources, onPersU
       if (spellId !== null) setLastCastSlotBySpellId((prev) => ({ ...prev, [spellId]: slot }));
     };
     const giveBack = () => returnSpending?.();
-    const blessing = { giveBack, keep: () => { finishCast(true); openSpellCast(cast, roll); } };
+    const blessing = { giveBack, keep: (targets?: RollTargetRef[]) => { finishCast(true); openSpellCast({ ...cast, targets }, roll); } };
     if (isBlessSpell(ps?.spell) && startBlessTargeting(String(ps.spell.name ?? "Благословення"), slot.slotLevel, blessing)) return;
-    openSpellCast({ ...cast, spending: { giveBack, keep: () => finishCast(false) } }, roll);
+    const isOnOthers = (targets?: RollTargetRef[]) => Boolean(targets?.some((target) => !("persId" in target) || target.persId !== localPers.persId));
+    openSpellCast({ ...cast, spending: { giveBack, keep: (targets) => finishCast(isOnOthers(targets)) } }, roll);
   };
 
   const castCantrip = (ps: any, choice?: SpellChoice) => {

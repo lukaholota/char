@@ -156,7 +156,7 @@ const hasNaturalWeapons = ({ look, creature }: CrewActor["view"]) => (look ? loo
 
 export function buildCue({ beat, attacker, aimed, ruleset }: Plan): EffectCue {
   const volume = beat.cue?.volume ?? null;
-  const reached = beat.kind === "cast" && attacker ? [{ actor: attacker, outcome: null }] : aimed.map(({ target, actor }) => ({ actor, outcome: target.outcome }));
+  const reached = beat.kind === "cast" && !aimed.length && attacker ? [{ actor: attacker, outcome: null }] : aimed.map(({ target, actor }) => ({ actor, outcome: target.outcome }));
   const [first] = reached;
   return {
     ruleset, volume, spell: beat.cue?.spell ? toEntitySlug(beat.cue.spell) : null, choice: beat.cue?.choice, damageType: beat.damageType, isCritical: beat.isCritical, seed: beat.seq, dice: beat.dice, isShot: beat.cue?.isShot,
