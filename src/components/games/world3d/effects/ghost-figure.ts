@@ -140,7 +140,7 @@ void main(){
   }
   float hold=loose+.3*(1.-rim.y), held=smoothstep(hold-.42,hold+.16,smoke*.75+fine*.25+.12), breath=mix(.62,1.12,smoothstep(.3,.7,smoke));
   float matter=(edge+hint)*held*breath+(wisps+echo*mix(1.,held,.6))*smoothstep(1.25,.5,gone+legs*.4);
-  matter*=smoothstep(0.,.12,uShown)*smoothstep(-.06,.05,upward)*mix(1.,.5,uSpirit.y);
+  matter*=smoothstep(0.,.12,uShown)*smoothstep(-.06,.05,upward)*mix(1.,.75,uSpirit.y);
   if(matter<.004) discard;
   vec3 pale=mix(uBody,uCore,clamp(edge*.75,0.,1.)); pale=mix(vec3(dot(pale,vec3(.3,.59,.11))),pale,mix(.85,.6,uSpirit.x));
   float cover=clamp(matter*mix(.5,.72,uSpirit.x),0.,.85);
