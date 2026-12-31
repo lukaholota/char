@@ -51,7 +51,18 @@ export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "we
 export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
 export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number };
 
-export type EffectStep = GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
+/// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
+export type SurfaceStep = Moment & Condition & Place & {
+  kind: "surface"; look: "weave" | "cloth" | "murk" | "rock" | "pane"; form: "upright" | "dome" | "plate"; motion: "fade" | "rise" | "fall" | "close" | "roll" | "sweep";
+  width: number; height: number; count: number; radius: number; rise: number; turn: number; bend: number; opacity: number; tint: keyof EffectPalette; trim: keyof EffectPalette;
+};
+/// Довгі рвані розломи по землі: назустріч одне одному чи від осередку. meters — довжина кожного, ember — жар у глибині.
+export type CrackStep = Moment & Condition & { kind: "crack"; course: "converge" | "outward"; ways: number; meters: number; width: number; ember: number };
+/// Брили з неба: at — мить першого удару, далі через gapMs; meters — розкид довкола осередку, size — брила в метрах.
+export type FallStep = Moment & Condition & { kind: "fall"; matter: "stone" | "molten"; rocks: number; meters: number; size: number; gapMs: number; fallMs: number };
+
+export type EffectStep = SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, SparksStep } from "../effect-steps";
-import { burst, circle, enchant, figure, FLAME, gather, leave, lightUp, paint, present, puff, say, speak, toss } from "../presentation-parts";
+import { burst, circle, enchant, figure, FLAME, gather, leave, lightUp, paint, present, puff, say, speak, toss, drape } from "../presentation-parts";
 
 const after = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const pulse = (moments: readonly number[], step: SparksStep) => moments.map((at) => after(at, step));
@@ -26,8 +26,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(900, leave("dust", "source", 1.8, 1600)),
   ]),
   "kinetic-jaunt": enchant(paint("#ffffff", "#5ff0e0", "#1c9fc0", "#062a34"), [say("spell-pass", "source", 0.55), say("step-stone", "source", 0.5, { at: 250 }), say("step-stone", "source", 0.4, { at: 550 })], [
-    figure("nerves", "source", 2.4, 2200), after(150, figure("nerves", "source", 3.2, 2000)), after(300, figure("nerves", "source", 1.6, 2000)),
-    ...[-0.9, 0.9].map((side, index) => figure("footprints", "source", 0.55, 2200, { at: 150 + index * 300, stands: "floor", shift: [side, 0] })),
+    ...[-2.2, 0, 2.2].map((side, index) => figure("dashes", "source", 0.85, 1500, { at: index * 280, stands: "chest", shift: [side, 0, index % 2 ? 0.35 : -0.1], tint: index % 2 ? "core" : "body" })),
+    ...[-1.1, 1.1].map((side, index) => figure("footprints", "source", 0.55, 2200, { at: 150 + index * 300, stands: "floor", shift: [side, 0] })),
     burst("source", "fan", 24, 7, { lasts: 500, pull: 0, size: 0.02, tint: "core" }),
   ]),
   "lightning-arrow": enchant(paint("#ffffff", "#8fd4ff", "#3a6cf0", "#0c1640"), [say("arrow-loose", "source", 0.4), say("lightning-crack", "source", 0.6, { at: 900 })], [
@@ -108,7 +108,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(1000, leave("ring", "source", 2.2, 1200)),
   ]),
   "spirit-shroud": enchant(paint("#f4fffc", "#9fd8d0", "#4f8a92", "#14282e"), [say("spirits-rise", "source", 0.55), say("veil-fall", "source", 0.35, { at: 450 })], [
-    figure("wings", "source", 0.85, 3000),
+    drape("cloth", "upright", "source", 2.4, 1.05, 3000, { motion: "fall", bend: 4.6, rise: 0.75, opacity: 0.5, trim: "core" }),
     { kind: "veil", from: "start", at: 200, lasts: 2700, coat: "rime" },
     puff("mist", "source", 1.05, 2800, 700, { swirl: 0.5, strength: 0.45 }),
     leave("ring", "source", 1.7, 1400),

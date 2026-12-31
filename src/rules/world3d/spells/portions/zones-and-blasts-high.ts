@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss } from "../presentation-parts";
+import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -69,11 +69,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("arcane-gather", "center", 0.5), say("force-hit", "center", 0.85, { at: 300 }), say("thunder-hit", "center", 0.6, { at: 940 })]),
   earthquake: present("zone", FAULT, [
     gather(0.16, 14),
-    leave("cracks", "center", 6, 6400, 600),
-    { ...leave("cracks", "targets", 4, 6000, 900), at: 500 },
-    { ...leave("cracks", "source", 4, 5500, 900), at: 900 },
-    { kind: "crystals", from: "impact", at: 0, lasts: 5000, opensMs: 600, amount: 40, size: 1.2, course: "path", matter: "molten" },
-    { kind: "crystals", from: "impact", at: 300, lasts: 4200, opensMs: 1500, amount: 36, size: 1.1, meters: 5, matter: "stone", breaks: true },
+    { kind: "crack", from: "impact", at: 0, lasts: 6400, course: "converge", ways: 7, meters: 7, width: 2, ember: 0.1 },
+    { kind: "crystals", from: "impact", at: 500, lasts: 4200, opensMs: 1500, amount: 30, size: 0.9, meters: 5, matter: "stone", breaks: true },
     toss("grain", "center", "rise", 80, 3, 0.14, { lasts: 2400, pull: 6, tint: "dark" }),
     puff("mist", "center", null, 4400, 1600, { at: 500, strength: 0.15, swirl: 0.2 }),
   ], [say("heavy-thump", "center", 0.7), say("thunder-hit", "center", 0.5, { at: 500 }), say("body-fall", "center", 0.45, { at: 1500 })], 240),
@@ -97,12 +94,11 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     leave("blown", "source", 2, 3200, 600),
   ], [say("blade-swing", "source", 0.55), say("mist-in", "source", 0.55, { at: 300 })]),
   "maddening-darkness": buildZone(MADNESS, "veil-fall", [
-    puff("murk", "center", null, 6200, 1200, { strength: 0.22, swirl: 0.3 }),
+    drape("murk", "dome", "center", 8, 4.5, 6200, { opacity: 0.75, tint: "dark" }),
     puff("murk", "center", 3, 6000, 900, { strength: 0.55, swirl: -0.8 }),
     leave("slick", "center", null, 6200, 1100),
-    figure("bubble", "center", 2.8, 5600, { stands: "floor", tint: "edge" }),
     ...([[[-1.6, 0], "chest", 500], [[1.5, 0.3], "floor", 900], [[0, -0.2], "overhead", 1300], [[-0.5, -1.6], "floor", 1800], [[1.9, -0.9], "overhead", 2300]] as const)
-      .map(([shift, stands, at]) => figure("mask", "center", 0.6, 3000, { at, shift, stands, motion: "swing", tint: "core" })),
+      .map(([shift, stands, at]) => figure("mask", "center", 0.55, 3000, { at, shift, stands, motion: "swing", tint: "core" })),
     { ...lightUp("center", 0.7, 6, 1500), at: 900 },
   ]),
   "mephitic-vapors": buildZone(VITRIOL, "acid-hit", [
@@ -197,17 +193,13 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     onHit(puff("murk", "targets", 0.8, 1200, 300, { at: 1400, strength: 0.6 })),
   ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 800 })]),
   "meteor-swarm": present("burst", CATACLYSM, [
-    gather(0.26, 24, 320),
-    fly("arc", "flame", 0.3, 700, 22, { gapMs: 220, carries: { chip: "grain", size: 0.5 } }),
-    ...listFalls("flame", 1, "core"),
-    ...drawFigures("bubble", IMPACTS, 1.2, 4200, { at: 450, stands: "ground", tint: "body" }, 320),
-    ...flashAt([350, 670, 990, 1310], 4, 9),
-    ...[350, 670, 990, 1310].map((at) => toss("grain", "center", "ball", 34, 8, 0.2, { at, lasts: 1000, pull: 10, tint: "dark" })),
-    { kind: "crystals", from: "impact", at: 300, lasts: 2800, opensMs: 1100, amount: 16, size: 1.1, meters: 3, matter: "molten", breaks: true },
+    gather(0.26, 24, 520),
+    { kind: "fall", from: "impact", at: 0, lasts: 3600, matter: "molten", rocks: 4, meters: 4.5, size: 2.4, gapMs: 320, fallMs: 520 },
+    ...flashAt([0, 320, 640, 960], 4, 9),
     puff("blaze", "center", 3.5, 2200, 1000, { at: 500, strength: 0.25 }),
     puff("murk", "center", 8, 3400, 1500, { at: 1200, strength: 0.12 }),
     onHit(burst("targets", "ball", 26, 4, { at: 500, tint: "core" })),
-  ], [say("fire-burst", "center", 0.95, { at: 350 }), say("thunder-hit", "center", 0.8, { at: 990 }), say("fire-embers", "center", 0.55, { at: 1500 })]),
+  ], [say("fire-burst", "center", 0.95, { at: 0 }), say("thunder-hit", "center", 0.8, { at: 640 }), say("fire-embers", "center", 0.55, { at: 1150 })], 520),
   "otilukes-freezing-sphere": present("burst", PERMAFROST, [
     gather(0.12, 14),
     figure("bubble", "center", 0.3, 800, { stands: "chest", tint: "core" }),

@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlightStep, GatherStep, SparksStep, WashStep } from "./effect-steps";
+import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlightStep, GatherStep, SparksStep, WashStep, SurfaceStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -159,4 +159,7 @@ export const rune = (form: CirclesStep["form"], place: CirclesStep["place"], rad
 /// Шматки речовини, а не іскри: непрозорі, тож видні й опівдні.
 export const toss = (chip: Chip, place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, size: number, more: Partial<SparksStep> = {}): SparksStep => burst(place, form, amount, speed, { chip, size, lasts: 1700, pull: 0.6, ...more });
 /// Річ зі світла: size — у метрах.
+/// Заповнене полотно, плита чи купол; без уточнень — одне, рівно на місці.
+export const drape = (look: SurfaceStep["look"], form: SurfaceStep["form"], place: SurfaceStep["place"], width: number, height: number, lasts: number, more: Partial<SurfaceStep> = {}): SurfaceStep =>
+  ({ kind: "surface", from: "impact", at: 0, lasts, place, look, form, motion: "fade", width, height, count: 1, radius: 0, rise: 0, turn: 0, bend: 0, opacity: 0.8, tint: "body", trim: "edge", ...more });
 export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number, more?: Partial<FigureStep>): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size, ...more });

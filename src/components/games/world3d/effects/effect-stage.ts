@@ -15,6 +15,7 @@ import { EffectGhosts } from "./effect-ghosts";
 import { EffectRibbons } from "./effect-ribbons";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
+import { EffectSurfaces } from "./effect-surfaces";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
@@ -46,6 +47,7 @@ export class EffectStage {
   readonly ribbons: EffectRibbons;
   readonly washes: EffectWashes;
   readonly crystals: EffectCrystals;
+  readonly surfaces: EffectSurfaces;
   readonly ward: EffectWard;
   readonly spirits: EffectSpirits;
   readonly ghosts: EffectGhosts;
@@ -75,6 +77,7 @@ export class EffectStage {
     this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
+    this.surfaces = new EffectSurfaces(this.clock, shared, this.noise, base.isCalm);
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
@@ -279,7 +282,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.ward, this.spirits, this.ghosts, this.words];
+    return [this.sparks, this.ribbons, this.crystals, this.surfaces, this.ward, this.spirits, this.ghosts, this.words];
   }
 
   private listMeshes() {

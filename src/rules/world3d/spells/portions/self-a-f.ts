@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -9,7 +9,7 @@ const closeInToBrow = (radius: number, index: number): CirclesStep => later(inde
 export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "alter-self": stage("body", paint("#f2fffb", "#3fe0c0", "#c85ad0", "#10282c"), [say("weave-hum", "source", 0.45), say("veil-fall", "source", 0.4, { at: 250 })], [
     { kind: "veil", from: "start", at: 150, lasts: 2400, coat: "rime" }, later(200, { kind: "seam", from: "start", at: 0, lasts: 2200 }),
-    later(200, figure("needle", "source", 0.75, 2200, { stands: "chest", motion: "swing", shift: [0.3, 0], tint: "edge" })), circle("wrap", "source", 0.42, 0, 5, 1700),
+    ...[0, 800].map((at) => drape("weave", "upright", "source", 2.8, 0.4, 1400, { at, motion: "sweep", bend: 6.28, opacity: 0.9, trim: at ? "edge" : "core" })),
     burst("source", "swirl", 24, 1.1, { at: 200, lasts: 1500, pull: -0.2, size: 0.03, tint: "edge" }),
   ]),
   "arcane-vigor": stage("body", paint("#fff0c0", "#f0a020", "#b86408", "#3a2404"), [say("heal-breath", "source", 0.55), say("arcane-gather", "source", 0.4, { at: 420 })], [
@@ -84,8 +84,9 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "disguise-self": stage("body", paint("#fff2ec", "#f0909c", "#8a5a9a", "#2c1a24"), [say("veil-fall", "source", 0.6), say("mist-in", "source", 0.3, { at: 500 })], [
     { kind: "veil", from: "start", at: 350, lasts: 2200, coat: "rime" },
+    drape("cloth", "upright", "source", 2.9, 1.8, 2600, { motion: "fall", bend: 6.28, opacity: 0.6, trim: "core" }),
     later(500, sign("mask", 0.42, 2000, "overhead", "drop")),
-    ...[0, 350].map((at) => toss("card", "source", "ball", 40, 0.8, 0.17, { at, lasts: 1500, pull: 3.4, tint: at ? "edge" : "body" })), later(300, leave("pool", "source", 0.9, 1800, 400)),
+    later(300, leave("pool", "source", 0.9, 1800, 400)),
   ]),
   "divine-favor": stage("boon", paint("#fffbe0", "#ffcc30", "#c88a10", "#4a3404"), [say("shield-glass", "source", 0.35), say("radiant-hit", "source", 0.4, { at: 300 })], [
     figure("sword", "source", 0.8, 2600, { stands: "chest", shift: [0.65, 0] }),

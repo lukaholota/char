@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { ARCANE, FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+import { ARCANE, FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const AIRGLASS = paint("#ffffff", "#bfe6ff", "#6fa0d0", "#16263a");
 const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
@@ -148,10 +148,9 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "spirit-of-death": conjure(REAPER, [say("spirits-rise", "center", 0.75), say("blade-swing", "center", 0.7, { at: 1100 })], [
     puff("murk", "center", 1.2, 4200, 900, { strength: 0.6, swirl: 2.4 }),
     burst("center", "inward", 60, 1, { lasts: 1500, pull: 0, size: 0.1, tint: "edge" }),
-    figure("person", "center", 1, 3500, { at: 500, stands: "floor", tint: "core" }),
-    figure("skull", "center", 0.45, 3400, { at: 700, stands: "overhead", tint: "core" }),
-    figure("sword", "center", 1.3, 3200, { at: 950, stands: "floor", shift: [1.35, 0], tint: "core" }),
-    figure("moon", "center", 0.7, 3200, { at: 1100, stands: "floor", shift: [0.95, 0, 1.75], tint: "core" }),
+    drape("cloth", "upright", "center", 3.8, 2.4, 3800, { at: 450, motion: "rise", bend: 6.28, opacity: 1, tint: "edge", trim: "body" }),
+    figure("skull", "center", 0.36, 3300, { at: 800, stands: "overhead", tint: "core" }),
+    figure("scythe", "center", 1.15, 3300, { at: 1000, stands: "floor", motion: "swing", shift: [0.9, 0.3], tint: "core" }),
     leave("pool", "center", 1.5, 4200, 900),
   ], "summon"),
   "stone-shape": conjure(MASONRY, [say("step-stone", "center", 0.8), say("blunt-hit", "center", 0.6, { at: 700 })], [

@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -95,7 +95,7 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   ]),
   "raise-dead": present("touch", paint("#fffdf2", "#bfe8d8", "#e8a0a8", "#2a3a38"), [
     gather(0.14, 14),
-    { kind: "beam", from: "impact", at: 0, lasts: 2600, path: "woven", along: "targets", width: 0.045, branches: 0 },
+    drape("cloth", "upright", "targets", 0.14, 3.4, 2800, { motion: "rise", opacity: 0.75, tint: "core", trim: "core" }),
     later(900, figure("heart", "targets", 0.6, 1800, { tint: "edge" })),
     burst("targets", "rise", 30, 1.6, { lasts: 1600, pull: -1, size: 0.022, tint: "core" }),
     puff("glow", "targets", 0.8, 1400, 500, { at: 900, strength: 0.35 }), leave("light", "targets", 1, 2600, 600),

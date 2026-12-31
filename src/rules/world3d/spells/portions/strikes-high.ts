@@ -73,11 +73,10 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     leave("light", "center", 2, 2600, 800),
   ]),
   "feeblemind": afflict(paint("#ffffff", "#c8a8ff", "#8060c0", "#14101c"), "weave-hum", "psychic-hit", [
-    ...(["gear", "compass", "star"] as const).map((form, index) => showGlyph(form, 0.8 - index * 0.1, 1100, { at: index * 90, stands: "face", shift: [(index - 1) * 0.75, 0], motion: "turn", tint: index === 1 ? "body" : "core" })),
-    ...([[-0.6, 0], [0, 0.1], [0.6, 0]] as const).map((shift) => onHit(showGlyph("knot", 0.45, 700, { at: 900, stands: "face", shift, motion: "shatter", tint: "core" }))),
-    onHit(burst("targets", "inward", 60, 1.8, { at: 1300, lasts: 600, pull: 0, tint: "core" })),
-    onHit(puff("glow", "targets", 0.35, 1900, 200, { at: 1500, strength: 0.7, swirl: 0.2 })),
-    onHit(showGlyph("coin", 0.36, 2200, { at: 1500, stands: "face", tint: "core" })),
+    ...([["gear", 1.5, 0, "core"], ["compass", 1.1, 350, "body"], ["star", 0.75, 650, "core"], ["knot", 0.45, 900, "body"]] as const).map(([form, size, at, tint]) => showGlyph(form, size, 600, { at, stands: "face", motion: "turn", tint })),
+    onHit(burst("targets", "inward", 60, 1.8, { at: 900, lasts: 600, pull: 0, tint: "core" })),
+    onHit(puff("glow", "targets", 0.3, 1900, 200, { at: 1250, strength: 0.7, swirl: 0.2 })),
+    onHit(showGlyph("coin", 0.16, 2200, { at: 1200, stands: "face", tint: "core" })),
   ]),
   "finger-of-death": buildShot(paint("#b890e8", "#24102e", "#5a1a70", "#000000"), fly("straight", "void", 0.13, 620, 30), "eldritch-launch", [
     { kind: "beam", from: "impact", at: 0, lasts: 700, path: "void", along: "targets", width: 0.07, branches: 0 },

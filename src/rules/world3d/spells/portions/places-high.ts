@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectSound, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 type Shift = NonNullable<FigureStep["shift"]>;
 
@@ -149,9 +149,8 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     circle("sigil", "center", 1, 4, 2, 3600),
   ]), say("force-hit", "center", 0.6, { at: 1400 })),
   "move-earth": withSounds(buildZone(paint("#e8c890", "#a87838", "#6c4818", "#241604"), "step-gravel", [
-    ...[-1.7, 0, 1.7].flatMap((ahead, row) => [-1.7, 0, 1.7].map((side) => standGlyph("wave", 0.75, row * 450, 3200, [side, ahead], { motion: "rise", tint: row % 2 ? "edge" : "body" }))),
+    drape("rock", "plate", "center", 7.5, 7.5, 4600, { motion: "roll", bend: 0.6, opacity: 0.9, tint: "edge", trim: "body" }),
     ...[0, 450, 900].map((at) => toss("grain", "center", "fan", 40, 3, 0.1, { at, lasts: 1100, pull: 9, tint: "body" })),
-    { kind: "crystals", from: "impact", at: 300, lasts: 3800, opensMs: 1400, amount: 22, size: 1.1, meters: 3.4, matter: "stone" },
     leave("dust", "center", 4.2, 4600, 1600),
   ]), say("heavy-thump", "center", 0.55, { at: 450 })),
   "octarine-sword": buildZone(paint("#f4ffd0", "#c0ff50", "#d030ff", "#1a0428"), "blade-hit", [

@@ -37,8 +37,9 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
     shape: collect(steps, (step) => {
       if (step.kind === "cloud") return `cloud ${step.look} ${step.place}`;
       if (step.kind === "circles" || step.kind === "slash" || step.kind === "strands" || step.kind === "figure") return `${step.kind} ${step.form}`;
+      if (step.kind === "surface") return `surface ${step.look} ${step.form}`;
       if (step.kind === "sparks") return step.chip ? `chip ${step.chip}` : null;
-      return ["crystals", "facet", "weave", "seam", "spirits", "veil", "syllables"].includes(step.kind) ? step.kind : null;
+      return ["crystals", "facet", "weave", "seam", "spirits", "veil", "syllables", "crack", "fall"].includes(step.kind) ? step.kind : null;
     }),
     motion: collect(steps, (step) => {
       if (step.kind === "sparks") return `sparks ${step.form}`;

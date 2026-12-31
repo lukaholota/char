@@ -40,3 +40,11 @@
 | 24 | рівні 6–9 | Предмети й місця | 27 | arcane-gate blade-of-disaster bones-of-the-earth clone demiplane drawmijs-instant-summons druid-grove fire-storm forbiddance forcecage gate guards-and-wards heroes-feast illusory-dragon miasma mighty-fortress mirage-arcane mordenkainens-magnificent-mansion mordenkainens-sword move-earth octarine-sword programmed-illusion project-image storm-of-vengeance tashas-bubbling-cauldron temple-of-the-gods transport-via-plants |
 | 25 | рівні 6–9 | На себе, без зони | 18 | contaminated-power contingency control-weather crown-of-stars draconic-transformation etherealness eyebite find-the-path glibness investiture-of-stone invulnerability magic-jar primordial-ward shapechange tashas-otherworldly-guise tensers-transformation time-stop wish |
 | 26 | рівні 6–9 | Чари на розум і тіло здалека; Дотик до істоти | 26 | divine-word heal imprisonment mass-heal mass-polymorph maze power-word-fortify power-word-kill power-word-stun sacrament-of-the-falling-fire scatter soul-cage telepathy word-of-recall contamination-immunity foresight mind-blank plane-shift power-word-heal regenerate resurrection sequester siphon-contamination touch-of-death true-resurrection true-seeing |
+
+## Добудова словника (31.12.2026)
+
+Три нові кроки: `surface` (напівпрозоре полотно, купол чи плита з шумовим малюнком), `crack` (ламана
+тріщина по землі), `fall` (брили з неба з кратерами). Переставлено 16 слабких: stoneskin, shadow-of-moil,
+wall-of-light, spirit-of-death, move-earth, feeblemind, earthquake, meteor-swarm, maddening-darkness,
+imprisonment, disguise-self, alter-self, spirit-shroud, kinetic-jaunt, insect-plague, raise-dead. Кадри
+знято в галереї у трьох профілях (звичайному, легкому, «менше руху»); на телефоні не міряно.

@@ -3,42 +3,43 @@ import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { CrystalMatter } from "@/rules/world3d/spells/effect-steps";
 import type { EffectClock } from "./effect-clock";
-import { InstancedLayer } from "./instanced-layer";
+import { InstancedLayer, type Four } from "./instanced-layer";
 
 const CAPACITY = 480;
 /// Порядок збігається з номерами у FRAGMENT.
 const MATTERS: readonly CrystalMatter[] = ["ice", "stone", "molten"];
 export const BREAKS_AT = 0.93;
 const RIME_RING = 2.3;
+const RESTS: Four = [0, 0, 0, 0];
 /// Край паморозі у ширинах кристала: кільце, рваний кут (до 1.3) і глибина (до 1.25) з VERTEX.
 export const RIME_REACH = RIME_RING * 1.3 * 1.25;
-export type Crystal = { at: Vector3; way: Vector3; bornAt: number; lasts: number; width: number; height: number; seed: number; matter?: CrystalMatter; breaks?: boolean };
+export type Crystal = { at: Vector3; way: Vector3; bornAt: number; lasts: number; width: number; height: number; seed: number; matter?: CrystalMatter; breaks?: boolean; drop?: Four };
 
 /// Гранчастий лід, що проростає з поверхні й осідає: справжня геометрія, тож має силует і перекривається тілами.
-export class EffectCrystals extends InstancedLayer<"iFrom" | "iWay" | "iLook"> {
+export class EffectCrystals extends InstancedLayer<"iFrom" | "iWay" | "iLook" | "iDrop"> {
   /// Нижнє кільце — намерзла на камінь паморозь: шейдер рве її шумом, тож кристал росте з каменю, а не стоїть на ньому.
   constructor(clock: EffectClock, shared: SharedUniforms, depth: SceneDepth, noise: Data3DTexture) {
     const shape = new LatheGeometry([new Vector2(RIME_RING, -0.02), new Vector2(1, 0.1), new Vector2(0.8, 0.66), new Vector2(0.001, 1)], 6).toNonIndexed();
-    super(CAPACITY, ["iFrom", "iWay", "iLook"], [{ shape, order: 6, depthWrite: true, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, ...depth.uniforms, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: `${depth.hasColor ? "#define SHOWN\n" : ""}${FRAGMENT}` }]);
+    super(CAPACITY, ["iFrom", "iWay", "iLook", "iDrop"], [{ shape, order: 6, depthWrite: true, side: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, ...depth.uniforms, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: `${depth.hasColor ? "#define SHOWN\n" : ""}${FRAGMENT}` }]);
   }
 
-  grow({ at, way, bornAt, lasts, width, height, seed, matter = "ice", breaks }: Crystal) {
-    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iWay: [way.x, way.y, way.z, lasts], iLook: [width, height, seed, MATTERS.indexOf(matter) + (breaks ? 4 : 0)] });
+  grow({ at, way, bornAt, lasts, width, height, seed, matter = "ice", breaks, drop = RESTS }: Crystal) {
+    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iWay: [way.x, way.y, way.z, lasts], iLook: [width, height, seed, MATTERS.indexOf(matter) + (breaks ? 4 : 0)], iDrop: drop });
   }
 }
 
-const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iWay,iLook; varying vec3 vWorld,vRound; varying vec2 vGrid; varying float vRise,vLeft,vSeed,vWide,vMatter;
+const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iWay,iLook,iDrop; varying vec3 vWorld,vRound; varying vec2 vGrid; varying float vRise,vLeft,vSeed,vWide,vMatter;
 float roll(float at){ return fract(sin(at*127.1+iLook.z*311.7)*43758.5453); }
 void main(){
   float age=uNow-iFrom.w; float life=age/iWay.w; if(age<0.||life>=1.||iWay.w<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float grown=1.-exp(-age*13.)*cos(age*17.); float breaks=step(3.5,iLook.w); vMatter=iLook.w-breaks*4.; float left=1.-smoothstep(mix(.62,.9,breaks),1.,life);
+  float falls=iDrop.w>0.?clamp(age/iDrop.w,0.,1.):1.; float ahead=1.-falls*falls*(1.8-.8*falls); float grown=iDrop.w>0.?1.:1.-exp(-age*13.)*cos(age*17.); float breaks=step(3.5,iLook.w); vMatter=iLook.w-breaks*4.; float left=1.-smoothstep(mix(.62,.9,breaks),1.,life);
   vec3 up=normalize(iWay.xyz); vec3 side=normalize(cross(up,abs(up.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.))); vec3 front=cross(side,up); float c=cos(iLook.z*6.28), s=sin(iLook.z*6.28); mat3 frame=mat3(side*c+front*s,up,front*c-side*s);
   vec3 size=vec3(iLook.x,iLook.y*grown*mix(.25,1.,left),iLook.x*mix(.8,1.25,fract(iLook.z*7.)))*vec3(min(grown,1.)*mix(.5,1.,left),1.,min(grown,1.)*mix(.5,1.,left));
   float corner=mod(floor(uv.x*6.+.5),6.); float tip=step(.9,uv.y); vec3 cut=position; cut.xz*=mix(.58,1.3,roll(corner)); cut.y*=mix(1.,mix(.62,1.12,roll(corner+9.)),step(.4,uv.y)*(1.-tip)); cut.xz+=tip*(vec2(roll(21.),roll(22.))-.5)*.7;
   /// Камінь — не вістря: присадкувата брила з рваними боками й тупим верхом, кожна з власним нахилом.
   if(vMatter>.5){ float ring=floor(uv.y*3.+.5); float girth=ring<.5?.75:ring<1.5?1.15:ring<2.5?.9:0.; cut.xz=normalize(position.xz)*girth*mix(.55,1.35,roll(corner+ring*6.))+tip*(vec2(roll(21.),roll(22.))-.5)*.6; cut.y=ring<.5?0.:ring<1.5?mix(.15,.5,roll(corner+31.)):mix(.6,1.,roll(corner*(1.-tip)+43.));
     size=vec3(.42*size.x/iLook.x,.7*grown*mix(.25,1.,left),.42*size.z/iLook.x)*iLook.y*(vMatter>1.5?.6:1.); up=normalize(up+vec3(roll(51.)-.5,0.,roll(52.)-.5)*1.3); side=normalize(cross(up,abs(up.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.))); front=cross(side,up); frame=mat3(side*c+front*s,up,front*c-side*s); }
-  float foot=1.-step(.1,uv.y); vec3 spread=frame*(cut*size); if(foot>.5&&up.y>.5) spread.y=.012; vWorld=iFrom.xyz+spread; vRound=frame*normalize(vec3(cut.x,.3+tip,cut.z)); vWide=iLook.x; vGrid=vec2(uv.x*6.,foot); vRise=max(cut.y,0.); vLeft=left; vSeed=iLook.z; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
+  float foot=1.-step(.1,uv.y); vec3 spread=frame*(cut*size); if(foot>.5&&up.y>.5&&falls>=1.) spread.y=.012; float spin=ahead*6.; spread=spread*cos(spin)+cross(side,spread)*sin(spin)+side*dot(side,spread)*(1.-cos(spin)); vWorld=iFrom.xyz+spread+iDrop.xyz*ahead; vRound=frame*normalize(vec3(cut.x,.3+tip,cut.z)); vWide=iLook.x; vGrid=vec2(uv.x*6.,foot); vRise=max(cut.y,0.); vLeft=left; vSeed=iLook.z; gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
 /// Лід видно з того, що він робить зі світлом: заломлена сцена, каламутна серцевина, прозорий кінчик. Злам між гранями лише заокруглений, без лінії.
 const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${DEPTH_PARS}${COLOR_PARS} uniform float uNow; uniform sampler3D uNoise; varying vec3 vWorld,vRound; varying vec2 vGrid; varying float vRise,vLeft,vSeed,vWide,vMatter;

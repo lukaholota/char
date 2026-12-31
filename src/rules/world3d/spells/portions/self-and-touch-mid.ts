@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -103,8 +103,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(1600, sign("eye", "overhead", 0.3, 1800, { tint: "core" })),
   ]),
   "shadow-of-moil": stage("body", paint("#c8a0ff", "#3a1c58", "#8c3cd4", "#05020a"), [say("necrotic-hit", "source", 0.45), say("fire-embers", "source", 0.45, { at: 400 })], [
-    puff("murk", "source", 1.15, 3200, 500, { strength: 1, swirl: 1.4 }),
-    puff("blaze", "source", 0.8, 3000, 500, { strength: 0.7 }),
+    drape("murk", "upright", "source", 3.6, 2.5, 3400, { motion: "rise", bend: 6.28, opacity: 0.8, tint: "dark" }),
+    puff("murk", "source", 1.15, 3200, 500, { strength: 0.8, swirl: 1.4 }),
     burst("source", "rise", 60, 1, { lasts: 2800, pull: -0.4, size: 0.04, tint: "edge" }),
     leave("scorch", "source", 1.2, 3200),
   ]),
@@ -181,11 +181,8 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(900, burst("targets", "ball", 26, 2.4, { lasts: 700, tint: "core" })),
   ]),
   stoneskin: stage("boon", paint("#fbfbf2", "#aaaa9a", "#6c6c5c", "#28281e"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
-    { kind: "veil", from: "impact", at: 0, lasts: 3200, coat: "rime" },
-    ...[400, 1100].map((at): EffectStep => ({ kind: "seam", from: "impact", at, lasts: 1500 })),
-    mark("nerves", undefined, 1.25, 3000, { tint: "core" }),
+    drape("rock", "upright", "targets", 0.7, 1.55, 3200, { motion: "close", count: 5, radius: 0.5, opacity: 0.88, trim: "core" }),
     ...([["chest", -0.35], ["face", 0.25], ["floor", 0.4], ["overhead", -0.2]] as const).map(([stands, side], index) => later(500 + index * 350, mark("glint", stands, 0.3, 900, { shift: [side, 0], tint: "core" }))),
-    ...[-0.75, 0.75].map((side) => later(300, mark("bricks", "floor", 0.34, 2800, { shift: [side, 0], tint: "body" }))),
     burst("targets", "rise", 30, 0.6, { at: 600, lasts: 2000, pull: -0.2, size: 0.022, tint: "core" }),
   ]),
 };

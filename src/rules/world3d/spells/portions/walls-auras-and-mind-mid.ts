@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, FigureStep, SlashStep } from "../effect-steps";
-import { ACID, FLAME, FROST, RADIANT, buildZone, burst, circle, enchant, figure, fly, gather, leave, lightUp, paint, present, puff, say, tie, toss } from "../presentation-parts";
+import { ACID, FLAME, FROST, RADIANT, buildZone, burst, circle, enchant, figure, fly, gather, leave, lightUp, paint, present, puff, say, tie, toss, drape } from "../presentation-parts";
 
 const PANE = paint("#ffffff", "#cfe8ff", "#7fa8e0", "#1c2a44");
 const SLATE = paint("#efe6d4", "#a89a86", "#6e6254", "#2c261f");
@@ -51,8 +51,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     gather(0.16, 14),
     { kind: "slash", from: "start", at: 0, lasts: 1300, form: "shaft", size: 1.2 },
     { kind: "slash", from: "start", at: 120, lasts: 1400, form: "shaft", size: 2.4 },
-    ...layRow([-1.5, 0, 1.5], 150, figure("ladder", "center", 1.15, 3800, { at: 300, stands: "floor" })),
-    ...layRow([-0.75, 0.75], 200, figure("wave", "center", 0.75, 3200, { at: 800, stands: "floor", motion: "swing", tint: "body" })),
+    drape("weave", "upright", "center", 6, 3, 4200, { motion: "rise", opacity: 0.85, trim: "core" }),
     puff("pillar", "center", 1.3, 3400, 240, { from: "start", strength: 0.35, swirl: 0 }),
     burst("center", "rise", 70, 2.2, { at: 400, lasts: 2600, pull: -0.5, size: 0.05, tint: "core" }),
     leave("light", "center", 2.6, 4200, 600),

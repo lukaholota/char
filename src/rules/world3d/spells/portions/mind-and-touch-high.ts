@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, VeilStep } from "../effect-steps";
-import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss } from "../presentation-parts";
+import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -33,8 +33,9 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
   ]),
   "imprisonment": afflict(paint("#f3ecff", "#8f7ad8", "#453582", "#141028"), [say("shield-block", "targets", 0.55, { at: 250 }), say("door-close", "targets", 0.7, { at: 900 }), say("weave-hold", "targets", 0.4, { at: 1100 })], [
     { ...circle("sigil", "targets", 1.05, 4, 2, 3000), at: 0 },
-    ...[0, 1].map((row) => figure("bricks", "targets", 0.6, 3000 - row * 300, { at: 250 + row * 300, stands: "floor", shift: [0, 0.15, row * 1.2], motion: "rise", tint: "body" })),
-    figure("lock", "targets", 0.55, 2200, { at: 900, stands: "chest", shift: [0, 0.4], motion: "close", tint: "core" }),
+    drape("pane", "upright", "targets", 1.3, 1.9, 3000, { at: 250, motion: "close", count: 4, radius: 0.65, turn: 0.785, opacity: 0.3 }),
+    drape("pane", "plate", "targets", 1.3, 1.3, 2500, { at: 750, rise: 1.9, turn: 0.785, opacity: 0.3 }),
+    figure("lock", "targets", 0.55, 2200, { at: 900, stands: "chest", shift: [0, 1], motion: "close", tint: "core" }),
     { ...leave("maze", "targets", 1.15, 2800), at: 200 },
   ]),
   "mass-heal": present("boon", paint("#fff9da", "#ffc62e", "#d98a0c", "#57400f"), [
