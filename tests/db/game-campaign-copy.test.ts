@@ -22,7 +22,7 @@ vi.mock("@/server/media/media-store", () => ({
 import { copyGameSession, copySceneToCampaign, listScenesOfOtherCampaigns } from "@/server/db/game-campaign-copy";
 import { addMapCreatures } from "@/server/db/game-map-creatures";
 import { createGameScene, deleteGameScene } from "@/server/db/game-scenes";
-import { createGameSession, joinGameSessionByToken } from "@/server/db/game-sessions";
+import { createGameSession, findGameSessionView, joinGameSessionByToken } from "@/server/db/game-sessions";
 import { createMill } from "./game-world-setup";
 import { putNodes } from "./game-world-table";
 
@@ -55,7 +55,7 @@ async function createFullScene(sessionId: number, gmId: number) {
   const sceneId = created.value.id;
   await prisma.gameScene.update({ where: { id: sceneId }, data: { lighting: "dark", gridColumns: 14, weather: "rain", terrainRevision: 3, terrain: [{ id: "room01", kind: "erase", z: 0, target: "both", points: [] }] } });
   await prisma.gameSceneArea.create({ data: { sceneId, userId: gmId, shape: "circle", sizeFeet: 20, originX: 0.5, originY: 0.5 } });
-  await prisma.gameSceneDrawing.create({ data: { sceneId, userId: gmId, color: "red", width: "medium", points: [[0, 0], [1, 1]] } });
+  await prisma.gameSceneDrawing.create({ data: { sceneId, userId: gmId, color: "red", width: "medium", points: [[0, 0], [1, 1]], text: "fire:4:2:45" } });
   await prisma.gameSceneLight.create({ data: { sceneId, x: -0.2, y: 0.3, brightFeet: 20, dimFeet: 40, sun: "low" } });
   await prisma.gameSceneObject.create({ data: { sceneId, imageKey: "library/objects/table", name: "Стіл", x: 0.1, y: 0.1, widthCells: 2, heightFeet: 12 } });
   await prisma.gameSceneWall.create({ data: { sceneId, kind: "wall", points: [[0, 0], [1, 0]] } });
@@ -104,6 +104,7 @@ describe("копіювання кампанії", () => {
     const original = await readSceneContent(sceneId);
     expect(Object.values(original).every((rows) => !Array.isArray(rows) || rows.length === 1)).toBe(true);
     expect(await readSceneContent(copy.scenes[0].id)).toEqual(original);
+    expect((await findGameSessionView(copied.value.id, gm.id))!.drawings).toMatchObject([{ effect: { kind: "fire", power: 4, speed: 2, heading: 45 } }]);
     expect(await readTokenSets(copy.id)).toEqual([{ customName: "Крук", images: TOKEN_IMAGES }]);
   });
 

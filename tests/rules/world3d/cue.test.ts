@@ -18,6 +18,9 @@ describe("постановка кидка у світі", () => {
     const chosen = { ...cue, ruleset: "RULES_2014", spell: "Chromatic Orb", choice: "COLD" };
     expect(parseWorldCue(chosen)).toEqual(chosen);
     expect(parseWorldCue({ ...chosen, choice: "RADIANT" })).not.toHaveProperty("choice");
+    const area = { shape: "circle", sizeFeet: 20, origin: { x: 0.4, y: 0.5 }, angle: 0, label: null };
+    expect(parseWorldCue({ sceneId: 1, from: null, spell: "Web", volume: null, area })).toEqual({ sceneId: 1, from: null, spell: "Web", volume: null, area });
+    expect(parseWorldCue({ ...cue, area: { ...area, shape: "star" } })).toEqual(cue);
     const wall = { shape: "line", origin: [0, 0, 0], sizeFeet: 60, heightFeet: 20, widthFeet: 1 };
     expect(parseWorldCue({ ...cue, volume: wall })?.volume).toEqual(wall);
   });

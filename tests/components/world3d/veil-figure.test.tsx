@@ -1,8 +1,9 @@
-import { BoxGeometry, Camera, Group, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, Texture, type Object3D } from "three";
+import { BoxGeometry, Camera, Color, Group, InstancedBufferGeometry, Mesh, MeshBasicMaterial, Scene, ShaderMaterial, SkinnedMesh, Texture, type Object3D } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EffectBase } from "@/components/games/world3d/effects/effect-stage";
 import { openEffects } from "@/components/games/world3d/effects/open-effects";
 import { VeilFigure } from "@/components/games/world3d/effects/veil-figure";
+import { listHairTones } from "@/components/games/world3d/hero/strand-hair";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 
 const PALETTE = { core: "#ffffff", body: "#aaccff", edge: "#aaccff", dark: "#000000" };
@@ -85,6 +86,8 @@ describe("зміна на поверхні тіла", () => {
     [{ pattern: "islands", on: "body" }, 6],
     [{ pattern: "blindfold", on: "body" }, 7],
     [{ pattern: "scales", on: "body" }, 8],
+    [{ pattern: "whole", on: "body", matter: "aged" }, 9],
+    [{ pattern: "whole", on: "body", matter: "flush" }, 10],
   ] as const)("%o малюється своїм малюнком", (look, paint) => {
     const root = new Group().add(buildLevel());
     const skin = new VeilFigure(root, 0, 1.8, PALETTE, undefined, { step: { course: "spots", cover: 1, glow: 0, ...look }, seed: 0, isCalm: false, uniforms: {} });
@@ -93,6 +96,19 @@ describe("зміна на поверхні тіла", () => {
     root.traverse((part) => { if (part instanceof Mesh && part.material instanceof ShaderMaterial) paints.push(part.material.uniforms.uShape.value.x); });
     expect(paints).toEqual([paint]);
     skin.dispose();
+  });
+
+  it("від старості волосся сивіє, а після показу має рідну барву", () => {
+    const uniforms = { uRoot: { value: new Color("#301808") }, uTip: { value: new Color("#603010") }, uGreyDye: { value: new Color("#777777") }, uAccent: { value: new Color("#aa2200") } };
+    const hair = new Mesh(new InstancedBufferGeometry(), new MeshBasicMaterial());
+    hair.userData.tones = listHairTones(uniforms);
+    const [first, second] = [0, 1].map((seed) => new VeilFigure(new Group().add(buildLevel(), hair), 0, 1.8, PALETTE, undefined, { step: { pattern: "whole", matter: "aged", on: "body", course: "down", cover: 1, glow: 0 }, seed, isCalm: false, uniforms: {} }));
+    first.wear(1, 1);
+    expect(uniforms.uRoot.value.r).toBeGreaterThan(0.5);
+    second.wear(0.5, 1);
+    first.dispose();
+    second.dispose();
+    expect([uniforms.uRoot, uniforms.uTip].map(({ value }) => value.getHexString())).toEqual(["301808", "603010"]);
   });
 });
 

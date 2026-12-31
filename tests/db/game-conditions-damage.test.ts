@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import type { GameRoll } from "@/rules/game-roll";
+import type { AreaPlacement } from "@/rules/game-areas";
 import type { SpellVolume } from "@/rules/world3d/volumes";
 import { disconnectDatabase, resetUserData } from "../user-data";
 
@@ -840,6 +841,21 @@ describe("удар майстра по герою", () => {
     const readCues = async (viewer: { userId: number; isGm: boolean }) => (await listEventsAfter(sessionId, viewer, 0, 10)).map(({ roll }) => [roll?.worldCue?.from ?? null, roll?.worldCue?.volume?.shape ?? null]);
     expect(await readCues({ userId: player.id, isGm: false })).toEqual([[null, "sphere"], [null, null], [null, null]]);
     expect(await readCues({ userId: gm.id, isGm: true })).toEqual([[`creature:${attacker}`, "sphere"], [`creature:${attacker}`, "cone"], [`creature:${attacker}`, "sphere"]]);
+  });
+
+  it("на пласкій мапі зона з рук невидимої істоти теж лишається таємною", async () => {
+    const { gm, player, sessionId } = await createTable();
+    const attacker = await placeGoblin(sessionId, gm.id);
+    await changeCreatureConditions(sessionId, gm.id, attacker, { kind: "toggle", condition: "invisible", isActive: true });
+    const cast = (spell: string, shape: AreaPlacement["shape"]) =>
+      insertGameRollEvent(sessionId, gm.id, buildDraft({ fromCreatureId: attacker, roll: { ...buildRoll(), worldCue: { sceneId: 1, from: null, spell, volume: null, area: { shape, sizeFeet: 15, origin: { x: 0.4, y: 0.5 }, angle: 0, label: null } } } }));
+    await cast("Fireball", "circle");
+    await cast("Cone of Cold", "cone");
+    await cast("Spirit Guardians", "circle");
+
+    const readAreas = async (viewer: { userId: number; isGm: boolean }) => (await listEventsAfter(sessionId, viewer, 0, 10)).map(({ roll }) => roll?.worldCue?.area?.shape ?? null);
+    expect(await readAreas({ userId: player.id, isGm: false })).toEqual(["circle", null, null]);
+    expect(await readAreas({ userId: gm.id, isGm: true })).toEqual(["circle", "cone", "circle"]);
   });
 
   it("керування віддається лише герою з персонажем цієї кімнати; вигнаний гравець повертає істоту майстрові", async () => {

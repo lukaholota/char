@@ -44,24 +44,30 @@ float drawLine(float away, float wide, float pixel){ float thick=max(wide,pixel*
 vec3 swayLines(vec3 at, float far){ return at+vec3(sin(at.y*21.+at.z*13.)+.5*sin(at.y*47.+at.x*31.),.6*sin(at.x*17.+at.z*23.),sin(at.y*19.-at.x*16.)+.5*sin(at.y*41.+at.z*37.))*far; }
 float findStroke(vec2 at, vec2 from, vec2 to, float thick, float thin){ vec2 way=to-from; float along=clamp(dot(at-from,way)/dot(way,way),0.,1.); return length(at-from-way*along)-mix(thick,thin,along); }
 /// Відстань до відбитка розчепіреної долоні на грудях; менше нуля — під долонею.
+vec2 placeHand(vec3 at){ return mat2(.978,.21,-.21,.978)*(at.xy-vec2(.012,.752*uHeight))/1.8; }
 float findHand(vec3 at){
-  vec2 p=at.xy-vec2(.015,.74*uHeight); p=mat2(.94,.34,-.34,.94)*p/1.6;
-  float palm=length(max(abs(p-vec2(0.,-.006))-vec2(.026,.026),0.))-.02, fingers=min(min(findStroke(p,vec2(-.036,.03),vec2(-.054,.088),.0125,.0105),findStroke(p,vec2(-.012,.04),vec2(-.018,.112),.0135,.0115)),min(findStroke(p,vec2(.013,.04),vec2(.02,.104),.013,.011),findStroke(p,vec2(.036,.028),vec2(.056,.076),.0115,.0095)));
-  return min(min(palm,fingers),findStroke(p,vec2(-.03,-.018),vec2(-.086,.022),.0165,.012))*1.6+(1.-smoothstep(-.03,.03,at.z))*.3;
+  vec2 p=placeHand(at);
+  float palm=length(max(abs(p-vec2(0.,-.012))-vec2(.022,.022),0.))-.022, fingers=min(min(findStroke(p,vec2(-.032,.02),vec2(-.05,.064),.0088,.0088),findStroke(p,vec2(-.011,.03),vec2(-.0175,.09),.009,.009)),min(findStroke(p,vec2(.0125,.03),vec2(.0175,.086),.0088,.0088),findStroke(p,vec2(.034,.018),vec2(.051,.057),.0082,.0082)));
+  return min(min(palm,fingers),findStroke(p,vec2(-.028,-.022),vec2(-.08,.008),.012,.0105))*1.8+(1.-smoothstep(-.03,.03,at.z))*.3;
+}
+/// Долоню стягли донизу: під кожним пальцем і пʼястком — нерівна смуга, що сходить нанівець.
+float findSmear(vec3 at){
+  vec2 p=placeHand(at); float streak=texture(uNoise,vec3(p.x*9.,p.y*.7,uSkin.z)).g, down=-p.y-.02, reach=.05+.16*streak*uRise;
+  return smoothstep(.05,.036,abs(p.x+.004))*smoothstep(0.,.02,down)*smoothstep(reach,reach*.35,down)*smoothstep(.34,.52,streak+.12*smoothstep(.08,0.,down))*smoothstep(-.03,.03,at.z);
 }
 /// Жилки тягнуться вздовж тіла: стовбури тоншають від початку, гілочки відходять від них і сходять нанівець; решта тіла лишається видною.
 void paintVeins(vec3 at, float up, float pixel){
   vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; bool isPrint=uShape.y>2.5; float hand=isPrint?findHand(at):1., course=isPrint?clamp(hand/.62,0.,1.):uShape.y<1.5?up:1.-up, grown=smoothstep(0.,.4,uRise-(isPrint?course*.6+.06:findWait(up,broad.r)));
-  float print=isPrint?smoothstep(.004,-.005,hand+(broad.g-.5)*.006)*smoothstep(0.,.12,uRise):0.; if(max(grown,print)<=0.) discard;
+  float smear=isPrint?findSmear(at)*smoothstep(.1,.5,uRise):0., print=isPrint?max(smoothstep(.004,-.005,hand+(broad.g-.5)*.006)*smoothstep(0.,.12,uRise),smear*.85):0.; if(max(grown,print)<=0.) discard;
   vec3 along=swayLines(at+uSkin.z,.011), face=findRestFace(), dice; float kin, twigKin, trunk=findSeam(along,vec3(6.2,2.6,6.2),face,kin,dice), twig=findSeam(along+.3,vec3(17.,9.5,17.),face,twigKin,dice);
-  float calm=mix(1.,.6,smoothstep(.84,.9,up)), taper=(uShape.y<.5?.45+1.1*broad.g:mix(1.35,.4,course))*calm, isTrunk=smoothstep(0.,.1,mix(.5,1.,uShape.z)-kin)*(isPrint?smoothstep(.02,.07,hand):1.), thick=.0085*taper*(.5+.8*kin)*grown*isTrunk;
+  float calm=mix(1.,.6,smoothstep(.84,.9,up)), taper=(uShape.y<.5?.45+1.1*broad.g:mix(1.35,.4,course))*calm, isTrunk=smoothstep(0.,.1,mix(.5,1.,uShape.z)-kin)*(isPrint?smoothstep(.05,.11,hand):1.), thick=.0085*taper*(.5+.8*kin)*grown*isTrunk;
   float beside=smoothstep(.055,.004,trunk)*isTrunk, line=max(drawLine(trunk,thick,pixel),drawLine(twig,.004*beside*taper*smoothstep(.45,1.,grown)*step(twigKin,.55),pixel)*.85);
   float halo=exp(-trunk*trunk/.00035)*isTrunk*grown*.4*calm; vec3 n=faceEye(), shade=readShade(n);
   float wave=.5+.5*sin((uShape.y<.5?broad.r*1.6+up:course*1.6)*6.-uTime*2.6*uSkin.w), pulse=mix(.22,1.,wave*wave*wave), fresh=1.-smoothstep(.55,1.,grown);
   vec3 blood=mix(uDark,uEdge,isPrint?mix(.85,.12,smoothstep(0.,.45,course)):.38), bruise=mix(uBase,uEdge,.3); float cover=clamp(line*.86+halo*(1.-line),0.,1.);
   /// Під долонею кров густа, до країв відбитка темніє й переходить у жилки.
-  if(isPrint){ float bruised=exp(-max(hand,0.)*26.)*grown*.32; cover=max(cover,bruised*(.6+.8*broad.g)); }
-  if(print>0.){ float deep=smoothstep(0.,-.02,hand); blood=mix(blood,mix(uEdge*.22,uEdge*.75,deep*(.5+.6*broad.g)),print); cover=max(cover,print*.94); line=mix(line,.12,print); }
+  if(isPrint){ float bruised=exp(-max(hand,0.)*60.)*grown*.22; cover=max(cover,bruised*(.6+.8*broad.g)); }
+  if(print>0.){ float deep=max(smoothstep(0.,-.02,hand),smear*.6); blood=mix(blood,mix(uEdge*.22,uEdge*.75,deep*(.5+.6*broad.g)),print); cover=max(cover,print*.94); line=mix(line,.12,print); }
   if(cover<.01) discard;
   float left=smoothstep(0.,1.,uLeft); vec3 light=liftGlow(mix(uEdge,uCore,line*line*.45))*uShape.w*(line*(pulse*.75+fresh*.6)+halo*pulse*.16);
   gl_FragColor=vec4((mix(bruise,blood,line)*(shade+.02)*cover+light)*left,cover*left);
@@ -84,6 +90,20 @@ void paintWhole(vec3 at, float up, float pixel){
   vec3 lamp=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),tight)*lit.a+(lit.rgb+uFogNear*.5)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),tight);
   if(uShape.x>2.5) shade*=.5+.85*smoothstep(-.35,.9,dot(n,normalize(vec3(.45,.75,.35)))); if(uShape.x>4.5) tone*=mix(.35,1.35,smoothstep(-.35,.75,reflect(-eye,n).y)); else if(uShape.x<2.5) tone*=1.+.35*rim*rim;
   lay(tone*(shade+.015)+lamp*gloss*mix(uEdge,vec3(1.),.4)*(1.-groove),cover*dense,brink*brink,.45);
+}
+/// Старість: барва йде з тіла й одягу, сухе береться плямами й сіткою тріщин, а краї лусочок біліють.
+void paintAged(vec3 at, float up, float pixel){
+  vec2 broad=texture(uNoise,at*1.3+uSkin.z).rg, fine=texture(uNoise,at*7.+uSkin.z).rg; float grown=smoothstep(0.,.45,uRise-findWait(up,broad.r)); if(grown<.01) discard;
+  vec3 face=findRestFace(), plate, crumb; float chance, kin, wide=findSeam(swayLines(at,.007),vec3(13.,17.,13.),face,chance,plate), small=findSeam(swayLines(at+.7,.002),vec3(44.,58.,44.),face,kin,crumb), split=smoothstep(.45,1.,grown);
+  float crack=max(drawLine(wide,.0034*(.35+chance)*(.5+broad.g),pixel)*step(chance,.7),drawLine(small,.0011*(.4+kin),pixel)*.6)*split, curl=smoothstep(.001,.004,small)*(1.-smoothstep(.004,.009,small))*split*(1.-smoothstep(.002,.006,pixel));
+  vec3 n=faceEye(), tone=mix(uBase,uEdge,.3+.45*plate.y*split+.5*(fine.g-.4)); tone=mix(tone,uDark,.4*smoothstep(.5,.68,broad.r+(fine.r-.45)*.35)); tone=mix(tone,uCore,curl*.45); n=normalize(n+(crumb-.5)*.3*split); float hollow=.7+.45*smoothstep(-.5,.6,n.y+.4*n.z);
+  lay(mix(tone*hollow,uDark*.3,crack)*(readShade(n)+.015),max(grown*mix(.4,.8,uShape.z)*(.8+.4*broad.g),crack*.92),0.,0.);
+}
+/// Кров приливає до шкіри: теплою хвилею від грудей або, згори, до обличчя й шиї.
+void paintFlush(vec3 at, float up){
+  float broad=texture(uNoise,at*1.6+uSkin.z).r-.45; bool isFace=uShape.y>1.5; float away=isFace?max(.95-up,0.)*2.6:length((at-vec3(0.,.74*uHeight,.07))*vec3(1.,.85,.6))/uHeight, reach=uRise*(isFace?.42:.5);
+  float warm=smoothstep(reach,-.02,away+broad*.2)*(isFace?1.:1.-.6*smoothstep(1.,.3,uLeft)), wave=smoothstep(reach-.22,reach-.04,away)*smoothstep(reach+.03,reach-.04,away)*(1.-smoothstep(.7,1.,uRise)); if(max(warm,wave)<.01) discard;
+  vec3 n=faceEye(); float left=smoothstep(0.,1.,uLeft), cover=warm*uShape.z*(.75+.9*broad)*left; gl_FragColor=vec4(uEdge*(readShade(n)+.015)*cover+liftGlow(mix(uEdge,uCore,.5)*(wave*.5+warm*.3))*uShape.w*left,cover);
 }
 /// Густе чорнило: натікає на очі повʼязкою довкола голови, а з її краю повзуть патьоки.
 void paintBlindfold(vec3 at, float pixel){
@@ -122,5 +142,5 @@ void paintScales(vec3 at, float pixel){
 }
 void main(){
   vec3 at=vRest*uSkin.y; float up=clamp((vWorld.y-uFloor)/uHeight,0.,1.), pixel=length(fwidth(at)); if(texture2D(uCut,vCut).a<.5||(uSkin.x>.5&&vMetal<.5)) discard;
-  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>7.5) paintScales(at,pixel); else if(uShape.x>6.5) paintBlindfold(at,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
+  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>9.5) paintFlush(at,up); else if(uShape.x>8.5) paintAged(at,up,pixel); else if(uShape.x>7.5) paintScales(at,pixel); else if(uShape.x>6.5) paintBlindfold(at,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
 }`;

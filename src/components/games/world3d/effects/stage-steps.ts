@@ -18,6 +18,7 @@ import { placeProps } from "./stage-props";
 import { startleBody } from "./stage-reactions";
 import { inscribeSigns } from "./stage-signs";
 import { tearRift } from "./stage-rifts";
+import { castOmens } from "./stage-omens";
 import { changeSkin } from "./stage-skins";
 import { launchFireworks } from "./stage-fireworks";
 import { isWanted, listSpots } from "./stage-spots";
@@ -39,7 +40,7 @@ const BUILDERS: Builders = {
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
-  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody, fireworks: launchFireworks,
+  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody, fireworks: launchFireworks, omen: castOmens,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {

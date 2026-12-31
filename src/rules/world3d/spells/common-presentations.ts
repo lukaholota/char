@@ -46,11 +46,11 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "flame-strike": buildPillar(paint("#ffcf80", "#ff8a2a", "#d8420c", "#4d4139"), 1700, 1, "fire-burst", [puff("fire", "center", 2.6, 1500, 320, { at: 120, strength: 0.9 }), leave("scorch", "center", null, 6500, 200)]),
   "moonbeam": present("pillar", MOON, [
     gather(0.18, 16),
-    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", tall: 8, lean: 0, strength: 1, swirl: 0 }),
+    puff("shaft", "center", null, 4200 + PILLAR_FALLS, PILLAR_FALLS, { from: "start", at: PILLAR_FALLS, tall: 8, lean: 0, strength: 1, swirl: 0 }),
     leave("pool", "center", 1.9, 4200, 200),
     burst("center", "swirl", 40, 0.35, { lasts: 3600, pull: 0.05, size: 0.018, tint: "core" }),
     lightUp("center", 1.3, 4, 3600),
-  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
+  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS * 2),
   "web": buildZone(paint("#ffffff", "#d9dde4", "#8d94a3", "#7d828c"), "veil-fall", [drawStrands("web", 96, 0.022)]),
   "entangle": buildZone(paint("#b89a6a", "#6b4a2a", "#3a2614", "#150d06"), "step-grass", [
     drawStrands("vines", 80, 0.06), leave("roots", "center", null, 5600, 800), burst("center", "ball", 60, 3, { pull: 12, size: 0.06, tint: "edge", chip: "grain", lasts: 900 }),
@@ -97,8 +97,8 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
     gather(0.18, 18),
-    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: 0.3, glow: 0.9, tint: "body", trim: "core" }),
-    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: 0.35, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
+    prop("hammer", "glass", "center", "chest", 1.9, 900, { motion: "open", opensMs: 450, lift: -0.1, glow: 0.9, tint: "body", trim: "core" }),
+    onHit(prop("hammer", "glass", "targets", "chest", 1.9, 1200, { at: 850, lift: -0.05, motion: "fall", opensMs: 300, points: "down", glow: 0.9, tint: "body", trim: "core", ends: "break" })),
     burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
     { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
     react("flinch", 1, 300, { at: 1150 }),
@@ -114,14 +114,15 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("thunder-hit", "source", 0.95)]),
   "shatter": buildBlast(paint("#ffffff", "#d3c9f2", "#8a78c8", "#3a3733"), "ball", "center", "thunder-hit", [heaveStones(26), toss("shard", "center", "ball", 44, 8, 0.13)]),
   "healing-word": buildHealing(),
-  /// Слово на видиху: пасма подиху тягнуться від губ заклинача до губ кожного, той вдихає на повні груди, струшується, і засохла кров та бруд лущаться з тіла додолу.
-  "mass-healing-word": present("voice", paint("#fff6ea", "#f0dcb8", "#4a2018", "#1e0d0a"), [
-    gather(0.12, 10), breath("source", "across", 0.5, 1050, { from: "start", at: 120 }),
-    onHit(overgrow("islands", "body", 0.5, 1500, { opensMs: 60, glow: 0 })), onHit(breath("targets", "in", 0.5, 800)), react("shake", 0.3, 650, { at: 600 }),
-    ...[620, 860, 1120].map((at) => onHit(toss("shard", "targets", "ball", 16, 0.9, 0.06, { at, lasts: 1100, pull: 6, tint: "edge" }))),
-    onHit(toss("grain", "targets", "ball", 40, 0.8, 0.032, { at: 700, lasts: 1300, pull: 5, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.7, 1700, 300), at: 1050 }),
-    onHit(breath("targets", "out", 0.4, 900, { at: 1500 })), onHit(lightUp("targets", 1.1, 2.4, 1100, { at: 350 })),
-  ], [say("heal-breath", "source", 0.5, { from: "start", at: 60 }), say("heal-breath", "targets", 0.6)], 650),
+  /// Слово на видиху: тепла хмарка подиху пливе від губ заклинача й дорогою ділиться до губ кожного, той вдихає на повні груди, струшується, і засохла кров та бруд лущаться з тіла додолу.
+  "mass-healing-word": present("voice", paint("#fff2e0", "#f4b46a", "#5e2a1c", "#1e0d0a"), [
+    gather(0.12, 10), breath("source", "across", 0.5, 1500, { from: "start", at: 60 }),
+    onHit(breath("targets", "in", 0.45, 750)), onHit(overgrow("whole", "body", 0.24, 2300, { at: 180, opensMs: 1100, glow: 0.12, matter: "flush", palette: paint("#ffd6a0", "#cf7a58", "#7a2a1c", "#2a0f0a") })),
+    onHit(overgrow("islands", "body", 0.6, 1500, { opensMs: 60, glow: 0 })), react("shake", 0.45, 750, { at: 600 }),
+    ...[620, 820, 1060].map((at) => onHit(toss("grain", "targets", "rise", 26, 2.2, 0.075, { at, lasts: 1500, pull: 5, tint: "edge" }))),
+    onHit(toss("grain", "targets", "rise", 60, 1.8, 0.032, { at: 680, lasts: 1500, pull: 5, tint: "edge" })), onHit({ ...leave("dust", "targets", 0.7, 1700, 300), at: 1050 }),
+    onHit(breath("targets", "out", 0.4, 900, { at: 1500 })), onHit(lightUp("targets", 0.7, 2.4, 1100, { at: 350 })),
+  ], [say("heal-breath", "source", 0.5, { from: "start", at: 40 }), say("heal-breath", "targets", 0.6)], 850),
   "mass-cure-wounds": buildHealing([leave("light", "center", null, 1700, 600)]),
 };
 

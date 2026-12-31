@@ -10,3 +10,9 @@ export function countCastPicks(ruleset: Ruleset, spell: string): number {
   const profile = findSpatialProfile(ruleset, toEntitySlug(spell));
   return profile?.aims === "creature" && !profile.shape ? Math.min(profile.picks, MOST_CAST_PICKS) : 0;
 }
+
+/// Закляття з зоною, якій треба обрати місце чи напрямок; аура довкола заклинача місця не питає.
+export function isCastPlaced(ruleset: Ruleset, spell: string): boolean {
+  const profile = findSpatialProfile(ruleset, toEntitySlug(spell));
+  return Boolean(profile?.shape) && profile?.aims !== "nothing";
+}
