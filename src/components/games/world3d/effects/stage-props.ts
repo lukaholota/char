@@ -3,7 +3,8 @@ import type { PropStep } from "@/rules/world3d/spells/effect-steps";
 import { listPropPieces, posePiece, type PropCourse } from "@/rules/world3d/spells/prop-forms";
 import type { CrewActor } from "../actors/actor-crew";
 import type { EffectShow, EffectStage } from "./effect-stage";
-import { listSpots } from "./stage-spots";
+import { flinch } from "./stage-reactions";
+import { listNeighbours, listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
 /// Зріст, під який підібрано розміри; для нижчих і вищих речі на тілі змінюються разом із ним.
@@ -19,6 +20,10 @@ export function placeProps(stage: EffectStage, show: EffectShow, step: PropStep)
   const { roll, colors, isCalm } = show;
   const [lasts, opens] = [step.lasts / 1000, step.opensMs / 1000];
   for (const { at, when } of listSpots(show, step)) {
+    if (step.motion === "volley") {
+      scatterVolley(stage, show, step, at, when);
+      continue;
+    }
     const actor = step.place === "center" ? null : stage.findActor(at);
     const isWorn = step.stands === "brow" || step.stands === "wrist";
     const size = step.size * (isWorn && actor ? actor.figure.height / USUAL_HEIGHT : 1);
@@ -40,6 +45,43 @@ export function placeProps(stage: EffectStage, show: EffectShow, step: PropStep)
       }
     } });
   }
+}
+
+const VOLLEY = { perNeighbour: 5, within: 2.5, arc: 0.12 };
+
+/// Шипи розлітаються з місця влучання й лишаються стирчати: по кілька в тих, хто поруч, решта в землі.
+function scatterVolley(stage: EffectStage, show: EffectShow, step: PropStep, at: Vector3, when: number) {
+  const { roll, colors, isCalm } = show;
+  const [lasts, flies] = [step.lasts / 1000, isCalm ? 0.001 : step.opensMs / 1000];
+  const neighbours = listNeighbours(show, at).filter((spot) => spot.distanceTo(at) < VOLLEY.within);
+  const inBodies = neighbours.flatMap((spot) => Array.from({ length: VOLLEY.perNeighbour }, () => spot.clone().add(new Vector3(roll() - 0.5, (roll() - 0.6) * 2.4, roll() - 0.5).multiplyScalar(0.22)))).slice(0, step.count / 2);
+  const floor = stage.findFloor(at).y;
+  const inGround = Array.from({ length: step.count - inBodies.length }, (_, index) => {
+    const turn = ((index + roll() * 0.7) / (step.count - inBodies.length)) * Math.PI * 2;
+    const reach = step.radius * (0.4 + roll() * 0.7);
+    return new Vector3(at.x + Math.cos(turn) * reach, floor + step.size * 0.3, at.z + Math.sin(turn) * reach);
+  });
+  const thorns = [...inBodies, ...inGround].map((spot) => {
+    const way = spot.clone().sub(at).normalize();
+    const end = spot.addScaledVector(way, -step.size * 0.3);
+    const turn = new Quaternion().setFromUnitVectors(UP, way);
+    const size = step.size * (0.75 + roll() * 0.5);
+    const placed = stage.props.place({ form: step.form, matter: step.matter, at, turn, bornAt: when, lasts, opens: 0.01, seed: roll(), size: [size, size, size], tint: colors[step.tint], trim: colors[step.trim], glow: step.glow, isBreaking: step.ends === "break" });
+    return { placed, end, turn, pace: 0.8 + roll() * 0.4 };
+  });
+  stage.follow({ until: when + lasts, step: (now) => {
+    if (now < when) return;
+    for (const { placed, end, turn, pace } of thorns) {
+      const share = Math.min(1, (now - when) / (flies * pace));
+      const spot = at.clone().lerp(end, share);
+      spot.y += Math.sin(share * Math.PI) * VOLLEY.arc;
+      placed.move(spot, turn, 1);
+    }
+  } });
+  if (!isCalm) stage.wait(when + flies, () => neighbours.forEach((spot) => {
+    const actor = stage.findActor(spot);
+    if (actor) flinch(stage, show, actor, 0.8);
+  }));
 }
 
 const findAnchorYaw = ({ towards }: EffectShow, actor: CrewActor | null) => actor?.yaw ?? Math.atan2(towards.x, towards.z);

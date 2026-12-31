@@ -11,7 +11,7 @@ import { isWanted, listSpots, listNeighbours } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 /// Язик живе частку секунди: довший читався б як свічка, а не вогонь.
 const TONGUE_SECONDS = 0.62;
-const TONGUE_GIRTH = 0.17;
+export const TONGUE_GIRTH = 0.17;
 /// Скільки шляху до цілі має лишатися перед рукою, щоб струмінь ще тримався пальця, а не йшов за опущеною рукою.
 const STILL_AIMED = 0.8;
 /// Частка зросту, з якої починають горіти язики, і розкид довкола неї.

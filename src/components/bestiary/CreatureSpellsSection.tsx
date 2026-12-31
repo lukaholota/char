@@ -6,7 +6,7 @@ import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { ABILITY_GENITIVE, describeActionDice, describeTargetSave } from "@/lib/components/dice/roll-contexts";
 import { buildCreatureSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
 import type { StatblockCaster } from "@/lib/components/game/creature-cast";
-import { openRoomRoll, useIsWorldOpen } from "@/lib/components/game/open-room-roll";
+import { openRoomRoll, useIsSceneShown } from "@/lib/components/game/open-room-roll";
 import { formatModifier } from "@/lib/logic/utils";
 import { buildSpellSlug } from "@/lib/spell-link";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,7 @@ const SPELL_ATTACK_KEY = "spell-attack";
 type SectionProps = { spellcasting: CreatureSpellcasting; creatureName: string; titleClassName: string; caster?: StatblockCaster };
 
 export function CreatureSpellsSection({ spellcasting, creatureName, titleClassName, caster }: SectionProps) {
-  const isWorldOpen = useIsWorldOpen();
+  const isSceneShown = useIsSceneShown();
   return (
     <div className="mt-4 space-y-1.5">
       <div className={cn("text-xs font-semibold uppercase tracking-wider", titleClassName)}>Заклинання</div>
@@ -31,7 +31,7 @@ export function CreatureSpellsSection({ spellcasting, creatureName, titleClassNa
             <h4 className="font-semibold text-slate-400">{describeCreatureSpellLevel(level)}</h4>
             <ul className="divide-y divide-white/5">
               {spells.map((spell) => (
-                <CreatureSpellRow key={spell.spellId} spell={spell} spellcasting={spellcasting} creatureName={creatureName} caster={isWorldOpen ? caster : undefined} />
+                <CreatureSpellRow key={spell.spellId} spell={spell} spellcasting={spellcasting} creatureName={creatureName} caster={isSceneShown ? caster : undefined} />
               ))}
             </ul>
           </section>

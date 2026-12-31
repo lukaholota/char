@@ -1,11 +1,11 @@
-import { Vector3 } from "three";
+import { type Color, Vector3 } from "three";
 import type { BeamStep, FacetStep, SeamStep, SpiritsStep, SyllablesStep, VeilStep, VortexStep, WeaveStep } from "@/rules/world3d/spells/effect-steps";
 import { listWallSegments } from "@/rules/world3d/wall-volume";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findZoneBound } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { Ribbon } from "./effect-ribbons";
-import { BREATH_CELL, SPOKEN_CELLS } from "./effect-words";
+import { BREATH_CELL, EVEN_CELL, FOREIGN_CELL, SPOKEN_CELLS } from "./effect-words";
 import { listSpots, isWanted, listNeighbours } from "./stage-spots";
 import { drawVoid, lashVine } from "./stage-lashes";
 import { SpiritRiders } from "./spirit-riders";
@@ -214,6 +214,8 @@ const MOST_SYLLABLES = 5;
 /// Перші склади зриваються з уст, решта ламається довкола голови жертви.
 export function breakSyllables(stage: EffectStage, show: EffectShow, step: SyllablesStep) {
   if (step.course === "breath") return drawBreathIn(stage, show, step);
+  if (step.course === "read") return drawReadWriting(stage, show, step);
+  if (step.course === "retold") return drawRetold(stage, show, step);
   const { roll, colors, startAt, schedule, isCalm } = show;
   const mouth = stage.findHead(show.origin);
   const heads = show.marks.filter(({ target }) => !target || target.feet.distanceTo(show.origin) > target.height).map(({ point, target }) => ({ at: target ? target.feet.clone().setY(target.feet.y + target.height * 0.92) : point, isHit: target?.outcome !== "miss" }));
@@ -244,6 +246,50 @@ function drawBreathIn(stage: EffectStage, show: EffectShow, step: SyllablesStep)
     at.y += between(roll, -0.15, 0.3);
     const way = mouth.clone().sub(at).multiplyScalar(isCalm ? 0 : 3.5);
     stage.words.say({ at, way: [way.x, way.y, way.z], bornAt: startAt + step.at / 1000 + (index / step.count) * (step.lasts / 1500), lasts: (step.lasts / 2600) * between(roll, 0.8, 1), size: between(roll, 0.18, 0.3), tilt: between(roll, -1, 1), syllable: BREATH_CELL, breaksAt: 1 }, colors.core, colors.body);
+  }
+}
+
+type Writing = { from: Vector3; to: Vector3; after: number; lasts: number; size: number; tilt: number; cell: number; ink: [Color, Color] };
+
+/// Рядки письма летять з місця в місце: 3.5 — дільник шляху клаптя в шейдері.
+function carryWriting(stage: EffectStage, { startAt, isCalm }: EffectShow, { from, to, after, lasts, size, tilt, cell, ink: [core, edge] }: Writing) {
+  const way = to.clone().sub(from).multiplyScalar(isCalm ? 0 : 3.5);
+  stage.words.say({ at: isCalm ? to : from, way: [way.x, way.y, way.z], bornAt: startAt + after, lasts, size, tilt, syllable: cell, breaksAt: 1 }, core, edge);
+}
+
+/// Чужі рядки летять від мовця до очей і лягають перед заклиначем рівним письмом.
+function drawReadWriting(stage: EffectStage, show: EffectShow, step: SyllablesStep) {
+  const { roll, colors, towards } = show;
+  const eyes = stage.findHead(show.origin).addScaledVector(towards, 0.3);
+  const speaker = show.findNearby()[0];
+  const mouth = speaker ? stage.findHead(speaker) : eyes.clone().addScaledVector(towards, 1.6);
+  const [start, lasts] = [step.at / 1000, step.lasts / 1000];
+  const scatter = (reach: number) => new Vector3(between(roll, -reach, reach), between(roll, -reach, reach), between(roll, -reach, reach));
+  for (let index = 0; index < step.count; index += 1) {
+    carryWriting(stage, show, { from: mouth.clone().add(scatter(0.1)).setY(mouth.y + (index % 3 - 1) * 0.24), to: eyes.clone().add(scatter(0.08)), after: start + (index / step.count) * lasts * 0.45, lasts: lasts * 0.4, size: between(roll, 0.38, 0.48), tilt: between(roll, -0.35, 0.35), cell: FOREIGN_CELL, ink: [colors.body, colors.dark] });
+  }
+  for (let line = 0; line < 3; line += 1) {
+    const at = eyes.clone().setY(eyes.y + 0.3 - line * 0.3);
+    carryWriting(stage, show, { from: at, to: at.clone().addScaledVector(towards, -0.08), after: start + lasts * (0.45 + line * 0.07), lasts: lasts * 0.55, size: 0.56, tilt: 0, cell: EVEN_CELL, ink: [colors.core, colors.body] });
+  }
+}
+
+/// Слова йдуть до вуха, відмотуються назад у рот, і слухач чує вже інші.
+function drawRetold(stage: EffectStage, show: EffectShow, step: SyllablesStep) {
+  const { colors, towards } = show;
+  const mouth = stage.findHead(show.origin).addScaledVector(towards, 0.18);
+  const heard = show.findNearby().slice(0, 2);
+  const ears = heard.length ? heard.map((spot) => stage.findHead(spot)) : [mouth.clone().addScaledVector(towards, 1.6)];
+  const [start, lasts] = [step.at / 1000, step.lasts / 1000];
+  const said: [Color, Color] = [colors.body, colors.dark];
+  for (const ear of ears) {
+    for (let index = 0; index < 3; index += 1) {
+      const near = ear.clone().lerp(mouth, 0.1 + index * 0.09).setY(ear.y + (index - 1) * 0.28);
+      const lean = (index - 1) * 0.3;
+      carryWriting(stage, show, { from: mouth, to: near, after: start + index * 0.09, lasts: lasts * 0.3, size: 0.46, tilt: lean, cell: FOREIGN_CELL, ink: said });
+      carryWriting(stage, show, { from: near, to: mouth, after: start + lasts * 0.34 + index * 0.07, lasts: lasts * 0.22, size: 0.36, tilt: -lean, cell: FOREIGN_CELL, ink: said });
+      carryWriting(stage, show, { from: mouth, to: near, after: start + lasts * 0.56 + index * 0.1, lasts: lasts * 0.44, size: 0.56, tilt: 0, cell: EVEN_CELL, ink: [colors.core, colors.body] });
+    }
   }
 }
 
