@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
+import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, MathUtils, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
 import type { EffectPalette, SkinStep, VeilStep } from "@/rules/world3d/spells/effect-steps";
 import { COSTUME_KINDS } from "../hero/costume-material";
 import { SKIN_FRAGMENT } from "./skin-paint";
@@ -6,7 +6,7 @@ import { SKIN_FRAGMENT } from "./skin-paint";
 const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
 /// Порядок збігається з номерами у skin-paint.ts.
-const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores"] as const;
+const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold", "scales"] as const;
 const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down", "hand"];
 export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
@@ -33,10 +33,11 @@ export class VeilFigure {
     this.root.traverse((part) => { if (part instanceof Mesh && part.visible) bodies.push(part); });
     const isMetal = step.on === "metal" && bodies.some(hasMetal);
     const tallest = Math.max(...bodies.filter((body) => body instanceof SkinnedMesh).map(measureHeight), 0);
+    const scale = step.on === "weapon" || !tallest ? 1 : height / tallest;
     return {
-      ...uniforms, uShape: { value: new Vector4(PAINTS.indexOf(findPaint(step)), COURSES.indexOf(step.course), step.cover, step.glow) },
+      ...uniforms, uEyes: { value: findEyes(bodies, height, scale) }, uShape: { value: new Vector4(PAINTS.indexOf(findPaint(step)), COURSES.indexOf(step.course), step.cover, step.glow) },
       /// Моделі бестіарію виліплені не в метрах: візерунок міряється зростом постаті.
-      uSkin: { value: new Vector4(isMetal ? 1 : 0, step.on === "weapon" || !tallest ? 1 : height / tallest, seed, isCalm ? 0 : 1) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
+      uSkin: { value: new Vector4(isMetal ? 1 : 0, scale, seed, isCalm ? 0 : 1) }, uDark: { value: new Color(palette.dark) }, uBase: { value: new Color(palette.edge) },
     };
   }
 
@@ -127,11 +128,18 @@ export function copyBody(body: Mesh, material: ShaderMaterial, renderOrder: numb
 /// Для тіл без вирізу: білий піксель нічого не відкидає, а порожня текстура three прозора.
 export const paintWhitePixel = () => Object.assign(new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), { needsUpdate: true });
 
-const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" ? "veins" : on === "body" ? "sores" : "rust";
+const findPaint = ({ pattern, matter, on }: SkinChange["step"]): (typeof PAINTS)[number] => pattern === "whole" ? matter ?? "skin" : pattern === "veins" || pattern === "blindfold" || pattern === "scales" ? pattern : on === "body" ? "sores" : "rust";
 const hasMetal = ({ geometry }: Mesh) => {
   const kinds = geometry.getAttribute("kind");
   return Boolean(kinds) && Array.prototype.some.call(kinds.array, (kind: number) => METALS.includes(kind));
 };
+const USUAL_EYES = { high: 0.93, ahead: 0.09, apart: 0.032 };
+/// Висота очей, їхній винос уперед і розмір голови проти людської, у метрах спокою.
+function findEyes(bodies: readonly Mesh[], height: number, scale: number): Vector3 {
+  const center = bodies.map(({ geometry }) => geometry.getAttribute("eyeCenter")).find(Boolean);
+  if (!center) return new Vector3(height * USUAL_EYES.high, USUAL_EYES.ahead, 1);
+  return new Vector3(center.getY(0) * scale, center.getZ(0) * scale, MathUtils.clamp((Math.abs(center.getX(0)) * scale) / USUAL_EYES.apart, 0.8, 1.6));
+}
 function measureHeight({ geometry }: Mesh): number {
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   return geometry.boundingBox!.max.y - geometry.boundingBox!.min.y;

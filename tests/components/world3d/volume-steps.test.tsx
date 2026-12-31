@@ -4,8 +4,9 @@ import { EffectStage, type EffectBase, type EffectShow } from "@/components/game
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { growWorm } from "@/components/games/world3d/effects/worm-body";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
+import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, react, rift, thread, fume } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, inscribe, limb, pour, react, rift, thread, fume, wind } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
@@ -127,6 +128,18 @@ it("пащу хробака не затягує перетинка", () => {
   expect(longest).toBeLessThan(0.09);
 });
 
+it("здриг від чар не запалює спалах удару вдруге", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const strike = vi.fn();
+  Object.assign(stage.base.crew, { strike });
+  Object.assign(actors[1], { blow: { at: FLASH_SECONDS / 2, stopSeconds: 0.05, tint: new Color(0.2, 0.2, 0.2) } });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, react("freeze", 1, LASTS)));
+  stage.update(0.2);
+  expect(strike.mock.calls[0][1].tint.r).toBeCloseTo(0.1);
+  stage.dispose();
+});
+
 describe("зникнення справжньої постаті", () => {
   const vanish = (isCalm: boolean) => {
     const { stage, show, actors } = openShow(isCalm, true);
@@ -162,4 +175,12 @@ describe("зникнення справжньої постаті", () => {
     closed.stage.dispose();
     closed.expectWhole();
   });
+});
+
+it("хвиля вітру від аури котиться туди, куди дивиться заклинач", () => {
+  const { stage, show } = openShow(false, true);
+  const blow = vi.spyOn(stage.bands, "wind");
+  const aura = { ...show, volume: { shape: "sphere", at: [0, 0, 0], size: 9000 } } as unknown as EffectShow;
+  stageStep(stage, aura, wind("front", "source", 1, 4, 0.5, LASTS));
+  expect(blow.mock.calls.map(([{ turns }]) => turns)).toEqual([Math.PI / 2]);
 });
