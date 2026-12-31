@@ -33,16 +33,19 @@ export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "wo
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
-/// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; curl — товсті сувої, що загортаються до середини; steam — окремі цівки пари зі щілин;
-/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає.
-export type GasForm = "heap" | "bank" | "curl" | "steam" | "boil" | "shroud" | "draft";
+/// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; seethe — густа маса, що поволі здіймається куполами; steam — цівки зі щілин у землі, що вгорі зливаються в серпанок;
+/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає; surge — чорний вал, що котиться від середини до краю зони.
+export type GasForm = "heap" | "bank" | "seethe" | "steam" | "boil" | "shroud" | "draft" | "surge";
+/// Норов стовпа світла. beam — рівний стовп із пилом; storm — крутиться полотнищами й сиплеться дощем; triad — три стовпи довкола місця, що спалахують по черзі; well — бʼє з землі вгору довкола постаті;
+/// ray — смуга з долоні вздовж лінії правила до першої перешкоди, tall тоді — її довжина.
+export type LightForm = "beam" | "storm" | "triad" | "well" | "ray";
 /// meters: null — точно межі обʼєму правила.
 export type CloudStep = Moment & Condition & Place & {
   kind: "cloud"; look: CloudLook | VolumeLook; meters: number | null; opensMs: number; swirl: number; strength: number;
   /// Лише для VolumeLook, у метрах: висота тіла й на скільки його верх відходить убік.
   tall?: number; lean?: number;
-  /// Лише для gas; типово heap.
-  form?: GasForm;
+  /// Для gas типово heap, для shaft — beam.
+  form?: GasForm | LightForm;
   /// Власне світло речовини: 0 — пил, 1 — вогонь.
   glow?: number;
 };

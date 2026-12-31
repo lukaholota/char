@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { thread, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, overgrow, react, lick, plate, build, grow, inscribe } from "../presentation-parts";
+import type { EffectPresentation, EffectStep } from "../effect-steps";
+import { thread, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffe8b4", "#d99a18", "#5c4410");
 const CLAY = paint("#f3c9a0", "#c47a4a", "#8a4a2c", "#3a2014");
@@ -27,13 +27,6 @@ const DISPEL = paint("#8fd8ff", "#a4a8b2", "#666a74", "#26282e");
 const BULWARK = paint("#e8fbff", "#6ad0f0", "#3a7ad0", "#0e2448");
 const SERAPH = paint("#ffffff", "#ffeeb0", "#f0c050", "#6a5424");
 
-type Shift = readonly [number, number];
-const drawRow = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
-  shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
-const ringShifts = (radius: number, count: number): Shift[] => Array.from({ length: count }, (_, index): Shift => {
-  const turn = (index / count) * Math.PI * 2;
-  return [Math.cos(turn) * radius, Math.sin(turn) * radius];
-});
 
 export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "conjure-celestial": buildArrival(PLUMAGE, "radiant-hit", [
@@ -192,13 +185,12 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     lightUp("source", 2.8, 8, 500),
   ], [say("radiant-hit", "source", 0.65), say("shield-glass", "source", 0.45)]),
   sunbeam: present("cone", NOON, [
-    gather(0.34, 30, 420),
-    puff("jet", "center", null, 2000, 240, { strength: 0.32, swirl: 0 }),
-    puff("glow", "center", null, 2400, 300, { strength: 0.07, swirl: 0 }),
-    spray(30, 320, { tint: "core" }),
-    leave("light", "center", null, 3000, 320),
-    lightUp("source", 3.4, 9, 900),
-    onHit(lightUp("targets", 1.4, 3, 500)),
+    gather(0.26, 24, 420),
+    prop("coin", "light", "hand", "palm", 0.2, 3600, { from: "start", at: 260, points: "along", motion: "open", tint: "body", trim: "core", glow: 1 }),
+    puff("shaft", "hand", 1, 3000, 260, { form: "ray", tall: 18.3, strength: 4.5, swirl: 0 }),
+    lightUp("source", 2.4, 6, 2800),
+    onHit(lightUp("targets", 1.4, 3, 2400)),
+    react("flinch", 0.4, 300, { at: 120 }),
   ], [say("radiant-hit", "source", 0.75), say("fire-launch", "source", 0.4)], 420),
   "antimagic-field": present("aura", DISPEL, [
     drape("murk", "dome", "center", 5, 2.4, 4200, { tint: "body", trim: "dark", opacity: 0.22 }),
