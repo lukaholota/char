@@ -165,7 +165,7 @@ export const drape = (look: SurfaceStep["look"], form: SurfaceStep["form"], plac
 export const figure = (form: FigureStep["form"], place: FigureStep["place"], size: number, lasts: number, more?: Partial<FigureStep>): FigureStep => ({ kind: "figure", from: "impact", at: 0, lasts, place, form, size, ...more });
 /// Струмінь полумʼя від руки до цілі. thickness 0.03–0.15 м: вужче не видно зі столу, ширше — вже конус. burnsMs — скільки горить після дотику.
 export const stream = (burns: FlameMatter, thickness: number, burnsMs: number, metersPerSecond = 26, more: Partial<FlightStep> = {}): FlightStep => fly("straight", "stream", thickness, burnsMs, metersPerSecond, { burns, ...more });
-/// Язики полумʼя: у руці size 0.08–0.2 і spread до 0.05, на тілі size 0.25–0.6 і spread 0.15–0.3. amount до 24.
+/// Язики полумʼя: у руці size 0.08–0.2 і spread до 0.05, на тілі size 0.25–0.6 і spread 0.15–0.3, стіна (row) — size 1.5–6 і spread 0.25. amount до 24.
 export const lick = (burns: FlameMatter, place: TonguesStep["place"], amount: number, size: number, spread: number, lasts: number, more: Partial<TonguesStep> = {}): TonguesStep => ({ kind: "tongues", from: "impact", at: 0, lasts, place, burns, amount, size, spread, ...more });
 /// Рослини: одна на долоні — radius 0 і size 0.1–0.2, кільце довкола постаті — amount 8–24, size 0.2–0.6, radius 0.4–0.8.
 export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amount: number, size: number, radius: number, lasts: number, more: Partial<GrowthStep> = {}): GrowthStep => ({ kind: "growth", from: "impact", at: 0, lasts, place, form, amount, size, radius, opensMs: Math.round(lasts * 0.35), glow: 0.4, ...more });
