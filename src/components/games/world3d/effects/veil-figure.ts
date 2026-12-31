@@ -7,7 +7,7 @@ const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
 /// Порядок збігається з номерами у skin-paint.ts.
 const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores"] as const;
-const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down"];
+const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down", "hand"];
 export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 

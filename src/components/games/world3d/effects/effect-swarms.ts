@@ -1,16 +1,18 @@
 import { BufferAttribute, BufferGeometry, type Color, type Data3DTexture, type Vector3 } from "three";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import type { EffectClock } from "./effect-clock";
+import { READ_FUNNEL } from "./funnel-path";
 import { InstancedLayer } from "./instanced-layer";
 import type { SceneDepth } from "./scene-depth";
 
 const CAPACITY = 3200;
 /// Порядок збігається з номерами у VERTEX.
-const FORMS = ["insect", "leaf"] as const;
+const FORMS = ["insect", "leaf", "debris"] as const;
 export type SwarmBody = {
   at: Vector3; bornAt: number; lasts: number; opens: number; form: (typeof FORMS)[number]; size: number; seed: number;
   /// Радіус рою, його висота, номер вихору й скільки їх; для пориву замість вихору — напрям.
-  radius: number; height: number; whirl: number; whirls: number; gust: Vector3 | null; tint: Color; trim: Color;
+  /// lean — рій несе лійка вітру з таким нахилом; null — кружляє сам.
+  radius: number; height: number; whirl: number; whirls: number; gust: Vector3 | null; lean: number | null; tint: Color; trim: Color;
 };
 
 /// Рій рахує відеокарта: кожне тіло знає лише свій вихор і власне число, тож сотні комах не коштують процесорові нічого.
@@ -19,10 +21,10 @@ export class EffectSwarms extends InstancedLayer<"iFrom" | "iLook" | "iPath" | "
     super(CAPACITY, ["iFrom", "iLook", "iPath", "iTint", "iTrim"], [{ shape: shapeBodies(), order: 3, depthWrite: true, side: 2, uniforms: { ...shared, uNoise: { value: noise }, uNow: clock.now }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
   }
 
-  release({ at, bornAt, lasts, opens, form, size, seed, radius, height, whirl, whirls, gust, tint, trim }: SwarmBody) {
+  release({ at, bornAt, lasts, opens, form, size, seed, radius, height, whirl, whirls, gust, lean, tint, trim }: SwarmBody) {
     this.add({
       iFrom: [at.x, at.y, at.z, bornAt], iLook: [size, lasts, opens, seed], iPath: gust ? [gust.x, gust.z, radius, -height] : [whirl, whirls, radius, height],
-      iTint: [tint.r, tint.g, tint.b, FORMS.indexOf(form)], iTrim: [trim.r, trim.g, trim.b, 0],
+      iTint: [tint.r, tint.g, tint.b, FORMS.indexOf(form)], iTrim: [trim.r, trim.g, trim.b, lean === null ? 0 : 1 + lean],
     });
   }
 }
@@ -46,6 +48,10 @@ function shapeBodies(): BufferGeometry {
     const [low, high] = [row / 6, (row + 1) / 6];
     put(1, 1, [leaf(low, 0), leaf(low, side), leaf(high, 0), leaf(low, side), leaf(high, side), leaf(high, 0)]);
   }
+  /// Грудка чи тріска: кутастий шматок без жодної рівної грані.
+  const top = [0.04, 0.42, 0.1], low = [-0.06, -0.36, -0.04];
+  const belt = [[0.24, 0.05, 0.1], [0.02, -0.06, 0.3], [-0.27, 0.08, 0.03], [-0.05, 0, -0.26]];
+  belt.forEach((corner, at) => { const next = belt[(at + 1) % belt.length]; for (const face of [[top, next, corner], [low, corner, next]]) put(2, 0, face.map(([x, y, z]): [number, number, number, number, number] => [x, y, z, 0, 0])); });
   const shape = new BufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array(spots), 3));
   shape.setAttribute("aPart", new BufferAttribute(new Float32Array(parts), 4));
@@ -53,10 +59,14 @@ function shapeBodies(): BufferGeometry {
 }
 
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 aPart,iFrom,iLook,iPath,iTint,iTrim; varying vec3 vWorld,vTint,vTrim; varying vec4 vPart;
+${READ_FUNNEL}
 float roll(float at){ return fract(sin(at*127.1+iLook.w*311.7)*43758.5453); }
 /// Спершу рій стоїть суцільною завісою над усією зоною, а тоді стягується у вихори; кожне пʼяте тіло лишається між ними.
 vec3 findSpot(float age){
   float a=roll(1.)*6.2832, share=roll(2.), up=roll(3.); vec3 flit=vec3(sin(age*(5.+4.*roll(4.))+a),sin(age*(6.+5.*roll(5.))+a*2.),cos(age*(5.5+4.*roll(6.))+a*3.));
+  if(iTrim.w>.5){
+    float climb=fract(up+age*(.07+.13*share)); float open=mix(.22,1.,1.-pow(1.-clamp(age/iLook.z,0.,1.),2.)); float turn=a-age*(2.6+3.2*roll(4.)); float out1=mix(.55,1.18,sqrt(roll(5.)))+.14*sin(age*2.1+a*3.);
+    vec2 axis=findFunnelAxis(climb,age,iTrim.w-1.,iFrom.xyz); return vec3(axis.x,climb*iPath.w*open+.05,axis.y)+vec3(cos(turn),.0,sin(turn))*iPath.z*findFunnelGirth(climb)*out1*mix(.45,1.,open)+flit*.03; }
   if(iPath.w<0.){ float far=iPath.z*2.6, run=fract(share+age*.9)*far-far*.5; vec3 way=vec3(iPath.x,0.,iPath.y), side=vec3(-way.z,0.,way.x); return way*run+side*(roll(7.)-.5)*iPath.z*1.5+vec3(0.,(.12+.88*up)*-iPath.w+sin(run*2.+a)*.22,0.)+flit*.06; }
   float drawn=smoothstep(iLook.z*.6,iLook.z*2.4,age)*(iPath.y>1.5?step(.2,roll(10.)):1.), turn=iPath.x/iPath.y*6.2832; float wander=age*.32; float home=iPath.y>1.5?.56:0.;
   vec3 veil=vec3(sin(a+age*.5)*sqrt(share)*iPath.z*.95,(.06+.9*up)*iPath.w*.8,cos(a+age*.5)*sqrt(share)*iPath.z*.95);
@@ -67,6 +77,7 @@ vec3 findSpot(float age){
 void main(){
   float age=uNow-iFrom.w, life=age/iLook.y; if(age<0.||life>=1.||iLook.x<=0.||abs(aPart.x-iTint.w)>.5){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float late=roll(9.)*.5*iLook.z, shown=smoothstep(late,late+.25,age)*(1.-smoothstep(.8+.12*roll(8.),.88+.12*roll(8.),life)); if(shown<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+  if(iTrim.w>.5){ float climb=fract(roll(3.)+age*(.07+.13*roll(2.))); shown*=smoothstep(0.,.05,climb)*smoothstep(1.,.86,climb); }
   vec3 here=findSpot(age), ahead=findSpot(age+.03)-here; vec3 way=normalize(ahead+vec3(1e-4,0.,0.)), side=normalize(cross(vec3(0.,1.,0.),way)+vec3(1e-4)), up=cross(way,side); vec3 p=position;
   if(aPart.x<.5&&aPart.y>.5){ float beat=sin(uNow*(46.+16.*roll(11.))+roll(12.)*6.28)*.95+.25; float reach=abs(p.x); p=vec3(sign(p.x)*reach*cos(beat),p.y+reach*sin(beat),p.z); }
   if(aPart.x>.5){ float t=age*(5.+6.*roll(11.))+roll(12.)*6.28, c=cos(t), s=sin(t); p.xy=mat2(c,s,-s,c)*p.xy; float t2=age*(3.+4.*roll(13.)); c=cos(t2); s=sin(t2); p.yz=mat2(c,s,-s,c)*p.yz; }

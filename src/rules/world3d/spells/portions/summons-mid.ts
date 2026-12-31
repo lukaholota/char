@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop, overgrow, react, lick, wind, limb, rift, thread } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, prop, overgrow, react, lick, wind, limb, rift, thread, grow } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -71,13 +71,11 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "source", "swirl", 40, 1.2, 0.04, { lasts: 2600, pull: 2, tint: "dark" }),
     later(200, lightUp("source", 1.8, 4, 3000)),
   ]),
-  "conjure-woodland-beings": arrive(paint("#d8f59a", "#6fc04a", "#2f6a2a", "#0e1c10"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
-    toss("leaf", "center", "swirl", 70, 2.4, 0.11, { tint: "body", lasts: 2600, pull: 0 }),
-    toss("leaf", "center", "swirl", 40, -1.6, 0.09, { tint: "edge", lasts: 2600, pull: -0.2 }),
-    showGlyph("horns", 0.7, 2600, { at: 200, stands: "floor", motion: "swing", shift: [-1.2, 0], tint: "core" }),
-    showGlyph("bird", 0.65, 2600, { at: 400, stands: "floor", motion: "swing", shift: [1.2, -0.3], tint: "core" }),
-    showGlyph("tree", 0.9, 2600, { stands: "floor", shift: [0, 1.1], tint: "edge" }),
-    leave("roots", "center", 1.8, 3200, 800),
+  "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
+    ...([[0, 0.6, 2.05, 0], [-1.15, -0.5, 1.6, 300], [1.35, -0.2, 1.75, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
+    toss("leaf", "center", "swirl", 60, 2.4, 0.06, { tint: "edge", lasts: 1900, pull: 0 }),
+    grow("shoot", "center", 22, 0.75, 1.9, 4300, { sown: "ring", opensMs: 1100, glow: 0.35 }), grow("flower", "center", 10, 0.4, 1.5, 4100, { at: 500, sown: "patch", opensMs: 1000, glow: 0.5 }),
+    lightUp("center", 1.6, 5, 1600), leave("roots", "center", 2, 4200, 800),
   ]),
   "danse-macabre": arrive(paint("#f2ecd4", "#6a9a7c", "#3a5a48", "#07120e"), [["necrotic-hit", 0], ["heavy-thump", 0], ["heavy-thump", 600]], [
     ...CORPSE_PLACES.map(([side, ahead]) => double("shadow", "center", "stand", [side, ahead, 0], 4400, { opensMs: 1500, glow: 0.35 })),
@@ -102,18 +100,19 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     later(2300, toss("card", "center", "inward", 30, 2.4, 0.07, { tint: "core", lasts: 700, pull: 0 })),
     later(2900, lightUp("center", 2.4, 5, 260)),
   ]),
-  "giant-insect": arrive(paint("#e8f0a0", "#8aa02a", "#4a3a14", "#100c04"), [["step-gravel", 0], ["wound-thud", 900]], [
-    showGlyph("spider", 2.1, 2800, { stands: "ground", tint: "body" }),
-    later(900, showGlyph("spider", 1.15, 1900, { stands: "floor", motion: "rise", tint: "core" })),
-    toss("shard", "center", "inward", 34, 1.8, 0.11, { at: 900, tint: "edge", lasts: 900, pull: 0 }),
-    leave("pool", "center", 1.5, 2400, 800),
+  "giant-insect": arrive(paint("#ead9a0", "#a37f3c", "#9a9440", "#1a130a"), [["step-gravel", 0], ["wound-thud", 900]], [
+    leave("slick", "center", 1.7, 2600, 900), puff("murk", "center", 1.2, 900, 400, { swirl: 0.6, strength: 0.5 }), lightUp("center", 1.8, 5, 1600),
+    toss("grain", "center", "rise", 60, 2.6, 0.06, { lasts: 1100, pull: 7, tint: "dark" }),
+    summon("spider", "hide", "center", 1.5, 4500, { at: 300, opensMs: 1150, turn: 0.4, glow: 0.2 }),
+    toss("shard", "center", "inward", 44, 2, 0.13, { at: 700, tint: "edge", lasts: 900, pull: 0 }),
+    toss("grain", "center", "ball", 44, 4, 0.07, { at: 1500, lasts: 900, pull: 9, tint: "dark" }), later(1450, leave("cracks", "center", 1.8, 3400, 160)), later(1450, leave("dust", "center", 2, 3000, 300)),
   ]),
   "guardian-of-faith": arrive(paint("#fffbe6", "#ffcf4f", "#c88a1a", "#4a3a14"), [["shield-block", 300], ["radiant-hit", 0]], [
-    showGlyph("sword", 1.5, 2800, { stands: "floor", motion: "drop", tint: "core" }),
-    showGlyph("halo", 0.55, 2500, { at: 350 }),
-    showGlyph("shield", 0.6, 2500, { at: 500, stands: "chest", shift: [-1.1, -0.2], tint: "body" }),
-    later(250, showGlyph("wings", 1.3, 2500, { tint: "edge" })),
-    leave("light", "center", 1.5, 4200, 500), circle("sigil", "center", 1.3, 4, 1, 2800), lightUp("center", 2.6, 6, 1200),
+    puff("pillar", "center", 0.9, 1400, 200, { at: -200, swirl: 0, strength: 0.5 }),
+    double("ghost", "center", "loom", [0, 0, 0], 4400, { at: 200, pose: "still", size: 1.45, opensMs: 900, glow: 0.9 }),
+    limb("sword", "spirit", "center", 1.9, 4100, { at: 500, opensMs: 600, ahead: 0.75, glow: 0.8 }),
+    toss("grain", "center", "ball", 40, 3.6, 0.05, { at: 950, lasts: 900, pull: 9, tint: "dark" }), later(950, leave("cracks", "center", 1.5, 3600, 140)),
+    burst("center", "rise", 50, 1.4, { at: 900, lasts: 2400, pull: -0.4, tint: "core" }), leave("light", "center", 1.7, 4600, 500), lightUp("center", 2.6, 6, 1200), later(950, lightUp("center", 2.2, 5, 500)),
   ]),
   // needs form: chain links
   "infernal-calling": arrive(paint("#ffe0a0", "#ff5a14", "#a81408", "#2a0d08"), [["fire-burst", 200], ["weave-cut", 1100], ["heavy-thump", 1200]], [
@@ -138,13 +137,11 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("targets", "rise", 30, 0.8, { at: 1500, lasts: 1600, pull: -0.6, size: 0.022, tint: "core" }),
     later(1500, lightUp("targets", 1.6, 4, 600)), leave("light", "targets", 1, 2600, 600),
   ], [say("ice-settle", "targets", 0.35), say("heal-breath", "targets", 0.7, { at: 1500 })]),
-  "summon-aberration": arrive(paint("#e8ffc8", "#7fe06a", "#8a3fd0", "#14081e"), [["weave-cut", 0], ["psychic-hit", 500]], [
-    { ...circle("sigil", "center", 1.2, 5, 2, 2800), breaksAt: 0.15 },
-    leave("cracks", "center", 1.7, 3600, 300),
-    showGlyph("serpent", 0.95, 2600, { at: 450, stands: "floor", motion: "swing", shift: [0.2, 0], tint: "body" }),
-    showGlyph("spiral", 0.6, 2400, { at: 700, stands: "floor", motion: "turn", shift: [-0.8, 0.3], tint: "edge" }),
-    toss("shard", "center", "fan", 22, 3, 0.1, { tint: "edge", lasts: 1100, pull: 3 }),
-    puff("murk", "center", 1.1, 1600, 500, { at: 250, swirl: -1.6, strength: 0.5 }),
+  "summon-aberration": arrive(paint("#e6f0c0", "#7f9a5a", "#5a4a5e", "#120c14"), [["weave-cut", 0], ["psychic-hit", 700], ["wound-thud", 1300]], [
+    rift("slit", "void", "center", 1.3, 2.6, 3400, { turn: 0.5, opensMs: 600, glow: 0.7 }), leave("cracks", "center", 1.9, 4600, 300),
+    limb("tentacles", "hide", "center", 1.3, 4300, { at: 350, opensMs: 900, aside: 0.3 }), summon("beholder", "hide", "center", 1.35, 4600, { at: 650, rise: 0.75, opensMs: 1200, aside: -0.25, ahead: 0.35, glow: 0.4 }),
+    toss("shard", "center", "fan", 30, 3, 0.12, { tint: "dark", lasts: 1100, pull: 3 }), puff("murk", "center", 1.3, 2600, 500, { at: 150, swirl: -1.6, strength: 0.35 }), leave("slick", "center", 1.5, 4600, 700),
+    toss("grain", "center", "ball", 40, 2.6, 0.05, { at: 1700, lasts: 1100, pull: 7, tint: "edge" }), later(1650, lightUp("center", 1.8, 5, 500)),
   ]),
   "summon-celestial": arrive(paint("#ffffff", "#fff0b0", "#f0b83a", "#6a5a34"), [["radiant-hit", 0], ["heal-breath", 1100]], [
     limb("wings", "spirit", "center", 3.2, 3800, { rise: 0.3, opensMs: 1300, glow: 1 }),
@@ -153,13 +150,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("feather", "center", "fan", 30, 2.4, 0.13, { at: 1200, tint: "core", pull: 1.4 }),
     leave("light", "center", 1.7, 2800, 500), later(1200, lightUp("center", 3, 7, 1400)),
   ]),
-  "summon-construct": arrive(paint("#fff4d0", "#d0a050", "#6a7a8a", "#2a241c"), [["step-metal", 0], ["shield-block", 550], ["door-close", 850]], [
-    showGlyph("gear", 1.15, 2800, { stands: "floor", motion: "turn", shift: [0, 1], tint: "body" }),
-    showGlyph("gear", 0.7, 2500, { at: 250, stands: "floor", motion: "close", shift: [-1.2, -0.3], tint: "core" }),
-    showGlyph("gear", 0.7, 2500, { at: 400, stands: "floor", motion: "close", shift: [1.2, -0.3], tint: "core" }),
-    showGlyph("shield", 0.55, 2300, { at: 700, motion: "drop", tint: "core" }),
-    toss("coin", "center", "inward", 28, 2, 0.09, { tint: "body", lasts: 1000, pull: 0 }),
-    circle("sigil", "center", 0.7, 6, 1, 2600),
+  "summon-construct": arrive(paint("#ffb45a", "#8f8779", "#59626b", "#26231f"), [["step-stone", 0], ["shield-block", 700], ["heavy-thump", 1650], ["heavy-thump", 2820]], [
+    toss("shard", "center", "inward", 40, 2.4, 0.16, { tint: "body", lasts: 1100, pull: 0 }), toss("shard", "center", "inward", 24, 2.4, 0.13, { at: 250, tint: "edge", lasts: 1100, pull: 0 }),
+    limb("golem", "plates", "center", 2.35, 5000, { at: 200, opensMs: 1500, turn: -0.3, glow: 0.8 }),
+    ...[1650, 2820].flatMap((at) => [later(at, leave("dust", "center", 1.8, 2600, 260)), toss("grain", "center", "ball", 40, 3.6, 0.08, { at, lasts: 900, pull: 10, tint: "dark" })]), later(2820, leave("cracks", "center", 1.6, 2400, 140)),
   ]),
   "summon-delerium-elemental": arrive(paint("#ffe0ff", "#e05ae8", "#6a22b8", "#1c0830"), [["frost-gather", 0], ["ice-settle", 1200], ["force-hit", 1300]], [
     toss("grain", "center", "inward", 60, 2.4, 0.09, { tint: "dark", lasts: 1100, pull: 0 }),
@@ -178,20 +172,16 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     later(1550, lightUp("center", 1.8, 6, 500)),
     later(1500, leave("blown", "center", 2.2, 3400, 300)),
   ]),
-  "summon-dragon": arrive(paint("#ffe6a8", "#d8482a", "#8a1c14", "#2a0c08"), [["blade-swing", 0], ["step-metal", 300], ["thunder-hit", 1000]], [
-    toss("coin", "center", "swirl", 60, 1.6, 0.12, { tint: "body", lasts: 1500, pull: -0.5 }),
-    toss("shard", "center", "inward", 30, 2, 0.11, { tint: "edge", lasts: 1000, pull: 0 }),
-    later(900, showGlyph("wings", 2.3, 2100)),
-    showGlyph("horns", 0.75, 2000, { at: 1000 }),
-    showGlyph("claw", 0.6, 1900, { at: 1100, stands: "floor", motion: "drop", tint: "body" }),
-    later(1000, leave("scorch", "center", 1.8, 3000, 300)), later(1000, lightUp("center", 3, 7, 500)),
+  "summon-dragon": arrive(paint("#ffe0a0", "#a8432a", "#5e1f16", "#200b07"), [["blade-swing", 0], ["step-metal", 300], ["thunder-hit", 1400], ["fire-burst", 2100]], [
+    toss("shard", "center", "swirl", 80, 2.4, 0.15, { tint: "body", lasts: 1500, pull: -0.5 }), toss("shard", "center", "inward", 50, 2.4, 0.13, { at: 250, tint: "edge", lasts: 1100, pull: 0 }),
+    summon("drake", "hide", "center", 1.5, 5000, { at: 200, opensMs: 1250, turn: 0.5, glow: 0.4 }),
+    later(1400, leave("cracks", "center", 2, 3800, 160)), later(1400, leave("dust", "center", 2.4, 3200, 300)), later(1400, lightUp("center", 3, 7, 500)), toss("grain", "center", "ball", 50, 5, 0.09, { at: 1400, lasts: 1000, pull: 11, tint: "dark" }),
+    puff("fire", "center", 1.3, 1300, 260, { at: 2100, swirl: 0.8, strength: 0.7 }), burst("center", "rise", 60, 3.4, { at: 2100, lasts: 1500, pull: -1, size: 0.035, tint: "core" }), later(2100, leave("scorch", "center", 2, 3400, 300)),
   ]),
-  "summon-elemental": arrive(paint("#fff0b8", "#ff8c1f", "#d8400c", "#4a2c1a"), [["fire-gather", 0], ["fire-embers", 700]], [
-    showGlyph("flame", 1.2, 2800, { stands: "floor", motion: "turn", tint: "body" }),
-    puff("fire", "center", 1, 2800, 1500, { swirl: 2.6, strength: 0.65 }),
-    { kind: "vortex", from: "impact", at: 300, lasts: 2200, place: "center", turn: -1 },
-    circle("sigil", "center", 1.2, 3, 2, 2800),
-    lightUp("center", 2.4, 6, 1800),
+  "summon-elemental": arrive(paint("#fff0b8", "#ff8c1f", "#d8400c", "#4a2c1a"), [["fire-gather", 0], ["fire-embers", 700], ["fire-burst", 1500]], [
+    puff("fire", "center", 0.9, 1500, 300, { swirl: 1, strength: 0.7 }), leave("scorch", "center", 1.7, 5200, 500), toss("shard", "center", "inward", 36, 2.2, 0.1, { lasts: 1100, pull: 0, tint: "dark" }),
+    limb("flame", "fire", "center", 2.5, 5000, { at: 200, opensMs: 1200, turn: 0.3, glow: 0.9 }), burst("center", "rise", 50, 2.6, { at: 1200, lasts: 1900, pull: -1, size: 0.03, tint: "body" }), burst("center", "rise", 40, 2.2, { at: 2600, lasts: 1900, pull: -1, size: 0.03, tint: "body" }),
+    lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 2, 6, 3000)),
   ]),
   "summon-greater-demon": arrive(paint("#ffb0a0", "#c81a22", "#5a0810", "#140406"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
     { kind: "crack", from: "impact", at: 0, lasts: 4400, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },

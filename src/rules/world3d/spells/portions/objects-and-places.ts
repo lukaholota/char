@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, PropStep, SlashStep } from "../effect-steps";
-import { burst, circle, drape, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, FLAME, ACID } from "../presentation-parts";
+import { burst, circle, drape, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, puff, say, thread, toss, prop, FLAME, ACID, rune, build } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
@@ -144,7 +144,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
   ], [hear("blade-swing", 0.6), hear("spark-hit", 0.45, 500)]),
   "elementalism": { ...stage("zone", paint("#ffffff", "#3fa9ff", "#ff6a10", "#8a5a22"), [
     lick("bright", "hand", 16, 0.18, 0.03, 1100),
-    pour("crown", "hand", 1, 0.15, 1100, { at: 1100, clear: 0.7, foam: 0.6, tint: "body" }),
+    pour("crown", "hand", 1, 0.15, 1100, { at: 1100, clear: 0.7, foam: 0.6 }),
     prop("orb", "glass", "hand", "palm", 0.11, 1100, { at: 1100, tint: "body", trim: "core", motion: "tremble", opensMs: 200 }),
     puff("mist", "hand", 0.45, 1100, 250, { at: 2200, swirl: 5, strength: 0.6 }),
     toss("grain", "hand", "swirl", 40, 1.1, 0.012, { at: 2200, lasts: 1000, pull: -0.3, tint: "core" }),
@@ -180,12 +180,11 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     hear("fire-embers", 0.5, 500),
   ]),
 
-  "galders-tower": stage("zone", paint("#fff6da", "#d8b474", "#6a86b0", "#28303e"), [
-    figure("compass", "center", 0.55, 2200, { motion: "turn", stands: "overhead" }),
-    circle("sigil", "center", 1.6, 4, 1, 5600),
-    { ...circle("wrap", "center", 1.1, 4, 3, 4600), at: 800 },
-    figure("tower", "center", 1.1, 4200, { at: 1200, stands: "floor" }),
-  ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 800), hear("heavy-thump", 0.6, 1200)]),
+  "galders-tower": stage("zone", paint("#ffc870", "#a89d89", "#4a5561", "#4a3524"), [
+    build("keep", "center", 2.1, 4.9, 6000, { opensMs: 2600, glow: 0 }),
+    ...[900, 1400, 1900, 2400].map((at) => toss("grain", "center", "ball", 34, 3.4, 0.08, { at, lasts: 900, pull: 9, tint: "body" })), leave("dust", "center", 2.4, 4400, 500),
+    { ...lightUp("center", 1.8, 5, 1600), at: 2700 },
+  ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 900), hear("heavy-thump", 0.5, 1700), hear("heavy-thump", 0.65, 2500)]),
 
   "goodberry": { ...stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
     grow("shoot", "hand", 1, 0.17, 0, 6000, { opensMs: 1500, glow: 0.05 }),
