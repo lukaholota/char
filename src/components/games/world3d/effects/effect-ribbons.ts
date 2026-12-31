@@ -10,7 +10,7 @@ export type RibbonMode = keyof typeof MODES;
 /// points — крива Безьє; для helix: центр, вісь-права, вісь-вгору, (радіус, висота, оберти); ends — товщина розряду на початку й у кінці, відʼємна: там його продовжує сусідній; для ring останнє — (радіус, напрям обертання, кути; 0 — коло). jag шва: понад 0 — хвиля, менше 0 — шипи.
 export type Ribbon = {
   mode: RibbonMode; points: readonly [Vector3, Vector3, Vector3, Vector3]; bornAt: number; travel: number; lasts: number; seed: number;
-  width: number; jag: number; dark: number; glow: number; cutAt?: number; isHeadless?: boolean; ends?: readonly [number, number];
+  width: number; jag: number; dark: number; glow: number; cutAt?: number; isHeadless?: boolean; ends?: readonly [number, number]; isSpirit?: boolean;
 };
 
 /// Стрічки й сяйні ядра снарядів: один набір даних на дві сітки.
@@ -24,10 +24,10 @@ export class EffectRibbons extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "i
     ]);
   }
 
-  draw({ mode, points: [a, b, c, d], bornAt, travel, lasts, seed, width, jag, dark, glow, cutAt = 0, isHeadless = false, ends = [1, 0.35] }: Ribbon, core: Color, edge: Color, index?: number): number {
+  draw({ mode, points: [a, b, c, d], bornAt, travel, lasts, seed, width, jag, dark, glow, cutAt = 0, isHeadless = false, ends = [1, 0.35], isSpirit = false }: Ribbon, core: Color, edge: Color, index?: number): number {
     const [first, last] = mode === "bolt" ? ends : [cutAt, isHeadless ? 1 : 0];
     return this.add({
-      iA: [a.x, a.y, a.z, MODES[mode]], iB: [b.x, b.y, b.z, first], iC: [c.x, c.y, c.z, last], iD: [d.x, d.y, d.z, 0],
+      iA: [a.x, a.y, a.z, MODES[mode]], iB: [b.x, b.y, b.z, first], iC: [c.x, c.y, c.z, last], iD: [d.x, d.y, d.z, isSpirit ? 1 : 0],
       iTime: [bornAt, travel, lasts, seed], iLook: [width, jag, dark, glow], iCore: [core.r, core.g, core.b, 0], iEdge: [edge.r, edge.g, edge.b, 0],
     }, index);
   }
@@ -53,22 +53,37 @@ float findTip(float u, float end){ return end<0.?1.:sqrt(clamp(u*distance(iA.xyz
 vec2 findWindow(float age){ int mode=int(iA.w+.5); if(mode==0||mode==5){ float u=clamp(age/max(iTime.y,.001),0.,1.); float run=u*u*(1.8-.8*u); float tail=clamp((age-iTime.z)/max(iTime.y,.001),0.,1.); return vec2(tail*tail*(1.8-.8*tail),run); } return vec2(0.,clamp(age/max(iTime.y,.001),0.,1.)); }
 `;
 
-const STRIP_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
+/// Жива постать: кругла трубка з тінню знизу й бліком згори, нею біжить світло, з верхнього боку курить пасмами; темна лишається димом, а зникає клаптями.
+const PAINT_SPIRIT = /* glsl */ `vec4 paintSpirit(float power){
+  float t=vAt.x*vSpirit.x/.72, side=abs(vAt.x); float round=sqrt(max(1.-t*t,0.)); float core=smoothstep(1.,.55,abs(t)); float lift=t*vSpirit.y;
+  float lit=clamp(.1+.6*round+.65*lift,0.,1.); float flow=.72+.16*sin(vAt.y*17.-vAge*9.+t*1.5)+.6*pow(.5+.5*sin(vAt.y*6.2831853-vAge*7.),4.);
+  vec3 tube=mix(vEdge*.3,mix(vEdge,vCore,.7),lit)*flow+vCore*pow(clamp(round*.7+lift*.8,0.,1.),8.)*.6;
+  float rises=step(0.,vAt.x*vSpirit.y); float wisp=.5+.5*sin(vAt.y*21.+sin(vAt.x*7.-vAge*6.)*2.4-vAge*4.); float haze=pow(max(1.-side,0.),mix(2.6,1.2,rises))*mix(.6,.35+1.3*wisp*wisp,rises);
+  float grain=.5+.5*sin(vAt.y*31.+t*2.3)*sin(vAt.y*13.-t*1.7+2.); float keep=smoothstep(vSpirit.z*1.15-.15,vSpirit.z*1.15,grain);
+  float solid=core*mix(.45,.92,smoothstep(.02,.2,max(vCore.r,max(vCore.g,vCore.b))));
+  return vec4(tube*vLook.w*solid+mix(vEdge,vCore,.3)*haze*vLook.w*.6*(1.-solid),clamp(solid+haze*.14,0.,1.))*power*keep; }
+`;
+
+const STRIP_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge,vSpirit; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
 void main(){
   float age=uNow-iTime.x; int mode=int(iA.w+.5); float total=mode==0||mode==5?iTime.y+iTime.z:iTime.z; if(age<0.||age>=total||total<=0.||mode>4){ gl_Position=vec4(2.,2.,2.,1.); return; }
   vec2 span=findWindow(age); float share=position.y+.5; float u=mix(span.x,span.y,share); if(span.y-span.x<.0005){ gl_Position=vec4(2.,2.,2.,1.); return; }
   float small=.004+.001*float(mode); vec3 at=findSpot(u,age); vec3 way=findSpot(min(u+small,1.),age)-findSpot(max(u-small,0.),age); vec3 eye=normalize(cameraPosition-at); vec3 side=cross(way,eye); side=length(side)>1e-6?normalize(side):vec3(1.,0.,0.);
   float life=age/total; float taper=mode==0?mix(.06,1.,pow(share,1.6)):mode==1?mix(abs(iB.w),abs(iC.w),u)*findTip(u,iB.w)*findTip(1.-u,iC.w):mode==4?(iLook.z>.5?mix(1.,.05,pow(share,.8)):iLook.z>.2&&iLook.z<.4?pow(max(sin(share*3.14159),0.),.3)*.95+.05:sin(share*3.14159)*.9+.1):sin(share*3.14159)*.75+.25;
   if(mode==4&&iLook.y<0.){ float knot=share*14.; taper*=1.-iLook.y*pow(1.-fract(knot),4.)*step(0.,position.x*(mod(floor(knot),2.)-.5)); }
+  bool isSpirit=iD.w>.5; float gone=isSpirit?smoothstep(.66,1.,life):0.;
+  float reach=1.; if(isSpirit){ float along=share*7.+iTime.w*40.; reach=min(3.,1.+.12/iLook.x); taper*=(1.+.1*sin(share*9.+iTime.w*30.+age*4.))*reach; at+=side*sin(along+age*3.)*(.004+.16*gone)+vec3(wander(along*.7),gone*.9,wander(along*.9+5.))*gone*.22; }
+  vSpirit=vec3(isSpirit?reach:0.,dot(side,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])),gone);
   float far=distance(cameraPosition,at); float width=iLook.x*taper; float shown=max(width,far*.0016); vAt=vec2(position.x*2.,share);
-  vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.75,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(.55,1.,life));
+  vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.75,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(isSpirit?.82:.55,1.,life));
   vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vMode=float(mode); vSpan=u*distance(iA.xyz,iD.xyz); vAge=age; vec4 seen=viewMatrix*vec4(at+side*position.x*2.*shown,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
-const STRIP_FRAGMENT = /* glsl */ `${DEPTH_PARS} uniform float uDaylight; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
-void main(){ float across=abs(vAt.x); float body=1.-across*across; float vein=smoothstep(.42,.08,across); float flow=.8+.2*sin(vSpan*21.-vAge*15.+vAt.x*2.); float soft=smoothstep(0.,.1,readSceneFar(gl_FragCoord.xy)-vFar+.04);
+const STRIP_FRAGMENT = /* glsl */ `${DEPTH_PARS} uniform float uDaylight; ${GLOW_PARS}varying vec2 vAt; varying vec3 vCore,vEdge,vSpirit; varying vec4 vLook; varying float vFade,vFar,vMode,vSpan,vAge;
+${PAINT_SPIRIT}void main(){ float across=abs(vAt.x); float body=1.-across*across; float vein=smoothstep(.42,.08,across); float flow=.8+.2*sin(vSpan*21.-vAge*15.+vAt.x*2.); float soft=smoothstep(0.,.1,readSceneFar(gl_FragCoord.xy)-vFar+.04);
   float along=vMode<.5?pow(clamp(vAt.y,0.,1.),1.7):1.; float power=body*body*vFade*along*soft; vec3 tone=mix(vEdge,vCore,vein*mix(.4,1.,along))*vLook.w*flow; float shade=vLook.z*smoothstep(.62,.2,across)*vFade*along*soft;
   gl_FragColor=vec4(tone*(power*.55+vein*along*vFade*soft*(1.-vLook.z)*1.5)*(1.-shade),clamp(shade+power*.12,0.,1.));
-  if(vMode>3.5&&vLook.z>.5){ float cover=smoothstep(1.,.7,across)*vFade*soft; gl_FragColor=vec4(mix(vEdge,vCore,body*body*.6*(.7+.3*sin(vSpan*17.)))*vLook.w*cover,cover); } gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;
+  if(vMode>3.5&&vLook.z>.5){ float cover=smoothstep(1.,.7,across)*vFade*soft; gl_FragColor=vec4(mix(vEdge,vCore,body*body*.6*(.7+.3*sin(vSpan*17.)))*vLook.w*cover,cover); }
+  if(vSpirit.x>.5) gl_FragColor=paintSpirit(vFade*soft); gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;
 
 const HEAD_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed;
 void main(){

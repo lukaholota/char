@@ -2,12 +2,13 @@ import { MathUtils, Vector3 } from "three";
 import type { FigureStep } from "@/rules/world3d/spells/effect-steps";
 import { drawGlyph, isGlyphName, type GlyphName, type Line, type Point } from "@/rules/world3d/spells/glyphs";
 import type { EffectShow, EffectStage } from "./effect-stage";
+import { swarmFigure, type FigureLines } from "./figure-motes";
 import { findChest } from "./find-chest";
 import type { GhostForm } from "./ghost-shapes";
 import { listSpots } from "./stage-spots";
 
 type Stand = { at: Vector3; yaw: number };
-type Figure = { draw: (seconds: number) => Line[]; stand: (stage: EffectStage, show: EffectShow, at: Vector3) => Stand; glow?: number; jag?: number; isBlunt?: boolean; travel?: number };
+type Figure = { draw: (seconds: number) => Line[]; stand: (stage: EffectStage, show: EffectShow, at: Vector3) => Stand; glow?: number; jag?: number; isBlunt?: boolean; travel?: number; isSpirit?: boolean; sway?: number; depth?: number };
 
 /// Мить, у якій постать уже склалася: її показуємо, коли рух вимкнено.
 const POSED_SECONDS = 1.2;
@@ -15,13 +16,17 @@ const ARC = 4 / 3;
 const CORNERS = ["iA", "iB", "iC", "iD"] as const;
 const HAND_RISE = 1.25;
 const OWN_REACH = 0.5;
+const FORMS_IN = 0.75;
+const SWAY_SPEED = 1.7;
+/// Більше за стільки постатей за раз лишаються без задньої грані, щоб запас стрічок не переписав сам себе.
+const DEEP_SPOTS = 3;
 
 const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure> = {
-  cage: { draw: (seconds) => drawCage(seconds, 3), stand: standOnFloor },
-  box: { draw: (seconds) => drawCage(seconds, 0), stand: standOnFloor },
-  hourglass: { draw: drawHourglass, stand: hoverOverHead },
-  eye: { draw: drawEye, stand: hoverOverHead },
-  wings: { draw: drawWings, stand: standOnBack },
+  cage: { draw: (seconds) => drawCage(seconds, 3), stand: standOnFloor, isSpirit: true },
+  box: { draw: (seconds) => drawCage(seconds, 0), stand: standOnFloor, isSpirit: true },
+  hourglass: { draw: drawHourglass, stand: hoverOverHead, isSpirit: true },
+  eye: { draw: drawEye, stand: hoverOverHead, isSpirit: true, sway: 0.4, depth: 0.18 },
+  wings: { draw: drawWings, stand: standOnBack, isSpirit: true },
   bones: { draw: drawBones, stand: standOnFloor, glow: 0.3, isBlunt: true },
   glint: { draw: drawGlint, stand: standInHand, glow: 2 },
   rays: { draw: drawRays, stand: standAtWaist },
@@ -32,18 +37,39 @@ const FIGURES: Record<Exclude<FigureStep["form"], GhostForm | GlyphName>, Figure
 export function drawFigure(stage: EffectStage, show: EffectShow, step: FigureStep) {
   const { form, shift } = step;
   if (form === "hand" || form === "barrel" || form === "daggers") return raiseGhosts(stage, show, step, form);
-  const { draw, stand, glow = 1.5, jag = 0, isBlunt = false, travel = 0.3 } = isGlyphName(form) ? buildGlyphFigure(stage, show, form, step) : FIGURES[form];
+  const { draw, stand, glow = 1.5, jag = 0, isBlunt = false, travel = 0.3, isSpirit = false, sway = 0, depth = 0 } = isGlyphName(form) ? buildGlyphFigure(stage, show, form, step) : FIGURES[form];
   const { colors, roll, isCalm } = show;
-  for (const { at, when } of listSpots(show, step)) {
-    const place = (seconds: number) => {
+  const [core, edge] = step.tint ? [colors[step.tint], colors[step.tint]] : [colors.core, colors.body];
+  for (const [index, { at, when }] of listSpots(show, step).entries()) {
+    const place = (seconds: number): FigureLines => {
       const spot = stand(stage, show, at);
       if (shift) shiftAside(spot.at, stage.base.stage.rig.now.yaw, shift);
-      return draw(isCalm ? POSED_SECONDS : seconds).map(({ points, width }) => ({ width, points: points.map((point) => turnAround(spot, point, step.size)) as [Vector3, Vector3, Vector3, Vector3] }));
+      const swayed = isCalm ? spot : { at: spot.at, yaw: spot.yaw + sway * Math.sin(seconds * SWAY_SPEED) };
+      return draw(isCalm ? POSED_SECONDS : seconds).map(({ points, width }) => ({ width, points: points.map((point) => turnAround(swayed, point, step.size)) as [Vector3, Vector3, Vector3, Vector3] }));
     };
     const lasts = step.lasts / 1000;
-    const lines = place(0).map(({ points, width }) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow }, ...(step.tint ? [colors[step.tint], colors[step.tint]] as const : [colors.core, colors.body] as const)));
-    stage.follow({ until: when + lasts, step: (now) => place(Math.max(0, now - when)).forEach(({ points }, line) => points.forEach(({ x, y, z }, corner) => stage.ribbons.move(lines[line], CORNERS[corner], x, y, z))) });
+    const deep = index < DEEP_SPOTS ? depth * step.size : 0;
+    const build = (seconds: number) => addBackFace(stage, place(seconds), deep);
+    const backs = deep ? build(0).length / 2 : 0;
+    const lines = build(0).map(({ points, width }, line) => stage.ribbons.draw({ mode: "seam", points, bornAt: when, travel: isCalm ? 0 : travel, lasts, seed: roll(), width: width * step.size, jag, dark: isBlunt ? 0.35 : 0.45, glow: line < backs ? glow * 0.55 : glow, isSpirit }, line < backs ? edge : core, line < backs ? colors.dark : edge));
+    stage.follow({ until: when + lasts, step: (now) => build(Math.max(0, now - when)).forEach(({ points }, line) => points.forEach(({ x, y, z }, corner) => stage.ribbons.move(lines[line], CORNERS[corner], x, y, z))) });
+    if (isSpirit && !isCalm) swarmFigure(stage, show, { place, foot: findFoot(stage, show, step, at), size: step.size, when, lasts, formsIn: Math.min(FORMS_IN, lasts * 0.4), core, body: edge });
   }
+}
+
+/// Та сама постать трохи далі від камери й нижче: знак має товщину, і в повороті видно його бік.
+function addBackFace(stage: EffectStage, front: FigureLines, deep: number): FigureLines {
+  if (!deep) return front;
+  const { yaw } = stage.base.stage.rig.now;
+  const back = new Vector3(-Math.sin(yaw), -0.45, -Math.cos(yaw)).multiplyScalar(deep);
+  return [...front.map(({ points, width }) => ({ width: width * 0.8, points: points.map((point) => point.clone().add(back)) as FigureLines[number]["points"] })), ...front];
+}
+
+/// Звідки постать бере порошинки: підлога під нею, і під зсунутою вбік теж.
+function findFoot(stage: EffectStage, show: EffectShow, { shift }: FigureStep, point: Vector3): Vector3 {
+  const foot = stage.findFloor(point);
+  if (shift) shiftAside(foot, stage.base.stage.rig.now.yaw, [shift[0], shift[1]]);
+  return foot;
 }
 
 /// Наскільки площину знаку відхилено назад, у частках нахилу камери: стоячи на підлозі, він лишається майже прямим.
@@ -56,11 +82,26 @@ function buildGlyphFigure(stage: EffectStage, { isCalm }: EffectShow, name: Glyp
   const { rig } = stage.base.stage;
   const findLean = () => stands === "ground" ? Math.PI / 2 : rig.now.pitch * GLYPH_LEANS[stands];
   return {
-    draw: (seconds) => drawGlyph(name, isCalm ? "rise" : motion, seconds, findLean()),
+    draw: (seconds) => {
+      const lean = findLean();
+      return drawGlyph(name, isCalm ? "rise" : motion, seconds, lean).map((line) => (stands === "ground" ? line : bulgeLine(line, lean)));
+    },
     stand: (_stage, _show, point) => ({ at: findGlyphPlace(stage, point, stands, size), yaw: rig.now.yaw }),
     isBlunt: true,
     travel: motion === "rise" ? 0.6 : 0.15,
+    isSpirit: true,
+    sway: stands === "ground" ? 0 : 0.45,
+    depth: stands === "ground" ? 0 : 0.24,
   };
+}
+
+const DOME = 0.5;
+/// Середина знаку випнута до камери, тож у повороті він має обʼєм, а не лежить наліпкою.
+function bulgeLine({ width, points }: Line, lean: number): Line {
+  return { width, points: points.map(([side, up, ahead]) => {
+    const out = DOME * Math.max(0, 1 - (side * side + up * up) / 1.6);
+    return [side, up - out * Math.sin(lean), ahead - out * Math.cos(lean)];
+  }) as unknown as Line["points"] };
 }
 
 /// Середина знаку: над головою й перед грудьми рахуємо від тіла, на підлозі — від каменя під ним.
