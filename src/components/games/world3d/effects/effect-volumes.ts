@@ -13,14 +13,14 @@ import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 const LOOKS: readonly VolumeLook[] = ["funnel", "gas", "shaft"];
 const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 3, gas: 3, shaft: 4 };
 /// Порядок збігається з номерами норовів у шейдерах gas-forms.ts і light-forms.ts.
-const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge"];
+const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"];
 const LIGHT_FORMS: readonly LightForm[] = ["beam", "storm", "triad", "well", "ray"];
 const FORMS: Readonly<Record<VolumeLook, readonly string[]>> = { funnel: [], gas: GAS_FORMS, shaft: LIGHT_FORMS };
 const STEPS: Readonly<Record<VolumeLook, { high: number; light: number }>> = { funnel: { high: 44, light: 26 }, gas: { high: 64, light: 30 }, shaft: { high: 26, light: 18 } };
 /// Наскільки тіло виходить за свій радіус: пил біля ступні лійки, рваний край газу.
 const SPILL: Readonly<Record<VolumeLook, number>> = { funnel: 1.35, gas: 1.12, shaft: 1.04 };
 
-/// at — місце на підлозі; axis — куди від нього тягнеться тіло; way — куди дме вздовж землі; narrows — частка радіуса вгорі стовпа світла.
+/// at — місце на підлозі; axis — куди від нього тягнеться тіло; way — куди дме вздовж землі, для creep — увесь шлях у метрах; narrows — частка радіуса вгорі стовпа світла.
 export type VolumeShot = { look: VolumeLook; form?: GasForm | LightForm; way: Vector3; at: Vector3; axis: Vector3; radius: number; tall: number; lean: number; narrows: number; swirl: number; strength: number; glow: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; seed: number };
 
 /// Вітер, важкий газ і стовп світла: кожне тіло має власну програму, а малює їх той самий шар, що й хмари.

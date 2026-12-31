@@ -3,6 +3,7 @@ import type { CloudLook, CloudStep, EffectStep, EffectStepKind, FlashStep, Fligh
 import { findCrossingMs } from "@/rules/world3d/spells/effect-timing";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
+import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { breakSyllables, dropVeil, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
 import { drawCircles, growStrands } from "./stage-circles";
@@ -180,8 +181,10 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
   if (look === "shaft") axis.addScaledVector(new Vector3(-way.z, 0, way.x), lean);
   const isRay = step.form === "ray";
   if (isRay) axis.copy(volume ? new Vector3(...findDirection(volume.yaw, volume.pitch)) : towards);
-  for (const { at, when } of listSpots(show, step)) {
-    const shape = { at: isRay ? at : stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
+  if (step.form === "creep") return creepAlong(stage, show, step, { radius, tall });
+  for (const { at: spot, when } of listSpots(show, step)) {
+    const at = isRay ? spot : step.form === "window" ? findBodySpot(stage, spot, "head") : stage.findFloor(spot);
+    const shape = { at, radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
     const moveTo = stage.volumes.show({ ...shape, look, form: step.form, way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
     if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
     if (isRay) stage.follow({ until: when + shape.lasts, step: () => {
@@ -189,6 +192,17 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
       moveTo(show.findPalm());
     } });
   }
+}
+
+/// Мряка йде від тіла до тіла по черзі: з place "source" — від заклинача, інакше від першої цілі; одне тіло лише огортає ноги.
+/// shortcut: щонайбільше три переходи, бо стільки хмар газу в запасі; збільшити CAPACITY.gas, коли заразі треба буде більше тіл.
+const CREEP_HOPS = 3;
+function creepAlong(stage: EffectStage, show: EffectShow, step: CloudStep, { radius, tall }: { radius: number; tall: number }) {
+  const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
+  const stops = (step.place === "source" ? [...listSpots(show, step), ...listSpots(show, { ...step, place: "targets" })] : listSpots(show, step)).map(({ at, when }) => ({ at: stage.findFloor(at), when }));
+  const [first] = stops;
+  const hops = stops.length > 1 ? stops.slice(1, CREEP_HOPS + 1).map(({ at }, index) => ({ from: stops[index].at, way: at.clone().sub(stops[index].at).setY(0) })) : stops.map(({ at }) => ({ from: at, way: new Vector3() }));
+  hops.forEach(({ from, way }, index) => stage.volumes.show({ look: "gas", form: "creep", at: from, axis: new Vector3(0, 1, 0), way, radius: radius + way.length(), tall, lean: 0, narrows: 1, swirl: step.swirl, strength: step.strength, glow: 0, reach: stage.flash.openReach, palette: show.palette, bornAt: first.when + index * opens, lasts: lasts - index * opens, opens, seed: show.roll() }));
 }
 
 function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {

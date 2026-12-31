@@ -201,6 +201,10 @@ export const whirl = (matter: keyof typeof WINDBORNE, place: CloudStep["place"],
 };
 /// Важкий газ: повзе по підлозі, довкола постатей рідшає. meters до 8 (null — уся зона), tall 0.6–3.
 export const fume = (place: CloudStep["place"], meters: number | null, tall: number, lasts: number, more: Partial<CloudStep> = {}): CloudStep => puff("gas", place, meters, lasts, 1600, { tall, strength: 1, swirl: 0.5, ...more });
+/// Мряка повзе від тіла до тіла; place "source" — від заклинача до цілей, "targets" — від першої цілі далі. wide 0.4..1, tall 0.35..0.8, lasts від 3000.
+export const creep = (place: "source" | "targets", wide: number, tall: number, lasts: number, more: Partial<CloudStep> = {}) => fume(place, wide, tall, lasts, { form: "creep", opensMs: 1300, ...more });
+/// Нічна хмара сідає на голову цілі й розкривається вікном: край палітри — небо, core — місяць і зорі. lasts від 3000.
+export const dreamOver = (lasts: number, more: Partial<CloudStep> = {}) => fume("targets", 0.8, 1, lasts, { form: "window", ...more });
 /// Стовп світла з пилом у ньому, плямою на землі й світлом на тих, хто всередині. meters 0.4–4, tall 4–12.
 export const shine = (place: CloudStep["place"], meters: number, tall: number, lasts: number, more: Partial<CloudStep> = {}): EffectStep[] => [
   puff("shaft", place, meters, lasts, 420, { tall, lean: tall * 0.16, strength: 1, swirl: 0, ...more }),

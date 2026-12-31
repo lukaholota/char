@@ -28,14 +28,15 @@ export class EffectWhirlpools extends InstancedLayer<"iFrom" | "iLook" | "iMatte
 
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iLook,iMatter,iCore,iBody,iDark; varying vec3 vWorld,vOut,vCore,vBody,vEdge,vDark; varying vec4 vPlace,vMatter,vTime;
 float age, open, still;
-/// Крива води: берег спадає до підлоги, далі гребінь, а посередині лійка.
+/// Крива води: низький гребінь біля краю, а від нього поверхня падає всередину й найкрутіше — біля горла.
 float findHeight(vec2 d){
-  float r=length(d), a=atan(d.y,d.x), s=iLook.w*30., spin=age*2.6; float shore=1.-smoothstep(.74,1.,r+.05*sin(a*5.+s-spin*.4)+.03*sin(a*11.-s)); float throat=exp(-pow(r/mix(.1,.27,open),2.));
-  float swell=sin(a*2.+log(r+.03)*4.6+spin+s)*.16+sin(a*5.+log(r+.03)*7.+spin*1.7)*.055*smoothstep(.1,.4,r)+sin(a*9.-spin*1.2+r*22.)*.025; float brim=.3*exp(-pow((r-.55)/.2,2.));
-  return iMatter.z*mix(.1,1.,open)*(1.-still)*shore*(1.+brim+swell*open)*(1.-.52*throat*open); }
+  float r=length(d), a=atan(d.y,d.x), s=iLook.w*30., spin=age*2.6; float shore=1.-smoothstep(.82,1.,r+.05*sin(a*5.+s-spin*.4)+.03*sin(a*11.-s)); float bowl=.07+.93*pow(clamp(r/.84,0.,1.),.8)*(1.-.45*exp(-r*r*14.));
+  float swell=sin(a*2.+log(r+.03)*4.6+spin+s)*.1+sin(a*5.+log(r+.03)*7.+spin*1.7)*.055*smoothstep(.1,.4,r)+sin(a*9.-spin*1.2+r*22.)*.025;
+  return iMatter.z*mix(.1,1.,open)*(1.-still)*shore*mix(1.,bowl,open)*(1.+swell*open); }
 void main(){
   age=uNow-iFrom.w; if(age<0.||age>=iLook.y||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } still=smoothstep(.8,1.,age/iLook.y); vTime=vec4(age,age/iLook.y,iLook.w,1.-still); if(iMatter.w<.5) age=iLook.z; open=smoothstep(0.,1.,age/iLook.z); vTime.x=age;
-  float size=iLook.x*mix(.35,1.,sqrt(open)); vec2 d=position.xy; float e=.012; float here=findHeight(d); vec3 sideX=vec3(e*size,findHeight(d+vec2(e,0.))-here,0.), sideZ=vec3(0.,findHeight(d+vec2(0.,e))-here,e*size);
+  float size=iLook.x*mix(.35,1.,sqrt(open)); vec2 d=position.xy; float e=.012; float here=findHeight(d); /// Нахил для світла вдвічі крутіший за справжній: згори мілка лійка інакше читається рівною.
+  vec3 sideX=vec3(e*size,(findHeight(d+vec2(e,0.))-here)*2.2,0.), sideZ=vec3(0.,(findHeight(d+vec2(0.,e))-here)*2.2,e*size);
   vOut=normalize(cross(sideZ,sideX)); vWorld=iFrom.xyz+vec3(d.x*size,here+.012,d.y*size); vPlace=vec4(d,size,here); vMatter=iMatter; vCore=iCore.rgb; vBody=iBody.rgb; vDark=iDark.rgb; vEdge=vec3(iCore.w,iBody.w,iDark.w); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
 const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${DEPTH_PARS} uniform sampler3D uNoise; ${COLOR_PARS} uniform float uDaylight; ${GLOW_PARS} varying vec3 vWorld,vOut,vCore,vBody,vEdge,vDark; varying vec4 vPlace,vMatter,vTime;
@@ -46,8 +47,8 @@ void main(){
   float age=vTime.x, r=length(vPlace.xy); vec3 eye=normalize(cameraPosition-vWorld), ray=-eye, n=normalize(vOut); vec4 lit=readLight(vWorld+vec3(0.,.4,0.)); vec3 air=uFogNear*1.1*mix(.35,1.,lit.a)+uAmbient*.5+lit.rgb*1.2, key=normalize(uSunWay+vec3(0.,.5,0.));
   vec3 q=wind(vPlace.xy,2.3,age*1.5), fast=wind(vPlace.xy,2.9,age*2.5); vec2 broad=readNoise(vec3(q.xy*.55,q.z*.2+vTime.z)), streak=readNoise(vec3(fast.xy*1.35,fast.z*.34+vTime.z*2.)), lace=readNoise(vec3(vPlace.xy*vPlace.z*.8+q.xy*.3,age*.09)), fine=readNoise(vec3(q.xy*2.6,q.z*.9));
   vec2 out2=vPlace.xy/max(r,.01), along=vec2(-out2.y,out2.x); float slope=streak.x-.478, chop=fine.y-.45; n=normalize(n+vec3(out2.x,0.,out2.y)*(slope*.75+chop*.3)+vec3(along.x,0.,along.y)*((broad.y-.45)*.35+(lace.y-.45)*.3));
-  float facing=clamp(dot(n,eye),0.,1.), rim=1.-facing; float behind=max(findSceneWay(ray)-distance(vWorld,cameraPosition),0.); float deep=min(behind,vPlace.w/max(eye.y,.2)); float thick=1.-exp(-deep*3.4*(1.-vMatter.x*.8)); float throat=1.-smoothstep(.04,.34,r);
-  vec3 tint=vBody/max(max(vBody.r,max(vBody.g,vBody.b)),.01); vec3 water=mix(mix(vEdge,vBody,.2+.5*smoothstep(.3,.7,broad.x)),vDark,throat*.75); vec3 body=water*(air*(.62+.35*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)); float back=pow(clamp(dot(ray,key)*.5+.5,0.,1.),3.)*smoothstep(.1,.5,vPlace.w); body+=vBody*back*air*.35;
+  float facing=clamp(dot(n,eye),0.,1.), rim=1.-facing; float behind=max(findSceneWay(ray)-distance(vWorld,cameraPosition),0.); float deep=min(behind,vPlace.w/max(eye.y,.2)); float throat=1.-smoothstep(.03,.5,r); float thick=max(1.-exp(-deep*3.4*(1.-vMatter.x*.8)),smoothstep(0.,.7,throat));
+  vec3 tint=vBody/max(max(vBody.r,max(vBody.g,vBody.b)),.01); vec3 water=mix(mix(vEdge,vBody,.2+.5*smoothstep(.3,.7,broad.x)),vDark*mix(1.,.45,throat),throat*.92); vec3 body=water*(air*(.62+.35*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)); float back=pow(clamp(dot(ray,key)*.5+.5,0.,1.),3.)*smoothstep(.1,.5,vPlace.w); body+=vBody*back*air*.35;
   float cover=smoothstep(0.,.05,vPlace.w); vec3 tone;
 #ifdef SHOWN
   vec3 seen=mat3(viewMatrix)*n; vec2 pixel=gl_FragCoord.xy-seen.xy*26.*min(1.,deep*2.); if(readSceneFar(pixel)<readSceneFar(gl_FragCoord.xy)-1.2) pixel=gl_FragCoord.xy; vec3 under=texture(uSceneColor,pixel*uSceneLens.zw).rgb; tone=mix(under*mix(vec3(1.),tint,min(deep*1.5,.85))*mix(1.,.6,thick),body,thick*.82);
@@ -56,6 +57,6 @@ void main(){
 #endif
   vec3 bounce=reflect(-eye,n); vec3 mirror=mix(uFogNear*.6,uFogNear*1.5+uFogSun*.3,smoothstep(-.1,.8,bounce.y))*lit.a+lit.rgb*.9+uAmbient*.5; tone=mix(tone,mirror,min(.03+.75*pow(rim,5.),.35)); tone+=(uFogSun*lit.a+air*.5)*pow(max(dot(bounce,key),0.),150.)*1.6+air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),70.)*.55;
   /// Піна: довгі пасма вздовж спіралі, мереживо на гребені й біла облямівка біля берега.
-  float crest=smoothstep(.62,.5,abs(r-.55)*2.4); vec2 clumps=readNoise(vec3(vPlace.xy*vPlace.z*.34,age*.05+vTime.z)), holes=readNoise(vec3(vPlace.xy*vPlace.z*1.9+q.xy*.4,age*.12)); float bare=mix(.17,-.05,smoothstep(.36,.62,clumps.x)); vec2 torn=readNoise(vec3(fast.xy*1.1+(lace-.46)*.55,fast.z*.3+vTime.z*2.+(holes.y-.46)*.3)); float strand=smoothstep(.44+bare,.74+bare,torn.x*.5+holes.y*.25+lace.x*.25)*smoothstep(.34,.66,holes.x+(fine.y-.45)*.4); float shore=smoothstep(.2,.02,vPlace.w/vMatter.z)*smoothstep(.55,.8,r)*smoothstep(.36,.54,lace.y); float ring=exp(-pow((r-.17)/.05,2.))*smoothstep(.35,.6,streak.y);
+  float crest=smoothstep(.62,.3,abs(r-.78)*3.4); vec2 clumps=readNoise(vec3(vPlace.xy*vPlace.z*.34,age*.05+vTime.z)), holes=readNoise(vec3(vPlace.xy*vPlace.z*1.9+q.xy*.4,age*.12)); float bare=mix(.17,-.05,smoothstep(.36,.62,clumps.x)); vec2 torn=readNoise(vec3(fast.xy*1.1+(lace-.46)*.55,fast.z*.3+vTime.z*2.+(holes.y-.46)*.3)); float strand=smoothstep(.44+bare,.74+bare,torn.x*.5+holes.y*.25+lace.x*.25)*smoothstep(.34,.66,holes.x+(fine.y-.45)*.4); float shore=smoothstep(.2,.02,vPlace.w/vMatter.z)*smoothstep(.55,.8,r)*smoothstep(.36,.54,lace.y); float ring=exp(-pow((r-.17)/.05,2.))*smoothstep(.35,.6,streak.y);
   float froth=clamp(vMatter.y*(strand*mix(.45,1.15,crest)+shore*1.1+ring*.8),0.,.92); tone=mix(tone,vCore*(air*(.55+.5*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)),froth); cover=max(cover,froth*smoothstep(0.,.02,vPlace.w));
   float shown=smoothstep(0.,.03,vTime.y)*(1.-smoothstep(.9,1.,vTime.y)); if(cover*shown<.01) discard; gl_FragColor=vec4(liftShade(tone),1.)*cover*shown; }`;

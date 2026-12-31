@@ -96,10 +96,11 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     react("flinch", 0.5, 300, { at: 580 }),
   ]),
   maelstrom: buildZone(WHIRLPOOL, "step-puddle", [
-    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.5, foam: 0.7 }),
+    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.48, opensMs: 1300, clear: 0.5, foam: 0.7 }),
     ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
     burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
     react("shake", 0.6, 2000, { at: 900 }),
+    react("sink", 0.35, 3800, { at: 900, when: undefined }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
     fume("center", null, 1.9, 5600),
@@ -125,11 +126,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit({ kind: "slash", from: "impact", at: 1250, lasts: 800, form: "arcs", size: 0.8 }),
   ]),
   "transmute-rock": buildZone(BEDROCK, "heavy-thump", [
-    { kind: "crystals", from: "impact", at: 0, lasts: 3400, opensMs: 600, amount: 36, size: 1.6, matter: "stone" },
-    ...drawFigures("gem", [[-1.8, 0], [1.8, 0.4], [0, 1.8]], 0.8, 2200, { stands: "floor", motion: "shatter", tint: "body" }),
-    leave("slick", "center", null, 6000, 1900),
-    puff("murk", "center", 2.6, 3200, 1100, { at: 1300, strength: 0.35, swirl: 0.3 }),
-    ...drawFigures("wave", [[-1.2, -0.4], [1.2, 0.4]], 0.9, 3000, { at: 1600, stands: "floor", motion: "close", tint: "body" }, 200),
+    react("shake", 0.4, 900),
+    pour("mire", "center", 1, 5.4, 5800, { lift: 0.18, opensMs: 2200 }),
+    toss("grain", "center", "rise", 60, 4.2, 0.06, { lasts: 900, pull: 5, tint: "body" }),
+    react("sink", 0.38, 3900, { at: 900, when: undefined }),
   ]),
   "watery-sphere": buildZone(GLOBE, "weave-hum", [
     pour("crown", "center", 1, 0.6, 800, { clear: 0.7, foam: 0.5 }),

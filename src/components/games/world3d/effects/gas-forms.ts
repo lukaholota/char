@@ -28,14 +28,13 @@ float findSeethe(vec3 o){
   float deep=inside/(uPlace.w*.42), dome=smoothstep(.32,.68,swell.x); float top=uShape.x*(.5+.5*dome)*mix(.3,1.,sqrt(clamp(deep,0.,1.)))*mix(.45,1.,open); high=max(o.y,0.)/top; if(high>1.25||o.y<-.4) return -max((high-1.25)*top*.6,.06);
   float body=knead(vec3(o.x*.6,o.y*1.9-flow*.1,o.z*.6),smoothstep(-.1,.32,deep)*(1.-smoothstep(.62,1.14,high))*(1.-gone*.75)); float mire=exp(-max(o.y,0.)*1.5)*(.3+.5*broad.y)*smoothstep(0.,.45,deep); return max(body*mix(1.3,.5,min(high,1.)),mire)*(1.-gone);
 }
-/// Кожна цівка бʼє зі своєї щілини: при землі вузька й густа, вгорі широка, а над головами всі зливаються в один серпанок.
-const float VENT=2.3;
+/// Кожна цівка бʼє зі своєї щілини окремо від сусідніх: при землі густа, над головами ледь видна.
+const float VENT=3.;
 float findSteam(vec3 o){
-  float edge=length(o.xz)/(uPlace.w*mix(.45,1.,open)), up=max(o.y,0.)/uShape.x; if(edge>1.||up>1.15||o.y<-.3) return -max(max((edge-1.)*uPlace.w*.8,(up-1.15)*uShape.x),.1); high=up; vec2 cell=floor(o.xz/VENT), dice=rollDice(cell); vec2 part=o.xz-(cell+.5)*VENT-(dice-.5)*.5;
-  vec2 sway=vec2(sin(o.y*1.6-flow*1.1+dice.x*40.),cos(o.y*1.4-flow*.9+dice.y*40.))*.26*up; float wide=.07+.82*pow(up,1.7), r=length(part-sway)/wide; vec2 grain=readNoise(vec3(part.x*.75/(wide+.35),o.y*.42-flow*.5+dice.x*3.,part.y*.75/(wide+.35))+uTimes.w);
-  float come=1.-smoothstep(-.12,.12,up-mix(-.1,1.25,open)*(1.-.3*dice.y)); float breath=.78+.22*sin(flow*1.2+dice.x*40.-o.y*1.7); float plume=step(.12,dice.y)*exp(-r*r*2.4)*min(.5/wide,3.4)*(.12+1.25*smoothstep(.4,.6,grain.x))*breath*come*mix(1.,.12,smoothstep(.15,.85,up))*(1.-smoothstep(.72,1.05,up));
-  float mound=exp(-dot(part,part)*9.-max(o.y,0.)*6.)*.9*come; vec2 soft=readNoise(vec3(o.x*.26+flow*.02,uTimes.w*2.+o.y*.2,o.z*.26-flow*.015)); float lid=(up-.8-(soft.x-.48)*.5)/.15; float haze=exp(-lid*lid)*(.18+.5*smoothstep(.36,.62,soft.y))*smoothstep(.55,1.,open)*.045;
-  float dense=(plume+mound+haze)*(1.-smoothstep(.78,1.,edge))*(1.-gone); return dense>.004?dense:-.08;
+  float edge=length(o.xz)/(uPlace.w*mix(.45,1.,open)), up=max(o.y,0.)/uShape.x; if(edge>1.||up>1.||o.y<-.3) return -max(max((edge-1.)*uPlace.w*.8,(up-1.)*uShape.x),.1); high=up; vec2 cell=floor(o.xz/VENT), dice=rollDice(cell); vec2 part=o.xz-(cell+.5)*VENT-(dice-.5)*.9;
+  vec2 sway=vec2(sin(o.y*1.6-flow*1.1+dice.x*40.),cos(o.y*1.4-flow*.9+dice.y*40.))*.24*up; float wide=.13+.52*pow(up,1.2), r=length(part-sway)/wide; if(r>2.4&&length(part)>1.) return -.1; vec2 grain=readNoise(vec3(part.x*.75/(wide+.3),o.y*.5-flow*.55+dice.x*3.,part.y*.75/(wide+.3))+uTimes.w);
+  float come=1.-smoothstep(-.12,.12,up-mix(-.1,1.15,open)*(1.-.3*dice.y)); float breath=.78+.22*sin(flow*1.2+dice.x*40.-o.y*1.7); float plume=exp(-r*r*2.2)*(.15+1.6*smoothstep(.38,.6,grain.x))*breath*come*mix(1.25,.05,smoothstep(.08,.72,up))*(1.-smoothstep(.7,1.,up));
+  float mound=exp(-dot(part,part)*3.4-max(o.y,0.)*5.)*(.35+1.1*smoothstep(.36,.62,grain.y))*come; float dense=(plume+mound)*(1.-smoothstep(.78,1.,edge))*(1.-gone); return dense>.004?dense:-.08;
 }
 /// Купчастий дим росте вгору кулями, а жар видно в западинах між ними.
 float findBoil(vec3 o){
@@ -64,15 +63,34 @@ float findDraft(vec3 o){
   vec2 lane=readNoise(vec3(along*.055-flow*.42,bent*.42+sin(along*.35)*.12,lift*.26+uTimes.w)), hair=readNoise(vec3(along*.12-flow*.95,bent*.85,lift*.45+uTimes.w)); high=clamp(o.y/uShape.x,0.,1.); float come=1.-smoothstep(-.1,.35,along/size-mix(-1.2,1.3,open));
   float dense=smoothstep(.5,.74,lane.x*.62+hair.x*.4)*(1.-smoothstep(.55,1.,edge))*(1.-smoothstep(.3,.62,abs(lift)/uShape.x))*come*(1.-gone)*.62; return dense>.004?dense:-.1;
 }
-float findGas(vec3 o){ heat=0.; face=0.;
+/// Низька мряка повзе від тіла до тіла, звивається дорогою і збирається калюжею довкола ступнів. Радіус обʼєму — ширина плюс увесь шлях.
+float findCreep(vec3 o){
+  float len=length(uWay.xz), wide=uPlace.w-len; vec2 along=len>.01?uWay.xz/len:vec2(1.,0.); float went=dot(o.xz,along), aside=dot(o.xz,vec2(-along.y,along.x)); float share=clamp(went/max(len,.01),0.,1.); float bend=len>.01?(sin(went*1.5+uTimes.w*20.)*.34+sin(went*3.1-flow*.25)*.09)*sin(share*3.14159):0.;
+  vec2 broad=readNoise(vec3(o.x*.24-along.x*flow*.03,uTimes.w,o.z*.24-along.y*flow*.03)), hill=readNoise(vec3(o.x*.62-along.x*flow*.07,uTimes.w*2.+flow*.03,o.z*.62-along.y*flow*.07)); float head=len>.01?len*min(open*1.25,1.):0.; float pooled=len>.01?smoothstep(.78,1.,open):open; float apart=length(vec2(went-clamp(went,0.,head),aside-bend));
+  float girth=wide*mix(.62,1.,max(smoothstep(.55,1.,share)*pooled,len>.01?0.:open))*(.62+.85*(broad.x-.2)+.5*(hill.y-.45)); float inside=girth-apart; if(inside<-.3) return inside*.7; float deep=clamp(inside/(girth*.75),0.,1.); float top=uShape.x*(.25+.75*sqrt(deep))*(.45+1.1*hill.x); high=max(o.y,0.)/top; if(high>1.25||o.y<-.3) return -max((high-1.25)*top*.6,.05);
+  vec3 q=vec3(o.x-along.x*flow*.22,o.y*2.2-flow*.08,o.z-along.y*flow*.22); return knead(q*1.5,smoothstep(-.1,.45,deep)*(1.-smoothstep(.3,1.1,high))*(1.-gone*.8))*(1.-gone);
+}
+/// Нічна хмара сідає на голову, тоді її середина розходиться й у вікні видно небо зі сну: місяць і зорі. Вікно завжди дивиться на глядача.
+vec2 pane;
+float findWindow(vec3 o){
+  vec3 look=normalize(vec3(cameraPosition.x-uPlace.x,0.,cameraPosition.z-uPlace.z)); float settled=smoothstep(0.,.5,open), wide=uPlace.w*mix(.55,1.,settled); vec3 d=o-vec3(0.,uShape.x*(.5+.7*(1.-settled)),0.); vec2 p=vec2(dot(d.xz,vec2(look.z,-look.x)),d.y); float depth=dot(d,look);
+  vec2 slow=readNoise(o*.55+vec3(flow*.02,uTimes.w,0.)), curl=readNoise(o*1.5+vec3(slow.y*.4,-flow*.05,uTimes.w)); float r=length(p/vec2(1.,uShape.x*.62/uPlace.w)); float hole=wide*.66*smoothstep(.5,1.,open)*(1.-smoothstep(0.,.7,gone))*(1.+(slow.x-.48)*.35);
+  float ring=length(vec2(max(r-wide*.52,0.)*1.25,depth*1.5)); float torn=ring/(wide*.52)-(slow.x-.48)*1.2-(curl.x-.48)*.8; high=clamp(.5+p.y/uShape.x+(curl.x-.48)*.8,0.,1.);
+  if(r<hole+.02&&abs(depth)<.1){ heat=smoothstep(hole+.02,hole-.1,r); pane=p/uPlace.w; return max(heat*4.,smoothstep(1.02,.6,torn)*(1.-gone)); }
+  if(r<hole&&depth>0.) return -.05; if(torn>1.05) return -max((torn-1.05)*wide*.3,.04); return smoothstep(1.02,.62,torn)*(.45+1.1*smoothstep(.36,.62,curl.x*.6+slow.y*.4))*mix(1.,.5,smoothstep(.1,.4,-depth))*(1.-gone);
+}
+vec3 paintNight(vec3 air){
+  vec3 night=mix(uEdge*1.5,uDark*1.2,smoothstep(-.35,.45,pane.y)); vec2 cell=floor(pane*11.), dice=rollDice(cell); float spark=smoothstep(.16,.02,length(fract(pane*11.)-.25-dice*.5))*step(.62,dice.x)*(.55+.45*sin(flow*(1.5+dice.y*2.)+dice.x*40.));
+  float disc=smoothstep(.2,.17,length(pane-vec2(.12,.1))), bite=smoothstep(.17,.2,length(pane-vec2(.21,.15))); float halo=exp(-dot(pane-vec2(.1,.08),pane-vec2(.1,.08))*14.); return night*(.5+air*.5)+uBody*halo*.28+uCore*(spark*(1.-disc)*.9+disc*bite*1.05); }
+float findGas(vec3 o){ heat=0.; face=0.; if(uForm==8) return findCreep(o); if(uForm==9) return findWindow(o);
   if(uForm==1) return findBank(o); if(uForm==2) return findSeethe(o); if(uForm==3) return findSteam(o); if(uForm==4) return findBoil(o); if(uForm==5) return findShroud(o); if(uForm==6) return findDraft(o); if(uForm==7) return findSurge(o); return findHeap(o); }
 float sampleBody(vec3 o){ float dense=findGas(o); if(dense<=0.) return dense; return dense*mix(.22,1.,findRoom(uPlace.xyz+o)); }
 vec3 paintBody(vec3 o, float dense){
-  float here=high, hot=heat, seen=face; bool isThin=uForm==3||uForm==5||uForm==6; float ahead=isThin?.25*dense:max(findGas(o+key*.34),0.); float shade=exp(-ahead*1.7-(1.-clamp(here,0.,1.))*.7); if(uForm==2) shade=mix(shade,.6,.45); float low=smoothstep(0.,.8,here);
+  float here=high, hot=heat, seen=face; vec2 here2=pane; bool isThin=uForm==3||uForm==5||uForm==6; float ahead=isThin?.25*dense:max(findGas(o+key*.34),0.); pane=here2; float shade=exp(-ahead*1.7-(1.-clamp(here,0.,1.))*.7); if(uForm==2) shade=mix(shade,.6,.45); float low=smoothstep(0.,.8,here);
   vec3 tone=mix(uDark,mix(uEdge,uBody,smoothstep(.25,.8,shade)),mix(.6,1.,shade)*mix(.75,1.,low)); tone=mix(tone,uCore,smoothstep(.6,.98,shade)*.45);
   if(uForm==4) tone=mix(uDark,uEdge*1.9,smoothstep(.12,.85,shade)); if(uForm==5) tone=mix(uDark*.6,uEdge*2.1,shade*shade*here); if(uForm==7) tone=mix(uDark,mix(uEdge,uBody,.4)*.9,min(shade*shade*here*1.2,1.));
   vec3 air=sky*mix(.62,1.,low)*mix(.75,1.08,shade)+beam*shade; vec3 lit=tone*air+uBody*uGlow*shade*.5;
-  if(uForm==4) lit+=mix(uBody*2.6,uCore*2.4,hot*hot*.75)*hot; if(uForm==7) lit=mix(lit,uCore*air*.8,clamp(hot*1.6,0.,.9)); if(seen>0.) lit=mix(lit,mix(uBody,uCore,seen*.45)*(air*.6+.1),seen*.65); return lit; }
+  if(uForm==4) lit+=mix(uBody*2.6,uCore*2.4,hot*hot*.75)*hot; if(uForm==7) lit=mix(lit,uCore*air*.8,clamp(hot*1.6,0.,.9)); if(uForm==9) lit=mix(lit,paintNight(air),hot); if(seen>0.) lit=mix(lit,mix(uBody,uCore,seen*.45)*(air*.6+.1),seen*.65); return lit; }
 const float THICK=4.2;
 /// Темрява гасить і постаті, решта хмар лишає їх наполовину видними.
 #define MOST_ON_BODY (uForm==5?.64:.5)`;
