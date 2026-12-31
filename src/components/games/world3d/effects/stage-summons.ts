@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { BodyStep } from "@/rules/world3d/spells/effect-steps";
+import type { CrewActor } from "../actors/actor-crew";
 import { BodyFigure } from "./body-figure";
 import { buildPose } from "./body-poses";
 import type { BodyMold } from "./body-shapes";
@@ -11,12 +12,14 @@ const HANDS = new Set<BodyStep["form"]>(["palm", "fist", "grasp"]);
 /// Ці стоять лицем до глядача; решта — трохи боком.
 const FACING = new Set<BodyStep["form"]>([...HANDS, "eye", "jaw", "wings", "tentacles", "sword", "flame", "shade", "golem", "dryad", "worm"]);
 /// Ростуть із землі чи падають згори цілими, а не складаються зі шматків.
-const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "worm"]);
+const EMERGES = new Set<BodyStep["form"]>(["tentacles", "sword", "flame", "dryad", "worm", "wings"]);
 /// Нижче цієї частки зросту тіло розходиться димом.
 const HEMS: Partial<Record<BodyStep["form"], number>> = { shade: 0.46 };
 const BEAST_TURN = 0.8;
 /// Руку збирають від кісточок пальців, решту — від землі.
 const KNUCKLES = 0.72;
+/// Де на постаті лопатки, частки її зросту: вгору від ніг і назад від середини.
+const BLADES = { up: 0.74, back: 0.08 } as const;
 const CAPACITY = 6;
 const MAX_FRAME_SECONDS = 0.05;
 /// Модель, що приїхала пізніше, ще встигає зібратися й розпастися; коли часу вже замало, постаті не буде.
@@ -33,7 +36,7 @@ export function raiseBody(stage: EffectStage, show: EffectShow, step: BodyStep) 
 
 function followBody(stage: EffectStage, show: EffectShow, step: BodyStep, at: Vector3, when: number, readMold: () => BodyMold | null) {
   const [until, seed, opens] = [when + step.lasts / 1000, show.roll(), show.isCalm ? 0.5 : step.opensMs / 1000];
-  const stand = findStand(stage, step, at);
+  const [stand, wearer] = [findStand(stage, step, at), step.form === "wings" ? stage.findActor(at) : null];
   let [figure, bornAt, last]: [BodyFigure | null, number, number] = [null, when, when];
   stage.follow({
     until,
@@ -45,7 +48,7 @@ function followBody(stage: EffectStage, show: EffectShow, step: BodyStep, at: Ve
         stage.bodies.shown += 1;
         stage.base.stage.scene.add(figure.root);
       }
-      figure.show({ age: now - bornAt, opens, left: until - now, seconds: Math.min(MAX_FRAME_SECONDS, now - last), stand });
+      figure.show({ age: now - bornAt, opens, left: until - now, seconds: Math.min(MAX_FRAME_SECONDS, now - last), stand: wearer ? findBackStand(step, wearer) : stand });
       last = now;
     },
     stop: () => {
@@ -70,4 +73,10 @@ function findStand(stage: EffectStage, step: BodyStep, at: Vector3) {
   const facing = Math.atan2(way.x, way.z);
   const spot = floor.add(new Vector3(step.aside ?? 0, step.rise, step.ahead ?? 0).applyAxisAngle(UP, facing));
   return { spot, yaw: facing + (step.turn ?? (FACING.has(step.form) ? 0 : BEAST_TURN)) };
+}
+
+/// Крила ростуть з лопаток і повертаються разом з постаттю; rise діє лише там, де постаті немає.
+function findBackStand(step: BodyStep, { spot, yaw, figure }: CrewActor) {
+  const back = new Vector3(step.aside ?? 0, figure.height * BLADES.up, (step.ahead ?? 0) - figure.height * BLADES.back);
+  return { spot: back.applyAxisAngle(UP, yaw).add(spot), yaw };
 }

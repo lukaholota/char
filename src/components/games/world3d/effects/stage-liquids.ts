@@ -26,10 +26,11 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
   const base = { ...look, lasts, opens, size: step.size, lift: 0 };
   const bursts = show.isCalm ? 1 : Math.min(JET_BURSTS, Math.ceil(lasts / JET_SECONDS));
   for (const spot of listSpots(show, step)) {
-    if (step.form === "pool") stage.pools.spill({ ...base, at: stage.findFloor(spot.at), meters: step.size, bornAt: spot.when, seed: show.roll() });
+    if (step.form === "pool") spillPools(stage, show, step, look, spot);
     else if (step.form === "bubble") stage.liquids.pour({ ...base, body: "bubble", at: findBodySpot(stage, spot.at, step.on), to: UP, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "globe") hangGlobe(stage, show, step, look, spot);
     else if (step.form === "breaker" || step.form === "roller") raiseBreakers(stage, show, step, look, spot);
+    else if (step.form === "whirlpool") stage.whirlpools.spin({ ...base, colors: show.colors, at: stage.findFloor(spot.at), bornAt: spot.when, radius: step.size, deep: step.lift ?? 0.6, seed: show.roll(), isCalm: show.isCalm });
     else if (step.form === "crown") splash(stage, show, step, look, spot);
     else if (step.form === "stream") streamFromHand(stage, show, step, look, spot);
     else if (step.form === "jets") listAround(step.amount, (turn) => {
@@ -60,6 +61,16 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
       stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.55 + roll() * 0.4, opens: 0.1, size: step.size * (0.06 + roll() * 0.08), lift: 0, seed: roll() });
     });
   });
+}
+
+/// Перша калюжа під самим місцем, решта менші й проступають одна за одною довкола.
+const POOL_GAP = 0.25;
+function spillPools(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+  const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.02 : step.opensMs / 1000];
+  for (let index = 0; index < step.amount; index += 1) {
+    const [turn, out, late] = [index * 2.4 + roll() * 0.8, index ? step.radius * (0.65 + roll() * 0.5) : 0, isCalm ? 0 : index * POOL_GAP];
+    stage.pools.spill({ ...look, at: stage.findFloor(at.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out))), meters: step.size * (index ? 0.5 + roll() * 0.35 : 1), bornAt: when + late, lasts: lasts - late, opens, seed: roll() });
+  }
 }
 
 /// Краплі зриваються з низу кулі, доки вона висить.

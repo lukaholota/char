@@ -1,14 +1,14 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, react, swarm, whirl, wind } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, react, swarm, whirl, wind, fume, pour } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
 const DELERIUM = paint("#f8e4ff", "#c46cf0", "#7a28b8", "#240a38");
 const FAULT = paint("#f0dcb8", "#b08858", "#6e4a2a", "#1e1208");
-const SMOULDER = paint("#ffd890", "#8a2c0a", "#2a1c18", "#0c0908");
+const SMOULDER = paint("#ffd890", "#b8420e", "#2a1c18", "#0c0908");
 const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
-const VITRIOL = paint("#eeffb0", "#b4d820", "#6a8010", "#222c04");
+const VITRIOL = paint("#dbe8c2", "#7a9668", "#40573a", "#141f12");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a9ab8", "#2e2a24");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
@@ -75,13 +75,11 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     puff("mist", "center", null, 4400, 1600, { at: 500, strength: 0.15, swirl: 0.2 }),
   ], [say("heavy-thump", "center", 0.7), say("thunder-hit", "center", 0.5, { at: 500 }), say("body-fall", "center", 0.45, { at: 1500 })], 240),
   "incendiary-cloud": buildZone(SMOULDER, "fire-embers", [
-    puff("murk", "center", null, 5800, 1100, { strength: 0.25, swirl: 1.8 }),
-    puff("fire", "center", 1.4, 4200, 900, { at: 900, strength: 0.45, swirl: -2.5 }),
-    ...drawFigures("flame", [[-1.9, 0.3], [1.6, -0.9], [0.2, 1.8]], 0.65, 3000, { at: 300, stands: "chest", motion: "turn", tint: "core" }, 420),
-    burst("center", "swirl", 110, 1.5, { lasts: 4600, pull: -0.1, size: 0.07, tint: "body" }),
-    burst("center", "swirl", 40, -1.2, { at: 800, lasts: 3800, pull: -0.2, size: 0.05, tint: "core" }),
-    ...flashAt([700, 1600, 2500, 3400], 1.5, 4),
-    leave("scorch", "center", null, 5400, 2000),
+    fume("center", null, 3, 5800, { form: "boil", opensMs: 1500, strength: 1.2 }),
+    burst("center", "swirl", 90, 1.2, { at: 500, lasts: 3800, pull: -0.35, size: 0.02, tint: "core" }),
+    leave("scorch", "center", null, 5600, 2000),
+    lightUp("center", 1.6, 5, 4200, { at: 700 }),
+    react("shake", 0.6, 1600, { at: 1000 }),
   ]),
   "investiture-of-wind": present("boon", UPDRAFT, [
     gather(0.16, 16),
@@ -90,20 +88,14 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     leave("blown", "source", 1.3, 3200, 600),
   ], [say("blade-swing", "source", 0.55), say("mist-in", "source", 0.55, { at: 300 })]),
   "maddening-darkness": buildZone(MADNESS, "veil-fall", [
-    drape("murk", "dome", "center", 8, 4.5, 6200, { opacity: 0.75, tint: "dark" }),
-    puff("murk", "center", 3, 6000, 900, { strength: 0.55, swirl: -0.8 }),
+    fume("center", 5, 3.4, 6200, { form: "shroud", opensMs: 1500, strength: 1.1 }),
     leave("slick", "center", null, 6200, 1100),
-    ...([[[-1.6, 0], "chest", 500], [[1.5, 0.3], "floor", 900], [[0, -0.2], "overhead", 1300], [[-0.5, -1.6], "floor", 1800], [[1.9, -0.9], "overhead", 2300]] as const)
-      .map(([shift, stands, at]) => figure("mask", "center", 0.55, 3000, { at, shift, stands, motion: "swing", tint: "core" })),
-    { ...lightUp("center", 0.7, 6, 1500), at: 900 },
+    react("shake", 0.7, 2000, { at: 1400 }),
   ]),
   "mephitic-vapors": buildZone(VITRIOL, "acid-hit", [
-    leave("slick", "center", null, 6000, 2600),
-    leave("pool", "targets", 2.6, 5600, 2000),
-    { kind: "crystals", from: "impact", at: 0, lasts: 5400, opensMs: 500, amount: 30, size: 0.5, meters: 4, matter: "stone" },
-    puff("mist", "center", null, 5200, 2800, { at: 400, strength: 0.16, swirl: -1 }),
-    ...drawFigures("bubble", [[-1.4, -0.3], [0.9, 0.7], [1.7, -0.8], [-0.4, 1.3]], 0.3, 1800, { at: 600, stands: "floor", motion: "rise", tint: "core" }, 480),
-    ...[300, 1500, 2700].map((at) => burst("center", "rise", 34, 0.7, { at, lasts: 1700, pull: -0.35, size: 0.06, tint: "body" })),
+    fume("center", null, 2.8, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.4 }),
+    pour("pool", "center", 4, 1, 5600, { radius: 2.4, opensMs: 1500, clear: 0.72, foam: 0.05, glow: 0 }),
+    react("shake", 0.35, 1400, { at: 1200 }),
   ]),
   "ravenous-void": buildZone(ABYSS, "force-hit", [
     leave("pool", "center", 3.4, 5800, 700),

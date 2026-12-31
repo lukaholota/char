@@ -1,21 +1,23 @@
 import { AddEquation, BackSide, Color, CustomBlending, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Data3DTexture, type DataTexture } from "three";
-import type { EffectPalette, VolumeLook } from "@/rules/world3d/spells/effect-steps";
+import type { EffectPalette, GasForm, VolumeLook } from "@/rules/world3d/spells/effect-steps";
 import { READ_REACH } from "../spell-field";
 import { COMMON_PARS, type SharedUniforms } from "../world-material";
 import { LAYER_PARS } from "./cloud-layer";
 import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { READ_FUNNEL } from "./funnel-path";
+import { GAS } from "./gas-forms";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const LOOKS: readonly VolumeLook[] = ["funnel", "gas", "shaft"];
-const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 3, gas: 2, shaft: 4 };
-const STEPS: Readonly<Record<VolumeLook, { high: number; light: number }>> = { funnel: { high: 44, light: 26 }, gas: { high: 40, light: 26 }, shaft: { high: 26, light: 18 } };
+const CAPACITY: Readonly<Record<VolumeLook, number>> = { funnel: 3, gas: 3, shaft: 4 };
+const GAS_FORMS: readonly GasForm[] = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"];
+const STEPS: Readonly<Record<VolumeLook, { high: number; light: number }>> = { funnel: { high: 44, light: 26 }, gas: { high: 64, light: 30 }, shaft: { high: 26, light: 18 } };
 /// Наскільки тіло виходить за свій радіус: пил біля ступні лійки, рваний край газу.
 const SPILL: Readonly<Record<VolumeLook, number>> = { funnel: 1.35, gas: 1.12, shaft: 1.04 };
 
-/// at — місце на підлозі; axis — куди від нього тягнеться тіло; narrows — частка радіуса вгорі стовпа світла.
-export type VolumeShot = { look: VolumeLook; at: Vector3; axis: Vector3; radius: number; tall: number; lean: number; narrows: number; swirl: number; strength: number; glow: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; seed: number };
+/// at — місце на підлозі; axis — куди від нього тягнеться тіло; way — куди дме вздовж землі; narrows — частка радіуса вгорі стовпа світла.
+export type VolumeShot = { look: VolumeLook; form: GasForm; way: Vector3; at: Vector3; axis: Vector3; radius: number; tall: number; lean: number; narrows: number; swirl: number; strength: number; glow: number; reach: DataTexture; palette: EffectPalette; bornAt: number; lasts: number; opens: number; seed: number };
 
 /// Вітер, важкий газ і стовп світла: кожне тіло має власну програму, а малює їх той самий шар, що й хмари.
 export class EffectVolumes {
@@ -31,7 +33,7 @@ export class EffectVolumes {
         transparent: true, depthWrite: false, depthTest: false, side: BackSide,
         blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
         defines: { STEPS: STEPS[look][isLight ? "light" : "high"], FLOW: isCalm ? "0." : "1.", SPILL: SPILL[look].toFixed(2), [look.toUpperCase()]: 1 },
-        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAxis: { value: new Vector4() }, uShape: { value: new Vector4() }, uBound: { value: new Vector4() }, uBodies: createBodiesUniform(), uReach: { value: null }, uGlow: { value: 0 }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
+        uniforms: { ...sample, uTimes: { value: new Vector4() }, uPlace: { value: new Vector4() }, uAxis: { value: new Vector4() }, uShape: { value: new Vector4() }, uBound: { value: new Vector4() }, uBodies: createBodiesUniform(), uReach: { value: null }, uGlow: { value: 0 }, uForm: { value: 0 }, uWay: { value: new Vector3() }, uCore: { value: new Color() }, uBody: { value: new Color() }, uEdge: { value: new Color() }, uDark: { value: new Color() } },
         vertexShader: VERTEX, fragmentShader: `${PARS}${BODIES[look]}${MARCH}`,
       });
       const mesh = new Mesh(this.geometry, material);
@@ -61,6 +63,8 @@ export class EffectVolumes {
     uniforms.uBound.value.set(...mesh.position.toArray(), bound);
     uniforms.uReach.value = shot.reach;
     uniforms.uGlow.value = shot.glow;
+    uniforms.uForm.value = GAS_FORMS.indexOf(shot.form);
+    uniforms.uWay.value.copy(shot.way);
     ([["uCore", "core"], ["uBody", "body"], ["uEdge", "edge"], ["uDark", "dark"]] as const).forEach(([name, tone]) => uniforms[name].value.set(shot.palette[tone]));
     Object.assign(mesh.userData, { until: shot.bornAt + shot.lasts, owner: this.owner });
     mesh.visible = true;
@@ -124,24 +128,7 @@ vec3 paintBody(vec3 o, float dense){
   float lit=clamp(.42+.5*side*smoothstep(.2,.8,share)+.28*(high-.35),0.,1.); float grain=smoothstep(.36,.72,streak); vec3 tone=mix(mix(uDark,uEdge,.3+.7*grain),uBody,smoothstep(.15,.85,grain*.75+lit*.35)); tone=mix(tone,uCore,smoothstep(.72,1.1,grain*.7+lit*.5)*.6); tone=mix(tone,mix(uEdge,uBody,.4),clamp(skirt/max(dense,.01),0.,1.)*.6);
   vec3 seen=tone*(sky*mix(.45,1.05,lit)+beam*lit*lit); if(uGlow<=0.) return seen; float heat=grain*1.1+(1.-share)*.5-high*.35; return mix(seen,mix(mix(uEdge*.8,uBody*1.5,smoothstep(.15,.6,heat)),uCore*2.2,smoothstep(.7,1.15,heat)),uGlow); }
 const float THICK=2.2, MOST_ON_BODY=.55;`,
-  gas: /* glsl */ `
-float high, under;
-vec3 findGasNoise(vec3 o){ float turn=uShape.z*flow*.16; vec3 q=vec3(turnBy(o.xz,turn),0.).xzy; q.y=o.y*2.3; return q; }
-/// Стеля хмари — купчасті горби, що нижчають до краю: газ важкий і розповзається ногою вперед.
-float findGas(vec3 o){
-  float far=length(o.xz); vec3 q=findGasNoise(o); vec2 broad=readNoise(vec3(q.x*.17,uTimes.w+flow*.012,q.z*.17)); vec2 hill=readNoise(vec3(q.x*.42,uTimes.w*2.+flow*.03,q.z*.42));
-  float front=uPlace.w*open*(.7+.62*(broad.x-.18)+.24*(hill.y-.45)); float inside=front-far; if(inside<-.25*uPlace.w) return -(-inside-.2*uPlace.w); float deep=inside/(uPlace.w*.62);
-  float top=uShape.x*mix(.16,1.,sqrt(clamp(deep,0.,1.)))*(.38+1.15*(hill.x*.65+broad.y*.35))*mix(.6,1.,open); high=max(o.y,0.)/top; if(high>1.25||o.y<-.4) return -max((high-1.25)*top*.6,.06);
-  vec3 lap=q*.3+uTimes.w; lap.y-=flow*.035; vec2 bulge=readNoise(lap); vec2 curl=readNoise(q*.72+vec3(bulge.y*.35,-flow*.07,uTimes.w)); float fine=stride<.3?readNoise(q*2.6+vec3(0.,-flow*.12,curl.x*.3)).y:.45;
-  float cover=smoothstep(-.12,.4,deep)*(1.-smoothstep(.35,1.12,high))*(1.-gone*.75); float body=(bulge.x*.7+curl.x*.3-mix(.76,.31,cover))/.26; body-=(1.-clamp(body*.5,0.,1.))*(fine*1.2+curl.y*.45-.42);
-  return clamp(body,0.,1.)*(1.-gone);
-}
-float sampleBody(vec3 o){ float dense=findGas(o); if(dense<=0.) return dense; return dense*mix(.22,1.,findRoom(uPlace.xyz+o)); }
-vec3 paintBody(vec3 o, float dense){
-  float here=high, ahead=max(findGas(o+key*.34),0.); float shade=exp(-ahead*1.7-(1.-clamp(here,0.,1.))*.7); float low=smoothstep(0.,.8,here);
-  vec3 tone=mix(uDark,mix(uEdge,uBody,smoothstep(.25,.8,shade)),mix(.6,1.,shade)*mix(.75,1.,low)); tone=mix(tone,uCore,smoothstep(.6,.98,shade)*.45);
-  return tone*(sky*mix(.62,1.,low)*mix(.75,1.08,shade)+beam*shade)+uBody*uGlow*shade*.5; }
-const float THICK=4.2, MOST_ON_BODY=.5;`,
+  gas: GAS,
   shaft: /* glsl */ `
 float ray2, core2, edge2;
 float sampleBody(vec3 o){
@@ -160,7 +147,11 @@ void main(){
   age=uNow-uTimes.x; flow=age*FLOW; life=age/uTimes.y; if(age<0.||life>1.) discard; open=findFront(age/uTimes.z); gone=smoothstep(1.-min(.32,1.3/uTimes.y),1.,life);
   vec3 ray=normalize(vWorld-cameraPosition); vec3 back=cameraPosition-uBound.xyz; float b=dot(back,ray); float h=b*b-dot(back,back)+uBound.w*uBound.w; if(h<=0.) discard; h=sqrt(h);
   float sceneWay=findSceneWay(ray,findLayerPixel(floor(gl_FragCoord.xy))), near=max(-b-h,0.), limit=min(-b+h,sceneWay);
-  vec3 off=cameraPosition-uPlace.xyz; off-=uAxis.xyz*dot(off,uAxis.xyz); vec3 across=ray-uAxis.xyz*dot(ray,uAxis.xyz); float qa=max(dot(across,across),1e-5), qb=dot(off,across), cut=qb*qb-qa*(dot(off,off)-uAxis.w*uAxis.w); if(cut<=0.) discard; cut=sqrt(cut); near=max(near,(-qb-cut)/qa); limit=min(limit,(-qb+cut)/qa); if(limit<=near) discard;
+  vec3 off=cameraPosition-uPlace.xyz; off-=uAxis.xyz*dot(off,uAxis.xyz); vec3 across=ray-uAxis.xyz*dot(ray,uAxis.xyz); float qa=max(dot(across,across),1e-5), qb=dot(off,across), cut=qb*qb-qa*(dot(off,off)-uAxis.w*uAxis.w); if(cut<=0.) discard; cut=sqrt(cut); near=max(near,(-qb-cut)/qa); limit=min(limit,(-qb+cut)/qa);
+#ifdef GAS
+  float rise=abs(ray.y)<1e-4?1e-4:ray.y; vec2 slab=(uPlace.y+vec2(-.4,uShape.x*1.7)-cameraPosition.y)/rise; near=max(near,min(slab.x,slab.y)); limit=min(limit,max(slab.x,slab.y));
+#endif
+  if(limit<=near) discard;
   stride=max((limit-near)/float(STEPS),.05); float way=near+stride*ditherNoise(gl_FragCoord.xy+5.588238*mod(floor(uNow*60.),64.)); vec3 color=vec3(0.); float clear=1.;
   key=normalize(uSunWay+vec3(0.,.55,0.)); sky=uFogNear*1.2*mix(.35,1.,vLit.a)+vLit.rgb*.95; beam=uFogSun*.55*vLit.a+uFogNear*.3*vLit.a+vLit.rgb*.45;
   for(int i=0;i<STEPS;i++){

@@ -3,7 +3,6 @@ import type { BodyStep, LimbForm } from "@/rules/world3d/spells/effect-steps";
 import { createMotion } from "../creatures/creature-figure";
 import type { CreatureFacts } from "../creatures/creature-pack";
 import { CreatureRig, placeCreature } from "../creatures/creature-rig";
-import { CreatureWings } from "../creatures/creature-wings";
 import type { FindGround, Stand } from "../motion/foot-planter";
 import { GROWN_BENDS } from "./grown-poses";
 import { RISEN_BENDS } from "./risen-poses";
@@ -75,13 +74,6 @@ const LIMB_BENDS: Record<LimbForm, (rig: CreatureRig) => Bend> = {
   grasp: () => (rig, { age, opens }) => {
     bendHand(rig, (finger) => 0.1 + 0.75 * settle((age - opens - 0.12 - finger * FINGER_LAG) / 0.3));
     rig.bend(0, -16 + 30 * settle((age - opens - 0.1) / 0.32), 0, Math.sin(age * 9) * 0.8);
-  },
-  wings: (own) => {
-    const wings = new CreatureWings(own, own.facts.wings ?? []);
-    return (rig, { age, opens, seconds }) => {
-      wings.step(ease((age - opens * 0.45) / (opens * 0.5)), 8 + Math.sin(Math.max(0, age - opens) * 3.4) * 16, seconds);
-      wings.write(rig);
-    };
   },
   jaw: ({ facts, find }) => {
     const jaw = find("jaw");
