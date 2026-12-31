@@ -13,10 +13,10 @@ const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubbl
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
 const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["round", "passage"], ["arch", "light"]];
-const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple"];
+const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"];
 /// Око ліпиться в коді, тож тіло перевіряється без моделей із мережі.
-const BODIES: BodyStep["matter"][] = ["hide", "stone", "smoke", "spirit"];
-const GROWN = ["tentacles", "horse", "sword", "skeleton"] as const;
+const BODIES: BodyStep["matter"][] = ["hide", "stone", "plates", "fire", "smoke", "spirit", "veil"];
+const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade"] as const;
 const BODY_LASTS = 2400;
 const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
 

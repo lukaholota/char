@@ -32,7 +32,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   "arms-of-hadar": present("burst", paint("#a5a3b4", "#34323f", "#1b1a22", "#050507"), [
     gather(0.2, 16),
     ...[0, 1, 2, 3, 4].map((index) => limb("tentacles", "smoke", "center", 1.9, 2500, { at: index * 40, opensMs: 420, aside: Math.sin(index * 1.257) * 1.25, ahead: Math.cos(index * 1.257) * 1.25, turn: index * 1.257, glow: 0.5 })),
-    leave("slick", "center", null, 2600, 250), leave("roots", "center", null, 2600, 250), toss("shard", "center", "rise", 60, 5, 0.14, { opensMs: 260, lasts: 900, pull: 9, tint: "edge" }), { ...leave("ring", "center", null, 700, 260), at: 350 },
+    leave("slick", "center", null, 2600, 250), leave("roots", "center", null, 2600, 250), toss("shard", "center", "rise", 60, 5, 0.14, { opensMs: 260, lasts: 900, pull: 9, tint: "edge" }),
     onHit(puff("murk", "targets", 0.7, 1300, 160, { strength: 0.8 })), onHit(thread("net", "targets", 4, 0.05, 1700, { at: 300, motion: "tighten", opensMs: 350, glow: 0.1 })),
   ], [say("necrotic-hit", "center", 0.8), say("weave-cut", "source", 0.5)]),
   "aura-of-vitality": present("aura", VITALITY, [

@@ -43,9 +43,9 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("coin", "center", "rise", 26, 0.5, 0.05, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   "demiplane": buildZone(paint("#dcdce4", "#6c6a78", "#38363f", "#050406"), "door-open", [
-    drape("murk", "upright", "center", 1.7, 2.6, 2000, { motion: "rise", opacity: 0.95, tint: "dark" }), build("door", "center", 1.4, 2.3, 5200, { at: 350, opensMs: 1000, glow: 0.2 }),
-    rift("arch", "void", "center", 1, 1.95, 4200, { at: 1300, opensMs: 700, glow: 0.8 }), puff("murk", "center", 1.4, 4200, 900, { at: 900, swirl: 0.1, strength: 0.8 }),
-    toss("grain", "center", "inward", 60, 1.4, 0.04, { at: 1500, lasts: 2400, pull: 0, tint: "core" }), leave("slick", "center", 1.7, 5000, 700), { ...leave("dust", "center", 1.6, 3000, 300), at: 1200 },
+    build("door", "center", 1.4, 2.3, 5200, { at: 350, opensMs: 1000, glow: 0.2 }), rift("arch", "void", "center", 1, 1.95, 4200, { at: 1300, opensMs: 700, glow: 0.8 }),
+    ...[0, 1300, 2000].map((at) => toss("shard", "center", "inward", 26, 2.2, 0.17, { at, lasts: 1300, pull: 0, tint: "body" })), toss("grain", "center", "inward", 50, 2, 0.06, { at: 1400, lasts: 2000, pull: 0, tint: "dark" }),
+    puff("murk", "center", 1.2, 4200, 900, { at: 1300, swirl: 0.1, strength: 0.6 }), leave("slick", "center", 1.7, 5000, 700),
   ]),
   "drawmijs-instant-summons": buildZone(paint("#e0ecff", "#2860f0", "#1830a0", "#060c30"), "shield-glass", [
     standGlyph("gem", 0.65, 0, 800, [0, 0], { motion: "drop", tint: "body" }),
@@ -102,10 +102,9 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "rise", 60, 1.1, { at: 300, lasts: 3200, pull: -0.3, size: 0.04, tint: "core" }),
     leave("light", "center", 2.6, 4200, 1200),
   ], [say("spirits-rise", "center", 0.5), say("shield-glass", "center", 0.35, { at: 380 })], 240),
-  "illusory-dragon": withSounds(buildZone(paint("#eef0f4", "#8b8f9c", "#50545f", "#121318"), "mist-in", [
-    puff("murk", "center", 1.6, 1500, 500, { swirl: 2.4, strength: 0.5 }), toss("grain", "center", "inward", 90, 2.6, 0.03, { lasts: 1200, pull: 0 }),
-    summon("drake", "smoke", "center", 1.5, 5200, { at: 200, opensMs: 1500, rise: 0.25, turn: 0.35, glow: 0.7 }), leave("slick", "center", 2.4, 5200, 1200),
-    puff("mist", "center", 1.3, 900, 300, { at: 2200, swirl: 0.3, strength: 0.4 }), burst("center", "ball", 60, 5, { at: 2150, lasts: 1300, pull: 0.4, size: 0.04, tint: "core" }), { ...lightUp("center", 2, 7, 700), at: 2150 }, { ...leave("ring", "center", 3, 900, 500), at: 2150 },
+  "illusory-dragon": withSounds(buildZone(paint("#cfe4f6", "#a3a8b4", "#6b707c", "#16181f"), "mist-in", [
+    puff("murk", "center", 1.7, 1700, 600, { swirl: 2.4, strength: 0.6 }), toss("grain", "center", "inward", 60, 2.6, 0.03, { lasts: 1100, pull: 0, tint: "dark" }),
+    summon("drake", "veil", "center", 1.5, 5200, { at: 200, opensMs: 1500, rise: 0.25, turn: 0.35, glow: 0.9 }), puff("mist", "center", 1.5, 4200, 900, { at: 900, swirl: 0.25, strength: 0.35 }),
   ]), say("mock-voice", "center", 0.55, { at: 2100 })),
   "miasma": withSounds(buildZone(paint("#f0ff90", "#a8c020", "#687808", "#222804"), "necrotic-hit", [
     puff("murk", "center", 3, 5600, 1200, { swirl: 0.5, strength: 0.85 }),
@@ -195,10 +194,9 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     puff("blaze", "center", 0.8, 2600, 900, { at: 700, strength: 0.6 }),
     leave("slick", "center", 1.3, 4400, 1000),
   ]), say("fire-gather", "center", 0.45, { at: 700 })),
-  "temple-of-the-gods": withSounds(buildZone(paint("#fffef0", "#f3e2ae", "#c2a05a", "#4a3c20"), "spirits-rise", [
-    build("temple", "center", 5, 3.4, 6200, { opensMs: 1900, glow: 0.5 }), leave("light", "center", 3.2, 6000, 1500), leave("dust", "center", 3.4, 3200, 700),
-    ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 3.4, 0.07, { at, lasts: 1100, pull: 9, tint: "dark" })), puff("glow", "center", 1.6, 2400, 300, { at: 1900, strength: 0.4 }),
-    { ...lightUp("center", 3, 10, 2200), at: 1900 }, burst("center", "rise", 60, 1.4, { at: 1900, lasts: 2800, pull: -0.4, size: 0.035, tint: "core" }),
+  "temple-of-the-gods": withSounds(buildZone(paint("#ffd9a0", "#cdc8be", "#9d968a", "#4a443a"), "spirits-rise", [
+    build("temple", "center", 5.4, 3.5, 6200, { matter: "marble", opensMs: 2200, glow: 0 }), leave("dust", "center", 3.4, 3200, 700),
+    ...[0, 500, 1000].map((at) => toss("grain", "center", "ball", 40, 3.4, 0.07, { at, lasts: 1100, pull: 9, tint: "dark" })), { ...lightUp("center", 2.4, 8, 3600), at: 2000 },
   ]), say("heavy-thump", "center", 0.6, { at: 500 }), say("radiant-hit", "center", 0.5, { at: 1900 })),
   "transport-via-plants": withSounds(buildZone(paint("#f0ffc8", "#88c048", "#7a5028", "#14200a"), "step-wood", [
     standGlyph("tree", 1.6, 0, 3600, [0, 0.3], { motion: "rise", tint: "edge" }),

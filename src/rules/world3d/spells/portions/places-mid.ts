@@ -73,9 +73,9 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "dimension-door": conjure(FOLD, [say("door-open", "source", 0.75), say("door-close", "center", 0.7, { at: 600 })], [
     rift("arch", "passage", "source", 1.15, 2.2, 3000, { opensMs: 400, glow: 1.2 }), rift("arch", "passage", "center", 1.15, 2.2, 3600, { at: 300, opensMs: 450, glow: 1.2 }),
-    burst("source", "inward", 44, 1.5, { lasts: 1100, pull: 0, size: 0.045, tint: "edge" }), burst("center", "ball", 44, 3, { at: 600, lasts: 900, pull: 0, size: 0.045, tint: "core" }),
+    burst("source", "inward", 44, 1.5, { lasts: 1100, pull: 0, size: 0.045, tint: "edge" }),
     puff("mist", "source", 1, 1400, 400, { strength: 0.4, swirl: 2 }), puff("mist", "center", 1, 1600, 400, { at: 300, strength: 0.4, swirl: -2 }),
-    { ...lightUp("center", 2.2, 5, 600), at: 600 }, { ...leave("ring", "center", 1.5, 1000, 200), at: 600 }, { ...leave("dust", "center", 1.5, 2600, 300), at: 600 },
+    { ...lightUp("center", 2.2, 5, 600), at: 600 }, { ...leave("dust", "center", 1.5, 2600, 300), at: 600 },
   ], "step"),
   fabricate: conjure(BLUEPRINT, [say("weave-hum", "center", 0.6), say("blunt-hit", "center", 0.7, { at: 1300 })], [
     circle("sigil", "center", 1.6, 4, 2, 3400),

@@ -47,7 +47,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     ...[[-1.5, 0.5], [1.5, 0.4], [-0.8, 1.35]].map(([aside, ahead], index) => summon("myconid", "hide", "center", 0.6 + index * 0.12, 4600, { at: index * 180, opensMs: 700, aside, ahead, turn: aside * 0.9, glow: 0.5 })), summon("myconid", "hide", "center", 1.85, 4300, { at: 1000, opensMs: 1100, ahead: 0.45, turn: 0.3, glow: 0.45 }),
     grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "passage", "center", 1.3, 2.5, 2500, { at: 500, opensMs: 600, turn: 0.3, glow: 1 }),
     burst("center", "swirl", 70, 1.2, { at: 1400, lasts: 2400, pull: -0.3, size: 0.045, tint: "core" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
-    leave("roots", "center", 2, 4600, 800), leave("light", "center", 1.3, 4000, 1300), { ...lightUp("center", 2, 5, 1200), at: 1400 },
+    leave("roots", "center", 2, 4600, 800), { ...lightUp("center", 2, 5, 1200), at: 1400 },
   ]),
   "create-homunculus": present("touch", CLAY, [
     gather(0.14, 12),
@@ -100,7 +100,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     inscribe("star", "burnt", "center", 1.35, 5200, { drawMs: 700, lightsMs: 300, glow: 0.25 }), leave("scorch", "center", 1.8, 5000, 500),
     burst("center", "rise", 60, 1.4, { lasts: 2200, pull: -0.6, size: 0.04, tint: "body" }), { ...puff("murk", "center", 1.2, 3200, 900, { strength: 0.8, swirl: -1.6 }), at: 300 },
     summon("imp", "hide", "center", 2.1, 4500, { at: 700, opensMs: 1300, glow: 0.8 }), puff("fire", "center", 1.1, 1500, 300, { at: 1100, swirl: 1.2, strength: 0.7 }),
-    { ...lightUp("center", 2.8, 6, 1600), at: 200 }, { ...lightUp("center", 3, 7, 600), at: 1950 }, burst("center", "rise", 60, 3.6, { at: 1950, lasts: 1400, pull: -1, size: 0.035, tint: "core" }), { ...leave("ring", "center", 2.2, 800, 200), at: 1950 },
+    { ...lightUp("center", 2.8, 6, 1600), at: 200 }, { ...lightUp("center", 3, 7, 600), at: 1950 }, burst("center", "rise", 60, 3.6, { at: 1950, lasts: 1400, pull: -1, size: 0.035, tint: "core" }),
   ]),
   "blade-barrier": buildZone(WHETTED, "blade-swing", [
     toss("blade", "center", "swirl", 60, 3.4, 0.24, { lasts: 4200, pull: 0, tint: "core" }),
@@ -127,11 +127,11 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     { ...lightUp("center", 1.6, 8, 700), at: 1100 },
   ]),
   "wall-of-ice": buildZone(RIME, "frost-blast", [
-    build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0.6 }),
+    build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0 }),
     toss("shard", "center", "inward", 70, 2.4, 0.13, { at: 200, lasts: 1500, pull: 0, tint: "core" }),
     { kind: "crystals", from: "impact", at: 700, lasts: 4300, opensMs: 700, amount: 26, size: 0.9, meters: 2.4, matter: "ice" },
     toss("shard", "center", "ball", 40, 4, 0.12, { at: 1450, lasts: 1100, pull: 10, tint: "body" }), { ...lightUp("center", 2.2, 7, 600), at: 1450 },
-    puff("frost", "center", 2.6, 3400, 900, { at: 500, strength: 0.45, swirl: 0.3 }), leave("frost", "center", 3.2, 5400, 900),
+    puff("frost", "center", 2.6, 3400, 900, { at: 500, strength: 0.45, swirl: 0.3 }),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
     { kind: "crystals", from: "impact", at: 200, lasts: 4400, opensMs: 800, amount: 26, size: 0.75, meters: 2.2, matter: "stone" },

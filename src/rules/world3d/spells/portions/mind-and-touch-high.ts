@@ -118,9 +118,9 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     { ...leave("slick", "targets", 1.1, 2200), at: 600 },
   ]),
   "plane-shift": enchant(paint("#fbf6e4", "#8b8c9c", "#4b4c5e", "#0c0d14"), [say("spark-gather", "targets", 0.5), say("mist-out", "targets", 0.55, { at: 1100 })], [
-    drape("murk", "dome", "targets", 1.7, 2.3, 2300, { motion: "close", opacity: 0.85, tint: "dark" }), puff("murk", "targets", 0.95, 2200, 800, { swirl: 3, strength: 0.5 }),
-    toss("grain", "targets", "swirl", 110, 1.8, 0.04, { lasts: 2300, pull: -0.2, tint: "core" }), coverBody(2000, 1100),
-    rift("slit", "passage", "targets", 0.7, 2.6, 2300, { at: 1300, opensMs: 350, glow: 1.3 }), { ...lightUp("targets", 2.6, 6, 600), at: 1350 }, burst("targets", "inward", 60, 2.2, { at: 1500, lasts: 1300, pull: 0, tint: "core" }), { ...leave("frost", "targets", 1.6, 2800, 400), at: 1300 },
+    puff("murk", "targets", 1, 2200, 800, { swirl: 3, strength: 0.6 }), toss("grain", "targets", "swirl", 90, 1.8, 0.04, { lasts: 2000, pull: -0.2, tint: "dark" }),
+    rift("slit", "void", "targets", 1, 2.7, 3000, { at: 700, opensMs: 700, glow: 0.9 }), { ...lightUp("targets", 2.2, 6, 600), at: 900 }, toss("grain", "targets", "inward", 60, 2, 0.045, { at: 1300, lasts: 1500, pull: 0, tint: "dark" }),
+    { kind: "veil", from: "impact", at: 1500, lasts: 2000 },
   ]),
   "power-word-heal": touch(paint("#fffdf4", "#ff8fa8", "#58c878", "#3a2430"), [say("weave-hum", "source", 0.45, { from: "start" }), say("heal-breath", "targets", 0.7, { at: 250 })], [
     { kind: "syllables", from: "start", at: 40, lasts: 1300, count: 0 },

@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss, heaveStones } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
@@ -74,11 +74,11 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   ], [say("weave-hum", "center", 0.5), say("spirits-rise", "center", 0.35, { at: 300 })]),
   "maximilians-earthen-grasp": present("cast", WET_EARTH, [
     gather(0.14, 12), toss("grain", "center", "inward", 70, 1, 0.13, { lasts: 800, pull: 0, tint: "dark" }),
-    leave("cracks", "center", 2.4, 5400, 260), { ...heaveStones(30), meters: 1.4 } as const, leave("dust", "center", 2.2, 5000, 600),
+    leave("cracks", "center", 2.4, 5400, 260), { kind: "crystals", from: "impact", at: 0, lasts: 1600, opensMs: 240, amount: 30, size: 0.26, meters: 1.4, matter: "stone", breaks: true }, leave("dust", "center", 2.2, 5000, 600),
     limb("grasp", "stone", "center", 3, 4800, { at: 200, opensMs: 900, glow: 0 }),
     ...[250, 600].map((at) => toss("grain", "center", "rise", 50, 5.4, 0.14, { at, lasts: 1400, pull: 12, tint: "dark" })),
     toss("shard", "center", "ball", 36, 5, 0.17, { at: 1450, lasts: 1300, pull: 12, tint: "edge" }), toss("grain", "center", "ball", 50, 5, 0.1, { at: 1450, lasts: 1300, pull: 12, tint: "dark" }),
-    puff("mist", "center", 1.7, 1500, 200, { at: 1430, swirl: 0.2, strength: 1.1 }), { ...leave("ring", "center", 2.4, 700, 200), at: 1430 },
+    puff("mist", "center", 1.7, 1500, 200, { at: 1430, swirl: 0.2, strength: 1.1 }),
     toss("grain", "center", "ball", 40, 1.6, 0.1, { at: 2500, lasts: 1500, pull: 9, tint: "dark" }),
   ], [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.6, { at: 300 }), say("heavy-thump", "center", 0.95, { at: 1430 }), say("step-stone", "center", 0.7, { at: 1600 })]),
   "meld-into-stone": present("touch", SLATE, [

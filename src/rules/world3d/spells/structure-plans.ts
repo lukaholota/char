@@ -1,6 +1,6 @@
-export type StructureForm = "wall" | "tower" | "fort" | "dome" | "door" | "cage" | "temple";
-/// at — середина низу брили відносно місця, в метрах; delay — частка часу зведення, коли вона рушає; lean — нахил усередину, радіани; rise — з якої глибини вона виходить, а swing — на скільки метрів дорогою відхиляється назовні.
-export type StructureBlock = { at: readonly [x: number, y: number, z: number]; size: readonly [x: number, y: number, z: number]; yaw: number; lean: number; delay: number; rise: number; swing: number; isBrick: boolean };
+export type StructureForm = "wall" | "tower" | "fort" | "dome" | "door" | "cage" | "temple" | "keep";
+/// at — середина низу брили відносно місця, в метрах; delay — частка часу зведення, коли вона рушає; lean — нахил усередину, радіани; rise — з якої глибини вона виходить, а swing — на скільки метрів дорогою відхиляється назовні; round — частка ширини, що лишається вгорі круглої брили (0 — брила прямокутна, 1 — рівна колона), tint — чим із палітри вона пофарбована.
+export type StructureBlock = { at: readonly [x: number, y: number, z: number]; size: readonly [x: number, y: number, z: number]; yaw: number; lean: number; delay: number; rise: number; swing: number; finish: "plain" | "brick" | "wood" | "lit"; round: number; tint: "body" | "edge" | "dark" };
 type Roll = () => number;
 
 const TURN = Math.PI * 2;
@@ -18,11 +18,12 @@ export function planStructure(form: StructureForm, meters: number, tall: number,
   if (form === "fort") return planFort(meters, tall, roll);
   if (form === "dome") return planDome(meters, tall, roll);
   if (form === "cage") return planCage(meters, tall);
-  if (form === "temple") return planTemple(meters, tall, roll);
+  if (form === "temple") return planTemple(meters, tall);
+  if (form === "keep") return planKeep(meters, tall, roll);
   return planDoor(meters, tall, roll);
 }
 
-const pile = (block: Omit<StructureBlock, "yaw" | "lean" | "rise" | "swing" | "isBrick"> & Partial<StructureBlock>): StructureBlock => ({ yaw: 0, lean: 0, rise: block.size[1] * 1.15, swing: 0, isBrick: false, ...block });
+const pile = (block: Omit<StructureBlock, "yaw" | "lean" | "rise" | "swing" | "finish" | "round" | "tint"> & Partial<StructureBlock>): StructureBlock => ({ yaw: 0, lean: 0, rise: block.size[1] * 1.15, swing: 0, finish: "plain", round: 0, tint: "body", ...block });
 const spread = (roll: Roll, reach: number) => (roll() - 0.5) * 2 * reach;
 
 function planWall(meters: number, tall: number, roll: Roll): StructureBlock[] {
@@ -39,7 +40,7 @@ function planTower(x: number, z: number, wide: number, tall: number, delay: numb
   const merlon = wide * 0.27;
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
   return [
-    pile({ at: [x, 0, z], size: [wide, crown, wide], yaw: spread(roll, 0.03), delay, isBrick: true }),
+    pile({ at: [x, 0, z], size: [wide, crown, wide], yaw: spread(roll, 0.03), delay, finish: "brick" }),
     pile({ at: [x, crown - 0.02, z], size: [wide * 1.2, tall * 0.08, wide * 1.2], delay, rise: crown * 1.15 }),
     ...corners.map(([side, ahead], index) => pile({ at: [x + side * wide * 0.46, tall * 0.9, z + ahead * wide * 0.46], size: [merlon, tall * (0.1 + roll() * 0.03), merlon], yaw: spread(roll, 0.08), delay: delay + 0.1 + index * 0.03, rise: crown * 1.15 })),
   ];
@@ -56,7 +57,7 @@ function planFort(meters: number, tall: number, roll: Roll): StructureBlock[] {
     const place = (along: number, y: number): StructureBlock["at"] => [Math.cos(turn) * along + Math.sin(turn) * half, y, Math.cos(turn) * half - Math.sin(turn) * along];
     const teeth = Math.max(2, Math.round(long / (MERLON_METERS * 1.9)));
     return [
-      pile({ at: place(0, 0), size: [long * 1.04, tall * 0.5, wide * 0.42], yaw: turn, delay, isBrick: true }),
+      pile({ at: place(0, 0), size: [long * 1.04, tall * 0.5, wide * 0.42], yaw: turn, delay, finish: "brick" }),
       ...Array.from({ length: teeth }, (_, index) => pile({ at: place(((index + 0.5) / teeth - 0.5) * long, tall * 0.49), size: [MERLON_METERS, tall * (0.12 + roll() * 0.03), wide * 0.38], yaw: turn + spread(roll, 0.06), delay: delay + 0.08 + index * 0.03, rise: tall * 0.62 })),
     ];
   });
@@ -96,28 +97,63 @@ function planCage(meters: number, tall: number): StructureBlock[] {
   ];
 }
 
-/// Сходи, дві колонади, що здіймаються від входу вглиб, архітрави й двосхилий дах, який замикається останнім.
-function planTemple(meters: number, tall: number, roll: Roll): StructureBlock[] {
-  const [wide, long, step, thick] = [meters * 0.62, meters * 0.9, tall * 0.07, Math.max(0.2, meters * 0.065)];
-  const rows = Math.max(3, Math.round(long / 1.05));
-  const shaft = tall * 0.58;
-  const roof = tall * 0.3;
-  const slope = Math.atan2(wide * 0.58, roof);
-  const columns = [-1, 1].flatMap((side) => Array.from({ length: rows }, (_, row) => {
-    const [x, z, delay] = [(side * wide) / 2, (0.5 - row / (rows - 1)) * (long - thick), 0.14 + row * 0.1];
+/// Мармурова підлога, колони позаду й по боках, фронтон над задньою стіною й вівтар. Ближній бік і верх відкриті: видно всіх, хто всередині.
+function planTemple(meters: number, tall: number): StructureBlock[] {
+  const [wide, long, thick, floor] = [meters * 0.86, meters * 0.66, meters * 0.068, 0.05];
+  const [plinth, shaft, back] = [0.16, tall * 0.62, -long / 2];
+  const rises = (y: number, own: number) => y + own * 1.15;
+  const drum = (x: number, y: number, z: number, size: number, high: number, round: number, delay: number) => pile({ at: [x, y, z], size: [size, high, size], round, delay, rise: rises(y, high) });
+  const spots = [-0.5, -1 / 6, 1 / 6, 0.5].map((x) => [x * wide, back]).concat([-0.5, 0.5].flatMap((x) => [0.42, 0.84].map((ahead) => [x * wide, back + ahead * long])));
+  const columns = spots.flatMap(([x, z]) => {
+    const delay = 0.12 + ((z - back) / long) * 0.3 + (Math.abs(x) / wide) * 0.1;
+    const foot = floor + plinth;
     return [
-      pile({ at: [x, step * 2, z], size: [thick, shaft, thick], yaw: Math.PI / 4 + spread(roll, 0.03), delay }),
-      pile({ at: [x, step * 2 + shaft - 0.02, z], size: [thick * 1.6, tall * 0.05, thick * 1.6], delay, rise: shaft * 1.25 }),
+      pile({ at: [x, floor, z], size: [thick * 1.7, plinth, thick * 1.7], delay }), drum(x, foot, z, thick * 1.5, 0.12, 0.84, delay), drum(x, foot + 0.11, z, thick, shaft, 0.84, delay),
+      drum(x, foot + 0.09 + shaft, z, thick * 0.95, 0.15, 1.65, delay), pile({ at: [x, foot + 0.23 + shaft, z], size: [thick * 1.75, 0.11, thick * 1.75], delay, rise: rises(foot + shaft + 0.23, 0.11) }),
     ];
-  }).flat());
-  const top = step * 2 + shaft + tall * 0.05;
+  });
+  const [top, beam] = [floor + plinth + 0.33 + shaft, tall * 0.09];
+  const [gable, half] = [tall * 0.24, wide * 0.55];
+  const slope = Math.hypot(half, gable);
   return [
-    pile({ at: [0, 0, 0], size: [wide * 1.42, step, long * 1.2], delay: 0 }),
-    pile({ at: [0, step - 0.01, 0], size: [wide * 1.24, step, long * 1.08], delay: 0.05, rise: step * 2.2 }),
+    pile({ at: [0, 0, 0], size: [wide * 1.16, floor, long * 1.16], delay: 0 }),
     ...columns,
-    ...[-1, 1].map((side) => pile({ at: [(side * wide) / 2, top - 0.02, 0], size: [thick * 1.35, tall * 0.07, long * 1.02], delay: 0.62 + (side > 0 ? 0.05 : 0), rise: top + tall * 0.09 })),
-    ...[1, -1].map((end) => pile({ at: [0, top - 0.02, end * (long / 2 - thick / 2)], size: [wide * 0.94, tall * 0.07, thick], delay: 0.68, rise: top + tall * 0.09 })),
-    ...[-1, 1].map((side) => pile({ at: [side * wide * 0.56, top + tall * 0.04, 0], size: [long * 1.08, Math.hypot(wide * 0.58, roof), 0.14], yaw: (side * TURN) / 4, lean: slope, delay: 0.8 + (side > 0 ? 0.04 : 0), rise: top + roof, swing: 0.5 })),
+    pile({ at: [0, top, back], size: [wide * 1.1, beam, thick * 1.5], delay: 0.62, rise: rises(top, beam) }),
+    ...[-1, 1].map((side) => pile({ at: [(side * wide) / 2, top, back + long * 0.45], size: [thick * 1.4, beam, long * 0.93], delay: 0.66 + side * 0.02, rise: rises(top, beam) })),
+    ...[0, 1, 2].map((course) => pile({ at: [0, top + beam + (course * gable) / 3.3, back], size: [half * 2 * (0.78 - course * 0.27), gable / 3.2, thick * 0.9], delay: 0.74 + course * 0.03, rise: rises(top + beam + (course * gable) / 3.3, gable / 3.2) })),
+    ...[-1, 1].map((side) => pile({ at: [side * half, top + beam - 0.03, back], size: [thick * 1.7, slope * 1.04, 0.12], yaw: (side * TURN) / 4, lean: Math.atan2(half, gable), delay: 0.86 + side * 0.02, rise: top + beam + gable })),
+    pile({ at: [0, floor, back + long * 0.2], size: [1.15, 0.14, 0.62], delay: 0.3 }), pile({ at: [0, floor + 0.13, back + long * 0.2], size: [0.85, 0.5, 0.4], delay: 0.34, rise: 0.8 }),
+    pile({ at: [0, floor + 0.62, back + long * 0.2], size: [1.1, 0.1, 0.56], delay: 0.36, rise: 0.85 }), pile({ at: [0, floor + 0.71, back + long * 0.2], size: [0.44, 0.09, 0.3], delay: 0.8, finish: "lit", rise: 0.95 }),
+  ];
+}
+
+const KEEP_ROUND = 10;
+/// Кругла вежа росте ряд за рядом: нерівне каміння, двері в арці, двоє освітлених вікон і гострий дах, що сідає останнім.
+function planKeep(meters: number, tall: number, roll: Roll): StructureBlock[] {
+  const [radius, body, thick] = [meters / 2, tall * 0.68, 0.34];
+  const courses = Math.max(5, Math.round(body / 0.46));
+  const high = body / courses;
+  const place = (turn: number, reach: number, y: number): StructureBlock["at"] => [Math.sin(turn) * reach, y, Math.cos(turn) * reach];
+  const stones = Array.from({ length: courses }, (_, course) => {
+    /// Вежа ледь звужується догори, а верхній ряд виступає карнизом.
+    const reach = radius * (1.06 - 0.14 * (course / courses)) + (course === courses - 1 ? 0.07 : 0) - thick / 2;
+    const long = (TURN * reach) / KEEP_ROUND;
+    return Array.from({ length: KEEP_ROUND }, (_, index) => {
+      const turn = ((index + (course % 2) / 2) / KEEP_ROUND) * TURN;
+      return pile({ at: place(turn + spread(roll, 0.03), reach + spread(roll, 0.025), course * high), size: [long * (1.13 + roll() * 0.12), high * (1.03 + roll() * 0.08), thick], yaw: turn + spread(roll, 0.05), delay: ((course + index / KEEP_ROUND) / courses) * 0.74, rise: (course + 1.2) * high });
+    });
+  }).flat();
+  const face = radius * 0.98;
+  const windows = [[-0.5, 0.62], [0.42, 0.78]].flatMap(([turn, level]) => [
+    pile({ at: place(turn, face - 0.03, body * level), size: [0.24, 0.42, 0.1], yaw: turn, delay: 0.8, finish: "lit", rise: body * level + 0.5 }),
+    pile({ at: place(turn, face, body * level - 0.08), size: [0.4, 0.09, 0.16], yaw: turn, delay: 0.78, rise: body * level + 0.5 }), pile({ at: place(turn, face, body * level + 0.41), size: [0.42, 0.11, 0.16], yaw: turn, delay: 0.79, rise: body * level + 0.6 }),
+  ]);
+  return [
+    ...stones, ...windows,
+    pile({ at: place(0, radius * 1.02, 0), size: [0.62, 1.15, 0.12], delay: 0.3, finish: "wood", tint: "dark" }), pile({ at: place(0, radius * 1.04, 1.13), size: [0.98, 0.2, 0.22], delay: 0.34, rise: 1.4 }), pile({ at: place(0, radius * 1.16, 0), size: [0.95, 0.13, 0.4], delay: 0.26 }),
+    ...[-1, 1].map((side) => pile({ at: [side * 0.4, 0, radius * 1.03], size: [0.17, 1.16, 0.2], delay: 0.28 })),
+    pile({ at: [0, body - 0.03, 0], size: [meters * 1.24, 0.13, meters * 1.24], round: 0.96, delay: 0.84, rise: body + 0.2, tint: "dark", finish: "wood" }),
+    pile({ at: [0, body + 0.08, 0], size: [meters * 1.36, tall - body, meters * 1.36], round: 0.02, delay: 0.9, rise: tall * 1.1, tint: "edge" }),
   ];
 }
 

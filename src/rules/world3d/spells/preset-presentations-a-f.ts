@@ -14,8 +14,8 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
   "banishment": enchant(EXILE, [say("mist-out", "targets", 0.6), say("shield-glass", "targets", 0.6, { at: 1250 })], [
     onHit(rift("round", "void", "targets", 2.5, 2.5, 1900, { opensMs: 500, glow: 1 })), onHit(thread("rings", "targets", 4, 0.03, 1700, { at: 250, motion: "tighten", radius: 0.85, opensMs: 950, glow: 0.25 })),
     onHit(toss("grain", "targets", "swirl", 60, 2.4, 0.04, { lasts: 1500, pull: 0, tint: "core" })), onHit(toss("shard", "targets", "inward", 46, 2, 0.1, { lasts: 1200, pull: 0, tint: "body" })),
-    onHit({ kind: "veil", from: "impact", at: 800, lasts: 1900 }), onHit(puff("murk", "targets", 0.8, 1500, 420, { swirl: -2.6, strength: 0.8 })), onHit(leave("frost", "targets", 1.3, 4000, 420)),
-    onHit({ ...lightUp("targets", 2.6, 4, 420), at: 1250 }), onHit(burst("targets", "ball", 44, 3.4, { at: 1250, lasts: 700, pull: 3, tint: "core" })), onHit({ ...leave("ring", "targets", 1.8, 700, 160), at: 1250 }),
+    onHit({ kind: "veil", from: "impact", at: 800, lasts: 1900 }), onHit(puff("murk", "targets", 0.8, 1500, 420, { swirl: -2.6, strength: 0.8 })),
+    onHit({ ...lightUp("targets", 2.6, 4, 420), at: 1250 }), onHit(burst("targets", "ball", 44, 3.4, { at: 1250, lasts: 700, pull: 3, tint: "core" })),
   ], "curse"),
   /// Удар зброєю, після якого по тілу лишається густий гул грому.
   "booming-blade": present("strike", paint("#f2f6ff", "#8fa8e8", "#5360b8", "#1a1e3c"), [
@@ -50,12 +50,11 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
   "fly": enchant(paint("#ffffff", "#bcd8f4", "#6f9fd4", "#22334a"), [say("mist-out", "targets", 0.5), say("step-grass", "targets", 0.3, { at: 200 })], [
     figure("wings", "targets", 1, 3000), toss("feather", "targets", "rise", 14, 1.4, 0.13, { lasts: 2600, pull: 0.5 }), leave("blown", "targets", 1.3, 2600, 260),
   ]),
-  /// Клітка впала й стоїть: ґрати 10 футів завширшки.
-  "forcecage": present("zone", paint("#fbfcff", "#cfd6e2", "#8f9bb0", "#2a303c"), [
+  /// Клітка з чистої сили: видно лише ребра прутів і спалах на кожному стику.
+  "forcecage": present("zone", paint("#f4f8ff", "#c9d6e4", "#8f9bb0", "#2a303c"), [
     gather(0.16, 14),
-    build("cage", "center", 3.2, 2.9, 5600, { matter: "ice", opensMs: 1300, glow: 0.9 }), { ...leave("blown", "center", 2.4, 2600, 200), at: 1300 },
-    burst("center", "fan", 24, 4, { at: 220, tint: "core" }), { ...lightUp("center", 2.6, 6, 600), at: 1300 }, toss("grain", "center", "ball", 40, 4, 0.05, { at: 1300, lasts: 900, pull: 8, tint: "edge" }), { ...leave("ring", "center", 2.6, 800, 200), at: 1300 },
-  ], [say("shield-block", "center", 0.6), say("shield-glass", "center", 0.6, { at: 1300 })], 240),
+    build("cage", "center", 3.2, 2.9, 5600, { matter: "force", opensMs: 1500, glow: 1 }), { ...lightUp("center", 1.6, 5, 420), at: 1500 },
+  ], [say("arcane-hit", "center", 0.5), say("shield-glass", "center", 0.6, { at: 1300 })], 240),
   /// Око, що дивиться вперед часу.
   "foresight": enchant(paint("#f2fffb", "#8fe0cf", "#2f8f8f", "#0d2a2c"), [say("ice-settle", "targets", 0.4), say("arcane-hit", "targets", 0.4, { at: 260 })], [
     figure("eye", "targets", 0.75, 3000), toss("shard", "targets", "swirl", 16, 0.7, 0.05, { lasts: 2600, pull: 0, tint: "core" }), leave("light", "targets", 1, 2400, 600),

@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, grow, limb, lick, rift, thread } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, summon, toss, drape, double, grow, limb, rift } from "../presentation-parts";
 
 const arrive = (palette: EffectPalette, sounds: readonly (readonly [name: string, at: number])[], steps: readonly EffectStep[]) =>
   present("summon", palette, [gather(0.18, 18), ...steps], sounds.map(([name, at]) => say(name, "center", 0.65, { at })));
@@ -113,11 +113,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("feather", "center", "fan", 30, 2.4, 0.13, { at: 400, tint: "core", pull: 1.4 }),
     leave("light", "center", 1.7, 2800, 500), lightUp("center", 3, 7, 1400),
   ]),
-  "summon-construct": arrive(paint("#fff0c0", "#9c8a70", "#6a7a8a", "#2a241c"), [["step-stone", 0], ["shield-block", 700], ["heavy-thump", 1500]], [
-    puff("glow", "center", 0.5, 2000, 300, { swirl: 0, strength: 1 }), thread("rings", "center", 3, 0.03, 3000, { radius: 0.9, motion: "tighten", opensMs: 1400, glow: 0.8 }),
-    toss("shard", "center", "inward", 50, 2, 0.18, { tint: "body", lasts: 1300, pull: 0 }), toss("shard", "center", "swirl", 40, 2, 0.14, { tint: "dark", lasts: 1500, pull: 0 }),
-    summon("ogre", "stone", "center", 2.2, 4800, { at: 250, opensMs: 1300, turn: -0.4, glow: 0.8 }),
-    later(1500, lightUp("center", 2.6, 5, 600)), later(1500, leave("cracks", "center", 1.8, 3600, 140)), later(1500, leave("dust", "center", 2, 3200, 300)), toss("grain", "center", "ball", 50, 4.2, 0.09, { at: 1500, lasts: 1000, pull: 10, tint: "dark" }),
+  "summon-construct": arrive(paint("#ffb45a", "#8f8779", "#59626b", "#26231f"), [["step-stone", 0], ["shield-block", 700], ["heavy-thump", 1650], ["heavy-thump", 2820]], [
+    toss("shard", "center", "inward", 40, 2.4, 0.16, { tint: "body", lasts: 1100, pull: 0 }), toss("shard", "center", "inward", 24, 2.4, 0.13, { at: 250, tint: "edge", lasts: 1100, pull: 0 }),
+    limb("golem", "plates", "center", 2.35, 5000, { at: 200, opensMs: 1500, turn: -0.3, glow: 0.8 }),
+    ...[1650, 2820].flatMap((at) => [later(at, leave("dust", "center", 1.8, 2600, 260)), toss("grain", "center", "ball", 40, 3.6, 0.08, { at, lasts: 900, pull: 10, tint: "dark" })]), later(2820, leave("cracks", "center", 1.6, 2400, 140)),
   ]),
   "summon-delerium-elemental": arrive(paint("#ffe0ff", "#e05ae8", "#6a22b8", "#1c0830"), [["frost-gather", 0], ["ice-settle", 600], ["force-hit", 700]], [
     showGlyph("gem", 0.9, 2800, { stands: "floor", tint: "body" }),
@@ -145,10 +144,9 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     puff("fire", "center", 1.3, 1300, 260, { at: 2100, swirl: 0.8, strength: 0.7 }), burst("center", "rise", 60, 3.4, { at: 2100, lasts: 1500, pull: -1, size: 0.035, tint: "core" }), later(2100, leave("scorch", "center", 2, 3400, 300)),
   ]),
   "summon-elemental": arrive(paint("#fff0b8", "#ff8c1f", "#d8400c", "#4a2c1a"), [["fire-gather", 0], ["fire-embers", 700], ["fire-burst", 1500]], [
-    puff("fire", "center", 1.1, 4600, 900, { swirl: 2.6, strength: 0.8 }),
-    summon("ogre", "smoke", "center", 2.3, 4700, { at: 350, opensMs: 1300, turn: 0.4, glow: 0.8 }), lick("bright", "center", 24, 0.6, 0.3, 4600, { at: 200 }), burst("center", "swirl", 70, 3.4, { lasts: 2300, pull: -1, size: 0.035, tint: "body" }),
-    burst("center", "rise", 70, 3, { at: 1500, lasts: 1700, pull: -1, size: 0.035, tint: "core" }), toss("grain", "center", "rise", 40, 3, 0.06, { at: 300, lasts: 1500, pull: 5, tint: "dark" }),
-    lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 3, 7, 900)), leave("scorch", "center", 1.7, 5200, 900),
+    puff("fire", "center", 0.9, 1500, 300, { swirl: 1, strength: 0.7 }), leave("scorch", "center", 1.7, 5200, 500), toss("shard", "center", "inward", 36, 2.2, 0.1, { lasts: 1100, pull: 0, tint: "dark" }),
+    limb("flame", "fire", "center", 2.5, 5000, { at: 200, opensMs: 1200, turn: 0.3, glow: 0.9 }), burst("center", "rise", 50, 2.6, { at: 1200, lasts: 1900, pull: -1, size: 0.03, tint: "body" }), burst("center", "rise", 40, 2.2, { at: 2600, lasts: 1900, pull: -1, size: 0.03, tint: "body" }),
+    lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 2, 6, 3000)),
   ]),
   "summon-greater-demon": arrive(paint("#ffb0a0", "#c81a22", "#5a0810", "#140406"), [["heavy-thump", 0], ["thunder-hit", 150], ["body-fall", 700]], [
     leave("cracks", "center", 1.4, 4200, 250), later(500, leave("cracks", "center", 2.8, 3600, 600)),

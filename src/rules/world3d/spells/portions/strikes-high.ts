@@ -14,7 +14,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "animal-shapes": enchant(paint("#f2edd0", "#96836a", "#75783c", "#2a2218"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
     ...(["wolf", "bear", "snake"] as const).map((form, index) => summon(form, "hide", "center", [1.5, 1.9, 1.5][index], 3400, { at: index * 380, opensMs: 800, aside: [-2.1, 0.3, 2.3][index], ahead: [0.9, 1.5, 0.6][index], turn: [0.5, 0.1, -0.5][index], glow: 0.15 })),
     toss("leaf", "targets", "swirl", 40, 1.8, 0.12, { at: 500, lasts: 2600, pull: -0.2 }), puff("mist", "targets", 1.1, 2000, 500, { at: 400, swirl: 1.8, strength: 0.4 }),
-    leave("ring", "center", 3.2, 1200, 900), leave("roots", "targets", 1.4, 3400, 700), { ...lightUp("targets", 1.8, 4, 900), at: 1100 },
+     leave("roots", "targets", 1.4, 3400, 700), { ...lightUp("targets", 1.8, 4, 900), at: 1100 },
   ]),
   "antipathy-sympathy": enchant(paint("#ffe0f0", "#ff4fa8", "#40c8b0", "#2a0a1c"), [cast("weave-hum", 0.5), say("psychic-hit", "targets", 0.55, { at: 900 })], [
     ...holdOrBreak(showGlyph("heart", 0.8, 2800, { stands: "face", motion: "swing", tint: "core" })),
