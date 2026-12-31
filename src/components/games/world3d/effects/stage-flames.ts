@@ -5,7 +5,8 @@ import type { SpellVolume } from "@/rules/world3d/volumes";
 import { listWallSegments } from "@/rules/world3d/wall-volume";
 import { findWallHeight, toMeters } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
-import { listSpots } from "./stage-spots";
+import { findBladeEdge } from "./stage-props";
+import { isWanted, listSpots, listNeighbours } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
 /// Язик живе частку секунди: довший читався б як свічка, а не вогонь.
@@ -24,6 +25,10 @@ const SINKS_METERS = 0.12;
 const SHED_METERS = 0.24;
 const MOST_SHED = 28;
 const EMBERS_PER_METER = 6;
+/// Скільки разів хвиля встигає пробігти лезом за один крок.
+const BLADE_RUNS = 3;
+const LEAP_SECONDS = 0.2;
+const LEAP_METERS = 0.7;
 /// Звідки над ціллю починає падати струмінь: трохи з боку камери, щоб удар у голову було видно. shortcut: про стелю сцена не знає — у низькій кімнаті початок сховає стеля; потрібна висота кімнати під ціллю.
 const FALLS_FROM = new Vector3(0.3, 3.4, 0.7);
 
@@ -47,7 +52,7 @@ export function blowStream(stage: EffectStage, show: EffectShow, step: FlightSte
 }
 
 /// Дорогою струмінь губить клапті полумʼя: вони лижуть угору й гаснуть, і тому він читається вогнем, а не мотузкою.
-function shedTongues(stage: EffectStage, { roll, colors }: EffectShow, step: FlightStep, from: Vector3, to: Vector3, bornAt: number, impactAt: number) {
+function shedTongues(stage: EffectStage, { roll, colors }: EffectShow, step: Pick<FlightStep, "width" | "tailMs" | "burns">, from: Vector3, to: Vector3, bornAt: number, impactAt: number) {
   const way = to.clone().sub(from);
   const count = Math.min(MOST_SHED, Math.round(way.length() / SHED_METERS));
   const ahead = way.clone().normalize();
@@ -62,6 +67,8 @@ function shedTongues(stage: EffectStage, { roll, colors }: EffectShow, step: Fli
 }
 
 export function burnTongues(stage: EffectStage, show: EffectShow, step: TonguesStep) {
+  if (step.blade) return burnBlade(stage, show, step, step.blade);
+  if (step.leaps) return leapFire(stage, show, step);
   const { roll, colors, findPalm, isCalm } = show;
   const lasts = step.lasts / 1000;
   /// Зменшений рух: ті самі язики стоять увесь крок, а не спалахують один за одним.
@@ -94,6 +101,55 @@ export function burnTongues(stage: EffectStage, show: EffectShow, step: TonguesS
       flames.forEach(({ root, tip, index }) => stage.flames.hold(index, palm.clone().add(root), palm.clone().add(tip)));
     } });
   }
+}
+
+function burnBlade(stage: EffectStage, show: EffectShow, step: TonguesStep, size: number) {
+  const { roll, colors, origin, isCalm } = show;
+  const actor = stage.findActor(origin);
+  if (!actor) return;
+  const lasts = step.lasts / 1000;
+  const burnsFor = isCalm ? lasts : Math.min(TONGUE_SECONDS, lasts);
+  const up = UP.clone().multiplyScalar(step.isRunning ? 0.25 : 1);
+  for (const { when } of listSpots(show, step)) {
+    const flames = Array.from({ length: step.amount }, (_, index) => {
+      const share = (index * (step.isRunning ? BLADE_RUNS / step.amount : 0.618)) % 1;
+      const height = step.size * (0.55 + roll() * 0.45);
+      const bornAt = when + (isCalm ? 0 : (index / step.amount) * Math.max(0, lasts - burnsFor));
+      const flame = stage.flames.light({ from: origin, to: origin, bornAt, travel: 0, lasts: burnsFor, width: height * TONGUE_GIRTH + 0.006, seed: roll(), burns: step.burns }, colors);
+      return { share, height, bornAt, flame };
+    });
+    const hold = () => {
+      const edge = findBladeEdge(actor, size);
+      if (!edge) return;
+      const way = edge.tip.clone().sub(edge.guard).normalize().multiplyScalar(step.isRunning ? 1 : 0.35);
+      flames.forEach(({ share, height, flame }) => {
+        const root = edge.guard.clone().lerp(edge.tip, share);
+        stage.flames.hold(flame, root, root.clone().add(way.clone().add(up).multiplyScalar(height)));
+      });
+    };
+    hold();
+    stage.follow({ until: when + lasts, step: hold });
+    if (!step.isRunning || isCalm) continue;
+    flames.forEach(({ share, bornAt }, index) => stage.wait(bornAt, () => {
+      const edge = findBladeEdge(actor, size);
+      if (edge) stage.sparks.throw({ at: edge.guard.lerp(edge.tip, share), way: [(roll() - 0.5) * 0.3, -0.1, (roll() - 0.5) * 0.3], bornAt, lasts: 0.55, size: 0.022, pull: 5, limit: 99, seed: roll(), move: 0, glow: 4 }, index % 3 ? colors.body : colors.core);
+    }));
+  }
+}
+
+/// Язик відривається від першої цілі, рветься на вершині дуги й падає на наступну.
+function leapFire(stage: EffectStage, show: EffectShow, step: TonguesStep) {
+  const { roll, colors, isCalm } = show;
+  const struck = show.marks.find((mark) => isWanted(mark, step.when));
+  const next = struck && listNeighbours(show, struck.point)[0];
+  if (!struck || !next) return;
+  const apex = struck.point.clone().lerp(next, 0.5).addScaledVector(UP, LEAP_METERS);
+  [[struck.point, apex], [apex, next]].forEach(([from, to], hop) => {
+    const bornAt = struck.impactAt + step.at / 1000 + hop * LEAP_SECONDS;
+    const flame = { width: step.size * TONGUE_GIRTH, burns: step.burns };
+    stage.flames.light({ ...flame, from, to, bornAt, travel: LEAP_SECONDS, lasts: step.lasts / 1000, seed: roll() }, colors);
+    if (!isCalm) shedTongues(stage, show, { ...flame, tailMs: step.lasts }, from, to, bornAt, bornAt + LEAP_SECONDS);
+  });
 }
 
 function wrapInFire(stage: EffectStage, { roll, colors, isCalm }: EffectShow, step: TonguesStep, { spot, figure }: { spot: Vector3; figure: { height: number } }, bornAt: number) {

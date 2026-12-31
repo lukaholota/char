@@ -62,18 +62,18 @@ type Strand = { points: readonly [Vector3, Vector3, Vector3, Vector3]; thick?: n
 const LOOKS = { web: { dark: 0, glow: 0.55 }, vines: { dark: 1, glow: 0.4 }, thorns: { dark: 1, glow: 0.45 } } as const;
 
 export type StrandField = Pick<EffectShow, "volume" | "reach" | "center" | "colors">;
-export type StrandLook = Pick<StrandsStep, "form" | "amount" | "width">;
+export type StrandLook = Pick<StrandsStep, "form" | "amount" | "width" | "within" | "climbs">;
 
 export function growStrands(stage: EffectStage, show: EffectShow, step: StrandsStep) {
   layStrands(stage, show, step, { bornAt: show.startAt + (show.schedule.impact + step.at) / 1000, lasts: step.lasts / 1000 });
 }
 
 /// Росте від середини зони до країв і лише там, куди чари справді дістають. Жереб залежить від місця, тож разовий показ і тривала зона мають ті самі нитки.
-export function layStrands(stage: Pick<EffectStage, "base" | "findFloor" | "ribbons">, { volume, reach, center, colors }: StrandField, { form, amount, width }: StrandLook, { bornAt, lasts, firstSlot }: { bornAt: number; lasts: number; firstSlot?: number }): number[] {
+export function layStrands(stage: Pick<EffectStage, "base" | "findFloor" | "ribbons">, { volume, reach, center, colors }: StrandField, { form, amount, width, within, climbs }: StrandLook, { bornAt, lasts, firstSlot }: { bornAt: number; lasts: number; firstSlot?: number }): number[] {
   if (!volume) return [];
   const { roll } = createDice(Math.abs(Math.round(volume.origin[0] * 31 + volume.origin[2] * 17)) + 1);
   const size = findFieldReach(volume);
-  const strands = form === "web" ? spinWebs({ volume, reach, center, roll }, amount) : sproutStrands(stage, { volume, reach, center, roll }, form, amount);
+  const strands = form === "web" ? spinWebs({ volume, reach, center, roll }, amount) : sproutStrands(stage, { volume, reach, center, roll }, { form, amount, within, climbs });
   return strands.map(({ points, thick = 1, jag = 0 }, index) => {
     const wait = Math.min(1, points[0].distanceTo(center) / size) * OPENS_SECONDS + roll() * 0.12;
     return stage.ribbons.draw({ mode: "seam", points, bornAt: bornAt + wait, travel: 0.4, lasts: lasts - wait, seed: roll(), width: width * thick, jag, ...LOOKS[form] }, colors.core, form === "web" ? colors.body : colors.edge, firstSlot === undefined ? undefined : firstSlot + index);
@@ -109,16 +109,41 @@ function spinWebs({ volume, center, reach, roll }: StrandPlace, amount: number):
   }).flat();
 }
 
+const spreadAround = (center: Vector3, within: number, roll: () => number) => {
+  const [turn, out] = [roll() * Math.PI * 2, Math.sqrt(roll()) * within];
+  return center.clone().add(new Vector3(Math.cos(turn) * out, 0, Math.sin(turn) * out));
+};
+
+/// Лоза від кореня вгору по перешкоді поруч і через її верх; без перешкоди поруч нічого не додає.
+const WALL_SEARCH = 30;
+const LEDGE = { reach: [0.25, 0.5, 0.75, 1, 1.25], sides: 8, low: 0.35, high: 2.4 };
+function climb(stage: Pick<EffectStage, "findFloor">, root: Vector3, strands: Strand[], roll: () => number): boolean {
+  const turn = roll() * Math.PI * 2;
+  for (const far of LEDGE.reach) for (let side = 0; side < LEDGE.sides; side += 1) {
+    const way = new Vector3(Math.cos(turn + (side / LEDGE.sides) * Math.PI * 2), 0, Math.sin(turn + (side / LEDGE.sides) * Math.PI * 2));
+    const spot = root.clone().addScaledVector(way, far);
+    const top = stage.findFloor(spot.setY(root.y + WALL_SEARCH));
+    if (top.y - root.y < LEDGE.low) continue;
+    const rise = Math.min(top.y - root.y, LEDGE.high * between(roll, 0.6, 1));
+    const foot = root.clone().addScaledVector(way, far - 0.3);
+    const lip = top.clone().addScaledVector(way, -0.3).setY(root.y + rise + 0.08);
+    const tip = top.y - root.y > rise ? lip.clone().add(new Vector3(between(roll, -0.3, 0.3), 0.25, between(roll, -0.3, 0.3))) : top.clone().addScaledVector(way, between(roll, 0, 0.35)).setY(top.y + 0.04);
+    strands.push({ points: [foot.clone().setY(root.y - 0.05), foot.clone().addScaledVector(way, between(roll, -0.1, 0.15)).setY(root.y + rise * 0.7), lip, tip], thick: between(roll, 0.8, 1.4) });
+    return true;
+  }
+  return false;
+}
+
 function hang(from: Vector3, to: Vector3, sag: number, thick = 1): Strand {
   const drop = from.distanceTo(to) * sag;
   const place = (share: number) => from.clone().lerp(to, share).setY(from.y + (to.y - from.y) * share - drop);
   return { points: [from, place(1 / 3), place(2 / 3), to], thick };
 }
 
-function sproutStrands(stage: Pick<EffectStage, "base" | "findFloor">, { volume, reach, center, roll }: StrandPlace, form: StrandLook["form"], amount: number): Strand[] {
+function sproutStrands(stage: Pick<EffectStage, "base" | "findFloor">, { volume, reach, center, roll }: StrandPlace, { form, amount, within, climbs }: Omit<StrandLook, "width">): Strand[] {
   const strands: Strand[] = [];
   for (let attempt = 0; attempt < amount * 5 && strands.length < amount; attempt += 1) {
-    const root = pickFloor(stage, volume, roll);
+    const root = within ? stage.findFloor(spreadAround(center, within, roll)) : pickFloor(stage, volume, roll);
     if (!root) continue;
     const offset = root.clone().sub(center);
     if ((reach?.read(offset.toArray()) ?? Infinity) < offset.length() - 0.25) continue;
@@ -129,7 +154,8 @@ function sproutStrands(stage: Pick<EffectStage, "base" | "findFloor">, { volume,
       const tip = place(between(roll, 0.8, 2.2), height * between(roll, 0.05, 0.75));
       if (!isPointInVolume(volume, [tip.x * 1000, tip.y * 1000, tip.z * 1000])) continue;
       strands.push({ points: [place(0, -0.05), place(0.5, height * 0.9, between(roll, -1, 1)), place(0.9, height, between(roll, -0.8, 0.8)), tip], thick: between(roll, 0.5, 1.3), jag: -2.6 });
-    } else if (form === "thorns") strands.push({ points: [place(0, -0.05), place(0.03, 0.1), place(0.09, 0.2), place(0.2, between(roll, 0.25, 0.5))], thick: between(roll, 0.7, 1.4) });
+    } else if (climbs && climb(stage, root, strands, roll)) continue;
+    else if (form === "thorns") strands.push({ points: [place(0, -0.05), place(0.03, 0.1), place(0.09, 0.2), place(0.2, between(roll, 0.25, 0.5))], thick: between(roll, 0.7, 1.4) });
     else if (roll() < 0.4) strands.push({ points: [place(0, -0.05), place(0.3, 0.55), place(0.1, between(roll, 0.7, 1.1), 1.6), place(0.35, 0.6, 2.6)], thick: between(roll, 0.6, 1) });
     else {
       const tip = stage.findFloor(place(between(roll, 0.7, 1.4), 0.3));

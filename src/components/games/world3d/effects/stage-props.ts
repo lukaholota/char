@@ -67,6 +67,21 @@ function findAnchor(stage: EffectStage, show: EffectShow, { stands, form, points
   return stand(height * 0.5, 0);
 }
 
+/// Місце перед грудьми постаті, повернуте разом із нею: там стоять речі з stands "chest".
+export function findChestFront({ spot, yaw, figure }: CrewActor) {
+  const turn = new Quaternion().setFromAxisAngle(UP, yaw);
+  return { spot: new Vector3(0, figure.height * 0.7, CHEST_AWAY).applyQuaternion(turn).add(spot), turn };
+}
+
+/// Де зараз лезо меча розміру size в руці: від гарди до вістря.
+export function findBladeEdge(actor: CrewActor, size: number) {
+  const wrist = findWrist(actor, new Quaternion().setFromAxisAngle(UP, actor.yaw));
+  if (!wrist) return null;
+  const long = (size * actor.figure.height) / USUAL_HEIGHT;
+  const way = new Vector3(0, 0, -1).applyQuaternion(wrist.turn);
+  return { guard: wrist.spot.clone().addScaledVector(way, long * 0.1), tip: wrist.spot.clone().addScaledVector(way, long * (0.5 + SWORD_GRIP_FROM_MIDDLE)) };
+}
+
 /// Браслет сидить упоперек передпліччя тієї руки, що простягнута.
 function findWrist({ figure, yaw }: CrewActor, turn: Quaternion): Anchor | null {
   const ahead = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));

@@ -1,6 +1,6 @@
 import { useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
-import { findBeat, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
+import { findBeat, isAddedStrike, isAfterAttack, isFollowUp, type Beat, type BeatTarget } from "@/rules/world3d/combat/beats";
 import type { GameRollEventView } from "@/server/db/game-roll-events";
 import { isWorldHeld, watchWorldHold } from "../../world-hold";
 import type { WorldContext, WorldExtension } from "../session/world-extension";
@@ -142,9 +142,9 @@ class Staging implements WorldExtension {
     if (isOwnCast) aimed.forEach(({ actor }) => this.context.crew.release(actor.key));
     if (isCast ? !attacker && !aimed.length : !aimed.length && !beat.cue?.volume) return null;
     const previous = this.previous && performance.now() - this.previous.at < FOLLOW_UP_MS ? this.previous.beat : null;
-    /// «Щит» між ударом і його шкодою не робить шкоду другим замахом.
-    if (!isCast) this.previous = { beat, at: performance.now() };
-    return { beat, aimed: isOwnCast ? [] : aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
+    /// Ні «Щит», ні кара між ударом і його шкодою не роблять шкоду другим замахом: памʼятаємо саму атаку.
+    if (!isCast && !isAfterAttack(previous, beat)) this.previous = { beat, at: performance.now() };
+    return { beat, aimed: isOwnCast ? [] : aimed, attacker: attacker?.actor ?? null, isFollowUp: isFollowUp(previous, beat), isAddedStrike: isAddedStrike(previous, beat), ruleset: beat.cue?.ruleset ?? attacker?.ruleset ?? "RULES_2014" };
   }
 
   /// Герой спершу доходить, потім бʼє.
