@@ -47,11 +47,12 @@ import { SceneDepth } from "./scene-depth";
 const FLASH_MAPS = 6;
 const SAME_FLASH_PLACE = 0.4;
 const OWN_REACH = 1.1;
+const NEARBY_METERS = 6;
 const FOOT = 0.3048;
 /// Один показ на сцені: коли почався, звідки, куди й на що перетворено подію.
 export type EffectBase = Pick<WorldBase, "stage" | "crew" | "quality" | "isCalm" | "wake">;
 export type EffectShow = {
-  cue: EffectCue; schedule: EffectSchedule; startAt: number; from: Vector3; findPalm: () => Vector3; origin: Vector3; towards: Vector3; center: Vector3; volume: SpellVolume | null; reach: ReachMap | null;
+  cue: EffectCue; schedule: EffectSchedule; startAt: number; from: Vector3; findPalm: () => Vector3; findNearby: () => Vector3[]; origin: Vector3; towards: Vector3; center: Vector3; volume: SpellVolume | null; reach: ReachMap | null;
   marks: readonly { target: EffectTarget | null; point: Vector3; impactAt: number }[];
   palette: EffectPalette; colors: Record<keyof EffectPalette, Color>; roll: () => number; isCalm: boolean;
 };
@@ -269,6 +270,14 @@ export class EffectStage {
   findActor(point: Vector3): CrewActor | null {
     const near = (actor: CrewActor) => Math.hypot(actor.spot.x - point.x, actor.spot.z - point.z) + Math.max(0, Math.abs(actor.spot.y + actor.figure.height / 2 - point.y) - actor.figure.height);
     return this.base.crew.list().filter((actor) => near(actor) < OWN_REACH).sort((left, right) => near(left) - near(right))[0] ?? null;
+  }
+
+  /// Груди всіх, хто стоїть поруч із тим, хто в цій точці, крім нього самого.
+  listNearby(point: Vector3): Vector3[] {
+    const own = this.findActor(point);
+    return this.base.crew.list()
+      .filter((actor) => actor !== own && Math.hypot(actor.spot.x - point.x, actor.spot.z - point.z) < NEARBY_METERS)
+      .map(({ spot, figure }) => spot.clone().setY(spot.y + figure.height * 0.65));
   }
 
   findHead(point: Vector3): Vector3 {
