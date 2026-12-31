@@ -83,25 +83,26 @@ function carveLimb(ctx: CanvasRenderingContext2D, points: readonly (readonly [nu
   }
 }
 
-/// Права рука тильним боком догори, пальці вздовж +x; передпліччя тане у світлі.
+/// Права долоня догори, складена пригорщею, пальці вздовж +x; передпліччя тане.
 export function carveHand(ctx: CanvasRenderingContext2D): void {
-  const sleeve = ctx.createLinearGradient(-1, 0, -0.35, 0);
-  sleeve.addColorStop(0, grey(0.6, 0));
-  sleeve.addColorStop(1, grey(0.6, 1));
+  const sleeve = ctx.createLinearGradient(-1, 0, -0.4, 0);
+  sleeve.addColorStop(0, grey(0.55, 0));
+  sleeve.addColorStop(1, grey(0.55, 1));
   ctx.fillStyle = sleeve;
-  ctx.fillRect(-1, -0.17, 0.75, 0.34);
-  carveLimb(ctx, [[-0.32, -0.14], [-0.02, -0.42], [0.22, -0.47]], [0.24, 0.1], 0.62);
-  ctx.fillStyle = grey(0.7);
+  ctx.fillRect(-1, -0.2, 0.75, 0.4);
+  carveLimb(ctx, [[0.14, 0.27], [0.4, 0.33], [0.5, 0.25]], [0.2, 0.14], 0.72);
+  carveLimb(ctx, [[0.18, -0.27], [0.5, -0.31], [0.62, -0.22]], [0.21, 0.15], 0.8);
+  carveLimb(ctx, [[0.2, 0.1], [0.55, 0.13], [0.68, 0.09]], [0.21, 0.15], 0.88);
+  carveLimb(ctx, [[0.2, -0.09], [0.6, -0.1], [0.74, -0.06]], [0.21, 0.15], 0.96);
+  const cup = ctx.createRadialGradient(0.02, 0, 0.04, -0.04, 0, 0.44);
+  cup.addColorStop(0, grey(0.42));
+  cup.addColorStop(0.55, grey(0.6));
+  cup.addColorStop(1, grey(0.95));
+  ctx.fillStyle = cup;
   ctx.beginPath();
-  ctx.moveTo(-0.38, -0.17);
-  ctx.quadraticCurveTo(-0.1, -0.36, 0.16, -0.31);
-  ctx.quadraticCurveTo(0.24, 0, 0.12, 0.27);
-  ctx.quadraticCurveTo(-0.16, 0.32, -0.38, 0.17);
+  ctx.ellipse(-0.06, 0, 0.42, 0.38, 0, 0, Math.PI * 2);
   ctx.fill();
-  carveLimb(ctx, [[0.12, -0.23], [0.42, -0.29], [0.68, -0.29]], [0.15, 0.09], 0.92);
-  carveLimb(ctx, [[0.16, -0.075], [0.5, -0.09], [0.82, -0.075]], [0.155, 0.095], 1);
-  carveLimb(ctx, [[0.14, 0.08], [0.46, 0.1], [0.74, 0.13]], [0.15, 0.09], 0.94);
-  carveLimb(ctx, [[0.08, 0.215], [0.34, 0.28], [0.54, 0.33]], [0.13, 0.075], 0.86);
+  carveLimb(ctx, [[-0.3, -0.27], [-0.05, -0.55], [0.2, -0.46]], [0.28, 0.16], 0.9);
 }
 
 const CLOAK_TAILS = [[-0.27, -0.33, 0.7], [-0.16, -0.19, 0.88], [-0.05, -0.04, 0.98], [0.06, 0.1, 0.92], [0.17, 0.22, 0.82], [0.27, 0.35, 0.66]] as const;

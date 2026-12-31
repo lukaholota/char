@@ -195,7 +195,7 @@ const layBlown = (wash: Wash): WashDrawer => {
 const layLiquid = (isClear: boolean) => (wash: Wash): WashDrawer => {
   const { palette, lasts, opensMs, field, random } = wash;
   const film = layBlots(wash, isClear ? [palette.edge, palette.body] : [palette.dark, mixColors(palette.dark, palette.edge, 0.7)], isClear ? 0.62 : 0.85, 3);
-  const ripples = scatterField(field, Math.round(Math.min(14, 3 + field.meters)), random, 0.3).map((spot) => ({ ...spot, phase: random(), size: 0.5 + random() * 0.8 }));
+  const ripples = scatterField(field, Math.round(Math.min(14, 3 + field.meters)), random, 0.3).map((spot) => ({ ...spot, phase: random(), size: Math.min(1, field.meters * 0.35) * (0.5 + random() * 0.8) }));
   return (ctx, ms) => {
     film(ctx, ms);
     const kept = smooth(lasts, lasts * 0.65, ms) * smooth(opensMs * 0.5, opensMs, ms);

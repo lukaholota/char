@@ -1,5 +1,5 @@
 import { placeField, METERS_PER_FOOT, type CastField, type CastMark, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
-import type { EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-steps";
+import type { CastPart, EffectStep, EffectStepKind } from "@/rules/world3d/spells/effect-steps";
 import { findStart } from "@/rules/world3d/spells/effect-timing";
 import { smooth, type EffectPalette } from "./effect-brushes";
 
@@ -32,11 +32,18 @@ export function findAnchors({ place, from, at, when }: PlacedStep, show: CastSho
 
 const AIM_RADIUS = 0.75;
 export const AIM_KEY = "aim";
-const HAND_SHARE = 0.92;
+/// Що далі витягнуто руку, то далі від середини фігури зривається сила: палець показує вже за її край.
+const HAND_SHARES: Record<CastPart, number> = { wrist: 0.92, palm: 1.02, finger: 1.12 };
 
 /// Рука заклинача — край його фігури в бік цілі.
-export function findHand({ towards }: CastShow, source: ShownToken): Spot {
-  return { x: source.x + Math.cos(towards) * source.radius * HAND_SHARE, y: source.y + Math.sin(towards) * source.radius * HAND_SHARE };
+export function findHand({ towards, presentation: { castFrom = "wrist" } }: CastShow, source: ShownToken): Spot {
+  const far = source.radius * HAND_SHARES[castFrom];
+  return { x: source.x + Math.cos(towards) * far, y: source.y + Math.sin(towards) * far };
+}
+
+/// Куди летить постріл: у зону закляття або в кожну влучену чи схиблену ціль.
+export function listGoals(step: StepOf<"flight">, show: CastShow): (Spot & { impactAt: number; radius?: number })[] {
+  return show.field ? [{ ...(show.field.shape === "circle" ? show.field.centre : show.field.origin), impactAt: show.schedule.impact }] : listMarks(show, step.when);
 }
 
 /// Постановка міряна тілом людини, а фігура на мапі займає цілу клітинку.

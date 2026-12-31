@@ -3,7 +3,8 @@ import { createRandom } from "@/rules/map-effects";
 import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
 import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+import { paintStream } from "./paint-stream";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listGoals, listHotColors, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 
@@ -30,9 +31,10 @@ const TRAIL_PARTS = 16;
 
 /// Кожен постріл летить своїм шляхом; хвіст тане від початку, коли голова вже влучила.
 export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
+  const { head: look } = step;
+  if (look === "stream") return paintStream(step, show, seed);
   if (!show.source) return [];
-  const start = findHand(show, show.source), palette = show.presentation.palette;
-  const goals = show.field ? [{ ...(show.field.shape === "circle" ? show.field.centre : show.field.origin), impactAt: show.schedule.impact }] : listMarks(show, step.when);
+  const start = findHand(show, show.source), palette = show.presentation.palette, goals = listGoals(step, show);
   return goals.map((goal, index): Painting => {
     const flightMs = Math.max(60, findFlightMs(step, measure(show.source!, goal))), findPoint = planPath(step, start, goal, index - (goals.length - 1) / 2, seed + index);
     const width = step.width * 1.45, lasts = flightMs + step.tailMs;
@@ -46,7 +48,7 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
         const before = findPoint(Math.max(0, flown - 0.04)), angle = Math.atan2(head.y - before.y, head.x - before.x);
         if (step.path === "arc") drawShade(ctx, { x: head.x, y: mix(start.y, goal.y, flown) }, width * 5, "#000000", 0.35);
         if (step.carries) drawChip(ctx, step.carries.chip, { ...head, angle: angle + ms / 90, size: step.carries.size * 2.2 }, palette);
-        else HEADS[step.head](ctx, head, angle, widenThin(ctx, width, 3), ms, palette);
+        else HEADS[look](ctx, head, angle, widenThin(ctx, width, 3), ms, palette);
       },
     };
   });
@@ -101,7 +103,7 @@ function drawBlackTip(ctx: CanvasRenderingContext2D, spot: Spot, angle: number, 
 }
 
 type HeadDrawer = (ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, palette: EffectPalette) => void;
-const HEADS: Record<StepOf<"flight">["head"], HeadDrawer> = {
+const HEADS: Record<Exclude<StepOf<"flight">["head"], "stream">, HeadDrawer> = {
   flame: (ctx, spot, angle, width, ms, palette) => {
     const hot = listHotColors(palette);
     drawGlow(ctx, spot, width * 11, palette.edge, 0.7);
