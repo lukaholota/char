@@ -4,7 +4,7 @@ import { paintCircles, paintFacet, paintSeam, paintSlash, paintSpirits, paintSyl
 import { paintCloud } from "./paint-clouds";
 import { paintBeam, paintFlash, paintFlight, paintGather, paintSparks, paintVortex } from "./paint-energy";
 import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paintWash } from "./paint-ground";
-import type { Painting, StepOf, StepPainter } from "./painting";
+import type { Painting, StepPainter } from "./painting";
 
 /// Пласкі піктограми власник відхилив: на мапі їх немає, доки постановка не дасть справжніх речей.
 type SkippedKind = "figure";

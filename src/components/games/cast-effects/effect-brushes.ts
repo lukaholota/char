@@ -22,7 +22,7 @@ export const smooth = (from: number, to: number, value: number) => {
 };
 export const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
-function buildNoise(seed: number): (x: number, y: number) => number {
+export function buildNoise(seed: number): (x: number, y: number) => number {
   const random = createRandom(seed);
   const lattice = Float32Array.from({ length: 4096 }, random);
   const at = (x: number, y: number) => lattice[((y & 63) << 6) | (x & 63)];
@@ -105,7 +105,7 @@ export function mixColors(from: string, to: string, share: number): string {
   return `#${first.map((channel, index) => Math.round(mix(channel, second[index], share)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-function buildRamp(colors: readonly string[]): Uint8Array {
+export function buildRamp(colors: readonly string[]): Uint8Array {
   const stops = colors.map(readHex);
   const ramp = new Uint8Array(256 * 3);
   for (let step = 0; step < 256; step++) {

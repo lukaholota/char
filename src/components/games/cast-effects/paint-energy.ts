@@ -214,12 +214,12 @@ const BEAMS: Record<StepOf<"beam">["path"], (ctx: CanvasRenderingContext2D, shot
 const CHANNEL_KINK_METERS = 1.7;
 /// Прямий канал із дрібним різким зламом: здаля пряма, зблизька зигзаг.
 function buildChannel(start: Spot, goal: Spot, seed: number): Spot[] {
-  const random = createRandom(seed), length = measure(start, goal), parts = Math.max(1, Math.round(length / CHANNEL_KINK_METERS)), aside = Math.min(0.42, length * 0.05);
+  const random = createRandom(seed), length = measure(start, goal), parts = Math.max(1, Math.round(length / CHANNEL_KINK_METERS)), aside = Math.min(0.2, length * 0.03);
   const knots = Array.from({ length: parts + 1 }, (_, part) => {
     const share = part / parts, away = part === 0 || part === parts ? 0 : (random() - 0.5) * 2 * aside;
     return { x: mix(start.x, goal.x, share) - (goal.y - start.y) / length * away, y: mix(start.y, goal.y, share) + (goal.x - start.x) / length * away };
   });
-  return knots.slice(1).flatMap((knot, part) => buildBolt(knots[part], knot, seed + part * 7, 0.2, 3).slice(part ? 1 : 0));
+  return knots.slice(1).flatMap((knot, part) => buildBolt(knots[part], knot, seed + part * 7, 0.13, 3).slice(part ? 1 : 0));
 }
 
 function twistLine(start: Spot, goal: Spot, phase: number, spread: number, reach: number): Spot[] {
@@ -282,10 +282,22 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, share), angle: mote.turn + share * 5, size: Math.max(0.13, step.size * 2.4) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, palette);
         return;
       }
-      drawStreaks(ctx, flying.map(({ mote, share }) => ({ ...shortenStreak(place(mote, Math.max(0, share - (step.form === "rise" ? 0.17 : 0.07))), place(mote, share)), share })), Math.min(0.05, Math.max(0.03, step.size * 1.1)), palette[step.tint], palette);
+      if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
+      drawStreaks(ctx, flying.map(({ mote, share }) => ({ ...shortenStreak(place(mote, Math.max(0, share - 0.07)), place(mote, share)), share })), Math.min(0.05, Math.max(0.03, step.size * 1.1)), palette[step.tint], palette);
     },
   };
 });
+
+/// Те, що повільно здіймається, світиться м’якою цяткою, а не рискою.
+function drawMotes(ctx: CanvasRenderingContext2D, motes: readonly (Spot & { share: number; size: number })[], size: number, tint: string, palette: EffectPalette): void {
+  const across = widenThin(ctx, Math.max(0.13, size * 5), 7);
+  for (const { share, size: own, ...spot } of motes) {
+    const alpha = smooth(0, 0.15, share) * smooth(1, 0.55, share);
+    drawGlow(ctx, spot, across * own * 1.7, palette.edge, alpha * 0.7);
+    drawGlow(ctx, spot, across * own * 0.8, tint, alpha);
+    drawGlow(ctx, spot, across * own * 0.4, palette.core, alpha);
+  }
+}
 
 /// Іскри одного віку малюються одним шляхом: сотня іскор коштує як три лінії.
 const LONGEST_STREAK = 0.6;
@@ -317,6 +329,7 @@ function drawStreaks(ctx: CanvasRenderingContext2D, streaks: readonly { from: Sp
 }
 
 const VORTEX_ARMS = 5;
+const WISP_SPOTS = [0.12, 0.28, 0.44, 0.6, 0.76, 0.92];
 
 /// Вир: рукави пари закручуються в точку або розкручуються з неї.
 export const paintVortex: StepPainter<"vortex"> = (step, show) => findAnchors(step, show).map((anchor) => {
@@ -330,11 +343,11 @@ export const paintVortex: StepPainter<"vortex"> = (step, show) => findAnchors(st
         const angle = arm / VORTEX_ARMS * FULL_TURN + step.turn * (along * 2.4 + share * 5), far = wide * (0.12 + along * 0.88);
         return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far, angle };
       };
-      for (let arm = 0; arm < VORTEX_ARMS; arm++) for (const along of [0.35, 0.6, 0.85]) {
-        const spot = findArm(arm, along);
-        stampSprite(ctx, findSprite("mist", arm, vapour), { ...spot, size: wide * (0.5 + along * 0.55), stretch: 0.42, angle: spot.angle + Math.PI / 2, alpha: 0.72 * shown });
+      drawShade(ctx, anchor, wide * 1.9, palette.dark, 0.4 * shown);
+      for (let arm = 0; arm < VORTEX_ARMS; arm++) for (const along of WISP_SPOTS) {
+        const spot = findArm(arm, along), ahead = findArm(arm, along + 0.08);
+        stampSprite(ctx, findSprite("mist", arm + along * 10, vapour), { ...spot, size: wide * (0.34 + along * 0.42), stretch: 0.36, angle: Math.atan2(ahead.y - spot.y, ahead.x - spot.x), alpha: 0.85 * shown * (1.1 - along * 0.5) });
       }
-      strokeGlowLine(ctx, Array.from({ length: VORTEX_ARMS }, (_, arm) => Array.from({ length: 12 }, (_, part) => findArm(arm + 0.4, part / 11))), { width: widenThin(ctx, 0.03, 1), palette, alpha: 0.55 * shown });
     },
   };
 });

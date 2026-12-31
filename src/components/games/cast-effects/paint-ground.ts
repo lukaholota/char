@@ -62,9 +62,9 @@ const layScorch = (wash: Wash): WashDrawer => {
 const layFrost = (wash: Wash): WashDrawer => {
   const { field, palette, random, opensMs, lasts } = wash, rime = layBlots(wash, [palette.edge, palette.body, palette.core], 0.5, 2.4);
   const outwards = (spot: Spot) => Math.atan2(spot.y - field.origin.y, spot.x - field.origin.x);
-  const ferns = scatterField(field, Math.round(Math.min(150, 20 + measureArea(field) * 1.6)), random, 0.2).map((spot) => {
-    const angle = outwards(spot) + (random() - 0.5) * 1.5, length = 0.45 + random() * 0.95;
-    const barbs = [0.3, 0.5, 0.7].flatMap((along) => [-1, 1].map((side) => ({ along, angle: angle + side * 0.95, length: length * (1 - along) * 0.6 })));
+  const ferns = scatterField(field, Math.round(Math.min(210, 24 + measureArea(field) * 2.2)), random, 0.2).map((spot) => {
+    const angle = outwards(spot) + (random() - 0.5) * 1.5, length = 0.25 + random() ** 2 * 0.95;
+    const barbs = [0.18, 0.34, 0.5, 0.66, 0.82].flatMap((along) => [-1, 1].map((side) => ({ along: along + side * 0.03, angle: angle + side * (0.75 + random() * 0.3), length: length * (1.05 - along) * (0.3 + random() * 0.3) })));
     return { ...spot, angle, length, barbs, bornAt: opensMs * findFrontTime(spot.share) };
   });
   return (ctx, ms) => {
@@ -84,10 +84,10 @@ const layFrost = (wash: Wash): WashDrawer => {
       }
     }
     const kept = smooth(lasts, lasts * 0.62, ms);
-    for (const [color, px, alpha] of [[palette.dark, 3, 0.35], [palette.core, 1.3, 0.95]] as const) {
+    for (const [color, px, alpha] of [[palette.dark, 2, 0.25], [palette.core, 0.8, 0.8]] as const) {
       ctx.strokeStyle = color;
       ctx.globalAlpha = alpha * kept;
-      ctx.lineWidth = widenThin(ctx, 0.03, px);
+      ctx.lineWidth = widenThin(ctx, 0.018, px);
       ctx.stroke();
     }
     ctx.restore();
@@ -147,7 +147,7 @@ const layCracks = (wash: Wash): WashDrawer => {
   const cracks = scatterField(field, count, random, reach).flatMap((spot) => spreadCracks({ ...wash, field: placeField({ shape: "circle", sizeFeet: reach / METERS_PER_FOOT, angle: 0 }, spot) }, 4, reach).map((crack) => ({ ...crack, bornAt: crack.bornAt + opensMs * 3 * findFrontTime(spot.share) })));
   return (ctx, ms) => {
     const kept = smooth(lasts, lasts * 0.5, ms), heat = smooth(lasts * 0.2, 0, ms);
-    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.05, 1.8, 0.16 * kept], ["#120d0b", 0.035, 1.2, 0.7 * kept], [palette.body, 0.04, 1.2, 0.5 * heat, true]]);
+    strokeGrown(ctx, cracks, ms, opensMs, [["#e6d6bd", 0.05, 1.8, 0.16 * kept], ["#120d0b", 0.03, 1, 0.45 * kept], [palette.body, 0.04, 1.2, 0.5 * heat, true]]);
   };
 };
 
@@ -276,6 +276,7 @@ export const paintStrands: StepPainter<"strands"> = (step, show, seed) => findAn
 
 const WEB_ANCHORS_MS = 520;
 const WEB_FILLS_MS = 1300;
+const THREAD_LIFT = 0.05;
 
 /// Спершу опорні нитки від середини до країв, тоді між ними виток за витком затягується павутина.
 function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPalette, random: () => number): WashDrawer {
@@ -290,18 +291,22 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
   const at = (spoke: number, share: number) => ({ x: mix(hub.x, ends[spoke % spokes].x, share), y: mix(hub.y, ends[spoke % spokes].y, share) });
   const veil = scatterField(field, 26, random, 0.8).map((spot) => ({ ...spot, turn: random() * 6, variant: Math.floor(random() * 4) }));
   const strokeThread = (ctx: CanvasRenderingContext2D, meters: number, px: number, alpha: number) => {
-    ctx.lineWidth = widenThin(ctx, meters * 2.4, px * 2.6);
-    ctx.strokeStyle = palette.dark;
-    ctx.globalAlpha = alpha * 0.4;
-    ctx.stroke();
+    const sheen = ctx.createRadialGradient(hub.x, hub.y, 0, hub.x, hub.y, reach * 1.3);
+    [palette.core, palette.edge, palette.core, palette.body].forEach((color, index) => sheen.addColorStop(index / 3, color));
     ctx.lineWidth = widenThin(ctx, meters, px);
-    ctx.strokeStyle = palette.core;
+    ctx.save();
+    ctx.translate(THREAD_LIFT, THREAD_LIFT * 1.4);
+    ctx.strokeStyle = "#0c0d10";
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = sheen;
     ctx.globalAlpha = alpha;
     ctx.stroke();
   };
   return (ctx, ms) => {
     const kept = smooth(step.lasts, step.lasts - 700, ms), filled = (ms - WEB_ANCHORS_MS * 0.8) / WEB_FILLS_MS * rounds * spokes;
-    for (const spot of veil) stampSprite(ctx, findSprite("mist", spot.variant, [palette.edge, palette.core]), { ...spot, size: field.width * 0.36, angle: spot.turn, alpha: 0.34 * kept * smooth(WEB_ANCHORS_MS + spot.share * WEB_FILLS_MS, WEB_ANCHORS_MS + 500 + spot.share * WEB_FILLS_MS, ms) });
+    for (const spot of veil) stampSprite(ctx, findSprite("mist", spot.variant, [palette.edge, palette.core]), { ...spot, size: field.width * 0.36, angle: spot.turn, alpha: 0.5 * kept * smooth(WEB_ANCHORS_MS + spot.share * WEB_FILLS_MS, WEB_ANCHORS_MS + 500 + spot.share * WEB_FILLS_MS, ms) });
     ctx.save();
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -311,7 +316,7 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
       ctx.moveTo(hub.x, hub.y);
       ctx.lineTo(mix(hub.x, end.x, grown), mix(hub.y, end.y, grown));
     });
-    strokeThread(ctx, step.width * 2.2, 2, kept);
+    strokeThread(ctx, step.width * 1.7, 1.5, kept);
     ctx.beginPath();
     for (let index = 0; index < Math.min(filled, sags.length); index++) {
       if (skips[index]) continue;
@@ -320,7 +325,7 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
       ctx.moveTo(from.x, from.y);
       ctx.quadraticCurveTo(mix(hub.x, (from.x + to.x) / 2, pull), mix(hub.y, (from.y + to.y) / 2, pull), to.x, to.y);
     }
-    strokeThread(ctx, step.width, 1.1, kept * 0.9);
+    strokeThread(ctx, step.width * 0.7, 0.8, kept * 0.85);
     ctx.restore();
   };
 }

@@ -2,6 +2,7 @@ import { measure, turnPoint, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { AIM_KEY, easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findStepField, listHotColors, widenThin, type Anchor, type PaintLayer, type StepOf, type StepPainter } from "./painting";
+import { carveGuardian, carveHand, moldFigure } from "./molded";
 
 const FULL_TURN = Math.PI * 2;
 const onArc = ({ x, y }: Spot, radius: number, angle: number): Spot => ({ x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius });
@@ -88,29 +89,11 @@ export const paintWeave: StepPainter<"weave"> = (step, show, seed) => {
   }];
 };
 
-const FINGERS = [[0.42, -0.3, 0.5, -0.16], [0.5, -0.1, 0.62, -0.05], [0.48, 0.11, 0.58, 0.05], [0.4, 0.3, 0.46, 0.17], [-0.02, -0.42, 0.42, -0.85]] as const;
-
 /// Долоня зі світла: рука цілителя, що лежить над швом і йде вздовж нього.
-function drawPalm(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, palette: EffectPalette, alpha: number): void {
-  ctx.save();
-  ctx.translate(x - Math.cos(angle) * size * 0.35, y - Math.sin(angle) * size * 0.35);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, size * 0.5, size * 0.42, 0, 0, FULL_TURN);
-  for (const [along, across, long, turn] of FINGERS) {
-    const middle = { x: (along + Math.cos(turn) * long / 2) * size, y: (across + Math.sin(turn) * long / 2) * size };
-    ctx.moveTo(middle.x, middle.y);
-    ctx.ellipse(middle.x, middle.y, size * long / 2, size * 0.1, turn, 0, FULL_TURN);
-  }
-  ctx.shadowColor = palette.edge;
-  ctx.shadowBlur = 14;
-  ctx.lineWidth = widenThin(ctx, size * 0.07, 2);
-  ctx.strokeStyle = palette.dark;
-  ctx.globalAlpha *= alpha * 0.8;
-  ctx.stroke();
-  ctx.fillStyle = mixColors(palette.body, palette.core, 0.6);
-  ctx.fill();
-  ctx.restore();
+function drawPalm(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, { dark, edge, body, core }: EffectPalette, alpha: number): void {
+  const hand = moldFigure({ name: "hand", carve: carveHand, colors: [mixColors(edge, dark, 0.7), edge, body, core], heart: 0.72 });
+  drawShade(ctx, { x: x + size * 0.06, y: y + size * 0.1 }, size * 1.5, dark, 0.45 * alpha);
+  stampSprite(ctx, hand, { x: x - Math.cos(angle) * size * 0.2, y: y - Math.sin(angle) * size * 0.2, size: size * 2, angle, alpha });
 }
 
 /// Теплий шов: розхил світла стягується стібок за стібком слідом за долонею.
@@ -145,7 +128,7 @@ export const paintSeam: StepPainter<"seam"> = (step, show) => findAnchors({ ...s
       drawGlow(ctx, palm, length * 0.8, palette.edge, 0.35 * shown);
       ctx.restore();
       const turned = turnPoint(palm.x, palm.y, tilt);
-      drawPalm(ctx, { x: anchor.x + turned.x, y: anchor.y + turned.y, angle: show.towards, size: anchor.radius * 0.78 }, palette, shown);
+      drawPalm(ctx, { x: anchor.x + turned.x, y: anchor.y + turned.y, angle: show.towards, size: anchor.radius * 0.95 }, palette, shown);
     },
   };
 });
@@ -169,47 +152,19 @@ export const paintSpirits: StepPainter<"spirits"> = (step, show, seed) => findAn
 });
 
 function drawSpirit(ctx: CanvasRenderingContext2D, { x, y, angle, size }: Spot & { angle: number; size: number }, palette: EffectPalette, alpha: number, ms: number): void {
-  const robe = [palette.edge, palette.body, palette.core];
+  const { dark, edge, body, core } = palette, robe = [edge, body, core];
+  const guardian = moldFigure({ name: "guardian", carve: carveGuardian, colors: [dark, edge, body, core], heart: 0.85 });
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.globalAlpha *= alpha;
-  drawShade(ctx, { x: -size * 0.2, y: size * 0.05 }, size * 1.7, palette.dark, 0.6);
-  drawGlow(ctx, { x: 0, y: 0 }, size * 1.8, palette.edge, 0.35);
-  for (const [back, wide, turn] of [[0.5, 1, 0.14], [0.34, 1.15, -0.12], [0.16, 1, 0.04]] as const) {
-    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -size * back, y: Math.sin(ms / 260 + back * 5) * size * 0.05, size: size * 1.05, stretch: wide, angle: Math.PI + turn, alpha: 0.7 });
+  drawShade(ctx, { x: -size * 0.12, y: size * 0.06 }, size * 1.5, mixColors(dark, "#000000", 0.5), 0.6);
+  drawGlow(ctx, { x: 0, y: 0 }, size * 1.7, edge, 0.4);
+  for (const [back, wide, turn] of [[0.55, 0.8, 0.12], [0.42, 0.95, -0.1]] as const) {
+    stampSprite(ctx, findSprite("tongue", back * 10, robe), { x: -size * back, y: Math.sin(ms / 260 + back * 5) * size * 0.07, size: size * 0.95, stretch: wide, angle: Math.PI + turn + Math.sin(ms / 340 + back * 9) * 0.08, alpha: 0.3 });
   }
-  const shade = mixColors(palette.edge, palette.dark, 0.55), fillShape = (color: string, corners: readonly (readonly [number, number])[]) => {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(corners[0][0] * size, corners[0][1] * size);
-    for (let index = 1; index < corners.length; index += 2) ctx.quadraticCurveTo(corners[index][0] * size, corners[index][1] * size, corners[index + 1][0] * size, corners[index + 1][1] * size);
-    ctx.fill();
-  };
-  const outline = (color: string, wide: number, alphaShare: number, points: readonly (readonly [number, number])[]) => {
-    ctx.save();
-    ctx.globalAlpha *= alphaShare;
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = wide * size;
-    ctx.beginPath();
-    tracePath(ctx, points.map(([along, across]) => ({ x: along * size, y: across * size })));
-    ctx.stroke();
-    ctx.restore();
-  };
-  strokeGlowLine(ctx, [[{ x: -size * 0.3, y: size * 0.3 }, { x: size * 0.62, y: size * 0.24 }]], { width: widenThin(ctx, 0.026, 1.1), palette });
-  fillShape(palette.core, [[0.58, 0.2], [0.68, 0.22], [0.82, 0.232], [0.68, 0.25], [0.58, 0.28]]);
-  /// Наплічники, руки до списа й щита, шолом із гребенем.
-  outline(shade, 0.17, 0.75, [[-0.03, -0.2], [0, 0], [-0.03, 0.2]]);
-  outline(palette.body, 0.12, 1, [[-0.03, -0.2], [0, 0], [-0.03, 0.2]]);
-  outline(palette.body, 0.055, 1, [[-0.02, 0.24], [0.1, 0.31], [0.2, 0.265]]);
-  outline(palette.body, 0.055, 1, [[-0.02, -0.24], [0.1, -0.27], [0.18, -0.2]]);
-  outline(shade, 0.09, 0.8, [[0.13, -0.33], [0.21, -0.26], [0.23, -0.17], [0.21, -0.07]]);
-  outline(palette.core, 0.05, 1, [[0.13, -0.33], [0.21, -0.26], [0.23, -0.17], [0.21, -0.07]]);
-  outline(shade, 0.25, 0.8, [[0.02, 0], [0.021, 0]]);
-  outline(palette.body, 0.2, 1, [[0.02, 0], [0.021, 0]]);
-  outline(palette.core, 0.045, 1, [[-0.12, 0], [0.09, 0]]);
-  outline(shade, 0.022, 0.9, [[0.1, -0.055], [0.115, 0], [0.1, 0.055]]);
+  stampSprite(ctx, guardian, { x: 0, y: 0, size: size * 1.35, alpha: 0.92 + Math.sin(ms / 210) * 0.08 });
+  strokeGlowLine(ctx, [[{ x: -size * 0.28, y: size * 0.28 }, { x: size * 0.6, y: size * 0.22 }]], { width: widenThin(ctx, 0.018, 0.8), palette, alpha: 0.75 });
   ctx.restore();
 }
 
