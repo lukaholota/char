@@ -53,8 +53,8 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     wind("front", "source", 3, 5.5, 0.35, 1300, { to: 1, tint: "edge", opensMs: 800 }),
     drape("cloth", "upright", "targets", 1.1, 1.3, 1200, { at: 600, motion: "sweep", bend: 3.4, opacity: 0.45, tint: "edge", trim: "dark" }),
     ...(["source", "targets"] as const).map((place, index): EffectStep =>
-      overgrow("whole", "weapon", 1, 3000 - index * 300, { at: 250 + index * 300, place, course: "up", glow: 1, opensMs: 900, matter: "metal" })),
-    figure("glint", "targets", 0.46, 1900, { at: 800, shift: [0.27, 0.22, -0.05], tint: "body" }),
+      overgrow("whole", "weapon", 1, 4000 - index * 300, { at: 250 + index * 300, place, course: "up", glow: 1, opensMs: 900, matter: "metal" })),
+    ...[800, 2100].map((at) => figure("glint", "targets", 0.46, 2000, { at, shift: [0.27, 0.22, -0.05], tint: "body" })),
   ], [say("radiant-hit", "source", 0.55), say("veil-fall", "center", 0.6, { at: 250 })]),
   "earth-tremor": present("burst", TREMOR, [
     gather(0.16, 12),

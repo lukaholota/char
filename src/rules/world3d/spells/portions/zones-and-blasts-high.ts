@@ -1,7 +1,7 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
 import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, whirl, fume, circle, figure } from "../presentation-parts";
 
-const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
+const BLACKSTAR = paint("#8a7ab0", "#120e1c", "#07050c", "#000000");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
 const DELERIUM = paint("#f8e4ff", "#c46cf0", "#7a28b8", "#240a38");
 const FAULT = paint("#f0dcb8", "#b08858", "#6e4a2a", "#1e1208");
@@ -9,11 +9,11 @@ const SMOULDER = paint("#ffd890", "#b8420e", "#2a1c18", "#0c0908");
 const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
 const VITRIOL = paint("#b7c68c", "#6f8a55", "#3a5030", "#141f12");
-const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
+const ABYSS = paint("#c2a468", "#5c4a38", "#140f1c", "#020104");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a8070", "#3a342c");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
 const WEIGHTLESS = paint("#e8fff4", "#b8aa8c", "#8a7a60", "#1e3028");
-const TERROR = paint("#e8e0f0", "#7a5a86", "#8a1830", "#0a0408");
+const TERROR = paint("#e8e0f0", "#7a5a86", "#241a2a", "#0a0408");
 const CYCLONE = paint("#fbfdff", "#c8ccc4", "#988a68", "#3c362a");
 const WITHERING = paint("#d8f2ff", "#5ab0e8", "#b88a50", "#4a2c14");
 const OSSUARY = paint("#e6dcc0", "#6a6258", "#262224", "#050406");
@@ -45,12 +45,13 @@ const CROWN = [[0, 0, 2], [0.4, 0.14, 1.3], [-0.4, -0.18, 0.9]] as const;
 const HOVERING = [[1.2, -0.6, 1.2, 0.6], [2.4, 1.4, 0.6, 0.35], [1.8, 2.7, 2.1, 0.5], [0.6, 0.9, 2.6, 0.3], [2.2, -2.2, 1.6, 0.75]] as const;
 
 export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "dark-star": buildZone(BLACKSTAR, "necrotic-hit", [
-    drape("murk", "dome", "center", 7.5, 3.4, 5200, { motion: "rise", opacity: 0.7, tint: "dark", trim: "body" }),
-    drape("murk", "dome", "center", 4.6, 2.4, 4600, { at: 500, motion: "rise", opacity: 0.6, tint: "dark", trim: "dark" }),
-    ...[300, 1500, 2700].map((at) => toss("grain", "center", "inward", 45, 3, 0.06, { at, lasts: 2400, pull: 2.4, tint: "core" })),
-    leave("scorch", "center", null, 5000, 1200),
-  ]),
+  "dark-star": present("zone", BLACKSTAR, [
+    gather(0.16, 14),
+    ...([[9, 3.6, 0], [6.4, 3, 550], [3.8, 2.4, 1100]] as const).map(([width, height, at]) =>
+      drape("murk", "dome", "center", width, height, 5200 - at, { at, motion: "fall", opacity: 0.3, tint: "dark", trim: "dark" })),
+    { ...leave("scorch", "center", null, 4500, 300), at: 700 },
+    ...[300, 1600, 2900].map((at) => toss("grain", "center", "inward", 30, 1.6, 0.045, { at, lasts: 2400, pull: 1.6, tint: "core" })),
+  ], [say("veil-fall", "center", 0.45)], 240),
   "delayed-blast-fireball": present("burst", EMBERBEAD, [
     gather(0.2, 18),
     { kind: "flight", from: "flight", at: 0, path: "arc", head: "flame", width: 0.05, tailMs: 260, metersPerSecond: 30, minMs: 220, maxMs: 420, gapMs: 0 },
@@ -74,7 +75,6 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     ]),
     ...flashAt([420, 740, 1060, 1380], 3, 6),
     ...[420, 740, 1060, 1380].map((at) => toss("shard", "center", "ball", 28, 6, 0.18, { at, lasts: 900, pull: 7, tint: "edge" })),
-    { kind: "crystals", from: "impact", at: 1200, lasts: 2400, opensMs: 500, amount: 20, size: 0.55, meters: 3, breaks: true },
     { ...leave("scorch", "center", 1.6, 2600, 500), at: 1060 },
     leave("cracks", "center", 5, 3200, 800),
     onHit(burst("targets", "ball", 20, 3.4, { at: 700, tint: "core" })),
@@ -110,14 +110,18 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     react("shake", 0.35, 1400, { at: 1200 }),
   ]),
   "ravenous-void": buildZone(ABYSS, "force-hit", [
-    prop("orb", "shadow", "center", "ground", 1.1, 5600, { lift: 0.35, opensMs: 900, tint: "dark", trim: "dark" }),
-    drape("murk", "dome", "center", 1.9, 1.7, 5400, { at: 300, motion: "rise", opacity: 0.75, tint: "dark", trim: "core" }),
-    leave("cracks", "center", 4.5, 5600, 700),
-    ...[0, 1100, 2200, 3300].map((at) => toss("shard", "center", "inward", 40, 4, 0.17, { at, lasts: 2400, pull: 3.2, tint: "body" })),
-    ...[400, 1600, 2800].map((at) => toss("grain", "center", "inward", 45, 4, 0.07, { at, lasts: 2400, pull: 2.6, tint: "core" })),
-    puff("murk", "center", 2.4, 5200, 900, { strength: 0.2, swirl: -3 }),
-    react("shake", 0.8, 3600, { at: 700 }),
-    { ...lightUp("center", 1.2, 6, 2400), at: 600 },
+    prop("orb", "shadow", "center", "ground", 1.05, 4300, { lift: 0.65, opensMs: 900, tint: "dark", trim: "dark" }),
+    prop("orb", "shadow", "center", "ground", 0.42, 900, { at: 3900, lift: 0.9, motion: "close", opensMs: 800, tint: "dark", trim: "dark" }),
+    prop("orb", "shadow", "center", "ground", 0.08, 900, { at: 4100, lift: 1.15, motion: "close", opensMs: 800, tint: "dark", trim: "dark" }),
+    puff("murk", "center", 2.1, 4900, 900, { strength: 1, swirl: -3, tall: 2.3 }),
+    swarm("debris", "center", 60, 0.07, 4400, { course: "funnel", meters: 3.5, height: 1.6, tint: "body", opensMs: 900 }),
+    ...[0, 800, 1600, 2400].map((at) => toss("blade", "center", "inward", 28, 3.5, 0.13, { at, lasts: 2200, pull: 3, tint: "core" })),
+    ...[300, 1500, 2700].map((at) => toss("grain", "center", "inward", 35, 4, 0.07, { at, lasts: 2200, pull: 2.6, tint: "body" })),
+    toss("grain", "center", "ball", 40, 6.5, 0.08, { at: 4900, lasts: 800, pull: 3, tint: "body" }),
+    burst("center", "ball", 36, 6, { at: 4900, lasts: 600, tint: "core" }),
+    { ...leave("dust", "center", 4, 1400, 350), at: 4900 },
+    react("lift", 0.35, 3400, { at: 900 }),
+    { ...lightUp("center", 0.8, 6, 500), at: 4900 },
   ]),
   "reverse-gravity": buildZone(LEVITY, "weave-hum", [
     react("lift", 1, 3200, { at: 300 }),
@@ -151,7 +155,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ]),
   weird: buildZone(TERROR, "psychic-hit", [
     puff("murk", "targets", 1, 4600, 900, { strength: 0.3, swirl: -1.8 }),
-    { kind: "veil", from: "impact", at: 300, lasts: 3600 },
+    overgrow("whole", "body", 0.8, 3800, { at: 300, matter: "skin", opensMs: 800 }),
+    puff("murk", "targets", 1.2, 1500, 500, { at: 3000, strength: 0.4 }),
     leave("scorch", "targets", 1.4, 4400, 700),
     summon("spider", "smoke", "targets", 1.5, 3400, { at: 700, aside: -0.9, ahead: -0.4, opensMs: 1500 }),
     summon("wolf", "smoke", "targets", 1.6, 2800, { at: 1500, aside: 0.9, ahead: -0.4, opensMs: 1300 }),
