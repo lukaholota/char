@@ -1,5 +1,6 @@
-import { MathUtils, Vector3, Vector4 } from "three";
-import type { CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, WashStep } from "@/rules/world3d/spells/effect-steps";
+import { CubicBezierCurve3, MathUtils, Vector3, Vector4 } from "three";
+import type { CloudLook, CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, VolumeLook, WashStep } from "@/rules/world3d/spells/effect-steps";
+import { findCrossingMs } from "@/rules/world3d/spells/effect-timing";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -11,10 +12,14 @@ import { drawFigure } from "./stage-figures";
 import { blowStream, burnTongues } from "./stage-flames";
 import { pourLiquid, throwDrops } from "./stage-liquids";
 import { growPlants } from "./stage-plants";
+import { fastenPlates } from "./stage-plates";
+import { placeProps } from "./stage-props";
+import { startleBody } from "./stage-reactions";
 import { inscribeSigns } from "./stage-signs";
 import { tearRift } from "./stage-rifts";
 import { changeSkin } from "./stage-skins";
-import { listSpots } from "./stage-spots";
+import { isWanted, listSpots } from "./stage-spots";
+import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
 import { raiseStructure } from "./stage-structures";
@@ -28,6 +33,7 @@ const BUILDERS: Builders = {
   gather: gatherPower, flight: launchFlight, cloud: openCloud, sparks: scatterSparks, wash: washSurfaces, flash: lightFlash,
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
+  prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
   rift: tearRift, structure: raiseStructure, body: raiseBody,
 };
@@ -39,10 +45,15 @@ export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show:
 const CURVE_POINTS = ["iA", "iB", "iC", "iD"] as const;
 /// Рука ще йде вгору, тож сяйво тримається долоні, а не місця, де вона була.
 function gatherPower(stage: EffectStage, { from, findPalm, startAt, colors, roll, isCalm }: EffectShow, step: GatherStep) {
-  const { sparks, ribbons } = stage;
+  const { sparks, ribbons, flash } = stage;
   const lasts = step.lasts / 1000;
   const bornAt = startAt + step.at / 1000;
-  const orb = ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt, travel: 0, lasts, seed: roll(), width: step.size, jag: 0, dark: 0, glow: 2.4 }, colors.core, colors.body);
+  const orb = ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt, travel: 0, lasts, seed: roll(), width: step.size, jag: 0, dark: 0, glow: 2.2 }, colors.core, colors.body);
+  const light = { at: from.clone(), color: colors.body, meters: 0.9 + step.size * 4, reach: flash.openReach };
+  if (step.size > QUIET_CHARGE) {
+    flash.add({ ...light, strength: PALM_LIGHT * 0.4, bornAt: bornAt + lasts * 0.3, lasts: lasts * 2 });
+    flash.add({ ...light, strength: PALM_LIGHT, bornAt: bornAt + lasts * 0.9, lasts: 0.35 });
+  }
   const release = isCalm ? [] : [releasePower(stage, { from, colors, roll }, step.size, bornAt + lasts)];
   stage.follow({ until: bornAt + lasts + RELEASE_SECONDS, step: () => { const { x, y, z } = findPalm(); [orb, ...release].forEach((drawn) => CURVE_POINTS.forEach((point) => ribbons.move(drawn, point, x, y, z))); } });
   for (let index = 0; index < step.motes; index += 1) {
@@ -52,34 +63,71 @@ function gatherPower(stage: EffectStage, { from, findPalm, startAt, colors, roll
   }
 }
 
-const RELEASE_SECONDS = 0.14;
-/// Заряд не гасне, а зривається з долоні: спалах сфери й віяло іскор.
+const PALM_LIGHT = 3.2;
+/// Малий заряд тихих заклинань (невидимість) одягу не освітлює.
+const QUIET_CHARGE = 0.12;
+const RELEASE_SECONDS = 0.18;
+/// Заряд не гасне, а зривається з долоні: рваний спалах і віяло жарин.
 function releasePower({ sparks, ribbons }: EffectStage, { from, colors, roll }: Pick<EffectShow, "from" | "colors" | "roll">, size: number, at: number) {
   for (let index = 0; index < 14; index += 1) {
     const [x, y, z] = listBall(roll);
     const speed = 1.4 + roll() * 2.2;
-    sparks.throw({ at: from, way: [x * speed, y * speed, z * speed], bornAt: at, lasts: 0.22 + roll() * 0.2, size: 0.012 + roll() * 0.014, pull: 3, limit: 99, seed: roll(), move: 0, glow: 6 }, colors.core);
+    sparks.throw({ at: from, way: [x * speed, y * speed, z * speed], bornAt: at, lasts: 0.22 + roll() * 0.2, size: 0.012 + roll() * 0.014, pull: 3, limit: 99, seed: roll(), move: 0, glow: 6 }, colors.body);
   }
-  return ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt: at, travel: 0, lasts: RELEASE_SECONDS, seed: roll(), width: size * 2.1, jag: 0, dark: 0, glow: 3 }, colors.core, colors.body);
+  return ribbons.draw({ mode: "orb", points: [from, from, from, from], bornAt: at, travel: 0, lasts: RELEASE_SECONDS, seed: roll(), width: size * 1.7, jag: 1, dark: 0, glow: 3 }, colors.core, colors.body);
 }
 
 /// Частка життя шматка, після якої він тане: до влучання летить цілий.
 const CHIP_STAYS = 0.72;
 function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
+  if (step.course === "back") return flyBack(stage, show, step);
   const { ribbons, sparks } = stage;
-  const { from, startAt, marks, center, schedule, volume, colors, roll } = show;
+  const { from, startAt, marks, center, schedule, volume, colors, roll, isCalm } = show;
   const ends = volume ? [{ point: center, impactAt: startAt + schedule.impact / 1000 }] : marks;
   ends.forEach(({ point, impactAt }, index) => {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
     if (step.head === "stream") return blowStream(stage, show, step, point, bornAt, impactAt);
     if (step.head === "drops") return throwDrops(stage, show, step, point, bornAt, impactAt);
+    const path = bendPath(from, point, step.path, roll);
     ribbons.draw({
-      mode: "trail", points: bendPath(from, point, step.path, roll), bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),
+      mode: "trail", points: path, bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),
       width: step.width, jag: step.path === "wander" ? 0.12 : 0, dark: step.head === "void" ? 0.95 : step.head === "orb" ? 0.45 : 0, glow: step.head === "orb" ? 1.7 : 3.4, isHeadless: step.head === "shaft",
     }, step.head === "orb" ? colors.body : colors.core, colors.body);
+    if (step.head !== "shaft" && !isCalm) shedEmbers(stage, show, step, path, bornAt, impactAt - bornAt);
     if (!step.carries) return;
     const way = point.clone().sub(from);
     sparks.throw({ at: from, way: [way.x, way.y, way.z], bornAt, lasts: (impactAt - bornAt) / CHIP_STAYS, size: step.carries.size, pull: impactAt - bornAt, limit: 99, seed: roll(), move: 4, glow: 1, chip: step.carries.chip }, colors.core);
+  });
+}
+
+/// Снаряд губить жарини: вони ще летять за ним і падають, коли він уже влучив.
+const SHED_EMBERS = 12;
+function shedEmbers({ sparks }: EffectStage, { colors, roll }: EffectShow, step: FlightStep, path: ReturnType<typeof bendPath>, bornAt: number, travel: number) {
+  const curve = new CubicBezierCurve3(...path);
+  const ahead = path[3].clone().sub(path[0]).normalize();
+  for (let index = 0; index < SHED_EMBERS; index += 1) {
+    const moment = (index + 0.5 + roll() * 0.5) / SHED_EMBERS;
+    const [x, y, z] = listBall(roll);
+    const drift = 0.8 + roll() * 1.8;
+    sparks.throw({
+      at: curve.getPoint(moment * moment * (1.8 - 0.8 * moment)), way: [ahead.x * drift + x * 0.6, ahead.y * drift + y * 0.6, ahead.z * drift + z * 0.6], bornAt: bornAt + moment * travel,
+      lasts: 0.35 + roll() * 0.6, size: step.width * (0.12 + roll() * 0.14), pull: 1.6, limit: 99, seed: roll(), move: 0, glow: 3.5,
+    }, colors.body);
+  }
+}
+
+/// Рука за цей час рухається, тож кожен переліт шукає долоню заново.
+function flyBack(stage: EffectStage, show: EffectShow, step: FlightStep) {
+  show.marks.filter((mark) => isWanted(mark, step.when)).forEach(({ point, impactAt }) => {
+    const crossing = findCrossingMs(step, show.from.distanceTo(point)) / 1000;
+    for (let index = 0; index < (step.crossings ?? 1); index += 1) {
+      const bornAt = impactAt + step.at / 1000 + index * (crossing + step.gapMs / 1000);
+      stage.wait(bornAt, () => {
+        const palm = show.findPalm();
+        const [from, to] = index % 2 ? [palm, point] : [point, palm];
+        stage.ribbons.draw({ mode: "trail", points: bendPath(from, to, step.path, show.roll), bornAt, travel: crossing, lasts: step.tailMs / 1000, seed: show.roll(), width: step.width, jag: 0, dark: step.head === "void" ? 0.95 : 0, glow: 3.4, isHeadless: false }, show.colors.core, show.colors.body);
+      });
+    }
   });
 }
 
@@ -116,18 +164,40 @@ function gripPalm(stage: EffectStage, show: EffectShow, volume: SpellVolume) {
   return hold;
 }
 
+const VOLUMES: readonly string[] = ["funnel", "gas", "shaft"] satisfies VolumeLook[];
+const isVolumeLook = (look: CloudLook | VolumeLook): look is VolumeLook => VOLUMES.includes(look);
+/// Низька важка хмара нижча за свою зону; стовп світла вгорі вужчий.
+const GAS_TALL = 2;
+const SHAFT_NARROWS = 0.55;
+function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look: VolumeLook) {
+  const { towards, isCalm, palette, colors, roll } = show;
+  const volume = step.meters === null ? show.volume : null;
+  const radius = step.meters ?? (volume ? volume.sizeFeet * 0.3048 : OPEN_AURA_METERS);
+  const tall = step.tall ?? (look === "gas" ? Math.min(radius, GAS_TALL) : radius * 2);
+  const lean = step.lean ?? 0;
+  const axis = new Vector3(0, tall, 0);
+  if (look === "shaft") axis.addScaledVector(new Vector3(-towards.z, 0, towards.x).normalize(), lean);
+  for (const { at, when } of listSpots(show, step)) {
+    const shape = { at: stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
+    stage.volumes.show({ ...shape, look, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
+    if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
+  }
+}
+
 function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
+  const { look } = step;
+  if (isVolumeLook(look)) return raiseVolume(stage, show, step, look);
   const volume = step.meters === null ? show.volume : null;
   const isColumn = step.look === "mist" && step.meters !== null && step.place !== "targets";
   const hold = volume && isFromApex(volume) ? gripPalm(stage, show, volume) : null;
   for (const { at: spot, when } of listSpots(show, step)) {
     const floor = isColumn ? stage.findFloor(spot) : null;
     const at = floor ? floor.setY(floor.y + step.meters! * 0.62) : spot;
-    stage.clouds.show({ look: step.look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
+    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
   }
 }
 
-const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool", "cracks"];
+const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool", "cracks", "dust"];
 function washSurfaces(stage: EffectStage, show: EffectShow, step: WashStep) {
   const volume = step.meters === null ? show.volume : null;
   for (const { at, when } of listSpots(show, step)) {

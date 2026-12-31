@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Vector3, type InstancedBufferGeometry } from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternion, Vector3, type InstancedBufferGeometry } from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
@@ -33,7 +33,7 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
     const root = new Group();
     root.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
     const spot = new Vector3(x, 0, 0);
-    const findJoint = () => spot.clone().setY(1);
+    const findJoint = () => ({ spot: spot.clone().setY(1), turn: new Quaternion() });
     return { key: `hero:${index}`, yaw: 0, spot, figure: { height: 1.8, root, offerPalm: vi.fn(), findForwardHand: () => null, ...(hasSkeleton && { findJoint }) } };
   });
   const renderer = { compileAsync: () => ({ then: (go: () => void) => go() }), getRenderTarget: () => null, getClearColor: (into: Color) => into, getClearAlpha: () => 1, setRenderTarget: vi.fn(), setClearColor: vi.fn(), render: vi.fn() };

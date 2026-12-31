@@ -1,4 +1,4 @@
-import { CanvasTexture, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Color, type Vector3 } from "three";
+import { CanvasTexture, CustomBlending, type Data3DTexture, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, type Color, type Vector3 } from "three";
 import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
 
@@ -7,13 +7,13 @@ const SYLLABLES = ["ха", "пф", "бе", "ну", "фе", "хи", "тю", "гм
 const CELL = 128;
 export type Word = { at: Vector3; way: readonly [number, number, number]; bornAt: number; lasts: number; size: number; tilt: number; syllable: number; breaksAt: number };
 
-/// Уламки складів: літера тріскає навпіл по косій, половинки розходяться.
+/// Видих, у якому ледь угадується склад: шум роз’їдає його на пару, а зламаний ще й розходиться навпіл по косій.
 export class EffectWords extends InstancedLayer<"iFrom" | "iWay" | "iLook" | "iCore" | "iEdge"> {
   private readonly glyphs: CanvasTexture;
 
-  constructor(clock: EffectClock) {
+  constructor(clock: EffectClock, noise: Data3DTexture) {
     const glyphs = paintSyllables();
-    super(CAPACITY, ["iFrom", "iWay", "iLook", "iCore", "iEdge"], [{ shape: new PlaneGeometry(1, 1), order: 34, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uNow: clock.now, uGlyphs: { value: glyphs } }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
+    super(CAPACITY, ["iFrom", "iWay", "iLook", "iCore", "iEdge"], [{ shape: new PlaneGeometry(1, 1), order: 34, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { uNow: clock.now, uGlyphs: { value: glyphs }, uNoise: { value: noise } }, vertexShader: VERTEX, fragmentShader: FRAGMENT }]);
     this.glyphs = glyphs;
   }
 
@@ -40,11 +40,12 @@ function paintSyllables() {
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iWay,iLook,iCore,iEdge; varying vec2 vAt; varying vec3 vCore,vEdge; varying vec3 vTime;
 void main(){
   float age=uNow-iFrom.w; float life=age/iWay.w; if(age<0.||life>=1.||iWay.w<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float snap=1.-exp(-age*16.)*cos(age*18.); float torn=max(life-iLook.w,0.)/max(1.-iLook.w,.001); float turn=iLook.y+torn*.25*sign(iLook.y); vec2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*position.xy*iLook.x*1.5*snap; vec3 at=iFrom.xyz+iWay.xyz*(1.-exp(-age*3.5))/3.5-vec3(0.,torn*torn*.22,0.);
+  float snap=1.-exp(-age*9.); float torn=max(life-iLook.w,0.)/max(1.-iLook.w,.001); float turn=iLook.y+torn*.25*sign(iLook.y); vec2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*position.xy*iLook.x*1.5*mix(.7,1.25,life)*(.6+.4*snap); vec3 at=iFrom.xyz+iWay.xyz*(1.-exp(-age*3.5))/3.5-vec3(0.,torn*torn*.22,0.);
   vAt=position.xy; vCore=iCore.rgb; vEdge=iEdge.rgb; vTime=vec3(life,torn,iLook.z); vec4 seen=viewMatrix*vec4(at,1.); seen.xy+=spin; seen.z+=.12; gl_Position=projectionMatrix*seen; }`;
 
-const FRAGMENT = /* glsl */ `uniform sampler2D uGlyphs; varying vec2 vAt; varying vec3 vCore,vEdge; varying vec3 vTime;
+const FRAGMENT = /* glsl */ `precision highp sampler3D; uniform sampler2D uGlyphs; uniform sampler3D uNoise; varying vec2 vAt; varying vec3 vCore,vEdge; varying vec3 vTime;
 float readGlyph(vec2 at){ vec2 p=at/1.12+.5; if(p.x<0.||p.y<0.||p.x>1.||p.y>1.) return 0.; float cell=floor(vTime.z+.5); return texture2D(uGlyphs,(vec2(mod(cell,4.),1.-floor(cell/4.))+p)/vec2(4.,2.)).a; }
 void main(){
   float jag=.035*sign(sin(vAt.x*34.)); float cut=dot(vAt,normalize(vec2(-.42,1.)))+jag; float half2=cut>0.?1.:-1.; vec2 slide=vec2(.13,.07)*vTime.y*half2; vec2 source=vAt-slide; float home=dot(source,normalize(vec2(-.42,1.)))+.035*sign(sin(source.x*34.)); float glyph=home*half2>vTime.y*.012?readGlyph(source):0.;
-  float body=smoothstep(.72,.95,glyph); float halo=smoothstep(.02,.45,glyph); float fade=1.-smoothstep(.55,1.,vTime.x); float seam=smoothstep(.05,0.,abs(home))*body*smoothstep(0.,.1,vTime.y)*(1.-vTime.y); gl_FragColor=vec4((vEdge*halo*.45*(1.-body)+mix(vEdge,vCore,.75)*body*1.15+vCore*seam*1.6)*fade,max(body*.85,halo*.7)*fade); }`;
+  vec2 grain=texture(uNoise,vec3(vAt*vec2(.34,.26)-vec2(0.,vTime.x*.3),vTime.z*.37+vTime.x*.25)).rg; float eaten=smoothstep(.45,1.,vTime.x)*1.1; float ink=smoothstep(.7,.95,glyph)*smoothstep(eaten-.2,eaten+.1,.3+grain.g*.9); float breath=smoothstep(.02,.8,readGlyph(source*.86+(grain-.45)*.3))*smoothstep(.3,.65,grain.r+.12)*(1.-length(vAt)*1.3);
+  float fade=smoothstep(0.,.12,vTime.x)*(1.-smoothstep(.6,1.,vTime.x)); float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;

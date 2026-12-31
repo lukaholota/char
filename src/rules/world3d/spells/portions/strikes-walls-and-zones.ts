@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "../effect-steps";
-import { burst, buildFan, buildShot, buildZone, figure, fly, leave, onHit, paint, puff, say, toss } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, figure, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind } from "../presentation-parts";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
@@ -44,11 +44,13 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     onHit({ kind: "slash", from: "impact", at: 1350, lasts: 500, form: "thrust", size: 0.55 }),
   ]),
   "cloud-of-daggers": buildZone(KNIVES, "blade-swing", [
-    figure("daggers", "center", 1.1, 4600),
-    { kind: "vortex", from: "impact", at: 0, lasts: 3200, place: "center", turn: 1 },
-    burst("center", "swirl", 70, 3.4, { lasts: 4000, pull: 0, size: 0.016, tint: "core" }),
-    onHit({ kind: "slash", from: "impact", at: 300, lasts: 420, form: "cut", size: 0.6 }),
-    onHit({ kind: "slash", from: "impact", at: 750, lasts: 420, form: "cut", size: 0.6 }),
+    wind("spiral", "center", 2, 1.05, 0.24, 3800, { to: 1, turns: 1.1, opensMs: 500, tint: "edge" }),
+    prop("dagger", "metal", "center", "body", 0.84, 3600, { at: 200, count: 13, radius: 0.98, tall: 1.5, turns: 0.7, isCrossed: true, points: "along", motion: "spread", opensMs: 500, tint: "body", trim: "dark", ends: "break" }),
+    prop("dagger", "metal", "center", "body", 0.62, 3200, { at: 500, count: 9, radius: 0.5, tall: 1.9, turns: -1, points: "along", motion: "spread", opensMs: 450, tint: "body", trim: "dark", ends: "break" }),
+    burst("center", "swirl", 44, 3.2, { at: 300, lasts: 3300, pull: 0, size: 0.02, tint: "core" }), toss("grain", "center", "swirl", 26, 2.2, 0.05, { at: 500, lasts: 2400, pull: 1.5, tint: "dark" }),
+    leave("dust", "center", 1.5, 4600, 600), lightUp("center", 2, 4, 700),
+    onHit(burst("targets", "fan", 24, 4, { at: 500, lasts: 380, size: 0.018, tint: "core" })),
+    react("flinch", 0.5, 300, { at: 500 }),
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
     figure("knot", "center", 1.5, 5200, { stands: "floor", motion: "turn" }),

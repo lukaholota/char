@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_IMPACT_LAYERS, findImpact, findImpactSound, readBlow, softenImpact, type ImpactFacts } from "@/rules/world3d/combat/impacts";
+import { ALL_IMPACT_LAYERS, findImpact, findImpactSound, readBlow, readLift, softenImpact, type ImpactFacts } from "@/rules/world3d/combat/impacts";
 
 const facts = (over: Partial<ImpactFacts>): ImpactFacts => ({
   targetKey: "creature:1", attackerKey: "pers:2", outcome: "hit", isHurt: true, defense: null, damageType: "SLASHING",
@@ -94,5 +94,20 @@ describe("readBlow", () => {
     expect(readBlow(0.1, 0.05).isFrozen).toBe(false);
     expect(readBlow(0.1, 0.05).kickShare).toBeLessThan(1);
     expect(readBlow(0.4, 0.05)).toEqual({ isFrozen: false, flashShare: 0, kickShare: 0, isOver: true });
+  });
+});
+
+describe("readLift", () => {
+  it("raises the body smoothly, holds it and lets it fall by the end", () => {
+    expect(readLift(0, 4)).toEqual({ share: 0, isOver: false });
+    expect(readLift(0.45, 4).share).toBeGreaterThan(0.4);
+    for (const at of [1, 1.8, 2.6, 3.4]) expect(readLift(at, 4).share).toBeGreaterThan(0.85);
+    const [early, late] = [readLift(3.65, 4).share - readLift(3.75, 4).share, readLift(3.85, 4).share - readLift(3.95, 4).share];
+    expect(late).toBeGreaterThan(early);
+    expect(readLift(4, 4)).toEqual({ share: 0, isOver: true });
+  });
+
+  it("still leaves the ground when the lift is short", () => {
+    expect(readLift(0.3, 0.6).share).toBeGreaterThan(0.8);
   });
 });

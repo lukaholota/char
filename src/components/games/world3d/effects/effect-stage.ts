@@ -9,6 +9,7 @@ import { buildBodySamples } from "./body-figure";
 import { BodyShapes } from "./body-shapes";
 import { EffectBlocks } from "./effect-blocks";
 import { EffectClock } from "./effect-clock";
+import { EffectBands } from "./effect-bands";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
@@ -16,8 +17,11 @@ import { EffectFlames } from "./effect-flames";
 import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
+import { EffectGlobes } from "./effect-globes";
+import { EffectGusts } from "./effect-gusts";
 import { EffectLiquids } from "./effect-liquids";
 import { EffectPlants } from "./effect-plants";
+import { EffectProps } from "./effect-props";
 import { EffectPools } from "./effect-pools";
 import { EffectRibbons } from "./effect-ribbons";
 import { EffectRifts } from "./effect-rifts";
@@ -25,7 +29,9 @@ import { EffectSigns } from "./effect-signs";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
 import { EffectSurfaces } from "./effect-surfaces";
+import { EffectSwarms } from "./effect-swarms";
 import { EffectThreads } from "./effect-threads";
+import { EffectVolumes } from "./effect-volumes";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
@@ -55,6 +61,7 @@ export class EffectStage {
   readonly depth: SceneDepth;
   readonly flash: EffectFlash;
   readonly clouds: EffectClouds;
+  readonly volumes: EffectVolumes;
   readonly sparks: EffectSparks;
   readonly ribbons: EffectRibbons;
   readonly washes: EffectWashes;
@@ -66,8 +73,13 @@ export class EffectStage {
   readonly spirits: EffectSpirits;
   readonly ghosts: EffectGhosts;
   readonly words: EffectWords;
+  readonly props: EffectProps;
+  readonly swarms: EffectSwarms;
+  readonly bands: EffectBands;
   readonly threads: EffectThreads;
   readonly liquids: EffectLiquids;
+  readonly globes: EffectGlobes;
+  readonly gusts: EffectGusts;
   readonly pools: EffectPools;
   readonly signs: EffectSigns;
   readonly blocks: EffectBlocks;
@@ -102,8 +114,9 @@ export class EffectStage {
     this.flash = new EffectFlash(shared, this.clock);
     this.depth = new SceneDepth(!isLight, base.stage.takeShade);
     this.clouds = new EffectClouds(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
-    this.sparks = new EffectSparks(shared.uDaylight, this.clock, this.depth, isLight);
-    this.ribbons = new EffectRibbons(shared.uDaylight, this.clock, this.depth, base.isCalm);
+    this.volumes = new EffectVolumes(shared, this.clock, this.depth, this.noise, { isLight, isCalm: base.isCalm });
+    this.sparks = new EffectSparks(shared, this.clock, this.depth, this.noise, isLight);
+    this.ribbons = new EffectRibbons(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.washes = new EffectWashes(shared, this.clock, this.depth, this.noise, base.isCalm);
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
@@ -112,10 +125,15 @@ export class EffectStage {
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
-    this.words = new EffectWords(this.clock);
+    this.words = new EffectWords(this.clock, this.noise);
+    this.props = new EffectProps(this.clock, shared, this.depth, this.noise);
+    this.swarms = new EffectSwarms(this.clock, shared, this.depth, this.noise);
+    this.bands = new EffectBands(this.clock, shared, this.depth, this.noise);
     const tools = { shared, clock: this.clock, depth: this.depth, noise: this.noise };
     this.threads = new EffectThreads(this.clock, shared, this.depth);
     this.liquids = new EffectLiquids(this.clock, shared, this.depth, this.noise);
+    this.globes = new EffectGlobes(this.clock, shared, this.depth, this.noise);
+    this.gusts = new EffectGusts(this.clock, shared, this.depth, this.noise);
     this.pools = new EffectPools(tools);
     this.signs = new EffectSigns(tools);
     this.blocks = new EffectBlocks(this.clock, shared, this.noise, base.isCalm);
@@ -127,7 +145,7 @@ export class EffectStage {
     this.bodyUniforms = { ...shared, ...this.doubleUniforms };
     this.bodySamples = buildBodySamples(this.bodyUniforms);
     this.depth.mesh.visible = false;
-    this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [this.ghostSample], [...this.clouds.meshes]];
+    this.cold = [...this.listPools().flatMap((pool) => ("groups" in pool ? pool.groups : pool.meshes.map((mesh): Mesh[] => [mesh]))), [...this.pools.meshes], [...this.signs.meshes], [...this.washes.meshes], [this.ghostSample], ...this.volumes.groups, [...this.clouds.meshes]];
     scene.add(...this.listMeshes(), this.veilSample.root, this.doubleSample.root, this.bodySamples.root);
   }
 
@@ -186,9 +204,9 @@ export class EffectStage {
     if (!this.clock.isBusy) { this.clear(); return false; }
     this.releaseWaiting();
     this.drawOwnCold();
-    [this.flash, this.clouds, this.washes, this.pools, this.signs].forEach((layer) => layer.update());
+    [this.flash, this.clouds, this.volumes, this.washes, this.pools, this.signs].forEach((layer) => layer.update());
     this.runTasks();
-    [this.washes, this.pools, this.signs, this.clouds].forEach((layer) => layer.coat(this.base.crew.list()));
+    [this.washes, this.pools, this.signs, this.clouds, this.volumes].forEach((layer) => layer.coat(this.base.crew.list()));
     return true;
   }
 
@@ -326,15 +344,15 @@ export class EffectStage {
   }
 
   private listOwned() {
-    return [this.flash, this.clouds, this.washes, this.pools, this.signs, ...this.listPools()];
+    return [this.flash, this.clouds, this.volumes, this.washes, this.pools, this.signs, ...this.listPools()];
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.threads, this.liquids, this.blocks, this.rifts];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands, this.threads, this.liquids, this.globes, this.gusts, this.blocks, this.rifts];
   }
 
   private listMeshes() {
-    return [this.depth.mesh, this.ghostSample, ...this.clouds.meshes, ...this.washes.meshes, ...this.pools.meshes, ...this.signs.meshes, ...this.listPools().flatMap((pool) => pool.meshes)];
+    return [this.depth.mesh, this.ghostSample, ...this.clouds.meshes, ...this.volumes.meshes, ...this.washes.meshes, ...this.pools.meshes, ...this.signs.meshes, ...this.listPools().flatMap((pool) => pool.meshes)];
   }
 }
 
@@ -352,7 +370,7 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   root.visible = false;
   root.add(...bodies);
   const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
-  const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, uniforms: skinUniforms }));
+  const changes = (["body", "weapon"] as const).map((on): SkinChange => ({ step: { pattern: "whole", course: "spots", on, cover: 1, glow: 0 }, seed: 0, isCalm: false, uniforms: skinUniforms }));
   const veils = [undefined, ...changes].map((change) => new VeilFigure(root, 0, 1, white, undefined, change));
   root.remove(...bodies);
   return { root, dispose: () => { root.removeFromParent(); veils.forEach((veil) => veil.dispose()); } };

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Spark } from "@/components/games/world3d/effects/effect-sparks";
 import type { EffectShow, EffectStage } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
-import type { SparksStep } from "@/rules/world3d/spells/effect-steps";
+import type { FlightStep, SparksStep } from "@/rules/world3d/spells/effect-steps";
 import { findPresentation } from "@/rules/world3d/spells/find-presentation";
 import { findSpatialProfile, PROFILED_SPELLS } from "@/rules/world3d/spells/spatial-profile";
 import { PRESENTED_DAMAGE } from "@/rules/world3d/spells/strike-presentations";
@@ -18,13 +18,13 @@ const placeCube = (sizeFeet: number): SpellVolume => ({ shape: "cube", sizeFeet,
 const throwCube = (sizeFeet: number): SpellVolume => ({ ...placeCube(sizeFeet), yaw: 90, pitch: 0 });
 const placeRound = (shape: "sphere" | "cylinder", sizeFeet: number, heightFeet?: number): SpellVolume => ({ shape, sizeFeet, heightFeet, origin: [4000, 1000, -3000] });
 
-function throwSparks(volume: SpellVolume, steps: readonly SparksStep[], reach: EffectShow["reach"] = { read: () => 99 } as unknown as EffectShow["reach"]): Spark[] {
+function throwSparks(volume: SpellVolume, steps: readonly (SparksStep | FlightStep)[], reach: EffectShow["reach"] = { read: () => 99 } as unknown as EffectShow["reach"], isCalm = false): Spark[] {
   const thrown = vi.fn((_: Spark) => undefined);
   let seed = 7;
   const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const colors = { core: new Color(), body: new Color(), edge: new Color(), dark: new Color() };
-  const show = { startAt: 0, schedule: { impact: 200, flightAt: 100 }, center: CENTER.clone(), origin: CENTER.clone(), from: CENTER.clone().setX(0), volume, reach, marks: [{ target: null, point: CENTER.clone(), impactAt: 0.2 }], roll, colors, isCalm: false, cue: {} } as unknown as EffectShow;
-  steps.forEach((step) => stageStep({ sparks: { throw: thrown } } as unknown as EffectStage, show, step));
+  const show = { startAt: 0, schedule: { impact: 200, flightAt: 100 }, center: CENTER.clone(), origin: CENTER.clone(), from: CENTER.clone().setX(0), volume, reach, marks: [{ target: null, point: CENTER.clone(), impactAt: 0.2 }], roll, colors, isCalm, cue: {} } as unknown as EffectShow;
+  steps.forEach((step) => stageStep({ sparks: { throw: thrown }, ribbons: { draw: () => 0 } } as unknown as EffectStage, show, step));
   return thrown.mock.calls.map(([spark]) => spark);
 }
 
@@ -76,6 +76,26 @@ describe("іскри зони", () => {
   it("стіна світу спиняє їх раніше за межу зони", () => {
     const thrown = throwSparks(placeCube(20), [sparks("ball")], { read: () => 1.5 } as unknown as EffectShow["reach"]);
     thrown.forEach((spark) => expect(findSparkSpot(spark, 1).distanceTo(CENTER)).toBeLessThanOrEqual(1.5));
+  });
+});
+
+describe("жарини снаряда", () => {
+  const bolt: FlightStep = { kind: "flight", from: "flight", at: 0, path: "straight", head: "flame", width: 0.1, tailMs: 300, metersPerSecond: 20, minMs: 100, maxMs: 700, gapMs: 0 };
+  const shed = (step: FlightStep, isCalm = false) => throwSparks(placeCube(5), [step], undefined, isCalm);
+
+  it("відриваються лише там, де снаряд уже пролетів", () => {
+    const embers = shed(bolt);
+    expect(embers.length).toBeGreaterThan(0);
+    embers.forEach(({ at, bornAt }, index) => {
+      expect(bornAt).toBeGreaterThan(0.1);
+      expect(bornAt).toBeLessThanOrEqual(0.2);
+      if (index) expect(at.x).toBeGreaterThan(embers[index - 1].at.x);
+    });
+  });
+
+  it("спокійний режим і стріла з держаком їх не гублять", () => {
+    expect(shed(bolt, true)).toEqual([]);
+    expect(shed({ ...bolt, head: "shaft" })).toEqual([]);
   });
 });
 

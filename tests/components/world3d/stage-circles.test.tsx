@@ -26,12 +26,14 @@ const circles = (form: CirclesStep["form"], more: Partial<CirclesStep> = {}): Ci
 const strands = (form: StrandsStep["form"], amount = 24): StrandsStep => ({ kind: "strands", from: "impact", at: 0, lasts: 5000, place: "center", form, amount, width: 0.03 });
 
 describe("кола на тілі", () => {
-  it("обіймають тіло від ніг до голови, а вінець лишається над нею", () => {
+  it("обіймають тіло від ніг до голови, а вінець тримається чола й плечей", () => {
     const heights = show((stage, facts) => drawCircles(stage, facts, circles("wrap", { when: "hit" }))).map(({ points }) => points[0].y);
     expect(heights).toHaveLength(3);
     expect(Math.min(...heights)).toBeGreaterThan(0);
     expect(Math.max(...heights)).toBeLessThan(1.6);
-    show((stage, facts) => drawCircles(stage, facts, circles("crown"))).forEach(({ points }) => expect(points[0].y).toBeGreaterThan(1.6));
+    const crowns = show((stage, facts) => drawCircles(stage, facts, circles("crown"))).map(({ points }) => points[0].y);
+    crowns.forEach((height) => expect(height).toBeGreaterThan(1.2));
+    crowns.forEach((height) => expect(height).toBeLessThan(1.6));
   });
 
   it("спокійний показ не обертає їх", () => {

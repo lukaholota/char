@@ -1,0 +1,44 @@
+import { Color, Vector3 } from "three";
+import type { ReactStep } from "@/rules/world3d/spells/effect-steps";
+import type { CrewActor } from "../actors/actor-crew";
+import type { EffectShow, EffectStage } from "./effect-stage";
+import { listSpots } from "./stage-spots";
+
+/// Гра вже штовхає тіло в мить удару; здриг від чар іде слідом, інакше один з'їв би другий.
+const AFTER_BLOW = 0.06;
+const FLINCH = { stop: 0.07, kick: 0.16, bendsFrom: 0.5 };
+const SHAKE = { every: 0.19, stop: 0.05, kick: 0.055 };
+const BLACK = new Color(0, 0, 0);
+
+export function startleBody(stage: EffectStage, show: EffectShow, step: ReactStep) {
+  for (const { at, when } of listSpots(show, step)) {
+    const actor = stage.findActor(at);
+    if (!actor) continue;
+    if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
+    else if (step.motion === "lift") {
+      if (!show.isCalm) stage.wait(when, () => lift(stage, actor, step));
+    } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
+    else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
+  }
+}
+
+function flinch(stage: EffectStage, show: EffectShow, actor: CrewActor, strength: number) {
+  if (strength >= FLINCH.bendsFrom) stage.base.crew.act(actor.key, "hurt", show.origin);
+  strike(stage, actor, FLINCH.stop, FLINCH.kick * strength, findWay(show, actor));
+}
+
+function lift({ base }: EffectStage, { key }: CrewActor, { strength, lasts }: ReactStep) {
+  base.crew.raise(key, strength, lasts / 1000);
+  base.wake();
+}
+
+/// Спалах від удару гри лишається: чари додають рух, а не кольоровий відблиск.
+function strike({ base }: EffectStage, actor: CrewActor, stopSeconds: number, kickMeters: number, way: Vector3) {
+  base.crew.strike(actor.key, { stopSeconds, kickMeters, way, tint: actor.blow?.tint ?? BLACK });
+  base.wake();
+}
+
+function findWay({ origin }: EffectShow, { spot }: CrewActor) {
+  const way = new Vector3(spot.x - origin.x, 0, spot.z - origin.z);
+  return way.lengthSq() ? way.normalize() : new Vector3(0, 0, 1);
+}

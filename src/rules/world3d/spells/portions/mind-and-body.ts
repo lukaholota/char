@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
-import { burst, circle, double, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss } from "../presentation-parts";
+import { burst, circle, double, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, plate, prop, react } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -55,19 +55,25 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     { ...leave("cracks", "targets", 1.4, 2600, 900), at: 800 },
     burst("targets", "fan", 18, 1.6, { at: 800, lasts: 1400, pull: 4, size: 0.05, tint: "edge" }),
   ], "curse"),
-  "crown-of-madness": afflict(paint("#ffd8f4", "#d0309a", "#64105c", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
-    figure("crown", "targets", 0.5, 2800, { motion: "close" }),
-    { ...circle("crown", "targets", 0.42, 7, 2, 2400), at: 500 },
-    burst("targets", "swirl", 20, 2.6, { at: 500, lasts: 1500, pull: 0, tint: "core", size: 0.02 }),
+  "crown-of-madness": afflict(paint("#ffd8f4", "#d0409a", "#8c2470", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
+    tie(0.045, 1000), toss("shard", "targets", "inward", 26, 1.6, 0.08, { lasts: 850, pull: 0, tint: "edge" }),
+    prop("crown", "metal", "targets", "brow", 0.46, 3000, { motion: "close", opensMs: 900, tint: "edge", trim: "core", glow: 0.25, ends: "break" }),
+    puff("glow", "targets", 0.8, 1500, 350, { at: 650, strength: 0.45 }), puff("murk", "targets", 0.75, 2000, 500, { at: 750, swirl: 2.4, strength: 0.6 }),
+    burst("targets", "inward", 26, 1.1, { at: 800, lasts: 800, pull: 0, tint: "core", size: 0.022 }),
+    lightUp("targets", 3, 4, 900, { at: 850 }), react("flinch", 0.5, 300, { at: 900 }),
   ]),
   "earthbind": afflict(paint("#fff2b8", "#e6a520", "#86590c", "#2c1c04"), [say("shield-block", "targets", 0.45), say("blunt-hit", "targets", 0.5, { at: 550 })], [
     figure("wings", "targets", 0.85, 1900),
     figure("chain", "targets", 0.6, 2500, { at: 300, stands: "floor" }), figure("anchor", "targets", 0.42, 2200, { at: 600, motion: "drop", stands: "chest" }),
     leave("cracks", "targets", 1.2, 2600, 250), toss("grain", "targets", "ball", 20, 2.4, 0.06, { at: 500, lasts: 1000, pull: 12, tint: "dark" }),
   ]),
-  "hold-person": afflict(paint("#fffbe0", "#ffcc33", "#a87408", "#33240a"), [say("shield-block", "targets", 0.5), say("weave-hold", "targets", 0.55, { at: 420 })], [
-    figure("shackles", "targets", 0.55, 3000, { stands: "chest", motion: "close" }), figure("shackles", "targets", 0.45, 3000, { at: 200, stands: "floor", motion: "close" }),
-    { ...circle("wrap", "targets", 0.46, 4, 2, 2600), at: 550 },
+  "hold-person": afflict(paint("#fffbe0", "#cf8f22", "#a87408", "#33240a"), [say("shield-block", "targets", 0.5), say("weave-hold", "targets", 0.55, { at: 420 })], [
+    plate("clamps", "metal", "targets", 3000, { opensMs: 700, trim: "edge", ends: "break" }),
+    ...([[-0.45, 0.62, 0], [-0.02, 0.8, 260], [0.36, 0.74, 430]] as const).map(([lift, size, at]) => prop("ring", "metal", "targets", "body", size, 3000 - at, { at, lift, motion: "close", opensMs: 420, tint: "dark", trim: "edge", glow: 0.25, isCrossed: at === 260, ends: "break" })),
+    ...[380, 640, 810].map((at) => toss("grain", "targets", "fan", 9, 2.4, 0.05, { at, lasts: 700, pull: 10, tint: "edge" })),
+    toss("grain", "targets", "ball", 16, 2.2, 0.04, { at: 700, lasts: 800, pull: 10, tint: "edge" }),
+    react("freeze", 1, 2600, { at: 700 }), lightUp("targets", 2, 3, 600, { at: 450 }),
+    burst("targets", "ball", 14, 1.6, { at: 250, lasts: 350, size: 0.014, tint: "core" }),
   ]),
   "incite-greed": afflict(paint("#fff8c8", "#ffc21e", "#2fa878", "#2a2004"), [say("shield-glass", "targets", 0.45), say("arcane-hit", "targets", 0.35, { at: 500 })], [
     figure("gem", "targets", 0.55, 2800),

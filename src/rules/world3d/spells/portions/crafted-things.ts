@@ -1,5 +1,5 @@
 import type { CirclesStep, EffectPresentation, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
+import { limb, burst, circle, figure, gather, leave, lightUp, paint, present, puff, rift, say, thread, toss } from "../presentation-parts";
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");

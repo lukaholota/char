@@ -3,6 +3,13 @@ import { createDice } from "../mesh-writer";
 
 const SIZE = 40;
 
+/// Речовина світиться сама настільки, наскільки насичена її барва: сірий туман живе світлом сцени, жар — своїм. Потребує COMMON_PARS.
+export const MATTER_PARS = /* glsl */ `
+vec3 readAir(vec3 p){ vec4 lit=readLight(p); return uFogNear*1.35*mix(.35,1.,lit.a)+uFogSun*.22*lit.a+lit.rgb*1.1; }
+vec3 findHue(vec3 tint){ return tint/max(max(tint.r,max(tint.g,tint.b)),1e-3); }
+float findOwnLight(vec3 hue){ return mix(.22,1.,smoothstep(.12,.6,1.-min(hue.r,min(hue.g,hue.b)))); }
+`;
+
 /// Безшовний обʼємний шум: r — великі клуби, g — дрібні язики. Рахується один раз на вхід у світ.
 export function paintEffectNoise() {
   const [large, fine] = [paintBillows(5, 71), paintBillows(10, 29)];

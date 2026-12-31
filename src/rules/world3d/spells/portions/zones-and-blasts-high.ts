@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildZone, burst, circle, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, drape, react, swarm, whirl, wind } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -85,13 +85,9 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ]),
   "investiture-of-wind": present("boon", UPDRAFT, [
     gather(0.16, 16),
-    circle("wrap", "source", 0.7, 0, 4, 3800),
-    { ...circle("wrap", "source", 1.15, 0, 5, 3200), at: 600 },
-    { kind: "vortex", from: "impact", at: 0, lasts: 3400, place: "source", turn: 1 },
-    ...[-1.4, 1.4].map((side, index) => figure("feather", "source", 0.5, 2800, { at: 500 + index * 250, shift: [side, 0], stands: "chest", motion: "swing", tint: "core" })),
-    toss("petal", "source", "swirl", 40, 2.4, 0.09, { at: 200, lasts: 3200, pull: -0.7, tint: "body" }),
-    burst("source", "rise", 40, 1.6, { at: 300, lasts: 2400, pull: -0.8, tint: "core" }),
-    leave("blown", "source", 2, 3200, 600),
+    wind("rings", "source", 4, 0.64, 0.27, 3800, { opensMs: 1500, turns: 0.8 }),
+    burst("source", "rise", 16, 1.2, { at: 300, lasts: 2400, pull: -0.8, size: 0.014, tint: "core" }),
+    leave("blown", "source", 1.3, 3200, 600),
   ], [say("blade-swing", "source", 0.55), say("mist-in", "source", 0.55, { at: 300 })]),
   "maddening-darkness": buildZone(MADNESS, "veil-fall", [
     drape("murk", "dome", "center", 8, 4.5, 6200, { opacity: 0.75, tint: "dark" }),
@@ -160,14 +156,10 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     { ...lightUp("center", 0.9, 8, 1600), at: 500 },
   ]),
   whirlwind: buildZone(CYCLONE, "blade-swing", [
-    puff("mist", "center", null, 5600, 900, { strength: 0.7, swirl: 5 }),
-    figure("spiral", "center", 1.9, 4800, { stands: "ground", motion: "turn", tint: "edge" }),
-    { ...circle("wrap", "center", 0.8, 0, 3, 4400) },
-    { ...circle("wrap", "center", 1.5, 0, 4, 4200), at: 250 },
-    { kind: "vortex", from: "impact", at: 0, lasts: 5000, place: "center", turn: 1 },
-    toss("grain", "center", "swirl", 100, 4.5, 0.12, { lasts: 4600, pull: -0.8, tint: "body" }),
-    toss("leaf", "center", "swirl", 40, 3.2, 0.17, { at: 500, lasts: 4200, pull: -1.2, tint: "edge" }),
-    leave("blown", "center", 4, 5000, 900),
+    ...whirl("dust", "center", 1.7, 5.2, 5600),
+    swarm("leaf", "center", 90, 0.13, 5600, { course: "funnel", meters: 1.9, height: 5.2, lean: 5.2 * 0.12, tint: "dark", trim: "edge", opensMs: 900 }),
+    toss("shard", "center", "inward", 40, 2.6, 0.08, { lasts: 900, pull: 0, tint: "dark" }),
+    react("shake", 0.6, 2000, { at: 300 }),
   ]),
   "abi-dalzims-horrid-wilting": present("burst", WITHERING, [
     gather(0.2, 18),

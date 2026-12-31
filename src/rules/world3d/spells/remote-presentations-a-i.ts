@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { buildShot, burst, cast, enchant, fly, FOREST, FROST, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss, limb, overgrow } from "./presentation-parts";
+import { buildShot, burst, cast, enchant, fly, flyBack, FROST, leave, lightUp, onHit, paint, POISON, present, puff, RADIANT, rune, say, speak, tie, toss, limb, overgrow } from "./presentation-parts";
 
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
@@ -15,8 +15,9 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "acrid-orb": buildShot(paint("#fff6c0", "#e2b52c", "#7a5a12", "#2c200a"), fly("arc", "dart", 0.2, 150, 16, { maxMs: 700 }), "spell-pass", [
     puff("mist", "targets", 1.4, 1000, 150, { strength: 0.6 }), burst("targets", "ball", 56, 5, { pull: 8, size: 0.036 }), leave("slick", "targets", 1.5, 3400, 160),
   ], [say("acid-hit", "targets", 0.8)]),
-  "animal-friendship": enchant(FOREST, [say("step-grass", "targets", 0.5), say("heal-breath", "targets", 0.4, { at: 250 })], [
-    rune("wrap", "targets", 0.55, 4, 1), leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2 }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
+  "animal-friendship": enchant(paint("#fff0c4", "#ffb04a", "#7cc24a", "#2a2410"), [say("step-grass", "targets", 0.5), say("heal-breath", "targets", 0.4, { at: 250 })], [
+    fly("arc", "dart", 0.08, 320, 9, { minMs: 350 }), flyBack("arc", "dart", 0.08, 320, 7, 3, { at: 220, gapMs: 260, minMs: 600 }),
+    leave("roots", "targets", 0.9, 3000, 600), toss("leaf", "targets", "swirl", 30, 1.1, 0.12, { lasts: 2900, pull: 0.2, tint: "edge" }), toss("petal", "targets", "ball", 18, 0.9, 0.09, { lasts: 2600, pull: -0.15, tint: "core" }),
   ]),
   "antagonize": speak(paint("#ffe0d0", "#e2452e", "#7e1414", "#220808"), 4, [say("mock-voice", "source", 0.5, { from: "start", at: 40 }), say("psychic-hit", "targets", 0.65, { when: "hit" })], [
     onHit(leave("pool", "targets", 0.9, 1800, 160)), onHit(burst("targets", "rise", 30, 2.4, { pull: -0.5 })), onHit(puff("fire", "targets", 0.5, 600, 140, { strength: 0.35 })),
@@ -37,8 +38,10 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
   "chromatic-orb": buildShot(paint("#ffffff", "#c9cdf2", "#8c93b8", "#2c3044"), fly("arc", "orb", 0.2, 190, 10, { minMs: 420, maxMs: 760 }), "arcane-gather", [
     onHit(toss("shard", "targets", "ball", 22, 5, 0.07, { tint: "body" })), onHit(burst("targets", "ball", 34, 5)), onHit(leave("pool", "targets", 1.1, 900, 160)), onHit(lightUp("targets", 2.4, 5)),
   ], [say("arcane-hit", "targets", 0.8, { when: "hit" })]),
-  "comet-shards": buildShot(paint("#f8f6ff", "#b9b0ff", "#6a58e0", "#1a1638"), fly("arc", "flame", 0.12, 640, 42, { gapMs: 180 }), "missile-note", [
-    onHit({ kind: "slash", from: "impact", at: 0, lasts: 300, form: "blow", size: 1 }), onHit(burst("targets", "fan", 30, 6, { pull: 5, tint: "core" })), onHit(toss("grain", "targets", "ball", 34, 4.6, 0.054, { lasts: 1100, pull: 8, tint: "edge" })), onHit(leave("ring", "targets", 1.3, 520)), onHit(lightUp("targets", 2.2, 5)),
+  "comet-shards": buildShot(paint("#ffffff", "#bcd6ff", "#5f86c8", "#1a2238"), [0, 130, 260].map((at) => ({ ...fly("arc", "flame", 0.12, 640, 34, { gapMs: 180, carries: { chip: "shard", size: 0.18 } }), at })), "missile-note", [
+    onHit(puff("mist", "targets", 0.9, 900, 160, { swirl: 0.8, strength: 0.9 })), onHit(burst("targets", "fan", 40, 6, { pull: 5, tint: "core", size: 0.03 })), onHit(leave("ring", "targets", 1.4, 560)),
+    ...[0, 130, 260].map((at) => onHit(toss("shard", "targets", "ball", 16, 4.8, 0.13, { at, lasts: 1200, pull: 8, tint: "body" }))),
+    ...[0, 130, 260].map((at) => onHit(lightUp("targets", 2.4, 5, 260, { at }))),
   ], [say("force-hit", "targets", 0.8, { when: "hit" })]),
   "compelled-duel": present("curse", RADIANT, [
     tie(0.03, 1500), rune("crown", "targets", 0.32, 4, 1), onHit(leave("pool", "targets", 1, 3000)), leave("pool", "source", 1, 3000), burst("targets", "rise", 24, 1, { lasts: 1800, pull: -0.3, tint: "core" }), lightUp("targets", 1.8, 4),
@@ -69,7 +72,7 @@ export const REMOTE_SPELLS_A_I: Readonly<Record<string, EffectPresentation>> = {
     tie(0.022, 1100), toss("petal", "targets", "rise", 22, 1, 0.1, { lasts: 2400, pull: 0.1 }), leave("pool", "targets", 0.8, 1800),
   ]),
   "feather-fall": enchant(paint("#ffffff", "#c9d6e4", "#7f95ab", "#2f3946"), [say("mist-in", "targets", 0.45)], [
-    toss("feather", "targets", "ball", 24, 1.2, 0.17, { lasts: 3800, pull: 0.35 }), leave("ring", "targets", 0.8, 900), puff("mist", "targets", 0.6, 1800, 500, { swirl: 0.4, strength: 0.25 }),
+    toss("feather", "targets", "swirl", 30, 0.4, 0.15, { lasts: 4200, pull: 0.5 }), puff("mist", "targets", 0.6, 1800, 500, { swirl: 0.4, strength: 0.25 }),
   ]),
   "fortunes-favor": enchant(paint("#fffbe0", "#e8c24a", "#3f9a5e", "#22301a"), [say("shield-glass", "targets", 0.5)], [
     toss("coin", "targets", "rise", 22, 3.2, 0.095, { lasts: 1700, pull: 6 }), toss("leaf", "targets", "swirl", 12, 1, 0.1, { lasts: 2400, pull: -0.1, tint: "edge" }), leave("pool", "targets", 0.8, 2000), lightUp("targets", 1.6, 3, 500),

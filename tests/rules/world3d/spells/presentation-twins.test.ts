@@ -40,6 +40,9 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
       if (step.kind === "growth") return `growth ${step.form}`;
       if (step.kind === "skin") return `skin ${step.pattern} ${step.on}`;
       if (step.kind === "tongues") return `tongues ${step.burns}`;
+      if (step.kind === "prop" || step.kind === "swarm") return `${step.kind} ${step.form}`;
+      if (step.kind === "plates") return `plates ${step.set}`;
+      if (step.kind === "ribbon") return `ribbon ${step.course}`;
       if (step.kind === "thread") return `thread ${step.way} ${step.motion}`;
       if (step.kind === "double") return `double ${step.look} ${step.motion}`;
       if (step.kind === "liquid") return `liquid ${step.form}`;
