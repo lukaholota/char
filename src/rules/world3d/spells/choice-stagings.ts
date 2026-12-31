@@ -1,5 +1,6 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
-import { SYMBOL_UNFOLDS } from "./portions/zones-and-blasts-high";
+import type { SymbolGlyph } from "./sign-forms";
+import { listSymbolUnfolding } from "./portions/zones-and-blasts-high";
 import { build, burst, creep, double, drape, fly, fume, gather, grow, leave, lick, lightUp, limb, overgrow, pour, prop, puff, react, say, swarm, thread, toss, wind } from "./presentation-parts";
 
 /// Власні кроки й звуки варіанта, коли вибір змінює саму подію, а не лише барву.
@@ -24,14 +25,13 @@ export const DESTROYED_WATER: ChoiceStaging = {
 };
 
 /// Форма, кількість, висота, радіус, мить.
-const THICKET = [["bramble", 18, 1.5, 2.8, 0], ["bramble", 24, 0.85, 5, 250], ["grass", 50, 0.6, 3.2, 150], ["grass", 70, 0.4, 5.2, 350]] as const;
+const THICKET = [["bramble", 26, 1.7, 2.6, 0], ["bramble", 34, 1.1, 5, 250], ["grass", 60, 0.95, 3.4, 150], ["grass", 70, 0.4, 5.2, 350]] as const;
 export const OVERGROWN_PLANTS: ChoiceStaging = {
   steps: [
     gather(0.16, 14),
     ...THICKET.map(([form, amount, size, radius, at]) => grow(form, "center", amount, size, radius, 5600 - at, { at, petal: "#7ea23c", sown: "patch", opensMs: 900, glow: 0 })),
     grow("grass", "targets", 7, 0.3, 0.7, 5200, { at: 400, sown: "patch", opensMs: 900, glow: 0 }),
-    grow("bramble", "targets", 3, 1.2, 0.75, 5100, { at: 500, petal: "#7ea23c", sown: "patch", opensMs: 1000, glow: 0 }),
-    { kind: "strands", from: "impact", at: 350, lasts: 5300, place: "center", form: "vines", amount: 90, width: 0.11, within: 4.5, climbs: true },
+    grow("bramble", "targets", 4, 1.6, 0.75, 5100, { at: 500, petal: "#7ea23c", sown: "patch", opensMs: 1000, glow: 0 }),
     overgrow("veins", "body", 0.6, 4600, { at: 800, matter: "bark", course: "up", glow: 0, opensMs: 1800 }),
     toss("leaf", "center", "swirl", 90, 1.8, 0.14, { at: 200, lasts: 2600, pull: 0.4, tint: "body" }),
     leave("roots", "center", null, 5600, 700),
@@ -70,54 +70,61 @@ export const SMOKE_OUT: ChoiceStaging = {
 
 /// Мить, коли знак спрацьовує.
 const TRIGGER = 2300;
-const unfold = (sound: string, event: readonly EffectStep[], more: ChoiceStaging["sounds"] = []): ChoiceStaging =>
-  ({ steps: [...SYMBOL_UNFOLDS, ...event], sounds: [say("weave-hold", "center", 0.55), say(sound, "center", 0.8, { at: TRIGGER }), ...more] });
+const unfold = (glyph: SymbolGlyph, sound: string, event: readonly EffectStep[], more: ChoiceStaging["sounds"] = []): ChoiceStaging =>
+  ({ steps: [...listSymbolUnfolding(glyph), ...event], sounds: [say("weave-hold", "center", 0.55), say(sound, "center", 0.8, { at: TRIGGER }), ...more] });
 
 /// Відстань від знака, поворот, висота й розмір уламків, що застигли в повітрі.
 const HANGING_RUBBLE = [[0.7, 0.3, 0.5, 0.12], [1.1, 2.1, 1.1, 0.08], [1.6, 4, 0.35, 0.16], [2.1, 5.3, 1.5, 0.09], [1.4, 1.2, 1.8, 0.07], [2.4, 3.1, 0.8, 0.13], [0.9, 4.8, 1.4, 0.1], [2.2, 0.9, 0.25, 0.11], [1.9, 2.8, 1.3, 0.07], [2.5, 5.9, 0.6, 0.14]] as const;
 
 export const TRIGGERED_SYMBOLS: Readonly<Record<string, ChoiceStaging>> = {
-  death: unfold("necrotic-hit", [
+  death: unfold("death", "necrotic-hit", [
     toss("grain", "center", "inward", 90, 4, 0.11, { at: TRIGGER, lasts: 1200, pull: 0, tint: "dark" }),
     fume("center", 2.8, 2.4, 3200, { at: TRIGGER + 200, form: "shroud" }),
     { ...leave("scorch", "center", 2.8, 3400, 900), at: TRIGGER + 200 },
     react("sink", 0.4, 2000, { at: TRIGGER + 500 }),
   ]),
-  discord: unfold("psychic-hit", [
-    react("brawl", 1, 3000, { at: TRIGGER + 300 }),
+  discord: unfold("discord", "psychic-hit", [
+    double("ghost", "targets", "stand", [1, 0.35, 0], 3300, { at: TRIGGER, opensMs: 600, glow: 1, roams: 0.25 }),
+    react("shake", 1, 2000, { at: TRIGGER + 500 }),
+    react("flinch", 1, 300, { at: TRIGGER + 900 }),
+    react("flinch", 1, 300, { at: TRIGGER + 2000 }),
     creep("targets", 0.4, 0.35, 3600, { at: TRIGGER, on: "head", opensMs: 800, strength: 0.6, swirl: 1.4 }),
     lightUp("center", 1.4, 8, 3000, { at: TRIGGER }),
-  ], [say("blunt-hit", "targets", 0.6, { at: TRIGGER + 700 }), say("blunt-hit", "targets", 0.5, { at: TRIGGER + 1600 })]),
-  fear: unfold("necrotic-hit", [
+  ], [say("blunt-hit", "targets", 0.6, { at: TRIGGER + 900 }), say("blunt-hit", "targets", 0.5, { at: TRIGGER + 2000 })]),
+  fear: unfold("fear", "necrotic-hit", [
     limb("shade", "smoke", "center", 3, 2800, { at: TRIGGER, opensMs: 600 }),
     fume("center", 4.8, 1.4, 2400, { at: TRIGGER + 500, form: "surge", opensMs: 900 }),
     react("flinch", 1, 700, { at: TRIGGER + 800 }),
   ], [say("spirits-rise", "center", 0.6, { at: TRIGGER })]),
-  hopelessness: unfold("veil-fall", [
+  hopelessness: unfold("hopelessness", "veil-fall", [
     { ...leave("slick", "center", 4.6, 3600, 900), at: TRIGGER },
     fume("center", 4.6, 1.1, 3600, { at: TRIGGER + 200, form: "bank", opensMs: 1200 }),
     toss("grain", "center", "rise", 160, 2.4, 0.07, { at: TRIGGER + 300, lasts: 2800, pull: 7, tint: "edge" }),
     react("sink", 0.55, 2800, { at: TRIGGER + 500 }),
   ]),
-  insanity: unfold("psychic-hit", [
-    double("shadow", "targets", "lie", [1.3, 0.5, 0], 3400, { at: TRIGGER, count: 3, pose: "lag", size: 1.15, opensMs: 800, glow: 0, roams: 0.9 }),
-    react("shake", 0.7, 3000, { at: TRIGGER + 300 }),
+  insanity: unfold("insanity", "psychic-hit", [
+    double("shadow", "targets", "stand", [1.25, 0.45, 0], 3400, { at: TRIGGER, count: 2, pose: "lag", size: 1.2, opensMs: 1300, glow: 0.8, roams: 0.45 }),
+    ...[[0.55, 0.45], [-0.6, 0.3], [0.1, -0.65]].map(([aside, ahead], index) => limb("grasp", "smoke", "targets", 1.25, 3000 - index * 200, { at: TRIGGER + 200 + index * 200, aside, ahead, turn: Math.atan2(-aside, -ahead), opensMs: 1000, glow: 0.7 })),
+    react("shake", 0.9, 3000, { at: TRIGGER + 500 }),
+    react("flinch", 1, 300, { at: TRIGGER + 1500 }),
   ], [say("mock-voice", "targets", 0.5, { at: TRIGGER + 400 })]),
-  pain: unfold("wound-thud", [
+  pain: unfold("pain", "wound-thud", [
     { kind: "crack", from: "impact", at: TRIGGER, lasts: 3200, course: "reach", ways: 4, meters: 2.6, width: 0.32, ember: 1 },
-    react("bend", 1, 2800, { at: TRIGGER + 350 }),
-    react("shake", 0.5, 2000, { at: TRIGGER + 600 }),
-    ...[450, 1150, 1850].flatMap((beat) => [
-      overgrow("veins", "body", 0.8, 420, { at: TRIGGER + beat, course: "up", glow: 1, opensMs: 120 }),
-      lightUp("targets", 1.6, 2.4, 220, { at: TRIGGER + beat }),
-    ]),
+    grow("bramble", "targets", 7, 0.95, 0.38, 2900, { at: TRIGGER + 100, petal: "#4a0c10", sown: "patch", opensMs: 1200, glow: 0 }),
+    overgrow("veins", "body", 1, 3000, { at: TRIGGER + 100, course: "up", glow: 0.8, opensMs: 1500 }),
+    react("bend", 1, 1400, { at: TRIGGER + 200 }),
+    react("shake", 1, 2000, { at: TRIGGER + 300 }),
+    react("flinch", 1, 300, { at: TRIGGER + 900 }),
+    react("bend", 1, 1400, { at: TRIGGER + 1500 }),
+    react("shake", 1, 1500, { at: TRIGGER + 1700 }),
+    ...[450, 1150, 1850].map((beat) => lightUp("targets", 1.6, 2.4, 260, { at: TRIGGER + beat })),
   ]),
-  sleep: unfold("mist-in", [
+  sleep: unfold("sleep", "mist-in", [
     toss("feather", "center", "rise", 56, 2.6, 0.2, { at: TRIGGER, lasts: 3400, pull: 1.4, tint: "core" }),
     puff("mist", "center", 3.2, 3800, 1400, { at: TRIGGER + 200, strength: 0.55, swirl: 0.15 }),
     react("sink", 0.6, 2800, { at: TRIGGER + 900 }),
   ], [say("heal-breath", "center", 0.5, { at: TRIGGER + 900 })]),
-  stunning: unfold("heavy-thump", [
+  stunning: unfold("stunning", "heavy-thump", [
     lightUp("center", 3, 12, 260, { at: TRIGGER }),
     burst("center", "fan", 140, 7, { at: TRIGGER, lasts: 500, pull: 3, size: 0.07, tint: "dark", chip: "grain" }),
     ...HANGING_RUBBLE.map(([radius, turn, lift, size]) => prop("shard", "stone", "center", "ground", size * 2.8, 3000, { at: TRIGGER, radius, turn, lift, ends: "break", tint: "body", trim: "dark", opensMs: 100 })),
@@ -435,8 +442,8 @@ export const HARDENED_MUD: ChoiceStaging = {
     pour("mire", "center", 1, 5.4, 5600, { lift: 0.18, opensMs: 500 }),
     react("sink", 0.3, 4000, { at: 200, when: undefined }),
     ROCKS(48, 1.2, 2.8, 1500, 600),
-    ROCKS(12, 0.6, 0.35, 1700, 500),
-    overgrow("whole", "body", 1, 3600, { at: 1800, matter: "stone", course: "up", glow: 0, opensMs: 2600 }),
+    ROCKS(16, 0.95, 0.45, 1700, 500),
+    overgrow("whole", "body", 1, 3600, { at: 1800, matter: "stone", course: "up", glow: 0, opensMs: 4200 }),
     { ...leave("cracks", "center", 3.2, 3900, 500), at: 1800 },
     puff("mist", "center", 3, 1600, 500, { at: 1700, strength: 0.18, swirl: 0.2 }),
     toss("shard", "targets", "rise", 24, 1.4, 0.12, { at: 2100, lasts: 900, pull: 10, tint: "dark" }),

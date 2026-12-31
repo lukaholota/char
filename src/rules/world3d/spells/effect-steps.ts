@@ -284,7 +284,8 @@ export type LiquidStep = Moment & Condition & Place & {
 /// Знак на самій землі: лягає за її рельєфом і зʼявляється штрих за штрихом.
 export type SignStep = Moment & Condition & {
   kind: "sign"; place: "source" | "center" | "targets"; form: SignForm;
-  matter: "chalk" | "burnt" | "carved" | "frost" | "wax";
+  /// inlaid — глибоке різьблення, залите матерією кольору чарів.
+  matter: "chalk" | "burnt" | "carved" | "frost" | "wax" | "inlaid";
   /// Радіус одного знака.
   meters: number;
   drawMs: number;
