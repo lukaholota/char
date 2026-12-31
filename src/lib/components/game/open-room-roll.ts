@@ -15,7 +15,6 @@ import { useGameSessionLiveStore } from "./game-session-live-store";
 import { cancelMapTargeting, startMapTargeting } from "./map-targeting";
 import { captureGameRollTarget, publishGameRoll } from "./game-roll-publisher";
 import { openRollOrRollQuietly } from "./quiet-attack-roll";
-import { startZoneCast } from "./zone-cast";
 import { isZoneStanding } from "./zone-orders";
 
 let openStatblock: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId"> = {};
@@ -50,7 +49,12 @@ export function openRoomRoll(input: DiceRollContext) {
     ...(input.isCreatureRoll ? openStatblock : {}),
     ...(sceneId === null ? {} : { worldCue: { sceneId, from: null, spell: null, volume: null } }),
   };
-  if (startLaterZone(roll)) return;
+  const zoneSpell = findLaterZoneSpell(roll);
+  if (zoneSpell) return void startLaterZone(roll, zoneSpell);
+  openAimedRoll(roll);
+}
+
+function openAimedRoll(roll: DiceRollContext) {
   if (!canCastOnArea(roll)) {
     void warnAreaWithoutGrid(roll);
     return openTargetedRoll(roll);
@@ -60,10 +64,15 @@ export function openRoomRoll(input: DiceRollContext) {
 
 /// Чипом шкоди зі статблока таку зону й накладають: спершу місце, а коли зона вже стоїть, чип бʼє ціль.
 // shortcut: any standing zone of the spell counts, not only this creature's; match the owner once two casters of one zone spell meet.
-function startLaterZone(roll: DiceRollContext) {
-  const { spell, isCreatureRoll } = roll;
-  if (!isCreatureRoll || !spell?.engName || !findSpellDice(spell)?.rollsLater || isZoneStanding(toEntitySlug(spell.engName))) return false;
-  return startZoneCast(spell.engName, roll.subtitle?.split(" · ")[0] ?? roll.title, roll, spell.level, spell.choice);
+function findLaterZoneSpell({ spell, isCreatureRoll }: DiceRollContext) {
+  if (!isCreatureRoll || !spell?.engName || !findSpellDice(spell)?.rollsLater || isZoneStanding(toEntitySlug(spell.engName))) return null;
+  return { ...spell, engName: spell.engName };
+}
+
+/// Накладання зони читає реєстр 3D-світу, тож їде лише за дотиком: цей файл вантажить кожна сторінка.
+async function startLaterZone(roll: DiceRollContext, { engName, level, choice }: NonNullable<ReturnType<typeof findLaterZoneSpell>>) {
+  const { startZoneCast } = await import("./zone-cast");
+  if (!startZoneCast(engName, roll.subtitle?.split(" · ")[0] ?? roll.title, roll, level, choice)) openAimedRoll(roll);
 }
 
 /// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.

@@ -91,8 +91,9 @@ describe("зона з листа", () => {
 describe("чип шкоди зі статблока", () => {
   const cloud: DiceRollContext = { title: "Ліч", subtitle: "Смертоносна хмара · СЛ 20", actions: [damage], isCreatureRoll: true, rollerCreatureId: 9, spell: { engName: "Cloudkill", level: 5, ruleset: "RULES_2014" } };
 
-  it("спершу просить місце зони від тієї самої істоти, а над готовою зоною — ціль", () => {
+  it("спершу просить місце зони від тієї самої істоти, а над готовою зоною — ціль", async () => {
     openRoomRoll(cloud);
+    await vi.waitFor(() => expect(useAreaCastStore.getState().cast).not.toBeNull());
     expect(useAreaCastStore.getState().cast?.roll).toMatchObject({ title: "Смертоносна хмара", actions: [], isCreatureRoll: true, rollerCreatureId: 9 });
     useAreaCastStore.setState({ cast: null });
     noteStandingZones(["cloudkill"]);
