@@ -47,10 +47,12 @@ function holdJoint(y: number) {
   return { bone: 1 + joint, next: 1 + Math.min(JOINTS - 1, joint + 1), share: along - joint };
 }
 
-/// Зовнішня губа вивертається через край і йде вглиб горлом.
+/// Губа й горло — дві окремі трубки: на перегині loft перевернув би кільце й затяг пащу перетинкою.
 function growMouth(): Corner[] {
-  const lips = [[0.074, 0.9, 0], [0.1, 0.93, 0], [0.124, 0.965, 0], [0.138, 0.99, 0], [0.136, 1, 0], [0.122, 0.992, 1], [0.1, 0.955, 1], [0.076, 0.92, 1], [0.048, 0.87, 1], [0.02, 0.8, 1], [0.001, 0.78, 1]];
-  return loft(lips.map(([thick, y, inside]): Ring => ({ at: [0, y, 0], wide: thick, deep: thick, bone: JOINTS, dye: !inside ? [0.12, 0, 0.3, 1.8] : y < 0.93 ? THROAT : [0, 0.7, 0, 1.6] })), { dye: THROAT, sides: 24 }).map(holdLip);
+  const lip = [[0.074, 0.9], [0.1, 0.93], [0.124, 0.965], [0.138, 0.99], [0.136, 1]];
+  const throat = [[0.136, 1], [0.122, 0.992], [0.1, 0.955], [0.076, 0.92], [0.052, 0.86], [0.04, 0.76], [0.001, 0.74]];
+  const wrap = (rows: number[][], findDye: (y: number) => Dye) => loft(rows.map(([thick, y]): Ring => ({ at: [0, y, 0], wide: thick, deep: thick, bone: JOINTS, dye: findDye(y) })), { dye: THROAT, sides: 24 });
+  return [...wrap(lip, () => [0.12, 0, 0.3, 1.8]), ...wrap(throat, (y) => (y < 0.93 ? THROAT : [0, 0.7, 0, 1.6]))].map(holdLip);
 }
 
 function growTeeth(): Corner[] {
@@ -92,7 +94,7 @@ export const WORM_BENDS: Record<"worm", (rig: CreatureRig) => Bend> = {
         const lean = isLow ? -6 - 8 * rears + 17 * bites : 19 + 5 * rears - 3 * bites;
         rig.bend(joint, out * (lean + gnaws * (isLow ? 0.6 : 2)) + 3 * Math.sin(age * 2.6 - at * 0.7), 0, out * (4 * Math.sin(age * 1.8 - at * 0.6) * (1 - bites) + 2.2 * gnaws));
       });
-      const spread = mix(-62, 8, Math.max(rears, 0.35 * freed * (1 - sinks) + bites * (0.3 + 0.2 * gnaws / Math.max(bites, 0.01)), 0.25 * grown * (1 - ease(time / REARS))));
+      const spread = mix(-62, 20, Math.max(rears, 0.35 * freed * (1 - sinks) + bites * (0.3 + 0.2 * gnaws / Math.max(bites, 0.01)), 0.25 * grown * (1 - ease(time / REARS))));
       lips.forEach((lip, at) => rig.bend(lip, spread * Math.cos(findLipTurn(at)), 0, -spread * Math.sin(findLipTurn(at))));
     };
   },
