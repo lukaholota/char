@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, SparksStep, SkinStep, TonguesStep, WashStep, SurfaceStep, ThreadStep, DoubleStep, LiquidStep, SignStep } from "./effect-steps";
+import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, SparksStep, SkinStep, TonguesStep, WashStep, SurfaceStep, ThreadStep, DoubleStep, LiquidStep, SignStep, FlashStep, PlatesStep, PropStep, ReactStep, RibbonStep, SwarmStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -28,7 +28,7 @@ export const present = (recipe: EffectRecipe, palette: EffectPalette, steps: rea
 export const gather = (size: number, motes: number, lasts = 210): GatherStep => ({ kind: "gather", from: "start", at: 0, lasts, size, motes, swirl: 1 });
 export const say = (name: string, place: EffectSound["place"], gain: number, more: Partial<EffectSound> = {}): EffectSound => ({ name, from: "impact", at: 0, gain, place, ...more });
 export const burst = (place: SparksStep["place"], form: SparksStep["form"], amount: number, speed: number, more: Partial<SparksStep> = {}): SparksStep => ({ kind: "sparks", from: "impact", at: 0, lasts: 700, place, form, amount, speed, pull: 4, size: 0.026, tint: "body", ...more });
-export const lightUp = (place: CloudStep["place"], strength: number, meters: number, lasts = 300): EffectStep => ({ kind: "flash", from: "impact", at: 0, lasts, place, strength, meters });
+export const lightUp = (place: CloudStep["place"], strength: number, meters: number, lasts = 300, more: Partial<FlashStep> = {}): EffectStep => ({ kind: "flash", from: "impact", at: 0, lasts, place, strength, meters, ...more });
 export const puff = (look: CloudLook, place: CloudStep["place"], meters: number | null, lasts: number, opensMs: number, more: Partial<CloudStep> = {}): CloudStep => ({ kind: "cloud", from: "impact", at: 0, lasts, place, look, meters, opensMs, swirl: 0.6, strength: 0.7, ...more });
 export const leave = (look: WashStep["look"], place: WashStep["place"], meters: number | null, lasts: number, opensMs = 450): WashStep => ({ kind: "wash", from: "impact", at: 0, lasts, place, look, meters, opensMs });
 export const circle = (form: CirclesStep["form"], place: CirclesStep["place"], radius: number, corners: number, count: number, lasts: number): CirclesStep => ({ kind: "circles", from: "impact", at: 0, lasts, place, form, radius, corners, count });
@@ -183,3 +183,17 @@ export const pour = (form: LiquidStep["form"], place: LiquidStep["place"], amoun
 
 /// meters 0.3..5, drawMs 300..2500, count до 6, glow 0..1.
 export const inscribe = (form: SignStep["form"], matter: SignStep["matter"], place: SignStep["place"], meters: number, lasts: number, more: Partial<SignStep> = {}): SignStep => ({ kind: "sign", from: "impact", at: 0, lasts, place, form, matter, meters, drawMs: 900, glow: 0.3, ...more });
+
+/// Річ із матерії. size: на долоні 0.06–0.2, на голові 0.24–0.34, перед тілом чи над ним 0.3–0.9, за спиною до 2. Кільце — more { count 3–16, radius 0.5–2.5 }. Менш як за 900 мс річ не роздивитися.
+export const prop = (form: PropStep["form"], matter: PropStep["matter"], place: PropStep["place"], stands: PropStep["stands"], size: number, lasts: number, more: Partial<PropStep> = {}): PropStep =>
+  ({ kind: "prop", from: "impact", at: 0, lasts, place, form, matter, stands, size, count: 1, radius: 0, tall: 0, turns: 0, points: "up", motion: "hang", ends: "melt", tint: "body", trim: "edge", glow: 0, opensMs: 350, ...more });
+/// Накладки на тілі: opensMs 500–1500, lasts від 1800. Лише для людських постатей; решта отримує їх на приблизних висотах.
+export const plate = (set: PlatesStep["set"], matter: PlatesStep["matter"], place: PlatesStep["place"], lasts: number, more: Partial<PlatesStep> = {}): PlatesStep => ({ kind: "plates", from: "impact", at: 0, lasts, place, set, matter, tint: "body", trim: "edge", glow: 0, ends: "melt", opensMs: 900, ...more });
+/// Рій: amount 60–2000, size 0.04–0.14, meters до 6 (null — уся зона), height 0.8–3, whirls 1–6.
+export const swarm = (form: SwarmStep["form"], place: SwarmStep["place"], amount: number, size: number, lasts: number, more: Partial<SwarmStep> = {}): SwarmStep => ({ kind: "swarm", from: "impact", at: 0, lasts, place, form, course: "whirl", whirls: 1, amount, meters: null, height: 2, size, tint: "body", trim: "edge", opensMs: 700, ...more });
+/// Стрічки: count 1–6, radius 0.45–0.9 довкола тіла й до 1.3 довкола місця, width 0.06–0.3, turns 0.2–1.2. Для front: count 1–3, radius 1.5–9 (шлях), width 0.2–0.5, to 0.6–1.2.
+export const wind = (course: RibbonStep["course"], place: RibbonStep["place"], count: number, radius: number, width: number, lasts: number, more: Partial<RibbonStep> = {}): RibbonStep => ({ kind: "ribbon", from: "impact", at: 0, lasts, place, course, count, radius, width, to: 0.82, turns: 0.5, tint: "core", opensMs: 900, ...more });
+/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000) і shake (400–2000).
+export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });
+/// Іскра від цілі в долоню. crossings 1–5 (непарне — закінчується в долоні), metersPerSecond 4–30, maxMs до 1000 на один переліт.
+export const flyBack = (path: FlightStep["path"], head: "flame" | "dart" | "void", width: number, tailMs: number, metersPerSecond: number, crossings = 1, more: Partial<FlightStep> = {}): FlightStep => fly(path, head, width, tailMs, metersPerSecond, { course: "back", crossings, when: "hit", maxMs: 900, ...more });

@@ -58,10 +58,10 @@ function placeCopy({ x, y }: Spot, facing: number, [aside, ahead]: readonly [num
   return { x: x + Math.cos(facing) * forward - Math.sin(facing) * side, y: y + Math.sin(facing) * forward + Math.cos(facing) * side };
 }
 
-type DrawCopy = (ctx: CanvasRenderingContext2D, radius: number, palette: EffectPalette) => void;
+export type DrawCopy = (ctx: CanvasRenderingContext2D, radius: number, palette: EffectPalette) => void;
 
 /// Портрет беремо з самої мапи, коли він уже завантажений; без нього — темний жетон з літерою, як і в справжньої фігури.
-function copyToken({ findFace }: ShownToken): DrawCopy {
+export function copyToken({ findFace }: ShownToken): DrawCopy {
   const face = findFace?.() ?? { picture: null, isRound: true, name: "" };
   return (ctx, radius, palette) => {
     const { picture, isRound, name } = face;

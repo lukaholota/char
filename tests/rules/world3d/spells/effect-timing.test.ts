@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildSpellKey, getAllSpells } from "@/lib/spellsData";
 import type { EffectPresentation } from "@/rules/world3d/spells/effect-steps";
-import { findFrontMs, findStart, scheduleEffect, SHAFT_FALLS_MS } from "@/rules/world3d/spells/effect-timing";
+import { findCrossingMs, findFrontMs, findStart, scheduleEffect, SHAFT_FALLS_MS } from "@/rules/world3d/spells/effect-timing";
 import { findPresentation } from "@/rules/world3d/spells/find-presentation";
+import { fly, flyBack, present } from "@/rules/world3d/spells/presentation-parts";
 import { listSpellChoices } from "@/rules/world3d/spells/spell-choices";
 
 const DAMAGE = [null, "FIRE", "COLD", "RADIANT", "NECROTIC", "FORCE", "THUNDER", "LIGHTNING", "ACID", "POISON", "PSYCHIC", "SLASHING", "PIERCING", "BLUDGEONING"] as const;
@@ -39,5 +40,23 @@ describe.each(["RULES_2014", "RULES_2024"] as const)("число не раніш
       return wait + scheduleEffect(shown, [90]).impact + findFrontMs(shown.steps, 0) > SOON_MS;
     });
     expect(late.map(({ name }) => name)).toEqual([]);
+  });
+});
+
+describe("flight back to the palm", () => {
+  const colors = { core: "#fff", body: "#fff", edge: "#fff", dark: "#000" };
+  const out = fly("arc", "dart", 0.08, 300, 10);
+  const back = flyBack("arc", "dart", 0.08, 300, 10, 3, { at: 200, gapMs: 100 });
+
+  it("does not delay the touch, with or without a flight out", () => {
+    expect(scheduleEffect(present("boon", colors, [back], []), [5]).impact).toBe(present("boon", colors, [back], []).windupMs);
+    expect(scheduleEffect(present("boon", colors, [out, back], []), [4]).impact).toBe(scheduleEffect(present("boon", colors, [out], []), [4]).impact);
+  });
+
+  it("keeps the show open until the last crossing burns out", () => {
+    const { impact, end } = scheduleEffect(present("boon", colors, [out, back], []), [2, 5]);
+    expect(findCrossingMs(back, 5)).toBe(500);
+    expect(end - scheduleEffect(present("boon", colors, [out], []), [2, 5]).impacts[1]).toBe(200 + 3 * (500 + 100) + 300);
+    expect(end).toBeGreaterThan(impact);
   });
 });

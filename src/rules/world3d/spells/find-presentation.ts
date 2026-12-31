@@ -67,6 +67,6 @@ export function chooseSteps({ steps, lightShare }: EffectPresentation, isLight: 
     if (step.kind === "gather") return { ...step, motes: isCalm ? 0 : shrink(step.motes) };
     if (step.kind === "thread") return { ...step, count: shrink(step.count) };
     if (step.kind === "liquid") return { ...step, amount: shrink(step.amount) };
-    return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" || step.kind === "tongues" || step.kind === "growth" ? { ...step, amount: shrink(step.amount) } : step;
+    return step.kind === "sparks" || step.kind === "crystals" || step.kind === "strands" || step.kind === "tongues" || step.kind === "growth" || step.kind === "swarm" ? { ...step, amount: shrink(step.amount) } : step;
   });
 }

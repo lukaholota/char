@@ -109,7 +109,7 @@ function listLimbs({ figure }: CrewActor) {
   return (["l", "r"] as const).flatMap((side) => LIMBS.flatMap((names, limb) => {
     const joints = names.map((name) => `${name}_${side}`);
     if (joints.some((name) => !figure.findJoint?.(name))) return [];
-    const find = () => { const [from, middle, to] = joints.map((name) => figure.findJoint!(name)!); return bendThrough(from, middle, to); };
+    const find = () => { const [from, middle, to] = joints.map((name) => figure.findJoint!(name)!.spot); return bendThrough(from, middle, to); };
     return [{ find, radius: (LIMB_REACH[limb] * figure.height) / GROWN_METERS, turns: LIMB_TURNS[limb] }];
   }));
 }

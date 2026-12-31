@@ -1,5 +1,6 @@
 import { MathUtils, Vector3, Vector4 } from "three";
 import type { CloudStep, EffectStep, EffectStepKind, FlashStep, FlightStep, GatherStep, SparksStep, WashStep } from "@/rules/world3d/spells/effect-steps";
+import { findCrossingMs } from "@/rules/world3d/spells/effect-timing";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
@@ -12,8 +13,12 @@ import { blowStream, burnTongues } from "./stage-flames";
 import { pourLiquid, throwDrops } from "./stage-liquids";
 import { growPlants } from "./stage-plants";
 import { inscribeSigns } from "./stage-signs";
+import { fastenPlates } from "./stage-plates";
+import { placeProps } from "./stage-props";
+import { startleBody } from "./stage-reactions";
 import { changeSkin } from "./stage-skins";
-import { listSpots } from "./stage-spots";
+import { isWanted, listSpots } from "./stage-spots";
+import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
 import { spinThreads } from "./stage-threads";
@@ -26,6 +31,7 @@ const BUILDERS: Builders = {
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
+  prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -62,6 +68,7 @@ function releasePower({ sparks, ribbons }: EffectStage, { from, colors, roll }: 
 /// Частка життя шматка, після якої він тане: до влучання летить цілий.
 const CHIP_STAYS = 0.72;
 function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
+  if (step.course === "back") return flyBack(stage, show, step);
   const { ribbons, sparks } = stage;
   const { from, startAt, marks, center, schedule, volume, colors, roll } = show;
   const ends = volume ? [{ point: center, impactAt: startAt + schedule.impact / 1000 }] : marks;
@@ -76,6 +83,21 @@ function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
     if (!step.carries) return;
     const way = point.clone().sub(from);
     sparks.throw({ at: from, way: [way.x, way.y, way.z], bornAt, lasts: (impactAt - bornAt) / CHIP_STAYS, size: step.carries.size, pull: impactAt - bornAt, limit: 99, seed: roll(), move: 4, glow: 1, chip: step.carries.chip }, colors.core);
+  });
+}
+
+/// Рука за цей час рухається, тож кожен переліт шукає долоню заново.
+function flyBack(stage: EffectStage, show: EffectShow, step: FlightStep) {
+  show.marks.filter((mark) => isWanted(mark, step.when)).forEach(({ point, impactAt }) => {
+    const crossing = findCrossingMs(step, show.from.distanceTo(point)) / 1000;
+    for (let index = 0; index < (step.crossings ?? 1); index += 1) {
+      const bornAt = impactAt + step.at / 1000 + index * (crossing + step.gapMs / 1000);
+      stage.wait(bornAt, () => {
+        const palm = show.findPalm();
+        const [from, to] = index % 2 ? [palm, point] : [point, palm];
+        stage.ribbons.draw({ mode: "trail", points: bendPath(from, to, step.path, show.roll), bornAt, travel: crossing, lasts: step.tailMs / 1000, seed: show.roll(), width: step.width, jag: 0, dark: step.head === "void" ? 0.95 : 0, glow: 3.4, isHeadless: false }, show.colors.core, show.colors.body);
+      });
+    }
   });
 }
 
@@ -123,7 +145,7 @@ function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
   }
 }
 
-const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool", "cracks"];
+const LIES_ON_FLOOR: readonly WashStep["look"][] = ["light", "roots", "slick", "pool", "cracks", "dust"];
 function washSurfaces(stage: EffectStage, show: EffectShow, step: WashStep) {
   const volume = step.meters === null ? show.volume : null;
   for (const { at, when } of listSpots(show, step)) {

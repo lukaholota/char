@@ -1,11 +1,11 @@
-import { measure, scatterField, type Spot } from "@/rules/cast-show";
+import { measure, scatterField, type CastShow, type ShownToken, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
-import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
+import { findCrossingMs, findFlightMs } from "@/rules/world3d/spells/effect-timing";
 import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
 import { drawMergingDrops } from "./paint-liquids";
 import { paintStream } from "./paint-stream";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listGoals, listHotColors, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listGoals, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
 const FULL_TURN = Math.PI * 2;
 
@@ -39,12 +39,12 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
   const { head: look } = step;
   if (look === "stream") return paintStream(step, show, seed);
   if (!show.source) return [];
-  const start = findHand(show, show.source), palette = show.presentation.palette, goals = listGoals(step, show);
-  return goals.map((goal, index): Painting => {
-    const flightMs = Math.max(60, findFlightMs(step, measure(show.source!, goal))), findPoint = planPath(step, start, goal, index - (goals.length - 1) / 2, seed + index);
+  const { palette } = show.presentation;
+  return (step.course === "back" ? listReturns(step, show, show.source) : listShots(step, show, show.source)).map(({ start, goal, flightMs, side, startsAt }, index): Painting => {
+    const findPoint = planPath(step, start, goal, side, seed + index);
     const fullWidth = step.width * 1.45, lasts = flightMs + step.tailMs;
     return {
-      layer: "air", startsAt: goal.impactAt - flightMs, lasts,
+      layer: "air", startsAt, lasts,
       paint: (ctx, ms) => {
         const flown = Math.min(1, ms / flightMs), width = fullWidth * mix(LEAVES_HAND_SHARE, 1, flown), head = findPoint(flown), fading = smooth(lasts, flightMs, ms);
         const tailEnd = Math.min(0.995, Math.max(0, (ms / flightMs - step.tailMs / flightMs * 0.75) / (flown < 1 ? 1 : 1 + (lasts - flightMs) / flightMs * 0.25))), trail = Array.from({ length: TRAIL_PARTS + 1 }, (_, part) => findPoint(mix(flown, tailEnd, part / TRAIL_PARTS)));
@@ -62,6 +62,27 @@ export const paintFlight: StepPainter<"flight"> = (step, show, seed) => {
     };
   });
 };
+
+interface Shot { start: Spot; goal: Spot; flightMs: number; side: number; startsAt: number }
+
+function listShots(step: StepOf<"flight">, show: CastShow, source: ShownToken): Shot[] {
+  const start = findHand(show, source);
+  return listGoals(step, show).map((goal, index, { length }) => {
+    const flightMs = Math.max(60, findFlightMs(step, measure(source, goal)));
+    return { start, goal, flightMs, side: index - (length - 1) / 2, startsAt: goal.impactAt - flightMs };
+  });
+}
+
+/// Після дотику іскра вертається в долоню, а непарні перельоти знову ведуть до цілі.
+function listReturns(step: StepOf<"flight">, show: CastShow, source: ShownToken): Shot[] {
+  const hand = findHand(show, source);
+  return listMarks(show, step.when).flatMap((mark) => {
+    const flightMs = findCrossingMs(step, measure(source, mark));
+    return Array.from({ length: step.crossings ?? 1 }, (_, index) => ({
+      ...(index % 2 ? { start: hand, goal: mark } : { start: mark, goal: hand }), flightMs, side: index % 2 ? 1 : -1, startsAt: mark.impactAt + step.at + index * (flightMs + step.gapMs),
+    }));
+  });
+}
 
 /// Крапля завбільшки з кулак згори губиться в траві.
 const DROP_SCALE = 3.4;

@@ -40,10 +40,10 @@ export class InstancedLayer<Name extends string> {
     return index;
   }
 
-  /// Пересунути вже показане: аура йде за героєм.
-  move(index: number, name: Name, x: number, y: number, z: number) {
+  /// Пересунути вже показане: аура йде за героєм. Без w четверте число лишається яким було.
+  move(index: number, name: Name, x: number, y: number, z: number, w?: number) {
     const buffer = this.buffers.find(([known]) => known === name)![1];
-    buffer.setXYZ(index, x, y, z);
+    buffer.setXYZW(index, x, y, z, w ?? buffer.getW(index));
     buffer.needsUpdate = true;
   }
 

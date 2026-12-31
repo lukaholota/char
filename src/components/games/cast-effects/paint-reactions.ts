@@ -1,0 +1,61 @@
+import type { CastMark, CastShow, Spot } from "@/rules/cast-show";
+import { smooth } from "./effect-brushes";
+import { copyToken } from "./paint-doubles";
+import { findAnchors, findBodyScale, type Painting, type StepPainter } from "./painting";
+
+const FULL_TURN = Math.PI * 2;
+const FLINCH = { after: 60, lasts: 330, meters: 0.17 };
+const SHAKE = { every: 190, meters: 0.075, turns: [1.2, -1.9] };
+
+/// Саму фігуру показ не рухає: її вигляд здригається зверху, а жетон під ним лишається на своєму місці.
+export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(step, show).map((anchor): Painting => {
+  if (step.motion === "freeze") return { layer: "top", startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawStillness(ctx, anchor, smooth(0, 140, ms) * smooth(step.lasts, step.lasts - 400, ms)) };
+  const kick = SHAKE.meters * step.strength * findBodyScale(anchor), away = findWay(show, anchor);
+  return step.motion === "flinch" ? paintFlinch(show, anchor, anchor.startsAt, step.strength) : {
+    layer: "top", startsAt: anchor.startsAt, lasts: step.lasts,
+    paint: (ctx, ms) => {
+      const beat = Math.floor(ms / SHAKE.every), far = kick * (1 - smooth(0.35, 1, ms % SHAKE.every / SHAKE.every)) * smooth(step.lasts, step.lasts * 0.5, ms), turn = away + SHAKE.turns[beat % 2];
+      drawShifted(ctx, show, anchor, { x: Math.cos(turn) * far, y: Math.sin(turn) * far });
+    },
+  };
+});
+
+/// Удар відкидає вигляд цілі геть від заклинача ривком і повільніше вертає.
+export function paintFlinch(show: CastShow, mark: CastMark | (Spot & { radius: number; key: string }), startsAt: number, strength: number): Painting {
+  const away = findWay(show, mark), kick = FLINCH.meters * strength * findBodyScale(mark);
+  return {
+    layer: "top", startsAt: startsAt + FLINCH.after, lasts: FLINCH.lasts,
+    paint: (ctx, ms) => {
+      const far = kick * smooth(0, 45, ms) * (1 - smooth(90, FLINCH.lasts, ms));
+      drawShifted(ctx, show, mark, { x: Math.cos(away) * far, y: Math.sin(away) * far });
+    },
+  };
+}
+
+const findWay = ({ source, towards }: CastShow, spot: Spot) => (source && Math.hypot(spot.x - source.x, spot.y - source.y) > 0.1 ? Math.atan2(spot.y - source.y, spot.x - source.x) : towards);
+
+function drawShifted(ctx: CanvasRenderingContext2D, show: CastShow, mark: Parameters<typeof copyToken>[0], { x, y }: Spot): void {
+  if (Math.hypot(x, y) < 0.004) return;
+  ctx.save();
+  ctx.translate(mark.x + x, mark.y + y);
+  copyToken(mark)(ctx, mark.radius, show.presentation.palette);
+  ctx.restore();
+}
+
+/// Завмерле тіло: барви блякнуть, світло лягає нерухомим косим блиском.
+function drawStillness(ctx: CanvasRenderingContext2D, { x, y, radius }: Spot & { radius: number }, alpha: number): void {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, FULL_TURN);
+  ctx.clip();
+  ctx.fillStyle = "#5b6470";
+  ctx.globalAlpha *= 0.34;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  const sheen = ctx.createLinearGradient(-radius, -radius, radius, radius);
+  for (const [stop, color] of [[0, "#ffffff00"], [0.36, "#ffffff00"], [0.44, "#ffffffcc"], [0.5, "#ffffff22"], [0.56, "#ffffff88"], [0.62, "#ffffff00"]] as const) sheen.addColorStop(stop, color);
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+}

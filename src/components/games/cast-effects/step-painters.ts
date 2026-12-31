@@ -7,8 +7,12 @@ import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paint
 import { paintGrowth } from "./paint-growth";
 import { paintDoubles } from "./paint-doubles";
 import { paintLiquids } from "./paint-liquids";
+import { paintPlates, paintProps } from "./paint-props";
+import { paintReactions } from "./paint-reactions";
+import { paintRibbons } from "./paint-ribbons";
 import { paintSigns } from "./paint-signs";
 import { paintSkin } from "./paint-skin";
+import { paintSwarms } from "./paint-swarms";
 import { paintThreads } from "./paint-threads";
 import { paintTongues } from "./paint-tongues";
 import type { Painting, StepPainter } from "./painting";
@@ -21,6 +25,7 @@ export const STEP_PAINTERS: { [Kind in Exclude<EffectStepKind, SkippedKind>]: St
   facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
   thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns,
+  prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions,
 };
 
 const SEED_STRIDE = 613;

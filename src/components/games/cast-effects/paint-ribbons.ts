@@ -1,0 +1,101 @@
+import { turnPoint, type CastShow, type Spot } from "@/rules/cast-show";
+import { createRandom } from "@/rules/map-effects";
+import { LIFT } from "./draw-solid";
+import { findSprite, mix, mixColors, smooth, stampSprite, tracePath, type EffectPalette } from "./effect-brushes";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+
+type RibbonStep = StepOf<"ribbon">;
+interface Band { points: readonly Spot[]; wide: number; tint: string; alpha: number }
+
+const FULL_TURN = Math.PI * 2;
+const PARTS = 40;
+const BODY_METERS = 1.8;
+
+/// Повітря саме прозоре: його видно з тонкого світлого краю, мʼякої тіні під ним і пилу, який воно несе.
+export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnchors(step, show).flatMap((anchor) => (step.course === "front" ? paintFront(step, show, anchor, seed) : paintCoils(step, show, anchor, seed)));
+
+function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
+  const random = createRandom(seed + anchor.index), { palette } = show.presentation, tint = palette[step.tint], scale = findBodyScale(anchor), isRings = step.course === "rings", reach = step.to * BODY_METERS * 0.62;
+  const bands = Array.from({ length: step.count }, (_, index) => ({ share: (index + 1) / step.count, turn: (index + random() * 0.4) / step.count * FULL_TURN, speed: step.turns * (0.85 + random() * 0.3), wide: step.width * (0.8 + random() * 0.4) }));
+  const grit = Array.from({ length: 26 }, () => ({ turn: random() * FULL_TURN, far: 0.8 + random() * 0.5, level: random(), speed: 0.7 + random() * 0.7 }));
+  const paintHalf = (isNear: boolean) => (ctx: CanvasRenderingContext2D, ms: number) => {
+    const alpha = fadeInOut(ms, step.lasts, 260, 700);
+    if (isNear) for (const { turn, far, level, speed } of grit) {
+      const angle = turn + ms / 1000 * step.turns * speed * FULL_TURN, up = level * reach * easeOut(ms / step.opensMs);
+      stampSprite(ctx, findSprite("smoke", 0, listDust(palette)), { x: anchor.x + Math.cos(angle) * step.radius * far * scale, y: anchor.y + Math.sin(angle) * step.radius * far * scale - up * LIFT * scale, size: widenThin(ctx, 0.09 * scale, 5), alpha: alpha * 0.75 });
+    }
+    bands.forEach(({ share, turn, speed, wide }, index) => {
+      const late = isRings ? (1 - share) * step.opensMs * 0.5 : 0, grown = easeOut((ms - late) / step.opensMs), radius = step.radius * scale * (isRings ? 0.74 + 0.26 * share : 1), loops = (isRings ? 0.86 : 1.9) * grown, from = turn + ms / 1000 * speed * FULL_TURN;
+      if (grown <= 0) return;
+      const points = Array.from({ length: PARTS + 1 }, (_, part) => {
+        const along = part / PARTS, angle = from + along * loops * FULL_TURN, up = (isRings ? share * grown : along * grown) * reach * scale, girth = radius * (1 + Math.sin(angle * 3 + index) * 0.035) * (isRings ? 1 : 0.8 + along * 0.3);
+        return { x: anchor.x + Math.cos(angle) * girth, y: anchor.y + Math.sin(angle) * girth - (up - reach * scale * 0.4) * LIFT, isNear: Math.sin(angle) > -0.25 };
+      });
+      for (const run of splitRuns(points, isNear)) drawBand(ctx, { points: run, wide: wide * scale * 0.8, tint, alpha }, palette);
+    });
+  };
+  const moment = { startsAt: anchor.startsAt, lasts: step.lasts };
+  return [{ ...moment, layer: "ground", paint: paintHalf(false) }, { ...moment, layer: findBodyLayer(anchor), paint: paintHalf(true) }];
+}
+
+const listDust = ({ dark, body }: EffectPalette): string[] => [mixColors(dark, "#6d6256", 0.6), mixColors(body, "#b3a48e", 0.6), "#e9dfcd"];
+
+/// Дальня половина обходить фігуру ззаду, ближня — спереду.
+function splitRuns(points: readonly (Spot & { isNear: boolean })[], isNear: boolean): Spot[][] {
+  const runs: Spot[][] = [[]];
+  for (const point of points) {
+    if (point.isNear === isNear) runs[runs.length - 1].push(point);
+    else if (runs[runs.length - 1].length) runs.push([]);
+  }
+  return runs.filter(({ length }) => length > 2);
+}
+
+function drawBand(ctx: CanvasRenderingContext2D, { points, wide, tint, alpha }: Band, { dark, core }: EffectPalette): void {
+  const layers = [[0.12, 1.25, dark, 0.28], [0, 1, mixColors(tint, dark, 0.35), 0.3], [-0.12, 0.62, tint, 0.38], [-0.4, 0.16, mixColors(core, "#ffffff", 0.6), 0.85]] as const;
+  ctx.save();
+  const base = ctx.globalAlpha * alpha;
+  for (const [aside, share, color, strength] of layers) {
+    ctx.globalAlpha = base * strength;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    tracePath(ctx, widenBand(points, aside * wide, Math.max(share * wide, widenThin(ctx, 0, 1.4))));
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/// Стрічка сходить нанівець з обох кінців.
+function widenBand(points: readonly Spot[], aside: number, wide: number): Spot[] {
+  const [left, right]: [Spot[], Spot[]] = [[], []];
+  points.forEach((point, index) => {
+    const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)], long = Math.hypot(after.x - before.x, after.y - before.y) || 1, normal = { x: -(after.y - before.y) / long, y: (after.x - before.x) / long };
+    const half = wide / 2 * Math.sin(Math.PI * mix(0.03, 0.97, index / (points.length - 1))) ** 0.7;
+    left.push({ x: point.x + normal.x * (aside + half), y: point.y + normal.y * (aside + half) });
+    right.unshift({ x: point.x + normal.x * (aside - half), y: point.y + normal.y * (aside - half) });
+  });
+  return [...left, ...right];
+}
+
+const PUFFS = 16;
+
+/// Сторчова стіна повітря йде від заклинача: вигнутий світлий гребінь, тінь за ним і пил, який вона мете перед собою.
+function paintFront(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
+  const { field, presentation: { palette } } = show, random = createRandom(seed), path = field?.meters ?? step.radius, across = field ? (field.shape === "circle" ? field.meters * 2 : field.width) : step.radius, origin = field && field.shape !== "circle" ? field.origin : anchor, angle = field && field.shape !== "circle" ? field.angle : show.towards;
+  const puffs = Array.from({ length: PUFFS }, (_, index) => ({ side: (index + 0.5) / PUFFS * 2 - 1, late: random() * 0.12, size: 0.8 + random() * 0.7, turn: random() * FULL_TURN }));
+  const place = (along: number, side: number): Spot => {
+    const turned = turnPoint(along, side, angle);
+    return { x: origin.x + turned.x, y: origin.y + turned.y };
+  };
+  return Array.from({ length: step.count }, (_, index): Painting => {
+    const late = index * 90, lasts = step.lasts - late;
+    return {
+      layer: "air", startsAt: anchor.startsAt + late, lasts,
+      paint: (ctx, ms) => {
+        const gone = easeOut(ms / step.opensMs), alpha = fadeInOut(ms, lasts, 50, lasts * 0.55), front = path * (1 - index * 0.14) * gone, wide = across * mix(0.35, 1, smooth(0, 0.4, gone)), bow = Math.min(front * 0.6, path * 0.2);
+        const points = Array.from({ length: PARTS + 1 }, (_, part) => { const side = part / PARTS * 2 - 1; return place(front - bow * side * side, side * wide / 2); });
+        if (!index) for (const { side, late: lag, size, turn } of puffs) stampSprite(ctx, findSprite("smoke", Math.round(turn * 9), listDust(palette)), { ...place(Math.max(0, front - bow * side * side - path * (0.05 + lag)), side * wide / 2), size: step.width * 3.4 * size * mix(0.5, 1.2, gone), angle: turn + ms / 700, alpha: alpha * 0.6 });
+        drawBand(ctx, { points, wide: step.width * (index ? 1.6 : 2.6), tint: palette[step.tint], alpha }, palette);
+      },
+    };
+  });
+}

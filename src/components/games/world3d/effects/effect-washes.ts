@@ -9,7 +9,7 @@ import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { COLOR_PARS, DEPTH_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 8;
-const LOOKS: readonly WashStep["look"][] = ["scorch", "frost", "light", "ring", "roots", "slick", "blown", "pool", "maze", "cracks"];
+const LOOKS: Record<WashStep["look"], number> = { scorch: 0, frost: 1, light: 2, ring: 3, roots: 4, slick: 5, blown: 6, pool: 7, maze: 8, cracks: 9, dust: 10 };
 const FOOT = 0.3048;
 /// Розломи поза лінією не тягнуться далі: коробка й шейдер рахують лише цю пляму.
 const CRACK_SPAN = 2.6;
@@ -53,7 +53,7 @@ export class EffectWashes {
     uniforms.uTimes.value.set(shot.bornAt, shot.lasts, shot.opens, shot.seed);
     uniforms.uPlace.value.set(...shot.at.toArray(), size);
     uniforms.uHold.value = shot.hold ?? -1;
-    uniforms.uLook.value = LOOKS.indexOf(shot.look);
+    uniforms.uLook.value = LOOKS[shot.look];
     uniforms.uFar.value = shot.volume ? findFieldReach(shot.volume) : size;
     uniforms.uReach.value = shot.reach;
     uniforms.uCore.value.set(shot.palette.core);
@@ -187,6 +187,8 @@ void main(){
     float heat=1.-smoothstep(0.,.75,life); float power=smoothstep(.55,.9,abs(normal.y))*reached*(1.-smoothstep(.68,1.,life))*(1.-worn);
     /// Жевріє лише тепле: бліді палітри грому й блискавки світилися б у щілинах, як паморозь.
     float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat; cover=clamp(line*.9+lip*.5+(1.-smoothstep(0.,span*.45,across))*(forked?.04:.1),0.,.9)*power; tone=uDark*air*cover*.18+vec3(.46,.42,.36)*air*lip*.75*power+mix(uEdge,uBody,heat*heat)*line*ember*power; }
+  else if(uLook==10){ /// Пил осідає нерівною плівкою: густіше в заглибинах, рідше на гребенях каменю.
+    float shore=inside-grain.x*.6-fine.x*.25; float film=smoothstep(0.,.8,shore)*(.25+.75*smoothstep(.3,.75,grain.x*.6+fine.y*.5)); cover=film*.72*smoothstep(.45,.9,normal.y)*reached*(1.-smoothstep(.5,1.,life)); tone=mix(uDark,uEdge,.3+.45*fine.x)*air*.8*cover; }
   else { /// Саме світло губиться на освітленій бруківці: за гребенем хвилі йде темний пил.
     float thick=clamp(distance(cameraPosition,p)*.075,1.,2.2); float run=size*(1.-pow(1.-life,2.6)); float gap=run-far; float line=gap<0.?smoothstep(-.18*thick,0.,gap):exp(-gap*3.2/thick); float torn=smoothstep(.25,.7,fine.x*.6+grain.y*.5); float flat3=mix(.22,1.,smoothstep(.3,.8,abs(normal.y)))*(1.-life); cover=smoothstep(.05,.16*thick,gap)*smoothstep(.7*thick,.2*thick,gap)*mix(.3,.65,torn)*flat3; tone=mix(uEdge,uCore,line*line)*line*mix(.3,.85,torn)*flat3+uDark*air*cover*.3; }
   seen*=uHold<0.?1.:uHold; gl_FragColor=vec4(tone*seen,cover*seen); }`;

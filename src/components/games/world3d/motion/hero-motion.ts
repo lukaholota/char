@@ -238,6 +238,10 @@ export class HeroMotion {
     return this.placeInWorld(part === "wrist" ? this.rig.findSpot(`hand_${side}`).clone() : findHandSpot(this.rig, side, part));
   }
 
+  findJoint(bone: string) {
+    return { spot: this.placeInWorld(this.rig.findSpot(bone).clone()), turn: new Quaternion().setFromAxisAngle(UP, this.stand.yaw).multiply(this.rig.findTurn(bone)) };
+  }
+
   placeInWorld = (spot: Vector3) => spot.applyAxisAngle(UP, this.stand.yaw).add(this.stand.spot);
 
   /// Дія вже скінчилася: лежачий після перезавантаження лежить, а не падає знову.
