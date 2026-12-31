@@ -11,8 +11,8 @@ const listAround = (count: number, radius: number) => Array.from({ length: count
 
 export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "contaminated-power": stage("body", paint("#f4ffb8", "#b4e434", "#8c32b4", "#160a22"), [say("necrotic-hit", "source", 0.4), say("weave-hum", "source", 0.45, { at: 500 })], [
-    sign("fist", "chest", 0.75, 3000, { shift: [0.85, 0], tint: "core" }),
-    later(400, sign("glint", "chest", 0.45, 2600, { shift: [0.85, 0], tint: "edge" })),
+    sign("fist", "chest", 0.95, 3200, { shift: [0.95, 0], tint: "edge" }),
+    later(400, sign("gem", "chest", 0.34, 2800, { shift: [0.95, 0], motion: "turn", tint: "core" })),
     later(400, sign("glint", undefined, 0.28, 2600)),
     burst("hand", "ball", 30, 1.3, { at: 600, lasts: 2000, pull: 0, size: 0.035, tint: "core" }),
     later(600, lightUp("hand", 2.4, 4, 2200)),
@@ -27,9 +27,8 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1300, sign("nerves", undefined, 1.4, 700, { tint: "core" })),
   ]),
   "crown-of-stars": stage("aura", paint("#fffef2", "#bcccff", "#ffe89c", "#0e1236"), [say("radiant-hit", "source", 0.4), say("spirits-rise", "source", 0.35, { at: 500 })], [
-    ...listAround(7, 0.75).map((shift, index) => later(index * 130, sign("star", "overhead", index % 2 ? 0.19 : 0.27, 3600 - index * 130, { shift, motion: "turn", tint: index % 3 ? "body" : "core" }))),
-    circle("crown", "source", 0.75, 0, 1, 3400),
-    burst("source", "swirl", 40, 0.6, { lasts: 3200, pull: 0, size: 0.03, tint: "core" }),
+    ...listAround(7, 1.05).map(([side, ahead], index) => later(index * 130, sign("star", "overhead", index % 2 ? 0.3 : 0.4, 3600 - index * 130, { shift: [side, ahead, (index % 3) * 0.2 - 0.3], motion: "swing", tint: index % 3 ? "core" : "edge" }))),
+    burst("source", "swirl", 70, 0.6, { lasts: 3400, pull: 0, size: 0.045, tint: "body" }),
   ]),
   "draconic-transformation": stage("body", paint("#ffe2a4", "#dc642c", "#8c2010", "#280a06"), [say("heavy-thump", "source", 0.55, { at: 400 }), say("fire-gather", "source", 0.4)], [
     sign("wings", undefined, 1.35, 3400),
@@ -51,21 +50,22 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "source", 0.9, 3200, 500, { strength: 0.6 }),
   ]),
   "find-the-path": stage("aura", paint("#fffce4", "#ffd44c", "#e48c1a", "#48300a"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
-    ...[0, 1, 2, 3].map((index) => later(index * 320, sign("footprints", "floor", 0.45, 3600 - index * 320, { shift: [0.6 + index * 0.6, 0], tint: index % 2 ? "core" : "body" }))),
+    ...[0, 1, 2, 3].map((index) => later(index * 320, sign("footprints", "ground", 0.95, 3600 - index * 320, { shift: [0.5 + index * 0.55, 0.2 + index * 0.65], tint: index % 2 ? "core" : "body" }))),
     leave("light", "source", 1, 3200),
-    later(1200, sign("lantern", "chest", 0.34, 2400, { shift: [3, 0], tint: "core" })),
+    later(1200, sign("lantern", "floor", 0.55, 2400, { shift: [2.7, 2.9], tint: "core" })),
   ]),
   glibness: speak(paint("#ffffff", "#e0e8f4", "#96a8c4", "#283040"), 8, [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
     circle("crown", "source", 0.7, 0, 1, 3200),
     sign("lips", "face", 0.3, 2800, { shift: [0.65, 0], tint: "core" }),
-    later(500, sign("halo", "overhead", 0.55, 2400, { tint: "body" })),
+    later(400, circle("wrap", "source", 0.85, 0, 1, 2800)),
+    later(700, circle("sigil", "source", 1.5, 0, 1, 2400)),
   ]),
   "investiture-of-stone": stage("body", paint("#ece4d2", "#ac9c7a", "#6c5c42", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
     ...[-1, 1].flatMap((side) => [
       sign("bricks", "face", 0.3, 550, { shift: [side * 1.4, 0], tint: "body" }),
-      later(400, sign("bricks", "chest", 0.36, 2900, { shift: [side * 0.55, 0], tint: "core" })),
+      later(400, sign("bricks", "chest", 0.28, 2900, { shift: [side * 0.42, 0, 0.3], tint: "core" })),
     ]),
-    later(400, sign("bricks", "overhead", 0.3, 2900, { tint: "body" })),
+    later(300, toss("grain", "source", "inward", 40, 1, 0.17, { lasts: 3000, pull: 0, tint: "body" })),
     later(400, toss("grain", "source", "ball", 44, 2.6, 0.09, { pull: 9, lasts: 1200, tint: "dark" })),
     later(400, leave("cracks", "source", 1.6, 3000, 200)),
     { kind: "veil", from: "impact", at: 500, lasts: 2800, coat: "rime" },
@@ -79,9 +79,8 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(2250, lightUp("source", 2.4, 3, 160)),
   ]),
   "magic-jar": stage("aura", paint("#eafff6", "#6cdcac", "#4c3c94", "#0a1816"), [say("spirits-rise", "source", 0.5), say("shield-glass", "source", 0.35, { at: 1100 })], [
-    sign("jug", "chest", 0.8, 3600, { shift: [0.95, 0], tint: "body" }),
-    later(600, sign("bubble", "chest", 0.62, 3000, { shift: [0.95, 0], tint: "edge" })),
-    later(900, sign("mask", "chest", 0.34, 2600, { shift: [0.95, 0], motion: "rise", tint: "core" })),
+    sign("jug", "chest", 1.1, 3600, { shift: [-1.15, 0], tint: "body" }),
+    later(900, sign("mask", "chest", 0.38, 2600, { shift: [-1.15, 0, -0.12], motion: "swing", tint: "core" })),
     later(900, lightUp("source", 1.2, 3, 1800)),
   ]),
   "primordial-ward": stage("ward", paint("#f4f8ff", "#ff7c28", "#48b0ff", "#3c7c34"), [say("fire-gather", "source", 0.4), say("frost-gather", "source", 0.4, { at: 300 }), say("weave-hold", "source", 0.55, { at: 1200 })], [
@@ -100,7 +99,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
         later(700, sign(form, stands, 0.3, 700, { shift: [side * 0.65, 0], tint: "edge" })),
       ];
     }),
-    later(1400, sign("horns", "overhead", 0.55, 2200, { tint: "core" })),
+    later(1400, sign("dragon", "overhead", 0.8, 2200, { tint: "core" })),
     { kind: "veil", from: "impact", at: 1100, lasts: 2200 },
     later(1400, leave("ring", "source", 1.6, 1500)),
   ]),

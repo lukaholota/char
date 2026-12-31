@@ -12,7 +12,7 @@ const strike = (path: BeamStep["path"], width: number, lasts: number, at = 0, br
 
 export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "animal-shapes": enchant(paint("#f6ffd0", "#a8c83a", "#6a7a20", "#1c220a"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
-    ...(["paw", "bird", "fish", "serpent"] as const).map((form, index) => figure(form, "center", 0.8, 900, { at: index * 420, stands: "face", shift: [(index - 1.5) * 1.1, 0], tint: "core" })),
+    ...(["paw", "bird", "fish", "serpent", "horns"] as const).map((form, index) => figure(form, "center", 0.62, 1700, { at: index * 220, stands: "face", shift: [(index - 2) * 1.15, 0, [0, 0.8, 1.1, 0.8, 0][index]], tint: index % 2 ? "body" : "core" })),
     circle("sigil", "targets", 0.9, 0, 1, 2400),
     toss("leaf", "targets", "swirl", 34, 1.4, 0.12, { lasts: 2200, pull: -0.2 }),
     leave("light", "targets", 1.4, 2400, 500),
@@ -26,9 +26,8 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ], "curse"),
   "astral-projection": enchant(paint("#ffffff", "#dce6ff", "#8a9ad8", "#232a48"), [cast("veil-fall", 0.45), say("mist-out", "targets", 0.6, { at: 300 })], [
     { kind: "veil", from: "impact", at: 0, lasts: 2600 },
-    showGlyph("bubble", 0.3, 2800, { at: 200, stands: "face", shift: [0.95, 0], tint: "core" }),
-    showGlyph("drop", 0.5, 2800, { at: 200, stands: "chest", shift: [0.95, 0], tint: "core" }),
-    ...[0.25, 0.55, 0.85].map((side, index) => showGlyph("chain", 0.2, 2500, { at: 200 + index * 120, stands: "chest", shift: [side, 0], tint: "body" })),
+    showGlyph("person", 0.7, 2700, { at: 300, stands: "chest", shift: [1, 0, 0.9], tint: "core" }),
+    ...[0.25, 0.45, 0.65].map((side, index) => showGlyph("chain", 0.2, 2500, { at: 200 + index * 120, stands: "chest", shift: [side, 0, side * 0.9], tint: "body" })),
     burst("targets", "rise", 60, 1.6, { at: 300, lasts: 2200, pull: -0.9, tint: "core" }),
     lightUp("targets", 2, 4, 1600),
   ]),
@@ -77,7 +76,8 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ...(["gear", "compass", "star"] as const).map((form, index) => showGlyph(form, 0.8 - index * 0.1, 1100, { at: index * 90, stands: "face", shift: [(index - 1) * 0.75, 0], motion: "turn", tint: index === 1 ? "body" : "core" })),
     ...([[-0.6, 0], [0, 0.1], [0.6, 0]] as const).map((shift) => onHit(showGlyph("knot", 0.45, 700, { at: 900, stands: "face", shift, motion: "shatter", tint: "core" }))),
     onHit(burst("targets", "inward", 60, 1.8, { at: 1300, lasts: 600, pull: 0, tint: "core" })),
-    onHit(showGlyph("coin", 0.22, 2200, { at: 1600, stands: "face", tint: "core" })),
+    onHit(puff("glow", "targets", 0.35, 1900, 200, { at: 1500, strength: 0.7, swirl: 0.2 })),
+    onHit(showGlyph("coin", 0.36, 2200, { at: 1500, stands: "face", tint: "core" })),
   ]),
   "finger-of-death": buildShot(paint("#b890e8", "#24102e", "#5a1a70", "#000000"), fly("straight", "void", 0.13, 620, 30), "eldritch-launch", [
     { kind: "beam", from: "impact", at: 0, lasts: 700, path: "void", along: "targets", width: 0.07, branches: 0 },
@@ -103,6 +103,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ]),
   "grievous-wounds": afflict(paint("#ffb0a8", "#e01020", "#800810", "#200004"), "blade-swing", "wound-thud", [
     { ...circle("palm", "targets", 1.15, 5, 3, 2200), breaksAt: 0.9 },
+    ...holdOrBreak(showGlyph("coin", 0.75, 1900, { at: 150, stands: "chest", tint: "body" })),
     onHit(showGlyph("rays", 1.1, 1600, { at: 650, tint: "body" })),
     onHit(slash("cut", 0.9, 700, 900)),
     onHit(slash("cut", 0.7, 850, 1000)),
@@ -110,8 +111,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(toss("grain", "targets", "fan", 26, 2.6, 0.06, { at: 750, pull: 9, lasts: 1100, tint: "body" })),
   ]),
   "harm": afflict(paint("#fff8b0", "#c8a830", "#6a5418", "#161204"), "veil-fall", "wound-thud", [
-    showGlyph("nerves", 1.5, 2800, { tint: "body" }),
-    ...[0, 250, 500].map((at) => onHit({ ...circle("wrap", "targets", 0.55, 9, 2, 1500), at })),
+    ...[0, 0.55, 1.1].map((up, index) => showGlyph("nerves", 2.2, 2600 - index * 350, { at: index * 350, shift: [0, 0, up], tint: index % 2 ? "body" : "core" })),
     ...[200, 550, 900, 1250, 1600].map((at) => onHit(slash("arcs", 0.8, at, 700))),
     onHit({ kind: "veil", from: "impact", at: 300, lasts: 2400 }),
     onHit(toss("grain", "targets", "ball", 30, 1.6, 0.06, { at: 500, pull: 5, tint: "edge" })),
@@ -158,7 +158,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(toss("shard", "targets", "ball", 30, 3.6, 0.09, { at: 850, pull: 5, lasts: 1100, tint: "core" })),
     onHit(lightUp("targets", 2.4, 4, 350)),
   ]),
-  "ray-of-contamination": present("beam", paint("#d860ff", "#60e828", "#8020b0", "#10061c"), [
+  "ray-of-contamination": present("beam", paint("#40e800", "#9a28d8", "#38d018", "#10061c"), [
     { kind: "gather", from: "start", at: 0, lasts: 240, size: 0.18, motes: 16, swirl: 1.4 },
     strike("woven", 0.09, 1600),
     strike("woven", 0.03, 1400, 200),
@@ -204,7 +204,10 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ]),
   "time-ravage": afflict(paint("#fff0c0", "#c89838", "#6a4818", "#1a1206"), "weave-hum", "force-hit", [
     showGlyph("compass", 1.25, 2800, { stands: "ground", motion: "turn", tint: "body" }),
-    ...[0, 450, 900, 1350].map((at, index) => showGlyph("arrow", 1, 700, { at, stands: "ground", shift: [[0.9, 0], [0, -0.9], [-0.9, 0], [0, 0.9]][index] as [number, number], tint: "core" })),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
+      const turn = (index * Math.PI) / 4;
+      return showGlyph("arrow", 1, 500, { at: index * 260, stands: "ground", shift: [Math.cos(turn) * 1.1, -Math.sin(turn) * 1.1], tint: "dark" });
+    }),
     onHit(showGlyph("hourglass", 0.45, 2600, { at: 300, tint: "core" })),
     onHit({ kind: "vortex", from: "impact", at: 0, lasts: 2400, place: "targets", turn: -1 }),
     onHit(toss("grain", "targets", "rise", 40, 0.8, 0.05, { at: 600, lasts: 2000, pull: 4, tint: "edge" })),
@@ -212,11 +215,11 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "true-polymorph": enchant(paint("#fff0ff", "#40e0b0", "#e850b0", "#14102a"), [cast("mist-in", 0.5), say("arcane-hit", "targets", 0.65, { when: "hit", at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], [
     circle("wrap", "targets", 0.65, 0, 3, 900),
     burst("targets", "inward", 70, 2.2, { lasts: 900, pull: 0, tint: "core" }),
-    onHit(showGlyph("bubble", 0.6, 800, { at: 250, stands: "face", motion: "close", tint: "core" })),
-    onHit(showGlyph("drop", 0.6, 1100, { at: 650, stands: "face", tint: "body" })),
-    onHit(puff("glow", "targets", 0.8, 1100, 250, { at: 1600, swirl: 2.4, strength: 0.8 })),
-    onHit(showGlyph("bird", 0.85, 1900, { at: 1800, stands: "face", motion: "rise", tint: "body" })),
-    onHit(toss("feather", "targets", "ball", 24, 2.2, 0.11, { at: 1800, pull: 1.5, tint: "edge" })),
+    onHit(showGlyph("person", 0.8, 1000, { at: 100, stands: "chest", motion: "close", tint: "core" })),
+    onHit(showGlyph("coin", 0.3, 800, { at: 850, stands: "face", tint: "core" })),
+    onHit(puff("glow", "targets", 0.5, 600, 150, { at: 1200, swirl: 2.4, strength: 0.7 })),
+    onHit(showGlyph("dragon", 1.15, 2000, { at: 1400, stands: "face", motion: "rise", tint: "body" })),
+    onHit(toss("feather", "targets", "ball", 24, 2.2, 0.11, { at: 1500, pull: 1.5, tint: "edge" })),
     onHit(lightUp("targets", 2.6, 5, 900)),
     SPILL_ON_MISS,
   ], "curse"),

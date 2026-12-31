@@ -8,11 +8,11 @@ const mark = (form: FigureStep["form"], stands: FigureStep["stands"], size: numb
 
 export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "banishing-smite": stage("body", paint("#f8f0ff", "#b48cff", "#5a2aa8", "#0e0620"), [say("blade-swing", "source", 0.45), say("mist-in", "targets", 0.55, { at: 800 })], [
-    sign("sword", "chest", 0.6, 1500, { motion: "swing", shift: [-0.55, 0] }),
-    ...[500, 650].map((at): EffectStep => ({ kind: "seam", from: "impact", at, lasts: 2000 })),
-    { kind: "veil", from: "impact", at: 800, lasts: 1900 },
-    burst("targets", "inward", 60, 2.4, { at: 700, lasts: 1500, pull: 0, size: 0.03, tint: "core" }),
-    { kind: "vortex", from: "impact", at: 700, lasts: 1500, place: "targets", turn: 1 },
+    sign("sword", "chest", 0.7, 1600, { motion: "swing", shift: [-0.7, 0] }),
+    { kind: "seam", from: "impact", at: 400, lasts: 1800 },
+    later(600, sign("door", "floor", 0.95, 2300, { motion: "close", shift: [1.7, 0], tint: "body" })),
+    ...([[0.7, 0.2, 500], [0.48, 0.95, 850], [0.28, 1.7, 1200]] as const).map(([size, side, at]) => later(at, sign("person", "chest", size, size < 0.3 ? 1000 : 450, { shift: [side, 0], tint: "core" }))),
+    burst("targets", "inward", 40, 2, { at: 1200, lasts: 1200, pull: 0, size: 0.03, tint: "core" }),
   ]),
   commune: stage("aura", paint("#fffaf0", "#f6d46a", "#b0862a", "#453416"), [say("radiant-hit", "source", 0.35, { at: 300 }), say("weave-hum", "source", 0.45)], [
     sign("bricks", "floor", 0.42, 3400, { shift: [0, 0.8], tint: "edge" }),
@@ -36,7 +36,7 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     burst("source", "inward", 40, 1.2, { at: 500, lasts: 1800, pull: 0, tint: "edge" }),
   ]),
   "dispel-evil-and-good": stage("boon", paint("#ffffff", "#fff0b0", "#d8ac48", "#2c2034"), [say("radiant-hit", "source", 0.5, { at: 500 }), say("shield-glass", "source", 0.4)], [
-    { ...circle("wrap", "source", 0.55, 5, 3, 1300), breaksAt: 600 },
+    sign("person", "floor", 1.15, 1700, { motion: "shatter", tint: "edge" }),
     later(600, toss("shard", "source", "ball", 30, 3.4, 0.11, { tint: "dark", lasts: 1200, pull: 2 })),
     later(600, puff("glow", "source", 1.4, 900, 500, { swirl: 0, strength: 0.18 })),
     later(600, leave("ring", "source", 2.6, 1500, 600)),
@@ -88,14 +88,11 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
   ]),
   mislead: stage("body", paint("#f6f2ff", "#bcaaf0", "#6e58bc", "#1a1236"), [say("veil-fall", "source", 0.55), say("step-wood", "source", 0.45, { at: 900 })], [
     { kind: "veil", from: "impact", at: 0, lasts: 3000 },
-    ...[0, 1, 2].flatMap((index) => {
-      const [at, lasts, shift] = [250 + index * 450, index === 2 ? 2000 : 1100, [0.75 + index * 0.6, index * 0.15] as const];
-      return [
-        later(at, sign("mask", "face", 0.27, lasts, { shift, tint: "core" })),
-        later(at, sign("shield", "chest", 0.34, lasts, { shift, tint: "core" })),
-        later(at, sign("footprints", "floor", 0.24, lasts, { shift, tint: "body" })),
-      ];
-    }),
+    sign("person", "floor", 0.95, 3200, { tint: "edge" }),
+    ...([[0.8, 300, 550], [1.55, 750, 550], [2.3, 1200, 2000]] as const).flatMap(([side, at, lasts]) => [
+      later(at, sign("person", "floor", 0.95, lasts, { shift: [side, 0], tint: "core" })),
+      later(at, sign("footprints", "ground", 0.3, 3200 - at, { shift: [side, -0.35], tint: "core" })),
+    ]),
   ]),
   scrying: stage("aura", paint("#eafcff", "#56cce8", "#1c6cac", "#081e32"), [say("step-puddle", "source", 0.45), say("shield-glass", "source", 0.35, { at: 1300 })], [
     leave("pool", "source", 1.7, 3600, 700),
@@ -170,6 +167,7 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
   reincarnate: stage("boon", paint("#f8ffe2", "#a4e45c", "#e4a43c", "#1c300e"), [say("spirits-rise", "targets", 0.55), say("heal-breath", "targets", 0.55, { at: 1100 })], [
     mark("sprout", "floor", 0.55, 2900, { shift: [-0.8, 0] }),
     { kind: "veil", from: "impact", at: 300, lasts: 2600 },
+    later(900, mark("person", "floor", 1.05, 2300, { tint: "core" })),
     later(300, circle("wrap", "targets", 0.55, 0, 4, 2400)),
     toss("leaf", "targets", "rise", 44, 1.2, 0.12, { lasts: 2600, pull: -0.4 }),
     later(1200, mark("bird", "overhead", 0.45, 1900, { tint: "core" })),
@@ -185,7 +183,9 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
   stoneskin: stage("boon", paint("#fbfbf2", "#aaaa9a", "#6c6c5c", "#28281e"), [say("step-stone", "targets", 0.55), say("ice-settle", "targets", 0.4, { at: 600 })], [
     { kind: "veil", from: "impact", at: 0, lasts: 3200, coat: "rime" },
     ...[400, 1100].map((at): EffectStep => ({ kind: "seam", from: "impact", at, lasts: 1500 })),
-    mark("nerves", undefined, 1.1, 3000, { tint: "core" }),
+    mark("nerves", undefined, 1.25, 3000, { tint: "core" }),
+    ...([["chest", -0.35], ["face", 0.25], ["floor", 0.4], ["overhead", -0.2]] as const).map(([stands, side], index) => later(500 + index * 350, mark("glint", stands, 0.3, 900, { shift: [side, 0], tint: "core" }))),
+    ...[-0.75, 0.75].map((side) => later(300, mark("bricks", "floor", 0.34, 2800, { shift: [side, 0], tint: "body" }))),
     burst("targets", "rise", 30, 0.6, { at: 600, lasts: 2000, pull: -0.2, size: 0.022, tint: "core" }),
   ]),
 };
