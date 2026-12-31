@@ -15,17 +15,65 @@ float spreadIslands(vec3 at, float up, float ragged, out float ring){
     float grown=smoothstep(0.,.4,uRise-findWait(up,dice.z)); if(grown<=0.) continue; vec3 middle=cell+.5+(dice-.5)*.55-.5; float wide=(.14+.62*dice.y*dice.y)*grown, depth=wide-length((grid-middle)*vec3(1.,.72,1.))-ragged*.52*grown; if(depth>inside){ inside=depth; ring=depth/max(wide,.01); } }
   return inside;
 }
-void main(){
-  if(texture2D(uCut,vCut).a<.5||(uSkin.x>.5&&vMetal<.5)) discard; vec3 at=vRest*uSkin.y; float up=clamp((vWorld.y-uFloor)/uHeight,0.,1.); vec2 broad=texture(uNoise,at*1.9+uSkin.z).rg, fine=texture(uNoise,at*6.3+uSkin.z).rg; float ragged=(broad.g-.5)*1.5+(fine.g-.5)*1.1, ring, inside;
-  if(uShape.x<.5) inside=spreadIslands(at,up,ragged,ring);
-  else { float grown=smoothstep(0.,.4,uRise-findWait(up,broad.r)); ring=grown;
-    if(uShape.x<1.5){ vec2 thread=texture(uNoise,at*.9+uSkin.z*3.).rg; float way=min(abs(thread.r-.5),abs(broad.r-.5)*1.4); inside=grown*(.02+.09*uShape.z)-way-.03*(1.-grown); inside*=6.; }
-    else inside=grown*1.3-.3-ragged*.35*(1.-grown)-(1.-uShape.z)*broad.r; }
+vec3 faceEye(){ vec3 n=normalize(vOut); return dot(n,cameraPosition-vWorld)<0.?-n:n; }
+vec3 readShade(vec3 n){ vec4 lit=readLight(vWorld+n*.2); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3; return air*(.4+.5*max(n.y,0.)+.35*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*lit.a; }
+/// Свіжий край світиться, доки речовина ще росте.
+void lay(vec3 matter, float cover, float brink, float strength){ float alive=uShape.w*mix(.06,1.,1.-smoothstep(.75,1.,uRise)), left=smoothstep(0.,1.,uLeft); vec3 glow=liftGlow(mix(uEdge,uCore,brink*.5)*brink*alive*strength); gl_FragColor=vec4(matter*cover*left+glow*left,cover*left); }
+/// Іржа на металі: щербаті острівці кірки.
+void paintRust(vec3 at, float up){
+  vec2 broad=texture(uNoise,at*1.9+uSkin.z).rg, fine=texture(uNoise,at*6.3+uSkin.z).rg; float ragged=(broad.g-.5)*1.5+(fine.g-.5)*1.1, ring, inside=spreadIslands(at,up,ragged,ring);
   float cover=smoothstep(0.,.045,inside), brink=smoothstep(-.075,0.,inside)*(1.-smoothstep(.0,.085,inside)); if(max(cover,brink)<.01) discard;
   /// Кірка зʼїдена ямками: нормаль нахиляє той самий шум, з якого вони намальовані.
-  vec3 n=normalize(vOut); if(dot(n,cameraPosition-vWorld)<0.) n=-n; float pit=texture(uNoise,at*9.+.37).g, step1=texture(uNoise,(at+vec3(.004,0.,0.))*9.+.37).g-pit, step2=texture(uNoise,(at+vec3(0.,.004,0.))*9.+.37).g-pit, step3=texture(uNoise,(at+vec3(0.,0.,.004))*9.+.37).g-pit; n=normalize(n-vec3(step1,step2,step3)*4.5);
-  vec4 lit=readLight(vWorld+n*.2); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3; vec3 shade=air*(.4+.5*max(n.y,0.)+.35*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*lit.a;
+  vec3 n=faceEye(); float pit=texture(uNoise,at*9.+.37).g, step1=texture(uNoise,(at+vec3(.004,0.,0.))*9.+.37).g-pit, step2=texture(uNoise,(at+vec3(0.,.004,0.))*9.+.37).g-pit, step3=texture(uNoise,(at+vec3(0.,0.,.004))*9.+.37).g-pit; n=normalize(n-vec3(step1,step2,step3)*4.5);
   /// Від країв до середини: блідий наліт, руда кірка, темна виїдена яма.
-  float eaten=smoothstep(.25,.75,ring+(fine.r-.5)*.7)*.8+smoothstep(.55,.35,pit)*.45; vec3 rust=mix(uBase,vec3(dot(uBase,vec3(.3,.6,.1))),.42)*1.05, crust=mix(rust,mix(uDark,rust,.22),clamp(eaten,0.,1.)); crust=mix(crust,mix(vec3(dot(uEdge,vec3(.33))),uEdge,.35)*.8,(1.-smoothstep(.02,.22,ring))*.6*smoothstep(.42,.62,broad.r)*step(uShape.x,.5)); crust*=.7+.6*fine.g;
-  float alive=uShape.w*mix(.06,1.,1.-smoothstep(.75,1.,uRise)); vec3 glow=liftGlow(mix(uEdge,uCore,brink*brink*.5)*brink*brink*alive*.55); float left=smoothstep(0.,1.,uLeft); float solid=cover*left; gl_FragColor=vec4(crust*(shade+.015)*solid+glow*left,solid);
+  float eaten=smoothstep(.25,.75,ring+(fine.r-.5)*.7)*.8+smoothstep(.55,.35,pit)*.45; vec3 rust=mix(uBase,vec3(dot(uBase,vec3(.3,.6,.1))),.42)*1.05, crust=mix(rust,mix(uDark,rust,.22),clamp(eaten,0.,1.)); crust=mix(crust,mix(vec3(dot(uEdge,vec3(.33))),uEdge,.35)*.8,(1.-smoothstep(.02,.22,ring))*.6*smoothstep(.42,.62,broad.r)); crust*=.7+.6*fine.g;
+  lay(crust*(readShade(n)+.015),cover,brink*brink,.55);
+}
+/// Нормаль у просторі спокою: там, де лежить і візерунок.
+vec3 findRestFace(){ vec3 way=cross(dFdx(vRest),dFdy(vRest)); return way/max(length(way),1e-9); }
+/// Скільки метрів по поверхні до межі двох найближчих клітинок; chance однаковий з обох боків межі, owner — свій у кожної клітинки.
+float findSeam(vec3 place, vec3 scale, vec3 face, out float chance, out vec3 owner){
+  vec3 at=place*scale, base=floor(at-.5), mine=vec3(0.), other=vec3(0.); float near=9., next=9.; owner=vec3(.5);
+  for(int i=0;i<8;i++){ vec3 cell=base+vec3(i&1,(i>>1)&1,(i>>2)&1), dice=rollCell(cell), spot=cell+.5+(dice-.5)*.7; float far=dot(at-spot,at-spot);
+    if(far<near){ next=near; other=mine; near=far; mine=spot; owner=dice; } else if(far<next){ next=far; other=spot; } }
+  chance=rollCell(mine+other).x; float apart=max(distance(mine,other),.01); vec3 slope=(mine-other)/apart*scale; return (next-near)/(2.*apart*max(length(slope-face*dot(slope,face)),.35*length(slope)));
+}
+/// Лінія, тонша за піксель, блідне, а не рветься на крапки.
+float drawLine(float away, float wide, float pixel){ float thick=max(wide,pixel*.7); return (1.-smoothstep(thick*.35,thick+pixel*.45,away))*min(1.,wide/thick); }
+/// Плавний зсув: лінії вигинаються, але ніде не складаються петлями.
+vec3 swayLines(vec3 at, float far){ return at+vec3(sin(at.y*21.+at.z*13.)+.5*sin(at.y*47.+at.x*31.),.6*sin(at.x*17.+at.z*23.),sin(at.y*19.-at.x*16.)+.5*sin(at.y*41.+at.z*37.))*far; }
+/// Жилки тягнуться вздовж тіла: стовбури тоншають від початку, гілочки відходять від них і сходять нанівець; решта тіла лишається видною.
+void paintVeins(vec3 at, float up, float pixel){
+  vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; float course=uShape.y<1.5?up:1.-up, grown=smoothstep(0.,.4,uRise-findWait(up,broad.r)); if(grown<=0.) discard;
+  vec3 along=swayLines(at+uSkin.z,.011), face=findRestFace(), dice; float kin, twigKin, trunk=findSeam(along,vec3(6.2,2.6,6.2),face,kin,dice), twig=findSeam(along+.3,vec3(17.,9.5,17.),face,twigKin,dice);
+  float calm=mix(1.,.6,smoothstep(.84,.9,up)), taper=(uShape.y<.5?.45+1.1*broad.g:mix(1.35,.4,course))*calm, isTrunk=smoothstep(0.,.1,mix(.5,1.,uShape.z)-kin), thick=.0085*taper*(.5+.8*kin)*grown*isTrunk;
+  float beside=smoothstep(.055,.004,trunk)*isTrunk, line=max(drawLine(trunk,thick,pixel),drawLine(twig,.004*beside*taper*smoothstep(.45,1.,grown)*step(twigKin,.55),pixel)*.85);
+  float halo=exp(-trunk*trunk/.00035)*isTrunk*grown*.4*calm; vec3 n=faceEye(), shade=readShade(n);
+  float wave=.5+.5*sin((uShape.y<.5?broad.r*1.6+up:course*1.6)*6.-uTime*2.6*uSkin.w), pulse=mix(.22,1.,wave*wave*wave), fresh=1.-smoothstep(.55,1.,grown);
+  vec3 blood=mix(uDark,uEdge,.38), bruise=mix(uBase,uEdge,.3); float cover=clamp(line*.86+halo*(1.-line),0.,1.); if(cover<.01) discard;
+  float left=smoothstep(0.,1.,uLeft); vec3 light=liftGlow(mix(uEdge,uCore,line*line*.45))*uShape.w*(line*(pulse*.75+fresh*.6)+halo*pulse*.16);
+  gl_FragColor=vec4((mix(bruise,blood,line)*(shade+.02)*cover+light)*left,cover*left);
+}
+/// Виразки, опіки й паморозь на тілі: мʼякі плями, крізь які видно одяг.
+void paintSores(vec3 at, float up){
+  vec2 broad=texture(uNoise,at*1.9+uSkin.z).rg; float ring, inside=spreadIslands(at,up,(broad.g-.5)*1.1,ring); float cover=smoothstep(0.,.3,inside), brink=smoothstep(-.2,.15,inside)*(1.-smoothstep(.15,.5,inside)); if(max(cover,brink)<.01) discard;
+  vec3 n=faceEye(), sore=mix(mix(uBase,uEdge,.3),mix(uBase,uDark,.7),smoothstep(.15,.7,ring)); lay(sore*(readShade(n)+.015),cover*.74+brink*.12,brink*brink,.3);
+}
+/// Суцільна речовина: 2 — воскова шкіра, крізь яку вгадується одяг, 3 — камінь широкими площинами, 4 — кора, 5 — метал.
+void paintWhole(vec3 at, float up, float pixel){
+  vec2 broad=texture(uNoise,at*1.1+uSkin.z).rg; float grown=smoothstep(0.,.4,uRise-findWait(up,broad.r)), inside=grown*1.3-.3-(broad.g-.5)*.5*(1.-grown), cover=smoothstep(0.,.12,inside), brink=smoothstep(-.09,0.,inside)*(1.-smoothstep(0.,.14,inside)); if(max(cover,brink)<.01) discard;
+  vec3 n=faceEye(), eye=normalize(cameraPosition-vWorld), dice; float chance, deep=.42+(broad.r-.5)*.5, dense=mix(.2,.66,uShape.z), gloss=.16, tight=14., groove=0.;
+  if(uShape.x>2.5&&uShape.x<4.5){
+    bool isStone=uShape.x<3.5; float calm=mix(1.,.35,smoothstep(.83,.88,up)); vec3 size=isStone?vec3(.17,.21,.17):vec3(.055,.3,.055); float seam=findSeam(swayLines(at,isStone?.012:.005),1./size,findRestFace(),chance,dice);
+    n=normalize(n+(dice-.5)*(isStone?.75:.5)); deep=(isStone?.78:.42)+(dice.y-.5)*(isStone?.75:.5)+(broad.r-.5)*.25; dense=.96; gloss=isStone?.07:.02;
+    groove=isStone?max(drawLine(seam,.0045*grown*smoothstep(.2,.6,broad.g),pixel)*step(chance,.5)*.8*calm,(1.-smoothstep(0.,.018,seam))*.2*calm):drawLine(seam,.0075*(.3+chance)*(.4+broad.g),pixel)*.85;
+  } else if(uShape.x>4.5){ deep=.3+(broad.r-.5)*.2; dense=.95; gloss=.95; tight=38.; }
+  vec3 tone=mix(mix(uBase,uDark,clamp(deep,0.,1.)),uDark*.3,groove), shade=readShade(n); float rim=1.-max(dot(n,eye),0.); vec4 lit=readLight(vWorld+n*.2);
+  vec3 lamp=uFogSun*pow(max(dot(n,normalize(uSunWay+eye)),0.),tight)*lit.a+(lit.rgb+uFogNear*.5)*pow(max(dot(n,normalize(vec3(.35,.85,.3)+eye)),0.),tight);
+  if(uShape.x>2.5) shade*=.5+.85*smoothstep(-.35,.9,dot(n,normalize(vec3(.45,.75,.35)))); if(uShape.x>4.5) tone*=mix(.35,1.35,smoothstep(-.35,.75,reflect(-eye,n).y)); else if(uShape.x<2.5) tone*=1.+.35*rim*rim;
+  lay(tone*(shade+.015)+lamp*gloss*mix(uEdge,vec3(1.),.4)*(1.-groove),cover*dense,brink*brink,.45);
+}
+void main(){
+  vec3 at=vRest*uSkin.y; float up=clamp((vWorld.y-uFloor)/uHeight,0.,1.), pixel=length(fwidth(at)); if(texture2D(uCut,vCut).a<.5||(uSkin.x>.5&&vMetal<.5)) discard;
+  if(uShape.x<.5) paintRust(at,up); else if(uShape.x<1.5) paintVeins(at,up,pixel); else if(uShape.x>5.5) paintSores(at,up); else paintWhole(at,up,pixel);
 }`;

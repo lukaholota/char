@@ -78,11 +78,11 @@ export type BodyPart = "body" | "feet" | "shoulders" | "head";
 /// Обʼємні язики полумʼя, що спалахують один за одним, поки триває крок: у руці, на тілі цілі чи в осередку.
 export type TonguesStep = Moment & Condition & Place & {
   kind: "tongues"; burns: FlameMatter;
-  /// Скільки язиків за весь крок і висота одного в метрах.
+  /// Скільки язиків за весь крок (на тілі — наскільки густий вогонь) і висота одного в метрах.
   amount: number; size: number;
   /// Як далеко від місця вони спалахують, у метрах: 0.03 — на пальці, 0.25 — по тілу.
   spread: number;
-  /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї.
+  /// Для targets і source — яка частина тіла горить; типово body: від колін до шиї, а bright тоді горить суцільно від ступень.
   on?: BodyPart;
 };
 /// Справжні рослини, що проростають і розкриваються: стебло body, пелюстки edge, серцевина й світло core.
@@ -105,11 +105,13 @@ export type SkinStep = Moment & Condition & {
   kind: "skin"; place: "targets" | "source";
   /// islands — окремі острівці, veins — розгалужені жилки, whole — суцільно.
   pattern: "islands" | "veins" | "whole";
+  /// З чого суцільне: skin (типово) — воскова шкіра, крізь яку видно одяг; stone — широкі площини з тріщинами; bark — борозни вздовж тіла; metal — гладкий блиск.
+  matter?: "skin" | "stone" | "bark" | "metal";
   /// Звідки росте: spots — врізнобій по всьому тілу, up — від ступень, down — від голови.
   course: "spots" | "up" | "down";
   /// metal — лише латний і кольчужний метал (без нього — увесь одяг), weapon — лише те, що в руках.
   on: "body" | "metal" | "weapon";
-  /// Яку частку поверхні зрештою вкриє, 0..1, і як світиться край, 0..1.
+  /// Яку частку поверхні зрештою вкриє, 0..1 (для whole зі skin — наскільки щільний шар; stone, bark і metal завжди щільні), і як світиться край, 0..1.
   cover: number; glow: number;
   /// За скільки розростається; решту lasts тримається, а в кінці тане.
   opensMs: number;
@@ -171,8 +173,9 @@ export type RibbonStep = Moment & Condition & {
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
 };
-/// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом.
-export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake"; strength: number };
+/// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
+/// lift — підіймається на strength метрів (до 1.25), висить і падає під кінець lasts.
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake" | "lift"; strength: number };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
 export type ThreadStep = Moment & Condition & Place & {
