@@ -135,7 +135,7 @@ void main(){
     /// Крізь перетинки видно, а хребет і краї крил густі.
     if(isVeil){ tone=mix(uDark,uBody,.2+.75*key+.12*(fray-.5))*(air*(.5+.6*sky)+.05)+mix(uBody,uCore,.4)*rim*air*.55; cover=clamp(mix(.72+.24*key,.34,vThin)+(fray-.5)*.16+rim*.45,.1,.97); } }
   /// Світло живе всередині: найясніше там, де тіло найтовще, а обрис тане в повітрі.
-  if(isWisp){ float deep=smoothstep(.1,.95,facing), drift=smoothstep(.25,.75,smoke); tone=mix(uEdge,uBody,.3+.7*deep)*(air*.4+.1)*shade+mix(uBody,uCore,deep)*deep*deep*(.12+.5*uTrait.y)*(.45+.75*drift)*shade+uCore*.3*vDye.x; cover=smoothstep(.02,.5,facing)*(.3+.3*drift+.12*deep); }
+  if(isWisp){ float deep=smoothstep(.1,.95,facing), drift=smoothstep(.25,.75,smoke), heart=smoothstep(.8,0.,length(vRest-vec3(0.,.55,.15)))*(.85+.15*sin(uNow*uTrait.w*2.)); tone=mix(uEdge,uBody,deep)*(air*.45+.08)*shade+mix(uBody,uCore,heart)*deep*(.12+3.*heart*uTrait.y)*(.85+.3*drift)+uCore*.3*vDye.x; cover=smoothstep(0.,.8,facing)*(.2+.08*drift+.3*heart); }
   if(isBall){ tone=paintEye(vRest)*(air*.7+.3+uTrait.y*.5); cover=.98; } if(isEye){ tone=uCore*(.35+.5*uTrait.y); cover=1.; } if(isSpirit||isWisp) tone=liftGlow(tone);
   gl_FragColor=vec4(tone,1.)*cover*whole; }`;
 
@@ -144,7 +144,7 @@ void main(){
   float whole=findCover(); if(vDye.w>2.5) discard; float t=uNow*uTrait.w; bool isFire=uTrait.x<3.5; float pace=isFire?1.:.3;
   vec2 big=texture(uNoise,vField*vec3(1.9,.8,1.9)+vec3(uTrait.z,-t*.5*pace,uTrait.z)).rg, fine=texture(uNoise,vField*vec3(4.8,1.8,4.8)+vec3(0.,-t*1.05*pace,uTrait.z)).rg; float heat=smoothstep(.3,.7,big.r*.55+fine.r*.45), cut=heat-(isFire?.2+.8*uShell:uShell); if(cut<=0.) discard; vec3 out1=normalize(vOut); float turned=smoothstep(.04,.42,abs(dot(out1,normalize(cameraPosition-vWorld))));
   if(isFire){ vec3 tone=mix(uEdge*.4,uBody*.75,smoothstep(.02,.4,cut)); tone=mix(tone,uCore*1.35,smoothstep(.38,.74,cut)*(1.-uShell)); float cover=smoothstep(0.,.2,cut)*mix(.6,.42,uShell)*whole*mix(.12,1.,turned); gl_FragColor=vec4(liftGlow(tone)*cover,cover*.8); return; }
-  vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb+uFogSun*lit.a*.3; float cover=smoothstep(0.,.35,cut)*mix(.42,.2,uShell)*(1.-.75*vThin)*(uTrait.x>5.5?.55:1.)*(1.-vGone)*mix(.2,1.,turned); if(cover<.004) discard; gl_FragColor=vec4((uTrait.x>6.5?mix(uBody,uCore,fine.g)*(air*.5+.3):mix(uDark,uBody,.2+.6*fine.g)*air)*cover,cover); }`;
+  vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb+uFogSun*lit.a*.3; float cover=smoothstep(0.,.35,cut)*mix(.42,.2,uShell)*(1.-.75*vThin)*(uTrait.x>6.5?.3:uTrait.x>5.5?.55:1.)*(1.-vGone)*mix(.2,1.,turned); if(cover<.004) discard; gl_FragColor=vec4((uTrait.x>6.5?mix(uBody,uCore,fine.g)*(air*.5+.3):mix(uDark,uBody,.2+.6*fine.g)*air)*cover,cover); }`;
 
 /// Дві сховані постаті, тверда й повітряна: їхні програми збираються разом зі сценою, а не посеред показу.
 export function buildBodySamples(shared: Record<string, IUniform>) {
