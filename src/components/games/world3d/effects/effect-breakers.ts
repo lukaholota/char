@@ -64,16 +64,16 @@ void main(){
   float broad=texture(uNoise,vec3(along*.55+wander,run*.16,.1)).r, strand=texture(uNoise,vec3(along*1.5+wander,run*.22,.6)).r, thread=texture(uNoise,vec3(along*3.4+wander,run*.3,.85)).g, lace=texture(uNoise,vWorld*1.9+vec3(0.,-time*.5,0.)).g, bubble=texture(uNoise,vWorld*4.6+vec3(0.,-time*.3,0.)).r;
   /// Край гребеня, вільні боки й підошва рвуться на бризки й грудки піни, а не закінчуються рівною облямівкою.
   float lump=texture(uNoise,vec3(vWorld.xz*.85,high*.6+time*.12)).r, shred=lace*.5+bubble*.28+lump*.3; float sinks=vEnd.y; float torn=max(max(.62*smoothstep(.9,1.,s),sinks*(.34+.24*s)),max(.66*smoothstep(mix(.55,.16,big),.02,vEnd.x),.78*smoothstep(tall*(.12+.12*sinks)*(.1+1.8*lump),0.,high))); if(shred<torn) discard;
-  vec3 eye=normalize(cameraPosition-vWorld), n=normalize(vOut), X=normalize(cross(vec3(0.,1.,0.),n)+1e-4); if(dot(n,eye)<0.) n=-n; n=normalize(n+X*((strand-.5)*.9+(thread-.5)*.6)*mix(1.,.45,big)+vec3(0.,(broad-.5)*.35,0.));
+  vec3 eye=normalize(cameraPosition-vWorld), n=normalize(vOut), X=normalize(cross(vec3(0.,1.,0.),n)+1e-4); if(dot(n,eye)<0.) n=-n; n=normalize(n+X*((strand-.5)*.9+(thread-.5)*.6)*mix(1.,.7,big)+vec3(0.,(broad-.5)*.35,0.));
   float facing=clamp(dot(n,eye),0.,1.), skim=.03+.97*pow(1.-facing,4.); vec4 lit=readLight(vWorld+n*.1); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb*1.2; float sun=max(dot(n,uSunWay),0.);
   /// Біля гребеня вода тонка: світло проходить крізь неї, а не відбивається від товщі.
-  float thin=smoothstep(.45,.95,s), deep=(1.-exp(-mix(2.6,.7,thin)*(.6+.8*broad)))*(1.-.45*vMatter.x); vec3 pigment=vBody*(.55+.75*broad); vec3 inner=pigment*(air*(.6+.35*max(n.y,0.))+uFogSun*lit.a*(sun*.6+.5*thin)); vec3 under=inner*.6; float cover=1.;
+  float thin=smoothstep(.45,.95,s), deep=(1.-exp(-mix(2.6,.7,thin)*(1.+1.3*big)*(.6+.8*broad)))*(1.-.45*vMatter.x); vec3 pigment=vBody*(.55+.75*broad); vec3 inner=pigment*(air*(.6+.35*max(n.y,0.))+uFogSun*lit.a*(sun*.6+.5*thin)); vec3 under=inner*.6; float cover=1.;
 #ifdef SHOWN
   vec3 seen=mat3(viewMatrix)*n; under=texture(uSceneColor,(gl_FragCoord.xy-seen.xy*30.)*uSceneLens.zw).rgb*mix(vec3(1.),vBody/max(max(vBody.r,max(vBody.g,vBody.b)),.01),.55);
 #else
   cover=mix(1.,.72,vMatter.x);
 #endif
-  vec3 tone=mix(under,inner,deep); vec3 bounce=reflect(-eye,n), mirror=uFogNear*(.5+.7*max(bounce.y,0.))*lit.a+lit.rgb*.6+uAmbient*.5; tone=mix(tone,mirror,min(skim,.7)*.55); tone+=uFogSun*lit.a*pow(max(dot(bounce,uSunWay),0.),60.)*2.2;
-  float streak=smoothstep(.52,.74,strand*.55+thread*.45+.06*s)*(.3+.35*broad)*mix(1.,.08,big), crest=smoothstep(mix(.62,.8,big),1.,s+(lace-.5)*.45)*smoothstep(.34,.6,lace*.55+strand*.35+thread*.2+.18*smoothstep(.86,1.,s)), foot=smoothstep(.55*smoothstep(.34,.66,lump*.7+broad*.3)+.06,0.,high+(lace-.5)*.3)*smoothstep(.4,.62,lace*.45+bubble*.25+strand*.3+.06);
+  vec3 tone=mix(under,inner,deep); vec3 bounce=reflect(-eye,n), mirror=uFogNear*(.5+.7*max(bounce.y,0.))*lit.a+lit.rgb*.6+uAmbient*.5; tone=mix(tone,mirror,min(skim,.7)*.55); tone+=uFogSun*lit.a*pow(max(dot(bounce,uSunWay),0.),60.)*mix(2.2,.35,big);
+  float streak=smoothstep(.52,.74,strand*.55+thread*.45+.06*s)*(.3+.35*broad)*mix(1.,.2,big), crest=smoothstep(mix(.62,.8,big),1.,s+(lace-.5)*.45)*smoothstep(.34,.6,lace*.55+strand*.35+thread*.2+.18*smoothstep(.86,1.,s)), foot=smoothstep(.55*smoothstep(.34,.66,lump*.7+broad*.3)+.06,0.,high+(lace-.5)*.3)*smoothstep(.4,.62,lace*.45+bubble*.25+strand*.3+.06);
   float tear=broad*.5+strand*.2+lace*.22+bubble*.08; float froth=clamp((streak+crest+foot)*(.35+.9*vMatter.y)+gone*1.2*smoothstep(.66-.4*gone,.78-.3*gone,tear),0.,1.); vec3 white=mix(vec3(.80,.86,.84),vec3(.95,.97,.95),bubble)*(air*(.62+.35*max(n.y,0.)+.3*(bubble-.4))+uFogSun*lit.a*(.25+.6*sun)); tone=mix(tone,white,froth*.92);
   if(gone>.55&&tear<(gone-.55)*1.7) discard; gl_FragColor=vec4(applyFog(liftShade(tone),vWorld,cameraPosition,lit.a),1.)*cover; }`;

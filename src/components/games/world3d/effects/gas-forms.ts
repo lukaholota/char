@@ -29,11 +29,11 @@ float findSeethe(vec3 o){
   float body=knead(vec3(o.x*.6,o.y*1.9-flow*.1,o.z*.6),smoothstep(-.1,.32,deep)*(1.-smoothstep(.62,1.14,high))*(1.-gone*.75)); float mire=exp(-max(o.y,0.)*1.5)*(.3+.5*broad.y)*smoothstep(0.,.45,deep); return max(body*mix(1.3,.5,min(high,1.)),mire)*(1.-gone);
 }
 /// Кожна цівка бʼє зі своєї щілини окремо від сусідніх: при землі густа, над головами ледь видна.
-const float VENT=3.;
+const float VENT=2.3;
 float findSteam(vec3 o){
   float edge=length(o.xz)/(uPlace.w*mix(.45,1.,open)), up=max(o.y,0.)/uShape.x; if(edge>1.||up>1.||o.y<-.3) return -max(max((edge-1.)*uPlace.w*.8,(up-1.)*uShape.x),.1); high=up; vec2 cell=floor(o.xz/VENT), dice=rollDice(cell); vec2 part=o.xz-(cell+.5)*VENT-(dice-.5)*.9;
-  vec2 sway=vec2(sin(o.y*1.6-flow*1.1+dice.x*40.),cos(o.y*1.4-flow*.9+dice.y*40.))*.24*up; float wide=.13+.52*pow(up,1.2), r=length(part-sway)/wide; if(r>2.4&&length(part)>1.) return -.1; vec2 grain=readNoise(vec3(part.x*.75/(wide+.3),o.y*.5-flow*.55+dice.x*3.,part.y*.75/(wide+.3))+uTimes.w);
-  float come=1.-smoothstep(-.12,.12,up-mix(-.1,1.15,open)*(1.-.3*dice.y)); float breath=.78+.22*sin(flow*1.2+dice.x*40.-o.y*1.7); float plume=exp(-r*r*2.2)*(.15+1.6*smoothstep(.38,.6,grain.x))*breath*come*mix(1.25,.05,smoothstep(.08,.72,up))*(1.-smoothstep(.7,1.,up));
+  vec2 sway=vec2(sin(o.y*1.6-flow*1.1+dice.x*40.),cos(o.y*1.4-flow*.9+dice.y*40.))*.24*up; float wide=.2+.62*up, r=length(part-sway)/wide; if(r>2.2&&length(part)>1.) return -.12; vec2 grain=readNoise(vec3(part.x*.8+dice.x*3.,o.y*.55-flow*.42,part.y*.8+dice.y*3.)+uTimes.w), curl=readNoise(vec3(part.x*2.1,o.y*1.5-flow*.9,part.y*2.1)+grain.y*.3);
+  float come=1.-smoothstep(-.12,.12,up-mix(-.1,1.15,open)*(1.-.3*dice.y)); float breath=.78+.22*sin(flow*1.2+dice.x*40.-o.y*1.7); float plume=smoothstep(1.25,.2,r+(.46-grain.x)*1.9+(.46-curl.x)*1.1)*breath*come*mix(1.5,.16,smoothstep(.05,.7,up))*(1.-smoothstep(.7,1.,up));
   float mound=exp(-dot(part,part)*3.4-max(o.y,0.)*5.)*(.35+1.1*smoothstep(.36,.62,grain.y))*come; float dense=(plume+mound)*(1.-smoothstep(.78,1.,edge))*(1.-gone); return dense>.004?dense:-.08;
 }
 /// Купчастий дим росте вгору кулями, а жар видно в западинах між ними.
@@ -84,11 +84,11 @@ vec3 paintNight(vec3 air){
   float disc=smoothstep(.2,.17,length(pane-vec2(.12,.1))), bite=smoothstep(.17,.2,length(pane-vec2(.21,.15))); float halo=exp(-dot(pane-vec2(.1,.08),pane-vec2(.1,.08))*14.); return night*(.5+air*.5)+uBody*halo*.28+uCore*(spark*(1.-disc)*.9+disc*bite*1.05); }
 float findGas(vec3 o){ heat=0.; face=0.; if(uForm==8) return findCreep(o); if(uForm==9) return findWindow(o);
   if(uForm==1) return findBank(o); if(uForm==2) return findSeethe(o); if(uForm==3) return findSteam(o); if(uForm==4) return findBoil(o); if(uForm==5) return findShroud(o); if(uForm==6) return findDraft(o); if(uForm==7) return findSurge(o); return findHeap(o); }
-float sampleBody(vec3 o){ float dense=findGas(o); if(dense<=0.) return dense; return dense*mix(.22,1.,findRoom(uPlace.xyz+o)); }
+float sampleBody(vec3 o){ float dense=findGas(o); if(dense<=0.) return dense; return dense*mix(uForm==8?.8:.22,1.,findRoom(uPlace.xyz+o)); }
 vec3 paintBody(vec3 o, float dense){
   float here=high, hot=heat, seen=face; vec2 here2=pane; bool isThin=uForm==3||uForm==5||uForm==6; float ahead=isThin?.25*dense:max(findGas(o+key*.34),0.); pane=here2; float shade=exp(-ahead*1.7-(1.-clamp(here,0.,1.))*.7); if(uForm==2) shade=mix(shade,.6,.45); float low=smoothstep(0.,.8,here);
   vec3 tone=mix(uDark,mix(uEdge,uBody,smoothstep(.25,.8,shade)),mix(.6,1.,shade)*mix(.75,1.,low)); tone=mix(tone,uCore,smoothstep(.6,.98,shade)*.45);
-  if(uForm==4) tone=mix(uDark,uEdge*1.9,smoothstep(.12,.85,shade)); if(uForm==5) tone=mix(uDark*.6,uEdge*2.1,shade*shade*here); if(uForm==7) tone=mix(uDark,mix(uEdge,uBody,.4)*.9,min(shade*shade*here*1.2,1.));
+  if(uForm==3) tone=mix(uEdge*1.7,uCore*.85,smoothstep(.35,1.,shade)*.7); if(uForm==4) tone=mix(uDark,uEdge*1.9,smoothstep(.12,.85,shade)); if(uForm==5) tone=mix(uDark*.6,uEdge*2.1,shade*shade*here); if(uForm==7) tone=mix(uDark,mix(uEdge,uBody,.4)*.9,min(shade*shade*here*1.2,1.));
   vec3 air=sky*mix(.62,1.,low)*mix(.75,1.08,shade)+beam*shade; vec3 lit=tone*air+uBody*uGlow*shade*.5;
   if(uForm==4) lit+=mix(uBody*2.6,uCore*2.4,hot*hot*.75)*hot; if(uForm==7) lit=mix(lit,uCore*air*.8,clamp(hot*1.6,0.,.9)); if(uForm==9) lit=mix(lit,paintNight(air),hot); if(seen>0.) lit=mix(lit,mix(uBody,uCore,seen*.45)*(air*.6+.1),seen*.65); return lit; }
 const float THICK=4.2;

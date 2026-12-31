@@ -14,7 +14,7 @@ const WHIRLPOOL = paint("#c6cecd", "#52636a", "#2a3b42", "#0a1216");
 const NERVE = paint("#d9d4a8", "#9c9860", "#6e6a3a", "#2c2a18");
 const SICKLY = paint("#f1ffc4", "#b7e04a", "#5f8a1c", "#26330c");
 const TEMPEST = paint("#eef4ff", "#a9bcd8", "#5c6f94", "#28324a");
-const BEDROCK = paint("#e4e6ea", "#7d8088", "#6b4a30", "#21180f");
+const BEDROCK = paint("#e4e6ea", "#7d8088", "#5f4a36", "#1e1811");
 const GLOBE = paint("#e2f6f6", "#66b4c8", "#236078", "#0a2432");
 const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 
@@ -70,7 +70,7 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...shine("center", 1.8, 11, 4400, { from: "start", opensMs: PILLAR_FALLS }),
     burst("center", "rise", 50, 0.5, { lasts: 3600, pull: -0.1, size: 0.018, tint: "core" }),
     onHit(react("flinch", 0.5)),
-  ], [say("radiant-hit", "center", 0.8)], PILLAR_FALLS),
+  ], [say("radiant-hit", "center", 0.8), say("heal-breath", "center", 0.5, { at: 700 })], PILLAR_FALLS),
   "evards-black-tentacles": buildZone(paint("#8d93a0", "#23242c", "#3b3d48", "#050507"), "necrotic-hit", [
     leave("slick", "center", null, 6200, 500), pour("pool", "center", 1, 2.6, 5600, { opensMs: 800, clear: 0.05, foam: 0, glow: 0 }),
     ...[[0, 0.2, 2.6], [-1.7, -0.6, 2.2], [1.7, -0.4, 2.3], [-0.9, 1.6, 1.9], [1.1, 1.6, 2]].map(([aside, ahead, tall], index) => limb("tentacles", "hide", "center", tall, 5000, { at: 300 + index * 160, opensMs: 1000, aside, ahead, turn: index * 1.3, glow: 0 })),
@@ -100,7 +100,7 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
     burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
     react("shake", 0.6, 2000, { at: 900 }),
-    react("sink", 0.35, 3800, { at: 900, when: undefined }),
+    react("sink", 0.5, 3800, { at: 900, when: undefined }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
     fume("center", null, 1.9, 5600),

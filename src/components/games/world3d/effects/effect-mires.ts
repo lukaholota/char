@@ -50,11 +50,11 @@ void main(){
   float rim=r+(wide.x-.48)*.7+(near.y-.45)*.16; float inside=min(.98-rim,vPlace.z*1.12-rim); if(inside<0.) discard; float melt=smoothstep(.02,.2,vPlace.z*1.12-rim+(fine.x-.48)*.12);
   vec3 eye=normalize(cameraPosition-vWorld), key=normalize(uSunWay+vec3(0.,.5,0.)); vec4 lit=readLight(vWorld+vec3(0.,.4,0.)); vec3 air=uFogNear*1.1*mix(.35,1.,lit.a)+uAmbient*.5+lit.rgb*1.2;
   vec3 big=findBubble(p,1.1,.42), small=findBubble(p+7.3,.52,.6); vec2 lean=(big.xy+small.xy*.8)*melt; vec2 folds=vec2(readNoise(vec3(p*.7+near*.3+vec2(.03,0.),vTime.x*.05)).x,readNoise(vec3(p*.7+near*.3+vec2(0.,.03),vTime.x*.05)).x)-fine.x;
-  vec3 mudOut=normalize(vOut+vec3(lean.x-folds.x*5.,0.,lean.y-folds.y*5.)); float drag=smoothstep(.35,.7,fine.y); vec3 mud=mix(vDark,vEdge,.18+.55*fine.x+.22*drag+.2*max(big.z,small.z)); mud*=mix(.8,1.12,grit.x);
+  vec3 mudOut=normalize(vOut+vec3(lean.x-folds.x*3.2,0.,lean.y-folds.y*3.2)); float drag=smoothstep(.35,.7,fine.y); vec3 mud=mix(vDark,vEdge,.18+.55*fine.x+.22*drag+.2*max(big.z,small.z)); mud*=mix(.8,1.12,grit.x);
   vec4 facet=findFacet(p*2.1+(near-.46)*.5*melt); vec3 stoneOut=normalize(vOut+vec3(facet.y-.5,0.,facet.z-.5)*(.5+1.2*melt)); float seam=smoothstep(.02,.1+.25*melt,facet.x); vec3 stone=mix(vDark,mix(vBody*.75,vBody*1.05,facet.y)*mix(.8,1.15,grit.x),seam);
   float sunk=smoothstep(.25,.85,melt+(.5-facet.z)*.5+(1.-seam)*.4); vec3 n=normalize(mix(stoneOut,mudOut,sunk)); vec3 tone=mix(stone,mud,sunk);
   vec3 color=tone*(air*(.6+.4*max(dot(n,normalize(vec3(.3,1.,.3))),0.))+uFogSun*.5*lit.a*max(dot(n,key),0.));
   /// Мокрий полиск: небо в пласких місцях і гострі відблиски на горбах.
-  vec3 bounce=reflect(-eye,n); float skim=.05+.55*pow(1.-clamp(dot(n,eye),0.,1.),4.); vec3 mirror=mix(uFogNear*.35,uFogNear*1.3+uFogSun*.25,smoothstep(.1,.95,bounce.y))*lit.a+lit.rgb*.8+uAmbient*.4; color=mix(color,mirror,sunk*skim*(.55+.45*drag)); color+=sunk*(air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),42.)*.5+uFogSun*lit.a*pow(max(dot(bounce,key),0.),80.)*.8);
+  vec3 bounce=reflect(-eye,n); float skim=.05+.55*pow(1.-clamp(dot(n,eye),0.,1.),4.); vec3 mirror=mix(uFogNear*.35,uFogNear*1.3+uFogSun*.25,smoothstep(.1,.95,bounce.y))*lit.a+lit.rgb*.8+uAmbient*.4; color=mix(color,mirror,sunk*skim*(.3+.4*drag)); color+=sunk*(air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),42.)*.28+uFogSun*lit.a*pow(max(dot(bounce,key),0.),80.)*.8);
   float lip=smoothstep(0.,.05,inside); color*=mix(.45,1.,lip); if(ditherNoise(gl_FragCoord.xy)>lip*1.3+.05||ditherNoise(gl_FragCoord.xy+17.)>smoothstep(0.,.02,vTime.y)*(1.-smoothstep(.9,1.,vTime.y))+.001) discard;
   gl_FragColor=vec4(liftShade(color),1.); }`;

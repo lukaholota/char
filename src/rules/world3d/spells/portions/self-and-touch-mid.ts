@@ -55,10 +55,10 @@ export const SELF_AND_TOUCH_MID_SPELLS: Readonly<Record<string, EffectPresentati
     later(450, { ...circle("wrap", "source", 0.55, 0, 2, 2200) }),
   ]),
   "fount-of-moonlight": stage("aura", paint("#f8fcff", "#bcdcff", "#5c8ce0", "#1c2848"), [say("mist-out", "source", 0.45), say("step-puddle", "source", 0.5, { at: 500 })], [
-    puff("shaft", "source", 0.46, 4200, 900, { form: "well", tall: 2.1, strength: 5, swirl: 0 }),
-    leave("pool", "source", 1.7, 4200, 900), lightUp("source", 0.8, 3, 3600),
+    puff("shaft", "source", 0.5, 4200, 900, { form: "well", tall: 2.2, strength: 9, swirl: 0 }),
+    leave("pool", "source", 1.3, 4200, 900), lightUp("source", 0.35, 2.6, 3600),
     burst("hand", "inward", 40, 0.5, { at: 700, lasts: 900, pull: 0, size: 0.012, tint: "body" }),
-    puff("glow", "hand", 0.24, 3300, 700, { at: 900, strength: 0.9, swirl: 1.2 }), lightUp("hand", 1.8, 2.5, 3300, { at: 900 }),
+    puff("shaft", "hand", 0.15, 3300, 500, { at: 900, form: "well", tall: 0.55, strength: 14, glow: 0.4, swirl: 0 }), lightUp("hand", 1.1, 1.8, 3300, { at: 900 }),
   ]),
   "guardian-of-nature": stage("body", paint("#f4ffc8", "#b8a03c", "#5c8a2c", "#241c0c"), [say("heavy-thump", "source", 0.5, { at: 300 }), say("spirits-rise", "source", 0.4)], [
     leave("roots", "source", 1.6, 3200),
