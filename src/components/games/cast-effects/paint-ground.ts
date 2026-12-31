@@ -7,7 +7,7 @@ import { drawLeaf } from "./chips";
 import { drawSheet } from "./light-shapes";
 import { drawShard, SHARD_PALETTES } from "./shards";
 import { drawGlassDome, drawGlassStrip } from "./paint-glass";
-import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, hasCloud, listHotColors, listLobes, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+import { easeOut, fadeInOut, findAnchors, findBodyLayer, findStepField, hasCloud, listHotColors, listLobes, listMarks, measureArea, widenThin, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type WashStep = StepOf<"wash">;
 interface Wash { field: CastField; palette: EffectPalette; opensMs: number; lasts: number; random: () => number; isWall: boolean; isSwirled: boolean }
@@ -454,7 +454,7 @@ function weaveWeb(field: CastField, step: StepOf<"strands">, palette: EffectPale
 /// Лози звиваються з землі й розгалужуються листям, терен — шпичаками.
 function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPalette, random: () => number): WashDrawer {
   const isThorny = step.form === "thorns", count = Math.min(step.amount, isThorny ? 90 : 64);
-  const vines = scatterField(field, count, random, 0.6).map((spot) => {
+  const vines = scatterField(step.within ? { ...field, shape: "circle", centre: field.centre, meters: Math.min(field.meters, step.within) } : field, count, random, 0.6).map((spot) => {
     let angle = random() * Math.PI * 2;
     const bend = (random() - 0.5) * 0.9, length = isThorny ? 0.7 + random() * 0.7 : 1 + random() * 1.3, points: Spot[] = [spot];
     for (let step = 0; step < 9; step++) {
@@ -479,11 +479,28 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
   };
 }
 
+/// Розломи від осередку під ноги кожній цілі: ламаються на ходу, розходяться гілками й світяться зсередини.
+function paintReach(step: StepOf<"crack">, anchor: Anchor, show: CastShow, seed: number): Painting {
+  const random = createRandom(seed), { body, core } = show.presentation.palette, wide = step.width * 0.4, growsMs = Math.min(900, step.lasts * 0.35);
+  const cracks = listMarks(show).flatMap((mark) => Array.from({ length: step.ways }, (_, way) => {
+    const angle = Math.atan2(mark.y - anchor.y, mark.x - anchor.x), long = Math.max(0.2, Math.hypot(mark.x - anchor.x, mark.y - anchor.y) - mark.radius * 0.4), aside = (way - (step.ways - 1) / 2) * 0.24, parts = Math.max(4, Math.round(long / 0.28));
+    return { bornAt: random() * 160, points: Array.from({ length: parts + 1 }, (_, part): Spot => { const share = part / parts, far = long * share, off = aside * Math.sin(Math.PI * Math.min(1, share * 1.3)) + (part && part < parts ? (random() - 0.5) * 0.26 : 0); return { x: anchor.x + Math.cos(angle) * far - Math.sin(angle) * off, y: anchor.y + Math.sin(angle) * far + Math.cos(angle) * off }; }) };
+  }));
+  return {
+    layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts,
+    paint: (ctx, ms) => {
+      const kept = smooth(step.lasts, step.lasts * 0.75, ms), ember = step.ember * kept * (0.8 + 0.2 * Math.sin(ms / 160));
+      strokeGrown(ctx, cracks, ms, growsMs, [["#c8b8a0", wide * 1.5, 4, 0.22 * kept], ["#070504", wide, 2.6, 0.85 * kept], [body, wide * 0.55, 1.6, 0.8 * ember, true], [core, wide * 0.2, 0.8, ember, true]]);
+    },
+  };
+}
+
 /// `width` розлому — частка від звичайного, а не метри.
 const FISSURE_METERS = 0.1;
 export const paintCrack: StepPainter<"crack"> = (step, show, seed) => findAnchors({ ...step, place: "center" }, show).map((anchor) => {
   const field = findStepField(show.field ? null : step.meters, anchor, show, false), growsMs = Math.min(900, step.lasts * 0.35);
   const cracks = spreadCracks({ field, random: createRandom(seed), palette: show.presentation.palette, opensMs: growsMs, lasts: step.lasts, isWall: false, isSwirled: false }, step.ways, field.meters);
+  if (step.course === "reach") return paintReach(step, anchor, show, seed);
   const shown = step.course === "converge" ? cracks.map(({ points }) => ({ points: [...points].reverse(), bornAt: 0 })) : cracks;
   const { body, core } = show.presentation.palette, wide = step.width * FISSURE_METERS, roots = cracks.map(({ points }) => ({ points: points.slice(0, Math.ceil(points.length * 0.5)), bornAt: 0 }));
   return {
@@ -565,7 +582,7 @@ export const paintSurface: StepPainter<"surface"> = (step, show, seed) => findAn
       const away = step.radius * scale * (step.motion === "close" ? mix(2, 1, opened) : 1), angle = turn + (step.motion === "sweep" || step.motion === "roll" ? opened * 1.6 : 0);
       const middle = { x: anchor.x + Math.cos(angle) * away, y: anchor.y + Math.sin(angle) * away };
       const width = step.width * scale * opened, along = angle + Math.PI / 2, start = { x: middle.x - Math.cos(along) * width / 2, y: middle.y - Math.sin(along) * width / 2 };
-      if (step.form === "plate" && step.look === "rock") { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: line?.angle ?? along }, palette, shown); continue; }
+      if (step.form === "plate" && (step.look === "rock" || step.look === "crater")) { drawTornSoil(ctx, anchor, { across: width, deep: step.height * scale, turn: line?.angle ?? along }, palette, shown); continue; }
       if (step.form === "plate" && line) { drawWallStrip(ctx, line.origin, { ...step, width: line.meters * opened, height: 0 }, line.angle, palette, shown, ms, variant, step.height * scale); continue; }
       drawWallStrip(ctx, start, { ...step, width, height: step.form === "plate" ? 0 : step.height * scale }, along, palette, shown, ms, variant, step.form === "plate" ? step.height * scale : undefined);
     }
@@ -583,7 +600,7 @@ function drawTornSoil(ctx: CanvasRenderingContext2D, middle: Spot, { across, dee
   }
 }
 
-const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", pane: "glow", glass: "glow" } as const;
+const SURFACE_SPRITES = { weave: "mist", cloth: "mist", murk: "smoke", rock: "blot", crater: "blot", pane: "glow", glass: "glow" } as const;
 
 const CRUSTS = 17;
 /// Камʼяна шкіра наростає брилками різного розміру по краю фігури, з просвітами: рівне коло тулило б вінок, а не камінь.

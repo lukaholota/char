@@ -3,7 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import { drawShade, findSprite, mix, mixColors, smooth, stampSprite } from "./effect-brushes";
 import { LIFT } from "./draw-solid";
 import { copyToken } from "./paint-doubles";
-import { findAnchors, findBodyScale, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
+import { byDistance, findAnchors, findBodyScale, listMarks, type Anchor, type Painting, type StepOf, type StepPainter } from "./painting";
 
 type ReactStep = StepOf<"react">;
 
@@ -20,8 +20,42 @@ const REACTIONS: Record<ReactStep["motion"], (step: ReactStep, show: CastShow, a
   lift: ({ strength, lasts }, show, anchor) => paintLift(show, anchor, strength, lasts),
   sink: ({ strength, lasts }, show, anchor) => paintSink(show, anchor, strength, lasts),
   flinch: ({ strength }, show, anchor) => paintFlinch(show, anchor, anchor.startsAt, strength),
-  shake: paintShake,
+  shake: paintShake, bend: paintCringe, brawl: paintBrawl,
 };
+
+const CRINGE = { every: 760, meters: 0.1, tilt: 0.2, shrink: 0.07 };
+/// Згинається від болю: корчиться хвилями, щоразу менша й перехилена на інший бік.
+function paintCringe({ strength, lasts }: ReactStep, show: CastShow, anchor: Anchor): Painting {
+  const drawToken = copyToken(anchor), scale = findBodyScale(anchor);
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
+    paint: (ctx, ms) => {
+      const wave = (ms % CRINGE.every) / CRINGE.every, pain = smooth(0, 0.18, wave) * smooth(1, 0.4, wave) * strength * smooth(lasts, lasts - 300, ms), side = Math.floor(ms / CRINGE.every) % 2 ? 1 : -1;
+      if (pain < 0.01) return;
+      ctx.save();
+      ctx.translate(anchor.x + Math.sin(ms / 23) * 0.015 * pain * scale, anchor.y + CRINGE.meters * pain * scale);
+      ctx.rotate(side * CRINGE.tilt * pain);
+      ctx.scale(1 - CRINGE.shrink * pain * 0.4, 1 - CRINGE.shrink * pain);
+      drawToken(ctx, anchor.radius, show.presentation.palette);
+      ctx.restore();
+    },
+  };
+}
+
+const BRAWL = { every: 620, meters: 0.32 };
+/// Кидається на найближчого з інших уражених; самому битися нема з ким.
+function paintBrawl({ strength, lasts }: ReactStep, show: CastShow, anchor: Anchor): Painting {
+  const [rival] = listMarks(show).filter(({ key }) => key !== anchor.key).sort(byDistance(anchor)), away = rival ? Math.atan2(rival.y - anchor.y, rival.x - anchor.x) : 0, late = anchor.index % 2 ? BRAWL.every / 2 : 0;
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
+    paint: (ctx, ms) => {
+      const swing = Math.floor((ms - late) / BRAWL.every), wave = (ms - late) % BRAWL.every / BRAWL.every;
+      if (!rival || ms < late || (swing + 1) * BRAWL.every + late > lasts) return;
+      const far = (smooth(0.12, 0.3, wave) * smooth(0.8, 0.36, wave) * 1.25 - smooth(0, 0.1, wave) * smooth(0.22, 0.12, wave) * 0.3) * BRAWL.meters * strength * findBodyScale(anchor), turn = away + (swing % 2 ? 0.3 : -0.3);
+      drawShifted(ctx, show, anchor, { x: Math.cos(turn) * far, y: Math.sin(turn) * far });
+    },
+  };
+}
 
 function paintShake({ strength, lasts }: ReactStep, show: CastShow, anchor: Anchor): Painting {
   const kick = SHAKE.meters * strength * findBodyScale(anchor), away = findWay(show, anchor);

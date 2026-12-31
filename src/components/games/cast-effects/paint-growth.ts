@@ -36,7 +36,7 @@ export const paintGrowth: StepPainter<"growth"> = (step, show, seed) => [...find
       ctx.globalAlpha *= shown;
       for (const { wait, height, ...plant } of plants) {
         const opened = Math.min(1, ms / step.opensMs * (1 + wait) - wait);
-        if (opened > 0) drawPlant(ctx, { ...plant, height: tall * height, form: step.form, opened, glow: step.glow, turn: plant.turn + (isHeld ? (easeOut(opened) - 1) * UNWINDS : 0) }, palette);
+        if (opened > 0) drawPlant(ctx, { ...plant, height: tall * height, form: step.form, opened, glow: step.glow, turn: plant.turn + (isHeld ? (easeOut(opened) - 1) * UNWINDS : 0) }, { ...palette, edge: step.petal ?? palette.edge });
       }
       ctx.restore();
     },

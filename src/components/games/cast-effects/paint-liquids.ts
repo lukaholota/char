@@ -156,13 +156,28 @@ const FORMS: Record<LiquidStep["form"], { layer?: PaintLayer; plan: (pour: Pour)
   whirlpool: { layer: "ground", plan: planWhirlpool }, breaker: { layer: "air", plan: planBreaker }, roller: { layer: "air", plan: planRollers }, mire: { layer: "ground", plan: planMire },
 };
 
+const BREAKS_MS = 900;
+/// Куля лопнула: вода падає важкими краплями й розтікається мокрою плямою.
+function spillGlobe(ctx: CanvasRenderingContext2D, { x, y }: Spot, gap: number, radius: number, drops: readonly { turn: number; far: number; size: number; late: number }[], share: number, palette: EffectPalette): void {
+  const wet = smooth(0.2, 0.5, share) * smooth(1, 0.7, share);
+  for (let pool = 0; pool < 5; pool++) stampSprite(ctx, findSprite("blot", pool, [palette.dark, mixColors(palette.dark, palette.edge, 0.5)]), { x: x + Math.cos(pool * 2.4) * radius * 0.45, y: y + Math.sin(pool * 2.4) * radius * 0.4, size: radius * (1.1 + share), angle: pool, alpha: 0.4 * wet });
+  for (const { turn, far, size, late } of drops) {
+    const life = (share - late * 0.5) / 0.7;
+    if (life <= 0 || life >= 1) continue;
+    const reach = radius * far * easeOut(life * 1.3), fallen = gap * (1 - life ** 2), landed = smooth(0.8, 1, life);
+    stampSprite(ctx, findSprite("blot", Math.round(turn * 5), [palette.edge, palette.body, palette.core]), { x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach - fallen, size: widenThin(ctx, radius * size * (2 + landed * 2), 3), angle: turn, stretch: 1 - landed * 0.4, alpha: 0.9 * (1 - landed) });
+  }
+}
+
 /// Велика куля води згори: темний заломлений край, просвічена середина, світляна пляма на землі навпроти блику.
 function planGlobe({ step, anchor, scale, seed, matter }: Pour): LiquidDrawer {
   const radius = Math.max(step.size * scale, anchor.radius * 1.3), gap = (step.lift ?? 0) * LIFT, random = createRandom(seed);
   const bubbles = Array.from({ length: Math.round(6 + step.foam * 26) }, () => ({ turn: random() * FULL_TURN, far: random() * 0.62, size: 0.02 + random() * 0.035, late: random() }));
+  const drops = step.breaks ? Array.from({ length: 34 }, () => ({ turn: random() * FULL_TURN, far: 0.25 + random() ** 0.6 * 1.25, size: 0.05 + random() * 0.09, late: random() * 0.3 })) : [];
   return (ctx, ms) => {
-    const grown = easeOut(ms / step.opensMs), bursts = smooth(step.lasts - 380, step.lasts, ms), shown = smooth(0, 180, ms) * (1 - bursts), reach = radius * mix(0.35, 1, grown) * (1 + bursts * 0.25), slack = 0.02 + 0.07 * (1 - grown) + bursts * 0.08;
+    const burstsAt = step.lasts - (step.breaks ? BREAKS_MS : 380), grown = easeOut(ms / step.opensMs), bursts = smooth(burstsAt, burstsAt + (step.breaks ? 160 : 380), ms), shown = smooth(0, 180, ms) * (1 - bursts), reach = radius * mix(0.35, 1, grown) * (1 + bursts * 0.25), slack = 0.02 + 0.07 * (1 - grown) + bursts * 0.08;
     const { palette } = matter(1, 1), at = { x: anchor.x, y: anchor.y - gap - radius * 0.1 };
+    if (step.breaks && ms > burstsAt) spillGlobe(ctx, { x: anchor.x, y: anchor.y }, gap, radius, drops, (ms - burstsAt) / BREAKS_MS, palette);
     const ring = (size: number) => traceRing(72, (turn) => reach * size * (1 + slack * Math.sin(turn * 3 + ms / 230 + seed) + slack * 0.7 * Math.sin(turn * 5 - ms / 310) + slack * 0.4 * Math.sin(turn * 2 + ms / 470))).map(({ x, y }) => ({ x: at.x + x, y: at.y + y }));
     drawShade(ctx, { x: anchor.x + radius * 0.24 + gap * 0.5, y: anchor.y + radius * 0.24 }, reach * 2.7, "#02060c", 0.55 * shown);
     drawGlow(ctx, { x: anchor.x + radius * 0.52 + gap * 0.5, y: anchor.y + radius * 0.6 }, reach * 1.15, palette.core, 0.4 * shown);

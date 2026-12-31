@@ -21,7 +21,7 @@ const isAnswered = (when: PlacedStep["when"], { outcome }: CastMark) => !when ||
 export const listMarks = (show: CastShow, when?: PlacedStep["when"]): CastMark[] => show.marks.filter((mark) => isAnswered(when, mark));
 
 const NEARBY_METERS = 6;
-const byDistance = (spot: Spot) => (one: Spot, other: Spot) => measure(spot, one) - measure(spot, other);
+export const byDistance = (spot: Spot) => (one: Spot, other: Spot) => measure(spot, one) - measure(spot, other);
 /// Хто стоїть довкола заклинача й чує чи відчуває закляття, хоч по ньому й не кидали.
 export const listNearby = ({ figures, source }: CastShow): ShownToken[] => (source ? figures.filter((figure) => figure.key !== source.key && measure(figure, source) < NEARBY_METERS).sort(byDistance(source)) : []);
 

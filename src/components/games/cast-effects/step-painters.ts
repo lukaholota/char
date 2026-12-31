@@ -7,6 +7,7 @@ import { paintFacet, paintSeam, paintSlash, paintSpirits, paintSyllables, paintV
 import { paintCloud } from "./paint-clouds";
 import { paintBeam, paintFlash, paintFlight, paintSparks, paintVortex } from "./paint-energy";
 import { paintGather } from "./paint-gather";
+import { paintFireworks } from "./paint-fireworks";
 import { paintCrack, paintCrystals, paintFall, paintStrands, paintSurface, paintWash } from "./paint-ground";
 import { paintGrowth } from "./paint-growth";
 import { paintDoubles } from "./paint-doubles";
@@ -27,7 +28,7 @@ import type { Painting, StepPainter } from "./painting";
 
 export const STEP_PAINTERS: { [Kind in EffectStepKind]: StepPainter<Kind> } = {
   gather: paintGather, flight: paintFlight, beam: paintBeam, cloud: paintCloud, sparks: paintSparks, crystals: paintCrystals, wash: paintWash, flash: paintFlash, vortex: paintVortex,
-  facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
+  fireworks: paintFireworks, facet: paintFacet, weave: paintWeave, seam: paintSeam, spirits: paintSpirits, veil: paintVeil, slash: paintSlash, circles: paintCircles, strands: paintStrands, syllables: paintSyllables,
   surface: paintSurface, crack: paintCrack, fall: paintFall, tongues: paintTongues, growth: paintGrowth, skin: paintSkin,
   thread: paintThreads, double: paintDoubles, liquid: paintLiquids, sign: paintSigns, rift: paintRifts, structure: paintStructures, body: paintBodies,
   prop: paintProps, plates: paintPlates, swarm: paintSwarms, ribbon: paintRibbons, react: paintReactions, breath: paintBreaths, figure: paintWeapons,

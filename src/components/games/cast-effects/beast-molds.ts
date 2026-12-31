@@ -3,7 +3,7 @@ import { createRandom } from "@/rules/map-effects";
 import type { BeastForm, LimbForm } from "@/rules/world3d/spells/effect-steps";
 import { bendPath, carveMound, carveSpike, carveTube, mixAt, pressDark, SIDES, type At, type BodyPose, type BodyShape, type Ctx } from "./carving";
 import { mix } from "./effect-brushes";
-import { carveDryad, carveFlame, carveGolem, carveHorse, carveShade, carveSkeleton, carveSword, carveTentacles, carveWorm } from "./figure-molds";
+import { carveDryad, carveFey, carveFlame, carveGolem, carveHorse, carveShade, carveSkeleton, carveSword, carveTentacles, carveWorm } from "./figure-molds";
 import { carveDisc, grey } from "./molded";
 
 /// Лапа з кігтями, що виступає з-під тулуба.
@@ -320,7 +320,7 @@ export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   snake: { span: 1.8, eyes: [[0.79, -0.08], [0.79, 0.08]], carve: carveSnake }, ooze: { span: 1.9, eyes: [], carve: carveOoze }, drake: { span: 2.6, eyes: [[0.79, -0.06], [0.79, 0.06]], carve: carveDrake },
   imp: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp }, ogre: { span: 1.05, eyes: [[0.3, -0.05], [0.3, 0.05]], carve: carveOgre }, myconid: { span: 1.2, eyes: [], carve: carveMyconid }, beholder: { span: 1.5, eyes: [], carve: carveBeholder },
   palm: { span: 1.15, eyes: [], carve: carveOpenHand }, fist: { span: 1.25, eyes: [], carve: carveOpenHand }, grasp: { span: 1.5, eyes: [], carve: carveGrasp }, wings: { span: 1.15, eyes: [], carve: carveWings }, jaw: { span: 1.3, eyes: [], carve: carveJaws }, eye: { span: 1.5, eyes: [], carve: carveLids },
-  claw: { span: 1.5, eyes: [], carve: carveClaw }, tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad },
+  claw: { span: 1.5, eyes: [], carve: carveClaw }, tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad }, fey: { span: 1.45, eyes: [[0.35, -0.05], [0.35, 0.05]], carve: carveFey },
   horse: { span: 1.7, eyes: [[0.63, -0.02], [0.66, 0.12]], carve: carveHorse }, skeleton: { span: 1.15, eyes: [[0.5, -0.07], [0.5, 0.07]], carve: carveSkeleton },
   golem: { span: 1.25, eyes: [[0.41, -0.05], [0.41, 0.05]], carve: carveGolem }, flame: { span: 1.35, eyes: [[0.34, -0.06], [0.34, 0.06]], carve: carveFlame }, shade: { span: 1.35, eyes: [[0.36, -0.05], [0.36, 0.05]], carve: carveShade },
 };

@@ -10,7 +10,7 @@ const FEET_PUFFS = 11;
 
 /// Мряка стелиться від тіла до тіла: фронт повзе дорогою, а біля кожного загортає ноги.
 const paintCreep: StepPainter<"cloud"> = (step, show, seed) => {
-  const random = createRandom(seed), { palette } = show.presentation, half = step.meters ?? 1;
+  const random = createRandom(seed), { palette } = show.presentation, half = step.meters ?? 1, isOnHead = step.on === "head";
   const stops = step.place === "source" ? [...findAnchors(step, show), ...findAnchors({ ...step, place: "targets" }, show)] : findAnchors(step, show);
   if (!stops.length) return [];
   const hops = stops.slice(1).map((stop, index) => ({ from: stops[index], to: stop, bornAt: index * step.opensMs }));
@@ -19,12 +19,12 @@ const paintCreep: StepPainter<"cloud"> = (step, show, seed) => {
     return { x: mix(from.x, to.x, share) - Math.sin(angle) * aside * half * 0.75, y: mix(from.y, to.y, share) + Math.cos(angle) * aside * half * 0.75, bornAt: bornAt + share * step.opensMs, angle, size: half * (1.3 - Math.abs(aside) * 0.5) * (0.8 + random() * 0.6) };
   }));
   const atFeet = stops.flatMap((stop, index) => Array.from({ length: FEET_PUFFS }, (_, puff) => {
-    const turn = puff / FEET_PUFFS * FULL_TURN + random() * 0.4, far = stop.radius * (0.95 + random() * 0.4);
-    return { x: stop.x + Math.cos(turn) * far, y: stop.y + Math.sin(turn) * far, bornAt: index * step.opensMs + random() * 300, angle: turn + Math.PI / 2, size: Math.max(half, stop.radius) * (0.85 + random() * 0.5) };
+    const turn = puff / FEET_PUFFS * FULL_TURN + random() * 0.4, far = stop.radius * (0.95 + random() * 0.4), up = isOnHead ? stop.radius * 0.45 : 0;
+    return { x: stop.x + Math.cos(turn) * far, y: stop.y + Math.sin(turn) * far - up, bornAt: index * step.opensMs + random() * 300, angle: turn + Math.PI / 2, size: Math.max(half, stop.radius) * (0.85 + random() * 0.5) };
   }));
   const puffs = [...onWay, ...atFeet].map((puff, index) => ({ ...puff, variant: index, late: random() * 6 })), low = [palette.dark, mixColors(palette.dark, palette.edge, 0.55), palette.edge], high = [palette.edge, palette.body, palette.core], shown = Math.min(1, 0.35 + step.strength * 0.4);
   return [{
-    layer: "ground", startsAt: stops[0].startsAt, lasts: step.lasts,
+    layer: isOnHead ? "top" : "ground", startsAt: stops[0].startsAt, lasts: step.lasts,
     paint: (ctx, ms) => puffs.forEach(({ x, y, bornAt, angle, size, variant, late }) => {
       const age = ms - bornAt;
       if (age <= 0) return;

@@ -21,17 +21,21 @@ export const paintDoubles: StepPainter<"double"> = (step, show) => {
     const away = show.source && show.source.key !== anchor.key ? Math.atan2(anchor.y - show.source.y, anchor.x - show.source.x) : -Math.PI / 2;
     const shifts = Array.from({ length: step.count }, (_, index) => turnShift(step.shift, index, step.count)), drawCopy = copyToken(anchor);
     return {
-      layer: "ground" as const, startsAt: anchor.startsAt, lasts: step.lasts,
+      layer: step.motion === "resize" ? "top" as const : "ground" as const, startsAt: anchor.startsAt, lasts: step.lasts,
       paint: (ctx, ms) => {
         const { grown, shown } = findProgress(step, ms);
-        for (const [aside, ahead] of shifts) {
+        for (const [index, [aside, ahead]] of shifts.entries()) {
           if (findSpirit(step) === "ancestor") {
             const back = anchor.radius * mix(0.5, 1.15, grown);
             drawTwin(ctx, drawCopy, { x: anchor.x + Math.cos(show.towards + Math.PI) * back * 0.5, y: anchor.y - back, radius: anchor.radius * Math.max(1.2, step.size) * mix(0.7, 1, grown), wide: 1, alpha: shown, trail: { x: 0, y: 1 } }, ms, step, palette);
             continue;
           }
+          if (step.motion === "resize") {
+            drawResized(ctx, drawCopy, anchor, step, grown, palette);
+            continue;
+          }
           if (isShadowOnGround(step)) {
-            drawLoom(ctx, anchor, away, grown, shown, ms, step, palette);
+            drawLoom(ctx, anchor, away + roam(step, index, ms), grown, shown, ms, step, palette);
             continue;
           }
           const place = placeCopy(seat, show.towards, [aside * scale, ahead * scale], step.motion, grown);
@@ -44,6 +48,28 @@ export const paintDoubles: StepPainter<"double"> = (step, show) => {
 };
 
 const isShadowOnGround = ({ motion }: Pick<DoubleStep, "motion">) => motion === "loom" || motion === "stand" || motion === "lie";
+
+/// Тінь, що сіпається сама, без тіла: завмирає й рвучко перекидається на інший бік.
+const roam = ({ roams = 0, count }: DoubleStep, index: number, ms: number) => roams * (Math.sin(ms / 210 + index * 2.1) ** 3 + Math.sin(ms / 530 + index) * 0.4) + (roams ? (index - (count - 1) / 2) * 0.8 : 0);
+
+/// Сам жетон росте чи меншає; під меншим лишається його попереднє місце, притінене.
+function drawResized(ctx: CanvasRenderingContext2D, drawCopy: ReturnType<typeof copyToken>, { x, y, radius }: ShownToken, { size }: DoubleStep, grown: number, palette: EffectPalette): void {
+  const reach = radius * mix(1, size, grown);
+  if (size < 1) {
+    ctx.save();
+    ctx.globalAlpha *= smooth(0, 0.25, grown);
+    ctx.fillStyle = "#14110d";
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.05, 0, FULL_TURN);
+    ctx.fill();
+    ctx.restore();
+  }
+  drawShade(ctx, { x: x + reach * 0.16, y: y + reach * 0.2 }, reach * 2.5, "#000000", 0.5 * grown);
+  ctx.save();
+  ctx.translate(x, y);
+  drawCopy(ctx, reach, palette);
+  ctx.restore();
+}
 
 /// Решта двійників стають дугою за спиною, останній — навпроти першого.
 export function turnShift([side, ahead]: DoubleStep["shift"], index: number, count: number): [side: number, ahead: number] {

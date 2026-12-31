@@ -7,7 +7,8 @@ import { isWeapon } from "@/components/games/cast-effects/paint-weapons";
 import { paintShow, STEP_PAINTERS } from "@/components/games/cast-effects/step-painters";
 import { buildCastShow, measure, type ShownToken } from "@/rules/cast-show";
 import type { Beat } from "@/rules/world3d/combat/beats";
-import { DESTROYED_WATER, ENRICHED_LAND, OVERGROWN_PLANTS, SMOKE_OUT, TRIGGERED_SYMBOLS } from "@/rules/world3d/spells/choice-stagings";
+import * as choiceStagings from "@/rules/world3d/spells/choice-stagings";
+import type { ChoiceStaging } from "@/rules/world3d/spells/choice-stagings";
 import type { EffectStep } from "@/rules/world3d/spells/effect-steps";
 import { PLATE_SETS } from "@/rules/world3d/spells/plate-sets";
 import { build, double, fly, flyBack, fume, inscribe, lick, limb, overgrow, plate, pour, prop, react, rift, shine, summon, swarm, thread, whirl, wind } from "@/rules/world3d/spells/presentation-parts";
@@ -19,7 +20,7 @@ import type { AreaShape } from "@/rules/game-areas";
 
 const LOOK_FIELDS = ["kind", "look", "form", "head", "path", "motion", "course", "matter", "pattern", "way", "inside"];
 const FALLING_STREAM = { kind: "flight", from: "flight", at: 0, path: "straight", head: "stream", course: "fall", width: 0.4, tailMs: 300, metersPerSecond: 12, minMs: 300, maxMs: 900 } as const;
-const CHOICE_STEPS = [DESTROYED_WATER, ENRICHED_LAND, OVERGROWN_PLANTS, SMOKE_OUT, ...Object.values(TRIGGERED_SYMBOLS)].flatMap(({ steps }) => steps);
+const CHOICE_STEPS = Object.values(choiceStagings).flatMap((staging) => ("steps" in staging ? [staging as ChoiceStaging] : Object.values(staging as Readonly<Record<string, ChoiceStaging>>))).flatMap(({ steps }) => steps);
 const RULESETS = ["RULES_2014", "RULES_2024"] as const;
 const FLAT_SHAPES: Record<string, AreaShape> = { sphere: "circle", cylinder: "circle", cone: "cone", line: "line", cube: "square" };
 const CASTER: ShownToken = { key: "hero-1", x: 0, y: 0, radius: 0.75 };

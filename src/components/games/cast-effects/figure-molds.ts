@@ -203,7 +203,16 @@ const CROWN = [
   [2.4, 0.26, 0.58], [-2.5, 0.3, 0.54], [-0.5, 0.2, 0.5], [0.4, 0.2, 0.56],
 ] as const;
 const WREATH = [[3.05, 0.62, 0.34], [1.5, 0.27, 0.3], [-1.6, 0.25, 0.34], [2.1, 0.32, 0.4], [-2.25, 0.34, 0.36], [3, 0.36, 0.44], [0.95, 0.17, 0.5], [-0.9, 0.18, 0.46], [2.6, 0.2, 0.62], [-2.7, 0.22, 0.56], [0.2, 0.1, 0.6]] as const;
-export const carveDryad = (ctx: Ctx, { stir }: BodyPose) => {
+/// Гіллясті роги розходяться від скронь назад і вбік.
+function carveAntlers(ctx: Ctx, [x, y]: At, stir: number): void {
+  for (const side of SIDES) {
+    const beam: At[] = [[x - 0.02, y + side * 0.1], [x + 0.08, y + side * 0.34], [x - 0.1, y + side * (0.6 + stir * 0.02)], [x - 0.42, y + side * 0.74]];
+    carveTube(ctx, beam, [0.075, 0.03], 1);
+    for (const [root, tip] of [[[x + 0.07, 0.3], [x + 0.36, 0.36]], [[x + 0.01, 0.46], [x + 0.24, 0.66]], [[x - 0.12, 0.61], [x + 0.02, 0.86]], [[x - 0.26, 0.68], [x - 0.24, 0.92]]] as const) carveTube(ctx, [[root[0], y + side * root[1]], mixAt([root[0], y + side * root[1]], [tip[0], y + side * tip[1]], 0.5), [tip[0], y + side * tip[1]]], [0.05, 0.014], 0.94);
+  }
+}
+
+const carveWoodFolk = (ctx: Ctx, { stir }: BodyPose, isFey: boolean) => {
   const face: At = [0.26, stir * 0.03];
   for (const [index, [angle, long]] of ([[-1.2, 0.36], [1.1, 0.44], [-0.75, 0.52], [0.66, 0.5], [-0.27, 0.68], [0.24, 0.6]] as const).entries()) carveLeaf(ctx, [-0.16, angle * 0.1], Math.PI + angle + stir * 0.07, long, 0.3 + index % 3 * 0.06);
   /// Одна рука кличе вперед, друга відведена вбік: дзеркальні руки читалися жабʼячими.
@@ -215,11 +224,15 @@ export const carveDryad = (ctx: Ctx, { stir }: BodyPose) => {
   carveMound(ctx, [-0.02, 0], [0.24, 0.31], 0.9);
   carveMound(ctx, face, [0.15, 0.13], 1);
   /// Крона росте з плечей і маківки: ярус темніший, ярус ясніший, край рваний, обличчя визирає спереду.
+  if (isFey) carveAntlers(ctx, face, stir);
   pressDark(ctx, () => {
-    for (const [index, [angle, long, height]] of CROWN.entries()) {
+    if (!isFey) for (const [index, [angle, long, height]] of CROWN.entries()) {
       const heading = angle + stir * (index % 2 ? 0.06 : -0.04), root: At = [-0.13 + Math.cos(heading) * long * 0.18, Math.sin(heading) * long * 0.2];
       carveLeaf(ctx, root, heading, long, height);
     }
     for (const [angle, long, height] of WREATH) carveLeaf(ctx, [face[0] - 0.05, face[1]], angle + stir * 0.05, long, height);
   });
 };
+export const carveDryad = (ctx: Ctx, pose: BodyPose) => carveWoodFolk(ctx, pose, false);
+/// Фея — та сама лісова постать, вища, без крони, з гіллястими рогами.
+export const carveFey = (ctx: Ctx, pose: BodyPose) => carveWoodFolk(ctx, pose, true);
