@@ -27,6 +27,7 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
   for (const spot of listSpots(show, step)) {
     if (step.form === "pool") stage.pools.spill({ ...base, at: stage.findFloor(spot.at), meters: step.size, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "bubble") stage.liquids.pour({ ...base, body: "bubble", at: findBodySpot(stage, spot.at, step.on), to: UP, bornAt: spot.when, seed: show.roll() });
+    else if (step.form === "globe") hangGlobe(stage, show, step, look, spot);
     else if (step.form === "crown") splash(stage, show, step, look, spot);
     else if (step.form === "stream") streamFromHand(stage, show, step, look, spot);
     else if (step.form === "jets") listAround(step.amount, (turn) => {
@@ -57,6 +58,21 @@ function splash(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Lo
       stage.liquids.pour({ ...look, body: "drop", at: spot, to: way, bornAt: bornAt + roll() * 0.08, lasts: 0.55 + roll() * 0.4, opens: 0.1, size: step.size * (0.06 + roll() * 0.08), lift: 0, seed: roll() });
     });
   });
+}
+
+/// Краплі зриваються з низу кулі, доки вона висить.
+const DRIPS_PER_SECOND = 3;
+const DRIP_SECONDS = 0.7;
+function hangGlobe(stage: EffectStage, { roll, isCalm, colors }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+  const floor = stage.findFloor(at);
+  const [radius, lasts, lift] = [step.size, step.lasts / 1000, step.lift ?? 0.15];
+  stage.globes.fill({ ...look, at: floor.clone().setY(floor.y + lift + radius), bornAt: when, radius, lasts, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll(), isCalm, colors });
+  if (isCalm) return;
+  for (let index = 0; index < (lasts - 1) * DRIPS_PER_SECOND; index += 1) {
+    const [turn, out] = [roll() * TURN, 0.35 + roll() * 0.5];
+    const spot = floor.clone().add(new Vector3(Math.cos(turn) * out * radius, lift + radius * (1 - Math.sqrt(1 - out * out)), Math.sin(turn) * out * radius));
+    stage.liquids.pour({ ...look, body: "drop", at: spot, to: new Vector3(0, -0.3, 0), bornAt: when + 0.5 + (index + roll()) / DRIPS_PER_SECOND, lasts: DRIP_SECONDS, opens: 0.1, size: 0.02 + roll() * 0.035, lift: 0, seed: roll() });
+  }
 }
 
 /// Струмінь лишається в долоні, поки рука рухається.
