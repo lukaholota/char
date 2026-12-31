@@ -1,4 +1,4 @@
-import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import type { EffectPresentation, EffectStep, FigureStep, PropStep } from "../effect-steps";
 import { buildArrival, buildFan, buildZone, burst, circle, double, drape, pour, prop, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, overgrow, react, lick, plate } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffd45c", "#d99a18", "#5c4410");
@@ -11,9 +11,8 @@ const HOARFROST = paint("#ffffff", "#d4f0ff", "#7ec4ee", "#48687c");
 const BRIMSTONE = paint("#ffd2a0", "#e8361c", "#8c1008", "#1c0604");
 const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
-// Two thorns per step stand left and right of the middle and lean the same way; the mirrored turn leans them back across.
-const growHedgeRow = (lift: number, nearest: number, size: number): EffectStep[] => [0, 1, 2, 3, 4, 5].flatMap((spot) => [1, -1].map((side) =>
-  prop("thorn", "wood", "center", "ground", size, 4400, { at: 40 * spot, count: 2, radius: nearest + spot * 0.35, lift, turn: side * (Math.PI / 2 + ((spot % 3) - 1) * 0.12), isCrossed: true, motion: "open", opensMs: 650, tint: "body", trim: "core" })));
+// Two pieces per step stand left and right of the middle and lean the same way; the mirrored turn leans them back across.
+const growHedgeRow = (form: PropStep["form"], points: PropStep["points"], size: number, tint: PropStep["tint"], nearest: number, findLift: (spot: number) => number): EffectStep[] => [0, 1, 2, 3, 4, 5].flatMap((spot) => [1, -1].map((side) => prop(form, "wood", "center", "ground", size, 4400, { at: 40 * spot, count: 2, radius: nearest + spot * 0.35, lift: findLift(spot), turn: side * (Math.PI / 2 + ((spot % 3) - 1) * 0.12), points, isCrossed: true, motion: "open", opensMs: 650, tint, trim: tint })));
 // Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
 const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
 const BREAKERS = paint("#eafcff", "#2f9ec4", "#14607e", "#06222e");
@@ -61,7 +60,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     gather(0.14, 12),
     leave("dust", "center", 1, 3400, 300),
     toss("grain", "center", "inward", 60, 1.4, 0.09, { lasts: 1300, pull: 0, tint: "body" }),
-    summon("imp", "stone", "center", 0.8, 3600, { at: 700, opensMs: 1500, glow: 0.15 }),
+    summon("imp", "stone", "center", 1.3, 3600, { at: 700, opensMs: 1500, glow: 0.15, aside: 0.9 }),
     { ...puff("glow", "center", 0.7, 1800, 500, { strength: 0.3 }), at: 700 },
     { ...lightUp("center", 1.6, 3, 800), at: 900 },
   ], [say("heal-breath", "center", 0.5), say("ice-settle", "center", 0.4, { at: 800 })]),
@@ -108,15 +107,15 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     { ...lightUp("center", 2.8, 6, 1600), at: 200 },
   ]),
   "blade-barrier": buildZone(WHETTED, "blade-swing", [
-    ...[-0.35, 0.25, 0.85].map((lift, row) => prop("sword", "metal", "center", "body", 1, 4400, { at: row * 100, count: 16, radius: 1.7, tall: 0.25, turns: 0.4, isCrossed: true, lift, points: "along", tint: "body", trim: "core", glow: 0.25 })),
-    ...[-0.05, 0.55].map((lift, row) => prop("dagger", "metal", "center", "body", 0.9, 4200, { at: 150 + row * 100, count: 16, radius: 1.55, tall: 0.25, turns: 0.6, isCrossed: true, lift, points: "along", tint: "body", trim: "core", glow: 0.25 })),
+    ...[-0.35, 0.25, 0.85].map((lift, row) => prop("sword", "metal", "center", "body", 1, 4400, { at: row * 100, count: 16, radius: 1.7, tall: 0.25, turns: 0.4, isCrossed: true, lift, points: "along", tint: row % 2 ? "body" : "dark", trim: "body", glow: 0.05 })),
+    ...[-0.05, 0.55].map((lift, row) => prop("dagger", "metal", "center", "body", 0.9, 4200, { at: 150 + row * 100, count: 16, radius: 1.55, tall: 0.25, turns: 0.6, isCrossed: true, lift, points: "along", tint: row % 2 ? "body" : "dark", trim: "body", glow: 0.05 })),
     burst("center", "swirl", 140, 9, { lasts: 3800, pull: 0, size: 0.02, tint: "core" }),
     ...[500, 1200, 1900].map((at) => toss("grain", "center", "ball", 30, 5, 0.04, { at, lasts: 600, pull: 6, tint: "core" })),
     ...[500, 1200, 1900].map((at): EffectStep => ({ kind: "slash", from: "impact", at, lasts: 500, form: "cut", size: 1.3 })),
   ]),
   "prismatic-wall": buildZone(SPECTRUM, "shield-glass", [
     ...PRISM_SHEETS.flatMap((tints, band) => tints.map((tint, mix): EffectStep =>
-      drape("cloth", "upright", "center", 4.6, 2.9 - band * 0.22, 4800 - band * 250, { at: band * 250, radius: (band - 3) * 0.25 + mix * 0.03, motion: "rise", opacity: 0.4 / tints.length, tint, trim: tint }))),
+      drape("weave", "upright", "center", 4.6, 2.8 - band * 0.2, 4800 - band * 250, { at: band * 250, radius: (band - 3) * 0.25 + mix * 0.03, motion: "rise", opacity: 0.8 / tints.length, tint, trim: tint }))),
     ...(["body", "core", "dark", "edge"] as const).map((tint, layer) => burst("center", "rise", 26, 1.6, { at: layer * 500, lasts: 2000, pull: -0.5, size: 0.05, tint })),
     ...[0, 1000].map((at): EffectStep => ({ ...lightUp("center", 2.4, 7, 500), at })),
     leave("light", "center", 3, 4200, 900),
@@ -137,10 +136,10 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("frost", "center", 2.8, 4400, 900),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
-    ...growHedgeRow(0, 0.2, 0.95),
-    ...growHedgeRow(0.55, 0.37, 0.8),
+    ...growHedgeRow("spear", "up", 1.8, "dark", 0.15, (spot) => (spot % 3) * 0.14),
+    ...growHedgeRow("spear", "out", 1.3, "edge", 0.05, (spot) => 0.3 + (spot % 3) * 0.45),
+    ...growHedgeRow("thorn", "up", 0.34, "core", 0.3, (spot) => 0.2 + ((spot * 2) % 5) * 0.3),
     ...[-0.3, 0.1].map((radius) => drape("murk", "upright", "center", 4.4, 1.5, 4500, { at: 300, radius, opacity: 0.55, tint: "dark", trim: "dark" })),
-    drape("rock", "plate", "center", 4.4, 0.8, 4600, { opacity: 0.9, tint: "dark", trim: "dark" }),
     toss("leaf", "center", "ball", 40, 2, 0.12, { at: 300, lasts: 2200, pull: 3, tint: "edge" }),
   ]),
   "breath-of-nightshade": buildFan(BELLADONNA, [say("mist-out", "source", 0.7)], [
@@ -163,9 +162,7 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     gather(0.2, 18),
     lick("bright", "source", 24, 0.55, 0.3, 3400, { on: "shoulders" }),
     lick("bright", "source", 20, 0.45, 0.28, 3000, { at: 450, on: "body" }),
-    puff("blaze", "source", 1.1, 2400, 500, { strength: 0.3, swirl: 1 }),
     burst("source", "rise", 60, 2, { lasts: 1900, pull: -1, size: 0.045, tint: "body" }),
-    puff("fire", "center", null, 900, 300, { at: 500, strength: 0.6 }),
     spray(60, 420, { at: 500, tint: "core" }),
     lightUp("source", 2.6, 6, 1600),
   ], [say("fire-gather", "source", 0.5), say("fire-burst", "source", 0.65, { at: 250 })]),
@@ -209,15 +206,15 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
   ], [say("radiant-hit", "source", 0.65), say("shield-glass", "source", 0.45)]),
   sunbeam: present("cone", NOON, [
     gather(0.34, 30, 420),
-    puff("jet", "center", null, 2000, 240, { strength: 1, swirl: 0 }),
-    puff("glow", "center", null, 2400, 300, { strength: 0.18, swirl: 0 }),
-    spray(90, 320, { tint: "core" }),
+    puff("jet", "center", null, 2000, 240, { strength: 0.5, swirl: 0 }),
+    puff("glow", "center", null, 2400, 300, { strength: 0.07, swirl: 0 }),
+    spray(50, 320, { tint: "core" }),
     leave("light", "center", null, 3000, 320),
     lightUp("source", 3.4, 9, 900),
     onHit(lightUp("targets", 1.4, 3, 500)),
   ], [say("radiant-hit", "source", 0.75), say("fire-launch", "source", 0.4)], 420),
   "antimagic-field": present("aura", DISPEL, [
-    drape("murk", "dome", "center", 5, 2.4, 4200, { tint: "body", trim: "dark", opacity: 0.45 }),
+    drape("murk", "dome", "center", 5, 2.4, 4200, { tint: "body", trim: "dark", opacity: 0.22 }),
     prop("shard", "light", "center", "ground", 0.5, 1500, { count: 16, radius: 2.4, turn: 0, lift: 2.4, points: "along", tint: "core", trim: "core", glow: 0.8 }),
     prop("shard", "stone", "center", "ground", 0.5, 2600, { at: 1400, count: 16, radius: 2.4, turn: 0, points: "along", motion: "fall", opensMs: 900, ends: "break", tint: "body", trim: "dark" }),
     leave("dust", "center", 2.8, 3000, 1900),
