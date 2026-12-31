@@ -51,7 +51,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("heal-breath", "source", 0.6), say("heal-breath", "targets", 0.45, { at: 700 })]),
   "crusaders-mantle": present("aura", CRUSADE, [
     wind("front", "source", 3, 5.5, 0.35, 1300, { to: 1, tint: "edge", opensMs: 800 }),
-    drape("cloth", "upright", "targets", 1.3, 1.9, 1200, { at: 600, motion: "sweep", bend: 3.4, opacity: 0.6, tint: "body", trim: "edge" }),
+    drape("cloth", "upright", "targets", 1.1, 1.3, 1200, { at: 600, motion: "sweep", bend: 3.4, opacity: 0.45, tint: "edge", trim: "dark" }),
     ...(["source", "targets"] as const).map((place, index): EffectStep =>
       overgrow("whole", "weapon", 1, 3000 - index * 300, { at: 250 + index * 300, place, course: "up", glow: 1, opensMs: 900, matter: "metal" })),
     figure("glint", "targets", 0.46, 1900, { at: 800, shift: [0.27, 0.22, -0.05], tint: "body" }),
@@ -75,7 +75,7 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     drape("cloth", "upright", "targets", 1.5, 2.1, 2400, { at: 500, motion: "sweep", bend: 3.4, opacity: 0.5, tint: "edge", trim: "dark" }),
     onHit(puff("mist", "targets", 1.6, 2600, 700, { at: 400, strength: 0.6, swirl: 0.4 })),
     onHit(puff("murk", "targets", 1.2, 2300, 600, { at: 700, strength: 0.35, swirl: -0.4 })),
-    onHit(toss("leaf", "targets", "swirl", 16, 0.7, 0.14, { at: 600, lasts: 2100, pull: 0.2, tint: "dark" })),
+    onHit(toss("leaf", "targets", "swirl", 9, 0.7, 0.09, { at: 600, lasts: 2100, pull: 0.2, tint: "edge" })),
     overgrow("whole", "body", 0.9, 3300, { place: "source", course: "up", glow: 0, opensMs: 8000, matter: "skin" }),
     onHit(overgrow("whole", "body", 0.9, 2800, { at: 500, course: "up", glow: 0, opensMs: 7000, matter: "skin" })),
     ...([[0.2, -0.55, 3400], [0.45, -1.1, 2600], [0.7, -1.65, 1800]] as const).flatMap(([side, ahead, lasts]): EffectStep[] => [

@@ -72,7 +72,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     ...flashAt([420, 740, 1060, 1380], 3, 6),
     ...[420, 740, 1060, 1380].map((at) => toss("shard", "center", "ball", 28, 6, 0.18, { at, lasts: 900, pull: 7, tint: "edge" })),
     { kind: "crystals", from: "impact", at: 1200, lasts: 2400, opensMs: 500, amount: 20, size: 0.55, meters: 3, breaks: true },
-    leave("scorch", "center", 4, 3600, 500),
+    { ...leave("scorch", "center", 1.6, 2600, 500), at: 1060 },
     leave("cracks", "center", 5, 3200, 800),
     onHit(burst("targets", "ball", 20, 3.4, { at: 700, tint: "core" })),
   ], [say("arcane-gather", "center", 0.5), say("force-hit", "center", 0.85, { at: 300 }), say("thunder-hit", "center", 0.6, { at: 940 })]),
@@ -123,8 +123,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     onHit(toss("grain", "targets", "rise", 30, 2, 0.08, { at: 300, lasts: 2900, pull: -0.2, tint: "edge" })),
     ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 2450, { at: 900, radius, turn, lift, points, tint: "body", trim: "edge", opensMs: 500 })),
     ...LOOSE.map(([place, turn, radius, lift, form, matter, size, points]) => prop(form, matter, place, "ground", size, 900, { at: 3050, radius, turn, lift: lift - 2.4, points, motion: "fall", tint: "body", trim: "edge", opensMs: 640 })),
-    onHit(puff("mist", "targets", 0.9, 1100, 250, { at: 3450, strength: 0.55, swirl: 0.2 })),
-    onHit(burst("targets", "fan", 22, 1.8, { at: 3480, lasts: 600, pull: 7, size: 0.06, tint: "dark", chip: "grain" })),
+    onHit(burst("targets", "fan", 44, 1.5, { at: 3450, lasts: 900, pull: 4, size: 0.11, tint: "edge", chip: "grain" })),
+    onHit({ ...leave("dust", "targets", 1.6, 1500, 420), at: 3450 }),
     onHit({ ...leave("ring", "targets", 1.8, 1100, 420), at: 3550 }),
   ]),
   symbol: present("touch", GLYPHWORK, [
@@ -144,7 +144,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     react("lift", 1, 1800, { at: 2100 }),
     toss("blade", "center", "rise", 22, 1.1, 0.13, { lasts: 2600, pull: -0.6, tint: "body" }),
     onHit({ ...leave("ring", "targets", 1.8, 1100, 420), at: 3850 }),
-    onHit(burst("targets", "fan", 26, 1.8, { at: 3850, lasts: 600, pull: 7, size: 0.06, tint: "edge", chip: "grain" })),
+    onHit(burst("targets", "fan", 44, 1.5, { at: 3850, lasts: 900, pull: 4, size: 0.11, tint: "edge", chip: "grain" })),
   ]),
   weird: buildZone(TERROR, "psychic-hit", [
     puff("murk", "targets", 1, 4600, 900, { strength: 0.3, swirl: -1.8 }),
