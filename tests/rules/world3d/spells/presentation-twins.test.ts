@@ -33,7 +33,7 @@ function readTraits({ steps: all, sounds, palette }: EffectPresentation): Traits
   const steps = all.filter((step) => !isRune(step));
   return {
     shape: collect(steps, (step) => {
-      if (step.kind === "cloud") return `cloud ${step.look} ${step.place}`;
+      if (step.kind === "cloud") return `cloud ${step.form ?? step.look} ${step.place}`;
       if (step.kind === "circles" || step.kind === "slash" || step.kind === "strands" || step.kind === "figure") return `${step.kind} ${step.form}`;
       if (step.kind === "surface") return `surface ${step.look} ${step.form}`;
       if (step.kind === "sparks") return step.chip ? `chip ${step.chip}` : null;

@@ -4,12 +4,13 @@ import { EffectStage, type EffectBase, type EffectShow } from "@/components/game
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
-import { build, double, inscribe, limb, pour, rift, thread } from "@/rules/world3d/spells/presentation-parts";
+import { build, double, fume, inscribe, limb, pour, rift, thread } from "@/rules/world3d/spells/presentation-parts";
 
 const FRAME = 0.05;
 const LASTS = 1000;
 const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool"];
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool"];
+const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
 const MATTERS: SignStep["matter"][] = ["chalk", "burnt", "carved", "frost", "wax"];
@@ -41,7 +42,7 @@ function openShow(isCalm: boolean, hasSkeleton: boolean) {
   const stage = new EffectStage(base);
   const [origin, ...points] = actors.map(({ spot }) => spot.clone().setY(1.2));
   const colors = Object.fromEntries(Object.entries(PALETTE).map(([name, tone]) => [name, new Color(tone)])) as EffectShow["colors"];
-  const show = { startAt: 0, from: origin, findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
+  const show = { startAt: 0, from: origin, towards: new Vector3(1, 0, 0), findPalm: () => origin.clone(), origin, center: points[0], schedule: { impact: 100, flightAt: 0 }, marks: points.map((point) => ({ target: null, point, impactAt: 0.1 })), palette: PALETTE, colors, roll: () => 0.4, isCalm } as unknown as EffectShow;
   return { stage, show, scene, actors };
 }
 
@@ -56,6 +57,7 @@ function readShown({ scene }: ReturnType<typeof openShow>) {
 const STEPS: [string, EffectStep][] = [
   ...WAYS.map((way): [string, EffectStep] => [`нитка ${way}`, thread(way, "targets", 3, 0.01, LASTS)]),
   ...LIQUIDS.map((form): [string, EffectStep] => [`рідина ${form}`, pour(form, "targets", 2, 0.3, LASTS)]),
+  ...GASES.map((form): [string, EffectStep] => [`хмара ${form}`, fume("center", 3, 2, LASTS, { form })]),
   ...MOTIONS.map((motion): [string, EffectStep] => [`двійник ${motion}`, double("shadow", "targets", motion, [0.5, 0, 0], LASTS)]),
   ...SPIRITS.flatMap((spirit) => MOTIONS.map((motion): [string, EffectStep] => [`привид ${spirit} ${motion}`, double("ghost", "targets", motion, [0.5, 0, 0], LASTS, { spirit })])),
   ...RIFTS.map(([shape, inside]): [string, EffectStep] => [`розріз ${shape} ${inside}`, rift(shape, inside, "targets", 1, 2, LASTS)]),

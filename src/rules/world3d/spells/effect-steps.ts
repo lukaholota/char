@@ -33,11 +33,16 @@ export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "wo
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
 /// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
 export type VolumeLook = "funnel" | "gas" | "shaft";
+/// Норов важкої хмари. heap — купчаста, повзе в усі боки; bank — низький вал, що котиться краєм уперед; curl — товсті сувої, що загортаються до середини; steam — окремі цівки пари зі щілин;
+/// boil — чорні клуби з жаром усередині; shroud — темна баня, з якої проступають обличчя; draft — смуги пилу за вітром, що завертає.
+export type GasForm = "heap" | "bank" | "curl" | "steam" | "boil" | "shroud" | "draft";
 /// meters: null — точно межі обʼєму правила.
 export type CloudStep = Moment & Condition & Place & {
   kind: "cloud"; look: CloudLook | VolumeLook; meters: number | null; opensMs: number; swirl: number; strength: number;
   /// Лише для VolumeLook, у метрах: висота тіла й на скільки його верх відходить убік.
   tall?: number; lean?: number;
+  /// Лише для gas; типово heap.
+  form?: GasForm;
   /// Власне світло речовини: 0 — пил, 1 — вогонь.
   glow?: number;
 };
@@ -235,15 +240,15 @@ export type DoubleStep = Moment & Condition & {
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
 export type LiquidStep = Moment & Condition & Place & {
-  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині.
-  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe";
-  /// Скільки корон, струменів чи патьоків на місці; для pool і bubble — 1.
+  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині; whirlpool — вир на землі: вода по пояс, лійка до підлоги посередині.
+  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe" | "whirlpool";
+  /// Скільки корон, струменів, патьоків чи калюж на місці; для bubble — 1.
   amount: number;
   /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку.
   size: number;
   /// Розкид довкола місця в метрах.
   radius: number;
-  /// Лише для globe: просвіт між кулею й підлогою.
+  /// Для globe — просвіт між кулею й підлогою, для whirlpool — глибина води; метри.
   lift?: number;
   on?: BodyPart;
   opensMs: number;
