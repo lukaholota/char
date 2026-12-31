@@ -96,8 +96,8 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("light", "center", 2, 3800, 700),
   ]),
   "insect-plague": buildZone(SWARM, "spirits-rise", [
-    puff("murk", "center", null, 5200, 700, { strength: 0.22, swirl: 3 }),
-    swarm("insect", "center", 1200, 0.1, 5200, { whirls: 4, height: 2.6, tint: "dark", trim: "core", opensMs: 900 }),
+    puff("murk", "center", null, 5200, 700, { strength: 0.32, swirl: 3 }),
+    swarm("insect", "center", 2000, 0.1, 5200, { whirls: 3, height: 2.6, tint: "dark", trim: "core", opensMs: 900 }),
   ]),
   "jallarzis-storm-of-radiance": buildZone(SPEARS, "radiant-hit", [
     puff("pillar", "targets", 0.45, 3800, 240, { from: "start", strength: 0.75, swirl: 0 }),

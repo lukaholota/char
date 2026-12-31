@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "../effect-steps";
-import { burst, buildFan, buildShot, buildZone, figure, fly, leave, onHit, paint, puff, say, toss, prop, react, wind } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, figure, fly, leave, lightUp, onHit, paint, puff, say, toss, prop, react, wind } from "../presentation-parts";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
@@ -44,8 +44,10 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     onHit({ kind: "slash", from: "impact", at: 1350, lasts: 500, form: "thrust", size: 0.55 }),
   ]),
   "cloud-of-daggers": buildZone(KNIVES, "blade-swing", [
-    wind("spiral", "center", 4, 0.95, 0.16, 3800, { to: 1, turns: 1.1, opensMs: 500 }),
-    prop("dagger", "metal", "center", "body", 0.68, 3600, { at: 250, count: 16, radius: 0.95, tall: 1.5, turns: 1.1, isCrossed: true, points: "along", opensMs: 500 }),
+    wind("spiral", "center", 2, 1.05, 0.24, 3800, { to: 1, turns: 1.1, opensMs: 500, tint: "edge" }),
+    prop("dagger", "metal", "center", "body", 0.68, 3600, { at: 250, count: 16, radius: 0.95, tall: 1.5, turns: 0.7, isCrossed: true, points: "along", motion: "spread", opensMs: 500, tint: "core", trim: "body", ends: "break" }),
+    prop("dagger", "metal", "center", "body", 0.5, 3200, { at: 550, count: 12, radius: 0.5, tall: 1.9, turns: -1, points: "along", motion: "spread", opensMs: 450, tint: "core", trim: "body", ends: "break" }),
+    toss("grain", "center", "swirl", 26, 2.2, 0.05, { at: 500, lasts: 2400, pull: 1.5, tint: "dark" }), leave("blown", "center", 1.5, 4600, 600), lightUp("center", 1.4, 4, 500),
     burst("center", "swirl", 40, 3.4, { lasts: 3600, pull: 0, size: 0.014, tint: "core" }),
     onHit(burst("targets", "fan", 16, 3, { at: 500, lasts: 320, size: 0.014, tint: "core" })),
     react("flinch", 0.5, 300, { at: 500 }),

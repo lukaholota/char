@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import type { RibbonStep, SwarmStep } from "@/rules/world3d/spells/effect-steps";
 import { findFieldReach } from "../spell-field";
+import { FRONT_LOOPS } from "./effect-bands";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
@@ -20,6 +21,7 @@ export function releaseSwarm(stage: EffectStage, show: EffectShow, step: SwarmSt
 }
 
 export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonStep) {
+  if (step.course === "front") return pushFront(stage, show, step);
   const { roll, colors, isCalm } = show;
   const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.01 : step.opensMs / 1000];
   for (const { at, when } of listSpots(show, step)) {
@@ -36,5 +38,18 @@ export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonSt
       });
     });
     if (actor) stage.follow({ until: when + lasts, step: () => bands.forEach((band) => stage.bands.move(band, "iFrom", actor.spot.x, actor.spot.y, actor.spot.z)) });
+  }
+}
+
+const WALL_METERS = 1.8;
+function pushFront(stage: EffectStage, show: EffectShow, step: RibbonStep) {
+  const { roll, colors, volume, towards, isCalm } = show;
+  const turn = volume ? (volume.yaw ?? 0) * (Math.PI / 180) : Math.atan2(towards.x, towards.z);
+  for (const { at, when } of listSpots(show, step)) for (let index = 0; index < step.count; index += 1) {
+    const late = isCalm ? 0 : index * 0.09;
+    stage.bands.wind({
+      at: stage.findFloor(at), bornAt: when + late, lasts: step.lasts / 1000 - late, opens: isCalm ? 0.01 : step.opensMs / 1000, radius: step.radius * (1 - index * 0.12), width: step.width,
+      rise: step.to * WALL_METERS, climb: 0, turns: turn, loops: FRONT_LOOPS, seed: roll(), tint: colors[step.tint],
+    });
   }
 }

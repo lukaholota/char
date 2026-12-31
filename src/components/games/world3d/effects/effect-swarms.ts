@@ -4,7 +4,7 @@ import type { EffectClock } from "./effect-clock";
 import { InstancedLayer } from "./instanced-layer";
 import type { SceneDepth } from "./scene-depth";
 
-const CAPACITY = 1600;
+const CAPACITY = 3200;
 /// Порядок збігається з номерами у VERTEX.
 const FORMS = ["insect", "leaf"] as const;
 export type SwarmBody = {
@@ -60,7 +60,7 @@ vec3 findSpot(float age){
   if(iPath.w<0.){ float far=iPath.z*2.6, run=fract(share+age*.9)*far-far*.5; vec3 way=vec3(iPath.x,0.,iPath.y), side=vec3(-way.z,0.,way.x); return way*run+side*(roll(7.)-.5)*iPath.z*1.5+vec3(0.,(.12+.88*up)*-iPath.w+sin(run*2.+a)*.22,0.)+flit*.06; }
   float drawn=smoothstep(iLook.z*.6,iLook.z*2.4,age)*(iPath.y>1.5?step(.2,roll(10.)):1.), turn=iPath.x/iPath.y*6.2832; float wander=age*.32; float home=iPath.y>1.5?.56:0.;
   vec3 veil=vec3(sin(a+age*.5)*sqrt(share)*iPath.z*.95,(.06+.9*up)*iPath.w*.8,cos(a+age*.5)*sqrt(share)*iPath.z*.95);
-  vec3 middle=vec3(sin(turn+wander),0.,cos(turn+wander))*home*iPath.z; float climb=fract(up+age*.16*(.6+share)); float girth=(iPath.y>1.5?min(iPath.z*.34,.8):iPath.z*.8)*(.22+.78*climb)*(.72+.4*share); float spin=a+age*(5.2-2.6*climb)*(mod(iPath.x,2.)<.5?1.:-1.);
+  vec3 middle=vec3(sin(turn+wander),0.,cos(turn+wander))*home*iPath.z; float climb=fract(up+age*.16*(.6+share)); float girth=(iPath.y>1.5?min(iPath.z*.3,.62):iPath.z*.8)*(.22+.78*climb)*(.72+.4*share); float spin=a+age*(5.2-2.6*climb)*(mod(iPath.x,2.)<.5?1.:-1.);
   vec3 coil=middle+vec3(sin(spin)*girth,climb*iPath.w,cos(spin)*girth); coil.xz+=vec2(sin(age*1.1+iPath.x+climb*3.),cos(age*.9+iPath.x*2.+climb*2.4))*.24*climb;
   return mix(veil,coil,drawn)+flit*mix(.17,.07,drawn);
 }

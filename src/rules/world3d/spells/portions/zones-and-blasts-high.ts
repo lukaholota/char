@@ -85,7 +85,7 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ]),
   "investiture-of-wind": present("boon", UPDRAFT, [
     gather(0.16, 16),
-    wind("rings", "source", 5, 0.62, 0.17, 3800, { opensMs: 1500, turns: 0.8 }),
+    wind("rings", "source", 4, 0.64, 0.27, 3800, { opensMs: 1500, turns: 0.8 }),
     burst("source", "rise", 16, 1.2, { at: 300, lasts: 2400, pull: -0.8, size: 0.014, tint: "core" }),
     leave("blown", "source", 1.3, 3200, 600),
   ], [say("blade-swing", "source", 0.55), say("mist-in", "source", 0.55, { at: 300 })]),

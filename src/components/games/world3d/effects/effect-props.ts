@@ -140,8 +140,8 @@ void main(){
   if(matter>7.5){ /// Тінь має товщу: густа посередині, краї їсть дим, і всередині тьмяно жевріє власна барва.
     float smoke=texture(uNoise,vWorld*2.1+vec3(0.,-uNow*.3,0.)).r*.65+texture(uNoise,vWorld*5.7+vec3(uNow*.1,-uNow*.55,0.)).g*.35; float cover=smoothstep(0.,.3,facing*.9+smoke*.8-.3)*(.86+.1*facing)*smoothstep(0.,.5,vLeft); if(cover<.02) discard; float form=.12+.95*max(dot(n,SKY),0.)+.7*max(bulb,0.);
     vec3 deep=pigment*(air+lamp)*form*(.6+.5*smoke)+(air+lamp)*.05*pow(1.-facing,3.)+liftGlow(heat*own*(.25+.75*smoothstep(.42,.7,smoke))*form); gl_FragColor=vec4(liftShade(deep)*cover,cover); return; }
-  vec3 bent=refract(-eye,n,.74); float mirror=.04+.72*pow(1.-facing,4.); vec3 back=reflect(-eye,n); vec3 spark=lamp*4.*pow(max(dot(back,lampWay),0.),60.)+uFogSun*lit.a*5.*pow(max(dot(back,uSunWay),0.),90.)+(air+lamp)*mirror*smoothstep(-.3,.5,back.y); vec3 stain=mix(vec3(1.),vTint,.62); float cloudy=smoothstep(.5,.8,grain.x)*.18+.06; vec3 glow=liftGlow(heat*own*(.12+.6*edge+.45*smoothstep(.5,.72,swirl)));
-  if(isTrim||isHeart||isGrip){ gl_FragColor=vec4(liftShade(color),1.); return; }
+  vec3 bent=refract(-eye,n,.74); float mirror=.06+.8*pow(1.-facing,3.); vec3 back=reflect(-eye,n); vec3 spark=lamp*4.*pow(max(dot(back,lampWay),0.),60.)+uFogSun*lit.a*5.*pow(max(dot(back,uSunWay),0.),90.)+(air+lamp)*mirror*smoothstep(-.3,.5,back.y); vec3 stain=mix(vec3(1.),vTint,.62); float cloudy=smoothstep(.5,.8,grain.x)*.07+(isTrim?.45:.09); vec3 glow=liftGlow(heat*own*(.12+.6*edge+.45*smoothstep(.5,.72,swirl)));
+  if(isHeart||isGrip){ gl_FragColor=vec4(liftShade(color),1.); return; }
 #ifdef SHOWN
   vec2 metre=vec2(uSceneLens.z/uSceneLens.w,1.)/max(distance(cameraPosition,vWorld),.5); vec2 at=clamp(gl_FragCoord.xy*uSceneLens.zw+(mat3(viewMatrix)*(bent+eye)).xy*vRough*.32*metre*2.,.002,.998); vec3 seen=texture(uSceneColor,at).rgb*mix(stain,stain*stain*.8,1.-facing);
   gl_FragColor=vec4(mix(seen,pigment*shade,cloudy)*(1.-mirror)+liftShade(spark+glow),1.)*smoothstep(0.,.3,vLeft);

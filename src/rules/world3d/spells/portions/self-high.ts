@@ -60,9 +60,9 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(400, circle("wrap", "source", 0.85, 0, 1, 2800)),
     later(700, circle("sigil", "source", 1.5, 0, 1, 2400)),
   ]),
-  "investiture-of-stone": stage("body", paint("#ece4d2", "#a39d92", "#5c5342", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
-    plate("slabs", "stone", "source", 4200, { opensMs: 1400 }),
-    later(500, toss("grain", "source", "ball", 26, 1.6, 0.05, { pull: 9, lasts: 1200, tint: "dark" })),
+  "investiture-of-stone": stage("ward", paint("#ece4d2", "#c6bfb2", "#5c5342", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45)], [
+    plate("slabs", "stone", "source", 4200, { opensMs: 1400, ends: "break" }),
+    later(500, toss("grain", "source", "ball", 44, 2, 0.06, { pull: 9, lasts: 1200, tint: "edge" })), later(400, leave("dust", "source", 1.4, 3000, 600)), later(700, lightUp("source", 1.6, 4, 700)),
   ]),
   invulnerability: stage("ward", paint("#ffffff", "#c4f0f8", "#60b4d4", "#0c2630"), [say("shield-glass", "source", 0.5), say("shield-block", "source", 0.55, { at: 1050 }), say("shield-block", "source", 0.55, { at: 2250 })], [
     { kind: "facet", from: "impact", at: 0, lasts: 3600, size: 1.35, isWhole: true },
