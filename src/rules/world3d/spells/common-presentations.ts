@@ -83,6 +83,7 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("center", 2, 6, 1400), leave("roots", "center", 2.2, 4200, 800),
   ]),
   "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
+    gather(0.18, 18),
     prop("hammer", "glass", "center", "chest", 1.1, 900, { motion: "open", opensMs: 450, glow: 0.7, trim: "core" }),
     onHit(prop("hammer", "glass", "targets", "body", 1.15, 1200, { at: 850, motion: "fall", opensMs: 300, points: "down", glow: 0.7, trim: "core", ends: "break" })),
     burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
