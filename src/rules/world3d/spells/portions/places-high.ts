@@ -56,7 +56,7 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     grow("shoot", "center", 14, 1.6, 2.6, 5200, { opensMs: 1800 }),
     grow("shoot", "center", 22, 0.7, 1.6, 4900, { at: 300, opensMs: 1400 }),
     grow("flower", "center", 24, 0.25, 2.2, 4400, { at: 900 }),
-    puff("mist", "center", 3.2, 4400, 1600, { at: 500, swirl: 0.3, strength: 0.35 }),
+    prop("thorn", "wood", "center", "ground", 1.9, 4600, { at: 300, count: 7, radius: 2.1, motion: "open", opensMs: 1500, tint: "dark", trim: "edge" }),
     toss("leaf", "center", "swirl", 40, 1.2, 0.13, { lasts: 3200, pull: -0.15 }),
   ]),
   "fire-storm": withSounds(buildZone(paint("#fff0a0", "#ff3a00", "#a80a00", "#1c0602"), "fire-burst", [

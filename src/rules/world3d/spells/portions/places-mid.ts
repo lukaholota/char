@@ -6,7 +6,7 @@ const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
 const STARHELM = paint("#fff7d8", "#8ab8ff", "#d0a040", "#101838");
 const FOLD = paint("#f4ecff", "#8f7cff", "#3fc0d8", "#140e30");
-const BLUEPRINT = paint("#eaf6ff", "#4f9cff", "#c8924e", "#10203c");
+const TIMBER = paint("#fff0d0", "#b88a54", "#6e4a28", "#20140a");
 const STRIDE = paint("#f2ffff", "#8fe0d0", "#8a9cb0", "#142628");
 const HALLOWED = paint("#fffdf0", "#ffd870", "#d8922a", "#4a3a18");
 const MIRAGE = paint("#fff2d0", "#6c9c48", "#5cc0a0", "#2c2418");
@@ -75,11 +75,11 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("mist", "center", 1, 1600, 400, { at: 300, strength: 0.4, swirl: -2 }),
     leave("ring", "center", 1.5, 1000, 700),
   ], "step"),
-  fabricate: conjure(BLUEPRINT, [say("weave-hum", "center", 0.6), say("blunt-hit", "center", 0.7, { at: 1300 })], [
+  fabricate: conjure(TIMBER, [say("weave-hum", "center", 0.6), say("blunt-hit", "center", 0.7, { at: 1300 })], [
     { kind: "crystals", from: "impact", at: 0, lasts: 1700, opensMs: 300, amount: 16, size: 0.34, meters: 1.5, matter: "stone", breaks: true },
     toss("blade", "center", "swirl", 70, 2, 0.17, { lasts: 2000, pull: -0.5, tint: "edge" }),
     toss("grain", "center", "inward", 50, 1.4, 0.12, { at: 700, lasts: 1100, pull: 0, tint: "edge" }),
-    build("door", "center", 1.3, 2.1, 3800, { at: 900, opensMs: 1500, glow: 0.7 }),
+    build("wall", "center", 1.8, 1.1, 3800, { at: 900, opensMs: 1500, glow: 0.15 }),
     { ...lightUp("center", 2.2, 5, 700), at: 2300 },
     leave("dust", "center", 1.8, 3900, 700),
   ]),
