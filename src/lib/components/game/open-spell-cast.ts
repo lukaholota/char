@@ -1,6 +1,7 @@
 import { showRoomTab } from "@/components/games/room-tabs";
 import type { AimSpending, DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useSheetPersStore } from "@/lib/stores/sheetPersStore";
+import { countCastPicks } from "@/rules/world3d/combat/cast-target";
 import { startLeapCast } from "./leap-cast";
 import { startCastTargeting } from "./map-targeting";
 import { isWorldOpen, openRoomRoll, publishSpellCast } from "./open-room-roll";
@@ -32,7 +33,7 @@ export function openCantripCast(cast: Omit<SpellCast, "slotLabel">, roll: DiceRo
 function startAimedCast(cast: SpellCast, spending?: AimSpending): boolean {
   if (cast.targets || !isWorldOpen()) return false;
   const persId = cast.persId ?? useSheetPersStore.getState().pers?.persId;
-  return startCastTargeting({ ...cast, spending, send: (targets) => showSheetCast({ ...cast, persId, targets }) });
+  return startCastTargeting({ ...cast, maxPicks: countCastPicks(cast.ruleset, cast.engName), spending, send: (targets) => showSheetCast({ ...cast, persId, targets }) });
 }
 
 /// На телефоні лист закриває 3D, тож без перемикання гравець не бачить власного заклинання.

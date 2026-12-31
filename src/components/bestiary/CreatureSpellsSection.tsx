@@ -5,7 +5,7 @@ import { SpellAnchor } from "@/components/ui/SpellAnchor";
 import { D20Icon } from "@/lib/components/icons/D20Icon";
 import { ABILITY_GENITIVE, describeActionDice, describeTargetSave } from "@/lib/components/dice/roll-contexts";
 import { buildCreatureSpellRollContext } from "@/lib/components/dice/spell-roll-contexts";
-import { openCreatureCast, type StatblockCaster } from "@/lib/components/game/creature-cast";
+import type { StatblockCaster } from "@/lib/components/game/creature-cast";
 import { openRoomRoll, useIsWorldOpen } from "@/lib/components/game/open-room-roll";
 import { formatModifier } from "@/lib/logic/utils";
 import { buildSpellSlug } from "@/lib/spell-link";
@@ -59,7 +59,8 @@ function CreatureSpellRow({ spell, spellcasting, creatureName, caster }: { spell
   };
   const damageRolls = plan?.rolls.filter((roll) => roll.count > 0) ?? [];
   const hasRollChips = Boolean(plan?.attack) || damageRolls.length > 0;
-  const cast = (by: StatblockCaster) => {
+  const cast = async (by: StatblockCaster) => {
+    const { openCreatureCast } = await import("@/lib/components/game/creature-cast");
     openCreatureCast({ engName: spell.engName, name: spell.name, ruleset: spellcasting.ruleset, creatureName, caster: by });
     by.onCast?.();
   };

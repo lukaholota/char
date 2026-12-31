@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameSessionView } from "@/server/db/game-sessions";
 
@@ -133,11 +133,11 @@ describe("закляття зі статблока істоти", () => {
     expect(readCasts()).toEqual([{ from: 9, isFromSheet: false, label: "Ліч · Щит", castTargets: undefined }]);
   });
 
-  it("«Накласти» є лише там, де нема кидків, і лише в того, хто керує істотою, у відкритому 3D", () => {
+  it("«Накласти» є лише там, де нема кидків, і лише в того, хто керує істотою, у відкритому 3D", async () => {
     show({ creatureId: 9, isMaster: true });
     expect(screen.getAllByRole("button", { name: /^Накласти:/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Накласти: Утримання особи" }));
-    expect(readTargeting()).toMatchObject({ roll: { title: "Утримання особи" } });
+    await waitFor(() => expect(readTargeting()).toMatchObject({ roll: { title: "Утримання особи" } }));
     act(() => markOpenWorldScene(null));
     expect(screen.queryByRole("button", { name: /^Накласти:/ })).toBeNull();
     cleanup();

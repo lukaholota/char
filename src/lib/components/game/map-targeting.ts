@@ -5,7 +5,6 @@ import { create } from "zustand";
 import { readHeroTargetPersId, readRollTargetCreatureId } from "@/lib/stores/gameSessionStore";
 import type { AimSpending, DiceRollAction, DiceRollContext } from "@/lib/stores/diceUIStore";
 import { shortenSpellName } from "@/lib/logic/spell-name";
-import { countCastPicks } from "@/rules/world3d/combat/cast-target";
 import { parseSpellRange } from "@/rules/roll-range";
 import type { Ruleset } from "@/rules/types";
 import { findGameRollKind } from "@/rules/game-roll-target";
@@ -43,12 +42,11 @@ export function startMapTargeting({ spending, ...roll }: DiceRollContext): boole
   return true;
 }
 
-type CastAim = { engName: string; name: string; ruleset: Ruleset; rangeText?: string | null; roller?: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId">; spending?: AimSpending; send: (targets: RollTargetRef[]) => void };
+type CastAim = { engName: string; name: string; ruleset: Ruleset; maxPicks: number; rangeText?: string | null; roller?: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId">; spending?: AimSpending; send: (targets: RollTargetRef[]) => void };
 
 /// Закляття без кидка на інших спершу питає «на кого»; false — питати нема про що.
-export function startCastTargeting({ engName, name, ruleset, rangeText, roller, spending, send }: CastAim): boolean {
+export function startCastTargeting({ engName, name, ruleset, maxPicks, rangeText, roller, spending, send }: CastAim): boolean {
   const sessionId = findMapRoomId();
-  const maxPicks = countCastPicks(ruleset, engName);
   if (sessionId === null || !maxPicks) return false;
   const range = parseSpellRange(rangeText);
   const roll: DiceRollContext = { title: shortenSpellName(name), actions: [], spell: { engName, level: 0, ruleset }, ...(range ? { range } : {}), ...roller };

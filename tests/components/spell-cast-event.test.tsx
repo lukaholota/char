@@ -37,6 +37,7 @@ import { findBeat } from "@/rules/world3d/combat/beats";
 import { findSpellPresentation, PRESENTED_SPELLS } from "@/rules/world3d/spells/spell-presentations";
 import { parseGameRollDraft } from "@/server/game-sessions/parse-game-roll-draft";
 import spells from "@/lib/generated/spells.json";
+import spells2024 from "../../data/2024/normalized/spells.json";
 
 const SCENE = 67;
 const spellRow = (spellId: number, name: string, engName: string, level: number) => ({
@@ -109,7 +110,7 @@ describe("чаклування без кидка", () => {
 });
 
 describe("усі заклинання з власним виглядом", () => {
-  const namesBySlug = new Map((spells as { engName: string }[]).map(({ engName }) => [toEntitySlug(engName), engName]));
+  const namesBySlug = new Map([...(spells as { engName: string }[]), ...spells2024].map(({ engName }) => [toEntitySlug(engName), engName]));
 
   it.each(PRESENTED_SPELLS.flatMap((slug) => (["RULES_2014", "RULES_2024"] as const).map((ruleset) => [slug, ruleset] as const)))("%s (%s) доходить від листа до свого показу", (slug, ruleset) => {
     const engName = namesBySlug.get(slug);

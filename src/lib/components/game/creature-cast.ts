@@ -1,6 +1,7 @@
 import { showRoomTab } from "@/components/games/room-tabs";
 import type { RollTargetRef } from "@/rules/map-target-picks";
 import type { Ruleset } from "@/rules/types";
+import { countCastPicks } from "@/rules/world3d/combat/cast-target";
 import { startCastTargeting } from "./map-targeting";
 import { publishSpellCast } from "./open-room-roll";
 
@@ -15,5 +16,5 @@ export function openCreatureCast({ creatureName, caster: { creatureId, isMaster 
     publishSpellCast({ ...spell, slotLabel: null, targets, creature: { id: creatureId, name: creatureName } });
     showRoomTab("map");
   };
-  if (!startCastTargeting({ ...spell, roller, send })) send();
+  if (!startCastTargeting({ ...spell, maxPicks: countCastPicks(spell.ruleset, spell.engName), roller, send })) send();
 }
