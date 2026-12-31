@@ -79,7 +79,6 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
     burst("center", "ball", 50, 5, { opensMs: 260, lasts: 700, pull: 0, size: 0.03 }),
     onHit(lick("bright", "targets", 16, 0.26, 0.18, 1100, { at: 200 })),
     onHit(react("flinch", 0.7, 300, { at: 220 })),
-    onHit(puff("murk", "targets", 0.5, 1100, 400, { at: 600, swirl: 0.4, strength: 0.4 })),
     onHit({ ...leave("scorch", "targets", 0.9, 1800, 250), at: 200 }),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };

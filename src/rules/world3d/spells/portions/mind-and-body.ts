@@ -10,9 +10,10 @@ const afflict = (palette: EffectPalette, sounds: readonly EffectSound[], steps: 
 export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "aid": enchant(paint("#fff6da", "#f2bc48", "#a86c16", "#46300a"), [say("weave-hum", "targets", 0.35), say("heal-breath", "targets", 0.55, { at: 300 })], [
     fly("arc", "flame", 0.03, 320, 9),
-    ...([["shoulders", 0], ["body", 500]] as const).map(([on, at]) => thread("knot", "targets", 3, 0.009, 1500, { at, on, radius: 0.14, motion: "tighten", opensMs: 800, glow: 1.2 })),
-    react("lift", 0.3, 1100, { at: 1000 }),
-    lightUp("targets", 1.6, 2, 700, { at: 1100 }),
+    ...([["shoulders", 0], ["body", 450]] as const).map(([on, at]) => thread("knot", "targets", 5, 0.022, 1800, { at, on, radius: 0.2, motion: "tighten", opensMs: 700, glow: 1.5 })),
+    react("lift", 0.45, 1200, { at: 1000 }),
+    toss("grain", "targets", "rise", 26, 0.8, 0.045, { at: 900, lasts: 1300, pull: 0, tint: "body" }),
+    lightUp("targets", 2.6, 2.4, 900, { at: 1100 }),
   ]),
   "air-bubble": enchant(paint("#ffffff", "#c8eef8", "#6fb6cc", "#17333c"), [say("mist-in", "targets", 0.5), say("shield-glass", "targets", 0.35, { at: 450 })], [
     fly("straight", "drops", 0.04, 250, 8),
@@ -57,11 +58,14 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     react("freeze", 0.4, 1800, { at: 650 }),
   ]),
   "corrupted-cure": enchant(paint("#fff0a0", "#f0a800", "#6418a8", "#190628"), [say("heal-breath", "targets", 0.5), say("necrotic-hit", "targets", 0.45, { at: 700 })], [
-    burst("targets", "inward", 24, 1.3, { lasts: 700, pull: 0, size: 0.03, tint: "body" }),
-    lightUp("targets", 2.2, 2.4, 700),
-    overgrow("islands", "body", 0.35, 2300, { at: 800, opensMs: 1000, glow: 0.9 }),
-    react("flinch", 0.6, 300, { at: 850 }),
-    react("shake", 0.5, 800, { at: 1300 }),
+    burst("targets", "inward", 40, 1.3, { lasts: 700, pull: 0, size: 0.035, tint: "body" }),
+    lightUp("targets", 2.4, 2.4, 700),
+    react("lift", 0.3, 500, { at: 300 }),
+    lick("black", "targets", 12, 0.2, 0.14, 1500, { at: 800, on: "body" }),
+    toss("grain", "targets", "fan", 40, 1.4, 0.06, { at: 850, lasts: 1300, pull: 7, tint: "edge" }),
+    react("flinch", 0.9, 300, { at: 850 }),
+    react("shake", 0.7, 1100, { at: 1200 }),
+    { ...leave("pool", "targets", 0.6, 1600, 500), at: 1300 },
   ], "curse"),
   "crown-of-madness": afflict(paint("#ffd8f4", "#d0409a", "#8c2470", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
     tie(0.045, 1000), toss("shard", "targets", "inward", 26, 1.6, 0.08, { lasts: 850, pull: 0, tint: "edge" }),

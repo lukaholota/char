@@ -134,10 +134,11 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
   "power-word-heal": touch(paint("#fffdf4", "#ff8fa8", "#d87860", "#3c1014"), [say("weave-hum", "source", 0.45, { from: "start" }), say("heal-breath", "targets", 0.7, { at: 250 })], [
     fly("straight", "flame", 0.06, 500, 9),
     react("flinch", 0.35, 300),
-    toss("grain", "targets", "ball", 34, 1.8, 0.055, { at: 250, lasts: 1100, pull: 7, tint: "dark" }),
-    lick("bright", "targets", 9, 0.16, 0.18, 900, { at: 700, on: "body" }),
-    react("lift", 0.3, 900, { at: 800 }),
-    ...[700, 1200].map((at) => lightUp("targets", 2.6, 3, 350, { at })),
+    toss("grain", "targets", "fan", 46, 2.6, 0.065, { at: 250, lasts: 900, pull: 8, tint: "dark" }),
+    ...shine("targets", 0.55, 4, 1500, { at: 550 }),
+    react("lift", 0.55, 1200, { at: 600 }),
+    burst("targets", "ball", 50, 2.6, { at: 900, lasts: 800, pull: 2, size: 0.03, tint: "core" }),
+    lightUp("targets", 3.2, 3, 400, { at: 900 }),
   ]),
   "regenerate": touch(paint("#f6ffe8", "#7ee070", "#c8644c", "#57261a"), [say("weave-hum", "targets", 0.45), say("heal-breath", "targets", 0.55, { at: 800 })], [
     thread("net", "targets", 6, 0.009, 1900, { glow: 1.1, opensMs: 700 }),
@@ -171,7 +172,7 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     gather(0.06, 6, 260),
     lick("black", "hand", 5, 0.07, 0.02, 650, { from: "start" }),
     ...[
-      overgrow("veins", "body", 0.9, 2900, { at: 100, course: "hand", glow: 0, opensMs: 1800 }),
+      overgrow("veins", "body", 0.55, 2900, { at: 100, course: "hand", glow: 0, opensMs: 1800 }),
       react("flinch", 0.7, 300, { at: 100 }),
       react("flinch", 0.9, 300, { at: 1300 }),
       react("shake", 0.5, 900, { at: 1600 }),
