@@ -201,6 +201,7 @@ export class HeroFigure implements ActorFigure {
 
   findContact = (act: ActName) => (this.isDown ? 0 : (this.hero?.motion.findContact(act) ?? 0));
   findForwardHand = (part?: CastPart) => this.hero?.findCastSpot(part) ?? null;
+  findJoint = (name: string) => this.hero?.findJoint(name) ?? null;
   offerPalm = () => { this.hero?.offerPalm(); };
 
   setDown(isDown: boolean, isInstant: boolean) {

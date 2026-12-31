@@ -16,6 +16,8 @@ export interface ActorFigure {
   findContact?(act: ActName): number;
   /// Де у світі долоня, з якої вилітає стріла чи закляття; питати в мить дотику. null — тіла ще немає.
   findForwardHand?(part?: CastPart): Vector3 | null;
+  /// Де у світі суглоб скелета («hand_l», «calf_r»); null — такого тіла чи суглоба немає.
+  findJoint?(name: string): Vector3 | null;
   /// Простягнути вільну руку долонею догори; діє, поки питають щокадру.
   offerPalm?(): void;
   setDown(isDown: boolean, isInstant: boolean): void;
