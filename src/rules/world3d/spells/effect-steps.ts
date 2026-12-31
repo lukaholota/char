@@ -51,6 +51,7 @@ export type CloudStep = Moment & Condition & Place & {
   form?: GasForm | LightForm;
   /// Власне світло речовини: 0 — пил, 1 — вогонь.
   glow?: number;
+  palette?: EffectPalette;
 };
 /// opensMs — частинки їдуть на хребті хвилі, що за цей час доходить до межі зони.
 /// chip — не іскра, а непрозорий шматок речовини, що перевертається в польоті.
@@ -139,6 +140,7 @@ export type SkinStep = Moment & Condition & {
   on: "body" | "metal" | "weapon";
   /// Яку частку поверхні зрештою вкриє, 0..1 (для whole зі skin — наскільки щільний шар; stone, bark і metal завжди щільні), і як світиться край, 0..1.
   cover: number; glow: number;
+  palette?: EffectPalette;
   /// За скільки розростається; решту lasts тримається, а в кінці тане.
   opensMs: number;
 };
@@ -159,7 +161,7 @@ export type PropStep = Moment & Condition & Place & {
   turn?: number;
   /// Куди дивиться вістря: вгору, вниз, назовні, до середини чи вздовж руху.
   points: PropAim;
-  /// hang — ледь пливе, fall — падає згори, open — розкривається з нічого, close — стискається до місця, spin — крутиться й спиняється ребром, swing — гойдається на верхівці, spread — розлітається з осередку, tremble — дрижить.
+  /// hang — ледь пливе, fall — падає згори, open — розкривається з нічого, close — стискається до місця, spin — крутиться й спиняється ребром, swing — гойдається на верхівці, spread — розлітається з осередку, tremble — дрижить, sprout — виростає з землі й гнеться до середини.
   motion: PropMotion;
   /// melt — тане, break — розлітається на шматки.
   ends: "melt" | "break";
@@ -194,8 +196,8 @@ export type SwarmStep = Moment & Condition & Place & {
 /// Стрічки повітря довкола тіла: заломлюють те, що за ними, і ловлять світло.
 export type RibbonStep = Moment & Condition & {
   kind: "ribbon"; place: "source" | "targets" | "center";
-  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина.
-  course: "rings" | "spiral" | "front";
+  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору; front — сторчова стіна повітря, що йде від заклинача вперед: radius — її шлях і ширина, width — товщина; silk — щільні шовкові стрічки, кожна у своєму нахилі, повільно кружляють навколо.
+  course: "rings" | "spiral" | "front" | "silk";
   count: number; radius: number; width: number;
   /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
   to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
@@ -293,8 +295,8 @@ export type SignStep = Moment & Condition & {
 export type RiftStep = Moment & Condition & Place & {
   /// slit — вузька рана в повітрі, round — кругла брама, arch — дверний отвір від підлоги.
   kind: "rift"; shape: "slit" | "round" | "arch";
-  /// passage — камʼяний хід до світла з того боку, void — темна порожнеча з туманом, light — ясне світло.
-  inside: "passage" | "void" | "light";
+  /// passage — розмите каміння того боку, sky — далеке освітлене небо, hollow — лісовий присмерк із листям, void — темна порожнеча з туманом, light — ясне світло з променями.
+  inside: "passage" | "void" | "light" | "hollow" | "sky";
   width: number; height: number;
   /// Низ розрізу над підлогою і зсув убік від місця, у метрах.
   rise: number; aside?: number;
@@ -318,17 +320,21 @@ export type StructureStep = Moment & Condition & Place & {
   glow: number;
 };
 
-/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
+/// Істота (tall — її зріст) або частина тіла: palm розгортається, fist стискається, grasp хапає, claw — висохла кістлява рука, що густішає з туману й хапає, jaw клацає, wings — tall на весь розмах, eye розплющується, tentacles хльоскають, horse стає дибки, sword падає вістрям у землю, skeleton підводиться з купи кісток, golem складається з плит, flame і shade — велетень із вогню й довгорука тінь без ніг, worm — кільчастий хробак із круглою зубатою пащею встає із землі, кусає вперед і ховається (від 2600 мс).
 export type BeastForm = "bear" | "wolf" | "rat" | "spider" | "snake" | "ooze" | "drake" | "imp" | "ogre" | "myconid" | "beholder";
-export type LimbForm = "palm" | "fist" | "grasp" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
+export type LimbForm = "palm" | "fist" | "grasp" | "claw" | "wings" | "jaw" | "eye" | "tentacles" | "horse" | "sword" | "skeleton" | "golem" | "flame" | "shade" | "dryad" | "worm";
 /// Жива обʼємна постать, що збирається зі своєї речовини, а в кінці на неї ж розпадається.
 export type BodyStep = Moment & Condition & Place & {
-  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї.
-  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil";
+  /// hide — непрозоре тіло барв палітри, stone — грудки каменю й ґрунту, smoke — густий дим, spirit — прозора сяйна матерія, veil — дим, крізь який видно, plates — камінь і метал зі жаром у стиках, fire — обвуглена серцевина в полумʼї, wisp — напівпрозорий дух, що світиться зсередини, без твердого обрису.
+  kind: "body"; form: BeastForm | LimbForm; matter: "hide" | "stone" | "plates" | "fire" | "smoke" | "spirit" | "veil" | "wisp";
   tall: number;
+  /// Різні істоти на різних місцях: перша ціль стає першою з них, далі по колу. Заступає form і tall.
+  herd?: readonly { form: BeastForm; tall: number }[];
   /// Низ постаті над підлогою, зсув убік і вперед від місця, у метрах; turn — поворот, радіани.
   rise: number; aside?: number; ahead?: number; turn?: number;
   opensMs: number; glow: number;
+  /// Власні барви постаті замість барв показу.
+  palette?: EffectPalette;
 };
 
 export type EffectStep = PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | BodyStep | RiftStep | StructureStep | ThreadStep | DoubleStep | LiquidStep | SignStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;

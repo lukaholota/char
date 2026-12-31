@@ -12,10 +12,13 @@ const FLINCH = { stop: 0.07, kick: 0.16, bendsFrom: 0.5 };
 const SHAKE = { every: 0.19, stop: 0.05, kick: 0.055 };
 /// Частка життя, але не довше за повільне розсипання: коротке зникнення не з'їдає саму відсутність.
 const VANISH = { share: 0.3, longest: 0.45 };
+/// Стільки постатей ховають одразу: рівно стільки ж тіл показ може поставити на їхні місця.
+const HIDDEN_AT_ONCE = 6;
 const BLACK = new Color(0, 0, 0);
 
 export function startleBody(stage: EffectStage, show: EffectShow, step: ReactStep) {
-  for (const { at, when } of listSpots(show, step)) {
+  const spots = listSpots(show, step);
+  for (const { at, when } of step.motion === "vanish" ? spots.slice(0, HIDDEN_AT_ONCE) : spots) {
     const actor = stage.findActor(at);
     if (!actor) continue;
     if (step.motion === "vanish") hideBody(stage, show, step, actor, when);

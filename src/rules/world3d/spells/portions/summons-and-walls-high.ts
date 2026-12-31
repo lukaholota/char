@@ -12,7 +12,7 @@ const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 // Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
 const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
-const BREAKERS = paint("#dfe6dc", "#6a7a64", "#3a4638", "#10150f");
+const BREAKERS = paint("#dcefeb", "#1f6b78", "#134651", "#07191f");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
 const BRAMBLE = paint("#b0b860", "#6a7030", "#5a3c1e", "#1c140a");
 const BELLADONNA = paint("#d8a8f0", "#6c2a86", "#3a1250", "#12061a");
@@ -37,10 +37,10 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 1.7, 3000, 700),
     { ...lightUp("center", 1.2, 6, 1200), at: 900 },
   ]),
-  "conjure-fey": buildArrival(paint("#fff0d6", "#c98a72", "#7fa35a", "#2a2418"), "spirits-rise", [
+  "conjure-fey": buildArrival(paint("#fff0d6", "#8d7a54", "#6d8248", "#2a2418"), "spirits-rise", [
     ...[[-1.5, 0.5], [1.5, 0.4], [-0.8, 1.35]].map(([aside, ahead], index) => summon("myconid", "hide", "center", 0.6 + index * 0.12, 4600, { at: index * 180, opensMs: 700, aside, ahead, turn: aside * 0.9, glow: 0.5 })), summon("myconid", "hide", "center", 1.85, 4300, { at: 1000, opensMs: 1100, ahead: 0.45, turn: 0.3, glow: 0.45 }),
-    grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "passage", "center", 1.3, 2.5, 2500, { at: 500, opensMs: 600, turn: 0.3, glow: 1 }),
-    burst("center", "swirl", 70, 1.2, { at: 1400, lasts: 2400, pull: -0.3, size: 0.045, tint: "core" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
+    grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "hollow", "center", 1.5, 2.6, 3900, { at: 400, opensMs: 700, turn: 0.3, glow: 1 }),
+    burst("center", "swirl", 60, 1.2, { at: 1000, lasts: 2800, pull: -0.3, size: 0.045, tint: "core" }), toss("leaf", "center", "fan", 46, 1.7, 0.12, { at: 900, lasts: 3000, pull: 0.5, tint: "edge" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
     leave("roots", "center", 2, 4600, 800), { ...lightUp("center", 2, 5, 1200), at: 1400 },
   ]),
   "create-homunculus": present("touch", CLAY, [
@@ -104,9 +104,8 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 3, 4200, 900),
   ]),
   tsunami: buildZone(BREAKERS, "step-puddle", [
-    pour("roller", "center", 1, 3.2, 4200, { radius: 4.2, opensMs: 800, clear: 0.1, foam: 0.9 }),
-    leave("slick", "center", 4.5, 5600, 2200),
-    react("shake", 0.6, 900, { at: 2600 }),
+    pour("roller", "center", 1, 3.2, 4600, { radius: 8.8, opensMs: 800, clear: 0.1, foam: 0.9 }),
+    react("shake", 0.6, 900, { at: 3300 }),
   ]),
   "wall-of-ice": buildZone(RIME, "frost-blast", [
     build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0 }),
