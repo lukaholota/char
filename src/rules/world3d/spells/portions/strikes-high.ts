@@ -1,5 +1,5 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, SlashStep } from "../effect-steps";
-import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, pour, limb, grow, summon, figure } from "../presentation-parts";
+import { burst, cast, circle, enchant, fly, leave, lick, lightUp, onHit, paint, present, puff, say, STEEL, stream, toss, react, thread, overgrow, prop, wind, drape, rift, double, pour, limb, grow, summon } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -8,11 +8,10 @@ const slash = (form: SlashStep["form"], size: number, at: number, lasts: number)
 const strike = (path: BeamStep["path"], width: number, lasts: number, at = 0, branches = 0): BeamStep => ({ kind: "beam", from: "impact", at, lasts, path, along: "targets", width, branches });
 
 export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "animal-shapes": enchant(paint("#f6ffd0", "#a8c83a", "#6a7a20", "#1c220a"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
-    ...(["paw", "bird", "fish", "serpent", "horns"] as const).map((form, index) => figure(form, "center", 0.62, 1700, { at: index * 220, stands: "face", shift: [(index - 2) * 1.15, 0, [0, 0.8, 1.1, 0.8, 0][index]], tint: index % 2 ? "body" : "core" })),
-    circle("sigil", "targets", 0.9, 0, 1, 2400),
-    toss("leaf", "targets", "swirl", 34, 1.4, 0.12, { lasts: 2200, pull: -0.2 }),
-    leave("light", "targets", 1.4, 2400, 500),
+  "animal-shapes": enchant(paint("#f2edd0", "#96836a", "#75783c", "#2a2218"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
+    ...(["wolf", "bear", "snake"] as const).map((form, index) => summon(form, "hide", "center", [1.5, 1.9, 1.5][index], 3400, { at: index * 380, opensMs: 800, aside: [-2.1, 0.3, 2.3][index], ahead: [0.9, 1.5, 0.6][index], turn: [0.5, 0.1, -0.5][index], glow: 0.15 })),
+    toss("leaf", "targets", "swirl", 40, 1.8, 0.12, { at: 500, lasts: 2600, pull: -0.2 }), puff("mist", "targets", 1.1, 2000, 500, { at: 400, swirl: 1.8, strength: 0.4 }),
+     leave("roots", "targets", 1.4, 3400, 700), { ...lightUp("targets", 1.8, 4, 900), at: 1100 },
   ]),
   "antipathy-sympathy": enchant(paint("#ffe6b8", "#f09a58", "#5c6e2c", "#141c0c"), [cast("weave-hum", 0.5), say("psychic-hit", "targets", 0.55, { at: 1700 })], [
     ...([1.3, -1.3] as const).map((side) => onHit(double("ghost", "targets", "join", [side, 0.1, 0], 1500, { at: 100, pose: "still", glow: 0.7, opensMs: 1100 }))),
