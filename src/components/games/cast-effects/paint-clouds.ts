@@ -110,13 +110,13 @@ const pullTo = (goal: Spot, spot: Spot, share: number): Spot => ({ x: mix(spot.x
 
 /// Клуби туману, інею й мороку: зʼявляються з хвилею, поволі крутяться й тануть кожен у свій час.
 function drawVapour(ctx: CanvasRenderingContext2D, ms: number, cloud: Cloud, look: "mist" | "smoke", colors: readonly string[], strength: number): void {
-  const { step: { lasts }, field, puffs, density, isClosing } = cloud, closed = isClosing ? smooth(lasts * 0.12, lasts * 0.75, ms) : 0;
+  const { step: { lasts }, field, puffs, density, isClosing } = cloud, closed = isClosing ? smooth(lasts * 0.2, lasts * 0.7, ms) : 0;
   for (const puff of puffs) {
     const age = ms - puff.bornAt, life = lasts - puff.bornAt - puff.variant * lasts * 0.06;
     if (age <= 0) continue;
     stampSprite(ctx, findSprite(look, puff.variant, colors), {
-      ...pullTo(field.centre, carryPuff(puff, ms, cloud, 420), closed), size: puff.size * (0.7 + 0.5 * easeOut(age / 700)) * (1 - closed * 0.75), angle: puff.turn + puff.drift * ms / 900,
-      alpha: fadeInOut(age, life, Math.min(260, life * 0.2), life * 0.5) * density * strength,
+      ...pullTo(field.centre, carryPuff(puff, ms, cloud, 420), closed), size: puff.size * (0.7 + 0.5 * easeOut(age / 700)) * (1 - closed * 0.6), angle: puff.turn + puff.drift * ms / 900,
+      alpha: fadeInOut(age, life, Math.min(260, life * 0.2), life * 0.5) * density * (isClosing ? 1 : strength),
     });
   }
 }

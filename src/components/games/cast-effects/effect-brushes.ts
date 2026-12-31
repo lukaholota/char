@@ -222,9 +222,11 @@ const FLAMES_PER_SPOT = 8;
 /// Чорне полумʼя має темне тіло й світлу крайку, тому не світить додаванням.
 const BLACK_FIRE_LIGHT = 60;
 
+export const isBlackFire = ({ body }: EffectPalette) => measureLight(body) < BLACK_FIRE_LIGHT;
+
 /// Жива ватра: жар унизу, язики, що здіймаються до верху мапи й тануть. `size` — діаметр підніжжя.
 export function drawFire(ctx: CanvasRenderingContext2D, { x, y, size, seed }: FireSpot, ms: number, palette: EffectPalette, alpha = 1): void {
-  const isBlack = measureLight(palette.body) < BLACK_FIRE_LIGHT, hot = isBlack ? [mixColors(palette.edge, palette.core, 0.35), palette.edge, palette.body, palette.dark] : [palette.edge, palette.body, palette.core], flicker = 0.86 + 0.14 * Math.sin(ms / 63 + seed) * Math.sin(ms / 41 + seed * 2);
+  const isBlack = isBlackFire(palette), hot = isBlack ? [mixColors(palette.edge, palette.core, 0.35), palette.edge, palette.body, palette.dark] : [palette.edge, palette.body, palette.core], flicker = 0.86 + 0.14 * Math.sin(ms / 63 + seed) * Math.sin(ms / 41 + seed * 2);
   drawShade(ctx, { x, y }, size * 1.5, palette.dark, 0.25 * alpha);
   drawGlow(ctx, { x, y }, size * (isBlack ? 1.9 : 2.5), palette.edge, (isBlack ? 0.75 : 0.4) * alpha * flicker);
   stampSprite(ctx, findSprite("flame", seed, hot), { x, y, size: size * 1.15, angle: seed + Math.sin(ms / 400 + seed) * 0.2, alpha });

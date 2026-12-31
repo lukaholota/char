@@ -1,7 +1,7 @@
 import { measure, scatterField, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFlightMs } from "@/rules/world3d/spells/effect-timing";
-import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
+import { BOLT_JUMP_MS, buildBolt, buildBoltTwigs, drawGlow, drawShade, findSprite, isBlackFire, mix, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
 import { drawChip, drawLeaf } from "./chips";
 import { easeOut, fadeInOut, findAnchors, findBodyLayer, findBodyScale, findHand, findStepField, listHotColors, listMarks, widenThin, type Painting, type StepOf, type StepPainter } from "./painting";
 
@@ -90,6 +90,16 @@ function taperRibbon(trail: readonly Spot[], half: number): Spot[] {
   return [...sides.map(({ spot, x, y }) => ({ x: spot.x + x, y: spot.y + y })), ...sides.reverse().map(({ spot, x, y }) => ({ x: spot.x - x, y: spot.y - y }))];
 }
 
+/// Чорне полумʼя летить вістрям язика, а не вузлом.
+function drawBlackTip(ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, { core, edge, dark }: EffectPalette): void {
+  for (const lick of [0, 1, 2]) {
+    const lean = angle + (lick - 1) * 0.16 + Math.sin(ms / 45 + lick * 2) * 0.1, size = width * (9 - Math.abs(lick - 1) * 2.5);
+    const flame = { x: spot.x - Math.cos(lean) * size * 0.3, y: spot.y - Math.sin(lean) * size * 0.3, stretch: 0.5, angle: lean };
+    stampSprite(ctx, findSprite("tongue", lick + ms / 70, [core, edge]), { ...flame, size: size * 1.3, alpha: 0.8, isGlow: true });
+    stampSprite(ctx, findSprite("tongue", lick + ms / 70, [dark, "#000000"]), { ...flame, size });
+  }
+}
+
 type HeadDrawer = (ctx: CanvasRenderingContext2D, spot: Spot, angle: number, width: number, ms: number, palette: EffectPalette) => void;
 const HEADS: Record<StepOf<"flight">["head"], HeadDrawer> = {
   flame: (ctx, spot, angle, width, ms, palette) => {
@@ -107,6 +117,7 @@ const HEADS: Record<StepOf<"flight">["head"], HeadDrawer> = {
   },
   /// Темний вузол зі світлою крайкою; перед ним стиснуте повітря.
   void: (ctx, spot, angle, width, ms, palette) => {
+    if (isBlackFire(palette)) return drawBlackTip(ctx, spot, angle, width, ms, palette);
     const pulse = 1 + 0.12 * Math.sin(ms / 28);
     drawGlow(ctx, spot, width * 9, palette.body, 0.8);
     stampSprite(ctx, findSprite("flame", ms / 45, [palette.edge, palette.body, palette.core]), { ...spot, size: width * 5.4 * pulse, angle: ms / 60, alpha: 0.9 });
@@ -328,25 +339,25 @@ function drawStreaks(ctx: CanvasRenderingContext2D, streaks: readonly { from: Sp
   ctx.restore();
 }
 
-const VORTEX_ARMS = 5;
+const VORTEX_ARMS = 3;
 const WISP_SPOTS = [0.12, 0.28, 0.44, 0.6, 0.76, 0.92];
 
 /// Вир: рукави пари закручуються в точку або розкручуються з неї.
 export const paintVortex: StepPainter<"vortex"> = (step, show) => findAnchors(step, show).map((anchor) => {
   const { palette } = show.presentation, isWide = step.place === "center" && show.field?.shape === "circle";
-  const reach = isWide ? findStepField(null, anchor, show, false).meters : anchor.radius * 2, vapour = [palette.edge, palette.body, palette.core];
+  const reach = isWide ? findStepField(null, anchor, show, false).meters : anchor.radius * 2.6, vapour = [palette.edge, palette.body, palette.core];
   return {
     layer: findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,
     paint: (ctx, ms) => {
       const share = ms / step.lasts, shown = fadeInOut(ms, step.lasts, step.lasts * 0.2, step.lasts * 0.4), wide = reach * (step.turn === 1 ? 1.15 - share * 0.8 : 0.35 + share * 0.8);
       const findArm = (arm: number, along: number) => {
-        const angle = arm / VORTEX_ARMS * FULL_TURN + step.turn * (along * 2.4 + share * 5), far = wide * (0.12 + along * 0.88);
+        const angle = arm / VORTEX_ARMS * FULL_TURN + step.turn * (along * 3 + share * 5), far = wide * (0.3 + along * 0.7);
         return { x: anchor.x + Math.cos(angle) * far, y: anchor.y + Math.sin(angle) * far, angle };
       };
       drawShade(ctx, anchor, wide * 1.9, palette.dark, 0.4 * shown);
       for (let arm = 0; arm < VORTEX_ARMS; arm++) for (const along of WISP_SPOTS) {
         const spot = findArm(arm, along), ahead = findArm(arm, along + 0.08);
-        stampSprite(ctx, findSprite("mist", arm + along * 10, vapour), { ...spot, size: wide * (0.34 + along * 0.42), stretch: 0.36, angle: Math.atan2(ahead.y - spot.y, ahead.x - spot.x), alpha: 0.85 * shown * (1.1 - along * 0.5) });
+        stampSprite(ctx, findSprite("mist", arm + along * 10, vapour), { ...spot, size: wide * (0.5 + along * 0.4), stretch: 0.5, angle: Math.atan2(ahead.y - spot.y, ahead.x - spot.x), alpha: 0.6 * shown * (1.1 - along * 0.5) });
       }
     },
   };
