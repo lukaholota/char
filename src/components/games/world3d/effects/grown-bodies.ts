@@ -207,3 +207,51 @@ export function growSkeleton(): GrownBody {
   ]);
   return finish(seeds, [...skull, ...back, ...ribs, ...frame, ...limbs], BONY_TALL);
 }
+
+/// Плече, лікоть, зап'ясток і кінчик одного крила; корінь обох — між лопатками.
+const WING_JOINTS: readonly Spot[] = [[0.06, 0, 0], [0.34, 0.22, -0.05], [0.66, 0.36, -0.03], [0.96, 0.34, -0.04]];
+const WING_PARTS = ["arm", "fore", "hand"] as const;
+const WING_SPAN = 2.7;
+/// Три пояси пір'я: кут від прямовису назовні й довжина на початку та в кінці ланки.
+const WING_ROWS = [
+  { count: 5, turns: [-8, 6], longs: [0.24, 0.36] },
+  { count: 8, turns: [6, 34], longs: [0.38, 0.42] },
+  { count: 9, turns: [38, 104], longs: [0.4, 0.46] },
+] as const;
+/// Махові, великі криючі й малі: що коротший шар, то він товщий і світліший, тож виступає з обох боків крила.
+const WING_LAYERS: readonly { share: number; thick: number; dyes: readonly [Dye, Dye] }[] = [
+  { share: 1, thick: 0.008, dyes: [[0, 0, 0.15, 0.25], [0, 0, 0.15, 0.55]] },
+  { share: 0.56, thick: 0.022, dyes: [[0.35, 0, 0.2, 0.55], [0.35, 0, 0.2, 0.85]] },
+  { share: 0.28, thick: 0.034, dyes: [[0.9, 0, 0, 0.9], [0.8, 0, 0, 1]] },
+];
+
+/// Пернаті крила: пір'я трьома шарами на трьох суглобах.
+export function growWings(): GrownBody {
+  const sides = [["L", 1], ["R", -1]] as const;
+  const seeds: BoneSeed[] = [["root", null, [0, 0, 0]], ...sides.flatMap(([name, side]) => WING_PARTS.map((part, link): BoneSeed => {
+    const [x, y, z] = WING_JOINTS[link];
+    return [`${part}${name}`, link ? `${WING_PARTS[link - 1]}${name}` : "root", [x * side, y, z]];
+  }))];
+  const corners = sides.flatMap(([name, side]) => WING_PARTS.flatMap((part, link) => {
+    const bone = seeds.findIndex(([own]) => own === `${part}${name}`);
+    const [from, to] = [WING_JOINTS[link], WING_JOINTS[link + 1]];
+    const { count, turns, longs } = WING_ROWS[link];
+    const feathers = WING_LAYERS.flatMap(({ share, thick, dyes }) => Array.from({ length: count }, (_, at) => {
+      const along = at / (count - 1);
+      const root = [0, 1, 2].map((axis) => mix(from[axis], to[axis], along)) as unknown as Spot;
+      return growFeather(bone, side, root, mix(turns[0], turns[1], along), mix(longs[0], longs[1], along) * share, thick, (at % 2) * 0.012, dyes[at % 2]);
+    }).flat());
+    const limb = loft([0, 0.5, 1].map((along): Ring => ({ at: [side * mix(from[0], to[0], along), mix(from[1], to[1], along), mix(from[2], to[2], along)], wide: mix(0.045, 0.025, (link + along) / 3), deep: 0.04, bone })), { dye: [1, 0, 0, 1], sides: 6 });
+    return [...limb, ...feathers];
+  }));
+  return finish(seeds, corners, WING_SPAN);
+}
+
+function growFeather(bone: number, side: number, [x, y, z]: Spot, degrees: number, long: number, thick: number, shift: number, dye: Dye): Corner[] {
+  const turn = (degrees * Math.PI) / 180;
+  const [aside, down] = [Math.sin(turn) * side, -Math.cos(turn)];
+  const rings = [[0, 0.03], [0.3, 0.06], [0.65, 0.056], [0.9, 0.034], [1, 0.003]].map(([share, wide], at): Ring => ({
+    at: [x * side + aside * long * share, y + down * long * share, z - shift - 0.05 * share * share], wide, deep: at === 4 ? 0.002 : thick * (1 - share * 0.5), bone,
+  }));
+  return loft(rings, { dye, sides: 4, across: [-down, aside, 0], isFlat: true });
+}
