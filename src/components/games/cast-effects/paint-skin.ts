@@ -12,6 +12,7 @@ const VARIANTS = 3;
 const BLADE_HALF = 0.13;
 const coats = new Map<string, HTMLCanvasElement>();
 
+type Matter = NonNullable<SkinStep["matter"]>;
 type Coat = Pick<SkinStep, "pattern" | "course" | "on" | "cover">;
 /// Наскільки глибоко точка всередині речовини, коли та виросла на `rise`; менше нуля — ще чиста поверхня.
 type DepthReader = (x: number, y: number, rise: number) => number;
@@ -34,7 +35,7 @@ export const paintSkin: StepPainter<"skin"> = (step, show, seed) => findAnchors(
 });
 
 function findCoat(step: SkinStep, palette: EffectPalette, stage: number, variant: number): HTMLCanvasElement {
-  const { pattern, course, on, cover, glow } = step, key = [pattern, course, on, cover, glow, variant, stage, ...Object.values(palette)].join();
+  const { pattern, course, on, cover, glow, matter } = step, key = [matter, pattern, course, on, cover, glow, variant, stage, ...Object.values(palette)].join();
   const known = coats.get(key);
   if (known) return known;
   if (coats.size >= MOST_COATS) coats.clear();
@@ -45,17 +46,33 @@ function findCoat(step: SkinStep, palette: EffectPalette, stage: number, variant
   return canvas;
 }
 
+/// Світло на самій речовині: брила ділиться на площини з тріщинами, кора — на борозни, метал ловить косий блиск.
+const SURFACES: Record<Matter, (x: number, y: number, noise: ReturnType<typeof buildNoise>) => number> = {
+  skin: (x, y, noise) => { const rough = noise(x * 13, y * 13); return 0.78 + noise(x * 5 + 9, y * 5) * 0.5 - (noise(x * 13 + 0.35, y * 13 + 0.35) - rough) * 2.1; },
+  stone: (x, y, noise) => {
+    const crack = Math.min(Math.abs(noise(x * 2.3 + 4, y * 2.3) - 0.5), Math.abs(noise(x * 3.7 + 21, y * 3.7 + 8) - 0.5) * 1.6);
+    return (0.72 + Math.round(noise(x * 2.6 + 40, y * 2.6) * 5) / 5 * 0.75 + (noise(x * 16, y * 16) - 0.5) * 0.24) * mix(0.28, 1, smooth(0.008, 0.045, crack));
+  },
+  bark: (x, y, noise) => {
+    const turn = Math.atan2(y, x), far = Math.hypot(x, y), ridge = noise(Math.cos(turn) * 7 + far * 0.8, Math.sin(turn) * 7 + 12) + (noise(Math.cos(turn) * 15, Math.sin(turn) * 15 + far * 2.4) - 0.5) * 0.5;
+    return mix(0.4, 1.4, smooth(0.34, 0.68, ridge)) * (0.85 + noise(x * 12, y * 12) * 0.3);
+  },
+  metal: (x, y, noise) => 0.62 + 1.1 * smooth(0.3, 0, Math.abs(x + y + 0.62 + (noise(x * 2, y * 2) - 0.5) * 0.25)) + 0.55 * smooth(0.16, 0, Math.abs(x + y - 0.75)) + (noise(x * 22, y * 3) - 0.5) * 0.12,
+};
+/// Тверда речовина лежить на половині фігури від краю: обличчя лишається своїм.
+const MIDDLE_COVER: Record<Matter, readonly [least: number, from: number, to: number]> = { skin: [0.5, 0.25, 0.6], stone: [0, 0.42, 0.72], bark: [0, 0.42, 0.72], metal: [0, 0.42, 0.72] };
+
 const readHex = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16));
 
 /// Від краю до середини острівця: світний свіжий край, руда кірка, темна виїдена яма.
-function growCoat(image: ImageData, { glow, on, ...coat }: SkinStep, palette: EffectPalette, rise: number, variant: number): ImageData {
-  const noise = buildNoise(variant * 97 + 11), findDepth = PATTERNS[coat.pattern]({ ...coat, on }, noise, variant), [fresh, crust, pit, steel] = [palette.body, palette.edge, palette.dark, "#9aa3ad"].map(readHex), isWeapon = on === "weapon", alive = glow * mix(1, 0.25, smooth(0.7, 1, rise));
+function growCoat(image: ImageData, { glow, on, matter: kind = "skin", ...coat }: SkinStep, palette: EffectPalette, rise: number, variant: number): ImageData {
+  const noise = buildNoise(variant * 97 + 11), findDepth = PATTERNS[coat.pattern]({ ...coat, on }, noise, variant), [fresh, crust, pit, steel] = [palette.body, palette.edge, palette.dark, "#9aa3ad"].map(readHex), isWeapon = on === "weapon", isHard = kind !== "skin", [leastCover, coverFrom, coverTo] = MIDDLE_COVER[kind], alive = glow * mix(1, 0.25, smooth(0.7, 1, rise));
   for (let index = 0; index < PX * PX; index++) {
     const x = (index % PX + 0.5) / PX * 2 - 1, y = (Math.floor(index / PX) + 0.5) / PX * 2 - 1, far = Math.hypot(x, y), body = isWeapon ? measureBlade(x, y) : smooth(1, 0.965, far);
     if (body <= 0) continue;
     const depth = findDepth(x, y, rise), cover = smooth(0, 0.05, depth), brink = smooth(-0.045, 0.01, depth) * smooth(0.075, 0.015, depth) * alive;
-    const rough = noise(x * 13, y * 13), slope = noise(x * 13 + 0.35, y * 13 + 0.35) - rough, eaten = smooth(0.05, 0.42, depth + (rough - 0.5) * 0.45), light = 0.78 + noise(x * 5 + 9, y * 5) * 0.5 - slope * 2.1 + smooth(0.07, 0, depth) * 0.25;
-    const matter = isWeapon ? Math.max(cover, 0.9) : Math.max(cover * mix(0.5, 0.96, smooth(0.25, 0.6, far)), brink), bare = isWeapon ? 1 - cover : 0;
+    const eaten = isHard ? 0.25 : smooth(0.05, 0.42, depth + (noise(x * 13, y * 13) - 0.5) * 0.45), light = SURFACES[kind](x, y, noise) + smooth(0.07, 0, depth) * 0.25;
+    const matter = isWeapon ? Math.max(cover, 0.9) : Math.max(cover * mix(leastCover, 0.96, smooth(coverFrom, coverTo, far + (isHard ? (noise(x * 4 + 60, y * 4) - 0.5) * 0.5 : 0))), brink), bare = isWeapon ? 1 - cover : 0;
     for (let channel = 0; channel < 3; channel++) {
       const shade = mix(mix(crust[channel], pit[channel], eaten * 0.82), steel[channel] * (y < 0 ? 1.12 : 0.7), bare) * light;
       image.data[index * 4 + channel] = Math.min(255, mix(shade, fresh[channel], brink));
@@ -71,7 +88,20 @@ const measureBlade = (x: number, y: number) => smooth(0, 0.03, (x < -0.62 ? BLAD
 /// Коли речовина сягає точки: від краю фігури всередину, від голови назовні або врізнобій, але таки від краю.
 function findWait(course: SkinStep["course"], x: number, y: number, chance: number): number {
   const inward = 1 - Math.min(1, Math.hypot(x, y));
+  if (course === "hand") return Math.hypot(x - PRINT.x, y - PRINT.y) * 0.5 + chance * 0.15;
   return course === "spots" ? chance * 0.35 + inward * 0.4 : (course === "up" ? inward : 1 - inward) * 0.62 + chance * 0.1;
+}
+
+/// Відбиток долоні на грудях: пʼять пальців угору, нижче від обличчя.
+const PRINT = { x: 0.08, y: 0.55, size: 0.3 };
+const FINGERS = [[-0.62, -0.1, -2.75], [-0.42, -0.72, -1.95], [-0.08, -0.86, -1.62], [0.26, -0.8, -1.35], [0.56, -0.56, -1.05]] as const;
+function measureHandprint(x: number, y: number): number {
+  const [px, py] = [(x - PRINT.x) / PRINT.size, (y - PRINT.y) / PRINT.size];
+  const fingers = FINGERS.map(([rootX, rootY, turn]) => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)], along = Math.min(0.72, Math.max(0, (px - rootX * 0.75) * cos + (py - rootY * 0.45) * sin));
+    return 0.15 - Math.hypot(px - rootX * 0.75 - cos * along, py - rootY * 0.45 - sin * along);
+  });
+  return Math.max(0.56 - Math.hypot(px, py * 0.92), ...fingers) * PRINT.size;
 }
 
 const PATTERNS: Record<SkinStep["pattern"], (coat: Coat, noise: ReturnType<typeof buildNoise>, variant: number) => DepthReader> = {
@@ -91,7 +121,8 @@ const PATTERNS: Record<SkinStep["pattern"], (coat: Coat, noise: ReturnType<typeo
   },
   veins: ({ course, cover }, noise) => (x, y, rise) => {
     const grown = smooth(0, 0.4, rise - findWait(course, x, y, noise(x * 2 + 30, y * 2))), broad = Math.abs(noise(x * 2.6 + 7, y * 2.6 + 2) - 0.5), fine = Math.abs(noise(x * 5.5 + 17, y * 5.5 + 9) - 0.5) * 1.7;
-    return grown ? grown * (0.012 + 0.05 * cover) - Math.min(broad, fine) - 0.02 * (1 - grown) : -1;
+    const vein = grown ? grown * (0.012 + 0.05 * cover) - Math.min(broad, fine) - 0.02 * (1 - grown) : -1;
+    return course === "hand" ? Math.max(vein, measureHandprint(x, y) - 0.12 * smooth(0.12, 0, rise) - (noise(x * 14, y * 14) - 0.4) * 0.05) : vein;
   },
   whole: ({ course, cover }, noise) => (x, y, rise) => {
     const wait = findWait(course, x, y, noise(x * 2.2 + 30, y * 2.2 + 4));

@@ -1,5 +1,6 @@
 import type { CastMark, CastShow, Spot } from "@/rules/cast-show";
-import { smooth } from "./effect-brushes";
+import { drawShade, smooth } from "./effect-brushes";
+import { LIFT } from "./draw-solid";
 import { copyToken } from "./paint-doubles";
 import { findAnchors, findBodyScale, type Painting, type StepPainter } from "./painting";
 
@@ -10,6 +11,7 @@ const SHAKE = { every: 190, meters: 0.075, turns: [1.2, -1.9] };
 /// Саму фігуру показ не рухає: її вигляд здригається зверху, а жетон під ним лишається на своєму місці.
 export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(step, show).map((anchor): Painting => {
   if (step.motion === "freeze") return { layer: "top", startsAt: anchor.startsAt, lasts: step.lasts, paint: (ctx, ms) => drawStillness(ctx, anchor, smooth(0, 140, ms) * smooth(step.lasts, step.lasts - 400, ms)) };
+  if (step.motion === "lift") return paintLift(show, anchor, step.strength, step.lasts);
   const kick = SHAKE.meters * step.strength * findBodyScale(anchor), away = findWay(show, anchor);
   return step.motion === "flinch" ? paintFlinch(show, anchor, anchor.startsAt, step.strength) : {
     layer: "top", startsAt: anchor.startsAt, lasts: step.lasts,
@@ -19,6 +21,34 @@ export const paintReactions: StepPainter<"react"> = (step, show) => findAnchors(
     },
   };
 });
+
+const LIFT_LANDS_MS = 220;
+
+/// Піднятий ближчий до глядача: жетон більшає, а тінь відходить убік і мʼякшає, доки він не впаде назад.
+function paintLift(show: CastShow, anchor: ReturnType<typeof findAnchors>[number], meters: number, lasts: number): Painting {
+  const { x, y, radius } = anchor, drawToken = copyToken(anchor), most = Math.min(1, meters) * findBodyScale(anchor);
+  return {
+    layer: "top", startsAt: anchor.startsAt, lasts,
+    paint: (ctx, ms) => {
+      const up = most * smooth(0, Math.min(700, lasts * 0.35), ms) * (1 - smooth(lasts - LIFT_LANDS_MS, lasts - 40, ms) ** 2), sway = Math.sin(ms / 420) * 0.06 * up;
+      if (up < 0.01) return;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#05070a";
+      ctx.globalAlpha *= 0.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.03, 0, FULL_TURN);
+      ctx.fill();
+      ctx.restore();
+      drawShade(ctx, { x: x + up * 0.62, y: y + up * 0.52 }, radius * (2.5 + up * 0.9), "#000000", 0.85 - up * 0.3);
+      ctx.save();
+      ctx.translate(x + sway, y - up * LIFT * 0.6);
+      ctx.rotate(sway * 0.8);
+      drawToken(ctx, radius * (1 + up * 0.22), show.presentation.palette);
+      ctx.restore();
+    },
+  };
+}
 
 /// Удар відкидає вигляд цілі геть від заклинача ривком і повільніше вертає.
 export function paintFlinch(show: CastShow, mark: CastMark | (Spot & { radius: number; key: string }), startsAt: number, strength: number): Painting {

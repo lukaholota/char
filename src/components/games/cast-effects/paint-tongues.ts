@@ -20,13 +20,17 @@ export function drawTongue(ctx: CanvasRenderingContext2D, { x, y, angle, size, v
 const RIMS: Record<BodyPart, number> = { body: 0.9, feet: 1.08, shoulders: 0.86, head: 0.5 };
 /// Полумʼя на мапі здіймається до верхнього краю, тож язики водночас ідуть від тіла й угору.
 const RISES = 0.8;
+const WHOLE_LEAST = 22;
 
 export const paintTongues: StepPainter<"tongues"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const random = createRandom(seed + anchor.index * 31), { palette } = show.presentation, isBody = step.place === "targets" || step.place === "source", scale = step.place === "center" ? 1 : findBodyScale(anchor), lives = Math.min(TONGUE_MS, step.lasts);
-  const tongues = Array.from({ length: step.amount }, (_, index) => {
+  /// Живий вогонь охоплює все тіло від ступень, решта лиже лише край.
+  const isWhole = isBody && step.burns === "bright" && (step.on ?? "body") === "body";
+  const amount = isWhole ? Math.max(step.amount, WHOLE_LEAST) : step.amount;
+  const tongues = Array.from({ length: amount }, (_, index) => {
     const isShoulder = isBody && step.on === "shoulders", turn = isShoulder ? show.towards + (index % 2 ? 1 : -1) * Math.PI / 2 + random() * 0.6 - 0.3 : index * GOLDEN_TURN + random() * 0.5;
-    const far = isBody ? anchor.radius * RIMS[step.on ?? "body"] : step.spread * scale * (0.5 + random() * 0.5), lean = isBody ? 1 : 0.35;
-    return { x: anchor.x + Math.cos(turn) * far, y: anchor.y + Math.sin(turn) * far, angle: Math.atan2(Math.sin(turn) * lean - RISES, Math.cos(turn) * lean), size: step.size * scale * (0.75 + random() * 0.5) * (isBody ? 1.2 : 1.6), bornAt: index / step.amount * (step.lasts - lives), variant: index, sway: random() * FULL_TURN };
+    const far = isBody ? anchor.radius * (isWhole ? 0.66 + random() * 0.44 : RIMS[step.on ?? "body"]) : step.spread * scale * (0.5 + random() * 0.5), lean = isBody ? 1 : 0.35;
+    return { x: anchor.x + Math.cos(turn) * far, y: anchor.y + Math.sin(turn) * far, angle: Math.atan2(Math.sin(turn) * lean - RISES, Math.cos(turn) * lean), size: step.size * scale * (0.75 + random() * 0.5) * (isBody ? 1.2 : 1.6), bornAt: index / amount * (step.lasts - lives), variant: index, sway: random() * FULL_TURN };
   });
   return {
     layer: isBody && step.on === "feet" ? "ground" : findBodyLayer(anchor), startsAt: anchor.startsAt, lasts: step.lasts,

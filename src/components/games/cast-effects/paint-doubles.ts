@@ -25,20 +25,25 @@ export const paintDoubles: StepPainter<"double"> = (step, show) => {
       paint: (ctx, ms) => {
         const { grown, shown } = findProgress(step, ms);
         for (const [aside, ahead] of shifts) {
+          if (findSpirit(step) === "ancestor") {
+            const back = anchor.radius * mix(0.5, 1.15, grown);
+            drawTwin(ctx, drawCopy, { x: anchor.x + Math.cos(show.towards + Math.PI) * back * 0.5, y: anchor.y - back, radius: anchor.radius * Math.max(1.2, step.size) * mix(0.7, 1, grown), wide: 1, alpha: shown, trail: { x: 0, y: 1 } }, ms, step, palette);
+            continue;
+          }
           if (isShadowOnGround(step)) {
             drawLoom(ctx, anchor, away, grown, shown, ms, step, palette);
             continue;
           }
           const place = placeCopy(seat, show.towards, [aside * scale, ahead * scale], step.motion, grown);
           if (step.motion === "slice") drawPane(ctx, placeCopy(seat, show.towards, [aside * scale, ahead * scale], "slice", 0), anchor.radius, ms, step, palette);
-          drawTwin(ctx, drawCopy, { ...place, radius: anchor.radius * step.size, wide: step.motion === "slice" ? mix(0.04, 1, smooth(0.15, 1, grown)) : 1, alpha: shown * (step.motion === "slice" ? smooth(0, 0.08, grown) : 1) }, ms, step, palette);
+          drawTwin(ctx, drawCopy, { ...place, radius: anchor.radius * step.size, wide: step.motion === "slice" ? mix(0.04, 1, smooth(0.15, 1, grown)) : 1, alpha: shown * (step.motion === "slice" ? smooth(0, 0.08, grown) : 1), trail: findTrail(seat, place) }, ms, step, palette);
         }
       },
     };
   });
 };
 
-const isShadowOnGround = ({ motion }: DoubleStep) => motion === "loom" || motion === "stand" || motion === "lie";
+const isShadowOnGround = ({ motion }: Pick<DoubleStep, "motion">) => motion === "loom" || motion === "stand" || motion === "lie";
 
 /// Решта двійників стають дугою за спиною, останній — навпроти першого.
 export function turnShift([side, ahead]: DoubleStep["shift"], index: number, count: number): [side: number, ahead: number] {
@@ -51,6 +56,12 @@ export function turnShift([side, ahead]: DoubleStep["shift"], index: number, cou
 function findProgress({ look, opensMs, motion, lasts }: DoubleStep, ms: number): { grown: number; shown: number } {
   const closing = smooth(0, CLOSES_SHARE, 1 - ms / lasts), opened = smooth(0, 1, ms / opensMs);
   return look === "solid" && motion !== "join" ? { grown: Math.min(opened, closing), shown: 1 } : { grown: opened, shown: smooth(0, APPEARS_MS, ms) * closing };
+}
+
+/// Слід тягнеться туди, звідки привид вийшов.
+function findTrail(seat: Spot, place: Spot): Spot {
+  const [x, y] = [seat.x - place.x, seat.y - place.y], far = Math.hypot(x, y);
+  return far < 0.05 ? { x: 0, y: 1 } : { x: x / far, y: y / far };
 }
 
 function placeCopy({ x, y }: Spot, facing: number, [aside, ahead]: readonly [number, number], motion: DoubleStep["motion"], grown: number): Spot {
@@ -95,18 +106,52 @@ export function copyToken({ findFace }: ShownToken): DrawCopy {
   };
 }
 
-const TWIN_ALPHA: Record<DoubleStep["look"], number> = { solid: 1, shadow: 0.85, ghost: 0.5 };
+const TWIN_ALPHA: Record<DoubleStep["look"], number> = { solid: 1, shadow: 0.85, ghost: 0.55 };
 
-function drawTwin(ctx: CanvasRenderingContext2D, drawCopy: DrawCopy, { x, y, radius, wide, alpha }: Copy, ms: number, { look, glow }: DoubleStep, palette: EffectPalette): void {
+type Spirit = NonNullable<DoubleStep["spirit"]>;
+const findSpirit = ({ look, motion, spirit }: DoubleStep): Spirit | null => (look === "ghost" ? spirit ?? (isShadowOnGround({ motion }) ? "ancestor" : "soul") : null);
+
+/// Що оточує привида: душа тягне за собою важкий дим, відлуння — змазані копії, предка огортає тепле світло.
+const SPIRITS: Record<Spirit, (ctx: CanvasRenderingContext2D, drawCopy: DrawCopy, copy: Copy & { trail: Spot }, ms: number, palette: EffectPalette) => void> = {
+  soul: (ctx, _, { radius, trail }, ms, { dark, edge, body, core }) => {
+    for (let wisp = 0; wisp < 9; wisp++) {
+      const late = (ms / 1700 + wisp * 0.37) % 1, side = Math.sin(wisp * 2.3) * radius * 0.6, far = radius * (0.2 + late * 1.7);
+      stampSprite(ctx, findSprite("smoke", wisp, wisp % 3 ? [mixColors(dark, edge, 0.4), edge, body] : [edge, body, core]), { x: trail.x * far - trail.y * side, y: trail.y * far + trail.x * side, size: radius * (1.1 + late * 0.7), angle: wisp + ms / 1500, alpha: 0.6 * Math.sin(late * Math.PI) });
+    }
+  },
+  echo: (ctx, drawCopy, { radius, trail }, ms, palette) => {
+    for (let copy = 5; copy > 0; copy--) {
+      const far = radius * copy * (0.3 + 0.05 * Math.sin(ms / 260));
+      ctx.save();
+      ctx.translate(trail.x * far, trail.y * far);
+      ctx.globalAlpha *= 0.34 * (1 - copy / 6.5);
+      drawCopy(ctx, radius * (1 - copy * 0.035), palette);
+      ctx.restore();
+    }
+  },
+  ancestor: (ctx, _, { radius }, ms, { edge, body, core }) => {
+    drawGlow(ctx, { x: 0, y: 0 }, radius * 4.4, edge, 0.5);
+    for (let wisp = 0; wisp < 8; wisp++) {
+      const turn = wisp * 2.4 + ms / 2600, breath = 0.85 + 0.15 * Math.sin(ms / 500 + wisp);
+      stampSprite(ctx, findSprite("mist", wisp, [edge, body, core]), { x: Math.cos(turn) * radius * 0.85, y: Math.sin(turn) * radius * 0.85, size: radius * 1.5 * breath, stretch: 0.7, angle: turn, alpha: 0.5 });
+    }
+  },
+};
+
+const SPIRIT_ALPHA: Record<Spirit, number> = { soul: 0.55, echo: 0.62, ancestor: 0.8 };
+
+function drawTwin(ctx: CanvasRenderingContext2D, drawCopy: DrawCopy, copy: Copy & { trail: Spot }, ms: number, step: DoubleStep, palette: EffectPalette): void {
+  const { x, y, radius, wide, alpha } = copy, { look, glow } = step, spirit = findSpirit(step);
   if (alpha <= 0) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha *= alpha;
   drawShade(ctx, { x: radius * 0.1, y: radius * 0.18 }, radius * 2.7 * Math.max(0.4, wide), "#000000", 0.55);
   if (look !== "solid") drawGlow(ctx, { x: 0, y: 0 }, radius * 3, palette.body, 0.35 + glow * 0.4);
+  if (spirit) SPIRITS[spirit](ctx, drawCopy, copy, ms, palette);
   ctx.scale(wide, 1);
   ctx.save();
-  ctx.globalAlpha *= TWIN_ALPHA[look];
+  ctx.globalAlpha *= spirit ? SPIRIT_ALPHA[spirit] : TWIN_ALPHA[look];
   drawCopy(ctx, radius, palette);
   ctx.restore();
   ctx.beginPath();

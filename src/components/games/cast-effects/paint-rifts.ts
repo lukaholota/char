@@ -16,7 +16,7 @@ const RIM_POINTS = 56;
 /// Розрив: спершу тонкий поріз, тоді краї розскакуються, усередині видно глибину, а наприкінці він різко змикається.
 export const paintRifts: StepPainter<"rift"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const scale = anchor.key === AIM_KEY ? AIM_SCALE : findBodyScale(anchor), random = createRandom(seed + anchor.index * 23), noise = buildNoise(seed + anchor.index), high = step.height * scale * STANDS_SHARE;
-  const ground = { x: anchor.x + (step.aside ?? 0) * scale, y: anchor.y };
+  const ground = { x: anchor.x + (step.aside ?? 0) * scale, y: anchor.y + (step.onWall ?? 0) };
   const rift: Rift = {
     step, palette: show.presentation.palette, ground, middle: { x: ground.x, y: ground.y - step.rise * scale * LIFT - high / 2 + step.height * 0.12 }, wide: step.width * scale, high, seed,
     ragged: Array.from({ length: RIM_POINTS }, (_, index) => { const angle = index / RIM_POINTS * Math.PI * 2; return 1 + (noise(Math.cos(angle) * 2.4 + 5, Math.sin(angle) * 2.4 + 5) - 0.5) * 0.34 + (random() - 0.5) * 0.09; }),
