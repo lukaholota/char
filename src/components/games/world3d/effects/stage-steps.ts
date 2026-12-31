@@ -170,6 +170,8 @@ const isVolumeLook = (look: CloudLook | VolumeLook): look is VolumeLook => VOLUM
 /// Низька важка хмара нижча за свою зону; стовп світла вгорі вужчий.
 const GAS_TALL = 2;
 const SHAFT_NARROWS = 0.55;
+/// Частка висоти нічної хмари, на якій голова; те саме число в findWindow.
+const HEAD_IN_WINDOW = 0.56;
 function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look: VolumeLook) {
   const { towards, isCalm, palette, colors, roll } = show;
   const volume = step.meters === null ? show.volume : null;
@@ -183,7 +185,7 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
   if (isRay) axis.copy(volume ? new Vector3(...findDirection(volume.yaw, volume.pitch)) : towards);
   if (step.form === "creep") return creepAlong(stage, show, step, { radius, tall });
   for (const { at: spot, when } of listSpots(show, step)) {
-    const at = isHeld ? spot : step.form === "window" ? findBodySpot(stage, spot, "head") : stage.findFloor(spot);
+    const at = isHeld ? spot : step.form === "window" ? findBodySpot(stage, spot, "head").add({ x: 0, y: -tall * HEAD_IN_WINDOW, z: 0 }) : stage.findFloor(spot);
     const shape = { at, radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
     const moveTo = stage.volumes.show({ ...shape, look, form: step.form, way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
     if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });

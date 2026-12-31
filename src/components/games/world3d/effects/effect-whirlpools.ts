@@ -58,7 +58,7 @@ void main(){
 #else
   cover*=mix(.5,.96,thick); tone=body;
 #endif
-  vec3 bounce=reflect(-eye,n); vec3 mirror=mix(uFogNear*.6,uFogNear*1.5+uFogSun*.3,smoothstep(-.1,.8,bounce.y))*lit.a+lit.rgb*.9+uAmbient*.5; tone=mix(tone,mirror,min(.03+.75*pow(rim,5.),.35)); tone+=(uFogSun*lit.a+air*.5)*pow(max(dot(bounce,key),0.),150.)*1.6+air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),70.)*.55;
+  vec3 bounce=reflect(-eye,n); vec3 mirror=mix(uFogNear*.6,uFogNear*1.5+uFogSun*.3,smoothstep(-.1,.8,bounce.y))*lit.a+lit.rgb*.9+uAmbient*.5; tone=mix(tone,mirror,min(.03+.75*pow(rim,5.),.35)); tone+=((uFogSun*lit.a+air*.5)*pow(max(dot(bounce,key),0.),150.)*1.6+air*pow(max(dot(bounce,normalize(vec3(-.35,.85,.4))),0.),70.)*.55)*(1.-smoothstep(.0,.25,-drop));
   /// Піна: довгі пасма вздовж спіралі, мереживо на гребені й біла облямівка біля берега.
   float crest=smoothstep(.62,.3,abs(r-.42)*3.4); vec2 clumps=readNoise(vec3(spot*vPlace.z*.34,age*.05+vTime.z)), holes=readNoise(vec3(spot*vPlace.z*1.9+q.xy*.4,age*.12)); float bare=mix(.17,-.05,smoothstep(.36,.62,clumps.x)); vec2 torn=readNoise(vec3(fast.xy*1.1+(lace-.46)*.55,fast.z*.3+vTime.z*2.+(holes.y-.46)*.3)); float strand=smoothstep(.44+bare,.74+bare,torn.x*.5+holes.y*.25+lace.x*.25)*smoothstep(.34,.66,holes.x+(fine.y-.45)*.4); float shore=smoothstep(.05,.005,vPlace.w/vMatter.z)*smoothstep(.55,.8,r)*smoothstep(.36,.54,lace.y);
   float froth=clamp(vMatter.y*(strand*mix(.45,1.15,crest)+shore*1.1)*(1.-.75*throat),0.,.92); tone=mix(tone,vCore*(air*(.55+.5*max(dot(n,key),0.))+uFogSun*.3*lit.a*max(dot(n,key),0.)),froth); cover=max(cover,froth*smoothstep(0.,.02,vPlace.w));
