@@ -41,7 +41,7 @@ export class EffectFlames extends InstancedLayer<"iFrom" | "iTo" | "iLook" | "iC
   }
 
   raise({ shape, from, to, bornAt, lasts, tall, depth, fullness, seed, isCalm }: FireWall, { core, body }: FlameColors): number {
-    const room = tall * TONGUE_ROOM;
+    const room = tall * TONGUE_ROOM / FIRE_SHARE;
     return this.add({
       iFrom: [from.x, from.y, from.z, bornAt], iTo: [to.x, from.y + room, to.z, 0], iLook: [depth / 2, lasts, seed, (shape === "line" ? 4 : 6) + (isCalm ? 1 : 0)],
       iCore: [core.r, core.g, core.b, room * ROOT_SHARE], iBody: [body.r, body.g, body.b, fullness],
@@ -59,8 +59,10 @@ const PEAK_SHARE = 1.2;
 const PEAK_METERS = 0.35;
 /// Запас обʼєму над висотою стіни: без нього до tall не дістає жоден язик.
 const TONGUE_ROOM = 1.4;
+/// Решту обʼєму стіни над вогнем займає дим.
+const FIRE_SHARE = 0.625;
 /// Частка обʼєму стіни, де вогонь ще суцільний.
-const ROOT_SHARE = 0.4;
+const ROOT_SHARE = 0.25;
 const FIND_LICK = `float findLick(float room){ return max(room/${1 + PEAK_SHARE},room-${PEAK_METERS}); }`;
 
 const VERTEX = /* glsl */ `${FIND_LICK} uniform float uNow; attribute vec4 iFrom,iTo,iLook,iCore,iBody; varying vec3 vWorld; flat varying vec3 vFrom,vAxis,vSide,vCore,vBody; flat varying vec4 vShape,vTime; flat varying vec3 vFire;
@@ -71,7 +73,7 @@ void main(){
   /// Десятикутник описаний довкола кола, тож ніде не зрізає полумʼя.
   vWorld=iFrom.xyz+vAxis*((position.y+.5)*(len+lid*2.)-lid)+(front*position.x+vSide*position.z)*around*1.06;
   if(iLook.w>3.5){
-    vec2 run=way.xz; float isLine=1.-step(5.5,iLook.w), span=length(run)*mix(1.,.5,isLine), room=iLook.x+way.y*.2; vec2 foot=isLine>.5?clamp(position.xz*4.,-1.,1.)*vec2(room,span+room):position.xz*(span+room)*1.06;
+    vec2 run=way.xz; float isLine=1.-step(5.5,iLook.w), span=length(run)*mix(1.,.5,isLine), room=iLook.x+way.y*.125; vec2 foot=isLine>.5?clamp(position.xz*4.,-1.,1.)*vec2(room,span+room):position.xz*(span+room)*1.06;
     vAxis=vec3(0.,1.,0.); vSide=isLine>.5?vec3(run.x,0.,run.y)/max(length(run),.001):vec3(1.,0.,0.); vFrom=iFrom.xyz+vec3(run.x,0.,run.y)*.5*isLine; vShape=vec4(way.y,iLook.x,span,iLook.w);
     vWorld=vFrom+vAxis*((position.y+.5)*(way.y+.08)-.04)+cross(vAxis,vSide)*foot.x+vSide*foot.y;
     vec3 eye=cameraPosition-vFrom; vec2 near=vec2(dot(eye,vSide),dot(eye,cross(vAxis,vSide))); vFire.z=step(abs(eye.y-way.y*.5),way.y*.5+.04)*(isLine>.5?step(abs(near.x),span+room)*step(abs(near.y),room):step(length(near),span+room));
@@ -99,17 +101,22 @@ ${FIND_LICK}
 /// Вогонь на тілі: язики зростаються внизу, вище рідшають і рвуться; що далі від тіла, то вище відносить полумʼя.
 vec4 burnBody(vec3 p, vec3 d, float reach, float dust, float age){
   /// Високій стіні — більші язики: вона горить у своїх метрах, де менша за справжню.
-  float isWall=step(3.5,vShape.w), unit=mix(1.,pow(min(1.,1./vShape.x),.75),isWall), grown=mix(1.,smoothstep(-.06,.6,age)*(1.-.8*smoothstep(vTime.z-1.1,vTime.z,age)),isWall); p*=unit; reach*=unit;
-  float tall=vFire.x*unit*grown, room=(vShape.x-vFire.x)*unit*grown, high=findLick(room), girth=vShape.y*unit, span=vShape.z*unit, flow=age*(fract(vShape.w*.5)>.25?.35:1.), seed=vTime.w*9., swell=smoothstep(0.,mix(.45,.15,isWall),age)*(1.-smoothstep(vTime.z-.55,vTime.z,age));
+  float isWall=step(3.5,vShape.w), top=vShape.x*mix(1.,${FIRE_SHARE},isWall), dies=vTime.z-isWall, unit=mix(1.,pow(min(1.,1./top),.75),isWall), grown=mix(1.,smoothstep(-.06,.6,age)*(1.-.8*smoothstep(dies-1.1,dies,age)),isWall); p*=unit; reach*=unit;
+  float tall=vFire.x*unit*grown, room=(top-vFire.x)*unit*grown, high=findLick(room), girth=vShape.y*unit, span=vShape.z*unit, flow=age*(fract(vShape.w*.5)>.25?.35:1.), seed=vTime.w*9., swell=smoothstep(0.,mix(.45,.15,isWall),age)*(1.-smoothstep(dies-.55,dies,age)), crest=1.;
+  float smokes=isWall*smoothstep(.35,1.1,age)*(1.-smoothstep(dies+.2,vTime.z,age)); vec3 soot=mix(vec3(.085,.079,.073),vec3(.27,.25,.235),uDaylight);
   vec2 lean=(texture(uNoise,vec3(seed,flow*.3,.5)).rg-.5)*4.*(1.-.7*isWall); float stride=clamp(reach/float(STEPS),.02,mix(1e3,.045,isWall)), at=stride*dust, clear=1.; vec3 light=vec3(0.), deep=vBody*vBody*.6;
   for(int i=0;i<WALL_STEPS;i++){
-    if(at>reach||clear<.04||i>=STEPS&&isWall<.5) break; vec3 q=p+d*at; at+=stride*mix(1.,.4+float(i)*.05,isWall); float up=max(q.x-tall,0.)/high; q.yz-=lean*(up*up*.12+q.x*q.x*.03); float edge=high*mix(.48,.22,isWall), far=(isWall<.5?length(q.yz):vShape.w>5.5?abs(length(q.yz)-span):length(vec2(max(abs(q.y)-span,0.),q.z)))-girth;
-    if(isWall>.5){ far=max(far,-.19); at+=max(far-edge,0.)*.9; q.yz=mat2(.8507,.5257,-.5257,.8507)*q.yz; } if(far<-.2-girth*.6*min(up,1.)||far>edge) continue;
+    if(at>reach||clear<.04||i>=STEPS&&isWall<.5) break; vec3 q=p+d*at; at+=stride*mix(1.,.4+float(i)*.05,isWall); float up=max(q.x-tall,0.)/high; q.yz-=lean*(up*up*(1.-isWall)*.12+q.x*q.x*.03); float edge=high*mix(.48,.22,isWall), far=(isWall<.5?length(q.yz):vShape.w>5.5?abs(length(q.yz)-span):length(vec2(max(abs(q.y)-span,0.),q.z)))-girth;
+    if(isWall>.5){ far=max(far,-.19); at+=max(far-edge,0.)*.9; q.yz=mat2(.8507,.5257,-.5257,.8507)*q.yz;
+      crest=smoothstep(.34,.6,texture(uNoise,vec3(q.yz*.4+seed,flow*.07+q.x*.05)).r);
+      float rise=q.x/(vShape.x*unit), veil=smokes*smoothstep(.2*grown,.45*grown,rise)*(1.-smoothstep(.55,1.,rise));
+      if(veil>.01){ vec2 curl=texture(uNoise,vec3(q.yz*.42+seed*1.3,q.x*.3-flow*.28)).rg; float puff=smoothstep(.0,.3,curl.r*.7+curl.g*.45-.44-max(far,0.)*.8-.22*(1.-veil)+.06*crest), fog=1.-exp(-min(stride*(.4+float(i)*.05),.2)*puff*6.);
+        light+=clear*fog*(soot*(.25+1.5*smoothstep(.3,.7,curl.g))+vBody*swell*.2*(1.-smoothstep(.25,.6,rise))); clear*=1.-fog; } } if(far<-.2-girth*.6*min(up,1.)||far>edge) continue;
     /// Кожен язик має свій зріст, хилиться у свій бік і рветься вгорі; боки дихають хвилями, що біжать угору.
-    float climb=q.x-max(far,0.)*1.3; vec2 bend=texture(uNoise,vec3(q.yz*mix(1.1,.55,isWall),climb*.3-flow*.45+seed)).rg-.5; float peak=smoothstep(-.06,.12,bend.r), above=up/mix(mix(.4,.55,isWall),room/high,peak); if(above>1.) continue;
+    float climb=q.x-max(far,0.)*1.3; vec2 bend=texture(uNoise,vec3(q.yz*mix(1.1,.55,isWall),climb*.3-flow*.45+seed)).rg-.5; float peak=smoothstep(-.06,.12,bend.r), above=up/(mix(mix(.4,.55,isWall),room/high,peak)*mix(1.,.42+.58*crest,isWall)); if(above>1.) continue;
     float away=far+girth*.55*above*above-(bend.g+.03)*(.25+.6*high)*mix(1.,.55,isWall)*smoothstep(0.,.35,q.x), off=max(away,0.); vec2 side=q.yz+bend*(.08+.3*above)+seed;
     vec2 lick=texture(uNoise,vec3(side*1.35,climb*.46-flow*.8)).rg; float low=1.-smoothstep(-.06,.04+min(tall*.4,.3)*lick.r,q.x);
-    float body=lick.r*.74+lick.g*.26-.66-above*mix(.62,.46,peak)+peak*.1*smoothstep(0.,.3,up)-off/high*mix(1.5,.75,peak)*(1.+1.2*isWall)-.5*(1.-swell)+.16*(vFire.y-.7)-.35*low*(1.-isWall)+isWall*(.08-.1*min(q.x/max(tall,.01),1.)); if(body<=-.3) continue;
+    float body=lick.r*.74+lick.g*.26-.66-above*mix(.62,.46,peak)+peak*.1*smoothstep(0.,.3,up)-off/high*mix(1.5,.75,peak)*(1.+1.2*isWall)-.5*(1.-swell)+.16*(vFire.y-.7)-.35*low*(1.-isWall)+isWall*(.1-.1*min(q.x/max(tall,.01),1.)-.2*(1.-crest)); if(body<=-.3) continue;
     float torn=texture(uNoise,vec3(side*2.6,climb*1.2-flow*1.9)).g; body+=torn*.36; if(body<=0.) continue;
     float heart=smoothstep(.14,.46,body)*(1.-above*.75); vec3 glow=mix(mix(deep,vBody*1.4,smoothstep(.02,.24,body)),vCore*2.2,heart); float dense=1.-exp(-stride*smoothstep(0.,.14,body)*(5.+15.*heart));
     light+=clear*liftGlow(glow)*(.45+.9*torn)*dense; clear*=1.-dense*.8;
@@ -117,7 +124,7 @@ vec4 burnBody(vec3 p, vec3 d, float reach, float dust, float age){
   return vec4(light,1.-clear);
 }
 float findWallExit(vec3 p, vec3 d){
-  float room=vShape.y+vShape.x*.2, wide=vShape.z+room; vec2 way=max(abs(d.yz),1e-5), edge=(vec2(wide,room)-p.yz*sign(d.yz))/way; if(vShape.w<5.5) return min(edge.x,edge.y);
+  float room=vShape.y+vShape.x*.125, wide=vShape.z+room; vec2 way=max(abs(d.yz),1e-5), edge=(vec2(wide,room)-p.yz*sign(d.yz))/way; if(vShape.w<5.5) return min(edge.x,edge.y);
   float a=dot(way,way), b=dot(p.yz,d.yz); return (-b+sqrt(max(b*b-a*(dot(p.yz,p.yz)-wide*wide*1.13),0.)))/a;
 }
 void main(){
