@@ -16,7 +16,7 @@ export const paintRibbons: StepPainter<"ribbon"> = (step, show, seed) => findAnc
 
 const COURSES: Record<RibbonStep["course"], (step: RibbonStep, show: CastShow, anchor: Anchor, seed: number) => Painting[]> = { rings: paintCoils, spiral: paintCoils, front: paintFront, silk: paintSilk };
 
-/// «rings» на мапі — розірвані пориви на різній відстані: замкнені кола стосом читалися обручами.
+/// «rings» на мапі — розірвані пориви на різній відстані, «spiral» — лійка, що ширшає догори: кола стосом читалися обручами.
 /// Крізь вихор видно землю й речі в ньому: щільні смуги виглядали б залізними обручами.
 const SPIRAL_SHEER = 0.5;
 function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: number): Painting[] {
@@ -30,10 +30,10 @@ function paintCoils(step: RibbonStep, show: CastShow, anchor: Anchor, seed: numb
       stampSprite(ctx, findSprite("smoke", 0, listDust(palette)), { x: anchor.x + Math.cos(angle) * step.radius * far * scale, y: anchor.y + Math.sin(angle) * step.radius * far * scale - up * LIFT * scale, size: widenThin(ctx, 0.09 * scale, 5), alpha: alpha * 0.75 });
     }
     bands.forEach(({ share, turn, speed, wide }, index) => {
-      const late = isRings ? (1 - share) * step.opensMs * 0.5 : 0, grown = easeOut((ms - late) / step.opensMs), radius = step.radius * scale * (isRings ? 0.72 + 0.55 * share : 1), loops = (isRings ? 0.36 + 0.16 * (index % 2) : 1.9) * grown, from = turn + ms / 1000 * speed * FULL_TURN;
+      const late = isRings ? (1 - share) * step.opensMs * 0.5 : 0, grown = easeOut((ms - late) / step.opensMs), radius = step.radius * scale * (isRings ? 0.72 + 0.55 * share : 1), loops = (isRings ? 0.36 + 0.16 * (index % 2) : 0.7) * grown, from = turn + ms / 1000 * speed * FULL_TURN;
       if (grown <= 0) return;
       const points = Array.from({ length: PARTS + 1 }, (_, part) => {
-        const along = part / PARTS, angle = from + along * loops * FULL_TURN, up = (isRings ? share * grown : along * grown) * reach * scale, girth = radius * (1 + Math.sin(angle * 3 + index) * 0.035) * (isRings ? 0.88 + along * 0.24 : 0.8 + along * 0.3);
+        const along = part / PARTS, angle = from + along * loops * FULL_TURN, up = (isRings ? share * grown : along * grown) * reach * scale, girth = radius * (1 + Math.sin(angle * 3 + index) * 0.035) * (isRings ? 0.88 + along * 0.24 : (0.5 + along * 0.75) * (0.8 + share * 0.35));
         return { x: anchor.x + Math.cos(angle) * girth, y: anchor.y + Math.sin(angle) * girth - (up - reach * scale * 0.4) * LIFT, isNear: Math.sin(angle) > -0.25 };
       });
       for (const run of splitRuns(points, isNear)) drawBand(ctx, { points: run, wide: wide * scale * 0.8, tint, alpha: alpha * (isRings ? 1 : SPIRAL_SHEER) }, palette);

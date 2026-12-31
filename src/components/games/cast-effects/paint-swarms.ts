@@ -65,14 +65,32 @@ export const paintSwarms: StepPainter<"swarm"> = (step, show, seed) => findAncho
 });
 
 /// Уламки й пил різного розміру перекидаються в польоті: ребром тонкі, пласом широкі.
+const CHUNK: readonly (readonly [along: number, across: number])[] = [[-0.5, -0.1], [-0.18, -0.5], [0.34, -0.36], [0.5, 0.14], [0.06, 0.5], [-0.38, 0.28]];
+const CHUNK_FACET = CHUNK.slice(0, 4);
+
+/// Уламки й пил різного розміру перекидаються в польоті: гострі грудки, бо круглі риски читалися конфеті.
 function drawDebris(ctx: CanvasRenderingContext2D, placed: readonly Body[], long: number, ms: number, tint: string, trim: string): void {
   const tumbled = placed.map((body, index) => ({ ...body, angle: body.angle + Math.sin(ms / 160 + index * 1.7) * 1.2 }));
   DEBRIS_SIZES.forEach((size, kind) => {
-    const sized = tumbled.filter((_, index) => (index % 7 < 4 ? 0 : index % 7 < 6 ? 1 : 2) === kind), wide = long * size * (0.42 + kind * 0.08);
-    strokeBodies(ctx, sized, long * size, wide * 1.5, mixColors(tint, "#050302", 0.7), 0.9);
-    strokeBodies(ctx, sized, long * size * 0.8, wide, tint, 1);
-    strokeBodies(ctx, sized.filter((_, index) => Math.sin(ms / 110 + index * 2.3) > 0), long * size * 0.5, wide * 0.5, trim, 0.9);
+    const sized = tumbled.filter((_, index) => (index % 7 < 4 ? 0 : index % 7 < 6 ? 1 : 2) === kind), wide = long * size * (0.5 + kind * 0.08);
+    fillChunks(ctx, sized, CHUNK, long * size * 0.8, wide, mixColors(tint, "#050302", 0.7));
+    fillChunks(ctx, sized, CHUNK, long * size * 0.62, wide * 0.72, tint);
+    fillChunks(ctx, sized, CHUNK_FACET, long * size * 0.55, wide * 0.6, trim);
   });
+}
+
+function fillChunks(ctx: CanvasRenderingContext2D, bodies: readonly Body[], corners: typeof CHUNK, long: number, wide: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  bodies.forEach(({ x, y, height, angle }, index) => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)], up = y - height * LIFT * 0.5;
+    corners.forEach(([along, across], corner) => {
+      const jag = 0.7 + ((index * 7 + corner * 3) % 5) * 0.15, a = along * long * jag, b = across * wide * jag;
+      ctx[corner ? "lineTo" : "moveTo"](x + a * cos - b * sin, up + a * sin + b * cos);
+    });
+    ctx.closePath();
+  });
+  ctx.fill();
 }
 
 function strokeBodies(ctx: CanvasRenderingContext2D, bodies: readonly Body[], long: number, wide: number, color: string, alpha: number, turn = 0): void {

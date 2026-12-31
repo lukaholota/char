@@ -75,7 +75,14 @@ function fillBlade(ctx: CanvasRenderingContext2D, size: number, wide: number, an
 }
 
 const CHIP_SHAPES: Record<Exclude<Chip, "shard" | "blade" | "grain" | "leaf" | "petal" | "feather">, (ctx: CanvasRenderingContext2D, size: number) => void> = {
-  card: (ctx, size) => ctx.rect(-size * 0.5, -size * 0.34, size, size * 0.68),
+  card: (ctx, size) => {
+    ctx.moveTo(-size * 0.5, -size * 0.28);
+    ctx.quadraticCurveTo(-size * 0.05, -size * 0.46, size * 0.5, -size * 0.26);
+    ctx.lineTo(size * 0.42, size * 0.2);
+    ctx.quadraticCurveTo(size * 0.34, size * 0.36, size * 0.16, size * 0.33);
+    ctx.quadraticCurveTo(-size * 0.1, size * 0.18, -size * 0.44, size * 0.34);
+    ctx.closePath();
+  },
   coin: (ctx, size) => ctx.ellipse(0, 0, size * 0.45, size * 0.38, 0, 0, Math.PI * 2),
 };
 

@@ -76,14 +76,12 @@ const carveSpider = (ctx: Ctx, { stir }: BodyPose) => {
 };
 
 const carveSnake = (ctx: Ctx, { stir }: BodyPose) => {
-  /// Кільця лежать одне на одному, а голова здійнята й тягнеться вперед.
-  const coil = (from: number, to: number, reach: (share: number) => number): At[] => Array.from({ length: 13 }, (_, part) => { const share = part / 12, angle = mix(from, to, share); return [Math.cos(angle) * reach(share) - 0.14, Math.sin(angle) * reach(share)]; });
-  const low = coil(2.6 - 5.6, 2.6, (share) => 0.72 - share * 0.04), high = coil(2.6, 2.6 + 5.4, (share) => 0.5 - share * 0.16);
-  carveTube(ctx, [[-0.98, 0.3 + stir * 0.08], [-0.92, 0.1], ...low.slice(1)], [0.05, 0.25], 0.58);
-  carveTube(ctx, high, [0.25, 0.24], 0.78);
-  pressDark(ctx, () => { for (const [index, [x, y]] of [...bendPath(low), ...bendPath(high)].entries()) if (index % 9 === 4) carveDisc(ctx, [x, y], [0.05, 0.075], 0.3, Math.atan2(y, x + 0.14)); });
-  const last = high[high.length - 1], sway = stir * 0.16;
-  carveTube(ctx, [last, [last[0] + 0.24, last[1] * 0.2 - sway], [0.44, sway * 0.4], [0.66, sway]], [0.24, 0.17], 0.94);
+  /// Тіло йде хвилею: згорнуті кільця згори читалися підковами.
+  const spine: At[] = Array.from({ length: 19 }, (_, part) => { const share = part / 18; return [mix(-0.96, 0.46, share), Math.sin(share * 9.6 - 1.2 + stir * 0.9) * 0.36 * (1 - share * 0.6)]; });
+  carveTube(ctx, spine, [0.04, 0.23], 0.78);
+  pressDark(ctx, () => { for (const [index, [x, y]] of bendPath(spine).entries()) if (index % 11 === 5) carveDisc(ctx, [x, y], [0.06, 0.06], 0.3, 0); });
+  const neck = spine[spine.length - 1], sway = stir * 0.16;
+  carveTube(ctx, [neck, [0.56, neck[1] * 0.4 + sway * 0.4], [0.66, sway]], [0.22, 0.17], 0.94);
   carveMound(ctx, [0.72, sway], [0.2, 0.155], 1);
   carveTube(ctx, [[0.88, sway], [0.93, sway], [0.97, sway + 0.05]], [0.022, 0.012], 0.9);
   carveTube(ctx, [[0.88, sway], [0.93, sway], [0.97, sway - 0.05]], [0.022, 0.012], 0.9);
@@ -317,7 +315,7 @@ const carveLids = (ctx: Ctx, { stir, open }: BodyPose) => {
 export const BODY_SHAPES: Record<BeastForm | LimbForm, BodyShape> = {
   bear: { span: 1.5, eyes: [[0.72, -0.1], [0.72, 0.1]], isFurry: true, carve: carveBear }, wolf: { span: 1.9, eyes: [[0.63, -0.075], [0.63, 0.075]], isFurry: true, carve: carveWolf },
   rat: { span: 2.2, eyes: [[0.56, -0.075], [0.56, 0.075]], isFurry: true, carve: carveRat }, spider: { span: 2.3, eyes: [[0.27, -0.05], [0.27, 0.05], [0.24, -0.1], [0.24, 0.1]], carve: carveSpider },
-  snake: { span: 1.8, eyes: [[0.79, -0.08], [0.79, 0.08]], carve: carveSnake }, ooze: { span: 1.9, eyes: [], carve: carveOoze }, drake: { span: 2.6, eyes: [[0.79, -0.06], [0.79, 0.06]], carve: carveDrake },
+  snake: { span: 1.3, eyes: [[0.79, -0.08], [0.79, 0.08]], carve: carveSnake }, ooze: { span: 1.9, eyes: [], carve: carveOoze }, drake: { span: 2.6, eyes: [[0.79, -0.06], [0.79, 0.06]], carve: carveDrake },
   imp: { span: 1.9, eyes: [[0.3, -0.06], [0.3, 0.06]], carve: carveImp }, ogre: { span: 1.05, eyes: [[0.3, -0.05], [0.3, 0.05]], carve: carveOgre }, myconid: { span: 1.2, eyes: [], carve: carveMyconid }, beholder: { span: 1.5, eyes: [], carve: carveBeholder },
   palm: { span: 1.15, eyes: [], carve: carveOpenHand }, fist: { span: 1.25, eyes: [], carve: carveOpenHand }, grasp: { span: 1.5, eyes: [], carve: carveGrasp }, wings: { span: 1.15, eyes: [], carve: carveWings }, jaw: { span: 1.3, eyes: [], carve: carveJaws }, eye: { span: 1.5, eyes: [], carve: carveLids },
   claw: { span: 1.5, eyes: [], carve: carveClaw }, tentacles: { span: 1.6, eyes: [], carve: carveTentacles }, sword: { span: 1.35, eyes: [], carve: carveSword }, worm: { span: 1.55, eyes: [], carve: carveWorm }, dryad: { span: 1.9, eyes: [], carve: carveDryad }, fey: { span: 1.45, eyes: [[0.35, -0.05], [0.35, 0.05]], carve: carveFey },

@@ -458,20 +458,24 @@ function growVines(field: CastField, step: StepOf<"strands">, palette: EffectPal
   const isThorny = step.form === "thorns", count = Math.min(step.amount, isThorny ? 90 : 64);
   const vines = scatterField(step.within ? { ...field, shape: "circle", centre: field.centre, meters: Math.min(field.meters, step.within) } : field, count, random, 0.6).map((spot) => {
     let angle = random() * Math.PI * 2;
-    const bend = (random() - 0.5) * 0.9, length = isThorny ? 0.7 + random() * 0.7 : 1 + random() * 1.3, points: Spot[] = [spot];
+    const bend = (random() - 0.5) * (isThorny ? 1.9 : 0.9), length = isThorny ? 1.7 + random() * 1.1 : 1 + random() * 1.3, points: Spot[] = [spot];
     for (let step = 0; step < 9; step++) {
       const last = points[points.length - 1];
       angle += bend * 0.6 + (random() - 0.5) * 0.5;
       points.push({ x: last.x + Math.cos(angle) * length / 9, y: last.y + Math.sin(angle) * length / 9 });
     }
-    return { points, bornAt: 700 * findFrontTime(spot.share) + random() * 200, buds: [2, 4, 6, 8].map((at) => ({ ...points[at], angle: random() * 6.3, size: isThorny ? 0.2 : 0.17 + random() * 0.15, bornAt: at * 55 })) };
+    /// Колючка стирчить убік від пагона, листок лягає як хоче.
+    const findBudAngle = (at: number) => (isThorny ? Math.atan2(points[at + 1].y - points[at].y, points[at + 1].x - points[at].x) + (at % 4 ? 1.1 : -1.1) : random() * 6.3);
+    return { points, bornAt: 700 * findFrontTime(spot.share) + random() * 200, buds: [2, 4, 6, 8].map((at) => ({ ...points[at], angle: findBudAngle(at), size: isThorny ? 0.14 : 0.17 + random() * 0.15, bornAt: at * 55 })) };
   });
   /// До кінчика пагін тоншає.
   const stems = vines.map(({ points, bornAt }) => ({ points: points.slice(0, 6), bornAt }));
+  /// Терен тонший за лозу: товсті короткі пагони читалися ковбасками.
+  const girth = step.width * (isThorny ? 0.4 : 1);
   return (ctx, ms) => {
     const kept = smooth(step.lasts, step.lasts - 700, ms);
-    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", step.width * 2.2, 4, 0.26 * kept], [palette.dark, step.width * 1.1, 2.4, kept], [mixColors(palette.edge, palette.body, 0.5), step.width * 0.7, 1.4, kept]]);
-    strokeGrown(ctx, stems, ms, 650, [[palette.dark, step.width * 1.9, 3.4, kept], [palette.edge, step.width * 1.3, 2.2, kept], [mixColors(palette.body, palette.core, 0.6), step.width * 0.45, 0.9, 0.9 * kept]]);
+    strokeGrown(ctx, vines, ms, 650, [["#0c0a06", girth * 2.2, 4, 0.26 * kept], [palette.dark, girth * 1.1, 2.4, kept], [mixColors(palette.edge, palette.body, 0.5), girth * 0.7, 1.4, kept]]);
+    strokeGrown(ctx, stems, ms, 650, [[palette.dark, girth * 1.9, 3.4, kept], [palette.edge, girth * 1.3, 2.2, kept], [mixColors(palette.body, palette.core, 0.6), girth * 0.45, 0.9, (isThorny ? 0.3 : 0.9) * kept]]);
     for (const { buds, bornAt } of vines) for (const bud of buds) {
       const grown = easeOut((ms - bornAt - bud.bornAt) / 260);
       if (grown <= 0) continue;
