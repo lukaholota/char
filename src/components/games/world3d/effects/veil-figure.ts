@@ -1,14 +1,17 @@
 import { Color, CustomBlending, DataTexture, InstancedBufferGeometry, MathUtils, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SkinnedMesh, Texture, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Object3D } from "three";
 import type { EffectPalette, SkinStep, VeilStep } from "@/rules/world3d/spells/effect-steps";
 import { COSTUME_KINDS } from "../hero/costume-material";
+import type { HairTone } from "../hero/strand-hair";
 import { SKIN_FRAGMENT } from "./skin-paint";
 
 const HAIR_HIDES_AT = 0.9;
 const METALS = ["brass", "steel", "mail"].map((kind) => COSTUME_KINDS.indexOf(kind as (typeof COSTUME_KINDS)[number]));
 /// Порядок збігається з номерами у skin-paint.ts.
-const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold", "scales"] as const;
+const PAINTS = ["rust", "veins", "skin", "stone", "bark", "metal", "sores", "blindfold", "scales", "aged", "flush"] as const;
 const COURSES: readonly SkinStep["course"][] = ["spots", "up", "down", "hand"];
 export type SkinChange = { step: Pick<SkinStep, "pattern" | "matter" | "course" | "on" | "cover" | "glow">; seed: number; isCalm: boolean; uniforms: Record<string, IUniform> };
+/// Волосся накладки не має, тож від старості сивіє сама його барва.
+const HAIR_GREYS = 0.6;
 const COATS: readonly VeilStep["coat"][] = ["hot", "rime"];
 
 /// Друга шкіра поверх фігури: пелена проходить знизу вгору, тіло під нею зникає, лишається тонкий контур.
@@ -63,10 +66,16 @@ export class VeilFigure {
     this.uniforms.uLeft.value = left;
     this.coverNew();
     this.skins.forEach((skin, part) => { if (skin) skin.visible = part.visible; });
+    if (this.change?.step.matter === "aged") this.fadeHair(HAIR_GREYS * spread * left);
+  }
+
+  private fadeHair(share: number) {
+    this.skins.forEach((_, part) => (part.userData.tones as HairTone[] | undefined)?.forEach(({ now, own }) => now.copy(own).lerp(this.uniforms.uCore.value, share)));
   }
 
   /// Тіло знову видно, а готова програма відеокарти лишається для наступної пелени.
   lift() {
+    if (this.change?.step.matter === "aged") this.fadeHair(0);
     this.skins.forEach((skin, part) => {
       part.layers.set(0);
       skin?.removeFromParent();
