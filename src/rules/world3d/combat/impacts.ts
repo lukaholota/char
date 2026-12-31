@@ -105,4 +105,18 @@ export function readBlow(at: number, stopSeconds: number): { isFrozen: boolean; 
   };
 }
 
+const RISE_SECONDS = 0.9;
+const DROP_SECONDS = 0.45;
+
+/// На яку частку висоти чари тримають тіло через at секунд: плавно підіймають, гойдають і відпускають, а падає воно дедалі швидше.
+export function readLift(at: number, seconds: number): { share: number; isOver: boolean } {
+  const isOver = at >= seconds;
+  if (isOver) return { share: 0, isOver };
+  const drop = Math.min(DROP_SECONDS, seconds / 3);
+  const rise = Math.min(RISE_SECONDS, seconds / 3);
+  const climbed = Math.min(1, at / rise);
+  const fallen = Math.max(0, (at - (seconds - drop)) / drop);
+  return { share: climbed * climbed * (3 - 2 * climbed) * (1 - fallen ** 2) * (1 - 0.06 * climbed * (1 - Math.cos(at * 2.4))), isOver };
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

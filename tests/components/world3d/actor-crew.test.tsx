@@ -69,6 +69,22 @@ function openCrew(view: WorldActorView, settle = async () => {}, thrift = 0, spa
   return { crew, scene, wake, readFigure, follow, refreshAround, stage };
 }
 
+it("чари підіймають саму фігуру, а її місце на полі лишається; під кінець вона знов на землі", () => {
+  const { crew, readFigure } = openCrew(buildView());
+  const step = (seconds: number) => crew.update(seconds, new PerspectiveCamera(), 0, { width: 100, height: 100 }, new Vector3());
+  const readHeight = () => readFigure().update.mock.lastCall![0].spot.y;
+  step(0);
+  crew.raise("creature:1", 1, 3);
+  step(1.5);
+  expect(step(0)).toBe(true);
+  expect(readHeight()).toBeGreaterThan(0.8);
+  expect(crew.find("creature:1")!.spot.y).toBe(0);
+  step(1.5);
+  step(0);
+  expect(step(0)).toBe(false);
+  expect(readHeight()).toBe(0);
+});
+
 it("тінь від ліхтарів оновлює той, хто йде, — і де був, і де став, а під час удару — всі", () => {
   const move = { points: [[0, 0, 0], [3000, 0, 0]], durationMs: 1000, ageMs: 0, mode: "walk" } as unknown as WorldActorMove;
   const { crew, refreshAround } = openCrew(buildView({ at: [3000, 0, 0], move }));
