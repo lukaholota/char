@@ -1,6 +1,6 @@
 import type { EffectPresentation } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, figure, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildSummon, buildZone, burst, circle, drawStrands, fly, FLAME, FOREST, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
@@ -66,10 +66,15 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("necrotic-hit", "targets", 0.55)]),
   "find-familiar": buildSummon(ARCANE, 0.9, 3, "arcane-hit"),
   "conjure-animals": buildSummon(FOREST, 1.7, 4, "spirits-rise", [leave("roots", "center", 2.2, 3600, 800)]),
-  "spiritual-weapon": present("summon", paint("#eafffb", "#39d9c0", "#12806f", "#06201c"), [
-    gather(0.18, 18), circle("sigil", "center", 0.62, 4, 2, 2600), figure("sword", "center", 0.75, 2400, { motion: "swing", stands: "chest" }),
-    { kind: "slash", from: "impact", at: 700, lasts: 700, form: "cut", size: 1, when: "hit" }, lightUp("center", 2, 5, 1400),
-  ], [say("radiant-hit", "center", 0.65)]),
+  "spiritual-weapon": present("summon", paint("#eafffb", "#3cd4bc", "#15806e", "#06201c"), [
+    gather(0.18, 18),
+    prop("hammer", "glass", "center", "chest", 1.1, 900, { motion: "open", opensMs: 450, glow: 0.7, trim: "core" }),
+    onHit(prop("hammer", "glass", "targets", "body", 1.15, 1200, { at: 850, motion: "fall", opensMs: 300, points: "down", glow: 0.7, trim: "core", ends: "break" })),
+    burst("targets", "ball", 30, 2.4, { at: 1150, lasts: 900, pull: 1, size: 0.024, tint: "core" }),
+    { kind: "slash", from: "impact", at: 1150, lasts: 500, form: "cut", size: 1, when: "hit" },
+    react("flinch", 1, 300, { at: 1150 }),
+    lightUp("targets", 2.6, 4, 600, { at: 1150, when: "hit" }),
+  ], [say("radiant-hit", "center", 0.5), say("blunt-hit", "targets", 0.6, { at: 1150, when: "hit" })]),
   "thunderwave": present("burst", THUNDER, [
     gather(0.2, 16),
     { ...wind("front", "source", 2, 4.6, 0.4, 1150, { opensMs: 700, to: 1.15 }), tint: "body" },

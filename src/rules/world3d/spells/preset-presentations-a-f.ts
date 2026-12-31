@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildZone, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss } from "./presentation-parts";
+import { buildZone, burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react } from "./presentation-parts";
 
 const EXILE = paint("#eaf0ff", "#7f8fd8", "#3c3f9a", "#0b0c20");
 
@@ -45,8 +45,11 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
     ...[0, 260, 520].map((at) => ({ ...leave("ring", "targets", 1.4, 700), at })), toss("grain", "targets", "rise", 90, 2.1, 0.06, { lasts: 1900, pull: 0.4, tint: "body" }), puff("glow", "targets", 0.8, 1900, 700, { swirl: 0.8, strength: 0.7 }),
     burst("targets", "inward", 40, 1.5, { lasts: 900, pull: 0, tint: "core" }), lightUp("targets", 1.6, 5, 1200),
   ]),
-  "fly": enchant(paint("#ffffff", "#bcd8f4", "#6f9fd4", "#22334a"), [say("mist-out", "targets", 0.5), say("step-grass", "targets", 0.3, { at: 200 })], [
-    figure("wings", "targets", 1, 3000), toss("feather", "targets", "rise", 14, 1.4, 0.13, { lasts: 2600, pull: 0.5 }), leave("blown", "targets", 1.3, 2600, 260),
+  "fly": enchant(paint("#ffffff", "#c4ddf6", "#6f9fd4", "#22334a"), [say("mist-out", "targets", 0.5), say("step-grass", "targets", 0.3, { at: 200 })], [
+    wind("spiral", "targets", 3, 0.6, 0.11, 2900, { to: 1.1, turns: 1, opensMs: 800, tint: "body" }),
+    react("lift", 0.85, 2700, { at: 300 }),
+    toss("grain", "targets", "fan", 28, 3.2, 0.045, { at: 250, lasts: 900, pull: 8, tint: "dark" }),
+    leave("blown", "targets", 1.3, 2600, 260),
   ]),
   /// Клітка впала й стоїть: ґрати 10 футів завширшки.
   "forcecage": buildZone(paint("#f4f6ff", "#a79bff", "#5b46d8", "#161233"), "shield-block", [
