@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildZone, burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react } from "./presentation-parts";
+import { buildZone, burst, circle, enchant, figure, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, react, thread } from "./presentation-parts";
 
 const EXILE = paint("#eaf0ff", "#7f8fd8", "#3c3f9a", "#0b0c20");
 
@@ -23,7 +23,10 @@ export const PRESET_SPELLS_A_F: Readonly<Record<string, EffectPresentation>> = {
   ], [say("blade-swing", "source", 0.5, { from: "start", at: 60 }), say("blade-hit", "targets", 0.6, { when: "hit" }), say("thunder-hit", "targets", 0.7, { at: 140, when: "hit" })]),
   /// Пісковий годинник: закляття чекає свого часу.
   "contingency": enchant(paint("#fff3c8", "#e0b04a", "#4a3f9a", "#1a1430"), [say("weave-hold", "source", 0.45), say("ice-settle", "source", 0.3, { at: 500 })], [
-    figure("hourglass", "source", 0.42, 3000), burst("source", "swirl", 16, 0.8, { lasts: 2200, pull: -0.2, size: 0.022, tint: "core" }), leave("pool", "source", 0.9, 2600, 700),
+    thread("knot", "source", 3, 0.012, 2300, { radius: 0.17, glow: 1.2, opensMs: 600, motion: "tighten" }),
+    burst("source", "ball", 14, 0.3, { at: 700, lasts: 1500, pull: 0, size: 0.018, tint: "core" }),
+    lightUp("source", 1.8, 1.8, 400, { at: 1900 }),
+    react("flinch", 0.3, 250, { at: 2000 }),
   ]),
   /// Хвиля пізнання розходиться підлогою, а порошинки зависають там, де є магія.
   "detect-magic": enchant(paint("#f0fbff", "#79c9d8", "#8a6ad8", "#16283a"), [say("weave-hum", "source", 0.45), say("arcane-gather", "source", 0.35, { at: 200 })], [

@@ -57,10 +57,12 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     lightUp("targets", 1.8, 2, 320, { at: 320 }),
   ]),
   "corrupted-cure": enchant(paint("#fff0a0", "#f0a800", "#6418a8", "#190628"), [say("heal-breath", "targets", 0.5), say("necrotic-hit", "targets", 0.45, { at: 700 })], [
-    figure("cross", "targets", 0.55, 2600, { stands: "chest" }), circle("palm", "targets", 0.5, 4, 2, 2600), { kind: "seam", from: "impact", at: 150, lasts: 2400 },
-    { kind: "slash", from: "impact", at: 800, lasts: 1900, form: "arcs", size: 0.75 },
-    { ...leave("cracks", "targets", 1.4, 2600, 900), at: 800 },
-    burst("targets", "fan", 18, 1.6, { at: 800, lasts: 1400, pull: 4, size: 0.05, tint: "edge" }),
+    puff("glow", "targets", 0.55, 1100, 250, { strength: 0.6 }),
+    burst("targets", "inward", 24, 1.3, { lasts: 700, pull: 0, size: 0.03, tint: "body" }),
+    lightUp("targets", 2.2, 2.4, 700),
+    overgrow("veins", "body", 0.75, 2300, { at: 800, opensMs: 1200, glow: 0.9 }),
+    react("flinch", 0.6, 300, { at: 850 }),
+    react("shake", 0.5, 800, { at: 1300 }),
   ], "curse"),
   "crown-of-madness": afflict(paint("#ffd8f4", "#d0409a", "#8c2470", "#1c0420"), [say("psychic-hit", "targets", 0.65), say("weave-hum", "targets", 0.35, { at: 450 })], [
     tie(0.045, 1000), toss("shard", "targets", "inward", 26, 1.6, 0.08, { lasts: 850, pull: 0, tint: "edge" }),
