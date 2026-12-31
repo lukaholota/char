@@ -176,7 +176,6 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(leave("blown", "targets", 1.1, 1600, 180)),
   ], [say("blade-hit", "targets", 0.7, { when: "hit" })]),
   "toxic-barrage": buildShot(paint("#eaffb0", "#6ab81c", "#2f6a2a", "#0c1c08"), fly("straight", "drops", 0.17, 520, 22, { gapMs: 240 }), "mist-out", [
-    ...[100, 450, 800].map((at, node) => pour("crown", "source", 3 + node, 0.22 + node * 0.07, 600, { from: "start", at, on: node === 1 ? "head" : "shoulders", clear: 0.1, foam: 0.8, glow: 0.3 })),
     ...[120, 260, 400].map((at) => fly("straight", "drops", 0.11, 420, 20, { at })),
     onHit(puff("mist", "targets", 0.8, 1300, 180, { strength: 0.7 })),
     onHit(toss("grain", "targets", "fan", 22, 2.8, 0.08, { tint: "body", lasts: 900, pull: 9 })),

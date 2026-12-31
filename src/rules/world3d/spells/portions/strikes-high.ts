@@ -168,7 +168,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(drape("murk", "upright", "targets", 1.1, 2.4, 3300, { at: 100, motion: "close", count: 6, radius: 0.95, bend: 0.6, tint: "edge", trim: "body", opacity: 0.5 })),
     ...([[0.95, 0.35, -1.2], [-0.95, 0.35, 1.2], [0.6, -0.5, -2.3], [-0.6, -0.5, 2.3]] as const).map(([aside, ahead, turn], index) =>
       onHit(limb("grasp", "smoke", "targets", 1.1, 2500 - index * 120, { at: 500 + index * 120, aside, ahead, turn, rise: 0.6, opensMs: 800, glow: 0.6 }))),
-    onHit(prop("thorn", "shadow", "targets", "body", 0.55, 2600, { at: 700, count: 12, radius: 0.75, points: "in", motion: "close", opensMs: 800, ends: "break", tint: "body", trim: "core", glow: 0.4 })),
+    onHit(prop("thorn", "shadow", "targets", "body", 0.55, 2600, { at: 700, count: 9, radius: 0.75, tall: 1.2, points: "in", motion: "close", opensMs: 800, ends: "break", tint: "body", trim: "core", glow: 0.4 })),
     drape("murk", "upright", "targets", 1.1, 2.2, 1100, { motion: "close", count: 3, radius: 1.4, tint: "edge", trim: "body", opacity: 0.45, when: "miss" }),
     onHit(react("freeze", 0.6, 2400, { at: 700 })),
     onHit(react("shake", 0.4, 900, { at: 1600 })),
@@ -221,7 +221,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ...[0, 160, 320, 480, 640].map((at) => fly("arc", "drops", 0.14, 420, 9, { at })),
     ...[200, 600, 1000].map((at) => toss("grain", "source", "cone", 22, 4, 0.06, { from: "start", at, lasts: 800, pull: 8, tint: at === 600 ? "edge" : "core" })),
     onHit(pour("crown", "targets", 7, 0.3, 600, { at: 100, on: "body", clear: 0, foam: 0.6 })),
-    onHit(prop("thorn", "bone", "targets", "body", 0.24, 2500, { at: 300, count: 9, radius: 0.26, lift: 0.15, points: "out", motion: "tremble", ends: "melt", tint: "body", trim: "edge", glow: 0.4, opensMs: 700 })),
+    onHit(prop("thorn", "bone", "targets", "body", 0.24, 2500, { at: 300, count: 7, radius: 0.26, tall: 0.8, lift: 0.15, points: "out", motion: "tremble", ends: "melt", tint: "body", trim: "edge", glow: 0.4, opensMs: 700 })),
     onHit(overgrow("islands", "body", 0.31, 2100, { at: 300, course: "spots", glow: 0.8 })),
     onHit(pour("runs", "targets", 8, 0.025, 2200, { at: 400, on: "body", clear: 0, foam: 0.4, opensMs: 1000 })),
     ...[150, 700, 1300].map((at) => onHit(react("flinch", 0.8, 400, { at }))),

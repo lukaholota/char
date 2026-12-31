@@ -40,7 +40,6 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     toss("blade", "center", "cone", 70, 14, 0.3, { at: 800, opensMs: 600, lasts: 1900, tint: "core" }),
     toss("shard", "center", "cone", 70, 14, 0.2, { at: 950, opensMs: 600, lasts: 1900 }),
     burst("center", "cone", 50, 14, { at: 800, opensMs: 550, lasts: 1200, size: 0.05, tint: "core" }),
-    prop("arrow", "wood", "center", "ground", 0.9, 2600, { at: 1200, count: 13, radius: 1.9, points: "down", opensMs: 250, ends: "melt", tint: "body", trim: "core" }),
     toss("blade", "center", "cone", 24, 12, 0.24, { at: 1700, opensMs: 500, lasts: 1400, tint: "body" }),
     leave("blown", "center", null, 2600, 700),
     onHit({ kind: "slash", from: "impact", at: 1100, lasts: 500, form: "thrust", size: 0.7 }),
