@@ -1,0 +1,40 @@
+import { Vector3 } from "three";
+import type { RibbonStep, SwarmStep } from "@/rules/world3d/spells/effect-steps";
+import { findFieldReach } from "../spell-field";
+import type { EffectShow, EffectStage } from "./effect-stage";
+import { listSpots } from "./stage-spots";
+
+const TOUCH_METERS = 0.9;
+
+/// shortcut: рій не знає стін усередині зони, поки він кружляє лише на відкритому; з мапою досяжності — коли зону почнуть ставити впритул до стіни.
+export function releaseSwarm(stage: EffectStage, show: EffectShow, step: SwarmStep) {
+  const { roll, colors, volume, towards, isCalm } = show;
+  const radius = step.meters ?? (volume ? findFieldReach(volume) : TOUCH_METERS);
+  for (const { at, when } of listSpots(show, step)) {
+    const floor = stage.findFloor(at);
+    const gust = step.course === "pass" ? new Vector3(towards.x, 0, towards.z).normalize() : null;
+    for (let index = 0; index < step.amount; index += 1) stage.swarms.release({
+      at: floor, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.01 : step.opensMs / 1000, form: step.form, size: step.size, seed: roll(), radius, height: step.height, whirl: index % step.whirls, whirls: step.whirls, gust, tint: colors[step.tint], trim: colors[step.trim],
+    });
+  }
+}
+
+export function windRibbons(stage: EffectStage, show: EffectShow, step: RibbonStep) {
+  const { roll, colors, isCalm } = show;
+  const [lasts, opens] = [step.lasts / 1000, isCalm ? 0.01 : step.opensMs / 1000];
+  for (const { at, when } of listSpots(show, step)) {
+    const actor = step.place === "center" ? null : stage.findActor(at);
+    const feet = actor?.spot ?? stage.findFloor(at);
+    const reach = step.to * (actor?.figure.height ?? 1.8);
+    const isRings = step.course === "rings";
+    const bands = Array.from({ length: step.count }, (_, index) => {
+      const share = (index + 1) / step.count;
+      const late = isCalm || !isRings ? 0 : (1 - share) * opens * 0.5;
+      return stage.bands.wind({
+        at: feet, bornAt: when + late, lasts: lasts - late, opens, radius: step.radius * (isRings ? 0.74 + 0.26 * share : 1), width: step.width * (0.8 + roll() * 0.4),
+        rise: isRings ? reach * share : 0, climb: isRings ? 0 : reach, turns: step.turns * (0.85 + roll() * 0.3), loops: isRings ? 0.86 : 1.9, seed: (index + roll() * 0.4) / step.count, tint: colors[step.tint],
+      });
+    });
+    if (actor) stage.follow({ until: when + lasts, step: () => bands.forEach((band) => stage.bands.move(band, "iFrom", actor.spot.x, actor.spot.y, actor.spot.z)) });
+  }
+}

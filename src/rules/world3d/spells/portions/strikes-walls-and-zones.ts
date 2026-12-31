@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "../effect-steps";
-import { burst, buildFan, buildShot, buildZone, figure, fly, leave, onHit, paint, puff, say, toss } from "../presentation-parts";
+import { burst, buildFan, buildShot, buildZone, figure, fly, leave, onHit, paint, puff, say, toss, prop, react, wind } from "../presentation-parts";
 
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
@@ -44,11 +44,11 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
     onHit({ kind: "slash", from: "impact", at: 1350, lasts: 500, form: "thrust", size: 0.55 }),
   ]),
   "cloud-of-daggers": buildZone(KNIVES, "blade-swing", [
-    figure("daggers", "center", 1.1, 4600),
-    { kind: "vortex", from: "impact", at: 0, lasts: 3200, place: "center", turn: 1 },
-    burst("center", "swirl", 70, 3.4, { lasts: 4000, pull: 0, size: 0.016, tint: "core" }),
-    onHit({ kind: "slash", from: "impact", at: 300, lasts: 420, form: "cut", size: 0.6 }),
-    onHit({ kind: "slash", from: "impact", at: 750, lasts: 420, form: "cut", size: 0.6 }),
+    wind("spiral", "center", 4, 0.95, 0.16, 3800, { to: 1, turns: 1.1, opensMs: 500 }),
+    prop("dagger", "metal", "center", "body", 0.68, 3600, { at: 250, count: 16, radius: 0.95, tall: 1.5, turns: 1.1, isCrossed: true, points: "along", opensMs: 500 }),
+    burst("center", "swirl", 40, 3.4, { lasts: 3600, pull: 0, size: 0.014, tint: "core" }),
+    onHit(burst("targets", "fan", 16, 3, { at: 500, lasts: 320, size: 0.014, tint: "core" })),
+    react("flinch", 0.5, 300, { at: 500 }),
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
     figure("knot", "center", 1.5, 5200, { stands: "floor", motion: "turn" }),

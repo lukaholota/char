@@ -9,8 +9,12 @@ import { growCrystals } from "./stage-crystals";
 import { drawFigure } from "./stage-figures";
 import { blowStream, burnTongues } from "./stage-flames";
 import { growPlants } from "./stage-plants";
+import { fastenPlates } from "./stage-plates";
+import { placeProps } from "./stage-props";
+import { startleBody } from "./stage-reactions";
 import { changeSkin } from "./stage-skins";
 import { listSpots } from "./stage-spots";
+import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
 import { drawSlash } from "./stage-strikes";
 
@@ -21,6 +25,7 @@ const BUILDERS: Builders = {
   gather: gatherPower, flight: launchFlight, cloud: openCloud, sparks: scatterSparks, wash: washSurfaces, flash: lightFlash,
   beam: strikeBeam, crystals: growCrystals, vortex: turnVortex, facet: raiseFacet, weave: weaveRings, seam: sewSeam, slash: drawSlash, spirits: raiseSpirits, syllables: breakSyllables, veil: dropVeil, circles: drawCircles, strands: growStrands, figure: drawFigure,
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
+  prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {

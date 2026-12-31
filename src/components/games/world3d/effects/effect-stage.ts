@@ -6,6 +6,7 @@ import type { WorldBase } from "../session/world-extension";
 import type { CrewActor } from "../actors/actor-crew";
 import { ReachMap, toMeters } from "../spell-field";
 import { EffectClock } from "./effect-clock";
+import { EffectBands } from "./effect-bands";
 import { EffectClouds } from "./effect-clouds";
 import { EffectCrystals } from "./effect-crystals";
 import type { EffectCue, EffectTarget } from "./effect-cue";
@@ -14,10 +15,12 @@ import { EffectFlash } from "./effect-flash";
 import { paintEffectNoise } from "./effect-noise";
 import { EffectGhosts } from "./effect-ghosts";
 import { EffectPlants } from "./effect-plants";
+import { EffectProps } from "./effect-props";
 import { EffectRibbons } from "./effect-ribbons";
 import { EffectSparks } from "./effect-sparks";
 import { EffectSpirits } from "./effect-spirits";
 import { EffectSurfaces } from "./effect-surfaces";
+import { EffectSwarms } from "./effect-swarms";
 import { EffectWard } from "./effect-ward";
 import { EffectWashes } from "./effect-washes";
 import { EffectWords } from "./effect-words";
@@ -56,6 +59,9 @@ export class EffectStage {
   readonly spirits: EffectSpirits;
   readonly ghosts: EffectGhosts;
   readonly words: EffectWords;
+  readonly props: EffectProps;
+  readonly swarms: EffectSwarms;
+  readonly bands: EffectBands;
   readonly noise = paintEffectNoise();
   private readonly reaches: { map: ReachMap; until: number }[] = [];
   private readonly flashReaches = Array.from({ length: FLASH_MAPS }, () => ({ map: new ReachMap(48, 24), at: null as Vector3 | null, meters: 0 }));
@@ -91,8 +97,11 @@ export class EffectStage {
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);
     this.words = new EffectWords(this.clock);
+    this.props = new EffectProps(this.clock, shared, this.depth, this.noise);
+    this.swarms = new EffectSwarms(this.clock, shared, this.depth, this.noise);
+    this.bands = new EffectBands(this.clock, shared, this.depth, this.noise);
     this.depth.mesh.visible = false;
-    this.cold = [...this.listPools().flatMap((pool) => pool.meshes.map((mesh) => [mesh])), [...this.washes.meshes], [...this.clouds.meshes]];
+    this.cold = [...this.listPools().flatMap((pool) => ("groups" in pool ? pool.groups : pool.meshes.map((mesh): Mesh[] => [mesh]))), [...this.washes.meshes], [...this.clouds.meshes]];
     scene.add(...this.listMeshes(), this.veilSample.root);
   }
 
@@ -291,7 +300,7 @@ export class EffectStage {
   }
 
   private listPools() {
-    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words];
+    return [this.sparks, this.ribbons, this.crystals, this.plants, this.flames, this.surfaces, this.ward, this.spirits, this.ghosts, this.words, this.props, this.swarms, this.bands];
   }
 
   private listMeshes() {

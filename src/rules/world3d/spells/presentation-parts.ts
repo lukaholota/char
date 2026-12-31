@@ -1,4 +1,4 @@
-import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, SparksStep, SkinStep, TonguesStep, WashStep, SurfaceStep } from "./effect-steps";
+import type { Chip, CirclesStep, CloudLook, CloudStep, EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, FlameMatter, FlightStep, GatherStep, GrowthStep, PlatesStep, PropStep, ReactStep, RibbonStep, SparksStep, SwarmStep, SkinStep, TonguesStep, WashStep, SurfaceStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
 
 /// Складники показів: кожна будівнича — один тип механіки, а сам показ міняє колір, розмір і ритм.
@@ -171,3 +171,14 @@ export const lick = (burns: FlameMatter, place: TonguesStep["place"], amount: nu
 export const grow = (form: GrowthStep["form"], place: GrowthStep["place"], amount: number, size: number, radius: number, lasts: number, more: Partial<GrowthStep> = {}): GrowthStep => ({ kind: "growth", from: "impact", at: 0, lasts, place, form, amount, size, radius, opensMs: Math.round(lasts * 0.35), glow: 0.4, ...more });
 /// Зміна на поверхні: cover 0.3–0.6 для острівців і жилок, 1 для суцільного. Менш як за 1500 мс її не встигають роздивитися.
 export const overgrow = (pattern: SkinStep["pattern"], on: SkinStep["on"], cover: number, lasts: number, more: Partial<SkinStep> = {}): SkinStep => ({ kind: "skin", from: "impact", at: 0, lasts, place: "targets", pattern, course: "spots", on, cover, glow: 0.6, opensMs: Math.round(lasts * 0.5), ...more });
+/// Річ із матерії. size: на долоні 0.06–0.2, на голові 0.24–0.34, перед тілом чи над ним 0.3–0.9, за спиною до 2. Кільце — more { count 3–16, radius 0.5–2.5 }. Менш як за 900 мс річ не роздивитися.
+export const prop = (form: PropStep["form"], matter: PropStep["matter"], place: PropStep["place"], stands: PropStep["stands"], size: number, lasts: number, more: Partial<PropStep> = {}): PropStep =>
+  ({ kind: "prop", from: "impact", at: 0, lasts, place, form, matter, stands, size, count: 1, radius: 0, tall: 0, turns: 0, points: "up", motion: "hang", ends: "melt", tint: "body", trim: "edge", glow: 0, opensMs: 350, ...more });
+/// Накладки на тілі: opensMs 500–1500, lasts від 1800. Лише для людських постатей; решта отримує їх на приблизних висотах.
+export const plate = (set: PlatesStep["set"], matter: PlatesStep["matter"], place: PlatesStep["place"], lasts: number, more: Partial<PlatesStep> = {}): PlatesStep => ({ kind: "plates", from: "impact", at: 0, lasts, place, set, matter, tint: "body", trim: "edge", glow: 0, ends: "melt", opensMs: 900, ...more });
+/// Рій: amount 60–1200, size 0.04–0.14, meters до 6 (null — уся зона), height 0.8–3, whirls 1–6.
+export const swarm = (form: SwarmStep["form"], place: SwarmStep["place"], amount: number, size: number, lasts: number, more: Partial<SwarmStep> = {}): SwarmStep => ({ kind: "swarm", from: "impact", at: 0, lasts, place, form, course: "whirl", whirls: 1, amount, meters: null, height: 2, size, tint: "body", trim: "edge", opensMs: 700, ...more });
+/// Стрічки: count 1–6, radius 0.45–0.9 довкола тіла й до 1.3 довкола місця, width 0.06–0.3, turns 0.2–1.2.
+export const wind = (course: RibbonStep["course"], place: RibbonStep["place"], count: number, radius: number, width: number, lasts: number, more: Partial<RibbonStep> = {}): RibbonStep => ({ kind: "ribbon", from: "impact", at: 0, lasts, place, course, count, radius, width, to: 0.82, turns: 0.5, tint: "core", opensMs: 900, ...more });
+/// Відповідь тіла: strength 0.3 — легкий здриг, 1 — важкий удар. lasts важить лише для freeze (до 4000) і shake (400–2000).
+export const react = (motion: ReactStep["motion"], strength: number, lasts = 300, more: Partial<ReactStep> = {}): ReactStep => ({ kind: "react", from: "impact", at: 0, lasts, place: "targets", motion, strength, when: "hit", ...more });

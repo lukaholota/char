@@ -1,6 +1,6 @@
 import type { EffectPresentation } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildSummon, buildZone, burst, circle, drawStrands, figure, FLAME, FOREST, FROST, gather, GRAVE, leave, LIFE, lightUp, MOON, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildSummon, buildZone, burst, circle, drawStrands, figure, FLAME, FOREST, FROST, gather, GRAVE, leave, LIFE, lightUp, MOON, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, prop, react } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const SLICK_SPLASH = leave("slick", "targets", 0.9, 2600, 160);
@@ -43,8 +43,10 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "hex": buildCurse(VIOLET, 3, "necrotic-hit"),
   "hunters-mark": buildCurse(paint("#fff0c4", "#e07b2c", "#7e2d12", "#1c0d07"), 4, "arcane-hit"),
   "toll-the-dead": present("curse", GRAVE, [
-    gather(0.14, 12), figure("bell", "targets", 0.55, 2000, { motion: "swing" }), puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.5 }),
-    leave("ring", "targets", 1.5, 900), burst("targets", "inward", 26, 1.4, { pull: 0 }),
+    gather(0.14, 12),
+    prop("bell", "shadow", "targets", "behind", 1.5, 3000, { motion: "swing", opensMs: 450, tint: "edge", trim: "edge" }),
+    puff("murk", "targets", 0.8, 900, 220, { swirl: -1.4, strength: 0.35 }),
+    react("flinch", 0.6, 300, { at: 60 }),
   ], [say("necrotic-hit", "targets", 0.55)]),
   "find-familiar": buildSummon(ARCANE, 0.9, 3, "arcane-hit"),
   "conjure-animals": buildSummon(FOREST, 1.7, 4, "spirits-rise", [leave("roots", "center", 2.2, 3600, 800)]),

@@ -1,5 +1,7 @@
 import type { GlyphMotion, GlyphName } from "./glyphs";
 import type { PlantForm } from "./plant-forms";
+import type { PlateSet } from "./plate-sets";
+import type { PropAim, PropForm, PropMatter, PropMotion } from "./prop-forms";
 
 /// Складники показу: з них збирається кожне заклинання, тож нове описують даними, а не кодом.
 /// Час у мс. start — замах, flight — зліт снаряда, impact — дотик; за кілька цілей дотик у кожної свій.
@@ -108,7 +110,64 @@ export type SkinStep = Moment & Condition & {
   opensMs: number;
 };
 
-export type EffectStep = SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
+/// Де тримається річ. palm — на долоні (лише з place "hand"), wrist — довкола запʼястка, brow — на скронях, іде за головою; overhead — над тімʼям; face і chest — перед обличчям і грудьми; body — довкола середини тіла; behind — за спиною; ground — на підлозі.
+export type PropStand = "palm" | "wrist" | "brow" | "overhead" | "face" | "chest" | "body" | "behind" | "ground";
+/// Суцільна річ із матерії: меч, корона, дзвін, монета. count більше за 1 стає кільцем радіуса radius.
+export type PropStep = Moment & Condition & Place & {
+  kind: "prop"; form: PropForm; matter: PropMatter; stands: PropStand;
+  /// Найдовша сторона речі в метрах.
+  size: number;
+  count: number;
+  /// Радіус кільця і розкид за висотою, у метрах; для однієї речі обидва 0.
+  radius: number; tall: number;
+  /// Обертів кільця за секунду; isCrossed — кожна друга летить назустріч і нахилена навхрест.
+  turns: number; isCrossed?: boolean;
+  /// Куди дивиться вістря: вгору, вниз, назовні, до середини чи вздовж руху.
+  points: PropAim;
+  /// hang — ледь пливе, fall — падає згори, open — розкривається з нічого, close — стискається до місця, spin — крутиться й спиняється ребром, swing — гойдається на верхівці, spread — розлітається з осередку, tremble — дрижить.
+  motion: PropMotion;
+  /// melt — тане, break — розлітається на шматки.
+  ends: "melt" | "break";
+  /// Головна барва, барва оздоби й частка власного світла 0..1.
+  tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number;
+  /// За скільки річ постає; рух fall, open, close і spread триває стільки ж.
+  opensMs: number;
+  /// Зсув угору від місця, у метрах.
+  lift?: number;
+};
+/// Накладки на тілі, що повторюють його позу: обладунок, камʼяні брили, кора, комір, скоби.
+export type PlatesStep = Moment & Condition & {
+  kind: "plates"; place: "targets" | "source"; set: PlateSet; matter: PropMatter;
+  tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; ends: "melt" | "break";
+  /// За скільки стають на місце всі, одна за одною.
+  opensMs: number;
+};
+/// Рій: сотні малих тіл, що рухаються як одне.
+export type SwarmStep = Moment & Condition & Place & {
+  kind: "swarm"; form: "insect" | "leaf";
+  /// tint — черевце чи темний бік листка, trim — крильця чи світлий бік.
+  /// whirl — кружляє вихорами, pass — один порив проносить крізь місце від заклинача.
+  course: "whirl" | "pass";
+  /// На скільки вихорів ділиться рій; для pass — 1.
+  whirls: number;
+  amount: number;
+  /// Радіус усього рою в метрах; null — уся зона правила.
+  meters: number | null;
+  height: number; size: number; tint: keyof EffectPalette; trim: keyof EffectPalette; opensMs: number;
+};
+/// Стрічки повітря довкола тіла: заломлюють те, що за ними, і ловлять світло.
+export type RibbonStep = Moment & Condition & {
+  kind: "ribbon"; place: "source" | "targets" | "center";
+  /// rings — окремі кола одне над одним, що підіймаються; spiral — безперервний завиток від ступнів угору.
+  course: "rings" | "spiral";
+  count: number; radius: number; width: number;
+  /// Докуди підіймаються: частка зросту, 0.82 — плечі, 1.1 — над головою.
+  to: number; turns: number; tint: keyof EffectPalette; opensMs: number;
+};
+/// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом.
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets"; motion: "flinch" | "freeze" | "shake"; strength: number };
+
+export type EffectStep = PropStep | PlatesStep | SwarmStep | RibbonStep | ReactStep | SkinStep | TonguesStep | GrowthStep | SurfaceStep | CrackStep | FallStep | GatherStep | FlightStep | BeamStep | CloudStep | SparksStep | CrystalsStep | WashStep | FlashStep | VortexStep | FacetStep | WeaveStep | SeamStep | SpiritsStep | VeilStep | SlashStep | SyllablesStep | CirclesStep | StrandsStep | FigureStep;
 export type EffectStepKind = EffectStep["kind"];
 
 export type EffectPalette = { core: string; body: string; edge: string; dark: string };

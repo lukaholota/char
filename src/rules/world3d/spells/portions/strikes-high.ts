@@ -1,6 +1,6 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildShot, burst, cast, circle, enchant, figure, fly, leave, lick, lightUp, onHit, paint, present, puff, say, speak, STEEL, stream, tie, toss } from "../presentation-parts";
+import { buildShot, burst, cast, circle, enchant, figure, fly, leave, lick, lightUp, onHit, paint, present, puff, say, speak, STEEL, stream, tie, toss, react } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -85,6 +85,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     { ...lightUp("hand", 2.2, 4, 420), from: "flight" },
     onHit(lightUp("targets", 3, 5, 900)),
     onHit(lick("black", "targets", 12, 0.42, 0.22, 1500)),
+    react("shake", 1, 900),
     onHit(burst("targets", "rise", 30, 1, { lasts: 1500, pull: -0.5, size: 0.016 })),
     onHit(leave("scorch", "targets", 0.8, 2800, 300)),
     SPILL_ON_MISS,
