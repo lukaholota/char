@@ -11,7 +11,7 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
     gather(0.14, 12), { kind: "veil", from: "impact", at: 0, lasts: 3200 }, toss("shard", "targets", "ball", 22, 1.4, 0.055, { at: 200, lasts: 1700, pull: 2.4, tint: "core" }), leave("ring", "targets", 1.4, 900), puff("glow", "targets", 0.7, 900, 300, { strength: 0.3 }),
   ], [say("shield-glass", "targets", 0.5), say("mist-in", "targets", 0.35, { at: 180 })]),
   "hold-monster": enchant(paint("#fff0d8", "#d8b078", "#8a6038", "#2a1c10"), [say("shield-block", "targets", 0.55), say("weave-hold", "targets", 0.45, { at: 160 })], [
-    onHit(thread("net", "targets", 4, 0.011, 3000, { motion: "tighten", opensMs: 700, glow: 0.45 })),
+    onHit(thread("net", "targets", 4, 0.014, 3000, { motion: "tighten", opensMs: 700, glow: 0.45 })),
     onHit(toss("grain", "targets", "ball", 18, 0.4, 0.03, { at: 500, lasts: 2300, pull: 0 })),
   ], "curse"),
   "mage-hand": buildArrival(paint("#dcebf6", "#6fa8d0", "#3a6a9c", "#16283a"), "weave-hum", [

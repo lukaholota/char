@@ -6,7 +6,7 @@ import { InstancedLayer } from "./instanced-layer";
 
 const CAPACITY = 64;
 /// Порядок збігається з номерами у шейдерах.
-const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater")[];
+const LOOKS = ["weave", "cloth", "murk", "rock", "pane", "fissure", "crater", "mirror"] as const satisfies readonly (SurfaceStep["look"] | "fissure" | "crater" | "mirror")[];
 const FORMS: readonly SurfaceStep["form"][] = ["upright", "dome", "plate"];
 const MOTIONS: readonly SurfaceStep["motion"][] = ["fade", "rise", "fall", "close", "roll", "sweep"];
 export type Surface = {
@@ -73,9 +73,15 @@ void main(){
     for(float fork=0.;fork<3.;fork++){ float from=.2+.25*fork; float run=(vUv.y-from)*size.y; float reach=size.y*.14; if(run<0.||run>reach) continue; float lean=(dice(fork+3.)>.5?1.:-1.)*.55; d=min(d,abs(off-run*lean-zig(m.y*4.+fork)*.14)-wide*.55*(1.-run/reach)); }
     float shown=FLOW>0.?smoothstep(0.,.03,age/.8-vUv.y):1.; float hole=smoothstep(.02,-.02,d), lip=smoothstep(.16,.01,d)*(1.-hole);
     cover=(hole*.96+lip*.7*smoothstep(.2,.7,n.x+.25))*shown; color=(vBody.rgb*lip*.4*(findAir(vec3(0.,1.,0.))+.08)*(.5+n.y)+vec3(.003)*hole)*shown+vEdge.rgb*vEdge.w*hole*shown*smoothstep(0.,-.09,d)*(.6+.8*n.y);
-  } else {
+  } else if(look<6.5){
     vec2 p=(vUv-.5)*2.; float r=length(p); vec2 grain=texture(uNoise,vWorld*.9+vForm.w).rg; float spoke=smoothstep(.09,0.,abs(fract(atan(p.y,p.x)*1.43+zig(r*7.)*.6+vForm.w)-.5))*smoothstep(1.,.45,r)*step(.2,r);
     float wave=FLOW>0.?min(1.,age*2.2):.9; float ring=smoothstep(.1,0.,abs(r-wave+(grain.y-.5)*.12))*(1.-smoothstep(.2,.9,age)); float rim=smoothstep(.09,.01,abs(r-.68+(grain.y-.5)*.22)); float pit=smoothstep(.7,.3,r+(grain.x-.5)*.55);
     float hot=smoothstep(2.4,.2,age); cover=max(pit*.85,max(spoke*.75,rim*.85)); color=vec3(.012,.009,.006)*cover+vBody.rgb*rim*.5*findAir(vec3(0.,1.,0.))+vEdge.rgb*(ring*2.6+(spoke+rim*.7+pit*smoothstep(.55,.75,grain.y))*vEdge.w*hot);
+  } else {
+    /// Скол дзеркала: косі краї, фаска зі своїм нахилом і відбите подвірʼя замість власного світла.
+    vec2 q=m-size*.5; vec4 gaps=vec4(size.x*.5-abs(q.x)-.07*(1.+sin(q.y*(1.3+vForm.w))),size.y*.5-q.y-q.x*.34-.17*size.x,q.y+size.y*.5,size.x*.5+q.x-(q.y+size.y*.5-.8*size.y)*.5); float gap=min(min(gaps.x,gaps.y),min(gaps.z,gaps.w)); if(gap<0.) discard;
+    vec3 eye=normalize(cameraPosition-vWorld), face=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(face,eye)<0.) face=-face; float bevel=smoothstep(.05,.04,gap); vec3 lean=normalize(face+vec3((n.x-.5)*.05,(n.y-.5)*.05+bevel*(gap==gaps.y?.5:-.12),0.)+bevel*.35*(gap==gaps.x?sign(q.x):0.)*vec3(cos(1.57+vForm.w),0.,sin(1.57+vForm.w)));
+    vec3 way=reflect(-eye,lean); vec4 lit=readLight(vWorld+way*1.6); float sky=smoothstep(-.08,.12,way.y+(texture(uNoise,way*1.4+vForm.w).r-.5)*.5); vec3 seen=mix(uAmbient*.35+lit.rgb*.55,uFogNear*1.5+uFogSun*pow(max(dot(way,uSunWay),0.),12.)*lit.a,sky)+lit.rgb*.35;
+    float gleam=smoothstep(.12,0.,abs(vUv.x*.6+vUv.y-age*2.6+.2))*FLOW; color=vBody.rgb*seen*(.75+.5*bevel)+vEdge.rgb*gleam*.35*(uFogNear+lit.rgb); cover=mix(.8,.96,bevel); color*=cover;
   }
   cover*=fade; color*=fade; if(cover<.006&&max(color.r,max(color.g,color.b))<.006) discard; gl_FragColor=vec4(color,cover); }`;

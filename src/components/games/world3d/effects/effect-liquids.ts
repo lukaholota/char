@@ -49,27 +49,28 @@ vec3 shapeDrop(float u,float v){ vec3 speed=iTo.xyz-vec3(0.,9.8*age,0.); vec3 wa
 vec3 shapeStream(float u,float v){
   bool isRun=iLook.x>3.5; float head=clamp(age/iLook.z,0.,1.), tail=isRun?0.:smoothstep(iTo.w-iLook.z,iTo.w,age); if(isRun) head=1.-pow(1.-head,1.7); float t=mix(tail,head,v); vec3 at=findArc(t), way=normalize(findArc(t+.01)-findArc(t-.01)+vec3(0.,1e-5,0.)), side=across(way), over=cross(side,way); float th=u*6.2832; float r=iLook.y;
   if(isRun){ at+=side*sin(t*11.+seed*30.)*.018+over*sin(t*7.+seed*50.)*.008; float bead=exp(-pow((head-t)*distance(iFrom.xyz,iTo.xyz)/(r*2.2),2.)); r*=(.45+.95*bead)*smoothstep(0.,.05,t)*(1.-.8*smoothstep(.8,1.,life)); }
-  else { r*=(.72+.22*sin(t*17.-age*15.+seed*9.)+.16*sin(t*31.-age*17.+th))*(1.+.7*t); at+=(side*sin(t*8.-age*9.)+over*cos(t*7.-age*8.))*iLook.y*.5*t; }
+  else { r*=(.72+.22*sin(t*17.-age*15.+seed*9.)+.16*sin(t*23.-age*17.+th))*(1.+.7*t); at+=(side*sin(t*8.-age*9.)+over*cos(t*7.-age*8.))*iLook.y*.5*t; }
   r*=smoothstep(0.,.03,v)*sqrt(max(1.-pow(max(v-.94,0.)/.06,2.),0.)); return at+(side*cos(th)+over*sin(th))*r; }
 vec3 shapeBubble(float u,float v){ float th=u*6.2832, ph=v*3.14159; vec3 n=vec3(sin(ph)*cos(th),-cos(ph),sin(ph)*sin(th)); float open=1.-pow(1.-clamp(age/iLook.z,0.,1.),3.); float burst=smoothstep(.95,1.,life); return iFrom.xyz+n*iLook.y*open*(1.+.18*burst)*(1.+.022*sin(n.y*6.+age*3.1)+.018*sin(n.x*7.-age*2.6+n.z*4.)); }
 vec3 shape(float u,float v){ float f=iLook.x; return f<.5?shapeTwins(u,v):f<1.5?shapeCrown(u,v):f<2.5?shapeDrop(u,v):f<4.5?shapeStream(u,v):shapeBubble(u,v); }
 void main(){
   age=uNow-iFrom.w; life=age/iTo.w; seed=iLook.w; if(age<0.||life>=1.||iLook.y<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float v=clamp(uv.y,.004,.996); vWorld=shape(uv.x,v); vec3 du=shape(uv.x+.006,v)-shape(uv.x-.006,v), dv=shape(uv.x,v+.003)-shape(uv.x,v-.003); vec3 n=cross(dv,du); vOut=length(n)>1e-12?normalize(n):vec3(0.,1.,0.);
+  /// Довгим тілам потрібно більше рядів уздовж, ніж довкола.
+  vec2 net=iLook.x>2.5&&iLook.x<4.5?uv.yx:uv; float u=net.x, v=clamp(net.y,.004,.996); vWorld=shape(u,v); vec3 du=shape(u+.006,v)-shape(u-.006,v), dv=shape(u,v+.003)-shape(u,v-.003); vec3 n=cross(dv,du); vOut=length(n)>1e-12?normalize(n):vec3(0.,1.,0.);
   vCore=iCore.rgb; vBody=iBody.rgb; vMatter=vec4(iMatter.xyz,iLook.x>4.5?1.-smoothstep(.96,1.,life):1.); vSkin=vec3(iLook.x,age,iLook.x>.5&&iLook.x<1.5?smoothstep(.4,.95,life):0.); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 
 const FRAGMENT = /* glsl */ `precision highp sampler3D; ${COMMON_PARS} uniform vec4 uSceneLens; uniform sampler3D uNoise; ${COLOR_PARS} uniform float uDaylight,uNow; ${GLOW_PARS} varying vec3 vWorld,vOut,vCore,vBody; varying vec4 vMatter; varying vec3 vSkin;
 void main(){
-  vec3 eye=normalize(cameraPosition-vWorld), n=normalize(vOut); if(dot(n,eye)<0.) n=-n; bool isBubble=vSkin.x>4.5; vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb*1.3; float clear=vMatter.x;
+  vec3 eye=normalize(cameraPosition-vWorld), n=normalize(vOut); if(dot(n,eye)<0.) n=-n; bool isBubble=vSkin.x>4.5, isFlow=vSkin.x>2.5&&!isBubble; vec4 lit=readLight(vWorld); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.8*lit.a+lit.rgb*1.3; float clear=vMatter.x;
   vec2 waves=texture(uNoise,vWorld*2.1+vec3(0.,-vSkin.y*.5,0.)).rg; /// Стінка корони рветься на клапті, а не всихає в обідок.
-  if(vSkin.z>0.&&texture(uNoise,vWorld*3.6).r*.75+waves.y*.25<vSkin.z*.95) discard; n=normalize(n+(waves.xyx-.5)*(isBubble?.12:.3)); float facing=clamp(dot(n,eye),0.,1.), skim=.03+.97*pow(1.-facing,4.);
-  vec3 pigment=vBody*vBody*.8+vBody*.14; float sun=max(dot(n,uSunWay),0.); vec3 inner=pigment*(air*(.55+.45*max(n.y,0.))+uFogSun*sun*.8*lit.a); inner+=pigment*(uFogSun*lit.a*.6+lit.rgb)*pow(1.-facing,2.)*.8; vec3 under=inner*.55; float cover=1.;
+  if(vSkin.z>0.&&texture(uNoise,vWorld*3.6).r*.75+waves.y*.25<vSkin.z*.95) discard; n=normalize(n+(waves.xyx-.5)*(isBubble?.05:isFlow?.09:.3)); float facing=clamp(dot(n,eye),0.,1.), skim=.03+.97*pow(1.-facing,4.);
+  vec3 pigment=vBody*(.45+.4*dot(vBody,vec3(.3,.6,.1))); float sun=max(dot(n,uSunWay),0.); vec3 inner=pigment*(air*(.55+.45*max(n.y,0.))+uFogSun*sun*.8*lit.a); inner+=pigment*(uFogSun*lit.a*.6+lit.rgb)*pow(1.-facing,2.)*.8; vec3 under=inner*.55; float cover=1.;
 #ifdef SHOWN
-  vec3 seen=mat3(viewMatrix)*n; under=texture(uSceneColor,(gl_FragCoord.xy-seen.xy*(isBubble?46.*pow(1.-facing,2.):26.))*uSceneLens.zw).rgb;
+  vec3 seen=mat3(viewMatrix)*n; under=texture(uSceneColor,(gl_FragCoord.xy-seen.xy*(isBubble?46.*pow(1.-facing,2.):isFlow?13.:26.))*uSceneLens.zw).rgb;
 #else
   cover=mix(1.,isBubble?.12+.5*skim:.6,clear);
 #endif
   vec3 tint=vBody/max(max(vBody.r,max(vBody.g,vBody.b)),.01); vec3 tone=mix(inner,under*mix(vec3(1.),tint,isBubble?.15+.5*pow(1.-facing,2.):.6),clear);
-  vec3 bounce=reflect(-eye,n); vec3 mirror=uFogNear*(.5+.7*max(bounce.y,0.))*lit.a+lit.rgb*.7+uAmbient*.5; tone=mix(tone,mirror,min(skim,.8)*(isBubble?.7:.6)); tone+=(uFogSun*lit.a*pow(max(dot(bounce,uSunWay),0.),70.)*5.+air*pow(max(dot(bounce,normalize(vec3(.3,.9,.25))),0.),36.)*1.3);
+  vec3 bounce=reflect(-eye,n); vec3 mirror=uFogNear*(.5+.7*max(bounce.y,0.))*lit.a+lit.rgb*.7+uAmbient*.5; tone=mix(tone,mirror,min(skim,.8)*(isBubble?.7:.6)); tone+=(uFogSun*lit.a*pow(max(dot(bounce,uSunWay),0.),isBubble?600.:70.)*5.+air*pow(max(dot(bounce,normalize(vec3(.3,.9,.25))),0.),isBubble?220.:36.)*1.3);
   float froth=vMatter.y*smoothstep(.5,.72,waves.y*.7+waves.x*.35); tone=mix(tone,mix(vBody,vec3(1.),.6)*air*.9,froth); tone+=liftGlow(mix(vBody,vCore,pow(1.-facing,1.5)*.6)*vMatter.z*(.35+.65*pow(1.-facing,1.5)));
   gl_FragColor=vec4(liftShade(tone),1.)*cover*vMatter.w; }`;

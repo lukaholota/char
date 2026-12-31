@@ -325,7 +325,10 @@ function buildVeilSample(skinUniforms: SkinChange["uniforms"]) {
   const root = new Group();
   const skinned = new SkinnedMesh();
   skinned.bind(new Skeleton([]));
-  const bodies = [new Mesh(), skinned];
+  /// Без нормалей у зразку зібралася б інша програма, ніж потрібна справжнім тілам.
+  const shape = new BoxGeometry();
+  skinned.geometry = shape;
+  const bodies = [new Mesh(shape), skinned];
   root.visible = false;
   root.add(...bodies);
   const white = { core: "#ffffff", body: "#ffffff", edge: "#ffffff", dark: "#000000" };
@@ -340,7 +343,6 @@ function buildDoubleSample(uniforms: Record<string, IUniform>) {
   const figure = new Group();
   const skinned = new SkinnedMesh();
   skinned.bind(new Skeleton([]));
-  /// Без нормалей у зразку зібралася б інша програма, ніж потрібна справжнім тілам.
   const shape = new BoxGeometry();
   skinned.geometry = shape;
   figure.add(new Mesh(shape), skinned);
