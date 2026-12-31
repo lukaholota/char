@@ -11,10 +11,11 @@ vi.hoisted(() => {
   Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
   Object.defineProperty(window, "localStorage", { value: storage, configurable: true, writable: true });
 });
-const mocks = vi.hoisted(() => ({ listAreaSpellsAction: vi.fn(), undoSaveDamageAction: vi.fn(), toastInfo: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listAreaSpellsAction: vi.fn(), undoSaveDamageAction: vi.fn(), publishGameRoll: vi.fn(), toastInfo: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { info: mocks.toastInfo, error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: mocks.listAreaSpellsAction }));
 vi.mock("@/lib/actions/game-sessions", () => ({ undoSaveDamageAction: mocks.undoSaveDamageAction, undoRollDamageAction: vi.fn() }));
+vi.mock("@/lib/components/game/game-roll-publisher", async (load) => ({ ...(await load<object>()), publishGameRoll: mocks.publishGameRoll }));
 vi.mock("@/lib/monitoring/game-analytics", () => ({ captureGameEvent: vi.fn() }));
 
 import { AreaPanel } from "@/components/games/AreaToolPanel";
@@ -22,7 +23,8 @@ import { GameRollEntry } from "@/components/games/GameRollEntry";
 import { useRoomTabStore } from "@/components/games/room-tabs";
 import { castOnArea, registerReadyMapBoard, startAreaCast, useAreaCastStore } from "@/lib/components/game/area-cast";
 import { startBlessTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
-import { openRoomRoll } from "@/lib/components/game/open-room-roll";
+import { openSpellCast } from "@/lib/components/game/open-spell-cast";
+import { markOpenMapScene, openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { useDiceUIStore, type DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -76,6 +78,24 @@ describe("каст заклинання з областю", () => {
     expect(useAreaCastStore.getState().cast).toBeNull();
     expect(useDiceUIStore.getState().rollContext).toMatchObject({ title: "Вогняна куля", areaTargets: { creatureIds: [3, 4], persIds: [7] }, autoRollKey: "damage" });
     unregister();
+  });
+
+  it("«Павутиння» без кидка просить місце, а стіл отримує закляття з зоною й тими, хто в ній", async () => {
+    mocks.listAreaSpellsAction.mockResolvedValue({ ok: true, value: { ruleset: "RULES_2014", spells: [{ name: "Павутиння", engName: "Web", shape: "square", sizeFeet: 20, isKnown: true }] } });
+    enterRoom();
+    useSheetPersStore.setState({ pers: { persId: 31 } } as never);
+    useGameSessionLiveStore.setState({ view: { id: 1, myRole: "PLAYER", myPersId: 31, members: [{ persId: 31 }], creatures: [] } as unknown as GameSessionView });
+    const leave = [registerReadyMapBoard(1, true), markOpenMapScene(9)];
+    const [giveBack, keep] = [vi.fn(), vi.fn()];
+    openSpellCast({ engName: "Web", name: "Павутиння", ruleset: "RULES_2014", slotLabel: null, slotLevel: 2, spending: { giveBack, keep } }, null);
+    await waitFor(() => expect(useAreaCastStore.getState().cast).toMatchObject({ area: { shape: "square", sizeFeet: 20 } }));
+    expect([keep.mock.calls.length, mocks.publishGameRoll.mock.calls.length]).toEqual([0, 0]);
+
+    const area = { shape: "square" as const, sizeFeet: 20, origin: { x: 0.5, y: 0.5 }, angle: 0, label: null };
+    castOnArea(useAreaCastStore.getState().cast!, { creatureIds: [3], persIds: [] }, area);
+    expect(keep).toHaveBeenCalledOnce();
+    expect(mocks.publishGameRoll.mock.calls[0][1]).toMatchObject({ roll: { worldCue: { sceneId: 9, spell: "Web", area } }, castTargets: { creatureIds: [3], persIds: [] } });
+    leave.forEach((release) => release());
   });
 
   it("зону бере з книги героя, чий лист відкрито: у сусіднього героя свій розмір і своя памʼять", async () => {
