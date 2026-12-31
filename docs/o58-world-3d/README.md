@@ -3279,6 +3279,16 @@ FACE_RANGES. **Відкат:** пакет `m42`, перед `m41`.
   запас рідини був 72 місця, потрібно 75.
 - Не перевірено: телефон, жива кімната, звуки на слух.
 
+#### Прикликані, споруди, розриви й руки: 37 постановок
+
+- Переставлено 34 закляття новими формами: 19 тіл, 7 споруд, 4 розриви, 4 частини тіла. Перероблено `acid-splash`,
+  `hold-monster` і `maximilians-earthen-grasp`. До продової постановки не повернуто жодного.
+- Нові форми: кінь (`find-steed`, `phantom-steed`), мацаки (`evards-black-tentacles`, `arms-of-hadar`, `summon-aberration`),
+  меч (`guardian-of-faith`, `blade-of-disaster`), кістяк (`animate-dead`), клітка (`forcecage`), храм (`temple-of-the-gods`).
+- У `rift` додано `onWall`: отвір стає в площину стіни, повернутої до глядача. Без нього `passwall` тонув у камені.
+- Аркуші (поза git): `.shots/vfx-spells/forms-batch-1.jpg` … `forms-batch-7.jpg`; пари з продом лише в першому.
+- Не перевірено: телефон, жива кімната, звуки на слух, вигляд з інших боків.
+
 #### Як перевірити вранці
 
 1. Галерея (всі 603): `bunx next dev --webpack` (з worktree — тільки webpack), `/games/effects-preview`, пошук за
