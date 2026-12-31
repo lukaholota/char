@@ -23,7 +23,7 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
     later(jerksAt, toss("grain", "center", "rise", 8, 2.2, 0.05, { lasts: 700, pull: 8, tint: "edge" })),
   ];
 };
-type Lump = { form: "shard" | "orb" | "crescent"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
+type Lump = { form: "shard" | "crescent" | "snowball"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
 const MINOR_LUMPS: readonly Lump[] = [
   { form: "snowball", matter: "stone", size: 0.66, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
   { form: "snowball", matter: "glass", size: 0.5, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
