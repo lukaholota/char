@@ -30,6 +30,11 @@ describe("solid things put up by spells", () => {
     [...left, ...right].forEach(({ side, ahead }) => expect(Math.hypot(side, ahead)).toBeCloseTo(1));
   });
 
+  it.each([[1, 1], [1, -1], [-1, 1], [-1, -1]] as const)("flies nose first along the ring with turns %i and way %i", (turns, way) => {
+    const [before, now, after] = [0.09, 0.1, 0.11].map((age) => pose({ radius: 1, turns, points: "along" }, age, false, { ...ALONE, way }));
+    expect(Math.sin(now.yaw) * (after.side - before.side) + Math.cos(now.yaw) * (after.ahead - before.ahead)).toBeGreaterThan(0);
+  });
+
   it("closes a crown from wide to its true size and a ring from far to its radius", () => {
     expect(pose({ motion: "close" }, 0).scale).toBeGreaterThan(1.8);
     expect(pose({ motion: "close" }, 0.5).scale).toBe(1);
