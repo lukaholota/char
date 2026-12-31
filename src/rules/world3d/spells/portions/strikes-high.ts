@@ -242,7 +242,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   ]),
   "time-ravage": afflict(paint("#ecebe4", "#a6a296", "#8a8476", "#4e4a42"), "weave-hum", "force-hit", [
     onHit({ ...leave("cracks", "targets", 1.4, 3600, 900), at: 300 }),
-    onHit(overgrow("whole", "body", 0.75, 3600, { at: 200, course: "down", glow: 0, opensMs: 2200 })),
+    onHit(overgrow("whole", "body", 0.75, 3600, { at: 200, course: "down", glow: 0, opensMs: 2200, matter: "aged" })),
     ...[500, 900, 1300, 1700, 2100, 2500].map((at) => onHit(toss("grain", "targets", "fan", 45, 0.6, 0.05, { at, lasts: 1200, pull: 7, tint: "body" }))),
     ...[700, 1700].map((at) => onHit(toss("shard", "targets", "fan", 9, 0.5, 0.09, { at, lasts: 1300, pull: 6, tint: "edge" }))),
     ...[500, 1400, 2400].map((at) => onHit(react("flinch", 0.4, 900, { at }))),
