@@ -31,8 +31,16 @@ export type FlightStep = Condition & {
 };
 export type BeamStep = Moment & Condition & { kind: "beam"; path: "jagged" | "woven" | "vine" | "void"; along: "volume" | "targets"; width: number; branches: number };
 export type CloudLook = "fire" | "frost" | "mist" | "glow" | "murk" | "jet" | "pillar" | "blaze";
+/// Тіла, що стоять на підлозі: funnel — лійка вітру, gas — важка хмара, що повзе по землі, shaft — стовп світла згори.
+export type VolumeLook = "funnel" | "gas" | "shaft";
 /// meters: null — точно межі обʼєму правила.
-export type CloudStep = Moment & Condition & Place & { kind: "cloud"; look: CloudLook; meters: number | null; opensMs: number; swirl: number; strength: number; };
+export type CloudStep = Moment & Condition & Place & {
+  kind: "cloud"; look: CloudLook | VolumeLook; meters: number | null; opensMs: number; swirl: number; strength: number;
+  /// Лише для VolumeLook, у метрах: висота тіла й на скільки його верх відходить убік.
+  tall?: number; lean?: number;
+  /// Власне світло речовини: 0 — пил, 1 — вогонь.
+  glow?: number;
+};
 /// opensMs — частинки їдуть на хребті хвилі, що за цей час доходить до межі зони.
 /// chip — не іскра, а непрозорий шматок речовини, що перевертається в польоті.
 export type Chip = "card" | "leaf" | "petal" | "feather" | "blade" | "coin" | "grain" | "shard";
@@ -151,10 +159,11 @@ export type PlatesStep = Moment & Condition & {
 };
 /// Рій: сотні малих тіл, що рухаються як одне.
 export type SwarmStep = Moment & Condition & Place & {
-  kind: "swarm"; form: "insect" | "leaf";
+  kind: "swarm"; form: "insect" | "leaf" | "debris";
   /// tint — черевце чи темний бік листка, trim — крильця чи світлий бік.
-  /// whirl — кружляє вихорами, pass — один порив проносить крізь місце від заклинача.
-  course: "whirl" | "pass";
+  /// whirl — кружляє вихорами, pass — один порив проносить крізь місце від заклинача, funnel — несе лійка вітру: meters, height і lean ті самі, що в неї.
+  course: "whirl" | "pass" | "funnel";
+  lean?: number;
   /// На скільки вихорів ділиться рій; для pass — 1.
   whirls: number;
   amount: number;
@@ -221,14 +230,16 @@ export type DoubleStep = Moment & Condition & {
 
 /// Рідина з власною поверхнею: заломлює те, що за нею, і блищить.
 export type LiquidStep = Moment & Condition & Place & {
-  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі.
-  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool";
+  /// crown — корона сплеску з краплями; stream — дугою від долоні до місця; jets — бʼє вгору з землі довкола; runs — стікає по тілу; bubble — бульбашка довкола тіла чи голови; pool — калюжа на землі; globe — велика куля води в повітрі, крізь яку видно того, хто всередині.
+  kind: "liquid"; form: "crown" | "stream" | "jets" | "runs" | "bubble" | "pool" | "globe";
   /// Скільки корон, струменів чи патьоків на місці; для pool і bubble — 1.
   amount: number;
   /// Метри: радіус корони, калюжі й бульбашки, товщина струменя чи патьоку.
   size: number;
   /// Розкид довкола місця в метрах.
   radius: number;
+  /// Лише для globe: просвіт між кулею й підлогою.
+  lift?: number;
   on?: BodyPart;
   opensMs: number;
   /// 0 — непрозора, як кров чи чорнило; 1 — прозора, як вода.
