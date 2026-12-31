@@ -30,7 +30,7 @@ export class EffectWords extends InstancedLayer<"iFrom" | "iWay" | "iLook" | "iC
 function paintSyllables() {
   const canvas = Object.assign(document.createElement("canvas"), { width: CELL * 4, height: CELL * 2 });
   const pen = canvas.getContext("2d")!;
-  Object.assign(pen, { font: `italic 400 ${CELL * 0.62}px Georgia, serif`, textAlign: "center", textBaseline: "middle", fillStyle: "#fff", shadowColor: "#fff", shadowBlur: CELL * 0.14 });
+  Object.assign(pen, { font: `italic 700 ${CELL * 0.62}px Georgia, serif`, textAlign: "center", textBaseline: "middle", fillStyle: "#fff", shadowColor: "#fff", shadowBlur: CELL * 0.14 });
   SYLLABLES.forEach((text, index) => pen.fillText(text, ((index % 4) + 0.5) * CELL, (Math.floor(index / 4) + 0.47) * CELL));
   const texture = new CanvasTexture(canvas);
   texture.generateMipmaps = true;
@@ -47,5 +47,5 @@ const FRAGMENT = /* glsl */ `precision highp sampler3D; uniform sampler2D uGlyph
 float readGlyph(vec2 at){ vec2 p=at/1.12+.5; if(p.x<0.||p.y<0.||p.x>1.||p.y>1.) return 0.; float cell=floor(vTime.z+.5); return texture2D(uGlyphs,(vec2(mod(cell,4.),1.-floor(cell/4.))+p)/vec2(4.,2.)).a; }
 void main(){
   float jag=.035*sign(sin(vAt.x*34.)); float cut=dot(vAt,normalize(vec2(-.42,1.)))+jag; float half2=cut>0.?1.:-1.; vec2 slide=vec2(.13,.07)*vTime.y*half2; vec2 source=vAt-slide; float home=dot(source,normalize(vec2(-.42,1.)))+.035*sign(sin(source.x*34.)); float glyph=home*half2>vTime.y*.012?readGlyph(source):0.;
-  vec2 grain=texture(uNoise,vec3(vAt*vec2(.34,.26)-vec2(0.,vTime.x*.3),vTime.z*.37+vTime.x*.25)).rg; float eaten=smoothstep(.1,.9,vTime.x)*.75+.12; float ink=smoothstep(eaten-.12,eaten+.3,glyph*(.35+grain.g*.95)); float breath=smoothstep(.02,.8,readGlyph(source*.86+(grain-.45)*.3))*smoothstep(.3,.65,grain.r+.12)*(1.-length(vAt)*1.3);
-  float fade=smoothstep(0.,.12,vTime.x)*(1.-smoothstep(.6,1.,vTime.x)); float body=ink*.85+max(breath,0.)*.4; gl_FragColor=vec4(mix(vEdge,vCore,ink*.75)*body*fade,min(body*.6,1.)*fade); }`;
+  vec2 grain=texture(uNoise,vec3(vAt*vec2(.34,.26)-vec2(0.,vTime.x*.3),vTime.z*.37+vTime.x*.25)).rg; float eaten=smoothstep(.45,1.,vTime.x)*1.1; float ink=smoothstep(.7,.95,glyph)*smoothstep(eaten-.2,eaten+.1,.3+grain.g*.9); float breath=smoothstep(.02,.8,readGlyph(source*.86+(grain-.45)*.3))*smoothstep(.3,.65,grain.r+.12)*(1.-length(vAt)*1.3);
+  float fade=smoothstep(0.,.12,vTime.x)*(1.-smoothstep(.6,1.,vTime.x)); float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;
