@@ -6,11 +6,11 @@ const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], ste
 const hear = (name: string, gain: number, at = 0) => say(name, "center", gain, { at });
 const sweep = (form: SlashStep["form"], size: number, at: number, lasts: number): SlashStep => ({ kind: "slash", from: "impact", at, lasts, form, size });
 
-const DOOR_BOLTS = [{ lift: -0.35, side: 1, at: 0 }, { lift: 0.1, side: -1, at: 550 }, { lift: 0.55, side: 1, at: 1100 }] as const;
-const shootBolt = ({ lift, side, at }: (typeof DOOR_BOLTS)[number]): EffectStep[] => [
-  ...[-0.022, 0.022].map((thickness) => prop("bone", "metal", "center", "body", 0.75, 4600 - at, { at, radius: 0.12, turn: side * Math.PI / 2, lift: lift + thickness, points: "out", motion: "close", opensMs: 260, tint: "body", glow: 0.15 })),
-  { ...toss("grain", "center", "ball", 16, 0.8, 0.028, { lasts: 700, pull: 5, tint: "edge" }), at: at + 220 },
-  { ...lightUp("center", 1.8, 3, 220), at: at + 220 },
+const DOOR_BARS = [{ lift: -0.45, at: 0 }, { lift: 0.05, at: 550 }, { lift: 0.55, at: 1100 }] as const;
+const dropBar = ({ lift, at }: (typeof DOOR_BARS)[number]): EffectStep[] => [
+  prop("band", "metal", "center", "body", 1.05, 4600 - at, { at, turn: Math.PI, radius: 0.24, lift, motion: "fall", opensMs: 280, tint: "body", trim: "dark" }),
+  { ...toss("grain", "center", "ball", 16, 0.8, 0.028, { lasts: 700, pull: 5, tint: "edge" }), at: at + 280 },
+  { ...lightUp("center", 1.8, 3, 220), at: at + 280 },
 ];
 const WISPS = [
   { turn: -1.2, radius: 1.3, lift: 0.2, turns: 0.2, size: 0.4, flashAt: 300 },
@@ -97,9 +97,9 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
 
   "arcane-lock": present("touch", paint("#ffe6a8", "#8d97a6", "#4a505e", "#121016"), [
     gather(0.12, 10),
-    ...DOOR_BOLTS.flatMap(shootBolt),
+    ...DOOR_BARS.flatMap(dropBar),
     { ...leave("dust", "center", 1, 3200, 300), at: 250 },
-  ], [hear("weave-hum", 0.45), ...DOOR_BOLTS.map(({ at }) => hear("door-close", 0.6, at + 200))]),
+  ], [hear("weave-hum", 0.45), ...DOOR_BARS.map(({ at }) => hear("door-close", 0.6, at + 280))]),
 
   "catapult": present("projectile", paint("#a58862", "#8a6c48", "#5e4a32", "#2c2218"), [
     gather(0.2, 14),
@@ -123,7 +123,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...lightUp("center", 1.6, 4, 500), at: 2200 },
   ], [hear("mist-in", 0.6), hear("weave-hum", 0.4, 500)]),
   "continual-flame": stage("touch", paint("#f4fcff", "#7cd4ff", "#2a6ad8", "#0c1a3a"), [
-    prop("shard", "stone", "center", "ground", 0.28, 6200, { count: 6, radius: 0.26, points: "out", motion: "open", opensMs: 300, tint: "dark", trim: "dark" }),
+    prop("snowball", "stone", "center", "ground", 0.17, 6200, { count: 7, radius: 0.27, lift: -0.05, motion: "open", opensMs: 300, tint: "dark", trim: "dark" }),
     ...[200, 400, 600].map((at) => lick("bright", "center", 24, 0.55, 0.07, 6000 - at, { at })),
     { ...lightUp("center", 3.2, 9, 5600), at: 400 },
   ], [hear("radiant-hit", 0.35, 500)]),
@@ -135,7 +135,7 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
       { ...lightUp("center", 2.4, 5, 700), at },
     ]),
     leave("scorch", "center", 0.9, 4200),
-  ], [hear("fire-gather", 0.4), hear("fire-embers", 0.45, 500)]), castFrom: "palm" },
+  ], [hear("fire-gather", 0.4), hear("fire-embers", 0.45, 500), hear("fire-burst", 0.3, 1400)]), castFrom: "palm" },
   "cordon-of-arrows": stage("zone", paint("#fff4d8", "#d9b26a", "#8a5a2a", "#2e2014"), [
     prop("arrow", "wood", "center", "ground", 0.95, 1300, { count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "fall", opensMs: 320 }),
     prop("arrow", "wood", "center", "ground", 0.95, 4600, { at: 1000, count: 4, radius: 1.2, turn: 0.4, lift: -0.08, points: "down", motion: "tremble", opensMs: 100 }),
@@ -143,10 +143,10 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     { ...leave("dust", "center", 1.5, 3600, 300), at: 320 },
   ], [hear("arrow-loose", 0.5), hear("pierce-hit", 0.55, 340)]),
 
-  "create-food-and-water": stage("zone", paint("#3f9ae0", "#d08a38", "#8a5626", "#3a2816"), [
+  "create-food-and-water": stage("zone", paint("#5c88a0", "#a87846", "#74502e", "#3a2816"), [
     ...FEAST.flatMap(setDown),
     ...JUG_WATER.map(fillJug),
-    { ...leave("dust", "center", 1.1, 3600, 300), at: 650 },
+    leave("dust", "center", 1.1, 4200, 900),
     { ...lightUp("center", 1.6, 4, 600), at: 700 },
   ], [hear("arcane-gather", 0.45), ...[650, 1750, 2350].map((at) => hear("heavy-thump", 0.25, at)), hear("step-puddle", 0.5, 2600)]),
   "dancing-lights": stage("zone", paint("#fffbe6", "#ffe58a", "#7ec8ff", "#2a2c48"), [

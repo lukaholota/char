@@ -25,10 +25,10 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
 };
 type Lump = { form: "shard" | "orb" | "crescent"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
 const MINOR_LUMPS: readonly Lump[] = [
-  { form: "shard", matter: "stone", size: 0.3, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
-  { form: "orb", matter: "glass", size: 0.2, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
-  { form: "shard", matter: "stone", size: 0.26, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
-  { form: "crescent", matter: "glass", size: 0.36, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
+  { form: "shard", matter: "stone", size: 0.44, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
+  { form: "orb", matter: "glass", size: 0.3, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
+  { form: "shard", matter: "stone", size: 0.38, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
+  { form: "crescent", matter: "glass", size: 0.52, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
 ];
 const LUMP_PIECES = [[0, 0, 1], [0.13, 0.11, 0.75], [-0.12, -0.08, 0.65]] as const;
 const circleLump = ({ form, matter, size, turn, lift, tint, trim, glow, motion }: Lump, index: number) =>
@@ -150,9 +150,11 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "ball", 40, 2.6, 0.05, { at: 1700, lasts: 1100, pull: 7, tint: "edge" }), later(1650, lightUp("center", 1.8, 5, 500)),
   ]),
   "summon-celestial": arrive(paint("#ffffff", "#f4e4b8", "#c8a45a", "#5a4a2c"), [["radiant-hit", 0], ["heal-breath", 1100]], [
-    puff("shaft", "center", 0.9, 4600, 420, { tall: 6, lean: 0.9, strength: 1, swirl: 0 }),
+    rift("round", "sky", "center", 1.6, 1.6, 3600, { rise: 2.5, opensMs: 600 }),
+    puff("shaft", "center", 0.9, 4600, 420, { tall: 6, lean: 0.9, strength: 0.6, swirl: 0 }),
     double("ghost", "center", "join", [0, 0, 2.2], 4400, { at: 300, pose: "still", spirit: "ancestor", size: 1.15, opensMs: 2000, glow: 0.8 }),
-    limb("wings", "hide", "center", 1.7, 2600, { at: 2100, rise: 1.4, ahead: -0.2, opensMs: 700, glow: 0.55 }),
+    limb("shade", "hide", "center", 2, 2900, { at: 1900, opensMs: 600, glow: 0.25 }),
+    limb("wings", "hide", "center", 2.2, 2900, { at: 1900, rise: 1.4, ahead: -0.3, opensMs: 700, glow: 0.35 }),
     toss("feather", "center", "fan", 20, 1.8, 0.11, { at: 2300, tint: "body", pull: 1.4 }),
     later(300, lightUp("center", 3, 7, 3600)),
   ]),
@@ -188,6 +190,8 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 2, 6, 3000)),
   ]),
   "summon-greater-demon": arrive(paint("#ff6a24", "#3a2622", "#5a2414", "#0e0808"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
+    leave("scorch", "center", 2.6, 4800, 500),
+    rift("arch", "void", "center", 1.7, 2.8, 2300, { at: 400, opensMs: 600, glow: 0.6 }),
     { kind: "crack", from: "impact", at: 0, lasts: 4800, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },
     { kind: "crack", from: "impact", at: 700, lasts: 4100, course: "outward", ways: 4, meters: 2.2, width: 0.8, ember: 1.8 },
     summon("ogre", "stone", "center", 2.6, 4800, { at: 900, opensMs: 1800, glow: 0.9 }),

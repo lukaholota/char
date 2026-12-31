@@ -1,29 +1,29 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep, PropStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, toss, plate, double, overgrow, prop, drape, limb, summon, grow, lick, breath, swarm, wind } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const hangStill = (form: "orb" | "shard", matter: "stone" | "glass", count: number, size: number, radius: number, tall: number, lift: number, more: Partial<PropStep> = {}) =>
   prop(form, matter, "source", "body", size, 4500, { count, radius, tall, lift, ends: "break", tint: "body", trim: "dark", ...more });
-const RAIN = Array.from({ length: 12 }, (_, index) => ({ at: 700 + index * 250, radius: [0.6, 1.2, 1.8][index % 3], turn: index * 0.9 }));
+const RAIN = Array.from({ length: 14 }, (_, index) => ({ at: 800 + index * 220, radius: [0.7, 1.6, 2.5][index % 3], turn: index * 0.9 }));
 const fallRain = ({ at, radius, turn }: (typeof RAIN)[number]) =>
-  prop("shard", "glass", "source", "ground", 0.16, 900, { at, count: 12, radius, tall: 1, lift: 0.5, turn, points: "down", motion: "fall", opensMs: 900, tint: "core", trim: "core", glow: 0.45 });
-const CLOUD_BANKS = [[2.8, 0.85, 2.45, 0, 0.1], [2.1, 0.65, 2.65, 2.2, 1], [1.9, 0.6, 2.35, -2, 1.1]] as const;
-const gatherCloud = ([width, height, rise, turn, radius]: (typeof CLOUD_BANKS)[number]) =>
-  drape("murk", "dome", "source", width, height, 4800, { rise, turn, radius, opacity: 0.95, tint: "edge", trim: "dark" });
+  prop("shard", "glass", "source", "ground", 0.34, 900, { at, count: 16, radius, tall: 1.2, lift: 0.5, turn, points: "down", motion: "fall", opensMs: 800, tint: "core", trim: "core", glow: 0.55 });
+const WYRM_HIDE = paint("#d07a44", "#96381e", "#5a1a10", "#1c0a08");
+const WARD_EMBER = paint("#ffd27a", "#ff7c28", "#7a1c08", "#1c0604");
+const WARD_FROST = paint("#ffffff", "#cfeaff", "#8cbcdc", "#4a6a88");
+const WARD_WET = paint("#d8f0ff", "#3a8ab8", "#2c5a7c", "#0c1c2c");
+const WARD_STATIC = paint("#ffffff", "#8ad0ff", "#2a4cc0", "#0a1030");
 const BLOWS = [{ at: 1300, turn: 1.2 }, { at: 2100, turn: -1.4 }, { at: 2900, turn: 0.4 }] as const;
 const glanceOff = ({ at, turn }: (typeof BLOWS)[number]): EffectStep[] => [
   prop("arrow", "metal", "source", "body", 0.7, 900, { at: at - 250, turn, radius: 0.45, lift: 0.25, points: "in", motion: "close", opensMs: 250, ends: "break", tint: "dark", trim: "edge" }),
   toss("shard", "source", "ball", 18, 3.6, 0.05, { at, lasts: 700, pull: 9, tint: "core" }),
   later(at, lightUp("source", 2.6, 4, 180)),
 ];
-const BREATH = [0, 1].flatMap((exhale) => [0, 0.14, 0.3, 0.48, 0.68].map((radius, step) => ({ at: 300 + exhale * 1700 + step * 170, radius, size: 0.07 + step * 0.02, lift: step % 2 ? -0.09 : -0.05 })));
-const breatheOut = ({ at, radius, size, lift }: (typeof BREATH)[number]) =>
-  prop("crescent", "glass", "source", "face", size, 1100, { at, radius, lift, points: "out", motion: "open", opensMs: 300, tint: "body", trim: "core", glow: 0.55 });
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
 const sign = (form: FigureStep["form"], stands: FigureStep["stands"], size: number, lasts: number, more: Partial<FigureStep> = {}) => figure(form, "source", size, lasts, { stands, ...more });
 
-const PATH_TURN = 2.5;
-const PATH_STRETCHES = [1.1, 2.55, 4, 5.45, 6.9].map((radius, index) => ({ radius, at: index * 420 }));
+const PATH_STONES = Array.from({ length: 6 }, (_, index) => ({ at: index * 260, radius: 0.6 + index * 0.37, turn: 0.8 + (index % 2 ? 0.2 : -0.2) / (1 + index * 0.4), size: 0.42 - (index % 3) * 0.03 }));
+const layStone = ({ at, radius, turn, size }: (typeof PATH_STONES)[number]): PropStep =>
+  prop("snowball", "stone", "source", "ground", size, 4800 - at, { at, radius, turn, lift: -size * 0.28, motion: "open", opensMs: 300, tint: "edge", trim: "dark", glow: 0.12 });
 
 const CROWN_STARS = Array.from({ length: 7 }, (_, index) => ({ at: index * 130, turn: (index / 7) * Math.PI * 2, size: index % 2 ? 0.3 : 0.38, lift: index % 2 ? 1.08 : 1.2 }));
 const orbitStar = ({ at, turn, size, lift }: (typeof CROWN_STARS)[number], index: number): EffectStep[] => {
@@ -45,9 +45,14 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]), castFrom: "palm" },
   // waits for volumes
   "control-weather": stage("aura", paint("#eef4ff", "#90aad0", "#4c5c84", "#161c2a"), [say("mist-out", "source", 0.5), say("thunder-hit", "source", 0.45, { at: 1600 })], [
-    ...CLOUD_BANKS.map(gatherCloud),
+    swarm("leaf", "source", 380, 0.11, 4800, { whirls: 1, meters: 4, height: 2.6, tint: "edge", trim: "body", opensMs: 600 }),
+    leave("slick", "source", 3.6, 4800, 1600),
+    puff("mist", "source", 2.6, 4200, 1200, { at: 400, swirl: 1.6, strength: 0.18 }),
     ...RAIN.map(fallRain),
-    later(1600, lightUp("source", 2.6, 8, 180)),
+    later(1500, lightUp("source", 4, 12, 160)),
+    later(1720, lightUp("source", 3, 10, 260)),
+    later(2600, wind("front", "source", 2, 4.5, 0.45, 1400, { to: 1.1, tint: "core", opensMs: 800 })),
+    later(3400, lightUp("source", 4, 12, 200)),
   ]),
   "crown-of-stars": stage("aura", paint("#fffef2", "#bcccff", "#ffe89c", "#0e1236"), [say("radiant-hit", "source", 0.4), say("spirits-rise", "source", 0.35, { at: 500 })], [
     ...CROWN_STARS.flatMap(orbitStar),
@@ -55,7 +60,9 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "draconic-transformation": stage("aura", paint("#ffe2a4", "#b4562c", "#6a2414", "#1c0a08"), [say("heavy-thump", "source", 0.55, { at: 900 }), say("fire-gather", "source", 0.4)], [
     overgrow("scales", "body", 0.9, 4200, { place: "source", course: "up", glow: 0.3, opensMs: 1300 }),
-    limb("wings", "hide", "source", 1.9, 3400, { at: 900, ahead: -0.3, opensMs: 1100 }),
+    limb("wings", "hide", "source", 1.9, 3400, { at: 900, ahead: -0.3, opensMs: 700, palette: WYRM_HIDE }),
+    later(1900, burst("source", "fan", 70, 4.5, { lasts: 800, pull: 3, size: 0.04, tint: "body" })),
+    later(1900, leave("dust", "source", 2.2, 1800, 300)),
     later(1500, lightUp("source", 2, 5, 700)),
   ]),
   etherealness: stage("body", paint("#ffffff", "#e6def4", "#a4ccc8", "#56566e"), [say("veil-fall", "source", 0.6), say("mist-out", "source", 0.4, { at: 500 })], [
@@ -65,17 +72,20 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(300, leave("ring", "source", 1.8, 2200, 1200)),
     burst("source", "rise", 40, 0.5, { at: 400, lasts: 2800, pull: -0.2, size: 0.03, tint: "core" }),
   ]),
-  eyebite: stage("aura", paint("#8a6a9c", "#2a1038", "#24082e", "#040008"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
-    overgrow("veins", "body", 0.75, 4400, { place: "source", course: "down", glow: 0.1, opensMs: 1800 }),
+  eyebite: stage("aura", paint("#d090ff", "#8a2ac8", "#1a0424", "#000000"), [say("psychic-hit", "source", 0.5, { at: 400 }), say("necrotic-hit", "source", 0.4)], [
+    overgrow("veins", "body", 1, 4400, { place: "source", course: "down", glow: 0.75, opensMs: 1600 }),
     puff("murk", "source", 0.45, 4200, 500, { strength: 0.45 }),
   ]),
-  "find-the-path": stage("aura", paint("#fffce4", "#ffd44c", "#e48c1a", "#48300a"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
-    ...PATH_STRETCHES.map(({ radius, at }) => drape("cloth", "plate", "source", 0.55, 1.35, 4600 - at, { at, radius, turn: PATH_TURN, motion: "rise", opacity: 0.55, tint: "body", trim: "core" })),
+  "find-the-path": stage("aura", paint("#ffd44c", "#fffce4", "#b4ac98", "#4a453c"), [say("radiant-hit", "source", 0.35), say("step-stone", "source", 0.45, { at: 700 }), say("step-stone", "source", 0.45, { at: 1300 })], [
+    ...PATH_STONES.map(layStone),
+    ...[0, 500, 1000].map((at) => later(at, toss("grain", "source", "rise", 14, 1.4, 0.03, { lasts: 900, pull: 2, tint: "core" }))),
+    leave("dust", "source", 1.2, 4600, 500),
     later(300, burst("source", "fan", 50, 3.2, { lasts: 1600, pull: 0, size: 0.03, tint: "core" })),
     later(600, lightUp("source", 2, 5, 2600)),
   ]),
   "glibness": stage("aura", paint("#ffffff", "#dce6f4", "#96a8c4", "#283040"), [say("weave-hum", "source", 0.45), say("mock-voice", "source", 0.3)], [
-    ...BREATH.map(breatheOut),
+    breath("source", "out", 0.55, 1000, { breaths: 6, gapMs: 480 }),
+    later(700, puff("mist", "source", 0.6, 3000, 900, { swirl: 0.4, strength: 0.2 })),
     later(300, lightUp("source", 1.4, 3, 2600)),
   ]),
   "investiture-of-stone": stage("ward", paint("#ece4d2", "#96928a", "#625c52", "#282016"), [say("heavy-thump", "source", 0.6, { at: 500 }), say("step-stone", "source", 0.45), say("heavy-thump", "source", 0.5, { at: 1300 })], [
@@ -95,14 +105,17 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     burst("hand", "inward", 30, 0.9, { at: 300, lasts: 1200, pull: 0, size: 0.022, tint: "body" }),
     later(1100, lightUp("hand", 1.4, 3, 2600)),
   ]), castFrom: "palm" },
-  "primordial-ward": stage("aura", paint("#f4f8ff", "#ff7c28", "#48b0ff", "#5a5048"), [say("fire-gather", "source", 0.4), say("frost-gather", "source", 0.4, { at: 1000 }), say("step-stone", "source", 0.5, { at: 2000 }), say("step-puddle", "source", 0.55, { at: 3400 }), say("weave-hold", "source", 0.55, { at: 4300 })], [
-    lick("bright", "source", 18, 0.32, 0.2, 1200),
-    lightUp("source", 2.2, 5, 1100),
-    prop("shard", "glass", "source", "body", 0.22, 1400, { at: 1000, count: 16, radius: 0.32, tall: 1.3, points: "out", motion: "open", opensMs: 300, ends: "break", tint: "core", trim: "edge" }),
-    toss("grain", "source", "swirl", 60, 1, 0.025, { at: 1000, lasts: 900, pull: 0, tint: "core" }),
+  "primordial-ward": stage("aura", paint("#f4f8ff", "#ff7c28", "#48b0ff", "#5a5048"), [say("fire-gather", "source", 0.4), say("frost-gather", "source", 0.4, { at: 900 }), say("step-stone", "source", 0.5, { at: 2000 }), say("step-puddle", "source", 0.55, { at: 3300 }), say("weave-hold", "source", 0.55, { at: 4400 })], [
+    lick("bright", "source", 18, 0.32, 0.2, 900),
+    overgrow("veins", "body", 1, 950, { place: "source", course: "up", glow: 1, opensMs: 450, palette: WARD_EMBER }),
+    lightUp("source", 2.2, 5, 900),
+    overgrow("whole", "body", 1, 1150, { at: 900, place: "source", course: "down", glow: 0.55, opensMs: 450, palette: WARD_FROST }),
+    prop("shard", "glass", "source", "body", 0.3, 1100, { at: 1000, count: 12, radius: 0.46, tall: 1.3, points: "out", motion: "open", opensMs: 250, ends: "break", tint: "core", trim: "edge" }),
     plate("slabs", "stone", "source", 1800, { at: 2000, opensMs: 500, tint: "dark", trim: "dark", ends: "break" }),
-    toss("grain", "source", "rise", 70, 0.5, 0.04, { at: 3400, lasts: 1000, pull: 9, tint: "edge" }),
-    ...[4300, 4450, 4600].flatMap((at): EffectStep[] => [burst("source", "ball", 30, 3, { at, lasts: 260, pull: 0, size: 0.022, tint: "core" }), later(at, lightUp("source", 2.4, 4, 100))]),
+    overgrow("whole", "body", 1, 1200, { at: 3300, matter: "metal", place: "source", course: "down", glow: 0.15, opensMs: 500, palette: WARD_WET }),
+    toss("grain", "source", "rise", 70, 0.5, 0.04, { at: 3500, lasts: 1000, pull: 9, tint: "edge" }),
+    overgrow("veins", "body", 1, 900, { at: 4400, place: "source", course: "up", glow: 1, opensMs: 150, palette: WARD_STATIC }),
+    ...[4450, 4600, 4750].flatMap((at): EffectStep[] => [burst("source", "ball", 30, 3, { at, lasts: 260, pull: 0, size: 0.022, tint: "core" }), later(at, lightUp("source", 2.4, 4, 100))]),
   ]),
   "shapechange": stage("body", paint("#fff0c8", "#b08a58", "#6a5638", "#1a130c"), [say("spirits-rise", "source", 0.5), say("weave-hum", "source", 0.4, { at: 400 }), say("heavy-thump", "source", 0.8, { at: 2100 })], [
     { kind: "react", from: "impact", at: 200, lasts: 4000, place: "source", motion: "vanish", strength: 1 }, summon("wolf", "hide", "source", 1.35, 2500, { at: 100, opensMs: 650, glow: 0.15 }),
@@ -112,12 +125,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...[later(2100, lightUp("source", 2.4, 6, 700)), later(2100, leave("cracks", "source", 1.9, 3400, 160)), later(2100, leave("dust", "source", 2.2, 3200, 300))], toss("grain", "source", "ball", 50, 4.4, 0.05, { at: 2100, lasts: 900, pull: 10, tint: "edge" }),
   ]),
   "tashas-otherworldly-guise": stage("aura", paint("#fbf6ee", "#d6ccbc", "#8a7f70", "#2a2420"), [say("spirits-rise", "source", 0.45), say("radiant-hit", "source", 0.45, { at: 600 })], [
-    limb("wings", "hide", "source", 1.7, 3600, { at: 400, ahead: -0.25, opensMs: 1300, glow: 0.15 }),
-    toss("feather", "source", "fan", 16, 1.6, 0.11, { at: 1500, lasts: 2000, pull: 0.8, tint: "body" }),
+    limb("wings", "hide", "source", 1.7, 3600, { ahead: -0.25, opensMs: 1500, glow: 0.15 }),
+    toss("feather", "source", "fan", 7, 1.6, 0.11, { at: 1500, lasts: 2000, pull: 0.8, tint: "body" }),
     later(500, lightUp("source", 2.2, 5, 2600)),
   ]),
   "tensers-transformation": stage("aura", paint("#f2f4f8", "#9aa4b2", "#5c6674", "#2a3038"), [say("blade-swing", "source", 0.5), say("shield-block", "source", 0.45, { at: 700 }), say("heavy-thump", "source", 0.55, { at: 1500 })], [
-    plate("armour", "metal", "source", 3800, { at: 200, opensMs: 1100, tint: "edge", trim: "body", glow: 0.05 }),
+    plate("armour", "metal", "source", 4000, { opensMs: 1200, tint: "edge", trim: "body", glow: 0.05 }),
     prop("sword", "metal", "hand", "palm", 1.15, 3000, { at: 900, turn: 0, motion: "open", opensMs: 350, tint: "body", trim: "dark" }),
     later(1500, leave("dust", "source", 1.6, 2000)),
     later(1500, toss("grain", "source", "ball", 30, 2.6, 0.04, { lasts: 800, pull: 8, tint: "dark" })),
@@ -127,7 +140,7 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     hangStill("shard", "stone", 14, 0.16, 1.2, 1.6, 0.1, { tint: "edge" }),
     hangStill("shard", "stone", 10, 0.1, 1.9, 1.4, 0, { tint: "dark" }),
     hangStill("orb", "glass", 14, 0.07, 1.5, 1.7, 0.2, { tint: "core", trim: "core", glow: 0.5 }),
-    double("ghost", "source", "split", [1.1, 0.3, 0], 4000, { at: 500, count: 3, pose: "lag", spirit: "echo", opensMs: 800, glow: 0.7 }),
+    double("ghost", "source", "split", [1.1, 0.3, 0], 4000, { at: 500, count: 2, pose: "lag", spirit: "echo", opensMs: 800, glow: 0.7 }),
     lightUp("source", 2.2, 7, 4200),
     later(4500, toss("grain", "source", "ball", 90, 2.4, 0.04, { lasts: 1100, pull: 11, tint: "dark" })),
     later(4600, leave("dust", "source", 1.8, 1800, 300)),
