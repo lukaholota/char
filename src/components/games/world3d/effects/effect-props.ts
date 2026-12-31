@@ -112,24 +112,26 @@ void main(){
   float matter=vFacts.x, role=vFacts.y; bool isTrim=role>.5&&role<1.5, isHeart=role>1.5&&role<2.5, isGrip=role>2.5&&role<3.5, isPane=role>3.5;
   float melt=texture(uNoise,vWorld*3.).g; if(melt>vLeft*1.4+.02) discard;
   vec3 eye=normalize(cameraPosition-vWorld), n=normalize(vNormalWay); if(dot(n,eye)<0.) n=-n; vec3 hard=normalize(cross(dFdx(vWorld),dFdy(vWorld))); if(dot(hard,eye)<0.) hard=-hard;
-  vec2 grain=texture(uNoise,vLocal*(matter>1.5&&matter<2.5?2.4:5.)).rg, fine=texture(uNoise,vLocal*19.).rg; vec4 lit=readLight(vWorld+n*.2+vec3(0.,.1,0.)); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a, lamp=lit.rgb*1.3, lampWay=findLampWay(vWorld+vec3(0.,.1,0.),lit);
+  vec2 grain=texture(uNoise,vLocal*(matter>1.5&&matter<2.5?2.4:5.)/max(vRough,1.)).rg, fine=texture(uNoise,vLocal*19.).rg; vec4 lit=readLight(vWorld+n*.2+vec3(0.,.1,0.)); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a, lamp=lit.rgb*1.3, lampWay=findLampWay(vWorld+vec3(0.,.1,0.),lit);
   bool isMetal=matter<.5||(isTrim&&matter<1.5); vec3 pigment=isTrim?vTrim:vTint; float sharp=14., gloss=.06; vec3 through=vec3(0.);
   if(isGrip){ pigment=mix(vec3(.05,.026,.014),vec3(.17,.09,.045),grain.x*.6+fine.y*.5); isMetal=false; }
   else if(isPane){ pigment=vec3(.025,.03,.035); gloss=.5; sharp=90.; isMetal=false; }
   else if(matter>.5&&matter<1.5&&!isTrim){ float ring=texture(uNoise,vLocal*vec3(16.,1.6,16.)).r; pigment*=mix(.35,1.15,smoothstep(.3,.7,ring))*(.8+.4*fine.x); n=normalize(n+(ring-.5)*vec3(.5,0.,.5)); }
-  else if(matter>1.5&&matter<2.5){ float pit=smoothstep(.3,.7,grain.x*.65+fine.x*.35); pigment=isTrim?pigment*(.6+.5*pit):pigment*mix(.38,1.05,pit); n=normalize(mix(n,hard,.75)+(vec3(grain,fine.x)-.5)*.55); gloss=.02; }
+  else if(matter>1.5&&matter<2.5){ float pit=smoothstep(.3,.7,grain.x*.65+fine.x*.35); pigment=isTrim?pigment*(.6+.5*pit):pigment*mix(.72,1.06,pit); n=normalize(hard+(vec3(grain,fine.x)-.5)*.14); gloss=.02; }
   else if(matter>3.5&&matter<4.5){ pigment=mix(pigment*vec3(.5,.4,.3),pigment,smoothstep(.25,.6,grain.y))*(.85+.25*fine.x); gloss=.1; sharp=22.; }
   else if(matter>4.5&&matter<5.5){ pigment*=(isTrim?.16:.86+.2*fine.x)*mix(.8,1.,grain.x); through=pigment*.4; gloss=.01; }
   else if(matter>5.5&&matter<6.5){ vec2 thread=sin(vLocal.xy*900.); pigment*=.8+.12*thread.x*thread.y*smoothstep(.004,.0,fwidth(vLocal.x))+.2*(grain.x-.5); through=pigment*.25; gloss=.01; if(isTrim) isMetal=true; }
   float sun=dot(n,uSunWay), bulb=dot(n,lampWay), facing=max(dot(n,eye),0.); vec3 shade=air*(.4+.4*max(n.y,0.)+.3*max(dot(n,SKY),0.))+lamp*(.3+.95*max(bulb*.75+.25,0.))+uFogSun*max(sun,0.)*lit.a;
+  /// Скол читається ребрами: одна грань світла, сусідня в тіні.
+  if(matter>1.5&&matter<2.5) shade*=mix(.4,1.45,smoothstep(.05,.95,dot(n,SKY)));
   vec3 color=pigment*(shade+.02)+through*(uFogSun*max(-sun,0.)*lit.a+lamp*max(-bulb,0.)); float edge=pow(1.-facing,5.);
   color+=(lamp*2.2*findShine(n,eye,lampWay,sharp)+uFogSun*lit.a*1.6*findShine(n,eye,uSunWay,sharp)+air*edge)*gloss;
   if(isMetal){
     /// Дзеркало без знімка довкілля: темна підлога, світла смуга обрію, тьмяне небо; подряпини ламають смугу.
-    vec3 worn=n+(vec3(grain,fine.x)-.5)*mix(.1,.34,smoothstep(.45,.75,grain.y)); vec3 back=reflect(-eye,normalize(worn)); float up=back.y; float band=smoothstep(-.28,.06,up)*(1.-.62*smoothstep(.1,.75,up)); vec3 room=(air+lamp)*(.16+1.25*band)+lamp*1.5*pow(max(dot(back,lampWay),0.),5.);
-    float worked=mix(.62,1.,smoothstep(.2,.55,grain.x*.6+fine.y*.4)); vec3 mirror=mix(pigment*1.15+.02,vec3(1.),edge*.6); color=mirror*(room*worked+lamp*5.*pow(max(dot(back,lampWay),0.),46.)+uFogSun*lit.a*(4.*pow(max(dot(back,uSunWay),0.),70.)+.5*max(sun,0.)))+pigment*shade*.13;
+    vec3 worn=n+(vec3(grain,fine.x)-.5)*mix(.1,.34,smoothstep(.45,.75,grain.y)); vec3 back=reflect(-eye,normalize(worn)); float up=back.y; float band=smoothstep(-.28,.06,up)*(1.-.62*smoothstep(.1,.75,up)); vec3 room=(air+lamp)*(.3+1.25*band)+lamp*1.5*pow(max(dot(back,lampWay),0.),5.);
+    float worked=mix(.62,1.,smoothstep(.2,.55,grain.x*.6+fine.y*.4)); vec3 mirror=mix(pigment*1.15+.02,vec3(1.),edge*.6); color=mirror*(room*worked+lamp*5.*pow(max(dot(back,lampWay),0.),46.)+uFogSun*lit.a*(4.*pow(max(dot(back,uSunWay),0.),70.)+.5*max(sun,0.)))+pigment*shade*.13+mix(pigment,vec3(1.),.35)*(air+lamp)*1.1*pow(1.-facing,3.);
   }
-  float own=isHeart?max(.85,vFacts.z):vFacts.z; vec3 heat=isHeart||isTrim?vTrim:vTint; float swirl=texture(uNoise,vLocal*2.6+vec3(0.,-uNow*.22,uNow*.06)).r;
+  float own=isHeart?max(.85,vFacts.z):vFacts.z; vec3 heat=isHeart||isTrim?vTrim:vTint; float swirl=texture(uNoise,vLocal*2.6/max(vRough*1.4,1.)+vec3(0.,-uNow*.22,uNow*.06)).r;
   if(matter>6.5&&matter<7.5){ /// Тіло зі світла: гарячіше там, де товщі більше, а грані лишаються видними.
     float deep=pow(facing,.8), form=.5+.32*max(n.y,0.)+.34*max(dot(n,SKY),0.); vec3 bright=mix(vTint,vec3(1.,.985,.94),.55*deep*smoothstep(.35,.7,swirl)+(isTrim?.25:0.)); color=liftGlow(bright*(.35+.95*deep)*form*(.75+.5*swirl)*mix(.55,1.25,own)); }
   else if(own>0.){ float vein=isHeart?1.:smoothstep(.45,.72,swirl)*.7+.18+.25*edge; color=color*(1.-.35*own)+liftGlow(mix(heat,vec3(1.,.97,.88),isHeart?.35*facing:.12)*own*vein*(isHeart?1.35:.95)); }

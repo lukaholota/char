@@ -80,14 +80,14 @@ void main(){
   vSpirit=vec3(isSpirit?reach:0.,dot(side,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])),gone);
   bool isTorn=!isSpirit&&mode!=1&&(mode==0||iLook.z<.15); if(isTorn&&mode==3) taper=sin(share*3.14159); if(isTorn&&mode==0) taper=mix(.3,1.,share)*sqrt(clamp((1.-share)*9.,0.,1.))*min(1.,(span.y-span.x)*distance(iA.xyz,iD.xyz)/(iLook.x*4.))*mix(.6,1.25,span.y); if(mode==2&&iC.w>.5) side=normalize(cross(way,cross(iB.xyz,iC.xyz)));
   float far=distance(cameraPosition,at); float width=iLook.x*taper*(isTorn?(${BULK}):1.); float shown=max(width,far*.0016); vAt=vec2(position.x*2.,share);
-  float metres=u*(mode==2?6.2831853*iD.x:mode==3?abs(iD.z)*4.4*iD.x:distance(iA.xyz,iD.xyz)); vec2 scale=mode==3?vec2(.4,.95):mode==0?vec2(.42,1.5):mode==4?vec2(.5,1.6):vec2(1.4); vGrain=vec3(metres*scale.x+iTime.w*7.,vAt.x*shown*scale.y,iTime.w*5.+age*(mode==2?.05:.22)); vTorn=isTorn?1.:0.; vWorn=mode==0?1.-share:smoothstep(mode==2?.7:.45,1.,life); vAir=isTorn?readAir(at):vec3(0.);
-  vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.75,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(isSpirit?.82:.55,1.,life));
+  float metres=u*(mode==2?6.2831853*iD.x:mode==3?abs(iD.z)*4.4*iD.x:distance(iA.xyz,iD.xyz)); vec2 scale=mode==3?vec2(.4,.95):mode==0?vec2(.42,1.5):mode==4?vec2(.5,1.6):vec2(1.4); vGrain=vec3(metres*scale.x+iTime.w*7.,vAt.x*shown*scale.y,iTime.w*5.+age*(mode==2?.05:.22)); vTorn=isTorn?1.:0.; vWorn=mode==0?pow(1.-share,1.7)+max(age-iTime.y,0.)/max(iTime.z,.01)*1.1:smoothstep(mode==2?.82:.45,1.,life); vAir=isTorn?readAir(at):vec3(0.);
+  vFade=min(1.,width/shown*1.2); if(mode==1) vFade*=age<.05?1.:pow(1.-(age-.05)/(total-.05),2.2)*(1.-.3*uBeat*hash(floor(age*3.)+iTime.w*7.)); if(mode==2) vFade*=age>iB.w&&iLook.y>.5?pow(max(1.-(age-iB.w)/max(total-iB.w,.01),0.),1.5):smoothstep(0.,.12,age)*(1.-smoothstep(.84,1.,life)); if(mode==3||mode==4) vFade*=smoothstep(0.,min(total*.14,.7),age)*(1.-smoothstep(isSpirit?.82:.55,1.,life));
   vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vMode=float(mode); vSpan=u*distance(iA.xyz,iD.xyz); vAge=age; vec4 seen=viewMatrix*vec4(at+side*position.x*2.*shown,1.); vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
 /// Рвана речовина: нерівний край і прогалини з шуму, тіло освітлене сценою, жар — лише у згустках.
 const PAINT_MATTER = /* glsl */ `vec4 paintMatter(){
-  vec2 grain=texture(uNoise,vGrain).rg-.45; bool isMist=vMode>2.5&&vMode<3.5; float solid=1.-vAt.x*vAt.x+grain.x*1.9+grain.y*(isMist?.6:1.1)-(isMist?.45:.3)-vWorn*.85; if(vMode>1.5&&vMode<2.5) solid+=(texture(uNoise,vGrain*.24).r-.4)*2.4; float cover=smoothstep(0.,isMist?1.1:.55,solid), hot=smoothstep(.55,1.2,solid)*(1.-vWorn*.8);
-  bool isRing=vMode>1.5&&vMode<2.5; vec3 hue=findHue(isRing?vEdge+vCore:vEdge); float own=findOwnLight(hue); float heat=vMode<.5?1.25:vMode<2.5?1.9:isMist?own*own:.75, weight=vMode<.5?.4:vMode<2.5?.6:isMist?.4:.35; float shade=vLook.z*hot;
+  vec2 grain=texture(uNoise,vGrain).rg-.45; bool isMist=vMode>2.5&&vMode<3.5; float solid=1.-vAt.x*vAt.x+grain.x*1.9+grain.y*(isMist?.6:1.1)-(isMist?.45:.3)-vWorn*.85; if(vMode<.5) solid+=vAt.y*.4; if(vMode>1.5&&vMode<2.5) solid+=(texture(uNoise,vGrain*.24).r-.4)*2.4; float cover=smoothstep(0.,isMist?1.1:.55,solid), hot=smoothstep(.55,1.2,solid)*(1.-vWorn*.8);
+  bool isRing=vMode>1.5&&vMode<2.5; vec3 hue=findHue(isRing?vEdge+vCore:vEdge); float own=findOwnLight(hue); float heat=vMode<.5?1.6:vMode<2.5?1.9:isMist?own*own:.75, weight=vMode<.5?.4:vMode<2.5?.6:isMist?.4:.35; float shade=vLook.z*hot;
   return vec4((hue*(vAir*.75+own*.3)*cover*weight+mix(vEdge,vCore,isRing?.4+.6*hot:hot)*vLook.w*hot*heat*(isMist?own:.45+.55*own))*(1.-shade),max(cover*weight,shade)); }
 `;
 
@@ -101,9 +101,9 @@ ${PAINT_MATTER}${PAINT_SPIRIT}void main(){ float across=abs(vAt.x); float body=1
 const HEAD_VERTEX = /* glsl */ `precision highp sampler3D; ${COMMON_PARS}${MATTER_PARS}${CURVE} varying vec2 vAt; varying vec3 vCore,vEdge,vAir; varying vec4 vLook; varying float vFade,vFar,vAge,vSeed,vOrb;
 void main(){
   float age=uNow-iTime.x; int mode=int(iA.w+.5); bool isOrb=mode==5; float total=isOrb?iTime.z:iTime.y; if((mode!=0&&!isOrb)||iC.w>.5||age<0.||age>=total){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float life=age/total; float run=findWindow(age).y; vec3 at=isOrb?iA.xyz:findSpot(run,age); float size=iLook.x*(isOrb?mix(mix(.7,1.9,life),mix(1.3,2.2,sqrt(life)),iLook.y):mix(3.1,1.2,iLook.z)*mix(.7,1.2,run));
+  float life=age/total; float run=findWindow(age).y; vec3 at=isOrb?iA.xyz:findSpot(run,age); float size=iLook.x*(isOrb?mix(mix(1.,2.2,life),mix(1.3,2.2,sqrt(life)),iLook.y):mix(3.1,1.2,iLook.z)*mix(.7,1.2,run));
   vec4 seen=viewMatrix*vec4(at,1.); vec2 way=isOrb?vec2(0.,1.):seen.xy-(viewMatrix*vec4(findSpot(max(run-.04,0.),age),1.)).xy; way=length(way)>1e-4?normalize(way):vec2(0.,1.);
-  vAt=position.xy*2.; vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vAge=age; vSeed=iTime.w; vOrb=isOrb?1.:0.; vAir=readAir(at); vFade=isOrb?mix(smoothstep(0.,.8,life)*(1.-smoothstep(.92,1.,life)),1.-smoothstep(.35,1.,life),iLook.y):1.;
+  vAt=position.xy*2.; vCore=iCore.rgb; vEdge=iEdge.rgb; vLook=iLook; vAge=age; vSeed=iTime.w; vOrb=isOrb?1.:0.; vAir=readAir(at); vFade=isOrb?mix(smoothstep(0.,.4,life),1.-smoothstep(.35,1.,life),iLook.y):1.;
   seen.xy+=(vec2(way.y,-way.x)*vAt.x+way*(vAt.y-(isOrb?0.:.4))*(isOrb?1.:1.5))*size; vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
 /// Кадр за розпеченим хвилюється: зсув у метрах, тож зблизька й здалеку однаковий.
@@ -121,4 +121,4 @@ void main(){
   vec2 grain=texture(uNoise,vec3(vAt.x*.2*(1.+vLook.z)+vSeed*7.,vAt.y*.17+vAge*(vOrb>.5?.35:1.5),vSeed*5.+vAge*.4)).rg-.45; float solid=1.-r*r*1.1+grain.x*(vOrb>.5?2.:1.3+max(back,0.)*1.2+vLook.z*r*3.4)+grain.y*(1.2+vLook.z*r*2.6)-.3; solid*=smoothstep(1.,.8,r);
   if(vOrb>.5){ vec2 wisp=texture(uNoise,vec3(vAt*.55-normalize(vAt+1e-4)*vAge*.3+vSeed*3.,vSeed*9.+vAge*.6)).rg-.45; solid=(1.-r)*1.15+grain.x*1.1*r+(wisp.x*1.5+wisp.y*.8)*(.35+r)-.12; solid*=smoothstep(1.,.6,r); }
   float cover=smoothstep(.05,.6+vLook.z*.5,solid)*mix(1.,smoothstep(-.12,.2,grain.y-grain.x),vLook.z), hot=smoothstep(vOrb>.5?.3:.6,vOrb>.5?1.:1.2,solid)*(1.-vLook.z), shade=vLook.z*smoothstep(.15,.8,solid); vec3 hue=findHue(vEdge); float soft=smoothstep(0.,.12,readSceneFar(gl_FragCoord.xy)-vFar+.12);
-  float halo=pow(max(1.-length(vAt),0.),2.)*(vOrb>.5?.55:.2)*(1.-vLook.z); float own=findOwnLight(hue); vec3 tone=hue*(vAir*.7+own*.35)*cover*.6+mix(vEdge,vCore,hot)*vLook.w*(hot*mix(.45,.95,own)*(.75+grain.y)+cover*cover*.14+halo*(1.-cover*.5)); gl_FragColor=vec4(tone*(1.-shade),max(cover*.45+hot*.25,shade))*vFade*soft; gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;
+  float halo=pow(max(1.-length(vAt),0.),2.)*(vOrb>.5?.75:.2)*(1.-vLook.z); float own=findOwnLight(hue); vec3 tone=hue*(vAir*.7+own*.35)*cover*.6+mix(vEdge,vCore,hot)*vLook.w*(hot*mix(.45,.95,own)*(.75+grain.y)+cover*cover*.14+halo*(1.-cover*.5)); gl_FragColor=vec4(tone*(1.-shade),max(cover*.45+hot*.25,shade))*vFade*soft; gl_FragColor.rgb=liftGlow(gl_FragColor.rgb); }`;

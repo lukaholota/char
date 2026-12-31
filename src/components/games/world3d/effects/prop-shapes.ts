@@ -21,7 +21,7 @@ const PLATES = new Set<string>(["plate", "slab", "bark", "collar", "clamp"] sati
 
 const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   sword: () => [["main", loft([[0, 0.052, 0.013], [0.5, 0.045, 0.011], [0.66, 0.036, 0.009], [0.76, 0, 0]], 0.2)], ["trim", bar(0.26, 0.032, 0.04).translate(0, 0.185, 0)], ["trim", ball(0.026).translate(0.13, 0.185, 0)], ["trim", ball(0.026).translate(-0.13, 0.185, 0)], ["grip", wrapGrip(0.16, 0.017).translate(0, 0.09, 0)], ["trim", ball(0.033)]],
-  dagger: () => [["main", loft([[0, 0.036, 0.013], [0.2, 0.043, 0.014], [0.46, 0.028, 0.01], [0.66, 0, 0]], 0.26)], ["trim", bar(0.2, 0.03, 0.045).translate(0, 0.245, 0)], ["grip", wrapGrip(0.21, 0.024).translate(0, 0.125, 0)], ["trim", ball(0.04)]],
+  dagger: () => [["main", loft([[0, 0.062, 0.022], [0.16, 0.08, 0.026], [0.42, 0.056, 0.02], [0.66, 0, 0]], 0.26)], ["trim", bar(0.27, 0.042, 0.06).translate(0, 0.245, 0)], ["grip", wrapGrip(0.21, 0.03).translate(0, 0.125, 0)], ["trim", ball(0.05)]],
   arrow: () => [["grip", rod(0.8, 0.0085, 0.0085).translate(0, 0.42, 0)], ["main", loft([[0, 0.012, 0.012], [0.015, 0.036, 0.007], [0.13, 0, 0]], 0.82)], ...[0, 1, 2].map((at): Part => ["trim", cutPlate([[0, 0.03], [0.05, 0.06], [0.05, 0.2], [0, 0.25]], 0.003).rotateY((at / 3) * TURN)])],
   spear: () => [["grip", rod(0.78, 0.0125, 0.014).translate(0, 0.39, 0)], ["trim", rod(0.05, 0.02, 0.017).translate(0, 0.79, 0)], ["main", loft([[0, 0.012, 0.012], [0.05, 0.042, 0.011], [0.2, 0, 0]], 0.81)]],
   hammer: () => [["grip", rod(0.78, 0.02, 0.024).translate(0, 0.39, 0)], ["trim", ball(0.034)], ["main", bar(0.3, 0.16, 0.16).translate(0.02, 0.84, 0)], ["trim", bar(0.045, 0.2, 0.2).translate(0.18, 0.84, 0)], ["trim", bar(0.06, 0.19, 0.19).translate(0, 0.84, 0)], ["main", loft([[0, 0.07, 0.06], [0.2, 0, 0]], 0).rotateZ(Math.PI / 2).translate(-0.12, 0.84, 0)], ["main", loft([[0, 0.03, 0.03], [0.1, 0, 0]], 0.92)]],
@@ -38,7 +38,7 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
     ...[-1, 1].map((side): Part => ["pane", ball(1).scale(0.07, 0.034, 0.02).rotateZ(side * 0.2).rotateY(side * 0.42).translate(side * 0.15, 0.078, 0.214)]),
   ],
   jug: () => [["main", turnProfile([[0, 0], [0.16, 0], [0.18, 0.03], [0.27, 0.22], [0.29, 0.38], [0.22, 0.58], [0.12, 0.7], [0.11, 0.8], [0.16, 0.9], [0.14, 0.9], [0.09, 0.8], [0.1, 0.69], [0.2, 0.56], [0, 0.1]], 28)], ["trim", tube([[0.13, 0.84, 0], [0.33, 0.86, 0], [0.4, 0.62, 0], [0.27, 0.42, 0]], 0.028)], ["trim", hoop(0.285, 0.014).rotateX(Math.PI / 2).translate(0, 0.42, 0)]],
-  crown: () => [["main", shell(80, 6, placeCrown, -0.028)], ["trim", hoop(0.475, 0.024).rotateX(Math.PI / 2).translate(0, 0.02, 0)], ["trim", hoop(0.488, 0.017).rotateX(Math.PI / 2).translate(0, 0.13, 0)], ...ringOf(4, (turn): Part[] => [["heart", new IcosahedronGeometry(0.036, 1).scale(0.8, 1.2, 0.55).translate(0, 0.075, 0.5).rotateY(turn)]])],
+  crown: () => [["main", shell(80, 6, placeCrown, -0.028)], ["trim", hoop(0.475, 0.024).rotateX(Math.PI / 2).translate(0, 0.02, 0)], ["trim", hoop(0.488, 0.017).rotateX(Math.PI / 2).translate(0, 0.13, 0)], ...ringOf(4, (turn): Part[] => [["heart", new IcosahedronGeometry(0.065, 1).scale(0.8, 1.25, 0.6).translate(0, 0.09, 0.5).rotateY(turn)]])],
   dial: () => [["main", turnProfile([[0, 0.02], [0.44, 0.02], [0.45, 0.05], [0.49, 0.05], [0.5, 0], [0.49, -0.05], [0, -0.05]], 48).rotateX(Math.PI / 2)], ...ringOf(12, (turn, at): Part[] => [["trim", bar(at % 3 ? 0.012 : 0.03, at % 3 ? 0.05 : 0.09, 0.02).translate(0, 0.38, 0.03).rotateZ(turn)]]), ["trim", ball(0.03).translate(0, 0, 0.03)]],
   pointer: () => [["main", cutPlate([[-0.02, 0.02], [-0.018, 0.55], [-0.06, 0.66], [-0.02, 0.76], [0, 1], [0.02, 0.76], [0.06, 0.66], [0.018, 0.55], [0.02, 0.02]], 0.02)], ["trim", turnProfile([[0, 0.028], [0.05, 0.028], [0.06, 0], [0.05, -0.028], [0, -0.028]], 20).rotateX(Math.PI / 2)]],
   crescent: () => [["main", sickle(0.5, [0.25, 2.7], 0.17)]],
@@ -47,7 +47,11 @@ const SHAPES: Record<PropForm | PlateShape, () => Part[]> = {
   banner: () => [["grip", rod(1, 0.011, 0.013).translate(0, 0.5, -0.03)], ["trim", loft([[0, 0.012, 0.012], [0.02, 0.025, 0.01], [0.09, 0, 0]], 1).translate(0, 0, -0.03)], ["grip", rod(0.46, 0.009, 0.009).rotateZ(Math.PI / 2).translate(0, 0.93, -0.012)], ["main", shell(14, 18, (u, v) => [(u - 0.5) * 0.42, 0.93 - v * (0.6 - 0.14 * (1 - Math.abs(u - 0.5) * 2)), Math.sin(u * 11) * 0.012 * (0.3 + v)], 0.006)], ["trim", burst(8, 0.12, 0.05, 0.02).translate(0, 0.68, 0.012)]],
   candle: () => [["main", turnProfile([[0, 0], [0.14, 0], [0.14, 0.05], [0.12, 0.06], [0.12, 0.66], [0.1, 0.7], [0.05, 0.67], [0, 0.67]], 20)], ["grip", rod(0.07, 0.008, 0.008).translate(0, 0.7, 0)], ["heart", turnProfile([[0, 0], [0.045, 0.05], [0.05, 0.1], [0.025, 0.2], [0, 0.27]], 14).translate(0, 0.72, 0)]],
   seal: () => [["main", jitter(turnProfile([[0, 0.02], [0.34, 0.02], [0.37, 0.06], [0.45, 0.06], [0.5, 0], [0.45, -0.05], [0, -0.05]], 26).rotateX(Math.PI / 2), 0.02)], ["trim", burst(6, 0.27, 0.12, 0.05).translate(0, 0, 0.02)]],
-  ring: () => [["main", turnProfile([[0.44, -0.06], [0.485, -0.065], [0.5, -0.03], [0.5, 0.03], [0.485, 0.065], [0.44, 0.06], [0.44, -0.06]], 48)], ["trim", hoop(0.493, 0.014).rotateX(Math.PI / 2).translate(0, 0.045, 0)], ["trim", hoop(0.493, 0.014).rotateX(Math.PI / 2).translate(0, -0.045, 0)], ...ringOf(6, (turn): Part[] => [["heart", ball(0.022).scale(1, 1, 0.6).translate(0, 0, 0.5).rotateY(turn)]])],
+  /// Кайдани: важкий обруч із накладними пластинами, замком і жаринами в заклепках.
+  ring: () => [
+    ["main", turnProfile([[0.4, -0.075], [0.455, -0.095], [0.475, -0.05], [0.475, 0.05], [0.455, 0.095], [0.4, 0.075], [0.4, -0.075]], 40)],
+    ...ringOf(5, (turn, at): Part[] => [["trim", bar(at ? 0.15 : 0.24, at ? 0.25 : 0.33, 0.085).translate(0, 0, 0.46).rotateY(turn)], ["heart", ball(at ? 0.026 : 0.05).scale(1, 1, 0.6).translate(0, 0, 0.505).rotateY(turn)]]),
+  ],
   scales: () => [["main", rod(0.86, 0.014, 0.02).translate(0, 0.43, 0)], ["main", turnProfile([[0, 0.05], [0.05, 0.04], [0.17, 0.02], [0.18, 0], [0, 0]], 24)], ["trim", ball(0.03).translate(0, 0.9, 0)], ["main", tube([[-0.42, 0.76, 0], [-0.2, 0.84, 0], [0, 0.82, 0], [0.2, 0.84, 0], [0.42, 0.76, 0]], 0.013)], ...[-0.42, 0.42].flatMap((side): Part[] => [["trim", turnProfile([[0, 0], [0.09, 0.012], [0.14, 0.05], [0.13, 0.05], [0.085, 0.022], [0, 0.012]], 24).translate(side, 0.34, 0)], ...ringOf(3, (turn): Part[] => [["trim", tube([[side, 0.76, 0], [side + Math.sin(turn) * 0.133, 0.385, Math.cos(turn) * 0.133]], 0.004)]])])],
   rune: () => [["main", bar(0.09, 1, 0.09)], ["main", bar(0.085, 0.42, 0.085).rotateZ(-0.85).translate(0.16, 0.3, 0)], ["main", bar(0.085, 0.42, 0.085).rotateZ(-0.85).translate(0.16, 0.02, 0)]],
   chevron: () => [["main", cutPlate([[-0.11, 0], [-0.11, 0.52], [-0.28, 0.52], [0, 1], [0.28, 0.52], [0.11, 0.52], [0.11, 0]], 0.07)]],
@@ -210,7 +214,7 @@ function placeFace(u: number, v: number): Point {
 function placeCrown(u: number, v: number): Point {
   const turn = u * TURN;
   const tooth = Math.abs(((u * 10 + 0.5) % 1) - 0.5) * 2;
-  const top = 0.16 + (0.2 + 0.2 * hash(Math.floor(u * 10 + 0.5) % 10)) * (1 - tooth) ** 1.7;
+  const top = 0.18 + (0.3 + 0.26 * hash(Math.floor(u * 10 + 0.5) % 10)) * (1 - tooth) ** 1.7;
   const y = v * top;
   const radius = 0.47 + y * y * 0.4;
   return [Math.sin(turn) * radius, y, Math.cos(turn) * radius];
@@ -246,14 +250,14 @@ function jitter(shape: BufferGeometry, by: number): BufferGeometry {
 
 /// Плита зі збитими кутами: рівна коробка читається як картон.
 function hewBlock(width: number, height: number, depth: number): BufferGeometry {
-  const shape = new BoxGeometry(1, 1, 1, 4, 3, 4);
+  const shape = new BoxGeometry(1, 1, 1, 2, 1, 2);
   const spots = shape.getAttribute("position");
   for (let at = 0; at < spots.count; at += 1) {
     const [x, y, z] = [spots.getX(at), spots.getY(at), spots.getZ(at)];
-    const inwards = 1 - 0.55 * Math.max(0, Math.hypot(x, z) - 0.42) - 0.75 * Math.max(0, Math.hypot(x, y, z) - 0.6);
+    const inwards = 1 - 0.55 * Math.max(0, Math.hypot(x, z) - 0.42) - 0.75 * Math.max(0, Math.hypot(x, y, z) - 0.6) * (y > 0 ? 1.5 : 0.6);
     spots.setXYZ(at, x * inwards * width, y * inwards * height, z * inwards * depth);
   }
-  return chip(shape, 0.12);
+  return chip(shape, 0.09);
 }
 
 /// Рублений камінь має гострі грані: спільна нормаль зліпила б із нього мило.

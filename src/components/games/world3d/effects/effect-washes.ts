@@ -187,8 +187,9 @@ void main(){
     float heat=1.-smoothstep(0.,.75,life); float power=smoothstep(.55,.9,abs(normal.y))*reached*(1.-smoothstep(.68,1.,life))*(1.-worn);
     /// Жевріє лише тепле: бліді палітри грому й блискавки світилися б у щілинах, як паморозь.
     float ember=smoothstep(.2,.45,uEdge.r-uEdge.b)*heat; cover=clamp(line*.9+lip*.5+(1.-smoothstep(0.,span*.45,across))*(forked?.04:.1),0.,.9)*power; tone=uDark*air*cover*.18+vec3(.46,.42,.36)*air*lip*.75*power+mix(uEdge,uBody,heat*heat)*line*ember*power; }
-  else if(uLook==10){ /// Пил осідає нерівною плівкою: густіше в заглибинах, рідше на гребенях каменю.
-    float shore=inside-grain.x*.6-fine.x*.25; float film=smoothstep(0.,.8,shore)*(.25+.75*smoothstep(.3,.75,grain.x*.6+fine.y*.5)); cover=film*.72*smoothstep(.45,.9,normal.y)*reached*(1.-smoothstep(.5,1.,life)); tone=mix(uDark,uEdge,.3+.45*fine.x)*air*.8*cover; }
+  else if(uLook==10){ /// Матовий пил осідає рваними клаптями: густіше в заглибинах, рідше на гребенях, і сам не світиться.
+    vec3 drift=vec3(p.xz*.42,uTimes.w*3.); vec2 heap=texture(uNoise,drift).rg; float lee=heap.r-texture(uNoise,drift+vec3(.045,.045,0.)).r; float haze=smoothstep(.34,.72,heap.r*.62+fine.x*.24+grain.x*.2)*smoothstep(0.,.5,inside-heap.g*.35);
+    cover=haze*.62*smoothstep(.45,.9,normal.y)*reached*(1.-smoothstep(.5,1.,life)); tone=mix(vec3(.46,.42,.36),uBody,.4)*air*(.8+lee*2.4)*cover; }
   else { /// Хвиля жене перед собою пил: чоло рване, вал то товщий, то зовсім зникає, а світиться лише його верх.
     float thick=clamp(distance(cameraPosition,p)*.075,1.,2.2); float run=size*(1.-pow(1.-life,2.6)); vec3 drift=vec3(p.xz*.42-o.xz*life*.12,uTimes.w*3.); vec2 heap=texture(uNoise,drift).rg; float lee=heap.r-texture(uNoise,drift+vec3(.045,.045,0.)).r;
     float gap=run-far-heap.r*min(.9,run*.45)-fine.y*.22; float bank=smoothstep(0.,.32*thick,gap)*exp(-max(gap,0.)*mix(4.2,1.1,smoothstep(.3,.65,grain.x))/thick); float torn=smoothstep(.16,.5,heap.g*.55+fine.x*.35+grain.x*.25); float flat3=mix(.22,1.,smoothstep(.3,.8,abs(normal.y)))*smoothstep(1.,.35,life);
