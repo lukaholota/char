@@ -1,4 +1,4 @@
-import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type Spot } from "@/rules/cast-show";
+import { METERS_PER_FOOT, outlineField, placeField, scatterField, turnPoint, type CastField, type CastShow, type Spot } from "@/rules/cast-show";
 import { createRandom } from "@/rules/map-effects";
 import { findFrontTime } from "@/rules/world3d/spells/effect-timing";
 import { buildBolt, drawGlow, drawShade, findSprite, mix, mixColors, smooth, stampSprite, strokeGlowLine, tracePath, type EffectPalette } from "./effect-brushes";
@@ -23,9 +23,29 @@ const PEEKS_OUT = 1.5;
 export const paintWash: StepPainter<"wash"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const isBody = step.place !== "center";
   const field = findStepField(isBody && step.meters !== null ? Math.max(step.meters, anchor.radius * PEEKS_OUT / 1.5) : step.meters, anchor, show, isBody);
-  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts: step.lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall };
-  return { layer: "ground", startsAt: anchor.startsAt, lasts: step.lasts, paint: WASHES[step.look](wash) };
+  const lasts = isSettlingDust(step, show) ? Math.min(step.lasts, SETTLES_MS) : step.lasts;
+  const wash = { field, palette: show.presentation.palette, opensMs: step.opensMs ?? PLAIN_OPENS_MS, lasts, random: createRandom(seed + anchor.index * 53), isWall: show.isWall };
+  return { layer: "ground", startsAt: anchor.startsAt, lasts, paint: isPetalLight(step, show) ? layPetalLight(wash) : WASHES[step.look](wash) };
 });
+
+const SETTLES_MS = 950;
+/// Пил від приземлення сідає ще до того, як істота завмре: далі він лише ховав би її.
+const isSettlingDust = ({ look }: WashStep, { presentation }: CastShow) => (look === "dust" || look === "blown") && presentation.steps.some(({ kind }) => kind === "body");
+/// Де над зоною здіймаються пелюстки, там мʼяке світло, а не калюжа.
+const isPetalLight = ({ look, place }: WashStep, { presentation }: CastShow) => look === "slick" && place === "center" && presentation.steps.some((step) => step.kind === "sparks" && step.chip === "petal" && step.form === "rise" && step.place === "center");
+
+const PETAL_LIGHT_TUFTS = 7;
+const layPetalLight = ({ field, palette, opensMs, lasts, random }: Wash): WashDrawer => {
+  const tufts = scatterField(field, PETAL_LIGHT_TUFTS, random, field.meters * 0.3).map((spot) => ({ ...spot, size: field.meters * (0.5 + random() * 0.4), turn: random() * 6 }));
+  return (ctx, ms) => {
+    const shown = fadeInOut(ms, lasts, opensMs, lasts * 0.4) * (0.94 + 0.06 * Math.sin(ms / 900));
+    for (const { across, share, ...spot } of listLobes(field)) {
+      drawGlow(ctx, spot, across * 1.1, palette.body, 0.3 * share * shown);
+      drawGlow(ctx, spot, across * 0.6, palette.core, 0.14 * share * shown);
+    }
+    for (const tuft of tufts) stampSprite(ctx, findSprite("mist", tuft.turn, [palette.body, palette.core]), { ...tuft, angle: tuft.turn + ms / 9000, alpha: 0.13 * shown });
+  };
+};
 
 const spreadBlots = ({ field, random }: Wash, scale = 2.6) => {
   /// Далекий край клина широкий: рідкі плями там розпадаються на острівці.

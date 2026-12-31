@@ -1,8 +1,8 @@
 import type { Spot } from "@/rules/cast-show";
-import type { PlateShape, PropForm, PropMatter } from "@/rules/world3d/spells/prop-forms";
+import type { PropMatter } from "@/rules/world3d/spells/prop-forms";
 import { buildRamp, mixColors, smooth } from "./effect-brushes";
 import { widenThin } from "./painting";
-import { dot, findSolid, type Point, type SolidFace, type SolidRole } from "./solid-shapes";
+import { dot, findSolid, type Point, type SolidFace, type SolidForm, type SolidRole } from "./solid-shapes";
 
 /// Мапу бачать згори й трохи з півдня: висота речі підіймає її до верху екрана.
 export const LIFT = 0.62;
@@ -13,7 +13,7 @@ const HALF_WAY = findUnit([TO_EYE[0] + TO_LIGHT[0], TO_EYE[1] + TO_LIGHT[1], TO_
 const SHADOW_SLOPE = { x: 0.42, y: 0.3 };
 const TONES = 48;
 
-export interface SolidStyle { form: PropForm | PlateShape; matter: PropMatter; tint: string; trim: string; core: string }
+export interface SolidStyle { form: SolidForm; matter: PropMatter; tint: string; trim: string; core: string }
 /// Середина речі на мапі, її висота над землею в метрах і висота місця, над яким вона показана. isBuried — що нижче землі, того не видно.
 export interface SolidPose extends Spot { height: number; datum: number; yaw: number; pitch: number; roll: number; size: readonly [number, number, number]; alpha: number; broken: number; isBuried?: boolean }
 

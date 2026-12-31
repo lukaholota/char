@@ -1,6 +1,8 @@
 import { PLATE_SHAPES, type PlateShape, type PropForm } from "@/rules/world3d/spells/prop-forms";
 
 export type Point = readonly [x: number, y: number, z: number];
+/// block — тесаний камінь мурування: рівні боки, щоб сусіди сходилися впритул.
+export type SolidForm = PropForm | PlateShape | "block";
 type Flat = readonly [number, number];
 /// main — тіло, trim — оздоба, heart — жарина, grip — руківʼя, pane — скло й отвори.
 export type SolidRole = "main" | "trim" | "heart" | "grip" | "pane";
@@ -8,17 +10,17 @@ export interface SolidFace { spots: readonly Point[]; middle: Point; normal: Poi
 type Part = readonly [role: SolidRole, faces: readonly (readonly Point[])[], isSheet?: boolean];
 
 const TURN = Math.PI * 2;
-const PLATES: readonly string[] = PLATE_SHAPES;
+const PLATES: readonly string[] = [...PLATE_SHAPES, "block"];
 const known = new Map<string, readonly SolidFace[]>();
 
 /// Ті самі речі, що й у 3D-столі, лише з меншою сіткою: вістря вгору, лице вперед, найдовша сторона — 1. Накладка на тіло займає куб 1×1×1.
-export function findSolid(form: PropForm | PlateShape): readonly SolidFace[] {
+export function findSolid(form: SolidForm): readonly SolidFace[] {
   const found = known.get(form) ?? shapeSolid(form);
   known.set(form, found);
   return found;
 }
 
-function shapeSolid(form: PropForm | PlateShape): SolidFace[] {
+function shapeSolid(form: SolidForm): SolidFace[] {
   const parts = Object.hasOwn(SHAPES, form) ? SHAPES[form]() : [], spots = parts.flatMap(([, faces]) => faces.flat());
   const sides = [0, 1, 2].map((axis) => [Math.min(...spots.map((spot) => spot[axis])), Math.max(...spots.map((spot) => spot[axis]))]);
   const long = Math.max(...sides.map(([low, high]) => high - low)), isPlate = PLATES.includes(form);
@@ -141,7 +143,10 @@ const hewBlock = (wide: number, tall: number, deep: number): Part => {
   return ["main", joinRings([[-0.5, 0.84], [-0.3, 1], [0.28, 0.98], [0.5, 0.78]].map(([up, reach], row) => outline.map(([x, z], at): Point => [x * reach * wide, (up + (hash(at + row * 9) - 0.5) * 0.14) * tall, z * reach * deep * (0.92 + hash(at * 3 + row) * 0.14)])))];
 };
 
-const SHAPES: Record<PropForm | PlateShape, () => readonly Part[]> = {
+const BLOCK_BEVEL = 0.05;
+const cutBlock = (): Part => ["main", joinRings(([[-0.5, 0], [0.4, 0], [0.5, BLOCK_BEVEL]] as const).map(([y, inset], row) => ([[-1, -0.86], [-0.94, -1], [0.94, -1], [1, -0.86], [1, 0.86], [0.94, 1], [-0.94, 1], [-1, 0.86]] as const).map(([x, z], at): Point => [x * (0.5 - inset), y + (row ? (hash(at + 5) - 0.5) * 0.08 : 0), z * (0.5 - inset)])))];
+
+const SHAPES: Record<SolidForm, () => readonly Part[]> = {
   sword: () => [loft("main", [[0, 0.052, 0.013], [0.5, 0.045, 0.011], [0.66, 0.036, 0.009], [0.76, 0.001, 0.001]], 0.2), move(bar("trim", 0.26, 0.032, 0.04), [0, 0.185, 0]), move(rod("grip", 0.16, 0.017), [0, 0.09, 0]), ball("trim", 0.033)],
   dagger: () => [loft("main", [[0, 0.036, 0.013], [0.2, 0.043, 0.014], [0.46, 0.028, 0.01], [0.66, 0.001, 0.001]], 0.26), move(bar("trim", 0.2, 0.03, 0.045), [0, 0.245, 0]), move(rod("grip", 0.21, 0.024), [0, 0.125, 0]), ball("trim", 0.04, [3, 6])],
   arrow: () => [move(rod("grip", 0.8, 0.0085), [0, 0.42, 0]), loft("main", [[0, 0.012, 0.012], [0.015, 0.036, 0.007], [0.13, 0.001, 0.001]], 0.82), ...ringOf(3, (turn) => twist(cutPlate("trim", [[0, 0.03], [0.05, 0.06], [0.05, 0.2], [0, 0.25]], 0.004), turn))],
@@ -172,6 +177,7 @@ const SHAPES: Record<PropForm | PlateShape, () => readonly Part[]> = {
   chevron: () => [cutPlate("main", [[-0.11, 0], [-0.11, 0.52], [-0.28, 0.52], [0, 1], [0.28, 0.52], [0.11, 0.52], [0.11, 0]], 0.07)],
   bone: () => [turnProfile("main", [[0, -0.4], [0.06, -0.38], [0.045, -0.25], [0.036, 0], [0.045, 0.25], [0.06, 0.38], [0, 0.4]], 8), ...[0.42, -0.42].flatMap((up) => [0.05, -0.05].map((side) => move(ball("main", 0.072), [side, up, 0])))],
   plate: () => [sheet("main", 10, 8, placeBreast)],
+  block: () => [cutBlock()],
   slab: () => [hewBlock(1, 0.8, 1), move(twist(hewBlock(0.62, 0.5, 0.7), 0.4), [-0.1, 0.42, 0.05])],
   bark: () => [sheet("main", 10, 8, placeBark)],
   collar: () => [turnProfile("main", [[0.5, -0.38], [0.46, -0.2], [0.36, 0], [0.34, 0.3], [0.38, 0.48], [0.35, 0.5], [0.31, 0.3], [0.43, -0.22]], 20), move(lay(hoop("trim", 0.485, 0.028)), [0, -0.38, 0]), move(lay(hoop("trim", 0.365, 0.024)), [0, 0.49, 0])],

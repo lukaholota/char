@@ -9,10 +9,11 @@ import { drawShard, SHARD_PALETTES } from "./shards";
 
 type BodyStep = StepOf<"body">;
 type BodyMatter = BodyStep["matter"];
-interface Body { step: BodyStep; palette: EffectPalette; spot: Spot; size: number; heading: number; layer: PaintLayer; height: number; pieces: Piece[]; seed: number }
+interface Body { step: BodyStep; isCreature: boolean; palette: EffectPalette; spot: Spot; size: number; heading: number; layer: PaintLayer; height: number; pieces: Piece[]; seed: number }
 
 /// Мапа дивиться згори на ціле тіло, тож постать стоїть трохи більшою, ніж міряна з ока глядача.
 const AIM_SCALE = 1.2;
+const CREATURE_AIM_SCALE = 1.4;
 const FADES_MS = 620;
 
 /// Істота чи частина тіла, видима згори: збирається зі своєї речовини, живе й розпадається на шматки.
@@ -23,9 +24,10 @@ export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchor
     paint: (ctx, ms) => {
       const loose = Math.max(1 - smooth(0, step.opensMs, ms), smooth(step.lasts - FADES_MS, step.lasts, ms)), pose = findPose(step, ms), spot = lunge(body, ms);
       const mold = moldBody(body, pose), size = body.size * mix(1, 0.72, 1 - smooth(0, step.opensMs, ms));
-      castShadow(ctx, mold, { ...spot, size }, body.height, 1 - loose);
+      castShadow(ctx, mold, { ...spot, size }, body, 1 - loose);
       if (step.glow) drawGlow(ctx, spot, size * 1.25, body.palette.body, 0.42 * step.glow * (1 - loose * 0.4));
       drawMatter(ctx, body, spot, ms, loose);
+      if (body.isCreature) drawContour(ctx, mold, { ...spot, size }, CONTOURS[step.matter] * smooth(0.5, 0, loose));
       drawPieces(ctx, mold, body.pieces, { ...spot, size }, loose);
       if (step.form === "eye") drawEyeball(ctx, body, spot, size, pose.open, ms, 1 - loose);
       else lightEyes(ctx, body, spot, size, 1 - loose);
@@ -33,18 +35,21 @@ export const paintBodies: StepPainter<"body"> = (step, show, seed) => findAnchor
   };
 });
 
+/// Руки, крила й око — частини закляття; решта — цілі істоти, яких мапа не сміє сховати.
+const LIMBS: readonly BodyStep["form"][] = ["palm", "fist", "grasp", "jaw", "eye", "wings"];
+
 /// Що обіймає фігуру, мусить виступати з-під неї: ширина в її радіусах.
 const LEAST_RADII = { grasp: 3.7, jaw: 3.5, wings: 4.6 } as const;
 /// Як високо над серединою фігури лежить те, що зависло над головою, — у радіусах фігури на метр висоти.
 const RISE_ON_BODY = 0.78;
 
 function placeBody(step: BodyStep, anchor: Anchor, { presentation: { palette }, towards }: CastShow, seed: number): Body {
-  const { form, tall, rise, aside = 0, ahead = 0, turn = 0 } = step, isAimed = anchor.key === AIM_KEY, scale = isAimed ? AIM_SCALE : findBodyScale(anchor);
+  const { form, tall, rise, aside = 0, ahead = 0, turn = 0 } = step, isAimed = anchor.key === AIM_KEY, isCreature = !LIMBS.includes(form), scale = isAimed ? (isCreature ? CREATURE_AIM_SCALE : AIM_SCALE) : findBodyScale(anchor);
   const least = !isAimed && form in LEAST_RADII ? anchor.radius * LEAST_RADII[form as keyof typeof LEAST_RADII] : 0, isAround = least > 0;
   const spot = isAround ? { x: anchor.x, y: anchor.y } : { x: anchor.x + aside * scale, y: anchor.y + ahead * scale - (isAimed ? rise * LIFT * scale : rise * RISE_ON_BODY * anchor.radius) };
   const isBeside = !isAimed && Math.hypot(spot.x - anchor.x, spot.y - anchor.y) > 0.2;
   const heading = form === "eye" || form === "jaw" ? 0 : form === "wings" ? -Math.PI / 2 : isBeside ? Math.atan2(anchor.y - spot.y, anchor.x - spot.x) : towards + turn;
-  return { step, palette, spot, heading, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * 0.22 + rise * 0.5, pieces: cutPieces(seed) };
+  return { step, isCreature, palette, spot, heading, seed, size: Math.max(least, tall * BODY_SHAPES[form].span * scale), layer: findLayer(step, isAimed), height: tall * (isCreature ? 0.42 : 0.22) + rise * 0.5, pieces: cutPieces(seed) };
 }
 
 /// Звір і крила стоять під фігурами; що хапає чи дивиться — над ними.
@@ -83,15 +88,26 @@ const listMatterColors = (matter: BodyMatter, { dark, edge, body, core }: Effect
   hide: [dark, mixColors(dark, edge, 0.6), edge, mixColors(edge, body, 0.75), body], stone: STONE,
   smoke: [mixColors(dark, "#000000", 0.35), mixColors(dark, edge, 0.45), mixColors(edge, body, 0.35)], spirit: [edge, body, core],
 }[matter]);
+/// Барви істоти беруть відтінок закляття, а світлість — власну: темна шкіра на темній землі зливалася б у пляму.
+const LIGHT = "#fff1d6";
+const listCreatureColors = (matter: BodyMatter, { dark, edge, body }: EffectPalette): string[] => {
+  const deepest = mixColors(dark, "#050308", 0.6);
+  return matter === "smoke" ? [deepest, edge, liftTo(body, 0.62), liftTo(body, 0.82)] : [deepest, mixColors(dark, edge, 0.7), liftTo(edge, 0.4), liftTo(body, 0.58), liftTo(body, 0.76)];
+};
+function liftTo(color: string, light: number): string {
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255), own = red * 0.3 + green * 0.59 + blue * 0.11;
+  return own >= light ? color : mixColors(color, LIGHT, (light - own) / (0.95 - own));
+}
+const CREATURE_HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, smoke: 1, spirit: 0.7 };
 const HEARTS: Record<BodyMatter, number> = { hide: 1, stone: 1, smoke: 0.86, spirit: 0.55 };
 const STIRS = 4;
 const OPENS = 6;
 
 /// Поза міняється східцями: кожна сходинка — готовий зліпок, тож кадр лише його ставить.
-function moldBody({ step: { form, matter }, palette, heading }: Body, pose: BodyPose): HTMLCanvasElement {
+function moldBody({ step: { form, matter }, isCreature, palette, heading }: Body, pose: BodyPose): HTMLCanvasElement {
   const shape = BODY_SHAPES[form], stir = Math.round(pose.stir * STIRS) / STIRS, open = Math.round(Math.min(1, Math.max(0, pose.open)) * OPENS) / OPENS;
   return moldFigure({
-    name: `${form}${matter}${heading.toFixed(2)}:${stir}:${open}`, colors: listMatterColors(matter, palette), heart: HEARTS[matter],
+    name: `${form}${matter}${heading.toFixed(2)}:${stir}:${open}`, colors: isCreature && (matter === "hide" || matter === "smoke") ? listCreatureColors(matter, palette) : listMatterColors(matter, palette), heart: (isCreature ? CREATURE_HEARTS : HEARTS)[matter],
     carve: (ctx) => {
       ctx.rotate(heading);
       ctx.globalCompositeOperation = "lighten";
@@ -148,11 +164,35 @@ function findShadow(mold: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-function castShadow(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x, y, size }: Spot & { size: number }, height: number, alpha: number): void {
+const contours = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const CONTOUR_SHARE = 0.026;
+/// Дух лишається світлом, тож контур у нього ледь помітний.
+const CONTOURS: Record<BodyMatter, number> = { hide: 0.9, stone: 0.9, smoke: 0.85, spirit: 0.5 };
+
+/// Темний обвід тримає постать окремо від будь-якої землі.
+function findContour(mold: HTMLCanvasElement): HTMLCanvasElement {
+  const known = contours.get(mold);
+  if (known) return known;
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), shadow = findShadow(mold), away = mold.width * CONTOUR_SHARE;
+  canvas.width = canvas.height = mold.width;
+  if (ctx) for (let side = 0; side < 12; side++) ctx.drawImage(shadow, Math.cos(side / 6 * Math.PI) * away, Math.sin(side / 6 * Math.PI) * away);
+  contours.set(mold, canvas);
+  return canvas;
+}
+
+function drawContour(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x, y, size }: Spot & { size: number }, alpha: number): void {
+  if (alpha <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.drawImage(findContour(mold), x - size / 2, y - size / 2, size, size);
+  ctx.restore();
+}
+
+function castShadow(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x, y, size }: Spot & { size: number }, { height, isCreature }: Body, alpha: number): void {
   if (alpha <= 0.02) return;
   const shadow = findShadow(mold);
   ctx.save();
-  ctx.globalAlpha *= 0.2 * alpha;
+  ctx.globalAlpha *= (isCreature ? 0.34 : 0.2) * alpha;
   for (const grown of [1, 1.07]) ctx.drawImage(shadow, x + height * 0.5 - size * grown / 2, y + height * 0.42 - size * grown / 2, size * grown, size * grown);
   ctx.restore();
 }
@@ -160,9 +200,10 @@ function castShadow(ctx: CanvasRenderingContext2D, mold: HTMLCanvasElement, { x,
 const PUFFS = 9;
 const MOTES = 16;
 /// Речовина, з якої постать постає й у яку розпадається: дим, камʼяний пил зі скалками чи світні порошинки.
-function drawMatter(ctx: CanvasRenderingContext2D, { step: { matter }, palette, size, seed }: Body, spot: Spot, ms: number, loose: number): void {
+function drawMatter(ctx: CanvasRenderingContext2D, { step: { matter }, isCreature, palette, size, seed }: Body, spot: Spot, ms: number, loose: number): void {
   const random = createRandom(seed + 5), now = ms / 1000, isSmoke = matter === "smoke", tones = isSmoke ? listMatterColors("smoke", palette) : matter === "spirit" ? [palette.edge, palette.body] : ["#3a3029", "#9a8b78"];
-  const thick = isSmoke ? 0.28 + loose * 0.5 : loose * (matter === "spirit" ? 0.3 : 0.6);
+  /// Довкола готової істоти чисто, дим лишається тільки на її появу й розпад.
+  const thick = isSmoke ? (isCreature ? loose * 0.7 : 0.28 + loose * 0.5) : loose * (matter === "spirit" ? 0.3 : 0.6);
   if (thick > 0.02) for (let puff = 0; puff < PUFFS; puff++) {
     const angle = puff * 2.4 + random() + now * 0.25, far = size * (0.16 + random() * 0.24) * (1 + loose * 0.35);
     stampSprite(ctx, findSprite("smoke", puff, tones), { x: spot.x + Math.cos(angle) * far, y: spot.y + Math.sin(angle) * far, size: size * (0.34 + random() * 0.26), angle: angle + now * 0.3, alpha: thick });

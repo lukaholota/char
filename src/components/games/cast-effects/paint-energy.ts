@@ -309,7 +309,9 @@ const tintChips = (palette: EffectPalette, tint: keyof EffectPalette): EffectPal
 export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnchors(step, show).map((anchor) => {
   const random = createRandom(seed + anchor.index * 41), { palette } = show.presentation, { field } = show, isBody = step.place !== "center", scale = isBody ? Math.min(2, findBodyScale(anchor)) : 1;
   const isWide = step.place === "center" && field !== null, reach = isWide ? (field.shape === "circle" ? field.meters : field.width / 2) : PLAIN_REACH_METERS * scale;
-  const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), isLight = step.chip === "petal" || step.chip === "leaf" || step.chip === "feather", launched = Math.ceil(Math.min(MOST_SPARKS, step.amount) * (isLight ? LIGHT_SHARE : 1));
+  /// Над спокійною зоною пелюстки поодинокі й ледь обертаються.
+  const isDrifting = isWide && step.chip === "petal" && step.form === "rise";
+  const opensMs = step.opensMs ?? 0, lives = Math.max(120, step.lasts - opensMs), isLight = step.chip === "petal" || step.chip === "leaf" || step.chip === "feather", launched = Math.ceil(Math.min(MOST_SPARKS, step.amount) * (isDrifting ? DRIFTING_SHARE : isLight ? LIGHT_SHARE : 1));
   const spread = isWide ? scatterField(field, launched, random, 0.2) : [];
   const motes = Array.from({ length: launched }, (_, index) => ({ turn: random() * FULL_TURN, side: random() - 0.5, push: 0.35 + random() * 0.65, bornAt: random() * (isLight ? lives * 0.4 : opensMs * 0.7), life: lives * (0.55 + random() * 0.45), size: 0.6 + random() * 0.8, seat: spread[index] }));
   /// Уздовж стіни кожна тріска злітає зі свого місця: з однієї точки вона читалася б вибухом.
@@ -346,7 +348,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
         return share > 0 && share < 1 ? [{ mote, share }] : [];
       });
       if (step.chip) {
-        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * 5, size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
+        for (const { mote, share } of flying) drawChip(ctx, step.chip, { ...place(mote, isHeavy ? Math.min(1, share * 2) : share), angle: isPointed ? findHeading(place(mote, share), place(mote, share + 0.02)) : mote.turn + (isHeavy ? easeOut(share * 2) : share) * (isDrifting ? 1.4 : 5), size: Math.min(step.chip === "blade" ? LONGEST_BLADE : LARGEST_CHIP, Math.max(0.13, step.size * 2.4)) * mote.size, alpha: smooth(1, 0.6, share) * smooth(0, 0.12, share) }, chipColors);
         return;
       }
       if (step.form === "rise") return drawMotes(ctx, flying.map(({ mote, share }) => ({ ...place(mote, share), share, size: mote.size })), step.size, palette[step.tint], palette);
@@ -357,6 +359,7 @@ export const paintSparks: StepPainter<"sparks"> = (step, show, seed) => findAnch
 
 /// Пелюсток менше й злітають вони поодинці: згори густа розсипка читається конфеті.
 const LIGHT_SHARE = 0.4;
+const DRIFTING_SHARE = 0.14;
 /// Більша за це тріска вже читається окремою річчю.
 const LARGEST_CHIP = 0.42;
 const LONGEST_BLADE = 0.85;
