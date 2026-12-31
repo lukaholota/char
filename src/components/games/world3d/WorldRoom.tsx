@@ -99,7 +99,7 @@ export function WorldRoom({ view, world, snapshot, isFullscreen, onFullscreen, o
         ref={hostRef}
         tabIndex={0}
         role="application"
-        aria-label="3D-світ. Стрілки ведуть ціль, Enter підтверджує, Пробіл закріплює точку шляху, а без шляху піднімає камеру, Shift — опускає, Tab під час прицілювання перебирає цілі, Escape скасовує, W A S D рухають камеру, Q та E повертають, H — до героя."
+        aria-label="3D-світ. Стрілки ведуть ціль, Enter підтверджує, Пробіл закріплює точку шляху, а без шляху, затиснутий, піднімає камеру, затиснутий Shift — опускає, Tab під час прицілювання перебирає цілі, Escape скасовує, W A S D рухають камеру, Q та E повертають, H — до героя."
         className="absolute inset-0 touch-none select-none overflow-hidden outline-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-arcane-300/60"
       />
       <div ref={overlayRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
