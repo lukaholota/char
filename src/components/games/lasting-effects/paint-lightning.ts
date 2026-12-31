@@ -124,12 +124,17 @@ function chooseEnds(marks: EffectMark[], reach: number, random: () => number): [
   return [from, others.sort((left, right) => miss(left) - miss(right))[0] ?? { ...from, x: from.x + from.size, y: from.y - from.size * 0.6 }];
 }
 
+const MOST_ARCS = 5;
+
+/// Сильніша буря бʼє яскравіше й частіше перестрибує, а не густіше: щонайменше половина підлоги лишається видна.
+export const countArcs = (marks: number, power: number, detail: number) => Math.max(2, Math.min(MOST_ARCS, Math.round((1.5 + marks / 16) * detail * pickByLevel(power, [0.5, 0.75, 1, 1.15, 1.3]))));
+
 /// Над площею розряди перестрибують з місця на місце: кожен живе свій строк, тож майданчик ніколи не спалахує весь разом.
 const paintOverArea: PaintLook = (ctx, { effect, ground, palette, seed }, ms, detail) => {
   const { marks, band } = ground;
   const size = marks[0].size;
-  const arcs = Math.max(2, Math.round(Math.min(9, 1.5 + marks.length / 9) * detail * pickByLevel(effect.power, [0.4, 0.7, 1, 1.35, 1.7])));
-  const span = pickByLevel(effect.speed, [2300, 1700, 1200, 850, 620]);
+  const arcs = countArcs(marks.length, effect.power, detail), bright = pickByLevel(effect.power, [0.75, 0.88, 1, 1.25, 1.5]);
+  const span = pickByLevel(effect.speed, [2300, 1700, 1200, 850, 620]) * pickByLevel(effect.power, [1.15, 1, 1, 0.8, 0.65]);
   marks.forEach((mark, index) => {
     if (index % 4 === 0) scorch(ctx, mark, size * 2, mark.seed);
   });
@@ -144,7 +149,7 @@ const paintOverArea: PaintLook = (ctx, { effect, ground, palette, seed }, ms, de
     const thickness = 0.55 + random() * 0.6;
     ctx.save();
     ctx.globalAlpha *= alpha;
-    strokeArc(ctx, { route: [from, to], band: band * 0.8, seed: mixSeed(seed, index), ms, speed: effect.speed, strike: birth, swing: 0.9 }, { palette, alpha: 1, flare: 0, twigs: Math.round(3 * detail), width: band * 0.075 * thickness });
+    strokeArc(ctx, { route: [from, to], band: band * 0.8, seed: mixSeed(seed, index), ms, speed: effect.speed, strike: birth, swing: 0.9 }, { palette, alpha: 1, flare: 0, twigs: Math.round(2 * detail), width: band * 0.075 * thickness * bright });
     drawGlow(ctx, from, band * 1.7, palette.body, 0.55);
     drawGlow(ctx, to, band * 1.7, palette.body, 0.55);
     paintSparks(ctx, to, band * 0.8, mixSeed(seed, index), ms, palette, Math.round(4 * detail));
