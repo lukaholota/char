@@ -7,6 +7,11 @@ const SPOKEN = ["ха", "пф", "бе", "ну", "фе", "хи", "тю", "гм"];
 /// Після вигуків в атласі клітинка без знака: клапоть подиху.
 export const SPOKEN_CELLS = SPOKEN.length;
 export const BREATH_CELL = SPOKEN.length;
+/// За подихом дві клітинки з письмом: заплутане чуже й рівне, яке вже читається.
+export const FOREIGN_CELL = BREATH_CELL + 1;
+export const EVEN_CELL = BREATH_CELL + 2;
+const LINES = 3;
+const LETTERS = 7;
 const BREATH_PUFFS = [[0.34, 0.6, 0.22], [0.5, 0.5, 0.25], [0.66, 0.42, 0.17]] as const;
 const CELL = 128;
 export type Word = { at: Vector3; way: readonly [number, number, number]; bornAt: number; lasts: number; size: number; tilt: number; syllable: number; breaksAt: number };
@@ -22,7 +27,7 @@ export class EffectWords extends InstancedLayer<"iFrom" | "iWay" | "iLook" | "iC
   }
 
   say({ at, way, bornAt, lasts, size, tilt, syllable, breaksAt }: Word, core: Color, edge: Color) {
-    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iWay: [...way, lasts], iLook: [size, tilt, syllable % (BREATH_CELL + 1), breaksAt], iCore: [core.r, core.g, core.b, 0], iEdge: [edge.r, edge.g, edge.b, 0] });
+    this.add({ iFrom: [at.x, at.y, at.z, bornAt], iWay: [...way, lasts], iLook: [size, tilt, syllable % (EVEN_CELL + 1), breaksAt], iCore: [core.r, core.g, core.b, 0], iEdge: [edge.r, edge.g, edge.b, 0] });
   }
 
   dispose() {
@@ -36,10 +41,45 @@ function paintSyllables() {
   const pen = canvas.getContext("2d")!;
   Object.assign(pen, { font: `italic 700 ${CELL * 0.62}px Georgia, serif`, textAlign: "center", textBaseline: "middle", fillStyle: "#fff", shadowColor: "#fff", shadowBlur: CELL * 0.14 });
   SPOKEN.forEach((text, index) => pen.fillText(text, ((index % 4) + 0.5) * CELL, (Math.floor(index / 4) + 0.47) * CELL));
-  paintBreath(pen, (BREATH_CELL % 4) * CELL, Math.floor(BREATH_CELL / 4) * CELL);
+  paintBreath(pen, ...findCellCorner(BREATH_CELL));
+  Object.assign(pen, { strokeStyle: "#fff", lineCap: "round", lineJoin: "round", lineWidth: CELL * 0.048, shadowBlur: CELL * 0.08, shadowColor: "#fff" });
+  paintForeignWriting(pen, ...findCellCorner(FOREIGN_CELL));
+  paintEvenWriting(pen, ...findCellCorner(EVEN_CELL));
   const texture = new CanvasTexture(canvas);
   texture.generateMipmaps = true;
   return texture;
+}
+
+const findCellCorner = (cell: number): [number, number] => [(cell % 4) * CELL, Math.floor(cell / 4) * CELL];
+
+function paintForeignWriting(pen: CanvasRenderingContext2D, left: number, top: number) {
+  for (let line = 0; line < LINES; line += 1) {
+    const baseline = top + CELL * (0.26 + line * 0.25);
+    pen.beginPath();
+    pen.moveTo(left + CELL * 0.1, baseline);
+    for (let letter = 0; letter < LETTERS; letter += 1) {
+      const x = left + CELL * (0.1 + ((letter + 1) * 0.8) / LETTERS);
+      const reach = CELL * (((letter * 5 + line * 3) % 7) / 7 - 0.5) * 0.3;
+      pen.quadraticCurveTo(x - CELL * 0.11, baseline - reach, x, baseline + Math.sin(letter * 2.3 + line) * CELL * 0.03);
+    }
+    pen.stroke();
+  }
+}
+
+function paintEvenWriting(pen: CanvasRenderingContext2D, left: number, top: number) {
+  for (let line = 0; line < LINES; line += 1) {
+    const baseline = top + CELL * (0.3 + line * 0.23);
+    for (let letter = 0; letter < LETTERS - 1; letter += 1) {
+      const x = left + CELL * (0.13 + (letter * 0.74) / (LETTERS - 1));
+      const isRound = (letter + line) % 2 === 0;
+      pen.beginPath();
+      pen.moveTo(x, baseline - CELL * (isRound ? 0.09 : 0.13));
+      pen.lineTo(x, baseline);
+      if (isRound) pen.quadraticCurveTo(x + CELL * 0.11, baseline - CELL * 0.02, x, baseline - CELL * 0.08);
+      else pen.lineTo(x + CELL * 0.06, baseline);
+      pen.stroke();
+    }
+  }
 }
 
 function paintBreath(pen: CanvasRenderingContext2D, left: number, top: number) {
@@ -57,7 +97,7 @@ function paintBreath(pen: CanvasRenderingContext2D, left: number, top: number) {
 const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iWay,iLook,iCore,iEdge; varying vec2 vAt; varying vec3 vCore,vEdge; varying vec3 vTime;
 void main(){
   float age=uNow-iFrom.w; float life=age/iWay.w; if(age<0.||life>=1.||iWay.w<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float snap=1.-exp(-age*9.); float inhaled=step(${BREATH_CELL}.-.5,iLook.z); float torn=max(life-iLook.w,0.)/max(1.-iLook.w,.001); float turn=iLook.y+torn*.25*sign(iLook.y); vec2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*position.xy*iLook.x*1.5*mix(mix(.7,1.25,life),mix(1.15,.3,life),inhaled)*(.6+.4*snap); vec3 at=iFrom.xyz+iWay.xyz*mix(1.-exp(-age*3.5),life*life,inhaled)/3.5-vec3(0.,torn*torn*.22,0.);
+  float snap=1.-exp(-age*9.); float inhaled=1.-step(.5,abs(iLook.z-${BREATH_CELL}.)); float torn=max(life-iLook.w,0.)/max(1.-iLook.w,.001); float turn=iLook.y+torn*.25*sign(iLook.y); vec2 spin=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*position.xy*iLook.x*1.5*mix(mix(.7,1.25,life),mix(1.15,.3,life),inhaled)*(.6+.4*snap); vec3 at=iFrom.xyz+iWay.xyz*mix(1.-exp(-age*3.5),life*life,inhaled)/3.5-vec3(0.,torn*torn*.22,0.);
   vAt=position.xy; vCore=iCore.rgb; vEdge=iEdge.rgb; vTime=vec3(life,torn,iLook.z); vec4 seen=viewMatrix*vec4(at,1.); seen.xy+=spin; seen.z+=.12; gl_Position=projectionMatrix*seen; }`;
 
 const FRAGMENT = /* glsl */ `precision highp sampler3D; uniform sampler2D uGlyphs; uniform sampler3D uNoise; varying vec2 vAt; varying vec3 vCore,vEdge; varying vec3 vTime;
@@ -66,4 +106,4 @@ void main(){
   float jag=.035*sign(sin(vAt.x*34.)); float cut=dot(vAt,normalize(vec2(-.42,1.)))+jag; float half2=cut>0.?1.:-1.; vec2 slide=vec2(.13,.07)*vTime.y*half2; vec2 source=vAt-slide; float home=dot(source,normalize(vec2(-.42,1.)))+.035*sign(sin(source.x*34.)); float glyph=home*half2>vTime.y*.012?readGlyph(source):0.;
   vec2 grain=texture(uNoise,vec3(vAt*vec2(.34,.26)-vec2(0.,vTime.x*.3),vTime.z*.37+vTime.x*.25)).rg; float eaten=smoothstep(.45,1.,vTime.x)*1.1; float ink=smoothstep(.7,.95,glyph)*smoothstep(eaten-.2,eaten+.1,.3+grain.g*.9); float breath=smoothstep(.02,.8,readGlyph(source*.86+(grain-.45)*.3))*smoothstep(.3,.65,grain.r+.12)*(1.-length(vAt)*1.3);
   float fade=smoothstep(0.,.12,vTime.x)*(1.-smoothstep(.6,1.,vTime.x));
-  if(vTime.z>${BREATH_CELL}.-.5){ float puff=readGlyph(vAt+(grain-.45)*.5)*smoothstep(.25,.75,grain.r+.1)*smoothstep(0.,.2,vTime.x)*(1.-smoothstep(.75,1.,vTime.x)); gl_FragColor=vec4(vCore*puff*.5,puff*.35); return; } float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;
+  if(abs(vTime.z-${BREATH_CELL}.)<.5){ float puff=readGlyph(vAt+(grain-.45)*.5)*smoothstep(.25,.75,grain.r+.1)*smoothstep(0.,.2,vTime.x)*(1.-smoothstep(.75,1.,vTime.x)); gl_FragColor=vec4(vCore*puff*.5,puff*.35); return; } float smoke=max(breath,0.)*(1.-ink); float rim=smoothstep(.02,.45,glyph)*(1.-ink); gl_FragColor=vec4((mix(vEdge,vCore,.75)*ink+vEdge*(smoke*.4+rim*.12))*fade,max(ink*.88,max(rim*.7,smoke*.3))*fade); }`;

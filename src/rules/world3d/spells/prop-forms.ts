@@ -13,7 +13,7 @@ export type PlateShape = (typeof PLATE_SHAPES)[number];
 export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
 
-export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout";
+export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout" | "volley";
 export type PropAim = "up" | "down" | "out" | "in" | "along";
 
 export type PropCourse = {

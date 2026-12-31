@@ -11,7 +11,7 @@ import { build, creep, double, fume, inscribe, lick, limb, pour, puff, react, ri
 
 const FRAME = 0.05;
 const LASTS = 1000;
-const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow", "lean", "claws", "script"];
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow", "lean", "claws", "script", "vines", "gashes"];
 const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller", "mire"];
 const GASES = ["heap", "bank", "seethe", "steam", "boil", "shroud", "draft", "surge", "creep", "window"] as const;
 const LIGHTS = ["beam", "storm", "triad", "well", "ray"] as const;
@@ -75,7 +75,7 @@ const STEPS: [string, EffectStep][] = [
   ["золото біжить по лезу", lick("bright", "hand", 12, 0.2, 0.1, LASTS, { blade: 1.15, isRunning: true })],
   ["вогонь перестрибує між цілями", lick("bright", "targets", 12, 0.3, 0.2, LASTS, { leaps: true })],
   ["розряд ланцюгом у землю", { kind: "beam", from: "impact", at: 0, lasts: LASTS, path: "jagged", along: "links", width: 0.08, branches: 2 }],
-  ...(["breath"] as const).map((course): [string, EffectStep] => [`слова ${course}`, { kind: "syllables", from: "impact", at: 0, lasts: LASTS, count: 4, course }]),
+  ...(["breath", "read", "retold"] as const).map((course): [string, EffectStep] => [`слова ${course}`, { kind: "syllables", from: "impact", at: 0, lasts: LASTS, count: 4, course }]),
   ["нитки в тих, хто поруч", thread("lean", "targets", 3, 0.01, LASTS, { isNearby: true })],
 ];
 
@@ -99,7 +99,8 @@ for (const isCalm of [false, true]) {
     expect(shown.isFinite).toBe(true);
     run(step.lasts / 1000 + 0.5);
     expect(readShown(open).count).toBe(idle);
-    expect(scene.children).toHaveLength(before);
+    /// Колючки лоз — сітка речей, яку сцена тримає до dispose.
+    expect(scene.children).toHaveLength(before + (step.kind === "thread" && step.way === "vines" ? 1 : 0));
     stage.dispose();
     expect(scene.children).toHaveLength(0);
   });

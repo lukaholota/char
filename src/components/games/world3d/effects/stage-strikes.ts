@@ -30,6 +30,7 @@ const STREAKS: Readonly<Record<SlashStep["form"], (place: Spot, roll: () => numb
     const at = (share: number) => place(Math.cos(turn + share * 2.4) * 0.5, rise + (roll() - 0.5) * 0.5, Math.sin(turn + share * 2.4) * 0.3);
     return { points: [at(0), at(0.35), at(0.7), at(1)] as const, width: 0.045, glow: 5, mode: "bolt" as const, jag: 0.11 };
   }),
+  ripple: (place) => [{ points: [place(0, 0, SKIN), place(0, 0, SKIN), place(0, 0, SKIN), place(0, 0, SKIN)], width: 2.6, mode: "haze", jag: 1 }],
   sun: (place) => Array.from({ length: 10 }, (_, index) => {
     const turn = (index / 10) * Math.PI * 2;
     const at = (reach: number) => place(Math.cos(turn) * reach, 1.05, Math.sin(turn) * reach);

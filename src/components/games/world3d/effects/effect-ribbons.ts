@@ -107,11 +107,11 @@ void main(){
   seen.xy+=(vec2(way.y,-way.x)*vAt.x+way*(vAt.y-(isOrb?0.:.4))*(isOrb?1.:1.5))*size; vFar=-seen.z; gl_Position=projectionMatrix*seen; }`;
 
 /// Кадр за розпеченим хвилюється: зсув у метрах, тож зблизька й здалеку однаковий.
-const HAZE_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre;
+const HAZE_VERTEX = /* glsl */ `${CURVE} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre,vRipple;
 void main(){ float age=uNow-iTime.x; if(int(iA.w+.5)!=6||age<0.||age>=iTime.z){ gl_Position=vec4(2.,2.,2.,1.); return; }
-  float life=age/iTime.z; vFade=smoothstep(0.,.2,life)*(1.-smoothstep(.7,1.,life)); vAt=position.xy*2.; vAge=age; vec4 seen=viewMatrix*vec4(iA.xyz,1.); seen.xy+=position.xy*vec2(.8,1.2)*iLook.x; vFar=-seen.z; vMetre=projectionMatrix[1][1]*.5/max(vFar,.3); gl_Position=projectionMatrix*seen; }`;
-const HAZE_FRAGMENT = /* glsl */ `${DEPTH_PARS}${COLOR_PARS} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre;
-void main(){ float soft=(1.-smoothstep(.3,1.,length(vAt)))*vFade; if(soft<.01||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard;
+  float life=age/iTime.z; vFade=smoothstep(0.,.2,life)*(1.-smoothstep(.7,1.,life)); vRipple=step(.5,iLook.y); if(vRipple>.5) vFade=1.-smoothstep(.45,1.,life); vAt=position.xy*2.; vAge=age; vec4 seen=viewMatrix*vec4(iA.xyz,1.); seen.xy+=position.xy*mix(vec2(.8,1.2),vec2(mix(.2,1.,sqrt(life))),vRipple)*iLook.x; vFar=-seen.z; vMetre=projectionMatrix[1][1]*.5/max(vFar,.3); gl_Position=projectionMatrix*seen; }`;
+const HAZE_FRAGMENT = /* glsl */ `${DEPTH_PARS}${COLOR_PARS} varying vec2 vAt; varying float vFade,vFar,vAge,vMetre,vRipple;
+void main(){ if(vRipple>.5){ float r=length(vAt); float band=smoothstep(.28,0.,abs(r-.7))*vFade; if(band<.02||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard; vec2 push=vAt/max(r,1e-3)*band*.16*vMetre*vec2(uSceneLens.z/uSceneLens.w,1.); float held=min(band*3.,1.); gl_FragColor=vec4(texture(uSceneColor,clamp(gl_FragCoord.xy*uSceneLens.zw+push,.002,.998)).rgb*(1.+.45*band)*held,held); return; } float soft=(1.-smoothstep(.3,1.,length(vAt)))*vFade; if(soft<.01||readSceneFar(gl_FragCoord.xy)<vFar-.9) discard;
   vec2 sway=vec2(sin(vAt.y*13.-vAge*10.+sin(vAt.x*5.)*1.3)+.5*sin(vAt.y*29.-vAge*17.),.5*sin(vAt.x*9.+vAge*7.-vAt.y*6.))*.02*soft*vMetre*vec2(uSceneLens.z/uSceneLens.w,1.); float cover=min(soft*4.,1.); gl_FragColor=vec4(texture(uSceneColor,clamp(gl_FragCoord.xy*uSceneLens.zw+sway,.002,.998)).rgb*cover,cover); }`;
 
 /// Ядро має перед і хвіст: щільне чоло, а назад його здирає шумом. Заряд у долоні — той самий клапоть, лише без хвоста.

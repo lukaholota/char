@@ -76,17 +76,17 @@ export type SpiritsStep = Moment & { kind: "spirits"; count: number; isFell?: bo
 /// coat — тіло лишається видним: на ньому жар розпеченого заліза або іній.
 export type VeilStep = Moment & Condition & { kind: "veil"; coat?: "hot" | "rime" };
 /// Слід дотику: розтин, наскрізний укол, поштовх навсібіч, іскра на підставленому залізі, розряди по тілу, стовп світла згори, промені сонця над головою.
-export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "rake" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun"; size: number };
+export type SlashStep = Moment & Condition & { kind: "slash"; form: "cut" | "rake" | "thrust" | "blow" | "parry" | "arcs" | "shaft" | "sun" | "ripple"; size: number };
 /// wrap — кола обіймають тіло, crown — вінець над головою, sigil — печать на землі. corners 0 — коло.
 export type CirclesStep = Moment & Condition & Place & { kind: "circles"; form: "wrap" | "crown" | "sigil" | "palm"; radius: number; corners: number; count: number; isRune?: boolean; breaksAt?: number };
 /// Павутина, лози чи колючки в межах зони.
 export type StrandsStep = Moment & { kind: "strands"; place: "center"; form: "web" | "vines" | "thorns"; amount: number; width: number };
 /// Річ, намальована світлом: рука над місцем, клітка чи коробка навколо нього, годинник і око над головою, крила за спиною. size — у метрах.
 /// Форма з glyphs.ts — плаский знак лицем до камери; лише для нього діють motion (типово rise) і stands (типово overhead; ground — горілиць на підлозі). shift зсуває намальоване лініями, але не руку, бочку й кинджали.
-export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
+export type FigureStep = Moment & Condition & Place & { kind: "figure"; form: "eyes" | "hand" | "cage" | "box" | "hourglass" | "eye" | "wings" | "bones" | "glint" | "rays" | "nerves" | "barrel" | "daggers" | GlyphName; size: number; motion?: GlyphMotion; stands?: "overhead" | "face" | "chest" | "floor" | "ground"; shift?: readonly [side: number, ahead: number, up?: number]; tint?: keyof EffectPalette };
 /// Подих із губ постаті: out — видих на meters уперед, in — вдих звідти, across — видих заклинача тягнеться до губ кожної цілі. Кілька подихів ідуть один за одним через gapMs.
 export type BreathStep = Moment & Condition & { kind: "breath"; place: "source" | "targets"; course: "out" | "in" | "across"; meters: number; breaths: number; gapMs: number };
-export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" };
+export type SyllablesStep = Moment & Condition & { kind: "syllables"; count: number; course?: "breath" | "read" | "retold" };
 
 /// Напівпрозора заповнена поверхня. upright — стоїть лицем до камери, а з bend (дуга в радіанах) огортає місце; dome — півкуля на всю зону; plate — лежить на землі, bend — висота валів.
 /// count полотен стають по колу на відстані radius; turn — довертає все коло відносно камери; rise — низ над підлогою.
@@ -210,14 +210,14 @@ export type RibbonStep = Moment & Condition & {
 /// Тіло цілі відповідає на дотик: flinch — здригається й відхитується, freeze — завмирає на весь lasts, shake — сіпається раз за разом,
 /// lift — підіймається на strength метрів (до 1), висить і падає під кінець lasts; sink — так само грузне в землю,
 /// vanish — розсипається (course: знизу вгору чи згори вниз), його немає, і під кінець lasts воно повертається.
-export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" | "source"; motion: "flinch" | "freeze" | "shake" | "lift" | "sink" | "vanish"; strength: number; course?: "up" | "down" };
+export type ReactStep = Moment & Condition & { kind: "react"; place: "targets" | "source"; motion: "flinch" | "freeze" | "shake" | "lift" | "sink" | "vanish" | "shove" | "cover" | "swipe"; strength: number; course?: "up" | "down" };
 
 /// Справжня нитка: скручена, з товщиною, провисанням і власним світлом.
 export type ThreadStep = Moment & Condition & Place & {
   kind: "thread";
   /// hand — від долоні до цілей; links — від цілі до цілі; ground — від тіла до землі довкола, rise — від землі до тіла;
   /// coil — звоєм довкола тіла, rings — кільцями, net — сіткою по руках і ногах, knot — вузол на самому місці, lean — рвані пасма, що тягнуться в бік заклинача.
-  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow" | "lean" | "claws" | "script";
+  way: "hand" | "links" | "ground" | "rise" | "coil" | "rings" | "net" | "knot" | "spokes" | "brow" | "lean" | "claws" | "script" | "vines" | "gashes";
   /// claws — темні мокрі кігті ростуть із пальців руки, radius — їхня довжина; script — чорнильні штрихи відриваються від сторінки перед грудьми, сплутуються й лягають рівними рядками, radius — довжина рядка.
   /// spokes — матові гострі вістря вистрілюють із тулуба й ламаються на скалки, brow — пасма тягнуться з чола, рвуться й скручуються; radius — їхня довжина, motion і snaps не діють.
   /// Скільки ниток у пучку (для net не діє) і товщина однієї в метрах.

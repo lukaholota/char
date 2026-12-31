@@ -92,7 +92,7 @@ describe("solid things put up by spells", () => {
   });
 
   it("stands still at once when motion is reduced", () => {
-    (["hang", "fall", "open", "close", "spin", "swing", "spread", "tremble", "sprout"] satisfies PropMotion[]).forEach((motion) => {
+    (["hang", "fall", "open", "close", "spin", "swing", "spread", "tremble", "sprout", "volley"] satisfies PropMotion[]).forEach((motion) => {
       const [early, late] = [0, 1.7].map((age) => pose({ motion, radius: 1, turns: 1 }, age, true, { ...ALONE, seed: 0.3 }));
       expect(late).toEqual(early);
       expect(early.scale).toBe(1);
