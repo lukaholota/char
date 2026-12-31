@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findPresentation } from "@/rules/world3d/spells/find-presentation";
 import { listImpactLayers, type GroundImpactFacts } from "@/rules/world3d/spells/presentation-parts";
 
 const BOLT: GroundImpactFacts = { damageType: "LIGHTNING", isSpell: true, hasVolume: false, isHealing: false };
@@ -15,6 +16,13 @@ describe("слід удару по світу", () => {
     const [cracks] = list({ hasVolume: true }, "cone");
     expect(cracks).toMatchObject({ look: "cracks", place: "center", meters: null });
     expect(cracks.when).toBeUndefined();
+  });
+
+  it("холод лишає іній замість розломів, і лише там, де закляття не поклало свого", () => {
+    expect(list({ damageType: "COLD" })).toMatchObject([{ kind: "wash", look: "frost", when: "hit" }]);
+    const listMarks = (spell: string) => findPresentation({ ruleset: "RULES_2014", spell, damageType: "COLD", isHealing: false, hasFlight: true, hasVolume: false }).steps.flatMap((step) => (step.kind === "wash" ? [step.look] : []));
+    expect(listMarks("ray-of-frost")).toEqual(["frost"]);
+    expect(listMarks("unlisted-spell")).toEqual(["frost"]);
   });
 
   it("зброя ламає лише уламками", () => {
