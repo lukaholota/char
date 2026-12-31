@@ -1,6 +1,6 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
 import { SHAFT_FALLS_MS } from "./effect-timing";
-import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon } from "./presentation-parts";
+import { heaveStones, ACID, ARCANE, type BoltLook, buildBlast, buildBolt, buildBoon, buildCurse, buildHaze, buildHealing, buildPillar, buildSpray, buildShot, buildZone, burst, circle, drawStrands, fly, FLAME, FROST, gather, GRAVE, grow, leave, LIFE, lick, lightUp, MOON, onHit, paint, POISON, present, puff, RADIANT, say, spray, THUNDER, toss, VIOLET, plate, prop, react, wind, pour, buildArrival, inscribe, summon, fume } from "./presentation-parts";
 
 const FIRE_BOLT: BoltLook = { palette: FLAME, head: "flame", width: 0.07, tailMs: 240, speed: 52, cloud: "fire", form: "rise", launch: "fire-launch", hit: "fire-hit" };
 const splashAcid = (place: "targets" | "center", size: number): readonly EffectStep[] => [
@@ -48,8 +48,8 @@ export const COMMON_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "spike-growth": buildZone(paint("#e0c99a", "#8b7442", "#454520", "#1d2110"), "step-grass", [drawStrands("thorns", 230, 0.11), leave("roots", "center", null, 5600, 800)]),
   "grease": buildZone(paint("#f3e8c4", "#8a7544", "#4a3c1e", "#1a150b"), "acid-hit", [leave("slick", "center", null, 5600, 700)]),
   "fog-cloud": buildHaze(paint("#f3f6f8", "#cfd8df", "#97a5b1", "#5f6b76"), "mist", 1.3, "mist-in"),
-  "cloudkill": buildHaze(paint("#e9f3a0", "#a9b83c", "#59671c", "#262c0c"), "mist", 1.4, "mist-in", [
-    puff("murk", "center", null, 6200, 1300, { swirl: 0.9, strength: 0.6 }), leave("pool", "center", null, 6200, 1300),
+  "cloudkill": buildZone(paint("#cfd09a", "#74804a", "#38442a", "#12170d"), "mist-in", [
+    fume("center", null, 1.7, 6200, { form: "bank", opensMs: 3600, strength: 1.25 }), react("shake", 0.6, 1800, { at: 1300 }),
   ]),
   "darkness": buildHaze(paint("#2a2438", "#0d0a16", "#07050c", "#020103"), "murk", 3.6, "necrotic-hit"),
   "bless": buildBoon(RADIANT, [circle("wrap", "targets", 0.5, 0, 2, 1500), circle("crown", "targets", 0.27, 0, 1, 2200)], [leave("light", "targets", 0.9, 1500)], "radiant-hit"),

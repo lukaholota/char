@@ -1,5 +1,9 @@
 import { Vector3 } from "three";
 import type { BodyPart, FlightStep, TonguesStep } from "@/rules/world3d/spells/effect-steps";
+import { toMm } from "@/rules/world3d/units";
+import type { SpellVolume } from "@/rules/world3d/volumes";
+import { listWallSegments } from "@/rules/world3d/wall-volume";
+import { findWallHeight, toMeters } from "../spell-field";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { listSpots } from "./stage-spots";
 
@@ -19,6 +23,7 @@ const FULL_FIRE = 24;
 const SINKS_METERS = 0.12;
 const SHED_METERS = 0.24;
 const MOST_SHED = 28;
+const EMBERS_PER_METER = 6;
 
 export function blowStream(stage: EffectStage, show: EffectShow, step: FlightStep, point: Vector3, bornAt: number, impactAt: number) {
   const { from, findPalm, roll, colors } = show;
@@ -58,6 +63,10 @@ export function burnTongues(stage: EffectStage, show: EffectShow, step: TonguesS
   /// Зменшений рух: ті самі язики стоять увесь крок, а не спалахують один за одним.
   const burnsFor = isCalm ? lasts : Math.min(TONGUE_SECONDS, lasts);
   for (const { at, when } of listSpots(show, step)) {
+    if (step.row) {
+      raiseFireWall(stage, show, step, step.row, stage.findFloor(at), when);
+      continue;
+    }
     const body = step.place === "targets" || step.place === "source" ? stage.findActor(at) : null;
     if (body && step.burns === "bright") {
       wrapInFire(stage, show, step, body, when);
@@ -96,5 +105,40 @@ function wrapInFire(stage: EffectStage, { roll, colors, isCalm }: EffectShow, st
     const [x, z] = [Math.cos(turn), Math.sin(turn)];
     const root = new Vector3(from.x + x * wide, from.y + roll() * tall, from.z + z * wide);
     stage.sparks.throw({ at: root, way: [x * roll() * 0.5, 0.8 + roll() * 1.3, z * roll() * 0.5], bornAt: bornAt + 0.15 + roll() * lasts * 0.8, lasts: 0.5 + roll() * 0.6, size: 0.01 + roll() * 0.014, pull: -0.7, limit: 99, seed: roll(), move: 0, glow: 4 }, index % 3 ? colors.body : colors.core);
+  }
+}
+
+type WallLine = { shape: "line" | "ring"; from: Vector3; to: Vector3 };
+
+function raiseFireWall(stage: EffectStage, show: EffectShow, step: TonguesStep, row: NonNullable<TonguesStep["row"]>, center: Vector3, bornAt: number) {
+  const { roll, colors, isCalm, volume } = show;
+  const lasts = step.lasts / 1000;
+  const ownLines = volume?.shape === "wall" ? listVolumeLines(volume) : [];
+  const tall = ownLines.length > 0 ? findWallHeight(volume!) : step.size;
+  for (const line of ownLines.length > 0 ? ownLines : [layLine(stage, row, center)]) {
+    stage.flames.raise({ ...line, bornAt, lasts, tall, depth: step.spread * 2, fullness: Math.min(1, step.amount / FULL_FIRE), seed: roll(), isCalm }, colors);
+    if (!isCalm) shedEmbers(stage, show, line, tall, bornAt, lasts);
+  }
+}
+
+function listVolumeLines(volume: SpellVolume): WallLine[] {
+  if (volume.bend) return [{ shape: "ring", from: toMeters(volume.origin), to: toMeters(volume.origin).add(new Vector3(toMm(volume.sizeFeet) / 2000, 0, 0)) }];
+  return listWallSegments(volume).map(([from, to]) => ({ shape: "line", from: toMeters(from), to: toMeters(to) }));
+}
+
+function layLine(stage: EffectStage, { shape, meters }: NonNullable<TonguesStep["row"]>, center: Vector3): WallLine {
+  if (shape === "ring") return { shape, from: center, to: center.clone().setX(center.x + meters) };
+  const { yaw } = stage.base.stage.rig.now;
+  const along = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(meters / 2);
+  return { shape, from: center.clone().sub(along), to: center.clone().add(along) };
+}
+
+function shedEmbers(stage: EffectStage, { roll, colors }: EffectShow, { shape, from, to }: WallLine, tall: number, bornAt: number, lasts: number) {
+  const run = to.clone().sub(from);
+  const length = run.length() * (shape === "ring" ? Math.PI * 2 : 1);
+  for (let index = 0; index < Math.min(FULL_FIRE * 4, Math.round(length * EMBERS_PER_METER)); index += 1) {
+    const at = shape === "ring" ? from.clone().add(run.clone().applyAxisAngle(UP, roll() * Math.PI * 2)) : from.clone().addScaledVector(run, roll());
+    at.y += tall * (0.2 + roll() * 0.6);
+    stage.sparks.throw({ at, way: [(roll() - 0.5) * 0.6, 0.9 + roll() * 1.6, (roll() - 0.5) * 0.6], bornAt: bornAt + 0.4 + roll() * lasts * 0.7, lasts: 0.6 + roll() * 0.8, size: 0.012 + roll() * 0.016, pull: -0.7, limit: 99, seed: roll(), move: 0, glow: 4 }, index % 3 ? colors.body : colors.core);
   }
 }

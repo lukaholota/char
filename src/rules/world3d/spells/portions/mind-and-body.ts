@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep } from "../effect-steps";
-import { burst, circle, double, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, plate, prop, react, overgrow, thread, pour, limb, wind, flyBack, lick, whirl } from "../presentation-parts";
+import { burst, double, fly, leave, lightUp, onHit, paint, present, puff, say, tie, toss, plate, prop, react, overgrow, thread, pour, limb, wind, flyBack, lick, whirl, enchant } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -107,11 +107,12 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     burst("targets", "inward", 30, 1.4, { at: 500, lasts: 900, pull: 0, tint: "core", size: 0.05 }),
     { ...leave("ring", "targets", 0.9, 1100), at: 500 },
   ]),
-  "levitate": presentUncharged(paint("#f4f8ff", "#b8c8dc", "#7c8ca8", "#3a4050"), [say("mist-out", "targets", 0.35), say("weave-hum", "targets", 0.45, { at: 200 })], [
-    ...[0, 450, 900].map((at) => toss("grain", "targets", "rise", 28, 1.2, 0.15, { at, lasts: 1900, pull: -1.1, tint: "core" })),
-    ...[0, 600, 1200].map((at) => ({ ...circle("wrap", "targets", 0.55, 0, 4, 1300), at })),
-    puff("mist", "targets", 0.7, 2600, 900, { swirl: 0.6, strength: 0.5 }),
-    leave("dust", "targets", 1.1, 3000, 300),
+  "levitate": enchant(paint("#f4f8ff", "#b8c8dc", "#7c8ca8", "#3a4050"), [say("mist-out", "targets", 0.35), say("weave-hum", "targets", 0.45, { at: 200 })], [
+    react("lift", 1, 4000),
+    toss("grain", "targets", "rise", 18, 1.1, 0.09, { lasts: 1500, pull: -0.4, tint: "dark" }),
+    toss("grain", "targets", "rise", 14, 0.8, 0.06, { at: 350, lasts: 1600, pull: -0.3, tint: "edge" }),
+    puff("mist", "targets", 0.8, 2000, 500, { swirl: 0.8, strength: 0.35 }),
+    leave("dust", "targets", 1.1, 2400, 300),
   ]),
   "message": { ...present("cast", paint("#ffffff", "#a8c8ff", "#8890a0", "#2a2e38"), [
     fly("straight", "stream", 0.014, 800, 4, { minMs: 600, maxMs: 800 }),

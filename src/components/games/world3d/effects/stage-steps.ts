@@ -176,10 +176,11 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
   const tall = step.tall ?? (look === "gas" ? Math.min(radius, GAS_TALL) : radius * 2);
   const lean = step.lean ?? 0;
   const axis = new Vector3(0, tall, 0);
-  if (look === "shaft") axis.addScaledVector(new Vector3(-towards.z, 0, towards.x).normalize(), lean);
+  const way = new Vector3(towards.x, 0, towards.z).normalize();
+  if (look === "shaft") axis.addScaledVector(new Vector3(-way.z, 0, way.x), lean);
   for (const { at, when } of listSpots(show, step)) {
     const shape = { at: stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
-    stage.volumes.show({ ...shape, look, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
+    stage.volumes.show({ ...shape, look, form: step.form ?? "heap", way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
     if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
   }
 }
