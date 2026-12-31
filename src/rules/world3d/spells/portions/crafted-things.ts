@@ -3,14 +3,14 @@ import { burst, circle, figure, gather, leave, lightUp, limb, paint, present, pu
 
 const LAMP = paint("#fffdf0", "#ffe39a", "#e8b44a", "#6a5426");
 const LINKED = paint("#e6fffb", "#35e0c0", "#7a5cff", "#10283a");
-const LIPS = paint("#ffe7ea", "#ff5c7f", "#b02a55", "#2a0d18");
+const LIPS = paint("#fff4ea", "#c8c0b4", "#8a8078", "#241c18");
 const PEBBLE = paint("#fff3d6", "#ffa13a", "#a8642a", "#6a5a46");
 const TEMPERED = paint("#ffffff", "#aee0ff", "#4f9bff", "#1c2a44");
 const PAINTED = paint("#ffd94a", "#ff6fae", "#2fc2a8", "#23233a");
 const WET_EARTH = paint("#c9a578", "#94704a", "#664a30", "#2a1d12");
 const SLATE = paint("#eceae4", "#a3a099", "#6d6a63", "#34322e");
 const MIRAGE = paint("#f6eaff", "#b48cff", "#43c8d8", "#22183a");
-const FURROW = paint("#ffe9b0", "#d08a2e", "#8a5a1e", "#3c2606");
+const FURROW = paint("#ffe9b0", "#6e4a28", "#4a3018", "#2a1a0c");
 const ROPE = paint("#fff4dc", "#ffe0b4", "#7d7f92", "#1c1712");
 const BARK = paint("#e6ffb8", "#7fb83a", "#8a5a2c", "#3a2a14");
 const SKETCH = paint("#ffffff", "#f08a3c", "#3c7ff0", "#1d2333");
@@ -21,12 +21,10 @@ const SURF = paint("#ffffff", "#8fe0dc", "#2e96a8", "#10353c");
 
 const HELD_PEBBLES = [{ turn: 0.4, size: 0.072 }, { turn: 2.5, size: 0.062 }, { turn: 4.6, size: 0.082 }] as const;
 
-const SKY_WORD = [
-  { form: "rune", turn: -Math.PI / 2, radius: 0.9 },
-  { form: "crescent", turn: -Math.PI / 2, radius: 0.3 },
-  { form: "chevron", turn: Math.PI / 2, radius: 0.3 },
-  { form: "rune", turn: Math.PI / 2, radius: 0.9 },
-] as const;
+const SKY_LETTERS = [
+  ...[0, 1, 2, 3].map((row) => [-0.95, row] as const), [-0.6, 1.5] as const,
+  ...[0, 1, 2, 3].map((row) => [-0.25, row] as const), ...[0, 1, 2, 3].map((row) => [0.6, row] as const),
+];
 
 const raise = (form: FigureStep["form"], size: number, lasts: number, motion: FigureStep["motion"] = "rise", more: Partial<FigureStep> = {}) =>
   figure(form, "center", size, lasts, { stands: "floor", motion, ...more });
@@ -61,11 +59,13 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   // needs form: lips
   "magic-mouth": present("cast", LIPS, [
     gather(0.12, 10),
-    limb("jaw", "stone", "center", 0.55, 4200, { rise: 0.7, opensMs: 900 }),
-    toss("grain", "center", "ball", 30, 1.6, 0.03, { at: 500, lasts: 1100, pull: 5, tint: "dark" }),
-    { ...leave("dust", "center", 1, 3000, 400), at: 500 },
-    ...[1400, 2100, 2800].map((at) => ({ ...lightUp("center", 1.2, 2.5, 240), at })),
-  ], [say("mock-voice", "center", 0.6, { at: 500 }), say("step-stone", "center", 0.5)]),
+    { kind: "syllables", from: "start", at: 200, lasts: 1200, count: 5 },
+    toss("grain", "center", "ball", 30, 1.6, 0.03, { at: 700, lasts: 1100, pull: 5, tint: "dark" }),
+    prop("mask", "stone", "center", "body", 0.8, 1300, { at: 700, turn: 0, lift: 0.35, motion: "open", opensMs: 900, tint: "body", trim: "dark" }),
+    prop("mask", "stone", "center", "body", 0.8, 2400, { at: 1900, turn: 0, lift: 0.35, motion: "tremble", opensMs: 50, tint: "body", trim: "dark" }),
+    ...[2000, 2700, 3400].map((at) => ({ ...lightUp("center", 1.6, 2.5, 240), at })),
+  ], [say("mock-voice", "center", 0.6, { at: 2000 }), say("step-stone", "center", 0.5, { at: 700 })]),
+
   "magic-stone": { ...present("touch", PEBBLE, [
     gather(0.1, 10),
     ...HELD_PEBBLES.flatMap(({ turn, size }, index) => {
@@ -149,11 +149,8 @@ export const CRAFTED_THINGS_SPELLS: Readonly<Record<string, EffectPresentation>>
   ], [say("veil-fall", "center", 0.2)]),
   // waits for cloud-shaped letters
   "skywrite": present("cast", SKY, [
-    wind("spiral", "center", 2, 1.3, 0.14, 4200, { tint: "core", to: 1.8, turns: 1.2 }),
-    puff("mist", "center", 2.2, 4600, 900, { strength: 0.3, swirl: 1.4 }),
-    ...SKY_WORD.flatMap(({ form, turn, radius }, index) => [
-      prop(form, "cloth", "center", "overhead", 0.5, 4200 - index * 380, { at: 500 + index * 380, turn, radius, lift: 0.5, motion: "open", opensMs: 500, tint: "core", trim: "body", glow: 0.35 }),
-    ]),
+    wind("spiral", "center", 2, 1.3, 0.12, 4600, { tint: "core", to: 1.8, turns: 1.2 }),
+    ...SKY_LETTERS.map(([across, row], index) => prop("orb", "shadow", "center", "overhead", 0.4, 5200 - index * 190, { at: 300 + index * 190, turn: Math.sign(across) * Math.PI / 2, radius: Math.abs(across), lift: row * 0.3, motion: "open", opensMs: 400, tint: "core", trim: "core", glow: 0.6 })),
     burst("center", "swirl", 40, 2.4, { at: 300, lasts: 3400, pull: -0.5, size: 0.04, tint: "body" }),
   ], [say("mist-out", "center", 0.6)]),
   "snare": present("touch", FILAMENT, [

@@ -24,10 +24,10 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
   ];
 };
 const MINOR_LIGHTS = [
-  { tint: "body", turn: 0, radius: 0.55, turns: 0.5, lift: 0.05 },
-  { tint: "edge", turn: 1.7, radius: 0.85, turns: -0.4, lift: 0.22 },
-  { tint: "dark", turn: 3.3, radius: 0.65, turns: 0.35, lift: 0.02 },
-  { tint: "core", turn: 4.8, radius: 0.95, turns: -0.3, lift: 0.3 },
+  { tint: "body", turn: 0, radius: 0.6, turns: 0.6, lift: 0.04 },
+  { tint: "edge", turn: 1.7, radius: 0.95, turns: -0.45, lift: 0.22 },
+  { tint: "dark", turn: 3.3, radius: 0.75, turns: 0.4, lift: 0.02 },
+  { tint: "core", turn: 4.8, radius: 1.1, turns: -0.35, lift: 0.32 },
 ] as const;
 const DELERIUM_CRYSTALS = [
   { turn: 0.3, radius: 0.55, size: 1.1, up: 0 }, { turn: 1.5, radius: 0.85, size: 0.55, up: 0 }, { turn: 2.6, radius: 0.45, size: 0.6, up: 0.9 },
@@ -47,16 +47,14 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("dust", "center", 2.2, 3400, 700),
   ]),
   // waits for eyes that open on the body
-  "awaken": present("touch", paint("#fff6c0", "#ffd24a", "#4f7a2c", "#1d2a12"), [
+  "awaken": present("touch", paint("#fff6c0", "#8a9a3a", "#8a6a34", "#1d2a12"), [
     gather(0.14, 12),
-    overgrow("islands", "body", 0.2, 4200, { glow: 1, opensMs: 1400 }),
-    ...[900, 1500, 2100].flatMap((at) => [
-      burst("targets", "ball", 14, 0.5, { at, lasts: 700, pull: 0, size: 0.035, tint: "core" }),
-      later(at, lightUp("targets", 1.4, 3, 240)),
-    ]),
-    react("flinch", 0.4, 300, { at: 2300 }),
-    leave("roots", "targets", 1.2, 2800, 700), toss("leaf", "targets", "swirl", 24, 1, 0.08, { tint: "edge" }),
-  ], [say("step-grass", "targets", 0.65), say("weave-hum", "targets", 0.4, { at: 450 })]),
+    grow("shoot", "center", 14, 0.8, 0.6, 4200, { sown: "patch", opensMs: 1100, glow: 0.25 }),
+    limb("dryad", "hide", "center", 2.1, 3400, { at: 1100, aside: 0.7, opensMs: 1400, glow: 0.2 }),
+    later(2500, lightUp("center", 1.8, 4, 500)),
+    react("flinch", 0.4, 300, { at: 2500 }),
+    leave("roots", "center", 1.3, 3400, 700),
+  ], [say("step-grass", "targets", 0.65), say("weave-hum", "targets", 0.4, { at: 450 }), say("step-wood", "targets", 0.6, { at: 1600 })]),
   "conjure-elemental": arrive(paint("#ffb860", "#ff5a0a", "#1f7fe8", "#5a3a18"), [["spirits-rise", 0], ["fire-gather", 200], ["mist-out", 500]], [
     { kind: "vortex", from: "impact", at: 0, lasts: 2400, place: "center", turn: 1 },
     toss("shard", "center", "swirl", 34, 2.8, 0.26, { tint: "body", lasts: 2400, pull: -0.2 }),
@@ -65,10 +63,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
   "conjure-minor-elementals": arrive(paint("#fff0b0", "#ff8a2a", "#3fb0e8", "#7a5a34"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    lick("bright", "source", 20, 0.24, 0.75, 3600, { on: "feet" }),
-    ...MINOR_LIGHTS.map(({ tint, turn, radius, turns, lift }, index) =>
-      prop("shard", "light", "source", "ground", 0.2, 3600 - index * 150, { at: index * 150, turn, radius, turns, lift, motion: "tremble", tint, trim: "core", glow: 1 })),
-    toss("grain", "source", "swirl", 40, 1.2, 0.04, { lasts: 2600, pull: 2, tint: "dark" }),
+    lick("bright", "source", 16, 0.22, 0.7, 3800, { on: "feet" }),
+    wind("rings", "source", 3, 0.7, 0.06, 3800, { to: 0.22, turns: 1.2, tint: "body" }),
+    ...MINOR_LIGHTS.map(({ tint, ...course }, index) => prop("orb", "light", "source", "ground", 0.22, 4200 - index * 150, { at: index * 150, ...course, tint, trim: "core", glow: 1 })),
+    toss("grain", "source", "swirl", 30, 1.2, 0.035, { lasts: 2000, pull: 2, tint: "dark" }),
     later(200, lightUp("source", 1.8, 4, 3000)),
   ]),
   "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
@@ -88,17 +86,17 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("source", "fan", 60, 6, { lasts: 900, pull: 0, size: 0.05, tint: "body" }),
     ...[0, 160, 320, 480].map((at) => later(at, toss("grain", "center", "ball", 14, 2.4, 0.06, { lasts: 600, pull: 9, tint: "dark" }))),
     puff("mist", "center", 1.4, 2000, 500, { at: 500, swirl: 1.2, strength: 0.7 }),
-    summon("wolf", "spirit", "center", 1.7, 3400, { at: 700, opensMs: 900, glow: 0.7 }),
+    limb("horse", "spirit", "center", 2.4, 3600, { at: 700, opensMs: 900, glow: 0.6 }),
     later(900, lightUp("center", 2.6, 6, 1200)),
     leave("dust", "center", 1.6, 2600, 500),
   ]),
   // needs form: parcel
-  "galders-speedy-courier": arrive(paint("#fff2d8", "#c99a5a", "#7a4fd0", "#241638"), [["weave-hum", 0], ["door-close", 1900]], [
-    prop("page", "paper", "center", "ground", 0.45, 2500, { motion: "open", opensMs: 300, tint: "core", trim: "body" }),
-    summon("imp", "hide", "center", 0.55, 2600, { at: 300, aside: 0.45, opensMs: 700, glow: 0.3 }),
-    later(1800, rift("slit", "passage", "center", 0.9, 1, 1600, { rise: 0.05, opensMs: 500 })),
-    later(2300, toss("card", "center", "inward", 30, 2.4, 0.07, { tint: "core", lasts: 700, pull: 0 })),
-    later(2900, lightUp("center", 2.4, 5, 260)),
+  "galders-speedy-courier": arrive(paint("#fff2d8", "#c99a5a", "#7a4fd0", "#241638"), [["weave-hum", 0], ["door-close", 2400]], [
+    rift("arch", "passage", "center", 0.75, 1.15, 2900, { opensMs: 500 }),
+    summon("imp", "hide", "center", 0.65, 3200, { at: 500, ahead: 0.55, aside: 0.25, opensMs: 700, glow: 0.3 }),
+    prop("page", "paper", "center", "ground", 0.55, 2700, { at: 1300, turn: -0.5, radius: 0.85, motion: "fall", opensMs: 350, tint: "core", trim: "body" }),
+    later(1650, leave("dust", "center", 0.8, 1400, 250)),
+    later(1650, lightUp("center", 2, 4, 300)),
   ]),
   "giant-insect": arrive(paint("#ead9a0", "#a37f3c", "#9a9440", "#1a130a"), [["step-gravel", 0], ["wound-thud", 900]], [
     leave("slick", "center", 1.7, 2600, 900), puff("murk", "center", 1.2, 900, 400, { swirl: 0.6, strength: 0.5 }), lightUp("center", 1.8, 5, 1600),
@@ -115,12 +113,13 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     burst("center", "rise", 50, 1.4, { at: 900, lasts: 2400, pull: -0.4, tint: "core" }), leave("light", "center", 1.7, 4600, 500), lightUp("center", 2.6, 6, 1200), later(950, lightUp("center", 2.2, 5, 500)),
   ]),
   // needs form: chain links
-  "infernal-calling": arrive(paint("#ffe0a0", "#ff5a14", "#a81408", "#2a0d08"), [["fire-burst", 200], ["weave-cut", 1100], ["heavy-thump", 1200]], [
-    prop("ring", "metal", "center", "ground", 0.45, 4600, { count: 16, radius: 1.15, turn: 0, points: "along", motion: "spread", opensMs: 2600, ends: "break", tint: "body", trim: "edge", glow: 0.9 }),
+  "infernal-calling": arrive(paint("#ffe0a0", "#ff5a14", "#a81408", "#2a0d08"), [["fire-burst", 200], ["weave-cut", 1600], ["heavy-thump", 1700]], [
+    thread("ground", "center", 5, 0.03, 1800, { tall: 1.3, radius: 1.3, sag: 0.1, glow: 1.4, opensMs: 500, snaps: true }),
     { kind: "crack", from: "impact", at: 700, lasts: 3600, course: "outward", ways: 5, meters: 1.6, width: 0.45, ember: 1.6 },
     puff("fire", "center", 1, 2600, 1200, { at: 700, swirl: 1.4, strength: 0.8 }),
-    burst("center", "rise", 50, 2.4, { at: 1200, lasts: 1500, pull: -1 }),
-    leave("scorch", "center", 1.7, 4200, 900), later(1200, lightUp("center", 2.6, 6, 1600)),
+    summon("imp", "hide", "center", 1.8, 3000, { at: 1600, opensMs: 900, glow: 0.4 }),
+    later(1700, toss("grain", "center", "ball", 40, 4, 0.05, { lasts: 900, pull: 7, tint: "body" })),
+    leave("scorch", "center", 1.7, 4200, 900), later(1700, lightUp("center", 2.6, 6, 1600)),
   ]),
   "mordenkainens-faithful-hound": arrive(paint("#fff6e0", "#d8b888", "#9a7a50", "#4a3a28"), [["step-gravel", 0], ["step-gravel", 350], ["step-gravel", 700], ["step-gravel", 1050]], [
     ...[0, 350, 700, 1050].map((at) => later(at, toss("grain", "center", "ball", 22, 1.8, 0.055, { tint: "body", lasts: 700, pull: 8 }))),
@@ -132,7 +131,8 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
   "raise-dead": present("touch", paint("#fffdf2", "#bfe8d8", "#e8a0a8", "#2a3a38"), [
     gather(0.14, 14),
     thread("rise", "targets", 1, 0.012, 3200, { tall: 2.7, radius: 0.1, sag: 0, opensMs: 1300, pulse: 1, glow: 1.2 }),
-    react("flinch", 0.5, 300, { at: 1500 }),
+    double("ghost", "targets", "join", [0.9, 0.3, 0.8], 2000, { spirit: "soul", opensMs: 500, glow: 1 }),
+    react("lift", 0.4, 2000, { at: 1500 }),
     later(1600, puff("mist", "targets", 0.55, 1400, 400, { strength: 0.35, swirl: 0.2 })),
     burst("targets", "rise", 30, 0.8, { at: 1500, lasts: 1600, pull: -0.6, size: 0.022, tint: "core" }),
     later(1500, lightUp("targets", 1.6, 4, 600)), leave("light", "targets", 1, 2600, 600),
