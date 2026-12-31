@@ -2,9 +2,11 @@
 
 import { useEffect } from "react";
 import { create } from "zustand";
+import { toEntitySlug } from "@/lib/slug-utils";
 import { shortenSpellName } from "@/lib/logic/spell-name";
 import { EMPTY_GAME_ROLL, GAME_ROLL_LIMITS } from "@/rules/game-roll";
 import { splitRollTargets, type RollTargetRef } from "@/rules/map-target-picks";
+import { findSpellDice } from "@/rules/spell-dice";
 import type { Ruleset } from "@/rules/types";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
@@ -13,6 +15,8 @@ import { useGameSessionLiveStore } from "./game-session-live-store";
 import { cancelMapTargeting, startMapTargeting } from "./map-targeting";
 import { captureGameRollTarget, publishGameRoll } from "./game-roll-publisher";
 import { openRollOrRollQuietly } from "./quiet-attack-roll";
+import { startZoneCast } from "./zone-cast";
+import { isZoneStanding } from "./zone-orders";
 
 let openStatblock: Pick<DiceRollContext, "fromCreatureId" | "rollerCreatureId"> = {};
 
@@ -46,11 +50,20 @@ export function openRoomRoll(input: DiceRollContext) {
     ...(input.isCreatureRoll ? openStatblock : {}),
     ...(sceneId === null ? {} : { worldCue: { sceneId, from: null, spell: null, volume: null } }),
   };
+  if (startLaterZone(roll)) return;
   if (!canCastOnArea(roll)) {
     void warnAreaWithoutGrid(roll);
     return openTargetedRoll(roll);
   }
   void startAreaCast(roll).then((isStarted) => (isStarted ? cancelMapTargeting() : openTargetedRoll(roll)));
+}
+
+/// Чипом шкоди зі статблока таку зону й накладають: спершу місце, а коли зона вже стоїть, чип бʼє ціль.
+// shortcut: any standing zone of the spell counts, not only this creature's; match the owner once two casters of one zone spell meet.
+function startLaterZone(roll: DiceRollContext) {
+  const { spell, isCreatureRoll } = roll;
+  if (!isCreatureRoll || !spell?.engName || !findSpellDice(spell)?.rollsLater || isZoneStanding(toEntitySlug(spell.engName))) return false;
+  return startZoneCast(spell.engName, roll.subtitle?.split(" · ")[0] ?? roll.title, roll, spell.level, spell.choice);
 }
 
 /// Заклинання без кубиків у 3D-світі: стіл бачить мить чаклування. На пласкій мапі показувати нічого.

@@ -1,5 +1,5 @@
 import { publishSpellCast } from "@/lib/components/game/open-room-roll";
-import { isZoneOrderLate, registerZoneForms, settleZone, trackZone, useZoneOrderStore, type QueuedZone, type ZoneForm } from "@/lib/components/game/zone-orders";
+import { isZoneOrderLate, noteStandingZones, registerZoneForms, settleZone, trackZone, useZoneOrderStore, type QueuedZone, type ZoneForm } from "@/lib/components/game/zone-orders";
 import { isConcentrationSaved, readOfflineQueue, subscribeToOfflineQueue } from "@/lib/offline/queue";
 import { toEntitySlug } from "@/lib/slug-utils";
 import type { AreaShape } from "@/rules/game-areas";
@@ -110,6 +110,7 @@ export function openZoneWatch({ sync, hud, stage, world, findOwnKey, readView }:
       const kept = before?.turnKey === after.turnKey ? hud.getState().reminders.filter(({ zoneId }) => after.zones.some(({ id }) => id === zoneId)) : [];
       before = after;
       hud.setState({ zones: snapshot.zones, reminders: addReminders(kept, fresh) });
+      noteStandingZones(snapshot.zones.map(({ spell }) => spell));
       clearTimeout(timer);
       const endsInMs = findNextEndMs(snapshot);
       if (endsInMs !== null) timer = setTimeout(() => void sync.refresh(), Math.min(endsInMs + END_SLACK_MS, LONGEST_TIMER_MS));
@@ -118,6 +119,7 @@ export function openZoneWatch({ sync, hud, stage, world, findOwnKey, readView }:
       clearTimeout(timer);
       hotSides.forEach((drawn) => drawn.dispose());
       releases.forEach((release) => release());
+      noteStandingZones([]);
     },
   };
 }

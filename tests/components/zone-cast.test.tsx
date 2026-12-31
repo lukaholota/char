@@ -14,15 +14,15 @@ vi.mock("@/lib/actions/game-area-spells", () => ({ listAreaSpellsAction: vi.fn(a
 import { registerReadyMapBoard, startAreaCast, useAreaCastStore } from "@/lib/components/game/area-cast";
 import { resetLiveSession, useGameSessionLiveStore } from "@/lib/components/game/game-session-live-store";
 import { startBlessTargeting, useMapTargetingStore } from "@/lib/components/game/map-targeting";
-import { markOpenWorldScene } from "@/lib/components/game/open-room-roll";
+import { markOpenWorldScene, openRoomRoll } from "@/lib/components/game/open-room-roll";
 import { startZoneCast } from "@/lib/components/game/zone-cast";
-import { findZoneRoll, registerZoneForms } from "@/lib/components/game/zone-orders";
+import { findZoneRoll, noteStandingZones, registerZoneForms } from "@/lib/components/game/zone-orders";
 import { toEntitySlug } from "@/lib/slug-utils";
 import type { DiceRollContext } from "@/lib/stores/diceUIStore";
 import { useGameSessionStore } from "@/lib/stores/gameSessionStore";
 import { findGrownSize } from "@/rules/world3d/spells/spatial-profile";
 
-const FORMS = { "Fog Cloud": { ruleset: "RULES_2014", shape: "circle", sizeFeet: 20 }, "Spike Growth": { ruleset: "RULES_2014", shape: "circle", sizeFeet: 20 }, "Wall of Fire": { ruleset: "RULES_2014", shape: "line", sizeFeet: 60 } } as const;
+const FORMS = { "Fog Cloud": { ruleset: "RULES_2014", shape: "circle", sizeFeet: 20 }, "Spike Growth": { ruleset: "RULES_2014", shape: "circle", sizeFeet: 20 }, "Wall of Fire": { ruleset: "RULES_2014", shape: "line", sizeFeet: 60 }, Cloudkill: { ruleset: "RULES_2014", shape: "circle", sizeFeet: 20 } } as const;
 const findForm = (engName: string, slotLevel: number) => {
   const form = FORMS[engName as keyof typeof FORMS];
   return form ? { ...form, sizeFeet: findGrownSize(toEntitySlug(engName), form.sizeFeet, slotLevel) } : null;
@@ -85,6 +85,20 @@ describe("зона з листа", () => {
     releases[1]();
     expect(startZoneCast("Fog Cloud", "Туманна хмара")).toBe(false);
     expect(useAreaCastStore.getState().cast).toBeNull();
+  });
+});
+
+describe("чип шкоди зі статблока", () => {
+  const cloud: DiceRollContext = { title: "Ліч", subtitle: "Смертоносна хмара · СЛ 20", actions: [damage], isCreatureRoll: true, rollerCreatureId: 9, spell: { engName: "Cloudkill", level: 5, ruleset: "RULES_2014" } };
+
+  it("спершу просить місце зони від тієї самої істоти, а над готовою зоною — ціль", () => {
+    openRoomRoll(cloud);
+    expect(useAreaCastStore.getState().cast?.roll).toMatchObject({ title: "Смертоносна хмара", actions: [], isCreatureRoll: true, rollerCreatureId: 9 });
+    useAreaCastStore.setState({ cast: null });
+    noteStandingZones(["cloudkill"]);
+    openRoomRoll(cloud);
+    expect(useAreaCastStore.getState().cast).toBeNull();
+    noteStandingZones([]);
   });
 });
 

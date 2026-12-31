@@ -31,6 +31,10 @@ export function registerZoneForms(find: (engName: string, slotLevel: number) => 
 
 export const findZoneForm = (engName: string, slotLevel = 0): ZoneForm | null => findForm?.(engName, slotLevel) ?? null;
 
+let standingSpells: ReadonlySet<string> = new Set();
+export const noteStandingZones = (spells: readonly string[]) => void (standingSpells = new Set(spells));
+export const isZoneStanding = (spell: string) => standingSpells.has(spell);
+
 /// Те саме закляття того самого заклинача, накладене знову, замінює замовлення без відповіді.
 export const orderZone = (order: ZoneOrder) =>
   useZoneOrderStore.setState(({ queue }) => ({

@@ -18,7 +18,7 @@ export function startZoneCast(engName: string | null | undefined, name: string, 
   cancelMapTargeting();
   cancelAreaCast();
   useAreaCastStore.setState({
-    cast: { sessionId, roll: { title, actions: [], spell: { engName, level: 0, ruleset: form.ruleset, ...(isChoiceKnown ? { choice } : {}) } }, area: { name: title, shape: form.shape, sizeFeet: form.sizeFeet }, isPlaced: false, spending },
+    cast: { sessionId, roll: { title, actions: [], isCreatureRoll: roll?.isCreatureRoll, fromCreatureId: roll?.fromCreatureId, rollerCreatureId: roll?.rollerCreatureId, spell: { engName, level: 0, ruleset: form.ruleset, ...(isChoiceKnown ? { choice } : {}) } }, area: { name: title, shape: form.shape, sizeFeet: form.sizeFeet }, isPlaced: false, spending },
   });
   showMapForPicking();
   return true;
