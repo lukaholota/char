@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, wind, react, lick } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, react, lick } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
@@ -73,12 +73,13 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   /// Слово спалахує навколо заклинача й печеться на кожному, кого він обрав.
   "word-of-radiance": present("burst", paint("#fff6d8", "#ffd878", "#e8902c", "#64481c"), [
     gather(0.16, 14),
-    lightUp("source", 4, 5, 600),
-    lick("bright", "source", 12, 0.2, 0.12, 700, { on: "shoulders" }),
-    wind("front", "source", 1, 2.4, 0.4, 800, { to: 1.1, opensMs: 500, tint: "body" }),
-    burst("center", "ball", 50, 5, { opensMs: 260, lasts: 700, pull: 0, size: 0.03 }),
+    lightUp("source", 4.5, 5, 600),
+    burst("source", "ball", 70, 3.2, { lasts: 520, pull: 0, size: 0.04, tint: "body" }),
+    leave("ring", "source", 1.6, 900),
+    leave("light", "source", 1.5, 800),
     onHit(lick("bright", "targets", 16, 0.26, 0.18, 1100, { at: 200 })),
-    onHit(react("flinch", 0.7, 300, { at: 220 })),
-    onHit({ ...leave("scorch", "targets", 0.9, 1800, 250), at: 200 }),
+    onHit(lightUp("targets", 3, 2.4, 500, { at: 200 })),
+    onHit(react("flinch", 0.9, 350, { at: 220 })),
+    onHit({ ...leave("scorch", "targets", 1, 2000, 250), at: 200 }),
   ], [say("radiant-hit", "center", 0.7), say("mock-voice", "source", 0.3)]),
 };

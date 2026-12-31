@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, thread, build, rift, double, whirl, figure } from "./presentation-parts";
+import { burst, circle, enchant, gather, leave, lightUp, onHit, paint, present, puff, say, toss, react, thread, build, rift, double, whirl } from "./presentation-parts";
 
 const EXILE = paint("#f1f3f8", "#98a3b8", "#3d4558", "#080a10");
 
