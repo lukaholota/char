@@ -30,8 +30,8 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "ashardalons-stride": stage("aura", paint("#fff2c0", "#ff7418", "#c22a06", "#3a1a0a"), [say("fire-launch", "source", 0.5), say("step-stone", "source", 0.45, { at: 300 }), say("fire-embers", "source", 0.45, { at: 600 })], [
     lick("bright", "source", 24, 0.62, 0.36, 2600, { on: "feet" }),
-    overgrow("veins", "body", 0.6, 2400, { place: "source", course: "up", glow: 1.8, opensMs: 500 }),
-    ...[0, 420, 840].map((at) => toss("grain", "source", "fan", 14, 3, 0.07, { at, lasts: 800, pull: 6, tint: "dark" })),
+    ...[200, 700, 1200].map((at) => lick("bright", "source", 14, 0.5, 0.7, 600, { at, on: "feet" })),
+    ...[0, 420, 840].map((at) => toss("grain", "source", "fan", 22, 3.4, 0.08, { at, lasts: 900, pull: 6, tint: "body" })),
     burst("source", "rise", 46, 1.1, { at: 300, lasts: 2000, pull: -0.7, size: 0.035, tint: "core" }),
     lightUp("source", 2, 4, 1800),
     leave("scorch", "source", 1.3, 3000, 300),
@@ -90,8 +90,8 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "comprehend-languages": stage("aura", paint("#fffaf0", "#f0d890", "#a8864a", "#24243c"), [say("mock-voice", "source", 0.35), say("weave-hum", "source", 0.45, { at: 900 })], [
     ...[0, 350, 700].map((at) => later(at, toss("grain", "source", "inward", 34, 2.2, 0.07, { lasts: 700, pull: 0, tint: "body" }))),
-    prop("rune", "light", "source", "body", 0.14, 1800, { at: 600, count: 6, radius: 0.8, tall: 0.9, turns: 0.5, motion: "close", opensMs: 1400, tint: "core", glow: 1 }),
-    later(1500, overgrow("veins", "body", 0.35, 1800, { place: "source", course: "down", glow: 1.5, opensMs: 500 })),
+    prop("page", "paper", "source", "chest", 0.34, 1600, { at: 200, count: 4, radius: 0.85, tall: 0.5, turns: 0.4, motion: "close", opensMs: 1100, tint: "core", trim: "dark", glow: 0.25 }),
+    prop("rune", "light", "source", "face", 0.3, 2000, { at: 1100, count: 6, radius: 0.55, turns: 0.2, motion: "open", opensMs: 500, ends: "break", tint: "body", trim: "core", glow: 1 }),
     later(1400, lightUp("source", 1.3, 3, 900)),
   ]),
   "detect-evil-and-good": stage("aura", paint("#fff6c8", "#ffd040", "#6a3a86", "#1c0c28"), [say("radiant-hit", "source", 0.4), say("necrotic-hit", "source", 0.35, { at: 450 })], [
@@ -183,9 +183,9 @@ export const SELF_A_F_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(700, lightUp("source", 1.6, 5, 700)),
   ]),
   "flame-blade": stage("aura", paint("#fff6c8", "#ff8418", "#c83204", "#3c1402"), [say("fire-gather", "source", 0.5), say("blade-swing", "source", 0.45, { at: 500 }), say("fire-embers", "source", 0.5, { at: 800 })], [
-    prop("sword", "metal", "hand", "palm", 1.15, 3200, { turn: 0, motion: "open", opensMs: 250, tint: "body", trim: "core", glow: 0.9 }),
-    later(350, lick("bright", "hand", 24, 0.95, 0.04, 2800)),
-    later(350, lick("bright", "hand", 24, 0.36, 0.09, 2800)),
+    prop("sword", "metal", "hand", "palm", 1.25, 3200, { turn: 0, motion: "open", opensMs: 250, tint: "dark", trim: "edge", glow: 0.35 }),
+    later(350, lick("bright", "hand", 24, 0.5, 0.14, 2800)),
+    later(350, lick("bright", "hand", 24, 0.24, 0.26, 2800)),
     later(800, burst("hand", "rise", 40, 1.3, { lasts: 1600, pull: -0.8, size: 0.028, tint: "core" })),
     later(350, lightUp("hand", 2.4, 5, 2400)),
     ...swingAt("light", 900),

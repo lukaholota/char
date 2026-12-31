@@ -61,8 +61,8 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     after(300, toss("leaf", "source", "inward", 22, 1.4, 0.15, { pull: 0, lasts: 1900 })),
   ]),
   "locate-object": aura(paint("#ffffff", "#d8c8ac", "#7a6a8c", "#221238"), [say("arcane-gather", "source", 0.4), say("shield-glass", "source", 0.3, { at: 1800 })], [
-    overgrow("veins", "body", 0.45, 2800, { place: "source", course: "up", glow: 1.6, opensMs: 700 }),
-    thread("ground", "source", 1, 0.014, 2600, { at: 500, radius: 3.2, sag: 0, opensMs: 800, pulse: 1, glow: 1.3 }),
+    prop("shard", "glass", "hand", "palm", 0.3, 2600, { motion: "spin", opensMs: 1400, tint: "body", trim: "core", glow: 0.9 }),
+    thread("ground", "source", 1, 0.022, 2600, { at: 500, radius: 3.2, sag: 0, opensMs: 800, pulse: 1, glow: 1.3 }),
     ...[900, 1400].map((at) => after(at, burst("source", "cone", 18, 3.6, { lasts: 900, pull: 0, size: 0.03, tint: "core" }))),
     after(1900, lightUp("hand", 1.8, 3, 600)),
   ]),
@@ -144,11 +144,12 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ]),
   "thunderous-smite": aura(paint("#ffffff", "#c8d0f4", "#5a68b0", "#5c5866"), [say("blunt-hit", "source", 0.45), say("thunder-hit", "source", 0.7, { at: 450 })], [
     prop("hammer", "metal", "hand", "palm", 0.95, 900, { turn: 0, motion: "open", opensMs: 200, ends: "break", tint: "edge", trim: "body", glow: 0.3 }),
-    after(450, wind("front", "source", 3, 4.2, 0.4, 900, { to: 1.05, opensMs: 550, tint: "core" })),
-    after(450, { kind: "crack", from: "impact", at: 0, lasts: 2600, course: "outward", ways: 9, meters: 2.2, width: 0.07, ember: 0 }),
-    after(450, toss("shard", "source", "ball", 40, 6, 0.16, { pull: 11, lasts: 1100, tint: "dark" })),
-    after(450, lightUp("source", 3.4, 8, 350)),
-    after(450, react("flinch", 1, 400)),
+    ...[0, 1, 2].map((step) => onHit(prop("hammer", "light", "targets", "body", 1.5 - step * 0.12, 900, { at: step * 70, turn: -1.5, turns: 0.6, radius: 0.55, lift: 0.3 - step * 0.08, points: "along", opensMs: 80, ends: "break", tint: step ? "edge" : "body", glow: 1 - step * 0.35 }))),
+    after(350, onHit(wind("front", "targets", 3, 2.6, 0.4, 900, { to: 1.05, opensMs: 550, tint: "core" }))),
+    after(350, onHit(toss("shard", "targets", "ball", 40, 6, 0.16, { pull: 11, lasts: 1100, tint: "dark" }))),
+    after(350, onHit(leave("dust", "targets", 2.4, 1800, 300))),
+    after(350, onHit(lightUp("targets", 3.4, 8, 350))),
+    react("flinch", 1, 400, { at: 350 }),
   ]),
   "toxic-shield": present("aura", paint("#f2ffc0", "#8ad418", "#3f7a0c", "#142404"), [
     gather(0.15, 12),
