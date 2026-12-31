@@ -84,8 +84,10 @@ export class DoubleFigure {
   private outlineHair(body: Mesh, shade: MeshDepthMaterial): Mesh {
     const material = Object.assign(shade.clone(), { depthPacking: RGBDepthPacking, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: ZeroFactor, onBeforeCompile: shade.onBeforeCompile, customProgramCacheKey: shade.customProgramCacheKey });
     this.outlines.push(material);
-    const [thin, restore] = [body.onBeforeShadow as Mesh["onBeforeRender"], body.onAfterShadow as Mesh["onAfterRender"]];
-    return Object.assign(copyMesh(body, material), { onBeforeRender: thin, onAfterRender: restore });
+    const copy = copyMesh(body, material);
+    copy.onBeforeRender = (renderer, scene, camera, geometry, _, group) => body.onBeforeShadow(renderer, scene, camera, camera, geometry, shade, group);
+    copy.onAfterRender = (renderer, scene, camera, geometry, _, group) => body.onAfterShadow(renderer, scene, camera, camera, geometry, shade, group);
+    return copy;
   }
 
   /// Постать із картинки закінчується там, де закінчується малюнок.
