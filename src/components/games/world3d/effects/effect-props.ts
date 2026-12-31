@@ -121,6 +121,8 @@ void main(){
   else if(matter>3.5&&matter<4.5){ pigment=mix(pigment*vec3(.5,.4,.3),pigment,smoothstep(.25,.6,grain.y))*(.85+.25*fine.x); gloss=.1; sharp=22.; }
   else if(matter>4.5&&matter<5.5){ pigment*=(isTrim?.16:.86+.2*fine.x)*mix(.8,1.,grain.x); through=pigment*.4; gloss=.01; }
   else if(matter>5.5&&matter<6.5){ vec2 thread=sin(vLocal.xy*900.); pigment*=.8+.12*thread.x*thread.y*smoothstep(.004,.0,fwidth(vLocal.x))+.2*(grain.x-.5); through=pigment*.25; gloss=.01; if(isTrim) isMetal=true; }
+  else if(matter>8.5){ /// Збитий сніг: м'яті грані, крупинки, у западинах холодна тінь; світло трохи проходить углиб.
+    n=normalize(mix(n,hard,.45)+(vec3(grain,fine.x)-.5)*.7+(vec3(fine,grain.x)-.5)*.35); pigment*=mix(.42,.86,smoothstep(.3,.62,grain.x*.6+fine.y*.4)); through=pigment*vec3(.3,.42,.55); gloss=.03; sharp=30.; }
   float sun=dot(n,uSunWay), bulb=dot(n,lampWay), facing=max(dot(n,eye),0.); vec3 shade=air*(.4+.4*max(n.y,0.)+.3*max(dot(n,SKY),0.))+lamp*(.3+.95*max(bulb*.75+.25,0.))+uFogSun*max(sun,0.)*lit.a;
   /// Скол читається ребрами: одна грань світла, сусідня в тіні.
   if(matter>1.5&&matter<2.5) shade*=mix(.4,1.45,smoothstep(.05,.95,dot(n,SKY)));

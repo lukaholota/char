@@ -1,7 +1,7 @@
 /// Суцільні речі, яких прямо просить атлас. Вістря чи верх дивиться вгору, лице — вперед.
 export const PROP_FORMS = [
   "sword", "dagger", "arrow", "spear", "hammer", "scythe", "shield",
-  "shard", "star", "thorn", "orb",
+  "shard", "star", "thorn", "orb", "snowball",
   "coin", "lens", "mask", "jug", "crown", "dial", "pointer", "crescent", "page", "bell", "banner", "candle", "seal", "ring", "scales", "rune", "chevron", "bone", "band",
 ] as const;
 export type PropForm = (typeof PROP_FORMS)[number];
@@ -10,10 +10,10 @@ export const PLATE_SHAPES = ["plate", "slab", "bark", "collar", "clamp"] as cons
 export type PlateShape = (typeof PLATE_SHAPES)[number];
 
 /// shadow — тіло з темного диму кольору tint: видно обриси й обʼєм, крізь краї просвічує сцена. light — обʼємне тіло зі світла.
-export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow"] as const;
+export const PROP_MATTERS = ["metal", "wood", "stone", "glass", "bone", "paper", "cloth", "light", "shadow", "snow"] as const;
 export type PropMatter = (typeof PROP_MATTERS)[number];
 
-export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble";
+export type PropMotion = "hang" | "fall" | "open" | "close" | "spin" | "swing" | "spread" | "tremble" | "sprout";
 export type PropAim = "up" | "down" | "out" | "in" | "along";
 
 export type PropCourse = {
@@ -44,6 +44,7 @@ const PITCH: Record<PropAim, number> = { up: 0, down: Math.PI, out: Math.PI / 2,
 const FALL_METERS = 2.4;
 const SWING = { reach: 0.5, seconds: 1.5 };
 const SPINS = 5;
+const SPROUT_BOW = 0.55;
 
 /// Де річ і як повернута через age секунд після появи. Без руху (isCalm) вона одразу там, де має зупинитися.
 export function posePiece(course: PropCourse, { angle, level, way, lean, seed }: PropPiece, age: number, isCalm = false): PropPose {
@@ -62,6 +63,7 @@ export function posePiece(course: PropCourse, { angle, level, way, lean, seed }:
   if (motion === "close") pose.scale = course.radius ? 1 : 1 + 1.1 * (1 - easeIn(opened));
   if (motion === "spin") pose.yaw += findSpin(clamp(isCalm ? 1 : age / (lasts * 0.6)));
   if (motion === "tremble") { pose.roll = Math.sin(seconds * 46 + seed * TURN) * 0.06; pose.side += Math.sin(seconds * 53 + seed * 9) * size * 0.02; }
+  if (motion === "sprout") growFromRoot(pose, around, overshoot(opened), size);
   if (motion === "swing") hangOnTop(pose, Math.sin((seconds / SWING.seconds) * TURN) * SWING.reach * (1 - 0.45 * clamp(age / lasts)), size);
   return pose;
 }
@@ -74,6 +76,13 @@ function hangOnTop(pose: PropPose, roll: number, size: number) {
   pose.roll = roll;
   pose.side += Math.sin(roll) * size * 0.5;
   pose.up += (1 - Math.cos(roll)) * size * 0.5;
+}
+/// Росте з основи на місці й гнеться вістрям (локальне +x) до середини кільця.
+function growFromRoot(pose: PropPose, around: number, grown: number, size: number) {
+  pose.scale = grown;
+  pose.up -= (size * (1 - grown)) / 2;
+  pose.yaw = around + Math.PI / 2;
+  pose.roll = -SPROUT_BOW;
 }
 const easeIn = (share: number) => share * share * (3 - 2 * share);
 const overshoot = (share: number) => 1 + 2.4 * (share - 1) ** 3 + 1.4 * (share - 1) ** 2;

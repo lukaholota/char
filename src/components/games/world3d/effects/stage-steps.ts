@@ -3,6 +3,7 @@ import type { CloudLook, CloudStep, EffectStep, EffectStepKind, FlashStep, Fligh
 import { findCrossingMs } from "@/rules/world3d/spells/effect-timing";
 import { findDirection, isPointInVolume, type SpellVolume } from "@/rules/world3d/volumes";
 import { findFieldReach } from "../spell-field";
+import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import { breakSyllables, dropVeil, raiseFacet, raiseSpirits, sewSeam, strikeBeam, turnVortex, weaveRings, OPEN_AURA_METERS } from "./stage-bodies";
 import { drawCircles, growStrands } from "./stage-circles";
@@ -18,9 +19,12 @@ import { startleBody } from "./stage-reactions";
 import { inscribeSigns } from "./stage-signs";
 import { tearRift } from "./stage-rifts";
 import { changeSkin } from "./stage-skins";
+import { launchFireworks } from "./stage-fireworks";
 import { isWanted, listSpots } from "./stage-spots";
 import { releaseSwarm, windRibbons } from "./stage-swarms";
 import { dropRocks, raiseSurface, splitGround } from "./stage-surfaces";
+import { breathe } from "./stage-breaths";
+import { throwSnowballs } from "./stage-snowballs";
 import { drawSlash } from "./stage-strikes";
 import { raiseStructure } from "./stage-structures";
 import { raiseBody } from "./stage-summons";
@@ -35,7 +39,7 @@ const BUILDERS: Builders = {
   surface: raiseSurface, crack: splitGround, fall: dropRocks, tongues: burnTongues, growth: growPlants, skin: changeSkin,
   prop: placeProps, plates: fastenPlates, swarm: releaseSwarm, ribbon: windRibbons, react: startleBody,
   thread: spinThreads, double: raiseDoubles, liquid: pourLiquid, sign: inscribeSigns,
-  rift: tearRift, structure: raiseStructure, body: raiseBody,
+  breath: breathe, rift: tearRift, structure: raiseStructure, body: raiseBody, fireworks: launchFireworks,
 };
 
 export function stageStep<Kind extends EffectStepKind>(stage: EffectStage, show: EffectShow, step: StepOf<Kind>) {
@@ -88,6 +92,7 @@ function launchFlight(stage: EffectStage, show: EffectShow, step: FlightStep) {
     const bornAt = startAt + (schedule.flightAt + step.at + index * step.gapMs) / 1000;
     if (step.head === "stream") return blowStream(stage, show, step, point, bornAt, impactAt);
     if (step.head === "drops") return throwDrops(stage, show, step, point, bornAt, impactAt);
+    if (step.head === "snowballs") return throwSnowballs(stage, show, step, bornAt, impactAt);
     const path = bendPath(from, point, step.path, roll);
     ribbons.draw({
       mode: "trail", points: path, bornAt, travel: impactAt - bornAt, lasts: step.tailMs / 1000, seed: roll(),
@@ -169,8 +174,11 @@ const isVolumeLook = (look: CloudLook | VolumeLook): look is VolumeLook => VOLUM
 /// Низька важка хмара нижча за свою зону; стовп світла вгорі вужчий.
 const GAS_TALL = 2;
 const SHAFT_NARROWS = 0.55;
+/// Частка висоти нічної хмари, на якій голова; те саме число в findWindow.
+const HEAD_IN_WINDOW = 0.56;
 function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look: VolumeLook) {
-  const { towards, isCalm, palette, colors, roll } = show;
+  const { towards, isCalm, colors, roll } = show;
+  const palette = step.palette ?? show.palette;
   const volume = step.meters === null ? show.volume : null;
   const radius = step.meters ?? (volume ? volume.sizeFeet * 0.3048 : OPEN_AURA_METERS);
   const tall = step.tall ?? (look === "gas" ? Math.min(radius, GAS_TALL) : radius * 2);
@@ -178,11 +186,30 @@ function raiseVolume(stage: EffectStage, show: EffectShow, step: CloudStep, look
   const axis = new Vector3(0, tall, 0);
   const way = new Vector3(towards.x, 0, towards.z).normalize();
   if (look === "shaft") axis.addScaledVector(new Vector3(-way.z, 0, way.x), lean);
-  for (const { at, when } of listSpots(show, step)) {
-    const shape = { at: stage.findFloor(at), radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
-    stage.volumes.show({ ...shape, look, form: step.form ?? "heap", way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
+  const isRay = step.form === "ray", isHeld = step.place === "hand";
+  if (isRay) axis.copy(volume ? new Vector3(...findDirection(volume.yaw, volume.pitch)) : towards);
+  if (step.form === "creep") return creepAlong(stage, show, step, { radius, tall });
+  for (const { at: spot, when } of listSpots(show, step)) {
+    const at = isHeld ? spot : step.form === "window" ? findBodySpot(stage, spot, "head").add({ x: 0, y: -tall * HEAD_IN_WINDOW, z: 0 }) : stage.findFloor(spot);
+    const shape = { at, radius, tall, lean: look === "funnel" ? lean : 0, swirl: step.swirl, strength: step.strength, glow: step.glow ?? 0, bornAt: when, lasts: step.lasts / 1000, opens: isCalm ? 0.02 : step.opensMs / 1000, seed: roll() };
+    const moveTo = stage.volumes.show({ ...shape, look, form: step.form, way, axis: axis.clone().normalize(), narrows: SHAFT_NARROWS, reach: volume ? stage.findReach(show) : stage.flash.openReach, palette });
     if (look === "funnel") stage.gusts.spin({ ...shape, isCalm, colors });
+    if (isHeld) stage.follow({ until: when + shape.lasts, step: () => {
+      stage.findActor(show.origin)?.figure.offerPalm?.();
+      moveTo(show.findPalm());
+    } });
   }
+}
+
+/// Мряка йде від тіла до тіла по черзі: з place "source" — від заклинача, інакше від першої цілі; одне тіло лише огортає ноги.
+/// shortcut: щонайбільше три переходи, бо стільки хмар газу в запасі; збільшити CAPACITY.gas, коли заразі треба буде більше тіл.
+const CREEP_HOPS = 3;
+function creepAlong(stage: EffectStage, show: EffectShow, step: CloudStep, { radius, tall }: { radius: number; tall: number }) {
+  const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
+  const stops = (step.place === "source" ? [...listSpots(show, step), ...listSpots(show, { ...step, place: "targets" })] : listSpots(show, step)).map(({ at, when }) => ({ at: step.on ? findBodySpot(stage, at, step.on).add({ x: 0, y: -tall / 2, z: 0 }) : stage.findFloor(at), when }));
+  const [first] = stops;
+  const hops = stops.length > 1 ? stops.slice(1, CREEP_HOPS + 1).map(({ at }, index) => ({ from: stops[index].at, way: at.clone().sub(stops[index].at).setY(0) })) : stops.map(({ at }) => ({ from: at, way: new Vector3() }));
+  hops.forEach(({ from, way }, index) => stage.volumes.show({ look: "gas", form: "creep", at: from, axis: new Vector3(0, 1, 0), way, radius: radius + way.length(), tall, lean: 0, narrows: 1, swirl: step.swirl, strength: step.strength, glow: 0, reach: stage.flash.openReach, palette: step.palette ?? show.palette, bornAt: first.when + index * opens, lasts: lasts - index * opens, opens, seed: show.roll() }));
 }
 
 function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
@@ -194,7 +221,7 @@ function openCloud(stage: EffectStage, show: EffectShow, step: CloudStep) {
   for (const { at: spot, when } of listSpots(show, step)) {
     const floor = isColumn ? stage.findFloor(spot) : null;
     const at = floor ? floor.setY(floor.y + step.meters! * 0.62) : spot;
-    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
+    stage.clouds.show({ look, at, volume, meters: step.meters ?? 2, reach: volume ? stage.findReach(show) : stage.flash.openReach, hold, palette: step.palette ?? show.palette, bornAt: when, lasts: step.lasts / 1000, opens: step.opensMs / 1000, swirl: step.swirl, strength: step.strength, seed: show.roll() });
   }
 }
 

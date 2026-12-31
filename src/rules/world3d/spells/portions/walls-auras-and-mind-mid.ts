@@ -223,7 +223,7 @@ export const WALLS_AURAS_AND_MIND_MID_SPELLS: Readonly<Record<string, EffectPres
     toss("shard", "targets", "rise", 14, 1.1, 0.14, { at: 300, lasts: 2400, pull: -0.3, tint: "edge" }),
   ]),
   "temporal-shunt": enchant(SLIP, [say("weave-cut", "targets", 0.7), say("spell-pass", "targets", 0.6, { at: 450 })], [
-    rift("slit", "void", "targets", 0.4, 2.4, 2500, { aside: 0.9, opensMs: 400, glow: 0.5 }),
+    rift("slit", "void", "targets", 0.8, 2.5, 3000, { aside: 0.9, opensMs: 400 }),
     double("ghost", "targets", "split", [0.9, 0, 0], 1000, { at: 300, opensMs: 800, spirit: "echo", glow: 0.7 }),
     react("vanish", 1, 2900, { at: 500, course: "up" }),
   ], "curse"),

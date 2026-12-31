@@ -144,7 +144,7 @@ describe("фронт хвилі", () => {
 
   it.each(["flame-strike", "moonbeam"])("стовп %s торкається землі разом із числом, а не після нього", (spell) => {
     const { steps, windupMs } = findSpellPresentation("RULES_2014", spell)!;
-    const column = steps.find((step) => step.kind === "cloud" && step.look === "pillar")!;
+    const column = steps.find((step) => step.kind === "cloud" && (step.look === "pillar" || step.look === "shaft"))!;
     expect(column).toMatchObject({ from: "start", at: 0, opensMs: windupMs });
     expect(findFrontMs(steps, 1)).toBe(0);
   });
@@ -237,14 +237,26 @@ describe("прихований нападник", () => {
 
 describe("чаклування без цілі", () => {
   const cast = { damageType: null, isHealing: false, hasVolume: false, hasFlight: false, isOwnCast: true };
+
+  it.each(EDITIONS)("не обводять колами заклинача, що зник і став кимось іншим: %s", (ruleset) => {
+    const kinds = findPresentation({ ...cast, ruleset, spell: "shapechange" }).steps.map(({ kind }) => kind);
+    expect(kinds).toEqual(expect.arrayContaining(["react", "body"]));
+    expect(kinds).not.toContain("circles");
+  });
+
   const STRIKES = ["flight", "beam", "slash", "crystals"];
   const everySpell = EDITIONS.flatMap((ruleset) => [...PRESENTED_SPELLS, "unlisted-spell"].map((spell) => ({ ruleset, spell })));
 
   it.each(everySpell)("$spell у $ruleset видно без польоту, удару й відповіді на влучання (денне сяйво — не удар)", ({ ruleset, spell }) => {
     const shown = findPresentation({ ...cast, ruleset, spell });
     expectComplete(shown);
-    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || "when" in step)).toEqual([]);
-    expect(shown.sounds.filter((sound) => "when" in sound)).toEqual([]);
+    expect(shown.steps.filter((step) => (STRIKES.includes(step.kind) && !(step.kind === "slash" && step.form === "sun")) || ("when" in step && step.when !== undefined))).toEqual([]);
+    expect(shown.sounds.filter((sound) => "when" in sound && sound.when !== undefined)).toEqual([]);
+  });
+
+  it("крок із when: undefined стається завжди, тож лишається: заклинач справді зникає", () => {
+    const shown = findPresentation({ ...cast, ruleset: "RULES_2014", spell: "vanish-to-the-space-between-worlds" });
+    expect(shown.steps.filter((step) => step.kind === "react" && step.motion === "vanish")).toHaveLength(1);
   });
 
   it.each(["shield", "invisibility", "misty-step", "counterspell"])("%s без спалаху", (spell) => {

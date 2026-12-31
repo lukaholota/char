@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, overgrow, react, lick, plate, build, grow, inscribe } from "../presentation-parts";
+import { buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, overgrow } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffe8b4", "#d99a18", "#5c4410");
 const CLAY = paint("#f3c9a0", "#c47a4a", "#8a4a2c", "#3a2014");
@@ -12,7 +12,7 @@ const WHETTED = paint("#f4f7fa", "#7d8899", "#c23a3a", "#20242a");
 const SPECTRUM = paint("#ffe94a", "#ff4a5a", "#3f7cff", "#2fd46a");
 // Violet at the back to red at the front; two tints in one band mix into the colour the palette lacks.
 const PRISM_SHEETS = [["body", "edge"], ["edge", "edge", "body"], ["edge"], ["dark"], ["core"], ["core", "body"], ["body"]] as const;
-const BREAKERS = paint("#e4f2ee", "#3f7a80", "#1e4450", "#0a161a");
+const BREAKERS = paint("#dcefeb", "#1f6b78", "#134651", "#07191f");
 const RIME = paint("#f2feff", "#8ee0ee", "#3a9cc0", "#1c4658");
 const BRAMBLE = paint("#c8b480", "#5a4020", "#34220e", "#120c04");
 const BELLADONNA = paint("#d8a8f0", "#6c2a86", "#3a1250", "#12061a");
@@ -27,13 +27,6 @@ const DISPEL = paint("#8fd8ff", "#a4a8b2", "#666a74", "#26282e");
 const BULWARK = paint("#e8fbff", "#6ad0f0", "#3a7ad0", "#0e2448");
 const SERAPH = paint("#ffffff", "#ffeeb0", "#f0c050", "#6a5424");
 
-type Shift = readonly [number, number];
-const drawRow = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
-  shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
-const ringShifts = (radius: number, count: number): Shift[] => Array.from({ length: count }, (_, index): Shift => {
-  const turn = (index / count) * Math.PI * 2;
-  return [Math.cos(turn) * radius, Math.sin(turn) * radius];
-});
 
 export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "conjure-celestial": buildArrival(PLUMAGE, "radiant-hit", [
@@ -44,10 +37,10 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 1.7, 3000, 700),
     { ...lightUp("center", 1.2, 6, 1200), at: 900 },
   ]),
-  "conjure-fey": buildArrival(paint("#fff0d6", "#c98a72", "#7fa35a", "#2a2418"), "spirits-rise", [
-    ...[[-1.5, 0.5], [1.5, 0.4], [-0.8, 1.35]].map(([aside, ahead], index) => summon("myconid", "hide", "center", 0.6 + index * 0.12, 4600, { at: index * 180, opensMs: 700, aside, ahead, turn: aside * 0.9, glow: 0.5 })), summon("myconid", "hide", "center", 1.85, 4300, { at: 1000, opensMs: 1100, ahead: 0.45, turn: 0.3, glow: 0.45 }),
-    grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "passage", "center", 1.3, 2.5, 2500, { at: 500, opensMs: 600, turn: 0.3, glow: 1 }),
-    burst("center", "swirl", 70, 1.2, { at: 1400, lasts: 2400, pull: -0.3, size: 0.045, tint: "core" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
+  "conjure-fey": buildArrival(paint("#fff0d6", "#8d7a54", "#6d8248", "#2a2418"), "spirits-rise", [
+    ...[[-1.5, 0.5], [1.5, 0.4], [-0.8, 1.35]].map(([aside, ahead], index) => summon("myconid", "hide", "center", 0.45 + index * 0.08, 4600, { at: index * 180, opensMs: 700, aside, ahead, turn: aside * 0.9, glow: 0.5 })), limb("fey", "hide", "center", 2.35, 4300, { at: 900, opensMs: 1000, ahead: 0.6, turn: 0.3, glow: 0.2 }),
+    grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "hollow", "center", 1.5, 2.6, 3900, { at: 400, opensMs: 700, turn: 0.3, glow: 1 }),
+    burst("center", "swirl", 60, 1.2, { at: 1000, lasts: 2800, pull: -0.3, size: 0.045, tint: "core" }), toss("leaf", "center", "fan", 46, 1.7, 0.12, { at: 900, lasts: 3000, pull: 0.5, tint: "edge" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
     leave("roots", "center", 2, 4600, 800), { ...lightUp("center", 2, 5, 1200), at: 1400 },
   ]),
   "create-homunculus": present("touch", CLAY, [
@@ -113,9 +106,8 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     ...[0, 1000].map((at): EffectStep => ({ ...lightUp("center", 1.2, 6, 500), at })),
   ]),
   tsunami: buildZone(BREAKERS, "step-puddle", [
-    pour("roller", "center", 1, 2.4, 4200, { radius: 4.5, opensMs: 800, clear: 0.3, foam: 0.2 }),
-    leave("slick", "center", 4.5, 5600, 2200),
-    react("shake", 0.6, 900, { at: 2200 }),
+    pour("roller", "center", 1, 3.2, 4600, { radius: 8.8, opensMs: 800, clear: 0.1, foam: 0.9 }),
+    react("shake", 0.6, 900, { at: 3300 }),
   ]),
   "wall-of-ice": buildZone(RIME, "frost-blast", [
     build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0 }),
@@ -193,13 +185,12 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     lightUp("source", 2.8, 8, 500),
   ], [say("radiant-hit", "source", 0.65), say("shield-glass", "source", 0.45)]),
   sunbeam: present("cone", NOON, [
-    gather(0.34, 30, 420),
-    puff("jet", "center", null, 2000, 240, { strength: 0.32, swirl: 0 }),
-    puff("glow", "center", null, 2400, 300, { strength: 0.07, swirl: 0 }),
-    spray(30, 320, { tint: "core" }),
-    leave("light", "center", null, 3000, 320),
-    lightUp("source", 3.4, 9, 900),
-    onHit(lightUp("targets", 1.4, 3, 500)),
+    gather(0.26, 24, 420),
+    prop("coin", "light", "hand", "palm", 0.2, 3600, { from: "start", at: 260, points: "along", motion: "open", tint: "body", trim: "core", glow: 1 }),
+    puff("shaft", "hand", 1, 3000, 260, { form: "ray", tall: 18.3, strength: 4.5, swirl: 0 }),
+    lightUp("source", 2.4, 6, 2800),
+    onHit(lightUp("targets", 1.4, 3, 2400)),
+    react("flinch", 0.4, 300, { at: 120 }),
   ], [say("radiant-hit", "source", 0.75), say("fire-launch", "source", 0.4)], 420),
   "antimagic-field": present("aura", DISPEL, [
     drape("murk", "dome", "center", 5, 2.4, 4200, { tint: "body", trim: "dark", opacity: 0.22 }),

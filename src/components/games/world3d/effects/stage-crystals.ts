@@ -76,10 +76,10 @@ function growAround(stage: EffectStage, show: EffectShow, step: CrystalsStep, me
 /// Хід по землі під снарядом, а біля цілі — гроно. Через стіну й провалля не росте, до того, хто в повітрі, не тягнеться.
 function growRun(stage: EffectStage, show: EffectShow, step: CrystalsStep) {
   const [mark] = show.marks;
-  const feet = mark?.target?.feet;
-  if (!feet || !isWanted(mark, step)) return;
-  const goal = stage.findFloor(feet);
-  if (feet.y - goal.y > AIRBORNE_METERS) return;
+  if (!mark || !isWanted(mark, step)) return;
+  const feet = mark.target?.feet;
+  const goal = stage.findFloor(feet ?? mark.point);
+  if (feet && feet.y - goal.y > AIRBORNE_METERS) return;
   growCluster(stage, show, step, goal, CLUSTER_METERS, mark.impactAt + step.at / 1000);
   const start = stage.findFloor(show.origin);
   if (!isGroundOpen(stage, start, goal)) return;
