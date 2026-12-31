@@ -50,13 +50,11 @@ const MAGIC_MISSILE: EffectPresentation = {
 
 const ELDRITCH_BLAST: EffectPresentation = {
   recipe: "projectile", windupMs: 160,
-  palette: { core: "#e2ccff", body: "#a350ff", edge: "#6a22e6", dark: "#07060f" },
+  palette: { core: "#ffffff", body: "#e9e6f2", edge: "#b8b2cc", dark: "#07060f" },
   steps: [
     { kind: "gather", from: "start", at: 0, lasts: 170, size: 0.2, motes: 16, swirl: -2 },
     { kind: "flight", from: "flight", at: 0, path: "straight", head: "void", width: 0.27, tailMs: 540, metersPerSecond: 62, minMs: 110, maxMs: 330, gapMs: 210 },
-    { kind: "cloud", from: "impact", at: 0, lasts: 560, place: "targets", look: "murk", meters: 0.85, opensMs: 110, swirl: 3, strength: 0.55, when: "hit" },
-    { kind: "wash", from: "impact", at: 0, lasts: 420, place: "targets", look: "ring", meters: 1.5, when: "hit" },
-    { kind: "sparks", from: "impact", at: 0, lasts: 520, place: "targets", form: "fan", amount: 46, speed: 6.5, pull: 3, size: 0.038, tint: "body", when: "hit" },
+    { kind: "sparks", from: "impact", at: 0, lasts: 420, place: "targets", form: "inward", amount: 46, speed: 2.5, pull: 0, size: 0.03, tint: "core", when: "hit" },
     { kind: "sparks", from: "impact", at: 0, lasts: 300, place: "targets", form: "fan", amount: 9, speed: 3, pull: 3, size: 0.018, tint: "edge", when: "miss" },
     { kind: "flash", from: "impact", at: 0, lasts: 280, place: "targets", strength: 2.4, meters: 4, when: "hit" },
   ],
@@ -70,13 +68,13 @@ const ELDRITCH_BLAST: EffectPresentation = {
 
 const LIGHTNING_BOLT: EffectPresentation = {
   recipe: "beam", windupMs: 200,
-  palette: { core: "#ffffff", body: "#a9d2ff", edge: "#5a72ff", dark: "#0b1020" },
+  palette: { core: "#f0eaff", body: "#9a6cff", edge: "#8a5aff", dark: "#140b2e" },
   steps: [
     { kind: "gather", from: "start", at: 0, lasts: 210, size: 0.2, motes: 14, swirl: 0 },
-    { kind: "beam", from: "impact", at: 0, lasts: 640, path: "jagged", along: "volume", width: 0.2, branches: 9 },
+    { kind: "beam", from: "impact", at: 0, lasts: 640, path: "jagged", along: "volume", width: 0.2, branches: 0 },
     { kind: "flash", from: "impact", at: 0, lasts: 330, place: "source", strength: 4.2, meters: 11 },
     { kind: "sparks", from: "impact", at: 30, lasts: 900, place: "targets", form: "ball", amount: 24, speed: 5.5, pull: 7, size: 0.02, tint: "body" },
-    { kind: "wash", from: "impact", at: 0, lasts: 1700, place: "center", look: "scorch", meters: null },
+    { kind: "wash", from: "impact", at: 0, lasts: 1300, place: "center", look: "pool", meters: null, opensMs: 80 },
   ],
   sounds: [
     { name: "spark-gather", from: "start", at: 0, gain: 0.45, place: "source" },
@@ -113,10 +111,10 @@ const MISTY_STEP: EffectPresentation = {
   palette: { core: "#f2f6fa", body: "#c4d2e6", edge: "#8c9dc0", dark: "#5a6488" },
   steps: [
     { kind: "vortex", from: "start", at: 0, lasts: 1500, place: "source", turn: 1 },
-    { kind: "cloud", from: "start", at: 0, lasts: 2300, place: "source", look: "mist", meters: 1.35, opensMs: 220, swirl: 4, strength: 1 },
-    { kind: "wash", from: "start", at: 0, lasts: 900, place: "source", look: "ring", meters: 2.2 },
+    { kind: "sparks", from: "start", at: 0, lasts: 700, place: "source", form: "inward", amount: 60, speed: 2.4, pull: 0, size: 0.03, tint: "core" },
+    { kind: "cloud", from: "start", at: 0, lasts: 1200, place: "source", look: "mist", meters: 0.9, opensMs: 220, swirl: 4, strength: 1 },
     { kind: "vortex", from: "impact", at: 90, lasts: 1500, place: "center", turn: -1 },
-    { kind: "cloud", from: "impact", at: 60, lasts: 2300, place: "center", look: "mist", meters: 1.35, opensMs: 160, swirl: -4, strength: 1 },
+    { kind: "cloud", from: "impact", at: 60, lasts: 2300, place: "center", look: "mist", meters: 1.5, opensMs: 520, swirl: -4, strength: 1 },
     { kind: "wash", from: "impact", at: 60, lasts: 900, place: "center", look: "ring", meters: 2.2 },
     { kind: "sparks", from: "impact", at: 90, lasts: 700, place: "center", form: "swirl", amount: 36, speed: 2.4, pull: -0.4, size: 0.018, tint: "core" },
   ],
@@ -131,8 +129,7 @@ const SHIELD: EffectPresentation = {
   recipe: "ward", windupMs: 60,
   palette: { core: "#ffffff", body: "#9cc8ff", edge: "#5f7dff", dark: "#1a2348" },
   steps: [
-    { kind: "facet", from: "start", at: 0, lasts: 2000, size: 0.86, isWhole: true },
-    { kind: "wash", from: "start", at: 60, lasts: 900, place: "source", look: "ring", meters: 1.7 },
+    { kind: "facet", from: "start", at: 0, lasts: 2000, size: 0.86 },
   ],
   sounds: [{ name: "shield-glass", from: "impact", at: 0, gain: 0.8, place: "source" }],
   lightShare: 0.6,
