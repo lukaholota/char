@@ -63,7 +63,7 @@ function hideCaster(shown: EffectPresentation, hasVolume: boolean): EffectPresen
 }
 
 /// Зменшений рух: жодного спалаху, польоту уламків і вихору в жодному вигляді; форма й межа зони лишаються.
-const RESTLESS: readonly EffectStepKind[] = ["flash", "sparks", "vortex"];
+const RESTLESS: readonly EffectStepKind[] = ["flash", "sparks", "vortex", "fireworks"];
 
 /// Кроки для цього пристрою й налаштування руху; кількість частинок уже зменшена.
 export function chooseSteps({ steps, lightShare }: EffectPresentation, isLight: boolean, isCalm: boolean): EffectStep[] {

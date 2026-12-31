@@ -5,8 +5,8 @@ import { InstancedLayer } from "./instanced-layer";
 import { COLOR_PARS, DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
 const CAPACITY = 6;
-/// at — середина кулі.
-export type Globe = { at: Vector3; bornAt: number; radius: number; lasts: number; opens: number; seed: number; clear: number; foam: number; glow: number; isCalm: boolean; colors: { core: Color; body: Color; edge: Color; dark: Color } };
+/// at — середина кулі. isRagged — важка нерівна маса з патьоками знизу, що зривається вниз, а не осідає кулею.
+export type Globe = { at: Vector3; bornAt: number; radius: number; lasts: number; opens: number; seed: number; clear: number; foam: number; glow: number; isCalm: boolean; isRagged: boolean; colors: { core: Color; body: Color; edge: Color; dark: Color } };
 
 /// Велика куля води: промінь міряє, скільки води між поверхнею й тим, що всередині, тож постать у ній видно крізь тонший шар.
 export class EffectGlobes extends InstancedLayer<"iFrom" | "iLook" | "iMatter" | "iCore" | "iBody" | "iDark"> {
@@ -17,9 +17,9 @@ export class EffectGlobes extends InstancedLayer<"iFrom" | "iLook" | "iMatter" |
     }]);
   }
 
-  fill({ at, bornAt, radius, lasts, opens, seed, clear, foam, glow, isCalm, colors: { core, body, edge, dark } }: Globe) {
+  fill({ at, bornAt, radius, lasts, opens, seed, clear, foam, glow, isCalm, isRagged, colors: { core, body, edge, dark } }: Globe) {
     this.add({
-      iFrom: [at.x, at.y, at.z, bornAt], iLook: [radius, lasts, opens, seed], iMatter: [clear, foam, glow, isCalm ? 0 : 1],
+      iFrom: [at.x, at.y, at.z, bornAt], iLook: [radius, lasts, opens, seed], iMatter: [clear, foam, glow, isCalm ? 0 : isRagged ? 2 : 1],
       iCore: [core.r, core.g, core.b, edge.r], iBody: [body.r, body.g, body.b, edge.g], iDark: [dark.r, dark.g, dark.b, edge.b],
     });
   }
@@ -29,11 +29,15 @@ const VERTEX = /* glsl */ `uniform float uNow; attribute vec4 iFrom,iLook,iMatte
 float age, wave;
 /// Куля гойдається великими повільними хвилями й трохи сплюснута власною вагою; у кінці осідає й розпливається.
 vec3 shape(vec3 n){
-  float s=iLook.w*20.; float swell=.045*sin(n.y*3.1+age*1.9+s)+.035*sin(n.x*3.7-age*2.3+n.z*1.6+s*1.7)+.022*sin(n.z*6.1+age*3.1-n.y*4.)+.012*sin(n.x*11.+n.y*7.-age*4.6);
+  float s=iLook.w*20., ragged=step(1.5,iMatter.w); float swell=.045*sin(n.y*3.1+age*1.9+s)+.035*sin(n.x*3.7-age*2.3+n.z*1.6+s*1.7)+.022*sin(n.z*6.1+age*3.1-n.y*4.)+.012*sin(n.x*11.+n.y*7.-age*4.6);
   float open=clamp(age/iLook.z,0.,1.), grown=1.-pow(1.-open,3.); float wobble=exp(-age*1.6)*sin(age*9.)*.09; float fall=smoothstep(.93,1.,age/iLook.y);
-  float r=iLook.x*grown*(1.+swell*wave); return n*r*vec3(1.+wobble*.6+fall*.35,(1.-wobble)*(1.-fall*.9),1.+wobble*.6+fall*.35)-vec3(0.,fall*iLook.x*.85,0.); }
+  float heave=ragged*(.24*sin(n.x*4.6+age*4.2+n.y*3.+s)*sin(n.z*4.1-age*3.6+s)+.15*sin(n.y*7.+n.x*6.-age*6.+s)+.07*sin(n.z*13.-n.x*9.+age*9.));
+  float r=iLook.x*grown*(1.+swell*wave+heave); vec3 round=n*r*vec3(1.+wobble*.6+fall*.35,(1.-wobble)*(1.-fall*.9),1.+wobble*.6+fall*.35)-vec3(0.,fall*iLook.x*.85,0.);
+  float hang=pow(max(0.,sin(n.x*6.3+s)*sin(n.z*5.7-s+age*2.4)),2.)*max(0.,-n.y);
+  vec3 heavy=n*r*vec3(1.25-fall*.6,.62+fall*.7,1.25-fall*.6)-vec3(0.,(hang*1.3+fall*2.4)*iLook.x*grown,0.);
+  return mix(round,heavy,ragged); }
 void main(){
-  age=uNow-iFrom.w; wave=mix(.4,1.,iMatter.w); if(age<0.||age>=iLook.y||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } if(iMatter.w<.5) age=min(age,iLook.z);
+  age=uNow-iFrom.w; wave=mix(.4,1.,min(iMatter.w,1.)); if(age<0.||age>=iLook.y||iLook.x<=0.){ gl_Position=vec4(2.,2.,2.,1.); return; } if(iMatter.w<.5) age=min(age,iLook.z);
   vec3 n=normalize(position), a=normalize(cross(n,abs(n.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))), b=cross(n,a); vec3 here=shape(n); vOut=normalize(cross(shape(normalize(n+a*.03))-here,shape(normalize(n+b*.03))-here)); vWorld=iFrom.xyz+here;
   vBall=vec4(iFrom.xyz,iLook.x); vMatter=iMatter; vTime=vec3(age,(uNow-iFrom.w)/iLook.y,iLook.w); vCore=iCore.rgb; vBody=iBody.rgb; vDark=iDark.rgb; vEdge=vec3(iCore.w,iBody.w,iDark.w); gl_Position=projectionMatrix*viewMatrix*vec4(vWorld,1.); }`;
 

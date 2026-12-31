@@ -13,18 +13,39 @@ const SHAKE = { every: 0.19, stop: 0.05, kick: 0.055 };
 /// Частка життя, але не довше за повільне розсипання: коротке зникнення не з'їдає саму відсутність.
 const VANISH = { share: 0.3, longest: 0.45 };
 const BLACK = new Color(0, 0, 0);
+const BRAWL = { acts: ["punch", "slash", "bash"], every: 0.62, stop: 0.08, kick: 0.24 } as const;
 
 export function startleBody(stage: EffectStage, show: EffectShow, step: ReactStep) {
+  if (step.motion === "brawl") return setAtEachOther(stage, show, step);
   for (const { at, when } of listSpots(show, step)) {
     const actor = stage.findActor(at);
     if (!actor) continue;
     if (step.motion === "vanish") hideBody(stage, show, step, actor, when);
+    else if (step.motion === "bend") stage.wait(when, () => stage.base.crew.act(actor.key, "despair", null));
     else if (step.motion === "freeze") stage.wait(when, () => strike(stage, actor, step.lasts / 1000, 0, new Vector3()));
     else if (step.motion === "lift" || step.motion === "sink") {
       if (!show.isCalm) stage.wait(when, () => shiftBody(stage, actor, step));
     } else if (!show.isCalm && step.motion === "flinch") stage.wait(when + AFTER_BLOW, () => flinch(stage, show, actor, step.strength));
     else if (!show.isCalm) for (let wait = 0; wait < step.lasts / 1000; wait += SHAKE.every) stage.wait(when + wait, () => strike(stage, actor, SHAKE.stop, SHAKE.kick * step.strength, findWay(show, actor).applyAxisAngle(new Vector3(0, 1, 0), Math.round(wait / SHAKE.every) % 2 ? 1.2 : -1.9)));
   }
+}
+
+/// Кожен бʼє найближчого з інших уражених; самому битися нема з ким.
+function setAtEachOther(stage: EffectStage, show: EffectShow, step: ReactStep) {
+  const struck = listSpots(show, step).flatMap(({ at, when }) => {
+    const actor = stage.findActor(at);
+    return actor ? [{ actor, when }] : [];
+  });
+  struck.forEach(({ actor, when }, index) => {
+    const [rival] = struck.filter((other) => other.actor !== actor).sort((a, b) => a.actor.spot.distanceToSquared(actor.spot) - b.actor.spot.distanceToSquared(actor.spot));
+    if (!rival || show.isCalm) return;
+    for (let swing = 0; swing * BRAWL.every < step.lasts / 1000; swing += 1) {
+      stage.wait(when + swing * BRAWL.every + (index % 2) * BRAWL.every * 0.5, () => {
+        stage.base.crew.act(actor.key, BRAWL.acts[(swing + index) % BRAWL.acts.length], rival.actor.spot);
+        strike(stage, actor, BRAWL.stop, BRAWL.kick * step.strength, rival.actor.spot.clone().sub(actor.spot).setY(0).normalize());
+      });
+    }
+  });
 }
 
 /// Зміни лежать у самій постаті, тож повернення живе в stop: його кличуть і кінець показу, і скасування, і прибирання сцени.
