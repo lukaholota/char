@@ -50,7 +50,7 @@ function raiseDouble(stage: EffectStage, show: EffectShow, step: DoubleStep, act
 /// Дзеркало спалахує там, звідки двійник ступить уперед.
 function raisePane(stage: EffectStage, { colors, roll }: EffectShow, step: DoubleStep, { figure, spot, yaw }: CrewActor, bornAt: number, shift: DoubleStep["shift"]) {
   const { offset } = buildFrame(step, yaw, shift, 0);
-  stage.surfaces.lay({ look: "pane", form: "upright", motion: "fade", at: spot.clone().add(offset), yaw, width: figure.height * step.size * 0.62, height: figure.height * step.size * 1.12, bend: 0, bornAt, lasts: (step.opensMs / 1000) * PANE_SHARE, seed: roll(), body: colors.body, edge: colors.core, opacity: 0.55 });
+  stage.surfaces.lay({ look: "mirror", form: "upright", motion: "fade", at: spot.clone().add(offset), yaw, width: figure.height * step.size * 0.62, height: figure.height * step.size * 1.12, bend: 0, bornAt, lasts: (step.opensMs / 1000) * PANE_SHARE, seed: roll(), body: colors.body, edge: colors.core, opacity: 1 });
 }
 
 /// Справжній одяг не тане, тож суцільний двійник зникає тим самим рухом назад.

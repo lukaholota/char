@@ -149,6 +149,6 @@ const PAINT = /* glsl */ `
 uniform vec3 uCore,uBody,uDark; uniform float uDaylight;
 void main(){
   float whole=findCover(); vec3 eye=normalize(cameraPosition-vSpot), n=normalize(vOut); if(dot(n,eye)<0.) n=-n; float rim=pow(1.-clamp(dot(n,eye),0.,1.),2.2); float sky=n.y*.5+.5, key=max(dot(n,normalize(vec3(.35,.8,.45))),0.); vec3 tone; float cover;
-  if(uTrait.x<.5){ float fray=smoothstep(.25,.65,smoke); cover=mix(.96,.72,fray*(1.-vUp*.4)); tone=uDark*(.5+.8*sky)*(.6+.8*fray)*mix(1.,1.8,uDaylight)+uBody*(rim*(.25+uTrait.y)*(.5+fray)+(1.-smoothstep(.02,.2,whole))*uTrait.y*.6); }
-  else { cover=.34+.5*rim; tone=mix(uBody,uCore,.2+.5*key)*(.22+.3*sky+.4*key)*.8+uCore*rim*(.35+uTrait.y); tone*=1.+.5*uDaylight; }
+  if(uTrait.x<.5){ float fray=smoothstep(.25,.65,smoke); cover=mix(.96,.72,fray*(1.-vUp*.4)); tone=uDark*(.5+.8*sky)*(.6+.8*fray)*mix(1.,1.8,uDaylight)+uBody*(rim*(.08+uTrait.y)*(.5+fray)+(1.-smoothstep(.02,.2,whole))*uTrait.y*.6); }
+  else { cover=.4+.35*rim; tone=mix(uBody,uCore,.2+.5*key)*(.22+.3*sky+.4*key)*.8+uCore*rim*(.12+uTrait.y); tone*=1.+.5*uDaylight; }
   gl_FragColor=vec4(tone*cover*whole,cover*whole); }`;

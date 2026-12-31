@@ -94,5 +94,5 @@ void main(){
   else if(uMatter==2){ float rim=smoothstep(.016+pixel,0.,abs(gap)); float facing=dot(slope,sun.xz); cover=max(line*.86,rim*.7); tone=uDark*air*.3*line+uEdge*air*rim*(.35+.9*max(facing,0.)); }
   else if(uMatter==3){ float bed=smoothstep(size*.05,0.,gap)*.45*smoothstep(.35,.65,fine.y); cover=max(line*(.7+.25*fine.x),bed); tone=mix(uBody,uCore,.4+.5*fine.x)*air*cover*.95; tone+=uCore*air*step(.8,fine.y)*line*.4; }
   else { float dome=smoothstep(0.,-size*.018,gap); vec3 n=normalize(vec3(slope.x,0.,slope.y)*(1.-dome)*1.2+normal); float gloss=pow(max(dot(reflect(-eye,n),sun),0.),22.); cover=line*.97; tone=(uBody*air*(.55+.5*max(dot(n,sun),0.))+air*gloss*.9)*cover; }
-  vec3 glow=mix(uBody,uCore,crest)*(torch*(.15+.7*grain.y)*uGlow+crest*1.1)*min(line,cover*1.3); if(uMatter!=1) glow+=uCore*fresh*line*uGlow*.35; glow+=uBody*smoothstep(size*.05,0.,gap)*(torch*.05*uGlow+crest*.12);
+  vec3 glow=mix(uBody,uCore,crest)*(torch*(.15+.7*grain.y)*uGlow+crest*1.1)*min(line,cover*1.3); if(uMatter!=1) glow+=uCore*fresh*line*uGlow*.15; if(uMatter==2) glow*=smoothstep(0.,-size*.025,gap); glow+=uBody*smoothstep(size*.05,0.,gap)*(torch*.05*uGlow+crest*.12);
   tone=liftShade(tone+liftGlow(glow)); cover*=shown; if(cover<.004&&shown<.01) discard; gl_FragColor=vec4(tone*shown,cover); }`;

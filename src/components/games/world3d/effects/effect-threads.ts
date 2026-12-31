@@ -62,7 +62,7 @@ vec3 findPath(float t){
   if(iLook.y>0.){
     vec3 axis=normalize(iD.xyz-iA.xyz), side=normalize(cross(axis,abs(axis.y)>.8?vec3(1.,0.,0.):vec3(0.,1.,0.))), over=cross(axis,side); float a=iLook.z*6.2832*t+iC.w;
     at+=(side*cos(a)+over*sin(a))*iLook.y*tight;
-  } else { float free=sin(3.1416*t); at+=vec3(sin(t*9.+age*2.3+iC.w),sin(t*7.-age*1.9+iC.w*2.),cos(t*8.+age*2.1+iC.w))*free*.012*distance(iA.xyz,iD.xyz)*.4; }
+  } else { float free=sin(3.1416*t); at+=vec3(sin(t*9.+age*2.3+iC.w),sin(t*7.-age*1.9+iC.w*2.),cos(t*8.+age*2.1+iC.w))*free*distance(iA.xyz,iD.xyz)*(.005+(iLook.w>.5&&iLook.w<1.5?.03*smoothstep(0.,1.,(age-iLook.x)/iB.w):0.)); }
   return at;
 }
 void main(){
@@ -90,7 +90,7 @@ void main(){
   vec3 n=normalize(vNormalWay), eye=normalize(cameraPosition-vWorld); vec4 lit=readLight(vWorld+vec3(0.,.1,0.)); vec3 air=uAmbient*.9*mix(.3,1.,lit.a)+uFogNear*.7*lit.a+lit.rgb*1.3;
   /// Дві звиті пасма: темна борозна між ними біжить гвинтом. Здалеку вона дрібніша за піксель, тож згасає.
   float ply=vFacts.x*2.+vFacts.y*.11, groove=abs(fract(ply)-.5)*2., fine=smoothstep(.8,.2,fwidth(ply)); float strand=mix(.8,.35+.65*smoothstep(0.,.55,groove),fine);
-  vec3 pigment=(vBody*vBody*.85+vBody*.12)*strand; vec3 shade=air*(.4+.45*max(n.y,0.)+.2*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*.9*lit.a;
+  vec3 pigment=vBody*(.2+.6*dot(vBody,vec3(.3,.6,.1)))*strand; vec3 shade=air*(.4+.45*max(n.y,0.)+.2*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*.9*lit.a;
   float gloss=pow(max(dot(reflect(-eye,n),normalize(vec3(.2,.95,.15))),0.),18.)*.35; float heart=pow(max(dot(n,eye),0.),2.);
-  vec3 glow=liftGlow(mix(vBody,vCore,heart*.55+.3*min(vFacts.w,1.))*(vFacts.z*(.35+.65*heart)*strand+vFacts.w*(.35+vFacts.z)*.8)); gl_FragColor=vec4(liftShade(pigment*(shade+.03)+air*gloss*strand+glow),1.);
+  vec3 glow=liftGlow(mix(vBody,vCore,heart*.55+.3*min(vFacts.w,1.))*(vFacts.z*(.35+.65*heart)*strand+vFacts.w*(.12+vFacts.z)*.8)); gl_FragColor=vec4(liftShade(pigment*(shade+.03)+air*gloss*strand+glow),1.);
 }`;

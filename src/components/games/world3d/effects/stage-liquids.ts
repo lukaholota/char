@@ -8,8 +8,14 @@ import { listSpots } from "./stage-spots";
 const UP = new Vector3(0, 1, 0);
 const TURN = Math.PI * 2;
 const DROPS = { high: 11, light: 5 };
+const JET_REACH = 0.6;
+/// Фонтан бʼє поштовхами, а не стоїть суцільною дугою.
+const JET_SECONDS = 0.5;
+const JET_BURSTS = 4;
 const CROWN_LIFT = 0.75;
-const BODY_DEPTH = 0.085;
+/// Половина ширини й глибини одягненого тіла в частках зросту.
+const BODY_WIDE = 0.14;
+const BODY_DEEP = 0.095;
 type Look = Pick<Liquid, "clear" | "foam" | "glow" | "colors">;
 type Place = { at: Vector3; when: number };
 
@@ -17,6 +23,7 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
   const look: Look = { clear: step.clear, foam: step.foam, glow: step.glow, colors: show.colors };
   const [lasts, opens] = [step.lasts / 1000, show.isCalm ? 0.02 : step.opensMs / 1000];
   const base = { ...look, lasts, opens, size: step.size, lift: 0 };
+  const bursts = show.isCalm ? 1 : Math.min(JET_BURSTS, Math.ceil(lasts / JET_SECONDS));
   for (const spot of listSpots(show, step)) {
     if (step.form === "pool") stage.pools.spill({ ...base, at: stage.findFloor(spot.at), meters: step.size, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "bubble") stage.liquids.pour({ ...base, body: "bubble", at: findBodySpot(stage, spot.at, step.on), to: UP, bornAt: spot.when, seed: show.roll() });
@@ -24,7 +31,9 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
     else if (step.form === "stream") streamFromHand(stage, show, step, look, spot);
     else if (step.form === "jets") listAround(step.amount, (turn) => {
       const at = stage.findFloor(spot.at.clone().add(new Vector3(Math.cos(turn) * step.radius, 0, Math.sin(turn) * step.radius)));
-      stage.liquids.pour({ ...base, body: "stream", at, to: at.clone().add(new Vector3(Math.cos(turn) * 0.25, 0, Math.sin(turn) * 0.25)), lift: 0.9 + show.roll() * 0.5, bornAt: spot.when + (show.isCalm ? 0 : show.roll() * 0.25), seed: show.roll() });
+      const lift = 0.9 + show.roll() * 0.5;
+      const starts = show.isCalm ? 0 : show.roll() * 0.25;
+      for (let burst = 0; burst < bursts; burst += 1) stage.liquids.pour({ ...base, body: "stream", at, to: at.clone().add(new Vector3(Math.cos(turn) * JET_REACH, 0, Math.sin(turn) * JET_REACH)), lift, lasts: lasts / bursts + opens / 2, bornAt: spot.when + starts + (burst * lasts) / bursts, seed: show.roll() });
     });
     else runDown(stage, show, step, look, spot);
   }
@@ -62,11 +71,12 @@ function streamFromHand(stage: EffectStage, { findPalm, from, origin, roll }: Ef
 function runDown(stage: EffectStage, { roll, isCalm }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
   const top = findBodySpot(stage, at, step.on ?? "shoulders");
   const actor = stage.findActor(at);
-  const wide = (actor?.figure.height ?? 1.8) * BODY_DEPTH;
+  const [height, yaw] = [actor?.figure.height ?? 1.8, actor?.yaw ?? 0];
   listAround(step.amount, (turn) => {
-    const side = new Vector3(Math.cos(turn + roll() * 0.5), 0, Math.sin(turn + roll() * 0.5)).multiplyScalar(wide);
+    const around = turn + roll() * 0.5;
+    const side = new Vector3(Math.cos(around) * BODY_WIDE, 0, Math.sin(around) * BODY_DEEP).multiplyScalar(height).applyAxisAngle(UP, yaw);
     const long = (top.y - stage.findFloor(at).y) * (0.35 + roll() * 0.4);
-    stage.liquids.pour({ ...look, body: "run", at: top.clone().add(side), to: top.clone().addScaledVector(side, 2).setY(top.y - long), bornAt: when + (isCalm ? 0 : roll() * 0.3), lasts: step.lasts / 1000, opens: isCalm ? 0.02 : (step.opensMs / 1000) * (0.8 + roll() * 0.5), size: step.size, lift: 0, seed: roll() });
+    stage.liquids.pour({ ...look, body: "run", at: top.clone().add(side), to: top.clone().addScaledVector(side, 1.15).setY(top.y - long), bornAt: when + (isCalm ? 0 : roll() * 0.3), lasts: step.lasts / 1000, opens: isCalm ? 0.02 : (step.opensMs / 1000) * (0.8 + roll() * 0.5), size: step.size, lift: 0, seed: roll() });
   });
 }
 

@@ -56,7 +56,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("source", 1.4, 3, 2200),
   ]),
   "mirror-image": present("summon", paint("#ffffff", "#cfe4f4", "#7f9ac0", "#202a3c"), [
-    gather(0.14, 12), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
+    gather(0.05, 6), double("solid", "source", "slice", [-1.15, 0.1, 0], 3400, { count: 3, opensMs: 1000 }),
   ], [say("shield-glass", "source", 0.55), say("mist-in", "source", 0.45, { at: 800 })]),
   "primal-savagery": enchant(paint("#fffef4", "#e8dcb0", "#9a7a48", "#2e2412"), [say("necrotic-hit", "source", 0.3), say("blade-hit", "source", 0.45, { at: 500 })], [
     figure("fang", "source", 0.45, 2600, { stands: "overhead", motion: "close" }),
@@ -129,7 +129,7 @@ export const SELF_F_Z_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], [say("shield-glass", "source", 0.5), say("acid-hit", "source", 0.45, { at: 500 })]),
   "vampiric-touch": { ...present("touch", paint("#ff5a48", "#8e0c16", "#5c060e", "#1c0204"), [
     gather(0.12, 10),
-    onHit(thread("hand", "targets", 8, 0.009, 1900, { motion: "pull", sag: 0.12, opensMs: 260, pulse: -1, glow: 0.45 })),
+    onHit(thread("hand", "targets", 7, 0.009, 1900, { motion: "pull", sag: 0.2, opensMs: 260, pulse: -1, glow: 0.2 })),
     onHit(burst("hand", "inward", 14, 0.5, { at: 900, lasts: 700, pull: 0, size: 0.03 })),
   ], [say("necrotic-hit", "source", 0.55), say("heal-breath", "source", 0.3, { at: 700 })]), castFrom: "palm" },
   "vanish-to-the-space-between-worlds": present("aura", paint("#f4f0ff", "#7a5cf0", "#20b0b8", "#0a0620"), [
