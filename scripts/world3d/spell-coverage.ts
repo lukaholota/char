@@ -44,7 +44,7 @@ export function readAtlas(text: string): AtlasRow[] {
 const KNOWN_STEPS: Readonly<Record<EffectStepKind, true>> = {
   gather: true, flight: true, beam: true, cloud: true, sparks: true, crystals: true, wash: true, flash: true, vortex: true, facet: true,
   weave: true, seam: true, spirits: true, veil: true, syllables: true, slash: true, circles: true, strands: true, figure: true, surface: true, crack: true, fall: true, tongues: true, growth: true, skin: true,
-  thread: true, double: true, liquid: true, sign: true,
+  thread: true, double: true, liquid: true, sign: true, rift: true, structure: true, body: true,
 };
 /// Саме по собі світло чи збирання сили в долоні не показує, що сталося.
 const HINTS: readonly EffectStepKind[] = ["gather", "flash", "sparks", "vortex"];
