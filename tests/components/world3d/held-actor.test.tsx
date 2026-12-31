@@ -125,7 +125,11 @@ describe("кожна невдача має слова, а фігура лиша�
     const table = takeNewcomer();
     table.hud.setState({ isBusy: true });
     table.tap(toGround(FAR));
+    table.pass(1);
     expect(table.readProblem()).toContain("Зачекайте");
+    table.hud.setState({ isBusy: false });
+    table.pass(0.05);
+    expect(table.readProblem()).toBeNull();
     expectStillHeld(table);
   });
 

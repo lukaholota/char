@@ -191,7 +191,9 @@ export class HeldActor {
   update(seconds: number, wind: Vector3) {
     const { held } = this;
     if (!held) return;
-    if (!held.fall && this.kit.hud.getState().placingKey !== held.key) return this.release();
+    const { placingKey, placingProblem, isBusy } = this.kit.hud.getState();
+    if (!held.fall && placingKey !== held.key) return this.release();
+    if (placingProblem === STILL_BUSY && !isBusy) this.complain(null);
     this.seconds += seconds;
     if (held.fall) this.fallDown(held.fall, seconds);
     else this.follow(held, seconds);

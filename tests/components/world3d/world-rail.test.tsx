@@ -10,6 +10,7 @@ import type { GameSessionView } from "@/server/db/game-sessions";
 
 vi.mock("@/components/games/AddMapCreaturesDialog", () => ({ AddMapCreaturesDialog: () => null }));
 vi.mock("@/components/games/QuickNpcDialog", () => ({ QuickNpcDialog: () => null }));
+vi.mock("@/components/games/world3d/quick/AddPanel", () => ({ AddPanel: () => null }));
 vi.mock("@/components/games/world3d/sound/SoundPanel", () => ({ SoundPanel: () => null }));
 
 const setMode = vi.fn();
@@ -159,6 +160,23 @@ it("«Не прибирати дахи й стіни» діє одразу, па
   openSettings();
   expect(screen.queryByRole("switch", { name: "Не прибирати дахи й стіни" })).toBeNull();
   stage.world.isUnderground = false;
+});
+
+it.each([
+  ["телефон, герой став", null, true, false],
+  ["телефон, відпустили без кидка", null, false, true],
+  ["широкий екран, герой став", document.body, true, true],
+])("«Додати» після руки: %s", (_, offsetParent, isPlacingDropped, isOpen) => {
+  vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(offsetParent);
+  const hud = createWorldHudStore();
+  render(<WorldRail view={{ myRole: "GM" } as GameSessionView} session={session} hud={hud} choice={{ quality: readWorldQuality(), tuning: readWorldTuning() }} onChoice={vi.fn()} onPerson={vi.fn()} isFullscreen={false} onFullscreen={vi.fn()} onExit={vi.fn()} isTight={false} isUnderStrip={false} />);
+  const add = screen.getByRole("button", { name: "Додати" });
+  fireEvent.click(add);
+  act(() => hud.setState({ placingKey: "hero:1" }));
+  act(() => hud.setState({ isPlacingDropped }));
+  expect(add.getAttribute("aria-pressed")).toBe("true");
+  act(() => hud.setState({ placingKey: null }));
+  expect(add.getAttribute("aria-pressed")).toBe(String(isOpen));
 });
 
 it("почали цілитися — відкрита панель відходить, щоб не перекривати поле", async () => {
