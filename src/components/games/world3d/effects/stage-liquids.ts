@@ -3,6 +3,7 @@ import type { FlightStep, LiquidStep } from "@/rules/world3d/spells/effect-steps
 import { findBodySpot } from "./body-spots";
 import type { EffectShow, EffectStage } from "./effect-stage";
 import type { Liquid } from "./effect-liquids";
+import { raiseBreakers } from "./stage-breakers";
 import { listSpots } from "./stage-spots";
 
 const UP = new Vector3(0, 1, 0);
@@ -28,6 +29,7 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
     if (step.form === "pool") stage.pools.spill({ ...base, at: stage.findFloor(spot.at), meters: step.size, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "bubble") stage.liquids.pour({ ...base, body: "bubble", at: findBodySpot(stage, spot.at, step.on), to: UP, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "globe") hangGlobe(stage, show, step, look, spot);
+    else if (step.form === "breaker" || step.form === "roller") raiseBreakers(stage, show, step, look, spot);
     else if (step.form === "crown") splash(stage, show, step, look, spot);
     else if (step.form === "stream") streamFromHand(stage, show, step, look, spot);
     else if (step.form === "jets") listAround(step.amount, (turn) => {
