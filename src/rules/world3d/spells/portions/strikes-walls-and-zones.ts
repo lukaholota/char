@@ -57,6 +57,8 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
     ...(["body", "edge", "dark"] as const).flatMap((tint, index) => [0, 260].map((late) =>
       wind("rings", "center", 4, 1.3 - index * 0.15, 0.3, 3200 - late, { at: index * 120 + late, to: 0.4 + index * 0.25, turns: 0.2 + index * 0.05, tint, opensMs: 500 }))),
+    ...([["body", 0.25, 1.55], ["edge", 0.75, 1.45], ["dark", 1.25, 1.35]] as const).map(([tint, rise, around], index) =>
+      drape("cloth", "upright", "center", around * 1.7, 0.36, 3200 - index * 150, { at: index * 150, count: 3, bend: 1.7, rise, turn: index * 1.05, opacity: 0.95, tint, trim: "core" })),
     react("freeze", 1, 3000, { at: 500 }),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [

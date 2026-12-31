@@ -29,8 +29,8 @@ export const STRIKES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     onHit(leave("pool", "targets", 0.8, 2800, 900)),
     thread("hand", "targets", 1, 0.08, 800, { sag: 0.3, when: "miss" }),
   ]),
-  "charm-monster": afflict(paint("#fff0c0", "#c8922c", "#6a3a30", "#1c100c"), "weave-hum", "psychic-hit", [
-    onHit(summon("bear", "veil", "targets", 2.4, 2900, { ahead: -1.1, opensMs: 700, glow: 0.15 })),
+  "charm-monster": afflict(paint("#fff0c0", "#a8804c", "#5a3c2a", "#1c100c"), "weave-hum", "psychic-hit", [
+    onHit(summon("bear", "veil", "targets", 2.4, 3600, { from: "start", ahead: -1.1, opensMs: 700, glow: 0.15 })),
     onHit(thread("hand", "targets", 1, 0.028, 1900, { at: 1300, on: "head", sag: 0.16, pulse: -1, glow: 1, opensMs: 600 })),
     onHit(react("freeze", 0.6, 1600, { at: 1400 })),
     summon("bear", "veil", "targets", 1.6, 1900, { ahead: -1.1, opensMs: 500, when: "miss" }),

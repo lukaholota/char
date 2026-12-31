@@ -33,7 +33,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ...([[200, 0.35, 1.3, -0.95, 0.5, 0.8], [420, 0.3, 1, 0.95, 0.9, -0.9], [600, 0.3, 0.9, -0.55, 1.6, -0.5]] as const).map(([at, width, height, aside, rise, turn]) =>
       onHit(rift("slit", "void", "targets", width, height, 2900 - at, { at, aside, rise, turn, opensMs: 300 }))),
     onHit(rift("slit", "void", "targets", 1.35, 2.5, 3200, { at: 800, rise: 0, opensMs: 500 })),
-    onHit(burst("targets", "inward", 90, 2.6, { at: 1100, lasts: 1500, pull: 0, size: 0.045, tint: "core" })),
+    onHit(burst("targets", "inward", 90, 2.6, { at: 1100, lasts: 1500, pull: 0, size: 0.028, tint: "edge" })),
     onHit(react("shake", 0.8, 600, { at: 800 })),
     onHit(react("vanish", 1, 2500, { at: 1500, course: "down" })),
     onHit(react("flinch", 1, 320, { at: 900 })),
@@ -111,11 +111,11 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ...[0, 450, 900].map((at) => onHit({ ...circle("wrap", "targets", 0.55, 6, 1 + at / 450, 2400 - at), at })),
     onHit(toss("grain", "targets", "rise", 30, 1.2, 0.07, { lasts: 1800, pull: 2, tint: "edge" })),
   ]),
-  "grievous-wounds": afflict(paint("#8a1a22", "#5a060c", "#400307", "#140103"), "blade-swing", "wound-thud", [
+  "grievous-wounds": afflict(paint("#c02830", "#94080f", "#5c0408", "#1c0104"), "blade-swing", "wound-thud", [
     ...([150, 750, 1350] as const).flatMap((at, index) => [
       onHit(slash("cut", 0.42, at, 220)),
       onHit(toss("grain", "targets", "fan", 22, 2.2, 0.05, { at: at + 60, pull: 9, lasts: 800, tint: "body" })),
-      onHit(pour("runs", "targets", 4, 0.02, 2900 - at, { on: index % 2 ? "shoulders" : "body", at: at + 80, clear: 0, opensMs: 900 })),
+      onHit(pour("runs", "targets", 6, 0.032, 2900 - at, { on: index % 2 ? "shoulders" : "body", at: at + 80, clear: 0, opensMs: 900 })),
       onHit(react("flinch", 1, 300, { at: at + 40 })),
     ]),
     { ...slash("cut", 0.6, 150, 500), when: "miss" },
@@ -145,7 +145,7 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     onHit(leave("cracks", "targets", 1.3, 3200, 500, { at: 100 })),
     ...([[1, 0.35], [-1, 0.3], [0.6, -0.75], [-0.65, -0.7]] as const).map(([aside, ahead], index) =>
       onHit(limb("grasp", "hide", "targets", 1.55, 2900 - index * 110, { at: 300 + index * 110, aside, ahead, turn: Math.atan2(-aside, -ahead), rise: 0, opensMs: 750, glow: 0.15 }))),
-    onHit(prop("thorn", "shadow", "targets", "body", 0.65, 2400, { at: 900, count: 11, radius: 0.66, tall: 1.1, points: "in", motion: "close", opensMs: 900, ends: "break", tint: "edge", trim: "body", glow: 0.25 })),
+    onHit(prop("thorn", "shadow", "targets", "body", 0.65, 2400, { at: 900, count: 11, radius: 0.66, tall: 1.1, points: "in", motion: "close", opensMs: 900, ends: "melt", tint: "edge", trim: "body", glow: 0.25 })),
     puff("murk", "targets", 0.8, 1100, 300, { strength: 0.4, when: "miss" }),
     onHit(react("freeze", 0.6, 2400, { at: 700 })),
     onHit(react("shake", 0.4, 900, { at: 1600 })),
@@ -160,15 +160,15 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     ]),
     onHit(lightUp("targets", 1.6, 3, 3000, { at: 100 })),
   ]),
-  "pandemic": afflict(paint("#c8b4a0", "#6a4450", "#4a2c3a", "#100a10"), "veil-fall", "necrotic-hit", [
-    onHit(fume("targets", 2.4, 0.7, 3600)),
-    onHit(overgrow("islands", "body", 0.45, 2600, { at: 1000, course: "up", glow: 0, opensMs: 1400 })),
+  "pandemic": afflict(paint("#d8d0a0", "#9a9458", "#5c5a34", "#16160c"), "veil-fall", "necrotic-hit", [
+    onHit(fume("targets", 3.2, 1.1, 3600)),
+    onHit(overgrow("islands", "body", 0.5, 2600, { at: 1000, course: "up", glow: 0, opensMs: 1400 })),
     ...[1100, 2200].map((at) => onHit(react("flinch", 0.8, 350, { at }))),
   ]),
-  "power-word-pain": present("voice", paint("#c8808a", "#6c0c20", "#48081a", "#160208"), [
+  "power-word-pain": present("voice", paint("#e06a70", "#a8142c", "#6a0818", "#1c0206"), [
     burst("source", "cone", 60, 9, { from: "start", at: 60, lasts: 450, pull: 0, size: 0.035, tint: "core" }),
-    ...([[150, 750, 0.4], [950, 750, 0.5], [1750, 1400, 0.6]] as const).flatMap(([at, lasts, cover]) => [
-      onHit(overgrow("veins", "body", cover, lasts, { at, glow: 0, opensMs: 220 })),
+    ...([[150, 750, 0.45], [950, 750, 0.55], [1750, 1400, 0.65]] as const).flatMap(([at, lasts, cover]) => [
+      onHit(overgrow("veins", "body", cover, lasts, { at, glow: 0.25, opensMs: 220 })),
       onHit(react("flinch", 1, 500, { at })),
     ]),
     SPILL_ON_MISS,
@@ -176,7 +176,6 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "psychic-scream": afflict(paint("#ffffff", "#d8d0e8", "#8a7aa8", "#1c1628"), "mock-voice", "psychic-hit", [
     burst("source", "cone", 80, 11, { from: "start", at: 40, lasts: 500, pull: 0, size: 0.045, tint: "core" }),
     onHit(toss("grain", "targets", "ball", 45, 3.2, 0.06, { at: 850, pull: 5, lasts: 800, tint: "body" })),
-    onHit(toss("shard", "targets", "ball", 50, 4, 0.1, { at: 2400, pull: 5, lasts: 900, tint: "core" })),
     ...([0.55, -0.55] as const).map((side, index) => onHit(double("ghost", "targets", "split", [side, 0, 0], 1300, { at: 850 + index * 300, pose: "lag", opensMs: 220, glow: 1 }))),
     puff("murk", "targets", 0.4, 900, 250, { strength: 0.5, when: "miss" }),
     onHit(lightUp("targets", 2.4, 4, 1800, { at: 800 })),
@@ -187,14 +186,12 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
   "ray-of-contamination": present("beam", paint("#c8f040", "#6a2c74", "#4a8c20", "#10061c"), [
     { kind: "gather", from: "start", at: 0, lasts: 240, size: 0.18, motes: 16, swirl: 1.4 },
     pour("stream", "targets", 3, 0.09, 1700, { from: "start", at: 120, radius: 0.18, clear: 0, foam: 0.75, glow: 0.3, opensMs: 350 }),
-    ...[0, 160, 320, 480, 640].map((at) => fly("arc", "drops", 0.14, 420, 9, { at })),
     ...[200, 600, 1000].map((at) => toss("grain", "source", "cone", 22, 4, 0.06, { from: "start", at, lasts: 800, pull: 8, tint: at === 600 ? "edge" : "core" })),
     onHit(pour("crown", "targets", 7, 0.3, 600, { at: 100, on: "body", clear: 0, foam: 0.6 })),
     onHit(prop("thorn", "bone", "targets", "body", 0.24, 2500, { at: 300, count: 7, radius: 0.26, tall: 0.8, lift: 0.15, points: "out", motion: "tremble", ends: "melt", tint: "body", trim: "edge", glow: 0.4, opensMs: 700 })),
     onHit(overgrow("islands", "body", 0.31, 2100, { at: 300, course: "spots", glow: 0.8 })),
     onHit(pour("runs", "targets", 8, 0.025, 2200, { at: 400, on: "body", clear: 0, foam: 0.4, opensMs: 1000 })),
     ...[150, 700, 1300].map((at) => onHit(react("flinch", 0.8, 400, { at }))),
-    onHit(leave("slick", "targets", 1, 2800, 500)),
     SPILL_ON_MISS,
   ], [say("arcane-hit", "source", 0.5, { from: "start" }), say("acid-hit", "targets", 0.7, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })], 250),
   "reality-break": afflict(paint("#ffffff", "#c4cee0", "#6a7894", "#0a0c18"), "weave-cut", "shield-glass", [
@@ -219,13 +216,12 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     SPILL_ON_MISS,
   ], [say("lightning-crack", "targets", 0.7, { at: 500 }), say("frost-blast", "targets", 0.45, { at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], 260),
   "teleport": enchant(paint("#ffffff", "#c4dce6", "#6c8aa4", "#0c1820"), [cast("arcane-gather", 0.5), say("mist-out", "center", 0.8, { at: 900 })], [
-    burst("center", "swirl", 150, 4, { lasts: 1900, pull: -0.6, size: 0.07, tint: "core" }),
+    burst("center", "swirl", 150, 4, { lasts: 1900, pull: -0.6, size: 0.035, tint: "core" }),
     react("vanish", 1, 1900, { at: 700, course: "up" }),
-    pour("jets", "targets", 5, 0.45, 1500, { at: 500, clear: 0.75, glow: 1, opensMs: 500 }),
     rift("round", "void", "center", 1.7, 1.9, 1600, { at: 700, rise: 0.3, opensMs: 350, glow: 1.3 }),
     burst("center", "inward", 80, 3, { at: 900, lasts: 700, pull: 0, tint: "core" }),
     { ...lightUp("center", 4, 8, 400), at: 1500 },
-    toss("grain", "center", "ball", 60, 3.4, 0.06, { at: 1600, lasts: 1100, pull: 3, tint: "edge" }),
+    toss("grain", "center", "ball", 60, 3.4, 0.04, { at: 1600, lasts: 1100, pull: 3, tint: "edge" }),
     leave("blown", "center", 1.8, 2600, 1600),
   ]),
   "tether-essence": afflict(paint("#e0fff0", "#4ab894", "#1c5c4c", "#02100c"), "weave-hum", "weave-hold", [
