@@ -11,6 +11,8 @@ const SIDE_TURN = 0.3;
 const FOLLOWS_EYE = 0.8;
 const CLOSE_SHARE = 0.22;
 const CLOSE_SECONDS = 0.55;
+/// Слабке світло зсередини лягає на землю перед отвором.
+const GROUND_LIGHT = { ahead: 0.7, up: 0.4, meters: 2.2, bright: 0.7, dark: 0.35 };
 
 export function tearRift(stage: EffectStage, show: EffectShow, step: RiftStep) {
   const lasts = step.lasts / 1000;
@@ -25,6 +27,11 @@ export function tearRift(stage: EffectStage, show: EffectShow, step: RiftStep) {
     stage.rifts.tear({
       at: middle, yaw, lean: [(eye.x / ahead) * FOLLOWS_EYE, (eye.y / ahead) * FOLLOWS_EYE], width: step.width, height: step.height, shape: step.shape, inside: step.inside,
       bornAt: when, lasts, opens: step.opensMs / 1000, closes: Math.min(CLOSE_SECONDS, lasts * CLOSE_SHARE), seed: show.roll(), glow: step.glow, colors: show.colors,
+    });
+    const isDark = step.inside === "void";
+    stage.flash.add({
+      at: new Vector3(0, 0, GROUND_LIGHT.ahead).applyAxisAngle(UP, yaw).add(middle).setY(floor.y + GROUND_LIGHT.up), color: (isDark ? show.colors.edge : show.colors.body).clone().lerp(show.colors.core, 0.3),
+      strength: (isDark ? GROUND_LIGHT.dark : GROUND_LIGHT.bright) * step.glow, meters: GROUND_LIGHT.meters, bornAt: when, lasts, reach: stage.flash.openReach,
     });
   }
 }
