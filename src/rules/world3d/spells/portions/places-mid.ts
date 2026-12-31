@@ -11,11 +11,11 @@ const STRIDE = paint("#f2ffff", "#8fe0d0", "#8a9cb0", "#142628");
 const HALLOWED = paint("#fffdf0", "#ffd870", "#d8922a", "#4a3a18");
 const MIRAGE = paint("#fff2d0", "#6c9c48", "#5cc0a0", "#2c2418");
 const STRONGBOX = paint("#fff0b0", "#d8a038", "#8a5a20", "#140c04");
-const HUSH = paint("#e8eaee", "#a6acb6", "#767d88", "#2e323a");
+const HUSH = paint("#c4c8ce", "#6c727c", "#484e58", "#1c2026");
 const MASONRY = paint("#f4eee0", "#b0a48c", "#7a6c58", "#2a241c");
 const REAPER = paint("#e0d8f0", "#6a5a88", "#2a2040", "#07050c");
 const QUIVER = paint("#e8e2d0", "#8a6238", "#b8b2a4", "#241a10");
-const VINE = paint("#d8e89a", "#86a838", "#5a4420", "#1d2a12");
+const VINE = paint("#b8b078", "#5e5030", "#3c4a22", "#1a140a");
 const CHALK = paint("#fbf6ea", "#d8dce4", "#8fa4d8", "#1c2440");
 
 const FORCE = paint("#f2f6fc", "#a6bfe0", "#7d9cc4", "#2e3038");
@@ -130,6 +130,7 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   ], "touch"),
   "mordenkainens-private-sanctum": conjure(HUSH, [say("veil-fall", "center", 0.75), say("weave-hold", "center", 0.5, { at: 600 })], [
     fume("center", 2.8, 2.4, 5200, { form: "bank", opensMs: 2000, strength: 1.3 }),
+    leave("dust", "center", 2.8, 5200, 1200),
   ]),
   "passwall": conjure(MASONRY, [say("step-gravel", "center", 0.7), say("heavy-thump", "center", 0.6, { at: 600 }), say("heavy-thump", "center", 0.8, { at: 1700 })], [
     build("wall", "center", 3.4, 2.6, 5600, { opensMs: 1000, glow: 0 }), rift("arch", "passage", "center", 1.5, 2.1, 4000, { at: 1300, onWall: 0.42, opensMs: 900, glow: 0.7 }),
@@ -144,15 +145,18 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("pool", "center", 1.8, 4200, 900),
   ], "summon"),
   "stone-shape": conjure(MASONRY, [say("step-stone", "center", 0.8), say("blunt-hit", "center", 0.6, { at: 700 })], [
-    drape("rock", "plate", "center", 2.6, 1.8, 2800, { motion: "roll", bend: 0.25, opacity: 1, tint: "body", trim: "dark" }),
-    build("wall", "center", 1.9, 1.2, 4200, { at: 600, opensMs: 2200, glow: 0 }),
+    pour("pool", "center", 1, 2.2, 3200, { opensMs: 900, clear: 0, foam: 0, glow: 0 }),
+    build("wall", "center", 1.9, 1.2, 4400, { at: 400, opensMs: 2400, glow: 0 }),
     ...[800, 1900].map((at) => toss("grain", "center", "rise", 34, 1.6, 0.08, { at, lasts: 1300, pull: 6, tint: "body" })),
     puff("mist", "center", 1.3, 2400, 600, { at: 1400, strength: 0.5, swirl: 0.2 }),
     leave("dust", "center", 1.6, 4200, 800),
   ], "touch"),
   "swift-quiver": conjure(QUIVER, [400, 1300, 2200].map((at) => say("arrow-loose", "center", 0.6, { at })), [
     ...([[0.6, 0.08], [0.53, 0.18], [0.46, 0.12]] as const).map(([radius, lift]) => prop("arrow", "wood", "source", "behind", 0.75, 4200, { radius, lift, points: "down", motion: "open", tint: "body", trim: "core" })),
-    ...[400, 1300, 2200, 3100].map((at) => prop("arrow", "wood", "source", "behind", 0.75, 900, { at, radius: 0.85, lift: 0.3, motion: "spread", opensMs: 650, tint: "body", trim: "core" })),
+    ...[400, 1300, 2200].flatMap((at) => [
+      prop("arrow", "wood", "source", "behind", 0.9, 900, { at, radius: 0.55, lift: 0.85, motion: "open", opensMs: 350, tint: "core", trim: "body", glow: 0.35 }),
+      prop("arrow", "wood", "hand", "palm", 0.9, 900, { at: at + 500, points: "out", motion: "open", opensMs: 200, tint: "core", trim: "body", glow: 0.35 }),
+    ]),
   ], "touch"),
   "teleportation-circle": conjure(CHALK, [say("step-gravel", "center", 0.6), say("weave-hum", "center", 0.5, { at: 1500 }), say("arcane-hit", "center", 0.8, { at: 2300 })], [
     inscribe("circle", "chalk", "center", 2.3, 4400, { drawMs: 1500, lightsMs: 900, glow: 0.8 }),
