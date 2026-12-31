@@ -23,16 +23,24 @@ const wakeObject = ({ form, matter, size, turn, radius, lift, motion, tint, trim
     later(jerksAt, toss("grain", "center", "rise", 8, 2.2, 0.05, { lasts: 700, pull: 8, tint: "edge" })),
   ];
 };
-const MINOR_LIGHTS = [
-  { tint: "body", turn: 0, radius: 0.6, turns: 0.6, lift: 0.04 },
-  { tint: "edge", turn: 1.7, radius: 0.95, turns: -0.45, lift: 0.22 },
-  { tint: "dark", turn: 3.3, radius: 0.75, turns: 0.4, lift: 0.02 },
-  { tint: "core", turn: 4.8, radius: 1.1, turns: -0.35, lift: 0.32 },
-] as const;
+type Lump = { form: "shard" | "orb" | "crescent"; matter: "stone" | "glass"; size: number; turn: number; lift: number; tint: keyof EffectPalette; trim: keyof EffectPalette; glow: number; motion: "open" | "spin" | "tremble" };
+const MINOR_LUMPS: readonly Lump[] = [
+  { form: "shard", matter: "stone", size: 0.3, turn: 0, lift: -0.45, tint: "body", trim: "dark", glow: 0.75, motion: "tremble" },
+  { form: "orb", matter: "glass", size: 0.2, turn: 1.6, lift: 0.35, tint: "edge", trim: "core", glow: 0.25, motion: "tremble" },
+  { form: "shard", matter: "stone", size: 0.26, turn: 3.2, lift: -0.05, tint: "dark", trim: "dark", glow: 0, motion: "open" },
+  { form: "crescent", matter: "glass", size: 0.36, turn: 4.7, lift: 0.6, tint: "core", trim: "core", glow: 0.35, motion: "spin" },
+];
+const LUMP_PIECES = [[0, 0, 1], [0.13, 0.11, 0.75], [-0.12, -0.08, 0.65]] as const;
+const circleLump = ({ form, matter, size, turn, lift, tint, trim, glow, motion }: Lump, index: number) =>
+  LUMP_PIECES.map(([aside, up, share]) => prop(form, matter, "center", "body", size * share, 4300 - index * 150, { at: index * 150, turn: turn + aside, turns: 0.22, radius: 0.9, lift: lift + up, motion, opensMs: 500, ends: "break", tint, trim, glow }));
 const DELERIUM_CRYSTALS = [
-  { turn: 0.3, radius: 0.55, size: 1.1, up: 0 }, { turn: 1.5, radius: 0.85, size: 0.55, up: 0 }, { turn: 2.6, radius: 0.45, size: 0.6, up: 0.9 },
-  { turn: 3.7, radius: 0.75, size: 0.9, up: 0 }, { turn: 4.8, radius: 0.5, size: 0.4, up: 1.3 }, { turn: 5.6, radius: 0.95, size: 0.7, up: 0 },
+  { turn: 1.57, radius: 0.22, size: 0.85, up: 0, at: 0 }, { turn: -1.57, radius: 0.22, size: 0.75, up: 0, at: 80 },
+  { turn: 0, radius: 0.05, size: 0.95, up: 0.55, at: 350 }, { turn: 2.4, radius: 0.18, size: 0.65, up: 0.85, at: 500 }, { turn: -0.9, radius: 0.2, size: 0.5, up: 0.9, at: 600 },
+  { turn: 1.57, radius: 0.55, size: 0.6, up: 1.05, at: 750 }, { turn: -1.57, radius: 0.6, size: 0.5, up: 0.95, at: 820 }, { turn: 1.57, radius: 0.85, size: 0.35, up: 0.8, at: 950 }, { turn: -1.57, radius: 0.9, size: 0.4, up: 0.65, at: 1000 },
+  { turn: 0.2, radius: 0.08, size: 0.42, up: 1.5, at: 1150 }, { turn: 3.6, radius: 0.7, size: 0.5, up: 0, at: 200 }, { turn: 5.3, radius: 0.85, size: 0.3, up: 0, at: 300 },
 ] as const;
+const growCrystal = ({ turn, radius, size, up, at }: (typeof DELERIUM_CRYSTALS)[number], index: number) =>
+  prop("shard", index % 3 === 1 ? "stone" : "glass", "center", "ground", size, 4000 - at, { at: 700 + at, turn, radius, lift: up, motion: "open", opensMs: 450, ends: "break", tint: index % 3 === 1 ? "dark" : index % 2 ? "edge" : "body", trim: index % 3 === 1 ? "edge" : "core", glow: index % 3 === 1 ? 0 : 0.35 });
 const CORPSE_PLACES = [[-1.7, -0.2], [-0.9, 1], [0.1, -1], [1, 0.9], [1.7, -0.3]] as const;
 
 const LOOSE_BONES = [
@@ -62,12 +70,10 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("grain", "center", "swirl", 30, 2.2, 0.18, { tint: "dark", lasts: 2400, pull: 0 }),
     leave("ring", "center", 1.3, 2600, 700), circle("sigil", "center", 0.6, 0, 1, 2600), circle("wrap", "center", 0.75, 0, 3, 2600),
   ]),
-  "conjure-minor-elementals": arrive(paint("#fff0b0", "#ff8a2a", "#3fb0e8", "#7a5a34"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
-    lick("bright", "source", 16, 0.22, 0.7, 3800, { on: "feet" }),
-    wind("rings", "source", 3, 0.7, 0.06, 3800, { to: 0.22, turns: 1.2, tint: "body" }),
-    ...MINOR_LIGHTS.map(({ tint, ...course }, index) => prop("orb", "light", "source", "ground", 0.22, 4200 - index * 150, { at: index * 150, ...course, tint, trim: "core", glow: 1 })),
-    toss("grain", "source", "swirl", 30, 1.2, 0.035, { lasts: 2000, pull: 2, tint: "dark" }),
-    later(200, lightUp("source", 1.8, 4, 3000)),
+  "conjure-minor-elementals": arrive(paint("#fff0d0", "#d8682a", "#3a86b8", "#4a3c30"), [["spark-gather", 0], ["step-gravel", 300], ["step-puddle", 650]], [
+    ...MINOR_LUMPS.flatMap(circleLump),
+    toss("grain", "center", "rise", 30, 0.6, 0.03, { lasts: 2000, pull: 3, tint: "dark" }),
+    later(200, lightUp("center", 1.8, 4, 3000)),
   ]),
   "conjure-woodland-beings": arrive(paint("#c9b98a", "#7c5f42", "#6f8f42", "#2c2618"), [["step-grass", 0], ["spirits-rise", 300], ["veil-fall", 800]], [
     ...([[0, 0.6, 2.05, 0], [-1.15, -0.5, 1.6, 300], [1.35, -0.2, 1.75, 550]] as const).map(([aside, ahead, tall, at]) => limb("dryad", "hide", "center", tall, 4600 - at, { at, opensMs: 1000, aside, ahead, turn: aside * 0.35, glow: 0.25 })),
@@ -143,25 +149,23 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     toss("shard", "center", "fan", 30, 3, 0.12, { tint: "dark", lasts: 1100, pull: 3 }), puff("murk", "center", 1.3, 2600, 500, { at: 150, swirl: -1.6, strength: 0.35 }), leave("slick", "center", 1.5, 4600, 700),
     toss("grain", "center", "ball", 40, 2.6, 0.05, { at: 1700, lasts: 1100, pull: 7, tint: "edge" }), later(1650, lightUp("center", 1.8, 5, 500)),
   ]),
-  "summon-celestial": arrive(paint("#ffffff", "#fff0b0", "#f0b83a", "#6a5a34"), [["radiant-hit", 0], ["heal-breath", 1100]], [
-    limb("wings", "spirit", "center", 3.2, 3800, { rise: 0.3, opensMs: 1300, glow: 1 }),
-    summon("ogre", "spirit", "center", 1.8, 3200, { at: 1200, opensMs: 1100, glow: 0.9 }),
-    puff("glow", "center", 1.3, 2200, 500, { swirl: 0.3, strength: 0.45 }),
-    toss("feather", "center", "fan", 30, 2.4, 0.13, { at: 1200, tint: "core", pull: 1.4 }),
-    leave("light", "center", 1.7, 2800, 500), later(1200, lightUp("center", 3, 7, 1400)),
+  "summon-celestial": arrive(paint("#ffffff", "#f4e4b8", "#c8a45a", "#5a4a2c"), [["radiant-hit", 0], ["heal-breath", 1100]], [
+    puff("shaft", "center", 0.9, 4600, 420, { tall: 6, lean: 0.9, strength: 1, swirl: 0 }),
+    double("ghost", "center", "join", [0, 0, 2.2], 4400, { at: 300, pose: "still", spirit: "ancestor", size: 1.15, opensMs: 2000, glow: 0.8 }),
+    limb("wings", "hide", "center", 1.7, 2600, { at: 2100, rise: 1.4, ahead: -0.2, opensMs: 700, glow: 0.55 }),
+    toss("feather", "center", "fan", 20, 1.8, 0.11, { at: 2300, tint: "body", pull: 1.4 }),
+    later(300, lightUp("center", 3, 7, 3600)),
   ]),
   "summon-construct": arrive(paint("#ffb45a", "#8f8779", "#59626b", "#26231f"), [["step-stone", 0], ["shield-block", 700], ["heavy-thump", 1650], ["heavy-thump", 2820]], [
     toss("shard", "center", "inward", 40, 2.4, 0.16, { tint: "body", lasts: 1100, pull: 0 }), toss("shard", "center", "inward", 24, 2.4, 0.13, { at: 250, tint: "edge", lasts: 1100, pull: 0 }),
     limb("golem", "plates", "center", 2.35, 5000, { at: 200, opensMs: 1500, turn: -0.3, glow: 0.8 }),
     ...[1650, 2820].flatMap((at) => [later(at, leave("dust", "center", 1.8, 2600, 260)), toss("grain", "center", "ball", 40, 3.6, 0.08, { at, lasts: 900, pull: 10, tint: "dark" })]), later(2820, leave("cracks", "center", 1.6, 2400, 140)),
   ]),
-  "summon-delerium-elemental": arrive(paint("#ffe0ff", "#e05ae8", "#6a22b8", "#1c0830"), [["frost-gather", 0], ["ice-settle", 1200], ["force-hit", 1300]], [
-    toss("grain", "center", "inward", 60, 2.4, 0.09, { tint: "dark", lasts: 1100, pull: 0 }),
-    summon("ogre", "stone", "center", 1.7, 4000, { at: 600, opensMs: 1400, glow: 0.3 }),
-    ...DELERIUM_CRYSTALS.map(({ turn, radius, size, up }) => prop("shard", "glass", "center", "ground", size, 2600, { at: 1500, turn, radius, lift: up, points: "up", motion: "open", opensMs: 600, ends: "break", tint: "body", trim: "core", glow: 0.7 })),
-    thread("coil", "center", 3, 0.016, 2600, { at: 1500, tall: 1.5, radius: 0.42, opensMs: 900, pulse: 1, glow: 1.3 }),
-    leave("cracks", "center", 2, 3600, 900),
-    later(1500, lightUp("center", 2.6, 6, 1800)),
+  "summon-delerium-elemental": arrive(paint("#ecd4f4", "#9c48a8", "#4c2470", "#1a0c22"), [["frost-gather", 0], ["ice-settle", 1200], ["force-hit", 1300]], [
+    { kind: "crack", from: "impact", at: 0, lasts: 4400, course: "outward", ways: 4, meters: 1.5, width: 0.5, ember: 1.2 },
+    toss("grain", "center", "inward", 60, 2.4, 0.07, { tint: "dark", lasts: 1100, pull: 0 }),
+    ...DELERIUM_CRYSTALS.map(growCrystal),
+    later(900, lightUp("center", 2.4, 5, 2600)),
   ]),
   "summon-draconic-spirit": arrive(paint("#f0e6cc", "#8f9a98", "#c8b48c", "#22282a"), [["veil-fall", 0], ["spirits-rise", 450], ["thunder-hit", 1500]], [
     leave("ring", "center", 1.8, 2400, 900),
@@ -183,20 +187,20 @@ export const SUMMONS_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     limb("flame", "fire", "center", 2.5, 5000, { at: 200, opensMs: 1200, turn: 0.3, glow: 0.9 }), burst("center", "rise", 50, 2.6, { at: 1200, lasts: 1900, pull: -1, size: 0.03, tint: "body" }), burst("center", "rise", 40, 2.2, { at: 2600, lasts: 1900, pull: -1, size: 0.03, tint: "body" }),
     lightUp("center", 2.4, 6, 1800), later(1600, lightUp("center", 2, 6, 3000)),
   ]),
-  "summon-greater-demon": arrive(paint("#ffb0a0", "#c81a22", "#5a0810", "#140406"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
-    { kind: "crack", from: "impact", at: 0, lasts: 4400, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },
-    { kind: "crack", from: "impact", at: 700, lasts: 3700, course: "outward", ways: 4, meters: 2.2, width: 0.8, ember: 1.8 },
-    summon("ogre", "hide", "center", 2.6, 3600, { at: 900, opensMs: 1800, glow: 0.2 }),
+  "summon-greater-demon": arrive(paint("#ff6a24", "#3a2622", "#5a2414", "#0e0808"), [["heavy-thump", 0], ["thunder-hit", 800], ["body-fall", 1500]], [
+    { kind: "crack", from: "impact", at: 0, lasts: 4800, course: "outward", ways: 2, meters: 1.4, width: 0.4, ember: 1.4 },
+    { kind: "crack", from: "impact", at: 700, lasts: 4100, course: "outward", ways: 4, meters: 2.2, width: 0.8, ember: 1.8 },
+    summon("ogre", "stone", "center", 2.6, 4800, { at: 900, opensMs: 1800, glow: 0.9 }),
     puff("murk", "center", 1.5, 2200, 700, { at: 500, swirl: 0.3, strength: 0.6 }),
     later(800, toss("grain", "center", "ball", 50, 4.5, 0.13, { tint: "dark", lasts: 1200, pull: 12 })),
     later(900, lightUp("center", 2.2, 6, 1800)),
   ]),
   // needs form: tail
-  "summon-the-thing-with-the-writhing-tail": arrive(paint("#d8fff0", "#38c0a0", "#6a2a78", "#0c1618"), [["blade-swing", 0], ["step-puddle", 250], ["mock-sting", 1900]], [
-    summon("snake", "hide", "center", 1.3, 2700, { aside: 0.7, opensMs: 800, glow: 0.2 }),
+  "summon-the-thing-with-the-writhing-tail": arrive(paint("#d8fff0", "#4a8a78", "#4a2a52", "#0c1618"), [["blade-swing", 0], ["step-puddle", 250], ["mock-sting", 1900]], [
+    summon("snake", "hide", "center", 1.3, 4400, { aside: 0.7, opensMs: 800, glow: 0.1 }),
     toss("grain", "center", "swirl", 40, 3, 0.05, { tint: "edge", lasts: 1600, pull: 1 }),
-    summon("beholder", "hide", "center", 1.3, 3000, { at: 2100, rise: 0.4, opensMs: 900, glow: 0.3 }),
-    later(2000, puff("murk", "center", 1, 1400, 400, { swirl: 1.8, strength: 0.55 })),
-    leave("slick", "center", 1.5, 4200, 700),
+    limb("tentacles", "hide", "center", 1.6, 3200, { at: 1400, opensMs: 1400, glow: 0.1 }),
+    later(1400, puff("murk", "center", 1, 1600, 400, { swirl: 1.8, strength: 0.55 })),
+    leave("slick", "center", 1.7, 4600, 700),
   ]),
 };
