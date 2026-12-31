@@ -120,7 +120,7 @@ vec2 findEdge(vec2 at,float level){
 void main(){
   vec4 seen=uSeen*vec4(vSpot,1.); vec2 at=seen.xy/seen.w*.5+.5; tall=max(uSpan.y-uSpan.x,.05); upward=(at.y-uSpan.x)/tall; time=uNow*uFlow+uSeed*7.;
   float smoke=findSmoke(at), fine=findSmoke(at*2.3+.37), gone=1.-uShown;
-  float legs=smoothstep(.48,.0,upward)*mix(.85,.6,uSpirit.y);
+  float legs=smoothstep(mix(.48,.24,uSpirit.z),-.08*uSpirit.z,upward)*mix(.85,.6,uSpirit.y);
   loose=clamp(legs+gone*1.2,0.,1.4);
   /// Що слабше тримається, то далі дим відносить від обрису.
   vec2 bend=(vec2(smoke,fine)-.5)*tall*(.012+.24*loose), spot=at+bend-vec2(0.,gone*.12*tall);
@@ -140,7 +140,7 @@ void main(){
   }
   float hold=loose+.3*(1.-rim.y), held=smoothstep(hold-.42,hold+.16,smoke*.75+fine*.25+.12), breath=mix(.62,1.12,smoothstep(.3,.7,smoke));
   float matter=(edge+hint)*held*breath+(wisps+echo*mix(1.,held,.6))*smoothstep(1.25,.5,gone+legs*.4);
-  matter*=smoothstep(0.,.12,uShown)*smoothstep(-.06,.05,upward);
+  matter*=smoothstep(0.,.12,uShown)*smoothstep(-.06,.05,upward)*mix(1.,.5,uSpirit.y);
   if(matter<.004) discard;
   vec3 pale=mix(uBody,uCore,clamp(edge*.75,0.,1.)); pale=mix(vec3(dot(pale,vec3(.3,.59,.11))),pale,mix(.85,.6,uSpirit.x));
   float cover=clamp(matter*mix(.5,.72,uSpirit.x),0.,.85);
