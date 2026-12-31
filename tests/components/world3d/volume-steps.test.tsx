@@ -8,8 +8,8 @@ import { build, double, inscribe, limb, pour, react, rift, thread, fume } from "
 
 const FRAME = 0.05;
 const LASTS = 1000;
-const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot"];
-const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool"];
+const WAYS: ThreadStep["way"][] = ["hand", "links", "ground", "rise", "coil", "rings", "net", "knot", "spokes", "brow"];
+const LIQUIDS: LiquidStep["form"][] = ["crown", "stream", "jets", "runs", "bubble", "pool", "globe", "whirlpool", "breaker", "roller"];
 const GASES = ["heap", "bank", "curl", "steam", "boil", "shroud", "draft"] as const;
 const MOTIONS: DoubleStep["motion"][] = ["split", "join", "slice", "loom", "stand", "lie"];
 const SPIRITS = ["soul", "echo", "ancestor"] as const;
