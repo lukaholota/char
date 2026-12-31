@@ -58,14 +58,14 @@ describe("чаклування без кидка", () => {
     expect(flash).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("щит — одна грань, а не кокон: стоїть понад 1,2 с і не спалахує від удару, якого не було; спокійно: %s", (isCalm) => {
+  it.each([true, false])("щит обіймає все тіло понад 1,2 с і не спалахує від удару, якого не було; спокійно: %s", (isCalm) => {
     const raise = vi.spyOn(EffectWard.prototype, "raise");
     const { cast, run } = openStage({ isCalm });
     cast("shield");
     run(0.5);
     const [facet] = raise.mock.calls[0];
     expect(facet.lasts).toBeGreaterThan(1.2 / 0.7);
-    expect(facet.tall).toBeUndefined();
+    expect(facet.tall).toBeGreaterThan(0.8);
     expect(facet.hitAfter).toBeGreaterThan(facet.lasts);
   });
 
