@@ -1,6 +1,6 @@
 import type { BeamStep, EffectPalette, EffectPresentation, EffectStep, FigureStep, SlashStep } from "../effect-steps";
 import { SHAFT_FALLS_MS } from "../effect-timing";
-import { buildShot, burst, cast, circle, enchant, figure, fly, leave, lick, lightUp, onHit, paint, present, puff, say, speak, STEEL, stream, tie, toss } from "../presentation-parts";
+import { burst, cast, circle, enchant, figure, leave, lick, lightUp, onHit, paint, present, puff, say, speak, STEEL, stream, tie, toss, summon } from "../presentation-parts";
 
 const SPILL_ON_MISS = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 const listHitSounds = (castSound: string, hitSound: string) => [cast(castSound, 0.4), say(hitSound, "targets", 0.75, { when: "hit" }), say("spell-pass", "targets", 0.35, { when: "miss" })];
@@ -11,11 +11,10 @@ const slash = (form: SlashStep["form"], size: number, at: number, lasts: number)
 const strike = (path: BeamStep["path"], width: number, lasts: number, at = 0, branches = 0): BeamStep => ({ kind: "beam", from: "impact", at, lasts, path, along: "targets", width, branches });
 
 export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "animal-shapes": enchant(paint("#f6ffd0", "#a8c83a", "#6a7a20", "#1c220a"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
-    ...(["paw", "bird", "fish", "serpent", "horns"] as const).map((form, index) => figure(form, "center", 0.62, 1700, { at: index * 220, stands: "face", shift: [(index - 2) * 1.15, 0, [0, 0.8, 1.1, 0.8, 0][index]], tint: index % 2 ? "body" : "core" })),
-    circle("sigil", "targets", 0.9, 0, 1, 2400),
-    toss("leaf", "targets", "swirl", 34, 1.4, 0.12, { lasts: 2200, pull: -0.2 }),
-    leave("light", "targets", 1.4, 2400, 500),
+  "animal-shapes": enchant(paint("#f2edd0", "#8f8a5a", "#5c5a34", "#1c1e10"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
+    ...(["wolf", "bear", "snake", "rat"] as const).map((form, index) => summon(form, "smoke", "center", [1.5, 2, 1.7, 1.2][index], 3000, { at: index * 320, opensMs: 800, aside: [-2, -0.6, 0.8, 2.1][index], ahead: [0.3, -0.7, 0.5, -0.4][index], turn: 0.9, glow: 0.5 })),
+    toss("leaf", "targets", "swirl", 40, 1.8, 0.12, { at: 500, lasts: 2600, pull: -0.2 }), puff("mist", "targets", 1.2, 2600, 500, { at: 500, swirl: 1.8, strength: 0.7 }),
+    leave("ring", "center", 3.2, 1200, 900), leave("roots", "targets", 1.4, 3400, 700), { ...lightUp("targets", 1.8, 4, 900), at: 1100 },
   ]),
   "antipathy-sympathy": enchant(paint("#ffe0f0", "#ff4fa8", "#40c8b0", "#2a0a1c"), [cast("weave-hum", 0.5), say("psychic-hit", "targets", 0.55, { at: 900 })], [
     ...holdOrBreak(showGlyph("heart", 0.8, 2800, { stands: "face", motion: "swing", tint: "core" })),

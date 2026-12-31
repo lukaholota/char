@@ -1,8 +1,8 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, thread, tie, toss } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, thread, tie, toss, limb, summon } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
-const WILD = paint("#f2e6c0", "#a98a52", "#5f7a3a", "#2a2414");
+const WILD = paint("#e9dcc0", "#6e5236", "#5d6b34", "#1f160e");
 
 /// Заклинання готових героїв, друга половина абетки.
 export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
@@ -10,13 +10,16 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   "greater-invisibility": present("body", paint("#f6f0ff", "#b9a8e6", "#6a56b0", "#1c1636"), [
     gather(0.14, 12), { kind: "veil", from: "impact", at: 0, lasts: 3200 }, toss("shard", "targets", "ball", 22, 1.4, 0.055, { at: 200, lasts: 1700, pull: 2.4, tint: "core" }), leave("ring", "targets", 1.4, 900), puff("glow", "targets", 0.7, 900, 300, { strength: 0.3 }),
   ], [say("shield-glass", "targets", 0.5), say("mist-in", "targets", 0.35, { at: 180 })]),
-  "hold-monster": enchant(paint("#fff6e2", "#f0d9a6", "#a87c48", "#2a1c10"), [say("shield-block", "targets", 0.55), say("weave-hold", "targets", 0.45, { at: 160 })], [
-    onHit(thread("net", "targets", 4, 0.034, 3000, { motion: "tighten", opensMs: 700, glow: 0.7 })),
-    onHit(thread("rings", "targets", 3, 0.03, 2900, { at: 240, motion: "tighten", radius: 0.42, opensMs: 620, glow: 0.7 })),
-    onHit(toss("grain", "targets", "ball", 18, 0.4, 0.03, { at: 500, lasts: 2300, pull: 0 })),
+  "hold-monster": enchant(paint("#fff3d6", "#f2c878", "#b06a2c", "#2a1c10"), [say("weave-hold", "targets", 0.45), say("shield-block", "targets", 0.7, { at: 640 })], [
+    onHit(thread("net", "targets", 4, 0.035, 3400, { motion: "tighten", opensMs: 640, glow: 1.2 })),
+    onHit(thread("rings", "targets", 6, 0.035, 3300, { at: 40, motion: "tighten", radius: 0.42, opensMs: 620, glow: 1.3 })),
+    onHit(leave("roots", "targets", 1.1, 3400, 260)), onHit(toss("grain", "targets", "ball", 60, 0.5, 0.055, { lasts: 3000, pull: 0 })),
+    { ...lightUp("targets", 2.4, 3.6, 420), at: 640, when: "hit" }, onHit(burst("targets", "ball", 46, 3.4, { at: 640, lasts: 620, pull: 5, tint: "core" })), { ...onHit(leave("ring", "targets", 1.5, 620, 160)), at: 640 },
+    onHit(puff("glow", "targets", 0.9, 900, 160, { at: 620, strength: 0.4 })),
   ], "curse"),
-  "mage-hand": buildArrival(paint("#dcebf6", "#6fa8d0", "#3a6a9c", "#16283a"), "weave-hum", [
-    figure("hand", "center", 0.72, 3000), burst("center", "inward", 30, 1.6, { lasts: 520, pull: 0, tint: "core" }), toss("grain", "center", "ball", 18, 0.5, 0.022, { at: 300, lasts: 2200, pull: 0.5, tint: "body" }), leave("ring", "center", 0.6, 900),
+  "mage-hand": buildArrival(paint("#f2f6fa", "#a9bccd", "#64798c", "#1a242e"), "weave-hum", [
+    limb("grasp", "spirit", "center", 0.85, 3800, { at: 150, opensMs: 600, rise: 0.85, glow: 0.8 }), burst("center", "inward", 30, 1.6, { lasts: 520, pull: 0, tint: "core" }), puff("mist", "center", 0.5, 3400, 400, { swirl: 1, strength: 0.4 }),
+    toss("grain", "center", "ball", 24, 0.5, 0.025, { at: 300, lasts: 3000, pull: 0.5, tint: "body" }), { ...lightUp("center", 1.6, 3, 500), at: 700 }, leave("light", "center", 0.8, 3400, 500),
   ]),
   /// Під ногами ворога розкреслюються коридори, у яких він губиться.
   "maze": enchant(paint("#f0ead8", "#c8a868", "#6a4a9a", "#0c0a16"), [say("weave-hum", "targets", 0.5), say("door-close", "targets", 0.55, { at: 420 })], [
@@ -28,8 +31,10 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   ], [say("ice-settle", "targets", 0.4), say("shield-glass", "targets", 0.35, { at: 420 })]),
   /// Тіло кипить листям, пірʼям і шерстю, доки не стане іншим.
   "polymorph": present("body", WILD, [
-    gather(0.16, 14), onHit(toss("leaf", "targets", "swirl", 46, 2.6, 0.11, { lasts: 1700, pull: 0, tint: "edge" })), onHit(toss("feather", "targets", "ball", 20, 2.2, 0.13, { at: 420, lasts: 2100, pull: 1.6 })), onHit(puff("mist", "targets", 1, 1700, 380, { swirl: 3, strength: 0.8 })), onHit({ ...leave("ring", "targets", 2.2, 700), at: 460 }), onHit({ ...burst("targets", "ball", 60, 4, { lasts: 500, pull: 0, tint: "core" }), at: 460 }), onHit({ ...lightUp("targets", 2.2, 6, 260), at: 460 }), onHit(leave("blown", "targets", 1.5, 2600, 320)),
-  ], [say("spirits-rise", "targets", 0.5), say("veil-fall", "targets", 0.45, { at: 420 })]),
+    gather(0.16, 14), onHit(toss("leaf", "targets", "swirl", 60, 2.6, 0.13, { lasts: 1900, pull: 0, tint: "edge" })), onHit(puff("mist", "targets", 1.3, 1900, 380, { swirl: 3, strength: 0.8 })), onHit({ ...leave("ring", "targets", 2.2, 700), at: 1250 }),
+    onHit(summon("bear", "hide", "targets", 2.15, 4000, { at: 300, opensMs: 1000, glow: 0.1 })), onHit(toss("grain", "targets", "inward", 60, 2, 0.05, { lasts: 900, pull: 0, tint: "dark" })),
+    onHit({ ...burst("targets", "ball", 60, 4, { lasts: 500, pull: 0, tint: "core" }), at: 1250 }), onHit({ ...leave("dust", "targets", 1.8, 3000, 300), at: 1250 }), onHit(toss("feather", "targets", "ball", 24, 2.2, 0.13, { at: 1300, lasts: 2300, pull: 1.6 })),
+  ], [say("spirits-rise", "targets", 0.5), say("veil-fall", "targets", 0.45, { at: 420 }), say("heavy-thump", "targets", 0.6, { at: 1250, when: "hit" })]),
   "prestidigitation": present("touch", paint("#fff4fb", "#f0a0d0", "#6ac0e0", "#2c1c34"), [
     gather(0.12, 12), toss("petal", "targets", "fan", 18, 2.8, 0.075, { lasts: 1500, pull: 3 }), toss("petal", "targets", "fan", 18, 2.4, 0.07, { lasts: 1500, pull: 3, tint: "edge" }), burst("targets", "fan", 24, 3.2, { tint: "core" }), puff("mist", "targets", 0.35, 700, 160, { strength: 0.6 }),
   ], [say("spark-gather", "source", 0.4, { from: "start", at: 40 }), say("mist-in", "targets", 0.4)]),

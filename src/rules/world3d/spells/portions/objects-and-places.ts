@@ -1,5 +1,5 @@
 import type { EffectPresentation, EffectRecipe, EffectSound, EffectStep, SlashStep } from "../effect-steps";
-import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID } from "../presentation-parts";
+import { burst, circle, figure, fly, gather, grow, leave, lightUp, paint, present, puff, rune, say, toss, FLAME, ACID, build, inscribe } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPresentation["palette"], steps: readonly EffectStep[], sounds: readonly EffectSound[]) =>
   present(recipe, palette, [gather(0.12, 10), ...steps], sounds);
@@ -135,12 +135,11 @@ export const OBJECTS_AND_PLACES_SPELLS: Readonly<Record<string, EffectPresentati
     hear("fire-embers", 0.5, 500),
   ]),
 
-  "galders-tower": stage("zone", paint("#fff6da", "#d8b474", "#6a86b0", "#28303e"), [
-    figure("compass", "center", 0.55, 2200, { motion: "turn", stands: "overhead" }),
-    circle("sigil", "center", 1.6, 4, 1, 5600),
-    { ...circle("wrap", "center", 1.1, 4, 3, 4600), at: 800 },
-    figure("tower", "center", 1.1, 4200, { at: 1200, stands: "floor" }),
-  ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 800), hear("heavy-thump", 0.6, 1200)]),
+  "galders-tower": stage("zone", paint("#fff6da", "#c9b08a", "#7d7360", "#2c2820"), [
+    inscribe("star", "carved", "center", 1.9, 6200, { drawMs: 700, lightsMs: 300, glow: 0.7 }), build("tower", "center", 1.4, 3.9, 5600, { at: 700, opensMs: 1900, glow: 0.4 }),
+    ...[900, 1400, 1900, 2400].map((at) => toss("grain", "center", "ball", 34, 3.4, 0.08, { at, lasts: 900, pull: 9, tint: "edge" })), { ...leave("dust", "center", 2.4, 4200, 500), at: 800 }, { ...leave("cracks", "center", 2, 4600, 300), at: 700 },
+    { ...lightUp("center", 1.8, 5, 700), at: 700 }, { ...lightUp("center", 2.2, 6, 900), at: 2600 },
+  ], [hear("weave-hum", 0.45), hear("heavy-thump", 0.45, 900), hear("heavy-thump", 0.5, 1700), hear("heavy-thump", 0.65, 2500)]),
 
   "goodberry": stage("touch", paint("#ffd9dd", "#e0203c", "#4f8f35", "#2a0a10"), [
     puff("glow", "center", 0.55, 3800, 600, { strength: 0.6 }),

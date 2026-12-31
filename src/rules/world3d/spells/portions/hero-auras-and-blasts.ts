@@ -1,7 +1,6 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss } from "../presentation-parts";
+import { burst, cast, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, speak, toss, limb, thread } from "../presentation-parts";
 
-const HADAR = paint("#b497e0", "#3a2752", "#1a0f28", "#06030a");
 const VITALITY = paint("#f2ffd9", "#a9e08a", "#4f9a58", "#1f3320");
 const CRUSADE = paint("#fffdf0", "#ffe9a8", "#d9a94a", "#5a4620");
 const TREMOR = paint("#e8dcc4", "#a8906a", "#6b563c", "#2c241a");
@@ -30,12 +29,11 @@ const drawRingOfFigures = (form: FigureStep["form"], shifts: readonly Shift[], s
   shifts.map((shift) => figure(form, "center", size, lasts, { ...more, shift }));
 
 export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresentation>> = {
-  "arms-of-hadar": present("burst", HADAR, [
+  "arms-of-hadar": present("burst", paint("#a5a3b4", "#34323f", "#1b1a22", "#050507"), [
     gather(0.2, 16),
-    { kind: "strands", from: "impact", at: 0, lasts: 2400, place: "center", form: "vines", amount: 26, width: 0.16 },
-    leave("roots", "center", null, 2600, 250),
-    toss("shard", "center", "rise", 60, 5, 0.14, { opensMs: 260, lasts: 900, pull: 9, tint: "edge" }),
-    onHit(puff("murk", "targets", 0.7, 1300, 160, { strength: 0.8 })),
+    ...[0, 1, 2, 3, 4].map((index) => limb("tentacles", "smoke", "center", 1.9, 2500, { at: index * 40, opensMs: 420, aside: Math.sin(index * 1.257) * 1.25, ahead: Math.cos(index * 1.257) * 1.25, turn: index * 1.257, glow: 0.5 })),
+    leave("slick", "center", null, 2600, 250), leave("roots", "center", null, 2600, 250), toss("shard", "center", "rise", 60, 5, 0.14, { opensMs: 260, lasts: 900, pull: 9, tint: "edge" }), { ...leave("ring", "center", null, 700, 260), at: 350 },
+    onHit(puff("murk", "targets", 0.7, 1300, 160, { strength: 0.8 })), onHit(thread("coil", "targets", 2, 0.035, 1500, { at: 300, motion: "tighten", glow: 0.1 })),
   ], [say("necrotic-hit", "center", 0.8), say("weave-cut", "source", 0.5)]),
   "aura-of-vitality": present("aura", VITALITY, [
     figure("heart", "source", 0.6, 2800, { tint: "core" }),

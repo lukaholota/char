@@ -1,8 +1,7 @@
 import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
-import { buildArrival, buildFan, buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss } from "../presentation-parts";
+import { buildArrival, buildFan, buildZone, burst, circle, figure, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, build, grow, inscribe, rift, summon } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffd45c", "#d99a18", "#5c4410");
-const TOADSTOOL = paint("#ffe9fb", "#ff86d0", "#4fd6b0", "#1c2a24");
 const CLAY = paint("#f3c9a0", "#c47a4a", "#8a4a2c", "#3a2014");
 const QUICKSILVER = paint("#ffffff", "#cfdcea", "#8aa4bc", "#26323e");
 const UNNAMED = paint("#d6c8f2", "#6a4f92", "#33204c", "#08050e");
@@ -44,14 +43,11 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("light", "center", 1.7, 3000, 700),
     { ...lightUp("center", 2.4, 6, 1200), at: 900 },
   ]),
-  "conjure-fey": buildArrival(TOADSTOOL, "spirits-rise", [
-    ...drawRow("mushroom", ringShifts(0.65, 6), 0.3, 1100, { stands: "floor", tint: "core" }, 40),
-    ...drawRow("mushroom", ringShifts(1.7, 6), 0.45, 3200, { at: 800, stands: "floor", tint: "body" }, 60),
-    figure("door", "center", 1.15, 2800, { at: 1300, stands: "floor", tint: "edge" }),
-    burst("center", "swirl", 70, 1.2, { at: 1400, lasts: 2400, pull: -0.3, size: 0.045, tint: "core" }),
-    burst("center", "rise", 40, 1.2, { at: 1700, lasts: 1900, pull: -0.4, size: 0.035, tint: "body" }),
-    leave("light", "center", 1.3, 3000, 800),
-    { ...lightUp("center", 2, 5, 1200), at: 1400 },
+  "conjure-fey": buildArrival(paint("#fff0d6", "#c98a72", "#7fa35a", "#2a2418"), "spirits-rise", [
+    ...[[-1.5, 0.5], [1.5, 0.4], [-0.8, 1.35]].map(([aside, ahead], index) => summon("myconid", "hide", "center", 0.6 + index * 0.12, 4600, { at: index * 180, opensMs: 700, aside, ahead, turn: aside * 0.9, glow: 0.5 })), summon("myconid", "hide", "center", 1.85, 4300, { at: 1000, opensMs: 1100, ahead: 0.45, turn: 0.3, glow: 0.45 }),
+    grow("flower", "center", 20, 0.4, 1.75, 4800, { sown: "ring", opensMs: 1000, glow: 0.6 }), rift("slit", "passage", "center", 1.3, 2.5, 2500, { at: 500, opensMs: 600, turn: 0.3, glow: 1 }),
+    burst("center", "swirl", 70, 1.2, { at: 1400, lasts: 2400, pull: -0.3, size: 0.045, tint: "core" }), toss("petal", "center", "fan", 40, 2, 0.09, { at: 1500, lasts: 2600, pull: 0.8, tint: "body" }),
+    leave("roots", "center", 2, 4600, 800), leave("light", "center", 1.3, 4000, 1300), { ...lightUp("center", 2, 5, 1200), at: 1400 },
   ]),
   "create-homunculus": present("touch", CLAY, [
     gather(0.14, 12),
@@ -101,13 +97,10 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     leave("frost", "targets", 1.4, 3200, 1400),
   ], [say("frost-gather", "targets", 0.55), say("ice-settle", "targets", 0.5, { at: 900 })]),
   "summon-fiend": buildArrival(BRIMSTONE, "fire-embers", [
-    circle("sigil", "center", 1.6, 5, 2, 3600),
-    leave("scorch", "center", 1.8, 3600, 500),
-    burst("center", "rise", 60, 1.4, { lasts: 2200, pull: -0.6, size: 0.04, tint: "body" }),
-    { ...puff("murk", "center", 1, 2600, 900, { strength: 0.55, swirl: -1.6 }), at: 500 },
-    figure("mask", "center", 0.75, 2800, { at: 900, stands: "chest", tint: "core" }),
-    figure("horns", "center", 0.65, 2800, { at: 1000, stands: "chest", shift: [0, 0, 0.75], tint: "body" }),
-    { ...lightUp("center", 2.8, 6, 1600), at: 200 },
+    inscribe("star", "burnt", "center", 1.35, 5200, { drawMs: 700, lightsMs: 300, glow: 0.45 }), leave("scorch", "center", 1.8, 5000, 500),
+    burst("center", "rise", 60, 1.4, { lasts: 2200, pull: -0.6, size: 0.04, tint: "body" }), { ...puff("murk", "center", 1.2, 3200, 900, { strength: 0.8, swirl: -1.6 }), at: 300 },
+    summon("imp", "hide", "center", 2.1, 4500, { at: 700, opensMs: 1300, glow: 0.8 }), puff("fire", "center", 1.1, 1500, 300, { at: 1100, swirl: 1.2, strength: 0.7 }),
+    { ...lightUp("center", 2.8, 6, 1600), at: 200 }, { ...lightUp("center", 3, 7, 600), at: 1950 }, burst("center", "rise", 60, 3.6, { at: 1950, lasts: 1400, pull: -1, size: 0.035, tint: "core" }), { ...leave("ring", "center", 2.2, 800, 200), at: 1950 },
   ]),
   "blade-barrier": buildZone(WHETTED, "blade-swing", [
     toss("blade", "center", "swirl", 60, 3.4, 0.24, { lasts: 4200, pull: 0, tint: "core" }),
@@ -134,12 +127,11 @@ export const SUMMONS_AND_WALLS_HIGH_SPELLS: Readonly<Record<string, EffectPresen
     { ...lightUp("center", 1.6, 8, 700), at: 1100 },
   ]),
   "wall-of-ice": buildZone(RIME, "frost-blast", [
-    ...drawRow("pane", [[-1.8, 0], [1.8, 0], [-0.62, 0], [0.62, 0]], 0.95, 3600, { stands: "floor", tint: "body" }, 260),
-    ...drawRow("fang", [[-1.2, -0.3], [1.2, -0.3], [0, -0.3]], 0.6, 2600, { at: 900, stands: "chest", motion: "close", tint: "core" }, 250),
+    build("wall", "center", 5, 2.5, 5200, { matter: "ice", opensMs: 1400, glow: 0.6 }),
     toss("shard", "center", "inward", 70, 2.4, 0.13, { at: 200, lasts: 1500, pull: 0, tint: "core" }),
-    { kind: "crystals", from: "impact", at: 700, lasts: 3800, opensMs: 700, amount: 26, size: 0.8, meters: 2, matter: "ice" },
-    puff("frost", "center", 2.2, 3400, 900, { at: 500, strength: 0.35, swirl: 0.3 }),
-    leave("frost", "center", 2.8, 4400, 900),
+    { kind: "crystals", from: "impact", at: 700, lasts: 4300, opensMs: 700, amount: 26, size: 0.9, meters: 2.4, matter: "ice" },
+    toss("shard", "center", "ball", 40, 4, 0.12, { at: 1450, lasts: 1100, pull: 10, tint: "body" }), { ...lightUp("center", 2.2, 7, 600), at: 1450 },
+    puff("frost", "center", 2.6, 3400, 900, { at: 500, strength: 0.45, swirl: 0.3 }), leave("frost", "center", 3.2, 5400, 900),
   ]),
   "wall-of-thorns": buildZone(BRAMBLE, "step-grass", [
     { kind: "crystals", from: "impact", at: 200, lasts: 4400, opensMs: 800, amount: 26, size: 0.75, meters: 2.2, matter: "stone" },

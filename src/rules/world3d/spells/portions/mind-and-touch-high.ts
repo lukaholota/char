@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectSound, EffectStep, VeilStep } from "../effect-steps";
-import { burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape } from "../presentation-parts";
+import { burst, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, tie, toss, drape, rift, circle } from "../presentation-parts";
 
 const SHRUG = burst("targets", "fan", 9, 2.6, { size: 0.016, lasts: 320, tint: "edge", when: "miss" });
 
@@ -117,13 +117,10 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     { ...circle("crown", "targets", 0.4, 0, 2, 2000), at: 900 },
     { ...leave("slick", "targets", 1.1, 2200), at: 600 },
   ]),
-  "plane-shift": enchant(paint("#f4f8ff", "#3454c8", "#1c2470", "#060a28"), [say("spark-gather", "targets", 0.5), say("mist-out", "targets", 0.55, { at: 700 })], [
-    puff("murk", "targets", 1.25, 2600, 800, { swirl: 3, strength: 0.75 }),
-    { kind: "vortex", from: "impact", at: 0, lasts: 2400, place: "targets", turn: 1 },
-    toss("grain", "targets", "swirl", 18, 1.4, 0.045, { lasts: 2300, pull: -0.2, tint: "core" }),
-    figure("moon", "center", 0.6, 2600, { shift: [-0.8, 0], tint: "core" }),
-    ...[[0.5, 0.35], [1.2, -0.2]].map(([side, up]) => figure("star", "center", 0.2, 2400, { at: 300, shift: [side, 0, up], tint: "core" })),
-    coverBody(1400, 1100),
+  "plane-shift": enchant(paint("#fbf6e4", "#7688ac", "#36425f", "#0a0e1a"), [say("spark-gather", "targets", 0.5), say("mist-out", "targets", 0.55, { at: 1100 })], [
+    drape("murk", "dome", "targets", 2.4, 2.5, 2300, { motion: "close", opacity: 0.85, tint: "dark" }), puff("murk", "targets", 1.25, 2400, 800, { swirl: 3, strength: 0.75 }),
+    toss("grain", "targets", "swirl", 110, 1.8, 0.04, { lasts: 2300, pull: -0.2, tint: "core" }), coverBody(2000, 1100),
+    rift("slit", "passage", "targets", 0.7, 2.6, 2300, { at: 1300, opensMs: 350, glow: 1.3 }), { ...lightUp("targets", 2.6, 6, 600), at: 1350 }, burst("targets", "inward", 60, 2.2, { at: 1500, lasts: 1300, pull: 0, tint: "core" }), { ...leave("frost", "targets", 1.6, 2800, 400), at: 1300 },
   ]),
   "power-word-heal": touch(paint("#fffdf4", "#ff8fa8", "#58c878", "#3a2430"), [say("weave-hum", "source", 0.45, { from: "start" }), say("heal-breath", "targets", 0.7, { at: 250 })], [
     { kind: "syllables", from: "start", at: 40, lasts: 1300, count: 0 },

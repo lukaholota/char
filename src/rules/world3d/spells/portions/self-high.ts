@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep, FigureStep } from "../effect-steps";
-import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss } from "../presentation-parts";
+import { burst, circle, figure, gather, leave, lightUp, paint, present, puff, say, speak, toss, summon } from "../presentation-parts";
 
 const stage = (recipe: EffectRecipe, palette: EffectPalette, sounds: readonly EffectSound[], steps: readonly EffectStep[]) => present(recipe, palette, [gather(0.14, 12), ...steps], sounds);
 const later = <Step extends EffectStep>(at: number, step: Step): Step => ({ ...step, at });
@@ -90,18 +90,12 @@ export const SELF_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     later(1100, { kind: "facet", from: "impact", at: 0, lasts: 2300, size: 1.1, isWhole: true }),
     later(1100, leave("ring", "source", 1.5, 1600)),
   ]),
-  shapechange: stage("body", paint("#f4ffea", "#74d4a4", "#c464d4", "#121a1e"), [say("weave-hum", "source", 0.5), say("heavy-thump", "source", 0.5, { at: 1600 })], [
-    ...(["bird", "serpent", "paw", "fish"] as const).flatMap((form, index) => {
-      const side = [-1, 1, 1, -1][index];
-      const stands = index % 2 ? "floor" : "overhead";
-      return [
-        sign(form, stands, 0.38, 900, { shift: [side * 1.35, 0] }),
-        later(700, sign(form, stands, 0.3, 700, { shift: [side * 0.65, 0], tint: "edge" })),
-      ];
-    }),
-    later(1400, sign("dragon", "overhead", 0.8, 2200, { tint: "core" })),
-    { kind: "veil", from: "impact", at: 1100, lasts: 2200 },
-    later(1400, leave("ring", "source", 1.6, 1500)),
+  "shapechange": stage("body", paint("#fff0c8", "#b08a58", "#6a5638", "#1a130c"), [say("spirits-rise", "source", 0.5), say("weave-hum", "source", 0.4, { at: 400 }), say("heavy-thump", "source", 0.8, { at: 2100 })], [
+    ...(["wolf", "snake", "beholder"] as const).map((form, index) => summon(form, "smoke", "source", [1.3, 1.5, 1.1][index], 2500, { at: index * 220, opensMs: 700, aside: [-1.5, 1.5, 0][index], ahead: [0.2, 0.2, -1.5][index], rise: index === 2 ? 0.7 : 0, turn: [-1.2, 1.2, 0][index], glow: 0.5 })),
+    puff("mist", "source", 1.6, 3000, 600, { swirl: 3, strength: 0.6 }), { kind: "vortex", from: "impact", at: 300, lasts: 1700, place: "source", turn: 1 },
+    toss("grain", "source", "inward", 80, 2.2, 0.06, { at: 900, lasts: 1100, pull: 0, tint: "body" }),
+    summon("ogre", "hide", "source", 2.75, 4300, { at: 1100, opensMs: 1100, glow: 0.1 }),
+    ...[later(2100, lightUp("source", 2.4, 6, 700)), later(2100, leave("cracks", "source", 1.9, 3400, 160)), later(2100, leave("dust", "source", 2.2, 3200, 300))], toss("grain", "source", "ball", 50, 4.4, 0.08, { at: 2100, lasts: 900, pull: 10, tint: "dark" }),
   ]),
   "tashas-otherworldly-guise": stage("body", paint("#fff6ff", "#ff94d0", "#9c4ce4", "#1a0830"), [say("spirits-rise", "source", 0.45), say("radiant-hit", "source", 0.45, { at: 600 })], [
     ...[-1, 1].flatMap((side) => (["floor", "chest", "face"] as const).map((stands, index) =>

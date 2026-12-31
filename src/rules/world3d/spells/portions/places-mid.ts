@@ -1,11 +1,11 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { ARCANE, FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, inscribe, leave, lightUp, limb, paint, present, puff, say, toss, drape } from "../presentation-parts";
+import { FOREST, RADIANT, VIOLET, burst, circle, figure, fly, gather, inscribe, leave, limb, paint, present, puff, say, toss, drape, build, rift, lightUp } from "../presentation-parts";
 
 const AIRGLASS = paint("#ffffff", "#bfe6ff", "#6fa0d0", "#16263a");
 const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
 const STARHELM = paint("#fff7d8", "#8ab8ff", "#d0a040", "#101838");
-const FOLD = paint("#f4ecff", "#8f7cff", "#3fc0d8", "#140e30");
+const FOLD = paint("#fbf3dc", "#8a93a8", "#4b5468", "#0c0f18");
 const BLUEPRINT = paint("#eaf6ff", "#4f9cff", "#c8924e", "#10203c");
 const STRIDE = paint("#f2ffff", "#8fe0d0", "#8a9cb0", "#142628");
 const HALLOWED = paint("#fffdf0", "#ffd870", "#d8922a", "#4a3a18");
@@ -72,13 +72,10 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("light", "center", 1.3, 3400, 700),
   ]),
   "dimension-door": conjure(FOLD, [say("door-open", "source", 0.75), say("door-close", "center", 0.7, { at: 600 })], [
-    figure("door", "source", 0.9, 2800, { stands: "floor", motion: "close" }),
-    figure("door", "center", 0.9, 2800, { at: 250, stands: "floor", motion: "close" }),
-    burst("source", "inward", 44, 1.5, { lasts: 1100, pull: 0, size: 0.045, tint: "edge" }),
-    burst("center", "ball", 44, 3, { at: 500, lasts: 900, pull: 0, size: 0.045, tint: "core" }),
-    puff("mist", "source", 1, 1400, 400, { strength: 0.4, swirl: 2 }),
-    puff("mist", "center", 1, 1600, 400, { at: 300, strength: 0.4, swirl: -2 }),
-    leave("ring", "center", 1.5, 1000, 700),
+    rift("arch", "passage", "source", 1.15, 2.2, 3000, { opensMs: 400, glow: 1.2 }), rift("arch", "passage", "center", 1.15, 2.2, 3600, { at: 300, opensMs: 450, glow: 1.2 }),
+    burst("source", "inward", 44, 1.5, { lasts: 1100, pull: 0, size: 0.045, tint: "edge" }), burst("center", "ball", 44, 3, { at: 600, lasts: 900, pull: 0, size: 0.045, tint: "core" }),
+    puff("mist", "source", 1, 1400, 400, { strength: 0.4, swirl: 2 }), puff("mist", "center", 1, 1600, 400, { at: 300, strength: 0.4, swirl: -2 }),
+    { ...lightUp("center", 2.2, 5, 600), at: 600 }, { ...leave("ring", "center", 1.5, 1000, 200), at: 600 }, { ...leave("dust", "center", 1.5, 2600, 300), at: 600 },
   ], "step"),
   fabricate: conjure(BLUEPRINT, [say("weave-hum", "center", 0.6), say("blunt-hit", "center", 0.7, { at: 1300 })], [
     circle("sigil", "center", 1.6, 4, 2, 3400),
@@ -140,11 +137,10 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("murk", "center", 2.6, 4400, 900, { strength: 0.75, swirl: 0.2 }),
     leave("pool", "center", 2.8, 4400, 900),
   ]),
-  passwall: conjure(MASONRY, [say("step-gravel", "center", 0.8), say("heavy-thump", "center", 0.6, { at: 600 })], [
-    ...[1.15, 0.85, 0.55].map((size, index) => figure("pane", "center", size, 3600 - index * 350, { at: index * 350, stands: "floor", shift: [0, index * 0.45, (1.15 - size) * 1.05], tint: index === 1 ? "body" : "core" })),
-    ...[0, 350, 700].map((at) => toss("grain", "center", "ball", 22, 3, 0.13, { at, lasts: 900, pull: 10, tint: "edge" })),
-    { kind: "crystals", from: "impact", at: 0, lasts: 2400, opensMs: 800, amount: 14, size: 0.55, meters: 1.5, matter: "stone", breaks: true },
-    leave("dust", "center", 2, 3600, 600),
+  "passwall": conjure(MASONRY, [say("step-gravel", "center", 0.7), say("heavy-thump", "center", 0.6, { at: 600 }), say("heavy-thump", "center", 0.8, { at: 1700 })], [
+    build("wall", "center", 3.4, 2.6, 5600, { opensMs: 1000, glow: 0 }), rift("arch", "passage", "center", 1.5, 2.1, 4000, { at: 1300, onWall: 0.42, opensMs: 900, glow: 0.7 }),
+    ...[1200, 1500, 1800].map((at, index) => toss("shard", "center", "ball", 26, 2.6 + index, 0.2 - index * 0.03, { at, lasts: 1300, pull: 11, tint: index === 1 ? "edge" : "body" })),
+    ...[0, 1200, 1700].map((at) => toss("grain", "center", "ball", 40, 2.4, 0.07, { at, lasts: 1100, pull: 8, tint: "edge" })), puff("mist", "center", 1.8, 1800, 300, { at: 1300, swirl: 0.2, strength: 0.9 }), leave("dust", "center", 2.4, 5000, 700),
   ]),
   "spirit-of-death": conjure(REAPER, [say("spirits-rise", "center", 0.75), say("blade-swing", "center", 0.7, { at: 1100 })], [
     puff("murk", "center", 1.2, 4200, 900, { strength: 0.6, swirl: 2.4 }),

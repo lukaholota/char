@@ -1,26 +1,32 @@
 import type { EffectPresentation } from "./effect-steps";
-import { ACID, BREW, buildArrival, buildFan, burst, DREAD, FEY, figure, FOREST, FROST, gather, inscribe, leave, lightUp, onHit, paint, present, puff, PULSE, RADIANT, RIFT, rune, say, spray, summon, toss } from "./presentation-parts";
+import { ACID, BREW, buildArrival, buildFan, burst, DREAD, FEY, FROST, gather, inscribe, leave, lightUp, onHit, paint, present, puff, PULSE, RIFT, rune, say, spray, summon, toss, limb, double, thread } from "./presentation-parts";
 
 /// Рівні 0–3: прикликані, стіни, конуси й лінії.
 export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   /// Кістки мають лишатися головною формою: імла нижча за них, а земля темна.
   "animate-dead": buildArrival(paint("#e6dcc4", "#a79fb4", "#5a4f62", "#15111a"), "necrotic-hit", [
-    leave("roots", "center", 1.7, 5200, 500), leave("scorch", "center", 1.2, 5200, 400), puff("mist", "center", 0.7, 4600, 700, { swirl: 0.5, strength: 0.22 }), figure("bones", "center", 1.15, 5200),
-    ...[0, 380].map((at) => toss("shard", "center", "rise", 14, 2.6, 0.09, { at, lasts: 1300, pull: 8, tint: "dark" })), toss("grain", "center", "rise", 70, 2.4, 0.05, { lasts: 1400, pull: 7, tint: "dark" }),
+    leave("roots", "center", 1.7, 5200, 500), leave("scorch", "center", 1.2, 5200, 400), puff("mist", "center", 0.9, 1300, 500, { swirl: 0.5, strength: 0.3 }),
+    thread("ground", "center", 6, 0.02, 2600, { radius: 1.3, opensMs: 700, glow: 0.5 }), limb("skeleton", "hide", "center", 2.05, 5000, { at: 250, opensMs: 1400, glow: 0.6 }),
+    ...[0, 380].map((at) => toss("shard", "center", "rise", 14, 2.6, 0.09, { at, lasts: 1300, pull: 8, tint: "dark" })), toss("grain", "center", "rise", 80, 3.4, 0.09, { lasts: 1500, pull: 8, tint: "dark" }), leave("dust", "center", 1.6, 3200, 500),
+    toss("grain", "center", "ball", 36, 2.6, 0.07, { at: 1600, lasts: 1000, pull: 7, tint: "dark" }), { ...lightUp("center", 1.6, 4, 700), at: 1500 },
   ]),
   "fear": buildFan(DREAD, [say("necrotic-hit", "source", 0.8)], [
     puff("murk", "center", null, 2400, 900, { swirl: 0.3, strength: 0.6 }), onHit(puff("murk", "targets", 0.7, 2600, 500, { at: 500, swirl: -1.4, strength: 0.3 })), onHit(leave("slick", "targets", 1, 2800, 700)), onHit(burst("targets", "inward", 26, 1.4, { pull: 0, tint: "core" })),
   ]),
-  "find-steed": buildArrival(RADIANT, "radiant-hit", [
-    puff("mist", "center", 1.3, 2300, 420, { swirl: 4, strength: 0.6 }), leave("pool", "center", 2.1, 2600, 500), lightUp("center", 2.4, 6, 1400),
-    ...[0, 260, 520].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "swirl", 60, 3, { lasts: 2100, pull: -0.5, tint: "core" }),
+  "find-steed": buildArrival(paint("#fffaf0", "#f3dcae", "#d29a3c", "#5a4424"), "radiant-hit", [
+    puff("mist", "center", 1.3, 2300, 420, { swirl: 4, strength: 0.6 }), leave("light", "center", 2.1, 5000, 500), lightUp("center", 2.4, 6, 1400),
+    limb("horse", "spirit", "center", 2.3, 4800, { at: 350, opensMs: 1200, turn: 0.5, glow: 0.45 }),
+    ...[1500, 1950].map((at) => toss("grain", "center", "ball", 26, 3.6, 0.04, { at, lasts: 1000, pull: 7, tint: "edge" })), burst("center", "swirl", 60, 3, { lasts: 2100, pull: -0.5, tint: "core" }),
+    { ...lightUp("center", 1.8, 5, 500), at: 1550 }, { ...leave("dust", "center", 1.6, 3000, 300), at: 1500 },
   ]),
   "flock-of-familiars": buildArrival(paint("#fffaf0", "#b8987a", "#5d6a80", "#2b2420"), "spirits-rise", [
     rune("sigil", "center", 1.3, 3, 1), ...(["core", "body", "edge"] as const).map((tint, index) => toss("feather", "center", index === 1 ? "ball" : "swirl", 22, 2.2 - index * 0.3, 0.14, { at: index * 150, lasts: 3400, pull: index === 1 ? 0.4 : -0.35, tint })),
     puff("mist", "center", 0.9, 2100, 400, { swirl: 3, strength: 0.8 }), leave("blown", "center", 1.5, 2400, 500),
   ]),
-  "phantom-steed": buildArrival(paint("#eceaf6", "#9a94b8", "#56507a", "#1c1930"), "veil-fall", [
-    puff("mist", "center", 1.6, 2300, 500, { swirl: 5, strength: 1 }), toss("grain", "center", "swirl", 90, 3.2, 0.018, { lasts: 2200, pull: -0.5 }), leave("ring", "center", 2.3, 900), leave("slick", "center", 1.4, 2600, 600),
+  "phantom-steed": buildArrival(paint("#eef0f4", "#a4a9b6", "#6a7080", "#1c1f27"), "veil-fall", [
+    puff("mist", "center", 1.5, 1300, 400, { swirl: 5, strength: 0.7 }), toss("grain", "center", "swirl", 90, 3.2, 0.018, { lasts: 2200, pull: -0.5 }), { ...lightUp("center", 1.6, 5, 700), at: 1500 },
+    limb("horse", "smoke", "center", 2.3, 4600, { at: 250, opensMs: 1300, turn: -0.5, glow: 0.7 }), leave("slick", "center", 1.4, 4600, 600),
+    puff("mist", "center", 1.5, 800, 200, { at: 1650, swirl: 0.2, strength: 0.4 }), ...[1650, 2150].map((at) => toss("grain", "center", "ball", 24, 3, 0.05, { at, lasts: 800, pull: 8, tint: "dark" })),
   ]),
   "summon-beast": buildArrival(paint("#cdb894", "#5f4630", "#6f6238", "#1d130b"), "step-grass", [
     inscribe("paw", "carved", "center", 0.85, 5000, { drawMs: 420, lightsMs: 260, glow: 0.35 }), { ...leave("roots", "center", 1.7, 3900, 900), at: 700 }, summon("bear", "hide", "center", 1.7, 4400, { at: 420 }), toss("leaf", "center", "swirl", 60, 2.8, 0.06, { lasts: 2400, pull: -0.4, tint: "edge" }), toss("grain", "center", "rise", 50, 1.9, 0.024, { lasts: 1500, pull: 5, tint: "dark" }),
@@ -34,9 +40,10 @@ export const ARRIVAL_CONE_SPELLS: Readonly<Record<string, EffectPresentation>> =
     rune("sigil", "center", 2.2, 6, 1), puff("fire", "center", 0.8, 1950, 480, { swirl: 0.25, strength: 0.9 }), burst("center", "rise", 60, 3.8, { at: 520, lasts: 1500, pull: -1, size: 0.04 }),
     burst("center", "rise", 60, 3.4, { at: 120, lasts: 1500, pull: -1 }), toss("grain", "center", "ball", 50, 5, 0.03, { lasts: 1300, pull: 7, tint: "dark" }), leave("scorch", "center", 2.3, 4200, 300), lightUp("center", 3, 8, 1000),
   ]),
-  "summon-shadowspawn": buildArrival(paint("#9db2e6", "#2b2f55", "#15172e", "#030308"), "spirits-rise", [
-    leave("slick", "center", 1.6, 3200, 500), puff("murk", "center", 1.5, 2300, 600, { swirl: 1.2, strength: 2 }),
-    toss("grain", "center", "rise", 70, 1.3, 0.022, { lasts: 1600, pull: 0, tint: "core" }), leave("ring", "center", 1.7, 1500, 600),
+  "summon-shadowspawn": buildArrival(paint("#a9b0c6", "#30333f", "#17181f", "#040406"), "spirits-rise", [
+    leave("slick", "center", 1.8, 5200, 700), puff("murk", "center", 1.5, 3800, 700, { swirl: 1.2, strength: 2 }), toss("grain", "center", "inward", 70, 2, 0.05, { lasts: 1000, pull: 0, tint: "dark" }),
+    double("shadow", "center", "stand", [0, 0, 0], 4200, { at: 500, size: 1.4, opensMs: 1500, glow: 0.6 }),
+    toss("grain", "center", "rise", 70, 1.3, 0.03, { at: 700, lasts: 2400, pull: 0, tint: "dark" }), { ...leave("ring", "center", 2, 1500, 600), at: 1900 }, puff("mist", "center", 1.8, 1400, 200, { at: 1950, swirl: 0.3, strength: 0.5 }),
   ]),
   "summon-undead": buildArrival(paint("#eef6ea", "#a9c4b0", "#5d7a72", "#16201d"), "spirits-rise", [
     puff("mist", "center", 1.2, 2400, 600, { swirl: -3.4, strength: 0.8 }), leave("frost", "center", 1.4, 3200, 600), toss("grain", "center", "rise", 60, 1.4, 0.026, { lasts: 2000, pull: 1.6, tint: "dark" }), burst("center", "inward", 26, 1.4, { lasts: 1600, pull: 0 }),
