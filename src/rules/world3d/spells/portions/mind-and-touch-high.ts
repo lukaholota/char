@@ -46,13 +46,12 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     { ...circle("wrap", "targets", 0.44, 0, 2, 1800), at: 100 },
     burst("targets", "rise", 24, 1, { lasts: 1400, pull: -0.3, size: 0.03, tint: "core" }),
   ], [say("heal-breath", "source", 0.7, { from: "start", at: 60 }), say("spirits-rise", "targets", 0.35), say("radiant-hit", "targets", 0.35, { at: 200 })]),
-  "mass-polymorph": afflict(paint("#d9c8ff", "#8a68c8", "#4a3478", "#150e26"), [say("veil-fall", "targets", 0.55), say("mist-out", "targets", 0.45, { at: 500 }), say("arcane-hit", "targets", 0.4, { at: 1300 })], [
-    wind("front", "center", 1, 5, 0.5, 1200, { to: 1, opensMs: 900, tint: "body" }),
-    double("shadow", "targets", "stand", [0, -0.7, 0], 1900, { at: 250, size: 1.2, opensMs: 800, glow: 0.6 }),
-    react("shake", 0.8, 1100, { at: 500 }),
-    coverBody(1800, 900),
-    puff("murk", "targets", 0.85, 1500, 350, { at: 900, swirl: 2.6, strength: 0.65 }),
-    summon("wolf", "smoke", "targets", 1.3, 2900, { at: 1200, opensMs: 900, glow: 0.4 }),
+  "mass-polymorph": afflict(paint("#f4e6cc", "#8c6a48", "#54402c", "#1c120a"), [say("veil-fall", "targets", 0.55), say("mist-out", "targets", 0.45, { at: 300 }), say("arcane-hit", "targets", 0.4, { at: 800 })], [
+    wind("front", "center", 1, 5, 0.5, 900, { to: 1, opensMs: 700, tint: "body" }),
+    react("vanish", 1, 3000, { at: 300, course: "down" }),
+    ...[300, 2800].map((at) => toss("grain", "targets", "ball", 26, 1.4, 0.06, { at, lasts: 700, pull: 3, tint: "edge" })),
+    summon("wolf", "hide", "targets", 1.2, 2100, { at: 750, opensMs: 350, glow: 0 }),
+    leave("dust", "targets", 1.2, 2800, 700),
   ]),
   "power-word-fortify": presentUncharged(paint("#f2fbff", "#63b7ff", "#2668c4", "#0e2444"), [say("radiant-hit", "center", 0.45), say("shield-glass", "targets", 0.55, { at: 750 }), say("shield-block", "targets", 0.45, { at: 900 })], [
     lightUp("center", 3, 4, 300),
@@ -111,7 +110,7 @@ export const MIND_AND_TOUCH_HIGH_SPELLS: Readonly<Record<string, EffectPresentat
     leave("dust", "center", 1.8, 2900, 800),
     wind("spiral", "targets", 1, 0.5, 0.1, 1200, { at: 700, to: 1.3, turns: 0.6, opensMs: 800, tint: "body" }),
     burst("targets", "inward", 24, 1, { at: 600, lasts: 900, pull: 0, size: 0.028, tint: "core" }),
-    coverBody(1700, 900),
+    react("vanish", 1, 1900, { at: 1100 }),
   ]),
   "contamination-immunity": touch(paint("#ffffff", "#b77be6", "#8c5cc0", "#3a2058"), [say("shield-glass", "targets", 0.55), say("weave-hold", "targets", 0.35, { at: 500 })], [
     overgrow("whole", "body", 0.55, 2900, { course: "up", glow: 0.8, opensMs: 800 }),

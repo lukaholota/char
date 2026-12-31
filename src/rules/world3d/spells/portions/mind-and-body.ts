@@ -45,23 +45,17 @@ export const MIND_AND_BODY_SPELLS: Readonly<Record<string, EffectPresentation>> 
     lightUp("center", 3.5, 9, 1400, { at: 500 }),
     lightUp("targets", 2.2, 2.2, 900, { at: 900 }),
   ], [say("radiant-hit", "center", 0.55), say("weave-hold", "center", 0.45, { at: 500 })]),
-  "blindness-deafness": afflict(paint("#3a3648", "#121018", "#08070c", "#020203"), [say("veil-fall", "targets", 0.65)], [
-    lick("black", "targets", 14, 0.13, 0.07, 3000, { on: "head" }),
-    pour("runs", "targets", 7, 0.014, 2400, { at: 650, on: "head", clear: 0 }),
-    react("flinch", 0.5, 300, { at: 600 }),
-    react("shake", 0.4, 800, { at: 1000 }),
+  "blindness-deafness": afflict(paint("#948ca8", "#342e44", "#1c1828", "#08070c"), [say("veil-fall", "targets", 0.65)], [
+    overgrow("blindfold", "body", 1, 3200, { course: "down", opensMs: 2000, glow: 0 }),
+    react("flinch", 0.4, 300, { at: 200 }),
   ]),
   "cause-fear": afflict(paint("#5c4478", "#2a2036", "#0c0618", "#040106"), [say("necrotic-hit", "targets", 0.45), say("mock-voice", "targets", 0.35, { at: 450 })], [
     double("shadow", "targets", "loom", [0, -0.55, 0], 3000, { size: 1.8, opensMs: 1000, glow: 0.35 }),
     puff("murk", "targets", 0.6, 2400, 900, { at: 200, strength: 0.35, swirl: 0.2 }),
   ]),
-  "command": afflict(paint("#fff6dc", "#e8c070", "#8c6428", "#2a1a06"), [say("mock-sting", "targets", 0.35), say("heavy-thump", "targets", 0.6, { at: 320 })], [
-    wind("front", "source", 1, 3.2, 0.22, 750, { opensMs: 420, to: 0.95 }),
-    react("flinch", 0.8, 300, { at: 200 }),
-    react("freeze", 1, 1500, { at: 500 }),
-    toss("grain", "targets", "fan", 26, 3, 0.04, { at: 320, lasts: 800, pull: 9, tint: "dark" }),
-    { ...leave("dust", "targets", 0.9, 2000), at: 320 },
-    lightUp("targets", 1.8, 2, 320, { at: 320 }),
+  "command": afflict(paint("#fff6da", "#d8b262", "#8a6a34", "#2a1c0c"), [say("mock-sting", "targets", 0.35), say("heavy-thump", "targets", 0.6, { at: 650 })], [
+    prop("band", "metal", "targets", "brow", 0.225, 3000, { count: 2, radius: 0.0485, lift: -0.012, motion: "close", opensMs: 700, turn: Math.PI / 2, tint: "body", trim: "edge" }),
+    react("freeze", 0.4, 1800, { at: 650 }),
   ]),
   "corrupted-cure": presentUncharged(paint("#fff0a0", "#f0a800", "#6418a8", "#190628"), [say("heal-breath", "targets", 0.5), say("necrotic-hit", "targets", 0.45, { at: 700 })], [
     burst("targets", "inward", 24, 1.3, { lasts: 700, pull: 0, size: 0.03, tint: "body" }),
