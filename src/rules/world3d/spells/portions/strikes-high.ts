@@ -11,7 +11,7 @@ const strike = (path: BeamStep["path"], width: number, lasts: number, at = 0, br
 
 export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "animal-shapes": enchant(paint("#e8dcc0", "#86705a", "#6e5a40", "#2a2218"), [cast("step-grass", 0.6), say("mist-in", "targets", 0.6)], [
-    summon("wolf", "hide", "targets", 1.15, 4400, { at: 150, opensMs: 900, glow: 0.15, herd: [{ form: "wolf", tall: 1.15 }, { form: "bear", tall: 1.6 }, { form: "snake", tall: 1.3 }] }), react("vanish", 1, 3700, { at: 250 }),
+    summon("wolf", "hide", "targets", 1.15, 4400, { at: 150, opensMs: 900, glow: 0.15, herd: [{ form: "wolf", tall: 1.15 }, { form: "bear", tall: 1.25 }, { form: "snake", tall: 1 }] }), react("vanish", 1, 3700, { at: 250 }),
     toss("leaf", "targets", "swirl", 40, 1.8, 0.12, { at: 500, lasts: 2600, pull: -0.2 }), puff("mist", "targets", 1.1, 2000, 500, { at: 400, swirl: 1.8, strength: 0.4 }),
      leave("roots", "targets", 1.4, 3400, 700), { ...lightUp("targets", 1.8, 4, 900), at: 1100 },
   ]),
@@ -220,8 +220,8 @@ export const STRIKES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> =
     SPILL_ON_MISS,
   ], [say("lightning-crack", "targets", 0.7, { at: 500 }), say("frost-blast", "targets", 0.45, { at: 900 }), say("spell-pass", "targets", 0.35, { when: "miss" })], 260),
   "teleport": enchant(paint("#ffffff", "#c4dce6", "#6c8aa4", "#0c1820"), [cast("arcane-gather", 0.5), say("mist-out", "center", 0.8, { at: 900 })], [
-    react("vanish", 1, 1900, { at: 700, course: "up" }),
-    rift("round", "void", "center", 1.7, 1.9, 1600, { at: 700, rise: 0.3, opensMs: 350, glow: 1.3 }),
+    react("vanish", 1, 2300, { at: 300, course: "up" }),
+    rift("slit", "void", "center", 1.5, 2.2, 1600, { at: 700, rise: 0.3, opensMs: 350, glow: 1.3 }),
     { ...lightUp("center", 4, 8, 400), at: 1500 },
     toss("grain", "center", "ball", 60, 3.4, 0.04, { at: 1600, lasts: 1100, pull: 3, tint: "edge" }),
     leave("blown", "center", 1.8, 2600, 1600),

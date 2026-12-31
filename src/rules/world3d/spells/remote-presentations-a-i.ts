@@ -5,11 +5,12 @@ const WHISPER = paint("#7d7590", "#2b2634", "#2a2046", "#0a0812");
 const RIME = paint("#ffffff", "#d6ecf8", "#b8d8ea", "#7fa6be");
 const ROSE = paint("#fff0f6", "#ff9ac0", "#c2558c", "#3a1730");
 const AIR = paint("#f8fdff", "#c4d8e2", "#7b95a3", "#2f3b42");
+const DEAD_BONE = paint("#ece6d2", "#b3ab93", "#6d6a5c", "#17150f");
 
 /// Пальці стискаються на плечі, холодний слід лишається після них; промах хапає повітря поруч.
 const clenchShoulder: readonly EffectStep[] = [
-  onHit(limb("claw", "spirit", "targets", 0.85, 3500, { opensMs: 420, rise: 1.02, aside: 0.19, ahead: -0.06, glow: 0.35 })), { ...limb("claw", "spirit", "targets", 0.85, 1900, { opensMs: 420, rise: 0.92, aside: 0.75, glow: 0.35 }), when: "miss" }, onHit(overgrow("islands", "body", 0.18, 3000, { at: 500, opensMs: 900, glow: 0.2 })),
-  onHit(puff("murk", "targets", 0.6, 900, 200, { swirl: -1.2, strength: 0.4 })), onHit(burst("targets", "inward", 30, 1.6, { pull: 0 })), onHit(puff("frost", "targets", 0.6, 1200, 200, { at: 560, strength: 0.6 })),
+  onHit(limb("claw", "hide", "targets", 1.05, 3500, { opensMs: 420, rise: 0.92, aside: 0.25, ahead: 0.02, glow: 0.1, palette: DEAD_BONE })), { ...limb("claw", "hide", "targets", 1.05, 1900, { opensMs: 420, rise: 0.8, aside: 0.8, glow: 0.1, palette: DEAD_BONE }), when: "miss" }, onHit(overgrow("islands", "body", 0.18, 3000, { at: 500, opensMs: 900, glow: 0.2 })),
+  onHit(puff("murk", "targets", 0.6, 900, 200, { swirl: -1.2, strength: 0.4 })), onHit(burst("targets", "inward", 30, 1.6, { pull: 0 })), onHit(puff("frost", "targets", 0.4, 1200, 200, { at: 560, strength: 0.2 })),
 ];
 
 /// Рівні 0–3 на істоту здалека, перша половина абетки.

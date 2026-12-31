@@ -1,5 +1,5 @@
 import type { EffectPresentation } from "./effect-steps";
-import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon } from "./presentation-parts";
+import { buildArrival, buildShot, burst, circle, enchant, figure, fly, gather, leave, lightUp, onHit, paint, present, puff, say, speak, tie, toss, thread, limb, summon, react } from "./presentation-parts";
 
 const TOLD = paint("#fff6dc", "#f0c060", "#a8641c", "#33200c");
 const WILD = paint("#e9dcc0", "#6e5236", "#6f6338", "#1f160e");
@@ -32,7 +32,7 @@ export const PRESET_SPELLS_G_W: Readonly<Record<string, EffectPresentation>> = {
   /// Тіло кипить листям, пірʼям і шерстю, доки не стане іншим.
   "polymorph": present("body", WILD, [
     gather(0.16, 14), onHit(toss("leaf", "targets", "swirl", 60, 2.6, 0.13, { lasts: 1900, pull: 0, tint: "edge" })), onHit(puff("mist", "targets", 1.3, 1900, 380, { swirl: 3, strength: 0.8 })),
-    onHit(summon("bear", "hide", "targets", 2.15, 4000, { at: 300, opensMs: 1000, glow: 0.1 })), onHit(toss("grain", "targets", "inward", 60, 2, 0.05, { lasts: 900, pull: 0, tint: "dark" })),
+    onHit(summon("bear", "hide", "targets", 2.15, 4000, { at: 300, opensMs: 1000, glow: 0.1 })), onHit(react("vanish", 1, 3300, { at: 500 })), onHit(toss("grain", "targets", "inward", 60, 2, 0.05, { lasts: 900, pull: 0, tint: "dark" })),
     onHit({ ...leave("dust", "targets", 1.8, 3000, 300), at: 1250 }), onHit(toss("feather", "targets", "ball", 24, 2.2, 0.13, { at: 1300, lasts: 2300, pull: 1.6 })),
   ], [say("spirits-rise", "targets", 0.5), say("veil-fall", "targets", 0.45, { at: 420 }), say("heavy-thump", "targets", 0.6, { at: 1250, when: "hit" })]),
   "prestidigitation": present("touch", paint("#fff4fb", "#f0a0d0", "#6ac0e0", "#2c1c34"), [
