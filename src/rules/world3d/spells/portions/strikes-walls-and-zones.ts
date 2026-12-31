@@ -4,7 +4,7 @@ import { burst, buildFan, buildShot, buildZone, fly, leave, lightUp, onHit, pain
 const SAND = paint("#f1dcae", "#c99a4e", "#8a6430", "#4a3616");
 const WATER = paint("#e9f8ff", "#2f9bd6", "#17628f", "#0c2a40");
 const GALE = paint("#f4fbff", "#9fd0e8", "#7f9c33", "#8a6a2a");
-const BARRAGE = paint("#ffffff", "#d8c79a", "#8d7a4c", "#2b2517");
+const BARRAGE = paint("#dce2ea", "#7c8898", "#4c5666", "#1a212c");
 const KNIVES = paint("#f4f8ff", "#9fb0c4", "#5b6b80", "#1a212c");
 const PATTERN = paint("#ffd978", "#e27aa8", "#48c4ae", "#6c84e4");
 const SLEET = paint("#f2fbff", "#a8cde6", "#5f93bd", "#3c556c");
@@ -37,10 +37,10 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
   ]),
   "conjure-barrage": buildFan(BARRAGE, [say("arrow-loose", "source", 0.8, { from: "start" }), say("pierce-hit", "center", 0.7, { at: 850 })], [
     prop("arrow", "wood", "hand", "palm", 1.2, 900, { from: "start", opensMs: 300, ends: "break", tint: "body", trim: "core", glow: 0.45 }),
-    toss("blade", "center", "cone", 70, 14, 0.3, { at: 800, opensMs: 600, lasts: 1900, tint: "core" }),
+    toss("blade", "center", "cone", 70, 14, 0.3, { at: 800, opensMs: 600, lasts: 1900, tint: "body" }),
     toss("shard", "center", "cone", 70, 14, 0.2, { at: 950, opensMs: 600, lasts: 1900 }),
     burst("center", "cone", 50, 14, { at: 800, opensMs: 550, lasts: 1200, size: 0.05, tint: "core" }),
-    toss("blade", "center", "cone", 24, 12, 0.24, { at: 1700, opensMs: 500, lasts: 1400, tint: "body" }),
+    toss("blade", "center", "cone", 24, 12, 0.24, { at: 1700, opensMs: 500, lasts: 1400, tint: "edge" }),
     leave("blown", "center", null, 2600, 700),
     onHit({ kind: "slash", from: "impact", at: 1100, lasts: 500, form: "thrust", size: 0.7 }),
     burst("center", "inward", 60, 1, { at: 400, lasts: 3400, pull: 0, size: 0.09, tint: "edge" }),
@@ -56,12 +56,12 @@ export const STRIKES_WALLS_AND_ZONES_SPELLS: Readonly<Record<string, EffectPrese
   ]),
   "hypnotic-pattern": buildZone(PATTERN, "weave-hum", [
     ...Array.from({ length: 9 }, (_, index) => {
-      const tint = (["body", "edge", "core", "dark"] as const)[index % 4];
-      return drape("cloth", "upright", "center", 2 + (index % 3) * 0.6, 0.9 + (index % 2) * 0.5, 1800, { at: index * 380, turn: index * 1.7, bend: 2.2, rise: 0.15 + (index % 4) * 0.3, tint, trim: tint, opacity: 0.38 });
+      const tint = (["core", "edge", "dark", "core", "edge", "dark", "body", "edge", "body"] as const)[index];
+      return drape("cloth", "upright", "center", 1.8 + (index % 3) * 0.6, 0.18 + (index % 2) * 0.1, 1800, { at: index * 380, turn: index * 1.7, bend: 2.8, rise: 0.2 + (index % 4) * 0.45, tint, trim: tint, opacity: 0.7 });
     }),
     lightUp("targets", 1.8, 2.5, 4600),
-    puff("glow", "center", 2.4, 5000, 900, { strength: 0.35, swirl: 1.2 }),
-    react("shake", 0.3, 4000, { at: 900 }),
+    puff("glow", "center", 2.4, 5000, 900, { strength: 0.12, swirl: 1.2 }),
+    react("freeze", 1, 4000, { at: 700 }),
   ]),
   "sleet-storm": buildZone(SLEET, "frost-blast", [
     puff("pillar", "center", 1.8, 5400, 240, { from: "start", strength: 0.12, swirl: 0 }),
