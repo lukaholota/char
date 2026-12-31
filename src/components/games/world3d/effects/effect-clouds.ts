@@ -10,7 +10,7 @@ import { READ_FRONT, type EffectClock } from "./effect-clock";
 import { createBodiesUniform, READ_BODIES, writeBodies } from "./near-bodies";
 import { DEPTH_PARS, GLOW_PARS, type SceneDepth } from "./scene-depth";
 
-const LOOKS: readonly CloudLook[] = ["fire", "frost", "mist", "glow", "murk", "jet", "pillar", "blaze"];
+const LOOKS: readonly CloudLook[] = ["fire", "frost", "mist", "glow", "murk", "jet", "pillar", "blaze", "chill"];
 const CAPACITY = 8;
 const FOOT = 0.3048;
 
@@ -186,10 +186,11 @@ vec3 sampleMist(vec3 o, float far, vec3 way){
 /// Струмінь біжить уздовж осі й догорає від рук до краю.
 vec3 sampleJet(vec3 o, float far, vec3 way){
   float rim=1.; if(uAim.w>4.5){ float along=dot(o,uAim.xyz); rim=1.-sqrt(max(dot(o,o)-along*along,0.))/(uSide.w*mix(.14,1.,smoothstep(0.,2.2,along))); if(rim<=-.08) return vec3(0.,0.,-.02); }
-  float front=uPlace.w*open; float after=max(age-uTimes.z,0.)/max(uTimes.y-uTimes.z,.01); float streak=readNoise(way*1.6+uTimes.w+vec3(0.,-flow*.5,0.)).y; float behind=front*${JET_FRONT}-far; if(behind<0.) return vec3(0.,0.,behind);
+  float front=uPlace.w*open; float after=max(age-uTimes.z,0.)/max(uTimes.y-uTimes.z,.01); float streak=readNoise(way*1.6+uTimes.w+vec3(0.,-flow*.5,0.)).y; float claw=uLook==8?smoothstep(.36,.62,readNoise(way*1.15+uTimes.w*3.1).x):1.; float behind=front*${JET_FRONT}*mix(.62,1.,claw)-far; if(behind<0.) return vec3(0.,0.,behind);
   float share=far/uPlace.w; float left=share-smoothstep(.2,1.05,after)*1.05; if(left<-.02) return vec3(0.,0.,left*uPlace.w);
-  vec3 q=o*uMix.z*1.5-uAim.xyz*flow*uMix.z*8.+uTimes.w; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.6+bulge.y*.2); billow=bulge.x*.55+lick.x*.3+lick.y*.22; spot=q; float torn=mix(.34,.74,after)+share*.08;
+  vec3 q=o*uMix.z*1.5-uAim.xyz*flow*uMix.z*8.+uTimes.w; vec2 bulge=readNoise(q); vec2 lick=readNoise(q*2.6+bulge.y*.2); billow=bulge.x*.55+lick.x*.3+lick.y*.22; spot=q; float torn=mix(.34,.74,after)+share*.08; if(uLook==8) torn+=.2*share+.12*(1.-claw)*smoothstep(.15,.5,share)-.3*(1.-smoothstep(.05,.4,share));
   float dense=cutNoise(torn-.05,torn+.17,billow)*smoothstep(0.,min(.5,.04*uPlace.w),behind)*smoothstep(-.02,.2,left)*smoothstep(-.03,.09,rim+(billow-.5)*.3); float heat=(.45+1.7*smoothstep(.35,.8,billow))*(1.15-.55*share)*(1.-smoothstep(.3,1.,after)*.8);
+  if(uLook==8){ float high=o.y/uPlace.w-min(uAim.y,0.)*share; dense*=mix(2.6,.4,smoothstep(0.,.75,share))*mix(1.,smoothstep(.12,-.14,high),smoothstep(.12,.6,share)); return vec3(dense,clamp(billow*1.5-.25,0.,1.),behind); }
   return vec3(dense,heat,behind);
 }
 /// Вогонь, що стоїть: язики біжать від землі вгору й рвуться до краю зони.
@@ -232,8 +233,8 @@ void main(){
   /// Порожнє поза зоною перестрибуємо одразу: інакше кроки скінчаться раніше, ніж промінь дійде до хмари над самою землею.
   for(int i=0;i<STEPS;i++){
     if(way>limit||clear<(LEAP?.03:.02)) break; if(uLook==0) stride=clamp(way*.045,.09,widest*1.25);
-    vec3 o=cameraPosition+ray*way-uPlace.xyz; vec3 lap=isWall&&uLook==7?vec3(sin(o.y*6.-flow*5.+o.z*2.),0.,sin(o.y*5.-flow*4.+o.x*2.))*.09*min(max(o.y,0.)*1.5,1.):vec3(0.); float narrow=1., sent=1.; if(uHold.w>0.){ float along=dot(o,uAim.xyz), past=along-uHold.w, pull=${PALM_PULL}; sent=smoothstep(-.06,.1,past); o-=uHold.xyz*pull; if(uAim.w<3.5){ narrow=${PALM_NARROW}; o=uAim.xyz*along+(o-uAim.xyz*along)*narrow; } } float far=length(o); zone=uAim.w>1.5?findZoneDepth(o+lap,uAim,uSide,uZone):isBurning&&uLook!=0?uZone-far:99.; wide=findZoneWidth(far,uAim,uSide,uZone); if(!isWall&&zone<.12*wide&&zone>-.12*wide) zone+=findZoneTear(readNoise(o*uMix.z*2.+uTimes.w-vec3(0.,flow*.2,0.)).x)*wide; if(zone<=0.){ way+=isWall?max(-zone*(uLook==7?.5:1.),.03):max(-zone/narrow,stride*.5); continue; } vec3 out3=o/max(far,.001);
-    vec3 found=uLook==0?sampleFire(o,far,out3):uLook==1?isWall?sampleIce(o):sampleFrost(o,far,out3):uLook==5?sampleJet(o,far,out3):uLook==6?samplePillar(o):uLook==7?sampleBlaze(o):isWall?sampleSheet(o):sampleMist(o,far,out3);
+    vec3 o=cameraPosition+ray*way-uPlace.xyz; vec3 lap=isWall&&uLook==7?vec3(sin(o.y*6.-flow*5.+o.z*2.),0.,sin(o.y*5.-flow*4.+o.x*2.))*.09*min(max(o.y,0.)*1.5,1.):vec3(0.); float narrow=1., sent=1.; if(uHold.w>0.){ float along=dot(o,uAim.xyz), past=along-uHold.w, pull=${PALM_PULL}; sent=smoothstep(-.06,.1,past); o-=uHold.xyz*pull; if(uAim.w<3.5){ narrow=uLook==8?1.+.8*pull:${PALM_NARROW}; o=uAim.xyz*along+(o-uAim.xyz*along)*narrow; } } float far=length(o); zone=uAim.w>1.5?findZoneDepth(o+lap,uAim,uSide,uZone):isBurning&&uLook!=0?uZone-far:99.; wide=findZoneWidth(far,uAim,uSide,uZone); if(!isWall&&zone<.12*wide&&zone>-.12*wide) zone+=findZoneTear(readNoise(o*uMix.z*2.+uTimes.w-vec3(0.,flow*.2,0.)).x)*wide; if(zone<=0.){ way+=isWall?max(-zone*(uLook==7?.5:1.),.03):max(-zone/narrow,stride*.5); continue; } vec3 out3=o/max(far,.001);
+    vec3 found=uLook==0?sampleFire(o,far,out3):uLook==1?isWall?sampleIce(o):sampleFrost(o,far,out3):uLook==5||uLook==8?sampleJet(o,far,out3):uLook==6?samplePillar(o):uLook==7?sampleBlaze(o):isWall?sampleSheet(o):sampleMist(o,far,out3);
     if(found.z<0.){ way+=max(stride,-found.z*.55); continue; }
     float room=readReaches(uReach,out3).g-far; float walled=uLook==6?smoothstep(-.8,-.2,room):uLook==1&&!isWall?smoothstep(-.1,1.1,room):smoothstep(-.02,.3,room); float soft=smoothstep(0.,.35,limit-way+.05); float amount=found.x*walled*sent*mix(.35,1.,soft)*smoothstep(0.,isWall?uSide.w*.7:${SOFT.zone}*wide+.02,zone);
     if(isBurning) amount*=smoothstep(.8,3.6,way);
@@ -245,7 +246,7 @@ void main(){
       if(uLook==0||uLook==5||uLook==7){ float heat=max(found.y,0.); float shade=clamp(.5+(billow-readNoise(spot+vec3(.012,.06,.02)).x*.6-billow*.42)*3.4,.08,1.5); vec3 tone=mix(uEdge*.7,uBody*1.25,smoothstep(.3,.72,heat)); tone=mix(tone,uCore*2.1,smoothstep(.92,1.6,heat));
         light=tone*smoothstep(.1,.42,heat)+smoke*mix(1.,1.9,smoothstep(.2,.8,life))*shade*(.75+1.1*smoothstep(-.6,.9,o.y/uPlace.w))*1.3+uEdge*.07*(1.-smoothstep(.1,.45,life)); }
       else if(uLook==1&&isWall) light=mix(mix(uDark*.55,uEdge,smoothstep(0.,.35,found.y)),mix(uBody,uCore*1.1,smoothstep(.6,1.,found.y)),smoothstep(.25,.75,found.y))*(lum*.75+.3);
-      else if(uLook==1) light=mix(mix(uEdge,uBody,.3),mix(uBody,uCore,.7),smoothstep(.35,1.,found.y))*(lum*.75+.4+found.y*.2);
+      else if(uLook==1||uLook==8) light=mix(mix(uEdge,uBody,.3),mix(uBody,uCore,.7),smoothstep(.35,1.,found.y))*(lum*.75+.4+found.y*.2);
       else if(uLook==2&&isWall) light=mix(mix(uEdge,uBody,smoothstep(.1,.6,found.y)),uCore,smoothstep(.62,1.,found.y))*(lum*.75+.28);
       else if(uLook==2) light=mix(uEdge,uCore,found.y)*(air*.9+.12);
       else if(uLook==3) light=mix(uEdge,uBody,found.y)*1.35*(1.-smoothstep(.2,1.,life));
