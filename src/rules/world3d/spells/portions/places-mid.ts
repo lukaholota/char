@@ -1,5 +1,5 @@
 import type { EffectPalette, EffectPresentation, EffectRecipe, EffectSound, EffectStep } from "../effect-steps";
-import { RADIANT, VIOLET, burst, double, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, prop, puff, rift, say, thread, toss, drape, build } from "../presentation-parts";
+import { RADIANT, VIOLET, burst, double, figure, fly, gather, grow, inscribe, leave, lick, lightUp, limb, paint, pour, present, prop, puff, rift, say, thread, toss, drape, build, react } from "../presentation-parts";
 
 const AIRGLASS = paint("#ffffff", "#bfe6ff", "#6fa0d0", "#16263a");
 const SHARDFLESH = paint("#f2dcff", "#b35ce0", "#5fc878", "#1e0c2c");
@@ -84,24 +84,28 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     leave("dust", "center", 1.8, 3900, 700),
   ]),
   "far-step": conjure(STRIDE, [say("step-stone", "source", 0.7), say("spell-pass", "center", 0.7, { at: 380 })], [
-    rift("slit", "light", "source", 0.9, 2.2, 1100, { opensMs: 300 }),
-    rift("slit", "void", "center", 1.1, 2.4, 1900, { at: 380, opensMs: 350 }),
-    ...(["source", "center"] as const).flatMap((place, index): EffectStep[] => [
-      { ...puff("mist", place, 0.7, 900, 200, { strength: 0.9, swirl: 2.5 }), at: index * 380 },
-      { kind: "vortex", from: "impact", at: index * 380, lasts: 900, place, turn: index ? -1 : 1 },
-      burst(place, "inward", 30, 1, { at: index * 380, lasts: 700, pull: 0, size: 0.04, tint: "core" }),
-    ]),
-    double("ghost", "center", "split", [0, -0.6, 0], 2700, { at: 700, opensMs: 600, glow: 0.7 }),
-    { kind: "veil", from: "impact", at: 250, lasts: 1100 },
+    rift("slit", "light", "source", 0.9, 2.2, 1100, { from: "start", opensMs: 300 }),
+    rift("slit", "void", "center", 1.1, 2.4, 1900, { opensMs: 350 }),
+    ...(["source", "center"] as const).flatMap((place, index): EffectStep[] => {
+      const moment = { from: index ? "impact" : "start" } as const;
+      return [
+        { ...puff("mist", place, 0.7, 900, 200, { strength: 0.9, swirl: 2.5 }), ...moment },
+        { kind: "vortex", at: 0, lasts: 900, place, turn: index ? -1 : 1, ...moment },
+        burst(place, "inward", 30, 1, { ...moment, lasts: 700, pull: 0, size: 0.04, tint: "core" }),
+      ];
+    }),
   ], "step"),
   "grasping-vine": conjure(VINE, [say("blade-swing", "source", 0.7), say("step-grass", "center", 0.7, { at: 250 })], [
-    leave("roots", "center", 2.6, 3600, 500),
-    { kind: "beam", from: "impact", at: 0, lasts: 1100, path: "vine", along: "targets", width: 0.2, branches: 2 },
-    thread("rise", "center", 5, 0.1, 1700, { radius: 1.5, sag: -0.45, opensMs: 450, glow: 0 }),
-    thread("rise", "center", 5, 0.1, 1500, { at: 1650, radius: 1.5, sag: -0.45, motion: "pull", opensMs: 60, glow: 0 }),
-    grow("shoot", "center", 12, 0.6, 1, 3400, { opensMs: 450 }),
-    toss("leaf", "center", "ball", 30, 3, 0.16, { at: 450, lasts: 1400, pull: 4 }),
-    toss("grain", "center", "ball", 24, 3, 0.08, { at: 450, lasts: 1000, pull: 10, tint: "dark" }),
+    { kind: "crack", from: "impact", at: 0, lasts: 4000, course: "outward", ways: 6, meters: 1.5, width: 0.09, ember: 0 },
+    leave("roots", "center", 1.4, 4200, 500),
+    toss("shard", "center", "ball", 24, 3, 0.11, { lasts: 1100, pull: 10, tint: "dark" }),
+    thread("rise", "center", 1, 0.11, 3900, { radius: 1.2, sag: -0.5, tall: 0.75, opensMs: 350, glow: 0 }),
+    thread("coil", "center", 1, 0.085, 3500, { at: 350, radius: 0.26, tall: 1.05, motion: "tighten", opensMs: 700, glow: 0 }),
+    thread("coil", "center", 1, 0.035, 3200, { at: 700, radius: 0.31, tall: 1.2, motion: "tighten", opensMs: 800, glow: 0 }),
+    grow("shoot", "center", 8, 0.45, 0.7, 3800, { opensMs: 450 }),
+    toss("leaf", "center", "swirl", 26, 1.2, 0.11, { at: 600, lasts: 2200, pull: 1 }),
+    react("flinch", 0.6, 300, { at: 400 }),
+    react("shake", 0.7, 1400, { at: 1100 }),
   ]),
   hallow: conjure(HALLOWED, [say("heal-breath", "center", 0.7), say("weave-hold", "center", 0.6, { at: 500 })], [
     leave("light", "center", 3.2, 5200, 1700),
@@ -119,14 +123,10 @@ export const PLACES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("mist", "center", 2.8, 3400, 1100, { strength: 0.25, swirl: 0.2 }),
     leave("blown", "center", 2.8, 3200, 1100),
   ]),
-  "holy-weapon": conjure(RADIANT, [say("arcane-gather", "source", 0.5, { from: "start" }), say("radiant-hit", "center", 0.8, { at: 800 })], [
-    prop("sword", "metal", "hand", "palm", 2, 3400, { motion: "open", tint: "body", trim: "core", glow: 0.9, lift: -0.15 }),
-    lick("bright", "hand", 24, 0.32, 0.07, 2600, { at: 700 }),
-    leave("light", "source", 3.2, 3600, 700),
-    burst("source", "rise", 40, 1.2, { at: 1100, lasts: 2000, pull: -0.4, size: 0.04, tint: "core" }),
-    burst("hand", "inward", 56, 1, { at: 150, lasts: 900, pull: 0, size: 0.05, tint: "core" }),
-    { ...lightUp("source", 2.8, 5, 900), at: 900 },
-  ], "touch"),
+  "holy-weapon": present("touch", RADIANT, [
+    prop("sword", "metal", "hand", "palm", 1, 3600, { motion: "open", tint: "body", trim: "core", glow: 1, lift: -0.13 }),
+    { ...lightUp("hand", 2.2, 4, 2800), at: 500 },
+  ], [say("arcane-gather", "source", 0.5, { from: "start" }), say("radiant-hit", "center", 0.8, { at: 800 })]),
   "leomunds-secret-chest": conjure(STRONGBOX, [say("door-open", "center", 0.6), say("door-close", "center", 0.8, { at: 1300 })], [
     rift("arch", "void", "center", 1.1, 1.4, 2400, { opensMs: 600 }),
     toss("coin", "center", "inward", 70, 1.3, 0.1, { at: 400, lasts: 1500, pull: 0, tint: "core" }),
