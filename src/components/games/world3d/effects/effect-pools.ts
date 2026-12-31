@@ -44,7 +44,7 @@ void main(){
 #endif
   vec3 tint=mix(vec3(1.),hue/max(max(hue.r,max(hue.g,hue.b)),.01),.75*thick); vec3 tone=mix(inner,under*tint*mix(.92,.62,thick),uLiquid.x*mix(1.,.8,thick));
   /// Барвник розходиться від середини пасмами; дзеркало й брижі лягають поверх, тож це досі вода.
-  if(uDye.a>0.){ float swirl=findRise(p.xz*2.1+vec2(sin(p.z*3.+uNow*.5),cos(p.x*3.-uNow*.4))*.22); float dyed=smoothstep(-.12,.16,smoothstep(.16,.75,life)*size*1.25-length(o.xz)+swirl*size*.75); tone=mix(tone,uDye.rgb*(air*(.7+.5*brim)+under*.35),dyed*.72); }
+  if(uDye.a>0.){ float swirl=findRise(p.xz*2.1+vec2(sin(p.z*3.+uNow*.5),cos(p.x*3.-uNow*.4))*.22); float dyed=smoothstep(-.12,.16,smoothstep(.16,.75,life)*size*1.25-length(o.xz)+swirl*size*.75); tone=mix(tone,uDye.rgb*(air*(.7+.5*brim)+under*.35),dyed*.55); }
   vec3 mirror=uFogNear*mix(.6,1.4,lit.a)+uFogSun*pow(max(dot(reflect(-eye,n),uSunWay),0.),60.)*6.*lit.a+lit.rgb*pow(max(dot(reflect(-eye,n),vec3(0.,1.,0.)),0.),4.)*.8; tone=mix(tone,mirror,min(skim,.4)); tone+=air*pow(max(dot(n,normalize(eye+vec3(.35,.8,.3))),0.),60.)*.55*(1.-brim*.8);
   vec2 cell=p.xz*17.+ripple*6.; vec2 id=floor(cell); vec2 dice=fract(sin(vec2(dot(id,vec2(12.9,78.2)),dot(id,vec2(39.3,11.1))))*43758.5); float beat=fract(dice.x+uNow*.5*(.5+dice.y)); float ball=length(fract(cell)-.5-(dice-.5)*.4); float ring=smoothstep(.08,0.,abs(ball-.32*beat))*step(.75-.6*uLiquid.y,dice.y)*(1.-smoothstep(.8,1.,beat))*uLiquid.y; tone+=(mix(uBody,vec3(1.),.45)*air*.8)*ring;
   tone+=liftGlow(mix(uBody,uCore,brim*.6+ring*.4)*uLiquid.z*(.25+.6*brim+.4*ring)); float solid=1.;

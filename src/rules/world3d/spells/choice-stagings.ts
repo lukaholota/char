@@ -297,8 +297,8 @@ export const DRUID_SIGNS: Readonly<Record<string, ChoiceStaging>> = {
   },
   fire: {
     steps: [
-      prop("log", "wood", "center", "ground", 0.8, 5600, { opensMs: 300 }),
-      lick("bright", "center", 4, 0.34, 0.09, 3000, { at: 800 }),
+      prop("log", "wood", "center", "ground", 0.8, 5600, { opensMs: 300, tint: "dark", trim: "edge" }),
+      lick("bright", "center", 6, 0.75, 0.2, 3400, { at: 800 }),
       lightUp("center", 1.8, 3.5, 3000, { at: 800 }),
       puff("murk", "center", 0.22, 1800, 600, { at: 3900, strength: 0.7, swirl: 1.2 }),
     ],
@@ -328,7 +328,7 @@ export const SMALL_WONDERS: Readonly<Record<string, ChoiceStaging>> = {
     sounds: [say("mist-in", "targets", 0.55, { at: 900 }), say("spark-gather", "targets", 0.4, { at: 2900 })],
   },
   flavor: {
-    steps: [OMEN("steam", "source", 4400, 1)],
+    steps: [OMEN("steam", "source", 4400, 1), puff("mist", "source", 0.8, 4400, 500, { at: 0, swirl: 1.6, strength: 0.6 })],
     sounds: [say("fire-embers", "source", 0.4), say("mist-in", "source", 0.3, { at: 1800 })],
   },
   mark: {
@@ -341,7 +341,7 @@ export const SMALL_WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   trinket: {
     steps: [
       burst("hand", "inward", 70, 0.9, { lasts: 1100, pull: 0.1, size: 0.025, tint: "core" }),
-      prop("bell", "metal", "hand", "palm", 0.22, 4700, { at: 700, opensMs: 1100, motion: "open", glow: 0.45 }),
+      prop("bell", "metal", "hand", "palm", 0.38, 4700, { lift: 0.3, at: 700, opensMs: 1100, motion: "open", glow: 0.45 }),
       lightUp("hand", 1.4, 2.5, 3600, { at: 700 }),
     ],
     sounds: [say("spark-gather", "source", 0.4), say("shield-glass", "source", 0.3, { at: 700 })],
@@ -351,7 +351,7 @@ export const SMALL_WONDERS: Readonly<Record<string, ChoiceStaging>> = {
 export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   voice: {
     steps: [
-      wind("ripple", "source", 4, 1.3, 0.11, 1900, { opensMs: 950, to: 0.92, turns: 3.6 }),
+      wind("ripple", "source", 4, 1.3, 0.3, 1900, { opensMs: 950, to: 0.92, turns: 3.6 }),
       ...[0, 350, 700].map((at) => toss("grain", "source", "fan", 80, 7, 0.06, { at, lasts: 1100, pull: 3, tint: "dark" })),
       ...[250, 600].map((at) => CRUMBS("center", at)),
       leave("dust", "center", 3, 2800, 300),
@@ -376,7 +376,7 @@ export const WONDERS: Readonly<Record<string, ChoiceStaging>> = {
   },
   sound: {
     steps: [
-      wind("ripple", "center", 5, 3, 0.13, 3200, { opensMs: 1200, to: 0.65, turns: 0 }),
+      wind("ripple", "center", 5, 3, 0.35, 3200, { opensMs: 1200, to: 0.65, turns: 0 }),
       ...[0, 1000].map((at) => toss("grain", "center", "rise", 40, 1.8, 0.06, { at, lasts: 700, pull: 12, tint: "dark" })),
       react("flinch", 0.9, 500, { at: 500, when: undefined }),
     ],

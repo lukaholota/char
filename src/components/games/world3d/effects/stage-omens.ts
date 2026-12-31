@@ -29,7 +29,7 @@ function flareFlames({ stage, show, step, when, lasts }: Omen) {
     .map(({ at: [x, y, z] }) => new Vector3(x / 1000, y / 1000, z / 1000))
     .filter((spot) => spot.distanceTo(origin) < step.meters);
   const eerie = { ...colors, core: new Color("#e8ffd0"), body: new Color("#2fe06a"), dark: new Color("#06451f") };
-  const waves = [{ at: 0, lasts: 0.9, height: 1.1, hues: colors }, { at: 0.95, lasts: lasts - 0.95, height: 0.85, hues: eerie }];
+  const waves = [{ at: 0, lasts: 0.9, height: 1.9, hues: colors }, { at: 0.95, lasts: lasts - 0.95, height: 1.5, hues: eerie }];
   for (const spot of lit.length ? lit : [show.findPalm()]) for (const wave of waves) {
     const bornAt = when + wave.at;
     for (let index = 0; index < 4; index += 1) {
@@ -38,7 +38,7 @@ function flareFlames({ stage, show, step, when, lasts }: Omen) {
       const tip = root.clone().add(new Vector3(between(roll, -0.15, 0.15), height, between(roll, -0.15, 0.15)));
       stage.flames.light({ from: root, to: tip, bornAt: bornAt + index * 0.06, travel: 0, lasts: wave.lasts - index * 0.06, width: height * TONGUE_GIRTH, seed: roll(), burns: "bright" }, wave.hues);
     }
-    stage.flash.add({ at: spot.clone(), color: wave.hues.body.clone(), strength: 2.4, meters: 5, bornAt, lasts: wave.lasts, rise: 0.15, reach: stage.flash.openReach });
+    stage.flash.add({ at: spot.clone(), color: wave.hues.body.clone(), strength: 3, meters: 6, bornAt, lasts: wave.lasts, rise: 0.15, reach: stage.flash.openReach });
   }
 }
 
@@ -109,10 +109,10 @@ function breatheSteam({ stage, show, when, lasts }: Omen) {
   let turn = 0;
   stage.follow({ until: when + lasts * 0.7, step: (now) => {
     if (now < next) return;
-    next = now + 0.04;
+    next = now + 0.018;
     turn += 0.55;
     const palm = show.findPalm();
-    stage.sparks.throw({ at: palm.clone().add(new Vector3(Math.cos(turn) * 0.16, 0.05, Math.sin(turn) * 0.16)), way: [Math.cos(turn + 1.6) * 0.3, between(roll, 0.55, 0.85), Math.sin(turn + 1.6) * 0.3], bornAt: now, lasts: 1.3, size: between(roll, 0.14, 0.26), pull: -0.3, limit: 2, seed: findWispSeed(roll), move: 0, glow: 2 }, turn % 2 < 1 ? colors.core : colors.body);
+    stage.sparks.throw({ at: palm.clone().add(new Vector3(Math.cos(turn) * 0.3, 0.6, Math.sin(turn) * 0.16)), way: [Math.cos(turn + 1.6) * 0.3, between(roll, 0.9, 1.4), Math.sin(turn + 1.6) * 0.3], bornAt: now, lasts: 1.3, size: between(roll, 0.14, 0.26), pull: -0.3, limit: 2, seed: findWispSeed(roll), move: 0, glow: 2 }, turn % 2 < 1 ? colors.core : colors.body);
   } });
 }
 

@@ -14,7 +14,7 @@ export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = 
     rift("round", "passage", "source", 1.9, 2.3, 4400, { at: 250, rise: 0.1, aside: -1.3, opensMs: 800 }),
     rift("round", "passage", "center", 1.9, 2.3, 3900, { at: 750, rise: 0.1, opensMs: 800 }),
     burst("center", "inward", 60, 3, { lasts: 900, pull: 0, tint: "core" }),
-    puff("mist", "source", 1.9, 4300, 900, { at: 500, swirl: 1.2, strength: 0.45 }), puff("mist", "center", 1.5, 3800, 900, { at: 1000, swirl: -1.2, strength: 0.45 }),
+    puff("mist", "source", 1.2, 4300, 900, { at: 500, swirl: 1.2, strength: 0.22 }), puff("mist", "center", 1.1, 3800, 900, { at: 1000, swirl: -1.2, strength: 0.22 }),
     lightUp("center", 2.2, 6, 1400, { at: 800 }),
   ]),
   "blade-of-disaster": withSounds(buildZone(paint("#d9dbe6", "#2b2c36", "#6c6f80", "#020203"), "blade-swing", [
