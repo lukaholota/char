@@ -33,7 +33,7 @@ const BEASTS: Record<string, Beast> = {
   "dire-worg": beast("HUGE", "direwolf", "worg", 1.6),
   "black-bear": beast("MEDIUM", "bear", "blackBear", 0.68),
   "brown-bear": beast("LARGE", "bear", "brownBear", 1),
-  "polar-bear": beast("LARGE", "bear", "polarBear", 1.08),
+  "polar-bear": beast("LARGE", "polarbear", "polarBear", 1.08),
   griffon: beast("LARGE", "griffon", "griffon", 1),
   rat: beast("TINY", "rat", "rat", 0.32),
   "giant-rat": beast("SMALL", "rat", "rat", 1.05),

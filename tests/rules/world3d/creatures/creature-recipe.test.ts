@@ -60,7 +60,7 @@ describe("моделі бестіарію", () => {
 
   it("ведмеді ділять одне тіло, а різняться забарвленням і зростом", () => {
     const bears = ["black-bear", "brown-bear", "polar-bear"].map((key) => findCreatureModel(key)!);
-    expect(bears.map(({ body }) => body)).toEqual(["bear", "bear", "bear"]);
+    expect(bears.map(({ body }) => body)).toEqual(["bear", "bear", "polarbear"]);
     expect(new Set(bears.map(({ dyes }) => dyes)).size).toBe(3);
     const [black, brown, polar] = bears.map(({ scale }) => scale);
     expect(black).toBeLessThan(brown);

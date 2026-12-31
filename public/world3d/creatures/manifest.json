@@ -328,6 +328,35 @@
    ]
   },
   {
+   "name": "polarbear",
+   "triangles": [
+    {
+     "b": 19266,
+     "c": 24000
+    },
+    {
+     "b": 5600,
+     "c": 7800
+    },
+    {
+     "b": 2700,
+     "c": 1120
+    }
+   ],
+   "files": [
+    {
+     "file": "polarbear.bin",
+     "bytes": 254712,
+     "sha256": "922b69263f73c19baaf4ab701dd14e1992c6e719de03132f819dfb3024ffe3a5"
+    },
+    {
+     "file": "polarbear-near.bin",
+     "bytes": 601727,
+     "sha256": "832baa04c785e368db0800d84554785e49a7c214c4e22391ddd7f2e84df1a8a1"
+    }
+   ]
+  },
+  {
    "name": "quasit",
    "triangles": [
     {

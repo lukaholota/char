@@ -13,6 +13,7 @@ export const BODIES = {
   drake: { title: "дракон", family: "quadruped", gives: ["head", "tail", "wings"], takes: ["head", "tail", "wings"] },
   spider: { title: "павук", family: "multileg", gives: [], takes: [] },
   bear: { title: "ведмідь", family: "quadruped", gives: [], takes: [] },
+  polarbear: { title: "білий ведмідь", family: "quadruped", gives: [], takes: [] },
   rat: { title: "щур", family: "quadruped", gives: [], takes: [] },
   snake: { title: "змія", family: "serpent", gives: [], takes: [] },
   ooze: { title: "слиз", family: "ooze", gives: [], takes: [] },

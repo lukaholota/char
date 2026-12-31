@@ -7,7 +7,7 @@ export const DYES = {
   frost: { main: "#c9cfd4", pale: "#f0f3f5", dark: "#7f8b98", warm: "#b4bcc6", leather: "#3a424c", horn: "#5b6470", eye: "#7fc4ee", gloss: 0.5, glow: 0.35 },
   brownBear: { main: "#5c3b23", pale: "#a8835a", dark: "#2b1b10", warm: "#916639", leather: "#1c1614", horn: "#a5937a", eye: "#4a2a12", gloss: 0.5, glow: 0.02 },
   blackBear: { main: "#242022", pale: "#4a4544", dark: "#0f0d0e", warm: "#a87f52", leather: "#141112", horn: "#4a433c", eye: "#4a2a12", gloss: 0.5, glow: 0.02 },
-  polarBear: { main: "#d6ceb8", pale: "#ece7d8", dark: "#aaa18a", warm: "#cbbf9f", leather: "#1b1819", horn: "#4a433c", eye: "#1c120c", gloss: 0.5, glow: 0.02 },
+  polarBear: { main: "#cdbf98", pale: "#eee6d0", dark: "#7d7258", warm: "#bfae85", leather: "#1b1819", horn: "#4a433c", eye: "#1c120c", gloss: 0.5, glow: 0.02 },
   worg: { main: "#3a322d", pale: "#75655a", dark: "#0f0d0d", warm: "#55301f", leather: "#171212", horn: "#1d1917", eye: "#d6432a", gloss: 0.5, glow: 0.25 },
   rat: { main: "#564c45", pale: "#9a8c7c", dark: "#1b1718", warm: "#66482f", leather: "#77605b", horn: "#bd9c66", eye: "#94130d", gloss: 0.55, glow: 0.2 },
   griffon: { main: "#77502d", pale: "#d5c4a2", dark: "#22160d", warm: "#7d4120", leather: "#b98021", horn: "#221d1a", eye: "#d28a0e", gloss: 0.45, glow: 0.08 },
