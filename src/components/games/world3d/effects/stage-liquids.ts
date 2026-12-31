@@ -86,12 +86,35 @@ function hangGlobe(stage: EffectStage, { roll, isCalm, colors }: EffectShow, ste
   }
 }
 
-/// Струмінь лишається в долоні, поки рука рухається.
-function streamFromHand(stage: EffectStage, { findPalm, from, origin, roll }: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+/// Де струмінь рветься на краплі, скільки їх капає на підлогу і як часто хлюпає там, куди він бʼє.
+const STREAM = { tears: 0.6, drips: 4, splashEvery: 0.32, splashWide: 2.4, splashSeconds: 0.45 };
+/// Струмінь лишається в долоні, поки рука рухається; далі тоншає, рветься на краплі й хлюпає об ціль.
+function streamFromHand(stage: EffectStage, show: EffectShow, step: LiquidStep, look: Look, { at, when }: Place) {
+  const { findPalm, from, origin, roll, isCalm } = show;
   const to = step.place === "targets" ? findBodySpot(stage, at, step.on) : stage.findFloor(at);
-  const lasts = step.lasts / 1000;
-  const flows = Array.from({ length: step.amount }, () => stage.liquids.pour({ ...look, body: "stream", at: from, to: to.clone().add(new Vector3(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(step.radius * 2)), bornAt: when, lasts, opens: step.opensMs / 1000, size: step.size, lift: from.distanceTo(to) * 0.09, seed: roll() }));
+  const [lasts, opens, far] = [step.lasts / 1000, step.opensMs / 1000, from.distanceTo(to)];
+  const flows = Array.from({ length: step.amount }, () => {
+    const flow = { ...look, at: from, to: to.clone().add(new Vector3(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(step.radius * 2)), bornAt: when, lasts, opens, size: step.size, lift: far * 0.09, tears: STREAM.tears * (0.85 + roll() * 0.3) };
+    if (!isCalm) dripFrom(stage, show, flow);
+    return (["stream", "beads", "beads"] as const).map((body) => stage.liquids.pour({ ...flow, body, seed: roll() }));
+  }).flat();
   stage.follow({ until: when + lasts, step: () => { stage.findActor(origin)?.figure.offerPalm?.(); const palm = findPalm(); flows.forEach((index) => stage.liquids.move(index, "iFrom", palm.x, palm.y, palm.z)); } });
+  for (let lands = opens; lands < (isCalm ? opens + 0.01 : lasts - 0.1); lands += STREAM.splashEvery) splash(stage, show, { ...step, amount: 1, radius: 0, size: step.size * STREAM.splashWide * (0.8 + roll() * 0.5), lasts: STREAM.splashSeconds * 1000 }, look, { at: to, when: when + lands });
+}
+
+/// Важке відстає від струменя, падає прямовисно і бризкає на підлозі.
+function dripFrom(stage: EffectStage, { roll }: EffectShow, flow: Omit<Liquid, "body" | "seed">) {
+  for (let index = 0; index < STREAM.drips; index += 1) {
+    const share = 0.15 + ((index + roll()) / STREAM.drips) * 0.75;
+    const spot = flow.at.clone().lerp(flow.to, share);
+    spot.y += 4 * share * (1 - share) * flow.lift;
+    const drift = flow.to.clone().sub(flow.at).setY(0).normalize().multiplyScalar(0.4 + roll());
+    const falls = Math.sqrt(Math.max(spot.y - stage.findFloor(spot).y, 0.05) / 4.9);
+    const bornAt = flow.bornAt + flow.opens * share + roll() * (flow.lasts - flow.opens);
+    const size = flow.size * (0.3 + roll() * 0.3);
+    stage.liquids.pour({ ...flow, body: "drop", at: spot, to: drift, bornAt, lasts: falls, size, seed: roll() });
+    stage.liquids.pour({ ...flow, body: "crown", at: stage.findFloor(spot.clone().addScaledVector(drift, falls)), to: UP, bornAt: bornAt + falls, lasts: 0.35, size: size * 2.2, seed: roll() });
+  }
 }
 
 /// Патьоки йдуть по грудях, спині й боках від частини тіла вниз.
