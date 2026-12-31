@@ -145,7 +145,10 @@ function growStack(stage: EffectStage, show: EffectShow, step: CrystalsStep, cou
   }
 }
 
-const listWallColumns = (length: number, spacing: number) => Array.from({ length: Math.round(length / spacing) + 1 }, (_, index, all): [number, number] => [(index / (all.length - 1) - 0.5) * length, 0]);
+const listWallColumns = (length: number, spacing: number) => {
+  const gaps = Math.round(length / spacing);
+  return Array.from({ length: gaps + 1 }, (_, index): [number, number] => [(index / gaps - 0.5) * length, 0]);
+};
 
 const listPillarColumns = (radius: number) => [0, 1, 2].map((index): [number, number] => [Math.cos(index * 2.1) * radius, Math.sin(index * 2.1) * radius]);
 

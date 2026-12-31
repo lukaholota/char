@@ -11,9 +11,11 @@ const withSounds = (shown: EffectPresentation, ...sounds: readonly EffectSound[]
 
 export const PLACES_HIGH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "arcane-gate": buildZone(paint("#e8fbff", "#4aa8ec", "#4a34a8", "#08102c"), "weave-hold", [
-    prop("lens", "glass", "center", "body", 2, 4200, { at: 250, count: 2, radius: 1.5, turn: 0.35, motion: "open", opensMs: 700, tint: "body", trim: "edge", glow: 1, ends: "break" }),
-    burst("center", "inward", 60, 3, { lasts: 900, pull: 0, tint: "core" }), burst("center", "swirl", 50, 2.6, { at: 700, lasts: 2600, pull: -0.2, tint: "core" }),
-    puff("glow", "center", 2, 1500, 500, { at: 400, swirl: 1.6, strength: 0.3 }), leave("light", "center", 2.4, 4000, 700), lightUp("center", 3, 7, 1400, { at: 500 }),
+    rift("round", "passage", "source", 1.9, 2.3, 4400, { at: 250, rise: 0.1, aside: -1.3, opensMs: 800 }),
+    rift("round", "passage", "center", 1.9, 2.3, 3900, { at: 750, rise: 0.1, opensMs: 800 }),
+    burst("center", "inward", 60, 3, { lasts: 900, pull: 0, tint: "core" }),
+    puff("mist", "source", 1.9, 4300, 900, { at: 500, swirl: 1.2, strength: 0.45 }), puff("mist", "center", 1.5, 3800, 900, { at: 1000, swirl: -1.2, strength: 0.45 }),
+    lightUp("center", 2.2, 6, 1400, { at: 800 }),
   ]),
   "blade-of-disaster": withSounds(buildZone(paint("#d9dbe6", "#2b2c36", "#6c6f80", "#020203"), "blade-swing", [
     puff("murk", "center", 0.8, 3600, 300, { strength: 0.6, swirl: -2 }), toss("grain", "center", "inward", 70, 2, 0.04, { lasts: 1000, pull: 0, tint: "dark" }),

@@ -87,7 +87,7 @@ const LOOKS: Readonly<Record<string, Readonly<Record<string, ChoiceLook>>>> = {
   "control-winds": { gusts: show("air", "fan", "mist-out"), downdraft: show("steel", "fall", "blunt-hit"), updraft: show("pearl", "rise", "mist-in") },
   "gust": stageEach({ creature: show("air", "fan", "blunt-hit"), object: show("stone", "out", "blunt-hit"), harmless: show("leaf", "swirl", "mist-out") }, GUSTS),
   "control-flames": { spread: show("flame", "out", "fire-hit"), douse: show("smoke", "drift", "mist-out", { cloud: "murk" }), recolor: show("violet", "rise", "weave-hum"), images: show("amber", "swirl", "weave-hum") },
-  "shape-water": stageEach({ flow: show("water", "fan", "mist-out"), forms: show("blue", "swirl", "weave-hum"), recolor: show("water", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) }, SHAPED_WATER),
+  "shape-water": stageEach({ flow: show("water", "fan", "mist-out"), forms: show("blue", "swirl", "weave-hum"), recolor: show("pearl", "drift", "mist-in"), freeze: show("ice", "pull", "frost-hit", { cloud: "frost" }) }, SHAPED_WATER),
   "mold-earth": { move: show("soil", "out", "blunt-hit"), pattern: show("soil", "swirl", "weave-hum"), terrain: show("stone", "fall", "blunt-hit") },
   "druidcraft": stageEach({ weather: show("air", "swirl", "mist-out"), bloom: show("bloom", "drift", "heal-breath"), nature: show("leaf", "fall", "step-grass"), fire: show("flame", "rise", "fire-hit") }, DRUID_SIGNS),
   "prestidigitation": stageEach({ sensory: show("gold", "out", "arcane-hit"), fire: show("flame", "rise", "fire-hit"), clean: show("soil", "swirl", "mist-in"), flavor: show("bloom", "drift", "heal-breath"), mark: show("blue", "pull", "weave-hum"), trinket: show("steel", "fall", "shield-glass") }, SMALL_WONDERS),

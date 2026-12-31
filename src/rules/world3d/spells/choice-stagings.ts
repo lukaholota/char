@@ -1,7 +1,7 @@
 import type { EffectPresentation, EffectStep } from "./effect-steps";
 import type { SymbolGlyph } from "./sign-forms";
 import { listSymbolUnfolding } from "./portions/zones-and-blasts-high";
-import { build, burst, creep, double, drape, fly, fume, gather, grow, leave, lick, lightUp, limb, overgrow, pour, prop, puff, react, say, swarm, thread, toss, wind } from "./presentation-parts";
+import { burst, creep, double, fly, fume, gather, grow, leave, lick, lightUp, limb, overgrow, pour, prop, puff, react, say, swarm, thread, toss, wind } from "./presentation-parts";
 
 /// Власні кроки й звуки варіанта, коли вибір змінює саму подію, а не лише барву.
 export type ChoiceStaging = Pick<EffectPresentation, "steps" | "sounds">;
