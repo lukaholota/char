@@ -2,6 +2,7 @@ import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Scene, Quaternio
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EffectStage, type EffectBase, type EffectShow } from "@/components/games/world3d/effects/effect-stage";
 import { stageStep } from "@/components/games/world3d/effects/stage-steps";
+import { growWorm } from "@/components/games/world3d/effects/worm-body";
 import { createSharedUniforms } from "@/components/games/world3d/world-material";
 import { FLASH_SECONDS } from "@/rules/world3d/combat/impacts";
 import type { BodyStep, DoubleStep, EffectStep, LiquidStep, RiftStep, SignStep, StructureStep, ThreadStep } from "@/rules/world3d/spells/effect-steps";
@@ -20,7 +21,7 @@ const RIFTS: [RiftStep["shape"], RiftStep["inside"]][] = [["slit", "void"], ["ro
 const BUILDINGS: StructureStep["form"][] = ["wall", "tower", "fort", "dome", "door", "cage", "temple", "keep"];
 /// Око ліпиться в коді, тож тіло перевіряється без моделей із мережі.
 const BODIES: BodyStep["matter"][] = ["hide", "stone", "plates", "fire", "smoke", "spirit", "veil"];
-const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad"] as const;
+const GROWN = ["tentacles", "horse", "sword", "skeleton", "golem", "flame", "shade", "dryad", "worm"] as const;
 const BODY_LASTS = 2400;
 const PALETTE = { core: "#ffffff", body: "#aa3322", edge: "#662211", dark: "#110000" };
 
@@ -115,6 +116,30 @@ it("смуга сонця йде за долонею, поки рука прос
   const ray = stage.volumes.meshes.find(({ visible }) => visible)!;
   expect(ray.position.toArray()).toEqual([3, 1.5, 0]);
   expect(actors[0].figure.offerPalm).toHaveBeenCalled();
+});
+
+it("петлі стягуються по ширині рук, а спереду сплюснуті до грудей", () => {
+  const { stage, show, actors } = openShow(false, true);
+  const joints: Record<string, [number, number, number]> = { spine_03: [0, 1.3, 0], upperarm: [0.2, 1.4, 0], lowerarm: [0.24, 1.1, 0], hand: [0.24, 0.85, 0.05] };
+  const { spot, figure } = actors[1];
+  const findJoint = (name: string) => { const [x, y, z] = joints[name.replace(/_[lr]$/, "")] ?? [0, 1, 0]; return { spot: spot.clone().add(new Vector3(name.endsWith("_r") ? -x : x, y, z)), turn: new Quaternion() }; };
+  Object.assign(figure, { findJoint });
+  stage.clock.keepUntil(1);
+  stage.stageShow(() => stageStep(stage, show, { ...thread("rings", "targets", 1, 0.03, LASTS, { radius: 0.9 }), place: "targets" }));
+  stage.update(0.12);
+  stage.update(FRAME);
+  const read = (name: string) => [...stage.threads.meshes[0].geometry.getAttribute(name).array.slice(0, 4)];
+  expect(read("iLook")[1]).toBeGreaterThan(0.24);
+  expect(read("iLook")[1]).toBeLessThan(0.33);
+  expect(read("iCore")[3]).toBeGreaterThan(0.25);
+  stage.dispose();
+});
+
+it("пащу хробака не затягує перетинка", () => {
+  const { corners } = growWorm();
+  const faces = Array.from({ length: corners.length / 3 }, (_, at) => corners.slice(at * 3, at * 3 + 3).map(({ spot }) => spot)).filter((face) => face.every(({ y }) => y > 0.9));
+  const longest = Math.max(...faces.flatMap(([a, b, c]) => [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)]));
+  expect(longest).toBeLessThan(0.09);
 });
 
 it("здриг від чар не запалює спалах удару вдруге", () => {

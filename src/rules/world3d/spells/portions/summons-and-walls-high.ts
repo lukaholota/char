@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { thread, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe } from "../presentation-parts";
+import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import { thread, buildArrival, buildFan, buildZone, burst, double, drape, pour, prop, gather, leave, lightUp, onHit, paint, present, puff, say, spray, toss, limb, rift, summon, react, lick, plate, build, grow, inscribe, figure, overgrow } from "../presentation-parts";
 
 const PLUMAGE = paint("#fff7d6", "#ffe8b4", "#d99a18", "#5c4410");
 const CLAY = paint("#f3c9a0", "#c47a4a", "#8a4a2c", "#3a2014");
