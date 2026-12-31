@@ -4,6 +4,7 @@ import { loadCreatureMold, type CreatureFacts } from "../creatures/creature-pack
 import { loadHeroCore, type HeroCore } from "../hero/hero-library";
 import { growHorse, growSkeleton, growSword, growTentacles, growWings, sumNormals, type Corner, type GrownBody } from "./grown-bodies";
 import { growDryad, growFlame, growGolem, growShade } from "./risen-bodies";
+import { growWorm } from "./worm-body";
 
 /// Тіло, порізане на шматки: aPiece — осередок шматка в позі спокою та його випадкове число.
 export type BodyMold = { facts: CreatureFacts; shape: BufferGeometry };
@@ -42,7 +43,7 @@ export class BodyShapes {
   }
 }
 
-const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, wings: growWings };
+const GROWN: Partial<Record<BodyStep["form"], () => GrownBody>> = { tentacles: growTentacles, horse: growHorse, sword: growSword, skeleton: growSkeleton, golem: growGolem, flame: growFlame, shade: growShade, dryad: growDryad, worm: growWorm, wings: growWings };
 
 async function buildMold(form: BodyStep["form"], quality: Quality, signal: AbortSignal): Promise<BodyMold> {
   const grown = GROWN[form]?.();

@@ -29,8 +29,9 @@ export function pourLiquid(stage: EffectStage, show: EffectShow, step: LiquidSte
     if (step.form === "pool") spillPools(stage, show, step, look, spot);
     else if (step.form === "bubble") stage.liquids.pour({ ...base, body: "bubble", at: findBodySpot(stage, spot.at, step.on), to: UP, bornAt: spot.when, seed: show.roll() });
     else if (step.form === "globe") hangGlobe(stage, show, step, look, spot);
-    else if (step.form === "whirlpool") stage.whirlpools.spin({ ...base, colors: show.colors, at: stage.findFloor(spot.at), bornAt: spot.when, radius: step.size, deep: step.lift ?? 0.6, seed: show.roll(), isCalm: show.isCalm });
     else if (step.form === "breaker" || step.form === "roller") raiseBreakers(stage, show, step, look, spot);
+    else if (step.form === "whirlpool") stage.whirlpools.spin({ ...base, colors: show.colors, at: stage.findFloor(spot.at), bornAt: spot.when, radius: step.size, deep: step.lift ?? 0.6, seed: show.roll(), isCalm: show.isCalm });
+    else if (step.form === "mire") stage.mires.soften({ colors: show.colors, at: stage.findFloor(spot.at), bornAt: spot.when, radius: step.size, deep: step.lift ?? 0.18, lasts, opens, seed: show.roll(), isCalm: show.isCalm });
     else if (step.form === "crown") splash(stage, show, step, look, spot);
     else if (step.form === "stream") streamFromHand(stage, show, step, look, spot);
     else if (step.form === "jets") listAround(step.amount, (turn) => {

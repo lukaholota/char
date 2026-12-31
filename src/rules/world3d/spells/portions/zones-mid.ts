@@ -10,11 +10,11 @@ const DAYBREAK = paint("#fff4d8", "#ffc878", "#f0903c", "#6a4a2a");
 const SEAM = paint("#e6e0ff", "#7f9cff", "#5a3fb0", "#140f30");
 const SWARM = paint("#9a8a52", "#46391a", "#2a2210", "#0a0803");
 const SPEARS = paint("#ffffff", "#fff0b0", "#b98cff", "#3a2c60");
-const WHIRLPOOL = paint("#effcff", "#3fb6c8", "#17627a", "#051a26");
+const WHIRLPOOL = paint("#c6cecd", "#52636a", "#2a3b42", "#0a1216");
 const NERVE = paint("#d9d4a8", "#9c9860", "#6e6a3a", "#2c2a18");
 const SICKLY = paint("#f1ffc4", "#b7e04a", "#5f8a1c", "#26330c");
 const TEMPEST = paint("#eef4ff", "#a9bcd8", "#5c6f94", "#28324a");
-const BEDROCK = paint("#e4e6ea", "#7d8088", "#6b4a30", "#21180f");
+const BEDROCK = paint("#e4e6ea", "#7d8088", "#5f4a36", "#1e1811");
 const GLOBE = paint("#e2f6f6", "#66b4c8", "#236078", "#0a2432");
 const WILDS = paint("#e6f0b0", "#6f9a3a", "#6e4a28", "#1c1a0c");
 
@@ -49,9 +49,9 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("center", 1.2, 6, 1800),
   ]),
   "control-winds": buildZone(CURRENT, "blade-swing", [
-    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.42 }),
-    swarm("debris", "center", 260, 0.04, 2600, { at: 300, course: "pass", meters: 3.4, height: 2.2, tint: "body", trim: "edge" }),
-    swarm("leaf", "center", 60, 0.12, 2800, { at: 1700, course: "pass", meters: 3, height: 1.8, tint: "dark", trim: "body" }),
+    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.3 }),
+    ...[250, 1500, 2700].map((at) => swarm("leaf", "center", 130, 0.12, 2300, { at, course: "pass", meters: 3.6, height: 2.2, tint: "dark", trim: "edge" })),
+    ...[600, 2100].map((at) => swarm("debris", "center", 300, 0.05, 2600, { at, course: "pass", meters: 3.4, height: 2, tint: "body", trim: "edge" })),
     leave("blown", "center", 4.5, 4600, 1200),
     react("flinch", 0.4, 300, { at: 700 }),
   ]),
@@ -91,19 +91,16 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     swarm("insect", "center", 2000, 0.1, 5200, { whirls: 3, height: 2.6, tint: "dark", trim: "core", opensMs: 900 }),
   ]),
   "jallarzis-storm-of-radiance": buildZone(SPEARS, "radiant-hit", [
-    puff("pillar", "targets", 0.45, 3800, 240, { from: "start", strength: 0.75, swirl: 0 }),
-    puff("glow", "center", null, 4400, 900, { strength: 0.1, swirl: 3 }),
-    ...[0, 650, 1300, 1950].map((at) => burst("center", "swirl", 50, 0.2, { at, lasts: 1100, pull: 9, size: 0.08, tint: "core" })),
-    ...drawFigures("star", [[-1.3, 0.3], [1.1, -0.8], [0.2, 1.3], [-0.4, -1.2], [1.5, 0.8]], 0.4, 1500, { stands: "floor", motion: "drop", tint: "body" }, 320),
-    circle("sigil", "center", 2.2, 6, 2, 4400),
-    onHit({ kind: "slash", from: "start", at: 150, lasts: 900, form: "shaft", size: 0.9 }),
-    ...[200, 1100, 2000].map((at): EffectStep => ({ ...lightUp("center", 2.2, 6, 220), at })),
+    puff("shaft", "center", null, 4800, 420, { form: "storm", tall: 12, strength: 1.6, swirl: 0 }),
+    ...[580, 1980, 3380].map((at) => lightUp("center", 1.8, 6, 260, { at })),
+    react("flinch", 0.5, 300, { at: 580 }),
   ]),
   maelstrom: buildZone(WHIRLPOOL, "step-puddle", [
-    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.55, foam: 0.9 }),
+    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.48, opensMs: 1300, clear: 0.5, foam: 0.7 }),
     ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
     burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
     react("shake", 0.6, 2000, { at: 900 }),
+    react("sink", 0.5, 3800, { at: 900, when: undefined }),
   ]),
   "nerve-gas": buildZone(NERVE, "acid-hit", [
     fume("center", null, 1.9, 5600),
@@ -129,11 +126,10 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     onHit({ kind: "slash", from: "impact", at: 1250, lasts: 800, form: "arcs", size: 0.8 }),
   ]),
   "transmute-rock": buildZone(BEDROCK, "heavy-thump", [
-    { kind: "crystals", from: "impact", at: 0, lasts: 3400, opensMs: 600, amount: 36, size: 1.6, matter: "stone" },
-    ...drawFigures("gem", [[-1.8, 0], [1.8, 0.4], [0, 1.8]], 0.8, 2200, { stands: "floor", motion: "shatter", tint: "body" }),
-    leave("slick", "center", null, 6000, 1900),
-    puff("murk", "center", 2.6, 3200, 1100, { at: 1300, strength: 0.35, swirl: 0.3 }),
-    ...drawFigures("wave", [[-1.2, -0.4], [1.2, 0.4]], 0.9, 3000, { at: 1600, stands: "floor", motion: "close", tint: "body" }, 200),
+    react("shake", 0.4, 900),
+    pour("mire", "center", 1, 5.4, 5800, { lift: 0.18, opensMs: 2200 }),
+    toss("grain", "center", "rise", 60, 4.2, 0.06, { lasts: 900, pull: 5, tint: "body" }),
+    react("sink", 0.38, 3900, { at: 900, when: undefined }),
   ]),
   "watery-sphere": buildZone(GLOBE, "weave-hum", [
     pour("crown", "center", 1, 0.6, 800, { clear: 0.7, foam: 0.5 }),
