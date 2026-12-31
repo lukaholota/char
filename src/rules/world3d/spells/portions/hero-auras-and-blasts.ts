@@ -72,8 +72,8 @@ export const HERO_AURAS_AND_BLASTS_SPELLS: Readonly<Record<string, EffectPresent
     leave("light", "center", 2.7, 4200, 900),
   ], [say("weave-hold", "center", 0.6), say("shield-glass", "center", 0.5, { at: 700 })], 240),
   "pass-without-trace": present("aura", TRACKS, [
-    overgrow("whole", "body", 0.35, 2800, { place: "source", at: 200, glow: 0, opensMs: 900 }),
-    onHit(overgrow("whole", "body", 0.35, 2600, { at: 600, glow: 0, opensMs: 900 })),
+    overgrow("whole", "body", 0.35, 2800, { place: "source", at: 200, glow: 0, opensMs: 900, matter: "skin" }),
+    onHit(overgrow("whole", "body", 0.35, 2600, { at: 600, glow: 0, opensMs: 900, matter: "skin" })),
     puff("murk", "source", 1.3, 2600, 900, { strength: 0.35, swirl: 0.6 }),
     onHit(puff("murk", "targets", 1.1, 2400, 900, { strength: 0.3, swirl: -0.6 })),
     wind("front", "source", 2, 3.2, 0.4, 2600, { at: 700, to: 1, tint: "body", opensMs: 900 }),

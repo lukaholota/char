@@ -32,22 +32,24 @@ const MUSHROOMS = [[0, -2.3, 0.5, 0.7, 3], [500, 2.1, -1.3, -1.3, 2], [1000, 1.1
 /// Заряди світляних списів: коли, скільки, як далеко від середини й завдовжки.
 const SPEARFALL = [[0, 3, 1.1, 2], [450, 3, 2.4, 1.8], [900, 1, 0, 2], [1500, 4, 2.1, 1.9], [2200, 2, 1.6, 2], [2900, 3, 2.5, 1.8]] as const;
 const PULSES = [500, 950, 1900, 2250, 3200, 3600] as const;
-const FALL_MS = 480;
+const FALL_MS = 420;
 /// Момент, кількість, радіус і довжина крапель кожного заряду дощу.
-const STREAKS = [[0, 9, 2.2, 0.55], [260, 5, 1, 0.45], [520, 12, 2.5, 0.6], [900, 7, 1.6, 0.5], [1300, 11, 2.3, 0.65], [1700, 4, 0.6, 0.4], [2100, 13, 2.45, 0.55], [2500, 8, 1.9, 0.6]] as const;
+const DROP_MS = 900;
+const DROPS = Array.from({ length: 32 }, (_, index) => ({ at: index * 100, radius: 0.2 + 2.3 * Math.sqrt((index * 0.618) % 1), size: 0.22 + 0.16 * ((index * 0.414) % 1) }));
+const SPLASHES = [600, 1400, 2200, 3000] as const;
 /// Момент, кількість і радіус сплесків там, де краплі дістали землі.
-const PITS = [[450, 3, 1.1], [950, 5, 2.6], [1500, 4, 1.8], [2200, 7, 3.2]] as const;
 const drawVortex = (place: "center" | "targets", turn: 1 | -1, lasts: number, at = 0): EffectStep => ({ kind: "vortex", from: "impact", at, lasts, place, turn });
 
 export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "acid-rain": buildZone(DOWNPOUR, "acid-hit", [
-    drape("murk", "plate", "center", 5, 5, 5000, { rise: 3.2, tint: "dark", trim: "edge", opacity: 0.3 }),
-    ...STREAKS.map(([at, count, radius, size]) => prop("thorn", "glass", "center", "ground", size * 2, FALL_MS + 420, { at, count, radius, tall: 1.6, turns: 0.1, isCrossed: true, points: "down", motion: "fall", ends: "break", tint: "body", trim: "core", glow: 0.9, opensMs: FALL_MS })),
-    ...PITS.map(([at, count, radius]) => pour("crown", "center", count, 0.35, 900, { at, radius, foam: 0.7, clear: 0.2 })),
-    pour("pool", "targets", 1, 0.7, 3600, { at: 700, foam: 1, clear: 0.2, opensMs: 800 }),
-    ...[600, 1400, 2200, 3000].map((at) => toss("grain", "center", "rise", 34, 0.15, 0.07, { at, lasts: 1100, pull: -0.3, tint: "core" })),
-    puff("mist", "center", 2.4, 3000, 1200, { at: 900, strength: 0.1, swirl: 0.2 }),
-    leave("scorch", "center", 3, 5000, 900),
+    ...DROPS.map(({ at, radius, size }) => prop("thorn", "glass", "center", "ground", size, DROP_MS, { at, count: 4, radius, points: "down", motion: "fall", ends: "break", tint: "body", trim: "core", glow: 0.9, opensMs: FALL_MS })),
+    ...SPLASHES.map((at) => onHit(burst("targets", "fan", 14, 1.4, { at, lasts: 500, pull: 6, size: 0.022, tint: "core" }))),
+    ...SPLASHES.map((at) => toss("grain", "center", "rise", 34, 0.15, 0.05, { at, lasts: 900, pull: -0.3, tint: "core" })),
+    onHit(puff("mist", "targets", 0.9, 3200, 900, { at: 600, strength: 0.28, swirl: 0.2 })),
+    puff("mist", "center", 2.6, 3200, 1200, { at: 900, strength: 0.14, swirl: 0.2 }),
+    onHit(overgrow("islands", "body", 0.35, 2800, { at: 900, glow: 0.5, opensMs: 1100 })),
+    leave("slick", "center", 3, 5000, 1800),
+    leave("scorch", "center", 2.4, 4600, 2400),
     react("flinch", 0.5, 300, { at: 900 }),
   ]),
   confusion: buildZone(BEWILDER, "psychic-hit", [
