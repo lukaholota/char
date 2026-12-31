@@ -1,8 +1,8 @@
 import type { EffectPresentation, PropStep, VeilStep } from "../effect-steps";
 import { burst, cast, circle, enchant, figure, gather, leave, lightUp, onHit, paint, pour, present, puff, say, speak, toss, double, lick, limb, overgrow, prop, react, thread, drape } from "../presentation-parts";
 
-const placeEyes = (matter: PropStep["matter"], place: PropStep["place"], at: number, lasts: number, tint: PropStep["tint"], size = 0.065, forward = 0.12) =>
-  [0.36, -0.36].map((turn) => prop("orb", matter, place, "brow", size, lasts, { at, radius: forward, lift: -0.085, turn, motion: "open", opensMs: 250, tint, trim: tint, glow: matter === "light" ? 1 : 0 }));
+const placeEyes = (matter: PropStep["matter"], place: PropStep["place"], at: number, lasts: number, tint: PropStep["tint"]) =>
+  [0.36, -0.36].map((turn) => prop("orb", matter, place, "brow", 0.06, lasts, { at, radius: 0.095, lift: -0.085, turn, motion: "open", opensMs: 250, tint, trim: tint, glow: matter === "light" ? 0.45 : 0 }));
 const coat = (lasts: number, kind?: VeilStep["coat"], at = 0): VeilStep => ({ kind: "veil", from: "impact", at, lasts, coat: kind });
 
 export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
@@ -28,7 +28,6 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     ...placeEyes("bone", "source", 200, 1100, "core"),
     ...(["source", "targets"] as const).flatMap((place) => [
       ...placeEyes("light", place, 1000, 2100, "body"),
-      ...placeEyes("shadow", place, 1100, 2000, "dark", 0.06, 0.155),
     ]),
   ], [cast("weave-hum", 0.45), say("mist-in", "source", 0.45, { at: 850 })]),
 
@@ -43,7 +42,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
   ceremony: enchant(paint("#fffdf0", "#ffc848", "#5f8c34", "#3a3410"), [cast("weave-hum", 0.45), say("heal-breath", "targets", 0.4)], [
     ...(["source", "targets"] as const).flatMap((place) => [
-      puff("pillar", place, 1.2, 3400, 180, { from: "start", strength: 0.3, swirl: 0 }),
+      puff("pillar", place, 0.6, 3400, 180, { from: "start", strength: 0.12, swirl: 0 }),
       toss("leaf", place, "rise", 16, 1.4, 0.07, { tint: "edge", lasts: 3000, pull: 0.9 }),
     ]),
     lightUp("targets", 1.3, 3, 900, { at: 600 }),
@@ -137,8 +136,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
   "protection-from-energy": present("ward", paint("#ffffff", "#c8e860", "#6a8c20", "#1c240a"), [
     gather(0.15, 14),
     overgrow("whole", "body", 0.3, 2800, { course: "up", opensMs: 600, glow: 0.9 }),
-    burst("targets", "inward", 60, 4, { at: 800, lasts: 500, pull: 0, size: 0.06, tint: "core" }),
-    toss("shard", "targets", "swirl", 34, 1.6, 0.06, { at: 1200, lasts: 700, pull: 0, tint: "core" }),
+    burst("targets", "inward", 60, 4, { at: 800, lasts: 500, pull: 0, size: 0.028, tint: "body" }),
     react("flinch", 0.3, 300, { at: 1200 }),
     lightUp("targets", 1.8, 3, 350, { at: 1200 }),
     toss("grain", "targets", "fan", 40, 1.6, 0.05, { at: 1600, lasts: 1200, pull: 9, tint: "body" }),
@@ -147,9 +145,8 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
   "protection-from-poison": enchant(paint("#f4ffff", "#3c6a14", "#4f9a1c", "#0c3038"), [cast("heal-breath", 0.45), say("acid-hit", "targets", 0.25, { at: 900 })], [
     pour("stream", "targets", 1, 0.05, 1300, { opensMs: 350, clear: 0.9, foam: 0.3, glow: 0.3 }),
-    pour("runs", "targets", 10, 0.022, 2200, { at: 900, opensMs: 600, clear: 0.05 }),
+    pour("runs", "targets", 10, 0.012, 2200, { at: 900, opensMs: 600, clear: 0.05 }),
     toss("grain", "targets", "fan", 30, 0.8, 0.05, { at: 1500, lasts: 1300, pull: 7, tint: "body" }),
-    { ...pour("pool", "targets", 1, 0.4, 1700, { opensMs: 600, clear: 0.1 }), at: 1600 },
   ]),
 
   "purge-contamination": enchant(paint("#ffffff", "#d8f0ff", "#c040b0", "#2a0c28"), [cast("frost-gather", 0.35), say("ice-settle", "targets", 0.55, { at: 400 })], [
@@ -159,8 +156,8 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     puff("glow", "targets", 0.8, 1800, 600, { strength: 0.3 }),
   ]),
 
-  "remove-curse": enchant(paint("#fff6e0", "#2a1a22", "#ffc860", "#0a0408"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 950 })], [
-    overgrow("whole", "body", 1, 1700, { matter: "stone", opensMs: 350, glow: 0.5 }),
+  "remove-curse": enchant(paint("#fff2c8", "#2a1a22", "#4a3038", "#0a0408"), [cast("weave-cut", 0.5), say("shield-glass", "targets", 0.55, { at: 950 })], [
+    overgrow("whole", "body", 1, 1700, { matter: "stone", opensMs: 350, glow: 0.15 }),
     overgrow("veins", "body", 0.6, 1600, { at: 500, opensMs: 500, glow: 1 }),
     lightUp("targets", 1.8, 3, 700, { at: 900 }),
     toss("shard", "targets", "ball", 22, 1.8, 0.12, { at: 1350, tint: "dark", pull: 9, lasts: 1200 }),
@@ -178,7 +175,7 @@ export const TOUCH_SPELLS: Readonly<Record<string, EffectPresentation>> = {
 
   revivify: present("touch", paint("#fffdf0", "#ffd070", "#e8602c", "#4a1810"), [
     gather(0.1, 8, 500),
-    puff("glow", "targets", 0.3, 900, 300, { strength: 0.35, swirl: 0 }),
+    puff("glow", "targets", 0.3, 1200, 300, { strength: 0.45, swirl: 0 }),
     puff("glow", "targets", 0.7, 1300, 150, { at: 800, strength: 0.8, swirl: 0 }),
     { ...lightUp("targets", 3.2, 6, 450), at: 800 },
     burst("targets", "ball", 34, 3, { at: 800, lasts: 600, tint: "body" }),
