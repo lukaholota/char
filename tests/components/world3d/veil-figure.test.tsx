@@ -84,6 +84,7 @@ describe("зміна на поверхні тіла", () => {
     [{ pattern: "whole", on: "body", matter: "stone" }, 3],
     [{ pattern: "islands", on: "body" }, 6],
     [{ pattern: "blindfold", on: "body" }, 7],
+    [{ pattern: "scales", on: "body" }, 8],
   ] as const)("%o малюється своїм малюнком", (look, paint) => {
     const root = new Group().add(buildLevel());
     const skin = new VeilFigure(root, 0, 1.8, PALETTE, undefined, { step: { course: "spots", cover: 1, glow: 0, ...look }, seed: 0, isCalm: false, uniforms: {} });
