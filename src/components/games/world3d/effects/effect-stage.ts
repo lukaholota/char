@@ -126,7 +126,7 @@ export class EffectStage {
     this.crystals = new EffectCrystals(this.clock, shared, this.depth, this.noise);
     this.flames = new EffectFlames(this.clock, shared, this.depth, this.noise);
     this.plants = new EffectPlants(this.clock, shared, this.depth, this.noise);
-    this.surfaces = new EffectSurfaces(this.clock, shared, this.noise, base.isCalm);
+    this.surfaces = new EffectSurfaces(this.clock, shared, this.depth, this.noise, base.isCalm);
     this.ward = new EffectWard(this.clock);
     this.spirits = new EffectSpirits(shared.uDaylight, this.clock, this.noise, base.isCalm);
     this.ghosts = new EffectGhosts(shared.uDaylight, this.clock, base.isCalm);

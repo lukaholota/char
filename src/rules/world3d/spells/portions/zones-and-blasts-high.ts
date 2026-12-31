@@ -1,5 +1,5 @@
-import type { EffectPresentation, EffectStep } from "../effect-steps";
-import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, whirl, fume } from "../presentation-parts";
+import type { EffectPresentation, EffectStep, FigureStep } from "../effect-steps";
+import { buildZone, burst, drape, fly, gather, leave, lightUp, onHit, paint, present, puff, say, toss, wind, lick, prop, react, double, overgrow, swarm, inscribe, summon, pour, whirl, fume, circle, figure } from "../presentation-parts";
 
 const BLACKSTAR = paint("#d8c8ff", "#4a3470", "#1c1030", "#030106");
 const EMBERBEAD = paint("#fff6d8", "#ff9a20", "#e0400a", "#4a1c08");
@@ -8,7 +8,7 @@ const FAULT = paint("#f0dcb8", "#b08858", "#6e4a2a", "#1e1208");
 const SMOULDER = paint("#ffd890", "#b8420e", "#2a1c18", "#0c0908");
 const UPDRAFT = paint("#f4fffb", "#a8ecd8", "#4cb8a0", "#1a4038");
 const MADNESS = paint("#c8c0e0", "#5a4a78", "#241a38", "#040208");
-const VITRIOL = paint("#dbe8c2", "#7a9668", "#40573a", "#141f12");
+const VITRIOL = paint("#b7c68c", "#6f8a55", "#3a5030", "#141f12");
 const ABYSS = paint("#b8d0ff", "#283a78", "#0e1438", "#010206");
 const LEVITY = paint("#fdf6e4", "#d8c49a", "#8a8070", "#3a342c");
 const GLYPHWORK = paint("#fff4c8", "#f0b040", "#c04818", "#381604");
@@ -21,6 +21,9 @@ const CATACLYSM = paint("#ffe8b0", "#ff5a10", "#b01c04", "#2c1008");
 const PERMAFROST = paint("#ffffff", "#c0ecff", "#50a8f0", "#14385c");
 const CORONA = paint("#ffffff", "#fff2a8", "#ffb428", "#705010");
 
+type Shift = readonly [number, number];
+const drawFigures = (form: FigureStep["form"], shifts: readonly Shift[], size: number, lasts: number, more: Partial<FigureStep>, gapMs = 0): EffectStep[] =>
+  shifts.map((shift, index) => figure(form, "center", size, lasts, { ...more, at: (more.at ?? 0) + index * gapMs, shift }));
 const flashAt = (times: readonly number[], strength: number, meters: number): EffectStep[] =>
   times.map((at) => ({ ...lightUp("center", strength, meters, 280), at }));
 /// Мить, річ, матерія, розмір, кількість, радіус і висота: зірване з землі висить на різних ярусах.
@@ -102,8 +105,8 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
     react("shake", 0.7, 2000, { at: 1400 }),
   ]),
   "mephitic-vapors": buildZone(VITRIOL, "acid-hit", [
-    fume("center", null, 2.8, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.4 }),
-    pour("pool", "center", 4, 1, 5600, { radius: 2.4, opensMs: 1500, clear: 0.72, foam: 0.05, glow: 0 }),
+    fume("center", null, 3, 5600, { at: 250, form: "steam", opensMs: 2000, strength: 1.5 }),
+    leave("cracks", "center", null, 5600, 500),
     react("shake", 0.35, 1400, { at: 1200 }),
   ]),
   "ravenous-void": buildZone(ABYSS, "force-hit", [
@@ -174,14 +177,9 @@ export const ZONES_AND_BLASTS_HIGH_SPELLS: Readonly<Record<string, EffectPresent
   ], [say("necrotic-hit", "center", 0.75), say("mist-in", "center", 0.5, { at: 300 })]),
   "circle-of-death": present("burst", OSSUARY, [
     gather(0.22, 20),
-    toss("grain", "center", "swirl", 60, 1.8, 0.07, { lasts: 1000, pull: 0, tint: "core" }),
-    leave("scorch", "center", null, 3400, 1500),
-    puff("murk", "center", 3, 3000, 1500, { at: 600, strength: 0.14, swirl: 0.3 }),
-    burst("center", "ball", 120, 12, { chip: "grain", tint: "dark", size: 0.07, opensMs: 1500, lasts: 2100, pull: 0 }),
-    onHit(overgrow("veins", "body", 0.7, 2200, { at: 1500, glow: 0.25, opensMs: 700 })),
-    onHit(burst("targets", "rise", 30, 0.8, { at: 1900, lasts: 1600, pull: -1.4, size: 0.04, tint: "core" })),
-    react("flinch", 0.7, 400, { at: 1500 }),
-  ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 1500 })]),
+    fume("center", null, 2.5, 7400, { form: "surge", opensMs: 5000, strength: 1.5 }),
+    react("shake", 0.5, 900, { at: 700 }),
+  ], [say("veil-fall", "center", 0.7), say("necrotic-hit", "center", 0.85, { at: 800 })]),
   "meteor-swarm": present("burst", CATACLYSM, [
     gather(0.26, 24, 520),
     { kind: "fall", from: "impact", at: 0, lasts: 3600, matter: "molten", rocks: 4, meters: 4.5, size: 2.4, gapMs: 320, fallMs: 520 },

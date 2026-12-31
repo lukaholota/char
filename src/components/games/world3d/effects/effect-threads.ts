@@ -13,8 +13,8 @@ const MOTIONS = ["grow", "pull", "tighten", "burst", "draw"] as const satisfies 
 /// burst — грановане вістря вистрілює й ламається на скалки; draw — пасмо повільно витягується, закручене на кінці, і рветься на завитки.
 export type ThreadMotion = (typeof MOTIONS)[number];
 export type ThreadPath = readonly [Vector3, Vector3, Vector3, Vector3];
-/// coil — радіус звою навколо шляху й кількість обертів (відʼємна — в інший бік); isKnot — шлях стає вузлом радіуса coil.radius довкола першої точки.
-export type ThreadShape = { path: ThreadPath; coil: { radius: number; turns: number; phase: number }; isKnot?: boolean };
+/// coil — радіус звою навколо шляху й кількість обертів (відʼємна — в інший бік), flat — наскільки звій сплюснуто вздовж погляду тіла; isKnot — шлях стає вузлом радіуса coil.radius довкола першої точки.
+export type ThreadShape = { path: ThreadPath; coil: { radius: number; turns: number; phase: number; flat?: { yaw: number; share: number } }; isKnot?: boolean };
 export type Thread = ThreadShape & { bornAt: number; lasts: number; opens: number; width: number; motion: ThreadMotion; pulse: number; snaps: boolean; glow: number; colors: { core: Color; body: Color } };
 
 export class EffectThreads extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "iLook" | "iBend" | "iCore" | "iBody"> {
@@ -29,7 +29,7 @@ export class EffectThreads extends InstancedLayer<"iA" | "iB" | "iC" | "iD" | "i
     return this.add({
       iA: [a.x, a.y, a.z, bornAt], iB: [b.x, b.y, b.z, lasts], iC: [c.x, c.y, c.z, coil.phase], iD: [d.x, d.y, d.z, width],
       iLook: [opens, coil.radius, coil.turns, MOTIONS.indexOf(motion)], iBend: [glow, pulse, snaps ? 1 : 0, isKnot ? 1 : 0],
-      iCore: [core.r, core.g, core.b, 0], iBody: [body.r, body.g, body.b, 0],
+      iCore: [core.r, core.g, core.b, coil.flat?.share ?? 0], iBody: [body.r, body.g, body.b, coil.flat?.yaw ?? 0],
     });
   }
 
@@ -69,7 +69,7 @@ vec3 findPath(float t){
   vec3 at=findSpan(t);
   if(iLook.y>0.){
     vec3 axis=normalize(iD.xyz-iA.xyz), side=normalize(cross(axis,abs(axis.y)>.8?vec3(1.,0.,0.):vec3(0.,1.,0.))), over=cross(axis,side); float a=iLook.z*6.2832*t+iC.w;
-    at+=(side*cos(a)+over*sin(a))*iLook.y*tight;
+    vec3 off=(side*cos(a)+over*sin(a))*iLook.y*tight, ahead=vec3(sin(iBody.w),0.,cos(iBody.w)); at+=off-ahead*dot(off,ahead)*iCore.w;
   } else { float free=sin(3.1416*t); at+=vec3(sin(t*9.+age*2.3+iC.w),sin(t*7.-age*1.9+iC.w*2.),cos(t*8.+age*2.1+iC.w))*free*distance(iA.xyz,iD.xyz)*(.005+(iLook.w>.5&&iLook.w<1.5?.03*smoothstep(0.,1.,(age-iLook.x)/iB.w):0.)); }
   return at;
 }
@@ -89,8 +89,8 @@ void main(){
     float broken=smoothstep(0.,.05,fall); mat3 spin=tumble(normalize(dice+vec3(.01,.02,.03)),fall*(isStrand?3.:9.)*(.6+dice.y));
     if(isStrand){ float a=part*7.5+iC.w; vec3 lead=normalize(cross(way,vec3(.3,.9,.2))); at=mix(at,middle+(at-middle)*.45+(lead*cos(a)+cross(way,lead)*sin(a))*.055*(1.-.5*part),smoothstep(0.,.22,fall)); }
     at=middle+spin*(at-middle)+(out1*(isStrand?.35:1.5)*(.4+id/pieces)+dice*(isStrand?.5:1.2)+vec3(0.,.35,0.))*fall-vec3(0.,isStrand?1.7:4.9,0.)*fall*fall; way=spin*way;
-    shown=step(t,last)*(isStrand?(1.-.75*pow(t/max(last,.01),1.6))*smoothstep(0.,.05,last-t):pow(max(1.-t/max(last,.01),0.),.8)*(1.+.22*sin(t*19.+iC.w*4.)));
-    shown=max(shown*mix(1.,smoothstep(0.,.22,part)*smoothstep(0.,isStrand?.3:.5,1.-part),broken),0.)*(1.-smoothstep(.86,1.,life)); vTorn=vec2(isStrand?1.:2.,t); gap=0.;
+    shown=step(t,last)*(isStrand?(1.-.55*smoothstep(0.,.5,t/max(last,.01))+5.5*smoothstep(.5,1.,t/max(last,.01)))*smoothstep(0.,.06,last-t):pow(max(1.-t/max(last,.01),0.),.8)*(1.+.22*sin(t*19.+iC.w*4.)));
+    shown=max(shown*mix(1.,smoothstep(0.,.22,part)*smoothstep(0.,isStrand?.3:.5,1.-part),broken),0.)*(1.-smoothstep(.86,1.,life)); vTorn=vec2(isStrand?1.:2.,isStrand?max(smoothstep(.5,.95,t/max(last,.01)),smoothstep(0.,.3,fall)*.75):t); gap=0.;
   }
   at.y-=gap*gap*(1.-torn)*.35*distance(iA.xyz,iD.xyz); at+=vec3(sin(torn*14.+iC.w),0.,cos(torn*12.+iC.w))*gap*(1.-torn)*.08;
   float run=fract(age*.75+iC.w*.159); run=iBend.y<0.?1.-run:run; float knot=abs(iBend.y)*exp(-pow((t-run)*16.,2.));
@@ -110,8 +110,10 @@ void main(){
   /// Дві звиті пасма: темна борозна між ними біжить гвинтом. Здалеку вона дрібніша за піксель, тож згасає.
   float ply=vFacts.x*2.+vFacts.y*.11, groove=abs(fract(ply)-.5)*2., fine=smoothstep(.8,.2,fwidth(ply)); float strand=mix(.8,.35+.65*smoothstep(0.,.55,groove),fine);
   if(vTorn.x>1.5){ n=normalize(cross(dFdx(vWorld),dFdy(vWorld))); n*=sign(dot(n,eye)); strand=.75+.25*sin(vTorn.y*47.+vFacts.x*9.)*sin(vTorn.y*21.); }
+  /// Кінець пасма розходиться димом, а відірвані завитки тануть цілком.
+  float seen=1.; if(vTorn.x>.5&&vTorn.x<1.5){ float wisp=.5+.5*sin(vWorld.x*61.+vWorld.y*47.+sin(vWorld.z*53.+vWorld.y*29.)*2.); seen=mix(1.,.45*(.35+.65*wisp)*pow(max(dot(n,eye),0.),1.6),vTorn.y); if(seen<.03) discard; }
   vec3 pigment=vBody*(.2+.6*dot(vBody,vec3(.3,.6,.1)))*strand; vec3 shade=air*(.4+.45*max(n.y,0.)+.2*max(dot(n,normalize(vec3(.55,.3,.45))),0.))+uFogSun*max(dot(n,uSunWay),0.)*.9*lit.a;
   if(vTorn.x>.5) pigment=mix(vBody,vCore,vTorn.x>1.5?.75*smoothstep(.4,.05,vTorn.y):0.)*.8*strand;
   float gloss=pow(max(dot(reflect(-eye,n),normalize(vec3(.2,.95,.15))),0.),18.)*(vTorn.x>.5?.08:.35); float heart=pow(max(dot(n,eye),0.),2.);
-  vec3 glow=liftGlow(mix(vBody,vCore,heart*.55+.3*min(vFacts.w,1.))*(vFacts.z*(.35+.65*heart)*strand+vFacts.w*(.12+vFacts.z)*.8)); gl_FragColor=vec4(liftShade(pigment*(shade+.03)+air*gloss*strand+glow),1.);
+  vec3 glow=liftGlow(mix(vBody,vCore,heart*.55+.3*min(vFacts.w,1.))*(vFacts.z*(.35+.65*heart)*strand+vFacts.w*(.12+vFacts.z)*.8)); gl_FragColor=vec4(liftShade(pigment*(shade+.03)+air*gloss*strand+glow),seen);
 }`;

@@ -10,7 +10,7 @@ const DAYBREAK = paint("#fff4d8", "#ffc878", "#f0903c", "#6a4a2a");
 const SEAM = paint("#e6e0ff", "#8f97c8", "#5a4fb0", "#1a1830");
 const SWARM = paint("#9a8a52", "#46391a", "#2a2210", "#0a0803");
 const SPEARS = paint("#ffffff", "#fff0b0", "#b98cff", "#3a2c60");
-const WHIRLPOOL = paint("#effcff", "#2a8798", "#104a5e", "#051a26");
+const WHIRLPOOL = paint("#c6cecd", "#52636a", "#2a3b42", "#0a1216");
 const NERVE = paint("#d9d4a8", "#9c9860", "#6e6a3a", "#2c2a18");
 const SICKLY = paint("#f1ffc4", "#b7e04a", "#5f8a1c", "#26330c");
 const TEMPEST = paint("#eef4ff", "#a9bcd8", "#5c6f94", "#28324a");
@@ -28,8 +28,6 @@ const MUD_RIM = [
   [0.2, 2.35, 0.42, "out"], [0.9, 2.2, 0.22, "up"], [1.35, 2.5, 0.3, "along"], [2.4, 2.3, 0.55, "along"], [3.1, 2.45, 0.2, "up"],
   [3.6, 2.25, 0.36, "out"], [4.5, 2.4, 0.48, "along"], [5, 2.3, 0.18, "out"], [5.8, 2.5, 0.32, "up"],
 ] as const;
-/// Заряди світляних списів: коли, скільки, як далеко від середини й завдовжки.
-const SPEARFALL = [[0, 3, 1.1, 2], [450, 3, 2.4, 1.8], [900, 1, 0, 2], [1500, 4, 2.1, 1.9], [2200, 2, 1.6, 2], [2900, 3, 2.5, 1.8]] as const;
 const FALL_MS = 420;
 /// Момент, кількість, радіус і довжина крапель кожного заряду дощу.
 const DROP_MS = 900;
@@ -69,9 +67,9 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     lightUp("center", 1.2, 6, 1800),
   ]),
   "control-winds": buildZone(CURRENT, "blade-swing", [
-    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.42 }),
-    swarm("debris", "center", 260, 0.04, 2600, { at: 300, course: "pass", meters: 3.4, height: 2.2, tint: "body", trim: "edge" }),
-    swarm("leaf", "center", 60, 0.12, 2800, { at: 1700, course: "pass", meters: 3, height: 1.8, tint: "dark", trim: "body" }),
+    fume("center", 6.5, 2.6, 5000, { form: "draft", opensMs: 1500, strength: 0.3 }),
+    ...[250, 1500, 2700].map((at) => swarm("leaf", "center", 130, 0.12, 2300, { at, course: "pass", meters: 3.6, height: 2.2, tint: "dark", trim: "edge" })),
+    ...[600, 2100].map((at) => swarm("debris", "center", 300, 0.05, 2600, { at, course: "pass", meters: 3.4, height: 2, tint: "body", trim: "edge" })),
     leave("blown", "center", 4.5, 4600, 1200),
     react("flinch", 0.4, 300, { at: 700 }),
   ]),
@@ -113,18 +111,12 @@ export const ZONES_MID_SPELLS: Readonly<Record<string, EffectPresentation>> = {
     swarm("insect", "center", 2000, 0.1, 5200, { whirls: 3, height: 2.6, tint: "dark", trim: "core", opensMs: 900 }),
   ]),
   "jallarzis-storm-of-radiance": buildZone(SPEARS, "radiant-hit", [
-    puff("mist", "center", null, 4600, 800, { strength: 0.12, swirl: 3 }),
-    wind("spiral", "center", 3, 1.3, 0.14, 4400, { turns: 1.2, to: 1.7, tint: "body" }),
-    ...SPEARFALL.flatMap(([at, count, radius, size]): EffectStep[] => [
-      prop("spear", "light", "center", "ground", size, 1600, { at, count, radius, motion: "fall", points: "down", isCrossed: true, ends: "break", glow: 1, tint: "core", trim: "body", opensMs: 380 }),
-      { ...lightUp("center", 2, 6, 200), at: at + 380 },
-      burst("center", "ball", 16, 3.5, { at: at + 380, lasts: 400, pull: 0, size: 0.06, tint: "core", chip: "shard" }),
-    ]),
-    react("flinch", 0.6, 300, { at: 500 }),
-    react("shake", 0.45, 1200, { at: 1900 }),
+    puff("shaft", "center", null, 4800, 420, { form: "storm", tall: 12, strength: 1.6, swirl: 0 }),
+    ...[580, 1980, 3380].map((at) => lightUp("center", 1.8, 6, 260, { at })),
+    react("flinch", 0.5, 300, { at: 580 }),
   ]),
   maelstrom: buildZone(WHIRLPOOL, "step-puddle", [
-    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.55, foam: 0.9 }),
+    pour("whirlpool", "center", 1, 4.6, 6000, { lift: 0.75, opensMs: 1300, clear: 0.5, foam: 0.7 }),
     ...[200, 1300, 2500, 3700].map((at) => pour("crown", "center", 2, 0.3, 700, { at, radius: 1.5, clear: 0.7, foam: 0.6 })),
     burst("center", "swirl", 80, 1.7, { at: 500, lasts: 3800, pull: 0.15, size: 0.018, tint: "core" }),
     react("shake", 0.6, 2000, { at: 900 }),
